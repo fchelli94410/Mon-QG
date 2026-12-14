@@ -1,0 +1,11 @@
+{
+ "_note": "D135 (14/12/2026, REG5) : règles de la rubrique Collecte de /reglages-compta (api/_compta_reglages.js). « Qui fait » d'un site du robot du PC (pc/sites-factures.json) : connexionSeule false = « avec toi : tu te connectes » (pc/factures.mjs : site à faire par l'utilisateur) ; sinon « l'appli seule » (le robot du PC se connecte seul, SEC4, DC20), sauf exception écrite ici avec sa source. « suivi » = nom de la ligne de la fraîcheur (config/fraicheur.json › robots[].nom) qui dit le dernier passage d'un type de source ; sans ligne : « pas encore suivi ici ».",
+ "quiFait": {
+  "booking": { "qui": "code", "source": "pc/sites-factures.json (remarque : code SMS à chaque connexion) ; SEC4 : l'utilisateur tape seulement les codes" },
+  "hostinger": { "qui": "toi", "source": "compte ouvert avec une connexion Facebook, interdite à l'appli (SEC3) ; propriétaire du compte à retrouver" }
+ },
+ "suivi": {
+  "boite:tri": "Tri des mails",
+  "onedrive": "Fiches des papiers (lecture de nuit)"
+ }
+}

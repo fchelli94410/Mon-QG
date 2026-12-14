@@ -1,0 +1,126 @@
+// D135 (14/12/2026, lot R1, REG3-REG5) : écran Réglages (/reglages-compta), maquettes validées par Franck le 14/12 à 16 h 59 :
+// 10 rubriques (barre latérale sur ordinateur, liste sur téléphone), Mes comptes et Collecte codées, les 8 autres « bientôt ».
+// Lecture seule. Données de /api/compta-etat?s=reglages (api/_compta_reglages.js) et du « À jour » (vue=fraicheur) ; rien n'est
+// calculé ici d'autre que des nombres de lignes. Aucune valeur de l'utilisateur écrite ici (T13).
+(function (racine) {
+  const ui = racine.ComptaUI;
+  const esc = ui.esc;
+  // Rubriques de la maquette (étude comptes-et-collecte § 10) ; seules « comptes » et « collecte » sont codées (lot R1)
+  const RUB = [['profil', 'Profil', 'nom, e-mail, cabinet, dossiers OneDrive'], ['entites', 'Mes entités', 'location meublée, sociétés, perso'],
+    ['comptes', 'Mes comptes', 'IBAN, cartes, biens, prêts'], ['collecte', 'Collecte', 'sites, mails, dépôt, OneDrive, relevés'],
+    ['notifications', 'Notifications', 'alertes et rappels'], ['securite', 'Sécurité', 'connexion, accès donnés, lecture seule'],
+    ['exports', 'Exports et archives', 'FEC, grand livre, pièces par année'], ['couts', 'Abonnements et coûts', 'coût de l’appli chaque mois'],
+    ['affichage', 'Affichage', 'taille du texte, contraste'], ['aide', 'Aide', 'mode d’emploi']];
+  const CODEES = new Set(['comptes', 'collecte']);
+  const COULEURS = ['#2463CF', '#6D5BD0', '#C2410C', '#2E9E62', '#0F766E', '#9A6212']; // mêmes couleurs que /compta (ordre des entités)
+  const QUI = { appli: ['l’appli seule', 'ok'], connexion: ['avec toi : tu te connectes', 'sms'], code: ['avec toi : tu tapes le code', 'sms'], transfert: ['toi : tu transfères', 'ok'], toi: ['toi seul', 'ko'], jamais: ['jamais lue', 'ko'], inconnu: ['à vérifier', 'ko'] };
+
+  const hParis = (iso) => { const t = new Date(iso); if (isNaN(t.getTime())) return ''; const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' }).formatToParts(t).map((x) => [x.type, x.value])); return `${p.day}/${p.month} à ${Number(p.hour)} h ${p.minute}`; };
+  const jour = (j) => (/^\d{4}-\d{2}-\d{2}$/.test(j || '') ? `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}` : '');
+
+  /** REG5 : dernier passage d'une ligne de collecte, lu dans la fraîcheur (D100) ; null = pas suivi par la fraîcheur. */
+  function passage(l, f) {
+    if (!l || !l.suivi || !f || !Array.isArray(f.groupes)) return null;
+    const toutes = f.groupes.flatMap((g) => g.lignes || []);
+    if (l.suivi.robot) {
+      const x = toutes.find((y) => y.nom === l.suivi.robot);
+      if (!x) return null;
+      return { texte: x.quand ? hParis(x.quand) : 'jamais', retard: !!x.retard };
+    }
+    if (Array.isArray(l.suivi.releves)) {
+      const rel = (f.groupes.find((g) => g.titre === 'Relevés bancaires') || { lignes: [] }).lignes.filter((y) => l.suivi.releves.includes(y.nom));
+      if (!rel.length) return null;
+      const d = rel.map((y) => y.date).filter(Boolean).sort().pop();
+      return { texte: d ? `relevé au ${jour(d)}` : 'aucun relevé lu', retard: rel.some((y) => y.retard) };
+    }
+    return null;
+  }
+
+  const pastille = (id, entites) => { const i = entites.findIndex((e) => e.id === id); const e = entites[i]; return `<span class="rg-pa" style="background:${COULEURS[(i < 0 ? 0 : i) % COULEURS.length]}">${esc(e ? e.nom : id)}</span>`; };
+  const cartes = (c) => (c.cartes.length ? c.cartes.map((k) => `${esc(k.usage)} ${k.fin ? `•••• ${esc(k.fin)}` : '<span class="rg-gr">•••• à renseigner</span>'}`).join('<br>') : `<span class="rg-gr">${esc(c.cartesNote || 'à renseigner')}</span>`);
+  const iban = (c) => (c.iban ? `•••• ${esc(String(c.iban).slice(-4))}` : '<span class="rg-gr">à renseigner</span>');
+  // prêts regroupés par bien (« 2 prêts Courbevoie »), comme la maquette
+  const prets = (c) => { if (!c.prets.length) return '—'; const n = new Map(); for (const p of c.prets) n.set(p.bien, (n.get(p.bien) || 0) + 1); return esc([...n].map(([b, k]) => (k > 1 ? `${k} prêts ${b}` : `prêt ${b}`)).join(', ')); };
+
+  function nav(on) {
+    return `<nav class="rg-nav" aria-label="Rubriques des réglages">${RUB.map(([id, t, s]) => (CODEES.has(id)
+      ? `<a class="rg-nav-i${id === on ? ' rg-on' : ''}" data-rub="${id}" href="?r=${id}"><span class="rg-t">${t}</span><span class="rg-s">${s}</span></a>`
+      : `<span class="rg-nav-i rg-bientot" aria-disabled="true"><span class="rg-t">${t}</span><span class="rg-s">bientôt</span></span>`)).join('')}</nav>`;
+  }
+
+  function vueComptes(o) {
+    const ents = o.entites || [];
+    const liste = (o.comptes || []).filter((c) => !o.filtre || c.entites.includes(o.filtre));
+    const filtres = `<div class="rg-filtres" role="group" aria-label="Filtrer par entité"><button type="button" class="rg-f${!o.filtre ? ' rg-on' : ''}" data-filtre="">Tous les comptes</button>${ents.map((e) => `<button type="button" class="rg-f${o.filtre === e.id ? ' rg-on' : ''}" data-filtre="${esc(e.id)}">${esc(e.nom)}</button>`).join('')}</div>`;
+    const lignes = liste.map((c) => `<tr class="rg-l" data-fiche="${esc(c.id)}" tabindex="0"><td><b>${esc(c.nom)}</b></td><td>${c.entites.map((e) => pastille(e, ents)).join(' ') || '<span class="rg-gr">—</span>'}</td><td class="rg-gr" data-l="Biens">${esc(c.biens.join(', ') || '—')}</td><td class="rg-nw" data-l="IBAN">${iban(c)}</td><td data-l="Cartes">${cartes(c)}</td><td class="rg-gr" data-l="Prêts">${prets(c)}</td></tr>`).join('');
+    const tableau = `<div class="rg-card"><table class="rg-tab"><thead><tr><th>Compte</th><th>Entité</th><th>Biens</th><th>IBAN</th><th>Cartes</th><th>Prêts prélevés</th></tr></thead><tbody>${lignes || '<tr><td colspan="6" class="rg-gr">Aucun compte pour cette entité.</td></tr>'}</tbody></table></div>`;
+    const fiche = o.fiche ? (o.comptes || []).find((c) => c.id === o.fiche) : null;
+    const f = fiche ? `<div class="rg-fond" data-fermer="1"><div class="rg-fiche" role="dialog" aria-modal="true" aria-label="${esc(fiche.nom)}"><button type="button" class="rg-x" data-fermer="1">Fermer</button><h2>${esc(fiche.nom)}</h2>
+      <dl><dt>Entité</dt><dd>${fiche.entites.map((e) => pastille(e, ents)).join(' ') || '—'}</dd><dt>Organisation décidée</dt><dd>${esc(fiche.organisation || '—')}</dd>
+      <dt>IBAN</dt><dd>${fiche.iban ? esc(fiche.iban) : '<span class="rg-gr">à renseigner</span>'}</dd><dt>Cartes</dt><dd>${cartes(fiche)}</dd>
+      <dt>Prêts prélevés</dt><dd>${fiche.prets.length ? fiche.prets.map((p) => `${esc(p.bien)}${p.numero ? ` <span class="rg-gr">n° ${esc(p.numero)}</span>` : ''}`).join('<br>') : '—'}</dd>
+      ${fiche.sousComptes.length ? `<dt>Comptes</dt><dd>${fiche.sousComptes.map((s) => `${esc(s.nom)}${s.ouvert ? ` <span class="rg-gr">ouvert le ${jour(s.ouvert)}</span>` : ''}${s.ferme ? ` <span class="rg-gr">fermé le ${jour(s.ferme)}</span>` : ''}`).join('<br>')}</dd>` : ''}
+      <dt>Dossier des relevés</dt><dd>${fiche.dossier ? esc(fiche.dossier) : '<span class="rg-gr">—</span>'}</dd></dl>
+      <p class="rg-note">Sources : ${esc(fiche.sources.join(' ; '))}${o.sourceOrg ? `. Organisation : ${esc(o.sourceOrg)}` : ''}</p></div></div>` : '';
+    return `<div class="rg-top"><div><h1>Mes comptes</h1><p class="rg-sub">Un seul endroit pour tous tes comptes. Chaque page (location meublée, sociétés, perso) n’affiche que les siens.</p></div></div>${filtres}${tableau}
+      <p class="rg-note">IBAN et 4 derniers chiffres des cartes « à renseigner » : ils ne sont dans aucun réglage aujourd’hui. Jamais le numéro de carte entier.</p>${f}`;
+  }
+
+  function vueCollecte(o) {
+    const c = o.collecte || { lignes: [], chiffres: {} };
+    const k = c.chiffres || {};
+    const kpi = `<div class="rg-kpi"><div><b>${Number(k.sites) || 0}</b><span>sites suivis</span></div><div><b>${Number(k.boites) || 0}</b><span>boîtes mail</span></div><div><b>${Number(k.depot) || 0}</b><span>adresse de dépôt</span></div><div><b${k.aRegler ? ' class="rg-rouge"' : ''}>${Number(k.aRegler) || 0}</b><span>sources à régler</span></div></div>`;
+    const ch = (q) => { const [t, e] = QUI[q] || [q, 'ko']; return `<span class="rg-chip rg-${e}">${esc(t)}</span>`; };
+    const pas = (l) => { const p = passage(l, o.fraicheur); if (p) return `<span class="${p.retard ? 'rg-rouge' : ''}">${esc(p.texte)}</span>`; return `<span class="rg-gr">pas encore suivi ici${l.detail ? ' · <a href="/sites">détail</a>' : ''}</span>`; };
+    const lignes = c.lignes.map((l) => `<tr class="rg-l"><td><b>${esc(l.nom)}</b></td><td class="rg-gr" data-l="Type">${esc(l.type)}</td><td>${ch(l.qui)}</td><td class="rg-gr">${esc(l.comment || '')}</td><td data-l="Dernier passage">${pas(l)}</td></tr>`).join('');
+    return `<div class="rg-top"><div><h1>Collecte</h1><p class="rg-sub">D’où viennent tes papiers, et qui va les chercher.</p></div><a class="rg-btn" href="/sites">Détail des sites</a></div>${kpi}
+      <div class="rg-card"><table class="rg-tab"><thead><tr><th>Source</th><th>Type</th><th>Qui fait</th><th>Comment</th><th>Dernier passage</th></tr></thead><tbody>${lignes}</tbody></table></div>
+      <p class="rg-note">« Dernier passage » lu dans l’état « À jour » de l’appli ; une source qu’il ne suit pas encore le dit. Le détail des sites (fiches de passage) reste sur la page des sites.</p>`;
+  }
+
+  /** Page complète (pure, testée). o = { rubrique, comptes, collecte, entites, filtre, fiche, fraicheur, erreur, sourceOrg } */
+  function page(o) {
+    const rub = CODEES.has(o.rubrique) ? o.rubrique : 'comptes';
+    const corps = o.erreur ? `<p class="rg-err">Écran indisponible : ${esc(o.erreur)}</p>` : o.charge ? '<p class="rg-gr">Lecture des réglages…</p>' : rub === 'collecte' ? vueCollecte(o) : vueComptes(o);
+    // téléphone (maquette reglages-tel-menu) : sans rubrique choisie, la liste des rubriques seule ; sinon la rubrique et « ‹ Réglages »
+    return `<div class="rg${o.menuTel ? ' rg-menu-tel' : ''}"><aside class="rg-side"><a class="rg-retour" href="/compta">‹ Compta</a><div class="rg-titre">Réglages</div>${nav(rub)}</aside><main class="rg-main"><a class="rg-retour rg-tel" href="?" data-menu="1">‹ Réglages</a>${corps}</main></div>`;
+  }
+
+  racine.ComptaReglages = { page, passage, RUB };
+  if (typeof module !== 'undefined') module.exports = { page, passage, RUB };
+  if (typeof document === 'undefined') return;
+
+  const app = document.getElementById('app');
+  const q = new URLSearchParams(location.search);
+  const etat = /** @type {any} */ ({ rubrique: CODEES.has(q.get('r') || '') ? q.get('r') : 'comptes', menuTel: !CODEES.has(q.get('r') || ''), filtre: '', fiche: null, charge: true, entites: [] });
+  const montrer = () => { app.innerHTML = page(etat); };
+  function connexion(msg) {
+    app.innerHTML = `<div class="rg-main"><form class="rg-card rg-pad"><b>Mon QG · Réglages</b><p class="rg-gr">${esc(msg || 'Mot de passe')}</p><input type="password" autocomplete="current-password" class="rg-input"><button class="rg-btn" type="submit">Entrer</button></form></div>`;
+    const f = app.querySelector('form');
+    f.onsubmit = async (ev) => { ev.preventDefault(); const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) }); if (r.ok) demarrer(); else connexion('Mot de passe incorrect.'); };
+  }
+  async function lireJson(u) { const r = await fetch(u, { credentials: 'same-origin' }); if (r.status === 401) { const e = new Error('connexion'); throw e; } const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error((j && (j.erreur || j.message)) || `Erreur ${r.status}`); return j; }
+  async function demarrer() {
+    etat.charge = true; montrer();
+    try {
+      const [liste, comptes, col] = await Promise.all([lireJson('/api/compta-etat?s=liste'), lireJson('/api/compta-etat?s=reglages&r=comptes'), lireJson('/api/compta-etat?s=reglages&r=collecte')]);
+      etat.entites = (liste.entites || []).map((e) => ({ id: e.id, nom: e.nom }));
+      etat.comptes = comptes.comptes || []; etat.sourceOrg = comptes.source || null; etat.collecte = col.collecte; etat.charge = false; montrer();
+      lireJson('/api/compta-etat?s=lmnp&vue=fraicheur').then((f) => { etat.fraicheur = f && !f.erreur ? f : null; montrer(); }).catch(() => {});
+    } catch (e) { if (e.message === 'connexion') return connexion(); etat.erreur = e.message; etat.charge = false; montrer(); }
+  }
+  app.addEventListener('click', (ev) => {
+    const t = /** @type {HTMLElement} */ (ev.target);
+    const r = t.closest('[data-rub]');
+    if (t.closest('[data-menu]')) { ev.preventDefault(); etat.menuTel = true; history.replaceState(null, '', '?'); montrer(); return; }
+    if (r) { ev.preventDefault(); etat.rubrique = r.getAttribute('data-rub'); etat.menuTel = false; etat.fiche = null; history.replaceState(null, '', `?r=${etat.rubrique}`); montrer(); return; }
+    const f = t.closest('[data-filtre]');
+    if (f) { etat.filtre = f.getAttribute('data-filtre') || ''; montrer(); return; }
+    if (t.closest('[data-fermer]') && (t.classList.contains('rg-fond') || t.closest('.rg-x'))) { etat.fiche = null; montrer(); return; }
+    const l = t.closest('[data-fiche]');
+    if (l) { etat.fiche = l.getAttribute('data-fiche'); montrer(); const b = app.querySelector('.rg-x'); if (b) /** @type {HTMLElement} */ (b).focus(); }
+  });
+  app.addEventListener('keydown', (ev) => { const l = /** @type {HTMLElement} */ (ev.target).closest('[data-fiche]'); if (l && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); etat.fiche = l.getAttribute('data-fiche'); montrer(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && etat.fiche) { etat.fiche = null; montrer(); } });
+  demarrer();
+})(typeof window !== 'undefined' ? window : globalThis);

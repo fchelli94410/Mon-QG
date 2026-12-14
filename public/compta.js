@@ -21,9 +21,9 @@
     const sous = `Année ${an} ▾`;
     const haut = `<div class="top"><div class="sel" data-action="menu"><span class="av" style="background:${coul}${initiales(e.nom).length > 2 ? ';font-size:12px' : ''}">${ui.esc(initiales(e.nom))}</span><span class="nm">${ui.esc(e.nom)}<small>${ui.esc(sous)}</small></span>${ui.ic('down', 11, 2.8)}</div><a class="ico" href="/" aria-label="Accueil Mon QG" title="Accueil Mon QG">${ui.ic('home', 18)}</a></div>`
       // D102 (correction 5) : menu ordinateur comme la maquette validée : « Toutes mes entités » en haut, « Réglages » en bas (page des sites
-      // et de la collecte, /sites, en attendant l'onglet Réglages complet)
-      + `<div class="lien-ent" data-action="menu">‹ Toutes mes entités</div><a class="regl" href="/sites">${ui.GEAR}Réglages</a>`;
-    const liste = menu ? `<div class="card menu-ent">${entites.map((x, k) => ui.row(COULEURS[k % COULEURS.length] + '1A', COULEURS[k % COULEURS.length], 'home', ui.esc(x.nom), x.id === ent ? 'ouverte' : 'ouvrir', ` data-ent="${ui.esc(x.id)}"`)).join('')}</div>` : '';
+      // et de la collecte, /sites, en attendant l'onglet Réglages complet) ; D135 (REG3) : écran Réglages /reglages-compta
+      + `<div class="lien-ent" data-action="menu">‹ Toutes mes entités</div><a class="regl" href="/reglages-compta">${ui.GEAR}Réglages</a>`;
+    const liste = menu ? `<div class="card menu-ent">${entites.map((x, k) => ui.row(COULEURS[k % COULEURS.length] + '1A', COULEURS[k % COULEURS.length], 'home', ui.esc(x.nom), x.id === ent ? 'ouverte' : 'ouvrir', ` data-ent="${ui.esc(x.id)}"`)).join('')}<a class="row menu-regl" href="/reglages-compta">${ui.GEAR}<div><div class="t">Réglages</div><div class="s">comptes et collecte</div></div></a></div>` : ''; // D135 (REG3) : Réglages aussi sur téléphone
     let corps;
     if (!d) corps = '<p class="charge">Lecture des relevés et des papiers…</p>';
     else if (d.erreur) corps = `<p class="err">Écran indisponible : ${ui.esc(d.erreur)}</p>`;

@@ -128,6 +128,7 @@
 | `api/_compta_etat.js` | Page /compta (D47, 09/12, 21 maquettes validées par Franck) : op `compta-etat`, liste des entités (réglages SOCIETES_TENUES) et état d'une entité lu en direct par le moteur des outils MCP etat_lmnp / etat_gestion ; lecture seule, rien calculé |
 | `api/_compta_impot_perso.js` | D123 (14/12, choix de Franck) : chiffre du haut de la page Perso = impôt sur le revenu : lu sur l'avis (année close), estimé provisoire (année en cours), sinon « à vérifier » ; pur |
 | `api/_compta_fraicheur.js` | D100 : « À jour au … » : dernier pointage, dernier relevé lu par compte (« Pointage bancaire.json ») et dernier passage de chaque robot GitHub ; source en retard avec son action (seuils config/fraicheur.json) |
+| `api/_compta_reglages.js` | D135 : écran Réglages (lecture seule) : registre des comptes (config/comptes.json + biens, prêts, relevés lus dans les réglages existants) et lignes de la Collecte (sites, boîtes, dépôt, OneDrive, relevés, « qui fait ») |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |
 | `api/_compta_tresorerie_societe.js` | D110 (lot F1, 14/12) : société à l'IS, pur et testé (centimes) : trésorerie nette des relevés lus (par mois, par compte bancaire, sorties par famille ; virements internes et placements à part ; contrôle au centime contre la variation des soldes), résultat comptable (année close lu dans la décision signée et contrôlé au grand livre ; année en cours provisoire, à vérifier) |
 | `api/_pret_papier.js` | D78 (09/12) : papiers de prêt de la banque lus par l'appli (lettre de pause, tableau d'amortissement après report, tableau rectificatif) : échéances du mois, mois suspendus, rattachés au prêt par son numéro ; pur et testé (tests/pret-papier.test.js) ; lecture des PDF au passage du robot du pointage |
@@ -235,6 +236,9 @@
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
 | `public/compta.html` | Page /compta (D47) : un seul cadre pour Location meublée, sociétés tenues et Perso, 5 onglets Accueil · Comptes · Papiers · Agenda · Bilan (style v4b validé le 09/12) |
 | `public/compta.css` | Styles de la page /compta (repris des maquettes v4b validées) |
+| `public/compta-reglages.html` | D135 : page /reglages-compta (Réglages : Mes comptes, Collecte) |
+| `public/compta-reglages.js` | D135 : écran Réglages : 10 rubriques (2 codées), tableau des comptes filtré par entité, fiche, Collecte avec dernier passage lu dans la fraîcheur |
+| `public/compta-reglages.css` | D135 : styles de l'écran Réglages (maquettes validées le 14/12) |
 | `public/compta.js` | Page /compta : choix de l'entité (bandeau à initiales), onglets, chargement de /api/compta-etat, connexion si besoin, actions Déposer / Scanner / Sortir les pièces |
 | `public/compta-ui.js` | Page /compta : briques d'affichage communes (lignes, titres, euros, dates, onglets, pastilles), texte toujours échappé |
 | `public/compta-accueil.js` | Onglet Accueil de /compta : état de la déclaration ou des comptes, « À faire » et « En chiffres », tout lu dans l'état de l'entité |
@@ -390,6 +394,8 @@
 | `config/organisation.exemple.json` | Exemple vide de `config/organisation.json` (mêmes clés) qu'une autre personne remplit avec ses valeurs (IND1, IND2) |
 | `config/factures.json` | Contrôles des factures de société (COL21) : noms attendus de FCI et Chelsy, anciens noms à refaire (Altedis), étiquettes du client, taux ESTIMÉS des devises (année en cours ou moyenne BCE pas encore publiée), tolérance de 3 %, services des marques à plusieurs services (servicesParMarque : AWS, achats Amazon, Workspace, Ads…), formes de société, pays de l'UE et hors UE, pays des fournisseurs connus |
 | `config/fraicheur.json` | D100 : seuils de retard (relevé, pointage) et robots suivis (workflow, nom, groupe, délai max en heures) pour « À jour au … » |
+| `config/comptes.json` | D135 : registre unique des comptes bancaires (banque, nom, IBAN, cartes en 4 derniers chiffres, organisation décidée, lien vers les réglages existants) |
+| `config/collecte.json` | D135 : règles « qui fait » des sources de la Collecte (exceptions sourcées) et ligne de fraîcheur qui suit chaque type de source |
 
 ## .github/workflows/ — robots planifiés
 | Fichier | Rôle |
@@ -497,6 +503,7 @@
 | `tests/pointage-d101.test.js` | D101 : 7 règles d'expert-comptable du pointage LMNP sur les vrais cas 2026 (tickets Bricorama, syndic, Ohm, assurance LCL, Gedimat), et leurs refus. |
 | `tests/paypal-pointage-d99.test.js` | D99 : prélèvement PayPal relié à la facture du marchand si elle est la seule possible (au centime, 10 jours) ; sinon question ; débit non PayPal inchangé. |
 | `tests/fraicheur-d100.test.js` | D100 : fraîcheur par source (relevés, pointage, robots), source jamais vue en retard, workflows de la config existants, pastille et panneau en heure de Paris. |
+| `tests/reglages-r1.test.js` | D135 : registre des comptes (données lues, rien inventé), Collecte (qui fait, dernier passage lu), écran Réglages (10 rubriques, filtre, fiche), lien depuis /compta |
 | `tests/clavier-virtuel.test.js` | D94 : pavé de chiffres du Crédit Agricole tapé par le robot depuis le coffre ; noms de boutons contrôlés ; code jamais gardé ni écrit |
 | `tests/compta-bilan-comptable.test.js` | Onglet Bilan comptable (D64) : 6 étapes jamais faussement « fait », amortissements par appartement lus, écart des loyers au centime, année close = rectification, écran |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

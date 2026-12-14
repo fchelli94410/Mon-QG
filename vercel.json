@@ -74,6 +74,10 @@
       "destination": "/compta.html"
     },
     {
+      "source": "/reglages-compta",
+      "destination": "/compta-reglages.html"
+    },
+    {
       "source": "/api/gestion",
       "destination": "/api/home?op=gestion"
     },

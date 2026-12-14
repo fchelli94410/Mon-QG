@@ -292,3 +292,5 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 .pill.bc-off,.bc-nt.bc-off{color:#9CA3AF;border:1px solid #E5E7EB;background:#F9FAFB;cursor:not-allowed;opacity:1;box-shadow:none}
 /* D133 (P11) : pastille « provisoire » dans un titre de section : pas le gras du titre */
 .h small span.tagg{font-weight:600;font-size:12px}
+/* D135 (REG3) : ligne « Réglages » du menu des entités (téléphone et ordinateur) */
+.menu-regl{text-decoration:none;color:#1A1C21}.menu-regl svg{flex:none;color:#4B5563}
