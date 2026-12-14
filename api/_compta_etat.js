@@ -18,6 +18,23 @@ export function anneesPerso(P, fin) {
   return anneesDe(ans.length ? Math.min(...ans) : fin, fin, closes);
 }
 
+/** D168 (point 10) : contrôle de nuit « chaque facture rangée a son paiement » (api/_rien_en_trop.js, gardé dans qg_etat) pour
+ * une entité : { le, compte, a_voir } ; jamais lu = { absent: true } (l'écran le dit) ; perso : null (pas de contrôle).
+ * @param {string} s @param {number} an @param {any[]} ST @param {any} [deps] */
+export async function rienEnTropDe(s, an, ST, deps = {}) {
+  if (s === 'perso' || !Number.isInteger(an)) return null;
+  const dest = s === 'lmnp' ? 'LMNP' : ((ST || []).find((x) => x.id === s) || {}).court;
+  if (!dest) return null;
+  try {
+    const { CLE_BILAN } = await import('./_rien_en_trop.js');
+    const b = await (deps.etatLire || (await import('./_souvenirs.js')).etatLire)(CLE_BILAN(an));
+    if (!b || !b.le) return { absent: true };
+    if (b.manque) return { le: b.le, manque: String(b.manque) };
+    const p = (b.par || {})[dest] || { compte: {}, a_voir: [] };
+    return { le: b.le, compte: p.compte || {}, a_voir: p.a_voir || [], ...(Array.isArray(b.reserves) && b.reserves.length ? { reserves: b.reserves } : {}) };
+  } catch (e) { return { erreur: /** @type {Error} */ (e).message }; }
+}
+
 /** @param {any} req @param {any} res @param {{send: Function, guard: Function}} o */
 export async function opComptaEtat(req, res, { send, guard }) {
   if (!guard(req, res)) return;
@@ -62,6 +79,7 @@ export async function opComptaEtat(req, res, { send, guard }) {
     if (!outil) return send(res, 500, { erreur: 'outil introuvable' });
     const an = q.get('an') ? Number(q.get('an')) : undefined;
     const d = await /** @type {any} */ (outil).run(s === 'lmnp' ? { an } : { societe: s, an });
+    if (d && !d.erreur) d.rien_en_trop = await rienEnTropDe(s, Number(d.annee || an || NaN), ST); // D168 (point 10)
     if (d && !d.erreur && !d.depuisCache) await ce.copieGardee(cle, d); // gardée pour l'ouverture suivante
     return send(res, d && d.erreur ? 400 : 200, d);
   } catch (e) { console.warn('compta-etat', /** @type {Error} */ (e).message); return send(res, 500, { erreur: /** @type {Error} */ (e).message }); }

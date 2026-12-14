@@ -463,3 +463,34 @@ test('QUE3 : 0 question reposée après réponse, pour chaque source (relances, 
     assert.equal((await c.poserQuestion({ ...encore, cle: `decider:${r.id}:2026-12-18:bis` })).nouvelle, true);
   } finally { brancherGuichet(null); }
 });
+
+test('D166 : « c\'est quoi ? » d\'un fichier jamais fermée par ressemblance, reposée si close sans réponse, jamais redemandée après réponse', async () => {
+  const journal = [{ id: 'j1', titre: 'Liste des papiers compta 2025 faite, fichier relevé classé', texte: 'Type : Décision', quand: '2026-12-04T08:00:00Z', type: 'Décision' }];
+  brancherGuichet({ fiches: async () => FICHES, journal: async () => journal, filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const d = { cle: 'boite:chelsy:g1:abc:compta', texte: 'Fichier « Relevé compta 2025.pdf » : c\'est un papier pour la compta ?', choix: ['Oui', 'Non'], action: { type: 'boite_quoi', societe: 'chelsy', an: 2026, fichiers: ['f1'] } };
+    const p = await c.poserQuestion(d);
+    assert.ok(p.nouvelle, 'posée malgré une ligne du journal qui « ressemble »');
+    // une note sans la nommer ne la ferme pas
+    assert.equal((await c.guichet().fermerParClaude({ texte: 'Papier compta 2025 classé, relevé fait' })).length, 0);
+    assert.equal(base.tables.qg_questions.find((q) => q.id === p.question.id).statut, 'ouverte');
+    // close seule (ancienne règle) : reposée au passage suivant
+    const q = base.tables.qg_questions.find((x) => x.id === p.question.id);
+    q.statut = 'repondue'; q.reponse = 'Traité';
+    const r = await c.poserQuestion(d);
+    assert.ok(r.nouvelle && r.reposee, 'reposée');
+    assert.equal(base.tables.qg_questions.find((x) => x.id === p.question.id).statut, 'ouverte');
+    // réponse de Franck : plus jamais redemandée
+    const o = base.tables.qg_questions.find((x) => x.id === p.question.id);
+    await base.modifier('qg_questions', o.id, { statut: 'repondue', reponse: 'Non', repondu_le: JOUR }, o.version); // comme repondre() (sans lancer la compta)
+    const s = await c.poserQuestion(d);
+    assert.ok(!s.nouvelle, 'réponse retenue : pas redemandée');
+    assert.equal(base.tables.qg_questions.find((x) => x.id === p.question.id).reponse, 'Non');
+    assert.ok(!(await c.poserQuestion({ ...d, cle: 'boite:chelsy:g1:abc:compta:2' })).nouvelle, 'même question, autre clé : pas redemandée');
+    // relecture D166 : même texte, AUTRE fichier (nom coupé identique) : posée quand même
+    const autre = await c.poserQuestion({ ...d, cle: 'boite:chelsy:g1:def:compta', action: { ...d.action, fichiers: ['f2'] } });
+    assert.ok(autre.nouvelle, 'autre fichier au même nom coupé : sa propre question');
+  } finally { brancherGuichet(null); }
+});

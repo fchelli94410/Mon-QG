@@ -153,6 +153,10 @@ export function themeDe(q) {
 }
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
+// D166 (14/12, point 2) : « c'est quoi ? » d'un fichier de la boîte : seule la réponse de l'utilisateur (bouton, ou question nommée
+// à Claude) la ferme ; jamais « déjà répondu » par ressemblance de texte (le 08/12, une note sans rapport avait fermé la
+// question d'un fichier, resté à classer pour toujours). Close ainsi sans réponse : reposée au passage suivant.
+export const SANS_RESSEMBLANCE = new Set(['boite_quoi']);
 const GARDE_PAS_CLAIRE = new Set(['meme_tache', 'meme_relance', 'creer_rdv', 'adresse_relance']); // « pas claire » garde la chose (pasClaire) : jamais reposée
 const PERIODIQUES = new Set(['adresse_relance', 'decider_relance', 'un_jour', 'etape_dossier', 'creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
 
@@ -280,6 +284,14 @@ export function guichet(k) {
     const type = (q.action || {}).type;
     // l'agenda Outlook fait foi pour les rendez-vous : jamais « déjà répondu » par ressemblance de texte
     if (AGENDA.has(type)) return null;
+    // D166 : fichier de la boîte : seule la même question déjà répondue par l'utilisateur (pas « Traité ») l'évite, jamais le journal
+    if (SANS_RESSEMBLANCE.has(type)) {
+      // même fichier(s), même société, même proposition : jamais le texte seul (deux noms coupés à 60 signes se ressemblent)
+      const sig = (x) => { const a = x.action || {}; return JSON.stringify([a.type, a.societe || null, a.groupe || null, a.doc || null, [...(a.fichiers || [])].sort(), themeDe(x)]); };
+      const t = sig(q), toutes = questions || await base.lire('qg_questions', { statut: 'repondue' });
+      const deja = toutes.find((x) => x.id !== q.id && x.statut === 'repondue' && x.reponse !== PAS_CLAIRE && x.reponse !== 'Traité' && sig(x) === t);
+      return deja ? { raison: 'même question déjà répondue', preuve: `${court(deja.texte, 60)} → ${deja.reponse}` } : null;
+    }
     // « Ton mail à X règle-t-il cette tâche ? » sans aucun mot commun (objet, personne) : rapprochement absurde, jamais posé
     if (type === 'envoi_regle_tache') {
       const rel = (q.action || {}).relance || {};
@@ -407,7 +419,8 @@ export function guichet(k) {
     // QUE4 (08/12) : une question répondue « pas claire » ne bloque pas sa clé : elle est reposée (texte du nouveau passage)
     // au passage suivant, une seule fois de plus (contexte.reposee), pour ne jamais tourner en boucle. Sauf « même tâche ? »,
     // « même attente ? » et un rendez-vous trouvé dans un mail : « pas claire » y a déjà gardé la chose (pasClaire).
-    const redemander = !!deja && deja.statut === 'repondue' && deja.reponse === PAS_CLAIRE && !(deja.contexte || {}).reposee && !GARDE_PAS_CLAIRE.has((deja.action || {}).type);
+    const sansReponse = !!deja && SANS_RESSEMBLANCE.has((d.action || {}).type) && deja.statut === 'repondue' && deja.reponse === 'Traité'; // D166 : close seule, sans réponse
+    const redemander = sansReponse || (!!deja && deja.statut === 'repondue' && deja.reponse === PAS_CLAIRE && !(deja.contexte || {}).reposee && !GARDE_PAS_CLAIRE.has((deja.action || {}).type));
     if (deja && !redemander) return { question: deja, nouvelle: false };
     const q = preparer(d);
     // B : réponse déjà connue → pas de question
@@ -421,7 +434,7 @@ export function guichet(k) {
         if (!e.concurrence) throw e;
         return { question: (await base.un('qg_questions', 'id', deja.id).catch(() => null)) || deja, nouvelle: false };
       }
-      await trace('qg_questions', deja.id, 'reposee', null, { texte: d.texte, raison: 'réponse « pas claire »' });
+      await trace('qg_questions', deja.id, 'reposee', null, { texte: d.texte, raison: sansReponse ? 'close sans réponse (D166)' : 'réponse « pas claire »' });
       return { question: ligne, nouvelle: true, reposee: true };
     }
     if (deja) return { question: deja, nouvelle: false, evitee: r };
@@ -568,7 +581,7 @@ export function guichet(k) {
       const nomme = ids.some((x) => id(x) === id(q.id));
       let raison = null;
       if (nomme) raison = 'réglée dans une discussion avec Claude';
-      else if (texte || clos) {
+      else if ((texte || clos) && !SANS_RESSEMBLANCE.has((q.action || {}).type)) { // D166 : nommée seulement
         const l = (q.contexte || {}).lien || liens(q.action, q.contexte);
         const fiche = await ficheDe(q, l).catch(() => null);
         const memeSujet = dossier && fiche && id(fiche.id) === id(dossier);

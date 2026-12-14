@@ -12,11 +12,11 @@ body.tel { --barre: calc(64px + env(safe-area-inset-bottom)); }
 
 /* ---------- B1, A3 : une barre de 4 onglets sur toutes les pages de 1er niveau, accueil compris ---------- */
 body.tel .onglets { display: flex !important; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
-body.tel .onglets button { max-width: none; min-height: 56px; align-content: center; gap: 3px; font-size: min(1rem, 19px); font-weight: 500; color: var(--gris, #4A4D53); }
-body.tel .onglets button[aria-current="true"] { color: var(--accent, #2463CF); font-weight: 600; }
-body.tel .onglets svg { width: min(1.6rem, 30px); height: min(1.6rem, 30px); }
+body.tel .onglets button { max-width: none; min-height: 50px; align-content: center; gap: 2px; font-size: 13px; font-weight: 400; letter-spacing: .01em; color: var(--gris, #4A4D53); } /* C130 (utilisateur : « ça peut pas être plus raffiné, plus fin ») : barre fine à la iOS, icône 24 px, nom 13 px */
+body.tel .onglets button[aria-current="true"] { color: var(--accent, #2463CF); font-weight: 500; }
+body.tel .onglets svg { width: 24px; height: 24px; stroke-width: 1.6; }
 :root.grand body.tel .onglets button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } /* 150-200 % : icônes seules, aria-label gardé (HIG Large Content Viewer) */
-:root.grand body.tel .onglets svg { width: 32px; height: 32px; }
+:root.grand body.tel .onglets svg { width: 28px; height: 28px; }
 body.tel.fiche-tel .onglets, body.tel.dossier-page .onglets, body.tel.fiche-page .onglets { display: none !important; }
 
 /* ---------- A4 : le « + » rond ne recouvre plus rien ; réserve de bas de page partout ---------- */
@@ -201,3 +201,8 @@ body.tel .ficheTel .ft-aide { margin: 4px 0 0; text-align: center; font-size: 1r
 :root.grand body.tel .dos4 .d-ecrire { text-align: left; }
 :root.grand body.tel .dos4 .dos-tete { grid-template-columns: 72px 1fr; }
 :root.grand body.tel .dos4 .dos-tete .mini-anneau, :root.grand body.tel .dos4 .dos-tete .mini-anneau svg { width: 72px; height: 72px; } /* « 0/2 » à 32 px tient dans l'anneau */
+/* C131 : zone « Archiver » (la poubelle de Trello) : en bas, par-dessus les points et les onglets, seulement quand on tient une tâche (en haut, elle gênerait le classement des cartes) */
+body.tel .jt-poubelle { display: none; position: fixed; left: 12px; right: 12px; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 25; min-height: 92px; align-items: center; justify-content: center; gap: 10px; border-radius: 16px; border: 2px dashed var(--corail-trait); background: #FBEDE8; color: var(--corail-texte); font-size: 1rem; font-weight: 500; }
+body.tel .jt-poubelle svg.i { width: 24px; height: 24px; }
+body.tel .a4.jt.glisse-tache .jt-poubelle { display: flex; }
+body.tel .a4.jt.sur-poubelle .jt-poubelle { border-style: solid; background: var(--corail-trait); color: #FFFFFF; transform: scale(1.03); }

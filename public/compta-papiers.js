@@ -161,7 +161,10 @@
       // D116 (P-2) : le chemin du site (« où le trouver ») est replié, la ligne garde seulement qui et quand
       const ou = l[0].ou ? `<details class="cf-det"><summary>où le trouver</summary><div class="s">${esc(l[0].ou)}</div></details>` : '';
       const qui = l[0].bien || l[0].groupe ? `${esc(l[0].bien || l[0].groupe)} · ` : '';
-      h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${ou}</div></div>${deposer(ui)}</div>`;
+      // D167 (point 7) : date limite du moteur des cases (la plus proche du groupe) ; absente = rien d'inventé
+      const lim = l.map((x) => String(x.limite || '')).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort()[0];
+      const quand = lim ? ` · ${lim < new Date().toLocaleDateString('sv-SE') ? 'en retard depuis le' : 'à chercher avant le'} ${esc(ui.dateFr(lim))}` : '';
+      h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${quand}${ou}</div></div>${deposer(ui)}</div>`;
     }
     if (!m.banqueConnue) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
     // Relevés manquants, regroupés par compte.
@@ -366,6 +369,26 @@
     if (!r) return 'raison : à vérifier';
     const p = String(r).split(' ; ');
     return p.length > 2 ? `${p.slice(0, 2).join(' ; ')} ; et ${p.length - 2} autre${p.length > 3 ? 's' : ''}` : String(r);
+  }
+
+  // D168 (point 10) : contrôle de nuit « chaque facture rangée a son paiement » (api/_rien_en_trop.js, d.rien_en_trop).
+  // null = pas de contrôle pour cette entité (perso) ; absent / erreur = dit, jamais un 0.
+  const LIB_RIEN = { 'sans paiement': 'aucun paiement trouvé', 'hors note de frais': 'payée de ta poche, pas dans la note de frais', 'tiers sans montant': 'paiement du même fournisseur, autre montant', 'sans montant': 'montant pas lu sur la facture', 'non vérifiée': 'relevés de ses comptes pas encore pointés' };
+  function factureSansPaiement(d, ui) {
+    const r = d.rien_en_trop, esc = ui.esc, C = ui.COUL;
+    if (!r || typeof r !== 'object') return '';
+    if (r.absent || r.erreur || r.manque) return `${ui.H('Factures sans paiement trouvé')}<div class="card">${ui.row(C.ambre[0], C.ambre[1], 'search', 'Contrôle « chaque facture a son paiement » : à vérifier', r.erreur ? `non lu : ${esc(r.erreur)}` : r.manque ? `${esc(r.manque)} (contrôle du ${esc(ui.jm(r.le))})` : 'pas fait pour cette année (il passe la nuit, pour l’année en cours seulement)')}</div>`;
+    const c = r.compte || {}, tot = Object.values(c).reduce((a, n) => a + (Number(n) || 0), 0);
+    const av = Array.isArray(r.a_voir) ? r.a_voir : [];
+    const payees = Object.keys(c).filter((k) => !LIB_RIEN[k] && k !== 'récente').reduce((a, k) => a + (Number(c[k]) || 0), 0), recentes = Number(c['récente']) || 0;
+    const resume = `contrôle du ${esc(ui.jm(r.le))} : ${tot} facture${tot > 1 ? 's' : ''} rangée${tot > 1 ? 's' : ''}, ${payees} réglée${payees > 1 ? "s" : ""} (paiement trouvé ou décision)${recentes ? `, ${recentes} récente${recentes > 1 ? 's' : ''} (paiement pas encore passé)` : ''}`;
+    const ligne = (x) => `<div class="mt"><div><div class="t">${esc(nomLisible(String(x.nom || ''), ui, '').titre || x.nom || 'facture')}</div><div class="s">${esc([x.au ? ui.dateFr(x.au) : '', LIB_RIEN[x.statut] || x.statut].filter(Boolean).join(' · '))}</div></div><div class="amt">${x.montant == null ? '—' : ui.eur(x.montant)}</div></div>`;
+    const plus = av.length > 5 ? `<details class="cf-det"><summary>voir les ${av.length - 5} autres</summary>${av.slice(5).map(ligne).join('')}</details>` : '';
+    // relecture D168 : source non lue (PayPal…) = « à vérifier » ; aucune facture rangée = gris, jamais un vert trompeur
+    const res = Array.isArray(r.reserves) && r.reserves.length ? r.reserves : null;
+    const coul = res || av.length ? C.ambre : tot ? C.vert : C.gris;
+    const titre = res ? `${av.length} facture${av.length > 1 ? 's' : ''} sans paiement trouvé : à vérifier` : av.length ? `${av.length} facture${av.length > 1 ? 's' : ''} sans paiement trouvé` : tot ? 'Chaque facture rangée a son paiement' : 'Aucune facture rangée cette année';
+    return `<div id="pap-paiement"></div>${ui.H('Factures sans paiement trouvé', String(av.length))}<div class="card">${ui.row(coul[0], coul[1], 'search', titre, resume + (res ? ` · non lu : ${esc(res.join(' ; '))}` : ''))}${av.slice(0, 5).map(ligne).join('')}${plus}</div>`;
   }
 
   function plusDeDetails(ent, d, ui, L) {
@@ -578,6 +601,7 @@
       h += `<div class="pap-l" data-pap-liste="${k}"${ouvert === k ? '' : ' hidden'}>${ui.H(titres[k], esc(val(n)))}<div class="card">${corps[k]()}</div></div>`;
     }
 
+    if (!(L.close)) h += factureSansPaiement(d, ui); // D168 (point 10)
     h += plusDeDetails(ent, d, ui, L);
     return h;
   };

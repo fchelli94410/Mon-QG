@@ -179,7 +179,7 @@ test('C90 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aus
   assert.deepEqual(q.questions.map((x) => x.id), j.questions.map((x) => x.id), 'même question que l’accueil');
   assert.equal(q.lignes, undefined, 'lecture légère : pas la vue jour entière');
   const html = aSavoir({ ...(await vue('tout', base)), questions: q.questions });
-  assert.match(html, /J’ai tout vu[\s\S]*data-q="q1"[\s\S]*data-choix="Oui"/, 'la page finit par la question');
+  assert.match(html, /J’ai tout vu/); assert.doesNotMatch(html, /data-q="q1"/, 'C130 : plus de question à l’écran (Claude y répond)');
   const jour = readFileSync(new URL('../public/jour.js', import.meta.url), 'utf8');
   assert.ok(jour.includes("de && de.source !== 'jour' ? api('&vue=questions').catch(() => null) : null"));
   assert.ok(jour.includes('questions: q0.questions, questions_en_attente: q0.questions_en_attente'));

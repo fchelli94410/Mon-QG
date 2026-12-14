@@ -364,7 +364,9 @@ export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, i
 export async function fichiersLMNP(at, an) {
   const L = await import('./_lmnp.js');
   const cat = L.catalogueRegle(L.BIENS, null), out = [], vus = new Set();
-  const biens = cat.map((b) => ({ id: b.id, nom: b.nom }));
+  // D165 (14/12, point 1) : un dossier commun (type « commun » : impôts et comptable, banques) ou partagé par plusieurs biens
+  // (ex. Recettes) ne dit pas le bien du fichier : le bien lu sur la pièce ne le contredit pas (api/_compta_pieces.js › lignePiece)
+  const biens = cat.map((b) => ({ id: b.id, nom: b.nom, ...(b.type === 'commun' ? { commun: true } : {}) }));
   // 05/12 : tous les dossiers listés en même temps (un par un, la liste mangeait le temps du lot)
   const taches = cat.flatMap((b) => {
     const docs = b.docs.map((d0) => L.docDeLAnnee(d0, an)).filter((d) => !d.absent).map((d) => ({ id: d.id, nom: d.nom, freq: d.freq }));
@@ -372,8 +374,11 @@ export async function fichiersLMNP(at, an) {
     return chemins.map((c) => ({ b, docs, c }));
   });
   const listes = await Promise.all(taches.map((t) => L.fichiersDe(at, t.c)));
-  taches.forEach(({ b, docs }, i) => {
-    for (const f of L.fichiersPropres(b, listes[i].fichiers || [], cat, an)) if (!vus.has(f.id)) { vus.add(f.id); out.push({ ...f, bien: b.id, docs, biens }); }
+  const parChemin = /** @type {Record<string, Set<string>>} */ ({});
+  for (const t of taches) (parChemin[t.c] = parChemin[t.c] || new Set()).add(t.b.id);
+  taches.forEach(({ b, docs, c }, i) => {
+    const partage = parChemin[c].size > 1 ? [...parChemin[c]].sort() : null; // biens qui listent ce dossier
+    for (const f of L.fichiersPropres(b, listes[i].fichiers || [], cat, an)) if (!vus.has(f.id)) { vus.add(f.id); out.push({ ...f, bien: b.id, docs, biens, ...(partage ? { partage } : {}) }); }
   });
   return out;
 }
@@ -514,7 +519,7 @@ export async function fichiersSuivis(at, { domaine, an, depot }) {
   if (!fichiers) {
     fichiers = await source(at, annee);
     const docs = {}; for (const f of fichiers) docs[f.bien] = f.docs;
-    await depot.listeEcrire(cleListe, { fichiers: fichiers.map(({ id, nom, dossier, modifie, taille, bien }) => ({ id, nom, dossier, modifie, taille, bien })), docs, biens: (fichiers[0] && fichiers[0].biens) || [] }).catch(() => {});
+    await depot.listeEcrire(cleListe, { fichiers: fichiers.map(({ id, nom, dossier, modifie, taille, bien, partage }) => ({ id, nom, dossier, modifie, taille, bien, ...(partage ? { partage } : {}) })), docs, biens: (fichiers[0] && fichiers[0].biens) || [] }).catch(() => {});
   }
   return { annee, fichiers };
 }

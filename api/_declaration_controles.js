@@ -144,7 +144,7 @@ export function comparerSaisie(feuille, saisis = {}) {
  * (à recopier à la main). Format des PDF d'impots.gouv à confirmer sur la déclaration des revenus 2026 (mai 2027).
  * @param {string} texte @param {string[]} codes numéros de case attendus (ceux de la feuille)
  */
-export function casesDuTexte(texte, codes) {
+export function casesDuTexte(texte, codes, coches = []) {
   const t = String(texte || '').replace(/[  ]/g, ' ').replace(/\r\n?/g, '\n'); // D143 (relecture) : fins de ligne Windows
   const cases = {}, nonTrouvees = [];
   const NB = '-?(?:\\d{1,3}(?: \\d{3})+|\\d{1,9})(?:,\\d+)?(?!\\d)'; // D143 (relecture) : jamais un SIREN/SIRET (10 chiffres et plus)
@@ -152,12 +152,15 @@ export function casesDuTexte(texte, codes) {
     const code = c.replace(/[^0-9A-Z]/gi, '');
     // D143 (14/12, point 28, FC3) : récapitulatif de télédéclaration impots.gouv, une case par ligne « 1GB Libellé - Déclarant 1 : 27655 »
     // (le libellé contient un tiret et un chiffre). Une ligne qui commence par la case décide seule : un seul « : nombre » en fin de
-    // ligne = la valeur ; sinon (case à cocher « X », montant ailleurs, deux nombres) non trouvée, jamais une année ou un nombre voisin.
+    // ligne = la valeur ; « : X » seul = case cochée (1, D145) ; sinon (montant ailleurs, deux nombres) non trouvée, jamais une année ou un nombre voisin.
     const debut = new RegExp(`(?:^|\\n)[ \\t]*${code}[ \\t]([^\\n]*)`, 'i').exec(t);
     if (debut) {
       const reste = debut[1], fin = new RegExp(`:[ \\t]*(${NB})[ \\t]*(?:€|euros?)?[ \\t]*$`, 'i').exec(reste);
       const plusieurs = (reste.match(new RegExp(`:[ \\t]*\\d`, 'g')) || []).length > 1;
-      if (fin && !plusieurs) cases[c] = Math.round(Number(fin[1].replace(/ /g, '').replace(',', '.'))); else nonTrouvees.push(c);
+      // D145 (14/12, point 28) : case à cocher du récapitulatif (« 8UU Case à cocher … : X ») = cochée = 1, comme la feuille
+      // seulement pour une case marquée « coche » dans config/efi.json (8UU, DSAE) : un « X » ailleurs reste non trouvé
+      const coche = coches.includes(c) && /:[ \t]*X[ \t]*$/.test(reste) && !/:[ \t]*\d/.test(reste);
+      if (fin && !plusieurs) cases[c] = Math.round(Number(fin[1].replace(/ /g, '').replace(',', '.'))); else if (coche) cases[c] = 1; else nonTrouvees.push(c);
       continue;
     }
     // Ancienne forme (« Rémunérations 1GB 27 655 ») : « 2DC) » (informations connues de l'administration) n'est pas la case déclarée
