@@ -138,3 +138,25 @@ test('R2-8 écran : IBAN masqué dans la liste, entier dans la fiche, source dit
   assert.match(vide, /à renseigner/);
   assert.match(vide, /aucun relevé PDF/);
 });
+
+// D137 (14/12/2026, lot R3) : formes vues sur les vrais relevés (recopiées avec des IBAN d'exemple des normes, jamais les vrais).
+test('R3-1 bloc d\'identité du compte (IBAN + BIC) : gardé malgré les IBAN de contreparties, IBAN coupé sur 2 lignes recollé', () => {
+  const NL = 'NL91ABNA0417164300'; // exemple de la norme néerlandaise
+  // forme bunq : « Informations de compte / IBAN: … (coupé) / BIC: … », puis des contreparties avec leur IBAN
+  const bunq = `Informations de compte\nIBAN: FR14 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\nCompte privé\n2026-11-05 SFR\n${EX2}\nPrlvt - 24,46 €\n2026-11-06 X\n${NL}\n- 0,54 €\nRiepilogo transazioni di FR14 2004 1010 0505 0001 3M02 606`;
+  assert.deepEqual(ibanDuReleve(bunq), { iban: EX1 });
+  // forme Trade Republic : « IBAN <collé> / BIC … » en tête, une contrepartie entre parenthèses plus bas
+  assert.deepEqual(ibanDuReleve(`BANK\nIBAN ${EX1}\nBIC XXXXFRPPXXX\nNOM\nVirement Incoming transfer from X (${EX2}) 2500,00 €`), { iban: EX1 });
+  // forme BRED : « Votre Code BIC  Votre Code IBAN » puis « <BIC> <IBAN> » à la ligne
+  assert.deepEqual(ibanDuReleve('Votre Code BIC Votre Code IBAN\nXXXXFRPPXXX FR14 2004 1010 0505 0001 3M02 606\n(1) tarif local'), { iban: EX1 });
+  // un autre IBAN écrit AVANT le bloc : refusé (le bloc pourrait être celui d'un tiers)
+  assert.equal(ibanDuReleve(`Compte ${EX2}\nVIR RECU IBAN: FR14 2004 1010 0505 0001 3M02 606\nBIC: XXXXFRPP\n`).iban, null);
+  // deux blocs IBAN + BIC différents : aucun choisi, raison dite
+  const deux = ibanDuReleve(`IBAN: ${EX1}\nBIC: XXXXFRPP\nIBAN: ${EX2}\nBIC: YYYYDEFF\n`);
+  assert.equal(deux.iban, null);
+  assert.match(deux.raison, /plusieurs IBAN/);
+  // coupé sur 2 lignes mais clé fausse après recollage : refusé
+  assert.equal(ibanDuReleve('IBAN: FR15 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\n').iban, null);
+  // un RIB seul (sans IBAN écrit) n'est jamais converti en IBAN : rien deviné
+  assert.equal(ibanDuReleve('COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\n').iban, null);
+});

@@ -25,6 +25,31 @@ function ibanJuste(brut) {
 }
 const MOTIF_IBAN = /([A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){2,9})/g;
 
+/** IBAN collé sans blancs (retours à la ligne compris), gardé seulement à la longueur exacte du pays et avec une clé juste
+ * (D137 : un IBAN coupé sur deux lignes par le PDF est recollé ; rien de coupé ou d'ajouté). @param {string} brut */
+function ibanExact(brut) {
+  const c = String(brut).replace(/\s/g, '').toUpperCase();
+  const lg = /** @type {any} */ (LONGUEURS)[c.slice(0, 2)];
+  return lg && c.length === lg && FORMATS.iban(c) === null ? c : null;
+}
+/** Tous les IBAN à clé juste du texte, avec leur position. @param {string} t */
+function toutes(t) {
+  const L = [];
+  for (const m of String(t).toUpperCase().matchAll(MOTIF_IBAN)) { const b = ibanJuste(m[1]); if (b) L.push({ iban: b, i: m.index || 0 }); }
+  return L;
+}
+/** D137 : bloc d'identité du compte (IBAN accompagné du BIC). @param {string} t */
+function blocIdentite(t) {
+  const ibans = new Set();
+  let premier = Infinity;
+  const ajoute = (/** @type {string} */ v, /** @type {number} */ i) => { const b = ibanExact(v); if (b) { ibans.add(b); premier = Math.min(premier, i); } };
+  // « IBAN: <valeur, peut-être sur 2 lignes> » puis « BIC » à la ligne
+  for (const m of t.matchAll(/\bIBAN\b\s*:?\s*([A-Z]{2}\d{2}[A-Z0-9 \n]{8,40}?)\s*\n\s*BIC\b/gi)) ajoute(m[1], m.index || 0);
+  // « Code BIC   Code IBAN » puis à la ligne « <BIC> <IBAN> »
+  for (const m of t.matchAll(/\bBIC\s+(?:Votre\s+)?(?:Code\s+)?IBAN\s*\n\s*[A-Z0-9]{8,11}\s+([A-Z]{2}\d{2}[A-Z0-9 ]{8,40})/gi)) ajoute(m[1].trim(), m.index || 0);
+  return { ibans, premier };
+}
+
 /** REG6 : IBAN écrit après le mot « IBAN » sur un relevé, gardé seulement s'il est le SEUL IBAN à clé juste de tout le relevé
  * (relecture D136 : un IBAN de tiers dans une opération, avec ou sans le mot « IBAN », fait refuser). @param {string} texte
  * @returns {{ iban: string|null, raison?: string }} */
@@ -41,6 +66,16 @@ export function ibanDuReleve(texte) {
   for (const m of t.toUpperCase().matchAll(MOTIF_IBAN)) { const b = ibanJuste(m[1]); if (b) partout.add(b); }
   for (const b of vus) partout.add(b);
   if (vus.size === 1 && partout.size === 1) return { iban: [...vus][0] };
+  // D137 (lot R3) : bloc d'identité du compte = IBAN écrit avec le BIC de la banque, au haut du relevé (« IBAN: … BIC: … », bunq et
+  // Trade Republic ; « Code BIC  Code IBAN » puis les deux valeurs, BRED). Les IBAN de contreparties des opérations n'ont jamais de BIC
+  // collé. Gardé même si des contreparties ont un IBAN, seulement s'il est seul de son espèce ET qu'aucun autre IBAN n'est écrit avant lui.
+  const bloc = blocIdentite(t);
+  if (bloc.ibans.size === 1) {
+    const c = [...bloc.ibans][0];
+    const avant = toutes(t).some((x) => x.iban !== c && x.i < bloc.premier);
+    if (!avant) return { iban: c };
+  }
+  if (bloc.ibans.size > 1) return { iban: null, raison: `plusieurs IBAN avec un BIC dans le relevé (${bloc.ibans.size}) : aucun choisi` };
   if (partout.size > 1 && vus.size >= 1) return { iban: null, raison: `plusieurs IBAN dans le relevé (${partout.size}) : aucun choisi` };
   return { iban: null, raison: cleFausse ? 'IBAN du relevé illisible (clé fausse)' : 'aucun IBAN écrit après « IBAN » sur le relevé' };
 }
