@@ -510,8 +510,8 @@
      "jour": 5,
      "moisSuivant": true,
      "mots": "@BOOKING",
-     "collecte": "toi",
-     "ou": "Booking (extranet, code SMS)",
+     "collecte": "mail",
+     "ou": "mail de Booking (facture PDF jointe, D196)",
      "activite": true,
      "parAn": {
       "2025": {
@@ -799,8 +799,8 @@
      "jour": 5,
      "moisSuivant": true,
      "mots": "@BOOKING",
-     "collecte": "toi",
-     "ou": "Booking (extranet, code SMS)",
+     "collecte": "mail",
+     "ou": "mail de Booking (facture PDF jointe, D196)",
      "activite": true,
      "parAn": {
       "2025": {
@@ -2597,6 +2597,7 @@
     "sujet": {"re": "\\binvoice\\b|\\bfacture\\b"},
     "type": "Facture Booking",
     "bien": {"parIdentifiant": {"motif": {"re": "Identifiant de l.h[ée]bergement\\s*:\\s*(\\d+)"}, "plateforme": "booking"}},
+    "typeSelonTexte": {"motif": {"re": "\\bcommission\\b"}, "type": "Facture commission Booking"},
     "lirePdf": true,
     "typeSur": true,
     "note": "15/12/2026 (D196) : Booking envoie chaque facture (commission du mois, indemnisation) par mail avec le PDF joint ; le bien est lu dans le PDF (Identifiant de l'hébergement), comparé à biens › nuits › booking. Plus besoin du site pour les factures."

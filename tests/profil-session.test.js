@@ -68,9 +68,22 @@ test('D196 : tour de nuit : un tous les 7 jours, noté avant, marge de 2 h', asy
 test('D196 : site « parMail » (Booking) jamais ouvert pour télécharger ; champ vérifié', async () => {
   const S = await import('../pc/sites.mjs');
   const conf = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8'));
-  assert.equal(conf.sites.find((s) => s.id === 'booking').parMail, 'noreply@booking.com');
+  assert.equal(conf.sites.find((s) => s.id === 'booking').parMail, true);
   const src = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
   assert.match(src, /if \(!PASSAGE && s\.parMail\)/);
   assert.ok(src.indexOf('if (!PASSAGE && s.parMail)') < src.indexOf('await estConnecte(page, url, s)'));
   assert.ok(typeof S.validerConfig === 'function');
+});
+
+test('D196 (relecture) : cookies de session gardés par le robot lui-même (fichier du PC), jamais ceux à date de fin', async () => {
+  const { sauverCookiesSession, lireCookiesSession } = await import('../pc/profil-session.mjs');
+  const f = path.join(tmp(), 'c.json');
+  assert.deepEqual(lireCookiesSession(f), []);
+  const n = sauverCookiesSession(f, [{ name: 's', value: 'v', domain: '.booking.com', path: '/', expires: -1 }, { name: 'p', value: 'v', domain: '.x.fr', path: '/', expires: 1900000000 }]);
+  assert.equal(n, 1);
+  assert.deepEqual(lireCookiesSession(f), [{ name: 's', value: 'v', domain: '.booking.com', path: '/' }]);
+  const src = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  const f0 = src.indexOf('async function fermerChrome(');
+  assert.ok(f0 > 0 && src.indexOf('sauverCookiesSession(COOKIES_F', f0) < src.indexOf("send('Browser.close')", f0));
+  assert.match(src, /ctx\.addCookies\(c\)/);
 });

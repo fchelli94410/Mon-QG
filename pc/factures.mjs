@@ -27,7 +27,7 @@ import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, IN
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs'; // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
-import { garderSessions } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
+import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
@@ -63,6 +63,7 @@ const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).repla
 // D196 : --si-du=N (tâche de nuit) : téléchargement seulement si le dernier tour date d'au moins N jours
 const SI_DU = Number((process.argv.find((a) => a.startsWith('--si-du=')) || '').slice(8)) || 0;
 const TOUR_F = path.join(INDEX, 'tour-telechargement.json');
+const COOKIES_F = path.join(INDEX, 'cookies-session-robot.json'); // D196 : cookies de session gardés par le robot (PC seulement)
 if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE) {
   const t = tourAFaire(lireDernier(TOUR_F), Date.now(), SI_DU);
   log(`Tour de nuit : ${t.raison}${t.faire ? ' : téléchargement lancé' : ''}`);
@@ -109,6 +110,8 @@ async function attendreChrome(port, ms = 30000) {
 }
 // Fermeture sûre : Chrome est toujours fermé, même après une panne (arbre de processus compris sous Windows).
 async function fermerChrome(navigateur, proc) {
+  // D196 : cookies de session gardés par le robot avant la fermeture (remis au lancement suivant)
+  if (navigateur) { try { const c = navigateur.contexts()[0]; if (c) sauverCookiesSession(COOKIES_F, await c.cookies()); } catch { /* Chrome déjà fermé */ } }
   if (navigateur) { try { const s = await navigateur.newBrowserCDPSession(); await s.send('Browser.close'); } catch { /* déjà fermé */ } }
   const fini = proc.exitCode !== null || await Promise.race([new Promise((ok) => proc.once('exit', () => ok(true))), new Promise((ok) => setTimeout(() => ok(false), 8000))]);
   if (fini) return;
@@ -551,7 +554,7 @@ async function passerLesSites() {
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
-      if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = `documents pris dans les mails de ${s.parMail}`; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
+      if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
       if (url) {
         // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
         // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
@@ -617,6 +620,7 @@ try {
   navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   ctx = navigateur.contexts()[0] || await navigateur.newContext();
   await ctx.route(ADRESSES_INTERDITES, (r) => r.abort()); // SEC3 : jamais impots.gouv ni FranceConnect
+  { const c = lireCookiesSession(COOKIES_F); if (c.length) await ctx.addCookies(c).then(() => log(`Sessions remises : ${c.length} cookie(s) de session.`)).catch((e) => log(`Sessions non remises : ${String(e.message).split('\n')[0]}`)); }
   if (APPRENDRE) await apprendreLesSites();
   else {
   const bilan = await passerLesSites();

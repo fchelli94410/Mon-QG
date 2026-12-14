@@ -26,3 +26,16 @@ export function garderSessions(profil) {
   fs.writeFileSync(fichier, JSON.stringify(prefs)); // sans BOM (Chrome refuse un JSON avec BOM)
   return { change: true, avant: avant ?? null };
 }
+
+// (relecture D196) Chrome peut remettre par défaut un réglage de démarrage écrit à la main (préférences protégées) :
+// en plus, le robot garde lui-même ses cookies de session (sans date de fin) dans un fichier du PC à la fin de chaque
+// lancement et les remet au suivant. Le fichier reste sur le PC (IndexDocs), comme le profil ; jamais copié ni envoyé.
+export const deSession = (cookies) => (cookies || []).filter((c) => c && c.name && c.domain && (c.expires === -1 || c.expires === undefined));
+export function sauverCookiesSession(fichier, cookies) {
+  const l = deSession(cookies);
+  fs.writeFileSync(fichier, JSON.stringify(l));
+  return l.length;
+}
+export function lireCookiesSession(fichier) {
+  try { return deSession(JSON.parse(fs.readFileSync(fichier, 'utf8'))).map(({ expires, ...c }) => c); } catch { return []; }
+}

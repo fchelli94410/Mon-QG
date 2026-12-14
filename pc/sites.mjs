@@ -56,8 +56,8 @@ export function validerConfig(conf) {
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
-    // D196 : parMail = les documents du site arrivent par mail (expéditeur dit) : le robot n'y télécharge plus rien
-    if (s.parMail !== undefined && !(typeof s.parMail === 'string' && /@/.test(s.parMail))) pb.push(`${n} : parMail doit dire l'expéditeur des mails`);
+    // D196 : parMail = les documents du site arrivent par mail (règle de config/lmnp.json › collecteMails) : le robot n'y télécharge plus rien
+    if (s.parMail !== undefined && s.parMail !== true) pb.push(`${n} : parMail vaut true ou est absent`);
     // 14/12 : sms = motif du nom du site dans le texte du SMS lu sur le PC (pc/sms-pc.mjs) ; jamais pour une banque (lecture seule, validation dans son appli)
     if (s.sms !== undefined) { if (typeof s.sms !== 'string' || !s.sms.trim() || s.type === 'banque') pb.push(`${n} : sms = motif du nom du site (pas de banque)`); else { try { new RegExp(s.sms, 'i'); } catch { pb.push(`${n} : motif sms illisible`); } } }
     if (s.clavierVirtuel !== undefined) {
