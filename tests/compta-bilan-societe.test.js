@@ -133,10 +133,10 @@ test('Chelsy Invest (société civile, non assujettie, sans dépôt au greffe) :
   const l = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: CHELSY, decl: null, papiers: null });
   formeValide(l);
   assert.match(par(l, 'approbation').detail, /associés/);
-  assert.ok(l.every((e) => e.etat !== ETATS.fait || e.id === 'greffe'), JSON.stringify(l.map((e) => [e.id, e.etat])));
-  // relecture F3 (FAIBLE 5) : pas de dépôt au greffe = « Sans objet », avec la raison lue dans les réglages
+  assert.ok(l.every((e) => e.etat !== ETATS.fait), JSON.stringify(l.map((e) => [e.id, e.etat])));
+  // relecture F3 (FAIBLE 5) puis D119 (C2) : pas de dépôt au greffe = état « sans objet », avec la raison lue dans les réglages
   const g = par(l, 'greffe');
-  assert.equal(g.etat, ETATS.fait); assert.match(g.detail, /^Sans objet : /);
+  assert.equal(g.etat, ETATS.sansObjet); assert.match(g.detail, /pas de dépôt des comptes\.$/);
   assert.ok(g.source.includes(CHELSY.greffe.raison) && g.source.includes(CHELSY.greffe.source), g.source);
 });
 
@@ -151,7 +151,7 @@ test('année établie par le cabinet (liasse lue, décision signée pas lue) : r
   formeValide(l);
   // D118 : écritures de fin 2025 de Chelsy lues (liasse.annees.2025.coupure.source) : clôture « fait » (règle M3)
   const etats = Object.fromEntries(l.map((e) => [e.id, e.etat]));
-  assert.deepEqual(etats, { papiers: ETATS.fait, ecritures: ETATS.aVerifier, coupure: ETATS.fait, tva: ETATS.aVerifier, is: ETATS.fait, liasse: ETATS.fait, approbation: ETATS.aVerifier, greffe: ETATS.fait });
+  assert.deepEqual(etats, { papiers: ETATS.fait, ecritures: ETATS.aVerifier, coupure: ETATS.fait, tva: ETATS.aVerifier, is: ETATS.fait, liasse: ETATS.fait, approbation: ETATS.aVerifier, greffe: ETATS.sansObjet });
   assert.equal(par(l, 'papiers').detail, 'Grand livre du cabinet lu.');
   const lia = par(l, 'liasse'); assert.match(lia.source, /2025 - Bilan - Chelsy Invest\.pdf/);
   for (const e of l) assert.doesNotMatch(e.detail, /déposer|à faire/i, `${e.id} : ${e.detail}`);

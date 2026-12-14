@@ -43,10 +43,10 @@ const echeanceApprobation = (cfg, an) => { const e = cfg && cfg.approbation && c
 function etapeGreffe(cfg, an, close) {
   const g = cfg && cfg.greffe;
   if (!g) return etapeSoc('greffe', ETATS.aVerifier, 'Règle du greffe absente des réglages.', 'réglages de la société : bloc « greffe » absent');
-  // relecture F3 (FAIBLE 5) : ETATS n'a pas d'état « sans objet » : « fait » avec les mots « Sans objet », raison et source des réglages
+  // D119 (C2, T-2) : état « sans objet » (gris), plus « fait » ; raison et source des réglages
   if (g.depotObligatoire === false) {
     const raison = [g.raison, g.source].filter((x) => String(x || '').trim()).join(' (') + (g.raison && g.source ? ')' : '');
-    return raison ? etapeSoc('greffe', ETATS.fait, `Sans objet : ${g.forme || 'société'}, pas de dépôt.`, `réglages de la société (greffe › depotObligatoire : non) : ${raison}`)
+    return raison ? etapeSoc('greffe', ETATS.sansObjet, `${(g.forme || 'société').charAt(0).toUpperCase()}${(g.forme || 'société').slice(1)} : pas de dépôt des comptes.`, `réglages de la société (greffe › depotObligatoire : non) : ${raison}`)
       : etapeSoc('greffe', ETATS.aVerifier, 'Dépôt non obligatoire : raison absente des réglages.', 'réglages de la société : greffe › depotObligatoire sans raison ni source');
   }
   const lu = g.depotsLus && g.depotsLus[String(an)];
@@ -100,7 +100,7 @@ function etapesSocieteClose(an, cfg, { auj, rapprochementTVA = null }) {
   if (!T) out.push(etapeSoc('tva', ETATS.aVerifier, 'Grand livre du cabinet pas lu.', srcGL));
   else if (!T.ok) out.push(etapeSoc('tva', ETATS.aVerifier, 'Comptes de TVA à vérifier.', `${srcGL} ; ${ptsT(T)}`));
   else if (RT && RT.etat === 'non_assujettie') out.push(etapeSoc('tva', ETATS.fait, 'Pas soumise à la TVA (confirmé).', `${srcGL} : aucun compte de TVA mouvementé ; ${String((cfg.tva.confirmationSIE || {}).source || '')}`));
-  else if (RT && RT.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', `${srcGL} : aucun compte de TVA mouvementé ; ${ptsT(RT)}`));
+  else if (RT && RT.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer aux impôts.', `${srcGL} : aucun compte de TVA mouvementé ; ${ptsT(RT)}`));
   else if (RT && RT.etat === 'egal') out.push(etapeSoc('tva', ETATS.fait, 'Déclarations de TVA égales aux comptes.', `${srcGL} : comptes 445 en ordre ; déclarations de TVA ${an} chargées dans Mon QG, égales aux comptes`));
   else if (RT && RT.etat !== 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', `${srcGL} ; ${ptsT(RT)}`));
   else out.push(etapeSoc('tva', ETATS.aVerifier, `Copies des déclarations de TVA ${an} à ajouter (à vérifier).`, 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
@@ -187,7 +187,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     if (amont) out.push(etapeSoc('tva', ETATS.aVerifier, amont, src));
     else if (!T || !R) out.push(etapeSoc('tva', ETATS.aVerifier, 'Suivi de la TVA pas lu.', src));
     else if (R.etat === 'non_assujettie') out.push(etapeSoc('tva', ETATS.fait, 'Pas soumise à la TVA (confirmé).', src));
-    else if (R.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', src));
+    else if (R.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer aux impôts.', src));
     else if (T.ok === false) out.push(etapeSoc('tva', ETATS.aVerifier, 'Comptes de TVA à vérifier.', src));
     else if (R.etat === 'egal') out.push(etapeSoc('tva', enCours ? ETATS.enCours : ETATS.fait, 'Déclarations de TVA égales aux comptes.', src));
     else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Copies des déclarations de TVA à ajouter (à vérifier).', src)); // D115 (F5, I5) ; D117 (B-1) : « ajouter » une copie, pas « déposer » aux impôts

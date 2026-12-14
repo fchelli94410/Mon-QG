@@ -105,7 +105,7 @@
     if (b.etat) {
       // D103 tour 3 : le chiffre en tête, comme « 55 dépenses à justifier »
       const nq = nb(b.entrees && b.entrees.questions);
-      const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? 'lignes du relevé en retard' : ''].filter(Boolean);
+      const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? (Array.isArray(b.enRetard) && b.enRetard.length ? pl(b.enRetard.length, 'ligne du relevé en retard', 'lignes du relevé en retard') : 'Lignes du relevé en retard : à vérifier') : ''].filter(Boolean); // D119 (C2, A-1) : nombre lu (banque.enRetard), sinon « à vérifier »
       const titre = b.etat === 'bloquant' ? (mot.length ? mot.join(' · ') : 'Contrôle de l’année pas encore vert') : `Contrôle de l’année : ${ui.esc(b.etat)}`;
       // D106 (A3) : entrées d'argent à expliquer = mêmes mots et même icône que dans Papiers
       if (b.etat === 'bloquant' && nq && b.entrees && b.entrees.bloquant) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer'), 'dire d’où vient chaque virement', ' data-onglet="2"'));
