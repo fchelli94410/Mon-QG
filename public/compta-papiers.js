@@ -196,6 +196,15 @@
     if (i < 0 && garde.length > 1 && dc && garde[garde.length - 1].toLowerCase() === dc) garde = garde.slice(0, -1);
     return { titre: sansRef(garde.join(' · ')) || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
   }
+  // D120 (C3, P-3) : titre tout en capitales (« AVIS DECHEANCE 79 3M ETH ») écrit en casse normale, affichage seul :
+  // mots de 4 lettres ou plus en minuscules, première lettre en capitale ; sigles courts (3 lettres ou moins) et mots avec chiffres gardés ;
+  // aucun accent ni mot ajouté (pas de source) ; le nom brut reste en infobulle. Titre qui a déjà des minuscules : inchangé.
+  const casse1 = (s) => {
+    if (/[a-zà-ÿ]/.test(s) || (s.match(/[A-ZÀ-Þ]/g) || []).length < 4) return s;
+    const m = s.split(/(\s+)/).map((w) => (/\d/.test(w) || w.length <= 3 ? w : w.toLowerCase())).join('');
+    return m.replace(/[a-zà-ÿ]/, (c) => c.toUpperCase());
+  };
+  const casse = (t) => String(t || '').split(' · ').map(casse1).join(' · '); // chaque morceau du titre à part
   const dossierCourt = (d) => String(d || '').split('/').map((x) => x.trim()).filter(Boolean).pop() || '';
   // D107 (K4) : dossier monté sans son numéro de rangement (« 1 - Achat, prêt et gros travaux » → « Achat, prêt et gros travaux »)
   const dossierAffiche = (d) => dossierCourt(d).replace(/^\d+\s*-\s*/, '');
@@ -225,7 +234,7 @@
         const N = nom ? nomLisible(nom, ui, dossier) : { titre: '', date: '' };
         const r = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x.date || '')), quand = N.date || (r && ui.MOIS[Number(r[2]) - 1] ? `${Number(r[3])} ${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` : '');
         const bas = [dossierAffiche(dossier) ? esc(dossierAffiche(dossier)) : '', info || 'montant à vérifier'].filter(Boolean).join(' · ');
-        return `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${N.titre ? esc(N.titre) : 'nom non lu'}</div>${quand ? `<div class="s">${esc(quand)}</div>` : ''}<div class="s"${!lnk && dossier ? ` title="${esc(dossier)}"` : ''}>${bas}${lnk ? ' · ' + lnk : ''}</div></div>`;
+        return `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${N.titre ? (casse(N.titre) !== N.titre ? `<span title="${esc(N.titre)}">${esc(casse(N.titre))}</span>` : esc(N.titre)) : 'nom non lu'}</div>${quand ? `<div class="s">${esc(quand)}</div>` : ''}<div class="s"${!lnk && dossier ? ` title="${esc(dossier)}"` : ''}>${bas}${lnk ? ' · ' + lnk : ''}</div></div>`;
       };
       const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
       const actions = cle && an

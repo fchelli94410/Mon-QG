@@ -57,7 +57,7 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, noms = {}, b
     return vide;
   }
   const depart = (/** @type {string} */ c) => { const x = (balancePrec || []).find((y) => String(y.num) === String(c)); return x ? cts(x.solde) : null; };
-  const libBalance = (/** @type {string} */ c) => { const x = (balancePrec || []).find((y) => String(y.num) === String(c)); return x ? String(x.lib || '') : ''; };
+  const libBalance = (/** @type {string} */ c) => { const x = (balancePrec || []).find((y) => String(y.num) === String(c)); return x ? String(x.nom || x.lib || '') : ''; }; // D120 (C3, R-6) : nom d'écran lu en config (nom), sinon libellé de la balance
   // Lignes : chaque mouvement d'un compte bancaire (une opération entre deux comptes bancaires compte deux mouvements)
   const lignes = [], internes = [], placements = [];
   for (const o of tenue.reelles) {

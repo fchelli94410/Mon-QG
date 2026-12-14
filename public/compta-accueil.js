@@ -105,11 +105,15 @@
     if (b.etat) {
       // D103 tour 3 : le chiffre en tête, comme « 55 dépenses à justifier »
       const nq = nb(b.entrees && b.entrees.questions);
-      const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? (Array.isArray(b.enRetard) && b.enRetard.length ? pl(b.enRetard.length, 'ligne du relevé en retard', 'lignes du relevé en retard') : 'Lignes du relevé en retard : à vérifier') : ''].filter(Boolean); // D119 (C2, A-1) : nombre lu (banque.enRetard), sinon « à vérifier »
+      const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? (Array.isArray(b.enRetard) && b.enRetard.length ? `Expliquer ${pl(b.enRetard.length, 'ligne du relevé', 'lignes du relevé')}` : 'Lignes du relevé en retard : à vérifier') : ''].filter(Boolean); // D119 (C2, A-1) : nombre lu (banque.enRetard), sinon « à vérifier »
       const titre = b.etat === 'bloquant' ? (mot.length ? mot.join(' · ') : 'Contrôle de l’année pas encore vert') : `Contrôle de l’année : ${ui.esc(b.etat)}`;
       // D106 (A3) : entrées d'argent à expliquer = mêmes mots et même icône que dans Papiers
       if (b.etat === 'bloquant' && nq && b.entrees && b.entrees.bloquant) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer'), 'dire d’où vient chaque virement', ' data-onglet="2"'));
-      else lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, 'contrôle de l’année', ' data-onglet="2"'));
+      else {
+        // D120 (C3) : enRetard = lignes « à justifier » sans papier depuis plus de 45 jours (api/_banque_juge.js, DELAI_JUSTIFIER), donc comprises dans les dépenses à justifier
+        const retard = b.etat === 'bloquant' && b.bloquantDebits && Array.isArray(b.enRetard) && b.enRetard.length && !(b.entrees && b.entrees.bloquant);
+        lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, retard ? (aj ? 'sans papier depuis plus de 45 jours, comprises dans les dépenses à justifier' : 'sans papier depuis plus de 45 jours') : 'contrôle de l’année', ' data-onglet="2"'));
+      }
     }
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
 

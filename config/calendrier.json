@@ -51,6 +51,7 @@
       "source": "CGI art. 1447 et 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
       "fait": null,
       "titreEcran": "Payer la CFE 2026 (impôt local de la société), s'il y a un avis",
+      "noteEcran": "Avis de CFE à chercher dans l'espace professionnel de la société (aucune CFE dans les comptes 2025)",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
@@ -313,6 +314,7 @@
       "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
       "fait": null,
       "titreEcran": "Déclarer les intérêts ou dividendes versés en 2026 (IFU 2561)",
+      "noteEcran": "À confirmer : aucun dividende ni intérêt versé noté en 2026",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
@@ -407,6 +409,7 @@
       "source": "CGI art. 1447 et 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
       "fait": null,
       "titreEcran": "Payer la CFE 2027 (impôt local de la société), s'il y a un avis",
+      "noteEcran": "Avis de CFE à chercher dans l'espace professionnel de la société (aucune CFE dans les comptes 2025)",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
