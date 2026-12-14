@@ -46,7 +46,7 @@ test('ECR22 : 8 colonnes de J à J+7 ; aujourd’hui = la liste de ma_journee (r
   assert.deepEqual(v.jours.map((j) => j.date), [0, 1, 2, 3, 4, 5, 6, 7].map(J));
   const ids0 = v.jours[0].cartes.map((x) => x.id);
   for (const id of ['t-retard', 'e-due', 't-auj', 't-faite']) assert.ok(ids0.includes(id), id);
-  assert.ok(v.jours[1].cartes.some((x) => x.id === 'r-1'));
+  assert.ok(!v.jours.slice(1).some((j) => j.cartes.some((x) => x.id === 'r-1')), 'C139 : une relance à venir n’est dans aucune colonne future');
   assert.ok(v.jours[3].cartes.some((x) => x.id === 't-j3'));
   assert.ok(!v.jours.some((j) => j.cartes.some((x) => x.id === 't-j9' || x.id === 't-archivee')));
 });

@@ -652,7 +652,10 @@ export function guichet(k) {
       if (!m) continue;
       if (reportee_le) await trace('qg_questions', id, 'reportee', null, { au: 'lendemain', raison: 'plafond de 5 questions, place prise par une question urgente' }).catch(() => {});
     }
-    return p.file.filter((x) => !pasNotees.has(x.id));
+    const file = p.file.filter((x) => !pasNotees.has(x.id));
+    // D170 : combien attendent demain (plafond de 5 du jour atteint) : dit à l'écran, sinon une file vide fait croire qu'il n'y a rien
+    Object.defineProperty(file, 'demain', { value: p.demain.length, enumerable: false });
+    return file;
   }
 
   return { poser, trier, traiter, reponseExistante, apresReponse, fermerParClaude, preparer, rang, pasClaire, planifier };

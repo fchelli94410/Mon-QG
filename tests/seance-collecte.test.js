@@ -32,11 +32,13 @@ test('SEC4 : champ sensible rempli seulement avec une valeur du coffre de Window
   const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
   const remplis = [...src.matchAll(/\.fill\(([^)]*)\)/g)].map((m) => m[1].trim());
   assert.ok(remplis.length >= 2, 'les saisies sont lues');
-  for (const v of remplis) assert.ok(['acces.identifiant', 'acces.motDePasse', 'codeTotp'].includes(v), `valeur saisie non permise : ${v}`);
+  for (const v of remplis) assert.ok(['acces.identifiant', 'acces.motDePasse', 'codeTotp', 'codeSms'].includes(v), `valeur saisie non permise : ${v}`);
   assert.doesNotMatch(src, /\.type\(|keyboard\.|pressSequentially|\.fill\(\s*['"`]/);
   assert.match(src, /let acces = lireCoffre\(s\.id\)/);
   assert.match(src, /const secret = champCode && !codeParSms\(texte\) \? lireCoffre\(s\.id, true\) : null/);
   assert.match(src, /const codeTotp = totp\(secret\.motDePasse\)/);
+  // 14/12/2026 (Franck) : code SMS lu sur le PC dans les notifications de Lien avec Windows (pc/sms-pc.mjs), jamais écrit en dur
+  assert.match(src, /const codeSms = await attendreCodeSms\(new RegExp\(s\.sms, 'i'\)/);
   // et jamais un secret écrit en dur dans le code du PC
   for (const f of ['factures.mjs', 'coffre.mjs', 'seance.mjs', 'sites.mjs', 'totp.mjs', 'sites-factures.json']) {
     const t = readFileSync(new URL(`../pc/${f}`, import.meta.url), 'utf8');

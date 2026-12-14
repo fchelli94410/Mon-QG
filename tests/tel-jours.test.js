@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel, vitesseTrello, TRELLO } from '../public/jours-tel.js';
+import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel, vitesseTrello, TRELLO, ordreTel, compteJour, bandeauTel, estMail } from '../public/jours-tel.js';
 import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
 import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
 import { pageAttends } from '../public/attends.js';
@@ -33,13 +33,13 @@ test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », car
   assert.match(h, /<nav class="jt-points"[^]*?aria-current="true"/);
   const p0 = pageJour(D, D.jours[0], 0);
   assert.match(p0, /<header class="jt-tete"><h2>lundi 14<\/h2><span class="jt-nb" aria-label="3 cartes">3<\/span><button class="jt-menu-b" data-menu/);
-  const ordre = ['data-sorte="rdv"', 'data-id="a"', 'data-id="b"', 'data-id="c"', '+ Ajouter une carte'].map((x) => p0.indexOf(x));
+  const ordre = ['data-sorte="rdv"', 'data-id="b"', 'data-id="c"', 'data-id="a"', '+ Ajouter une carte'].map((x) => p0.indexOf(x)); // C136 : rendez-vous en haut, retards en bas
   assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
   assert.ok(p0.endsWith('+ Ajouter une carte</button></section>'), 'relecture 4 : le coach redit la 1re carte à faire = pas affiché');
   assert.ok(pageJour(D, D.jours[2], 2).endsWith('+ Ajouter une carte</button></section>'));
   assert.match(p0, /<\/ul><button class="jt-encore" data-encore hidden><\/button>/);
-  assert.match(p0, /class="jt-carte g-tache faite deja"/, 'les faites sont cachées, à voir par « ··· »');
-  assert.match(p0, /data-faites>Voir les 1 faite</);
+  assert.match(p0, /class="jt-carte g-tache faite"/, 'C136 : une carte cochée reste visible, cochée (comme Trello)');
+  assert.doesNotMatch(p0, /data-faites|jt-coach/, 'C136 : plus de « Voir les faites » ni de coach sur la page');
   assert.doesNotMatch(p0, /jt-groupe|<h3|jt-pastille|encore \d/, 'plus de groupes ni de pastilles ; un seul nombre (M3)');
   assert.match(pageJour(D, D.jours[3], 3), /Rien de prévu ce jour-là/);
   assert.match(pageJour(D, D.jours[3], 3), /data-aller="0">Revenir à aujourd’hui/);
@@ -60,7 +60,7 @@ test('Relecture 4 : le coach, une seule ligne, jamais la 1re carte redite', () =
   assert.equal(coachTel([{ id: 'x', genre: 'tache', titre: 'X', faite: true }]), '<p class="jt-coach">Tout est fait pour aujourd’hui. Belle journée.</p>');
   const deux = [{ id: 'p', genre: 'tache', titre: 'Premier' }, { id: 'q', genre: 'tache', titre: 'Second', retard: 1 }];
   assert.match(coachTel(deux), /<p class="jt-coach">Commence par « Second »/, 'une carte en retard plus bas : le coach la nomme');
-  assert.match(pageJour(D, jour(AUJ, 0, []), 0), /\+ Ajouter une carte<\/button><p class="jt-coach">Rien de prévu/);
+  assert.ok(pageJour(D, jour(AUJ, 0, []), 0).endsWith("+ Ajouter une carte</button></section>"), "C136 : pas de coach sur la page");
 });
 
 test('A1 : les étiquettes disent le retard en premier, puis le genre ; noms des jours', () => {
@@ -128,9 +128,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=11/);
+  assert.match(html, /tel\.css\?v=13/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=11', '/jours-tel.js?v=12', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=13', '/jours-tel.js?v=14', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -145,4 +145,28 @@ test('C135 : vitesse de défilement réglée comme Trello (react-beautiful-dnd) 
   assert.ok(vitesseTrello(58, 390, 2000) < vitesseTrello(30, 390, 2000), 'plus près = plus vite');
   assert.equal(vitesseTrello(10, 390, 100), 1, 'au tout début du geste : à peine');
   assert.ok(vitesseTrello(10, 390, 800) < 28, 'avant 1,2 s : encore adouci');
+});
+
+test('C136 : ordre par défaut (rendez-vous, puis à jour, puis retards du plus récent au plus ancien) ; une carte glissée garde sa place ; chaque carte dit sa nature', () => {
+  const c = [{ id: 'v', retard: 9 }, { id: 'w', retard: 1 }, { id: 'x' }, { id: 'r', genre: 'rdv' }, { id: 'y', retard: 3, ordre: 20261214000 }, { id: 'z' }].map((k) => ({ genre: 'tache', ...k }));
+  assert.deepEqual(ordreTel(c, '2026-12-14').map((k) => k.id), ['r', 'x', 'z', 'w', 'y', 'v']);
+  for (const [g, mot] of [['tache', 'Tâche'], ['relance', 'Relance'], ['echeance', 'Échéance'], ['mail', 'Mail']]) assert.ok(carteTel({ id: 'k', genre: g, titre: 't' }, AUJ).includes('>' + mot + '<'), g);
+  assert.ok(carteTel({ id: 'k', genre: 'rdv', titre: '10 h · t', heure: AUJ + 'T10:00' }, AUJ).includes('>Rendez-vous<'));
+  const f = carteTel({ id: 'k', genre: 'tache', titre: 't', faite: true }, AUJ);
+  assert.ok(f.includes('faite') && !f.includes('deja'), 'cochée : reste visible, comme Trello');
+});
+
+test('C137 : bandeau « Ma journée » (faites sur total, Rdv, Tâches, Mails à traiter, Relances) ; mails hors des colonnes ; plus de « À savoir »', () => {
+  const d = { aujourdhui: AUJ, jours: [jour(AUJ, 0, [
+    { id: 'r', genre: 'rdv', titre: 'Rdv' }, { id: 'a', genre: 'tache', titre: 'A' }, { id: 'b', genre: 'tache', titre: 'B', faite: true },
+    { id: 'm', genre: 'tache', sorte: 'mail', titre: 'Traiter le mail' }, { id: 'p', genre: 'mail', titre: 'Réponse prête' }, { id: 'l', genre: 'relance', titre: 'Relancer' }
+  ]), jour('2026-12-15', 1, [{ id: 'm2', genre: 'tache', sorte: 'mail', titre: 'Autre mail' }])], alertes_robots: [{ texte: 'Robot en panne' }] };
+  assert.deepEqual(compteJour(d), { faites: 1, total: 3, rdv: 1, taches: 1, relances: 1, mails: 3 });
+  assert.ok(estMail({ sorte: 'mail' }) && estMail({ genre: 'mail' }) && !estMail({ genre: 'tache' }));
+  const h = bandeauTel(compteJour(d));
+  assert.match(h, /Ma journée<\/span><b>1 faite sur 3<\/b>/); assert.match(h, /aria-valuenow="33"/);
+  for (const mot of ['Rdv', 'Tâche', 'Mails à traiter', 'Relance']) assert.ok(h.includes('<span>' + mot + '</span>'), mot);
+  const p = pageJour(d, d.jours[0], 0);
+  assert.ok(!p.includes('data-id="m"') && !p.includes('data-id="p"'), 'les mails ne sont plus dans les colonnes');
+  assert.ok(!/À savoir|data-alertes/.test(p), 'plus de « À savoir »');
 });

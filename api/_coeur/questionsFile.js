@@ -12,6 +12,7 @@
 import { ajouterJours } from './dates.js';
 
 export const MAX_PAR_JOUR = 5;
+export const VIEILLE_JOURS = 3; // D170 : une question jamais montrée depuis 3 jours passe en tête (une par jour)
 export const PAS_CLAIRE = 'pas claire'; // QUE4 : réponse facultative, la question est retirée, puis reposée une seule fois au passage suivant (guichet.poser)
 
 const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
@@ -57,6 +58,15 @@ export function planDuJour({ ouvertes, toutes, jour, max = MAX_PAR_JOUR, ordre =
   const file = ouvertes.filter((x) => poseeLe(x) === jour).sort(cmp);
   compte += file.length;
   const attente = ouvertes.filter((x) => poseeLe(x) !== jour).sort(cmp);
+  // D170 (14/12, point 2) : anti-oubli. Les questions de compta (rang 9) passaient toujours après les autres : 11 questions de la
+  // boîte, posées du 07 au 09/12, jamais montrées. Une place par jour (dans le plafond de 5) va à la plus ancienne question
+  // jamais montrée qui attend depuis 3 jours ou plus, si aucune question aussi ancienne n'est déjà dans la journée.
+  const vieux = ajouterJours(jour, -VIEILLE_JOURS), cree = (x) => String(x.cree_le || '').slice(0, 10);
+  const ancienne = (x) => !!cree(x) && cree(x) <= vieux, vieille = (x) => !poseeLe(x) && ancienne(x);
+  if (compte < max && !file.some(ancienne)) {
+    const v = attente.filter(vieille).sort((a, b) => cree(a).localeCompare(cree(b)))[0];
+    if (v && attente.indexOf(v) >= max - compte) { attente.splice(attente.indexOf(v), 1); attente.unshift(v); }
+  }
   const changements = [];
   for (const q of attente) {
     if (compte < max) { file.push(q); compte++; changements.push({ id: q.id, posee_jour: jour }); continue; }

@@ -271,7 +271,7 @@ export async function questionsDe(c, d, { lecture = false, docs = null } = {}) {
   pDocs.catch(() => {}); // lu seulement si une question cite un document
   const file = await fileQuestions(c, d, { plan: true, lecture });
   const montrees = file.slice(0, MAX_QUESTIONS), dq = { ...d, documents: await inv.documentsPourVue(montrees, { lire: () => pDocs }) };
-  return { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
+  return { questions: montrees.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, dq) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS), ...(file.demain ? { questions_demain: file.demain } : {}) };
 }
 /** @param {string} vue @param {any} [params] @param {any} [c] @param {{ lecture?: boolean }} [o] lecture : robot d'écran (C93), sans tri ni planifier des questions */
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { lecture = false } = {}) {
