@@ -208,15 +208,38 @@
     }
     if (I.controleOk === true) L.push(['Contrôle : barème appliqué au revenu imposable de l’avis', 'même impôt']);
     if (I.corrige && typeof I.corrige.montant === 'number') L.push(['Recalcul de l’appli avec la déclaration corrective (à confirmer par l’avis corrigé)', eu(I.corrige.montant)]);
-    h += `<details class="cf-pli"><summary>Comment c’est calculé</summary><div style="margin-top:6px">${L.map(([a, b]) => `<div class="mt"><div class="s">${ui.esc(a)}</div><div class="amt">${ui.esc(b)}</div></div>`).join('')}</div>`
-      + `<div class="s" style="margin-top:6px">${I.statut === 'lu' ? 'Impôt sur le revenu net, tel qu’écrit sur l’avis d’impôt de l’année (après réductions et crédits) ; il ne change que par un avis corrigé.' : 'Estimation de l’appli : revenus de l’année connus dans les réglages, barème de l’impôt ; elle bouge jusqu’à l’avis d’impôt.'}</div>`
-      + `<details class="cf-det"><summary class="s">Sources</summary>${[I.source, I.corrige && I.corrige.source, ...(close ? AV.map((x) => x && x.detail) : [])].filter(Boolean).map((x) => `<div class="s">${ui.esc(x)}</div>`).join('')}</details></details>`;
+    // D133 (P11) : chiffre lu sur l'avis : dépliant « Sources » (rien n'est calculé), sources et contrôle à plat ; estimation : « Comment c'est calculé »
+    const srcs = [I.source, I.corrige && I.corrige.source, ...(close ? AV.map((x) => x && x.detail) : [])].filter(Boolean).map((x) => `<div class="s">${ui.esc(x)}</div>`).join('');
+    const lignesL = L.length ? `<div style="margin-top:6px">${L.map(([a, b]) => `<div class="mt"><div class="s">${ui.esc(a)}</div><div class="amt">${ui.esc(b)}</div></div>`).join('')}</div>` : '';
+    h += close
+      ? `<details class="cf-pli"><summary>Sources</summary><div class="s" style="margin-top:6px">Impôt sur le revenu net, tel qu’écrit sur l’avis d’impôt de l’année (après réductions et crédits) ; il ne change que par un avis corrigé.</div>${srcs}${lignesL}</details>`
+      : `<details class="cf-pli"><summary>Comment c’est calculé</summary>${lignesL}`
+      + '<div class="s" style="margin-top:6px">Estimation de l’appli : revenus de l’année connus dans les réglages, barème de l’impôt ; elle bouge jusqu’à l’avis d’impôt.</div>'
+      + `<details class="cf-det"><summary class="s">Sources</summary>${srcs}</details></details>`;
     h += '</div>';
     if (!psConnu) return h;
     const p2 = `<div class="card pad cf-compta"><div class="t" style="font-weight:700">Prélèvements sociaux</div><div class="s">à part de l’impôt sur le revenu</div><div class="cf-gros" style="color:#1F2937">${eu(PS.montant)}${PS.statut === 'estime' ? tag : ''}</div><div class="s">${PS.statut === 'estime' ? `estimation · revenus ${ui.esc(I.an)}` : `lus sur l’avis d’impôt · revenus ${ui.esc(I.an)}`}</div></div>`;
     return `<div class="cf-duo">${h}${p2}</div>`;
   }
   racine.ComptaVues.carteImpot = carteImpot; // D127 (P5, R1) : même carte en haut de Résultats (D72 : un seul chemin)
+
+  // D133 (P11, C2, C3) : « Relire N papiers d'impôts » : un seul texte, le même à l'Accueil, dans l'Agenda et dans Papiers, lu dans
+  // d.documents_impot_a_lire (années et raisons, api/_chiffres_connus.js › impotsNonLus) ; chiffres encore à relire de l'année close
+  // (« reste : … ») nommés tels qu'écrits dans la raison. Rien recalculé ; liste vide = pas de ligne.
+  function impotsTache(IL, ui) {
+    const L = Array.isArray(IL) ? IL.filter(Boolean) : [];
+    if (!L.length) return null;
+    const ans = [...new Set(L.map((x) => Number(x.an)).filter((a) => a > 0))].sort((x, y) => x - y);
+    const lAns = ans.length > 1 ? `${ans.slice(0, -1).join(', ')} et ${ans[ans.length - 1]}` : String(ans[0] || '');
+    const tousJamais = L.every((x) => x.raison === 'jamais lu');
+    const restes = new Map();
+    for (const x of L) { const m = /\(reste : ([^()]*)\)\s*$/.exec(String(x.raison || '')); if (m && Number(x.an) > 0) restes.set(Number(x.an), m[1].split(', ').map((t) => t.charAt(0).toLowerCase() + t.slice(1)).join(', ')); }
+    const reste = [...restes].sort((a, b) => a[0] - b[0]).map(([a, t]) => `${a} : ${t}`).join(' ; ');
+    const titre = `Relire ${pl(L.length, 'papier d’impôts', 'papiers d’impôts')}`;
+    const sous = `${ans.length ? `revenus ${lAns} · ` : ''}${tousJamais ? 'jamais lus' : 'chiffres à comparer avec le papier'}${reste ? ` (${ui.esc(reste)})` : ''}`;
+    return { titre, sous };
+  }
+  racine.ComptaVues.impotsTache = impotsTache;
 
   // D128 (P6, A15, G7) : liste des tâches de l'année en cours, en données ; l'Accueil en fait des lignes, l'Agenda du perso ses tâches
   // « À faire maintenant » (une seule source, mêmes mots, mêmes nombres). Chaque nombre est lu dans d ; rien n'est additionné à l'écran.
@@ -271,14 +294,8 @@
     if (foyer) {
       // D127 (relecture) puis D128 (P6, A16) : papiers d'impôts à relire : années et raison lues dans d.documents_impot_a_lire (rien recalculé)
       const IL = Array.isArray(d.documents_impot_a_lire) ? d.documents_impot_a_lire : [];
-      if (IL.length) {
-        const ans = [...new Set(IL.map((x) => Number(x && x.an)).filter((a) => a > 0))].sort((x, y) => x - y);
-        const rs = [...new Set(IL.map((x) => x && x.raison).filter(Boolean))];
-        // D131 (P9, A16, A21) : chaque année lue écrite (jamais « de … à … », qui dirait des années absentes de la liste) ; raison en mots simples
-        const lAns = ans.length > 1 ? `${ans.slice(0, -1).join(', ')} et ${ans[ans.length - 1]}` : String(ans[0] || '');
-        const motR = (r) => (/^chiffres non vérifiés/.test(String(r)) ? 'chiffres à comparer avec le papier' : r === 'jamais lu' ? 'jamais lus' : ui.esc(r));
-        add('impots', 'violet', 'search', `Relire ${pl(IL.length, 'papier d’impôts', 'papiers d’impôts')}`, `${ans.length ? `revenus ${lAns} · ` : ''}${rs.length === 1 ? motR(rs[0]) : 'chiffres pas encore relus'}`, ' data-action="pieces"');
-      }
+      const TI = impotsTache(IL, ui);
+      if (TI) add('impots', 'violet', 'search', TI.titre, TI.sous, ' data-action="pieces"');
       // D128 (P6, G1, B6) : avis corrigé encore attendu de l'année close (d._photo.avisCorrigeAttendu, même fonction que sa carte)
       const AC = d._photo && d._photo.avisCorrigeAttendu;
       if (AC && AC.an) add('avisCorrige', 'bleu', 'up', `Déposer l’avis corrigé des revenus ${ui.esc(AC.an)}`, 'attendu après la déclaration corrective', ' data-action="deposer"');

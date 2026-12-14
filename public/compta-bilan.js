@@ -344,7 +344,7 @@
     const p = d._photo || {}, R = p.resultats, eu = (n) => ui.eur(n).replace(/,00(?=\s*€)/, ''), e = ui.esc;
     const an = p.an || d.annee || '';
     if (!R) return `<div class="card pad"><div class="t">Mes revenus ${e(an)}</div><div class="s">à vérifier : ${p.impotErreur ? e(p.impotErreur) : 'revenus non reçus'}</div></div>`;
-    const tag = R.statut === 'estime' ? '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6">provisoire</span>' : '';
+    const tag = R.statut === 'estime' ? ui.provisoire() : ''; // D133 (P11) : même pastille que les cartes
     const I0 = R.impot || p.impot;
     const sous = R.statut === 'lu' ? (I0 && I0.statut === 'lu' ? 'lus sur la déclaration déposée et l’avis d’impôt' : 'lus sur la déclaration déposée') : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
     // D127 (P5, R1) : cartes du haut comme Chelsy : la même carte d'impôt que l'Accueil (D72 : un seul chemin, rien recalculé)

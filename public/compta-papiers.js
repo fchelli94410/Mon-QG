@@ -439,6 +439,18 @@
     return `<details class="pap-plus"><summary class="h" style="cursor:pointer;list-style:none"><span>Sources</span></summary>${h}</details>`;
   }
 
+  /** D133 (P11, P21) : de quelle année de revenus et de quand est le papier, LU dans le nom de son fichier (« revenus AAAA », date
+   * AAAA-MM-JJ en tête du nom, convention de rangement) ; dit seulement si tous les fichiers du type le disent pareil, sinon rien. */
+  function quelPapier(noms, n) {
+    const N = (Array.isArray(noms) ? noms : []).map(String).filter(Boolean);
+    if (!N.length || N.length !== n) return '';
+    const un = (f) => { const v = [...new Set(N.map(f))]; return v.length === 1 && v[0] ? v[0] : ''; };
+    const rev = un((x) => (/revenus\D{0,12}(20\d\d)/i.exec(x) || [])[1] || '');
+    const dt = un((x) => (/^(\d{4})-(\d{2})-(\d{2})\b/.exec(x) || []).slice(1).reverse().join('/'));
+    return [rev ? `revenus ${rev}` : '', dt ? `papier du ${dt}` : ''].filter(Boolean).join(' · ');
+  }
+  racine.ComptaVues.quelPapier = quelPapier;
+
   /** D131 (P9, P8) puis D132 (P10, P16, P18, P20) : papiers attendus reçus, nombre lu (total.ok, cases « ok » du catalogue) et liste
    * par type lue (d.recus, même source), pour l'année close et l'année en cours. Nombre absent : « incomplet », rien calculé ;
    * liste montrée seulement si elle a autant de papiers que le nombre ; « N papiers » écrit seulement au-delà de 1. */
@@ -448,8 +460,9 @@
     let c = `<div class="pap-n" style="margin-top:${haut}"><b style="font-size:28px;font-weight:700;color:#1F2937">${nOk == null ? 'incomplet' : nOk}</b><div class="t">${nOk === 1 ? 'papier attendu reçu' : 'papiers attendus reçus'}</div></div>`;
     if (nOk && R && R.length === nOk) {
       const g = new Map(), C = ui.COUL;
-      for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); }
-      c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), n > 1 ? `${n} papiers` : '', ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
+      const fic = new Map();
+      for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); fic.set(k, [...(fic.get(k) || []), ...(Array.isArray(x.fichiers) ? x.fichiers : [])]); }
+      c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · '), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
     }
     return c;
   }
@@ -536,6 +549,9 @@
       nAc ? ui.row(C.bleu[0], C.bleu[1], 'box', `Ranger ${nAc} ${nAc > 1 ? 'papiers reçus pas reconnus' : 'papier reçu pas reconnu'}`, 'dire ce que c’est, un papier à la fois', ' data-pap-voir="classer" role="button" tabindex="0"') : ''].filter(Boolean);
     // D128 (P6, P10) : perso : ce qui bloque le contrôle des relevés, mêmes lignes et mêmes mots que l'Accueil (ComptaVues.blocagesReleves)
     if (d._photo && d._photo.type === 'foyer' && racine.ComptaVues.blocagesReleves) for (const x of racine.ComptaVues.blocagesReleves(d, ui)) autres.unshift(ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
+    // D133 (P11, G8) : perso : « Relire N papiers d'impôts » ici aussi, même ligne que l'Accueil et l'Agenda (ComptaVues.impotsTache)
+    const TI = foyerP && racine.ComptaVues.impotsTache ? racine.ComptaVues.impotsTache(d.documents_impot_a_lire, ui) : null;
+    if (TI) autres.push(ui.row(C.violet[0], C.violet[1], 'search', TI.titre, TI.sous, ' data-action="pieces" role="button" tabindex="0"'));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)

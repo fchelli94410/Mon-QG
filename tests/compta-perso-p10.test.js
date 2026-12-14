@@ -48,7 +48,7 @@ test('P10-2 (R13, R15, R12) : Résultats année close : bandeau « Année 2025 c
   const enCours = V.bilan(ENT, { _photo: { type: 'foyer', an: 2026, close: false, resultats: { ...R, statut: 'estime' } } }, ui);
   assert.doesNotMatch(enCours, /Année 2026 close/);
   assert.match(clos, /<details class="cf-det" style="margin-top:14px"><summary class="s">Sources/, 'R15 : même blanc au-dessus de « Sources »');
-  assert.match(readFileSync(new URL('../api/_compta_resultats_perso.js', import.meta.url), 'utf8'), /precision: 'case 1GB de la déclaration'/);
+  assert.match(readFileSync(new URL('../api/_compta_resultats_perso.js', import.meta.url), 'utf8'), /precision: 'case 1GB'/);
 });
 
 test('P10-3 (P16, P18, P20) : Papiers année en cours : carte des papiers attendus reçus, même source que 2025 (total.ok, recus)', () => {
@@ -92,7 +92,7 @@ test('P10-5 (G10, B19) : Agenda 2025 : un seul lien vers 2026 (le bouton) ; Bila
   const js = src('compta-agenda.js');
   assert.match(js, /· suivi dans l’agenda \$\{ui\.esc\(cour\)\}` : ''\}<\/div>/);
   assert.doesNotMatch(readFileSync(new URL('../api/_compta_bilan_perso.js', import.meta.url), 'utf8'), /recalcul égal\./);
-  assert.match(readFileSync(new URL('../api/_compta_bilan_perso.js', import.meta.url), 'utf8'), /l’appli trouve le même impôt/);
+  assert.match(readFileSync(new URL('../api/_compta_bilan_perso.js', import.meta.url), 'utf8'), /impôt recalculé sans écart/);
 });
 
 test('P10-6 (D132 relu, règle de Franck du 09/12 11 h) : l’appli ne sort de « à relire » que les chiffres qu’elle refait sans écart ; avance, acomptes, remboursement, RFR y restent', () => {

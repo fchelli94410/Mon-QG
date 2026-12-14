@@ -13,7 +13,7 @@ const TITRES = {
   cases: 'Cases de la déclaration',
   controle: 'Contrôle avant dépôt',
   depot: 'Déclaration déposée',
-  avis: 'Avis d’impôt lu et vérifié',
+  avis: 'Avis d’impôt lu', // D133 (P11, C2) : « vérifié » retiré : seul l'impôt est recalculé (acomptes, avance, remboursement, RFR restent à relire)
   rectification: 'Correction de la déclaration'
 };
 /** @param {keyof typeof TITRES} id @param {string} etat @param {string} detail @param {string} source */
@@ -84,7 +84,7 @@ export function etapesPerso({ an, cfg, e, auj }) {
     const rejoue = Number(e && e.anneeCloturee) === an && e.anClos ? e.anClos : null;
     const impot = typeof a.avis.impot === 'number' ? `impôt ${eur(a.avis.impot)}` : 'impôt non recopié';
     if (!rejoue) out.push(et('avis', typeof a.avis.impot === 'number' ? ETATS.fait : ETATS.aVerifier, `Avis lu : ${impot}.`, `${srcAvis} ; recalcul de l’appli fait seulement pour la dernière année close`));
-    else if (rejoue.controleOk === true) out.push(et('avis', ETATS.fait, `Avis lu : ${impot} ; l’appli trouve le même impôt.`, `${srcAvis} ; recalcul de l’appli (page Mes comptes perso) : impôt recalculé depuis le revenu imposable de l’avis (barème), égal à l’avis${rejoue.rejoue && Array.isArray(rejoue.rejoue.ecarts) && !rejoue.rejoue.ecarts.length ? ' ; refait aussi depuis les cases de la déclaration : sans écart' : ''}`));
+    else if (rejoue.controleOk === true) out.push(et('avis', ETATS.fait, `Avis lu : ${impot} ; impôt recalculé sans écart.`, `${srcAvis} ; recalcul de l’appli (page Mes comptes perso) : impôt recalculé depuis le revenu imposable de l’avis (barème), égal à l’avis${rejoue.rejoue && Array.isArray(rejoue.rejoue.ecarts) && !rejoue.rejoue.ecarts.length ? ' ; refait aussi depuis les cases de la déclaration : sans écart' : ''}`));
     else out.push(et('avis', ETATS.aVerifier, `Avis lu : ${impot}, recalcul différent.`, `${srcAvis} ; recalcul de l’appli : ${((rejoue.rejoue && rejoue.rejoue.ecarts) || []).join(', ') || 'écart non détaillé'}`));
     if (!cor) out.push(et('rectification', ETATS.sansObjet, 'Aucune correction déposée.', `réglages (annee${an}.cases2042) : pas de déclaration corrective`));
     else if (a.avisCorrige && a.avisCorrige.source) out.push(et('rectification', ETATS.fait, 'Avis corrigé reçu.', `corrective : ${cor.source} ; avis corrigé : ${a.avisCorrige.source}`));

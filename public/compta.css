@@ -288,3 +288,5 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 
 /* D132 (P10, B17, B18) : bouton d'une étape « plus tard » : nettement inactif (texte et contour gris pâle, curseur interdit) */
 .pill.bc-off,.bc-nt.bc-off{color:#9CA3AF;border:1px solid #E5E7EB;background:#F9FAFB;cursor:not-allowed;opacity:1;box-shadow:none}
+/* D133 (P11) : pastille « provisoire » dans un titre de section : pas le gras du titre */
+.h small span.tagg{font-weight:600;font-size:12px}

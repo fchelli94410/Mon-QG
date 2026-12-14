@@ -47,8 +47,8 @@ test('P9-2 (X7) : pastille « À jour » : en année close, pas de « N retards 
   const js = src('compta.js');
   assert.match(js, /aJour\(d\._fraicheur, d\._ajOuvert, ui, close\)/);
   assert.match(js, /function aJour\(f, ouvert, ui, close\)/);
-  assert.match(js, /sens = 'retards des sources de l’appli \(relevés, robots\), aujourd’hui/);
-  assert.match(js, /title="\$\{sens\}"/);
+  assert.match(js, /sens = `retards des sources de l’appli \(relevés, robots\), aujourd’hui/); // D133 (P11, C1) : noms des sources en retard ajoutés
+  assert.match(js, /title="\$\{ui\.esc\(sens\)\}"/);
   assert.match(js, /const r = close \? 0 : n/);
 });
 
