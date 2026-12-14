@@ -547,6 +547,7 @@
       {
        "id": "coupons",
        "nom": "Avis de couponnement (coupons reçus)",
+       "nomEcran": "Avis de coupons reçus",
        "freq": "mois",
        "mois": [
         1,
@@ -603,6 +604,7 @@
       {
        "id": "note",
        "nom": "Factures et justificatifs du mois",
+       "nomEcran": "Factures et notes de frais",
        "freq": "mois",
        "mois": [
         1,

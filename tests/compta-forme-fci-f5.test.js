@@ -20,7 +20,7 @@ test('D115 (B2, B4) : année en cours : étapes 6 à 8 « plus tard », boutons 
   const h = V.comptable.parcoursSociete({ an: ENCOURS, etapes, documents: { cabinet: [] } }, ui, ENCOURS, { id: 'fci' });
   assert.equal((h.match(/>plus tard</g) || []).length, 3);
   assert.match(h, /<button type="button" class="pill bc-bt" disabled style="[^"]*dashed[^"]*">Voir la liasse<\/button>/, 'D116 (B-2) : grisé mais lisible');
-  assert.match(h, /Déposer les déclarations de TVA/); assert.match(h, new RegExp(`Voir le bilan ${CLOSE}`)); assert.match(h, /Voir dans l’Agenda/);
+  assert.match(h, /Ajouter les déclarations de TVA envoyées/); assert.match(h, new RegExp(`Voir le bilan ${CLOSE}`)); assert.match(h, /Voir dans l’Agenda/);
   assert.equal((h.match(/<summary>Sources<\/summary>/g) || []).length, 1, 'un seul « Sources »');
   assert.ok(h.lastIndexOf('Documents de l’année') < h.indexOf('<summary>Sources</summary>'), 'Sources en bas de page');
   assert.doesNotMatch(h, /Pièces du cabinet : après la clôture de l’année\.<\/div>/, 'B7 : plus de carte vide');
@@ -40,6 +40,7 @@ test('D115 (B10, B11, B14) : année close : une ligne grise, points à vérifier
 
 test('D115 (R1) : comptes bancaires en mots (réglages), numéro en petit', () => {
   const h = V.bilan({ id: 'fci', type: 'societeIS' }, { _photo: { type: 'societeIS', an: ENCOURS, tresorerie: { an: ENCOURS, dernierMoisClos: 11, total: { entrees: 1, sorties: 1, reste: 0, complet: false, familles: [] }, mois: [], comptes: [{ compte: '512001', nom: 'CREDIT', titre: 'Banque · compte courant', lu: true, entrees: 1, sorties: 1, reste: 0, solde: 0, jusquau: `${ENCOURS}-11-30`, releves: 1, complet: true }], alertes: [], sources: [] }, resultat: null } }, ui);
-  assert.match(h, /Banque · compte courant<small[^>]*>n° 512001</);
+  assert.match(h, /Banque · compte courant<\/span>/);
+  assert.doesNotMatch(h, /n° 512001/, 'D117 (R-4) : numéro comptable retiré quand le compte a un nom');
   assert.match(h, /Comptes bancaires/);
 });

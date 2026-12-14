@@ -454,7 +454,7 @@
     const tard = x.etat === 'plus tard', off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`; // D116 (B-2) : grisé mais lisible
     if (x.id === 'ecritures') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures');
     if (x.id === 'coupure') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures de fin d’année');
-    if (x.id === 'tva') return x.etat === 'fait' ? '' : b('data-action="deposer"', 'Déposer les déclarations de TVA');
+    if (x.id === 'tva') return x.etat === 'fait' ? '' : b('data-action="deposer"', 'Ajouter les déclarations de TVA envoyées');
     if (x.id === 'is') return x.etat === 'fait' || !an ? '' : b(`data-an="${ui.esc(Number(an) - 1)}"`, `Voir le bilan ${Number(an) - 1}`);
     if (x.id === 'liasse') return tard ? off('Voir la liasse') + ' ' + off('Ouvrir la feuille de contrôle') : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=declaration"`, 'Voir la liasse') + (x.etat === 'fait' ? '' : ' ' + b(`data-lien="/societe.html?s=${ui.esc(s)}"`, 'Ouvrir la feuille de contrôle'));
     if (x.id === 'greffe' && x.etat === 'à vérifier') return b('data-action="deposer"', 'Déposer le certificat');

@@ -302,7 +302,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
         .map((c) => { const t = partout.length ? trouverAilleurs(doc, c, partout, entiteGr, casesGestion, auj) : null; return t ? marquerAilleurs(c, t) : c; })
         // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
         .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
-      return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), ...(doc.boite ? { boite: doc.boite } : {}), cases: cs };
+      return { id: doc.id, nom: doc.nom, ...(doc.nomEcran ? { nomEcran: String(doc.nomEcran) } : {}), /* D117 (P-1) : nom d'écran, l'identifiant reste nom */ freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), ...(doc.boite ? { boite: doc.boite } : {}), cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat] = (compte[c.etat] || 0) + 1; // a_reverifier (V1) : clé ajoutée seulement s'il y en a

@@ -18,11 +18,14 @@
   const liste = (v) => (Array.isArray(v) ? v : []);
   const pl = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
   const sansExt = (s) => String(s || '').replace(/\.[a-z0-9]{2,4}$/i, '');
+  // D117 (P-3) : « T4 » → « 4e trimestre », « déc. » → « décembre » (abréviations du calendrier en toutes lettres)
+  const ABR = { 'janv.': 'janvier', 'févr.': 'février', 'avr.': 'avril', 'juil.': 'juillet', 'sept.': 'septembre', 'oct.': 'octobre', 'nov.': 'novembre', 'déc.': 'décembre' };
+  const enLettres = (t) => String(t || '').replace(/\bT([1-4])\b/g, (_, n) => `${n === '1' ? '1er' : n + 'e'} trimestre`).replace(/(?<![\p{L}])(janv|févr|avr|juil|sept|oct|nov|déc)\./gu, (m) => ABR[m] || m);
   // Libellé court d'une période lue : 'AAAA-MM' → mois, 'AAAA' → année, sinon le libellé fourni.
   const libPeriode = (m, ui) => {
     const p = String(m.periode || '');
-    if (/^\d{4}-\d{2}$/.test(p)) return ui.MOIS[Number(p.slice(5, 7)) - 1] || p;
-    return m.libelle || p;
+    if (/^\d{4}-\d{2}$/.test(p)) return (ui.MOIS_LONG || ui.MOIS)[Number(p.slice(5, 7)) - 1] || p; // D117 (P-3) : mois en toutes lettres
+    return enLettres(m.libelle || p);
   };
   // Liste des périodes d'un même document : « 10 mois, janv. à oct. » si mois consécutifs, sinon énumérées.
   const periodes = (l, ui) => {
@@ -32,7 +35,7 @@
       const idx = mois.map((p) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7)));
       const suite = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
       // Lot D66 (C2) : mois qui se suivent regroupés par la brique commune (« janvier à octobre »)
-      return `${mois.length} mois : ${ui.moisGroupes(mois)}`;
+      return ui.moisGroupes(mois); // D117 (P-1) : le nombre de mois est dans le titre « (10 mois) »
     }
     return l.map((m) => libPeriode(m, ui)).join(', ');
   };
@@ -80,7 +83,7 @@
     return Object.keys(b).length ? [] : null; // banque lue sans ligne à justifier = 0 ; banque absente = à vérifier
   }
 
-  const nomMois = (ui, k) => ui.MOIS[Number(String(k).slice(5, 7)) - 1] || String(k);
+  const nomMois = (ui, k) => (ui.MOIS_LONG || ui.MOIS)[Number(String(k).slice(5, 7)) - 1] || String(k); // D117 (P-3)
 
   // ——— Les 3 listes (pures). Chaque chiffre = longueur de sa liste (ou somme des « n » de ses groupes), null = à vérifier.
   function listes(ent, d) {
@@ -150,7 +153,7 @@
     if (!m.casesConnues) h += '<div class="mt"><div class="s">Papiers du catalogue : état non reçu, à vérifier.</div></div>';
     const groupes = new Map();
     for (const x of m.cases) {
-      const k = x.document || x.libelle || 'document non nommé';
+      const k = x.nomEcran || x.document || x.libelle || 'document non nommé'; // D117 (P-1) : nom d'écran lu en config
       if (!groupes.has(k)) groupes.set(k, []);
       groupes.get(k).push(x);
     }
@@ -158,7 +161,7 @@
       // D116 (P-2) : le chemin du site (« où le trouver ») est replié, la ligne garde seulement qui et quand
       const ou = l[0].ou ? `<details class="cf-det"><summary>où le trouver</summary><div class="s">${esc(l[0].ou)}</div></details>` : '';
       const qui = l[0].bien || l[0].groupe ? `${esc(l[0].bien || l[0].groupe)} · ` : '';
-      h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${ou}</div></div>${deposer(ui)}</div>`;
+      h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${ou}</div></div>${deposer(ui)}</div>`;
     }
     if (!m.banqueConnue) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
     // Relevés manquants, regroupés par compte.
@@ -380,7 +383,7 @@
 
     // À vérifier (cases).
     const av = liste(d.a_verifier);
-    if (av.length) h += `${ui.H('Papiers reçus à vérifier', String(av.length))}<div class="card">${av.slice(0, 5).map((x) => `<div class="mt"><div><div class="t">${esc(x.document || x.libelle || 'document non nommé')}</div><div class="s">${esc([x.bien || x.groupe, libPeriode(x, ui)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}${av.length > 5 ? `<div class="mt"><div class="s">+ ${av.length - 5} autres</div></div>` : ''}</div>`;
+    if (av.length) h += `<div id="pap-verifier"></div>${ui.H('Papiers reçus à vérifier', String(av.length))}<div class="card">${av.slice(0, 5).map((x) => `<div class="mt"><div><div class="t">${esc(x.nomEcran || x.document || x.libelle || 'document non nommé')}</div><div class="s">${esc([x.bien || x.groupe, libPeriode(x, ui)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}${av.length > 5 ? `<div class="mt"><div class="s">+ ${av.length - 5} autres</div></div>` : ''}</div>`;
 
     // À classer.
     const aClasser = liste(d.a_classer);
@@ -389,7 +392,7 @@
       const sous = (x) => (typeof x === 'string' ? '' : x.bien || x.groupe || x.dossier || '');
       const vus = aClasser.slice(0, 3).map((x) => ui.row(C.bleu[0], C.bleu[1], 'box', esc(sansExt(nom(x))), esc(sous(x)), ' data-action="ancien"')).join('');
       const reste = aClasser.length > 3 ? `<div class="mt"><div class="s">+ ${aClasser.length - 3} autre${aClasser.length - 3 > 1 ? 's' : ''} papier${aClasser.length - 3 > 1 ? 's' : ''} à ranger</div></div>` : '';
-      h += ui.H('Papiers reçus pas reconnus', String(aClasser.length));
+      h += '<div id="pap-classer"></div>' + ui.H('Papiers reçus pas reconnus', String(aClasser.length));
       h += `<div class="card">${vus}${reste}<div class="mt"><div class="s">reçus mais pas reconnus : dire ce que c’est dans l’ancienne page</div></div></div>`;
     }
 
@@ -467,6 +470,12 @@
     const t4 = nq ? `<div class="pap-c" data-pap-voir="entrees" role="button" tabindex="0"><b style="color:${coul(nq)}">${nq}</b><span class="t">${nq > 1 ? 'entrées d’argent' : 'entrée d’argent'} à expliquer</span><span class="s">virements reçus dont l’origine n’est pas dite</span><span class="pap-a">dire d’où vient chaque virement ›</span></div>` : '';
     h += `<div class="pap3${t4 ? ' pap4' : ''}">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}${t4}</div>`;
 
+    // D117 (T-1, P-2) : les deux groupes que l'Accueil et l'Agenda nomment, mêmes mots et mêmes nombres (listes d.a_verifier et d.a_classer),
+    // en lignes d'action sous les tuiles (4 tuiles au plus) ; chacune ouvre sa liste dans « Sources »
+    const nAv = liste(d.a_verifier).length, nAc = liste(d.a_classer).length;
+    const autres = [nAv ? ui.row(C.ambre[0], C.ambre[1], 'search', `Vérifier ${nAv} ${nAv > 1 ? 'papiers reçus' : 'papier reçu'}`, 'lecture de l’appli à confirmer', ' data-pap-voir="verifier" role="button" tabindex="0"') : '',
+      nAc ? ui.row(C.bleu[0], C.bleu[1], 'box', `Ranger ${nAc} ${nAc > 1 ? 'papiers reçus pas reconnus' : 'papier reçu pas reconnu'}`, 'dire ce que c’est, un papier à la fois', ' data-pap-voir="classer" role="button" tabindex="0"') : ''].filter(Boolean);
+    if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: 'Dépenses à justifier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     for (const k of Object.keys(corps)) {
@@ -498,7 +507,7 @@
       const t = /** @type {any} */ (ev.target);
       if (!t || !t.closest) return;
       const voir = t.closest('[data-pap-voir]'); // D106 (P5) : « Voir la liste » ouvre « Sources » (D107) et descend jusqu'à la liste
-      if (voir) { const pd = document.querySelector('details.pap-plus'); if (pd) /** @type {any} */ (pd).open = true; const c = document.getElementById('pap-entrees'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (voir) { const pd = document.querySelector('details.pap-plus'); if (pd) /** @type {any} */ (pd).open = true; const c = document.getElementById('pap-' + (voir.getAttribute('data-pap-voir') || 'entrees')); /* D117 : même mécanisme pour vérifier / ranger */ if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const tuile = t.closest('[data-pap]');
       if (tuile) { montrerListe(tuile.getAttribute('data-pap')); return; }
       const non = t.closest('[data-pap-non]');
