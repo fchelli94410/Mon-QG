@@ -3,7 +3,7 @@
 // fichier) ; leur détail part en pièce jointe CHIFFRÉE (scripts/verrouiller.sh), et rien n'est envoyé si le chiffrement échoue.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -80,4 +80,12 @@ test('D120 : la clé des vraies données de test ne va qu’à la recette et à 
   const c = lire('.github/workflows/chiffrer-donnees-test.yml');
   assert.ok(c.includes('ref: main') && c.includes('OUTIL="$GITHUB_WORKSPACE/outil/scripts/donnees-test.mjs"'), 'chiffrement : script pris sur main');
   assert.doesNotMatch(c, /\$\{\{ inputs\.[a-z]+ \}\}[^\n]*\n?\s*(run|node|git)/, 'entrées jamais collées dans le script');
+});
+
+test('D120 : le registre 2025 et les chiffres figés du test bloquant ne sont dans le dépôt que chiffrés', () => {
+  for (const f of ['lmnp-registre-2025.json', 'lmnp-2025-fige.json']) {
+    assert.ok(!existsSync(join(RACINE, 'tests/donnees', f)), f + ' en clair interdit (dépôt public)');
+    const e = JSON.parse(lire('tests/donnees/' + f + '.enc'));
+    assert.equal(e.format, 'aes-256-gcm', f + '.enc');
+  }
 });
