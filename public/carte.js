@@ -55,6 +55,7 @@ export function fermerCarte(racine) {
 
 /** Toucher une ligne : la carte s'ouvre (et l'autre se ferme) ; 2e toucher : elle se ferme. */
 export function basculerCarte(li, o) {
+  if (typeof document !== 'undefined' && document.body.classList.contains('tel') && o.fiche && li.dataset.genre !== 'relance' && li.dataset.genre !== 'echeance') { o.fiche(li); return; } // C123 (F1) : sur l'iPhone, toucher une tâche ouvre sa fiche (plus de carte dépliée)
   const racine = li.closest('.a4');
   const ouverte = li.classList.contains('ouverte');
   fermerCarte(racine);

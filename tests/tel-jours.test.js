@@ -1,0 +1,128 @@
+// C123 — l'iPhone (body.tel) : page des jours (P1, C1), fiche pleine page (F2), page « Plus » (B3), onglets (B1), versions.
+// Rendus purs, données inventées, aucun réseau. Le navigateur est testé à part : tests/ecrans-tel-jours.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach } from '../public/jours-tel.js';
+import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
+import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
+import { pageAttends } from '../public/attends.js';
+import { pageDossiers4 } from '../public/dossiers.js';
+
+const AUJ = '2026-12-14';
+const jour = (date, i, cartes) => ({ date, nom: ['lundi', 'mardi'][i % 2], cartes, faites: cartes.filter((c) => c.faite).length, cochables: cartes.filter((c) => c.genre !== 'rdv').length });
+const D = {
+  aujourdhui: AUJ,
+  resume: { retard_jour: 1 },
+  tuiles: { attends: 3, reponses: 0, agenda: 2, dossiers: 1, idees: 4, unjour: 0, asavoir: 0, faitseul: null },
+  jours: [
+    jour(AUJ, 0, [
+      { id: 'r', genre: 'rdv', titre: '10 h · Visite inventée', heure: `${AUJ}T10:00` },
+      { id: 'a', genre: 'tache', titre: 'Payer la facture inventée', retard: 2, glissable: true },
+      { id: 'b', genre: 'relance', titre: 'Devis inventé', detail: 'Société Exemple' },
+      { id: 'c', genre: 'tache', titre: 'Tâche faite inventée', faite: true }
+    ]),
+    ...Array.from({ length: 7 }, (_, k) => jour(`2026-12-${15 + k}`, k + 1, []))
+  ]
+};
+
+test('P1 : 8 pages, 8 points, le jour marqué, ordre Rendez-vous, En retard, À faire, faites repliées', () => {
+  const h = pageJours(D);
+  assert.equal((h.match(/<section class="jt-jour/g) || []).length, 8);
+  assert.equal((h.slice(h.indexOf('<nav class="jt-points"')).match(/<button/g) || []).length, 8);
+  assert.match(h, /<nav class="jt-points"[^]*?aria-current="true"/);
+  const p0 = pageJour(D, D.jours[0], 0);
+  const ordre = ['Rendez-vous', 'En retard', 'À faire aujourd’hui', 'déjà faite', 'Ajouter une action', 'jt-coach'].map((x) => p0.indexOf(x));
+  assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
+  assert.match(p0, /jt-faites-liste" aria-label="Faites" hidden/);
+  assert.match(pageJour(D, D.jours[3], 3), /Rien de prévu ce jour-là/);
+  assert.match(pageJour(D, D.jours[3], 3), /Ajouter une action ce jour-là/);
+  // l'heure du rendez-vous : le serveur envoie « HH:MM » et l'écrit dans le titre (16 h 30, jamais « 0 h »)
+  const r = pageJour(D, jour(AUJ, 0, [{ id: 'r2', genre: 'rdv', titre: '16 h 30 · Dentiste inventé', heure: '16:30' }]), 0);
+  assert.match(r, /<span class="h">16 h 30<\/span><span><span class="t">Dentiste inventé<\/span>/);
+  assert.match(r, /class="jt-groupe jt-g-rdv"/);
+  assert.match(pageJour(D, jour(AUJ, 0, [{ id: 'r3', genre: 'rdv', titre: 'Visite inventée', heure: '09:05' }]), 0), /<span class="h">9 h 05<\/span>/);
+});
+
+test('C1 : « Encore N à faire, dont M en retard » et les pastilles en mots, jamais un zéro', () => {
+  const p0 = pageJour(D, D.jours[0], 0);
+  assert.match(p0, /<b>Encore 2 à faire<\/b>, dont 1 en retard/);
+  assert.match(p0, /1 en retard<\/button>/);
+  assert.match(p0, /3 j’attends<\/button>/);
+  assert.doesNotMatch(p0, /0 réponse/);
+  assert.match(p0, /1 fait sur 3/);
+});
+
+test('A1 : la sous-ligne dit le retard en premier, puis le genre ; noms des jours', () => {
+  assert.match(sousLigneTel({ genre: 'relance', retard: 1, titre: 'x' }), /^<span class="r">En retard de 1 jour<\/span> · <span class="mot rel">Relance/);
+  assert.equal(nomsJour({ date: AUJ, nom: 'lundi 14' }, 0).grand, 'Aujourd’hui');
+  assert.equal(nomsJour({ date: '2026-12-15', nom: 'mardi 15' }, 1).grand, 'Demain');
+  assert.equal(nomsJour({ date: '2026-12-17', nom: 'jeudi 17' }, 3).petit, 'dans 3 jours');
+  assert.match(carteTel({ id: 'x', genre: 'tache', titre: 'A <b>', glissable: true }, AUJ), /A &lt;b&gt;/);
+  assert.match(phraseCoach(D.jours[0].cartes), /^Commence par « Payer la facture inventée » : en retard de 2 jours/);
+});
+
+test('F2 : fiche pleine page : Fait en tête, puce de retard, Demain et Déplacer à…, Archiver au lieu d’Effacer', () => {
+  const f = { id: 't', genre: 'tache', titre: 'Titre inventé', date: '2026-12-12', aujourdhui: AUJ, demain: '2026-12-15', titre_modifiable: true, rubriques: [{ cle: 'prochaine', titre: 'Prochaine étape', texte: 'Appeler', source: 'Claude' }], description: { texte: 'Compris', par: 'claude' } };
+  assert.deepEqual(puceTel(f), { texte: 'En retard de 2 jours', retard: true });
+  const h = pageFicheTel(f, { retour: 'Jours' });
+  assert.ok(h.indexOf('data-principal') < h.indexOf('data-demain') && h.indexOf('data-demain') < h.indexOf('Ce que Claude a compris'));
+  assert.match(h, /‹ Jours/);
+  assert.match(h, /Archiver cette action/);
+  assert.doesNotMatch(h, /Effacer/);
+  assert.equal((choixDeplacer(f).match(/data-vers="2026/g) || []).length, 7);
+  assert.match(choixDeplacer(f), /Un jour \(sans date\)/);
+  assert.doesNotMatch(pageFicheTel({ ...f, faite: true }), /data-archiver/);
+});
+
+test('B3 : Plus : les listes avec un nombre d’abord, les zéros sur une ligne, Siri et Réglages ; « — » si pas lu', () => {
+  const h = pagePlus(D);
+  assert.match(h, /Rien en attente : <button[^>]*>Réponses prêtes<\/button>, <button[^>]*>Un jour<\/button>, <button[^>]*>À savoir<\/button>\./);
+  assert.match(h, /Fait seul<\/span><span class="nb">—<\/span>/);
+  assert.match(h, /href="\/siri.html"/);
+  assert.match(h, /data-vue="reglages"/);
+  assert.equal(ACCES.length, 6);
+  assert.match(h, /<button class="lien-b" data-vue="unjour">Un jour<\/button>/, 'M1 : « Un jour » ouvre la page du téléphone, pas l’ancien Programme');
+  assert.doesNotMatch(h, /data-vue="programme"/);
+  const u = pageUnJour({ aujourdhui: AUJ, groupes: [{ cle: 'zz-sansdate', titre: 'Sans date (un jour)', cartes: [{ id: 'u1', genre: 'tache', titre: 'Ranger le grenier inventé' }] }] });
+  assert.match(u, /<span>Un jour<\/span><span class="compteur">1<\/span>/);
+  assert.match(u, /data-id="u1"[^]*Ranger le grenier inventé/);
+  assert.match(u, /class="rond-b retour4" data-retour/);
+  assert.match(pageUnJour({ groupes: [] }), /Rien sans date/);
+});
+
+test('J1, D1 : modes téléphone par un nom ({ tel: true }), ordinateur inchangé', () => {
+  const d = { aujourdhui: AUJ, attentes: [{ id: 'r1', titre: 'Devis', contact: 'Société Exemple', jours: 12, due: true }, { id: 'r2', titre: 'Pièce', jours: 1 }] };
+  const tel = pageAttends(d, { pc: false, tel: true });
+  assert.match(tel, /À relancer aujourd’hui/);
+  assert.match(tel, /depuis 12 jours/);
+  assert.match(tel, /data-recu/);
+  assert.doesNotMatch(tel, /h8-cote/);
+  assert.match(tel, /data-actualiser-bas/);
+  assert.doesNotMatch(tel, /à relancer<\/span> Relance/, 'F4 : pas de redite « à relancer Relance à faire » sur l’iPhone');
+  assert.match(pageAttends(d, { pc: true }), /à relancer<\/span> Relance à faire/, 'ordinateur inchangé');
+  const pc = pageAttends(d, { pc: true });
+  assert.match(pc, /h8-cote/);
+  assert.doesNotMatch(pc, /data-actualiser-bas/);
+  assert.doesNotMatch(pageAttends(d, { pc: false, tel: false }), /data-recu/);
+  const g = { aujourdhui: AUJ, groupes: { en_cours: [{ id: 'd', titre: 'Dossier inventé', prochaine: { genre: 'tache', id: 't', titre: 'Étape', retard: 2 } }], en_attente: [], pas_commences: [{ id: 'p', titre: 'Pas lancé inventé' }] } };
+  const dt = pageDossiers4(g, { pc: false, tel: true });
+  assert.match(dt, /en retard de 2 jours/);
+  assert.doesNotMatch(dt, /en cours<\/span>/);
+  assert.match(dt, /h8-apercu">Pas lancé inventé/);
+  assert.doesNotMatch(dt, /data-fait-etape/);
+});
+
+test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
+  for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
+  assert.match(onglets, /data-vue="programme" class="hors-tel"/);
+  assert.match(html, /tel\.css\?v=2/);
+  const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  for (const f of ['/tel.css?v=2', '/jours-tel.js?v=2', '/fiche-tel.js?v=1', '/plus-tel.js?v=2']) assert.ok(sw.includes(`'${f}'`), f);
+  const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
+  const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
+  const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
+  assert.deepEqual(horsTel, [], 'toute règle de tel.css est rangée sous body.tel (l’ordinateur ne change pas)');
+});

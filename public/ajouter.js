@@ -40,6 +40,7 @@ export function feuilleAjouter() {
     + `<div class="f-tete"><button class="rond-b f-fermer" aria-label="Fermer">${ic('croix')}</button><h2 id="f-titre">Ajouter</h2><button class="rond-b ok" aria-label="Ajouter">${ic('ok')}</button></div>`
     + '<form class="f-form"><label class="annonce" for="a-texte">Ce que tu veux ajouter</label><textarea id="a-texte" class="saisie" rows="3" autocomplete="off" placeholder="Une tâche, un rendez-vous, une attente…"></textarea></form>'
     + '<div class="range" hidden><div class="range-tete"><span>Je le range ainsi</span><button class="btn-texte" data-changer>Changer</button></div><div class="puces" role="status" aria-live="polite"></div></div>'
+    + '<button class="btn-plein ajout-tel" type="button">Ajouter</button>' // C123 (J2) : sur le téléphone, le ✓ devient ce bouton pleine largeur (caché ailleurs ; Siri passe dans « Plus »)
     + `<div class="micro-zone"><button class="micro4" type="button" aria-label="Touche pour parler">${ic('micro')}</button><span class="micro-t">Touche pour parler</span><button class="btn-texte fini4" type="button" hidden>Fini</button></div>`
     + `<div class="siri-ligne">${pastille('onde')}<span class="nom"><small>Ajouter avec Siri</small>« Dis Siri, ajoute à Mon QG… »</span><a class="btn-texte" href="/siri.html">Raccourci</a></div>`;
 }
@@ -77,7 +78,7 @@ export function actionChanger(r, o) {
  * Ouvre la feuille Ajouter.
  * @param {any} o outils de jour.js (feuille, fermerFeuille, api, action, toast, charger, mettreEnFile, ouvrirFiche)
  */
-export function ouvrirAjouter(o) {
+export function ouvrirAjouter(o, { jour = null } = {}) { // C123 (P1) : « + Ajouter une action » d'une page de jour range la carte ce jour-là (ECR26)
   const retour = document.activeElement;
   o.feuille(feuilleAjouter());
   const f = document.getElementById('feuille');
@@ -142,7 +143,7 @@ export function ouvrirAjouter(o) {
     const texte = sansFini(champ.value);
     if (!texte) { champ.focus(); o.toast('Écris ou dis ce que tu veux ajouter'); return; }
     envoi = true; ok.disabled = true; ok.setAttribute('aria-busy', 'true');
-    const corps = { action: 'ajouter', texte, fuseau: fuseauAppareil() };
+    const corps = { action: 'ajouter', texte, fuseau: fuseauAppareil(), ...(jour ? { jour } : {}) };
     if (horsligne() && o.mettreEnFile(corps)) { fermer(); o.toast('Pas de réseau : je le rangerai dès le retour du réseau'); return; }
     const r = await o.action(corps, null);
     if (!r || r.ok === false) { envoi = false; ok.disabled = false; ok.removeAttribute('aria-busy'); return; } // le message est déjà dit
@@ -151,7 +152,7 @@ export function ouvrirAjouter(o) {
     await o.charger();
     o.toast(texteRange(r), actionChanger(r, o), { duree: DUREE_RANGE, bouton: 'Changer' });
   };
-  ok.onclick = valider;
+  ok.onclick = valider; f.querySelector('.ajout-tel').onclick = valider;
   f.querySelector('.f-form').onsubmit = (e) => { e.preventDefault(); valider(); };
   champ.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (entreeValide(e, dictee && dictee.enCours)) valider(); } });
 

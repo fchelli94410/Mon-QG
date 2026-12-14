@@ -1,0 +1,196 @@
+/* Mon QG — C123 (14/12) : l'iPhone, d'après l'audit noté docs/AUDIT-ECRANS-TELEPHONE-2026-12-14.md (A1-A4, B1-B3, P1-P2, F2, J1,
+   D1, I1, J2). TOUT est rangé sous body.tel (posé par public/jours-tel.js brancherTel : ni l'ordinateur body.pc8, ni « ?accueil=v4 »),
+   sauf les deux règles de visibilité des onglets propres au téléphone : l'ordinateur ne change pas d'un pixel.
+   Tailles : titres 19 px (1.118rem de la base 17 px, ECR15), sous-lignes 16 px, jamais rien de coupé (HIG « Keep text truncation
+   to a minimum ») ; cibles de 44 px au moins (WCAG 2.5.8, HIG) ; style doux de Franck (crème, gris foncé, jamais de noir). */
+.tel-seul { display: none !important; }
+body.tel .tel-seul { display: revert !important; }
+body.tel .onglets button.tel-seul { display: grid !important; }
+body.tel .hors-tel { display: none !important; }
+
+body.tel { --barre: calc(64px + env(safe-area-inset-bottom)); }
+
+/* ---------- B1, A3 : une barre de 4 onglets sur toutes les pages de 1er niveau, accueil compris ---------- */
+body.tel .onglets { display: flex !important; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+body.tel .onglets button { max-width: none; min-height: 56px; align-content: center; gap: 3px; font-size: min(1rem, 19px); font-weight: 500; color: var(--gris, #4A4D53); }
+body.tel .onglets button[aria-current="true"] { color: var(--accent, #2463CF); font-weight: 600; }
+body.tel .onglets svg { width: min(1.6rem, 30px); height: min(1.6rem, 30px); }
+:root.grand body.tel .onglets button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } /* 150-200 % : icônes seules, aria-label gardé (HIG Large Content Viewer) */
+:root.grand body.tel .onglets svg { width: 32px; height: 32px; }
+body.tel.fiche-tel .onglets, body.tel.dossier-page .onglets, body.tel.fiche-page .onglets { display: none !important; }
+
+/* ---------- A4 : le « + » rond ne recouvre plus rien ; réserve de bas de page partout ---------- */
+body.tel .a4:not(.fiche4):not(.jt):not(.ficheTel) { padding-bottom: calc(var(--barre) + 60px + 40px); }
+body.tel .a4 .plus { bottom: calc(var(--barre) + 14px); }
+body.tel .toast { bottom: calc(var(--barre) + 10px) !important; }
+body.tel.fiche-tel .toast, body.tel.dossier-page .toast { bottom: max(30px, calc(env(safe-area-inset-bottom) + 10px)) !important; }
+
+/* ---------- B2 : pages de 1er niveau sans « ‹ » ni « ··· » ; pages par-dessus : « ‹ Nom » en texte ---------- */
+body.tel :is(.attends4, .dos4-page, .plus-tel) > .nav { display: none; }
+body.tel :is(.attends4, .dos4-page, .plus-tel) > .titre { padding-top: 14px; padding-right: 20px; }
+body.tel .ft-retour { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px 0 0; background: none; border: 0; color: var(--accent, #2463CF); font: 500 1.118rem var(--police, system-ui); cursor: pointer; }
+body.tel .a4 .nav .ft-retour { width: auto; height: auto; border-radius: 0; box-shadow: none; }
+body.tel .tel-actualiser { margin: 18px 0 0; text-align: center; }
+body.tel .tel-actualiser .lien-b, body.tel .plus-rien .lien-b { min-height: 44px; padding: 0 10px; color: var(--accent, #2463CF); font-size: 1.118rem; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+body.tel .plus-rien .lien-b { padding: 0; } /* F2 : la virgule collée au nom */
+
+/* ---------- A1, A2 : titres 19 px en entier, sous-lignes sans « … » ---------- */
+body.tel .a4 .tache .t, :root.grand body.tel .a4 .tache:not(.ouverte) .t { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; font-size: 1.118rem; line-height: 1.3; overflow-wrap: break-word; hyphens: auto; }
+body.tel .a4 .tache .s, :root.grand body.tel .a4 .tache:not(.ouverte) .s { display: block; -webkit-line-clamp: unset; line-clamp: none; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; } /* G1, M2 : jamais coupé, même à 200 % */
+body.tel .a4 .tache-in { padding-top: 8px; padding-bottom: 8px; }
+body.tel .a4 .d-corps .s, :root.grand body.tel .a4 .d-corps .s { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; overflow-wrap: break-word; }
+body.tel .a4 .d-corps .t, body.tel .id7-t { overflow-wrap: break-word; hyphens: auto; }
+body.tel .a4 .g-ligne .val { overflow-wrap: break-word; }
+body.tel .a4 .h8-retard { color: var(--corail-texte, #B3442B); }
+body.tel .a4 .h8-apercu { margin: -2px 20px 8px; font-size: 0.941rem; color: var(--gris); }
+
+/* ---------- J1 : J'attends, comme l'ordinateur, en une colonne ---------- */
+body.tel .attends4 .section h2 .n { font-weight: 400; color: var(--gris); margin-left: .25rem; }
+body.tel .attends4 .h8-att .tache-in { grid-template-columns: 24px 1fr auto; align-items: center; column-gap: 12px; }
+body.tel .attends4 .h8-att .jours { grid-column: 2; grid-row: 2; padding: 2px 0 0; white-space: normal; }
+body.tel .attends4 .h8-att .h8-recu { grid-column: 3; grid-row: 1 / span 2; }
+body.tel .attends4 .h8-att .s { display: block; white-space: normal; overflow: visible; }
+body.tel .attends4 .h8-att .h8-etat { color: var(--texte); }
+body.tel .attends4 .h8-att.due .h8-etat { color: var(--corail-texte, #B3442B); }
+body.tel .attends4 .h8-etiq { font-weight: 600; }
+body.tel .a4 .h8-recu { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 22px; background: #FFFFFF; color: var(--texte); font-size: 1rem; font-weight: 500; white-space: nowrap; }
+body.tel .a4 .h8-recu svg.i { width: 18px; height: 18px; color: var(--vert, #2E9E62); }
+:root.grand body.tel .attends4 .h8-att .tache-in { grid-template-columns: 24px 1fr; }
+:root.grand body.tel .attends4 .h8-att .h8-recu { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 8px; }
+
+/* ---------- D1 : Dossiers ---------- */
+body.tel .dos4 .afaire-liste.avec-ensuite > .tache:first-child .t::before { content: "Ensuite · "; color: var(--accent, #2463CF); font-weight: 600; }
+body.tel .dos4 .ft-retour { margin-left: 8px; }
+
+/* ---------- I1 : Idées ---------- */
+body.tel .p7 .id7[data-idee-id] { cursor: pointer; min-height: 44px; }
+body.tel .p7 .id7[data-idee-id]:active { background: var(--pale); }
+body.tel .p7 .h8-noter { display: flex; flex-direction: column; gap: 10px; margin: 16px 20px 0; }
+body.tel .p7 .h8-noter input { min-height: 52px; padding: 0 16px; border: 1px solid var(--trait); border-radius: 14px; background: var(--surface); font: inherit; font-size: 1.118rem; color: var(--texte); }
+body.tel .p7 .h8-noter button { min-height: 52px; border-radius: 14px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); font-size: 1.118rem; font-weight: 500; text-align: center; }
+body.tel .p7 .id7-choix [data-choix="dossier"] { background: var(--surface); color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; }
+body.tel .p7 .id7-zone > .ft-retour { margin: 4px 0 8px 20px; }
+
+/* ---------- J2 : Ajouter : un bouton pleine largeur, le ✓ du haut et Siri partent (Siri est dans « Plus ») ---------- */
+.f4 .ajout-tel { display: none; }
+body.tel .f4 .ajout-tel { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; margin-top: 14px; border: 0; border-radius: 16px; background: var(--accent-fond, #2463CF); color: #fff; font: 500 1.294rem var(--police, system-ui); box-shadow: 0 2px 8px rgba(36, 99, 207, .25); }
+body.tel .f4 .f-tete .ok, body.tel .f4 .siri-ligne { visibility: hidden; }
+body.tel .f4 .siri-ligne { display: none; }
+
+/* ---------- B3 : la page « Plus » ---------- */
+body.tel .plus-tel .plus-rien { margin: 10px 20px 0; font-size: 1rem; line-height: 1.6; color: var(--gris); }
+body.tel .plus-tel .a-ligne { min-height: 56px; }
+/* F5 : « Ailleurs » de Tout voir est dans Plus sur l'iPhone ; M1 : la page « Un jour » */
+body.tel .tout4 .section.petite:has(+ nav.acces), body.tel .tout4 nav.acces { display: none; }
+body.tel .unjour-tel .unjour-aide { margin: 0 20px 12px; font-size: 1rem; line-height: 1.4; color: var(--gris); }
+
+/* ---------- boutons communs (fiche, jours) ---------- */
+body.tel .btn-contour { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--accent, #2463CF); border-radius: 14px; background: var(--surface, #fff); color: var(--accent, #2463CF); font-size: 1.118rem; font-weight: 500; text-align: center; }
+
+/* ---------- P1 : la page des jours (ECR33) ---------- */
+body.tel .a4.jt { max-width: 640px; padding: 0; }
+body.tel .jt-jours { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; height: calc(100dvh - var(--barre) - 52px); }
+body.tel .jt-jours::-webkit-scrollbar { display: none; }
+body.tel .jt-jour { flex: 0 0 100%; min-width: 0; overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; padding: max(6px, env(safe-area-inset-top)) 0 24px; }
+body.tel .jt-tete { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px; padding: 4px 12px 2px; }
+body.tel .jt-fleche { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--accent); }
+body.tel .jt-fleche svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.tel .jt-fleche:disabled { visibility: hidden; }
+body.tel .jt-quand { text-align: center; min-width: 0; }
+body.tel .jt-petit { margin: 0; font-size: 1rem; color: var(--gris); }
+body.tel .jt-quand h2 { margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; font: 600 1.765rem/1.15 var(--police-titre); color: var(--texte); overflow-wrap: break-word; }
+body.tel .jt-quand h2 .etoile { width: .9em; height: .9em; color: var(--soleil); fill: var(--soleil); stroke: none; }
+body.tel .jt-avance { display: flex; align-items: center; gap: 12px; margin: 6px 20px 0; font-size: 1rem; color: var(--gris); }
+body.tel .jt-barre { flex: 1; height: 6px; border-radius: 3px; background: var(--piste); overflow: hidden; }
+body.tel .jt-barre i { display: block; height: 100%; background: var(--vert); border-radius: 3px; transition: width .4s; }
+body.tel .jt-resume { margin: 14px 16px 0; padding: 14px 16px; border-radius: 18px; background: var(--bleu-pale); }
+body.tel .jt-resume.fini { background: var(--vert-pale); }
+body.tel .jt-resume p { margin: 0; font-size: 1.118rem; line-height: 1.35; color: var(--texte); }
+body.tel .jt-resume b { font-weight: 600; }
+body.tel .jt-pastilles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+body.tel .jt-pastille { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--filet); color: var(--accent); font-size: 1rem; font-weight: 500; }
+body.tel .jt-pastille.retard { color: var(--corail-texte); }
+body.tel .jt-asavoir { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 8px 20px 0; color: var(--accent); font-size: 1rem; }
+body.tel .jt-asavoir svg.i { width: 20px; height: 20px; }
+body.tel .jt-groupe h3 { margin: 18px 20px 6px; font: 600 1rem var(--police); color: var(--gris); }
+body.tel .jt-groupe.jt-g-retard h3 { color: var(--corail-texte); }
+body.tel .jt-groupe h3 .n { font-weight: 400; margin-left: 4px; }
+body.tel .jt-liste { list-style: none; margin: 0 16px; padding: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--ombre); }
+body.tel .jt-carte { display: grid; grid-template-columns: 44px 1fr; column-gap: 6px; align-items: start; padding: 6px 14px 6px 6px; position: relative; background: var(--surface); border-radius: 16px; touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.tel .jt-carte + .jt-carte::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; border-top: 1px solid var(--filet); }
+body.tel .jt-rond { width: 44px; height: 44px; display: grid; place-items: center; }
+body.tel .jt-rond i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--contour); transition: background .2s, border-color .2s; }
+body.tel .jt-carte.retard .jt-rond i { border-color: var(--corail-trait); }
+body.tel .jt-carte.g-relance .jt-rond i { border-style: dashed; border-color: var(--accent); }
+:root.grand body.tel .jt-fleche { display: none; } /* 150-200 % : le titre prend la largeur, les points restent (maquette 5, point 1) */
+:root.grand body.tel .jt-tete { grid-template-columns: 1fr; }
+body.tel .jt-carte.faite .jt-rond i { background: var(--vert) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 18px no-repeat; border-color: var(--vert); }
+body.tel .jt-carte .corps { display: block; padding: 10px 0; min-height: 44px; cursor: pointer; }
+body.tel .jt-carte .t { display: block; font-size: 1.118rem; line-height: 1.3; color: var(--texte); overflow-wrap: break-word; hyphens: auto; }
+body.tel .jt-carte .prio { color: var(--corail-texte); font-size: .8em; }
+body.tel .jt-carte .d { display: block; margin-top: 3px; font-size: 1rem; line-height: 1.35; color: var(--gris); }
+body.tel .jt-carte .d .r { color: var(--corail-texte); font-weight: 500; }
+body.tel .jt-carte .d .mot { font-weight: 500; }
+body.tel .jt-carte .d .mot.rel { color: #7A4FB5; }
+body.tel .jt-carte .d .mot.ech { color: #9A6A00; }
+body.tel .jt-carte .d .mot.mail { color: var(--accent); }
+body.tel .jt-carte.faite .t, body.tel .jt-carte.faite .d { color: var(--gris); }
+body.tel .jt-carte.levee { z-index: 3; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); transform: scale(1.02); }
+body.tel .jt-carte.partie { opacity: .35; }
+body.tel .a4.jt.bord-g .jt-jours { box-shadow: inset 10px 0 0 rgba(var(--calque), .25); }
+body.tel .a4.jt.bord-d .jt-jours { box-shadow: inset -10px 0 0 rgba(var(--calque), .25); }
+body.tel .jt-rdv button { display: grid; grid-template-columns: minmax(70px, auto) 1fr; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px; text-align: left; }
+body.tel .jt-rdv + .jt-rdv { border-top: 1px solid var(--filet); }
+body.tel .jt-rdv .h { white-space: nowrap; font-size: 1.118rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+body.tel .jt-rdv .t { display: block; font-size: 1.118rem; line-height: 1.3; color: var(--texte); }
+body.tel .jt-rdv .d { display: block; font-size: 1rem; color: var(--gris); }
+body.tel .jt-vide { margin: 26px 20px 0; text-align: center; font-size: 1.118rem; color: var(--gris); }
+body.tel .jt-faites { display: block; min-height: 44px; margin: 14px 20px 6px; color: var(--vert-fonce); font-size: 1rem; }
+body.tel .jt-faites-liste[hidden] { display: none; }
+body.tel .jt-question { margin: 18px 0 0; }
+body.tel .jt-ajout { display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 32px); min-height: 56px; margin: 18px 16px 0; border-radius: 16px; background: var(--accent-fond); color: #fff; font-size: 1.118rem; font-weight: 500; box-shadow: 0 2px 8px rgba(var(--calque), .25); } /* la seule action pleine de la page (maquette 5, point 8) */
+body.tel .jt-ajout svg.i { width: 24px; height: 24px; }
+body.tel .jt-coach { margin: 18px 16px 0; padding: 12px 16px; border-radius: 14px; background: var(--bleu-pale); font-size: 1.118rem; line-height: 1.4; color: var(--texte); }
+body.tel .jt-manque { margin: 8px 20px 0; font-size: 1rem; color: var(--gris); }
+body.tel .jt-points { position: fixed; left: 0; right: 0; bottom: var(--barre); z-index: 5; display: flex; justify-content: center; gap: 0; height: 52px; align-items: center; background: color-mix(in srgb, var(--fond) 92%, transparent); }
+body.tel .jt-points button { width: 44px; height: 44px; display: grid; place-items: center; }
+body.tel .jt-points i { width: 9px; height: 9px; border-radius: 50%; background: var(--trait); transition: transform .2s, background .2s; }
+body.tel .jt-points button[aria-current="true"] i { background: var(--accent); transform: scale(1.4); }
+body.tel .a4.jt .annonce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+body.tel .a4.jt .sq { display: inline-block; border-radius: 8px; background: var(--sq1); }
+@media (prefers-reduced-motion: reduce) { body.tel .jt-jours { scroll-behavior: auto; } body.tel .jt-barre i, body.tel .jt-rond i { transition: none; } }
+
+/* ---------- F2 : la fiche d'une tâche, en pleine page ---------- */
+body.tel .ficheTel { position: fixed; inset: 0; z-index: 8; overflow-y: auto; max-width: none; margin: 0; padding: max(6px, env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom)); background: var(--fond); }
+body.tel .ficheTel .ft-tete { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+body.tel .ficheTel .ft-corps { max-width: 640px; margin: 0 auto; padding: 4px 20px 0; }
+body.tel .ficheTel .ft-charge { padding: 20px; font-size: 1.118rem; color: var(--gris); }
+body.tel .ficheTel .ft-puce { display: inline-block; margin: 6px 0 10px; padding: 6px 14px; border-radius: 18px; background: var(--bleu-pale); color: var(--accent); font-size: 1rem; font-weight: 500; }
+body.tel .ficheTel .ft-puce.retard { background: #FBEDE8; color: var(--corail-texte); }
+body.tel .ficheTel .ft-titre { display: block; width: 100%; margin: 0 0 16px; padding: 4px 0; border: 0; background: none; resize: none; overflow: hidden; font: 600 clamp(22px, 1.529rem, 34px)/1.25 var(--police-titre); color: var(--texte); overflow-wrap: break-word; } /* 200 % : le titre plafonne à 34 px pour que « Fait » reste visible sans défiler (ECR42) */
+body.tel .ficheTel textarea.ft-titre:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+body.tel .ficheTel .ft-large { width: 100%; }
+body.tel .ficheTel .ft-fait { min-height: 60px; }
+body.tel .ficheTel .ft-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+body.tel .ficheTel .ft-deplacer { margin-top: 12px; padding: 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--ombre); }
+body.tel .ficheTel .ft-deplacer[hidden] { display: none; }
+body.tel .ficheTel .ft-deplacer h3, body.tel .ficheTel .ft-h, body.tel .ficheTel .ft-info h3 { margin: 0 0 8px; font: 600 1rem var(--police); color: var(--gris); }
+body.tel .ficheTel .ft-h { margin-top: 24px; }
+body.tel .ficheTel .ft-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-bottom: 10px; }
+body.tel .ficheTel .ft-jour { min-height: 48px; border-radius: 12px; background: var(--bleu-pale); color: var(--accent); font-size: 1rem; font-weight: 500; text-align: center; }
+body.tel .ficheTel .ft-deplacer .btn-contour { margin-top: 8px; }
+body.tel .ficheTel .ft-autre { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; font-size: 1rem; color: var(--gris); }
+body.tel .ficheTel .ft-autre input { min-height: 48px; padding: 0 10px; border: 1px solid var(--trait); border-radius: 12px; font: inherit; font-size: 1.118rem; color: var(--texte); background: var(--surface); }
+body.tel .ficheTel .ft-desc { padding: 14px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--ombre); font-size: 1.118rem; line-height: 1.45; color: var(--texte); }
+body.tel .ficheTel .ft-desc p { margin: 0 0 8px; }
+body.tel .ficheTel .ft-desc .qui { font-size: 1rem; color: var(--gris); }
+body.tel .ficheTel .ft-desc textarea { width: 100%; min-height: 120px; font: inherit; border: 1px solid var(--trait); border-radius: 10px; padding: 8px; }
+body.tel .ficheTel .h8-lien, body.tel .ficheTel .ft-lien { display: inline-flex; align-items: center; min-height: 44px; margin-right: 14px; color: var(--accent); font-size: 1.118rem; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+body.tel .ficheTel .h8-perdu { color: var(--gris); }
+body.tel .ficheTel .ft-info { margin-top: 18px; }
+body.tel .ficheTel .ft-info p { margin: 0; font-size: 1.118rem; line-height: 1.4; color: var(--texte); overflow-wrap: break-word; }
+body.tel .ficheTel .ft-sources { margin-top: 18px; font-size: 1rem; color: var(--gris); }
+body.tel .ficheTel .ft-sources summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); cursor: pointer; }
+body.tel .ficheTel .ft-mot { width: 100%; min-height: 88px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--surface); font: inherit; font-size: 1.118rem; color: var(--texte); }
+body.tel .ficheTel .ft-archiver { display: block; width: 100%; min-height: 52px; margin-top: 28px; color: var(--gris); font-size: 1.118rem; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+body.tel .ficheTel .ft-aide { margin: 4px 0 0; text-align: center; font-size: 1rem; color: var(--gris); }
