@@ -318,7 +318,7 @@ export function bilanRienEnTrop(verdicts, le, reserves = []) {
     p.compte[v.statut] = (p.compte[v.statut] || 0) + 1;
     if (STATUTS_A_VOIR.includes(v.statut)) p.a_voir.push({ id: v.id, nom: v.nom, au: v.au || null, montant: v.montant, statut: v.statut });
   }
-  for (const p of Object.values(par)) p.a_voir = p.a_voir.sort((a, b) => String(b.au || '').localeCompare(String(a.au || ''))).slice(0, 60);
+  for (const p of Object.values(par)) { /** @type {any} */ (p).n_a_voir = p.a_voir.length; p.a_voir = p.a_voir.sort((a, b) => String(b.au || '').localeCompare(String(a.au || ''))).slice(0, 60); } // nombre vrai, liste bornée
   return { le, par, ...(reserves.length ? { reserves } : {}) };
 }
 

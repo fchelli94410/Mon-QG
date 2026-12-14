@@ -380,15 +380,16 @@
     if (r.absent || r.erreur || r.manque) return `${ui.H('Factures sans paiement trouvé')}<div class="card">${ui.row(C.ambre[0], C.ambre[1], 'search', 'Contrôle « chaque facture a son paiement » : à vérifier', r.erreur ? `non lu : ${esc(r.erreur)}` : r.manque ? `${esc(r.manque)} (contrôle du ${esc(ui.jm(r.le))})` : 'pas fait pour cette année (il passe la nuit, pour l’année en cours seulement)')}</div>`;
     const c = r.compte || {}, tot = Object.values(c).reduce((a, n) => a + (Number(n) || 0), 0);
     const av = Array.isArray(r.a_voir) ? r.a_voir : [];
+    const nav = Number.isInteger(r.n_a_voir) ? r.n_a_voir : av.length; // relecture prod : liste bornée à 60, nombre vrai
     const payees = Object.keys(c).filter((k) => !LIB_RIEN[k] && k !== 'récente').reduce((a, k) => a + (Number(c[k]) || 0), 0), recentes = Number(c['récente']) || 0;
     const resume = `contrôle du ${esc(ui.jm(r.le))} : ${tot} facture${tot > 1 ? 's' : ''} rangée${tot > 1 ? 's' : ''}, ${payees} réglée${payees > 1 ? "s" : ""} (paiement trouvé ou décision)${recentes ? `, ${recentes} récente${recentes > 1 ? 's' : ''} (paiement pas encore passé)` : ''}`;
     const ligne = (x) => `<div class="mt"><div><div class="t">${esc(nomLisible(String(x.nom || ''), ui, '').titre || x.nom || 'facture')}</div><div class="s">${esc([x.au ? ui.dateFr(x.au) : '', LIB_RIEN[x.statut] || x.statut].filter(Boolean).join(' · '))}</div></div><div class="amt">${x.montant == null ? '—' : ui.eur(x.montant)}</div></div>`;
-    const plus = av.length > 5 ? `<details class="cf-det"><summary>voir les ${av.length - 5} autres</summary>${av.slice(5).map(ligne).join('')}</details>` : '';
+    const plus = av.length > 5 ? `<details class="cf-det"><summary>voir les ${av.length - 5} autres${nav > av.length ? ` (les ${av.length} plus récentes sur ${nav})` : ''}</summary>${av.slice(5).map(ligne).join('')}</details>` : '';
     // relecture D168 : source non lue (PayPal…) = « à vérifier » ; aucune facture rangée = gris, jamais un vert trompeur
     const res = Array.isArray(r.reserves) && r.reserves.length ? r.reserves : null;
-    const coul = res || av.length ? C.ambre : tot ? C.vert : C.gris;
-    const titre = res ? `${av.length} facture${av.length > 1 ? 's' : ''} sans paiement trouvé : à vérifier` : av.length ? `${av.length} facture${av.length > 1 ? 's' : ''} sans paiement trouvé` : tot ? 'Chaque facture rangée a son paiement' : 'Aucune facture rangée cette année';
-    return `<div id="pap-paiement"></div>${ui.H('Factures sans paiement trouvé', String(av.length))}<div class="card">${ui.row(coul[0], coul[1], 'search', titre, resume + (res ? ` · non lu : ${esc(res.join(' ; '))}` : ''))}${av.slice(0, 5).map(ligne).join('')}${plus}</div>`;
+    const coul = res || nav ? C.ambre : tot ? C.vert : C.gris;
+    const titre = res ? `${nav} facture${nav > 1 ? 's' : ''} sans paiement trouvé : à vérifier` : nav ? `${nav} facture${nav > 1 ? 's' : ''} sans paiement trouvé` : tot ? 'Chaque facture rangée a son paiement' : 'Aucune facture rangée cette année';
+    return `<div id="pap-paiement"></div>${ui.H('Factures sans paiement trouvé', String(nav))}<div class="card">${ui.row(coul[0], coul[1], 'search', titre, resume + (res ? ` · non lu : ${esc(res.join(' ; '))}` : ''))}${av.slice(0, 5).map(ligne).join('')}${plus}</div>`;
   }
 
   function plusDeDetails(ent, d, ui, L) {

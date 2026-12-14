@@ -189,7 +189,7 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
     const ouvertes = (h.ouvertes || []).filter((q) => q && q.action && q.action.type === 'boite_quoi' && q.action.societe === e.societe);
     const occupes = new Map(ouvertes.flatMap((q) => (q.action.fichiers || []).map((id) => [id, q.cle])));
     // 5 questions ouvertes au plus par société : celles déjà ouvertes dont les fichiers ne sont plus à classer comptent aussi
-    const suivi = /** @type {Record<string, number>} */ ({});
+    const suivi = /** @type {Record<string, any>} */ ({});
     const qs0 = questionsBoite(e, map || new Map(), an, maintenant, { refus: h.refus || new Map(), occupes, max: MAX_PAR_SOCIETE, attendreFiche: !erreur, suivi });
     const autres = ouvertes.filter((q) => !qs0.some((x) => x.cle === q.cle)).length;
     const qs = qs0.slice(0, Math.max(0, MAX_PAR_SOCIETE - autres));
@@ -198,6 +198,10 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
       try {
         const x = await poser(q);
         if (x && x.nouvelle) r.posees++;
+        else { // D166 : pourquoi pas posée (journal du robot : mots fixes seulement, aucun nom de fichier)
+          const st = x && x.question ? `${x.question.statut}${x.question.statut === 'repondue' ? (x.question.reponse === 'Traité' ? ' (close seule)' : ' (réponse donnée)') : ''}` : x && x.evitee ? 'évitée (même question déjà répondue)' : 'non posée';
+          suivi.pas_posee = { ...(suivi.pas_posee || {}), [st]: ((suivi.pas_posee || {})[st] || 0) + 1 };
+        }
         const anc = x && !x.nouvelle && x.question;
         // même fournisseur et même type, question pas encore répondue : la nouvelle pièce s'y ajoute
         if (anc && anc.statut === 'ouverte' && ajouter && q.action.fichiers.some((id) => !((anc.action || {}).fichiers || []).includes(id))) { await ajouter(anc, q); r.completees++; }
