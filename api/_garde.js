@@ -11,7 +11,7 @@ import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relectur
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
-import { nomSecret, sansSecrets, masquerObjet } from './_secret.js'; // sansSecrets : gardé pour les appelants
+import { nomSecret, sansSecrets, masquerObjet, masquerTexte, secretsProbables, MASQUE } from './_secret.js'; // sansSecrets : gardé pour les appelants
 export { sansSecrets };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
 export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(String(l.cle || '')));
@@ -30,12 +30,66 @@ export function casesMasquees(a, b, profondeur = 0) {
   if (Array.isArray(a)) return a.reduce((s, x, i) => s + casesMasquees(x, b[i], profondeur + 1), 0);
   return Object.entries(a).reduce((s, [k, x]) => s + (nomSecret(k) ? 0 : k in b ? casesMasquees(x, b[k], profondeur + 1) : 1), 0);
 }
-export async function pageSauvegarde(table, apres = '', lire = lireSupabase) {
+/**
+ * C120 (14/12) : cases d'une ligne qui contiennent un secret PROBABLE (api/_secret.js › secretsProbables : valeur après un
+ * séparateur ou le mot-clé, forme de jeton, code chiffré, n° de carte) → [{ champ, motif }], JAMAIS la valeur. Relecture : champ =
+ * la COLONNE (1er niveau, nom fixé par la base) + chemin générique (« meta.*[1] ») : un nom de clé venu des données (ex. une
+ * adresse) n'en sort jamais ; « [masqué] » à la place de « •••• ». Noms de champs secrets (retirés entiers) non comptés.
+ * Une phrase qui PARLE de mots de passe reste masquée mais n'est plus comptée.
+ * @param {any} v @returns {{ champ: string, motif: string }[]}
+ */
+export function casesSecretes(v, chemin = '', profondeur = 0) {
+  if (typeof v === 'string') { const m = secretsProbables(v); return m.length ? [{ champ: chemin || '(texte)', motif: m.join(', ') }] : []; }
+  if (!v || typeof v !== 'object' || profondeur > 12) return [];
+  const sous = (/** @type {string} */ k) => (chemin ? chemin + '.*' : sansMasque(k));
+  if (Array.isArray(v)) return v.flatMap((x, i) => casesSecretes(x, `${chemin || '(liste)'}[${i}]`, profondeur + 1));
+  return Object.entries(v).flatMap(([k, x]) => nomSecret(k) ? [] : [
+    ...secretsProbables(k).length ? [{ champ: sous(k) + ' (nom)', motif: secretsProbables(k).join(', ') }] : [],
+    ...casesSecretes(x, sous(k), profondeur + 1)
+  ]);
+}
+// C120 : sauvegarde.yml (partagé avec la compta) ne lit que « masquees » ; le détail des cases est donc gardé par le serveur dans
+// qg_etat (clé ci-dessous, une par nuit, date de Paris, 300 cases au plus, jamais de valeur) et relu par signaler pour le Journal
+export const CLE_CASES = 'garde:secrets-sauvegarde';
+/** texte masqué, « •••• » écrit « [masqué] » (relecture F4) @param {any} x */
+const sansMasque = (x) => masquerTexte(String(x ?? '')).texte.split(MASQUE).join('[masqué]');
+const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+/** raz : début d'un passage (1re page de qg_taches) → la liste repart de zéro (relecture F3).
+ * @param {{ table: string, id: string, champ: string, motif: string }[]} cases @param {any} base @param {string} [quand] @param {boolean} [raz] */
+export async function noterCases(cases, base, quand = jourParis(), raz = false) {
+  if (!base || (!cases.length && !raz)) return;
+  const v = raz ? null : (await base.etats(CLE_CASES).catch(() => ({})))[''];
+  const avant = v && v.date === quand && Array.isArray(v.cases) ? v.cases : [];
+  await base.etatEcrire(CLE_CASES, { date: quand, cases: [...avant, ...cases].slice(0, 300) });
+}
+async function baseProd() {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  return coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }).base : null;
+}
+/** @param {string} table @param {string} [apres] @param {Function} [lire] @param {any} [base] base où garder les cases (production : le cœur ; tests : fournie) */
+export async function pageSauvegarde(table, apres = '', lire = lireSupabase, base = undefined) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
   const lignes = await lire(table, 0, PAGE, '*', String(apres || ''));
-  let masquees = 0;
-  const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => { const m = masquerObjet(l); masquees += casesMasquees(l, m); return m; });
-  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, masquees, fin: lignes.length < PAGE };
+  // C120 : tout reste masqué comme avant (masquees_toutes) ; seules les cases au secret probable comptent pour l'alerte (masquees)
+  // et sont décrites dans « cases » : { table, id, champ, motif }, sans la valeur, pour savoir quoi retirer de la base
+  let toutes = 0;
+  /** @type {{ table: string, id: string, champ: string, motif: string }[]} */
+  const cases = [];
+  const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => {
+    const m = masquerObjet(l);
+    const n = casesMasquees(l, m);
+    toutes += n;
+    if (!n) return m; // rien de masqué : rien à compter (relecture évitée)
+    const id = sansMasque(l[cleDe(table)]);
+    for (const c of casesSecretes(l)) cases.push({ table, id, ...c });
+    return m;
+  });
+  const raz = table === TABLES_SAUVEGARDE[0] && !apres;
+  if (cases.length || raz) { // une panne ici ne casse jamais la sauvegarde
+    const b = base !== undefined ? base : lire === lireSupabase ? await baseProd().catch(() => null) : null;
+    await noterCases(cases, b, undefined, raz).catch((e) => console.warn('sauvegarde cases', e && e.message));
+  }
+  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, masquees: cases.length, masquees_toutes: toutes, cases, fin: lignes.length < PAGE };
 }
 /** Total recompté (fin de lecture : lignes lues < total du début mais ≥ total de la fin = accepté, raison écrite). @param {string} table */
 export async function compteTable(table, lire = lireSupabase) {
@@ -44,9 +98,18 @@ export async function compteTable(table, lire = lireSupabase) {
   return { table, total: /** @type {any} */ (l).total ?? null };
 }
 
+// C120 : signaler met en tête du détail « table:champ (motif) ; » (cases gardées par pageSauvegarde), puis le « table (N) ; » du robot ; le titre cite les cases
+// (une fois chacune) et ne garde « table (N) » que pour une table sans case décrite (case non gardée)
+const RE_CASE = /^([a-z_]+):\S.*\(.+\)$/;
+/** @param {string} d @returns {string[]} */
+export function lieuxSecrets(d) {
+  const items = [...new Set(String(d).replace(/[\s;]+$/, '').split(/\s*;\s*/).filter(Boolean))];
+  const decrites = new Set(items.map((x) => RE_CASE.exec(x)?.[1]).filter(Boolean));
+  return items.filter((x) => RE_CASE.test(x) || !decrites.has((/^([a-z_]+) \(\d+\)$/.exec(x) || [])[1]));
+}
 // 07/12 (2e relecture CON2) : tâche unique, mise à jour à chaque nuit (titre, détail, date ; rouverte si elle était faite)
 const SIGNAUX = /** @type {Record<string, (d: string) => { titre: string, detail: string }>} */ ({
-  'secret-sauvegarde': (d) => ({ titre: `Secret trouvé dans ${d.replace(/[\s;]+$/, '').split(/\s*;\s*/).join(', ') || 'la base'}, à retirer`.slice(0, 120), detail: `Sauvegarde de nuit : ${d}. Le texte a été masqué dans la sauvegarde ; retire-le de la base (un mot de passe va dans un gestionnaire de mots de passe).` }),
+  'secret-sauvegarde': (d) => ({ titre: `Secret trouvé dans ${lieuxSecrets(d).join(', ') || 'la base'}, à retirer`.slice(0, 120), detail: `Sauvegarde de nuit : ${d}. Le texte a été masqué dans la sauvegarde ; retire-le de la base (un mot de passe va dans un gestionnaire de mots de passe).` }),
   'longues-chaines': (d) => ({ titre: 'Export complet : longues chaînes à vérifier (secret possible)', detail: `Export de nuit : ${d}. Rien n'est bloqué ; regarde si ce sont des secrets (LISEZ-MOI de l'export).` })
 });
 /** @param {{ sujet?: string | null, detail?: string | null }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
@@ -54,15 +117,28 @@ export async function signaler({ sujet, detail }, deps = {}) {
   const f = SIGNAUX[String(sujet)];
   if (!f) throw new Error('sujet inconnu : ' + sujet);
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-  const t = f(masquerObjet(String(detail || '').slice(0, 160)));
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  const t = f(masquerObjet(String(detail || '').slice(0, 1000)));
+  // C120 : cases gardées cette nuit par pageSauvegarde → titre « table:champ (motif) » et détail (une case par ligne, lignes
+  // concernées) pour le Journal Notion et le journal technique SEULEMENT ; la réponse au robot (journal GitHub public) garde le
+  // titre sans champs (relecture M1)
+  let prive = t;
+  if (sujet === 'secret-sauvegarde') {
+    const v = (await Promise.resolve(k.base.etats ? k.base.etats(CLE_CASES) : {}).catch(() => ({})))?.[''];
+    const cs = v && v.date === quand && Array.isArray(v.cases) ? v.cases : [];
+    if (cs.length) {
+      const lieux = [...new Set(cs.map((c) => `${c.table}:${c.champ} (${c.motif})`))], lignes = [...new Set(cs.map((c) => `${c.table} ${c.id}`))];
+      const tt = f(masquerObjet([...lieux, String(detail || '')].join(' ; ').slice(0, 1000)));
+      prive = { titre: tt.titre, detail: masquerObjet(`Cases à retirer de la base :\n${lieux.join('\n')}\nLignes concernées :\n${lignes.join('\n')}\n${t.detail}`.slice(0, 4000)) };
+    }
+  }
   // C110 (13/12, ligne directrice « Franck fait le moins possible ») : plus de tâche dans la liste de l'utilisateur ; le signal va
   // au journal technique ET au Journal Mon QG (« ⚠ … »), que Claude lit à chaque réveil (mon_journal) et traite lui-même.
   // relecture C110 : le Journal d'abord, chaque écriture à part ; si les deux échouent, ok: false (le robot le voit)
   const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
-  const journal = await noterJournal({ type: 'Activité', titre: `⚠ Pour Claude : ${t.titre}`.slice(0, 140), resume: t.detail }).then((x) => x !== null && x !== false, (e) => { console.warn('signaler journal', e && e.message); return false; });
-  const technique = await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' }).then(() => true, (e) => { console.warn('signaler technique', e && e.message); return false; });
+  const journal = await noterJournal({ type: 'Activité', titre: `⚠ Pour Claude : ${prive.titre}`.slice(0, 140), resume: prive.detail }).then((x) => x !== null && x !== false, (e) => { console.warn('signaler journal', e && e.message); return false; });
+  const technique = await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: prive.titre, detail: prive.detail, date: quand, source_id: `signal:${sujet}`, par: 'garde' }).then(() => true, (e) => { console.warn('signaler technique', e && e.message); return false; });
   return { ok: journal || technique, action: 'journal', journal, technique, ...t };
 }
 
