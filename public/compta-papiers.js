@@ -163,7 +163,7 @@
       const qui = l[0].bien || l[0].groupe ? `${esc(l[0].bien || l[0].groupe)} · ` : '';
       // D167 (point 7) : date limite du moteur des cases (la plus proche du groupe) ; absente = rien d'inventé
       const lim = l.map((x) => String(x.limite || '')).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort()[0];
-      const quand = lim ? ` · ${lim < new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()) ? 'en retard depuis le' : 'à chercher avant le'} ${esc(ui.dateFr(lim))}` : '';
+      const quand = lim ? ` · ${lim < new Date().toLocaleDateString('sv-SE') ? 'en retard depuis le' : 'à chercher avant le'} ${esc(ui.dateFr(lim))}` : '';
       h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${quand}${ou}</div></div>${deposer(ui)}</div>`;
     }
     if (!m.banqueConnue) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
