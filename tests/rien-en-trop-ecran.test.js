@@ -39,7 +39,7 @@ test('D168 : onglet Papiers montre les factures sans paiement trouvé, la date d
   const b = bilanRienEnTrop(V, '2031-12-01T03:00:00Z');
   const h = texte(papiers({ id: 'lmnp' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: { le: b.le, ...b.par.LMNP } }, ui));
   assert.match(h, /Factures sans paiement trouvé 1/);
-  assert.match(h, /contrôle du 01\/12 : 3 factures rangées, 1 avec paiement, 1 récente/);
+  assert.match(h, /contrôle du 01\/12 : 3 factures rangées, 1 réglée \(paiement trouvé ou décision\), 1 récente/);
   assert.match(h, /aucun paiement trouvé/);
   assert.match(h, /12,00 €/);
   const h2 = texte(papiers({ id: 'lmnp' }, { annee: 2031, total: {}, manquants: [], banque: {}, rien_en_trop: { absent: true } }, ui));
