@@ -27,7 +27,7 @@ export function impotPerso({ an, perso, etat }) {
       out.aVerifier.push({ texte: 'Avis corrigé attendu', detail: `${corr.source || 'déclaration corrective'} : ${cases}${corr.lueLe ? ` (lue le ${String(corr.lueLe).split('-').reverse().join('/')})` : ''}. Le chiffre affiché reste celui de l’avis reçu.` });
       // Recalcul de l'appli avec la réduction Pinel de la corrective (seule case de la corrective qui change l'impôt au barème) : dit à part, jamais à la place du chiffre lu
       const rp = Number(e.anneeCloturee) === an && e.anClos ? e.anClos.rejoueAvecPinel : null;
-      if (num(corr.cases['7JW']) && rp && num(rp.impot)) out.corrige = { montant: rp.impot, source: `recalcul de l’appli (page Mes comptes perso) : cases de la déclaration déposée, réduction Pinel (7JW) de la corrective, barème ${an}` };
+      if (num(corr.cases['7JW']) && Number(corr.cases['7JW']) === Number(a.pinel) && rp && num(rp.impot)) out.corrige = { montant: rp.impot, source: `recalcul de l’appli (page Mes comptes perso) : cases de la déclaration déposée, réduction Pinel (7JW) de la corrective, barème ${an}` };
     }
     return out;
   }
