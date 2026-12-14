@@ -235,3 +235,11 @@ body.tel .jt-jours { height: calc(100dvh - var(--barre) - 52px - var(--bandeau, 
 :root.grand body.tel #bandeau-tel { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
 :root.grand body.tel .bt-av { font-size: 14px; }
 :root.grand body.tel .bt-barre { margin: 3px 4px 4px; }
+/* C140 : écrire une carte directement dans la colonne (Trello) */
+body.tel .jt-ajout[hidden] { display: none; }
+body.tel .jt-saisie { margin: 8px 10px 0; }
+body.tel .jt-saisie textarea { display: block; width: 100%; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 10px; background: #FFFFFF; box-shadow: 0 1px 1px rgba(0, 0, 0, .15); font: inherit; font-size: 1.059rem; color: var(--texte); resize: none; }
+body.tel .jt-saisie-b { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+body.tel .jt-saisie-ok { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #FFFFFF; font-weight: 600; }
+body.tel .jt-saisie-x { min-width: 44px; min-height: 44px; font-size: 1.3rem; color: var(--gris); }
+body.tel .jt-carte.envoi { opacity: .6; }
