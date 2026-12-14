@@ -362,11 +362,10 @@ for (const taille of [100, 200]) {
     const ronds = entieres.filter((c) => { const r = c.querySelector('.jt-rond').getBoundingClientRect(); return r.width >= 20 && r.height >= 20; }).length;
     return { entieres: entieres.length, ronds, grosseQ: !!p.querySelector('.carte.question'), bouton: (p.querySelector('.jt-infos [data-ouvrir-q]') || {}).textContent || '' };
   });
-  verifier(m.entieres >= (taille > 100 ? 1 : 3) && m.ronds === m.entieres && !m.grosseQ && /1 question/.test(m.bouton), `C128 : ${taille} %, ${m.entieres} cartes entières avec leur rond, question en un bouton « ${m.bouton} »`);
+  verifier(m.entieres >= (taille > 100 ? 1 : 3) && m.ronds === m.entieres && !m.grosseQ && !m.bouton, `C128 : ${taille} %, ${m.entieres} cartes entières avec leur rond, aucune question à l’écran (C130 : Claude y répond)`);
   await pg.screenshot({ path: path.join(DOSSIER, `c128-${taille}.png`) });
-  await pg.click('.jt-infos [data-ouvrir-q]'); await pg.waitForSelector('.q4.page', { timeout: 5000 }).catch(() => {});
-  verifier(await pg.locator('.q4.page').count() === 1 && await pg.locator('.q4.page button', { hasText: 'Oui' }).count() >= 1, 'C128 : le bouton ouvre la question en page, avec Oui');
-  await pg.screenshot({ path: path.join(DOSSIER, 'c128-question.png') });
+  const ob = await pg.evaluate(() => { const b = document.querySelector('#onglets [data-vue="jour"]'), r = b.getBoundingClientRect(); return { h: Math.round(r.height), t: parseFloat(getComputedStyle(b).fontSize), i: Math.round(b.querySelector('svg').getBoundingClientRect().width) }; });
+  verifier(ob.h >= 44 && ob.h <= 60 && (taille > 100 || ob.t <= 14) && ob.i <= 28, `C130 : barre d’onglets fine (${ob.h} px de haut, nom ${ob.t} px, icône ${ob.i} px)`);
   verifier(!err.length, 'C128 : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }

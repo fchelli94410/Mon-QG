@@ -182,6 +182,9 @@ const ditBouton = (t) => (t ? `<small class="q-dit">${esc(String(t).charAt(0).to
 
 /** ECR10 : sur l'accueil, qui (et l'objet) en petit, puis la question entière en grand ; Oui en bleu plein, Non en texte, chacun avec ce
  * qu'il fait en petit dessous ; « En savoir plus » ouvre les 4 éléments en grand. */
+// C130 (14/12, décision de l’utilisateur : « je comprends pas les questions », puis « 1 » = Claude répond à sa place) : plus aucune
+// question à l'écran ; Claude les lit et y répond lui-même (repondre_question, avec le mail). Remettre à true pour les revoir.
+export const QUESTIONS_A_FRANCK = false;
 export function questionDuJour(q) {
   if (!q) return '';
   const de = [nomLisible(q.qui) || 'Mon QG', q.objet ? `«\u00a0${q.objet}\u00a0»` : ''].filter(Boolean).join(' · ');
@@ -233,7 +236,7 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + (faitesJour && faitesJour.length ? `<div class="faites-tete">${ic('faitseul')}<span>Faites</span></div>` : '<div class="faites-tete" hidden>' + ic('faitseul') + '<span>Faites</span></div>')
     + `<ul class="faites-liste" aria-label="Faites aujourd’hui">${(faitesJour || []).map(ligneFaite).join('')}</ul></div>`
     + '<div class="a4-cote">' // lot 8 (écran 18) : colonne de droite sur l'ordinateur ; sur le téléphone, rien ne change (display: contents)
-    + questionDuJour((d.questions || [])[0]) + (vues ? ligneBleue : '')
+    + (QUESTIONS_A_FRANCK ? questionDuJour((d.questions || [])[0]) : '') + (vues ? ligneBleue : '')
     + '<div class="section petite arrive" style="--d:6"><h2>Accès</h2></div>'
     + '<nav class="carte acces arrive" style="--d:6" aria-label="Accès">'
     + ligneAcces('data-reponses', 'mail', 'Réponses prêtes', d.reponses_pretes)

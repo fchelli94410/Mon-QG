@@ -9,7 +9,7 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=15';
+import { esc, ic, QUESTIONS_A_FRANCK, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
 import { ouvrirFiche } from './fiche.js?v=8';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
@@ -96,7 +96,7 @@ export function ajusterCoach(p) {
 /** Un panneau (un jour). */
 /** C128 : la question du jour et « À savoir » en petits boutons sous les cartes (la question s'ouvre en page, avec Oui / Non). */
 function infosDuJour(d, i, alertes) {
-  const q = i === 0 ? (d.questions || [])[0] : null, nq = q ? Math.max(1, Number(d.questions_en_attente) || (d.questions || []).length) : 0;
+  const q = i === 0 && QUESTIONS_A_FRANCK ? (d.questions || [])[0] : null, nq = q ? Math.max(1, Number(d.questions_en_attente) || (d.questions || []).length) : 0;
   const b = (q ? `<button class="jt-info" data-ouvrir-q data-q="${esc(q.id)}">${ic('alerte')}<span>${nq} ${nq > 1 ? 'questions' : 'question'}</span></button>` : '')
     + (alertes.length ? `<button class="jt-info" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '');
   return b ? `<div class="jt-infos">${b}</div>` : '';
