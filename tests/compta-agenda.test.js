@@ -206,8 +206,8 @@ test('D108 (L5) : rendez-vous banque = « Voir les relevés » vers Papiers ; au
 test('D109 (M1) : tâche en retard en tête avec l’étiquette rouge « en retard » ; aucune sans retard', () => {
   const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
   const hier = new Date(Date.parse(auj + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
-  // calcul plus ancien que la date limite : elle est passée aujourd'hui, donc en retard (avant D109 : pas vue)
-  const d = { annee: 2026, calcule_le: '2000-01-01T00:00:00Z', manquants: [{ document: 'Avis', libelle: 'x', limite: hier }, { document: 'Plus tard', libelle: 'y', limite: '2999-01-01' }] };
+  // relecture D109 : le retard se mesure au dernier calcul (ici aujourd'hui) ; un calcul plus ancien que la date limite = pas de retard déduit
+  const d = { annee: 2026, calcule_le: auj + 'T08:00:00Z', manquants: [{ document: 'Avis', libelle: 'x', limite: hier }, { document: 'Plus tard', libelle: 'y', limite: '2999-01-01' }] };
   const h = agenda({ id: 'lmnp' }, d, ui);
   assert.equal(ordre(h)[0][1], hier, 'en tête');
   assert.deepEqual(groupes(h)[0], 'retard');
@@ -218,6 +218,9 @@ test('D109 (M1) : tâche en retard en tête avec l’étiquette rouge « en reta
   // sans retard : rien ne change
   const sans = agenda({ id: 'lmnp' }, { annee: 2026, calcule_le: '2000-01-01T00:00:00Z', manquants: [{ document: 'Plus tard', libelle: 'y', limite: '2999-01-01' }] }, ui);
   assert.doesNotMatch(sans, /ag2-late|ag2-retard|data-groupe="retard"|en retard/);
+  // calcul ancien (avant la date limite) : rien déduit d'un état périmé, aucune étiquette
+  const ancien = agenda({ id: 'lmnp' }, { annee: 2026, calcule_le: '2000-01-01T00:00:00Z', manquants: [{ document: 'Avis', libelle: 'x', limite: hier }] }, ui);
+  assert.doesNotMatch(ancien, /ag2-late/);
 });
 
 // D109 (M3) : « Payer la CFE … sur impots.gouv » a un bouton secondaire « Ouvrir impots.gouv » ; texte et adresse lus dans

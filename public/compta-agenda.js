@@ -216,8 +216,8 @@
       const heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : '';
       L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), titreBrut: String(r.titre || ''), sous: 'rendez-vous' + heure, regles: [] });
     }
-    // D109 (M1) : une date limite passée (avant aujourd'hui) est aussi en retard, même si le dernier calcul est plus ancien qu'elle
-    for (const x of L) { x.date = x.date.slice(0, 10); const ok = /^\d{4}-\d{2}-\d{2}$/.test(x.date); x.retard = ok && x.date < x.ref ? jour(x.ref) - jour(x.date) : ok && x.date < auj ? jour(auj) - jour(x.date) : 0; }
+    // Relecture D109 : le retard reste mesuré au dernier calcul (un papier dû depuis a pu être déposé : rien déduit d'un état ancien)
+    for (const x of L) { x.date = x.date.slice(0, 10); x.retard = /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date < x.ref ? jour(x.ref) - jour(x.date) : 0; }
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
     const S = taches(d, ui).map((x) => ({ ...x, t: x.titre, date: '' }));
     const tout = [...L, ...S];

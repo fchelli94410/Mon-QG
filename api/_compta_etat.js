@@ -82,7 +82,7 @@ export async function calendrierDe(s, deps = {}) {
     if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier', ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
     const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
     // D109 (M3) : lien d'une échéance (bouton de l'Agenda), recopié tel qu'écrit dans config/calendrier.json › echeances[].lien
-    const lienDe = (/** @type {any} */ e) => { const c = ((CALENDRIER && CALENDRIER.echeances) || []).find((/** @type {any} */ x) => x && x.id === e.id); return c && c.lien && c.lien.url && c.lien.texte ? { lien: { texte: String(c.lien.texte), url: String(c.lien.url) } } : {}; };
+    const lienDe = (/** @type {any} */ e) => { const c = ((CALENDRIER && CALENDRIER.echeances) || []).find((/** @type {any} */ x) => x && x.id === e.id); return c && c.lien && /^https:\/\/[^\s"<>]+$/.test(String(c.lien.url)) && c.lien.texte ? { lien: { texte: String(c.lien.texte), url: String(c.lien.url) } } : {}; };
     return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(q ? { quiFait: q } : {}), ...lienDe(e) }; }),
       ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
   } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }

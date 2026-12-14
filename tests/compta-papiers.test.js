@@ -298,14 +298,14 @@ test('D108 (L3) : « 9 700,00 € » dans les paires ; « rien à faire » en te
 
 // D109 (7e passage de forme, M8) : « Voir les N autres » est un bouton (même classe que « Voir la liste ») ; montant écrit dans le titre
 // d'une paire retiré (« 9700 TTC », « 9 700 € », « 150,21 € HT »), le reste du titre gardé, le montant toujours dit dans la ligne du dessous.
-test('D109 (M8) : « Voir les N autres » en bouton ; montant retiré du titre des paires, gardé dessous', () => {
+test('D109 (M8) : « Voir les N autres » en bouton ; montant du nom de fichier gardé dans le titre (relecture), dit aussi dessous', () => {
   const paire = (i, nom, montant) => ({ id: `ID${i}`, cle: `fic|ID${i}`, fichier: nom, dossier: 'Racine/Bien A', fournisseur: 'Fourn', montant, statut: 'doublon possible', doublon_de: { nom: `Autre ${i}.pdf`, dossier: 'Racine/Bien A' } });
   const liste = [paire(1, 'Creacitiz facture travaux 9700 TTC.pdf', '9700,00 €'), paire(2, '2031-03 - Creacitiz - Acompte 9 700 € - Bien A.pdf', '9700,00 €'),
     paire(3, 'Abonnement box 150,21 € HT.pdf', '150,21 €'), paire(4, 'Ticket 2031-02-03 lot 12.pdf', '3,00 €'), paire(5, 'Appel 3 2031.pdf', '4,00 €'), paire(6, 'Six.pdf', '1,00 €'), paire(7, 'Sept.pdf', '1,00 €')];
   const h = papiers({ id: 'lmnp' }, { ...LMNP, doublons: liste }, ui);
   const db = listeDe(h, 'doublons');
   const titres = [...db.matchAll(/<div class="s">Papier 1<\/div><div class="t"[^>]*>([^<]*)<\/div>/g)].map((m) => m[1]);
-  assert.deepEqual(titres.slice(0, 5), ['Creacitiz facture travaux', 'Creacitiz · Acompte', 'Abonnement box', 'Ticket 2031-02-03 lot 12', 'Appel 3 2031'], 'montant retiré, dates et autres nombres gardés');
+  assert.deepEqual(titres.slice(0, 5), ['Creacitiz facture travaux 9700 TTC', 'Creacitiz · Acompte 9 700 €', 'Abonnement box 150,21 € HT', 'Ticket 2031-02-03 lot 12', 'Appel 3 2031'], 'relecture D109 : titre fidèle au nom du fichier (un écart HT/TTC aide à répondre)');
   assert.match(db, /Bien A · Fourn · 9 700,00 €/); assert.match(db, /Bien A · Fourn · 150,21 €/, 'montant toujours dans la ligne du dessous');
   assert.match(db, /<details class="pap-autres"><summary><span class="pill pap-voir">Voir les 2 autres<\/span><\/summary>/);
   assert.match(h, /class="pill pap-voir"[^>]*>Voir la liste</, 'même classe que « Voir la liste »');
