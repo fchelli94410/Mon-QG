@@ -24,9 +24,9 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 ## B. Location meublée LMNP (6)
 14. Le registre des biens, bien par bien, avec la date de mise en location.
 15. Le total des amortissements déjà déduits (sert en cas de vente). — État au 08/12 au soir : **Fait le 08/12** : répartition des amortissements vue en production (PR 91).
-16. Les seuils : 120 nuits à Saint-Maurice, LMNP ou LMP, CFE.
+16. Les seuils : 120 nuits à Saint-Maurice, LMNP ou LMP, CFE. — **Fait le 14/12** (D140) : vu en production : 120 nuits sur /lmnp, statut LMNP/LMP « à confirmer par le cabinet », CFE dans les simulations.
 17. La comparaison entre le grand livre et le FEC. — État au 08/12 au soir : **Fait le 08/12** : vu en production à 11 h 14 (2025 : 65 recoupements, 59 égaux, 6 expliqués).
-18. Les recettes comparées au récapitulatif annuel de chaque plateforme.
+18. Les recettes comparées au récapitulatif annuel de chaque plateforme. — **Fait le 14/12** (D140) : comparaison registre / récapitulatif par plateforme et par bien en ligne, « non vérifié » tant que le récapitulatif manque, alerte mois sans loyer ; récapitulatifs 2026 = manquant.
 19. Le compteur de nuits, par bien et par mois. **Fait le 08/12/2026** (en ligne, vu par Franck : Saint-Maurice 115 nuits de janvier à octobre).
 
 ## C. Impôts personnels (3)
