@@ -128,9 +128,10 @@ const dossierAppli = () => sansAccent(String((PROFIL && PROFIL.dossiers && PROFI
 /** @param {any} x @param {string} appli */
 const dansAppli = (x, appli) => {
   if (!appli) return false;
-  let lien = String(x.lien || ''); try { lien = decodeURIComponent(lien); } catch { /* lien mal formé : pris tel quel */ }
-  const net = (/** @type {string} */ c) => sansAccent(c).replace(/\\/g, '/');
-  return net(String(x.dossier || '')).startsWith(appli) || net(lien).includes('/' + appli + '/');
+  const dec = (/** @type {any} */ c) => { const t = String(c || ''); try { return decodeURIComponent(t); } catch { return t; } }; // mal formé : pris tel quel
+  const net = (/** @type {string} */ c) => sansAccent(c).replace(/\\/g, '/').replace(/^\/?drives?\/(?:[^/]*\/)?root:\/?/, '');
+  const dossier = '/' + net(dec(x.dossier)).replace(/^\/+|\/+$/g, '') + '/';
+  return dossier.includes('/' + appli + '/') || net(dec(x.lien)).includes('/' + appli + '/');
 };
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
 // 06/12 (S3) : siren donné : un FEC au nom officiel de la société (SIRENFEC…) est à elle même si son chemin ne la nomme pas.

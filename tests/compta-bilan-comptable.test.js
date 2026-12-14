@@ -82,6 +82,8 @@ test('D141 (point 14, L5) : date de mise en location par appartement, lue (dates
   assert.deepEqual([a.miseEnLocation, a.miseEnLocationSource], ['2031-03-01', 'tableau des dotations p. 2']);
   assert.deepEqual([b.miseEnLocation, b.miseEnLocationSource], [null, null], 'absente = null (écran : « à fournir »)');
   assert.equal(tableauAmortissements(chOk()).lignes[0].miseEnLocation, null, 'dates non lues = null');
+  const e = tableauAmortissements(chOk({ datesMiseEnLocation: { 'Bien A': { date: '2031-03-01', source: 's', recoupement: 'écart' } } }));
+  assert.equal(e.lignes.find((l) => l.nom === 'Bien A').miseEnLocationAVerifier, true, 'date contredite par une recette = à vérifier');
 });
 
 test('loyers : registre (brut − commissions) contre récapitulatif au centime ; écart ; absent = non vérifié', () => {

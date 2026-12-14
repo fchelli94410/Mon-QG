@@ -229,7 +229,7 @@ export function tableauAmortissements(ch, ouverture = null) {
   const lignes = e39.biens.map((/** @type {any} */ b) => {
     const c = cumul[b.nom] || null, o = avecOuv && ouverture.parBien ? ouverture.parBien[b.nom] : null;
     const m = dml[b.nom] || null; // D141 (point 14, L5) : date lue par api/_registre39c.js › datesMiseEnLocationDe (tableau des dotations), jamais devinée
-    return { nom: b.nom, miseEnLocation: m && m.date ? m.date : null, miseEnLocationSource: m && m.date ? m.source || null : null, dotation: b.dotations, deduite: deduitDe(b), reportDebut: b.B, reportFin: b.H,
+    return { nom: b.nom, miseEnLocation: m && m.date ? m.date : null, miseEnLocationSource: m && m.date ? m.source || null : null, miseEnLocationAVerifier: !!(m && m.date && m.recoupement === 'écart'), dotation: b.dotations, deduite: deduitDe(b), reportDebut: b.B, reportFin: b.H,
       cumulDeduit: c ? c.cumul : null, cumulComplet: !!(c && c.complet), cumulDepuis: c ? c.depuis ?? null : null,
       comptabiliseAvant: o ? cts(o.comptabilise) : null };
   });
