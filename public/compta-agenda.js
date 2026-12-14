@@ -156,7 +156,7 @@
     }
     // D58 : déclarations et paiements de l'année (calendrier fiscal de l'appli, sources citées), lus avec l'état des lieux.
     const p = d._photo || {};
-    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.aConfirmer ? ui.esc(c.aConfirmer) : c.confirmee ? '' : 'date estimée, à confirmer', source: c.source ? ui.esc(c.source) : '', regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null });
+    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.aConfirmer ? ui.esc(c.aConfirmer) : c.confirmee ? '' : 'date estimée, à confirmer', source: [c.source, c.sourcePeriodicite ? `périodicité de TVA lue : ${c.sourcePeriodicite}` : ''].filter(Boolean).map(ui.esc).join(' ; '), /* D113 : la CA3 de N-1 cite le régime de N-1 */ regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null });
     return L.sort((a, b) => a.date.localeCompare(b.date));
   }
   // Ancienne forme, reprise par l'état des lieux de l'accueil (D53) : { date, t, cal, note, source, qui }.

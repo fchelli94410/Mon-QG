@@ -21,20 +21,25 @@ const ISO_MOIS = (an, mois, jour) => `${an}-${String(mois).padStart(2, '0')}-${S
 const prefixe = (e) => String(e.id).replace(new RegExp(`-${e.annee}$`), '');
 
 /**
- * Lignes de TVA d'une année selon la périodicité. Jour exact (15 au 24 selon la société) : dans l'espace professionnel ;
- * l'outil vise le 15 (le plus tôt), reporté au jour ouvré suivant, et marque la date « estimée ».
+ * Lignes de TVA d'une échéance « tva » de l'année N selon la périodicité. Jour exact (15 au 24 selon la société) : dans l'espace
+ * professionnel ; l'outil vise le 15 (le plus tôt), reporté au jour ouvré suivant, et marque la date « estimée ».
+ * D113 (lot F2, 14/12/2026) : « partie » sépare la déclaration qui porte sur les opérations de N-1 et tombe en N (CA3 de décembre ou
+ * du 4e trimestre N-1 au 15/01/N, CA12 de N-1 en mai N), qui relève du régime de N-1, des déclarations des opérations de N.
  * @param {any} e échéance de config/calendrier.json (regle « tva ») @param {string|null} periodicite
  * @param {{ dateLiasse: (an: number) => string, jourOuvre: (iso: string) => string }} h
+ * @param {'avant'|'annee'|'tout'} [partie] avant : déclaration des opérations de N-1 ; annee : celles de N ; tout : les deux
  */
-function lignesTVA(e, periodicite, h) {
+function lignesTVA(e, periodicite, h, partie = 'tout') {
   const an = e.annee, p = prefixe(e), base = { qui: e.qui, obligation: e.obligation, confirmee: false, source: e.source, fait: null, applicabilite: "s'applique" };
-  if (periodicite === 'mensuelle') return Array.from({ length: 12 }, (_, i) => ({ ...base, id: `${p}-${String(i + 1).padStart(2, '0')}-${an}`, quoi: `TVA de ${e.societe} : CA3 ${i ? 'du mois précédent' : 'de décembre ' + (an - 1)}`, date: h.jourOuvre(ISO_MOIS(an, i + 1, 15)) }));
-  if (periodicite === 'trimestrielle') return [[1, `4e trimestre ${an - 1}`], [4, '1er trimestre'], [7, '2e trimestre'], [10, '3e trimestre']].map(([m, t]) => ({ ...base, id: `${p}-t${m}-${an}`, quoi: `TVA de ${e.societe} : CA3 du ${t}`, date: h.jourOuvre(ISO_MOIS(an, Number(m), 15)) }));
-  if (periodicite === 'annuelle') return [
-    { ...base, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, date: h.dateLiasse(an) },
-    { ...base, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (55 % de la TVA de la dernière CA12)`, date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
-    { ...base, id: `${p}-acompte12-${an}`, quoi: `TVA de ${e.societe} : acompte de décembre (40 %)`, date: h.jourOuvre(ISO_MOIS(an, 12, 15)) }];
-  return null;
+  /** @type {any[]} */ let l = [];
+  if (periodicite === 'mensuelle') l = Array.from({ length: 12 }, (_, i) => ({ ...base, avant: !i, id: `${p}-${String(i + 1).padStart(2, '0')}-${an}`, quoi: `TVA de ${e.societe} : CA3 ${i ? 'du mois précédent' : 'de décembre ' + (an - 1)}`, date: h.jourOuvre(ISO_MOIS(an, i + 1, 15)) }));
+  else if (periodicite === 'trimestrielle') l = [[1, `4e trimestre ${an - 1}`], [4, '1er trimestre'], [7, '2e trimestre'], [10, '3e trimestre']].map(([m, t], i) => ({ ...base, avant: !i, id: `${p}-t${m}-${an}`, quoi: `TVA de ${e.societe} : CA3 du ${t}`, date: h.jourOuvre(ISO_MOIS(an, Number(m), 15)) }));
+  else if (periodicite === 'annuelle') l = [
+    { ...base, avant: true, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, date: h.dateLiasse(an) },
+    { ...base, avant: false, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (55 % de la TVA de la dernière CA12)`, date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
+    { ...base, avant: false, id: `${p}-acompte12-${an}`, quoi: `TVA de ${e.societe} : acompte de décembre (40 %)`, date: h.jourOuvre(ISO_MOIS(an, 12, 15)) }];
+  else return null;
+  return l.filter((x) => partie === 'tout' || x.avant === (partie === 'avant')).map(({ avant, ...x }) => x);
 }
 
 /**
@@ -49,18 +54,30 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
   if (e.regle === 'tva') {
     if (cfg.tva && cfg.tva.assujettie === false) return { lignes: [{ ...commun, applicabilite: 'sans objet', raison: `${e.societe} non assujettie à la TVA (config/${String(e.societe).toLowerCase()}.json › tva.assujettie)` }], alertes: [] };
     // points 27 et 29 (07/12) : périodicité de l'ANNÉE de l'échéance (tva › periodicite, sinon tva › periodiciteLue › année, avec sa source)
-    const per = cfg.tva ? periodiciteTVA(cfg.tva, Number(e.annee)) : { valeur: null, source: null };
-    const lignes = lignesTVA(e, per.valeur, { dateLiasse, jourOuvre });
-    if (lignes) return { lignes: lignes.map((l) => ({ ...l, sourcePeriodicite: per.source })), alertes: [] };
+    // D113 (lot F2, 14/12/2026, règle d'expert-comptable) : la déclaration des opérations de N-1 déposée en N (CA3 du 4e trimestre ou de
+    // décembre N-1 au 15/01/N, CA12 de N-1 en mai N) relève du régime de N-1 : elle prend la périodicité de N-1 avec sa source ;
+    // les déclarations des opérations de N prennent celle de N. Ids inchangés : aucune ligne en double ni oubliée entre N-1 et N.
+    const N = Number(e.annee), h = { dateLiasse, jourOuvre };
+    const per = cfg.tva ? periodiciteTVA(cfg.tva, N) : { valeur: null, source: null };
+    const avant = cfg.tva ? periodiciteTVA(cfg.tva, N - 1) : { valeur: null, source: null };
     const limite = `${e.annee}-01-01`; // la 1re CA3 de l'année peut tomber dès le 15/01 : il faut la périodicité avant
     const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
-    // relecture du 08/12 (points 27 et 29) : périodicité de l'année d'avant connue (lue, avec sa source) : dates montrées « à confirmer »,
+    const ferme = (/** @type {any[]} */ l, /** @type {any} */ p, /** @type {number} */ an) => l.map((x) => ({ ...x, sourcePeriodicite: p.source, anneePeriodicite: an }));
+    // déclaration des opérations de N-1 : régime de N-1 s'il est lu ; sinon montrée sur le régime de N, « à confirmer », avec une alerte
+    /** @type {any[]} */ let lAvant = [];
+    /** @type {any[]} */ const alertes = [];
+    if (avant.valeur) lAvant = ferme(/** @type {any[]} */ (lignesTVA(e, avant.valeur, h, 'avant')), avant, N - 1);
+    else if (per.valeur) {
+      lAvant = /** @type {any[]} */ (lignesTVA(e, per.valeur, h, 'avant')).map((x) => ({ ...x, applicabilite: 'à confirmer', raison: `périodicité ${N - 1} non écrite ; en ${N} : ${per.valeur} (${per.source}) : à confirmer pour la déclaration de ${N - 1}`, sourcePeriodicite: null }));
+      alertes.push({ ...alerte, id: `${e.id}-periodicite-${N - 1}`, quoi: `Périodicité de TVA ${N - 1} de ${e.societe} à recopier depuis l'espace professionnel : elle décide de la déclaration de ${N - 1} déposée en ${N}` });
+    }
+    if (per.valeur) return { lignes: [...lAvant, ...ferme(/** @type {any[]} */ (lignesTVA(e, per.valeur, h, 'annee')), per, N)], alertes };
+    // relecture du 08/12 (points 27 et 29) : périodicité de l'année d'avant connue (lue, avec sa source) : dates de N montrées « à confirmer »,
     // jamais fermes ; le régime de l'année se décide sur l'année d'avant (seuils), il n'est donc pas repris tel quel.
-    const avant = cfg.tva ? periodiciteTVA(cfg.tva, Number(e.annee) - 1) : { valeur: null, source: null };
-    const parAvant = avant.valeur ? lignesTVA(e, avant.valeur, { dateLiasse, jourOuvre }) : null;
+    const parAvant = avant.valeur ? lignesTVA(e, avant.valeur, h, 'annee') : null;
     if (parAvant) {
-      const raison = `périodicité ${e.annee} non écrite ; en ${Number(e.annee) - 1} : ${avant.valeur} (${avant.source}) : à confirmer pour ${e.annee}`;
-      return { lignes: parAvant.map((l) => ({ ...l, applicabilite: 'à confirmer', raison, sourcePeriodicite: null })), alertes: [{ ...alerte, quoi: `${alerte.quoi} ; ${Number(e.annee) - 1} : ${avant.valeur}` }] };
+      const raison = `périodicité ${e.annee} non écrite ; en ${N - 1} : ${avant.valeur} (${avant.source}) : à confirmer pour ${e.annee}`;
+      return { lignes: [...lAvant, ...parAvant.map((l) => ({ ...l, applicabilite: 'à confirmer', raison, sourcePeriodicite: null }))], alertes: [{ ...alerte, quoi: `${alerte.quoi} ; ${N - 1} : ${avant.valeur}` }] };
     }
     return {
       lignes: [{ ...commun, applicabilite: 'à confirmer', raison: `périodicité de TVA de ${e.societe} inconnue (config/${String(e.societe).toLowerCase()}.json › tva.periodicite ou tva.periodiciteLue) : aucune date inventée` }],
