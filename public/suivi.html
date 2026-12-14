@@ -6,7 +6,7 @@
 <title>Tableau d’avancement</title>
 <meta name="theme-color" content="#14532D">
 <link rel="icon" href="/icons/gestion.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/lmnp.css?v=12">
+<link rel="stylesheet" href="/lmnp.css?v=13">
 <style>
   /* Tableau d'avancement (SUI1, 06/12) : mêmes cartes et pastilles que « Mes comptes » */
   #app { max-width: 1120px; }
@@ -22,7 +22,7 @@
   .etat.rouge { background: var(--manque-fond); color: var(--manque); }
   .etat.vert { background: var(--ok-fond); color: var(--ok); }
   .etat.gris { background: var(--venir-fond); color: var(--doux); }
-  details summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; }
+  details summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; min-height: 24px; padding: 2px 0; box-sizing: border-box; } /* D144 (point 39) : cible ≥ 24 px */
   a.lien { color: var(--accent); font-weight: 700; text-decoration: none; }
 </style>
 </head>

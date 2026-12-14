@@ -76,6 +76,16 @@ test('tableau des amortissements par appartement : lu dans l’état 39 C et le 
   assert.equal(tableauAmortissements({ an: AN }), null);
 });
 
+test('D141 (point 14, L5) : date de mise en location par appartement, lue (datesMiseEnLocation), jamais devinée', () => {
+  const t = tableauAmortissements(chOk({ datesMiseEnLocation: { 'Bien A': { date: '2031-03-01', source: 'tableau des dotations p. 2', recoupement: 'antérieure' }, 'Bien B': { date: null, source: null, recoupement: 'date à fournir' } } }));
+  const a = t.lignes.find((l) => l.nom === 'Bien A'), b = t.lignes.find((l) => l.nom === 'Bien B');
+  assert.deepEqual([a.miseEnLocation, a.miseEnLocationSource], ['2031-03-01', 'tableau des dotations p. 2']);
+  assert.deepEqual([b.miseEnLocation, b.miseEnLocationSource], [null, null], 'absente = null (écran : « à fournir »)');
+  assert.equal(tableauAmortissements(chOk()).lignes[0].miseEnLocation, null, 'dates non lues = null');
+  const e = tableauAmortissements(chOk({ datesMiseEnLocation: { 'Bien A': { date: '2031-03-01', source: 's', recoupement: 'écart' } } }));
+  assert.equal(e.lignes.find((l) => l.nom === 'Bien A').miseEnLocationAVerifier, true, 'date contredite par une recette = à vérifier');
+});
+
 test('loyers : registre (brut − commissions) contre récapitulatif au centime ; écart ; absent = non vérifié', () => {
   const biens = [{ nom: 'Bien A (studio)', nomCourt: 'Bien A' }, { nom: 'Bien B', nomCourt: 'Bien B' }];
   const r = controleLoyers(chOk(), [{ an: String(AN), plateforme: 'Airbnb', bien: 'Bien A (studio)', lu: true, totalHistorique: 85000, chemin: 'a.csv' }], biens);
@@ -332,7 +342,7 @@ test('D109 (M5) : plan d’amortissement replié par défaut, titre et sous-titr
   assert.doesNotMatch(v, /bc-plan"? open/);
   assert.match(v, /<th>Amortissement de l’année<\/th><th>Déduit cette année<\/th>/); assert.doesNotMatch(v, /<th>Déduit<\/th>/);
   // chiffres inchangés
-  assert.match(v, /<td>Bien A<\/td><td>1,00 €<\/td><td>1,00 €<\/td>/); assert.match(plan, /<td>0,01 €<\/td><td>0,02 €<\/td><td>0,03 €<\/td><td>0,04 €<\/td><td>2045<\/td><td>2060<\/td>/);
+  assert.match(v, /<td>Bien A<\/td><td><span class="bc-av">à fournir<\/span><\/td><td>1,00 €<\/td><td>1,00 €<\/td>/); assert.match(plan, /<td>0,01 €<\/td><td>0,02 €<\/td><td>0,03 €<\/td><td>0,04 €<\/td><td>2045<\/td><td>2060<\/td>/);
   const vide = vue({ id: 'lmnp' }, { annee: AN, _bilan: { ...b, plans: null } }, ui);
   assert.match(vide, /<details class="bc-plus bc-plan"><summary class="h"><span>Plan d’amortissement par appartement<\/span><small[^>]*><\/small><\/summary><div class="card pad"><div class="s">À vérifier : tableau des amortissements du cabinet absent/);
 });

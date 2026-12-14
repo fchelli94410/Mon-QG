@@ -234,3 +234,7 @@ details.pb .bien-carte { margin: 0 0 12px; }
 .grille-nuits .c { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 8px; height: auto; } .grille-nuits .c span { line-height: 1.2; }
 .grille-nuits .c b { font-size: 12px; font-weight: 600; } .grille-nuits .c span { font-size: 18px; font-weight: 700; } .grille-nuits .c small { font-size: 11px; }
 .grille-nuits .c.verif { background: var(--verif-fond); color: var(--verif); } .grille-nuits .c.venir { background: var(--venir-fond); color: var(--venir); } .grille-nuits .c.manque { background: var(--manque-fond); color: var(--manque); }
+/* D144 (point 39, SUI5) : toute ligne dépliable se touche du doigt, au moins 24 px de haut (WCAG 2.2, 2.5.8) ; « Exemples » mesuré à 18 px le 14/12 */
+summary { min-height: 24px; box-sizing: border-box; }
+details:not(.pb):not(.replie):not(.legende-pli) > summary { padding-top: 3px; padding-bottom: 3px; }
+a.lien { display: inline-block; min-height: 24px; line-height: 24px; }
