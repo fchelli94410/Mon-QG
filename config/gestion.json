@@ -1385,7 +1385,7 @@
        "apres": 3,
        "rattache": 6,
        "mots": {
-        "re": "france ?travail|p[ôo]le emploi"
+        "re": "(attestation|fiscal|imp[ôo]t).{0,40}(france ?travail|p[ôo]le ?emploi)|(france ?travail|p[ôo]le ?emploi).{0,40}(attestation|fiscal|imp[ôo]t)"
        },
        "collecte": "toi",
        "ou": "francetravail.fr (Mes attestations)"

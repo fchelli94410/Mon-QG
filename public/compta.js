@@ -75,10 +75,10 @@
     const grisR = k ? (k === 1 && robotsR.length === 1 ? `${robotsR[0]} : robot en retard` : `${k} robots en retard`) : '';
     const r = close ? 0 : u, sens = `retards des sources de l’appli (relevés, robots), aujourd’hui, toutes années confondues${lignesR.length ? ` : ${lignesR.map((l) => l.nom).join(', ')}` : ''}${k ? ' ; robot en retard = réparation de l’appli, pas une tâche pour toi' : ''}`;
     const etat = u ? `<b>${u} retard${u > 1 ? 's' : ''}${ui.esc(nomR)}</b>` : k ? '' : 'rien en retard';
-    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : !close && k ? ' aj-g' : ''}" data-action="ajour" title="${ui.esc(sens)}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : `${etat ? ` · ${etat}` : ''}${grisR ? ` · <span class="aj-gr">${ui.esc(grisR)}</span>` : ''}`} ▾</button>`;
+    const pastille = `<button type="button" class="aj-p${r ? ' aj-r' : !close && k ? ' aj-pg' : ''}" data-action="ajour" title="${ui.esc(sens)}" aria-expanded="${ouvert ? 'true' : 'false'}"><i></i>${ui.esc(q)}${close ? '' : `${etat ? ` · ${etat}` : ''}${grisR ? ` · <span class="aj-gr">${ui.esc(grisR)}</span>` : ''}`} ▾</button>`;
     if (!ouvert) return `<div class="aj">${pastille}</div>`;
     const lignes = (g) => g.lignes.map((l) => `<div class="aj-l${l.retard ? (l.robot ? ' aj-lg' : ' aj-lr') : ''}"><div><span>${ui.esc(l.nom)}</span>${l.action ? `<small>${ui.esc(l.action)}</small>` : ''}</div><em>${ui.esc(l.date ? jParis(l.date) : l.quand ? hParis(l.quand) : 'jamais')}</em></div>`).join('');
-    const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire. Gris = robot de l'appli en retard : pas une tâche pour toi.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;
+    const panneau = `<div class="aj-pan" role="dialog" aria-label="Jusqu'où l'appli est à jour"><div class="aj-t">Jusqu'où l'appli est à jour</div><p class="aj-s">Heure de Paris. Rouge = une source en retard, avec ce qu'il faut faire. Gris = robot de l'appli en retard : son dernier passage est à regarder.</p>${(f.groupes || []).map((g) => `<div class="aj-g">${ui.esc(g.titre)}</div>${lignes(g)}`).join('')}</div>`;
     return `<div class="aj">${pastille}${panneau}</div>`;
   }
 

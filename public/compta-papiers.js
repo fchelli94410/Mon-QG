@@ -451,6 +451,18 @@
   }
   racine.ComptaVues.quelPapier = quelPapier;
 
+  /** D134 (P12, relecture) : pourquoi quelPapier n'a rien dit, en mots précis (jamais une date déduite) : fichiers absents,
+   * nombre de fichiers différent du nombre de papiers, dates différentes selon les fichiers, ou date absente du nom. */
+  function pourquoiRien(noms, n) {
+    const N = (Array.isArray(noms) ? noms : []).map(String).filter(Boolean);
+    if (!N.length) return 'nom du fichier non transmis';
+    if (N.length !== n) return `${N.length} ${N.length > 1 ? 'fichiers' : 'fichier'} pour ${n} ${n > 1 ? 'papiers' : 'papier'}`;
+    const d = new Set(N.map((x) => (/^(\d{4}-\d{2}-\d{2})\b/.exec(x) || [])[1] || ''));
+    if (d.size > 1) return 'dates différentes selon les fichiers';
+    return 'date non lue dans le nom';
+  }
+  racine.ComptaVues.pourquoiRien = pourquoiRien;
+
   /** D131 (P9, P8) puis D132 (P10, P16, P18, P20) : papiers attendus reçus, nombre lu (total.ok, cases « ok » du catalogue) et liste
    * par type lue (d.recus, même source), pour l'année close et l'année en cours. Nombre absent : « incomplet », rien calculé ;
    * liste montrée seulement si elle a autant de papiers que le nombre ; « N papiers » écrit seulement au-delà de 1. */
@@ -463,10 +475,10 @@
       const fic = new Map();
       for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); fic.set(k, [...(fic.get(k) || []), ...(Array.isArray(x.fichiers) ? x.fichiers : [])]); }
       // D134 (P12, P-sous) : même forme pour toutes les lignes : si une ligne a une sous-ligne, celles qui n'ont rien de lu disent
-      // « date non lue dans le nom » (gris), jamais une date déduite
-      const sl = [...g].map(([k, n]) => [k, [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · ')]);
+      // la raison précise (pourquoiRien, gris), jamais une date déduite
+      const sl = [...g].map(([k, n]) => [k, [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · '), n]);
       const une = sl.some(([, t]) => t);
-      c += `<div style="margin-top:10px">${sl.map(([k, t]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), t || (une ? 'date non lue dans le nom' : ''), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
+      c += `<div style="margin-top:10px">${sl.map(([k, t, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), t || (une ? pourquoiRien(fic.get(k), Number(n)) : ''), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
     }
     return c;
   }

@@ -59,7 +59,7 @@ test('P10-3 (P16, P18, P20) : Papiers année en cours : carte des papiers attend
   const lignes = h.match(/class="row" data-action="pieces"/g) || [];
   assert.equal(lignes.length, 3, '3 types de papiers lus dans recus');
   assert.match(h, /Relevé de compte<\/div><div class="s">6 papiers<\/div>/);
-  assert.match(h, /Avis d’impôt<\/div><div class="s">date non lue dans le nom<\/div>/, 'P20 : « 1 papier » pas répété ; D134 : même forme de sous-ligne pour toutes les lignes');
+  assert.match(h, /Avis d’impôt<\/div><div class="s">nom du fichier non transmis<\/div>/, 'P20 : « 1 papier » pas répété ; D134 : même forme de sous-ligne pour toutes les lignes');
   // source absente : « incomplet », rien calculé
   const sans = V.papiers(ENT, ouvert({ total: { manque: 0 }, recus: undefined }), ui);
   assert.match(sans, /<b[^>]*>incomplet<\/b><div class="t">papiers attendus reçus<\/div>/);
