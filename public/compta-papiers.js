@@ -185,12 +185,12 @@
   const MONTANT = /^-?\d[\d\s.]*(,\d{1,2})?\s*€$/;
   function nomLisible(nom, ui, dossier) {
     const n = sansExt(nom).trim(), r = /^(\d{4})-(\d{2})(?:-(\d{2}))?\s+-\s+(.+)$/.exec(n);
-    if (!r || !ui.MOIS[Number(r[2]) - 1]) return { titre: sansRef(n) || n, date: '' };
+    if (!r || !ui.MOIS[Number(r[2]) - 1]) return { titre: sansMontant(sansRef(n)) || sansRef(n) || n, date: '' };
     const bouts = r[4].split(/\s+-\s+/), i = bouts.findIndex((b) => MONTANT.test(b.trim()));
     let garde = (i > 0 ? bouts.slice(0, i) : bouts).map((b) => b.trim()).filter(Boolean);
     const dc = dossierCourt(dossier).toLowerCase(); // dernier bout = nom du dossier où il est rangé (le bien) : déjà dit dessous
     if (i < 0 && garde.length > 1 && dc && garde[garde.length - 1].toLowerCase() === dc) garde = garde.slice(0, -1);
-    return { titre: sansRef(garde.join(' · ')) || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
+    return { titre: sansMontant(sansRef(garde.join(' · '))) || sansRef(garde.join(' · ')) || n, date: `${r[3] ? `${Number(r[3])} ` : ''}${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` };
   }
   const dossierCourt = (d) => String(d || '').split('/').map((x) => x.trim()).filter(Boolean).pop() || '';
   // D107 (K4) : dossier monté sans son numéro de rangement (« 1 - Achat, prêt et gros travaux » → « Achat, prêt et gros travaux »)
@@ -200,6 +200,10 @@
   const REF_DATE = /^\d{4}-\d{2}(-\d{2})?$/, REF_MONTANT = /^-?[\d.]+,\d{1,2}$/;
   const estRef = (w) => w.length >= 6 && (w.match(/\d/g) || []).length >= 5 && !REF_DATE.test(w) && !REF_MONTANT.test(w);
   const sansRef = (t) => String(t || '').split(' · ').map((b) => (b.split(/\s+/).some(estRef) ? b.split(/\s+/).filter((w) => w && !estRef(w)).join(' ').replace(/^[-–_,;:]+\s*|\s*[-–_,;:]+$/g, '') : b)).filter(Boolean).join(' · ');
+  // D109 (M8) : montant écrit dans le titre retiré (« 9700 TTC », « 9 700 € », « 150,21 € HT ») : il est déjà dit dans la ligne du dessous ;
+  // un nombre sans € ni HT ni TTC (date, référence) n'est pas touché ; le reste du titre non plus
+  const MONTANT_TITRE = /(^|[\s(])-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[,.]\d{1,2})?\s*(?:€|eur(?:os?)?)?\s*(?:HT|TTC)?(?![\p{L}\d])/giu;
+  const sansMontant = (t) => String(t || '').split(' · ').map((b) => b.replace(MONTANT_TITRE, (m, avant) => (/€|eur|HT|TTC/i.test(m) ? avant : m)).replace(/\s{2,}/g, ' ').trim().replace(/^[-–_,;:]+\s*|\s*[-–_,;:]+$/g, '')).filter(Boolean).join(' · ');
   const AUTRES_DOUBLONS = 5; // D106 (P6) : 5 paires visibles, les autres derrière « Voir les N autres »
 
   function vueDoublons(L, ent, d, ui) {
@@ -230,7 +234,7 @@
       paires.push(h);
     }
     const reste = paires.length - AUTRES_DOUBLONS;
-    let h = paires.slice(0, AUTRES_DOUBLONS).join('') + (reste > 0 ? `<details class="pap-autres"><summary>Voir ${reste > 1 ? `les ${reste} autres` : 'l’autre'}</summary>${paires.slice(AUTRES_DOUBLONS).join('')}</details>` : '');
+    let h = paires.slice(0, AUTRES_DOUBLONS).join('') + (reste > 0 ? `<details class="pap-autres"><summary><span class="pill pap-voir">Voir ${reste > 1 ? `les ${reste} autres` : 'l’autre'}</span></summary>${paires.slice(AUTRES_DOUBLONS).join('')}</details>` : '');
     if (L.doublons.n === 0) h += '<div class="mt"><div class="s">Aucun papier en double.</div></div>';
     if (L.doublons.n == null) h += '<div class="mt"><div class="s">Papiers en double : état non reçu, à vérifier.</div></div>';
     return h;

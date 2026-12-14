@@ -206,7 +206,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
     const fr = (/** @type {string} */ x) => x.split('-').reverse().join('/');
     if (accuse && pdf) out.push(etape('depot', 'Dépôt', ETATS.fait, `Liasse déposée le ${fr(accuse)} ; déclaration des revenus rangée (${pdf.split('/').pop()}).`, src));
     else if (close) out.push(etape('depot', 'Dépôt', ETATS.aVerifier, `Année close, preuve à ranger : ${manque.join(' ; ')}.`, src));
-    else if (e4.etat === ETATS.bloque || e5.etat === ETATS.bloque) out.push(etape('depot', 'Dépôt', ETATS.bloque, 'Liasse ou 2042 C PRO bloquée (étapes 4 et 5).', src));
+    else if (e4.etat === ETATS.bloque || e5.etat === ETATS.bloque) out.push(etape('depot', 'Dépôt', ETATS.bloque, 'Bloqué tant que les étapes 4 et 5 le sont.', src));
     else if (e4.etat !== ETATS.fait) out.push(etape('depot', 'Dépôt', e4.etat === ETATS.aVerifier ? ETATS.aVerifier : ETATS.aFaire, 'Après la signature de la liasse (étape 4) : tu déposes toi-même sur impots.gouv (Mon QG n’envoie rien).', src));
     else out.push(etape('depot', 'Dépôt', ETATS.aFaire, `Tu déposes sur impots.gouv ; puis ranger : ${manque.join(' ; ')}.`, src));
   }
@@ -348,8 +348,8 @@ export function documentsBilan(an, { close = null, signee = false, definitif = f
     { id: 'liasse', etape: 'liasse', titre: 'Liasse fiscale (2031 et 2033)', detail: 'Préparée par l’appli à partir du registre', lien: '/lmnp?o=declaration', modifier: 'Jamais à la main : corriger le registre (étapes 2 et 3), la liasse se régénère ; bilan 2033-A : onglet « Bilan N » du registre' },
     { id: 'feuille', etape: 'liasse', titre: 'Feuille de contrôle et « Je signe »', detail: 'Cases à recopier sur impots.gouv avec leur pièce', lien: '/lmnp', modifier: 'Se recalcule seule ; un chiffre changé annule la signature (à resigner)' },
     { id: 'd2042', etape: '2042cpro', titre: 'Déclaration 2042 C PRO', detail: 'Cases à reporter et impôt estimé avec ta tranche', lien: '/lmnp?o=impot', modifier: 'Reprise de la liasse ; cases déclarées relues dans la déclaration des revenus' },
-    { id: 'planb', etape: 'depot', titre: 'Mode d’emploi sans l’appli', detail: 'Cases et pièces en un fichier', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' },
-    { id: 'suivi', etape: 'depot', titre: 'Tableau d’avancement de l’année', detail: 'Où en est chaque déclaration', lien: '/suivi', modifier: 'Lecture seule' }
+    { id: 'planb', etape: 'depot', titre: 'Mode d’emploi sans l’appli', detail: 'Cases et pièces en un fichier', lien: `/api/home?op=planb&decl=lmnp&an=${a}`, modifier: 'Téléchargé à la demande, toujours à jour du registre' }
+    // D109 (M6) : plus de ligne « Tableau d'avancement de l'année » : elle redit le parcours ; la page /suivi reste ouverte depuis « Mes comptes » (public/comptes.js)
   ];
   // Relecture du 09/12 (G3) : ce que fait VRAIMENT la porte d'écriture (api/_porte.js, règle V6) : verrou après la signature seulement.
   const rectification = signee

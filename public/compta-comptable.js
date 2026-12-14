@@ -73,7 +73,7 @@
       const avecCumul = a.lignes.some((l) => typeof l.cumulDeduit === 'number');
       const cumulTd = (l) => (typeof l.cumulDeduit === 'number' ? ui.eur(l.cumulDeduit / 100) + (l.cumulComplet ? '' : ` <small>depuis ${ui.esc(l.cumulDepuis || '?')}</small>`) : '<span class="bc-av">pas encore disponible</span>');
       // D106 (B8) : en-têtes en mots simples
-      h += '<div class="card bc-tab"><table class="bc-num"><thead><tr><th>Appartement</th>' + (avant ? `<th>${avant}</th>` : '') + '<th>Amortissement de l’année</th><th>Déduit</th><th>En report au 1er janvier</th><th>En report au 31 décembre</th>' + (avecCumul ? '<th>Cumul déduit</th>' : '') + '</tr></thead><tbody>'
+      h += '<div class="card bc-tab"><table class="bc-num"><thead><tr><th>Appartement</th>' + (avant ? `<th>${avant}</th>` : '') + '<th>Amortissement de l’année</th><th>Déduit cette année</th><th>En report au 1er janvier</th><th>En report au 31 décembre</th>' + (avecCumul ? '<th>Cumul déduit</th>' : '') + '</tr></thead><tbody>'
         + a.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td>` + (avant ? `<td>${cel(ui, l.comptabiliseAvant)}</td>` : '') + `<td>${cel(ui, l.dotation)}</td><td>${cel(ui, l.deduite)}</td><td>${cel(ui, l.reportDebut)}</td><td>${cel(ui, l.reportFin)}</td>` + (avecCumul ? `<td>${cumulTd(l)}</td>` : '') + '</tr>').join('')
         + `<tr class="bc-tot"><td>Total</td>` + (avant ? '<td></td>' : '') + `<td>${cel(ui, a.total.dotation)}</td><td>${cel(ui, a.total.deduite)}</td><td>${cel(ui, a.total.reportDebut)}</td><td>${cel(ui, a.total.reportFin)}</td>${avecCumul ? '<td></td>' : ''}</tr></tbody></table>`
         // D102 (chiffre « à vérifier » de l'audit) : année signée, total reporté LU dans la liasse du cabinet et écart avec le registre (serveur)
@@ -83,14 +83,16 @@
     }
     // D97 (point 6) : plan d'amortissement par appartement, en PDF (tableau du cabinet, puis linéaire jusqu'à la fin)
     const PL = b.plans;
-    h += ui.H('Plan d’amortissement par appartement', PL && PL.au ? 'tableau du cabinet au ' + ui.dateFr(PL.au) : '');
+    // D109 (M5) : bloc replié par défaut (même dépliant que les autres, titre et sous-titre visibles) ; en-têtes « Fin d'amortissement … »
+    h += `<details class="bc-plus bc-plan"><summary class="h"><span>Plan d’amortissement par appartement</span><small style="font-size:13px;font-weight:600;color:#4B5563">${PL && PL.au ? 'tableau du cabinet au ' + ui.esc(ui.dateFr(PL.au)) : ''}</small></summary>`;
     if (!PL || !PL.lignes.length) h += '<div class="card pad"><div class="s">À vérifier : tableau des amortissements du cabinet absent ou illisible dans les réglages.</div></div>';
-    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Terrain (non amorti)</th><th>À amortir</th><th>Amorti au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Reste au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Dernière année du mobilier</th><th>Dernière année</th><th>PDF</th></tr></thead><tbody>'
+    else h += '<div class="card bc-tab"><table><thead><tr><th>Appartement</th><th>Terrain (non amorti)</th><th>À amortir</th><th>Amorti au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Reste au ' + ui.esc(ui.dateFr(PL.au)) + '</th><th>Fin d’amortissement du mobilier</th><th>Fin d’amortissement du bien</th><th>PDF</th></tr></thead><tbody>'
       + PL.lignes.map((l) => `<tr><td>${ui.esc(l.nom)}</td><td>${cel(ui, l.terrain)}</td><td>${cel(ui, l.valeur)}</td><td>${cel(ui, l.cumul)}</td><td>${cel(ui, l.vnc)}</td><td>${l.finMobilier || '—'}</td><td>${l.fin || '<span class="bc-av">à vérifier</span>'}</td>`
         + `<td><a class="bc-nt" href="${ui.esc(l.lien)}" download>Télécharger</a></td></tr>`).join('') // D106 (B11) : même bouton « Télécharger » que les pièces de l'année
       + `</tbody></table><div class="s bc-pad">Amorti et reste : lus sur le tableau du cabinet. Achats plus récents : pas encore dedans.${PL.erreurs.length ? ' À vérifier : ' + ui.esc(PL.erreurs.join(' ; ')) + '.' : ''}</div>`
       // D106 (B7) : la formule va dans « Comment c'est calculé »
       + `<details class="bc-plus bc-pad"><summary>${CALC}</summary><div class="bc-src">Reste + terrains = valeur nette du bilan. Années suivantes : annuité = valeur ÷ durée, 1re année au prorata des jours (360 par an).</div></details></div>`;
+    h += '</details>';
     h += simulations(b, ui); // D96 (point 5) : micro-BIC ou réel, plus-value si on vend, CFE ; D106 (B1) : repliées par défaut
     return h + comparaison; // D106 (B6) : la comparaison avec le cabinet (lue à part) en fin de page
   }
@@ -119,20 +121,23 @@
     const L = docs && docs.length ? docs.map((x) => ({ id: x.id || '', titre: x.titre, sous: x.detail, ouvrir: x.lien, modifier: x.modifier }))
       : pages ? liens(ent, an).map(([t, s, l]) => ({ id: '', titre: t, sous: s, ouvrir: l })) : [];
     const lignes = ((p && p.cabinet) || []).map((x) => ({ id: '', titre: x.titre, sous: `${x.format} · du cabinet`, externe: x.lien || '' })).concat(L);
+    const fichiers = []; // D109 (M6) : FEC, grand livre, balance et dossier complet regroupés dans « Fichiers pour le cabinet » (replié)
     const sansPiece = p && (p.aucune || !(p.liens || []).length);
     if (p && !sansPiece) for (const x of p.liens) {
       const P = PIECE[x.id] || [], id = LIE[x.id] || '';
       const d = id && lignes.find((l) => l.id === id && !l.telecharger);
       if (d) d.telecharger = x.lien;
-      else lignes.push({ id: '', titre: P[0] || x.titre, sous: [P[1], fmtPiece(x.format)].filter(Boolean).join(' · '), telecharger: x.lien });
+      else (POUR_CABINET[x.id] ? fichiers : lignes).push({ id: '', titre: P[0] || x.titre, sous: [P[1], fmtPiece(x.format)].filter(Boolean).join(' · '), telecharger: x.lien });
     }
     const C = ui.COUL, e = ui.esc;
     const acts = (l) => (l.ouvrir ? `<button type="button" class="bc-nt" data-lien="${e(l.ouvrir)}">Ouvrir</button>` : '')
       + (l.externe ? `<a class="bc-nt" href="${e(l.externe)}" target="_blank" rel="noopener">Ouvrir</a>` : '')
       + (l.telecharger ? `<a class="bc-nt" href="${e(l.telecharger)}" download>Télécharger</a>` : '');
     const mod = L.filter((x) => x.modifier);
+    const ligne = (l) => { const a = acts(l); return `<div class="row bc-doc"><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${e(l.titre)}</div><div class="s">${e(l.sous || '')}</div></div>${a ? `<span class="bc-acts">${a}</span>` : ''}</div>`; };
     return ui.H('Documents de l’année', e((p && p.texte) || '')) + '<div class="card">'
-      + lignes.map((l) => { const a = acts(l); return `<div class="row bc-doc"><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${e(l.titre)}</div><div class="s">${e(l.sous || '')}</div></div>${a ? `<span class="bc-acts">${a}</span>` : ''}</div>`; }).join('')
+      + lignes.map(ligne).join('')
+      + (fichiers.length ? `<details class="bc-plus bc-pad bc-fichiers"><summary>Fichiers pour le cabinet</summary>${fichiers.map(ligne).join('')}</details>` : '')
       + (sansPiece ? '<div class="mt"><div class="s">Aucun mois fini : pas encore de pièce à télécharger.</div></div>' : '')
       + (mod.length ? `<details class="bc-plus bc-pad"><summary>Sources</summary>${mod.map((x) => `<div class="bc-src">${e(x.titre)} : ${e(x.modifier)}</div>`).join('')}</details>` : '') + '</div>';
   }
@@ -147,7 +152,7 @@
     if (nv.length === L.lignes.length) {
       // phrase vraie seulement si aucun relevé n'est rangé (raison lue sur chaque ligne) ; sinon « pas encore lus »
       const rien = nv.every((l) => /pas encore rangé/.test(String(l.raison || '')));
-      return h + `<div class="card bc-tab"><div class="bc-pad bc-l2"><div class="s">${rien ? 'Aucun relevé de plateforme déposé' : 'Relevés des plateformes pas encore lus'} : comparaison impossible pour l’instant.</div><button type="button" class="pill bc-bt" data-action="deposer">Déposer un relevé</button></div>`
+      return h + `<div class="card bc-tab"><div class="bc-pad bc-l2"><div class="s">${rien ? 'Aucun relevé de plateforme déposé' : 'Relevés des plateformes pas encore lus'} : comparaison impossible pour l’instant.</div><button type="button" class="pill bc-bt" data-action="deposer">${ui.ic('up', 14)}Déposer un relevé</button></div>`
         + '<table class="bc-num"><thead><tr><th>Appartement</th><th>Plateforme</th><th>Loyers notés, après commissions</th></tr></thead><tbody>'
         + L.lignes.map((l) => `<tr><td>${ui.esc(l.bien)}</td><td>${ui.esc(l.plateforme)}</td><td>${ui.eur(l.registre / 100)}</td></tr>`).join('') + `</tbody></table>${calc}</div>`;
     }
@@ -276,6 +281,7 @@
   const PIECE = { fec: ['Fichier des écritures pour l’administration (FEC)', ''], grandlivre: ['Grand livre', 'Écritures classées par compte'], balance: ['Balance des comptes', 'Total de chaque compte'],
     liasse: ['Liasse fiscale (2031 et 2033)', ''], amortissements: ['Amortissements par appartement', ''], 2042: ['Déclaration 2042 C PRO', ''], dossier: ['Dossier complet de l’année', ''] };
   const LIE = { liasse: 'liasse', amortissements: 'amortissements', 2042: 'd2042' };
+  const POUR_CABINET = { fec: 1, grandlivre: 1, balance: 1, dossier: 1 }; // D109 (M6) : fichiers techniques, sous-bloc replié « Fichiers pour le cabinet »
   const FORMAT_PIECE = { CSV: 'tableur', 'texte tabulé': '', texte: '' };
   const fmtPiece = (f) => (f in FORMAT_PIECE ? FORMAT_PIECE[f] : f);
   /** Pièces seules (pur, testé ; même bloc « Documents de l'année », D107) : pièces et documents du cabinet, sans les pages du parcours. */

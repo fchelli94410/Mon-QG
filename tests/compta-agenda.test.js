@@ -78,23 +78,40 @@ test('C3 : retard en rouge avec « en retard de N jours » (par rapport au derni
 });
 test('C3 puis D107 (K8) : la date sur chaque ligne datée ; plus de pastille « sans date » (le titre du groupe suffit)', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui), t = texte(h);
-  assert.match(t, /1 papier d’entrée d’argent attendu 15\/12\/2026/);
-  assert.match(t, /1 papier d’entrée d’argent attendu 15\/01\/2027/);
+  assert.match(t, /1 justificatif d’entrée d’argent à déposer 15\/12\/2026/); // D109 (M4)
+  assert.match(t, /1 justificatif d’entrée d’argent à déposer 15\/01\/2027/);
   assert.equal((h.match(/class="ag2-dt[^"]*"/g) || []).length, ordre(h).filter((x) => x[1]).length, 'une date sur chaque ligne datée, aucune pastille sur les autres');
   assert.doesNotMatch(h, /ag2-dt-n|<span class="ag2-dt[^"]*">sans date</, 'D107 (K8)');
   assert.match(t, /Sans date 6/);
 });
-test('C3 puis D103, D108 (L4) : la 1re tâche a ses boutons ; « Comment faire » et « Sources » repliés dans un seul « Détails »', () => {
+test('C3 puis D103, D108 (L4), D109 (M2) : la 1re tâche a ses boutons ; « Comment faire » replié sur la carte ; un seul « Sources » en bas', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui);
   const premiere = h.slice(h.indexOf('class="ag2-it'), h.indexOf('class="ag2-it', h.indexOf('class="ag2-it') + 5));
-  assert.match(premiere, /<div class="ag2-acts">/); assert.match(premiere, /<details class="ag2-aide"><summary>Détails<\/summary><p class="ag2-st">Comment faire<\/p><ul>/);
+  assert.match(premiere, /<div class="ag2-acts">/); assert.match(premiere, /<details class="ag2-aide"><summary>Comment faire<\/summary><ul>/);
   assert.match(premiere, /data-action="deposer"/);
   assert.equal((h.match(/<div class="ag2-how">/g) || []).length, 0, 'aucune aide dépliée (D103)');
-  assert.ok((h.match(/<details class="ag2-aide"><summary>Détails<\/summary><p class="ag2-st">Comment faire<\/p>/g) || []).length >= 5, 'aide repliée sur les autres');
-  // D108 (L4) : un seul dépliant par carte (plus de « Comment faire » ni de « Sources » à part)
-  for (const c of h.split('class="ag2-it').slice(1)) assert.ok((c.match(/<details/g) || []).length <= 1, c.slice(0, 120));
-  assert.doesNotMatch(h, /<summary>(Comment faire|Sources)<\/summary>/);
+  assert.ok((h.match(/<details class="ag2-aide"><summary>Comment faire<\/summary>/g) || []).length >= 5, 'aide repliée sur les autres');
+  // D109 (M2) : un dépliant au plus par carte, « Comment faire » seulement ; plus de « Détails » ; les sources dans UN seul dépliant en bas
+  for (const c of h.split('class="ag2-it').slice(1)) assert.ok((c.split('<details class="ag2-aide ag2-sources"')[0].match(/<details/g) || []).length <= 1, c.slice(0, 120));
+  assert.doesNotMatch(h, /<summary>Détails<\/summary>|class="ag2-st"/);
+  assert.equal((h.match(/<summary>Sources<\/summary>/g) || []).length, 1);
+  assert.ok(h.lastIndexOf('class="ag2-it') < h.indexOf('<details class="ag2-aide ag2-sources"><summary>Sources</summary>'), 'Sources en bas de page');
   assert.doesNotMatch(h, /<details[^>]* open/);
+});
+// D109 (M2) : chaque carte sans texte d'aide n'a aucun dépliant ; chaque source de carte est gardée, une ligne par tâche « titre : source »
+test('D109 (M2) : un seul « Sources » en bas, une ligne par tâche (titre court : source), rien perdu ; pas de dépliant vide', () => {
+  const photo = { calendrier: [{ date: '2099-05-04', quoi: 'Liasse', confirmee: false, source: 'CGI art. 175' }], rdv: [{ titre: 'RDV comptable', debut: '2099-02-01T10:00:00' }] };
+  const h = agenda({ id: 'lmnp' }, { ...LMNP, _photo: photo }, ui);
+  const src = h.slice(h.indexOf('<details class="ag2-aide ag2-sources">'));
+  const lignes = [...src.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => texte(m[1]).trim());
+  assert.deepEqual(lignes, ['Liasse : Source : CGI art. 175', 'Ajouter les relevés de 2 comptes : État du contrôle : contrôle impossible', 'Déposer 1 papier attendu : Justificatifs des dépenses · mars (18) · où : factures']);
+  const carte = (t) => h.split('class="ag2-it').find((c) => c.includes(t)) || '';
+  assert.doesNotMatch(carte('>Liasse<'), /<details/, 'échéance sans aide : aucun dépliant sur la carte');
+  assert.doesNotMatch(carte('RDV comptable'), /<details/);
+  // la règle « qui le fait » reste dans les sources (mêmes textes qu'avant, D63)
+  const QF = { libelles: { appli: 'l’appli', aVerifier: 'qui le fait : à vérifier' }, taches: { classer: { faitPar: 'appli', raison: 'robot de tri', preuve: 'api/x.js' } } };
+  const q = agenda({ id: 'lmnp' }, { ...LMNP, _photo: { quiFait: QF } }, ui);
+  assert.match(texte(q.slice(q.indexOf('ag2-sources'))), /Ranger 2 papiers à classer : Qui le fait : l’appli \(robot de tri\) Preuve : api\/x\.js/);
 });
 test('C3 : textes de l’aide en 10 mots au plus (règle C2)', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui) + agenda({ id: 'fci' }, FCI, ui);
@@ -137,7 +154,7 @@ test('calendrier et rendez-vous dans la même liste, triés par date ; source re
   assert.deepEqual(o, ['2026-02-08', '2026-12-15', '2027-01-15', '2099-02-01', '2099-05-04']);
   assert.match(t, /RDV comptable 01\/02\/2099 rendez-vous à 10:00/);
   assert.match(t, /Liasse 04\/05\/2099 date estimée, à confirmer/);
-  assert.match(h, /<details class="ag2-aide"><summary>Détails<\/summary><p class="ag2-st">Sources<\/p><ul>[\s\S]*Source : CGI art\. 175/); // D106 (B10), D108 (L4)
+  assert.match(h, /<details class="ag2-aide ag2-sources"><summary>Sources<\/summary><ul>[\s\S]*<li>Liasse : Source : CGI art\. 175<\/li>/); // D106 (B10), D109 (M2)
   assert.doesNotMatch(h, /Voir les relevés/, 'D108 (L5) : rendez-vous sans lien avec les banques = aucun bouton');
 });
 test('d vide ou absent : pas d’exception, rien d’inventé', () => {
@@ -182,4 +199,54 @@ test('D108 (L5) : rendez-vous banque = « Voir les relevés » vers Papiers ; au
   assert.match(carte('Banques : point du mois'), /<span class="pill" data-onglet="2">Voir les relevés<\/span>/);
   assert.doesNotMatch(carte('Dentiste'), /class="pill/);
   assert.match(carte('Relevé bancaire du mois'), /Voir les relevés/, 'relecture D108 : « Relevé » au singulier accentué reconnu');
+});
+
+// D109 (7e passage de forme, M1) : une tâche dont la date limite est passée (avant aujourd'hui) et pas faite est en tête, avec une
+// étiquette rouge « en retard » ; sans tâche en retard, rien ne change (aucune étiquette, aucun groupe « En retard »).
+test('D109 (M1) : tâche en retard en tête avec l’étiquette rouge « en retard » ; aucune sans retard', () => {
+  const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
+  const hier = new Date(Date.parse(auj + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  // calcul plus ancien que la date limite : elle est passée aujourd'hui, donc en retard (avant D109 : pas vue)
+  const d = { annee: 2026, calcule_le: '2000-01-01T00:00:00Z', manquants: [{ document: 'Avis', libelle: 'x', limite: hier }, { document: 'Plus tard', libelle: 'y', limite: '2999-01-01' }] };
+  const h = agenda({ id: 'lmnp' }, d, ui);
+  assert.equal(ordre(h)[0][1], hier, 'en tête');
+  assert.deepEqual(groupes(h)[0], 'retard');
+  const premiere = h.split('class="ag2-it').slice(1)[0];
+  assert.match(premiere, /^ ag2-retard"/); assert.match(premiere, /<span class="ag2-qui ag2-late">en retard<\/span>/);
+  assert.equal((h.match(/ag2-late/g) || []).length, 1, 'seule la tâche en retard porte l’étiquette');
+  assert.match(require('node:fs').readFileSync(require.resolve('../public/compta-agenda.js'), 'utf8'), /\.ag2-qui\.ag2-late\{background:#FDECEA;color:#B3442B\}/, 'étiquette rouge');
+  // sans retard : rien ne change
+  const sans = agenda({ id: 'lmnp' }, { annee: 2026, calcule_le: '2000-01-01T00:00:00Z', manquants: [{ document: 'Plus tard', libelle: 'y', limite: '2999-01-01' }] }, ui);
+  assert.doesNotMatch(sans, /ag2-late|ag2-retard|data-groupe="retard"|en retard/);
+});
+
+// D109 (M3) : « Payer la CFE … sur impots.gouv » a un bouton secondaire « Ouvrir impots.gouv » ; texte et adresse lus dans
+// config/calendrier.json (echeances[].lien), recopiés par api/_compta_etat.js › calendrierDe
+test('D109 (M3) : bouton « Ouvrir impots.gouv » lu dans le calendrier, nouvel onglet ; aucune adresse dans l’écran', async () => {
+  const fs = require('node:fs');
+  const CAL = JSON.parse(fs.readFileSync(new URL('../config/calendrier.json', import.meta.url), 'utf8'));
+  const cfe = CAL.echeances.filter((e) => /^Payer la CFE .* sur impots\.gouv$/.test(e.quoi));
+  assert.ok(cfe.length >= 2); for (const e of cfe) assert.deepEqual(e.lien, { texte: 'Ouvrir impots.gouv', url: 'https://www.impots.gouv.fr' });
+  const { calendrierDe } = await import('../api/_compta_etat.js');
+  const r = await calendrierDe('lmnp', { config: { CALENDRIER: CAL, PERSO: {}, SOCIETES_TENUES: [], PRENOM: 'X' }, auj: '2026-01-02' });
+  const c = r.calendrier.find((x) => /^Payer la CFE 2026/.test(x.quoi));
+  assert.deepEqual(c.lien, { texte: 'Ouvrir impots.gouv', url: 'https://www.impots.gouv.fr' });
+  assert.ok(r.calendrier.filter((x) => !/CFE/.test(x.quoi)).every((x) => !x.lien), 'les autres échéances : pas de lien');
+  const h = agenda({ id: 'lmnp' }, { annee: 2026, _photo: { calendrier: [c, { date: '2099-01-01', quoi: 'Autre' }] } }, ui);
+  const carte = (t) => h.split('class="ag2-it').find((x) => x.includes(t)) || '';
+  assert.match(carte('Payer la CFE'), /<a class="pill ag2-lien" href="https:\/\/www\.impots\.gouv\.fr" target="_blank" rel="noopener">Ouvrir impots\.gouv<\/a>/);
+  assert.doesNotMatch(carte('Autre'), /ag2-lien/);
+  assert.doesNotMatch(fs.readFileSync(require.resolve('../public/compta-agenda.js'), 'utf8'), /impots\.gouv\.fr/, 'adresse dans la config, pas dans l’écran');
+  assert.doesNotMatch(agenda({ id: 'lmnp' }, { annee: 2026, _photo: { calendrier: [{ ...c, lien: { texte: 'x', url: 'javascript:alert(1)' } }] } }, ui), /ag2-lien/, 'seulement une adresse https');
+});
+
+// D109 (M4) : les pièces attendues des entrées d'argent sont les relevés de versement des plateformes à ranger (api/_lmnp_entrees.js) :
+// « N justificatifs d'entrées d'argent à déposer » (singulier : « 1 justificatif d'entrée d'argent à déposer ») ; même libellé à l'Accueil
+test('D109 (M4) : « N justificatifs d’entrées d’argent à déposer », daté ou non, et à l’Accueil', () => {
+  const d = { annee: 2026, banque: { entrees: { piecesAttendues: [{ montant: 1, limite: '2999-01-15' }, { montant: 2, limite: '2999-01-15' }, { montant: 3 }] } } };
+  const t = texte(agenda({ id: 'lmnp' }, d, ui));
+  assert.match(t, /2 justificatifs d’entrées d’argent à déposer 15\/01\/2999/);
+  assert.match(t, /1 justificatif d’entrée d’argent à déposer montant : 3,00 €/);
+  assert.doesNotMatch(t, /papiers? d’entrées? d’argent attendus?|loyers/);
+  assert.deepEqual(globalThis.ComptaVues.echeances(d, ui).map((x) => x.t), ['2 justificatifs d’entrées d’argent à déposer']);
 });
