@@ -262,7 +262,7 @@
     const mal = new Set(lignes(b.enRetard).filter((x) => x.cle && /mal lue/.test(String(x.question || ''))).map((x) => x.cle));
     let h = '';
     if (dp.ailleurs != null) {
-      h += `<div class="mt"><div><div class="t">${pl(dp.ailleurs, 'dépense')} perso sans papier</div><div class="s">elles se règlent avec la location meublée${nb(dp.voirLmnp.total) != null ? ` · sur ${dp.voirLmnp.total} lignes` : ''}</div></div><span class="pill" data-ent="lmnp" style="padding:6px 12px;font-size:12.5px;flex:none">Ouvrir</span></div>`;
+      h += `<div class="mt"><div><div class="t">${pl(dp.ailleurs, 'dépense à trancher', 'dépenses à trancher')}</div><div class="s">pro ou perso, pas encore tranchées : à trancher dans la location meublée${nb(dp.voirLmnp.total) != null ? ` · sur ${dp.voirLmnp.total} lignes` : ''}</div><div class="s">Une fois perso, aucun papier à garder : un papier n’est gardé que pour ce qui baisse l’impôt (dons, plan retraite, emploi à domicile, frais réels…).</div></div><span class="pill" data-ent="lmnp" style="padding:6px 12px;font-size:12.5px;flex:none">Ouvrir</span></div>`;
       return h;
     }
     const l = [...dp.liste].sort((x, y) => String(y.date).localeCompare(String(x.date)));
@@ -487,7 +487,8 @@
       // D119 (C2, P-1, P-2) : singulier pour 0 et 1 (« 0 papier manquant », « 1 papier peut-être en double »), comme en français
       ['manquants', L.manquants.n, L.manquants.n <= 1 ? 'papier manquant' : 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, L.doublons.n <= 1 ? 'papier peut-être en double' : 'papiers peut-être en double', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
-      ['depenses', L.depenses.n, L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', L.depenses.ailleurs != null ? 'dépenses perso sans papier, jugées avec la location meublée' : 'paiements du relevé sans facture trouvée', '#1A1C21', L.depenses.ailleurs != null ? 'à trancher dans la location meublée' : 'déposer la facture ou dire ce que c’est'], // D127 (P5, P1) : une seule consigne
+      // D129 (P7) : perso : débits ni perso ni pro (D39) = « à trancher », pas « à justifier » ; un papier perso seulement s'il baisse l'impôt
+      ['depenses', L.depenses.n, L.depenses.ailleurs != null ? (L.depenses.n <= 1 ? 'dépense à trancher' : 'dépenses à trancher') : L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', L.depenses.ailleurs != null ? 'pro ou perso, pas encore tranchées' : 'paiements du relevé sans facture trouvée', '#1A1C21', L.depenses.ailleurs != null ? 'à trancher dans la location meublée' : 'déposer la facture ou dire ce que c’est'], // D127 (P5, P1) : une seule consigne
     ];
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi

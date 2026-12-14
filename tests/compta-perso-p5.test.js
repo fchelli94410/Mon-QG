@@ -60,7 +60,7 @@ test('P5-4 : Papiers année close du perso : vue d’archive (aucune tuile à fa
 
 test('P5-5 : Papiers perso : dépenses réglées avec la location meublée = une seule consigne (tuile et ligne d’accord)', () => {
   const c = src('compta-papiers.js');
-  assert.match(c, /se règlent avec la location meublée/);
+  assert.match(c, /à trancher dans la location meublée/); // D129 (P7) : « à trancher » remplace « se règlent avec »
   assert.match(c, /L\.depenses\.ailleurs != null \? 'à trancher dans la location meublée'/);
 });
 
@@ -127,7 +127,7 @@ test('P5-R3 (relecture) : Papiers année close : tâches encore vraies dites en 
 
 test('P5-R4 (relecture) : Accueil : mêmes mots que la tuile de Papiers ; Résultats : impôt une seule fois quand la carte est en haut', () => {
   const a = src('compta-accueil.js');
-  assert.match(a, /'dépense à justifier', 'dépenses à justifier'\), 'perso sans papier/);
+  assert.match(a, /'dépense à trancher', 'dépenses à trancher'\), 'pro ou perso/); // D129 (P7) : mêmes mots que Papiers
   const b = src('compta-bilan.js');
   assert.match(b, /if \(I && !carte\)/);
 });

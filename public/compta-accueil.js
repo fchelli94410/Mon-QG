@@ -244,7 +244,7 @@
     const questions = nb(b.entrees && b.entrees.questions);
     if (aJustifier && foyer && PL && PL.depenses.ailleurs != null) {
       // D127 (P5, A3) : mêmes mots et même nombre que la tuile de Papiers (débits perso jugés avec la location meublée)
-      add('depenses', 'ambre', 'bank', pl(aJustifier, 'dépense à justifier', 'dépenses à justifier'), 'perso sans papier · elles se règlent avec la location meublée', ' data-ent="lmnp"');
+      add('depenses', 'ambre', 'bank', pl(aJustifier, 'dépense à trancher', 'dépenses à trancher'), 'pro ou perso · dans la location meublée', ' data-ent="lmnp"'); // D129 (P7) : mêmes mots que Papiers
     } else if (aJustifier) {
       add('justifier', 'ambre', 'bank', `Justifier ${pl(aJustifier, 'ligne du relevé', 'lignes du relevé')}`, questions ? `et dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}` : 'Débits sans papier', ' data-onglet="2"');
     } else if (questions) {
@@ -254,6 +254,14 @@
     const aClasser = nb(t.a_classer) != null ? nb(t.a_classer) : nb(d.a_classer);
     // D128 (P6, A17) : perso : même sous-ligne que Papiers et l'Agenda
     if (aClasser) add('classer', 'bleu', 'box', `Ranger ${pl(aClasser, 'papier reçu pas reconnu', 'papiers reçus pas reconnus')}`, foyer ? 'dire ce que c’est, un papier à la fois' : 'Reçus, pas encore rangés', ' data-onglet="2"');
+    if (foyer) {
+      // D128 (relecture, MOYEN 1) : l'Agenda perso ne perd aucune tâche (D117) : papiers reçus à vérifier (liste d.a_verifier, comme Papiers)
+      // et papiers d'entrées d'argent sans date limite (banque.entrees.piecesAttendues), nombres lus
+      const av = Array.isArray(d.a_verifier) ? d.a_verifier : [];
+      if (av.length) add('verifier', 'ambre', 'search', `Vérifier ${pl(av.length, 'papier reçu', 'papiers reçus')}`, 'lecture de l’appli à confirmer', ' data-onglet="2"');
+      const pa = (b.entrees && Array.isArray(b.entrees.piecesAttendues) ? b.entrees.piecesAttendues : []).filter((x) => x && !x.limite);
+      if (pa.length) add('pieces', 'ambre', 'doc', `Déposer ${pl(pa.length, 'papier d’entrée d’argent', 'papiers d’entrées d’argent')}`, 'un papier par entrée', ' data-onglet="2"');
+    }
     const doublons = (Array.isArray(d.doublons) ? d.doublons : []).filter((x) => x && x.statut === 'doublon possible').length;
     if (doublons) add('doublons', 'violet', 'doc', `Vérifier ${pl(doublons, 'papier peut-être en double', 'papiers peut-être en double')}`, 'Même fournisseur, date et montant', ' data-onglet="2"');
     const sansFiche = nb(d.fiches_pieces && d.fiches_pieces.sans_fiche);
@@ -282,9 +290,15 @@
       if (nR) T.push({ cle: 'regles', c: 'ambre', ic: 'bank', titre: `Valider ${pl(nR, 'règle « sans facture »', 'règles « sans facture »')}`, sous: `${pl(RG.length, 'ligne du relevé', 'lignes du relevé')} · une fois chacune, dans la location meublée`, attrs: ` data-lien="/lmnp?an=${encodeURIComponent(an)}"` });
     }
     const n = (k) => (Array.isArray(b[k]) ? b[k].length : 0);
+    // D128 (relecture, FAIBLE) : aucun total additionné à l'écran : une seule liste = son nombre au titre ; plusieurs = chaque nombre lu en sous-ligne
     const parts = [[n('enRetard'), 'en retard'], [n('sansStatut'), 'sans statut'], [n('aConfirmer'), 'à confirmer'], [n('aVerifierControle'), 'contrôle à revoir']].filter(([k]) => k > 0);
-    const tot = parts.reduce((a, [k]) => a + k, 0);
-    if (tot) T.push({ cle: 'banque', c: 'ambre', ic: 'bank', titre: `Trancher ${pl(tot, 'ligne du relevé', 'lignes du relevé')}`, sous: parts.map(([k, m]) => `${k} ${m}`).join(' · '), attrs: ' data-onglet="2"' });
+    if (parts.length === 1) T.push({ cle: 'banque', c: 'ambre', ic: 'bank', titre: `Trancher ${pl(parts[0][0], 'ligne du relevé', 'lignes du relevé')}`, sous: parts[0][1], attrs: ' data-onglet="2"' });
+    else if (parts.length) T.push({ cle: 'banque', c: 'ambre', ic: 'bank', titre: 'Trancher des lignes du relevé', sous: parts.map(([k, m]) => `${k} ${m}`).join(' · '), attrs: ' data-onglet="2"' });
+    // D128 (relecture, MOYEN 2) : alertes d'ouverture de compte et de fin d'export (api/_banque_juge.js) : texte lu, jamais caché
+    for (const [k, mot] of [['alertesOuverture', 'date d’ouverture à vérifier'], ['alertesFin', 'fin de relevé à vérifier']]) {
+      const A = Array.isArray(b[k]) ? b[k].filter((x) => x && x.texte) : [];
+      if (A.length) T.push({ cle: k, c: 'ambre', ic: 'search', titre: `Regarder ${pl(A.length, 'relevé', 'relevés')} : ${mot}`, sous: A.slice(0, 2).map((x) => ui.esc(x.texte)).join(' · ') + (A.length > 2 ? '…' : ''), attrs: ' data-onglet="2"' });
+    }
     return T;
   }
   racine.ComptaVues.tachesFoyer = (ent, d, ui) => tachesListe(ent, d, ui);
