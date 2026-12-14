@@ -229,6 +229,15 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await pg.waitForTimeout(200); await toucher('touchEnd', []); await pg.waitForTimeout(600);
       verifier(!(await pg.locator('.jt-fantome, .jt-carte.trou').count()) && monde.journal.length === n0 && JSON.stringify(await ordreDe(0)) === JSON.stringify(av), `${L} G1 : appli mise en arrière-plan pendant le glisser = carte remise, rien d'écrit`);
     }
+    // C135 : lâchée, la carte vole jusqu'à sa place (0,33 à 0,55 s, comme Trello) au lieu d'apparaître d'un coup
+    {
+      await recharge(); await enHaut(); const d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t1"]');
+      await toucher('touchStart', [d1]); await pg.waitForTimeout(450); await toucher('touchMove', [[d1[0] + 20, d1[1] + 40]]); await pg.waitForTimeout(80); await toucher('touchMove', [[d1[0] + 40, d1[1] + 50]]); await pg.waitForTimeout(80);
+      await toucher('touchEnd', []); await pg.waitForTimeout(90);
+      const vole = await pg.locator('.jt-fantome.pose').count(); await pg.waitForTimeout(800);
+      verifier(vole === 1 && !(await pg.locator('.jt-fantome, .jt-carte.trou').count()), `${L} C135 : carte lâchée = elle vole à sa place puis redevient la carte (${vole})`);
+      await pg.waitForTimeout(4200); await recharge();
+    }
     // C131 : tenir une tâche fait apparaître « Archiver » en bas ; lâchée dessus = archivée (action du cœur), « Annuler » la remet
     {
       await recharge(); await enHaut(); const n0 = monde.journal.length, d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t1"]');
@@ -279,7 +288,14 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.evaluate(() => { document.querySelector('.jt-jour.auj .jt-liste').scrollTop = 0; });
     }
     await enHaut(); const de2 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
-    await glisser(de2, [[de2[0] + 30, de2[1]], [vue.width / 2 + 60, de2[1]], [vue.width - 12, de2[1], 900], [vue.width - 70, de2[1] + 6, 300], [vue.width / 2, de2[1] + 200, 300]]);
+    { // C135 : comme dans Trello, on tient la carte au bord jusqu'à voir Demain, puis on la lâche dedans
+      const larg = await pg.evaluate(() => document.querySelectorAll('.jt-jour')[1].offsetWidth), x00 = await pg.evaluate(() => document.querySelector('#jt-jours').scrollLeft);
+      await toucher('touchStart', [de2]); await pg.waitForTimeout(450);
+      for (const [x, y] of [[de2[0] + 30, de2[1]], [vue.width / 2 + 60, de2[1]], [vue.width - 12, de2[1]]]) { await toucher('touchMove', [[x, y]]); await pg.waitForTimeout(30); }
+      for (let k = 0; k < 60 && (await pg.evaluate(() => document.querySelector('#jt-jours').scrollLeft)) - x00 < larg * 0.55; k++) await pg.waitForTimeout(40);
+      await toucher('touchMove', [[vue.width / 2, de2[1] + 6]]); await pg.waitForTimeout(250); await toucher('touchMove', [[vue.width / 2, de2[1] + 200]]); await pg.waitForTimeout(250);
+      await toucher('touchEnd', []); await pg.waitForTimeout(900);
+    }
     const t6 = await monde.base.un('qg_taches', 'id', 't6'), envoi2 = monde.journal.filter((a) => a.action === 'glisser').pop();
     verifier(t6.date === demain && envoi2.jour === demain && envoi2.ids.includes('t6'), `${L} C124 : carte amenée au bord droit = posée dans le jour suivant (cœur : ${t6.date}, ordre envoyé ${envoi2.ids.join(',')})`);
     await pg.waitForTimeout(4500); // le bandeau « Annuler » passe
@@ -420,6 +436,13 @@ for (const taille of [100, 200]) {
   await pg.screenshot({ path: path.join(DOSSIER, `c128-${taille}.png`) });
   const ob = await pg.evaluate(() => { const b = document.querySelector('#onglets [data-vue="jour"]'), r = b.getBoundingClientRect(); return { h: Math.round(r.height), t: parseFloat(getComputedStyle(b).fontSize), i: Math.round(b.querySelector('svg').getBoundingClientRect().width) }; });
   verifier(ob.h >= 44 && ob.h <= 60 && (taille > 100 || ob.t <= 14) && ob.i <= 28, `C130 : barre d’onglets fine (${ob.h} px de haut, nom ${ob.t} px, icône ${ob.i} px)`);
+  { // C135 : curseur visible à droite de la colonne ; le tirer tout en bas amène la colonne en bas, toutes les cartes sont là
+    const bb = await pg.locator('.jt-jour.auj .jt-barre').boundingBox(), nb = await pg.evaluate(() => document.querySelectorAll('.jt-jour.auj .jt-liste > .jt-carte').length);
+    if (bb) { await pg.mouse.move(bb.x + bb.width / 2, bb.y + 10); await pg.mouse.down(); await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height - 2, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(200); }
+    const fin = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); return l.scrollHeight - l.clientHeight - l.scrollTop; });
+    verifier(!!bb && bb.width >= 16 && nb >= 45 && fin < 8, `C135 : ${taille} %, curseur de colonne visible (${bb ? Math.round(bb.height) : 0} px), tiré en bas = fin de la colonne (${Math.round(fin)} px restants, ${nb} cartes)`);
+    await pg.screenshot({ path: path.join(DOSSIER, `c135-curseur-${taille}.png`) });
+  }
   verifier(!err.length, 'C128 : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }

@@ -207,3 +207,12 @@ body.tel .jt-poubelle { display: none; position: fixed; left: 12px; right: 12px;
 body.tel .jt-poubelle svg.i { width: 24px; height: 24px; }
 body.tel .a4.jt.glisse-tache .jt-poubelle { display: flex; }
 body.tel .a4.jt.sur-poubelle .jt-poubelle { border-style: solid; background: var(--corail-trait); color: #FFFFFF; transform: scale(1.03); }
+/* C135 : le curseur de chaque colonne (toujours visible quand elle déborde, se tire au doigt), comme Trello */
+body.tel .jt-jour { position: relative; }
+body.tel .jt-barre { position: absolute; right: 0; width: 18px; z-index: 2; touch-action: none; }
+body.tel .jt-barre[hidden] { display: none; }
+body.tel .jt-barre::before { content: ''; position: absolute; right: 4px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: rgba(0, 0, 0, .06); }
+body.tel .jt-barre i { position: absolute; right: 3px; top: 0; width: 6px; border-radius: 3px; background: rgba(0, 0, 0, .32); }
+body.tel .jt-barre.tire i { right: 2px; width: 8px; background: rgba(0, 0, 0, .5); }
+body.tel .jt-liste { scrollbar-width: none; } body.tel .jt-liste::-webkit-scrollbar { display: none; }
+body.tel .jt-fantome.pose { box-shadow: 0 1px 1px rgba(0, 0, 0, .14) !important; }

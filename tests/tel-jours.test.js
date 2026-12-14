@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel } from '../public/jours-tel.js';
+import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel, vitesseTrello, TRELLO } from '../public/jours-tel.js';
 import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
 import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
 import { pageAttends } from '../public/attends.js';
@@ -128,11 +128,21 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=10/);
+  assert.match(html, /tel\.css\?v=11/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=10', '/jours-tel.js?v=11', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=11', '/jours-tel.js?v=12', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
   assert.deepEqual(horsTel, [], 'toute règle de tel.css est rangée sous body.tel (l’ordinateur ne change pas)');
+});
+
+test('C135 : vitesse de défilement réglée comme Trello (react-beautiful-dnd) : 0 avant 25 % du bord, 28 px à 5 %, douce au début du geste', () => {
+  assert.equal(TRELLO.debut, 0.25); assert.equal(TRELLO.max, 0.05); assert.equal(TRELLO.pxMax, 28);
+  assert.equal(vitesseTrello(100, 390, 2000), 0, 'à 100 px du bord d’un conteneur de 390 px : pas encore');
+  assert.equal(vitesseTrello(10, 390, 2000), 28, 'tout près du bord : 28 px par image');
+  const mi = vitesseTrello(58, 390, 2000); assert.ok(mi > 1 && mi < 28, 'entre les deux : accélère (' + mi + ')');
+  assert.ok(vitesseTrello(58, 390, 2000) < vitesseTrello(30, 390, 2000), 'plus près = plus vite');
+  assert.equal(vitesseTrello(10, 390, 100), 1, 'au tout début du geste : à peine');
+  assert.ok(vitesseTrello(10, 390, 800) < 28, 'avant 1,2 s : encore adouci');
 });

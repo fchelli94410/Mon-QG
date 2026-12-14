@@ -111,7 +111,7 @@ export function pageJour(d, j, i) {
     + `<header class="jt-tete"><h2>${esc(jourCourt(j.date))}</h2><span class="jt-nb" aria-label="${esc(`${ouvertes} ${pl(ouvertes, 'carte')}`)}">${ouvertes}</span>`
     + `<button class="jt-menu-b" data-menu aria-label="Plus d’options pour ce jour" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button><div class="jt-menu" role="menu" hidden>${menu}</div></header>`
     + `<p class="jt-sous">${esc(ligneSous(j, i))}</p>`
-    + `<ul class="jt-liste" aria-label="${esc(`Cartes de ${n.long}`)}">${cartes.map((c) => carteTel(c, j.date)).join('')}</ul><button class="jt-encore" data-encore hidden></button>`
+    + `<ul class="jt-liste" aria-label="${esc(`Cartes de ${n.long}`)}">${cartes.map((c) => carteTel(c, j.date)).join('')}</ul><button class="jt-encore" data-encore hidden></button><div class="jt-barre" aria-hidden="true" hidden><i></i></div>` // C135 : le curseur de la colonne
     + infosDuJour(d, i, alertes) // C128 (utilisateur, 14/12 : « on comprend rien ») : les cartes d'abord ; question et À savoir en petits boutons dessous
     + (cartes.some((c) => !c.faite) ? '' : '<p class="jt-vide">Rien de prévu ce jour-là.</p>')
     + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + (i === 0 ? coachTel(cartes) : '') + '</section>'; // relecture C124 (M2) : le coach, une ligne discrète, aujourd'hui seulement
@@ -235,6 +235,16 @@ export function majSuite(l) {
   l.classList.toggle('suite', n > 0);
   const b = l.nextElementSibling; if (!b || !b.matches('.jt-encore')) return;
   b.hidden = !n; b.textContent = n ? `↓ ${n} ${n > 1 ? 'autres' : 'autre'}` : '';
+  majBarre(l);
+}
+/** C135 (utilisateur, 14/12 : « il faut le curseur pour aller de haut en bas ») : un curseur toujours visible à droite de la colonne
+ *  quand elle déborde ; on peut le tirer du doigt pour aller en haut ou en bas, comme dans Trello. */
+export function majBarre(l) {
+  const s = l && l.closest('.jt-jour'), b = s && s.querySelector('.jt-barre'); if (!b) return;
+  const deborde = l.scrollHeight > l.clientHeight + 4; b.hidden = !deborde; if (!deborde) return;
+  const h = l.clientHeight, t = Math.max(40, h * l.clientHeight / l.scrollHeight);
+  b.style.top = `${l.offsetTop}px`; b.style.height = `${h}px`;
+  const i = b.firstElementChild; i.style.height = `${t}px`; i.style.transform = `translateY(${(h - t) * l.scrollTop / Math.max(1, l.scrollHeight - h)}px)`;
 }
 /** Relecture C124 (M2) : le nombre d'attentes en petit badge doux sur l'onglet J'attends (téléphone seulement). */
 function badgeAttends(n) {
@@ -355,9 +365,32 @@ async function archiverGlissee(li) {
   o.toast('Archivée (rien n’est supprimé)', async () => { await o.action({ action: 'desarchiver', id }, 'Remise'); recharger(); });
   recharger();
 }
+/** C135 : réglages du glisser de Trello (bibliothèque libre d'Atlassian, react-beautiful-dnd / pragmatic-drag-and-drop) :
+ *  le défilement commence à 25 % du bord du conteneur, atteint 28 px par image à 5 % du bord (courbe au carré), et reste doux
+ *  pendant les 1,2 premières secondes du geste ; les cartes s'écartent en 0,2 s ; la carte lâchée vole à sa place en 0,33 à 0,55 s. */
+export const TRELLO = { debut: 0.25, max: 0.05, pxMax: 28, calmeJusqua: 1200, accelereA: 360, ecarter: 'transform 200ms cubic-bezier(0.2, 0, 0, 1)', poser: 'cubic-bezier(.2, 1, .1, 1)' };
+/** Vitesse (px par image) à dist px du bord d'un conteneur de taille px, ecoule ms après le début du geste. */
+export function vitesseTrello(dist, taille, ecoule) {
+  const de = taille * TRELLO.debut, a = taille * TRELLO.max;
+  if (dist >= de) return 0;
+  const brut = dist <= a ? TRELLO.pxMax : TRELLO.pxMax * Math.pow((de - dist) / (de - a), 2);
+  const calme = ecoule >= TRELLO.calmeJusqua ? 1 : ecoule <= TRELLO.accelereA ? 0 : Math.pow((ecoule - TRELLO.accelereA) / (TRELLO.calmeJusqua - TRELLO.accelereA), 2);
+  return Math.max(1, Math.ceil(brut * calme));
+}
+/** C135 : la carte lâchée vole jusqu'à sa place (comme Trello), puis son creux redevient la carte. */
+function poserFantome(fa, li, vite) {
+  const fin = () => { fa.remove(); li.classList.remove('trou'); };
+  if (vite || doucement() === 'auto' || !li.isConnected) { fin(); return; }
+  const c = li.getBoundingClientRect(), x = c.left - parseFloat(fa.style.left), y = c.top - parseFloat(fa.style.top);
+  const m = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(fa.style.transform || '') || [0, 0, 0];
+  const duree = 330 + 220 * Math.min(1, Math.hypot(x - Number(m[1]), y - Number(m[2])) / 1500);
+  fa.style.transition = `transform ${duree}ms ${TRELLO.poser}, box-shadow ${duree}ms`; void fa.offsetHeight;
+  fa.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(0deg)`; fa.classList.add('pose');
+  setTimeout(fin, duree + 20);
+}
 /** C133 : décalage vertical d'une carte en cours d'animation (pour viser sa vraie place). */
 function decale(x) { const t = x.style.transform; const m = t && /translateY\((-?[\d.]+)px\)/.exec(t); return m ? Number(m[1]) : 0; }
-/** C133 : technique « FLIP » : chaque carte part de son ancienne place et glisse en 150 ms vers la nouvelle (rien si l'appareil
+/** C133 : technique « FLIP » : chaque carte part de son ancienne place et glisse (C135 : 0,2 s, courbe de Trello) vers la nouvelle (rien si l'appareil
  *  demande moins d'animations). */
 function glisserDoux(liste, haut0) {
   if (doucement() === 'auto') return;
@@ -365,11 +398,21 @@ function glisserDoux(liste, haut0) {
     const h = haut0.get(x); if (h === undefined || x.classList.contains('trou')) continue;
     const d = h - x.getBoundingClientRect().top + decale(x); if (Math.abs(d) < 1) continue;
     x.style.transition = 'none'; x.style.transform = `translateY(${d}px)`;
-    void x.offsetHeight; x.style.transition = 'transform 150ms ease-out'; x.style.transform = 'translateY(0px)';
+    void x.offsetHeight; x.style.transition = TRELLO.ecarter; x.style.transform = 'translateY(0px)'; // C135 : 0,2 s, courbe de Trello
   }
 }
 function brancherGlisser(racine) {
   let g = null;
+  racine.addEventListener('pointerdown', (e) => { // C135 : tirer le curseur de la colonne
+    const b = e.target.closest('.jt-barre'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const l = b.parentElement.querySelector('.jt-liste'), i = b.firstElementChild, rb = b.getBoundingClientRect(), ri = i.getBoundingClientRect();
+    const prise = e.target === i ? e.clientY - ri.top : ri.height / 2;
+    const aller = (y) => { l.scrollTop = (y - rb.top - prise) / Math.max(1, rb.height - ri.height) * (l.scrollHeight - l.clientHeight); };
+    aller(e.clientY); b.classList.add('tire');
+    const bouge = (m) => aller(m.clientY), fin = () => { b.classList.remove('tire'); document.removeEventListener('pointermove', bouge, true); document.removeEventListener('pointerup', fin, true); document.removeEventListener('pointercancel', fin, true); };
+    document.addEventListener('pointermove', bouge, true); document.addEventListener('pointerup', fin, true); document.addEventListener('pointercancel', fin, true);
+  }, true);
   const p = () => $('#jt-jours');
   const poser = (y) => { // le creux suit le doigt dans la liste du jour affiché
     const liste = g.liste, autres = [...liste.children].filter((x) => x !== g.li);
@@ -381,30 +424,31 @@ function brancherGlisser(racine) {
   };
   const defiler = () => { // F2 : minuterie, la colonne défile seule près de ses bords
     if (!g || !g.tenue) return;
-    { // C133 : près du bord gauche ou droit, les jours défilent en continu, de plus en plus vite (Trello), au lieu d'un saut après 0,5 s
-      const pp = p(), z = BORD_PX, prox = g.x < z ? -(z - g.x) / z : g.x > innerWidth - z ? (g.x - (innerWidth - z)) / z : 0;
-      if (prox && pp) {
-        g.bordDepuis = g.bordDepuis || performance.now();
-        const v = Math.sign(prox) * (2 + 7 * Math.abs(prox)) * Math.min(1, (performance.now() - g.bordDepuis) / 700);
-        g.vx = (g.vx || 0) + v; const pas = Math.trunc(g.vx); g.vx -= pas; if (pas) pp.scrollLeft += pas;
-        changerSous();
-      } else { g.bordDepuis = 0; g.vx = 0; }
-      racine.classList.toggle('bord-g', prox < 0); racine.classList.toggle('bord-d', prox > 0);
+    const ecoule = performance.now() - g.debut, pp = p();
+    const cx = g.x - g.dx + g.l / 2, cy = g.y - g.dy + g.h / 2; // comme Trello : on mesure depuis le centre de la carte tenue, pas depuis le doigt
+    { // C133 / C135 : près du bord gauche ou droit, les jours défilent en continu, avec la courbe de Trello
+      const w = pp ? pp.clientWidth : innerWidth, vx = cx < w / 2 ? -vitesseTrello(Math.max(0, cx), w, ecoule) : vitesseTrello(Math.max(0, w - cx), w, ecoule);
+      if (vx && pp) { const av = pp.scrollLeft; pp.scrollLeft += vx; if (pp.scrollLeft !== av) changerSous(); }
+      racine.classList.toggle('bord-g', vx < 0); racine.classList.toggle('bord-d', vx > 0);
     }
-    const r = g.liste.getBoundingClientRect(), v = g.y > r.bottom - 48 && g.y < r.bottom + 60 ? 9 : g.y < r.top + 48 && g.y > r.top - 60 ? -9 : 0;
-    if (v) { const avant = g.liste.scrollTop; g.liste.scrollTop += v; if (g.liste.scrollTop !== avant) poser(g.y); }
+    { // F2 / C135 : la colonne défile seule près de son haut ou de son bas (courbe de Trello), seulement si le doigt est sur elle
+      const r = g.liste.getBoundingClientRect(), dedans = cx >= r.left && cx <= r.right && cy > r.top - 60 && cy < r.bottom + 60;
+      const vy = !dedans ? 0 : cy < r.top + r.height / 2 ? -vitesseTrello(Math.max(0, cy - r.top), r.height, ecoule) : vitesseTrello(Math.max(0, r.bottom - cy), r.height, ecoule);
+      if (vy) { const avant = g.liste.scrollTop; g.liste.scrollTop += vy; if (g.liste.scrollTop !== avant) { poser(g.y); majSuite(g.liste); } }
+    }
     g.raf = requestAnimationFrame(defiler);
   };
-  const finir = (remettre = false) => {
+  const finir = (remettre = false, voler = false) => {
     if (!g) return null;
     clearTimeout(g.t); cancelAnimationFrame(g.raf);
     racine.querySelectorAll('.jt-carte[style]').forEach((c) => { c.style.transition = ''; c.style.transform = ''; }); // C133
-    if (g.fantome) g.fantome.remove();
+    const fa = g.fantome;
     if (remettre && g.tenue) { // la carte revient où elle était
       g.origine.insertBefore(g.li, g.suivant && g.suivant.parentElement === g.origine ? g.suivant : null);
       allerA(g.i0); // C133 : les jours ont pu défiler un peu, on revient bien calé
     }
-    g.li.classList.remove('trou'); racine.classList.remove('glisse', 'glisse-tache', 'sur-poubelle', 'bord-g', 'bord-d');
+    if (fa) poserFantome(fa, g.li, !voler); else g.li.classList.remove('trou'); // C135 : la carte vole à sa place
+    racine.classList.remove('glisse', 'glisse-tache', 'sur-poubelle', 'bord-g', 'bord-d');
     const x = g; g = null; finGeste = null; bougerGeste = null;
     if (remettre && x.tenue) { majNombres(x.li.closest('.jt-jour')); racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300); }
     return x;
@@ -413,7 +457,7 @@ function brancherGlisser(racine) {
   const lever = () => {
     if (!g) return;
     const r = g.li.getBoundingClientRect();
-    g.tenue = true; g.dx = g.x0 - r.left; g.dy = g.y0 - r.top;
+    g.tenue = true; g.debut = performance.now(); g.l = r.width; g.h = r.height; g.dx = g.x0 - r.left; g.dy = g.y0 - r.top;
     const f = /** @type {HTMLElement} */ (g.li.cloneNode(true));
     f.classList.add('jt-fantome'); f.removeAttribute('data-id'); f.setAttribute('aria-hidden', 'true');
     f.style.width = `${r.width}px`; f.style.left = `${r.left}px`; f.style.top = `${r.top}px`;
@@ -442,8 +486,8 @@ function brancherGlisser(racine) {
     if (!g.tenue || type === 'cacher') { finir(true); return; }
     if (racine.classList.contains('sur-poubelle')) { const x = finir(true); if (x) archiverGlissee(x.li); return; } // C131 : lâchée sur « Archiver »
     const sous = document.elementFromPoint(g.x, g.y), dedans = !!(sous && sous.closest('.a4.jt .jt-jour'));
-    if (!dedans || type === 'touchcancel' || type === 'pointercancel') { finir(true); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
-    const x = finir(); if (!x) return;
+    if (!dedans || type === 'touchcancel' || type === 'pointercancel') { finir(true, type !== 'touchcancel' && type !== 'pointercancel'); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
+    const x = finir(false, true); if (!x) return;
     racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300);
     const s = x.li.closest('.jt-jour'), jour = s.dataset.date, li = x.li, id = li.dataset.id;
     allerA(Number(s.dataset.i)); // C133 : le jour où la carte est posée se cale au centre
