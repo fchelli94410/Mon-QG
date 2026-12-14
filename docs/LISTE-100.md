@@ -13,7 +13,7 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 4. Aller chercher seul les factures sur les sites : avec mot de passe, avec SMS, dans les mails. — État au 08/12 au soir : séance des sites faite avec Franck le 08/12 au soir (Airbnb, Booking, RED, Orange, Canal+, OpenAI, Cleerz, AXA, AG2R, ETC, Notion, Free, OVH) ; Hostinger « manquant » ; corrections du robot du PC pas encore en ligne.
 5. Récupérer les factures électroniques (nouvelle loi) et garder le fichier d'origine. — État au 08/12 au soir : **Fait le 08/12** : réception Tiime réglée pour FCI, Chelsy et LMNP, circuit vu marcher avec 3 fichiers TEST lus puis retirés ; aucune vraie facture reçue.
 6. Chaque entrée d'argent (coupons, dividendes) a son papier.
-7. Chaque papier attendu a une date où on vient le chercher.
+7. Chaque papier attendu a une date où on vient le chercher. (14/12 soir D167 : FCI 14 papiers manquants sans date à l'écran car etat_gestion ne transmettait pas la date limite du moteur ; corrigé. Location meublée : les 8 « justificatifs » sans date sont des lignes de relevé à justifier, point 3)
 8. Tableau des sites : la partie Excel est finie ; il reste à le relier au robot.
 9. Lire toutes les boîtes mail où arrivent des factures (dont cf@fci-consulting.fr). — État au 08/12 au soir : **Fait le 08/12** : cf@fci-consulting.fr lue en IMAP, 13 mails lus à 10 h 08 ; l'adresse Gmail n'est jamais lue (Gmail interdit).
 10. Chaque facture rangée a son paiement trouvé.
