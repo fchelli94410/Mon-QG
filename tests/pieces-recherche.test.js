@@ -172,14 +172,16 @@ test('09/12 (D45) : fichier suivi par deux outils, une fiche : un bien d’un au
   assert.match(ici.a_verifier, /bien lu différent/);
 });
 
-test('D164 (point 1) : dossier commun ou partagé par plusieurs biens : le bien lu sur la pièce ne le contredit pas ; dossier d’un seul bien, si', async () => {
+test('D165 (point 1) : dossier commun ou partagé par plusieurs biens : le bien lu sur la pièce ne le contredit pas ; dossier d’un seul bien, si', async () => {
   const { lignePiece } = await import('../api/_compta_pieces.js');
   const v = { biens: [{ id: 'a', nom: 'Bien A' }, { id: 'b', nom: 'Bien B' }, { id: 'banques', nom: 'Relevés', commun: true }], docs: {} };
   const fiche = { type_doc: 'releve', bien: 'a', confiance: 0.9, erreur: null };
   const commun = lignePiece({ id: 'C1', nom: 'releve.pdf', bien: 'banques' }, fiche, v);
   assert.doesNotMatch(String(commun.a_verifier || ''), /bien lu différent/);
   assert.equal(commun.bien, 'a', 'le bien lu sur la pièce est montré');
-  const partage = lignePiece({ id: 'C2', nom: 'recette.pdf', bien: 'b', partage: true }, fiche, v);
+  const partage = lignePiece({ id: 'C2', nom: 'recette.pdf', bien: 'b', partage: ['a', 'b'] }, fiche, v);
   assert.doesNotMatch(String(partage.a_verifier || ''), /bien lu différent/);
+  const v3 = { ...v, biens: [...v.biens, { id: 'c', nom: 'Bien C' }] };
+  assert.match(lignePiece({ id: 'C4', nom: 'r.pdf', bien: 'b', partage: ['b', 'c'] }, fiche, v3).a_verifier, /bien lu différent/, 'bien lu hors des biens du dossier partagé : toujours « à vérifier »');
   assert.match(lignePiece({ id: 'C3', nom: 'x.pdf', bien: 'b' }, fiche, v).a_verifier, /bien lu différent/, 'dossier d’un seul bien : toujours « à vérifier »');
 });

@@ -53,8 +53,9 @@ export function lignePiece(f, fi, v) {
   // essai en production du 08/12 : dates à comparer comme instants (formats différents entre la base et la liste), comme aRelire
   const t1 = Date.parse(String(fi.modifie || '')), t2 = Date.parse(String(f.modifie || ''));
   if (isFinite(t1) && isFinite(t2) && t1 !== t2) raisons.push('fichier changé depuis la lecture');
-  // D164 (point 1) : dossier commun ou partagé par plusieurs biens = pas de bien sûr, donc pas de contradiction
-  const dossierCommun = !!f.partage || ((v && v.biens) || []).some((/** @type {any} */ b) => b.id === f.bien && b.commun);
+  // D165 (point 1) : dossier commun = pas de bien, donc pas de contradiction ; dossier partagé par plusieurs biens : seul un bien
+  // lu hors de ces biens le contredit
+  const dossierCommun = (Array.isArray(f.partage) && f.partage.includes(bienLu)) || ((v && v.biens) || []).some((/** @type {any} */ b) => b.id === f.bien && b.commun);
   if (bienLu && f.bien && bienLu !== f.bien && !dossierCommun) raisons.push('bien lu différent du dossier');
   const biens = (v && v.biens) || [], docs = (v && v.docs && bien && v.docs[bien]) || [];
   const doc = docs.find((/** @type {any} */ x) => x.id === fi.type_doc);
