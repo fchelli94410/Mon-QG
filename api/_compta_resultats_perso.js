@@ -19,7 +19,8 @@ export function resultatsPerso({ an, perso, etat, impot }) {
     out.statut = 'lu';
     out.lignes = a.revenus.filter((x) => x && num(x.montant)).map((x) => ({ libelle: String(x.libelle || 'revenu'), montant: x.montant }));
     out.revenuImposable = a.revenuImposable;
-    out.source = (a.cases2042 && a.cases2042.source) ? `déclaration de revenus déposée : ${a.cases2042.source}` : 'déclaration de revenus recopiée dans les réglages (config/perso.json)';
+    const src = Array.isArray(a.sources) ? a.sources.map((x) => String(x).split('/').pop()).filter((x) => /declaration revenus|avis/i.test(x)) : [];
+    out.source = src.length ? `lus sur : ${src.join(' ; ')}` : (a.cases2042 && a.cases2042.source) ? `déclaration de revenus déposée : ${a.cases2042.source}` : 'déclaration de revenus recopiée dans les réglages (config/perso.json)';
     out.precedente = lu(an - 1);
     return out;
   }
@@ -29,9 +30,14 @@ export function resultatsPerso({ an, perso, etat, impot }) {
     if (num(S.revenuGerant)) out.lignes.push({ libelle: 'Revenu de gérant estimé, avant plan retraite (case 1GB)', montant: Math.round(S.revenuGerant) });
     if (num(E.per) && E.per) out.lignes.push({ libelle: 'Plan retraite payé par la société (déduit)', montant: -Math.round(E.per) });
     for (const x of Array.isArray(E.connus) ? E.connus : []) if (x && num(x.montant)) out.lignes.push({ libelle: String(x.libelle || 'revenu'), montant: Math.round(x.montant) });
+    if (num(S.deduction) && S.deduction) out.lignes.push({ libelle: 'Déduction de 10 % (calculée par l’appli)', montant: -Math.round(S.deduction) });
     out.revenuImposable = S.revenuImposable;
+    // Relecture D125 : les lignes doivent retomber sur le revenu imposable estimé ; sinon on le dit, sans explication supposée
+    const somme = out.lignes.reduce((s, x) => s + x.montant, 0);
+    const ecart = Math.round(S.revenuImposable - somme);
     out.source = 'estimation de l’appli (page Mes comptes perso) : revenus de l’année connus dans les réglages (config/perso.json), déduction de 10 % et barème de config/fiscalite.json';
-    out.aVerifier = impot && Array.isArray(impot.aVerifier) ? impot.aVerifier : [];
+    out.aVerifier = impot && Array.isArray(impot.aVerifier) ? [...impot.aVerifier] : [];
+    if (ecart !== 0) out.aVerifier.push({ texte: 'Écart à vérifier', detail: `la somme des lignes diffère du revenu imposable estimé de ${ecart} € : à vérifier sur la page Mes comptes perso` });
     out.precedente = lu(an - 1);
     return out;
   }

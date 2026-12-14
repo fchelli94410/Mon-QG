@@ -351,7 +351,6 @@
     h += `<div class="mt" style="padding:10px 16px;border-top:1px solid #E5E7EB"><div class="t">Revenu imposable${R.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof R.revenuImposable === 'number' ? eu(R.revenuImposable) : '— (à vérifier)'}</div></div>`;
     const I = R.impot || p.impot;
     if (I) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
-    if (R.statut === 'estime') h += '<div class="pad"><div class="s">Revenu imposable : après la déduction de 10 % sur le revenu de gérant et l’allocation, d’où l’écart avec la somme des lignes.</div></div>';
     h += `${R.aVerifier && R.aVerifier.length ? `<div class="pad">${ui.aCompleter(R.aVerifier)}</div>` : ''}</div>`;
     if (R.precedente) {
       const P = R.precedente;

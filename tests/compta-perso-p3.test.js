@@ -55,3 +55,23 @@ test('P3-5 écran : Résultats perso branché sur la photo (d._photo.resultats),
   const e = readFileSync(new URL('../api/_compta_etat.js', import.meta.url), 'utf8');
   assert.match(e, /resultatsPerso/);
 });
+
+// Relecture D125 (MOYEN) : la déduction de 10 % de l'année en cours est une ligne renvoyée par l'estimation (api/_perso.js), jamais une phrase en dur
+test('P3-relecture : déduction de 10 % lue dans l’estimation ; lignes = revenu imposable, sinon « écart à vérifier »', async () => {
+  const { estimerAnnee } = await import('../api/_perso.js');
+  assert.equal(typeof estimerAnnee(10000).deduction, 'number');
+  const S = { ...etat.anEstime.sansSalaire, deduction: 629 };
+  const ok = resultatsPerso({ an: 2026, perso: P, etat: { ...etat, anEstime: { ...etat.anEstime, sansSalaire: S } }, impot: impot(2026) });
+  assert.ok(ok.lignes.some((x) => /10 %/.test(x.libelle) && x.montant === -629));
+  assert.ok(!ok.aVerifier.some((x) => /écart/i.test(x.texte)));
+  const ko = resultatsPerso({ an: 2026, perso: P, etat: { ...etat, anEstime: { ...etat.anEstime, sansSalaire: { ...S, deduction: 600 } } }, impot: impot(2026) });
+  assert.ok(ko.aVerifier.some((x) => /écart à vérifier/i.test(x.texte)));
+  const c = readFileSync(new URL('../public/compta-bilan.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(c, /d’où l’écart avec la somme des lignes/);
+});
+
+test('P3-relecture : source de l’année close = sources de l’année (déclaration et avis)', () => {
+  const r = resultatsPerso({ an: 2025, perso: { ...P, annee2025: { ...P.annee2025, sources: ['x/2026-06-03 - Declaration revenus 2025.pdf', 'x/2026 - Avis impot 2026 sur revenus 2025.pdf'] } }, etat, impot: impot(2025) });
+  assert.match(r.source, /Declaration revenus 2025/);
+  assert.match(r.source, /Avis impot 2026/);
+});

@@ -147,7 +147,7 @@ export function estimerAnnee(revenuGerant, d = DONNEES_ESTIMEE, { perDeduit = fa
   const totalAPayer = impotFinal + (nonRecouvre ? 0 : impotCapitaux) + prelevementsSociaux;
   return { revenuGerant: gerant, revenuImposable, ...imp, pinelUtilise: r.utilisee, pinelPerdu: r.perdue, impotCalcule: r.reste, nonRecouvre, impotFinal,
     revenusCapitaux: capitaux, plusValuesCapitaux: plusValues, impotCapitaux: nonRecouvre ? 0 : impotCapitaux, prelevementsSociaux, psPatrimoineNonRecouvre,
-    deficitFoncier: deficit, totalAPayer };
+    deficitFoncier: deficit, deduction, totalAPayer }; // relecture D125 : déduction de 10 % renvoyée (affichée dans Résultats perso)
 }
 // Plus petit revenu de gérant (à 100 € près, avant PER) qui utilise toute la réduction Pinel
 export function revenuPourPinel(d = DONNEES_ESTIMEE) {
