@@ -21,3 +21,16 @@ test('D167 : etat_gestion transmet la date limite de chaque papier manquant', ()
   assert.equal(l[0].limite, '2026-02-10');
   assert.equal('limite' in l[1], false, 'sans date du moteur : rien d’inventé');
 });
+
+test('D167 (prod 14/12) : une case reçue garde sa date limite, donc une case générique repassée « manque » par les débits aussi', async () => {
+  const { appliquerCaseGenerique } = await import('../api/_case_generique.js');
+  const doc = { id: 'note', nom: 'Factures du mois', freq: 'mois', mois: [1, 2], jour: 28, mots: /./, collecte: 'toi' };
+  const cs = casesGestion(doc, [{ nom: '2026-01-15 - facture.pdf', id: 'x', pour: 'note' }], 2026, '2026-12-14');
+  const jan = cs.find((c) => c.periode === '2026-01');
+  assert.equal(jan.etat, 'ok');
+  assert.ok(jan.limite);
+  const e = appliquerCaseGenerique({ groupes: [{ id: 'g', docs: [{ id: 'note', cases: cs }] }] }, { mois: { '2026-01': { aJustifier: 1, exemples: ['x'], total: 1 } } }, new Set(['g|note']));
+  const c = e.groupes[0].docs[0].cases.find((x) => x.periode === '2026-01');
+  assert.equal(c.etat, 'manque');
+  assert.equal(c.limite, jan.limite);
+});

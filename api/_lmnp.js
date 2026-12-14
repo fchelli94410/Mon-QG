@@ -121,7 +121,7 @@ export function cases(doc, fichiers, an, auj) {
       return { ...f, d: n || m || c, source: n ? 'nom' : m ? 'modif' : 'cite', p: periodeDuDocument(f.nom, n || m || c, doc, n ? 'nom' : m ? 'modif' : 'cite') };
     }).filter((f) => f.d || anneesDuNom(f.nom).annee !== null);
   const etat = (trouves, limite) => {
-    if (trouves.length) return { etat: 'ok', fichiers: trouves.map((f) => ({ nom: f.nom, lien: f.lien })) };
+    if (trouves.length) return { etat: 'ok', limite, fichiers: trouves.map((f) => ({ nom: f.nom, lien: f.lien })) }; // D167 : limite gardée (case générique repassée « manque » par les débits)
     if (auj <= limite) return { etat: 'a_venir', limite };
     return { etat: doc.activite ? 'a_verifier' : 'manque', limite };
   };
