@@ -57,6 +57,7 @@ export const lecteurs = {
   rdv: undefined, cascade: /** @type {null | ((id: string, body: any) => Promise<any>)} */ (null), // tests : faux Graph de poserRendezVous (lot 2), faux _cascade.modifierItem (changement de dossier)
   fiche: /** @type {null | ((id: string) => Promise<any>)} */ (null), // tests : fiche Notion relue avant la revue des idées (lot 7)
   documents: /** @type {null | ((q: string) => Promise<any[]>)} */ (async (q) => { const [{ chercher }, { ligneFichier }] = await Promise.all([import('../_souvenirs.js'), import('../_chercher.js')]); return (await chercher(q, { sources: ['document'], limite: 10 })).map(ligneFichier); }), // DC09 (ECR27) : fichiers OneDrive de la mémoire
+  agenda: /** @type {null | (() => Promise<any>)} */ (null), // tests : clé d'accès d'un faux Outlook pour l'agenda de la vue « jour » (C118)
   outlook: /** @type {null | (() => Promise<any>)} */ (null) // tests : faux Outlook des réponses prêtes (lot 6 : lecture et réécriture du brouillon, jamais d'envoi)
 };
 
@@ -66,7 +67,7 @@ export async function rendezVous(debut, fin) {
   try {
     const { jetonServeur } = await import('../_tri.js');
     const { getMsEvents } = await import('../_ms.js');
-    const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+    const at = await (lecteurs.agenda || (() => jetonServeur('Calendars.ReadWrite offline_access')))().catch(() => null);
     if (!at) return { evenements: [], agenda: 'absent' };
     const r = await getMsEvents(at, `${debut}T00:00:00${decalage(debut)}`, `${fin}T23:59:59${decalage(fin)}`);
     if (!r.events) return { evenements: [], agenda: 'erreur' };
@@ -209,15 +210,33 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
 // La file des questions : vérifiée par le guichet (au plus toutes les 5 minutes en entier ; sinon simple rangement).
 // C118 (14/12) : la date du dernier tri est aussi gardée dans qg_etat (guichet:dernier_tri) : une instance neuve (démarrage à
 // froid) ne refait plus le tri complet si une autre (écran, tri des mails) l'a fait il y a moins de 5 minutes.
-let dernierTri = 0, forcerTri = false;
+// Relecture C118 : un seul tri à la fois par instance (promesse partagée, date notée avant tout await) ; date écrite après un
+// tri réussi seulement ; une date gardée « dans le futur » (plus de 60 s) est ignorée.
+let dernierTri = 0, forcerTri = false, triEnCours = /** @type {Promise<any> | null} */ (null);
 const CLE_TRI = 'guichet:dernier_tri', TRI_MS = 5 * 60000;
-async function triRecent(c) {
-  if (forcerTri) return false;
-  if (Date.now() - dernierTri <= TRI_MS) return true;
+async function dateTriRecente(c) {
   const v = (await Promise.resolve().then(() => c.base.etats(CLE_TRI)).catch(() => ({})))[''];
-  const t = Date.parse(String(v || ''));
-  if (Number.isNaN(t) || Date.now() - t > TRI_MS) return false;
+  const t = Date.parse(String(v || '')), n = Date.now();
+  if (Number.isNaN(t) || n - t > TRI_MS || t > n + 60000) return false;
   dernierTri = t; return true;
+}
+/** null = pas de tri à faire ; sinon la promesse du bilan (null si qg_etat dit qu'il vient d'être fait). */
+function lancerTri(c, force, o) {
+  if (triEnCours && !force) return triEnCours;
+  const garde = !force && !forcerTri;
+  if (garde && Date.now() - dernierTri <= TRI_MS) return null;
+  const avant = triEnCours;
+  dernierTri = Date.now(); forcerTri = false;
+  const p = (async () => {
+    if (avant) await avant.catch(() => {});
+    if (garde && await dateTriRecente(c)) return null;
+    const b = await c.guichet().trier(o);
+    Promise.resolve().then(() => c.base.etatEcrire(CLE_TRI, new Date().toISOString())).catch(() => {}); // sans attendre
+    return b;
+  })();
+  triEnCours = p;
+  p.catch(() => {}).finally(() => { if (triEnCours === p) triEnCours = null; });
+  return p;
 }
 // QUE5 (08/12) : plan = true (écran, Claude) → la file du jour, 5 questions par jour de Paris au plus (guichet.planifier) ;
 // plan = false (tri des mails) → toute la file vérifiée, sans rien compter.
@@ -230,11 +249,11 @@ export async function fileQuestions(c, d = /** @type {any} */ (null), { force = 
   const fin = (file) => (plan ? c.guichet().planifier(file) : file);
   // DOS4 (spec § 4.6) : au tri des mails, une fois par jour, « On ajoute une étape ? » pour les dossiers sans étape depuis le 8e jour
   if (force && notion && !plan) await (await import('./dossiersVue.js')).poserQuestionsEtape(c, { projets: lecteurs.projets }).catch((e) => console.warn('dossiers sans étape', e.message));
-  if (force || !(await triRecent(c))) {
-    dernierTri = Date.now(); forcerTri = false;
+  const tri = lancerTri(c, force, { notion, budgetMs, presenter: pres });
+  if (tri) {
     try {
-      const [b] = await Promise.all([c.guichet().trier({ notion, budgetMs, presenter: pres }), Promise.resolve().then(() => c.base.etatEcrire(CLE_TRI, new Date(dernierTri).toISOString())).catch(() => {})]);
-      return fin(b.ouvertes.filter((x) => !pres(x).inutile));
+      const b = await tri;
+      if (b) return fin(b.ouvertes.filter((x) => !pres(x).inutile));
     } catch (e) { console.warn('tri des questions', e.message); }
   }
   const ouvertes = (await c.base.lire('qg_questions', { statut: 'ouverte' })).filter((x) => !pres(x).inutile);
@@ -259,7 +278,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
   const synchro = vue === 'jour' && params.attendre && !lecture ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   if (vue === 'reglages') return { aujourdhui: auj }; // lot 7 (ECR20) : la page Réglages lit seulement l'appareil (qg_reglages)
   const accueil = () => import('./vueJour.js').then((J) => J.vueJour(c, auj, { synchro, lecture })); // C118 : lectures en parallèle
-  if (vue === 'jour') return accueil();
+  const CONNUES = ['tout', 'agenda', 'attente', 'dossiers4', 'dossier', 'fiche8', 'fiche', 'reponses', 'faitseul', 'questions', 'huit', 'notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'];
+  if (vue === 'jour' || !CONNUES.includes(vue)) return accueil(); // vue inconnue = accueil, comme avant (relecture C118, F1)
   const d = await lireDonnees(c);
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
   // DON1 (C90) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit celles

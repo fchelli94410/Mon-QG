@@ -53,3 +53,21 @@ export function coeurLent(base, ms = 500) {
   const lente = { ...base, lire: async (...a) => { await attendre(); return base.lire(...a); }, un: async (...a) => { await attendre(); return base.un(...a); }, etats: async (...a) => { await attendre(); return base.etats(...a); } };
   return coeur({ base: lente, aujourdhui: () => JOUR, qui: 'ecran' });
 }
+
+// Relecture C118 (F3) : agenda Outlook simulé (faux Graph de tests/faux.js, jamais le vrai) : un rendez-vous lié à une tâche
+// (rdv-tache), un qui dit la même chose qu'une tâche, un du jour, un de demain, un de la semaine. Chaque appel attend `ms`.
+export async function brancherAgenda(base, ms = 500) {
+  const F = await import('./faux.js');
+  const api = await import('../api/_coeur/api.js');
+  const vrai = globalThis.fetch;
+  const M = F.creerMonde(); F.installer(M); // faux Graph : seul le calendrier est lu
+  api.lecteurs.agenda = async () => 'x'; // Outlook « connecté » (aucune clé réelle)
+  F.ajouterRdv(M, { id: 'ev-lie', subject: 'Point chantier salle de bain', start: `${JOUR}T13:00:00.0000000`, end: `${JOUR}T14:00:00.0000000` });
+  F.ajouterRdv(M, { id: 'ev-meme', subject: 'Réunion équipe Alpha', start: `${JOUR}T13:00:00.0000000`, end: `${JOUR}T14:00:00.0000000` });
+  F.ajouterRdv(M, { id: 'ev-jour', subject: 'Dentiste', start: `${JOUR}T09:00:00.0000000`, end: `${JOUR}T09:30:00.0000000` });
+  F.ajouterRdv(M, { id: 'ev-demain', subject: 'Visite chez le notaire', start: '2026-12-11T10:00:00.0000000', end: '2026-12-11T11:00:00.0000000' });
+  F.ajouterRdv(M, { id: 'ev-semaine', subject: 'Salon de l’habitat', start: '2026-12-14T09:00:00.0000000', end: '2026-12-14T12:00:00.0000000' });
+  base.kv.set('rdv-tache:ms_ev-lie', { tache: 't1' }); // id des rendez-vous du cœur : « ms_ » + id Outlook
+  M.retard = ms;
+  return () => { globalThis.fetch = vrai; api.lecteurs.agenda = null; };
+}

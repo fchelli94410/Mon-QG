@@ -23,7 +23,7 @@ export function prelu(base, prefixes) {
   const memo = new Map(prefixes.map((p) => [p, Promise.resolve().then(() => base.etats(p))]));
   for (const p of memo.values()) p.catch(() => {}); // une panne est dite par celui qui lit (chacun son filet, comme avant)
   const b = Object.create(base);
-  b.etats = (p) => memo.get(p) || base.etats(p);
+  b.etats = (p) => (memo.has(p) ? /** @type {Promise<any>} */ (memo.get(p)).then((v) => structuredClone(v)) : base.etats(p)); // une copie pour chacun (relecture C118, F4)
   b.etatEcrire = (cle, v) => { for (const p of [...memo.keys()]) if (String(cle).startsWith(p)) memo.delete(p); return base.etatEcrire(cle, v); };
   return b;
 }
