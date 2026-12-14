@@ -1081,7 +1081,8 @@
    "couleur": "#6741D9",
    "dossiers": [
     "{LMNP}/112-Courbevoie",
-    "{COMPTA}/Courbevoie"
+    "{COMPTA}/Courbevoie",
+    "{COMPTA}/Recettes"
    ],
    "docs": [
     {
