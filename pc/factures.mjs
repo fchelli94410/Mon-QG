@@ -42,6 +42,11 @@ const TEMPS_MAX_SITE = 4 * 60 * 1000; // par site, connexion comprise
 const CONNECTER = process.argv.includes('--connecter');
 const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pages, le robot note leurs adresses
 const PASSAGE = process.argv.includes('--passage');
+// 14/12 (D-passage-frais) : passage lancé par Franck (pc/passage-sites.bat) : chaque site « mot de passe seul » est essayé dans
+// une fenêtre neuve (contexte privé de Chrome, la session gardée du profil n'est pas touchée) ; le robot se connecte donc lui-même
+// et VOIT l'identifiant et le mode (sinon une session gardée ne prouve ni l'un ni l'autre : « contrôle impossible »). Pas la nuit
+// (aucun code SMS demandé à 3 h) ; jamais pour un site à pavé (nouvel appareil = validation sur le téléphone à chaque fois).
+const FRAIS = PASSAGE && process.argv.includes('--frais');
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 
@@ -272,6 +277,9 @@ async function connecterSeul(page, s, fin) {
     if (horsDomaine(page, s)) return HORS_DOMAINE;
     await champMdp.fill(acces.motDePasse);
     acces = null;
+    // 14/12 : bannière de cookies venue après coup (RED) ou captcha sous le formulaire : refusée puis captcha = Franck, jamais un clic bloqué
+    await refuserCookies(page);
+    if (await visiblePremier(page, CAPTCHA_VISIBLE)) return { resultat: 'captcha', mode };
     if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
     let b = await bloqueApresEnvoi(page);
     if (b === 'code') {
@@ -447,17 +455,23 @@ async function passerLesSites() {
     const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
-    const page = await ctx.newPage();
+    const frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel;
+    let ctxFrais = null, page = null;
     try {
+      if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, (x) => x.abort()); } // SEC3 avant toute page
+      page = await (ctxFrais || ctx).newPage();
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
-      if (url) {
+      if (url || frais) {
         // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
         // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
-        if (!s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+        if (!frais && !s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
         else {
           r = await connecterSeul(page, s, fin);
-          if (r.resultat === 'seul' && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+          // aucune page connue (passage frais) : la connexion seule fait foi (connecterSeul a vérifié qu'on a quitté la page de connexion)
+          if (r.resultat === 'seul' && url && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+          // sans page connue : la page en cours, sans y naviguer, doit avoir quitté la connexion (ni champ mot de passe, ni texte « déconnecté »)
+          else if (r.resultat === 'seul' && !url && (s.deconnecte.test(page.url()) || (await visiblePremier(page, s.selecteurs.motDePasse)) || pageDeconnectee(await texteDe(page)))) r = { resultat: 'page', mode: `${r.mode} ; connexion pas prouvée sur la page` };
         }
       }
       b.connexion = RESULTATS[r.resultat] || r.resultat;
@@ -487,6 +501,7 @@ async function passerLesSites() {
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; log(`[${s.id}] ${b.erreur}`); }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
+    finally { if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
   }
   fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));

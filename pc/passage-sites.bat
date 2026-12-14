@@ -16,7 +16,7 @@ if not defined QG (
 )
 cd /d "%QG%"
 echo Passage en cours (Chrome travaille hors de l'ecran)...
-node pc\factures.mjs --passage
+node pc\factures.mjs --passage --frais
 echo.
 echo Fini. Le releve est dans IndexDocs\Passages sites. Tu peux fermer cette fenetre.
 pause
