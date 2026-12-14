@@ -24,7 +24,7 @@ async function deficits(at, an, lire, chiffres) {
   const ch = await (chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an });
   if (ch.absent) return { erreur: `registre LMNP ${an} introuvable (${ch.registre})` };
   const { verifierDeficitsPreremplis } = await import('./_declaration_controles.js');
-  // D137 (14/12) : même source que la 2042 C PRO produite (api/_lmnp_pieces.js › deficitsAvecOrigine) : l'année d'origine écrite
+  // D140 (14/12) : même source que la 2042 C PRO produite (api/_lmnp_pieces.js › deficitsAvecOrigine) : l'année d'origine écrite
   // dans config/lmnp.json › deficitsParOrigine n'est reprise que si son total = les déficits sans année du registre
   const { LMNP } = await import('./_config.js');
   const origine = (/** @type {any} */ (LMNP).deficitsParOrigine || {})[String(an)] || null;

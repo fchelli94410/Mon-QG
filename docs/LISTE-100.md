@@ -31,7 +31,7 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 
 ## C. Impôts personnels (3)
 20. La déclaration des biens à l'étranger (DRI) et des comptes à l'étranger (3916). — État au 08/12 au soir : en ligne ; DSEC 2025 déposée 61 650 €, hors du calcul de l'appli (20 238 à 29 017 €) : question Urssaf posée à Franck.
-21. Les déficits LMNP préremplis par les impôts, vérifiés. — État au 08/12 au soir : 2025 vérifiée le 08/12 (déclaration corrigée lue sur impots.gouv : 5GE 14 219 €, 5GF 7 718 € = Mon QG) ; 2026 en avril 2027. — **Fait le 14/12** (D137) : le contrôle des cases 5GA à 5GJ reprend l'année d'origine des déficits (14 219 € de 2019, 7 718 € de 2020) ; 2025 = déclaration corrigée, vu en production ; 2026 relu en avril 2027 (papier de l'administration, noté manquant).
+21. Les déficits LMNP préremplis par les impôts, vérifiés. — État au 08/12 au soir : 2025 vérifiée le 08/12 (déclaration corrigée lue sur impots.gouv : 5GE 14 219 €, 5GF 7 718 € = Mon QG) ; 2026 en avril 2027. — **Fait le 14/12** (D140) : le contrôle des cases 5GA à 5GJ reprend l'année d'origine des déficits (14 219 € de 2019, 7 718 € de 2020) ; 2025 = déclaration corrigée, vu en production ; 2026 relu en avril 2027 (papier de l'administration, noté manquant).
 22. Le PDF de la déclaration et de l'avis d'impôt rangé chaque année. — État au 08/12 au soir : essai sur le vrai dossier le 07/12 : 2021 à 2025 complets. — **Fait le 14/12** : vu en production, déclaration et avis trouvés pour les revenus 2021 à 2025.
 
 ## D. Sociétés FCI et Chelsy (5)
