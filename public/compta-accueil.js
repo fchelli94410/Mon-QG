@@ -262,7 +262,7 @@
     const questions = nb(b.entrees && b.entrees.questions);
     if (aJustifier && foyer && PL && PL.depenses.ailleurs != null) {
       // D127 (P5, A3) : mêmes mots et même nombre que la tuile de Papiers (débits perso jugés avec la location meublée)
-      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(aJustifier, 'dépense perso sans papier', 'dépenses perso sans papier'), 'elles se règlent avec la location meublée', ' data-ent="lmnp"'));
+      lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(aJustifier, 'dépense à justifier', 'dépenses à justifier'), 'perso sans papier · elles se règlent avec la location meublée', ' data-ent="lmnp"'));
     } else if (aJustifier) {
       lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `Justifier ${pl(aJustifier, 'ligne du relevé', 'lignes du relevé')}`, questions ? `et dire ${questions > 1 ? 'ce que sont' : 'ce qu’est'} ${pl(questions, 'entrée d’argent', 'entrées d’argent')}` : 'Débits sans papier', ' data-onglet="2"'));
     } else if (questions) {
@@ -288,6 +288,9 @@
       // D127 (P5, A8, A11) : année close déposée (avis lu) : rien « à faire » ni « à vérifier » (règle de Franck du 09/12, comme LMNP D88)
       if (p.close) return tete + `<div class="card">${ui.row(C.vert[0], C.vert[1], 'doc', 'Déclaration déposée et avis d’impôt lu', 'parcours de la déclaration · onglet Bilan comptable', ' data-onglet="4"')}</div>`;
       // D127 (P5, A1, A5) : l'état du contrôle des relevés devient une ligne d'« À faire » (plus de carte rouge dans le coup d'œil) ; « En chiffres » retiré
+      // D127 (relecture) : papiers d'impôts à relire (d.documents_impot_a_lire, même source que l'ancien bloc du Bilan) gardés visibles dans l'année en cours
+      const IL = Array.isArray(d.documents_impot_a_lire) ? d.documents_impot_a_lire : [];
+      if (IL.length) { const ans = [...new Set(IL.map((x) => Number(x && x.an)).filter((a) => a > 0))].sort((x, y) => x - y); lignes.push(ui.row(C.violet[0], C.violet[1], 'search', `Relire ${pl(IL.length, 'papier d’impôts', 'papiers d’impôts')}`, `${ans.length ? (ans.length === 1 ? `revenus ${ans[0]} · ` : `revenus ${ans[0]} à ${ans[ans.length - 1]} · `) : ''}déclarations et avis pas encore vérifiés`, ' data-action="pieces"')); }
       const ctl = b.etat ? ui.row(C.gris[0], C.gris[1], 'search', `Contrôle des relevés : ${ui.esc(b.etat)}`, 'voir dans Papiers', ' data-onglet="2"') : '';
       const af = ui.H('À faire') + (lignes.length || ctl ? `<div class="card">${lignes.join('')}${ctl}</div>` : '<div class="card pad"><div class="s">Aucune tâche trouvée dans l’état reçu : à vérifier.</div></div>');
       return tete + af + prochaines(d, p, ui) + ui.pills();

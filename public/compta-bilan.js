@@ -347,7 +347,8 @@
     const I0 = R.impot || p.impot;
     const sous = R.statut === 'lu' ? (I0 && I0.statut === 'lu' ? 'lus sur la déclaration déposée et l’avis d’impôt' : 'lus sur la déclaration déposée') : R.statut === 'estime' ? 'estimation de l’année en cours' : 'à vérifier';
     // D127 (P5, R1) : cartes du haut comme Chelsy : la même carte d'impôt que l'Accueil (D72 : un seul chemin, rien recalculé)
-    let h = p.impot && racine.ComptaVues.carteImpot ? racine.ComptaVues.carteImpot(ui, p) : '';
+    const carte = !!(p.impot && racine.ComptaVues.carteImpot);
+    let h = carte ? racine.ComptaVues.carteImpot(ui, p) : '';
     h += ui.H(`Mes revenus ${e(an)}`, sous) + '<div class="card">';
     if (tag) h += `<div class="pad"><div class="s">${tag}</div></div>`;
     // D127 (P5, R2) : libellé court ; la précision entre parenthèses (« case 1GB »…) passe en petit gris dessous
@@ -355,7 +356,7 @@
     if (R.lignes && R.lignes.length) h += R.lignes.map((x) => `<div class="mt" style="padding:8px 16px"><div class="s">${court(x.libelle)}</div><div class="amt">${x.montant < 0 ? '−' : ''}${eu(Math.abs(x.montant))}</div></div>`).join('');
     h += `<div class="mt" style="padding:10px 16px;border-top:1px solid #E5E7EB"><div class="t">Revenu imposable${R.statut === 'estime' ? ' estimé' : ''}</div><div class="amt" style="font-weight:700">${typeof R.revenuImposable === 'number' ? eu(R.revenuImposable) : '— (à vérifier)'}</div></div>`;
     const I = R.impot || p.impot;
-    if (I) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : I.statut === 'lu' ? ' (avis)' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
+    if (I && !carte) h += `<div class="mt" style="padding:10px 16px"><div class="t">Impôt sur le revenu${I.statut === 'estime' ? ' estimé' : I.statut === 'lu' ? ' (avis)' : ''}</div><div class="amt" style="font-weight:700">${typeof I.montant === 'number' ? eu(I.montant) : '— (à vérifier)'}</div></div>`;
     h += `${R.aVerifier && R.aVerifier.length ? `<div class="pad">${ui.aCompleter(R.aVerifier)}</div>` : ''}</div>`;
     if (R.precedente) {
       const P = R.precedente;

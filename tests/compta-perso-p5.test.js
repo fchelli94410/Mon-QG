@@ -69,7 +69,7 @@ test('P5-6 : Résultats perso : cartes du haut reprises de l’Accueil (même fo
   const d = base({ an: 2025, close: true, resultats: R, impot: { an: 2025, statut: 'lu', montant: 1000, source: 'Avis.pdf', ps: { statut: 'aVerifier', montant: null }, aVerifier: [] } });
   const h = V.bilan(ENT, d, ui);
   assert.match(h, /Impôt sur le revenu<\/div>/, 'carte du haut');
-  assert.match(h, /Impôt sur le revenu \(avis\)/);
+  assert.doesNotMatch(h, /Impôt sur le revenu \(avis\)/, 'relecture : impôt pas répété sous la carte du haut');
   assert.match(h, /lus sur la déclaration déposée et l’avis d’impôt/);
   assert.match(h, />Revenus de gérant</, 'libellé court');
   assert.match(h, /case 1GB/, 'précision gardée en petit');
@@ -96,4 +96,37 @@ test('P5-9 : versions montées dans compta.html (?v=)', () => {
     const m = h.match(new RegExp(`compta-${f}\\.js\\?v=(\\d+)`));
     assert.ok(m && Number(m[1]) >= v, f);
   }
+});
+
+test('P5-R1 (relecture) : Bilan perso : titres des liens vers /perso sans année devinée depuis l’année affichée', () => {
+  const c = src('compta-comptable.js');
+  assert.doesNotMatch(c, /Déclaration \$\{an \? Number\(an\)/, 'plus d’année tirée de l’année affichée');
+  assert.match(c, /Déclaration en préparation/);
+  assert.match(c, /Dernière déclaration et avis/);
+});
+
+test('P5-R2 (relecture) : papiers d’impôts à relire gardés visibles dans l’Accueil de l’année en cours', () => {
+  const { V, ui } = charger();
+  const d = { ...base({ an: 2026, close: false, impot: { an: 2026, statut: 'estime', montant: 0, source: 'estimation', aVerifier: [] } }), documents_impot_a_lire: [{ an: 2023 }, { an: 2024 }] };
+  const h = V.accueil(ENT, d, ui);
+  assert.match(h, /Relire 2 papiers d’impôts/);
+  assert.match(h, /revenus 2023 à 2024/);
+  const hc = V.accueil(ENT, { ...d, _photo: { ...d._photo, an: 2025, close: true } }, ui);
+  assert.doesNotMatch(hc, /Relire/, 'année close : rien à faire');
+});
+
+test('P5-R3 (relecture) : Papiers année close : tâches encore vraies dites en archive grise (rien caché, rien « à faire »)', () => {
+  const { V, ui } = charger();
+  const d = base({ an: 2025, close: true });
+  const h = V.papiers(ENT, d, ui);
+  assert.match(h, /Archive : 2 relevés Banque X 2025 jamais reçus/);
+  assert.match(h, /Archive : 19 papiers reçus jamais rangés/);
+  assert.doesNotMatch(h, /Ajouter|à faire/i);
+});
+
+test('P5-R4 (relecture) : Accueil : mêmes mots que la tuile de Papiers ; Résultats : impôt une seule fois quand la carte est en haut', () => {
+  const a = src('compta-accueil.js');
+  assert.match(a, /'dépense à justifier', 'dépenses à justifier'\), 'perso sans papier/);
+  const b = src('compta-bilan.js');
+  assert.match(b, /if \(I && !carte\)/);
 });

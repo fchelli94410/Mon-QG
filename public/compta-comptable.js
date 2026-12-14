@@ -375,9 +375,9 @@
     ];
     if (ent.id === 'perso') return [
       ['Feuille de contrôle et « Je signe »', 'Cases à recopier sur impots.gouv avec leur pièce', '/perso'],
-      // D127 (P5, B) : l'année écrite dans le titre (plus de « Année à clôturer / clôturée » sans année)
-      [`Déclaration ${an ? Number(an) : 'de l’année'} en préparation`, 'Revenus de l’année, pas encore déclarés', '/perso?o=encours'],
-      [`Déclaration et avis ${an ? Number(an) - 1 : 'de l’année passée'}`, 'Déclaration déposée et avis d’impôt', '/perso?o=cloture'],
+      // D127 (P5, B, relecture) : la page /perso choisit seule ses années (d.annee, d.anneeCloturee) : aucune année tirée de l'année affichée ici
+      ['Déclaration en préparation', 'Revenus de l’année en cours, pas encore déclarés', '/perso?o=encours'],
+      ['Dernière déclaration et avis', 'Déclaration déposée et avis d’impôt', '/perso?o=cloture'],
       ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb]
     ];
     return [

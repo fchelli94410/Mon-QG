@@ -457,6 +457,14 @@
       const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
       h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">${foyerClos ? 'Déclaration déposée : plus rien à déposer ni à trancher ici.' : 'Papiers remis au cabinet : plus rien à déposer ni à trancher ici.'}</div></div>`;
       if (st.length) h += ui.stat(st);
+      // D127 (relecture) : perso, année close : ce qui n'a jamais été reçu ou rangé reste dit, en archive grise (rien caché, rien « à faire »)
+      if (foyerClos) {
+        const bq = d.banque && typeof d.banque === 'object' ? d.banque : {}, an0 = anneeDe(d) || d._photo.an || '', arch = [];
+        for (const c of Array.isArray(bq.comptesManquants) ? bq.comptesManquants : []) { const n = Array.isArray(c && c.mois) ? c.mois.length : 0; if (n) arch.push(`Archive : ${n} ${n > 1 ? 'relevés' : 'relevé'} ${c.compte || 'de banque'} ${an0} jamais ${n > 1 ? 'reçus' : 'reçu'}`); }
+        const ac = typeof t.a_classer === 'number' ? t.a_classer : Array.isArray(d.a_classer) ? d.a_classer.length : 0;
+        if (ac) arch.push(`Archive : ${ac} ${ac > 1 ? 'papiers reçus jamais rangés' : 'papier reçu jamais rangé'}`);
+        if (arch.length) h += `<div class="card pad" style="margin-top:12px">${arch.map((x) => `<div class="s" style="color:#6B7280">${esc(x)}</div>`).join('')}</div>`;
+      }
       return h + plusDeDetails(ent, d, ui, L0);
     }
     // Scanner / Déposer.
