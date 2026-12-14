@@ -408,3 +408,16 @@ export function metriques({ taches = /** @type {any[]} */ ([]), relances = /** @
     erreurs_pour_100: creees ? Math.round((rates / creees) * 1000) / 10 : 0
   };
 }
+
+/** C138 (2) (utilisateur, 14/12 : « tant que la relance existe, tu laisses le mail dans à ranger… pareil avec les échéances ») :
+ *  un mail de « À ranger » reste où il est tant qu'une affaire ouverte le cite : tâche ouverte du mail (mailsTache : ids Outlook),
+ *  relance ou échéance ouverte de la même conversation ou née de ce mail. relances = null (lecture ratée) : on garde, rien n'est
+ *  rangé à l'aveugle. Les ids sont immuables (Prefer ImmutableId) : ils ne changent pas d'un dossier à l'autre. */
+/** @param {any} m @param {{ mailsTache?: Set<string>, relances?: any[] | null }} [o] */
+export function affaireOuverte(m, { mailsTache = new Set(), relances = [] } = {}) {
+  if (!m) return false;
+  if (relances === null) return true;
+  if (mailsTache.has(m.id)) return true;
+  return relances.some((r) => r && (!r.statut || r.statut === 'ouverte')
+    && ((m.conversationId && r.conversation_id === m.conversationId) || r.source_id === 'echeance:outlook:' + m.id || r.source_id === 'outlook:' + m.id));
+}
