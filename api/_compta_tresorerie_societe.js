@@ -196,6 +196,10 @@ export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan 
     ...(nc ? [`${nc} opération(s) à classer (471000)`] : []),
     ...(Array.isArray(tenue.erreurs) && tenue.erreurs.length ? ['erreur dans la tenue des comptes'] : []),
     ...(controle && controle.egal === false ? ['écart entre les relevés et leurs soldes'] : []),
+    ...(!controle ? ['contrôle des relevés impossible (solde de départ absent)'] : []),
+    // relecture 881368eb M1 : comptes pas lus ou virements lus d'un seul côté = résultat incomplet
+    ...((tenue.points || []).some((/** @type {any} */ x) => x && x.titre === 'Comptes pas encore lus') ? ['compte(s) bancaire(s) pas tous lus'] : []),
+    ...((tenue.points || []).some((/** @type {any} */ x) => x && /^Virements internes non soldés/.test(String(x.titre))) ? ['virements entre comptes lus d’un seul côté (580000)'] : []),
     ...(nonRepris.length ? [`écritures de fin ${an - 1} pas toutes reprises`] : [])];
   const statut = raisons.length ? 'à vérifier' : 'provisoire';
   return { an, lu: false, provisoire: true, statut, raisons, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier };

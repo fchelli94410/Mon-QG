@@ -325,7 +325,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
         const suppose = 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.';
         // MOYEN 4 (relecture F1+F4) : hors du FEC (comme les estimations du résultat affiché) : un seul résultat, écran et liasse
         supposees.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', creditLib: PCG['767'], journal: 'OD', piece: `Relevés ${num} ${an} (à vérifier)`, suppose });
-        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} € non passée (à vérifier)`, detail: `${suppose} Écriture non passée dans les comptes ${an} tant que le relevé de titres ne la confirme pas.` });
+        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} € non passée (à vérifier)`, detail: `${suppose} Écriture non passée dans les comptes ${an} tant que le relevé de titres ne la confirme pas : en attendant, ${num} reste créditeur de ${pv} € et la liasse le porte en autres dettes (case 175).` });
       }
     }
     const derniere = comptesLus.map((c) => c.jusquau).sort()[0];

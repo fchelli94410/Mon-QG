@@ -132,7 +132,7 @@ test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail
   assert.match(h, /cf-duo/); assert.match(h, /Trésorerie nette/); assert.match(h, /Résultat comptable/);
   // MOYEN 3 (relecture F1+F4) : plus-value supposée non passée = « provisoire, à vérifier », raison en puce courte sous le chiffre
   assert.match(h, /provisoire, à vérifier/); assert.match(h, /cf-raisons"[^]*plus-value sur titres supposée, non comptée/);
-  const hp = V.bilan(ENT, { _photo: { ...(await photoSoc()), resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: { ...(await T()), supposees: [] }, controle: { egal: true } }) } }, ui);
+  const hp = V.bilan(ENT, { _photo: { ...(await photoSoc()), resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: { ...(await T()), supposees: [], points: [] }, controle: { egal: true } }) } }, ui);
   assert.match(hp, />provisoire</, 'coupure 2025 reprise, rien de supposé : « provisoire » seul (D111)'); assert.doesNotMatch(hp, /cf-raisons/);
   assert.match(h, /dont reprise des écritures de fin 2025/); assert.match(h, /fin 2025 reprise au 1er janvier/);
   assert.match(h, /2025 comprend les écritures de clôture du cabinet/, 'FAIBLE 6 : comparaison honnête');
