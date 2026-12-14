@@ -275,3 +275,9 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 .pap-a.pap-a0{color:#4B5563;font-weight:400}
 /* D108 (L7) : ligne de la comparaison avec le cabinet qui demande un geste : phrase puis son bouton sur la même ligne */
 .bc-geste{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.bc-geste .s{flex:1;min-width:180px;color:#9A6212}a.pill.bc-bt{text-decoration:none;color:inherit}
+/* D109 (M5) : plan d'amortissement replié : le résumé garde la forme d'un titre de bloc (titre + sous-titre), avec le « ▶ » bleu commun */
+.bc-plan>summary.h{display:flex;justify-content:flex-start;align-items:baseline;gap:8px;margin:18px 2px 8px}
+/* D109 (M6) : « Fichiers pour le cabinet » à la fin du bloc « Documents de l'année » */
+.bc-fichiers>summary{padding:10px 0}
+/* D109 (M8) : « Voir les N autres » des papiers peut-être en double : même bouton que « Voir la liste » */
+.pap-autres>summary>.pill{display:inline-flex;color:#1A1C21}

@@ -200,6 +200,7 @@
   const REF_DATE = /^\d{4}-\d{2}(-\d{2})?$/, REF_MONTANT = /^-?[\d.]+,\d{1,2}$/;
   const estRef = (w) => w.length >= 6 && (w.match(/\d/g) || []).length >= 5 && !REF_DATE.test(w) && !REF_MONTANT.test(w);
   const sansRef = (t) => String(t || '').split(' · ').map((b) => (b.split(/\s+/).some(estRef) ? b.split(/\s+/).filter((w) => w && !estRef(w)).join(' ').replace(/^[-–_,;:]+\s*|\s*[-–_,;:]+$/g, '') : b)).filter(Boolean).join(' · ');
+  // Relecture D109 : le montant écrit dans le nom du fichier reste dans le titre (un écart HT/TTC entre les 2 papiers aide à répondre)
   const AUTRES_DOUBLONS = 5; // D106 (P6) : 5 paires visibles, les autres derrière « Voir les N autres »
 
   function vueDoublons(L, ent, d, ui) {
@@ -230,7 +231,7 @@
       paires.push(h);
     }
     const reste = paires.length - AUTRES_DOUBLONS;
-    let h = paires.slice(0, AUTRES_DOUBLONS).join('') + (reste > 0 ? `<details class="pap-autres"><summary>Voir ${reste > 1 ? `les ${reste} autres` : 'l’autre'}</summary>${paires.slice(AUTRES_DOUBLONS).join('')}</details>` : '');
+    let h = paires.slice(0, AUTRES_DOUBLONS).join('') + (reste > 0 ? `<details class="pap-autres"><summary><span class="pill pap-voir">Voir ${reste > 1 ? `les ${reste} autres` : 'l’autre'}</span></summary>${paires.slice(AUTRES_DOUBLONS).join('')}</details>` : '');
     if (L.doublons.n === 0) h += '<div class="mt"><div class="s">Aucun papier en double.</div></div>';
     if (L.doublons.n == null) h += '<div class="mt"><div class="s">Papiers en double : état non reçu, à vérifier.</div></div>';
     return h;
