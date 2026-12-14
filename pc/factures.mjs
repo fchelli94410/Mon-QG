@@ -240,20 +240,23 @@ async function connecterClavier(page, s, fin, acces) {
 // Code par SMS lu sur le PC (pc/sms-pc.mjs) : choisir « SMS » si le site propose plusieurs moyens, attendre la notification
 // de Lien avec Windows qui nomme le site (au plus 2 min), taper le code, cliquer « continuer ». Le code n'est jamais journalisé.
 const CHOIX_SMS = 'button, a, [role=button], [role=radio], label';
-async function codeParSmsPc(page, s, fin) {
-  const depuis = Date.now();
+async function codeParSmsPc(page, s, fin, depuis) {
   let champ = await visiblePremier(page, CHAMP_CODE);
   if (!champ) {
+    if (horsDomaine(page, s)) return HORS_DOMAINE;
+    if (Date.now() > fin) return TEMPS;
+    let choisi = false;
     const l = page.locator(CHOIX_SMS).filter({ hasText: /\bsms\b|text message|texto/i });
     for (let i = 0, n = Math.min(await l.count(), 5); i < n; i++) {
       const t = await l.nth(i).innerText().catch(() => '');
       if (!boutonPermis(t, s.banque) || !(await l.nth(i).isVisible().catch(() => false))) continue;
-      await l.nth(i).click({ timeout: 10000 }).catch(() => {});
+      choisi = await l.nth(i).click({ timeout: 10000 }).then(() => true).catch(() => false);
       await attendre(page);
       break;
     }
     champ = await visiblePremier(page, CHAMP_CODE);
-    if (!champ && await cliquerConnexion(page, s, s.selecteurs.bouton)) champ = await page.locator(CHAMP_CODE).first().waitFor({ timeout: 15000 }).then(() => visiblePremier(page, CHAMP_CODE)).catch(() => null);
+    // bouton principal seulement après le choix « SMS » (sinon le site pourrait choisir un autre moyen)
+    if (!champ && choisi && await cliquerConnexion(page, s, s.selecteurs.bouton)) champ = await page.locator(CHAMP_CODE).first().waitFor({ timeout: 15000 }).then(() => visiblePremier(page, CHAMP_CODE)).catch(() => null);
   }
   if (!champ) return { resultat: 'code', mode: 'code SMS demandé, champ du code introuvable' };
   const attente = Math.max(0, Math.min(120000, fin - Date.now()));
@@ -261,7 +264,7 @@ async function codeParSmsPc(page, s, fin) {
   if (!codeSms) return { resultat: 'code', mode: 'code SMS pas reçu sur le PC en 2 min (téléphone relié par Lien avec Windows ?)' };
   if (horsDomaine(page, s)) return HORS_DOMAINE;
   await champ.fill(codeSms);
-  await cliquerConnexion(page, s, s.selecteurs.bouton);
+  if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'code SMS lu, bouton de validation introuvable ou interdit' };
   await attendre(page);
   return { resultat: null, mode: 'code SMS lu sur le PC (Lien avec Windows)' };
 }
@@ -302,6 +305,7 @@ async function connecterSeul(page, s, fin) {
     if (horsDomaine(page, s)) return HORS_DOMAINE;
     await champMdp.fill(acces.motDePasse);
     acces = null;
+    const envoi = Date.now(); // un SMS éventuel part dès cet envoi
     if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
     let b = await bloqueApresEnvoi(page);
     if (b === 'code') {
@@ -311,7 +315,7 @@ async function connecterSeul(page, s, fin) {
       const secret = champCode && !codeParSms(texte) ? lireCoffre(s.id, true) : null;
       if (!secret && s.sms) {
         // 14/12 (décision de Franck) : SMS lu par le PC lui-même dans les notifications de Lien avec Windows
-        const r = await codeParSmsPc(page, s, fin);
+        const r = await codeParSmsPc(page, s, fin, envoi);
         if (r.resultat) return { resultat: r.resultat, mode: `${mode} + ${r.mode}` };
         mode += ` + ${r.mode}`;
         b = await bloqueApresEnvoi(page);

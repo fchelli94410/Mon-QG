@@ -24,6 +24,10 @@ test('code trouvé seulement si le SMS nomme le site', () => {
   assert.equal(codeDans('Airbnb : votre code est 482913', BK), null);
   assert.equal(codeDans('Booking : RDV 1230, chambre 4521', BK), null, 'plusieurs nombres sans « code » : on ne devine pas');
   assert.equal(codeDans('Booking.com PIN 7781', BK), '7781');
+  assert.equal(codeDans('38015\nVotre code de sécurité Airbnb est 482913', /\bairbnb\b/i), '482913', 'expéditeur numéro court ignoré');
+  const red = new RegExp(JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url))).sites.find((x) => x.id === 'redsfr').sms, 'i');
+  assert.equal(codeDans('Banque\nYour verification code is 123456. Required for Credit login', red), null, '« red » dans « credit » ne compte pas');
+  assert.equal(codeDans('SFR\nRED by SFR : votre code est 551177', red), '551177');
 });
 
 test('le code le plus récent arrivé après la demande, seulement de Lien avec Windows', () => {

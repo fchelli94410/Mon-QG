@@ -30,9 +30,14 @@ export function texteNotification(payload) {
 export function codeDans(texte, motifSite) {
   const t = String(texte || '');
   if (!motifSite || !motifSite.test(t)) return null;
-  const pres = t.match(/(?:code|pin|otp)[^0-9]{0,40}?\b(\d{4,8})\b|\b(\d{4,8})\b[^0-9]{0,40}?(?:code|pin|otp)/i);
-  if (pres) return pres[1] || pres[2];
-  const tous = [...t.matchAll(/\b\d{4,8}\b/g)].map((m) => m[0]);
+  // la 1re ligne d'une notification est l'expéditeur (souvent un numéro court) : le code se cherche dans le corps seulement
+  const lignes = t.split('\n');
+  const corps = lignes.length > 1 ? lignes.slice(1).join('\n') : t;
+  const apres = corps.match(/(?:code|pin|otp)[^0-9]{0,40}?\b(\d{4,8})\b/i);
+  if (apres) return apres[1];
+  const avant = corps.match(/\b(\d{4,8})\b[^0-9]{0,40}?(?:code|pin|otp)/i);
+  if (avant) return avant[1];
+  const tous = [...corps.matchAll(/\b\d{4,8}\b/g)].map((m) => m[0]);
   return tous.length === 1 ? tous[0] : null;
 }
 
@@ -65,7 +70,7 @@ export async function lireNotifications(fichier = FICHIER_NOTIFICATIONS()) {
 // Le robot attend le SMS du site : il relit les notifications toutes les 3 s, au plus « attente » ms. Renvoie le code ou null.
 export async function attendreCodeSms(motifSite, { depuis = Date.now(), attente = 120000, lire = lireNotifications, pause = 3000 } = {}) {
   for (const fin = Date.now() + attente; ;) {
-    const c = codeRecent(await lire(), motifSite, depuis - 5000); // 5 s de marge : horloges du téléphone et du PC
+    const c = codeRecent(await lire(), motifSite, depuis - 5000); // 5 s de marge ; l'heure d'arrivée est notée par Windows
     if (c) return c;
     if (Date.now() + pause > fin) return null;
     await new Promise((r) => setTimeout(r, pause));
