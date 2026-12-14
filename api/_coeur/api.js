@@ -46,6 +46,7 @@ export function synchroSiBesoin(c, { attendre = (p) => p } = {}) {
 
 // F4 (2e relecture RET3) : l'erreur nomme la source vraiment lue (cœur en lecture du cœur, Notion sinon)
 const source = () => (lectureCoeurSync() ? 'Cœur' : 'Notion');
+const SANS_DOMINOS = { dominos: false }; // C121 : copie Notion sans domino (fusion, attente devenue tâche)
 const MAX_QUESTIONS = 1; // 03/12 (Franck) : UNE seule question à la fois sur l'accueil (remplace Q5 « 3 au plus »)
 
 // Lecture des projets et idées (Notion). Remplaçables dans les tests.
@@ -488,7 +489,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (res && res.relance && res.relance_action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); }).catch(() => {});
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
       // REL9 : Oui à un doute = le même « reçu » (copie Notion) ; REL6 : Non à un doute sur une relance due = son brouillon, et lui seul
-      if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, ['abandon', 'tache'].includes(res.relance.ferme_raison) ? 'abandon' : 'reponse')); // C119 (F4) : devenue tâche = « clos »
+      if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, ['abandon', 'tache'].includes(res.relance.ferme_raison) ? 'abandon' : 'reponse', res.relance.ferme_raison === 'tache' ? SANS_DOMINOS : {})); // C119 (F4) : devenue tâche = « clos » ; C121 : sans domino (la tâche neuve reste)
       if (res && res.brouillon_relance) return { ok: true, message: (await (await import('./relancesDues.js')).brouillonApresNon(c, res.brouillon_relance, { aujourdhui: auj }).catch((e) => ({ message: `Noté. Relance pas préparée (${e.message})` }))).message || message };
       return { ok: true, message };
     }
@@ -539,8 +540,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     }
     case 'reunir': {
       const { garde, retiree } = await c.reunirTaches(a.avec, a.id);
-      await copierTache(retiree, 'supprimee');
-      if (garde.notion_id && garde.date) await copierTache(garde, 'deplacee');
+      await copierTache(retiree, 'supprimee', SANS_DOMINOS); // C121 : une fusion ne fait aucun domino, ni dans le cœur ni dans Notion
+      if (garde.notion_id && garde.date) await copierTache(garde, 'deplacee', SANS_DOMINOS);
       return { ok: true, message: `Réunies en une seule : ${garde.titre}` };
     }
     case 'objectif': {

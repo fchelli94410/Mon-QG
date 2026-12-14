@@ -25,7 +25,8 @@ export async function creerIdee(t) {
   return t && t.titre ? creerFiche('Idée', { titre: t.titre, detail: t.detail || null }) : null;
 }
 
-export async function copierTache(t, quoi) {
+// C121 : { dominos: false } = la copie ne refait pas les dominos dans Notion (fusion, « Changer », geste de robot)
+export async function copierTache(t, quoi, { dominos = true } = {}) {
   if (sansNotion()) return null;
   // nouvelle tâche du nouvel écran ou de l'oral : créée aussi dans Notion (l'ancienne appli la voit)
   if (t && quoi === 'creee' && !t.notion_id) return creerFiche('Tâche', t);
@@ -38,10 +39,10 @@ export async function copierTache(t, quoi) {
     : quoi === 'renommee' ? { title: t.titre } // ECR43 : le titre écrit dans la fiche (par _cascade.modifierItem)
     : null;
   if (!corps) return null;
-  return prudent(() => modifierItem(t.notion_id, corps));
+  return prudent(() => modifierItem(t.notion_id, corps, { dominos }));
 }
 
-export async function copierRelance(r, quoi) {
+export async function copierRelance(r, quoi, { dominos = true } = {}) {
   if (!r || sansNotion()) return null;
   if (quoi === 'creee') {
     if (r.notion_id) return null;
@@ -52,7 +53,7 @@ export async function copierRelance(r, quoi) {
   const { changerRelance } = await import('../_cascade.js');
   const action = quoi === 'reponse' ? 'repondu' : quoi === 'abandon' ? 'clos' : quoi === 'relancee' ? 'relance' : quoi === 'reportee' ? 'date' : null;
   if (!action) return null;
-  return prudent(() => changerRelance(r.notion_id, action, { prochaine: r.prochaine }));
+  return prudent(() => changerRelance(r.notion_id, action, { prochaine: r.prochaine, dominos }));
 }
 
 // Commentaire : ajouté en paragraphe daté dans la fiche Notion de la tâche, ou dans les notes de la relance.

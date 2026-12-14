@@ -87,9 +87,9 @@ export async function sortirTachesRobots(k) {
   for (const t of vieilles) {
     await noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: t.date, source_id: t.source_id, par: 'liste' });
     try {
-      const r = await k.terminerTache(t.id);
+      const r = await k.terminerTache(t.id, { dominos: false }); // C121 : geste de robot = aucun domino
       const copier = k.copier || (await import('./miroir.js')).copierTache;
-      await copier(r && r.tache, 'faite').catch(() => {});
+      await copier(r && r.tache, 'faite', { dominos: false }).catch(() => {});
     } catch (e) { console.warn('journal technique', /** @type {any} */ (e).message); }
   }
   return vieilles.length;

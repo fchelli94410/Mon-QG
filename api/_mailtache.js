@@ -226,8 +226,8 @@ export async function cocherTachesRepondues(at, { max = 15 } = {}) {
     const faites = [];
     for (const t of lot) {
       if (!(await verifierMail(at, t.source_id.slice(8)).catch(() => false))) continue;
-      await QG.k().terminerTache(t.id);
-      if (t.notion_id && !sansNotion()) { const { modifierItem } = await import('./_cascade.js'); await modifierItem(t.notion_id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('copie Notion tâche mail', e.message)); }
+      await QG.k().terminerTache(t.id, { dominos: false }); // C121 : geste de robot = aucun domino (cœur et Notion)
+      if (t.notion_id && !sansNotion()) { const { modifierItem } = await import('./_cascade.js'); await modifierItem(t.notion_id, { archived: true, faitLe: dayParis(new Date()) }, { dominos: false }).catch((e) => console.warn('copie Notion tâche mail', e.message)); }
       faites.push(t.titre);
     }
     return faites;

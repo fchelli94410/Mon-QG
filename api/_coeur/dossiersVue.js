@@ -22,7 +22,7 @@ const nomSeul = (c) => String(c || '').replace(/<[^>]*>/g, '').replace(/\s*[(;�
 
 // Une tâche effacée et une attente abandonnée ne sont plus des étapes (ni faites ni prévues).
 const tacheCompte = (t) => t.statut === 'ouverte' || t.statut === 'faite';
-const attenteCompte = (r) => r.statut === 'ouverte' || (r.statut === 'fermee' && r.ferme_raison !== 'abandon');
+const attenteCompte = (r) => r.statut === 'ouverte' || (r.statut === 'fermee' && !['abandon', 'tache_liee'].includes(r.ferme_raison)); // C121 : close avec sa tâche = la tâche compte
 
 /** Étapes d'un dossier : { faites, total, taches (ouvertes), attentes (ouvertes), derniere (jour de la dernière étape finie) }. */
 export function etapesDossier(id, taches = [], relances = []) {

@@ -132,7 +132,7 @@ export async function vueDossier(c, id, auj) {
 /**
  * « Dossier fini » (M3, D7) : l'état dossier-fini, les attentes ouvertes du dossier fermées (copie Notion par _cascade,
  * jamais un PATCH direct), les tâches encore ouvertes renvoyées pour être montrées. @param {any} c @param {string} id
- * @param {{ copier?: ((r: any, quoi: string) => Promise<any>) | null }} [o]
+ * @param {{ copier?: ((r: any, quoi: string, o?: { dominos?: boolean }) => Promise<any>) | null }} [o]
  */
 export async function finir(c, id, { copier = null } = {}) {
   const lu = await lireFiches(c.base, { avecFinis: true });
@@ -146,9 +146,9 @@ export async function finir(c, id, { copier = null } = {}) {
   const r = await c.finirDossier(f.id, f.titre);
   // id écrit autrement (sans tirets) : finirDossier compare l'id tel quel, les autres attentes du dossier sont fermées ici
   const restent = (await c.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => cleDossier(x.dossier_id) === k);
-  for (const x of restent) await c.fermerRelance(x.id, 'dossier_fini');
+  for (const x of restent) await c.fermerRelance(x.id, 'dossier_fini', null, { dominos: false }); // C121 : D4 inchangé
   const copie = copier || (await import('./miroir.js')).copierRelance;
-  for (const x of ouvertes) await copie(x, 'abandon').catch((e) => { console.warn('dossier fini : copie Notion de l’attente ratée', x.id, e && e.message); return null; }); // « Clos » par _cascade.changerRelance
+  for (const x of ouvertes) await copie(x, 'abandon', { dominos: false }).catch((e) => { console.warn('dossier fini : copie Notion de l’attente ratée', x.id, e && e.message); return null; }); // « Clos » par _cascade.changerRelance
   const taches = await ouvertesDe();
   const n = ouvertes.length;
   return { ok: true, message: `Dossier fini${n ? ` : ${n} attente${n > 1 ? 's' : ''} fermée${n > 1 ? 's' : ''}` : ''}`, fini: r && r.action === 'fini', attentes_fermees: n, taches_ouvertes: taches };

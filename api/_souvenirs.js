@@ -626,11 +626,11 @@ export async function idFixe(at, id) {
     const { modifierItem } = await import('./_cascade.js');
     for (const x of sures) {
       if (x.t.coeur_id) { // 04/12 : cochée dans le cœur d'abord, la copie Notion suit (s'il y en a une)
-        await (await import('./_coeur/claude.js')).k().terminerTache(x.t.coeur_id);
-        if (x.t.notion_id) await modifierItem(x.t.notion_id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('copie Notion tâche', e.message));
+        await (await import('./_coeur/claude.js')).k().terminerTache(x.t.coeur_id, { dominos: false }); // C121 : geste de robot = aucun domino
+        if (x.t.notion_id) await modifierItem(x.t.notion_id, { archived: true, faitLe: dayParis(new Date()) }, { dominos: false }).catch((e) => console.warn('copie Notion tâche', e.message));
       } else {
-        await modifierItem(x.t.id, { archived: true, faitLe: dayParis(new Date()) });
-        await (await import('./_coeur/pont.js')).tacheModifiee(x.t.id, { fait: true }).catch(() => null); // le cœur aussi, tout de suite
+        await modifierItem(x.t.id, { archived: true, faitLe: dayParis(new Date()) }, { dominos: false });
+        await (await import('./_coeur/pont.js')).tacheModifiee(x.t.id, { fait: true, dominos: false }).catch(() => null); // le cœur aussi, tout de suite
       }
       out.taches_cochees.push({ titre: x.t.titre, score: x.score, pourquoi: x.pourquoi });
     }

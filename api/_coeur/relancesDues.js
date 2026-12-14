@@ -127,7 +127,7 @@ export async function repondreAdresse(k, action, choix) {
   }
   if (/^(Oui|Je m.en occupe)$/i.test(String(choix || '').trim())) {
     const t = await k.creerTache({ titre: `Relancer : ${action.objet || 'attente'}`.slice(0, 120), date: k.aujourdhui(), source: 'decision', source_id: `adresse:${action.relance}:${action.prochaine || ''}`, forcer: true });
-    return { ...(await k.fermerRelance(action.relance, 'tache')), tache: t && t.tache };
+    return { ...(await k.fermerRelance(action.relance, 'tache', null, { dominos: false })), tache: t && t.tache }; // C121 : la tâche « Relancer » qui la remplace n'est pas rangée
   }
   const res = await k.reporterRelance(action.relance, ajouterJours(k.aujourdhui(), 7));
   await (await import('./miroir.js')).copierRelance(res && res.relance, 'reportee').catch(() => null); // F4 : la date reportée recopiée

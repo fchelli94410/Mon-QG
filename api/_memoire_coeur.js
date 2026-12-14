@@ -23,7 +23,7 @@ export function ligneTache(t) {
 }
 /** Pure : une attente du cœur → ligne de la mémoire. @param {any} r @param {Map<string, string>} [noms] id du dossier → son nom */
 export function ligneRelance(r, noms = new Map()) {
-  const statut = r.statut === 'ouverte' ? ((r.nb_relances || 0) > 0 ? 'Relancé' : 'En attente') : r.ferme_raison === 'abandon' ? 'Clos' : 'Répondu';
+  const statut = r.statut === 'ouverte' ? ((r.nb_relances || 0) > 0 ? 'Relancé' : 'En attente') : ['abandon', 'tache_liee'].includes(r.ferme_raison) ? 'Clos' : 'Répondu'; // C121 : close avec sa tâche = « Clos » (comme dans Notion)
   const meta = /** @type {any} */ ({ coeur_id: r.id, ...(r.notion_id ? { notion_id: r.notion_id } : {}), statut, prochaine: r.prochaine || null, projet: (r.dossier_id && noms.get(r.dossier_id)) || null,
     modifie: r.maj || r.cree_le || null, ...(r.statut !== 'ouverte' ? { clos: true } : {}) });
   const texte = ['Statut : ' + statut, r.envoye_le ? 'Envoyé le : ' + r.envoye_le : '', r.prochaine ? 'Prochaine relance : ' + r.prochaine : '', r.contact ? 'Contact : ' + r.contact : ''].filter(Boolean).join('\n');

@@ -85,6 +85,7 @@ export async function annulerFaitSeul(base, id, { changer, par = 'ecran' } = {})
   if (a.rc_id) {
     const rc = await base.un('qg_relances', 'id', a.rc_id);
     if (rc) await base.modifier('qg_relances', rc.id, { statut: 'ouverte', ferme_raison: null, ferme_par: null, ferme_le: null, ...(Array.isArray(a.elements) ? { elements: a.elements } : {}) }, rc.version);
+    if (rc && rc.statut !== 'ouverte') await (await import('./dominosCoeur.js')).attenteRouverte(base, rc.id); // C121 (D7) : tâches rangées avec elle remises (cœur)
   }
   // 3. la preuve refusée est gardée : le passage suivant ne la reprend plus (relecture du 07/12, GRAVE 1)
   const deja2 = (await base.etats(REFUS + h.element_id))[''] || [];
