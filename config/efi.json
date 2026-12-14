@@ -2082,6 +2082,7 @@
    {
     "formulaire": "2042",
     "case": "8UU",
+    "coche": true,
     "clair": "Comptes à l’étranger (report du 3916)",
     "valeur": "cases.8UU",
     "source": "declaration"
@@ -2089,6 +2090,7 @@
    {
     "formulaire": "DRI",
     "case": "DSAE",
+    "coche": true,
     "clair": "DRI : case DSAE (activité déclarée)",
     "valeur": "cases.DSAE",
     "source": "declaration"

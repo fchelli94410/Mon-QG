@@ -37,13 +37,13 @@ async function deficits(at, an, lire, chiffres) {
 }
 
 /** FC3 : cases lues dans le PDF de la déclaration des revenus de l'année (perso), rangé dans OneDrive (P9). */
-async function casesDuPdf(at, an, codes) {
+async function casesDuPdf(at, an, codes, coches = []) {
   const ar = await import('./_declaration_archives.js');
   const trouve = ar.archivesAnnee(await ar.fichiersImpots(at), an, { aujourdhui: '9999-12-31' }).declarations.find((p) => !/foncier/i.test(p));
   if (!trouve) throw Object.assign(new Error(`PDF de la déclaration des revenus ${an} introuvable`), { status: 404 });
   const i = trouve.lastIndexOf('/');
   const texte = await (await import('./_compta.js')).texteDe(at, { dossier: trouve.slice(0, i), nom: trouve.slice(i + 1) });
-  return { pdf: trouve, ...(await import('./_declaration_controles.js')).casesDuTexte(texte, codes) };
+  return { pdf: trouve, ...(await import('./_declaration_controles.js')).casesDuTexte(texte, codes, coches) };
 }
 /** Cases cherchées dans le PDF : celles de la feuille, plus les 10 cases de déficits et les cases surveillées par P7. */
 export async function codesPdf(feuille) {
@@ -114,7 +114,8 @@ export async function traiter(op, req, res, deps = {}) {
           if (decl !== 'perso') return send(res, 400, { error: 'lecture du PDF : déclaration perso seulement' });
           const at = await jeton();
           if (!at) return send(res, 503, { error: 'onedrive' });
-          const lu = await casesDuPdf(at, an, await codesPdf(feuille));
+          const coches = (await import('./_config.js')).EFI.perso.lignes.filter((/** @type {any} */ x) => x.coche === true).map((/** @type {any} */ x) => x.case); // D145 : cases à cocher (« : X »)
+          const lu = await casesDuPdf(at, an, await codesPdf(feuille), coches);
           ajout = { pdf: lu.pdf, cases: lu.cases, nonTrouvees: lu.nonTrouvees };
         }
         const avantS = gardee ? (saisie.depuisPdf ? gardee.pdf : gardee.manuel) : null;

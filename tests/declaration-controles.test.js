@@ -208,3 +208,14 @@ test('n° 5 : cases 5GA à 5GJ lues dans la règle casesDeficitsLMNP ; règle fa
   assert.match(v26.nom, /5GA à 5GJ/);
   assert.ok(!reglesAVerifier(FISCALITE, 2025, '2026-12-08').some((x) => x.regle === 'casesDeficitsLMNP'), 'confirmée pour 2025');
 });
+
+test('D145 (point 28) : case à cocher du récapitulatif (« : X ») = 1, seulement pour une case marquée « coche » dans config/efi.json', async () => {
+  const t = '8UU Case à cocher : compte bancaire à l\'étranger  : X\nDSAE Vous êtes affilié - Déclarant 1 : X\n5GA Déficit de 2019 : X\n';
+  const r = casesDuTexte(t, ['8UU', 'DSAE', '5GA'], ['8UU', 'DSAE']);
+  assert.deepEqual(r.cases, { '8UU': 1, DSAE: 1 });
+  assert.deepEqual(r.nonTrouvees, ['5GA'], 'un « X » sur une case de montant reste non trouvé');
+  assert.deepEqual(casesDuTexte(t, ['8UU']).nonTrouvees, ['8UU'], 'sans la liste des cases à cocher : non trouvée');
+  for (const l of ['8UU Libellé : 2 : X', '8UU Libellé : XX', '8UU Libellé : x', '8UU Libellé : X autre texte']) assert.deepEqual(casesDuTexte(l, ['8UU'], ['8UU']).nonTrouvees, ['8UU'], l);
+  const { EFI } = await import('../api/_config.js');
+  assert.deepEqual(EFI.perso.lignes.filter((x) => x.coche === true).map((x) => x.case).sort(), ['8UU', 'DSAE']);
+});
