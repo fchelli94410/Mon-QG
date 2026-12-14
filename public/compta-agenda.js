@@ -165,7 +165,7 @@
   // Lignes datées : seulement les dates « limite » données par d (papiers attendus, papiers d'entrées d'argent) et le calendrier fiscal.
   function datees(d, ui) {
     const L = [], QF = reglesQui(d);
-    for (const m of tab(d.manquants)) if (m && m.limite) {
+    for (const m of tab(d.manquants)) if (m && m.limite && !tab(m.debits).length) { // D167 : justificatifs du mois = « Justifier N lignes » (jamais deux fois)
       const r = QF ? reglePapier(QF, m.collecte) : null;
       L.push({ cle: 'papier', ic: 'doc', date: String(m.limite), t: ui.esc(m.nomEcran || m.document || 'papier à vérifier') + (m.libelle ? ` · ${ui.esc(m.libelle)}` : ''), sous: m.ou ? `où : ${ui.esc(m.ou)}` : '', regles: QF ? [r] : [], qui: QF ? quiTexte(ui, QF, r) : '', etapes: ETAPES.papiers });
     }
