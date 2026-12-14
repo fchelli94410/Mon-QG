@@ -2,6 +2,7 @@
 // (api/_cascade.js et public/dominos.js) s'appliquent dans Notion ; la synchro Notion → cœur (toutes les 10 min, api/_coeur/api.js)
 // continue comme avant RET3 et les ramène dans le cœur. Elle ne s'arrête qu'en temps 2 (copie coupée), quand le cœur appliquera
 // lui-même les dominos.
+// C121 : le cœur applique lui-même ces dominos (api/_coeur/dominosCoeur.js) ; la synchro reste en filet et ne ramène plus rien.
 // Cas prouvés : « Reçu » sur une attente range la tâche « relancer X » liée ; une tâche « relancer Y » cochée ferme l'attente liée,
 // dans Notion ET dans le cœur après la synchro. Faux Notion (tests/faux.js) et base en mémoire : aucune vraie donnée, aucun réseau.
 import { test, after } from 'node:test';
@@ -48,15 +49,15 @@ test('RET3 temps 1 : Notion et cœur d’accord après les dominos (Reçu range 
   // dans Notion, les dominos ont joué
   assert.equal(page(M, tA).properties['Archivé'].checkbox, true, 'Notion : tâche A rangée par le domino de Reçu');
   assert.equal(page(M, rB).properties.Statut.select.name, 'Clos', 'Notion : attente B fermée par le domino de la tâche cochée');
-  // avant la synchro, le cœur ne le sait pas encore (c'est le défaut prouvé par la relecture)
-  assert.equal((await base.un('qg_taches', 'id', ta.id)).statut, 'ouverte');
-  assert.equal((await base.un('qg_relances', 'id', rb.id)).statut, 'ouverte');
+  // C121 : le cœur applique lui-même les dominos, tout de suite (avant C121 il attendait la synchro : défaut de la relecture)
+  assert.equal((await base.un('qg_taches', 'id', ta.id)).statut, 'supprimee', 'cœur : tâche A rangée sans attendre la synchro');
+  assert.equal((await base.un('qg_relances', 'id', rb.id)).ferme_raison, 'tache_liee', 'cœur : attente B close sans attendre la synchro');
 
-  // synchro Notion → cœur de l'accueil (toutes les 10 min) : en temps 1, elle tourne comme avant RET3
+  // synchro Notion → cœur de l'accueil (toutes les 10 min) : en temps 1, elle tourne encore (filet) et n'a plus rien à ramener
   let p = null;
   assert.equal(synchroSiBesoin(k, { attendre: (x) => { p = x; } }), 'lancee');
   const bilan = await p;
-  assert.ok(bilan && bilan.fermees >= 2, 'synchro faite : ' + JSON.stringify(bilan));
+  assert.ok(bilan && bilan.fermees === 0, 'synchro faite, rien à ramener (C121) : ' + JSON.stringify(bilan));
   assert.notEqual((await base.un('qg_taches', 'id', ta.id)).statut, 'ouverte', 'cœur : tâche A rangée aussi');
   assert.equal((await base.un('qg_relances', 'id', ra.id)).statut, 'fermee', 'cœur : attente A fermée (Reçu)');
   assert.equal((await base.un('qg_taches', 'id', tb.id)).statut, 'faite', 'cœur : tâche B cochée');

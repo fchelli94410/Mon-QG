@@ -116,15 +116,16 @@ export async function lierNotion(table, id, notionId) {
 // Modification par Claude : fait, effacer, date (null = « Un jour »), titre, détail.
 /**
  * @param {any} t
- * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string, detail?: string | null, noublie?: string }} [modifs]
+ * @param {{ fait?: boolean, effacer?: boolean, date?: string | null, titre?: string, detail?: string | null, noublie?: string, dominos?: boolean }} [modifs] dominos false = sans domino (C121 : « Changer » tâche → attente)
  */
-export async function modifierTache(t, { fait, effacer, date, titre, detail, noublie } = {}) {
+export async function modifierTache(t, { fait, effacer, date, titre, detail, noublie, dominos = true } = {}) {
   const c = k();
   if (typeof noublie === 'string') await (await import('./noublie.js')).noterNoublie(c.base, t.id, noublie); // ECR7 (vide = effacé)
-  if (effacer === true) return (await c.supprimerTache(t.id)).tache;
-  if (fait === true) return (await c.terminerTache(t.id)).tache;
-  if (fait === false && t.statut !== 'ouverte') await c.rouvrirTache(t.id);
-  if (date !== undefined) await c.deplacerTache(t.id, jour(date));
+  const o = { dominos };
+  if (effacer === true) return (await c.supprimerTache(t.id, o)).tache;
+  if (fait === true) return (await c.terminerTache(t.id, o)).tache;
+  if (fait === false && t.statut !== 'ouverte') await c.rouvrirTache(t.id, o);
+  if (date !== undefined) await c.deplacerTache(t.id, jour(date), o);
   const patch = {};
   if (titre) patch.titre = String(titre).trim().slice(0, 120);
   if (typeof detail === 'string') patch.detail = detail.trim() || null;

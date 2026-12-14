@@ -262,13 +262,16 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { action: 'maj', tache: apres, raison: 'meme' };
   }
 
-  async function changerTache(id, patch, action) {
+  // C121 : dominos du cœur (dominosCoeur.js, ne lève jamais), un seul niveau ; { dominos: false } = sans (synchro, fusions, « Changer »)
+  const dominos = (genre, avant, apres) => import('./dominosCoeur.js').then((m) => m[genre]({ base, aujourdhui, fermerRelance, reporterRelance, supprimerTache }, avant, apres));
+  async function changerTache(id, patch, action, dom = false) {
     for (let essai = 0; essai < 3; essai++) {
       const t = await base.un('qg_taches', 'id', id);
       if (!t) throw new Error('tâche introuvable');
       try {
         const apres = await base.modifier('qg_taches', id, patch(t), t.version);
         await trace('qg_taches', id, action, { statut: t.statut, date: t.date }, { statut: apres.statut, date: apres.date });
+        if (dom) await dominos('apresTache', t, apres);
         return { action, tache: apres };
       } catch (e) {
         if (e.conflit) throw new Error('Une tâche identique est déjà ouverte : rien changé');
@@ -279,14 +282,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   // Cocher (« faite ») : idempotent, une tâche cochée deux fois reste cochée une fois.
-  const terminerTache = (id) => changerTache(id, (t) => (t.statut === 'faite' ? {} : { statut: 'faite', fait_le: new Date().toISOString() }), 'faite');
+  const terminerTache = (id, { dominos: d = true } = {}) => changerTache(id, (t) => (t.statut === 'faite' ? {} : { statut: 'faite', fait_le: new Date().toISOString() }), 'faite', d);
   // Effacer : sort de toutes les listes et de tous les compteurs, sans être comptée faite.
-  const supprimerTache = (id) => changerTache(id, () => ({ statut: 'supprimee' }), 'supprimee');
-  const rouvrirTache = (id) => changerTache(id, () => ({ statut: 'ouverte', fait_le: null }), 'rouverte');
+  const supprimerTache = (id, { dominos: d = true } = {}) => changerTache(id, () => ({ statut: 'supprimee' }), 'supprimee', d);
+  const rouvrirTache = (id, { dominos: d = true } = {}) => changerTache(id, () => ({ statut: 'ouverte', fait_le: null }), 'rouverte', d);
   // Réordonner à la main (T11) : la carte prend la place entre ses deux voisines.
   const ordonnerTache = (id, ordre) => changerTache(id, () => ({ ordre: Number(ordre) }), 'ordonnee');
   // Déplacer : une date, ou null pour « Un jour ».
-  const deplacerTache = (id, date) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee');
+  const deplacerTache = (id, date, { dominos: d = true } = {}) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee', d);
   // ECR43 (C100) : le titre écrit sur place dans la fiche des 8 jours (120 caractères au plus)
   const renommerTache = (id, titre) => changerTache(id, () => ({ titre: String(titre).trim().slice(0, 120) }), 'renommee');
 
@@ -375,22 +378,23 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { action: 'maj', relance: apres, raison: 'meme' };
   }
 
-  async function changerRelance(id, patch, action) {
+  async function changerRelance(id, patch, action, dom = false) {
     for (let essai = 0; essai < 3; essai++) {
       const r = await base.un('qg_relances', 'id', id);
       if (!r) throw new Error('relance introuvable');
       try {
         const apres = await base.modifier('qg_relances', id, patch(r), r.version);
         await trace('qg_relances', id, action, { statut: r.statut, prochaine: r.prochaine }, { statut: apres.statut, prochaine: apres.prochaine });
+        if (dom) await dominos('apresRelance', r, apres);
         return { action, relance: apres };
       } catch (e) { if (!e.concurrence) throw e; }
     }
     throw new Error('relance modifiée trop souvent en même temps');
   }
 
-  const fermerRelance = (id, raison = 'reponse', mail = null) =>
-    changerRelance(id, (r) => (r.statut !== 'ouverte' ? {} : { statut: 'fermee', ferme_raison: raison, ferme_par: mail, ferme_le: aujourdhui() }), 'fermee');
-  const reporterRelance = (id, date) => changerRelance(id, () => ({ prochaine: date }), 'reportee');
+  const fermerRelance = (id, raison = 'reponse', mail = null, { dominos: d = true } = {}) =>
+    changerRelance(id, (r) => (r.statut !== 'ouverte' ? {} : { statut: 'fermee', ferme_raison: raison, ferme_par: mail, ferme_le: aujourdhui() }), 'fermee', d);
+  const reporterRelance = (id, date, { dominos: d = true } = {}) => changerRelance(id, () => ({ prochaine: date }), 'reportee', d); // aucun domino (D3 va de la tâche à l'attente)
 
   // Franck vient d'envoyer une relance (même fil ou même personne) : +1, nouvelle date ; après 2, question « on décide ».
   async function relanceEnvoyee(id, envoyeLe = aujourdhui()) {
@@ -484,7 +488,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     await base.etatEcrire('dossier-fini:' + id, { titre: titre || null, le: aujourdhui() });
     const fermees = [];
     for (const r of (await base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => x.dossier_id === id)) {
-      await fermerRelance(r.id, 'dossier_fini'); fermees.push(r.objet);
+      await fermerRelance(r.id, 'dossier_fini', null, { dominos: false }); fermees.push(r.objet); // C121 : D4 inchangé, tâches laissées à Franck
     }
     const taches = (await base.lire('qg_taches', { statut: 'ouverte' })).filter((x) => x.dossier_id === id).map((t) => ({ id: t.id, titre: t.titre }));
     await trace('dossier', id, 'fini', null, { attentes_fermees: fermees.length });
@@ -532,7 +536,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const r = await base.un('qg_taches', 'id', retirerId);
     if (!r) throw new Error('tâche introuvable');
     const g = await fusionnerTache(garderId, { detail: r.detail ? `${r.titre} : ${r.detail}` : r.titre, date: r.date, mail_lien: r.mail_lien });
-    const s = await supprimerTache(retirerId);
+    const s = await supprimerTache(retirerId, { dominos: false }); // C121 : une fusion n'est pas un geste (pas de domino)
     await trace('qg_taches', retirerId, 'reunie', null, { avec: garderId });
     return { garde: g.tache, retiree: s.tache };
   }
@@ -545,7 +549,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const r = await base.un('qg_relances', 'id', retirerId);
     if (!r) throw new Error('relance introuvable');
     const g = await fusionnerRelance(garderId, { prochaine: r.prochaine, destinataires: r.destinataires || [], mail_internet_id: r.mail_internet_id, conversation_id: r.conversation_id });
-    if (r.statut === 'ouverte') await fermerRelance(retirerId, 'abandon');
+    if (r.statut === 'ouverte') await fermerRelance(retirerId, 'abandon', null, { dominos: false });
     await trace('qg_relances', retirerId, 'reunie', null, { avec: garderId });
     return { garde: g.relance };
   }

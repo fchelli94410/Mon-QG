@@ -236,10 +236,11 @@ const LECTURES = {
   'api/_coeur/api.js': [1, 'synchro Notion → cœur : temps 1 (ramène les dominos écrits dans Notion, G1 de la 2e relecture) ; arrêtée en temps 2'],
   'api/_coeur/fiches.js': [1, 'reprise unique (fiches, idées), marque posée après lecture complète'],
   'api/_coeur/guichetProd.js': [2, 'Journal'],
-  'api/_coeur/notion.js': [1, 'lecteur de la synchro (temps 1) et sans cœur ; arrêté en temps 2']
+  'api/_coeur/notion.js': [1, 'lecteur de la synchro (temps 1) et sans cœur ; arrêté en temps 2'],
+  'api/_coeur/transfert.js': [2, 'synchro (temps 1, filet depuis C121) : confirmerNotion relit la fiche avant toute fermeture ; arrêtée en temps 2']
 };
 test('RET3 (M4) : inventaire des lectures Notion restantes dans le code de l’organisation, chacune justifiée', () => {
-  const RE = /openRelances\(|allItems\(|getRelance\(|lireNotionPourTransfert\(|data_sources\/\$\{[^}]*\}\/query|notion\('search'/g;
+  const RE = /openRelances\(|allItems\(|getRelance\(|lireNotionPourTransfert\(|data_sources\/\$\{[^}]*\}\/query|notion\('search'|confirmer\('(?:tache|relance)'/g; // C121 : confirmerNotion (transfert.js) compté
   const COMPTA = /_lmnp|_gestion|_compta|_banque|_sites|_pieces|_agenda_societes|_societes_modules|_echeanciers|_fci/;
   const fichiers = [...fs.readdirSync(new URL('../api', import.meta.url)).map((f) => 'api/' + f), ...fs.readdirSync(new URL('../api/_coeur', import.meta.url)).map((f) => 'api/_coeur/' + f)].filter((f) => f.endsWith('.js') && !COMPTA.test(f));
   const vu = {};

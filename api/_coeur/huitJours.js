@@ -139,7 +139,7 @@ export function nombres({ taches, relances, evenements, liens, mailsLus = true }
     ajoute(rep && rep.has(t.id) ? 'mail' : 'tache', j);
   }
   for (const r of relances || []) {
-    if (!r || (r.statut !== 'ouverte' && r.ferme_raison === 'abandon')) continue; // archivée (abandonnée) : jamais comptée
+    if (!r || (r.statut !== 'ouverte' && ['abandon', 'tache_liee'].includes(r.ferme_raison))) continue; // archivée (abandonnée, ou close avec sa tâche : C121) : jamais comptée
     ajoute(r.genre === 'echeance' ? 'echeance' : 'relance', r.prochaine);
   }
   for (const e of evenements || []) if (e && !e.annule && e.debut) ajoute('rdv', String(e.debut).slice(0, 10));
@@ -246,6 +246,7 @@ export async function agirHuit(c, a, auj) {
     if (avantR.statut === 'ouverte') return { ok: true, message: 'Déjà ouverte' };
     if (avantR.ferme_raison !== 'abandon') return { ok: false, message: 'Réponse déjà reçue : c’est fait' }; // C97 : seul « Archiver » se défait ; une réponse reçue a déjà fait ses dominos
     const apres = await c.base.modifier('qg_relances', id, { statut: 'ouverte', ferme_raison: null, ferme_par: null, ferme_le: null }, avantR.version);
+    await (await import('./dominosCoeur.js')).attenteRouverte(c.base, id, auj); // C121 (D7) : les tâches rangées avec elle reviennent (cœur ; Notion par _cascade)
     if (apres && apres.notion_id) {
       const { changerRelance } = await import('../_cascade.js');
       await changerRelance(apres.notion_id, 'retour', { avant: { statut: apres.nb_relances ? 'Relancé' : 'En attente', envoye_le: apres.envoye_le || null, prochaine_relance: apres.prochaine || null, nombre_relances: apres.nb_relances || 0 } }).catch((e) => console.warn('relance remise', e.message));

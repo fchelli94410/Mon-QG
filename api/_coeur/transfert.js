@@ -127,6 +127,8 @@ export async function confirmerNotion(genre, id) {
 //      jamais pour une chose créée ou modifiée dans le cœur après le début de la lecture de Notion ;
 //   3. une tâche déplacée dans Notion après sa dernière modification dans le cœur prend la date de Notion.
 // Rien n'est jamais supprimé. Relancer la synchronisation ne change rien de plus (idempotente).
+// C121 : la synchro ne refait aucun domino (Notion les a déjà faits et elle les ramène un par un) : { dominos: false }
+const SANS = { dominos: false };
 export async function synchroniser(c, donnees, aujourdhui = jourParis(), { confirmer = confirmerNotion } = {}) {
   const bilan = await transferer(c, donnees, aujourdhui);
   const luA = donnees.lu_a || '9999'; // sans heure de lecture connue : pas de garde (tests, transfert manuel)
@@ -142,19 +144,19 @@ export async function synchroniser(c, donnees, aujourdhui = jourParis(), { confi
     if (!ouvertsNotion.has(t.notion_id)) {
       const v = await confirmer('tache', t.notion_id);
       if (!v || !v.ferme) continue;
-      if (v.fait) await c.terminerTache(t.id); else await c.supprimerTache(t.id);
+      if (v.fait) await c.terminerTache(t.id, SANS); else await c.supprimerTache(t.id, SANS);
       bilan.fermees++;
       continue;
     }
     const n = planifiees.get(t.notion_id);
     const modifNotion = (infosNotion.get(t.notion_id) || {}).edited || '';
-    if (n && (n.date || null) !== (t.date || null) && modifNotion > String(t.maj || t.cree_le || '')) { await c.deplacerTache(t.id, n.date); bilan.deplacees++; }
+    if (n && (n.date || null) !== (t.date || null) && modifNotion > String(t.maj || t.cree_le || '')) { await c.deplacerTache(t.id, n.date, SANS); bilan.deplacees++; }
   }
   for (const r of await c.base.lire('qg_relances', { statut: 'ouverte' })) {
     if (!r.notion_id || recent(r) || relancesNotion.has(r.notion_id)) continue;
     const v = await confirmer('relance', r.notion_id);
     if (!v || !v.ferme) continue;
-    await c.fermerRelance(r.id, v.raison);
+    await c.fermerRelance(r.id, v.raison, null, SANS);
     bilan.fermees++;
   }
   return bilan;

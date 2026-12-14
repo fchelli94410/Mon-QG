@@ -146,7 +146,7 @@ export async function finir(c, id, { copier = null } = {}) {
   const r = await c.finirDossier(f.id, f.titre);
   // id écrit autrement (sans tirets) : finirDossier compare l'id tel quel, les autres attentes du dossier sont fermées ici
   const restent = (await c.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => cleDossier(x.dossier_id) === k);
-  for (const x of restent) await c.fermerRelance(x.id, 'dossier_fini');
+  for (const x of restent) await c.fermerRelance(x.id, 'dossier_fini', null, { dominos: false }); // C121 : D4 inchangé
   const copie = copier || (await import('./miroir.js')).copierRelance;
   for (const x of ouvertes) await copie(x, 'abandon').catch((e) => { console.warn('dossier fini : copie Notion de l’attente ratée', x.id, e && e.message); return null; }); // « Clos » par _cascade.changerRelance
   const taches = await ouvertesDe();
