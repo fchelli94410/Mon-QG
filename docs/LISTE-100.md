@@ -22,7 +22,7 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 13. Vérifier sur chaque facture qu'elle est bien au nom de la bonne société.
 
 ## B. Location meublée LMNP (6)
-14. Le registre des biens, bien par bien, avec la date de mise en location.
+14. Le registre des biens, bien par bien, avec la date de mise en location. — **Fait le 14/12** (D141) : registre 39 C par appartement vu en production (total 23 829,38 € = somme des 5 biens), date de mise en location affichée dans Bilan comptable.
 15. Le total des amortissements déjà déduits (sert en cas de vente). — État au 08/12 au soir : **Fait le 08/12** : répartition des amortissements vue en production (PR 91).
 16. Les seuils : 120 nuits à Saint-Maurice, LMNP ou LMP, CFE. — **Fait le 14/12** (D140) : vu en production : 120 nuits sur /lmnp, statut LMNP/LMP « à confirmer par le cabinet », CFE dans les simulations.
 17. La comparaison entre le grand livre et le FEC. — État au 08/12 au soir : **Fait le 08/12** : vu en production à 11 h 14 (2025 : 65 recoupements, 59 égaux, 6 expliqués).
