@@ -294,3 +294,7 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 .h small span.tagg{font-weight:600;font-size:12px}
 /* D135 (REG3) : ligne « Réglages » du menu des entités (téléphone et ordinateur) */
 .menu-regl{text-decoration:none;color:#1A1C21}.menu-regl svg{flex:none;color:#4B5563}
+/* D144 (point 39, SUI5) : sur téléphone, chaque lien « détail », « Sources », « Comment faire »… fait au moins 24 px de haut
+   (WCAG 2.2, critère 2.5.8, niveau AA) ; mesuré à 18 px en production le 14/12 */
+.cf-pli>summary,.bc-plus>summary,.pap-plus>summary,.ag2-aide>summary,.cf-av>summary,.cf-afaire>summary{padding-top:3px;padding-bottom:3px;min-height:24px;box-sizing:border-box}
+.cf-det>summary{display:inline-block;min-height:24px;line-height:24px}

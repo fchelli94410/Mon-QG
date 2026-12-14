@@ -37,7 +37,8 @@
     "claude": "00 - Claude",
     "recues": "04 - Quotidien/Pièces jointes reçues",
     "impots": "03 - Finances personnelles/31 - Impôts/Revenus <an>",
-    "reglesMails": "05 - Projets/56.Mon QG appli/passages/mails.md"
+    "reglesMails": "05 - Projets/56.Mon QG appli/passages/mails.md",
+    "appli": "05 - Projets/56.Mon QG appli"
   },
   "cabinet": {
     "nom": "Fideliance",
