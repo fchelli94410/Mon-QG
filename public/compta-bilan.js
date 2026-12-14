@@ -238,7 +238,7 @@
     }).join('') + '</div>';
   }
   /** Sorties d'argent par famille du plan comptable (la somme redonne les sorties). */
-  const famillesSoc = (ui, F) => `<div class="cf-fam">${liste(F).map((f) => `<div class="mt"><div class="s">${ui.esc(f.nom)}</div><div class="amt" style="font-size:13px">${BC(ui, 'soc.famille', { famille: f.cle }, sortie(ui, f.montant))}</div></div>`).join('')}</div>`;
+  const famillesSoc = (ui, F) => `<div class="cf-fam">${liste(F).map((f) => `<div class="mt"><div class="s"${f.nomEcran ? ` title="${ui.esc(f.nom)}"` : ''}>${ui.esc(f.nomEcran || f.nom)}</div><div class="amt" style="font-size:13px">${BC(ui, 'soc.famille', { famille: f.cle }, sortie(ui, f.montant))}</div></div>`).join('')}</div>`;
   /** Même ligne courte par mois que la location meublée : entrées, sorties, trésorerie nette ; gris = incomplet. */
   function moisSoc(ui, cf) {
     const L = liste(cf.mois).filter((m) => nombre(m.reste));
@@ -260,8 +260,8 @@
     if (!n1) return '';
     const T = (cf && cf.total) || {};
     const fam = new Map();
-    for (const f of liste(R1 && R1.familles)) fam.set(f.cle, { nom: f.nom, a: f.montant, b: null });
-    for (const f of liste(R.familles)) { const o = fam.get(f.cle) || { nom: f.nom, a: null, b: null }; o.b = f.montant; fam.set(f.cle, o); }
+    for (const f of liste(R1 && R1.familles)) fam.set(f.cle, { nom: f.nomEcran || f.nom, a: f.montant, b: null }); // D122 (C4, R-1) : nom d'écran
+    for (const f of liste(R.familles)) { const o = fam.get(f.cle) || { nom: f.nomEcran || f.nom, a: null, b: null }; o.b = f.montant; fam.set(f.cle, o); }
     const tr = (lib, x, y, gras) => `<tr><td>${gras ? `<b>${lib}</b>` : lib}</td><td class="amt">${x}</td><td class="amt">${y}</td></tr>`;
     const av = `<span style="color:${GRIS}">— <small>à vérifier</small></span>`;
     const res = (r) => (r && nombre(r.resultat) ? `<span style="color:${couleur(r.resultat)}">${sgSoc(ui, r.resultat)}</span>` : av);

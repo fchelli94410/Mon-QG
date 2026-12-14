@@ -111,7 +111,7 @@
       "source": "CGI art. 1668, 2 : solde d'IS le 15 du 4e mois après la clôture, porté au 15 mai pour un exercice clos le 31/12, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte) ; impots.gouv.fr/pro-150526-societes-soumises-lis (2026 : 15 mai)",
       "fait": null,
       "obligation": "soldeIS",
-      "titreEcran": "Envoyer le solde de l'impôt sur les sociétés (2572), même s'il est à 0",
+      "titreEcran": "Envoyer le solde de l'impôt sur les sociétés (2572), même s'il est de 0 €",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"

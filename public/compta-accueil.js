@@ -20,6 +20,8 @@
    * meublée, d._photo), où en est le bilan de l'année (d), les prochaines échéances (dates limite de d, rendez-vous Outlook).
    * Rien d'inventé : une source absente est écrite « incomplet » avec sa raison.
    */
+  // D122 (C4, A-1 bis) : vrai seulement si chaque ligne en retard (banque.enRetard) a une clé présente dans la liste des dépenses à justifier
+  const retardInclus = (er, liste) => Array.isArray(er) && er.length > 0 && Array.isArray(liste) && er.every((x) => x && x.cle && liste.some((y) => y && y.cle === x.cle));
   function etatDesLieux(ent, d, ui) {
     const p = d._photo || {}, b = d.banque || {}, t = d.total || {}, C = ui.COUL;
     const an = p.an || d.annee || '';
@@ -97,10 +99,19 @@
       const tete = [`${ok} papiers reçus`, manque ? `${manque} manquant${manque > 1 ? 's' : ''}` : '', intr ? `${intr} introuvable${intr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
       const det = [manque ? '' : `aucun autre papier attendu à ce jour`, av ? `${av} reçus à vérifier` : '', intr && p.close ? 'introuvables : plus demandés (année close)' : ''].filter(Boolean).join(' · ');
       const lg = [[ok, '#2E9E62', 'reçus'], [av, '#9BD4B4', 'reçus à vérifier'], [ouverts, '#E3A33B', p.close ? 'manquants' : 'manquants ou introuvables']].filter(([n]) => n).map(([n, c, t]) => `<span><b style="background:${c}"></b>${t} ${n}</span>`).join('');
-      lignes.push(`<div class="pad"><div class="t">${tete}</div>${det ? `<div class="s">${det}</div>` : ''}<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div><div class="sbar-lg">${lg}</div></div>`);
+      // D122 (C4, A-2) : barre et légende retirées quand une seule couleur (tous reçus) : elles redisaient « N papiers reçus »
+      const uneCouleur = [ok, av, ouverts].filter((n) => n).length <= 1;
+      // D122 (C4, A-5) : doublons et papiers à ranger, mêmes listes que l'onglet Papiers (papiersListes, d.a_classer), lien vers Papiers
+      const nDb = PL && PL.doublons.n ? PL.doublons.n : 0, nAc = Array.isArray(d.a_classer) ? d.a_classer.length : 0;
+      const aTrancher = [nDb ? `${nDb} peut-être en double` : '', nAc ? `${nAc} à ranger` : ''].filter(Boolean).join(' · ');
+      const detSans = det.replace('aucun autre papier attendu à ce jour', '').replace(/^ · | · $/g, '');
+      const det2 = aTrancher ? `<span data-onglet="2" role="button" tabindex="0" style="cursor:pointer;color:#2563EB">${aTrancher} ›</span>${detSans ? ' · ' + detSans : ''}` : det;
+      lignes.push(`<div class="pad"><div class="t">${tete}</div>${det2 ? `<div class="s">${det2}</div>` : ''}${uneCouleur ? '' : `<div class="sbar" style="margin-top:8px"><span style="flex:${ok};background:#2E9E62"></span><span style="flex:${av};background:#9BD4B4"></span><span style="flex:${ouverts};background:#E3A33B"></span></div><div class="sbar-lg">${lg}</div>`}</div>`);
     }
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
-    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, 'lignes du relevé sans papier', ' data-onglet="2"'));
+    const nr = Array.isArray(b.enRetard) ? b.enRetard.length : 0;
+    const fusion = !!aj && b.etat === 'bloquant' && b.bloquantDebits && !(b.entrees && b.entrees.bloquant) && retardInclus(b.enRetard, PL && PL.depenses ? PL.depenses.liste : null);
+    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, fusion ? `lignes du relevé sans papier · dont ${nr} au délai dépassé` : 'lignes du relevé sans papier', ' data-onglet="2"'));
     // D103 (note de forme) : le motif lu (bloquantDebits, entrees.bloquant du pointage), jamais le mot seul « bloquant »
     if (b.etat) {
       // D103 tour 3 : le chiffre en tête, comme « 55 dépenses à justifier »
@@ -112,7 +123,7 @@
       else {
         // D121 (C3) : enRetard = lignes « à justifier » en retard (45 jours, ou date attenduLe dépassée pour un papier annuel, api/_banque_juge.js), donc comprises dans les dépenses à justifier
         const retard = b.etat === 'bloquant' && b.bloquantDebits && Array.isArray(b.enRetard) && b.enRetard.length && !(b.entrees && b.entrees.bloquant);
-        lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, retard ? (aj ? 'sans papier, délai dépassé, comprises dans les dépenses à justifier' : 'sans papier, délai dépassé') : 'contrôle de l’année', ' data-onglet="2"'));
+        if (!(retard && fusion)) lignes.push(ui.row(retard ? C.ambre[0] : C.gris[0], retard ? C.ambre[1] : C.gris[1], retard ? 'bank' : 'search', titre, retard ? (aj ? 'sans papier, délai dépassé, comprises dans les dépenses à justifier' : 'sans papier, délai dépassé') : 'contrôle de l’année', ' data-onglet="2"'));
       }
     }
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;
@@ -130,7 +141,7 @@
     if (retard.length) items.push({ cle: '0', html: ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'échéance dépassée', 'échéances dépassées')}`, `la plus ancienne : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"') });
     // D115 (F5, A8) : échéance d'aujourd'hui ou de demain en rouge, dite en mots ; D116 (A-4) : le mot lui-même en rouge, comme l'Agenda
     const demain = new Date(Date.parse(auj + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) { const j = x.date.slice(0, 10), urg = j === auj ? '<b style="color:#B3442B">aujourd’hui</b> · ' : j === demain ? '<b style="color:#B3442B">demain</b> · ' : ''; items.push({ cle: '1' + j, html: ui.row(urg ? C.rouge[0] : x.cal ? C.ambre[0] : C.bleu[0], urg ? C.rouge[1] : x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${urg}${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.note ? ' · ' + x.note : ''}`, ' data-onglet="3"') }); }
+    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) { const j = x.date.slice(0, 10), urg = j === auj ? '<b style="color:#B3442B">aujourd’hui</b> · ' : j === demain ? '<b style="color:#B3442B">demain</b> · ' : ''; items.push({ cle: '1' + j, html: ui.row(urg ? C.rouge[0] : x.cal ? C.ambre[0] : C.bleu[0], urg ? C.rouge[1] : x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${urg}${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.estimee ? ' · date estimée' : ''}`, ' data-onglet="3"') }); }
     for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(heureFr(String(r.debut).slice(11, 16))) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
     items.sort((x, y) => x.cle.localeCompare(y.cle));
     const ech = items.slice(0, 3).map((x) => x.html);

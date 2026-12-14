@@ -205,6 +205,9 @@
     return m.replace(/[a-zà-ÿ]/, (c) => c.toUpperCase());
   };
   const casse = (t) => String(t || '').split(' · ').map(casse1).join(' · '); // chaque morceau du titre à part
+  // D122 (C4, P-3 bis) : nom de fichier avec un code (« 3M », « Les3M » : lettres et chiffres collés ; un montant, une date, « TTC » ne comptent pas)
+  // et fournisseur lu dans la fiche : titre = 1er mot du nom (type de pièce, lu) · fournisseur (lu) ; sinon null (titre inchangé). Rien développé.
+  const titreDoublon = (t, fournisseur) => { const mots = String(t || '').split(/[\s·]+/).filter(Boolean); const code = (w) => /^[A-Za-z]*\d+[A-Za-z]+\d*$|^[A-Za-z]+\d+$/.test(w); return fournisseur && mots.length > 1 && mots.some(code) && !code(mots[0]) && !/\d/.test(mots[0]) ? `${mots[0].charAt(0).toUpperCase()}${mots[0].slice(1).toLowerCase()} · ${fournisseur}` : null; };
   const dossierCourt = (d) => String(d || '').split('/').map((x) => x.trim()).filter(Boolean).pop() || '';
   // D107 (K4) : dossier monté sans son numéro de rangement (« 1 - Achat, prêt et gros travaux » → « Achat, prêt et gros travaux »)
   const dossierAffiche = (d) => dossierCourt(d).replace(/^\d+\s*-\s*/, '');
@@ -230,11 +233,12 @@
       const cheminB = [x.doublon_de && x.doublon_de.dossier, nomB].filter(Boolean).join('/');
       const a = x.id ? lien(`/api/home?op=pieces-ouvrir&id=${encodeURIComponent(x.id)}`, 'ouvrir', cheminA) : '';
       const b = nomB ? lien(`/pieces?domaine=${encodeURIComponent(ent.id || '')}&q=${encodeURIComponent(sansExt(nomB))}`, 'retrouver le fichier', cheminB) : '';
+      const TD = (t) => titreDoublon(t, x.fournisseur ? String(x.fournisseur) : ''); // D122 (C4, P-3 bis)
       const carte = (titre, nom, dossier, lnk) => {
         const N = nom ? nomLisible(nom, ui, dossier) : { titre: '', date: '' };
         const r = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x.date || '')), quand = N.date || (r && ui.MOIS[Number(r[2]) - 1] ? `${Number(r[3])} ${ui.MOIS[Number(r[2]) - 1]} ${r[1]}` : '');
         const bas = [dossierAffiche(dossier) ? esc(dossierAffiche(dossier)) : '', info || 'montant à vérifier'].filter(Boolean).join(' · ');
-        return `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${N.titre ? (casse(N.titre) !== N.titre ? `<span title="${esc(N.titre)}">${esc(casse(N.titre))}</span>` : esc(N.titre)) : 'nom non lu'}</div>${quand ? `<div class="s">${esc(quand)}</div>` : ''}<div class="s"${!lnk && dossier ? ` title="${esc(dossier)}"` : ''}>${bas}${lnk ? ' · ' + lnk : ''}</div></div>`;
+        return `<div style="flex:1;min-width:0;background:#F7F8FA;border-radius:10px;padding:8px 10px"><div class="s">${titre}</div><div class="t" style="word-break:break-word">${N.titre && TD(N.titre) ? `<span title="${esc(N.titre)}">${esc(TD(N.titre))}</span>` : N.titre ? (casse(N.titre) !== N.titre ? `<span title="${esc(N.titre)}">${esc(casse(N.titre))}</span>` : esc(N.titre)) : 'nom non lu'}</div>${quand ? `<div class="s">${esc(quand)}</div>` : ''}<div class="s"${!lnk && dossier ? ` title="${esc(dossier)}"` : ''}>${bas}${lnk ? ' · ' + lnk : ''}</div></div>`;
       };
       const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
       const actions = cle && an
@@ -468,7 +472,7 @@
       // D119 (C2, P-1, P-2) : singulier pour 0 et 1 (« 0 papier manquant », « 1 papier peut-être en double »), comme en français
       ['manquants', L.manquants.n, L.manquants.n <= 1 ? 'papier manquant' : 'papiers manquants', 'papiers attendus pas encore reçus, relevés de banque compris', C.rouge[1], 'ajouter le papier'],
       ['doublons', L.doublons.n, L.doublons.n <= 1 ? 'papier peut-être en double' : 'papiers peut-être en double', 'deux papiers qui se ressemblent : même papier ou non ?', C.ambre[1], 'répondre oui ou non'],
-      ['depenses', L.depenses.n, L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'joindre la facture ou dire ce que c’est'],
+      ['depenses', L.depenses.n, L.depenses.n <= 1 ? 'dépense à justifier' : 'dépenses à justifier', 'paiements du relevé sans facture trouvée', '#1A1C21', 'déposer la facture ou dire ce que c’est'],
     ];
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
