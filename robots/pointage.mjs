@@ -71,11 +71,14 @@ export function lireN26(texte) {
 
 // Relevé Trade Republic : date « 08 janv. » (année sur une ligne voisine), colonnes ENTRÉE / SORTIE puis solde
 const MOIS_TR = { janv: 1, 'févr': 2, fevr: 2, mars: 3, avr: 4, mai: 5, juin: 6, juil: 7, 'août': 8, aout: 8, sept: 9, oct: 10, nov: 11, 'déc': 12, dec: 12 };
+const MOIS_TR_RE = '(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)(?:\\.|(?=\\s|$))';
+const DATE_TR = new RegExp(`^(\\d{2}) ${MOIS_TR_RE}`, 'i');
+const MOIS_SEUL_TR = new RegExp(`^\\s*${MOIS_TR_RE}`, 'i');
 const DEBUT_DATE_TR = /^\s*\d{2}(\s+(janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\.?)?\s*(\s{2,}|$)/i;
 /** Texte d'une opération Trade Republic écrite sur plusieurs lignes (colonnes à gauche du montant). @param {string[]} lignes @param {number} kDate @param {number} i @param {number} col */
 export function libelleSurPlusieursLignes(lignes, kDate, i, col) {
   const morceaux = [];
-  const garder = (t) => { const x = t.slice(0, col).replace(/^\s*\d{2}\s+\S+\.(?=\s|$)/, ' ').replace(/(^|\s)(20\d\d)(?=\s|$)/g, ' ').replace(/\s{2,}/g, ' ').trim(); if (x) morceaux.push(x); };
+  const garder = (t) => { const x = t.slice(0, col).replace(/^\s*\d{2}\s+\S+\.(?=\s|$)/, ' ').replace(new RegExp(`^\\s*\\d{2}\\s+${MOIS_TR_RE}`, 'i'), ' ').replace(MOIS_SEUL_TR, ' ').replace(/^\s*\d{2}(?=\s*$)/, ' ').replace(/(^|\s)(20\d\d)(?=\s|$)/g, ' ').replace(/\s{2,}/g, ' ').trim(); if (x) morceaux.push(x); };
   for (let k = kDate; k < i; k++) { if (/\d,\d{2} €/.test(lignes[k])) return ''; garder(lignes[k]); } // ligne d'une autre opération : rien repris (reste « mal lue »)
   garder(lignes[i]);
   for (let k = i + 1; k <= Math.min(lignes.length - 1, i + 2); k++) {
@@ -85,6 +88,20 @@ export function libelleSurPlusieursLignes(lignes, kDate, i, col) {
   }
   const lib = morceaux.join(' ').replace(/\s{2,}/g, ' ').trim();
   return /\p{L}/u.test(lib) ? lib : '';
+}
+/**
+ * 14/12 : contrôle du relevé Trade Republic : la somme des entrées et des sorties lues doit égaler la « SYNTHÈSE DU RELEVÉ »
+ * écrite en page 1 (au centime). Sinon des opérations ont été sautées ou mal lues : l'écart est dit, jamais corrigé.
+ * @param {string} texte @param {{ montant: number, sens: string }[]} ops @returns {string|null} raison de l'écart, ou null (égal ou pas de synthèse)
+ */
+export function ecartSyntheseTR(texte, ops) {
+  const m = /^\s*Compte courant\s+(-?\d+(?:[ .]\d{3})*,\d{2}) €\s+(\d+(?:[ .]\d{3})*,\d{2}) €\s+(\d+(?:[ .]\d{3})*,\d{2}) €/m.exec(texte);
+  if (!m) return null;
+  const c = (x) => Math.round(x * 100), somme = (sens) => ops.filter((o) => o.sens === sens).reduce((a, o) => a + c(o.montant), 0);
+  const e = c(montant(m[2])), s = c(montant(m[3])), le = somme('credit'), ls = somme('debit');
+  if (e === le && s === ls) return null;
+  const f = (x) => (x / 100).toFixed(2).replace('.', ',');
+  return `opérations lues (entrées ${f(le)} €, sorties ${f(ls)} €) différentes de la synthèse du relevé (entrées ${f(e)} €, sorties ${f(s)} €)`;
 }
 export function lireTradeRepublic(texte) {
   const ops = [];
@@ -96,13 +113,21 @@ export function lireTradeRepublic(texte) {
     const nums = [...l.matchAll(/(\d+(?:[ .]\d{3})*,\d{2}) €/g)];
     if (colE < 0 || nums.length < 2) continue;
     let d = null, an = null, kDate = i;
-    for (let k = i; k >= Math.max(0, i - 2) && !d; k--) { d = /^(\d{2}) (janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\./i.exec(lignes[k]); if (d) kDate = k; }
-    for (let k = i; k <= Math.min(lignes.length - 1, i + 2) && !an; k++) an = /^(20\d\d)\b/.exec(lignes[k]);
+    // 14/12 : « mars », « mai », « juin », « août » s'écrivent sans point sur le relevé : avant, ces 4 mois étaient sautés
+    // (aucun débit lu, rien signalé). Le point est donc facultatif (mot entier).
+    for (let k = i; k >= Math.max(0, i - 2) && !d; k--) { d = DATE_TR.exec(lignes[k]); if (d) kDate = k; }
+    // 14/12 : date coupée sur 2 lignes (« 16 » puis « sept. ») : le jour seul, puis le mois en tête d'une des lignes suivantes
+    for (let k = i; k >= Math.max(0, i - 3) && !d; k--) {
+      const j = /^\s*(\d{2})\s*$/.exec(lignes[k]);
+      if (!j) continue;
+      for (let m = k + 1; m <= i && !d; m++) { const mo = MOIS_SEUL_TR.exec(lignes[m]); if (mo) { d = [j[0], j[1], mo[1]]; kDate = k; } }
+    }
+    for (let k = i; k <= Math.min(lignes.length - 1, i + 3) && !an; k++) an = /^(20\d\d)\b/.exec(lignes[k]);
     if (!d || !an) continue;
     const mt = nums[nums.length - 2];
     const sens = Math.abs(mt.index - colE) < Math.abs(mt.index - colS) ? 'credit' : 'debit';
     const mois = MOIS_TR[d[2].toLowerCase().normalize('NFC')] || MOIS_TR[norm(d[2])];
-    let libelle = l.slice(0, mt.index).replace(/^\s*\d{2} \S+\.?/, '').replace(/\s{2,}/g, ' ').trim();
+    let libelle = l.slice(0, mt.index).replace(/^\s*\d{2} \S+\.?/, '').replace(MOIS_SEUL_TR, '').replace(/\s{2,}/g, ' ').trim(); // 14/12 : « sept. » seul en tête (date coupée) retiré
     // 09/12 : description sur 2 lignes (« Savings plan execution … quantity: » puis « 1.727533  50,00 € ») : la ligne du
     // montant n'a pas de mot, la ligne s'affichait « mal lue, libellé vide ». On reprend le texte de la même opération
     // (de la ligne de la date jusqu'à la ligne d'après, sans montant ni autre date), lu sur le relevé, rien d'ajouté.
