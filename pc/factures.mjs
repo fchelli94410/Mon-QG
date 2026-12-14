@@ -27,6 +27,8 @@ import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, IN
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs'; // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
+import { garderSessions } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
+import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +60,15 @@ const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };
+// D196 : --si-du=N (tâche de nuit) : téléchargement seulement si le dernier tour date d'au moins N jours
+const SI_DU = Number((process.argv.find((a) => a.startsWith('--si-du=')) || '').slice(8)) || 0;
+const TOUR_F = path.join(INDEX, 'tour-telechargement.json');
+if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE) {
+  const t = tourAFaire(lireDernier(TOUR_F), Date.now(), SI_DU);
+  log(`Tour de nuit : ${t.raison}${t.faire ? ' : téléchargement lancé' : ''}`);
+  if (!t.faire) process.exit(0);
+  noterTour(TOUR_F, Date.now());
+}
 const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
 const pris = lireJson(PRIS_F);
 const essais = lireJson(ESSAIS_F);
@@ -81,6 +92,8 @@ function trouverChrome() {
 }
 const portLibre = () => new Promise((ok, ko) => { const s = net.createServer(); s.on('error', ko); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 function lancerChrome(exe, { visible, port = null, urls = [] }) {
+  const g = garderSessions(PROFIL); // D196 : cookies de session gardés d'un lancement à l'autre (« Continuer là où je me suis arrêté »)
+  if (g.change || g.erreur) log(g.erreur || 'Profil du robot : reprise de session activée.');
   const args = [`--user-data-dir=${PROFIL}`, '--no-first-run', '--no-default-browser-check', '--disable-features=Translate', '--lang=fr-FR']; // 14/12 : pas de Google Traduction sur les pages
   if (port) args.push(`--remote-debugging-port=${port}`);
   if (!visible) args.push('--window-position=-32000,-32000', '--window-size=1280,900'); // vrai Chrome, hors de l'écran
@@ -537,6 +550,8 @@ async function passerLesSites() {
     try {
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
+      // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
+      if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = `documents pris dans les mails de ${s.parMail}`; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
       if (url) {
         // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
         // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)

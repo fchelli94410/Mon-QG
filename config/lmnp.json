@@ -2591,6 +2591,15 @@
     "sujet": {
      "re": "facture"
     }
+   },
+   {
+    "de": {"re": "noreply@booking\\.com"},
+    "sujet": {"re": "\\binvoice\\b|\\bfacture\\b"},
+    "type": "Facture Booking",
+    "bien": {"parIdentifiant": {"motif": {"re": "Identifiant de l.h[ée]bergement\\s*:\\s*(\\d+)"}, "plateforme": "booking"}},
+    "lirePdf": true,
+    "typeSur": true,
+    "note": "15/12/2026 (D196) : Booking envoie chaque facture (commission du mois, indemnisation) par mail avec le PDF joint ; le bien est lu dans le PDF (Identifiant de l'hébergement), comparé à biens › nuits › booking. Plus besoin du site pour les factures."
    }
   ],
   "pinel": {

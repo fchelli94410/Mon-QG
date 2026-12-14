@@ -3,7 +3,7 @@
 // Règles fixes : l'expéditeur (et, si besoin, un numéro de contrat lu dans le mail) donne le bien. Pas d'IA.
 // En cas de doute : « LMNPaa/Justificatifs à classer » (rien n'est perdu, rien n'est jamais supprimé ni écrasé).
 import crypto from 'node:crypto';
-import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
+import { listerPJ, envoyerOneDrive, lireContenu, textePDFBrut } from './_pj.js';
 import { nomRange } from './_nom_range.js'; // 07/12 (COL19) : nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité »
 import { LMNP as CONFIG_LMNP, BOITES, CABINET, dossierProfil, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js';
 import { racineFrais, dossierFraisDu } from './_boite.js'; import { mentionsPiece } from './_compta_cibler.js'; // 08/12 : mail = pièce seulement avec vendeur, date, montant, numéro
@@ -23,7 +23,15 @@ const CONTRATS = CM.contrats;
 const parContrat = (texte) => { for (const [re, bien] of CONTRATS) if (re.test(texte)) return bien; return null; };
 
 // Une règle : expéditeur (adresse ou nom) → type de document et bien (fixe, ou lu dans le texte)
-const bienDeRegle = (b) => (b === 'parContrat' ? parContrat : b && typeof b === 'object' && b.siTexte ? (t) => (b.siTexte.test(t) ? b.alors : null) : b);
+// 15/12 (D196) : { parIdentifiant: { motif, plateforme } } : le numéro lu par le motif (1er groupe) donne le bien dont
+// « nuits › <plateforme> » le contient (ex. « Identifiant de l'hébergement : 6526564 » d'une facture Booking) ; inconnu = null
+export const bienParIdentifiant = (p) => (t) => {
+  const x = p.motif.exec(String(t || ''));
+  if (!x) return null;
+  const b = CONFIG_LMNP.biens.find((y) => (((y.nuits || {})[p.plateforme]) || []).map(String).includes(x[1]));
+  return b ? b.nomCourt : null;
+};
+const bienDeRegle = (b) => (b === 'parContrat' ? parContrat : b && typeof b === 'object' && b.parIdentifiant ? bienParIdentifiant(b.parIdentifiant) : b && typeof b === 'object' && b.siTexte ? (t) => (b.siTexte.test(t) ? b.alors : null) : b);
 export const REGLES = CM.regles.map((r) => ({ ...r, bien: bienDeRegle(r.bien) }));
 
 const BIEN_DOSSIER = { ...Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.nomCourt])), Commun: 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
@@ -115,7 +123,9 @@ export function typeConfirme(type, bien, nomPj) {
 export function nomFichier(m, dest, pj) {
   const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
   const base = String(pj.nom || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\\/:*?"<>|#%]/g, '-').slice(0, 60);
-  const type = !dest.bien || typeConfirme(dest.regle.type, dest.bien, base) ? dest.regle.type : 'Pièce jointe à classer';
+  // 15/12 (D196) : règle « typeSur » (facture Booking) : expéditeur, sujet et bien lu dans le PDF suffisent, le nom
+  // technique de la pièce (« invoice-1670173451 ») ne fait pas tomber le type
+  const type = !dest.bien || dest.regle.typeSur || typeConfirme(dest.regle.type, dest.bien, base) ? dest.regle.type : 'Pièce jointe à classer';
   return `${jourParis(m.receivedDateTime)} - ${type} (${base}) - ${dest.bien || 'à classer'}${ext}`;
 }
 
@@ -276,7 +286,19 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
         if (reste) reportes += reste; else { faits.add(cleMail(m)); reussi(m); }
         continue;
       }
-      const dest = destination(m, texte + ' ' + nomsPJ, nomsPJ);
+      // 15/12 (D196) : règle « lirePdf » (facture Booking) : le texte des PDF joints (couche texte, gratuit, sans IA) est ajouté
+      // au texte du mail pour y lire le bien ; PDF sans texte : le bien reste inconnu (« Justificatifs à classer »)
+      const regleDe = REGLES.find((x) => x.de.test(adresse(m)));
+      let textePdfs = '';
+      if (regleDe && regleDe.lirePdf) {
+        for (const pj of pjsLmnp.filter((x) => /\.pdf$/i.test(x.nom || '') || /pdf/i.test(x.type || ''))) {
+          const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
+          if (!d.ok) throw new Error('lecture du PDF ' + d.status);
+          const pages = await textePDFBrut(Buffer.from(await d.arrayBuffer()));
+          if (pages) textePdfs += ' ' + pages.join('\n');
+        }
+      }
+      const dest = destination(m, texte + ' ' + nomsPJ + textePdfs, nomsPJ);
       const fac = dest ? null : facC;
       // audit 3 : mail LMNP aussi : toutes ses pièces (photos comprises). Audit 4 (M3) : dossier et nom de chaque pièce choisis
       // d'abord (sans réseau), noms rendus distincts dans le mail, puis chaque pièce rangée une seule fois (pjFaites).
