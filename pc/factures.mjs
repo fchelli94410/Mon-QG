@@ -332,7 +332,11 @@ async function connecterSeul(page, s, fin) {
     await champMdp.fill(acces.motDePasse);
     // 14/12 : la page Booking (auth.booking.com) se redessine après son chargement et vide le champ : on vérifie la longueur
     // (jamais la valeur) et on remplit une 2e fois si besoin
-    for (let i = 0; i < 2 && !(await champMdp.evaluate((e) => e.value.length).catch(() => 0)); i++) { await page.waitForTimeout(2000); await champMdp.fill(acces.motDePasse); }
+    for (let i = 0; i < 2 && !(await champMdp.evaluate((e) => e.value.length).catch(() => 0)); i++) {
+      await page.waitForTimeout(2000);
+      if (horsDomaine(page, s)) return HORS_DOMAINE;
+      await champMdp.fill(acces.motDePasse);
+    }
     acces = null;
     const envoi = Date.now(); // un SMS éventuel part dès cet envoi
     if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
