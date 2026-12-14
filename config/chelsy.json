@@ -468,7 +468,7 @@
     "sens": "credit",
     "lib": "SCI Les 3M (compte courant)",
     "piece": false,
-    "raison": "remboursement de compte courant reçu de la SCI Les Trois M : rangé en 455000 comme au grand livre 2025 (VIR SCI LES TROIS M du 27/11/2025, page 3) ; D118"
+    "raison": "virement reçu de la SCI Les Trois M (nature à vérifier avec le cabinet : le solde 455000 fin 2025 est au crédit) : rangé en 455000 comme au grand livre 2025 (VIR SCI LES TROIS M du 27/11/2025, page 3) ; D118"
    },
    {
     "re": "^Virement Le Trident / rembccchelsy",

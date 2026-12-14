@@ -110,6 +110,10 @@ export function classerOperations(operations, regles, { banque, attente = '47100
   return { operations: res, aClasser };
 }
 
+/** D118 (relecture C1) : clé d'un relevé lu (période, soldes, totaux) ; deux relevés de même clé = le même déposé deux fois. @param {any} r */
+export function cleReleve(r) {
+  return [r.du, r.au, Math.round(r.ancien * 100), Math.round(r.nouveau * 100), r.totaux ? Math.round(r.totaux.debit * 100) : '', r.totaux ? Math.round(r.totaux.credit * 100) : ''].join('|');
+}
 /**
  * Suite de relevés d'un compte : chaque relevé doit partir du solde où le précédent s'arrête (aucun mois manquant).
  * @param {any[]} lus sorties de lireReleveCA, dans l'ordre
@@ -121,7 +125,7 @@ export function enchainer(lus, { soldeDepart } = {}) {
   // une fois ; le doublon est dit (sinon ses opérations comptaient deux fois et un faux « relevé manquant » apparaissait)
   const vus = new Map(), doublons = /** @type {{ au: string, noms: string[] }[]} */ ([]);
   const ok = lus.filter((r) => !r.erreurs.length || r.operations.length).filter((r) => {
-    const cle = [r.du, r.au, Math.round(r.ancien * 100), Math.round(r.nouveau * 100), r.totaux ? Math.round(r.totaux.debit * 100) : '', r.totaux ? Math.round(r.totaux.credit * 100) : ''].join('|');
+    const cle = cleReleve(r);
     const d = vus.get(cle);
     if (!d) { vus.set(cle, { r, double: null }); return true; }
     if (!d.double) { d.double = { au: r.au, noms: [d.r.nom] }; doublons.push(d.double); }
