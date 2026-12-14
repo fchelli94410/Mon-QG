@@ -120,7 +120,8 @@ test('F4 + GRAVE 1 : résultat FCI 2026 = relevés + extournes, plus-value suppo
 
 test('F4 : Chelsy Invest (même moteur) : 408100 de fin 2025 sans écriture lue = « à vérifier », rien extourné', () => {
   const C = /** @type {any} */ (chiffresSociete('chelsy'));
-  const a = C.liasse.annees['2025'];
+  // D118 (C1, 14/12) : l'écriture de Chelsy est désormais lue (tests/chelsy-c1.test.js) ; la règle reste testée sans elle
+  const a = { ...C.liasse.annees['2025'], coupure: undefined };
   const x = extournesCoupure({ an: 2026, balancePrec: a.balance, comptes: [...PLAN_SOCIETE.coupure, ...(((C.coupureAutres || {}).comptes) || [])], coupure: a.coupure || null });
   assert.deepEqual(x.operations, []);
   assert.deepEqual(x.nonRepris.map((r) => [r.compte, r.reste]), [['408100', -158520]]);

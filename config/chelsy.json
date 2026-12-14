@@ -299,6 +299,40 @@
       "solde": -1010.67
      }
     ],
+    "coupure": {
+     "note": "Lot C1 (D118, 14/12/2026) : écritures de fin d'exercice 2025 (coupure) LUES ligne par ligne dans le grand livre 2025 du cabinet, reprises (extournées) au 1er janvier 2026 vers leur compte d'origine (api/_ecritures.js › extournesCoupure), comme FCI (D111). Seule écriture de coupure 2025 : factures non parvenues (journal DK, pièce 2512-FAR-000001), pas de TVA. Les intérêts courus 518000 (80,98 €, pièce 2512-DK-000002) ne sont pas recopiés ici : ils sont déjà extournés à part (api/_ecritures.js, intérêts courus).",
+     "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Grand livre - Chelsy Invest.pdf (Fideliance, édité le 25/11/2026), lu le 14/12/2026",
+     "ecritures": [
+      {
+       "piece": "2512-FAR-000001",
+       "date": "2025-12-31",
+       "libelle": "Factures non parvenues (FNP CAPEX BILAN, CAPEX JURIDIQUE)",
+       "pages": "2, 5",
+       "lignes": [
+        {
+         "compte": "622600",
+         "lib": "Honoraires",
+         "debit": 966
+        },
+        {
+         "compte": "408100",
+         "lib": "Fournisseurs, factures non parvenues",
+         "credit": 966
+        },
+        {
+         "compte": "622600",
+         "lib": "Honoraires",
+         "debit": 619.2
+        },
+        {
+         "compte": "408100",
+         "lib": "Fournisseurs, factures non parvenues",
+         "credit": 619.2
+        }
+       ]
+      }
+     ]
+    },
     "fiscal": {
      "reintegrations": [
       {
@@ -429,6 +463,22 @@
     "lib": "Intérêts du dépôt à terme et du compte excédent"
    },
    {
+    "re": "^Virement SCI Les Trois M\\b",
+    "compte": "455000",
+    "sens": "credit",
+    "lib": "SCI Les 3M (compte courant)",
+    "piece": false,
+    "raison": "virement reçu de la SCI Les Trois M (nature à vérifier avec le cabinet : le solde 455000 fin 2025 est au crédit) : rangé en 455000 comme au grand livre 2025 (VIR SCI LES TROIS M du 27/11/2025, page 3) ; D118"
+   },
+   {
+    "re": "^Virement Le Trident / rembccchelsy",
+    "compte": "455001",
+    "sens": "credit",
+    "lib": "Compte courant Le Trident",
+    "piece": false,
+    "raison": "remboursement de compte courant reçu de Le Trident : rangé en 455001 comme au grand livre 2025 (VIR LE TRIDENT REMBCCCHELSY TRI, 25/04, 24/07 et 24/10/2025, page 3) ; D118"
+   },
+   {
     "re": "^Virement (Web |De )?Chelsy Invest|Virement interne",
     "compte": "580000",
     "lib": "Virement interne (compte courant ↔ compte excédent)",
@@ -443,7 +493,7 @@
    },
    {
     "compte": "512100",
-    "motif": "compte excédent 65104199288"
+    "motif": "65104199288"
    }
   ],
   "autres": [
@@ -464,7 +514,17 @@
   "organe": "associes",
   "echeance": "06-30",
   "pretAvant": "06-15",
-  "source": "Code civil, art. 1856 (compte rendu de gestion aux associés au moins une fois par an) ; échéance du 30/06 et dossier prêt au 15/06 : cahier des charges compta, exigence S5 (délai des statuts à vérifier)"
+  "source": "Code civil, art. 1856 (compte rendu de gestion aux associés au moins une fois par an) ; échéance du 30/06 et dossier prêt au 15/06 : cahier des charges compta, exigence S5 (délai des statuts à vérifier)",
+  "decisionsLues": {
+   "_note": "Lot C1 (D118, 14/12/2026) : exercices décidés avant Mon QG, recopiés du procès-verbal signé (jamais deviné), comme FCI. reste = compte qui reçoit le solde après la réserve légale ; resultat = bénéfice écrit dans le PV, égal au grand livre 2025 du cabinet (classes 6 et 7).",
+   "2025": {
+    "resultat": 4348.76,
+    "reserveLegale": 2000,
+    "reste": "106800",
+    "date": "2026-06-01",
+    "source": "2026-06-01 - PV AG approbation comptes 2025 - Chelsy Invest.pdf (OneDrive 22.Chelsy Invest/221 - Juridique, signé Docusign), 2e résolution : « bénéfice de 4 348,76 euros […] A la réserve légale 2 000,00 euros ; Au compte « autres réserves » 2 348,76 euros »"
+   }
+  }
  },
  "tva": {
   "note": "06/12/2026 (S7) : Chelsy Invest est traitée non assujettie à la TVA (revenus : parts de SCI et placements, aucune facture avec TVA). Un compte 445 mouvementé est signalé (api/_societes_suivi.js).",

@@ -358,7 +358,6 @@ async function attendusMonQG(soc) {
   } catch (e) { sortie.push({ titre: 'Relances Mon QG illisibles : ' + e.message, source: 'erreur' }); }
   return sortie;
 }
-
 const caches = new Map(); // société|an → { t, data }
 export const viderCaches = () => caches.clear(); // après un choix de Franck (api/_trancher.js)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
@@ -459,16 +458,17 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   }
   const rcfg = /** @type {any} */ ((await import('./_config.js')).chiffresSociete(soc.id))?.releves; // 07/12 (T13) : toute société tenue des réglages
   if (!rcfg) return { juge: null, erreurs: [] };
-  const { relevesComptes, lireReleveCA } = await import('./_releves.js');
+  const { relevesComptes, lireReleveCA, cleReleve } = await import('./_releves.js');
   const parCompte = await (lire || relevesComptes)(at, rcfg, an);
   const erreurs = [], operations = [], regles = [], couverture = [], nonLus = [];
   for (const c of rcfg.comptes || [{ compte: rcfg.compte }]) {
     const l = parCompte[c.compte];
     regles.push(...(c.regles || []).map((r) => ({ ...r, comptes: [c.compte] })));
-    if (!l) continue;
+    if (!l) continue; const vusCle = new Set();
     if (!Array.isArray(l)) { erreurs.push(`débits non jugés (compte ${c.compte}) : ${l.erreur}`); nonLus.push({ compte: c.compte, raison: String(l.erreur || 'non lu').slice(0, 120) }); continue; }
-    for (const r of l) {
+    for (const r of l) { // D118 (relecture C1) : le même relevé déposé deux fois n'est jugé qu'une fois (comme enchainer)
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
+      if (x.du) { const k = cleReleve(x); if (vusCle.has(k)) continue; vusCle.add(k); }
       if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); nonLus.push({ compte: c.compte, nom: r.nom, raison: String(x.erreurs[0] || 'illisible').slice(0, 120) }); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
       if (!(x.erreurs || []).length) couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet » ; COL20 : relevé aux lignes illisibles = pas couvert

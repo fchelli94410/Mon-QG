@@ -110,6 +110,10 @@ export function classerOperations(operations, regles, { banque, attente = '47100
   return { operations: res, aClasser };
 }
 
+/** D118 (relecture C1) : clé d'un relevé lu (période, soldes, totaux) ; deux relevés de même clé = le même déposé deux fois. @param {any} r */
+export function cleReleve(r) {
+  return [r.du, r.au, Math.round(r.ancien * 100), Math.round(r.nouveau * 100), r.totaux ? Math.round(r.totaux.debit * 100) : '', r.totaux ? Math.round(r.totaux.credit * 100) : ''].join('|');
+}
 /**
  * Suite de relevés d'un compte : chaque relevé doit partir du solde où le précédent s'arrête (aucun mois manquant).
  * @param {any[]} lus sorties de lireReleveCA, dans l'ordre
@@ -117,11 +121,21 @@ export function classerOperations(operations, regles, { banque, attente = '47100
  */
 export function enchainer(lus, { soldeDepart } = {}) {
   const erreurs = [];
-  const ok = lus.filter((r) => !r.erreurs.length || r.operations.length);
+  // D118 (C1, 14/12) : le même relevé déposé deux fois (même période, mêmes soldes, mêmes totaux, lus sur le relevé) est compté
+  // une fois ; le doublon est dit (sinon ses opérations comptaient deux fois et un faux « relevé manquant » apparaissait)
+  const vus = new Map(), doublons = /** @type {{ au: string, noms: string[] }[]} */ ([]);
+  const ok = lus.filter((r) => !r.erreurs.length || r.operations.length).filter((r) => {
+    const cle = cleReleve(r);
+    const d = vus.get(cle);
+    if (!d) { vus.set(cle, { r, double: null }); return true; }
+    if (!d.double) { d.double = { au: r.au, noms: [d.r.nom] }; doublons.push(d.double); }
+    d.double.noms.push(r.nom);
+    return false;
+  });
   const tri = [...ok].sort((a, b) => String(a.au).localeCompare(String(b.au)));
   if (tri.length && typeof soldeDepart === 'number' && Math.round(tri[0].ancien * 100) !== Math.round(soldeDepart * 100)) erreurs.push(`premier relevé : ancien solde ${tri[0].ancien} € ≠ solde du bilan ${soldeDepart} €`);
   for (let i = 1; i < tri.length; i++) if (Math.round(tri[i].ancien * 100) !== Math.round(tri[i - 1].nouveau * 100)) erreurs.push(`relevé manquant entre le ${tri[i - 1].au} et le ${tri[i].du}`);
-  return { releves: tri, erreurs, jusquau: tri.length ? tri[tri.length - 1].au : null, solde: tri.length ? tri[tri.length - 1].nouveau : soldeDepart };
+  return { releves: tri, erreurs, doublons, jusquau: tri.length ? tri[tri.length - 1].au : null, solde: tri.length ? tri[tri.length - 1].nouveau : soldeDepart };
 }
 
 /** Nom du relevé le plus récent (tri naturel : « 2025-9 » avant « 2025-12 ») : [] ou [nom]. @param {string[]} noms */

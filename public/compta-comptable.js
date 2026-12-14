@@ -9,7 +9,7 @@
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
-  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard' }; // D115 (F5) : « plus tard » gris clair
+  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard' }; // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
 
   /** Corps du parcours (pur, testé) : b = réponse de /api/compta-etat?vue=comptable (ou null pendant la lecture).
@@ -432,7 +432,7 @@
     if (!Array.isArray(b.etapes)) return docs;
     let h = '';
     // D115 (F5, B10, B11) : « close » dit une fois (en-tête de la page) ; ici une ligne grise, et les points encore à vérifier comptés
-    const nAV = b.etapes.filter((x) => x.etat !== 'fait').length, dS = b.resume && b.resume.date ? ` le ${e(String(b.resume.date).slice(0, 10).split('-').reverse().join('/'))}` : '';
+    const nAV = b.etapes.filter((x) => x.etat !== 'fait' && x.etat !== 'sans objet').length, dS = b.resume && b.resume.date ? ` le ${e(String(b.resume.date).slice(0, 10).split('-').reverse().join('/'))}` : '';
     if (b.definitif) h += `<p class="s" style="margin:0 4px 10px">Comptes arrêtés par le cabinet, décision signée${dS}. Toute correction se fait avec le cabinet.${nAV ? ` <b>${nAV} point${nAV > 1 ? 's' : ''} à vérifier</b> dans le parcours.` : ''}</p>`;
     else if (b.etabli) h += `<div class="card pad"><span class="tagv">Année ${e(b.an || '')} : comptes établis par le cabinet</span><div class="s" style="margin-top:6px">Liasse du cabinet lue ; décision signée pas encore lue.</div></div>`;
     if (b.resume) h += resumeSociete(ui, b.resume);
@@ -454,11 +454,11 @@
     const tard = x.etat === 'plus tard', off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`; // D116 (B-2) : grisé mais lisible
     if (x.id === 'ecritures') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures');
     if (x.id === 'coupure') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures de fin d’année');
-    if (x.id === 'tva') return x.etat === 'fait' ? '' : b('data-action="deposer"', 'Ajouter les déclarations de TVA');
-    if (x.id === 'is') return x.etat === 'fait' || !an ? '' : b(`data-an="${ui.esc(Number(an) - 1)}"`, `Voir le bilan ${Number(an) - 1}`);
+    if (x.id === 'tva') return x.etat === 'fait' ? '' : b('data-action="deposer"', /^Pas soumise/.test(String(x.detail || '')) ? 'Déposer la réponse des impôts' : 'Ajouter les déclarations de TVA'); // D119 (C2, T-1) : société non soumise « à confirmer » : la preuve attendue est la réponse du service des impôts
+    if (x.id === 'is') return x.etat !== 'à vérifier' || !an ? '' : /* D119 (C2, B-1) : seulement quand il y a quelque chose à vérifier dans l'année d'avant */ b(`data-an="${ui.esc(Number(an) - 1)}"`, `Voir le bilan ${Number(an) - 1}`);
     if (x.id === 'liasse') return tard ? off('Voir la liasse') + ' ' + off('Ouvrir la feuille de contrôle') : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=declaration"`, 'Voir la liasse') + (x.etat === 'fait' ? '' : ' ' + b(`data-lien="/societe.html?s=${ui.esc(s)}"`, 'Ouvrir la feuille de contrôle'));
     if (x.id === 'greffe' && x.etat === 'à vérifier') return b('data-action="deposer"', 'Déposer le certificat');
-    if (x.id === 'approbation' || x.id === 'greffe') return x.etat === 'fait' ? '' : b('data-onglet="3"', 'Voir dans l’Agenda');
+    if (x.id === 'approbation' || x.id === 'greffe') return x.etat === 'fait' || x.etat === 'sans objet' ? '' : b('data-onglet="3"', 'Voir dans l’Agenda');
     return '';
   }
   /** Résumé d'une année close de société : résultat de la décision signée, lignes lues dans la liasse du cabinet (rien d'autre). */

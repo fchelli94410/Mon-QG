@@ -70,6 +70,8 @@
 | `tests/compta-forme-fci-f5.test.js` | D115 (lot F5) : forme d’une société à l’IS : étapes 6 à 8 « plus tard » et boutons grisés, un seul « Sources », année close en une ligne grise, comptes bancaires nommés |
 | `tests/compta-forme-fci-f6.test.js` | D116 (lot F6) : échéance de demain en tête de « À faire maintenant », soldes en noir sans « + », « Sources » replié, chiffre clé de l’année close, libellés des papiers reçus |
 | `tests/compta-forme-fci-f7.test.js` | D117 (lot F7) : erreur d’écritures en mots courts, nom d’écran des papiers et aide des échéances lus en config, en-tête de l’Agenda = nombre de la section |
+| `tests/chelsy-c1.test.js` | D118 (lot C1) : fond de Chelsy Invest : relevé en double compté une fois, compte excédent reconnu par son numéro, coupure 2025 lue et reprise, virements des SCI rangés, 2025 close par le PV signé |
+| `tests/compta-forme-chelsy-c2.test.js` | D119 (lot C2) : forme Chelsy Invest : TVA non soumise à confirmer aux impôts, greffe « sans objet », lignes en retard chiffrées, singuliers Papiers |
 | `tests/coupure-extournes.test.js` | D111 (lot F4) : reprise au 1er janvier des écritures de fin d'exercice N-1 lues au grand livre (FCI 2025 → 2026 : 12 extournes au centime, comptes de coupure soldés, FEC équilibré avec le journal EXT), origine non lue = « à vérifier », résultat 2026 provisoire avec la plus-value supposée exclue, Chelsy Invest ; relecture F1+F4 : cotisations de gérant 2026 = 11 223 €, résultat tiré du FEC (opération refusée), liasse = écran + EST, statut et raisons, 2025 sans double reprise, 2027 sans N-1 |
 | `api/_boite_classement.js` | Point 2 (COL4, 07/12) : fiche sûre « groupe|doc » = fichier rangé dans la case d'un autre groupe de la société ; état léger (dossiers, décisions, fiches) de la question « c'est quoi ? » de la nuit (`op=garde&quoi=boite`) |
 | `api/_seance_code.js` | Point 4 (COL7, 07/12) : séance des codes SMS à la date calculée par l'agenda (seancesACode) ; chaque nuit (garde quoi=seance, controles-nuit.yml), tâche datée du jour de la séance créée une semaine avant, une seule par date (source_id seance:<date>), rappel déplacé fermé ; sources et papiers lus dans l'agenda |
@@ -317,6 +319,7 @@
 | `scripts/verifier-secrets.mjs` | Dernière relecture de la sauvegarde de nuit avant son envoi en artefact (07/12, CON2) : passe les règles bloquantes des secrets (api/_secret.js) sur tout le dossier, tables, schema.json, fonctions.json et restauration.txt ; un secret trouvé = code 1, rien ne part, le robot est rouge ; le message donne fichier, ligne et motif, jamais la valeur |
 | `scripts/verrouiller.sh` | C115 (13/12) : dépôt public : avant l’envoi en artefact, le dossier de nuit (sauvegarde/ ou export/) est remplacé par une archive chiffrée (AES-256, clé tirée chaque nuit et chiffrée avec config/sauvegarde-cle-publique.pem) ; échec = étape rouge, rien n’est envoyé |
 | `scripts/deverrouiller.sh` | C115 : rouvre une archive de scripts/verrouiller.sh avec la clé privée de l’utilisateur (gardée hors du dépôt, sur son OneDrive) |
+| `scripts/donnees-test.mjs` | D120 (13/12) : chiffre (AES-256-GCM) et relit les vraies données des tests bloquants ; clé = secret GitHub QG_CLE_DONNEES_TEST, jamais dans le dépôt |
 | `scripts/mesure-rapprochement.mjs` | V5 (06/12) : rejoue chaque appel des tests aux règles de rapprochement relevé ↔ pièce dans deux versions et liste les rapprochements perdus ou gagnés (`node scripts/mesure-rapprochement.mjs HEAD~1 HEAD`) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
@@ -386,6 +389,7 @@
 |---|---|
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
+| `.github/workflows/chiffrer-donnees-test.yml` | D120 (13/12) : à la demande, chiffre chez GitHub un fichier de vraies données de test, retire la copie en clair et pousse sur une branche claude/… |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes ; au dernier passage du jour, les 8 compteurs MES2 ; à part (2e ligne cron 21 h 07, run « T6 seul » écarté de l’état Mémoire, groupe à lui, ordre non garanti), le job ecran-t6 (T6 au navigateur, `robots/t6.mjs`, op mesures-nuit) |
