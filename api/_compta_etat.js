@@ -268,12 +268,16 @@ export async function photo(s, q, _send, deps = {}) {
   if (q.get('copie') === '1') return ce.copieLue(cle);
   const type = await typeEntite(s, deps);
   if (type === 'foyer') {
-    // D123 (lot P1) : perso : rendez-vous et calendrier perso (config/calendrier.json) ; année close = avis d'impôt lu. Aucun chiffre ici.
+    // D123 (lot P1) : perso : rendez-vous et calendrier perso (config/calendrier.json) ; année close = avis d'impôt lu. Chiffre : impôt sur le revenu (api/_compta_impot_perso.js).
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const auj = deps.auj || aujourdhuiParis(), an = Number(q.get('an')) || Number(auj.slice(0, 4));
     const C = deps.config || (await import('./_config.js'));
     const close = !!anneesPerso(C.PERSO, Number(auj.slice(0, 4))).find((x) => x.an === an && x.close);
     const out = /** @type {any} */ ({ entite: s, type, an, close, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, { ...deps, auj })) });
+    try { // D123 (choix de Franck du 14/12 10 h 22) : chiffre du haut = impôt sur le revenu (lu sur l'avis, ou estimé provisoire)
+      const PE = deps.perso || (await import('./_perso.js'));
+      out.impot = (await import('./_compta_impot_perso.js')).impotPerso({ an, perso: C.PERSO, etat: PE.etatPerso(), rejouer: PE.rejouerAvis });
+    } catch (e) { out.impotErreur = /** @type {Error} */ (e).message; }
     if (!out.calendrierErreur && out.agenda === 'ok') await ce.copieGardee(cle, out);
     return out;
   }
