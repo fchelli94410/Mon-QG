@@ -397,7 +397,10 @@ export const avecDelai = (/** @type {Promise<any>} */ p, /** @type {number} */ m
  */
 export async function etatBilan(s, q, deps = {}) {
   // D114 (lot F3) : société à l'IS (type lu en config, jamais par le nom) : parcours en 8 étapes (etatBilanSociete)
-  if (s !== 'lmnp' && (await (await import('./_compta_etat.js')).typeEntite(s, deps)) === 'societeIS') return (await import('./_compta_bilan_societe.js')).etatBilanSociete(s, q, deps); // fichier à part (plafond de 700 lignes)
+  const typeS = s !== 'lmnp' ? await (await import('./_compta_etat.js')).typeEntite(s, deps) : null;
+  if (typeS === 'societeIS') return (await import('./_compta_bilan_societe.js')).etatBilanSociete(s, q, deps); // fichier à part (plafond de 700 lignes)
+  // D124 (lot P2) : perso (« foyer ») : parcours de la déclaration de revenus en 7 étapes (api/_compta_bilan_perso.js)
+  if (typeS === 'foyer') return (await import('./_compta_bilan_perso.js')).etatBilanPerso(s, q, deps);
   if (s !== 'lmnp') return { entite: s, parcours: null, message: 'Parcours en 6 étapes : d’abord pour la location meublée.' };
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const L = deps.lmnp || (await import('./_lmnp.js'));
