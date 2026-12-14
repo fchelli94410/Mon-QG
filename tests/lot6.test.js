@@ -187,7 +187,7 @@ test('R-U7 api.js : vue « reponses » et gestes branchés, sans file des questi
   assert.match(api, /if \(vue === 'reponses'\) return \(await import\('\.\/reponsesVue\.js'\)\)\.vueReponses/);
   assert.match(api, /case 'reponse_modifier':/);
   assert.match(api, /case 'reponse_pas':/);
-  assert.ok(api.indexOf("vue === 'reponses'") < api.indexOf('const file = '), 'avant la file des questions');
+  assert.ok(api.indexOf("vue === 'reponses'") < api.indexOf('await questionsDe('), 'avant la file des questions'); // C118 : file dans questionsDe
   assert.deepEqual(liensPrets({ x: null, y: { tache: 'a' } }, [{ id: 'a' }]).map((p) => p.id), ['y']);
 });
 

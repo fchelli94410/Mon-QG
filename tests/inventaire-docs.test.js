@@ -254,5 +254,7 @@ test('DON2 (relecture 3) : état gardé 10 min en mémoire : 2 vues de suite = 1
   assert.equal(appels, 2, 'cache oublié : relu');
   oublierCache();
   const api = (await import('node:fs')).readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
-  assert.ok(api.indexOf('const pDocs = inv ? inv.etatEnCache()') < api.indexOf('await fileQuestions(c, d, { plan: true') /* C93 : + lecture */, 'lecture lancée avant la file (en parallèle)');
+  assert.ok(api.indexOf('const pDocs = docs || inv.etatEnCache()') < api.indexOf('await fileQuestions(c, d, { plan: true') /* C93 : + lecture */, 'lecture lancée avant la file (en parallèle)');
+  const vj = (await import('node:fs')).readFileSync(new URL('../api/_coeur/vueJour.js', import.meta.url), 'utf8'); // C118 : l'accueil la lance dès le début
+  assert.ok(vj.indexOf('I.etatEnCache()') < vj.indexOf('questionsDe(cp, d, { lecture, docs: pDocs })'), 'accueil : lecture lancée avant la file');
 });

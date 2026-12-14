@@ -231,6 +231,7 @@ test('REL2 écran : seulement les 7 derniers jours ; la page « Fait tout seul �
   assert.match(ecran, /<span>Fait tout seul<\/span>/);
   assert.match(ecran, /<button class="defaire" data-defaire[\s\S]*?>Annuler<\/button>/);
   assert.match(ecran, /action: 'annuler_fait_seul'/);
-  const api = fs.readFileSync(new URL('../api/_coeur/api.js', import.meta.url), 'utf8');
-  assert.match(api, /fait_seul: await \(await import\('\.\/faitSeul\.js'\)\)\.faitsSeulsVue/, 'la vue « jour » donne les lignes');
+  const api = fs.readFileSync(new URL('../api/_coeur/vueJour.js', import.meta.url), 'utf8'); // C118 : vue « jour » sortie de api.js, lue en parallèle
+  assert.match(api, /import\('\.\/faitSeul\.js'\)\.then\(\(F\) => F\.faitsSeulsVue\(base, auj\)\)/, 'la vue « jour » lit les lignes');
+  assert.match(api, /fait_seul: faitSeul,/, 'et les donne');
 });
