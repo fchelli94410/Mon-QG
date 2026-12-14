@@ -160,7 +160,7 @@
     return L.sort((a, b) => a.date.localeCompare(b.date));
   }
   // Ancienne forme, reprise par l'état des lieux de l'accueil (D53) : { date, t, cal, note, source, qui }.
-  const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, note: [x.note, x.estimee ? 'date estimée' : ''].filter(Boolean).join(' · '), source: x.source || '', qui: x.qui, lien: x.lien || null }));
+  const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, estimee: !!x.estimee, note: [x.note, x.estimee ? 'date estimée' : ''].filter(Boolean).join(' · '), source: x.source || '', qui: x.qui, lien: x.lien || null })); // D122 (C4, A-4) : estimee à part, l'Accueil ne garde que « date estimée »
 
   // D106 (G2) : boutons par type d'élément : à déposer = « Déposer » + « Voir dans Papiers » ; à traiter dans Papiers = « Voir dans
   // Papiers » ; échéance que l'appli prépare (règle « qui le fait » lue) = « Voir ce qui est prêt » (onglet Bilan comptable).

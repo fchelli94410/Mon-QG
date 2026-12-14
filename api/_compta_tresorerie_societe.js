@@ -28,7 +28,7 @@ const commence = (/** @type {string} */ n, /** @type {string[]} */ P) => (P || [
 /** Famille d'un compte : préfixe le plus long de la configuration ; sans famille = le compte lui-même (jamais deviné). */
 export function familleDe(compte, plan = PLAN_SOCIETE) {
   const f = [...(plan.familles || [])].filter((x) => String(compte).startsWith(x.prefixe)).sort((a, b) => b.prefixe.length - a.prefixe.length)[0];
-  return f ? { cle: f.prefixe, nom: f.nom } : { cle: String(compte), nom: `Compte ${compte} (famille non définie)` };
+  return f ? { cle: f.prefixe, nom: f.nom, ...(f.nomEcran ? { nomEcran: f.nomEcran } : {}) } : { cle: String(compte), nom: `Compte ${compte} (famille non définie)` };
 }
 
 /** Années closes d'une société : décision d'affectation signée lue, avec sa source (config › approbation › decisionsLues). */
@@ -57,7 +57,7 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, noms = {}, b
     return vide;
   }
   const depart = (/** @type {string} */ c) => { const x = (balancePrec || []).find((y) => String(y.num) === String(c)); return x ? cts(x.solde) : null; };
-  const libBalance = (/** @type {string} */ c) => { const x = (balancePrec || []).find((y) => String(y.num) === String(c)); return x ? String(x.lib || '') : ''; };
+  const libBalance = (/** @type {string} */ c) => { const x = (balancePrec || []).find((y) => String(y.num) === String(c)); return x ? String(x.nom || x.lib || '') : ''; }; // D121 (C3, R-6) : nom d'écran lu en config (nom), sinon libellé de la balance
   // Lignes : chaque mouvement d'un compte bancaire (une opération entre deux comptes bancaires compte deux mouvements)
   const lignes = [], internes = [], placements = [];
   for (const o of tenue.reelles) {
@@ -69,7 +69,7 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, noms = {}, b
       const l = { date: o.date, m, libelle: String(o.libelle || ''), montant: signe * c, banque: String(banque), compte: String(autre), journal: o.journal, source: String(o.piece || '') };
       if (estBanque(autre) || commence(autre, TR.internes)) internes.push(l);
       else if (commence(autre, TR.placements)) placements.push(l);
-      else { const f = familleDe(autre, plan); lignes.push({ ...l, famille: f.cle, familleNom: f.nom }); }
+      else { const f = familleDe(autre, plan); lignes.push({ ...l, famille: f.cle, familleNom: f.nom, ...(f.nomEcran ? { familleEcran: f.nomEcran } : {}) }); }
     }
   }
   const dansPeriode = (/** @type {any} */ l) => l.m >= 1 && l.m <= M;
@@ -86,7 +86,7 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, noms = {}, b
   const P = lignes.filter(dansPeriode);
   const entrees = somme(P.filter((l) => l.montant > 0)), sorties = -somme(P.filter((l) => l.montant < 0));
   const fam = new Map();
-  for (const l of P.filter((x) => x.montant < 0)) { const f = fam.get(l.famille) || { cle: l.famille, nom: l.familleNom, montant: 0 }; f.montant -= l.montant; fam.set(l.famille, f); }
+  for (const l of P.filter((x) => x.montant < 0)) { const f = fam.get(l.famille) || { cle: l.famille, nom: l.familleNom, ...(l.familleEcran ? { nomEcran: l.familleEcran } : {}), montant: 0 }; f.montant -= l.montant; fam.set(l.famille, f); }
   const familles = [...fam.values()].sort((a, b) => b.montant - a.montant);
   const PP = placements.filter(dansPeriode), PI = internes.filter(dansPeriode);
   const listeComptes = (comptes || []).map((c) => {
@@ -124,7 +124,7 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, noms = {}, b
 /** Charges de classe 6 par famille, en centimes (débit positif) : [{ cle, nom, montant }]. */
 function famillesCharges(/** @type {{ compte: string, montant: number }[]} */ mvts, plan) {
   const fam = new Map();
-  for (const x of mvts) { if (!/^6/.test(x.compte) || !x.montant) continue; const f = familleDe(x.compte.slice(0, 2), plan); const o = fam.get(f.cle) || { cle: f.cle, nom: f.nom, montant: 0 }; o.montant += x.montant; fam.set(f.cle, o); }
+  for (const x of mvts) { if (!/^6/.test(x.compte) || !x.montant) continue; const f = familleDe(x.compte.slice(0, 2), plan); const o = fam.get(f.cle) || { ...f, montant: 0 }; o.montant += x.montant; fam.set(f.cle, o); }
   return [...fam.values()].sort((a, b) => a.cle.localeCompare(b.cle));
 }
 

@@ -150,7 +150,7 @@
     else if (sel.chiffre === 'soc.entrees') { L = dans.filter((x) => x.montant > 0); v = TT.entrees; }
     else if (sel.chiffre === 'soc.sorties') { L = dans.filter((x) => x.montant < 0); v = num(TT.sorties) ? -TT.sorties : null; }
     else if (sel.chiffre === 'soc.compte') { L = dans.filter((x) => x.banque === sel.bien); const c = liste(T.comptes).find((x) => x.compte === sel.bien); v = c ? c.reste : null; titre += ` ${ui.esc(sel.bien)}`; }
-    else if (sel.chiffre === 'soc.famille') { L = dans.filter((x) => x.montant < 0 && x.famille === sel.famille); const f = liste(TT.familles).find((x) => x.cle === sel.famille); v = f ? -f.montant : null; titre += f ? ` « ${ui.esc(f.nom)} »` : ''; }
+    else if (sel.chiffre === 'soc.famille') { L = dans.filter((x) => x.montant < 0 && x.famille === sel.famille); const f = liste(TT.familles).find((x) => x.cle === sel.famille); v = f ? -f.montant : null; titre += f ? ` « ${ui.esc(f.nomEcran || f.nom)} »` : ''; }
     else { const m = Number(String(sel.mois || '').slice(5, 7)); L = dans.filter((x) => x.m === m); const x = liste(T.mois).find((y) => y.mois === sel.mois); v = x ? x.reste : null; titre += ` · ${MOIS[m - 1] || ui.esc(sel.mois)}`; }
     const tri = L.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const tot = tri.reduce((a, x) => a + x.montant, 0);
