@@ -64,7 +64,7 @@ const nouveauMonde = async (opt = {}) => {
   return monde;
 };
 
-let lent = 0; // C127 : serveur lent à l'ouverture (ms)
+let lent = 0, lentFiche = 0; // C127 : serveur lent à l'ouverture (ms) ; C134 : fiche lente à préparer (ms)
 const s = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   try {
@@ -73,6 +73,7 @@ const s = http.createServer(async (req, res) => {
       let corps = '';
       for await (const b of req) corps += b;
       const vue = u.searchParams.get('vue') || 'jour';
+      if (lentFiche && vue === 'fiche8') await new Promise((ok) => setTimeout(ok, lentFiche));
       const a = req.method === 'POST' ? JSON.parse(corps || '{}') : null;
       if (a) monde.journal.push(a);
       const r = a ? await agir(a, monde.c) : await lireVue(vue, Object.fromEntries(u.searchParams), monde.c);
@@ -384,6 +385,21 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
   verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0, 'C127 : une vue gardée d’un autre jour n’est pas montrée');
   await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte', { timeout: 8000 }); lent = 0;
   verifier(!err.length, 'C127 : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
+}
+// C134 (14/12 : « les cartes sont beaucoup trop longues à s'ouvrir ») : le serveur met 2,5 s à préparer une fiche ; les fiches du jour
+// affiché se préparent en fond, donc toucher une carte montre sa fiche (titre et ce que Claude a compris) en moins de 0,6 s
+{
+  await nouveauMonde(); lentFiche = 2500;
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte'); await pg.waitForTimeout(9000);
+  const t0 = Date.now(); await pg.tap('.jt-jour:first-child .jt-carte[data-id="t1"] .corps');
+  await pg.waitForSelector('.ficheTel .ft-corps', { timeout: 6000 }).catch(() => {});
+  const vite = Date.now() - t0, titre = await pg.locator('.ficheTel #fiche-titre').count();
+  verifier(titre === 1 && vite < 600, `C134 : fiche préparée d'avance, ouverte en ${vite} ms (serveur 2,5 s)`);
+  await pg.click('.ficheTel [data-fermer]'); await pg.waitForTimeout(300);
+  lentFiche = 0; verifier(!err.length, 'C134 : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }
 // C128 (Franck, 14/12, capture : « on comprend rien et on voit pas les icônes ») : 50 cartes dont 42 en retard + une question,

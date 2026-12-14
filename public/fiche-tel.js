@@ -55,6 +55,26 @@ export function pageFicheTel(f, { retour = 'Aujourd’hui' } = {}) {
     + '</div>';
 }
 
+/** C134 : fiches déjà lues (10 min), pour une ouverture immédiate. */
+const GARDE = new Map(), DUREE_GARDE = 10 * 60 * 1000;
+/** Lit la fiche au serveur et la garde. null = pas de réseau (on laisse « Claude prépare la fiche… »). */
+async function lireFiche(id, o) {
+  let x;
+  try { x = await o.api('&vue=fiche8&id=' + encodeURIComponent(id)); } catch (e) { if (e.message === 'connexion') return null; return { introuvable: true, message: o.messageErreur ? o.messageErreur(e) : e.message }; }
+  if (x && !x.introuvable) GARDE.set(id, { f: x, le: Date.now() });
+  return x;
+}
+/** C134 : prépare en fond les fiches des cartes visibles (2 à la fois, 8 au plus), pour qu'elles s'ouvrent tout de suite. */
+let enFile = Promise.resolve();
+export function prechargerFiches(ids, o) {
+  if (!o || !o.api || !ids || !ids.length) return enFile;
+  enFile = enFile.then(async () => { // choisies au moment de partir : deux appels de suite ne lisent pas deux fois la même fiche
+    const a = [...new Set(ids)].filter((id) => id && !(GARDE.get(id) && Date.now() - GARDE.get(id).le < DUREE_GARDE)).slice(0, 8);
+    for (let k = 0; k < a.length; k += 2) await Promise.all(a.slice(k, k + 2).map((id) => lireFiche(id, o).catch(() => null)));
+  }).catch(() => null);
+  return enFile;
+}
+export const ficheGardee = (id) => !!GARDE.get(id);
 let ouverte = null;
 export function fermerFicheTel() {
   if (!ouverte) return;
@@ -81,19 +101,27 @@ export async function ouvrirFicheTel(li, o) {
   document.body.appendChild(sec); document.body.classList.add('fiche-tel');
   [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertFt = '1'; } });
   let motAvant = '';
-  const garderMot = async () => { const ta = sec.querySelector('[data-mot]'); if (!ta || ta.value === motAvant) return; motAvant = ta.value; await o.action({ action: 'mot', id, texte: ta.value }, null); };
+  const garderMot = async () => { const ta = sec.querySelector('[data-mot]'); if (!ta || ta.value === motAvant) return; motAvant = ta.value; GARDE.delete(id); await o.action({ action: 'mot', id, texte: ta.value }, null); };
   const fermer = () => { garderMot(); fermerFicheTel(); };
   ouverte = { sec, retour: li.querySelector('.corps') || li, fermer };
   document.addEventListener('keydown', echap, true);
   window.scrollTo(0, 0);
-  let f;
-  try { f = await o.api('&vue=fiche8&id=' + encodeURIComponent(id)); } catch (e) { if (e.message === 'connexion') return; f = { introuvable: true, message: o.messageErreur ? o.messageErreur(e) : e.message }; }
-  if (!ouverte || ouverte.sec !== sec) return;
-  sec.innerHTML = pageFicheTel(f, { retour: nom });
-  motAvant = (f.mot && f.mot.texte) || '';
-  if (!f.introuvable) brancherEcriture(sec, f, { ...o, titreChange: (t) => { const x = li.querySelector('.t'); if (x) x.textContent = t; } });
-  sec.querySelector('.ft-retour')?.focus({ preventScroll: true });
-  const apres = (r, dit) => { if (!r || r.ok === false) return; fermerFicheTel(); o.charger(); if (dit) o.toast(dit); };
+  let f = null;
+  const afficher = (x) => {
+    f = x; sec.innerHTML = pageFicheTel(f, { retour: nom });
+    motAvant = (f.mot && f.mot.texte) || '';
+    if (!f.introuvable) brancherEcriture(sec, f, { ...o, titreChange: (t) => { GARDE.delete(id); const y = li.querySelector('.t'); if (y) y.textContent = t; } });
+  };
+  // C134 (utilisateur, 14/12 : « les cartes sont beaucoup trop longues à s'ouvrir… on n'a pas envie de les ouvrir ») : la fiche préparée
+  // d'avance (prechargerFiches) s'affiche tout de suite ; la version fraîche du serveur la remplace ensuite, sauf si l'on est en train d'écrire.
+  const garde = GARDE.get(id), frais = lireFiche(id, o);
+  if (garde) { afficher(garde.f); sec.querySelector('.ft-retour')?.focus({ preventScroll: true }); }
+  const x = await frais;
+  if (!x || !ouverte || ouverte.sec !== sec) return;
+  const ecrit = !!garde && sec.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+  if (!garde || (!ecrit && JSON.stringify(x) !== JSON.stringify(f))) afficher(x);
+  if (!garde) sec.querySelector('.ft-retour')?.focus({ preventScroll: true });
+  const apres = (r, dit) => { if (!r || r.ok === false) return; GARDE.delete(id); fermerFicheTel(); o.charger(); if (dit) o.toast(dit); };
   sec.addEventListener('focusout', (e) => { if (e.target.matches('[data-mot]')) garderMot(); });
   sec.addEventListener('click', async (e) => {
     const c = /** @type {any} */ (e.target);
