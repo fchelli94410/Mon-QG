@@ -305,3 +305,26 @@ test('Relecture 2 : le jour « avant » d’un créneau déplacé est celui de P
     assert.equal(q.action.jour, ajouterJours(veille, 1), 'jour de Paris, pas le jour UTC');
   } finally { brancherGuichet(null); }
 });
+
+// D170 (14/12, point 2) : une question de compta jamais montrée depuis 3 jours passe devant, une seule par jour, plafond inchangé
+test('D170 : la plus ancienne question jamais montrée (3 jours ou plus) prend une place du jour', async () => {
+  const { planDuJour } = await import('../api/_coeur/questionsFile.js');
+  const jour = '2026-12-14';
+  const autres = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, statut: 'ouverte', cree_le: '2026-12-14T08:00:00Z', action: { type: 'meme_tache' }, contexte: {} }));
+  const vieilles = [{ id: 'v1', statut: 'ouverte', cree_le: '2026-12-08T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { source: 'boite' } },
+    { id: 'v2', statut: 'ouverte', cree_le: '2026-12-07T08:00:00Z', action: { type: 'boite_quoi' }, contexte: { source: 'boite' } }];
+  const ouvertes = [...autres, ...vieilles];
+  const p = planDuJour({ ouvertes, toutes: ouvertes, jour });
+  assert.equal(p.file.length, 5, 'plafond de 5 gardé');
+  assert.ok(p.file.some((x) => x.id === 'v2'), 'la plus ancienne passe');
+  assert.ok(!p.file.some((x) => x.id === 'v1'), 'une seule par jour');
+  // 2e passage du même jour : v2 déjà montrée aujourd'hui, aucune autre ancienne ne passe devant
+  const v2 = { ...vieilles[1], contexte: { ...vieilles[1].contexte, posee_jour: jour } };
+  const o2 = [...autres, vieilles[0], v2];
+  const p2 = planDuJour({ ouvertes: o2, toutes: o2, jour });
+  assert.ok(!p2.file.some((x) => x.id === 'v1'));
+  // question récente (moins de 3 jours) : ordre normal, pas de place réservée
+  const recente = { ...vieilles[0], id: 'r', cree_le: '2026-12-13T08:00:00Z' };
+  const o3 = [...autres, recente];
+  assert.ok(!planDuJour({ ouvertes: o3, toutes: o3, jour }).file.some((x) => x.id === 'r'));
+});
