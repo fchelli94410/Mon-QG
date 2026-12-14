@@ -98,6 +98,7 @@ export function pageReglages(d, stockage = globalThis.localStorage) {
   return `<div class="a4 p6 p7 reglages7" data-aujourdhui="${esc((d && d.aujourdhui) || '')}">${tete6()}`
     + '<h1 class="titre"><span>Réglages</span></h1><p class="sous-titre">Gardés sur cet appareil.</p>'
     + REGLAGES.map(ligne).join('')
+    + '<div class="section petite"><h2>Alertes</h2></div><div class="carte rg-carte"><a class="btn-texte" href="/notifications.html">Recevoir les alertes sur ce téléphone</a><p class="rg-aide">Le contrôle de chaque nuit t’envoie une notification s’il trouve un problème.</p></div>'
     + `<button class="btn-texte rg-defaut" data-rg-defaut>${ic('actualiser')}Remettre les réglages d’origine</button>`
     + pied6 + '<div class="annonce rg-annonce" role="status" aria-live="polite"></div></div>';
 }

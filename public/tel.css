@@ -103,22 +103,22 @@ body.tel .jt-menu { position: absolute; right: 8px; top: 52px; z-index: 6; min-w
 body.tel .jt-menu[hidden] { display: none; }
 body.tel .jt-menu button { display: block; width: 100%; min-height: 48px; padding: 0 16px; text-align: left; font-size: 1.118rem; color: var(--texte); }
 body.tel .jt-sous { margin: 0 16px 6px; font-size: 1rem; line-height: 1.35; color: var(--gris); }
-body.tel .jt-liste { flex: 0 1 auto; min-height: 52px; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; margin: 0; padding: 4px 10px 6px; display: flex; flex-direction: column; gap: 8px; }
-body.tel .jt-carte { display: grid; grid-template-columns: 44px 1fr; column-gap: 6px; align-items: center; padding: 6px 12px 6px 4px; position: relative; background: #FFFFFF; border-radius: 12px; box-shadow: 0 1px 1px rgba(0, 0, 0, .14), 0 0 1px rgba(0, 0, 0, .16); touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.tel .jt-liste { flex: 0 1 auto; min-height: 160px; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; margin: 0; padding: 2px 8px 6px; display: flex; flex-direction: column; gap: 6px; }
+body.tel .jt-carte { display: grid; grid-template-columns: 44px 1fr; column-gap: 0; align-items: start; padding: 2px 12px 2px 2px; position: relative; background: #FFFFFF; border-radius: 12px; box-shadow: 0 1px 1px rgba(0, 0, 0, .14), 0 0 1px rgba(0, 0, 0, .16); touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body.tel .jt-carte.deja { display: none; } /* faites avant l'ouverture : dans « ··· » > Voir les faites */
 body.tel .jt-jour.voir-faites .jt-carte.deja { display: grid; }
-body.tel .jt-rond { width: 44px; height: 44px; display: grid; place-items: center; }
-body.tel .jt-rond i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--contour); transition: background .2s, border-color .2s; }
+body.tel .jt-rond { width: 44px; height: 44px; display: grid; place-items: center; } /* C129 : rond à hauteur de la 1re ligne, comme Trello */
+body.tel .jt-rond i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--contour); transition: background .2s, border-color .2s; }
 body.tel .jt-carte.retard .jt-rond i { border-color: var(--corail-trait); }
 body.tel .jt-carte.g-relance .jt-rond i { border-style: dashed; border-color: var(--accent); }
 body.tel .jt-cal svg.i { width: 24px; height: 24px; color: var(--accent); }
 body.tel .jt-carte.faite .jt-rond i { background: var(--vert) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 18px no-repeat; border-color: var(--vert); }
-body.tel .jt-carte .corps { display: block; width: 100%; padding: 8px 0; min-height: 44px; text-align: left; cursor: pointer; }
+body.tel .jt-carte .corps { display: block; width: 100%; padding: 10px 0; min-height: 44px; text-align: left; cursor: pointer; }
 body.tel .jt-jour > :not(.jt-liste) { flex: none; }
-body.tel .jt-carte .t { display: block; font-size: 1.294rem; font-weight: 400; line-height: 1.3; color: var(--texte); overflow-wrap: break-word; hyphens: auto; }
+body.tel .jt-carte .t { display: block; font-size: 1.118rem; font-weight: 400; line-height: 1.25; color: var(--texte); overflow-wrap: break-word; hyphens: auto; }
 body.tel .jt-carte .prio { color: var(--corail-texte); font-size: .8em; }
-body.tel .jt-carte .d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 1rem; line-height: 1.35; color: var(--gris); }
-body.tel .jt-et { display: inline-block; padding: 1px 8px; border-radius: 8px; background: var(--bleu-pale); color: var(--accent); font-weight: 500; }
+body.tel .jt-carte .d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: .882rem; line-height: 1.3; color: var(--gris); }
+body.tel .jt-et { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--bleu-pale); color: var(--accent); font-weight: 500; }
 body.tel .jt-et.r { background: #FBEDE8; color: var(--corail-texte); }
 body.tel .jt-et.rel { background: #F1EAFA; color: #7A4FB5; }
 body.tel .jt-et.ech { background: #FBF3DC; color: #9A6A00; }
@@ -131,9 +131,9 @@ body.tel .a4.jt.glisse .jt-liste { scroll-behavior: auto; }
 body.tel .a4.jt.bord-g .jt-jours { box-shadow: inset 10px 0 0 rgba(var(--calque), .25); }
 body.tel .a4.jt.bord-d .jt-jours { box-shadow: inset -10px 0 0 rgba(var(--calque), .25); }
 body.tel .jt-vide { margin: 4px 16px 2px; font-size: 1.118rem; color: var(--gris); }
-body.tel .jt-asavoir { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 6px 16px 0; color: var(--accent); font-size: 1rem; }
-body.tel .jt-asavoir svg.i { width: 20px; height: 20px; }
-body.tel .jt-question { margin: 8px 10px 0; }
+body.tel .jt-infos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 12px 0; } /* C128 : question et À savoir en petits boutons, sous les cartes */
+body.tel .jt-info { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: #FFFFFF; color: var(--accent); font-size: 1rem; font-weight: 500; box-shadow: 0 0 0 1px rgba(26, 79, 176, .25); }
+body.tel .jt-info svg.i { width: 20px; height: 20px; flex: none; }
 body.tel .jt-ajout { display: flex; align-items: center; min-height: 52px; margin: 8px 10px 0; padding: 0 14px; border-radius: 12px; background: rgba(0, 0, 0, .06); color: var(--gris); font-size: 1.118rem; font-weight: 500; text-align: left; }
 /* relecture C124 : M1 fondu et « ↓ N autres » quand la colonne continue ; M2 le coach (aujourd'hui) et le badge de J'attends */
 body.tel .jt-liste.suite { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); }
@@ -148,10 +148,10 @@ body.tel .tel-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-w
 :root.grand body.tel .jt-tete { padding-top: 0; padding-bottom: 0; }
 :root.grand body.tel .jt-liste { padding-top: 2px; }
 :root.grand body.tel .jt-sous { margin-bottom: 0; font-size: clamp(16px, .824rem, 22px); line-height: 1.2; }
-:root.grand body.tel .jt-carte .t { font-size: clamp(22px, 1rem, 34px); }
+:root.grand body.tel .jt-carte .t { font-size: clamp(22px, 1rem, 34px); line-height: 1.3; }
 :root.grand body.tel .jt-carte .d { font-size: clamp(16px, .824rem, 24px); }
 :root.grand body.tel .jt-ajout { min-height: 48px; font-size: clamp(18px, .941rem, 28px); }
-:root.grand body.tel :is(.jt-asavoir, .jt-coach, .jt-encore) { font-size: clamp(16px, .824rem, 24px); }
+:root.grand body.tel :is(.jt-info, .jt-coach, .jt-encore) { font-size: clamp(16px, .824rem, 24px); }
 body.tel .jt-manque { margin: 8px 20px 0; font-size: 1rem; color: var(--gris); }
 body.tel .jt-points { position: fixed; left: 0; right: 0; bottom: var(--barre); z-index: 5; display: flex; justify-content: center; gap: 0; height: 52px; align-items: center; background: color-mix(in srgb, var(--fond) 92%, transparent); }
 body.tel .jt-points button { width: 44px; height: 44px; display: grid; place-items: center; }

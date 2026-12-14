@@ -38,7 +38,7 @@ const maintenant = new Date().toISOString();
 const DA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const fiche = (id, titre) => ({ id, url: null, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] }, 'Archivé': { checkbox: false } } });
 let monde;
-const nouveauMonde = async () => {
+const nouveauMonde = async (opt = {}) => {
   const base = baseMemoire({
     qg_taches: [
       { id: 't1', statut: 'ouverte', titre: 'Envoyer le relevé inventé', date: auj, dossier_id: DA, cree_le: maintenant },
@@ -47,13 +47,15 @@ const nouveauMonde = async () => {
       { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant },
       { id: 't6', statut: 'ouverte', titre: 'Carte inventée à glisser', date: auj, cree_le: maintenant },
       { id: 't5', statut: 'faite', titre: 'Tâche inventée déjà faite', date: auj, cree_le: maintenant, faite_le: maintenant },
+      ...(opt.beaucoup ? Array.from({ length: 45 }, (_, i) => ({ id: 'v' + i, statut: 'ouverte', titre: 'Envoyer à la société inventée n° ' + (i + 1) + ' le dossier complet', date: ajouterJours(auj, -3), cree_le: maintenant })) : []),
       ...Array.from({ length: 9 }, (_, i) => ({ id: 'l' + i, statut: 'ouverte', titre: 'Tâche inventée de la longue liste n° ' + (i + 1), date: ajouterJours(auj, 3), cree_le: maintenant }))
     ],
     qg_relances: [
       { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Devis inventé', contact: 'Société Exemple', envoye_le: ajouterJours(auj, -6), prochaine: auj, version: 1, cree_le: maintenant, source: 'tri' },
       { id: 'r2', statut: 'ouverte', genre: 'attente', objet: 'Pièce inventée', contact: 'Agence Test', envoye_le: ajouterJours(auj, -1), prochaine: ajouterJours(auj, 3), dossier_id: DA, version: 1, cree_le: maintenant, source: 'tri' }
     ],
-    qg_historique: []
+    qg_historique: [],
+    qg_questions: opt.beaucoup ? [{ id: 'q1', cle: 'mr:q1', statut: 'ouverte', posee_le: auj, cree_le: maintenant, choix: ['Oui', 'Non'], texte: 'Ce mail de Société Exemple du 10/12 est la réponse pour « Devis inventé » ?', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Société Exemple' } }, contexte: {} }] : []
   });
   await base.etatEcrire('fiches:import', { le: maintenant, importees: 1 });
   await base.etatEcrire('fiche:' + DA, fiche(DA, 'Dossier inventé A'));
@@ -344,6 +346,28 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
   verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0, 'C127 : une vue gardée d’un autre jour n’est pas montrée');
   await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte', { timeout: 8000 }); lent = 0;
   verifier(!err.length, 'C127 : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
+}
+// C128 (Franck, 14/12, capture : « on comprend rien et on voit pas les icônes ») : 50 cartes dont 42 en retard + une question,
+// texte à 200 % : les cartes d'abord (au moins 2 entières avec leur rond), la question en un petit bouton qui ouvre sa page Oui / Non
+for (const taille of [100, 200]) {
+  await nouveauMonde({ beaucoup: true });
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  await cx.addInitScript((t) => localStorage.setItem('qg_reglages', JSON.stringify(t > 100 ? { taille: t } : {})), taille);
+  const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte'); await pg.waitForTimeout(600);
+  const m = await pg.evaluate(() => {
+    const p = document.querySelector('.jt-jour.auj'), l = p.querySelector('.jt-liste').getBoundingClientRect();
+    const entieres = [...p.querySelectorAll('.jt-carte')].filter((c) => { const r = c.getBoundingClientRect(); return r.top >= l.top - 1 && r.bottom <= l.bottom + 1; });
+    const ronds = entieres.filter((c) => { const r = c.querySelector('.jt-rond').getBoundingClientRect(); return r.width >= 20 && r.height >= 20; }).length;
+    return { entieres: entieres.length, ronds, grosseQ: !!p.querySelector('.carte.question'), bouton: (p.querySelector('.jt-infos [data-ouvrir-q]') || {}).textContent || '' };
+  });
+  verifier(m.entieres >= (taille > 100 ? 1 : 3) && m.ronds === m.entieres && !m.grosseQ && /1 question/.test(m.bouton), `C128 : ${taille} %, ${m.entieres} cartes entières avec leur rond, question en un bouton « ${m.bouton} »`);
+  await pg.screenshot({ path: path.join(DOSSIER, `c128-${taille}.png`) });
+  await pg.click('.jt-infos [data-ouvrir-q]'); await pg.waitForSelector('.q4.page', { timeout: 5000 }).catch(() => {});
+  verifier(await pg.locator('.q4.page').count() === 1 && await pg.locator('.q4.page button', { hasText: 'Oui' }).count() >= 1, 'C128 : le bouton ouvre la question en page, avec Oui');
+  await pg.screenshot({ path: path.join(DOSSIER, 'c128-question.png') });
+  verifier(!err.length, 'C128 : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
