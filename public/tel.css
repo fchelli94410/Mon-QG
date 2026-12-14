@@ -105,8 +105,6 @@ body.tel .jt-menu button { display: block; width: 100%; min-height: 48px; paddin
 body.tel .jt-sous { margin: 0 16px 6px; font-size: 1rem; line-height: 1.35; color: var(--gris); }
 body.tel .jt-liste { flex: 0 1 auto; min-height: 160px; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; margin: 0; padding: 2px 8px 6px; display: flex; flex-direction: column; gap: 6px; }
 body.tel .jt-carte { display: grid; grid-template-columns: 44px 1fr; column-gap: 0; align-items: start; padding: 2px 12px 2px 2px; position: relative; background: #FFFFFF; border-radius: 12px; box-shadow: 0 1px 1px rgba(0, 0, 0, .14), 0 0 1px rgba(0, 0, 0, .16); touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-body.tel .jt-carte.deja { display: none; } /* faites avant l'ouverture : dans « ··· » > Voir les faites */
-body.tel .jt-jour.voir-faites .jt-carte.deja { display: grid; }
 body.tel .jt-rond { width: 44px; height: 44px; display: grid; place-items: center; } /* C129 : rond à hauteur de la 1re ligne, comme Trello */
 body.tel .jt-rond i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--contour); transition: background .2s, border-color .2s; }
 body.tel .jt-carte.retard .jt-rond i { border-color: var(--corail-trait); }
@@ -216,3 +214,7 @@ body.tel .jt-barre i { position: absolute; right: 3px; top: 0; width: 6px; borde
 body.tel .jt-barre.tire i { right: 2px; width: 8px; background: rgba(0, 0, 0, .5); }
 body.tel .jt-liste { scrollbar-width: none; } body.tel .jt-liste::-webkit-scrollbar { display: none; }
 body.tel .jt-fantome.pose { box-shadow: 0 1px 1px rgba(0, 0, 0, .14) !important; }
+/* C136 : étiquettes Tâche et Rendez-vous, mêmes pastilles douces que Relance et Échéance */
+body.tel .jt-et.tac { background: #EDEBE6; color: #5E5B55; }
+body.tel .jt-et.rdv { background: #E6F0E3; color: #3F6B35; margin-left: 4px; }
+body.tel .jt-et.mail { background: #E3F2FC; color: #0E6FAE; }

@@ -35,6 +35,8 @@ lecteurs.outlook = async () => ({ lire: async () => ({ statut: 404 }), ecrire: a
 const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const demain = ajouterJours(auj, 1);
 const maintenant = new Date().toISOString();
+const plusTard = new Date(Date.now() + 60000).toISOString(); // C136 : la carte à glisser n'est pas la 1re (les retards sont en bas)
+const encorePlusTard = new Date(Date.now() + 120000).toISOString();
 const DA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const fiche = (id, titre) => ({ id, url: null, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] }, 'Archivé': { checkbox: false } } });
 let monde;
@@ -43,9 +45,9 @@ const nouveauMonde = async (opt = {}) => {
     qg_taches: [
       { id: 't1', statut: 'ouverte', titre: 'Envoyer le relevé inventé', date: auj, dossier_id: DA, cree_le: maintenant },
       { id: 't2', statut: 'ouverte', titre: 'Étape inventée en retard', date: ajouterJours(auj, -2), dossier_id: DA, cree_le: maintenant },
-      { id: 't3', statut: 'ouverte', titre: 'Rembourser la caution inventée de l’appartement de la rue Imaginaire, avec un titre vraiment très long pour tenir sur trois lignes', date: auj, cree_le: maintenant },
+      { id: 't3', statut: 'ouverte', titre: 'Rembourser la caution inventée de l’appartement de la rue Imaginaire, avec un titre vraiment très long pour tenir sur trois lignes', date: auj, cree_le: encorePlusTard },
       { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant },
-      { id: 't6', statut: 'ouverte', titre: 'Carte inventée à glisser', date: auj, cree_le: maintenant },
+      { id: 't6', statut: 'ouverte', titre: 'Carte inventée à glisser', date: auj, cree_le: plusTard },
       { id: 't5', statut: 'faite', titre: 'Tâche inventée déjà faite', date: auj, cree_le: maintenant, faite_le: maintenant },
       ...(opt.beaucoup ? Array.from({ length: 45 }, (_, i) => ({ id: 'v' + i, statut: 'ouverte', titre: 'Envoyer à la société inventée n° ' + (i + 1) + ' le dossier complet', date: ajouterJours(auj, -3), cree_le: maintenant })) : []),
       ...Array.from({ length: 9 }, (_, i) => ({ id: 'l' + i, statut: 'ouverte', titre: 'Tâche inventée de la longue liste n° ' + (i + 1), date: ajouterJours(auj, 3), cree_le: maintenant }))
@@ -186,8 +188,9 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     const ordreDe = (i) => pg.evaluate((k) => [...document.querySelectorAll('.jt-jour')[k].querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((c) => c.dataset.id), i);
     const recharge = async () => { await pg.reload(); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour', { timeout: 15000 }); await pg.waitForTimeout(600); };
     const avantG = await ordreDe(0);
-    await enHaut(); const de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child');
-    await glisser(de, Array.from({ length: 10 }, (_, k) => [de[0], de[1] + (haut[1] - 24 - de[1]) * (k + 1) / 10]));
+    await enHaut(); const haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child'), de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+    { const lt = await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-liste').getBoundingClientRect().top), cible = Math.max(lt + 6, haut[1] - 24); // C136 : on tient en haut de la colonne le temps qu'elle remonte (Trello)
+      await glisser(de, [...Array.from({ length: 10 }, (_, k) => [de[0], de[1] + (cible - de[1]) * (k + 1) / 10]), [de[0], cible, 1800]]); }
     const ordreG = await ordreDe(0), envoi1 = monde.journal.filter((a) => a.action === 'glisser').pop();
     verifier(avantG.indexOf('t6') > 0 && ordreG[0] === 't6' && !!envoi1 && envoi1.id === 't6' && envoi1.jour === auj && envoi1.ids[0] === 't6', `${L} C124 : appui long + glisser vers le haut = carte réordonnée dans le jour, action « glisser » du cœur (${avantG.join(',')} → ${ordreG.join(',')})`);
     await recharge();
@@ -209,7 +212,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       const lb = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); const r = l.getBoundingClientRect(); return { bas: r.bottom, deborde: l.scrollHeight > l.clientHeight + 4 }; });
       await toucher('touchStart', [d1]); await pg.waitForTimeout(450);
       for (let k = 1; k <= 6; k++) { await toucher('touchMove', [[d1[0], d1[1] + (lb.bas - 20 - d1[1]) * k / 6]]); await pg.waitForTimeout(30); }
-      await pg.waitForTimeout(900);
+      await pg.waitForTimeout(1600); // C135 : comme Trello, le défilement démarre doucement (1,2 s)
       const defile = await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-liste').scrollTop);
       if (lb.deborde) verifier(defile > 20, `${L} F2 : doigt immobile près du bas de la colonne = elle défile seule (${defile} px)`);
       const ong = await pg.locator('#onglets').boundingBox();
