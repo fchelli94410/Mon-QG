@@ -50,8 +50,8 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion. — **Fait le 14/12** : export complet relu chaque nuit du 09 au 14/12 (run 49194554110 : « export relu : ok », archive chiffrée de 35,5 Mo gardée 90 jours) ; export mensuel CSV + PDF dans OneDrive « Exports Mon QG/2026-12 » (D137).
 
 ## G. Être sûr que ce qui est affiché est vrai (7)
-32. Chaque information affichée a sa source. — État au 08/12 au soir : en ligne et vu le 08/12 (LMNP 238 cases vérifiées, FCI 66).
-33. Le statut « vérifié » n'est posé que par un contrôle automatique, jamais à la main. — État au 08/12 au soir : en ligne et vu le 08/12 (statuts posés par le code fixe).
+32. Chaque information affichée a sa source. — **Fait le 14/12** : vu en production (Chelsy 2026 : chaque case cite ses fichiers, 25 vérifiées ; LMNP 238 et FCI 66 le 08/12) (D139).
+33. Le statut « vérifié » n'est posé que par un contrôle automatique, jamais à la main. — **Fait le 14/12** : vu en production (statuts posés par le code fixe, contrôle daté du 14/12 : 25 vérifiées, 0 non vérifiable) (D139).
 34. Un contrôle chaque jour, sans aller sur les sites. — État au 14/12 : en ligne ; les clés de notification sont créées et gardées par le serveur (D138) ; reste l'abonnement du téléphone de Franck (bouton de /notifications.html) et une 1re notification reçue.
 35. Une période validée par Franck ne peut plus être modifiée sans laisser de trace. — État au 08/12 au soir : en ligne ; jamais exercé sur une vraie période signée.
 36. Ajouter ou modifier un site dans l'appli, sans toucher au code.
