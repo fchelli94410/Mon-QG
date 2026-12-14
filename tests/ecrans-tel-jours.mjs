@@ -35,6 +35,8 @@ lecteurs.outlook = async () => ({ lire: async () => ({ statut: 404 }), ecrire: a
 const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const demain = ajouterJours(auj, 1);
 const maintenant = new Date().toISOString();
+const plusTard = new Date(Date.now() + 60000).toISOString(); // C136 : la carte à glisser n'est pas la 1re (les retards sont en bas)
+const encorePlusTard = new Date(Date.now() + 120000).toISOString();
 const DA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const fiche = (id, titre) => ({ id, url: null, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] }, 'Archivé': { checkbox: false } } });
 let monde;
@@ -43,9 +45,9 @@ const nouveauMonde = async (opt = {}) => {
     qg_taches: [
       { id: 't1', statut: 'ouverte', titre: 'Envoyer le relevé inventé', date: auj, dossier_id: DA, cree_le: maintenant },
       { id: 't2', statut: 'ouverte', titre: 'Étape inventée en retard', date: ajouterJours(auj, -2), dossier_id: DA, cree_le: maintenant },
-      { id: 't3', statut: 'ouverte', titre: 'Rembourser la caution inventée de l’appartement de la rue Imaginaire, avec un titre vraiment très long pour tenir sur trois lignes', date: auj, cree_le: maintenant },
+      { id: 't3', statut: 'ouverte', titre: 'Rembourser la caution inventée de l’appartement de la rue Imaginaire, avec un titre vraiment très long pour tenir sur trois lignes', date: auj, cree_le: encorePlusTard },
       { id: 't4', statut: 'ouverte', titre: 'Tâche inventée de demain', date: demain, cree_le: maintenant },
-      { id: 't6', statut: 'ouverte', titre: 'Carte inventée à glisser', date: auj, cree_le: maintenant },
+      { id: 't6', statut: 'ouverte', titre: 'Carte inventée à glisser', date: auj, cree_le: plusTard },
       { id: 't5', statut: 'faite', titre: 'Tâche inventée déjà faite', date: auj, cree_le: maintenant, faite_le: maintenant },
       ...(opt.beaucoup ? Array.from({ length: 45 }, (_, i) => ({ id: 'v' + i, statut: 'ouverte', titre: 'Envoyer à la société inventée n° ' + (i + 1) + ' le dossier complet', date: ajouterJours(auj, -3), cree_le: maintenant })) : []),
       ...Array.from({ length: 9 }, (_, i) => ({ id: 'l' + i, statut: 'ouverte', titre: 'Tâche inventée de la longue liste n° ' + (i + 1), date: ajouterJours(auj, 3), cree_le: maintenant }))
@@ -149,9 +151,9 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     const badge = await pg.locator('#onglets [data-vue="attends"] .tel-badge').textContent().catch(() => '');
     verifier(badge === String(h.tuiles.attends) && h.tuiles.attends > 0 && (await pg.locator('#onglets [data-vue="attends"]').getAttribute('aria-label')) === `J’attends, ${h.tuiles.attends}`, `${L} M2 : badge doux « ${badge} » sur l’onglet J’attends (vue huit : ${h.tuiles.attends})`);
     // C124 : la présentation du tableau Trello de Franck
-    const tr = await pg.evaluate(() => { const l = [...document.querySelectorAll('.jt-jour')], a = l[0].getBoundingClientRect(), b = l[1].getBoundingClientRect(), c = l[0].querySelector('.jt-carte[data-id]'); return { fond: getComputedStyle(l[0]).backgroundColor, page: getComputedStyle(document.body).backgroundColor, rayon: parseFloat(getComputedStyle(l[0]).borderTopLeftRadius), large: Math.round(a.width), voisin: Math.round(b.left), w: innerWidth, h2: l.map((s) => s.querySelector('.jt-tete h2').textContent), menu: l.every((s) => s.querySelector('.jt-tete .jt-nb') && s.querySelector('.jt-tete [data-menu]')), ajout: l.every((s) => s.querySelector('.jt-ajout').textContent === '+ Ajouter une carte' && (s.lastElementChild.classList.contains('jt-ajout') || (s.classList.contains('auj') && s.lastElementChild.previousElementSibling.classList.contains('jt-ajout')))), carte: getComputedStyle(c).backgroundColor, ombre: getComputedStyle(c).boxShadow !== 'none', groupes: document.querySelectorAll('.jt-groupe, .jt-jour h3').length, snap: getComputedStyle(document.querySelector('#jt-jours')).scrollSnapType }; });
+    const tr = await pg.evaluate(() => { const violet = getComputedStyle(document.body).backgroundImage, l = [...document.querySelectorAll('.jt-jour')], a = l[0].getBoundingClientRect(), b = l[1].getBoundingClientRect(), c = l[0].querySelector('.jt-carte[data-id]'); return { violet, fond: getComputedStyle(l[0]).backgroundColor, page: getComputedStyle(document.body).backgroundColor, rayon: parseFloat(getComputedStyle(l[0]).borderTopLeftRadius), large: Math.round(a.width), voisin: Math.round(b.left), w: innerWidth, h2: l.map((s) => s.querySelector('.jt-tete h2').textContent), menu: l.every((s) => s.querySelector('.jt-tete .jt-nb') && s.querySelector('.jt-tete [data-menu]')), ajout: l.every((s) => s.querySelector('.jt-ajout').textContent === '+ Ajouter une carte' && (s.lastElementChild.classList.contains('jt-ajout') || (s.classList.contains('auj') && s.lastElementChild.previousElementSibling.classList.contains('jt-ajout')))), carte: getComputedStyle(c).backgroundColor, ombre: getComputedStyle(c).boxShadow !== 'none', groupes: document.querySelectorAll('.jt-groupe, .jt-jour h3').length, snap: getComputedStyle(document.querySelector('#jt-jours')).scrollSnapType }; });
     verifier(tr.fond !== tr.page && tr.rayon >= 12 && tr.large >= tr.w - 60 && tr.large <= tr.w - 30 && tr.voisin < tr.w && tr.carte === 'rgb(255, 255, 255)' && tr.ombre && /x mandatory/.test(tr.snap), `${L} C124 : un panneau gris arrondi par jour, presque pleine largeur, le voisin dépasse, cartes blanches ombrées, page par page (${tr.large}/${tr.w}, voisin à ${tr.voisin}, ${tr.fond})`);
-    verifier(tr.h2.every((x) => /^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d{1,2}$/.test(x)) && tr.menu && tr.ajout && tr.groupes === 0 && (([r, v, bl]) => Math.min(r, v, bl) >= 235 && r - bl <= 12)((tr.page.match(/\d+/g) || []).map(Number)), `${L} C124 : en-tête « ${tr.h2[0]} » avec nombre et « ··· », « + Ajouter une carte » en bas, plus de groupes, fond crème de l’appli (${tr.page}, pas le rose de Trello)`);
+    verifier(tr.h2.every((x) => /^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d{1,2}$/.test(x)) && tr.menu && tr.ajout && tr.groupes === 0 && /rgb\(108, 79, 163\)/.test(tr.violet || ''), `${L} C124 : en-tête « ${tr.h2[0]} » avec nombre et « ··· », « + Ajouter une carte » en bas, plus de groupes, fond violet comme Trello (C137) (${tr.page}, pas le rose de Trello)`);
     // A1 : aucun titre ni sous-ligne coupés (pas de « … », pas de ligne cachée), pas de défilement de côté de la page
     const coupes = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].slice(0, 2).flatMap((x) => [...x.querySelectorAll('.jt-carte .t, .jt-carte .d')])
       .filter((e) => { const c = getComputedStyle(e); return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || c.textOverflow === 'ellipsis' || (c.webkitLineClamp && c.webkitLineClamp !== 'none'); }).map((e) => e.textContent));
@@ -186,8 +188,9 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     const ordreDe = (i) => pg.evaluate((k) => [...document.querySelectorAll('.jt-jour')[k].querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((c) => c.dataset.id), i);
     const recharge = async () => { await pg.reload(); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour', { timeout: 15000 }); await pg.waitForTimeout(600); };
     const avantG = await ordreDe(0);
-    await enHaut(); const de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child');
-    await glisser(de, Array.from({ length: 10 }, (_, k) => [de[0], de[1] + (haut[1] - 24 - de[1]) * (k + 1) / 10]));
+    await enHaut(); const haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child'), de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+    { const lt = await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-liste').getBoundingClientRect().top), cible = Math.max(lt + 6, haut[1] - 24); // C136 : on tient en haut de la colonne le temps qu'elle remonte (Trello)
+      await glisser(de, [...Array.from({ length: 10 }, (_, k) => [de[0], de[1] + (cible - de[1]) * (k + 1) / 10]), [de[0], cible, 1800]]); }
     const ordreG = await ordreDe(0), envoi1 = monde.journal.filter((a) => a.action === 'glisser').pop();
     verifier(avantG.indexOf('t6') > 0 && ordreG[0] === 't6' && !!envoi1 && envoi1.id === 't6' && envoi1.jour === auj && envoi1.ids[0] === 't6', `${L} C124 : appui long + glisser vers le haut = carte réordonnée dans le jour, action « glisser » du cœur (${avantG.join(',')} → ${ordreG.join(',')})`);
     await recharge();
@@ -209,7 +212,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       const lb = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); const r = l.getBoundingClientRect(); return { bas: r.bottom, deborde: l.scrollHeight > l.clientHeight + 4 }; });
       await toucher('touchStart', [d1]); await pg.waitForTimeout(450);
       for (let k = 1; k <= 6; k++) { await toucher('touchMove', [[d1[0], d1[1] + (lb.bas - 20 - d1[1]) * k / 6]]); await pg.waitForTimeout(30); }
-      await pg.waitForTimeout(900);
+      await pg.waitForTimeout(1600); // C135 : comme Trello, le défilement démarre doucement (1,2 s)
       const defile = await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-liste').scrollTop);
       if (lb.deborde) verifier(defile > 20, `${L} F2 : doigt immobile près du bas de la colonne = elle défile seule (${defile} px)`);
       const ong = await pg.locator('#onglets').boundingBox();
@@ -281,8 +284,8 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       const m = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = 0; l.dispatchEvent(new Event('scroll')); const r = l.getBoundingClientRect(), c = [...l.children].filter((x) => x.offsetParent); const cachees = c.filter((x) => x.getBoundingClientRect().bottom > r.bottom + 2).length, entieres = c.filter((x) => { const b = x.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; }).length; const e = l.nextElementSibling; return { cachees, entieres, texte: e.hidden ? '' : e.textContent, suite: l.classList.contains('suite') }; });
       verifier(m.cachees > 0 ? m.suite && m.texte === `↓ ${m.cachees} ${m.cachees > 1 ? 'autres' : 'autre'}` : !m.texte, `${L} M1 : « ${m.texte || 'rien'} » et fondu quand la colonne continue (${m.cachees} cachées)`);
       verifier(m.entieres >= 2, `${L} M1 : au moins 2 cartes entières visibles dans le panneau d'aujourd'hui (${m.entieres})`);
-      if (taille > 100) { const hg = await pg.evaluate(() => { const j = document.querySelector('.jt-jour.auj'), l = j.querySelector('.jt-liste'), c = l.querySelector('.jt-carte:not(.deja) .t'); return { haut: Math.round(l.getBoundingClientRect().top), carte: parseFloat(getComputedStyle(c).fontSize), base: parseFloat(getComputedStyle(document.documentElement).fontSize) }; });
-        verifier(hg.haut <= 80 && hg.carte >= hg.base, `${L} F3 : en mode grand, en-tête et marges réduits (cartes à ${hg.haut} px du haut, 80 au plus), titres des cartes non réduits (${hg.carte} px)`); }
+      if (taille > 100) { const hg = await pg.evaluate(() => { const j = document.querySelector('.jt-jour.auj'), l = j.querySelector('.jt-liste'), c = l.querySelector('.jt-carte:not(.deja) .t'); return { haut: Math.round(l.getBoundingClientRect().top - document.getElementById('bandeau-tel').getBoundingClientRect().bottom), carte: parseFloat(getComputedStyle(c).fontSize), base: parseFloat(getComputedStyle(document.documentElement).fontSize) }; });
+        verifier(hg.haut <= 80 && hg.carte >= hg.base, `${L} F3 : en mode grand, en-tête et marges réduits (cartes à ${hg.haut} px sous le bandeau, 80 au plus), titres des cartes non réduits (${hg.carte} px)`); }
       const fin = await pg.evaluate(async () => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = l.scrollHeight; await new Promise((ok) => setTimeout(ok, 200)); return l.nextElementSibling.hidden; });
       verifier(fin, `${L} M1 : en bas de la colonne, « ↓ N autres » disparaît (mis à jour au défilement)`);
       await pg.evaluate(() => { document.querySelector('.jt-jour.auj .jt-liste').scrollTop = 0; });

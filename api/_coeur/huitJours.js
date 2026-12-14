@@ -47,7 +47,7 @@ function carteDe(l, j, auj, { faite = false, reponse = false } = {}) {
         : genre === 'mail' ? 'Réponse prête'
           : l.heure ? hhmm(l.heure) : (l.dossier || '');
   const due = l.genre === 'echeance' && !!l.echeance_le && l.echeance_le <= auj;
-  return { id: l.id, genre, titre: sansAdresse(l.titre) || l.titre, detail, retard, faite, ordre: l.ordre ?? null, heure: l.heure || null, priorite: l.priorite || null, duree_min: l.duree_min ?? null,
+  return { id: l.id, genre, sorte: l.sorte || null, titre: sansAdresse(l.titre) || l.titre, detail, retard, faite, // C137 : sorte « mail » = tâche née d'un mail (compteur Mails à traiter) ordre: l.ordre ?? null, heure: l.heure || null, priorite: l.priorite || null, duree_min: l.duree_min ?? null,
     date: l.genre === 'tache' ? (l.date || null) : (l.prochaine || null), mail: l.mail || null, glissable: !due && !faite, echeance_le: l.echeance_le || null, cree_le: l.cree_le || null, jour: j };
 }
 // Une tâche ou relance (ouverte ou faite) mise au format des lignes de maJournee pour le jour j (même règle de tri).

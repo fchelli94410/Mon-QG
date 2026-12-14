@@ -9,7 +9,7 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, QUESTIONS_A_L_ECRAN, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
+import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
 import { ouvrirFiche } from './fiche.js?v=9';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
@@ -31,7 +31,8 @@ export function nomsJour(j, i) {
   return { grand, petit, long: i <= 1 ? `${grand}, ${dateTexte(j.date)}` : maj(dateTexte(j.date)) };
 }
 
-const SORTE = { relance: ['Relance', 'rel'], echeance: ['Échéance', 'ech'], mail: ['Réponse prête', 'mail'] };
+// C136 (utilisateur, 14/12 : « la nature de chaque action : tâche, mail, relance, échéance… j'ai oublié agenda aussi ») : chaque carte dit ce qu'elle est
+const SORTE = { tache: ['Tâche', 'tac'], relance: ['Relance', 'rel'], echeance: ['Échéance', 'ech'], mail: ['Mail', 'mail'] };
 /** Les étiquettes d'une carte : le retard d'abord (couleur douce), puis le genre, puis le détail ; rien de coupé. */
 export function sousLigneTel(c) {
   const b = [];
@@ -49,11 +50,11 @@ const titreRdv = (c) => String(c.titre || '').replace(/^\d{1,2} h( \d{2})? · /,
 export function carteTel(c, jour) {
   if (c.genre === 'rdv') {
     return `<li class="jt-carte g-rdv" data-sorte="rdv"><span class="jt-rond jt-cal" aria-hidden="true">${ic('agenda')}</span>`
-      + `<button class="corps" data-rdv${c.calendrier ? ` data-cal="${esc(c.calendrier)}"` : ''} aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir dans Calendrier`)}"><span class="t">${esc(titreRdv(c))}</span><span class="d"><span class="jt-et h">${esc(heureRdv(c))}</span>${c.detail ? ` <span class="jt-det">${esc(c.detail)}</span>` : ''}</span></button></li>`;
+      + `<button class="corps" data-rdv${c.calendrier ? ` data-cal="${esc(c.calendrier)}"` : ''} aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir dans Calendrier`)}"><span class="t">${esc(titreRdv(c))}</span><span class="d"><span class="jt-et h">${esc(heureRdv(c))}</span><span class="jt-et rdv">Rendez-vous</span>${c.detail ? ` <span class="jt-det">${esc(c.detail)}</span>` : ''}</span></button></li>`;
   }
   const s = sousLigneTel(c);
   const etiquette = c.faite ? `Faite : ${c.titre}. Remettre à faire` : c.genre === 'relance' ? `Reçu : ${c.titre}` : c.genre === 'echeance' ? `Régler l’échéance : ${c.titre}` : `Cocher : ${c.titre}`;
-  return `<li class="jt-carte g-${esc(c.genre)}${c.faite ? ' faite deja' : ''}${c.retard > 0 && !c.faite ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre === 'mail' ? 'tache' : c.genre)}" data-sorte="${esc(c.genre)}" data-jour="${esc(jour)}" data-glisse="${c.glissable ? '1' : '0'}"${c.mail ? ` data-mail="${esc(c.mail)}"` : ''}>`
+  return `<li class="jt-carte g-${esc(c.genre)}${c.faite ? ' faite' : ''}${c.retard > 0 && !c.faite ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre === 'mail' ? 'tache' : c.genre)}" data-sorte="${esc(c.genre)}" data-jour="${esc(jour)}" data-glisse="${c.glissable ? '1' : '0'}"${c.mail ? ` data-mail="${esc(c.mail)}"` : ''}>`
     + `<button class="jt-rond" data-cocher aria-label="${esc(etiquette)}" aria-pressed="${c.faite ? 'true' : 'false'}"><i aria-hidden="true"></i></button>`
     + `<span class="corps" role="button" tabindex="0"><span class="t">${c.priorite === 'haute' && !c.faite ? '<span class="prio" aria-label="Priorité haute">●</span> ' : ''}${esc(c.titre)}</span>${s ? `<span class="d">${s}</span>` : ''}</span></li>`;
 }
@@ -101,12 +102,50 @@ function infosDuJour(d, i, alertes) {
     + (alertes.length ? `<button class="jt-info" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '');
   return b ? `<div class="jt-infos">${b}</div>` : '';
 }
+/** C137 : une carte née d'un mail (tâche du dossier « À traiter » ou réponse prête) : hors des colonnes, comptée dans le bandeau. */
+export const estMail = (c) => c.genre === 'mail' || c.sorte === 'mail';
+/** C137 (utilisateur, 14/12 : « il faut que je voie l'avancement de ma journée… le nombre d'actions à faire : rdv, tâche, mail à répondre, relance ») :
+ *  les nombres du bandeau, lus dans les 8 jours du serveur (aujourd'hui = 1re colonne ; les mails : toutes les colonnes). */
+export function compteJour(d) {
+  const j0 = (d && d.jours && d.jours[0] && d.jours[0].cartes) || [], toutes = ((d && d.jours) || []).flatMap((j) => j.cartes || []);
+  const a = j0.filter((c) => !estMail(c)), coch = a.filter((c) => c.genre !== 'rdv');
+  return { faites: coch.filter((c) => c.faite).length, total: coch.length, rdv: a.filter((c) => c.genre === 'rdv').length,
+    taches: a.filter((c) => c.genre === 'tache' && !c.faite).length, relances: a.filter((c) => c.genre === 'relance' && !c.faite).length,
+    mails: new Set(toutes.filter((c) => estMail(c) && !c.faite).map((c) => c.id)).size };
+}
+export function bandeauTel(n) {
+  const p = n.total ? Math.round(100 * n.faites / n.total) : 0, c = (v, mot) => `<div class="bt-c"><b>${v}</b><span>${mot}</span></div>`;
+  return `<div class="bt-av"><span>Ma journée</span><b>${n.faites} ${n.faites > 1 ? 'faites' : 'faite'} sur ${n.total}</b></div>`
+    + `<div class="bt-barre" role="progressbar" aria-label="Avancement de la journée" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div>`
+    + `<div class="bt-cpts">${c(n.rdv, 'Rdv')}${c(n.taches, n.taches > 1 ? 'Tâches' : 'Tâche')}${c(n.mails, 'Mails à traiter')}${c(n.relances, n.relances > 1 ? 'Relances' : 'Relance')}</div>`;
+}
+let nombresBandeau = null;
+/** Le bandeau, en haut de toutes les pages du téléphone (hors de #contenu : il reste quand on change d'onglet). */
+function majBandeau(n) {
+  if (!n || !document.body.classList.contains('tel')) return;
+  nombresBandeau = n;
+  let b = document.getElementById('bandeau-tel');
+  if (!b) { const m = $('#contenu'); if (!m || !m.parentNode) return; b = document.createElement('div'); b.id = 'bandeau-tel'; m.parentNode.insertBefore(b, m); }
+  b.innerHTML = bandeauTel(n);
+  document.body.style.setProperty('--bandeau', `${b.offsetHeight}px`); // les colonnes finissent toujours au-dessus des points
+}
+/** C136 (utilisateur, 14/12 : « par défaut… les rendez-vous en premier en haut, les plus récentes en haut et les choses en retard en bas ») :
+ *  rendez-vous d'abord (par heure), puis ce qui n'est pas en retard, puis les retards du plus récent au plus ancien ;
+ *  une carte placée à la main ce jour-là (glissée) garde sa place. */
+export function ordreTel(cartes, date) {
+  const jn = Number(String(date).replace(/-/g, '')), main = (c) => c.ordre != null && Math.floor(Number(c.ordre) / 1000) === jn;
+  const rdv = cartes.filter((c) => c.genre === 'rdv'), autres = cartes.filter((c) => c.genre !== 'rdv');
+  const auto = autres.filter((c) => !main(c)), rang = new Map(auto.map((c, k) => [c, k]));
+  const tri = [...auto].sort((a, b) => ((a.retard > 0) - (b.retard > 0)) || ((a.retard || 0) - (b.retard || 0)) || (rang.get(a) - rang.get(b)));
+  const res = [...tri];
+  autres.forEach((c, k) => { if (main(c)) res.splice(Math.min(k, res.length), 0, c); });
+  return [...rdv, ...res];
+}
 export function pageJour(d, j, i) {
-  const n = nomsJour(j, i), cartes = j.cartes || [];
+  const n = nomsJour(j, i), cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date); // C137 : les mails sont dans Outlook, comptés dans le bandeau
   const ouvertes = cartes.filter((c) => !c.faite).length, faites = cartes.filter((c) => c.faite && c.genre !== 'rdv').length;
-  const alertes = i === 0 ? alertesDe(d) : [];
-  const menu = (faites ? `<button role="menuitem" data-faites>Voir les ${faites} ${faites > 1 ? 'faites' : 'faite'}</button>` : '')
-    + `<button role="menuitem" data-ajout>Ajouter une carte</button>${i > 0 ? '<button role="menuitem" data-aller="0">Revenir à aujourd’hui</button>' : ''}<button role="menuitem" data-actualiser-jours>Actualiser</button>`;
+  const alertes = []; // C137 (utilisateur, 14/12 : « le À savoir… ça sert à rien ») : les alertes des robots ne sont plus sur la page (Claude les règle)
+  const menu = `<button role="menuitem" data-ajout>Ajouter une carte</button>${i > 0 ? '<button role="menuitem" data-aller="0">Revenir à aujourd’hui</button>' : ''}<button role="menuitem" data-actualiser-jours>Actualiser</button>`;
   return `<section class="jt-jour${i === 0 ? ' auj' : ''}" data-date="${esc(j.date)}" data-i="${i}" data-nom="${esc(n.grand)}" aria-label="${esc(n.long)}">`
     + `<header class="jt-tete"><h2>${esc(jourCourt(j.date))}</h2><span class="jt-nb" aria-label="${esc(`${ouvertes} ${pl(ouvertes, 'carte')}`)}">${ouvertes}</span>`
     + `<button class="jt-menu-b" data-menu aria-label="Plus d’options pour ce jour" aria-expanded="false" aria-haspopup="menu">${ic('points')}</button><div class="jt-menu" role="menu" hidden>${menu}</div></header>`
@@ -114,7 +153,7 @@ export function pageJour(d, j, i) {
     + `<ul class="jt-liste" aria-label="${esc(`Cartes de ${n.long}`)}">${cartes.map((c) => carteTel(c, j.date)).join('')}</ul><button class="jt-encore" data-encore hidden></button><div class="jt-barre" aria-hidden="true" hidden><i></i></div>` // C135 : le curseur de la colonne
     + infosDuJour(d, i, alertes) // C128 (utilisateur, 14/12 : « on comprend rien ») : les cartes d'abord ; question et À savoir en petits boutons dessous
     + (cartes.some((c) => !c.faite) ? '' : '<p class="jt-vide">Rien de prévu ce jour-là.</p>')
-    + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + (i === 0 ? coachTel(cartes) : '') + '</section>'; // relecture C124 (M2) : le coach, une ligne discrète, aujourd'hui seulement
+    + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + '</section>'; // C136 : plus de coach sur la page (Trello n'en a pas ; il contredisait l'ordre)
 }
 
 /** Les 8 panneaux, les points (ECR32) et la bande « Hors ligne ». */
@@ -147,6 +186,7 @@ export function brancherTel(outils) {
   const q = new URLSearchParams(location.search);
   const oui = !document.body.classList.contains('pc8') && q.get('accueil') !== 'v4' && (!navigator.webdriver || q.get('tel') === '1');
   document.body.classList.toggle('tel', oui);
+  if (oui) { const v = gardee(); if (v) majBandeau(compteJour(v.d)); } // C137 : le bandeau dès l'ouverture, sur toutes les pages
   const c = $('#contenu'); if (!oui || !c || typeof MutationObserver === 'undefined') return;
   // B2 : une page ouverte par-dessus (Idées, Agenda, Réglages, Réponses prêtes, Tout voir…) : « ‹ Nom de l'onglet d'avant » en texte, 44 px
   const nommer = () => c.querySelectorAll('.nav .retour4:not(.ft-retour)').forEach((b) => { const nom = NOMS[o.etat.telDe] || 'Jours'; b.className = 'ft-retour retour4'; b.textContent = `‹ ${nom}`; b.setAttribute('aria-label', `Retour à ${nom}`); });
@@ -183,7 +223,7 @@ export async function chargerJours(outils, { garderPage = true } = {}) {
 }
 
 function dessiner(d, luLe = null, garderPage = true) {
-  donnees = d;
+  donnees = d; majBandeau(compteJour(d));
   if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: d.aujourdhui, questions: d.questions, questions_en_attente: d.questions_en_attente, manque: d.manque, alertes_robots: d.alertes_robots, lignes: [] };
   const vieux = $('#jt-jours'), x = vieux ? vieux.scrollLeft : 0;
   const hauts = vieux ? [...vieux.querySelectorAll('.jt-liste')].map((s) => s.scrollTop) : [];
@@ -262,6 +302,10 @@ function majNombres(s) {
   if (nb) { nb.textContent = String(ouvertes); nb.setAttribute('aria-label', `${ouvertes} ${pl(ouvertes, 'carte')}`); }
   const r = s.querySelectorAll('.jt-carte.retard:not(.faite)').length, sous = s.querySelector('.jt-sous');
   if (sous && s.classList.contains('auj')) sous.textContent = sousAuj(r);
+  if (s.classList.contains('auj') && nombresBandeau) { // C137 : le bandeau suit les gestes
+    const q = (x) => s.querySelectorAll(x).length;
+    majBandeau({ ...nombresBandeau, faites: q('.jt-carte.faite[data-id]'), total: q('.jt-carte[data-id]'), taches: q('.jt-carte[data-sorte="tache"]:not(.faite)'), relances: q('.jt-carte[data-sorte="relance"]:not(.faite)') });
+  }
   return reste;
 }
 function basculer(li, faite) {
