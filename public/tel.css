@@ -139,12 +139,15 @@ body.tel .jt-ajout { display: flex; align-items: center; min-height: 52px; margi
 body.tel .jt-liste.suite { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); }
 body.tel .jt-encore { display: block; min-height: 44px; margin: 0 10px; padding: 0 6px; text-align: left; font-size: 1rem; font-weight: 500; color: var(--accent); }
 body.tel .jt-encore[hidden] { display: none; }
-body.tel .jt-coach { margin: 8px 16px 0; font-size: 1rem; line-height: 1.35; color: var(--gris); }
+body.tel .jt-coach { margin: 8px 16px 0; font-size: 1rem; line-height: 1.35; color: var(--gris); white-space: nowrap; overflow: hidden; } /* une seule ligne ; coupée par la phrase dans jours-tel.js */
+body.tel .jt-coach[hidden] { display: none; }
 body.tel .onglets button[data-vue="attends"] { position: relative; }
-body.tel .tel-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--bleu-pale); color: var(--accent); font: 600 14px/22px var(--police, system-ui); text-align: center; }
+body.tel .tel-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--bleu-pale); color: var(--accent); font: 600 16px/24px var(--police, system-ui); text-align: center; }
 :root.grand body.tel .jt-tete h2 { font-size: clamp(24px, 1.118rem, 30px); } /* 150-200 % : moins haut au-dessus des cartes (au moins 2 visibles) */
-:root.grand body.tel .jt-tete { padding-top: 6px; }
-:root.grand body.tel .jt-sous { margin-bottom: 2px; font-size: clamp(16px, .824rem, 22px); }
+:root.grand body.tel .jt-jours { padding-top: max(4px, env(safe-area-inset-top)); } /* relecture 4 (F3) : en mode grand, l'en-tête et les marges au-dessus des cartes rétrécissent, pas les cartes */
+:root.grand body.tel .jt-tete { padding-top: 0; padding-bottom: 0; }
+:root.grand body.tel .jt-liste { padding-top: 2px; }
+:root.grand body.tel .jt-sous { margin-bottom: 0; font-size: clamp(16px, .824rem, 22px); line-height: 1.2; }
 :root.grand body.tel .jt-carte .t { font-size: clamp(22px, 1rem, 34px); }
 :root.grand body.tel .jt-carte .d { font-size: clamp(16px, .824rem, 24px); }
 :root.grand body.tel .jt-ajout { min-height: 48px; font-size: clamp(18px, .941rem, 28px); }

@@ -128,8 +128,19 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     verifier(memes, `${L} P1 : mêmes cartes et même nombre de cartes que la vue huit (${ecran[0].nb})`);
     const sousA = await pg.locator('.jt-jour.auj .jt-sous').textContent(), retardA = h.jours[0].cartes.filter((c) => c.genre !== 'rdv' && c.retard > 0 && !c.faite).length;
     verifier(sousA === (retardA ? `Aujourd’hui · ${retardA} en retard` : 'Aujourd’hui'), `${L} M3 : une ligne courte sous l’en-tête, un seul nombre ailleurs (« ${sousA} »)`);
-    const coach = await pg.locator('.jt-jour.auj .jt-coach').textContent().catch(() => '');
-    verifier(/^(Commence|Plus qu|Tout est fait|Rien de prévu)/.test(coach) && await pg.locator('.jt-jour:not(.auj) .jt-coach').count() === 0 && await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-ajout').nextElementSibling.classList.contains('jt-coach')), `${L} M2 : le coach en une ligne sous « + Ajouter une carte », aujourd’hui seulement (« ${coach} »)`);
+    // relecture 4 (F2) : le coach, une seule ligne ; rien s'il redit la 1re carte à faire ; trop long = coupé par la phrase, jamais « … »
+    const co = await pg.evaluate(async () => {
+      const prem = document.querySelector('.jt-jour.auj .jt-carte[data-id]:not(.faite) .t').textContent.replace(/^● /, ''), p0 = document.querySelector('.jt-jour.auj .jt-coach');
+      const src = [...document.scripts].map((x) => x.src).concat([...performance.getEntriesByType('resource')].map((x) => x.name)).find((u) => /jours-tel\.js\?v=/.test(u));
+      const { ajusterCoach } = await import(src), essai = (t) => { const p = document.createElement('p'); p.className = 'jt-coach'; p.textContent = t; document.querySelector('.jt-jour.auj').appendChild(p); ajusterCoach(p); const r = { cache: p.hidden, texte: p.textContent, une: p.getBoundingClientRect().height <= parseFloat(getComputedStyle(p).lineHeight) * 1.5, deborde: p.scrollWidth > p.clientWidth + 1 }; p.remove(); return r; };
+      return { prem, present: !!p0 && !p0.hidden, texte: p0 ? p0.textContent : '', autres: document.querySelectorAll('.jt-jour:not(.auj) .jt-coach').length, court: essai('Tout est fait.'), long: essai('Rien de prévu aujourd’hui : profite bien de cette journée tranquille, ou ajoute une action si tu veux.'), trop: essai('Commence par « ' + 'une très longue carte inventée '.repeat(4) + '» : en retard de 2 jours.') };
+    });
+    verifier(!co.present && !co.autres, `${L} F2 : le coach redit la 1re carte (« ${co.prem} ») = pas affiché (${co.texte || 'rien'}) ; jamais sur les autres jours`);
+    verifier(!co.court.cache && co.court.une && !co.court.deborde && co.court.texte === 'Tout est fait.', `${L} F2 : phrase courte du coach sur une ligne (« ${co.court.texte} »)`);
+    verifier(co.long.cache || (co.long.une && !co.long.deborde && co.long.texte === 'Rien de prévu aujourd’hui.' && !/…/.test(co.long.texte)), `${L} F2 : phrase trop longue coupée par la phrase, une ligne, sans « … » (« ${co.long.cache ? 'cachée' : co.long.texte} »)`);
+    verifier(co.trop.cache, `${L} F2 : 1re phrase encore trop longue = coach caché, rien de coupé au milieu d'un mot`);
+    const bf = await pg.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#onglets [data-vue="attends"] .tel-badge')).fontSize));
+    verifier(bf >= 16, `${L} F1 : badge de J’attends lisible (${bf} px, 16 au moins)`);
     const badge = await pg.locator('#onglets [data-vue="attends"] .tel-badge').textContent().catch(() => '');
     verifier(badge === String(h.tuiles.attends) && h.tuiles.attends > 0 && (await pg.locator('#onglets [data-vue="attends"]').getAttribute('aria-label')) === `J’attends, ${h.tuiles.attends}`, `${L} M2 : badge doux « ${badge} » sur l’onglet J’attends (vue huit : ${h.tuiles.attends})`);
     // C124 : la présentation du tableau Trello de Franck
@@ -218,6 +229,8 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       const m = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = 0; l.dispatchEvent(new Event('scroll')); const r = l.getBoundingClientRect(), c = [...l.children].filter((x) => x.offsetParent); const cachees = c.filter((x) => x.getBoundingClientRect().bottom > r.bottom + 2).length, entieres = c.filter((x) => { const b = x.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; }).length; const e = l.nextElementSibling; return { cachees, entieres, texte: e.hidden ? '' : e.textContent, suite: l.classList.contains('suite') }; });
       verifier(m.cachees > 0 ? m.suite && m.texte === `↓ ${m.cachees} ${m.cachees > 1 ? 'autres' : 'autre'}` : !m.texte, `${L} M1 : « ${m.texte || 'rien'} » et fondu quand la colonne continue (${m.cachees} cachées)`);
       verifier(m.entieres >= 2, `${L} M1 : au moins 2 cartes entières visibles dans le panneau d'aujourd'hui (${m.entieres})`);
+      if (taille > 100) { const hg = await pg.evaluate(() => { const j = document.querySelector('.jt-jour.auj'), l = j.querySelector('.jt-liste'), c = l.querySelector('.jt-carte:not(.deja) .t'); return { haut: Math.round(l.getBoundingClientRect().top), carte: parseFloat(getComputedStyle(c).fontSize), base: parseFloat(getComputedStyle(document.documentElement).fontSize) }; });
+        verifier(hg.haut <= 80 && hg.carte >= hg.base, `${L} F3 : en mode grand, en-tête et marges réduits (cartes à ${hg.haut} px du haut, 80 au plus), titres des cartes non réduits (${hg.carte} px)`); }
       const fin = await pg.evaluate(async () => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = l.scrollHeight; await new Promise((ok) => setTimeout(ok, 200)); return l.nextElementSibling.hidden; });
       verifier(fin, `${L} M1 : en bas de la colonne, « ↓ N autres » disparaît (mis à jour au défilement)`);
       await pg.evaluate(() => { document.querySelector('.jt-jour.auj .jt-liste').scrollTop = 0; });

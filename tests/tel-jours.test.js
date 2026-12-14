@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach } from '../public/jours-tel.js';
+import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel } from '../public/jours-tel.js';
 import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
 import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
 import { pageAttends } from '../public/attends.js';
@@ -35,7 +35,7 @@ test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », car
   assert.match(p0, /<header class="jt-tete"><h2>lundi 14<\/h2><span class="jt-nb" aria-label="3 cartes">3<\/span><button class="jt-menu-b" data-menu/);
   const ordre = ['data-sorte="rdv"', 'data-id="a"', 'data-id="b"', 'data-id="c"', '+ Ajouter une carte'].map((x) => p0.indexOf(x));
   assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
-  assert.match(p0, /<button class="jt-ajout" data-ajout>\+ Ajouter une carte<\/button><p class="jt-coach">Commence par « Payer la facture inventée »[^<]*<\/p><\/section>$/);
+  assert.ok(p0.endsWith('+ Ajouter une carte</button></section>'), 'relecture 4 : le coach redit la 1re carte à faire = pas affiché');
   assert.ok(pageJour(D, D.jours[2], 2).endsWith('+ Ajouter une carte</button></section>'));
   assert.match(p0, /<\/ul><button class="jt-encore" data-encore hidden><\/button>/);
   assert.match(p0, /class="jt-carte g-tache faite deja"/, 'les faites sont cachées, à voir par « ··· »');
@@ -52,6 +52,15 @@ test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », car
 test('C1, M3 : « Aujourd’hui · N en retard » en une ligne courte ; le coach sous « + Ajouter une carte » (M2)', () => {
   assert.match(pageJour(D, D.jours[0], 0), /<p class="jt-sous">Aujourd’hui · 1 en retard<\/p>/);
   assert.match(pageJour(D, D.jours[1], 1), /<p class="jt-sous">Demain<\/p>/);
+});
+
+test('Relecture 4 : le coach, une seule ligne, jamais la 1re carte redite', () => {
+  assert.equal(coachTel(D.jours[0].cartes), '');
+  assert.equal(coachTel([]), '<p class="jt-coach">Rien de prévu aujourd’hui : profite, ou ajoute une action.</p>');
+  assert.equal(coachTel([{ id: 'x', genre: 'tache', titre: 'X', faite: true }]), '<p class="jt-coach">Tout est fait pour aujourd’hui. Belle journée.</p>');
+  const deux = [{ id: 'p', genre: 'tache', titre: 'Premier' }, { id: 'q', genre: 'tache', titre: 'Second', retard: 1 }];
+  assert.match(coachTel(deux), /<p class="jt-coach">Commence par « Second »/, 'une carte en retard plus bas : le coach la nomme');
+  assert.match(pageJour(D, jour(AUJ, 0, []), 0), /\+ Ajouter une carte<\/button><p class="jt-coach">Rien de prévu/);
 });
 
 test('A1 : les étiquettes disent le retard en premier, puis le genre ; noms des jours', () => {
@@ -119,9 +128,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=4/);
+  assert.match(html, /tel\.css\?v=5/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=4', '/jours-tel.js?v=4', '/fiche-tel.js?v=1', '/plus-tel.js?v=2']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=5', '/jours-tel.js?v=5', '/fiche-tel.js?v=1', '/plus-tel.js?v=2']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));

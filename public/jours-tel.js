@@ -77,6 +77,22 @@ function ligneSous(j, i) {
   return sousAuj((j.cartes || []).filter((c) => c.genre !== 'rdv' && c.retard > 0 && !c.faite).length);
 }
 
+/** Relecture 4 (F2) : le coach d'aujourd'hui, une seule ligne ; rien s'il redit la 1re carte à faire (elle est déjà en haut). */
+export function coachTel(cartes) {
+  const ph = phraseCoach(cartes), prem = cartes.find((c) => c.genre !== 'rdv' && !c.faite);
+  return prem && ph.includes(`« ${prem.titre} »`) ? '' : `<p class="jt-coach">${esc(ph)}</p>`;
+}
+/** Une ligne trop longue est coupée à la fin de sa 1re phrase (jamais « … » au milieu d'un mot) ; encore trop longue : cachée. */
+export function ajusterCoach(p) {
+  if (!p) return;
+  const tout = p.dataset.phrase || (p.dataset.phrase = p.textContent);
+  p.hidden = false; p.textContent = tout;
+  if (p.scrollWidth <= p.clientWidth + 1) return;
+  const court = tout.split(/(?<=[.!?])\s|\s:\s/)[0].replace(/[\s,;]+$/, '').replace(/([^.!?])$/, '$1.');
+  p.textContent = court;
+  if (court === tout || p.scrollWidth > p.clientWidth + 1) p.hidden = true;
+}
+
 /** Un panneau (un jour). */
 export function pageJour(d, j, i) {
   const n = nomsJour(j, i), cartes = j.cartes || [];
@@ -92,7 +108,7 @@ export function pageJour(d, j, i) {
     + (cartes.some((c) => !c.faite) ? '' : '<p class="jt-vide">Rien de prévu ce jour-là.</p>')
     + (alertes.length ? `<button class="jt-asavoir" data-alertes>${ic('alerte')}<span>À savoir (${alertes.length})</span></button>` : '')
     + (i === 0 && (d.questions || [])[0] ? `<div class="jt-question">${questionDuJour(d.questions[0])}</div>` : '')
-    + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + (i === 0 ? `<p class="jt-coach">${esc(phraseCoach(cartes))}</p>` : '') + '</section>'; // relecture C124 (M2) : le coach, une ligne discrète, aujourd'hui seulement
+    + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + (i === 0 ? coachTel(cartes) : '') + '</section>'; // relecture C124 (M2) : le coach, une ligne discrète, aujourd'hui seulement
 }
 
 /** Les 8 panneaux, les points (ECR32) et la bande « Hors ligne ». */
@@ -168,6 +184,7 @@ function dessiner(d, luLe = null, garderPage = true) {
   const p = $('#jt-jours');
   p.querySelectorAll('.jt-liste').forEach((s, i) => { if (hauts[i]) s.scrollTop = hauts[i]; s.addEventListener('scroll', () => majSuite(s), { passive: true }); majSuite(s); });
   badgeAttends((d.tuiles || {}).attends);
+  ajusterCoach(p.querySelector('.jt-coach'));
   p.scrollLeft = vieux && garderPage ? x : xDe(p, panneaux(p)[page] || panneaux(p)[0]);
   p.addEventListener('scroll', suivre, { passive: true });
   brancher($('#contenu .a4.jt'));
@@ -210,7 +227,7 @@ function badgeAttends(n) {
   if (n > 0) { if (!x) { x = document.createElement('b'); x.className = 'tel-badge'; x.setAttribute('aria-hidden', 'true'); b.appendChild(x); } x.textContent = String(n); b.setAttribute('aria-label', `J’attends, ${n}`); }
   else { if (x) x.remove(); b.removeAttribute('aria-label'); }
 }
-if (typeof window !== 'undefined') window.addEventListener('resize', () => document.querySelectorAll('.jt-liste').forEach(majSuite));
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { document.querySelectorAll('.jt-liste').forEach(majSuite); ajusterCoach(document.querySelector('.jt-coach')); });
 function majNombres(s) {
   if (!s) return;
   s.querySelectorAll('.jt-liste').forEach(majSuite);
