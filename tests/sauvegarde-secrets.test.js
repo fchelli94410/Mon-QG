@@ -125,11 +125,15 @@ import { secretsProbables, ressembleSecret, secretsRestants, masquerTexte } from
 import { casesSecretes, lieuxSecrets, noterCases, CLE_CASES } from '../api/_garde.js';
 const ymlC120 = () => readFileSync(fileURLToPath(new URL('../.github/workflows/sauvegarde.yml', import.meta.url)), 'utf8');
 
-test('C120 : phrase qui PARLE de mots de passe masquée mais pas comptée ; toute valeur probable comptée (sondes de la relecture)', () => {
-  const neComptePas = ['Mettre les mots de passe des sites dans l’outil', 'Changer le PIN de la carte SIM bientôt', 'Penser au mot de passe du portail de la mairie'];
+test('C120 : phrase qui PARLE de mots de passe masquée mais pas comptée ; toute valeur probable comptée (sondes des relectures 1 et 2)', () => {
+  const neComptePas = ['Mettre les mots de passe des sites dans l’outil', 'Changer le PIN de la carte SIM bientôt', 'Penser au mot de passe du portail de la mairie',
+    'Changer les mots de passe en 2026', 'Renouveler les mots de passe avant le 15/01', 'PIN de la carte SIM à changer en 2027', 'Changer le mot de passe du compte PayPal', 'mdp iPhone oublié', 'mot de passe iCloud à changer',
+    "Mettre les mots de passe Free dans l'outil", 'Réinitialiser le mot de passe Free pour la box', 'mot de passe Netflix à mettre à jour', 'Le mot de passe expire bientôt', 'mot de passe trop court selon le site',
+    'mot de passe wifi chez maman', 'mot de passe Free (voir le carnet)', 'Mot de passe impots.gouv perdu, refaire la demande'];
   const compte = ['PIN 2026', 'mot de passe : soleil', 'mdp soleil', 'Le mot de passe Free est Hunter2xyz', 'digicode 4B7291', 'mot de passe\nsoleil94',
     'mdp, soleil94', 'mdp → soleil94', 'mdp / soleil94', 'mdp Free soleil94', 'mdp soleil94 ok', 'pwd Hunter2 pour free', 'mot de passe Hunter2xyz pour le site impots',
-    'mot de passe soleil 123', 'mot de passe correct horse battery staple', 'PIN 48 21', 'digicode 12 A 45', 'code wifi ABCD 1234'];
+    'mot de passe soleil 123', 'mot de passe correct horse battery staple', 'PIN 48 21', 'digicode 12 A 45', 'code wifi ABCD 1234',
+    'mdp de Free tigrerouge', 'code wifi maison tigre rouge'];
   for (const t of neComptePas) {
     assert.notEqual(masquerTexte(t).texte, t, `toujours masqué : ${t}`);
     assert.deepEqual(secretsProbables(t), [], `ne compte pas : ${t}`);

@@ -85,20 +85,33 @@ function luhn(d) {
 const MOTIF_SEP = 'valeur après un séparateur';
 const MOTIF_UN_MOT = 'valeur après le mot-clé';
 
-// C120 (relecture) : passage après un mot-clé, sans séparateur, qui compte quand même : un seul mot ; un mot à forme de valeur
-// (lettres et chiffres mêlés, 3 chiffres ou plus, majuscule au milieu d'un mot) ; après « mot de passe / mdp / pwd… », tout
-// passage qui ne commence pas par un mot de liaison ou de rangement (liste ci-dessous) ; après PIN, digicode, code wifi…, dès
-// qu'il y a un chiffre
-const FAMILLE_MDP = /^(?:mots?[\s-]*de[\s-]*passe|motdepasse|mdps?|passwords?|passwd|pwd|p@ssw0rd|passw0rd|passphrase)$/;
+// C120 (relectures 1 et 2) : passage après un mot-clé, sans séparateur, qui compte quand même. Dans l'ordre :
+//  - une indication entre parenthèses (« (voir le carnet) ») est ôtée ; s'il ne reste qu'un nom (« Free »), rien ne compte ;
+//  - un seul mot (« mdp soleil », « PIN 2026 ») ; un mot à forme de valeur : lettres et chiffres mêlés, 3 chiffres ou plus,
+//    majuscule au milieu d'un mot AVEC chiffre ou signe ; un chiffre hors année (19xx, 20xx) et date (15/01, 15/01/2026) ;
+//  - après PIN, code d'accès, OTP… : rien d'autre ne compte ;
+//  - après mot de passe, mdp, pwd, code wifi, digicode… : compte, sauf 1er mot de liaison ou verbe courant (« des sites… »,
+//    « en 2026 », « expire bientôt ») ou 2e mot de liaison ou verbe (« iPhone oublié », « Free pour la box ») ; exception :
+//    liaison + nom propre + au moins un autre mot (« de Free tigrerouge ») compte. Dans le doute, le passage compte.
+const FAMILLE_MDP = /^(?:mots?[\s-]*de[\s-]*passe|motdepasse|mdps?|passwords?|passwd|pwd|p@ssw0rd|passw0rd|passphrase)$|wifi|digicode|immeuble|porte/;
 const LIAISON = new Set(['des', 'du', 'de', 'd', 'dans', 'pour', 'sur', 'a', 'au', 'aux', 'en', 'le', 'la', 'les', 'l', 'un', 'une', 'et', 'ou', 'avec', 'chez', 'par', 'sans', 'ni', 'ne', 'n', 'mes', 'mon', 'ma', 'ses', 'son', 'sa', 'nos', 'vos', 'leurs', 'ce', 'cet', 'cette', 'ces', 'qui', 'que', 'quand', 'si',
-  'range', 'ranges', 'rangee', 'rangees', 'copie', 'copies', 'copiee', 'copiees', 'refuse', 'refuses', 'change', 'changes', 'changee', 'changees', 'oublie', 'oublies', 'oubliee', 'perdu', 'perdus', 'perdue', 'note', 'notes', 'enregistre', 'enregistres', 'mis', 'mise', 'gere', 'geres', 'saisi', 'saisis', 'demande', 'demandes', 'envoye', 'recu']);
-const formeValeur = (/** @type {string} */ w) => (/\p{L}/u.test(w) && /\d/.test(w)) || (w.match(/\d/g) || []).length >= 3 || /\p{Ll}\p{Lu}/u.test(w);
-/** @param {string} cle mot-clé (normalisé) @param {string} norme passage normalisé @param {string} brut passage d'origine */
-function passageProbable(cle, norme, brut) {
-  const mots = brut.split(/\s+/).filter(Boolean);
-  if (mots.length <= 1 || mots.some(formeValeur)) return true;
-  if (FAMILLE_MDP.test(cle.trim())) return !LIAISON.has((norme.trim().split(/[\s'’]+/)[0] || '').replace(/[^a-z0-9@]/g, ''));
-  return /\d/.test(brut);
+  'avant', 'apres', 'depuis', 'vers', 'entre', 'selon', 'trop', 'tres', 'bientot', 'deja', 'encore', 'toujours', 'jamais', 'plus', 'moins',
+  'range', 'ranges', 'rangee', 'rangees', 'copie', 'copies', 'copiee', 'copiees', 'refuse', 'refuses', 'change', 'changes', 'changee', 'changees', 'oublie', 'oublies', 'oubliee', 'perdu', 'perdus', 'perdue', 'note', 'notes', 'enregistre', 'enregistres', 'mis', 'mise', 'gere', 'geres', 'saisi', 'saisis', 'demande', 'demandes', 'envoye', 'recu',
+  'expire', 'expiree', 'expirent', 'refaire', 'voir', 'changer', 'mettre', 'renouveler', 'reinitialiser', 'modifier', 'trouver', 'retrouver', 'demander', 'recuperer', 'creer', 'bloque', 'bloquee', 'faux', 'incorrect', 'court', 'long', 'valide', 'invalide']);
+const ANNEE_DATE = /^(?:(?:19|20)\d\d|\d{1,2}\/\d{1,2}(?:\/(?:\d{2}|\d{4}))?)$/;
+const net = (/** @type {string} */ w) => w.replace(/^[«"“'(]+|[»"”')]+$|[.,;:!?]+$/g, '');
+const chiffreUtile = (/** @type {string} */ w) => /\d/.test(w) && !ANNEE_DATE.test(net(w));
+const formeValeur = (/** @type {string} */ w) => { const x = net(w); return !ANNEE_DATE.test(x) && ((/\p{L}/u.test(x) && /\d/.test(x)) || (x.match(/\d/g) || []).length >= 3 || (/\p{Ll}\p{Lu}/u.test(x) && /[^\p{L}]/u.test(x))); };
+/** @param {string} cle mot-clé (normalisé) @param {string} brut passage d'origine */
+function passageProbable(cle, brut) {
+  let b = brut, sansParenthese = false;
+  for (const m of brut.matchAll(/\(([^()]*)\)/g)) if (indication(norm1(m[1]))) { b = b.replace(m[0], ' '); sansParenthese = true; }
+  const mots = b.split(/\s+/).filter(Boolean), nm = mots.map((w) => norm1(w).replace(/[^a-z0-9@]/g, ''));
+  if (sansParenthese && mots.length <= 1) return false;
+  if (mots.length <= 1 || mots.some(formeValeur) || mots.some(chiffreUtile)) return true;
+  if (!FAMILLE_MDP.test(cle.trim())) return false;
+  if (LIAISON.has(nm[0])) return /^\p{Lu}/u.test(mots[1] || '') && nm.slice(2).some((w) => w && !LIAISON.has(w));
+  return !LIAISON.has(nm[1]);
 }
 
 /** Passages secrets du texte : [{ debut, fin, motif, probable }] (positions dans le texte d'origine), triés. C120 : `probable` dit si le
@@ -142,8 +155,8 @@ export function passagesSecrets(t) {
     const p = { debut: k + (reste.length - reste.trimStart().length), fin: k + reste.trimEnd().length };
     // C120 : une phrase qui PARLE d'un mot de passe (« mettre les mots de passe des sites dans l'outil ») reste masquée mais ne
     // compte pas ; dans le doute, le passage compte (relecture : mieux une fausse alerte qu'un secret oublié)
-    const sepTete = /[,/→(]/.test(String(t ?? '').slice(apres, p.debut));
-    out.push({ ...p, motif: sep || sepTete ? MOTIF_SEP : MOTIF_UN_MOT, probable: !!sep || sepTete || passageProbable(m[0], n.slice(p.debut, p.fin), String(t ?? '').slice(p.debut, p.fin)) });
+    const brut = String(t ?? '').slice(p.debut, p.fin), sepTete = /^[,/→]/.test(String(t ?? '').slice(apres, p.fin).trim()); // « ( » n'en est plus un
+    out.push({ ...p, motif: sep || sepTete ? MOTIF_SEP : MOTIF_UN_MOT, probable: !!sep || sepTete || passageProbable(m[0], brut) });
   }
   for (const m of n.matchAll(RE_CODE)) {
     if (FORMULAIRES.has(m[1])) continue;
