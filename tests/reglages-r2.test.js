@@ -139,7 +139,7 @@ test('R2-8 écran : IBAN masqué dans la liste, entier dans la fiche, source dit
   assert.match(vide, /aucun relevé PDF/);
 });
 
-// D137 (14/12/2026, lot R3) : formes vues sur les vrais relevés (recopiées avec des IBAN d'exemple des normes, jamais les vrais).
+// D160 (14/12/2026, lot R3) : formes vues sur les vrais relevés (recopiées avec des IBAN d'exemple des normes, jamais les vrais).
 test('R3-1 bloc d\'identité du compte (IBAN + BIC) : gardé malgré les IBAN de contreparties, IBAN coupé sur 2 lignes recollé', () => {
   const NL = 'NL91ABNA0417164300'; // exemple de la norme néerlandaise
   // forme bunq : « Informations de compte / IBAN: … (coupé) / BIC: … », puis des contreparties avec leur IBAN
@@ -161,7 +161,7 @@ test('R3-1 bloc d\'identité du compte (IBAN + BIC) : gardé malgré les IBAN de
   assert.equal(ibanDuReleve('COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\n').iban, null);
 });
 
-// Relecture D137 (GRAVE) : en-tête sans IBAN (RIB seul) ; un virement reçu écrit l'IBAN et le BIC du TIERS dans les opérations.
+// Relecture D160 (GRAVE) : en-tête sans IBAN (RIB seul) ; un virement reçu écrit l'IBAN et le BIC du TIERS dans les opérations.
 test('R3-2 bloc IBAN + BIC dans les opérations (tiers) : jamais pris pour le compte', () => {
   const DE = 'DE89 3704 0044 0532 0130 00'; // exemple de la norme allemande
   const tete = 'COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\nDate Libellé Débit Crédit\n';
@@ -174,14 +174,14 @@ test('R3-2 bloc IBAN + BIC dans les opérations (tiers) : jamais pris pour le co
   assert.equal(ibanDuReleve(`IBAN: ${DE}\nBIC: YYYYDEFF\n${tete}05/11/2026 CB X\n`).iban, DE.replace(/\s/g, ''));
 });
 
-// Relecture D137 (FAIBLE) : recollage seulement d'un 1er morceau trop court et d'une 2e ligne de 1 à 4 caractères majuscules ou chiffres.
+// Relecture D160 (FAIBLE) : recollage seulement d'un 1er morceau trop court et d'une 2e ligne de 1 à 4 caractères majuscules ou chiffres.
 test('R3-3 recollage limité : ligne entière ou minuscules entre IBAN et BIC jamais recollées', () => {
   assert.equal(ibanDuReleve('Informations de compte\nIBAN: FR14 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\n').iban, 'FR1420041010050500013M02606');
   assert.equal(ibanDuReleve('IBAN: FR14 2004 1010 0505 0001 3M02\nab6\nBIC: XXXXFRP2\n').iban, null);
   assert.equal(ibanDuReleve('IBAN: FR14 2004 1010 0505 0001 3M02\nCOMPTE 606\nBIC: XXXXFRP2\n').iban, null);
 });
 
-test('R3-4 début des opérations non repéré ou daté autrement : un IBAN de tiers n\'est jamais pris (contre-relecture D137)', () => {
+test('R3-4 début des opérations non repéré ou daté autrement : un IBAN de tiers n\'est jamais pris (contre-relecture D160)', () => {
   const D = 'DE89 3704 0044 0532 0130 00'; // IBAN d'exemple de la norme (aucune donnée réelle)
   const cas = [
     'Votre RIB 20041 01005 0500013M026 06\n1 déc. Virement reçu\nIBAN: ' + D + '\nBIC: COBADEFFXXX\n',

@@ -24,11 +24,11 @@ function ibanJuste(brut) {
   return essais.find((x) => FORMATS.iban(x) === null) || null;
 }
 const MOTIF_IBAN = /([A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){2,9})/g;
-/** Majuscules ASCII seulement : même longueur que le texte d'origine, donc mêmes positions (relecture D137). @param {string} t */
+/** Majuscules ASCII seulement : même longueur que le texte d'origine, donc mêmes positions (relecture D160). @param {string} t */
 const majAscii = (t) => String(t).replace(/[a-z]/g, (c) => c.toUpperCase());
 /** Position de la 1re ligne d'opération datée ; Infinity s'il n'y en a pas. Formats reconnus en début de ligne : « 05/11 »,
  * « 05/11/2026 », « 05.11.2026 », « 05-11-2026 », « 2026-11-05 », « 1 déc. », « 01 DEC » ; suivie d'un texte, ou seule sur sa ligne
- * (texte de PDF découpé). Une date d'en-tête suivie de « au » (période) ou de « Solde » n'est pas une opération (contre-relecture D137).
+ * (texte de PDF découpé). Une date d'en-tête suivie de « au » (période) ou de « Solde » n'est pas une opération (contre-relecture D160).
  * Le bloc d'identité du compte est toujours écrit avant. @param {string} t */
 const MOIS_COURT = String.raw`(?:janv?|f[eé]vr?|mars?|avr|mai|juin|juil|ao[uû]t?|sept?|oct|nov|d[eé]c|jan|feb|apr|may|jun|jul|aug|dec)\.?`;
 const DATE_LIGNE = new RegExp(String.raw`^[ \t]*(?:\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}[ \t]+` + MOIS_COURT + String.raw`(?:[ \t]+\d{4})?)(?=[ \t]*$|[ \t]+\S)(?![ \t]+(?:au|solde)\b)`, 'gimu');
@@ -36,13 +36,13 @@ function premiereOperation(t) {
   for (const m of String(t).matchAll(DATE_LIGNE)) return m.index || 0;
   return Infinity;
 }
-/** Contre-relecture D137 (GRAVE) : sans début d'opérations repéré, un IBAN n'est gardé que s'il est écrit juste après un repère
+/** Contre-relecture D160 (GRAVE) : sans début d'opérations repéré, un IBAN n'est gardé que s'il est écrit juste après un repère
  * d'en-tête du compte (« Votre compte », « Informations de compte », « Titulaire », « Votre Code IBAN », « IBAN du compte »). @param {string} t @param {number} i */
 const REPERE_ENTETE = /votre\s+compte|informations\s+de\s+compte|titulaire|votre\s+code\s+iban|iban\s+du\s+compte/i;
 const apresRepere = (t, i) => REPERE_ENTETE.test(String(t).slice(Math.max(0, i - 80), i + 30));
 
 /** IBAN collé sans blancs (retours à la ligne compris), gardé seulement à la longueur exacte du pays et avec une clé juste
- * (D137 : un IBAN coupé sur deux lignes par le PDF est recollé ; rien de coupé ou d'ajouté). @param {string} brut */
+ * (D160 : un IBAN coupé sur deux lignes par le PDF est recollé ; rien de coupé ou d'ajouté). @param {string} brut */
 function ibanExact(brut) {
   const c = String(brut).replace(/\s/g, '').toUpperCase();
   const lg = /** @type {any} */ (LONGUEURS)[c.slice(0, 2)];
@@ -54,13 +54,13 @@ function toutes(t) {
   for (const m of majAscii(t).matchAll(MOTIF_IBAN)) { const b = ibanJuste(m[1]); if (b) L.push({ iban: b, i: m.index || 0 }); }
   return L;
 }
-/** D137 : bloc d'identité du compte (IBAN accompagné du BIC). @param {string} t */
+/** D160 : bloc d'identité du compte (IBAN accompagné du BIC). @param {string} t */
 function blocIdentite(t) {
   const ibans = new Set();
   let premier = Infinity;
   const ajoute = (/** @type {string} */ v, /** @type {number} */ i) => { const b = ibanExact(v); if (b) { ibans.add(b); premier = Math.min(premier, i); } };
   // « IBAN: <valeur> » (2e ligne recollée seulement si le 1er morceau est trop court pour le pays et que la 2e ligne n'a que 1 à 4
-  // caractères majuscules ou chiffres, sans espace : relecture D137) puis « BIC » à la ligne
+  // caractères majuscules ou chiffres, sans espace : relecture D160) puis « BIC » à la ligne
   for (const m of t.matchAll(/\b[Ii][Bb][Aa][Nn]\b[ \t]*:?[ \t]*([A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){2,9})[ \t]*(?:\n[ \t]*([A-Z0-9]{1,4})[ \t]*)?\n\s*BIC\b/g)) {
     const un = m[1].replace(/\s/g, '');
     const lg = /** @type {any} */ (LONGUEURS)[un.slice(0, 2)];
@@ -88,13 +88,13 @@ export function ibanDuReleve(texte) {
   const partout = new Set();
   for (const m of majAscii(t).matchAll(MOTIF_IBAN)) { const b = ibanJuste(m[1]); if (b) partout.add(b); }
   for (const b of vus) partout.add(b);
-  // relecture D137 (GRAVE) : l'IBAN du compte est écrit avant la 1re opération datée ; un « IBAN: » seulement dans les opérations est un tiers
+  // relecture D160 (GRAVE) : l'IBAN du compte est écrit avant la 1re opération datée ; un « IBAN: » seulement dans les opérations est un tiers
   if (vus.size === 1 && partout.size === 1 && posVu < op && (op !== Infinity || apresRepere(t, posVu))) return { iban: [...vus][0] };
-  // D137 (lot R3) : bloc d'identité du compte = IBAN écrit avec le BIC de la banque, au haut du relevé (« IBAN: … BIC: … », bunq et
+  // D160 (lot R3) : bloc d'identité du compte = IBAN écrit avec le BIC de la banque, au haut du relevé (« IBAN: … BIC: … », bunq et
   // Trade Republic ; « Code BIC  Code IBAN » puis les deux valeurs, BRED). Les IBAN de contreparties des opérations n'ont jamais de BIC
   // collé. Gardé même si des contreparties ont un IBAN, seulement s'il est seul de son espèce ET qu'aucun autre IBAN n'est écrit avant lui.
   const bloc = blocIdentite(t);
-  // relecture D137 (GRAVE) : un bloc « IBAN … BIC » écrit dans les opérations (virement reçu d'un tiers) n'est jamais celui du compte :
+  // relecture D160 (GRAVE) : un bloc « IBAN … BIC » écrit dans les opérations (virement reçu d'un tiers) n'est jamais celui du compte :
   // seul un bloc écrit AVANT la 1re ligne d'opération datée compte ; sinon « à renseigner ».
   if (bloc.ibans.size && bloc.premier > op && posVu > op) return { iban: null, raison: 'IBAN avec BIC seulement dans les opérations (pas en tête du relevé)' };
   if (bloc.ibans.size === 1) {
@@ -105,7 +105,7 @@ export function ibanDuReleve(texte) {
   if (bloc.ibans.size > 1) return { iban: null, raison: `plusieurs IBAN avec un BIC dans le relevé (${bloc.ibans.size}) : aucun choisi` };
   if (partout.size > 1 && vus.size >= 1) return { iban: null, raison: `plusieurs IBAN dans le relevé (${partout.size}) : aucun choisi` };
   if (vus.size && posVu > op) return { iban: null, raison: 'IBAN seulement dans les opérations (pas en tête du relevé)' };
-  // contre-relecture D137 (GRAVE) : début des opérations non repéré et aucun repère d'en-tête : rien n'est gardé
+  // contre-relecture D160 (GRAVE) : début des opérations non repéré et aucun repère d'en-tête : rien n'est gardé
   if (op === Infinity && (vus.size || bloc.ibans.size)) return { iban: null, raison: 'début des opérations non repéré' };
   return { iban: null, raison: cleFausse ? 'IBAN du relevé illisible (clé fausse)' : 'aucun IBAN écrit après « IBAN » sur le relevé' };
 }
