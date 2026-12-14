@@ -82,3 +82,9 @@ test('?v= montés pour les fichiers changés', () => {
     if (v) assert.ok(Number(m[1]) >= v, f);
   }
 });
+
+test('P-3 bis (relecture) : titre court = nom du fichier gardé visible dessous, pour distinguer 2 papiers au même titre', async () => {
+  const fs = await import('node:fs');
+  const c = fs.readFileSync(new URL('../public/compta-papiers.js', import.meta.url), 'utf8');
+  assert.match(c, /fichier : \$\{esc\(N\.titre\)\}/);
+});
