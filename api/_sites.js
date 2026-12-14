@@ -229,6 +229,8 @@ export function noterPassage(liste, id, vu, le) {
 
 /** Domaine d'une adresse, sans « www. » (comparaison des adresses de connexion) ; illisible = ''. @param {any} u */
 const domaine = (u) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+/** Domaine de base (deux derniers morceaux : credit-agricole.fr) ; vide reste vide. @param {string} h */
+const baseDomaine = (h) => h.split('.').slice(-2).join('.');
 /**
  * V8 : site de la liste visé par un passage du PC, d'après le domaine de son adresse de connexion : un seul site ouvert sur ce
  * domaine, sinon refus (aucun, ou plusieurs : le PC doit alors donner l'id). Jamais choisi d'après l'identifiant (sinon aucun
@@ -239,7 +241,8 @@ export function siteParAdresse(liste, connexion, id = null) {
   if (!d) return { erreur: 'adresse de connexion illisible' };
   if (id) { // id donné (champ qg du PC) : refusé si le domaine du site n'est pas celui de l'adresse signée
     const s = liste.find((x) => x.id === id);
-    return s && domaine(s.connexion) === d ? { id } : { erreur: s ? 'domaine du site différent de l’adresse signée' : 'site inconnu' };
+    // D196 : même domaine de base accepté quand l'id est donné (fiche www.credit-agricole.fr, robot espace-client.credit-agricole.fr)
+    return s && baseDomaine(domaine(s.connexion)) === baseDomaine(d) ? { id } : { erreur: s ? 'domaine du site différent de l’adresse signée' : 'site inconnu' };
   }
   const t = liste.filter((s) => !s.clos && domaine(s.connexion) === d);
   return t.length === 1 ? { id: t[0].id } : { erreur: t.length ? 'plusieurs sites sur ce domaine : id à donner' : 'aucun site ouvert sur ce domaine' };

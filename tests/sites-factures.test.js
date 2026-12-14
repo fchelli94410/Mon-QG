@@ -25,6 +25,14 @@ test('config des sites : valide, ids uniques, https, RED et Orange gardés', () 
   }
 });
 
+test('point 8 (D196) : tableau des sites relié au robot : chaque site du robot porte l’id de sa ligne dans Mon QG (qg), sans doublon', () => {
+  const qg = CONF.sites.map((s) => s.qg);
+  for (const s of CONF.sites) assert.match(String(s.qg), /^s-[a-z0-9-]+$/, `${s.id} : qg manquant`);
+  assert.equal(new Set(qg).size, qg.length, 'deux sites du robot sur la même ligne de Mon QG');
+  // les 3 espaces Crédit Agricole partagent l'adresse : seul l'id les sépare
+  assert.deepEqual(CONF.sites.filter((s) => s.id.startsWith('cragr')).map((s) => s.qg).sort(), ['s-creditagricolechelsyinvest', 's-creditagricolefci', 's-creditagricoleperso']);
+});
+
 test('COL7 : pages documents / paiement / profil — le motif « déconnecté » ne les prend pas pour la page de connexion ; banques en lecture seule ; null = remarque', () => {
   for (const brut of CONF.sites) {
     const s = avecDefauts(brut);

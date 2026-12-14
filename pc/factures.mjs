@@ -47,7 +47,12 @@ const PASSAGE = process.argv.includes('--passage');
 // une fenêtre neuve (contexte privé de Chrome, la session gardée du profil n'est pas touchée) ; le robot se connecte donc lui-même
 // et VOIT l'identifiant et le mode (sinon une session gardée ne prouve ni l'un ni l'autre : « contrôle impossible »). Pas la nuit
 // (aucun code SMS demandé à 3 h) ; jamais pour un site à pavé (nouvel appareil = validation sur le téléphone à chaque fois).
-const FRAIS = PASSAGE && process.argv.includes('--frais');
+// 15/12 : --frais=a,b : seulement ces sites (ceux dont la fiche dit « mot de passe seul » : une reconnexion n'y déclenche ni code ni
+// images) ; un site à code garde sa session (D195 : garder la session évite les codes et les images). --sauf=a,b : sites sautés.
+const ARG_FRAIS = process.argv.find((a) => a === '--frais' || a.startsWith('--frais='));
+const FRAIS = PASSAGE && !!ARG_FRAIS;
+const FRAIS_SEULS = ARG_FRAIS && ARG_FRAIS.includes('=') ? ARG_FRAIS.slice(8).split(',').filter(Boolean) : null;
+const SAUF = ((process.argv.find((a) => a.startsWith('--sauf=')) || '').slice(7)).split(',').filter(Boolean);
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 
@@ -59,7 +64,7 @@ const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
 const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
 for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
-const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
+const LISTE = Object.values(SITES).filter((s) => (!SEUL || s.id === SEUL) && !SAUF.includes(s.id));
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };
@@ -139,6 +144,12 @@ async function refuserCookies(page) {
 }
 // Page publique qui invite à se connecter (ex. Canal+ « IDENTIFIEZ-VOUS / SE CONNECTER ») et aucun lien de déconnexion : pas connecté.
 const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte) && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in/i.test(texte);
+/** Page en cours (sans y naviguer) hors de la connexion : ni adresse de connexion, ni champ mot de passe, ni texte « déconnecté ». */
+async function surPageConnectee(page, s) {
+  if (s.deconnecte.test(page.url())) return false;
+  if (await visiblePremier(page, s.selecteurs.motDePasse)) return false;
+  return !pageDeconnectee(await texteDe(page));
+}
 async function estConnecte(page, url, s) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await attendre(page);
@@ -497,7 +508,7 @@ async function passerLesSites() {
     const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
-    const frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel;
+    const frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id));
     let ctxFrais = null, page = null;
     try {
       if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, (x) => x.abort()); } // SEC3 avant toute page
@@ -513,7 +524,7 @@ async function passerLesSites() {
           // aucune page connue (passage frais) : la connexion seule fait foi (connecterSeul a vérifié qu'on a quitté la page de connexion)
           if (r.resultat === 'seul' && url && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
           // sans page connue : la page en cours, sans y naviguer, doit avoir quitté la connexion (ni champ mot de passe, ni texte « déconnecté »)
-          else if (r.resultat === 'seul' && !url && (s.deconnecte.test(page.url()) || (await visiblePremier(page, s.selecteurs.motDePasse)) || pageDeconnectee(await texteDe(page)))) r = { resultat: 'page', mode: `${r.mode} ; connexion pas prouvée sur la page` };
+          else if (r.resultat === 'seul' && !url && !(await surPageConnectee(page, s))) r = { resultat: 'page', mode: `${r.mode} ; connexion pas prouvée sur la page` };
         }
       }
       b.connexion = RESULTATS[r.resultat] || r.resultat;
