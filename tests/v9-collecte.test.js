@@ -1,0 +1,45 @@
+// Point 38 (V9, D184) : chaque papier attendu (champ « collecte » de config/*.json) a un moyen de récupération écrit.
+// Un « trou » = à la main alors que le robot du PC sait aller sur ce site, ou moyen inconnu. La liste des trous connus est
+// figée dans tests/donnees/v9-trous.json : un nouveau trou fait échouer les tests ; un trou bouché doit en sortir.
+// Le point 38 est fini quand cette liste est vide.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { casesDe, auditCollecte, nomCourt } from '../api/_collecte_audit.js';
+import { lireAudit } from '../scripts/audit-collecte.mjs';
+
+const SITES = [{ id: 'free', nom: 'Free (box)' }, { id: 'cragr', nom: 'Crédit Agricole FCI' }, { id: 'francetravail', nom: 'France Travail' }];
+const moyens = { sites: SITES, robotsGithub: ['ohm'] };
+const un = (c) => auditCollecte(casesDe({ docs: [{ id: 'x', nom: 'X', ...c }] }, 'f'), moyens)[0];
+
+test('V9 : chaque façon de récupérer est contrôlée', () => {
+  assert.equal(nomCourt('Crédit Agricole FCI'), ' credit agricole ');
+  assert.equal(un({ collecte: 'robot:free' }).etat, 'ok');
+  assert.equal(un({ collecte: 'robot:ohm' }).etat, 'ok', 'robot GitHub');
+  assert.match(un({ collecte: 'robot:inconnu' }).pourquoi, /inconnu/);
+  assert.equal(un({ collecte: 'mail', mots: { re: 'x' } }).etat, 'ok');
+  assert.equal(un({ collecte: 'mail', mots: '@BILAN' }).etat, 'ok');
+  assert.equal(un({ collecte: 'mail' }).etat, 'trou', 'mail sans règle de tri');
+  assert.equal(un({ collecte: 'outil' }).etat, 'ok');
+  assert.equal(un({ collecte: 'comptable' }).etat, 'ok');
+  assert.equal(un({ collecte: 'bizarre' }).etat, 'trou');
+});
+
+test('V9 : « à la main » est un trou seulement si un site du robot correspond, en mots entiers', () => {
+  assert.deepEqual([un({ collecte: 'toi', ou: 'Crédit Agricole Pro (code SMS)' }).etat, un({ collecte: 'toi', ou: 'Crédit Agricole Pro' }).site], ['trou', 'cragr']);
+  assert.equal(un({ collecte: 'toi', ou: 'francetravail.fr (Mes attestations)' }).site, 'francetravail');
+  assert.equal(un({ collecte: 'toi', ou: 'solde du compte courant Les Freeriders' }).etat, 'ok', '« Freeriders » n’est pas « Free »');
+  assert.equal(un({ collecte: 'toi', ou: 'notaire' }).etat, 'ok');
+  assert.equal(un({ collecte: 'toi', ou: 'Free', freq: 'unique' }).etat, 'ok', 'papier unique : à la main, justifié');
+  const sous = casesDe({ a: { docs: [{ id: 'd', collecte: 'mail', mots: { re: 'x', collecte: 'piège' }, aPartirDe: { 2026: { collecte: 'outil' } } }] } }, 'f');
+  assert.deepEqual(sous.map((c) => c.collecte), ['mail', 'outil'], 'les mots ne sont pas des cases ; aPartirDe compte');
+});
+
+test('V9 sur la vraie config : aucun trou nouveau, aucun trou bouché resté dans la liste figée', () => {
+  const a = lireAudit();
+  assert.ok(a.length > 100, 'cases lues');
+  const trous = a.filter((x) => x.etat === 'trou').map((x) => x.cle).sort();
+  const figes = JSON.parse(fs.readFileSync(new URL('./donnees/v9-trous.json', import.meta.url), 'utf8')).sort();
+  assert.deepEqual(trous.filter((t) => !figes.includes(t)), [], 'nouveau trou : donner un moyen de récupération (robot, mail, outil) ou une raison');
+  assert.deepEqual(figes.filter((t) => !trous.includes(t)), [], 'trou bouché : le retirer de tests/donnees/v9-trous.json');
+});
