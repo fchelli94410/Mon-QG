@@ -109,6 +109,9 @@ test('recette : une correction ne va dans l’appli de Franck (main) qu’après
   assert.match(r, /run: npm test/);
   assert.match(r, /merge-base --is-ancestor origin\/main HEAD/);
   assert.match(r, /git push origin HEAD:main/);
+  // C125 : main a bougé pendant les tests = fusion puis TOUS les tests relancés avant la mise en ligne (jamais un mélange non testé)
+  const ml = r.slice(r.indexOf('mise-en-ligne:'));
+  assert.ok(ml.indexOf('git merge --no-edit origin/main') > 0 && ml.indexOf('npm test') > ml.indexOf('git merge --no-edit origin/main') && ml.indexOf('git push origin HEAD:main') > ml.indexOf('npm test'), 'fusion, puis tests, puis mise en ligne');
   assert.match(readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8'), /'Recette \(tests avant mise en ligne\)'/);
 });
 

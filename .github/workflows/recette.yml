@@ -31,17 +31,38 @@ jobs:
   mise-en-ligne:
     needs: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Mettre en ligne seulement si la recette contient tout ce qui est déjà en ligne
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # C125 (14/12) : deux discussions (agenda, compta) publient en même temps. Quand main a bougé pendant les tests,
+      # au lieu d'échouer (fausse alerte « Recette en panne »), on fusionne main dans la recette, on RELANCE tous les tests
+      # sur le mélange, puis on met en ligne. Conflit de fusion ou test rouge = échec, comme avant. 3 essais au plus.
+      - name: Mettre en ligne seulement si la recette contient tout ce qui est déjà en ligne (sinon fusion + tests relancés)
+        env:
+          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
         run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor origin/main HEAD; then
-            echo "::error::main contient des changements absents de la recette : rien n'est mis en ligne (fusionner main dans recette d'abord)."
-            exit 1
-          fi
-          if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then echo "Déjà en ligne."; exit 0; fi
-          git push origin HEAD:main
+          git config user.name Claude
+          git config user.email noreply@anthropic.com
+          for essai in 1 2 3; do
+            git fetch -q origin main
+            if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then echo "Déjà en ligne."; exit 0; fi
+            if ! git merge-base --is-ancestor origin/main HEAD; then
+              echo "main a avancé pendant les tests (essai $essai) : fusion de main dans la recette puis tests relancés."
+              if ! git merge --no-edit origin/main; then
+                echo "::error::main et la recette se contredisent (conflit de fusion) : rien n'est mis en ligne."
+                exit 1
+              fi
+              [ -d node_modules ] || npm ci --no-audit --no-fund
+              npm test
+            fi
+            if git push origin HEAD:main; then git push -f origin HEAD:recette || true; echo "Mis en ligne : $(git rev-parse --short HEAD)"; exit 0; fi
+            echo "main a encore bougé pendant la mise en ligne, nouvel essai."
+          done
+          echo "::error::main bouge sans arrêt : rien n'est mis en ligne après 3 essais."
+          exit 1
