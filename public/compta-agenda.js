@@ -91,7 +91,7 @@
     regles: ['Ouvre la location meublée, « Règles sans facture ».', 'Regarde les exemples de chaque règle.', 'Clique sur « Je valide ».'],
     impots: ['Ouvre chaque papier d’impôts cité.', 'Demande à Claude de relire ses chiffres.'],
     avisCorrige: ['Retrouve l’avis corrigé sur impots.gouv.', 'Clique sur « Déposer » pour l’ajouter.'],
-    depenses: ['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.'], // D129 (relecture) : perso = trancher, pas de papier
+    depenses: ['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.', 'Une fois perso, aucun papier à garder.'], // D131 (P9) : explication venue de Papiers // D129 (relecture) : perso = trancher, pas de papier
   };
 
   // D128 (P6, A15, G7) : perso : « À faire maintenant » = les tâches de l'Accueil (ComptaVues.tachesFoyer, une seule source, mêmes
@@ -228,8 +228,16 @@
     const QF = reglesQui(d), p = d._photo || {};
     // D102 (correction 7) : année close figée : ses échéances sont passées ; celles de l'année en cours sont dans son agenda
     if (p.close || d.annee_close) {
-      const cour = (tab(d._annees).find((x) => x && !x.close) || {}).an;
-      return `<div class="card pad"><span class="tagg">Année ${ui.esc(p.an || d.annee || '')} close</span><div class="s" style="margin-top:6px">Toutes ses déclarations sont faites : plus d’échéance pour cette année.</div>${cour ? `<div class="s" style="margin-top:8px"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
+      const cour = (tab(d._annees).find((x) => x && !x.close) || {}).an, anC = ui.esc(p.an || d.annee || '');
+      // D131 (P9, G9, G5, G6) : perso : l'avis corrigé encore attendu est suivi dans l'agenda de l'année en cours (ligne grise, sans
+      // action ici) ; dates de l'année lues (d._photo.datesAnnee, même fonction que le Bilan) ; plus de « ses »
+      const AC = p.type === 'foyer' && p.impot && Array.isArray(p.impot.aVerifier) ? p.impot.aVerifier.find((x) => x && x.texte === 'Avis corrigé attendu') : null;
+      let h = `<div class="card pad"><span class="tagg">Année ${anC} close</span><div class="s" style="margin-top:6px">Toutes les déclarations ${anC} sont faites${AC ? '.' : ' : plus d’échéance pour cette année.'}</div>`;
+      if (AC) h += `<div class="s" style="margin-top:8px;color:#4B5563${cour ? ';cursor:pointer" data-an="' + ui.esc(cour) + '" role="button" tabindex="0' : ''}">Avis corrigé attendu${AC.corrective ? ` (corrective du ${ui.esc(AC.corrective)})` : ''}${cour ? ` · suivi dans l’agenda ${ui.esc(cour)} ›` : ''}</div>`;
+      h += `${cour ? `<div class="ag2-acts"><span class="pill" data-an="${ui.esc(cour)}">Voir l’agenda ${ui.esc(cour)}</span></div>` : ''}</div>`;
+      const DA = tab(p.datesAnnee).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && x.quoi);
+      if (DA.length) h += ui.H('Dates de l’année', '') + `<div class="card">${DA.map((x) => `<div class="ag2-it"><span class="ag2-pt" style="background:#2E9E62"></span><div class="ag2-rb"><div class="ag2-r1"><span class="ag2-tt">${ui.esc(x.quoi)}</span><span class="ag2-dt ag2-dt-l">${ui.esc(ui.dateFr(x.date))}</span></div><div class="ag2-r3"><span class="tagv">fait</span></div></div></div>`).join('')}</div>`;
+      return h;
     }
     // Retard d'un papier : par rapport au dernier calcul lu dans d (état figé à cette date) ; calendrier et rendez-vous : aujourd'hui.
     const calcul = String(d.calcule_le || (d.controle && d.controle.le) || '').slice(0, 10);

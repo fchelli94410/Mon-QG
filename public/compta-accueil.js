@@ -149,7 +149,8 @@
     // D115 (F5, A8) : échéance d'aujourd'hui ou de demain en rouge, dite en mots ; D116 (A-4) : le mot lui-même en rouge, comme l'Agenda
     const demain = new Date(Date.parse(auj + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
     for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) { const j = x.date.slice(0, 10), urg = j === auj ? '<b style="color:#B3442B">aujourd’hui</b> · ' : j === demain ? '<b style="color:#B3442B">demain</b> · ' : ''; items.push({ cle: '1' + j, html: ui.row(urg ? C.rouge[0] : x.cal ? C.ambre[0] : C.bleu[0], urg ? C.rouge[1] : x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${urg}${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.estimee ? ' · date estimée' : ''}`, ' data-onglet="3"') }); }
-    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(heureFr(String(r.debut).slice(11, 16))) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
+    const vusR = new Set(); // D131 (P9, A6) : perso : un rendez-vous répété (même titre) montré une fois, le plus proche ; l'Agenda les garde tous
+    for (const r of rdv) if (!(p && p.type === 'foyer') || !vusR.has(String(r.titre)) && vusR.add(String(r.titre))) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(heureFr(String(r.debut).slice(11, 16))) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
     items.sort((x, y) => x.cle.localeCompare(y.cle));
     const ech = items.slice(0, 3).map((x) => x.html);
     // D127 (P5, A4) : perso : plus de nombre additionné ici (l'Agenda fait foi) ; autres entités inchangées (D57)
@@ -186,7 +187,7 @@
   function carteImpot(ui, p) {
     const I = p.impot, eu = (n) => ui.eur(n).replace(/,00(?=\s*€)/, '');
     const tag = '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire</span>';
-    let h = '<div class="card pad cf-compta"><div class="t" style="font-weight:700">Impôt sur le revenu</div><div class="s">impôt du foyer sur les revenus de l’année</div>';
+    let h = `<div class="card pad cf-compta"><div class="t" style="font-weight:700">Impôt sur le revenu</div><div class="s">impôt du foyer sur les revenus${p.impot && p.impot.an ? ' ' + ui.esc(p.impot.an) : ' de l’année'}</div>`; // D131 (P9, A7)
     if (!I) return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter([{ texte: 'Impôt non reçu : à vérifier', detail: p.impotErreur ? String(p.impotErreur) : 'calcul non reçu' }])}</div>`;
     const AV = Array.isArray(I.aVerifier) ? I.aVerifier : [];
     if (typeof I.montant !== 'number') return h + `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter(AV)}</div>`;
@@ -196,7 +197,8 @@
     // ligne retirée (jamais « à vérifier » sur une année déposée). Année close : les points de l'avis (avis corrigé attendu) dits comme information.
     const PS = I.ps || {}, psConnu = typeof PS.montant === 'number', close = I.statut === 'lu';
     const ps = psConnu ? '' : close ? '' : '<div class="s" style="margin-top:4px">Prélèvements sociaux, à part : à vérifier (pas recopiés de l’avis)</div>';
-    const info = close ? AV.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x && x.texte ? x.texte : String(x))}</div>`).join('') : (AV.length ? ui.aCompleter(AV) : '');
+    // D131 (P9, A20) : « Avis corrigé attendu (corrective du 30/11) » : date lue dans la source de la corrective (api/_compta_impot_perso.js)
+    const info = close ? AV.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x && x.texte ? x.texte : String(x))}${x && x.corrective ? ` (corrective du ${ui.esc(x.corrective)})` : ''}</div>`).join('') : (AV.length ? ui.aCompleter(AV) : '');
     h += `<div class="cf-gros" style="color:#1F2937">${eu(I.montant)}${close ? '' : tag}</div><div class="s">${sous}</div>${ps}${info}`;
     const D = I.detail || {}, L = [];
     if (I.statut === 'estime') {
@@ -272,7 +274,10 @@
       if (IL.length) {
         const ans = [...new Set(IL.map((x) => Number(x && x.an)).filter((a) => a > 0))].sort((x, y) => x - y);
         const rs = [...new Set(IL.map((x) => x && x.raison).filter(Boolean))];
-        add('impots', 'violet', 'search', `Relire ${pl(IL.length, 'papier d’impôts', 'papiers d’impôts')}`, `${ans.length ? (ans.length === 1 ? `revenus ${ans[0]} · ` : `revenus ${ans[0]} à ${ans[ans.length - 1]} · `) : ''}${rs.length === 1 ? ui.esc(rs[0]) : 'chiffres pas encore relus'}`, ' data-action="pieces"');
+        // D131 (P9, A16, A21) : chaque année lue écrite (jamais « de … à … », qui dirait des années absentes de la liste) ; raison en mots simples
+        const lAns = ans.length > 1 ? `${ans.slice(0, -1).join(', ')} et ${ans[ans.length - 1]}` : String(ans[0] || '');
+        const motR = (r) => (/^chiffres non vérifiés/.test(String(r)) ? 'chiffres à comparer avec le papier' : r === 'jamais lu' ? 'jamais lus' : ui.esc(r));
+        add('impots', 'violet', 'search', `Relire ${pl(IL.length, 'papier d’impôts', 'papiers d’impôts')}`, `${ans.length ? `revenus ${lAns} · ` : ''}${rs.length === 1 ? motR(rs[0]) : 'chiffres pas encore relus'}`, ' data-action="pieces"');
       }
       // D128 (P6, G1, B6) : avis corrigé encore attendu de l'année close (d._photo.avisCorrigeAttendu, même fonction que sa carte)
       const AC = d._photo && d._photo.avisCorrigeAttendu;
@@ -287,7 +292,7 @@
     const RG = Array.isArray(b.reglesAValider) ? b.reglesAValider : [];
     if (RG.length) {
       const nR = new Set(RG.map((x) => x && x.regle).filter(Boolean)).size;
-      if (nR) T.push({ cle: 'regles', c: 'ambre', ic: 'bank', titre: `Valider ${pl(nR, 'règle « sans facture »', 'règles « sans facture »')}`, sous: `${pl(RG.length, 'ligne du relevé', 'lignes du relevé')} · une fois chacune, dans la location meublée`, attrs: ` data-lien="/lmnp?an=${encodeURIComponent(an)}"` });
+      if (nR) T.push({ cle: 'regles', c: 'ambre', ic: 'bank', titre: `Valider ${pl(nR, 'règle « sans facture »', 'règles « sans facture »')}`, sous: `${nR > 1 ? `${nR} règles couvrent` : '1 règle couvre'} ${pl(RG.length, 'ligne du relevé', 'lignes du relevé')} · à valider une fois ${nR > 1 ? 'chacune' : ''}, dans la location meublée`.replace(' ,', ','), /* D131 (P9, A22) : ce qui est validé, dit en clair */ attrs: ` data-lien="/lmnp?an=${encodeURIComponent(an)}"` });
     }
     const n = (k) => (Array.isArray(b[k]) ? b[k].length : 0);
     // D128 (relecture, FAIBLE) : aucun total additionné à l'écran : une seule liste = son nombre au titre ; plusieurs = chaque nombre lu en sous-ligne
@@ -344,7 +349,15 @@
       const p = d._photo, mob = racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, p.an || d.annee, ui) : '';
       const tete = (mob ? `<div class="ext mob-seul" style="margin-bottom:10px">${mob}</div>` : '') + ui.H('En un coup d’œil', '') + carteImpot(ui, p);
       // D127 (P5, A8, A11) : année close déposée (avis lu) : rien « à faire » ni « à vérifier » (règle de Franck du 09/12, comme LMNP D88)
-      if (p.close) return tete + `<div class="card">${ui.row(C.vert[0], C.vert[1], 'doc', 'Déclaration déposée et avis d’impôt lu', 'parcours de la déclaration · onglet Bilan comptable', ' data-onglet="4"')}</div>`;
+      // D131 (P9, X6, A19, A13, X8) : année close : même bandeau que Papiers et l'Agenda, lien vers le parcours, dates de l'année lues
+      // (d._photo.datesAnnee, même fonction que le Bilan), cartes espacées
+      if (p.close) {
+        const anC = ui.esc(p.an || d.annee || ''), DA = (Array.isArray(p.datesAnnee) ? p.datesAnnee : []).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && x.quoi);
+        const band = `<div class="card pad" style="margin-bottom:12px"><span class="tagg">Année ${anC} close</span><div class="s" style="margin-top:6px">Déclaration déposée et avis d’impôt lu.</div></div>`;
+        const parc = `<div class="card" style="margin-top:12px">${ui.row(C.vert[0], C.vert[1], 'doc', `Voir le parcours de la déclaration ${anC}`, 'papiers, cases, dépôt et avis', ' data-onglet="4"')}</div>`;
+        const dates = DA.length ? ui.H('Dates de l’année', '') + `<div class="card">${DA.map((x) => ui.row(C.vert[0], C.vert[1], 'cal', ui.esc(x.quoi), `${ui.esc(ui.dateFr(x.date))} · fait`)).join('')}</div>` : '';
+        return band + tete + parc + dates;
+      }
       // D127 (P5, A1, A5) puis D128 (P6, A14-A17) : tâches de tachesListe (mêmes que l'Agenda), plus de ligne « Contrôle des relevés : <état> »
       const af = ui.H('À faire') + (lignes.length ? `<div class="card">${lignes.join('')}</div>` : '<div class="card pad"><div class="s">Aucune tâche trouvée dans l’état reçu : à vérifier.</div></div>');
       return tete + af + prochaines(d, p, ui) + ui.pills();

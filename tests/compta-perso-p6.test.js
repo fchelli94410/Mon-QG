@@ -40,7 +40,7 @@ test('P6-1 (X1) : en-tête sur une ligne, boutons jamais coupés ; perso : « Aj
   assert.match(css, /\.ptete \.pbtn\{[^}]*white-space:nowrap/);
   assert.match(css, /\.ptete-g\{[^}]*flex-wrap:wrap/); // D130 (P8) : les années passent à la ligne au lieu d'être coupées
   const c = src('compta.js');
-  assert.match(c, /class="ptete-g"/);
+  assert.match(c, /class="ptete-g/); // D131 (P9, X1) : classe ptete-an en plus pour le perso
   assert.match(c, /visibility:hidden/, 'autres entités, année close : place des boutons gardée (barre d’années fixe)');
   assert.match(c, /foyerTete/, 'perso : boutons gardés en année close (l’avis corrigé est un papier à ajouter)');
 });
@@ -77,7 +77,7 @@ test('P6-4 (G1) : avis corrigé attendu de l’année close = action « Déposer
 test('P6-5 (A16, A17) : papiers d’impôts : années et raison lues dans la source ; « Ranger » dit quoi faire', () => {
   const { V, ui } = charger();
   const h = V.accueil(ENT, ouvert(), ui);
-  assert.match(h, /revenus 2021 à 2025 · chiffres non vérifiés : à relire avec l’empreinte de la pièce/);
+  assert.match(h, /revenus 2021 et 2025 · chiffres à comparer avec le papier/); // D131 (P9, A16, A21)
   assert.doesNotMatch(h, /déclarations et avis pas encore vérifiés/);
   assert.match(h, /dire ce que c’est, un papier à la fois/);
   assert.doesNotMatch(h, /Reçus, pas encore rangés/);
@@ -85,10 +85,11 @@ test('P6-5 (A16, A17) : papiers d’impôts : années et raison lues dans la sou
 
 test('P6-6 (P12, P13) : Papiers 2025 : « reçu jamais vérifié » en archive grise, plus de tuile orange ni de case à 0', () => {
   const { V, ui } = charger();
-  const h = V.papiers(ENT, clos(), ui), tuiles = (h.match(/<div class="stat5"[\s\S]*?<\/div><\/div><\/div>/) || [''])[0];
-  assert.doesNotMatch(tuiles, /à vérifier/);
-  assert.doesNotMatch(tuiles, /introuvable/, 'case à 0 retirée');
-  assert.match(tuiles, /14<\/b><span>papiers reçus/);
+  // D131 (P9, P14, P15) : une seule carte, le nombre lu à gauche (« papiers attendus reçus »), plus de tuile
+  const h = V.papiers(ENT, clos(), ui), carte = (h.match(/<div class="card pad pap-clos"[\s\S]*?<details/) || [''])[0];
+  assert.doesNotMatch(carte, /à vérifier/);
+  assert.doesNotMatch(carte, /introuvable/, 'case à 0 retirée');
+  assert.match(carte, /14<\/b><div class="t">papiers attendus reçus/);
   assert.match(h, /Archive : 1 papier reçu jamais vérifié/);
 });
 
@@ -121,7 +122,9 @@ test('P6-9 (B6, B10, B2) : boutons des étapes ; année close sans « Déposer l
   for (const t of ['Voir les papiers', 'Voir les cases', 'Voir la déclaration', 'Voir l’avis']) assert.match(h, new RegExp(t), t);
   const b26 = { type: 'foyer', an: 2026, etapes: [et('papiers', 'en cours'), et('revenus', 'plus tard'), et('cases', 'plus tard'), et('controle', 'plus tard'), et('depot', 'plus tard'), et('avis', 'plus tard'), et('rectification', 'plus tard')] };
   const h2 = V.comptable(ENT, { ...ouvert(), _bilan: b26 }, ui);
-  for (const t of ['Voir les cases', 'Voir le contrôle', 'Ouvrir impots.gouv', 'Voir l’avis']) assert.doesNotMatch(h2, new RegExp(`>${t}<`), `${t} : aucun bouton tant que « plus tard » (D130)`);
+  // D131 (P9, B2) : « plus tard » = bouton grisé, non cliquable, seulement vers une page qui existe (D130 : rien à faire avant son heure)
+  for (const t of ['Voir les cases', 'Voir le contrôle', 'Ouvrir impots.gouv', 'Voir l’avis']) assert.match(h2, new RegExp(`disabled[^>]*>${t}<`), `${t} : grisé tant que « plus tard »`);
+  assert.doesNotMatch(h2, /data-lien="\/perso"[^>]*>Voir les cases/, 'pas cliquable avant son heure');
 });
 
 test('P6-10 (B11) : étape « revenus » : cases dites avec leur libellé officiel, pas en sigles seuls', () => {

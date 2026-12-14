@@ -22,9 +22,9 @@ test('P8-2 : « dépenses à trancher » au pluriel juste, titre de la liste « 
 
 test('P8-3 : Bilan perso en cours : étape « plus tard » sans bouton ; pas de feuille à signer avant le 31/12', () => {
   const c = src('compta-comptable.js');
-  assert.match(c, /if \(tard\) return '';/);
+  assert.match(c, /if \(tard\) return x\.id === 'cases' \? off\(/); // D131 (P9, B2) : bouton grisé, non cliquable
   assert.doesNotMatch(c, /'Feuille de contrôle à signer'/);
-  assert.match(c, /Feuille de contrôle et cases à recopier', `après le 31\/12\/\$\{A\}`/);
+  assert.match(c, /`Feuille de contrôle \$\{A\}`, `après le 31\/12\/\$\{A\}`/); // D131 (P9, B16)
 });
 
 test('P8-4 : ?v= montés (css, papiers, comptable)', () => {

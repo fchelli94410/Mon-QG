@@ -24,7 +24,8 @@ export function impotPerso({ an, perso, etat }) {
     const corr = a.cases2042 && a.cases2042.corrective;
     if (corr && corr.cases) {
       const cases = Object.entries(corr.cases).map(([k, v]) => `${k} = ${Number(v).toLocaleString('fr-FR').replace(/ /g, ' ')} €`).join(', ');
-      out.aVerifier.push({ texte: 'Avis corrigé attendu', detail: `${corr.source || 'déclaration corrective'} : ${cases}${corr.lueLe ? ` (lue le ${String(corr.lueLe).split('-').reverse().join('/')})` : ''}. Le chiffre affiché reste celui de l’avis reçu.` });
+      const mc = /\b(\d{2}\/\d{2})\/\d{4}\b/.exec(String(corr.source || '')); // D131 (P9, A20) : date lue dans la source de la corrective
+      out.aVerifier.push({ texte: 'Avis corrigé attendu', ...(mc ? { corrective: mc[1] } : {}), detail: `${corr.source || 'déclaration corrective'} : ${cases}${corr.lueLe ? ` (lue le ${String(corr.lueLe).split('-').reverse().join('/')})` : ''}. Le chiffre affiché reste celui de l’avis reçu.` });
       // Recalcul de l'appli avec la réduction Pinel de la corrective (seule case de la corrective qui change l'impôt au barème) : dit à part, jamais à la place du chiffre lu
       const rp = Number(e.anneeCloturee) === an && e.anClos ? e.anClos.rejoueAvecPinel : null;
       if (num(corr.cases['7JW']) && Number(corr.cases['7JW']) === Number(a.pinel) && rp && num(rp.impot)) out.corrige = { montant: rp.impot, source: `recalcul de l’appli (page Mes comptes perso) : cases de la déclaration déposée, réduction Pinel (7JW) de la corrective, barème ${an}` };

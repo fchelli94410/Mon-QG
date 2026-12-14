@@ -111,7 +111,7 @@ test('P5-R2 (relecture) : papiers d’impôts à relire gardés visibles dans l�
   const d = { ...base({ an: 2026, close: false, impot: { an: 2026, statut: 'estime', montant: 0, source: 'estimation', aVerifier: [] } }), documents_impot_a_lire: [{ an: 2023 }, { an: 2024 }] };
   const h = V.accueil(ENT, d, ui);
   assert.match(h, /Relire 2 papiers d’impôts/);
-  assert.match(h, /revenus 2023 à 2024/);
+  assert.match(h, /revenus 2023 et 2024/); // D131 (P9, A16) : chaque année lue écrite
   const hc = V.accueil(ENT, { ...d, _photo: { ...d._photo, an: 2025, close: true } }, ui);
   assert.doesNotMatch(hc, /Relire/, 'année close : rien à faire');
 });
@@ -121,7 +121,7 @@ test('P5-R3 (relecture) : Papiers année close : tâches encore vraies dites en 
   const d = base({ an: 2025, close: true });
   const h = V.papiers(ENT, d, ui);
   assert.match(h, /Archive : 2 relevés Banque X 2025 jamais reçus/);
-  assert.match(h, /Archive : 19 papiers reçus jamais rangés/);
+  assert.match(h, /Archive : 19 autres fichiers des dossiers, jamais reconnus ni rangés/); // D131 (P9, P14) : ce que compte la source
   assert.doesNotMatch(h, /Ajouter|à faire/i);
 });
 

@@ -373,7 +373,7 @@
     const fin = ['Mode d’emploi sans l’appli', 'Cases et pièces en un fichier', planb];
     if (close) return [...(ac === A ? [clo] : []), fin];
     return [
-      ['Feuille de contrôle et cases à recopier', `après le 31/12/${A}`, ''], // D130 (P8) : rien à signer ni à recopier tant que l'année est en cours
+      [`Feuille de contrôle ${A}`, `après le 31/12/${A}`, ''], // D130 (P8) puis D131 (P9, B16) : rien à signer ni à recopier tant que l'année est en cours
       // D127 (P5, B, relecture) : la page /perso choisit seule ses années : aucune année tirée de l'année affichée ici
       [ae ? `Déclaration ${ae} en préparation` : 'Déclaration en préparation', ae ? `Revenus ${ae}, pas encore déclarés` : 'Revenus de l’année en cours, pas encore déclarés', '/perso?o=encours'],
       clo, fin
@@ -466,7 +466,8 @@
     if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${e(b.erreur || b._echec)}</p>`;
     if (!Array.isArray(b.etapes)) return '';
     // Relecture D124 : année close déposée = pas de bandeau « points à vérifier » (règle de Franck du 09/12, comme LMNP D88)
-    let h = b.definitif ? '<p class="s" style="margin:0 4px 10px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.</p>' : '';
+    // D131 (P9, X6) : même bandeau « Année … close » que les autres onglets, la phrase en sous-ligne
+    let h = b.definitif ? `<div class="card pad" style="margin-bottom:12px"><span class="tagg">Année ${e(b.an || an || '')} close</span><div class="s" style="margin-top:6px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.</div></div>` : '';
     h += ui.H(`Parcours de la déclaration ${e(b.an || an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
       const bt = boutonPerso(x, ui, !!b.definitif, P, b.an || an);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(x.etat === 'en cours' && x.id === 'papiers' ? etatAffiche(x.etat) : x.etat)}</span></div>`
@@ -490,7 +491,10 @@
       return '';
     }
     const tard = x.etat === 'plus tard';
-    if (tard) return ''; // D130 (P8) : étape pas encore ouverte = aucun bouton (rien à faire avant son heure)
+    // D130 (P8) puis D131 (P9, B2) : étape pas encore ouverte = bouton grisé, pas cliquable (rien à faire avant son heure), seulement s'il
+    // mène à une page qui existe (/perso, impots.gouv, recherche des papiers) ; sinon aucun. Même forme que le parcours des sociétés.
+    const off = (t) => `<button type="button" class="pill bc-bt" disabled style="opacity:1;color:#4B5563;border:1px dashed #C9CCD3;background:transparent">${ui.esc(t)}</button>`;
+    if (tard) return x.id === 'cases' ? off('Voir les cases') : x.id === 'controle' ? off('Voir le contrôle') : x.id === 'depot' ? off('Ouvrir impots.gouv') : x.id === 'avis' ? off('Voir l’avis') : '';
     if (x.id === 'papiers') return x.etat === 'fait' || x.etat === 'sans objet' ? '' : b('data-onglet="2"', 'Aller aux papiers');
     if (x.id === 'cases') return b('data-lien="/perso"', 'Voir les cases');
     if (x.id === 'controle') return b('data-lien="/perso"', 'Voir le contrôle');

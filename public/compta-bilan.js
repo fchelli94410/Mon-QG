@@ -335,7 +335,8 @@
   racine.ComptaVues.phare = phare; // DC40 : le même bloc en 1re page (Accueil)
   racine.ComptaVues.duo = duo; // remarque 1 : les deux blocs, même hauteur, en 1re page et dans Résultats
   // D115 (F5, B8, B16) : titre juste (« Toutes les pièces ») et ligne de carte normale (plus de gros bloc noir)
-  racine.ComptaVues.piecesDeclaration = (ui) => `${ui.H('Toutes les pièces')}<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'dl', 'Retrouver toutes les pièces', 'Chercher et ouvrir chaque papier de l’année', ' data-action="pieces" style="cursor:pointer"')}</div>`;
+  // D131 (P9, B5) : le mot « papier » comme partout ailleurs, icône loupe (on cherche, rien ne se télécharge)
+  racine.ComptaVues.piecesDeclaration = (ui) => `${ui.H('Tous les papiers')}<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'search', 'Retrouver tous les papiers de l’année', 'chercher et ouvrir chaque papier', ' data-action="pieces" style="cursor:pointer"')}</div>`;
 
   // D125 (lot P3) : Résultats perso = revenus de l'année par nature et impôt (d._photo.resultats, api/_compta_resultats_perso.js).
   // Année close : lignes lues sur la déclaration déposée ; année en cours : estimation « provisoire ». Impôt = celui de la carte du haut (D72). Rien calculé ici.

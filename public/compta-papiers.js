@@ -457,20 +457,36 @@
       const t = d.total && typeof d.total === 'object' ? d.total : {};
       // D128 (P6, P12, P13) : perso, année close : un reçu jamais vérifié n'est plus une tuile orange (rien « à faire ») mais une ligne d'archive ;
       // pas de case à 0 ; accord au singulier
-      const st = (foyerClos ? [[t.ok, t.ok > 1 ? 'papiers reçus' : 'papier reçu', C.vert[1]], [t.introuvable, t.introuvable > 1 ? 'introuvables, plus demandés' : 'introuvable, plus demandé', C.gris[1]]].filter(([n]) => typeof n === 'number' && n > 0)
-        : [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]]).filter(([n]) => typeof n === 'number');
-      h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">${foyerClos ? 'Déclaration déposée : plus rien à déposer ni à trancher ici.' : 'Papiers remis au cabinet : plus rien à déposer ni à trancher ici.'}</div></div>`;
-      if (st.length) h += ui.stat(st);
-      // D127 (relecture) : perso, année close : ce qui n'a jamais été reçu ou rangé reste dit, en archive grise (rien caché, rien « à faire »)
+      // D131 (P9, P14, P8, X8, P15) : perso, année close : une seule carte (bandeau, nombre, liste). Nombres lus tels quels :
+      // total.ok = papiers attendus reçus (cases « ok » du catalogue, listés dans d.recus, même source) ; total.a_classer = autres
+      // fichiers des dossiers, reconnus comme aucun papier attendu. Jamais additionnés ni reliés à l'écran.
       if (foyerClos) {
+        const nOk = typeof t.ok === 'number' ? t.ok : null, R = Array.isArray(d.recus) ? d.recus.filter((x) => x && (x.nomEcran || x.document)) : null;
+        let c = `<span class="tagg">Année ${esc(anneeDe(d) || d._photo.an || '')} close</span><div class="s" style="margin-top:6px">Déclaration déposée : plus rien à déposer ni à trancher ici.</div>`;
+        if (nOk != null && nOk > 0) {
+          c += `<div class="pap-n" style="margin-top:14px"><b style="font-size:28px;font-weight:700;color:#1F2937">${nOk}</b><div class="t">${nOk > 1 ? 'papiers attendus reçus' : 'papier attendu reçu'}</div><div class="s">papiers que le catalogue de l’année attendait, reçus</div></div>`;
+          if (R && R.length === nOk) {
+            const g = new Map();
+            for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); }
+            c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', esc(k), n > 1 ? `${n} papiers` : '1 papier', ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
+          }
+        }
+        // D127 (relecture) : ce qui n'a jamais été reçu ou rangé reste dit, en archive grise (rien caché, rien « à faire »)
         const bq = d.banque && typeof d.banque === 'object' ? d.banque : {}, an0 = anneeDe(d) || d._photo.an || '', arch = [];
-        for (const c of Array.isArray(bq.comptesManquants) ? bq.comptesManquants : []) { const n = Array.isArray(c && c.mois) ? c.mois.length : 0; if (n) arch.push(`Archive : ${n} ${n > 1 ? 'relevés' : 'relevé'} ${c.compte || 'de banque'} ${an0} jamais ${n > 1 ? 'reçus' : 'reçu'}`); }
+        for (const cm of Array.isArray(bq.comptesManquants) ? bq.comptesManquants : []) { const n = Array.isArray(cm && cm.mois) ? cm.mois.length : 0; if (n) arch.push(`Archive : ${n} ${n > 1 ? 'relevés' : 'relevé'} ${cm.compte || 'de banque'} ${an0} jamais ${n > 1 ? 'reçus' : 'reçu'}`); }
         const ac = typeof t.a_classer === 'number' ? t.a_classer : Array.isArray(d.a_classer) ? d.a_classer.length : 0;
-        if (ac) arch.push(`Archive : ${ac} ${ac > 1 ? 'papiers reçus jamais rangés' : 'papier reçu jamais rangé'}`);
+        if (ac) arch.push(`Archive : ${ac} ${ac > 1 ? 'autres fichiers des dossiers, jamais reconnus ni rangés' : 'autre fichier des dossiers, jamais reconnu ni rangé'}`);
         const av = typeof t.a_verifier === 'number' ? t.a_verifier : Array.isArray(d.a_verifier) ? d.a_verifier.length : 0;
         if (av) arch.push(`Archive : ${av} ${av > 1 ? 'papiers reçus jamais vérifiés' : 'papier reçu jamais vérifié'}`);
-        if (arch.length) h += `<div class="card pad" style="margin-top:12px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`;
+        const ni = typeof t.introuvable === 'number' ? t.introuvable : 0;
+        if (ni) arch.push(`Archive : ${ni} ${ni > 1 ? 'papiers introuvables, plus demandés' : 'papier introuvable, plus demandé'}`);
+        if (arch.length) c += `<div style="margin-top:12px;border-top:1px solid #F0F1F4;padding-top:10px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`;
+        h += `<div class="card pad pap-clos" style="margin-top:12px">${c}</div>`;
+        return h + plusDeDetails(ent, d, ui, L0);
       }
+      const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
+      h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">Papiers remis au cabinet : plus rien à déposer ni à trancher ici.</div></div>`;
+      if (st.length) h += ui.stat(st);
       return h + plusDeDetails(ent, d, ui, L0);
     }
     // Scanner / Déposer.
@@ -480,6 +496,8 @@
 
     // Les 3 chiffres : chacun ouvre sa liste.
     const L = listes(ent, d);
+    // D131 (P9, P9/P11) : perso : la tuile des dépenses mène à la location meublée (où elles se tranchent) ; plus de liste ouverte d'office
+    const foyerP = !!(d._photo && d._photo.type === 'foyer');
     let ouvert = racine.ComptaVues._papOuvert || null;
     const val = (n) => (n == null ? (L.close ? 'année close' : 'à vérifier') : String(n));
     const coul = (n) => (n == null ? '#4B5563' : n > 0 ? C.ambre[1] : '#2E9E62'); // D103 : une seule couleur d'alerte, pour ce qui reste à faire
@@ -493,7 +511,7 @@
     tuiles.sort((a, b) => (a[1] > 0 ? 0 : 1) - (b[1] > 0 ? 0 : 1)); // D103 tour 3 : ce qui demande une action d'abord, le 0 à la fin
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
     let auto = false;
-    if (racine.ComptaVues._papOuvert === undefined && !L.close) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; auto = true; }
+    if (racine.ComptaVues._papOuvert === undefined && !L.close && !foyerP) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; auto = true; }
     // D128 (P6, P11) : perso : la liste ouverte d'office n'encadre pas sa tuile (même cadre pour les 3 tant que rien n'est choisi)
     const cadre = (k) => ouvert === k && !(auto && d._photo && d._photo.type === 'foyer');
     h += `<div class="h"><span>À faire sur cette page</span></div>`; // D103 : la date est déjà dans « À jour au » en haut
@@ -501,7 +519,7 @@
     // D115 (F5, P2) : 4e tuile de la même grille, même style d'action (« … › ») ; elle ouvre la liste dans « Sources » (D106, P5)
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
     const t4 = nq ? `<div class="pap-c" data-pap-voir="entrees" role="button" tabindex="0"><b style="color:${coul(nq)}">${nq}</b><span class="t">${nq > 1 ? 'entrées d’argent' : 'entrée d’argent'} à expliquer</span><span class="s">virements reçus dont l’origine n’est pas dite</span><span class="pap-a">dire d’où vient chaque virement ›</span></div>` : '';
-    h += `<div class="pap3${t4 ? ' pap4' : ''}">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${cadre(k) ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}${t4}</div>`;
+    h += `<div class="pap3${t4 ? ' pap4' : ''}">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${cadre(k) ? ' on' : ''}" ${foyerP && k === 'depenses' && L.depenses.ailleurs != null ? 'data-ent="lmnp"' : `data-pap="${k}"`} role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span>${foyerP && n === 0 ? '' : `<span class="s">${def}</span>`}${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}${t4}</div>`;
 
     // D117 (T-1, P-2) : les deux groupes que l'Accueil et l'Agenda nomment, mêmes mots et mêmes nombres (listes d.a_verifier et d.a_classer),
     // en lignes d'action sous les tuiles (4 tuiles au plus) ; chacune ouvre sa liste dans « Sources »
@@ -514,6 +532,7 @@
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     for (const k of Object.keys(corps)) {
+      if (foyerP && k === 'depenses' && L.depenses.ailleurs != null) continue; // D131 (P9, P9) : la tuile dit tout ; l'explication est dans « Comment faire » de l'Agenda
       const n = L[k].n;
       h += `<div class="pap-l" data-pap-liste="${k}"${ouvert === k ? '' : ' hidden'}>${ui.H(titres[k], esc(val(n)))}<div class="card">${corps[k]()}</div></div>`;
     }
@@ -536,7 +555,7 @@
     document.addEventListener('keydown', (ev) => {
       const t = /** @type {any} */ (ev.target);
       if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('data-pap')) { ev.preventDefault(); montrerListe(t.getAttribute('data-pap')); }
-      else if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('data-pap-voir')) { ev.preventDefault(); t.click(); } // relecture D115 : la 4e tuile répond aussi au clavier
+      else if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && (t.getAttribute('data-pap-voir') || (t.classList && t.classList.contains('pap-c') && t.getAttribute('data-ent')))) { ev.preventDefault(); t.click(); } // relecture D115 : la 4e tuile répond aussi au clavier
     });
     document.addEventListener('click', async (ev) => {
       const t = /** @type {any} */ (ev.target);

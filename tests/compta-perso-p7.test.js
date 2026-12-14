@@ -47,7 +47,7 @@ test('P6 relecture : l’Agenda perso garde « Vérifier N papiers reçus », le
 
 test('P7 relecture : Agenda perso, « dépenses à trancher » a sa propre aide (pas « retrouve la facture ») et ouvre la location meublée', () => {
   const a = readFileSync(new URL('../public/compta-agenda.js', import.meta.url), 'utf8');
-  assert.match(a, /depenses: \['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.'\]/);
+  assert.match(a, /depenses: \['Ouvre la location meublée, « dépenses à justifier ».', 'Dis pour chaque ligne : pro ou perso.'/); // D131 (P9) : 3e puce ajoutée
   assert.match(a, /x\.cle === 'depenses' && x\.attrs \? `<span class="pill"\$\{x\.attrs\}>Trancher pro ou perso<\/span>`/);
   assert.match(a, /depenses: \{ faitPar: 'toi'/);
 });
