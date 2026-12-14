@@ -2,8 +2,9 @@
 // docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md § 8).
 // CON1 : chaque pièce lue par le robot des fiches (api/_pieces.js) reçoit son empreinte SHA-256, sa taille et la date du calcul.
 // Le registre des empreintes est gardé dans qg_etat (clé « empreintes:<domaine>:<an>:<part> », pas de changement de structure
-// de la base), donc copié chaque nuit par la sauvegarde. Chaque nuit, un échantillon (50 au plus) est retéléchargé et son
-// empreinte recalculée : contenu différent = alerte bloquante (robot rouge) ; pièce sans empreinte = empreinte posée.
+// de la base), donc copié chaque nuit par la sauvegarde. Chaque nuit, 25 pièces sont retéléchargées et leur empreinte
+// recalculée : contenu différent = alerte bloquante (robot rouge) ; puis toutes les pièces sans empreinte reçoivent la leur
+// dans le budget de temps (14/12, point 30).
 // CON2 : export complet en CSV (UTF-8, « ; », lisible par un tableur) des écritures (FEC), des fiches des pièces avec leur
 // empreinte et des décisions. Fonctions pures : elles ne lisent ni Vercel, ni Supabase, ni Notion ; le script
 // scripts/export-compta.mjs les fait tourner sur la sauvegarde de nuit et les FEC, sans aucun de ces services.
@@ -51,8 +52,8 @@ export function fusionRegistres(registres) {
 }
 
 /**
- * Échantillon de la nuit : d'abord des pièces sans empreinte (pour combler le registre), puis des pièces à revérifier,
- * celles vérifiées il y a le plus longtemps d'abord (rotation : tout le registre y passe au fil des nuits).
+ * Échantillon de la nuit : des pièces à revérifier (traitées en premier), celles vérifiées il y a le plus longtemps d'abord,
+ * puis toutes les pièces sans empreinte (pour combler le registre) (rotation : tout le registre y passe au fil des nuits).
  * @param {{ id: string, nom?: string, modifie?: string|null }[]} fiches pièces suivies (qg_pieces, lisibles)
  * @param {Record<string, any>} registre @param {{ n?: number, verifiees?: Record<string, string> }} [o] verifiees : id → date de la dernière vérification
  */
@@ -61,22 +62,27 @@ export function choisirEchantillon(fiches, registre, { n = ECHANTILLON, verifiee
   const avec = fiches.filter((f) => f.id && registre[f.id]).sort((a, b) => String(verifiees[a.id] || registre[a.id].le || '').localeCompare(String(verifiees[b.id] || registre[b.id].le || '')) || a.id.localeCompare(b.id));
   // au moins la moitié de l'échantillon revérifie des empreintes connues (le contrôle ne s'arrête jamais pour combler)
   const nAvec = Math.min(avec.length, Math.max(Math.ceil(n / 2), n - sans.length));
-  return { aPoser: sans.slice(0, n - nAvec), aVerifier: avec.slice(0, nAvec) };
+  // 14/12 (point 30) : TOUTES les pièces sans empreinte sont posées, après les vérifications, tant que le budget de temps le
+  // permet (avant : 25 par nuit au plus) ; le reste passe la nuit suivante (« restantes »)
+  return { aPoser: sans, aVerifier: avec.slice(0, nAvec) };
 }
 
-export const TAILLE_MAX = 15e6; // comme le robot de lecture (api/_pieces.js) : au-delà, jamais téléchargée
+export const TAILLE_MAX = 15e6; // comme le robot de lecture (api/_pieces.js)
+// 14/12 (point 30) : l'empreinte se calcule au fil du téléchargement (api/_pieces.js empreinteParId, rien n'est gardé en mémoire) :
+// une pièce de plus de 15 Mo (acte notarié scanné…) a aussi son empreinte ; au-delà de 60 Mo seulement (la fonction du serveur est coupée à 60 s), « non vérifiable »
+export const TAILLE_MAX_EMPREINTE = 60e6;
 export const BUDGET_MS = 40000; // contrôle de nuit borné (la fonction du serveur est coupée à 60 s)
 
 /**
  * Recalcule les empreintes de l'échantillon, 6 pièces à la fois, tant qu'il reste du temps (budgetMs).
- * telecharger(f) → { contenu, modifie } ; erreur { statut: 404 } = pièce disparue ; { tropGros: true } = trop grosse.
+ * telecharger(f) → { contenu, modifie } ou { sha256, taille, modifie } ; erreur { statut: 404 } = pièce disparue ; { tropGros: true } = trop grosse.
  * Contenu changé :
  * - avec une nouvelle date de modification OneDrive = « modifiée » (visible, information) ;
  * - même date (ou date inconnue) = « altération » (alerte bloquante).
  * Rouge (ok: false) : une altération, une pièce disparue, ou aucune pièce vérifiée alors qu'il y en avait à vérifier.
  * apresLot({ verifiees, nouvelles }) : appelé après chaque lot (les vérifications sont gardées au fur et à mesure).
  * @param {{ aPoser: any[], aVerifier: any[] }} echantillon @param {Record<string, any>} registre
- * @param {{ telecharger: (f: any) => Promise<{ contenu: any, modifie?: string|null }>, maintenant?: () => string, budgetMs?: number, horloge?: () => number, apresLot?: (l: { verifiees: string[], nouvelles: any[] }) => Promise<any> }} o
+ * @param {{ telecharger: (f: any) => Promise<{ contenu?: any, sha256?: string, taille?: number, modifie?: string|null }>, maintenant?: () => string, budgetMs?: number, horloge?: () => number, apresLot?: (l: { verifiees: string[], nouvelles: any[] }) => Promise<any> }} o
  */
 export async function verifierEchantillon(echantillon, registre, { telecharger, maintenant = () => new Date().toISOString(), budgetMs = BUDGET_MS, horloge = Date.now, apresLot = async () => {} }) {
   const alterations = [], modifiees = [], disparues = [], tropGros = [], erreurs = [], toutes = [];
@@ -84,7 +90,7 @@ export async function verifierEchantillon(echantillon, registre, { telecharger, 
   const debut = horloge();
   const un = async (/** @type {any} */ f, /** @type {boolean} */ connue, /** @type {any[]} */ nouvelles, /** @type {string[]} */ faites) => {
     const avant = registre[f.id];
-    if (avant && Number(avant.taille) > TAILLE_MAX) { tropGros.push({ id: f.id, nom: f.nom || avant.nom || null, detail: 'non vérifiable : trop gros' }); return; }
+    if (avant && Number(avant.taille) > TAILLE_MAX_EMPREINTE) { tropGros.push({ id: f.id, nom: f.nom || avant.nom || null, detail: 'non vérifiable : trop gros' }); return; }
     let lu;
     try { lu = await telecharger(f); } catch (e) {
       if (e && e.reconnect) throw e;
@@ -94,7 +100,8 @@ export async function verifierEchantillon(echantillon, registre, { telecharger, 
       return;
     }
     const modifie = lu.modifie || f.modifie || null;
-    const e = empreintePiece(lu.contenu, maintenant());
+    // empreinte déjà calculée au fil du téléchargement (lu.sha256) ou calculée ici sur le contenu
+    const e = lu.sha256 ? { sha256: lu.sha256, taille: Number(lu.taille), le: maintenant() } : empreintePiece(lu.contenu, maintenant());
     const n = { id: f.id, nom: f.nom, modifie, ...e };
     if (!connue) { nouvelles.push(n); posees++; return; }
     verifiees++; faites.push(f.id);
