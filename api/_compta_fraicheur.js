@@ -21,7 +21,7 @@ export function dateReleve(r) {
 /**
  * @param {{ pointage: any, runs: Record<string, any>, regles: any, comptes?: { compte: string, ferme?: string }[], serveur?: Record<string, any>, maintenant?: number }} o
  *   runs[workflow] = derniers passages terminés (liste GitHub) ou { erreur } ; comptes = comptes attendus (réglages) ; serveur = valeurs qg_etat
- * @returns {{ aJourAu: string|null, retards: number, groupes: { titre: string, lignes: { nom: string, date: string|null, quand: string|null, retard: boolean, action: string|null }[] }[] }}
+ * @returns {{ aJourAu: string|null, retards: number, robots: number, groupes: { titre: string, lignes: { nom: string, date: string|null, quand: string|null, retard: boolean, action: string|null, robot?: boolean }[] }[] }}
  */
 export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, maintenant = Date.now() }) {
   const jr = Number(regles.joursReleve) || 40, jp = Number(regles.joursPointage) || 35;
@@ -64,10 +64,13 @@ export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, 
       else ligne = { retard: false, quand: e.quand, action: null };
     }
     if (!groupes.has(rb.groupe)) groupes.set(rb.groupe, []);
-    (groupes.get(rb.groupe) || []).push({ nom: rb.nom, date: null, ...ligne });
+    (groupes.get(rb.groupe) || []).push({ nom: rb.nom, date: null, robot: true, ...ligne }); // D134 (P12, C1) : robot de l'appli, pas une tâche de l'utilisateur
   }
   const tout = [{ titre: 'Relevés bancaires', lignes: releves }, ...(nonLus.length ? [{ titre: 'Relevés déposés mais pas lus', lignes: nonLus }] : []), ...[...groupes].map(([titre, lignes]) => ({ titre, lignes }))];
-  return { aJourAu: pm, retards: tout.reduce((s, g) => s + g.lignes.filter((l) => l.retard).length, 0), groupes: tout };
+  // D134 (P12, C1) : retards = toutes les sources en retard (inchangé) ; robots = parmi elles, les robots de l'appli (rien à faire pour
+  // l'utilisateur : l'écran les montre en gris, hors du rouge)
+  const robots = tout.reduce((s, g) => s + g.lignes.filter((l) => l.retard && /** @type {any} */ (l).robot).length, 0);
+  return { aJourAu: pm, retards: tout.reduce((s, g) => s + g.lignes.filter((l) => l.retard).length, 0), robots, groupes: tout };
 }
 
 /** Lecture réelle (OneDrive + GitHub + qg_etat) : toujours l'état d'aujourd'hui (pointage de l'année en cours, sinon de l'année

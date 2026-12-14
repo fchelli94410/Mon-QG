@@ -77,7 +77,7 @@ test('P6-4 (G1) : avis corrigé attendu de l’année close = action « Déposer
 test('P6-5 (A16, A17) : papiers d’impôts : années et raison lues dans la source ; « Ranger » dit quoi faire', () => {
   const { V, ui } = charger();
   const h = V.accueil(ENT, ouvert(), ui);
-  assert.match(h, /revenus 2021 et 2025 · chiffres à comparer avec le papier/); // D131 (P9, A16, A21)
+  assert.match(h, /revenus 2021 et 2025 · comparer les chiffres au papier/); // D131 (P9, A16, A21) ; D134 : sous-ligne au tutoiement
   assert.doesNotMatch(h, /déclarations et avis pas encore vérifiés/);
   assert.match(h, /dire ce que c’est, un papier à la fois/);
   assert.doesNotMatch(h, /Reçus, pas encore rangés/);

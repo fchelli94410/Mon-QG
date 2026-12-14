@@ -15,8 +15,8 @@ const ouvert = (extra = {}) => ({ total: { ok: 0, manque: 0, a_verifier: 0, a_cl
 
 test('P11-1 (C1) : « 1 retard » nomme la source en retard lue dans la fraîcheur ; plusieurs retards : noms au survol', () => {
   const { ui, aJour } = charger();
-  const f = { aJourAu: '2026-12-13T19:51:00Z', retards: 1, groupes: [{ titre: 'Robots', lignes: [{ nom: 'Robot des papiers', retard: true }, { nom: 'Relevés', retard: false }] }] };
-  assert.match(aJour(f, false, ui), /<b>1 retard : Robot des papiers<\/b>/);
+  const f = { aJourAu: '2026-12-13T19:51:00Z', retards: 1, groupes: [{ titre: 'Relevés bancaires', lignes: [{ nom: 'Compte A', retard: true }, { nom: 'Compte B', retard: false }] }] };
+  assert.match(aJour(f, false, ui), /<b>1 retard : Compte A<\/b>/);
   const f2 = { ...f, retards: 2, groupes: [{ titre: 'R', lignes: [{ nom: 'A', retard: true }, { nom: 'B', retard: true }] }] };
   const h = aJour(f2, false, ui);
   assert.match(h, /<b>2 retards<\/b>/);
@@ -29,8 +29,11 @@ test('P11-2 (C2, C3) : « Relire N papiers d’impôts » : un seul texte, le m�
   const IL = [{ an: 2022, raison: 'jamais lu' }, { an: 2025, raison: 'chiffres non vérifiés : à relire avec l’empreinte de la pièce (reste : Acomptes, Montant de votre avance)' }];
   const t = V.impotsTache(IL, ui);
   assert.equal(t.titre, 'Relire 2 papiers d’impôts');
-  assert.equal(t.sous, '2022 jamais lu · 2025 chiffres à comparer (2025 : acomptes, montant de votre avance)', 'raisons mêlées : chaque raison avec ses années');
-  assert.equal(V.impotsTache([{ an: 2025, raison: 'chiffres non vérifiés (reste : CSG déductible, Montant (net))' }], ui).sous, 'revenus 2025 · chiffres à comparer avec le papier (2025 : CSG déductible, montant (net))', 'sigle gardé ; reste lu jusqu’à la dernière parenthèse');
+  assert.equal(t.sous, '2022 jamais lu · 2025 à comparer au papier', 'raisons mêlées : chaque raison avec ses années (D134 : sous-ligne courte)');
+  assert.equal(t.detail, '2025 : acomptes, montant de votre avance', 'D134 : chiffres encore à relire dans detail (survol), plus dans la sous-ligne');
+  const t2 = V.impotsTache([{ an: 2025, raison: 'chiffres non vérifiés (reste : CSG déductible, Montant (net))' }], ui);
+  assert.equal(t2.sous, 'revenus 2025 · comparer les chiffres au papier');
+  assert.equal(t2.detail, '2025 : CSG déductible, montant (net)', 'sigle gardé ; reste lu jusqu’à la dernière parenthèse');
   assert.equal(V.impotsTache([{ an: 2021, raison: 'jamais lu' }], ui).sous, 'revenus 2021 · jamais lus');
   assert.equal(V.impotsTache([], ui), null);
   const d = ouvert({ documents_impot_a_lire: IL });
@@ -71,7 +74,7 @@ test('P11-6 (G8) : tâche de l’Agenda : étiquette « qui » et bouton sur une
   const d = ouvert({ documents_impot_a_lire: [{ an: 2022, raison: 'jamais lu' }], _photo: { type: 'foyer', an: 2026, close: false, rdv: [], calendrier: [], quiFait } });
   const h = V.agenda(ENT, d, ui);
   const it = (h.match(/<div class="ag2-it[^"]*" data-tache="impots"[\s\S]*?<\/details><\/div><\/div>/) || [''])[0];
-  assert.match(it, /<div class="ag2-r3"><span class="ag2-qui[^"]*" data-qui>[^<]+<\/span><div class="ag2-acts"><span class="pill" data-action="pieces">/);
+  assert.match(it, /<div class="ag2-r3">(?:<div class="ag2-r2">[^<]*<\/div>)?<span class="ag2-qui[^"]*" data-qui>[^<]+<\/span><div class="ag2-acts"><span class="pill" data-action="pieces">/);
 });
 
 test('P11-7 : carte d’impôt lu : dépliant « Sources » ; prélèvements sociaux non recopiés : pas de ligne (D127)', () => {

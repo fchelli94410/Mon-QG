@@ -49,7 +49,7 @@ test('P9-2 (X7) : pastille « À jour » : en année close, pas de « N retards 
   assert.match(js, /function aJour\(f, ouvert, ui, close\)/);
   assert.match(js, /sens = `retards des sources de l’appli \(relevés, robots\), aujourd’hui/); // D133 (P11, C1) : noms des sources en retard ajoutés
   assert.match(js, /title="\$\{ui\.esc\(sens\)\}"/);
-  assert.match(js, /const r = close \? 0 : n/);
+  assert.match(js, /const r = close \? 0 : u/); // D134 (P12, C1) : u = retards de l'utilisateur (robots en gris, à part)
 });
 
 test('P9-3 (G9, G5, G6) : Agenda 2025 : « Toutes les déclarations 2025 sont faites », avis corrigé suivi dans 2026, dates lues, sans « ses »', () => {
@@ -101,7 +101,7 @@ test('P9-6 (A16, A21, A22, A6, A7) : Accueil 2026 : années lues une à une, mot
   const { V, ui } = charger();
   const h = V.accueil(ENT, ouvert(), ui);
   assert.match(h, /Relire 3 papiers d’impôts/);
-  assert.match(h, /revenus 2021, 2023 et 2025 · chiffres à comparer avec le papier/);
+  assert.match(h, /revenus 2021, 2023 et 2025 · comparer les chiffres au papier/); // D134
   assert.doesNotMatch(h, /2021 à 2025/);
   assert.doesNotMatch(h, /empreinte/);
   assert.match(h, /2 règles couvrent 3 lignes du relevé · à valider une fois chacune, dans la location meublée/);

@@ -462,7 +462,11 @@
       const g = new Map(), C = ui.COUL;
       const fic = new Map();
       for (const x of R) { const k = String(x.nomEcran || x.document); g.set(k, (g.get(k) || 0) + 1); fic.set(k, [...(fic.get(k) || []), ...(Array.isArray(x.fichiers) ? x.fichiers : [])]); }
-      c += `<div style="margin-top:10px">${[...g].map(([k, n]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · '), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
+      // D134 (P12, P-sous) : même forme pour toutes les lignes : si une ligne a une sous-ligne, celles qui n'ont rien de lu disent
+      // « date non lue dans le nom » (gris), jamais une date déduite
+      const sl = [...g].map(([k, n]) => [k, [n > 1 ? `${n} papiers` : '', quelPapier(fic.get(k), n)].filter(Boolean).join(' · ')]);
+      const une = sl.some(([, t]) => t);
+      c += `<div style="margin-top:10px">${sl.map(([k, t]) => ui.row(C.gris[0], C.gris[1], 'doc', ui.esc(k), t || (une ? 'date non lue dans le nom' : ''), ' data-action="pieces" role="button" tabindex="0" style="cursor:pointer"')).join('')}</div>`;
     }
     return c;
   }
@@ -551,7 +555,7 @@
     if (d._photo && d._photo.type === 'foyer' && racine.ComptaVues.blocagesReleves) for (const x of racine.ComptaVues.blocagesReleves(d, ui)) autres.unshift(ui.row(C[x.c][0], C[x.c][1], x.ic, x.titre, x.sous, x.attrs));
     // D133 (P11, G8) : perso : « Relire N papiers d'impôts » ici aussi, même ligne que l'Accueil et l'Agenda (ComptaVues.impotsTache)
     const TI = foyerP && racine.ComptaVues.impotsTache ? racine.ComptaVues.impotsTache(d.documents_impot_a_lire, ui) : null;
-    if (TI) autres.push(ui.row(C.violet[0], C.violet[1], 'search', TI.titre, TI.sous, ' data-action="pieces" role="button" tabindex="0"'));
+    if (TI) autres.push(ui.row(C.violet[0], C.violet[1], 'search', TI.titre, TI.sous, ` data-action="pieces" role="button" tabindex="0"${TI.detail ? ` title="${ui.esc('Chiffres à relire : ' + TI.detail)}"` : ''}`));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)

@@ -92,7 +92,8 @@ test('D100 : pastille « À jour au … » et panneau (heure de Paris, retards e
   const f = fraicheur({ pointage, runs, regles, maintenant: M });
   assert.equal(hParis('2026-12-13T18:13:00Z'), '13/12 à 19 h 13');
   const ferme = aJour(f, false, ui);
-  assert.match(ferme, /À jour au 13\/12 à 19 h 13 · <b>2 retards<\/b>/);
+  // D134 (P12, C1) : le robot en retard est gris et nommé à part, hors du rouge
+  assert.match(ferme, /À jour au 13\/12 à 19 h 13 · <b>1 retard : SG<\/b> · <span class="aj-gr">Contrôles de nuit : robot en retard<\/span>/);
   assert.doesNotMatch(ferme, /aj-pan/);
   const ouvert = aJour(f, true, ui);
   assert.match(ouvert, /Jusqu'où l'appli est à jour/);
