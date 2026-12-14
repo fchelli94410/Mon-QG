@@ -128,9 +128,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=14/);
+  assert.match(html, /tel\.css\?v=15/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=14', '/jours-tel.js?v=15', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=15', '/jours-tel.js?v=16', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));

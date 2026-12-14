@@ -243,3 +243,7 @@ body.tel .jt-saisie-b { display: flex; align-items: center; gap: 8px; margin-top
 body.tel .jt-saisie-ok { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #FFFFFF; font-weight: 600; }
 body.tel .jt-saisie-x { min-width: 44px; min-height: 44px; font-size: 1.3rem; color: var(--gris); }
 body.tel .jt-carte.envoi { opacity: .6; }
+/* C141 : bouton de zoom ↙↗ (Trello) : vue d'ensemble à 60 %, 2 jours et le bord du 3e ; le calage colonne par colonne reste */
+body.tel .jt-zoom { position: fixed; right: 14px; bottom: calc(var(--barre) + 62px); z-index: 40; width: 52px; height: 52px; border-radius: 26px; background: #FFFFFF; border: 1.5px solid var(--trait); box-shadow: 0 2px 8px rgba(0, 0, 0, .15); font-size: 20px; color: var(--texte); }
+body.tel .a4.jt.glisse .jt-zoom { display: none; }
+body.tel .a4.jt.large .jt-jour { zoom: .6; flex-basis: calc(50% - 20px); scroll-snap-align: start; } /* la largeur en % n'est pas réduite par zoom : 2 jours entiers */
