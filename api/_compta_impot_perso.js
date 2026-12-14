@@ -15,7 +15,7 @@ export function impotPerso({ an, perso, etat, rejouer }) {
   if (a.avis && num(a.avis.impot)) {
     out.statut = 'lu'; out.montant = a.avis.impot;
     const src = (Array.isArray(a.sources) ? a.sources : [a.sources]).filter(Boolean).map(String);
-    out.source = src.find((x) => /avis/i.test(x)) || 'avis d’impôt recopié dans les réglages (config/perso.json)';
+    out.source = src.find((x) => /avis/i.test(x.split('/').pop() || '')) || 'avis d’impôt recopié dans les réglages (config/perso.json)';
     if (Number(e.anneeCloturee) === an && e.anClos) out.controleOk = e.anClos.controleOk === true;
     const corr = a.cases2042 && a.cases2042.corrective;
     if (corr && corr.cases) {

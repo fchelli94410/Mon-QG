@@ -6,7 +6,7 @@ import { impotPerso } from '../api/_compta_impot_perso.js';
 
 const P = {
   annee2024: { avis: { impot: 2796 }, sources: ['Impôts/2025 - Avis impot 2025 sur revenus 2024.pdf'] },
-  annee2025: { avis: { impot: 1203 }, pinel: 4340, sources: ['Impôts/2026-06-03 - Declaration revenus 2025.pdf', 'Impôts/2026 - Avis impot 2026 sur revenus 2025.pdf'],
+  annee2025: { avis: { impot: 1203 }, pinel: 4340, sources: ['Impôts/Déclarations et avis IR/2026-06-03 - Declaration revenus 2025.pdf', 'Impôts/Déclarations et avis IR/2026 - Avis impot 2026 sur revenus 2025.pdf'],
     cases2042: { corrective: { source: 'Déclaration corrective en ligne (le 30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4340, '5GE': 14219 } } } },
   annee2026: {}
 };
@@ -30,6 +30,7 @@ test('année close avec déclaration corrective : avis corrigé attendu, recalcu
   assert.ok(r.aVerifier.some((x) => /avis corrigé/i.test(x.texte) && /30\/11\/2026/.test(x.detail)));
   assert.equal(r.corrige && r.corrige.montant, 0);
   assert.equal(r.controleOk, true);
+  assert.match(r.source, /Avis impot 2026 sur revenus 2025\.pdf$/, 'source = le fichier de l’avis, pas la déclaration (le dossier contient « avis »)');
 });
 
 test('année en cours : estimation provisoire, points à vérifier repris de l\'estimation', () => {
