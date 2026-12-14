@@ -9,7 +9,7 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, questionDuJour, alertesDe, luLeTexte, etatErreur } from './accueil.js?v=15';
+import { esc, ic, questionDuJour, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=15';
 import { ouvrirFiche } from './fiche.js?v=8';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
@@ -156,7 +156,9 @@ const occupe = () => !!document.querySelector('.jt-carte.trou, #contenu :is(inpu
 export async function chargerJours(outils, { garderPage = true } = {}) {
   o = outils;
   const n = ++lectures;
-  if (!affichee()) $('#contenu').innerHTML = squeletteJours();
+  // C127 (14/12, Franck : « l'ouverture est assez longue 7 seconde ») : les 8 jours gardés d'aujourd'hui s'affichent tout de suite
+  // (bande « lu à … · mise à jour… »), la lecture du serveur les remplace ; sinon le squelette comme avant
+  if (!affichee()) { const v = gardee(); if (v && v.d.aujourdhui === jourAppareil()) dessiner(v.d, v.lu); else $('#contenu').innerHTML = squeletteJours(); }
   let d;
   try { d = await o.api('&vue=huit'); } catch (e) {
     if (n !== lectures || e.message === 'connexion' || o.etat.vue !== 'jour') return;

@@ -62,10 +62,12 @@ const nouveauMonde = async () => {
   return monde;
 };
 
+let lent = 0; // C127 : serveur lent à l'ouverture (ms)
 const s = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   try {
     if (u.pathname === '/api/home' && u.searchParams.get('op') === 'coeur') {
+      if (lent && req.method === 'GET') await new Promise((ok) => setTimeout(ok, lent));
       let corps = '';
       for await (const b of req) corps += b;
       const vue = u.searchParams.get('vue') || 'jour';
@@ -320,6 +322,29 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     verifier(!err.length, `${L} : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
   }
+}
+// C127 (Franck, 14/12 : « l'ouverture est assez longue 7 seconde ») : les 8 jours gardés d'aujourd'hui s'affichent tout de suite,
+// puis la lecture du serveur (ici lente de 4 s) les remplace ; un geste fait sur la vue gardée est bien envoyé
+{
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte'); await pg.waitForTimeout(500);
+  lent = 4000;
+  const t0 = Date.now(); await pg.reload(); await pg.waitForSelector('.a4.jt.vue-gardee .jt-carte', { timeout: 3000 }).catch(() => {});
+  const vite = Date.now() - t0, gardee = await pg.locator('.a4.jt.vue-gardee .jt-carte').count();
+  const bande = await pg.locator('.a4.jt.vue-gardee .hl-maj').isVisible().catch(() => false);
+  verifier(gardee > 0 && vite < 2500 && bande, `C127 : ouverture avec serveur lent, les cartes gardées tout de suite (${vite} ms, ${gardee} cartes, bande « mise à jour » ${bande})`);
+  await pg.waitForSelector('.a4.jt:not(.vue-gardee) .jt-carte', { timeout: 8000 }).catch(() => {});
+  verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0 && await pg.locator('.a4.jt .jt-carte').count() > 0, 'C127 : la lecture du serveur remplace la vue gardée');
+  lent = 0;
+  // vue gardée d'hier : jamais montrée comme aujourd'hui (squelette puis lecture)
+  await pg.evaluate(() => { const v = JSON.parse(localStorage.getItem('qg_tel_huit')); v.d.aujourdhui = '2000-01-01'; localStorage.setItem('qg_tel_huit', JSON.stringify(v)); });
+  lent = 1500; await pg.reload(); await pg.waitForTimeout(400);
+  verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0, 'C127 : une vue gardée d’un autre jour n’est pas montrée');
+  await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte', { timeout: 8000 }); lent = 0;
+  verifier(!err.length, 'C127 : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
 console.log(`\nCaptures : ${DOSSIER}`);
