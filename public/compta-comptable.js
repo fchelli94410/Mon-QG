@@ -9,7 +9,7 @@
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
-  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard' }; // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
+  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard', 'attendu': 'tagv bc-tard' }; // D124 (relecture) : « attendu » gris // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
 
   /** Corps du parcours (pur, testé) : b = réponse de /api/compta-etat?vue=comptable (ou null pendant la lecture).
@@ -455,18 +455,19 @@
     if (!b || (b._enCours && !b.etapes)) return '<p class="charge">Lecture de la déclaration et de l’avis d’impôt…</p>';
     if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${e(b.erreur || b._echec)}</p>`;
     if (!Array.isArray(b.etapes)) return '';
-    const nAV = b.etapes.filter((x) => x.etat !== 'fait' && x.etat !== 'sans objet' && x.etat !== 'en cours').length;
-    let h = b.definitif ? `<p class="s" style="margin:0 4px 10px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.${nAV ? ` <b>${nAV} point${nAV > 1 ? 's' : ''} à vérifier</b> dans le parcours.` : ''}</p>` : '';
+    // Relecture D124 : année close déposée = pas de bandeau « points à vérifier » (règle de Franck du 09/12, comme LMNP D88)
+    let h = b.definitif ? '<p class="s" style="margin:0 4px 10px">Déclaration déposée et avis d’impôt lu. Toute correction se fait par une déclaration corrective.</p>' : '';
     h += ui.H(`Parcours de la déclaration ${e(b.an || an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
-      const bt = boutonPerso(x, ui);
+      const bt = boutonPerso(x, ui, !!b.definitif);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(x.etat === 'en cours' && x.id === 'papiers' ? etatAffiche(x.etat) : x.etat)}</span></div>`
         + `<div class="s">${e(x.detail)}</div>${bt ? `<div class="bc-act">${bt}</div>` : ''}</div>`;
     }).join('') + '</div>';
     return h + `<details class="bc-plus bc-pad" style="margin-top:10px"><summary>Sources</summary>${b.etapes.map((x, i) => `<div class="bc-src">${i + 1}. ${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details>`;
   }
   /** Bouton d'une étape perso : onglet Papiers, feuille de contrôle (/perso), Agenda ; aucun sur une étape faite. */
-  function boutonPerso(x, ui) {
+  function boutonPerso(x, ui, definitif) {
     const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`;
+    if (x.id === 'controle' && definitif) return ''; // relecture D124 : année close déposée, plus de contrôle à ouvrir
     if (x.etat === 'fait' || x.etat === 'sans objet' || x.etat === 'plus tard') return '';
     if (x.id === 'papiers') return b('data-onglet="2"', 'Aller aux papiers');
     if (x.id === 'cases' || x.id === 'controle') return b('data-lien="/perso"', 'Ouvrir la feuille de contrôle');

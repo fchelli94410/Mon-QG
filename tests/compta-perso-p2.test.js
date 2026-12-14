@@ -43,12 +43,15 @@ test('P2-2 : année close (avis lu) : déclaration déposée et avis vérifié �
   assert.equal(p.avis.etat, 'fait');
   assert.match(p.avis.detail, /1 203 €/);
   assert.match(p.avis.source, /Avis impot 2026 sur revenus 2025\.pdf/);
-  assert.equal(p.rectification.etat, 'en cours');
+  assert.equal(p.rectification.etat, 'attendu');
+  assert.match(p.rectification.detail, /corrective du 30\/11/);
   assert.match(p.rectification.detail, /Avis corrigé attendu/);
   assert.match(p.rectification.source, /pas encore reçu/);
-  assert.equal(p.controle.etat, 'à vérifier'); // la DRI est orange dans le contrôle lu
-  assert.match(p.controle.detail, /DRI/);
-  assert.ok(!et.some((x) => x.etat === 'à faire'));
+  // Relecture D124 : année close déposée = Contrôle « fait » (règle de Franck du 09/12, comme LMNP D88), point DRI gardé en note dans la source
+  assert.equal(p.controle.etat, 'fait');
+  assert.match(p.controle.detail, /Fait avant le dépôt du 03\/06\/2026/);
+  assert.match(p.controle.source, /DRI/);
+  assert.ok(!et.some((x) => ['à faire', 'à vérifier', 'bloqué'].includes(x.etat)));
 });
 
 test('P2-3 : avis corrigé lu dans les réglages = correction « fait » ; avis rejoué différent = « à vérifier »', () => {
@@ -108,7 +111,7 @@ test('P2-8 : branchements : etatBilan renvoie le parcours perso ; l’écran per
   assert.match(c, /Parcours de la déclaration/);
   assert.match(c, /type === 'foyer'/);
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(html, /compta-comptable\.js\?v=31/);
+  assert.match(html, /compta-comptable\.js\?v=32/);
 });
 
 test('P2-9 : rendu : le parcours perso affiche les 7 étapes et leurs états, sources dans un seul dépliant', async () => {
@@ -122,4 +125,12 @@ test('P2-9 : rendu : le parcours perso affiche les 7 étapes et leurs états, so
   assert.equal((h.match(/class="bc-et"/g) || []).length, 7);
   assert.match(h, /Avis corrigé attendu/);
   assert.match(h, /<summary>Sources<\/summary>/);
+});
+
+test('P2-relecture : année close sans bandeau « points à vérifier » ni bouton de contrôle ; « attendu » en gris avec son bouton', () => {
+  const c = readFileSync(new URL('../public/compta-comptable.js', import.meta.url), 'utf8');
+  const f = c.slice(c.indexOf('function parcoursPerso'), c.indexOf('function boutonSociete'));
+  assert.doesNotMatch(f, /point\$\{nAV/);
+  assert.match(f, /x\.id === 'controle' && definitif/);
+  assert.match(c, /'attendu': 'tagv bc-tard'/);
 });

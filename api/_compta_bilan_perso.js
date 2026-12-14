@@ -51,9 +51,13 @@ export function etapesPerso({ an, cfg, e, auj }) {
     out.push(decl && n ? et('cases', ETATS.fait, `${n} cases lues sur la déclaration déposée.`, decl)
       : et('cases', ETATS.aVerifier, 'Cases de la déclaration pas recopiées.', aFournir));
     const ouv = blocsOuverts(ctrl);
-    if (!ctrl) out.push(et('controle', ETATS.aVerifier, 'Contrôle de l’année pas lu.', `contrôle avant dépôt ${an} absent de l’état perso`));
-    else if (!ouv.length) out.push(et('controle', ETATS.fait, 'Rien à redire sur la déclaration déposée.', `contrôle avant dépôt ${an} (2042, 2044, DRI, 3916, règles) : tout vert`));
-    else out.push(et('controle', ETATS.aVerifier, `${ouv.length > 1 ? `${ouv.length} points` : '1 point'} à vérifier : ${ouv.map((b) => String(b.nom).split(' : ')[0]).join(', ')}.`, ouv.flatMap((b) => b.points.map((p) => `${b.nom} : ${p.texte}`)).join(' ; ')));
+    // Relecture D124 (règle de Franck du 09/12, comme LMNP D88) : déclaration déposée = contrôle fait ; les points encore ouverts
+    // du contrôle lu restent écrits dans la source (note), jamais en « à vérifier » sur une année close déposée.
+    const dateDepot = /^(\d{4}-\d{2}-\d{2})/.exec(nomFichier(c2042 && c2042.source));
+    const note = ouv.length ? ` ; note : ${ouv.flatMap((b) => b.points.map((p) => `${b.nom} : ${p.texte}`)).join(' ; ')}` : ' : tout vert';
+    if (decl) out.push(et('controle', ETATS.fait, dateDepot ? `Fait avant le dépôt du ${fr(dateDepot[1])}.` : 'Fait avant le dépôt.', `${decl}${dateDepot ? ' (date du fichier)' : ''} ; contrôle avant dépôt ${an} (2042, 2044, DRI, 3916, règles)${ctrl ? note : ' : pas relu par l’appli'}`));
+    else if (!ctrl) out.push(et('controle', ETATS.aVerifier, 'Contrôle de l’année pas lu.', `contrôle avant dépôt ${an} absent de l’état perso`));
+    else out.push(et('controle', ouv.length ? ETATS.aVerifier : ETATS.fait, ouv.length ? `${ouv.length > 1 ? `${ouv.length} points` : '1 point'} à vérifier : ${ouv.map((b) => String(b.nom).split(' : ')[0]).join(', ')}.` : 'Rien à redire.', `contrôle avant dépôt ${an}${note}`));
     out.push(decl ? et('depot', ETATS.fait, cor ? 'Déclaration déposée, corrective enregistrée.' : 'Déclaration déposée.', [decl, cor ? `corrective : ${cor.source}${cor.lueLe ? ` (lue le ${fr(cor.lueLe)})` : ''}` : ''].filter(Boolean).join(' ; '))
       : et('depot', ETATS.aVerifier, 'Déclaration déposée pas lue.', aFournir));
     const srcAvis = fichierAvis ? `avis « ${nomFichier(fichierAvis)} »` : 'avis recopié dans les réglages (config/perso.json), fichier non nommé';
@@ -65,8 +69,9 @@ export function etapesPerso({ an, cfg, e, auj }) {
     if (!cor) out.push(et('rectification', ETATS.sansObjet, 'Aucune correction déposée.', `réglages (annee${an}.cases2042) : pas de déclaration corrective`));
     else if (a.avisCorrige && a.avisCorrige.source) out.push(et('rectification', ETATS.fait, 'Avis corrigé reçu.', `corrective : ${cor.source} ; avis corrigé : ${a.avisCorrige.source}`));
     else {
+      const mc = /\b(\d{2}\/\d{2})\/\d{4}\b/.exec(String(cor.source || '')), corDate = mc ? mc[1] : ''; // date lue dans la source de la corrective
       const pt = (Array.isArray(a.points) ? a.points : []).find((p) => /avis d.imp[ôo]t corrig/i.test(String(p.action || '')) && !p.regle);
-      out.push(et('rectification', ETATS.enCours, 'Avis corrigé attendu.', `corrective : ${cor.source}${cor.lueLe ? ` (lue le ${fr(cor.lueLe)})` : ''}${pt ? ` ; ${pt.action}` : ' ; avis corrigé pas encore recopié dans les réglages'}`));
+      out.push(et('rectification', ETATS.attendu, `Avis corrigé attendu (corrective${corDate ? ` du ${corDate}` : ''}).`, `corrective : ${cor.source}${cor.lueLe ? ` (lue le ${fr(cor.lueLe)})` : ''}${pt ? ` ; ${pt.action}` : ' ; avis corrigé pas encore recopié dans les réglages'}`));
     }
     return out;
   }

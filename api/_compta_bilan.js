@@ -15,7 +15,7 @@ import { deduitDe } from './_registre39c.js';
 import { anneeDefinitive } from './_porte.js';
 
 // D106 (B3) : « en cours » = rien à corriger, l'année n'est pas finie (écran : « en cours jusqu'au 31/12 »)
-export const ETATS = { fait: 'fait', aFaire: 'à faire', bloque: 'bloqué', aVerifier: 'à vérifier', enCours: 'en cours', plusTard: 'plus tard', sansObjet: 'sans objet' }; // D115 (F5) : « plus tard » = étape pas encore ouverte (après le 31/12)
+export const ETATS = { fait: 'fait', aFaire: 'à faire', bloque: 'bloqué', aVerifier: 'à vérifier', enCours: 'en cours', plusTard: 'plus tard', sansObjet: 'sans objet', attendu: 'attendu' }; // D115 (F5) : « plus tard » = étape pas encore ouverte (après le 31/12) ; D124 : « attendu » = pièce attendue d'un tiers (avis corrigé)
 export const euros = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, ' ')} €`;
 export const pluriel = (/** @type {number} */ n, /** @type {string} */ mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 export const dateValide = (/** @type {any} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(Date.parse(String(d)));
