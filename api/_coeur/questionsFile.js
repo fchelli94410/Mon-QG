@@ -60,16 +60,21 @@ export function planDuJour({ ouvertes, toutes, jour, max = MAX_PAR_JOUR, ordre =
   const attente = ouvertes.filter((x) => poseeLe(x) !== jour).sort(cmp);
   // D170 (14/12, point 2) : anti-oubli. Les questions de compta (rang 9) passaient toujours après les autres : 11 questions de la
   // boîte, posées du 07 au 09/12, jamais montrées. Une place par jour (dans le plafond de 5) va à la plus ancienne question
-  // jamais montrée qui attend depuis 3 jours ou plus, si aucune question aussi ancienne n'est déjà dans la journée.
+  // jamais montrée qui attend depuis 3 jours ou plus.
   const vieux = ajouterJours(jour, -VIEILLE_JOURS), cree = (x) => String(x.cree_le || '').slice(0, 10);
   const ancienne = (x) => !!cree(x) && cree(x) <= vieux, vieille = (x) => !poseeLe(x) && ancienne(x);
-  if (compte < max && !file.some(ancienne)) {
+  // D171 (14/12) : la place est gardée même si une autre question ancienne est déjà dans la journée (le 14/12, une question
+  // du 08/12 déjà montrée bloquait la place : la question de la boîte du 07/12 ne sortait jamais).
+  // La place prise est notée (contexte.reservee_jour) : une seule par jour, même sur plusieurs passages.
+  let reservee = null;
+  if (compte < max && !toutes.some((x) => (x.contexte || {}).reservee_jour === jour)) {
     const v = attente.filter(vieille).sort((a, b) => cree(a).localeCompare(cree(b)))[0];
-    if (v && attente.indexOf(v) >= max - compte) { attente.splice(attente.indexOf(v), 1); attente.unshift(v); }
+    if (v && attente.indexOf(v) >= max - compte) { attente.splice(attente.indexOf(v), 1); attente.unshift(v); reservee = v.id; }
   }
+  /** @type {{ id: any, posee_jour: string | null, reportee_le?: string, reservee_jour?: string }[]} */
   const changements = [];
   for (const q of attente) {
-    if (compte < max) { file.push(q); compte++; changements.push({ id: q.id, posee_jour: jour }); continue; }
+    if (compte < max) { file.push(q); compte++; changements.push({ id: q.id, posee_jour: jour, ...(q.id === reservee ? { reservee_jour: jour } : {}) }); continue; }
     if (rangFile(q, jour) !== 1) continue;
     const place = [...file].sort(cmp).reverse().find((x) => rangFile(x, jour) > 1);
     if (place) { file.splice(file.indexOf(place), 1); changements.push({ id: place.id, posee_jour: null, reportee_le: jour }); }
