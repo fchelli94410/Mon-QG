@@ -161,7 +161,7 @@
       "date": "2027-09-25",
       "confirmee": false,
       "condition": "l’avis d’impôt des revenus 2026 montre un solde à payer",
-      "source": "service-public.gouv.fr/particuliers/actualites/A16659 et impots.gouv.fr/particulier/calendrier-fiscal : en 2026, solde prélevé le 25 septembre (une fois si 300 € ou moins, sinon en 4 fois de septembre à décembre) ; même calendrier supposé pour 2027 (estimation, à confirmer)",
+      "source": "service-public.gouv.fr/particuliers/actualites/A16659 et impots.gouv.fr/particulier/calendrier-fiscal : en 2026, solde prélevé le 25 septembre (une fois si 300 € ou moins, sinon en 4 fois les 25/09, 25/10, 25/11 et 28/12 ; avis édité tard : 2 fois, 25/11 et 28/12) ; même calendrier supposé pour 2027 (estimation, à confirmer)",
       "fait": null,
       "titreEcran": "Solde de l’impôt 2026 prélevé, s’il y en a un sur l’avis",
       "noteEcran": "Prélevé sur ton compte : 1 fois si 300 € ou moins, sinon en 4 fois jusqu’en décembre"
