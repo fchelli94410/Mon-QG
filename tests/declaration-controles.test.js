@@ -107,6 +107,9 @@ test('D143 (point 28, FC3) : récapitulatif de télédéclaration (« CASE Libel
   assert.deepEqual(r.cases, { '1GB': 12345, '2TR': 678, '8HW': 4321, '5GF': 2222, DSEC: 33333 });
   assert.deepEqual(r.nonTrouvees, ['8UU', '5GE'], 'case à cocher (X) et case absente : non trouvées, jamais devinées');
   assert.equal(casesDuTexte('Infos connues\n2DC) Dividendes\nBANQUE : 1 euros', ['2DC']).nonTrouvees[0], '2DC', '« 2DC) » (informations connues de l’administration) n’est pas la case déclarée');
+  const piege = casesDuTexte('5GA Déficit de 2019 : X\r\n5GB Déficits de 2018 non encore déduits :\r\n4 000\r\n1GB Revenus - Déclarant 1 : 100 Déclarant 2 : 50\r\n6DE CSG : 12\r\n2DC) Dividendes ouvrant droit à abattement 77566561500347 - BANQUE : 1945 euros\r\nRécap 8UU 2', ['5GA', '5GB', '1GB', '6DE', '2DC', '8UU']);
+  assert.deepEqual(piege.cases, { '6DE': 12, '8UU': 2 }, 'fins \\r\\n ; année du libellé, montant à la ligne suivante, deux nombres, SIRET : jamais pris');
+  assert.deepEqual(piege.nonTrouvees, ['5GA', '5GB', '1GB', '2DC']);
 });
 
 test('FC3 sur la vraie feuille perso 2025 : les cases en vigueur (corrective comprise) relues = feuille, un chiffre changé = écart', async () => {

@@ -145,14 +145,23 @@ export function comparerSaisie(feuille, saisis = {}) {
  * @param {string} texte @param {string[]} codes numéros de case attendus (ceux de la feuille)
  */
 export function casesDuTexte(texte, codes) {
-  const t = String(texte || '').replace(/[  ]/g, ' ');
+  const t = String(texte || '').replace(/[  ]/g, ' ').replace(/\r\n?/g, '\n'); // D143 (relecture) : fins de ligne Windows
   const cases = {}, nonTrouvees = [];
+  const NB = '-?(?:\\d{1,3}(?: \\d{3})+|\\d{1,9})(?:,\\d+)?(?!\\d)'; // D143 (relecture) : jamais un SIREN/SIRET (10 chiffres et plus)
   for (const c of [...new Set(codes)]) {
-    const re = new RegExp(`(?:^|[^0-9A-Z])${c.replace(/[^0-9A-Z]/gi, '')}(?![0-9A-Z])[^0-9\\n-]{0,40}(-?(?:\\d{1,3}(?: \\d{3})+|\\d+)(?:,\\d+)?)(?!\\d)`, 'i');
+    const code = c.replace(/[^0-9A-Z]/gi, '');
     // D143 (14/12, point 28, FC3) : récapitulatif de télédéclaration impots.gouv, une case par ligne « 1GB Libellé - Déclarant 1 : 27655 »
-    // (le libellé contient un tiret et un chiffre) : valeur = nombre après le dernier « : » de la ligne qui commence par la case.
-    const ligne = new RegExp(`(?:^|\\n)[ \\t]*${c.replace(/[^0-9A-Z]/gi, '')}[ \\t][^\\n]*:[ \\t]*(-?(?:\\d{1,3}(?: \\d{3})+|\\d+)(?:,\\d+)?)[ \\t]*(?:€|euros?)?[ \\t]*(?=\\n|$)`, 'i').exec(t);
-    const m = ligne || re.exec(t);
+    // (le libellé contient un tiret et un chiffre). Une ligne qui commence par la case décide seule : un seul « : nombre » en fin de
+    // ligne = la valeur ; sinon (case à cocher « X », montant ailleurs, deux nombres) non trouvée, jamais une année ou un nombre voisin.
+    const debut = new RegExp(`(?:^|\\n)[ \\t]*${code}[ \\t]([^\\n]*)`, 'i').exec(t);
+    if (debut) {
+      const reste = debut[1], fin = new RegExp(`:[ \\t]*(${NB})[ \\t]*(?:€|euros?)?[ \\t]*$`, 'i').exec(reste);
+      const plusieurs = (reste.match(new RegExp(`:[ \\t]*\\d`, 'g')) || []).length > 1;
+      if (fin && !plusieurs) cases[c] = Math.round(Number(fin[1].replace(/ /g, '').replace(',', '.'))); else nonTrouvees.push(c);
+      continue;
+    }
+    // Ancienne forme (« Rémunérations 1GB 27 655 ») : « 2DC) » (informations connues de l'administration) n'est pas la case déclarée
+    const m = new RegExp(`(?:^|[^0-9A-Z])${code}(?![0-9A-Z)])[^0-9\\n-]{0,40}(${NB})`, 'i').exec(t);
     if (m) cases[c] = Math.round(Number(m[1].replace(/ /g, '').replace(',', '.'))); else nonTrouvees.push(c);
   }
   return { cases, nonTrouvees };
