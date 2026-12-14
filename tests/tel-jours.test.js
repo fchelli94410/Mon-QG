@@ -35,10 +35,12 @@ test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », car
   assert.match(p0, /<header class="jt-tete"><h2>lundi 14<\/h2><span class="jt-nb" aria-label="3 cartes">3<\/span><button class="jt-menu-b" data-menu/);
   const ordre = ['data-sorte="rdv"', 'data-id="a"', 'data-id="b"', 'data-id="c"', '+ Ajouter une carte'].map((x) => p0.indexOf(x));
   assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
-  assert.ok(p0.trimEnd().endsWith('<button class="jt-ajout" data-ajout>+ Ajouter une carte</button></section>'));
+  assert.match(p0, /<button class="jt-ajout" data-ajout>\+ Ajouter une carte<\/button><p class="jt-coach">Commence par « Payer la facture inventée »[^<]*<\/p><\/section>$/);
+  assert.ok(pageJour(D, D.jours[2], 2).endsWith('+ Ajouter une carte</button></section>'));
+  assert.match(p0, /<\/ul><button class="jt-encore" data-encore hidden><\/button>/);
   assert.match(p0, /class="jt-carte g-tache faite deja"/, 'les faites sont cachées, à voir par « ··· »');
   assert.match(p0, /data-faites>Voir les 1 faite</);
-  assert.doesNotMatch(p0, /jt-groupe|<h3|jt-coach|jt-pastille/, 'plus de groupes ni de coach : pas sur le modèle de Franck');
+  assert.doesNotMatch(p0, /jt-groupe|<h3|jt-pastille|encore \d/, 'plus de groupes ni de pastilles ; un seul nombre (M3)');
   assert.match(pageJour(D, D.jours[3], 3), /Rien de prévu ce jour-là/);
   assert.match(pageJour(D, D.jours[3], 3), /data-aller="0">Revenir à aujourd’hui/);
   // l'heure du rendez-vous en étiquette : le serveur envoie « HH:MM » et l'écrit dans le titre (16 h 30, jamais « 0 h »)
@@ -47,8 +49,8 @@ test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », car
   assert.match(pageJour(D, jour(AUJ, 0, [{ id: 'r3', genre: 'rdv', titre: 'Visite inventée', heure: '09:05' }]), 0), /<span class="jt-et h">9 h 05<\/span>/);
 });
 
-test('C1 : « encore N à faire, dont M en retard » en une ligne discrète sous l’en-tête d’aujourd’hui', () => {
-  assert.match(pageJour(D, D.jours[0], 0), /<p class="jt-sous">Aujourd’hui · encore 2 à faire, dont 1 en retard<\/p>/);
+test('C1, M3 : « Aujourd’hui · N en retard » en une ligne courte ; le coach sous « + Ajouter une carte » (M2)', () => {
+  assert.match(pageJour(D, D.jours[0], 0), /<p class="jt-sous">Aujourd’hui · 1 en retard<\/p>/);
   assert.match(pageJour(D, D.jours[1], 1), /<p class="jt-sous">Demain<\/p>/);
 });
 
@@ -117,9 +119,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=3/);
+  assert.match(html, /tel\.css\?v=4/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=3', '/jours-tel.js?v=3', '/fiche-tel.js?v=1', '/plus-tel.js?v=2']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=4', '/jours-tel.js?v=4', '/fiche-tel.js?v=1', '/plus-tel.js?v=2']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));

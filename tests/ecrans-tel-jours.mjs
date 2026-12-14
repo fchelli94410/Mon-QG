@@ -126,9 +126,14 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     const memes = h.jours.every((j, i) => ecran[i] && ecran[i].date === j.date && JSON.stringify(ecran[i].ids) === JSON.stringify(j.cartes.filter((c) => c.genre !== 'rdv').map((c) => c.id).sort())
       && ecran[i].nb === String(j.cartes.filter((c) => !c.faite).length));
     verifier(memes, `${L} P1 : mêmes cartes et même nombre de cartes que la vue huit (${ecran[0].nb})`);
-    verifier(await pg.locator('.jt-jour').first().locator('.jt-sous', { hasText: 'encore' }).count() === 1, `${L} C1 : « encore N à faire » en une ligne discrète sous l’en-tête d’Aujourd’hui`);
+    const sousA = await pg.locator('.jt-jour.auj .jt-sous').textContent(), retardA = h.jours[0].cartes.filter((c) => c.genre !== 'rdv' && c.retard > 0 && !c.faite).length;
+    verifier(sousA === (retardA ? `Aujourd’hui · ${retardA} en retard` : 'Aujourd’hui'), `${L} M3 : une ligne courte sous l’en-tête, un seul nombre ailleurs (« ${sousA} »)`);
+    const coach = await pg.locator('.jt-jour.auj .jt-coach').textContent().catch(() => '');
+    verifier(/^(Commence|Plus qu|Tout est fait|Rien de prévu)/.test(coach) && await pg.locator('.jt-jour:not(.auj) .jt-coach').count() === 0 && await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-ajout').nextElementSibling.classList.contains('jt-coach')), `${L} M2 : le coach en une ligne sous « + Ajouter une carte », aujourd’hui seulement (« ${coach} »)`);
+    const badge = await pg.locator('#onglets [data-vue="attends"] .tel-badge').textContent().catch(() => '');
+    verifier(badge === String(h.tuiles.attends) && h.tuiles.attends > 0 && (await pg.locator('#onglets [data-vue="attends"]').getAttribute('aria-label')) === `J’attends, ${h.tuiles.attends}`, `${L} M2 : badge doux « ${badge} » sur l’onglet J’attends (vue huit : ${h.tuiles.attends})`);
     // C124 : la présentation du tableau Trello de Franck
-    const tr = await pg.evaluate(() => { const l = [...document.querySelectorAll('.jt-jour')], a = l[0].getBoundingClientRect(), b = l[1].getBoundingClientRect(), c = l[0].querySelector('.jt-carte[data-id]'); return { fond: getComputedStyle(l[0]).backgroundColor, page: getComputedStyle(document.body).backgroundColor, rayon: parseFloat(getComputedStyle(l[0]).borderTopLeftRadius), large: Math.round(a.width), voisin: Math.round(b.left), w: innerWidth, h2: l.map((s) => s.querySelector('.jt-tete h2').textContent), menu: l.every((s) => s.querySelector('.jt-tete .jt-nb') && s.querySelector('.jt-tete [data-menu]')), ajout: l.every((s) => s.querySelector('.jt-ajout').textContent === '+ Ajouter une carte' && s.lastElementChild.classList.contains('jt-ajout')), carte: getComputedStyle(c).backgroundColor, ombre: getComputedStyle(c).boxShadow !== 'none', groupes: document.querySelectorAll('.jt-groupe, .jt-jour h3').length, snap: getComputedStyle(document.querySelector('#jt-jours')).scrollSnapType }; });
+    const tr = await pg.evaluate(() => { const l = [...document.querySelectorAll('.jt-jour')], a = l[0].getBoundingClientRect(), b = l[1].getBoundingClientRect(), c = l[0].querySelector('.jt-carte[data-id]'); return { fond: getComputedStyle(l[0]).backgroundColor, page: getComputedStyle(document.body).backgroundColor, rayon: parseFloat(getComputedStyle(l[0]).borderTopLeftRadius), large: Math.round(a.width), voisin: Math.round(b.left), w: innerWidth, h2: l.map((s) => s.querySelector('.jt-tete h2').textContent), menu: l.every((s) => s.querySelector('.jt-tete .jt-nb') && s.querySelector('.jt-tete [data-menu]')), ajout: l.every((s) => s.querySelector('.jt-ajout').textContent === '+ Ajouter une carte' && (s.lastElementChild.classList.contains('jt-ajout') || (s.classList.contains('auj') && s.lastElementChild.previousElementSibling.classList.contains('jt-ajout')))), carte: getComputedStyle(c).backgroundColor, ombre: getComputedStyle(c).boxShadow !== 'none', groupes: document.querySelectorAll('.jt-groupe, .jt-jour h3').length, snap: getComputedStyle(document.querySelector('#jt-jours')).scrollSnapType }; });
     verifier(tr.fond !== tr.page && tr.rayon >= 12 && tr.large >= tr.w - 60 && tr.large <= tr.w - 30 && tr.voisin < tr.w && tr.carte === 'rgb(255, 255, 255)' && tr.ombre && /x mandatory/.test(tr.snap), `${L} C124 : un panneau gris arrondi par jour, presque pleine largeur, le voisin dépasse, cartes blanches ombrées, page par page (${tr.large}/${tr.w}, voisin à ${tr.voisin}, ${tr.fond})`);
     verifier(tr.h2.every((x) => /^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d{1,2}$/.test(x)) && tr.menu && tr.ajout && tr.groupes === 0 && (([r, v, bl]) => Math.min(r, v, bl) >= 235 && r - bl <= 12)((tr.page.match(/\d+/g) || []).map(Number)), `${L} C124 : en-tête « ${tr.h2[0]} » avec nombre et « ··· », « + Ajouter une carte » en bas, plus de groupes, fond crème de l’appli (${tr.page}, pas le rose de Trello)`);
     // A1 : aucun titre ni sous-ligne coupés (pas de « … », pas de ligne cachée), pas de défilement de côté de la page
@@ -158,18 +163,66 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     // C124 : glisser-déposer au doigt (vrais événements tactiles de Chromium : appui long, glisser, lâcher), comme Trello
     const cdp = await cx.newCDPSession(pg);
     const toucher = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
-    const centre = async (sel) => { const bb = await pg.locator(sel).boundingBox(); return [bb.x + bb.width / 2, bb.y + Math.min(bb.height / 2, 30)]; };
+    const centre = async (sel) => { await pg.locator(sel).evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest' })); await pg.waitForTimeout(250); const bb = await pg.locator(sel).boundingBox(); return [bb.x + bb.width / 2, bb.y + Math.min(bb.height / 2, 30)]; };
+    const boite = async (sel) => pg.locator(sel).boundingBox(); // sans faire défiler
+    const enHaut = () => pg.evaluate(() => { document.querySelectorAll('.jt-liste').forEach((l) => { l.scrollTop = 0; }); });
     const glisser = async (de, chemin) => { await toucher('touchStart', [de]); await pg.waitForTimeout(450); for (const [x, y, w] of chemin) { await toucher('touchMove', [[x, y]]); await pg.waitForTimeout(w || 30); } await toucher('touchEnd', []); await pg.waitForTimeout(900); };
     const ordreDe = (i) => pg.evaluate((k) => [...document.querySelectorAll('.jt-jour')[k].querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((c) => c.dataset.id), i);
     const recharge = async () => { await pg.reload(); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour', { timeout: 15000 }); await pg.waitForTimeout(600); };
     const avantG = await ordreDe(0);
-    const de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child');
+    await enHaut(); const de = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), haut = await centre('.jt-jour:first-child .jt-liste > .jt-carte:first-child');
     await glisser(de, Array.from({ length: 10 }, (_, k) => [de[0], de[1] + (haut[1] - 24 - de[1]) * (k + 1) / 10]));
     const ordreG = await ordreDe(0), envoi1 = monde.journal.filter((a) => a.action === 'glisser').pop();
     verifier(avantG.indexOf('t6') > 0 && ordreG[0] === 't6' && !!envoi1 && envoi1.id === 't6' && envoi1.jour === auj && envoi1.ids[0] === 't6', `${L} C124 : appui long + glisser vers le haut = carte réordonnée dans le jour, action « glisser » du cœur (${avantG.join(',')} → ${ordreG.join(',')})`);
     await recharge();
     verifier((await ordreDe(0))[0] === 't6', `${L} C124 : après rechargement, la carte reste en tête du jour (${(await ordreDe(0)).join(',')})`);
-    const de2 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+    // relecture C124 (F1) : réordonner dans le jour propose « Annuler », qui remet l'ordre d'avant
+    {
+      await enHaut(); const av = await ordreDe(0), d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), b2 = await boite('.jt-jour:first-child .jt-liste > .jt-carte[data-id]:nth-child(2)');
+      await glisser(d1, Array.from({ length: 8 }, (_, k) => [d1[0], d1[1] + (b2.y + b2.height * 0.75 - d1[1]) * (k + 1) / 8]));
+      const ap = await ordreDe(0), vu = await pg.locator('#t-annuler').isVisible();
+      if (vu) { await pg.click('#t-annuler'); await pg.waitForTimeout(1200); }
+      const dern = monde.journal.filter((a) => a.action === 'glisser').pop() || { ids: [] };
+      verifier(ap.indexOf('t6') > 0 && vu && JSON.stringify(dern.ids) === JSON.stringify(av.filter(Boolean)), `${L} F1 : réordonner propose « Annuler », qui renvoie l'ordre d'avant (${av.join(',')} → ${ap.join(',')} → ${dern.ids.join(',')})`);
+      await recharge();
+      verifier((await ordreDe(0))[0] === 't6', `${L} F1 : après Annuler et rechargement, l'ordre d'avant est revenu (${(await ordreDe(0)).join(',')})`);
+    }
+    // relecture C124 (F2, G1) : doigt immobile près du bas = la colonne défile seule ; lâchée sur les onglets = la carte revient, rien n'est écrit
+    {
+      await enHaut(); const av = await ordreDe(0), n0 = monde.journal.length, d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+      const lb = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = 0; const r = l.getBoundingClientRect(); return { bas: r.bottom, deborde: l.scrollHeight > l.clientHeight + 4 }; });
+      await toucher('touchStart', [d1]); await pg.waitForTimeout(450);
+      for (let k = 1; k <= 6; k++) { await toucher('touchMove', [[d1[0], d1[1] + (lb.bas - 20 - d1[1]) * k / 6]]); await pg.waitForTimeout(30); }
+      await pg.waitForTimeout(900);
+      const defile = await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-liste').scrollTop);
+      if (lb.deborde) verifier(defile > 20, `${L} F2 : doigt immobile près du bas de la colonne = elle défile seule (${defile} px)`);
+      const ong = await pg.locator('#onglets').boundingBox();
+      for (const y of [ong.y + 10, ong.y + ong.height / 2]) { await toucher('touchMove', [[vue.width / 2, y]]); await pg.waitForTimeout(60); }
+      await pg.waitForTimeout(300); await toucher('touchEnd', []); await pg.waitForTimeout(900);
+      const etat = await pg.evaluate(() => ({ f: document.querySelectorAll('.jt-fantome').length, t: document.querySelectorAll('.jt-carte.trou').length, g: document.querySelectorAll('.a4.jt.glisse').length }));
+      const ap = await ordreDe(0);
+      verifier(!etat.f && !etat.t && !etat.g && monde.journal.length === n0 && JSON.stringify(ap) === JSON.stringify(av), `${L} G1 : lâchée sur les onglets = la carte revient à sa place, rien d'écrit, rien de figé (${JSON.stringify(etat)}, ${monde.journal.length - n0} envoi)`);
+      await pg.screenshot({ path: path.join(DOSSIER, `lacher-onglets-${vue.width}-${taille}.png`) });
+      const q = await centre('.jt-jour:first-child .jt-carte[data-id="t1"] .corps');
+      await toucher('touchStart', [q]); await pg.waitForTimeout(60); await toucher('touchEnd', []); await pg.waitForSelector('.ficheTel', { timeout: 5000 }).catch(() => null);
+      verifier(await pg.locator('.ficheTel').count() === 1 && monde.journal.length === n0, `${L} G1 : le toucher suivant ouvre bien la fiche, sans envoi`);
+      await pg.click('.ficheTel [data-fermer]'); await pg.waitForTimeout(400);
+      // mise en arrière-plan pendant le glisser : le geste se termine proprement, rien n'est écrit
+      await enHaut(); const d2 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
+      await toucher('touchStart', [d2]); await pg.waitForTimeout(450); await toucher('touchMove', [[d2[0], d2[1] + 60]]); await pg.waitForTimeout(100);
+      await pg.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await pg.waitForTimeout(200); await toucher('touchEnd', []); await pg.waitForTimeout(600);
+      verifier(!(await pg.locator('.jt-fantome, .jt-carte.trou').count()) && monde.journal.length === n0 && JSON.stringify(await ordreDe(0)) === JSON.stringify(av), `${L} G1 : appli mise en arrière-plan pendant le glisser = carte remise, rien d'écrit`);
+    }
+    // relecture C124 (M1) : colonne plus longue que le panneau = fondu et « ↓ N autres » ; à 200 %, au moins 2 cartes entières visibles
+    {
+      const m = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = 0; l.dispatchEvent(new Event('scroll')); const r = l.getBoundingClientRect(), c = [...l.children].filter((x) => x.offsetParent); const cachees = c.filter((x) => x.getBoundingClientRect().bottom > r.bottom + 2).length, entieres = c.filter((x) => { const b = x.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; }).length; const e = l.nextElementSibling; return { cachees, entieres, texte: e.hidden ? '' : e.textContent, suite: l.classList.contains('suite') }; });
+      verifier(m.cachees > 0 ? m.suite && m.texte === `↓ ${m.cachees} ${m.cachees > 1 ? 'autres' : 'autre'}` : !m.texte, `${L} M1 : « ${m.texte || 'rien'} » et fondu quand la colonne continue (${m.cachees} cachées)`);
+      verifier(m.entieres >= 2, `${L} M1 : au moins 2 cartes entières visibles dans le panneau d'aujourd'hui (${m.entieres})`);
+      const fin = await pg.evaluate(async () => { const l = document.querySelector('.jt-jour.auj .jt-liste'); l.scrollTop = l.scrollHeight; await new Promise((ok) => setTimeout(ok, 200)); return l.nextElementSibling.hidden; });
+      verifier(fin, `${L} M1 : en bas de la colonne, « ↓ N autres » disparaît (mis à jour au défilement)`);
+      await pg.evaluate(() => { document.querySelector('.jt-jour.auj .jt-liste').scrollTop = 0; });
+    }
+    await enHaut(); const de2 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]');
     await glisser(de2, [[de2[0] + 30, de2[1]], [vue.width / 2 + 60, de2[1]], [vue.width - 12, de2[1], 900], [vue.width - 70, de2[1] + 6, 300], [vue.width / 2, de2[1] + 200, 300]]);
     const t6 = await monde.base.un('qg_taches', 'id', 't6'), envoi2 = monde.journal.filter((a) => a.action === 'glisser').pop();
     verifier(t6.date === demain && envoi2.jour === demain && envoi2.ids.includes('t6'), `${L} C124 : carte amenée au bord droit = posée dans le jour suivant (cœur : ${t6.date}, ordre envoyé ${envoi2.ids.join(',')})`);

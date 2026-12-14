@@ -94,6 +94,7 @@ body.tel .jt-jours::-webkit-scrollbar { display: none; }
 body.tel .jt-jour { flex: 0 0 100%; min-width: 0; max-height: 100%; display: flex; flex-direction: column; scroll-snap-align: center; scroll-snap-stop: always; padding: 0 0 10px; border-radius: 16px; background: #E9E8E4; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); } /* gris clair sur le crème de Franck ; les voisins dépassent de 12 px */
 body.tel .jt-tete { position: relative; display: flex; align-items: center; gap: 4px; padding: 10px 6px 2px 16px; }
 body.tel .jt-tete h2 { flex: 1; min-width: 0; margin: 0; font: 700 1.529rem/1.2 var(--police-titre); color: var(--texte); overflow-wrap: break-word; }
+:root.grand body.tel .jt-nb { font-size: clamp(18px, .941rem, 26px); }
 body.tel .jt-nb { font-size: 1.118rem; color: var(--gris); font-variant-numeric: tabular-nums; padding: 0 4px; }
 body.tel .jt-menu-b { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--texte); }
 body.tel .jt-menu-b svg.i { width: 26px; height: 26px; }
@@ -134,6 +135,20 @@ body.tel .jt-asavoir { display: flex; align-items: center; gap: 8px; min-height:
 body.tel .jt-asavoir svg.i { width: 20px; height: 20px; }
 body.tel .jt-question { margin: 8px 10px 0; }
 body.tel .jt-ajout { display: flex; align-items: center; min-height: 52px; margin: 8px 10px 0; padding: 0 14px; border-radius: 12px; background: rgba(0, 0, 0, .06); color: var(--gris); font-size: 1.118rem; font-weight: 500; text-align: left; }
+/* relecture C124 : M1 fondu et « ↓ N autres » quand la colonne continue ; M2 le coach (aujourd'hui) et le badge de J'attends */
+body.tel .jt-liste.suite { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); }
+body.tel .jt-encore { display: block; min-height: 44px; margin: 0 10px; padding: 0 6px; text-align: left; font-size: 1rem; font-weight: 500; color: var(--accent); }
+body.tel .jt-encore[hidden] { display: none; }
+body.tel .jt-coach { margin: 8px 16px 0; font-size: 1rem; line-height: 1.35; color: var(--gris); }
+body.tel .onglets button[data-vue="attends"] { position: relative; }
+body.tel .tel-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--bleu-pale); color: var(--accent); font: 600 14px/22px var(--police, system-ui); text-align: center; }
+:root.grand body.tel .jt-tete h2 { font-size: clamp(24px, 1.118rem, 30px); } /* 150-200 % : moins haut au-dessus des cartes (au moins 2 visibles) */
+:root.grand body.tel .jt-tete { padding-top: 6px; }
+:root.grand body.tel .jt-sous { margin-bottom: 2px; font-size: clamp(16px, .824rem, 22px); }
+:root.grand body.tel .jt-carte .t { font-size: clamp(22px, 1rem, 34px); }
+:root.grand body.tel .jt-carte .d { font-size: clamp(16px, .824rem, 24px); }
+:root.grand body.tel .jt-ajout { min-height: 48px; font-size: clamp(18px, .941rem, 28px); }
+:root.grand body.tel :is(.jt-asavoir, .jt-coach, .jt-encore) { font-size: clamp(16px, .824rem, 24px); }
 body.tel .jt-manque { margin: 8px 20px 0; font-size: 1rem; color: var(--gris); }
 body.tel .jt-points { position: fixed; left: 0; right: 0; bottom: var(--barre); z-index: 5; display: flex; justify-content: center; gap: 0; height: 52px; align-items: center; background: color-mix(in srgb, var(--fond) 92%, transparent); }
 body.tel .jt-points button { width: 44px; height: 44px; display: grid; place-items: center; }
