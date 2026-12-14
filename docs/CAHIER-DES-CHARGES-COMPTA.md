@@ -232,7 +232,7 @@ pas : sans essai réel vu, la colonne « Réel » reste « à voir » et le poin
 | T4 | Chaque case à taper sur impots.gouv, case par case | M | F (D06) | cases 2025 = liasses déposées | tests/liasse-is.test.js, tests/liasse-lmnp-2025.test.js | fait | fait (2025) | 0 |
 | FC1 | Une feuille de contrôle par déclaration : montant, case officielle, pièce source, contrôles ; Franck la signe | M | F (D14) | 4 feuilles 2025 sorties ; chaque montant a sa pièce | tests/feuille.test.js, tests/feuille-societes.test.js | fait (recopié de la matrice le 08/12) | à faire | 2 |
 | FC2 | Feuille dans l'ordre de saisie de l'EFI, numéros de ligne officiels, annexes 2033 d'abord | M | Off. (fiche DGFiP RSI) | l'ordre suit l'écran EFI | tests/feuille.test.js, tests/feuille-societes.test.js | fait (recopié de la matrice le 08/12) | à faire | 1 |
-| FC3 | Comparer les totaux affichés par impots.gouv à ceux de Mon QG après saisie | S | Cad. | un écart de saisie est signalé | tests/declaration-controles.test.js, tests/routes-declaration.test.js | partiel (recopié de la matrice le 08/12) | daté (mai 2027) | 0,5 |
+| FC3 | Comparer les totaux affichés par impots.gouv à ceux de Mon QG après saisie | S | Cad. | un écart de saisie est signalé | tests/declaration-controles.test.js, tests/routes-declaration.test.js | fait (D143 : lecture du récapitulatif de télédéclaration ligne par ligne) | daté (mai 2027) | 0,5 |
 | FC4 | Mode d'emploi manuel par déclaration (plan B) | S | F (D16) | un comptable peut reprendre le dossier avec ce seul document | tests/plan-b.test.js | fait (recopié de la matrice le 08/12) | à faire | 1,5 |
 
 ### 4.6 Règles, dates et contrôles transverses

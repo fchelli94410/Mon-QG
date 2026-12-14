@@ -98,6 +98,17 @@ test('FC3 : cases lues dans le texte du PDF de la déclaration (lecture mécaniq
   assert.deepEqual(r.nonTrouvees, ['7JW']);
 });
 
+test('D143 (point 28, FC3) : récapitulatif de télédéclaration (« CASE Libellé - Déclarant 1 : N ») lu ligne par ligne', () => {
+  const t = 'Traitements, salaires\n1GB Revenus des associés et gérants - Déclarant 1 : 12345\n2TR Produits de placement à revenu fixe sans abattement  : 678\n'
+    + '8HW Acomptes d\'impôt sur le revenu déjà payés - Déclarant 1  : 4321\n8UU Case à cocher : compte bancaire à l\'étranger  : X\n'
+    + '5GF Locations meublées non professionnelles - Déficit de 2020 : 2222\nDSEC Rémunération des associés et gérants article 62 du CGI brute de cotisations - Déclarant 1  : 33333\n'
+    + '2DC) Dividendes ouvrant droit à abattement\n77566561500347 - BANQUE : 1 euros\nTotal : 1 euros';
+  const r = casesDuTexte(t, ['1GB', '2TR', '8HW', '5GF', 'DSEC', '8UU', '5GE']);
+  assert.deepEqual(r.cases, { '1GB': 12345, '2TR': 678, '8HW': 4321, '5GF': 2222, DSEC: 33333 });
+  assert.deepEqual(r.nonTrouvees, ['8UU', '5GE'], 'case à cocher (X) et case absente : non trouvées, jamais devinées');
+  assert.equal(casesDuTexte('Infos connues\n2DC) Dividendes\nBANQUE : 1 euros', ['2DC']).nonTrouvees[0], '2DC', '« 2DC) » (informations connues de l’administration) n’est pas la case déclarée');
+});
+
 test('FC3 sur la vraie feuille perso 2025 : les cases en vigueur (corrective comprise) relues = feuille, un chiffre changé = écart', async () => {
   const f = await feuillePerso(2025);
   assert.ok(f, 'feuille perso 2025');

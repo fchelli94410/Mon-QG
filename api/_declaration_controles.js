@@ -149,7 +149,10 @@ export function casesDuTexte(texte, codes) {
   const cases = {}, nonTrouvees = [];
   for (const c of [...new Set(codes)]) {
     const re = new RegExp(`(?:^|[^0-9A-Z])${c.replace(/[^0-9A-Z]/gi, '')}(?![0-9A-Z])[^0-9\\n-]{0,40}(-?(?:\\d{1,3}(?: \\d{3})+|\\d+)(?:,\\d+)?)(?!\\d)`, 'i');
-    const m = re.exec(t);
+    // D143 (14/12, point 28, FC3) : récapitulatif de télédéclaration impots.gouv, une case par ligne « 1GB Libellé - Déclarant 1 : 27655 »
+    // (le libellé contient un tiret et un chiffre) : valeur = nombre après le dernier « : » de la ligne qui commence par la case.
+    const ligne = new RegExp(`(?:^|\\n)[ \\t]*${c.replace(/[^0-9A-Z]/gi, '')}[ \\t][^\\n]*:[ \\t]*(-?(?:\\d{1,3}(?: \\d{3})+|\\d+)(?:,\\d+)?)[ \\t]*(?:€|euros?)?[ \\t]*(?=\\n|$)`, 'i').exec(t);
+    const m = ligne || re.exec(t);
     if (m) cases[c] = Math.round(Number(m[1].replace(/ /g, '').replace(',', '.'))); else nonTrouvees.push(c);
   }
   return { cases, nonTrouvees };
