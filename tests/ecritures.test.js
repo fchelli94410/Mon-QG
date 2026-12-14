@@ -216,3 +216,12 @@ test('relevé de janvier avec une opération de décembre : passée au 01/01 ave
   const banque = p.ecritures.flatMap((e) => e.lignes).filter((l) => l.compte === '512001').reduce((s, l) => s + l.debit - l.credit, 0);
   assert.equal(10000 + banque, 8000, 'ancien solde + mouvements = nouveau solde du relevé');
 });
+
+test('D142 (point 23, S1) : opération à classer en 471000 avec le libellé PCG « Compte d’attente » (CompteLib jamais vide)', () => {
+  const ops = [{ date: '2040-01-12', libelle: 'CHEQUE 1234567', montant: 1000, sens: 'debit', releve: 'Relevé 001' }];
+  const cl = classerOperations(ops, [], { banque: '512000' });
+  assert.equal(cl.aClasser.length, 1);
+  assert.deepEqual([cl.operations[0].debit, cl.operations[0].debitLib], ['471000', 'Compte d’attente']);
+  const cr = classerOperations([{ ...ops[0], sens: 'credit' }], [], { banque: '512000' });
+  assert.deepEqual([cr.operations[0].credit, cr.operations[0].creditLib], ['471000', 'Compte d’attente']);
+});

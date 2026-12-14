@@ -6,7 +6,7 @@
 <title>Sites et sources</title>
 <meta name="theme-color" content="#14532D">
 <link rel="icon" href="/icons/gestion.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/lmnp.css?v=12">
+<link rel="stylesheet" href="/lmnp.css?v=13">
 <style>
   /* Tableau des sites et onglet « Ce qu'on va chercher » (COL14, V7, 06/12) : mêmes cartes et pastilles que le tableau d'avancement */
   #app { max-width: 1180px; }
@@ -25,7 +25,7 @@
   textarea { width: 100%; min-height: 54px; font: inherit; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--carte); }
   form.ajout { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
   .bouton { border: 1px solid var(--trait); background: var(--carte); border-radius: 9px; padding: 6px 12px; font-weight: 700; }
-  a.lien { color: var(--accent); font-weight: 700; text-decoration: none; }
+  a.lien { color: var(--accent); font-weight: 700; text-decoration: none; display: inline-block; min-height: 24px; line-height: 24px; } /* D144 (point 39) : cible ≥ 24 px (WCAG 2.5.8) */
 </style>
 </head>
 <body>

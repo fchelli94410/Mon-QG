@@ -1,8 +1,8 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v284';
+const VERSION = 'qg-v285';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
-const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=74', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=16', '/carte.js?v=7', '/v4.css?v=10', '/pages-v4.css?v=6', '/tout.js?v=4', '/fiche.js?v=8', '/ajouter.js?v=6', '/agenda.js?v=4', '/appareil.js?v=1', '/attends.js?v=7', '/attente.js?v=4', '/dossiers.js?v=9', '/question.js?v=5', '/bord.js?v=1', '/pages6.js?v=3', '/pages6.css?v=2', '/reponses.js?v=3', '/faitseul.js?v=3', '/asavoir.js?v=3', '/agenda.css?v=1', '/idees.js?v=9', '/pages7.js?v=9', '/reglages-ecran.js?v=3', '/pages7.css?v=1', '/huit.js?v=12', '/huit-glisser.js?v=1', '/huit-fiche.js?v=7', '/huit-ecrire.js?v=1', '/huit.css?v=9', '/tel.css?v=9', '/jours-tel.js?v=9', '/fiche-tel.js?v=1', '/plus-tel.js?v=2', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=75', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=16', '/carte.js?v=7', '/v4.css?v=10', '/pages-v4.css?v=6', '/tout.js?v=4', '/fiche.js?v=8', '/ajouter.js?v=6', '/agenda.js?v=4', '/appareil.js?v=1', '/attends.js?v=7', '/attente.js?v=4', '/dossiers.js?v=9', '/question.js?v=5', '/bord.js?v=1', '/pages6.js?v=3', '/pages6.css?v=2', '/reponses.js?v=3', '/faitseul.js?v=3', '/asavoir.js?v=3', '/agenda.css?v=1', '/idees.js?v=9', '/pages7.js?v=10', '/reglages-ecran.js?v=4', '/pages7.css?v=1', '/huit.js?v=12', '/huit-glisser.js?v=1', '/huit-fiche.js?v=7', '/huit-ecrire.js?v=1', '/huit.css?v=9', '/tel.css?v=9', '/jours-tel.js?v=9', '/fiche-tel.js?v=1', '/plus-tel.js?v=3', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
