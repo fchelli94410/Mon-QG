@@ -182,3 +182,26 @@ test('08/12 (n° 5) : op=feuille perso sert les cases de déficits et leur anné
   const src = fs.readFileSync(new URL('../api/_ops_compta.js', import.meta.url), 'utf8');
   assert.match(src, /casesDeficits: \(await import\('\.\/_declaration_controles\.js'\)\)\.casesDeficitsLMNP\(an\)/);
 });
+
+test('P7 (D140, 14/12) : registre réel 2025 = déficits SANS année ; la route reprend l’année d’origine écrite (config/lmnp.json › deficitsParOrigine), même source que la 2042 produite', () => coupe(async () => {
+  const deps = { jeton: async () => 'at', aujourdhui: '2026-12-14', lire: async () => ({}), ecrire: async () => {},
+    chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193700 }] } } }) };
+  const res = resDe(); await traiter('deficits', reqDe('/api/home?op=deficits&an=2025'), res, deps);
+  const j = JSON.parse(res.corps);
+  assert.equal(j.ok, true, `${j.ecarts} ${j.points}`);
+  assert.deepEqual(j.lignes.map((x) => [x.case, x.monQG, x.declare]), [['5GE', 14219, 14219], ['5GF', 7718, 7718]]);
+  assert.match(j.origine, /Fideliance/, 'source de l’année d’origine dite');
+  // total différent de la répartition écrite : rien n’est réparti en silence, le point « sans année » reste
+  const deps2 = { ...deps, chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193800 }] } } }) };
+  const r2 = resDe(); await traiter('deficits', reqDe('/api/home?op=deficits&an=2025'), r2, deps2);
+  const j2 = JSON.parse(r2.corps);
+  assert.equal(j2.ok, false);
+  assert.match(j2.points.join(' '), /sans année d'origine/);
+  // registre sans déficits lus : jamais « Mon QG 0 € » ni source d'origine affichée
+  const deps3 = { ...deps, chiffres: async () => ({ fiscal: {} }) };
+  const r3 = resDe(); await traiter('deficits', reqDe('/api/home?op=deficits&an=2025'), r3, deps3);
+  const j3 = JSON.parse(r3.corps);
+  assert.equal(j3.ok, null);
+  assert.match(j3.points.join(' '), /non lu/);
+  assert.equal(j3.origine, undefined);
+}));
