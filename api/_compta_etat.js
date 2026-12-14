@@ -10,23 +10,31 @@ export function anneesDe(premiere, fin, closes) {
   return L;
 }
 
+/** Lot P1 perso (D123) : années du perso = clés « anneeAAAA » de config/perso.json, jusqu'à l'année en cours ; close = avis
+ * d'impôt de l'année lu (anneeAAAA.avis). Rien d'écrit en dur. @param {any} P @param {number} fin */
+export function anneesPerso(P, fin) {
+  const ans = Object.keys(P || {}).map((k) => /^annee(\d{4})$/.exec(k)).filter(Boolean).map((m) => Number(/** @type {any} */ (m)[1])).filter((a) => a <= fin);
+  const closes = Object.fromEntries(ans.filter((a) => P[`annee${a}`] && P[`annee${a}`].avis).map((a) => [a, true]));
+  return anneesDe(ans.length ? Math.min(...ans) : fin, fin, closes);
+}
+
 /** @param {any} req @param {any} res @param {{send: Function, guard: Function}} o */
 export async function opComptaEtat(req, res, { send, guard }) {
   if (!guard(req, res)) return;
   const q = new URL(req.url, 'http://x').searchParams;
   const s = String(q.get('s') || 'lmnp');
-  const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS, LMNP: CL, GESTION: CG } = await import('./_config.js');
+  const { SOCIETES_TENUES: ST, IDS_SOCIETES: IDS, LMNP: CL, GESTION: CG, PERSO: CP } = await import('./_config.js');
   if (s === 'liste') {
     // Années proposées (D54) : de premiereAnnee des réglages (config/lmnp.json, config/gestion.json) à l'année en cours ;
     // close = anneesCloses de config/lmnp.json (les sociétés n'en ont pas). Rien d'écrit en dur.
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const annees = (/** @type {any} */ c, /** @type {any} */ closes) => anneesDe(c && c.premiereAnnee, Number(aujourdhuiParis().slice(0, 4)), closes || {});
-    // Perso : pas de premiereAnnee dans ses réglages, donc pas de liste (jamais reprise d'un autre fichier).
+    // D123 (lot P1) : perso : type et années lus dans config/perso.json (anneesPerso), jamais repris d'un autre fichier.
     // D110 (lot F1) : type d'entité lu en config (typeCompta) ; société : année close = décision d'affectation signée lue (config).
     const { anneesClosesSociete } = await import('./_compta_tresorerie_societe.js');
     const { chiffresSociete } = await import('./_config.js');
     return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', type: (CL && CL.typeCompta) || null, annees: annees(CL, CL && CL.anneesCloses) },
-      ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))) })), { id: 'perso', nom: 'Perso' }] });
+      ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))) })), { id: 'perso', nom: 'Perso', type: (CP && CP.typeCompta) || null, annees: anneesPerso(CP, Number(aujourdhuiParis().slice(0, 4))) }] });
   }
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
@@ -206,6 +214,7 @@ export function memesChiffres(/** @type {any} */ a, /** @type {any} */ b) {
 export async function typeEntite(s, deps = {}) {
   const C = deps.config || (await import('./_config.js'));
   if (s === 'lmnp') return (C.LMNP && C.LMNP.typeCompta) || null;
+  if (s === 'perso') return (C.PERSO && C.PERSO.typeCompta) || null; // D123 (lot P1) : « foyer »
   const x = (C.SOCIETES_TENUES || []).find((/** @type {any} */ y) => y.id === s);
   return (x && x.typeCompta) || null;
 }
@@ -258,6 +267,16 @@ export async function photo(s, q, _send, deps = {}) {
   const cle = ce.cleCopie('compta-photo', s, q.get('an') || '');
   if (q.get('copie') === '1') return ce.copieLue(cle);
   const type = await typeEntite(s, deps);
+  if (type === 'foyer') {
+    // D123 (lot P1) : perso : rendez-vous et calendrier perso (config/calendrier.json) ; année close = avis d'impôt lu. Aucun chiffre ici.
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const auj = deps.auj || aujourdhuiParis(), an = Number(q.get('an')) || Number(auj.slice(0, 4));
+    const C = deps.config || (await import('./_config.js'));
+    const close = !!anneesPerso(C.PERSO, Number(auj.slice(0, 4))).find((x) => x.an === an && x.close);
+    const out = /** @type {any} */ ({ entite: s, type, an, close, ...(await rendezVousFrais(deps)), ...(await calendrierDe(s, { ...deps, auj })) });
+    if (!out.calendrierErreur && out.agenda === 'ok') await ce.copieGardee(cle, out);
+    return out;
+  }
   if (type === 'societeIS') {
     // D110 (lot F1) : société à l'IS : rendez-vous, échéances et chiffres (relevés, résultat) ; copie gardée seulement si tout est lu
     const { aujourdhuiParis } = await import('./_lmnp.js');

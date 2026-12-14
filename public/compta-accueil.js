@@ -130,7 +130,14 @@
 
     // D102 (correction 7) : année close figée : plus d'échéances (elles sont celles de l'année en cours, dans son propre accueil)
     if (p.close) return h;
-    // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda.
+    // 3. Prochaines échéances : dates limite de d et rendez-vous de l'agenda (D123 : fonction partagée avec l'accueil du perso).
+    h += prochaines(d, p, ui);
+    return h + (p.close ? '' : ui.pills());
+  }
+
+  /** Les 3 prochaines échéances (calendrier de d._photo, papiers en retard, rendez-vous Outlook) et « Tout voir ». @returns {string} */
+  function prochaines(d, p, ui) {
+    const C = ui.COUL;
     const maint = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).replace(' ', 'T'), auj = maint.slice(0, 10); // heure de Paris, maintenant
     const rdv = (Array.isArray(p.rdv) ? p.rdv : []).filter((r) => r && r.debut && (String(r.debut).length > 10 && !r.journee ? String(r.debut).slice(0, 16) >= maint.slice(0, 16) : String(r.debut).slice(0, 10) >= auj));
     // Les 3 prochaines seulement (D57, demande de Franck du 09/12 13 h 24) : papiers en retard d'abord, puis dates limite et
@@ -151,8 +158,7 @@
       else if (p.agenda === 'ok' && p.copie && !p.figee) ech.push('<div class="pad"><div class="s">Rendez-vous : relecture de l’agenda en cours ou impossible, à vérifier.</div></div>');
       else if (p.agenda === 'ok' && !items.length) ech.push('<div class="pad"><div class="s">Aucun rendez-vous dans les 60 prochains jours.</div></div>');
     }
-    h += ui.H('Prochaines échéances', '3 prochaines') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
-    return h + (p.close ? '' : ui.pills());
+    return ui.H('Prochaines échéances', '3 prochaines') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
   }
 
   /** D115 (F5, A9) : « 15:00 » → « 15 h », « 09:30 » → « 9 h 30 ». */
@@ -175,7 +181,9 @@
 
   racine.ComptaVues.accueil = function (ent, d, ui) {
     d = d || {};
-    if (d._photo) return etatDesLieux(ent, d, ui);
+    // D123 (lot P1) : perso (« foyer ») : son accueil gardé, plus les échéances de son calendrier ; chiffre du haut pas encore choisi
+    const foyer = !!(d._photo && d._photo.type === 'foyer');
+    if (d._photo && !foyer) return etatDesLieux(ent, d, ui);
     const b = d.banque || {};
     const t = d.total || {};
     const an = d.annee ? ' ' + ui.esc(d.annee) : '';
@@ -234,6 +242,10 @@
       .filter(([n]) => typeof n === 'number');
     const chiffres = st.length ? ui.H('En chiffres', le ? `chiffres du ${ui.esc(ui.jm(le))}` : '') + ui.stat(st) : '';
 
+    if (foyer) {
+      const p = d._photo, mob = racine.ComptaVues.exercices ? racine.ComptaVues.exercices(d, p.an || d.annee, ui) : '';
+      return (mob ? `<div class="ext mob-seul" style="margin-bottom:10px">${mob}</div>` : '') + carte + afaire + chiffres + (p.close ? '' : prochaines(d, p, ui) + ui.pills());
+    }
     return carte + afaire + chiffres + ui.pills();
   };
   if (typeof module !== 'undefined') module.exports = racine.ComptaVues.accueil;
