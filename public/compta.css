@@ -281,3 +281,5 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 .bc-fichiers>summary{padding:10px 0}
 /* D109 (M8) : « Voir les N autres » des papiers peut-être en double : même bouton que « Voir la liste » */
 .pap-autres>summary>.pill{display:inline-flex;color:#1A1C21}
+.tagv.bc-tard{color:#6B7280;background:#F7F8FA;box-shadow:inset 0 0 0 1px #E5E7EB} /* D115 (F5) : étape « plus tard » */
+.pap3.pap4{grid-template-columns:repeat(4,1fr)}@media (max-width:900px){.pap3.pap4{grid-template-columns:repeat(2,1fr)}}@media (max-width:420px){.pap3.pap4{grid-template-columns:1fr}} /* D115 (F5, P2) */

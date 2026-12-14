@@ -1055,16 +1055,19 @@
   "comptes": [
    {
     "compte": "512001",
+    "nom": "Crédit Agricole · compte courant",
     "motif": "Releve CA Compte courant"
    },
    {
     "compte": "512200",
+    "nom": "Crédit Agricole · compte excédent",
     "motif": "Releve CA Compte excedent pro",
     "virements": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
     "noteVirements": "COL20 : relevé émis seulement s'il y a des mouvements ; mois sans relevé = présumé sans mouvement si aucun de ces virements n'apparaît ce mois sur le compte courant"
    },
    {
     "compte": "512300",
+    "nom": "Crédit Agricole · compte-titres",
     "motif": "Releve CA Especes titres",
     "virements": "65074717688",
     "noteVirements": "COL20 : relevé émis seulement s'il y a des mouvements (titres-2026-01 reprend l'ancien solde du 31.07.2025) ; mois sans relevé = présumé sans mouvement si aucun virement citant le numéro du compte-titres n'apparaît ce mois sur le compte courant",

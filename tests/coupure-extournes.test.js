@@ -104,7 +104,7 @@ test('F4 + GRAVE 1 : résultat FCI 2026 = relevés + extournes, plus-value suppo
   assert.equal(r.resultat, r.produits - r.charges);
   assert.equal(r.statut, 'à vérifier', 'MOYEN 3 : plus-value supposée non passée = à vérifier'); assert.equal(r.provisoire, true);
   // relecture 881368eb M1/F1 : contrôle absent, compte 503200 pas lu, 580000 lu d'un seul côté = autant de raisons
-  assert.deepEqual(r.raisons, ['plus-value sur titres supposée, non comptée', 'contrôle des relevés impossible (solde de départ absent)', 'compte(s) bancaire(s) pas tous lus', 'virements entre comptes lus d’un seul côté (580000)']);
+  assert.deepEqual(r.raisons, ['Plus-value sur les titres : pas encore comptée', 'Contrôle des relevés impossible : solde de départ absent', 'Relevés bancaires pas tous lus', 'Virements entre comptes vus d’un seul côté']);
   assert.ok(!r.aVerifier.some((x) => /pas encore reprises|pas toutes reprises/.test(x.texte)), 'coupure entièrement reprise');
   assert.ok(r.aVerifier.some((x) => /Plus-value sur titres non comptée/.test(x.texte) && /suppose tous les titres vendus, à vérifier/.test(x.texte) && /570,96/.test(x.detail)));
   assert.equal(cts(r.extournes.effet / 100), -1051791);
@@ -148,20 +148,20 @@ test('Relecture MOYEN 3 : statut « à vérifier » et une raison courte par cau
   const ok = resultatSociete({ an: 2026, cfg: CFG, tenue: propre, estimations: [{ compte: '681120', lib: 'Dotations', montant: 11500 }], controle: { egal: true } });
   assert.equal(ok.statut, 'provisoire', 'estimations EST seules non comptées : provisoire'); assert.deepEqual(ok.raisons, []);
   const cl = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...propre, releves: { ...t.releves, aClasser: [{}, {}] } }, controle: C });
-  assert.equal(cl.statut, 'à vérifier'); assert.deepEqual(cl.raisons, ['2 opération(s) à classer (471000)']);
+  assert.equal(cl.statut, 'à vérifier'); assert.deepEqual(cl.raisons, ['2 opérations à ranger']);
   const er = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...propre, erreurs: ['x'] }, controle: C });
-  assert.equal(er.statut, 'à vérifier'); assert.deepEqual(er.raisons, ['erreur dans la tenue des comptes']);
+  assert.equal(er.statut, 'à vérifier'); assert.deepEqual(er.raisons, ['Erreur dans la tenue des comptes']);
   const ec = resultatSociete({ an: 2026, cfg: CFG, tenue: propre, controle: { egal: false } });
-  assert.equal(ec.statut, 'à vérifier'); assert.deepEqual(ec.raisons, ['écart entre les relevés et leurs soldes']);
+  assert.equal(ec.statut, 'à vérifier'); assert.deepEqual(ec.raisons, ['Écart entre les relevés et leurs soldes']);
   const nr = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...propre, coupure: undefined }, controle: C });
-  assert.deepEqual(nr.raisons, ['écritures de fin 2025 pas toutes reprises']);
+  assert.deepEqual(nr.raisons, ['Écritures de fin 2025 pas toutes reprises']);
   // relecture 881368eb M1/F1
   const sc = resultatSociete({ an: 2026, cfg: CFG, tenue: propre });
-  assert.deepEqual(sc.raisons, ['contrôle des relevés impossible (solde de départ absent)']);
+  assert.deepEqual(sc.raisons, ['Contrôle des relevés impossible : solde de départ absent']);
   const pl = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...propre, points: [{ titre: 'Comptes pas encore lus' }] }, controle: C });
-  assert.deepEqual(pl.raisons, ['compte(s) bancaire(s) pas tous lus']);
+  assert.deepEqual(pl.raisons, ['Relevés bancaires pas tous lus']);
   const vi = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...propre, points: [{ titre: 'Virements internes non soldés (580000)' }] }, controle: C });
-  assert.deepEqual(vi.raisons, ['virements entre comptes lus d’un seul côté (580000)']);
+  assert.deepEqual(vi.raisons, ['Virements entre comptes vus d’un seul côté']);
 });
 
 test('Relecture MOYEN 4 : plus-value supposée hors du FEC ; liasse provisoire = résultat de l’écran + estimations de l’appli (seul écart, dit à l’écran de la liasse)', async () => {
@@ -192,7 +192,7 @@ test('Relecture MOYEN 5 : résultat tiré du FEC produit (hors EST) ; une opéra
   const r = resultatSociete({ an: 2026, cfg: CFG, tenue: { ...t, reelles: ops, texte: t2.texte, fec: t2.fec, erreurs: t2.erreurs } });
   const r0 = resultatSociete({ an: 2026, cfg: CFG, tenue: t });
   assert.equal(r.resultat, r0.resultat, 'l’opération refusée (absente du FEC) n’est pas comptée');
-  assert.equal(r.statut, 'à vérifier'); assert.ok(r.raisons.includes('erreur dans la tenue des comptes'));
+  assert.equal(r.statut, 'à vérifier'); assert.ok(r.raisons.includes('Erreur dans la tenue des comptes'));
 });
 
 test('Relecture FAIBLE 7 : 4098 (fournisseurs, avoirs à recevoir) dans les comptes de coupure', () => {

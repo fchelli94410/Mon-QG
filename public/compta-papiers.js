@@ -442,12 +442,9 @@
       return h + plusDeDetails(ent, d, ui, L0);
     }
     // Scanner / Déposer.
-    if (ent.id === 'lmnp') {
-      // D103 (note de forme) : sur ordinateur, Scanner et Ajouter sont déjà en haut de page : tuiles pour le téléphone seulement
-      h += `<div class="big3 mob-seul" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
-    } else {
-      h += `<div class="pills" style="margin:12px 0 4px"><span class="pill dark" data-action="scanner">${ui.ic('cam', 14)}Scanner</span><span class="pill" data-action="deposer">${ui.ic('up', 14)}Déposer</span></div>`;
-    }
+    // D103 (note de forme) : sur ordinateur, Scanner et Ajouter sont déjà en haut de page : tuiles pour le téléphone seulement.
+    // D115 (F5, P1) : même règle pour toutes les entités (plus de 2e paire de boutons sous la recherche)
+    h += `<div class="big3 mob-seul" style="margin-top:12px"><div class="bt" data-action="scanner"><i style="background:#1A1C21;color:#fff">${ui.ic('cam', 20)}</i>Scanner</div><div class="bt" data-action="deposer"><i style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('up', 20)}</i>Déposer</div></div>`;
 
     // Les 3 chiffres : chacun ouvre sa liste.
     const L = listes(ent, d);
@@ -463,13 +460,11 @@
     // D103 tour 3 (page vide sous les chiffres) : la 1re liste à traiter est ouverte d'office tant que rien n'a été choisi
     if (racine.ComptaVues._papOuvert === undefined && !L.close) { const t1 = tuiles.find((t) => t[1] > 0); ouvert = t1 ? t1[0] : null; racine.ComptaVues._papOuvert = ouvert; }
     h += `<div class="h"><span>À faire sur cette page</span></div>`; // D103 : la date est déjà dans « À jour au » en haut
-    h += `<div class="pap3">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}</div>`;
-    // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre
+    // M8 (relecture du 09/12) : les entrées d'argent à expliquer (envoyées ici par l'Agenda) sont dites, avec la façon d'y répondre.
+    // D115 (F5, P2) : 4e tuile de la même grille, même style d'action (« … › ») ; elle ouvre la liste dans « Sources » (D106, P5)
     const nq = liste(((d.banque && d.banque.entrees) || {}).questions).length;
-    // C2 (lot D66) : une puce par point, 10 mots au plus, l'action à faire
-    // D103 tour 3 : une ligne comme celles de l'Accueil, plus une puce grise
-    // D106 (P5, A3) : même ligne que l'Accueil (icône banque, mêmes mots) et un bouton qui mène à la liste
-    if (nq) h += `<div class="card" style="margin-top:10px"><div class="row"><span class="ti" style="background:${C.ambre[0]};color:${C.ambre[1]}">${ui.ic('bank')}</span><div><div class="t">${nq > 1 ? `${nq} entrées d’argent` : '1 entrée d’argent'} à expliquer</div><div class="s">dire d’où vient chaque virement</div></div><button type="button" class="pill pap-voir" data-pap-voir="entrees" style="margin-left:auto;flex:none">Voir la liste</button></div></div>`;
+    const t4 = nq ? `<div class="pap-c" data-pap-voir="entrees" role="button" tabindex="0"><b style="color:${coul(nq)}">${nq}</b><span class="t">${nq > 1 ? 'entrées d’argent' : 'entrée d’argent'} à expliquer</span><span class="s">virements reçus dont l’origine n’est pas dite</span><span class="pap-a">dire d’où vient chaque virement ›</span></div>` : '';
+    h += `<div class="pap3${t4 ? ' pap4' : ''}">${tuiles.map(([k, n, lib, def, c, act]) => `<div class="pap-c${ouvert === k ? ' on' : ''}" data-pap="${k}" role="button" tabindex="0"><b style="color:${coul(n)}">${esc(val(n))}</b><span class="t">${lib}</span><span class="s">${def}</span>${n ? `<span class="pap-a">${act} ›</span>` : `<span class="pap-a pap-a0">${n === 0 ? 'rien à faire' : L.close ? 'plus rien n’est demandé' : 'état à vérifier'}</span>`}</div>`).join('')}${t4}</div>`;
 
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: 'Dépenses à justifier' };
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };

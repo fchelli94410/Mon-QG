@@ -86,8 +86,9 @@ export async function calendrierDe(s, deps = {}) {
     if (!nom) return { calendrier: [], calendrierErreur: 'entité absente du calendrier', ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
     const r = echeances(CALENDRIER, deps.auj || aujourdhuiParis(), { perso: PERSO });
     // D109 (M3) : lien d'une échéance (bouton de l'Agenda), recopié tel qu'écrit dans config/calendrier.json › echeances[].lien
-    const lienDe = (/** @type {any} */ e) => { const c = ((CALENDRIER && CALENDRIER.echeances) || []).find((/** @type {any} */ x) => x && x.id === e.id); return c && c.lien && /^https:\/\/[^\s"<>]+$/.test(String(c.lien.url)) && c.lien.texte ? { lien: { texte: String(c.lien.texte), url: String(c.lien.url) } } : {}; };
-    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.quoi, etat: e.etat, confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}), ...(q ? { quiFait: q } : {}), ...lienDe(e) }; }), // D113 : source de la périodicité de TVA de la ligne
+    // D115 (F5) : une ligne développée (TVA, acomptes : « tva-x-t4-AAAA ») prend le lien de son échéance de départ (« tva-x-AAAA »)
+    const lienDe = (/** @type {any} */ e) => { const L = ((CALENDRIER && CALENDRIER.echeances) || []), id = String(e.id || ''); const c = L.find((/** @type {any} */ x) => x && x.id === id) || L.find((/** @type {any} */ x) => x && x.regle && /-\d{4}$/.test(String(x.id)) && id.startsWith(String(x.id).slice(0, -4)) && id.endsWith(String(x.id).slice(-5))); return c && c.lien && /^https:\/\/[^\s"<>]+$/.test(String(c.lien.url)) && c.lien.texte ? { lien: { texte: String(c.lien.texte), url: String(c.lien.url) } } : {}; };
+    return { calendrier: r.echeances.filter((e) => e.etat !== 'faite' && Array.isArray(e.qui) && e.qui.includes(nom)).map((e) => { const q = regle(e); return { date: e.date, quoi: e.titreEcran || e.quoi, etat: e.etat, ...(e.noteEcran ? { noteEcran: e.noteEcran } : {}), confirmee: !!e.confirmee, source: e.source || null, ...(e.aConfirmer ? { aConfirmer: e.aConfirmer } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}), ...(q ? { quiFait: q } : {}), ...lienDe(e) }; }), // D113 : source de la périodicité de TVA de la ligne
       ...(qf ? { quiFait: { libelles: qf.libelles || {}, taches: qf.taches || {} } } : {}) };
   } catch (e) { return { calendrier: [], calendrierErreur: /** @type {Error} */ (e).message }; }
 }
@@ -243,7 +244,8 @@ export async function photoSociete(s, an, deps = {}) {
       }
     } catch (e) { if (e && /** @type {any} */ (e).reconnect) out.photoErreur = 'OneDrive à reconnecter'; else out.photoErreur = /** @type {Error} */ (e).message; }
   }
-  out.tresorerie = TS.tresorerieSociete({ an, aujourdhui: auj, tenue, comptes, balancePrec: prec && Array.isArray(prec.balance) ? prec.balance : null, close });
+  const noms = Object.fromEntries((rcfg.comptes || []).filter((/** @type {any} */ c) => c && c.nom).map((/** @type {any} */ c) => [String(c.compte), String(c.nom)])); // D115 (F5) : nom de chaque compte en mots (config › releves.comptes[].nom)
+  out.tresorerie = TS.tresorerieSociete({ an, aujourdhui: auj, tenue, comptes, noms, balancePrec: prec && Array.isArray(prec.balance) ? prec.balance : null, close });
   out.resultat = TS.resultatSociete({ an, cfg, tenue, estimations, controle: out.tresorerie.controle }); // MOYEN 3 (relecture F1+F4) : même contrôle
   // Comparé à l'année d'avant (à l'année seulement) : résultat et charges lus, si l'année d'avant est dans la configuration
   const premiere = Number(((deps.gestion || (await import('./_config.js')).GESTION) || {}).premiereAnnee) || 0;

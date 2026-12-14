@@ -57,9 +57,9 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
   assert.match(h, /Relevés manquants sur 2 comptes/);
   assert.match(h, /1 échéance dépassée/);
   assert.match(h, /20\/12\/2026/);
-  assert.match(h, /Banque/); assert.match(h, /à 09:00/); assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
+  assert.match(h, /Banque/); assert.match(h, /à 9 h/); // D115 (A9) assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
   // D107 (K9) : la ligne rendez-vous a la même flèche › et le même lien vers l'Agenda que les autres échéances
-  assert.match(h, /<div class="row" data-onglet="3"><span class="ti"[^>]*>[\s\S]*?<div class="t">Banque<\/div><div class="s">[^<]*à 09:00<\/div><\/div><svg/);
+  assert.match(h, /<div class="row" data-onglet="3"><span class="ti"[^>]*>[\s\S]*?<div class="t">Banque<\/div><div class="s">[^<]*à 9 h<\/div><\/div><svg/);
 });
 
 test('année close : chiffres figés, rectification par V6 ; agenda non lu et registre en erreur = incomplet', () => {
@@ -157,7 +157,7 @@ test('calendrier (D58) : déclarations de l\'entité tirées du calendrier fisca
   assert.deepEqual((await calendrierDe('fci', { config, calendrier })).calendrier.map((x) => x.quoi), ['TVA']);
   require('../public/compta-agenda.js');
   const a = globalThis.ComptaVues.agenda({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
-  assert.match(a, /Toutes les échéances/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /date estimée, à confirmer/);
+  assert.match(a, /Toutes les échéances/); assert.match(a, /Liasse/); assert.match(a, /Source : CGI art\. 175/); assert.match(a, /· estimée/); // D115 (G6)
   const h = accueil({ id: 'lmnp' }, { ...d, _photo: { ...photoOk, calendrier: r.calendrier } }, ui);
   assert.match(h, /Tout voir/);
 });

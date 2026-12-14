@@ -44,11 +44,11 @@ test('année close : étapes « fait » avec la pièce du cabinet, sauf TVA (dé
   assert.equal(FCI.greffe.depotsLus[String(CLOSE)].certificat, null, 'prémisse : certificat de dépôt pas lu');
   // relecture F3 (FAIBLE 4) : dépôt seulement « indice » (fiche publique), jamais « dépôt lu »
   assert.equal(FCI.greffe.depotsLus[String(CLOSE)].etat, 'indice', 'prémisse : indice de dépôt');
-  assert.equal(g.etat, ETATS.aVerifier); assert.equal(g.detail, 'Dépôt probable, certificat à fournir.');
+  assert.equal(g.etat, ETATS.aVerifier); assert.equal(g.detail, 'Certificat de dépôt au greffe à fournir.'); // D115 (F5, B10) : plus de « probable »
   assert.match(g.source, /^indice : /); assert.doesNotMatch(g.source, /dépôt lu/);
   // relecture F3 (MOYEN 2) : comptes 445 en ordre mais aucune déclaration de TVA lue = « à vérifier » (contrôle non circulaire)
   const t = par(l, 'tva');
-  assert.equal(t.etat, ETATS.aVerifier); assert.match(t.detail, /déclarations de TVA pas lues/i);
+  assert.equal(t.etat, ETATS.aVerifier); assert.match(t.detail, new RegExp(`Déclarations de TVA ${CLOSE} à déposer`)); // D115 (F5)
   assert.match(t.source, /comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année/);
   assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI, rapprochementTVA: { etat: 'egal', ok: true, points: [] } }), 'tva').etat, ETATS.fait, 'déclarations chargées et égales');
   assert.equal(par(etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI, rapprochementTVA: { etat: 'ecart', ok: false, points: [] } }), 'tva').etat, ETATS.aVerifier);
@@ -97,11 +97,11 @@ const declOk = (x = {}) => ({
 });
 const papiersOk = { total: { manque: 0 }, banque: { aJustifier: [], comptesManquants: [] }, erreurs_lecture: [] };
 
-test('année en cours : étapes 1 à 5 « en cours » ou « à vérifier » selon les données, 6 à 8 « à faire »', () => {
+test('année en cours : étapes 1 à 5 « en cours » ou « à vérifier » selon les données, 6 à 8 « plus tard » (D115)', () => {
   const l = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk(), papiers: papiersOk });
   formeValide(l);
   for (const id of IDS.slice(0, 5)) assert.ok([ETATS.enCours, ETATS.aVerifier].includes(par(l, id).etat), `${id} : ${par(l, id).etat}`);
-  for (const id of IDS.slice(5)) assert.equal(par(l, id).etat, ETATS.aFaire, id);
+  for (const id of IDS.slice(5)) assert.equal(par(l, id).etat, ETATS.plusTard, id); // D115 (F5, B2) : pas encore ouvertes
   assert.equal(par(l, 'papiers').etat, ETATS.enCours);
   assert.equal(par(l, 'ecritures').etat, ETATS.enCours);
   // D111 : la reprise au 1er janvier des écritures de fin d'année d'avant est faite ; la fin d'année reste à faire
@@ -116,13 +116,16 @@ test('année en cours : données manquantes ou en panne = « à vérifier », ja
   const sans = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: null, declErreur: 'lecture trop longue', papiers: null, papiersErreur: 'OneDrive' });
   formeValide(sans);
   for (const id of IDS.slice(0, 5)) assert.equal(par(sans, id).etat, ETATS.aVerifier, id);
-  for (const id of IDS.slice(5)) assert.equal(par(sans, id).etat, ETATS.aFaire, id);
+  for (const id of IDS.slice(5)) assert.equal(par(sans, id).etat, ETATS.plusTard, id);
   assert.match(par(sans, 'ecritures').source, /lecture trop longue/);
   const manque = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk({ erreurs: ['ligne illisible'], coupure: { repris: [], nonRepris: [{ compte: '408100', reste: 100, raison: 'origine pas lue' }], anciens: [] } }),
     papiers: { total: { manque: 2 }, banque: { aJustifier: [{ date: 'x' }], comptesManquants: [{ compte: '512200', mois: [`${EN_COURS}-05`] }] }, erreurs_lecture: [] } });
   formeValide(manque);
-  assert.equal(par(manque, 'papiers').etat, ETATS.aVerifier); assert.match(par(manque, 'papiers').detail, /2 papiers manquants/);
-  assert.equal(par(manque, 'ecritures').etat, ETATS.aVerifier);
+  // D115 (F5, B2) : papiers manquants et erreurs d'écritures = « à faire » (la vraie chose à faire), même en cours d'année
+  assert.equal(par(manque, 'papiers').etat, ETATS.aFaire); assert.match(par(manque, 'papiers').detail, /2 papiers manquants/);
+  assert.equal(par(manque, 'ecritures').etat, ETATS.aFaire); assert.match(par(manque, 'ecritures').detail, /^1 erreur à corriger\.$/);
+  const deux = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk({ erreurs: ['x'], releves: { ...declOk().releves, aClasser: [{}] } }), papiers: papiersOk });
+  assert.equal(par(deux, 'ecritures').detail, '1 erreur à corriger, 1 opération à ranger.', 'D115 (I4) : les deux choses dites ensemble');
   assert.equal(par(manque, 'coupure').etat, ETATS.aVerifier); assert.match(par(manque, 'coupure').source, /408100/);
 });
 
@@ -168,7 +171,7 @@ test('année établie par le cabinet (liasse lue, décision signée pas lue) : r
 test('greffe de l’année ouverte : délai absent des réglages = « à vérifier » ; dépôt valant approbation dit', () => {
   const l = etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: FCI, decl: declOk(), papiers: papiersOk });
   const g = par(l, 'greffe');
-  assert.equal(g.etat, ETATS.aFaire); assert.match(g.source, /1 mois après l’approbation \(2 en ligne\)/); assert.match(g.source, /vaut approbation/);
+  assert.equal(g.etat, ETATS.plusTard); assert.match(g.source, /1 mois après l’approbation \(2 en ligne\)/); // D115 : année pas finie assert.match(g.source, /vaut approbation/);
   const sansDelai = copie(FCI); delete sansDelai.greffe.delaiDepot;
   const g2 = par(etapesBilanSociete({ an: EN_COURS, auj: AUJ, cfg: sansDelai, decl: declOk(), papiers: papiersOk }), 'greffe');
   assert.equal(g2.etat, ETATS.aVerifier); assert.match(g2.detail, /délai/i);

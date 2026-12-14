@@ -240,7 +240,7 @@ test('G1 : « doublon » ne fait apprendre aucune règle fournisseur et ne vaut 
 
 test('M8 : entrées d’argent à expliquer dites sous les 3 chiffres (l’Agenda y envoie) ; année close au lieu de « à vérifier »', () => {
   const h = texte(papiers({ id: 'lmnp' }, { ...LMNP }, ui));
-  assert.match(h, /2 entrées d’argent à expliquer dire d’où vient chaque virement Voir la liste/); // D106 (P5, A3) : mêmes mots que l'Accueil, bouton vers la liste
+  assert.match(h, /2 entrées d’argent à expliquer virements reçus dont l’origine n’est pas dite dire d’où vient chaque virement ›/); // D115 (F5, P2) : 4e tuile, même style d’action
   assert.doesNotMatch(h, /rien d’autre à faire ici/);
   const c = papiers({ id: 'lmnp' }, { annee: 2025, annee_close: 'tout fourni', total: { manque: 0 }, manquants: [], banque: null }, ui);
   // D102 (correction 9) : année close = une carte « remis au cabinet », ni tuiles, ni Scanner, ni Déposer
@@ -308,7 +308,7 @@ test('D109 (M8) : « Voir les N autres » en bouton ; montant du nom de fichier 
   assert.deepEqual(titres.slice(0, 5), ['Creacitiz facture travaux 9700 TTC', 'Creacitiz · Acompte 9 700 €', 'Abonnement box 150,21 € HT', 'Ticket 2031-02-03 lot 12', 'Appel 3 2031'], 'relecture D109 : titre fidèle au nom du fichier (un écart HT/TTC aide à répondre)');
   assert.match(db, /Bien A · Fourn · 9 700,00 €/); assert.match(db, /Bien A · Fourn · 150,21 €/, 'montant toujours dans la ligne du dessous');
   assert.match(db, /<details class="pap-autres"><summary><span class="pill pap-voir">Voir les 2 autres<\/span><\/summary>/);
-  assert.match(h, /class="pill pap-voir"[^>]*>Voir la liste</, 'même classe que « Voir la liste »');
+  assert.match(h, /class="pap-c" data-pap-voir="entrees"/, 'D115 (P2) : entrées d’argent en 4e tuile (plus de bouton « Voir la liste »)');
   const un = listeDe(papiers({ id: 'lmnp' }, { ...LMNP, doublons: liste.slice(0, 6) }, ui), 'doublons');
   assert.match(un, /<summary><span class="pill pap-voir">Voir l’autre<\/span><\/summary>/);
 });

@@ -58,15 +58,16 @@ test('C3 : une seule liste, plus de « Le plus urgent » ni « Ensuite »', () =
   assert.doesNotMatch(t, /Le plus urgent|Ensuite/);
   assert.match(t, /Toutes les échéances/);
 });
-test('C3 : retards en haut, puis par date limite, sans date à la fin', () => {
+test('C3 puis D115 (G12) : retards en haut, puis « À faire maintenant » (sans date), puis par date limite', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui), o = ordre(h);
-  assert.deepEqual(groupes(h), ['retard', '2026-12', '2027-01', 'sans-date']);
-  assert.deepEqual(o.slice(0, 3).map((x) => x[1]), ['2026-02-08', '2026-12-15', '2027-01-15']);
-  assert.ok(o.slice(3).every((x) => x[1] === ''), 'sans date après les dates');
+  assert.deepEqual(groupes(h), ['retard', 'sans-date', '2026-12', '2027-01']);
+  assert.deepEqual(o.slice(0, 1).map((x) => x[1]), ['2026-02-08']);
+  assert.ok(o.slice(1, 7).every((x) => x[1] === ''), 'sans date juste après les retards');
+  assert.deepEqual(o.slice(7).map((x) => x[1]), ['2026-12-15', '2027-01-15']);
   const dates = o.map((x) => x[1]).filter(Boolean);
   assert.deepEqual(dates, [...dates].sort(), 'tri par date limite');
   // sans date : relevés, papiers sans limite, lignes à justifier, entrées, relevés lus en partie, papiers à classer
-  assert.deepEqual(o.slice(3).map((x) => x[0]), ['releves', 'papiers', 'justifier', 'entrees', 'nonlus', 'classer']);
+  assert.deepEqual(o.slice(1, 7).map((x) => x[0]), ['releves', 'papiers', 'justifier', 'entrees', 'nonlus', 'classer']);
 });
 test('C3 : retard en rouge avec « en retard de N jours » (par rapport au dernier calcul) et la date', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui), t = texte(h);
@@ -82,7 +83,7 @@ test('C3 puis D107 (K8) : la date sur chaque ligne datée ; plus de pastille « 
   assert.match(t, /1 justificatif d’entrée d’argent à déposer 15\/01\/2027/);
   assert.equal((h.match(/class="ag2-dt[^"]*"/g) || []).length, ordre(h).filter((x) => x[1]).length, 'une date sur chaque ligne datée, aucune pastille sur les autres');
   assert.doesNotMatch(h, /ag2-dt-n|<span class="ag2-dt[^"]*">sans date</, 'D107 (K8)');
-  assert.match(t, /Sans date 6/);
+  assert.match(t, /À faire maintenant 6/); // D115 (G12)
 });
 test('C3 puis D103, D108 (L4), D109 (M2) : la 1re tâche a ses boutons ; « Comment faire » replié sur la carte ; un seul « Sources » en bas', () => {
   const h = agenda({ id: 'lmnp' }, LMNP, ui);
@@ -104,8 +105,8 @@ test('D109 (M2) : un seul « Sources » en bas, une ligne par tâche (titre cour
   const h = agenda({ id: 'lmnp' }, { ...LMNP, _photo: photo }, ui);
   const src = h.slice(h.indexOf('<details class="ag2-aide ag2-sources">'));
   const lignes = [...src.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => texte(m[1]).trim());
-  assert.deepEqual(lignes, ['Liasse : Source : CGI art. 175', 'Ajouter les relevés de 2 comptes : État du contrôle : contrôle impossible', 'Déposer 1 papier attendu : Justificatifs des dépenses · mars (18) · où : factures']);
-  const carte = (t) => h.split('class="ag2-it').find((c) => c.includes(t)) || '';
+  assert.deepEqual(lignes, ['Ajouter les relevés de 2 comptes : État du contrôle : contrôle impossible', 'Déposer 1 papier attendu : Justificatifs des dépenses · mars (18) · où : factures', 'Liasse : Source : CGI art. 175']); // D115 (G12) : ordre de la page
+  const carte = (t) => (h.split('<details class="ag2-aide ag2-sources"')[0].split('class="ag2-it').find((c) => c.includes(t)) || ''); // D115 : la dernière carte s'arrête avant « Sources »
   assert.doesNotMatch(carte('>Liasse<'), /<details/, 'échéance sans aide : aucun dépliant sur la carte');
   assert.doesNotMatch(carte('RDV comptable'), /<details/);
   // la règle « qui le fait » reste dans les sources (mêmes textes qu'avant, D63)
@@ -152,8 +153,9 @@ test('calendrier et rendez-vous dans la même liste, triés par date ; source re
   const h = agenda({ id: 'lmnp' }, { ...LMNP, _photo: photo }, ui), t = texte(h);
   const o = ordre(h).map((x) => x[1]).filter(Boolean);
   assert.deepEqual(o, ['2026-02-08', '2026-12-15', '2027-01-15', '2099-02-01', '2099-05-04']);
-  assert.match(t, /RDV comptable 01\/02\/2099 rendez-vous à 10:00/);
-  assert.match(t, /Liasse 04\/05\/2099 date estimée, à confirmer/);
+  assert.match(t, /RDV comptable 01\/02\/2099 rendez-vous à 10 h/); // D115 (A9)
+  assert.match(t, /Liasse 04\/05\/2099 · estimée/); // D115 (G6) : « estimée » sur la date, la phrase une fois en haut
+  assert.match(t, /Dates marquées « estimée » : d’après le calendrier fiscal, à confirmer\./);
   assert.match(h, /<details class="ag2-aide ag2-sources"><summary>Sources<\/summary><ul>[\s\S]*<li>Liasse : Source : CGI art\. 175<\/li>/); // D106 (B10), D109 (M2)
   assert.doesNotMatch(h, /Voir les relevés/, 'D108 (L5) : rendez-vous sans lien avec les banques = aucun bouton');
 });

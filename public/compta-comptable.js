@@ -9,7 +9,7 @@
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
-  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv' };
+  const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard' }; // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
 
   /** Corps du parcours (pur, testé) : b = réponse de /api/compta-etat?vue=comptable (ou null pendant la lecture).
@@ -431,23 +431,34 @@
     if (b.erreur || b._echec && !b.etapes) return `<p class="err">Parcours indisponible : ${e(b.erreur || b._echec)}</p>` + docs;
     if (!Array.isArray(b.etapes)) return docs;
     let h = '';
-    if (b.definitif) h += `<div class="card pad"><span class="tagg">Année ${e(b.an || '')} close</span><div class="s" style="margin-top:6px">Comptes arrêtés par le cabinet et décision signée. Toute correction se fait avec le cabinet.</div></div>`;
+    // D115 (F5, B10, B11) : « close » dit une fois (en-tête de la page) ; ici une ligne grise, et les points encore à vérifier comptés
+    const nAV = b.etapes.filter((x) => x.etat !== 'fait').length, dS = b.resume && b.resume.date ? ` le ${e(String(b.resume.date).slice(0, 10).split('-').reverse().join('/'))}` : '';
+    if (b.definitif) h += `<p class="s" style="margin:0 4px 10px">Comptes arrêtés par le cabinet, décision signée${dS}. Toute correction se fait avec le cabinet.${nAV ? ` <b>${nAV} point${nAV > 1 ? 's' : ''} à vérifier</b> dans le parcours.` : ''}</p>`;
     else if (b.etabli) h += `<div class="card pad"><span class="tagv">Année ${e(b.an || '')} : comptes établis par le cabinet</span><div class="s" style="margin-top:6px">Liasse du cabinet lue ; décision signée pas encore lue.</div></div>`;
     if (b.resume) h += resumeSociete(ui, b.resume);
     h += ui.H(`Parcours du bilan ${e(b.an || '')}`, `${b.etapes.length} étapes`) + '<div class="card">' + b.etapes.map((x, i) => {
-      const bt = boutonSociete(x, ui, id);
+      const bt = boutonSociete(x, ui, id, b.an);
       return `<div class="bc-et"><div class="bc-l"><span class="bc-n">${i + 1}</span><b>${e(x.titre)}</b><span class="${TAG[x.etat] || 'tagv'}">${e(etatAffiche(x.etat))}</span></div>`
         + `<div class="s">${e(x.detail)}</div>${bt ? `<div class="bc-act">${bt}</div>` : ''}</div>`;
     }).join('')
-      + `<details class="bc-plus bc-pad"><summary>Sources</summary>${b.etapes.map((x, i) => `<div class="bc-src">${i + 1}. ${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details></div>`;
-    return h + docs;
+      + '</div>';
+    // D115 (F5, B14) : un seul dépliant « Sources », en bas de page (parcours, résumé, documents)
+    const src = [...(b.resume ? sourcesResume(b.resume) : []), ...b.etapes.map((x, i) => `${i + 1}. ${x.titre} : ${x.source}`), ...docsSources(b)];
+    return h + docs + `<details class="bc-plus bc-pad" style="margin-top:10px"><summary>Sources</summary>${src.map((x) => `<div class="bc-src">${e(x)}</div>`).join('')}</details>`;
   }
   /** Bouton d'une étape de société : pages existantes de la société (societe.html), onglet Papiers. */
-  function boutonSociete(x, ui, id) {
+  function boutonSociete(x, ui, id, an) {
     const b = (attrs, t) => `<button type="button" class="pill bc-bt" ${attrs}>${ui.esc(t)}</button>`, s = encodeURIComponent(id);
     if (x.id === 'papiers') return b('data-onglet="2"', 'Aller aux papiers');
-    if (x.id === 'ecritures' || x.id === 'coupure') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures');
-    if (x.id === 'liasse') return b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=declaration"`, 'Voir la liasse') + (x.etat === 'fait' ? '' : ' ' + b(`data-lien="/societe.html?s=${ui.esc(s)}"`, 'Ouvrir la feuille de contrôle'));
+    // D115 (F5, B3, B4) : un bouton par étape ; grisé tant que l'étape n'est pas ouverte (« plus tard ») ; aucun si elle est faite (sauf la liasse)
+    const tard = x.etat === 'plus tard', off = (t) => `<button type="button" class="pill bc-bt" disabled>${ui.esc(t)}</button>`;
+    if (x.id === 'ecritures') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures');
+    if (x.id === 'coupure') return x.etat === 'fait' ? '' : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=encours"`, 'Voir les écritures de fin d’année');
+    if (x.id === 'tva') return x.etat === 'fait' ? '' : b('data-action="deposer"', 'Déposer les déclarations de TVA');
+    if (x.id === 'is') return x.etat === 'fait' || !an ? '' : b(`data-an="${ui.esc(Number(an) - 1)}"`, `Voir le bilan ${Number(an) - 1}`);
+    if (x.id === 'liasse') return tard ? off('Voir la liasse') + ' ' + off('Ouvrir la feuille de contrôle') : b(`data-lien="/societe.html?s=${ui.esc(s)}&amp;o=declaration"`, 'Voir la liasse') + (x.etat === 'fait' ? '' : ' ' + b(`data-lien="/societe.html?s=${ui.esc(s)}"`, 'Ouvrir la feuille de contrôle'));
+    if (x.id === 'greffe' && x.etat === 'à vérifier') return b('data-action="deposer"', 'Déposer le certificat');
+    if (x.id === 'approbation' || x.id === 'greffe') return x.etat === 'fait' ? '' : b('data-onglet="3"', 'Voir dans l’Agenda');
     return '';
   }
   /** Résumé d'une année close de société : résultat de la décision signée, lignes lues dans la liasse du cabinet (rien d'autre). */
@@ -455,24 +466,25 @@
     const sg = (c) => (typeof c === 'number' && isFinite(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '<span class="bc-av">à vérifier</span>');
     const ln = (lib, val, cls) => `<div class="mt${cls ? ' ' + cls : ''}"><div class="s">${lib}</div><div class="amt">${val}</div></div>`;
     const L = R.liasse;
-    let h = ui.H(`Résumé du bilan ${ui.esc(R.an)}`, 'décision signée et liasse du cabinet') + '<div class="card pad bc-resume">'
+    let h = ui.H(`Résumé du bilan ${ui.esc(R.an)}`, '') + '<div class="card pad bc-resume">'
       + ln(`<b>${R.resultat < 0 ? 'Perte' : 'Bénéfice'} de l’année (résultat comptable)</b>`, `<b>${sg(R.resultat)}</b>`, 'bc-tot');
     if (L) h += '<div class="s" style="font-weight:600;margin:12px 0 2px">Lu dans la liasse du cabinet</div>'
       + L.lignes.map((x) => ln(ui.esc(x.libelle), x.id === 'resultatFiscal' ? `<b>${sg(x.montant)}</b>` : x.id === 'deficitsAvant' || x.id === 'capitauxPropres' || x.id === 'impot' ? ui.eur(x.montant / 100) : sg(x.montant))).join('');
-    const src = [`Résultat : ${R.source}`, R.controleGrandLivre === true ? 'Égal au centime au résultat du grand livre du cabinet.' : R.controleGrandLivre === false ? 'Différent du grand livre du cabinet : à vérifier.' : '', L ? `Liasse : ${L.source}` : ''].filter(Boolean);
-    return h + `<details class="bc-plus" style="margin-top:8px"><summary>Sources</summary>${src.map((x) => `<div class="bc-src">${ui.esc(x)}</div>`).join('')}</details></div>`;
+    return h + '</div>';
   }
+  /** D115 (F5, B14) : sources du résumé, reprises dans le seul « Sources » du bas de page. */
+  const sourcesResume = (R) => [`Résultat : ${R.source}`, R.controleGrandLivre === true ? 'Égal au centime au résultat du grand livre du cabinet.' : R.controleGrandLivre === false ? 'Différent du grand livre du cabinet : à vérifier.' : '', R.liasse ? `Liasse : ${R.liasse.source}` : ''].filter(Boolean);
+  const docsSources = (b) => ((b && b.documents && Array.isArray(b.documents.cabinet)) ? b.documents.cabinet : []).map((x) => `${x.titre} : ${x.source}`);
   /** Documents d'une société : pièces du cabinet de l'année close (lien OneDrive s'il est lu), puis les pages existantes repliées. */
   function documentsSociete(b, ui, an, id) {
     const e = ui.esc, C = ui.COUL;
     const cab = (b && b.documents && Array.isArray(b.documents.cabinet)) ? b.documents.cabinet : [];
-    const ligne = (titre, sous, act) => `<div class="row bc-doc"><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${e(titre)}</div><div class="s">${e(sous || '')}</div></div>${act ? `<span class="bc-acts">${act}</span>` : ''}</div>`;
+    const ligne = (titre, sous, act, bulle) => `<div class="row bc-doc"${bulle ? ` title="${e(bulle)}"` : ''}><span class="ti" style="background:${C.bleu[0]};color:${C.bleu[1]}">${ui.ic('doc')}</span><div><div class="t">${e(titre)}</div><div class="s">${e(sous || '')}</div></div>${act ? `<span class="bc-acts">${act}</span>` : ''}</div>`;
     const pages = liens({ id }, an).map(([t, s, l]) => ligne(t, s, `<button type="button" class="bc-nt" data-lien="${e(l)}">Ouvrir</button>`)).join('');
-    return ui.H('Documents de l’année', '') + '<div class="card">'
-      + cab.map((x) => ligne(x.titre, x.sous, x.lien ? `<a class="bc-nt" href="${e(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '')).join('')
-      + (cab.length ? '' : '<div class="mt"><div class="s">Pièces du cabinet : après la clôture de l’année.</div></div>')
-      + `<details class="bc-plus bc-pad bc-fichiers"><summary>Fichiers pour le cabinet</summary>${pages}</details>`
-      + (cab.length ? `<details class="bc-plus bc-pad"><summary>Sources</summary>${cab.map((x) => `<div class="bc-src">${e(x.titre)} : ${e(x.source)}</div>`).join('')}</details>` : '') + '</div>';
+    // D115 (F5, B7, B12, B13) : pas de carte vide (une ligne grise) ; nom du fichier en infobulle ; « Ouvrir » ou « Chercher » sur chaque pièce
+    return ui.H('Documents de l’année', cab.length ? '' : 'pièces du cabinet après la clôture') + '<div class="card">'
+      + cab.map((x) => ligne(x.titre, 'du cabinet', x.lien ? `<a class="bc-nt" href="${e(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '<button type="button" class="bc-nt" data-action="pieces">Chercher</button>', String(x.sous || '').replace(/ · du cabinet$/, ''))).join('')
+      + `<details class="bc-plus bc-pad bc-fichiers"><summary>Fichiers pour le cabinet</summary>${pages}</details></div>`;
   }
 
   racine.ComptaVues.comptable = function (ent, d, ui) {
@@ -498,6 +510,8 @@
     const bil = ent.id === 'lmnp' || soc ? (d._bilan || etats[`${ent.id}|${an}`] || null) : null;
     if (soc) {
       const cle = `${ent.id}|${an}`;
+      // D115 (F5, B1) : année en cours : le chiffre clé en tête (même carte et même source que l'Accueil, rien recalculé)
+      if (!p.close && p.resultat && racine.ComptaVues.resultatSociete) h += racine.ComptaVues.resultatSociete(ui, p, an);
       if (!d._bilan) charger(cle, ent.id, an, ui, (b, u, a) => parcoursSociete(b, u, a, ent));
       h += `<div data-bilan="${ui.esc(cle)}">${parcoursSociete(bil, ui, an, ent)}</div>`;
     }

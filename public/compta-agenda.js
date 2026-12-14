@@ -156,14 +156,15 @@
     }
     // D58 : déclarations et paiements de l'année (calendrier fiscal de l'appli, sources citées), lus avec l'état des lieux.
     const p = d._photo || {};
-    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.aConfirmer ? ui.esc(c.aConfirmer) : c.confirmee ? '' : 'date estimée, à confirmer', source: [c.source, c.sourcePeriodicite ? `périodicité de TVA lue : ${c.sourcePeriodicite}` : ''].filter(Boolean).map(ui.esc).join(' ; '), /* D113 : la CA3 de N-1 cite le régime de N-1 */ regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null });
+    for (const c of tab(p.calendrier)) if (c && c.date) L.push({ cle: 'calendrier', ic: 'cal', cal: true, date: String(c.date), t: ui.esc(c.quoi || 'échéance'), note: c.noteEcran ? ui.esc(c.noteEcran) : c.aConfirmer ? 'à confirmer' : '', estimee: !c.confirmee, /* D115 (F5) : note courte ; la raison complète va dans « Sources » */ source: [c.aConfirmer, c.source, c.sourcePeriodicite ? `périodicité de TVA lue : ${c.sourcePeriodicite}` : ''].filter(Boolean).map(ui.esc).join(' ; '), /* D113 : la CA3 de N-1 cite le régime de N-1 */ regles: QF ? [c.quiFait || null] : [], qui: QF ? quiTexte(ui, QF, c.quiFait || null) : '', lien: c.lien || null });
     return L.sort((a, b) => a.date.localeCompare(b.date));
   }
   // Ancienne forme, reprise par l'état des lieux de l'accueil (D53) : { date, t, cal, note, source, qui }.
-  const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, note: x.note || '', source: x.source || '', qui: x.qui }));
+  const echeances = (d, ui) => datees(d || {}, ui).map((x) => ({ date: x.date, t: x.t, cal: !!x.cal, note: [x.note, x.estimee ? 'date estimée' : ''].filter(Boolean).join(' · '), source: x.source || '', qui: x.qui, lien: x.lien || null }));
 
   // D106 (G2) : boutons par type d'élément : à déposer = « Déposer » + « Voir dans Papiers » ; à traiter dans Papiers = « Voir dans
   // Papiers » ; échéance que l'appli prépare (règle « qui le fait » lue) = « Voir ce qui est prêt » (onglet Bilan comptable).
+  const BANQUE = /(?<![\p{L}])(banques?|bancaires?|banquiers?|relev[ée]s?)(?![\p{L}])/iu;
   const DEPOSER = { papier: 1, pieces: 1, releves: 1, papiers: 1, justifier: 1 };
   const DANS_PAPIERS = { entrees: 1, nonlus: 1, verifier: 1, classer: 1 };
   function boutons(x, ui, QF) {
@@ -171,7 +172,7 @@
     if (DEPOSER[x.cle]) return `<span class="pill dark" data-action="deposer">${ui.ic('up', 14)}Déposer</span>${voir}`;
     if (DANS_PAPIERS[x.cle]) return voir;
     // D108 (L5) : rendez-vous dont le titre parle de banque ou de relevés = « Voir les relevés » (onglet Papiers) ; les autres : aucun bouton
-    if (x.rdv) return /(?<![\p{L}])(banques?|bancaires?|banquiers?|relev[ée]s?)(?![\p{L}])/iu.test(String(x.titreBrut || '')) ? '<span class="pill" data-onglet="2">Voir les relevés</span>' : '';
+    if (x.rdv) return BANQUE.test(String(x.titreBrut || '')) ? '<span class="pill" data-onglet="2">Voir les relevés</span>' : '';
     // D109 (M3) : lien d'une échéance lu dans config/calendrier.json (echeances[].lien : texte du bouton et adresse https), bouton secondaire
     const L = x.lien && /^https:\/\/[^\s"<>]+$/.test(String(x.lien.url || '')) && x.lien.texte ? `<a class="pill ag2-lien" href="${ui.esc(x.lien.url)}" target="_blank" rel="noopener">${ui.esc(x.lien.texte)}</a>` : '';
     if (x.cle === 'calendrier' && QF && tab(x.regles).some((r) => r && ((r.faitPar === 'appli') || (r.prepare && r.prepare.faitPar === 'appli')))) return '<span class="pill" data-onglet="4">Voir ce qui est prêt</span>' + L;
@@ -213,14 +214,15 @@
     const auj = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 10);
     const L = datees(d, ui).map((x) => ({ ...x, ref: calcul && !x.cal ? calcul : auj }));
     for (const r of tab(p.rdv)) if (r && r.debut && String(r.debut).slice(0, 10) >= auj) {
-      const heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : '';
+      const hm = String(r.debut).slice(11, 16), heure = !r.journee && String(r.debut).length > 10 ? ' à ' + ui.esc(hm.endsWith(':00') ? hm.slice(0, 2).replace(/^0/, '') + ' h' : hm.replace(':', ' h ')) : ''; // D115 (F5) : « à 15 h »
       L.push({ cle: 'rdv', ic: 'cal', rdv: true, date: String(r.debut).slice(0, 10), ref: auj, t: ui.esc(r.titre || 'Rendez-vous'), titreBrut: String(r.titre || ''), sous: 'rendez-vous' + heure, regles: [] });
     }
     // Relecture D109 : le retard reste mesuré au dernier calcul (un papier dû depuis a pu être déposé : rien déduit d'un état ancien)
     for (const x of L) { x.date = x.date.slice(0, 10); x.retard = /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date < x.ref ? jour(x.ref) - jour(x.date) : 0; }
     L.sort((a, b) => (b.retard > 0) - (a.retard > 0) || a.date.localeCompare(b.date));
     const S = taches(d, ui).map((x) => ({ ...x, t: x.titre, date: '' }));
-    const tout = [...L, ...S];
+    // D115 (F5) : les tâches sans date (les vraies actions du moment) viennent juste après les retards, sous « À faire maintenant »
+    const tout = [...L.filter((x) => x.retard), ...S, ...L.filter((x) => !x.retard)];
     if (!tout.length) {
       const etatB = d.banque && d.banque.etat ? ui.esc(d.banque.etat) : '';
       let h = `<div class="card"><div class="ext"><span class="tago">À vérifier</span></div><div style="padding:0 16px 14px"><div class="t">Aucune tâche trouvée dans l’état reçu</div><div class="s">${etatB ? `Contrôle des relevés : ${etatB}` : 'Aucun relevé manquant, papier attendu ni ligne à justifier n’est listé.'}</div></div></div>`;
@@ -231,11 +233,13 @@
     const courtTitre = (t) => String(t || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const ligne = (x) => {
       const proche = !x.retard && x.date && jour(x.date) - jour(x.ref) <= 7;
+      const ecart = x.date && !x.retard ? jour(x.date) - jour(x.ref) : null, bientot = ecart === 0 ? 'aujourd’hui' : ecart === 1 ? 'demain' : ''; // D115 (F5) : urgence dite en mots
       const dt = x.retard ? `<span class="ag2-dt ag2-dt-r">en retard de ${pl(x.retard, 'jour', 'jours')} · ${ui.esc(ui.dateFr(x.date))}</span>`
-        : x.date ? `<span class="ag2-dt ${proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${ui.esc(ui.dateFr(x.date))}</span>` : ''; // D107 (K8) : plus de pastille « sans date » (le titre du groupe suffit)
+        : x.date ? `<span class="ag2-dt ${bientot ? 'ag2-dt-r' : proche ? 'ag2-dt-a' : 'ag2-dt-l'}">${bientot ? bientot + ' · ' : ''}${ui.esc(ui.dateFr(x.date))}${x.estimee ? ' · estimée' : ''}</span>` : ''; // D107 (K8) : plus de pastille « sans date » (le titre du groupe suffit)
       const sous = [x.sous, x.note].filter(Boolean).join(' · ');
       // D109 (M1) : étiquette rouge « en retard » sur chaque tâche en retard (en tête de liste)
-      const qui = (x.retard ? '<span class="ag2-qui ag2-late">en retard</span>' : '') + (x.rdv ? '' : pastilles(ui, QF, x.regles.length ? x.regles : [null]));
+      // D115 (F5) : un rendez-vous a aussi son étiquette : « toi + l'appli » s'il porte sur les banques ou les relevés (l'appli prépare), sinon « toi »
+      const qui = (x.retard ? '<span class="ag2-qui ag2-late">en retard</span>' : '') + (x.rdv ? (QF ? `<span class="ag2-qui q-${BANQUE.test(String(x.titreBrut || '')) ? 'avecToi' : 'toi'}" data-qui>${ui.esc(libQui(QF, BANQUE.test(String(x.titreBrut || '')) ? 'avecToi' : 'toi'))}</span>` : '') : pastilles(ui, QF, x.regles.length ? x.regles : [null]));
       const lis = (a) => '<ul>' + a.map((e) => `<li>${e}</li>`).join('') + '</ul>';
       // D106 (G2) : mêmes boutons sur tous les éléments d'un même type (plus seulement le 1er) ; « Comment faire » replié
       const acts = boutons(x, ui, QF);
@@ -256,10 +260,11 @@
       if (!g || g.k !== k) G.push(g = { k, l: [] });
       g.l.push(ligne(x));
     });
-    const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'Sans date' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
+    const titre = (k) => (k === 'retard' ? 'En retard' : k === 'sans-date' ? 'À faire maintenant' : /^\d{4}-\d{2}$/.test(k) && MOIS_LONG[Number(k.slice(5)) - 1] ? MOIS_LONG[Number(k.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + k.slice(0, 4) : ui.esc(k));
     const nR = L.filter((x) => x.retard).length, nV = L.length - nR;
     let h = ui.H('Toutes les échéances', 'par date limite')
-      + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (S.length ? `<span><b>${S.length}</b> sans date</span>` : '') + '</div>';
+      + '<div class="ag2-som">' + (nR ? `<span class="r"><b>${nR}</b> en retard</span>` : '') + (nV ? `<span><b>${nV}</b> à venir</span>` : '') + (S.length ? `<span><b>${S.length}</b> à faire maintenant</span>` : '') + '</div>'
+      + (L.some((x) => x.estimee) ? '<p class="s" style="margin:0 4px 4px">Dates marquées « estimée » : d’après le calendrier fiscal, à confirmer.</p>' : '');
     h += G.map((g) => `<section class="ag2-g" data-groupe="${ui.esc(g.k)}"><div class="ag2-gh${g.k === 'retard' ? ' r' : ''}"><span>${titre(g.k)}</span><em>${g.l.length}</em></div><div class="card">${g.l.join('')}</div></section>`).join('');
     if (sources.length) h += `<details class="ag2-aide ag2-sources"><summary>Sources</summary><ul>${sources.map((e) => `<li>${e}</li>`).join('')}</ul></details>`;
     if (p.calendrierErreur) h += `<p class="copie">Calendrier des déclarations non lu : ${ui.esc(p.calendrierErreur)}</p>`;

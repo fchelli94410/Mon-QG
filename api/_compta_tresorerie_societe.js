@@ -39,10 +39,10 @@ export function anneesClosesSociete(cfg) {
 
 /**
  * Trésorerie nette d'une société pour l'année an, jusqu'à la fin du dernier mois clos.
- * @param {{ an: number, aujourdhui: string, tenue: any, comptes: string[], balancePrec: any[] | null, plan?: any, close?: boolean }} p
+ * @param {{ an: number, aujourdhui: string, tenue: any, comptes: string[], noms?: Record<string, string>, balancePrec: any[] | null, plan?: any, close?: boolean }} p
  * tenue = sortie de comptaTenue (null = relevés non lus) ; comptes = comptes bancaires de la configuration (releves.comptes).
  */
-export function tresorerieSociete({ an, aujourdhui, tenue, comptes, balancePrec, plan = PLAN_SOCIETE, close = false }) {
+export function tresorerieSociete({ an, aujourdhui, tenue, comptes, noms = {}, balancePrec, plan = PLAN_SOCIETE, close = false }) {
   const M = dernierMoisClos(an, aujourdhui);
   const TR = plan.tresorerie || {};
   const banques = new Set(comptes || []);
@@ -94,7 +94,7 @@ export function tresorerieSociete({ an, aujourdhui, tenue, comptes, balancePrec,
     const L = P.filter((l) => l.banque === c);
     const e = somme(L.filter((l) => l.montant > 0)), s = -somme(L.filter((l) => l.montant < 0));
     const complet = M > 0 && couvre(c, M);
-    return { compte: c, nom: libBalance(c), lu: !!x, entrees: x ? e : null, sorties: x ? s : null, reste: x ? e - s : null, internes: x ? somme(PI.filter((l) => l.banque === c)) : null, placements: x ? somme(PP.filter((l) => l.banque === c)) : null,
+    return { compte: c, nom: libBalance(c), ...(noms[c] ? { titre: noms[c] } : {}), lu: !!x, entrees: x ? e : null, sorties: x ? s : null, reste: x ? e - s : null, internes: x ? somme(PI.filter((l) => l.banque === c)) : null, placements: x ? somme(PP.filter((l) => l.banque === c)) : null,
       solde: x ? cts(x.solde) : null, depart: depart(c), jusquau: x ? x.jusquau : null, releves: x ? x.nombre : 0, complet };
   });
   // Ce qui manque : un compte lu moins loin que le dernier mois clos (mois listés), ou pas lu du tout
@@ -191,16 +191,17 @@ export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan 
   // MOYEN 3 (relecture F1+F4) : « provisoire » (année pas finie) ; « à vérifier » dès qu'une raison existe, dite en une puce courte.
   // Les estimations EST seules (non comptées, à passer à la clôture) laissent « provisoire ».
   const nc = tenue.releves && Array.isArray(tenue.releves.aClasser) ? tenue.releves.aClasser.length : 0;
+  // D115 (F5) : raisons en mots simples (une puce courte chacune, sans numéro de compte ni « (s) ») ; le détail reste dans aVerifier
   const raisons = [
-    ...(exclues.length ? [exclues.some((o) => /^767/.test(String(o.credit))) ? 'plus-value sur titres supposée, non comptée' : 'écriture supposée, non comptée'] : []),
-    ...(nc ? [`${nc} opération(s) à classer (471000)`] : []),
-    ...(Array.isArray(tenue.erreurs) && tenue.erreurs.length ? ['erreur dans la tenue des comptes'] : []),
-    ...(controle && controle.egal === false ? ['écart entre les relevés et leurs soldes'] : []),
-    ...(!controle ? ['contrôle des relevés impossible (solde de départ absent)'] : []),
+    ...(exclues.length ? [exclues.some((o) => /^767/.test(String(o.credit))) ? 'Plus-value sur les titres : pas encore comptée' : 'Écriture à confirmer : pas encore comptée'] : []),
+    ...(nc ? [`${nc} opération${nc > 1 ? 's' : ''} à ranger`] : []),
+    ...(Array.isArray(tenue.erreurs) && tenue.erreurs.length ? ['Erreur dans la tenue des comptes'] : []),
+    ...(controle && controle.egal === false ? ['Écart entre les relevés et leurs soldes'] : []),
+    ...(!controle ? ['Contrôle des relevés impossible : solde de départ absent'] : []),
     // relecture 881368eb M1 : comptes pas lus ou virements lus d'un seul côté = résultat incomplet
-    ...((tenue.points || []).some((/** @type {any} */ x) => x && x.titre === 'Comptes pas encore lus') ? ['compte(s) bancaire(s) pas tous lus'] : []),
-    ...((tenue.points || []).some((/** @type {any} */ x) => x && /^Virements internes non soldés/.test(String(x.titre))) ? ['virements entre comptes lus d’un seul côté (580000)'] : []),
-    ...(nonRepris.length ? [`écritures de fin ${an - 1} pas toutes reprises`] : [])];
+    ...((tenue.points || []).some((/** @type {any} */ x) => x && x.titre === 'Comptes pas encore lus') ? ['Relevés bancaires pas tous lus'] : []),
+    ...((tenue.points || []).some((/** @type {any} */ x) => x && /^Virements internes non soldés/.test(String(x.titre))) ? ['Virements entre comptes vus d’un seul côté'] : []),
+    ...(nonRepris.length ? [`Écritures de fin ${an - 1} pas toutes reprises`] : [])];
   const statut = raisons.length ? 'à vérifier' : 'provisoire';
   return { an, lu: false, provisoire: true, statut, raisons, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier };
 }

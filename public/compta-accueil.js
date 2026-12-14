@@ -44,7 +44,7 @@
       else {
         h += V.duoSociete(ui, p, an);
         const nc = p.tresorerie && Array.isArray(p.tresorerie.comptes) ? p.tresorerie.comptes.length : 0;
-        if (nc) h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'bank', 'Voir le détail par compte bancaire', `${nc} compte${nc > 1 ? 's' : ''} · onglet Résultats`, ' data-onglet="1"')}</div>`;
+        if (nc) h += `<div class="card">${ui.row(C.vert[0], C.vert[1], 'bank', 'Voir le détail par compte bancaire', `${nc} compte${nc > 1 ? 's' : ''} bancaire${nc > 1 ? 's' : ''}`, /* D115 (F5, A7) */ ' data-onglet="1"')}</div>`;
         if (p.photoErreur) h += ui.aCompleter([{ texte: 'Relancer la lecture des relevés', detail: String(p.photoErreur) }]);
         if (p.copie && !p.figee && p._echec) h += `<p class="copie">Chiffres et rendez-vous de la lecture du ${ui.esc(ui.dateFr(p.copie))} · mise à jour impossible</p>`;
       }
@@ -124,8 +124,10 @@
     const retard = E.filter((x) => x.date.slice(0, 10) < auj);
     const items = [];
     if (retard.length) items.push({ cle: '0', html: ui.row(C.rouge[0], C.rouge[1], 'cal', `${pl(retard.length, 'échéance dépassée', 'échéances dépassées')}`, `la plus ancienne : ${ui.esc(ui.dateFr(retard[0].date))}`, ' data-onglet="3"') });
-    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) items.push({ cle: '1' + x.date.slice(0, 10), html: ui.row(x.cal ? C.ambre[0] : C.bleu[0], x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.note ? ' · ' + x.note : ''}`, ' data-onglet="3"') });
-    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(String(r.debut).slice(11, 16)) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
+    // D115 (F5, A8) : échéance d'aujourd'hui ou de demain en rouge, dite en mots
+    const demain = new Date(Date.parse(auj + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+    for (const x of E.filter((y) => y.date.slice(0, 10) >= auj)) { const j = x.date.slice(0, 10), urg = j === auj ? 'aujourd’hui · ' : j === demain ? 'demain · ' : ''; items.push({ cle: '1' + j, html: ui.row(urg ? C.rouge[0] : x.cal ? C.ambre[0] : C.bleu[0], urg ? C.rouge[1] : x.cal ? C.ambre[1] : C.bleu[1], 'cal', x.t, `${urg}${x.cal ? 'à faire avant le' : 'date limite :'} ${ui.esc(ui.dateFr(x.date))}${x.note ? ' · ' + x.note : ''}`, ' data-onglet="3"') }); }
+    for (const r of rdv) items.push({ cle: '1' + String(r.debut).slice(0, 16), html: ui.row(C.violet[0], C.violet[1], 'cal', ui.esc(r.titre || 'Rendez-vous'), `${ui.esc(ui.dateFr(r.debut))}${r.journee ? ' · toute la journée' : String(r.debut).length > 10 ? ' à ' + ui.esc(heureFr(String(r.debut).slice(11, 16))) : ''}${r.lieu ? ' · ' + ui.esc(r.lieu) : ''}`, ' data-onglet="3"') }); // D107 (K9) : même flèche › et même lien vers l'Agenda que les autres lignes
     items.sort((x, y) => x.cle.localeCompare(y.cle));
     const ech = items.slice(0, 3).map((x) => x.html);
     ech.push(ui.row(C.gris[0], C.gris[1], 'cal', 'Tout voir', items.length > 3 ? `${pl(items.length - 3, 'autre échéance', 'autres échéances')} dans l’agenda complet` : 'agenda complet de l’année', ' data-onglet="3"'));
@@ -137,6 +139,9 @@
     h += ui.H('Prochaines échéances', '3 prochaines') + `<div class="card">${ech.join('') || '<div class="pad"><div class="s">Aucune date limite lue.</div></div>'}</div>`;
     return h + (p.close ? '' : ui.pills());
   }
+
+  /** D115 (F5, A9) : « 15:00 » → « 15 h », « 09:30 » → « 9 h 30 ». */
+  function heureFr(hm) { const [h, m] = String(hm).split(':'); return `${Number(h)} h${m && m !== '00' ? ' ' + m : ''}`; }
 
   /** Détail par appartement (D55, déplacé de l'accueil vers l'onglet Bilan) : registre de la location meublée, centimes. */
   function cartesBiens(p, ui) {

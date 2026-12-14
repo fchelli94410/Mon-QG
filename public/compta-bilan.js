@@ -189,6 +189,8 @@
   // D111 (lot F4) : « provisoire » (année pas finie) une fois la coupure de l'année d'avant reprise ; « provisoire, à vérifier » sinon
   const PROV_TAG = (/** @type {string} */ t) => `<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">${t}</span>`;
   const sgSoc = (ui, c) => (nombre(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '— (à vérifier)');
+  /** D115 (F5) : « de janvier à fin octobre 2026 » si la date est un dernier jour de mois (même forme que la trésorerie), sinon « de janvier au 15/10/2026 ». */
+  const periodeJusqua = (ui, iso) => { const [y, m, j] = String(iso).split('-').map(Number), fin = new Date(Date.UTC(y, m, 0)).getUTCDate(); return j === fin && MOIS_LONG[m - 1] ? `de janvier à fin ${MOIS_LONG[m - 1]} ${y}` : `de janvier au ${ui.esc(ui.dateFr(iso))}`; };
   /** Résultat comptable d'une société : année close = lu (décision signée, contrôlé au grand livre) ; sinon provisoire, à vérifier. */
   function comptableSociete(ui, p, an) {
     const R = p.resultat || null, AV = R ? liste(R.aVerifier) : [];
@@ -201,10 +203,13 @@
         + `<div class="s" style="margin-top:6px">Résultat comptable = produits − charges de l’année, lu dans la décision d’affectation signée${R.controle && R.controle.egal ? ', égal au grand livre au centime' : ''}.</div></details>`;
     } else if (R && nombre(R.resultat)) {
       const ok = R.statut === 'provisoire', EX = R.extournes, avant = Number(an) - 1;
-      h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}${PROV_TAG(ok ? 'provisoire' : 'provisoire, à vérifier')}</div><div class="s">écritures tirées des relevés${R.jusquau ? ` (tous complets jusqu’au ${ui.esc(ui.dateFr(R.jusquau))}, compte lu le moins loin)` : ''}${EX && liste(EX.lignes).length ? ` · fin ${ui.esc(avant)} reprise au 1er janvier` : ''}</div>${!ok && liste(R.raisons).length ? `<ul class="puces cf-raisons">${liste(R.raisons).map((x) => `<li>${ui.esc(x)}</li>`).join('')}</ul>` : ''}${AV.length ? ui.aCompleter(AV) : ok ? '' : ui.aCompleter(['à vérifier'])}`
+      // D115 (F5) : une ligne de période (même forme que la trésorerie), « provisoire » seul ; les raisons en un seul dépliant
+      // (« N points à compléter » = nombre réel de raisons), le détail de chaque point dans « Comment c'est calculé »
+      const pts = ok ? AV : liste(R.raisons);
+      h += `<div class="cf-gros" style="color:${couleur(R.resultat)}">${BC(ui, 'soc.resultat', {}, sgSoc(ui, R.resultat))}${PROV_TAG('provisoire')}</div><div class="s">${R.jusquau ? periodeJusqua(ui, R.jusquau) : 'période à vérifier'}${EX && liste(EX.lignes).length ? ` · fin ${ui.esc(avant)} reprise` : ''}</div>${pts.length ? ui.aCompleter(pts) : ok ? '' : ui.aCompleter(['à vérifier'])}`
         + `<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${ligne('Produits (classe 7)', sgSoc(ui, R.produits), VERT)}${ligne('Charges (classe 6)', sortie(ui, R.charges))}${EX && nombre(EX.effet) && liste(EX.lignes).length ? ligne(`dont reprise des écritures de fin ${ui.esc(avant)}`, sgSoc(ui, EX.effet)) : ''}</div>`
         + `<div class="s" style="margin-top:6px">Résultat provisoire = produits − charges des écritures tirées des relevés lus${EX && liste(EX.lignes).length ? `, avec la reprise au 1er janvier des écritures de fin ${ui.esc(avant)} du cabinet (grand livre)` : ''} ; les estimations de l’appli et les valeurs supposées ne sont pas comptées ; les écritures de fin ${ui.esc(an)} restent à passer à la clôture.</div>`
-        + `${liste(R.points).map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x.texte)} : ${ui.esc(x.detail)}</div>`).join('')}</details>`;
+        + `${[...(ok ? [] : AV), ...liste(R.points)].map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x.texte)} : ${ui.esc(x.detail)}</div>`).join('')}${R.jusquau ? `<div class="s" style="margin-top:4px">Période : relevés de tous les comptes lus jusqu’au ${ui.esc(ui.dateFr(R.jusquau))} (le compte lu le moins loin fixe la date).</div>` : ''}</details>`;
     } else h += `<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">à vérifier</div>${ui.aCompleter(AV.length ? AV : [{ texte: 'Résultat non reçu : à vérifier', detail: 'calcul non reçu' }])}`;
     return h + '</div>';
   }
@@ -223,9 +228,9 @@
     const per = M === 12 ? 'trésorerie de l’année entière' : M ? `trésorerie de janvier à fin ${MOIS_LONG[M - 1]}` : '';
     const ent = [per, B.some((b) => !b.complet) ? 'provisoire' : ''].filter(Boolean).join(' · ');
     const cell = (v, html) => (nombre(v) ? `<span class="amt" style="color:${couleur(v)}">${html}</span>` : `<span class="amt" style="color:${GRIS}">— <small>à vérifier</small></span>`);
-    return ui.H('Chaque compte bancaire', ent) + '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
+    return ui.H('Comptes bancaires', ent) + /* D115 (F5) : comptes en mots (config › releves.comptes[].nom), numéro en petit */ '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
       const lu = b.lu ? `Relevés lus jusqu’au ${ui.esc(ui.dateFr(b.jusquau))} (${pl(b.releves, 'relevé')})` : 'Relevés pas lus : à vérifier';
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.compte)}${b.nom ? `<small style="display:block;font-weight:400;color:#4B5563">${ui.esc(b.nom)}</small>` : ''}</span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, signe(ui, b.solde))}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}<small style="display:block;font-weight:400;color:#4B5563">${ui.esc(b.titre || b.nom ? `n° ${b.compte}` : '')}</small></span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, signe(ui, b.solde))}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         + (b.lu ? ligne('Entrées d’argent', signe(ui, b.entrees), VERT) + ligne('Sorties d’argent', sortie(ui, b.sorties))
           + (b.internes ? ligne('Virements entre comptes (non comptés)', signe(ui, b.internes)) : '') + (b.placements ? ligne('Placements (non comptés)', signe(ui, b.placements)) : '') : '')
         + `<div class="s" style="margin-top:4px">${lu}</div></div></details>`;
@@ -260,7 +265,7 @@
     const av = `<span style="color:${GRIS}">— <small>à vérifier</small></span>`;
     const res = (r) => (r && nombre(r.resultat) ? `<span style="color:${couleur(r.resultat)}">${sgSoc(ui, r.resultat)}</span>` : av);
     const per = R.jusquau ? `écritures des relevés jusqu’au ${ui.esc(ui.dateFr(R.jusquau))}, provisoire` : 'à vérifier';
-    return pli(`Comparé à ${ui.esc(n1.an)}`, 'à l’année seulement', `<div class="pad"><table class="cf-comp"><tr><th></th><th>${ui.esc(n1.an)}</th><th>${ui.esc(p.an)}</th></tr>`
+    return pli(`Comparé à ${ui.esc(n1.an)}`, 'total de l’année', `<div class="pad"><table class="cf-comp"><tr><th></th><th>${ui.esc(n1.an)}</th><th>${ui.esc(p.an)}</th></tr>`
       + tr('Résultat comptable', res(R1), res(R), true)
       + [...fam.values()].map((f) => tr(ui.esc(f.nom), nombre(f.a) ? sortie(ui, f.a) : av, nombre(f.b) ? sortie(ui, f.b) : '—')).join('')
       + tr('Trésorerie nette', av, nombre(T.reste) ? `<span style="color:${couleur(T.reste)}">${signe(ui, T.reste)}</span>` : av, true)
@@ -269,7 +274,7 @@
   function sourcesSoc(ui, p, cf) {
     const R = p.resultat || {}, R1 = (p.n1 && p.n1.resultat) || {};
     const S = [...liste(cf && cf.sources), R.lu ? R.source : '', R1.lu ? `Résultat ${p.n1.an} : ${R1.source}` : ''].filter(Boolean);
-    return pli('D’où viennent les chiffres', 'relevés, grand livre, décision signée', `<div class="pad"><div class="s">Trésorerie : mouvements lus sur les relevés bancaires, classés par les règles de la société ; virements entre ses comptes et placements à part. Résultat : écritures tirées des relevés (année en cours) ou décision d’affectation signée (année close).</div>${cf && cf.controle ? `<div class="s" style="margin-top:4px">Contrôle des relevés : écritures des comptes bancaires = soldes imprimés sur les derniers relevés − soldes de départ${cf.controle.egal ? ', égal au centime' : ' : écart, à vérifier'}. Il prouve que chaque relevé est lu en entier ; il ne contrôle pas le classement des lignes.</div>` : ''}${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</div>`);
+    return pli('Sources', '', /* D115 (F5, X4) : même libellé « Sources » partout */ `<div class="pad"><div class="s">Trésorerie : mouvements lus sur les relevés bancaires, classés par les règles de la société ; virements entre ses comptes et placements à part. Résultat : écritures tirées des relevés (année en cours) ou décision d’affectation signée (année close).</div>${cf && cf.controle ? `<div class="s" style="margin-top:4px">Contrôle des relevés : écritures des comptes bancaires = soldes imprimés sur les derniers relevés − soldes de départ${cf.controle.egal ? ', égal au centime' : ' : écart, à vérifier'}. Il prouve que chaque relevé est lu en entier ; il ne contrôle pas le classement des lignes.</div>` : ''}${S.map((x) => `<div class="s" style="margin-top:4px">${ui.esc(x)}</div>`).join('')}</div>`);
   }
   /** Société à l'IS : état des lieux (d._photo) lu ; sinon lecture en cours. */
   function societe(d, ui) {
@@ -280,12 +285,14 @@
     if (cf) {
       const T = cf.total || {};
       const fam = liste(T.familles).length ? pli('Dépenses par famille', `toutes les sorties · <span class="cf-sig" style="color:${couleur(-T.sorties)}">${sortie(ui, T.sorties)}</span>`, `<div class="pad">${famillesSoc(ui, T.familles)}<div class="s" style="margin-top:6px">Familles = comptes du plan comptable général ; la somme redonne les sorties d’argent.</div></div>`) : '';
-      h += comptesSociete(ui, cf) + ui.H('En détail', '') + fam + comparaisonSoc(ui, p, cf) + moisSoc(ui, cf) + sourcesSoc(ui, p, cf);
+      // D115 (F5, R3) : les dépenses par famille juste sous les deux chiffres (décomposition directe), puis les comptes et le détail
+      h += fam + comptesSociete(ui, cf) + ui.H('En détail', '') + comparaisonSoc(ui, p, cf) + moisSoc(ui, cf) + sourcesSoc(ui, p, cf);
     }
     if (p.copie && !p.figee && p._echec) h += `<p class="copie">Chiffres de la lecture du ${ui.esc(ui.dateFr(p.copie))} · mise à jour impossible</p>`;
     return h;
   }
   racine.ComptaVues.duoSociete = duoSociete;
+  racine.ComptaVues.resultatSociete = comptableSociete; // D115 (F5, B1) : même carte en tête du Bilan comptable de l'année en cours
   const estSociete = (ent, d) => (ent && ent.type === 'societeIS') || !!(d && d._photo && d._photo.type === 'societeIS');
   racine.ComptaVues.estSociete = estSociete;
 
@@ -326,7 +333,8 @@
   racine.ComptaVues.anneesPassees = anneesPassees;
   racine.ComptaVues.phare = phare; // DC40 : le même bloc en 1re page (Accueil)
   racine.ComptaVues.duo = duo; // remarque 1 : les deux blocs, même hauteur, en 1re page et dans Résultats
-  racine.ComptaVues.piecesDeclaration = (ui) => { let h = ''; h += `${ui.H('Déclaration')}<div class="cta" data-action="pieces" style="cursor:pointer"><span class="ti" style="background:#2A2D34;color:#fff">${ui.ic('dl')}</span><div><div class="t">Retrouver toutes les pièces</div><div class="s">Chercher et ouvrir chaque papier de l’année</div></div>${ui.CH}</div>`; return h; };
+  // D115 (F5, B8, B16) : titre juste (« Toutes les pièces ») et ligne de carte normale (plus de gros bloc noir)
+  racine.ComptaVues.piecesDeclaration = (ui) => `${ui.H('Toutes les pièces')}<div class="card">${ui.row(ui.COUL.gris[0], ui.COUL.gris[1], 'dl', 'Retrouver toutes les pièces', 'Chercher et ouvrir chaque papier de l’année', ' data-action="pieces" style="cursor:pointer"')}</div>`;
 
   racine.ComptaVues.bilan = function (ent, d, ui) {
     d = d || {};

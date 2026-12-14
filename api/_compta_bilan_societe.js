@@ -17,7 +17,7 @@ import { rapprocherTVA } from './_tva_declarations.js';
 // TVA « fait » seulement avec les déclarations chargées et égales ; clôture « fait » seulement avec les écritures de fin d'année lues.
 const TITRES_SOC = {
   papiers: 'Papiers et relevés de banque',
-  ecritures: 'Écritures et FEC (fichier des écritures pour les impôts)',
+  ecritures: 'Registre des écritures', // D115 (F5, B5) : le FEC va dans « Fichiers pour le cabinet »
   coupure: 'Clôture : chaque dépense rangée dans la bonne année',
   tva: 'TVA',
   is: 'Impôt sur les sociétés',
@@ -53,7 +53,7 @@ function etapeGreffe(cfg, an, close) {
   const indice = !!(lu && lu.etat === 'indice'); // relecture F3 (FAIBLE 4) : un indice n'est pas un dépôt lu
   const src = lu && lu.source ? `${indice ? 'indice' : 'dépôt lu'} : ${lu.source}` : `réglages de la société (greffe) : ${g.source || 'dépôt dans le mois qui suit l’approbation'}`;
   if (lu && lu.source && !indice && lu.certificat && dateValide(lu.date)) return etapeSoc('greffe', ETATS.fait, `Comptes déposés le ${jjmmaaaa(lu.date)}.`, `${src} ; certificat : ${lu.certificat}`);
-  if (indice) return etapeSoc('greffe', ETATS.aVerifier, 'Dépôt probable, certificat à fournir.', `${src} ; à fournir : certificat de dépôt (infogreffe.fr, espace de la société)`);
+  if (indice) return etapeSoc('greffe', ETATS.aVerifier, 'Certificat de dépôt au greffe à fournir.', /* D115 (F5, B10) : plus de « probable » */ `${src} ; à fournir : certificat de dépôt (infogreffe.fr, espace de la société)`);
   if (lu && lu.source) return etapeSoc('greffe', ETATS.aVerifier, 'Certificat de dépôt du greffe pas encore reçu.', src);
   if (close) return etapeSoc('greffe', ETATS.aVerifier, 'Aucune preuve de dépôt lue.', `${src} ; à fournir : certificat de dépôt (infogreffe.fr, espace de la société)`);
   // relecture F3 (FAIBLE 8) : délai lu dans les réglages, jamais une valeur par défaut
@@ -103,7 +103,7 @@ function etapesSocieteClose(an, cfg, { auj, rapprochementTVA = null }) {
   else if (RT && RT.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', `${srcGL} : aucun compte de TVA mouvementé ; ${ptsT(RT)}`));
   else if (RT && RT.etat === 'egal') out.push(etapeSoc('tva', ETATS.fait, 'Déclarations de TVA égales aux comptes.', `${srcGL} : comptes 445 en ordre ; déclarations de TVA ${an} chargées dans Mon QG, égales aux comptes`));
   else if (RT && RT.etat !== 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', `${srcGL} ; ${ptsT(RT)}`));
-  else out.push(etapeSoc('tva', ETATS.aVerifier, 'Déclarations de TVA pas lues.', 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
+  else out.push(etapeSoc('tva', ETATS.aVerifier, `Déclarations de TVA ${an} à déposer.`, 'comptes 445 du grand livre en ordre ; à fournir : les déclarations de TVA de l’année'));
   const F = liasseLue && liasseLue.fiscal, rf = F ? centimes(F.resultat) : null, imp = F ? centimes(F.impot) : null;
   if (rf === null) out.push(etapeSoc('is', ETATS.aVerifier, 'Résultat fiscal de la liasse pas lu.', srcLiasse));
   else out.push(etapeSoc('is', ETATS.fait, `${imp === 0 ? 'Aucun impôt : résultat' : 'Résultat'} fiscal ${rf < 0 ? '−' : ''}${euros(Math.abs(rf))}.`, `${srcLiasse} : résultat fiscal (2033-B)${imp === null ? '' : `, impôt ${euros(imp)}`}`));
@@ -134,7 +134,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
   if (cfg && (anneesClosesSociete(cfg)[an] || anneeEtablieSociete(cfg, an))) return etapesSocieteClose(an, cfg, { auj, rapprochementTVA });
   const enCours = String(auj) < `${an + 1}-01-01`;
   // année pas finie : rien de manquant = « en cours » ; manque ou panne = « à vérifier » ; année finie : manque = « à faire »
-  const ouvert = enCours ? ETATS.aVerifier : ETATS.aFaire;
+  // D115 (F5, B2) : papiers manquants et écritures à corriger = « à faire » même en cours d’année (plus de variable « ouvert »)
   const out = [];
   // 1. Papiers et relevés : mêmes nombres que l'onglet Papiers (etat_gestion) et relevés lus (écritures de l'année)
   {
@@ -146,7 +146,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
       const manque = n(papiers.total && papiers.total.manque), aJ = n(b.aJustifier), pannes = n(papiers.erreurs_lecture);
       const parts = [releves ? `${pluriel(releves, 'relevé')} manquant${releves > 1 ? 's' : ''}` : '', manque ? `${pluriel(manque, 'papier')} manquant${manque > 1 ? 's' : ''}` : '', aJ ? `${pluriel(aJ, 'dépense')} sans papier` : ''].filter(Boolean);
       if (pannes) out.push(etapeSoc('papiers', ETATS.aVerifier, `${pluriel(pannes, 'fichier')} pas lu${pannes > 1 ? 's' : ''} : à regarder.`, `${src} ; ${(papiers.erreurs_lecture || []).slice(0, 2).join(' ; ')}`));
-      else if (parts.length) out.push(etapeSoc('papiers', ouvert, `${parts.join(', ')}.`, src));
+      else if (parts.length) out.push(etapeSoc('papiers', ETATS.aFaire, `${parts.join(', ')}.`, src)); // D115 (F5, B2) : la vraie chose à faire, même en cours d'année
       else out.push(etapeSoc('papiers', enCours ? ETATS.enCours : ETATS.fait, enCours ? 'Rien ne manque à ce jour.' : 'Papiers et relevés complets.', src));
     }
   }
@@ -159,8 +159,9 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     const err = [...(decl.erreurs || []), ...((decl.annuel && decl.annuel.bloquants) || [])];
     const ac = (decl.releves && Array.isArray(decl.releves.aClasser) ? decl.releves.aClasser.length : 0);
     const fecOk = decl.annuel && decl.annuel.fec ? decl.annuel.fec.ok : null;
-    if (err.length) e2 = etapeSoc('ecritures', ouvert, `${pluriel(err.length, 'erreur')} à corriger dans les écritures.`, `${srcDecl} ; ${err.slice(0, 3).join(' ; ')}`);
-    else if (ac) e2 = etapeSoc('ecritures', ouvert, `${pluriel(ac, 'opération')} de banque à classer.`, srcDecl);
+    // D115 (F5, B2, B6) : erreurs et opérations à ranger dites ensemble (ce sont deux choses), « à faire »
+    const quoi = [err.length ? `${pluriel(err.length, 'erreur')} à corriger` : '', ac ? `${pluriel(ac, 'opération')} à ranger` : ''].filter(Boolean).join(', ');
+    if (err.length || ac) e2 = etapeSoc('ecritures', ETATS.aFaire, `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)}.`, `${srcDecl}${err.length ? ` ; ${err.slice(0, 3).join(' ; ')}` : ''}`);
     else if (enCours) e2 = etapeSoc('ecritures', ETATS.enCours, 'Écritures tirées des relevés, sans erreur.', `${srcDecl}${fecOk ? ' ; FEC conforme au contrôle de Mon QG' : ''}`);
     else if (fecOk === true || decl.source.type === 'fec') e2 = etapeSoc('ecritures', ETATS.fait, decl.source.type === 'fec' ? 'FEC du cabinet lu sans erreur.' : 'FEC de l’année complet et conforme.', srcDecl);
     else e2 = etapeSoc('ecritures', ETATS.aVerifier, 'FEC de l’année à contrôler.', `${srcDecl} ; ${(decl.annuel && decl.annuel.fec && decl.annuel.fec.raison) || 'contrôle du FEC non fait'}`);
@@ -172,7 +173,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     const c = decl && decl.coupure;
     const src = c ? `reprise au 1er janvier ${an} des écritures de fin ${an - 1} lues dans le grand livre du cabinet${c.source ? ` (${nomPdf(c.source) || c.source})` : ''} : ${(c.repris || []).length} compte(s) repris${(c.nonRepris || []).length ? ` ; pas repris : ${c.nonRepris.map((/** @type {any} */ x) => `${x.compte} (${x.raison || 'à vérifier'})`).join(' ; ')}` : ''} ; écritures de fin ${an} : à passer après le 31/12/${an}` : `écritures de fin d’année (factures non parvenues, charges d’avance, intérêts courus)`;
     if (amont) out.push(etapeSoc('coupure', ETATS.aVerifier, amont, src));
-    else if (!c) out.push(etapeSoc('coupure', ETATS.aVerifier, 'Écritures de fin d’année non contrôlées par Mon QG.', `${src} ; ${srcDecl}`));
+    else if (!c) out.push(etapeSoc('coupure', ETATS.aVerifier, 'Écritures de fin d’année : pas encore contrôlées.', `${src} ; ${srcDecl}${decl.source && decl.source.type !== 'tenue' ? ' : ce fichier ne dit pas si les écritures de fin de l’année d’avant ont été reprises au 1er janvier' : ''}`));
     else if ((c.nonRepris || []).length || (c.erreurs || []).length) out.push(etapeSoc('coupure', ETATS.aVerifier, 'Reprise du 1er janvier incomplète : voir la source.', `${src}${(c.erreurs || []).length ? ` ; ${c.erreurs.join(' ; ')}` : ''}`));
     else out.push(etapeSoc('coupure', enCours ? ETATS.enCours : ETATS.aFaire, 'Reprise du 1er janvier faite ; fin d’année à passer.', src));
   }
@@ -187,7 +188,7 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     else if (R.etat === 'non_assujettie_a_confirmer') out.push(etapeSoc('tva', ETATS.aVerifier, 'Pas soumise à la TVA : à confirmer.', src));
     else if (T.ok === false) out.push(etapeSoc('tva', ETATS.aVerifier, 'Comptes de TVA à vérifier.', src));
     else if (R.etat === 'egal') out.push(etapeSoc('tva', enCours ? ETATS.enCours : ETATS.fait, 'Déclarations de TVA égales aux comptes.', src));
-    else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Déclarations de TVA de l’année pas chargées.', src));
+    else if (R.etat === 'inconnu') out.push(etapeSoc('tva', ETATS.aVerifier, 'Déclarations de TVA de l’année à déposer.', src)); // D115 (F5, I5)
     else out.push(etapeSoc('tva', ETATS.aVerifier, 'Écart entre déclarations et comptes de TVA.', src));
   }
   // 5. IS : déficits des années d'avant suivis (S3) ; impôt calculé par la liasse après le 31/12
@@ -196,15 +197,17 @@ export function etapesBilanSociete({ an, auj, cfg, decl = null, declErreur = nul
     const src = `déficits des années d’avant (réglages, liasses du cabinet)${D && (D.points || []).length ? ` ; ${D.points.slice(0, 3).map((/** @type {any} */ x) => `${x.titre}${x.detail ? ` : ${x.detail}` : ''}`).join(' ; ')}` : ''} ; impôt de l’année : calculé avec la liasse (étape 6)`;
     if (amont) out.push(etapeSoc('is', ETATS.aVerifier, amont, src));
     else if (!D) out.push(etapeSoc('is', ETATS.aVerifier, 'Suivi des déficits pas lu.', src));
-    else if (D.ok === false) out.push(etapeSoc('is', ETATS.aVerifier, 'Déficits reportables à vérifier.', src));
+    else if (D.ok === false) out.push(etapeSoc('is', ETATS.aVerifier, 'Pertes des années passées à reporter : à vérifier.', src));
     else out.push(etapeSoc('is', enCours ? ETATS.enCours : ETATS.aFaire, enCours ? 'Résultat de l’année pas encore arrêté.' : 'Impôt à calculer avec la liasse.', src));
   }
   // 6 à 8 : après la fin de l'année
-  out.push(etapeSoc('liasse', ETATS.aFaire, enCours ? `Après le 31/12/${an} : liasse préparée par Mon QG.` : 'Relire la feuille de contrôle, puis déposer.', `liasse 2065 / 2033 calculée par Mon QG depuis les écritures et feuille de contrôle (page de la société) ; ${srcDecl}`));
+  // D115 (F5, B2, B4) : en cours d'année, les étapes 6 à 8 ne sont pas encore ouvertes : « plus tard », avec la date
+  out.push(etapeSoc('liasse', enCours ? ETATS.plusTard : ETATS.aFaire, enCours ? `Après le 31/12/${an} : déclaration préparée par l’appli.` : 'Relire la feuille de contrôle, puis déposer.', `liasse 2065 / 2033 calculée par Mon QG depuis les écritures et feuille de contrôle (page de la société) ; ${srcDecl}`));
   const ap = cfg && cfg.approbation, org = organeDe(cfg), ech = echeanceApprobation(cfg, an);
-  out.push(ech && org ? etapeSoc('approbation', ETATS.aFaire, String(auj) > ech ? `En retard : décision ${org}, échéance ${jjmmaaaa(ech)}.` : `Décision ${org} avant le ${jjmmaaaa(ech)}.`, String(ap.source || 'réglages de la société (approbation)'))
-    : etapeSoc('approbation', ETATS.aFaire, 'Approuver les comptes et décider de l’affectation.', 'réglages de la société : règle d’approbation incomplète (organe ou échéance absents)'));
-  out.push(etapeGreffe(cfg, an, false));
+  out.push(ech && org ? etapeSoc('approbation', enCours ? ETATS.plusTard : ETATS.aFaire, String(auj) > ech ? `En retard : décision ${org}, échéance ${jjmmaaaa(ech)}.` : `Décision ${org} avant le ${jjmmaaaa(ech)}.`, String(ap.source || 'réglages de la société (approbation)'))
+    : etapeSoc('approbation', enCours ? ETATS.plusTard : ETATS.aFaire, 'Approuver les comptes et décider de l’affectation.', 'réglages de la société : règle d’approbation incomplète (organe ou échéance absents)'));
+  const g8 = etapeGreffe(cfg, an, false);
+  out.push(enCours && g8.etat === ETATS.aFaire ? { ...g8, etat: ETATS.plusTard } : g8);
   return out;
 }
 

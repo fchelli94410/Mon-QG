@@ -30,16 +30,21 @@ test('F2 (D113) : Agenda société : échéances datées du calendrier, retards 
   assert.ok(cal.calendrier.length >= 10, 'échéances FCI servies par la photo');
   const B = blocs(h), dates = B.filter((b) => b.cle === 'calendrier');
   assert.equal(dates.length, cal.calendrier.length, 'chaque échéance du calendrier est une ligne datée');
-  for (const t of [/CFE 2026/, /CA3 du 4e trimestre 2026/, /DAS2/, /IFU 2561/, /Liasse 2065/, /solde d&#39;IS 2572/, /Acomptes d&#39;IS/, /Approbation des comptes 2026/, /greffe/]) assert.ok(dates.some((b) => t.test(b.t)), String(t));
+  for (const t of [/CFE 2026/, /TVA du 4e trimestre 2026 \(CA3\)/, /DAS2/, /IFU 2561/, /liasse 2065/, /solde de l&#39;impôt sur les sociétés \(2572\)/, /acomptes d&#39;impôt sur les sociétés/, /Approuver les comptes 2026/, /greffe/]) assert.ok(dates.some((b) => t.test(b.t)), String(t));
   // CFE 2026 (15/12/2026) passée au 17/12 : en retard, en tête de liste, étiquette rouge
   assert.equal(B[0].cle, 'calendrier'); assert.match(B[0].t, /CFE 2026/); assert.match(B[0].h, /ag2-late/); assert.match(B[0].t, /en retard de 2 jours/);
-  assert.match(h, /data-groupe="retard"[\s\S]*data-groupe="2027-01"[\s\S]*data-groupe="sans-date"/);
+  // D115 (F5, G12) : les tâches sans date (« À faire maintenant ») juste après les retards, avant les mois
+  assert.match(h, /data-groupe="retard"[\s\S]*data-groupe="sans-date"[\s\S]*data-groupe="2027-01"/);
+  assert.match(h, /À faire maintenant/);
+  assert.doesNotMatch(texte(h).split(' Sources ')[0], / de FCI\b/, 'D115 (G6) : plus de « de FCI » dans les titres');
+  assert.doesNotMatch(texte(h).split(' Sources ')[0], /config\/|docs\/|LISTE-100/, 'D115 (G1, G2) : aucun chemin de fichier à l’écran (hors Sources)');
   // qui le fait : une étiquette par ligne datée (règles de config/calendrier.json › quiFait)
   assert.ok(dates.every((b) => /data-qui/.test(b.h)), 'qui le fait sur chaque échéance');
-  // tâches sans date (papiers, lignes à justifier) à part, en fin de liste
+  // tâches sans date (papiers, lignes à justifier) à part, juste après les retards (D115, G12)
   const sd = B.filter((b) => !b.date);
   assert.deepEqual(sd.map((b) => b.cle), ['papiers', 'justifier']);
-  assert.ok(B.findIndex((b) => !b.date) > B.map((b) => !!b.date).lastIndexOf(true), 'sans date après les datées');
+  const iSd = B.findIndex((b) => !b.date);
+  assert.ok(B.slice(0, iSd).every((b) => /en retard/.test(b.t)) && B.slice(iSd + 2).every((b) => !!b.date), 'retards, puis sans date, puis datées');
   // Comment faire sur les tâches qui ont une aide ; texte propre à la location meublée absent
   assert.match(h, /Comment faire/);
   assert.doesNotMatch(texte(h), /appartement|loyer|location meublée|plateforme de réservation/i);
@@ -47,7 +52,7 @@ test('F2 (D113) : Agenda société : échéances datées du calendrier, retards 
 
 test('F2 (D113) : TVA : CA3 du 4e trimestre 2026 ferme (régime 2026 cité), T1 à T3 2027 « à confirmer » ; aucun montant inventé', async () => {
   const { cal, h } = await ecran('2026-12-17');
-  const tva = cal.calendrier.filter((c) => /TVA de FCI/.test(c.quoi));
+  const tva = cal.calendrier.filter((c) => /Déclarer la TVA/.test(c.quoi)); // D115 (F5) : titre en mots simples
   assert.equal(tva.filter((c) => /4e trimestre 2026/.test(c.quoi)).length, 1, 'une seule CA3 du 4e trimestre 2026');
   const t4 = tva.find((c) => /4e trimestre 2026/.test(c.quoi));
   assert.equal(t4.date, '2027-01-15'); assert.equal(t4.etat, 'proche'); assert.equal(t4.confirmee, false); assert.ok(!t4.aConfirmer);
@@ -55,10 +60,14 @@ test('F2 (D113) : TVA : CA3 du 4e trimestre 2026 ferme (régime 2026 cité), T1 
   assert.deepEqual(tva.filter((c) => c !== t4).map((c) => [c.date, c.etat]), [['2027-04-15', 'à confirmer'], ['2027-07-15', 'à confirmer'], ['2027-10-15', 'à confirmer']]);
   const B = blocs(h);
   const b4 = B.find((b) => /4e trimestre 2026/.test(b.t));
-  assert.match(b4.t, /date estimée, à confirmer/, 'jour exact dans l’espace professionnel : date estimée');
-  assert.match(h, /Sources[\s\S]*<li>TVA de FCI : CA3 du 4e trimestre 2026 : (?:(?!<\/li>)[\s\S])*périodicité de TVA lue : (?:(?!<\/li>)[\s\S])*TVA au trimestre/);
-  assert.doesNotMatch(h, /<li>TVA de FCI : CA3 du 1er trimestre : (?:(?!<\/li>)[\s\S])*périodicité de TVA lue/, 'ligne « à confirmer » : pas de périodicité lue citée');
-  assert.ok(B.filter((b) => /1er trimestre|2e trimestre|3e trimestre/.test(b.t)).every((b) => /à confirmer : périodicité 2027 non écrite/.test(b.t)));
+  assert.match(b4.t, /estimée/, 'jour exact dans l’espace professionnel : date estimée');
+  assert.match(h, /Sources[\s\S]*<li>Déclarer la TVA du 4e trimestre 2026 \(CA3\) : (?:(?!<\/li>)[\s\S])*périodicité de TVA lue : (?:(?!<\/li>)[\s\S])*TVA au trimestre/);
+  assert.doesNotMatch(h, /<li>Déclarer la TVA du 1er trimestre \(CA3\) : (?:(?!<\/li>)[\s\S])*périodicité de TVA lue/, 'ligne « à confirmer » : pas de périodicité lue citée');
+  // D115 (F5, G1) : une note courte sur la ligne ; la raison complète (sources, LISTE-100…) seulement dans « Sources »
+  const autres = B.filter((b) => /1er trimestre|2e trimestre|3e trimestre/.test(b.t));
+  assert.equal(autres.length, 3);
+  assert.ok(autres.every((b) => /Rythme 2027 à confirmer \(en 2026 : chaque trimestre\)/.test(b.t) && !/LISTE-100|périodicité 2027 non écrite/.test(b.t)));
+  assert.match(h, /Sources[\s\S]*à confirmer : périodicité 2027 non écrite/);
   // montants inconnus (CA3 2026 non lues, avis de CFE 2026 non lu) : aucun montant sur ces lignes
-  for (const b of B.filter((x) => /TVA de FCI|CFE 2026/.test(x.t))) assert.doesNotMatch(b.t, /\d\s?€/, b.t);
+  for (const b of B.filter((x) => /la TVA|CFE 2026/.test(x.t))) assert.doesNotMatch(b.t, /\d\s?€/, b.t);
 });

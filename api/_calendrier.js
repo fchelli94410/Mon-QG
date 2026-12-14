@@ -98,7 +98,8 @@ export function echeances(cal, aujourdhui, { perso, proche = 30, societes, donne
     const confirmee = Boolean(e.confirmee) && !doute;
     return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee, estimee: !confirmee, source: e.source || null,
       applicabilite: e.applicabilite || "s'applique", ...(doute ? { aConfirmer: `à confirmer : ${e.raison || e.condition || 'condition non écrite'}` } : {}),
-      ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}) };
+      ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}),
+      ...(e.titreEcran ? { titreEcran: e.titreEcran } : {}), ...(doute && e.noteEcran ? { noteEcran: e.noteEcran } : {}) }; // D115 (F5) : titre et note en mots simples pour /compta
   }).sort((a, b) => a.date.localeCompare(b.date));
   const sansDate = liste.filter((e) => !e.date && !motivee(e)).map((e) => e.id);
   return {
