@@ -2,8 +2,10 @@
 // par la notification web de l'appli installée sur l'écran d'accueil (iPhone : iOS 16.4 et plus). Aucune bibliothèque ajoutée.
 //  - L'envoi est une notification SANS contenu : le service de notification d'Apple, de Google ou de Mozilla ne voit aucun
 //    chiffre ; à sa réception, le téléphone (public/sw.js) relit le résumé dans l'appli, avec la session de l'utilisateur.
-//  - Signature VAPID (RFC 8292, ES256) avec node:crypto. Clés dans Vercel : QG_VAPID_PUBLIC (point public, base64url) et
-//    QG_VAPID_PRIVE (clé privée, base64url), créées par scripts/cles-vapid.mjs sur le poste de l'utilisateur, jamais écrites ici.
+//  - Signature VAPID (RFC 8292, ES256) avec node:crypto. Clés : QG_VAPID_PUBLIC et QG_VAPID_PRIVE dans Vercel si elles y sont ;
+//    sinon (14/12, point 34) le serveur crée lui-même la paire au premier besoin et la garde dans qg_etat « push:secret-vapid »
+//    (nom de clé « secret » : jamais copiée dans la sauvegarde ni l'export, api/_garde.js ligneGardee). La clé privée ne sort
+//    jamais du serveur : personne (ni l'utilisateur, ni Claude) n'a à la voir ou la recopier.
 //  - Abonnements gardés dans qg_etat « push:abonnements » (adresse du service seulement) ; adresse refusée (404, 410) = retirée.
 //  - Adresse d'abonnement acceptée seulement chez un service de notification connu (jamais une adresse quelconque).
 import crypto from 'node:crypto';
@@ -40,6 +42,28 @@ export function nouvellesCles() {
   return { prive: /** @type {string} */ (j.d), publique: b64u(Buffer.concat([Buffer.from([4]), deB64u(/** @type {string} */ (pub.x)), deB64u(/** @type {string} */ (pub.y))])) };
 }
 
+export const CLE_VAPID = 'push:secret-vapid';
+/**
+ * Paire de clés VAPID : Vercel d'abord (QG_VAPID_PUBLIC + QG_VAPID_PRIVE) ; sinon celle gardée par le serveur ; sinon créée,
+ * gardée, puis RELUE. Deux tout premiers appels en même temps peuvent rendre deux paires : un téléphone abonné avec la
+ * paire remplacée reçoit alors 403, dit par le bilan de nuit (notification.erreurs), et son bouton refait l'abonnement.
+ * @param {{ env?: Record<string, string|undefined>, lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any> }} o
+ * @returns {Promise<{ publique: string, prive: string, source: 'vercel'|'serveur' }>}
+ */
+export async function clesVapid({ env = process.env, lire, ecrire }) {
+  if (env.QG_VAPID_PRIVE && env.QG_VAPID_PUBLIC) return { publique: env.QG_VAPID_PUBLIC, prive: env.QG_VAPID_PRIVE, source: 'vercel' };
+  const { valeurEtat } = await import('./_etat.js');
+  const bonne = (/** @type {any} */ v) => v && typeof v.publique === 'string' && typeof v.prive === 'string' && Buffer.from(v.publique, 'base64url').length === 65;
+  let v = valeurEtat(await lire(CLE_VAPID));
+  if (!bonne(v)) {
+    const n = nouvellesCles();
+    await ecrire(CLE_VAPID, { ...n, cree: new Date().toISOString() });
+    v = valeurEtat(await lire(CLE_VAPID));
+    if (!bonne(v)) throw new Error('clés de notification non gardées par la base');
+  }
+  return { publique: v.publique, prive: v.prive, source: 'serveur' };
+}
+
 /**
  * Envoie une notification sans contenu à chaque abonnement ; retire ceux que le service refuse pour toujours (404, 410).
  * @param {{ env?: Record<string, string|undefined>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, envoyer?: typeof fetch, maintenant?: number }} [o]
@@ -47,10 +71,9 @@ export function nouvellesCles() {
  */
 export async function notifierTelephones(o = {}) {
   const env = o.env || process.env;
-  const prive = env.QG_VAPID_PRIVE, publique = env.QG_VAPID_PUBLIC;
-  if (!prive || !publique) return { ok: true, envoyes: 0, retires: 0, erreurs: [], attente: 'clés QG_VAPID_PUBLIC et QG_VAPID_PRIVE à mettre dans Vercel (scripts/cles-vapid.mjs)' };
   const s = o.lire && o.ecrire ? null : await import('./_souvenirs.js');
   const lire = o.lire || /** @type {any} */ (s).etatLire, ecrire = o.ecrire || /** @type {any} */ (s).etatEcrire;
+  const { prive, publique } = await clesVapid({ env, lire, ecrire });
   const { listeDe } = await import('./_etat.js');
   const liste = listeDe(await lire(CLE_ABONNEMENTS)).filter((x) => x && adresseValide(x.adresse));
   if (!liste.length) return { ok: true, envoyes: 0, retires: 0, erreurs: [], attente: 'aucun téléphone abonné : bouton « Recevoir le résumé du jour sur ce téléphone » dans l’appli' };
@@ -80,14 +103,14 @@ export function texteNotification(nuit, date) {
 /**
  * op=push : GET quoi=cle (clé publique pour s'abonner) ; GET quoi=resume (texte du dernier résumé, lu par public/sw.js) ;
  * POST { adresse } (abonnement de ce téléphone) ; POST { retirer: adresse }. Session de l'utilisateur obligatoire.
- * @param {any} req @param {any} res @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any> }} [d]
+ * @param {any} req @param {any} res @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, env?: Record<string, string|undefined> }} [d]
  */
 export async function opPush(req, res, d = {}) {
   if (!guard(req, res)) return;
   const u = new URL(req.url, 'http://x');
   const s = d.lire && d.ecrire ? { etatLire: d.lire, etatEcrire: d.ecrire } : await import('./_souvenirs.js');
   const { listeDe, valeurEtat } = await import('./_etat.js');
-  if (req.method === 'GET' && u.searchParams.get('quoi') === 'cle') return send(res, 200, { cle: process.env.QG_VAPID_PUBLIC || null });
+  if (req.method === 'GET' && u.searchParams.get('quoi') === 'cle') return send(res, 200, { cle: (await clesVapid({ lire: s.etatLire, ecrire: s.etatEcrire, ...(d.env ? { env: d.env } : {}) })).publique });
   if (req.method === 'GET') {
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
     return send(res, 200, texteNotification(valeurEtat(await s.etatLire(`nuit:${date}`).catch(() => null)), date));
