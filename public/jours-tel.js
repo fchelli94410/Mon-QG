@@ -10,7 +10,7 @@
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
 import { esc, ic, QUESTIONS_A_L_ECRAN, alertesDe, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
-import { ouvrirFiche } from './fiche.js?v=8';
+import { ouvrirFiche } from './fiche.js?v=9';
 import { ouvrirAjouter } from './ajouter.js?v=6';
 import { ouvrirQuestion } from './question.js?v=5';
 import { lienExterne } from './agenda.js?v=4'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
@@ -197,6 +197,13 @@ function dessiner(d, luLe = null, garderPage = true) {
   p.scrollLeft = vieux && garderPage ? x : xDe(p, panneaux(p)[page] || panneaux(p)[0]);
   p.addEventListener('scroll', suivre, { passive: true });
   brancher($('#contenu .a4.jt'));
+  if (!luLe) setTimeout(() => prechargerJour(page), 600); // C134 : les fiches du jour affiché se préparent en fond
+}
+/** C134 : prépare les fiches des tâches ouvertes du jour n° i (ouverture immédiate au toucher). */
+function prechargerJour(i) {
+  const p = $('#jt-jours'); const s = p && panneaux(p)[i]; if (!s || !o) return;
+  const ids = [...s.querySelectorAll('.jt-carte[data-genre="tache"][data-id]:not(.faite)')].map((x) => x.dataset.id);
+  import('./fiche-tel.js?v=2').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];
@@ -206,7 +213,7 @@ function suivre() {
   const p = $('#jt-jours'); if (!p || !p.clientWidth) return;
   const i = pageVue(p);
   if (i === page) return;
-  page = i;
+  page = i; prechargerJour(i); // C134
   document.querySelectorAll('.jt-points button').forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
   const s = p.querySelectorAll('.jt-jour')[i], a = $('#contenu .a4.jt .annonce');
   if (s && a) { a.textContent = ''; setTimeout(() => { a.textContent = s.getAttribute('aria-label'); }, 30); }

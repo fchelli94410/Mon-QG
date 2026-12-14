@@ -130,7 +130,7 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
   assert.match(html, /tel\.css\?v=10/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=10', '/jours-tel.js?v=10', '/fiche-tel.js?v=1', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=10', '/jours-tel.js?v=11', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));

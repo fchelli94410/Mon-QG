@@ -101,7 +101,7 @@ function echap(e) {
  * @param {HTMLElement} li @param {any} o outils de jour.js
  */
 export function ouvrirFiche(li, o) {
-  if (typeof document !== 'undefined' && document.body.classList.contains('tel') && li.dataset.genre !== 'relance' && li.dataset.genre !== 'echeance') { import('./fiche-tel.js?v=1').then((m) => m.ouvrirFicheTel(li, o)); return; } // C123 (F2) : sur l'iPhone, la fiche pleine page de Claude
+  if (typeof document !== 'undefined' && document.body.classList.contains('tel') && li.dataset.genre !== 'relance' && li.dataset.genre !== 'echeance') { import('./fiche-tel.js?v=2').then((m) => m.ouvrirFicheTel(li, o)); return; } // C123 (F2) : sur l'iPhone, la fiche pleine page de Claude
   fermerFiches({ sauf: ['dossier'] }); // lot 8 : la fiche d'un dossier reste dessous (une tâche du dossier s'ouvre par-dessus)
   const id = li.dataset.id;
   const cote = colonneDroite();
