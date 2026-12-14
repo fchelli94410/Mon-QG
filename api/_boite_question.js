@@ -193,6 +193,7 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
     const qs0 = questionsBoite(e, map || new Map(), an, maintenant, { refus: h.refus || new Map(), occupes, max: MAX_PAR_SOCIETE, attendreFiche: !erreur, suivi });
     const autres = ouvertes.filter((q) => !qs0.some((x) => x.cle === q.cle)).length;
     const qs = qs0.slice(0, Math.max(0, MAX_PAR_SOCIETE - autres));
+    if (qs.length < qs0.length) suivi.retenues_plafond = { ouvertes_autres: autres, gardees: qs.length }; // D166 : plafond de 5 questions ouvertes atteint (journal)
     r.suivi = { ...(r.suivi || {}), [e.societe]: suivi };
     for (const q of qs) {
       try {
