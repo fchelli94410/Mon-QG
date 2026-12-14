@@ -160,3 +160,23 @@ test('R3-1 bloc d\'identité du compte (IBAN + BIC) : gardé malgré les IBAN de
   // un RIB seul (sans IBAN écrit) n'est jamais converti en IBAN : rien deviné
   assert.equal(ibanDuReleve('COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\n').iban, null);
 });
+
+// Relecture D137 (GRAVE) : en-tête sans IBAN (RIB seul) ; un virement reçu écrit l'IBAN et le BIC du TIERS dans les opérations.
+test('R3-2 bloc IBAN + BIC dans les opérations (tiers) : jamais pris pour le compte', () => {
+  const DE = 'DE89 3704 0044 0532 0130 00'; // exemple de la norme allemande
+  const tete = 'COMPTE DE PARTICULIER\nn° 20041 01005 0500013M026 06\nDate Libellé Débit Crédit\n';
+  const a = ibanDuReleve(`${tete}05/11/2026 VIR RECU DE X\nIBAN: ${DE}\nBIC: YYYYDEFF\n250,00\n`);
+  assert.equal(a.iban, null);
+  assert.match(a.raison, /opérations/);
+  const b = ibanDuReleve(`${tete}05.11.2026 VIR RECU DE X\nBIC IBAN\nYYYYDEFFXXX ${DE}\n250,00\n`);
+  assert.equal(b.iban, null);
+  // le même bloc écrit en tête, avant les opérations, reste lu
+  assert.equal(ibanDuReleve(`IBAN: ${DE}\nBIC: YYYYDEFF\n${tete}05/11/2026 CB X\n`).iban, DE.replace(/\s/g, ''));
+});
+
+// Relecture D137 (FAIBLE) : recollage seulement d'un 1er morceau trop court et d'une 2e ligne de 1 à 4 caractères majuscules ou chiffres.
+test('R3-3 recollage limité : ligne entière ou minuscules entre IBAN et BIC jamais recollées', () => {
+  assert.equal(ibanDuReleve('Informations de compte\nIBAN: FR14 2004 1010 0505 0001 3M02\n606\nBIC: XXXXFRP2\n').iban, 'FR1420041010050500013M02606');
+  assert.equal(ibanDuReleve('IBAN: FR14 2004 1010 0505 0001 3M02\nab6\nBIC: XXXXFRP2\n').iban, null);
+  assert.equal(ibanDuReleve('IBAN: FR14 2004 1010 0505 0001 3M02\nCOMPTE 606\nBIC: XXXXFRP2\n').iban, null);
+});
