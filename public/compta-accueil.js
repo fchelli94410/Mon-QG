@@ -110,9 +110,9 @@
       // D106 (A3) : entrées d'argent à expliquer = mêmes mots et même icône que dans Papiers
       if (b.etat === 'bloquant' && nq && b.entrees && b.entrees.bloquant) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer'), 'dire d’où vient chaque virement', ' data-onglet="2"'));
       else {
-        // D120 (C3) : enRetard = lignes « à justifier » sans papier depuis plus de 45 jours (api/_banque_juge.js, DELAI_JUSTIFIER), donc comprises dans les dépenses à justifier
+        // D120 (C3) : enRetard = lignes « à justifier » en retard (45 jours, ou date attenduLe dépassée pour un papier annuel, api/_banque_juge.js), donc comprises dans les dépenses à justifier
         const retard = b.etat === 'bloquant' && b.bloquantDebits && Array.isArray(b.enRetard) && b.enRetard.length && !(b.entrees && b.entrees.bloquant);
-        lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, retard ? (aj ? 'sans papier depuis plus de 45 jours, comprises dans les dépenses à justifier' : 'sans papier depuis plus de 45 jours') : 'contrôle de l’année', ' data-onglet="2"'));
+        lignes.push(ui.row(C.gris[0], C.gris[1], 'search', titre, retard ? (aj ? 'sans papier, délai dépassé, comprises dans les dépenses à justifier' : 'sans papier, délai dépassé') : 'contrôle de l’année', ' data-onglet="2"'));
       }
     }
     h += `<div class="card">${lignes.join('') || '<div class="pad"><div class="s">État de la préparation du bilan non reçu : à vérifier.</div></div>'}</div>`;

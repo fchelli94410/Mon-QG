@@ -7,10 +7,10 @@ import { readFileSync } from 'node:fs';
 const src = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const json = (f) => JSON.parse(readFileSync(new URL(`../config/${f}`, import.meta.url), 'utf8'));
 
-test('A-1 : Accueil : « Expliquer N lignes du relevé » et ce que compte enRetard (plus de 45 jours, comme DELAI_JUSTIFIER)', async () => {
+test('A-1 : Accueil : « Expliquer N lignes du relevé » et ce que compte enRetard (délai dépassé : 45 jours ou date attenduLe)', async () => {
   const c = src('compta-accueil.js');
   assert.match(c, /`Expliquer \$\{pl\(b\.enRetard\.length, 'ligne du relevé', 'lignes du relevé'\)\}`/);
-  assert.match(c, /sans papier depuis plus de 45 jours, comprises dans les dépenses à justifier/);
+  assert.match(c, /sans papier, délai dépassé, comprises dans les dépenses à justifier/);
   const { DELAI_JUSTIFIER } = await import('../api/_banque_juge.js');
   assert.equal(DELAI_JUSTIFIER, 45);
 });
