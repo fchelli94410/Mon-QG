@@ -82,9 +82,9 @@ const NOTER = '<form class="h8-noter" data-noter><input name="idee" maxlength="2
 export const squeletteIdees = () => squelette6('idees7', 120);
 
 /** Une idée de la revue, en grand, avec les 4 choix. */
-export function carteRevue(i, reste, auj, seule = false) {
+export function carteRevue(i, reste, auj, seule = false, sansCompte = false) {
   const lien = surLien(i.lien);
-  return `<div class="id7-revue" data-idee="${esc(i.id)}"><p class="id7-cpt" aria-live="polite">${chiffre(reste)} ${pluriel(reste, 'idée')} à revoir</p>`
+  return `<div class="id7-revue" data-idee="${esc(i.id)}">${sansCompte ? '' : `<p class="id7-cpt" aria-live="polite">${chiffre(reste)} ${pluriel(reste, 'idée')} à revoir</p>`}`
     + `<div class="carte id7-carte"><p class="id7-genre">${esc(i.genre === 'Idée business' ? 'Idée business' : 'Idée')}</p><h2 class="id7-titre">${esc(i.titre)}</h2>`
     + (i.detail ? `<p class="id7-detail">${esc(String(i.detail).slice(0, 400))}</p>` : '') + `<p class="id7-age">${esc(age(i.cree, auj))}</p>`
     + (lien ? `<a class="id7-fiche" href="${esc(lien)}" target="_blank" rel="noopener">${ic('lien')}Ouvrir la fiche</a>` : '') + '</div>'
@@ -105,7 +105,7 @@ const DIT = { tache: 'C’est une tâche, rangée dans « Un jour »', dossier: 
  * C78 : seule = une seule idée, celle qu'on vient de dicter (« Changer » de la feuille Ajouter) : la revue du mois n'est pas notée faite.
  * @param {HTMLElement} racine la page (.idees7) @param {any[]} idees @param {any} o outils de jour.js @param {{ seule?: boolean }} [opt]
  */
-export function commencerRevue(racine, idees, o, { seule = false } = {}) {
+export function commencerRevue(racine, idees, o, { seule = false, sansCompte = false } = {}) {
   const auj = racine.dataset.aujourdhui || '';
   if (!seule) ecrireRevue({ fait: auj, revient: 0 });
   const file = ordreRevue(idees);
@@ -115,7 +115,7 @@ export function commencerRevue(racine, idees, o, { seule = false } = {}) {
   let verrou = 0; // relecture GRAVE 1 : un double appui ne touche jamais la carte suivante
   const montrer = () => {
     verrou = Date.now() + VERROU_MS;
-    zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj, seule) : finRevue(seule);
+    zone.innerHTML = file.length ? carteRevue(file[0], file.length, auj, seule, sansCompte) : finRevue(seule);
     const premier = zone.querySelector(file.length ? '.id7-titre' : '.tout-fait b');
     if (premier) { premier.setAttribute('tabindex', '-1'); /** @type {HTMLElement} */ (premier).focus({ preventScroll: true }); }
     zone.querySelectorAll('[data-retour]').forEach((b) => { /** @type {HTMLElement} */ (b).onclick = () => { window.scrollTo(0, 0); o.charger('jour'); }; });
@@ -151,7 +151,7 @@ export function brancherIdees(racine, o, d) {
   const une = (li) => { // C122 (I1) : une idée choisie dans la liste, sa carte à droite
     const i = li && idees.find((x) => x && x.id === li.dataset.ideeId); if (!i || !cote) return;
     racine.querySelectorAll('[data-idee-id]').forEach((x) => x.classList.toggle('choisie', x === li));
-    commencerRevue(cote, [i], o, { seule: true });
+    commencerRevue(cote, [i], o, { seule: true, sansCompte: true });
   };
   racine.addEventListener('keydown', (e) => { const li = e.target instanceof Element && e.target.closest('[data-idee-id]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); une(li); } });
   racine.querySelector('[data-noter]')?.addEventListener('submit', async (e) => { // C122 (I3)

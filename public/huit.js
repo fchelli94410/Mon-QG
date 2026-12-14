@@ -52,7 +52,7 @@ export function colonne(j) {
   const titre = j.quand ? `${maj(j.quand)} <span>${esc(j.nom)}</span>` : maj(esc(j.nom));
   return `<section class="h8-col${j.quand === 'aujourd’hui' ? ' auj' : ''}" data-jour="${esc(j.date)}" aria-label="${esc(maj(j.long))}">`
     + `<header class="h8-tete"><h2>${titre}</h2><p>${j.cochables ? faitSur(j.faites, j.cochables) : ''}</p></header>`
-    + `<ol class="h8-cartes">${j.cartes.map((c, i) => carte(c, i > 0)).join('')}</ol>`
+    + `<ol class="h8-cartes">${j.cartes.map((c, i) => carte(c, i > 0)).join('')}</ol><p class="h8-encore" aria-hidden="true" hidden></p>`
     + `<button class="h8-ajout" data-ajout>+ Ajouter une action</button></section>`;
 }
 
@@ -89,7 +89,7 @@ export function resume(d) {
   const r = d.resume || {};
   const reste = (r.prevues_jour || 0) - (r.faites_jour || 0);
   const phrase = !r.prevues_jour ? 'Aujourd’hui : rien de prévu.' : reste <= 0 ? `Aujourd’hui : tout est fait (${r.prevues_jour}).`
-    : `Aujourd’hui : ${reste} chose${reste > 1 ? 's' : ''} à faire${r.retard_jour ? `, dont ${r.retard_jour} en retard` : ''}.`;
+    : `Aujourd’hui : ${reste} chose${reste > 1 ? 's' : ''} à faire${r.retard_jour ? `, dont ${r.retard_jour} en retard` : ''}${r.faites_jour ? ` (${r.faites_jour} déjà faite${r.faites_jour > 1 ? 's' : ''})` : ''}.`;
   const q = d.question ? `<button class="h8-question" data-aller="question">${esc(d.question.texte || d.question.titre || 'Une question t’attend')}</button>` : '';
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
   return `<div class="h8-page h8-resume"><header class="h8-haut"><h1>Résumé</h1><p>${esc(maj(d.date))}${r.prevues_jour ? ` · ${r.faites_jour} sur ${r.prevues_jour} fait${r.faites_jour > 1 ? 's' : ''} aujourd’hui` : ''}</p></header>${manque}${q}`
@@ -150,7 +150,7 @@ export async function chargerPlanche(vue) {
 function dessiner() {
   const p = $('#h8-planche'); const x = p ? p.scrollLeft : 0;
   $('#contenu').innerHTML = sousVue === 'resume' ? resume(donnees) : planche(donnees);
-  const n = $('#h8-planche'); if (n) { n.scrollLeft = x; n.addEventListener('scroll', reperes, { passive: true }); reperes(); }
+  const n = $('#h8-planche'); if (n) { n.scrollLeft = x; n.addEventListener('scroll', reperes, { passive: true }); reperes(); n.querySelectorAll('.h8-cartes').forEach((ol) => { ol.addEventListener('scroll', () => encore(ol), { passive: true }); encore(ol); }); }
   dessinerMenu(sousVue);
 }
 // C122 (H5) : les points sous la planche suivent les jours visibles ; ‹ › et un point font défiler
@@ -158,6 +158,13 @@ function reperes() {
   const p = $('#h8-planche'); if (!p) return;
   const g = p.getBoundingClientRect();
   p.querySelectorAll('.h8-col').forEach((c, i) => { const r = c.getBoundingClientRect(); const b = document.querySelector(`[data-point="${i}"]`); if (b) b.classList.toggle('vu', r.left >= g.left - 4 && r.right <= g.right + 4); });
+}
+// relecture C122 : une colonne trop longue dit combien de cartes restent en dessous
+function encore(ol) {
+  const p = ol.nextElementSibling; if (!p || !p.classList.contains('h8-encore')) return;
+  const bas = ol.getBoundingClientRect().bottom;
+  const n = [...ol.querySelectorAll(':scope > .h8-carte')].filter((c) => c.getBoundingClientRect().bottom > bas + 2).length;
+  p.hidden = !n; p.textContent = n ? `↓ ${n} autre${n > 1 ? 's' : ''} en dessous` : '';
 }
 function defiler(b) {
   const p = $('#h8-planche'); if (!p) return;
@@ -211,7 +218,7 @@ function ouvrir(li) {
   const rdv = li.dataset.genre === 'rdv' ? { titre: t ? t.textContent : '', detail: (li.querySelector('.h8-d') || {}).textContent || '', lien: li.dataset.lien || null, jour: col ? col.dataset.jour : null } : null;
   ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, cocher: () => cocher(li),
     titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
-    dossier: (id) => import('./dossiers.js?v=7').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
+    dossier: (id) => import('./dossiers.js?v=8').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
 }
 
 // ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire

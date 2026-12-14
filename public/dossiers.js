@@ -96,7 +96,7 @@ export function squeletteDossiers() {
 // ---------- la fiche d'un dossier ----------
 const attenteLigne = (a) => `<li class="ligne attente4" data-id="${esc(a.id)}" data-genre="${esc(a.genre || 'relance')}" role="button" tabindex="0">`
   + `<span class="avatar" aria-hidden="true">${esc(a.initiales || '?')}</span><span class="d-corps"><span class="t">${esc(a.qui || 'Une réponse')}</span>${a.objet ? `<span class="s">${esc(a.objet)}</span>` : ''}</span>`
-  + `${a.jours != null ? `<span class="jours" aria-label="${esc(`depuis ${a.jours} ${pluriel(a.jours, 'jour')}`)}">${a.jours} j</span>` : ''}</li>`;
+  + `${a.jours != null ? `<span class="jours" aria-label="${esc(`depuis ${a.jours} ${pluriel(a.jours, 'jour')}`)}">${surPc() ? `depuis ${a.jours} ${pluriel(a.jours, 'jour')}` : `${a.jours} j`}</span>` : ''}</li>`;
 const titreSection = (titre, n) => `<div class="section petite sec-dos"><h2>${esc(titre)}</h2>${n == null ? '' : `<span class="n">${n}</span>`}</div>`;
 
 /**

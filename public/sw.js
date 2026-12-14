@@ -1,8 +1,8 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v273';
+const VERSION = 'qg-v274';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
-const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=64', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=15', '/carte.js?v=6', '/v4.css?v=10', '/pages-v4.css?v=6', '/tout.js?v=4', '/fiche.js?v=7', '/ajouter.js?v=5', '/agenda.js?v=4', '/appareil.js?v=1', '/attends.js?v=4', '/attente.js?v=4', '/dossiers.js?v=7', '/question.js?v=5', '/bord.js?v=1', '/pages6.js?v=3', '/pages6.css?v=2', '/reponses.js?v=3', '/faitseul.js?v=3', '/asavoir.js?v=3', '/agenda.css?v=1', '/idees.js?v=6', '/pages7.js?v=6', '/reglages-ecran.js?v=3', '/pages7.css?v=1', '/huit.js?v=9', '/huit-glisser.js?v=1', '/huit-fiche.js?v=7', '/huit-ecrire.js?v=1', '/huit.css?v=8', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=65', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=15', '/carte.js?v=6', '/v4.css?v=10', '/pages-v4.css?v=6', '/tout.js?v=4', '/fiche.js?v=7', '/ajouter.js?v=5', '/agenda.js?v=4', '/appareil.js?v=1', '/attends.js?v=5', '/attente.js?v=4', '/dossiers.js?v=8', '/question.js?v=5', '/bord.js?v=1', '/pages6.js?v=3', '/pages6.css?v=2', '/reponses.js?v=3', '/faitseul.js?v=3', '/asavoir.js?v=3', '/agenda.css?v=1', '/idees.js?v=7', '/pages7.js?v=7', '/reglages-ecran.js?v=3', '/pages7.css?v=1', '/huit.js?v=10', '/huit-glisser.js?v=1', '/huit-fiche.js?v=7', '/huit-ecrire.js?v=1', '/huit.css?v=9', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

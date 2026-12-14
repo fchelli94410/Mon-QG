@@ -2,7 +2,7 @@
 // « Idées » (revue une fois par mois, IDE1, C76) lit la vue « idees » du cœur ; « Réglages » (ECR20) lit seulement l'appareil
 // (vue « reglages » : la date du jour). Pas de brief du soir ni de série (décision de Franck du 09/12).
 import { appliquerReglages } from './accueil.js?v=15';
-import { pageIdees, squeletteIdees, brancherIdees } from './idees.js?v=6';
+import { pageIdees, squeletteIdees, brancherIdees } from './idees.js?v=7';
 import { pageReglages, squeletteReglages, brancherReglages } from './reglages-ecran.js?v=3';
 
 export const PAGES7 = {

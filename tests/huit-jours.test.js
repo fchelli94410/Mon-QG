@@ -86,6 +86,11 @@ test('C122 (R1), test de garde : « Aujourd’hui » du Résumé = les cartes de
   const sansColonne = nombres({ taches: [{ id: 'x', statut: 'ouverte', date: J(-3) }], relances: [{ id: 'y', statut: 'ouverte', genre: 'attente', prochaine: J(-2) }], evenements: [], liens: {} }, AUJ);
   assert.equal(sansColonne.find((x) => x.cle === 'tache').valeurs[0], 1, 'tâche en retard = aujourd’hui');
   assert.equal(sansColonne.find((x) => x.cle === 'relance').valeurs[1], 1, 'relance en retard = cette semaine aussi');
+  // relecture C122 : chaque ligne du tableau va croissant, Aujourd’hui ≤ Semaine ≤ Mois ≤ Année (« — » mis à part)
+  for (const x of [...v.resume.genres, ...sansColonne]) {
+    const vals = x.valeurs.filter((n) => n != null);
+    for (let i = 1; i < vals.length; i++) assert.ok(vals[i - 1] <= vals[i], `${x.cle} : ${x.valeurs.join(' ≤ ')}`);
+  }
 });
 
 test('TAC11 : glisser vers un autre jour change la date par le cœur (miroir, _cascade), jamais un PATCH Notion direct', async () => {

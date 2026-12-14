@@ -95,7 +95,7 @@ export function pageAttends(d, { luLe = null, pc = surPc() } = {}) {
       + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p><aside class="h8-cote" aria-label="Détail de l’attente"></aside>' + pied;
   }
   return tete + '<div class="section petite"><h2>La plus ancienne en haut</h2></div>'
-    + `<div class="carte"><ul class="attends-liste" aria-label="J’attends">${l.map(ligneAttenteHTML).join('')}</ul></div>`
+    + `<div class="carte"><ul class="attends-liste" aria-label="J’attends">${l.map((a) => ligneAttenteHTML(a)).join('')}</ul></div>`
     + '<p class="note-bas">Mon QG cherche la réponse partout et prépare seul la relance après 5 jours ouvrés. Rien ne part sans toi.</p>' + pied;
 }
 
