@@ -762,6 +762,8 @@
       "avis-ir": {
         "faitPar": "avecToi",
         "geste": "télécharger l’avis sur impots.gouv et le déposer dans Mon QG",
+        "raison": "l’avis est dans ton espace impots.gouv, où le robot ne se connecte pas (pc/sites-factures.json : « SEC3 : aucune connexion à impots.gouv »)",
+        "preuve": "api/_perso.js",
         "prepare": {
           "faitPar": "appli",
           "quoi": "l’avis rejoué depuis la déclaration déposée et l’écart dit",
@@ -770,7 +772,7 @@
       },
       "solde-ir": {
         "faitPar": "toi",
-        "geste": "laisser passer le prélèvement : avoir l’argent sur le compte du prélèvement à la source"
+        "geste": "payer le solde : prélèvement automatique sur le compte du prélèvement à la source"
       }
     },
     "parObligation": {

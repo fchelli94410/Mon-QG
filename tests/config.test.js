@@ -50,6 +50,9 @@ function instantane() {
   delete out.etatPerso.aVerifier; delete out.etatPerso.anClos.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
   delete out.etatPerso.anEstime.conseil; delete out.etatPerso.anEstime.conseilRelance; // 07/12 (T13) : conseil de l'année lu dans config/perso.json, testé ci-dessous
   delete out.etatFci.anClos.argent; delete out.etatChelsy.anClos.argent; delete out.etatChelsy.anClos.sciNoms; // 07/12 (T13) : lignes « Argent et dettes » (libellés de config/<id>.json), testées dans tests/valeurs-en-dur.test.js
+  // 14/12 (relecture D125) : estimerAnnee renvoie aussi « deduction » (même calcul qu'avant), testée dans tests/compta-perso-p3.test.js
+  const sansDeduction = (o) => { if (o && typeof o === 'object') { if ('totalAPayer' in o && 'deficitFoncier' in o) delete o.deduction; for (const v of Object.values(o)) sansDeduction(v); } };
+  sansDeduction(out.etatPerso); sansDeduction(out.perso);
   delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
