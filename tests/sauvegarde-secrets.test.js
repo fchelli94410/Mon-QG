@@ -116,3 +116,83 @@ test('sauvegarde 4 : longues chaînes signalées dans le LISEZ-MOI de l’export
   const t = await signaler({ sujet: 'longues-chaines', detail: '1 longue(s) chaîne(s) : tables/qg_taches.csv : Zq81…' }, { k, quand: '2026-12-07', noterJournal: async (l) => { journal.push(l); } });
   assert.deepEqual([t.action, t.titre, journal.length], ['journal', 'Export complet : longues chaînes à vérifier (secret possible)', 1]);
 });
+
+// C120 (14/12) : fausses alertes « secret trouvé » de la sauvegarde de nuit. Le masquage ne change pas ; seul un secret PROBABLE est
+// compté (valeur après un séparateur, d'un seul mot, forme de jeton) et décrit { table, id, champ, motif } sans la valeur.
+// Exemples inventés.
+import { fileURLToPath } from 'node:url';
+import { secretsProbables, ressembleSecret, secretsRestants, masquerTexte } from '../api/_secret.js';
+import { casesSecretes, lieuxSecrets } from '../api/_garde.js';
+const ymlC120 = () => readFileSync(fileURLToPath(new URL('../.github/workflows/sauvegarde.yml', import.meta.url)), 'utf8');
+
+test('C120 : phrase qui PARLE de mots de passe masquée mais pas comptée ; « PIN 2026 », « mot de passe : soleil », « mdp soleil » comptés', () => {
+  const neComptePas = ['Mettre les mots de passe des sites dans l’outil', 'Penser au mot de passe du portail de la mairie', 'Changer le PIN de la carte SIM bientôt'];
+  const compte = ['PIN 2026', 'mot de passe : soleil', 'mdp soleil', 'Le mot de passe Free est Hunter2xyz', 'digicode 4B7291', 'mot de passe\nsoleil94'];
+  for (const t of neComptePas) {
+    assert.notEqual(masquerTexte(t).texte, t, `toujours masqué : ${t}`);
+    assert.deepEqual(secretsProbables(t), [], `ne compte pas : ${t}`);
+  }
+  for (const t of compte) {
+    assert.notEqual(masquerTexte(t).texte, t, `masqué : ${t}`);
+    assert.ok(secretsProbables(t).length > 0, `compte : ${t}`);
+  }
+  assert.deepEqual(secretsProbables('mot de passe : soleil'), ['valeur après un séparateur']);
+  assert.deepEqual(secretsProbables('mdp soleil'), ['valeur d’un seul mot']);
+  assert.deepEqual(secretsProbables('rien à voir ici'), []);
+});
+
+test('C120 : « CVC 1250 € » (chauffage) masqué mais pas compté ; « CB … cvv 123 » compté ; jetons toujours comptés', () => {
+  assert.notEqual(masquerTexte('Devis CVC 1250 € pour la chaudière').texte, 'Devis CVC 1250 € pour la chaudière', 'le masquage ne change pas');
+  assert.deepEqual(secretsProbables('Devis CVC 1250 € pour la chaudière'), []);
+  assert.deepEqual(secretsProbables('Paiement CB Visa, cvv 123'), ['cryptogramme de carte']);
+  assert.deepEqual(secretsProbables('cvc 456 au dos de la carte'), ['cryptogramme de carte']);
+  assert.deepEqual(secretsProbables('cryptogramme : 456'), ['cryptogramme de carte'], '« cryptogramme » compte toujours');
+  assert.deepEqual(secretsProbables(`clé ${AIZA}`), ['clé Google']);
+  assert.deepEqual(secretsProbables(JSON.stringify({ ['api' + '_key']: 'abc' + '123def456' })), ['champ JSON sensible']);
+});
+
+test('C120 : longues chaînes - identifiants OneDrive et Outlook, morceaux de noms de fichiers non signalés ; un vrai jeton toujours signalé', () => {
+  const oneDrive = '01' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const outlook = 'AAMkAGI2TG93AAA1ZjQ5LTk0YjEtNDZiNi05ZWRmLWUzYmQ4NjA0MGZhOQBGAAAAAAD';
+  const fichier = 'Releve_2026-11-05_compte-courant_LCL.v2';
+  for (const c of [oneDrive, outlook, 'AQMkADAwATM3ZmYAZS1lYzA2LWIzMGItMDACLTAwCgBGAAAD', fichier]) assert.equal(ressembleSecret(c), false, c);
+  assert.equal(ressembleSecret('Zq81Lm02Np93Kr74Ts65Vu56'), true, 'chaîne au hasard : signalée');
+  assert.equal(ressembleSecret('tok_9fQ2xLm81Rt7Zp03Ws64Kv'), true, 'un morceau de plus de 12 signes : signalé');
+  assert.deepEqual(secretsRestants(`${oneDrive} ${outlook} ${fichier} Zq81Lm02Np93Kr74Ts65Vu56`).signalements, ['Zq81Lm02Np93Kr74Ts65Vu56']);
+});
+
+test('C120 : la page de sauvegarde décrit chaque case comptée { table, id, champ, motif } sans la valeur ; titre du Journal par case', async () => {
+  const base = [
+    { id: 'a1', titre: 'Mettre les mots de passe des sites dans l’outil', detail: 'mot de passe : Hunter2xyz', meta: { note: ['ok', 'mdp soleil94'], refresh_token: 'x' } },
+    { id: 'a2', titre: 'Devis CVC 1250 €', detail: `clé ${AIZA}` }
+  ];
+  const r = await pageSauvegarde('qg_taches', '', async () => Object.assign(base.map((x) => structuredClone(x)), { total: 2 }));
+  assert.deepEqual(r.cases, [
+    { table: 'qg_taches', id: 'a1', champ: 'detail', motif: 'valeur après un séparateur' },
+    { table: 'qg_taches', id: 'a1', champ: 'meta.note.1', motif: 'valeur d’un seul mot' },
+    { table: 'qg_taches', id: 'a2', champ: 'detail', motif: 'clé Google' }
+  ]);
+  assert.deepEqual([r.masquees, r.masquees_toutes], [3, 5], 'tout est masqué (5 cases), 3 comptées');
+  const texte = JSON.stringify([r.lignes, r.cases]);
+  for (const s of ['Hunter2xyz', 'soleil94', AIZA, '1250']) assert.ok(!texte.includes(s), `${s} en clair`);
+  assert.deepEqual(casesSecretes({ 'note PIN 4821': 'x' }), [{ champ: `note PIN ${MASQUE} (nom)`, motif: 'valeur d’un seul mot' }], 'nom de champ masqué');
+  // détail envoyé par le robot : « table:champ (motif) ; » puis « table (N) ; » → le titre cite les cases
+  const d = 'qg_taches:detail (valeur après un séparateur) ; qg_taches:detail (clé Google) ; qg_taches (3) ; qg_etat (1) ; ';
+  assert.deepEqual(lieuxSecrets(d), ['qg_taches:detail (valeur après un séparateur)', 'qg_taches:detail (clé Google)', 'qg_etat (1)']);
+  const journal = [];
+  const k = { base: { etatEcrire: async () => {}, etat: async () => null, lireEtat: async () => null, etats: async () => ({}), un: async () => null, lire: async () => [] } };
+  const t = await signaler({ sujet: 'secret-sauvegarde', detail: d }, { k, quand: '2026-12-14', noterJournal: async (l) => { journal.push(l); } });
+  assert.equal(t.titre, 'Secret trouvé dans qg_taches:detail (valeur après un séparateur), qg_taches:detail (clé Google), qg_etat (1), à retirer'.slice(0, 120));
+  assert.ok(journal[0].resume.includes(d.trim().replace(/[\s;]+$/, '')), 'le détail garde les cases, non masqué');
+  // les lignes écrites dans lecture.txt (et restauration.txt) ne bloquent jamais la relecture finale (verifier-secrets)
+  const motifs = ['valeur après un séparateur', 'valeur d’un seul mot', 'code chiffré', 'numéro de carte', 'jeton JWT', 'clé d’API', 'clé Google', 'clé de la base', 'jeton GitHub', 'jeton Slack', 'clé AWS', 'jeton Microsoft', 'clé privée', 'jeton Bearer', 'champ JSON sensible', 'paramètre d’adresse sensible', 'cryptogramme de carte', 'code d’OAuth'];
+  for (const m of motifs) {
+    const l = `qg_etat : à retirer de la base, ligne brief:2026-12-14, case valeur.note (${m})`;
+    assert.deepEqual(secretsRestants(l).bloquants, [], l);
+    assert.equal(masquerTexte(`qg_etat:valeur.note (${m}) ; `).texte, `qg_etat:valeur.note (${m}) ; `, m);
+  }
+  const y = ymlC120();
+  assert.match(y, /jq -r '\[\.cases\[\]\? \| "\\\(\.table\):\\\(\.champ\) \(\\\(\.motif\)\)"\] \| unique \| \.\[\]'/);
+  assert.match(y, />> sauvegarde\/lecture\.txt; SECRETS="\$SECRETS\$\(echo "\$C"/);
+  assert.ok(!/\.valeur|\.texte\b/.test(y.split('\n').find((l) => l.includes('.cases[]')) || ''), 'le robot n’écrit jamais de valeur');
+});

@@ -80,15 +80,22 @@ function luhn(d) {
   return s % 10 === 0;
 }
 
-/** Passages secrets du texte : [{ debut, fin }] (positions dans le texte d'origine), triés. @param {any} t */
+// C120 : noms des motifs comptés (ni « mot de passe », ni « secret », ni « : » : ils sont écrits dans lecture.txt et le Journal,
+// relus par les mêmes règles)
+const MOTIF_SEP = 'valeur après un séparateur';
+const MOTIF_UN_MOT = 'valeur d’un seul mot';
+
+/** Passages secrets du texte : [{ debut, fin, motif, probable }] (positions dans le texte d'origine), triés. C120 : `probable` dit si le
+ *  passage compte pour l'alerte de la sauvegarde (valeur après un séparateur, d'un seul mot, code chiffré, n° de carte) ; le masquage
+ *  ne le lit pas (tout passage reste masqué). @param {any} t */
 export function passagesSecrets(t) {
   const n = norm1(t).replace(RE_MAIL, blanc).replace(RE_IBAN, blanc);
-  /** @type {{ debut: number, fin: number }[]} */
+  /** @type {{ debut: number, fin: number, motif?: string, probable?: boolean }[]} */
   const out = [];
   // 6e relecture : après un mot-clé fort, le masque court jusqu'à la fin de la LIGNE, sauf les phrases de tête reconnues comme
   // indication ; une valeur seule (un mot) à la ligne suivante d'une indication ou d'un mot-clé sans valeur est masquée aussi
   const finLigne = (i) => { const k = n.indexOf('\n', i); return k < 0 ? n.length : k; };
-  const valeurSeule = (i) => { const l = n.slice(i, finLigne(i)), v = l.trim(); return v && !/\s/.test(v) && v.length <= 40 && !/[:=]$/.test(v) && !indication(v) ? { debut: i + l.indexOf(v), fin: i + l.indexOf(v) + v.length } : null; };
+  const valeurSeule = (i) => { const l = n.slice(i, finLigne(i)), v = l.trim(); return v && !/\s/.test(v) && v.length <= 40 && !/[:=]$/.test(v) && !indication(v) ? { debut: i + l.indexOf(v), fin: i + l.indexOf(v) + v.length, motif: MOTIF_UN_MOT, probable: true } : null; };
   for (const m of n.matchAll(RE_FORT)) {
     const apres = Number(m.index) + m[0].length;
     let fin = finLigne(apres);
@@ -116,11 +123,14 @@ export function passagesSecrets(t) {
     if (!reste.trim()) { if (n[fin] === '\n') { const vs = valeurSeule(fin + 1); if (vs) out.push(vs); } continue; }
     const suite = RE_SUITE.exec(reste);
     if (suite) reste = reste.slice(0, suite.index + (/^[!?]/.test(suite[1]) && /\S/.test(reste[suite.index - 1] || '') ? suite[1].length : 0)); // « Soleil94! » : le « ! » collé est masqué
-    out.push({ debut: k + (reste.length - reste.trimStart().length), fin: k + reste.trimEnd().length });
+    const p = { debut: k + (reste.length - reste.trimStart().length), fin: k + reste.trimEnd().length };
+    // C120 : une phrase de plusieurs mots sans séparateur PARLE d'un mot de passe (« mettre les mots de passe des sites dans
+    // l'outil ») : masquée quand même, mais pas comptée comme secret probable
+    out.push({ ...p, motif: sep ? MOTIF_SEP : MOTIF_UN_MOT, probable: !!sep || !/\s/.test(n.slice(p.debut, p.fin)) });
   }
   for (const m of n.matchAll(RE_CODE)) {
     if (FORMULAIRES.has(m[1])) continue;
-    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin });
+    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin, motif: 'code chiffré', probable: true });
   }
   // n° de carte : valide par Luhn ET dit comme tel (carte, CB, Visa, Mastercard juste avant) ou 16 chiffres groupés par 4 ;
   // jamais un numéro fiscal (13 chiffres) ni un n° de sécurité sociale
@@ -128,7 +138,7 @@ export function passagesSecrets(t) {
     const d = m[0].replace(/\D/g, ''), i = Number(m.index);
     const dite = /(?:carte|cb|visa|mastercard|master\s*card|amex|american\s+express)(?![a-z])[^.;\n\d]{0,25}$/.test(n.slice(Math.max(0, i - 40), i));
     const groupee = /^\d{4}([ -])\d{4}\1\d{4}\1\d{4}$/.test(m[0]);
-    if (d.length >= 13 && d.length <= 19 && luhn(d) && (dite || groupee)) out.push({ debut: i, fin: i + m[0].length });
+    if (d.length >= 13 && d.length <= 19 && luhn(d) && (dite || groupee)) out.push({ debut: i, fin: i + m[0].length, motif: 'numéro de carte', probable: true });
   }
   return out.sort((a, b) => a.debut - b.debut);
 }
@@ -302,10 +312,35 @@ export function masquerObjet(v, profondeur = 0) {
 // noms de fichiers, clés « a:b », adresses, e-mails, empreintes hexadécimales et identifiants UUID.
 const LARGE = /[A-Za-z0-9_\-+/=.:@\\]{24,}/g;
 /** @param {string} c */
+// C120 : formats connus qui ne sont pas des secrets : identifiant OneDrive (« 01 » + 32 signes A-Z2-7), identifiant Outlook / Graph
+// (AAMk…, AQMk…, AAkA…), chaîne coupée par « _ », « - » ou « . » dont chaque morceau fait 12 signes ou moins (nom de fichier)
+const RE_ONEDRIVE = /^01[A-Z2-7]{32}$/;
+const RE_OUTLOOK = /^(?:AAMk|AQMk|AAkA)[A-Za-z0-9_=+/-]+$/;
+const morceauxCourts = (/** @type {string} */ c) => /[_.-]/.test(c) && c.split(/[_.-]+/).every((x) => x.length <= 12);
 export function ressembleSecret(c) {
+  if (RE_ONEDRIVE.test(c) || RE_OUTLOOK.test(c) || morceauxCourts(c)) return false;
   if (!/[A-Za-z]/.test(c) || !/\d/.test(c) || /[/\\@:]/.test(c) || /\.[A-Za-z][A-Za-z0-9]{1,4}$/.test(c) || /^https?:/i.test(c)) return false;
   return !/^[0-9a-f]{32,}$/i.test(c) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c);
 }
+// C120 : cvv / cvc + 3 ou 4 chiffres ne comptent pour l'alerte que si une carte est dite à 40 signes ou moins (« CVC 1250 € » =
+// chauffage) ; « cryptogramme » compte toujours. Le masquage ne change pas (le passage reste masqué).
+const RE_CARTE_PRES = /(?<![a-z])(?:carte|cb|visa|master\s*card)(?![a-z])/i;
+const nomMotif = (/** @type {string} */ nom) => nom.replace('champ secret en JSON', 'champ JSON sensible').replace('paramètre secret d’une adresse', 'paramètre d’adresse sensible');
+/** C120 : motifs des passages masqués qui comptent comme secret PROBABLE (sauvegarde de nuit) ; [] = rien à signaler. Jamais la
+ *  valeur. Une phrase de plusieurs mots sans séparateur après « mot de passe » n'y est pas. @param {any} t @returns {string[]} */
+export function secretsProbables(t) {
+  const s = String(t ?? '');
+  /** @type {string[]} */
+  const motifs = [];
+  for (const x of passagesFormes(s)) {
+    const d0 = Math.max(0, x.debut - 30), mot = x.nom === 'cryptogramme de carte' ? /(?<![a-z])(?:cvv2?|cvc)\s*[:=]?\s*$/i.exec(s.slice(d0, x.debut)) : null;
+    if (mot && !RE_CARTE_PRES.test(s.slice(Math.max(0, d0 + mot.index - 40), d0 + mot.index)) && !RE_CARTE_PRES.test(s.slice(x.fin, x.fin + 40))) continue;
+    motifs.push(nomMotif(x.nom));
+  }
+  for (const x of passagesSecrets(s)) if (x.probable && x.motif) motifs.push(x.motif);
+  return [...new Set(motifs)];
+}
+
 /**
  * Relecture d'un texte exporté → { bloquants, signalements }. bloquants : passages que les règles de ce fichier masqueraient
  * encore (un seul = export refusé) ; signalements : longues chaînes qui pourraient être un secret inconnu (dites, sans bloquer).
