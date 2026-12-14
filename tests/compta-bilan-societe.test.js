@@ -141,13 +141,17 @@ test('Chelsy Invest (société civile, non assujettie, sans dépôt au greffe) :
 });
 
 // relecture F3 (MOYEN 1) : liasse de l'année lue chez le cabinet, décision signée pas lue = année « établie par le cabinet »
+// D118 (C1, 14/12) : le PV signé de Chelsy 2025 est lu (config) ; la règle « établie par le cabinet » reste testée sur une copie sans lui
+const CH_ETABLI = (() => { const c = copie(CHELSY); delete c.approbation.decisionsLues; return c; })();
 test('année établie par le cabinet (liasse lue, décision signée pas lue) : règles de l’année close, approbation à fournir', () => {
-  assert.ok(!(CHELSY.approbation.decisionsLues || {})[String(CLOSE)], 'prémisse : décision signée de Chelsy pas lue');
+  const CHELSY = CH_ETABLI;
+  assert.ok(!(CHELSY.approbation.decisionsLues || {})[String(CLOSE)], 'prémisse : décision signée pas lue');
   assert.ok(CHELSY[`annee${CLOSE}`].source, 'prémisse : liasse de Chelsy lue');
   const l = etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: CHELSY, decl: null, papiers: null });
   formeValide(l);
+  // D118 : écritures de fin 2025 de Chelsy lues (liasse.annees.2025.coupure.source) : clôture « fait » (règle M3)
   const etats = Object.fromEntries(l.map((e) => [e.id, e.etat]));
-  assert.deepEqual(etats, { papiers: ETATS.fait, ecritures: ETATS.aVerifier, coupure: ETATS.aVerifier, tva: ETATS.aVerifier, is: ETATS.fait, liasse: ETATS.fait, approbation: ETATS.aVerifier, greffe: ETATS.fait });
+  assert.deepEqual(etats, { papiers: ETATS.fait, ecritures: ETATS.aVerifier, coupure: ETATS.fait, tva: ETATS.aVerifier, is: ETATS.fait, liasse: ETATS.fait, approbation: ETATS.aVerifier, greffe: ETATS.fait });
   assert.equal(par(l, 'papiers').detail, 'Grand livre du cabinet lu.');
   const lia = par(l, 'liasse'); assert.match(lia.source, /2025 - Bilan - Chelsy Invest\.pdf/);
   for (const e of l) assert.doesNotMatch(e.detail, /déposer|à faire/i, `${e.id} : ${e.detail}`);
@@ -196,13 +200,23 @@ test('vue serveur, année close : parcours et résumé LUS (décision signée, l
 });
 
 test('vue serveur, année établie par le cabinet : rien relu sur OneDrive, pièces du cabinet listées', async () => {
-  const b = await etatBilan('chelsy', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: CHELSY, auj: AUJ, lien: async () => null,
+  const b = await etatBilan('chelsy', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: CH_ETABLI, auj: AUJ, lien: async () => null,
     at: undefined, declaration: () => { throw new Error('ne doit pas être lu'); }, papiers: () => { throw new Error('ne doit pas être lu'); } });
   assert.equal(b.close, false); assert.equal(b.etabli, true); formeValide(b.etapes);
   assert.equal(par(b.etapes, 'liasse').etat, ETATS.fait); assert.equal(b.resume, null);
   assert.ok(b.documents.cabinet.some((d) => d.id === 'liasse') && !b.documents.cabinet.some((d) => d.id === 'decision'));
   const t = txt(vue({ id: 'chelsy', type: 'societeIS' }, { annee: CLOSE, _bilan: b }, ui));
   assert.match(t, /établis par le cabinet/); assert.doesNotMatch(t, /en cours jusqu’au/);
+});
+
+test('D118 : Chelsy, PV signé lu = année close, résultat du PV, rien relu sur OneDrive', async () => {
+  const b = await etatBilan('chelsy', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: CHELSY, auj: AUJ, lien: async () => null,
+    at: undefined, declaration: () => { throw new Error('ne doit pas être lu'); }, papiers: () => { throw new Error('ne doit pas être lu'); } });
+  assert.equal(b.close, true); formeValide(b.etapes);
+  assert.equal(b.resume.resultat, 434876);
+  assert.match(b.resume.source, /PV AG approbation comptes/);
+  assert.equal(par(b.etapes, 'approbation').etat, ETATS.fait);
+  assert.equal(par(b.etapes, 'coupure').etat, ETATS.fait, 'écritures de fin 2025 lues (coupure.source)');
 });
 
 test('vue serveur, année en cours : lit la déclaration et les papiers (injectés), panne = « à vérifier »', async () => {

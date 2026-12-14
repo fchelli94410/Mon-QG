@@ -292,6 +292,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const depart = (prec.balance.find((/** @type {any} */ x) => x.num === c.compte) || {}).solde;
       const ch = enchainer(lus.filter((l) => !l.erreurs.length), { soldeDepart: depart });
       erreursReleves.push(...ch.erreurs.map((e) => `compte ${c.compte} : ${e}`));
+      for (const d of ch.doublons || []) pointsReleves.push({ titre: `Compte ${c.compte} : relevé du ${String(d.au).split('-').reverse().join('/')} déposé ${d.noms.length} fois, compté une fois`, detail: `Mêmes dates, soldes et totaux : ${d.noms.join(' ; ')}. Un des fichiers peut être retiré de OneDrive.` }); // D118 (C1)
       const cl = classerOperations(ch.releves.flatMap((r) => r.operations.map((/** @type {any} */ o) => ({ ...o, releve: pieceReleve(r.nom) }))), c.regles || rcfg.regles, { banque: c.compte });
       const sansNom = ch.releves.filter((/** @type {any} */ r) => pieceReleve(r.nom) === RELEVE_SANS_NOM).length;
       if (sansNom) pointsReleves.push({ titre: `Compte ${c.compte} : ${sansNom} relevé(s) sans nom de fichier`, detail: `Pièce du FEC « ${RELEVE_SANS_NOM} » : retrouver le fichier du relevé dans OneDrive.` });
