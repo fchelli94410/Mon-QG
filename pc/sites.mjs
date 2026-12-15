@@ -57,7 +57,7 @@ export function validerConfig(conf) {
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     if (s.lienFacture !== undefined) { const f = s.lienFacture || {}; try { if (!f.texte || INTERDIT.test(f.texte)) throw new Error(); new RegExp(f.texte, 'i'); } catch { pb.push(`${n} : motif lienFacture illisible ou interdit`); } if (!/^[a-z0-9.-]+\.[a-z]+$/.test(f.domaine || '')) pb.push(`${n} : domaine lienFacture illisible`); } // D206
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
-    if (s.rangement !== undefined && !(s.rangement.dossier && (s.rangement.releve || (s.rangement.banque && s.rangement.entite)))) pb.push(`${n} : rangement = dossier, puis releve, ou banque et entite`);
+    if (s.rangement !== undefined && !(s.rangement.dossier && (s.rangement.releve || (s.rangement.motif && s.rangement.nom) || (s.rangement.banque && s.rangement.entite)))) pb.push(`${n} : rangement = dossier, puis releve, ou motif et nom, ou banque et entite`);
     if (s.telephone !== undefined && s.telephone !== true) pb.push(`${n} : telephone = true seulement (validation dans l'appli du téléphone)`);
     if (s.titulaire !== undefined) { try { if (!String(s.titulaire).trim()) throw new Error(); new RegExp(s.titulaire, 'i'); } catch { pb.push(`${n} : motif titulaire vide ou illisible`); } }
     // D200 : codeMail = motif de l'expéditeur du mail qui porte le code (lu dans Outlook du PC) ; jamais pour une banque
@@ -122,7 +122,7 @@ const PDF_TEXTE = /t[ée]l[ée]charg|download|\bpdf\b/i;
 // Lien ou bouton de PDF permis : { texte, href } lus sur la page.
 export function lienPermis({ texte = '', href = '' } = {}) {
   const t = String(texte).replace(/\s+/g, ' ').trim();
-  if (INTERDIT.test(t) || TIERS.test(t) || HREF_INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
+  if (INTERDIT.test(t) || TIERS.test(t) || /^(print|imprimer)\b|\bcsv\b/i.test(t) || HREF_INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
   // liste blanche : le lien dit « télécharger », « download » ou « PDF », ou pointe vers un fichier .pdf ; rien d'autre
   return /\.pdf([?#;]|$)/i.test(href || '') || PDF_TEXTE.test(t);
 }

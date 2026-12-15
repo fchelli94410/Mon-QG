@@ -375,6 +375,8 @@
 | `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
 | `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
 | `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |
+| `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
+| `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
 | `pc/cle-pc.mjs` | Crée une fois la clé du PC (V8, 07/12) : clé privée Ed25519 dans le coffre de Windows « MonQG:clepc », jamais affichée ; clé publique affichée et copiée pour la variable Vercel `QG_PC_CLE` |
