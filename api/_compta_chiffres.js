@@ -20,7 +20,7 @@ const somme = (/** @type {any[]} */ L, /** @type {string} */ k = 'montant') => L
 export function lignesResultatBien(b, acquisitions, an, sansArgent) {
   const court = (/** @type {any} */ t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 90);
   const L = [];
-  for (const r of liste(b && b.lignesRecettes)) if (r && r.compte) L.push({ k: 'loyers', date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes` });
+  for (const r of liste(b && b.lignesRecettes)) if (r && r.compte) L.push({ k: 'loyers', date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes`, ...(r.cloture ? { sansArgent: true } : {}) }); // D260 : 418 / 487 sans argent
   for (const c of liste(b && b.lignesCharges)) {
     if (!c || c.traitement !== 'Charge') continue;
     const fam = String(c.categorie || '').trim() || 'Divers', lib = court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || fam;
@@ -34,7 +34,7 @@ export function lignesResultatBien(b, acquisitions, an, sansArgent) {
 }
 
 /** Une ligne pour la réponse : euros, signe de l'effet sur le chiffre (+ entre, − sort). @param {any} x @param {number} sg */
-const ligne = (x, sg) => ({ date: String(x.date || '').slice(0, 10), libelle: x.libelle, montant: eur(sg * (Number(x.montant) || 0)), ...(x.famille ? { famille: x.famille } : {}), source: x.source, ...(x.bloc ? { total_en_bloc_a_decouper: true } : {}), ...(x.sansArgent ? { ecriture_sans_argent: true } : {}), ...(x.sansDebit ? { [x.nonPaye ? 'pas_payee' : 'aucun_debit_lu']: true } : {}) }); // D222
+const ligne = (x, sg) => ({ date: String(x.date || '').slice(0, 10), libelle: x.libelle, montant: eur(sg * (Number(x.montant) || 0)), ...(x.famille ? { famille: x.famille } : {}), source: x.source, ...(x.bloc ? { total_en_bloc_a_decouper: true } : {}), ...(x.sansPiece ? { payee_sans_piece: true } : {}), ...(x.sansArgent ? { ecriture_sans_argent: true } : {}), ...(x.sansDebit ? { [x.nonPaye ? 'pas_payee' : 'aucun_debit_lu']: true } : {}) }); // D222
 const SG = /** @type {Record<string, number>} */ ({ loyers: 1, depenses: -1, pret: -1, impots: -1, charges: -1, amort: -1 });
 const controle = (/** @type {number} */ tot, /** @type {any} */ v) => (typeof v === 'number' ? { somme_des_lignes: eur(tot), egal: tot === v } : { somme_des_lignes: eur(tot), egal: null });
 

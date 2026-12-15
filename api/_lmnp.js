@@ -14,7 +14,7 @@ import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { classerParRegle, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
 import { jugerBanque, statutJuge, couverturePointage, resumeDuPointage, familleBunq, compteBunq, comptesAttendus } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
-import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
+import { disponibilitesLMNP } from './_compta_cashflow.js'; import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -26,7 +26,7 @@ import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, 
 import { poidsReportsDecides, sourcePoidsDecides, centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
-import { liasseLMNP } from './_lmnp_liasse.js';
+import { liasseLMNP } from './_lmnp_liasse.js'; import { ecrituresCloture, appliquerCloture, entreesCloture } from './_lmnp_cloture.js';
 import { voyant, voyantRobot, TACHES_ROBOT, bilanSuivant } from './_collecte_voyants.js'; // 06/12 : sortis d'ici (fichier au plafond)
 export { voyant, bilanSuivant };
 import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js'; import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
@@ -640,7 +640,7 @@ async function fecFCIDe(at, an, sourcesNonLues) {
   }
 }
 
-export function calculerChiffres({ charges, recettes, amortissements, reports, an = new Date().getFullYear() }) { // 07/12 (T13) : plus 2026 écrit en dur
+/** @param {{ charges: any[], recettes: any[], amortissements: any[], reports: any[], an?: number, cloture?: any }} o */ export function calculerChiffres({ charges, recettes, amortissements, reports, an = new Date().getFullYear(), cloture = null }) { // D260 : cloture = sources de la fin d'année (api/_lmnp_cloture.js), null = pas d'écriture (année close, autres appels) // 07/12 (T13) : plus 2026 écrit en dur
   const erreurs = [];
   const infos = [];
   const parLigne = { 242: 0, 244: 0, 294: 0 };
@@ -727,6 +727,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     const categorie = categorieImmo(a.Composant);
     dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });
+  const clo = cloture ? appliquerCloture(biens, parLigne, ecrituresCloture({ ...cloture, an, charges, recettes }), erreurs) : null; if (clo) infos.push(...clo.infos); // D260 (G3) : 408, 418, 486, 487, intérêts courus, extournes
   // Reports : déficits (par année d'origine si la ligne la donne, « Déficits antérieurs (2019) ») et amortissements reportés
   const deficitsParAn = []; let ard = 0, sansAnnee = 0;
   const ardParBien = {}; // 05/12 : colonne « Bien » facultative des amortissements reportés (état 39 C par bien)
@@ -766,7 +767,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
     fiscal,
     parLigne, acquisitions, dotationsParCategorie, ardParBien,
-    reportsProvisoires: alertes[0] || null,
+    reportsProvisoires: alertes[0] || null, ...(clo ? { cloture: clo } : {}),
     infos,
     erreurs
   };
@@ -856,16 +857,23 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
     if (x.e || o !== 'Bilan N-1') illisibles.push(`Onglet « ${o} » ${x.e ? `illisible (${x.e.message})` : 'introuvable'} : liasse bloquée, réessaie dans une minute`);
     return [];
   });
-  const ch = calculerChiffres({ charges, recettes, amortissements, reports, an });
+  const sourcesNonLues = [], fecs = await lireFECsLMNP(at, an, sourcesNonLues, { close: !!ANNEES_CLOSES[an] }), { fecPrec, fecAn, fecRejetes, notesFEC, grandLivre } = fecs; // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 : lus une fois, avant la liasse (L7, L14)
+  const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
+  // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; D260 : reprises au 01/01 par la fin d'année
+  const provisionsN1 = fusionProvisions(fusionProvisions(fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []);
+  const pts = new Map(), pointageDe = (/** @type {number} */ a) => { if (!pts.has(a)) pts.set(a, contenuJson(at, pointageChemin(a))); return pts.get(a); }; // un fichier lu une fois (fin d'année, disponibilités)
+  const cloture = !(an >= Number((CONFIG_LMNP.cloture || {}).premiereAnnee)) ? null : await entreesCloture({ an, lire: (a, o) => lireOnglet(at, registreChemin(a), o), pointage: pointageDe, biens: BIENS, reglage: CONFIG_LMNP.cloture || {}, provisionsN1, recettesAn: recettes, sourcesNonLues }); // D260 (G3) : avant la 1re année de l'appli = fin d'année du cabinet ; une année close par l'appli garde ses écritures
+  const ch = /** @type {any} */ (calculerChiffres({ charges, recettes, amortissements, reports, an, cloture }));
   ch.erreurs.unshift(...illisibles);
-  // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
-  // 05/12 (audit 8) : base non lue, correction ignorée ou contrôle en échec → sourcesNonLues (fiable = false, bandeau orange)
-  const { coherence, sourceCommune } = await coherenceCommune(at, ch, an), sourcesNonLues = sourceCommune ? [sourceCommune.message] : [];
-  const fecs = await lireFECsLMNP(at, an, sourcesNonLues, { close: !!ANNEES_CLOSES[an] }), { fecPrec, fecAn, fecRejetes, notesFEC, grandLivre } = fecs; // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 : lus une fois, avant la liasse (L7, L14)
+  // 20/11 : cohérence avec la base commune des 4 outils ; 05/12 (audit 8) : base non lue ou contrôle en échec → sourcesNonLues (bandeau orange)
+  const { coherence, sourceCommune } = await coherenceCommune(at, ch, an); if (sourceCommune) sourcesNonLues.unshift(sourceCommune.message);
   if (!Object.keys(ch.ardParBien || {}).length) { ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch(() => ({})); if (Object.keys(ch.ardParBien).length) ch.ardParBienSource = `registre 39 C ${an - 1}`; } // 05/12 (L5) : B par bien = H du registre de l'an dernier
   ch.poidsReports = poidsReportsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee, an);
   ch.sourcePoids = sourcePoidsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee); // D98 : sinon répartition décidée le 07/12
-  const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null, verifs: { an, fecPrec, fecAn, grandLivre, close: !!ANNEES_CLOSES[an] } }); // 05/12 (P6) : 2042 C PRO comparée à la 2031 ; 06/12 : recoupements L2, L7, L8, L14
+  const solde = (t) => { const e = ((ch.cloture && ch.cloture.ecritures) || []).filter((x) => x.type === t); return e.length ? { centimes: e.reduce((v, x) => v + x.montant, 0), source: `écritures de fin d'année ${an} (${e.length}, D260) : ${e.map((x) => x.piece).join(' ; ').slice(0, 300)}` } : null; }; // 408 / 418 au 31/12 pour le 2033-A (fil G2)
+  // D244 : disponibilités au 31/12 = soldes lus sur les relevés de décembre (an et an + 1 : le relevé de décembre arrive en janvier) ; apports, prélèvements : pas de source
+  const dispo = await Promise.all([an, an + 1].map((a) => pointageDe(a).catch((e) => { sourcesNonLues.push(`Pointage bancaire ${a} (disponibilités) : ${e.message}`); return null; }))).then((l) => disponibilitesLMNP(l.flatMap((p) => (p && Array.isArray(p.releves) ? p.releves : [])), an)).catch((e) => ({ inventaire: null, raison: e.message }));
+  const liasse = liasseLMNP(ch, /** @type {any} */ ({ inventaire: { papiersPret: cloture ? cloture.papiersPret : null, fournisseurs: solde('charge_a_payer'), fournisseurs401: null /* factures « Charge » sans débit pas listées ici (D222) */, clients: solde('produit_a_recevoir'), disponibilites: dispo.inventaire, apports: null, prelevements: null }, immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null, verifs: { an, fecPrec, fecAn, grandLivre, close: !!ANNEES_CLOSES[an] } })); // 05/12 (P6) : 2042 C PRO comparée à la 2031 ; 06/12 : recoupements L2, L7, L8, L14
   ch.erreurs.push(...liasse.erreurs);
   const ecartsN1 = ecartN1Apres(liasse, fecs, an); // 06/12 (DC4) : écart N/N-1, calculé sur la liasse avec les FEC déjà lus
   // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
@@ -873,7 +881,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const persoSeuils = fecFCI ? { ...PERSO, [`annee${an}`]: { ...(PERSO[`annee${an}`] || {}), fecFCI } } : PERSO;
   const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }], seuils = seuilsLMNP(ch.total.recettes, recettes, persoSeuils, an, BIENS); // 06/12 (L13) : seuil bloquant franchi = feuille non signable
   const dml = (await import('./_registre39c.js')).datesMiseEnLocationDe(CONFIG_LMNP.cumulOuverture, ch.biens, an); // 07/12 (L5, DC24) : date de mise en location absente ou contredite par une recette = feuille non signable
-  const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...dml.alertes.filter((a) => a.bloquant).map((a) => ({ libelle: `registre 39 C : ${a.texte}`, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
+  const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...dml.alertes.filter((a) => a.bloquant).map((a) => ({ libelle: `registre 39 C : ${a.texte}`, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: liasse.a && liasse.a.source ? [{ nom: String(liasse.a.source) }] : src('Bilan N, Immobilisations') /* D234 (G2) : source réelle des cases du bilan */, resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
   const data = /** @type {any} */ ({ registre: chemin, feuille, e39: liasse.e39, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3)
   if (liasse.recoupements) data.recoupements = liasse.recoupements; // D95 : L7 (prix hors terrain = composants) lu par l'onglet Bilan comptable
@@ -882,16 +890,13 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
   const { v: lues, alerte: reglesAlerte } = await jsonFacultatif(at, reglesChemin(an), 'Fichier « Points réglés »', 'des points déjà réglés peuvent réapparaître'); if (reglesAlerte) sourcesNonLues.push(reglesAlerte); // audit 9
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
-  const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
-  // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; FEC de N = totaux au centime
-  const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
-  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an, charges), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an, charges), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(ch.cloture ? provisionsN1.filter((p) => !ch.cloture.provisionsReprises.includes(p)) : provisionsN1, charges)] /* D260 : reprise passée par la fin d'année */, registre).affiches;
   const copie = CONFIG_LMNP.copieTest?.annee === an ? ecartsCopieTest(empreinteRegistre({ Charges: charges, Recettes: recettes, Amortissements: amortissements, Reports: reports, Immobilisations: immobilisations, 'Bilan N-1': bilan }), CONFIG_LMNP.copieTest).map((e) => ({ code: 'copie_test_perimee', detail: `Copie de test du registre à refaire (${CONFIG_LMNP.copieTest.fichier}) : ${e.detail}` })) : []; // 05/12 (faille A13) : entretien, sans effet sur les chiffres
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes, ...ecartsN1];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par le cabinet (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
-  const cumul = await (await import('./_registre39c.js')).cumulAvecAnnee(an, liasse && liasse.e39).catch((e) => ({ parBien: {}, constats: [], erreur: e.message })), av = filtrerConstats([...fondsTravauxEnCharge(charges), ...cumul.constats, ...seuils.filter((c) => !c.ok && !c.bloquant).map((c) => ({ code: c.code, bien: c.bien, periode: String(an), detail: c.nom }))], registre); // 06/12 (L12, L6, L13) : à vérifier (fonds de travaux en charge, cumul ≠ somme des années, seuil inconnu ou 100 nuits)
+  const cumul = await (await import('./_registre39c.js')).cumulAvecAnnee(an, liasse && liasse.e39).catch((e) => ({ parBien: {}, constats: [], erreur: e.message })), av = filtrerConstats([...fondsTravauxEnCharge(charges), ...((ch.cloture && ch.cloture.aProuver) || []).map((x) => ({ code: 'cloture_a_prouver', bien: x.bien, periode: String(an), ...(x.montant == null ? {} : { montant: x.montant / 100 }), detail: `Fin d'année ${an}, hors du résultat : ${x.motif} (${x.source})` })), ...cumul.constats, ...seuils.filter((c) => !c.ok && !c.bloquant).map((c) => ({ code: c.code, bien: c.bien, periode: String(an), detail: c.nom }))], registre); // 06/12 (L12, L6, L13) : à vérifier (fonds de travaux en charge, cumul ≠ somme des années, seuil inconnu ou 100 nuits)
   data.datesMiseEnLocation = dml.parBien; if (dml.alertes.length) av.affiches.push(...dml.alertes.map((a) => ({ code: 'date_mise_en_location', bien: a.bien, periode: String(an), detail: a.texte, bloquant: a.bloquant }))); // 07/12 (L5) : visible à l'écran, jamais masquée
   data.cumulAmortissements = cumul; data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length + av.masques.length, a_verifier: av.affiches, seuils };
   if (sourcesNonLues.length) data.sourcesNonLues = sourcesNonLues; cacheChiffres = !illisibles.length && !sourcesNonLues.length ? { an, t: Date.now(), data } : null; // audit 8 : ni gardé, ni ancien servi

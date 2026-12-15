@@ -96,3 +96,89 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   }
   return out;
 }
+
+/**
+ * D247 (Franck 15/12/2026 12 h 21 : « tout chiffre … une preuve incontestable : pièce + mouvement bancaire » ; relevé de gérance :
+ * loyers − retenues = versement). Chaque loyer du registre relié à l'argent reçu, lu sur un relevé (crédit), dans cet ordre :
+ *  1. un crédit du même montant au centime, dans la fenêtre du loyer (fenetre), le plus proche ;
+ *  2. loyer d'un payeur qui se paie sur ce qu'il reverse (config/lmnp.json › cashflow.retenuSurVersement) : loyer − ses retenues
+ *     du même bien datées à 5 jours près = un crédit (versement par réservation) ;
+ *  3. loyers d'un même payeur et d'un même mois (un bien, puis tous) − leurs retenues du mois = un crédit, ou leur brut = un crédit ;
+ *  4. (comme api/_lmnp_entrees.js) somme des crédits nommés du payeur, du mois puis de l'année = brut − retenues ou brut.
+ * Relecture D247 (2e agent, 4 GRAVE) : jamais le montant seul :
+ *  - loyer d'un payeur connu : le crédit porte son nom dans le libellé (étapes 1 à 4) ;
+ *  - loyer sans payeur connu (locataire, société) : crédit unique dans la fenêtre, sur un compte attitré au bien (compte du bien :
+ *    un montant rond y est admis, pas sur un compte commun) ;
+ *  - un crédit d'un compte attitré à d'autres biens (config/pointage.json › biensCompte) ne prouve jamais ce loyer ;
+ *  - chaque crédit et chaque retenue servent une fois ; retenue déduite d'un versement relié = prouvée (retenuesPrises), sinon pas.
+ * loyers = [{ id, bien, date, source, objet, montant (centimes) }] ; retenues = [{ id, bien, date, fournisseur, justificatif, montant }] ;
+ * credits = crédits lus (pointage › entrees, euros) ; biensDe(compte) = biens attitrés au compte, ou null. Renvoie Map id →
+ * { comment: 'credit'|'net'|'groupe', credits }, avec .retenuesPrises (Set des id de retenues déduites d'un versement relié). Pur.
+ * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null }} p
+ */
+export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, an, biensDe = () => null }) {
+  const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
+    .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string> }} */ (new Map()), prises = new Set();
+  const payeur = (/** @type {any} */ t) => { const s = sansAccent(t); const m = retenu ? new RegExp(retenu.source, 'i').exec(s) : null; return m ? m[0].split(/\s+/).pop() || null : null; }; // dernier mot : « cabinet poulet » et « relevés poulet » = poulet
+  const mois = (/** @type {any} */ d) => (/^\d{4}-\d\d/.test(String(d)) ? String(d).slice(0, 7) : null);
+  // crédit admis pour des loyers (payeur p, biens bs) : compte attitré à l'un de ces biens, ou compte non attitré et payeur nommé
+  const admis = (/** @type {any} */ x, /** @type {string|null} */ p, /** @type {string[]} */ bs) => (p ? x.lib.includes(p) : true) && (x.bs ? x.bs.some((b) => bs.includes(b)) : !!p);
+  const proche = (/** @type {any[]} */ xs, /** @type {any} */ d, /** @type {number[]} */ f) => { const ref = /^\d{4}-\d\d-\d\d$/.test(String(d)) ? jour(String(d)) : (f[0] + f[1]) / 2; return xs.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref)); };
+  const cherche = (/** @type {number} */ v, /** @type {number[]} */ f, /** @type {string|null} */ p, /** @type {string[]} */ bs) => C.filter((x) => !pris.has(x.i) && x.c === v && jour(x.date) >= f[0] && jour(x.date) <= f[1] && admis(x, p, bs));
+  const prend = (/** @type {any[]} */ ids, /** @type {any[]} */ xs, /** @type {string} */ comment) => { xs.forEach((x) => pris.add(x.i)); for (const id of ids) out.set(id, { comment, credits: xs }); };
+  const L = loyers.map((r) => ({ ...r, v: cts(r.montant), p: payeur(`${r.source || ''} ${r.objet || ''}`), m: mois(r.date) })).filter((r) => r.v && r.v > 0);
+  const R = retenues.map((c) => ({ ...c, v: cts(c.montant), p: payeur(`${c.fournisseur || ''} ${c.justificatif || ''}`), m: mois(c.date) })).filter((c) => c.v);
+  const libres = new Set(R.map((_, k) => k));
+  const deduit = (/** @type {number[]} */ ks) => ks.forEach((k) => { libres.delete(k); prises.add(R[k].id); });
+  // 1. même montant
+  for (const r of L.slice().sort((a, b) => (String(b.date).length - String(a.date).length) || String(a.date).localeCompare(String(b.date)))) {
+    // sans payeur (loyer fixe chaque mois) : fenêtre courte (jour − 10 à + 20 ; mois ± 10 jours), sinon le crédit du mois suivant
+    // compterait comme 2e candidat
+    const fl = fenetre(r.date, an), d = String(r.date), f = r.p ? fl : /^\d{4}-\d\d-\d\d$/.test(d) ? [jour(d) - 10, jour(d) + 20] : /^\d{4}-\d\d$/.test(d) ? [fl[0], fl[1] - 35] : fl;
+    const cand = proche(cherche(r.v, f, r.p, [r.bien]), r.date, f);
+    const ok = r.p ? cand.length > 0 : cand.length === 1 && !!cand[0].bs; // sans payeur : crédit unique sur un compte attitré au bien
+    if (!ok) continue;
+    prend([r.id], [cand[0]], 'credit');
+    // versé brut : ses retenues du mois ne sont pas déduites de ce versement (pas prouvées par lui)
+    if (r.p) [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && R[k].m === r.m).forEach((k) => libres.delete(k));
+  }
+  // 2. loyer − retenues du même payeur, même bien, à 5 jours près
+  for (const r of L) {
+    if (out.has(r.id) || !r.p || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    const ks = [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && /^\d{4}-\d\d-\d\d$/.test(String(R[k].date)) && Math.abs(jour(String(R[k].date)) - jour(String(r.date))) <= 5);
+    if (!ks.length) continue;
+    const f = fenetre(r.date, an), cand = proche(cherche(r.v - ks.reduce((a, k) => a + R[k].v, 0), f, r.p, [r.bien]), r.date, f);
+    if (cand.length) { prend([r.id], [cand[0]], 'net'); deduit(ks); }
+  }
+  // 3. groupes payeur + mois : par bien, puis tous biens
+  for (const parBien of [true, false]) {
+    const G = new Map();
+    for (const r of L) if (!out.has(r.id) && r.p && r.m) { const k = `${r.p}|${r.m}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const [k, rs] of G) {
+      const [p, m, b] = k.split('|'), bs = [...new Set(rs.map((r) => r.bien))];
+      const brut = rs.reduce((a, r) => a + r.v, 0);
+      const ks = [...libres].filter((j) => R[j].p === p && R[j].m === m && (!parBien || R[j].bien === b) && bs.includes(R[j].bien));
+      const net = brut - ks.reduce((a, j) => a + R[j].v, 0), f = fenetre(m, an);
+      const cn = ks.length ? cherche(net, f, p, bs) : [], cb = cherche(brut, f, p, bs);
+      if (cn.length) { prend(rs.map((r) => r.id), [cn[0]], 'groupe'); deduit(ks); } else if (cb.length) { prend(rs.map((r) => r.id), [cb[0]], 'groupe'); ks.forEach((k) => libres.delete(k)); } // versé brut : retenues pas déduites (relecture 2)
+    }
+  }
+  // 4. versements nommés du payeur, du mois puis de l'année, par bien puis tous biens : somme = brut − retenues (ou brut) au centime
+  for (const cle of ['m', 'a']) for (const parBien of [true, false]) {
+    const per = (/** @type {any} */ r) => (cle === 'm' ? r.m : String(an));
+    const G = new Map();
+    for (const r of L) if (!out.has(r.id) && r.p && r.m) { const k = `${r.p}|${per(r)}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const [k, rs] of G) {
+      const [p, pe, b] = k.split('|'), bs = [...new Set(rs.map((r) => r.bien))];
+      const cs = C.filter((x) => !pris.has(x.i) && admis(x, p, bs) && (cle === 'm' ? x.date.slice(0, 7) === pe : x.date.slice(0, 4) === pe));
+      if (!cs.length) continue;
+      const brut = rs.reduce((a, r) => a + r.v, 0);
+      const ks = [...libres].filter((j) => R[j].p === p && (cle === 'm' ? R[j].m === pe : String(R[j].m || R[j].date).slice(0, 4) === pe) && (!parBien || R[j].bien === b) && bs.includes(R[j].bien));
+      const net = brut - ks.reduce((a, j) => a + R[j].v, 0), t = cs.reduce((a, x) => a + (x.c || 0), 0);
+      if (t === net && ks.length) { prend(rs.map((r) => r.id), cs, 'groupe'); deduit(ks); } else if (t === brut) prend(rs.map((r) => r.id), cs, 'groupe');
+    }
+  }
+  out.retenuesPrises = prises;
+  return out;
+}

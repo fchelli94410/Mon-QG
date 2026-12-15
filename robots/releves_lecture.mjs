@@ -272,7 +272,7 @@ export function garderReleveAnSuivant(nom, compte, an, a) {
 // d'ouverture / solde initial / solde au <début> » et « nouveau solde / solde final / solde de clôture / solde au <fin> » ;
 // « débiteur » ou signe moins = négatif. Une ligne de solde introuvable = null (« soldes non lus »), jamais un solde deviné.
 const RE_OUV = /(?:ancien|pr[ée]c[ée]dent|initial|d['’]\s*ouverture|opening|de\s+d[ée]part|de\s+d[ée]but)/i;
-const RE_CLO = /(?:nouveau|final|de\s+cl[oô]ture|closing|de\s+fin)/i;
+const RE_CLO = /(?:nouveau|final|de\s+cl[oô]ture|closing|de\s+fin|solde\s+en\s+euros(?!\s+au\b))/i; // D246 : LCL « SOLDE EN EUROS » en fin de relevé
 const RE_PAS_SOLDE = /interm[ée]diaire|report|total|sous[- ]total|en\s+attente|pending/i;
 /** Relecture D229 : montant d'une ligne de solde = le DERNIER montant au format strict (« 1 234,56 », ou « 1,234.56 » sans
  * virgule décimale) ; une date « 31.03.2031 » n'est jamais un montant ; « débiteur » ou signe moins = négatif (pur). */
@@ -330,6 +330,6 @@ export function soldesReleve(texte, autres = []) {
  * @param {{ montant: number, sens?: string }[]} ops @returns {{ ouverture: number, cloture: number, mouvements: number, ecart: number } | null} */
 export function controleSoldes(s, ops) {
   if (!s) return null;
-  const mouvements = (ops || []).reduce((a, o) => a + Math.round(Math.abs(Number(o.montant) || 0) * 100) * (o.sens === 'credit' ? 1 : -1), 0);
+  const mouvements = (ops || []).filter((o) => !(/** @type {any} */ (o)).detailCarte).reduce((a, o) => a + Math.round(Math.abs(Number(o.montant) || 0) * 100) * (o.sens === 'credit' ? 1 : -1), 0);
   return { ...s, mouvements, ecart: s.cloture - (s.ouverture + mouvements) };
 }

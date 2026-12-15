@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+const BCX = [[/^X$/, /./]]; // D247 : compte « X » des essais attitré à tous les biens (loyers encaissés dessus)
 const require = createRequire(import.meta.url);
 const { cashflowLMNP, SANS_ARGENT } = await import('../api/_compta_cashflow.js');
 const CC = await import('../api/_compta_chiffres.js');
@@ -40,7 +41,7 @@ test('BLOQUANT résultat : les lignes de chaque appartement redonnent son résul
 
 test('trésorerie : l’extourne est gardée à part (non comptée, montrée), les lignes comptées redonnent la trésorerie', () => {
   const C = (date, v, objet) => ({ date, deductible: v, montant: v, ligne: 242, traitement: 'Charge', categorie: 'Honoraires', objet, fournisseur: 'Cabinet' });
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true }], lignesCharges: [C('2031-01-01', -103200, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [{ date: '2031-04-20', montant: 206.4, libelle: 'PRLV CABINET', compte: 'X' }] } });
+  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true }], lignesCharges: [C('2031-01-01', -103200, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [{ date: '2031-04-20', montant: 206.4, libelle: 'PRLV CABINET', compte: 'X', statut: 'justifié', justif: 'facture-bilan.pdf' }], entrees: [{ date: '2031-01-10', montant: 1000, sens: 'credit', libelle: 'VIR LOYER', compte: 'X' }] } });
   const b = r.biens[0];
   assert.equal(b.horsTresorerie.length, 1);
   assert.equal(b.horsTresorerie[0].montant, -103200);
@@ -60,7 +61,7 @@ test('trésorerie : l’extourne est gardée à part (non comptée, montrée), l
 });
 
 test('outil : copie gardée lue d’abord (rapide), appartement cherché par un mot, inconnu = liste des appartements', async () => {
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'Appart Un', lignesRecettes: [{ date: '2031-01-10', montant: 5000, compte: true }], lignesCharges: [] }, { nom: 'Deux', lignesRecettes: [], lignesCharges: [] }], config: [{ nomCourt: 'Appart Un', prets: [] }, { nomCourt: 'Deux', prets: [] }], pointage: { lignes: [] } });
+  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'Appart Un', lignesRecettes: [{ date: '2031-01-10', montant: 5000, compte: true }], lignesCharges: [] }, { nom: 'Deux', lignesRecettes: [], lignesCharges: [] }], config: [{ nomCourt: 'Appart Un', prets: [] }, { nomCourt: 'Deux', prets: [] }], pointage: { lignes: [] } });
   const photo = { an: 2031, cashflow: r, biens: [{ nom: 'Appart Un', recettes: 5000, charges: 0, amort: 0, resultatComptable: 5000, lignes: [{ k: 'loyers', date: '2031-01-10', libelle: 'loyer', montant: 5000, source: 'registre' }] }] };
   const lus = [];
   const ce = { cleCopie: (...p) => p.join(':'), copieLue: async (k) => { lus.push(k); return k.endsWith(':2031') ? { ...photo, copie: '2031-05-02T08:00' } : { copieAbsente: true }; } };
@@ -92,7 +93,7 @@ test('société : lignes de trésorerie et écritures du résultat (sans argent 
 });
 
 test('écran : le résultat d’un appartement montre ses lignes (sans argent marqué) ; la trésorerie montre les écritures non comptées', () => {
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true, source: 'Airbnb' }], lignesCharges: [{ date: '2031-01-01', deductible: -103200, montant: -103200, ligne: 242, traitement: 'Charge', categorie: 'Honoraires', objet: 'Extourne FNP', fournisseur: 'Cabinet' }] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [] } });
+  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true, source: 'Airbnb' }], lignesCharges: [{ date: '2031-01-01', deductible: -103200, montant: -103200, ligne: 242, traitement: 'Charge', categorie: 'Honoraires', objet: 'Extourne FNP', fournisseur: 'Cabinet' }] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [] } });
   const p = { cashflow: r, biens: [{ nom: 'A', recettes: 100000, charges: -103200, amort: 0, resultatComptable: 203200, lignes: [{ k: 'loyers', date: '2031-01-10', libelle: 'Airbnb séjour', montant: 100000, source: 'registre' }, { k: 'charges', date: '2031-01-01', libelle: 'Extourne FNP', montant: -103200, source: 'registre', sansArgent: true }] }] };
   const h = V.fiche(ui, p, { chiffre: 'comptable.bien', bien: 'A' });
   assert.match(h, /2 lignes/);

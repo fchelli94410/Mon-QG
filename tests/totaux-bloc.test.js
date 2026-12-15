@@ -4,11 +4,16 @@
 // Données fictives (année 2031).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+const BCX = [[/^X$/, /./]]; // D247 : compte « X » des essais attitré à tous les biens (loyers encaissés dessus)
 const { cashflowLMNP, estBloc } = await import('../api/_compta_cashflow.js');
 
 const C = (date, montant, fournisseur, objet) => ({ date, deductible: montant, montant, ligne: 242, traitement: 'Charge', categorie: 'Gestion', fournisseur, objet, justificatif: 'Relevés gérant' });
 const LUS = Array.from({ length: 11 }, (_, i) => ({ compte: 'CPT', mois: `2031-${String(i + 1).padStart(2, '0')}` }));
-const cf = (charges, recettes = [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer janvier' }]) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: recettes, lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [], releves: LUS } });
+// D247 (relecture) : une retenue n'est prouvée que déduite d'un versement relié : chaque retenue des essais a son loyer brut (retenue
+// + 1 000 €) et le versement net de 1 000 € du payeur, lu sur le compte des essais
+const versementsDe = (charges, re) => { const rs = (charges || []).filter((c) => c && c.traitement === 'Charge' && c.montant > 0 && re.test(`${c.fournisseur || ''} ${c.justificatif || ''}`) && !/[a-z]+\.?-[a-z]+\.?/i.test(String(c.objet || '')));
+  return { rec: rs.map((c) => ({ date: c.date, source: c.fournisseur, objet: 'loyer', montant: c.montant + 100000, compte: true })), ent: rs.map((c) => ({ date: /^\d{4}-\d\d$/.test(String(c.date)) ? `${c.date}-20` : c.date, montant: 1000, sens: 'credit', libelle: `VIR ${c.fournisseur}`, compte: 'X' })) }; };
+const cf = (charges, recettes = [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer janvier' }]) => { const v = versementsDe(charges, /g[ée]rant/i); return cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [...recettes, ...v.rec], lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [], entrees: recettes.map((r) => ({ date: r.date, montant: r.montant / 100, sens: 'credit', libelle: 'VIR LOYER', compte: 'X' })).concat(v.ent), releves: LUS } }); }; // D247 : loyers encaissés
 
 test('estBloc : 2 mois ou plus en mots entiers ; « (N x M) », un seul mois, « Marseille », « Decor » = pas un bloc', () => {
   for (const s of ['Commissions janv.-sept. (8 factures)', 'Ménage (janv.-oct.)', 'Honoraires janvier à septembre', 'frais juin-août', 'Ménage juin-juillet', 'juin-juil.', 'Commissions jan.-sept.', 'Frais mar.-avr.']) assert.equal(estBloc(s), true, s);
@@ -38,7 +43,7 @@ test('BLOQUANT : recette en bloc hors trésorerie ; découpée en lignes d’un 
 });
 
 test('BLOQUANT : un bloc ne prend jamais le débit de la vraie ligne du mois', () => {
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer' }], lignesCharges: [{ ...C('2031-03-01', 5000, 'Boutique', 'Fournitures janv.-mars'), justificatif: '' }, { ...C('2031-03-02', 5000, 'Boutique', 'Fournitures mars'), justificatif: '' }] }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [{ date: '2031-03-03', montant: 50, libelle: 'CB BOUTIQUE', compte: 'CPT' }], releves: LUS } });
+  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer' }], lignesCharges: [{ ...C('2031-03-01', 5000, 'Boutique', 'Fournitures janv.-mars'), justificatif: '' }, { ...C('2031-03-02', 5000, 'Boutique', 'Fournitures mars'), justificatif: '' }] }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [{ date: '2031-03-03', montant: 50, libelle: 'CB BOUTIQUE', compte: 'CPT', statut: 'justifié', justif: 'ticket.pdf' }], releves: LUS } });
   assert.equal(r.biens[0].depenses, 5000, 'la ligne de mars garde son débit');
   assert.equal(r.biens[0].horsTresorerie.filter((x) => x.sansDebit).length, 0);
 });

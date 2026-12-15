@@ -62,6 +62,7 @@
 | `api/_collecte_voyants.js` | Onglet « Collecte » de l'outil LMNP : voyant de chaque automatisme (passages GitHub) et bilan d'un site après un passage (sortis de `_lmnp.js` le 06/12) |
 | `api/_lmnp_recoupements.js` | Recoupements de la liasse LMNP (06/12) : plaquette du cabinet par année (L2), composants = prix d'achat hors terrain (L7), quote-part de chaque ligne mixte au centime (L8), grand livre ↔ FEC compte par compte (L14) ; jamais vert sans donnée |
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
+| `api/_lmnp_cloture.js` | Écritures de fin d'année de la location meublée (D260) : charges à payer 408, produits à recevoir 418, charges et produits constatés d'avance 486/487, intérêts courus 1688, extournes au 01/01 ; sans pièce = « à prouver », jamais dans un total ; aucune trésorerie |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
 | `api/_lmnp_nuits.js` | Compteur de nuits courte durée par bien et par mois (point 19, L17) : lit les exports Airbnb, le relevé de versements Booking et les rapports de la conciergerie (config/lmnp.json › nuits), arrivée incluse et départ exclu, annulation = 0, plus de 30 nuits hors compteur, mois non couvert = « incomplet », chevauchement ou mois trop plein = rouge ; rendu par /api/lmnp?vue=nuits |
@@ -567,4 +568,6 @@
 | `tests/soldes-releves.test.js` | D229 : bloquant soldes des relevés au centime, appartement « non arrêté » si écart |
 | `tests/totaux-bloc.test.js` | D242 : bloquant total saisi en bloc (2 mois ou plus) hors trésorerie, dit « à découper » |
 | `tests/disponibilites-lmnp.test.js` | D244 : bloquant disponibilités au 31/12 = soldes de clôture lus des relevés de décembre |
+| `tests/pieces-tresorerie.test.js` | D245 : bloquant dépense payée sans pièce hors trésorerie |
+| `tests/loyers-versements.test.js` | D247 : loyer relié au crédit lu (montant, net de commission, versement du gérant) |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

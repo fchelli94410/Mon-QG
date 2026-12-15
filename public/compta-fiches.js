@@ -89,8 +89,8 @@
     const B = liste(cf && cf.biens).filter((b) => !sel.bien || b.nom === sel.bien);
     const L = B.flatMap((b) => liste(b.horsTresorerie).map((x) => ({ ...x, bien: b.nom })));
     if (!L.length || !/^(treso|bien)\.(reste|depenses)$/.test(String(sel.chiffre))) return '';
-    return `<div class="fi-n">Non comptées : écritures sans argent, sans débit lu ou en bloc (au résultat comptable seulement)</div><table class="fi-tab">`
-      + L.map((x) => `<tr><td class="fi-d">${ui.esc(String(x.date).slice(0, 10).split('-').reverse().join('/'))}</td><td>${ui.esc(x.libelle)}<div class="s">${x.bloc ? '<b>total en bloc à découper (une ligne par pièce)</b> · ' : x.sansDebit ? `<b>${x.nonPaye ? 'pas payée' : 'aucun débit lu'}</b> · ` : '<b>écriture sans argent</b> · '}${sel.bien ? '' : `${ui.esc(x.bien)} · `}${ui.esc(x.source)}</div></td><td class="amt" style="color:#8A8A8A">${sg(ui, -x.montant)}</td></tr>`).join('') + '</table>';
+    return `<div class="fi-n">Non comptées : écritures sans argent, sans débit lu, sans pièce ou en bloc (au résultat comptable seulement)</div><table class="fi-tab">`
+      + L.map((x) => `<tr><td class="fi-d">${ui.esc(String(x.date).slice(0, 10).split('-').reverse().join('/'))}</td><td>${ui.esc(x.libelle)}<div class="s">${x.bloc ? '<b>total en bloc à découper (une ligne par pièce)</b> · ' : x.sansPiece ? '<b>payée, sans pièce reliée</b> · ' : x.sansDebit ? `<b>${x.nonPaye ? 'pas payée' : 'aucun débit lu'}</b> · ` : '<b>écriture sans argent</b> · '}${sel.bien ? '' : `${ui.esc(x.bien)} · `}${ui.esc(x.source)}</div></td><td class="amt" style="color:#8A8A8A">${sg(ui, -x.montant)}</td></tr>`).join('') + '</table>';
   }
 
   /** Fiche du résultat comptable (appartement : registre ; total : liasse ou registre) et des cases de la liasse. */
