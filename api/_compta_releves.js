@@ -13,6 +13,7 @@ import { lireCompteRenduGerance, lireReleveImmeuble } from './_compta_releve_ger
 
 const LECTEURS = { etablissement: lireReleveBooking, logement: lireReleveAirbnb };
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const GERANCE = { du: '10', au: '01' }; // D252 : virement du gérant sans état récapitulatif, du 10 du mois au 1er du suivant
 const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; };
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
@@ -134,7 +135,8 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       for (const l of pris) l.recap = id;
     }
     // D252 : mois sans état récapitulatif : le virement du gérant = Σ « à votre crédit » des comptes-rendus du mois de TOUS ses comptes
-    // lus (compte du bien et comptes hors LMNP, nuits.versements.<clé>.dossiers), crédit cherché du 1er du mois au 5 du suivant ;
+    // lus (compte du bien et comptes hors LMNP, nuits.versements.<clé>.dossiers), crédit cherché du 10 du mois au 1er du suivant
+    // (virements 2026 vus du 16 au 26 du mois du compte-rendu ; relecture : jamais le virement du mois voisin, même montant fixe) ;
     // un compte-rendu manquant donne une autre somme : aucun crédit au centime, rien de prouvé. Compte en double différent, autre
     // mouvement (report…) ou mois déjà cité par un état récapitulatif : rien.
     const parMoisG = new Map();
@@ -145,13 +147,13 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       const total = ls.reduce((/** @type {number} */ a, /** @type {any} */ l) => a + l.verse, 0);
       if (!(total > 0)) continue;
       const id = `${cg}|${m}|${total}`;
-      versements.push({ id, payeur, du: `${m}-01`, au: `${moisSuivant(m)}-05`, centimes: total, fichier: ls.map((/** @type {any} */ l) => l.fichier).join(' + ') });
+      versements.push({ id, payeur, du: `${m}-${GERANCE.du}`, au: `${moisSuivant(m)}-${GERANCE.au}`, centimes: total, fichier: ls.map((/** @type {any} */ l) => l.fichier).join(' + ') });
       for (const l of suivis) l.recap = id;
     }
     for (const l of lots.values()) {
       const b = bienDuCompte(l.compte);
       if (!b) continue;
-      const id = l.recap; // relecture D249 : sans état récapitulatif lu, aucun versement (date du virement non lue : rien inventé)
+      const id = l.recap; // relecture D249 : ni état récapitulatif ni somme du mois (D252) : aucun versement
       const sain = !l.ko && !(l.autres || []).some((/** @type {any} */ a) => a.centimes);
       lignes.push({ payeur, bien: nomDe(b), mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: sain ? id : null, fichier: l.fichier });
     }
@@ -211,6 +213,7 @@ export async function relevesVersements(at, o) {
     const extra = Object.values(regles.versements || {}).flatMap((/** @type {any} */ v) => (v && Array.isArray(v.dossiers) ? v.dossiers : []));
     for (const d of [...new Set([...biens.flatMap((/** @type {any} */ b) => L.dossiersLus(b, an)), ...extra])]) {
       const r = await L.fichiersDe(at, d).catch((/** @type {any} */ e) => { if (e.reconnect) throw e; erreurs.push(`${d} : ${e.message}`); return { fichiers: [] }; });
+      if ((/** @type {any} */ (r)).absent && extra.includes(d)) erreurs.push(`${d} : dossier introuvable (nuits.versements › dossiers)`); // relecture D252
       for (const f of r.fichiers) vus.set(f.id, f);
     }
     return { fichiers: [...vus.values()], erreurs };
