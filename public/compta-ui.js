@@ -57,7 +57,7 @@
     const det = item && typeof item === 'object' && item.detail ? `<details class="cf-det"><summary>détail</summary><div class="s">${esc(item.detail)}</div></details>` : '';
     return `<li>${esc(t)}${det}${boutonsPoint(item)}</li>`;
   }
-  /** D215 (Franck, 15/12/2026 : l'appli se règle sans passer par Claude) : boutons d'un point (actions) ou sa règle automatique (auto).
+  /** D216 (Franck, 15/12/2026 : l'appli se règle sans passer par Claude) : boutons d'un point (actions) ou sa règle automatique (auto).
    * lien = ouvre une page ; action = bouton existant de la page (data-action, ex. deposer) ; regle = note le point réglé (2 clics). */
   function boutonsPoint(item) {
     if (!item || typeof item !== 'object') return '';
@@ -88,7 +88,7 @@
   const provisoire = () => '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire</span>';
   const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, groupesMois, de, mots, puce, puces, aCompleter, provisoire, boutonsPoint };
   racine.ComptaUI = ui;
-  // D215 : clic sur un bouton « réglé » : 1er clic = « Confirmer », 2e clic = envoi (route /api/home?op=point-regle), puis point grisé
+  // D216 : clic sur un bouton « réglé » : 1er clic = « Confirmer », 2e clic = envoi (route /api/home?op=point-regle), puis point grisé
   if (typeof document !== 'undefined' && !racine._ptBranche) {
     racine._ptBranche = true;
     document.addEventListener('click', async (ev) => {

@@ -383,7 +383,7 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   // 06/12 (lenteur de nuit : « relevés (COL12) » jusqu'à 5 s) : chaque relevé lu une fois, 4 à la fois (avant : un par un) ;
   // même résultat, et un accès refusé (reconnect) remonte dans le même ordre qu'avant
   const aLire = parDoc.flat().filter((f, i, l) => l.findIndex((x) => x.id === f.id) === i);
-  const lu = await lireParLots(aLire, 4, (f) => limiteReleves(() => texteDe(at, f)).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
+  const lu = await lireParLots(aLire, 4, (f) => limiteReleves(() => texteDe(at, { ...f, ocr: true })).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
   aLire.forEach((f, i) => {
     const x = lu[i];
     if (x.status === 'rejected') throw x.reason;

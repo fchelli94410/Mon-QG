@@ -1,4 +1,4 @@
-// D215 (Franck, 15/12/2026 : « il faut imaginer que quelqu'un se sert de l'application sans l'avoir créée et donc ne doit pas
+// D216 (Franck, 15/12/2026 : « il faut imaginer que quelqu'un se sert de l'application sans l'avoir créée et donc ne doit pas
 // repasser par Claude ») : chaque point « à vérifier » de la trésorerie a un bouton d'action ou une règle automatique (test bloquant),
 // un bouton « réglé » ne masque que des points de trésorerie, et les doublons se règlent seuls quand c'est sûr.
 import test from 'node:test';

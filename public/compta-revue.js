@@ -51,7 +51,7 @@
   racine.ComptaVues.introuvablesListe = function (d, ui, ent) {
     const L = [...liste(d && d.deja_tranche_ne_pas_redemander), ...liste(d && d.a_clore_par_claude_sans_rien_demander)];
     if (!L.length) return '';
-    // D215 : année ouverte, papier avec sa clé : « Déposer » (retrouvé) ou « N'existe pas » (plus attendu), sans passer par Claude
+    // D216 : année ouverte, papier avec sa clé : « Déposer » (retrouvé) ou « N'existe pas » (plus attendu), sans passer par Claude
     const an = Number(d && d.annee) || null, ouvert = !!(ent && ent.id && an && !d.annee_close);
     const btn = (x) => (ouvert && /^doc\|/.test(String(x.cle || '')) ? `<span class="pill" data-action="deposer" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Déposer</span><span class="pill" data-pap-dec="sansobjet" data-pap-ent="${ui.esc(ent.id)}" data-pap-an="${an}" data-pap-cle="${ui.esc(x.cle)}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">N’existe pas</span><div class="s pap-err" style="color:#B3442B;width:100%"></div>` : '');
     const per = (x) => String(x.libelle || x.periode || '').replace(/\s*\(\d+\)$/, '') + (x.periode && x.libelle && x.libelle !== x.periode ? ` ${String(x.periode).slice(0, 4)}` : '');

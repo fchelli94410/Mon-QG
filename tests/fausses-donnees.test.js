@@ -85,7 +85,7 @@ test('V3 cas 4 : doublon → même contenu retiré du calcul et signalé « doub
   const c = { ...b, id: 'DL2', nom: '2026-11-14 EDF facture n° 88123456.pdf', empreinte: 'autre' }, a2 = { ...a, nom: '2026-11-14 - EDF - Facture n° 88123456 - 45,12 EUR - Arles.pdf' };
   const lus2 = new Map([[a2.dossier, { fichiers: [a2] }], [c.dossier, { fichiers: [c] }]]);
   const d2 = retirerDoublons(lus2, new Map([['PJ1', fiche('PJ1', a2.nom)], ['DL2', fiche('DL2', c.nom)]]), {});
-  // D215 (Franck 15/12) : même fournisseur, montant, jour ET même n° de facture = doublon sûr, retiré seul
+  // D216 (Franck 15/12) : même fournisseur, montant, jour ET même n° de facture = doublon sûr, retiré seul
   assert.deepEqual(d2.map((x) => x.statut), ['doublon']);
   const c3 = { ...c, id: 'DL3', nom: '2026-11-20 EDF facture n° 88123456.pdf' }, lus3 = new Map([[a2.dossier, { fichiers: [a2] }], [c3.dossier, { fichiers: [c3] }]]);
   const d3 = retirerDoublons(lus3, new Map([['PJ1', fiche('PJ1', a2.nom)], ['DL3', { ...fiche('DL3', c3.nom), periode: '2026-11' }]]), {});

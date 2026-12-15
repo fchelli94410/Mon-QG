@@ -88,7 +88,7 @@ test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, 
   assert.equal(r.biens[0].complet, false);
   assert.deepEqual(r.biens[0].aVerifier, ['2e prêt à confirmer']);
   assert.deepEqual(r.biens[0].alertes.map(({ texte, detail }) => ({ texte, detail })), [{ texte: 'A : prêt BANQUE-A à vérifier', detail: 'prêt BANQUE-A n° N1 : 2e prêt à confirmer' }]);
-  assert.equal(r.biens[0].alertes[0].actions[0].libelle, 'Déposer le tableau du prêt'); // D215 : doute bloquant = jamais « c'est le bon prêt »
+  assert.equal(r.biens[0].alertes[0].actions[0].libelle, 'Déposer le tableau du prêt'); // D216 : doute bloquant = jamais « c'est le bon prêt »
   assert.equal(r.biens[0].prets[0].aVerifier, '2e prêt à confirmer');
   assert.equal(r.total.complet, false); assert.equal(r.mois[0].complet, false);
   assert.match(r.mois[0].manques.join(), /A : prêt BANQUE-A à vérifier/);

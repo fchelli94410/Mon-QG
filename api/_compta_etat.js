@@ -151,7 +151,7 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
     const an = Number(ch.an);
     const p = await lu(an);
     // Lot D66 (A3) : année close = registre fourni en entier ; un doute d'une autre année ne la rend jamais incomplète (B3)
-    // D215 : points réglés à l'écran (registre « Points réglés.json » de l'année) ; lecture en panne = aucun point réglé (rien caché)
+    // D216 : points réglés à l'écran (registre « Points réglés.json » de l'année) ; lecture en panne = aucun point réglé (rien caché)
     const lireRegles = deps.regles || (sansReseau ? async () => [] : (/** @type {number} */ a) => L.contenuJson(at, L.reglesChemin(a)));
     const regles = await Promise.resolve().then(() => lireRegles(an)).then((v) => (Array.isArray(v) ? v : []), () => []);
     const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles });

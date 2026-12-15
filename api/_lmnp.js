@@ -358,7 +358,7 @@ export function decisionValide(cle, decision) {
   cle = String(cle || ''); decision = String(decision || '');
   if (/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(cle)) return /^(sansobjet|introuvable|depose)$/.test(decision);
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|doublon|suivre|[a-z]+\|[a-z0-9]+)$/i.test(decision); // 05/12 (COL4) : « doublon », « suivre » (nouveau papier à suivre) = ce fichier seul, rien appris
-  if (/^dbl\|[\w!.-]{4,200}\|[\w!.-]{4,200}$/.test(cle)) return decision === 'pasdoublon'; // D215 : deux papiers différents (cette paire seule)
+  if (/^dbl\|[\w!.-]{4,200}\|[\w!.-]{4,200}$/.test(cle)) return decision === 'pasdoublon'; // D216 : deux papiers différents (cette paire seule)
   return false;
 }
 // Applique les réponses de Franck aux cases d'un document (pur, testable) :
@@ -588,7 +588,7 @@ export const registreLMNP = (/** @type {number|null} */ an = null) => [...REGLES
 export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const manquants = [], aVerifier = [], introuvables = [];
   for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
-    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ...(b.id && doc.id && c.periode ? { cle: cleDoc(b.id, doc.id, c.periode) } : {}), /* D215 : bouton de l'écran */ ou: doc.ou || '', limite: c.limite || null, ...(doc.collecte ? { collecte: doc.collecte } : {}), ...(c.debits ? { debits: c.debits } : {}), ...(c.motif ? { motif: c.motif } : {}) };
+    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ...(b.id && doc.id && c.periode ? { cle: cleDoc(b.id, doc.id, c.periode) } : {}), /* D216 : bouton de l'écran */ ou: doc.ou || '', limite: c.limite || null, ...(doc.collecte ? { collecte: doc.collecte } : {}), ...(c.debits ? { debits: c.debits } : {}), ...(c.motif ? { motif: c.motif } : {}) };
     if (c.etat === 'introuvable') (c.close ? manquants : introuvables).push(ligne); // close : Claude la cherche lui-même (a_clore)
     else if (c.etat === 'manque') (registre.some((e) => correspond({ ...ligne, manque: true }, e)) ? introuvables : manquants).push(ligne);
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);

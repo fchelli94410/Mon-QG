@@ -29,7 +29,7 @@ const UI = /** @type {any} */ (globalThis).ComptaUI;
 
 const p2 = (n) => String(n).padStart(2, '0');
 const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) : null; };
-// D215 (Franck, 15/12/2026 : « l'appli doit être autonome, je ne dois pas repasser par Claude ») : chaque point de la trésorerie
+// D216 (Franck, 15/12/2026 : « l'appli doit être autonome, je ne dois pas repasser par Claude ») : chaque point de la trésorerie
 // porte ses boutons (actions) ou sa règle automatique (auto). Un bouton « réglé » écrit le point dans le registre « Points réglés.json »
 // de l'année (api/_reglees_ecrire.js, route /api/point-regle) avec une empreinte par mois : le mois répondu n'est plus incomplet.
 export const empreintePoint = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {string|number} */ periode) => empreinte({ bien, document: 'tresorerie', periode, code });
@@ -185,7 +185,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (m === -1) continue;
       const v = Number(c.deductible) || 0;
       const texte = `${c.categorie || ''} ${c.objet || ''}`;
-      // D215 (Franck 15/12 : « la trésorerie ne prend pas en compte les dépenses par famille ? ») : une extourne (annulation au 1er
+      // D216 (Franck 15/12 : « la trésorerie ne prend pas en compte les dépenses par famille ? ») : une extourne (annulation au 1er
       // janvier d'une charge à payer ou facture non parvenue de l'an passé) est une écriture comptable sans mouvement d'argent :
       // comptée au résultat comptable, jamais dans la trésorerie (la facture réellement payée y est déjà, à sa date).
       // Même règle pour toute écriture purement comptable (charge à payer, facture non parvenue, charge ou produit constaté d'avance,
@@ -223,7 +223,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const nom = `${p.banque} n° ${p.numero}`;
       // B3 : un doute ne vaut que pour ses années (aVerifierAnnees), et ne rend incomplet que s'il touche le montant
       const empPret = empreintePoint(b.nom, `pret_a_verifier ${p.numero}`, an);
-      // relecture D215 (MINEUR 3) : « C'est le bon prêt » ne lève qu'un doute sans effet sur le montant (aVerifierBloquant false)
+      // relecture D216 (MINEUR 3) : « C'est le bon prêt » ne lève qu'un doute sans effet sur le montant (aVerifierBloquant false)
       if (p.aVerifier && (!p.aVerifierAnnees || p.aVerifierAnnees.includes(an)) && !(p.aVerifierBloquant === false && reglees.has(empPret))) {
         const d = { texte: `${b.nom} : ${p.aVerifierCourt ? String(p.aVerifierCourt) : `prêt ${p.banque} à vérifier`}`, detail: `prêt ${nom} : ${p.aVerifier}`,
           actions: p.aVerifierBloquant === false ? [regler('C’est le bon prêt', [empPret], `${b.nom} : prêt ${p.banque} n° ${p.numero} ${an}`, 'prêt confirmé à l’écran : les débits lus sont bien ceux de ce prêt')] : [{ libelle: 'Déposer le tableau du prêt', action: 'deposer' }, { libelle: 'Ouvrir les réglages', lien: '/reglages-compta' }] };
@@ -247,11 +247,11 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (!attendu(m)) { if (!du.length) continue; }
         else attendus++;
         const pm = parMois[m - 1];
-        if (!du.length && dejaRegle(b.nom, `pret_sans_echeance ${p.numero}`, m)) { attendus--; continue; } // D215 : « pas d'échéance ce mois-là » répondu à l'écran (plus attendu, jamais « lu »)
+        if (!du.length && dejaRegle(b.nom, `pret_sans_echeance ${p.numero}`, m)) { attendus--; continue; } // D216 : « pas d'échéance ce mois-là » répondu à l'écran (plus attendu, jamais « lu »)
         if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
-        // relecture D215 (MOYEN 1) : sans aucun débit positif, l'échéance n'est pas lue : le bouton « remboursement » ne la rend pas complète
+        // relecture D216 (MOYEN 1) : sans aucun débit positif, l'échéance n'est pas lue : le bouton « remboursement » ne la rend pas complète
         if (negatif && (!dejaRegle(b.nom, `pret_rembourse ${p.numero}`, m) || s === 0)) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
         if (du.length > 1 && close && !negatif && releveLu(p.compte, m) && !rejets.some((l) => moisDuDebit(l, an) === m)) doublesClos.push(m);
         else if (du.length > 1 && !dejaRegle(b.nom, `pret_plusieurs ${p.numero}`, m)) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
@@ -302,7 +302,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // C1 : année ouverte, mois fini sans AUCUNE ligne de loyer au registre (tous biens) = « loyers pas encore saisis », jamais un 0 sûr.
   // Année close : registre fourni en entier (anneesCloses), un mois sans loyer y est un vrai mois sans loyer.
   if (!close && sortie.length) {
-    // D215 : mois « aucun appartement loué » répondu à l'écran = loyers vus (0 sûr, dit par la personne) ; jamais repris par bien (M6)
+    // D216 : mois « aucun appartement loué » répondu à l'écran = loyers vus (0 sûr, dit par la personne) ; jamais repris par bien (M6)
     const sansLocTous = new Set(moisTot.map((t, i) => (!t.loyersSaisis && dejaRegle(TOUS, 'sans_loyer', i + 1) ? i + 1 : 0)).filter(Boolean));
     for (const m of sansLocTous) moisTot[m - 1].loyersSaisis = true;
     const vides = moisTot.filter((t) => !t.loyersSaisis).map((t) => t.mois);

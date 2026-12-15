@@ -19,7 +19,7 @@
   const BC = (ui, chiffre, attrs, html) => (racine.ComptaVues.boutonChiffre ? racine.ComptaVues.boutonChiffre(ui, chiffre, attrs, html) : html);
   /** Montant signé en centimes : « +1 234,00 € » ou « −56,00 € ». */
   const signe = (ui, c) => (nombre(c) ? `${c >= 0 ? '+' : '−'}${ui.eur(Math.abs(c) / 100)}` : '—');
-  // D215 (Franck 15/12 : « Honoraires 823,20 € » sans signe) : une sortie négative = argent revenu (avoir, remboursement) : « + »
+  // D216 (Franck 15/12 : « Honoraires 823,20 € » sans signe) : une sortie négative = argent revenu (avoir, remboursement) : « + »
   const sortie = (ui, c) => (nombre(c) ? `${c > 0 ? '−' : c < 0 ? '+' : ''}${ui.eur(Math.abs(c) / 100)}` : '—');
   const couleur = (c) => (c >= 0 ? VERT : ROUGE);
   const ligne = (lib, val, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt"${coul ? ` style="color:${coul}"` : ''}>${val}</div></div>`;
@@ -28,7 +28,7 @@
   // D79 : ce qui manque, replié (« N points à compléter ») ; liste vide mais chiffre pas définitif = un point « à vérifier »
   const ilManque = (ui, x) => { const l = Array.isArray(x.alertes) ? x.alertes : liste(x.manques); return ui.aCompleter(l.length ? l : ['à vérifier']); };
   /** Doutes sans effet sur le chiffre (ex. identité d'un prêt dont les échéances sont lues) : repliés ; rien pour une année close. */
-  // D215 : un seul appartement ouvert à la fois (attribut name des details ; ce relais sert aux navigateurs qui ne le connaissent pas)
+  // D216 : un seul appartement ouvert à la fois (attribut name des details ; ce relais sert aux navigateurs qui ne le connaissent pas)
   if (typeof document !== 'undefined' && !racine._cfUnSeul) {
     racine._cfUnSeul = true;
     document.addEventListener('toggle', (ev) => { const x = /** @type {any} */ (ev.target); if (!x || !x.matches || !x.matches('details.cf-li') || !x.open || !x.parentElement) return; x.parentElement.querySelectorAll(':scope > details.cf-li[open]').forEach((y) => { if (y !== x) y.open = false; }); }, true);
@@ -68,7 +68,7 @@
   /** D106 (R2, audit « ce qui manque pour 9 ») : une liste d'une ligne par appartement (Appartement | Trésorerie nette | Résultat
    * comptable | ›) ; la ligne entière s'ouvre sur le détail (loyers, dépenses, prêt, impôts, familles DC41). Couleur (R3) : négatif en
    * rouge, positif en vert, pour les 2 colonnes ; « provisoire » dit une fois, dans l'en-tête de la liste (R4). */
-  /** D215 : calcul du résultat comptable d'un appartement (registre : loyers − charges − amortissements), lu dans p.biens. */
+  /** D216 : calcul du résultat comptable d'un appartement (registre : loyers − charges − amortissements), lu dans p.biens. */
   function calculComptable(ui, p, nom) {
     const x = liste(p && p.biens).find((y) => y && y.nom === nom);
     if (!x || !nombre(x.resultatComptable)) return '';
@@ -91,7 +91,7 @@
       const parts = liste(b.prets).filter((x) => x.quotePart != null).map((x) => `${ui.esc(x.partLibelle || 'part retenue')} ${String(x.quotePart).replace('.', ',')} %`);
       // Lot D66 (C2) : la raison de « incomplet » est dite une seule fois, en haut (Il manque) ; la ligne ne la répète pas
       return `<details class="cf-li" name="cf-bien"><summary><span class="t">${ui.esc(b.nom)}</span>${cell(b.reste, 'bien.reste', b.nom)}${cell(comptableDe(p, b.nom), 'comptable.bien', b.nom)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
-        // D215 (Franck 15/12 : « je ne comprends pas le calcul ») : chaque chiffre de la ligne a son calcul, sous son titre
+        // D216 (Franck 15/12 : « je ne comprends pas le calcul ») : chaque chiffre de la ligne a son calcul, sous son titre
         + `<div class="s cf-st">Trésorerie nette : ${nombre(b.reste) ? signe(ui, b.reste) : 'à vérifier'} = argent entré − argent sorti du compte</div>`
         + ligne('Loyers encaissés', BC(ui, 'bien.loyers', { bien: b.nom }, signe(ui, b.loyers)), VERT) + ligne('Dépenses payées', BC(ui, 'bien.depenses', { bien: b.nom }, sortie(ui, b.depenses)))
         + ligne(`Mensualités du prêt (capital, intérêts${parts.length ? `, ${parts.join(', ')}` : ''})`, pret) + ligne('Impôts (taxe foncière, CFE)', BC(ui, 'bien.impots', { bien: b.nom }, sortie(ui, b.impots)))

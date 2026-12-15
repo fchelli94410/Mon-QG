@@ -90,13 +90,13 @@ export function doublonsParFiche(fiches, decisions = {}, fichiers = new Map()) {
   for (const f of liste) for (const n of numeros(f.nom)) { const k = normFournisseur(f.fournisseur) + '|' + n; vus.set(k, (vus.get(k) || 0) + 1); }
   const gardes = [];
   for (const f of liste) {
-    // D215 : « pas un doublon » répondu à l'écran pour CETTE paire (clé dbl|<id>|<id>, dans un sens ou l'autre) : plus jamais rapprochés
+    // D216 : « pas un doublon » répondu à l'écran pour CETTE paire (clé dbl|<id>|<id>, dans un sens ou l'autre) : plus jamais rapprochés
     const pas = (x) => decisions[`dbl|${f.id}|${x.id}`] === 'pasdoublon' || decisions[`dbl|${x.id}|${f.id}`] === 'pasdoublon';
     const o = decisions[`fic|${f.id}`] ? null : gardes.find((x) => memePiece(x, f) && !pas(x));
     if (!o) { if (!estDoublon(f)) gardes.push(f); continue; }
     const par = memePiece(o, f), communs = new Set([...numeros(f.nom)].filter((n) => (vus.get(normFournisseur(f.fournisseur) + '|' + n) || 0) > 2));
     const signe = origineCommune({ ...o, ...(fichiers.get(o.id) || {}) }, { ...f, ...(fichiers.get(f.id) || {}) }, par, communs);
-    // D215 (Franck 15/12/2026 : doublons « sûrs » réglés seuls) : même fournisseur, même montant au centime, même jour ET même n° de
+    // D216 (Franck 15/12/2026 : doublons « sûrs » réglés seuls) : même fournisseur, même montant au centime, même jour ET même n° de
     // facture = même facture (un n° de facture est unique chez un fournisseur : numérotation continue obligatoire, CGI art. 242 nonies A,
     // annexe II) : retirée comme le même contenu. Même n° à des jours différents, ou même jour sans n° : reste « doublon possible ».
     out.set(f.id, { de: o.id, par, retire: signe === 'meme contenu' || (signe === 'meme numero' && par === 'jour'), signe });

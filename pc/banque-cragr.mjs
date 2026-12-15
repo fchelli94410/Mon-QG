@@ -38,17 +38,21 @@ export function adresseDocument(base, d) {
 async function ouvrirDocuments(page) {
   const cadre = () => page.frames().find((f) => f.url().startsWith(HUB) && !/erreur/.test(f.url()));
   if (!cadre()) {
-    const lien = page.getByText('Accéder à mes documents', { exact: true });
+    const lien = page.getByText(/^\s*Accéder à (mes|vos) documents\s*$/); // « vos » chez les professionnels (FCI, Chelsy)
     const visible = async () => { for (let i = 0, n = await lien.count(); i < n; i++) if (await lien.nth(i).isVisible().catch(() => false)) return lien.nth(i); return null; };
     let l = await visible();
     if (!l) { await page.getByRole('button', { name: 'Documents', exact: true }).first().click({ timeout: 10000 }); await page.waitForTimeout(2000); l = await visible(); }
     if (!l) return null;
-    await l.evaluate((e) => e.click());
+    await l.click({ timeout: 8000 }).catch(() => l.evaluate((e) => (e.closest('a, button') || e).click())); // vrai clic d'abord : chez les professionnels, l'autre n'ouvre pas toujours
   }
-  for (let i = 0; i < 25 && !cadre(); i++) await page.waitForTimeout(1000);
-  await page.waitForTimeout(4000);
+  // l'écran final seulement (« …/home/documents ») : demander plus tôt fait sortir la banque en erreur (vu le 15/12)
+  for (let i = 0; i < 60 && !/\/home\/documents/.test(cadre()?.url() || ''); i++) await page.waitForTimeout(1000);
+  await page.waitForTimeout(6000);
   return cadre() || null;
 }
+
+/** Souris déplacée et page un peu défilée, sans aucun clic : la page de la banque ne se croit pas abandonnée pendant la prise (D209). */
+const signeDeVie = async (page, n) => { try { await page.mouse.move(300 + (n % 20) * 10, 400); await page.mouse.wheel(0, n % 2 ? 40 : -40); } catch { /* page d'essai sans souris, ou fermée : la prise s'arrête d'elle-même */ } };
 
 /** Prend les documents de l'espace ouvert. b = { pris, deja, erreur } ; o = { log, pris, jour, sortie, liste, garder }. */
 export async function prendreCragr(page, s, b, fin, o) {
@@ -78,5 +82,6 @@ export async function prendreCragr(page, s, b, fin, o) {
     fs.writeFileSync(path.join(o.sortie, nomDocument(s.id, d)), pdf);
     o.pris[cle] = o.jour; b.pris++; o.garder?.(); // gardé tout de suite : une coupure ne fait rien reprendre
     await page.waitForTimeout(o.pause ?? 3000);
+    await signeDeVie(page, b.pris); // la page principale se ferme si rien n'y bouge pendant 10 minutes
   }
 }

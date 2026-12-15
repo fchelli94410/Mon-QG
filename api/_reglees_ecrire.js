@@ -19,12 +19,12 @@ export async function noterPointRegle(at, an, e) {
   return { ok: true, ajoute: r.ajoute, registre: chemin };
 }
 
-// D215 (15/12/2026, règle de Franck : l'appli se règle sans passer par Claude) : plusieurs points réglés d'un coup (un bouton de
+// D216 (15/12/2026, règle de Franck : l'appli se règle sans passer par Claude) : plusieurs points réglés d'un coup (un bouton de
 // l'écran = un point par mois), une seule lecture et une seule écriture du registre ; même règle : ajout seulement.
 /** @param {any} at @param {number} an @param {any[]} entrees */
 export async function noterPointsRegles(at, an, entrees) {
   const chemin = reglesChemin(an);
-  return enFile(`regles|${chemin}`, () => noterDansFile(at, an, chemin, entrees)); // relecture D215 : deux clics rapprochés ne perdent rien
+  return enFile(`regles|${chemin}`, () => noterDansFile(at, an, chemin, entrees)); // relecture D216 : deux clics rapprochés ne perdent rien
 }
 async function noterDansFile(at, an, chemin, entrees) {
   const lu = await g(at, cheminApi(chemin) + ':/content');

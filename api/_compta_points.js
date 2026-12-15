@@ -1,5 +1,5 @@
 // Fichier préfixé « _compta » (rangé avec la compta, tests/independance.test.js).
-// D215 (Franck, 15/12/2026 : « il faut imaginer que quelqu'un se sert de l'application sans l'avoir créée et ne doit pas repasser
+// D216 (Franck, 15/12/2026 : « il faut imaginer que quelqu'un se sert de l'application sans l'avoir créée et ne doit pas repasser
 // par Claude ») : les boutons des points « à vérifier » de l'écran compta.
 //  - op=point-regle (POST { ent:'lmnp', an, empreintes[], sujet, decision }) : note le point réglé dans « Points réglés.json » de
 //    l'année (api/_reglees_ecrire.js) ; seules les empreintes des points de trésorerie (document « tresorerie ») sont permises :

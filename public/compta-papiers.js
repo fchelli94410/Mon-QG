@@ -138,7 +138,7 @@
   // Relecture du 09/12 (G1) : « Non, 2 papiers différents » n'envoie RIEN. Aucune valeur ne veut dire « pas un doublon » : « ignore »
   // = « pas un document à suivre », vaut pour toutes les années et apprend une règle qui écarte tous les papiers du fournisseur
   // (api/_boite_arrivee.js › regleDepuisDecision). « doublon » : ce fichier seul, cette année, rien appris (api/_lmnp.js › decisionValide).
-  // D215 : « pas un doublon » (clé dbl|<id>|<id> : cette paire seule, rien d'autre appris), papier introuvable ou qui n'existe pas (clé doc|)
+  // D216 : « pas un doublon » (clé dbl|<id>|<id> : cette paire seule, rien d'autre appris), papier introuvable ou qui n'existe pas (clé doc|)
   const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon', pasdoublon: 'pasdoublon', introuvable: 'introuvable', sansobjet: 'sansobjet' };
   const PAS_DOUBLON = 'Rien n’est enregistré : garde les deux papiers.'; // C2 (lot D66) : 10 mots au plus
   racine.ComptaVues.papiersPasDoublon = PAS_DOUBLON;
@@ -165,7 +165,7 @@
       // D167 (point 7) : date limite du moteur des cases (la plus proche du groupe) ; absente = rien d'inventé
       const lim = l.map((x) => String(x.limite || '')).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort()[0];
       const quand = lim ? ` · ${lim < new Date().toLocaleDateString('sv-SE') ? 'en retard depuis le' : 'à chercher avant le'} ${esc(ui.dateFr(lim))}` : '';
-      // D215 : un seul papier attendu avec sa clé : « Introuvable » ou « N'existe pas » se disent ici (plus besoin de Claude)
+      // D216 : un seul papier attendu avec sa clé : « Introuvable » ou « N'existe pas » se disent ici (plus besoin de Claude)
       const an0 = Number(d.annee) || null, x1 = l.length === 1 && /^doc\|/.test(String(l[0].cle || '')) && an0 ? l[0] : null;
       const plusB = x1 ? bouton(esc(ent.id || ''), an0, esc(x1.cle), 'introuvable', 'Introuvable') + bouton(esc(ent.id || ''), an0, esc(x1.cle), 'sansobjet', 'N’existe pas') : '';
       h += `<div class="mt"${x1 ? ' style="flex-wrap:wrap"' : ''}><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${quand}${ou}</div></div>${deposer(ui)}${plusB}${x1 ? '<div class="s pap-err" style="color:#B3442B;width:100%"></div>' : ''}</div>`;
@@ -628,7 +628,7 @@
       const cible = o && document.querySelector(`[data-pap-liste="${o}"]`);
       if (cible && cible.scrollIntoView) cible.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
-    // D215 : « 48 dépenses à justifier » et « 71 entrées d'argent » de l'Accueil ouvrent la revue unique (avant le changement d'onglet)
+    // D216 : « 48 dépenses à justifier » et « 71 entrées d'argent » de l'Accueil ouvrent la revue unique (avant le changement d'onglet)
     document.addEventListener('click', (ev) => { const t = /** @type {any} */ (ev.target), x = t && t.closest ? t.closest('[data-pap-ouvrir]') : null; if (x) racine.ComptaVues._papOuvert = x.getAttribute('data-pap-ouvrir'); }, true);
     document.addEventListener('keydown', (ev) => {
       const t = /** @type {any} */ (ev.target);
