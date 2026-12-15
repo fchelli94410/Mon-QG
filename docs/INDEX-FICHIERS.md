@@ -371,6 +371,10 @@
 | `pc/apprendre-sites.bat` | Double-clic : Chrome visible site par site, le robot se connecte et cherche seul, dans les liens du site et de « mon compte », les pages factures, paiement et profil ; sans jamais attendre Franck (site non ouvert seul = passé) ; seule l'adresse est notée (`~/IndexDocs/pages-apprises.json`, copie dans OneDrive « 00 - Claude/Passages sites »), puis passage sur tous les sites |
 | `pc/banque-cragr.mjs` | D209 : documents du Crédit Agricole (3 espaces) pris par le robot du PC d'après la liste fixe « listeBanque », lecture seule, titulaire prouvé sur chaque document |
 | `pc/banque-n26.mjs` | D209 : relevés mensuels N26 pris par le robot du PC après la validation de Franck sur son téléphone, lecture seule |
+| `pc/banque-bred.mjs` | D215 : documents du coffre-fort BRED pris par le robot du PC d'après la liste fixe, lecture seule |
+| `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
+| `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
+| `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
 | `pc/cle-pc.mjs` | Crée une fois la clé du PC (V8, 07/12) : clé privée Ed25519 dans le coffre de Windows « MonQG:clepc », jamais affichée ; clé publique affichée et copiée pour la variable Vercel `QG_PC_CLE` |

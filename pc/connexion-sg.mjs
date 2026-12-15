@@ -1,4 +1,4 @@
-// D209 (15/12/2026) : connexion à Société Générale par le robot du PC. Le pavé est une image (4 × 4 cases, chiffres mélangés à
+// D215 (15/12/2026) : connexion à Société Générale par le robot du PC. Le pavé est une image (4 × 4 cases, chiffres mélangés à
 // chaque fois) : chaque case est comparée au dessin connu des 10 chiffres. Rien n'est tapé si les 10 ne sont pas reconnus, rien
 // n'est envoyé si le site ne dit pas « 6 chiffres ». Lecture seule. Ni l'identifiant ni le code ne vont dans le journal.
 import crypto from 'node:crypto';
@@ -51,6 +51,7 @@ export async function connecterSg(page, s, fin, acces, { refuserCookies, permis 
   else { await champ.fill(acces.identifiant); await page.locator('#btn-validate').click({ timeout: 10000 }); }
   await page.locator('#img_clavier').waitFor({ timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(1500);
+  if (!permis(page.url())) return { resultat: 'page', mode: 'page hors du domaine du site : code pas tapé' };
   const ou = lirePave(await casesDe(page).catch(() => null));
   if (!ou) return { resultat: 'page', mode: 'pavé de chiffres pas reconnu en entier (rien tapé)' };
   for (const ch of acces.motDePasse) { await page.locator(`#hover_touche_${Math.floor(ou[ch] / 4) + 1}_${(ou[ch] % 4) + 1}`).click({ timeout: 5000 }); await page.waitForTimeout(250); }
@@ -61,6 +62,8 @@ export async function connecterSg(page, s, fin, acces, { refuserCookies, permis 
   if (await connecteSg(page)) return { resultat: 'seul', mode };
   const erreur = (await page.locator('#cv--error, #js-error').allInnerTexts().catch(() => [])).join(' ').replace(/\d{4,}/g, '#').trim().slice(0, 150);
   if (erreur) return { resultat: 'refuse', mode: `${mode} ; message du site : ${erreur}` };
+  // pavé encore là sans message : compté comme refusé, jamais retenté chaque jour (trop d'essais bloquent le compte)
+  if (await page.locator('#codeSecret:visible').count()) return { resultat: 'refuse', mode: `${mode} ; le pavé est resté à l'écran` };
   mode += ' + validation sur le téléphone de Franck';
   return (await validationTelephone(page, connecteSg, fin)) ? { resultat: 'seul', mode } : { resultat: 'code', mode: `${mode} pas vue en 2 min` };
 }

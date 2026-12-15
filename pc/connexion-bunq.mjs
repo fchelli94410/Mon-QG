@@ -1,4 +1,4 @@
-// D209 (15/12/2026) : connexion à bunq (web.bunq.com) par le robot du PC. Pas de bouton sur la page : l'adresse se valide par
+// D215 (15/12/2026) : connexion à bunq (web.bunq.com) par le robot du PC. Pas de bouton sur la page : l'adresse se valide par
 // Entrée, puis le code à 6 chiffres du coffre est tapé dans un champ caché ; bunq demande ensuite la validation de Franck dans
 // son appli (2 min au plus). Lecture seule. Ni l'adresse ni le code ne vont dans le journal.
 import { validationTelephone } from './seance.mjs';

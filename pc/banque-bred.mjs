@@ -1,4 +1,4 @@
-// D209 (15/12/2026) : documents de la BRED pris par le robot du PC, après sa connexion. LECTURE SEULE : le « Secur e-coffre »
+// D215 (15/12/2026) : documents de la BRED pris par le robot du PC, après sa connexion. LECTURE SEULE : le « Secur e-coffre »
 // (Accéder à mes relevés de compte / coffre-fort), rubrique par rubrique, puis les PDF. Jamais la corbeille, un dépôt ou un envoi.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +18,8 @@ export function documentsBred(idSite, dossier, regle, an) {
     const jour = `${m[3]}-${m[2]}-${m[1]}`;
     if (regle && regle.annees < 99 && jour < `${an - regle.annees}-01-01`) continue;
     const titre = `${jour} ${net(f.name)} - ${net(dossier.name)}`, n = vus[titre] = (vus[titre] || 0) + 1;
-    out.push({ cle: `${idSite}|coffre|${titre}|${n}`, idBRED: id, nom: `${`${idSite} - ${titre}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 165)} (${n}).pdf` });
+    const nom = `${`${idSite} - ${titre}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 165)} (${n}).pdf`;
+    out.push({ cle: `${idSite}|${nom}`, idBRED: id, nom }); // clé = nom du fichier : la liste se refait depuis le dossier si elle est perdue
   }
   return out;
 }
@@ -50,7 +51,7 @@ export async function prendreBred(page, s, b, fin, o) {
     const regle = (o.liste || []).find((r) => r.id === idRegle), file = [id], faits = new Set();
     while (file.length) {
       const x = file.shift(); if (faits.has(x)) continue; faits.add(x);
-      const d = await ouvrirDossier(page, x, pause); if (!d) continue;
+      const d = await ouvrirDossier(page, x, pause); if (!d) { if (await ouvrirDossier(page, '-1', pause)) continue; b.erreur = 'session fermée par la banque : la suite au prochain passage'; return; } // rubrique vide, ou session tombée : la racine le dit
       file.push(...d.folders);
       const l = documentsBred(s.id, d, regle, an); vus += l.length;
       if (l.length) o.log(`[${s.id}] ${net(d.name).replace(/\d{4,}/g, '#')} : ${l.length} document(s) de la liste`);
@@ -64,7 +65,7 @@ export async function prendreBred(page, s, b, fin, o) {
         const pdf = t.b64 ? Buffer.from(t.b64, 'base64') : null;
         if (!pdf || pdf.subarray(0, 5).toString() !== '%PDF-') { rates++; o.log(`[${s.id}] pas pris : ${doc.nom.replace(/\d{6,}/g, '#')} (réponse ${t.statut})`); continue; }
         fs.writeFileSync(path.join(o.sortie, doc.nom), pdf);
-        o.pris[doc.cle] = o.jour; b.pris++; o.garder?.();
+        o.pris[doc.cle] = o.jour; b.pris++; rates = 0; o.garder?.();
         await page.waitForTimeout(pause);
       }
     }

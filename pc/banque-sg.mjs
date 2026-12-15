@@ -1,4 +1,4 @@
-// D209 (15/12/2026) : documents de Société Générale pris par le robot du PC, après sa connexion. LECTURE SEULE : la page
+// D215 (15/12/2026) : documents de Société Générale pris par le robot du PC, après sa connexion. LECTURE SEULE : la page
 // « Documents », compte par compte et année par année. Jamais un virement, un formulaire ni la déclaration de résidence fiscale.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,10 +9,10 @@ const jourFr = (j) => j.split('-').reverse().join('/');
 
 /** Ligne de la liste fixe « listeBanque » pour un document, d'après le titre écrit par la banque ; null = pas dans la liste. */
 export function regleSg(titre) {
-  if (/imprim[ée] fiscal/i.test(titre)) return 'fiscal';
+  if (/imprim[ée] fiscal|attestation fiscale|\bifu\b/i.test(titre)) return 'fiscal';
   if (/frais/i.test(titre)) return 'frais';
   if (/[ée]ch[ée]ance/i.test(titre)) return 'assurances';
-  if (/avis de (rachat|versement|arbitrage)/i.test(titre)) return 'operes';
+  if (/avis (de (rachat|versement|arbitrage)|d.op[ée]r)/i.test(titre)) return 'operes';
   if (/situation/i.test(titre)) return 'titres';
   return /relev[ée] de compte/i.test(titre) ? 'releves' : null;
 }
@@ -28,7 +28,8 @@ export function documentsSg(idSite, compte, donnees, liste, an) {
     const titre = net(d.labelReleve), regle = (liste || []).find((r) => r.id === regleSg(titre));
     if (!jour || !d.referenceTechniqueEncode || !regle || (regle.annees < 99 && jour < `${an - regle.annees}-01-01`)) continue;
     const t = net(`${jour} ${titre} - ${compte.libelle}${fin4 ? ` ${fin4}` : ''}`), n = vus[t] = (vus[t] || 0) + 1;
-    out.push({ cle: `${idSite}|${t}|${n}`, jour, arrete, regle: regle.id, ref: d.referenceTechniqueEncode, prestation: d.idTechniquePrestation, nom: `${`${idSite} - ${t}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 165)} (${n}).pdf` });
+    const nom = `${`${idSite} - ${t}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 165)} (${n}).pdf`;
+    out.push({ cle: `${idSite}|${nom}`, nom, jour, arrete, regle: regle.id, ref: d.referenceTechniqueEncode, prestation: d.idTechniquePrestation });
   }
   return out;
 }
@@ -41,7 +42,7 @@ export async function prendreSg(page, s, b, fin, o) {
   await page.waitForTimeout(pause * 4);
   const ab = (await lire(page, 'data/get-all-abonnements-authsec.json'))?.donnees?.listAbonnementEDocumentDto;
   if (!ab?.length) { b.erreur = 'connecté ; liste des documents illisible'; return; }
-  const transverse = (a) => /transverses/i.test(a.libellePrestation), vus = new Set();
+  const transverse = (a) => /transverses/i.test(a.libellePrestation), vus = new Set(), hors = new Set();
   let rates = 0;
   for (const a of [...ab].sort((x, y) => transverse(y) - transverse(x))) for (let y = an; y >= an - 5; y--) { // les impôts d'abord ; le site garde 72 mois au plus
     const de = `${y}-01-01`, a1 = y === an ? o.jour : `${y}-12-31`;
@@ -49,7 +50,9 @@ export async function prendreSg(page, s, b, fin, o) {
     const periodes = transverse(a) && `${y}-10-01` <= a1 ? [[de, a1], [`${y}-10-01`, a1]] : [[de, a1]];
     for (const [d1, d2] of periodes) {
       const r = await lire(page, `data/get-all-releves-authsec.json?b64e200_prestationIdTechnique=${q(a.prestationIdTechnique)}&dt10_dateDebut=${q(jourFr(d1))}&dt10_dateFin=${q(jourFr(d2))}`);
-      if (r?.commun?.statut !== 'OK') { b.erreur = `connecté ; ${net(a.libellePrestation)} ${y} illisible`; o.log(`[${s.id}] ${b.erreur}`); continue; }
+      if (!r || Date.now() > fin) { b.erreur = r ? 'arrêt avant la fin : la suite au prochain passage' : 'session fermée par la banque : la suite au prochain passage'; return; }
+      for (const d of r.donnees?.edocumentDto?.listCleReleveDto || []) if (!regleSg(net(d.labelReleve))) hors.add(net(d.labelReleve));
+      if (r.commun?.statut !== 'OK') { b.erreur = `connecté ; ${net(a.libellePrestation)} ${y} illisible`; o.log(`[${s.id}] ${b.erreur}`); continue; }
       // la référence d'un PDF ne vaut que jusqu'à la liste suivante (vu le 15/12) : chaque liste est prise avant d'ouvrir la suivante
       for (const d of documentsSg(s.id, { libelle: net(a.libellePrestation), numero: a.numeroCompteFormate }, r.donnees, o.liste, an)) {
         if (vus.has(d.cle)) continue; vus.add(d.cle);
@@ -68,5 +71,5 @@ export async function prendreSg(page, s, b, fin, o) {
     }
   }
   if (!vus.size) b.erreur ||= 'connecté ; aucun document de la liste';
-  else o.log(`[${s.id}] ${vus.size} document(s) de la liste`);
+  else o.log(`[${s.id}] ${vus.size} document(s) de la liste${hors.size ? ` ; titres hors liste, laissés : ${[...hors].join(', ')}` : ''}`);
 }
