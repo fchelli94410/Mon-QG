@@ -22,7 +22,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
+import { unEssai, essaiDuJour, bilanSeance, optionsPassage } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
@@ -46,6 +46,7 @@ const TEMPS_MAX_SITE = (process.argv.includes('--voir') ? 8 : 4) * 60 * 1000; //
 const CONNECTER = process.argv.includes('--connecter');
 const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pages, le robot note leurs adresses
 const PASSAGE = process.argv.includes('--passage');
+const { frais: FRAIS, fraisSeuls: FRAIS_SEULS, sauf: SAUF } = optionsPassage(process.argv, PASSAGE); // D198 (pc/seance.mjs)
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 
@@ -57,7 +58,7 @@ const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
 const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
 for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
-const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
+const LISTE = Object.values(SITES).filter((s) => (!SEUL || s.id === SEUL) && !SAUF.includes(s.id));
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };
@@ -150,13 +151,8 @@ async function refuserCookies(page) {
   for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
 }
 // Page publique qui invite à se connecter (ex. Canal+ « IDENTIFIEZ-VOUS / SE CONNECTER ») et aucun lien de déconnexion : pas connecté.
-async function estConnecte(page, url, s) {
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await attendre(page);
-  const surConnexion = s.deconnecte.test(page.url());
-  const champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
-  return !surConnexion && !champMdp && !pageDeconnectee(await texteDe(page));
-}
+const surPageConnectee = async (page, s) => /* D198 : page en cours, sans y naviguer, hors de la connexion */ !s.deconnecte.test(page.url()) && !(await visiblePremier(page, s.selecteurs.motDePasse)) && !pageDeconnectee(await texteDe(page));
+async function estConnecte(page, url, s) { await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 }); await attendre(page); return surPageConnectee(page, s); }
 // Premier bouton permis parmi ceux qui correspondent : jamais Google, Apple, Facebook, Microsoft, FranceConnect ;
 // banques : jamais « Valider ». Aucun bouton permis = rien cliqué.
 async function cliquerConnexion(page, s, sel) {
@@ -185,7 +181,8 @@ async function premierVisibleDe(l) {
   for (let i = 0, n = Math.min(await l.count().catch(() => 0), 10); i < n; i++) { const e = l.nth(i); if (await e.isVisible().catch(() => false)) return e; }
   return null;
 }
-const boutonNomme = async (page, nom) => nom ? (await premierVisibleDe(page.getByRole('button', { name: nom, exact: true }))) || (await premierVisibleDe(page.getByRole('link', { name: nom, exact: true }))) : null;
+const texteExact = (nom) => new RegExp(`^\\s*${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`); // D198 : « Se connecter » du Crédit Agricole = <mds-button> au nom lu d'aide : cherché aussi par son texte exact
+const boutonNomme = async (page, nom) => nom ? (await premierVisibleDe(page.getByRole('button', { name: nom, exact: true }))) || (await premierVisibleDe(page.getByRole('link', { name: nom, exact: true }))) || (await premierVisibleDe(page.locator('button, mds-button, [role=button]').filter({ hasText: texteExact(nom) }))) : null;
 async function connecterClavier(page, s, fin, acces) {
   const cv = s.clavierVirtuel;
   let mode = 'identifiant et code du coffre, pavé de chiffres du site';
@@ -313,8 +310,9 @@ async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
   // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
   if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
-  let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
-  if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
+  const bon = (a) => (a && (!s.identifiantMotif || new RegExp(s.identifiantMotif, 'i').test(a.identifiant || '')) ? a : null); // D198 : Free veut l'identifiant « fbx… », pas l'adresse mail
+  let acces = bon(lireCoffre(s.id)) || (s.n ? bon(lireCoffre(`n${s.n}`)) : null);
+  if (!acces) return { resultat: 'absent', mode: s.identifiantMotif ? 'identifiant de la bonne forme absent du coffre' : 'mot de passe pas encore rangé' };
   let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
   if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
@@ -355,6 +353,7 @@ async function connecterSeul(page, s, fin) {
       await champMdp.fill(acces.motDePasse);
     }
     acces = null;
+    await refuserCookies(page); if (await visiblePremier(page, CAPTCHA_VISIBLE)) return { resultat: 'captcha', mode }; // D198 : cookies venus après coup (RED), captcha image = Franck
     const envoi = Date.now(); // un SMS éventuel part dès cet envoi
     if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
     let b = await bloqueApresEnvoi(page);
@@ -601,19 +600,21 @@ async function passerLesSites() {
     const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
-    const page = await ctx.newPage();
+    const frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id)); let ctxFrais = null, page = null;
     try {
+      if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, (x) => x.abort()); } page = await (ctxFrais || ctx).newPage(); // SEC3 avant toute page
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
       if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
-      if (url) {
+      if (url || frais) {
         // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
         // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
-        if (!s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+        if (!frais && !s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
         else {
           r = await connecterSeul(page, s, fin);
-          if (r.resultat === 'seul' && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+          if (r.resultat === 'seul' && url && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+          else if (r.resultat === 'seul' && !url && !(await surPageConnectee(page, s))) r = { resultat: 'page', mode: `${r.mode} ; connexion pas prouvée sur la page` };
         }
       }
       b.connexion = RESULTATS[r.resultat] || r.resultat;
@@ -642,7 +643,7 @@ async function passerLesSites() {
       // sur la page, rien n'est téléchargé (jamais les relevés d'un compte rangés sous un autre)
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; log(`[${s.id}] ${b.erreur}`); }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
-    } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
+    } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
   }
   fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));

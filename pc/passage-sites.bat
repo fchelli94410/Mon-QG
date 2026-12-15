@@ -16,7 +16,8 @@ if not defined QG (
 )
 cd /d "%QG%"
 echo Passage en cours (Chrome travaille hors de l'ecran)...
-node pc\factures.mjs --passage
+rem 15/12 : reconnexion neuve seulement sur les sites a mot de passe seul (fiche Mon QG) ; Booking et Airbnb passent par les mails
+node pc\factures.mjs --passage --frais=orange,free,saur,cleerz,abritel,etcgestion,axa,francetravail,infogreffe,redsfr --sauf=booking,airbnb
 echo.
 echo Fini. Le releve est dans IndexDocs\Passages sites. Tu peux fermer cette fenetre.
 pause

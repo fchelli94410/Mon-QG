@@ -21,6 +21,18 @@ export function essaiDuJour(registre, site, jour) {
   return true;
 }
 
+// D198 (14-15/12) : options du passage des sites (pc/passage-sites.bat).
+// --frais[=a,b] : passage lancé par Franck ; ces sites (tous si pas de liste ; mettre ceux dont la fiche dit « mot de passe seul »,
+//   une reconnexion n'y déclenche ni code ni images) sont essayés dans une fenêtre neuve (contexte privé, session gardée intacte) :
+//   le robot se connecte lui-même et VOIT identifiant et mode (une session gardée ne prouve ni l'un ni l'autre). Un site à code
+//   garde sa session (D195) ; jamais un site à pavé ; jamais la nuit. --sauf=a,b : sites sautés.
+export function optionsPassage(argv = [], passage = false) {
+  const val = (p) => (argv.find((x) => x.startsWith(p)) || '').slice(p.length);
+  const f = argv.find((x) => x === '--frais' || x.startsWith('--frais='));
+  const liste = (t) => t.split(',').map((x) => x.trim()).filter(Boolean);
+  return { frais: !!(passage && f), fraisSeuls: f && f.includes('=') ? liste(f.slice(8)) : null, sauf: liste(val('--sauf=')) };
+}
+
 // Champ sensible (mot de passe, code, identifiant) : seul le coffre de Windows peut le remplir, jamais une valeur écrite.
 const SECRET = /pass(word)?|mot.?de.?passe|mdp|code|otp|pin|secret|identifiant|login|username|e-?mail/i;
 export function saisieInterdite(champ = {}) {

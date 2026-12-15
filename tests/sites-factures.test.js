@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, prochaineDemande, masquer, enTetePassage, heureParis, ETATS, adressePermise, domaineDe, codeParSms, CHAMP_CODE, CAPTCHA_VISIBLE, sansRequete, dossierOneDrive, ADRESSES_INTERDITES } from '../pc/sites.mjs';
 import { commandeCoffre, cible } from '../pc/coffre.mjs';
-import { essaiDuJour, unEssai, bilanSeance } from '../pc/seance.mjs';
+import { essaiDuJour, unEssai, bilanSeance, optionsPassage } from '../pc/seance.mjs';
 
 const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const TEXTE = lire('pc/sites-factures.json');
@@ -23,6 +23,21 @@ test('config des sites : valide, ids uniques, https, RED et Orange gardés', () 
     for (const k of ['documents', 'paiement', 'profil']) assert.ok(s[k] === null || /^https:\/\//.test(s[k]), `${s.id} ${k}`);
     assert.ok(s.source, `${s.id} : source (woob, invoice-collector ou relevé)`);
   }
+});
+
+test('D198 : options du passage : --frais seulement avec --passage, liste des sites, --sauf', () => {
+  assert.deepEqual(optionsPassage(['--frais=orange,cleerz', '--sauf=booking,airbnb'], true), { frais: true, fraisSeuls: ['orange', 'cleerz'], sauf: ['booking', 'airbnb'] });
+  assert.equal(optionsPassage(['--frais'], false).frais, false, 'jamais hors passage');
+  assert.deepEqual(optionsPassage(['--frais'], true), { frais: true, fraisSeuls: null, sauf: [] });
+  assert.match(lire('pc/passage-sites.bat'), /--passage --frais=[a-z,]+ --sauf=booking,airbnb/);
+});
+
+test('point 8 (D198) : tableau des sites relié au robot : chaque site du robot porte l’id de sa ligne dans Mon QG (qg), sans doublon', () => {
+  const qg = CONF.sites.map((s) => s.qg);
+  for (const s of CONF.sites) assert.match(String(s.qg), /^s-[a-z0-9-]+$/, `${s.id} : qg manquant`);
+  assert.equal(new Set(qg).size, qg.length, 'deux sites du robot sur la même ligne de Mon QG');
+  // les 3 espaces Crédit Agricole partagent l'adresse : seul l'id les sépare
+  assert.deepEqual(CONF.sites.filter((s) => s.id.startsWith('cragr')).map((s) => s.qg).sort(), ['s-creditagricolechelsyinvest', 's-creditagricolefci', 's-creditagricoleperso']);
 });
 
 test('COL7 : pages documents / paiement / profil — le motif « déconnecté » ne les prend pas pour la page de connexion ; banques en lecture seule ; null = remarque', () => {
@@ -363,4 +378,14 @@ test('contre-relecture 2 : liste blanche des liens (télécharger, download, PDF
 
 test('contre-relecture 4 : « mot de passe refusé » seulement sur la page de connexion ET avec un champ mot de passe visible', () => {
   assert.doesNotMatch(FACTURES, /deconnecte\.test\(page\.url\(\)\) \|\| \(await visiblePremier/);
+});
+
+test('D198 : Free veut l’identifiant « fbx… » : le robot écarte une fiche du coffre dont l’identifiant n’a pas la forme demandée', () => {
+  const free = CONF.sites.find((s) => s.id === 'free');
+  const motif = new RegExp(free.identifiantMotif, 'i');
+  assert.ok(motif.test('fbx12345678') && !motif.test('nom@exemple.invalid'), 'adresse mail refusée, fbx accepté');
+  for (const s of CONF.sites) if (s.identifiantMotif) assert.doesNotThrow(() => new RegExp(s.identifiantMotif), s.id);
+  const src = lire('pc/factures.mjs');
+  assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
+  assert.match(src, /mds-button/, 'Crédit Agricole : bouton <mds-button> cherché par son texte');
 });
