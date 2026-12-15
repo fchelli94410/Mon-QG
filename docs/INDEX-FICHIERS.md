@@ -343,6 +343,8 @@
 | `pc/sites-factures.json` | Liste des sites du robot des factures : pages de connexion, des documents, de paiement et de profil (ou null), motif « déconnecté », sélecteurs, source woob ou invoice-collector, sites exclus et pourquoi ; aucun secret |
 | `pc/coffre.mjs` | Coffre des mots de passe du robot : Gestionnaire d'identification de Windows (« MonQG:<site> »), secret par l'entrée du processus seulement, jamais en argument ni dans un journal |
 | `pc/totp.mjs` | Code d'appli d'authentification (TOTP, RFC 6238) calculé par le robot à la place d'un SMS |
+| `pc/profil-session.mjs` | Profil Chrome du robot réglé sur « Continuer là où je me suis arrêté » avant chaque lancement : cookies de session gardés (15/12/2026, D196) |
+| `pc/tour-nuit.mjs` | Tour de téléchargement des factures seul, la nuit, un tous les 7 jours (`factures.mjs --si-du=7`, 15/12/2026, D196) |
 | `pc/sms-pc.mjs` | Code reçu par SMS lu sur le PC dans les notifications de Lien avec Windows (wpndatabase.db), tapé par le robot sans Franck (14/12/2026) |
 | `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site et par jour, saisie seulement depuis le coffre, bilan « restée ouverte », « reconnexion », « connecté seul », « code à donner par Franck », « mot de passe absent du coffre », « page à régler » |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |

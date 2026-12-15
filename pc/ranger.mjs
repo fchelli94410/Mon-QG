@@ -26,11 +26,15 @@ const REGLES_F = path.join(DOSSIER, 'regles.json');
 export const REGLES = fs.existsSync(REGLES_F) ? JSON.parse(fs.readFileSync(REGLES_F, 'utf8')) : { sources: [], ignorer: [], regles: [] };
 // 06/12 (COL19) : dossier d'arrivée unique, écrit une seule fois (config/commun.json), ajouté aux sources s'il n'y est pas
 export const ARRIVEE = (() => { try { return JSON.parse(fs.readFileSync(new URL('../config/commun.json', import.meta.url), 'utf8')).dossierArrivee || null; } catch { return null; } })();
-export function sourcesDuRobot(regles = REGLES, arrivee = ARRIVEE) {
-  const s = (regles.sources || []).map(remplace);
-  const a = arrivee ? path.join(ONEDRIVE, ...arrivee.split('/')) : null;
+// D196 (15/12) : les factures prises sur les sites par le robot du PC (pc/factures.mjs) arrivent dans ce dossier ;
+// il n'était dans aucune source : rien de ce que le robot prenait seul n'était rangé
+export const FACTURES_SITES = path.join(os.homedir(), 'IndexDocs', 'Factures sites');
+export function sourcesDuRobot(regles = REGLES, arrivee = ARRIVEE, autres = []) {
   const pareil = (x) => path.resolve(x).normalize('NFC').toLowerCase(); // OneDrive et Windows : accents (NFC/NFD) et casse indifférents
-  return a && !s.some((x) => pareil(x) === pareil(a)) ? [...s, a] : s;
+  const s = [];
+  const a = arrivee ? path.join(ONEDRIVE, ...arrivee.split('/')) : null;
+  for (const x of [...(regles.sources || []).map(remplace), ...(a ? [a] : []), ...autres]) if (!s.some((y) => pareil(y) === pareil(x))) s.push(x);
+  return s;
 }
 const JOURNAL_F = path.join(DOSSIER, 'journal.json');
 const journal = fs.existsSync(JOURNAL_F) ? JSON.parse(fs.readFileSync(JOURNAL_F, 'utf8')) : {};
@@ -220,7 +224,7 @@ function main() {
   const stats = { copies: 0, deja: 0, inconnus: 0, sansDate: 0 };
   const reconnus = new Map(); // fichier source → règle (pour l'inventaire)
   const prevus = new Map(); // copies prévues dans ce passage : chemin → taille
-  for (const src of sourcesDuRobot()) {
+  for (const src of sourcesDuRobot(REGLES, ARRIVEE, [FACTURES_SITES])) {
     for (const { f, source } of lister(src)) {
       let h; try { h = hash(f); } catch { continue; }
       if (journal[h] && !journal[h].inconnu) continue; // déjà rangé une autre nuit (les inconnus sont relus : une nouvelle règle peut les reconnaître)

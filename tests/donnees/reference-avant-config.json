@@ -2397,8 +2397,8 @@
       "re": "booking.*commission|commission.*booking",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "Booking (extranet, code SMS)",
+     "collecte": "mail",
+     "ou": "mail de Booking (facture PDF jointe, D196)",
      "activite": true,
      "parAn": {
       "2025": {
@@ -2687,8 +2687,8 @@
       "re": "booking.*commission|commission.*booking",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "Booking (extranet, code SMS)",
+     "collecte": "mail",
+     "ou": "mail de Booking (facture PDF jointe, D196)",
      "activite": true,
      "parAn": {
       "2025": {
