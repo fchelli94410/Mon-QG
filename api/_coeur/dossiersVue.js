@@ -6,6 +6,7 @@
 //   - DOS3 : barre = étapes faites / étapes prévues (tâches et attentes du dossier).
 //   - DOS4 : sans prochaine étape (ni tâche ni attente ouverte), question « On ajoute une étape ? » le 8e jour, compté depuis
 //     la dernière étape finie ou la création du dossier ; une seule fois (clé etape:<id>, sujet unique du guichet, QUE3).
+import { cartesVisibles } from './carteClaire.js'; // C153
 import { ecartJours, jourParis } from './dates.js';
 import { texteEtape } from './questionsForme.js';
 
@@ -104,7 +105,7 @@ const court = (s, n = 60) => { s = String(s || '').trim(); return s.length > n ?
  */
 export async function poserQuestionsEtape(c, { projets, aujourdhui = jourParis(), forcer = false }) {
   if (!forcer && ((await c.base.etats(CLE_JOUR))[''] || {}).le === aujourdhui) return { deja: true };
-  const [tous, taches, relances, vusBruts, finis] = await Promise.all([projets(), c.base.lire('qg_taches'), c.base.lire('qg_relances'), c.base.etats(CLE_VU), c.base.etats('dossier-fini:')]);
+  const [tous, taches, relances, vusBruts, finis] = await Promise.all([projets(), c.base.lire('qg_taches').then(cartesVisibles), c.base.lire('qg_relances'), c.base.etats(CLE_VU), c.base.etats('dossier-fini:')]);
   const liste = (tous || []).filter((p) => !finis[p.id]); // « Dossier fini » : plus jamais demandé
   const vus = Object.fromEntries(Object.entries(vusBruts || {}).map(([k, v]) => [cleDossier(k), v]));
   // premier jour vu sans étape (dossier sans date de création ni étape finie) : noté une fois, jamais réécrit

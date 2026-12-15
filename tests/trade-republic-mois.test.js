@@ -1,4 +1,4 @@
-// 14/12/2026 (D186, COL5) : relevé Trade Republic du 13/12/2026, lignes recopiées telles que pdftotext -layout les donne.
+// 14/12/2026 (D290, COL5) : relevé Trade Republic du 13/12/2026, lignes recopiées telles que pdftotext -layout les donne.
 // « mars », « mai », « juin », « août » s'écrivent sans point et « 16 / sept. » est coupé sur 2 lignes : avant, ces opérations
 // étaient sautées sans rien dire (67 opérations lues sur 129 ; 1 995,59 € de sorties lues sur 4 861,36 €). Contrôle ajouté : total lu = synthèse.
 import test from 'node:test';

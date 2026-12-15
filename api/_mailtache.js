@@ -107,18 +107,31 @@ export function planDuMail(limite, auj = dayParis(new Date())) {
   return { date: veille < auj ? auj : veille, echeance: null };
 }
 
-export async function tacheDuMail(m, action, limite = null) {
+/** Lien, adresse ou numéro de compte : jamais repris d'un mail dans un titre ou une explication. */
+export const SUSPECT = /https?:|www\.|@|\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,}/i;
+/** C153 : l'explication de l'IA, sur une ligne, sans « · » (séparateur du détail). @param {any} p */
+export const pourquoiNet = (p) => {
+  const s = String(p || '').replace(/[·\s]+/g, ' ').trim();
+  if (!s || SUSPECT.test(s)) return ''; // mail piégé : jamais une adresse, un lien ni un compte présentés comme l'explication de l'appli
+  return ' · Pourquoi : ' + (s.length > 200 ? s.slice(0, 199).replace(/\s+\S*$/, '') + '…' : s);
+};
+/** Nom de l'expéditeur écrit dans un détail : il est choisi par l'expéditeur, donc nettoyé comme l'objet. */
+const nomNet = (/** @type {any} */ s) => String(s || '').replace(/[·«»<>\s]+/g, ' ').trim().slice(0, 80);
+/** Objet du mail écrit dans un détail : sans les signes qui séparent les parties du détail (« · », guillemets). */
+const objetNet = (/** @type {any} */ s) => String(s || '').replace(/[·«»\s]+/g, ' ').trim().slice(0, 90);
+/** @param {any} m @param {string} action @param {string | null} [limite] @param {any} [pourquoi] */
+export async function tacheDuMail(m, action, limite = null, pourquoi = '') {
   const QG = await import('./_coeur/claude.js');
   const de = ((m.from || {}).emailAddress || {});
   const auto = adresseAuto(de.address);
   const plan = auto ? { date: dayParis(new Date()), echeance: null } : planDuMail(limite);
   if (!QG.actif()) return copieNotionDuMail(m, action, plan.date);
-  const ligne = '« ' + String(m.subject || '').slice(0, 90) + ' »';
+  const ligne = '« ' + objetNet(m.subject) + ' »';
   const titre = titreTacheMail(action, de.name || de.address, m.subject);
   const limiteTxt = plan.echeance || (limite && plan.date !== dayParis(new Date()) ? limite : null);
   const r = await QG.k().creerTache({
     titre,
-    detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + (limiteTxt ? ' · date limite le ' + limiteTxt.slice(8, 10) + '/' + limiteTxt.slice(5, 7) : '')).slice(0, 400),
+    detail: ('Mail de ' + nomNet(de.name) + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + (limiteTxt ? ' · date limite le ' + limiteTxt.slice(8, 10) + '/' + limiteTxt.slice(5, 7) : '') + pourquoiNet(pourquoi)).slice(0, 400),
     date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null,
     ...(auto ? { groupe: 'auto:' + String(de.address).toLowerCase(), titre_groupe: (n) => titreGroupe(n, de, [ligne]) } : {}),
     source: 'tri', forcer: true
@@ -136,15 +149,34 @@ export async function tacheDuMail(m, action, limite = null) {
   if (r.tache && r.raison !== 'groupe' && r.raison !== 'meme_source' && r.tache.source_id !== 'outlook:' + m.id) {
     const jour = String(m.receivedDateTime || new Date().toISOString()).slice(0, 10);
     const duJour = ' (mail du ' + jour.slice(8, 10) + '/' + jour.slice(5, 7) + ')'; // C150 : sa place est réservée, jamais coupée
-    const r2 = await QG.k().creerTache({ titre: titreTacheMail(action, de.name || de.address, m.subject, TITRE_MAX - duJour.length) + duJour, detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400),
+    const r2 = await QG.k().creerTache({ titre: titreTacheMail(action, de.name || de.address, m.subject, TITRE_MAX - duJour.length) + duJour, detail: ('Mail de ' + nomNet(de.name) + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + pourquoiNet(pourquoi)).slice(0, 400),
       date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true });
     if (r2.tache && r2.tache.source_id === 'outlook:' + m.id) return { id: r2.tache.id, titre_distinct: true, ...(echeance ? { echeance } : {}) };
     throw new Error('tâche du mail non créée (titre déjà pris)');
   }
+  if (r.raison === 'meme_source') await preciser(QG.k(), r.tache, action ? titre : '', pourquoiNet(pourquoi), m.receivedDateTime).catch((e) => console.warn('titre du mail', e.message));
   if (r.raison === 'meme_source') return { deja: true, id: r.tache.id, ...(echeance ? { echeance } : {}) };
   const copie = sansNotion() ? null : await copieNotionDuMail(m, action, plan.date).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
   if (copie && copie.id && r.action === 'cree') await QG.lierNotion('qg_taches', r.tache.id, copie.id);
   return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}), ...(echeance ? { echeance } : {}) };
+}
+
+/** C153 : mail d'abord « à vérifier » (titre « Traiter le mail… »), compris plus tard : la tâche reçoit l'action et l'explication.
+ *  Un titre déjà corrigé n'est jamais touché. La tâche est relue juste avant d'écrire (une note ajoutée pendant la lecture du mail
+ *  n'est jamais perdue) et son détail n'est jamais raccourci. Rend true si la carte a son explication.
+ *  @param {any} k @param {any} vieille @param {string} titre @param {string} pourquoi @param {string} [recu] date du mail */
+export async function preciser(k, vieille, titre, pourquoi, recu = '') {
+  const ouvertes = await k.base.lire('qg_taches', { statut: 'ouverte' }), t = ouvertes.find((/** @type {any} */ x) => vieille && x.id === vieille.id);
+  if (!t) return false;
+  const detail = String(t.detail || '');
+  let dite = / · Pourquoi : /.test(detail);
+  if (pourquoi && !dite && (detail + pourquoi).length <= 1000) { await k.base.modifier('qg_taches', t.id, { detail: detail + pourquoi }, t.version); dite = true; }
+  if (!titre || !/^(Traiter le mail « |Mail pas lu par l’IA)/.test(t.titre) || titre === t.titre) return dite;
+  // même titre qu'une autre tâche ouverte : le jour du mail est ajouté (C112 M3 : jamais deux mails réunis sous un seul titre)
+  if (ouvertes.some((/** @type {any} */ x) => x.id !== t.id && x.titre === titre)) { const j = String(recu || t.cree_le || t.date || '').slice(0, 10), duJour = ' (mail du ' + j.slice(8, 10) + '/' + j.slice(5, 7) + ')'; titre = titre.slice(0, TITRE_MAX - duJour.length) + duJour; }
+  const r = await k.renommerTache(t.id, titre);
+  await (await import('./_coeur/miroir.js')).copierTache(r && r.tache, 'renommee', { dominos: false }).catch(() => {});
+  return dite;
 }
 
 async function copieNotionDuMail(m, action, date = /** @type {string | null} */ (null)) {
@@ -175,7 +207,7 @@ async function copieNotionDuMail(m, action, date = /** @type {string | null} */ 
     Type: { select: { name: 'Tâche' } },
     Date: { date: { start: date || dayParis(new Date()) } },
     'Id Outlook': { rich_text: [{ text: { content: String(m.id).slice(0, 1900) } }] },
-    'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
+    'Détail': { rich_text: [{ text: { content: ('Mail de ' + nomNet(de.name) + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
   };
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
   return { id: page.id };

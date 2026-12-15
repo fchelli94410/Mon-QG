@@ -7,10 +7,10 @@
 // desarchiver, ajouter avec jour, titre, description) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ;
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
-import { QUESTIONS_A_L_ECRAN } from './accueil.js?v=16'; // C130
+import { QUESTIONS_A_L_ECRAN, luLeTexte } from './accueil.js?v=16'; import { gardee, lireJours } from './jours-gardes.js?v=1'; // C130, C152
 import { brancherGlisser } from './huit-glisser.js?v=1';
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
-import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=19'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
+import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=20'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -86,7 +86,7 @@ export function resume(d) {
   const cellule = (x, v, i) => (v == null ? '<td class="inconnu" title="Source pas lue">—</td>'
     : `<td><button class="h8-nb" data-aller="${VERS[x.cle] || 'huit'}" aria-label="${esc(`${v} ${MOT[x.cle] ? MOT[x.cle][v > 1 ? 1 : 0] : x.nom} : ${PERIODES[i].toLowerCase()}`)}">${v}</button></td>`);
   const lignes = g.map((x) => `<tr><th scope="row">${esc(x.nom)}</th>${x.valeurs.map((v, i) => cellule(x, v, i)).join('')}</tr>`).join('');
-  const pasLus = g.filter((x) => x.valeurs.some((v) => v == null)).map((x) => `<p class="h8-paslu">${esc(x.nom)} : ${PAS_LU[x.cle] || 'pas lu pour l’instant'}.</p>`).join('');
+  const pasLus = lu ? '' : g.filter((x) => x.valeurs.some((v) => v == null)).map((x) => `<p class="h8-paslu">${esc(x.nom)} : ${PAS_LU[x.cle] || 'pas lu pour l’instant'}.</p>`).join('');
   const t = d.tuiles || {};
   const acces = MENU.filter(([, , k]) => k);
   const avec = acces.filter(([, , k]) => t[k] !== 0), zero = acces.filter(([, , k]) => t[k] === 0);
@@ -116,7 +116,9 @@ export function menu(d, actif) {
 // ---------- Navigateur ----------
 let o = null; // outils de jour.js
 let donnees = null;
-let sousVue = 'huit';
+let sousVue = 'huit', lectures = 0, lueLe = 0, lu = /** @type {string | null} */ (null); // lu : heure de lecture de la vue gardée affichée (null = lue à l'instant)
+const ici = () => !o.etat || ['jour', 'resume', 'huit'].includes(o.etat.vue);
+const occupe = () => !!(document.querySelector('#contenu .h8-form, #contenu :is(input, textarea):focus') || (lu && document.querySelector('.h8-fiche')) || document.body.classList.contains('h8-glisse'));
 const $ = (s) => document.querySelector(s);
 export const actif = () => typeof document !== 'undefined' && document.body.classList.contains('pc8');
 
@@ -146,9 +148,21 @@ export async function chargerPlanche(vue) {
   if (vue !== 'jour' && vue !== 'resume' && vue !== 'huit') { dessinerMenu(vue === 'programme' ? 'programme' : vue); document.body.classList.remove('h8-plein', 'h8-violet'); return false; }
   if (vue === 'resume' || vue === 'huit') sousVue = vue;
   document.body.classList.add('h8-plein');
+  // C152 : la dernière lecture tout de suite, avec les gestes faits depuis ; son heure est dite à l'ouverture et après minuit
+  const n = ++lectures, v = gardee();
+  if (v && (!donnees || Date.parse(v.lu) >= lueLe)) { if (!donnees || donnees.aujourdhui !== v.d.aujourdhui) lu = v.lu; donnees = v.d; }
   if (!donnees) $('#contenu').innerHTML = '<div class="h8-page"><p class="h8-charge">Chargement…</p></div>';
-  else dessiner(); // C143 : déjà lu = affiché tout de suite, la lecture qui suit le met à jour
-  try { donnees = await o.api('&vue=huit'); } catch (e) { if (!donnees && $('#contenu')) $('#contenu').innerHTML = `<div class="h8-page"><p class="h8-manque">${esc(o.messageErreur ? o.messageErreur(e) : e.message)}</p></div>`; return true; }
+  else if (!$(sousVue === 'resume' ? '#contenu .h8-resume' : '#contenu .h8-huit') || !occupe()) dessiner(); // C143 ; une saisie en cours n'est jamais effacée
+  let d; const t0 = Date.now();
+  try { d = await lireJours(o, { valable: () => n === lectures && !!$('#contenu'), occupe }); } catch (e) {
+    if (n !== lectures || !$('#contenu') || e.message === 'connexion' || !ici()) return true;
+    const m = esc(o.messageErreur ? o.messageErreur(e) : e.message);
+    if (!donnees) $('#contenu').innerHTML = `<div class="h8-page"><p class="h8-manque">${m}</p></div>`;
+    else if (lu && $('#h8-lu')) $('#h8-lu').textContent = `${luLeTexte(lu)} · pas encore à jour`;
+    return true;
+  }
+  if (!d) return true; // une lecture plus récente décide
+  donnees = d; lu = null; lueLe = t0; if (!ici()) return true; // une autre page a été ouverte entre-temps : elle reste
   if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: donnees.aujourdhui, questions: donnees.questions };
   dessiner(); rafraichirCompteur(donnees);
   return true;
@@ -158,6 +172,7 @@ function dessiner() {
   if (!$('#contenu')) return; // la page de connexion a pris l'écran pendant la lecture
   const p = $('#h8-planche'); const x = p ? p.scrollLeft : 0;
   $('#contenu').innerHTML = sousVue === 'resume' ? resume(donnees) : planche(donnees);
+  if (lu) $('#contenu .h8-page')?.insertAdjacentHTML('afterbegin', `<p class="h8-lu" id="h8-lu" role="status">${esc(luLeTexte(lu))} · mise à jour…</p>`);
   document.body.classList.toggle('h8-violet', sousVue !== 'resume'); // C142 : tout l'écran violet, comme le fond d'un tableau Trello
   const n = $('#h8-planche'); if (n) { n.scrollLeft = x; n.addEventListener('scroll', reperes, { passive: true }); reperes(); n.querySelectorAll('.h8-cartes').forEach((ol) => { ol.addEventListener('scroll', () => encore(ol), { passive: true }); encore(ol); }); }
   dessinerMenu(sousVue);

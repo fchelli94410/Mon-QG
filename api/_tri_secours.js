@@ -130,7 +130,7 @@ export async function lireMails(mails, o) {
  * M-1 : mails « à vérifier » relus quand Gemini remarche (2 au plus par passage, jamais pendant sa pause) : retrouvés par internetMessageId (où qu'ils
  * soient, « À traiter » compris), lus par Gemini avec la même consigne, puis la tâche existante est complétée par tacheDuMail
  * appelé avec l'identifiant d'origine (même source : pas de 2e tâche ; échéance « echeance:outlook:… » créée une seule fois).
- * @param {{ consigne: string, chercher: (imid: string) => Promise<any>, completer: (m: any, question: string, limite: string | null) => Promise<any>, base?: any, maintenant?: number, fe?: any, cle?: string, modeles?: string[], budgetMs?: number, max?: number }} o
+ * @param {{ consigne: string, chercher: (imid: string) => Promise<any>, completer: (m: any, question: string, limite: string | null, pourquoi?: string) => Promise<any>, base?: any, maintenant?: number, fe?: any, cle?: string, modeles?: string[], budgetMs?: number, max?: number }} o
  */
 export async function relireAVerifier(o) {
   const maintenant = o.maintenant ?? Date.now();
@@ -157,7 +157,7 @@ export async function relireAVerifier(o) {
         const x = g.out.find((y) => String(y && y.id) === m.k);
         if (!x) { essai(m.imid); continue; } // retrouvé mais absent de la réponse : compte aussi
         try {
-          if (x.type === 'action') await o.completer({ ...m, id: rel[m.imid].id }, x.question || '', x.limite || null);
+          if (x.type === 'action') await o.completer({ ...m, id: rel[m.imid].id }, x.question || '', x.limite || null, x.pourquoi);
           delete rel[m.imid]; relus++;
         } catch (e) { console.warn('relire à vérifier', e.message); essai(m.imid); } // une erreur ne refait pas tout le lot
       }
@@ -211,7 +211,7 @@ export async function deposerSecours(corps, o = {}) {
   for (const x of (corps && Array.isArray(corps.resultats) ? corps.resultats : [])) {
     const id = String((x && x.id) || '');
     if (!permis.has(id) || !TYPES.has(x.type)) continue;
-    resultats[id] = { type: x.type, question: String(x.question || '').slice(0, 300), limite: /^\d{4}-\d{2}-\d{2}$/.test(String(x.limite || '')) ? x.limite : null, rdv: x.rdv && typeof x.rdv === 'object' ? x.rdv : null, le: new Date(maintenant).toISOString() };
+    resultats[id] = { type: x.type, question: String(x.question || '').slice(0, 300), pourquoi: String(x.pourquoi || '').slice(0, 250), limite: /^\d{4}-\d{2}-\d{2}$/.test(String(x.limite || '')) ? x.limite : null, rdv: x.rdv && typeof x.rdv === 'object' ? x.rdv : null, le: new Date(maintenant).toISOString() };
     recus.add(id);
   }
   if (!recus.size) return { ok: false, gardes: 0, attendus: d.hs.length, message: 'réponse vide ou fausse : rien écrit' };

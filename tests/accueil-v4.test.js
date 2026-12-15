@@ -248,7 +248,7 @@ test('G1, M1, M3, M7, M8 : minuteurs gardés sur la ligne, un seul envoi, Annule
   assert.match(j, /li\.inert = true/);
   assert.doesNotMatch(j, /action\(\{ action: 'relance_reponse', id: li\.dataset\.id \}, 'Réglé'\)/, 'M7 : plus de fermeture en un appui');
   // G3 : la file part au démarrage ; lot 2 : l'accueil se lit sans l'attendre, puis se relit si des gestes sont partis
-  assert.match(j, /envoyerFile\(\)\.finally\(\(\) => charger\('jour'\)\)/, 'G3 : la file part au démarrage, puis une seule lecture (jamais une vue périmée)');
+  assert.match(j, /envoyerFile\(\)\.finally\(\(\) => puisTrier\(charger\('jour'\)\)\)/, 'G3 : la file part au démarrage, puis une seule lecture (jamais une vue périmée)');
 });
 
 test('F10, F-4, F-5 : un geste refusé (4xx) quitte la file ; au 1er 401, panne ou 5xx, arrêt et ordre gardé', async () => {
@@ -282,7 +282,7 @@ test('F-6 : la vue gardée a sa date de lecture, n’est plus utilisée au-delà
   garderJour({ aujourdhui: '2026-12-07' }, st); oublierJour(st); assert.equal(m.has('qg_dernier_jour'), false);
   assert.equal(luLeTexte(lu.toISOString()), 'Lu le lundi 7 décembre à 9 h 05');
   assert.match(texte(accueil(vue(), { luLe: lu.toISOString() })), /Hors ligne · Lu le lundi 7 décembre à 9 h 05/);
-  assert.match(lire('public/jour.js'), /oublierJour\(\); connexion\(\)/, 'effacée au 401');
+  assert.match(lire('public/jour.js'), /oublierJour\(\); oublierJours\(\); connexion\(\)/, 'effacée au 401');
 });
 
 test('F1 : le prochain rendez-vous est celui du jour de Paris, pas encore commencé', () => {

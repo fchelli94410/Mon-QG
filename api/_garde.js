@@ -321,8 +321,10 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
   const dansControle = new Set(entrees.filter((e) => e.sid === 'participations').map((e) => e.cle));
   return entrees.filter((e) => !(e.sid !== 'participations' && e.memeQue && dansControle.has(e.memeQue))).map((e) => e.texte);
 }
-/** @param {string[]} liste @param {string} quand @param {string | number} [an] */
-export function textePapiers(liste, quand, an = '') {
+/** @param {string[]} toute @param {string} quand @param {string | number} [an] */
+export function textePapiers(toute, quand, an = '') {
+  // C153 : les papiers que l'utilisateur est seul à pouvoir télécharger d'abord (seuls montrés sur sa carte ; le reste est le travail de Claude)
+  const aToi = (l) => / : à récupérer toi-même \(/.test(l), liste = [...toute.filter(aToi), ...toute.filter((l) => !aToi(l))];
   // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
   // 07/12 (relecture G4) : un papier « à retrouver » se cherche d'abord (chercher_document : mails, OneDrive) ; jamais poussé à la demande
   const aRetrouver = liste.some((l) => / : à retrouver \(/.test(l));

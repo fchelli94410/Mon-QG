@@ -68,8 +68,8 @@ test('RET2 : robot mails-claude et ops amails / reponses / secours-mails absents
   for (const n of ['lireBrouillon', 'ecrireBrouillon', 'envoyerReponse', 'enHtml']) assert.equal(d[n], undefined, n + ' retiré');
   assert.doesNotMatch(lire('api/_tri.js'), /reveillerClaude/, 'le tri ne réveille plus Claude pour préparer les réponses');
   // tâche présente : le tri donne une tâche à chaque mail qui demande une action, et la tâche offre « Préparer la réponse »
-  assert.match(lire('api/_tri.js'), /await tacheDuMail\(m, x\.question, x\.limite \|\| null\)/);
-  assert.match(lire('api/_mailtache.js'), /export async function tacheDuMail\(m, action, limite = null\)/);
+  assert.match(lire('api/_tri.js'), /await tacheDuMail\(m, x\.question, x\.limite \|\| null, x\.pourquoi\)/);
+  assert.match(lire('api/_mailtache.js'), /export async function tacheDuMail\(m, action, limite = null, pourquoi = ''\)/);
   assert.match(lire('public/jour.js'), /\['brouillon_reponse', 'Préparer la réponse \(brouillon\)'\]/);
   assert.match(lire('api/_coeur/api.js'), /Préparer la réponse \(brouillon\)/);
   assert.match(lire('api/_coeur/relanceBrouillon.js'), /Préparer la réponse \(brouillon\)/);
