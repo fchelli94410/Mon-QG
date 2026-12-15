@@ -51,6 +51,9 @@ export function copiesAussi(regles, site, texte) {
   });
 }
 
+/** D281 : relevé de compte mensuel repris à la banque : le nom dit le compte et le mois ; déjà là = même relevé, même si la banque l'a remis en page. */
+export const releveDejaLa = (regle, deLaBanque, existe) => !!deLaBanque && (regle.si || []).includes('releve de comptes') && existe;
+
 /** Texte brouillé (police du PDF sans correspondance, ex. Pacifica) : moins d'un caractère sur deux est une lettre ou un chiffre. */
 export function texteBrouille(t) {
   const s = String(t || '').replace(/\s/g, '');

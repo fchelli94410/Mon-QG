@@ -76,6 +76,9 @@ test('D312 : document de banque qui n’est pas un relevé = « autre », jamais
   // un vrai relevé sans opération lue reste « non lu »
   const j3 = jugerReleve({ rel: { compte: 'LCL', nom: '2026-02-28 - LCL - Releve de compte - Perso.pdf' }, texte: texteVide, lues: [], nonReleve });
   assert.ok(j3.nonLu && !j3.autre);
+  // production 15/12 : « E-Avis echeance » (sans « de ») reconnu aussi
+  const j6 = jugerReleve({ rel: { compte: 'Crédit Agricole', nom: '2026-12-04 - CA Compte courant - E-Avis echeance de vos contrats Securi - Perso.pdf' }, texte: texteVide, lues: [], nonReleve });
+  assert.ok(j6.autre);
   // un nom qui dit « relevé de compte » reste un relevé
   const j5 = jugerReleve({ rel: { compte: 'LCL', nom: '2026-03-31 - LCL - Releve de compte et avis d echeance - Perso.pdf' }, texte: texteVide, lues: [], nonReleve });
   assert.ok(j5.nonLu);
