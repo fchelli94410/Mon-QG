@@ -17,7 +17,7 @@ const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
-export const LECTURE_VERSION = 'D249-1', CLE_CACHE = 'releves:lus';
+export const LECTURE_VERSION = 'D249-2', CLE_CACHE = 'releves:lus';
 
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;
@@ -152,11 +152,13 @@ export async function relevesVersements(at, o) {
   let change = false;
   const repere = (/** @type {any} */ f) => (f.modifie || f.empreinte ? `${f.id}|${f.modifie || ''}|${f.taille || ''}|${f.empreinte || ''}` : null);
   // lecture d'un fichier, gardée si le fichier est repérable (date ou empreinte) ; une panne de téléchargement n'est jamais gardée
-  const lu = async (/** @type {any} */ f, /** @type {(buf: any) => Promise<any>} */ lire) => {
-    const k = repere(f);
+  // relecture : clé avec le lecteur (un fichier pris par deux motifs) ; résultat avec une erreur jamais gardé (panne passagère de
+  // lecture du PDF = relu la fois suivante)
+  const lu = async (/** @type {any} */ f, /** @type {string} */ type, /** @type {(buf: any) => Promise<any>} */ lire) => {
+    const k0 = repere(f), k = k0 ? `${type}|${k0}` : null;
     if (k && garde[k] !== undefined) { neuf[k] = garde[k]; return garde[k]; }
     const r = await lire(await telecharger(f));
-    if (k) { neuf[k] = r; change = true; }
+    if (k && !(r && Array.isArray(r.erreurs) && r.erreurs.length)) { neuf[k] = r; change = true; }
     return r;
   };
   /** @type {Record<string, {nom: string, res: any}[]>} */ const lus = {};
@@ -172,9 +174,9 @@ export async function relevesVersements(at, o) {
     for (let i = 0; i < fs.length; i += 5) {
       await Promise.all(fs.slice(i, i + 5).map(async (/** @type {any} */ f) => {
         try {
-          if (lire) (lus[cle] ||= []).push({ nom: f.nom, res: await lu(f, async (buf) => lire(buf.toString('utf8'), f.nom)) });
-          else if (r.type === 'rapport') rapports.push(await lu(f, async (buf) => lireRapportConciergerie((await textePdf(buf)) || [], f.nom)));
-          else if (r.type === 'gerance') gerance.push(await lu(f, async (buf) => lireCompteRenduGerance((await textePdf(buf)) || [], f.nom)));
+          if (lire) (lus[cle] ||= []).push({ nom: f.nom, res: await lu(f, `${cle}|${r.type}`, async (buf) => lire(buf.toString('utf8'), f.nom)) });
+          else if (r.type === 'rapport') rapports.push(await lu(f, `${cle}|${r.type}`, async (buf) => lireRapportConciergerie((await textePdf(buf)) || [], f.nom)));
+          else if (r.type === 'gerance') gerance.push(await lu(f, `${cle}|${r.type}`, async (buf) => lireCompteRenduGerance((await textePdf(buf)) || [], f.nom)));
         } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; erreurs.push(`${f.nom} : ${/** @type {Error} */ (e).message}`); }
       }));
     }
