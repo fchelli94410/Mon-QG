@@ -10,6 +10,8 @@
 // - Chaque envoi signe : version, action « passage », id, adresse de connexion, identifiant et mode vus, heure (ms) et
 //   nombre au hasard. Refus par défaut : pas de clé publique, autre action, signature fausse, heure à plus de 5 min,
 //   heure pas plus récente que le dernier envoi accepté (rejeu), empreinte de clé différente (comparée en temps constant).
+// - D225 (15/12) : action `demande` aussi, mais seulement pour op=a-toi (verifierPc({ actions: ['demande'] }), champs de la demande
+//   dans le message signé, anti-rejeu à part) ; op=sites n'accepte toujours que `passage`.
 // - Portée : action `passage` en POST seulement ; aucune lecture (la réponse ne dit que ok ou la raison du refus).
 import crypto from 'node:crypto';
 
@@ -19,9 +21,17 @@ export const CLE_DERNIER_PC = 'sites:pc-dernier'; // qg_etat : heure du dernier 
 const NONCE = /^[A-Za-z0-9_-]{16,64}$/;
 const SIG = /^[A-Za-z0-9_-]{80,100}$/; // signature Ed25519 = 64 octets = 86 caractères base64url
 
+/** D225 (15/12) : demande « À toi de faire » du PC, réduite aux champs signés (rien d'autre n'est gardé par le serveur). */
+export function demandeSignee(d) {
+  const x = d && typeof d === 'object' ? d : {};
+  return { sujet: String(x.sujet ?? ''), cause: String(x.cause ?? ''), quoi: String(x.quoi ?? ''), pourquoi: String(x.pourquoi ?? ''), minutes: Number(x.minutes) || 0,
+    lien: String(x.lien ?? ''), enDirect: x.enDirect === true, voies: (Array.isArray(x.voies) ? x.voies : []).map((v) => ({ voie: String(v?.voie ?? ''), resultat: String(v?.resultat ?? '') })) };
+}
+
 /** Texte signé : un tableau JSON (aucune ambiguïté possible entre champs, même avec un retour à la ligne dedans). */
 export function messagePc(corps, ts, nonce) {
   const c = corps && typeof corps === 'object' ? corps : {}, vu = c.vu && typeof c.vu === 'object' ? c.vu : {};
+  if (c.action === 'demande') return JSON.stringify([VERSION_PC, 'demande', JSON.stringify(demandeSignee(c.demande)), Number(ts), String(nonce)]); // D225
   return JSON.stringify([VERSION_PC, 'passage', String(c.id ?? ''), String(c.connexion ?? ''), String(vu.identifiant ?? ''), String(vu.mode ?? ''), Number(ts), String(nonce)]);
 }
 
@@ -42,7 +52,7 @@ const egal = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 
 /**
  * Vérifie un envoi du PC. Ne lit ni n'écrit rien : `dernier` (heure du dernier envoi accepté) est fourni par l'appelant.
- * @param {any} corps @param {{ env?: Record<string, any>, maintenant?: number, dernier?: number }} [o]
+ * @param {any} corps @param {{ env?: Record<string, any>, maintenant?: number, dernier?: number, actions?: string[] }} [o] actions permises (défaut : passage seul ; D225 : « demande » pour op=a-toi)
  * @returns {{ ok: true, ts: number } | { ok: false, raison: string }}
  */
 export function verifierPc(corps, o = {}) {
@@ -50,7 +60,7 @@ export function verifierPc(corps, o = {}) {
   if (!cle) return { ok: false, raison: 'clé du PC absente sur Vercel (QG_PC_CLE) : contrôle impossible' };
   const p = corps && typeof corps === 'object' && corps.pc && typeof corps.pc === 'object' ? corps.pc : null;
   if (!p) return { ok: false, raison: 'signature absente' };
-  if (corps.action !== 'passage') return { ok: false, raison: 'action non permise au PC' };
+  if (!(o.actions || ['passage']).includes(corps.action)) return { ok: false, raison: 'action non permise au PC' };
   if (!egal(p.kid, empreintePc(cle))) return { ok: false, raison: 'clé inconnue' };
   const ts = p.ts, maint = o.maintenant ?? Date.now();
   if (!Number.isSafeInteger(ts) || Math.abs(maint - ts) > FENETRE_MS) return { ok: false, raison: 'heure hors délai (5 min)' };
@@ -66,5 +76,5 @@ export function verifierPc(corps, o = {}) {
 export function signerPc(corps, prive, { maintenant = Date.now(), nonce = crypto.randomBytes(18).toString('base64url') } = {}) {
   const pub = crypto.createPublicKey(prive);
   const sig = crypto.sign(null, Buffer.from(messagePc(corps, maintenant, nonce)), prive).toString('base64url');
-  return { ...corps, action: 'passage', pc: { v: 1, kid: empreintePc(pub), ts: maintenant, nonce, sig } };
+  return { ...corps, action: corps.action === 'demande' ? 'demande' : 'passage', pc: { v: 1, kid: empreintePc(pub), ts: maintenant, nonce, sig } };
 }

@@ -103,3 +103,29 @@ test('D225 : op a-toi, demande refusée hors liste fermée, acceptée puis jamai
 test('D225 : bouton refusé s’il mène hors de l’appli (//site, /\\site)', () => {
   for (const lien of ['//x.com', '/\\x.com', '/a\\b', 'https://x.com']) assert.ok(validerDemande({ ...base, cause: 'sms', lien }).some((e) => /bouton/.test(e)), lien);
 });
+
+test('D225 : demande signée par le robot du PC acceptée ; texte changé, rejeu, autre clé ou action « passage » refusés', async () => {
+  const crypto = await import('node:crypto');
+  const { signerPc } = await import('../api/_cle_pc.js');
+  const { opAToi } = await import('../api/_a_toi_op.js');
+  const paire = () => crypto.generateKeyPairSync('ed25519');
+  const p = paire(), autre = paire();
+  const env = { QG_PC_CLE: p.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') };
+  const T = Date.parse('2026-12-15T10:00:00Z');
+  const etat = new Map();
+  const d = { env, lire: async (k) => etat.get(k), ecrire: async (k, v) => { etat.set(k, v); }, notifier: async () => ({ ok: true }), session: () => false, robot: async () => false, maintenant: () => T };
+  const appel = async (corps) => { let st = 0, rep = null; await opAToi({ method: 'POST', url: '/api/home?op=a-toi', body: corps }, {}, { ...d, send: (_r, s, b) => { st = s; rep = b; } }); return { st, rep }; };
+  const dem = { ...base, cause: 'validation_telephone', enDirect: true };
+  const signe = (cle, ts, x = dem, action = 'demande') => signerPc({ action, demande: x }, cle, { maintenant: ts });
+  const change = signe(p.privateKey, T - 3000); change.demande = { ...dem, quoi: 'Autre chose' };
+  assert.equal((await appel(change)).st, 401, 'texte changé après signature');
+  assert.equal((await appel(signe(autre.privateKey, T - 2000))).st, 401, 'autre clé');
+  const passage = signerPc({ action: 'passage', connexion: 'x', demande: dem }, p.privateKey, { maintenant: T - 1500 });
+  assert.equal((await appel(passage)).st, 403, 'action passage refusée ici');
+  const bon = signe(p.privateKey, T - 1000);
+  const r = await appel(bon);
+  assert.equal(r.st, 200, JSON.stringify(r.rep));
+  assert.equal(etat.get('atoi:demandes')[0].source, 'robot du PC');
+  assert.equal((await appel(bon)).st, 401, 'rejeu refusé');
+  assert.equal((await appel(signe(p.privateKey, T - 500, { ...dem, cause: 'confort' }))).st, 400, 'cause hors liste refusée même signée');
+});
