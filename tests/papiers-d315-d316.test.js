@@ -113,3 +113,24 @@ test('D318 : facture rangée dans les charges communes LMNP = vaut pour le compt
   const r3 = pointer([d('Crédit Agricole', '2026-11-20', 12, 'Prlv SAS Fideliance Serris / Lcl Fichier Prelvt 20.11.2026++chellisepa')], [O]);
   assert.notEqual(r3[0].statut, 'justifié', 'papier Commun d’un autre fournisseur : jamais');
 });
+
+test('D319 : montant prélevé écrit dans le nom de la pièce qui porte la référence du débit = justifié ; autre montant ou date loin, non', () => {
+  const d = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'debit' });
+  const A = '116-Comptabilité & Fiscalité LMNP/LMNP26/Arles/2026-08 - Ohm Energie avoir electricite R260989950 - -12,00 EUR - prélevé le 14-09-2026 54,49 EUR - Arles.pdf';
+  const lib = 'Ohm Energie Prelevement facture R260989950 du / FR7630004035';
+  const r = pointer([d('bunq Courbevoie', '2026-09-17', 54.49, lib)], [A]);
+  assert.equal(r[0].statut, 'justifié');
+  assert.equal(r[0].justif, A);
+  assert.notEqual(pointer([d('bunq Courbevoie', '2026-09-17', 54.5, lib)], [A])[0].statut, 'justifié', 'autre montant : jamais');
+  assert.notEqual(pointer([d('bunq Courbevoie', '2026-09-30', 54.49, lib)], [A])[0].statut, 'justifié', 'plus de 7 jours : jamais');
+  assert.notEqual(pointer([d('bunq Courbevoie', '2026-09-17', 54.49, 'Ohm Energie Prelevement facture R260989951')], [A])[0].statut, 'justifié', 'autre référence : jamais');
+});
+
+test('D319 (relecture) : débit avant la date prélevée, ou 2e débit de la même référence : jamais justifié', () => {
+  const d = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'debit' });
+  const A = '116-Comptabilité & Fiscalité LMNP/LMNP26/Arles/2026-08 - Ohm Energie avoir electricite R260989950 - -12,00 EUR - prélevé le 14-09-2026 54,49 EUR - Arles.pdf';
+  const lib = 'Ohm Energie Prelevement facture R260989950 du / FR7630004035';
+  assert.notEqual(pointer([d('bunq Courbevoie', '2026-09-13', 54.49, lib)], [A])[0].statut, 'justifié');
+  const r = pointer([d('bunq Courbevoie', '2026-09-15', 54.49, lib), d('bunq Courbevoie', '2026-09-17', 54.49, lib)], [A]);
+  assert.equal(r.filter((l) => l.statut === 'justifié').length, 1);
+});
