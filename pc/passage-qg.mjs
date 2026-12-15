@@ -32,7 +32,9 @@ export function vuDuPassage({ resultat = '', mode = '', identifiantTape = '', id
  * quelque chose a été vu (Franck connecté pendant la séance, identifiant lu sur le profil) ; sinon rien, Mon QG garde l'état.
  * @param {{ aFaireParFranck?: boolean, vu: { identifiant?: string, mode?: string } }} o
  */
-export const doitEnvoyer = ({ aFaireParFranck = false, vu }) => !aFaireParFranck || !!(String(vu?.identifiant ?? '').trim() || String(vu?.mode ?? '').trim());
+// D202 (15/12) : site du robot trouvé déjà connecté (session gardée) : rien n'est prouvé (ni identifiant tapé ni mode vu, D198) ;
+// rien envoyé, sinon le passage de nuit effaçait la vérification d'un passage en fenêtre neuve (--frais) en « contrôle impossible »
+export const doitEnvoyer = ({ aFaireParFranck = false, sessionGardee = false, vu }) => !sessionGardee && (!aFaireParFranck || !!(String(vu?.identifiant ?? '').trim() || String(vu?.mode ?? '').trim()));
 
 /** Clé privée du PC (base 64 PKCS8) lue du coffre ; absente, illisible ou PC sans Windows = null. */
 export function lireClePc(lire = lireCoffre) {

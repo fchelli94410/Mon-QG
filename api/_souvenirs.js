@@ -48,7 +48,7 @@ const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim()
 export const lireMemoire = (path, opts) => sb(path, opts);
 // 26/11 (Franck : « case rouge = introuvable partout ») : tous les fichiers OneDrive dont le nom cite une des années, où qu'ils soient.
 export const PREFIXE_FICHIER = 'fichier:';
-import { fichiersDesAnnees, filtreAnnees, FENETRE_ANS, viderFichiers } from './_fichiers_annees.js'; export { fichiersDesAnnees, filtreAnnees, FENETRE_ANS }; // D202 : lecture des fichiers par année sortie ici
+import { fichiersDesAnnees, filtreAnnees, FENETRE_ANS, viderFichiers } from './_fichiers_annees.js'; export { fichiersDesAnnees, filtreAnnees, FENETRE_ANS }; // D203 : lecture des fichiers par année sortie ici
 // audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici. Audit 2 (F1) : et gardées (lignes, par id) pour être réécrites. Audit 4 (F1) : levée seulement par la même ligne, une ligne qui garde meta.ocr_texte, ou si elle n'avait pas de texte lu
 export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
