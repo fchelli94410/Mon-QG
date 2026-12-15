@@ -47,11 +47,15 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
         if (!x.centimes) continue;
         if (/garantie/i.test(x.nature)) { if (x.centimes < 0) malPlaces.add(x.ref); continue; } // garantie rendue : le crédit ne couvre plus les loyers
         // mois LU : celui de la réservation même (n° de référence) dans ce versement, jamais un mois voisin
-        // réservation lue dans ce relevé (même versement ou un autre) : son mois ; absente de tout relevé lu (séjour d'une année
-        // close) : mois du versement qui la déduit (date lue du versement : la commission est payée ce jour-là)
-        const ms = [...new Set((res.lignes || []).filter((l) => l.cleBien === x.cleBien && x.numero && l.numero === x.numero).map((l) => l.mois))];
-        const vx = (res.versements || []).find((v) => v.ref === x.ref);
-        const mois = ms.length === 1 ? ms[0] : !ms.length && x.numero && vx && /^\d{4}-\d\d/.test(String(vx.date)) ? String(vx.date).slice(0, 7) : null;
+        // mois LU : celui de SA réservation dans ce même versement ; réservation absente de tout le relevé (séjour d'une année close)
+        // et citée par aucune erreur : le mois des séjours de ce versement, seulement s'ils sont tous de ce mois ET du mois de la date du
+        // versement (l'ajustement reste dans le groupe que ce versement prouve) ; sinon le versement ne prouve rien (relecture D248)
+        const ici = (res.lignes || []).filter((l) => l.ref === x.ref && l.cleBien === x.cleBien);
+        const ms = [...new Set(ici.filter((l) => x.numero && l.numero === x.numero).map((l) => l.mois))];
+        const absente = !!x.numero && !(res.lignes || []).some((l) => l.numero === x.numero) && !(res.erreurs || []).some((e) => String(e).includes(x.numero));
+        const vx = (res.versements || []).find((v) => v.ref === x.ref), mv = vx ? String(vx.date || '').slice(0, 7) : null;
+        const mi = [...new Set(ici.map((l) => l.mois))];
+        const mois = ms.length === 1 ? ms[0] : !ms.length && absente && mi.length === 1 && mi[0] === mv ? mv : null;
         if (/commission/i.test(x.nature) && mois) ajout.push({ cleBien: x.cleBien, mois, loyer: 0, retenues: -x.centimes, ref: x.ref });
         else malPlaces.add(x.ref);
       }
