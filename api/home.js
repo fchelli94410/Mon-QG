@@ -373,7 +373,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     try {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
-      const r = /\|c\d*$/.test(String(b.cle || '')) ? await (await import('./_lmnp_entrees.js')).deciderEntreeLMNP(at, b.an, b.cle, b.decision, b.libelle, { motif: b.motif }) // D206 : entrée d'argent répondue depuis la revue unique
+      const r = /\|c\d*$/.test(String(b.cle || '')) ? await (await import('./_lmnp_entrees.js')).deciderEntreeLMNP(at, b.an, b.cle, b.decision, b.libelle, { motif: b.motif }) // D208 : entrée d'argent répondue depuis la revue unique
         : /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision, { motif: b.motif }) : await deciderPointage(at, b.an, b.cle, b.decision, { motif: b.motif }); // 06/12 (V6) : année validée = motif écrit
       return send(res, r.erreur ? 400 : 200, r);
     } catch (e) {
@@ -448,7 +448,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
         const b = (req.body && typeof req.body === 'object') ? req.body : {};
         if (!anValide(b.an)) return send(res, 400, { erreur: 'année illisible' });
         const cles = Array.isArray(b.cles) ? b.cles.slice(0, 24) : [b.cle];
-        const libelles = b.libelles && typeof b.libelles === 'object' && !Array.isArray(b.libelles) ? b.libelles : {}; // D206 : entrées d'argent répondues depuis la revue unique
+        const libelles = b.libelles && typeof b.libelles === 'object' && !Array.isArray(b.libelles) ? b.libelles : {}; // D208 : entrées d'argent répondues depuis la revue unique
         const lot = await verifierLotGestion(b.societe, b.an, cles, b.decision, { motif: b.motif, libelles }); // V6 : tout le lot vérifié avant la 1re écriture
         if (lot.erreur) return send(res, 400, lot);
         for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision, { motif: b.motif, libelle: String(libelles[cle] || '') }); if (r.erreur) return send(res, 400, r); } // 06/12 (V6) : année validée = motif écrit
