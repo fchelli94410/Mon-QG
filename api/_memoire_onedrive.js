@@ -36,7 +36,7 @@ export async function syncOneDrive(fin, stats, { jeton = jetonServeur } = {}) {
     const v = d.value || [];
     // audit 2 (M1) : texte des scans gardé ; (F1) une ligne refusée part dans la file « a_reecrire » avant que le curseur avance
     // audit 4 (F1) : texte d'un scan encore en attente (ligne refusée) fusionné, pas effacé
-    n += await ecrire(fusionnerOcr(await garderOcr(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier), sb), REFUS.lignes));
+    n += await ecrire(fusionnerOcr(await garderOcr(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier), sb), REFUS.lignes)); // D204 : ecrire et effacer notent les fichiers pour la liste gardée
     const sup = v.filter((f) => f.deleted).map((f) => 'fichier:' + f.id);
     if (sup.length) await effacer(sup);
     if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
@@ -53,7 +53,7 @@ export async function reecrireRefus() {
   // audit 4 (F1) : demi-caractères (emoji coupé) retirés des lignes en attente, sinon refusées à chaque essai
   const f = ((await etatLire('a_reecrire')).l || []).map((x) => ({ ...x, l: propreLigne(x.l) }));
   const essais = new Map(f.map((x) => [x.l.id, x.n || 0]));
-  if (f.length) { for (const x of f) REFUS.lignes.set(x.l.id, x.l); await ecrire(f.map((x) => x.l)).catch(() => 0); }
+  if (f.length) { for (const x of f) REFUS.lignes.set(x.l.id, x.l); await ecrire(f.map((x) => x.l)).catch((e) => { console.warn('réécriture des lignes refusées', e.message); return 0; }); } // D204 : jamais en silence
   return essais;
 }
 export async function garderRefus(essais, stats) {

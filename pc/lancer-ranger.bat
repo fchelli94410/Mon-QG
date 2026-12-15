@@ -2,6 +2,8 @@
 rem Robot de rangement du PC (tache Windows "Ranger documents", chaque nuit a 3 h).
 rem 1) pieces jointes des mails d'Outlook du PC (30 derniers jours)  2) lecture, rangement et inventaire
 cd /d "%~dp0.."
+rem D201 : navigateur du robot installe dans pc\node_modules (pc\package.json), hors du package.json de l'appli
+if not exist pc\node_modules\playwright (pushd pc & call npm install --no-audit --no-fund >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1 & popd)
 powershell -NoProfile -ExecutionPolicy Bypass -File pc\pj-outlook.ps1 -Jours 30 >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
 rem 1 bis) D196 : tour de telechargement des factures sur les sites, seul (Chrome cache, sessions gardees), une fois tous les 7 jours
 node pc\factures.mjs --si-du=7 >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1

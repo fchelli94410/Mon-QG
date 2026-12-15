@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
+const CHAMPS = ['titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -55,7 +55,9 @@ export function validerConfig(conf) {
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
+    if (s.lienFacture !== undefined) { const f = s.lienFacture || {}; try { if (!f.texte || INTERDIT.test(f.texte)) throw new Error(); new RegExp(f.texte, 'i'); } catch { pb.push(`${n} : motif lienFacture illisible ou interdit`); } if (!/^[a-z0-9.-]+\.[a-z]+$/.test(f.domaine || '')) pb.push(`${n} : domaine lienFacture illisible`); } // D206
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
+    if (s.titulaire !== undefined) { try { if (!String(s.titulaire).trim()) throw new Error(); new RegExp(s.titulaire, 'i'); } catch { pb.push(`${n} : motif titulaire vide ou illisible`); } }
     // D200 : codeMail = motif de l'expéditeur du mail qui porte le code (lu dans Outlook du PC) ; jamais pour une banque
     if (s.codeMail !== undefined) { try { new RegExp(s.codeMail, 'i'); } catch { pb.push(`${n} : motif codeMail illisible`); } if (s.banque || /banque/.test(String(s.type))) pb.push(`${n} : codeMail interdit pour une banque`); }
     // D196 : parcours = boutons à cliquer pour un rapport (Airbnb) : { ouvrir, lignes, etapes[], fermer } ; motifs lisibles, jamais un mot interdit
@@ -112,7 +114,7 @@ export function avecDefauts(s) {
 export const INTERDIT = /payer|\bpay\b|paiement|r[ée]gler|valider|confirmer|\bconfirm|virement|virer|signer|signature|modifier|supprimer|\bdelete|r[ée]silier|annuler|\bcancel|commander|acheter|souscrire|s'inscrire|ajouter|transf[ée]rer|envoyer|\bsubmit|recevoir|d[ée]sactiver|activer|demander|duplicata|contester|[ée]chelonner|enregistrer/i;
 // Connexion par un autre compte (Google, Apple, Facebook, Microsoft, FranceConnect) : jamais.
 export const TIERS = /google|apple|facebook|microsoft|franceconnect/i;
-const HREF_INTERDIT = /payer|\/pay\b|virement|sign|supprim|delete|cancel|annul|r[ée]sili|franceconnect|impots\.gouv/i;
+const HREF_INTERDIT = /apps\.apple\.com|play\.google\.com|appgallery|payer|\/pay\b|virement|sign|supprim|delete|cancel|annul|r[ée]sili|franceconnect|impots\.gouv/i;
 const PDF_TEXTE = /t[ée]l[ée]charg|download|\bpdf\b/i;
 
 // Lien ou bouton de PDF permis : { texte, href } lus sur la page.
@@ -144,7 +146,7 @@ export function blocage(texte = '') {
   return null;
 }
 // Captcha visible sur la page (case à cocher ou défi), pas le badge invisible de reCAPTCHA.
-export const CAPTCHA_VISIBLE = visible(['iframe[src*="recaptcha"][src*="anchor"]:not([src*="size=invisible"])', 'iframe[src*="recaptcha"][src*="bframe"]', 'iframe[src*="hcaptcha"]', 'iframe[src*="challenges.cloudflare.com"]', 'input[name*=captcha i]', 'img[src*=captcha i]']);
+export const CAPTCHA_VISIBLE = visible(['iframe[src*="recaptcha"][src*="anchor"]:not([src*="size=invisible"])', 'iframe[src*="recaptcha"][src*="bframe"]', 'iframe[src*="hcaptcha"]', 'iframe[src*="challenges.cloudflare.com"]', 'input[name*=captcha i]', 'img[src*=captcha i]', 'input[placeholder*="texte de l\'image" i]', 'img[alt*=captcha i]', 'iframe[src*="captcha-delivery.com"]']); // 15/12 : anti-robot DataDome (AXA) // 14/12 : captcha image de RED (« Saisir le texte de l'image »)
 // Champ d'un code d'appli d'authentification (jamais un code postal).
 export const CHAMP_CODE = visible(['input[autocomplete=one-time-code]', 'input[name*=otp i]', 'input[name*=totp i]', 'input[id*=otp i]', 'input[name*=code i]', 'input[id*=code i]'].map((x) => `${x}:not([name*=postal i]):not([id*=postal i]):not([name*=zip i]):not([id*=zip i]):not([autocomplete*=postal i])`));
 // Code demandé par SMS ou téléphone : jamais de code TOTP tapé, c'est Franck.

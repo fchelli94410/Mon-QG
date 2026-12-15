@@ -32,3 +32,23 @@ test('DOC2 : la carte de la compta donne le chemin de chaque déclaration, de la
   for (const d of ['LMNP', 'Foyer', 'FCI et Chelsy']) assert.ok(s.includes(d), `colonne ${d} absente`);
   for (const e of ['Collecte', 'Fiche du papier', 'Banque', 'Calcul', 'Cases', 'Contrôles', 'Feuille de contrôle']) assert.ok(s.includes(`| ${e} |`), `étape ${e} absente`);
 });
+
+// D201 (15/12/2026) : un run de recette teste le commit qui l'a lancé ; une poussée forcée sur recette effaçait un lot
+// arrivé pendant les tests (lot D198 perdu vers 2 h 30). Aucun robot ne force recette ni main.
+test('D201 : aucun robot ne pousse en force sur recette ou main', () => {
+  for (const f of readdirSync(new URL('../.github/workflows/', import.meta.url))) {
+    const y = lire(`.github/workflows/${f}`);
+    assert.doesNotMatch(y, /git push[^\n]*(?:\s-f\b|--force|\s\+HEAD)[^\n]*HEAD:(?:recette|main)/, f);
+  }
+  assert.match(lire('.github/workflows/recette.yml'), /git push origin HEAD:recette \|\| echo/);
+});
+
+// D201 (15/12/2026) : playwright dans le package.json de l'appli rendait les tests d'écran actifs sur la recette GitHub,
+// qui n'a pas de Chromium : tests bloqués jusqu'à la limite de 15 min, lot annulé deux fois. Le navigateur du robot du PC
+// vit dans pc/package.json (installé par pc/lancer-ranger.bat s'il manque).
+test('D201 : playwright seulement dans pc/package.json, jamais dans le package.json de l’appli', () => {
+  const racine = JSON.parse(lire('package.json'));
+  assert.ok(!racine.dependencies?.playwright && !racine.devDependencies?.playwright, 'playwright hors du package.json racine');
+  assert.ok(JSON.parse(lire('pc/package.json')).dependencies.playwright, 'pc/package.json porte playwright');
+  assert.match(lire('pc/lancer-ranger.bat'), /if not exist pc\\node_modules\\playwright/);
+});

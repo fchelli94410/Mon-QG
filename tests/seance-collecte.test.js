@@ -34,7 +34,7 @@ test('SEC4 : champ sensible rempli seulement avec une valeur du coffre de Window
   assert.ok(remplis.length >= 2, 'les saisies sont lues');
   for (const v of remplis) assert.ok(['acces.identifiant', 'acces.motDePasse', 'codeTotp', 'codeSms', 'codeM'].includes(v), `valeur saisie non permise : ${v}`);
   assert.doesNotMatch(src, /\.type\(|keyboard\.|pressSequentially|\.fill\(\s*['"`]/);
-  assert.match(src, /let acces = lireCoffre\(s\.id\)/);
+  assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, "D198 : accès lu seulement dans le coffre (fiche du site ou n°, de la forme d’identifiant voulue)");
   assert.match(src, /const secret = champCode && !codeParSms\(texte\) \? lireCoffre\(s\.id, true\) : null/);
   assert.match(src, /const codeTotp = totp\(secret\.motDePasse\)/);
   // 14/12/2026 (Franck) : code SMS lu sur le PC dans les notifications de Lien avec Windows (pc/sms-pc.mjs), jamais écrit en dur

@@ -311,7 +311,9 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   const sansMontant = fichiers.filter((f) => !/\d[,.]\d{2}\s*(€|EUR)/i.test(f.nom));
   const { fiches: fichesLues, erreur: montantsErreur } = await fichesPour(sansMontant.map((f) => f.id));
   const montantsLus = (await import('../robots/pointage_regles.mjs')).montantsDesFiches(sansMontant.map((f) => ({ id: f.id, chemin: chemin(f), modifie: f.modifie })), fichesLues);
-  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers, papiersPret, papiersPretNonLus, montantsLus, ...(montantsErreur ? { montantsErreur } : {}) };
+  const lots = fichiers.filter((f) => /\btickets?\b|\blot\b/i.test(f.nom) && Math.abs(annee(f) - an) <= 1), { textes, erreur: ticketsErreur } = await (await import('./_scans.js')).textesLus(lots.map((f) => f.id), { delai: Math.max(1000, Math.min(10000, E.budgetLecture(debut))) }); // D174 : chaque ticket des PDF de tickets groupés
+  const ticketsLus = (await import('../robots/pointage_regles.mjs')).montantsDesTickets(lots.map((f) => ({ id: f.id, chemin: chemin(f) })), textes);
+  return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers, papiersPret, papiersPretNonLus, montantsLus, ticketsLus, ...(montantsErreur ? { montantsErreur } : {}), ...(ticketsErreur ? { ticketsErreur } : {}) };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);
@@ -909,7 +911,7 @@ export const AUTOMATISMES = [
   { id: 'sites', nom: 'Robots des sites', detail: CONFIG_LMNP.robots.ecran.filter((x) => x.id !== 'ohm').map((x) => x.nom).join(', '), workflow: 'robots-sites.yml', rythme: 'Aux dates de l’agenda de collecte (Cleerz du 8 au 10) et le 8 de chaque mois (Airbnb, Abritel, ETC)', testable: true },
   { id: 'pointage', nom: 'Pointage bancaire', detail: 'Vérifie que chaque paiement a son justificatif', workflow: 'lmnp-pointage.yml', rythme: 'Le 10 de chaque mois', testable: true }
 ];
-const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+)$/;
+const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+|pc:[a-z0-9-]+)$/; // pc:<site> : robot du PC (D188)
 async function ecrireJson(at, chemin, obj) {
   const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj, null, 1) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');

@@ -48,6 +48,8 @@ create table if not exists qg_discussions (
 );
 
 -- Petite table d'état (curseurs de synchro, objectifs de dossiers…) : décrite aussi dans docs/schema-coeur.sql.
+-- 15/12 (D204) : clés « listefichiers » (liste des fichiers des années récentes, compressée) et « listefichiers:+:<id> »
+-- (fichier écrit ou effacé depuis), écrites par api/_fichiers_annees.js.
 create table if not exists qg_etat (
   cle text primary key,
   valeur jsonb not null default '{}'::jsonb,

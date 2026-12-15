@@ -265,3 +265,25 @@ export async function etapeScans({ stats, ...o }) {
   try { stats.scans = await importerScans(/** @type {any} */ (o)); return !!stats.scans.suite; }
   catch (e) { stats.scans_erreur = String((e && e.message) || e).slice(0, 200); return false; }
 }
+
+/**
+ * D174 (15/12/2026) : texte lu (OCR) des fichiers OneDrive donnés, par id OneDrive, gardé dans la mémoire (qg_memoire, id « fichier:… »,
+ * meta.ocr_texte). Sert au pointage LMNP pour lire chaque ticket d'un PDF de tickets groupés. Mémoire absente ou illisible : aucun texte
+ * (le pointage garde ses questions), jamais un montant deviné. @param {string[]} ids @returns {Promise<{ textes: Map<string, string>, erreur: string|null }>}
+ */
+export async function textesLus(ids, { delai = 10000 } = {}) {
+  const textes = new Map();
+  const tous = [...new Set((ids || []).filter(Boolean))], liste = tous.slice(0, 200);
+  if (!liste.length) return { textes, erreur: null };
+  const signal = AbortSignal.timeout(delai); // relecture D174 (M3) : jamais plus que le budget des 60 s du serveur
+  try {
+    const { lireMemoire, memoireActive } = await import('./_souvenirs.js');
+    if (!memoireActive()) return { textes, erreur: 'mémoire non branchée' };
+    for (let i = 0; i < liste.length; i += 40) {
+      const tranche = liste.slice(i, i + 40).map((id) => `"fichier:${String(id).replace(/["\\]/g, '')}"`).join(',');
+      const r = await lireMemoire(`qg_memoire?select=id,ocr:meta->>ocr_texte&id=in.(${encodeURIComponent(tranche)})`, { signal });
+      for (const x of r || []) if (x && x.ocr) textes.set(String(x.id).slice('fichier:'.length), String(x.ocr));
+    }
+    return { textes, erreur: tous.length > liste.length ? `${tous.length - liste.length} PDF de tickets au-delà de 200 non lus` : null }; // relecture D174 (M4)
+  } catch (e) { return { textes: new Map(), erreur: String((e && e.message) || e).slice(0, 200) }; }
+}

@@ -667,6 +667,11 @@
             "raison": "pas trouvé par le robot OHM Énergie (robot-ohm.yml)",
             "preuve": "robots/ohm.mjs"
           },
+          "pc": {
+           "faitPar": "avecToi",
+           "raison": "pas trouvé par le robot du PC (séance sur les sites, pc/passage-sites.bat)",
+           "preuve": "pc/factures.mjs"
+          },
           "robot": {
             "faitPar": "avecToi",
             "raison": "pas trouvé par le robot des sites (robots-sites.yml)",

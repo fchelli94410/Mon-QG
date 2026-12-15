@@ -62,7 +62,7 @@ export function compiler(brut, nomFichier) {
 
 // Vérifications d'un catalogue de documents (LMNP ou sociétés) : ce que le moteur exige de chaque document.
 const FREQS = new Set(['mois', 'trimestre', 'an', 'an-1', 'an+1', 'unique', 'cumul']);
-const COLLECTES = /^(?:mail|toi|comptable|outil|robot:[a-z0-9-]+)$/;
+const COLLECTES = /^(?:mail|toi|comptable|outil|robot:[a-z0-9-]+|pc:[a-z0-9-]+)$/; // pc:<site> = robot du PC (pc/sites-factures.json), D188
 /** @param {any[]} docs @param {string} ou @param {Set<string>|null} [boites] ids des boîtes connues (COL15) */
 export function verifierDocs(docs, ou, boites = null) {
   const erreurs = [];
@@ -80,7 +80,7 @@ export function verifierDocs(docs, ou, boites = null) {
     // 07/12 (relecture F6) : méthode de collecte connue, partout (document, aPartirDe, parAn) : mail, toi, comptable (dernier
     // recours, brouillon au comptable), outil (produit par Mon QG pour l'exercice) ou robot:<site>
     for (const [o, v] of [['', d], ...Object.entries(d.aPartirDe || {}).map(([k, x]) => [` aPartirDe ${k}`, x]), ...Object.entries(d.parAn || {}).map(([k, x]) => [` parAn ${k}`, x])]) {
-      if (v && v.collecte !== undefined && !COLLECTES.test(String(v.collecte))) erreurs.push(`${ici}${o} : collecte « ${v.collecte} » inconnue (mail, toi, comptable, outil ou robot:<site>)`);
+      if (v && v.collecte !== undefined && !COLLECTES.test(String(v.collecte))) erreurs.push(`${ici}${o} : collecte « ${v.collecte} » inconnue (mail, toi, comptable, outil, robot:<site> ou pc:<site>)`);
     }
     // 07/12 : un papier unique (acte, RBE…) n'est jamais « produit pour l'exercice » : pas de collecte « outil » sur lui
     if (d.freq === 'unique' && (d.collecte === 'outil' || Object.values(d.aPartirDe || {}).some((v) => v && v.collecte === 'outil'))) erreurs.push(`${ici} : papier unique en collecte « outil » (un papier existant manquant est à retrouver, pas à produire)`);

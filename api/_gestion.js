@@ -226,7 +226,7 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   if (c.etat !== 'manque') return c;
   // 07/12 (S5, P4, D01) : papier produit par Mon QG (collecte « outil », dès l'exercice 2026 par aPartirDe) : « à produire », jamais « à demander »
   if (doc.collecte === 'outil') return { ...c, aProduire: doc.ou || 'Mon QG' };
-  const d = demandeDe(doc, c, envois, entite);
+  const d = demandeDe(doc, c, envois, entite), rb = /^(pc|robot):([a-z0-9-]+)$/.exec(String(doc.collecte || '')); if (!d && rb) return { ...c, aRetrouver: `${rb[1] === 'pc' ? 'robot du PC' : 'robot des sites'} (${rb[2]}) : ${doc.ou || '?'}` }; // D188 : papier d'un robot = « à retrouver » par lui, jamais « pas encore demandé »
   // 07/12 : papier unique déjà établi (RBE, acte de cession…) qui manque : « à retrouver » (mails, OneDrive, infogreffe…), jamais
   // « à produire » ni « pas encore demandé » ; le demander n'est que le dernier recours écrit dans « ou »
   if (!d && doc.freq === 'unique' && doc.collecte === 'mail') return { ...c, aRetrouver: doc.ou || '?' };

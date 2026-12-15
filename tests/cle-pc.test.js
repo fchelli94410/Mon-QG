@@ -139,6 +139,9 @@ test('V8 PC : de bout en bout, pc/passage-qg.mjs signe et Mon QG note ; site ret
   // id donné : refusé si le domaine du site n'est pas celui de l'adresse signée
   assert.deepEqual(siteParAdresse(deux, 'https://x.invalid/login', 's-b'), { id: 's-b' });
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://y.invalid/login', 's-b')).erreur, /domaine du site différent/);
+  // D198 : id donné, même domaine de base (sous-domaine différent) accepté ; autre domaine de base toujours refusé
+  assert.deepEqual(siteParAdresse(deux, 'https://espace-client.x.invalid/pro', 's-b'), { id: 's-b' });
+  assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://x.autre.invalid/', 's-b')).erreur, /domaine du site différent/);
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://x.invalid/login', 's-zz')).erreur, /site inconnu/);
   const avant = JSON.stringify(s.etat.get(CLE_LISTE));
   const r = await s.appel(signe(PAIRE, { id: s.id, connexion: 'https://autre-domaine.invalid/' }, { maintenant: T + 5 }));
@@ -258,4 +261,15 @@ test('V8 PC : site où le robot se connecte seul, pas connecté = envoi vide, «
   assert.equal(doitEnvoyer({ aFaireParFranck: false, vu }), true, 'envoi vide quand même');
   assert.deepEqual(await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu, maintenant: T + 1, fetch: pont(s) }), { etat: 'noté' });
   assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible');
+});
+
+// D202 (15/12/2026) : le passage de nuit (session gardée) effaçait en « contrôle impossible » les 3 sites vérifiés en fenêtre neuve
+test('D202 : site du robot déjà connecté (session gardée) = rien envoyé, la vérification d’un passage --frais reste', () => {
+  const vuGarde = vuDuPassage({ resultat: 'deja', mode: 'session gardée dans le profil du robot' });
+  assert.deepEqual(vuGarde, { identifiant: '', mode: '' });
+  assert.equal(doitEnvoyer({ sessionGardee: true, vu: vuGarde }), false);
+  assert.equal(doitEnvoyer({ sessionGardee: true, vu: { identifiant: 'x@y.fr', mode: '' } }), false, 'identifiant seul ne prouve pas le mode');
+  assert.equal(doitEnvoyer({ sessionGardee: false, vu: vuGarde }), true, 'pas connecté : envoi vide (contrôle impossible)');
+  const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const gardee = r\.resultat === 'deja' && s\.connexionSeule !== false, e = doitEnvoyer\(\{ aFaireParFranck: s\.connexionSeule === false, sessionGardee: gardee, vu \}\)/);
 });

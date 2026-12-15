@@ -103,8 +103,12 @@ test('H5 : fichiers d’une année = titre OU dossier qui cite l’année, pagin
   assert.equal(S.filtreAnnees([2025]), 'titre.ilike.*2025*,meta->>dossier.ilike.*2025*');
   const urls = [];
   await avecFetch(async (u) => { urls.push(String(u)); return json([{ id: 'fichier:1', titre: 'Relevé décembre.pdf', lien: 'l', dossier: 'LMNP25/Arles/2025' }]); }, () => S.fichiersDesAnnees([2025], { frais: true }));
-  const q = new URL(urls[0]);
-  assert.equal(q.searchParams.get('or'), '(titre.ilike.*2025*,meta->>dossier.ilike.*2025*)');
+  const q = new URL(urls.find((u) => u.includes('/qg_memoire')));
+  // 15/12 : les années de la fenêtre sont lues en un seul parcours (même filtre, toutes les années), triées ensuite
+  // relecture 15/12 : une expression par champ (titre OU dossier), pas 2 conditions par année
+  assert.match(q.searchParams.get('or'), /^\(titre\.match\."\((\d{4}\|)*\d{4}\)",meta->>dossier\.match\."\((\d{4}\|)*\d{4}\)"\)$/);
+  assert.ok(q.searchParams.get('or').includes('2025'));
+  assert.equal(S.filtreAnnees([2025, 2026]), 'titre.match."(2025|2026)",meta->>dossier.match."(2025|2026)"');
   assert.equal(q.searchParams.get('order'), 'id');
 });
 
