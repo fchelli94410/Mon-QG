@@ -166,3 +166,15 @@ test('D248 cache : fichier inchangé ni retéléchargé ni relu ; fichier modifi
   assert.equal(m, 1, 'lecture sans erreur, fichier inchangé : gardée, pas relue');
   assert.equal(memoire.get(`${CLE_CACHE}:2031`).v, LECTURE_VERSION);
 });
+
+test('D248 : ajustement de commission = retenue du seul mois de ses séjours ; dépôt de garantie ignoré (jamais un loyer) ; autre nature ou plusieurs mois → versement inutilisable', () => {
+  const v = (ref) => ({ ref, date: '2031-05-04', centimes: 90000 });
+  const l = (ref, mois = '2031-04') => ({ cleBien: 'E1', mois, loyer: 100000, retenues: 12000, ref });
+  const x = (ref, nature, centimes) => ({ ref, nature, cleBien: 'E1', numero: 'N', centimes });
+  const n = normaliserReleves({ biens: BIENS, regles: REGLES, lus: { plateformex: [{ nom: 'e', res: { versements: [v('C1'), v('G1'), v('A1'), v('M1')], lignes: [l('C1'), l('G1'), l('A1'), l('M1'), l('M1', '2031-03')], erreurs: [],
+    autres: [x('C1', 'Ajustement de la commission', 2000), x('G1', 'Dépôt de garantie', 30000), x('A1', 'Frais divers', 500), x('M1', 'Ajustement de la commission', 700)] } }] } });
+  assert.deepEqual(n.versements.map((y) => y.id), ['plateformex|C1', 'plateformex|G1'], 'frais inconnus ou commission sur 2 mois : versement écarté');
+  const c1 = n.lignes.filter((y) => y.versement === 'plateformex|C1');
+  assert.deepEqual(c1.map((y) => [y.mois, y.loyer, y.retenues]), [['2031-04', 100000, 12000], ['2031-04', 0, -2000]], 'commission rendue = retenue négative du même mois');
+  assert.deepEqual(n.lignes.filter((y) => y.versement === 'plateformex|G1').map((y) => y.loyer), [100000], 'garantie : jamais une ligne de loyer');
+});

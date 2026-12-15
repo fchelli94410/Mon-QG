@@ -37,14 +37,24 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
       erreurs.push(...(res.erreurs || []));
       // même versement dans deux exports : pris une fois (le 1er fichier sans erreur sur lui) ; versement cité par une erreur : pas pris
       const cite = (/** @type {string} */ ref) => new RegExp(`(^|[^\\w])${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w]|$)`);
-      // versement avec d'autres mouvements (ajustement, garantie…) : pas dans loyer − retenues, donc il ne prouve rien (relecture D248)
-      const fautifs = new Set((res.versements || []).filter((v) => (res.erreurs || []).some((e) => cite(v.ref).test(String(e))) || (res.autres || []).some((x) => x.ref === v.ref && x.centimes)).map((v) => v.ref));
+      // autres mouvements d'un versement : ajustement de commission = retenue du mois de ses réservations (même versement, même
+      // établissement, un seul mois, sinon le versement ne prouve rien) ; dépôt de garantie = reçu mais pas un loyer (laissé hors
+      // loyers : la trésorerie n'en est jamais gonflée) ; autre nature : le versement ne prouve rien (relecture D248)
+      const ajout = /** @type {any[]} */ ([]);
+      const malPlaces = new Set();
+      for (const x of res.autres || []) {
+        if (!x.centimes || /garantie/i.test(x.nature)) continue;
+        const ms = [...new Set((res.lignes || []).filter((l) => l.ref === x.ref && l.cleBien === x.cleBien).map((l) => l.mois))];
+        if (/commission/i.test(x.nature) && ms.length === 1) ajout.push({ cleBien: x.cleBien, mois: ms[0], loyer: 0, retenues: -x.centimes, ref: x.ref });
+        else malPlaces.add(x.ref);
+      }
+      const fautifs = new Set((res.versements || []).filter((v) => (res.erreurs || []).some((e) => cite(v.ref).test(String(e))) || malPlaces.has(v.ref)).map((v) => v.ref));
       for (const v of res.versements || []) {
         if (vus.has(v.ref) || fautifs.has(v.ref)) continue;
         vus.add(v.ref);
         const id = `${cle}|${v.ref}`;
         versements.push({ id, payeur: cle, du: plus(v.date, -DELAI.avant), au: plus(v.date, DELAI.apres), centimes: v.centimes, fichier: nom });
-        for (const l of (res.lignes || []).filter((x) => x.ref === v.ref)) {
+        for (const l of [...(res.lignes || []), ...ajout].filter((x) => x.ref === v.ref)) {
           const b = bienDe(l.cleBien);
           lignes.push({ payeur: cle, bien: b ? nomDe(b) : null, mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: nom });
         }
