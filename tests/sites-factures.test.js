@@ -322,8 +322,9 @@ test('mineurs 6 et 7 : ranger un mot de passe efface la demande et l’essai du 
 });
 
 test('mineurs 8 et 9 : journal sans requête et limité à 20 éléments ; délai global par site, onglets en plus fermés', () => {
-  assert.match(FACTURES, /log\(`\[\$\{s\.id\}\] page \$\{sansRequete\(page\.url\(\)\)\}/);
-  assert.match(FACTURES, /els\.slice\(0, 20\)/);
+  const PRISE = fs.readFileSync(new URL('../pc/telecharger.mjs', import.meta.url), 'utf8'); // D206 : sorti de factures.mjs
+  assert.match(PRISE, /page \$\{o\.cleFixe \? new URL\(liste\)\.hostname : sansRequete\(liste\)\}/);
+  assert.match(PRISE, /els\.slice\(0, 20\)/);
   assert.match(FACTURES, /const fin = Date\.now\(\) \+ TEMPS_MAX_SITE;/);
   assert.match(FACTURES, /await connecterSeul\(page, s, fin\)/);
   assert.ok((FACTURES.match(/if \(Date\.now\(\) > fin\) return TEMPS;/g) || []).length >= 3);

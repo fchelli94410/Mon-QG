@@ -30,6 +30,7 @@ import { attendreCodeSms } from './sms-pc.mjs';
 import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
+import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -305,6 +306,19 @@ async function codeParSmsPc(page, s, fin, depuis) {
   return { resultat: null, mode: 'code SMS lu sur le PC (Lien avec Windows)' };
 }
 
+// D200 : code envoyé par mail, lu dans Outlook du PC (jamais journalisé) ; resultat null = code tapé et envoyé.
+async function codeParMailPc(page, s, fin, envoi, mode) {
+  const champ = await visiblePremier(page, CHAMP_CODE);
+  if (!champ) return { resultat: 'code', mode: `${mode} + code par mail : champ du code introuvable` };
+  const codeM = await attendreCodeMail(new RegExp(s.codeMail, 'i'), { depuis: envoi, attente: Math.max(0, Math.min(120000, fin - Date.now())) });
+  if (!codeM) return { resultat: 'code', mode: `${mode} + code par mail pas reçu dans Outlook du PC en 2 min` };
+  if (horsDomaine(page, s)) return HORS_DOMAINE;
+  await champ.fill(codeM);
+  if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: `${mode} + code par mail lu, bouton de validation introuvable` };
+  await attendre(page);
+  return { resultat: null, mode: `${mode} + code par mail lu dans Outlook du PC` };
+}
+
 // Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
@@ -333,6 +347,7 @@ async function connecterSeul(page, s, fin) {
     if (!champMdp || s.deuxEtapes) {
       mode = 'identifiant puis mot de passe (deux écrans)';
       if (Date.now() > fin) return TEMPS;
+      const envoiId = Date.now();
       if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return { resultat: 'page', mode: 'bouton « suivant » introuvable ou interdit' };
       await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 10000 }).catch(() => {});
       champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
@@ -340,6 +355,8 @@ async function connecterSeul(page, s, fin) {
         await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 15000 }).catch(() => {});
         champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
       }
+      // D206 : Espace Propriétaire Abritel : code par mail demandé juste après l'identifiant, sans mot de passe
+      if (!champMdp && s.codeMail && (await visiblePremier(page, CHAMP_CODE))) { acces = null; const r = await codeParMailPc(page, s, fin, envoiId, 'identifiant du coffre'), bl = r.resultat ? null : await bloqueApresEnvoi(page); return r.resultat ? r : bl ? { resultat: bl, mode: r.mode } : { resultat: 'seul', mode: r.mode, identifiant }; }
     }
     if (!champMdp) { const b = await bloqueApresEnvoi(page); return b ? { resultat: b, mode } : { resultat: 'page', mode: 'champ mot de passe introuvable' }; }
     if (Date.now() > fin) return TEMPS;
@@ -365,13 +382,8 @@ async function connecterSeul(page, s, fin) {
       const secret = champCode && !codeParSms(texte) ? lireCoffre(s.id, true) : null;
       if (!secret && s.codeMail) {
         // D200 : code envoyé par mail, lu dans Outlook du PC (jamais journalisé)
-        if (!champCode) return { resultat: 'code', mode: `${mode} + code par mail : champ du code introuvable` };
-        const codeM = await attendreCodeMail(new RegExp(s.codeMail, 'i'), { depuis: envoi, attente: Math.max(0, Math.min(120000, fin - Date.now())) });
-        if (!codeM) return { resultat: 'code', mode: `${mode} + code par mail pas reçu dans Outlook du PC en 2 min` };
-        if (horsDomaine(page, s)) return HORS_DOMAINE;
-        await champCode.fill(codeM);
-        if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: `${mode} + code par mail lu, bouton de validation introuvable` };
-        await attendre(page); mode += ' + code par mail lu dans Outlook du PC'; b = await bloqueApresEnvoi(page);
+        const r = await codeParMailPc(page, s, fin, envoi, mode); if (r.resultat) return r;
+        mode = r.mode; b = await bloqueApresEnvoi(page);
       } else if (!secret && s.sms) {
         // 14/12 (décision de Franck) : SMS lu par le PC lui-même dans les notifications de Lien avec Windows
         const r = await codeParSmsPc(page, s, fin, envoi);
@@ -453,29 +465,9 @@ async function telecharger(page, s, b, fin) {
     await page.goto(lien.href, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
   }
-  const tous = page.locator('a, button');
-  const els = await tous.evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 120), href: e.getAttribute('href') || '', download: e.getAttribute('download') }))).catch(() => []);
-  log(`[${s.id}] page ${sansRequete(page.url())} — ${els.slice(0, 20).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + sansRequete(e.href).slice(0, 100) : ''}`).join(' ; ').slice(0, 1500)}`);
-  const candidats = els.map((e, i) => ({ ...e, i })).filter(lienPermis);
-  log(`[${s.id}] ${candidats.length} lien(s) de PDF permis`);
-  for (const c of candidats) {
-    if (b.pris >= MAX_PAR_SITE || Date.now() > fin) break;
-    const el = tous.nth(c.i);
-    const ligne = (await el.evaluate((e) => (e.closest('tr, li, article, [class*="row" i], [class*="card" i], [class*="item" i], [class*="facture" i]') || e.parentElement || e).innerText).catch(() => '')).replace(/\s+/g, ' ').trim();
-    const cle = `${s.id}|${ligne.slice(0, 80)}|${c.href}`;
-    if (pris[cle]) { b.deja++; continue; }
-    const enregistrer = (nomSite) => { const nom = propre(`${s.id} - ${ligne.slice(0, 40)} - ${nomSite}`).replace(/(\.pdf)?$/i, '.pdf'); pris[cle] = JOUR; b.pris++; log(`[${s.id}] pris : ${nom}`); return path.join(SORTIE, nom); };
-    try {
-      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 25000 }), el.click({ timeout: 10000 })]);
-      await d.saveAs(enregistrer(d.suggestedFilename()));
-    } catch (e) {
-      // repli : lien direct vers un PDF, lu avec les cookies du profil
-      const r = /\.pdf(\?|#|$)/i.test(c.href) ? await ctx.request.get(new URL(c.href, page.url()).href).catch(() => null) : null;
-      if (r && r.ok() && /pdf/i.test(r.headers()['content-type'] || '')) fs.writeFileSync(enregistrer(path.basename(new URL(c.href, page.url()).pathname)), await r.body());
-      else log(`[${s.id}] lien ${c.i} (${ligne.slice(0, 40)}) : ${e.message.split('\n')[0]}`);
-    }
-    if (!page.url().startsWith(s.documents)) await page.goto(s.documents, { waitUntil: 'domcontentloaded', timeout: 45000 }).then(() => attendre(page)).catch(() => {});
-  }
+  // D206 : clic, visionneuse, retour à la liste et factures derrière un lien : pc/telecharger.mjs
+  const o = { log, pris, jour: JOUR, sortie: SORTIE, propre, max: MAX_PAR_SITE, attendre, ctx, domaines: s.domaines };
+  return s.lienFacture ? suivreFactures(page, s, b, fin, o) : prendreLiens(page, s, b, fin, o);
 }
 
 // --apprendre : pour chaque site à qui il manque une page, le robot se connecte seul et cherche les pages dans les liens
