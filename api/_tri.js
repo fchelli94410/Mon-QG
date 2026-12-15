@@ -20,7 +20,7 @@ import { tachesATraiter } from './_atraiter.js'; // 13/12 (C112, règle 4) : tâ
 import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache, expediteurPersonne } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance } from './_relances.js';
-import { peutRanger, rdvDirect, estNewsletter, TRANSACTIONNEL } from './_coeur/regles.js';
+import { peutRanger, rdvDirect, estNewsletter, TRANSACTIONNEL, affaireOuverte } from './_coeur/regles.js';
 import { coeurActif, questionRdv, rdvAjouteSeul } from './_coeur/robots.js';
 import { lireMails, plusAncienNonLu, noterRetard, mailsDejaLus, sansDejaLus, relireAVerifier } from './_tri_secours.js';
 
@@ -339,6 +339,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     } catch (e) { console.warn('règles newsletters', e.message); }
   }
   const avecTache = await mailsAvecTache().catch((e) => { console.warn('mails avec tâche', e.message); return new Set(); });
+  const affaires = await import('./_coeur/claude.js').then(async (Q) => { if (!Q.actif()) return []; for (const t of await Q.k().base.lire('qg_taches', { statut: 'ouverte' })) if (String(t.source_id || '').startsWith('mail:')) avecTache.add(t.source_id.slice(5)); return Q.k().base.lire('qg_relances', { statut: 'ouverte' }); }).catch((e) => { console.warn('relances ouvertes (C138)', e.message); return null; });
   const copiesLues = [];
   for (const m of inbox) {
     // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
@@ -347,6 +348,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // sans tâche, il reste dans la boîte (une tâche lui est créée plus bas, il partira au passage suivant)
     // 09/12 (Franck) : « c'est moi qui mets les mails dans À traiter » : Mon QG n'y met plus rien. Un mail à drapeau de la
     // boîte de réception y reste ; un mail à drapeau que Franck a mis dans « À ranger » se range comme les autres.
+    if (m.aRanger && affaireOuverte(m, { mailsTache: avecTache, relances: affaires })) continue; // C138 (relecture) : avant la corbeille (pub, connexion) aussi
     if (!m.aRanger && m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
     if (!m.deArchive && estConnexion(m) && reglesUtilisateur[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
@@ -354,7 +356,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     // « À ranger » : rangé dès que l'IA l'a lu (Franck l'a déjà vu) ; sinon il attend dans « À ranger » le passage suivant
-    if (m.aRanger && resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua })) continue;
+    if (m.aRanger && (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua }) || affaireOuverte(m, { mailsTache: avecTache, relances: affaires }))) continue; // C138 : affaire pas finie = reste dans « À ranger »
     // 09/12 (Franck) : les sans intérêt sont partis juste au-dessus ; tout autre mail de la boîte y reste (peutRanger)
     if (!m.aRanger && (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua }) || !peutRanger({ lu: !!m.isRead, drapeau: m.flag && m.flag.flagStatus }))) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
     const r = regleDe(m);
