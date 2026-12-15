@@ -49,7 +49,7 @@ for (const rel of releves) {
   console.log(`${j.lu ? j.lu.compte : j.nonLu.compte} | ${rel.nom} | ${lues.length} opérations${j.nonLu ? ' | NON LU' : ''}`);
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
   ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
-  relevesLus.push({ ...j.lu, soldes: j.lu.couvre ? null : controleSoldes(soldesReleve(texte, SOUS_BUNQ.filter((c) => c !== j.lu.compte)), lues) }); // D228 : soldes au centime (null = non lus)
+  relevesLus.push({ ...j.lu, soldes: j.lu.couvre ? null : controleSoldes(soldesReleve(texte, SOUS_BUNQ.filter((c) => c !== j.lu.compte)), lues) }); // D229 : soldes au centime (null = non lus)
   // 14/12 : Trade Republic : total lu ≠ synthèse du relevé = opérations sautées : dit à l'écran (« contrôle impossible »), jamais deviné
   if (rel.compte === 'Trade Republic') { const ec = ecartSyntheseTR(texte, lues); if (ec) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: ec }); }
   // 07/12 (M1) : relevé partiel (période du nom non prouvée par ses opérations) : ses opérations sont pointées, mais il ne couvre

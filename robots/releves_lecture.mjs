@@ -267,14 +267,14 @@ export function garderReleveAnSuivant(nom, compte, an, a) {
   return !!p && p.du <= `${an}-12-31` && p.au >= `${an}-01-01`;
 }
 
-// D228 (G1 de l'audit expert-comptable du 15/12/2026 ; Franck : « la banque est le seul juge ») : pour chaque relevé lu, solde
+// D229 (G1 de l'audit expert-comptable du 15/12/2026 ; Franck : « la banque est le seul juge ») : pour chaque relevé lu, solde
 // d'ouverture + mouvements lus = solde de clôture, au centime. Soldes lus sur les lignes « ancien solde / solde précédent / solde
 // d'ouverture / solde initial / solde au <début> » et « nouveau solde / solde final / solde de clôture / solde au <fin> » ;
 // « débiteur » ou signe moins = négatif. Une ligne de solde introuvable = null (« soldes non lus »), jamais un solde deviné.
 const RE_OUV = /(?:ancien|pr[ée]c[ée]dent|initial|d['’]\s*ouverture|opening|de\s+d[ée]part|de\s+d[ée]but)/i;
 const RE_CLO = /(?:nouveau|final|de\s+cl[oô]ture|closing|de\s+fin)/i;
 const RE_PAS_SOLDE = /interm[ée]diaire|report|total|sous[- ]total|en\s+attente|pending/i;
-/** Relecture D228 : montant d'une ligne de solde = le DERNIER montant au format strict (« 1 234,56 », ou « 1,234.56 » sans
+/** Relecture D229 : montant d'une ligne de solde = le DERNIER montant au format strict (« 1 234,56 », ou « 1,234.56 » sans
  * virgule décimale) ; une date « 31.03.2031 » n'est jamais un montant ; « débiteur » ou signe moins = négatif (pur). */
 export function montantSolde(l) {
   const t = String(l || '');

@@ -48,7 +48,7 @@
   // D110 (lot F1) : le même bloc sert à une société à l'IS ; seuls les mots et la décomposition changent (OPT_SOC plus bas)
   const OPT_LOC = { cle: 'treso', titre: TITRE_TRESO, gagne: 'La location meublée te fait gagner de l’argent', perd: 'La location meublée te coûte de l’argent',
     calc: (ui, T) => decomposition(ui, T), apres: (ui, T) => achatsNote(ui, T.achats), formule: 'Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.' };
-  /** D228 : relevés des comptes attitrés contrôlés au centime (ouverture + mouvements = clôture). */
+  /** D229 : relevés des comptes attitrés contrôlés au centime (ouverture + mouvements = clôture). */
   function soldesDe(s) {
     if (!s) return '';
     if (s.ecarts) return ` · <b>non arrêté</b> : soldes de la banque faux sur ${s.ecarts} relevé${s.ecarts > 1 ? 's' : ''}`;

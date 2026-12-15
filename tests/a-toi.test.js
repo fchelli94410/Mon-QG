@@ -10,7 +10,7 @@ const voies = VOIES.map((v) => ({ voie: v, resultat: 'rien trouvé' }));
 const base = { sujet: 'site:bunq:releve-2026', quoi: 'Valider la connexion bunq', pourquoi: 'bunq demande une validation dans son appli', minutes: 2, lien: '/sites#bunq', voies };
 
 test('D225 : causes en liste fermée, toute autre cause refusée (test bloquant)', () => {
-  assert.deepEqual([...CAUSES].sort(), ['approbation_envoi', 'approbation_paiement', 'approbation_suppression', 'captcha', 'info_utilisateur', 'sms', 'validation_telephone']);
+  assert.deepEqual([...CAUSES].sort(), ['approbation_envoi', 'approbation_paiement', 'approbation_suppression', 'captcha', 'info_utilisateur', 'mot_de_passe_refuse', 'sms', 'validation_telephone']);
   assert.deepEqual(validerDemande({ ...base, cause: 'validation_telephone' }), []);
   for (const cause of ['verifier', 'a_confirmer', 'introuvable', 'demander_a_claude', '', undefined]) assert.ok(validerDemande({ ...base, cause }).some((e) => /cause/.test(e)), String(cause));
 });
@@ -102,4 +102,46 @@ test('D225 : op a-toi, demande refusée hors liste fermée, acceptée puis jamai
 
 test('D225 : bouton refusé s’il mène hors de l’appli (//site, /\\site)', () => {
   for (const lien of ['//x.com', '/\\x.com', '/a\\b', 'https://x.com']) assert.ok(validerDemande({ ...base, cause: 'sms', lien }).some((e) => /bouton/.test(e)), lien);
+});
+
+test('D225 : demande signée par le robot du PC acceptée ; texte changé, rejeu, autre clé ou action « passage » refusés', async () => {
+  const crypto = await import('node:crypto');
+  const { signerPc } = await import('../api/_cle_pc.js');
+  const { opAToi } = await import('../api/_a_toi_op.js');
+  const paire = () => crypto.generateKeyPairSync('ed25519');
+  const p = paire(), autre = paire();
+  const env = { QG_PC_CLE: p.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') };
+  const T = Date.parse('2026-12-15T10:00:00Z');
+  const etat = new Map();
+  const d = { env, lire: async (k) => etat.get(k), ecrire: async (k, v) => { etat.set(k, v); }, notifier: async () => ({ ok: true }), session: () => false, robot: async () => false, maintenant: () => T };
+  const appel = async (corps) => { let st = 0, rep = null; await opAToi({ method: 'POST', url: '/api/home?op=a-toi', body: corps }, {}, { ...d, send: (_r, s, b) => { st = s; rep = b; } }); return { st, rep }; };
+  const dem = { ...base, cause: 'validation_telephone', enDirect: true };
+  const signe = (cle, ts, x = dem, action = 'demande') => signerPc({ action, demande: x }, cle, { maintenant: ts });
+  const change = signe(p.privateKey, T - 3000); change.demande = { ...dem, quoi: 'Autre chose' };
+  assert.equal((await appel(change)).st, 401, 'texte changé après signature');
+  assert.equal((await appel(signe(autre.privateKey, T - 2000))).st, 401, 'autre clé');
+  const passage = signerPc({ action: 'passage', connexion: 'x', demande: dem }, p.privateKey, { maintenant: T - 1500 });
+  assert.equal((await appel(passage)).st, 403, 'action passage refusée ici');
+  const bon = signe(p.privateKey, T - 1000);
+  const r = await appel(bon);
+  assert.equal(r.st, 200, JSON.stringify(r.rep));
+  assert.match(etat.get('atoi:demandes')[0].source, /^robot du PC/);
+  assert.equal((await appel(bon)).st, 401, 'rejeu refusé');
+  assert.equal((await appel(signe(p.privateKey, T - 500, { ...dem, cause: 'confort' }))).st, 400, 'cause hors liste refusée même signée');
+});
+
+test('D225/D228 : une demande signée par pc/a-toi-qg.mjs est acceptée par le serveur (même texte signé) ; mot_de_passe_refuse permis', async () => {
+  const crypto = await import('node:crypto');
+  const { signerDemande, demandeDuRobot } = await import('../pc/a-toi-qg.mjs');
+  const { verifierPc, messagePc } = await import('../api/_cle_pc.js');
+  const p = crypto.generateKeyPairSync('ed25519');
+  const env = { QG_PC_CLE: p.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') };
+  const T = Date.parse('2026-12-15T10:00:00Z');
+  const dem = demandeDuRobot({ site: { id: 'bunq', nom: 'bunq', telephone: true }, raison: 'code', depuis: '2026-12-15', enDirect: true });
+  const corps = signerDemande(dem, p.privateKey, { maintenant: T });
+  assert.ok(messagePc(corps, T, corps.pc.nonce).includes('"demande"'));
+  assert.equal(verifierPc(corps, { env, maintenant: T, actions: ['demande'] }).ok, true);
+  assert.equal(verifierPc(corps, { env, maintenant: T }).ok, false, 'op=sites : demande refusée');
+  assert.deepEqual(validerDemande({ ...base, cause: 'mot_de_passe_refuse' }).length, 0);
+  assert.ok(validerDemande({ ...base, cause: 'mot_de_passe_refuse', voies: [] }).some((e) => /sites_pc/.test(e)));
 });

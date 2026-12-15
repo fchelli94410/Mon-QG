@@ -1,4 +1,4 @@
-// D228 (G1 de l'audit expert-comptable du 15/12/2026 ; Franck : « la banque est le seul juge ») : BLOQUANT. Pour chaque relevé
+// D229 (G1 de l'audit expert-comptable du 15/12/2026 ; Franck : « la banque est le seul juge ») : BLOQUANT. Pour chaque relevé
 // lu : solde d'ouverture + mouvements lus = solde de clôture, au centime ; sinon l'appartement du compte attitré est « non arrêté ».
 // Données fictives (année 2031, comptes et biens inventés).
 import test from 'node:test';
@@ -35,7 +35,7 @@ test('BLOQUANT : écart sur un compte attitré = appartement « non arrêté » 
   assert.equal(r.total.complet, false, 'le total n’est pas arrêté non plus');
 });
 
-test('relecture D228 : vrais formats (date à points, « créditeur au », « Solde au » bunq, autre sous-compte, report de page)', () => {
+test('relecture D229 : vrais formats (date à points, « créditeur au », « Solde au » bunq, autre sous-compte, report de page)', () => {
   assert.deepEqual(soldesReleve('Ancien solde créditeur au 31.03.2031     224,56\nop\nNouveau solde créditeur au 30.04.2031     1 004,56'), { ouverture: 22456, cloture: 100456 });
   assert.deepEqual(soldesReleve('Ancien solde débiteur au 31.03.2031  12,00\nNouveau solde créditeur au 30.04.2031  3,00'), { ouverture: -1200, cloture: 300 });
   assert.deepEqual(soldesReleve('Solde au 2031-01-01: 0,00 €\n2031-01-05 CB 10,00\nSolde au 2031-01-31: 90,00 €'), { ouverture: 0, cloture: 9000 });

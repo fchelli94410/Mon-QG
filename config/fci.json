@@ -933,6 +933,8 @@
    },
    {
     "re": "La Mondiale Retraite",
+    "tva": false,
+    "raisonTva": "assurance : opération exonérée de TVA (CGI art. 261 C 2°), aucune TVA à déduire",
     "compte": "646220",
     "lib": "Retraite supplémentaire La Mondiale",
     "annuel": "mondiale",
@@ -940,6 +942,8 @@
    },
    {
     "re": "La Mondiale",
+    "tva": false,
+    "raisonTva": "assurance : opération exonérée de TVA (CGI art. 261 C 2°), aucune TVA à déduire",
     "compte": "646210",
     "lib": "Prévoyance La Mondiale",
     "annuel": "mondiale",
@@ -947,6 +951,8 @@
    },
    {
     "re": "AXA",
+    "tva": false,
+    "raisonTva": "assurance : opération exonérée de TVA (CGI art. 261 C 2°), aucune TVA à déduire",
     "compte": "646200",
     "lib": "Mutuelle et prévoyance AXA",
     "annuel": "\\baxa\\b",
@@ -1022,6 +1028,8 @@
    },
    {
     "re": "antinea courtage",
+    "tva": false,
+    "raisonTva": "assurance : opération exonérée de TVA (CGI art. 261 C 2°), aucune TVA à déduire",
     "compte": "616000",
     "lib": "Assurance (Antinea courtage)"
    },
@@ -1124,6 +1132,14 @@
    "503200 (dépôt à terme : mouvements seulement à l'échéance)"
   ]
  },
+ "ventes": {
+  "note": "G5 (audit expert-comptable du 15/12/2026) : factures émises lues dans ces dossiers ({an} = année ; année et an d'avant pour les créances d'ouverture) ; chaque facture lue au centime (HT + TVA = TTC, taux légal) passe compteClient au débit, compteProduit (HT) et le compte de TVA collectée de son taux (tva › comptes › collectee) au crédit ; chaque encaissement du relevé sur compteClient est lettré sur la facture la plus ancienne du même client qui le couvre, sinon « à prouver » (api/_compta_tva_ventes.js). Dossier vu le 15/12/2026 avec chercher_document (« 2026-01-25 - Facture 268 - FCI.pdf »).",
+  "dossiers": ["02 - Activités Professionnelles/21.FCI/213 - Factures clients/FACTURE CLIENT {an}"],
+  "compteClient": "411",
+  "compteProduit": "706000",
+  "exigibilite": "encaissements",
+  "exigibiliteSource": "CGI art. 269-2-c : prestations de services, TVA exigible à l'encaissement sauf option pour les débits ; aucune option lue dans les papiers de la société ; le grand livre 2025 du cabinet porte une « Régularisation de TVA collectée » 445712 / 445863 au 31/12/2025, propre à ce régime. Une option écrite mettrait « debits » ici, avec sa source."
+ },
  "identite": {
   "nom": "FCI",
   "siren": "534399787",
@@ -1148,6 +1164,7 @@
  "tva": {
   "note": "06/12/2026 (S7) : TVA de FCI suivie depuis la balance (FEC, écritures tenues ou balance de la configuration). Chaque compte 445 est rangé dans un poste ; le préfixe le plus long l'emporte. Total des postes = total des comptes 445 de la balance (api/_societes_suivi.js).",
   "assujettie": true,
+  "comptes": { "_note": "G4 (15/12/2026) : comptes du plan comptable général (règlement ANC 2014-03) où va la TVA séparée d'après la facture : 44566 TVA déductible sur autres biens et services, 44562 sur immobilisations, 4457x TVA collectée par taux (445712 = 20 %, déjà dans la balance 2025 du cabinet)", "deductible": "445660", "immobilisations": "445620", "attente": "445800", "collectee": { "20": "445712", "10": "445711", "5.5": "445713", "2.1": "445714" }, "libelles": { "445620": "TVA déductible sur immobilisations", "445660": "TVA déductible sur autres biens et services", "445711": "TVA collectée 10 %", "445712": "TVA collectée 20 %", "445713": "TVA collectée 5,5 %", "445714": "TVA collectée 2,1 %", "445800": "TVA à régulariser ou en attente" } },
   "periodicite": null,
   "periodiciteNote": "07/12/2026 (S7) : le robot ne se connecte jamais à impots.gouv. « periodicite » reste vide (une valeur ici vaudrait pour toutes les années, agenda T12 compris) ; la périodicité de chaque année se lit dans les déclarations chargées (noter_tva) ou dans « periodiciteLue » (année → valeur lue dans un document, avec sa source). Année sans preuve = inconnue, ligne « À collecter » pour Franck (api/_tva_declarations.js › periodiciteTVA). 2026 : « TVA au trimestre », message de Franck du 07/12/2026 à 21 h 51 (points 27 et 29), écrit dans « periodiciteLue » avec sa source. 2027 : non écrit (régime fixé sur l’année d’avant) : l’agenda montre les dates du régime 2026 « à confirmer » ; ajouter « 2027 » ici dès qu’il est lu (espace professionnel, 1re CA3 2027).",
   "periodiciteLue": {

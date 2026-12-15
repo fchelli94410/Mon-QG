@@ -26,7 +26,7 @@ import '../public/compta-ui.js';
 import { couvertureDesReleves, moisCouverts } from './_banque_juge.js';
 import { empreinte } from './_reglees.js';
 import { relierPaiements } from './_compta_paiements.js';
-import { POINTAGE } from './_config.js'; // D228 : comptes attitrés à un bien (biensCompte)
+import { POINTAGE } from './_config.js'; // D229 : comptes attitrés à un bien (biensCompte)
 const UI = /** @type {any} */ (globalThis).ComptaUI;
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -113,7 +113,7 @@ function triFamilles(/** @type {Map<string, number>[]} */ tables) {
   return [...t].filter(([, v]) => v !== 0).map(([nom, montant]) => ({ nom, montant })).sort((a, b) => b.montant - a.montant || a.nom.localeCompare(b.nom, 'fr'));
 }
 
-/** D228 (G1, audit du 15/12/2026) : relevés des comptes attitrés à CE seul bien (config/pointage.json › biensCompte), avec leur
+/** D229 (G1, audit du 15/12/2026) : relevés des comptes attitrés à CE seul bien (config/pointage.json › biensCompte), avec leur
  * contrôle de soldes (robots/releves_lecture.mjs › controleSoldes). Compte partagé entre plusieurs biens : pas compté ici (pur). */
 export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAGE.biensCompte) {
   const attitre = (compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); if (!r || !(r[1] instanceof RegExp)) return false; const bs = (tousBiens || []).filter((b) => r[1].test(sansAccents(b))); return bs.length === 1 && bs[0] === bien; };
@@ -335,7 +335,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         t.manques.push(...(prets === undefined ? [`${b.nom} : tableau du prêt à fournir`] : [...x.manques, ...al.filter((a) => !/échéances|remboursement|plusieurs débits/.test(a.texte)).map((a) => a.texte)]));
       }
     });
-    // D228 : la banque est le seul juge : un relevé dont ouverture + mouvements ≠ clôture rend l'appartement « non arrêté »
+    // D229 : la banque est le seul juge : un relevé dont ouverture + mouvements ≠ clôture rend l'appartement « non arrêté »
     const soldes = lignesBanque ? soldesDuBien(pointage && pointage.releves, b.nom, (biens || []).map((x) => x.nom), an, biensCompte) : null;
     if (soldes && soldes.ecarts.length) {
       complet = false;
