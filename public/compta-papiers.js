@@ -541,13 +541,15 @@
         if (av) arch.push(`Archive : ${av} ${av > 1 ? 'papiers reçus jamais vérifiés' : 'papier reçu jamais vérifié'}`);
         const ni = typeof t.introuvable === 'number' ? t.introuvable : 0;
         if (ni) arch.push(`Archive : ${ni} ${ni > 1 ? 'papiers introuvables, plus demandés' : 'papier introuvable, plus demandé'}`);
-        if (arch.length) c += `<div style="margin-top:12px;border-top:1px solid #F0F1F4;padding-top:10px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`;
+        if (arch.length) c += `<div style="margin-top:12px;border-top:1px solid #F0F1F4;padding-top:10px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`
+        if (ni && racine.ComptaVues.introuvablesListe) c += racine.ComptaVues.introuvablesListe(d, ui); // D212 : la liste s'ouvre d'un clic
         h += `<div class="card pad pap-clos" style="margin-top:12px">${c}</div>`;
         return h + plusDeDetails(ent, d, ui, L0);
       }
       const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
       h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">Papiers remis au cabinet : plus rien à déposer ni à trancher ici.</div></div>`;
       if (st.length) h += ui.stat(st);
+      if (t.introuvable && racine.ComptaVues.introuvablesListe) h += racine.ComptaVues.introuvablesListe(d, ui); // D212
       return h + plusDeDetails(ent, d, ui, L0);
     }
     // Scanner / Déposer.
