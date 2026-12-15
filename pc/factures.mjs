@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; // D209
+import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
@@ -604,12 +604,12 @@ async function passerLesSites() {
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
       if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
       if (url || frais || s.clavierVirtuel || s.telephone) { // D200 : site à pavé (LCL) sans page des documents connue : connexion seule, prouvée sur la page
-        // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
-        // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
+        // D94 : site à pavé : la session ouverte peut être celle d'un autre espace de la même banque, jamais réutilisée (l'appareil reste reconnu)
         if (!frais && !s.clavierVirtuel && (await estConnecte(page, url || s.connexion, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
         else {
           r = await connecterSeul(page, s, fin);
-          if (r.resultat === 'seul' && url && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+          const lienVu = s.lienDocuments && (await page.locator('a[href]').filter({ hasText: new RegExp(s.lienDocuments, 'i') }).count().catch(() => 0)); // Free : le lien est déjà là, l'adresse directe ferme la session
+          if (r.resultat === 'seul' && url && !lienVu && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
           else if (r.resultat === 'seul' && !url && !(await surPageConnectee(page, s))) r = { resultat: 'page', mode: `${r.mode} ; connexion pas prouvée sur la page` };
         }
       }
@@ -620,7 +620,7 @@ async function passerLesSites() {
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg }[s.id]; // D209, D215 : prise propre à la banque
+      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);

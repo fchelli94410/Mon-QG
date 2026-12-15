@@ -319,7 +319,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL"
     },
     {
@@ -1533,7 +1533,7 @@
       "f": ""
      },
      "dossier": "{BANQUES}/LCL",
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (code SMS)"
     },
     {
