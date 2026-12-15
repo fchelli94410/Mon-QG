@@ -10,6 +10,7 @@
 //   - finir : « Dossier fini » (règle M3 : attentes ouvertes fermées et copiées vers Notion par _cascade, tâches encore
 //     ouvertes montrées, jamais fermées en silence).
 // Tests : tests/lot5-dossiers.test.js.
+import { cartesVisibles } from './carteClaire.js'; // C153
 import { cleDossier, etapesDossier, barre, groupeDe } from './dossiersVue.js';
 import { ecartJours } from './dates.js';
 import { heureDe } from './ligneInfos.js';
@@ -80,7 +81,7 @@ export function prochaineDe(e, auj) {
  * @returns {Promise<{ aujourdhui: string, groupes: null | Record<string, any[]>, en_cours: number | null, erreur?: string, manque: any[] }>}
  */
 export async function vueDossiers(c, auj) {
-  const [lu, taches, relances, objectifs] = await Promise.all([lireFiches(c.base), c.base.lire('qg_taches').catch(() => null), c.base.lire('qg_relances').catch(() => null), c.base.etats('objectif:').catch(() => ({}))]);
+  const [lu, taches, relances, objectifs] = await Promise.all([lireFiches(c.base), c.base.lire('qg_taches').then(cartesVisibles).catch(() => null), c.base.lire('qg_relances').catch(() => null), c.base.etats('objectif:').catch(() => ({}))]);
   const fiches = lu.fiches;
   if (!fiches || !taches || !relances) {
     const erreur = !fiches ? (lu.erreur || ILLISIBLES) : 'Je n’arrive pas à lire tes tâches et tes attentes.';
@@ -117,7 +118,7 @@ export async function vueDossier(c, id, auj) {
   if (!fiches) return { introuvable: true, message: lu.erreur };
   const f = fiches.find((x) => cleDossier(x.id) === cleDossier(id));
   if (!id || !f) return { introuvable: true, message: INTROUVABLE };
-  const [taches, relances, objectifs] = await Promise.all([c.base.lire('qg_taches'), c.base.lire('qg_relances'), c.base.etats('objectif:').catch(() => ({}))]);
+  const [taches, relances, objectifs] = await Promise.all([c.base.lire('qg_taches').then(cartesVisibles), c.base.lire('qg_relances'), c.base.etats('objectif:').catch(() => ({}))]);
   const e = etapesDossier(f.id, taches, relances);
   const k = cleDossier(f.id);
   const objectif = Object.entries(objectifs || {}).find(([x]) => cleDossier(x) === k);
@@ -143,7 +144,7 @@ export async function finir(c, id, { copier = null } = {}) {
   const f = fiches && fiches.find((x) => cleDossier(x.id) === cleDossier(id));
   if (!f) return { ok: false, message: fiches ? INTROUVABLE : lu.erreur };
   const k = cleDossier(f.id);
-  const ouvertesDe = async () => (await c.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => cleDossier(t.dossier_id) === k).map((t) => ({ id: t.id, titre: t.titre }));
+  const ouvertesDe = async () => cartesVisibles(await c.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => cleDossier(t.dossier_id) === k).map((t) => ({ id: t.id, titre: t.titre }));
   if (f.fini) return { ok: true, deja: true, message: 'Ce dossier est déjà fini', fini: true, attentes_fermees: 0, taches_ouvertes: await ouvertesDe() }; // 2e envoi : rien réécrit
   const ouvertes = (await c.base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => cleDossier(r.dossier_id) === k);
   const r = await c.finirDossier(f.id, f.titre);

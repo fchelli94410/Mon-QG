@@ -4,6 +4,7 @@
 // api/_a_toi.js : rien n'est envoyé.
 // Appelé par pc/factures.mjs (preveneur) : pendant l'attente d'un geste (en direct, alerte tout de suite), ou à l'arrêt du site.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { messagePc, signerPc } from '../api/_cle_pc.js';
 import { validerDemande } from '../api/_a_toi.js';
 
@@ -43,39 +44,70 @@ export const messageDemande = (demande, ts, nonce) => messagePc({ action: 'deman
 /** @param {any} demande @param {crypto.KeyObject} prive @param {{ maintenant?: number, nonce?: string }} [o] */
 export const signerDemande = (demande, prive, o = {}) => signerPc({ action: 'demande', demande }, prive, o);
 
+/** Envoi signé commun ; ne lève jamais. @returns {Promise<{ status?: number, raison?: string }>} */
+async function poster(corps, { cle, fetch = globalThis.fetch, url = URL_A_TOI, maintenant = Date.now() }) {
+  if (!cle) return { raison: 'clé du PC absente : pc\\cle-pc.bat' };
+  let prive;
+  try { prive = crypto.createPrivateKey({ key: Buffer.from(cle, 'base64'), format: 'der', type: 'pkcs8' }); } catch { return { raison: 'clé du PC illisible : pc\\cle-pc.bat' }; }
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signerPc(corps, prive, { maintenant })), signal: AbortSignal.timeout(15000) });
+    const b = r.ok ? {} : await r.json().catch(() => ({}));
+    return { status: r.status, raison: String(b.erreur || b.error || `réponse ${r.status}`).slice(0, 160) };
+  } catch (e) { return { raison: `Mon QG injoignable (${String((e && e.name) || 'erreur')})` }; }
+}
+
 /**
  * Envoie la demande. Ne lève jamais et n'arrête jamais le robot. La clé n'est écrite nulle part.
  * @param {{ cle: string | null, demande: any, fetch?: any, url?: string, maintenant?: number }} o
  * @returns {Promise<{ etat: 'envoyée' | 'déjà demandée' | 'rien à demander' | 'pas envoyée', raison?: string }>}
  */
-export async function envoyerDemande({ cle, demande, fetch = globalThis.fetch, url = URL_A_TOI, maintenant = Date.now() }) {
+export async function envoyerDemande({ demande, ...o }) {
   if (!demande) return { etat: 'rien à demander' };
   const defauts = validerDemande(demande);
   if (defauts.length) return { etat: 'pas envoyée', raison: defauts.join(' ; ').slice(0, 160) };
-  if (!cle) return { etat: 'pas envoyée', raison: 'clé du PC absente : pc\\cle-pc.bat' };
-  let prive;
-  try { prive = crypto.createPrivateKey({ key: Buffer.from(cle, 'base64'), format: 'der', type: 'pkcs8' }); } catch { return { etat: 'pas envoyée', raison: 'clé du PC illisible : pc\\cle-pc.bat' }; }
-  try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signerDemande(demande, prive, { maintenant })), signal: AbortSignal.timeout(15000) });
-    if (r.ok) return { etat: 'envoyée' };
-    if (r.status === 409) return { etat: 'déjà demandée' };
-    const b = await r.json().catch(() => ({}));
-    return { etat: 'pas envoyée', raison: String(b.erreur || b.error || `réponse ${r.status}`).slice(0, 160) };
-  } catch (e) { return { etat: 'pas envoyée', raison: `Mon QG injoignable (${String((e && e.name) || 'erreur')})` }; }
+  const r = await poster({ action: 'demande', demande }, o);
+  return r.status === 200 ? { etat: 'envoyée' } : r.status === 409 ? { etat: 'déjà demandée' } : { etat: 'pas envoyée', raison: r.raison };
 }
 
 /**
- * Pour un site : prevenir(raison, { enDirect, depuis }). Un geste déjà demandé en direct n'est pas redemandé à l'arrêt du même
- * passage. Rien n'arrête le robot ; le journal dit ce qui est parti.
- * @param {{ cle: string | null, site: any, log: (t: string) => void, envoyer?: typeof envoyerDemande }} o
+ * D280 : geste fait, vu par le robot (le site l'a laissé entrer) : la demande se ferme. 404 = plus ouverte (déjà close) : fini aussi.
+ * @param {{ cle: string | null, sujet: string, fetch?: any, url?: string, maintenant?: number }} o
+ * @returns {Promise<{ etat: 'close' | 'déjà close' | 'pas close', raison?: string }>}
  */
-export function preveneur({ cle, site, log, envoyer = envoyerDemande }) {
-  let direct = false;
-  return async (raison, { enDirect = false, depuis = new Date().toISOString() } = {}) => {
+export async function cloreDemande({ sujet, ...o }) {
+  const r = await poster({ action: 'fait', sujet }, o);
+  return r.status === 200 ? { etat: 'close' } : r.status === 404 ? { etat: 'déjà close' } : { etat: 'pas close', raison: r.raison };
+}
+
+/**
+ * Pour un site : prevenir(raison, { enDirect, depuis }), puis prevenir.clore() quand le site a laissé entrer le robot.
+ * Un geste déjà demandé en direct n'est pas redemandé à l'arrêt du même passage. Les sujets créés sont gardés dans `fichier`
+ * (par site) tant que la demande n'est pas close : une panne de réseau est rattrapée à la connexion suivante.
+ * Rien n'arrête le robot ; le journal dit ce qui est parti.
+ * @param {{ cle: string | null, site: any, log: (t: string) => void, fichier: string, envoyer?: typeof envoyerDemande, fermer?: typeof cloreDemande }} o
+ */
+export function preveneur({ cle, site, log, fichier, envoyer = envoyerDemande, fermer = cloreDemande }) {
+  let direct = false, /** @type {Promise<any>} */ enCours = Promise.resolve();
+  const lire = () => { try { return JSON.parse(fs.readFileSync(fichier, 'utf8')); } catch { return {}; } };
+  const garder = (sujets) => { const t = lire(); if (sujets.length) t[site.id] = sujets; else delete t[site.id]; try { fs.writeFileSync(fichier, JSON.stringify(t, null, 1)); } catch (e) { log(`[${site.id}] À toi de faire : suivi pas écrit (${e.code || 'erreur'})`); } };
+  const faire = async (raison, { enDirect = false, depuis = new Date().toISOString() } = {}) => {
     if (direct && raison !== 'refuse') return null;
-    const r = await envoyer({ cle, demande: demandeDuRobot({ site, raison, depuis, enDirect }) });
-    if (enDirect && (r.etat === 'envoyée' || r.etat === 'déjà demandée')) direct = true;
+    const demande = demandeDuRobot({ site, raison, depuis, enDirect }), r = await envoyer({ cle, demande });
+    if (demande && (r.etat === 'envoyée' || r.etat === 'déjà demandée')) { if (enDirect) direct = true; garder([...new Set([...(lire()[site.id] || []), demande.sujet])]); }
     if (r.etat !== 'rien à demander') log(`[${site.id}] À toi de faire : demande ${r.etat}${r.raison ? ` (${r.raison})` : ''}`);
     return r;
   };
+  // l'un après l'autre : le serveur refuse un envoi plus ancien que le dernier reçu
+  const prevenir = (raison, o = {}) => (enCours = enCours.catch(() => {}).then(() => faire(raison, o)));
+  prevenir.clore = async () => {
+    await enCours.catch(() => {});
+    const restent = [];
+    for (const sujet of lire()[site.id] || []) {
+      const r = await fermer({ cle, sujet });
+      if (r.etat === 'pas close') restent.push(sujet);
+      log(`[${site.id}] À toi de faire : demande ${r.etat}${r.raison ? ` (${r.raison})` : ''}`);
+    }
+    if (lire()[site.id]) garder(restent);
+  };
+  return prevenir;
 }

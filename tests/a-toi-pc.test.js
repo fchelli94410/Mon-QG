@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { causeDe, demandeDuRobot, envoyerDemande, messageDemande, preveneur } from '../pc/a-toi-qg.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { causeDe, demandeDuRobot, envoyerDemande, messageDemande, preveneur, cloreDemande } from '../pc/a-toi-qg.mjs';
 import { attente, validationTelephone } from '../pc/seance.mjs';
 import { opAToi } from '../api/_a_toi_op.js';
 import { nouvellePaire } from '../pc/cle-pc.mjs';
@@ -58,10 +61,16 @@ test('D228 : le serveur accepte la demande du robot, l’alerte part si geste en
   assert.deepEqual(await envoyerDemande({ cle: prive, demande, fetch }), { etat: 'envoyée' }); assert.equal(alertes.length, 1);
   assert.equal((await route('', copie)).status, 401, 'rejeu refusé');
   assert.equal((await envoyerDemande({ cle: nouvellePaire().prive, demande, fetch })).etat, 'pas envoyée', 'autre clé refusée');
+  // D280 : geste fait = demande close ; inconnue ou déjà close = 404 ; autre clé refusée
+  const plusTard = Date.now() + 1000;
+  assert.equal((await cloreDemande({ cle: nouvellePaire().prive, sujet: demande.sujet, fetch, maintenant: plusTard })).etat, 'pas close');
+  assert.equal((await cloreDemande({ cle: prive, sujet: demande.sujet, fetch, maintenant: plusTard })).etat, 'close');
+  assert.equal(base.get('atoi:demandes')[0].statut, 'faite');
+  assert.equal((await cloreDemande({ cle: prive, sujet: demande.sujet, fetch, maintenant: plusTard + 1 })).etat, 'déjà close');
 });
 test('D228 : geste déjà demandé en direct pas redemandé à l’arrêt ; attente du téléphone = demande, sans la retarder', async () => {
-  const envois = [], journal = [];
-  const prevenir = preveneur({ cle: 'x', site: BANQUE, log: (t) => journal.push(t), envoyer: async ({ demande }) => { envois.push(demande); return { etat: demande ? 'envoyée' : 'rien à demander' }; } });
+  const envois = [], journal = [], fichier = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atoi-')), 'o.json');
+  const prevenir = preveneur({ cle: 'x', site: BANQUE, log: (t) => journal.push(t), fichier, envoyer: async ({ demande }) => { envois.push(demande); return { etat: demande ? 'envoyée' : 'rien à demander' }; } });
   attente.prevenir = prevenir;
   const page = { waitForTimeout: async () => {} };
   assert.equal(await validationTelephone(page, async () => true, Date.now() + 1000), true); assert.equal(envois.length, 0, 'déjà connecté : rien demandé');
@@ -72,4 +81,16 @@ test('D228 : geste déjà demandé en direct pas redemandé à l’arrêt ; atte
   await prevenir('code', { depuis }); assert.equal(envois.length, 1);
   await prevenir('refuse', { depuis }); assert.equal(envois.length, 2); assert.equal(envois[1].cause, 'mot_de_passe_refuse');
   assert.match(journal.join(), /À toi de faire : demande envoyée/);
+});
+test('D280 : sujets gardés jusqu’à la clôture ; panne = rattrapée à la connexion suivante ; demande en cours attendue avant', async () => {
+  const fichier = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atoi-')), 'o.json'), ordre = [];
+  let etat = 'pas close';
+  const o = { cle: 'x', log: () => {}, fichier, envoyer: async () => { await new Promise((r) => setTimeout(r, 20)); ordre.push('demande'); return { etat: 'envoyée' }; }, fermer: async ({ sujet }) => { ordre.push(sujet); return { etat }; } };
+  const lu = () => JSON.parse(fs.readFileSync(fichier, 'utf8'));
+  const p = preveneur({ ...o, site: BANQUE }); p('telephone', { enDirect: true, depuis }); await preveneur({ ...o, site: SITE })('captcha', { depuis });
+  ordre.length = 0; await p.clore();
+  const sujet = 'site:banque:validation_telephone:2026-12-15:direct';
+  assert.equal(ordre.at(-1), sujet); assert.deepEqual(lu().banque, [sujet], 'panne : gardé');
+  etat = 'close'; await preveneur({ ...o, site: BANQUE }).clore();
+  assert.equal(lu().banque, undefined); assert.equal(lu().site.length, 1, 'autre site pas touché');
 });
