@@ -561,4 +561,5 @@
 | `tests/chiffres-compta.test.js` | D218 : lignes du résultat = résultat du registre au centime (bloquant) ; extourne hors trésorerie mais montrée ; outil lit la copie gardée d'abord ; société ; écran |
 | `tests/tresorerie-releves.test.js` | D222 : bloquant trésorerie = relevés : factures sans débit dehors, retenue comptée, un débit par ligne, avoir, somme, boutons, extourne jamais |
 | `tests/registre-lignes.test.js` | D226 : validations de la recette ajoutée et de la ligne corrigée, ligne trouvée une seule fois |
+| `tests/soldes-releves.test.js` | D229 : bloquant soldes des relevés au centime, appartement « non arrêté » si écart |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
