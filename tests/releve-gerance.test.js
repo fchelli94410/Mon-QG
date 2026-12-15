@@ -255,12 +255,26 @@ test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, 
   assert.equal(r.lots[0].lot, 'essai/2 Appartement');
   assert.equal(r.lots[0].loyer, 42000);
   assert.equal(r.lots[0].retenues, 2520);
-  // écriture pour ordre : taxe payée par le propriétaire = −500 −100 +600 ; diagnostic de l'immeuble −120
-  assert.deepEqual(r.autres.map((a) => a.centimes), [-12000, -50000, -10000, 60000]);
+  // BLOQUANT D254 : écriture pour ordre (taxe payée par le propriétaire = −500 −100 +600, nette nulle) : ni dépense ni recette ;
+  // seul le diagnostic de l'immeuble (−120) sort du compte du gérant
+  assert.deepEqual(r.autres.map((a) => a.centimes), [-12000]);
   assert.deepEqual(r.versement, { date: null, centimes: 25000 });
   assert.deepEqual(r.versements.map((v) => v.date), ['2031-04-01', '2031-04-15']);
   assert.equal(r.soldePrecedent, 5000);
   assert.equal(r.soldeFinal, 7480);
+});
+
+test('BLOQUANT D254 : « par vos soins » non appariées au centime = jamais écartées', () => {
+  const t = releve({
+    periodeLot: 'Loyer 300,00\nProvisions Charges 20,00\nTaxe ordures ménagères 100,00\nTotal période 420,00\n',
+    dates: ['10/04/2031 Diagnostic électricité 120,00', '19/04/2031 Taxe foncière 2031 payée par vos soins 500,00',
+      '30/04/2031 Honoraires de gestion Avr 2031 (420 x 5%) 21,00', '30/04/2031 TVA sur Honoraires de gestion Avr 2031 4,20'].join('\n'),
+    totImm: ['645,20', '420,00'], soldeImm: '225,20', sp: '50,00',
+    versements: '01/04/2031 Règlement Virement (N° virement) 50,00',
+    totCompte: ['50,00', '275,20'], soldeFinal: '225,20'
+  });
+  const r = lireReleveImmeuble(t, 'avril.pdf');
+  assert.ok(r.autres.some((a) => a.centimes === -50000) || r.erreurs.length > 0, 'une seule ligne « par vos soins » reste une dépense lue (ou une erreur)');
 });
 
 test('relevé : apports du propriétaire (recettes datées), refacturation au locataire, solde précédent au débit', () => {

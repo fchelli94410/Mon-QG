@@ -18,7 +18,7 @@ const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
-export const LECTURE_VERSION = 'D253-1', CLE_CACHE = 'releves:lus'; // D252 : date des dépenses du relevé d'immeuble (après 'D250-1') ; D253 : CRG de plusieurs folios (tout relire)
+export const LECTURE_VERSION = 'D254-1', CLE_CACHE = 'releves:lus'; // D252 : date des dépenses du relevé d'immeuble (après 'D250-1') ; D253 : CRG de plusieurs folios ; D254 : « par vos soins » pour ordre (tout relire)
 
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;

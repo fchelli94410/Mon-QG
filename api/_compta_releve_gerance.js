@@ -298,6 +298,9 @@ export function lireReleveImmeuble(texte, fichier = '') {
     const tot = vosSoins.find((i) => datees[i].centimes * 2 === somme(vosSoins.map((j) => datees[j].centimes)));
     if (tot !== undefined) for (const i of vosSoins) sens[i] = i === tot ? 'R' : 'D';
   }
+  // D254 : ces lignes « par vos soins » appariées au centime (recette = Σ dépenses) sont une écriture pour ordre : taxe payée par le
+  // propriétaire lui-même, rien ne sort du compte du gérant ; elles se comptent dans les totaux mais ne vont ni en dépenses ni en recettes.
+  const pourOrdre = new Set(vosSoins.length >= 2 && vosSoins.every((i) => sens[i]) ? vosSoins : []);
   const inconnues = sens.map((s, i) => (s === null ? i : -1)).filter((i) => i >= 0);
   const depConnues = somme(datees.filter((_, i) => sens[i] === 'D').map((d) => d.centimes));
   const choix = sousEnsembles(inconnues.map((i) => datees[i].centimes), depImm - depConnues);
@@ -313,6 +316,7 @@ export function lireReleveImmeuble(texte, fichier = '') {
   const autres = [];
   let lotHonoraires = null;
   datees.forEach((d, i) => {
+    if (pourOrdre.has(i)) return; // D254 : écriture pour ordre, nette nulle
     const signe = sens[i] === 'R' ? 1 : -1;
     const base = /Honoraires de gestion.*\(\s*([\d ,.]+?)\s*x\s*[\d,.]+\s*%\s*\)/i.exec(d.libelle);
     let cible = d.lot;
