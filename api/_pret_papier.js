@@ -18,14 +18,15 @@ export const memePret = (a, b) => !!numeroPret(a) && numeroPret(a) === numeroPre
 
 /**
  * @param {string} texte texte du papier (PDF à texte)
- * @returns {null | {numero: string, modifie: string|null, echeances: {mois: string, centimes: number, interets: number|null, assurance: number|null, horsAssurance?: boolean}[], suspendus: string[]}}
+ * D235 : capital = capital restant dû après l'échéance (colonne du tableau), differe = intérêts différés ou franchise restant dus, quand le tableau les porte.
+ * @returns {null | {numero: string, modifie: string|null, echeances: {mois: string, centimes: number, interets: number|null, assurance: number|null, capital?: number, differe?: number, horsAssurance?: boolean}[], suspendus: string[]}}
  */
 export function lirePapierPret(texte) {
   const t = String(texte || '');
   const num = /N°\s*(?:DU\s+)?PR[EÊ]T\s*:\s*([A-Z0-9]+)/i.exec(t) || /(?:Num[ée]ro de dossier|Dossier)\s*:\s*([A-Z0-9]+)/i.exec(t);
   if (!num) return null;
   const lignes = t.split(/\r?\n/).map((l) => l.trim());
-  /** @type {Map<string, {mois: string, centimes: number, interets: number|null, assurance: number|null, horsAssurance?: boolean}>} */
+  /** @type {Map<string, {mois: string, centimes: number, interets: number|null, assurance: number|null, capital?: number, differe?: number, horsAssurance?: boolean}>} */
   const ech = new Map();
   const ajoute = (/** @type {any} */ e) => { if (!ech.has(e.mois)) ech.set(e.mois, e); };
   const colonnesInterets = /Int[ée]r[êe]ts de\s+l['’][ée]ch[ée]ance/i.test(t);
@@ -38,9 +39,11 @@ export function lirePapierPret(texte) {
       const v = (m[5].match(new RegExp(MONTANT, 'g')) || []).map(centimes);
       const mois = `${m[4]}-${m[3]}`;
       // tableau « AMORT. INTERETS ASSURANCE FRAIS MONTANT » : amortissement, intérêts, assurance, frais, montant de l'échéance
-      if (colonnesMontant && !colonnesInterets) ajoute({ mois, centimes: v[4], interets: v[1], assurance: v[2] });
+      // D235 : puis « CAPITAL RESTANT DU », « TOTAL DES INTERETS » (différés), « TOTAL RESTANT » (LCL)
+      if (colonnesMontant && !colonnesInterets) ajoute({ mois, centimes: v[4], interets: v[1], assurance: v[2], ...(v.length >= 8 ? { capital: v[5], differe: v[6] } : {}) });
       // tableau « Intérêts de l'échéance » : capital amorti, franchise amortie, intérêts à percevoir, intérêts de l'échéance, assurance, commission
-      else if (colonnesInterets && v.length >= 6) ajoute({ mois, centimes: v[0] + v[1] + v[3] + v[4] + v[5], interets: v[3], assurance: v[4] });
+      // D235 : puis « Restant à amortir » : capital restant dû, franchise restant due (BRED)
+      else if (colonnesInterets && v.length >= 6) ajoute({ mois, centimes: v[0] + v[1] + v[3] + v[4] + v[5], interets: v[3], assurance: v[4], ...(v.length >= 8 && /Capital\s+restant\s+d[ûu]/i.test(t) ? { capital: v[6], differe: v[7] } : {}) });
     } else if ((m = lettre.exec(l))) {
       // lettre de pause : N échéances mensuelles à partir de la date, montant « en capital et intérêts » (hors assurance)
       const n = Number(m[4]), c = centimes(m[5]), debut = `${m[3]}-${m[2]}`;
@@ -154,6 +157,6 @@ export function papiersPretValides(l) {
     fichier: String(p.fichier || '').slice(0, 400), numero: p.numero.slice(0, 40), modifie: M.test(String(p.modifie)) ? String(p.modifie) : null,
     suspendus: p.suspendus.map(String).filter((m) => M.test(m)).slice(0, 60),
     echeances: (Array.isArray(p.echeances) ? p.echeances : []).filter((e) => e && M.test(String(e.mois)) && Number.isInteger(e.centimes)).slice(0, 60)
-      .map((e) => ({ mois: String(e.mois), centimes: e.centimes, interets: Number.isInteger(e.interets) ? e.interets : null, assurance: Number.isInteger(e.assurance) ? e.assurance : null, ...(e.horsAssurance ? { horsAssurance: true } : {}) }))
+      .map((e) => ({ mois: String(e.mois), centimes: e.centimes, interets: Number.isInteger(e.interets) ? e.interets : null, assurance: Number.isInteger(e.assurance) ? e.assurance : null, ...(Number.isInteger(e.capital) ? { capital: e.capital } : {}), ...(Number.isInteger(e.differe) ? { differe: e.differe } : {}), ...(e.horsAssurance ? { horsAssurance: true } : {}) }))
   }));
 }
