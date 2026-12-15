@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, prochaineDemande, masquer, enTetePassage, heureParis, ETATS, adressePermise, domaineDe, codeParSms, CHAMP_CODE, CAPTCHA_VISIBLE, sansRequete, dossierOneDrive, ADRESSES_INTERDITES } from '../pc/sites.mjs';
 import { commandeCoffre, cible } from '../pc/coffre.mjs';
-import { essaiDuJour, unEssai, bilanSeance } from '../pc/seance.mjs';
+import { essaiDuJour, unEssai, bilanSeance, optionsPassage } from '../pc/seance.mjs';
 
 const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const TEXTE = lire('pc/sites-factures.json');
@@ -23,6 +23,13 @@ test('config des sites : valide, ids uniques, https, RED et Orange gardés', () 
     for (const k of ['documents', 'paiement', 'profil']) assert.ok(s[k] === null || /^https:\/\//.test(s[k]), `${s.id} ${k}`);
     assert.ok(s.source, `${s.id} : source (woob, invoice-collector ou relevé)`);
   }
+});
+
+test('D198 : options du passage : --frais seulement avec --passage, liste des sites, --sauf', () => {
+  assert.deepEqual(optionsPassage(['--frais=orange,cleerz', '--sauf=booking,airbnb'], true), { frais: true, fraisSeuls: ['orange', 'cleerz'], sauf: ['booking', 'airbnb'] });
+  assert.equal(optionsPassage(['--frais'], false).frais, false, 'jamais hors passage');
+  assert.deepEqual(optionsPassage(['--frais'], true), { frais: true, fraisSeuls: null, sauf: [] });
+  assert.match(lire('pc/passage-sites.bat'), /--passage --frais=[a-z,]+ --sauf=booking,airbnb/);
 });
 
 test('point 8 (D198) : tableau des sites relié au robot : chaque site du robot porte l’id de sa ligne dans Mon QG (qg), sans doublon', () => {

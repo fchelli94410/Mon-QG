@@ -3,6 +3,8 @@ rem Robot de rangement du PC (tache Windows "Ranger documents", chaque nuit a 3 
 rem 1) pieces jointes des mails d'Outlook du PC (30 derniers jours)  2) lecture, rangement et inventaire
 cd /d "%~dp0.."
 powershell -NoProfile -ExecutionPolicy Bypass -File pc\pj-outlook.ps1 -Jours 30 >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
+rem 1 bis) D196 : tour de telechargement des factures sur les sites, seul (Chrome cache, sessions gardees), une fois tous les 7 jours
+node pc\factures.mjs --si-du=7 >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
 node pc\ranger.mjs --go >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
 rem 3) une seule fois : mots de passe du tableau de Franck vers le coffre de Windows (rien affiche, rien ecrit d'autre)
 node pc\coffre.mjs --importer-auto >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
