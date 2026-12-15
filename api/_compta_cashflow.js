@@ -305,7 +305,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const rr = encaisses && encaisses.get(`${b.nom}|${ir}`);
       if (rr && rr.retenuesReleve > 0) {
         ajoute(m, 'depenses', rr.retenuesReleve); ajouteFam(m, 'Commissions', rr.retenuesReleve);
-        if (compte(m)) { relevesRetenues++; detail.push({ k: 'depenses', m, date: String(r.date || an), libelle: court(`retenues ${r.source || ''} lues sur le relevé de versement`), montant: rr.retenuesReleve, source: 'relevé de versement (pièce) + crédit lu (banque)' }); }
+        if (compte(m)) { relevesRetenues++; detail.push({ k: 'depenses', m, date: String(r.date || an), libelle: court(`retenues ${r.source || ''} lues sur le relevé de versement`), montant: rr.retenuesReleve, source: rr.mandant ? 'relevé du compte du gérant (pièce et mouvement)' : 'relevé de versement (pièce) + crédit lu (banque)' }); }
       }
       ajoute(m, 'loyers', Number(r.montant) || 0);
       if (compte(m)) detail.push({ k: 'loyers', m, date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes` });

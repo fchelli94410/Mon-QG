@@ -203,3 +203,17 @@ test('BLOQUANT D250 : compte du gérant — relevé du compte mandant lu sans er
   const ko = rapprocherLoyers({ loyers: [L(66001)], retenues: [], credits: [], retenu: RZ, an: 2031, releves: n });
   assert.notEqual(ko.get('A|m')?.comment, 'releve', 'un centime d’écart avec le registre : rien');
 });
+
+test('BLOQUANT D250 relecture : acompte de l’agence lu en banque jamais pris pour un autre loyer ; mois avec dépense payée par l’agence → rien', () => {
+  const B = [{ id: 'b1', nom: 'Bien A', nomCourt: 'A' }];
+  const R = { versements: { ag: { type: 'immeuble', payeur: 'z', immeubles: { b1: 'essais' } } } };
+  const rel = (mois, o = {}) => ({ fichier: mois, mois, immeuble: 'Essais', lots: [{ lot: '1', loyer: 66000, retenues: 3960, autres: [], totalPeriode: 66000 }], autres: [], erreurs: [], ...o });
+  const n = normaliserReleves({ biens: B, regles: R, immeubles: [rel('2031-05'), rel('2031-06', { autres: [{ libelle: 'Appel de fonds', centimes: -30000 }] })] });
+  assert.deepEqual(n.versements.map((v) => v.mois), ['2031-05'], 'juin : appel de fonds payé par l’agence → mois non prouvé');
+  assert.match(n.erreurs.join(' '), /dépense/);
+  const L = (m, montant) => ({ id: `A|${m}`, bien: 'A', date: m, source: 'Agence Z', objet: `loyer ${m}`, montant });
+  const out = rapprocherLoyers({ loyers: [L('2031-05', 66000), L('2031-06', 66000)], retenues: [], credits: [credit('2031-06-15', 660, 'VIR AGENCE Z ACOMPTE')], retenu: /agence z/i, an: 2031, releves: n });
+  assert.equal(out.get('A|2031-05').comment, 'releve');
+  assert.equal(out.get('A|2031-05').mandant, true);
+  assert.equal(out.get('A|2031-06'), undefined, 'l’acompte de 660 € viré par l’agence ne prouve pas juin (transfert interne)');
+});

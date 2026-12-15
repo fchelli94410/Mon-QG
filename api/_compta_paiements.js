@@ -151,6 +151,10 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     for (const x of V) if (x.cand.length === 1 && vise.get(x.cand[0].i) === 1) vu.set(x.v.id, x.cand[0]);
     // D250 : mouvement du compte mandant de l'agence (relevé de gérance lu sans erreur) = mouvement lu : aucun crédit bancaire pris
     for (const v of releves.versements) if (v && v.id && v.mandant) vu.set(v.id, { i: `mandant:${v.id}`, mandant: true, fichier: v.fichier });
+    // relecture D250 : un virement de l'agence au propriétaire (acompte) n'est qu'un transfert du compte mandant vers la banque :
+    // jamais un 2e encaissement ; les crédits qui nomment un payeur tenu en compte mandant ne servent à aucune autre étape
+    const mandants = [...new Set(releves.versements.filter((v) => v && v.mandant && v.payeur).map((v) => sansAccent(v.payeur)))];
+    for (const c of C) if (mandants.some((p) => c.lib.includes(p))) pris.add(c.i);
     const G = new Map();
     for (const l of releves.lignes) {
       if (!l || !l.bien || !/^\d{4}-\d\d$/.test(String(l.mois)) || typeof l.loyer !== 'number') continue;
@@ -170,7 +174,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
       const egales = ks.reduce((a, j) => a + R[j].v, 0) === g.retenues;
       const xs = [...new Set([...g.versements].map((id) => vu.get(id)))];
       xs.forEach((x) => pris.add(x.i)); // crédit pris seulement par un groupe prouvé
-      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m }));
+      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m }));
       if (egales) deduit(ks); else ks.forEach((j) => { libres.delete(j); couvertes.add(R[j].id); }); // remplacées par retenuesReleve
     }
   }

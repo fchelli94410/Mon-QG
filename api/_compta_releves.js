@@ -157,6 +157,10 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       if (ko) continue;
       const lots = (r.lots || []).filter((/** @type {any} */ l) => l.loyer > 0);
       if (!lots.length) continue;
+      // relecture D250 : dépense payée par l'agence sur le compte mandant (appel de fonds, travaux…) : pas encore reliée à une charge
+      // du registre ; la compter à moitié gonflerait la trésorerie : le mois entier ne prouve rien (dit dans erreurs)
+      const depenses = [...(r.autres || []), ...lots.flatMap((/** @type {any} */ l) => l.autres || [])].filter((/** @type {any} */ a) => a.centimes < 0);
+      if (depenses.length) { erreurs.push(`${r.fichier} : ${depenses.length} dépense(s) payée(s) par l'agence sur le compte du gérant, pas encore reliée(s) au registre : mois ${r.mois} non prouvé`); continue; }
       const id = `${ci}|${k}`;
       versements.push({ id, payeur, mandant: true, mois: r.mois, centimes: lots.reduce((a, /** @type {any} */ l) => a + l.loyer - l.retenues, 0), fichier: r.fichier });
       for (const l of lots) lignes.push({ payeur, bien: nomDe(b), mois: r.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: r.fichier });
