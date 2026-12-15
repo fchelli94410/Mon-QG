@@ -581,7 +581,7 @@
      "mots": {
       "re": "\\bfree\\b"
      },
-     "collecte": "robot:free",
+     "collecte": "toi",
      "ou": "Free (payée par FCI depuis août 2025)",
      "absent": true,
      "parAn": {

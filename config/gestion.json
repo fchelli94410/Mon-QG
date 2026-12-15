@@ -554,8 +554,8 @@
        "mots": {
         "re": "\\bfree\\b(?![ -]?mobile)"
        },
-       "collecte": "robot:free",
-       "ou": "Free (espace abonné) : factures de la box prises par le robot du PC (D198, identifiant fbx… du coffre)",
+       "collecte": "toi",
+       "ou": "Free (espace abonné)",
        "parAn": {
         "2025": {
          "absent": true
