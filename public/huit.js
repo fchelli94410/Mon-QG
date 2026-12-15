@@ -9,7 +9,8 @@
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { QUESTIONS_A_L_ECRAN } from './accueil.js?v=16'; // C130
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=7';
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=8';
+import { ordreTel, estMail, compteJour, bandeauTel } from './jours-tel.js?v=16'; // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -26,7 +27,7 @@ export function surOrdinateur(app, largeur) { return app === 'bureau' && Number(
 
 const ROND = `<svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5"/><path d="M6.8 11.4l2.9 2.9 5.6-6"/></svg>`;
 const CRAYON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-const SORTE = { relance: 'Relance', echeance: 'Échéance', rdv: 'Rendez-vous', mail: 'Mail' };
+const SORTE = { tache: 'Tâche', relance: 'Relance', echeance: 'Échéance', rdv: 'Rendez-vous', mail: 'Mail' }; // C142 : chaque carte dit sa nature (C136)
 
 /**
  * Une carte (ECR29 ; C102) : le rond à cocher et le crayon n'apparaissent qu'au passage du curseur (une carte faite garde sa coche
@@ -35,7 +36,7 @@ const SORTE = { relance: 'Relance', echeance: 'Échéance', rdv: 'Rendez-vous', 
  */
 export function carte(c, entre = false) {
   const coche = c.genre === 'rdv' ? '' : `<button class="h8-rond" data-cocher aria-label="${esc(c.faite ? `Faite : ${c.titre}. Remettre à faire` : `Cocher : ${c.titre}`)}" aria-pressed="${c.faite ? 'true' : 'false'}">${ROND}</button>`;
-  const bande = c.genre !== 'tache' ? `<span class="h8-genre"><span class="h8-sorte h8-${c.genre}" aria-hidden="true"></span>${SORTE[c.genre] || ''}</span>` : ''; // C122 (H4) : la couleur porte son mot
+  const bande = `<span class="h8-genre"><span class="h8-sorte h8-${c.genre}" aria-hidden="true"></span>${SORTE[c.genre] || ''}</span>`; // C122 (H4) : la couleur porte son mot
   const pr = c.priorite === 'haute' && !c.faite ? '<span class="h8-prio" title="Priorité haute">●</span>' : '';
   const detail = !c.detail ? '' : c.retard ? `<p class="h8-r">${esc(c.detail)}</p>` : `<p class="h8-d">${esc(c.detail)}</p>`;
   return `<li class="h8-carte${c.faite ? ' faite' : ''}${c.retard ? ' retard' : ''}" data-id="${esc(c.id)}" data-genre="${esc(c.genre)}" data-glisse="${c.glissable ? '1' : '0'}"${c.bureau ? ` data-lien="${esc(c.bureau)}"` : ''}${c.mail ? ` data-mail="${esc(c.mail)}"` : ''} tabindex="0">`
@@ -49,7 +50,11 @@ export function carte(c, entre = false) {
 export const faitSur = (f, n) => `${f} fait${f > 1 ? 's' : ''} sur ${n}`;
 
 /** Une colonne d'un jour (ECR22) : en-tête (nom, nombre fait / prévu), cartes, « + Ajouter une action » (ECR26, C104). */
+/** C142 (utilisateur, 14/12 : faire l'iPhone d'abord, puis « les mêmes choix » sur le PC) : rendez-vous en tête, puis à jour, retards
+ *  en bas (ordreTel) ; mails hors des colonnes (comptés dans le bandeau) ; le compte « fait sur » recalculé sur ce qui est montré. */
 export function colonne(j) {
+  const cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date), coch = cartes.filter((c) => c.genre !== 'rdv');
+  j = { ...j, cartes, cochables: coch.length, faites: coch.filter((c) => c.faite).length };
   const titre = j.quand ? `${maj(j.quand)} <span>${esc(j.nom)}</span>` : maj(esc(j.nom));
   return `<section class="h8-col${j.quand === 'aujourd’hui' ? ' auj' : ''}" data-jour="${esc(j.date)}" aria-label="${esc(maj(j.long))}">`
     + `<header class="h8-tete"><h2>${titre}</h2><p>${j.cochables ? faitSur(j.faites, j.cochables) : ''}</p></header>`
@@ -60,7 +65,7 @@ export function colonne(j) {
 /** La planche des 8 jours et la bande « Archiver » (ECR25 : une seule zone, rien n'est supprimé). */
 export function planche(d) {
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
-  return `<div class="h8-page h8-huit"><header class="h8-haut"><h1>8 jours</h1><p>${esc(maj(d.date))}</p></header>${manque}`
+  return `<div class="h8-page h8-huit"><header class="h8-haut"><h1>8 jours</h1><p>${esc(maj(d.date))}</p></header><div class="h8-bandeau" id="h8-bandeau">${bandeauTel(compteJour(d))}</div>${manque}` // C142 : bandeau « Ma journée » (C137)
     + `<div class="h8-planche" id="h8-planche">${(d.jours || []).map(colonne).join('')}</div>`
     + `<nav class="h8-reperes" aria-label="Jours"><button data-defile="-1" aria-label="Jours précédents">‹</button>${(d.jours || []).map((j, i) => `<button class="h8-point" data-point="${i}" aria-label="${esc(maj(j.long))}"><span></span></button>`).join('')}<button data-defile="1" aria-label="Jours suivants">›</button></nav>` // C122 (H5, ECR32) : où suis-je dans les 8 jours
     + `<div class="h8-archive" id="h8-archive" aria-hidden="true">Lâcher ici pour archiver (rien n’est supprimé)</div></div>`;
@@ -138,10 +143,11 @@ function fermerPlus() { const s = document.querySelector('.h8-sous'); if (s && !
 /** Appelé par charger() de jour.js : la vue « jour » devient le Résumé ou les 8 jours ; les autres vues gardent leur page. */
 export async function chargerPlanche(vue) {
   if (!actif()) return false;
-  if (vue !== 'jour' && vue !== 'resume' && vue !== 'huit') { dessinerMenu(vue === 'programme' ? 'programme' : vue); document.body.classList.remove('h8-plein'); return false; }
+  if (vue !== 'jour' && vue !== 'resume' && vue !== 'huit') { dessinerMenu(vue === 'programme' ? 'programme' : vue); document.body.classList.remove('h8-plein', 'h8-violet'); return false; }
   if (vue === 'resume' || vue === 'huit') sousVue = vue;
   document.body.classList.add('h8-plein');
   if (!donnees) $('#contenu').innerHTML = '<div class="h8-page"><p class="h8-charge">Chargement…</p></div>';
+  else dessiner(); // C143 : déjà lu = affiché tout de suite, la lecture qui suit le met à jour
   try { donnees = await o.api('&vue=huit'); } catch (e) { if (!donnees) $('#contenu').innerHTML = `<div class="h8-page"><p class="h8-manque">${esc(o.messageErreur ? o.messageErreur(e) : e.message)}</p></div>`; return true; }
   if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: donnees.aujourdhui, questions: donnees.questions };
   dessiner();
@@ -151,6 +157,7 @@ export async function chargerPlanche(vue) {
 function dessiner() {
   const p = $('#h8-planche'); const x = p ? p.scrollLeft : 0;
   $('#contenu').innerHTML = sousVue === 'resume' ? resume(donnees) : planche(donnees);
+  document.body.classList.toggle('h8-violet', sousVue !== 'resume'); // C142 : tout l'écran violet, comme le fond d'un tableau Trello
   const n = $('#h8-planche'); if (n) { n.scrollLeft = x; n.addEventListener('scroll', reperes, { passive: true }); reperes(); n.querySelectorAll('.h8-cartes').forEach((ol) => { ol.addEventListener('scroll', () => encore(ol), { passive: true }); encore(ol); }); }
   dessinerMenu(sousVue);
 }
@@ -217,7 +224,8 @@ function ouvrir(li) {
   const col = li.closest('.h8-col');
   const t = li.querySelector('.h8-t');
   const rdv = li.dataset.genre === 'rdv' ? { titre: t ? t.textContent : '', detail: (li.querySelector('.h8-d') || {}).textContent || '', lien: li.dataset.lien || null, jour: col ? col.dataset.jour : null } : null;
-  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, cocher: () => cocher(li),
+  const carte = ((donnees && donnees.jours) || []).flatMap((j) => j.cartes || []).find((c) => String(c.id) === li.dataset.id) || null; // C143 : la fiche s'ouvre tout de suite avec ce que la carte sait
+  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, carte, cocher: () => cocher(li),
     titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
     dossier: (id) => import('./dossiers.js?v=9').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
 }

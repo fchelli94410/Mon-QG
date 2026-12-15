@@ -70,15 +70,20 @@ export function fermerFiche8() {
  * @param {{ api: Function, action: Function, mail?: Function, dossier?: (id: string) => any, attente?: () => any, toast: Function, archiver: (id: string) => any,
  *   apres?: () => any, cocher?: () => any, titreChange?: (t: string) => any, rdv?: { titre: string, detail: string, lien: string | null, jour: string | null } | null }} o
  */
+/** C143 (utilisateur, 15/12 : « zéro latence… comme Trello ») : une fiche déjà lue revient tout de suite ; sinon la carte
+ *  donne titre, nature et détail à l'instant ; la lecture complète remplace ensuite (les boutons marchent dès qu'elle est là). */
+const FICHES = new Map();
 export async function ouvrirFiche8(id, o) {
   fermerFiche8();
   const el = document.createElement('div');
   el.className = 'h8-fiche'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Fiche');
-  el.innerHTML = '<div class="h8-f-boite"><p class="h8-charge">Claude prépare la fiche…</p></div>';
+  const vite = FICHES.get(id) || (o.rdv ? { titre: o.rdv.titre, detail: o.rdv.detail, genre: 'rdv', lien: o.rdv.lien, date: o.rdv.jour } : o.carte ? { ...o.carte, partiel: true } : null);
+  el.innerHTML = vite ? pageFiche8(vite) : '<div class="h8-f-boite"><p class="h8-charge">Claude prépare la fiche…</p></div>';
   document.body.appendChild(el); document.body.classList.add('h8-fiche-ouverte');
   ouverte = { el, id };
   let f;
   try { f = await o.api('&vue=fiche8&id=' + encodeURIComponent(id)); } catch (e) { f = { introuvable: true, message: e.message }; }
+  if (f && !f.introuvable && !o.rdv) FICHES.set(id, f);
   if (!ouverte || ouverte.el !== el) return;
   if (o.rdv) f = { ...(f && f.prep ? f : { titre: o.rdv.titre, detail: o.rdv.detail }), genre: 'rdv', lien: o.rdv.lien, date: o.rdv.jour, aujourdhui: f && f.aujourdhui }; // C106
   el.innerHTML = pageFiche8(f);

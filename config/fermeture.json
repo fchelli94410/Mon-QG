@@ -173,6 +173,28 @@
     "re": "\\b(avis de r[ée]ception|accus[ée] de r[ée]ception|lettre recommand[ée]e|recommand[ée]e? avec)\\b",
     "f": "i"
   },
-  "domainesParapluie": ["gouv.fr", "notaires.fr", "avocat.fr", "leboncoin.fr", "doctolib.fr"],
-  "formesSociete": ["SA", "SAS", "SNC", "SCI", "SEL", "EI", "MME", "MR", "M"]
+  "domainesParapluie": [
+    "gouv.fr",
+    "notaires.fr",
+    "avocat.fr",
+    "leboncoin.fr",
+    "doctolib.fr"
+  ],
+  "formesSociete": [
+    "SA",
+    "SAS",
+    "SNC",
+    "SCI",
+    "SEL",
+    "EI",
+    "MME",
+    "MR",
+    "M"
+  ],
+  "dossiersNonRegles": [
+    "Boîte de réception",
+    "Inbox",
+    "À traiter"
+  ],
+  "_docDossiersNonRegles": "D172 (15/12/2026, Franck : « tant que c'est dans la boîte de réception, considère que les mails là-dedans n'ont rien réglé ») : un mail reçu encore dans un de ces dossiers Outlook (dernier niveau du chemin) ne coche ni ne ferme une attente. « À traiter » = mails qui demandent encore une action (robot du tri, api/_tri.js, 03/12). Mail sorti de la boîte (« À ranger », « Archive » puis rangé par le robot de nuit) : compté. Mail sans dossier connu (ancienne mémoire) : compté comme avant."
 }

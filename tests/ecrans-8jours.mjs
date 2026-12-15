@@ -73,6 +73,7 @@ const s = http.createServer(async (req, res) => {
       const vue = u.searchParams.get('vue') || 'jour';
       const a = req.method === 'POST' ? JSON.parse(corps || '{}') : null;
       if (a) monde.journal.push(a);
+      if (!a && monde.lent) await new Promise((ok) => setTimeout(ok, monde.lent)); // C143 : réseau lent simulé
       let r;
       if (a && a.action === 'repondre') r = { ok: true, message: 'Noté (faux serveur : rien n’est passé au cœur)' }; // jamais une vraie réponse
       else r = a ? await agir(a, monde.c) : await lireVue(vue, Object.fromEntries(u.searchParams), monde.c);
@@ -192,6 +193,22 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   await pg.click('#h8-nav [data-aller="resume"]'); await pg.waitForSelector('.h8-table'); 
   verifier(await pg.locator('.h8-table tbody tr').count() === 5, `${L} ECR21 : 5 genres au Résumé`);
   await pg.screenshot({ path: path.join(DOSSIER, `resume-${vue.width}.png`) });
+  // C143 (utilisateur, 15/12 : « zéro latence… comme Trello… sinon je n'utiliserai pas l'application ») : chaque onglet et chaque fiche
+  // s'affichent en moins de 150 ms, même quand le serveur met 400 ms (ce qui est déjà connu s'affiche tout de suite, puis se met à jour)
+  {
+    const onglets = await pg.$$eval('#h8-nav [data-aller]', (l) => [...new Set(l.map((x) => x.dataset.aller))]);
+    for (const v of onglets) { await pg.evaluate((v) => document.querySelector(`#h8-nav [data-aller="${v}"]`).click(), v); await pg.waitForTimeout(700); }
+    monde.lent = 400; const temps = [];
+    for (const v of [...onglets.slice(0, -1), 'huit']) {
+      const t = await pg.evaluate((v) => new Promise((ok) => { const c = document.querySelector('#contenu'), avant = c.innerHTML, t0 = performance.now(); document.querySelector(`#h8-nav [data-aller="${v}"]`).click();
+        const fin = () => { const h = c.innerHTML; if (h !== avant && !/Chargement|aria-busy="true"/.test(h)) ok(Math.round(performance.now() - t0)); else if (performance.now() - t0 > 3000) ok(9999); else requestAnimationFrame(fin); }; fin(); }), v);
+      temps.push([v, t]); await pg.waitForTimeout(500);
+    }
+    await pg.waitForSelector('.h8-carte .h8-t');
+    const tf = await pg.evaluate(() => new Promise((ok) => { const t0 = performance.now(); document.querySelector('.h8-carte[data-genre="tache"] .h8-t').click(); const fin = () => (document.querySelector('.h8-fiche .h8-f-titre') && document.querySelector('.h8-fiche .h8-f-titre').textContent.trim() ? ok(Math.round(performance.now() - t0)) : performance.now() - t0 > 3000 ? ok(9999) : requestAnimationFrame(fin)); fin(); }));
+    temps.push(['fiche', tf]); monde.lent = 0; await pg.keyboard.press('Escape');
+    verifier(temps.every(([, t]) => t < 150), `${L} C143 : onglets et fiche en moins de 150 ms avec un serveur à 400 ms (${temps.map(([v, t]) => `${v} ${t} ms`).join(', ')})`);
+  }
   verifier(!err.length, `${L} : aucune erreur JavaScript ${err.join(' | ')}`);
   await cx.close();
 }

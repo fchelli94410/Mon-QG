@@ -14,7 +14,7 @@ import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.j
 import { ouvrirQuestion } from './question.js?v=5'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=3'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=10'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=4'; import { proposerRevue } from './idees.js?v=9';
-import { brancherPlanche, chargerPlanche } from './huit.js?v=12'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=16'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
+import { brancherPlanche, chargerPlanche } from './huit.js?v=13'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=16'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 
@@ -215,8 +215,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (vue === 'jour' || vue === 'faire') { appliquerReglages(); if (!$(`#contenu .a4${vue === 'faire' ? '.tout4' : ':not(.tout4):not(.p6)'}`)) $('#contenu').innerHTML = vue === 'faire' ? squeletteTout() : squeletteAccueil(); } // jamais un faux 0 pendant la lecture
   if (PAGES6[vue]) { appliquerReglages(); if (!$(`#contenu .a4.${PAGES6[vue].classe}`)) $('#contenu').innerHTML = PAGES6[vue].squelette(); } // lot 6
   $('#titre').textContent = PAGES6[vue] ? PAGES6[vue].titre : TITRES[vue];
-  // C90 (F2) : « À savoir » lit la même vue que la page qui l'a ouverte (même nombre que sa ligne bleue)
-  const de = vue === 'asavoir' ? etat.asavoirDe : null;
+  const de = vue === 'asavoir' ? etat.asavoirDe : null; // C90 (F2) : « À savoir » lit la même vue que la page qui l'a ouverte (même nombre que sa ligne bleue)
   const source = de ? de.source : vue === 'faire' ? 'tout' : vue === 'attends' ? 'attente' : vue === 'projets' ? 'dossiers4' : AGENDA.includes(vue) ? 'agenda' : PAGES6[vue] ? PAGES6[vue].source : DU_JOUR.includes(vue) ? 'jour' : vue;
   const extra = de ? de.extra : (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : '') + (source === 'agenda' ? paramsAgenda(vue) : '');
   etat.lu = { source, extra };
@@ -224,6 +223,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   const vieux = vue === 'jour' && !accueilAffiche() ? journeeGardeeDuJour() : null; // ouverture rapide (13/12) : la journée gardée d'aujourd'hui tout de suite, la lecture la remplace
   if (vieux) { etat.donnees = vieux.d; etat.cache = vieux.lu; montrer(vue, vieux.d); appliquerReglages(); }
   const deja = vue === 'jour' && accueilAffiche(), n = ++lectures, t0 = Date.now(); let d; // déjà à l'écran : remplacé sans rien faire sauter
+  const cle = source + extra, memo = !vieux && !deja && etat.memo ? etat.memo.get(cle) : null; if (memo) { etat.donnees = memo; montrer(vue, memo); appliquerReglages(); } // C143 : déjà lu = affiché tout de suite (Trello), la lecture le remplace
   try {
     // C90 (M-a, ECR17) : « À savoir » ouverte depuis une autre page finit aussi par la question du jour (vue légère « questions », même guichet)
     const [d0, q0] = await Promise.all([api('&vue=' + source + extra), de && de.source !== 'jour' ? api('&vue=questions').catch(() => null) : null]);
@@ -252,7 +252,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
     while (enVol > 0) await new Promise((ok) => setTimeout(ok, 200)); // un geste en route : sa note d'abord
     if (n !== lectures) return; garderJour(d, undefined, new Date(t0)); oublierGestesAvant(t0); d = avecGestes(d, gestesNotes(), t0); // jamais une ligne cochée qui revient
   }
-  afficherLu(vue, d, n, deja);
+  (etat.memo ||= new Map()).set(cle, d); afficherLu(vue, d, n, deja || !!memo);
   // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
   if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
 }

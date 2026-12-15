@@ -7,7 +7,7 @@
 // remplace « Effacer » sur le téléphone). Écritures : actions du cœur (faite, annuler, titre, description, mot, glisser, deplacer,
 // archiver, desarchiver), Notion par api/_cascade.js côté serveur.
 import { brancherEcriture, descHtml } from './huit-ecrire.js?v=1';
-import { puce } from './huit-fiche.js?v=7';
+import { puce } from './huit-fiche.js?v=8';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lignes = (t) => esc(t).replace(/\n/g, '<br>');
