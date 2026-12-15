@@ -121,12 +121,16 @@ const somme = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
 const TOLERANCE = TOLERANCE_EUROS_CENTIMES;
 
 // D311 (15/12) : marchand d'un remboursement lu dans le libellé (premier mot utile après les codes de la banque) ; null = illisible
-const CODES_BANQUE = /\bcarte\b|\bx\d{4}\b|\bremb(t|ourst?)\b|\bremboursement\b|\bprlv\b|\bprelevement\b|\beuropeen\b|\brefund\b|\bretour\b|\bvir(ement)?\b|\brecu\b|\bsepa\b|\binst\b|\bde\b|\bref\b|\bope\b|\bori\b|\bcommerce\b|\belectroniq\w*|\binc\b|\bsas?\b|\bsarl\b/g;
+const CODES_BANQUE = /\bcarte\b|\bx\d{4}\b|\bremb(t|ourst?)\b|\bremboursement\b|\bprlv\b|\bprelevement\b|\beuropeen\b|\brefund\b|\bretour\b|\bvir(ement)?\b|\brecu\b|\bsepa\b|\binst\b|\bde\b|\bref\b|\bope\b|\bori\b|\bcommerce\b|\belectroniq\w*|\binc\b|\bsas?\b|\bsarl\b|\bcb\b|\bdu\b|\bachat\b|\bavoir\b|\bmme?\b|\bmr\b|\bjan\w*|\bfev\w*|\bmars\b|\bavr\w*|\bmai\b|\bjuin\b|\bjuil\w*|\baou\w*|\bsep\w*|\boct\w*|\bnov\w*|\bdec\w*/g;
 export const marchandRemboursement = (/** @type {string} */ lib) => plat(lib).replace(/\d+/g, ' ').replace(/[^a-z ]/g, ' ').replace(CODES_BANQUE, ' ').split(/\s+/).find((w) => w.length >= 3) || null;
-/** D311 : dépense du même marchand, même compte, dans les 120 jours avant, comptée ou attendue ailleurs qu'en perso (location meublée,
- * société) : le remboursement la réduit peut-être, donc question. @param {any} l entrée @param {any[]} debits @param {string} m */
-const depenseNonPerso = (l, debits, m) => (debits || []).some((d) => d && d.compte === l.compte && d.date <= l.date && jour(l.date) - jour(d.date) <= 120
-  && plat(d.libelle).replace(/[^a-z ]/g, ' ').split(/\s+/).includes(m) && !(d.statut === 'sans facture' || (d.statut === 'décidé' && /^perso/i.test(String(d.raison || '')))));
+/** D311 : débits de ce marchand lus sur ce compte dans les 120 jours avant l'entrée. Classée seule seulement s'il y en a au moins
+ * un ET que tous sont perso (raison « personnel », perso par défaut d'un compte mixte, ou décidé perso) : sinon question. */
+const PERSO_RAISONS = () => new Set(['personnel', String(POINTAGE.sansFactureMixte || '')].filter(Boolean));
+/** @param {any} l entrée @param {any[]} debits @param {string} m */
+const debitsDuMarchand = (l, debits, m) => (debits || []).filter((d) => d && d.compte === l.compte && d.date <= l.date && jour(l.date) - jour(d.date) <= 120
+  && plat(d.libelle).replace(/[^a-z ]/g, ' ').split(/\s+/).includes(m));
+/** @param {any[]} ds */
+const toutPerso = (ds) => ds.length > 0 && ds.every((d) => (d.statut === 'sans facture' && PERSO_RAISONS().has(String(d.raison || ''))) || (d.statut === 'décidé' && /^perso/i.test(String(d.raison || ''))));
 /**
  * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], historiques?: Record<string, string|null>, decisions?: Record<string, string>, auj?: string, debits?: any[] }} o
  * entrees : crédits des relevés pointés [{ compte, date, libelle, montant, sens }] ; recettes, charges : onglets du registre (objets) ;
@@ -282,8 +286,9 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     // ou si une dépense de ce marchand sur ce compte est comptée ou attendue hors perso dans les 120 jours avant
     if (!l.enRetard && E.remboursements instanceof RegExp && E.remboursements.test(lib.split(' / ')[0])) { // code dans la 1re partie du libellé : bunq colle parfois l'opération suivante après « / »
       const m = marchandRemboursement(l.libelle);
-      if (m && !depenseNonPerso(l, debits, m)) { classer(l, { lib: `remboursement d’un achat (pas une recette) : code de remboursement de la banque dans le libellé, marchand « ${m} », aucune dépense de ce marchand comptée hors perso sur ce compte dans les 120 jours avant`, sorte: 'remboursement' }); continue; }
-      if (m) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : remboursement d'un achat de « ${m} » ; une dépense de ce marchand sur ce compte est comptée ou attendue hors perso dans les 120 jours avant : à déduire de cette dépense ? Réponse : decider_lmnp.` }; continue; }
+      const ds = m ? debitsDuMarchand(l, debits, m) : [];
+      if (m && toutPerso(ds)) { classer(l, { lib: `remboursement d’un achat (pas une recette) : remboursement écrit par la banque, marchand « ${m} », ${ds.length} dépense(s) de ce marchand sur ce compte dans les 120 jours avant, toutes perso`, sorte: 'remboursement' }); continue; }
+      if (m) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : remboursement d'un achat de « ${m} » ; ${ds.length ? 'une dépense de ce marchand sur ce compte est comptée ou attendue hors perso dans les 120 jours avant : à déduire de cette dépense ?' : 'aucune dépense de ce marchand lue sur ce compte dans les 120 jours avant : de quel achat ?'} Réponse : decider_lmnp.` }; continue; }
     }
     if (l.enRetard) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${l.enRetard}`, enRetard: undefined }; continue; }
     const mixte = !regle && POINTAGE.comptesMixtes.test(l.compte) && !E.pisteMixte.test(lib);

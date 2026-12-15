@@ -212,7 +212,7 @@ export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, au
   if (ops.length && vues > 2 * ops.length && vues - ops.length >= 2) return non(`lecture partielle : ${vues} vues, ${ops.length} lues`);
   // D312 (15/12) : document de banque qui n'est pas un relevé de compte (nom reconnu par config/pointage.json › documentsNonReleves)
   // ET aucune opération lue : dit à part, jamais « non lu » ; un fichier qui montre des opérations reste jugé comme un relevé
-  if (!ops.length && nonReleve instanceof RegExp && nonReleve.test(plat(rel.nom))) return { autre: { compte, nom: rel.nom, raison: 'pas un relevé de compte (document de la banque reconnu à son nom, aucune opération) : ignoré par le pointage' } };
+  if (!ops.length && nonReleve instanceof RegExp && nonReleve.test(plat(rel.nom)) && !/releve de compte|extrait de compte/.test(plat(rel.nom))) return { autre: { compte, nom: rel.nom, raison: 'pas un relevé de compte (document de la banque reconnu à son nom, aucune opération) : ignoré par le pointage' } };
   if (!ops.length && !zeroOperationAccepte(texte)) return non('aucune opération lue alors que le relevé en montre, ou sans « aucune opération » ni soldes égaux (mise en page changée ?)');
   const cumule = !!rel.bunq || exportCumule(compte); // F5 : une seule règle (api/_banque_juge.js)
   const lp = lirePeriode(rel.nom, texte, { cumule });

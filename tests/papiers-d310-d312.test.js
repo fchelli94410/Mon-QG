@@ -34,13 +34,19 @@ test('D311 : marchand d’un remboursement lu après les codes de la banque', ()
   assert.equal(marchandRemboursement('CARTE X2204 REMBT 25/01'), null, 'marchand illisible');
 });
 
-test('D311 : remboursement écrit par la banque = classé, pas une recette ; question si la dépense est comptée hors perso', () => {
+test('D311 : remboursement écrit par la banque classé seul seulement si les dépenses du marchand sont toutes perso', () => {
   const a = credit('CARTE X2204 REMBT 08/02 ADEO*LEROY MERLI', 453.71, 'Société Générale', '2026-02-09');
   const b = credit('REMBOURSEMENT PRLV EUROPEEN / DE: ALBA UP / REF OPE ORI', 22.99, 'Société Générale', '2026-07-08');
   const c = credit('IKEA VILLIERS IKEA VILLIERS, FR / 2026-11-29 TRANSPORT BUS Refund: TRANSPORT BUS', 15, 'Société Générale', '2026-11-29');
   const d = credit('CARTE X2204 REMBT 25/01', 9.96, 'Société Générale', '2026-01-27');
-  const debits = [{ compte: 'Société Générale', date: '2026-06-20', libelle: 'PRLV SEPA ALBA UP', statut: 'à justifier', sens: 'debit' }];
-  const r = jugerEntreesLMNP({ entrees: [a, b, c, d], recettes: [], decisions: {}, debits });
+  const v1 = credit('VIR RECU 1234 DE: MME DUPONT MOTIF: REMBT CHARGES APPART', 250, 'Société Générale', '2026-03-01');
+  const v2 = credit('VIR MMA IARD REMBT SINISTRE', 1800, 'Société Générale', '2026-03-02');
+  const f = credit('CARTE X2204 REMBT 05/01 IKEA', 40, 'Société Générale', '2026-01-05');
+  const g = credit('REMBOURSEMENT PRLV FRAIS TENUE DE COMPTE', 2, 'Société Générale', '2026-04-03');
+  const sg = (libelle, date, statut, raison) => ({ compte: 'Société Générale', date, libelle, statut, raison, sens: 'debit' });
+  const debits = [sg('CARTE X2204 07/02 ADEO*LEROY MERLI', '2026-02-07', 'sans facture', 'perso par défaut (compte mixte, aucune facture rangée)'),
+    sg('PRLV SEPA ALBA UP', '2026-06-20', 'à justifier'), sg('FRAIS TENUE DE COMPTE', '2026-04-01', 'sans facture', 'frais bancaires (le relevé suffit)')];
+  const r = jugerEntreesLMNP({ entrees: [a, b, c, d, v1, v2, f, g], recettes: [], decisions: {}, debits });
   const l = (x) => r.lignes.find((y) => y.cle === x.cle);
   assert.equal(l(a).statut, 'classée');
   assert.equal(l(a).sorte, 'remboursement');
@@ -48,9 +54,16 @@ test('D311 : remboursement écrit par la banque = classé, pas une recette ; que
   assert.match(l(b).question, /à déduire/);
   assert.equal(l(c).statut, 'question', 'code « Refund » d’une autre opération collée après « / » : pas pris');
   assert.equal(l(d).statut, 'question', 'marchand illisible : question');
-  // dépense du même marchand en perso (sans facture) : pas de conflit
-  const r2 = jugerEntreesLMNP({ entrees: [b], recettes: [], decisions: {}, debits: [{ ...debits[0], statut: 'sans facture' }] });
-  assert.equal(r2.lignes[0].statut, 'classée');
+  assert.notEqual(l(v1).sorte, 'remboursement', 'motif d’un virement écrit par le payeur : jamais un code de la banque');
+  assert.notEqual(l(v2).sorte, 'remboursement', 'indemnité d’assurance : jamais classée remboursement');
+  assert.equal(l(f).statut, 'question', 'aucun débit du marchand lu (achat de l’année d’avant) : question');
+  assert.match(l(f).question, /de quel achat/);
+  assert.equal(l(g).statut, 'question', 'frais bancaire = charge, pas perso : question');
+});
+
+test('D311 : mois et mots génériques ne sont jamais pris pour le marchand', () => {
+  assert.equal(marchandRemboursement('REMBOURST CB DU 12 NOV LEROY MERLIN'), 'leroy');
+  assert.equal(marchandRemboursement('REMBT ACHAT CB IKEA'), 'ikea');
 });
 
 const texteVide = 'LCL\nLettre d’information annuelle\nAssurance des emprunteurs\nMontant garanti 120 000,00\n';
@@ -63,6 +76,9 @@ test('D312 : document de banque qui n’est pas un relevé = « autre », jamais
   // un vrai relevé sans opération lue reste « non lu »
   const j3 = jugerReleve({ rel: { compte: 'LCL', nom: '2026-02-28 - LCL - Releve de compte - Perso.pdf' }, texte: texteVide, lues: [], nonReleve });
   assert.ok(j3.nonLu && !j3.autre);
+  // un nom qui dit « relevé de compte » reste un relevé
+  const j5 = jugerReleve({ rel: { compte: 'LCL', nom: '2026-03-31 - LCL - Releve de compte et avis d echeance - Perso.pdf' }, texte: texteVide, lues: [], nonReleve });
+  assert.ok(j5.nonLu);
   // sans réglage : comportement d’avant
   const j4 = jugerReleve({ rel: { compte: 'LCL', nom: "2026-01-13 - LCL - Lettre d'information annuelle - Perso.pdf" }, texte: texteVide, lues: [], });
   assert.ok(j4.nonLu);
