@@ -34,7 +34,7 @@ export function lignesResultatBien(b, acquisitions, an, sansArgent) {
 }
 
 /** Une ligne pour la réponse : euros, signe de l'effet sur le chiffre (+ entre, − sort). @param {any} x @param {number} sg */
-const ligne = (x, sg) => ({ date: String(x.date || '').slice(0, 10), libelle: x.libelle, montant: eur(sg * (Number(x.montant) || 0)), ...(x.famille ? { famille: x.famille } : {}), source: x.source, ...(x.sansArgent ? { ecriture_sans_argent: true } : {}) });
+const ligne = (x, sg) => ({ date: String(x.date || '').slice(0, 10), libelle: x.libelle, montant: eur(sg * (Number(x.montant) || 0)), ...(x.famille ? { famille: x.famille } : {}), source: x.source, ...(x.sansArgent ? { ecriture_sans_argent: true } : {}), ...(x.sansDebit ? { [x.nonPaye ? 'pas_payee' : 'aucun_debit_lu']: true } : {}) }); // D220
 const SG = /** @type {Record<string, number>} */ ({ loyers: 1, depenses: -1, pret: -1, impots: -1, charges: -1, amort: -1 });
 const controle = (/** @type {number} */ tot, /** @type {any} */ v) => (typeof v === 'number' ? { somme_des_lignes: eur(tot), egal: tot === v } : { somme_des_lignes: eur(tot), egal: null });
 
@@ -66,7 +66,7 @@ export function chiffresLMNP(p, { bien, max = 400 } = {}) {
         familles_depenses: liste(b.familles).map((f) => ({ famille: f.nom, montant: eur(f.montant) })),
         ...(avecLignes ? { lignes: Array.isArray(b.detail) ? lim(tri.map((x) => ({ composante: x.k, ...ligne(x, SG[x.k] || 1) }))) : null } : {}),
         controle: Array.isArray(b.detail) ? controle(tot, b.reste) : { egal: null, raison: 'lignes non lues dans cette copie' },
-        non_comptees_ecritures_sans_argent: Array.isArray(b.horsTresorerie) ? (avecLignes ? b.horsTresorerie.map((/** @type {any} */ x) => ligne(x, -1)) : b.horsTresorerie.length) : null,
+        non_comptees_sans_argent_ou_sans_debit: Array.isArray(b.horsTresorerie) ? (avecLignes ? b.horsTresorerie.map((/** @type {any} */ x) => ligne(x, -1)) : b.horsTresorerie.length) : null,
         ...(b.note ? { note: b.note } : {}), ...(liste(b.alertes).length ? { il_manque: liste(b.alertes).map((a) => a.texte) } : {})
       },
       resultat_comptable: {

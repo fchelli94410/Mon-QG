@@ -693,7 +693,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '') || /pr[ée]vision|estimation|estim[ée]e?\b/i.test(`${c.Remarque || ''} ${c.Objet || ''}`)) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque || 'prévision'}`);
     const cat = String(c['Catégorie'] || 'Divers').trim();
     const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
-    b.lignesCharges.push({ date: date || String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', ligne });
+    b.lignesCharges.push({ date: date || String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', justificatif: String(c.Justificatif || ''), ligne }); // D220 : justificatif = comment la ligne a été payée (relevé du gérant…)
     if (traitement === 'À amortir') {
       if (hors || !date) return; // 04/12 (audit 5, G3) : sans date lisible, pas d'achat de l'année (erreur déjà posée)
       // 04/12 (audit LMNP-H10) : bien à usage mixte : seule la quote-part professionnelle s'amortit
