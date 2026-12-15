@@ -138,7 +138,8 @@
   // Relecture du 09/12 (G1) : « Non, 2 papiers différents » n'envoie RIEN. Aucune valeur ne veut dire « pas un doublon » : « ignore »
   // = « pas un document à suivre », vaut pour toutes les années et apprend une règle qui écarte tous les papiers du fournisseur
   // (api/_boite_arrivee.js › regleDepuisDecision). « doublon » : ce fichier seul, cette année, rien appris (api/_lmnp.js › decisionValide).
-  const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon' };
+  // D215 : « pas un doublon » (clé dbl|<id>|<id> : cette paire seule, rien d'autre appris), papier introuvable ou qui n'existe pas (clé doc|)
+  const DECISIONS = { perso: 'perso', sansfacture: 'sans facture : pas besoin de facture (dit sur la page Compta)', doublon: 'doublon', pasdoublon: 'pasdoublon', introuvable: 'introuvable', sansobjet: 'sansobjet' };
   const PAS_DOUBLON = 'Rien n’est enregistré : garde les deux papiers.'; // C2 (lot D66) : 10 mots au plus
   racine.ComptaVues.papiersPasDoublon = PAS_DOUBLON;
   racine.ComptaVues.papiersDecisions = DECISIONS;
@@ -146,7 +147,7 @@
   const bouton = (ent, an, cle, cleDec, texte) => `<span class="pill" data-pap-dec="${cleDec}" data-pap-ent="${ent}" data-pap-an="${an}" data-pap-cle="${cle}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">${texte}</span>`;
   const deposer = (ui) => `<span class="pill" data-action="deposer" style="padding:6px 12px;font-size:12.5px;flex:none">${ui.ic('up', 13)}Déposer</span>`;
 
-  function vueManquants(L, d, ui) {
+  function vueManquants(L, d, ui, ent = {}) {
     const esc = ui.esc;
     const m = L.manquants;
     let h = '';
@@ -164,7 +165,10 @@
       // D167 (point 7) : date limite du moteur des cases (la plus proche du groupe) ; absente = rien d'inventé
       const lim = l.map((x) => String(x.limite || '')).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort()[0];
       const quand = lim ? ` · ${lim < new Date().toLocaleDateString('sv-SE') ? 'en retard depuis le' : 'à chercher avant le'} ${esc(ui.dateFr(lim))}` : '';
-      h += `<div class="mt"><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${quand}${ou}</div></div>${deposer(ui)}</div>`;
+      // D215 : un seul papier attendu avec sa clé : « Introuvable » ou « N'existe pas » se disent ici (plus besoin de Claude)
+      const an0 = Number(d.annee) || null, x1 = l.length === 1 && /^doc\|/.test(String(l[0].cle || '')) && an0 ? l[0] : null;
+      const plusB = x1 ? bouton(esc(ent.id || ''), an0, esc(x1.cle), 'introuvable', 'Introuvable') + bouton(esc(ent.id || ''), an0, esc(x1.cle), 'sansobjet', 'N’existe pas') : '';
+      h += `<div class="mt"${x1 ? ' style="flex-wrap:wrap"' : ''}><div><div class="t">${esc(doc)}${l.length > 1 ? ` (${l.length}${l.every((m) => /^\d{4}-\d{2}$/.test(String(m.periode || ''))) ? ' mois' : ''})` : ''}</div><div class="s">${qui}${esc(periodes(l, ui))}${quand}${ou}</div></div>${deposer(ui)}${plusB}${x1 ? '<div class="s pap-err" style="color:#B3442B;width:100%"></div>' : ''}</div>`;
     }
     if (!m.banqueConnue) h += '<div class="mt"><div class="s">Relevés de banque : état non reçu, à vérifier.</div></div>';
     // Relevés manquants, regroupés par compte.
@@ -245,7 +249,7 @@
       };
       const cle = /^fic\|/.test(String(x.cle || '')) ? String(x.cle) : '';
       const actions = cle && an
-        ? `${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span>`
+        ? `${bouton(esc(ent.id || ''), an, esc(cle), 'doublon', 'Oui, c’est le même')}${x.doublon_de && x.doublon_de.id ? bouton(esc(ent.id || ''), an, esc(`dbl|${x.id}|${x.doublon_de.id}`), 'pasdoublon', 'Non, 2 papiers différents') : `<span class="pill" data-pap-non="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Non, 2 papiers différents</span>`}`
         : `<span class="s">réponse à donner dans l’ancienne page :</span><span class="pill" data-action="ancien" style="padding:4px 10px;font-size:13px">ouvrir</span>`;
       h += `<div class="mt" style="display:block"><div style="display:flex;gap:8px">${carte('Papier 1', x.fichier, x.dossier, a)}${carte('Papier 2', nomB, x.doublon_de && x.doublon_de.dossier, b)}</div><div class="pap-q"><span class="s">Est-ce le même papier ?</span>${actions}</div><div class="s pap-err" style="color:#B3442B"></div></div>`;
       paires.push(h);
@@ -542,14 +546,14 @@
         const ni = typeof t.introuvable === 'number' ? t.introuvable : 0;
         if (ni) arch.push(`Archive : ${ni} ${ni > 1 ? 'papiers introuvables, plus demandés' : 'papier introuvable, plus demandé'}`);
         if (arch.length) c += `<div style="margin-top:12px;border-top:1px solid #F0F1F4;padding-top:10px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`
-        if (ni && racine.ComptaVues.introuvablesListe) c += racine.ComptaVues.introuvablesListe(d, ui); // D212 : la liste s'ouvre d'un clic
+        if (ni && racine.ComptaVues.introuvablesListe) c += racine.ComptaVues.introuvablesListe(d, ui); // D212 (année close : sans bouton) : la liste s'ouvre d'un clic
         h += `<div class="card pad pap-clos" style="margin-top:12px">${c}</div>`;
         return h + plusDeDetails(ent, d, ui, L0);
       }
       const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
       h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">Papiers remis au cabinet : plus rien à déposer ni à trancher ici.</div></div>`;
       if (st.length) h += ui.stat(st);
-      if (t.introuvable && racine.ComptaVues.introuvablesListe) h += racine.ComptaVues.introuvablesListe(d, ui); // D212
+      if (t.introuvable && racine.ComptaVues.introuvablesListe) h += racine.ComptaVues.introuvablesListe(d, ui); // D212 (année close : sans bouton)
       return h + plusDeDetails(ent, d, ui, L0);
     }
     // Scanner / Déposer.
@@ -600,7 +604,7 @@
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)
-    const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
+    const corps = { manquants: () => vueManquants(L, d, ui, ent) + (racine.ComptaVues.introuvablesListe ? racine.ComptaVues.introuvablesListe(d, ui, ent) : ''), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
     if (nRv) { titres.revue = 'Revue unique'; corps.revue = () => racine.ComptaVues.revue(ent, d, ui, L.depenses.liste); } // D205
     for (const k of Object.keys(corps)) {
       if (foyerP && k === 'depenses' && L.depenses.ailleurs != null) continue; // D131 (P9, P9) : la tuile dit tout ; l'explication est dans « Comment faire » de l'Agenda
@@ -624,6 +628,8 @@
       const cible = o && document.querySelector(`[data-pap-liste="${o}"]`);
       if (cible && cible.scrollIntoView) cible.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
+    // D215 : « 48 dépenses à justifier » et « 71 entrées d'argent » de l'Accueil ouvrent la revue unique (avant le changement d'onglet)
+    document.addEventListener('click', (ev) => { const t = /** @type {any} */ (ev.target), x = t && t.closest ? t.closest('[data-pap-ouvrir]') : null; if (x) racine.ComptaVues._papOuvert = x.getAttribute('data-pap-ouvrir'); }, true);
     document.addEventListener('keydown', (ev) => {
       const t = /** @type {any} */ (ev.target);
       if ((ev.key === 'Enter' || ev.key === ' ') && t && t.getAttribute && t.getAttribute('data-pap')) { ev.preventDefault(); montrerListe(t.getAttribute('data-pap')); }

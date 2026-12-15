@@ -27,6 +27,11 @@
   // D79 : ce qui manque, replié (« N points à compléter ») ; liste vide mais chiffre pas définitif = un point « à vérifier »
   const ilManque = (ui, x) => { const l = Array.isArray(x.alertes) ? x.alertes : liste(x.manques); return ui.aCompleter(l.length ? l : ['à vérifier']); };
   /** Doutes sans effet sur le chiffre (ex. identité d'un prêt dont les échéances sont lues) : repliés ; rien pour une année close. */
+  // D215 : un seul appartement ouvert à la fois (attribut name des details ; ce relais sert aux navigateurs qui ne le connaissent pas)
+  if (typeof document !== 'undefined' && !racine._cfUnSeul) {
+    racine._cfUnSeul = true;
+    document.addEventListener('toggle', (ev) => { const x = /** @type {any} */ (ev.target); if (!x || !x.matches || !x.matches('details.cf-li') || !x.open || !x.parentElement) return; x.parentElement.querySelectorAll(':scope > details.cf-li[open]').forEach((y) => { if (y !== x) y.open = false; }); }, true);
+  }
   const doutes = (ui, cf, close) => { const D = liste(cf.doutes); return D.length && !close ? `<details class="cf-av" style="margin-top:8px"><summary class="s" style="cursor:pointer">${D.length > 1 ? `${D.length} points` : '1 point'} à vérifier, sans effet sur le chiffre</summary>${ui.puces(D, 'gris')}</details>` : ''; };
 
   /** Les 4 composantes, dans l'ordre du calcul. */
@@ -75,7 +80,7 @@
       // Libellé de la part écrit dans les réglages (partLibelle : « part louée », « part du studio dans le prêt commun »…), jamais deviné (M7)
       const parts = liste(b.prets).filter((x) => x.quotePart != null).map((x) => `${ui.esc(x.partLibelle || 'part retenue')} ${String(x.quotePart).replace('.', ',')} %`);
       // Lot D66 (C2) : la raison de « incomplet » est dite une seule fois, en haut (Il manque) ; la ligne ne la répète pas
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.nom)}</span>${cell(b.reste, 'bien.reste', b.nom)}${cell(comptableDe(p, b.nom), 'comptable.bien', b.nom)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+      return `<details class="cf-li" name="cf-bien"><summary><span class="t">${ui.esc(b.nom)}</span>${cell(b.reste, 'bien.reste', b.nom)}${cell(comptableDe(p, b.nom), 'comptable.bien', b.nom)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         + ligne('Loyers', BC(ui, 'bien.loyers', { bien: b.nom }, signe(ui, b.loyers)), VERT) + ligne('Dépenses', BC(ui, 'bien.depenses', { bien: b.nom }, sortie(ui, b.depenses)))
         + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', BC(ui, 'bien.impots', { bien: b.nom }, sortie(ui, b.impots)))
         + achatsNote(ui, b.achats)
@@ -231,7 +236,7 @@
     const solde = (c) => `${c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}`; // D116 (R-3) : un solde n'est pas un gain : noir, sans « + »
     return ui.H('Comptes bancaires') + (ent ? `<div class="s" style="margin:-4px 4px 8px">${ent}</div>` : '') + /* D116 (R-5) : période sous le titre */ /* D115 (F5) : comptes en mots (config › releves.comptes[].nom), numéro en petit */ '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
       const lu = b.lu ? `Relevés lus jusqu’au ${ui.esc(ui.dateFr(b.jusquau))} (${pl(b.releves, 'relevé')})` : 'Relevés pas lus : à vérifier';
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}</span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+      return `<details class="cf-li" name="cf-bien"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}</span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         + (b.lu ? ligne('Entrées d’argent', signe(ui, b.entrees), VERT) + ligne('Sorties d’argent', sortie(ui, b.sorties))
           + (b.internes ? ligne('Virements entre comptes (non comptés)', signe(ui, b.internes)) : '') + (b.placements ? ligne('Placements (non comptés)', signe(ui, b.placements)) : '') : '')
         + `<div class="s" style="margin-top:4px">${lu}</div></div></details>`;

@@ -374,7 +374,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
       const r = /\|c\d*$/.test(String(b.cle || '')) ? await (await import('./_lmnp_entrees.js')).deciderEntreeLMNP(at, b.an, b.cle, b.decision, b.libelle, { motif: b.motif }) // D208 : entrée d'argent répondue depuis la revue unique
-        : /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision, { motif: b.motif }) : await deciderPointage(at, b.an, b.cle, b.decision, { motif: b.motif }); // 06/12 (V6) : année validée = motif écrit
+        : /^(doc|fic|dbl)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision, { motif: b.motif }) : await deciderPointage(at, b.an, b.cle, b.decision, { motif: b.motif }); // 06/12 (V6) : année validée = motif écrit
       return send(res, r.erreur ? 400 : 200, r);
     } catch (e) {
       console.warn('decision', e.message);
@@ -434,6 +434,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
   if (op === 'lmnp-marchands') return (await import('./_marchands_op.js')).opMarchands(req, res, { send, guard, isLoggedIn, jetonServeur }); // point 3 : décision par marchand, session connectée seulement
+  if (op === 'point-regle' || op === 'ouvrir-registre') return (await import('./_compta_points.js')).opPoints(op, req, res, { send, guard, jetonServeur }); // D215 : boutons des points à vérifier
   if (op === 'pieces-recherche' || op === 'pieces-ouvrir') return (await import('./_compta_pieces.js')).opPieces(op, req, res, { send, guard, jetonServeur }); // 08/12 (étude indexation, « go » de Franck) : écran /pieces, lecture seule
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {

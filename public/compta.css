@@ -244,6 +244,12 @@ a.bc-nt{text-decoration:none}
 .cf-li>summary:hover{background:#F7F8FA}.cf-li>summary .amt{text-align:right;font-size:15px;font-weight:700;white-space:nowrap;min-width:0;padding-left:0}
 .cf-chev{color:#B9BDC6;font-size:18px;transition:transform .15s;text-align:center}.cf-li[open] .cf-chev{transform:rotate(90deg)}
 .cf-li-corps{padding:0 16px 12px}
+/* D215 (Franck 15/12 : détail d'un appartement mal séparé du suivant) : appartement ouvert = carte encadrée, fond teinté, marge avant le suivant */
+.cf-li[open]{margin:8px 8px 14px;border:1px solid #C9D3E3;border-radius:12px;background:#F6F9FD;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.cf-li[open]>summary{background:#EAF1FB;border-radius:12px 12px 0 0;border-bottom:1px solid #D5DEEC}
+.cf-li[open]>summary .t{font-weight:700;color:#1A1C21}
+.cf-li[open]>.cf-li-corps{padding:12px 16px 14px}
+.cf-li[open]+.cf-li{border-top:none}
 @media (max-width:480px){.cf-lh,.cf-li>summary{padding:10px 12px;gap:6px}.cf-li>summary .amt{font-size:13.5px}}
 .sbar-lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#5F6673}.sbar-lg b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 a.pap-lien{color:#2463CF;text-decoration:underline}

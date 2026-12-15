@@ -17,3 +17,23 @@ export async function noterPointRegle(at, an, e) {
   oublierCaches(an, r.registre); // 04/12 (audit LMNP-M11) : le point noté vaut tout de suite (écran, etat_lmnp, questions)
   return { ok: true, ajoute: r.ajoute, registre: chemin };
 }
+
+// D215 (15/12/2026, règle de Franck : l'appli se règle sans passer par Claude) : plusieurs points réglés d'un coup (un bouton de
+// l'écran = un point par mois), une seule lecture et une seule écriture du registre ; même règle : ajout seulement.
+/** @param {any} at @param {number} an @param {any[]} entrees */
+export async function noterPointsRegles(at, an, entrees) {
+  const chemin = reglesChemin(an);
+  const lu = await g(at, cheminApi(chemin) + ':/content');
+  if (lu !== null && !Array.isArray(lu)) throw new Error('« Points réglés.json » est illisible : rien n\'est enregistré.');
+  let registre = lu || []; const ajoutes = [], deja = [];
+  for (const e of entrees) {
+    const r = ajouterEntree(registre, { ...e, statut: 'regle' });
+    if (r.erreurs) return { erreur: r.erreurs.join(' ; ') };
+    if (r.doublon) deja.push(r.doublon); else { registre = r.registre; ajoutes.push(r.ajoute); }
+  }
+  if (!ajoutes.length) return { ok: true, deja };
+  const p = await fetch(`https://graph.microsoft.com/v1.0${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(registre, null, 1) });
+  if (!p.ok) throw new Error('OneDrive a refusé (' + p.status + ')');
+  oublierCaches(an, registre);
+  return { ok: true, ajoutes: ajoutes.length, deja, registre: chemin };
+}
