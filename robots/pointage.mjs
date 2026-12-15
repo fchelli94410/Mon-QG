@@ -364,6 +364,11 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     // D101 (R4) : prélèvement qui cite la référence de la facture (« Prelevement Facture R… ») d'un montant au plus égal à
     // celui de la facture (jamais un avoir) : solde de cette facture (mensualités déjà déduites), justifié par elle ; R1 : montant lu
     const f0 = FOURNISSEURS.find(([re]) => re.test(lib)); // relecture D101 (M7) : solde seulement chez un fournisseur des réglages, même tiers
+    // D319 (15/12) : la facture (ou l'avoir) porte « prélevé le jj-mm-aaaa X € » dans son nom, recopié de sa ligne « MONTANT PRÉLEVÉ LE … »
+    // (reste dû des factures d'avant déduit) : ce montant au centime, prélevé 0 à 7 jours avant le débit, le justifie
+    const prel = parRef && /pr[ée]lev[ée] le (\d{2})-(\d{2})-(\d{4}) (\d{1,3}(?:[ .]\d{3})*,\d{2}) ?(?:€|EUR)/i.exec(parRef);
+    const ecartPrel = prel ? (Date.parse(`${o.date}T12:00:00Z`) - Date.parse(`${prel[3]}-${prel[2]}-${prel[1]}T12:00:00Z`)) / 864e5 : NaN;
+    if (prel && Math.round(montant(prel[4]) * 100) === Math.round(o.montant * 100) && ecartPrel >= 0 && ecartPrel <= 7) { pris.add(parRef); resultat.push({ ...o, cle, statut: 'justifié', justif: parRef, raison: `montant prélevé écrit sur la pièce ${ref[0]} (${prel[4]} € le ${prel[1]}/${prel[2]}/${prel[3]})` }); continue; }
     if (parRef) { pris.add(parRef); const mr = montantDe(parRef); const solde = mr != null && !/\bavoir\b/i.test(parRef) && Math.round(o.montant * 100) < Math.round(mr * 100) && /factur/.test(lib) && !!f0 && f0[1].test(parRef);
       if (solde) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef, raison: `prélèvement qui cite la facture ${ref[0]} (${euros(mr)} €) : solde de cette facture` }); continue; }
       resultat.push(mr != null && Math.round(mr * 100) === Math.round(o.montant * 100) ? { ...o, cle, statut: 'justifié', justif: parRef } : { ...o, cle, ...question(mr == null ? 'papier qui porte la référence de ce débit, sans montant dans son nom : montant non vérifié' : `papier qui porte la référence de ce débit mais un autre montant (${euros(mr)} €)`, parRef) }); continue; }
