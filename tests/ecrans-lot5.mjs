@@ -31,7 +31,7 @@ lecteurs.cascade = async () => ({});
 const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const maintenant = new Date().toISOString();
 const DA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const fiche = (id, titre) => ({ id, url: null, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] }, 'Archivé': { checkbox: false } } });
+const fiche = (id, titre, detail = '') => ({ id, url: null, properties: { Type: { select: { name: 'Projet' } }, 'Élément': { title: [{ plain_text: titre }] }, 'Archivé': { checkbox: false }, 'Détail': { rich_text: [{ plain_text: detail }] } } });
 const QUESTION = { id: 'q-inventee', titre: 'As-tu déjà reçu le devis inventé ?', qui: 'Société Exemple', objet: 'Devis inventé', quand: '04/12', oui: 'Je ferme l’attente.', non: 'Je prépare une relance.', choix: ['Oui', 'Non'], lien_ouvrir: 'https://exemple.test/doc', lien_genre: 'document' };
 let monde;
 const nouveauMonde = async ({ copiees = true } = {}) => {
@@ -49,7 +49,7 @@ const nouveauMonde = async ({ copiees = true } = {}) => {
   });
   if (copiees) {
     await base.etatEcrire('fiches:import', { le: maintenant, importees: 3 });
-    await base.etatEcrire('fiche:' + DA, fiche(DA, 'Dossier inventé A'));
+    await base.etatEcrire('fiche:' + DA, fiche(DA, 'Dossier inventé A', 'Où on en est : RÉGLÉ inventé\nProchaine étape : Étape inventée écrite ; autre chose\n☐ Relevé inventé | mots: releve invente | depuis 2026-11-25')); // C146
     await base.etatEcrire('fiche:b-2', fiche('b-2', 'Dossier inventé qui attend'));
     await base.etatEcrire('fiche:c-3', fiche('c-3', 'Dossier inventé vide'));
   }
@@ -134,11 +134,12 @@ try {
       ids: [...document.querySelectorAll('.dos4 .afaire-liste > .tache')].map((li) => li.dataset.id),
       att: document.querySelector('.dos4 .attente4')?.innerText.replace(/\s+/g, ' '),
       deja: /Étape inventée déjà faite/.test(document.querySelector('.dos4')?.innerText || ''),
-      ensuite: /Ensuite Étape inventée en retard/.test((document.querySelector('.dos4 .groupe')?.innerText || '').replace(/\s+/g, ' ')),
+      ensuite: /La prochaine chose à faire Étape inventée en retard/.test((document.querySelector('.dos4 .groupe')?.innerText || '').replace(/\s+/g, ' ')),
       focus: document.activeElement?.id, inert: !!document.querySelector('#contenu')?.closest('[inert]')
     }));
     verifier(f.titre === 'Dossier inventé A' && f.focus === 'dossier-titre', `D5-F1 fiche : « ${f.titre} », focus ${f.focus}`);
-    verifier(f.ids.join(',') === 't2,t1' && f.ensuite, `D5-F2 tâches retard d’abord (${f.ids.join(',')}), « Ensuite » ${f.ensuite}`);
+    verifier(f.ids.join(',') === 't2,t1' && f.ensuite, `D5-F2 tâches retard d’abord (${f.ids.join(',')}), « La prochaine chose à faire » ${f.ensuite}`);
+    verifier(await pg.evaluate(() => { const d = document.querySelector('.dos4 .d-notes'); return !!d && !d.open && !d.querySelector('.note').checkVisibility({ contentVisibilityAuto: true }); }), 'C146 : notes de Claude repliées');
     verifier(/Agence Test/.test(f.att || '') && f.deja, `D5-F3 attente « ${f.att} », déjà fait ${f.deja}`);
     verifier(f.inert, 'D5-F4 page entière : la liste derrière est inerte');
     await pg.screenshot({ path: path.join(DOSSIER, 'fiche-dossier.png') });

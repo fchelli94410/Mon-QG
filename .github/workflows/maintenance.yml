@@ -34,10 +34,13 @@ jobs:
         with:
           node-version: 22
       # 03/12 : l'ancien écran et son test au navigateur (ecrans.mjs, Playwright) sont retirés : plus d'installation de navigateur
+      # C147 (15/12) : sans les modules, 188 tests échouaient à tort chaque nuit et Claude « corrigeait » pour rien
+      - run: npm ci
       - name: Tests (fausses données)
         id: tests
         run: |
-          ( bash tests/syntaxe.sh && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs ) > rapport-tests.txt 2>&1 && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          ( bash tests/syntaxe.sh && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs ) > "$RUNNER_TEMP/rapport-tests.txt" 2>&1 && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          cp "$RUNNER_TEMP/rapport-tests.txt" rapport-tests.txt # C147 : posé à la racine après les tests (un test refuse tout fichier inconnu à la racine)
           cat rapport-tests.txt
       - name: Erreurs relevées dans l'appli
         id: erreurs
@@ -82,6 +85,9 @@ jobs:
             git commit -m "Maintenance de nuit : $(head -c 150 bilan.txt 2>/dev/null || echo corrections)"
             # 05/12 (T10, contradiction X8 levée) : la correction passe par la recette, comme toute mise en ligne ; la recette relance
             # npm test complet et ne met en ligne que si tout passe (un push fait par ce robot ne lance pas la recette seul : on la lance)
+            # C147 : l'action Claude laisse dans l'adresse du dépôt son accès temporaire, déjà fermé ici : on remet celui du robot
+            git config --local --unset-all http.https://github.com/.extraheader || true
+            git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git" && gh auth setup-git
             git push origin HEAD:recette && gh workflow run recette.yml --ref recette && echo "etat=publie" >> "$GITHUB_OUTPUT"
           else
             echo "etat=refuse" >> "$GITHUB_OUTPUT"
