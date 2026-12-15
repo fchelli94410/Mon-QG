@@ -5,7 +5,8 @@
 //   GitHub, toutes les heures) : alerte groupée du jour (à partir de 9 h) et relance unique du lendemain.
 import { CLE_A_TOI, ajouterDemande, repondre, alertesDues, compteurMois, texteDemande, texteAlerte } from './_a_toi.js';
 
-export const CLE_ALERTE = 'atoi:alerte'; // dernière alerte, lue par le téléphone (op=push&quoi=resume)
+export const CLE_ALERTE = 'atoi:alerte';
+export const CLE_DERNIER_PC_ATOI = 'atoi:pc-dernier'; // anti-rejeu des demandes du PC (à part de celui des passages) // dernière alerte, lue par le téléphone (op=push&quoi=resume)
 
 /** @param {any} req @param {any} res @param {any} [d] */
 export async function opAToi(req, res, d = {}) {
@@ -13,10 +14,21 @@ export async function opAToi(req, res, d = {}) {
   const send = d.send || /** @type {any} */ (lib).send;
   const s = d.lire ? null : await import('./_souvenirs.js');
   const lire = d.lire || /** @type {any} */ (s).etatLire, ecrire = d.ecrire || /** @type {any} */ (s).etatEcrire;
-  const { listeDe } = await import('./_etat.js');
+  const { listeDe, valeurEtat } = await import('./_etat.js');
   const maintenant = d.maintenant ? d.maintenant() : Date.now();
   const corps = req.method !== 'POST' ? {} : req.body && typeof req.body === 'object' ? req.body : await (await import('./_lib.js')).readBody(req).catch(() => ({}));
-  const robot = req.method === 'POST' && (corps.demande || corps.action === 'alertes') ? await (d.robot || (await import('./_direct.js')).vientDeGithub)(req) : false;
+  let robot = req.method === 'POST' && corps.pc == null && (corps.demande || corps.action === 'alertes') ? await (d.robot || (await import('./_direct.js')).vientDeGithub)(req) : false;
+  // D225 : demande signée par le robot du PC (api/_cle_pc.js, action « demande ») ; seuls les champs signés sont gardés
+  if (!robot && req.method === 'POST' && corps.pc != null) {
+    const { verifierPc, demandeSignee } = await import('./_cle_pc.js');
+    const quand = d.maintenant ? d.maintenant() : Date.now();
+    const s1 = verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande'] });
+    const v = s1.ok ? verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande'], dernier: Number((valeurEtat(await lire(CLE_DERNIER_PC_ATOI)) || {}).ts) }) : s1;
+    if (!v.ok) return send(res, v.raison.startsWith('action') ? 403 : 401, { erreur: v.raison });
+    await ecrire(CLE_DERNIER_PC_ATOI, { ts: v.ts }); // anti-rejeu, noté avant tout effet
+    corps.demande = { ...demandeSignee(corps.demande), source: `robot du PC${demandeSignee(corps.demande).source ? ` (${demandeSignee(corps.demande).source.slice(0, 40)})` : ''}` };
+    robot = true;
+  }
   if (corps.action === 'alertes' && !robot) return send(res, 401, { erreur: 'robot GitHub seulement' });
   if (!robot && !(d.session ? d.session(req, res) : (await import('./_lib.js')).guard(req, res))) return;
   const notifier = d.notifier || (async () => (await import('./_push.js')).notifierTelephones());
