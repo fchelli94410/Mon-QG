@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton } from './sites.mjs';
+import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
@@ -150,7 +150,6 @@ async function refuserCookies(page) {
   for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
 }
 // Page publique qui invite à se connecter (ex. Canal+ « IDENTIFIEZ-VOUS / SE CONNECTER ») et aucun lien de déconnexion : pas connecté.
-const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte) && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in/i.test(texte);
 async function estConnecte(page, url, s) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await attendre(page);
@@ -208,16 +207,17 @@ async function connecterClavier(page, s, fin, acces) {
         mode += ` ; espace suivant par « ${cv.autres} »`;
       }
     }
-    if (!champ) return { resultat: 'page', mode: `${mode} ; champ identifiant introuvable (rien saisi)` };
+    // D200 : identifiant déjà gardé par le site (LCL : pavé affiché d'emblée, « Changer d'utilisateur ») : seulement le code
+    const garde = !champ && await premierVisibleDe(page.getByRole('button', { name: '0', exact: true }));
+    if (!champ && !garde) return { resultat: 'page', mode: `${mode} ; champ identifiant introuvable (rien saisi)` };
     // jamais une zone de texte d'un espace déjà ouvert (recherche…) : seulement sur la page de connexion (motif « déconnecté » de la fiche)
     if (!s.deconnecte.test(page.url())) return { resultat: 'page', mode: `${mode} ; pas sur la page de connexion (rien saisi)` };
-    if (!acces.identifiant) return { resultat: 'absent', mode: 'identifiant absent du coffre' };
+    if (!acces.identifiant && !garde) return { resultat: 'absent', mode: 'identifiant absent du coffre' };
     if (horsDomaine(page, s)) return HORS_DOMAINE;
-    await champ.fill(acces.identifiant);
-    const identifiant = acces.identifiant;
-    const suivant = await boutonNomme(page, cv.suivant);
-    if (!suivant) return { resultat: 'page', mode: `bouton « ${cv.suivant} » introuvable (code pas tapé)` };
-    await suivant.click({ timeout: 10000 });
+    const identifiant = garde ? '' : acces.identifiant;
+    if (garde) mode += ' ; identifiant gardé par le site';
+    else { await champ.fill(acces.identifiant); const suivant = await boutonNomme(page, cv.suivant);
+      if (!suivant) return { resultat: 'page', mode: `bouton « ${cv.suivant} » introuvable (code pas tapé)` }; await suivant.click({ timeout: 10000 }); }
     await page.getByRole('button', { name: '0', exact: true }).first().waitFor({ timeout: 20000 }).catch(() => {});
     if (Date.now() > fin) return TEMPS;
     if (horsDomaine(page, s)) return HORS_DOMAINE;
@@ -230,8 +230,8 @@ async function connecterClavier(page, s, fin, acces) {
       await t.click({ timeout: 5000 });
     }
     touches = null;
-    const envoi = await boutonNomme(page, cv.bouton);
-    if (!envoi) return { resultat: 'page', mode: `bouton « ${cv.bouton} » introuvable (rien envoyé)` };
+    const envoi = s.deconnecte.test(page.url()) ? await boutonNomme(page, cv.bouton || cv.suivant) : null; // D200 : LCL = « Valider » (suivant), seulement sur la page de connexion
+    if (!envoi) return { resultat: 'page', mode: `bouton « ${cv.bouton || cv.suivant} » introuvable (rien envoyé)` };
     await envoi.click({ timeout: 10000 });
     await attendre(page);
     // nouvel appareil : seulement si la page parle de sécuriser la connexion (« Sécurisation de votre connexion », vu le 13/12)
@@ -249,7 +249,7 @@ async function connecterClavier(page, s, fin, acces) {
     const b = await bloqueApresEnvoi(page);
     if (b) return { resultat: b, mode };
     // toujours sur la page de connexion (ou pavé encore là) : code refusé ou écran inconnu, plus d'essai jusqu'au nouveau rangement
-    if (s.deconnecte.test(page.url()) || (await boutonNomme(page, cv.bouton))) return { resultat: 'refuse', mode };
+    if (s.deconnecte.test(page.url()) || (await boutonNomme(page, cv.bouton || cv.suivant))) return { resultat: 'refuse', mode };
     return { resultat: 'seul', mode, identifiant };
   } finally { acces = null; touches = null; }
 }
