@@ -4,6 +4,7 @@
 // information n'est pas envoyée (ECR39 : jamais un champ vide, jamais rien d'inventé). « Ton mot » (ECR40) est gardé tel quel
 // dans le cœur (qg_etat « mot:<id> ») : seul l'écran l'écrit, ni Claude ni un robot ne le réécrivent.
 // Lecture : GET ?op=coeur&vue=fiche8&id=… ; écriture du mot : POST { action: 'mot', id, texte }. Test : tests/fiche-claude.test.js.
+import { carteClaire } from './carteClaire.js'; // C153
 import { lienMail, heureDe, prochaineRelanceParDefaut } from './regles.js';
 import { ecartJours, ajouterJours } from './dates.js';
 import { cleDossier } from './dossiersVue.js';
@@ -94,18 +95,21 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   // N'oublie pas (ECR7) et le mot de Franck (ECR40)
   const n = t ? (noublie || {})[''] : null; // ECR7 : seulement les tâches
   rubriques.push(rub('noublie', 'N’oublie pas', n && n.texte, n && n.le ? `ta note du ${jjmm(String(n.le).slice(0, 10))}` : 'ta note'));
+  // C153 : de quoi il s'agit et ce qu'il y a à faire, lus dans la tâche (avant : le détail n'était montré nulle part)
+  const cl = t ? carteClaire(t) : null;
+  if (cl) rubriques.push(rub('sujet', 'De quoi il s’agit', cl.infos.join('\n'), 'texte de la tâche'), rub('faire', 'À faire', cl.faire, 'règle de Mon QG pour ce genre de carte'));
   const mot = (mots || {})[''];
   const lesRub = rubriques.filter(Boolean);
   const sienne = (descs || {})[''];
   const claude = descriptionClaude(lesRub, genre);
   return {
-    id: el.id, genre, titre: sansAdresse(t ? t.titre : (genre === 'echeance' ? r.objet : `Relancer${r.contact ? ' ' + String(r.contact).replace(/\s*\(.*\)\s*/, '').trim() : ''} : ${r.objet}`)),
+    id: el.id, genre, titre: sansAdresse(t ? /** @type {any} */ (cl).titre : (genre === 'echeance' ? r.objet : `Relancer${r.contact ? ' ' + String(r.contact).replace(/\s*\(.*\)\s*/, '').trim() : ''} : ${r.objet}`)),
     statut: el.statut, faite: t ? t.statut === 'faite' : r.statut !== 'ouverte', date: date || null, mail,
     due: genre === 'echeance' && !!r.prochaine && r.prochaine <= auj,
     rubriques: lesRub, mot: mot && mot.texte ? { texte: mot.texte, le: mot.le } : null,
     // ECR43, C105 : la description (celle de Franck si elle existe, sinon celle de Claude) ; le titre d'une relance ou échéance est calculé : pas modifiable
     description: sienne && String(sienne.texte || '').trim() ? { texte: sienne.texte, par: 'moi', le: sienne.le || null, claude } : { texte: claude, par: 'claude', claude },
-    titre_modifiable: genre === 'tache' && el.statut === 'ouverte', dossier_id: el.dossier_id || null,
+    titre_modifiable: genre === 'tache' && el.statut === 'ouverte' && !(cl && cl.fixe), dossier_id: el.dossier_id || null,
     mail_perdu: !mail && (el.source === 'mail' || el.source === 'tri' || genre === 'relance'), // C101 : « mail introuvable », jamais un lien mort
     activite: activiteDe(historique, el),
     aujourdhui: auj, demain: ajouterJours(auj, 1)
@@ -117,10 +121,15 @@ export function descriptionClaude(rubs, genre) {
   const de = (cle) => { const x = rubs.find((r) => r && r.cle === cle); return x ? x.texte : ''; };
   const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const p = [];
-  if (de('origine')) p.push(`${de('origine')}.`);
+  // C153 : d'abord de quoi il s'agit et quoi faire ; l'origine, le contact et la création ne sont dits que s'il n'y a rien d'autre
+  const dit = !!de('sujet');
+  if (dit) p.push(...de('sujet').split('\n'));
+  if (de('faire')) p.push(`À faire : ${de('faire')}`);
+  if (genre === 'tache' && !dit) p.push('Pas d’explication gardée pour cette carte : écris ici ce que tu en sais.');
+  if (!dit && de('origine')) p.push(`${de('origine')}.`);
   if (de('quand')) p.push(genre === 'echeance' ? `À régler : ${de('quand')}.` : `Prévue ${de('quand').replace(/^Un jour/, '« un jour »')}.`);
-  if (de('contact')) p.push(`${genre === 'tache' ? 'Contact' : 'Tu attends'} : ${sansAdresse(de('contact')) || de('contact')}.`);
-  if (de('dates')) p.push(`${maj(de('dates'))}.`);
+  if (!dit && de('contact')) p.push(`${genre === 'tache' ? 'Contact' : 'Tu attends'} : ${sansAdresse(de('contact')) || de('contact')}.`);
+  if (!dit && de('dates')) p.push(`${maj(de('dates'))}.`);
   if (de('fait')) p.push(`Déjà fait : ${de('fait').replace(/\n/g, ' ; ')}.`);
   if (de('noublie')) p.push(`N’oublie pas : ${de('noublie')}`);
   return p.join('\n');

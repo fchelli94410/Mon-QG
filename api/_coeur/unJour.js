@@ -15,6 +15,7 @@
 // illisibles), une tâche de dossier n'est PAS déplacée (relecture du 08/12, G1).
 import { ecartJours, jourParis } from './dates.js';
 import { unJourAReproposer } from './regles.js';
+import { horsListe } from './technique.js'; // C154
 
 export const JOURS_RETARD = 7; // plus de 7 jours de retard (le 8e jour) → « Un jour »
 export const MAX_PAR_PASSAGE = 20; // pas plus que les lignes « Fait seul » visibles sur l'accueil (faitSeul.js › faitsSeulsVue : 20)
@@ -120,7 +121,7 @@ export async function annulerUnJour(base, h, { par = 'ecran', copier } = {}) {
  */
 export async function poserUnJour(c, aujourdhui = jourParis()) {
   let n = 0;
-  for (const t of unJourAReproposer(await c.base.lire('qg_taches', { statut: 'ouverte' }), aujourdhui)) {
+  for (const t of unJourAReproposer((await c.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => !horsListe(t)), aujourdhui)) {
     const { nouvelle } = await c.poserQuestion({
       cle: `unjour:${t.id}:${t.un_jour_depuis}`,
       texte: `« ${court(t.titre)} » attend dans « Un jour » depuis plus de 30 jours : on la date, on la jette ou on la garde ?`,
