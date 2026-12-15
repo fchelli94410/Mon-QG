@@ -15,8 +15,12 @@ const euros = (n) => n.toFixed(2).replace('.', ',');
 export function lireColonnes(texte, an) {
   const lignes = texte.split('\n');
   const ops = [];
-  let colDeb = -1, colCre = -1, cur = null;
+  let colDeb = -1, colCre = -1, cur = null, carte = false;
   for (const l of lignes) {
+    // D246 : carte à débit différé (Crédit Agricole « … n° 534109xxxxxxxx79 » … « Montant prélevé au 31.12 ») : détail des paiements,
+    // déjà débité en un seul « Prlv Dépenses Carte » ; gardé pour relier les factures (detailCarte), hors contrôle des soldes
+    if (/n°\s*\d{4,}x{4,}\d{2}\b/i.test(l)) carte = true;
+    if (/montant pr[ée]lev[ée] au/i.test(l)) { carte = false; cur = null; continue; }
     const h = /\b(D[ÉEé]BIT|D[ée]bit)\b.*\b(CR[ÉEé]DIT|Cr[ée]dit)\b/.exec(l);
     if (h && !/A DEBITER|perçus|Total/i.test(l)) { colDeb = l.search(/D[ÉEé]BIT|D[ée]bit/) + 5; colCre = l.search(/CR[ÉEé]DIT|Cr[ée]dit/) + 6; continue; }
     // D93 (13/12) : détail en retrait d'un paiement carte en devise (« 15/09 788,74 EUR THAILANDE », Société Générale) :
@@ -31,7 +35,7 @@ export function lireColonnes(texte, an) {
       const sens = Math.abs(fin - colDeb) <= Math.abs(fin - colCre) ? 'debit' : 'credit';
       let libelle = l.slice(m.index + m[0].lastIndexOf(m[4]), dern.index).replace(/\d{2}\.\d{2}(\.\d{2})?/g, ' ').replace(/\s{2,}/g, ' ').trim();
       const mois = Number(m[2]);
-      cur = { date: `${m[3] || (mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an)}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens };
+      cur = { date: `${m[3] || (mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an)}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens, ...(carte ? { detailCarte: true } : {}) };
       ops.push(cur);
       continue;
     }

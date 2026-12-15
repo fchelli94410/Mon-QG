@@ -145,11 +145,24 @@ function triFamilles(/** @type {Map<string, number>[]} */ tables) {
 /** D229 (G1, audit du 15/12/2026) : relevés des comptes attitrés à CE seul bien (config/pointage.json › biensCompte), avec leur
  * contrôle de soldes (robots/releves_lecture.mjs › controleSoldes). Compte partagé entre plusieurs biens : pas compté ici (pur). */
 export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAGE.biensCompte) {
-  const attitre = (compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); if (!r || !(r[1] instanceof RegExp)) return false; const bs = (tousBiens || []).filter((b) => r[1].test(sansAccents(b))); return bs.length === 1 && bs[0] === bien; };
+  // D246 : compte attitré OU partagé (Crédit Agricole Arles + Courbevoie, LCL Le Havre + Montévrain) : un relevé faux d'un compte
+  // partagé rend « non arrêtés » tous les biens qui le partagent (l'argent de chacun y passe)
+  const attitre = (compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); if (!r || !(r[1] instanceof RegExp)) return false; return (tousBiens || []).filter((b) => r[1].test(sansAccents(b))).includes(bien); };
   const dans = (x) => String(x.mois || x.au || x.du || '').startsWith(String(an)) || String(x.du || '').startsWith(String(an));
   const R = (Array.isArray(releves) ? releves : []).filter((x) => x && !x.couvre && attitre(x.compte) && dans(x)); // relevé partiel : ne couvre aucun mois (dit ailleurs)
   const ecarts = R.filter((x) => x.soldes && x.soldes.ecart !== 0).map((x) => ({ compte: x.compte, nom: x.nom, ecart: x.soldes.ecart }));
-  return { controles: R.filter((x) => x.soldes && x.soldes.ecart === 0).length, ecarts, nonLus: R.filter((x) => !x.soldes).map((x) => x.nom), comptes: [...new Set(R.map((x) => x.compte))] };
+  // D246 : suite des relevés d'un même compte : clôture de l'un = ouverture du suivant (sinon des opérations entre les deux ne sont pas lues)
+  const fin = (/** @type {any} */ x) => String(x.au || (x.mois ? `${x.mois}-31` : '') || '');
+  const trous = /** @type {{ compte: string, nom: string, ecart: number, trou?: boolean }[]} */ ([]);
+  for (const c of new Set(R.map((x) => x.compte))) {
+    const L = R.filter((x) => x.compte === c && x.soldes).sort((a, b) => fin(a).localeCompare(fin(b)));
+    for (let k = 1; k < L.length; k++) {
+      const a = L[k - 1].soldes, b = L[k].soldes;
+      if ((a.postes || 1) !== (b.postes || 1)) continue; // poste annexe présent sur un seul des deux : pas comparable
+      if (a.cloture !== b.ouverture) trous.push({ compte: c, nom: `entre « ${L[k - 1].nom} » et « ${L[k].nom} »`, ecart: b.ouverture - a.cloture, trou: true });
+    }
+  }
+  return { controles: R.filter((x) => x.soldes && x.soldes.ecart === 0).length, ecarts: [...ecarts, ...trous], nonLus: R.filter((x) => !x.soldes).map((x) => x.nom), comptes: [...new Set(R.map((x) => x.compte))] };
 }
 /**
  * D244 (pour le bilan, fil « bilan LMNP sans solde de calage ») : disponibilités au 31/12 = solde de clôture LU sur le relevé qui
@@ -412,7 +425,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const soldes = lignesBanque ? soldesDuBien(pointage && pointage.releves, b.nom, (biens || []).map((x) => x.nom), an, biensCompte) : null;
     if (soldes && soldes.ecarts.length) {
       complet = false;
-      al.push({ texte: `${b.nom} : non arrêté, soldes de la banque faux sur ${soldes.ecarts.length} relevé${soldes.ecarts.length > 1 ? 's' : ''}`, detail: soldes.ecarts.map((x) => `${x.nom} (${x.compte}) : solde d’ouverture + mouvements lus ≠ solde de clôture, écart ${(x.ecart / 100).toFixed(2).replace('.', ',')} €`).join(' ; '), auto: 'une opération est mal lue ou manque : le robot du pointage relit le relevé à son prochain passage', actions: [{ libelle: 'Déposer le relevé à nouveau', action: 'deposer' }] });
+      al.push({ texte: `${b.nom} : non arrêté, soldes de la banque faux sur ${soldes.ecarts.length} relevé${soldes.ecarts.length > 1 ? 's' : ''}`, detail: soldes.ecarts.map((/** @type {any} */ x) => x.trou ? `${x.compte} : ${x.nom}, la clôture de l’un ≠ l’ouverture du suivant (opérations entre les deux pas lues, relevé manquant), écart ${(x.ecart / 100).toFixed(2).replace('.', ',')} €` : `${x.nom} (${x.compte}) : solde d’ouverture + mouvements lus ≠ solde de clôture, écart ${(x.ecart / 100).toFixed(2).replace('.', ',')} €`).join(' ; '), auto: 'une opération est mal lue ou manque : le robot du pointage relit le relevé à son prochain passage', actions: [{ libelle: 'Déposer le relevé à nouveau', action: 'deposer' }] });
     } else if (soldes && soldes.nonLus.length && !close) dt.push({ texte: `${b.nom} : soldes non lus sur ${soldes.nonLus.length} relevé${soldes.nonLus.length > 1 ? 's' : ''}`, detail: `ligne « ancien solde / nouveau solde » introuvable : ${soldes.nonLus.slice(0, 6).join(' ; ')}${soldes.nonLus.length > 6 ? '…' : ''} ; contrôle au centime impossible pour ces relevés`, auto: 'lu au prochain passage du robot du pointage' });
     alertes.push(...al); doutes.push(...dt);
     // D224 (Franck 15/12 : « tout chiffre écrit doit avoir une preuve ») : sur quoi le chiffre est arrêté ; loyers pas encore rapprochés

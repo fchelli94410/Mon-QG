@@ -23,9 +23,10 @@ test('BLOQUANT : ouverture + crédits − débits = clôture, sinon écart au ce
 const bc = [[/^Banque A/, /appart un/i], [/^Banque C/, /appart un|appart deux/i]];
 const rel = (compte, ecart, mois = '2031-03') => ({ compte, nom: `${mois} - Releve ${compte}.pdf`, mois, soldes: ecart == null ? null : { ouverture: 0, cloture: ecart, mouvements: 0, ecart } });
 
-test('BLOQUANT : écart sur un compte attitré = appartement « non arrêté » ; compte partagé non compté ; soldes non lus dits', () => {
+test('BLOQUANT : écart sur un compte attitré ou partagé (D246) = appartement « non arrêté » ; soldes non lus dits', () => {
   const s = soldesDuBien([rel('Banque A', 0), rel('Banque A', 1234, '2031-04'), rel('Banque C', 99), rel('Banque A', null, '2031-05')], 'Appart un', ['Appart un', 'Appart deux'], 2031, bc);
-  assert.equal(s.controles, 1); assert.equal(s.ecarts.length, 1); assert.equal(s.ecarts[0].ecart, 1234); assert.equal(s.nonLus.length, 1);
+  assert.equal(s.controles, 1); assert.equal(s.ecarts.length, 2); assert.deepEqual(s.ecarts.map((x) => x.ecart).sort(), [1234, 99]); assert.equal(s.nonLus.length, 1);
+  assert.equal(soldesDuBien([rel('Banque C', 99)], 'Appart deux', ['Appart un', 'Appart deux'], 2031, bc).ecarts.length, 1, 'compte partagé : les deux biens');
   const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'Appart un', lignesRecettes: [], lignesCharges: [] }, { nom: 'Appart deux', lignesRecettes: [], lignesCharges: [] }],
     pointage: { lignes: [], releves: [rel('Banque A', 1234)] }, config: [], biensCompte: bc });
   const b = r.biens.find((x) => x.nom === 'Appart un');
@@ -70,4 +71,32 @@ test('D243 relecture : solde en texte libre = sens écrit gardé ; encadré de r
   assert.deepEqual(soldesReleve(['Ancien solde 100,00', 'Nouveau solde 120,00', h, '  Solde précédent                     100,00', '  Nouveau solde                       120,00'].join('\n')), { ouverture: 10000, cloture: 12000 });
   // même compte répété page après page (clôture = ouverture suivante) : 1re ouverture, dernière clôture
   assert.deepEqual(soldesReleve([h, '  Solde précédent                     100,00', '  Nouveau solde                       120,00', h, '  Solde précédent                     120,00', '  Nouveau solde                       150,00'].join('\n')), { ouverture: 10000, cloture: 15000 });
+});
+
+test('D246 BLOQUANT : relevés qui ne se suivent pas (clôture ≠ ouverture du suivant) = trou, appartement « non arrêté »', () => {
+  const R = (du, au, ouverture, cloture) => ({ compte: 'Banque A', nom: `Releve ${du} au ${au}`, du, au, soldes: { ouverture, cloture, mouvements: cloture - ouverture, ecart: 0 } });
+  const s = soldesDuBien([R('2031-07-06', '2031-10-26', 0, 193412), R('2031-10-27', '2031-12-13', 102312, 49641)], 'Appart un', ['Appart un'], 2031, bc);
+  assert.equal(s.ecarts.length, 1); assert.equal(s.ecarts[0].trou, true); assert.equal(s.ecarts[0].ecart, -91100);
+  assert.equal(soldesDuBien([R('2031-07-06', '2031-10-26', 0, 100), R('2031-10-27', '2031-12-13', 100, 50)], 'Appart un', ['Appart un'], 2031, bc).ecarts.length, 0);
+  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-12-20', biens: [{ nom: 'Appart un', lignesRecettes: [], lignesCharges: [] }], pointage: { lignes: [], releves: [R('2031-07-06', '2031-10-26', 0, 193412), R('2031-10-27', '2031-12-13', 102312, 49641)] }, config: [], biensCompte: bc });
+  assert.ok(r.alertes.some((a) => /non arrêté/.test(a.texte) && /relevé manquant/.test(a.detail) && /-911,00 €/.test(a.detail)));
+});
+
+test('D246 : carte à débit différé : détail des paiements gardé (detailCarte) mais hors contrôle des soldes', async () => {
+  const { lireColonnes } = await import('../robots/pointage.mjs');
+  const t = ['Date    Date    Libellé                                   Débit        Crédit',
+    '05.12   05.12   Prlv  Dépenses Carte X0000 Au 18/12/31         44,94',
+    '   Mr Test - Carte n° 534109xxxxxxxx79',
+    '   Date   Libellé                                                Débit        Crédit',
+    '   18.11  Magasin Paiement Cb                                    38,17',
+    '   03.12  Hebergeur                                               6,77',
+    '                                  Montant prélevé au 31.12.2031   44,94'].join('\n');
+  const ops = lireColonnes(t, { an: 2031, moisFin: 12 });
+  assert.equal(ops.filter((o) => o.detailCarte).length, 2);
+  assert.equal(controleSoldes({ ouverture: 10000, cloture: 10000 - 4494 }, ops).ecart, 0);
+});
+
+test('D246 : relevé LCL « ANCIEN SOLDE » … « SOLDE EN EUROS » lu ; « solde en euros au … » reste une ligne datée', () => {
+  const h = ' DATE      LIBELLE                      VALEUR        DEBIT          CREDIT';
+  assert.deepEqual(soldesReleve([h, ' 05.02                ANCIEN SOLDE                                     22,02', ' 07.02  PRET   07.02.31          88,33', '                     TOTAUX            88,33          258,90', ' 05.03                SOLDE EN EUROS                                  192,59'].join('\n')), { ouverture: 2202, cloture: 19259 });
 });
