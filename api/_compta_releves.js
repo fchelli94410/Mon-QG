@@ -17,6 +17,7 @@ const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
+export const LECTURE_VERSION = 'D249-1', CLE_CACHE = 'releves:lus';
 
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;
@@ -124,7 +125,10 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
 
 /**
  * Lecture OneDrive (serveur), sur le modèle de api/_lmnp_nuits.js › nuitsLMNP (mêmes dossiers, mêmes fichiers).
- * @param {any} at @param {{ an: number, biens?: any[], regles?: any, lister?: Function, telecharger?: Function, textePdf?: Function }} o
+ * Cache (relecture D248 : 1er calcul > 45 s en prod) : la lecture de chaque fichier est gardée dans qg_etat (« releves:lus »),
+ * repérée par son id, sa date de modification, sa taille et son empreinte OneDrive : un fichier inchangé n'est ni retéléchargé
+ * ni relu ; un fichier modifié est relu. LECTURE_VERSION change quand un lecteur change (tout est relu). Panne du cache = relu.
+ * @param {any} at @param {{ an: number, biens?: any[], regles?: any, lister?: Function, telecharger?: Function, textePdf?: Function, cache?: { lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any> } | null }} o
  */
 export async function relevesVersements(at, o) {
   const { LMNP: CFG } = await import('./_config.js');
@@ -141,6 +145,20 @@ export async function relevesVersements(at, o) {
   const telecharger = o.telecharger || (async (/** @type {any} */ f) => (await (await import('./_pieces.js')).telechargerParId(at, f)).contenu);
   const textePdf = o.textePdf || (async (/** @type {any} */ buf) => (await import('./_pj.js')).textePDFBrut(buf));
   const { fichiers, erreurs } = await lister();
+  const cache = o.cache !== undefined ? o.cache : await import('./_souvenirs.js').then((S) => ({ lire: S.etatLire, ecrire: S.etatEcrire }), () => null);
+  const ancien = cache ? await cache.lire(`${CLE_CACHE}:${an}`).catch(() => null) : null;
+  const garde = ancien && ancien.v === LECTURE_VERSION && ancien.f && typeof ancien.f === 'object' ? ancien.f : {};
+  /** @type {Record<string, any>} */ const neuf = {};
+  let change = false;
+  const repere = (/** @type {any} */ f) => (f.modifie || f.empreinte ? `${f.id}|${f.modifie || ''}|${f.taille || ''}|${f.empreinte || ''}` : null);
+  // lecture d'un fichier, gardée si le fichier est repérable (date ou empreinte) ; une panne de téléchargement n'est jamais gardée
+  const lu = async (/** @type {any} */ f, /** @type {(buf: any) => Promise<any>} */ lire) => {
+    const k = repere(f);
+    if (k && garde[k] !== undefined) { neuf[k] = garde[k]; return garde[k]; }
+    const r = await lire(await telecharger(f));
+    if (k) { neuf[k] = r; change = true; }
+    return r;
+  };
   /** @type {Record<string, {nom: string, res: any}[]>} */ const lus = {};
   const rapports = [], gerance = /** @type {any[]} */ ([]);
   const anDuNom = (/** @type {string} */ n) => { const m = /(20\d\d)/.exec(n); return m ? Number(m[1]) : null; };
@@ -154,15 +172,15 @@ export async function relevesVersements(at, o) {
     for (let i = 0; i < fs.length; i += 5) {
       await Promise.all(fs.slice(i, i + 5).map(async (/** @type {any} */ f) => {
         try {
-          const buf = await telecharger(f);
-          if (lire) (lus[cle] ||= []).push({ nom: f.nom, res: lire(buf.toString('utf8'), f.nom) });
-          else if (r.type === 'rapport') { const t = await textePdf(buf); rapports.push(lireRapportConciergerie(t || [], f.nom)); }
-          else if (r.type === 'gerance') { const t = await textePdf(buf); gerance.push(lireCompteRenduGerance(t || [], f.nom)); }
+          if (lire) (lus[cle] ||= []).push({ nom: f.nom, res: await lu(f, async (buf) => lire(buf.toString('utf8'), f.nom)) });
+          else if (r.type === 'rapport') rapports.push(await lu(f, async (buf) => lireRapportConciergerie((await textePdf(buf)) || [], f.nom)));
+          else if (r.type === 'gerance') gerance.push(await lu(f, async (buf) => lireCompteRenduGerance((await textePdf(buf)) || [], f.nom)));
         } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; erreurs.push(`${f.nom} : ${/** @type {Error} */ (e).message}`); }
       }));
     }
     if (lus[cle]) lus[cle].sort((a, b) => b.nom.localeCompare(a.nom));
   }
+  if (cache && (change || Object.keys(neuf).length !== Object.keys(garde).length)) await cache.ecrire(`${CLE_CACHE}:${an}`, { v: LECTURE_VERSION, f: neuf }).catch(() => null);
   const n = normaliserReleves({ lus, rapports, gerance, biens, regles });
   return { ...n, erreurs: [...erreurs, ...n.erreurs], fichiers: fichiers.length };
 }
