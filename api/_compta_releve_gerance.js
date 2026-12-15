@@ -229,9 +229,11 @@ export function lireReleveImmeuble(texte, fichier = '') {
   const iImm = lignes.findIndex((l) => /^IMMEUBLE - /i.test(l));
   const iRecap = lignes.findIndex((l) => /^RECAPITULATIF DU COMPTE/i.test(l));
   const iTotImm = lignes.findIndex((l) => new RegExp(`^${ESPACE('Total')}\\s*${ESPACE('immeuble')}`, 'i').test(l));
+  // nom de l'immeuble lu sur la ligne « IMMEUBLE - … » (sans les titres de colonnes) : sert à trouver le bien (config)
+  const immeuble = iImm >= 0 ? lignes[iImm].replace(/^IMMEUBLE - /i, '').replace(/\s*[[|]?\s*(D[ée]tail|Recettes|D[ée]penses)\b.*$/i, '').trim() : null;
   if (iImm < 0 || iTotImm < 0 || iRecap < 0) {
     erreurs.push(`${fichier} : structure du relevé illisible (IMMEUBLE, Total immeuble ou RECAPITULATIF manquant)`);
-    return { source: 'relevé de gérance', fichier, mois, lots: [], autres: [], versement: { date: null, centimes: null }, versements: [], erreurs };
+    return { source: 'relevé de gérance', fichier, mois, immeuble, lots: [], autres: [], versement: { date: null, centimes: null }, versements: [], erreurs };
   }
   const derniers = (l) => montantsVirgule(l.replace(/^\d{2}\/\d{2}\/\d{4}/, '').replace(/\(\s*[\d ,.]+\s*x\s*[\d,.]+\s*%\s*\)/, ''));
   const dernier = (l) => { const r = derniers(l); return r.length ? r[r.length - 1] : null; };
@@ -273,7 +275,7 @@ export function lireReleveImmeuble(texte, fichier = '') {
   const soldeImm = dernier(lignes[iTotImm + 1] || '');
   if (ti.length !== 2) {
     erreurs.push(`${fichier} : « Total immeuble » illisible`);
-    return { source: 'relevé de gérance', fichier, mois, lots, autres: [], versement: { date: null, centimes: null }, versements: [], erreurs };
+    return { source: 'relevé de gérance', fichier, mois, immeuble, lots, autres: [], versement: { date: null, centimes: null }, versements: [], erreurs };
   }
   const [depImm, recImm] = ti;
   if (soldeImm !== Math.abs(recImm - depImm)) erreurs.push(`${fichier} : solde immeuble ${soldeImm === null ? '?' : euros(soldeImm)} ≠ |recettes − dépenses| ${euros(Math.abs(recImm - depImm))}`);
@@ -359,6 +361,7 @@ export function lireReleveImmeuble(texte, fichier = '') {
     source: 'relevé de gérance',
     fichier,
     mois,
+    immeuble,
     lots: lots.filter((l) => l.totalPeriode || l.retenues || l.autres.length),
     autres,
     versement: { date: versements.length === 1 ? versements[0].date : null, centimes: totalVerse },

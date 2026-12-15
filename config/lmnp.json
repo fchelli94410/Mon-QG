@@ -3112,7 +3112,8 @@
    "airbnb": { "type": "logement", "sauf": "venir" },
    "booking": { "type": "etablissement" },
    "conciergerie": { "type": "rapport" },
-   "gerance": { "type": "gerance", "re": "(\\bCRGR?_|Compte-rendu de g[ée]rance).*\\.pdf$", "payeur": "baltard", "comptes": { "montevrain": ["00433"] }, "note": "compte 00433 = studio LMNP (00434 parking et 00435 F2 Pinel hors LMNP), lu sur les CRG de 2026" }
+   "gerance": { "type": "gerance", "re": "(\\bCRGR?_|Compte-rendu de g[ée]rance).*\\.pdf$", "payeur": "baltard", "comptes": { "montevrain": ["00433"] }, "note": "compte 00433 = studio LMNP (00434 parking et 00435 F2 Pinel hors LMNP), lu sur les CRG de 2026" },
+   "immeuble": { "type": "immeuble", "re": "(poulet.*relev[ée] (de )?g[ée]rance|relev[ée] (de )?g[ée]rance.*poulet).*\\.pdf$", "payeur": "poulet", "immeubles": { "lehavre": "raspail" }, "note": "D250 : relevé mensuel du compte mandant de l'agence (compte du gérant tenu comme un compte bancaire du bien) ; immeubles.<id du bien> = motif du nom de l'immeuble lu sur le relevé" }
   }
  },
  "cashflow": {

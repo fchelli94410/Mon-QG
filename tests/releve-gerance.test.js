@@ -194,6 +194,7 @@ test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, 
   const r = lireReleveImmeuble(t, 'avril.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.mois, '2031-04');
+  assert.equal(r.immeuble, '8, rue des Essais VILLE', 'nom de l’immeuble sans les titres de colonnes (D250)');
   assert.equal(r.lots.length, 1);
   assert.equal(r.lots[0].lot, 'essai/2 Appartement');
   assert.equal(r.lots[0].loyer, 42000);
