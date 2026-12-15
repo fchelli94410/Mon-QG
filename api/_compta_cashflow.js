@@ -42,6 +42,8 @@ export function pieceDe(c, pay, debits) {
   if (pay && pay.detail === 'montant nul : rien à payer') return { statut: 'non requise', source: 'montant nul' };
   if (pay && (pay.comment === 'debit' || pay.comment === 'somme')) {
     const L = (pay.debits || []).map((/** @type {any} */ d) => (debits || [])[d.i]).filter(Boolean);
+    // relecture D250 : débit lu sur le relevé du compte du gérant = le relevé est la pièce (dépense de l'agence, détail sur le relevé)
+    if (L.length && L.every((l) => /^compte du g[ée]rant\b/.test(String(l.compte || '')) && l.fichier)) return { statut: 'jointe', source: L.map((l) => `relevé du compte du gérant : ${l.fichier}`).join(' + ') };
     if (L.length && L.every((l) => l.statut === 'justifié' && l.justif)) return { statut: 'jointe', source: L.map((l) => String(l.justif)).join(' + ') };
     // relecture D245 : règle « sans facture » validée seulement ; débit rangé « hors LMNP » jamais « non requise » pour une charge LMNP
     if (L.length && L.every((l) => l.statut === 'sans facture' && !l.regleAValider && !/hors\s+lmnp/i.test(String(l.raison || '')))) return { statut: 'non requise', source: L.map((l) => String(l.raison || 'règle sans facture')).join(' ; ') };
@@ -246,8 +248,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
   const debitsLus = (lignesBanque || []).filter((l) => l && !libPrets.some((r) => r.test(String(l.libelle || ''))) && !/^perso\b/i.test(String(l.raison || '')));
+  // D250 : débits du compte du gérant à la suite des débits bancaires (mêmes index pour relierPaiements et pieceDe)
+  const debitsTous = [...debitsLus, ...(releves && Array.isArray(releves.debitsMandant) ? releves.debitsMandant : [])];
   const paiements = !close && lignesBanque ? relierPaiements({ an, retenu, estPaye: (k, b) => paye('paye_autrement', k, b), estNonPaye: (k, b) => paye('pas_paye', k, b),
-    debits: [...debitsLus, ...(releves && Array.isArray(releves.debitsMandant) ? releves.debitsMandant : [])], // D250 : débits du compte du gérant
+    debits: debitsTous,
     couverture: pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null,
     lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !estBloc(c.objet) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
   // D247 : chaque loyer relié au crédit lu qui l'a encaissé (versement d'un gérant = loyers − ses retenues)
@@ -363,7 +367,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         continue;
       }
       // D245 (G7) : payée mais sans pièce = hors trésorerie, « à prouver » (Franck 15/12 12 h 21 : pièce ET mouvement bancaire)
-      const piece = pay && pay.comment !== 'a_lire' && lignesBanque ? pieceDe(c, pay, debitsLus) : null;
+      const piece = pay && pay.comment !== 'a_lire' && lignesBanque ? pieceDe(c, pay, debitsTous) : null;
       if (piece && piece.nommee && compte(m)) piecesNommees++;
       if (piece && piece.statut === 'manquante') {
         if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, sansPiece: true }; horsTreso.push(x); sansPiece.push(x); }
