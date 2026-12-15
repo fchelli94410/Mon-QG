@@ -456,6 +456,7 @@
 | `tests/ind1-non-regression.test.js` | IND1 (09/12, C88, relecture) : avec les réglages réels, nature d’une pièce, destination « location » et sites des organismes identiques à l’ancien code (45 cas relevés sur le commit 67d0d3ff) ; ordre des organismes du réglage ; motif illisible écarté avec un avertissement sans sa valeur |
 | `tests/donnees/ind2-autre-personne.json` | Jeu de test INVENTÉ d’IND2 (C88) : profil, mails, attentes, tâches, rendez-vous et échéances d’une autre personne ; « AAAA » = année du test |
 | `tests/donnees/releves-chelsy-2025/` | Parties opérations des relevés Chelsy 01-06/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D194) |
+| `tests/donnees/releves-fci-2025/` | Parties opérations des relevés FCI 06 et 07/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D199) |
 | `tests/donnees/releves-ocr-fci-2025/` | Textes OCR (bruit gardé) de 4 relevés FCI 2025 scannés pour tests/releves-ocr.test.js (D197) |
 | `tests/donnees/releves-perso-2026/` | Extraits ANONYMISÉS de relevés BRED, N26, LCL, Trade Republic 2026 (faux numéro de compte, IBAN à zéro, « M. TITULAIRE ») pour tests/releves-lecture-d66.test.js (D66) |
 | `tests/donnees/lmnp-registre-2025.json.enc` | D120 : CHIFFRÉ (AES-256-GCM, clé = secret GitHub QG_CLE_DONNEES_TEST) ; D92 : copie telle quelle du registre LMNP 2025 de Franck (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1 ; année close), lue par tests/d72-2025-bloquant.test.js |
