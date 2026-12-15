@@ -87,7 +87,12 @@ test('tâche du mail : titre court = action + qui', async () => {
   assert.equal(titreTacheMail('Signe l’avenant prévoyance.', 'GASPARD Elisabeth', 'RE: Prévoyance'), 'Signe l’avenant prévoyance (GASPARD Elisabeth)');
   assert.equal(titreTacheMail('Réponds à Cesare pour le technicien', 'Cesare Buscaiolo', 'x'), 'Réponds à Cesare pour le technicien');
   assert.equal(titreTacheMail('', 'Banque', 'TR: Relevé'), 'Traiter le mail « Relevé » (Banque)');
-  assert.ok(titreTacheMail('x'.repeat(100), 'A', 's').length <= 68);
+  // C150 : 120 au plus, jamais coupé en plein mot, guillemet refermé, nom gardé
+  assert.equal(titreTacheMail('', 'compta@exemple.fr', 'CABINET EXEMPLE - Facture n°001 à la date du 10/12/2026 pour SOCIETE'), 'Traiter le mail « CABINET EXEMPLE - Facture n°001 à la date du 10/12/2026 pour SOCIETE » (compta@exemple.fr)');
+  const long = titreTacheMail('', 'Paul Martin', 'baisse au premier janvier et reprise des cotisations '.repeat(4));
+  assert.ok(long.length <= 120 && long.length > 100, long);
+  assert.match(long, /(baisse|au|premier|janvier|et|reprise|des|cotisations)… » \(Paul Martin\)$/);
+  assert.ok(titreTacheMail('x'.repeat(300), 'A', 's').length <= 120);
 });
 
 // 16/11 23 h (demande de Franck) : chaque ligne du journal des mails dit ce que Claude en a fait

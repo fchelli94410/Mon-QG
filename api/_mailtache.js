@@ -55,10 +55,16 @@ export async function effacerNotif(at, id) {
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const liste = () => (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
 const txtProp = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || (t.text && t.text.content) || '').join('').trim();
+const TITRE_MAX = 120;
 export function titreTacheMail(action, de, sujet) {
   const qui = String(de || '').replace(/<.*$/, '').replace(/["']/g, '').trim().split(/\s+/).slice(0, 2).join(' ');
   const quoi = String(action || '').trim() || ('Traiter le mail « ' + String(sujet || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').trim() + ' »');
-  return (quoi.replace(/[.\s]+$/, '') + (qui && !quoi.toLowerCase().includes(qui.toLowerCase().split(' ')[0]) ? ' (' + qui + ')' : '')).slice(0, 68);
+  // C150 (15/12, ECR9 : un titre ne se coupe jamais en plein mot) : limite du cœur (120, avant : 68) ; objet trop long = coupé entre deux mots, « … »
+  const suite = qui && !quoi.toLowerCase().includes(qui.toLowerCase().split(' ')[0]) ? ' (' + qui + ')' : '';
+  const net = quoi.replace(/[.\s]+$/, ''), place = TITRE_MAX - suite.length, ferme = / »$/.test(net) ? ' »' : '';
+  if (net.length <= place) return net + suite;
+  const brut = net.slice(0, place - 1 - ferme.length), mot = brut.replace(/\s+\S*$/, '');
+  return (mot.length > 40 ? mot : brut).replace(/[\s,;:(«-]+$/, '') + '…' + ferme + suite;
 }
 // 26/11 (Franck : « 5 ou 6 retours Amazon, c'est très lourd ») : les mails d'une même adresse AUTOMATIQUE
 // (retour@amazon.fr, no-reply…) ne font qu'UNE tâche : le 2e mail s'ajoute à la tâche ouverte (titre « Déposer les 3 retours
