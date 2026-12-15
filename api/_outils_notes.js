@@ -7,6 +7,7 @@ import {
 } from './_outils_aides.js';
 
 import { noterPointRegle } from './_reglees_ecrire.js';
+import { ajouterRecetteLMNP, corrigerLigneLMNP } from './_lmnp_registre_lignes.js'; // D226
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 import { nomPolice } from './_coeur/relanceBrouillon.js'; // C79 : police des brouillons lue dans les réglages (IND1)
@@ -269,6 +270,32 @@ export const OUTILS = [
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
       try { return await ajouterChargeLMNP(at, null, a); }
+      catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
+    }
+  },
+  {
+    name: 'ajouter_recette_lmnp',
+    title: 'Ajouter une recette au registre LMNP',
+    description: `Ajoute UNE recette oubliée (loyer, versement d'un gérant) à l'onglet Recettes du registre LMNP de l'année, ligne suivante. Rien n'est effacé ; refus si la même ligne (date, bien, objet) existe. remarque obligatoire : la pièce lue (relevé du gérant, virement reçu). compte : Oui (par défaut) ou Non (caution…). Seulement des faits lus dans un document.`,
+    inputSchema: { type: 'object', required: ['date', 'bien', 'source', 'objet', 'montant', 'remarque'], properties: { date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM' }, bien: { type: 'string' }, source: { type: 'string', description: 'Ex. gérant, plateforme, locataire.' }, objet: { type: 'string' }, montant: { type: 'number' }, compte: { type: 'string', description: 'Oui ou Non' }, remarque: { type: 'string' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée.' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
+      try { return await ajouterRecetteLMNP(at, null, a); }
+      catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
+    }
+  },
+  {
+    name: 'corriger_ligne_lmnp',
+    title: 'Corriger une ligne du registre LMNP',
+    description: `Corrige UNE ligne du registre LMNP (onglet Charges ou Recettes) trouvée par sa date, son bien et son objet exacts : nouveau montant (Charges : avec le déductible) et/ou nouvel_objet. L'ancienne valeur et la raison (pièce qui prouve) sont écrites dans la Remarque ; rien n'est effacé ; refus si 0 ou plusieurs lignes correspondent.`,
+    inputSchema: { type: 'object', required: ['onglet', 'date', 'bien', 'objet', 'raison'], properties: { onglet: { type: 'string', description: 'Charges ou Recettes' }, date: { type: 'string' }, bien: { type: 'string' }, objet: { type: 'string', description: 'Objet actuel, exact' }, montant: { type: 'number' }, deductible: { type: 'number' }, nouvel_objet: { type: 'string' }, raison: { type: 'string' }, motif: { type: 'string' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
+      try { return await corrigerLigneLMNP(at, null, a); }
       catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
     }
   },
