@@ -3412,7 +3412,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/LCL",
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (code SMS)"
     },
     {
