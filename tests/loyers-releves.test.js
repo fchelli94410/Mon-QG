@@ -355,3 +355,32 @@ test('BLOQUANT D256 : bloc de retenues janv.-mars ; mois sans aucun loyer de ce 
   assert.equal(avec([{ date: '2031-02-10', montant: 30000, compte: true, source: 'Virement', objet: 'séjour Dupont' }]), 1, 'relecture : loyer de février sans payeur nommé : février jamais à 0');
   assert.equal(avec([{ date: '2030-02-10', montant: 30000, compte: true, source: 'Plateformex', objet: 'séjour' }]), 0, 'loyer d’une autre année : ignoré');
 });
+
+test('BLOQUANT D257 : payeur dont les versements se lisent sur un relevé — sans ligne de relevé, le seul crédit bancaire ne prouve rien (pièce ET mouvement)', () => {
+  // relevé lu pour le bien A seulement ; le bien B reçoit aussi de Plateformex, crédit nommé au centime, mais aucune ligne de relevé
+  const lb = { id: 'B|0', bien: 'B', date: '2031-04-10', source: 'Plateformex', objet: 'reconstitué des virements', montant: 45630 };
+  const out = rapprocherLoyers({ loyers: [LOYER(), lb], credits: [credit('2031-03-06', 1000, 'VIR PLATEFORMEX'), credit('2031-04-10', 456.30, 'VIR PLATEFORMEX PAYMENTS')], retenu: RE, an: 2031, releves: SANS_RETENUE });
+  assert.equal(out.get('A|0') && out.get('A|0').comment, 'releve');
+  assert.equal(out.has('B|0'), false, 'étapes 1 à 4 interdites au payeur d’un relevé');
+  // groupe (étape 3/4) non plus
+  const lb2 = [{ ...lb, id: 'B|1', date: '2031-05', montant: 20000 }, { ...lb, id: 'B|2', date: '2031-05', montant: 10000 }];
+  const g = rapprocherLoyers({ loyers: lb2, credits: [credit('2031-05-12', 300, 'VIR PLATEFORMEX')], retenu: RE, an: 2031, releves: SANS_RETENUE });
+  assert.equal(g.size, 0);
+  // payeur sans aucun relevé lu (ou relevés absents) : étapes 1 à 4 inchangées
+  const autre = { id: 'B|3', bien: 'B', date: '2031-04-10', source: 'Conciergerie Z', objet: 'avril', montant: 45630 };
+  const o2 = rapprocherLoyers({ loyers: [autre], credits: [credit('2031-04-10', 456.30, 'VIR CONCIERGERIE Z')], retenu: RE, an: 2031, releves: SANS_RETENUE });
+  assert.equal(o2.get('B|3') && o2.get('B|3').comment, 'credit');
+  // relecture D257 : relevés absents ou en panne (releves null) mais payeur listé dans la config → toujours rien
+  const o3 = rapprocherLoyers({ loyers: [lb], credits: [credit('2031-04-10', 456.30, 'VIR PLATEFORMEX')], retenu: RE, parReleve: /plateformex/i, an: 2031 });
+  assert.equal(o3.has('B|0'), false);
+  // aucun relevé ni liste en config : étapes 1 à 4 inchangées (dépôt sans plateforme)
+  const o4 = rapprocherLoyers({ loyers: [lb], credits: [credit('2031-04-10', 456.30, 'VIR PLATEFORMEX')], retenu: RE, an: 2031 });
+  assert.equal(o4.get('B|0') && o4.get('B|0').comment, 'credit');
+  // relecture D257 : le crédit d'un payeur par relevé ne prouve pas un loyer sans payeur du même montant (compte attitré)
+  const loc = { id: 'A|9', bien: 'A', date: '2031-04-10', source: 'locataire', objet: 'avril', montant: 45630 };
+  const o5 = rapprocherLoyers({ loyers: [loc], credits: [credit('2031-04-10', 456.30, 'VIR PLATEFORMEX', 'CPT-A')], retenu: RE, parReleve: /plateformex/i, an: 2031, biensDe: (c) => (c === 'CPT-A' ? ['A'] : null) });
+  assert.equal(o5.has('A|9'), false);
+  // payeur avec lignes de relevé mais aucun versement lu : rien
+  const o6 = rapprocherLoyers({ loyers: [LOYER()], credits: [credit('2031-03-06', 1000, 'VIR PLATEFORMEX')], retenu: RE, parReleve: /plateformex/i, an: 2031, releves: { versements: [], lignes: SANS_RETENUE.lignes.map((l) => ({ ...l, versement: null })) } });
+  assert.equal(o6.size, 0);
+});
