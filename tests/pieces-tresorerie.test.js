@@ -9,7 +9,11 @@ const { cashflowLMNP, pieceDe } = await import('../api/_compta_cashflow.js');
 const C = (date, montant, fournisseur, objet, justificatif = '') => ({ date, deductible: montant, montant, ligne: 242, traitement: 'Charge', categorie: 'Gestion', fournisseur, objet, justificatif });
 const D = (date, montant, libelle, x = {}) => ({ date, montant, libelle, compte: 'CPT', ...x });
 const LUS = Array.from({ length: 11 }, (_, i) => ({ compte: 'CPT', mois: `2031-${String(i + 1).padStart(2, '0')}` }));
-const cf = (charges, lignes) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes, releves: LUS } });
+// D247 (relecture) : une retenue n'est prouvée que déduite d'un versement relié : chaque retenue des essais a son loyer brut (retenue
+// + 1 000 €) et le versement net de 1 000 € du payeur, lu sur le compte des essais
+const versementsDe = (charges, re) => { const rs = (charges || []).filter((c) => c && c.traitement === 'Charge' && c.montant > 0 && re.test(`${c.fournisseur || ''} ${c.justificatif || ''}`) && !/[a-z]+\.?-[a-z]+\.?/i.test(String(c.objet || '')));
+  return { rec: rs.map((c) => ({ date: c.date, source: c.fournisseur, objet: 'loyer', montant: c.montant + 100000, compte: true })), ent: rs.map((c) => ({ date: /^\d{4}-\d\d$/.test(String(c.date)) ? `${c.date}-20` : c.date, montant: 1000, sens: 'credit', libelle: `VIR ${c.fournisseur}`, compte: 'X' })) }; };
+const cf = (charges, lignes) => { const v = versementsDe(charges, /g[ée]rant/i); return cashflowLMNP({ biensCompte: [[/^X$/, /./]], an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }, ...v.rec], lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes, entrees: [{ date: '2031-01-10', montant: 10000, sens: 'credit', libelle: 'VIR LOCATAIRE', compte: 'X' }, ...v.ent], releves: LUS } }); };
 
 test('pieceDe : jointe / non requise / manquante, jamais supposée', () => {
   const deb = [{ statut: 'justifié', justif: 'f.pdf' }, { statut: 'sans facture', raison: 'frais de la banque' }, { statut: 'à justifier' }, { statut: 'décidé', raison: 'lmnp A' }];
