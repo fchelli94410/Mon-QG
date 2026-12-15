@@ -322,8 +322,9 @@ test('mineurs 6 et 7 : ranger un mot de passe efface la demande et l’essai du 
 });
 
 test('mineurs 8 et 9 : journal sans requête et limité à 20 éléments ; délai global par site, onglets en plus fermés', () => {
-  assert.match(FACTURES, /log\(`\[\$\{s\.id\}\] page \$\{sansRequete\(page\.url\(\)\)\}/);
-  assert.match(FACTURES, /els\.slice\(0, 20\)/);
+  const PRISE = readFileSync(new URL('../pc/telecharger.mjs', import.meta.url), 'utf8'); // D206 : sorti de factures.mjs
+  assert.match(PRISE, /page \$\{o\.cleFixe \? new URL\(liste\)\.hostname : sansRequete\(liste\)\}/);
+  assert.match(PRISE, /els\.slice\(0, 20\)/);
   assert.match(FACTURES, /const fin = Date\.now\(\) \+ TEMPS_MAX_SITE;/);
   assert.match(FACTURES, /await connecterSeul\(page, s, fin\)/);
   assert.ok((FACTURES.match(/if \(Date\.now\(\) > fin\) return TEMPS;/g) || []).length >= 3);
@@ -388,4 +389,15 @@ test('D198 : Free veut l’identifiant « fbx… » : le robot écarte une fiche
   const src = lire('pc/factures.mjs');
   assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
   assert.match(src, /mds-button/, 'Crédit Agricole : bouton <mds-button> cherché par son texte');
+});
+
+// D207 (15/12/2026) : RED a répondu « Compte bloqué » ; chaque nouvel essai prolonge le blocage
+test('D207 : RED en pause partout (robot du PC, passage en fenêtre neuve, robot GitHub)', () => {
+  const red = JSON.parse(lire('pc/sites-factures.json')).sites.find((s) => s.id === 'redsfr');
+  assert.equal(red.connexionSeule, false);
+  assert.match(red.remarque, /D207/);
+  assert.doesNotMatch(lire('pc/passage-sites.bat'), /redsfr/);
+  const robot = lire('robots/sites.mjs');
+  assert.match(robot, /redsfr: \{ login: '[^']+', enPause: /);
+  assert.ok(robot.indexOf('if (fiche.enPause)') > 0 && robot.indexOf('if (fiche.enPause)') < robot.indexOf('await comptesDuCoffre(site)'), 'pause lue avant les accès');
 });

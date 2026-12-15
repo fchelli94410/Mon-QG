@@ -4,7 +4,7 @@
 // Le regroupement ne sert qu'à l'affichage : aucune proposition n'est devinée ; la réponse vaut pour les lignes montrées du groupe.
 // Dépenses : « Perso » (et « Pas besoin de facture » pour les sociétés) envoyés par les routes existantes, ligne à ligne
 // (mêmes valeurs que les boutons de la liste « Dépenses à justifier », public/compta-papiers.js) ; « Je ne sais pas » n'envoie rien.
-// Entrées d'argent (D206) : « Perso » (location meublée) ou « Remboursement d'un achat », envoyés avec le libellé du relevé
+// Entrées d'argent (D208) : « Perso » (location meublée) ou « Remboursement d'un achat », envoyés avec le libellé du relevé
 // (le serveur le compare au relevé) ; une entrée sans libellé lu reste à dire à Claude.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
@@ -19,7 +19,7 @@
   }
   const CLE_LMNP = /^[^|\n]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/; // mêmes contrôles que public/compta-papiers.js
   const CLE_SOC = /^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/;
-  // D206 : entrées d'argent répondues à l'écran (mêmes contrôles que api/_lmnp_entrees.js CLE_ENTREE et api/_gestion.js)
+  // D208 : entrées d'argent répondues à l'écran (mêmes contrôles que api/_lmnp_entrees.js CLE_ENTREE et api/_gestion.js)
   const CLE_ENT_LMNP = /^banque\|[^|\n]{1,60}\|20\d\d-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;
   const CLE_ENT_SOC = /^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;
   const DEC_ENTREE = { eperso: 'perso (pas une recette)', erembourse: 'remboursement d’un achat (pas une recette)' };

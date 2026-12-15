@@ -446,7 +446,7 @@ export const anneesGestion = (cle, an) => (/^doc\|.*\|unique$/.test(String(cle))
  * les années touchées par toutes les clés) sans motif = tout est refusé, rien n'est écrit.
  * @param {string} societe @param {any} an @param {string[]} cles @param {string} decision
  * @param {{ motif?: string, lire?: () => Promise<any>, lireEtat?: (k: string) => Promise<any>, libelles?: Record<string, string> }} [o] */
-export async function verifierLotGestion(societe, an, cles, decision, { motif = '', lire, lireEtat, libelles = {} } = {}) { // D206 : libelles = { clé d'entrée : libellé } (revue unique)
+export async function verifierLotGestion(societe, an, cles, decision, { motif = '', lire, lireEtat, libelles = {} } = {}) { // D208 : libelles = { clé d'entrée : libellé } (revue unique)
   const { societeDe, decisionGestionValide, libelleDecision } = await import('./_gestion.js');
   const { anValide } = await import('./_lmnp_dates.js');
   const soc = societeDe(societe);
