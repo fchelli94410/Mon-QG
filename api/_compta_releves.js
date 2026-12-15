@@ -164,7 +164,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       const depenses = [...(r.autres || []), ...lots.flatMap((/** @type {any} */ l) => l.autres || [])].filter((/** @type {any} */ a) => a.centimes < 0);
       const id = `${ci}|${k}`;
       versements.push({ id, payeur, mandant: true, mois: r.mois, centimes: lots.reduce((a, /** @type {any} */ l) => a + l.loyer - l.retenues, 0), fichier: r.fichier });
-      for (const a of depenses) debitsMandant.push({ date: /^\d{4}-\d\d-\d\d$/.test(String(a.date)) ? a.date : `${r.mois}-15`, montant: -a.centimes / 100, sens: 'debit', libelle: a.libelle, compte: `compte du gérant ${payeur}`, bien: nomDe(b), versement: id, fichier: r.fichier });
+      for (const a of depenses) debitsMandant.push({ date: /^\d{4}-\d\d-\d\d$/.test(String(a.date)) ? a.date : null, /* date non lue : jamais reliée, le mois reste non prouvé */ montant: -a.centimes / 100, sens: 'debit', libelle: a.libelle, compte: `compte du gérant ${payeur}`, bien: nomDe(b), versement: id, fichier: r.fichier });
       for (const l of lots) lignes.push({ payeur, bien: nomDe(b), mois: r.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: r.fichier });
     }
   }

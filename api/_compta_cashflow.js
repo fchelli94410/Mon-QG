@@ -258,6 +258,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // prouve aucun loyer (sinon une sortie d'argent manquerait en trésorerie)
   const mandantLibres = new Set();
   if (paiements && releves && Array.isArray(releves.debitsMandant) && releves.debitsMandant.length) {
+    if (!Array.isArray(releves.erreurs)) releves.erreurs = [];
     const pris = new Set([...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : [])));
     releves.debitsMandant.forEach((d, j) => { if (!pris.has(debitsLus.length + j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
   }
