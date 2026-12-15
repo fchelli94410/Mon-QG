@@ -137,6 +137,10 @@ test('D249 : gérance — état récapitulatif = versement si le compte du bien 
   assert.deepEqual([v.du, v.au, v.payeur], ['2031-11-16', '2031-11-28', 'agencez']);
   assert.equal(n.lignes.find((l) => l.mois === '2031-11').versement, v.id);
   assert.equal(n.lignes.find((l) => l.mois === '2031-10').versement, null, 'autres mouvements (report) : ne prouve rien');
+  const deux = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', '2031-11', 70000, 10000), recap, { ...recap, faitLe: '2031-11-25', fichier: 'recap bis' }] });
+  assert.ok(deux.lignes.every((l) => l.versement === null), 'compte-rendu cité par deux récapitulatifs : rien de prouvé');
+  const seul = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', '2031-11', 70000, 10000)] });
+  assert.equal(seul.versements.length, 0, 'compte-rendu sans récapitulatif : aucun versement inventé');
   const sansCrg = normaliserReleves({ biens: B, regles: R, gerance: [recap] });
   assert.equal(sansCrg.versements.length, 0, 'compte du bien sans compte-rendu lu : récapitulatif inutilisable');
 });

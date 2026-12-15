@@ -81,8 +81,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
   }
   // D249 : comptes-rendus de gérance (un fichier par compte, état récapitulatif à part). Un versement = l'état récapitulatif (virement
   // total, tous comptes du gérant, hors LMNP compris) quand chaque compte d'un bien suivi qu'il cite a son compte-rendu lu au même
-  // montant, du même mois ou du mois d'avant (versé du jour « Fait le » − 2 à + 10) ; un compte-rendu sans état récapitulatif = son seul montant final,
-  // versé du 1er au 28 du mois suivant. Compte avec d'autres mouvements (report du mois d'avant…) : ne prouve rien (pas loyer − retenues).
+  // montant, du mois du « Fait le » (versé du « Fait le » − 2 à + 10) ; un compte-rendu sans état récapitulatif ne prouve rien (date non lue). Compte avec d'autres mouvements (report du mois d'avant…) : ne prouve rien (pas loyer − retenues).
   const cg = Object.keys(types).find((k) => types[k] && types[k].type === 'gerance') || null;
   if (cg && gerance.length) {
     const payeur = String(types[cg].payeur || cg);
@@ -96,16 +95,17 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
         if (lots.has(k) && lots.get(k).e !== e) { lots.get(k).ko = true; erreurs.push(`${r.fichier} : deux comptes-rendus ${r.mois} du compte ${l.compte} aux montants différents`); continue; }
         if (!lots.has(k)) lots.set(k, { ...l, mois: r.mois, e, fichier: r.fichier, recap: null });
       }
-      if (!(r.lots || []).length && (r.comptes || []).length && r.faitLe && r.versement && r.versement.centimes > 0) recaps.set(`${r.faitLe}|${r.versement.centimes}`, { ...r });
+      if ((r.comptes || []).length && r.faitLe && r.versement && r.versement.centimes > 0) recaps.set(`${r.faitLe}|${r.versement.centimes}`, { ...r });
     }
-    const moisAvant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };
     for (const rc of recaps.values()) {
       const m0 = rc.faitLe.slice(0, 7);
       // comptes d'un bien suivi (biens[].releves) : leur compte-rendu lu au même montant est exigé ; les autres comptes (hors LMNP)
       // sont lus sur l'état récapitulatif lui-même (Σ comptes = virement, contrôlé par le lecteur)
       const suivis = rc.comptes.filter((/** @type {any} */ c) => biens.some((x) => x.releves && Array.isArray(x.releves[cg]) && x.releves[cg].includes(c.compte)));
-      const pris = suivis.map((/** @type {any} */ c) => [m0, moisAvant(m0)].map((m) => lots.get(`${m}|${c.compte}`)).find((l) => l && !l.ko && Math.abs(l.verse) === c.centimes) || null);
+      // relecture D249 : un seul mois, celui du « Fait le » lu sur la pièce ; compte-rendu revendiqué par deux récapitulatifs = aucun
+      const pris = suivis.map((/** @type {any} */ c) => { const l = lots.get(`${m0}|${c.compte}`); return l && !l.ko && l.verse === c.centimes ? l : null; });
       if (!suivis.length || pris.some((l) => !l)) continue;
+      if (pris.some((l) => l.recap)) { pris.forEach((l) => { l.ko = true; }); erreurs.push(`${rc.fichier} : compte-rendu ${m0} cité par deux états récapitulatifs`); continue; }
       const id = `${cg}|${rc.faitLe}|${rc.versement.centimes}`;
       versements.push({ id, payeur, du: plus(rc.faitLe, -2), au: plus(rc.faitLe, 10), centimes: rc.versement.centimes, fichier: rc.fichier });
       for (const l of pris) l.recap = id;
@@ -113,8 +113,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
     for (const l of lots.values()) {
       const b = biens.find((x) => x.releves && Array.isArray(x.releves[cg]) && x.releves[cg].includes(l.compte));
       if (!b) continue;
-      let id = l.recap;
-      if (!id && !l.ko && l.verse > 0) { const m1 = moisSuivant(l.mois); id = `${cg}|${l.mois}|${l.compte}`; versements.push({ id, payeur, du: `${m1}-01`, au: `${m1}-28`, centimes: l.verse, fichier: l.fichier }); }
+      const id = l.recap; // relecture D249 : sans état récapitulatif lu, aucun versement (date du virement non lue : rien inventé)
       const sain = !l.ko && !(l.autres || []).some((/** @type {any} */ a) => a.centimes);
       lignes.push({ payeur, bien: nomDe(b), mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: sain ? id : null, fichier: l.fichier });
     }
