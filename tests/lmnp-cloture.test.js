@@ -197,3 +197,16 @@ test('relecture D235 : pièce « À venir » refusée, colonne Période lue, ext
   const autre = ecrituresCloture({ an: AN, charges: [ch({ Fournisseur: 'Cabinet', 'Montant TTC': '60' })], recettes: [], provisionsN1: prov });
   assert.equal(autre.ecritures.length, 0); assert.equal(autre.provisionsReprises.length, 0, 'pas reprise : reste au contrôle « provision redéduite »');
 });
+
+test('2e relecture D235 : « payée par » n\'est pas un PAR, une date n\'est pas une pièce, provision ambiguë gardée au contrôle', async () => {
+  const { vraiePiece } = await import('../api/_lmnp_cloture.js');
+  for (const x of ['Demandée le 03/01/2032', 'pas encore reçue 2032', 'relance 15/01', 'Attente facture 2032', '12', 'À venir', '']) assert.equal(vraiePiece(x), false, x);
+  for (const x of ['Facture 12', 'Facture syndic n° 12 du 10/12/2031', 'FA-2031-0457', 'SFR 12345678', 'facture.pdf']) assert.equal(vraiePiece(x), true, x);
+  const sfr = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Fournisseur: 'SFR', Traitement: 'À venir', Justificatif: 'Facture 12345', 'Montant TTC': '30' }), ch({ Date: '2031-11-10', Fournisseur: 'SFR', Objet: 'payée par prélèvement', 'Montant TTC': '30' })], recettes: [] });
+  assert.equal(sfr.ecritures.length, 1, '« payée par » ne fait pas croire à une écriture déjà passée');
+  const par = ecrituresCloture({ an: AN, recettes: [rc({ Date: '2031-11-02', Objet: 'Versement par Airbnb', Montant: '300' })], recettesSuivantes: [rc({ Date: '2032-01-05', Objet: 'Séjour du 20/12/2031 au 23/12/2031', Montant: '300' })] });
+  assert.equal(par.ecritures.length, 1);
+  const prov = [{ fournisseur: 'Cabinet', montant: 100, compte: '408100' }];
+  const deux = ecrituresCloture({ an: AN, charges: [ch({ Fournisseur: 'Cabinet', 'Montant TTC': '100' }), ch({ Date: '2031-07-10', Fournisseur: 'Cabinet', 'Montant TTC': '100' })], recettes: [], provisionsN1: prov });
+  assert.equal(deux.provisionsReprises.length, 0, 'ambiguë : reste au contrôle bloquant');
+});

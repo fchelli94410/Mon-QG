@@ -98,10 +98,20 @@ const memeNumero = (/** @type {any} */ a, /** @type {any} */ b) => { const n = (
 /** Période d'une ligne du registre : colonne « Période » d'abord (toutes les formes), sinon « du … au … » de l'Objet ou de la Remarque. @param {any} l */
 const periodeLigne = (l) => periodeDe(l['Période'], { colonne: true, nuits: NUITS.test(`${l.Objet || ''} ${l.Source || ''}`) }) || periodeDe(`${l.Objet || ''} ${l.Remarque || ''}`);
 // Pièce d'une charge à payer : une vraie référence (numéro ou fichier), jamais « À venir », « en attente », « manquant »…
-const PIECE_VIDE = /^\s*$|(?:^|\s)(?:[àa] venir|attendue?s?|en attente|manquante?s?|[àa] recevoir|[àa] demander|n[ée]ant|aucune?|inconnue?|pas de facture|sans facture)(?:\s|$|[.,;:!?])|^\W+$/i;
-export const vraiePiece = (/** @type {any} */ v) => { const t = String(v == null ? '' : v).trim(); return !PIECE_VIDE.test(t) && (/\d/.test(t) || /\.(pdf|jpe?g|png|xlsx?|docx?|eml|msg)\b/i.test(t)); };
+const PIECE_VIDE = /^\s*$|[àa] venir|attend|attente|manquant|[àa] recevoir|demand|relanc|pas encore|re[çc]ue?s?\b|n[ée]ant|\baucune?\b|inconnu|pas de facture|sans facture|^\W+$/i;
+// 2e relecture D235 : une date seule n'est pas une pièce ; il faut un fichier (extension) ou un numéro de facture (mot « facture », « n° »,
+// « réf », « avis »… suivi d'un numéro, ou référence d'au moins 4 signes avec un chiffre), dates et années retirées avant de chercher
+export const vraiePiece = (/** @type {any} */ v) => {
+  const t = String(v == null ? '' : v).trim();
+  if (PIECE_VIDE.test(t)) return false;
+  if (/\.(pdf|jpe?g|png|xlsx?|docx?|eml|msg)\b/i.test(t)) return true;
+  const u = t.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, ' ').replace(/\b(?:19|20)\d\d\b/g, ' ');
+  return (/factures?|fact\.|n°|\bno\b|num[ée]ro|r[ée]f|avis|ticket|quittance/i.test(u) && /\d/.test(u)) || /\b(?=[A-Z0-9-]*\d)[A-Z0-9-]{4,}\b/i.test(u);
+};
 const texteCharge = (/** @type {any} */ c) => `${c.Fournisseur || ''} ${c.Objet || ''} ${c.Remarque || ''}`;
-const DEJA_ECRITE = /extourne|charges? (?:à|a) payer|\bFNP\b|non parvenue|constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|courus|produits? (?:à|a) recevoir|\bPAR\b|\bOD\b/i;
+// 2e relecture D235 : mots en clair sans casse, sigles en MAJUSCULES seulement (« payée par prélèvement » n'est pas un PAR)
+const DEJA_MOTS = /extourne|charges? (?:à|a) payer|non parvenue|constat[ée]+s? d.avance|int[ée]r[êe]ts courus|produits? (?:à|a) recevoir|OD de cl[ôo]ture/i, DEJA_SIGLES = /\b(?:FNP|CCA|PCA|PAR|OD)\b/;
+const DEJA_ECRITE = { test: (/** @type {string} */ t) => DEJA_MOTS.test(t) || DEJA_SIGLES.test(t) };
 
 /**
  * Écritures de fin d'année d'une année.
@@ -134,6 +144,7 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
       const piece = String(c.Justificatif || '').trim();
       if (d < 0) { aProuver.push({ bien, montant: d, motif: `avoir de ${an} à recevoir : à vérifier (compte 4098, pas une charge à payer)`, source: base.source }); return; }
       if (!vraiePiece(piece)) { aProuver.push({ bien, montant: d, motif: `facture de ${an} pas payée sans pièce (Justificatif « ${piece || 'vide'} » : il faut le numéro de la facture ou le fichier rangé) : hors du résultat`, source: base.source }); return; }
+      if (r && !r.dansN) { infos.push(`${base.fournisseurOrigine} (${objet}) : facture de ${an} pour un service de ${an + 1} : pas une charge de ${an}.`); return; }
       ecrire('charge_a_payer', 'chargesAPayer', 'charge', { ...base, montant: r ? r.dansN : d, piece, libelle: `Charge à payer : facture de ${an} due et pas payée au 31/12${r && r.apres ? ` (part ${an} seulement)` : ''}` });
       return;
     }
@@ -199,7 +210,7 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
       .filter((/** @type {any} */ x) => x.d !== null && deLAn(x.c.Date) && traitementDe(x.c.Traitement) === 'Charge' && sansAcc(texteCharge(x.c)).includes(f)));
     if (lignes.some((x) => x.d === -cts && DEJA_ECRITE.test(texteCharge(x.c)))) { repris.push(pv); infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €) : extourne déjà écrite dans le registre.`); continue; }
     const memes = lignes.filter((x) => x.d === cts);
-    if (memes.length > 1) { aProuver.push({ bien: String(memes[0].c.Bien || '').trim(), montant: -cts, motif: `facture non parvenue ${an - 1} de ${pv.fournisseur} : ${memes.length} lignes ${an} du même montant, laquelle la solde ? extourne pas passée, à vérifier`, source: pv.source || 'FEC du cabinet' }); repris.push(pv); continue; }
+    if (memes.length > 1) { aProuver.push({ bien: String(memes[0].c.Bien || '').trim(), montant: -cts, motif: `facture non parvenue ${an - 1} de ${pv.fournisseur} : ${memes.length} lignes ${an} du même montant, laquelle la solde ? extourne pas passée, double déduction possible, à vérifier`, source: pv.source || 'FEC du cabinet' }); continue; } // reste au contrôle bloquant « provision redéduite »
     const choisie = memes[0];
     if (!choisie && lignes.length) { aProuver.push({ bien: String(lignes[0].c.Bien || '').trim(), montant: -cts, motif: `facture non parvenue ${an - 1} de ${pv.fournisseur} : aucune ligne ${an} du même montant (montant ou appartement différent) : extourne pas passée, à vérifier`, source: pv.source || 'FEC du cabinet' }); continue; }
     if (!choisie) { infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €, ${pv.source || 'FEC du cabinet'}) : facture pas encore dans le registre ${an}, extourne passée quand elle y sera.`); continue; }
