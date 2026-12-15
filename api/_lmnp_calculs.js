@@ -2,7 +2,7 @@
 // Montants en centimes entiers, dates du registre, durée et dotation des achats, listes fermées (traitement, compté),
 // fiscalité au réel (art. 39 C, déficits 10 ans). Aucun réseau (tests/calcul-reference.test.js, tests/audit-lmnp-0412.test.js).
 import { dateDuNom } from './_lmnp_dates.js';
-import { memePret } from './_pret_papier.js'; // D242 : même numéro de prêt
+import { memePret } from './_pret_papier.js'; // D270 : même numéro de prêt
 
 const p2 = (n) => String(n).padStart(2, '0');
 // Montant Excel (nombre, ou texte « 1 234,56 € ») → centimes entiers ; null si illisible
@@ -341,7 +341,7 @@ export function capitalOuverture(fecPrec) {
 }
 
 /**
- * D242 (15/12/2026, audit G2) : emprunts restant dus au 31/12 de `an` (centimes), LUS dans les tableaux d'amortissement de la banque
+ * D270 (15/12/2026, audit G2) : emprunts restant dus au 31/12 de `an` (centimes), LUS dans les tableaux d'amortissement de la banque
  * (pointage.papiersPret, colonne « capital restant dû » lue par api/_pret_papier.js), prêt par prêt (config/lmnp.json › biens[].prets).
  * Pour chaque prêt : le papier le plus récent qui porte un capital restant dû à une échéance ≤ décembre de `an`, puis sa dernière
  * échéance ≤ décembre (pause ou report compris : c'est le papier de la banque qui le dit). Prêt commun (quotePart « bien ») : part du
@@ -361,9 +361,12 @@ export function empruntsFinAnnee(biens, papiers, an) {
       if ((p.fin && String(p.fin) < fin) || (p.debut && String(p.debut) > fin)) continue;
       const nom = `${b.nomCourt || b.nom} (${p.banque || 'banque'} ${p.numero})`;
       const P = (Array.isArray(papiers) ? papiers : []).filter((x) => x && memePret(x.numero, p.numero))
-        .map((x) => ({ x, e: (x.echeances || []).filter((/** @type {any} */ e) => e && e.mois <= fin && Number.isInteger(e.capital)).sort((/** @type {any} */ u, /** @type {any} */ v) => v.mois.localeCompare(u.mois))[0] }))
+        .map((x) => ({ x, e: (x.echeances || []).filter((/** @type {any} */ e) => e && e.mois <= fin && e.mois >= `${an}-01` && Number.isInteger(e.capital)).sort((/** @type {any} */ u, /** @type {any} */ v) => v.mois.localeCompare(u.mois))[0] }))
         .filter((y) => y.e).sort((u, v) => dateP(v.x).localeCompare(dateP(u.x)));
-      if (!P.length) { manque.push(`${nom} : aucun tableau d'amortissement lu avec le capital restant dû à fin ${an}`); continue; }
+      if (!P.length) { manque.push(`${nom} : aucun tableau d'amortissement lu avec le capital restant dû d'une échéance de ${an}`); continue; }
+      // un papier plus récent du même prêt sans capital lisible (lettre de pause…) peut changer le tableau : à vérifier, jamais l'ancien pris en silence
+      const recent = (Array.isArray(papiers) ? papiers : []).filter((x) => x && memePret(x.numero, p.numero) && dateP(x) > dateP(P[0].x) && (x.echeances || []).some((/** @type {any} */ e) => e && e.mois >= `${an}-01` && e.mois <= fin));
+      if (recent.length) { manque.push(`${nom} : papier plus récent sans capital restant dû lisible (${recent.map((x) => x.fichier).join(', ')}) : tableau à jour à lire`); continue; }
       const { x, e } = P[0];
       let part = e.capital, dif = Number.isInteger(e.differe) ? e.differe : 0;
       if (p.quotePart === 'bien') {
