@@ -63,7 +63,7 @@ test('MES2 : chaque compteur T1 à T8 compte ce que dit le cadrage (jeu inventé
   assert.deepEqual(c.T1, { valeur: 1, ok: false, detail: { deja_repondu: 1 } });
   assert.equal(c.T2.detail.effacees_en_double, 1, 'seulement ce jour-là');
   assert.equal(c.T2.detail.paires_sans_question, 1, 'a et b se ressemblent, ouvertes depuis plus de 24 h, sans question');
-  assert.equal(c.T3.valeur, 2, 'TAC2 : la tâche « robot » et l’ancienne tâche de colonne ; la panne (alerte:) reste visible exprès');
+  assert.equal(c.T3.valeur, 3, 'TAC2, C146 : la tâche « robot », l’ancienne tâche de colonne et l’ancienne panne (alerte:)');
   assert.deepEqual(c.T4.detail, { affichees_en_meme_temps_max: 1, reposees: 1, pas_claires: 1 });
   assert.deepEqual(c.T5.detail, { relances_non_preparees: 2, dues_absentes: 0 }, 'r1 sans marque, r7 marquée pour une ancienne échéance ; r2 r3 préparées ; r5 à décider, r6 en doute, r4 pas due');
   assert.deepEqual(c.T6, { valeur: null, ok: null, detail: { mesure: T6_SANS } }, 'sans mesure d’écran du robot : non mesuré (C93)');
@@ -85,7 +85,7 @@ test('MES2 : tant que MES1 (motifs) n’existe pas, T1, les effacées de T2 et T
   assert.equal(seul.T2.ok, null, 'pas de paire et effacées non mesurées : inconnu, pas « tenu »');
   assert.deepEqual(c.T8, { valeur: null, ok: null, detail: { mesure: SANS_MOTIFS, creees: 5 } });
   assert.match(c.T4.detail.mesure, /pas claire/);
-  assert.equal(c.T3.valeur, 2); assert.equal(c.T5.valeur, 2, 'T3 et T5 ne dépendent pas de MES1');
+  assert.equal(c.T3.valeur, 3); assert.equal(c.T5.valeur, 2, 'T3 et T5 ne dépendent pas de MES1');
   // le résumé de 30 jours les compte en « non mesurés », pas en jours tenus
   assert.equal(resumeMesures({ [J]: c }).criteres.T1.jours_non_mesures, 1);
 });

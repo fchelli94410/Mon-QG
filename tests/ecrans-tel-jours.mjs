@@ -337,6 +337,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     // P2 : toucher le rond = Fait, la carte reste
     await pg.click('.jt-jour:first-child .jt-carte[data-id="t1"] [data-cocher]'); await pg.waitForTimeout(700);
     verifier(await pg.locator('.jt-carte[data-id="t1"].faite').count() === 1 && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `${L} ECR24 : rond = Fait (cœur), la carte reste cochée`);
+    await pg.waitForTimeout(300); verifier(await pg.evaluate(() => document.querySelector('.jt-jour:first-child .jt-liste').lastElementChild.dataset.id === 't1'), `${L} C146 : la carte cochée passe en fin de liste`);
     // F1, F2 : toucher la carte = fiche pleine page, « Fait » en tête, « Demain »
     await pg.click('.jt-jour:first-child .jt-carte[data-id="t3"] .corps'); await pg.waitForSelector('.ficheTel [data-principal]', { timeout: 5000 }); await pg.waitForTimeout(300);
     const fp = await pg.locator('.ficheTel [data-principal]').boundingBox();

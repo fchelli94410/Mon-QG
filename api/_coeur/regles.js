@@ -89,7 +89,7 @@ export function trierListe(lignes, jour) {
 export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @type {any[]} */ ([]), evenements = /** @type {any[]} */ ([]) }, aujourdhui) {
   const lignes = [];
   for (const t of taches) {
-    if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
+    if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui || tacheDeRobot(t)) continue; // C146 : jamais une tâche de robot
     lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', date: t.date, retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null,
       heure: heureDe(t.detail), priorite: t.priorite || null, duree_min: t.duree_min ?? null }); // TAC13
   }

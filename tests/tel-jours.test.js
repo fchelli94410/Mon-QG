@@ -34,7 +34,7 @@ test('C124 : 8 panneaux comme Trello : « lundi 14 », nombre, « ··· », car
   assert.match(h, /<button class="jt-zoom" data-zoom aria-pressed="false"/); // C141 : le bouton de zoom
   const p0 = pageJour(D, D.jours[0], 0);
   assert.match(p0, /<header class="jt-tete"><h2>lundi 14<\/h2><span class="jt-nb" aria-label="3 cartes">3<\/span><button class="jt-menu-b" data-menu/);
-  const ordre = ['data-sorte="rdv"', 'data-id="b"', 'data-id="c"', 'data-id="a"', '+ Ajouter une carte'].map((x) => p0.indexOf(x)); // C136 : rendez-vous en haut, retards en bas
+  const ordre = ['data-sorte="rdv"', 'data-id="b"', 'data-id="a"', 'data-id="c"', '+ Ajouter une carte'].map((x) => p0.indexOf(x)); // C136 : rendez-vous en haut, retards en bas ; C146 : la cochée (c) à la fin
   assert.ok(ordre.every((x, i) => x > 0 && (i === 0 || x > ordre[i - 1])), JSON.stringify(ordre));
   assert.ok(p0.endsWith('+ Ajouter une carte</button></section>'), 'relecture 4 : le coach redit la 1re carte à faire = pas affiché');
   assert.ok(pageJour(D, D.jours[2], 2).endsWith('+ Ajouter une carte</button></section>'));
@@ -132,7 +132,7 @@ test('B1 : 4 onglets du téléphone et le micro (C145) ; versions des fichiers n
   assert.match(onglets, /id="parler-tel" class="tel-seul"/);
   assert.match(html, /tel\.css\?v=17/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=17', '/jours-tel.js?v=18', '/fiche-tel.js?v=3', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=17', '/jours-tel.js?v=19', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -152,6 +152,7 @@ test('C135 : vitesse de défilement réglée comme Trello (react-beautiful-dnd) 
 test('C136 : ordre par défaut (rendez-vous, puis à jour, puis retards du plus récent au plus ancien) ; une carte glissée garde sa place ; chaque carte dit sa nature', () => {
   const c = [{ id: 'v', retard: 9 }, { id: 'w', retard: 1 }, { id: 'x' }, { id: 'r', genre: 'rdv' }, { id: 'y', retard: 3, ordre: 20261214000 }, { id: 'z' }].map((k) => ({ genre: 'tache', ...k }));
   assert.deepEqual(ordreTel(c, '2026-12-14').map((k) => k.id), ['r', 'x', 'z', 'w', 'y', 'v']);
+  assert.deepEqual(ordreTel(c.map((k) => ({ ...k, faite: ['r', 'x', 'y'].includes(k.id) })), '2026-12-14').map((k) => k.id), ['r', 'z', 'w', 'v', 'x', 'y'], 'C146 : les cochées en fin de liste, le rendez-vous reste en tête');
   for (const [g, mot] of [['tache', 'Tâche'], ['relance', 'Relance'], ['echeance', 'Échéance'], ['mail', 'Mail']]) assert.ok(carteTel({ id: 'k', genre: g, titre: 't' }, AUJ).includes('>' + mot + '<'), g);
   assert.ok(carteTel({ id: 'k', genre: 'rdv', titre: '10 h · t', heure: AUJ + 'T10:00' }, AUJ).includes('>Rendez-vous<'));
   const f = carteTel({ id: 'k', genre: 'tache', titre: 't', faite: true }, AUJ);

@@ -7,7 +7,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { ajouterJours, jourParis } from '../api/_coeur/dates.js';
 import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
-import { fichesDuCoeur, lireFiches, nombreEnCours, vueDossiers, vueDossier, finir, PAS_COPIEES, ILLISIBLES } from '../api/_coeur/dossiersCoeur.js';
+import { fichesDuCoeur, lireFiches, nombreEnCours, vueDossiers, vueDossier, etapeEcrite, finir, PAS_COPIEES, ILLISIBLES } from '../api/_coeur/dossiersCoeur.js';
 import { pageDossiers4, pageDossier, sousLigneDossier, miniAnneau } from '../public/dossiers.js';
 import { pageQuestion, choixDe, ouvrirQuestion } from '../public/question.js';
 import { accueil } from '../public/accueil.js';
@@ -122,13 +122,18 @@ test('Fiche d’un dossier : objectif, note, ensuite, tâches (lignes de l’acc
   const html = pageDossier(f);
   assert.match(html, /<h1 class="tache-titre" id="dossier-titre" tabindex="-1">Dossier inventé A<\/h1>/);
   assert.match(html, /Fini quand<\/span>Compromis signé/);
-  assert.match(html, /<small>Ensuite<\/small>Étape en retard inventée/);
+  assert.match(html, /<small>La prochaine chose à faire<\/small>Étape en retard inventée/);
   assert.match(html, /<ul class="liste afaire-liste"[\s\S]*data-id="t2"[\s\S]*data-id="t1"/);
   assert.match(html, /class="ligne attente4" data-id="r2" data-genre="relance"[\s\S]*Agence Test[\s\S]*2 j/);
   assert.match(html, /Déjà fait[\s\S]*Étape faite inventée/);
   assert.match(html, /data-finir/);
   assert.equal((await vueDossier(c, 'zzz', J)).introuvable, true);
   assert.match(pageDossier({ introuvable: true, message: 'Ce dossier n’existe plus dans Mon QG' }), /role="alert"[\s\S]*n’existe plus/);
+  // C146 : les notes de Claude repliées, après les tâches ; sans tâche, la prochaine étape écrite est recopiée
+  assert.match(html, /À faire[\s\S]*<details class="d-notes"><summary>Notes de Claude<\/summary><p class="note">Note du dossier inventée/);
+  assert.equal(etapeEcrite('Où on en est : x\nProchaine étape : Avoir inventé avant le 15/12 ; relevé à télécharger'), 'Avoir inventé avant le 15/12');
+  assert.equal(etapeEcrite('Rien'), null);
+  assert.match(pageDossier({ ...f, prochaine: null, etape: 'Avoir inventé' }), /La prochaine chose à faire<\/small>Avoir inventé/);
   const sans = pageDossier({ ...f, objectif: null });
   assert.match(sans, /data-ecrire-obj/);
 });

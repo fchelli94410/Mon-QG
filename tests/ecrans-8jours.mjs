@@ -118,6 +118,7 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   // ECR24 : cocher n'efface pas
   await pg.click(`${c1} [data-cocher]`); await pg.waitForTimeout(600);
   verifier(await pg.locator('.h8-carte[data-id="t1"].faite').count() === 1, `${L} ECR24 : la carte cochée reste`);
+  await pg.waitForTimeout(400); verifier(await pg.evaluate(() => { const l = document.querySelector('.h8-carte[data-id="t1"]').parentElement; return [...l.querySelectorAll('.h8-carte')].at(-1).dataset.id === 't1'; }), `${L} C146 : la carte cochée passe en fin de liste`);
   verifier((await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `${L} ECR24 : faite dans le cœur`);
   await pg.mouse.move(5, 300); await pg.waitForTimeout(200);
   verifier(await pg.locator(`${c1} [data-cocher]`).isVisible(), `${L} C103 : une carte faite garde sa coche verte sans le curseur`);

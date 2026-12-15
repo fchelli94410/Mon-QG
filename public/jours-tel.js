@@ -184,15 +184,30 @@ export function outilsListe(d, plus, outils = o) {
 function ouvrirRdv(cal) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } }
 /** C136 (utilisateur, 14/12 : « par défaut… les rendez-vous en premier en haut, les plus récentes en haut et les choses en retard en bas ») :
  *  rendez-vous d'abord (par heure), puis ce qui n'est pas en retard, puis les retards du plus récent au plus ancien ;
- *  une carte placée à la main ce jour-là (glissée) garde sa place. */
-export function ordreTel(cartes, date) {
+ *  une carte placée à la main ce jour-là (glissée) garde sa place.
+ *  C146 (utilisateur, 15/12 : « tu le mets par défaut en fin de liste ») : les cartes cochées à la fin. */
+export function ordreTel(toutes, date) {
+  const fin = toutes.filter((c) => c.faite && c.genre !== 'rdv'), cartes = toutes.filter((c) => !fin.includes(c));
   const jn = Number(String(date).replace(/-/g, '')), main = (c) => c.ordre != null && Math.floor(Number(c.ordre) / 1000) === jn;
   const rdv = cartes.filter((c) => c.genre === 'rdv'), autres = cartes.filter((c) => c.genre !== 'rdv');
   const auto = autres.filter((c) => !main(c)), rang = new Map(auto.map((c, k) => [c, k]));
   const tri = [...auto].sort((a, b) => ((a.retard > 0) - (b.retard > 0)) || ((a.retard || 0) - (b.retard || 0)) || (rang.get(a) - rang.get(b)));
   const res = [...tri];
   autres.forEach((c, k) => { if (main(c)) res.splice(Math.min(k, res.length), 0, c); });
-  return [...rdv, ...res];
+  return [...rdv, ...res, ...fin];
+}
+/** C146 : à l'écran, la carte cochée descend en fin de liste après un instant ; décochée, elle revient où elle était. */
+export function rangerFaite(li, faite, apres) {
+  clearTimeout(li._range);
+  li._range = setTimeout(() => {
+    if (!li.isConnected || li.classList.contains('faite') !== faite) return;
+    const l = li.parentElement;
+    if (faite) { li._suivante = li.nextElementSibling; l.appendChild(li); } else {
+      const s = li._suivante && li._suivante.parentElement === l && !li._suivante.classList.contains('faite') ? li._suivante : l.querySelector(':scope > .faite:not([data-genre="rdv"])');
+      if (s && s !== li) l.insertBefore(li, s);
+    }
+    if (apres) apres();
+  }, 450);
 }
 export function pageJour(d, j, i) {
   const n = nomsJour(j, i), cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date); // C137 : les mails sont dans Outlook, comptés dans le bandeau
@@ -312,7 +327,7 @@ function dessiner(d, luLe = null, garderPage = true) {
 function prechargerJour(i) {
   const p = $('#jt-jours'); const s = p && panneaux(p)[i]; if (!s || !o) return;
   const ids = [...s.querySelectorAll('.jt-carte[data-genre="tache"][data-id]:not(.faite)')].map((x) => x.dataset.id);
-  import('./fiche-tel.js?v=3').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
+  import('./fiche-tel.js?v=4').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];
@@ -381,6 +396,7 @@ function majNombres(s) {
 function basculer(li, faite) {
   li.classList.toggle('faite', faite);
   const b = li.querySelector('[data-cocher]'); if (b) b.setAttribute('aria-pressed', String(faite));
+  rangerFaite(li, faite); // C146
 }
 
 /** Le rond : Fait (tâche, réponse prête) ou Reçu / Réglée (relance, échéance : envoyé après « Annuler », M7). */

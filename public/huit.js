@@ -10,7 +10,7 @@
 import { QUESTIONS_A_L_ECRAN } from './accueil.js?v=16'; // C130
 import { brancherGlisser } from './huit-glisser.js?v=1';
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
-import { ordreTel, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=18'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
+import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=19'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -236,10 +236,10 @@ function ouvrir(li, liste = null) {
   const carte = ((donnees && donnees.jours) || []).flatMap((j) => j.cartes || []).find((c) => String(c.id) === li.dataset.id) || null; // C143 : la fiche s'ouvre tout de suite avec ce que la carte sait
   ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, carte, cocher: () => (liste ? liste.faire() : cocher(li)),
     titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
-    dossier: (id) => import('./dossiers.js?v=9').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, liste ? { ...o, ...liste } : o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id).then(() => { if (liste) liste.charger(); }) });
+    dossier: (id) => import('./dossiers.js?v=10').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, liste ? { ...o, ...liste } : o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id).then(() => { if (liste) liste.charger(); }) });
 }
 
-// ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
+// ECR24, C146 : cocher ne fait pas disparaître la carte : elle reste, cochée, en fin de liste ; un 2e clic la remet à faire
 async function cocher(li) {
   const id = li.dataset.id, genre = li.dataset.genre, faite = li.classList.contains('faite');
   if (li.dataset.envoi) return; // relecture DC09 (6) : un seul envoi à la fois par carte
@@ -253,6 +253,7 @@ async function cocher(li) {
   const r = await o.action(corps, null).finally(() => { delete li.dataset.envoi; });
   if (!r || r.ok === false) { li.classList.toggle('faite', faite); return; }
   li.dataset.glisse = faite ? '1' : '0'; // une carte faite ne se glisse pas
+  const col = li.closest('.h8-col'); rangerFaite(li, !faite, () => { if (col) remettreEntres(col); }); // C146 : cochée = fin de liste
   majNombres();
 }
 function majNombres() {
