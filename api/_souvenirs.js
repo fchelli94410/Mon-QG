@@ -48,31 +48,7 @@ const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim()
 export const lireMemoire = (path, opts) => sb(path, opts);
 // 26/11 (Franck : « case rouge = introuvable partout ») : tous les fichiers OneDrive dont le nom cite une des années, où qu'ils soient.
 export const PREFIXE_FICHIER = 'fichier:';
-const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
-const FICHIERS_CACHE = new Map(); // 04/12 : 28 s pour LMNP 2025 → lecture gardée 10 min ; audit 04/12 (B5) : tableau marqué .pas_branchee ou .coupee ; { frais: true } relit
-export async function fichiersDesAnnees(ans, o = {}) { const k = ans.join(','), c = FICHIERS_CACHE.get(k); if (!o.frais && c && Date.now() - c.t < 600000) return c.l; const l = fichiersLus(ans, o); FICHIERS_CACHE.set(k, { t: Date.now(), l }); l.catch(() => FICHIERS_CACHE.delete(k)); return l; }
-export const filtreAnnees = /* audit 04/12 (H5) : titre OU dossier qui cite l'année (« LMNP25/Arles/2025/relevé.pdf ») */ (ans) => ans.flatMap((a) => [`titre.ilike.*${Number(a)}*`, `meta->>dossier.ilike.*${Number(a)}*`]).join(',');
-async function fichiersLus(ans, { max = 20000 } = {}) {
-  if (!memoireActive()) return Object.assign([], { pas_branchee: true });
-  const ou = filtreAnnees(ans);
-  const out = [];
-  // 03/12 : pagination par identifiant (« id > dernier »), pas par décalage (coupure 57014) ; coupure : même page plus petite, 3 fois.
-  // 04/12 : les fichiers ont tous un identifiant « fichier:… » : on lit seulement cette tranche de la clé primaire
-  // (index déjà là), au lieu de parcourir les ~130 000 éléments en filtrant « source = document » (coupure 57014 par moments).
-  let dernier = null, taille = 1000;
-  while (out.length < max) {
-    const apres = dernier === null ? `&id=gte.${encodeURIComponent(PREFIXE_FICHIER)}` : `&id=gt.${encodeURIComponent(dernier)}`;
-    let page = null, essais = 0;
-    for (;;) {
-      try { page = await sb(`qg_memoire?select=id,titre,lien,dossier:meta->>dossier&source=eq.document&or=(${ou})${apres}&id=lt.${encodeURIComponent(FIN_FICHIER)}&order=id&limit=${taille}`); break; }
-      catch (e) { if (!/57014|timeout/i.test(String(e.message)) || ++essais > 3) throw e; taille = Math.max(50, Math.floor(taille / 2)); }
-    }
-    out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: x.dossier || (x.meta && x.meta.dossier) || '' })));
-    if (!page || page.length < taille) break;
-    dernier = page[page.length - 1].id; if (out.length >= max) return Object.assign(out, { coupee: true });
-  }
-  return out;
-}
+import { fichiersDesAnnees, filtreAnnees, FENETRE_ANS, viderFichiers } from './_fichiers_annees.js'; export { fichiersDesAnnees, filtreAnnees, FENETRE_ANS }; // D202 : lecture des fichiers par année sortie ici
 // audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici. Audit 2 (F1) : et gardées (lignes, par id) pour être réécrites. Audit 4 (F1) : levée seulement par la même ligne, une ligne qui garde meta.ocr_texte, ou si elle n'avait pas de texte lu
 export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
@@ -494,7 +470,7 @@ async function syncNotion(fin, stats) {
 // ---------- OneDrive (noms et dossiers des fichiers) : synchro dans api/_memoire_onedrive.js ----------
 export async function indexerFichier(item) { // audit 04/12 (M12) : fichier rangé (ranger_piece_jointe, dezipper) en mémoire tout de suite ; liste par année oubliée
   if (!memoireActive() || !item || !item.id || fichierTechnique(item)) return 0;
-  const n = await ecrire(await garderOcr([ligneFichier(item)], sb)); FICHIERS_CACHE.clear(); return n;
+  const n = await ecrire(await garderOcr([ligneFichier(item)], sb)); viderFichiers(); return n;
 }
 
 // ---------- Synchronisation ----------
