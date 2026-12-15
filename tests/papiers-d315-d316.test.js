@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { POINTAGE } from '../api/_config.js';
 import { jugerEntreesLMNP } from '../api/_lmnp_entrees.js';
-import { pointer } from '../robots/pointage.mjs';
+import { pointer, ACHAT_ANNULE } from '../robots/pointage.mjs';
 
 const credit = (libelle, montant, compte, date) => ({ cle: `banque|${compte}|${date}|${montant.toFixed(2)}|c`, compte, date, montant, libelle, sens: 'credit' });
 const debit = (libelle, montant, compte, date, statut, raison) => ({ compte, date, montant, libelle, statut, raison, sens: 'debit' });
@@ -55,4 +55,47 @@ test('D316 : remboursement d’une commande = même n°, même compte, même mon
   assert.equal(l(b).statut, 'question', 'débit de la commande pas perso : jamais classé seul');
   assert.equal(l(c).statut, 'question', 'remboursement partiel : pas au centime, question');
   assert.equal(l(e).statut, 'question', 'débit sur un autre compte : question');
+});
+
+test('D315 : rachat d’assurance-vie prouvé par l’avis d’opération rangé : pas une recette LMNP', () => {
+  const a = credit('VIR RECU 0885200216S / DE: SOGECAP / MOTIF: 00569522440700252515300985SOGEC / REF: 00569522440700252515300985SOGEC', 24982.98, 'Société Générale', '2026-07-08');
+  const b = credit('VIR RECU 1111 / DE: SOGECAP / MOTIF: 99999999999900252515300985SOGEC', 500, 'Société Générale', '2026-07-09');
+  const r = jugerEntreesLMNP({ entrees: [a, b], recettes: [], decisions: {} });
+  const l = (x) => r.lignes.find((y) => y.cle === x.cle);
+  assert.equal(l(a).statut, 'classée');
+  assert.match(l(a).lib, /avis d'opération rangé/);
+  assert.equal(l(b).statut, 'question', 'autre contrat : question');
+});
+
+test('D317 : achat rendu par le marchand au centime : débit sans pièce requise, crédit pas une recette ; sinon rien', () => {
+  const d = (compte, date, montant, libelle, sens = 'debit') => ({ compte, date, montant, libelle, sens });
+  const ops = [d('bunq principal', '2026-11-27', 48.99, 'IKEA CSC E COMM IKEA CSC E COMM PLAISIR, FR / 2026-11-27 F.S. Chelli'),
+    d('bunq principal', '2026-11-28', 48.99, 'IKEA CSC E COMM IKEA CSC E COMM PLAISIR, FR / 2026-11-28 LE BALLU', 'credit'),
+    d('Société Générale', '2026-02-07', 453.71, 'CARTE X2204 07/02 ADEO*LEROY MERLI'),
+    d('Société Générale', '2026-02-09', 453.71, 'CARTE X2204 REMBT 08/02 ADEO*LEROY MERLI', 'credit'),
+    d('bunq principal', '2026-11-28', 95.94, 'IKEA VILLIERS IKEA VILLIERS VILLIERS-SUR-, FR'),
+    d('bunq principal', '2026-11-29', 15, 'IKEA VILLIERS IKEA VILLIERS VILLIERS-SUR-, FR / TRANSPORT BUS Refund', 'credit'),
+    d('Société Générale', '2026-01-02', 30, 'CARTE X2204 02/01 BRICORAMA COURBE'),
+    d('Société Générale', '2026-05-02', 30, 'CARTE X2204 REMBT 01/05 BRICORAMA COURBE', 'credit'),
+    d('Société Générale', '2026-06-01', 700, 'VIR EUROPEEN EMIS LOGITEL / POUR: Autre Client'),
+    d('Société Générale', '2026-06-10', 700, 'VIR INST RE 123 / DE: Autre Client', 'credit'),
+    d('N26', '2026-06-01', 20, 'DECOR DISCOUNT / Mastercard'), d('N26', '2026-06-02', 20, 'DECOR DISCOUNT / Mastercard'),
+    d('N26', '2026-06-05', 20, 'DECOR DISCOUNT / Mastercard', 'credit')];
+  const r = pointer(ops, []);
+  const q = (m, mt) => r.find((x) => x.libelle.includes(m) && x.montant === mt);
+  assert.equal(q('IKEA CSC', 48.99).statut, 'sans facture');
+  assert.equal(q('IKEA CSC', 48.99).raison, ACHAT_ANNULE);
+  assert.ok(POINTAGE.reglesSourcees[ACHAT_ANNULE], 'règle sourcée');
+  assert.equal(q('LEROY', 453.71).raison, ACHAT_ANNULE);
+  assert.notEqual(q('IKEA VILLIERS', 95.94).raison, ACHAT_ANNULE, 'montant rendu différent : rien');
+  assert.notEqual(q('BRICORAMA', 30).raison, ACHAT_ANNULE, 'plus de 60 jours : rien');
+  assert.notEqual(q('Autre Client', 700).raison, ACHAT_ANNULE, 'virement : jamais un achat rendu');
+  assert.ok(r.filter((x) => x.libelle.includes('DECOR')).every((x) => x.raison !== ACHAT_ANNULE), 'deux débits possibles : rien');
+  assert.ok(q('IKEA CSC', 48.99).regleSource, 'source affichée au clic');
+  const credits = ops.filter((o) => o.sens === 'credit').map((o) => credit(o.libelle, o.montant, o.compte, o.date));
+  const e = jugerEntreesLMNP({ entrees: credits, recettes: [], decisions: {}, debits: r });
+  const st = (m) => e.lignes.find((y) => y.libelle.includes(m));
+  assert.equal(st('IKEA CSC').statut, 'classée');
+  assert.equal(st('REMBT 08/02 ADEO').statut, 'classée');
+  assert.equal(st('TRANSPORT BUS').statut, 'question');
 });
