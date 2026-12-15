@@ -416,11 +416,22 @@ export function relier(lignes, profils) {
   }
   return doutes;
 }
+// D173 (15/12, Franck : « tes questions sont trop vagues ») : la question « ce mail concerne-t-il ce dossier ? » dit de quoi parle
+// le mail (qui, quand, début du texte lu dans le mail), pas seulement son objet ni un pourcentage.
+/** @param {any} d */
+export function resumeLien(d) {
+  const l = d.ligne || {}, mail = String(l.source || '').startsWith('mail');
+  const qui = l.source === 'mail_envoye' ? 'toi' : String(l.personnes || '').split(',')[0].trim();
+  const quand = l.quand ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).format(new Date(l.quand)) : '';
+  const texte = plat(String(l.texte || '').replace(/^Pi[èe]ces jointes : [^\n]*\n?/i, '')).replace(/\s+/g, ' ');
+  const tete = [mail ? 'Mail' : 'Élément', qui && (l.source === 'mail_envoye' ? 'envoyé par toi' : 'de ' + qui), quand && 'du ' + quand].filter(Boolean).join(' ');
+  return coupe(`${tete}${texte ? ' : « ' + coupe(texte, 110) + ' »' : ''}. Oui = je le range dans ce dossier.`, 160);
+}
 export async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
-  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le dossier « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
+  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le dossier « ${coupe(d.titre, 50)} » ?`, resumeLien(d), cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
   return n;
 }
 // Question « ce mail / cet élément concerne-t-il ce sujet ? » : 04/12 (règle A) elle passe par le guichet unique
