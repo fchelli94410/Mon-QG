@@ -129,9 +129,9 @@ test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js'
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=15/);
+  assert.match(html, /tel\.css\?v=16/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=15', '/jours-tel.js?v=16', '/fiche-tel.js?v=2', '/plus-tel.js?v=3']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=16', '/jours-tel.js?v=17', '/fiche-tel.js?v=2', '/plus-tel.js?v=3', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -170,4 +170,23 @@ test('C137 : bandeau « Ma journée » (faites sur total, Rdv, Tâches, Mails à
   const p = pageJour(d, d.jours[0], 0);
   assert.ok(!p.includes('data-id="m"') && !p.includes('data-id="p"'), 'les mails ne sont plus dans les colonnes');
   assert.ok(!/À savoir|data-alertes/.test(p), 'plus de « À savoir »');
+});
+
+test('C144 : chaque compteur ouvre exactement ce qu’il compte, avec ses gestes ; le retard ne compte plus les mails', async () => {
+  const { cartesDuCompteur, pageCompteur } = await import('../public/compteur.js');
+  const d = { aujourdhui: AUJ, jours: [jour(AUJ, 0, [
+    { id: 'r', genre: 'rdv', titre: '10 h · Visite' }, { id: 'a', genre: 'tache', titre: 'A <b>', retard: 2 }, { id: 'b', genre: 'tache', titre: 'B', faite: true },
+    { id: 'm', genre: 'tache', sorte: 'mail', titre: 'Traiter le mail', mail: 'https://exemple.test/m', retard: 4 }, { id: 'l', genre: 'relance', titre: 'Relancer' }, { id: 'e', genre: 'echeance', titre: 'Échéance' }
+  ]), jour('2026-12-15', 1, [{ id: 'm', genre: 'tache', sorte: 'mail', titre: 'Le même' }, { id: 'p', genre: 'mail', titre: 'Réponse prête' }, { id: 'x', genre: 'tache', titre: 'Demain' }])] };
+  const n = compteJour(d), ids = (q) => cartesDuCompteur(d, q).map((c) => c.id);
+  assert.deepEqual([ids('rdv'), ids('taches'), ids('mails'), ids('relances')], [['r'], ['a'], ['m', 'p'], ['l']]);
+  for (const q of ['rdv', 'taches', 'mails', 'relances']) { assert.equal(n[q], ids(q).length, q); assert.ok(bandeauTel(n).includes(`<button class="bt-c" data-compteur="${q}"`), q); }
+  const h = (q) => pageCompteur(q, cartesDuCompteur(d, q));
+  const gestes = (q) => [...h(q).matchAll(/data-geste="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(gestes('taches'), ['ouvrir', 'fait', 'demain', 'archiver']);
+  assert.deepEqual(gestes('mails').slice(0, 4), ['ouvrir', 'fait', 'archiver', 'mail'], 'un mail : pas de « Demain » (il resterait compté)');
+  assert.deepEqual(gestes('rdv'), ['rdv'], 'un rendez-vous s’ouvre seulement');
+  assert.match(h('taches'), /1 tâche<\/h2>[^]*A &lt;b&gt;[^]*En retard de 2 jours/); assert.match(h('relances'), />Reçu</);
+  assert.match(pageCompteur('relances', []), /0 relance<[^]*Aucune relance à faire/);
+  assert.match(pageJour(d, d.jours[0], 0), /Aujourd’hui · 1 en retard/, 'les mails ne sont pas dans la colonne');
 });

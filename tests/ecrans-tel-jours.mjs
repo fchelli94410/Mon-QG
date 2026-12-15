@@ -473,6 +473,50 @@ for (const taille of [100, 200]) {
   verifier(!err.length, 'C128 : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }
+// C144 : toucher un compteur ouvre sa liste ; Fait, Demain, Archiver, Annuler, la fiche par-dessus, retour ; la même liste depuis un autre onglet
+for (const taille of [100, 200]) {
+  await nouveauMonde();
+  await monde.base.inserer('qg_taches', { id: 'mx', statut: 'ouverte', titre: 'Traiter le mail « Facture inventée »', date: auj, detail: 'Mail de Exemple <a@exemple.test> : « Facture inventée »', mail_lien: 'https://exemple.test/mail', cree_le: maintenant, source: 'tri' });
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  await cx.addInitScript((t) => localStorage.setItem('qg_reglages', JSON.stringify(t > 100 ? { taille: t } : {})), taille);
+  const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte'); await pg.waitForTimeout(800);
+  await pg.screenshot({ path: path.join(DOSSIER, `c144-jours-${taille}.png`) });
+  const nombre = () => pg.locator('#bandeau-tel [data-compteur="taches"] b').textContent().then(Number);
+  const visibles = () => pg.evaluate(() => [...document.querySelectorAll('.cp-carte')].filter((x) => x.getClientRects().length).length);
+  const n0 = await nombre(), t0 = Date.now();
+  await pg.tap('#bandeau-tel [data-compteur="taches"]'); await pg.waitForSelector('.compteur-page .cp-carte'); const ms = Date.now() - t0;
+  verifier(await visibles() === n0 && (await pg.locator('#cp-titre').textContent()).startsWith(`${n0} tâche`) && ms < 400, `C144 ${taille} % : « ${n0} Tâches » ouvre ses ${n0} cartes en ${ms} ms`);
+  const petits = await pg.evaluate(() => [...document.querySelectorAll('.compteur-page button')].filter((x) => { const r = x.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+  const textes = await pg.evaluate(TEXTES_SURS, '.cp-liste');
+  verifier(!petits && !textes.length, `C144 ${taille} % : boutons d’au moins 44 px, aucun texte coupé ${textes.join(' ; ')}`);
+  await pg.screenshot({ path: path.join(DOSSIER, `c144-liste-${taille}.png`) });
+  await pg.tap('.cp-carte[data-id="t1"] [data-geste="fait"]'); await pg.waitForTimeout(700);
+  verifier(await visibles() === n0 - 1 && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `C144 ${taille} % : Fait enlève la carte et l’écrit`);
+  await pg.tap('#toast button'); await pg.waitForTimeout(900);
+  verifier(await visibles() === n0 && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'ouverte', `C144 ${taille} % : Annuler la remet`);
+  await pg.tap('.cp-carte[data-id="t2"] [data-geste="demain"]'); await pg.waitForTimeout(700);
+  const d2 = (await monde.base.un('qg_taches', 'id', 't2')).date; await pg.tap('#toast button'); await pg.waitForTimeout(900);
+  verifier(d2 === demain && (await monde.base.un('qg_taches', 'id', 't2')).date === ajouterJours(auj, -2), `C144 ${taille} % : Demain déplace ; Annuler remet la date d’avant`);
+  await pg.tap('.cp-carte[data-id="t6"] [data-geste="archiver"]'); await pg.waitForTimeout(900);
+  verifier(await visibles() === n0 - 1 && (await monde.base.un('qg_taches', 'id', 't6')).statut !== 'ouverte', `C144 ${taille} % : Archiver`);
+  await pg.tap('.cp-carte[data-id="t1"] .cp-titre'); await pg.waitForSelector('.ficheTel'); await pg.waitForTimeout(500);
+  const dessus = await pg.evaluate(() => !!document.elementFromPoint(195, 300).closest('.ficheTel'));
+  await pg.tap('.ficheTel [data-fermer]'); await pg.waitForTimeout(400);
+  verifier(dessus && await visibles() === n0 - 1, `C144 ${taille} % : le titre ouvre la fiche par-dessus, la fermer ramène à la liste`);
+  await pg.tap('.cp-retour'); await pg.waitForTimeout(400);
+  verifier(await nombre() === n0 - 1 && !await pg.locator('.compteur-page').count(), `C144 ${taille} % : retour aux jours, le compteur suit`);
+  await pg.tap('#onglets [data-vue="projets"]'); await pg.waitForTimeout(900);
+  await pg.tap('#bandeau-tel [data-compteur="relances"]'); await pg.waitForSelector('.cp-carte');
+  await pg.screenshot({ path: path.join(DOSSIER, `c144-relances-${taille}.png`) });
+  await pg.tap('.cp-carte [data-geste="fait"]'); await pg.waitForTimeout(6500);
+  verifier((await monde.base.un('qg_relances', 'id', 'r1')).statut !== 'ouverte' && await visibles() === 0, `C144 ${taille} % : depuis Dossiers, « Reçu » ferme l’attente après les 4 s`);
+  await pg.tap('.cp-retour');
+  await pg.tap('#bandeau-tel [data-compteur="mails"]'); await pg.waitForTimeout(400);
+  await pg.screenshot({ path: path.join(DOSSIER, `c144-mails-${taille}.png`) });
+  verifier(!err.length, 'C144 : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
+}
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
 console.log(`\nCaptures : ${DOSSIER}`);
 if (echecs.length) { console.log(`${echecs.length} échec(s)`); process.exit(1); } else { console.log('Tout est bon.'); process.exit(0); }

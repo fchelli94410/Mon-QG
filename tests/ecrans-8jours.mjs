@@ -197,7 +197,7 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   // s'affichent en moins de 150 ms, même quand le serveur met 400 ms (ce qui est déjà connu s'affiche tout de suite, puis se met à jour)
   {
     const onglets = await pg.$$eval('#h8-nav [data-aller]', (l) => [...new Set(l.map((x) => x.dataset.aller))]);
-    for (const v of onglets) { await pg.evaluate((v) => document.querySelector(`#h8-nav [data-aller="${v}"]`).click(), v); await pg.waitForTimeout(700); }
+    for (const v of onglets) { await pg.evaluate((v) => document.querySelector(`#h8-nav [data-aller="${v}"]`).click(), v); await pg.waitForLoadState('networkidle'); await pg.waitForFunction(() => !/Chargement|aria-busy="true"/.test(document.querySelector('#contenu').innerHTML)); await pg.waitForTimeout(700); } // 1re lecture finie (À savoir peut dépasser 700 ms)
     monde.lent = 400; const temps = [];
     for (const v of [...onglets.slice(0, -1), 'huit']) {
       const t = await pg.evaluate((v) => new Promise((ok) => { const c = document.querySelector('#contenu'), avant = c.innerHTML, t0 = performance.now(); document.querySelector(`#h8-nav [data-aller="${v}"]`).click();
@@ -212,6 +212,32 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   verifier(!err.length, `${L} : aucune erreur JavaScript ${err.join(' | ')}`);
   await cx.close();
 }
-await b.close(); s.close();
+// C144 : un compteur du bandeau ouvre sa liste en fenêtre ; Fait, Annuler, Archiver, fiche par-dessus, Échap
+{
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  await pg.goto(URL_); await pg.waitForSelector('.h8-col'); await pg.waitForTimeout(600);
+  const b8 = '.h8-bandeau [data-compteur="taches"]', nombre = () => pg.locator(b8 + ' b').textContent().then(Number);
+  const visibles = () => pg.evaluate(() => [...document.querySelectorAll('.cp-carte')].filter((x) => x.getClientRects().length).length);
+  const n0 = await nombre(); await pg.click(b8); await pg.waitForSelector('.cp-carte');
+  verifier(await visibles() === n0, `C144 PC : « ${n0} Tâches » ouvre ses ${n0} cartes`);
+  await pg.screenshot({ path: path.join(DOSSIER, 'c144-pc.png') });
+  await pg.click('.cp-carte[data-id="t1"] [data-geste="fait"]'); await pg.waitForTimeout(700);
+  verifier(await visibles() === n0 - 1 && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', 'C144 PC : Fait');
+  await pg.click('#toast button'); await pg.waitForTimeout(800);
+  verifier(await visibles() === n0 && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'ouverte', 'C144 PC : Annuler');
+  await pg.click('.cp-carte[data-id="t3"] .cp-titre'); await pg.waitForSelector('.h8-fiche'); await pg.waitForTimeout(400);
+  const dessus = await pg.evaluate(() => !!document.elementFromPoint(innerWidth / 2, 200).closest('.h8-fiche'));
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+  verifier(dessus && await visibles() === n0, 'C144 PC : la fiche par-dessus, Échap ramène à la liste');
+  await pg.click('.cp-carte[data-id="t3"] [data-geste="archiver"]'); await pg.waitForTimeout(800);
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+  verifier(!await pg.locator('.compteur-page').count() && await nombre() === n0 - 1, 'C144 PC : Archiver, Échap ferme, le compteur suit');
+  verifier(!err.length, 'C144 PC : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
+}
+await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
 console.log(`\nCaptures : ${DOSSIER}`);
-if (echecs.length) { console.log(`${echecs.length} échec(s)`); process.exit(1); } else console.log('Tout est bon.');
+if (echecs.length) { console.log(`${echecs.length} échec(s)`); process.exit(1); } else { console.log('Tout est bon.'); process.exit(0); }
