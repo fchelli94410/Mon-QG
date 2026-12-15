@@ -14,7 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { rangementBanque, memeTexte, copiesAussi, texteBrouille } from './ranger-banques.mjs'; // D209, D281
+import { rangementBanque, memeTexte, copiesAussi, texteBrouille, releveDejaLa } from './ranger-banques.mjs'; // D209, D281
 import { nomRange, lireNomRange } from '../api/_nom_range.js'; // 06/12 (COL19) : nom unique, lu aussi par lireNom
 
 const GO = process.argv.includes('--go');
@@ -268,6 +268,7 @@ function main() {
       if (!formeRegle(r)) { lignes.push(['regle sans nom', r.id, source, '']); continue; } // ni « type » ni « nom » : rien n'est copié
       const c = cible(r, date, bien, formeRegle(r) === 'type' ? montantRegle(r, texte) : null);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
+      if (releveDejaLa(r, b, fs.existsSync(path.join(c.dossier, c.nom)))) { stats.deja++; lignes.push(['deja range (meme releve)', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
       // 07/12 (COL19) : même nom et même taille = même document, déjà là ; même nom, autre document (même mois sans jour) :
       // suffixe « (2) », « (3) »… jamais rien d'écrasé
       const place = placeLibre(c.dossier, c.nom, tailleDe(f), (p) => (prevus.has(p) ? prevus.get(p) : tailleDe(p)));
