@@ -6,10 +6,10 @@ const R = await import('../api/_lmnp_registre_lignes.js');
 const B = ['Appart A', 'Appart B'];
 
 test('recette : bien connu, date, montant lisible, source, objet et remarque (pièce lue) obligatoires', () => {
-  const ok = R.ligneRecetteValide({ date: '2031-11', bien: 'Appart A', source: 'Gérant', objet: 'Loyer novembre', montant: 594, remarque: 'relevé du gérant de novembre' }, B);
+  const ok = R.ligneRecetteValide({ date: '2031-11', bien: 'Appart A', source: 'Gérant', objet: 'Loyer novembre', montant: 594, compte: 'Oui', remarque: 'relevé du gérant de novembre' }, B);
   assert.deepEqual(ok.valeurs, ['2031-11', 'Appart A', 'Gérant', 'Loyer novembre', 594, 'Oui', 'relevé du gérant de novembre']);
   assert.ok(R.ligneRecetteValide({ ...ok, date: '2031-11', bien: 'Inconnu', source: 'x', objet: 'y', montant: 1, remarque: 'relevé du gérant' }, B).erreur);
-  assert.ok(R.ligneRecetteValide({ date: '2031-11', bien: 'Appart A', source: 'x', objet: 'y', montant: 1, remarque: 'vu' }, B).erreur, 'remarque trop courte');
+  assert.ok(R.ligneRecetteValide({ date: '2031-11', bien: 'Appart A', source: 'x', objet: 'y', montant: 1, compte: 'Oui', remarque: 'vu' }, B).erreur, 'remarque trop courte');
   assert.ok(R.ligneRecetteValide({ date: '2031-11', bien: 'Appart A', source: 'x', objet: 'y', montant: 1, compte: 'Peut-être', remarque: 'relevé du gérant' }, B).erreur);
   assert.ok(R.ligneRecetteValide({ date: '2031-13-45', bien: 'Appart A', source: 'x', objet: 'y', montant: 1, remarque: 'relevé du gérant' }, B).erreur);
 });
@@ -32,4 +32,9 @@ test('ligne cherchée par date, bien et objet (mois écrit seul ou date Excel) ;
   assert.equal(R.lignesTrouvees(v, 'Charges', { date: '2031-07-10', bien: 'Appart A', objet: 'Ménage juillet' }).length, 1);
   assert.equal(R.premiereLigne('Charges!A1:J186'), 1);
   assert.equal(R.premiereLigne('Recettes!B3:G40'), 3);
+});
+
+test('relecture D226 : « Compté » jamais supposé ; déductible jamais seul', () => {
+  assert.ok(R.ligneRecetteValide({ date: '2031-11', bien: 'Appart A', source: 'x', objet: 'y', montant: 1, remarque: 'relevé du gérant' }, B).erreur);
+  assert.ok(R.correctionValide({ onglet: 'Charges', date: '2031-07', bien: 'Appart B', objet: 'Ménage juillet', deductible: 10, raison: 'facture F-1 relue' }, B).erreur);
 });
