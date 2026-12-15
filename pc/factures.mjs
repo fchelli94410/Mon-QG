@@ -30,6 +30,7 @@ import { attendreCodeSms } from './sms-pc.mjs';
 import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
+import { prendreCragr } from './banque-cragr.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
@@ -631,6 +632,8 @@ async function passerLesSites() {
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
+      // D209 : Crédit Agricole : espace prouvé par le titulaire écrit sur chaque document ; liste fixe « listeBanque » ; la banque freine, 25 min au plus
+      else if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)) });
       // D94 : plusieurs espaces d'une même banque partagent la page des documents ; tant que le bon espace n'est pas prouvé
       // sur la page, rien n'est téléchargé (jamais les relevés d'un compte rangés sous un autre)
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; log(`[${s.id}] ${b.erreur}`); }
