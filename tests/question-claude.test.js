@@ -1,4 +1,4 @@
-// D211 (Franck, 15/12/2026) : bouton « Poser une question » sur les pages compta, qui ouvre Claude pré-rempli (0 €, sans clé API).
+// D212 (Franck, 15/12/2026) : bouton « Poser une question » sur les pages compta, qui ouvre Claude pré-rempli (0 €, sans clé API).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// D211 (Franck, 15/12/2026 : « comment faire quand on a une question ? … un petit module mon IA pour que je puisse poser ma
+// D212 (Franck, 15/12/2026 : « comment faire quand on a une question ? … un petit module mon IA pour que je puisse poser ma
 // question ») : bouton « Poser une question » sur chaque page compta. Il ouvre Claude (claude.ai/new?q=…, lien documenté par
 // Anthropic : « If you include q, the prompt field is prefilled », support.claude.com, article 14729294) avec une question
 // pré-remplie qui donne le contexte de la page (titre, entité, onglet, année) et demande de lire les vrais chiffres avec
