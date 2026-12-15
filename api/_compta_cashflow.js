@@ -250,7 +250,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     couverture: pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null,
     lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !estBloc(c.objet) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
   // D247 : chaque loyer relié au crédit lu qui l'a encaissé (versement d'un gérant = loyers − ses retenues)
-  const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, credits: debitsLus,
+  const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, credits: [...debitsLus, ...(pointage && Array.isArray(pointage.entrees) ? pointage.entrees : [])], // crédits : « entrees » du pointage (robots/pointage-run.mjs)
     loyers: (biens || []).flatMap((b) => (b.lignesRecettes || []).map((r, i) => ({ ...r, id: `${b.nom}|${i}`, bien: b.nom })).filter((r) => r && r.compte && !estBloc(r.objet))),
     retenues: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, bien: b.nom, pay: paiements && paiements.get(`${b.nom}|${i}`) })).filter((c) => c.pay && c.pay.comment === 'retenu')) }) : null;
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
