@@ -3466,7 +3466,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/Société Générale",
-     "collecte": "toi",
+     "collecte": "pc:sg",
      "ou": "Société Générale (code SMS)"
     },
     {
