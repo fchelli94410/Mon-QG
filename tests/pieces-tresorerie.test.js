@@ -18,7 +18,12 @@ test('pieceDe : jointe / non requise / manquante, jamais supposée', () => {
   assert.equal(pieceDe({}, { comment: 'debit', debits: [{ i: 2 }] }, deb).statut, 'manquante');
   assert.equal(pieceDe({}, { comment: 'debit', debits: [{ i: 3 }] }, deb).statut, 'manquante');
   assert.equal(pieceDe({}, { comment: 'somme', debits: [{ i: 0 }, { i: 2 }] }, deb).statut, 'manquante', 'une somme : chaque débit a sa pièce');
-  assert.equal(pieceDe({ justificatif: 'Relevés gérant' }, { comment: 'retenu' }, deb).statut, 'jointe');
+  assert.deepEqual(pieceDe({ justificatif: 'Relevés gérant' }, { comment: 'retenu' }, deb), { statut: 'jointe', source: 'nommée au registre, pas encore relue : Relevés gérant', nommee: true });
+  for (const j of ['MANQUANT', '?', 'Gérant X', 'relevé à trouver']) assert.equal(pieceDe({ justificatif: j }, { comment: 'retenu' }, deb).statut, 'manquante', j);
+  const regles = [{ statut: 'sans facture', raison: 'frais', regleAValider: 'k' }, { statut: 'sans facture', raison: 'hors LMNP (facture rangée)', justif: 'f.pdf' }];
+  assert.equal(pieceDe({}, { comment: 'debit', debits: [{ i: 0 }] }, regles).statut, 'manquante', 'règle pas validée');
+  assert.equal(pieceDe({}, { comment: 'debit', debits: [{ i: 1 }] }, regles).statut, 'manquante', 'hors LMNP');
+  assert.equal(pieceDe({}, { comment: 'debit', detail: 'montant nul : rien à payer' }, []).statut, 'non requise');
   assert.equal(pieceDe({ justificatif: ' ' }, { comment: 'bouton' }, deb).statut, 'manquante');
 });
 
