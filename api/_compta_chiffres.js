@@ -20,7 +20,7 @@ const somme = (/** @type {any[]} */ L, /** @type {string} */ k = 'montant') => L
 export function lignesResultatBien(b, acquisitions, an, sansArgent) {
   const court = (/** @type {any} */ t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 90);
   const L = [];
-  for (const r of liste(b && b.lignesRecettes)) if (r && r.compte) L.push({ k: 'loyers', date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes` });
+  for (const r of liste(b && b.lignesRecettes)) if (r && r.compte) L.push({ k: 'loyers', date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes`, ...(r.cloture ? { sansArgent: true } : {}) }); // D260 : 418 / 487 sans argent
   for (const c of liste(b && b.lignesCharges)) {
     if (!c || c.traitement !== 'Charge') continue;
     const fam = String(c.categorie || '').trim() || 'Divers', lib = court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || fam;

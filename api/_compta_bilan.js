@@ -294,13 +294,13 @@ export function controleLoyers(ch, historiques, biens = []) {
   for (const b of ch.biens) {
     for (const r of b.lignesRecettes || []) {
       const pf = plateformeDe(`${r.source || ''} ${r.objet || ''}`);
-      if (!pf || !r.compte || typeof r.montant !== 'number') continue;
+      if (!pf || !r.compte || r.cloture || typeof r.montant !== 'number') continue; // D260 : écriture de fin d'année hors versements
       const k = cle(b.nom, pf), x = reg.get(k) || { bien: b.nom, plateforme: pf, brut: 0, commissions: 0 };
       x.brut += r.montant; reg.set(k, x);
     }
     for (const c of b.lignesCharges || []) {
       const pf = plateformeDe(`${c.fournisseur || ''} ${c.objet || ''}`);
-      if (!pf || !c.date || typeof c.montant !== 'number' || /exclu|perso|venir|manquant/i.test(String(c.traitement || ''))) continue;
+      if (!pf || !c.date || c.cloture || typeof c.montant !== 'number' || /exclu|perso|venir|manquant/i.test(String(c.traitement || ''))) continue;
       const k = cle(b.nom, pf), x = reg.get(k) || { bien: b.nom, plateforme: pf, brut: 0, commissions: 0 };
       x.commissions += c.montant; reg.set(k, x);
     }
