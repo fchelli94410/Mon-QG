@@ -62,7 +62,9 @@ export const estBloc = (/** @type {any} */ objet) => { const t = String(objet ||
 export const moisDuBloc = (/** @type {any} */ objet) => {
   const t = String(objet || ''), ms = [...t.matchAll(MOIS_MOT)];
   const n = ms.map((x) => NUM_MOIS(x[0])).filter((x) => x > 0);
-  if (ms.length === 2 && n.length === 2 && n[0] < n[1] && /^\s*[-–]\s*$|^\s*à\s*$/.test(t.slice((ms[0].index || 0) + ms[0][0].length, ms[1].index))) return Array.from({ length: n[1] - n[0] + 1 }, (_, k) => n[0] + k);
+  const plage = (/** @type {number} */ k) => /^\s*(?:[-–]|à)\s*$/.test(t.slice((ms[k].index || 0) + ms[k][0].length, ms[k + 1].index));
+  if (ms.length === 2 && n.length === 2 && plage(0)) return n[0] < n[1] ? Array.from({ length: n[1] - n[0] + 1 }, (_, k) => n[0] + k) : []; // « déc.-mars » (2 années) : pas sûr
+  if (ms.some((_, k) => k < ms.length - 1 && plage(k))) return []; // relecture D255 : plage parmi 3 mois ou plus (« janv.-mars et juin ») : pas dépliée, reste un bloc
   return [...new Set(n)];
 };
 // D255 : payeur qui se paie sur ce qu'il reverse (dernier mot du motif « retenue », comme api/_compta_paiements.js › rapprocherLoyers)
@@ -328,7 +330,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       // au mois : dépense prouvée de ce mois (le registre en bloc reste hors trésorerie)
       const rr = encaisses && encaisses.get(`${b.nom}|${ir}`);
       if (rr && rr.retenuesReleve > 0) {
-        { const p = payeurRetenu(retenu, `${r.source || ''} ${r.objet || ''}`), mm = Number(String(rr.moisReleve || '').slice(5, 7)); if (p && mm) retenuesLues.set(`${p}|${mm}`, (retenuesLues.get(`${p}|${mm}`) || 0) + rr.retenuesReleve); }
+        { const p = payeurRetenu(retenu, `${r.source || ''} ${r.objet || ''}`), mm = Number(String(rr.moisReleve || '').slice(5, 7)); if (p && mm && compte(m)) retenuesLues.set(`${p}|${mm}`, (retenuesLues.get(`${p}|${mm}`) || 0) + rr.retenuesReleve); }
         ajoute(m, 'depenses', rr.retenuesReleve); ajouteFam(m, 'Commissions', rr.retenuesReleve);
         if (compte(m)) { relevesRetenues++; detail.push({ k: 'depenses', m, date: String(r.date || an), libelle: court(`retenues ${r.source || ''} lues sur le relevé de versement`), montant: rr.retenuesReleve, source: rr.mandant ? 'relevé du compte du gérant (pièce et mouvement)' : 'relevé de versement (pièce) + crédit lu (banque)' }); }
       }
@@ -367,7 +369,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         // D255 : bloc de retenues d'un gérant ou d'une plateforme dont CHAQUE mois cité a ses retenues lues sur un relevé relié, et dont le
         // total = leur somme au centime : déjà dans la trésorerie (retenues lues, pièce + versement) ; ni compté une 2e fois ni « à découper »
         const pb = payeurRetenu(retenu, `${c.fournisseur || ''} ${c.justificatif || ''}`), mb = moisDuBloc(c.objet);
-        if (pb && mb.length >= 2 && mb.every((k) => retenuesLues.has(`${pb}|${k}`)) && mb.reduce((a, k) => a + retenuesLues.get(`${pb}|${k}`), 0) === v) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges : = retenues lues sur les relevés de versement des mêmes mois (déjà comptées)`, sansArgent: true }); continue; }
+        if (pb && mb.length >= 2 && mb.every((k) => retenuesLues.has(`${pb}|${k}`)) && mb.reduce((a, k) => a + retenuesLues.get(`${pb}|${k}`), 0) === v) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges : = retenues lues sur les relevés de versement des mêmes mois (déjà comptées)`, dejaCompte: true }); continue; }
         if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, bloc: true }; horsTreso.push(x); blocs.push(x); }
         continue;
       }
