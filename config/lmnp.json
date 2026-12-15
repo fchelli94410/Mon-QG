@@ -1504,7 +1504,7 @@
      },
      "dossier": "{BANQUES}/BRED",
      "moisSuivant": true,
-     "collecte": "toi",
+     "collecte": "pc:bred",
      "ou": "BRED (code SMS)"
     },
     {
@@ -1588,7 +1588,7 @@
       "f": ""
      },
      "dossier": "{BANQUES}/Société Générale",
-     "collecte": "toi",
+     "collecte": "pc:sg",
      "ou": "Société Générale (code SMS)"
     },
     {
