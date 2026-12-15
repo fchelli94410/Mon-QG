@@ -234,7 +234,12 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     const k = coeur({ qui: 'tri' });
     const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente'); // les autres sont vues plus haut (boucle « ouvertes »)
     // audit 10 : accusés illisibles (lus = null) → rien n'est fermé (un accusé déjà lu pourrait passer pour la réponse) ; au passage suivant
-    if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, internet_id: m.internetMessageId || null, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview, lireTexte: entier(m) }, { seulementSansNotion: true, lus, doutes }).catch(() => {});
+    // C159 : seuls les mails qui peuvent répondre à l'une d'elles passent par mailRecu, qui relit la base à chaque appel (100 lectures avant)
+    const { reponseFerme } = await import('./_coeur/regles.js');
+    if (seules.length && lus) for (const m of recus.slice(0, 100)) {
+      const mail = { id: m.id, internet_id: m.internetMessageId || null, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview, lireTexte: entier(m) };
+      if (seules.some((r) => reponseFerme(r, mail) !== 'non')) await k.mailRecu(mail, { seulementSansNotion: true, lus, doutes }).catch(() => {});
+    }
   }
   // 03/12 (Franck) : « nouveau message dans votre espace » d'un organisme (impôts, Ameli, AG2R…) avec une attente ouverte
   // → tâche « Lire sur <site> la réponse » (la réponse n'arrive jamais par mail)

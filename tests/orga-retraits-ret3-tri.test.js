@@ -153,3 +153,15 @@ test('C158 : 1re réponse pas sûre → une question, lue une seule fois ; la 2e
     assert.ok(textes.slice(2).every((t) => /FIN/.test(t) && !/VIEUX TEXTE/.test(t)), 'lue en entier, sans le mail cité');
   } finally { global.fetch = suite; RECUS.splice(0, RECUS.length, ...avant); C.imposerCopie(null); C.imposerLecture(null); void M; }
 });
+
+test('C159 : 60 mails sans rapport ne font pas relire la base des attentes un par un', async () => {
+  const { M } = monde(true); void M;
+  const avant = RECUS.length, suite = global.fetch; let lectures = 0;
+  for (let i = 0; i < 60; i++) RECUS.push({ ...RECUS[0], id: 'x' + i, conversationId: 'ailleurs-' + i, internetMessageId: '<x' + i + '@autre>', from: { emailAddress: { name: 'Autre', address: 'a' + i + '@autre-exemple' + i + '.fr' } } });
+  global.fetch = /** @type {any} */ (async (url, o = {}) => { if (/qg_relances\?/.test(String(url)) && (!o.method || o.method === 'GET')) lectures++; return suite(url, o); });
+  try {
+    await silence(() => suivreEnvois('AT', /** @type {any} */ ({ envoisJusqua: iso(MAINTENANT), envoisIds: [] }), [], MAINTENANT));
+    assert.equal(T.qg_relances.find((x) => x.id === 'rc-coeur').statut, 'fermee', 'la vraie réponse ferme toujours');
+    assert.ok(lectures < 25, lectures + ' lectures des attentes');
+  } finally { global.fetch = suite; RECUS.length = avant; C.imposerCopie(null); C.imposerLecture(null); }
+});

@@ -199,7 +199,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
     {
       await enHaut(); const av = await ordreDe(0), d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t6"]'), b2 = await boite('.jt-jour:first-child .jt-liste > .jt-carte[data-id]:nth-child(2)');
       await glisser(d1, Array.from({ length: 8 }, (_, k) => [d1[0], d1[1] + (b2.y + b2.height * 0.75 - d1[1]) * (k + 1) / 8]));
-      const ap = await ordreDe(0), vu = await pg.locator('#t-annuler').isVisible();
+      const ap = await ordreDe(0), vu = await pg.locator('#t-annuler').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false); // PC chargé : le bandeau peut tarder
       if (vu) { await pg.click('#t-annuler'); await pg.waitForTimeout(1200); }
       const dern = monde.journal.filter((a) => a.action === 'glisser').pop() || { ids: [] };
       verifier(ap.indexOf('t6') > 0 && vu && JSON.stringify(dern.ids) === JSON.stringify(av.filter(Boolean)), `${L} F1 : réordonner propose « Annuler », qui renvoie l'ordre d'avant (${av.join(',')} → ${ap.join(',')} → ${dern.ids.join(',')})`);
