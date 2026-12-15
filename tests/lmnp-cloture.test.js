@@ -210,3 +210,9 @@ test('2e relecture D235 : « payée par » n\'est pas un PAR, une date n\'est pa
   const deux = ecrituresCloture({ an: AN, charges: [ch({ Fournisseur: 'Cabinet', 'Montant TTC': '100' }), ch({ Date: '2031-07-10', Fournisseur: 'Cabinet', 'Montant TTC': '100' })], recettes: [], provisionsN1: prov });
   assert.equal(deux.provisionsReprises.length, 0, 'ambiguë : reste au contrôle bloquant');
 });
+
+test('feuille de saisie : la source des cases du bilan est celle du 2033-A calculé (D234, liasse.a.source), plus « Bilan N » en dur', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
+  assert.match(src, /bilan: liasse\.a && liasse\.a\.source \? \[\{ nom: String\(liasse\.a\.source\) \}\]/);
+});
