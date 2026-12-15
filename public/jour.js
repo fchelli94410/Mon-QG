@@ -14,7 +14,7 @@ import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.j
 import { ouvrirQuestion } from './question.js?v=5'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=3'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=10'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=4'; import { proposerRevue } from './idees.js?v=9';
-import { brancherPlanche, chargerPlanche } from './huit.js?v=12'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=15'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
+import { brancherPlanche, chargerPlanche } from './huit.js?v=12'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=16'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 

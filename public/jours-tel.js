@@ -196,12 +196,26 @@ export function pageJour(d, j, i) {
 export function pageJours(d, { page = 0, luLe = null } = {}) {
   const jours = (d && d.jours) || [];
   const manque = ((d && d.manque) || []).filter((m) => m && m.source === 'D4').map((m) => `<p class="jt-manque">${esc(m.texte || m)}</p>`).join(''); // agenda pas lu : dit en clair (DON1)
-  return `<div class="a4 jt${luLe ? ' vue-gardee' : ''}" data-aujourdhui="${esc((d && d.aujourdhui) || '')}">`
+  return `<div class="a4 jt${luLe ? ' vue-gardee' : ''}${vueLarge() ? ' large' : ''}" data-aujourdhui="${esc((d && d.aujourdhui) || '')}">`
     + `<div class="horsligne" role="status">${ic('nuage')}<span class="hl-hors">${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span>${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>${manque}`
     + `<div class="jt-jours" id="jt-jours" aria-label="Les 8 jours">${jours.map((j, i) => pageJour(d, j, i)).join('')}</div>`
     + `<nav class="jt-points" aria-label="Choisir un jour">${jours.map((j, i) => `<button data-aller="${i}" aria-label="${esc(nomsJour(j, i).long)}"${i === page ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</nav>`
     + `<div class="jt-poubelle" aria-hidden="true">${ic('archive')}<span>Lâcher ici pour archiver</span></div>` // C131 : la « poubelle » de Trello, visible seulement pendant qu'on tient une tâche
+    + `<button class="jt-zoom" data-zoom aria-pressed="${vueLarge()}" aria-label="${vueLarge() ? 'Revenir à un jour à la fois' : 'Voir plusieurs jours à la fois'}">${vueLarge() ? '↘↖' : '↙↗'}</button>` // C141 : le bouton de zoom de Trello
     + '<div class="annonce" role="status" aria-live="polite"></div></div>';
+}
+/** C141 (utilisateur, 14/12 : « ok pour le 1 », image du bouton ↙↗ de Trello) : vue d'ensemble, 2 jours et le bord du 3e visibles
+ *  (tout réduit, comme Trello) ; le choix est gardé sur l'appareil. */
+const CLE_LARGE = 'qg_jours_large';
+export const vueLarge = () => { try { return localStorage.getItem(CLE_LARGE) === '1'; } catch { return false; } };
+function basculerLarge() {
+  const a = document.querySelector('.a4.jt'), p = $('#jt-jours'); if (!a || !p) return;
+  const i = pageVue(p), oui = !a.classList.contains('large');
+  try { localStorage.setItem(CLE_LARGE, oui ? '1' : '0'); } catch { /* appareil plein : la vue change quand même */ }
+  a.classList.toggle('large', oui);
+  const b = a.querySelector('[data-zoom]'); if (b) { b.setAttribute('aria-pressed', String(oui)); b.setAttribute('aria-label', oui ? 'Revenir à un jour à la fois' : 'Voir plusieurs jours à la fois'); b.textContent = oui ? '↘↖' : '↙↗'; }
+  p.querySelectorAll('.jt-liste').forEach(majSuite);
+  const pp = $('#jt-jours'); if (pp) { const l = panneaux(pp); pp.scrollTo({ left: oui ? Math.max(0, l[i].getBoundingClientRect().left - pp.getBoundingClientRect().left + pp.scrollLeft - 16) : xDe(pp, l[i]), behavior: 'auto' }); }
 }
 export const squeletteJours = () => '<div class="a4 jt charge" aria-busy="true" aria-label="Chargement"><div class="jt-jours"><section class="jt-jour"><header class="jt-tete"><h2><span class="sq" style="width:170px;height:28px"></span></h2></header>'
   + `<ul class="jt-liste">${[210, 170, 230].map((w) => `<li class="jt-carte"><span class="jt-rond"><i></i></span><span class="corps"><span class="sq" style="width:${w}px;height:22px"></span></span></li>`).join('')}</ul></section></div></div>`;
@@ -283,7 +297,8 @@ function prechargerJour(i) {
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];
-const xDe = (p, s) => (s ? Math.max(0, s.offsetLeft - (p.clientWidth - s.offsetWidth) / 2) : 0);
+// C141 : mesuré à l'écran (getBoundingClientRect), juste aussi quand les jours sont réduits (vue d'ensemble, zoom)
+const xDe = (p, s) => { if (!s) return 0; const r = s.getBoundingClientRect(), q = p.getBoundingClientRect(); return Math.max(0, r.left - q.left + p.scrollLeft - (p.clientWidth - r.width) / 2); };
 const pageVue = (p) => { let k = 0, e = Infinity; panneaux(p).forEach((s, i) => { const x = Math.abs(xDe(p, s) - p.scrollLeft); if (x < e) { e = x; k = i; } }); return k; };
 function suivre() {
   const p = $('#jt-jours'); if (!p || !p.clientWidth) return;
@@ -400,6 +415,7 @@ function brancher(racine) {
     const al = t.closest('[data-aller]'); if (al) { allerA(Number(al.dataset.aller)); return; }
     if (t.closest('[data-cocher]')) { cocher(t.closest('.jt-carte')); return; }
     const rdv = t.closest('[data-rdv]'); if (rdv) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: rdv.dataset.cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } return; } // ECR34 : iPhone = Calendrier tout de suite ; ailleurs la page Agenda
+    if (t.closest('[data-zoom]')) { basculerLarge(); return; }
     if (t.closest('.jt-ajout[data-ajout]')) { ouvrirSaisie(t.closest('.jt-jour')); return; } // C140 : on écrit dans la colonne, comme Trello
     if (t.closest('[data-ajout]')) { const s = t.closest('.jt-jour'); ouvrirAjouter(o, { jour: s && s.dataset.i !== '0' ? s.dataset.date : null }); return; }
     if (t.closest('[data-alertes]')) { o.etat.asavoirDe = { source: 'huit', extra: '' }; o.charger('asavoir'); return; }

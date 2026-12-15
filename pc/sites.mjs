@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['sms', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
+const CHAMPS = ['codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -55,6 +55,17 @@ export function validerConfig(conf) {
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
+    if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
+    // D200 : codeMail = motif de l'expéditeur du mail qui porte le code (lu dans Outlook du PC) ; jamais pour une banque
+    if (s.codeMail !== undefined) { try { new RegExp(s.codeMail, 'i'); } catch { pb.push(`${n} : motif codeMail illisible`); } if (s.banque || /banque/.test(String(s.type))) pb.push(`${n} : codeMail interdit pour une banque`); }
+    // D196 : parcours = boutons à cliquer pour un rapport (Airbnb) : { ouvrir, lignes, etapes[], fermer } ; motifs lisibles, jamais un mot interdit
+    if (s.parcours !== undefined) {
+      const pc = s.parcours, motifs = [pc.ouvrir, pc.lignes, pc.fermer, ...(Array.isArray(pc.etapes) ? pc.etapes : [])];
+      if (!pc.lignes || !Array.isArray(pc.etapes) || !pc.etapes.length) pb.push(`${n} : parcours sans lignes ou sans étapes`);
+      for (const m of motifs.filter(Boolean)) { try { new RegExp(m, 'i'); } catch { pb.push(`${n} : motif de parcours illisible`); } if (INTERDIT.test(String(m).replace(/\\./g, ''))) pb.push(`${n} : parcours avec un mot interdit (« ${m} »)`); }
+    }
+    // D196 : parMail = les documents du site arrivent par mail (règle de config/lmnp.json › collecteMails) : le robot n'y télécharge plus rien
+    if (s.parMail !== undefined && s.parMail !== true) pb.push(`${n} : parMail vaut true ou est absent`);
     // 14/12 : sms = motif du nom du site dans le texte du SMS lu sur le PC (pc/sms-pc.mjs) ; jamais pour une banque (lecture seule, validation dans son appli)
     if (s.sms !== undefined) { if (typeof s.sms !== 'string' || !s.sms.trim() || s.type === 'banque') pb.push(`${n} : sms = motif du nom du site (pas de banque)`); else { try { new RegExp(s.sms, 'i'); } catch { pb.push(`${n} : motif sms illisible`); } } }
     if (s.clavierVirtuel !== undefined) {
@@ -124,7 +135,7 @@ export function boutonPermis(texte, banque) {
 // Ce que montre la page APRÈS l'envoi du formulaire : code (SMS, double authentification), captcha, ou rien de bloquant.
 // Les lignes « mot de passe oublié ? recevez un code par SMS » et « protégé par reCAPTCHA » ne comptent pas.
 const CODE = /code (de v[ée]rification|de s[ée]curit[ée]|de confirmation|à usage unique|re[çc]u|envoy[ée])|double authentification|authentification forte|v[ée]rifi(ez|er|cation de) votre identit[ée]|saisissez le code|entrez le code|par sms|envoy[ée] par sms|one-time|two-factor|2fa|verification code|(validez|confirmez) (la connexion|depuis|sur)[^.\n]{0,30}(appli|t[ée]l[ée]phone)/i;
-const CAPTCHA = /je ne suis pas un robot|i'?m not a robot|v[ée]rifi(ez|cation) que vous [êe]tes (un )?humain|are you human|checking your browser|r[ée]solvez le captcha|saisissez les caract[èe]res|complete the captcha/i;
+const CAPTCHA = /je ne suis pas un robot|make sure you'?re human|assurer que vous [êe]tes (un )?humain|i'?m not a robot|v[ée]rifi(ez|cation) que vous [êe]tes (un )?humain|are you human|checking your browser|r[ée]solvez le captcha|saisissez les caract[èe]res|complete the captcha/i;
 const SANS_IMPORTANCE = /oubli|forgot|prot[ée]g[ée] par recaptcha|protected by recaptcha|recaptcha.{0,40}(confidentialit|privacy|conditions|terms)/i;
 export function blocage(texte = '') {
   const t = String(texte).split('\n').filter((l) => !SANS_IMPORTANCE.test(l)).join('\n');
@@ -205,4 +216,15 @@ export function dossierOneDrive(env = {}, existe = () => false) {
     if (racine && existe(path.join(racine, '00 - Claude'))) return path.join(racine, '00 - Claude');
   }
   return null;
+}
+
+// D196 (15/12) : clé d'un rapport choisi dans une liste de boutons (« janvier 2026 2 160,13 € » ou titre « janvier 2026 ») :
+// le mois et l'année seulement (le montant peut changer) ; montant nul = rien à prendre ; sans mois lisible = null
+const MOIS_FR = 'janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre';
+export function moisDuBouton(texte) {
+  const t = String(texte || '').replace(/\s+/g, ' ').trim();
+  const m = new RegExp(`(${MOIS_FR}) (\\d{4})`, 'i').exec(t);
+  if (!m) return null;
+  const montant = /(\d[\d\s ]*,\d{2})\s*€/.exec(t.slice(m.index + m[0].length)); // après le mois et l'année
+  return { cle: `${m[1].toLowerCase()} ${m[2]}`, nul: !!montant && /^0+,00$/.test(montant[1].replace(/[\s ]/g, '')) };
 }

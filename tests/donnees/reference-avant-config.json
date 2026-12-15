@@ -1876,8 +1876,8 @@
         "re": "airbnb.{0,40}(annuel|r[ée]capitulatif|rapport)|booking.{0,40}(annuel|r[ée]capitulatif)|(annuel|rapport).{0,30}(airbnb|booking)",
         "f": "i"
        },
-       "collecte": "toi",
-       "ou": "Airbnb et Booking (espace hôte, janvier)"
+       "collecte": "robot:airbnb",
+       "ou": "Airbnb : rapports des revenus pris par le robot du PC (D196) ; Booking : factures par mail"
       }
      ]
     }
@@ -2397,8 +2397,8 @@
       "re": "booking.*commission|commission.*booking",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "Booking (extranet, code SMS)",
+     "collecte": "mail",
+     "ou": "mail de Booking (facture PDF jointe, D196)",
      "activite": true,
      "parAn": {
       "2025": {
@@ -2687,8 +2687,8 @@
       "re": "booking.*commission|commission.*booking",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "Booking (extranet, code SMS)",
+     "collecte": "mail",
+     "ou": "mail de Booking (facture PDF jointe, D196)",
      "activite": true,
      "parAn": {
       "2025": {
