@@ -133,6 +133,21 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       versements.push({ id, payeur, du: plus(rc.faitLe, -2), au: plus(rc.faitLe, 10), centimes: rc.versement.centimes, fichier: rc.fichier });
       for (const l of pris) l.recap = id;
     }
+    // D252 : mois sans état récapitulatif : le virement du gérant = Σ « à votre crédit » des comptes-rendus du mois de TOUS ses comptes
+    // lus (compte du bien et comptes hors LMNP, nuits.versements.<clé>.dossiers), crédit cherché du 1er du mois au 5 du suivant ;
+    // un compte-rendu manquant donne une autre somme : aucun crédit au centime, rien de prouvé. Compte en double différent, autre
+    // mouvement (report…) ou mois déjà cité par un état récapitulatif : rien.
+    const parMoisG = new Map();
+    for (const l of lots.values()) { if (!parMoisG.has(l.mois)) parMoisG.set(l.mois, []); parMoisG.get(l.mois).push(l); }
+    for (const [m, ls] of parMoisG) {
+      const suivis = ls.filter((/** @type {any} */ l) => bienDuCompte(l.compte));
+      if (!suivis.length || ls.some((/** @type {any} */ l) => l.recap || l.ko || typeof l.verse !== 'number' || (l.autres || []).some((/** @type {any} */ a) => a.centimes))) continue;
+      const total = ls.reduce((/** @type {number} */ a, /** @type {any} */ l) => a + l.verse, 0);
+      if (!(total > 0)) continue;
+      const id = `${cg}|${m}|${total}`;
+      versements.push({ id, payeur, du: `${m}-01`, au: `${moisSuivant(m)}-05`, centimes: total, fichier: ls.map((/** @type {any} */ l) => l.fichier).join(' + ') });
+      for (const l of suivis) l.recap = id;
+    }
     for (const l of lots.values()) {
       const b = bienDuCompte(l.compte);
       if (!b) continue;
@@ -192,7 +207,9 @@ export async function relevesVersements(at, o) {
   const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && ((v.comptes && v.comptes[b.id]) || (v.immeubles && v.immeubles[b.id]))));
   const lister = o.lister || (async () => {
     const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [];
-    for (const b of biens) for (const d of L.dossiersLus(b, an)) {
+    // D252 : dossiers propres à un type de pièce (comptes-rendus des autres comptes du gérant, hors LMNP)
+    const extra = Object.values(regles.versements || {}).flatMap((/** @type {any} */ v) => (v && Array.isArray(v.dossiers) ? v.dossiers : []));
+    for (const d of [...new Set([...biens.flatMap((/** @type {any} */ b) => L.dossiersLus(b, an)), ...extra])]) {
       const r = await L.fichiersDe(at, d).catch((/** @type {any} */ e) => { if (e.reconnect) throw e; erreurs.push(`${d} : ${e.message}`); return { fichiers: [] }; });
       for (const f of r.fichiers) vus.set(f.id, f);
     }

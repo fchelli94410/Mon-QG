@@ -140,7 +140,8 @@ test('D249 : gérance — état récapitulatif = versement si le compte du bien 
   const deux = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', '2031-11', 70000, 10000), recap, { ...recap, faitLe: '2031-11-25', fichier: 'recap bis' }] });
   assert.ok(deux.lignes.every((l) => l.versement === null), 'compte-rendu cité par deux récapitulatifs : rien de prouvé');
   const seul = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', '2031-11', 70000, 10000)] });
-  assert.equal(seul.versements.length, 0, 'compte-rendu sans récapitulatif : aucun versement inventé');
+  // D252 : sans récapitulatif, versement = Σ des comptes-rendus lus du mois (ici un seul compte), cherché du 1er au 5 du mois suivant
+  assert.deepEqual(seul.versements.map((x) => [x.centimes, x.du, x.au]), [[60000, '2031-11-01', '2031-12-05']]);
   const sansCrg = normaliserReleves({ biens: B, regles: R, gerance: [recap] });
   assert.equal(sansCrg.versements.length, 0, 'compte du bien sans compte-rendu lu : récapitulatif inutilisable');
 });
@@ -267,4 +268,28 @@ test('BLOQUANT D250 : charge que le registre dit « retenue par le gérant » ma
   // relecture D250 (MOYEN) : charge que la règle « retenue » ne vise pas, montant rond, sans nom dans le libellé : jamais prise par le montant seul
   const autre = { id: 'c', bien: 'A', date: '2031-02', fournisseur: 'Banque Y', objet: 'Frais', montant: 200000 };
   assert.notEqual(relierPaiements({ lignes: [autre], debits: [dm(2000, 'A')], retenu: /agence z/i, an: 2031 }).get('c').comment, 'debit');
+});
+
+test('BLOQUANT D252 : gérance sans état récapitulatif — Σ « à votre crédit » des comptes-rendus du mois de tous les comptes du gérant = crédit qui le nomme → prouvé ; compte-rendu manquant, report ou mois déjà récapitulé → rien', () => {
+  const B = [{ id: 'g', nom: 'G' }];
+  const R = { versements: { gerance: { type: 'gerance', payeur: 'agencez', comptes: { g: ['00001'] } } } };
+  const crg = (compte, mois, loyer, retenues, autres = []) => ({ fichier: `crg ${compte} ${mois}`, mois, lots: [{ compte, loyer, retenues, autres, verse: loyer - retenues + autres.reduce((a, x) => a + x.centimes, 0) }], comptes: [], erreurs: [] });
+  const trois = [crg('00001', '2031-04', 69147, 6154), crg('00009', '2031-04', 92615, 8234), crg('00008', '2031-04', 0, 0)];
+  const n = normaliserReleves({ biens: B, regles: R, gerance: trois });
+  assert.deepEqual(n.versements.map((v) => [v.centimes, v.du, v.au]), [[147374, '2031-04-01', '2031-05-05']], 'studio 629,93 + autre compte 843,81 + parking 0');
+  const L = { id: 'x', bien: 'G', date: '2031-04', source: 'Agencez', objet: 'loyer avril', montant: 69147 };
+  const ok = rapprocherLoyers({ loyers: [L], credits: [credit('2031-04-17', 1473.74, 'VIR RECU DE: AGENCEZ / MOTIF: CRG du 16/04/2031')], an: 2031, retenu: /agencez/i, releves: n });
+  assert.equal(ok.get('x')?.comment, 'releve');
+  // compte-rendu d'un autre compte manquant : la somme lue (629,93) ne retombe sur aucun crédit
+  const manque = normaliserReleves({ biens: B, regles: R, gerance: [trois[0]] });
+  assert.equal(rapprocherLoyers({ loyers: [L], credits: [credit('2031-04-17', 1473.74, 'DE: AGENCEZ')], an: 2031, retenu: /agencez/i, releves: manque }).get('x'), undefined);
+  // crédit d'un autre mois, ou qui ne nomme pas le gérant sur un compte non attitré : rien
+  assert.equal(rapprocherLoyers({ loyers: [L], credits: [credit('2031-05-17', 1473.74, 'DE: AGENCEZ')], an: 2031, retenu: /agencez/i, releves: n }).get('x'), undefined);
+  assert.equal(rapprocherLoyers({ loyers: [L], credits: [credit('2031-04-17', 1473.74, 'VIR RECU DE: AUTRE')], an: 2031, retenu: /agencez/i, releves: n }).get('x'), undefined);
+  // un compte du mois avec un autre mouvement (report, dépense) : mois entier sans versement
+  const report = normaliserReleves({ biens: B, regles: R, gerance: [trois[0], crg('00009', '2031-04', 92615, 8234, [{ centimes: -500 }])] });
+  assert.equal(report.versements.length, 0);
+  // même compte lu deux fois aux montants différents : rien
+  const double = normaliserReleves({ biens: B, regles: R, gerance: [...trois, crg('00009', '2031-04', 92615, 8000)] });
+  assert.equal(double.versements.length, 0);
 });
