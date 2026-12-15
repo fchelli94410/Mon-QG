@@ -226,6 +226,17 @@ test('BLOQUANT D253 : CRG de 2 folios lu comme un seul CRG (reports pas comptés
   assert.ok(deux.erreurs.length > 0);
 });
 
+test('BLOQUANT D253 (relecture) : folio d\'un autre compte, d\'un autre mois, « Folio 01 » ou après un CRG totalisé = jamais collé', () => {
+  const autreCompte = lireCompteRenduGerance([crgDeuxFolios[0], crgDeuxFolios[1].replace('001 - 00903', '001 - 00904')], 'f');
+  assert.equal(autreCompte.lots.length, 2); assert.ok(autreCompte.erreurs.length > 0);
+  const autreMois = lireCompteRenduGerance([crgDeuxFolios[0], crgDeuxFolios[1].replace('AVRIL 2031', 'MAI 2031')], 'f');
+  assert.equal(autreMois.lots.length, 2); assert.ok(autreMois.erreurs.length > 0);
+  const folio01 = lireCompteRenduGerance([crgDeuxFolios[0], crgDeuxFolios[1].replace('Folio 2', 'Folio 01')], 'f');
+  assert.equal(folio01.lots.length, 2); assert.ok(folio01.erreurs.length > 0);
+  const apresTotal = lireCompteRenduGerance([crgStudio, crgDeuxFolios[1].replace('001 - 00903', '001 - 00901').replace('AVRIL 2031', 'MARS 2031')], 'f');
+  assert.equal(apresTotal.lots.length, 2); assert.ok(apresTotal.erreurs.length > 0);
+});
+
 test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, virement du mois, soldes au centime', () => {
   const t = releve({
     periodeLot: 'Loyer 300,00\nProvisions Charges 20,00\nTaxe ordures ménagères 100,00\nTotal période 420,00\n',

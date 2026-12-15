@@ -76,7 +76,7 @@ function lireUnCRG(t, fichier) {
     if (iSous < 0) erreurs.push(`${fichier} : « Sous-total sur la période » des loyers encaissés illisible`);
     else {
       const sousTotal = montantLigne(lignes[iSous]);
-      const detail = lignes.slice(iRec + 1, iSous).map(montantLigne).filter((x) => x !== null);
+      const detail = lignes.slice(iRec + 1, iSous).filter((l) => !/^(Solde interm[ée]diaire|Report\b)/i.test(l)).map(montantLigne).filter((x) => x !== null); // D253 : reports entre folios
       if (sousTotal === null) erreurs.push(`${fichier} : montant du sous-total des loyers illisible`);
       else {
         loyer = sousTotal;
@@ -167,7 +167,11 @@ export function lireCompteRenduGerance(texte, fichier = '') {
   for (const d of docs) {
     // D253 : un CRG de plusieurs folios répète l'en-tête à chaque page ; la page « Folio 2+ » qui commence par « Report D € C € »
     // continue le CRG d'avant (sinon chaque folio était lu comme un CRG à part, sans total ou sans loyers).
-    const suiteFolio = groupes.length && /^Report\b.*€/im.test(d) && /\bFolio\s*([2-9]|\d{2,})\b/.test(d);
+    // Collée seulement au CRG ouvert du MÊME compte et du MÊME mois, pas encore totalisé (relecture D253 : sinon le compte ou le mois
+    // de la page collée était perdu sans erreur) ; un folio orphelin reste un document à part, donc en erreur.
+    const cle = (x) => [(/\b\d{3}\s*-\s*(\d{5})\b/.exec(x) || [])[1], (new RegExp(`\\b(${MOIS.join('|')})\\s+(\\d{4})\\b`).exec(plier(x).toUpperCase()) || [])[0]].join('|');
+    const prec = groupes[groupes.length - 1] || '';
+    const suiteFolio = groupes.length && /^Report\b.*€/im.test(d) && /\bFolio\s*([2-9]|[1-9]\d+)\b/.test(d) && !/^Total sur la p[ée]riode/im.test(prec) && cle(d) === cle(prec) && !/\|$|^\|/.test(cle(d));
     if (!groupes.length || (/COMPTE-RENDU DE GERANCE/i.test(d) && !suiteFolio)) groupes.push(d);
     else groupes[groupes.length - 1] += '\n' + d;
   }
