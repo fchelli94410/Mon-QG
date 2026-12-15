@@ -99,3 +99,7 @@ test('D225 : op a-toi, demande refusée hors liste fermée, acceptée puis jamai
   assert.equal(r.st, 200);
   assert.equal((await appel('GET')).rep.ouvertes.length, 0);
 });
+
+test('D225 : bouton refusé s’il mène hors de l’appli (//site, /\\site)', () => {
+  for (const lien of ['//x.com', '/\\x.com', '/a\\b', 'https://x.com']) assert.ok(validerDemande({ ...base, cause: 'sms', lien }).some((e) => /bouton/.test(e)), lien);
+});

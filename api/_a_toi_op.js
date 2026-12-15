@@ -18,7 +18,7 @@ export async function opAToi(req, res, d = {}) {
   const corps = req.method !== 'POST' ? {} : req.body && typeof req.body === 'object' ? req.body : await (await import('./_lib.js')).readBody(req).catch(() => ({}));
   const robot = req.method === 'POST' && (corps.demande || corps.action === 'alertes') ? await (d.robot || (await import('./_direct.js')).vientDeGithub)(req) : false;
   if (corps.action === 'alertes' && !robot) return send(res, 401, { erreur: 'robot GitHub seulement' });
-  if (!robot && !(d.session ? d.session(req, res) : /** @type {any} */ (lib).guard(req, res))) return;
+  if (!robot && !(d.session ? d.session(req, res) : (await import('./_lib.js')).guard(req, res))) return;
   const notifier = d.notifier || (async () => (await import('./_push.js')).notifierTelephones());
   const liste = listeDe(await lire(CLE_A_TOI));
   const alerter = async (/** @type {any} */ a) => {

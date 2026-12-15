@@ -31,7 +31,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   e.waitUntil(fetch('/api/home?op=push&quoi=resume', { credentials: 'same-origin', cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    .then((t) => self.registration.showNotification((t && t.titre) || 'Mon QG', { body: (t && t.corps) || 'Résumé du jour : ouvrir l’appli (session à rouvrir).', icon: '/icons/icon-192.png', tag: 'resume-du-jour', data: { lien: t && /^\/[^/\s]/.test(String(t.lien || '')) ? t.lien : '/' } })));
+    .then((t) => self.registration.showNotification((t && t.titre) || 'Mon QG', { body: (t && t.corps) || 'Résumé du jour : ouvrir l’appli (session à rouvrir).', icon: '/icons/icon-192.png', tag: 'resume-du-jour', data: { lien: t && /^\/[^/\s\\][^\s\\]*$/.test(String(t.lien || '')) ? t.lien : '/' } })));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

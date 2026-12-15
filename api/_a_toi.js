@@ -26,7 +26,7 @@ export function validerDemande(d) {
   if (!String(d.quoi || '').trim()) e.push('quoi manquant');
   if (!String(d.pourquoi || '').trim()) e.push('pourquoi manquant');
   if (!(Number(d.minutes) > 0)) e.push('temps estimé manquant (minutes)');
-  if (!/^\/[^\s/][^\s]*$/.test(String(d.lien || ''))) e.push('bouton manquant : lien vers l’endroit exact de l’appli (« /page… »)');
+  if (!/^\/[^\s/\\][^\s\\]*$/.test(String(d.lien || ''))) e.push('bouton manquant : lien vers l’endroit exact de l’appli (« /page… »)');
   const notees = new Set((Array.isArray(d.voies) ? d.voies : []).filter((v) => v && VOIES.includes(v.voie) && String(v.resultat || '').trim()).map((v) => v.voie));
   const exigees = d.cause === 'info_utilisateur' ? VOIES : ['sms', 'captcha', 'validation_telephone'].includes(d.cause) ? ['sites_pc'] : [];
   for (const v of exigees) if (!notees.has(v)) e.push(`voie non essayée ou non notée : ${v}`);
@@ -90,5 +90,5 @@ export function texteAlerte(a) {
   if (!n) return null;
   const premiere = (a.immediates[0] || a.groupee[0] || a.relances[0]);
   const titre = a.immediates.length ? 'Mon QG : à faire tout de suite' : `Mon QG : ${n} chose${n > 1 ? 's' : ''} à faire`;
-  return { titre, corps: `${premiere.quoi}${n > 1 ? ` (et ${n - 1} autre${n > 2 ? 's' : ''})` : ''}`.slice(0, 200), lien: a.immediates.length ? premiere.lien : '/a-toi' };
+  return { titre, corps: `${premiere.quoi}${n > 1 ? ` (et ${n - 1} autre${n > 2 ? 's' : ''})` : ''}`.slice(0, 200), lien: a.immediates.length || n === 1 ? premiere.lien : '/' }; // '/' tant que l'écran /a-toi n'existe pas (lot 2)
 }
