@@ -334,6 +334,8 @@
  "rechercheMails": {"amzn": "amazon", "amz": "amazon"},
  "noteRechercheMailsSans": "08/12 (Franck, « go » 19 h 38) : débits jamais cherchés dans les mails : ils se justifient par un contrat, un échéancier ou un avis (impôts, taxes, cotisations, prêts, assurances). Chèques et retraits d'espèces aussi (le relevé ne dit pas à qui). Les fournisseurs à contrat (5e élément true de fournisseurs) sont aussi écartés. Ils restent « à justifier » tant que le pointage ne lit pas leur échéancier.",
  "rechercheMailsSans": {"re": "\\b(?:ch[eè]que|chq|cheq)(?=[\\s.:#n°]*\\d)|^\\s*(?:ch[eè]que|chq|cheq)\\b|\\bremise (?:de )?(?:ch[eè]ques?|chq)\\b|\\bretraits?\\b|\\bdab\\b|\\b(?:retrait|versement)s? (?:d.)?esp[eè]ces\\b|imp[oô]ts?|dgfip|tr[ée]sor public|finances publiques|urssaf|\\btaxes?\\b|cotisations? (?:sociales|urssaf|retraite|madelin)|[ée]ch[ée]ance pr[eê]t|pr[eê]t immo|remboursement pr[eê]t|assurance|mutuelle|pr[ée]voyance", "f": "i"},
+ "noteDossierCommun": "D318 (15/12/2026) : dossier des charges communes de l'activité LMNP (honoraires du comptable, frais communs à tous les biens) : une facture qui y est rangée vaut pour tout compte qui paie des biens.",
+ "dossierCommun": {"re": "/LMNP\\d\\d/Commun/"},
  "comptesMixtes": {
   "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI|bunq principal$)",
   "f": ""

@@ -181,6 +181,62 @@ ${versements ? `Versements effectués et autres mouvements\n${versements}\n` : '
 ${soldeFinal}${sep}Solde`;
 };
 
+// D253 : CRG sur 2 folios (en-tête répété, « Solde intermédiaire à reporter » puis « Report ») = UN seul CRG.
+const crgDeuxFolios = [`${entete('00903')}
+AVRIL 2031
+5 Rue des Essais
+Pour mémoire
+Détail des loyers émis pour la période A reverser RégléAppelé
+MARTIN Zoé001 03
+LOYER AVRIL 2031 500.00 €
+PROVISIONS SUR CHARGES 50.00 €
+550.00 € 550.00 €Total
+Votre compte
+Solde de votre compte précédent 100.00 €01
+REGLEMENT PAR VIREMENT DU 15/03/2031 100.00 €02
+Recettes
+LOYERS ENCAISSES DANS LA PERIODE03
+04/2031 MARTIN Zoé 550.00 €
+Sous-total sur la période 550.00 €
+Dépenses
+DIAGNOSTIC PERFORMANCE60
+Solde intermédiaire à reporter sur le folio suivant 100.00 € 650.00 €
+Folio 1`, `${entete('00903')}
+AVRIL 2031
+5 Rue des Essais
+Report 100.00 € 650.00 €
+Facture DIAG FICTIF 10/03/2031 120.00 €
+ADMINISTRATION99
+Nos honoraires de gestion 5.00 % sur 550.00 27.50 €
+Total sur la période 247.50 € 650.00 €
+Soit à votre crédit la somme de
+Virement sur le compte FR7xxxxxxxxxxxxxxxxxxxxx999
+402.50 €
+Folio 2`];
+
+test('BLOQUANT D253 : CRG de 2 folios lu comme un seul CRG (reports pas comptés en dépenses)', () => {
+  const r = lireCompteRenduGerance(crgDeuxFolios, 'f');
+  assert.deepEqual(r.erreurs, []);
+  assert.equal(r.lots.length, 1);
+  assert.deepEqual([r.lots[0].loyer, r.lots[0].retenues, r.lots[0].verse], [55000, 14750, 40250]);
+  assert.equal(r.versement.centimes, 40250);
+  // une 2e page SANS « Report » ni « Folio 2 » reste un autre CRG (jamais fusionné par erreur)
+  const deux = lireCompteRenduGerance([crgDeuxFolios[0].replace('Folio 1', ''), crgDeuxFolios[1].replace(/Report.*\n/, '').replace('Folio 2', '')], 'f');
+  assert.equal(deux.lots.length, 2);
+  assert.ok(deux.erreurs.length > 0);
+});
+
+test('BLOQUANT D253 (relecture) : folio d\'un autre compte, d\'un autre mois, « Folio 01 » ou après un CRG totalisé = jamais collé', () => {
+  const autreCompte = lireCompteRenduGerance([crgDeuxFolios[0], crgDeuxFolios[1].replace('001 - 00903', '001 - 00904')], 'f');
+  assert.equal(autreCompte.lots.length, 2); assert.ok(autreCompte.erreurs.length > 0);
+  const autreMois = lireCompteRenduGerance([crgDeuxFolios[0], crgDeuxFolios[1].replace('AVRIL 2031', 'MAI 2031')], 'f');
+  assert.equal(autreMois.lots.length, 2); assert.ok(autreMois.erreurs.length > 0);
+  const folio01 = lireCompteRenduGerance([crgDeuxFolios[0], crgDeuxFolios[1].replace('Folio 2', 'Folio 01')], 'f');
+  assert.equal(folio01.lots.length, 2); assert.ok(folio01.erreurs.length > 0);
+  const apresTotal = lireCompteRenduGerance([crgStudio, crgDeuxFolios[1].replace('001 - 00903', '001 - 00901').replace('AVRIL 2031', 'MARS 2031')], 'f');
+  assert.equal(apresTotal.lots.length, 2); assert.ok(apresTotal.erreurs.length > 0);
+});
+
 test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, virement du mois, soldes au centime', () => {
   const t = releve({
     periodeLot: 'Loyer 300,00\nProvisions Charges 20,00\nTaxe ordures ménagères 100,00\nTotal période 420,00\n',

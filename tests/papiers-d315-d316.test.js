@@ -99,3 +99,17 @@ test('D317 : achat rendu par le marchand au centime : débit sans pièce requise
   assert.equal(st('REMBT 08/02 ADEO').statut, 'classée');
   assert.equal(st('TRANSPORT BUS').statut, 'question');
 });
+
+test('D318 : facture rangée dans les charges communes LMNP = vaut pour le compte d’un bien ; un autre bien, non', () => {
+  const d = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'debit' });
+  const F = '116-Comptabilité & Fiscalité LMNP/LMNP26/Commun/2026-11-13 - Fideliance - Facture 00406300 forfait novembre - 12,00 € - Commun.pdf';
+  const L = '116-Comptabilité & Fiscalité LMNP/LMNP26/Le Havre/2026-11-13 - Fideliance - Facture 00406301 - 12,00 € - Le Havre.pdf';
+  const r = pointer([d('Crédit Agricole', '2026-11-20', 12, 'Prlv SAS Fideliance Serris / Lcl Fichier Prelvt 20.11.2026++chellisepa')], [F]);
+  assert.equal(r[0].statut, 'justifié');
+  assert.equal(r[0].justif, F);
+  const r2 = pointer([d('Crédit Agricole', '2026-11-20', 12, 'Prlv SAS Fideliance Serris / Lcl Fichier Prelvt 20.11.2026++chellisepa')], [L]);
+  assert.notEqual(r2[0].statut, 'justifié', 'facture d’un bien que ce compte ne paie pas : jamais');
+  const O = '116-Comptabilité & Fiscalité LMNP/LMNP26/Commun/2026-11-19 - Orange - Facture box - 12,00 € - Commun.pdf';
+  const r3 = pointer([d('Crédit Agricole', '2026-11-20', 12, 'Prlv SAS Fideliance Serris / Lcl Fichier Prelvt 20.11.2026++chellisepa')], [O]);
+  assert.notEqual(r3[0].statut, 'justifié', 'papier Commun d’un autre fournisseur : jamais');
+});
