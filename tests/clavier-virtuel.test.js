@@ -53,5 +53,5 @@ test('le robot ne garde jamais le code : effacé après la saisie, jamais écrit
   // relecture : rien tapé hors de la page de connexion ; jamais d'attente sans fin ; aucun relevé téléchargé tant que l'espace n'est pas prouvé
   assert.match(f, /if \(!s\.deconnecte\.test\(page\.url\(\)\)\) return/);
   assert.match(f, /attente < 1000/);
-  assert.match(code, /s\.clavierVirtuel\) \{ if \(!s\.titulaire\) b\.erreur = 'connecté ; téléchargement des relevés pas encore fait/);
+  assert.match(code, /s\.clavierVirtuel\) \{ if \(!s\.titulaire && !prendre\) b\.erreur = 'connecté ; téléchargement des relevés pas encore fait/);
 });

@@ -111,7 +111,7 @@
     if (cm) lignes.push(ui.row(C.rouge[0], C.rouge[1], 'bank', `Relevés manquants sur ${pl(cm, 'compte', 'comptes')}`, 'à déposer', ' data-onglet="2"'));
     const nr = Array.isArray(b.enRetard) ? b.enRetard.length : 0;
     const fusion = !!aj && b.etat === 'bloquant' && b.bloquantDebits && !(b.entrees && b.entrees.bloquant) && retardInclus(b.enRetard, PL && PL.depenses ? PL.depenses.liste : null);
-    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, fusion ? `lignes du relevé sans papier · dont ${nr} au délai dépassé` : 'lignes du relevé sans papier', ' data-onglet="2"'));
+    if (aj) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', `${pl(aj, 'dépense à justifier', 'dépenses à justifier')}`, fusion ? `lignes du relevé sans papier · dont ${nr} au délai dépassé` : 'lignes du relevé sans papier', ' data-onglet="2" data-pap-ouvrir="revue"'));
     // D103 (note de forme) : le motif lu (bloquantDebits, entrees.bloquant du pointage), jamais le mot seul « bloquant »
     if (b.etat) {
       // D103 tour 3 : le chiffre en tête, comme « 55 dépenses à justifier »
@@ -119,7 +119,7 @@
       const mot = [b.entrees && b.entrees.bloquant ? (nq ? pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer') : 'Entrées d’argent à expliquer') : '', b.bloquantDebits ? (Array.isArray(b.enRetard) && b.enRetard.length ? `Expliquer ${pl(b.enRetard.length, 'ligne du relevé', 'lignes du relevé')}` : 'Lignes du relevé en retard : à vérifier') : ''].filter(Boolean); // D119 (C2, A-1) : nombre lu (banque.enRetard), sinon « à vérifier »
       const titre = b.etat === 'bloquant' ? (mot.length ? mot.join(' · ') : 'Contrôle de l’année pas encore vert') : `Contrôle de l’année : ${ui.esc(b.etat)}`;
       // D106 (A3) : entrées d'argent à expliquer = mêmes mots et même icône que dans Papiers
-      if (b.etat === 'bloquant' && nq && b.entrees && b.entrees.bloquant) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer'), 'dire d’où vient chaque virement', ' data-onglet="2"'));
+      if (b.etat === 'bloquant' && nq && b.entrees && b.entrees.bloquant) lignes.push(ui.row(C.ambre[0], C.ambre[1], 'bank', pl(nq, 'entrée d’argent à expliquer', 'entrées d’argent à expliquer'), 'dire d’où vient chaque virement', ' data-onglet="2" data-pap-ouvrir="revue"'));
       else {
         // D121 (C3) : enRetard = lignes « à justifier » en retard (45 jours, ou date attenduLe dépassée pour un papier annuel, api/_banque_juge.js), donc comprises dans les dépenses à justifier
         const retard = b.etat === 'bloquant' && b.bloquantDebits && Array.isArray(b.enRetard) && b.enRetard.length && !(b.entrees && b.entrees.bloquant);
