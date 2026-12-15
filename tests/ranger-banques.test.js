@@ -35,3 +35,12 @@ test('D209 : même texte = même document, seulement si le texte est assez long'
   const t = 'Relevé de compte '.repeat(40);
   assert.equal(memeTexte(t, t.replace(/ /g, '\n')), true); assert.equal(memeTexte(t, 'X' + t), false); assert.equal(memeTexte('avis', 'avis'), false); assert.equal(memeTexte('', ''), false);
 });
+
+test('D217 : rapports Airbnb et Abritel : année et mois lus dans le nom du fichier, jamais devinés', () => {
+  const sites = [{ id: 'airbnb', rangement: { dossier: 'LMNP{AA}', motif: 'rapport (?<mois>\\p{L}+) (?<an>20\\d{2})', nom: '{AAAA}-{MM} - Airbnb' } }, { id: 'abritel', rangement: { dossier: 'Abritel', motif: 'regulatory-report-(?<an>20\\d{2})', nom: '{AAAA} - Abritel' } }];
+  const r = rangementBanque('airbnb - rapport février 2026 - 02_01_2026.pdf', sites);
+  assert.deepEqual([r.dossier, r.nom, r.an], ['LMNP26', '2026-02 - Airbnb.pdf', 2026]);
+  assert.equal(rangementBanque('abritel - regulatory-report-2025.pdf', sites).nom, '2025 - Abritel.pdf');
+  assert.equal(rangementBanque('airbnb - rapport annuel 2026.pdf', sites), null, 'mois inconnu : rien');
+  assert.equal(rangementBanque('abritel - facture.pdf', sites), null);
+});
