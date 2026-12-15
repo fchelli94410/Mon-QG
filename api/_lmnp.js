@@ -319,7 +319,7 @@ export async function deposerPointage(at, an, data) {
   an = Number(an);
   if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
   const dep = data.depenses && typeof data.depenses === 'object' ? { lignes: (data.depenses.lignes || []).slice(0, 3000), ndf: (data.depenses.ndf || []).slice(0, 60), ecarts: (data.depenses.ecarts || []).slice(0, 500) } : undefined;
-  const p = /** @type {any} */ ({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.papiersPret) ? { papiersPret: (await import('./_pret_papier.js')).papiersPretValides(data.papiersPret) } : {}), ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}), ...(Array.isArray(data.releves) ? { releves: data.releves.slice(0, 2000), relevesNonLus: (Array.isArray(data.relevesNonLus) ? data.relevesNonLus : []).slice(0, 500) } : {}) }); // V3 : relevés lus et non lus // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
+  const p = /** @type {any} */ ({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.papiersPret) ? { papiersPret: (await import('./_pret_papier.js')).papiersPretValides(data.papiersPret) } : {}), ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}), ...(Array.isArray(data.releves) ? { releves: data.releves.slice(0, 2000), relevesNonLus: (Array.isArray(data.relevesNonLus) ? data.relevesNonLus : []).slice(0, 500), autresDocuments: (Array.isArray(data.autresDocuments) ? data.autresDocuments : []).slice(0, 500) } : {}) }); // V3 : relevés lus et non lus // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
   // 06/12 (V6) : dans la file du fichier ; les décisions du fichier sont réappliquées au moment du dépôt (une décision prise
   // pendant le passage du robot n'est pas effacée). Décisions illisibles : dépôt tel quel, refait au prochain passage.
   await enFile(`fichier|${pointageChemin(an)}`, async () => {
@@ -481,7 +481,7 @@ async function lirePointage(at, an) {
   // D102 (audit de forme du 13/12, correction 2 : un seul chiffre par sujet) : toutes les dépenses « à justifier » (récentes et en
   // retard) jointes à la banque jugée : l'onglet Papiers, l'Accueil, l'Agenda et le Bilan comptable comptent la même liste
   // (longueur = parStatut « à justifier »), au lieu des seules lignes rattachées à une case du mois (manquants[].debits).
-  return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, aJustifierListe: aJustifier, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
+  return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, aJustifierListe: aJustifier, entrees, ...(Array.isArray(p.autresDocuments) && p.autresDocuments.length ? { autresDocuments: p.autresDocuments } : {}), bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 
 /** @param {any} at @param {{ an?: any, frais?: boolean }} [opts] */
