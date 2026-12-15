@@ -14,6 +14,7 @@
 // NON COUVERT : une attente de la base sans copie Notion n'est pas vue par REL1 (passerAttentes lit Notion) : pas de brouillon
 // seul, le bouton « Préparer la relance » reste ; le mot « [plus utile] » sur un brouillon d'une attente fermée (spec É3).
 
+import { attenteDeClaude } from './technique.js'; // C157 : le travail de Claude n'a ni brouillon ni question
 import { RELANCES_AVANT_DECISION } from './regles.js';
 import { etatDocuments, lireEtatDocuments } from './inventaireDocs.js';
 import { ajouterJours } from './dates.js';
@@ -32,7 +33,7 @@ const dejaPrete = (r, prepares) => !!(prepares && prepares[r.id] && prepares[r.i
 /** @param {{ relances: any[], aujourdhui: string, verifiees: Set<string>, questions?: any[], prepares?: Record<string, any> }} o */
 export function relancesAPreparer({ relances, aujourdhui, verifiees, questions = [], prepares = {} }) {
   const doutes = doutesOuverts(questions);
-  return (relances || []).filter((r) => relanceDue(r, aujourdhui) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION
+  return (relances || []).filter((r) => relanceDue(r, aujourdhui) && !attenteDeClaude(r) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION
     && verifiees.has(String(r.id)) && !doutes.has(String(r.id)) && !dejaPrete(r, prepares));
 }
 

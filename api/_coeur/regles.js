@@ -3,7 +3,7 @@
 
 import { ajouterJours, ajouterJoursOuvres, joursOuvres, jourParis, ecartJours, jourSemaine } from './dates.js';
 import { RE_MES_ADRESSES } from '../_config.js';
-import { horsListe } from './technique.js';
+import { horsListe, attenteDeClaude } from './technique.js';
 import { rdvTouche } from './rdvJour.js'; // AGE3 (C92) : même règle que la page Agenda et ma_journee
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
@@ -191,7 +191,7 @@ export function apresRelanceEnvoyee(relance, envoyeLe) {
 
 // Relances qui demandent une décision de Franck aujourd'hui (assez relancé, toujours pas de réponse, date arrivée).
 export function relancesADecider(relances, aujourdhui) {
-  return (relances || []).filter((r) => r.statut === 'ouverte' && r.genre !== 'echeance' && (r.nb_relances || 0) >= RELANCES_AVANT_DECISION && r.prochaine && r.prochaine <= aujourdhui);
+  return (relances || []).filter((r) => r.statut === 'ouverte' && r.genre !== 'echeance' && !attenteDeClaude(r) && (r.nb_relances || 0) >= RELANCES_AVANT_DECISION && r.prochaine && r.prochaine <= aujourdhui);
 }
 
 // Une relance ne doit jamais porter sur une chose passée ou réglée : une échéance dont la date butoir est passée

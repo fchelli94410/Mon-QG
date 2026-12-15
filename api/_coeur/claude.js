@@ -60,8 +60,8 @@ export const courteRelance = (r, dossiers = {}) => ({
 // Journée : la liste ordonnée de l'écran (TAC8), puis tâches du jour, en retard, attentes et échéances arrivées à date
 export async function journee(day = jourParis()) {
   const c = k();
-  const { horsListe } = await import('./technique.js'); // C146 : les pannes de robots sont dans lire_en_premier
-  const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }).then((l) => l.filter((t) => !horsListe(t))), c.base.lire('qg_relances', { statut: 'ouverte' })]);
+  const { horsListe, attentesVisibles } = await import('./technique.js'); // C146 : les pannes de robots sont dans lire_en_premier
+  const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }).then((l) => l.filter((t) => !horsListe(t))), c.base.lire('qg_relances', { statut: 'ouverte' }).then(attentesVisibles)]);
   // TAC8 : même ordre que l'écran (règle unique ordreListe, appliquée par maJournee)
   const { maJournee } = await import('./regles.js');
   await (await import('./estimations.js')).avecRangs(c.base, { taches, relances }); // TAC12, TAC13 : même ordre que l'écran

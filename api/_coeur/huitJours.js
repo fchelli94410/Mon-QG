@@ -13,7 +13,7 @@
 // Tests : tests/huit-jours.test.js, tests/resume.test.js, tests/ecrans-8jours.mjs.
 import { maJournee, trierListe, placeMain, codeOrdre, sorteTache, lienMail, heureDe } from './regles.js';
 import { ajouterJours, ecartJours, jourParis } from './dates.js';
-import { horsListe } from './technique.js';
+import { horsListe, attentesVisibles } from './technique.js';
 import { eclaircir } from './carteClaire.js'; // C153
 import { rdvTouche } from './rdvJour.js';
 import { formeRdv } from './agendaVue.js';
@@ -187,7 +187,7 @@ export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = 
   const pD = et('donnees', Promise.resolve(dP));
   const [d, rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps] = await Promise.all([
     pD, et('agenda', rdvAnnee(rdv, debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' }))),
-    et('taches', lire(() => c.base.lire('qg_taches'))), et('relances', lire(() => c.base.lire('qg_relances'))), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
+    et('taches', lire(() => c.base.lire('qg_taches'))), et('relances', lire(() => c.base.lire('qg_relances').then(attentesVisibles))), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
     et('sources', sources()), et('dossiers', lire(async () => (await import('./dossiersCoeur.js')).nombreEnCours(c.base, (await pD).taches))),
     et('fait_seul', lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj))), et('idees', idees ? avant(lire(idees), 2500) : Promise.resolve(null)),
     et('preparations', avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500)) // AGE14 (C95), en même temps que le reste

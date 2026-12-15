@@ -22,9 +22,18 @@ const ROBOTS = new Set(['garde', 'site', 'fermeture']);
 export const travailDeClaude = (/** @type {any} */ t) => !!t && ROBOTS.has(t.source) && !tacheDeRobot(t);
 /** LA règle « pas une carte de l'utilisateur » : travail d'un robot ou de Claude. */
 export const horsListe = (/** @type {any} */ t) => tacheDeRobot(t) || travailDeClaude(t);
+/** C157 (15/12, utilisateur : « tu ne crées plus jamais rien si ce n'est pas complètement clair ») : « Documents pour « dossier » » est une attente
+ *  écrite par Claude (documentsAttente.js, source_id « docs: »), pas une carte de l'utilisateur. Ouverte en base, lue par Claude ci-dessous. */
+export const attenteDeClaude = (/** @type {any} */ r) => !!r && r.source === 'dossier' && String(r.source_id || '').startsWith('docs:');
+/** Les attentes que l'utilisateur voit. @template T @param {T} l @returns {T} */
+export const attentesVisibles = (l) => /** @type {any} */ (Array.isArray(l) ? l.filter((r) => !attenteDeClaude(r)) : l);
 /** Le travail de Claude encore ouvert, pour lire_en_premier. @param {any} base */
-export const travailPourClaude = async (base) => (await base.lire('qg_taches', { statut: 'ouverte' })).filter(travailDeClaude)
-  .map((/** @type {any} */ t) => ({ id: t.id, titre: t.titre, detail: String(t.detail || '') }));
+export const travailPourClaude = async (base) => {
+  const [taches, relances] = await Promise.all([base.lire('qg_taches', { statut: 'ouverte' }), base.lire('qg_relances', { statut: 'ouverte' }).catch(() => null)]);
+  return [...taches.filter(travailDeClaude).map((/** @type {any} */ t) => ({ id: t.id, titre: t.titre, detail: String(t.detail || '') })),
+    ...(relances ? [] : [{ id: null, titre: 'Attentes de documents : illisibles pour l’instant', detail: 'Réessaie avec mes_relances.' }]),
+    ...(relances || []).filter(attenteDeClaude).map((/** @type {any} */ r) => ({ id: r.id, titre: r.objet, detail: 'Encore attendu : ' + (r.elements || []).filter((/** @type {any} */ e) => e && e.etat === 'ouvert').map((/** @type {any} */ e) => e.libelle).join(' ; ') }))];
+};
 // M1 : un seul écrivain à la fois sur la clé du journal (lecture puis réécriture de toute la liste)
 const VERROU = 'verrou:' + CLE_JOURNAL_TECHNIQUE;
 /** @template T @param {any} base @param {() => Promise<T>} fn @returns {Promise<T>} */

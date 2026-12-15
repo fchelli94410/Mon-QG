@@ -100,7 +100,7 @@ function envois() {
     const u = decodeURIComponent(String(url));
     if (u.includes('generativelanguage')) {
       const ids = [...JSON.parse(o.body).contents[0].parts[0].text.matchAll(/id=(\d+) \| à : [^|]+\| objet : ([^|]+)\|/g)]; ids.forEach((m) => classes.add(m[2].trim()));
-      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify(ids.map((m) => ({ id: m[1], attente: true, quoi: 'Document', contact: 'X' + m[1], projet: '' }))) }] } }] });
+      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify(ids.map((m) => ({ id: m[1], attente: true, demande: 'merci de m’envoyer le document', quoi: 'Document', contact: 'X' + m[1], projet: '' }))) }] } }] });
     }
     if (u.includes('api.notion.com') && u.endsWith('/pages') && o.method === 'POST') {
       if (String(o.body).includes('SUJET-REFUSE')) return json({ object: 'error', status: 400, code: 'validation_error', message: 'refus' }, 400);
