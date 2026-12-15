@@ -212,6 +212,46 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   verifier(!err.length, `${L} : aucune erreur JavaScript ${err.join(' | ')}`);
   await cx.close();
 }
+// C145 : le parcours sur l'ordinateur : chaque page, chaque bouton visible touché sur une page neuve ; aucune erreur, le menu reste
+// touchable, et « précédent » du navigateur ramène à l'écran d'avant (jamais hors de l'appli)
+{
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const pg = await cx.newPage(); let err = []; pg.on('pageerror', (e) => err.push(e.message)); cx.on('page', (p) => { if (p !== pg) p.close().catch(() => {}); });
+  const ouvrir = async (v) => { await nouveauMonde(); await pg.goto('about:blank'); await pg.goto(URL_); await pg.waitForSelector('#h8-nav [data-aller]'); await pg.waitForTimeout(250); if (v) { await pg.evaluate((x) => document.querySelector(`#h8-nav [data-aller="${x}"]`).click(), v); await pg.waitForTimeout(450); } };
+  await ouvrir();
+  const vues = await pg.$$eval('#h8-nav [data-aller]', (l) => [...new Set(l.map((x) => x.dataset.aller))]);
+  const BOUTONS = () => [...document.querySelectorAll('#contenu button, #contenu [role="button"], #contenu li .t, #h8-nav .h8-plus, #h8-nav [data-plus]')].filter((x) => x.getClientRects().length && !x.disabled && !x.closest('[inert]'));
+  for (const v of vues) {
+    await ouvrir(v); const n = await pg.evaluate(`(${BOUTONS})().length`), soucis = [];
+    await pg.screenshot({ path: path.join(DOSSIER, `parcours-pc-${v}.png`) });
+    for (let i = 0; i < Math.min(n, 45); i++) {
+      err = []; await ouvrir(v);
+      const quoi = await pg.evaluate(`(() => { const x = (${BOUTONS})()[${i}]; if (!x) return ''; const t = (x.getAttribute('aria-label') || x.textContent).trim().slice(0, 40); x.scrollIntoView({ block: 'center' }); x.click(); return t; })()`);
+      await pg.waitForTimeout(350);
+      await pg.waitForFunction(() => document.querySelector('#contenu').textContent.trim(), null, { timeout: 3000 }).catch(() => {}); // le dessin d'attente n'a pas de texte
+      const z = await pg.evaluate(() => ({ vide: !document.querySelector('#contenu').textContent.trim(), large: document.scrollingElement.scrollWidth > innerWidth + 1 })).catch((e) => ({ erreur: e.message.slice(0, 80) }));
+      if (err.length || z.erreur || z.vide || z.large) soucis.push(`« ${quoi} » : ${JSON.stringify({ ...z, err })}`);
+    }
+    verifier(!soucis.length, `C145 PC parcours ${v} : ${n} boutons, aucune erreur ${soucis.slice(0, 8).join(' ; ')}`);
+  }
+  // la fiche répond sans attendre le serveur (4 s), et une note commencée pendant la lecture se met à la suite de celle d'avant
+  await ouvrir('huit'); await pg.waitForSelector('.h8-carte[data-genre="tache"] .h8-t'); monde.lent = 4000;
+  await pg.click('.h8-carte[data-genre="tache"] .h8-t'); await pg.waitForSelector('.h8-fiche [data-fermer]'); await pg.waitForTimeout(200); await pg.click('.h8-fiche [data-fermer]'); await pg.waitForTimeout(200);
+  verifier(!await pg.locator('.h8-fiche').count(), 'C145 PC : × répond sans attendre le serveur'); monde.lent = 0;
+  await ouvrir('huit'); await pg.waitForSelector('.h8-carte[data-genre="tache"] .h8-t'); const idm = await pg.locator('.h8-carte[data-genre="tache"]').first().getAttribute('data-id');
+  await agir({ action: 'mot', id: idm, texte: 'Note d’avant' }, monde.c); monde.lent = 1500;
+  await pg.click(`.h8-carte[data-id="${idm}"] .h8-t`); await pg.waitForSelector('.h8-fiche [data-mot]'); await pg.fill('.h8-fiche [data-mot]', 'Note tapée tôt'); await pg.waitForTimeout(2200); monde.lent = 0; await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+  const mots = monde.journal.filter((x) => x.action === 'mot').map((x) => x.texte); verifier(mots.length === 1 && mots[0] === 'Note d’avant\nNote tapée tôt', `C145 PC : note tapée pendant la lecture gardée à la suite (${JSON.stringify(mots)})`);
+  // « précédent » : la fiche, puis la page d'avant
+  await ouvrir(); const nav = (v) => pg.click(`#h8-nav [data-aller="${v}"]`), actif = () => pg.evaluate(() => document.querySelector('#h8-nav [aria-current="true"]').dataset.aller);
+  await nav('huit'); await pg.waitForSelector('.h8-carte .h8-t'); await nav('projets'); await pg.waitForTimeout(500); await nav('huit'); await pg.waitForSelector('.h8-carte[data-genre="tache"] .h8-t'); await pg.waitForTimeout(400);
+  await pg.click('.h8-carte[data-genre="tache"] .h8-t'); await pg.waitForSelector('.h8-fiche .h8-f-titre'); await pg.goBack().catch(() => {}); await pg.waitForTimeout(700);
+  const p1 = !await pg.locator('.h8-fiche').count() && await actif() === 'huit';
+  await pg.goBack().catch(() => {}); await pg.waitForTimeout(700); const p2 = await actif().catch(() => 'sortie');
+  verifier(p1 && p2 === 'projets', `C145 PC : « précédent » ferme la fiche (${p1}), puis revient à la page d’avant (${p2})`);
+  await cx.close();
+}
 // C144 : un compteur du bandeau ouvre sa liste en fenêtre ; Fait, Annuler, Archiver, fiche par-dessus, Échap
 {
   await nouveauMonde();

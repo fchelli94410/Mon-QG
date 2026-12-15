@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pageJours, pageJour, carteTel, sousLigneTel, nomsJour, phraseCoach, coachTel, vitesseTrello, TRELLO, ordreTel, compteJour, bandeauTel, estMail } from '../public/jours-tel.js';
-import { pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
+import { texteNotes, pageFicheTel, puceTel, choixDeplacer } from '../public/fiche-tel.js';
 import { pagePlus, ACCES, pageUnJour } from '../public/plus-tel.js';
 import { pageAttends } from '../public/attends.js';
 import { pageDossiers4 } from '../public/dossiers.js';
@@ -77,7 +77,7 @@ test('F2 : fiche pleine page : Fait en tête, puce de retard, Demain et Déplace
   const f = { id: 't', genre: 'tache', titre: 'Titre inventé', date: '2026-12-12', aujourdhui: AUJ, demain: '2026-12-15', titre_modifiable: true, rubriques: [{ cle: 'prochaine', titre: 'Prochaine étape', texte: 'Appeler', source: 'Claude' }], description: { texte: 'Compris', par: 'claude' } };
   assert.deepEqual(puceTel(f), { texte: 'En retard de 2 jours', retard: true });
   const h = pageFicheTel(f, { retour: 'Jours' });
-  assert.ok(h.indexOf('data-principal') < h.indexOf('data-demain') && h.indexOf('data-demain') < h.indexOf('Ce que Claude a compris'));
+  assert.ok(h.indexOf('data-principal') < h.indexOf('data-demain') && h.indexOf('data-demain') < h.indexOf('>Notes</h3>'));
   assert.match(h, /‹ Jours/);
   assert.match(h, /Archiver cette action/);
   assert.doesNotMatch(h, /Effacer/);
@@ -124,14 +124,15 @@ test('J1, D1 : modes téléphone par un nom ({ tel: true }), ordinateur inchang�
   assert.doesNotMatch(dt, /data-fait-etape/);
 });
 
-test('B1 : 4 onglets du téléphone ; versions des fichiers nouveaux dans sw.js', () => {
+test('B1 : 4 onglets du téléphone et le micro (C145) ; versions des fichiers nouveaux dans sw.js', () => {
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const onglets = html.slice(html.indexOf('id="onglets"'), html.indexOf('</nav>', html.indexOf('id="onglets"')));
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
-  assert.match(html, /tel\.css\?v=16/);
+  assert.match(onglets, /id="parler-tel" class="tel-seul"/);
+  assert.match(html, /tel\.css\?v=17/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=16', '/jours-tel.js?v=17', '/fiche-tel.js?v=2', '/plus-tel.js?v=3', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=17', '/jours-tel.js?v=18', '/fiche-tel.js?v=3', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -189,4 +190,16 @@ test('C144 : chaque compteur ouvre exactement ce qu’il compte, avec ses gestes
   assert.match(h('taches'), /1 tâche<\/h2>[^]*A &lt;b&gt;[^]*En retard de 2 jours/); assert.match(h('relances'), />Reçu</);
   assert.match(pageCompteur('relances', []), /0 relance<[^]*Aucune relance à faire/);
   assert.match(pageJour(d, d.jours[0], 0), /Aujourd’hui · 1 en retard/, 'les mails ne sont pas dans la colonne');
+});
+
+test('C145 : une seule case « Notes » : le mot, sinon la description corrigée ; Claude sans redire les dates ; rien de perdu', () => {
+  const claude = 'Créée le 26/11.\nPrévue mardi 15 décembre.\nContact : Société Exemple.';
+  assert.deepEqual(texteNotes({ description: { texte: claude, par: 'claude', claude } }), { texte: '', action: 'mot', su: ['Contact : Société Exemple.'] });
+  assert.deepEqual(texteNotes({ mot: { texte: 'Mon mot' }, description: { texte: claude, par: 'claude', claude } }).texte, 'Mon mot');
+  assert.deepEqual(texteNotes({ description: { texte: 'Ma description', par: 'moi', claude } }), { texte: 'Ma description', action: 'description', su: ['Contact : Société Exemple.'] });
+  assert.deepEqual(texteNotes({ mot: { texte: 'Mon mot' }, description: { texte: 'Ma description', par: 'moi', claude } }), { texte: 'Mon mot', action: 'mot', su: ['Ma description', 'Contact : Société Exemple.'] });
+  assert.deepEqual(texteNotes({ description: { texte: 'Créée le 26/11 depuis un mail de Société Exemple.', par: 'claude' } }).su, ['Créée le 26/11 depuis un mail de Société Exemple.'], 'l’origine utile reste');
+  const h = pageFicheTel({ id: 't', genre: 'tache', titre: 'T', date: AUJ, aujourdhui: AUJ, mail: 'outlook:1', mot: { texte: 'a <b>' }, rubriques: [] });
+  assert.equal((h.match(/data-mot/g) || []).length, 1);
+  assert.match(h, /a &lt;b&gt;/); assert.match(h, /Ouvrir le mail/); assert.doesNotMatch(h, /Ton mot|a compris/);
 });

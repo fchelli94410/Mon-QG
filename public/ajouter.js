@@ -78,7 +78,8 @@ export function actionChanger(r, o) {
  * Ouvre la feuille Ajouter.
  * @param {any} o outils de jour.js (feuille, fermerFeuille, api, action, toast, charger, mettreEnFile, ouvrirFiche)
  */
-export function ouvrirAjouter(o, { jour = null } = {}) { // C123 (P1) : « + Ajouter une action » d'une page de jour range la carte ce jour-là (ECR26)
+export function ouvrirAjouter(o, { jour = null, parler = false } = {}) { // C145 : parler = le micro écoute tout de suite (bouton du milieu de la barre)
+  // C123 (P1) : « + Ajouter une action » d'une page de jour range la carte ce jour-là (ECR26)
   const retour = document.activeElement;
   o.feuille(feuilleAjouter());
   const f = document.getElementById('feuille');
@@ -171,5 +172,5 @@ export function ouvrirAjouter(o, { jour = null } = {}) { // C123 (P1) : « + Ajo
     micro.onclick = () => { if (dictee.enCours) dictee.fini(); else dictee.demarrer(champ.value); };
     fini.onclick = () => dictee.fini();
   }
-  setTimeout(() => champ.focus(), 30);
+  if (parler && dictee) dictee.demarrer(''); else setTimeout(() => champ.focus(), 30);
 }

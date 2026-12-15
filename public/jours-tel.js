@@ -11,7 +11,7 @@
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
 import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
 import { ouvrirFiche } from './fiche.js?v=9';
-import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=6';
+import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=7';
 import { ouvrirQuestion } from './question.js?v=5';
 import { cartesDuCompteur, estMail, ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 : un compteur touché ouvre sa liste
 export { estMail };
@@ -312,7 +312,7 @@ function dessiner(d, luLe = null, garderPage = true) {
 function prechargerJour(i) {
   const p = $('#jt-jours'); const s = p && panneaux(p)[i]; if (!s || !o) return;
   const ids = [...s.querySelectorAll('.jt-carte[data-genre="tache"][data-id]:not(.faite)')].map((x) => x.dataset.id);
-  import('./fiche-tel.js?v=2').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
+  import('./fiche-tel.js?v=3').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];

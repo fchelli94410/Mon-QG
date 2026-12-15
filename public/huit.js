@@ -9,8 +9,8 @@
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { QUESTIONS_A_L_ECRAN } from './accueil.js?v=16'; // C130
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=8';
-import { ordreTel, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=17'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
+import { ordreTel, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=18'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
