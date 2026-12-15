@@ -72,7 +72,7 @@ export function chiffresLMNP(p, { bien, max = 400 } = {}) {
       resultat_comptable: {
         definition: 'loyers − charges (intérêts et impôts compris, sans le capital du prêt) − amortissements de l’année',
         montant: eur(r.resultatComptable), loyers: eur(r.recettes), charges: eur(r.charges), amortissements: eur(r.amort),
-        ...(Array.isArray(r.lignes) ? { ...(avecLignes ? { lignes: lim(RL.map((x) => ({ composante: x.k, ...ligne(x, SG[x.k] || 1) }))) } : {}), controle: controle(totR, r.resultatComptable) } : { lignes: null, lignes_absentes: 'lignes non lues dans cette copie (copie gardée avant le 15/12/2026)' })
+        ...(Array.isArray(r.lignes) ? { ...(avecLignes ? { lignes: lim(RL.map((x) => ({ composante: x.k, ...ligne(x, SG[x.k] || 1) }))) } : {}), controle: controle(totR, r.resultatComptable) } : { lignes: null, lignes_absentes: 'lignes non lues dans cette copie' })
       }
     };
   });
