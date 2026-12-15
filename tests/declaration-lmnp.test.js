@@ -62,7 +62,7 @@ test('2033-A : postes du bilan de fin d\'année, plusieurs prêts additionnés, 
   const li = liasseLMNP(ch, { bilanN: [{ Poste: 'Emprunts', Montant: 100 }] });
   assert.equal(li.a.cases, null);
   // D234 (G2) : 2 postes d'inventaire + capital d'ouverture (FEC N-1) + apports et prélèvements de l'année
-  assert.equal(li.a.manque.length, 4);
+  assert.equal(li.a.manque.length, 5); // D270 : apports et prélèvements dits séparément
   assert.ok(li.points.some((x) => /Bilan N/.test(x)));
 });
 
