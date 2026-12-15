@@ -110,3 +110,20 @@ test('C153 (relecture) : note ajoutée pendant la lecture du mail : gardée ; d�
   assert.match(ecrits[0], / · ma note · Pourquoi : Il attend$/);
   assert.equal(await preciser(k({ ...t, detail: t.detail + 'x'.repeat(980) }), t, '', pourquoiNet('Il attend')), false); assert.equal(ecrits.length, 1);
 });
+test('C153 (relecture 2) : réponse illisible : essai compté, carte suivante lue ; panne : aucun essai compté', async () => {
+  const cartes = ['1', '2'].map((n) => ({ ...tacheMail('Signer le devis ' + n), id: 'c' + n, source_id: 'outlook:M' + n }));
+  const essai = async (fe) => {
+    const etat = {}, vus = [];
+    const base = { etats: async (p) => (p === 'carte-floue:' ? etat : {}), lire: async () => cartes, modifier: async () => {}, etatEcrire: async (c, v) => { if (c.startsWith('carte-floue:')) etat[c.slice(12)] = v; } };
+    await expliquerCartes('jeton', { k: { base, renommerTache: async () => ({}) }, cle: 'x', modeles: ['m'], fe, gget: async (_, u) => { vus.push(u); return { id: 'x', subject: 'Devis', from: { emailAddress: { name: 'Paul', address: 'paul@exemple.fr' } }, body: { content: 'Bonjour' } }; } });
+    return { etat, vus: vus.length };
+  };
+  const flou = await essai(async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'pas du json' }] } }] }) }));
+  assert.deepEqual(flou, { etat: { c1: { n: 1 }, c2: { n: 1 } }, vus: 2 });
+  const panne = await essai(async () => ({ ok: false, status: 503 }));
+  assert.deepEqual(panne, { etat: {}, vus: 1 });
+});
+test('C153 (relecture 2) : le nom de l’expéditeur est nettoyé partout où il entre dans un détail', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../api/_mailtache.js', import.meta.url), 'utf8');
+  assert.equal(src.split("'Mail de ' + nomNet(de.name)").length - 1, 3); assert.ok(!src.includes("'Mail de ' + (de.name"));
+});

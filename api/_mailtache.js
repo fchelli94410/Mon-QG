@@ -115,6 +115,8 @@ export const pourquoiNet = (p) => {
   if (!s || SUSPECT.test(s)) return ''; // mail piégé : jamais une adresse, un lien ni un compte présentés comme l'explication de l'appli
   return ' · Pourquoi : ' + (s.length > 200 ? s.slice(0, 199).replace(/\s+\S*$/, '') + '…' : s);
 };
+/** Nom de l'expéditeur écrit dans un détail : il est choisi par l'expéditeur, donc nettoyé comme l'objet. */
+const nomNet = (/** @type {any} */ s) => String(s || '').replace(/[·«»<>\s]+/g, ' ').trim().slice(0, 80);
 /** Objet du mail écrit dans un détail : sans les signes qui séparent les parties du détail (« · », guillemets). */
 const objetNet = (/** @type {any} */ s) => String(s || '').replace(/[·«»\s]+/g, ' ').trim().slice(0, 90);
 /** @param {any} m @param {string} action @param {string | null} [limite] @param {any} [pourquoi] */
@@ -129,7 +131,7 @@ export async function tacheDuMail(m, action, limite = null, pourquoi = '') {
   const limiteTxt = plan.echeance || (limite && plan.date !== dayParis(new Date()) ? limite : null);
   const r = await QG.k().creerTache({
     titre,
-    detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + (limiteTxt ? ' · date limite le ' + limiteTxt.slice(8, 10) + '/' + limiteTxt.slice(5, 7) : '') + pourquoiNet(pourquoi)).slice(0, 400),
+    detail: ('Mail de ' + nomNet(de.name) + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + (limiteTxt ? ' · date limite le ' + limiteTxt.slice(8, 10) + '/' + limiteTxt.slice(5, 7) : '') + pourquoiNet(pourquoi)).slice(0, 400),
     date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null,
     ...(auto ? { groupe: 'auto:' + String(de.address).toLowerCase(), titre_groupe: (n) => titreGroupe(n, de, [ligne]) } : {}),
     source: 'tri', forcer: true
@@ -147,7 +149,7 @@ export async function tacheDuMail(m, action, limite = null, pourquoi = '') {
   if (r.tache && r.raison !== 'groupe' && r.raison !== 'meme_source' && r.tache.source_id !== 'outlook:' + m.id) {
     const jour = String(m.receivedDateTime || new Date().toISOString()).slice(0, 10);
     const duJour = ' (mail du ' + jour.slice(8, 10) + '/' + jour.slice(5, 7) + ')'; // C150 : sa place est réservée, jamais coupée
-    const r2 = await QG.k().creerTache({ titre: titreTacheMail(action, de.name || de.address, m.subject, TITRE_MAX - duJour.length) + duJour, detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + pourquoiNet(pourquoi)).slice(0, 400),
+    const r2 = await QG.k().creerTache({ titre: titreTacheMail(action, de.name || de.address, m.subject, TITRE_MAX - duJour.length) + duJour, detail: ('Mail de ' + nomNet(de.name) + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + pourquoiNet(pourquoi)).slice(0, 400),
       date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true });
     if (r2.tache && r2.tache.source_id === 'outlook:' + m.id) return { id: r2.tache.id, titre_distinct: true, ...(echeance ? { echeance } : {}) };
     throw new Error('tâche du mail non créée (titre déjà pris)');
@@ -205,7 +207,7 @@ async function copieNotionDuMail(m, action, date = /** @type {string | null} */ 
     Type: { select: { name: 'Tâche' } },
     Date: { date: { start: date || dayParis(new Date()) } },
     'Id Outlook': { rich_text: [{ text: { content: String(m.id).slice(0, 1900) } }] },
-    'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
+    'Détail': { rich_text: [{ text: { content: ('Mail de ' + nomNet(de.name) + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
   };
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
   return { id: page.id };

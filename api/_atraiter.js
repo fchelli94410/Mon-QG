@@ -49,7 +49,7 @@ export async function lireActions(mails, o = {}) {
     try {
       const m = { ...m0, texte: m0.texte || texteMail(m0), k: '1' };
       const g = await essayerGemini([m], { consigne: consigneATraiter(), budgetMs: reste, sansPause: true, fe: o.fe, cle: o.cle, modeles: o.modeles }, o.base || await baseTri(), o.maintenant ?? Date.now());
-      if (!g.out) { console.warn('à traiter : lecteur', /** @type {any} */ (g).raison); if (o.muet) o.muet(); break; }
+      if (!g.out) { console.warn('à traiter : lecteur', /** @type {any} */ (g).raison); if (/** @type {any} */ (g).illisible) continue; if (o.muet) o.muet(); break; } // réponse illisible : ce mail seul est en cause, au suivant
       const x = (g.out || []).find((y) => y && String(y.id) === '1');
       if (!x) continue;
       const action = String((x.action || x.question || '')).replace(/\s+/g, ' ').trim().slice(0, 120);
