@@ -3,16 +3,17 @@
 // ne vont plus dans la liste : `source = 'robot'` → une ligne ici (qg_etat, clé `journal-technique`), jamais dans qg_taches,
 // donc jamais dans la journée, la liste, Notion ni les réponses de Claude. Même clé (source_id, sinon le titre) = même
 // ligne, mise à jour et rouverte (jamais deux) ; « fermer » la garde, marquée faite (rien n'est supprimé, 200 lignes au plus).
-// Relecture G3 (08/12/2026) : panne de robot et secret de la sauvegarde y sont notés EN PLUS de leur tâche visible (api/_garde.js).
+// C110 et C146 : secret de la sauvegarde et panne de robot n'ont plus de tâche, seulement leur ligne ici.
 export const CLE_JOURNAL_TECHNIQUE = 'journal-technique';
 export const MAX_LIGNES = 200;
 // Anciennes tâches des robots restées dans la liste avant le 08/12 (source « garde »). Relecture G3 (08/12/2026) : seules les
 // colonnes à ajouter sortent ; la panne d'un robot (alerte:) et le secret trouvé dans la sauvegarde (signal:) restent des
 // tâches visibles tant que l'écran du journal technique (MES4) n'existe pas.
+// C146 (15/12, utilisateur : « c'est tes tâches, faut pas voir ici ») : les pannes (alerte:) sortent aussi ; Claude les lit dans lire_en_premier.
 // C110 (13/12) : les anciennes tâches « secret trouvé » (signal:) sortent aussi de la liste (au journal technique, faites).
-export const ANCIENNE_TACHE_ROBOT = /^(colonne|signal):/;
+export const ANCIENNE_TACHE_ROBOT = /^(colonne|signal|alerte):/;
 /** LA règle « tâche de robot » (TAC2, C85), seule copie, lue par la liste, l'accueil, les métriques et les mesures : source
- *  « robot », ou ancienne tâche « garde » d'une colonne à ajouter. Pannes (alerte:) restent visibles (G3) ; secrets (signal:) au journal depuis C110. */
+ *  « robot », ou ancienne tâche « garde » d'une colonne à ajouter. Secrets (signal:) au journal depuis C110, pannes (alerte:) depuis C146. */
 export const tacheDeRobot = (/** @type {any} */ t) => !!t && (t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
 // M1 : un seul écrivain à la fois sur la clé du journal (lecture puis réécriture de toute la liste)
 const VERROU = 'verrou:' + CLE_JOURNAL_TECHNIQUE;
@@ -35,6 +36,9 @@ export async function lignesTechniques(base) {
 }
 /** @param {any} base @returns {Promise<any[]>} */
 export const ouvertesTechniques = async (base) => (await lignesTechniques(base)).filter((l) => l.statut === 'ouverte');
+
+/** C146 : les pannes de robots encore ouvertes, pour Claude (lire_en_premier), jamais pour l'écran. @param {any} base */
+export const pannesPourClaude = async (base) => (await ouvertesTechniques(base)).filter((l) => /^alerte:/.test(String(l.source_id || ''))).map((l) => ({ panne: l.titre, detail: l.detail, depuis: l.cree_le ? String(l.cree_le).slice(0, 10) : l.date }));
 
 /** @param {any[]} lignes */
 function garder(lignes) {

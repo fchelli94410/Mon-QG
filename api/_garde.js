@@ -243,22 +243,14 @@ export async function retabli({ robot }) {
   return { ok: true, fermees: a.length + n };
 }
 
-/** @param {{ robot?: string | null, lien?: string | null, detail?: string }} o @param {{ k?: any, quand?: string, copier?: Function, noterJournal?: Function }} [deps] */
+/** @param {{ robot?: string | null, lien?: string | null, detail?: string }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
 export async function alerte({ robot, lien, detail }, deps = {}) {
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const t = texteAlerte({ robot, lien, quand, detail });
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
   if (k) {
-    try { // relecture G3 : tâche de panne visible dans la journée (comme avant le 08/12)
-      const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
-      if (r && r.action === 'cree' && r.tache) {
-        const copier = deps.copier || (await import('./_coeur/miroir.js')).copierTache;
-        const n = await copier(r.tache, 'creee').catch(() => null);
-        if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
-      }
-    } catch (e) { console.warn('alerte robot', e.message); } // déjà créée aujourd'hui (clé unique) : rien de plus
-    // TAC2 : et une ligne du journal technique (même clé = même ligne)
+    // C146 (utilisateur, 15/12 : « ça pollue de les voir, c'est tes tâches ») : plus de tâche, une ligne du journal technique (même clé = même ligne), lue par Claude
     await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
   }
   const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
@@ -519,7 +511,7 @@ async function questionsBoiteNuit(etats, an, avant = () => {}, fichesLues = null
   // 07/12 (3e relecture) : chaque question posée ou complétée et chaque alerte contrôlent l'heure de fin juste avant
   const alerter = gardee(avant, 'alerte de la boîte', async (x) => (await import('./_porte.js')).alerteVerrou(x));
   const fiches = fichesLues ? async () => ({ fiches: fichesLues, erreur: null }) : undefined; // déjà lues avec l'état : pas relues
-  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), repondre: k ? gardee(avant, 'rangement seul de la boîte', (id, ch) => k.repondre(id, ch)) : null, ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées

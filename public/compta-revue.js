@@ -46,6 +46,16 @@
   racine.ComptaVues.revueTiers = tiers;
 
   /** Vue (HTML) de la revue unique ; an = année de d. */
+  /** D212 (15/12, Franck : « 17 documents introuvables, comment voir la liste ? ») : liste des papiers introuvables d'une année
+   * (déjà tranchés + à clore), lue telle quelle dans l'état (api/_lmnp.js : deja_tranche_ne_pas_redemander, a_clore_par_claude…). */
+  racine.ComptaVues.introuvablesListe = function (d, ui) {
+    const L = [...liste(d && d.deja_tranche_ne_pas_redemander), ...liste(d && d.a_clore_par_claude_sans_rien_demander)];
+    if (!L.length) return '';
+    const per = (x) => String(x.libelle || x.periode || '').replace(/\s*\(\d+\)$/, '') + (x.periode && x.libelle && x.libelle !== x.periode ? ` ${String(x.periode).slice(0, 4)}` : '');
+    const ligne = (x) => { const n = liste(x.debits).length; return `<div class="mt"><div><div class="t">${ui.esc(x.document || x.nom || 'papier non nommé')}</div><div class="s">${ui.esc([x.bien, per(x), n ? `${n} paiement${n > 1 ? 's' : ''} sans facture` : '', x.ou ? `à chercher : ${x.ou}` : ''].filter(Boolean).join(' · '))}</div></div></div>`; };
+    return `<details class="pap-introuv" style="margin-top:8px"><summary class="s" style="cursor:pointer;text-decoration:underline">Voir les ${L.length} papiers introuvables</summary><div class="card" style="margin-top:6px">${L.map(ligne).join('')}</div></details>`;
+  };
+
   racine.ComptaVues.revue = function (ent, d, ui, debits) {
     const esc = ui.esc, an = Number(d && d.annee) || null, G = groupes(ent, d, debits), lmnp = ent && ent.id === 'lmnp';
     if (!G.length) return '<div class="mt"><div class="s">Aucune ligne sans papier.</div></div>';

@@ -352,3 +352,33 @@ test('D171 (relecture) : la place du jour reste prise même si la question qui l
   const p = planDuJour({ ouvertes: [...autres, v2], toutes: [fermee, ...autres, v2], jour });
   assert.ok(!p.file.some((x) => x.id === 'v2'), 'une seule place par jour');
 });
+
+test('D210 : plafond de 5 atteint = la plus ancienne question jamais montrée (≥ 3 jours) entre quand même, juste après les urgentes', () => {
+  const jour = '2031-03-20';
+  const deja = Array.from({ length: 5 }, (_, i) => ({ id: 'r' + i, statut: 'repondue', reponse: 'Oui', contexte: { posee_jour: jour }, action: { type: 'rattacher' } }));
+  const boite = { id: 'b1', statut: 'ouverte', cree_le: '2031-03-10T08:00:00Z', contexte: { source: 'boite' }, action: { type: 'boite_quoi' } };
+  const neuve = { id: 'n1', statut: 'ouverte', cree_le: '2031-03-19T08:00:00Z', contexte: {}, action: { type: 'rattacher' } };
+  const p = planDuJour({ ouvertes: [neuve, boite], toutes: [...deja, neuve, boite], jour });
+  assert.deepEqual(p.file.map((x) => x.id), ['b1']);
+  assert.deepEqual(p.changements, [{ id: 'b1', posee_jour: jour, reservee_jour: jour }]);
+  const ensuite = planDuJour({ ouvertes: [neuve], toutes: [...deja, neuve, { ...boite, contexte: { ...boite.contexte, posee_jour: jour, reservee_jour: jour } }], jour });
+  assert.equal(ensuite.file.length, 0, 'une seule place de plus par jour');
+});
+
+test('D210 : la question gardée du jour passe devant les autres non urgentes', () => {
+  const jour = '2031-03-20';
+  const boite = { id: 'b1', statut: 'ouverte', cree_le: '2031-03-10T08:00:00Z', contexte: { source: 'boite' }, action: { type: 'boite_quoi' } };
+  const autres = Array.from({ length: 6 }, (_, i) => ({ id: 'a' + i, statut: 'ouverte', cree_le: '2031-03-19T08:00:00Z', contexte: {}, action: { type: 'rattacher' } }));
+  const p = planDuJour({ ouvertes: [...autres, boite], toutes: [...autres, boite], jour });
+  assert.equal(p.file[0].id, 'b1'); assert.equal(p.file.length, 5);
+});
+
+test('D210 (relecture) : une urgente arrivée au même passage ne prend pas la place de la question gardée du jour', () => {
+  const jour = '2031-03-20';
+  const deja = Array.from({ length: 4 }, (_, i) => ({ id: 'r' + i, statut: 'repondue', reponse: 'Oui', contexte: { posee_jour: jour }, action: { type: 'rattacher' } }));
+  const boite = { id: 'b1', statut: 'ouverte', cree_le: '2031-03-10T08:00:00Z', contexte: { source: 'boite' }, action: { type: 'boite_quoi' } };
+  const urgente = { id: 'u1', statut: 'ouverte', cree_le: '2031-03-20T08:00:00Z', contexte: { echeance: jour }, action: { type: 'creer_rdv', jour } };
+  const p = planDuJour({ ouvertes: [urgente, boite], toutes: [...deja, urgente, boite], jour });
+  assert.deepEqual(p.file.map((x) => x.id).sort(), ['b1', 'u1']);
+  assert.ok(!p.changements.some((c) => c.id === 'b1' && c.reportee_le));
+});

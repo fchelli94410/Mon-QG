@@ -6,8 +6,8 @@
 // Dossier, Documents, Sources, « Ton mot », et tout en bas « Archiver cette action » (rien n'est supprimé, « Annuler » 4 s ;
 // remplace « Effacer » sur le téléphone). Écritures : actions du cœur (faite, annuler, titre, description, mot, glisser, deplacer,
 // archiver, desarchiver), Notion par api/_cascade.js côté serveur.
-import { brancherEcriture, descHtml } from './huit-ecrire.js?v=1';
-import { puce } from './huit-fiche.js?v=8';
+import { brancherEcriture } from './huit-ecrire.js?v=1';
+import { puce } from './huit-fiche.js?v=9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lignes = (t) => esc(t).replace(/\n/g, '<br>');
@@ -30,6 +30,23 @@ export function choixDeplacer(f) {
     + `<label class="ft-autre">Autre date <input type="date" data-autre min="${esc(auj)}" value="${esc(plus(auj, 9))}"></label><button class="btn-contour ft-large" data-autre-ok>Déplacer à cette date</button></div>`;
 }
 
+/** C145 (utilisateur, 15/12 : « à quoi correspondent les deux encadrés ») : une seule case « Notes ». On y écrit son mot ; s'il n'y en a
+ *  pas, la description qu'on avait corrigée. En dessous, en gris, ce que Claude sait d'utile (d'où ça vient, contact, déjà fait), sans
+ *  redire la date prévue ni la date de création ; puis « Ouvrir le mail ». */
+export function texteNotes(f) {
+  const mot = (f.mot && f.mot.texte) || '', d = f.description || {}, sien = d.par === 'moi' ? String(d.texte || '') : '';
+  const deDescription = !mot.trim() && !!sien.trim();
+  const claude = (d.par === 'moi' ? d.claude : d.texte) || '';
+  const su = String(claude).split(/\n+/).filter((x) => x.trim() && !/^(Prévue |À régler : |Créée le [\d/]+\.?$)/.test(x));
+  return { texte: deDescription ? sien : mot, action: deDescription ? 'description' : 'mot', su: [...(mot.trim() && sien.trim() && sien.trim() !== mot.trim() ? sien.split(/\n+/).filter((x) => x.trim()) : []), ...su] };
+}
+function notes(f) {
+  const n = texteNotes(f);
+  const mail = f.mail ? `<button class="h8-lien" data-mail="${esc(f.mail)}">✉ Ouvrir le mail</button>` : f.mail_perdu ? '<span class="h8-perdu">✉ mail introuvable</span>' : '';
+  return `<h3 class="ft-h">Notes</h3><textarea rows="2" class="ft-mot" data-mot data-note="${n.action}" aria-label="Notes" placeholder="Écris ce que tu veux garder…">${esc(n.texte)}</textarea>`
+    + (n.su.length ? `<div class="ft-su">${n.su.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : '') + (mail ? `<div class="ft-liens">${mail}</div>` : '');
+}
+
 /** Rendu (tests sans navigateur). */
 export function pageFicheTel(f, { retour = 'Aujourd’hui' } = {}) {
   const tete = `<header class="ft-tete"><button class="ft-retour" data-fermer>‹ ${esc(retour)}</button></header>`;
@@ -48,9 +65,8 @@ export function pageFicheTel(f, { retour = 'Aujourd’hui' } = {}) {
   const sources = rubs.map((r) => `<li><b>${esc(r.titre)}</b> : ${esc(r.source)}</li>`).join('');
   return `${tete}<div class="ft-corps"><p class="ft-puce${p.retard ? ' retard' : ''}">${esc(p.texte)}</p>${titre}${fait}`
     + (libre ? `<div class="ft-bts"><button class="btn-contour" data-demain>Demain</button><button class="btn-contour" data-ouvrir-deplacer aria-expanded="false">Déplacer à…</button></div>${choixDeplacer(f)}` : '')
-    + `<h3 class="ft-h">Ce que Claude a compris</h3><div class="ft-desc h8-desc" data-desc tabindex="0" aria-label="Description : touche pour écrire">${descHtml(f, f.description ? f.description.texte : '', f.description ? f.description.par : 'claude')}</div>`
+    + notes(f)
     + infos + (sources ? `<details class="ft-sources"><summary>Sources</summary><ul>${sources}</ul></details>` : '')
-    + `<h3 class="ft-h">Ton mot</h3><textarea rows="2" class="ft-mot" data-mot aria-label="Ton mot" placeholder="Écris ce que tu veux garder…">${esc((f.mot && f.mot.texte) || '')}</textarea>`
     + (libre ? '<button class="ft-archiver" data-archiver>Archiver cette action</button><p class="ft-aide">Rien n’est supprimé : tu peux annuler pendant 4 secondes.</p>' : '')
     + '</div>';
 }
@@ -101,7 +117,7 @@ export async function ouvrirFicheTel(li, o) {
   document.body.appendChild(sec); document.body.classList.add('fiche-tel');
   [...document.body.children].forEach((x) => { if (x !== sec && !x.inert && !['toast', 'feuille', 'fond', 'raisons'].includes(x.id)) { x.inert = true; x.dataset.inertFt = '1'; } });
   let motAvant = '';
-  const garderMot = async () => { const ta = sec.querySelector('[data-mot]'); if (!ta || ta.value === motAvant) return; motAvant = ta.value; GARDE.delete(id); await o.action({ action: 'mot', id, texte: ta.value }, null); };
+  const garderMot = async () => { const ta = sec.querySelector('[data-mot]'); if (!ta || ta.value === motAvant) return; motAvant = ta.value; GARDE.delete(id); await o.action({ action: ta.dataset.note || 'mot', id, texte: ta.value }, null); };
   const fermer = () => { garderMot(); fermerFicheTel(); };
   ouverte = { sec, retour: li.querySelector('.corps') || li, fermer };
   document.addEventListener('keydown', echap, true);
@@ -109,18 +125,10 @@ export async function ouvrirFicheTel(li, o) {
   let f = null;
   const afficher = (x) => {
     f = x; sec.innerHTML = pageFicheTel(f, { retour: nom });
-    motAvant = (f.mot && f.mot.texte) || '';
+    motAvant = (sec.querySelector('[data-mot]') || {}).value || '';
     if (!f.introuvable) brancherEcriture(sec, f, { ...o, titreChange: (t) => { GARDE.delete(id); const y = li.querySelector('.t'); if (y) y.textContent = t; } });
   };
-  // C134 (utilisateur, 14/12 : « les cartes sont beaucoup trop longues à s'ouvrir… on n'a pas envie de les ouvrir ») : la fiche préparée
-  // d'avance (prechargerFiches) s'affiche tout de suite ; la version fraîche du serveur la remplace ensuite, sauf si l'on est en train d'écrire.
-  const garde = GARDE.get(id), frais = lireFiche(id, o);
-  if (garde) { afficher(garde.f); sec.querySelector('.ft-retour')?.focus({ preventScroll: true }); }
-  const x = await frais;
-  if (!x || !ouverte || ouverte.sec !== sec) return;
-  const ecrit = !!garde && sec.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
-  if (!garde || (!ecrit && JSON.stringify(x) !== JSON.stringify(f))) afficher(x);
-  if (!garde) sec.querySelector('.ft-retour')?.focus({ preventScroll: true });
+  // C145 : les boutons répondent dès l'ouverture. Avant, ils attendaient la réponse du serveur (et restaient morts sans réseau) : « ‹ » ne faisait rien.
   const apres = (r, dit) => { if (!r || r.ok === false) return; GARDE.delete(id); fermerFicheTel(); o.charger(); if (dit) o.toast(dit); };
   sec.addEventListener('focusout', (e) => { if (e.target.matches('[data-mot]')) garderMot(); });
   sec.addEventListener('click', async (e) => {
@@ -132,7 +140,7 @@ export async function ouvrirFicheTel(li, o) {
       o.charger(); o.toast(f.faite ? 'Remis à faire' : 'Fait', f.faite ? undefined : async () => { await o.action({ action: 'annuler', id }, 'Remis'); o.charger(); }); return;
     }
     const m = c.closest('[data-mail]'); if (m && o.mail) { o.mail(m.dataset.mail); return; }
-    const dz = c.closest('[data-dossier]'); if (dz) { fermer(); import('./dossiers.js?v=9').then((x) => x.ouvrirDossier(dz.dataset.dossier, null, o)); return; }
+    const dz = c.closest('[data-dossier]'); if (dz) { fermer(); import('./dossiers.js?v=10').then((x) => x.ouvrirDossier(dz.dataset.dossier, null, o)); return; }
     if (c.closest('[data-demain]')) { apres(await o.action({ action: 'glisser', id, jour: plus(f.aujourdhui, 1) }, null), 'Déplacée à demain'); return; }
     const ov = c.closest('[data-ouvrir-deplacer]');
     if (ov) { const s = sec.querySelector('.ft-deplacer'); s.hidden = !s.hidden; ov.setAttribute('aria-expanded', String(!s.hidden)); if (!s.hidden) s.scrollIntoView({ block: 'nearest' }); return; }
@@ -147,4 +155,13 @@ export async function ouvrirFicheTel(li, o) {
       o.toast('Archivée (rien n’est supprimé)', async () => { await o.action({ action: 'desarchiver', id }, 'Remise'); o.charger(); });
     }
   });
+  // C134 (utilisateur, 14/12 : « les cartes sont beaucoup trop longues à s'ouvrir… on n'a pas envie de les ouvrir ») : la fiche préparée
+  // d'avance (prechargerFiches) s'affiche tout de suite ; la version fraîche du serveur la remplace ensuite, sauf si l'on est en train d'écrire.
+  const garde = GARDE.get(id), frais = lireFiche(id, o);
+  if (garde) { afficher(garde.f); sec.querySelector('.ft-retour')?.focus({ preventScroll: true }); }
+  const x = await frais;
+  if (!x || !ouverte || ouverte.sec !== sec) return;
+  const ecrit = !!garde && sec.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+  if (!garde || (!ecrit && JSON.stringify(x) !== JSON.stringify(f))) afficher(x);
+  if (!garde) sec.querySelector('.ft-retour')?.focus({ preventScroll: true });
 }

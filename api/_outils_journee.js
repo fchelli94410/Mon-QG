@@ -48,6 +48,7 @@ export const OUTILS = [
       const autres = som ? som.en_cours.filter((d) => !dus.includes(d)).map((d) => d.ligne.split(' · ')[0]) : [];
       const qmq = await qmqP;
       const dpc = await demandesPourClaude().catch(() => []);
+      const pannes = await (async () => (Fiches.coeurActif() ? (await import('./_coeur/technique.js')).pannesPourClaude((await import('./_coeur/index.js')).coeur({ qui: 'claude' }).base) : []))().catch(() => []); // C146
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         dossiers_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_dossiers',
@@ -56,8 +57,10 @@ export const OUTILS = [
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
         ...(qmq && qmq.liste && qmq.liste.length ? { question_du_moment: qmq.liste[0], questions_en_attente: qmq.en_attente } : {}),
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
+        ...(pannes.length ? { pannes_de_robots: pannes } : {}),
         consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
           + (Array.isArray(dpc) && dpc.length ? ` Demandes pour Claude (dites par ${PRENOM} au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait.` : '')
+          + (pannes.length ? ` Pannes de robots : c'est ton travail, plus celui de ${PRENOM} (C146) ; répare-les toi-même, et ne lui en parle que s'il est seul à pouvoir agir.` : '')
           + (qmq && qmq.liste && qmq.liste.length ? ` Question du moment (C130, 14/12 : ${PRENOM} ne veut plus de questions) : lis toi-même le mail (outlook_email_search, toute la conversation et ses réponses), puis réponds avec repondre_question (id, choix exact) seulement si le mail le dit clairement ; sinon ne réponds pas et passe. Dis-lui en une ligne ce que tu as répondu et pourquoi. La suivante viendra au prochain lire_en_premier.` : '')
       };
     }

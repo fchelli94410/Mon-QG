@@ -3383,7 +3383,7 @@
      },
      "dossier": "03 - Finances personnelles/Banques/BRED",
      "moisSuivant": true,
-     "collecte": "toi",
+     "collecte": "pc:bred",
      "ou": "BRED (code SMS)"
     },
     {
@@ -3466,7 +3466,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/Société Générale",
-     "collecte": "toi",
+     "collecte": "pc:sg",
      "ou": "Société Générale (code SMS)"
     },
     {

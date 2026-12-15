@@ -213,7 +213,9 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
         const ok = await donner();
         gardes.push(ok ? r : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
       } else {
-        if (r.etat === 'ok' && (a === 'rouge' || ouverte)) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
+        // C144 : rouge → inconnu → ok laissait la carte « en panne » pour toujours (vu le 15/12) : une carte encore ouverte se ferme aussi
+        const reste = r.etat === 'ok' && a !== 'rouge' && !ouverte && await alerteOuverte(base, r.nom);
+        if (r.etat === 'ok' && (a === 'rouge' || ouverte || reste)) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
         else gardes.push(ouverte && r.etat !== 'ok' ? { ...r, alerte_ici: true } : r);
       }
     }
@@ -221,6 +223,11 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
     await base.etatEcrire('robots:etat', etat);
     return etat;
   } finally { await base.lacherVerrou(VERROU_ROBOTS).catch(() => {}); }
+}
+/** C144 : reste-t-il une tâche ouverte « Robot … en panne » pour ce robot ? (base illisible : non, revu au passage suivant) */
+async function alerteOuverte(b, nom) {
+  const { alertesAFermer } = await import('./_garde.js');
+  return alertesAFermer(await b.lire('qg_taches', { statut: 'ouverte' }).catch(() => []), nom).length > 0;
 }
 export const VERROU_ROBOTS = 'verrou:robots-etat';
 export const VERROU_TRI_ETAT = 'verrou:tri-etat';

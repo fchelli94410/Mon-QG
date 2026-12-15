@@ -107,6 +107,9 @@ const ligneDe = (t, f, auj) => ({ genre: 'tache', id: t.id, titre: t.titre, deta
   retard: t.date && t.date < auj ? ecartJours(t.date, auj) : 0, heure: heureDe(t.detail), mail: lienMail(t), dossier: f.titre, dossier_id: f.id, cree_le: t.cree_le || null });
 const initiales = (qui) => (String(qui || '').match(/[A-Za-zÀ-ÿ0-9]+/g) || []).slice(0, 2).map((m) => m[0].toUpperCase()).join('') || '?';
 
+/** C146 : la 1re chose écrite après « Prochaine étape : » dans les notes (texte recopié, rien d'inventé) ; null sinon. @param {any} note */
+export const etapeEcrite = (note) => { const m = /Prochaine étape\s*:\s*([^\n;]+)/.exec(String(note || '')); return (m && m[1].trim()) || null; };
+
 /** La fiche d'un dossier. @param {any} c @param {string} id @param {string} auj */
 export async function vueDossier(c, id, auj) {
   const lu = await lireFiches(c.base, { avecFinis: true });
@@ -121,7 +124,7 @@ export async function vueDossier(c, id, auj) {
   const faites = taches.filter((t) => cleDossier(t.dossier_id) === k && t.statut === 'faite' && t.fait_le).sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)));
   return {
     aujourdhui: auj, id: f.id, titre: f.titre, note: f.detail || '', objectif: (objectif && objectif[1] && objectif[1].texte) || null, fini: !!f.fini || termine(f.etat),
-    groupe: groupeDe(e), barre: barre(e), prochaine: prochaineDe(e, auj),
+    groupe: groupeDe(e), barre: barre(e), prochaine: prochaineDe(e, auj), etape: f.fini ? null : etapeEcrite(f.detail),
     lignes: [...e.taches].sort((a, b) => ((b.date && b.date < auj) ? 1 : 0) - ((a.date && a.date < auj) ? 1 : 0) || parDate(a, b)).map((t) => ligneDe(t, f, auj)),
     attentes: [...e.attentes].sort(parAnciennete).map((r) => ({ id: r.id, genre: r.genre === 'echeance' ? 'echeance' : 'relance', qui: nomSeul(r.contact) || null, initiales: initiales(nomSeul(r.contact)),
       objet: r.objet || '', jours: joursDepuis(r, auj), prochaine: r.prochaine || null })),

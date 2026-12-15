@@ -303,3 +303,10 @@ body.v4:has(.dos4.page, .q4.page) .a4 .plus { opacity: 0; pointer-events: none; 
 }
 @media (min-width: 1100px) and (max-width: 1315.98px) { body.v4 .onglets { width: var(--gauche); overflow: hidden; } body.v4 .onglets :is(button, .pc) { width: 192px; flex: none; } }
 @media (min-width: 1100px) and (max-width: 1149.98px) { body.v4 .onglets { visibility: hidden; } }
+/* C146 : les notes de travail de Claude, repliées en bas du dossier */
+.dos4 .d-notes { margin: 22px max(20px, calc(50% - 300px)) 0; }
+.dos4 .d-notes summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 0.941rem; color: var(--gris); list-style: none; }
+.dos4 .d-notes summary::-webkit-details-marker { display: none; }
+.dos4 .d-notes summary::after { content: '▾'; margin-left: 8px; }
+.dos4 .d-notes[open] summary::after { content: '▴'; }
+.dos4 .d-notes .note { margin: 4px 0 0; font-size: 0.941rem; color: var(--gris); }

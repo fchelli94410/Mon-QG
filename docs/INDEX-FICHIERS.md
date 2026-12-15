@@ -293,6 +293,8 @@
 | `public/jours-tel.js` | C123 (P1, P2, C1 ; ECR32, ECR33) : l’accueil de l’iPhone (body.tel) = la page des jours : 8 pages glissées au doigt, points, « N fait sur M », « Encore N à faire », rond = Fait, carte = fiche, appui long = ordre, tenu au bord = autre jour ; pose body.tel au démarrage (`brancherTel`) et nomme le retour « ‹ Nom » des pages ouvertes par-dessus |
 | `public/fiche-tel.js` | C123 (F2) : fiche d’une tâche en pleine page sur l’iPhone (vue fiche8 : Fait en tête, puce de retard, Demain, Déplacer à…, Ce que Claude a compris, Ton mot, Archiver cette action) |
 | `public/plus-tel.js` | C123 (B3) : onglet « Plus » de l’iPhone (listes avec leur nombre, « Rien en attente : … », Tout voir, Parler avec Siri, Réglages) |
+| `public/retour.js` | C145 : revenir en arrière, une seule règle : la page ouverte au premier plan et son bouton retour (glissement du bord, « précédent » du navigateur, onglets) ; la barre du bas du téléphone reste touchable |
+| `public/compteur.js` | C144 : la liste ouverte par un compteur de « Ma journée » (Rdv, Tâches, Mails à traiter, Relances), iPhone et ordinateur : Fait ou Reçu, Demain, Archiver, Ouvrir le mail, Annuler ; cartesDuCompteur = le calcul unique du nombre et de la liste |
 | `public/tel.css` | C123 : styles de l’iPhone, tous sous body.tel (onglets, page des jours, fiche pleine page, J’attends, Dossiers, Idées, Ajouter) ; l’ordinateur ne change pas |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
@@ -306,6 +308,7 @@
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
 | `public/copie-ecran.js` | Pages /lmnp, /perso, /gestion (09/12, D43, SUI6) : dernière lecture datée montrée tout de suite, bandeau « Lecture du … affichée, relecture en cours », échec écrit |
+| `public/question-claude.js` | Pages compta (/compta, /lmnp, /gestion, /perso, /pieces, sociétés) (15/12, D214, SUI23) : bouton « Poser une question » qui ouvre Claude (claude.ai/new?q=) pré-rempli avec le contexte de la page et l'outil Mon QG, 0 € |
 | `public/marchands.js` | Page LMNP, point 3 (07/12) : lignes du relevé mal lues, règles « sans facture » à valider, dépenses sans papier par marchand (case « perso », rien coché d'avance) |
 
 ## robots/ — GitHub Actions

@@ -108,7 +108,7 @@ export function questionsBoite(etat, fiches, an, maintenant = Date.now(), { refu
     P.fichiers = P.fichiers.filter((f) => !occupes.has(f.id) || occupes.get(f.id) === cleQuestion(P));
     compte.deja_en_question += n - P.fichiers.length;
     if (!P.fichiers.length) continue;
-    if (out.length >= max) { compte.au_prochain_passage = (compte.au_prochain_passage || 0) + P.fichiers.length; continue; } // 5 par nuit : le reste demain
+    if (out.filter((q) => !q.action.auto).length >= max && !P.auto) { compte.au_prochain_passage = (compte.au_prochain_passage || 0) + P.fichiers.length; continue; } // 5 par nuit : le reste demain
     out.push(construireQuestion(P));
     compte.questions++;
   }
@@ -120,8 +120,16 @@ const noms = (fichiers, n) => fichiers.map((f) => `« ${court(f.nom, n)} »`).jo
 function paquetDe(etat, { g, k, lot, homogene, fichiers, fiches }, an, refus) {
   const four = (fiches.find((x) => x.fournisseur) || {}).fournisseur || null;
   const candidats = candidatsPaquet(etat, g, fiches, fichiers, refus);
-  return { societe: etat.societe, nomSociete: etat.nom, an, origine: { id: g.id, nom: g.nom }, base: `boite:${etat.societe}:${g.id}:${hash(k)}${lot ? ':' + (lot + 1) : ''}`,
-    fichiers: fichiers.map((f) => ({ id: f.id, nom: f.nom, ...(f.modifie ? { modifie: f.modifie } : {}) })), fournisseur: four, regle: homogene && !!four, candidats };
+  // D211 (15/12, Franck : « à toi de savoir si cela sert ») : paquet sûr (fiche lue, fournisseur, même type) dont la proposition vient
+  // du CONTENU lu (ou sans proposition) = rangé seul comme le ferait un expert-comptable : la case lue, sinon « papier à suivre »
+  // (une pièce de la société, lue et reconnue, se garde au dossier). Question à Franck seulement si le contenu n'a pas pu être lu
+  // ou si la seule proposition vient du nom du dossier.
+  const lus = new Set(fiches.map((x) => String((x && !x.erreur && x.type_doc) || '')).filter(Boolean).map((t) => (t.includes('|') ? t : `${g.id}|${t}`)));
+  // relecture D211 : un fichier déjà refusé par Franck (« Non ») n'est jamais rangé seul ; « suivre » sans case lue n'apprend pas de
+  // règle du fournisseur (ses papiers suivants restent lus un par un)
+  const auto = homogene && !!four && !fichiers.some((f) => (refus.get(f.id) || []).length) && (!candidats.length || lus.has(cleDe(candidats[0])));
+  return { auto, societe: etat.societe, nomSociete: etat.nom, an, origine: { id: g.id, nom: g.nom }, base: `boite:${etat.societe}:${g.id}:${hash(k)}${lot ? ':' + (lot + 1) : ''}`,
+    fichiers: fichiers.map((f) => ({ id: f.id, nom: f.nom, ...(f.modifie ? { modifie: f.modifie } : {}) })), fournisseur: four, regle: homogene && !!four && !(auto && !candidats.length), candidats };
 }
 const cleQuestion = (P) => `${P.base}:${P.candidats.length ? cleDe(P.candidats[0]) : 'compta'}`;
 /** Question de l'étape en cours du paquet P (P.candidats[0] = proposition posée ; vide = « pour la compta ? »). */
@@ -141,7 +149,7 @@ export function construireQuestion(P) {
   return {
     cle: cleQuestion(P),
     texte: `${quoi} : ${c ? `c'est « ${c.nom} »${c.groupe !== P.origine.id ? ` (${c.groupeNom})` : ''} ?` : "c'est un papier pour la compta ?"}`,
-    action: { type: 'boite_quoi', societe: P.societe, an: P.an, groupe: c ? c.groupe : P.origine.id, doc: c ? c.doc : null, fichiers: ids, fournisseur: P.fournisseur, regle: P.regle,
+    action: { type: 'boite_quoi', ...(P.auto ? { auto: true } : {}), societe: P.societe, an: P.an, groupe: c ? c.groupe : P.origine.id, doc: c ? c.doc : null, fichiers: ids, fournisseur: P.fournisseur, regle: P.regle,
       paquet: { nomSociete: P.nomSociete, origine: P.origine, base: P.base, noms: P.fichiers.map((f) => f.nom), modifie: premier.modifie || null, suite } },
     contexte: {
       titre: court(`${P.nomSociete} · ${P.origine.nom} : ${pluriel ? `${P.fichiers.length} fichiers` : 'un fichier'} à classer${depuis}`, 70), sous: court(sous, 200), source: 'boite', quand: premier.modifie || null,
@@ -166,9 +174,9 @@ export function questionSuivante(action) {
  * 06/12 (V6) : société dont l'année est signée (signee) = aucune question (la réponse écrirait dans l'année signée et la
  * question tournerait en boucle) : une alerte unique à la place (alerter). Signature illisible = questions posées.
  * 07/12 (point 2) : historique illisible = aucune question pour la société (risque de doublon), et c'est dit.
- * @param {any[]} etats @param {number} an @param {{ poser: ((q: any) => Promise<any>) | null, ajouter?: ((ancienne: any, q: any) => Promise<any>) | null, fiches?: (ids: string[]) => Promise<{ fiches: Map<string, any>, erreur: string | null }>, historique?: ((societe: string) => Promise<{ refus: Map<string, string[]>, ouvertes: any[] }>) | null, maintenant?: number, signee?: (societe: string, an: number) => Promise<boolean>, alerter?: (a: any) => Promise<any> }} o
+ * @param {any[]} etats @param {number} an @param {{ poser: ((q: any) => Promise<any>) | null, ajouter?: ((ancienne: any, q: any) => Promise<any>) | null, fiches?: (ids: string[]) => Promise<{ fiches: Map<string, any>, erreur: string | null }>, historique?: ((societe: string) => Promise<{ refus: Map<string, string[]>, ouvertes: any[] }>) | null, repondre?: ((id: string, choix: string) => Promise<any>) | null, maintenant?: number, signee?: (societe: string, an: number) => Promise<boolean>, alerter?: (a: any) => Promise<any> }} o
  */
-export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fiches, historique = null, maintenant = Date.now(), signee, alerter }) {
+export async function poserQuestionsBoite(etats, an, { poser, repondre = null, ajouter = null, fiches, historique = null, maintenant = Date.now(), signee, alerter }) {
   if (!poser) return { erreur: 'cœur de Mon QG éteint : questions de la boîte non posées' };
   const P = signee && alerter ? null : await import('./_porte.js');
   const estSignee = signee || ((soc, a) => /** @type {any} */ (P).anneesSignees(soc, [a]).then((x) => x.length > 0));
@@ -192,7 +200,7 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
     const suivi = /** @type {Record<string, any>} */ ({});
     const qs0 = questionsBoite(e, map || new Map(), an, maintenant, { refus: h.refus || new Map(), occupes, max: MAX_PAR_SOCIETE, attendreFiche: !erreur, suivi });
     const autres = ouvertes.filter((q) => !qs0.some((x) => x.cle === q.cle)).length;
-    const qs = qs0.slice(0, Math.max(0, MAX_PAR_SOCIETE - autres));
+    const qsA = qs0.filter((q) => !q.action.auto), qs = [...qs0.filter((q) => q.action.auto), ...qsA.slice(0, Math.max(0, MAX_PAR_SOCIETE - autres))]; // D211 : rangés seuls hors plafond
     if (qs.length < qs0.length) { // D166 : plafond de 5 questions ouvertes atteint ; pourquoi les autres ne sont pas à l'écran (journal : mots fixes, dates)
       const pres = await import('./_coeur/api.js').then((A) => A.presenter).catch(() => null);
       const lst = ouvertes.filter((q) => !qs0.some((x) => x.cle === q.cle));
@@ -203,6 +211,8 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
     for (const q of qs) {
       try {
         const x = await poser(q);
+        // D211 : paquet sûr = la question est répondue tout de suite (« Oui » : la case lue, sinon papier à suivre), trace gardée
+        if (q.action.auto && repondre && x && x.question && x.question.statut === 'ouverte') { await repondre(x.question.id, 'Oui'); r.ranges_seuls = (r.ranges_seuls || 0) + 1; continue; }
         if (x && x.nouvelle) r.posees++;
         else { // D166 : pourquoi pas posée (journal du robot : mots fixes seulement, aucun nom de fichier)
           const st = x && x.question ? `${x.question.statut}${x.question.statut === 'repondue' ? (x.question.reponse === 'Traité' ? ' (close seule)' : ' (réponse donnée)') : ''}` : x && x.evitee ? 'évitée (même question déjà répondue)' : 'non posée';

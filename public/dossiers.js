@@ -118,14 +118,15 @@ export function pageDossier(f, { charge = false, horsligne = false } = {}) {
     + (f.fini ? `<p class="puce">${ic('ok')}Dossier fini</p>` : '')
     + (f.objectif ? `<p class="d-objectif"><span>Fini quand</span>${esc(f.objectif)}</p>`
       : f.fini ? '' : `<form class="d-objectif-f" hidden><input class="d-champ" name="obj" maxlength="200" aria-label="Fini quand…" placeholder="Fini quand…"><button class="btn-texte" type="submit">OK</button></form><button class="btn-texte d-ecrire" data-ecrire-obj${horsligne ? ' disabled' : ''}>Écrire l’objectif de fin</button>`)
-    + (f.note ? `<p class="note">${esc(f.note)}</p>` : '')
-    + (p && !ensuiteDedans ? `<div class="groupe"><div class="g-ligne haute">${pastille2('suite')}<span class="nom"><small>Ensuite</small>${esc(p.genre === 'tache' ? p.titre : sousLigneDossier(p))}</span></div></div>` : '')
+    + (p && !ensuiteDedans ? `<div class="groupe"><div class="g-ligne haute">${pastille2('suite')}<span class="nom"><small>${p.genre === 'tache' ? 'La prochaine chose à faire' : 'Ensuite'}</small>${esc(p.genre === 'tache' ? p.titre : sousLigneDossier(p))}</span></div></div>` : '')
+    + (!p && f.etape ? `<div class="groupe"><div class="g-ligne haute">${pastille2('suite')}<span class="nom"><small>La prochaine chose à faire</small>${esc(f.etape)}</span></div></div>` : '') // C146
     + titreSection('À faire', lignes.length)
     + (lignes.length ? `<div class="carte taches-tout"><ul class="liste afaire-liste${ensuiteDedans ? ' avec-ensuite' : ''}" aria-label="À faire dans ce dossier">${lignes.map((l) => ligneTache(l)).join('')}</ul></div>`
       : `<div class="carte"><p class="pas-lu">${f.fini ? 'Rien à faire : le dossier est fini.' : 'Rien à faire pour l’instant.'}</p></div>`)
     + '<ul class="faites-liste" hidden aria-hidden="true"></ul>'
     + (attentes.length ? titreSection('J’attends', attentes.length) + `<div class="carte"><ul class="liste-att" aria-label="J’attends">${attentes.map(attenteLigne).join('')}</ul></div>` : '')
     + (faites.length ? titreSection('Déjà fait', f.nb_faites ?? faites.length) + `<div class="carte"><ul class="liste-faites4" aria-label="Déjà fait">${faites.map((x) => `<li class="faite4">${ic('ok')}<span>${esc(x.titre)}</span></li>`).join('')}</ul></div>` : '')
+    + (f.note ? `<details class="d-notes"><summary>Notes de Claude</summary><p class="note">${esc(f.note)}</p></details>` : '') // C146 : mémoire de travail de Claude, repliée
     + (f.fini ? '' : `<div class="actions"><button class="btn-texte d-fini" data-finir${horsligne ? ' disabled' : ''}>${ic2('drapeau')}Dossier fini</button></div>`)
     + '<div class="tirer" aria-hidden="true"><span class="roue"></span></div><div class="annonce" role="status" aria-live="polite"></div>';
 }

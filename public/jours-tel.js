@@ -11,8 +11,10 @@
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
 import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
 import { ouvrirFiche } from './fiche.js?v=9';
-import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=6';
+import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=7';
 import { ouvrirQuestion } from './question.js?v=5';
+import { cartesDuCompteur, estMail, ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 : un compteur touché ouvre sa liste
+export { estMail };
 import { lienExterne } from './agenda.js?v=4'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
 
 const pl = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
@@ -75,7 +77,7 @@ const sousAuj = (r) => (r ? `Aujourd’hui · ${r} en retard` : 'Aujourd’hui')
 function ligneSous(j, i) {
   if (i === 1) return 'Demain';
   if (i > 1) return i < 7 ? `Dans ${i} jours` : 'Dans une semaine';
-  return sousAuj((j.cartes || []).filter((c) => c.genre !== 'rdv' && c.retard > 0 && !c.faite).length);
+  return sousAuj((j.cartes || []).filter((c) => c.genre !== 'rdv' && c.retard > 0 && !c.faite && !estMail(c)).length); // C144 : les mails ne sont pas dans la colonne (« 42 en retard » pour 36 cartes)
 }
 
 /** Relecture 4 (F2) : le coach d'aujourd'hui, une seule ligne ; rien s'il redit la 1re carte à faire (elle est déjà en haut). */
@@ -138,22 +140,18 @@ function ouvrirSaisie(s) {
   b.hidden = true;
   const champ = f.querySelector('textarea'); champ.focus(); f.scrollIntoView({ block: 'nearest' });
 }
-/** C137 : une carte née d'un mail (tâche du dossier « À traiter » ou réponse prête) : hors des colonnes, comptée dans le bandeau. */
-export const estMail = (c) => c.genre === 'mail' || c.sorte === 'mail';
 /** C137 (utilisateur, 14/12 : « il faut que je voie l'avancement de ma journée… le nombre d'actions à faire : rdv, tâche, mail à répondre, relance ») :
  *  les nombres du bandeau, lus dans les 8 jours du serveur (aujourd'hui = 1re colonne ; les mails : toutes les colonnes). */
 export function compteJour(d) {
-  const j0 = (d && d.jours && d.jours[0] && d.jours[0].cartes) || [], toutes = ((d && d.jours) || []).flatMap((j) => j.cartes || []);
-  const a = j0.filter((c) => !estMail(c)), coch = a.filter((c) => c.genre !== 'rdv');
-  return { faites: coch.filter((c) => c.faite).length, total: coch.length, rdv: a.filter((c) => c.genre === 'rdv').length,
-    taches: a.filter((c) => c.genre === 'tache' && !c.faite).length, relances: a.filter((c) => c.genre === 'relance' && !c.faite).length,
-    mails: new Set(toutes.filter((c) => estMail(c) && !c.faite).map((c) => c.id)).size };
+  const j0 = (d && d.jours && d.jours[0] && d.jours[0].cartes) || [], coch = j0.filter((c) => !estMail(c) && c.genre !== 'rdv');
+  const n = (quoi) => cartesDuCompteur(d, quoi).length; // C144 : le nombre = les cartes de la liste qu'il ouvre
+  return { faites: coch.filter((c) => c.faite).length, total: coch.length, rdv: n('rdv'), taches: n('taches'), relances: n('relances'), mails: n('mails') };
 }
 export function bandeauTel(n) {
-  const p = n.total ? Math.round(100 * n.faites / n.total) : 0, c = (v, mot) => `<div class="bt-c"><b>${v}</b><span>${mot}</span></div>`;
+  const p = n.total ? Math.round(100 * n.faites / n.total) : 0, c = (quoi, mot) => `<button class="bt-c" data-compteur="${quoi}" aria-haspopup="dialog" aria-label="${n[quoi]} ${mot} : voir la liste"><b>${n[quoi]}</b><span>${mot}</span></button>`;
   return `<div class="bt-av"><span>Ma journée</span><b>${n.faites} ${n.faites > 1 ? 'faites' : 'faite'} sur ${n.total}</b></div>`
     + `<div class="bt-barre" role="progressbar" aria-label="Avancement de la journée" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div>`
-    + `<div class="bt-cpts">${c(n.rdv, 'Rdv')}${c(n.taches, n.taches > 1 ? 'Tâches' : 'Tâche')}${c(n.mails, 'Mails à traiter')}${c(n.relances, n.relances > 1 ? 'Relances' : 'Relance')}</div>`;
+    + `<div class="bt-cpts">${c('rdv', 'Rdv')}${c('taches', n.taches > 1 ? 'Tâches' : 'Tâche')}${c('mails', 'Mails à traiter')}${c('relances', n.relances > 1 ? 'Relances' : 'Relance')}</div>`;
 }
 let nombresBandeau = null;
 /** Le bandeau, en haut de toutes les pages du téléphone (hors de #contenu : il reste quand on change d'onglet). */
@@ -161,21 +159,55 @@ function majBandeau(n) {
   if (!n || !document.body.classList.contains('tel')) return;
   nombresBandeau = n;
   let b = document.getElementById('bandeau-tel');
-  if (!b) { const m = $('#contenu'); if (!m || !m.parentNode) return; b = document.createElement('div'); b.id = 'bandeau-tel'; m.parentNode.insertBefore(b, m); }
+  if (!b) { const m = $('#contenu'); if (!m || !m.parentNode) return; b = document.createElement('div'); b.id = 'bandeau-tel'; b.addEventListener('click', (e) => { const x = /** @type {HTMLElement} */ (e.target).closest('[data-compteur]'); if (x) ouvrirListe(x.dataset.compteur); }); m.parentNode.insertBefore(b, m); }
   b.innerHTML = bandeauTel(n);
   document.body.style.setProperty('--bandeau', `${b.offsetHeight}px`); // les colonnes finissent toujours au-dessus des points
 }
+/** C144 : la liste d'un compteur, depuis n'importe quelle page, avec les 8 jours déjà lus (aucune attente). */
+function ouvrirListe(quoi) {
+  const d = donnees || (gardee() || {}).d; if (!d || !o) return;
+  // gestes faits ailleurs que sur la page des jours : les 8 jours sont relus ici, la page affichée se relit aussi
+  const relire = async () => {
+    if (o.etat.vue === 'jour') { chargerJours(o); return; }
+    o.charger();
+    try { const x = await o.api('&vue=huit'); garder(x); donnees = x; majBandeau(compteJour(x)); rafraichirCompteur(x); } catch { /* la prochaine lecture mettra à jour */ }
+  };
+  ouvrirCompteur(quoi, d, outilsListe(d, { relire, retour: NOMS[o.etat.telDe] || 'Jours',
+    ouvrirRdv: (li) => ouvrirRdv(li.dataset.cal), ouvrirCarte: (li, x) => (li.dataset.genre === 'relance' ? import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, { ...o, ...x })) : ouvrirFiche(li, { ...o, ...x, cocherTel: x.faire, retourNom: 'Liste' })) }));
+}
+/** Ce que la liste emprunte à jour.js (iPhone et ordinateur) ; plus = ce qui change de l'un à l'autre. */
+export function outilsListe(d, plus, outils = o) {
+  const demain = (d.jours[1] || {}).date;
+  return { ...outils, get DUREE_ANNULER() { return outils.DUREE_ANNULER; }, aujourdhui: d.aujourdhui, demain, trier: ordreTel, ...plus };
+}
+/** Un rendez-vous : le Calendrier de l'iPhone tout de suite, ailleurs la page Agenda (ECR34). */
+function ouvrirRdv(cal) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } }
 /** C136 (utilisateur, 14/12 : « par défaut… les rendez-vous en premier en haut, les plus récentes en haut et les choses en retard en bas ») :
  *  rendez-vous d'abord (par heure), puis ce qui n'est pas en retard, puis les retards du plus récent au plus ancien ;
- *  une carte placée à la main ce jour-là (glissée) garde sa place. */
-export function ordreTel(cartes, date) {
+ *  une carte placée à la main ce jour-là (glissée) garde sa place.
+ *  C146 (utilisateur, 15/12 : « tu le mets par défaut en fin de liste ») : les cartes cochées à la fin. */
+export function ordreTel(toutes, date) {
+  const fin = toutes.filter((c) => c.faite && c.genre !== 'rdv'), cartes = toutes.filter((c) => !fin.includes(c));
   const jn = Number(String(date).replace(/-/g, '')), main = (c) => c.ordre != null && Math.floor(Number(c.ordre) / 1000) === jn;
   const rdv = cartes.filter((c) => c.genre === 'rdv'), autres = cartes.filter((c) => c.genre !== 'rdv');
   const auto = autres.filter((c) => !main(c)), rang = new Map(auto.map((c, k) => [c, k]));
   const tri = [...auto].sort((a, b) => ((a.retard > 0) - (b.retard > 0)) || ((a.retard || 0) - (b.retard || 0)) || (rang.get(a) - rang.get(b)));
   const res = [...tri];
   autres.forEach((c, k) => { if (main(c)) res.splice(Math.min(k, res.length), 0, c); });
-  return [...rdv, ...res];
+  return [...rdv, ...res, ...fin];
+}
+/** C146 : à l'écran, la carte cochée descend en fin de liste après un instant ; décochée, elle revient où elle était. */
+export function rangerFaite(li, faite, apres) {
+  clearTimeout(li._range);
+  li._range = setTimeout(() => {
+    if (!li.isConnected || li.classList.contains('faite') !== faite) return;
+    const l = li.parentElement;
+    if (faite) { li._suivante = li.nextElementSibling; l.appendChild(li); } else {
+      const s = li._suivante && li._suivante.parentElement === l && !li._suivante.classList.contains('faite') ? li._suivante : l.querySelector(':scope > .faite:not([data-genre="rdv"])');
+      if (s && s !== li) l.insertBefore(li, s);
+    }
+    if (apres) apres();
+  }, 450);
 }
 export function pageJour(d, j, i) {
   const n = nomsJour(j, i), cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date); // C137 : les mails sont dans Outlook, comptés dans le bandeau
@@ -192,6 +224,8 @@ export function pageJour(d, j, i) {
     + '<button class="jt-ajout" data-ajout>+ Ajouter une carte</button>' + '</section>'; // C136 : plus de coach sur la page (Trello n'en a pas ; il contredisait l'ordre)
 }
 
+/** C144 : flèches dessinées, centrées dans le rond (le texte « ↙↗ » était décalé à gauche). */
+const flechesZoom = (large) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${large ? 'M4 20l6-6M10 19v-5H5M20 4l-6 6M14 5v5h5' : 'M10 14l-6 6M4 15v5h5M14 10l6-6M15 4h5v5'}"/></svg>`;
 /** Les 8 panneaux, les points (ECR32) et la bande « Hors ligne ». */
 export function pageJours(d, { page = 0, luLe = null } = {}) {
   const jours = (d && d.jours) || [];
@@ -201,7 +235,7 @@ export function pageJours(d, { page = 0, luLe = null } = {}) {
     + `<div class="jt-jours" id="jt-jours" aria-label="Les 8 jours">${jours.map((j, i) => pageJour(d, j, i)).join('')}</div>`
     + `<nav class="jt-points" aria-label="Choisir un jour">${jours.map((j, i) => `<button data-aller="${i}" aria-label="${esc(nomsJour(j, i).long)}"${i === page ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</nav>`
     + `<div class="jt-poubelle" aria-hidden="true">${ic('archive')}<span>Lâcher ici pour archiver</span></div>` // C131 : la « poubelle » de Trello, visible seulement pendant qu'on tient une tâche
-    + `<button class="jt-zoom" data-zoom aria-pressed="${vueLarge()}" aria-label="${vueLarge() ? 'Revenir à un jour à la fois' : 'Voir plusieurs jours à la fois'}">${vueLarge() ? '↘↖' : '↙↗'}</button>` // C141 : le bouton de zoom de Trello
+    + `<button class="jt-zoom" data-zoom aria-pressed="${vueLarge()}" aria-label="${vueLarge() ? 'Revenir à un jour à la fois' : 'Voir plusieurs jours à la fois'}">${flechesZoom(vueLarge())}</button>` // C141 : le bouton de zoom de Trello
     + '<div class="annonce" role="status" aria-live="polite"></div></div>';
 }
 /** C141 (utilisateur, 14/12 : « ok pour le 1 », image du bouton ↙↗ de Trello) : vue d'ensemble, 2 jours et le bord du 3e visibles
@@ -213,7 +247,7 @@ function basculerLarge() {
   const i = pageVue(p), oui = !a.classList.contains('large');
   try { localStorage.setItem(CLE_LARGE, oui ? '1' : '0'); } catch { /* appareil plein : la vue change quand même */ }
   a.classList.toggle('large', oui);
-  const b = a.querySelector('[data-zoom]'); if (b) { b.setAttribute('aria-pressed', String(oui)); b.setAttribute('aria-label', oui ? 'Revenir à un jour à la fois' : 'Voir plusieurs jours à la fois'); b.textContent = oui ? '↘↖' : '↙↗'; }
+  const b = a.querySelector('[data-zoom]'); if (b) { b.setAttribute('aria-pressed', String(oui)); b.setAttribute('aria-label', oui ? 'Revenir à un jour à la fois' : 'Voir plusieurs jours à la fois'); b.innerHTML = flechesZoom(oui); }
   p.querySelectorAll('.jt-liste').forEach(majSuite);
   const pp = $('#jt-jours'); if (pp) { const l = panneaux(pp); pp.scrollTo({ left: oui ? Math.max(0, l[i].getBoundingClientRect().left - pp.getBoundingClientRect().left + pp.scrollLeft - 16) : xDe(pp, l[i]), behavior: 'auto' }); }
 }
@@ -267,7 +301,7 @@ export async function chargerJours(outils, { garderPage = true } = {}) {
     return;
   }
   if (n !== lectures || o.etat.vue !== 'jour' || !$('#contenu')) return;
-  garder(d);
+  garder(d); rafraichirCompteur(d);
   const attendre = () => { if (n !== lectures || o.etat.vue !== 'jour') return; if (affichee() && occupe()) { setTimeout(attendre, 800); return; } dessiner(d, null, garderPage); };
   attendre();
 }
@@ -293,7 +327,7 @@ function dessiner(d, luLe = null, garderPage = true) {
 function prechargerJour(i) {
   const p = $('#jt-jours'); const s = p && panneaux(p)[i]; if (!s || !o) return;
   const ids = [...s.querySelectorAll('.jt-carte[data-genre="tache"][data-id]:not(.faite)')].map((x) => x.dataset.id);
-  import('./fiche-tel.js?v=2').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
+  import('./fiche-tel.js?v=4').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];
@@ -362,6 +396,7 @@ function majNombres(s) {
 function basculer(li, faite) {
   li.classList.toggle('faite', faite);
   const b = li.querySelector('[data-cocher]'); if (b) b.setAttribute('aria-pressed', String(faite));
+  rangerFaite(li, faite); // C146
 }
 
 /** Le rond : Fait (tâche, réponse prête) ou Reçu / Réglée (relance, échéance : envoyé après « Annuler », M7). */
@@ -414,7 +449,7 @@ function brancher(racine) {
     if (t.closest('[data-actualiser-jours]')) { recharger(); return; }
     const al = t.closest('[data-aller]'); if (al) { allerA(Number(al.dataset.aller)); return; }
     if (t.closest('[data-cocher]')) { cocher(t.closest('.jt-carte')); return; }
-    const rdv = t.closest('[data-rdv]'); if (rdv) { const l = appareil(uaNavigateur()) === 'iphone' ? lienExterne({ calendrier: rdv.dataset.cal || null }) : null; if (l) location.href = l.href; else { window.scrollTo(0, 0); o.charger('rdv'); } return; } // ECR34 : iPhone = Calendrier tout de suite ; ailleurs la page Agenda
+    const rdv = t.closest('[data-rdv]'); if (rdv) { ouvrirRdv(rdv.dataset.cal); return; } // ECR34 : iPhone = Calendrier tout de suite ; ailleurs la page Agenda
     if (t.closest('[data-zoom]')) { basculerLarge(); return; }
     if (t.closest('.jt-ajout[data-ajout]')) { ouvrirSaisie(t.closest('.jt-jour')); return; } // C140 : on écrit dans la colonne, comme Trello
     if (t.closest('[data-ajout]')) { const s = t.closest('.jt-jour'); ouvrirAjouter(o, { jour: s && s.dataset.i !== '0' ? s.dataset.date : null }); return; }
