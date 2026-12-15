@@ -29,7 +29,7 @@ test('chiffre phare vert, décomposition, cartes par appartement, mois en vert e
   const h = bilan(E('lmnp'), { annee: 2026, _photo: PHOTO }, ui), t = txt(h);
   assert.match(h, /cf-gros" style="color:#2E9E62">[^€]*\+1 200,00 €/); // D106 (R1) : le total en haut, même composant que l'Accueil
   assert.match(t, /te fait gagner de l’argent/); assert.match(h, /cf-duo/); assert.ok(h.indexOf('cf-duo') < h.indexOf('Chaque appartement'));
-  assert.match(h, /<details class="cf-li"><summary><span class="t">/, 'D106 (R2) : une ligne par appartement, qui s’ouvre');
+  assert.match(h, /<details class="cf-li" name="cf-bien"><summary><span class="t">/, 'D106 (R2) : une ligne par appartement, qui s’ouvre');
   assert.match(t, /janvier à fin février 2026/);
   assert.match(t, /Prêts \(mensualités complètes\)\s+−1 200,00 €/);
   assert.match(t, /Impôts \(taxe foncière, CFE\)\s+−100,00 €/);

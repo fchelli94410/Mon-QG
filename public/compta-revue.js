@@ -48,11 +48,14 @@
   /** Vue (HTML) de la revue unique ; an = année de d. */
   /** D212 (15/12, Franck : « 17 documents introuvables, comment voir la liste ? ») : liste des papiers introuvables d'une année
    * (déjà tranchés + à clore), lue telle quelle dans l'état (api/_lmnp.js : deja_tranche_ne_pas_redemander, a_clore_par_claude…). */
-  racine.ComptaVues.introuvablesListe = function (d, ui) {
+  racine.ComptaVues.introuvablesListe = function (d, ui, ent) {
     const L = [...liste(d && d.deja_tranche_ne_pas_redemander), ...liste(d && d.a_clore_par_claude_sans_rien_demander)];
     if (!L.length) return '';
+    // D216 : année ouverte, papier avec sa clé : « Déposer » (retrouvé) ou « N'existe pas » (plus attendu), sans passer par Claude
+    const an = Number(d && d.annee) || null, ouvert = !!(ent && ent.id && an && !d.annee_close);
+    const btn = (x) => (ouvert && /^doc\|/.test(String(x.cle || '')) ? `<span class="pill" data-action="deposer" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Déposer</span><span class="pill" data-pap-dec="sansobjet" data-pap-ent="${ui.esc(ent.id)}" data-pap-an="${an}" data-pap-cle="${ui.esc(x.cle)}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">N’existe pas</span><div class="s pap-err" style="color:#B3442B;width:100%"></div>` : '');
     const per = (x) => String(x.libelle || x.periode || '').replace(/\s*\(\d+\)$/, '') + (x.periode && x.libelle && x.libelle !== x.periode ? ` ${String(x.periode).slice(0, 4)}` : '');
-    const ligne = (x) => { const n = liste(x.debits).length; return `<div class="mt"><div><div class="t">${ui.esc(x.document || x.nom || 'papier non nommé')}</div><div class="s">${ui.esc([x.bien, per(x), n ? `${n} paiement${n > 1 ? 's' : ''} sans facture` : '', x.ou ? `à chercher : ${x.ou}` : ''].filter(Boolean).join(' · '))}</div></div></div>`; };
+    const ligne = (x) => { const n = liste(x.debits).length; return `<div class="mt" style="flex-wrap:wrap"><div><div class="t">${ui.esc(x.document || x.nom || 'papier non nommé')}</div><div class="s">${ui.esc([x.bien, per(x), n ? `${n} paiement${n > 1 ? 's' : ''} sans facture` : '', x.ou ? `à chercher : ${x.ou}` : ''].filter(Boolean).join(' · '))}</div></div>${btn(x)}</div>`; };
     return `<details class="pap-introuv" style="margin-top:8px"><summary class="s" style="cursor:pointer;text-decoration:underline">Voir les ${L.length} papiers introuvables</summary><div class="card" style="margin-top:6px">${L.map(ligne).join('')}</div></details>`;
   };
 

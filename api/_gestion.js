@@ -84,7 +84,7 @@ export function decisionGestionValide(cle, decision, soc = null) {
   if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
   // 07/12 (COL21) : facture en devise sans débit libre (déjà couvert ailleurs) fermée par Franck, raison écrite
   if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
-  if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
+  if (/^dbl\|[\w!.-]{4,200}\|[\w!.-]{4,200}$/.test(cle)) return decision === 'pasdoublon'; if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
     return !!v && existe(v[1], v[2]);
