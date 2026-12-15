@@ -39,7 +39,7 @@ test('SEC4 : champ sensible rempli seulement avec une valeur du coffre de Window
   assert.match(src, /const codeTotp = totp\(secret\.motDePasse\)/);
   // 14/12/2026 (Franck) : code SMS lu sur le PC dans les notifications de Lien avec Windows (pc/sms-pc.mjs), jamais écrit en dur
   assert.match(src, /const codeSms = await attendreCodeSms\(new RegExp\(s\.sms, 'i'\)/);
-  // D197 (15/12/2026) : code envoyé par mail (Abritel) lu dans Outlook du PC (pc/code-mail.mjs), jamais écrit en dur
+  // D200 (15/12/2026) : code envoyé par mail (Abritel) lu dans Outlook du PC (pc/code-mail.mjs), jamais écrit en dur
   assert.match(src, /const codeM = await attendreCodeMail\(new RegExp\(s\.codeMail, 'i'\)/);
   // et jamais un secret écrit en dur dans le code du PC
   for (const f of ['factures.mjs', 'coffre.mjs', 'seance.mjs', 'sites.mjs', 'totp.mjs', 'sites-factures.json']) {

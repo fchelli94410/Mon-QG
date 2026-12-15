@@ -27,7 +27,7 @@ import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, IN
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
-import { attendreCodeMail } from './code-mail.mjs'; // D197 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
+import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
@@ -364,7 +364,7 @@ async function connecterSeul(page, s, fin) {
       // code par SMS ou téléphone : jamais de code d'appli tapé, c'est Franck
       const secret = champCode && !codeParSms(texte) ? lireCoffre(s.id, true) : null;
       if (!secret && s.codeMail) {
-        // D197 : code envoyé par mail, lu dans Outlook du PC (jamais journalisé)
+        // D200 : code envoyé par mail, lu dans Outlook du PC (jamais journalisé)
         if (!champCode) return { resultat: 'code', mode: `${mode} + code par mail : champ du code introuvable` };
         const codeM = await attendreCodeMail(new RegExp(s.codeMail, 'i'), { depuis: envoi, attente: Math.max(0, Math.min(120000, fin - Date.now())) });
         if (!codeM) return { resultat: 'code', mode: `${mode} + code par mail pas reçu dans Outlook du PC en 2 min` };

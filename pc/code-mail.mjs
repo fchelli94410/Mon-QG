@@ -1,4 +1,4 @@
-// D197 (15/12/2026) : code de connexion envoyé PAR MAIL (Abritel : « Votre code de sécurité est NNNNNN », de
+// D200 (15/12/2026) : code de connexion envoyé PAR MAIL (Abritel : « Votre code de sécurité est NNNNNN », de
 // abritel@eg.abritel.fr, vu dans la boîte Outlook le 14/12 à 23 h 44) lu par le robot du PC dans Outlook du PC lui-même
 // (même lecture qu'Outlook dans pc/pj-outlook.ps1, objet COM Outlook.Application), sans aucun geste de Franck.
 // Le robot lit SEULEMENT : les mails de l'expéditeur attendu (motif « de »), arrivés après sa propre demande de code.
