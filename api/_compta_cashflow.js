@@ -306,7 +306,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const famMois = Array.from({ length: M }, () => new Map()), famAn = new Map();
     const ajouteFam = (m, nom, v) => { const t = m === null ? famAn : m >= 1 && m <= M ? famMois[m - 1] : null; if (t) t.set(nom, (t.get(nom) || 0) + v); };
     const moisLoyer = new Set(); // relecture du lot D66 (M6) : mois (1-12) où CE bien a au moins une ligne de loyer
-    const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent?: true, sansDebit?: boolean, nonPaye?: boolean, cle?: string, bloc?: boolean}[]} */ ([]); // D218
+    const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent?: true, sansDebit?: boolean, nonPaye?: boolean, cle?: string, bloc?: boolean, dejaCompte?: boolean}[]} */ ([]); // D218
     const blocs = /** @type {any[]} */ ([]); // D242
     let loyersRelies = 0, relevesRetenues = 0; const loyersARapprocher = /** @type {any[]} */ ([]); // D247
     const retenuesLues = new Map(); // D255 : payeur|mois (1-12) → retenues lues sur les relevés de versement reliés (centimes)
