@@ -206,21 +206,21 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await recharge();
       verifier((await ordreDe(0))[0] === 't6', `${L} F1 : après Annuler et rechargement, l'ordre d'avant est revenu (${(await ordreDe(0)).join(',')})`);
     }
-    // relecture C124 (F2, G1) : doigt immobile près du bas = la colonne défile seule ; lâchée sur les onglets = la carte revient, rien n'est écrit
+    // relecture C124 (F2, G1) : doigt immobile près du bas = la colonne défile seule ; lâchée hors des jours = la carte revient, rien n'est écrit
     {
-      await enHaut(); const av = await ordreDe(0), n0 = monde.journal.length, d1 = await pg.locator('.jt-jour:first-child .jt-carte[data-id="r1"]').evaluate((e) => { e.closest('.jt-liste').scrollTop = 0; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + Math.min(b.height / 2, 30)]; }); // C131 : une attente (une tâche lâchée en bas va dans « Archiver »)
+      await enHaut(); const av = await ordreDe(0), n0 = monde.journal.length, d1 = await pg.locator('.jt-jour:first-child .jt-carte[data-id="r1"]').evaluate((e) => { e.closest('.jt-liste').scrollTop = 0; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + Math.min(b.height / 2, 30)]; });
       const lb = await pg.evaluate(() => { const l = document.querySelector('.jt-jour.auj .jt-liste'); const r = l.getBoundingClientRect(); return { bas: r.bottom, deborde: l.scrollHeight > l.clientHeight + 4 }; });
       await toucher('touchStart', [d1]); await pg.waitForTimeout(450);
       for (let k = 1; k <= 6; k++) { await toucher('touchMove', [[d1[0], d1[1] + (lb.bas - 20 - d1[1]) * k / 6]]); await pg.waitForTimeout(30); }
       await pg.waitForTimeout(1600); // C135 : comme Trello, le défilement démarre doucement (1,2 s)
       const defile = await pg.evaluate(() => document.querySelector('.jt-jour.auj .jt-liste').scrollTop);
       if (lb.deborde) verifier(defile > 20, `${L} F2 : doigt immobile près du bas de la colonne = elle défile seule (${defile} px)`);
-      const ong = await pg.locator('#onglets').boundingBox();
+      const ong = await pg.locator('#bandeau-tel').boundingBox(); // C156 : en bas, la zone « Archiver » couvre les onglets ; on lâche sur « Ma journée »
       for (const y of [ong.y + 10, ong.y + ong.height / 2]) { await toucher('touchMove', [[vue.width / 2, y]]); await pg.waitForTimeout(60); }
       await pg.waitForTimeout(300); await toucher('touchEnd', []); await pg.waitForTimeout(900);
       const etat = await pg.evaluate(() => ({ f: document.querySelectorAll('.jt-fantome').length, t: document.querySelectorAll('.jt-carte.trou').length, g: document.querySelectorAll('.a4.jt.glisse').length }));
       const ap = await ordreDe(0);
-      verifier(!etat.f && !etat.t && !etat.g && monde.journal.length === n0 && JSON.stringify(ap) === JSON.stringify(av), `${L} G1 : lâchée sur les onglets = la carte revient à sa place, rien d’écrit, rien de figé (${JSON.stringify(etat)}, ${JSON.stringify(monde.journal.slice(n0))})`);
+      verifier(!etat.f && !etat.t && !etat.g && monde.journal.length === n0 && JSON.stringify(ap) === JSON.stringify(av), `${L} G1 : lâchée hors des jours = la carte revient à sa place, rien d’écrit, rien de figé (${JSON.stringify(etat)}, ${JSON.stringify(monde.journal.slice(n0))})`);
       await pg.screenshot({ path: path.join(DOSSIER, `lacher-onglets-${vue.width}-${taille}.png`) });
       const q = await centre('.jt-jour:first-child .jt-carte[data-id="t1"] .corps');
       await toucher('touchStart', [q]); await pg.waitForTimeout(60); await toucher('touchEnd', []); await pg.waitForSelector('.ficheTel', { timeout: 5000 }).catch(() => null);
@@ -266,18 +266,19 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.waitForTimeout(4200); await recharge();
     }
     // C131 : tenir une tâche fait apparaître « Archiver » en bas ; lâchée dessus = archivée (action du cœur), « Annuler » la remet
-    {
-      await recharge(); await enHaut(); const n0 = monde.journal.length, d1 = await centre('.jt-jour:first-child .jt-carte[data-id="t1"]');
+    // C156 : une relance aussi (même zone, fermée « abandon » puis remise)
+    for (const id of ['t1', 'r1']) {
+      await recharge(); await enHaut(); const n0 = monde.journal.length, d1 = await centre(`.jt-jour:first-child .jt-carte[data-id="${id}"]`);
       await toucher('touchStart', [d1]); await pg.waitForTimeout(450); await toucher('touchMove', [[d1[0], d1[1] - 10]]); await pg.waitForTimeout(80);
       const z = await pg.locator('.jt-poubelle').boundingBox();
       for (let k = 1; k <= 6; k++) { await toucher('touchMove', [[d1[0], d1[1] + (z.y + z.height / 2 - d1[1]) * k / 6]]); await pg.waitForTimeout(40); }
       const allume = await pg.locator('.a4.jt.sur-poubelle').count();
-      await pg.screenshot({ path: path.join(DOSSIER, `poubelle-${vue.width}-${taille}.png`) });
+      await pg.screenshot({ path: path.join(DOSSIER, `poubelle-${id}-${vue.width}-${taille}.png`) });
       await toucher('touchEnd', []); await pg.waitForTimeout(900);
       const env = monde.journal.slice(n0), vu = await pg.locator('#t-annuler').isVisible();
-      verifier(z.height >= 44 && allume === 1 && env.some((a) => a.action === 'archiver' && a.id === 't1') && !(await pg.locator('.jt-carte[data-id="t1"]').count()) && vu, `${L} C131 : tâche lâchée sur « Archiver » = archivée, « Annuler » proposé (${env.map((a) => a.action).join(',')})`);
+      verifier(z.height >= 44 && allume === 1 && env.some((a) => a.action === 'archiver' && a.id === id) && !(await pg.locator(`.jt-carte[data-id="${id}"]`).count()) && vu, `${L} C131 ${id} : carte lâchée sur « Archiver » = archivée, « Annuler » proposé (${env.map((a) => a.action).join(',')})`);
       if (vu) { await pg.click('#t-annuler'); await pg.waitForTimeout(1200); }
-      verifier(monde.journal.slice(n0).some((a) => a.action === 'desarchiver' && a.id === 't1'), `${L} C131 : « Annuler » remet la tâche`);
+      verifier(monde.journal.slice(n0).some((a) => a.action === 'desarchiver' && a.id === id), `${L} C131 ${id} : « Annuler » remet la carte`);
       await recharge();
     }
     // C133 (« pas aussi fluide que dans Trello ») : 4 preuves. Doigt qui tremble = carte quand même soulevée ; le jour voisin dépasse ;
