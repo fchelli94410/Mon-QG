@@ -1,0 +1,21 @@
+=== Page 1 ===
+Chelsy Invest - Compte Courant n° 60305135245
+þ
+Ancien solde créditeur au 30.04.2025 4 531,20
+12.05 13.05 Prlv ** Frais Virement Sepa permanent
+Facture N°2513201572506
+0,99 ¨
+12.05 12.05 Virement Ag Mr Franck Chelli
+Chelli Sg Loyer Ci
+249,00 ¨
+15.05 15.05 Prlv B2B Dgfip
+IS1-052025-2572nn535049019DGFIP2022252351L2SQVVGG
+FR46ZZZ005002 B2B
+853,00 ¨
+23.05 23.05 Intérêts Dat Prof Revenu 5 187,72 ¨
+Total des opérations 1 102,99 187,72
+Nouveau solde créditeur au 31.05.2025 3 615,93
+Compte Courant n° 60305135245
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
