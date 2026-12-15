@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { prendreN26 } from './banque-n26.mjs'; // D209
+import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
@@ -142,7 +142,7 @@ if (CONNECTER) {
 }
 
 // --- C. Connexion
-const REFUS_COOKIES = '#didomi-notice-disagree-button, #onetrust-reject-all-handler, button[id*="reject" i], button[id*="refus" i], [data-testid*="reject" i]';
+const REFUS_COOKIES = '#popin_tc_privacy_button_2, #didomi-notice-disagree-button, #onetrust-reject-all-handler, button[id*="reject" i], button[id*="refus" i], [data-testid*="reject" i]';
 const attendre = async (page, ms = 3000) => { await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(ms); };
 const texteDe = (page) => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => ''); // innerText : jamais la valeur des champs
 const visiblePremier = async (page, sel) => { const l = page.locator(sel).first(); return (await l.count()) ? l : null; };
@@ -334,6 +334,7 @@ async function connecterSeul(page, s, fin) {
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
+    const propre = { bunq: connecterBunq, sg: connecterSg }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
     if (s.clavierVirtuel) return await connecterClavier(page, s, fin, acces); // D94 : pavé de chiffres
     await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
@@ -641,7 +642,7 @@ async function passerLesSites() {
       // D209 : Crédit Agricole, au téléchargement comme au passage (une seule connexion par jour) : titulaire prouvé sur chaque document, liste fixe, 25 min au plus
       const prise = { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)) };
       if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, prise);
-      if (['seul', 'deja'].includes(r.resultat) && s.id === 'n26') await prendreN26(page, s, b, Date.now() + 10 * 60000, prise);
+      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg }[s.id]; if (['seul', 'deja'].includes(r.resultat) && prendre) await prendre(page, s, b, Date.now() + 10 * 60000, prise);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
   }

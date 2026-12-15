@@ -22,6 +22,11 @@ test('D209 : Crédit Agricole : date écrite par la banque, compte en clair, tit
   assert.equal(nom('cragrperso - 2026-03-03 E-Credit Habitat interets payes en 2025 (2025) (2532).pdf'), '2026-03-03 - CA - E-Credit Habitat interets payes en 2025 (2025) - Perso.pdf');
   assert.equal(nom('cragr - 2026-03-03 Titre XYZ 12345678901 SARL X (1).pdf'), '2026-03-03 - CA - Titre XYZ 12345678901 SARL X - FCI.pdf', 'forme inconnue : titre gardé tel quel');
 });
+test('D209 : BRED et Société Générale : dossier de la banque, titre et date écrits par la banque', () => {
+  const b = r('bred - 2026-04-02 IFU 2025 - Ma déclaration (1).pdf'), s = r('sg - 2026-02-20 Imprimé Fiscal Unique 2025 - Edité le 20-02-2026 - Documents transverses (1).pdf');
+  assert.match(b.dossier, /Banques\/BRED\/2026$/); assert.match(b.nom, /^2026-04-02 - BRED - IFU 2025/);
+  assert.match(s.dossier, /Banques\/Société Générale\/2026$/); assert.match(s.nom, /^2026-02-20 - SG - Imprime Fiscal Unique 2025/);
+});
 test('D209 : autre fichier, autre site ou date absente : rien', () => {
   for (const n of ['orange - facture.pdf', 'facture.pdf', 'n26 - autre chose.pdf', 'cragrperso - sans date.pdf']) assert.equal(r(n), null, n);
   assert.deepEqual(validerConfig(CONF), []);
