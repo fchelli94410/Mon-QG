@@ -426,7 +426,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     question: async (r, q) => {
       if (!k) return;
       const rc = r.rc_id ? await k.base.un('qg_relances', 'id', r.rc_id) : (await k.base.lire('qg_relances', { notion_id: r.id }))[0]; // RET3 : attente sans copie Notion aussi
-      if (!rc || rc.statut !== 'ouverte') return;
+      if (!rc || rc.statut !== 'ouverte' || (await import('./_coeur/technique.js')).attenteDeClaude(rc)) return; // C157
       await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 120)}`, texte: q.texte, source: revue ? 'mise-en-ligne' : 'fermeture', action: { type: 'fermer_relance', relance: rc.id, ...(q.plusieurs ? { element: q.element } : {}) },
         contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
           qui: q.preuve && q.preuve.genre === 'mail' ? q.preuve.de : null, objet: q.preuve && q.preuve.genre === 'mail' ? q.preuve.objet : null,

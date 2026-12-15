@@ -188,7 +188,7 @@ test('M4 : Notion en panne pendant 5 passages (tous les envois refusés) : rien 
     let panne = true; let crees = 0;
     const fetch = async (url, o = {}) => {
       const u = decodeURIComponent(String(url));
-      if (u.includes('generativelanguage')) { const ids = [...JSON.parse(o.body).contents[0].parts[0].text.matchAll(/id=(\d+) \|/g)]; return json({ candidates: [{ content: { parts: [{ text: JSON.stringify(ids.map((m) => ({ id: m[1], attente: true, quoi: 'Document', contact: 'X' + m[1], projet: '' }))) }] } }] }); }
+      if (u.includes('generativelanguage')) { const ids = [...JSON.parse(o.body).contents[0].parts[0].text.matchAll(/id=(\d+) \|/g)]; return json({ candidates: [{ content: { parts: [{ text: JSON.stringify(ids.map((m) => ({ id: m[1], attente: true, demande: 'merci de m’envoyer le document', quoi: 'Document', contact: 'X' + m[1], projet: '' }))) }] } }] }); }
       if (u.includes('api.notion.com') && u.endsWith('/pages') && o.method === 'POST') { if (panne) return json({ object: 'error', status: 400, code: 'validation_error', message: 'service indisponible' }, 400); crees++; return json({ object: 'page', id: 'p' + crees, properties: {} }); }
       if (u.includes('api.notion.com')) return json({ results: [], has_more: false });
       if (u.includes('sentDateTime ge')) { const d = Date.parse(/sentDateTime ge (\S+)&/.exec(u)[1]); return json({ value: env.filter((m) => Date.parse(m.sentDateTime) >= d).slice(0, 40) }); }
