@@ -111,7 +111,7 @@ function triFamilles(/** @type {Map<string, number>[]} */ tables) {
 }
 
 /**
- * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean }} o
+ * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean, regles?: any[] }} o
  *  biens : biens de calculerChiffres (nom, lignesRecettes, lignesCharges) ; acquisitions : achats à amortir de l'année (base, bien, date) ;
  *  pointage : contenu de « Pointage bancaire.json » (null = non lu) ; config : biens de config/lmnp.json (nomCourt, quotePart, prets) ;
  *  moisMax : arrêter à ce mois (comparaison avec l'année d'avant sur les mêmes mois) ; close : année close (config/lmnp.json ›
@@ -126,7 +126,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const ym = (/** @type {number[]} */ l) => l.map((m) => `${an}-${p2(m)}`);
   const M = Math.min(dernierMoisClos(an, aujourdhui), moisMax == null ? 12 : Number(moisMax));
   const lignesBanque = pointage && Array.isArray(pointage.lignes) ? pointage.lignes : null;
-  const alertes = /** @type {{texte: string, detail?: string}[]} */ ([]), doutes = /** @type {{texte: string, detail?: string}[]} */ ([]), sources = [];
+  const alertes = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]), doutes = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]), sources = [];
   const grp = (l) => UI.moisGroupes(l, an);
   // Relecture du lot D66 (F1, F2) : puce avec des mois : mois regroupés tant qu'il y a 2 groupes au plus ET 10 mots au plus ;
   // sinon « N mois » et la liste dans le détail. fabrique(« de février à mars » | « d’avril » | « de 6 mois », avecDe) → texte.
@@ -151,7 +151,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const qp = cfg && typeof cfg.quotePart === 'number' ? cfg.quotePart : null;
     const parMois = Array.from({ length: M }, () => ({ ...vide(), complet: true, manques: /** @type {string[]} */ ([]) }));
     const finAn = vide(); // lignes datées de l'année seule : comptées seulement quand l'année entière est close
-    const al = /** @type {{texte: string, detail?: string}[]} */ ([]), dt = /** @type {{texte: string, detail?: string}[]} */ ([]);
+    const al = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]), dt = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]);
     const aVerifier = /** @type {string[]} */ ([]); // doutes bloquants (raison longue des réglages)
     let achats = 0;
     // D91 (Franck, 09/12 et go du 13/12/2026) : chaque montant s'ouvre sur ses lignes. detail = les lignes EXACTEMENT comptées
@@ -184,6 +184,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (m === -1) continue;
       const v = Number(c.deductible) || 0;
       const texte = `${c.categorie || ''} ${c.objet || ''}`;
+      // D215 (Franck 15/12 : « la trésorerie ne prend pas en compte les dépenses par famille ? ») : une extourne (annulation au 1er
+      // janvier d'une charge à payer ou facture non parvenue de l'an passé) est une écriture comptable sans mouvement d'argent :
+      // comptée au résultat comptable, jamais dans la trésorerie (la facture réellement payée y est déjà, à sa date).
+      if (/\bextourne/i.test(`${texte} ${c.fournisseur || ''}`)) continue;
       if (c.ligne === 294 && sansInterets) {
         // intérêts : déjà dans la mensualité lue sur le relevé. Ligne qui mêle intérêts et assurance alors que l'assurance n'est pas
         // dans la mensualité : rien n'est retiré (pas sûr), l'appartement est « à vérifier » (relecture du 09/12, M9)
