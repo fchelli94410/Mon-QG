@@ -4,7 +4,8 @@
 // Le regroupement ne sert qu'à l'affichage : aucune proposition n'est devinée ; la réponse vaut pour les lignes montrées du groupe.
 // Dépenses : « Perso » (et « Pas besoin de facture » pour les sociétés) envoyés par les routes existantes, ligne à ligne
 // (mêmes valeurs que les boutons de la liste « Dépenses à justifier », public/compta-papiers.js) ; « Je ne sais pas » n'envoie rien.
-// Entrées d'argent : groupées, réponse encore donnée à Claude (la réponse à l'écran demande une route serveur : lot suivant).
+// Entrées d'argent (D206) : « Perso » (location meublée) ou « Remboursement d'un achat », envoyés avec le libellé du relevé
+// (le serveur le compare au relevé) ; une entrée sans libellé lu reste à dire à Claude.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
   const liste = (v) => (Array.isArray(v) ? v : []);
