@@ -3108,10 +3108,11 @@
    "re": "Rapport (de )?gestion Cleerz.*\\.pdf$"
   }
   ,"versements": {
-   "_note": "D248 : lecteur des relevés de versement par clé de nuits (fichier = son motif re) : etablissement, logement, rapport ; sauf = fichiers écartés (export « À venir » sans versement).",
+   "_note": "D248 : lecteur des relevés de versement par clé de nuits (fichier = son motif re) : etablissement, logement, rapport ; sauf = fichiers écartés (export « À venir » sans versement). D249 : gerance = comptes-rendus de gérance (re propre ; payeur = dernier mot du motif cashflow.retenuSurVersement du gérant ; comptes = id du bien → numéros de compte du gérant).",
    "airbnb": { "type": "logement", "sauf": "venir" },
    "booking": { "type": "etablissement" },
-   "conciergerie": { "type": "rapport" }
+   "conciergerie": { "type": "rapport" },
+   "gerance": { "type": "gerance", "re": "(\\bCRGR?_|Compte-rendu de g[ée]rance).*\\.pdf$", "payeur": "baltard", "comptes": { "montevrain": ["00433"] }, "note": "compte 00433 = studio LMNP (00434 parking et 00435 F2 Pinel hors LMNP), lu sur les CRG de 2026" }
   }
  },
  "cashflow": {

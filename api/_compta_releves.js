@@ -9,6 +9,7 @@
 import { lireReleveBooking } from './_compta_releve_booking.js';
 import { lireReleveAirbnb } from './_compta_releve_airbnb.js';
 import { lireRapportConciergerie } from './_compta_releve_conciergerie.js';
+import { lireCompteRenduGerance } from './_compta_releve_gerance.js';
 
 const LECTEURS = { etablissement: lireReleveBooking, logement: lireReleveAirbnb };
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -20,9 +21,10 @@ const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;
  * biens = config/lmnp.json › biens ; regles = config/lmnp.json › nuits.
- * @param {{ lus?: Record<string, {nom: string, res: any}[]>, rapports?: any[], biens: any[], regles: any }} p
+ * gerance = sorties de lireCompteRenduGerance, une par fichier (D249).
+ * @param {{ lus?: Record<string, {nom: string, res: any}[]>, rapports?: any[], gerance?: any[], biens: any[], regles: any }} p
  */
-export function normaliserReleves({ lus = {}, rapports = [], biens, regles }) {
+export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens, regles }) {
   /** @type {any[]} */ const lignes = [];
   /** @type {any[]} */ const versements = [];
   /** @type {string[]} */ const erreurs = [];
@@ -77,6 +79,46 @@ export function normaliserReleves({ lus = {}, rapports = [], biens, regles }) {
       lignes.push({ payeur: g.source, bien: b ? nomDe(b) : null, mois: g.mois, loyer: r.encaisse, retenues: r.retenues, versement: g.ok ? id : null, fichier: r.fichier });
     }
   }
+  // D249 : comptes-rendus de gérance (un fichier par compte, état récapitulatif à part). Un versement = l'état récapitulatif (virement
+  // total, tous comptes du gérant, hors LMNP compris) quand chaque compte d'un bien suivi qu'il cite a son compte-rendu lu au même
+  // montant, du mois du « Fait le » (versé du « Fait le » − 2 à + 10) ; un compte-rendu sans état récapitulatif ne prouve rien (date non lue). Compte avec d'autres mouvements (report du mois d'avant…) : ne prouve rien (pas loyer − retenues).
+  const cg = Object.keys(types).find((k) => types[k] && types[k].type === 'gerance') || null;
+  if (cg && gerance.length) {
+    const payeur = String(types[cg].payeur || cg), comptesDe = types[cg].comptes || {};
+    const bienDuCompte = (/** @type {string} */ c) => biens.find((x) => Array.isArray(comptesDe[x.id]) && comptesDe[x.id].includes(c)) || null;
+    const lots = new Map(), recaps = new Map();
+    for (const r of gerance.slice().sort((a, b) => String(a.fichier).localeCompare(String(b.fichier)))) {
+      erreurs.push(...(r.erreurs || []));
+      if ((r.erreurs || []).length) continue;
+      for (const l of r.lots || []) {
+        if (!l.compte || !r.mois) continue;
+        const k = `${r.mois}|${l.compte}`, e = `${l.loyer}|${l.retenues}|${l.verse}|${(l.autres || []).length}`;
+        if (lots.has(k) && lots.get(k).e !== e) { lots.get(k).ko = true; erreurs.push(`${r.fichier} : deux comptes-rendus ${r.mois} du compte ${l.compte} aux montants différents`); continue; }
+        if (!lots.has(k)) lots.set(k, { ...l, mois: r.mois, e, fichier: r.fichier, recap: null });
+      }
+      if ((r.comptes || []).length && r.faitLe && r.versement && r.versement.centimes > 0) recaps.set(`${r.faitLe}|${r.versement.centimes}`, { ...r });
+    }
+    for (const rc of recaps.values()) {
+      const m0 = rc.faitLe.slice(0, 7);
+      // comptes d'un bien suivi (biens[].releves) : leur compte-rendu lu au même montant est exigé ; les autres comptes (hors LMNP)
+      // sont lus sur l'état récapitulatif lui-même (Σ comptes = virement, contrôlé par le lecteur)
+      const suivis = rc.comptes.filter((/** @type {any} */ c) => bienDuCompte(c.compte));
+      // relecture D249 : un seul mois, celui du « Fait le » lu sur la pièce ; compte-rendu revendiqué par deux récapitulatifs = aucun
+      const pris = suivis.map((/** @type {any} */ c) => { const l = lots.get(`${m0}|${c.compte}`); return l && !l.ko && l.verse === c.centimes ? l : null; });
+      if (!suivis.length || pris.some((l) => !l)) continue;
+      if (pris.some((l) => l.recap)) { pris.forEach((l) => { l.ko = true; }); erreurs.push(`${rc.fichier} : compte-rendu ${m0} cité par deux états récapitulatifs`); continue; }
+      const id = `${cg}|${rc.faitLe}|${rc.versement.centimes}`;
+      versements.push({ id, payeur, du: plus(rc.faitLe, -2), au: plus(rc.faitLe, 10), centimes: rc.versement.centimes, fichier: rc.fichier });
+      for (const l of pris) l.recap = id;
+    }
+    for (const l of lots.values()) {
+      const b = bienDuCompte(l.compte);
+      if (!b) continue;
+      const id = l.recap; // relecture D249 : sans état récapitulatif lu, aucun versement (date du virement non lue : rien inventé)
+      const sain = !l.ko && !(l.autres || []).some((/** @type {any} */ a) => a.centimes);
+      lignes.push({ payeur, bien: nomDe(b), mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: sain ? id : null, fichier: l.fichier });
+    }
+  }
   return { lignes: lignes.filter((l) => l.bien), versements, erreurs };
 }
 
@@ -86,7 +128,8 @@ export function normaliserReleves({ lus = {}, rapports = [], biens, regles }) {
  */
 export async function relevesVersements(at, o) {
   const { LMNP: CFG } = await import('./_config.js');
-  const an = Number(o.an), biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits), regles = o.regles || CFG.nuits || {};
+  const an = Number(o.an), regles = o.regles || CFG.nuits || {};
+  const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && v.comptes && v.comptes[b.id]));
   const lister = o.lister || (async () => {
     const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [];
     for (const b of biens) for (const d of L.dossiersLus(b, an)) {
@@ -99,10 +142,10 @@ export async function relevesVersements(at, o) {
   const textePdf = o.textePdf || (async (/** @type {any} */ buf) => (await import('./_pj.js')).textePDFBrut(buf));
   const { fichiers, erreurs } = await lister();
   /** @type {Record<string, {nom: string, res: any}[]>} */ const lus = {};
-  const rapports = [];
+  const rapports = [], gerance = /** @type {any[]} */ ([]);
   const anDuNom = (/** @type {string} */ n) => { const m = /(20\d\d)/.exec(n); return m ? Number(m[1]) : null; };
   for (const [cle, r] of Object.entries(regles.versements || {})) {
-    const m = regles[cle], re = m instanceof RegExp ? m : m && typeof m.re === 'string' ? new RegExp(m.re, 'i') : null;
+    const m = r && typeof r.re === 'string' ? r : regles[cle], re = m instanceof RegExp ? m : m && typeof m.re === 'string' ? new RegExp(m.re, 'i') : null;
     if (!re || !r || !r.type) continue;
     const fs = fichiers.filter((/** @type {any} */ f) => re.test(f.nom) && (anDuNom(f.nom) === null || Math.abs(/** @type {number} */ (anDuNom(f.nom)) - an) <= 1))
       .filter((/** @type {any} */ f) => !(r.sauf && new RegExp(r.sauf, 'i').test(f.nom)))
@@ -114,11 +157,12 @@ export async function relevesVersements(at, o) {
           const buf = await telecharger(f);
           if (lire) (lus[cle] ||= []).push({ nom: f.nom, res: lire(buf.toString('utf8'), f.nom) });
           else if (r.type === 'rapport') { const t = await textePdf(buf); rapports.push(lireRapportConciergerie(t || [], f.nom)); }
+          else if (r.type === 'gerance') { const t = await textePdf(buf); gerance.push(lireCompteRenduGerance(t || [], f.nom)); }
         } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; erreurs.push(`${f.nom} : ${/** @type {Error} */ (e).message}`); }
       }));
     }
     if (lus[cle]) lus[cle].sort((a, b) => b.nom.localeCompare(a.nom));
   }
-  const n = normaliserReleves({ lus, rapports, biens, regles });
+  const n = normaliserReleves({ lus, rapports, gerance, biens, regles });
   return { ...n, erreurs: [...erreurs, ...n.erreurs], fichiers: fichiers.length };
 }

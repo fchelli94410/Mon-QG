@@ -81,7 +81,7 @@ const s = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(r));
     }
     if (u.pathname.startsWith('/api/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{}'); }
-    const f = u.pathname === '/' ? '/index.html' : u.pathname;
+    const f = u.pathname === '/' ? '/index.html' : /\.\w+$/.test(u.pathname) ? u.pathname : u.pathname + '.html'; // comme vercel.json : /a-toi → a-toi.html
     const data = await readFile(new URL('../public' + f, import.meta.url));
     res.writeHead(200, { 'Content-Type': TYPES[f.slice(f.lastIndexOf('.'))] || 'application/octet-stream' }); res.end(data);
   } catch (e) { res.writeHead(404); res.end(String(e.message)); }
