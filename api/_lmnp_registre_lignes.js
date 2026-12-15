@@ -1,4 +1,4 @@
-// D225 (coordinateur pour Franck, 15/12/2026 13 h : « un outil ou une route pour écrire dans Recettes et corriger une ligne ») :
+// D226 (coordinateur pour Franck, 15/12/2026 13 h : « un outil ou une route pour écrire dans Recettes et corriger une ligne ») :
 // deux écritures du registre LMNP de l'année, par la même porte que ajouterChargeLMNP (api/_lmnp_decisions.js) :
 // - ajouterRecetteLMNP : UNE recette oubliée ajoutée à l'onglet Recettes (Date, Bien, Source, Objet, Montant, Compté, Remarque),
 //   ligne suivante, jamais deux fois la même (date, bien, objet) ; la remarque (source lue) est obligatoire ;

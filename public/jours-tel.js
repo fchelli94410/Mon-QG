@@ -9,7 +9,7 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, jourAppareil } from './accueil.js?v=16';
+import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur } from './accueil.js?v=16'; import { garder, gardee, lireJours } from './jours-gardes.js?v=1'; // C152
 import { ouvrirFiche } from './fiche.js?v=9';
 import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=7';
 import { ouvrirQuestion } from './question.js?v=5';
@@ -23,7 +23,6 @@ const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 's
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateTexte = (j) => { const d = new Date(j + 'T12:00:00Z'); return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`; };
 const jourCourt = (j) => { const d = new Date(j + 'T12:00:00Z'); return `${JOURS[d.getUTCDay()]} ${d.getUTCDate()}`; }; // « vendredi 17 », comme Trello
-export const CLE_JOURS = 'qg_tel_huit'; // la dernière vue lue, pour l'ouverture hors ligne (3 jours au plus)
 export const TENIR_MS = 300, BORD_PX = 48; // C133 : plus d'attente au bord, les jours défilent en continu
 
 /** « Aujourd’hui », « Demain », « Mercredi 16 » (retour de la fiche) et la petite ligne (date, ou « dans 3 jours »). */
@@ -170,7 +169,7 @@ function ouvrirListe(quoi) {
   const relire = async () => {
     if (o.etat.vue === 'jour') { chargerJours(o); return; }
     o.charger();
-    try { const x = await o.api('&vue=huit'); garder(x); donnees = x; majBandeau(compteJour(x)); rafraichirCompteur(x); } catch { /* la prochaine lecture mettra à jour */ }
+    try { const t0 = Date.now(), x = await o.api('&vue=huit'); garder(x, t0); donnees = x; majBandeau(compteJour(x)); rafraichirCompteur(x); } catch { /* la prochaine lecture mettra à jour */ }
   };
   ouvrirCompteur(quoi, d, outilsListe(d, { relire, retour: NOMS[o.etat.telDe] || 'Jours',
     ouvrirRdv: (li) => ouvrirRdv(li.dataset.cal), ouvrirCarte: (li, x) => (li.dataset.genre === 'relance' ? import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, { ...o, ...x })) : ouvrirFiche(li, { ...o, ...x, cocherTel: x.faire, retourNom: 'Liste' })) }));
@@ -278,8 +277,6 @@ export function brancherTel(outils) {
   const allumer = () => { const t = NOMS[o.etat.telDe] ? o.etat.telDe : 'jour'; document.querySelectorAll('#onglets button').forEach((b) => { const v = String(b.dataset.vue === t); if (b.getAttribute('aria-current') !== v) b.setAttribute('aria-current', v); }); };
   new MutationObserver(() => { nommer(); allumer(); }).observe(c, { childList: true, subtree: true });
 }
-const garder = (d) => { try { localStorage.setItem(CLE_JOURS, JSON.stringify({ lu: new Date().toISOString(), d })); } catch { /* plein */ } };
-function gardee() { try { const v = JSON.parse(localStorage.getItem(CLE_JOURS) || 'null'); return v && v.d && Date.now() - Date.parse(v.lu) < 3 * 864e5 ? v : null; } catch { return null; } }
 const affichee = () => !!$('#contenu .a4.jt:not(.charge) .jt-jours');
 const occupe = () => !!document.querySelector('.jt-carte.trou, #contenu :is(input, textarea):focus, .fiche4.page') || (document.querySelector('#feuille') && !document.querySelector('#feuille').hidden);
 
@@ -289,9 +286,9 @@ export async function chargerJours(outils, { garderPage = true } = {}) {
   const n = ++lectures;
   // C127 (14/12, utilisateur : « l'ouverture est assez longue 7 seconde ») : les 8 jours gardés d'aujourd'hui s'affichent tout de suite
   // (bande « lu à … · mise à jour… »), la lecture du serveur les remplace ; sinon le squelette comme avant
-  if (!affichee()) { const v = gardee(); if (v && v.d.aujourdhui === jourAppareil()) dessiner(v.d, v.lu); else $('#contenu').innerHTML = squeletteJours(); }
+  if (!affichee()) { const v = gardee(); if (v) dessiner(v.d, v.lu); else $('#contenu').innerHTML = squeletteJours(); }
   let d;
-  try { d = await o.api('&vue=huit'); } catch (e) {
+  try { d = await lireJours(o, { valable: () => n === lectures && o.etat.vue === 'jour' && !!$('#contenu'), occupe: () => affichee() && occupe() }); } catch (e) {
     if (n !== lectures || e.message === 'connexion' || o.etat.vue !== 'jour') return;
     if (affichee()) { o.toast(o.messageErreur(e)); return; } // la page déjà là reste, rien n'est effacé
     const v = gardee();
@@ -300,8 +297,8 @@ export async function chargerJours(outils, { garderPage = true } = {}) {
     $('#contenu [data-reessayer]')?.addEventListener('click', () => chargerJours(o));
     return;
   }
-  if (n !== lectures || o.etat.vue !== 'jour' || !$('#contenu')) return;
-  garder(d); rafraichirCompteur(d);
+  if (!d || n !== lectures || o.etat.vue !== 'jour' || !$('#contenu')) return;
+  rafraichirCompteur(d);
   const attendre = () => { if (n !== lectures || o.etat.vue !== 'jour') return; if (affichee() && occupe()) { setTimeout(attendre, 800); return; } dessiner(d, null, garderPage); };
   attendre();
 }

@@ -13,7 +13,7 @@ import { lireDonnees, questionsDe, rendezVous, sourcesSures } from './api.js';
 
 // États du cœur lus par la vue : estimations.js (estim:, ordre:), noublie.js, ligneInfos.js (noms_dossiers, fiche:),
 // dossiersCoeur.js (fiche:, fiches:import, dossier-fini:), rendez-vous liés, brouillons liés, sources (tri:, robots:), guichet.
-const ETATS = ['estim:', 'ordre:', 'noublie:', 'noms_dossiers', 'fiche:', 'fiches:import', 'dossier-fini:', 'rdv-tache:', 'brouillon:', 'tri:', 'robots:', 'guichet:dernier_tri'];
+export const ETATS = ['estim:', 'ordre:', 'noublie:', 'noms_dossiers', 'fiche:', 'fiches:import', 'dossier-fini:', 'rdv-tache:', 'brouillon:', 'tri:', 'robots:', 'guichet:dernier_tri'];
 
 /**
  * La base, avec ces états demandés tout de suite et gardés le temps d'une vue (une écriture d'une clé les fait relire).
@@ -29,12 +29,12 @@ export function prelu(base, prefixes) {
 }
 
 /** Chrono léger : heure de fin de chaque étape, une ligne dans le journal (jamais pendant les tests). */
-function chrono() {
+export function chrono(nom = 'vue jour') {
   const t0 = performance.now(), fins = /** @type {string[]} */ ([]);
   return {
     /** @template T @param {string} nom @param {Promise<T>} p @returns {Promise<T>} */
     etape: (nom, p) => p.finally(() => { fins.push(`${nom} ${Math.round(performance.now() - t0)}`); }),
-    fin: () => { if (!process.env.NODE_TEST_CONTEXT) console.log('vue jour', Math.round(performance.now() - t0), 'ms |', fins.join(', ')); }
+    fin: () => { if (!process.env.NODE_TEST_CONTEXT) console.log(nom, Math.round(performance.now() - t0), 'ms |', fins.join(', ')); }
   };
 }
 

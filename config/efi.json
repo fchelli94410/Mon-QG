@@ -51,9 +51,23 @@
    },
    {
     "formulaire": "2033-A",
+    "case": "068",
+    "clair": "Créances clients (produits à recevoir, 418) au 31/12",
+    "valeur": "a.cases.068",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
     "case": "084",
     "clair": "Disponibilités (banque) au 31/12",
     "valeur": "a.cases.084",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "092",
+    "clair": "Charges constatées d'avance (486) au 31/12",
+    "valeur": "a.cases.092",
     "source": "bilan"
    },
    {
@@ -110,6 +124,13 @@
     "case": "166",
     "clair": "Fournisseurs restant dus au 31/12",
     "valeur": "a.cases.166",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "174",
+    "clair": "Produits constatés d'avance (487) au 31/12",
+    "valeur": "a.cases.174",
     "source": "bilan"
    },
    {

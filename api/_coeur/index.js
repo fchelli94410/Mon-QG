@@ -5,6 +5,7 @@
 
 import { baseSupabase } from './base.js';
 import { joindreDetail, empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
+import { horsListe } from './technique.js';
 import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier, avisDonne } from './juge.js';
@@ -200,7 +201,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     }
     // 3. Même chose formulée autrement, parmi les tâches ouvertes.
     if (!d.forcer) {
-      const ouvertes = await base.lire('qg_taches', { statut: 'ouverte' });
+      const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => d.source === 'garde' || !horsListe(t)); // C153 : jamais fondue dans une tâche que l'utilisateur ne voit pas
       const v = comparer(titre, ouvertes);
       if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
       if (v.verdict === 'doute') {

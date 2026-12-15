@@ -161,7 +161,7 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   const titreSous = (await monde.base.un('qg_taches', 'id', idSous) || await monde.base.un('qg_relances', 'id', idSous) || {}).titre;
   verifier(ie === 1 && (!titreSous || ordre[2].includes(titreSous)), `${L} C104 : l’action ajoutée entre deux garde sa place (${ordre.slice(0, 3).join(' | ')})`);
   // C105, ECR27 : la fiche au milieu de l'écran ; ECR42 : Fait en haut ; C97 : « Sources »
-  await pg.click('.h8-carte[data-id="t3"] .h8-t'); await pg.waitForSelector('.h8-fiche [data-desc]'); await pg.waitForTimeout(300);
+  await pg.click('.h8-carte[data-id="t3"] .h8-t'); await pg.waitForSelector('.h8-fiche [data-desc]'); await pg.waitForSelector('.h8-fiche summary'); await pg.waitForTimeout(300);
   const fb = await pg.locator('.h8-f-boite').boundingBox();
   verifier(Math.abs(fb.x + fb.width / 2 - vue.width / 2) < 30, `${L} C105 : fiche au milieu de l’écran`);
   verifier(await pg.locator('.h8-fiche summary', { hasText: 'Sources' }).count() === 1, `${L} C97 : un seul lien « Sources » en bas`);
@@ -277,6 +277,37 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
   verifier(!await pg.locator('.compteur-page').count() && await nombre() === n0 - 1, 'C144 PC : Archiver, Échap ferme, le compteur suit');
   verifier(!err.length, 'C144 PC : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
+}
+// C152 : serveur lent de 4 s : l'ordinateur montre tout de suite la dernière lecture (avec son heure), même celle d'hier, puis la remplace
+{
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const pg = await cx.newPage(); const err = []; pg.on('pageerror', (e) => err.push(e.message));
+  await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  await pg.goto(URL_); await pg.waitForSelector('.h8-carte'); await pg.waitForTimeout(500);
+  monde.lent = 4000;
+  for (const [nom, vieillir] of [['du jour', false], ['d’hier', true]]) {
+    if (vieillir) await pg.evaluate(() => { const v = JSON.parse(localStorage.getItem('qg_tel_huit')), h = (j) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }; v.d.aujourdhui = h(v.d.aujourdhui); v.d.jours.forEach((j) => { j.date = h(j.date); }); v.lu = new Date(Date.parse(v.lu) - 864e5).toISOString(); localStorage.setItem('qg_tel_huit', JSON.stringify(v)); });
+    const t0 = Date.now(); await pg.reload(); await pg.waitForSelector('.h8-carte', { timeout: 9000 }); const ms = Date.now() - t0, bande = await pg.locator('#h8-lu').isVisible();
+    const colonnes = await pg.locator('.h8-col').count();
+    if (vieillir) await pg.screenshot({ path: path.join(DOSSIER, 'c152-pc-hier.png') });
+    verifier(ms < 2500 && bande && colonnes === (vieillir ? 7 : 8), `C152 PC : vue gardée ${nom} affichée en ${ms} ms, son heure dite (${bande}), ${colonnes} jours`);
+    await pg.waitForFunction(() => !document.querySelector('#h8-lu'), null, { timeout: 9000 });
+    verifier(await pg.locator('.h8-col').count() === 8 && await pg.locator('.h8-carte').count() > 0, `C152 PC : la lecture du serveur remplace la vue ${nom}`);
+  }
+  // relecture G1 : une carte cochée pendant la lecture reste cochée quand la réponse arrive
+  await pg.reload(); await pg.waitForSelector('.h8-carte[data-id="t1"]'); monde.lent = 1500; await pg.click('.h8-carte[data-id="t1"] [data-cocher]');
+  await pg.waitForFunction(() => !document.querySelector('#h8-lu'), null, { timeout: 12000 });
+  verifier(await pg.locator('.h8-carte[data-id="t1"].faite').count() === 1, 'C152 PC : cochée pendant la lecture, elle reste cochée'); monde.lent = 4000;
+  // relecture N2 : un champ d'ajout resté ouvert ne bloque pas le menu
+  await pg.click('.h8-col [data-ajout]'); await pg.evaluate(() => document.querySelector('#h8-nav [data-aller="resume"]').click()); await pg.waitForTimeout(300);
+  verifier(await pg.locator('.h8-resume').count() === 1, 'C152 PC : Résumé s’ouvre même avec un champ d’ajout ouvert');
+  await pg.evaluate(() => document.querySelector('#h8-nav [data-aller="huit"]').click()); await pg.waitForSelector('.h8-col');
+  // ouvrir une autre page pendant l'attente : elle reste
+  await pg.reload(); await pg.waitForSelector('.h8-carte'); monde.lent = 0; await pg.click('#h8-nav [data-aller="attends"]'); await pg.waitForTimeout(5500);
+  verifier(!await pg.locator('.h8-col').count() && await pg.locator('#contenu .attends4').count() === 1, 'C152 PC : la page ouverte pendant l’attente n’est pas remplacée par les 8 jours');
+  verifier(!err.length, 'C152 PC : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main

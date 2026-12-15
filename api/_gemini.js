@@ -124,7 +124,7 @@ async function fusionner(base, maj, maintenant, o) {
 /** Texte JSON de Gemini (accepte les balises ```json). @param {string} t */
 export const json = (t) => JSON.parse(String(t).replace(/^```(json)?|```$/g, '').trim());
 
-/** Un appel à un modèle. @returns {Promise<{ ok: true, out: any } | { ok: false, statut: number | string, corps?: string }>} */
+/** Un appel à un modèle. @returns {Promise<{ ok: true, out: any } | { ok: false, statut: number | string, corps?: string, illisible?: boolean }>} */
 async function appelModele(model, texte, cle, fe, delai, o) {
   try {
     const gen = { temperature: 0, maxOutputTokens: o.maxTokens ?? 2000, ...(o.texteLibre ? {} : { responseMimeType: 'application/json' }) };
@@ -136,7 +136,8 @@ async function appelModele(model, texte, cle, fe, delai, o) {
     if (!r.ok) return { ok: false, statut: r.status, corps: r.status === 429 && r.text ? await r.text().catch(() => '') : '' };
     const d = await r.json();
     const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
-    const out = (o.lire || json)(t);
+    let out;
+    try { out = (o.lire || json)(t); } catch (e) { return { ok: false, statut: e.message, illisible: true }; } // C153 : il a répondu, mais rien de lisible
     return out === undefined ? { ok: false, statut: 'réponse inutilisable' } : { ok: true, out };
   } catch (e) { return { ok: false, statut: e.message }; }
 }
@@ -154,7 +155,7 @@ const enArriere = (p) => { ecritures.add(p); p.finally(() => ecritures.delete(p)
  * @param {{ lire?: (t: string) => any, texteLibre?: boolean, maxTokens?: number, prefere?: (string | undefined)[], modeles?: string[],
  *   leger?: boolean, tri?: boolean, delaiMs?: number, budgetMs?: number, sansPause?: boolean, base?: any, maintenant?: number, cle?: string, fe?: any, nom?: string }} o
  *   lire : rend la réponse utile, ou undefined si elle ne sert pas (modèle suivant)
- * @returns {Promise<{ out: any, model: string } | { out: null, raison: string }>}
+ * @returns {Promise<{ out: any, model: string } | { out: null, raison: string, illisible?: boolean }>}
  */
 export async function appelerGemini(texte, o = {}) {
   const maintenant = o.maintenant ?? Date.now();
@@ -170,7 +171,7 @@ export async function appelerGemini(texte, o = {}) {
   const maj = { morts: /** @type {Record<string, string>} */ ({}), epuises: /** @type {Record<string, string>} */ ({}), tri: !!o.tri, pauseLe: new Date(maintenant).toISOString() };
   const nom = o.nom || 'gemini';
   const ecrire = (/** @type {any} */ m) => (ia.sur ? ecrireEtat(base, m, maintenant, { implicite }) : Promise.resolve());
-  const refus = []; let lents = 0, autres = 0;
+  const refus = []; let lents = 0, autres = 0, illisible = false;
   const debut = Date.now(), finBudget = debut + (o.budgetMs ?? BUDGET_GEMINI_MS);
   for (const model of liste) {
     const delai = Math.min(o.delaiMs ?? 30000, finBudget - Date.now());
@@ -183,6 +184,7 @@ export async function appelerGemini(texte, o = {}) {
       return { out: r.out, model };
     }
     console.warn(nom, model, r.statut);
+    if (r.illisible) illisible = true;
     if (r.statut === 404) { maj.morts[model] = new Date(maintenant).toISOString(); console.warn(nom, ': modèle', model, 'retiré (404), mis de côté 7 jours'); }
     else if (r.statut === 429) { refus.push(r.corps || ''); maj.epuises[model] = new Date(parJour(r.corps) ? minuitPacifique(maintenant) : maintenant + PAUSE_MS).toISOString(); } // quota du jour : jusqu'à minuit ; sinon 2 min
     else if (r.statut === 'délai' && o.tri && !o.sansPause) lents++;
@@ -205,7 +207,7 @@ export async function appelerGemini(texte, o = {}) {
   const fin = maj.pauseJusqua || maj.pauseTri;
   if (fin) raison = `Gemini saturé, en pause jusqu'à ${heureParis(fin, maintenant)}`;
   if (fin || Object.keys(maj.morts).length || Object.keys(maj.epuises).length) await ecrire(maj).catch((e) => console.warn(CLE_ETAT, e.message));
-  return { out: null, raison };
+  return { out: null, raison, ...(illisible ? { illisible } : {}) };
 }
 
 /** Raccourci des appels « texte » de l'organisation : la réponse utile, ou null (repli de l'appelant). @param {string} texte @param {Parameters<typeof appelerGemini>[1]} o */

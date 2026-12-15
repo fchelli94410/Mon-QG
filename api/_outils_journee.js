@@ -49,6 +49,7 @@ export const OUTILS = [
       const qmq = await qmqP;
       const dpc = await demandesPourClaude().catch(() => []);
       const pannes = await (async () => (Fiches.coeurActif() ? (await import('./_coeur/technique.js')).pannesPourClaude((await import('./_coeur/index.js')).coeur({ qui: 'claude' }).base) : []))().catch(() => []); // C146
+      const aFaire = await (async () => (Fiches.coeurActif() ? (await import('./_coeur/technique.js')).travailPourClaude((await import('./_coeur/index.js')).coeur({ qui: 'claude' }).base) : []))().catch(() => []); // C153
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         dossiers_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_dossiers',
@@ -58,8 +59,10 @@ export const OUTILS = [
         ...(qmq && qmq.liste && qmq.liste.length ? { question_du_moment: qmq.liste[0], questions_en_attente: qmq.en_attente } : {}),
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
         ...(pannes.length ? { pannes_de_robots: pannes } : {}),
+        ...(aFaire.length ? { travail_pour_claude: aFaire } : {}),
         consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
           + (Array.isArray(dpc) && dpc.length ? ` Demandes pour Claude (dites par ${PRENOM} au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait.` : '')
+          + (aFaire.length ? ` Travail pour Claude (C153) : ces listes ne sont plus montrées à ${PRENOM} ; avance-les toi-même (preuve sur le relevé, le fichier ou le mail) et ne lui pose que la question à laquelle lui seul peut répondre, une à la fois.` : '')
           + (pannes.length ? ` Pannes de robots : c'est ton travail, plus celui de ${PRENOM} (C146) ; répare-les toi-même, et ne lui en parle que s'il est seul à pouvoir agir.` : '')
           + (qmq && qmq.liste && qmq.liste.length ? ` Question du moment (C130, 14/12 : ${PRENOM} ne veut plus de questions) : lis toi-même le mail (outlook_email_search, toute la conversation et ses réponses), puis réponds avec repondre_question (id, choix exact) seulement si le mail le dit clairement ; sinon ne réponds pas et passe. Dis-lui en une ligne ce que tu as répondu et pourquoi. La suivante viendra au prochain lire_en_premier.` : '')
       };

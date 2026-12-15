@@ -212,6 +212,7 @@
 | `api/_coeur/semaine.js` | Ligne « Cette semaine » de l'accueil (AGE4) : dates butoirs et rendez-vous des 7 jours (`semaineAVenir`), sortie de l'ancien brief retiré par RET1 (C81) |
 | `api/_coeur/documentsAttente.js` | REL10 : les documents attendus d'un dossier deviennent une attente (un élément par document), appelé par maj_dossier et l'entretien de nuit |
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
+| `api/_coeur/carteClaire.js` | C153 : titre avec un verbe, « De quoi il s’agit » et « À faire » de chaque carte, à l’affichage (rien d’inventé, texte en base inchangé) |
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
 | `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
 | `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées (et celles des 7 derniers jours pour le bloc « Fait seul » de l’accueil), « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
@@ -307,6 +308,7 @@
 | `public/plus-tel.js` | C123 (B3) : onglet « Plus » de l’iPhone (listes avec leur nombre, « Rien en attente : … », Tout voir, Parler avec Siri, Réglages) |
 | `public/retour.js` | C145 : revenir en arrière, une seule règle : la page ouverte au premier plan et son bouton retour (glissement du bord, « précédent » du navigateur, onglets) ; la barre du bas du téléphone reste touchable |
 | `public/compteur.js` | C144 : la liste ouverte par un compteur de « Ma journée » (Rdv, Tâches, Mails à traiter, Relances), iPhone et ordinateur : Fait ou Reçu, Demain, Archiver, Ouvrir le mail, Annuler ; cartesDuCompteur = le calcul unique du nombre et de la liste |
+| `public/jours-gardes.js` | C152 : la dernière lecture des 8 jours gardée sur l’appareil (iPhone et ordinateur) : affichée tout de suite à l’ouverture, remise au jour si elle est d’hier, gestes faits depuis appliqués ; 3 jours au plus |
 | `public/tel.css` | C123 : styles de l’iPhone, tous sous body.tel (onglets, page des jours, fiche pleine page, J’attends, Dossiers, Idées, Ajouter) ; l’ordinateur ne change pas |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |

@@ -315,3 +315,5 @@ body.pc8 .cp-b.plein { background: #0C66E4; color: #FFFFFF; }
 body.pc8 .cp-b.plein:hover { background: #0055CC; }
 body.pc8 .cp-b.large { grid-column: 1; justify-self: start; min-height: 2rem; padding: 0; background: none; color: #0C66E4; }
 body.pc8 .cp-vide { padding: 1rem 1.25rem 2rem; text-align: center; color: var(--h8-gris); }
+/* C152 : la vue gardée dit son heure de lecture jusqu'à la réponse du serveur ; posée par-dessus, rien ne saute quand elle part */
+.h8-lu { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 20; background: #FFFFFF; color: #44546F; border-radius: 8px; padding: 0.35rem 0.9rem; font-size: 0.9412rem; box-shadow: 0 1px 4px rgba(9, 30, 66, 0.25); pointer-events: none; }
