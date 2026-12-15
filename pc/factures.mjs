@@ -607,7 +607,7 @@ async function passerLesSites() {
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
       if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
-      if (url || frais) {
+      if (url || frais || s.clavierVirtuel) { // D200 : site à pavé (LCL) sans page des documents connue : connexion seule, prouvée sur la page
         // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
         // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
         if (!frais && !s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
