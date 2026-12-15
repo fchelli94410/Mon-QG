@@ -84,11 +84,13 @@ test('relecture D174 (m6) : « 1 234,56 » n’est pas lu 234,56', () => {
 test('relecture D174 (m5) : « 2026-12-28 au 03 » finit le 3 janvier suivant', () => {
   assert.equal(finDesTickets('X/2026-12-28 au 03 - Bricorama - 2 tickets - 10,00 €.pdf'), '2027-01-03');
 });
-test('relecture D174 (G1) : PDF pris par ticket = plus de somme exacte de paiements sur ce même PDF', () => {
+test('relecture D174 (G1) : un PDF ne sert jamais au-delà de son total (somme exacte du PDF entier d’abord, ticket ensuite)', () => {
   const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 2 tickets - 10,00 € - Courbevoie.pdf';
   const ops = [d('N26', '2026-05-10', 6.15, 'BRICORAMA COURBE'), d('N26', '2026-05-11', 4.00, 'BRICORAMA COURBE'), d('N26', '2026-05-12', 6.00, 'BRICORAMA COURBE')];
   const r = pointer(ops, [Q], {}, { ticketsLus: { [Q]: [615] } });
-  assert.deepEqual(r.map((x) => x.statut === 'justifié'), [true, false, false]);
+  const total = r.filter((x) => x.statut === 'justifié').reduce((a, x) => a + Math.round(x.montant * 100), 0);
+  assert.ok(total <= 1000, `${total} centimes justifiés sur un PDF de 10,00 €`);
+  assert.equal(r[0].statut === 'justifié', false, 'le PDF entier est déjà pris par la somme exacte 4,00 + 6,00');
 });
 test('relecture D174 (G1) : PDF déjà rapproché d’un paiement de son montant total = jamais repris par ticket', () => {
   const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 2 tickets - 10,00 € - Courbevoie.pdf';
@@ -102,4 +104,11 @@ test('relecture D174 (G1) : PDF pris dans une somme de papiers = jamais repris p
   const ops = [d('N26', '2026-05-10', 13.85, 'BRICORAMA COURBE'), d('N26', '2026-05-11', 6.15, 'BRICORAMA COURBE')];
   const r = pointer(ops, [Q, R], {}, { ticketsLus: { [Q]: [615] } });
   assert.deepEqual(r.map((x) => x.statut === 'justifié'), [true, false]);
+});
+
+test('2e relecture D174 : PDF dont tous les tickets ont leur paiement : justifié en bloc même si un ticket n’a pas été lu', () => {
+  const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 3 tickets - 20,00 € - Courbevoie.pdf';
+  const ops = [d('N26', '2026-05-11', 5.00, 'BRICORAMA COURBE'), d('N26', '2026-05-11', 7.00, 'BRICORAMA COURBE'), d('N26', '2026-05-12', 8.00, 'BRICORAMA COURBE')];
+  const r = pointer(ops, [Q], {}, { ticketsLus: { [Q]: [500, 700] } });
+  assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié', 'justifié']);
 });

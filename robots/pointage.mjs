@@ -198,7 +198,6 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   echeanciers = { ...(echeanciers || {}) }; // relecture du 07/12 : null = aucun échéancier lu
   montantsLus = montantsLus || {};
   ticketsLus = ticketsLus || {};
-  const ticketPris = new Set(), cumulTickets = new Map(), parTicketJ = new Set(); // D174 : un ticket = un paiement ; somme rattachée ≤ total du PDF ; PDF pris par ticket (pris pour toute autre règle)
   // D101 (R1) : montant d'un papier : celui de son nom, sinon celui lu dans sa fiche
   const montantDe = (j) => { const m = montantNom(j); return m != null ? m : (Number.isFinite(montantsLus[j]) ? montantsLus[j] : null); };
   // D101 (R6) : échéancier dont le NOM dit la mensualité (« Échéancier électricité <X> € par mois ») et dont le texte n'a pas été lu :
@@ -419,27 +418,6 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       const somme = sousSomme(cands.map((x) => x.m), o.montant, 4);
       // somme exacte au centime de 2 à 4 papiers de la même enseigne, à 6 jours au plus : règle exacte (V5)
       if (somme) { somme.forEach((i) => pris.add(cands[i].j)); resultat.push({ ...o, cle, statut: 'justifié', justif: somme.map((i) => cands[i].j).join(' + ') }); continue; }
-      // D174 (15/12) : PDF de tickets groupés de la même enseigne, rangé dans un bien payé par ce compte et dans la ville du libellé,
-      // dont un ticket LU a le montant du paiement au centime ; paiement du jour de début - 1 à 6 jours après la fin de la période ;
-      // un ticket ne sert qu'une fois ; la somme rattachée ne dépasse jamais le total du nom ; deux PDF possibles = on ne choisit pas
-      const c = Math.round(o.montant * 100), nEns = ENSEIGNES.find((e) => new RegExp(`\\b${e}`).test(lib));
-      const parTicket = justifs.filter((j) => {
-        const lus = ticketsLus[j], dj = dateNom(j), fin = finDesTickets(j), t = montantNom(j);
-        if (!Array.isArray(lus) || !lus.includes(c) || !dj || !fin || t == null || !groupe[1].test(j) || !LOT_DE_TICKETS.test(String(j).split('/').pop() || '')) return false;
-        if (/\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) || ACHATS_EN_LIGNE.test(lib) || !bienDe(o).test(j) || !villeOk(lib, norm(j))) return false;
-        if (!nEns || !new RegExp(`\\b${nEns}`).test(norm(j))) return false; // même enseigne dans le libellé et dans le papier
-        // relecture D174 (G1) : PDF déjà pris par une autre règle (couple au montant, somme de papiers, référence) : jamais repris par ticket
-        if ((pris.has(j) && !parTicketJ.has(j)) || reserveAutre(j, cle)) return false;
-        if (ticketPris.has(`${j}|${c}`) || (cumulTickets.get(j) || 0) + c > Math.round(t * 100)) return false;
-        return jour(o.date) >= jour(dj) - 1 && jour(o.date) <= jour(fin) + 6;
-      });
-      if (parTicket.length === 1) {
-        const j = parTicket[0];
-        ticketPris.add(`${j}|${c}`); cumulTickets.set(j, (cumulTickets.get(j) || 0) + c); pris.add(j); parTicketJ.add(j); // relecture D174 (G1) : plus de somme exacte ni de ticket groupé entier sur ce PDF
-        resultat.push({ ...o, cle, statut: 'justifié', justif: j, parTicket: true, raison: `ticket de ${euros(o.montant)} € lu dans le PDF des tickets groupés` });
-        continue;
-      }
-      if (parTicket.length > 1) { resultat.push({ ...o, cle, ...question(`ticket de ${euros(o.montant)} € lu dans ${parTicket.length} PDF de tickets groupés : lequel est le bon ?`, parTicket[0]) }); continue; }
       // V5 fin : ticket groupé d'un montant plus grand que le débit : pas une somme exacte, question
       const ticket = o.montant < 60 && cands.find((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant);
       if (ticket) { resultat.push({ ...o, cle, ...question('ticket groupé d’un montant plus grand que ce paiement : quelle part le concerne ?', ticket.j) }); continue; }
@@ -481,6 +459,34 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     }
   }
   ticketsGroupes(resultat, justifs, pris, { montantDe, accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)) });
+  // D174 (15/12) : PDF de tickets groupés de la même enseigne, rangé dans un bien payé par ce compte et dans la ville du libellé,
+  // dont un ticket LU a le montant du paiement au centime ; paiement du jour de début - 1 à 6 jours après la fin de la période ;
+  // un ticket ne sert qu'une fois ; la somme rattachée ne dépasse jamais le total du nom ; deux PDF possibles = on ne choisit pas.
+  // 2e relecture D174 (prod 15/12) : passe APRÈS la somme exacte du PDF entier (ticketsGroupes) : un PDF dont tous les tickets ont
+  // leur paiement reste justifié en bloc, même si l'OCR n'a pas lu chaque ticket ; seuls les paiements encore à justifier sont repris
+  const ticketPris = new Set(), cumulTickets = new Map(), parTicketJ = new Set();
+  for (const l of [...resultat].filter((x) => (x.statut === 'à justifier' && !x.malLue && !x.regleAValider) || x.parDefautMixte).sort((x, y) => x.date.localeCompare(y.date))) {
+    const lib = norm(l.libelle || ''), groupe = GROUPES.find(([re]) => re.test(lib));
+    if (!groupe || ACHATS_EN_LIGNE.test(lib)) continue;
+    const c = Math.round(l.montant * 100), nEns = ENSEIGNES.find((e) => new RegExp(`\\b${e}`).test(lib));
+    const parTicket = justifs.filter((j) => {
+      const lus = ticketsLus[j], dj = dateNom(j), fin = finDesTickets(j), t = montantNom(j);
+      if (!Array.isArray(lus) || !lus.includes(c) || !dj || !fin || t == null || !groupe[1].test(j) || !LOT_DE_TICKETS.test(String(j).split('/').pop() || '')) return false;
+      if (/\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) || !bienDe(l).test(j) || !villeOk(lib, norm(j))) return false;
+      if (!nEns || !new RegExp(`\\b${nEns}`).test(norm(j))) return false; // même enseigne dans le libellé et dans le papier
+      // relecture D174 (G1) : PDF déjà pris par une autre règle (couple au montant, somme de papiers, référence, PDF entier) : jamais repris
+      if ((pris.has(j) && !parTicketJ.has(j)) || reserveAutre(j, l.cle)) return false;
+      if (ticketPris.has(`${j}|${c}`) || (cumulTickets.get(j) || 0) + c > Math.round(t * 100)) return false;
+      return jour(l.date) >= jour(dj) - 1 && jour(l.date) <= jour(fin) + 6;
+    });
+    if (!parTicket.length) continue;
+    // perso par défaut d'un compte mixte (aucune facture) : le ticket LMNP lu remplace ce défaut, comme une facture rangée plus tard
+    const { question: _q, candidat: _c, piste: _p, fournisseur: _f, parDefautMixte: _m, regleAValider: _r, marchand: _ma, raison: _ra, ...b } = l;
+    if (parTicket.length > 1) { resultat[resultat.indexOf(l)] = { ...b, ...question(`ticket de ${euros(l.montant)} € lu dans ${parTicket.length} PDF de tickets groupés : lequel est le bon ?`, parTicket[0]) }; continue; }
+    const j = parTicket[0];
+    ticketPris.add(`${j}|${c}`); cumulTickets.set(j, (cumulTickets.get(j) || 0) + c); pris.add(j); parTicketJ.add(j);
+    resultat[resultat.indexOf(l)] = { ...b, statut: 'justifié', justif: j, parTicket: true, raison: `ticket de ${euros(l.montant)} € lu dans le PDF des tickets groupés` };
+  }
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
   // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
   // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
