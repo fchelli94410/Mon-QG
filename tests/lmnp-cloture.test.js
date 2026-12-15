@@ -1,4 +1,4 @@
-// D235 (15/12/2026, audit expert-comptable G3) : écritures de fin d'année de la location meublée, tests écrits AVANT le code.
+// D260 (15/12/2026, audit expert-comptable G3) : écritures de fin d'année de la location meublée, tests écrits AVANT le code.
 // Règles (sources dans config/lmnp.json › cloture) : facture de l'année due et non payée = charge de l'année (408) mais pas de
 // trésorerie ; loyer couru dans l'année et versé l'année suivante = produit de l'année (418) ; part d'une charge ou d'un loyer
 // qui court sur l'année suivante = 486 / 487 ; intérêts courus entre la dernière échéance et le 31/12 = 1688 ; tout est
@@ -22,7 +22,7 @@ test('periodeDe : période écrite en clair seulement (jamais une année deviné
   // colonne « Période » : aussi « mois AAAA » et « JJ/MM/AAAA - JJ/MM/AAAA »
   assert.deepEqual(periodeDe('décembre 2031', { colonne: true }), { debut: '2031-12-01', fin: '2031-12-31', nuits: false });
   assert.deepEqual(periodeDe('juil. 2031 - juin 2032', { colonne: true }), { debut: '2031-07-01', fin: '2032-06-30', nuits: false });
-  // relecture D235 (GRAVE 4) : dans l'Objet, un mois ou deux dates ne sont jamais pris pour une période de service
+  // relecture D260 (GRAVE 4) : dans l'Objet, un mois ou deux dates ne sont jamais pris pour une période de service
   assert.equal(periodeDe('Loyer décembre 2031'), null);
   assert.equal(periodeDe('Paiement réservation de décembre 2031 (séjour)'), null);
   assert.equal(periodeDe('réservation faite le 15/12/2031 - 20/12/2031'), null);
@@ -180,7 +180,7 @@ test('intérêts courus sur un vrai tableau de la banque (BRED, rectificatif) : 
   assert.equal(p.ecritures.length, 0); assert.equal(p.aProuver.length, 1);
 });
 
-test('relecture D235 : pièce « À venir » refusée, colonne Période lue, extourne manuelle de l\'an passé jamais doublée, provision ambiguë à vérifier', () => {
+test('relecture D260 : pièce « À venir » refusée, colonne Période lue, extourne manuelle de l\'an passé jamais doublée, provision ambiguë à vérifier', () => {
   const a = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Traitement: 'À venir', Justificatif: 'À venir' }), ch({ Date: '2031-12-11', Traitement: 'À venir', Justificatif: 'en attente' })], recettes: [] });
   assert.equal(a.ecritures.length, 0); assert.equal(a.aProuver.length, 2);
   const avoir = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Traitement: 'À venir', Justificatif: 'Avoir 7', 'Montant TTC': '-50' })], recettes: [] });
@@ -198,7 +198,7 @@ test('relecture D235 : pièce « À venir » refusée, colonne Période lue, ext
   assert.equal(autre.ecritures.length, 0); assert.equal(autre.provisionsReprises.length, 0, 'pas reprise : reste au contrôle « provision redéduite »');
 });
 
-test('2e relecture D235 : « payée par » n\'est pas un PAR, une date n\'est pas une pièce, provision ambiguë gardée au contrôle', async () => {
+test('2e relecture D260 : « payée par » n\'est pas un PAR, une date n\'est pas une pièce, provision ambiguë gardée au contrôle', async () => {
   const { vraiePiece } = await import('../api/_lmnp_cloture.js');
   for (const x of ['Demandée le 03/01/2032', 'pas encore reçue 2032', 'relance 15/01', 'Attente facture 2032', '12', 'À venir', '']) assert.equal(vraiePiece(x), false, x);
   for (const x of ['Facture 12', 'Facture syndic n° 12 du 10/12/2031', 'FA-2031-0457', 'SFR 12345678', 'facture.pdf']) assert.equal(vraiePiece(x), true, x);
@@ -220,5 +220,5 @@ test('feuille de saisie : la source des cases du bilan est celle du 2033-A calcu
 test('bilan 2033-A (fil G2) : chiffresLMNP passe à la liasse les 408 et 418 de fin d\'année et les papiers de prêt', async () => {
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
-  assert.match(src, /inventaire: \{ papiersPret: cloture \? cloture\.papiersPret : null, fournisseurs: solde\('charge_a_payer'\), clients: solde\('produit_a_recevoir'\)/);
+  assert.match(src, /inventaire: \{ papiersPret: cloture \? cloture\.papiersPret : null, fournisseurs: solde\('charge_a_payer'\), fournisseurs401: null.*clients: solde\('produit_a_recevoir'\)/);
 });

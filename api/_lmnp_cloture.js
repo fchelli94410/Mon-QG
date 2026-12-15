@@ -1,5 +1,5 @@
 /**
- * D235 (15/12/2026, audit expert-comptable G3) : écritures de fin d'année de la location meublée, comme un expert-comptable.
+ * D260 (15/12/2026, audit expert-comptable G3) : écritures de fin d'année de la location meublée, comme un expert-comptable.
  * Au régime simplifié, la comptabilité suit l'argent pendant l'année, mais les créances et les dettes sont constatées à la
  * clôture (C. com. art. L123-25 ; BOI-BIC-DECLA-30-20-20 § 70 et 110), et un loyer est rattaché à l'année où il court
  * (CGI art. 38-2 bis). Écritures passées au 31/12 (journal OD) et extournées au 01/01 suivant :
@@ -34,7 +34,7 @@ const numMois = (/** @type {string} */ s) => MOIS.indexOf(sansAcc(s).replace('.'
 
 /**
  * Période de service écrite en clair. Dans l'Objet ou la Remarque, seule la forme « du JJ/MM/AAAA au JJ/MM/AAAA » compte
- * (relecture D235 : une date de facture ou de réservation n'est jamais prise pour une période). Dans la colonne « Période »
+ * (relecture D260 : une date de facture ou de réservation n'est jamais prise pour une période). Dans la colonne « Période »
  * (colonne: true), aussi « JJ/MM/AAAA - JJ/MM/AAAA », « décembre 2031 », « juil. 2031 - juin 2032 ». Mois sans année, ou fin
  * avant début = null (jamais devinée). nuits : séjour (jour de départ exclu).
  * @param {any} texte @param {{ colonne?: boolean, nuits?: boolean }} [o] @returns {{ debut: string, fin: string, nuits: boolean } | null}
@@ -99,7 +99,7 @@ const memeNumero = (/** @type {any} */ a, /** @type {any} */ b) => { const n = (
 const periodeLigne = (l) => periodeDe(l['Période'], { colonne: true, nuits: NUITS.test(`${l.Objet || ''} ${l.Source || ''}`) }) || periodeDe(`${l.Objet || ''} ${l.Remarque || ''}`);
 // Pièce d'une charge à payer : une vraie référence (numéro ou fichier), jamais « À venir », « en attente », « manquant »…
 const PIECE_VIDE = /^\s*$|[àa] venir|attend|attente|manquant|[àa] recevoir|demand|relanc|pas encore|re[çc]ue?s?\b|n[ée]ant|\baucune?\b|inconnu|pas de facture|sans facture|^\W+$/i;
-// 2e relecture D235 : une date seule n'est pas une pièce ; il faut un fichier (extension) ou un numéro de facture (mot « facture », « n° »,
+// 2e relecture D260 : une date seule n'est pas une pièce ; il faut un fichier (extension) ou un numéro de facture (mot « facture », « n° »,
 // « réf », « avis »… suivi d'un numéro, ou référence d'au moins 4 signes avec un chiffre), dates et années retirées avant de chercher
 export const vraiePiece = (/** @type {any} */ v) => {
   const t = String(v == null ? '' : v).trim();
@@ -109,7 +109,7 @@ export const vraiePiece = (/** @type {any} */ v) => {
   return (/factures?|fact\.|n°|\bno\b|num[ée]ro|r[ée]f|avis|ticket|quittance/i.test(u) && /\d/.test(u)) || /\b(?=[A-Z0-9-]*\d)[A-Z0-9-]{4,}\b/i.test(u);
 };
 const texteCharge = (/** @type {any} */ c) => `${c.Fournisseur || ''} ${c.Objet || ''} ${c.Remarque || ''}`;
-// 2e relecture D235 : mots en clair sans casse, sigles en MAJUSCULES seulement (« payée par prélèvement » n'est pas un PAR)
+// 2e relecture D260 : mots en clair sans casse, sigles en MAJUSCULES seulement (« payée par prélèvement » n'est pas un PAR)
 const DEJA_MOTS = /extourne|charges? (?:à|a) payer|non parvenue|constat[ée]+s? d.avance|int[ée]r[êe]ts courus|produits? (?:à|a) recevoir|OD de cl[ôo]ture/i, DEJA_SIGLES = /\b(?:FNP|CCA|PCA|PAR|OD)\b/;
 const DEJA_ECRITE = { test: (/** @type {string} */ t) => DEJA_MOTS.test(t) || DEJA_SIGLES.test(t) };
 
@@ -218,7 +218,7 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
     ecritures.push({ type: 'extourne', origine: 'charge_a_payer', compte: String(pv.compte || C('chargesAPayer').compte), lib: C('chargesAPayer').lib, sens: 'charge', date: debut, extourne: null, bien: String(c.Bien || '').trim(), categorie, objet: String(c.Objet || ''), ligne: ligneLiasse(categorie, String(c.Objet || '')), montant: -cts, piece: String(pv.source || 'FEC du cabinet'), source: `registre ${an}, onglet Charges, ligne ${choisie.i + 2}`, libelle: `Extourne au ${debut} de la facture non parvenue ${an - 1} (${pv.fournisseur}) : la facture payée en ${an} est une charge de ${an - 1}` });
   }
   // Écriture déjà passée à la main dans le registre (même bien, même montant, libellé de fin d'année) : jamais deux fois
-  // (relecture D235 : extournes comprises, charges et recettes ; une ligne manuelle ne sert qu'une fois)
+  // (relecture D260 : extournes comprises, charges et recettes ; une ligne manuelle ne sert qu'une fois)
   const prises = new Set();
   const gardees = ecritures.filter((e) => {
     const k = (e.sens === 'charge' ? charges : recettes).findIndex((l, j) => !prises.has(`${e.sens}${j}`) && String(l.Bien || '').trim() === e.bien && DEJA_ECRITE.test(e.sens === 'charge' ? texteCharge(l) : `${l.Source || ''} ${l.Objet || ''} ${l.Remarque || ''}`)

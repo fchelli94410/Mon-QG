@@ -100,7 +100,7 @@ test('G1 : rien n\'est gardé en cache quand une source n\'a pas été lue', asy
 test('G2 : Provisions N-1 en panne → source non lue (avant : contrôle sauté, vert)', async () => {
   const prov = [{ fournisseur: 'Plombier Zed', montant: 480, compte: '408' }];
   const lu = await sansBruit(() => lire({ provisions: { status: 200, body: prov }, plus: [PLOMBIER] }));
-  // D235 (15/12/2026) : année ouverte : la provision lue est extournée au 01/01 contre la facture payée (la charge est de N-1)
+  // D260 (15/12/2026) : année ouverte : la provision lue est extournée au 01/01 contre la facture payée (la charge est de N-1)
   const ext = lu.d.cloture.ecritures.find((e) => e.type === 'extourne');
   assert.ok(ext && ext.montant === -48000 && ext.bien === 'Montévrain', 'fichier lu : la provision est reprise au 01/01');
   assert.ok(!lu.d.autocontrole.anomalies.some((a) => a.code === 'provision_rededuite'), 'reprise passée : plus de constat');

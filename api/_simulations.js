@@ -69,7 +69,7 @@ export function simulationMicro(ch, biens, R) {
 export function cfeAnnee(ch) {
   if (!ch || !Array.isArray(ch.biens)) return null;
   const RE = /\bCFE\b|cotisation fonci[eè]re des entreprises/i;
-  const lignes = ch.biens.flatMap((b) => (b.lignesCharges || []).filter((l) => !l.cloture && RE.test(`${l.objet || ''} ${l.fournisseur || ''}`)) /* D235 : la 408 double la ligne « À venir » */
+  const lignes = ch.biens.flatMap((b) => (b.lignesCharges || []).filter((l) => !l.cloture && RE.test(`${l.objet || ''} ${l.fournisseur || ''}`)) /* D260 : la 408 double la ligne « À venir » */
     .map((l) => ({ bien: b.nom, date: l.date, objet: l.objet, montant: l.montant, deductible: l.deductible, justificatif: l.justificatif || null })));
   const s = ch.controles && Array.isArray(ch.controles.seuils) ? ch.controles.seuils.find((c) => /^cfe_/.test(c.code)) : null;
   return { an: ch.an, lignes, total: lignes.length ? lignes.reduce((t, l) => t + (Number(l.montant) || 0), 0) : null, controle: s ? { code: s.code, texte: s.nom } : null };

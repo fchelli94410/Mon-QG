@@ -48,7 +48,7 @@ export function deuxiemeMoteur({ charges = [], recettes = [], amortissements = [
   amortissements.forEach((a) => { const k = colonneAn(a, an); const m = k ? versCentimes(a[k]) : null; if (m !== null) Aonglet += m; });
   const constats = illisibles.map((x) => ({ code: 'ligne_registre_illisible', detail: x }));
   const t = (principal && principal.total) || {};
-  const ef = (principal && principal.cloture && principal.cloture.effet) || { recettes: 0, charges: 0 }; // D235 : écritures de fin d'année (api/_lmnp_cloture.js) en plus des lignes du registre
+  const ef = (principal && principal.cloture && principal.cloture.effet) || { recettes: 0, charges: 0 }; // D260 : écritures de fin d'année (api/_lmnp_cloture.js) en plus des lignes du registre
   R += ef.recettes; C += ef.charges;
   if (t.recettes !== R) constats.push({ code: 'ecart_second_moteur', detail: `recettes : moteur ${t.recettes} c, second moteur ${R} c (écart ${t.recettes - R} c)` });
   if (t.charges !== C) constats.push({ code: 'ecart_second_moteur', detail: `charges : moteur ${t.charges} c, second moteur ${C} c (écart ${t.charges - C} c)` });
