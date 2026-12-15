@@ -130,7 +130,9 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   const proche = (/** @type {any[]} */ xs, /** @type {any} */ d, /** @type {number[]} */ f) => { const ref = /^\d{4}-\d\d-\d\d$/.test(String(d)) ? jour(String(d)) : (f[0] + f[1]) / 2; return xs.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref)); };
   const cherche = (/** @type {number} */ v, /** @type {number[]} */ f, /** @type {string|null} */ p, /** @type {string[]} */ bs) => C.filter((x) => !pris.has(x.i) && x.c === v && jour(x.date) >= f[0] && jour(x.date) <= f[1] && admis(x, p, bs));
   const prend = (/** @type {any[]} */ ids, /** @type {any[]} */ xs, /** @type {string} */ comment) => { xs.forEach((x) => pris.add(x.i)); for (const id of ids) out.set(id, { comment, credits: xs }); };
-  const L = loyers.map((r) => ({ ...r, v: cts(r.montant), p: payeur(`${r.source || ''} ${r.objet || ''}`), m: mois(r.date) })).filter((r) => r.v && r.v > 0);
+  // D251 relecture : payeur nommé sans gérant (nommes) : seulement l'étape 1, fenêtre courte, crédit unique, nom entier dans le libellé
+  const nomme = (/** @type {any} */ t) => { const z = sansAccent(t); return !(retenu && new RegExp(retenu.source, 'i').test(z)) && !!(nommes && new RegExp(nommes.source, 'i').test(z)); };
+  const L = loyers.map((r) => ({ ...r, v: cts(r.montant), p: payeur(`${r.source || ''} ${r.objet || ''}`), n: nomme(`${r.source || ''} ${r.objet || ''}`), m: mois(r.date) })).filter((r) => r.v && r.v > 0);
   const R = retenues.map((c) => ({ ...c, v: cts(c.montant), p: payeur(`${c.fournisseur || ''} ${c.justificatif || ''}`), m: mois(c.date) })).filter((c) => c.v);
   const libres = new Set(R.map((_, k) => k));
   const couvertes = new Set(); // D248 : retenues du registre remplacées par celles lues sur le relevé (ni comptées, ni bouton)
@@ -183,9 +185,10 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   for (const r of L.slice().sort((a, b) => (String(b.date).length - String(a.date).length) || String(a.date).localeCompare(String(b.date)))) {
     // sans payeur (loyer fixe chaque mois) : fenêtre courte (jour − 10 à + 20 ; mois ± 10 jours), sinon le crédit du mois suivant
     // compterait comme 2e candidat
-    const fl = fenetre(r.date, an), d = String(r.date), f = r.p ? fl : /^\d{4}-\d\d-\d\d$/.test(d) ? [jour(d) - 10, jour(d) + 20] : /^\d{4}-\d\d$/.test(d) ? [fl[0], fl[1] - 35] : fl;
-    const cand = proche(cherche(r.v, f, r.p, [r.bien]), r.date, f);
-    const ok = r.p ? cand.length > 0 : cand.length === 1 && !!cand[0].bs; // sans payeur : crédit unique sur un compte attitré au bien
+    const fl = fenetre(r.date, an), d = String(r.date), f = r.p && !r.n ? fl : /^\d{4}-\d\d-\d\d$/.test(d) ? [jour(d) - 10, jour(d) + 20] : /^\d{4}-\d\d$/.test(d) ? [fl[0], fl[1] - 35] : fl;
+    const mot = r.n ? new RegExp(`(^|[^a-z0-9])${String(r.p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`) : null;
+    const cand = proche(cherche(r.v, f, r.p, [r.bien]).filter((x) => !mot || mot.test(x.lib)), r.date, f);
+    const ok = r.n ? cand.length === 1 : r.p ? cand.length > 0 : cand.length === 1 && !!cand[0].bs; // sans payeur : crédit unique sur un compte attitré au bien
     if (!ok) continue;
     prend([r.id], [cand[0]], 'credit');
     // versé brut : ses retenues du mois ne sont pas déduites de ce versement (pas prouvées par lui)
@@ -193,7 +196,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   }
   // 2. loyer − retenues du même payeur, même bien, à 5 jours près
   for (const r of L) {
-    if (out.has(r.id) || !r.p || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    if (out.has(r.id) || !r.p || r.n || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
     const ks = [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && /^\d{4}-\d\d-\d\d$/.test(String(R[k].date)) && Math.abs(jour(String(R[k].date)) - jour(String(r.date))) <= 5);
     if (!ks.length) continue;
     const f = fenetre(r.date, an), cand = proche(cherche(r.v - ks.reduce((a, k) => a + R[k].v, 0), f, r.p, [r.bien]), r.date, f);
@@ -202,7 +205,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   // 3. groupes payeur + mois : par bien, puis tous biens
   for (const parBien of [true, false]) {
     const G = new Map();
-    for (const r of L) if (!out.has(r.id) && r.p && r.m) { const k = `${r.p}|${r.m}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const r of L) if (!out.has(r.id) && r.p && !r.n && r.m) { const k = `${r.p}|${r.m}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
     for (const [k, rs] of G) {
       const [p, m, b] = k.split('|'), bs = [...new Set(rs.map((r) => r.bien))];
       const brut = rs.reduce((a, r) => a + r.v, 0);
@@ -216,7 +219,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   for (const cle of ['m', 'a']) for (const parBien of [true, false]) {
     const per = (/** @type {any} */ r) => (cle === 'm' ? r.m : String(an));
     const G = new Map();
-    for (const r of L) if (!out.has(r.id) && r.p && r.m) { const k = `${r.p}|${per(r)}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const r of L) if (!out.has(r.id) && r.p && !r.n && r.m) { const k = `${r.p}|${per(r)}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
     for (const [k, rs] of G) {
       const [p, pe, b] = k.split('|'), bs = [...new Set(rs.map((r) => r.bien))];
       const cs = C.filter((x) => !pris.has(x.i) && admis(x, p, bs) && (cle === 'm' ? x.date.slice(0, 7) === pe : x.date.slice(0, 4) === pe));

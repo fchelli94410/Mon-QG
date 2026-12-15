@@ -228,3 +228,16 @@ test('BLOQUANT D251 : locataire nommé sans gérant — crédit du même montant
   const ecart = rapprocherLoyers({ loyers: [L('x', 79900)], credits: [credit('2031-03-08', 799.01, 'DE: SOCIETE FICTIVE')], nommes: NOM, an: 2031 });
   assert.equal(ecart.get('x'), undefined, 'un centime : rien');
 });
+
+test('BLOQUANT D251 relecture : payeur nommé — 2 crédits possibles, crédit du mois suivant, nom collé à un autre mot ou somme sur l’année → rien', () => {
+  const NOM = /\bsf\b/i;
+  const L = (id, date) => ({ id, bien: 'A', date, source: 'SF', objet: 'Loyer bureau', montant: 79900 });
+  const deux = rapprocherLoyers({ loyers: [L('x', '2031-03-08')], credits: [credit('2031-03-08', 799, 'DE: SF / LOYER'), credit('2031-03-12', 799, 'DE: SF / REMBT CC')], nommes: NOM, an: 2031 });
+  assert.equal(deux.get('x'), undefined, 'deux crédits candidats : rien');
+  const suivant = rapprocherLoyers({ loyers: [L('x', '2031-03-08')], credits: [credit('2031-04-08', 799, 'DE: SF / LOYER')], nommes: NOM, an: 2031 });
+  assert.equal(suivant.get('x'), undefined, 'mars impayé : le crédit d’avril ne le prouve pas');
+  const colle = rapprocherLoyers({ loyers: [L('x', '2031-03-08')], credits: [credit('2031-03-08', 799, 'DE: SOSFIMMO')], nommes: NOM, an: 2031 });
+  assert.equal(colle.get('x'), undefined, 'nom dans un autre mot : rien');
+  const annee = rapprocherLoyers({ loyers: [L('x', '2031-03-08'), L('y', '2031-06-08')], credits: [credit('2031-09-20', 1598, 'DE: SF / REMBT')], nommes: NOM, an: 2031 });
+  assert.equal(annee.size, 0, 'somme des crédits de l’année : jamais pour un payeur nommé');
+});
