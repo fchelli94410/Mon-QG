@@ -232,6 +232,17 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await pg.waitForTimeout(200); await toucher('touchEnd', []); await pg.waitForTimeout(600);
       verifier(!(await pg.locator('.jt-fantome, .jt-carte.trou').count()) && monde.journal.length === n0 && JSON.stringify(await ordreDe(0)) === JSON.stringify(av), `${L} G1 : appli mise en arrière-plan pendant le glisser = carte remise, rien d'écrit`);
     }
+    // C141 : bouton ↙↗ = vue d'ensemble (2 jours entiers visibles), gardée au rechargement ; ↘↖ revient à un jour
+    {
+      await recharge(); await pg.locator('.a4.jt [data-zoom]').click(); await pg.waitForTimeout(400);
+      const z = await pg.evaluate(() => { const l = [...document.querySelectorAll('.jt-jour')].map((x) => x.getBoundingClientRect()); return { entiers: l.filter((r) => r.left >= -1 && r.right <= innerWidth + 1).length, large: document.querySelector('.a4.jt').classList.contains('large') }; });
+      await pg.screenshot({ path: path.join(DOSSIER, `zoom-${vue.width}-${taille}.png`) });
+      await recharge(); const garde = await pg.evaluate(() => document.querySelector('.a4.jt').classList.contains('large'));
+      await pg.locator('.a4.jt [data-zoom]').click(); await pg.waitForTimeout(400);
+      const un = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour')].filter((x) => { const r = x.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; }).length);
+      verifier(z.large && z.entiers >= 2 && garde && un === 1, `${L} C141 : ↙↗ = ${z.entiers} jours entiers visibles, gardé au rechargement (${garde}) ; ↘↖ = ${un} jour`);
+      await recharge();
+    }
     // C140 : « + Ajouter une carte » = on écrit dans la colonne ; Entrée ajoute, le champ reste ouvert ; ✕ le ferme
     {
       await recharge(); const n0 = monde.journal.length;
