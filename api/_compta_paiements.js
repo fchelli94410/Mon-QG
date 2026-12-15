@@ -114,7 +114,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle) }))
     .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), out = new Map();
-  const payeur = (/** @type {any} */ t) => { const s = sansAccent(t); const m = retenu ? new RegExp(retenu.source, 'i').exec(s) : null; return m ? m[0].replace(/s$/, '') : null; };
+  const payeur = (/** @type {any} */ t) => { const s = sansAccent(t); const m = retenu ? new RegExp(retenu.source, 'i').exec(s) : null; return m ? m[0].split(/\s+/).pop() || null : null; }; // dernier mot : « cabinet poulet » et « relevés poulet » = poulet
   const mois = (/** @type {any} */ d) => (/^\d{4}-\d\d/.test(String(d)) ? String(d).slice(0, 7) : null);
   const cherche = (/** @type {number} */ v, /** @type {number[]} */ f) => C.filter((x) => !pris.has(x.i) && x.c === v && jour(x.date) >= f[0] && jour(x.date) <= f[1]);
   const prend = (/** @type {any[]} */ ids, /** @type {any} */ x, /** @type {string} */ comment) => { pris.add(x.i); for (const id of ids) out.set(id, { comment, credits: [x] }); };
@@ -145,6 +145,23 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
       const f = fenetre(m, an);
       const cand = (ks.length ? cherche(net, f) : []).concat(cherche(brut, f));
       if (cand.length) { if (ks.length && cand[0].c === net) ks.forEach((j) => libres.delete(j)); prend(rs.map((r) => r.id), cand[0], 'groupe'); }
+    }
+  }
+  // 4. (comme api/_lmnp_entrees.js, relecture du 06/12) versements nommés du payeur : ceux du mois, puis ceux de l'année, par bien puis
+  //    tous biens ; leur somme = brut − retenues (ou brut) au centime : tous les loyers du groupe reliés
+  const somme = (/** @type {any[]} */ xs) => xs.reduce((a, x) => a + x.c, 0);
+  for (const cle of ['m', 'a']) for (const parBien of [true, false]) {
+    const f = (/** @type {any} */ r) => (cle === 'm' ? r.m : String(an));
+    const G = new Map();
+    for (const r of L) if (!out.has(r.id) && r.p && r.m) { const k = `${r.p}|${f(r)}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const [k, rs] of G) {
+      const [p, per, b] = k.split('|');
+      const cs = C.filter((x) => !pris.has(x.i) && x.lib.includes(p) && (cle === 'm' ? x.date.slice(0, 7) === per : x.date.slice(0, 4) === per));
+      if (!cs.length) continue;
+      const brut = rs.reduce((a, r) => a + r.v, 0);
+      const ks = [...libres].filter((j) => R[j].p === p && (cle === 'm' ? R[j].m === per : String(R[j].m || R[j].date).slice(0, 4) === per) && (!parBien || R[j].bien === b));
+      const net = brut - ks.reduce((a, j) => a + R[j].v, 0), t = somme(cs);
+      if (t === net || t === brut) { if (t === net) ks.forEach((j) => libres.delete(j)); cs.forEach((x) => pris.add(x.i)); for (const r of rs) out.set(r.id, { comment: 'groupe', credits: cs }); }
     }
   }
   return out;

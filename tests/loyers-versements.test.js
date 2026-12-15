@@ -27,3 +27,11 @@ test('D247 : relevé de gérance = loyers du mois de plusieurs biens − retenue
   assert.equal(r.get('b').comment, 'groupe');
   assert.equal(r.has('c'), false, 'juillet sans versement lu');
 });
+
+test('D247 : plateforme qui verse par réservation : brut du mois − commissions du mois = somme des versements nommés du mois', () => {
+  const r = rapprocherLoyers({ an: 2031, retenu: re, loyers: [L('a', 'B1', '2031-03', 'PlateformeX', 100000)],
+    retenues: [{ bien: 'B1', date: '2031-03', fournisseur: 'PlateformeX', montant: 15000 }],
+    credits: [Cr('2031-03-04', 300, 'PLATEFORMEX PAYOUT'), Cr('2031-03-20', 550, 'PLATEFORMEX PAYOUT'), Cr('2031-03-21', 550, 'AUTRE')] });
+  assert.equal(r.get('a').comment, 'groupe');
+  assert.equal(r.get('a').credits.length, 2);
+});
