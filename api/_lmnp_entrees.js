@@ -281,6 +281,14 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   for (const l of ouvertes()) {
     const lib = plat(l.libelle), regle = POINTAGE.sansFacture.find(([re]) => re.test(lib));
     if (regle && /entre tes comptes/.test(regle[1])) { classer(l, { lib: regle[1], sorte: 'virement interne', piece: undefined, enRetard: undefined }); continue; }
+    // D315 (15/12) : payeur dont la nature est écrite avec sa source (config/pointage.json › entrees.horsLmnp) : pas une recette LMNP
+    const hors = (E.horsLmnp || []).find(([re]) => re.test(lib));
+    if (!l.enRetard && hors) { classer(l, { lib: `pas une recette LMNP : ${hors[1]}`, sorte: 'hors LMNP' }); continue; }
+    // D316 (15/12) : remboursement d'une commande : son n° (config › entrees.numeroCommande) est celui d'UN seul débit du même compte,
+    // même montant au centime, avant l'entrée ; classé seulement si ce débit est perso (sinon les règles suivantes, puis question)
+    const cmd = !l.enRetard && E.numeroCommande instanceof RegExp ? (lib.match(E.numeroCommande) || [])[0] : null;
+    const dCmd = cmd ? (debits || []).filter((d) => d && d.compte === l.compte && d.date <= l.date && plat(d.libelle).includes(cmd) && cents(d.montant) === cents(l.montant)) : [];
+    if (dCmd.length === 1 && toutPerso(dCmd)) { classer(l, { lib: `remboursement de la commande ${cmd} (pas une recette) : même n° et même montant que le débit perso du ${fr(dCmd[0].date)} sur ce compte`, sorte: 'remboursement' }); continue; }
     // D311 (15/12) : code de remboursement écrit par la banque (config/pointage.json › entrees.remboursements) = remboursement d'un
     // achat, pas une recette (PCG : avoir = réduction de la charge), le relevé est la pièce ; question si le marchand est illisible
     // ou si une dépense de ce marchand sur ce compte est comptée ou attendue hors perso dans les 120 jours avant
