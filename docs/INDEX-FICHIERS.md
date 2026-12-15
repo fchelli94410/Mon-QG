@@ -317,7 +317,7 @@
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
 | `robots/releves_lecture.mjs` | V3 : lecture d'un relevé par le robot du pointage (période écrite en haut du texte, 0 opération accepté seulement si soldes égaux ou « aucune opération », sous-compte bunq par l'en-tête ou l'IBAN), règles pures |
-| `robots/pointage_regles.mjs` | D101 : montant lu dans la fiche d'un papier sans montant dans son nom (fiches sûres et à jour seulement), pour le pointage LMNP |
+| `robots/pointage_regles.mjs` | D101 : montant lu dans la fiche d'un papier sans montant dans son nom (fiches sûres et à jour seulement), pour le pointage LMNP ; D174 : totaux des tickets lus dans le texte d'un PDF de tickets groupés (montantsDesTickets, finDesTickets) |
 | `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
 | `robots/t6.mjs` | MES2, compteur T6 (C93) : job ecran-t6 du robot de nuit memoire.yml (pas un robot à part ; sa ligne cron de 21 h 07, son groupe, son run « T6 seul » ; ordre avec les compteurs libre, chacun garde la mesure de l’autre) ; accueil en ligne dans Chromium servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub), 390 × 844, texte 100/150/200 %, déplié par les boutons ; `releverLignes` (seule la fenêtre défile, cadres, point au centre) puis `etatLigne` et `compterT6` (purs) ; sortie : comptes seulement, déposés par l’op mesures-nuit ; en panne : `{ erreur }` → T6 non mesuré |
 | `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
@@ -510,6 +510,7 @@
 | `tests/simulations-l18.test.js` | D96 / L18 : micro-BIC 2025 impossible, cas de plus-value fait à la main, abattements, taxe, LMP 151 septies, CFE, bloc Simulations de l'écran |
 | `tests/plan-amortissement-l19.test.js` | D97 / L19 : tableau du cabinet recopié au centime, règle qui redonne les 93 dotations 2025, plans finis à la valeur, PDF, téléchargement, écran |
 | `tests/repartition-39c-d98.test.js` | D98 : reports 39 C par appartement de l'année suivante = répartition décidée le 07/12 ; plus de « à confirmer » à l'étape Amortissements |
+| `tests/pointage-tickets.test.js` | D174 : PDF de tickets groupés : chaque ticket lu dans le texte du PDF justifie son paiement carte au centime, et les refus (prix d'article seul, hors période, autre ville ou enseigne, ticket déjà pris, deux PDF, total dépassé). |
 | `tests/pointage-d101.test.js` | D101 : 7 règles d'expert-comptable du pointage LMNP sur les vrais cas 2026 (tickets Bricorama, syndic, Ohm, assurance LCL, Gedimat), et leurs refus. |
 | `tests/paypal-pointage-d99.test.js` | D99 : prélèvement PayPal relié à la facture du marchand si elle est la seule possible (au centime, 10 jours) ; sinon question ; débit non PayPal inchangé. |
 | `tests/fraicheur-d100.test.js` | D100 : fraîcheur par source (relevés, pointage, robots), source jamais vue en retard, workflows de la config existants, pastille et panneau en heure de Paris. |

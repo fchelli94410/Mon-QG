@@ -4,6 +4,7 @@
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
 import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand } from '../api/_marchands.js'; // point 3 (07/12)
+import { finDesTickets, LOT_DE_TICKETS } from './pointage_regles.mjs'; // D174 : tickets lus dans les PDF de tickets groupés
 import { finDuMois, papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
@@ -191,9 +192,13 @@ const autreFournisseur = (j, lib) => { const nj = norm(j); return FOURNISSEURS.s
 // échéanciers et contrats (api/_rapprochement.js › lireEcheancier) ; absent = aucun échéancier lu
 // D101 (13/12) : montantsLus { [chemin]: euros } = montant lu dans la fiche du papier (robots/pointage_regles.mjs › montantsDesFiches),
 // seulement pour un papier dont le nom ne porte pas de montant
-export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montantsLus = {} } = {}) {
+// D174 (15/12) : ticketsLus { [chemin]: centimes[] } = totaux des tickets lus dans le texte d'un PDF de tickets groupés
+// (robots/pointage_regles.mjs › montantsDesTickets)
+export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montantsLus = {}, ticketsLus = {} } = {}) {
   echeanciers = { ...(echeanciers || {}) }; // relecture du 07/12 : null = aucun échéancier lu
   montantsLus = montantsLus || {};
+  ticketsLus = ticketsLus || {};
+  const ticketPris = new Set(), cumulTickets = new Map(); // D174 : un ticket = un paiement ; somme rattachée ≤ total du PDF
   // D101 (R1) : montant d'un papier : celui de son nom, sinon celui lu dans sa fiche
   const montantDe = (j) => { const m = montantNom(j); return m != null ? m : (Number.isFinite(montantsLus[j]) ? montantsLus[j] : null); };
   // D101 (R6) : échéancier dont le NOM dit la mensualité (« Échéancier électricité <X> € par mois ») et dont le texte n'a pas été lu :
@@ -414,6 +419,25 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       const somme = sousSomme(cands.map((x) => x.m), o.montant, 4);
       // somme exacte au centime de 2 à 4 papiers de la même enseigne, à 6 jours au plus : règle exacte (V5)
       if (somme) { somme.forEach((i) => pris.add(cands[i].j)); resultat.push({ ...o, cle, statut: 'justifié', justif: somme.map((i) => cands[i].j).join(' + ') }); continue; }
+      // D174 (15/12) : PDF de tickets groupés de la même enseigne, rangé dans un bien payé par ce compte et dans la ville du libellé,
+      // dont un ticket LU a le montant du paiement au centime ; paiement du jour de début - 1 à 6 jours après la fin de la période ;
+      // un ticket ne sert qu'une fois ; la somme rattachée ne dépasse jamais le total du nom ; deux PDF possibles = on ne choisit pas
+      const c = Math.round(o.montant * 100), nEns = ENSEIGNES.find((e) => new RegExp(`\\b${e}`).test(lib));
+      const parTicket = justifs.filter((j) => {
+        const lus = ticketsLus[j], dj = dateNom(j), fin = finDesTickets(j), t = montantNom(j);
+        if (!Array.isArray(lus) || !lus.includes(c) || !dj || !fin || t == null || !groupe[1].test(j) || !LOT_DE_TICKETS.test(String(j).split('/').pop() || '')) return false;
+        if (/\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) || ACHATS_EN_LIGNE.test(lib) || !bienDe(o).test(j) || !villeOk(lib, norm(j))) return false;
+        if (!nEns || !new RegExp(`\\b${nEns}`).test(norm(j))) return false; // même enseigne dans le libellé et dans le papier
+        if (ticketPris.has(`${j}|${c}`) || (cumulTickets.get(j) || 0) + c > Math.round(t * 100)) return false;
+        return jour(o.date) >= jour(dj) - 1 && jour(o.date) <= jour(fin) + 6;
+      });
+      if (parTicket.length === 1) {
+        const j = parTicket[0];
+        ticketPris.add(`${j}|${c}`); cumulTickets.set(j, (cumulTickets.get(j) || 0) + c);
+        resultat.push({ ...o, cle, statut: 'justifié', justif: j, parTicket: true, raison: `ticket de ${euros(o.montant)} € lu dans le PDF des tickets groupés` });
+        continue;
+      }
+      if (parTicket.length > 1) { resultat.push({ ...o, cle, ...question(`ticket de ${euros(o.montant)} € lu dans ${parTicket.length} PDF de tickets groupés : lequel est le bon ?`, parTicket[0]) }); continue; }
       // V5 fin : ticket groupé d'un montant plus grand que le débit : pas une somme exacte, question
       const ticket = o.montant < 60 && cands.find((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant);
       if (ticket) { resultat.push({ ...o, cle, ...question('ticket groupé d’un montant plus grand que ce paiement : quelle part le concerne ?', ticket.j) }); continue; }
