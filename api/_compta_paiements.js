@@ -1,4 +1,4 @@
-// D220 (coordinateur pour Franck, 15/12/2026 : « la trésorerie ne compte que l'argent débité. Une facture due mais pas payée reste
+// D221 (coordinateur pour Franck, 15/12/2026 : « la trésorerie ne compte que l'argent débité. Une facture due mais pas payée reste
 // une charge pour le résultat, sans entrer dans la trésorerie » ; Arles : 10 factures de conciergerie saisies au registre, débitées
 // sur aucun relevé, comptées comme sorties). Chaque ligne de charge du registre est reliée à l'argent qui l'a payée, lu :
 //  1. retenue sur un versement : le payeur est une plateforme ou un gérant qui se paie sur ce qu'il reverse (Booking, gérant de
@@ -73,7 +73,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     if (v == null || v === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: cleLigne(c) }); continue; }
     const [d0, d1] = fenetre(c.date, an), credit = v < 0, a = Math.abs(v);
     const dans = D.filter((x) => !pris.has(x.i) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1);
-    // relecture D220 : 1) même montant ET nom du fournisseur dans le libellé ; 2) montant seul : un seul débit possible, montant non rond
+    // relecture D221 : 1) même montant ET nom du fournisseur dans le libellé ; 2) montant seul : un seul débit possible, montant non rond
     const mot = motFournisseur(c.fournisseur), avecNom = mot ? dans.filter((x) => x.lib.includes(mot)) : [];
     const cand = avecNom.length ? avecNom : dans.length === 1 && a % 1000 !== 0 ? dans : [];
     if (cand.length) {

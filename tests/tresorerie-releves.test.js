@@ -1,4 +1,4 @@
-// D220 (coordinateur pour Franck, 15/12/2026) : BLOQUANT « trésorerie = argent réellement passé sur les relevés ». Une charge du
+// D221 (coordinateur pour Franck, 15/12/2026) : BLOQUANT « trésorerie = argent réellement passé sur les relevés ». Une charge du
 // registre n'entre dans la trésorerie que reliée à son paiement lu (débit du même montant, retenue d'un gérant ou d'une plateforme,
 // somme de débits du même fournisseur) ou par un bouton ; sinon elle sort de la trésorerie (dite, avec 2 boutons) et reste au
 // résultat. Les écritures sans argent (extourne…) n'y entrent jamais (D216). Données fictives (année 2031).

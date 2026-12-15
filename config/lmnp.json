@@ -3094,7 +3094,7 @@
   "assurancePret": {
    "re": "assurance.{0,20}(pr[êe]t|emprunt)|emprunteur"
   },
-  "_retenuSurVersement": "D220 (15/12/2026) : payeurs qui se paient sur ce qu'ils reversent (plateformes, conciergerie qui reverse, gérant) : une charge du registre dont le fournisseur ou la colonne « Justificatif » les nomme est de l'argent parti (le loyer est compté brut), sans débit sur un relevé. Lu dans le registre 2026 : commissions Booking, frais Airbnb et Abritel, rapports Cleerz, relevés du Cabinet Poulet, CRG Immo Baltard.",
+  "_retenuSurVersement": "D221 (15/12/2026) : payeurs qui se paient sur ce qu'ils reversent (plateformes, conciergerie qui reverse, gérant) : une charge du registre dont le fournisseur ou la colonne « Justificatif » les nomme est de l'argent parti (le loyer est compté brut), sans débit sur un relevé. Lu dans le registre 2026 : commissions Booking, frais Airbnb et Abritel, rapports Cleerz, relevés du Cabinet Poulet, CRG Immo Baltard.",
   "retenuSurVersement": {
    "re": "booking|airbnb|abritel|cleerz|cabinet poulet|relev[ée]s poulet|immo baltard|\\bcrg\\b"
   }
