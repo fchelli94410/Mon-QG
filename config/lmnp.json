@@ -964,7 +964,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
@@ -1263,7 +1263,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {

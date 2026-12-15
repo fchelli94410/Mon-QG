@@ -2868,7 +2868,7 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
@@ -3172,7 +3172,7 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
