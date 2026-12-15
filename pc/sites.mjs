@@ -228,3 +228,9 @@ export function moisDuBouton(texte) {
   const montant = /(\d[\d\s ]*,\d{2})\s*€/.exec(t.slice(m.index + m[0].length)); // après le mois et l'année
   return { cle: `${m[1].toLowerCase()} ${m[2]}`, nul: !!montant && /^0+,00$/.test(montant[1].replace(/[\s ]/g, '')) };
 }
+
+// Page de connexion reconnue à son TEXTE, pas à son adresse (15/12/2026, D200) : Société Générale garde la même adresse
+// (index-authsec.html) connecté ou non ; sa page de connexion n'a ni « se connecter » ni champ mot de passe classique
+// (clavier virtuel) mais « Identifiant Client », « code secret », « clavier sonore ». Une page avec « déconnexion » est connectée.
+export const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte)
+  && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in|identifiant client|code secret|mot de passe oubli|clavier (virtuel|sonore)|num[ée]ro client|code personnel|code d'acc[èe]s/i.test(texte);

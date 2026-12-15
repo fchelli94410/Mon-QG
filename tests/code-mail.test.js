@@ -33,3 +33,25 @@ test('Abritel a son motif codeMail ; une banque ne peut pas en avoir', () => {
   banque.codeMail = 'x';
   assert.ok(JSON.stringify(validerConfig(copie)).includes('codeMail interdit pour une banque'));
 });
+
+// D200 : page de connexion reconnue à son texte (faux « déjà connecté » de Société Générale le 15/12)
+import { pageDeconnectee } from '../pc/sites.mjs';
+test('page de connexion SG (clavier virtuel, même adresse) vue comme déconnectée ; espace avec « Déconnexion » vu comme connecté', () => {
+  const sg = "Aller au menu principal\nEffacer votre identifiant client\nEffacer votre code secret\nActiver le clavier sonore\nJe ne connais pas mon Code Secret";
+  assert.equal(pageDeconnectee(sg), true);
+  assert.equal(pageDeconnectee('Mes comptes\nRelevés\nCode secret à changer\nDéconnexion'), false);
+  assert.equal(pageDeconnectee('Accueil\nMes factures'), false);
+});
+
+// D200 : LCL entre seul avec le code du coffre sur le pavé (comme le Crédit Agricole, D94), identifiant gardé par le site possible
+test('LCL : pavé de chiffres du coffre, identifiant gardé par le site permis, jamais de saisie hors page de connexion', () => {
+  const cfg = JSON.parse(readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8'));
+  const lcl = (cfg.sites || cfg).find((s) => s.id === 'lcl');
+  assert.deepEqual(lcl.clavierVirtuel, { suivant: 'Valider' }); // « Valider » jamais en « bouton » d'une banque : seulement sur l'écran de connexion
+  assert.notEqual(lcl.connexionSeule, false);
+  assert.ok(new RegExp(lcl.deconnecte, 'i').test('https://monespace.lcl.fr/connexion'));
+  assert.equal(validerConfig(cfg).length, 0, JSON.stringify(validerConfig(cfg)));
+  const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const garde = !champ && await premierVisibleDe\(page\.getByRole\('button', \{ name: '0', exact: true \}\)\)/);
+  assert.ok(src.indexOf('if (!s.deconnecte.test(page.url())) return { resultat: \'page\'') < src.indexOf('if (garde) mode +='), 'contrôle de la page de connexion avant toute saisie');
+});

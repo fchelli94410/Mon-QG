@@ -148,13 +148,14 @@ export async function chargerPlanche(vue) {
   document.body.classList.add('h8-plein');
   if (!donnees) $('#contenu').innerHTML = '<div class="h8-page"><p class="h8-charge">Chargement…</p></div>';
   else dessiner(); // C143 : déjà lu = affiché tout de suite, la lecture qui suit le met à jour
-  try { donnees = await o.api('&vue=huit'); } catch (e) { if (!donnees) $('#contenu').innerHTML = `<div class="h8-page"><p class="h8-manque">${esc(o.messageErreur ? o.messageErreur(e) : e.message)}</p></div>`; return true; }
+  try { donnees = await o.api('&vue=huit'); } catch (e) { if (!donnees && $('#contenu')) $('#contenu').innerHTML = `<div class="h8-page"><p class="h8-manque">${esc(o.messageErreur ? o.messageErreur(e) : e.message)}</p></div>`; return true; }
   if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: donnees.aujourdhui, questions: donnees.questions };
   dessiner();
   return true;
 }
 
 function dessiner() {
+  if (!$('#contenu')) return; // la page de connexion a pris l'écran pendant la lecture
   const p = $('#h8-planche'); const x = p ? p.scrollLeft : 0;
   $('#contenu').innerHTML = sousVue === 'resume' ? resume(donnees) : planche(donnees);
   document.body.classList.toggle('h8-violet', sousVue !== 'resume'); // C142 : tout l'écran violet, comme le fond d'un tableau Trello

@@ -58,7 +58,7 @@ export const OUTILS = [
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
         consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
           + (Array.isArray(dpc) && dpc.length ? ` Demandes pour Claude (dites par ${PRENOM} au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait.` : '')
-          + (qmq && qmq.liste && qmq.liste.length ? ` Question du moment : après avoir répondu à ${PRENOM}, pose-la (titre en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place.` : '')
+          + (qmq && qmq.liste && qmq.liste.length ? ` Question du moment (C130, 14/12 : ${PRENOM} ne veut plus de questions) : lis toi-même le mail (outlook_email_search, toute la conversation et ses réponses), puis réponds avec repondre_question (id, choix exact) seulement si le mail le dit clairement ; sinon ne réponds pas et passe. Dis-lui en une ligne ce que tu as répondu et pourquoi. La suivante viendra au prochain lire_en_premier.` : '')
       };
     }
   },
@@ -72,7 +72,7 @@ export const OUTILS = [
   {
     name: 'repondre_question',
     title: 'Répondre à une question de Mon QG',
-    description: `Enregistre la réponse de ${PRENOM} à une question Oui/Non de Mon QG (question_du_moment de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que ${PRENOM} a lui-même donnée, jamais devinée.`,
+    description: `Enregistre la réponse de ${PRENOM} à une question Oui/Non de Mon QG (question_du_moment de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Réponse donnée par ${PRENOM}, ou par Claude après lecture du mail quand il le dit clairement (C130, 14/12) ; jamais devinée.`,
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id de la question (question_du_moment)' }, choix: { type: 'string', description: `Le choix de ${PRENOM}, exactement comme dans la liste choix (ex. Oui, Non, OK, Annuler) ; pour « À qui envoyer la relance … ? », l'adresse mail du destinataire est aussi acceptée` } }, required: ['id', 'choix'] },
     async run(a) { return repondreQuestion(String(a.id || ''), String(a.choix || '')); }
   },

@@ -97,7 +97,7 @@ export async function lireMails(mails, o) {
     const t = new Date(maintenant).toISOString();
     for (const m of lus) {
       a2[hMail(m)] = { le: t, verif: verifs.has(m.k) };
-      if (verifs.has(m.k) && m.internetMessageId) rel[m.internetMessageId] = { id: m.id, recu: m.receivedDateTime, le: t, essais: 0 };
+      if (verifs.has(m.k) && m.internetMessageId && !(m.aRanger && !m.deArchive)) rel[m.internetMessageId] = { id: m.id, recu: m.receivedDateTime, le: t, essais: 0 };
     }
     // F-3 : compteurs et traces des mails appliqués depuis plus de 7 jours effacés
     const vieux = Object.keys(a2).filter((h) => !a2[h] || maintenant - Date.parse(a2[h].le) >= JOURS_7);
