@@ -37,7 +37,8 @@ test('les 3 espaces Crédit Agricole (FCI, perso, Chelsy) se connectent seuls pa
     assert.ok(s.deconnecte.test('https://client.ca-connect.credit-agricole.fr/fe/'), id);
     assert.ok(!s.deconnecte.test('https://espace-client.credit-agricole.fr/ca-paris/particulier/synthese'), id);
   }
-  for (const s of CONF.sites.filter((x) => x.type === 'banque' && !CA.includes(x.id))) assert.equal(s.connexionSeule, false, s.id);
+  // D200 (15/12/2026) : LCL aussi (pavé au nom des chiffres, téléphone tous les 90 jours seulement)
+  for (const s of CONF.sites.filter((x) => x.type === 'banque' && !CA.includes(x.id) && x.id !== 'lcl')) assert.equal(s.connexionSeule, false, s.id);
 });
 
 test('le robot ne garde jamais le code : effacé après la saisie, jamais écrit dans le journal', () => {
