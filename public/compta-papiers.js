@@ -592,13 +592,17 @@
     // D133 (P11, G8) : perso : « Relire N papiers d'impôts » ici aussi, même ligne que l'Accueil et l'Agenda (ComptaVues.impotsTache)
     const TI = foyerP && racine.ComptaVues.impotsTache ? racine.ComptaVues.impotsTache(d.documents_impot_a_lire, ui) : null;
     if (TI) autres.push(ui.row(C.violet[0], C.violet[1], 'search', TI.titre, TI.sous, ` data-action="pieces" role="button" tabindex="0"${TI.detail ? ` title="${ui.esc('Chiffres à relire : ' + TI.detail)}"` : ''}`));
+    // D205 (points 3 et 6) : revue unique, lignes sans papier groupées par payeur ou fournisseur (public/compta-revue.js)
+    const RV = !foyerP && racine.ComptaVues.revueGroupes ? racine.ComptaVues.revueGroupes(ent, d, L.depenses.ailleurs == null ? L.depenses.liste : []) : [], nRv = RV.reduce((a, g) => a + g.lignes.length, 0);
+    if (nRv) autres.unshift(ui.row(C.ambre[0], C.ambre[1], 'search', `Revue unique : ${nRv} ${nRv > 1 ? 'lignes' : 'ligne'} sans papier en ${RV.length} ${RV.length > 1 ? 'groupes' : 'groupe'}`, 'une réponse par payeur ou fournisseur', ' data-pap="revue" role="button" tabindex="0" style="cursor:pointer"'));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
     if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)
     const corps = { manquants: () => vueManquants(L, d, ui), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };
+    if (nRv) { titres.revue = 'Revue unique'; corps.revue = () => racine.ComptaVues.revue(ent, d, ui, L.depenses.liste); } // D205
     for (const k of Object.keys(corps)) {
       if (foyerP && k === 'depenses' && L.depenses.ailleurs != null) continue; // D131 (P9, P9) : la tuile dit tout ; l'explication est dans « Comment faire » de l'Agenda
-      const n = L[k].n;
+      const n = k === 'revue' ? nRv : L[k].n;
       h += `<div class="pap-l" data-pap-liste="${k}"${ouvert === k ? '' : ' hidden'}>${ui.H(titres[k], esc(val(n)))}<div class="card">${corps[k]()}</div></div>`;
     }
 
