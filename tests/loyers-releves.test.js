@@ -226,6 +226,8 @@ test('BLOQUANT D250 relecture : acompte de l’agence lu en banque jamais pris p
     pointage: { lignes: [], entrees: [], releves: [] }, releves: JSON.parse(JSON.stringify(n)) });
   const avec = cf([{ date: '2031-06-01', montant: 18121, fournisseur: 'Syndic Q', objet: 'appel de fonds', traitement: 'Charge', categorie: 'Charges de copropriété', deductible: 18121 }]);
   assert.equal(avec.biens.find((x) => x.nom === 'A').preuve.loyersRelies, 2);
+  // relecture D250 (GRAVE) : la dépense payée par l'agence a sa pièce (le relevé du compte du gérant) et entre dans la trésorerie avec le loyer
+  assert.equal(avec.biens.find((x) => x.nom === 'A').preuve.sansPiece, 0, 'appel de fonds relié au relevé du compte du gérant : pièce jointe');
   const sans = cf([]);
   assert.equal(sans.biens.find((x) => x.nom === 'A').preuve.loyersRelies, 1, 'appel de fonds sans charge au registre : juin non prouvé');
   assert.match(sans.doutes.find((x) => /lecture des relevés/.test(x.texte)).detail, /relié à aucune charge/);
@@ -262,4 +264,7 @@ test('BLOQUANT D250 : charge que le registre dit « retenue par le gérant » ma
   assert.equal(ok.get('c').comment, 'debit');
   assert.equal(relierPaiements({ lignes: [ch], debits: [dm(2382.37, 'B')], retenu: /agence z/i, an: 2031 }).get('c').comment, 'retenu', 'débit du compte du gérant d’un autre bien : jamais');
   assert.equal(relierPaiements({ lignes: [ch], debits: [dm(2382.37, 'A'), dm(2382.37, 'A', '2031-02-20')], retenu: /agence z/i, an: 2031 }).get('c').comment, 'retenu', 'deux débits possibles : rien');
+  // relecture D250 (MOYEN) : charge que la règle « retenue » ne vise pas, montant rond, sans nom dans le libellé : jamais prise par le montant seul
+  const autre = { id: 'c', bien: 'A', date: '2031-02', fournisseur: 'Banque Y', objet: 'Frais', montant: 200000 };
+  assert.notEqual(relierPaiements({ lignes: [autre], debits: [dm(2000, 'A')], retenu: /agence z/i, an: 2031 }).get('c').comment, 'debit');
 });
