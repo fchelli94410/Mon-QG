@@ -1,0 +1,32 @@
+// D209 : rangement des PDF de banque pris par le robot du PC : le site décide, jamais un mot du texte
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { rangementBanque, memeTexte } from '../pc/ranger-banques.mjs';
+import { validerConfig } from '../pc/sites.mjs';
+
+const CONF = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8'));
+const r = (n) => rangementBanque(n, CONF.sites);
+
+test('D209 : N26 : dossier N26 de l’année, dernier jour du mois, même nom que les relevés déjà rangés', () => {
+  const x = r('n26 - releve 2026-02 - statement-2026-02.pdf');
+  assert.equal(x.nom, '2026-02-28 - Releve N26 compte 7040.pdf'); assert.match(x.dossier, /Banques\/N26\/2026$/); assert.equal(x.mensuel, true);
+});
+test('D209 : Crédit Agricole : date écrite par la banque, compte en clair, titre gardé', () => {
+  const nom = (n) => r(n).nom;
+  assert.equal(nom('cragrperso - 2026-02-10 Relevé n°002 du 09-02-2026 - CCHQ 12345678901 M. DUPONT PAUL (251852101).pdf'), '2026-02-09 - CA Compte courant - Releve n002 - Perso.pdf');
+  assert.equal(nom('cragrperso - 2026-12-10 Relevé nº012 du 09-12-2026 - CCHQ 12345678901 M. DUPONT PAUL (2755).pdf'), '2026-12-09 - CA Compte courant - Releve n012 - Perso.pdf');
+  assert.equal(nom('cragrperso - 2026-01-29 E-Relevés comptes TITRES (31-12-2025) - TITR 12345679671 M. DUPONT PAUL (2497).pdf'), '2025-12-31 - CA Compte-titres - E-Releves comptes TITRES - Perso.pdf');
+  assert.match(r('cragrperso - 2026-01-29 E-Relevés comptes TITRES (31-12-2025) - TITR 12345679671 M. DUPONT PAUL (2497).pdf').dossier, /Crédit Agricole\/2025$/);
+  assert.equal(nom('cragrperso - 2026-03-21 E-IFU - 2025(31-12-2025) (2549).pdf'), '2025-12-31 - CA - E-IFU - 2025 - Perso.pdf');
+  assert.equal(nom('cragrperso - 2026-03-03 E-Credit Habitat interets payes en 2025 (2025) (2532).pdf'), '2026-03-03 - CA - E-Credit Habitat interets payes en 2025 (2025) - Perso.pdf');
+  assert.equal(nom('cragr - 2026-03-03 Titre XYZ 12345678901 SARL X (1).pdf'), '2026-03-03 - CA - Titre XYZ 12345678901 SARL X - FCI.pdf', 'forme inconnue : titre gardé tel quel');
+});
+test('D209 : autre fichier, autre site ou date absente : rien', () => {
+  for (const n of ['orange - facture.pdf', 'facture.pdf', 'n26 - autre chose.pdf', 'cragrperso - sans date.pdf']) assert.equal(r(n), null, n);
+  assert.deepEqual(validerConfig(CONF), []);
+});
+test('D209 : même texte = même document, seulement si le texte est assez long', () => {
+  const t = 'Relevé de compte '.repeat(40);
+  assert.equal(memeTexte(t, t.replace(/ /g, '\n')), true); assert.equal(memeTexte(t, 'X' + t), false); assert.equal(memeTexte('avis', 'avis'), false); assert.equal(memeTexte('', ''), false);
+});

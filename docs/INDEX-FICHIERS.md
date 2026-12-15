@@ -381,6 +381,7 @@
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
 | `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |
+| `pc/ranger-banques.mjs` | D209 : dossier et nom des PDF de banque pris par le robot du PC, d'après le site d'où ils viennent |
 | `pc/scans-vers-qg.py` | Dépose le texte des scans du portable dans OneDrive pour la mémoire de Mon QG |
 | `outils/lien-outlook-pc.bat` | Branche les liens de mail sur Outlook classique du PC |
 
