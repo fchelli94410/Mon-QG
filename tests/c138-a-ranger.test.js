@@ -19,4 +19,6 @@ test('C138 : le tri de « À ranger » passe par affaireOuverte', () => {
   const s = fs.readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
   assert.match(s, /if \(m\.aRanger && \(resteDansBoite\([^)]*\) \|\| affaireOuverte\(m, \{ mailsTache: avecTache, relances: affaires \}\)\)\) continue;/);
   assert.match(s, /base\.lire\('qg_relances', \{ statut: 'ouverte' \}\)/);
+  assert.ok(s.indexOf('if (m.aRanger && affaireOuverte(') > 0 && s.indexOf('if (m.aRanger && affaireOuverte(') < s.indexOf('if (!m.deArchive && estConnexion(m)'), 'vérifié avant la corbeille (pub, connexion)');
+  assert.match(s, /startsWith\('mail:'\)\) avecTache\.add/, 'tâche « Répondre à » (mail:) comptée');
 });
