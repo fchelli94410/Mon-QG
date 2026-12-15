@@ -9,7 +9,7 @@
 import { lireReleveBooking } from './_compta_releve_booking.js';
 import { lireReleveAirbnb } from './_compta_releve_airbnb.js';
 import { lireRapportConciergerie } from './_compta_releve_conciergerie.js';
-import { lireCompteRenduGerance } from './_compta_releve_gerance.js';
+import { lireCompteRenduGerance, lireReleveImmeuble } from './_compta_releve_gerance.js';
 
 const LECTEURS = { etablissement: lireReleveBooking, logement: lireReleveAirbnb };
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -17,15 +17,15 @@ const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
-export const LECTURE_VERSION = 'D249-3', CLE_CACHE = 'releves:lus';
+export const LECTURE_VERSION = 'D250-1', CLE_CACHE = 'releves:lus';
 
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;
  * biens = config/lmnp.json › biens ; regles = config/lmnp.json › nuits.
- * gerance = sorties de lireCompteRenduGerance, une par fichier (D249).
- * @param {{ lus?: Record<string, {nom: string, res: any}[]>, rapports?: any[], gerance?: any[], biens: any[], regles: any }} p
+ * gerance = sorties de lireCompteRenduGerance, une par fichier (D249) ; immeubles = sorties de lireReleveImmeuble (D250).
+ * @param {{ lus?: Record<string, {nom: string, res: any}[]>, rapports?: any[], gerance?: any[], immeubles?: any[], biens: any[], regles: any }} p
  */
-export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens, regles }) {
+export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeubles = [], biens, regles }) {
   /** @type {any[]} */ const lignes = [];
   /** @type {any[]} */ const versements = [];
   /** @type {string[]} */ const erreurs = [];
@@ -132,6 +132,36 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
       lignes.push({ payeur, bien: nomDe(b), mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: sain ? id : null, fichier: l.fichier });
     }
   }
+  // D250 (coordinateur 15/12 20 h 51 : « compte du gérant, comme un expert-comptable ») : relevé mensuel du compte mandant d'une
+  // agence (loyers encaissés par l'agence pour le propriétaire, honoraires prélevés, virements au propriétaire). Ce compte est tenu
+  // comme un compte bancaire du bien : le loyer encaissé sur le compte mandant est prouvé par le relevé lui-même (pièce ET
+  // mouvement), sans virement au centime (l'agence paie aussi des charges et vire des acomptes : jamais loyer − retenues).
+  // Seulement un relevé lu sans aucune erreur (tous ses totaux retombent au centime) ; bien = celui dont le motif
+  // (nuits.versements.<clé>.immeubles.<id du bien>) est dans le nom de l'immeuble lu ; même mois lu deux fois : pris une fois s'il
+  // est identique, sinon rien de ce mois.
+  const ci = Object.keys(types).find((k) => types[k] && types[k].type === 'immeuble') || null;
+  if (ci && immeubles.length) {
+    const payeur = String(types[ci].payeur || ci), motifs = types[ci].immeubles || {};
+    const bienDeImm = (/** @type {string} */ nom) => { const bs = biens.filter((x) => typeof motifs[x.id] === 'string' && new RegExp(motifs[x.id], 'i').test(String(nom || ''))); return bs.length === 1 ? bs[0] : null; };
+    const parMois = new Map();
+    for (const r of immeubles.slice().sort((a, b) => String(a.fichier).localeCompare(String(b.fichier)))) {
+      erreurs.push(...(r.erreurs || []));
+      if ((r.erreurs || []).length || !r.mois) continue;
+      const b = bienDeImm(r.immeuble);
+      if (!b) { erreurs.push(`${r.fichier} : immeuble « ${r.immeuble || '?'} » rattaché à aucun bien (ou à plusieurs)`); continue; }
+      const k = `${nomDe(b)}|${r.mois}`, e = JSON.stringify((r.lots || []).map((/** @type {any} */ l) => [l.lot, l.loyer, l.retenues]));
+      if (parMois.has(k)) { const x = parMois.get(k); if (x.e !== e && !x.ko) { x.ko = true; erreurs.push(`${r.fichier} : deux relevés ${r.mois} aux montants différents`); } continue; }
+      parMois.set(k, { b, r, e, ko: false });
+    }
+    for (const [k, { b, r, ko }] of parMois) {
+      if (ko) continue;
+      const lots = (r.lots || []).filter((/** @type {any} */ l) => l.loyer > 0);
+      if (!lots.length) continue;
+      const id = `${ci}|${k}`;
+      versements.push({ id, payeur, mandant: true, mois: r.mois, centimes: lots.reduce((a, /** @type {any} */ l) => a + l.loyer - l.retenues, 0), fichier: r.fichier });
+      for (const l of lots) lignes.push({ payeur, bien: nomDe(b), mois: r.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: r.fichier });
+    }
+  }
   return { lignes: lignes.filter((l) => l.bien), versements, erreurs };
 }
 
@@ -140,12 +170,12 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
  * Cache (relecture D248 : 1er calcul > 45 s en prod) : la lecture de chaque fichier est gardée dans qg_etat (« releves:lus »),
  * repérée par son id, sa date de modification, sa taille et son empreinte OneDrive : un fichier inchangé n'est ni retéléchargé
  * ni relu ; un fichier modifié est relu. LECTURE_VERSION change quand un lecteur change (tout est relu). Panne du cache = relu.
- * @param {any} at @param {{ an: number, biens?: any[], regles?: any, lister?: Function, telecharger?: Function, textePdf?: Function, cache?: { lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any> } | null }} o
+ * @param {any} at @param {{ an: number, biens?: any[], regles?: any, lister?: Function, telecharger?: Function, textePdf?: Function, ocr?: Function, cache?: { lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any> } | null }} o
  */
 export async function relevesVersements(at, o) {
   const { LMNP: CFG } = await import('./_config.js');
   const an = Number(o.an), regles = o.regles || CFG.nuits || {};
-  const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && v.comptes && v.comptes[b.id]));
+  const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && ((v.comptes && v.comptes[b.id]) || (v.immeubles && v.immeubles[b.id]))));
   const lister = o.lister || (async () => {
     const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [];
     for (const b of biens) for (const d of L.dossiersLus(b, an)) {
@@ -174,7 +204,7 @@ export async function relevesVersements(at, o) {
     return r;
   };
   /** @type {Record<string, {nom: string, res: any}[]>} */ const lus = {};
-  const rapports = [], gerance = /** @type {any[]} */ ([]);
+  const rapports = [], gerance = /** @type {any[]} */ ([]), immeubles = /** @type {any[]} */ ([]);
   const anDuNom = (/** @type {string} */ n) => { const m = /(20\d\d)/.exec(n); return m ? Number(m[1]) : null; };
   for (const [cle, r] of Object.entries(regles.versements || {})) {
     const m = r && typeof r.re === 'string' ? r : regles[cle], re = m instanceof RegExp ? m : m && typeof m.re === 'string' ? new RegExp(m.re, 'i') : null;
@@ -189,12 +219,20 @@ export async function relevesVersements(at, o) {
           if (lire) (lus[cle] ||= []).push({ nom: f.nom, res: await lu(f, `${cle}|${r.type}`, async (buf) => lire(buf.toString('utf8'), f.nom)) });
           else if (r.type === 'rapport') rapports.push(await lu(f, `${cle}|${r.type}`, async (buf) => lireRapportConciergerie((await textePdf(buf)) || [], f.nom)));
           else if (r.type === 'gerance') gerance.push(await lu(f, `${cle}|${r.type}`, async (buf) => lireCompteRenduGerance((await textePdf(buf)) || [], f.nom)));
+          else if (r.type === 'immeuble') immeubles.push(await lu(f, `${cle}|${r.type}`, async (buf) => {
+            // relevé scanné (pas de texte dans le PDF) : texte de l'OCR gardé par le robot des fiches ; un OCR mal lu ne passe pas
+            // les contrôles du lecteur (tous les totaux au centime) et ne prouve donc rien
+            const t = (await textePdf(buf)) || [];
+            const vide = (Array.isArray(t) ? t.join('') : String(t)).replace(/\s/g, '').length < 50;
+            const ocr = vide && f.id ? (await (o.ocr || (async (/** @type {string} */ id) => (await (await import('./_scans.js')).textesLus([id])).textes.get(id)))(f.id).catch(() => null)) : null;
+            return lireReleveImmeuble(ocr || t, f.nom);
+          }));
         } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; erreurs.push(`${f.nom} : ${/** @type {Error} */ (e).message}`); }
       }));
     }
     if (lus[cle]) lus[cle].sort((a, b) => b.nom.localeCompare(a.nom));
   }
   if (cache && (change || Object.keys(neuf).length !== Object.keys(garde).length)) await cache.ecrire(`${CLE_CACHE}:${an}`, { v: LECTURE_VERSION, f: neuf }).catch(() => null);
-  const n = normaliserReleves({ lus, rapports, gerance, biens, regles });
+  const n = normaliserReleves({ lus, rapports, gerance, immeubles, biens, regles });
   return { ...n, erreurs: [...erreurs, ...n.erreurs], fichiers: fichiers.length };
 }

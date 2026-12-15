@@ -141,7 +141,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   if (releves && Array.isArray(releves.lignes) && Array.isArray(releves.versements)) {
     // crédit admis pour un versement : compte attitré à l'un de ses biens ; compte non attitré seulement si le libellé nomme le payeur
     // (comme admis, D247) ; un crédit candidat de deux versements, ou deux crédits pour un versement : rien de prouvé (relecture D248)
-    const V = releves.versements.filter((v) => v && v.id && v.centimes > 0 && /^\d{4}-\d\d-\d\d$/.test(String(v.du)) && /^\d{4}-\d\d-\d\d$/.test(String(v.au)))
+    const V = releves.versements.filter((v) => v && v.id && !v.mandant && v.centimes > 0 && /^\d{4}-\d\d-\d\d$/.test(String(v.du)) && /^\d{4}-\d\d-\d\d$/.test(String(v.au)))
       .map((v) => ({ v, bs: [...new Set(releves.lignes.filter((l) => l && l.versement === v.id && l.bien).map((l) => l.bien))], p: sansAccent(v.payeur) }))
       .filter((x) => x.bs.length)
       .map((x) => ({ ...x, cand: C.filter((c) => c.c === x.v.centimes && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : !!x.p && c.lib.includes(x.p))) }));
@@ -149,6 +149,8 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     for (const x of V) for (const c of x.cand) vise.set(c.i, (vise.get(c.i) || 0) + 1);
     const vu = new Map();
     for (const x of V) if (x.cand.length === 1 && vise.get(x.cand[0].i) === 1) vu.set(x.v.id, x.cand[0]);
+    // D250 : mouvement du compte mandant de l'agence (relevé de gérance lu sans erreur) = mouvement lu : aucun crédit bancaire pris
+    for (const v of releves.versements) if (v && v.id && v.mandant) vu.set(v.id, { i: `mandant:${v.id}`, mandant: true, fichier: v.fichier });
     const G = new Map();
     for (const l of releves.lignes) {
       if (!l || !l.bien || !/^\d{4}-\d\d$/.test(String(l.mois)) || typeof l.loyer !== 'number') continue;

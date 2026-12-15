@@ -185,3 +185,21 @@ test('BLOQUANT D248 : retenues nettes négatives sur le relevé (commission rend
   const out = rapprocherLoyers({ loyers: [LOYER()], retenues: [], credits: [credit('2031-03-06', 1010, 'VIR PLATEFORMEX BV')], retenu: RE, an: 2031, releves: rel });
   assert.notEqual(out.get('A|0')?.comment, 'releve');
 });
+
+test('BLOQUANT D250 : compte du gérant — relevé du compte mandant lu sans erreur = loyer encaissé prouvé sans virement ; mois en double différent, relevé en erreur ou immeuble inconnu → rien', () => {
+  const B = [{ id: 'b1', nom: 'Bien A', nomCourt: 'A' }];
+  const R = { versements: { ag: { type: 'immeuble', payeur: 'z', immeubles: { b1: 'essais' } } } };
+  const rel = (mois, loyer, fichier, o = {}) => ({ fichier, mois, immeuble: '8, rue des Essais VILLE', lots: [{ lot: '1', loyer, retenues: 3960, autres: [], totalPeriode: loyer }], erreurs: [], ...o });
+  const n = normaliserReleves({ biens: B, regles: R, immeubles: [rel('2031-05', 66000, 'a'), rel('2031-05', 66000, 'b'), rel('2031-06', 66000, 'c'), rel('2031-06', 66100, 'd'),
+    rel('2031-07', 66000, 'e', { erreurs: ['e : total du compte ne retombe pas'] }), rel('2031-08', 66000, 'f', { immeuble: 'ailleurs' })] });
+  assert.deepEqual(n.versements.map((v) => [v.id, v.mandant, v.centimes]), [['ag|A|2031-05', true, 62040]], 'mai une fois ; juin deux montants ; juillet en erreur ; août immeuble inconnu');
+  assert.deepEqual(n.lignes.map((l) => [l.payeur, l.bien, l.mois, l.loyer, l.retenues]), [['z', 'A', '2031-05', 66000, 3960]]);
+  assert.equal(n.erreurs.length, 3);
+  const L = (montant) => ({ id: 'A|m', bien: 'A', date: '2031-05', source: 'Agence Z', objet: 'loyer mai', montant });
+  const RZ = /agence z/i;
+  const ok = rapprocherLoyers({ loyers: [L(66000)], retenues: [], credits: [], retenu: RZ, an: 2031, releves: n });
+  assert.equal(ok.get('A|m').comment, 'releve', 'aucun virement exigé : le mouvement est sur le compte mandant');
+  assert.equal(ok.get('A|m').retenuesReleve, 3960, 'honoraires lus sur le relevé sortis de la trésorerie');
+  const ko = rapprocherLoyers({ loyers: [L(66001)], retenues: [], credits: [], retenu: RZ, an: 2031, releves: n });
+  assert.notEqual(ko.get('A|m')?.comment, 'releve', 'un centime d’écart avec le registre : rien');
+});
