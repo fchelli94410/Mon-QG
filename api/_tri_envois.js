@@ -4,10 +4,10 @@ import { notion, withRetry } from './_lib.js';
 import { MOI, nomDe } from './_tri.js';
 import { G, gget, journalDs, morceaux, jetonServeur } from './_tri_boite.js';
 import { openRelances, creerRelance, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
-import { coeurActif, certitudeReponse, questionReponse, attenteDepuisEnvoi, questionAttenteEnvoi, lierNotion, lireAvantFermer, accusesLus } from './_coeur/robots.js';
+import { coeurActif, certitudeReponse, questionReponse, attenteDepuisEnvoi, questionAttenteEnvoi, lierNotion, lireAvantFermer, accusesLus, doutesLus } from './_coeur/robots.js';
 import { suivreMailsDossiers, suivreEnvoisDossiers } from './_dossiers.js';
 import { demanderGemini, json } from './_gemini.js';
-import { texteEcrit, demandeEcrite, quoiClair, aSoiMeme } from './_texte_envoi.js'; // C157
+import { texteEcrit, texteReponse, demandeEcrite, quoiClair, aSoiMeme } from './_texte_envoi.js'; // C157
 import { PRENOM, NOM_COMPLET, MOTS_UTILISATEUR_PLIES, RE_NOM, RE_MES_ADRESSES, MESSAGERIES_PUBLIQUES } from './_config.js';
 
 // ---------- Lignes « Mail » du Journal ----------
@@ -114,6 +114,7 @@ async function classerEnvois(mails, dossiers) {
 // « sur » absent (ancienne réponse) = sûr, comme avant (G38 : fonctionnement actuel gardé).
 // « sur » : false ou le texte "false" / "non" = pas sûr → une question (relecture du 08/12) ; absent = sûr (réponses d'avant)
 export const decisionEnvoi = (x) => (!x || (x.attente !== true && String(x.attente).toLowerCase() !== 'true') ? 'rien' : x.sur === false || ['false', 'non'].includes(String(x.sur).trim().toLowerCase()) ? 'question' : 'creer');
+const avantDelai = (p, ms) => { let t; return Promise.race([p, new Promise((_, non) => { t = setTimeout(() => non(new Error('Outlook trop lent')), ms); })]).finally(() => clearTimeout(t)); };
 const CID = /cid:(\S+)/;
 const ENVOI = /envoi:(\S+)/;
 // ---------- Réponse à une relance (règles fixes, décision du 05/11) ----------
@@ -191,11 +192,18 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // 05/12 (audit 9) : liste des accusés illisible → aucune réponse cherchée ce passage (jamais un accusé pris pour la réponse)
   const lus = coeurActif() ? await accusesLus().catch((e) => { console.warn('accusés illisibles', e.message); return null; }) : {};
   const recusUtiles = lus ? (recus || []).filter((m) => !lus[m.id]) : [];
+  // C158 : une réponse lue sans certitude pour une attente laisse la place aux suivantes ; chaque réponse retenue est lue en entier
+  const doutes = coeurActif() ? await doutesLus().catch((e) => { console.warn('doutes illisibles', e.message); return {}; }) : {};
+  const { cleDoute } = await import('./_coeur/lecteur.js');
+  const entier = (m) => () => avantDelai(gget(at, `/me/messages/${encodeURIComponent(m.id)}?$select=body,bodyPreview`).then(texteReponse), 5000);
   const trouvees = [];
   for (const r of ouvertes) {
     const c = (String(r.notes || '').match(CID) || [])[1];
     const adresses = c ? await adressesDe(at, env, c) : [];
-    const rep = reponsePour(r, recusUtiles, adresses);
+    // la réponse certaine (même fil, même personne) d'abord : un mail seulement probable, plus ancien, ne la cache pas
+    const dispo = recusUtiles.filter((m) => !doutes[cleDoute(r.rc_id || r.id, m.id)] && !doutes[cleDoute(r.id, m.id)]);
+    const rep = reponsePour(r, dispo.filter((m) => certitudeReponse(r, m, adresses, c) === 'certain'), adresses) || reponsePour(r, dispo, adresses);
+    if (rep) rep.lireTexte = entier(rep);
     // 27/11 refonte (R4/R5) : fermeture seule SEULEMENT si la réponse est certaine (même fil ET d'une personne à qui Franck
     // a écrit). Même adresse ou même société dans un autre fil : une question Oui/Non, jamais de fermeture seule.
     if (rep) trouvees.push({ r, rep, v: certitudeReponse(r, rep, adresses, c) });
@@ -226,7 +234,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     const k = coeur({ qui: 'tri' });
     const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente'); // les autres sont vues plus haut (boucle « ouvertes »)
     // audit 10 : accusés illisibles (lus = null) → rien n'est fermé (un accusé déjà lu pourrait passer pour la réponse) ; au passage suivant
-    if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, internet_id: m.internetMessageId || null, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
+    if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, internet_id: m.internetMessageId || null, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview, lireTexte: entier(m) }, { seulementSansNotion: true, lus, doutes }).catch(() => {});
   }
   // 03/12 (Franck) : « nouveau message dans votre espace » d'un organisme (impôts, Ameli, AG2R…) avec une attente ouverte
   // → tâche « Lire sur <site> la réponse » (la réponse n'arrive jamais par mail)

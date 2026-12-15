@@ -2,7 +2,7 @@
 // travail de Claude. Formes de mails vues en vrai (iPhone, Outlook), contenu inventé. Aucun réseau réel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { texteEcrit, demandeEcrite, quoiClair, aSoiMeme } from '../api/_texte_envoi.js';
+import { texteEcrit, texteReponse, demandeEcrite, quoiClair, aSoiMeme } from '../api/_texte_envoi.js';
 import { attentesVisibles, attenteDeClaude, travailPourClaude } from '../api/_coeur/technique.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
@@ -36,6 +36,12 @@ test('texteEcrit : coupe au mail cité ou transféré (iPhone, Outlook, anglais,
   assert.equal(texteEcrit(m('> Votre question\r\nPouvez-vous rappeler ?')), 'Pouvez-vous rappeler ?');
   const t0 = Date.now(); texteEcrit(m(' '.repeat(100000) + 'le '.repeat(30000))); assert.ok(Date.now() - t0 < 1500, 'jamais lent');
   assert.equal(texteEcrit(null), '');
+});
+
+test('texteReponse : « mes réponses ci-dessous » garde le mail entier (C158)', () => {
+  const suite = '\r\nLe 1 déc. 2026, Paul a écrit :\r\nQuel prix ? 100';
+  assert.match(texteReponse(m('Voir mes réponses ci-dessous' + suite)), /Quel prix/);
+  assert.doesNotMatch(texteReponse(m('Bonjour, oui' + suite)), /Quel prix/);
 });
 
 test('demandeEcrite : la phrase doit être dans son texte à lui', () => {

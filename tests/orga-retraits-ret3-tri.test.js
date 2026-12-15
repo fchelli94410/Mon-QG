@@ -120,3 +120,36 @@ for (const copie of [true, false]) {
     } finally { C.imposerCopie(null); C.imposerLecture(null); }
   });
 }
+
+// ---------- C158 : réponse lue en entier ; une 1re réponse floue ne cache plus la suivante ----------
+test('C158 : 1re réponse pas sûre → une question, lue une seule fois ; la 2e, dont la fin dit tout, ferme l’attente (avec et sans copie Notion)', async () => {
+  const { M } = monde(true);
+  const avant = RECUS.splice(0), suite = global.fetch, textes = /** @type {string[]} */ ([]);
+  const rep = (id, fil, adresse, h) => ({ id, subject: 'RE', receivedDateTime: iso(MAINTENANT - h * 3600e3), conversationId: fil, internetMessageId: `<${id}@exemple>`, from: { emailAddress: { name: 'X', address: adresse } }, bodyPreview: 'Bonjour,' });
+  const corps = { f1: 'Bonjour, je regarde autre chose. FLOU', f2: 'Bonjour, ' + 'bla '.repeat(150) + 'voici le document signé. FIN\r\nLe 1 déc. 2026 à 10:00, Moi <m@exemple.fr> a écrit :\r\nVIEUX TEXTE' };
+  RECUS.push(rep('f1-n', 'fil-1', 'paul@toiture-exemple.fr', 5), rep('f1-c', 'fil-2', 'marie@notaire-exemple.fr', 5));
+  global.fetch = /** @type {any} */ (async (url, o = {}) => {
+    const s = String(url), m = /\/me\/messages\/(f\d)-[nc]\?/.exec(s);
+    if (m) return json({ body: { contentType: 'text', content: corps[m[1]] }, bodyPreview: 'Bonjour,' });
+    if (s.includes('generativelanguage')) { const t = JSON.parse(o.body).contents[0].parts[0].text; textes.push(t); return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ genre: 'reponse', certitude: /FIN/.test(t) ? 99 : 50 }) }] } }] }); }
+    return suite(url, o);
+  });
+  let panne = true; const autre = global.fetch;
+  global.fetch = /** @type {any} */ (async (url, o = {}) => (panne && /\/me\/messages\/f\d-/.test(String(url)) ? json({}, 503) : autre(url, o)));
+  const passage = () => silence(() => suivreEnvois('AT', /** @type {any} */ ({ envoisJusqua: iso(MAINTENANT), envoisIds: [] }), [], MAINTENANT));
+  const statuts = () => T.qg_relances.map((r) => r.statut);
+  try {
+    await passage();
+    assert.equal(textes.length, 0, 'Outlook en panne : rien n’est jugé sur l’aperçu'); assert.equal(T.qg_etat.filter((x) => x.cle.startsWith('doute-lu:')).length, 0);
+    panne = false; await passage();
+    assert.deepEqual(statuts(), ['ouverte', 'ouverte']); assert.equal(textes.length, 2);
+    assert.equal((T.qg_questions || []).length, 2, 'un doute par attente, gardé pour Claude');
+    await passage();
+    assert.equal(textes.length, 2, 'le doute n’est plus relu à chaque passage');
+    RECUS.push(rep('f1-n', 'autre-fil', 'compta@toiture-exemple.fr', 3)); RECUS[RECUS.length - 1].id = 'probable'; // même société, autre fil, plus ancien : ne cache pas la vraie réponse
+    RECUS.push(rep('f2-n', 'fil-1', 'paul@toiture-exemple.fr', 1), rep('f2-c', 'fil-2', 'marie@notaire-exemple.fr', 1));
+    await passage();
+    assert.deepEqual(statuts(), ['fermee', 'fermee']);
+    assert.ok(textes.slice(2).every((t) => /FIN/.test(t) && !/VIEUX TEXTE/.test(t)), 'lue en entier, sans le mail cité');
+  } finally { global.fetch = suite; RECUS.splice(0, RECUS.length, ...avant); C.imposerCopie(null); C.imposerLecture(null); void M; }
+});
