@@ -217,3 +217,14 @@ test('BLOQUANT D250 relecture : acompte de l’agence lu en banque jamais pris p
   assert.equal(out.get('A|2031-05').mandant, true);
   assert.equal(out.get('A|2031-06'), undefined, 'l’acompte de 660 € viré par l’agence ne prouve pas juin (transfert interne)');
 });
+
+test('BLOQUANT D251 : locataire nommé sans gérant — crédit du même montant dont le libellé porte son nom → prouvé ; nom absent ou montant différent → rien', () => {
+  const L = (id, montant, source = 'Societe Fictive') => ({ id, bien: 'A', date: '2031-03', source, objet: 'Loyer bureau mars', montant });
+  const NOM = /societe fictive/i;
+  const ok = rapprocherLoyers({ loyers: [L('x', 79900)], credits: [credit('2031-03-08', 799, 'VIR RECU 123 DE: SOCIETE FICTIVE / MOTIF LOYER')], nommes: NOM, an: 2031 });
+  assert.equal(ok.get('x')?.comment, 'credit');
+  const sansNom = rapprocherLoyers({ loyers: [L('x', 79900)], credits: [credit('2031-03-08', 799, 'VIR RECU 123 DE: AUTRE')], nommes: NOM, an: 2031 });
+  assert.equal(sansNom.get('x'), undefined, 'compte non attitré et nom absent : rien');
+  const ecart = rapprocherLoyers({ loyers: [L('x', 79900)], credits: [credit('2031-03-08', 799.01, 'DE: SOCIETE FICTIVE')], nommes: NOM, an: 2031 });
+  assert.equal(ecart.get('x'), undefined, 'un centime : rien');
+});

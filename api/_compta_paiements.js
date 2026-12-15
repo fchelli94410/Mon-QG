@@ -116,13 +116,14 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
  * { comment: 'releve'|'credit'|'net'|'groupe', credits }, avec .retenuesPrises (Set des id de retenues déduites d'un versement relié). Pur.
  * D248 : releves = { lignes: [{ payeur, bien, mois, loyer, retenues, versement }], versements: [{ id, payeur, du, au, centimes }] }
  * (api/_compta_releves.js), lu avant l'étape 1 (étape 0).
- * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
+ * D251 : nommes = locataires nommés sans gérant (config/lmnp.json › cashflow.payeursNommes) : payeur = le nom lu, en entier.
+ * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
  */
-export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, an, biensDe = () => null, releves = null }) {
+export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, nommes = null, an, biensDe = () => null, releves = null }) {
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
     .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string>, retenuesCouvertes?: Set<string> }} */ (new Map()), prises = new Set();
-  const payeur = (/** @type {any} */ t) => { const s = sansAccent(t); const m = retenu ? new RegExp(retenu.source, 'i').exec(s) : null; return m ? m[0].split(/\s+/).pop() || null : null; }; // dernier mot : « cabinet poulet » et « relevés poulet » = poulet
+  const payeur = (/** @type {any} */ t) => { const s = sansAccent(t); const m = retenu ? new RegExp(retenu.source, 'i').exec(s) : null; if (m) return m[0].split(/\s+/).pop() || null; const n = nommes ? new RegExp(nommes.source, 'i').exec(s) : null; return n ? n[0] : null; }; // dernier mot : « cabinet poulet » et « relevés poulet » = poulet
   const mois = (/** @type {any} */ d) => (/^\d{4}-\d\d/.test(String(d)) ? String(d).slice(0, 7) : null);
   // crédit admis pour des loyers (payeur p, biens bs) : compte attitré à l'un de ces biens, ou compte non attitré et payeur nommé
   const admis = (/** @type {any} */ x, /** @type {string|null} */ p, /** @type {string[]} */ bs) => (p ? x.lib.includes(p) : true) && (x.bs ? x.bs.some((b) => bs.includes(b)) : !!p);

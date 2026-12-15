@@ -240,6 +240,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues`, auto: 'le robot du pointage lit les relevés déposés (le 10 du mois)', actions: [{ libelle: 'Déposer les relevés', action: 'deposer' }] });
   // D222 : chaque charge du registre reliée à l'argent qui l'a payée (api/_compta_paiements.js) ; année ouverte et relevés pointés lus
   const retenu = ((config || []).find((c) => c && c._retenu instanceof RegExp) || {})._retenu || null;
+  const nommes = ((config || []).find((c) => c && c._nommes instanceof RegExp) || {})._nommes || null; // D251
   const paye = (/** @type {string} */ code, /** @type {string} */ k, /** @type {string} */ bien) => reglees.has(empreintePoint(bien, `${code} ${k}`, String(an)));
   // Relecture D222 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
@@ -253,7 +254,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // relecture D247 : crédits = entrées du pointage seules (jamais les lignes de dépenses) ; compte attitré à d'autres biens = refusé
   const nomsBiens = (biens || []).map((b) => b.nom);
   const biensDe = (/** @type {string} */ compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); return r && r[1] instanceof RegExp ? nomsBiens.filter((n) => r[1].test(sansAccents(n))) : null; };
-  const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, biensDe, releves, credits: pointage && Array.isArray(pointage.entrees) ? pointage.entrees : [], // crédits : « entrees » du pointage (robots/pointage-run.mjs)
+  const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, nommes, biensDe, releves, credits: pointage && Array.isArray(pointage.entrees) ? pointage.entrees : [], // crédits : « entrees » du pointage (robots/pointage-run.mjs)
     loyers: (biens || []).flatMap((b) => (b.lignesRecettes || []).map((r, i) => ({ ...r, id: `${b.nom}|${i}`, bien: b.nom })).filter((r) => r && r.compte && !estBloc(r.objet))),
     retenues: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom, pay: paiements && paiements.get(`${b.nom}|${i}`) })).filter((c) => c.pay && c.pay.comment === 'retenu')) }) : null;
   // D248 : fichier, dossier ou ligne de relevé de versement illisible (le versement concerné ne prouve rien) : dites, relues seules au prochain calcul
@@ -517,6 +518,6 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
 
 /** Réglages des prêts pour cashflowLMNP : biens de config/lmnp.json, avec le motif « assurance du prêt » de config/lmnp.json › cashflow. */
 export function configPrets(lmnp) {
-  const cf = (lmnp && lmnp.cashflow) || {}, re = cf.assurancePret instanceof RegExp ? cf.assurancePret : null, ret = cf.retenuSurVersement instanceof RegExp ? cf.retenuSurVersement : null; // D222
-  return ((lmnp && lmnp.biens) || []).filter((b) => b && b.type === 'bien').map((b) => ({ ...b, _assurancePret: re, _retenu: ret }));
+  const cf = (lmnp && lmnp.cashflow) || {}, re = cf.assurancePret instanceof RegExp ? cf.assurancePret : null, ret = cf.retenuSurVersement instanceof RegExp ? cf.retenuSurVersement : null, nom = cf.payeursNommes instanceof RegExp ? cf.payeursNommes : null; // D222, D251
+  return ((lmnp && lmnp.biens) || []).filter((b) => b && b.type === 'bien').map((b) => ({ ...b, _assurancePret: re, _retenu: ret, _nommes: nom }));
 }
