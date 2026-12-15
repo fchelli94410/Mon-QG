@@ -37,6 +37,7 @@ function messageDemande(d, ts, nonce) {
 export function messagePc(corps, ts, nonce) {
   const c = corps && typeof corps === 'object' ? corps : {}, vu = c.vu && typeof c.vu === 'object' ? c.vu : {};
   if (c.action === 'demande') return messageDemande(c.demande, ts, nonce); // D225
+  if (c.action === 'fait') return JSON.stringify([VERSION_PC, 'fait', String(c.sujet ?? ''), Number(ts), String(nonce ?? '')]); // D225 lot 3 : geste fait, vu par le robot
   return JSON.stringify([VERSION_PC, 'passage', String(c.id ?? ''), String(c.connexion ?? ''), String(vu.identifiant ?? ''), String(vu.mode ?? ''), Number(ts), String(nonce)]);
 }
 
@@ -81,5 +82,5 @@ export function verifierPc(corps, o = {}) {
 export function signerPc(corps, prive, { maintenant = Date.now(), nonce = crypto.randomBytes(18).toString('base64url') } = {}) {
   const pub = crypto.createPublicKey(prive);
   const sig = crypto.sign(null, Buffer.from(messagePc(corps, maintenant, nonce)), prive).toString('base64url');
-  return { ...corps, action: corps.action === 'demande' ? 'demande' : 'passage', pc: { v: 1, kid: empreintePc(pub), ts: maintenant, nonce, sig } };
+  return { ...corps, action: ['demande', 'fait'].includes(corps.action) ? corps.action : 'passage', pc: { v: 1, kid: empreintePc(pub), ts: maintenant, nonce, sig } };
 }

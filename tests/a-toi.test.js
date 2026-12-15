@@ -154,3 +154,24 @@ test('D225 lot 2 : écran /a-toi branché, sans HTML venu du serveur, alerte gro
   assert.ok(JSON.stringify(v).includes('"source":"/a-toi","destination":"/a-toi.html"'));
   assert.match(fs.readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /"action":"alertes".*op=a-toi/);
 });
+
+test('D225 lot 3 : le robot du PC ferme seul sa demande quand il voit le geste fait (signé) ; pas celle d’un autre', async () => {
+  const crypto = await import('node:crypto');
+  const { signerPc } = await import('../api/_cle_pc.js');
+  const { opAToi } = await import('../api/_a_toi_op.js');
+  const p = crypto.generateKeyPairSync('ed25519');
+  const env = { QG_PC_CLE: p.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') };
+  const T = Date.parse('2026-12-15T10:00:00Z');
+  const etat = new Map([['atoi:demandes', [
+    { id: 'a', sujet: 'site:bunq:sms:2026-12-15', statut: 'ouverte', source: 'robot du PC', creeLe: '2026-12-15T09:00:00Z' },
+    { id: 'b', sujet: 'autre', statut: 'ouverte', source: 'robot GitHub', creeLe: '2026-12-15T09:00:00Z' }]]]);
+  const d = { env, lire: async (k) => etat.get(k), ecrire: async (k, v) => { etat.set(k, v); }, notifier: async () => ({ ok: true }), session: () => false, robot: async () => false, maintenant: () => T };
+  const appel = async (corps) => { let st = 0; await opAToi({ method: 'POST', url: '/', body: corps }, {}, { ...d, send: (_r, s) => { st = s; } }); return st; };
+  const fait = (sujet, ts) => signerPc({ action: 'fait', sujet }, p.privateKey, { maintenant: ts });
+  const change = fait('autre', T - 3000); change.sujet = 'site:bunq:sms:2026-12-15';
+  assert.equal(await appel(change), 401, 'sujet changé après signature');
+  assert.equal(await appel(fait('autre', T - 2000)), 404, 'demande d’un autre robot : jamais fermée par le PC');
+  assert.equal(await appel(fait('site:bunq:sms:2026-12-15', T - 1000)), 200);
+  assert.equal(etat.get('atoi:demandes')[0].statut, 'faite');
+  assert.equal(etat.get('atoi:demandes')[1].statut, 'ouverte');
+});
