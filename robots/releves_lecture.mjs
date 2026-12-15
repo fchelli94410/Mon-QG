@@ -266,3 +266,43 @@ export function garderReleveAnSuivant(nom, compte, an, a) {
   const p = lirePeriode(nom, '', { cumule: true }).periode;
   return !!p && p.du <= `${an}-12-31` && p.au >= `${an}-01-01`;
 }
+
+// D228 (G1 de l'audit expert-comptable du 15/12/2026 ; Franck : « la banque est le seul juge ») : pour chaque relevé lu, solde
+// d'ouverture + mouvements lus = solde de clôture, au centime. Soldes lus sur les lignes « ancien solde / solde précédent / solde
+// d'ouverture / solde initial / solde au <début> » et « nouveau solde / solde final / solde de clôture / solde au <fin> » ;
+// « débiteur » ou signe moins = négatif. Une ligne de solde introuvable = null (« soldes non lus »), jamais un solde deviné.
+const RE_OUV = /(?:ancien|pr[ée]c[ée]dent|initial|d['’]\s*ouverture|opening|de\s+d[ée]part|de\s+d[ée]but)/i;
+const RE_CLO = /(?:nouveau|final|de\s+cl[oô]ture|closing|de\s+fin)/i;
+const RE_PAS_SOLDE = /interm[ée]diaire|report|total|sous[- ]total|en\s+attente|pending/i;
+/** Relecture D228 : montant d'une ligne de solde = le DERNIER montant au format strict (« 1 234,56 », ou « 1,234.56 » sans
+ * virgule décimale) ; une date « 31.03.2031 » n'est jamais un montant ; « débiteur » ou signe moins = négatif (pur). */
+export function montantSolde(l) {
+  const t = String(l || '');
+  const fr = [...t.matchAll(/(-\s?)?(?<![\d.,])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})*|\d+),(\d{2})(?![\d])/g)];
+  const en = fr.length ? [] : [...t.matchAll(/(-\s?)?(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?![\d.])/g)];
+  const m = (fr.length ? fr : en).pop();
+  if (!m) return null;
+  const v = Number(m[2].replace(/[^\d]/g, '') + '.' + m[3]) * (m[1] ? -1 : 1);
+  return /d[eé]biteur|\bDB\b/i.test(t) ? -Math.abs(v) : v;
+}
+/** Soldes d'ouverture et de clôture du relevé, en centimes, ou null (pur). « autres » = noms des autres sous-comptes du même
+ * fichier (une ligne de solde qui en nomme un n'est pas celle de ce compte). @param {string} texte @param {string[]} [autres]
+ * @returns {{ ouverture: number, cloture: number } | null} */
+export function soldesReleve(texte, autres = []) {
+  const plat2 = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const L = String(texte || '').split('\n').filter((l) => /solde|balance/i.test(l) && !RE_PAS_SOLDE.test(l) && montantSolde(l) !== null && !autres.some((a) => a && plat2(l).includes(plat2(a))));
+  let o = L.find((l) => RE_OUV.test(l) && !RE_CLO.test(l)), c = [...L].reverse().find((l) => RE_CLO.test(l) && !RE_OUV.test(l));
+  // « Solde au 2031-01-01 » … « Solde au 2031-01-31 » (bunq), « SOLDE CREDITEUR AU … » : la 1re et la dernière ligne datées
+  const dates = L.filter((l) => /solde\s+(?:cr[ée]diteur\s+|d[ée]biteur\s+)?(?:en\s+euros\s+)?au\b/i.test(l) && !RE_OUV.test(l) && !RE_CLO.test(l));
+  if (!o && dates.length >= 2) o = dates[0];
+  if (!c && dates.length >= 2) c = dates[dates.length - 1];
+  if (!o || !c || o === c) return null;
+  return { ouverture: Math.round(/** @type {number} */ (montantSolde(o)) * 100), cloture: Math.round(/** @type {number} */ (montantSolde(c)) * 100) };
+}
+/** Contrôle des soldes : ouverture + crédits − débits lus = clôture (pur). @param {{ ouverture: number, cloture: number } | null} s
+ * @param {{ montant: number, sens?: string }[]} ops @returns {{ ouverture: number, cloture: number, mouvements: number, ecart: number } | null} */
+export function controleSoldes(s, ops) {
+  if (!s) return null;
+  const mouvements = (ops || []).reduce((a, o) => a + Math.round(Math.abs(Number(o.montant) || 0) * 100) * (o.sens === 'credit' ? 1 : -1), 0);
+  return { ...s, mouvements, ecart: s.cloture - (s.ouverture + mouvements) };
+}
