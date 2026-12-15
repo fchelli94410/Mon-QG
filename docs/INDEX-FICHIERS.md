@@ -15,6 +15,7 @@
 | `api/_reception.js` | Point 5 (07/12) : réception des factures électroniques (Tiime) par entité (FCI, Chelsy, LMNP), lue dans config/factures.json › reception : dossier de réception de chaque entité, ce qu'on attend de l'utilisateur (compte à ouvrir) |
 | `api/_a_toi.js` | D225 (15/12) : règles de « À toi de faire » (causes en liste fermée, 5 voies, jamais deux fois, alerte en direct ou groupée, relance unique, compteur du mois) |
 | `api/_a_toi_op.js` | D225 : op=a-toi (liste et compteur, demande d'un robot, réponse de l'utilisateur, alertes) |
+| `api/_papiers_a_toi.js` | D314 : ce qui reste sans preuve après le pointage = une demande « À toi de faire » par mois, bouton vers la revue unique |
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
 | `public/a-toi.html` | D225 (15/12) : écran « À toi de faire » (/a-toi) : demandes ouvertes en 3 lignes, boutons « Y aller » et « C'est fait », compteur du mois |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |

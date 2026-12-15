@@ -338,9 +338,9 @@ export async function deposerPointage(at, an, data) {
     });
     if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   });
-  cache = null;
-  return { ok: true };
+  cache = null; if (!(/** @type {any} */ (CONFIG_LMNP.anneesCloses || {}))[an]) await (await import('./_papiers_a_toi.js')).apresDepot(an, () => lirePointage(at, an)).catch((e) => { if (e && e.reconnect) throw e; console.warn('À toi (papiers) non mis à jour :', e && e.message); }); return { ok: true }; // D314 : reste sans preuve = demande « À toi de faire », jamais bloquant
 }
+
 // 26/11 : dépenses d'une société (écran FCI ou Chelsy, onglet « Dépenses du mois ») : lignes, notes de frais, écarts
 export async function lireDepenses(at, an, societe) {
   const p = await contenuJson(at, pointageChemin(Number(an)));

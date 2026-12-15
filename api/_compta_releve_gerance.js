@@ -155,7 +155,7 @@ function lireRecapCRG(t, fichier) {
  * @param {string|string[]} texte texte d'un PDF (pages) ; ou tableau de textes, un par PDF, préfixés par « \f » entre documents
  * @param {string} [fichier]
  */
-export function lireCRGBaltard(texte, fichier = '') {
+export function lireCompteRenduGerance(texte, fichier = '') {
   const docs = (Array.isArray(texte) ? texte.map(String) : [String(texte || '')]).flatMap((d) => d.split('\f')).filter((d) => d.trim());
   /** @type {string[]} */
   const erreurs = [];
@@ -217,7 +217,7 @@ const ESPACE = (mot) => mot.split('').join('\\s*');
  * @param {string|string[]} texte texte du PDF (pages)
  * @param {string} [fichier]
  */
-export function lireRelevePoulet(texte, fichier = '') {
+export function lireReleveImmeuble(texte, fichier = '') {
   /** @type {string[]} */
   const erreurs = [];
   const lignes = lignesDe(textePages(texte));
