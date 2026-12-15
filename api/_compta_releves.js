@@ -17,7 +17,7 @@ const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
-export const LECTURE_VERSION = 'D249-2', CLE_CACHE = 'releves:lus';
+export const LECTURE_VERSION = 'D249-3', CLE_CACHE = 'releves:lus';
 
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;
@@ -37,14 +37,16 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
       erreurs.push(...(res.erreurs || []));
       // même versement dans deux exports : pris une fois (le 1er fichier sans erreur sur lui) ; versement cité par une erreur : pas pris
       const cite = (/** @type {string} */ ref) => new RegExp(`(^|[^\\w])${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w]|$)`);
-      // autres mouvements d'un versement : ajustement de commission = retenue du mois de ses réservations (même versement, même
-      // établissement, un seul mois, sinon le versement ne prouve rien) ; dépôt de garantie = reçu mais pas un loyer (laissé hors
-      // loyers : la trésorerie n'en est jamais gonflée) ; autre nature : le versement ne prouve rien (relecture D248)
+      // autres mouvements d'un versement : ajustement de commission = retenue du mois de SA réservation (même n° de référence dans le
+      // même versement, sinon le versement ne prouve rien) ; dépôt de garantie reçu = pas un loyer (laissé hors loyers : la
+      // trésorerie n'en est jamais gonflée) ; garantie rendue ou autre nature : le versement ne prouve rien (relecture D248)
       const ajout = /** @type {any[]} */ ([]);
       const malPlaces = new Set();
       for (const x of res.autres || []) {
-        if (!x.centimes || /garantie/i.test(x.nature)) continue;
-        const ms = [...new Set((res.lignes || []).filter((l) => l.ref === x.ref && l.cleBien === x.cleBien).map((l) => l.mois))];
+        if (!x.centimes) continue;
+        if (/garantie/i.test(x.nature)) { if (x.centimes < 0) malPlaces.add(x.ref); continue; } // garantie rendue : le crédit ne couvre plus les loyers
+        // mois LU : celui de la réservation même (n° de référence) dans ce versement, jamais un mois voisin
+        const ms = [...new Set((res.lignes || []).filter((l) => l.ref === x.ref && l.cleBien === x.cleBien && x.numero && l.numero === x.numero).map((l) => l.mois))];
         if (/commission/i.test(x.nature) && ms.length === 1) ajout.push({ cleBien: x.cleBien, mois: ms[0], loyer: 0, retenues: -x.centimes, ref: x.ref });
         else malPlaces.add(x.ref);
       }

@@ -15,7 +15,7 @@ test('loyer = brut + taxe de séjour, retenues = commission + frais, mois du dé
   ), 'fictif.csv');
   assert.deepEqual(r.erreurs, []);
   assert.deepEqual(r.versements, [{ ref: 'REFAAA', date: '2031-02-03', centimes: 30000 }]);
-  assert.deepEqual(r.lignes, [{ cleBien: '900001', mois: '2031-02', loyer: 36000, retenues: 6000, ref: 'REFAAA' }]);
+  assert.deepEqual(r.lignes, [{ cleBien: '900001', mois: '2031-02', loyer: 36000, retenues: 6000, ref: 'REFAAA', numero: '7001' }]);
 });
 
 test('Σ des réservations d\'un versement = montant du versement (sinon erreur)', () => {
