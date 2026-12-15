@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton } from './sites.mjs';
+import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
@@ -150,7 +150,6 @@ async function refuserCookies(page) {
   for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
 }
 // Page publique qui invite à se connecter (ex. Canal+ « IDENTIFIEZ-VOUS / SE CONNECTER ») et aucun lien de déconnexion : pas connecté.
-const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte) && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in/i.test(texte);
 async function estConnecte(page, url, s) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await attendre(page);

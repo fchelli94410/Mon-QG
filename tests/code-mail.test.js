@@ -33,3 +33,12 @@ test('Abritel a son motif codeMail ; une banque ne peut pas en avoir', () => {
   banque.codeMail = 'x';
   assert.ok(JSON.stringify(validerConfig(copie)).includes('codeMail interdit pour une banque'));
 });
+
+// D200 : page de connexion reconnue à son texte (faux « déjà connecté » de Société Générale le 15/12)
+import { pageDeconnectee } from '../pc/sites.mjs';
+test('page de connexion SG (clavier virtuel, même adresse) vue comme déconnectée ; espace avec « Déconnexion » vu comme connecté', () => {
+  const sg = "Aller au menu principal\nEffacer votre identifiant client\nEffacer votre code secret\nActiver le clavier sonore\nJe ne connais pas mon Code Secret";
+  assert.equal(pageDeconnectee(sg), true);
+  assert.equal(pageDeconnectee('Mes comptes\nRelevés\nCode secret à changer\nDéconnexion'), false);
+  assert.equal(pageDeconnectee('Accueil\nMes factures'), false);
+});
