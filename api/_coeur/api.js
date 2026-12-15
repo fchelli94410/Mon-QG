@@ -5,7 +5,8 @@
 import { coeur, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
 import { texteMemesTaches } from './questionsForme.js';
-import { tacheDeRobot } from './technique.js'; // C146
+import { cartesVisibles } from './carteClaire.js'; // C146, C153
+import { horsListe } from './technique.js';
 import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
@@ -94,7 +95,7 @@ async function donnees(c) {
     c.base.lire('qg_relances', { statut: 'ouverte' }),
     c.base.lire('qg_questions', { statut: 'ouverte' })
   ]);
-  return (await import('./estimations.js')).avecRangs(c.base, { taches: taches.filter((t) => !tacheDeRobot(t)), relances, questions }); // TAC12, TAC13 : place à la main, priorité, durée
+  return (await import('./estimations.js')).avecRangs(c.base, { taches: cartesVisibles(taches), relances, questions }); // TAC12, TAC13 : place à la main, priorité, durée
 }
 // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
 export const lireDonnees = (c) => donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });
@@ -282,6 +283,10 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
   const accueil = () => import('./vueJour.js').then((J) => J.vueJour(c, auj, { synchro, lecture })); // C118 : lectures en parallèle
   const CONNUES = ['tout', 'agenda', 'attente', 'dossiers4', 'dossier', 'fiche8', 'fiche', 'reponses', 'faitseul', 'questions', 'huit', 'notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'];
   if (vue === 'jour' || !CONNUES.includes(vue)) return accueil(); // vue inconnue = accueil, comme avant (relecture C118, F1)
+  if (vue === 'huit') { // DC09 : iPhone et ordinateur. C152 : tout part en même temps ; plus de file des questions ici (C130 : aucune question à l'écran ; si QUESTIONS_A_L_ECRAN revient dans public/accueil.js, remettre q: questionsDe)
+    const [H, J, A] = await Promise.all([import('./huitJours.js'), import('./vueJour.js'), import('./agendaVue.js')]), cp = { ...c, base: J.prelu(c.base, J.ETATS) };
+    return H.vueHuit(cp, lireDonnees(cp), auj, { rdv: A.lecteursAgenda.rdv || rendezVous, sources: () => sourcesSures(cp), q: {}, idees: lecteurs.idees, ch: J.chrono('vue huit') });
+  }
   const d = await lireDonnees(c);
   // lot 2 : Tout voir (toutVue.js) et fiche d'une tâche (ficheVue.js), sans la file des questions
   // DON1 (C90) : Tout voir dit aussi les sources communes de l'accueil (D1 mails, D6 robots, alertes MES4) ; J'attends dit celles
@@ -299,7 +304,6 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
   const sansQuestions = ['notes', 'mois', 'metriques', 'programme', 'projets', 'dossiers', 'idees'].includes(vue);
   const q = sansQuestions ? null : await questionsDe(c, d, { lecture });
   if (vue === 'questions') return { aujourdhui: auj, ...q };
-  if (vue === 'huit') return (await import('./huitJours.js')).vueHuit(c, d, auj, { rdv: async (a, b) => ((await import('./agendaVue.js')).lecteursAgenda.rdv || rendezVous)(a, b), sources: () => sourcesSures(c), q, idees: lecteurs.idees }); // DC09 : Résumé et 8 jours (ordinateur) // C90 (M-a) : la question du jour seule (guichet, QUE1, QUE5), pour « À savoir » d'une autre page
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -380,7 +384,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
   // MES1 : après Effacer, Abandonner, Reçu ou Fait (élément créé par Mon QG) : « non classé » écrit, raisons proposées 10 s
   const raisons = async (table, id, geste, element) => (await import('./raisons.js')).apresGeste(c.base, { table, id, geste, element }).then((l) => (l ? { raisons: l } : {})).catch(() => ({}));
   // ECR4 : la tâche finie était la dernière étape ouverte de son dossier (barre pleine) → l'écran dit « Dossier fini »
-  const finDossier = async (t) => { if (!t || !t.dossier_id) return {}; const { dossierFini, formesId } = await import('./dossiersVue.js'); const lireTout = async (table) => (await Promise.all(formesId(t.dossier_id).map((d) => c.base.lire(table, { dossier_id: d })))).flat(); const f = dossierFini(t.dossier_id, await lireTout('qg_taches'), await lireTout('qg_relances')); return f ? { dossier_fini: true } : {}; }; // id avec ou sans tirets
+  const finDossier = async (t) => { if (!t || !t.dossier_id) return {}; const { dossierFini, formesId } = await import('./dossiersVue.js'); const lireTout = async (table) => (await Promise.all(formesId(t.dossier_id).map((d) => c.base.lire(table, { dossier_id: d })))).flat(); const f = dossierFini(t.dossier_id, cartesVisibles(await lireTout('qg_taches')), await lireTout('qg_relances')); return f ? { dossier_fini: true } : {}; }; // id avec ou sans tirets
   switch (a.action) {
     // 03/12 (Franck) : « Préparer la relance (brouillon) » : l'IA l'écrit, elle est rangée en brouillon dans Outlook (jamais envoyée)
     case 'brouillon_relance': {
@@ -647,7 +651,7 @@ async function ajouter(c, texte, auj, { comprendreAvec, fuseau = null, jour = nu
       else dits.push('Déjà suivi');
     } else if (a.genre === 'faite') {
       const { comparer } = await import('./texte.js');
-      const v = comparer(a.cible, await c.base.lire('qg_taches', { statut: 'ouverte' }));
+      const ouvertes = (await c.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => !horsListe(t)), v0 = comparer(a.cible, cartesVisibles(ouvertes)), v = v0.verdict === 'meme' ? v0 : comparer(a.cible, ouvertes); // C153 : le titre vu à l'écran, sinon le titre gardé
       if (v.verdict === 'meme') { const r = await c.terminerTache(v.element.id); await copierTache(r.tache, 'faite'); dits.push(`C'est fait : « ${v.element.titre} » cochée`); }
       else dits.push(v.element ? `Pas sûr : c'est « ${v.element.titre} » ? Coche-la dans la liste` : `Je ne trouve pas « ${a.cible} »`);
     } else if (a.genre === 'pour_claude') {

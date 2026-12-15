@@ -52,7 +52,9 @@ export async function regrouperTaches(k, { max = 20, questionsMax = QUESTIONS_SO
     const g = p.garder, t = p.retirer, deja = vus[cleDe(t.id, g.id)];
     if (retirees.has(g.id) || retirees.has(t.id)) continue;
     if (deja && deja.verdict !== 'a-poser') continue;
-    const meme = p.score >= SEUIL_MEME && marquesEgales(g.titre, t.titre);
+    // C153 : deux mails différents ne sont jamais réunis sur la seule ressemblance des titres : le juge lit les deux détails
+    const deuxMails = /^outlook:/.test(String(g.source_id || '')) && /^outlook:/.test(String(t.source_id || '')) && g.source_id !== t.source_id;
+    const meme = !deuxMails && p.score >= SEUIL_MEME && marquesEgales(g.titre, t.titre);
     let verdict = meme ? 'meme' : 'doute', raison = meme ? 'ressemblance de 90 % ou plus' : '';
     if (!meme && !deja) { // « a-poser » : le juge a déjà hésité, la question attend seulement sa place
       if (bilan.jugees >= max) { bilan.reportees++; continue; }

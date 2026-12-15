@@ -9,6 +9,7 @@ import { maJournee } from './regles.js';
 import { ajouterJours } from './dates.js';
 import { creeParMonQG } from './raisons.js';
 import { cleDossier } from './dossiersVue.js';
+import { carteClaire } from './carteClaire.js'; // C153
 
 import { INTROUVABLE, heureDe, changerDossier } from './ligneInfos.js';
 export { INTROUVABLE, heureDe, changerDossier }; // écrits une seule fois (liste « À faire » et fiche)
@@ -66,12 +67,13 @@ export async function vueFiche(c, d, id, auj, { projets = null, nOubliePas = tru
     place = ids.indexOf(t.id);
     if (place < 0) { place = null; ids = null; }
   }
+  const clair = carteClaire(t);
   const protegeeAuDessus = place === 0 && !!lignes[0] && lignes[0].id !== t.id;
   return {
     id: t.id,
     genre: 'tache',
-    titre: t.titre,
-    detail: t.detail || '',
+    titre: clair.titre,
+    detail: clair.faire ? [...clair.infos, 'À faire : ' + clair.faire].join('\n') : (t.detail || ''),
     date: t.date || null,
     statut: t.statut,
     en_retard: !!(t.statut === 'ouverte' && t.date && t.date < auj),

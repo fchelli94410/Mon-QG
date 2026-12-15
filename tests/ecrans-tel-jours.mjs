@@ -423,11 +423,19 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
   await pg.waitForSelector('.a4.jt:not(.vue-gardee) .jt-carte', { timeout: 8000 }).catch(() => {});
   verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0 && await pg.locator('.a4.jt .jt-carte').count() > 0, 'C127 : la lecture du serveur remplace la vue gardée');
   lent = 0;
-  // vue gardée d'hier : jamais montrée comme aujourd'hui (squelette puis lecture)
+  // vue gardée d'un jour incohérent : jamais montrée (C152 : celle d'hier est remise au jour, tests/jours-gardes.test.js)
   await pg.evaluate(() => { const v = JSON.parse(localStorage.getItem('qg_tel_huit')); v.d.aujourdhui = '2000-01-01'; localStorage.setItem('qg_tel_huit', JSON.stringify(v)); });
   lent = 1500; await pg.reload(); await pg.waitForTimeout(400);
-  verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0, 'C127 : une vue gardée d’un autre jour n’est pas montrée');
+  verifier(await pg.locator('.a4.jt.vue-gardee').count() === 0, 'C127 : une vue gardée trop ancienne n’est pas montrée');
   await pg.waitForSelector('.a4.jt:not(.charge) .jt-carte', { timeout: 8000 }); lent = 0;
+  // C152 (relecture N1) : « Reçu » coché puis appli quittée avant la fin d'« Annuler » : au retour la page se remet à jour
+  const rc = pg.locator('.jt-carte[data-genre="relance"]:not(.faite) [data-cocher], .jt-carte[data-genre="echeance"]:not(.faite) [data-cocher]').first();
+  if (await rc.count()) {
+    await rc.evaluate((x) => x.click()); await pg.waitForTimeout(200);
+    const cacher = (h) => pg.evaluate((h) => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    await cacher(true); await pg.waitForTimeout(300); await cacher(false); await pg.waitForTimeout(2500);
+    verifier(await pg.locator('.jt-carte[data-envoi]').count() === 0, 'C152 : reçu puis appli quittée : la page est bien relue au retour');
+  } else verifier(false, 'C152 : aucune relance ou échéance à cocher dans le jeu');
   verifier(!err.length, 'C127 : aucune erreur JavaScript ' + err.join(' | '));
   await cx.close();
 }

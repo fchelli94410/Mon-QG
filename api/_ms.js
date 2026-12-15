@@ -126,7 +126,12 @@ export async function getMsEvents(accessToken, startDate, endDate) {
   const events = [];
   try {
     for (let page = 0; url && page < 10; page++) {
-      const r = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' } });
+      const lire = () => fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' } });
+      let r = await lire();
+      for (let k = 0; k < 2 && (r.status === 429 || r.status === 503); k++) { // C152 : Outlook demande d'attendre (trop de lectures en même temps)
+        await new Promise((ok) => setTimeout(ok, Math.min(3, Number(r.headers.get('retry-after')) || 1) * 1000));
+        r = await lire();
+      }
       if (r.status === 401) return { expired: true };
       if (!r.ok) return { error: `Outlook ne répond pas (${r.status})` };
       const data = await r.json();
