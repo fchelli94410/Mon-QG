@@ -92,6 +92,7 @@ function lireUnCRG(t, fichier) {
   const retenuesDetail = [];
   if (iDep >= 0 && iTot > iDep) {
     for (const l of lignes.slice(iDep + 1, iTot)) {
+      if (/^(Solde interm[ée]diaire|Report\b)/i.test(l)) continue; // D253 : reports entre folios, pas des dépenses
       const c = montantLigne(l);
       if (c !== null) retenuesDetail.push({ libelle: l.replace(new RegExp(`${MT_POINT}\\s*$`), '').trim(), centimes: c });
     }
@@ -164,7 +165,10 @@ export function lireCompteRenduGerance(texte, fichier = '') {
   /** @type {string[]} */
   const groupes = [];
   for (const d of docs) {
-    if (!groupes.length || /COMPTE-RENDU DE GERANCE/i.test(d)) groupes.push(d);
+    // D253 : un CRG de plusieurs folios répète l'en-tête à chaque page ; la page « Folio 2+ » qui commence par « Report D € C € »
+    // continue le CRG d'avant (sinon chaque folio était lu comme un CRG à part, sans total ou sans loyers).
+    const suiteFolio = groupes.length && /^Report\b.*€/im.test(d) && /\bFolio\s*([2-9]|\d{2,})\b/.test(d);
+    if (!groupes.length || (/COMPTE-RENDU DE GERANCE/i.test(d) && !suiteFolio)) groupes.push(d);
     else groupes[groupes.length - 1] += '\n' + d;
   }
   for (const d of groupes) {
