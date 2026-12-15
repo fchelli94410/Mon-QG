@@ -149,3 +149,39 @@ test('COL4 : posées chaque nuit dans la liste des questions (garde papiers), r�
   const coeur = readFileSync(new URL('../api/_coeur/index.js', import.meta.url), 'utf8');
   assert.match(coeur, /case 'boite_quoi': return \(await import\('\.\.\/_boite_question\.js'\)\)\.repondreBoite\(action, choix, \{ etatLire: .*poser: poserQuestion \}\)/);
 });
+
+test('D211 : paquet sûr (fiche lue) = rangé seul comme un expert-comptable, sans question à Franck ; contenu non lu = question', async () => {
+  const qs = B.questionsBoite(banque(2), SURES, 2026, MAINTENANT);
+  assert.ok(qs.every((q) => q.action.auto === true), 'case proposée par le contenu lu');
+  const reponses = [];
+  let n = 0;
+  const r = await B.poserQuestionsBoite([banque(2)], 2026, { poser: async () => ({ nouvelle: true, question: { id: 'q' + (++n), statut: 'ouverte' } }), repondre: async (id, ch) => { reponses.push([id, ch]); }, fiches: async () => ({ fiches: SURES, erreur: null }), maintenant: MAINTENANT });
+  assert.deepEqual(reponses, [['q1', 'Oui']]); assert.equal(r.ranges_seuls, 1); assert.equal(r.posees, 0);
+  // sans fournisseur lu (fiche peu sûre) : la question reste pour Franck
+  const PEU = new Map([['Q0', { id: 'Q0', fournisseur: null, confiance: 0.3 }]]);
+  const q2 = B.questionsBoite(banque(1), PEU, 2026, MAINTENANT);
+  assert.equal(q2.length, 1); assert.ok(!q2[0].action.auto);
+  // fiche sûre sans case lue, ni proposition : papier de la société gardé (« suivre »)
+  const SANS = new Map([['Q0', { id: 'Q0', fournisseur: 'Banque X', type_doc: null, confiance: 0.9 }]]);
+  const etatSans = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [{ id: 'Q0', nom: 'attestation.pdf', modifie: '2026-10-01T10:00:00Z' }] }] };
+  const q3 = B.questionsBoite(etatSans, SANS, 2026, MAINTENANT);
+  assert.ok(q3[0].action.auto); assert.equal(q3[0].action.doc, null);
+});
+
+test('D211 : les rangés seuls ne prennent pas les 5 places de questions de la société', () => {
+  const sures = Array.from({ length: 6 }, (_, i) => ({ id: 'S' + i, nom: `s${i}.pdf`, modifie: `2026-10-0${i + 1}T10:00:00Z` }));
+  const F = new Map(sures.map((f, i) => [f.id, { id: f.id, fournisseur: 'Four' + i, type_doc: null, confiance: 0.9 }]));
+  const peu = Array.from({ length: 5 }, (_, i) => ({ id: 'P' + i, nom: `p${i}.pdf`, modifie: `2026-09-0${i + 1}T10:00:00Z` }));
+  const e = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [...peu, ...sures] }] };
+  const qs = B.questionsBoite(e, F, 2026, MAINTENANT);
+  assert.equal(qs.filter((q) => !q.action.auto).length, 5); assert.equal(qs.filter((q) => q.action.auto).length, 6);
+});
+
+test('D211 (relecture) : fichier déjà refusé par Franck = jamais rangé seul ; « suivre » sans case lue n\'apprend pas de règle', () => {
+  const SANS = new Map([['Q0', { id: 'Q0', fournisseur: 'Banque X', type_doc: null, confiance: 0.9 }]]);
+  const e = { societe: 'fci', nom: 'FCI', groupes: [{ id: 'banque', nom: 'Banque', docs: [], aClasser: [{ id: 'Q0', nom: 'attestation.pdf', modifie: '2026-10-01T10:00:00Z' }] }] };
+  const q = B.questionsBoite(e, SANS, 2026, MAINTENANT, { refus: new Map([['Q0', ['banque|releve']]]) });
+  assert.ok(!q[0].action.auto);
+  const q2 = B.questionsBoite(e, SANS, 2026, MAINTENANT);
+  assert.ok(q2[0].action.auto); assert.equal(q2[0].action.regle, false);
+});

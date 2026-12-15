@@ -519,7 +519,7 @@ async function questionsBoiteNuit(etats, an, avant = () => {}, fichesLues = null
   // 07/12 (3e relecture) : chaque question posée ou complétée et chaque alerte contrôlent l'heure de fin juste avant
   const alerter = gardee(avant, 'alerte de la boîte', async (x) => (await import('./_porte.js')).alerteVerrou(x));
   const fiches = fichesLues ? async () => ({ fiches: fichesLues, erreur: null }) : undefined; // déjà lues avec l'état : pas relues
-  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), repondre: k ? gardee(avant, 'rangement seul de la boîte', (id, ch) => k.repondre(id, ch)) : null, ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées
