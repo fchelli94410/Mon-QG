@@ -182,7 +182,9 @@ async function premierVisibleDe(l) {
   for (let i = 0, n = Math.min(await l.count().catch(() => 0), 10); i < n; i++) { const e = l.nth(i); if (await e.isVisible().catch(() => false)) return e; }
   return null;
 }
-const boutonNomme = async (page, nom) => nom ? (await premierVisibleDe(page.getByRole('button', { name: nom, exact: true }))) || (await premierVisibleDe(page.getByRole('link', { name: nom, exact: true }))) : null;
+// D198 : le « Se connecter » du Crédit Agricole est un <mds-button> dont le nom lu est une phrase d'aide : on le cherche aussi par son texte exact
+const texteExact = (nom) => new RegExp(`^\\s*${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+const boutonNomme = async (page, nom) => nom ? (await premierVisibleDe(page.getByRole('button', { name: nom, exact: true }))) || (await premierVisibleDe(page.getByRole('link', { name: nom, exact: true }))) || (await premierVisibleDe(page.locator('button, mds-button, [role=button]').filter({ hasText: texteExact(nom) }))) : null;
 async function connecterClavier(page, s, fin, acces) {
   const cv = s.clavierVirtuel;
   let mode = 'identifiant et code du coffre, pavé de chiffres du site';

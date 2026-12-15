@@ -144,7 +144,7 @@ export function blocage(texte = '') {
   return null;
 }
 // Captcha visible sur la page (case à cocher ou défi), pas le badge invisible de reCAPTCHA.
-export const CAPTCHA_VISIBLE = visible(['iframe[src*="recaptcha"][src*="anchor"]:not([src*="size=invisible"])', 'iframe[src*="recaptcha"][src*="bframe"]', 'iframe[src*="hcaptcha"]', 'iframe[src*="challenges.cloudflare.com"]', 'input[name*=captcha i]', 'img[src*=captcha i]', 'input[placeholder*="texte de l\'image" i]', 'img[alt*=captcha i]']); // 14/12 : captcha image de RED (« Saisir le texte de l'image »)
+export const CAPTCHA_VISIBLE = visible(['iframe[src*="recaptcha"][src*="anchor"]:not([src*="size=invisible"])', 'iframe[src*="recaptcha"][src*="bframe"]', 'iframe[src*="hcaptcha"]', 'iframe[src*="challenges.cloudflare.com"]', 'input[name*=captcha i]', 'img[src*=captcha i]', 'input[placeholder*="texte de l\'image" i]', 'img[alt*=captcha i]', 'iframe[src*="captcha-delivery.com"]']); // 15/12 : anti-robot DataDome (AXA) // 14/12 : captcha image de RED (« Saisir le texte de l'image »)
 // Champ d'un code d'appli d'authentification (jamais un code postal).
 export const CHAMP_CODE = visible(['input[autocomplete=one-time-code]', 'input[name*=otp i]', 'input[name*=totp i]', 'input[id*=otp i]', 'input[name*=code i]', 'input[id*=code i]'].map((x) => `${x}:not([name*=postal i]):not([id*=postal i]):not([name*=zip i]):not([id*=zip i]):not([autocomplete*=postal i])`));
 // Code demandé par SMS ou téléphone : jamais de code TOTP tapé, c'est Franck.
