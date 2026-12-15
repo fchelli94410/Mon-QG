@@ -616,6 +616,7 @@
     }
 
     if (!(L.close)) h += factureSansPaiement(d, ui); // D168 (point 10)
+    if (!L.close && racine.ComptaVues.registreCarte) h += racine.ComptaVues.registreCarte(ent, d, ui, anneeDe(d)); // D320 (point 45) : recette oubliée, ligne corrigée
     h += plusDeDetails(ent, d, ui, L);
     return h;
   };

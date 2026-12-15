@@ -305,3 +305,11 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
    (WCAG 2.2, critère 2.5.8, niveau AA) ; mesuré à 18 px en production le 14/12 */
 .cf-pli>summary,.bc-plus>summary,.pap-plus>summary,.ag2-aide>summary,.cf-av>summary,.cf-afaire>summary{padding-top:3px;padding-bottom:3px;min-height:24px;box-sizing:border-box}
 .cf-det>summary{display:inline-block;min-height:24px;line-height:24px}
+/* D320 (point 45) : registre de la location meublée, onglet Papiers */
+.reg-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.reg-c{display:flex;flex-direction:column;gap:3px}
+.reg-c input,.reg-c select{font:inherit;padding:9px 10px;border:1px solid #D6D9E0;border-radius:10px;background:#fff;min-height:40px}
+.reg-aide{color:#6B7280;font-size:12px}
+.reg-ok{margin-top:12px;font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:12px;background:#1A1C21;color:#fff;cursor:pointer;min-height:44px}
+.reg-err{margin-top:8px}
+.reg-f[hidden],.reg-zone[hidden]{display:none}
