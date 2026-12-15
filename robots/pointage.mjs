@@ -198,7 +198,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   echeanciers = { ...(echeanciers || {}) }; // relecture du 07/12 : null = aucun échéancier lu
   montantsLus = montantsLus || {};
   ticketsLus = ticketsLus || {};
-  const ticketPris = new Set(), cumulTickets = new Map(); // D174 : un ticket = un paiement ; somme rattachée ≤ total du PDF
+  const ticketPris = new Set(), cumulTickets = new Map(), parTicketJ = new Set(); // D174 : un ticket = un paiement ; somme rattachée ≤ total du PDF ; PDF pris par ticket (pris pour toute autre règle)
   // D101 (R1) : montant d'un papier : celui de son nom, sinon celui lu dans sa fiche
   const montantDe = (j) => { const m = montantNom(j); return m != null ? m : (Number.isFinite(montantsLus[j]) ? montantsLus[j] : null); };
   // D101 (R6) : échéancier dont le NOM dit la mensualité (« Échéancier électricité <X> € par mois ») et dont le texte n'a pas été lu :
@@ -428,12 +428,14 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
         if (!Array.isArray(lus) || !lus.includes(c) || !dj || !fin || t == null || !groupe[1].test(j) || !LOT_DE_TICKETS.test(String(j).split('/').pop() || '')) return false;
         if (/\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) || ACHATS_EN_LIGNE.test(lib) || !bienDe(o).test(j) || !villeOk(lib, norm(j))) return false;
         if (!nEns || !new RegExp(`\\b${nEns}`).test(norm(j))) return false; // même enseigne dans le libellé et dans le papier
+        // relecture D174 (G1) : PDF déjà pris par une autre règle (couple au montant, somme de papiers, référence) : jamais repris par ticket
+        if ((pris.has(j) && !parTicketJ.has(j)) || reserveAutre(j, cle)) return false;
         if (ticketPris.has(`${j}|${c}`) || (cumulTickets.get(j) || 0) + c > Math.round(t * 100)) return false;
         return jour(o.date) >= jour(dj) - 1 && jour(o.date) <= jour(fin) + 6;
       });
       if (parTicket.length === 1) {
         const j = parTicket[0];
-        ticketPris.add(`${j}|${c}`); cumulTickets.set(j, (cumulTickets.get(j) || 0) + c);
+        ticketPris.add(`${j}|${c}`); cumulTickets.set(j, (cumulTickets.get(j) || 0) + c); pris.add(j); parTicketJ.add(j); // relecture D174 (G1) : plus de somme exacte ni de ticket groupé entier sur ce PDF
         resultat.push({ ...o, cle, statut: 'justifié', justif: j, parTicket: true, raison: `ticket de ${euros(o.montant)} € lu dans le PDF des tickets groupés` });
         continue;
       }

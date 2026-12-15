@@ -8,9 +8,9 @@ import { montantsDesTickets, finDesTickets } from '../robots/pointage_regles.mjs
 const d = (compte, date, montant, libelle) => ({ compte, date, montant, sens: 'debit', libelle });
 const P = 'LMNP26/Courbevoie/2026-05-10 au 12 - Bricorama - 3 tickets peinture - 41,50 € - Courbevoie.pdf';
 // texte lu (OCR) : chaque ticket écrit son total au moins 2 fois (ligne « B », « MONTANT DU CB »), parfois avec des espaces
-const OCR = 'bricorama ART# 1 ROULEAU 6,15 EUR B 6 , 15 EUR 6,15 EUR 0,00 EUR '
-  + 'bricorama ART# 2 PEINTURE 19,90 EUR 3,05 EUR B 22,95 EUR 22,95 EUR '
-  + 'bricorama ART# 3 SCOTCH 12, 40 EUR 12,40 EUR';
+const OCR = 'bricorama ART# 1 ROULEAU MONTANT DU CB SANS CONTACT 6,15 EUR B 6 , 15 EUR 0,00 EUR '
+  + 'bricorama ART# 2 PEINTURE 19,90 EUR 3,05 EUR TOTAL 22,95 EUR CARTE 22,95 EUR '
+  + 'bricorama ART# 3 SCOTCH A RENDRE ESPECES 12, 40 EUR 12,40 EUR';
 
 test('D174 : montantsDesTickets garde les montants écrits au moins 2 fois (totaux), pas un prix d’article seul', () => {
   const r = montantsDesTickets([{ id: 'a', chemin: P }], new Map([['a', OCR]]));
@@ -71,4 +71,35 @@ test('D174 : la somme des paiements rattachés ne dépasse jamais le total du PD
 test('D174 : une décision de la personne passe avant le ticket', () => {
   const r = pointer([d('N26', '2026-05-11', 6.15, 'BRICORAMA COURBE')], [P], { 'N26|2026-05-11|6,15': 'perso' }, { ticketsLus: { [P]: [615] } })[0];
   assert.equal(r.statut, 'décidé');
+});
+
+test('relecture D174 (M2) : prix d’article écrit 2 fois sans mot de paiement (« 1 x 6,15 6,15 ») = pas un total', () => {
+  const r = montantsDesTickets([{ id: 'a', chemin: P }], new Map([['a', 'bricorama ART# 9 VIS 1 x 6,15 6,15 ARTICLES 2 ... ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ TOTAL 8,00 EUR CB 8,00']]));
+  assert.deepEqual(r[P], [800]);
+});
+test('relecture D174 (m6) : « 1 234,56 » n’est pas lu 234,56', () => {
+  const r = montantsDesTickets([{ id: 'a', chemin: P }], new Map([['a', 'TOTAL 1 234,56 EUR CB 1 234,56']]));
+  assert.equal(r[P], undefined);
+});
+test('relecture D174 (m5) : « 2026-12-28 au 03 » finit le 3 janvier suivant', () => {
+  assert.equal(finDesTickets('X/2026-12-28 au 03 - Bricorama - 2 tickets - 10,00 €.pdf'), '2027-01-03');
+});
+test('relecture D174 (G1) : PDF pris par ticket = plus de somme exacte de paiements sur ce même PDF', () => {
+  const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 2 tickets - 10,00 € - Courbevoie.pdf';
+  const ops = [d('N26', '2026-05-10', 6.15, 'BRICORAMA COURBE'), d('N26', '2026-05-11', 4.00, 'BRICORAMA COURBE'), d('N26', '2026-05-12', 6.00, 'BRICORAMA COURBE')];
+  const r = pointer(ops, [Q], {}, { ticketsLus: { [Q]: [615] } });
+  assert.deepEqual(r.map((x) => x.statut === 'justifié'), [true, false, false]);
+});
+test('relecture D174 (G1) : PDF déjà rapproché d’un paiement de son montant total = jamais repris par ticket', () => {
+  const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 2 tickets - 10,00 € - Courbevoie.pdf';
+  const ops = [d('N26', '2026-05-10', 10.00, 'BRICORAMA COURBE'), d('N26', '2026-05-11', 6.15, 'BRICORAMA COURBE')];
+  const r = pointer(ops, [Q], {}, { ticketsLus: { [Q]: [615] } });
+  assert.equal(r.filter((x) => x.statut === 'justifié').length, 1);
+});
+test('relecture D174 (G1) : PDF pris dans une somme de papiers = jamais repris par ticket', () => {
+  const Q = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - 2 tickets - 10,00 € - Courbevoie.pdf';
+  const R = 'LMNP26/Courbevoie/2026-05-10 - Bricorama - ticket - 3,85 € - Courbevoie.pdf';
+  const ops = [d('N26', '2026-05-10', 13.85, 'BRICORAMA COURBE'), d('N26', '2026-05-11', 6.15, 'BRICORAMA COURBE')];
+  const r = pointer(ops, [Q, R], {}, { ticketsLus: { [Q]: [615] } });
+  assert.deepEqual(r.map((x) => x.statut === 'justifié'), [true, false]);
 });

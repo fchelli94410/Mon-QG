@@ -311,7 +311,7 @@ export async function sourcesPointage(at, an, { debut = Date.now() } = {}) {
   const sansMontant = fichiers.filter((f) => !/\d[,.]\d{2}\s*(€|EUR)/i.test(f.nom));
   const { fiches: fichesLues, erreur: montantsErreur } = await fichesPour(sansMontant.map((f) => f.id));
   const montantsLus = (await import('../robots/pointage_regles.mjs')).montantsDesFiches(sansMontant.map((f) => ({ id: f.id, chemin: chemin(f), modifie: f.modifie })), fichesLues);
-  const lots = fichiers.filter((f) => /\btickets?\b|\blot\b/i.test(f.nom)), { textes, erreur: ticketsErreur } = await (await import('./_scans.js')).textesLus(lots.map((f) => f.id)); // D174 : chaque ticket des PDF de tickets groupés
+  const lots = fichiers.filter((f) => /\btickets?\b|\blot\b/i.test(f.nom) && Math.abs(annee(f) - an) <= 1), { textes, erreur: ticketsErreur } = await (await import('./_scans.js')).textesLus(lots.map((f) => f.id), { delai: Math.max(1000, Math.min(10000, E.budgetLecture(debut))) }); // D174 : chaque ticket des PDF de tickets groupés
   const ticketsLus = (await import('../robots/pointage_regles.mjs')).montantsDesTickets(lots.map((f) => ({ id: f.id, chemin: chemin(f) })), textes);
   return { an, releves, justifs, decisions, justifsSocietes, paypal, echeanciers, papiersPret, papiersPretNonLus, montantsLus, ticketsLus, ...(montantsErreur ? { montantsErreur } : {}), ...(ticketsErreur ? { ticketsErreur } : {}) };
 }
