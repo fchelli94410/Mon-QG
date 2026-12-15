@@ -50,11 +50,11 @@ test('boutons : « payées autrement » les recompte, « pas payées » les lais
   const k = P.cleLigne(c);
   const paye = cf([c], [], [{ empreinte: empreintePoint('A', `paye_autrement ${k}`, '2031'), statut: 'regle' }]);
   assert.equal(paye.biens[0].depenses, 30000);
-  assert.equal(paye.doutes.length, 0);
+  assert.equal(paye.doutes.filter((d) => !/loyer/.test(d.texte)).length, 0);
   const non = cf([c], [], [{ empreinte: empreintePoint('A', `pas_paye ${k}`, '2031'), statut: 'regle' }]);
   assert.equal(non.biens[0].depenses, 0);
   assert.equal(non.biens[0].horsTresorerie[0].nonPaye, true);
-  assert.equal(non.doutes.length, 0, 'réglé : plus de question');
+  assert.equal(non.doutes.filter((d) => !/loyer/.test(d.texte)).length, 0, 'réglé : plus de question');
 });
 
 test('BLOQUANT : extourne jamais en trésorerie, même avec un crédit du même montant ; relevés non lus = rien retiré ; année close non touchée', () => {
@@ -109,8 +109,8 @@ test('BLOQUANT D224 : chaque trésorerie dit sur quoi elle est arrêtée (dépen
   const r = cf([C('2031-04-01', 2000, 'Boutique', 'a'), C('2031-10-30', 30000, 'Conciergerie du coin', 'ménage'), C('2031-09', 36156, 'Gérant X', 'honoraires', 'Relevés gérant')],
     [D('2031-04-03', 20, 'CB BOUTIQUE')]);
   const p = r.biens[0].preuve;
-  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, sansPiece: 0, piecesNommees: 1, aProuverPiece: 0, blocs: 0, enBloc: 0, loyersRapproches: false, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
+  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, sansPiece: 0, piecesNommees: 1, aProuverPiece: 0, blocs: 0, enBloc: 0, loyersRapproches: false, loyersRelies: 0, loyersARapprocher: 1, montantARapprocher: 1000000, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
   assert.equal(r.total.preuve.depensesProuvees, 2);
   assert.equal(r.total.preuve.aProuver, 30000);
-  assert.equal(r.total.preuve.loyersRapproches, false, 'jamais dit rapproché tant que ce n’est pas codé');
+  assert.equal(r.total.preuve.loyersRapproches, false, 'loyer sans crédit lu : pas rapproché (D247)');
 });
