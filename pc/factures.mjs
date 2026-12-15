@@ -297,7 +297,7 @@ async function codeParSmsPc(page, s, fin, depuis) {
   if (!champ) return { resultat: 'code', mode: 'code SMS demandé, champ du code introuvable' };
   const attente = Math.max(0, Math.min(120000, fin - Date.now()));
   const codeSms = await attendreCodeSms(new RegExp(s.sms, 'i'), { depuis, attente });
-  if (!codeSms) return { resultat: 'code', mode: 'code SMS pas reçu sur le PC en 2 min (téléphone relié par Lien avec Windows ?)' };
+  if (!codeSms) return (await visiblePremier(page, CHAMP_CODE).then((c) => c && c.isVisible()).catch(() => true)) ? { resultat: 'code', mode: 'code SMS pas reçu sur le PC en 2 min (téléphone relié par Lien avec Windows ?)' } : { resultat: null, mode: 'code SMS tapé par Franck dans le Chrome du robot' }; // D203
   if (horsDomaine(page, s)) return HORS_DOMAINE;
   await champ.fill(codeSms);
   if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'code SMS lu, bouton de validation introuvable ou interdit' };
