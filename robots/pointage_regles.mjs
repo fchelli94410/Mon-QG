@@ -30,7 +30,7 @@ export function montantsDesFiches(fichiers, fiches) {
 // (OCR gardé par la mémoire, qg_memoire › meta.ocr_texte) donne le total de CHAQUE ticket. Un total de ticket est écrit au moins 2 fois
 // (ligne du total, « MONTANT DU CB », « CARTE BANCAIRE ») ; un prix d'article écrit une seule fois n'est jamais pris. Règle pure.
 export const LOT_DE_TICKETS = /\btickets?\b|\blot\b/i;
-const MOT_PAIEMENT = /total|montant|\bcb\b|carte|payer|esp\S?ce|\bttc\b|rendre|contact/i; // 2e relecture D174 : OCR « ESP[CES », « ESPECE3 », « A RENDRE », « SANS CONTACT »
+const MOT_PAIEMENT = /total|montant|\bcb\b|carte|payer|esp[eè[]?ce|\bttc\b|contact/i; // 2e relecture D174 : OCR « ESP[CES », « ESPECE3 », « SANS CONTACT » ; jamais « A RENDRE » seul (monnaie rendue)
 /**
  * @param {{ id: string, chemin: string }[]} fichiers papiers LMNP
  * @param {Map<string, string>} textes texte lu (OCR) par id OneDrive
