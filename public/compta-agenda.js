@@ -46,7 +46,7 @@
   const libQui = (QF, fp) => { const L = (QF && QF.libelles) || {}; return String((fp && L[fp]) || L.aVerifier || ''); };
   const reglePapier = (QF, collecte) => {
     const pc = (QF && QF.taches && QF.taches.papiers && QF.taches.papiers.parCollecte) || {}, c = String(collecte || '');
-    return (c && (pc[c] || (c.startsWith('robot:') ? pc.robot : null))) || null;
+    return (c && (pc[c] || (c.startsWith('robot:') || c.startsWith('pc:') ? pc.robot : null))) || null;
   };
   // Texte « qui le fait » d'une règle : libellé, geste ou raison, preuve (fichier de code) et préparation par l'appli.
   function quiTexte(ui, QF, r) {

@@ -911,7 +911,7 @@ export const AUTOMATISMES = [
   { id: 'sites', nom: 'Robots des sites', detail: CONFIG_LMNP.robots.ecran.filter((x) => x.id !== 'ohm').map((x) => x.nom).join(', '), workflow: 'robots-sites.yml', rythme: 'Aux dates de l’agenda de collecte (Cleerz du 8 au 10) et le 8 de chaque mois (Airbnb, Abritel, ETC)', testable: true },
   { id: 'pointage', nom: 'Pointage bancaire', detail: 'Vérifie que chaque paiement a son justificatif', workflow: 'lmnp-pointage.yml', rythme: 'Le 10 de chaque mois', testable: true }
 ];
-const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+)$/;
+const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+|pc:[a-z0-9-]+)$/; // pc:<site> : robot du PC (D188)
 async function ecrireJson(at, chemin, obj) {
   const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj, null, 1) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
