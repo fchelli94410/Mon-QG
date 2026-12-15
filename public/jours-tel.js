@@ -479,7 +479,9 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden && finGeste) finGeste('cacher'); });
   window.addEventListener('pagehide', () => { if (finGeste) finGeste('cacher'); });
 }
-/** C131 : le doigt est-il sur la zone « Archiver » (seulement pour une tâche tenue) ? */
+/** ECR25, C156 (utilisateur, 15/12 : « oui je veux ») : une tâche et une relance s'archivent ; une échéance se règle (GAR2). */
+export const archivable = (genre) => genre === 'tache' || genre === 'relance';
+/** C131 : le doigt est-il sur la zone « Archiver » (seulement pour une carte qui s'archive) ? */
 function surPoubelle(x, y) {
   const z = document.querySelector('.a4.jt.glisse-tache .jt-poubelle'); if (!z) return false;
   const r = z.getBoundingClientRect(); return r.width > 0 && x >= r.left && x <= r.right && y >= r.top - 12 && y <= r.bottom;
@@ -591,7 +593,7 @@ function brancherGlisser(racine) {
     f.classList.add('jt-fantome'); f.removeAttribute('data-id'); f.setAttribute('aria-hidden', 'true');
     f.style.width = `${r.width}px`; f.style.left = `${r.left}px`; f.style.top = `${r.top}px`;
     document.body.appendChild(f); g.fantome = f;
-    g.li.classList.add('trou'); racine.classList.add('glisse'); racine.classList.toggle('glisse-tache', g.li.dataset.genre === 'tache');
+    g.li.classList.add('trou'); racine.classList.add('glisse'); racine.classList.toggle('glisse-tache', archivable(g.li.dataset.genre)); // C156 : une relance aussi
     if (navigator.vibrate) navigator.vibrate(10);
     g.raf = requestAnimationFrame(defiler);
   };
