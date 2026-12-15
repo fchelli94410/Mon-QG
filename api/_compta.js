@@ -205,13 +205,14 @@ export function urlContenu(f) {
 const EN_COURS = new Map();
 export async function texteDe(at, f) {
   const chemin = (f.dossier ? f.dossier + '/' : '') + f.nom;
-  const cle = chemin + '|' + (f.modifie || '') + (f.colonnes ? '|colonnes' : '');
+  const cle = chemin + '|' + (f.modifie || '') + (f.colonnes ? '|colonnes' : '') + (f.ocr ? '|ocr' : '');
   if (CACHE.has(cle)) return CACHE.get(cle);
   if (EN_COURS.has(cle)) return EN_COURS.get(cle);
   const p = telecharger(at, f, cle).finally(() => EN_COURS.delete(cle));
   EN_COURS.set(cle, p);
   return p;
 }
+const OCR_FIN = { t: 0 }; // D197 : fin commune des lectures OCR de relevés lancées ensemble (fonction de 60 s)
 async function telecharger(at, f, cle) {
   // 06/12 (relecture) : 3 essais sur 429 et 5xx (OneDrive qui freine pendant les lectures en parallèle)
   const r = await fetchEssais(urlContenu(f), { headers: { Authorization: 'Bearer ' + at } });
@@ -222,8 +223,20 @@ async function telecharger(at, f, cle) {
   if (/\.pdf$/i.test(f.nom)) {
     const { textePDF } = await import('./_pj.js');
     const pages = await textePDF(buf);
-    if (!pages) throw new Error('PDF scanné sans texte : lis-le avec lire_piece_jointe (complet = true)');
-    t = pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n');
+    if (pages) t = pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n');
+    // D197 (15/12/2026) : relevé bancaire scanné (f.ocr) : lu par l'OCR gratuit de l'appli ; le texte porte « === OCR === »
+    // et lireReleveCA ne l'accepte que si soldes et totaux tombent juste au centime (api/_releves.js normaliserOCR)
+    else if (f.ocr) {
+      const { lireContenu } = await import('./_pj.js');
+      // relecture : échéance commune (20 s depuis la première lecture OCR de la vague), lecture coupée ou peu sûre refusée
+      // (jamais gardée en cache) ; le relevé reste alors « PDF scanné » avec la raison
+      if (!OCR_FIN.t || Date.now() > OCR_FIN.t) OCR_FIN.t = Date.now() + 20000;
+      const r = /** @type {any} */ (await lireContenu('application/pdf', buf, { complet: true, nom: f.nom, maxOctets: 40 * 1024 * 1024, fin: OCR_FIN.t }));
+      const lu = r && String(r.texte_complet || r.texte || '').trim();
+      if (!lu) throw new Error(`PDF scanné sans texte, OCR en échec${r && r.erreur ? ' : ' + r.erreur : ''}`);
+      if (r.coupe || r.a_verifier || !(Number(r.confiance) >= 70)) throw new Error(`PDF scanné : lecture OCR ${r.coupe ? 'coupée (temps)' : `peu sûre (confiance ${r.confiance})`}, relevé non pris`);
+      t = '=== OCR ===\n' + lu;
+    } else throw new Error('PDF scanné sans texte : lis-le avec lire_piece_jointe (complet = true)');
   } else if (/\.xlsx$/i.test(f.nom)) t = texteXlsx(buf, { colonnes: !!f.colonnes });
   else { t = buf.toString('utf8'); if (t.includes('�')) t = buf.toString('latin1'); }
   // 06/12 (lenteur de nuit) : 60 textes gardés (avant 20 : les relevés FCI et Chelsy de l'année, ~30 PDF, se chassaient l'un l'autre)

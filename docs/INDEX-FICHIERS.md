@@ -459,6 +459,8 @@
 | `tests/ind2-autre-personne.test.js` | IND2 (09/12, C88) : l’organisation copiée à part tourne pour une autre personne (profil inventé), réglages de l’organisation vides, année du jour + 5, fuseau America/New_York : identité, années des écrans, fériés sur deux années, brouillon sans police, réponse reçue, fermeture d’une attente, cœur, semaine ; rien de Franck ni de l’année réelle dans les résultats ; node_modules relié par une jonction sous Windows |
 | `tests/ind1-non-regression.test.js` | IND1 (09/12, C88, relecture) : avec les réglages réels, nature d’une pièce, destination « location » et sites des organismes identiques à l’ancien code (45 cas relevés sur le commit 67d0d3ff) ; ordre des organismes du réglage ; motif illisible écarté avec un avertissement sans sa valeur |
 | `tests/donnees/ind2-autre-personne.json` | Jeu de test INVENTÉ d’IND2 (C88) : profil, mails, attentes, tâches, rendez-vous et échéances d’une autre personne ; « AAAA » = année du test |
+| `tests/donnees/releves-chelsy-2025/` | Parties opérations des relevés Chelsy 01-06/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D194) |
+| `tests/donnees/releves-ocr-fci-2025/` | Textes OCR (bruit gardé) de 4 relevés FCI 2025 scannés pour tests/releves-ocr.test.js (D197) |
 | `tests/donnees/releves-perso-2026/` | Extraits ANONYMISÉS de relevés BRED, N26, LCL, Trade Republic 2026 (faux numéro de compte, IBAN à zéro, « M. TITULAIRE ») pour tests/releves-lecture-d66.test.js (D66) |
 | `tests/donnees/lmnp-registre-2025.json.enc` | D120 : CHIFFRÉ (AES-256-GCM, clé = secret GitHub QG_CLE_DONNEES_TEST) ; D92 : copie telle quelle du registre LMNP 2025 de Franck (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1 ; année close), lue par tests/d72-2025-bloquant.test.js |
 | `tests/donnees/lmnp-2025-fige.json.enc` | D120 : chiffres figés du test bloquant 2025 (centimes, écarts connus avec le cabinet), CHIFFRÉ comme le registre |
@@ -517,6 +519,8 @@
 | `tests/lmnp-pieces.test.js` | Pièces LMNP produites par l'appli (D66) : équilibre, relecture du FEC, totaux = moteur, comparaison compte par compte, liasse corrigée de référence |
 | `tests/compta-messages.test.js` | /compta (D66, C2) : mois regroupés (« février à novembre »), puces de 10 mots avec détail replié |
 | `tests/compta-messages-resultats.test.js` | /compta Résultats (D66, C1) : une ligne courte par mois, raison « incomplet » dite une fois, loyers pas encore saisis |
+| `tests/releves-ocr.test.js` | Relevé Crédit Agricole scanné lu par OCR (D197) : 4 relevés FCI 2025 justes au centime, un chiffre faux refusé |
+| `tests/releves-sens-virement.test.js` | Sens des « Virement … » fixé par les deux totaux du relevé (D194), dont les 6 relevés Chelsy 01-06/2025 |
 | `tests/releves-lecture-d66.test.js` | Lecture des relevés (D66, C4) : BRED et N26 sans dates prises pour des montants, période LCL, en-tête Trade Republic, sur extraits anonymisés |
 | `tests/releve-sg-detail-carte.test.js` | D93 : relevés Société Générale, ligne de détail d'un paiement carte en devise jamais lue comme un débit |
 | `tests/releve-bred-mois-suivant.test.js` | D94 : relevé BRED d'un mois attendu le mois d'après (décembre « à venir » en décembre) |
