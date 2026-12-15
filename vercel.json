@@ -122,6 +122,10 @@
       "destination": "/suivi.html"
     },
     {
+      "source": "/a-toi",
+      "destination": "/a-toi.html"
+    },
+    {
       "source": "/pieces",
       "destination": "/lmnp-pieces-recherche.html"
     },

@@ -145,3 +145,12 @@ test('D225/D228 : une demande signée par pc/a-toi-qg.mjs est acceptée par le s
   assert.deepEqual(validerDemande({ ...base, cause: 'mot_de_passe_refuse' }).length, 0);
   assert.ok(validerDemande({ ...base, cause: 'mot_de_passe_refuse', voies: [] }).some((e) => /sites_pc/.test(e)));
 });
+
+test('D225 lot 2 : écran /a-toi branché, sans HTML venu du serveur, alerte groupée appelée par le robot de la mémoire', async () => {
+  const fs = await import('node:fs');
+  const page = fs.readFileSync(new URL('../public/a-toi.html', import.meta.url), 'utf8');
+  assert.match(page, /op=a-toi/); assert.doesNotMatch(page, /innerHTML/);
+  const v = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.ok(JSON.stringify(v).includes('"source":"/a-toi","destination":"/a-toi.html"'));
+  assert.match(fs.readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /"action":"alertes".*op=a-toi/);
+});
