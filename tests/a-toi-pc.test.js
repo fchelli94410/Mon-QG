@@ -4,19 +4,21 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { causeDe, demandeDuRobot, envoyerDemande, messageDemande } from '../pc/a-toi-qg.mjs';
 import { nouvellePaire } from '../pc/cle-pc.mjs';
-import { validerDemande, texteDemande } from '../api/_a_toi.js';
+import { CAUSES, validerDemande, texteDemande } from '../api/_a_toi.js';
 
 const BANQUE = { id: 'banque', nom: 'Ma banque', telephone: true }, SITE = { id: 'site', nom: 'Mon site' }, depuis = '2026-12-15T10:00:00.000Z';
 
 test('D228 : seulement les gestes que l’utilisateur seul peut faire', () => {
-  assert.equal(causeDe('code', BANQUE), 'validation_telephone'); assert.equal(causeDe('code', SITE), 'sms'); assert.equal(causeDe('captcha', BANQUE), 'captcha');
-  for (const raison of ['refuse', 'page', 'absent', 'temps', '']) assert.equal(demandeDuRobot({ site: SITE, raison, depuis }), null, raison);
+  assert.equal(causeDe('code', BANQUE), 'validation_telephone'); assert.equal(causeDe('code', SITE), 'sms'); assert.equal(causeDe('captcha', BANQUE), 'captcha'); assert.equal(causeDe('refuse', BANQUE), 'mot_de_passe_refuse');
+  for (const raison of ['page', 'absent', 'temps', '']) assert.equal(demandeDuRobot({ site: SITE, raison, depuis }), null, raison);
 });
 test('D228 : demande acceptée par les règles de COL24, 3 lignes ; même blocage = même sujet', () => {
   for (const [site, raison] of [[BANQUE, 'code'], [SITE, 'code'], [SITE, 'captcha']]) for (const enDirect of [true, false]) {
     const d = demandeDuRobot({ site, raison, depuis, enDirect });
     assert.deepEqual(validerDemande(d), []); assert.ok(texteDemande(d).split('\n').length <= 3); assert.ok(d.quoi.includes(site.nom)); assert.equal(d.enDirect, enDirect);
   }
+  const mdp = demandeDuRobot({ site: SITE, raison: 'refuse', depuis });
+  assert.match(mdp.quoi, /mot de passe de Mon site/); assert.equal(validerDemande(mdp).length, CAUSES.includes('mot_de_passe_refuse') ? 0 : 1, 'seul défaut possible : cause pas encore dans la liste du serveur');
   const s = (o) => demandeDuRobot({ site: SITE, raison: 'captcha', depuis, ...o }).sujet;
   assert.equal(s({}), s({})); assert.notEqual(s({}), s({ enDirect: true })); assert.notEqual(s({}), s({ depuis: '2026-12-20T10:00:00.000Z' }));
 });

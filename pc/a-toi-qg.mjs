@@ -1,6 +1,7 @@
 // D228 (15/12/2026) : demandes du robot du PC vers l'écran « À toi de faire » (COL24, D225), signées avec la clé du PC
 // (coffre de Windows, pc/cle-pc.mjs). Le robot ne demande que ce que Franck seul peut faire : valider sur son téléphone,
-// donner un code SMS, faire un captcha. Un mot de passe refusé n'est pas une cause permise (api/_a_toi.js) : rien n'est envoyé.
+// donner un code SMS, faire un captcha, ranger de nouveau un mot de passe que le site refuse. Cause absente de la liste de
+// api/_a_toi.js : rien n'est envoyé.
 // Pas encore appelé par pc/factures.mjs : à brancher quand la route accepte le PC.
 import crypto from 'node:crypto';
 import { VERSION_PC, empreintePc } from '../api/_cle_pc.js';
@@ -8,6 +9,7 @@ import { validerDemande } from '../api/_a_toi.js';
 
 export const URL_A_TOI = 'https://mon-qg.vercel.app/api/home?op=a-toi';
 const QUOI = {
+  mot_de_passe_refuse: (nom) => `Range de nouveau le mot de passe de ${nom} : le site le refuse`,
   validation_telephone: (nom) => `Valide la connexion à ${nom} sur ton téléphone`,
   sms: (nom) => `Donne le code reçu par SMS pour ${nom}`,
   captcha: (nom) => `Fais le contrôle « je ne suis pas un robot » de ${nom} sur ton PC`,
@@ -16,6 +18,7 @@ const QUOI = {
 /** Cause permise d'après ce que le robot a vu ; null = rien à demander. @param {string} raison @param {{ telephone?: boolean }} [s] */
 export function causeDe(raison, s = {}) {
   if (raison === 'captcha') return 'captcha';
+  if (raison === 'refuse') return 'mot_de_passe_refuse';
   if (raison === 'code') return s.telephone ? 'validation_telephone' : 'sms';
   return null;
 }
@@ -30,8 +33,8 @@ export function demandeDuRobot({ site, raison, depuis, enDirect = false }) {
   if (!cause) return null;
   return { sujet: `site:${site.id}:${cause}:${String(depuis).slice(0, 10)}${enDirect ? ':direct' : ''}`, cause, quoi: QUOI[cause](site.nom),
     pourquoi: enDirect ? 'Le robot attend ton geste maintenant pour prendre tes documents' : 'Sans ce geste, le robot ne peut pas prendre tes documents sur ce site',
-    minutes: 1, lien: '/sites', enDirect, source: 'robot du PC',
-    voies: [{ voie: 'sites_pc', resultat: enDirect ? 'le robot a ouvert le site et attend' : 'le robot a ouvert le site et s’est arrêté là' }] };
+    minutes: cause === 'mot_de_passe_refuse' ? 2 : 1, lien: '/sites', enDirect, source: 'robot du PC',
+    voies: [{ voie: 'sites_pc', resultat: cause === 'mot_de_passe_refuse' ? 'le robot a essayé une fois le mot de passe du coffre : refusé' : enDirect ? 'le robot a ouvert le site et attend' : 'le robot a ouvert le site et s’est arrêté là' }] };
 }
 
 /** Texte signé : tous les champs de la demande (rien ne peut être changé après signature). Même texte à refaire côté serveur. */
