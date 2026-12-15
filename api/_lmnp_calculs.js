@@ -303,20 +303,38 @@ export function sourcePoidsDecides(dec) {
 // Bilan de fin d'exercice (onglet « Bilan N » du registre : Poste, Montant, Remarque) → montants en centimes.
 // Plusieurs lignes du même poste s'additionnent (une ligne par prêt : « Emprunt LCL Le Havre »…). Un poste absent vaut null
 // (« à compléter »), jamais 0 ; un montant illisible est une erreur.
-/** @param {any[]} lignes @returns {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, detailEmprunts: { poste: string, montant: number }[], erreurs: string[] }} */
+// D234 (15/12/2026, audit expert G2) : l'onglet sert d'INVENTAIRE (relevés au 31/12, tableaux de prêt, factures dues) quand
+// l'année n'a pas encore d'écritures complètes ; il porte aussi les apports et prélèvements de l'exploitant de l'année, qui font
+// le capital (case 120 = capital d'ouverture + apports − prélèvements), jamais un solde de calage.
+/** @typedef {'emprunts'|'disponibilites'|'fournisseurs'|'apports'|'prelevements'} PosteBilan */
+/** @param {any[]} lignes @returns {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, apports: number|null, prelevements: number|null, detailEmprunts: { poste: string, montant: number }[], inconnus: string[], erreurs: string[] }} */
 export function postesBilan(lignes) {
-  /** @type {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, detailEmprunts: { poste: string, montant: number }[], erreurs: string[] }} */
-  const out = { emprunts: null, disponibilites: null, fournisseurs: null, detailEmprunts: [], erreurs: [] };
-  /** @type {[('emprunts'|'disponibilites'|'fournisseurs'), RegExp][]} */
-  const regles = [['emprunts', /emprunt|pr[êe]t\b|capital restant/i], ['disponibilites', /disponibilit|banque|tr[ée]sorerie/i], ['fournisseurs', /fournisseur/i]];
+  /** @type {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, apports: number|null, prelevements: number|null, detailEmprunts: { poste: string, montant: number }[], inconnus: string[], erreurs: string[] }} */
+  const out = { emprunts: null, disponibilites: null, fournisseurs: null, apports: null, prelevements: null, detailEmprunts: [], inconnus: /** @type {string[]} */ ([]), erreurs: [] };
+  /** @type {[PosteBilan, RegExp][]} */
+  const regles = [['apports', /\bapports?\b/i], ['prelevements', /pr[ée]l[èe]vements?/i], ['emprunts', /emprunt|pr[êe]t\b|capital restant/i], ['disponibilites', /disponibilit|banque|tr[ée]sorerie/i], ['fournisseurs', /fournisseur/i]];
   (lignes || []).forEach((r, i) => {
     const poste = String(r.Poste || '');
     const k = (regles.find(([, re]) => re.test(poste)) || [])[0];
-    if (!k) return;
+    if (!k) { if (poste.trim()) out.inconnus.push(poste.trim()); return; } // D234 : dit, jamais ignoré en silence
     const m = montantObligatoire(r.Montant);
     if (m === null) { out.erreurs.push(`Bilan N ligne ${i + 2} : montant illisible ou vide pour « ${poste} »`); return; }
     out[k] = (out[k] || 0) + /** @type {number} */ (m);
     if (k === 'emprunts') out.detailEmprunts.push({ poste, montant: /** @type {number} */ (m) });
   });
   return out;
+}
+
+/**
+ * D234 (G2) : capital de l'exploitant à l'ouverture de l'année (centimes, au crédit = positif), lu dans les écritures de l'an
+ * dernier : soldes des comptes 10 (capital, compte de l'exploitant), 11 (report) et 12 (résultat) au 31/12 de N-1, plus le
+ * résultat de N-1 (classes 6 et 7), affecté au compte de l'exploitant à l'ouverture (bilan d'ouverture = bilan de clôture,
+ * C. com. art. L123-19). null sans écritures de N-1 lisibles.
+ * @param {any} fecPrec parseFEC du FEC de N-1 @returns {number|null}
+ */
+export function capitalOuverture(fecPrec) {
+  if (!fecPrec || !fecPrec.comptes || !Number.isInteger(fecPrec.resultatComptable)) return null;
+  let cap = 0;
+  for (const [num, c] of Object.entries(fecPrec.comptes)) if (/^1[012]/.test(num)) cap += /** @type {any} */ (c).credit - /** @type {any} */ (c).debit;
+  return cap + fecPrec.resultatComptable;
 }
