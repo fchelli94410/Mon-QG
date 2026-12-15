@@ -1,0 +1,128 @@
+// D248 (Franck 15/12/2026 12 h 21 : « tout chiffre … une preuve incontestable : pièce + mouvement bancaire ») : un loyer du
+// registre est prouvé par le relevé de versement de la plateforme ou le rapport de la conciergerie (pièce : loyer − retenues =
+// versement) ET par le crédit de ce versement lu sur le relevé bancaire, au centime. Année et noms fictifs (dépôt public).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+process.env.ONEDRIVE_ALTEDIS = '/nexistepas';
+const { normaliserReleves } = await import('../api/_compta_releves.js');
+const { rapprocherLoyers } = await import('../api/_compta_paiements.js');
+const { cashflowLMNP } = await import('../api/_compta_cashflow.js');
+
+const BIENS = [{ nom: 'Bien A', nomCourt: 'A', nuits: { plateformex: ['E1'], conc: ['Prop A1', 'Prop A2'] } }, { nom: 'B', nuits: { plateformex: ['E2'] } }];
+const REGLES = { plateformex: /x/, conc: /y/, versements: { plateformex: { type: 'etablissement' }, conc: { type: 'rapport' } } };
+const RE = /plateformex|conciergerie z/i;
+const res = (versements, lignes, erreurs = []) => ({ versements, lignes, erreurs });
+const credit = (date, euros, libelle, compte = 'COMMUN') => ({ date, montant: euros, sens: 'credit', libelle, compte });
+
+test('normaliser : établissement → bien, versement pris une fois sur deux exports, versement en erreur jamais pris', () => {
+  const v1 = { ref: 'R1', date: '2031-03-04', centimes: 90000 }, v2 = { ref: 'R2', date: '2031-04-04', centimes: 5000 };
+  const l1 = { cleBien: 'E1', mois: '2031-03', loyer: 100000, retenues: 10000, ref: 'R1' };
+  const n = normaliserReleves({ biens: BIENS, regles: REGLES, lus: { plateformex: [
+    { nom: 'export 2', res: res([v1, v2], [l1, { cleBien: 'E2', mois: '2031-04', loyer: 6000, retenues: 1000, ref: 'R2' }], ['versement R2 du 2031-04-04 : 50 € versés, 40 € lus']) },
+    { nom: 'export 1', res: res([v1], [l1]) }] } });
+  assert.equal(n.versements.length, 1);
+  assert.deepEqual(n.versements[0], { id: 'plateformex|R1', payeur: 'plateformex', du: '2031-03-03', au: '2031-03-11', centimes: 90000, fichier: 'export 2' });
+  assert.deepEqual(n.lignes.map((l) => [l.bien, l.mois, l.loyer]), [['A', '2031-03', 100000]], 'une seule ligne (pas de doublon), bien = nom court');
+  assert.equal(n.erreurs.length, 1);
+});
+
+test('normaliser : conciergerie = un versement par mois, Σ des montants dus de ses rapports, payé du 1er au 10 du mois suivant', () => {
+  const r = (propriete, encaisse, retenues, mois = '2031-12', erreurs = []) => ({ source: 'conciergerie z', fichier: `${propriete}.pdf`, propriete, mois, encaisse, retenues, du: encaisse - retenues, erreurs });
+  const n = normaliserReleves({ biens: BIENS, regles: REGLES, rapports: [r('Prop A1', 150000, 40000), r('Prop A2', 20000, 5000), r('Prop A1', 150000, 40000), r('Prop A2', 20000, 5000, '2031-10'), r('Prop A2', 20001, 5000, '2031-10'), r('Prop A1', 1000, 0, '2031-11', ['illisible'])] });
+  assert.deepEqual(n.versements.map((v) => [v.id, v.du, v.au, v.centimes]), [['conciergerie z|2031-12', '2032-01-01', '2032-01-10', 125000]]);
+  assert.equal(n.lignes.length, 3, 'rapport en double (même propriété, même mois) lu une fois ; rapport illisible : aucune ligne');
+  assert.ok(!n.versements.some((v) => v.id.endsWith('2031-11')), 'mois avec un rapport illisible : aucun versement');
+  assert.ok(!n.versements.some((v) => v.id.endsWith('2031-10')), 'deux rapports du même mois aux montants différents : aucun versement');
+});
+
+const RELEVES = {
+  versements: [{ id: 'plateformex|R1', payeur: 'plateformex', du: '2031-03-03', au: '2031-03-11', centimes: 90000 }],
+  lignes: [{ payeur: 'plateformex', bien: 'A', mois: '2031-03', loyer: 70000, retenues: 7000, versement: 'plateformex|R1' },
+    { payeur: 'plateformex', bien: 'A', mois: '2031-03', loyer: 30000, retenues: 3000, versement: 'plateformex|R1' }]
+};
+const SANS_RETENUE = { versements: [{ ...RELEVES.versements[0], centimes: 100000 }], lignes: RELEVES.lignes.map((l) => ({ ...l, retenues: 0 })) };
+const LOYER = (montant = 100000, bien = 'A') => ({ id: `${bien}|0`, bien, date: '2031-03', source: 'Plateformex', objet: 'séjours mars', montant });
+const RETENUE = (montant = 10000) => ({ id: 'A|r', bien: 'A', date: '2031-03', fournisseur: 'Plateformex', justificatif: 'commission', montant });
+
+test('BLOQUANT D248 : Σ loyers du relevé = registre au centime ET versement lu en banque (payeur nommé) → prouvé, retenues aussi', () => {
+  const out = rapprocherLoyers({ loyers: [LOYER()], retenues: [RETENUE()], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX BV')], retenu: RE, an: 2031, releves: RELEVES });
+  assert.equal(out.get('A|0').comment, 'releve');
+  assert.equal(out.get('A|0').credits.length, 1);
+  assert.ok(out.retenuesPrises.has('A|r'));
+});
+
+test('BLOQUANT D248 : un centime d’écart, versement absent de la banque, hors fenêtre ou payeur non nommé → rien prouvé', () => {
+  const cas = [
+    { loyers: [LOYER(100001)], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')] },
+    { loyers: [LOYER()], credits: [] },
+    { loyers: [LOYER()], credits: [credit('2031-03-20', 900, 'VIR PLATEFORMEX')] },
+    { loyers: [LOYER()], credits: [credit('2031-03-06', 900, 'VIR INCONNU')] },
+    { loyers: [LOYER()], credits: [credit('2031-03-06', 900.01, 'VIR PLATEFORMEX')] }
+  ];
+  for (const c of cas) {
+    const out = rapprocherLoyers({ ...c, retenues: [RETENUE()], retenu: RE, an: 2031, releves: RELEVES });
+    assert.notEqual((out.get('A|0') || {}).comment, 'releve', JSON.stringify(c));
+    if (!out.has('A|0')) assert.ok(!out.retenuesPrises.has('A|r'), 'retenue jamais prouvée sans loyer prouvé');
+  }
+});
+
+test('BLOQUANT D248 : retenues du registre ≠ retenues du relevé → registre hors trésorerie, retenues LUES sur le relevé déduites', () => {
+  const out = rapprocherLoyers({ loyers: [LOYER()], retenues: [RETENUE(9999)], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')], retenu: RE, an: 2031, releves: RELEVES });
+  assert.equal(out.get('A|0').comment, 'releve');
+  assert.equal(out.get('A|0').retenuesReleve, 10000);
+  assert.ok(!out.retenuesPrises.has('A|r'));
+  const ok = rapprocherLoyers({ loyers: [LOYER()], retenues: [RETENUE()], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')], retenu: RE, an: 2031, releves: RELEVES });
+  assert.equal(ok.get('A|0').retenuesReleve, 0, 'registre = relevé : la retenue du registre compte, pas en double');
+});
+
+test('BLOQUANT D248 : payeur nommé mais compte d’un autre bien → refusé ; deux versements pour un seul crédit → aucun prouvé', () => {
+  const biensDe = (/** @type {string} */ c) => (c === 'CPT-B' ? ['B'] : null);
+  const a = rapprocherLoyers({ loyers: [LOYER()], retenues: [RETENUE()], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX', 'CPT-B')], retenu: RE, an: 2031, releves: RELEVES, biensDe });
+  assert.notEqual((a.get('A|0') || {}).comment, 'releve');
+  const deux = { versements: [...RELEVES.versements, { id: 'plateformex|R9', payeur: 'plateformex', du: '2031-03-01', au: '2031-03-09', centimes: 90000 }],
+    lignes: [...RELEVES.lignes, { payeur: 'plateformex', bien: 'A', mois: '2031-02', loyer: 100000, retenues: 10000, versement: 'plateformex|R9' }] };
+  const b = rapprocherLoyers({ loyers: [LOYER()], retenues: [RETENUE()], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')], retenu: RE, an: 2031, releves: deux });
+  assert.notEqual((b.get('A|0') || {}).comment, 'releve');
+});
+
+test('D248 : compte attitré au bien sans nom du payeur → prouvé ; compte attitré à un autre bien → non', () => {
+  const biensDe = (/** @type {string} */ c) => (c === 'CPT-A' ? ['A'] : c === 'CPT-B' ? ['B'] : null);
+  const ok = rapprocherLoyers({ loyers: [LOYER()], credits: [credit('2031-03-06', 1000, 'VIR SEPA', 'CPT-A')], retenu: RE, an: 2031, releves: SANS_RETENUE, biensDe });
+  assert.equal(ok.get('A|0').comment, 'releve');
+  const non = rapprocherLoyers({ loyers: [LOYER()], credits: [credit('2031-03-06', 1000, 'VIR SEPA', 'CPT-B')], retenu: RE, an: 2031, releves: SANS_RETENUE, biensDe });
+  assert.notEqual((non.get('A|0') || {}).comment, 'releve');
+});
+
+test('D248 : trésorerie — loyer prouvé par relevé + banque compté ; lignes de relevés illisibles dites avec une règle automatique', () => {
+  const cf = cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-03', montant: 100000, compte: true, source: 'Plateformex', objet: 'séjours mars' }], lignesCharges: [] }],
+    pointage: { lignes: [], entrees: [credit('2031-03-06', 1000, 'VIR PLATEFORMEX')], releves: [] },
+    releves: { ...SANS_RETENUE, erreurs: ['fichier x : ligne 3 illisible'] } });
+  const b = cf.biens.find((x) => x.nom === 'A');
+  assert.equal(b.preuve.loyersRelies, 1);
+  assert.equal(b.preuve.loyersARapprocher, 0);
+  const d = cf.doutes.find((x) => /lecture des relevés de versement/.test(x.texte));
+  assert.ok(d && d.auto && d.auto.length > 5);
+});
+
+test('BLOQUANT D248 : registre sans retenues au mois (bloc) → loyer prouvé ET retenues du relevé sorties de la trésorerie (net reçu)', () => {
+  const out = rapprocherLoyers({ loyers: [LOYER()], retenues: [], credits: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')], retenu: RE, an: 2031, releves: RELEVES });
+  assert.equal(out.get('A|0').comment, 'releve');
+  assert.equal(out.get('A|0').retenuesReleve, 10000);
+  const cf = cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-03', montant: 100000, compte: true, source: 'Plateformex', objet: 'séjours mars' }], lignesCharges: [] }],
+    pointage: { lignes: [], entrees: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: { ...RELEVES, erreurs: [] } });
+  const b = cf.biens.find((x) => x.nom === 'A');
+  assert.equal(b.loyers - b.depenses, 90000, 'trésorerie = net réellement reçu');
+  assert.equal(b.preuve.depensesProuvees, 1);
+});
+
+test('BLOQUANT D248 : retenue du registre ≠ relevé → remplacée par celle du relevé, ni comptée deux fois ni « sans débit » avec bouton', () => {
+  const cf = cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-03', montant: 100000, compte: true, source: 'Plateformex', objet: 'séjours mars' }],
+      lignesCharges: [{ date: '2031-03', montant: 9999, deductible: 9999, fournisseur: 'Plateformex', objet: 'commission mars', categorie: 'Commissions', traitement: 'Charge' }] }],
+    pointage: { lignes: [], entrees: [credit('2031-03-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: { ...RELEVES, erreurs: [] } });
+  const b = cf.biens.find((x) => x.nom === 'A');
+  assert.equal(b.loyers - b.depenses, 90000, 'net reçu, commission comptée une seule fois');
+  assert.ok(!cf.doutes.some((d) => /sans débit/.test(d.texte)), 'pas de bouton « payées autrement » sur la retenue remplacée');
+});
