@@ -48,11 +48,18 @@
   // D110 (lot F1) : le même bloc sert à une société à l'IS ; seuls les mots et la décomposition changent (OPT_SOC plus bas)
   const OPT_LOC = { cle: 'treso', titre: TITRE_TRESO, gagne: 'La location meublée te fait gagner de l’argent', perd: 'La location meublée te coûte de l’argent',
     calc: (ui, T) => decomposition(ui, T), apres: (ui, T) => achatsNote(ui, T.achats), formule: 'Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.' };
+  /** D229 : relevés des comptes attitrés contrôlés au centime (ouverture + mouvements = clôture). */
+  function soldesDe(s) {
+    if (!s) return '';
+    if (s.ecarts) return ` · <b>non arrêté</b> : soldes de la banque faux sur ${s.ecarts} relevé${s.ecarts > 1 ? 's' : ''}`;
+    const t = [s.justes ? `${s.justes} relevé${s.justes > 1 ? 's' : ''} juste${s.justes > 1 ? 's' : ''} au centime` : '', s.nonLus ? `${s.nonLus} aux soldes non lus` : ''].filter(Boolean).join(', ');
+    return t ? ` · soldes de la banque : ${t}` : '';
+  }
   /** D224 : sur quoi le chiffre est arrêté (dépenses reliées à leur débit, montant à prouver, loyers pas encore rapprochés). */
   function preuveDe(ui, x) {
     if (!x || typeof x.depensesProuvees !== 'number') return '';
     const e = (c) => signe(ui, c).replace(/^[+−-]\s*/, '');
-    return `<div class="s cf-st" style="color:#92400E">Arrêté sur ${x.depensesProuvees} dépense${x.depensesProuvees > 1 ? 's' : ''} prouvée${x.depensesProuvees > 1 ? 's' : ''} par la banque${x.depensesAVerifier ? `, ${x.depensesAVerifier} à vérifier` : ''}${x.lignesAProuver ? ` · ${e(x.aProuver)} à prouver (${x.lignesAProuver} ligne${x.lignesAProuver > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.loyersRapproches ? '' : ' · loyers pas encore rapprochés des versements'}</div>`;
+    return `<div class="s cf-st" style="color:#92400E">Arrêté sur ${x.depensesProuvees} dépense${x.depensesProuvees > 1 ? 's' : ''} prouvée${x.depensesProuvees > 1 ? 's' : ''} par la banque${x.depensesAVerifier ? `, ${x.depensesAVerifier} à vérifier` : ''}${x.lignesAProuver ? ` · ${e(x.aProuver)} à prouver (${x.lignesAProuver} ligne${x.lignesAProuver > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.loyersRapproches ? '' : ' · loyers pas encore rapprochés des versements'}${soldesDe(x.soldes)}</div>`;
   }
   function phare(ui, cf, an, close, opt = OPT_LOC) {
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;

@@ -389,7 +389,7 @@
 | `pc/banque-lcl.mjs` | D220 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
-| `pc/a-toi-qg.mjs` | D228 : demande du robot du PC vers « À toi de faire », signée avec la clé du PC ; pas encore branchée |
+| `pc/a-toi-qg.mjs` | D228 : demande du robot du PC vers « À toi de faire », signée avec la clé du PC, appelée par pc/factures.mjs |
 | `tests/a-toi-pc.test.js` | D228 : causes permises, jamais deux fois, tout champ signé, panne sans effet sur le robot |
 | `pc/site-impots.mjs` | D227 : impots.gouv particulier en lecture seule : connexion directe avec le coffre, verrou réseau, récapitulatif des paiements |
 | `tests/site-impots.test.js` | D227 : FranceConnect, paiement, modification et envoi coupés ; code demandé = arrêt ; numéro fiscal jamais écrit |
@@ -561,4 +561,5 @@
 | `tests/chiffres-compta.test.js` | D218 : lignes du résultat = résultat du registre au centime (bloquant) ; extourne hors trésorerie mais montrée ; outil lit la copie gardée d'abord ; société ; écran |
 | `tests/tresorerie-releves.test.js` | D222 : bloquant trésorerie = relevés : factures sans débit dehors, retenue comptée, un débit par ligne, avoir, somme, boutons, extourne jamais |
 | `tests/registre-lignes.test.js` | D226 : validations de la recette ajoutée et de la ligne corrigée, ligne trouvée une seule fois |
+| `tests/soldes-releves.test.js` | D229 : bloquant soldes des relevés au centime, appartement « non arrêté » si écart |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
