@@ -15,21 +15,16 @@ export const ANCIENNE_TACHE_ROBOT = /^(colonne|signal|alerte):/;
 /** LA règle « tâche de robot » (TAC2, C85), seule copie, lue par la liste, l'accueil, les métriques et les mesures : source
  *  « robot », ou ancienne tâche « garde » d'une colonne à ajouter. Secrets (signal:) au journal depuis C110, pannes (alerte:) depuis C146. */
 export const tacheDeRobot = (/** @type {any} */ t) => !!t && (t.source === 'robot' || (t.source === 'garde' && ANCIENNE_TACHE_ROBOT.test(String(t.source_id || ''))));
-/** C153 (15/12, utilisateur : « tout ce qui n'est pas du travail pour moi tu le caches ») : liste du robot garde écrite pour Claude
- *  (« Dire à Claude : … »), sauf si elle contient un papier que l'utilisateur est seul à pouvoir télécharger. La tâche reste ouverte
- *  (le robot la met à jour chaque nuit) ; Claude la lit dans lire_en_premier. */
-export const travailDeClaude = (/** @type {any} */ t) => !!t && t.source === 'garde' && /^(trancher|papiers|controle-du-controle):/.test(String(t.source_id || ''))
-  && !(/^papiers:/.test(t.source_id) && / : à récupérer toi-même \(/.test(String(t.detail || '')));
+/** C154 (15/12, utilisateur : « sors tout ce que les robots ont mis ») : plus aucune carte écrite par un robot dans la liste (RIB à changer,
+ *  papiers, points à trancher, contrôles, documents déposés sur un site, suites d'une attente fermée). Elle reste ouverte (le robot la
+ *  retrouve et la referme) et Claude la lit dans lire_en_premier. Les mails mis par l'utilisateur dans « À traiter » restent ses cartes. */
+const ROBOTS = new Set(['garde', 'site', 'fermeture']);
+export const travailDeClaude = (/** @type {any} */ t) => !!t && ROBOTS.has(t.source) && !tacheDeRobot(t);
 /** LA règle « pas une carte de l'utilisateur » : travail d'un robot ou de Claude. */
 export const horsListe = (/** @type {any} */ t) => tacheDeRobot(t) || travailDeClaude(t);
 /** Le travail de Claude encore ouvert, pour lire_en_premier. @param {any} base */
-export const travailPourClaude = async (base) => (await base.lire('qg_taches', { statut: 'ouverte' })).flatMap((/** @type {any} */ t) => {
-  if (travailDeClaude(t)) return [{ id: t.id, titre: t.titre, detail: String(t.detail || '') }];
-  // liste mixte : la carte de l'utilisateur ne montre que ses papiers ; les autres sont dits ici, sinon personne ne les ferait
-  if (t.source !== 'garde' || !/^papiers:/.test(String(t.source_id || ''))) return [];
-  const reste = String(t.detail || '').replace(/\.?\s*Dire à Claude : «[\s\S]*$/, '').split(/ ; (?=\d{4} · |… et )/).filter((x) => !/ : à récupérer toi-même \(/.test(x));
-  return reste.length ? [{ id: t.id, titre: t.titre, detail: reste.join(' ; '), note: 'Le reste de cette liste est à télécharger par l’utilisateur (sa carte).' }] : [];
-});
+export const travailPourClaude = async (base) => (await base.lire('qg_taches', { statut: 'ouverte' })).filter(travailDeClaude)
+  .map((/** @type {any} */ t) => ({ id: t.id, titre: t.titre, detail: String(t.detail || '') }));
 // M1 : un seul écrivain à la fois sur la clé du journal (lecture puis réécriture de toute la liste)
 const VERROU = 'verrou:' + CLE_JOURNAL_TECHNIQUE;
 /** @template T @param {any} base @param {() => Promise<T>} fn @returns {Promise<T>} */

@@ -323,7 +323,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' }), { l
   }
   if (vue === 'projets' || vue === 'dossiers') {
     let erreur = null;
-    const [projets, objectifs, taches, relances] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `${source()} : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({})), c.base.lire('qg_taches'), c.base.lire('qg_relances')]);
+    const [projets, objectifs, taches, relances] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `${source()} : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({})), c.base.lire('qg_taches').then(cartesVisibles), c.base.lire('qg_relances')]);
     // DOS2, DOS3 (spec É5, § 4.6) : 3 groupes, une barre par dossier ; « projets » (liste simple) gardé pour les anciens appels
     const { grouperDossiers } = await import('./dossiersVue.js');
     if (projets) await (await import('./ligneInfos.js')).retenirNoms(c.base, projets); // noms des dossiers sur les lignes de l'accueil

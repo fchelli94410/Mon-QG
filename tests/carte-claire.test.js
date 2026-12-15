@@ -18,12 +18,13 @@ const tacheMail = (titre, plus = '') => ({ id: 'm1', source: 'tri', source_id: '
 test('C153 : le travail de Claude est caché, mais reste ouvert et lisible par Claude', async () => {
   const sansToi = { ...PAPIERS, detail: '2025 · BETA · PV d’AG. Dire à Claude : « prépare les demandes des papiers manquants ».' };
   const controle = garde('controle-du-controle:2026-12', 'Contrôle du contrôle 2026-12 : à regarder', 'x');
-  for (const t of [TRANCHER, sansToi, controle]) { assert.ok(travailDeClaude(t)); assert.ok(horsListe(t)); assert.ok(!tacheDeRobot(t), 'jamais sortie ni cochée par le passage du soir'); }
-  for (const t of [PAPIERS, RIB, tacheMail('Signer le devis')]) assert.ok(!horsListe(t));
-  assert.deepEqual(cartesVisibles([TRANCHER, RIB, sansToi]).map((t) => t.titre), ['Mettre la carte ALFA sur Boutique']);
+  const site = { ...garde('doc:M1', 'Récupérer le document déposé par X', 'Mail « x »'), source: 'site' }, suite = { ...garde('fermeture:r1:x', 'Suite', 'x'), source: 'fermeture' };
+  for (const t of [TRANCHER, sansToi, controle, PAPIERS, RIB, site, suite]) // C154 : aucune carte de robot { assert.ok(travailDeClaude(t)); assert.ok(horsListe(t)); assert.ok(!tacheDeRobot(t), 'jamais sortie ni cochée par le passage du soir'); }
+  for (const t of [tacheMail('Signer le devis'), { ...RIB, source: 'oral' }, { ...RIB, source: 'claude' }, { ...RIB, source: 'ecran' }]) assert.ok(!horsListe(t), 'ses mails et ses tâches restent');
+  assert.deepEqual(cartesVisibles([TRANCHER, RIB, sansToi, tacheMail('Signer le devis')]).map((t) => t.titre), ['Signer le devis']);
   assert.equal(cartesVisibles(null), null);
   const l = await travailPourClaude({ lire: async () => [TRANCHER, RIB] });
-  assert.deepEqual(l.map((x) => x.id), [TRANCHER.id]);
+  assert.deepEqual(l.map((x) => x.id), [TRANCHER.id, RIB.id]);
   assert.ok(!travailDeClaude({ ...TRANCHER, source: 'oral' }), 'une tâche de l’utilisateur n’est jamais cachée');
 });
 test('C153 : moyen de paiement : verbe, pourquoi, quoi faire', () => {
@@ -87,7 +88,7 @@ test('C153 (relecture) : deux mails de la même personne gardent chacun leur car
 });
 test('C153 (relecture) : liste mixte : Claude a sa part ; liste coupée : pas de faux nombre', async () => {
   const l = await travailPourClaude({ lire: async () => [PAPIERS] });
-  assert.equal(l.length, 1); assert.match(l[0].detail, /BETA · PV d’AG/); assert.doesNotMatch(l[0].detail, /toi-même/);
+  assert.equal(l.length, 1); assert.match(l[0].detail, /BETA · PV d’AG/);
   const p = textePapiers(Array.from({ length: 14 }, (_, i) => '2026 · ALFA · Relevé trimestriel du compte numéro ' + i + ' : à récupérer toi-même (Banque Alfa, espace client)'), '2026-12-15', 2026);
   const c = carteClaire(garde(p.source_id, p.titre, p.detail));
   assert.equal(c.titre, 'Télécharger tes papiers de compta 2026'); assert.match(c.infos.at(-1), /Il peut en rester/);
