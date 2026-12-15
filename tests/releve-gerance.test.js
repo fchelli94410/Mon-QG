@@ -237,7 +237,7 @@ test('BLOQUANT D253 (relecture) : folio d\'un autre compte, d\'un autre mois, «
   assert.equal(apresTotal.lots.length, 2); assert.ok(apresTotal.erreurs.length > 0);
 });
 
-test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, virement du mois, soldes au centime', () => {
+test('BLOQUANT D254 — relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, virement du mois, soldes au centime, « par vos soins » pour ordre', () => {
   const t = releve({
     periodeLot: 'Loyer 300,00\nProvisions Charges 20,00\nTaxe ordures ménagères 100,00\nTotal période 420,00\n',
     dates: ['10/04/2031 Diagnostic électricité 120,00', '19/04/2031 Taxe foncière 2031 payée par vos soins 500,00',
@@ -264,7 +264,7 @@ test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, 
   assert.equal(r.soldeFinal, 7480);
 });
 
-test('BLOQUANT D254 : « par vos soins » non appariées au centime = jamais écartées', () => {
+test('D254 (non-régression) : « par vos soins » non appariées au centime = jamais écartées', () => {
   const t = releve({
     periodeLot: 'Loyer 300,00\nProvisions Charges 20,00\nTaxe ordures ménagères 100,00\nTotal période 420,00\n',
     dates: ['10/04/2031 Diagnostic électricité 120,00', '19/04/2031 Taxe foncière 2031 payée par vos soins 500,00',
@@ -327,4 +327,13 @@ test('relevé : total faux ou sens ambigu = erreur, jamais un chiffre deviné', 
   // deux lignes de même montant, l'une recette et l'autre dépense : impossible de savoir laquelle → à vérifier
   const ambigu = releve({ ...base, dates: base.dates + '\n10/04/2031 Ligne A 50,00\n11/04/2031 Ligne B 50,00', totImm: ['88,40', '690,00'] });
   assert.match(lireReleveImmeuble(ambigu, 'f.pdf').erreurs.join(' '), /ambigu/);
+});
+
+test('BLOQUANT D254 (relecture) : la règle « retenue » ramène toujours le payeur des relevés Poulet au mot « poulet »', async () => {
+  const { readFileSync } = await import('node:fs');
+  const re = new RegExp(JSON.parse(readFileSync(new URL('../config/lmnp.json', import.meta.url), 'utf8')).cashflow.retenuSurVersement.re, 'i');
+  for (const t of ['2031-04 - Poulet Immobilier - Relevé de gérance avril', 'Cabinet Poulet', 'relevés Poulet', 'Relevé de gérance Poulet']) {
+    const m = re.exec(t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    assert.ok(m, t); assert.equal(m[0].split(/\s+/).pop().toLowerCase(), 'poulet', t);
+  }
 });

@@ -3123,7 +3123,7 @@
   },
   "_retenuSurVersement": "D222 (15/12/2026) : payeurs qui se paient sur ce qu'ils reversent (plateformes, conciergerie qui reverse, gérant) : une charge du registre dont le fournisseur ou la colonne « Justificatif » les nomme est de l'argent parti (le loyer est compté brut), sans débit sur un relevé. Lu dans le registre 2026 : commissions Booking, frais Airbnb et Abritel, rapports Cleerz, relevés du Cabinet Poulet, CRG Immo Baltard. D254 : aussi « Poulet Immobilier » (nom des relevés de gérance 2026).",
   "retenuSurVersement": {
-   "re": "booking|airbnb|abritel|cleerz|cabinet poulet|poulet immobilier|relev[ée]s? (de g[ée]rance )?poulet|immo baltard|\\bcrg\\b"
+   "re": "booking|airbnb|abritel|cleerz|cabinet poulet|poulet(?= immobilier)|relev[ée]s? (de g[ée]rance )?poulet|immo baltard|\\bcrg\\b"
   },
   "_payeursNommes": "D251 (15/12/2026) : locataires sans gérant (sociétés qui louent un bureau) : un loyer du registre qui les nomme (source ou objet) est prouvé par un crédit du même montant, dans la fenêtre du loyer, dont le libellé porte le même nom, sur tout compte non attitré à un autre bien (règle « payeur nommé » D247). Lu sur les relevés 2026 : « VIR RECU … DE: S.A.R.L. FCI », « DE: CHELSY INVEST ».",
   "payeursNommes": {
