@@ -244,7 +244,10 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   const MIXTE_DEFAUT = regleMixte(CONFIG_POINTAGE); // 08/12 : réglage sansFactureMixte (perso par défaut, règle validée une fois)
   // D310 (MAR3) : règle avec sa source écrite (config/pointage.json › reglesSourcees) = pièce non requise, sans validation à l'écran
   const aValider = (raison) => { const src = sourceRegle(CONFIG_POINTAGE, raison); if (src) return { regleSource: src }; const k = cleRegle.get(raison); return k && !dateDecision(decisions[k], 'valide') ? { regleAValider: k } : {}; };
-  const bienDe = (o) => (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
+  // D318 (15/12) : une facture rangée dans le dossier des charges communes de l'activité (config/pointage.json › dossierCommun) vaut
+  // pour tout compte qui paie des biens : honoraires du comptable, frais communs (avant : refusée sur le compte d'un bien)
+  const COMMUN = CONFIG_POINTAGE.dossierCommun instanceof RegExp ? CONFIG_POINTAGE.dossierCommun : null;
+  const bienDe = (o) => { const re = (BIENS_COMPTE.find(([r]) => r.test(o.compte)) || [null, /./])[1]; return COMMUN ? { test: (/** @type {string} */ j) => re.test(j) || COMMUN.test(j) } : re; };
   // Montant exact : on attribue d'abord les couples les plus sûrs (même fournisseur dans le nom, date la plus proche), un justificatif par paiement
   const couples = [];
   debits.forEach((o, k) => {
