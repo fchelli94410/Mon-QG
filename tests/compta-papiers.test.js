@@ -223,7 +223,7 @@ test('liste ouverte gardée au nouveau rendu (relecture en direct)', () => {
 test('G1 : « Non, 2 papiers différents » n’envoie rien (jamais « ignore », qui écarte tous les papiers du fournisseur, toutes années)', () => {
   const dec = globalThis.ComptaVues.papiersDecisions;
   assert.ok(!Object.values(dec).includes('ignore'), 'aucune décision « ignore » envoyée depuis /compta');
-  assert.equal(dec.pasdoublon, undefined);
+  assert.equal(dec.pasdoublon, 'pasdoublon'); // D216 : « pas un doublon » enregistré pour la paire seule (clé dbl|<id>|<id>), jamais « ignore »
   assert.equal(dec.doublon, 'doublon');
   assert.equal(globalThis.ComptaVues.papiersPasDoublon, 'Rien n’est enregistré : garde les deux papiers.'); // C2 : 10 mots au plus
 });

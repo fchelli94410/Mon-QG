@@ -69,3 +69,18 @@ test('D194 (relecture) : l\'opération dont le sens vient des totaux est marqué
   assert.ok(r.operations.find((o) => /^Virement Ag /.test(o.libelle)).sensParTotaux);
   assert.ok(!r.operations.find((o) => /^Prlv/.test(o.libelle)).sensParTotaux);
 });
+
+test('D199 : relevés FCI réels de juin et juillet 2025 (« Annul. Vir Inst » = crédit ; montant seul sur sa ligne = une lecture)', () => {
+  const attendus = { '06': [18465.16, 22923.15], '07': [14581.01, 12311.35] };
+  for (const [m, [deb, cre]] of Object.entries(attendus)) {
+    const r = lireReleveCA(readFileSync(new URL(`./donnees/releves-fci-2025/2025-${m}.txt`, import.meta.url), 'utf8'), { an: 2025 });
+    assert.deepEqual(r.erreurs, [], `relevé ${m}`);
+    const somme = (s) => Math.round(r.operations.filter((o) => o.sens === s).reduce((t, o) => t + o.montant * 100, 0)) / 100;
+    assert.equal(somme('debit'), deb); assert.equal(somme('credit'), cre);
+  }
+  const juin = lireReleveCA(readFileSync(new URL('./donnees/releves-fci-2025/2025-06.txt', import.meta.url), 'utf8'), { an: 2025 });
+  assert.ok(juin.operations.some((o) => /^Virement Altedis/.test(o.libelle) && o.montant === 5400 && o.sens === 'credit'));
+  assert.equal(juin.operations.filter((o) => /Revenu/.test(o.libelle)).map((o) => o.montant).join(' '), '108.47 506.21 108.47');
+  const juil = lireReleveCA(readFileSync(new URL('./donnees/releves-fci-2025/2025-07.txt', import.meta.url), 'utf8'), { an: 2025 });
+  assert.ok(juil.operations.filter((o) => /^Annul\. /.test(o.libelle)).every((o) => o.sens === 'credit'));
+});

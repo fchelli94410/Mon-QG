@@ -24,10 +24,20 @@
 import { suspendusDe, interetsAnnee } from './_pret_papier.js';
 import '../public/compta-ui.js';
 import { couvertureDesReleves, moisCouverts } from './_banque_juge.js';
+import { empreinte } from './_reglees.js';
 const UI = /** @type {any} */ (globalThis).ComptaUI;
 
 const p2 = (n) => String(n).padStart(2, '0');
 const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) : null; };
+// D216 (Franck, 15/12/2026 : « l'appli doit être autonome, je ne dois pas repasser par Claude ») : chaque point de la trésorerie
+// porte ses boutons (actions) ou sa règle automatique (auto). Un bouton « réglé » écrit le point dans le registre « Points réglés.json »
+// de l'année (api/_reglees_ecrire.js, route /api/point-regle) avec une empreinte par mois : le mois répondu n'est plus incomplet.
+export const empreintePoint = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {string|number} */ periode) => empreinte({ bien, document: 'tresorerie', periode, code });
+export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b/i;
+export const TOUS = 'tous les appartements';
+export const LIEN_REGISTRE = (/** @type {number} */ an) => `/api/home?op=ouvrir-registre&an=${an}`;
+/** Bouton qui note le point réglé (mois listés) ; decision = phrase gardée dans le registre des points réglés. */
+const regler = (/** @type {string} */ libelle, /** @type {string[]} */ empreintes, /** @type {string} */ sujet, /** @type {string} */ decision) => ({ libelle, regle: { empreintes, sujet, decision } });
 
 /** D73 : mois couverts par les relevés lus, compte par compte. @param {any[]} releves @returns {Map<string, Set<string>>} */
 function moisLusParCompte(releves) {
@@ -102,7 +112,7 @@ function triFamilles(/** @type {Map<string, number>[]} */ tables) {
 }
 
 /**
- * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean }} o
+ * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean, regles?: any[] }} o
  *  biens : biens de calculerChiffres (nom, lignesRecettes, lignesCharges) ; acquisitions : achats à amortir de l'année (base, bien, date) ;
  *  pointage : contenu de « Pointage bancaire.json » (null = non lu) ; config : biens de config/lmnp.json (nomCourt, quotePart, prets) ;
  *  moisMax : arrêter à ce mois (comparaison avec l'année d'avant sur les mêmes mois) ; close : année close (config/lmnp.json ›
@@ -110,11 +120,14 @@ function triFamilles(/** @type {Map<string, number>[]} */ tables) {
  * Sortie : alertes (manques qui rendent incomplet) et doutes (« à vérifier » sans effet sur le chiffre) = [{ texte, detail }] ;
  * manques = leurs textes (compatibilité) ; chaque mois porte loyersSaisis.
  */
-export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointage = null, config = [], moisMax, close = false }) {
+export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointage = null, config = [], moisMax, close = false, regles = [] }) {
   an = Number(an);
+  const reglees = new Set((Array.isArray(regles) ? regles : []).filter((e) => e && e.empreinte && ['regle', 'clos'].includes(e.statut || 'regle')).map((e) => e.empreinte));
+  const dejaRegle = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {number} */ m) => reglees.has(empreintePoint(bien, code, `${an}-${p2(m)}`));
+  const ym = (/** @type {number[]} */ l) => l.map((m) => `${an}-${p2(m)}`);
   const M = Math.min(dernierMoisClos(an, aujourdhui), moisMax == null ? 12 : Number(moisMax));
   const lignesBanque = pointage && Array.isArray(pointage.lignes) ? pointage.lignes : null;
-  const alertes = /** @type {{texte: string, detail?: string}[]} */ ([]), doutes = /** @type {{texte: string, detail?: string}[]} */ ([]), sources = [];
+  const alertes = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]), doutes = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]), sources = [];
   const grp = (l) => UI.moisGroupes(l, an);
   // Relecture du lot D66 (F1, F2) : puce avec des mois : mois regroupés tant qu'il y a 2 groupes au plus ET 10 mots au plus ;
   // sinon « N mois » et la liste dans le détail. fabrique(« de février à mars » | « d’avril » | « de 6 mois », avecDe) → texte.
@@ -129,7 +142,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // juillet-décembre) : payées depuis un autre compte, jamais un 0 supposé.
   const relLus = close && pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null;
   const releveLu = (/** @type {string} */ compte, /** @type {number} */ m) => { const x = relLus && relLus.get(String(compte)); return !!(x && x.has(`${an}-${p2(m)}`)); };
-  if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues` });
+  if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues`, auto: 'le robot du pointage lit les relevés déposés (le 10 du mois)', actions: [{ libelle: 'Déposer les relevés', action: 'deposer' }] });
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
   const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, loyersSaisis: false, manques: /** @type {string[]} */ ([]) }));
   const horsMois = vide(); // lignes datées de l'année seule, comptées quand l'année entière est close : total = somme des mois + horsMois
@@ -139,7 +152,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const qp = cfg && typeof cfg.quotePart === 'number' ? cfg.quotePart : null;
     const parMois = Array.from({ length: M }, () => ({ ...vide(), complet: true, manques: /** @type {string[]} */ ([]) }));
     const finAn = vide(); // lignes datées de l'année seule : comptées seulement quand l'année entière est close
-    const al = /** @type {{texte: string, detail?: string}[]} */ ([]), dt = /** @type {{texte: string, detail?: string}[]} */ ([]);
+    const al = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]), dt = /** @type {{texte: string, detail?: string, actions?: any[], auto?: string}[]} */ ([]);
     const aVerifier = /** @type {string[]} */ ([]); // doutes bloquants (raison longue des réglages)
     let achats = 0;
     // D91 (Franck, 09/12 et go du 13/12/2026) : chaque montant s'ouvre sur ses lignes. detail = les lignes EXACTEMENT comptées
@@ -172,6 +185,12 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (m === -1) continue;
       const v = Number(c.deductible) || 0;
       const texte = `${c.categorie || ''} ${c.objet || ''}`;
+      // D216 (Franck 15/12 : « la trésorerie ne prend pas en compte les dépenses par famille ? ») : une extourne (annulation au 1er
+      // janvier d'une charge à payer ou facture non parvenue de l'an passé) est une écriture comptable sans mouvement d'argent :
+      // comptée au résultat comptable, jamais dans la trésorerie (la facture réellement payée y est déjà, à sa date).
+      // Même règle pour toute écriture purement comptable (charge à payer, facture non parvenue, charge ou produit constaté d'avance,
+      // opération diverse, dotation) : la trésorerie ne compte que l'argent passé sur un compte.
+      if (SANS_ARGENT.test(`${texte} ${c.fournisseur || ''}`)) continue;
       if (c.ligne === 294 && sansInterets) {
         // intérêts : déjà dans la mensualité lue sur le relevé. Ligne qui mêle intérêts et assurance alors que l'assurance n'est pas
         // dans la mensualité : rien n'est retiré (pas sûr), l'appartement est « à vérifier » (relecture du 09/12, M9)
@@ -185,7 +204,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     }
     if (melanges.length) {
       aVerifier.push('ligne intérêts + assurance à séparer dans le registre');
-      al.push({ texte: `${b.nom} : séparer intérêts et assurance au registre`, detail: `ligne 294 comptée en entier en dépenses : ${melanges.slice(0, 3).join(' ; ')}${melanges.length > 3 ? '…' : ''}` });
+      al.push({ texte: `${b.nom} : séparer intérêts et assurance au registre`, detail: `ligne 294 comptée en entier en dépenses : ${melanges.slice(0, 3).join(' ; ')}${melanges.length > 3 ? '…' : ''}`, actions: [{ libelle: 'Ouvrir le registre', lien: LIEN_REGISTRE(an) }] });
     }
     for (const a of acquisitions || []) {
       if (!a || a.bien !== b.nom) continue;
@@ -198,13 +217,16 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (m === null ? M === 12 : m >= 1 && m <= M) achats += v;
     }
     const infoPrets = [];
-    if (prets === undefined) al.push({ texte: `${b.nom} : tableau du prêt à fournir`, detail: 'aucun prêt écrit dans les réglages (config/lmnp.json › biens[].prets) : fournir le tableau d’amortissement' });
-    if (malDecrits) { aVerifier.push('prêt mal décrit dans les réglages'); al.push({ texte: `${b.nom} : prêt mal décrit dans les réglages`, detail: `${malDecrits} prêt(s) : numéro, motif du libellé, compte, source, dates ou portée du doute à corriger dans config/lmnp.json` }); }
+    if (prets === undefined) al.push({ texte: `${b.nom} : tableau du prêt à fournir`, detail: 'aucun prêt écrit dans les réglages (config/lmnp.json › biens[].prets) : fournir le tableau d’amortissement', actions: [{ libelle: 'Déposer le tableau du prêt', action: 'deposer' }] });
+    if (malDecrits) { aVerifier.push('prêt mal décrit dans les réglages'); al.push({ texte: `${b.nom} : prêt mal décrit dans les réglages`, detail: `${malDecrits} prêt(s) : numéro, motif du libellé, compte, source, dates ou portée du doute à corriger dans config/lmnp.json`, actions: [{ libelle: 'Ouvrir les réglages', lien: '/reglages-compta' }] }); }
     for (const p of prets || []) {
       const nom = `${p.banque} n° ${p.numero}`;
       // B3 : un doute ne vaut que pour ses années (aVerifierAnnees), et ne rend incomplet que s'il touche le montant
-      if (p.aVerifier && (!p.aVerifierAnnees || p.aVerifierAnnees.includes(an))) {
-        const d = { texte: `${b.nom} : ${p.aVerifierCourt ? String(p.aVerifierCourt) : `prêt ${p.banque} à vérifier`}`, detail: `prêt ${nom} : ${p.aVerifier}` };
+      const empPret = empreintePoint(b.nom, `pret_a_verifier ${p.numero}`, an);
+      // relecture D216 (MINEUR 3) : « C'est le bon prêt » ne lève qu'un doute sans effet sur le montant (aVerifierBloquant false)
+      if (p.aVerifier && (!p.aVerifierAnnees || p.aVerifierAnnees.includes(an)) && !(p.aVerifierBloquant === false && reglees.has(empPret))) {
+        const d = { texte: `${b.nom} : ${p.aVerifierCourt ? String(p.aVerifierCourt) : `prêt ${p.banque} à vérifier`}`, detail: `prêt ${nom} : ${p.aVerifier}`,
+          actions: p.aVerifierBloquant === false ? [regler('C’est le bon prêt', [empPret], `${b.nom} : prêt ${p.banque} n° ${p.numero} ${an}`, 'prêt confirmé à l’écran : les débits lus sont bien ceux de ce prêt')] : [{ libelle: 'Déposer le tableau du prêt', action: 'deposer' }, { libelle: 'Ouvrir les réglages', lien: '/reglages-compta' }] };
         if (p.aVerifierBloquant === false) dt.push(d); else { aVerifier.push(String(p.aVerifier)); al.push(d); }
       }
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
@@ -225,20 +247,22 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (!attendu(m)) { if (!du.length) continue; }
         else attendus++;
         const pm = parMois[m - 1];
+        if (!du.length && dejaRegle(b.nom, `pret_sans_echeance ${p.numero}`, m)) { attendus--; continue; } // D216 : « pas d'échéance ce mois-là » répondu à l'écran (plus attendu, jamais « lu »)
         if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
-        if (negatif) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
+        // relecture D216 (MOYEN 1) : sans aucun débit positif, l'échéance n'est pas lue : le bouton « remboursement » ne la rend pas complète
+        if (negatif && (!dejaRegle(b.nom, `pret_rembourse ${p.numero}`, m) || s === 0)) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
         if (du.length > 1 && close && !negatif && releveLu(p.compte, m) && !rejets.some((l) => moisDuDebit(l, an) === m)) doublesClos.push(m);
-        else if (du.length > 1) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
+        else if (du.length > 1 && !dejaRegle(b.nom, `pret_plusieurs ${p.numero}`, m)) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
         const part = p.quotePart === 'bien' && qp != null ? Math.round(s * qp / 100) : s;
         pm.pret += part; total += part;
         detail.push({ k: 'pret', m, date: `${an}-${p2(m)}`, libelle: court(`${part !== s ? `${p.partLibelle || 'part retenue'} ${String(qp).replace('.', ',')} % de ${(s / 100).toFixed(2).replace('.', ',')} € · ` : ''}${du.filter((l) => { const c = enCentimes(l.montant); return c != null && c >= 0; }).map((l) => `${l.libelle || 'échéance'} ${String(l.date || '').slice(0, 10)}`).join(' + ')}`), montant: part, source: `relevé ${p.compte}, prêt ${p.banque} n° ${p.numero}` });
       }
-      if (sansDebit.length) { const x = avecMois(sansDebit, (t) => `${b.nom} : échéances ${p.banque} ${UI.de(t)} non lues`); al.push({ texte: x.texte, detail: `prêt ${nom} : aucun débit lu sur les relevés pointés (${x.liste} : ${sansDebit.map((m) => `${an}-${p2(m)}`).join(', ')}) ; source du numéro : ${p.source}` }); }
-      if (negatifs.length) { const x = avecMois(negatifs, (t) => `${b.nom} : remboursement ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : montant négatif lu sur le relevé (${x.liste}), non compté` }); }
-      if (doubles.length) { const x = avecMois(doubles, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste} ; échéance d’un autre mois ?)` }); }
-      if (doublesClos.length) { const x = avecMois(doublesClos, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste}) : tous additionnés (argent réellement sorti, année close)` }); }
+      if (sansDebit.length) { const x = avecMois(sansDebit, (t) => `${b.nom} : échéances ${p.banque} ${UI.de(t)} non lues`); al.push({ texte: x.texte, detail: `prêt ${nom} : aucun débit lu sur les relevés pointés (${x.liste} : ${sansDebit.map((m) => `${an}-${p2(m)}`).join(', ')}) ; source du numéro : ${p.source}`, actions: [{ libelle: 'Déposer le relevé', action: 'deposer' }, regler('Pas d’échéance ces mois-là', ym(sansDebit).map((k) => empreintePoint(b.nom, `pret_sans_echeance ${p.numero}`, k)), `${b.nom} : prêt ${p.banque} n° ${p.numero}, ${x.liste}`, 'aucune échéance prélevée ces mois-là (dit à l’écran)')] }); }
+      if (negatifs.length) { const x = avecMois(negatifs, (t) => `${b.nom} : remboursement ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : montant négatif lu sur le relevé (${x.liste}), non compté`, actions: [regler('C’est un remboursement de la banque', ym(negatifs).map((k) => empreintePoint(b.nom, `pret_rembourse ${p.numero}`, k)), `${b.nom} : prêt ${p.banque} n° ${p.numero}, ${x.liste}`, 'remboursement de la banque, non compté en mensualité (dit à l’écran)')] }); }
+      if (doubles.length) { const x = avecMois(doubles, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t} à vérifier`); al.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste} ; échéance d’un autre mois ?)`, actions: [regler('C’est normal : tout compter', ym(doubles).map((k) => empreintePoint(b.nom, `pret_plusieurs ${p.numero}`, k)), `${b.nom} : prêt ${p.banque} n° ${p.numero}, ${x.liste}`, 'plusieurs débits du prêt le même mois : tous comptés, argent réellement sorti (dit à l’écran)')] }); }
+      if (doublesClos.length) { const x = avecMois(doublesClos, (t) => `${b.nom} : plusieurs débits ${p.banque} en ${t}`); dt.push({ texte: x.texte, detail: `prêt ${nom} : plus d’un débit lu pour le même mois (${x.liste}) : tous additionnés (argent réellement sorti, année close)`, auto: 'année close : débits du relevé lu additionnés (argent réellement sorti)' }); }
       infoPrets.push({ banque: p.banque, numero: p.numero, source: p.source, ...(p.quotePart === 'bien' && qp != null ? { quotePart: qp, ...(p.partLibelle ? { partLibelle: String(p.partLibelle) } : {}) } : {}),
         ...(p.aVerifier ? { aVerifier: String(p.aVerifier) } : {}), montant: total, moisLus: attendus - absents, moisAttendus: attendus,
         ...(suspAn.length ? { suspendus: suspAn.map((x) => x.mois), suspendusSource: [...new Set(suspAn.map((x) => x.source))] } : {}),
@@ -278,17 +302,22 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // C1 : année ouverte, mois fini sans AUCUNE ligne de loyer au registre (tous biens) = « loyers pas encore saisis », jamais un 0 sûr.
   // Année close : registre fourni en entier (anneesCloses), un mois sans loyer y est un vrai mois sans loyer.
   if (!close && sortie.length) {
+    // D216 : mois « aucun appartement loué » répondu à l'écran = loyers vus (0 sûr, dit par la personne) ; jamais repris par bien (M6)
+    const sansLocTous = new Set(moisTot.map((t, i) => (!t.loyersSaisis && dejaRegle(TOUS, 'sans_loyer', i + 1) ? i + 1 : 0)).filter(Boolean));
+    for (const m of sansLocTous) moisTot[m - 1].loyersSaisis = true;
     const vides = moisTot.filter((t) => !t.loyersSaisis).map((t) => t.mois);
     for (const t of moisTot) if (!t.loyersSaisis) { t.complet = false; t.manques.push('loyers pas encore saisis'); }
-    if (vides.length) { const x = avecMois(vides.map((v) => Number(v.slice(5, 7))), (t) => `Loyers ${UI.de(t)} à saisir au registre`); alertes.push({ texte: x.texte, detail: `aucune ligne de loyer dans l’onglet Recettes du registre ${an} pour ${x.liste} (${vides.join(', ')})` }); }
+    if (vides.length) { const nums = vides.map((v) => Number(v.slice(5, 7))), x = avecMois(nums, (t) => `Loyers ${UI.de(t)} à saisir au registre`); alertes.push({ texte: x.texte, detail: `aucune ligne de loyer dans l’onglet Recettes du registre ${an} pour ${x.liste} (${vides.join(', ')})`,
+      actions: [{ libelle: 'Ouvrir le registre pour saisir les loyers', lien: LIEN_REGISTRE(an) }, regler('Aucun appartement loué ces mois-là', vides.map((k) => empreintePoint(TOUS, 'sans_loyer', k)), `loyers ${x.liste} ${an}`, 'aucun appartement loué ces mois-là (dit à l’écran)')] }); }
     // M6 : mois où un autre bien a un loyer mais pas celui-ci (mois sans aucun loyer : déjà dit au-dessus)
     for (const x of sortie) {
-      const L = x._sansLoyer.filter((m) => moisTot[m - 1].loyersSaisis);
+      const L = x._sansLoyer.filter((m) => moisTot[m - 1].loyersSaisis && !sansLocTous.has(m) && !dejaRegle(x.nom, 'sans_loyer', m));
       x.moisSansLoyer = L.map((m) => `${an}-${p2(m)}`);
       if (!L.length) continue;
       for (const m of L) { const t = moisTot[m - 1]; t.complet = false; t.manques.push(`loyers de ${x.nom} pas encore saisis`); }
       const a = avecMois(L, (t) => `${x.nom} : loyers ${UI.de(t)} à vérifier au registre`);
-      const al = { texte: a.texte, detail: `aucune ligne de loyer de ${x.nom} dans l’onglet Recettes du registre ${an} pour ${a.liste} (${x.moisSansLoyer.join(', ')}) alors qu’il a des loyers d’autres mois : à saisir, ou mois sans location à confirmer` };
+      const al = { texte: a.texte, detail: `aucune ligne de loyer de ${x.nom} dans l’onglet Recettes du registre ${an} pour ${a.liste} (${x.moisSansLoyer.join(', ')}) alors qu’il a des loyers d’autres mois : à saisir, ou mois sans location à confirmer`,
+        actions: [{ libelle: 'Ouvrir le registre pour saisir les loyers', lien: LIEN_REGISTRE(an) }, regler('Pas loué ces mois-là', x.moisSansLoyer.map((k) => empreintePoint(x.nom, 'sans_loyer', k)), `${x.nom} : loyers ${a.liste} ${an}`, 'appartement pas loué ces mois-là (dit à l’écran)')] };
       x.complet = false; x.alertes = [...x.alertes, al]; x.manques = x.alertes.map((y) => y.texte); alertes.push(al);
     }
   } else for (const t of moisTot) t.loyersSaisis = t.loyersSaisis || !!close;
