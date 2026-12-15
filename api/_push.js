@@ -113,6 +113,8 @@ export async function opPush(req, res, d = {}) {
   if (req.method === 'GET' && u.searchParams.get('quoi') === 'cle') return send(res, 200, { cle: (await clesVapid({ lire: s.etatLire, ecrire: s.etatEcrire, ...(d.env ? { env: d.env } : {}) })).publique });
   if (req.method === 'GET') {
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+    const at = valeurEtat(await s.etatLire('atoi:alerte').catch(() => null)); // D225 : une demande « À toi de faire » de moins de 30 min passe avant le résumé
+    if (at && at.titre && Date.now() - Date.parse(at.le) < 30 * 60e3) return send(res, 200, { titre: at.titre, corps: at.corps, lien: at.lien });
     return send(res, 200, texteNotification(valeurEtat(await s.etatLire(`nuit:${date}`).catch(() => null)), date));
   }
   const corps = await readBody(req);

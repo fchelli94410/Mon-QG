@@ -1,6 +1,6 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v297';
+const VERSION = 'qg-v298';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
 const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=86', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=16', '/carte.js?v=7', '/v4.css?v=10', '/pages-v4.css?v=7', '/tout.js?v=4', '/fiche.js?v=9', '/ajouter.js?v=7', '/agenda.js?v=4', '/appareil.js?v=1', '/attends.js?v=7', '/attente.js?v=4', '/dossiers.js?v=10', '/question.js?v=5', '/bord.js?v=1', '/retour.js?v=1', '/pages6.js?v=3', '/pages6.css?v=2', '/reponses.js?v=3', '/faitseul.js?v=3', '/asavoir.js?v=3', '/agenda.css?v=1', '/idees.js?v=9', '/pages7.js?v=10', '/reglages-ecran.js?v=4', '/pages7.css?v=1', '/huit.js?v=17', '/huit-glisser.js?v=1', '/huit-fiche.js?v=9', '/huit-ecrire.js?v=1', '/huit.css?v=11', '/tel.css?v=17', '/jours-tel.js?v=19', '/fiche-tel.js?v=4', '/plus-tel.js?v=4', '/compteur.js?v=1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
@@ -31,9 +31,10 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   e.waitUntil(fetch('/api/home?op=push&quoi=resume', { credentials: 'same-origin', cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    .then((t) => self.registration.showNotification((t && t.titre) || 'Mon QG', { body: (t && t.corps) || 'Résumé du jour : ouvrir l’appli (session à rouvrir).', icon: '/icons/icon-192.png', tag: 'resume-du-jour' })));
+    .then((t) => self.registration.showNotification((t && t.titre) || 'Mon QG', { body: (t && t.corps) || 'Résumé du jour : ouvrir l’appli (session à rouvrir).', icon: '/icons/icon-192.png', tag: 'resume-du-jour', data: { lien: t && /^\/[^/\s]/.test(String(t.lien || '')) ? t.lien : '/' } })));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l.length ? l[0].focus() : self.clients.openWindow('/'))));
+  const lien = (e.notification.data && e.notification.data.lien) || '/'; // D225 : bouton vers l'endroit exact de la demande « À toi de faire »
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => (l.length && lien === '/' ? l[0].focus() : self.clients.openWindow(lien))));
 });
