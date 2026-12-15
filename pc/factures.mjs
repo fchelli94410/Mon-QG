@@ -42,7 +42,7 @@ const SORTIE = path.join(INDEX, 'Factures sites');
 const JOURNAL = path.join(INDEX, 'factures-journal.txt');
 const PRIS_F = path.join(SORTIE, 'deja-pris.json');
 const ESSAIS_F = path.join(SORTIE, 'essais-connexion.json'); // un essai par site et par jour
-const DEMANDES_F = path.join(SORTIE, 'demandes-franck.json'); // codes à donner par Franck, la plus ancienne d'abord
+const DEMANDES_F = path.join(SORTIE, 'demandes-franck.json'), A_TOI_F = path.join(SORTIE, 'a-toi-ouvertes.json'); // codes à donner par Franck, la plus ancienne d'abord ; D280 : demandes à clore
 const PASSAGES = path.join(INDEX, 'Passages sites');
 const MAX_PAR_SITE = 12;
 const TEMPS_MAX_SITE = (process.argv.includes('--voir') ? 8 : 4) * 60 * 1000; // par site, connexion comprise (visible : temps du captcha fait par Franck)
@@ -596,7 +596,7 @@ async function passerLesSites() {
     const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
-    const prevenir = attente.prevenir = preveneur({ cle: CLE_PC, site: s, log }), frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id)); let ctxFrais = null, page = null;
+    const prevenir = attente.prevenir = preveneur({ cle: CLE_PC, site: s, log, fichier: A_TOI_F }), frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id)); let ctxFrais = null, page = null;
     try {
       if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, gardeImpots); } ouvrirImpots(s.id, log); page = await (ctxFrais || ctx).newPage(); // SEC3 avant toute page
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
@@ -616,7 +616,7 @@ async function passerLesSites() {
       b.connexion = RESULTATS[r.resultat] || r.resultat;
       b.mode = r.mode;
       b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];
-      if (['seul', 'deja'].includes(r.resultat)) delete demandes[s.id];
+      if (['seul', 'deja'].includes(r.resultat)) { delete demandes[s.id]; await prevenir.clore(); } // D280 : geste fait = demande close dans l'appli
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat }; if (demandes[s.id]) await prevenir(r.resultat, { depuis: demandes[s.id].depuis });
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
