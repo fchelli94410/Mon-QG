@@ -40,7 +40,7 @@ test('BLOQUANT résultat : les lignes de chaque appartement redonnent son résul
 
 test('trésorerie : l’extourne est gardée à part (non comptée, montrée), les lignes comptées redonnent la trésorerie', () => {
   const C = (date, v, objet) => ({ date, deductible: v, montant: v, ligne: 242, traitement: 'Charge', categorie: 'Honoraires', objet, fournisseur: 'Cabinet' });
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true }], lignesCharges: [C('2031-01-01', -103200, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [] } });
+  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true }], lignesCharges: [C('2031-01-01', -103200, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [{ date: '2031-04-20', montant: 206.4, libelle: 'PRLV CABINET', compte: 'X' }] } });
   const b = r.biens[0];
   assert.equal(b.horsTresorerie.length, 1);
   assert.equal(b.horsTresorerie[0].montant, -103200);
@@ -49,14 +49,14 @@ test('trésorerie : l’extourne est gardée à part (non comptée, montrée), l
   const t = out.biens[0].tresorerie;
   assert.equal(t.reste, 793.6);
   assert.equal(t.controle.egal, true);
-  assert.equal(t.non_comptees_ecritures_sans_argent[0].ecriture_sans_argent, true);
-  assert.equal(t.non_comptees_ecritures_sans_argent[0].montant, 1032, 'extourne : effet + si on la comptait, dit sans être comptée');
+  assert.equal(t.non_comptees_sans_argent_ou_sans_debit[0].ecriture_sans_argent, true);
+  assert.equal(t.non_comptees_sans_argent_ou_sans_debit[0].montant, 1032, 'extourne : effet + si on la comptait, dit sans être comptée');
   assert.equal(out.biens[0].resultat_comptable.lignes, null, 'copie sans lignes du résultat : dit, jamais inventé');
   const tous = CC.chiffresLMNP({ cashflow: r, biens: [] }, {});
   assert.equal(tous.biens[0].tresorerie.lignes, undefined, 'sans appartement précis : totaux et familles seulement');
-  assert.equal(tous.biens[0].tresorerie.non_comptees_ecritures_sans_argent, 1);
+  assert.equal(tous.biens[0].tresorerie.non_comptees_sans_argent_ou_sans_debit, 1);
   const vieux = CC.chiffresLMNP({ cashflow: { ...r, biens: r.biens.map((b) => ({ ...b, horsTresorerie: undefined })) }, biens: [] }, { bien: 'A' });
-  assert.equal(vieux.biens[0].tresorerie.non_comptees_ecritures_sans_argent, null, 'copie d’avant : non lu, jamais « aucune »');
+  assert.equal(vieux.biens[0].tresorerie.non_comptees_sans_argent_ou_sans_debit, null, 'copie d’avant : non lu, jamais « aucune »');
 });
 
 test('outil : copie gardée lue d’abord (rapide), appartement cherché par un mot, inconnu = liste des appartements', async () => {

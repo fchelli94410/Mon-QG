@@ -1,7 +1,13 @@
 // D61 (09/12/2026) : ce que la location meublée rapporte vraiment (api/_compta_cashflow.js, calcul pur, centimes).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cashflowLMNP, dernierMoisClos, configPrets } from '../api/_compta_cashflow.js';
+import { cashflowLMNP as cashflowBrut, dernierMoisClos, configPrets } from '../api/_compta_cashflow.js';
+// D222 : la trésorerie ne compte qu'une charge payée (débit lu). Ces tests portent sur autre chose : chaque charge y a son débit
+// (« PAIEMENT », même montant, même date) ; le lien charge → débit est testé dans tests/tresorerie-releves.test.js.
+const payees = (/** @type {any} */ o) => (o.pointage && Array.isArray(o.pointage.lignes) ? { ...o.pointage, lignes: [...o.pointage.lignes, ...(o.biens || []).flatMap((b) => (b.lignesCharges || []).filter((c) => c && c.traitement === 'Charge').map((c) => {
+  const d = String(c.date || o.an), j = /^\d{4}-\d\d-\d\d$/.test(d) ? d : /^\d{4}-\d\d$/.test(d) ? `${d}-15` : `${o.an}-06-15`;
+  return { date: j, montant: Math.abs(c.montant) / 100, sens: c.montant < 0 ? 'credit' : 'debit', libelle: 'PAIEMENT', compte: 'X' }; }))] } : o.pointage);
+const cashflowLMNP = (/** @type {any} */ o) => cashflowBrut({ ...o, pointage: payees(o) });
 import { LMNP } from '../api/_config.js';
 
 const PRET = { banque: 'BANQUE-A', compte: 'BANQUE-A', numero: 'N1', libelle: /ECH PRET N1/, source: 'tableau lu' };

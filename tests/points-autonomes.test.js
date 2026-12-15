@@ -103,7 +103,7 @@ test('écran : un point avec actions montre ses boutons (lien, bouton de la page
 
 test('trésorerie : une extourne (charge à payer de l’an passé annulée) n’est pas de l’argent : hors trésorerie, hors familles', () => {
   const C = (date, v, objet, categorie = 'Honoraires') => ({ date, deductible: v, montant: v, ligne: 242, traitement: 'Charge', categorie, objet, fournisseur: 'Cabinet' });
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [R('2031-01-10', 100000)], lignesCharges: [C('2031-01-01', -103200, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [] } });
+  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [R('2031-01-10', 100000)], lignesCharges: [C('2031-01-01', -103200, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [{ date: '2031-04-20', montant: 206.4, libelle: 'PRLV CABINET', compte: 'X' }] } });
   assert.equal(r.biens[0].depenses, 20640);
   assert.deepEqual(r.biens[0].familles, [{ nom: 'Honoraires', montant: 20640 }]);
 });
