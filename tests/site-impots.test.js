@@ -34,7 +34,7 @@ test('D227 : clics : deux liens de consultation et le filtre d’affichage, rien
   assert.deepEqual(CONSULTER, ['interpaiements.do', 'paiementimpots.do']);
   const clics = [], choix = [], dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'impots-')), journal = [];
   const l = (nom) => ({ first() { return this; }, waitFor: async () => {}, click: async () => { clics.push(nom); }, selectOption: async (v) => { choix.push(v); }, });
-  let texte = 'ancienne vue\nReste à payer : 0 €\nTotal réglé'; const suite = 'Taxes foncières 1234567890123 ou 12 34 567 890 123\nReste à payer : 0 €\nTotal dû Total réglé\n 910 € 910 €';
+  let texte = 'ancienne vue\nReste à payer : 0 €\nTotal réglé'; const suite = 'Taxes foncières 1234567890123 ou 12 34 567 890 123\nReste à payer : 0 €\nTotal dû Total réglé\n 100 € 100 €';
   const cadre = { url: () => `https://${LECTURES[0]}?a=1`, locator: l, evaluate: async () => texte };
   const page = { on: () => {}, locator: l, waitForTimeout: async () => { if (clics.length === 3 && page.repond) texte = suite; }, frames: () => [cadre], repond: false };
   const o = { log: (t) => journal.push(t), jour: 'J', sortie: dossier }, b = {};
@@ -43,7 +43,7 @@ test('D227 : clics : deux liens de consultation et le filtre d’affichage, rien
   clics.length = 0; choix.length = 0; page.repond = true;
   await prendreImpots(page, { id: 'impotspart' }, {}, Date.now() + 1000, o);
   assert.deepEqual(clics, [...CONSULTER.map((c) => `a[href="${c}"]:visible`), 'input[type=button][value="Valider"]']); assert.deepEqual(choix, ['all']);
-  const t = fs.readFileSync(path.join(dossier, 'impotspart - paiements lus le J.txt'), 'utf8'); assert.match(t, /910 € 910 €/); assert.doesNotMatch(t + journal.join(), /\d{13}|567 890/);
+  const t = fs.readFileSync(path.join(dossier, 'impotspart - paiements lus le J.txt'), 'utf8'); assert.match(t, /100 € 100 €/); assert.doesNotMatch(t + journal.join(), /\d{13}|567 890/);
   fs.rmSync(dossier, { recursive: true });
 });
 
