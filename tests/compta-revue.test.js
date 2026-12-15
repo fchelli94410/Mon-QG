@@ -73,3 +73,13 @@ test('D208 : le lot des sociétés vérifie les entrées avec leur libellé (san
   const sans = await verifierLotGestion('fci', 2031, ['banque|512001|2031-05-07|12000.00|c'], 'remboursement d’un achat (pas une recette)', { lire: async () => ({}), lireEtat: async () => null });
   assert.match(sans.erreur, /illisible/);
 });
+
+test('D212 : liste des papiers introuvables d\'une année close (déjà tranchés + à clore), ouverte d\'un clic', () => {
+  const d = { deja_tranche_ne_pas_redemander: [{ bien: 'Bien A', document: 'Facture box', periode: '2031-01', libelle: 'janv.' }],
+    a_clore_par_claude_sans_rien_demander: [{ bien: 'Relevés', document: 'Justificatifs des dépenses', periode: '2031-02', libelle: 'févr. (3)', debits: [{}, {}, {}], ou: 'factures' }] };
+  const h = V.introuvablesListe(d, ui);
+  assert.match(texte(h), /Voir les 2 papiers introuvables/);
+  assert.match(texte(h), /Facture box Bien A · janv\. 2031/);
+  assert.match(texte(h), /févr\. 2031 · 3 paiements sans facture · à chercher : factures/);
+  assert.equal(V.introuvablesListe({}, ui), '');
+});
