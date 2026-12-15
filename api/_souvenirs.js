@@ -10,7 +10,7 @@ import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_li
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js'; import { syncCoeur, garderSource } from './_memoire_coeur.js'; // RET3 (C91) : lue dans le cœur = seul le Journal est relu dans Notion
 import { versDossier, noter, ecrireFiche, dayParis, lirePageFiche, ecrirePageFiche } from './_dossiers.js';
-import { lienPC } from './_outlookpc.js';
+import { lienPC } from './_outlookpc.js'; import { resumeLien } from './_question_lien.js'; export { resumeLien };
 import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE, A_MOI } from './_liens.js';
 // 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
 // CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
@@ -415,17 +415,6 @@ export function relier(lignes, profils) {
     else if (m.mode === 'coach' && QUESTION_UTILE.test(m.pourquoi || '')) doutes.push({ ligne: l, ...m });
   }
   return doutes;
-}
-// D173 (15/12, Franck : « tes questions sont trop vagues ») : la question « ce mail concerne-t-il ce dossier ? » dit de quoi parle
-// le mail (qui, quand, début du texte lu dans le mail), pas seulement son objet ni un pourcentage.
-/** @param {any} d */
-export function resumeLien(d) {
-  const l = d.ligne || {}, mail = String(l.source || '').startsWith('mail');
-  const qui = l.source === 'mail_envoye' ? 'toi' : String(l.personnes || '').split(',')[0].trim();
-  const quand = l.quand ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }).format(new Date(l.quand)) : '';
-  const texte = plat(String(l.texte || '').replace(/^Pi[èe]ces jointes : [^\n]*\n?/i, '')).replace(/\s+/g, ' ');
-  const tete = [mail ? 'Mail' : 'Élément', qui && (l.source === 'mail_envoye' ? 'envoyé par toi' : 'de ' + qui), quand && 'du ' + quand].filter(Boolean).join(' ');
-  return coupe(`${tete}${texte ? ' : « ' + coupe(texte, 110) + ' »' : ''}. Oui = je le range dans ce dossier.`, 160);
 }
 export async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
