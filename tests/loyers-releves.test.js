@@ -327,3 +327,23 @@ test('BLOQUANT D255 : bloc de retenues = Σ des retenues lues sur les relevés r
     pointage: { lignes: [], entrees: [credit('2031-01-06', 900, 'VIR PLATEFORMEX'), credit('2031-02-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: R2 });
   assert.equal(futur.biens.find((x) => x.nom === 'A').horsTresorerie.filter((h) => h.dejaCompte).length, 0, 'février pas encore compté (mois en cours) : jamais « déjà compté »');
 });
+
+test('BLOQUANT D256 : bloc de retenues janv.-mars ; mois sans aucun loyer de ce payeur au registre = 0 de retenue → couvert si Σ au centime ; mois avec un loyer mais sans relevé relié → reste un bloc', async () => {
+  const rel = (m) => ({ versements: [{ id: `plateformex|R${m}`, payeur: 'plateformex', du: `2031-0${m}-03`, au: `2031-0${m}-11`, centimes: 90000 }],
+    lignes: [{ payeur: 'plateformex', bien: 'A', mois: `2031-0${m}`, loyer: 100000, retenues: 10000, versement: `plateformex|R${m}` }] });
+  const R13 = { versements: [...rel(1).versements, ...rel(3).versements], lignes: [...rel(1).lignes, ...rel(3).lignes], erreurs: [] };
+  const run = (moisLoyers, bloc = 20000) => cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: moisLoyers.map((m) => ({ date: `2031-0${m}`, montant: 100000, compte: true, source: 'Plateformex', objet: `séjours mois ${m}` })),
+      lignesCharges: [{ date: '2031-03-31', montant: bloc, deductible: bloc, traitement: 'Charge', categorie: 'Commissions', fournisseur: 'Plateformex', objet: 'Commissions janv.-mars', justificatif: 'relevés' }] }],
+    pointage: { lignes: [], entrees: [credit('2031-01-06', 900, 'VIR PLATEFORMEX'), credit('2031-03-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: R13 });
+  const ok = run([1, 3]).biens.find((x) => x.nom === 'A');
+  assert.equal(ok.preuve.blocs, 0, 'février sans loyer de ce payeur : 0, bloc couvert par janvier + mars');
+  assert.equal(ok.loyers - ok.depenses, 180000);
+  assert.equal(run([1, 2, 3]).biens.find((x) => x.nom === 'A').preuve.blocs, 1, 'février a un loyer sans relevé relié : reste un bloc');
+  assert.equal(run([1, 3], 20001).biens.find((x) => x.nom === 'A').preuve.blocs, 1, 'un centime d’écart : reste un bloc');
+  const blocLoyer = cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: [1, 3].map((m) => ({ date: `2031-0${m}`, montant: 100000, compte: true, source: 'Plateformex', objet: `séjours mois ${m}` })).concat([{ date: '2031-03-31', montant: 50000, compte: true, source: 'Plateformex', objet: 'séjours janv.-mars' }]),
+      lignesCharges: [{ date: '2031-03-31', montant: 20000, deductible: 20000, traitement: 'Charge', categorie: 'Commissions', fournisseur: 'Plateformex', objet: 'Commissions janv.-mars', justificatif: 'relevés' }] }],
+    pointage: { lignes: [], entrees: [credit('2031-01-06', 900, 'VIR PLATEFORMEX'), credit('2031-03-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: R13 });
+  assert.ok(blocLoyer.biens.find((x) => x.nom === 'A').preuve.blocs >= 1, 'loyers du payeur saisis en bloc sur ces mois : février n’est pas « sans loyer »');
+});

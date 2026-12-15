@@ -309,11 +309,13 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent?: true, sansDebit?: boolean, nonPaye?: boolean, cle?: string, bloc?: boolean, dejaCompte?: boolean}[]} */ ([]); // D218
     const blocs = /** @type {any[]} */ ([]); // D242
     let loyersRelies = 0, relevesRetenues = 0; const loyersARapprocher = /** @type {any[]} */ ([]); // D247
+    const loyersDuPayeur = new Set(); // D256 : payeur|mois (1-12) où le registre a au moins un loyer de ce payeur (bloc : tous ses mois)
     const retenuesLues = new Map(); // D255 : payeur|mois (1-12) → retenues lues sur les relevés de versement reliés (centimes)
     for (const [ir, r] of (b.lignesRecettes || []).entries()) {
       if (!r || !r.compte) continue;
       const m = moisDe(r.date, an);
       if (m === -1) continue; // autre année ou date illisible : déjà signalé par le registre (erreurs)
+      { const p = payeurRetenu(retenu, `${r.source || ''} ${r.objet || ''}`); if (p) for (const k of (estBloc(r.objet) ? (moisDuBloc(r.objet).length ? moisDuBloc(r.objet) : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) : [m])) loyersDuPayeur.add(`${p}|${k}`); } // D256
       if (estBloc(r.objet)) { if (compte(m)) { const x = { date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: -(Number(r.montant) || 0), source: `registre ${an}, onglet Recettes`, bloc: true }; horsTreso.push(x); blocs.push(x); } continue; } // D242
       // D247 (Franck 15/12 12 h 21, rappel coordinateur 17 h 24) : loyer sans crédit lu = hors trésorerie, « à prouver », bouton
       // « encaissé autrement » (espèces, compte non lu) ; reste au résultat comptable (onglet Recettes)
@@ -369,7 +371,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         // D255 : bloc de retenues d'un gérant ou d'une plateforme dont CHAQUE mois cité a ses retenues lues sur un relevé relié, et dont le
         // total = leur somme au centime : déjà dans la trésorerie (retenues lues, pièce + versement) ; ni compté une 2e fois ni « à découper »
         const pb = payeurRetenu(retenu, `${c.fournisseur || ''} ${c.justificatif || ''}`), mb = moisDuBloc(c.objet);
-        if (pb && mb.length >= 2 && mb.every((k) => retenuesLues.has(`${pb}|${k}`)) && mb.reduce((a, k) => a + retenuesLues.get(`${pb}|${k}`), 0) === v) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges : = retenues lues sur les relevés de versement des mêmes mois (déjà comptées)`, dejaCompte: true }); continue; }
+        if (pb && mb.length >= 2 && mb.every((k) => retenuesLues.has(`${pb}|${k}`) || !loyersDuPayeur.has(`${pb}|${k}`)) && mb.some((k) => retenuesLues.has(`${pb}|${k}`)) && mb.reduce((a, k) => a + (retenuesLues.get(`${pb}|${k}`) || 0), 0) === v) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges : = retenues lues sur les relevés de versement des mêmes mois (déjà comptées)`, dejaCompte: true }); continue; }
         if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, bloc: true }; horsTreso.push(x); blocs.push(x); }
         continue;
       }
@@ -500,7 +502,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       }
     });
     // D242 (G6) : totaux en bloc hors trésorerie, dits avec le lien du registre (une ligne = une pièce)
-    if (blocs.length) { const t = blocs.reduce((a, x) => a + Math.abs(x.montant), 0); dt.push({ texte: `${b.nom} : ${blocs.length} total${blocs.length > 1 ? 'aux' : ''} en bloc à découper`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € saisis en une ligne pour plusieurs mois, hors trésorerie jusqu’au découpage (une ligne par facture ou par relevé) : ${blocs.slice(0, 6).map((x) => `${x.libelle} ${(Math.abs(x.montant) / 100).toFixed(2).replace('.', ',')} €`).join(' ; ')}${blocs.length > 6 ? '…' : ''}`, actions: [{ libelle: 'Ouvrir le registre pour découper', lien: LIEN_REGISTRE(an) }] }); }
+    if (blocs.length) { const t = blocs.reduce((a, x) => a + Math.abs(x.montant), 0); dt.push({ texte: `${b.nom} : ${blocs.length} ${blocs.length > 1 ? 'totaux' : 'total'} en bloc à découper`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € saisis en une ligne pour plusieurs mois, hors trésorerie jusqu’au découpage (une ligne par facture ou par relevé) : ${blocs.slice(0, 6).map((x) => `${x.libelle} ${(Math.abs(x.montant) / 100).toFixed(2).replace('.', ',')} €`).join(' ; ')}${blocs.length > 6 ? '…' : ''}`, actions: [{ libelle: 'Ouvrir le registre pour découper', lien: LIEN_REGISTRE(an) }] }); }
     // D229 : la banque est le seul juge : un relevé dont ouverture + mouvements ≠ clôture rend l'appartement « non arrêté »
     const soldes = lignesBanque ? soldesDuBien(pointage && pointage.releves, b.nom, (biens || []).map((x) => x.nom), an, biensCompte) : null;
     if (soldes && soldes.ecarts.length) {
