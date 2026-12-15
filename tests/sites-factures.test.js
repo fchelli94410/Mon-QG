@@ -390,3 +390,14 @@ test('D198 : Free veut l’identifiant « fbx… » : le robot écarte une fiche
   assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
   assert.match(src, /mds-button/, 'Crédit Agricole : bouton <mds-button> cherché par son texte');
 });
+
+// D207 (15/12/2026) : RED a répondu « Compte bloqué » ; chaque nouvel essai prolonge le blocage
+test('D207 : RED en pause partout (robot du PC, passage en fenêtre neuve, robot GitHub)', () => {
+  const red = JSON.parse(lire('pc/sites-factures.json')).sites.find((s) => s.id === 'redsfr');
+  assert.equal(red.connexionSeule, false);
+  assert.match(red.remarque, /D207/);
+  assert.doesNotMatch(lire('pc/passage-sites.bat'), /redsfr/);
+  const robot = lire('robots/sites.mjs');
+  assert.match(robot, /redsfr: \{ login: '[^']+', enPause: /);
+  assert.ok(robot.indexOf('if (fiche.enPause)') > 0 && robot.indexOf('if (fiche.enPause)') < robot.indexOf('await comptesDuCoffre(site)'), 'pause lue avant les accès');
+});
