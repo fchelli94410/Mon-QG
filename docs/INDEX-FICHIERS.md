@@ -16,6 +16,7 @@
 | `api/_a_toi.js` | D225 (15/12) : règles de « À toi de faire » (causes en liste fermée, 5 voies, jamais deux fois, alerte en direct ou groupée, relance unique, compteur du mois) |
 | `api/_a_toi_op.js` | D225 : op=a-toi (liste et compteur, demande d'un robot, réponse de l'utilisateur, alertes) |
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
+| `public/a-toi.html` | D225 (15/12) : écran « À toi de faire » (/a-toi) : demandes ouvertes en 3 lignes, boutons « Y aller » et « C'est fait », compteur du mois |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
@@ -561,4 +562,5 @@
 | `tests/chiffres-compta.test.js` | D218 : lignes du résultat = résultat du registre au centime (bloquant) ; extourne hors trésorerie mais montrée ; outil lit la copie gardée d'abord ; société ; écran |
 | `tests/tresorerie-releves.test.js` | D222 : bloquant trésorerie = relevés : factures sans débit dehors, retenue comptée, un débit par ligne, avoir, somme, boutons, extourne jamais |
 | `tests/registre-lignes.test.js` | D226 : validations de la recette ajoutée et de la ligne corrigée, ligne trouvée une seule fois |
+| `tests/soldes-releves.test.js` | D229 : bloquant soldes des relevés au centime, appartement « non arrêté » si écart |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

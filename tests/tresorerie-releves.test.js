@@ -109,7 +109,7 @@ test('BLOQUANT D224 : chaque trésorerie dit sur quoi elle est arrêtée (dépen
   const r = cf([C('2031-04-01', 2000, 'Boutique', 'a'), C('2031-10-30', 30000, 'Conciergerie du coin', 'ménage'), C('2031-09', 36156, 'Gérant X', 'honoraires', 'Relevés gérant')],
     [D('2031-04-03', 20, 'CB BOUTIQUE')]);
   const p = r.biens[0].preuve;
-  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, loyersRapproches: false });
+  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, loyersRapproches: false, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
   assert.equal(r.total.preuve.depensesProuvees, 2);
   assert.equal(r.total.preuve.aProuver, 30000);
   assert.equal(r.total.preuve.loyersRapproches, false, 'jamais dit rapproché tant que ce n’est pas codé');

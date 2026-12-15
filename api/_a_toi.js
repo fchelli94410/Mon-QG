@@ -90,5 +90,5 @@ export function texteAlerte(a) {
   if (!n) return null;
   const premiere = (a.immediates[0] || a.groupee[0] || a.relances[0]);
   const titre = a.immediates.length ? 'Mon QG : à faire tout de suite' : `Mon QG : ${n} chose${n > 1 ? 's' : ''} à faire`;
-  return { titre, corps: `${premiere.quoi}${n > 1 ? ` (et ${n - 1} autre${n > 2 ? 's' : ''})` : ''}`.slice(0, 200), lien: a.immediates.length || n === 1 ? premiere.lien : '/' }; // '/' tant que l'écran /a-toi n'existe pas (lot 2)
+  return { titre, corps: `${premiere.quoi}${n > 1 ? ` (et ${n - 1} autre${n > 2 ? 's' : ''})` : ''}`.slice(0, 200), lien: a.immediates.length ? premiere.lien : '/a-toi' }; // alerte groupée ou relance : l'écran « À toi de faire »
 }
