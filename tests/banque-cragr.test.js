@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { aPrendre, nomDocument, adresseDocument, prendreCragr } from '../pc/banque-cragr.mjs';
+import { relevesN26, prendreN26 } from '../pc/banque-n26.mjs';
+import { validationTelephone } from '../pc/seance.mjs';
 import { validerConfig } from '../pc/sites.mjs';
 
 const CONF = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8'));
@@ -66,4 +68,27 @@ test('D209 : robot : prise au téléchargement et au passage, sans quitter la pa
   assert.equal(banques.length, 3);
   // ouvrir l'adresse du hub sans passer par le menu donne une page d'erreur (vu le 15/12) : documents reste vide
   for (const s of banques) { assert.equal(s.documents, null, s.id); assert.ok(s.clavierVirtuel, s.id); }
+});
+test('D209 : validation sur le téléphone : attendue sans rien cliquer, abandon à l’heure limite', async () => {
+  const page = { waitForTimeout: async () => {} }; let n = 0;
+  assert.equal(await validationTelephone(page, async () => ++n > 2, Date.now() + 5000, 1), true);
+  assert.equal(await validationTelephone(page, async () => false, Date.now() + 30, 1), false);
+  assert.equal(await validationTelephone(page, async () => { throw new Error('page qui change'); }, Date.now() + 30, 1), false);
+});
+test('D209 : N26 : mois finis de la durée voulue, sans doublon, le plus récent d’abord, jamais une autre adresse', () => {
+  const u = (x) => 'https://app.n26.com/download-statement/' + x;
+  const l = relevesN26([u('statement-2026-12'), u('statement-2026-10'), u('statement-2026-11'), u('statement-2026-11'), u('before_fr_migration_statement-2023-01'), u('before_fr_migration_statement-2022-12'), 'https://ailleurs.fr/download-statement/statement-2026-09'], { jour: '2026-12-15', annees: 3 });
+  assert.deepEqual(l.map((x) => x.mois), ['2026-11', '2026-10', '2023-01']);
+});
+test('D209 : N26 : une page au lieu du PDF = pause puis le même relevé ; un relevé déjà pris n’est jamais repris', async () => {
+  const adresses = ['2026-11', '2026-10'].map((m) => 'https://app.n26.com/download-statement/statement-' + m), demandes = [];
+  const loc = { first: () => loc, waitFor: async () => {}, evaluate: async () => {}, evaluateAll: async () => adresses };
+  const page = { locator: () => loc, waitForTimeout: async () => {}, evaluate: async (f, u) => { demandes.push(u.slice(-7)); return { statut: 200, b64: Buffer.from(demandes.length === 1 ? '<html>' : '%PDF-1.4').toString('base64') }; } };
+  const b = { pris: 0, deja: 0, erreur: '' }, pris = { 'n26|releve|statement-2026-10': '2026-12-15' };
+  await prendreN26(page, { id: 'n26' }, b, Date.now() + 60000, { log: () => {}, pris, jour: '2026-12-15', sortie: fs.mkdtempSync(path.join(os.tmpdir(), 'n26-')), liste: CONF.listeBanque });
+  assert.deepEqual(demandes, ['2026-11', '2026-11']); assert.equal(b.pris, 1); assert.equal(b.deja, 1); assert.equal(b.erreur, '');
+});
+test('D209 : N26 : jamais pendant un passage de nuit (pas de demande sur le téléphone sans prévenir)', () => {
+  assert.match(fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8'), /SEUL \? s\.id === SEUL : !s\.telephone/);
+  assert.equal(CONF.sites.find((s) => s.id === 'n26').telephone, true);
 });
