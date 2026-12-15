@@ -39,7 +39,7 @@ export function pageUnJour(d) {
     + '<p class="unjour-aide">Sans date. Touche une ligne pour lui donner un jour ; Claude te les repropose au tri.</p>'
     + (l.length ? `<div class="carte taches-tout"><ul class="liste afaire-liste" aria-label="Un jour">${l.map((x) => ligneTache(x)).join('')}</ul></div>`
       : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien sans date</b><p>Tout ce que tu as noté a un jour.</p></div></div>`)
-    + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="annonce" role="status" aria-live="polite"></div></div>';
+    + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="tirer" aria-hidden="true"><span class="roue"></span></div><div class="annonce" role="status" aria-live="polite"></div></div>';
 }
 export const squeletteUnJour = () => '<div class="a4 p6 unjour-tel charge" aria-busy="true" aria-label="Chargement"><h1 class="titre"><span>Un jour</span></h1>'
   + `<div class="carte">${[200, 160, 220].map((w) => `<div class="sq-ligne"><span class="c"></span><span><span class="sq" style="width:${w}px;height:19px"></span></span></div>`).join('')}</div></div>`;

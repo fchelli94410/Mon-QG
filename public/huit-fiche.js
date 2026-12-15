@@ -71,7 +71,7 @@ export function fermerFiche8() {
  *   apres?: () => any, cocher?: () => any, titreChange?: (t: string) => any, rdv?: { titre: string, detail: string, lien: string | null, jour: string | null } | null }} o
  */
 /** C143 (utilisateur, 15/12 : « zéro latence… comme Trello ») : une fiche déjà lue revient tout de suite ; sinon la carte
- *  donne titre, nature et détail à l'instant ; la lecture complète remplace ensuite (les boutons marchent dès qu'elle est là). */
+ *  donne titre, nature et détail à l'instant ; la lecture complète remplace ensuite. */
 const FICHES = new Map();
 export async function ouvrirFiche8(id, o) {
   fermerFiche8();
@@ -81,17 +81,14 @@ export async function ouvrirFiche8(id, o) {
   el.innerHTML = vite ? pageFiche8(vite) : '<div class="h8-f-boite"><p class="h8-charge">Claude prépare la fiche…</p></div>';
   document.body.appendChild(el); document.body.classList.add('h8-fiche-ouverte');
   ouverte = { el, id };
-  let f;
-  try { f = await o.api('&vue=fiche8&id=' + encodeURIComponent(id)); } catch (e) { f = { introuvable: true, message: e.message }; }
-  if (f && !f.introuvable && !o.rdv) FICHES.set(id, f);
-  if (!ouverte || ouverte.el !== el) return;
-  if (o.rdv) f = { ...(f && f.prep ? f : { titre: o.rdv.titre, detail: o.rdv.detail }), genre: 'rdv', lien: o.rdv.lien, date: o.rdv.jour, aujourdhui: f && f.aujourdhui }; // C106
-  el.innerHTML = pageFiche8(f);
-  brancherEcriture(el, f, o);
-  let motAvant = (f.mot && f.mot.texte) || '';
+  // C145 : les boutons (×, Fait, Archiver…) répondent dès l'ouverture, sans attendre le serveur ; une note commencée pendant la lecture
+  // n'est ni perdue ni écrite à la place de celle d'avant (elle se met à la suite)
+  let lue = !!FICHES.get(id), motAvant = (vite && vite.mot && vite.mot.texte) || '';
+  const lecture = Promise.resolve(o.api('&vue=fiche8&id=' + encodeURIComponent(id))).catch((e) => ({ introuvable: true, message: e.message }));
+  const ensemble = (/** @type {any} */ x, /** @type {string} */ texte) => { const d = (x && x.mot && x.mot.texte) || ''; return d && !texte.startsWith(d) ? d + '\n' + texte : texte; };
   const garder = async () => {
     const ta = /** @type {HTMLTextAreaElement | null} */ (el.querySelector('[data-mot]')); if (!ta || ta.value === motAvant) return;
-    motAvant = ta.value; await o.action({ action: 'mot', id, texte: ta.value }, null);
+    let texte = ta.value; motAvant = texte; if (!lue) texte = ensemble(await lecture, texte); await o.action({ action: 'mot', id, texte }, null); const g = FICHES.get(id); if (g) FICHES.set(id, { ...g, mot: { ...(g.mot || {}), texte } });
   };
   const fermer = () => { garder(); const t = /** @type {HTMLElement | null} */ (document.activeElement); if (t && el.contains(t)) t.blur(); fermerFiche8(); };
   el.addEventListener('focusout', (e) => { if (/** @type {HTMLElement} */ (e.target).matches('[data-mot]')) garder(); });
@@ -108,5 +105,19 @@ export async function ouvrirFiche8(id, o) {
     if (c.closest('[data-deplacer]')) { const j = /** @type {HTMLInputElement} */ (el.querySelector('[data-jour]')).value; if (j) o.action({ action: 'glisser', id, jour: j }).then(() => { fermerFiche8(); if (o.apres) o.apres(); }); }
   });
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermer(); });
+  let f = await lecture;
+  if (f && !f.introuvable && !o.rdv) FICHES.set(id, f);
+  if (!ouverte || ouverte.el !== el) return;
+  if (o.rdv) f = { ...(f && f.prep ? f : { titre: o.rdv.titre, detail: o.rdv.detail }), genre: 'rdv', lien: o.rdv.lien, date: o.rdv.jour, aujourdhui: f && f.aujourdhui }; // C106
+  const ta = /** @type {HTMLTextAreaElement | null} */ (el.querySelector('[data-mot]')), tape = ta && ta.value !== motAvant ? ta.value : null, dedans = !!ta && document.activeElement === ta;
+  const texte = tape === null ? null : lue ? tape : ensemble(f, tape);
+  lue = true; if (ta) motAvant = ta.value; // remplacer la page fait sortir du champ : rien ne part à ce moment-là
+  el.innerHTML = pageFiche8(f);
+  motAvant = (f.mot && f.mot.texte) || ''; // la note tapée part à la sortie du champ
+  brancherEcriture(el, f, o);
+  const n = /** @type {HTMLTextAreaElement | null} */ (el.querySelector('[data-mot]'));
+  if (n && texte !== null) n.value = texte;
+  if (n && texte !== null && !dedans) garder();
+  if (n && dedans) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
 }
 if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ouverte && !ouverte.el.contains(/** @type {Node} */ (e.target))) fermerFiche8(); });

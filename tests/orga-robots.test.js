@@ -277,3 +277,16 @@ test('MES4 (relecture C86, M1) : base injoignable au moment du « rétabli » : 
   await surveillerRobots(o(3));
   assert.equal(retablis.length, 2, 'fermée une seule fois');
 });
+
+test('C144 : une carte « Rangement de nuit en panne » restée ouverte après un état « inconnu » se ferme quand le robot est vert', async () => {
+  const titre = 'Robot « Rangement de nuit des mails » en panne : le faire réparer par Claude';
+  const base = baseMemoire({ qg_taches: [{ id: 'p1', statut: 'ouverte', source: 'garde', titre }] });
+  base.kv.set('tri:nuit', nuitOk);
+  base.kv.set('robots:etat', { quand: new Date(T0 - 3600e3).toISOString(), robots: [{ id: 'nuit', etat: 'inconnu' }] });
+  const retablis = [], o = { base, gh: faux(), alerter: async () => ({ ok: true }), retablir: async (x) => { retablis.push(x.robot); }, maintenant: T0 };
+  await surveillerRobots(o);
+  assert.deepEqual(retablis, ['Rangement de nuit des mails']);
+  await base.modifier('qg_taches', 'p1', { statut: 'faite' });
+  await surveillerRobots({ ...o, maintenant: T0 + 60e3 });
+  assert.equal(retablis.length, 1, 'plus de carte ouverte : rien de plus');
+});

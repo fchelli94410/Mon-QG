@@ -5,6 +5,7 @@
 import { coeur, verifierRendezVous } from './index.js';
 import { effets, quandLisible, ouiNon } from './guichet.js';
 import { texteMemesTaches } from './questionsForme.js';
+import { tacheDeRobot } from './technique.js'; // C146
 import { PAS_CLAIRE } from './questionsFile.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { texteDoute, estMoi } from '../_fermeture.js';
@@ -93,7 +94,7 @@ async function donnees(c) {
     c.base.lire('qg_relances', { statut: 'ouverte' }),
     c.base.lire('qg_questions', { statut: 'ouverte' })
   ]);
-  return (await import('./estimations.js')).avecRangs(c.base, { taches, relances, questions }); // TAC12, TAC13 : place à la main, priorité, durée
+  return (await import('./estimations.js')).avecRangs(c.base, { taches: taches.filter((t) => !tacheDeRobot(t)), relances, questions }); // TAC12, TAC13 : place à la main, priorité, durée
 }
 // DON1 (D3, 08/12) : base illisible = « je n'arrive pas à lire tes données » (écran entier), jamais une liste vide
 export const lireDonnees = (c) => donnees(c).catch((e) => { throw Object.assign(new Error('Je n’arrive pas à lire tes données. Réessaie dans un moment.'), { manque: [{ source: 'D3', texte: 'Je n’arrive pas à lire tes données.' }], cause: e }); });

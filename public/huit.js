@@ -9,8 +9,8 @@
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { QUESTIONS_A_L_ECRAN } from './accueil.js?v=16'; // C130
 import { brancherGlisser } from './huit-glisser.js?v=1';
-import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=8';
-import { ordreTel, estMail, compteJour, bandeauTel } from './jours-tel.js?v=16'; // C142 : mêmes règles que l'iPhone
+import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
+import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=19'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -150,7 +150,7 @@ export async function chargerPlanche(vue) {
   else dessiner(); // C143 : déjà lu = affiché tout de suite, la lecture qui suit le met à jour
   try { donnees = await o.api('&vue=huit'); } catch (e) { if (!donnees && $('#contenu')) $('#contenu').innerHTML = `<div class="h8-page"><p class="h8-manque">${esc(o.messageErreur ? o.messageErreur(e) : e.message)}</p></div>`; return true; }
   if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: donnees.aujourdhui, questions: donnees.questions };
-  dessiner();
+  dessiner(); rafraichirCompteur(donnees);
   return true;
 }
 
@@ -208,6 +208,7 @@ function aller(v) {
 function clicPlanche(e) {
   if (!actif() || !e.target.closest('.h8-page')) return;
   const a = e.target.closest('[data-aller]'); if (a) { aller(a.dataset.aller); return; }
+  const cp = e.target.closest('[data-compteur]'); if (cp) { ouvrirListe(cp.dataset.compteur); return; } // C144
   if (e.target.closest('[data-commencer]')) { commencer(); return; } // C122 (R2)
   const rp = e.target.closest('[data-defile], [data-point]'); if (rp) { defiler(rp); return; } // C122 (H5)
   const aj = e.target.closest('[data-ajout]'); if (aj) { formAjout(aj.closest('.h8-col')); return; }
@@ -219,19 +220,26 @@ function clicPlanche(e) {
   ouvrir(li); // C106 : un rendez-vous ouvre aussi la fiche (« Ouvrir dans l'agenda », préparation AGE14)
 }
 
-function ouvrir(li) {
+// C144 : un compteur du bandeau ouvre sa liste (même page que l'iPhone, en fenêtre)
+function ouvrirListe(quoi) {
+  if (!donnees) return;
+  ouvrirCompteur(quoi, donnees, outilsListe(donnees, { relire: () => chargerPlanche('jour'), retour: 'Fermer', ouvrirCarte: (li, x) => ouvrir(li, x),
+    ouvrirRdv: (li) => { const c = document.querySelector(`.h8-carte[data-id="${CSS.escape(li.dataset.id)}"]`); if (c) ouvrir(c); } }, o));
+}
+
+function ouvrir(li, liste = null) {
   document.querySelectorAll('.h8-carte.choisie').forEach((x) => x.classList.remove('choisie'));
   li.classList.add('choisie');
   const col = li.closest('.h8-col');
   const t = li.querySelector('.h8-t');
   const rdv = li.dataset.genre === 'rdv' ? { titre: t ? t.textContent : '', detail: (li.querySelector('.h8-d') || {}).textContent || '', lien: li.dataset.lien || null, jour: col ? col.dataset.jour : null } : null;
   const carte = ((donnees && donnees.jours) || []).flatMap((j) => j.cartes || []).find((c) => String(c.id) === li.dataset.id) || null; // C143 : la fiche s'ouvre tout de suite avec ce que la carte sait
-  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, carte, cocher: () => cocher(li),
+  ouvrirFiche8(li.dataset.id, { api: o.api, action: o.action, mail: o.mail, toast: o.toast, rdv, carte, cocher: () => (liste ? liste.faire() : cocher(li)),
     titreChange: (x) => { if (t && t.lastChild) t.lastChild.textContent = x; },
-    dossier: (id) => import('./dossiers.js?v=9').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id) });
+    dossier: (id) => import('./dossiers.js?v=10').then((m) => m.ouvrirDossier(id, null, o)).catch(() => o.toast('Le dossier ne s’ouvre pas : réessaie')), attente: () => import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, liste ? { ...o, ...liste } : o)).catch(() => o.toast('L’attente ne s’ouvre pas : réessaie')), apres: () => chargerPlanche('jour'), archiver: (id) => archiver(id).then(() => { if (liste) liste.charger(); }) });
 }
 
-// ECR24 : cocher ne fait pas disparaître la carte : elle reste à sa place, cochée ; un 2e clic la remet à faire
+// ECR24, C146 : cocher ne fait pas disparaître la carte : elle reste, cochée, en fin de liste ; un 2e clic la remet à faire
 async function cocher(li) {
   const id = li.dataset.id, genre = li.dataset.genre, faite = li.classList.contains('faite');
   if (li.dataset.envoi) return; // relecture DC09 (6) : un seul envoi à la fois par carte
@@ -245,6 +253,7 @@ async function cocher(li) {
   const r = await o.action(corps, null).finally(() => { delete li.dataset.envoi; });
   if (!r || r.ok === false) { li.classList.toggle('faite', faite); return; }
   li.dataset.glisse = faite ? '1' : '0'; // une carte faite ne se glisse pas
+  const col = li.closest('.h8-col'); rangerFaite(li, !faite, () => { if (col) remettreEntres(col); }); // C146 : cochée = fin de liste
   majNombres();
 }
 function majNombres() {
