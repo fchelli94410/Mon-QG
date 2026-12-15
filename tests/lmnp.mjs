@@ -147,7 +147,7 @@ assert.deepEqual(l25b.controles.filter((x) => !x.ok), []);
 const BN25 = [{ Poste: 'Emprunts', Montant: 471324 }, { Poste: 'Fournisseurs', Montant: 1032 }, { Poste: 'Disponibilités', Montant: 0 }];
 const a25 = liasseLMNP(c25, { immobilisations: IM25, bilanN: BN25 }).a;
 assert.equal(a25.cases, null);
-assert.ok(a25.manque.some((m) => /capital de l'exploitant/.test(m)) && a25.manque.some((m) => /apports et prélèvements/.test(m)));
+assert.ok(a25.manque.some((m) => /capital de l'exploitant/.test(m)) && a25.manque.some((m) => /^apports de l'exploitant/.test(m)) && a25.manque.some((m) => /^prélèvements de l'exploitant/.test(m)));
 assert.equal(liasseLMNP(c25, { immobilisations: IM25 }).a.cases, null); // sans onglet « Bilan N » : à compléter, jamais 0
 // 2031 bis (cadres E et I) = 14 096 ; état 39 C 2025 avec 13 292 reportés : tout imputé (G = 13 292, H = 0, règle du Conseil d État)
 assert.equal(l25.d2031bis.E.quotePartNonPro, E(14096));
