@@ -4,6 +4,7 @@
 import { g, cheminApi } from './_jsonsur.js';
 import { reglesChemin, oublierCaches } from './_lmnp.js';
 import { ajouterEntree } from './_reglees.js';
+import { enFile } from './_porte.js';
 
 export async function noterPointRegle(at, an, e) {
   const chemin = reglesChemin(an);
@@ -23,6 +24,9 @@ export async function noterPointRegle(at, an, e) {
 /** @param {any} at @param {number} an @param {any[]} entrees */
 export async function noterPointsRegles(at, an, entrees) {
   const chemin = reglesChemin(an);
+  return enFile(`regles|${chemin}`, () => noterDansFile(at, an, chemin, entrees)); // relecture D215 : deux clics rapprochés ne perdent rien
+}
+async function noterDansFile(at, an, chemin, entrees) {
   const lu = await g(at, cheminApi(chemin) + ':/content');
   if (lu !== null && !Array.isArray(lu)) throw new Error('« Points réglés.json » est illisible : rien n\'est enregistré.');
   let registre = lu || []; const ajoutes = [], deja = [];

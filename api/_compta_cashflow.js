@@ -220,9 +220,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const nom = `${p.banque} n° ${p.numero}`;
       // B3 : un doute ne vaut que pour ses années (aVerifierAnnees), et ne rend incomplet que s'il touche le montant
       const empPret = empreintePoint(b.nom, `pret_a_verifier ${p.numero}`, an);
-      if (p.aVerifier && (!p.aVerifierAnnees || p.aVerifierAnnees.includes(an)) && !reglees.has(empPret)) {
+      // relecture D215 (MINEUR 3) : « C'est le bon prêt » ne lève qu'un doute sans effet sur le montant (aVerifierBloquant false)
+      if (p.aVerifier && (!p.aVerifierAnnees || p.aVerifierAnnees.includes(an)) && !(p.aVerifierBloquant === false && reglees.has(empPret))) {
         const d = { texte: `${b.nom} : ${p.aVerifierCourt ? String(p.aVerifierCourt) : `prêt ${p.banque} à vérifier`}`, detail: `prêt ${nom} : ${p.aVerifier}`,
-          actions: [regler('C’est le bon prêt', [empPret], `${b.nom} : prêt ${p.banque} n° ${p.numero} ${an}`, 'prêt confirmé à l’écran : les débits lus sont bien ceux de ce prêt')] };
+          actions: p.aVerifierBloquant === false ? [regler('C’est le bon prêt', [empPret], `${b.nom} : prêt ${p.banque} n° ${p.numero} ${an}`, 'prêt confirmé à l’écran : les débits lus sont bien ceux de ce prêt')] : [{ libelle: 'Déposer le tableau du prêt', action: 'deposer' }, { libelle: 'Ouvrir les réglages', lien: '/reglages-compta' }] };
         if (p.aVerifierBloquant === false) dt.push(d); else { aVerifier.push(String(p.aVerifier)); al.push(d); }
       }
       const debut = p.debut ? String(p.debut) : null, fin = p.fin ? String(p.fin) : null;
@@ -243,11 +244,12 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (!attendu(m)) { if (!du.length) continue; }
         else attendus++;
         const pm = parMois[m - 1];
-        if (!du.length && dejaRegle(b.nom, `pret_sans_echeance ${p.numero}`, m)) continue; // D215 : « pas d'échéance ce mois-là » répondu à l'écran
+        if (!du.length && dejaRegle(b.nom, `pret_sans_echeance ${p.numero}`, m)) { attendus--; continue; } // D215 : « pas d'échéance ce mois-là » répondu à l'écran (plus attendu, jamais « lu »)
         if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
-        if (negatif && !dejaRegle(b.nom, `pret_rembourse ${p.numero}`, m)) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
+        // relecture D215 (MOYEN 1) : sans aucun débit positif, l'échéance n'est pas lue : le bouton « remboursement » ne la rend pas complète
+        if (negatif && (!dejaRegle(b.nom, `pret_rembourse ${p.numero}`, m) || s === 0)) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
         if (du.length > 1 && close && !negatif && releveLu(p.compte, m) && !rejets.some((l) => moisDuDebit(l, an) === m)) doublesClos.push(m);
         else if (du.length > 1 && !dejaRegle(b.nom, `pret_plusieurs ${p.numero}`, m)) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
         const part = p.quotePart === 'bien' && qp != null ? Math.round(s * qp / 100) : s;

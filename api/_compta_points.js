@@ -5,7 +5,7 @@
 //    l'année (api/_reglees_ecrire.js) ; seules les empreintes des points de trésorerie (document « tresorerie ») sont permises :
 //    un bouton ne masque jamais un écart de calcul ni un papier manquant.
 //  - op=ouvrir-registre (GET ?an=) : ouvre le registre LMNP de l'année dans OneDrive (lien du fichier, redirection 302).
-export const EMPREINTE_POINT = /^[a-z0-9 '’.-]{1,60}\|tresorerie\|20\d\d(-(0[1-9]|1[0-2]))?\|[a-z_ 0-9]{3,60}\|$/;
+export const EMPREINTE_POINT = /^[a-z0-9 '’.()&/-]{1,60}\|tresorerie\|20\d\d(-(0[1-9]|1[0-2]))?\|[a-z_ 0-9]{3,60}\|$/;
 export const MAX_EMPREINTES = 24;
 
 /** Contrôle du corps (pur, testé). @returns {{ erreur: string } | { an: number, entrees: any[] }} */
