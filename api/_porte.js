@@ -445,13 +445,13 @@ export const anneesGestion = (cle, an) => (/^doc\|.*\|unique$/.test(String(cle))
 /** Lot de l'écran (plusieurs clés) vérifié EN ENTIER avant la première écriture : une clé illisible, ou une année signée (toutes
  * les années touchées par toutes les clés) sans motif = tout est refusé, rien n'est écrit.
  * @param {string} societe @param {any} an @param {string[]} cles @param {string} decision
- * @param {{ motif?: string, lire?: () => Promise<any>, lireEtat?: (k: string) => Promise<any> }} [o] */
-export async function verifierLotGestion(societe, an, cles, decision, { motif = '', lire, lireEtat } = {}) {
+ * @param {{ motif?: string, lire?: () => Promise<any>, lireEtat?: (k: string) => Promise<any>, libelles?: Record<string, string> }} [o] */
+export async function verifierLotGestion(societe, an, cles, decision, { motif = '', lire, lireEtat, libelles = {} } = {}) { // D206 : libelles = { clé d'entrée : libellé } (revue unique)
   const { societeDe, decisionGestionValide, libelleDecision } = await import('./_gestion.js');
   const { anValide } = await import('./_lmnp_dates.js');
   const soc = societeDe(societe);
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
-  const illisible = (c) => !soc || !decisionGestionValide(c, decision, soc) || (libelleDecision(c, '') || {}).erreur;
+  const illisible = (c) => !soc || !decisionGestionValide(c, decision, soc) || (libelleDecision(c, libelles[c] || '') || {}).erreur;
   const mauvaise = (cles || []).find(illisible);
   if (!soc || !cles || !cles.length || mauvaise !== undefined) {
     return { erreur: `décision illisible${mauvaise ? ` (${String(mauvaise).slice(0, 60)})` : ''} : rien n'est écrit` };
