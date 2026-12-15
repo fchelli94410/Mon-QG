@@ -52,6 +52,7 @@ async function refaire2025(j) {
 
 // Compare sans jamais afficher les valeurs : en cas d'écart, seules les clés (comptes, cases, biens) sont citées.
 const cles = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter((k) => JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k]));
+const sansA = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !/^a\./.test(k))); // D234 (G2)
 const pareil = (a, b, nom) => { if (JSON.stringify(a) !== JSON.stringify(b)) assert.fail(`${nom} : écart nouveau ou changé (clés : ${cles(a, b).join(', ').slice(0, 300) || 'ordre ou forme'})`); };
 const ecarts = (c) => Object.fromEntries(c.lignes.filter((l) => l.etat !== 'non_compare').map((l) => [l.compte || l.case, l.etat === 'egal' ? 0 : l.ecart]));
 
@@ -65,8 +66,13 @@ test('D72 : 2025 refait depuis le registre = chiffres figés, sans erreur de lec
 
 test('D72 : chaque compte du FEC et du grand livre, chaque case de la liasse = cabinet, ou l’écart connu exactement', { skip: SAUTE }, async () => {
   const { p } = await refaire2025(REGISTRE);
+  // D234 (G2) : le bilan 2033-A (cases a.*) est désormais calculé depuis les écritures : chaque case DOIT être égale au cabinet
+  // (avant, « non comparé » : bilan repris du cabinet, hors des chiffres figés). Les autres cases restent comparées aux chiffres figés.
+  const casesA = Object.entries(ecarts(p.comparaison.liasse)).filter(([k]) => /^a\./.test(k));
+  assert.ok(casesA.length >= 7, 'bilan 2033-A 2025 comparé au cabinet');
+  for (const [k, v] of casesA) assert.equal(v, 0, k + ' (bilan 2033-A) différent du cabinet');
   for (const k of ['fec', 'grandlivre', 'liasse']) {
-    pareil(ecarts(p.comparaison[k]), FIGE[k], k);
+    pareil(k === 'liasse' ? sansA(ecarts(p.comparaison[k])) : ecarts(p.comparaison[k]), k === 'liasse' ? sansA(FIGE[k]) : FIGE[k], k);
     assert.equal(p.comparaison[k].resume.aExpliquer, 0, `${k} : écart à expliquer`);
   }
   pareil(p.comparaison.d2042.resume, FIGE.resume.d2042, 'déclaration 2042');
@@ -81,7 +87,7 @@ test('D72 : le test casse vraiment : 100 € de plus sur une charge du registre 
   const { p } = await refaire2025(j);
   assert.equal(p.comparaison.fec.resume.aExpliquer, 0, 'le rapprochement seul reste vert (raison du figeage)');
   assert.ok(cles(ecarts(p.comparaison.fec), FIGE.fec).length > 0, 'FEC : l’écart ajouté doit se voir');
-  assert.ok(cles(ecarts(p.comparaison.liasse), FIGE.liasse).length > 0, 'liasse : l’écart ajouté doit se voir');
+  assert.ok(cles(sansA(ecarts(p.comparaison.liasse)), sansA(FIGE.liasse)).length > 0, 'liasse : l’écart ajouté doit se voir'); // D234 : hors bilan 2033-A, toujours égal au cabinet
 });
 
 // D110 (lot F1 FCI, 14/12/2026) : même règle pour la société à l'IS. Le résultat 2025 affiché par /compta (api/_compta_etat.js ›

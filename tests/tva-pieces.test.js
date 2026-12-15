@@ -34,3 +34,11 @@ test('ventes : dossier de l’année absent ou facture illisible = incomplètes'
   assert.equal(r3.ventesCompletes, true);
   assert.equal(r3.ventes[0].ttc, 120000);
 });
+
+test('dossier des ventes donné en fonction de l’année (chargeur de réglages) : lu pour l’année demandée', async () => {
+  const vus = [];
+  const deps = { ...base([], {}, {}), lister: async (d) => { vus.push(d); return { fichiers: [] }; } };
+  const r = await piecesTVA('x', { op: 'soc', an: 2026, cfg: { ventes: { dossiers: [(an) => `Ventes/${an}`] } }, operations: [] }, deps);
+  assert.deepEqual(vus, ['Ventes/2026', 'Ventes/2025']);
+  assert.equal(r.ventesCompletes, true);
+});
