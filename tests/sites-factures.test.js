@@ -57,7 +57,7 @@ test('COL7 : pages documents / paiement / profil — le motif « déconnecté »
 
 test('config des sites : aucun champ secret, aucun identifiant, numéro de compte ni impots.gouv / FranceConnect (SEC3)', () => {
   const sites = JSON.stringify(CONF.sites);
-  for (const s of CONF.sites) assert.doesNotMatch([s.id, s.nom, s.connexion, s.documents, s.paiement, s.profil].join(' '), /impots|franceconnect/i, s.id);
+  for (const s of CONF.sites) assert.doesNotMatch([s.id, s.nom, s.connexion, s.documents, s.paiement, s.profil].join(' '), s.id === 'impotspart' ? /franceconnect/i : /impots|franceconnect/i, s.id); // D227 : seule exception, en lecture seule
   assert.doesNotMatch(TEXTE, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'aucune adresse e-mail');
   assert.doesNotMatch(TEXTE, /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,}/, 'aucun IBAN');
   assert.doesNotMatch(sites.replace(/https:\/\/[^"]+/g, ''), /\d{6,}/, 'aucun numéro de compte ou de client');
@@ -238,7 +238,7 @@ test('G1 : saisie seulement sur une page https du domaine du site ; jamais Googl
   // chaque saisie est précédée du contrôle du domaine, et la navigation vers impots.gouv / FranceConnect est coupée
   const lignes = FACTURES.split('\n');
   lignes.forEach((l, i) => { if (/\.fill\(/.test(l)) assert.match(lignes.slice(Math.max(0, i - 3), i).join('\n'), /horsDomaine\(page, s\)/, `contrôle du domaine avant : ${l.trim()}`); });
-  assert.match(FACTURES, /ctx\.route\(ADRESSES_INTERDITES, \(r\) => r\.abort\(\)\)/);
+  assert.match(FACTURES, /ctx\.route\(ADRESSES_INTERDITES, gardeImpots\)/); assert.match(FACTURES, /ctxFrais\.route\(ADRESSES_INTERDITES, gardeImpots\)/); assert.doesNotMatch(FACTURES, /lectureImpots|LECTURES/); // D227
 });
 
 test('G2 : masquage renforcé (insécables, minuscules, compte, cryptogramme visuel, mot de passe à la ligne, jetons) ; code postal, e-mail et téléphone visibles', () => {

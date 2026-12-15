@@ -26,7 +26,7 @@ export async function opAToi(req, res, d = {}) {
     const v = s1.ok ? verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande'], dernier: Number((valeurEtat(await lire(CLE_DERNIER_PC_ATOI)) || {}).ts) }) : s1;
     if (!v.ok) return send(res, v.raison.startsWith('action') ? 403 : 401, { erreur: v.raison });
     await ecrire(CLE_DERNIER_PC_ATOI, { ts: v.ts }); // anti-rejeu, noté avant tout effet
-    corps.demande = { ...demandeSignee(corps.demande), source: 'robot du PC' };
+    corps.demande = { ...demandeSignee(corps.demande), source: `robot du PC${demandeSignee(corps.demande).source ? ` (${demandeSignee(corps.demande).source.slice(0, 40)})` : ''}` };
     robot = true;
   }
   if (corps.action === 'alertes' && !robot) return send(res, 401, { erreur: 'robot GitHub seulement' });

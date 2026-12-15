@@ -23,15 +23,20 @@ const SIG = /^[A-Za-z0-9_-]{80,100}$/; // signature Ed25519 = 64 octets = 86 car
 
 /** D225 (15/12) : demande « À toi de faire » du PC, réduite aux champs signés (rien d'autre n'est gardé par le serveur). */
 export function demandeSignee(d) {
-  const x = d && typeof d === 'object' ? d : {};
-  return { sujet: String(x.sujet ?? ''), cause: String(x.cause ?? ''), quoi: String(x.quoi ?? ''), pourquoi: String(x.pourquoi ?? ''), minutes: Number(x.minutes) || 0,
-    lien: String(x.lien ?? ''), enDirect: x.enDirect === true, voies: (Array.isArray(x.voies) ? x.voies : []).map((v) => ({ voie: String(v?.voie ?? ''), resultat: String(v?.resultat ?? '') })) };
+  const x = d && typeof d === 'object' ? d : {}, t = (/** @type {any} */ v) => String(v ?? '');
+  return { sujet: t(x.sujet), cause: t(x.cause), quoi: t(x.quoi), pourquoi: t(x.pourquoi), minutes: Number(x.minutes), lien: t(x.lien),
+    voies: (Array.isArray(x.voies) ? x.voies : []).map((v) => ({ voie: t(v?.voie), resultat: t(v?.resultat) })), enDirect: !!x.enDirect, source: t(x.source) };
+}
+/** Texte signé d'une demande : même texte que pc/a-toi-qg.mjs (messageDemande, D228). */
+function messageDemande(d, ts, nonce) {
+  const x = demandeSignee(d);
+  return JSON.stringify([VERSION_PC, 'demande', x.sujet, x.cause, x.quoi, x.pourquoi, x.minutes, x.lien, x.voies.map((v) => [v.voie, v.resultat]), x.enDirect, x.source, Number(ts), String(nonce ?? '')]);
 }
 
 /** Texte signé : un tableau JSON (aucune ambiguïté possible entre champs, même avec un retour à la ligne dedans). */
 export function messagePc(corps, ts, nonce) {
   const c = corps && typeof corps === 'object' ? corps : {}, vu = c.vu && typeof c.vu === 'object' ? c.vu : {};
-  if (c.action === 'demande') return JSON.stringify([VERSION_PC, 'demande', JSON.stringify(demandeSignee(c.demande)), Number(ts), String(nonce)]); // D225
+  if (c.action === 'demande') return messageDemande(c.demande, ts, nonce); // D225
   return JSON.stringify([VERSION_PC, 'passage', String(c.id ?? ''), String(c.connexion ?? ''), String(vu.identifiant ?? ''), String(vu.mode ?? ''), Number(ts), String(nonce)]);
 }
 

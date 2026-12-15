@@ -276,8 +276,8 @@ export const OUTILS = [
   {
     name: 'ajouter_recette_lmnp',
     title: 'Ajouter une recette au registre LMNP',
-    description: `Ajoute UNE recette oubliée (loyer, versement d'un gérant) à l'onglet Recettes du registre LMNP de l'année, ligne suivante. Rien n'est effacé ; refus si la même ligne (date, bien, objet) existe. remarque obligatoire : la pièce lue (relevé du gérant, virement reçu). compte : Oui (par défaut) ou Non (caution…). Seulement des faits lus dans un document.`,
-    inputSchema: { type: 'object', required: ['date', 'bien', 'source', 'objet', 'montant', 'remarque'], properties: { date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM' }, bien: { type: 'string' }, source: { type: 'string', description: 'Ex. gérant, plateforme, locataire.' }, objet: { type: 'string' }, montant: { type: 'number' }, compte: { type: 'string', description: 'Oui ou Non' }, remarque: { type: 'string' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée.' } } },
+    description: `Ajoute UNE recette oubliée (loyer, versement d'un gérant) à l'onglet Recettes du registre LMNP de l'année, ligne suivante. Rien n'est effacé ; refus si la même ligne (date, bien, objet) existe. remarque obligatoire : la pièce lue (relevé du gérant, virement reçu). compte (obligatoire) : Oui, ou Non (caution…). Seulement des faits lus dans un document.`,
+    inputSchema: { type: 'object', required: ['date', 'bien', 'source', 'objet', 'montant', 'compte', 'remarque'], properties: { date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM' }, bien: { type: 'string' }, source: { type: 'string', description: 'Ex. gérant, plateforme, locataire.' }, objet: { type: 'string' }, montant: { type: 'number' }, compte: { type: 'string', description: 'Oui ou Non' }, remarque: { type: 'string' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur('Files.ReadWrite offline_access');

@@ -11,15 +11,14 @@ import { porteEcriture, avecVersion, enFile } from './_porte.js';
 import { cheminApi } from './_jsonsur.js';
 import { dateRegistre, isoRegistre } from './_lmnp_calculs.js';
 import { refuserHorsFormat, montantEnNombre } from './_formats.js';
-import { LMNP as CONFIG_LMNP } from './_config.js';
 import * as L from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const ws = (chemin, nom) => `${G}${cheminApi(chemin)}:/workbook/worksheets('${nom}')`;
-const biens = () => (CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien').map((b) => b.nomCourt);
+const biens = () => L.ORDRE_BIENS; // même liste que ajouter_charge_lmnp (D72)
 // colonnes (lettre) de chaque onglet : objet, montant, déductible (Charges seulement), remarque
-const COL = { Charges: { date: 0, bien: 1, objet: 4, montant: 5, deductible: 6, remarque: 9, lettres: { objet: 'E', montant: 'F', deductible: 'G', remarque: 'J' } },
-  Recettes: { date: 0, bien: 1, objet: 3, montant: 4, remarque: 6, lettres: { objet: 'D', montant: 'E', remarque: 'G' } } };
+const COL = { Charges: { date: 0, bien: 1, objet: 4, montant: 5, deductible: 6, remarque: 9, de: 4, a: 9, lettres: ['E', 'J'] },
+  Recettes: { date: 0, bien: 1, objet: 3, montant: 4, remarque: 6, de: 3, a: 6, lettres: ['D', 'G'] } }; // de..a : bloc écrit en UN envoi (relecture D226)
 
 const dateOk = (d) => /^20\d\d-\d\d(-\d\d)?$/.test(String(d || '')) && !(dateRegistre(String(d)) || { vide: true }).vide;
 const memeDate = (a, b) => { const x = isoRegistre(dateRegistre(a)), y = isoRegistre(dateRegistre(b)); if (!x || !y) return String(a) === String(b); const n = Math.min(x.length, y.length); return x.slice(0, n) === y.slice(0, n); };
@@ -35,8 +34,8 @@ export function ligneRecetteValide(l, listeBiens = biens()) {
   if (!isFinite(m)) return { erreur: 'Montant illisible.' };
   if (!String(l.source || '').trim() || !String(l.objet || '').trim()) return { erreur: 'Source et objet obligatoires.' };
   if (String(l.remarque || '').trim().length < 10) return { erreur: 'Remarque obligatoire : la pièce lue (relevé du gérant, virement…).' };
-  const compte = l.compte == null || l.compte === '' ? 'Oui' : String(l.compte);
-  if (!/^(Oui|Non)$/.test(compte)) return { erreur: 'Compté : Oui ou Non.' };
+  const compte = String(l.compte ?? ''); // relecture D226 : jamais « Oui » supposé
+  if (!/^(Oui|Non)$/.test(compte)) return { erreur: 'Compté : Oui ou Non (obligatoire).' };
   return { valeurs: [String(l.date), String(l.bien), String(l.source), String(l.objet), m, compte, String(l.remarque)] };
 }
 
@@ -57,6 +56,7 @@ export function correctionValide(c, listeBiens = biens()) {
   if (ch.montant != null && c.onglet === 'Charges' && ch.deductible == null) return { erreur: 'Charges : donner aussi le déductible (part déductible du nouveau montant).' };
   if (ch.deductible != null && Math.abs(ch.deductible) > Math.abs(ch.montant ?? Infinity) + 0.01) return { erreur: 'Déductible ≤ montant.' };
   if (String(c.raison || '').trim().length < 10) return { erreur: 'Raison obligatoire : la pièce qui prouve la correction.' };
+  if (ch.deductible != null && ch.montant == null) return { erreur: 'Déductible : donner aussi le montant (le déductible ne dépasse jamais le montant).' }; // relecture D226
   return { onglet: c.onglet, cherche: { date: String(c.date), bien: String(c.bien), objet: String(c.objet) }, ch, raison: String(c.raison).trim() };
 }
 
@@ -104,6 +104,7 @@ export async function corrigerLigneLMNP(at, an, c, { jour = L.aujourdhuiParis() 
   if (v.erreur) return v;
   const anR = Number(an) || Number(String(c.date).slice(0, 4));
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif: c.motif });
+  if (verrou && verrou.verrouillee && !/^\d{4}-\d\d-\d\d$/.test(v.cherche.date)) return { erreur: 'Année validée : la date doit avoir le jour (AAAA-MM-JJ).' };
   const chemin = L.registreChemin(anR), url = ws(chemin, v.onglet), k = COL[v.onglet];
   return enFile(`registre|${chemin}|${v.onglet}`, async () => {
     const used = await lignes(at, url);
@@ -115,8 +116,10 @@ export async function corrigerLigneLMNP(at, an, c, { jour = L.aujourdhuiParis() 
     const trace = `corrigé le ${jour.split('-').reverse().join('/')} : ${Object.keys(v.ch).map((x) => `${x} ${avant[x]} → ${v.ch[x]}`).join(', ')} (${v.raison})`;
     const remarque = [String(r[k.remarque] ?? '').trim(), trace].filter(Boolean).join(' ; ');
     const { version } = await avecVersion({ verrou, cle: `corr|${v.onglet}|${v.cherche.date}|${v.cherche.bien}|${v.cherche.objet}`, avant, apres: v.ch }, async () => {
-      for (const x of Object.keys(v.ch)) await ecrire(at, url, `${k.lettres[x]}${n}`, [[v.ch[x]]]);
-      await ecrire(at, url, `${k.lettres.remarque}${n}`, [[remarque]]);
+      const bloc = r.slice(k.de, k.a + 1).map((x) => x ?? '');
+      for (const x of Object.keys(v.ch)) bloc[k[x] - k.de] = v.ch[x];
+      bloc[k.remarque - k.de] = remarque;
+      await ecrire(at, url, `${k.lettres[0]}${n}:${k.lettres[1]}${n}`, [bloc]); // un seul envoi : montant et trace ensemble
     });
     L.oublierChiffres(); L.oublierEtat();
     return { ok: true, registre: chemin, onglet: v.onglet, ligne: n, avant, apres: v.ch, remarque, ...(version ? { version } : {}) };
