@@ -121,7 +121,7 @@ test('BLOQUANT D224 : chaque trésorerie dit sur quoi elle est arrêtée (dépen
 });
 
 test('D247 : le loyer est relié à un crédit des « entrees » du pointage (pas des lignes de dépenses)', () => {
-  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: [] }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], biensCompte: BCX, pointage: { lignes: [], entrees: [{ date: '2031-01-12', montant: 10000, sens: 'credit', libelle: 'VIR LOCATAIRE', compte: 'X' }], releves: LUS }, regles: [] });
+  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: [] }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], pointage: { lignes: [], entrees: [{ date: '2031-01-12', montant: 10000, sens: 'credit', libelle: 'VIR LOCATAIRE', compte: 'X' }], releves: LUS }, regles: [] });
   assert.equal(r.biens[0].preuve.loyersRelies, 1);
   assert.equal(r.biens[0].preuve.loyersARapprocher, 0);
 });
