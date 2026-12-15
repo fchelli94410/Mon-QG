@@ -141,7 +141,7 @@ export function lireReleveCA(texte, { an }) {
 /**
  * Compte de chaque opération : première règle de la configuration dont le motif reconnaît le libellé (et le sens, s'il est donné).
  * @param {any[]} operations sorties de lireReleveCA
- * @param {{ re: string, compte: string, sens?: string, lib?: string, compteLib?: string }[]} regles
+ * @param {{ re: string, compte: string, sens?: string, lib?: string, compteLib?: string, tva?: boolean, raisonTva?: string, piece?: boolean, raison?: string }[]} regles
  * @param {{ banque: string, attente?: string, attenteLib?: string }} opts
  */
 export function classerOperations(operations, regles, { banque, attente = '471000', attenteLib = 'Compte d\u2019attente' }) {
@@ -156,7 +156,10 @@ export function classerOperations(operations, regles, { banque, attente = '47100
     const libCompte = r ? (r.compteLib || r.lib || '') : attenteLib; // D142 (14/12, point 23, S1) : libellé PCG du compte 471 ; le FEC 2026 de Chelsy était refusé (CompteLib vide)
     res.push({ date: o.date, libelle: r && r.lib ? `${r.lib} (${o.libelle.slice(0, 60)})` : o.libelle, montant: o.montant, journal: 'BQ', piece: o.releve || 'relevé',
       debit: o.sens === 'debit' ? compte : banque, credit: o.sens === 'debit' ? banque : compte,
-      ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r });
+      ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r,
+      // G4 (15/12) : ligne hors TVA écrite par sa règle (tva: false + raisonTva : exonération, hors champ) ou sans facture
+      // (piece: false : prêt, frais de banque, cotisation) : jamais ventilée en HT + TVA (api/_compta_tva_ventes.js)
+      ...(r && (r.tva === false || r.piece === false) ? { sansTVA: r.raisonTva || r.raison || 'hors TVA' } : {}) });
   }
   return { operations: res, aClasser };
 }
