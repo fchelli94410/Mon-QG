@@ -1,4 +1,4 @@
-// D217 (coordinateur 15/12/2026, pour Franck : « je vais devoir te poser encore beaucoup de questions ») : outil Mon QG en lecture
+// D218 (coordinateur 15/12/2026, pour Franck : « je vais devoir te poser encore beaucoup de questions ») : outil Mon QG en lecture
 // seule « chiffres_compta ». Pour une entité, une année et un appartement : la trésorerie et le résultat comptable, chaque montant
 // avec ses familles et ses lignes sources (date, libellé, montant, source), et le marqueur « écriture sans argent » (extourne, charge
 // à payer, opération diverse… : comptée au résultat, jamais à la trésorerie).

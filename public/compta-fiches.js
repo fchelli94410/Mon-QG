@@ -72,7 +72,7 @@
     return { v: null, sortie: false };
   }
 
-  /** D217 : lignes du résultat comptable d'un appartement (registre ; api/_compta_chiffres.js › lignesResultatBien), triées par date ;
+  /** D218 : lignes du résultat comptable d'un appartement (registre ; api/_compta_chiffres.js › lignesResultatBien), triées par date ;
    * « sans argent » = écriture comptable seulement (extourne, amortissement…), comptée ici et jamais en trésorerie. Somme contrôlée. */
   const SG_R = { loyers: 1, charges: -1, amort: -1 }, NOM_R = { loyers: 'Loyer', charges: 'Charge', amort: 'Amortissement' };
   function lignesResultat(ui, b) {
@@ -84,7 +84,7 @@
       + tri.map((x) => `<tr><td class="fi-d">${ui.esc(String(x.date).slice(0, 10).split('-').reverse().join('/'))}</td><td>${ui.esc(x.libelle)}<div class="s">${NOM_R[x.k] || ''} · ${x.sansArgent ? '<b>écriture sans argent</b> · ' : ''}${ui.esc(x.source)}</div></td><td class="amt">${sg(ui, (SG_R[x.k] || 0) * x.montant)}</td></tr>`).join('')
       + `</table><div class="fi-tot"><span>Somme des lignes</span><b>${sg(ui, tot)}</b></div>${ctrl(ui, tot, b.resultatComptable)}`;
   }
-  /** D217 : écritures sans argent de l'appartement (extourne, charge à payer…) : NON comptées en trésorerie, montrées pour le dire. */
+  /** D218 : écritures sans argent de l'appartement (extourne, charge à payer…) : NON comptées en trésorerie, montrées pour le dire. */
   function horsTreso(ui, cf, sel) {
     const B = liste(cf && cf.biens).filter((b) => !sel.bien || b.nom === sel.bien);
     const L = B.flatMap((b) => liste(b.horsTresorerie).map((x) => ({ ...x, bien: b.nom })));
@@ -163,7 +163,7 @@
       const ex = R.extournes && liste(R.extournes.lignes).length ? `<div class="fi-n">Reprise au 1er janvier des écritures de fin ${ui.esc(Number(R.an) - 1)} (${ui.esc(R.extournes.source || 'grand livre')})</div><table class="fi-tab">${liste(R.extournes.lignes).map((x) => `<tr><td>${ui.esc(x.libelle)}<div class="s">débit ${ui.esc(x.debit)} · crédit ${ui.esc(x.credit)} · pièce ${ui.esc(x.piece)}</div></td><td class="amt">${ui.esc(ui.eur(x.montant / 100))}</td></tr>`).join('')}</table>` : '';
       return `<div class="fi-t">${F.titre} ${ui.esc(R.an || '')}${R.provisoire ? (R.statut === 'provisoire' ? ' · provisoire' : ' · provisoire, à vérifier') : ''}</div><div class="fi-v">${sg(ui, R.resultat)}</div><div class="s">${F.quoi}</div>`
         + `<table class="fi-tab">${L.map(([lib, v, src]) => `<tr><td>${ui.esc(lib)}${src ? `<div class="s">${ui.esc(src)}</div>` : ''}</td><td class="amt">${sg(ui, v)}</td></tr>`).join('')}</table>${ctl}${av ? `<ul class="fi-f">${av}</ul>` : ''}${ex}${pied}`
-        // D217 : écritures 6 et 7 de l'année (FEC tenu) : produit en +, charge en − ; « sans argent » = reprise, OD, à-nouveaux
+        // D218 : écritures 6 et 7 de l'année (FEC tenu) : produit en +, charge en − ; « sans argent » = reprise, OD, à-nouveaux
         + (liste(R.lignes).length ? `<div class="fi-n">${liste(R.lignes).length} écriture${liste(R.lignes).length > 1 ? 's' : ''}${liste(R.lignes).length > 300 ? ' (les 300 premières)' : ''}</div><table class="fi-tab">${liste(R.lignes).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 300).map((x) => `<tr><td class="fi-d">${ui.esc(String(x.date).slice(0, 10).split('-').reverse().join('/'))}</td><td>${ui.esc(x.libelle)}<div class="s">compte ${ui.esc(x.compte)} · journal ${ui.esc(x.journal)}${x.sansArgent ? ' · <b>écriture sans argent</b>' : ''}</div></td><td class="amt">${sg(ui, -x.montant)}</td></tr>`).join('')}</table><div class="fi-tot"><span>Somme des écritures</span><b>${sg(ui, -liste(R.lignes).reduce((a, x) => a + x.montant, 0))}</b></div>${ctrl(ui, -liste(R.lignes).reduce((a, x) => a + x.montant, 0), R.resultat)}` : '');
     }
     const T = p.tresorerie || {}, TT = T.total || {}, M = Number(T.dernierMoisClos) || 0;

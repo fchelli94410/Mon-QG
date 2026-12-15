@@ -1,4 +1,4 @@
-// D217 (coordinateur 15/12/2026, pour Franck) : outil Mon QG « chiffres_compta » (lecture seule) et clic sur un montant à l'écran :
+// D218 (coordinateur 15/12/2026, pour Franck) : outil Mon QG « chiffres_compta » (lecture seule) et clic sur un montant à l'écran :
 // trésorerie et résultat comptable par appartement, chaque montant avec ses lignes sources ; « écriture sans argent » marquée
 // (au résultat, jamais à la trésorerie) ; somme des lignes = chiffre. Écrit avant le code (D65). Données fictives (année 2031).
 import test from 'node:test';

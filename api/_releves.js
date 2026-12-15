@@ -15,8 +15,9 @@ const lectures = (/** @type {string} */ s) => { const g = s.split(' '); return g
 // Sens au Crédit Agricole (les colonnes débit/crédit se perdent dans le texte du PDF) : crédit = argent qui entre.
 // Contrôlé ensuite par les totaux : une erreur de sens fait tomber le relevé faux, jamais un chiffre faux accepté.
 // Virement : sortant s'il est « Web », « Vir Inst vers » ou « Vir Perm » ; tout autre virement est reçu (« Virement De … », « Virement Les Freeriders »).
+// D199 : « Annul. Vir Inst vers … » (virement sortant annulé) = argent qui revient, crédit (relevé FCI 07/2025).
 // D194 : ce n'est qu'un premier sens ; si le relevé ne tombe pas juste, le sens des virements est fixé par les deux totaux (voir plus bas).
-export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre|De L.ann[ée]e)|Remise|Versement|Avoir|Annulation|Vente |Coupon|Dividende)/i;
+export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre|De L.ann[ée]e)|Remise|Versement|Avoir|Annulation|Annul\. (Vir Inst vers|Vir Perm|Virement Web|Prlv|Paiement)|Vente |Coupon|Dividende)/i;
 
 // D197 (15/12/2026) : relevé scanné lu par l'OCR de l'appli (texte qui commence par « === OCR === ») : traits du tableau
 // (« | », « [ »), marques de colonne (« Oo », « 1) ») et montants sans espace des milliers (« 10000,00 ») remis à la forme du
@@ -87,7 +88,8 @@ export function lireReleveCA(texte, { an }) {
     if (!cur) continue;
     const fin = /(\d{1,3}(?: \d{3})*,\d{2}) ¨$/.exec(d ? d[5] : l);
     if (fin) {
-      cur.montants = lectures(fin[1]);
+      // D199 : montant seul sur sa ligne = rien de collé devant, une seule lecture (avant : « 9 600,00 » pouvait se lire 600,00)
+      cur.montants = !d && fin.index === 0 ? [cts(fin[1])] : lectures(fin[1]);
       if (d) cur.libelle = d[5].slice(0, fin.index).trim(); else cur.detail.pop();
       cur = null;
     }
@@ -117,7 +119,7 @@ export function lireReleveCA(texte, { an }) {
   // relecture : seuls les virements dont le libellé ne dit pas le sens (ni « Web », « Vir Inst vers », « Vir Perm », ni « De ») ;
   // la solution doit être unique en sens ET en lecture des montants ; chaque opération retournée est marquée sensParTotaux
   const virements = ops.filter((o) => /^Virement /i.test(o.libelle) && !/^Virement (Web |Vir Inst vers |Vir Perm|De )/i.test(o.libelle));
-  if (!trouve && !sansMontant.length && virements.length && virements.length <= 8 && ambigus.length <= 6) {
+  if (!trouve && !sansMontant.length && virements.length && virements.length <= 8 && virements.length + ambigus.length <= 16) {
     const depart = virements.map((o) => o.sens), sols = [];
     for (let k = 1; k < (1 << virements.length) && sols.length < 2; k++) {
       virements.forEach((o, i) => { o.sens = (k >> i) & 1 ? (depart[i] === 'credit' ? 'debit' : 'credit') : depart[i]; });

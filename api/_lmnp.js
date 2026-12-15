@@ -723,7 +723,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     const b = bien(a.Bien, ou); const m = montantObligatoire(a[cle]);
     if (m === null) { erreurs.push(`${ou} : montant illisible ou vide`); return; }
     if (!b) return;
-    b.amort += m; b.lignesAmort.push({ composant: String(a.Composant || ''), montant: m }); // D217 : ligne lue, montrée telle quelle
+    b.amort += m; b.lignesAmort.push({ composant: String(a.Composant || ''), montant: m }); // D218 : ligne lue, montrée telle quelle
     const categorie = categorieImmo(a.Composant);
     dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });

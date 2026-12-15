@@ -132,7 +132,7 @@
 | `api/_compta_reglages.js` | D135 : écran Réglages (lecture seule) : registre des comptes (config/comptes.json + biens, prêts, relevés lus dans les réglages existants) et lignes de la Collecte (sites, boîtes, dépôt, OneDrive, relevés, « qui fait ») |
 | `api/_compta_reglages_lus.js` | D136 : ce que l'écran Réglages lit à l'ouverture : IBAN et cartes (4 derniers chiffres) sur le dernier relevé de chaque compte (jamais écrits nulle part), dernier passage des sites du robot du PC |
 | `api/_compta_points.js` | D216 (15/12) : boutons des points à vérifier : op `point-regle` (note un point de trésorerie réglé dans « Points réglés.json », empreintes de trésorerie seules) et op `ouvrir-registre` (ouvre le registre LMNP de l'année dans OneDrive) |
-| `api/_compta_chiffres.js` | D217 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
+| `api/_compta_chiffres.js` | D218 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |
 | `api/_compta_tresorerie_societe.js` | D110 (lot F1, 14/12) : société à l'IS, pur et testé (centimes) : trésorerie nette des relevés lus (par mois, par compte bancaire, sorties par famille ; virements internes et placements à part ; contrôle au centime contre la variation des soldes), résultat comptable (année close lu dans la décision signée et contrôlé au grand livre ; année en cours provisoire, à vérifier) |
 | `api/_pret_papier.js` | D78 (09/12) : papiers de prêt de la banque lus par l'appli (lettre de pause, tableau d'amortissement après report, tableau rectificatif) : échéances du mois, mois suspendus, rattachés au prêt par son numéro ; pur et testé (tests/pret-papier.test.js) ; lecture des PDF au passage du robot du pointage |
@@ -377,6 +377,8 @@
 | `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
 | `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
 | `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |
+| `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
+| `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
 | `pc/cle-pc.mjs` | Crée une fois la clé du PC (V8, 07/12) : clé privée Ed25519 dans le coffre de Windows « MonQG:clepc », jamais affichée ; clé publique affichée et copiée pour la variable Vercel `QG_PC_CLE` |
@@ -462,6 +464,7 @@
 | `tests/ind1-non-regression.test.js` | IND1 (09/12, C88, relecture) : avec les réglages réels, nature d’une pièce, destination « location » et sites des organismes identiques à l’ancien code (45 cas relevés sur le commit 67d0d3ff) ; ordre des organismes du réglage ; motif illisible écarté avec un avertissement sans sa valeur |
 | `tests/donnees/ind2-autre-personne.json` | Jeu de test INVENTÉ d’IND2 (C88) : profil, mails, attentes, tâches, rendez-vous et échéances d’une autre personne ; « AAAA » = année du test |
 | `tests/donnees/releves-chelsy-2025/` | Parties opérations des relevés Chelsy 01-06/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D194) |
+| `tests/donnees/releves-fci-2025/` | Parties opérations des relevés FCI 06 et 07/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D199) |
 | `tests/donnees/releves-ocr-fci-2025/` | Textes OCR (bruit gardé) de 4 relevés FCI 2025 scannés pour tests/releves-ocr.test.js (D197) |
 | `tests/donnees/releves-perso-2026/` | Extraits ANONYMISÉS de relevés BRED, N26, LCL, Trade Republic 2026 (faux numéro de compte, IBAN à zéro, « M. TITULAIRE ») pour tests/releves-lecture-d66.test.js (D66) |
 | `tests/donnees/lmnp-registre-2025.json.enc` | D120 : CHIFFRÉ (AES-256-GCM, clé = secret GitHub QG_CLE_DONNEES_TEST) ; D92 : copie telle quelle du registre LMNP 2025 de Franck (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1 ; année close), lue par tests/d72-2025-bloquant.test.js |
@@ -539,5 +542,5 @@
 | `tests/clavier-virtuel.test.js` | D94 : pavé de chiffres du Crédit Agricole tapé par le robot depuis le coffre ; noms de boutons contrôlés ; code jamais gardé ni écrit |
 | `tests/compta-bilan-comptable.test.js` | Onglet Bilan comptable (D64) : 6 étapes jamais faussement « fait », amortissements par appartement lus, écart des loyers au centime, année close = rectification, écran |
 | `tests/points-autonomes.test.js` | D216 : test bloquant : chaque point de la trésorerie a un bouton ou une règle automatique ; bouton « réglé » par mois ; route limitée aux points de trésorerie ; doublon sûr réglé seul ; « pas un doublon » par paire |
-| `tests/chiffres-compta.test.js` | D217 : lignes du résultat = résultat du registre au centime (bloquant) ; extourne hors trésorerie mais montrée ; outil lit la copie gardée d'abord ; société ; écran |
+| `tests/chiffres-compta.test.js` | D218 : lignes du résultat = résultat du registre au centime (bloquant) ; extourne hors trésorerie mais montrée ; outil lit la copie gardée d'abord ; société ; écran |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

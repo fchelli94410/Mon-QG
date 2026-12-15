@@ -306,7 +306,7 @@ export const OUTILS = [
     inputSchema: { type: 'object', properties: { entite: { type: 'string', description: 'lmnp (défaut), id d’une société, ou perso.' }, an: { type: 'number', description: 'Année (défaut : année en cours).' }, bien: { type: 'string', description: 'Appartement (LMNP), un mot du nom suffit ; vide = tous.' }, max_lignes: { type: 'number', description: 'Lignes au plus par liste (défaut 400).' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
-      try { return await (await import('./_compta_chiffres.js')).lireChiffresCompta(a || {}); } // D217
+      try { return await (await import('./_compta_chiffres.js')).lireChiffresCompta(a || {}); } // D218
       catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
     }
   },

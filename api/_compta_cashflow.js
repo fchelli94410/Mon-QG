@@ -179,7 +179,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const sansAssurance = sansInterets && prets.some((p) => p.assuranceIncluse === true);
     const reAssur = cfg && cfg._assurancePret instanceof RegExp ? cfg._assurancePret : null;
     const melanges = [];
-    const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent: true}[]} */ ([]); // D217
+    const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent: true}[]} */ ([]); // D218
     for (const c of b.lignesCharges || []) {
       if (!c || c.traitement !== 'Charge') continue; // À amortir : par les achats ci-dessous ; Perso, Exclu, Manquant, À venir : pas payé par la location
       const m = moisDe(c.date, an);
@@ -191,7 +191,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       // comptée au résultat comptable, jamais dans la trésorerie (la facture réellement payée y est déjà, à sa date).
       // Même règle pour toute écriture purement comptable (charge à payer, facture non parvenue, charge ou produit constaté d'avance,
       // opération diverse, dotation) : la trésorerie ne compte que l'argent passé sur un compte.
-      // D217 : ces lignes sont gardées à part (horsTresorerie), montrées « écriture sans argent, non comptée » à l'écran et par chiffres_compta
+      // D218 : ces lignes sont gardées à part (horsTresorerie), montrées « écriture sans argent, non comptée » à l'écran et par chiffres_compta
       if (SANS_ARGENT.test(`${texte} ${c.fournisseur || ''}`)) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'écriture'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, sansArgent: true }); continue; }
       if (c.ligne === 294 && sansInterets) {
         // intérêts : déjà dans la mensualité lue sur le relevé. Ligne qui mêle intérêts et assurance alors que l'assurance n'est pas
