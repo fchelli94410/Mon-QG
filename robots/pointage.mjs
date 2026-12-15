@@ -21,6 +21,7 @@ export function lireColonnes(texte, an) {
     // déjà débité en un seul « Prlv Dépenses Carte » ; gardé pour relier les factures (detailCarte), hors contrôle des soldes
     if (/n°\s*\d{4,}x{4,}\d{2}\b/i.test(l)) carte = true;
     if (/montant pr[ée]lev[ée] au/i.test(l)) { carte = false; cur = null; continue; }
+    if (carte && /RELEVE DE COMPTES|Total des op[ée]rations|Nouveau solde|Ancien solde/i.test(l)) carte = false; // relecture D246 : section jamais ouverte jusqu'à la fin
     const h = /\b(D[ÉEé]BIT|D[ée]bit)\b.*\b(CR[ÉEé]DIT|Cr[ée]dit)\b/.exec(l);
     if (h && !/A DEBITER|perçus|Total/i.test(l)) { colDeb = l.search(/D[ÉEé]BIT|D[ée]bit/) + 5; colCre = l.search(/CR[ÉEé]DIT|Cr[ée]dit/) + 6; continue; }
     // D93 (13/12) : détail en retrait d'un paiement carte en devise (« 15/09 788,74 EUR THAILANDE », Société Générale) :
