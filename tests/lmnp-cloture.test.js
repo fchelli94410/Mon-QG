@@ -1,4 +1,4 @@
-// D234 (15/12/2026, audit expert-comptable G3) : écritures de fin d'année de la location meublée, tests écrits AVANT le code.
+// D235 (15/12/2026, audit expert-comptable G3) : écritures de fin d'année de la location meublée, tests écrits AVANT le code.
 // Règles (sources dans config/lmnp.json › cloture) : facture de l'année due et non payée = charge de l'année (408) mais pas de
 // trésorerie ; loyer couru dans l'année et versé l'année suivante = produit de l'année (418) ; part d'une charge ou d'un loyer
 // qui court sur l'année suivante = 486 / 487 ; intérêts courus entre la dernière échéance et le 31/12 = 1688 ; tout est
@@ -22,7 +22,7 @@ test('periodeDe : période écrite en clair seulement (jamais une année deviné
   // colonne « Période » : aussi « mois AAAA » et « JJ/MM/AAAA - JJ/MM/AAAA »
   assert.deepEqual(periodeDe('décembre 2031', { colonne: true }), { debut: '2031-12-01', fin: '2031-12-31', nuits: false });
   assert.deepEqual(periodeDe('juil. 2031 - juin 2032', { colonne: true }), { debut: '2031-07-01', fin: '2032-06-30', nuits: false });
-  // relecture D234 (GRAVE 4) : dans l'Objet, un mois ou deux dates ne sont jamais pris pour une période de service
+  // relecture D235 (GRAVE 4) : dans l'Objet, un mois ou deux dates ne sont jamais pris pour une période de service
   assert.equal(periodeDe('Loyer décembre 2031'), null);
   assert.equal(periodeDe('Paiement réservation de décembre 2031 (séjour)'), null);
   assert.equal(periodeDe('réservation faite le 15/12/2031 - 20/12/2031'), null);
@@ -180,7 +180,7 @@ test('intérêts courus sur un vrai tableau de la banque (BRED, rectificatif) : 
   assert.equal(p.ecritures.length, 0); assert.equal(p.aProuver.length, 1);
 });
 
-test('relecture D234 : pièce « À venir » refusée, colonne Période lue, extourne manuelle de l\'an passé jamais doublée, provision ambiguë à vérifier', () => {
+test('relecture D235 : pièce « À venir » refusée, colonne Période lue, extourne manuelle de l\'an passé jamais doublée, provision ambiguë à vérifier', () => {
   const a = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Traitement: 'À venir', Justificatif: 'À venir' }), ch({ Date: '2031-12-11', Traitement: 'À venir', Justificatif: 'en attente' })], recettes: [] });
   assert.equal(a.ecritures.length, 0); assert.equal(a.aProuver.length, 2);
   const avoir = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Traitement: 'À venir', Justificatif: 'Avoir 7', 'Montant TTC': '-50' })], recettes: [] });

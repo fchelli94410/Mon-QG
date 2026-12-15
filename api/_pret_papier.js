@@ -38,7 +38,7 @@ export function lirePapierPret(texte) {
       const v = (m[5].match(new RegExp(MONTANT, 'g')) || []).map(centimes);
       const mois = `${m[4]}-${m[3]}`;
       // tableau « AMORT. INTERETS ASSURANCE FRAIS MONTANT » : amortissement, intérêts, assurance, frais, montant de l'échéance
-      if (colonnesMontant && !colonnesInterets) ajoute({ mois, jour: Number(m[2]), centimes: v[4], interets: v[1], assurance: v[2] }); // D234 : jour de l'échéance (intérêts courus au 31/12)
+      if (colonnesMontant && !colonnesInterets) ajoute({ mois, jour: Number(m[2]), centimes: v[4], interets: v[1], assurance: v[2] }); // D235 : jour de l'échéance (intérêts courus au 31/12)
       // tableau « Intérêts de l'échéance » : capital amorti, franchise amortie, intérêts à percevoir, intérêts de l'échéance, assurance, commission
       else if (colonnesInterets && v.length >= 6) ajoute({ mois, jour: Number(m[2]), centimes: v[0] + v[1] + v[3] + v[4] + v[5], interets: v[3], assurance: v[4] });
     } else if ((m = lettre.exec(l))) {

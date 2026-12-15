@@ -640,7 +640,7 @@ async function fecFCIDe(at, an, sourcesNonLues) {
   }
 }
 
-/** @param {{ charges: any[], recettes: any[], amortissements: any[], reports: any[], an?: number, cloture?: any }} o */ export function calculerChiffres({ charges, recettes, amortissements, reports, an = new Date().getFullYear(), cloture = null }) { // D234 : cloture = sources de la fin d'année (api/_lmnp_cloture.js), null = pas d'écriture (année close, autres appels) // 07/12 (T13) : plus 2026 écrit en dur
+/** @param {{ charges: any[], recettes: any[], amortissements: any[], reports: any[], an?: number, cloture?: any }} o */ export function calculerChiffres({ charges, recettes, amortissements, reports, an = new Date().getFullYear(), cloture = null }) { // D235 : cloture = sources de la fin d'année (api/_lmnp_cloture.js), null = pas d'écriture (année close, autres appels) // 07/12 (T13) : plus 2026 écrit en dur
   const erreurs = [];
   const infos = [];
   const parLigne = { 242: 0, 244: 0, 294: 0 };
@@ -727,7 +727,7 @@ async function fecFCIDe(at, an, sourcesNonLues) {
     const categorie = categorieImmo(a.Composant);
     dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });
-  const clo = cloture ? appliquerCloture(biens, parLigne, ecrituresCloture({ ...cloture, an, charges, recettes }), erreurs) : null; if (clo) infos.push(...clo.infos); // D234 (G3) : 408, 418, 486, 487, intérêts courus, extournes
+  const clo = cloture ? appliquerCloture(biens, parLigne, ecrituresCloture({ ...cloture, an, charges, recettes }), erreurs) : null; if (clo) infos.push(...clo.infos); // D235 (G3) : 408, 418, 486, 487, intérêts courus, extournes
   // Reports : déficits (par année d'origine si la ligne la donne, « Déficits antérieurs (2019) ») et amortissements reportés
   const deficitsParAn = []; let ard = 0, sansAnnee = 0;
   const ardParBien = {}; // 05/12 : colonne « Bien » facultative des amortissements reportés (état 39 C par bien)
@@ -859,9 +859,9 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   });
   const sourcesNonLues = [], fecs = await lireFECsLMNP(at, an, sourcesNonLues, { close: !!ANNEES_CLOSES[an] }), { fecPrec, fecAn, fecRejetes, notesFEC, grandLivre } = fecs; // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 : lus une fois, avant la liasse (L7, L14)
   const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
-  // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; D234 : reprises au 01/01 par la fin d'année
+  // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; D235 : reprises au 01/01 par la fin d'année
   const provisionsN1 = fusionProvisions(fusionProvisions(fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []);
-  const cloture = !(an >= Number((CONFIG_LMNP.cloture || {}).premiereAnnee)) ? null : await entreesCloture({ an, lire: (a, o) => lireOnglet(at, registreChemin(a), o), pointage: (a) => contenuJson(at, pointageChemin(a)), biens: BIENS, reglage: CONFIG_LMNP.cloture || {}, provisionsN1, recettesAn: recettes, sourcesNonLues }); // D234 (G3) : avant la 1re année de l'appli = fin d'année du cabinet ; une année close par l'appli garde ses écritures
+  const cloture = !(an >= Number((CONFIG_LMNP.cloture || {}).premiereAnnee)) ? null : await entreesCloture({ an, lire: (a, o) => lireOnglet(at, registreChemin(a), o), pointage: (a) => contenuJson(at, pointageChemin(a)), biens: BIENS, reglage: CONFIG_LMNP.cloture || {}, provisionsN1, recettesAn: recettes, sourcesNonLues }); // D235 (G3) : avant la 1re année de l'appli = fin d'année du cabinet ; une année close par l'appli garde ses écritures
   const ch = /** @type {any} */ (calculerChiffres({ charges, recettes, amortissements, reports, an, cloture }));
   ch.erreurs.unshift(...illisibles);
   // 20/11 : cohérence avec la base commune des 4 outils ; 05/12 (audit 8) : base non lue ou contrôle en échec → sourcesNonLues (bandeau orange)
@@ -887,7 +887,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const { v: lues, alerte: reglesAlerte } = await jsonFacultatif(at, reglesChemin(an), 'Fichier « Points réglés »', 'des points déjà réglés peuvent réapparaître'); if (reglesAlerte) sourcesNonLues.push(reglesAlerte); // audit 9
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
-  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an, charges), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(ch.cloture ? provisionsN1.filter((p) => !ch.cloture.provisionsReprises.includes(p)) : provisionsN1, charges)] /* D234 : reprise passée par la fin d'année */, registre).affiches;
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an, charges), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(ch.cloture ? provisionsN1.filter((p) => !ch.cloture.provisionsReprises.includes(p)) : provisionsN1, charges)] /* D235 : reprise passée par la fin d'année */, registre).affiches;
   const copie = CONFIG_LMNP.copieTest?.annee === an ? ecartsCopieTest(empreinteRegistre({ Charges: charges, Recettes: recettes, Amortissements: amortissements, Reports: reports, Immobilisations: immobilisations, 'Bilan N-1': bilan }), CONFIG_LMNP.copieTest).map((e) => ({ code: 'copie_test_perimee', detail: `Copie de test du registre à refaire (${CONFIG_LMNP.copieTest.fichier}) : ${e.detail}` })) : []; // 05/12 (faille A13) : entretien, sans effet sur les chiffres
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes, ...ecartsN1];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par le cabinet (FEC) fait foi.' } : {}) };

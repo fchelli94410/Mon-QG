@@ -113,7 +113,7 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
     erreurs.push(...o.erreurs);
     if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes d'ouverture lus dans le journal AN du FEC ${an} du cabinet)` });
   } else points.push(`À-nouveaux non passés : FEC ${an - 1} du cabinet introuvable (comptes de bilan sans solde d'ouverture).`);
-  let nR = 0, nC = 0, nI = 0, nCl = 0; const JCLO = String((plan.cloture && plan.cloture.journal) || 'OD'); // D234 : écritures de fin d'année, numéros à part
+  let nR = 0, nC = 0, nI = 0, nCl = 0; const JCLO = String((plan.cloture && plan.cloture.journal) || 'OD'); // D235 : écritures de fin d'année, numéros à part
   for (const b of (ch && ch.biens) || []) {
     const rec = plan.recettes && plan.recettes[b.nom];
     for (const r of b.lignesRecettes || []) {
@@ -122,7 +122,7 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
       const ou = `Recettes (${b.nom}, ${r.source || ''} ${r.objet || ''})`;
       if (!rec) { erreurs.push(`${ou} : bien sans compte de recettes dans config/plan-comptable-lmnp.json`); continue; }
       const d = dater(r.date, ou); if (!d) continue;
-      // D234 : écriture de fin d'année (418 / 487) contre son compte, journal OD, jamais contre le compte de l'exploitant
+      // D235 : écriture de fin d'année (418 / 487) contre son compte, journal OD, jamais contre le compte de l'exploitant
       const cl = r.cloture && r.cloture.compte ? { compte: String(r.cloture.compte), lib: r.cloture.lib || '' } : null;
       deux(cl ? JCLO : 'VT', d, cl ? `CLO${p2(++nCl)}` : `REC${p2(nR)}`, `${b.nom} ${r.source || ''} ${r.objet || ''}`.replace(/\s+/g, ' ').trim(), cl || EX, { compte: String(rec.compte), lib: rec.lib || '' }, r.montant);
     }
@@ -133,7 +133,7 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
       const k = compteCharge(c, b.nom, plan, reglesLigne);
       if ('erreur' in k) { erreurs.push(`${ou} : ${k.erreur}`); continue; }
       const d = dater(c.date, ou); if (!d) continue;
-      const cl = c.cloture && c.cloture.compte ? { compte: String(c.cloture.compte), lib: c.cloture.lib || '' } : null; // D234 : 408, 486, 1688
+      const cl = c.cloture && c.cloture.compte ? { compte: String(c.cloture.compte), lib: c.cloture.lib || '' } : null; // D235 : 408, 486, 1688
       deux(cl ? JCLO : 'AC', d, cl ? `CLO${p2(++nCl)}` : `CHG${p2(nC)}`, `${b.nom} ${c.fournisseur || ''} ${c.objet || ''}`.replace(/\s+/g, ' ').trim(), k, cl || EX, c.deductible);
     }
   }

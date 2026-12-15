@@ -294,7 +294,7 @@ export function controleLoyers(ch, historiques, biens = []) {
   for (const b of ch.biens) {
     for (const r of b.lignesRecettes || []) {
       const pf = plateformeDe(`${r.source || ''} ${r.objet || ''}`);
-      if (!pf || !r.compte || r.cloture || typeof r.montant !== 'number') continue; // D234 : écriture de fin d'année hors versements
+      if (!pf || !r.compte || r.cloture || typeof r.montant !== 'number') continue; // D235 : écriture de fin d'année hors versements
       const k = cle(b.nom, pf), x = reg.get(k) || { bien: b.nom, plateforme: pf, brut: 0, commissions: 0 };
       x.brut += r.montant; reg.set(k, x);
     }

@@ -22,7 +22,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone } from './seance.mjs';
+import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
@@ -33,7 +33,7 @@ import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : 
 import { prendreCragr } from './banque-cragr.mjs'; // D209
 import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
-import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
+import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const INDEX = path.join(os.homedir(), 'IndexDocs');
@@ -82,7 +82,7 @@ const demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
 const JOUR = heureParis().jour;
 // V8 : clé du PC (coffre de Windows « MonQG:clepc ») lue une fois, seulement pour le passage ; jamais écrite ni affichée
-const CLE_PC = PASSAGE ? lireClePc() : null;
+const CLE_PC = lireClePc();
 if (PASSAGE && !CLE_PC) log('Mon QG : contrôle impossible : clé du PC absente (double-clic sur pc\\cle-pc.bat, pc/LISEZ-MOI.txt) ; relevé fait quand même');
 const ecrireBilan = (contenu) => fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), ...contenu }, null, 1));
 
@@ -263,7 +263,7 @@ async function captchaAffiche(page) {
 }
 async function attendreFranckCaptcha(page, s, fin) {
   if (!VOIR || !(await captchaAffiche(page))) return false;
-  log(`[${s.id}] captcha à l'écran : Franck le fait, le robot attend (3 min au plus)`);
+  log(`[${s.id}] captcha à l'écran : Franck le fait, le robot attend (3 min au plus)`); attente.prevenir?.('captcha', { enDirect: true }).catch(() => {});
   for (const limite = Math.min(fin, Date.now() + 180000); Date.now() < limite; await page.waitForTimeout(2000)) {
     if (!(await captchaAffiche(page))) { await attendre(page); return true; }
   }
@@ -596,7 +596,7 @@ async function passerLesSites() {
     const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '', ...(PASSAGE ? { qg: '' } : {}) };
     const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
     const avant = new Set(ctx.pages());
-    const frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id)); let ctxFrais = null, page = null;
+    const prevenir = attente.prevenir = preveneur({ cle: CLE_PC, site: s, log }), frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id)); let ctxFrais = null, page = null;
     try {
       if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, gardeImpots); } ouvrirImpots(s.id, log); page = await (ctxFrais || ctx).newPage(); // SEC3 avant toute page
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
@@ -617,7 +617,7 @@ async function passerLesSites() {
       b.mode = r.mode;
       b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];
       if (['seul', 'deja'].includes(r.resultat)) delete demandes[s.id];
-      if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
+      if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat }; if (demandes[s.id]) await prevenir(r.resultat, { depuis: demandes[s.id].depuis });
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
       const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque

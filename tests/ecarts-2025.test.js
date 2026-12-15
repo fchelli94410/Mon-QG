@@ -18,7 +18,7 @@ test('provisions : une provision lue deux fois (FEC, liste connue, fichier) ne c
   const p = { compte: '408', montant: 120 };
   assert.equal(fusionProvisions(fusionProvisions([p], [p]), [p]).length, 1);
   const src = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
-  assert.match(src, /provisionsN1 = fusionProvisions\(fusionProvisions\(/); // D234 : la même liste fusionnée sert à la reprise au 01/01 et au contrôle
+  assert.match(src, /provisionsN1 = fusionProvisions\(fusionProvisions\(/); // D235 : la même liste fusionnée sert à la reprise au 01/01 et au contrôle
 });
 
 test('2025 close : les écarts Montévrain ont leur cause écrite, et le FEC ne déclenche plus d\'alerte', () => {
