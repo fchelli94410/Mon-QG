@@ -1533,7 +1533,7 @@
       "f": ""
      },
      "dossier": "{BANQUES}/LCL",
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (code SMS)"
     },
     {
