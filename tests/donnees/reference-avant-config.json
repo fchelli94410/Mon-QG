@@ -452,10 +452,10 @@
        ],
        "jour": 28,
        "mots": {
-        "re": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
+        "re": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille|instruments|relev[ée]s? (?:des |de )?frais|exc[ée]dent|factures|esp[èe]ces|[ée]pargne|livret|\\bESPE\\b|CPTEXCPRO|\\bDAT\\b))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (code SMS)"
       },
       {
@@ -488,10 +488,10 @@
        "freq": "an",
        "apres": 2,
        "mots": {
-        "re": "portefeuille",
+        "re": "portefeuille|^(?!.*\\bfrais\\b)20\\d\\d-12-(?:29|30|31)\\b.*relev[ée]s? comptes? titres",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres)"
       },
       {
@@ -530,7 +530,7 @@
         "re": "esp[èe]ces titres",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
       },
       {
@@ -538,7 +538,7 @@
        "nom": "Relevé trimestriel du compte-titres",
        "freq": "trimestre",
        "mots": {
-        "re": "relev[ée] .{0,15}compte[- ]titres",
+        "re": "^(?!.*\\bfrais\\b).*relev[ée]s? .{0,15}comptes?[- ]titres",
         "f": "i"
        },
        "collecte": "pc:cragr",
@@ -2018,7 +2018,7 @@
       "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (Pacifica)"
     },
     {
@@ -2030,8 +2030,8 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "LCL"
+     "collecte": "pc:lcl",
+     "ou": "LCL : intérêts sur le relevé annuel d’intérêts, assurance sur les relevés de compte (prélèvement mensuel CACI GARANTIE EMPRUNTEUR)"
     },
     {
      "id": "bail",
@@ -2534,8 +2534,8 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "BRED"
+     "collecte": "mail",
+     "ou": "BRED : à demander par mail à la conseillère chaque début d’année ; l’attestation revient en pièce jointe (vu le 19/11/2026)"
     },
     {
      "id": "pvag",

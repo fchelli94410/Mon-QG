@@ -10,7 +10,7 @@
   "FCI": "02 - Activités Professionnelles/21.FCI"
  },
  "motifs": {
-  "RELEVE_FCI": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
+  "RELEVE_FCI": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille|instruments|relev[ée]s? (?:des |de )?frais|exc[ée]dent|factures|esp[èe]ces|[ée]pargne|livret|\\bESPE\\b|CPTEXCPRO|\\bDAT\\b))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
   "FRAIS_FCI": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|relev[ée] frais|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
   "FIDELIANCE": "^(?!.*(?:formalit|juridique|transfert|modification|statuts|cession|kbis|greffe)).*fideliance",
   "BILAN": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels",
@@ -417,7 +417,7 @@
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
        "jour": 28,
        "mots": "@RELEVE_FCI",
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (code SMS)"
       },
       {
@@ -446,9 +446,9 @@
        "freq": "an",
        "apres": 2,
        "mots": {
-        "re": "portefeuille"
+        "re": "portefeuille|^(?!.*\\bfrais\\b)20\\d\\d-12-(?:29|30|31)\\b.*relev[ée]s? comptes? titres"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres)"
       },
       {
@@ -477,7 +477,7 @@
          "re": "esp[èe]ces titres"
         }
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
       },
       {
@@ -485,7 +485,7 @@
        "nom": "Relevé trimestriel du compte-titres",
        "freq": "trimestre",
        "mots": {
-        "re": "relev[ée] .{0,15}compte[- ]titres"
+        "re": "^(?!.*\\bfrais\\b).*relev[ée]s? .{0,15}comptes?[- ]titres"
        },
        "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres)"

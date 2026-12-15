@@ -71,7 +71,7 @@ test('M13 : une ligne par document (mois regroupés) et détail coupé à une li
   const l = papiersJamaisDemandes([etat('fci')], AUJ);
   const rel = l.filter((x) => /Relevé du compte courant/.test(x));
   assert.equal(rel.length, 1);
-  assert.match(rel[0], /\(2025-01, 2025-02, .*2025-12\) : à récupérer toi-même/);
+  assert.match(rel[0], /\(2025-01, 2025-02, .*2025-12\) : à retrouver \(robot du PC/);
   const liste = Array.from({ length: 40 }, (_, i) => `2025 · Société ${i} · Un papier au nom assez long pour remplir la tâche ${i}`);
   const t = textePapiers(liste, AUJ, 2025);
   assert.ok(t.detail.length <= 1000, String(t.detail.length));

@@ -14,6 +14,8 @@ export async function connecterBunq(page, s, fin, acces, { refuserCookies, permi
   await refuserCookies(page);
   await page.getByRole('button', { name: /^Rejeter les cookies/i }).first().click({ timeout: 3000 }).catch(() => {});
   if (await connecteBunq(page)) return { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+  // D281 : « Tu te connectes depuis un nouvel appareil » : bunq veut un selfie ; le robot ne clique pas, c'est à Franck
+  if (await page.getByText(/V[ée]rifier mon identit[ée]/i).first().isVisible().catch(() => false)) return { resultat: 'code', mode: 'bunq demande un selfie (« Vérifier mon identité ») : rien saisi, rien cliqué' };
   const champ = page.locator(CHAMP_BUNQ).first();
   if (!(await champ.isVisible().catch(() => false))) return { resultat: 'page', mode: `${mode} ; champ de l'adresse introuvable (rien saisi)` };
   if (!/^\d{6}$/.test(acces.motDePasse || '')) return { resultat: 'absent', mode: 'code à 6 chiffres absent du coffre' };

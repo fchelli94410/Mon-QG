@@ -34,6 +34,29 @@ export function rangementBanque(fichier, sites) {
   return place(+an, [`${an}-${mois}-${jour}`, propre(`${r.banque} ${compte}`), titre, r.entite].filter(Boolean).join(' - '), false);
 }
 
+/**
+ * D281 : papier de banque qui sert aussi à un bien loué (attestation d'assurance, intérêts du prêt) : copies en plus, décidées
+ * par le texte lu. Règles « aussi » du fichier regles.json de OneDrive (numéros de contrat jamais dans le code) :
+ * { site, si: [motifs], date: [motifs à groupes a, m, j], annee: motif (groupe a : année du document, {ANNEE}), dossier, nom }.
+ * Date ou année pas lue = pas de copie. @returns {{ dossier: string, nom: string }[]}
+ */
+export function copiesAussi(regles, site, texte) {
+  const t = sansAccents(String(texte || '')).replace(/\s+/g, ' ');
+  return (regles || []).filter((r) => r.site === site && (r.si || []).length && r.si.every((x) => new RegExp(x, 'i').test(t))).flatMap((r) => {
+    const g = (r.date || []).map((x) => new RegExp(x, 'i').exec(t)?.groups).find(Boolean), a = r.annee ? new RegExp(r.annee, 'i').exec(t)?.groups?.a : g?.a;
+    const mois = g?.m ? +g.m : g?.mois ? MOIS.indexOf(g.mois.toLowerCase()) + 1 : 0;
+    if (!g?.a || !g.j || mois < 1 || mois > 12 || !a) return [];
+    const mettre = (x) => x.split('{ANNEE}').join(a).split('{ANNEE2}').join(a.slice(2)).split('{AAAA}').join(g.a).split('{AA}').join(g.a.slice(2)).split('{MM}').join(p2(mois)).split('{JJ}').join(p2(+g.j));
+    return [{ dossier: mettre(r.dossier), nom: `${mettre(r.nom)}.pdf` }];
+  });
+}
+
+/** Texte brouillé (police du PDF sans correspondance, ex. Pacifica) : moins d'un caractère sur deux est une lettre ou un chiffre. */
+export function texteBrouille(t) {
+  const s = String(t || '').replace(/\s/g, '');
+  return s.length >= 50 && (s.match(/[0-9a-zà-öø-ÿœ]/gi) || []).length / s.length < 0.5;
+}
+
 /** Même document ? Textes lus identiques, assez longs pour le prouver (un avis presque vide ne prouve rien). */
 export function memeTexte(a, b) {
   const n = (t) => String(t || '').replace(/\s+/g, '').slice(0, 3000), x = n(a);
