@@ -42,6 +42,13 @@ jobs:
           JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=attentes" || echo '')
           if [ -z "$R" ]; then echo 'attentes : pas de réponse'; else echo "attentes : $(echo "$R" | jq -c '[to_entries[] | select(.value|type=="number" or type=="boolean") | {(.key): .value}] | add' 2>/dev/null || echo 'réponse illisible')"; fi
+      # D225 (15/12) : « À toi de faire » : alerte groupée du jour (à partir de 9 h, heure de Paris) et relance unique du lendemain
+      - name: Alertes « À toi de faire »
+        continue-on-error: true
+        run: |
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 30 -X POST -H "Authorization: Bearer $JWT" -H "Content-Type: application/json" -d '{"action":"alertes"}' "https://mon-qg.vercel.app/api/home?op=a-toi" || echo '')
+          echo "à toi de faire : $(echo "$R" | jq -c '{ok, immediates, groupee, relances}' 2>/dev/null || echo 'réponse illisible')"
       # 08/12 (MES2, MES3 ; spec technique § 9) : au dernier passage du jour (21 h UTC), les 8 compteurs T1 à T8 (gardés 30 jours) ;
       # le premier jour du mois, le tirage de 10 relances fermées, écrit au journal. Seulement les compteurs dans le journal de GitHub.
       - name: Compteurs de la nuit et tirage du mois
