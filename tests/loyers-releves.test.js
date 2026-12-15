@@ -144,3 +144,25 @@ test('D249 : gérance — état récapitulatif = versement si le compte du bien 
   const sansCrg = normaliserReleves({ biens: B, regles: R, gerance: [recap] });
   assert.equal(sansCrg.versements.length, 0, 'compte du bien sans compte-rendu lu : récapitulatif inutilisable');
 });
+
+test('D248 cache : fichier inchangé ni retéléchargé ni relu ; fichier modifié relu ; panne de cache = relu', async () => {
+  const { relevesVersements, CLE_CACHE, LECTURE_VERSION } = await import('../api/_compta_releves.js');
+  const csv = 'Type/Type de transaction,Libellé de relevé\n'; // en-têtes incomplets : lu avec une erreur, ça suffit pour compter
+  const regles = { plateformex: /^export/, versements: { plateformex: { type: 'etablissement' } } };
+  const memoire = new Map(); let n = 0;
+  const cache = { lire: async (/** @type {string} */ k) => memoire.get(k) || null, ecrire: async (/** @type {string} */ k, /** @type {any} */ v) => { memoire.set(k, v); } };
+  const o = (modifie) => ({ an: 2031, biens: BIENS, regles, cache, lister: async () => ({ fichiers: [{ id: 'f1', nom: 'export 2031.csv', modifie }], erreurs: [] }), telecharger: async () => { n++; return Buffer.from(csv); } });
+  await relevesVersements(null, o('2031-03-01T00:00:00Z'));
+  await relevesVersements(null, o('2031-03-01T00:00:00Z'));
+  assert.equal(n, 2, 'lecture en erreur (en-têtes incomplets) : jamais gardée, relue');
+  await relevesVersements(null, o('2031-04-01T00:00:00Z'));
+  assert.equal(n, 3, 'modifié : relu');
+  await relevesVersements(null, { ...o('2031-04-01T00:00:00Z'), cache: { lire: async () => { throw new Error('panne'); }, ecrire: async () => { throw new Error('panne'); } } });
+  assert.equal(n, 4, 'cache en panne : relu, sans erreur');
+  const bon = 'Type/Type de transaction,Libellé de relevé,Date du versement,Montant du versement,Identifiant de l\'établissement,Numéro de référence,Montant payable,Date de départ,Montant brut,Taxe de séjour,Commission,Frais de service de paiement,TVA,Taxes,Devise de la transaction\n';
+  let m = 0; memoire.clear();
+  const o2 = { ...o('2031-03-01T00:00:00Z'), telecharger: async () => { m++; return Buffer.from(bon); } };
+  await relevesVersements(null, o2); await relevesVersements(null, o2);
+  assert.equal(m, 1, 'lecture sans erreur, fichier inchangé : gardée, pas relue');
+  assert.equal(memoire.get(`${CLE_CACHE}:2031`).v, LECTURE_VERSION);
+});
