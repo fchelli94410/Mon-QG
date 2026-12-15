@@ -3383,7 +3383,7 @@
      },
      "dossier": "03 - Finances personnelles/Banques/BRED",
      "moisSuivant": true,
-     "collecte": "toi",
+     "collecte": "pc:bred",
      "ou": "BRED (code SMS)"
     },
     {
