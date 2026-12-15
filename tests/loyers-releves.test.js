@@ -126,3 +126,17 @@ test('BLOQUANT D248 : retenue du registre ≠ relevé → remplacée par celle d
   assert.equal(b.loyers - b.depenses, 90000, 'net reçu, commission comptée une seule fois');
   assert.ok(!cf.doutes.some((d) => /sans débit/.test(d.texte)), 'pas de bouton « payées autrement » sur la retenue remplacée');
 });
+
+test('D249 : gérance — état récapitulatif = versement si le compte du bien suivi a son compte-rendu au même montant ; autres comptes lus sur le récapitulatif', () => {
+  const B = [{ nom: 'G', releves: { gerance: ['00001'] } }];
+  const R = { versements: { gerance: { type: 'gerance', payeur: 'agencez' } } };
+  const crg = (compte, mois, loyer, retenues, autres = []) => ({ fichier: `crg ${compte} ${mois}`, mois, lots: [{ compte, loyer, retenues, autres, verse: loyer - retenues }], comptes: [], erreurs: [] });
+  const recap = { fichier: 'recap', mois: '2031-11', lots: [], comptes: [{ compte: '00001', centimes: 60000 }, { compte: '00009', centimes: 80000 }], faitLe: '2031-11-18', versement: { centimes: 140000 }, erreurs: [] };
+  const n = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', '2031-11', 70000, 10000), recap, crg('00001', '2031-10', 70000, 10000, [{ centimes: -500 }])] });
+  const v = n.versements.find((x) => x.centimes === 140000);
+  assert.deepEqual([v.du, v.au, v.payeur], ['2031-11-16', '2031-11-28', 'agencez']);
+  assert.equal(n.lignes.find((l) => l.mois === '2031-11').versement, v.id);
+  assert.equal(n.lignes.find((l) => l.mois === '2031-10').versement, null, 'autres mouvements (report) : ne prouve rien');
+  const sansCrg = normaliserReleves({ biens: B, regles: R, gerance: [recap] });
+  assert.equal(sansCrg.versements.length, 0, 'compte du bien sans compte-rendu lu : récapitulatif inutilisable');
+});

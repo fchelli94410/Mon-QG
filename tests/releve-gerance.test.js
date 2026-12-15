@@ -3,7 +3,7 @@
 // « Sanja001 02 ») et par Microsoft 365 (montants séparés, virement sur la ligne suivante).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lireCRGBaltard, lireRelevePoulet, centimesGerance } from '../api/_compta_releve_gerance.js';
+import { lireCompteRenduGerance, lireReleveImmeuble, centimesGerance } from '../api/_compta_releve_gerance.js';
 
 const entete = (compte) => `99999 VILLE FICTIVE\n1 Rue Imaginaire\nFRANCE\nMONSIEUR TEST Paul\n001 - ${compte}\nAGENCE FICTIVE\nCOMPTE-RENDU DE GERANCE\nC.A. DESIGNATION DES OPERATIONS DEBIT CREDIT\nImmeuble :\nPériode :\nRéférence :`;
 
@@ -101,7 +101,7 @@ test('centimesGerance : point ou virgule, milliers espacés', () => {
 });
 
 test('CRG seul (studio) : loyer encaissé, retenues lues, versé = loyer − retenues au centime', () => {
-  const r = lireCRGBaltard(crgStudio, 'crg-studio.pdf');
+  const r = lireCompteRenduGerance(crgStudio, 'crg-studio.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.mois, '2031-03');
   assert.equal(r.lots.length, 1);
@@ -117,7 +117,7 @@ test('CRG seul (studio) : loyer encaissé, retenues lues, versé = loyer − ret
 });
 
 test('CRG au débit (parking) : montant final négatif, aucun loyer', () => {
-  const r = lireCRGBaltard(crgParking, 'crg-parking.pdf');
+  const r = lireCompteRenduGerance(crgParking, 'crg-parking.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.lots[0].loyer, 0);
   assert.equal(r.lots[0].retenues, 2500);
@@ -125,7 +125,7 @@ test('CRG au débit (parking) : montant final négatif, aucun loyer', () => {
 });
 
 test('CRG + état récapitulatif : le virement unique se partage au centime entre les comptes', () => {
-  const r = lireCRGBaltard([crgStudio, crgParking, crgAutre, recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.89', true)], 'mars.pdf');
+  const r = lireCompteRenduGerance([crgStudio, crgParking, crgAutre, recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.89', true)], 'mars.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.versement.centimes, 146289);
   assert.equal(r.faitLe, '2031-03-16');
@@ -133,20 +133,20 @@ test('CRG + état récapitulatif : le virement unique se partage au centime entr
 });
 
 test('état récapitulatif seul : un compte au débit sans son CRG = erreur (sens non lisible)', () => {
-  const r = lireCRGBaltard(recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.89'), 'recap.pdf');
+  const r = lireCompteRenduGerance(recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.89'), 'recap.pdf');
   assert.equal(r.versement.centimes, 146289);
   assert.equal(r.mois, '2031-03');
   assert.match(r.erreurs.join(' '), /au débit, fournir son CRG/);
-  const ok = lireCRGBaltard(recap([['00901', '587.89'], ['00902', '0.00'], ['00903', '900.00']], '1 487.89'), 'recap.pdf');
+  const ok = lireCompteRenduGerance(recap([['00901', '587.89'], ['00902', '0.00'], ['00903', '900.00']], '1 487.89'), 'recap.pdf');
   assert.deepEqual(ok.erreurs, []);
 });
 
 test('CRG : écart au centime ou ligne manquante = erreur', () => {
   const faux = crgStudio.replace('587.89 €', '587.90 €');
-  assert.ok(lireCRGBaltard(faux, 'f.pdf').erreurs.length);
+  assert.ok(lireCompteRenduGerance(faux, 'f.pdf').erreurs.length);
   const sansLigne = crgStudio.replace('Assurance loyers impayés 16.00 €\n', '');
-  assert.match(lireCRGBaltard(sansLigne, 'f.pdf').erreurs.join(' '), /une ligne manque|≠ montant final/);
-  const recapFaux = lireCRGBaltard([crgStudio, crgParking, crgAutre, recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.90')], 'f.pdf');
+  assert.match(lireCompteRenduGerance(sansLigne, 'f.pdf').erreurs.join(' '), /une ligne manque|≠ montant final/);
+  const recapFaux = lireCompteRenduGerance([crgStudio, crgParking, crgAutre, recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.90')], 'f.pdf');
   assert.ok(recapFaux.erreurs.length);
 });
 
@@ -191,7 +191,7 @@ test('relevé : loyer = loyer + provisions + TOM, honoraires rattachés au lot, 
     versements: '01/04/2031 Règlement Virement (N° virement) 50,00\n15/04/2031 Acompte Virement (N° virement) 200,00',
     totCompte: ['250,00', '324,80'], soldeFinal: '74,80'
   });
-  const r = lireRelevePoulet(t, 'avril.pdf');
+  const r = lireReleveImmeuble(t, 'avril.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.mois, '2031-04');
   assert.equal(r.lots.length, 1);
@@ -214,7 +214,7 @@ test('relevé : apports du propriétaire (recettes datées), refacturation au lo
     totImm: ['1 943,20', '2 720,00'], soldeImm: '776,80', sp: '1 000,00', versements: '',
     totCompte: ['1 000,00', '776,80'], soldeFinal: '223,20', colle: false
   });
-  const r = lireRelevePoulet(t, 'avril.pdf');
+  const r = lireReleveImmeuble(t, 'avril.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.lots[0].loyer, 64000);
   assert.deepEqual(r.lots[0].autres, [{ libelle: 'Entretien divers', centimes: 8000 }]);
@@ -235,7 +235,7 @@ test('relevé : honoraires de location du lot = retenue du lot ; immeuble au dé
     versements: '15/04/2031 Acompte Virement (N° virement) 400,00',
     totCompte: ['651,80', '100,00'], soldeFinal: '551,80'
   });
-  const r = lireRelevePoulet(t, 'avril.pdf');
+  const r = lireReleveImmeuble(t, 'avril.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.lots[0].retenues, 63180);
   assert.deepEqual(r.autres, [{ libelle: 'Syndic fictif - appel de fonds 2031/2032', centimes: -15000 }]);
@@ -250,10 +250,10 @@ test('relevé : total faux ou sens ambigu = erreur, jamais un chiffre deviné', 
     totImm: ['38,40', '640,00'], soldeImm: '601,60', sp: '0,00', versements: '15/04/2031 Acompte Virement (N° virement) 500,00',
     totCompte: ['500,00', '601,60'], soldeFinal: '101,60'
   };
-  assert.deepEqual(lireRelevePoulet(releve(base), 'ok.pdf').erreurs, []);
-  assert.ok(lireRelevePoulet(releve({ ...base, totImm: ['38,40', '640,01'] }), 'f.pdf').erreurs.length);
-  assert.ok(lireRelevePoulet(releve({ ...base, soldeFinal: '101,61' }), 'f.pdf').erreurs.length);
+  assert.deepEqual(lireReleveImmeuble(releve(base), 'ok.pdf').erreurs, []);
+  assert.ok(lireReleveImmeuble(releve({ ...base, totImm: ['38,40', '640,01'] }), 'f.pdf').erreurs.length);
+  assert.ok(lireReleveImmeuble(releve({ ...base, soldeFinal: '101,61' }), 'f.pdf').erreurs.length);
   // deux lignes de même montant, l'une recette et l'autre dépense : impossible de savoir laquelle → à vérifier
   const ambigu = releve({ ...base, dates: base.dates + '\n10/04/2031 Ligne A 50,00\n11/04/2031 Ligne B 50,00', totImm: ['88,40', '690,00'] });
-  assert.match(lireRelevePoulet(ambigu, 'f.pdf').erreurs.join(' '), /ambigu/);
+  assert.match(lireReleveImmeuble(ambigu, 'f.pdf').erreurs.join(' '), /ambigu/);
 });
