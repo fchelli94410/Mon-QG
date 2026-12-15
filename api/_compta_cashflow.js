@@ -159,8 +159,12 @@ export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAG
     // relecture D246 (vu en prod) : plusieurs comptes de la même banque (LCL 00518021110 et 00518207399Z) : une suite par numéro lu dans le nom
     const num = (/** @type {any} */ x) => { const m = /(\d{8,}[A-Z]?)/.exec(String(x.nom || '')); return m ? m[1] : ''; };
     for (const n of new Set(R.filter((x) => x.compte === c).map(num))) {
-    const L = R.filter((x) => x.compte === c && num(x) === n).sort((a, b) => fin(a).localeCompare(fin(b)));
-    for (let k = 1; k < L.length; k++) {
+      // même relevé déposé deux fois sous deux noms (« COMPTEDEDEPOTS_…_20260205.pdf » et « 2026-02-05 - Releve LCL … ») :
+      // mêmes soldes d'ouverture et de clôture = un seul relevé dans la suite (vu en prod 15/12)
+      const vus = new Set();
+      const L = R.filter((x) => x.compte === c && num(x) === n).sort((a, b) => fin(a).localeCompare(fin(b)))
+        .filter((x) => { if (!x.soldes) return true; const k = `${x.soldes.ouverture}|${x.soldes.cloture}`; if (vus.has(k)) return false; vus.add(k); return true; });
+      for (let k = 1; k < L.length; k++) {
       const p = L[k - 1], q = L[k], a = p.soldes, b = q.soldes;
       if (!a || !b || fin(p) === fin(q) || (q.du && p.au && q.du <= p.au)) continue;
       if ((a.postes || 1) !== (b.postes || 1)) continue; // poste annexe présent sur un seul des deux : pas comparable

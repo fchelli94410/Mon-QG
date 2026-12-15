@@ -106,3 +106,10 @@ test('D246 relecture (vu en prod) : deux comptes de la même banque = deux suite
   const s = soldesDuBien([R('Releve 11111111 jan.pdf', '2031-01', 0, 100), R('Releve 22222222Z jan.pdf', '2031-01', 500, 600), R('Releve 11111111 fev.pdf', '2031-02', 100, 50), R('Releve 22222222Z fev.pdf', '2031-02', 600, 700)], 'Appart un', ['Appart un'], 2031, bc);
   assert.equal(s.ecarts.length, 0);
 });
+
+test('D246 relecture (vu en prod) : même relevé déposé sous deux noms = pas de trou', () => {
+  const R = (nom, x, ouverture, cloture) => ({ compte: 'Banque A', nom, ...x, soldes: { ouverture, cloture, mouvements: cloture - ouverture, ecart: 0 } });
+  const s = soldesDuBien([R('DEPOTS_11111111_20310205.pdf', { mois: '2031-01' }, 1000, 1500), R('2031-02-05 - Releve 11111111.pdf', { du: '2031-01-06', au: '2031-02-05' }, 1000, 1500), R('2031-03-05 - Releve 11111111.pdf', { du: '2031-02-06', au: '2031-03-05' }, 1500, 1700)], 'Appart un', ['Appart un'], 2031, bc);
+  assert.equal(s.ecarts.length, 0);
+  assert.equal(soldesDuBien([R('a 11111111.pdf', { mois: '2031-01' }, 1000, 1500), R('b 11111111.pdf', { mois: '2031-02' }, 1400, 1700)], 'Appart un', ['Appart un'], 2031, bc).ecarts.length, 1, 'un vrai trou reste vu');
+});
