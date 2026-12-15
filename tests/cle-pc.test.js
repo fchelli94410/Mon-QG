@@ -139,7 +139,7 @@ test('V8 PC : de bout en bout, pc/passage-qg.mjs signe et Mon QG note ; site ret
   // id donné : refusé si le domaine du site n'est pas celui de l'adresse signée
   assert.deepEqual(siteParAdresse(deux, 'https://x.invalid/login', 's-b'), { id: 's-b' });
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://y.invalid/login', 's-b')).erreur, /domaine du site différent/);
-  // D196 : id donné, même domaine de base (sous-domaine différent) accepté ; autre domaine de base toujours refusé
+  // D198 : id donné, même domaine de base (sous-domaine différent) accepté ; autre domaine de base toujours refusé
   assert.deepEqual(siteParAdresse(deux, 'https://espace-client.x.invalid/pro', 's-b'), { id: 's-b' });
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://x.autre.invalid/', 's-b')).erreur, /domaine du site différent/);
   assert.match(/** @type {any} */ (siteParAdresse(deux, 'https://x.invalid/login', 's-zz')).erreur, /site inconnu/);

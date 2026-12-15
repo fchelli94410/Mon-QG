@@ -241,7 +241,7 @@ export function siteParAdresse(liste, connexion, id = null) {
   if (!d) return { erreur: 'adresse de connexion illisible' };
   if (id) { // id donné (champ qg du PC) : refusé si le domaine du site n'est pas celui de l'adresse signée
     const s = liste.find((x) => x.id === id);
-    // D196 : même domaine de base accepté quand l'id est donné (fiche www.credit-agricole.fr, robot espace-client.credit-agricole.fr)
+    // D198 : même domaine de base accepté quand l'id est donné (fiche www.credit-agricole.fr, robot espace-client.credit-agricole.fr)
     return s && baseDomaine(domaine(s.connexion)) === baseDomaine(d) ? { id } : { erreur: s ? 'domaine du site différent de l’adresse signée' : 'site inconnu' };
   }
   const t = liste.filter((s) => !s.clos && domaine(s.connexion) === d);

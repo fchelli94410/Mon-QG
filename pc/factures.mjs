@@ -52,6 +52,9 @@ const PASSAGE = process.argv.includes('--passage');
 const ARG_FRAIS = process.argv.find((a) => a === '--frais' || a.startsWith('--frais='));
 const FRAIS = PASSAGE && !!ARG_FRAIS;
 const FRAIS_SEULS = ARG_FRAIS && ARG_FRAIS.includes('=') ? ARG_FRAIS.slice(8).split(',').filter(Boolean) : null;
+// 15/12 : --capture=<dossier> : image de la page quand la connexion est « page à régler » (réglage d'un site ; champs mot de passe
+// masqués par le navigateur ; jamais copiée dans OneDrive)
+const CAPTURE = (process.argv.find((a) => a.startsWith('--capture=')) || '').slice(10) || null;
 const SAUF = ((process.argv.find((a) => a.startsWith('--sauf=')) || '').slice(7)).split(',').filter(Boolean);
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
@@ -527,6 +530,7 @@ async function passerLesSites() {
           else if (r.resultat === 'seul' && !url && !(await surPageConnectee(page, s))) r = { resultat: 'page', mode: `${r.mode} ; connexion pas prouvée sur la page` };
         }
       }
+      if (CAPTURE && ['page', 'refuse'].includes(r.resultat)) await page.screenshot({ path: path.join(CAPTURE, `${s.id}.png`) }).catch(() => {});
       b.connexion = RESULTATS[r.resultat] || r.resultat;
       b.mode = r.mode;
       b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];

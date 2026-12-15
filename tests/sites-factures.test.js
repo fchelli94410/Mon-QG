@@ -25,7 +25,7 @@ test('config des sites : valide, ids uniques, https, RED et Orange gardés', () 
   }
 });
 
-test('point 8 (D196) : tableau des sites relié au robot : chaque site du robot porte l’id de sa ligne dans Mon QG (qg), sans doublon', () => {
+test('point 8 (D198) : tableau des sites relié au robot : chaque site du robot porte l’id de sa ligne dans Mon QG (qg), sans doublon', () => {
   const qg = CONF.sites.map((s) => s.qg);
   for (const s of CONF.sites) assert.match(String(s.qg), /^s-[a-z0-9-]+$/, `${s.id} : qg manquant`);
   assert.equal(new Set(qg).size, qg.length, 'deux sites du robot sur la même ligne de Mon QG');
