@@ -604,7 +604,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
 // Tous les calculs en centimes entiers (aucune erreur d'arrondi), règles fiscales écrites ici.
 // =====================================================================
 export const registreChemin = (an) => `${COMPTA(an)}/LMNP ${an} - Registre.xlsx`;
-const ORDRE_BIENS = BIENS.filter((b) => b.type === 'bien').map((b) => b.nomCourt); // config/lmnp.json
+export const ORDRE_BIENS = BIENS.filter((b) => b.type === 'bien').map((b) => b.nomCourt); // config/lmnp.json
 // Charges qui reviennent chaque mois (servent à prévoir la fin d'année) ; les autres (taxe foncière, assurance, achats…) sont déjà payées ou ponctuelles
 const RECURRENTES = new Set(['Gestion', 'Commissions', 'Énergie', 'Internet']);
 
