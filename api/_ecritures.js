@@ -5,6 +5,7 @@
 import { genererFEC, parseFEC } from './_fec.js';
 import { FISCALITE, chiffresSociete } from './_config.js';
 import { moduleSociete } from './_societes_modules.js';
+import { ventilerTVA, ecrituresVentes } from './_compta_tva_ventes.js';
 import { createRequire } from 'node:module';
 
 // Lot F4 (D111) : comptes de coupure du plan comptable général (règle générale, config/plan-comptable-societe.json › coupure)
@@ -262,7 +263,8 @@ const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
  * @param {string} op identifiant d'une société de config/gestion.json
  * @param {number} an
  */
-export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) } = {}) {
+/** pieces (G4, G5, 15/12) : async ({ op, an, cfg, operations }) → pièces lues (api/_compta_tva_pieces.js › piecesTVA) ; absent = aucune pièce lue */
+export async function comptaTenue(op, an, { releves = /** @type {any} */ (null), pieces = /** @type {any} */ (null) } = {}) {
   const cfg = /** @type {any} */ (chiffresSociete(op)); // 07/12 (T13) : chiffres et module de la société lus par son identifiant
   if (!cfg) return null;
   const mod = await moduleSociete(op);
@@ -278,6 +280,7 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   let operations = ops.operations, sourceReleves = null;
   const supposees = []; // MOYEN 4 (relecture F1+F4) : écritures supposées, jamais passées au FEC, listées « à vérifier »
   const pointsReleves = [], erreursReleves = [];
+  let tvaVentes = /** @type {any} */ (null); // G4 + G5 (15/12) : TVA séparée, ventes, lettrage, liste « à prouver »
   // Faille A18 : un compte bancaire par entrée de « comptes » (compte courant, compte excédent…) ; releves = tableau (premier
   // compte) ou { [compte]: tableau | { nonLu } }. Les virements entre comptes passent par 580000 : il revient à 0 si chaque côté est lu.
   const comptes = rcfg ? (rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) : [];
@@ -305,8 +308,47 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     const lusSet = new Set(comptesLus.map((c) => c.compte));
     const manquants = comptes.filter((c) => !lusSet.has(c.compte)).map((c) => c.compte);
     if (rcfg.autres) pointsReleves.push({ titre: 'Comptes pas encore lus', detail: `${[...manquants, ...rcfg.autres].join(', ')} : leurs mouvements ${an} restent ceux de l’estimation (ou manquent).` });
+    // G4 + G5 (audit expert-comptable du 15/12) : société assujettie à la TVA : chaque charge payée est séparée en HT + TVA
+    // déductible d'après SA facture lue au centime (CGI art. 271), sinon gardée TTC et listée « à prouver » ; chiffre d'affaires
+    // et clients d'après les factures émises lues (411 / 706 / 4457x), encaissements lettrés (api/_compta_tva_ventes.js)
+    const tcfg = /** @type {any} */ (cfg).tva, vcfg = /** @type {any} */ (cfg).ventes;
+    const ventesLues = { oui: false };
+    if (tcfg && tcfg.assujettie === true && tcfg.comptes) {
+      /** @type {any} */
+      let lu = { achats: {}, ventes: [], anterieures: [], illisibles: [], erreurs: ['pièces non lues (pas de connexion OneDrive) : rien n’est séparé'], ventesCompletes: false };
+      // relecture (MOYEN 7) : échéance de 25 s ; au-delà, rien n'est séparé ni vendu (tout « à prouver »), jamais un chiffre à moitié lu
+      if (pieces) {
+        let fin = /** @type {any} */ (null);
+        const echeance = new Promise((_, ko) => { fin = setTimeout(() => ko(new Error('lecture plus longue que 25 s, reprise au prochain calcul')), 25000); });
+        try { lu = await Promise.race([pieces({ op, an, cfg, operations: reels }), echeance]); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; lu = { ...lu, erreurs: [`pièces non lues : ${/** @type {any} */ (e).message}`] }; } finally { clearTimeout(fin); }
+      }
+      const vt = ventilerTVA(reels, { pieces: lu.achats || {}, comptes: tcfg.comptes });
+      reels.splice(0, reels.length, ...vt.operations);
+      let ve = null;
+      if (vcfg) {
+        const enc = reels.filter((o) => o.credit === vcfg.compteClient && /^(512|53)/.test(String(o.debit)));
+        const ouv = Math.round(((prec.balance.find((/** @type {any} */ x) => x.num === vcfg.compteClient) || {}).solde || 0) * 100);
+        // relecture (GRAVE 1) : ventes écrites seulement si le dossier des factures émises de l'année est lu EN ENTIER (présent,
+        // sans erreur, aucune facture illisible) ; sinon aucune vente écrite, estimation gardée et « incomplet » dit
+        ventesLues.oui = !!lu.ventesCompletes;
+        if (!ventesLues.oui) pointsReleves.push({ titre: `Ventes ${an} incomplètes : factures émises pas toutes lues`, detail: `${(lu.illisibles || []).map((/** @type {any} */ x) => `${x.nom} : ${x.raison}`).concat(lu.ventesRaison ? [lu.ventesRaison] : []).join(' ; ') || 'dossier des factures émises non lu'} : aucune vente n’est écrite d’après les factures tant que le dossier n’est pas lu en entier.` });
+        ve = ecrituresVentes({ factures: ventesLues.oui ? lu.ventes || [] : [], anterieures: lu.anterieures || [], encaissements: enc, an, comptes: tcfg.comptes, cfg: vcfg, ouverture: Math.max(ouv, 0) });
+        reels.push(...ve.operations);
+      }
+      const aProuver = [...vt.aProuver.map((x) => ({ ...x, quoi: 'TVA' })), ...(ve ? ve.aProuver.map((/** @type {any} */ x) => ({ quoi: 'vente', ...x })) : []), ...(lu.illisibles || []).map((/** @type {any} */ x) => ({ libelle: x.nom, raison: x.raison, quoi: 'facture émise' }))];
+      tvaVentes = { separees: vt.separees, tvaDeductible: vt.tvaDeductible / 100, chiffreAffaires: ve ? ve.chiffreAffaires / 100 : null, tvaCollectee: ve ? ve.tvaCollectee / 100 : null, lettrage: ve ? ve.lettrage : [], creances: ve ? ve.creances.map((/** @type {any} */ c) => ({ ...c, ttc: c.ttc / 100, restant: c.restant / 100 })) : [], aProuver, erreurs: lu.erreurs || [] };
+      const e2 = (/** @type {number} */ x) => x.toFixed(2).replace('.', ',');
+      pointsReleves.push({ titre: `TVA : ${vt.separees} paiement(s) séparé(s) en HT + TVA d’après leur facture`, detail: `TVA déductible ${e2(vt.tvaDeductible / 100)} € (facture lue, HT + TVA = TTC = relevé au centime).` });
+      if (vt.aProuver.length) pointsReleves.push({ titre: `À prouver : ${vt.aProuver.length} paiement(s) gardé(s) TTC, facture non lue`, detail: `Sans facture lue au centime, la TVA n’est pas déduite (CGI art. 271) : ${vt.aProuver.slice(0, 25).map((x) => `${String(x.date).split('-').reverse().join('/')} ${e2(x.montant)} € ${String(x.libelle).slice(0, 50)}`).join(' ; ')}${vt.aProuver.length > 25 ? ' …' : ''}.` });
+      if (ve) {
+        pointsReleves.push({ titre: `Ventes ${an} : ${e2(ve.chiffreAffaires / 100)} € HT d’après ${(lu.ventes || []).filter((/** @type {any} */ f) => String(f.date).slice(0, 4) === String(an)).length} facture(s) émise(s) lue(s)`, detail: `TVA collectée ${e2(ve.tvaCollectee / 100)} € ; ${ve.lettrage.length} encaissement(s) lettré(s) sur leur facture${ve.creances.length ? ` ; reste dû par les clients : ${ve.creances.map((/** @type {any} */ c) => `facture ${c.numero} ${e2(c.restant / 100)} €`).join(', ')}` : ''}.` });
+        if (ve.aProuver.length) pointsReleves.push({ titre: `À prouver : ${ve.aProuver.length} vente(s) ou encaissement(s) sans facture émise lue`, detail: ve.aProuver.map((/** @type {any} */ x) => `${String(x.date).split('-').reverse().join('/')} ${e2(Number(x.montant))} € ${String(x.libelle).slice(0, 50)} : ${x.raison}`).join(' ; ') });
+      }
+      for (const e of lu.erreurs || []) pointsReleves.push({ titre: 'Pièces de TVA ou de ventes non lues', detail: e });
+    }
     // « remplace » : comptes que les relevés donnent déjà (intérêts) : leur estimation est retirée, jamais comptée deux fois
     const remplace = new Set(rcfg.remplace || []);
+    if (ventesLues.oui && vcfg) { remplace.add(vcfg.compteClient); remplace.add(vcfg.compteProduit); } // G5 : ventes lues = plus d'estimation des missions
     const banques = new Set([banque, ...lusSet]);
     operations = [...reels, ...ops.operations.filter((o) => !banques.has(o.debit) && !banques.has(o.credit) && !remplace.has(o.debit) && !remplace.has(o.credit))];
     // intérêts courus au 31/12 de l'an dernier : extournés au 1er janvier (les relevés de l'année portent leur versement)
@@ -348,5 +390,5 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus), null sans relevés lus. GRAVE 1 (relecture
   // F1+F4, 14/12) : hors estimation « EST » ET hors reprise de la coupure « EXT » (écritures 2025 du cabinet, pas des relevés 2026 :
   // elles gonflaient les cotisations de gérant de la déclaration perso). La reprise reste dans le FEC (t.fec, coupure).
-  return { reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST' && o.journal !== 'EXT') : null, supposees, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs] };
+  return { tva: tvaVentes, reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST' && o.journal !== 'EXT') : null, supposees, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs] };
 }

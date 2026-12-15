@@ -434,7 +434,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
   if (op === 'lmnp-marchands') return (await import('./_marchands_op.js')).opMarchands(req, res, { send, guard, isLoggedIn, jetonServeur }); // point 3 : décision par marchand, session connectée seulement
-  if (op === 'registre-ligne') return (await import('./_compta_registre_op.js')).opRegistreLigne(req, res, { send, guard, jetonServeur }); // D228 : recette ajoutée / ligne corrigée depuis l'appli, session connectée
+  if (op === 'registre-ligne') return (await import('./_compta_registre_op.js')).opRegistreLigne(req, res, { send, guard, jetonServeur }); // D241 : recette ajoutée / ligne corrigée depuis l'appli, session connectée
   if (op === 'point-regle' || op === 'ouvrir-registre') return (await import('./_compta_points.js')).opPoints(op, req, res, { send, guard, jetonServeur }); // D216 : boutons des points à vérifier
   if (op === 'pieces-recherche' || op === 'pieces-ouvrir') return (await import('./_compta_pieces.js')).opPieces(op, req, res, { send, guard, jetonServeur }); // 08/12 (étude indexation, « go » de Franck) : écran /pieces, lecture seule
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)

@@ -39,6 +39,8 @@
 | `api/_tva_declarations.js` | Déclarations de TVA de FCI comparées aux lignes du FEC (S7) : 4457x net et 4452, 4456x, liquidations 44551 (écart « à vérifier ») au centime ; inconnu sans déclaration ; tâche SIE pour Chelsy (06/12) |
 | `api/_societes_annuel.js` | Exercice d'une société pour l'écran « Déclaration » (S1, S5, S7) : FEC contrôlé (échec bloquant), comptes annuels, décision, TVA, tâches de Franck ; tâches fixes créées la nuit par le robot « papiers » (06/12) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
+| `api/_compta_tva_ventes.js` | G4/G5 (15/12) : règles pures : TVA séparée du HT d'après la facture lue au centime (sinon TTC « à prouver »), ventes 411/706/4457 d'après les factures émises, lettrage exact des encaissements |
+| `api/_compta_tva_pieces.js` | G4/G5 (15/12) : lecture OneDrive des factures d'achat (fiche + texte, HT + TVA = TTC = relevé) et des factures émises (réglages ventes › dossiers), en mémoire 15 min, échéance 25 s |
 | `api/_mails_envoyes.js` | Mails envoyés de l'année lus une fois (pages de 1 000, 15 s par page), gardés 10 min et partagés par les 4 sociétés pour savoir quel papier a déjà été demandé (06/12, lenteur de nuit) |
 | `api/_lectures_dossiers.js` | 07/12 : dossiers OneDrive suivis rangés l'un dans l'autre lus une seule fois par le parent (lecturesDossiers), résultat de chacun sur 5 niveaux comme une lecture à part (restreindreLecture) ; utilisé par etatGestion (participations : 14 lectures → 7) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
@@ -136,7 +138,7 @@
 | `api/_compta_reglages.js` | D135 : écran Réglages (lecture seule) : registre des comptes (config/comptes.json + biens, prêts, relevés lus dans les réglages existants) et lignes de la Collecte (sites, boîtes, dépôt, OneDrive, relevés, « qui fait ») |
 | `api/_compta_reglages_lus.js` | D136 : ce que l'écran Réglages lit à l'ouverture : IBAN et cartes (4 derniers chiffres) sur le dernier relevé de chaque compte (jamais écrits nulle part), dernier passage des sites du robot du PC |
 | `api/_compta_points.js` | D216 (15/12) : boutons des points à vérifier : op `point-regle` (note un point de trésorerie réglé dans « Points réglés.json », empreintes de trésorerie seules) et op `ouvrir-registre` (ouvre le registre LMNP de l'année dans OneDrive) |
-| `api/_compta_registre_op.js` | D228 (15/12) : op `registre-ligne` (POST, session connectée) : recette ajoutée ou ligne corrigée du registre LMNP, motif obligatoire (appelle `_lmnp_registre_lignes.js`) |
+| `api/_compta_registre_op.js` | D241 (15/12) : op `registre-ligne` (POST, session connectée) : recette ajoutée ou ligne corrigée du registre LMNP, motif obligatoire (appelle `_lmnp_registre_lignes.js`) |
 | `api/_compta_chiffres.js` | D218 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
 | `api/_compta_paiements.js` | D222 (15/12) : relie chaque charge du registre à son paiement lu (retenue, débit au centime, somme de débits du fournisseur, bouton) ; sans paiement = hors trésorerie |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |
@@ -387,6 +389,8 @@
 | `pc/banque-lcl.mjs` | D220 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
+| `pc/a-toi-qg.mjs` | D228 : demande du robot du PC vers « À toi de faire », signée avec la clé du PC ; pas encore branchée |
+| `tests/a-toi-pc.test.js` | D228 : causes permises, jamais deux fois, tout champ signé, panne sans effet sur le robot |
 | `pc/site-impots.mjs` | D227 : impots.gouv particulier en lecture seule : connexion directe avec le coffre, verrou réseau, récapitulatif des paiements |
 | `tests/site-impots.test.js` | D227 : FranceConnect, paiement, modification et envoi coupés ; code demandé = arrêt ; numéro fiscal jamais écrit |
 | `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |

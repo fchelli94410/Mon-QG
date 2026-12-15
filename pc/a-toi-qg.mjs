@@ -1,0 +1,67 @@
+// D228 (15/12/2026) : demandes du robot du PC vers l'écran « À toi de faire » (COL24, D225), signées avec la clé du PC
+// (coffre de Windows, pc/cle-pc.mjs). Le robot ne demande que ce que Franck seul peut faire : valider sur son téléphone,
+// donner un code SMS, faire un captcha. Un mot de passe refusé n'est pas une cause permise (api/_a_toi.js) : rien n'est envoyé.
+// Pas encore appelé par pc/factures.mjs : à brancher quand la route accepte le PC.
+import crypto from 'node:crypto';
+import { VERSION_PC, empreintePc } from '../api/_cle_pc.js';
+import { validerDemande } from '../api/_a_toi.js';
+
+export const URL_A_TOI = 'https://mon-qg.vercel.app/api/home?op=a-toi';
+const QUOI = {
+  validation_telephone: (nom) => `Valide la connexion à ${nom} sur ton téléphone`,
+  sms: (nom) => `Donne le code reçu par SMS pour ${nom}`,
+  captcha: (nom) => `Fais le contrôle « je ne suis pas un robot » de ${nom} sur ton PC`,
+};
+
+/** Cause permise d'après ce que le robot a vu ; null = rien à demander. @param {string} raison @param {{ telephone?: boolean }} [s] */
+export function causeDe(raison, s = {}) {
+  if (raison === 'captcha') return 'captcha';
+  if (raison === 'code') return s.telephone ? 'validation_telephone' : 'sms';
+  return null;
+}
+
+/**
+ * Demande prête à envoyer, ou null. Sujet stable tant que le blocage dure (date du début) : jamais deux fois la même demande ;
+ * un geste attendu en direct a son propre sujet, un par jour et par site.
+ * @param {{ site: { id: string, nom: string, telephone?: boolean }, raison: string, depuis: string, enDirect?: boolean }} o
+ */
+export function demandeDuRobot({ site, raison, depuis, enDirect = false }) {
+  const cause = causeDe(raison, site);
+  if (!cause) return null;
+  return { sujet: `site:${site.id}:${cause}:${String(depuis).slice(0, 10)}${enDirect ? ':direct' : ''}`, cause, quoi: QUOI[cause](site.nom),
+    pourquoi: enDirect ? 'Le robot attend ton geste maintenant pour prendre tes documents' : 'Sans ce geste, le robot ne peut pas prendre tes documents sur ce site',
+    minutes: 1, lien: '/sites', enDirect, source: 'robot du PC',
+    voies: [{ voie: 'sites_pc', resultat: enDirect ? 'le robot a ouvert le site et attend' : 'le robot a ouvert le site et s’est arrêté là' }] };
+}
+
+/** Texte signé : tous les champs de la demande (rien ne peut être changé après signature). Même texte à refaire côté serveur. */
+export function messageDemande(demande, ts, nonce) {
+  const d = demande && typeof demande === 'object' ? demande : {}, t = (v) => String(v ?? '');
+  return JSON.stringify([VERSION_PC, 'demande', t(d.sujet), t(d.cause), t(d.quoi), t(d.pourquoi), Number(d.minutes), t(d.lien), (Array.isArray(d.voies) ? d.voies : []).map((v) => [t(v?.voie), t(v?.resultat)]), !!d.enDirect, t(d.source), Number(ts), t(nonce)]);
+}
+/** Corps signé : { action: 'demande', demande, pc: { v, kid, ts, nonce, sig } }, comme un passage. @param {crypto.KeyObject} prive */
+export function signerDemande(demande, prive, { maintenant = Date.now(), nonce = crypto.randomBytes(18).toString('base64url') } = {}) {
+  const sig = crypto.sign(null, Buffer.from(messageDemande(demande, maintenant, nonce)), prive).toString('base64url');
+  return { action: 'demande', demande, pc: { v: 1, kid: empreintePc(crypto.createPublicKey(prive)), ts: maintenant, nonce, sig } };
+}
+
+/**
+ * Envoie la demande. Ne lève jamais et n'arrête jamais le robot. La clé n'est écrite nulle part.
+ * @param {{ cle: string | null, demande: any, fetch?: any, url?: string, maintenant?: number }} o
+ * @returns {Promise<{ etat: 'envoyée' | 'déjà demandée' | 'rien à demander' | 'pas envoyée', raison?: string }>}
+ */
+export async function envoyerDemande({ cle, demande, fetch = globalThis.fetch, url = URL_A_TOI, maintenant = Date.now() }) {
+  if (!demande) return { etat: 'rien à demander' };
+  const defauts = validerDemande(demande);
+  if (defauts.length) return { etat: 'pas envoyée', raison: defauts.join(' ; ').slice(0, 160) };
+  if (!cle) return { etat: 'pas envoyée', raison: 'clé du PC absente : pc\\cle-pc.bat' };
+  let prive;
+  try { prive = crypto.createPrivateKey({ key: Buffer.from(cle, 'base64'), format: 'der', type: 'pkcs8' }); } catch { return { etat: 'pas envoyée', raison: 'clé du PC illisible : pc\\cle-pc.bat' }; }
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signerDemande(demande, prive, { maintenant })), signal: AbortSignal.timeout(15000) });
+    if (r.ok) return { etat: 'envoyée' };
+    if (r.status === 409) return { etat: 'déjà demandée' };
+    const b = await r.json().catch(() => ({}));
+    return { etat: 'pas envoyée', raison: String(b.erreur || b.error || `réponse ${r.status}`).slice(0, 160) };
+  } catch (e) { return { etat: 'pas envoyée', raison: `Mon QG injoignable (${String((e && e.name) || 'erreur')})` }; }
+}

@@ -1,5 +1,5 @@
 // Fichier préfixé « _compta » (rangé avec la compta, tests/independance.test.js).
-// D228 (coordinateur pour Franck, 15/12/2026 : règle D216 « un utilisateur ordinaire le fait dans l'appli, sans Claude ») :
+// D241 (coordinateur pour Franck, 15/12/2026 : règle D216 « un utilisateur ordinaire le fait dans l'appli, sans Claude ») :
 // op=registre-ligne (POST, session connectée seulement) : les deux écritures D226 du registre LMNP, sans le connecteur Claude.
 //  - { action:'recette', date, bien, source, objet, montant, compte:'Oui'|'Non', remarque, motif } → ajouterRecetteLMNP
 //  - { action:'corriger', onglet:'Charges'|'Recettes', date, bien, objet, montant?, deductible?, nouvel_objet?, raison, motif }
@@ -24,7 +24,7 @@ export function registreLigneValide(b) {
   if (an != null && !String(b.date || '').startsWith(String(an))) return { erreur: 'La date doit être dans l’année choisie.' };
   const args = /** @type {Record<string, any>} */ ({ motif });
   for (const k of CHAMPS[action]) if (b[k] != null && b[k] !== '') args[k] = typeof b[k] === 'number' ? b[k] : String(b[k]).slice(0, 400);
-  const piece = String(action === 'recette' ? b.remarque || '' : b.raison || '').trim(); // relecture D228 : la pièce lue est contrôlée AVANT d'y ajouter le motif
+  const piece = String(action === 'recette' ? b.remarque || '' : b.raison || '').trim(); // relecture D241 : la pièce lue est contrôlée AVANT d'y ajouter le motif
   if (piece.length < 10) return { erreur: action === 'recette' ? 'Remarque obligatoire : la pièce lue (relevé du gérant, virement…).' : 'Raison obligatoire : la pièce qui prouve la correction.' };
   const trace = `écran Compta, motif : ${motif}`;
   if (action === 'recette') args.remarque = [String(args.remarque || '').trim(), trace].filter(Boolean).join(' ; ');
@@ -46,7 +46,7 @@ export async function opRegistreLigne(req, res, { send, guard, jetonServeur }) {
     return send(res, r && r.erreur ? 400 : 200, r);
   } catch (e) {
     const st = /** @type {any} */ (e).status;
-    if (st === 423) return send(res, 423, { erreur: /** @type {Error} */ (e).message }); // relecture D228 : porte d'écriture fermée, rien n'est écrit
+    if (st === 423) return send(res, 423, { erreur: /** @type {Error} */ (e).message }); // relecture D241 : porte d'écriture fermée, rien n'est écrit
     console.warn('registre-ligne', /** @type {Error} */ (e).message);
     return send(res, 500, { error: 'serveur', message: 'Écriture interrompue : ouvre le registre pour voir si la ligne est écrite avant de recommencer.' });
   }

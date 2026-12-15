@@ -10,7 +10,7 @@
 //  5. 3 lignes par demande (quoi ; pourquoi et temps ; voies essayées) et un bouton vers l'endroit exact de l'appli.
 //  6. Une seule relance, le lendemain. 7. Compteur des demandes du mois.
 
-export const CAUSES = Object.freeze(['validation_telephone', 'sms', 'captcha', 'info_utilisateur', 'approbation_paiement', 'approbation_envoi', 'approbation_suppression']);
+export const CAUSES = Object.freeze(['validation_telephone', 'sms', 'captcha', 'info_utilisateur', 'approbation_paiement', 'approbation_envoi', 'approbation_suppression', 'mot_de_passe_refuse']); // mot_de_passe_refuse (15/12) : seul l'utilisateur corrige le coffre de Windows
 export const VOIES = Object.freeze(['range', 'mails', 'releves', 'sites_pc', 'regle_expert']);
 const NOMS_VOIES = { range: 'papiers rangés', mails: 'mails', releves: 'relevés', sites_pc: 'sites (robot du PC)', regle_expert: 'règle d’expert-comptable' };
 export const CLE_A_TOI = 'atoi:demandes';
@@ -28,7 +28,7 @@ export function validerDemande(d) {
   if (!(Number(d.minutes) > 0)) e.push('temps estimé manquant (minutes)');
   if (!/^\/[^\s/\\][^\s\\]*$/.test(String(d.lien || ''))) e.push('bouton manquant : lien vers l’endroit exact de l’appli (« /page… »)');
   const notees = new Set((Array.isArray(d.voies) ? d.voies : []).filter((v) => v && VOIES.includes(v.voie) && String(v.resultat || '').trim()).map((v) => v.voie));
-  const exigees = d.cause === 'info_utilisateur' ? VOIES : ['sms', 'captcha', 'validation_telephone'].includes(d.cause) ? ['sites_pc'] : [];
+  const exigees = d.cause === 'info_utilisateur' ? VOIES : ['sms', 'captcha', 'validation_telephone', 'mot_de_passe_refuse'].includes(d.cause) ? ['sites_pc'] : [];
   for (const v of exigees) if (!notees.has(v)) e.push(`voie non essayée ou non notée : ${v}`);
   return e;
 }
