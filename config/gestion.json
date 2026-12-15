@@ -554,7 +554,7 @@
        "mots": {
         "re": "\\bfree\\b(?![ -]?mobile)"
        },
-       "collecte": "toi",
+       "collecte": "pc:free",
        "ou": "Free (espace abonné)",
        "parAn": {
         "2025": {
@@ -1363,7 +1363,7 @@
        "apres": 3,
        "rattache": 6,
        "mots": "@PER_AG2R",
-       "collecte": "toi",
+       "collecte": "pc:ag2r",
        "ou": "AG2R La Mondiale (espace client)"
       },
       {

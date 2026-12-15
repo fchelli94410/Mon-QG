@@ -581,7 +581,7 @@
      "mots": {
       "re": "\\bfree\\b"
      },
-     "collecte": "toi",
+     "collecte": "pc:free",
      "ou": "Free (payée par FCI depuis août 2025)",
      "absent": true,
      "parAn": {
@@ -964,7 +964,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
@@ -1263,7 +1263,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
@@ -1560,7 +1560,7 @@
       "f": ""
      },
      "dossier": "{BANQUES}/Crédit Agricole",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole (code SMS)"
     },
     {
@@ -1615,7 +1615,7 @@
       "f": ""
      },
      "dossier": "{BANQUES}/N26",
-     "collecte": "toi",
+     "collecte": "pc:n26",
      "ou": "N26 (appli > Relevés)"
     },
     {
