@@ -25,7 +25,6 @@
  "lmnp:biens[montevrain].docs[pret]",
  "lmnp:biens[saintmaurice].docs[pret]",
  "lmnp:biens[banques].docs[lcl]",
- "lmnp:biens[banques].docs[sg]",
  "lmnp:biens[banques].docs[bunq]",
  "lmnp:biens[banques].docs[tr]",
  "lmnp:biens[banques].docs[paypal]"
