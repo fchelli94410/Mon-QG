@@ -14,6 +14,7 @@ import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import * as L from './_lmnp.js';
 import { statutJuge } from './_banque_juge.js'; // V3 : un « justifié » sans papier se décide aussi
 import { SOCIETES_TENUES, IDS_SOCIETES } from './_config.js';
+import { lignesTrouvees } from './_lmnp_registre_lignes.js'; // D226
 
 const G = 'https://graph.microsoft.com/v1.0';
 
@@ -212,6 +213,18 @@ export async function valeurRegistre(at, v) {
     const used = await lignesOnglet(at, onglet(chemin, 'Reports'));
     const r = ((used && used.values) || []).find((x, i) => i > 0 && String(x[0]).trim().toLowerCase() === v.cle.slice(7));
     return r ? { montant: Number(r[1]), remarque: String(r[2] ?? '') } : undefined;
+  }
+  // D226 : recette ajoutée et ligne corrigée relues dans leur onglet
+  if (v.cle.startsWith('recette|') || v.cle.startsWith('corr|')) {
+    const [, o0, d, b, ...ob] = v.cle.split('|'), recette = v.cle.startsWith('recette|'), nom = recette ? 'Recettes' : o0;
+    const date = recette ? o0 : d, bien = recette ? d : b, objet = (recette ? [b, ...ob] : ob).join('|');
+    const used = await lignesOnglet(at, onglet(chemin, nom));
+    const t = lignesTrouvees(used && used.values, nom, { date, bien, objet: recette ? objet : (v.apres && v.apres.objet) || objet });
+    if (t.length !== 1) return undefined;
+    const r = t[0].r;
+    if (recette) return [memeDate(r[0], v.apres[0]) ? v.apres[0] : isoRegistre(dateRegistre(r[0])) || String(r[0] ?? ''), r[1], String(r[2] ?? ''), String(r[3] ?? ''), Number(r[4]), String(r[5] ?? ''), String(r[6] ?? '')];
+    const k = nom === 'Charges' ? { objet: 4, montant: 5, deductible: 6 } : { objet: 3, montant: 4 };
+    return Object.fromEntries(Object.keys(v.apres || {}).map((x) => [x, x === 'objet' ? String(r[k[x]] ?? '') : Number(r[k[x]])]));
   }
   const used = await lignesOnglet(at, onglet(chemin, 'Charges'));
   const r = ligneDeCharge(used && used.values, v.apres);

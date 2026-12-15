@@ -611,6 +611,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000, revue: new URL(req.url, 'http://x').searchParams.get('mode') === 'revue' /* REL4 */ })); }
     catch (e) { console.warn('attentes réglées', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
+  if (op === 'a-toi') return (await import('./_a_toi_op.js')).opAToi(req, res); // D225 (15/12) : « À toi de faire », seul canal vers l'utilisateur
   if (op === 'push') return (await import('./_push.js')).opPush(req, res); // point 34 (07/12) : résumé du jour sur le téléphone
   if (op === 'sites') return (await import('./_sites.js')).traiterSites(req, res, { guard, send, vientDeGithub, jetonServeur }); // 06/12 (COL14, V7) : tableau des sites, onglet « Ce qu'on va chercher », extraction Word
   if (['feux', 'feuille', 'signer', 'saisie', 'deficits', 'archives', 'planb', 'suivi'].includes(op)) return (await import('./_ops_compta.js')).traiter(op, req, res); // 05/12 (SUI4, FC1, SUI1) feux, feuille, « Je signe », avancement ; 06/12 (FC3, P7, P9, FC4) saisie relue, déficits, archives, plan B (api/_ops_compta.js)
