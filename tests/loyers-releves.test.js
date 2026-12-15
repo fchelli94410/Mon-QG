@@ -346,4 +346,12 @@ test('BLOQUANT D256 : bloc de retenues janv.-mars ; mois sans aucun loyer de ce 
       lignesCharges: [{ date: '2031-03-31', montant: 20000, deductible: 20000, traitement: 'Charge', categorie: 'Commissions', fournisseur: 'Plateformex', objet: 'Commissions janv.-mars', justificatif: 'relevés' }] }],
     pointage: { lignes: [], entrees: [credit('2031-01-06', 900, 'VIR PLATEFORMEX'), credit('2031-03-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: R13 });
   assert.ok(blocLoyer.biens.find((x) => x.nom === 'A').preuve.blocs >= 1, 'loyers du payeur saisis en bloc sur ces mois : février n’est pas « sans loyer »');
+  const avec = (extra, rel = R13) => cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: [1, 3].map((m) => ({ date: `2031-0${m}`, montant: 100000, compte: true, source: 'Plateformex', objet: `séjours mois ${m}` })).concat(extra),
+      lignesCharges: [{ date: '2031-03-31', montant: 20000, deductible: 20000, traitement: 'Charge', categorie: 'Commissions', fournisseur: 'Plateformex', objet: 'Commissions janv.-mars', justificatif: 'relevés' }] }],
+    pointage: { lignes: [], entrees: [credit('2031-01-06', 900, 'VIR PLATEFORMEX'), credit('2031-03-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves: rel }).biens.find((x) => x.nom === 'A').preuve.blocs;
+  assert.equal(avec([{ date: '2031-02-10', montant: 30000, compte: false, source: 'Plateformex', objet: 'séjour annulé' }]), 1, 'relecture : loyer « Compté = Non » en février : février n’est pas « sans loyer »');
+  assert.equal(avec([{ date: '2031', montant: 30000, compte: true, source: 'Plateformex', objet: 'séjour' }]), 1, 'relecture : loyer daté de l’année seule : tous les mois ont un loyer');
+  assert.equal(avec([{ date: '2031-02-10', montant: 30000, compte: true, source: 'Virement', objet: 'séjour Dupont' }]), 1, 'relecture : loyer de février sans payeur nommé : février jamais à 0');
+  assert.equal(avec([{ date: '2030-02-10', montant: 30000, compte: true, source: 'Plateformex', objet: 'séjour' }]), 0, 'loyer d’une autre année : ignoré');
 });
