@@ -167,14 +167,15 @@ test('D248 cache : fichier inchangé ni retéléchargé ni relu ; fichier modifi
   assert.equal(memoire.get(`${CLE_CACHE}:2031`).v, LECTURE_VERSION);
 });
 
-test('D248 : ajustement de commission = retenue du mois de SA réservation (n° lu) ; garantie reçue ignorée, rendue → versement écarté ; autre nature ou réservation absente → écarté', () => {
+test('D248 : ajustement de commission = retenue du mois de SA réservation (n° lu, sinon mois du versement) ; garantie reçue ignorée, rendue → versement écarté ; autre nature → écarté', () => {
   const v = (ref) => ({ ref, date: '2031-05-04', centimes: 90000 });
   const l = (ref, mois, numero) => ({ cleBien: 'E1', mois, loyer: 100000, retenues: 12000, ref, numero });
   const x = (ref, nature, centimes, numero = 'N1') => ({ ref, nature, cleBien: 'E1', numero, centimes });
   const n = normaliserReleves({ biens: BIENS, regles: REGLES, lus: { plateformex: [{ nom: 'e', res: { versements: ['C1', 'G1', 'A1', 'M1', 'R1'].map(v), erreurs: [],
     lignes: [l('C1', '2031-03', 'N0'), l('C1', '2031-04', 'N1'), l('G1', '2031-04', 'N1'), l('A1', '2031-04', 'N1'), l('M1', '2031-04', 'N1'), l('R1', '2031-04', 'N1')],
     autres: [x('C1', 'Ajustement de la commission', 2000), x('G1', 'Dépôt de garantie', 30000), x('A1', 'Frais divers', 500), x('M1', 'Ajustement de la commission', 700, 'N9'), x('R1', 'Dépôt de garantie', -30000)] } }] } });
-  assert.deepEqual(n.versements.map((y) => y.id), ['plateformex|C1', 'plateformex|G1'], 'frais inconnus, réservation non trouvée, garantie rendue : écartés');
+  assert.deepEqual(n.versements.map((y) => y.id), ['plateformex|C1', 'plateformex|G1', 'plateformex|M1'], 'frais inconnus, garantie rendue : écartés');
+  assert.deepEqual(n.lignes.filter((y) => y.versement === 'plateformex|M1' && !y.loyer).map((y) => [y.mois, y.retenues]), [['2031-05', -700]], 'réservation absente de tout relevé lu (année close) : mois du versement qui la déduit');
   const c1 = n.lignes.filter((y) => y.versement === 'plateformex|C1');
   assert.deepEqual(c1.map((y) => [y.mois, y.loyer, y.retenues]), [['2031-03', 100000, 12000], ['2031-04', 100000, 12000], ['2031-04', 0, -2000]], 'commission rendue au mois de SA réservation (N1 = avril), pas au mois voisin');
   assert.deepEqual(n.lignes.filter((y) => y.versement === 'plateformex|G1').map((y) => y.loyer), [100000], 'garantie : jamais une ligne de loyer');

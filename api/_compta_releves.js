@@ -47,8 +47,12 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
         if (!x.centimes) continue;
         if (/garantie/i.test(x.nature)) { if (x.centimes < 0) malPlaces.add(x.ref); continue; } // garantie rendue : le crédit ne couvre plus les loyers
         // mois LU : celui de la réservation même (n° de référence) dans ce versement, jamais un mois voisin
-        const ms = [...new Set((res.lignes || []).filter((l) => l.ref === x.ref && l.cleBien === x.cleBien && x.numero && l.numero === x.numero).map((l) => l.mois))];
-        if (/commission/i.test(x.nature) && ms.length === 1) ajout.push({ cleBien: x.cleBien, mois: ms[0], loyer: 0, retenues: -x.centimes, ref: x.ref });
+        // réservation lue dans ce relevé (même versement ou un autre) : son mois ; absente de tout relevé lu (séjour d'une année
+        // close) : mois du versement qui la déduit (date lue du versement : la commission est payée ce jour-là)
+        const ms = [...new Set((res.lignes || []).filter((l) => l.cleBien === x.cleBien && x.numero && l.numero === x.numero).map((l) => l.mois))];
+        const vx = (res.versements || []).find((v) => v.ref === x.ref);
+        const mois = ms.length === 1 ? ms[0] : !ms.length && x.numero && vx && /^\d{4}-\d\d/.test(String(vx.date)) ? String(vx.date).slice(0, 7) : null;
+        if (/commission/i.test(x.nature) && mois) ajout.push({ cleBien: x.cleBien, mois, loyer: 0, retenues: -x.centimes, ref: x.ref });
         else malPlaces.add(x.ref);
       }
       const fautifs = new Set((res.versements || []).filter((v) => (res.erreurs || []).some((e) => cite(v.ref).test(String(e))) || malPlaces.has(v.ref)).map((v) => v.ref));
