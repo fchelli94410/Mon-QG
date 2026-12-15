@@ -182,8 +182,7 @@ async function premierVisibleDe(l) {
   for (let i = 0, n = Math.min(await l.count().catch(() => 0), 10); i < n; i++) { const e = l.nth(i); if (await e.isVisible().catch(() => false)) return e; }
   return null;
 }
-// D198 : le « Se connecter » du Crédit Agricole est un <mds-button> dont le nom lu est une phrase d'aide : on le cherche aussi par son texte exact
-const texteExact = (nom) => new RegExp(`^\\s*${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+const texteExact = (nom) => new RegExp(`^\\s*${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`); // D198 : « Se connecter » du Crédit Agricole = <mds-button> au nom lu d'aide : cherché aussi par son texte exact
 const boutonNomme = async (page, nom) => nom ? (await premierVisibleDe(page.getByRole('button', { name: nom, exact: true }))) || (await premierVisibleDe(page.getByRole('link', { name: nom, exact: true }))) || (await premierVisibleDe(page.locator('button, mds-button, [role=button]').filter({ hasText: texteExact(nom) }))) : null;
 async function connecterClavier(page, s, fin, acces) {
   const cv = s.clavierVirtuel;
@@ -311,8 +310,9 @@ async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
   // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
   if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
-  let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
-  if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
+  const bon = (a) => (a && (!s.identifiantMotif || new RegExp(s.identifiantMotif, 'i').test(a.identifiant || '')) ? a : null); // D198 : Free veut l'identifiant « fbx… », pas l'adresse mail
+  let acces = bon(lireCoffre(s.id)) || (s.n ? bon(lireCoffre(`n${s.n}`)) : null);
+  if (!acces) return { resultat: 'absent', mode: s.identifiantMotif ? 'identifiant de la bonne forme absent du coffre' : 'mot de passe pas encore rangé' };
   let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
   if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));

@@ -379,3 +379,13 @@ test('contre-relecture 2 : liste blanche des liens (télécharger, download, PDF
 test('contre-relecture 4 : « mot de passe refusé » seulement sur la page de connexion ET avec un champ mot de passe visible', () => {
   assert.doesNotMatch(FACTURES, /deconnecte\.test\(page\.url\(\)\) \|\| \(await visiblePremier/);
 });
+
+test('D198 : Free veut l’identifiant « fbx… » : le robot écarte une fiche du coffre dont l’identifiant n’a pas la forme demandée', () => {
+  const free = CONF.sites.find((s) => s.id === 'free');
+  const motif = new RegExp(free.identifiantMotif, 'i');
+  assert.ok(motif.test('fbx12345678') && !motif.test('nom@exemple.invalid'), 'adresse mail refusée, fbx accepté');
+  for (const s of CONF.sites) if (s.identifiantMotif) assert.doesNotThrow(() => new RegExp(s.identifiantMotif), s.id);
+  const src = lire('pc/factures.mjs');
+  assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
+  assert.match(src, /mds-button/, 'Crédit Agricole : bouton <mds-button> cherché par son texte');
+});
