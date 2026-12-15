@@ -158,7 +158,7 @@ export function classerOperations(operations, regles, { banque, attente = '47100
       debit: o.sens === 'debit' ? compte : banque, credit: o.sens === 'debit' ? banque : compte,
       ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r,
       // G4 (15/12) : ligne hors TVA écrite par sa règle (tva: false + raisonTva : exonération, hors champ) ou sans facture
-      // (piece: false : prêt, frais de banque, cotisation) : jamais ventilée en HT + TVA (api/_tva_ventes.js)
+      // (piece: false : prêt, frais de banque, cotisation) : jamais ventilée en HT + TVA (api/_compta_tva_ventes.js)
       ...(r && (r.tva === false || r.piece === false) ? { sansTVA: r.raisonTva || r.raison || 'hors TVA' } : {}) });
   }
   return { operations: res, aClasser };

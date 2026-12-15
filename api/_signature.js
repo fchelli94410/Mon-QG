@@ -102,7 +102,7 @@ async function geranceDeLAnnee(an, jeton) {
     try {
       const cfg = /** @type {any} */ (chiffresSociete(op));
       const releves = cfg && cfg.releves ? await (await import('./_releves.js')).relevesComptes(at, cfg.releves, an) : null;
-      const t = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves, pieces: async (/** @type {any} */ x) => (await import('./_tva_pieces.js')).piecesTVA(at, x) }); // G4/G5 : même lecture que la liasse
+      const t = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // G4/G5 (relecture) : pièces de TVA non lues ici (seuls 644/646 servent, TVA sans effet sur eux)
       if (!t) return { societe, remuneration: 0, cotisations: 0, erreur: `comptes ${an} non tenus par Mon QG` };
       return { societe, ...geranceDepuisTenue(t, { remuneration: rem, cotisations: cot }, an) };
     } catch (e) { return { societe, remuneration: 0, cotisations: 0, erreur: `comptes illisibles (${e.message})` }; }

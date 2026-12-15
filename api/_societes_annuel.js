@@ -40,7 +40,7 @@ export async function suiviAnnuel(op, cfg, an, { r, comptes = null, lire = async
   const decl = await declarationsTVA(op, an, lire);
   const tva = rapprocherTVA(cfg, (r && r.fecTexte) || null, decl.liste, { an, op, nom });
   // G4 (audit du 15/12) : contrôle bloquant pour les comptes tenus par l'appli : TVA des déclarations (CA3) = comptes 445 ; écart prouvé = comptes faux
-  if (tva.etat === 'ecart' && r && r.source && r.source.type === 'tenue') bloquants.push(`TVA ${an} : déclarations ≠ comptes 445 (${(tva.points || []).filter((/** @type {any} */ p) => !/à vérifier/.test(p.titre)).map((/** @type {any} */ p) => p.detail).join(' ; ')})`);
+  if (tva.etat === 'ecart' && r && r.source && r.source.type === 'tenue') bloquants.push(`TVA ${an} : déclarations ≠ comptes 445 ; voir les paiements « à prouver » de la TVA et les ventes (${(tva.points || []).filter((/** @type {any} */ p) => !/à vérifier/.test(p.titre)).map((/** @type {any} */ p) => p.detail).join(' ; ')})`);
   const taches = [fec.tache, ...tva.taches];
   if (approbation.affectation && !approbation.affectation.decidee) taches.push({ source_id: `affectation:${op}:${an}`, titre: `${an} : décider l’affectation du résultat ${an} de ${nom}`, detail: `Réserve légale, dividendes, report à nouveau ou autres réserves : aucun montant n’est proposé d’office. Dossier à rendre prêt avant le ${approbation.pretAvant.split('-').reverse().join('/')}.`, faite: false, manuelle: true });
   return { an, fec, bloquants, comptesAnnuels: comptesA, approbation, tva, taches };

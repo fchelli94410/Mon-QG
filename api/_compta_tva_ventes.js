@@ -62,10 +62,10 @@ export function lireMontantsFacture(texte) {
 const BANQUE = /^(512|53)/;
 /** clé d'une ligne de banque (compte, date, montant) @param {string} banque @param {string} date @param {number} montant */
 export const cleLigne = (banque, date, montant) => `${banque}|${date}|${Number(montant).toFixed(2)}`;
-/** côté non bancaire d'une écriture de relevé à ventiler (charge ou immobilisation), ou null @param {any} o */
+/** côté non bancaire d'une écriture de relevé à ventiler (charge, ou immobilisation 20 à 23 ; jamais titres, prêts, dépôts 26-27), ou null @param {any} o */
 export function aVentiler(o) {
   if (o.sansTVA) return null;
-  if (BANQUE.test(String(o.credit)) && /^[62]/.test(String(o.debit))) return { compte: String(o.debit), banque: String(o.credit), sens: 'debit' };
+  if (BANQUE.test(String(o.credit)) && /^(6|2[0-3])/.test(String(o.debit))) return { compte: String(o.debit), banque: String(o.credit), sens: 'debit' };
   if (BANQUE.test(String(o.debit)) && /^6/.test(String(o.credit))) return { compte: String(o.credit), banque: String(o.debit), sens: 'credit' };
   return null;
 }
@@ -91,7 +91,8 @@ export function ventilerTVA(operations, { pieces = {}, comptes }) {
     if (!p.tva) { out.push(o); continue; } // TVA 0 lue sur la facture (franchise, exonération) : rien à séparer
     const compteTVA = /^2/.test(v.compte) ? comptes.immobilisations : comptes.deductible;
     const ht = { ...o, montant: p.ht / 100, piece: p.nom }, tva = { ...o, montant: p.tva / 100, piece: p.nom, libelle: `TVA déductible (${String(o.libelle).slice(0, 80)})` };
-    if (v.sens === 'debit') { tva.debit = compteTVA; delete tva.debitLib; } else { tva.credit = compteTVA; delete tva.creditLib; }
+    const lib = (comptes.libelles || {})[compteTVA];
+    if (v.sens === 'debit') { tva.debit = compteTVA; delete tva.debitLib; if (lib) tva.debitLib = lib; } else { tva.credit = compteTVA; delete tva.creditLib; if (lib) tva.creditLib = lib; }
     out.push(ht, tva);
     separees++; tvaDeductible += v.sens === 'debit' ? p.tva : -p.tva;
   }
@@ -108,8 +109,11 @@ export function payeurDe(libelle) {
 /** facture émise lue : { numero, date, ht, tva, ttc, nom, texte } ou { erreur } @param {{ nom: string, texte: string }} f */
 export function lireFactureEmise({ nom, texte }) {
   const d = /^(\d{4})-(\d\d)-(\d\d)\b/.exec(String(nom || '')) || null;
-  const dt = /\bdate[^\n\d]{0,30}(\d\d)[/.](\d\d)[/.](\d{4})/i.exec(String(texte || ''));
-  const date = d ? `${d[1]}-${d[2]}-${d[3]}` : dt ? `${dt[3]}-${dt[2]}-${dt[1]}` : null;
+  // date DE LA FACTURE lue dans le texte (jamais une échéance) ; le nom et le texte doivent dire la même date
+  const dt = /\bdate\s*(?:de\s*(?:la\s*)?facture|d['’]\s*[ée]mission|de\s*facturation)\s*:?\s*(\d\d)[/.](\d\d)[/.](\d{4})/i.exec(String(texte || ''));
+  const dNom = d ? `${d[1]}-${d[2]}-${d[3]}` : null, dTexte = dt ? `${dt[3]}-${dt[2]}-${dt[1]}` : null;
+  if (dNom && dTexte && dNom !== dTexte) return { nom, erreur: `date du nom (${dNom}) ≠ date de la facture (${dTexte})` };
+  const date = dTexte || dNom;
   const m = lireMontantsFacture(texte);
   if (!date || !m) return { nom, erreur: `facture émise illisible (${!date ? 'date' : 'montants HT + TVA = TTC'} non lus au centime)` };
   const n = /factu?r?e?\s*(?:n[°o]\.?|num[ée]ro)?\s*:?\s*([A-Z]{0,4}-?\d[\w-]{0,15})/i.exec(String(texte || '')) || /fact(?:ure)?\s*(?:n[°o]\s*)?([\w-]*\d[\w-]*)/i.exec(String(nom || ''));
@@ -117,13 +121,20 @@ export function lireFactureEmise({ nom, texte }) {
 }
 
 /**
- * @param {{ factures: any[], anterieures?: any[], encaissements: any[], an: number, comptes: any, cfg: { compteProduit: string, compteClient: string }, ouverture?: number | null }} o
- * factures : émises de l'année (lireFactureEmise) ; anterieures : émises avant (créances d'ouverture possibles, aucune vente
- * réécrite) ; encaissements : écritures du relevé créditant le compte client ; ouverture : solde débiteur du compte client au
- * 1er janvier (centimes), plafond des lettrages sur les factures d'avant.
+ * @param {{ factures: any[], anterieures?: any[], encaissements: any[], an: number, comptes: any, cfg: { compteProduit: string, compteClient: string, exigibilite?: string }, ouverture?: number | null }} o
+ * factures : émises de l'année (lireFactureEmise) ; anterieures : émises avant (leur reste dû au 1er janvier n'est pas lu :
+ * lettrées seulement pour leur TTC exact, jamais listées en créances, aucune vente réécrite) ; encaissements : écritures du
+ * relevé créditant le compte client ; ouverture : solde débiteur du compte client au 1er janvier (centimes), plafond des
+ * lettrages sur les factures d'avant.
+ * Exigibilité de la TVA (cfg.exigibilite) : « encaissements » (prestations de services, CGI art. 269-2-c, régime légal sans
+ * option) : TVA de la facture en attente (comptes.attente, PCG 4458), virée en 4457x quand la facture est encaissée ;
+ * « debits » (option écrite) : 4457x dès la facture. Lettrage EXACT : un encaissement = le reste dû d'UNE facture au centime.
  */
 export function ecrituresVentes({ factures = [], anterieures = [], encaissements = [], an, comptes, cfg, ouverture = null }) {
   const operations = [], aProuver = [], lettrage = [], ouvertes = [];
+  const enAttente = cfg.exigibilite !== 'debits';
+  const lib = (/** @type {string} */ c) => (comptes.libelles || {})[c];
+  const avecLib = (/** @type {any} */ o) => ({ ...o, ...(lib(o.debit) ? { debitLib: lib(o.debit) } : {}), ...(lib(o.credit) ? { creditLib: lib(o.credit) } : {}) });
   let chiffreAffaires = 0, tvaCollectee = 0, surAnterieures = 0;
   for (const f of factures) {
     if (String(f.date).slice(0, 4) !== String(an)) continue;
@@ -133,20 +144,24 @@ export function ecrituresVentes({ factures = [], anterieures = [], encaissements
       if (!taux) { aProuver.push({ date: f.date, libelle: `Facture ${f.numero}`, montant: f.ttc / 100, raison: `taux de TVA non légal (${eur(f.tva)} € sur ${eur(f.ht)} € HT) : vente non écrite`, piece: f.nom }); continue; }
       compteTVA = comptes.collectee[taux];
     }
-    operations.push({ date: f.date, libelle: `Facture ${f.numero}`, montant: f.ht / 100, debit: cfg.compteClient, credit: cfg.compteProduit, journal: 'VT', piece: f.nom });
-    if (compteTVA) operations.push({ date: f.date, libelle: `TVA collectée facture ${f.numero}`, montant: f.tva / 100, debit: cfg.compteClient, credit: compteTVA, journal: 'VT', piece: f.nom });
+    const vt = { journal: 'VT', journalLib: 'Ventes', piece: f.nom };
+    operations.push(avecLib({ date: f.date, libelle: `Facture ${f.numero}`, montant: f.ht / 100, debit: cfg.compteClient, credit: cfg.compteProduit, ...vt }));
+    if (compteTVA) operations.push(avecLib({ date: f.date, libelle: `TVA ${enAttente ? 'en attente d’encaissement' : 'collectée'} facture ${f.numero}`, montant: f.tva / 100, debit: cfg.compteClient, credit: enAttente ? comptes.attente : compteTVA, ...vt }));
     chiffreAffaires += f.ht; tvaCollectee += f.tva;
-    ouvertes.push({ ...f, restant: f.ttc, anterieure: false });
+    ouvertes.push({ ...f, restant: f.ttc, anterieure: false, compteTVA });
   }
   for (const f of anterieures) if (String(f.date).slice(0, 4) < String(an)) ouvertes.push({ ...f, restant: f.ttc, anterieure: true });
   ouvertes.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   for (const e of [...encaissements].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
     const m = cts(e.montant), payeur = e.payeur || payeurDe(e.libelle);
-    const f = payeur && payeur.length >= 3 ? ouvertes.find((x) => x.restant >= m && String(x.texte || '').includes(payeur) && String(x.date) <= String(e.date) && (!x.anterieure || ouverture == null || surAnterieures + m <= ouverture)) : null;
-    if (!f) { aProuver.push({ date: e.date, libelle: e.libelle, montant: e.montant, raison: payeur ? `encaissement de « ${payeur} » : aucune facture émise lue de ce client ne le couvre (reste dû)` : 'payeur non lu dans le libellé : encaissement non lettré' }); continue; }
-    f.restant -= m; if (f.anterieure) surAnterieures += m;
-    lettrage.push({ date: e.date, montant: e.montant, facture: f.numero, piece: f.nom, reste: f.restant / 100 });
+    const f = payeur && payeur.length >= 3 ? ouvertes.find((x) => x.restant === m && String(x.texte || '').includes(payeur) && String(x.date) <= String(e.date) && (!x.anterieure || (ouverture != null && surAnterieures + m <= ouverture))) : null;
+    if (!f) { aProuver.push({ date: e.date, libelle: e.libelle, montant: e.montant, raison: payeur ? `encaissement de « ${payeur} » : aucune facture émise lue de ce client n’a ce reste dû au centime` : 'payeur non lu dans le libellé : encaissement non lettré' }); continue; }
+    f.restant = 0; if (f.anterieure) surAnterieures += m;
+    lettrage.push({ date: e.date, montant: e.montant, facture: f.numero, piece: f.nom, anterieure: f.anterieure });
+    // TVA devenue exigible à l'encaissement : virée de l'attente en TVA collectée, à la date de l'encaissement
+    if (enAttente && f.compteTVA && f.tva) operations.push(avecLib({ date: e.date, libelle: `TVA exigible : facture ${f.numero} encaissée`, montant: f.tva / 100, debit: comptes.attente, credit: f.compteTVA, journal: 'OD', journalLib: 'Opérations diverses', piece: f.nom }));
+    if (f.anterieure && f.tva) aProuver.push({ quoi: 'TVA', date: e.date, libelle: `TVA de la facture ${f.numero} (${String(f.date).slice(0, 4)}) encaissée`, montant: f.tva / 100, raison: 'facture d’une année d’avant : sa TVA en attente vient des comptes du cabinet, virement en TVA collectée à vérifier' });
   }
-  const creances = ouvertes.filter((f) => f.restant > 0).map((f) => ({ numero: f.numero, date: f.date, ttc: f.ttc, restant: f.restant, piece: f.nom, anterieure: f.anterieure }));
+  const creances = ouvertes.filter((f) => !f.anterieure && f.restant > 0).map((f) => ({ numero: f.numero, date: f.date, ttc: f.ttc, restant: f.restant, piece: f.nom }));
   return { operations, aProuver, lettrage, creances, chiffreAffaires, tvaCollectee };
 }

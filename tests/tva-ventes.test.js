@@ -2,9 +2,9 @@
 // clients tenus d'après les factures émises, lettrage des encaissements. Tests écrits AVANT le code (CLAUDE.md, D65).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lireMontantsFacture, ventilerTVA, ecrituresVentes, lireFactureEmise, payeurDe } from '../api/_tva_ventes.js';
+import { lireMontantsFacture, ventilerTVA, ecrituresVentes, lireFactureEmise, payeurDe } from '../api/_compta_tva_ventes.js';
 
-const COMPTES = { deductible: '445660', immobilisations: '445620', collectee: { 20: '445712', 10: '445711', 5.5: '445713', 2.1: '445714' }, collecteeAutre: '445710' };
+const COMPTES = { attente: '445800', libelles: { 445660: 'TVA déductible sur autres biens et services', 445800: 'TVA en attente' }, deductible: '445660', immobilisations: '445620', collectee: { 20: '445712', 10: '445711', 5.5: '445713', 2.1: '445714' }, collecteeAutre: '445710' };
 
 test('montants : HT + TVA = TTC au centime, sinon rien', () => {
   assert.deepEqual(lireMontantsFacture('Total HT 34,08 €\nTVA 20 % 6,82 €\nTotal TTC 40,90 €'), { ht: 3408, tva: 682, ttc: 4090 });
@@ -88,9 +88,13 @@ test('payeur lu dans le libellé du virement reçu', () => {
 const F268 = { numero: '268', date: '2026-01-25', ht: 100000, tva: 20000, ttc: 120000, nom: '2026-01-25 - Facture 268 - FCI.pdf', texte: 'facture 268 client up my factory' };
 const VCFG = { compteProduit: '706000', compteClient: '411' };
 
-test('ventes : facture → 411 au débit, 706 HT et 44571 TVA au crédit (taux lu)', () => {
+test('ventes : facture → 411 au débit, 706 HT et TVA au crédit (en attente si exigible à l’encaissement, 4457x sinon)', () => {
   const r = ecrituresVentes({ factures: [F268], encaissements: [], an: 2026, comptes: COMPTES, cfg: VCFG });
-  assert.deepEqual(r.operations.map((x) => [x.journal, x.debit, x.credit, x.montant]), [['VT', '411', '706000', 1000], ['VT', '411', '445712', 200]]);
+  assert.deepEqual(r.operations.map((x) => [x.journal, x.debit, x.credit, x.montant]), [['VT', '411', '706000', 1000], ['VT', '411', '445800', 200]]);
+  assert.equal(r.operations[1].creditLib, 'TVA en attente');
+  assert.equal(r.operations[0].journalLib, 'Ventes');
+  const d = ecrituresVentes({ factures: [F268], encaissements: [], an: 2026, comptes: COMPTES, cfg: { ...VCFG, exigibilite: 'debits' } });
+  assert.deepEqual(d.operations.map((x) => x.credit), ['706000', '445712']);
   assert.equal(r.chiffreAffaires, 100000);
   assert.equal(r.creances.length, 1);
   assert.equal(r.creances[0].restant, 120000);
@@ -102,16 +106,18 @@ test('ventes : taux non standard → pas d’écriture, « à prouver »', () =>
   assert.equal(r.aProuver.length, 1);
 });
 
-test('lettrage : encaissement du même client lettré sur sa facture (partiel puis solde)', () => {
-  const enc = [
-    { date: '2026-02-03', libelle: 'Règlement client (Virement Vir Inst de Up My Factory)', montant: 1000, debit: '512001', credit: '411', payeur: 'up my factory' },
-    { date: '2026-03-09', libelle: 'Règlement client (Virement Vir Inst de Up My Factory)', montant: 200, debit: '512001', credit: '411', payeur: 'up my factory' }
-  ];
+test('lettrage : encaissement EXACT lettré, TVA virée de l’attente en collectée ; paiement partiel = à prouver', () => {
+  const enc = [{ date: '2026-02-03', libelle: 'Règlement client (Virement Vir Inst de Up My Factory)', montant: 1200, debit: '512001', credit: '411' }];
   const r = ecrituresVentes({ factures: [F268], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG });
-  assert.equal(r.lettrage.length, 2);
-  assert.ok(r.lettrage.every((l) => l.facture === '268'));
+  assert.equal(r.lettrage.length, 1);
+  assert.equal(r.lettrage[0].facture, '268');
+  assert.deepEqual(r.operations.slice(-1).map((x) => [x.journal, x.debit, x.credit, x.montant, x.date]), [['OD', '445800', '445712', 200, '2026-02-03']]);
   assert.equal(r.creances.length, 0);
   assert.equal(r.aProuver.length, 0);
+  const p = ecrituresVentes({ factures: [F268], encaissements: [{ ...enc[0], montant: 1000 }], an: 2026, comptes: COMPTES, cfg: VCFG });
+  assert.equal(p.lettrage.length, 0);
+  assert.equal(p.aProuver.length, 1);
+  assert.equal(p.creances[0].restant, 120000);
 });
 
 test('lettrage : encaissement sans facture du client → « à prouver », jamais lettré au hasard', () => {
@@ -126,18 +132,32 @@ test('lettrage : encaissement sans facture du client → « à prouver », jamai
   assert.equal(r2.aProuver.length, 1);
 });
 
-test('lettrage : facture d’une année d’avant (créance d’ouverture) lettrée sans nouvelle écriture de vente', () => {
+test('lettrage : facture d’une année d’avant lettrée seulement pour son TTC exact, sous le solde client du 1er janvier', () => {
   const f267 = { numero: '267', date: '2025-05-10', ht: 324500, tva: 64900, ttc: 389400, nom: '2025-05-10 - Fact 267 - FCI.pdf', texte: 'facture 267 up my factory' };
-  const enc = [{ date: '2026-02-03', libelle: 'Virement Vir Inst de Up My Factory', montant: 1250, debit: '512001', credit: '411', payeur: 'up my factory' }];
-  const r = ecrituresVentes({ factures: [], anterieures: [f267], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG });
-  assert.equal(r.operations.length, 0); // CA 2025 déjà compté en 2025
+  const enc = [{ date: '2026-02-03', libelle: 'Virement Vir Inst de Up My Factory', montant: 3894, debit: '512001', credit: '411' }];
+  const r = ecrituresVentes({ factures: [], anterieures: [f267], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG, ouverture: 562200 });
   assert.equal(r.lettrage.length, 1);
-  assert.equal(r.lettrage[0].facture, '267');
-  assert.equal(r.chiffreAffaires, 0);
+  assert.equal(r.chiffreAffaires, 0); // CA déjà compté l'année de la facture
+  assert.ok(r.aProuver.some((x) => x.quoi === 'TVA')); // TVA en attente du cabinet : à vérifier
+  assert.equal(r.creances.length, 0); // reste dû d'avant jamais affiché (non lu)
+  // reste dû non lu : un acompte ne se lettre pas ; sans solde client d'ouverture, rien non plus
+  assert.equal(ecrituresVentes({ factures: [], anterieures: [f267], encaissements: [{ ...enc[0], montant: 1250 }], an: 2026, comptes: COMPTES, cfg: VCFG, ouverture: 562200 }).lettrage.length, 0);
+  assert.equal(ecrituresVentes({ factures: [], anterieures: [f267], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG, ouverture: 0 }).lettrage.length, 0);
+});
+
+test('immobilisations 20-23 seulement : titres et prêts (26-27) jamais ventilés', () => {
+  const ops = [{ date: '2026-04-02', libelle: 'Titres', montant: 1000, debit: '271000', credit: '512001', journal: 'BQ' }];
+  const r = ventilerTVA(ops, { pieces: {}, comptes: COMPTES });
+  assert.equal(r.aProuver.length, 0);
+});
+
+test('facture émise : date du nom ≠ date de la facture lue = illisible', () => {
+  const f = lireFactureEmise({ nom: '2026-01-25 - Facture 268', texte: 'Date de facture : 20/01/2026\nTotal HT 10,00\nTVA 2,00\nTotal TTC 12,00' });
+  assert.match(f.erreur, /≠/);
 });
 
 test('aucune valeur propre à une personne dans le module (T13)', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../api/_tva_ventes.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../api/_compta_tva_ventes.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /franck|fci|chelsy|up my factory|2026/i);
 });

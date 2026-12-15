@@ -304,7 +304,7 @@ export async function declarationSociete(op, texteAn, jeton) {
     // FEC N et N-1 déjà lus : pas relus ; les autres années : présence vérifiée par recherche, sans téléchargement
     at ? S.fecDesDeficits(cfgOp, (a) => fecTrouve(at, a, { entite, siren: cfgSiren }), { [String(an)]: fec, [String(an - 1)]: fecN1 }) : {}
   ]);
-  const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves, ...(at ? { pieces: async (/** @type {any} */ x) => (await import('./_tva_pieces.js')).piecesTVA(at, x) } : {}) }); // null hors année en cours ; G4/G5 : pièces lues pour la TVA et les ventes
+  const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves, ...(at ? { pieces: async (/** @type {any} */ x) => (await import('./_compta_tva_pieces.js')).piecesTVA(at, x) } : {}) }); // null hors année en cours ; G4/G5 : pièces lues pour la TVA et les ventes
   const cfg = cfgOp;
   const precedent = fecN1 && fecN1.comptes && !fecN1.rejete && !fecN1.nonLu ? liasseSociete(cfg, an - 1, fecN1, null, { sansN1: true }) : null;
   const raisonN1 = !fecN1 ? null : fecN1.nonLu ? fecN1.erreur || 'erreur inconnue' : fecN1.rejete ? `refusé : ${(fecN1.anomalies || []).map((x) => x.detail).join(' ; ')}` : null;

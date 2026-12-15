@@ -5,7 +5,7 @@
 import { genererFEC, parseFEC } from './_fec.js';
 import { FISCALITE, chiffresSociete } from './_config.js';
 import { moduleSociete } from './_societes_modules.js';
-import { ventilerTVA, ecrituresVentes } from './_tva_ventes.js';
+import { ventilerTVA, ecrituresVentes } from './_compta_tva_ventes.js';
 import { createRequire } from 'node:module';
 
 // Lot F4 (D111) : comptes de coupure du plan comptable général (règle générale, config/plan-comptable-societe.json › coupure)
@@ -263,7 +263,7 @@ const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
  * @param {string} op identifiant d'une société de config/gestion.json
  * @param {number} an
  */
-/** pieces (G4, G5, 15/12) : async ({ op, an, cfg, operations }) → pièces lues (api/_tva_pieces.js › piecesTVA) ; absent = aucune pièce lue */
+/** pieces (G4, G5, 15/12) : async ({ op, an, cfg, operations }) → pièces lues (api/_compta_tva_pieces.js › piecesTVA) ; absent = aucune pièce lue */
 export async function comptaTenue(op, an, { releves = /** @type {any} */ (null), pieces = /** @type {any} */ (null) } = {}) {
   const cfg = /** @type {any} */ (chiffresSociete(op)); // 07/12 (T13) : chiffres et module de la société lus par son identifiant
   if (!cfg) return null;
@@ -310,24 +310,32 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null),
     if (rcfg.autres) pointsReleves.push({ titre: 'Comptes pas encore lus', detail: `${[...manquants, ...rcfg.autres].join(', ')} : leurs mouvements ${an} restent ceux de l’estimation (ou manquent).` });
     // G4 + G5 (audit expert-comptable du 15/12) : société assujettie à la TVA : chaque charge payée est séparée en HT + TVA
     // déductible d'après SA facture lue au centime (CGI art. 271), sinon gardée TTC et listée « à prouver » ; chiffre d'affaires
-    // et clients d'après les factures émises lues (411 / 706 / 4457x), encaissements lettrés (api/_tva_ventes.js)
+    // et clients d'après les factures émises lues (411 / 706 / 4457x), encaissements lettrés (api/_compta_tva_ventes.js)
     const tcfg = /** @type {any} */ (cfg).tva, vcfg = /** @type {any} */ (cfg).ventes;
     const ventesLues = { oui: false };
     if (tcfg && tcfg.assujettie === true && tcfg.comptes) {
       /** @type {any} */
-      let lu = { achats: {}, ventes: [], anterieures: [], illisibles: [], erreurs: ['pièces non lues (pas de connexion OneDrive) : rien n’est séparé'], ventesLues: false };
-      if (pieces) { try { lu = await pieces({ op, an, cfg, operations: reels }); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; lu = { ...lu, erreurs: [`pièces non lues : ${/** @type {any} */ (e).message}`] }; } }
+      let lu = { achats: {}, ventes: [], anterieures: [], illisibles: [], erreurs: ['pièces non lues (pas de connexion OneDrive) : rien n’est séparé'], ventesCompletes: false };
+      // relecture (MOYEN 7) : échéance de 25 s ; au-delà, rien n'est séparé ni vendu (tout « à prouver »), jamais un chiffre à moitié lu
+      if (pieces) {
+        let fin = /** @type {any} */ (null);
+        const echeance = new Promise((_, ko) => { fin = setTimeout(() => ko(new Error('lecture plus longue que 25 s, reprise au prochain calcul')), 25000); });
+        try { lu = await Promise.race([pieces({ op, an, cfg, operations: reels }), echeance]); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; lu = { ...lu, erreurs: [`pièces non lues : ${/** @type {any} */ (e).message}`] }; } finally { clearTimeout(fin); }
+      }
       const vt = ventilerTVA(reels, { pieces: lu.achats || {}, comptes: tcfg.comptes });
       reels.splice(0, reels.length, ...vt.operations);
       let ve = null;
       if (vcfg) {
         const enc = reels.filter((o) => o.credit === vcfg.compteClient && /^(512|53)/.test(String(o.debit)));
         const ouv = Math.round(((prec.balance.find((/** @type {any} */ x) => x.num === vcfg.compteClient) || {}).solde || 0) * 100);
-        ve = ecrituresVentes({ factures: lu.ventes || [], anterieures: lu.anterieures || [], encaissements: enc, an, comptes: tcfg.comptes, cfg: vcfg, ouverture: Math.max(ouv, 0) });
+        // relecture (GRAVE 1) : ventes écrites seulement si le dossier des factures émises de l'année est lu EN ENTIER (présent,
+        // sans erreur, aucune facture illisible) ; sinon aucune vente écrite, estimation gardée et « incomplet » dit
+        ventesLues.oui = !!lu.ventesCompletes;
+        if (!ventesLues.oui) pointsReleves.push({ titre: `Ventes ${an} incomplètes : factures émises pas toutes lues`, detail: `${(lu.illisibles || []).map((/** @type {any} */ x) => `${x.nom} : ${x.raison}`).concat(lu.ventesRaison ? [lu.ventesRaison] : []).join(' ; ') || 'dossier des factures émises non lu'} : aucune vente n’est écrite d’après les factures tant que le dossier n’est pas lu en entier.` });
+        ve = ecrituresVentes({ factures: ventesLues.oui ? lu.ventes || [] : [], anterieures: lu.anterieures || [], encaissements: enc, an, comptes: tcfg.comptes, cfg: vcfg, ouverture: Math.max(ouv, 0) });
         reels.push(...ve.operations);
-        ventesLues.oui = !!lu.ventesLues;
       }
-      const aProuver = [...vt.aProuver.map((x) => ({ ...x, quoi: 'TVA' })), ...(ve ? ve.aProuver.map((/** @type {any} */ x) => ({ ...x, quoi: 'vente' })) : []), ...(lu.illisibles || []).map((/** @type {any} */ x) => ({ libelle: x.nom, raison: x.raison, quoi: 'facture émise' }))];
+      const aProuver = [...vt.aProuver.map((x) => ({ ...x, quoi: 'TVA' })), ...(ve ? ve.aProuver.map((/** @type {any} */ x) => ({ quoi: 'vente', ...x })) : []), ...(lu.illisibles || []).map((/** @type {any} */ x) => ({ libelle: x.nom, raison: x.raison, quoi: 'facture émise' }))];
       tvaVentes = { separees: vt.separees, tvaDeductible: vt.tvaDeductible / 100, chiffreAffaires: ve ? ve.chiffreAffaires / 100 : null, tvaCollectee: ve ? ve.tvaCollectee / 100 : null, lettrage: ve ? ve.lettrage : [], creances: ve ? ve.creances.map((/** @type {any} */ c) => ({ ...c, ttc: c.ttc / 100, restant: c.restant / 100 })) : [], aProuver, erreurs: lu.erreurs || [] };
       const e2 = (/** @type {number} */ x) => x.toFixed(2).replace('.', ',');
       pointsReleves.push({ titre: `TVA : ${vt.separees} paiement(s) séparé(s) en HT + TVA d’après leur facture`, detail: `TVA déductible ${e2(vt.tvaDeductible / 100)} € (facture lue, HT + TVA = TTC = relevé au centime).` });
