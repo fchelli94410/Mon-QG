@@ -61,7 +61,10 @@ jobs:
               [ -d node_modules ] || npm ci --no-audit --no-fund
               npm test
             fi
-            if git push origin HEAD:main; then git push -f origin HEAD:recette || true; echo "Mis en ligne : $(git rev-parse --short HEAD)"; exit 0; fi
+            # D201 (15/12) : jamais de poussée forcée sur recette. Ce run teste le commit qui l'a lancé ; si recette a reçu
+            # entre-temps un nouveau lot, une poussée forcée l'effaçait sans le mettre en ligne (lot D198 perdu le 15/12 vers 2 h 30).
+            # Poussée simple : elle ne passe que si recette n'a pas bougé ; sinon le run suivant teste et met en ligne le nouveau lot.
+            if git push origin HEAD:main; then git push origin HEAD:recette || echo "recette a reçu un nouveau lot : laissé intact pour le run suivant."; echo "Mis en ligne : $(git rev-parse --short HEAD)"; exit 0; fi
             echo "main a encore bougé pendant la mise en ligne, nouvel essai."
           done
           echo "::error::main bouge sans arrêt : rien n'est mis en ligne après 3 essais."

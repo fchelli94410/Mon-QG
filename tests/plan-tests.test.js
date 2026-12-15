@@ -32,3 +32,13 @@ test('DOC2 : la carte de la compta donne le chemin de chaque déclaration, de la
   for (const d of ['LMNP', 'Foyer', 'FCI et Chelsy']) assert.ok(s.includes(d), `colonne ${d} absente`);
   for (const e of ['Collecte', 'Fiche du papier', 'Banque', 'Calcul', 'Cases', 'Contrôles', 'Feuille de contrôle']) assert.ok(s.includes(`| ${e} |`), `étape ${e} absente`);
 });
+
+// D201 (15/12/2026) : un run de recette teste le commit qui l'a lancé ; une poussée forcée sur recette effaçait un lot
+// arrivé pendant les tests (lot D198 perdu vers 2 h 30). Aucun robot ne force recette ni main.
+test('D201 : aucun robot ne pousse en force sur recette ou main', () => {
+  for (const f of readdirSync(new URL('../.github/workflows/', import.meta.url))) {
+    const y = lire(`.github/workflows/${f}`);
+    assert.doesNotMatch(y, /git push[^\n]*(?:\s-f\b|--force|\s\+HEAD)[^\n]*HEAD:(?:recette|main)/, f);
+  }
+  assert.match(lire('.github/workflows/recette.yml'), /git push origin HEAD:recette \|\| echo/);
+});
