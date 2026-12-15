@@ -64,7 +64,7 @@ test('D281 : bunq : page du selfie = code demandé à Franck, rien saisi ni cliq
   const actes = /** @type {string[]} */ ([]);
   const rien = (visible) => ({ first: () => rien(visible), isVisible: async () => visible, count: async () => 0, click: async () => { throw new Error('absent'); }, fill: async () => { actes.push('saisie'); } });
   const page = /** @type {any} */ ({ goto: async () => {}, waitForTimeout: async () => {}, url: () => 'https://web.bunq.com/', getByRole: () => rien(false), getByText: (re) => rien(re.test('Vérifier mon identité')), locator: () => rien(false) });
-  const r = await connecterBunq(page, { connexion: 'https://web.bunq.com/' }, Date.now() + 1000, { identifiant: 'x', motDePasse: '123456' }, { refuserCookies: async () => {}, permis: () => true });
+  const r = await connecterBunq(page, { connexion: 'https://web.bunq.com/' }, Date.now() + 1000, { identifiant: 'x', motDePasse: 'x' }, { refuserCookies: async () => {}, permis: () => true });
   assert.equal(r.resultat, 'code'); assert.match(r.mode, /selfie/); assert.deepEqual(actes, []);
 });
 

@@ -1,5 +1,10 @@
 # Mon QG : règles pour Claude
 
+## En tête (Franck, 15/12/2026 18 h 54)
+- Messages à Franck : 25 mots maximum, compter avant d'envoyer.
+- LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313).
+- Tout ce qui est indépendant avance en parallèle, sans pause.
+
 ## Mise en ligne (décision de Franck du 04/12/2026)
 - Vercel gratuit : 100 mises en ligne par jour au plus, sinon tout est bloqué 24 h.
 - Pendant le travail : commits et envois seulement sur la branche `claude/...` (elle ne se construit pas, voir vercel.json).

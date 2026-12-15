@@ -120,13 +120,24 @@ const somme = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
 // V5 (06/12) : somme exacte au centime entre brut moins commissions et versements reçus (avant : ±1 €) ; règle de api/_rapprochement.js
 const TOLERANCE = TOLERANCE_EUROS_CENTIMES;
 
+// D311 (15/12) : marchand d'un remboursement lu dans le libellé (premier mot utile après les codes de la banque) ; null = illisible
+const CODES_BANQUE = /\bcarte\b|\bx\d{4}\b|\bremb(t|ourst?)\b|\bremboursement\b|\bprlv\b|\bprelevement\b|\beuropeen\b|\brefund\b|\bretour\b|\bvir(ement)?\b|\brecu\b|\bsepa\b|\binst\b|\bde\b|\bref\b|\bope\b|\bori\b|\bcommerce\b|\belectroniq\w*|\binc\b|\bsas?\b|\bsarl\b|\bcb\b|\bdu\b|\bachat\b|\bavoir\b|\bmme?\b|\bmr\b|\bjan\w*|\bfev\w*|\bmars\b|\bavr\w*|\bmai\b|\bjuin\b|\bjuil\w*|\baou\w*|\bsep\w*|\boct\w*|\bnov\w*|\bdec\w*/g;
+export const marchandRemboursement = (/** @type {string} */ lib) => plat(lib).replace(/\d+/g, ' ').replace(/[^a-z ]/g, ' ').replace(CODES_BANQUE, ' ').split(/\s+/).find((w) => w.length >= 3) || null;
+/** D311 : débits de ce marchand lus sur ce compte dans les 120 jours avant l'entrée. Classée seule seulement s'il y en a au moins
+ * un ET que tous sont perso (raison « personnel », perso par défaut d'un compte mixte, ou décidé perso) : sinon question. */
+const PERSO_RAISONS = () => new Set(['personnel', String(POINTAGE.sansFactureMixte || '')].filter(Boolean));
+/** @param {any} l entrée @param {any[]} debits @param {string} m */
+const debitsDuMarchand = (l, debits, m) => (debits || []).filter((d) => d && d.compte === l.compte && d.date <= l.date && jour(l.date) - jour(d.date) <= 120
+  && plat(d.libelle).replace(/[^a-z ]/g, ' ').split(/\s+/).includes(m));
+/** @param {any[]} ds */
+const toutPerso = (ds) => ds.length > 0 && ds.every((d) => (d.statut === 'sans facture' && PERSO_RAISONS().has(String(d.raison || ''))) || (d.statut === 'décidé' && /^perso/i.test(String(d.raison || ''))));
 /**
- * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], historiques?: Record<string, string|null>, decisions?: Record<string, string>, auj?: string }} o
+ * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], historiques?: Record<string, string|null>, decisions?: Record<string, string>, auj?: string, debits?: any[] }} o
  * entrees : crédits des relevés pointés [{ compte, date, libelle, montant, sens }] ; recettes, charges : onglets du registre (objets) ;
  * versements : chemins des relevés de versement des plateformes rangés dans LMNP ; historiques : texte des historiques annuels
  * (chemin → texte, lu par entreesDuPointage ; absent ou null = non lu) ; auj : jour (Europe/Paris) du calcul
  */
-export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], versements = [], historiques = {}, decisions = {}, auj = aujParis() }) {
+export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], versements = [], historiques = {}, decisions = {}, auj = aujParis(), debits = [] }) {
   const credits = (entrees || []).filter((o) => o && o.sens === 'credit' && !E.societes.test(String(o.compte || '')));
   const base = jugerEntrees({ operations: credits, decisions: decisions || {} });
   const lignes = base.lignes;
@@ -270,6 +281,15 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   for (const l of ouvertes()) {
     const lib = plat(l.libelle), regle = POINTAGE.sansFacture.find(([re]) => re.test(lib));
     if (regle && /entre tes comptes/.test(regle[1])) { classer(l, { lib: regle[1], sorte: 'virement interne', piece: undefined, enRetard: undefined }); continue; }
+    // D311 (15/12) : code de remboursement écrit par la banque (config/pointage.json › entrees.remboursements) = remboursement d'un
+    // achat, pas une recette (PCG : avoir = réduction de la charge), le relevé est la pièce ; question si le marchand est illisible
+    // ou si une dépense de ce marchand sur ce compte est comptée ou attendue hors perso dans les 120 jours avant
+    if (!l.enRetard && E.remboursements instanceof RegExp && E.remboursements.test(lib.split(' / ')[0])) { // code dans la 1re partie du libellé : bunq colle parfois l'opération suivante après « / »
+      const m = marchandRemboursement(l.libelle);
+      const ds = m ? debitsDuMarchand(l, debits, m) : [];
+      if (m && toutPerso(ds)) { classer(l, { lib: `remboursement d’un achat (pas une recette) : remboursement écrit par la banque, marchand « ${m} », ${ds.length} dépense(s) de ce marchand sur ce compte dans les 120 jours avant, toutes perso`, sorte: 'remboursement' }); continue; }
+      if (m) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : remboursement d'un achat de « ${m} » ; ${ds.length ? 'une dépense de ce marchand sur ce compte est comptée ou attendue hors perso dans les 120 jours avant : à déduire de cette dépense ?' : 'aucune dépense de ce marchand lue sur ce compte dans les 120 jours avant : de quel achat ?'} Réponse : decider_lmnp.` }; continue; }
+    }
     if (l.enRetard) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${l.enRetard}`, enRetard: undefined }; continue; }
     const mixte = !regle && POINTAGE.comptesMixtes.test(l.compte) && !E.pisteMixte.test(lib);
     // point 6 (07/12) : plus de « perso probable » deviné au montant. Petite entrée d'un compte mixte sans mot LMNP : classée
@@ -348,7 +368,7 @@ export async function entreesDuPointage(p, lire, { close = false } = {}) {
   // 07/12 (COL12) : texte de chaque historique annuel rangé (lire.texte) ; une lecture qui échoue = historique « non lu », jamais classé
   const historiques = /** @type {Record<string, string|null>} */ ({});
   await Promise.all(historiquesAnnuels(p.versements || []).map(async (x) => { try { historiques[x.v] = lire.texte ? await lire.texte(x.v) : null; } catch (e) { if (e && e.reconnect) throw e; historiques[x.v] = null; } }));
-  const r = jugerEntreesLMNP({ entrees: p.entrees, recettes: reg.recettes, charges: reg.charges || [], versements: p.versements || [], historiques, decisions: decisions || {} });
+  const r = jugerEntreesLMNP({ entrees: p.entrees, recettes: reg.recettes, charges: reg.charges || [], versements: p.versements || [], historiques, decisions: decisions || {}, debits: (Array.isArray(p.lignes) ? p.lignes : []).filter((x) => x && x.sens !== 'credit') }); // D311
   const coupees = Number(p.entreesCoupees) || 0;
   // relecture 2 : année close : écarts et historiques non lus gardés pour mémoire, sans bloquer ni s'afficher
   if (close && (r.ecarts.length || r.historiquesNonLus.length)) Object.assign(r, { anneeClose: { ecarts: r.ecarts, historiquesNonLus: r.historiquesNonLus }, ecarts: [], historiquesNonLus: [], bloquant: r.questions.length > 0 });

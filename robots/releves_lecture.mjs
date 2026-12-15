@@ -191,11 +191,11 @@ export function soldeDate(texte, date, sens, autres = []) {
 export const soldeAuDebut = (texte, du, autres = []) => soldeDate(texte, du, 'debut', autres);
 const finMois = (m) => { const [a, n] = m.split('-').map(Number); return new Date(Date.UTC(a, n, 0)).toISOString().slice(0, 10); };
 /**
- * Décision pour un relevé téléchargé et passé dans pdftotext : { lu: { compte, nom, du, au | mois, operations } } ou
- * { nonLu: { compte, nom, raison } }. rel : { compte, nom, bunq? } ; lues : opérations trouvées par le lecteur ; aujourdhui : AAAA-MM-JJ.
- * @param {{ rel: { compte: string, nom: string, bunq?: boolean }, texte: string, lues: any[], sousComptes?: string[], ibans?: Record<string, string>, aujourdhui?: string }} o
+ * Décision pour un relevé téléchargé et passé dans pdftotext : { lu: { compte, nom, du, au | mois, operations } },
+ * { nonLu: { compte, nom, raison } } ou (D312) { autre: { compte, nom, raison } } pour un document qui n'est pas un relevé. rel : { compte, nom, bunq? } ; lues : opérations trouvées par le lecteur ; aujourdhui : AAAA-MM-JJ.
+ * @param {{ rel: { compte: string, nom: string, bunq?: boolean }, texte: string, lues: any[], sousComptes?: string[], ibans?: Record<string, string>, aujourdhui?: string, nonReleve?: RegExp|null }} o
  */
-export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, aujourdhui = new Date().toISOString().slice(0, 10) }) {
+export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, aujourdhui = new Date().toISOString().slice(0, 10), nonReleve = null }) {
   let compte = rel.compte;
   if (rel.bunq && compte === 'bunq') {
     const c = sousCompteBunq(texte, sousComptes, ibans);
@@ -210,6 +210,9 @@ export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, au
   // lecture partielle (7e relecture) : nettement plus de lignes date + montant vues que d'opérations lues
   const vues = lignesOperations(texte).length;
   if (ops.length && vues > 2 * ops.length && vues - ops.length >= 2) return non(`lecture partielle : ${vues} vues, ${ops.length} lues`);
+  // D312 (15/12) : document de banque qui n'est pas un relevé de compte (nom reconnu par config/pointage.json › documentsNonReleves)
+  // ET aucune opération lue : dit à part, jamais « non lu » ; un fichier qui montre des opérations reste jugé comme un relevé
+  if (!ops.length && nonReleve instanceof RegExp && nonReleve.test(plat(rel.nom)) && !/releve de compte|extrait de compte/.test(plat(rel.nom))) return { autre: { compte, nom: rel.nom, raison: 'pas un relevé de compte (document de la banque reconnu à son nom, aucune opération) : ignoré par le pointage' } };
   if (!ops.length && !zeroOperationAccepte(texte)) return non('aucune opération lue alors que le relevé en montre, ou sans « aucune opération » ni soldes égaux (mise en page changée ?)');
   const cumule = !!rel.bunq || exportCumule(compte); // F5 : une seule règle (api/_banque_juge.js)
   const lp = lirePeriode(rel.nom, texte, { cumule });
