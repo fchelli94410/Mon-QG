@@ -69,7 +69,7 @@ test('D215 : Société Générale : identifiant masqué par le site comparé à 
 });
 test('D215 : bunq : page de vérification d’identité = rien saisi', async () => {
   const loc = { first: () => loc, count: async () => 0, isVisible: async () => false, click: async () => {} };
-  const page = { goto: async () => {}, waitForTimeout: async () => {}, url: () => 'https://web.bunq.com/', locator: () => loc, getByRole: () => loc };
+  const page = { goto: async () => {}, waitForTimeout: async () => {}, url: () => 'https://web.bunq.com/', locator: () => loc, getByRole: () => loc, getByText: () => loc };
   const r = await connecterBunq(page, { connexion: 'https://web.bunq.com/' }, Date.now(), { identifiant: 'a@b.fr', motDePasse: '0'.repeat(6) }, { refuserCookies: async () => {}, permis: () => true });
   assert.equal(r.resultat, 'page'); assert.match(r.mode, /rien saisi/);
 });

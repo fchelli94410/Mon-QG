@@ -108,7 +108,7 @@
      "freq": "an",
      "limite": 6,
      "mots": "@ASSU",
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (Pacifica)"
     },
     {
@@ -117,8 +117,8 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
-     "ou": "LCL"
+     "collecte": "pc:lcl",
+     "ou": "LCL : intérêts sur le relevé annuel d’intérêts, assurance sur les relevés de compte (prélèvement mensuel CACI GARANTIE EMPRUNTEUR)"
     },
     {
      "id": "bail",
@@ -632,8 +632,8 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "toi",
-     "ou": "BRED"
+     "collecte": "mail",
+     "ou": "BRED : à demander par mail à la conseillère chaque début d’année ; l’attestation revient en pièce jointe (vu le 19/11/2026)"
     },
     {
      "id": "pvag",
@@ -2591,6 +2591,25 @@
     "sujet": {
      "re": "facture"
     }
+   },
+   {
+    "de": {
+     "re": "(?<![\\w-])bred\\.fr(?![\\w.-])"
+    },
+    "type": "BRED attestation intérêts prêt",
+    "bien": {
+     "siTexte": {
+      "re": "Dossier n°\\s*:\\s*0*6146137\\b[\\s\\S]{0,300}attestons[\\s\\S]{0,300}int[ée]r[êe]ts"
+     },
+     "alors": "Saint-Maurice"
+    },
+    "annee": {
+     "re": "janvier (20\\d\\d) [àa] d[ée]cembre \\1"
+    },
+    "sinonIgnorer": true,
+    "lirePdf": true,
+    "parPiece": true,
+    "note": "15/12/2026 (D281) : la BRED envoie l'attestation des intérêts par mail, sur demande (reçue le 19/11/2026). Chaque PDF est lu à part : rangé seulement s'il porte le numéro du prêt et le mot « attestons », avec l'année écrite dedans ; toute autre pièce suit le tri habituel."
    },
    {
     "de": {"re": "noreply@booking\\.com"},
