@@ -14,7 +14,7 @@ import { recoupementsLMNP, controlesRecoupements } from './_lmnp_recoupements.js
 const CATS_IMMO = ['Terrains', 'Constructions', 'Agencements', 'Mobilier'];
 /**
  * @param {any} ch @param {{ immobilisations?: any[], bilan?: any[], bilanN?: any[], cases2042?: Record<string, any> | null, verifs?: any, inventaire?: any }} [o]
- * inventaire (D235) : { papiersPret, fournisseurs, clients, disponibilites, apports, prelevements } passé par chiffresLMNP ; chaque montant { centimes, source } ou null
+ * inventaire (D242) : { papiersPret, fournisseurs, clients, disponibilites, apports, prelevements } passé par chiffresLMNP ; chaque montant { centimes, source } ou null
  * cases2042 : 2042 déclarée (P6) ; verifs : { an, fecPrec, fecAn, grandLivre, close } → recoupements L2, L7, L8, L14 (api/_lmnp_recoupements.js)
  */
 export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], cases2042 = null, verifs = null, inventaire = null } = {}) {
@@ -50,7 +50,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   const poste = (re) => { const r = bilan.find((x) => re.test(String(x.Poste || ''))); return r ? centimes(r.Montant) : null; };
   const pN = postesBilan(bilanN);
   const empruntsN1 = poste(/emprunt/i);
-  const bA = bilanLMNP({ C, l310: l[310], pN, fecAn: verifs && verifs.fecAn, fecPrec: verifs && verifs.fecPrec, close: !!(verifs && verifs.close), inventaire, cloture: ch.cloture || null, an: Number((verifs && verifs.an) || ch.an) || 0 }); // D235 : inventaire prouvé passé par chiffresLMNP
+  const bA = bilanLMNP({ C, l310: l[310], pN, fecAn: verifs && verifs.fecAn, fecPrec: verifs && verifs.fecPrec, close: !!(verifs && verifs.close), inventaire, cloture: ch.cloture || null, an: Number((verifs && verifs.an) || ch.an) || 0 }); // D242 : inventaire prouvé passé par chiffresLMNP
   const A = {
     brut: C.brutFin, amort: C.amortFin, net: C.brutFin - C.amortFin, resultat: l[310],
     cases: bA.cases, source: bA.source, ecart: bA.ecart, capital: bA.capital,
@@ -189,7 +189,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
     const emprunts = Object.entries(fecAn.comptes).filter(([n]) => n.startsWith('164')).reduce((t, [, c]) => t + /** @type {any} */ (c).credit - /** @type {any} */ (c).debit, 0);
     return { cases, source, ecart, emprunts, capital: { valeur: cases['120'], calcul: 'soldes des comptes 101 et 108 dans les écritures', ouverture: capOuv }, manque: [], controles, points };
   }
-  // 2. Inventaire + capital d'ouverture. D235 : chaque poste vient d'abord de sa source prouvée (inventaire passé par chiffresLMNP :
+  // 2. Inventaire + capital d'ouverture. D242 : chaque poste vient d'abord de sa source prouvée (inventaire passé par chiffresLMNP :
   // tableaux de prêt, clôture 408/418/486/487/1688, soldes des relevés, virements perso), sinon de l'onglet « Bilan N », sinon « à compléter ».
   const inv = inventaire || null;
   const lu = (/** @type {string} */ k) => (inv && inv[k] && Number.isInteger(inv[k].centimes) ? { centimes: /** @type {number} */ (inv[k].centimes), source: String(inv[k].source || k) } : null);
@@ -213,6 +213,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
   } else emprunts = prendre('emprunts', pN.emprunts, 'emprunts restant dus au 31/12 (tableaux de prêt non lus)');
   const dispo = prendre('disponibilites', pN.disponibilites, 'disponibilités au 31/12 (soldes des relevés des comptes propres au LMNP : pas encore calculés)');
   const fournisseurs = lu('fournisseurs') ? prendre('fournisseurs', null, '') : inv ? (sources.fournisseurs = 'clôture : aucune charge à payer (408) avec pièce', 0) + (pN.fournisseurs || 0) : prendre('fournisseurs', pN.fournisseurs, 'fournisseurs restant dus au 31/12 (0 si rien à payer)');
+  if (inv) points.push('Fournisseurs (166) = charges à payer de la clôture (408, avec pièce) : une facture « Charge » de l\'année pas encore payée (hors trésorerie, D222) n\'y est pas encore comptée (dette 401 à ajouter par la clôture)');
   const clients = lu('clients') ? prendre('clients', null, '') : 0;
   if (inv && !lu('clients')) sources.clients = 'clôture : aucun produit à recevoir (418)';
   const apports = prendre('apports', pN.apports, "apports de l'exploitant dans l'année (virements des comptes perso vers les comptes du LMNP : pas encore lus sur les relevés)");

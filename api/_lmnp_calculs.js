@@ -2,7 +2,7 @@
 // Montants en centimes entiers, dates du registre, durée et dotation des achats, listes fermées (traitement, compté),
 // fiscalité au réel (art. 39 C, déficits 10 ans). Aucun réseau (tests/calcul-reference.test.js, tests/audit-lmnp-0412.test.js).
 import { dateDuNom } from './_lmnp_dates.js';
-import { memePret } from './_pret_papier.js'; // D235 : même numéro de prêt
+import { memePret } from './_pret_papier.js'; // D242 : même numéro de prêt
 
 const p2 = (n) => String(n).padStart(2, '0');
 // Montant Excel (nombre, ou texte « 1 234,56 € ») → centimes entiers ; null si illisible
@@ -341,7 +341,7 @@ export function capitalOuverture(fecPrec) {
 }
 
 /**
- * D235 (15/12/2026, audit G2) : emprunts restant dus au 31/12 de `an` (centimes), LUS dans les tableaux d'amortissement de la banque
+ * D242 (15/12/2026, audit G2) : emprunts restant dus au 31/12 de `an` (centimes), LUS dans les tableaux d'amortissement de la banque
  * (pointage.papiersPret, colonne « capital restant dû » lue par api/_pret_papier.js), prêt par prêt (config/lmnp.json › biens[].prets).
  * Pour chaque prêt : le papier le plus récent qui porte un capital restant dû à une échéance ≤ décembre de `an`, puis sa dernière
  * échéance ≤ décembre (pause ou report compris : c'est le papier de la banque qui le dit). Prêt commun (quotePart « bien ») : part du

@@ -77,21 +77,21 @@ test('G2 : bilan d’ouverture = bilan de clôture de l’an dernier (C. com. L1
   assert.deepEqual(ecarts, [{ compte: 'capitaux (10, 11, 12)', ecart: F.resultatComptable }]);
 });
 
-// D235 (15/12/2026) : 2026, sources prouvées. Emprunts au 31/12 = capital restant dû LU dans les tableaux de la banque.
+// D242 (15/12/2026) : 2026, sources prouvées. Emprunts au 31/12 = capital restant dû LU dans les tableaux de la banque.
 import { lirePapierPret } from '../api/_pret_papier.js';
 import { empruntsFinAnnee } from '../api/_lmnp_calculs.js';
 import { liasseLMNP } from '../api/_lmnp_liasse.js';
 const PRETS = (n) => readFileSync(new URL(`./donnees/prets/${n}`, import.meta.url), 'utf8');
 const papier = (n, fichier) => ({ fichier, ...lirePapierPret(PRETS(n)) });
 
-test('D235 : capital restant dû lu dans les tableaux (BRED : capital et franchise ; LCL : capital et intérêts différés)', () => {
+test('D242 : capital restant dû lu dans les tableaux (BRED : capital et franchise ; LCL : capital et intérêts différés)', () => {
   const b = papier('bred-rectif-06146137.txt', 'x/2026-01-09 - BRED tableau.pdf').echeances.find((e) => e.mois === '2026-12');
   assert.deepEqual([b.capital, b.differe], [15309761, 147562]); // « 153 097,61 1 475,62 » (échéance du 05/12/2026)
   const l = papier('lcl-report-mtv.txt', 'x/2025-07 - LCL report.pdf').echeances.find((e) => e.mois === '2026-01');
   assert.deepEqual([l.capital, l.differe], [28179879, 0]); // « 281 798,79 0,00 »
 });
 
-test('D235 : emprunts au 31/12 : dernière échéance ≤ décembre du papier le plus récent, part du bien, prêt fini ou absent', () => {
+test('D242 : emprunts au 31/12 : dernière échéance ≤ décembre du papier le plus récent, part du bien, prêt fini ou absent', () => {
   const biens = [
     { nom: 'Saint-Maurice', quotePart: 64.1, prets: [{ banque: 'BRED', numero: '06146137', quotePart: 'bien' }] },
     { nom: 'Montévrain', quotePart: 27.94, prets: [{ banque: 'LCL', numero: '50005188AN7X11AH', quotePart: 'bien', fin: '2025-12' }] }
@@ -110,7 +110,7 @@ test('D235 : emprunts au 31/12 : dernière échéance ≤ décembre du papier le
   assert.equal(empruntsFinAnnee([{ nom: 'X', prets: [{ numero: '06146137', quotePart: 'bien' }] }], P, 2026).centimes, null);
 });
 
-test('D235 : bilan 2026 depuis l’inventaire prouvé (tableaux, clôture, relevés), écart bloquant, source citée', () => {
+test('D242 : bilan 2026 depuis l’inventaire prouvé (tableaux, clôture, relevés), écart bloquant, source citée', () => {
   const F25 = fec();
   const biens = [{ nom: 'Saint-Maurice', quotePart: 64.1, prets: [{ banque: 'BRED', numero: '06146137', quotePart: 'bien' }] }];
   const P = [papier('bred-rectif-06146137.txt', 'x/2026-01-09 - BRED tableau.pdf')];
@@ -136,7 +136,7 @@ test('D235 : bilan 2026 depuis l’inventaire prouvé (tableaux, clôture, relev
   assert.equal(sansTableau.cases, null);
 });
 
-test('D235 : liasseLMNP lit l’option inventaire passée par chiffresLMNP', () => {
+test('D242 : liasseLMNP lit l’option inventaire passée par chiffresLMNP', () => {
   const li = liasseLMNP({ an: 2026, fiscal: { etapes: [], reportsDebut: { ard: 0, deficits: 0 }, reportsFin: { ard: 0, deficits: 0 }, imposable: 0 }, total: { recettes: 0, charges: 0, amort: 0 }, parLigne: { 242: 0, 244: 0, 294: 0 }, biens: [], acquisitions: [], dotationsParCategorie: {} },
     { verifs: { an: 2026, fecPrec: null, fecAn: null, grandLivre: null, close: false }, inventaire: { papiersPret: [] } });
   assert.equal(li.a.cases, null);
