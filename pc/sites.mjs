@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
+const CHAMPS = ['lectureSeule', 'rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -28,7 +28,9 @@ export function touchesDuCode(code) {
 }
 const TYPES = ['operateur', 'energie', 'plateforme', 'copropriete', 'assurance', 'administration', 'logiciel', 'banque'];
 const EXCLUS_TOUJOURS = /impots\.gouv|franceconnect/i; // SEC3
-export const ADRESSES_INTERDITES = /franceconnect\.gouv\.fr|impots\.gouv\.fr/i; // SEC3 : aucune navigation vers ces sites
+// D227 : seule exception, la fiche de l'espace particulier d'impots.gouv, en lecture seule (pc/site-impots.mjs), jamais la nuit, jamais FranceConnect
+const impotsPermis = (s) => s.id === 'impotspart' && s.lectureSeule === true && s.telephone === true && String(s.domaines) === 'impots.gouv.fr' && !/franceconnect/i.test(JSON.stringify([s.connexion, s.documents, s.paiement, s.profil]));
+export const ADRESSES_INTERDITES = /franceconnect\.gouv\.fr|impots\.gouv\.fr/i; // SEC3 : coupées, sauf impots.gouv particulier en lecture seule (gardeImpots, D227)
 
 // Vérifie la configuration ; renvoie la liste des problèmes (vide = bonne).
 export function validerConfig(conf) {
@@ -49,9 +51,10 @@ export function validerConfig(conf) {
       const u = s[k];
       if (u === null || (u === undefined && k !== 'connexion')) continue;
       if (typeof u !== 'string' || !/^https:\/\/[^\s]+$/.test(u)) pb.push(`${n} : ${k} doit être une adresse https (ou null)`);
-      else if (EXCLUS_TOUJOURS.test(u)) pb.push(`${n} : ${k} vers impots.gouv ou FranceConnect interdit (SEC3)`);
+      else if (EXCLUS_TOUJOURS.test(u) && !impotsPermis(s)) pb.push(`${n} : ${k} vers impots.gouv ou FranceConnect interdit (SEC3)`);
     }
-    if (EXCLUS_TOUJOURS.test(`${s.id} ${s.nom} ${(s.domaines || []).join(' ')}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
+    if (s.lectureSeule !== undefined && !impotsPermis(s)) pb.push(`${n} : lectureSeule réservé à impots.gouv particulier`);
+    if (!impotsPermis(s) && EXCLUS_TOUJOURS.test(`${s.id} ${s.nom} ${(s.domaines || []).join(' ')}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
@@ -95,7 +98,7 @@ export const domaineDe = (url) => new URL(url).hostname.split('.').slice(-2).joi
 export function adressePermise(url, domaines = []) {
   let u;
   try { u = new URL(url); } catch { return false; }
-  if (u.protocol !== 'https:' || ADRESSES_INTERDITES.test(u.hostname)) return false;
+  if (u.protocol !== 'https:' || (ADRESSES_INTERDITES.test(u.hostname) && !(domaines.includes('impots.gouv.fr') && !/franceconnect/i.test(u.hostname)))) return false;
   return domaines.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`));
 }
 
