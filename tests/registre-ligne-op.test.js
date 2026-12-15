@@ -1,4 +1,4 @@
-// D227 (15/12/2026) : op=registre-ligne : écrire une recette ou corriger une ligne du registre LMNP depuis l'appli
+// D228 (15/12/2026) : op=registre-ligne : écrire une recette ou corriger une ligne du registre LMNP depuis l'appli
 // (session connectée), sans le connecteur Claude. Contrôles purs du corps ; données fictives (année 2031).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,4 +38,14 @@ test('registre-ligne : route branchée dans home.js, POST et session (guard) exi
   const src = fs.readFileSync(new URL('../api/_compta_registre_op.js', import.meta.url), 'utf8');
   assert.match(src, /if \(!guard\(req, res\)\) return;/);
   assert.match(src, /req\.method !== 'POST'/);
+});
+
+test('registre-ligne (relecture D228) : la pièce lue est exigée avant la trace ; action héritée refusée ; refus 423 rendu tel quel', () => {
+  const m = 'motif assez long';
+  assert.ok(O.registreLigneValide({ action: 'recette', date: '2031-11', motif: m }).erreur, 'recette sans remarque');
+  assert.ok(O.registreLigneValide({ action: 'corriger', date: '2031-07', raison: 'x', motif: m }).erreur, 'raison trop courte');
+  assert.ok(O.registreLigneValide({ action: 'constructor', motif: m }).erreur);
+  assert.ok(O.registreLigneValide({ action: 'toString', motif: m }).erreur);
+  const src = fs.readFileSync(new URL('../api/_compta_registre_op.js', import.meta.url), 'utf8');
+  assert.match(src, /st === 423\) return send\(res, 423/);
 });
