@@ -76,7 +76,7 @@ async function lirePieces(at, { op, an, cfg, operations }, deps) {
   if (ventesCompletes) {
     for (const a of [an, an - 1]) {
       for (const d0 of vcfg.dossiers) {
-        const d = String(d0).replace('{an}', String(a));
+        const d = typeof d0 === 'function' ? String(/** @type {any} */ (d0)(a)) : String(d0).replace('{an}', String(a)); // le chargeur de réglages change un texte à « {an} » en fonction (api/_config.js)
         let fs = [];
         try {
           const l = await lister(d);
