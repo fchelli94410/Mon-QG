@@ -581,7 +581,7 @@
      "mots": {
       "re": "\\bfree\\b"
      },
-     "collecte": "pc:free",
+     "collecte": "toi",
      "ou": "Free (payée par FCI depuis août 2025)",
      "absent": true,
      "parAn": {
@@ -964,7 +964,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "pc:cragrperso",
+     "collecte": "toi",
      "ou": "Crédit Agricole"
     },
     {
@@ -1263,7 +1263,7 @@
      "freq": "an+1",
      "limite": 2,
      "mots": "@PRET",
-     "collecte": "pc:cragrperso",
+     "collecte": "toi",
      "ou": "Crédit Agricole"
     },
     {
