@@ -58,6 +58,15 @@ export function pieceDe(c, pay, debits) {
   return { statut: 'manquante' };
 }
 export const estBloc = (/** @type {any} */ objet) => { const t = String(objet || ''); return new Set((t.match(MOIS_MOT) || []).map(NUM_MOIS).filter((n) => n > 0)).size >= 2 && !/\(\s*\d+\s*[x×]\s*[\d\s.,]+\s*€?\s*\)/i.test(t); };
+// D255 : mois cités par un total en bloc, dans l'ordre ; « janv.-sept. » (deux mois reliés par un tiret ou « à ») = tous les mois entre
+export const moisDuBloc = (/** @type {any} */ objet) => {
+  const t = String(objet || ''), ms = [...t.matchAll(MOIS_MOT)];
+  const n = ms.map((x) => NUM_MOIS(x[0])).filter((x) => x > 0);
+  if (ms.length === 2 && n.length === 2 && n[0] < n[1] && /^\s*[-–]\s*$|^\s*à\s*$/.test(t.slice((ms[0].index || 0) + ms[0][0].length, ms[1].index))) return Array.from({ length: n[1] - n[0] + 1 }, (_, k) => n[0] + k);
+  return [...new Set(n)];
+};
+// D255 : payeur qui se paie sur ce qu'il reverse (dernier mot du motif « retenue », comme api/_compta_paiements.js › rapprocherLoyers)
+const payeurRetenu = (/** @type {RegExp|null} */ re, /** @type {string} */ t) => { if (!re) return null; const m = new RegExp(re.source, 'i').exec(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()); return m ? (m[0].split(/\s+/).pop() || null) : null; };
 const UI = /** @type {any} */ (globalThis).ComptaUI;
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -298,6 +307,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent?: true, sansDebit?: boolean, nonPaye?: boolean, cle?: string, bloc?: boolean}[]} */ ([]); // D218
     const blocs = /** @type {any[]} */ ([]); // D242
     let loyersRelies = 0, relevesRetenues = 0; const loyersARapprocher = /** @type {any[]} */ ([]); // D247
+    const retenuesLues = new Map(); // D255 : payeur|mois (1-12) → retenues lues sur les relevés de versement reliés (centimes)
     for (const [ir, r] of (b.lignesRecettes || []).entries()) {
       if (!r || !r.compte) continue;
       const m = moisDe(r.date, an);
@@ -318,6 +328,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       // au mois : dépense prouvée de ce mois (le registre en bloc reste hors trésorerie)
       const rr = encaisses && encaisses.get(`${b.nom}|${ir}`);
       if (rr && rr.retenuesReleve > 0) {
+        { const p = payeurRetenu(retenu, `${r.source || ''} ${r.objet || ''}`), mm = Number(String(rr.moisReleve || '').slice(5, 7)); if (p && mm) retenuesLues.set(`${p}|${mm}`, (retenuesLues.get(`${p}|${mm}`) || 0) + rr.retenuesReleve); }
         ajoute(m, 'depenses', rr.retenuesReleve); ajouteFam(m, 'Commissions', rr.retenuesReleve);
         if (compte(m)) { relevesRetenues++; detail.push({ k: 'depenses', m, date: String(r.date || an), libelle: court(`retenues ${r.source || ''} lues sur le relevé de versement`), montant: rr.retenuesReleve, source: rr.mandant ? 'relevé du compte du gérant (pièce et mouvement)' : 'relevé de versement (pièce) + crédit lu (banque)' }); }
       }
@@ -352,7 +363,14 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         melanges.push(`${c.date || an} ${String(c.objet || c.categorie || '').trim()}`.trim());
       } else if (sansAssurance && reAssur && reAssur.test(texte)) continue; // assurance déjà dans la mensualité
       // D242 : total en bloc (plusieurs mois sans détail) : jamais compté, à découper ligne par ligne
-      if (estBloc(c.objet)) { if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, bloc: true }; horsTreso.push(x); blocs.push(x); } continue; }
+      if (estBloc(c.objet)) {
+        // D255 : bloc de retenues d'un gérant ou d'une plateforme dont CHAQUE mois cité a ses retenues lues sur un relevé relié, et dont le
+        // total = leur somme au centime : déjà dans la trésorerie (retenues lues, pièce + versement) ; ni compté une 2e fois ni « à découper »
+        const pb = payeurRetenu(retenu, `${c.fournisseur || ''} ${c.justificatif || ''}`), mb = moisDuBloc(c.objet);
+        if (pb && mb.length >= 2 && mb.every((k) => retenuesLues.has(`${pb}|${k}`)) && mb.reduce((a, k) => a + retenuesLues.get(`${pb}|${k}`), 0) === v) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges : = retenues lues sur les relevés de versement des mêmes mois (déjà comptées)`, sansArgent: true }); continue; }
+        if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, bloc: true }; horsTreso.push(x); blocs.push(x); }
+        continue;
+      }
       // D222 : la trésorerie ne compte que l'argent parti : sans débit lu, retenue ni bouton, la ligne reste au résultat seulement
       let pay = paiements && paiements.get(`${b.nom}|${ic}`);
       // relecture D247 (GRAVE 4) : retenue d'un gérant prouvée seulement si elle est déduite d'un versement lu et relié ; sinon comme une

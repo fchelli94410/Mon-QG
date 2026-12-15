@@ -295,3 +295,23 @@ test('BLOQUANT D252 : gérance sans état récapitulatif — Σ « à votre cré
   const double = normaliserReleves({ biens: B, regles: R, gerance: [...trois, crg('00009', '2031-04', 92615, 8000)] });
   assert.equal(double.versements.length, 0);
 });
+
+test('BLOQUANT D255 : bloc de retenues = Σ des retenues lues sur les relevés reliés de CHAQUE mois cité → ni compté deux fois ni « à découper » ; un mois sans relevé ou un centime d’écart → reste un bloc', async () => {
+  const { moisDuBloc } = await import('../api/_compta_cashflow.js');
+  assert.deepEqual(moisDuBloc('Commissions janv.-mars'), [1, 2, 3]);
+  assert.deepEqual(moisDuBloc('Frais mars à mai'), [3, 4, 5]);
+  assert.deepEqual(moisDuBloc('Frais janv. et mars'), [1, 3]);
+  const rel = (m, j) => ({ versements: [{ id: `plateformex|R${m}`, payeur: 'plateformex', du: `2031-0${m}-03`, au: `2031-0${m}-11`, centimes: 90000 }],
+    lignes: [{ payeur: 'plateformex', bien: 'A', mois: `2031-0${m}`, loyer: 100000, retenues: 10000, versement: `plateformex|R${m}` }] });
+  const R2 = { versements: [...rel(1).versements, ...rel(2).versements], lignes: [...rel(1).lignes, ...rel(2).lignes], erreurs: [] };
+  const run = (bloc, releves = R2) => cashflowLMNP({ an: 2031, aujourdhui: '2031-07-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: RE }], biensCompte: [[/^CPT-A$/, /^A$/]],
+    biens: [{ nom: 'A', lignesRecettes: [1, 2].map((m) => ({ date: `2031-0${m}`, montant: 100000, compte: true, source: 'Plateformex', objet: `séjours ${m === 1 ? 'janvier' : 'février'}` })),
+      lignesCharges: [{ date: '2031-02-28', montant: bloc, deductible: bloc, traitement: 'Charge', categorie: 'Commissions', fournisseur: 'Plateformex', objet: 'Commissions janv.-févr.', justificatif: 'relevés' }] }],
+    pointage: { lignes: [], entrees: [credit('2031-01-06', 900, 'VIR PLATEFORMEX'), credit('2031-02-06', 900, 'VIR PLATEFORMEX')], releves: [] }, releves });
+  const ok = run(20000).biens.find((x) => x.nom === 'A');
+  assert.equal(ok.preuve.blocs, 0, 'bloc couvert par les relevés : plus à découper');
+  assert.equal(ok.loyers - ok.depenses, 180000, 'retenues comptées une seule fois (lues sur les relevés)');
+  assert.equal(run(20001).biens.find((x) => x.nom === 'A').preuve.blocs, 1, 'un centime d’écart : reste un bloc');
+  const un = { versements: rel(1).versements, lignes: rel(1).lignes, erreurs: [] };
+  assert.equal(run(20000, un).biens.find((x) => x.nom === 'A').preuve.blocs, 1, 'février sans relevé relié : reste un bloc');
+});
