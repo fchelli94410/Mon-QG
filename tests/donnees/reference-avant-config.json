@@ -651,7 +651,7 @@
         "re": "\\bfree\\b(?![ -]?mobile)",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:free",
        "ou": "Free (espace abonné)",
        "parAn": {
         "2025": {
@@ -1748,7 +1748,7 @@
         "re": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|la mondiale|[ée]pargne retraite|attestation fiscale.{0,40}retraite)",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:ag2r",
        "ou": "AG2R La Mondiale (espace client)"
       },
       {
@@ -3439,7 +3439,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/Crédit Agricole",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole (code SMS)"
     },
     {
@@ -3493,7 +3493,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/N26",
-     "collecte": "toi",
+     "collecte": "pc:n26",
      "ou": "N26 (appli > Relevés)"
     },
     {
