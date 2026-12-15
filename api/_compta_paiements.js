@@ -161,7 +161,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
       const ks = [...libres].filter((j) => R[j].p === p && R[j].m === m && (!parBien || R[j].bien === b) && bs.includes(R[j].bien));
       const net = brut - ks.reduce((a, j) => a + R[j].v, 0), f = fenetre(m, an);
       const cn = ks.length ? cherche(net, f, p, bs) : [], cb = cherche(brut, f, p, bs);
-      if (cn.length) { prend(rs.map((r) => r.id), [cn[0]], 'groupe'); deduit(ks); } else if (cb.length) prend(rs.map((r) => r.id), [cb[0]], 'groupe');
+      if (cn.length) { prend(rs.map((r) => r.id), [cn[0]], 'groupe'); deduit(ks); } else if (cb.length) { prend(rs.map((r) => r.id), [cb[0]], 'groupe'); ks.forEach((k) => libres.delete(k)); } // versé brut : retenues pas déduites (relecture 2)
     }
   }
   // 4. versements nommés du payeur, du mois puis de l'année, par bien puis tous biens : somme = brut − retenues (ou brut) au centime
