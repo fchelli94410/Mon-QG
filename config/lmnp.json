@@ -1504,7 +1504,7 @@
      },
      "dossier": "{BANQUES}/BRED",
      "moisSuivant": true,
-     "collecte": "toi",
+     "collecte": "pc:bred",
      "ou": "BRED (code SMS)"
     },
     {
