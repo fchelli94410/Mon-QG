@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; // D209
+import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
@@ -334,7 +334,7 @@ async function connecterSeul(page, s, fin) {
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
-    const propre = { bunq: connecterBunq, sg: connecterSg }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
+    const propre = { bunq: connecterBunq, sg: connecterSg, impotspart: connecterImpots }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
     if (s.clavierVirtuel) return await connecterClavier(page, s, fin, acces); // D94 : pavé de chiffres
     await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
@@ -598,7 +598,7 @@ async function passerLesSites() {
     const avant = new Set(ctx.pages());
     const frais = FRAIS && s.connexionSeule === true && !s.clavierVirtuel && (!FRAIS_SEULS || FRAIS_SEULS.includes(s.id)); let ctxFrais = null, page = null;
     try {
-      if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, (x) => x.abort()); } page = await (ctxFrais || ctx).newPage(); // SEC3 avant toute page
+      if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, gardeImpots); } ouvrirImpots(s.id, log); page = await (ctxFrais || ctx).newPage(); // SEC3 avant toute page
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
@@ -620,7 +620,7 @@ async function passerLesSites() {
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
+      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);
@@ -672,7 +672,7 @@ try {
   if (!(await attendreChrome(port))) throw new Error('Chrome du robot ne répond pas (déjà ouvert ? le fermer puis relancer) : rien fait.');
   navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   ctx = navigateur.contexts()[0] || await navigateur.newContext();
-  await ctx.route(ADRESSES_INTERDITES, (r) => r.abort()); // SEC3 : jamais impots.gouv ni FranceConnect
+  await ctx.route(ADRESSES_INTERDITES, gardeImpots); // SEC3 : jamais FranceConnect ; impots.gouv coupé, sauf l'espace particulier en lecture seule (D227)
   { const c = lireCookiesSession(COOKIES_F); if (c.length) await ctx.addCookies(c).then(() => log(`Sessions remises : ${c.length} cookie(s) de session.`)).catch((e) => log(`Sessions non remises : ${String(e.message).split('\n')[0]}`)); }
   if (APPRENDRE) await apprendreLesSites();
   else {

@@ -382,6 +382,8 @@
 | `pc/banque-lcl.mjs` | D220 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
+| `pc/site-impots.mjs` | D227 : impots.gouv particulier en lecture seule : connexion directe avec le coffre, verrou réseau, récapitulatif des paiements |
+| `tests/site-impots.test.js` | D227 : FranceConnect, paiement, modification et envoi coupés ; code demandé = arrêt ; numéro fiscal jamais écrit |
 | `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
