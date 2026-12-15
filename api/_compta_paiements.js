@@ -63,6 +63,11 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   for (const c of lignes) {
     const k = cleLigne(c);
     if (estNonPaye(k, c.bien)) { out.set(c.id, { comment: 'nonpaye', cle: k }); continue; }
+    // D250 : dépense payée par l'agence sur le compte du gérant (débit lu sur son relevé, réservé à ce bien) : même montant au centime
+    // dans la fenêtre de la ligne, un seul débit possible = payée (avant la règle « retenue sur versement », qui ne prouverait rien ici)
+    const vm = cts(c.montant), fm = fenetre(c.date, an);
+    const dm = vm ? D.filter((x) => x.bien && x.bien === c.bien && !pris.has(x.i) && !x.credit && x.c === Math.abs(vm) && vm > 0 && jour(x.date) >= fm[0] && jour(x.date) <= fm[1]) : [];
+    if (dm.length === 1) { pris.add(dm[0].i); out.set(c.id, { comment: 'debit', debits: [dm[0]], cle: k }); continue; }
     if (retenu && retenu.test(`${c.fournisseur || ''} ${c.justificatif || ''}`)) { out.set(c.id, { comment: 'retenu', cle: k }); continue; }
     reste.push(c);
   }

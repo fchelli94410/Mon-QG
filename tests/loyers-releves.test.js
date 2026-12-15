@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.ONEDRIVE_ALTEDIS = '/nexistepas';
 const { normaliserReleves } = await import('../api/_compta_releves.js');
-const { rapprocherLoyers } = await import('../api/_compta_paiements.js');
+const { rapprocherLoyers, relierPaiements } = await import('../api/_compta_paiements.js');
 const { cashflowLMNP } = await import('../api/_compta_cashflow.js');
 
 const BIENS = [{ nom: 'Bien A', nomCourt: 'A', nuits: { plateformex: ['E1'], conc: ['Prop A1', 'Prop A2'] } }, { nom: 'B', nuits: { plateformex: ['E2'] } }];
@@ -253,4 +253,13 @@ test('BLOQUANT D251 relecture : payeur nommé — 2 crédits possibles, crédit 
   assert.equal(colle.get('x'), undefined, 'nom dans un autre mot : rien');
   const annee = rapprocherLoyers({ loyers: [L('x', '2031-03-08'), L('y', '2031-06-08')], credits: [credit('2031-09-20', 1598, 'DE: SF / REMBT')], nommes: NOM, an: 2031 });
   assert.equal(annee.size, 0, 'somme des crédits de l’année : jamais pour un payeur nommé');
+});
+
+test('BLOQUANT D250 : charge que le registre dit « retenue par le gérant » mais payée sur le compte du gérant → reliée à ce débit (même bien, montant au centime) ; autre bien ou 2 débits → non', () => {
+  const dm = (montant, bien, date = '2031-02-10') => ({ date, montant, sens: 'debit', libelle: 'Syndic Q - appels de fonds travaux', compte: 'compte du gérant z', bien });
+  const ch = { id: 'c', bien: 'A', date: '2031-02', fournisseur: 'Syndic Q', objet: 'Appel de fonds travaux', justificatif: 'relevé agence z', montant: 238237 };
+  const ok = relierPaiements({ lignes: [ch], debits: [dm(2382.37, 'A')], retenu: /agence z/i, an: 2031 });
+  assert.equal(ok.get('c').comment, 'debit');
+  assert.equal(relierPaiements({ lignes: [ch], debits: [dm(2382.37, 'B')], retenu: /agence z/i, an: 2031 }).get('c').comment, 'retenu', 'débit du compte du gérant d’un autre bien : jamais');
+  assert.equal(relierPaiements({ lignes: [ch], debits: [dm(2382.37, 'A'), dm(2382.37, 'A', '2031-02-20')], retenu: /agence z/i, an: 2031 }).get('c').comment, 'retenu', 'deux débits possibles : rien');
 });
