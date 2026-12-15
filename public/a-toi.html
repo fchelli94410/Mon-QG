@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>À toi de faire</title>
+<link rel="stylesheet" href="/jour.css?v=21">
+<style>
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  .intro { color: var(--doux); margin: 0 0 18px; }
+  .carte { background: var(--carte); border-radius: 14px; padding: 12px 14px; box-shadow: var(--ombre); margin: 12px 0; }
+  .carte p { margin: 2px 0; white-space: pre-line; }
+  .carte p:first-child { font-weight: 600; }
+  .carte .doux { color: var(--doux); font-size: 14px; }
+  .boutons { display: flex; gap: 8px; margin-top: 10px; }
+  .boutons a, .boutons button { flex: 1; text-align: center; border: 0; border-radius: 12px; padding: 11px 12px; font-weight: 600; font-size: 16px; text-decoration: none; }
+  .boutons a { background: var(--bleu); color: #fff; }
+  .boutons button { background: #e8ecf2; color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">‹ Mon QG</a></p>
+  <h1>À toi de faire</h1>
+  <p class="intro" id="compteur">…</p>
+  <div id="liste"></div>
+</main>
+<script>
+// D225 (COL24) : seul canal de l'appli vers l'utilisateur. Rien n'est écrit en HTML venu du serveur (textContent).
+const liste = document.getElementById('liste'), compteur = document.getElementById('compteur');
+const lienSur = (l) => (/^\/[^/\s\\][^\s\\]*$/.test(String(l || '')) ? l : '/');
+function el(tag, txt, cls) { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; }
+async function charger() {
+  const r = await fetch('/api/home?op=a-toi', { credentials: 'same-origin', cache: 'no-store' });
+  if (r.status === 401) { compteur.textContent = 'Connecte-toi à Mon QG, puis reviens ici.'; return; }
+  if (!r.ok) { compteur.textContent = 'Liste indisponible, réessaie dans un instant.'; return; }
+  const { ouvertes, compteur: c } = await r.json();
+  compteur.textContent = `Ce mois : ${c.total} demande${c.total > 1 ? 's' : ''}, ${c.faites} faite${c.faites > 1 ? 's' : ''}. L'appli ne te demande que ce qu'elle ne peut pas faire seule.`;
+  liste.replaceChildren();
+  if (!ouvertes.length) { liste.append(el('div', 'Rien à faire : l’appli s’occupe du reste.', 'carte')); return; }
+  for (const d of ouvertes) {
+    const [l1, l2, l3] = String(d.texte).split('\n');
+    const carte = el('div', null, 'carte');
+    carte.append(el('p', l1), el('p', l2, 'doux'), el('p', l3, 'doux'));
+    const b = el('div', null, 'boutons'), aller = el('a', 'Y aller'), fait = el('button', 'C’est fait');
+    aller.href = lienSur(d.lien);
+    fait.addEventListener('click', async () => {
+      fait.disabled = true;
+      const ok = await fetch('/api/home?op=a-toi', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repondre: d.id, reponse: 'fait' }) }).then((x) => x.ok).catch(() => false);
+      if (ok) charger(); else { fait.disabled = false; fait.textContent = 'Pas enregistré, réessaie'; }
+    });
+    b.append(aller, fait); carte.append(b); liste.append(carte);
+  }
+}
+charger().catch(() => { compteur.textContent = 'Liste indisponible, réessaie dans un instant.'; });
+</script>
+</body>
+</html>

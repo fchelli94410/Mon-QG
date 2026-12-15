@@ -16,6 +16,7 @@
 | `api/_a_toi.js` | D225 (15/12) : règles de « À toi de faire » (causes en liste fermée, 5 voies, jamais deux fois, alerte en direct ou groupée, relance unique, compteur du mois) |
 | `api/_a_toi_op.js` | D225 : op=a-toi (liste et compteur, demande d'un robot, réponse de l'utilisateur, alertes) |
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
+| `public/a-toi.html` | D225 (15/12) : écran « À toi de faire » (/a-toi) : demandes ouvertes en 3 lignes, boutons « Y aller » et « C'est fait », compteur du mois |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
@@ -138,6 +139,7 @@
 | `api/_compta_reglages.js` | D135 : écran Réglages (lecture seule) : registre des comptes (config/comptes.json + biens, prêts, relevés lus dans les réglages existants) et lignes de la Collecte (sites, boîtes, dépôt, OneDrive, relevés, « qui fait ») |
 | `api/_compta_reglages_lus.js` | D136 : ce que l'écran Réglages lit à l'ouverture : IBAN et cartes (4 derniers chiffres) sur le dernier relevé de chaque compte (jamais écrits nulle part), dernier passage des sites du robot du PC |
 | `api/_compta_points.js` | D216 (15/12) : boutons des points à vérifier : op `point-regle` (note un point de trésorerie réglé dans « Points réglés.json », empreintes de trésorerie seules) et op `ouvrir-registre` (ouvre le registre LMNP de l'année dans OneDrive) |
+| `api/_compta_registre_op.js` | D241 (15/12) : op `registre-ligne` (POST, session connectée) : recette ajoutée ou ligne corrigée du registre LMNP, motif obligatoire (appelle `_lmnp_registre_lignes.js`) |
 | `api/_compta_chiffres.js` | D218 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
 | `api/_compta_paiements.js` | D222 (15/12) : relie chaque charge du registre à son paiement lu (retenue, débit au centime, somme de débits du fournisseur, bouton) ; sans paiement = hors trésorerie |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |

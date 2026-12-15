@@ -22,10 +22,17 @@ export async function opAToi(req, res, d = {}) {
   if (!robot && req.method === 'POST' && corps.pc != null) {
     const { verifierPc, demandeSignee } = await import('./_cle_pc.js');
     const quand = d.maintenant ? d.maintenant() : Date.now();
-    const s1 = verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande'] });
-    const v = s1.ok ? verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande'], dernier: Number((valeurEtat(await lire(CLE_DERNIER_PC_ATOI)) || {}).ts) }) : s1;
+    const s1 = verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande', 'fait'] });
+    const v = s1.ok ? verifierPc(corps, { env: d.env, maintenant: quand, actions: ['demande', 'fait'], dernier: Number((valeurEtat(await lire(CLE_DERNIER_PC_ATOI)) || {}).ts) }) : s1;
     if (!v.ok) return send(res, v.raison.startsWith('action') ? 403 : 401, { erreur: v.raison });
     await ecrire(CLE_DERNIER_PC_ATOI, { ts: v.ts }); // anti-rejeu, noté avant tout effet
+    if (corps.action === 'fait') { // D225 lot 3 : le robot du PC a vu le geste fait ; seule une demande ouverte qu'il a créée se ferme
+      const l0 = listeDe(await lire(CLE_A_TOI)), sujet = String(corps.sujet ?? '');
+      const cible = l0.find((x) => x.sujet === sujet && x.statut === 'ouverte' && String(x.source || '').startsWith('robot du PC'));
+      if (!cible) return send(res, 404, { erreur: 'aucune demande ouverte du robot du PC avec ce sujet' });
+      await ecrire(CLE_A_TOI, repondre(l0, cible.id, { reponse: 'geste vu par le robot du PC', maintenant }));
+      return send(res, 200, { ok: true, fermee: cible.id });
+    }
     corps.demande = { ...demandeSignee(corps.demande), source: `robot du PC${demandeSignee(corps.demande).source ? ` (${demandeSignee(corps.demande).source.slice(0, 40)})` : ''}` };
     robot = true;
   }
