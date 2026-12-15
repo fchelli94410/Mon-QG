@@ -1,4 +1,4 @@
-// D197 (15/12/2026) : code de connexion Abritel envoyé par mail, lu par le robot du PC dans Outlook du PC
+// D200 (15/12/2026) : code de connexion Abritel envoyé par mail, lu par le robot du PC dans Outlook du PC
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
