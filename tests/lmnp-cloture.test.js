@@ -221,4 +221,7 @@ test('bilan 2033-A (fil G2) : chiffresLMNP passe à la liasse les 408 et 418 de 
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
   assert.match(src, /inventaire: \{ papiersPret: cloture \? cloture\.papiersPret : null, fournisseurs: solde\('charge_a_payer'\), fournisseurs401: null.*clients: solde\('produit_a_recevoir'\)/);
+  // D244 (fil G1) : disponibilités = soldes du 31/12 lus sur les relevés des années N et N + 1 (relevé de décembre reçu en janvier)
+  assert.match(src, /\[an, an \+ 1\]\.map\(\(a\) => pointageDe\(a\)[\s\S]*?disponibilitesLMNP\(/);
+  assert.match(src, /disponibilites: dispo\.inventaire, apports: null, prelevements: null/);
 });

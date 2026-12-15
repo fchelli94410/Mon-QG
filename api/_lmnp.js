@@ -14,7 +14,7 @@ import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { classerParRegle, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
 import { jugerBanque, statutJuge, couverturePointage, resumeDuPointage, familleBunq, compteBunq, comptesAttendus } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
-import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
+import { disponibilitesLMNP } from './_compta_cashflow.js'; import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -861,7 +861,8 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
   // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; D260 : reprises au 01/01 par la fin d'année
   const provisionsN1 = fusionProvisions(fusionProvisions(fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []);
-  const cloture = !(an >= Number((CONFIG_LMNP.cloture || {}).premiereAnnee)) ? null : await entreesCloture({ an, lire: (a, o) => lireOnglet(at, registreChemin(a), o), pointage: (a) => contenuJson(at, pointageChemin(a)), biens: BIENS, reglage: CONFIG_LMNP.cloture || {}, provisionsN1, recettesAn: recettes, sourcesNonLues }); // D260 (G3) : avant la 1re année de l'appli = fin d'année du cabinet ; une année close par l'appli garde ses écritures
+  const pts = new Map(), pointageDe = (/** @type {number} */ a) => { if (!pts.has(a)) pts.set(a, contenuJson(at, pointageChemin(a))); return pts.get(a); }; // un fichier lu une fois (fin d'année, disponibilités)
+  const cloture = !(an >= Number((CONFIG_LMNP.cloture || {}).premiereAnnee)) ? null : await entreesCloture({ an, lire: (a, o) => lireOnglet(at, registreChemin(a), o), pointage: pointageDe, biens: BIENS, reglage: CONFIG_LMNP.cloture || {}, provisionsN1, recettesAn: recettes, sourcesNonLues }); // D260 (G3) : avant la 1re année de l'appli = fin d'année du cabinet ; une année close par l'appli garde ses écritures
   const ch = /** @type {any} */ (calculerChiffres({ charges, recettes, amortissements, reports, an, cloture }));
   ch.erreurs.unshift(...illisibles);
   // 20/11 : cohérence avec la base commune des 4 outils ; 05/12 (audit 8) : base non lue ou contrôle en échec → sourcesNonLues (bandeau orange)
@@ -870,7 +871,9 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   ch.poidsReports = poidsReportsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee, an);
   ch.sourcePoids = sourcePoidsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee); // D98 : sinon répartition décidée le 07/12
   const solde = (t) => { const e = ((ch.cloture && ch.cloture.ecritures) || []).filter((x) => x.type === t); return e.length ? { centimes: e.reduce((v, x) => v + x.montant, 0), source: `écritures de fin d'année ${an} (${e.length}, D260) : ${e.map((x) => x.piece).join(' ; ').slice(0, 300)}` } : null; }; // 408 / 418 au 31/12 pour le 2033-A (fil G2)
-  const liasse = liasseLMNP(ch, /** @type {any} */ ({ inventaire: { papiersPret: cloture ? cloture.papiersPret : null, fournisseurs: solde('charge_a_payer'), fournisseurs401: null /* factures « Charge » sans débit pas listées ici (D222) */, clients: solde('produit_a_recevoir'), disponibilites: null, apports: null, prelevements: null }, immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null, verifs: { an, fecPrec, fecAn, grandLivre, close: !!ANNEES_CLOSES[an] } })); // 05/12 (P6) : 2042 C PRO comparée à la 2031 ; 06/12 : recoupements L2, L7, L8, L14
+  // D244 : disponibilités au 31/12 = soldes lus sur les relevés de décembre (an et an + 1 : le relevé de décembre arrive en janvier) ; apports, prélèvements : pas de source
+  const dispo = await Promise.all([an, an + 1].map((a) => pointageDe(a).catch((e) => { sourcesNonLues.push(`Pointage bancaire ${a} (disponibilités) : ${e.message}`); return null; }))).then((l) => disponibilitesLMNP(l.flatMap((p) => (p && Array.isArray(p.releves) ? p.releves : [])), an)).catch((e) => ({ inventaire: null, raison: e.message }));
+  const liasse = liasseLMNP(ch, /** @type {any} */ ({ inventaire: { papiersPret: cloture ? cloture.papiersPret : null, fournisseurs: solde('charge_a_payer'), fournisseurs401: null /* factures « Charge » sans débit pas listées ici (D222) */, clients: solde('produit_a_recevoir'), disponibilites: dispo.inventaire, apports: null, prelevements: null }, immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null, verifs: { an, fecPrec, fecAn, grandLivre, close: !!ANNEES_CLOSES[an] } })); // 05/12 (P6) : 2042 C PRO comparée à la 2031 ; 06/12 : recoupements L2, L7, L8, L14
   ch.erreurs.push(...liasse.erreurs);
   const ecartsN1 = ecartN1Apres(liasse, fecs, an); // 06/12 (DC4) : écart N/N-1, calculé sur la liasse avec les FEC déjà lus
   // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
