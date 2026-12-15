@@ -203,7 +203,7 @@ export async function lireAvantFermer(r, rep) {
   const rc = await relanceDuCoeur(k.base, r.id);
   const e = (rep.from || {}).emailAddress || {};
   // relecture C86 (F1) : internet_id = internetMessageId, gardé dans ferme_par quand reponseLue ferme (comme mailRecu et recu())
-  const mail = { id: rep.id, internet_id: rep.internetMessageId || null, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink };
+  const mail = { id: rep.id, internet_id: rep.internetMessageId || null, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink, lireTexte: rep.lireTexte };
   if (!rc) return lireSansCopie(k, r, mail);
   if (rc.statut !== 'ouverte') return 'fermer';
   const l = await k.reponseLue(rc, mail);
@@ -212,7 +212,7 @@ export async function lireAvantFermer(r, rep) {
 // Relance Notion sans copie dans le cœur : lecture par l'IA (lecteur.js) ; accusé, doute ou panne → 'garder' (panne comptée,
 // tâche « Réponse à lire à la main » au LECTURE_ESSAIS_MAX-ième échec) ; vraie réponse → 'fermer' ; question → tâche + 'fermer'.
 async function lireSansCopie(k, r, mail) {
-  const { lireReponse, echecLecture, lectureRatee, titreRepondre } = await import('./lecteur.js');
+  const { lireReponse, echecLecture, lectureRatee, titreRepondre, CLE_DOUTE, cleDoute } = await import('./lecteur.js');
   const { jourParis } = await import('./dates.js');
   const att = { id: r.id, objet: r.dossier || r.objet || '', contact: r.contact || '', dossier_id: null };
   const cleMail = String(mail.id || '');
@@ -222,10 +222,12 @@ async function lireSansCopie(k, r, mail) {
   const trace = (table, id, action, _a, apres) => k.base.inserer('qg_historique', { table_nom: table, element_id: id, action, avant: null, apres: apres || null, par: 'tri', quand: new Date().toISOString() }).catch(() => {});
   if (!l.genre || l.genre === 'inconnu') { await lectureRatee({ base: k.base, trace, creerTache: k.creerTache, aujourdhui: jourParis }, att, mail, cleMail, echec); return 'garder'; }
   if (l.genre === 'accuse') { if (cleMail) await k.base.etatEcrire('accuse:' + cleMail, { relance: r.id, le: jourParis() }); return 'garder'; }
-  if (l.genre === 'doute') return 'garder';
+  if (l.genre === 'doute') { if (cleMail) await k.base.etatEcrire(CLE_DOUTE + cleDoute(r.id, cleMail), { le: jourParis() }); return 'garder'; } // C158
   if (l.genre === 'question') await k.creerTache({ titre: titreRepondre(mail.de_nom || att.contact || mail.de, l.demande, mail.objet), detail: `Réponse à ton attente « ${court(att.objet, 60)} »`, source: 'reponse', source_id: cleMail ? 'mail:' + cleMail : null, mail_lien: mail.lien || null });
   return 'fermer';
 }
 // Mails déjà lus comme simple accusé de réception : jamais repris pour une réponse.
 // 05/12 (audit 9) : une panne lève (avant : {} → un accusé déjà lu redevenait « réponse » et pouvait fermer l'attente)
 export const accusesLus = () => c().base.etats('accuse:');
+// C158 : réponses déjà lues sans certitude, par attente (clé cleDoute, lecteur.js).
+export const doutesLus = () => c().base.etats('doute-lu:');

@@ -25,6 +25,9 @@ export function texteEcrit(m) {
   return (fin < 0 ? l : l.slice(0, fin)).join('\n').replace(/[ \t\u00a0\ufeff]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
 }
 
+/** C158 : une réponse reçue, sans le mail cité ; « mes réponses ci-dessous / en rouge » : le mail entier. @param {any} m */
+export const texteReponse = (m) => { const t = texteEcrit(m); return /ci[- ]dessous|en (rouge|bleu|vert)\b|dans (le|votre|ton) (mail|texte)/i.test(t) && m.body && !/html/i.test(m.body.contentType || '') ? String(m.body.content || '').slice(0, 20000) : t; };
+
 /** Mail que l'utilisateur s'envoie à lui-même (note, code…) : jamais une attente, jamais lu par l'IA. @param {any} m @param {RegExp} moi */
 export const aSoiMeme = (m, moi) => { const a = [...((m && m.toRecipients) || []), ...((m && m.ccRecipients) || [])].map((r) => String(((r || {}).emailAddress || {}).address || '')); return a.length > 0 && a.every((x) => moi.test(x.trim())); };
 

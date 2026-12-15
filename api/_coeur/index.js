@@ -9,7 +9,7 @@ import { horsListe } from './technique.js';
 import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier, avisDonne } from './juge.js';
-import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
+import { lireReponse, titreRepondre, echecLecture, lectureRatee, CLE_DOUTE, cleDoute } from './lecteur.js';
 import { guichet, brancheCoach, choixReel } from './guichet.js'; import { PRENOM } from '../_config.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
@@ -431,6 +431,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
         contexte: { mail_lien: mail.lien || null, qui: mail.de_nom || mail.de || null, objet: mail.objet || null, quand: mail.recu || mail.quand || null, echeance: r.prochaine || null }
       });
+      if (cleMail) await base.etatEcrire(CLE_DOUTE + cleDoute(r.id, cleMail), { le: aujourdhui() }); // C158
       return { fait: 'doute', question: nouvelle ? question.id : null };
     }
     await fermerRelance(r.id, 'reponse', mail.internet_id || null);
@@ -447,12 +448,13 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 
   // Un mail vient d'arriver : ferme les relances dont il est la réponse (preuve dans le fil),
   // et pose une question Oui/Non quand ce n'est que probable. Jamais de fermeture sur une simple ressemblance.
-  async function mailRecu(mail, { seulementSansNotion = false, lus = null } = {}) {
+  async function mailRecu(mail, { seulementSansNotion = false, lus = null, doutes = null } = {}) {
     if (lus && lus[String(mail.id || mail.internet_id || '')]) return { fermees: [], questions: [] }; // accusé de réception déjà lu
     const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente' && (!seulementSansNotion || !r.notion_id));
     const fermees = [];
     const questions = [];
     for (const r of ouvertes) {
+      if (doutes && doutes[cleDoute(r.id, mail.id || mail.internet_id)]) continue; // C158 : déjà lue sans certitude
       const v = reponseFerme(r, mail);
       if (v === 'certain') {
         const l = await reponseLue(r, mail);
