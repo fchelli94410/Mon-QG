@@ -33,21 +33,24 @@ const finMois = (/** @type {number} */ a, /** @type {number} */ m) => `${a}-${p2
 const numMois = (/** @type {string} */ s) => MOIS.indexOf(sansAcc(s).replace('.', '').slice(0, 4).replace(/^(mai|mars|juin|juil|aout|sept|janv|fevr|avr|oct|nov|dec).*/, '$1')) + 1;
 
 /**
- * Période écrite en clair dans un texte : « du JJ/MM/AAAA au JJ/MM/AAAA », « JJ/MM/AAAA - JJ/MM/AAAA », « décembre 2031 »,
- * « juil. 2031 - juin 2032 ». Mois sans année, ou fin avant début = null (jamais devinée). nuits : séjour (jour de départ exclu).
- * @param {any} texte @returns {{ debut: string, fin: string, nuits: boolean } | null}
+ * Période de service écrite en clair. Dans l'Objet ou la Remarque, seule la forme « du JJ/MM/AAAA au JJ/MM/AAAA » compte
+ * (relecture D234 : une date de facture ou de réservation n'est jamais prise pour une période). Dans la colonne « Période »
+ * (colonne: true), aussi « JJ/MM/AAAA - JJ/MM/AAAA », « décembre 2031 », « juil. 2031 - juin 2032 ». Mois sans année, ou fin
+ * avant début = null (jamais devinée). nuits : séjour (jour de départ exclu).
+ * @param {any} texte @param {{ colonne?: boolean, nuits?: boolean }} [o] @returns {{ debut: string, fin: string, nuits: boolean } | null}
  */
-export function periodeDe(texte) {
+export function periodeDe(texte, { colonne = false, nuits: n0 = false } = {}) {
   const t = String(texte == null ? '' : texte);
-  const nuits = NUITS.test(t);
+  const nuits = n0 || NUITS.test(t);
   const D = String.raw`(\d{1,2})\/(\d{1,2})\/(20\d\d)`;
-  let m = new RegExp(String.raw`${D}\s*(?:au|à|-|–)\s*${D}`, 'i').exec(t);
+  let m = new RegExp(colonne ? String.raw`${D}\s*(?:au|à|-|–)\s*${D}` : String.raw`(?<!\p{L})du\s+${D}\s+au\s+${D}`, 'iu').exec(t);
   /** @type {[string, string] | null} */ let p = null;
   if (m) {
     const a = dateRegistre(`${m[1]}/${m[2]}/${m[3]}`), b = dateRegistre(`${m[4]}/${m[5]}/${m[6]}`);
     if (!a || !b || a.vide || b.vide) return null;
     p = [`${a.an}-${p2(a.mois)}-${p2(a.jour)}`, `${b.an}-${p2(b.mois)}-${p2(b.jour)}`];
-  } else if ((m = new RegExp(String.raw`${MOIS_RE}\s+(20\d\d)\s*(?:au|à|-|–)\s*${MOIS_RE}\s+(20\d\d)`, 'iu').exec(t))) {
+  } else if (!colonne) return null;
+  else if ((m = new RegExp(String.raw`${MOIS_RE}\s+(20\d\d)\s*(?:au|à|-|–)\s*${MOIS_RE}\s+(20\d\d)`, 'iu').exec(t))) {
     const m1 = numMois(m[1]), m2 = numMois(m[3]);
     if (!m1 || !m2) return null;
     p = [`${m[2]}-${p2(m1)}-01`, finMois(+m[4], m2)];
@@ -92,8 +95,13 @@ export function pretsDeConfig(biens, an) {
 
 const datePapier = (/** @type {any} */ f) => { const m = /(?:^|\/)(\d{4}-\d{2}(?:-\d{2})?)[ _-][^/]*$/.exec(String(f || '')); return m ? m[1] : ''; };
 const memeNumero = (/** @type {any} */ a, /** @type {any} */ b) => { const n = (/** @type {any} */ x) => String(x == null ? '' : x).replace(/\s+/g, '').toUpperCase().replace(/^0+/, ''); return !!n(a) && n(a) === n(b); };
+/** Période d'une ligne du registre : colonne « Période » d'abord (toutes les formes), sinon « du … au … » de l'Objet ou de la Remarque. @param {any} l */
+const periodeLigne = (l) => periodeDe(l['Période'], { colonne: true, nuits: NUITS.test(`${l.Objet || ''} ${l.Source || ''}`) }) || periodeDe(`${l.Objet || ''} ${l.Remarque || ''}`);
+// Pièce d'une charge à payer : une vraie référence (numéro ou fichier), jamais « À venir », « en attente », « manquant »…
+const PIECE_VIDE = /^\s*$|(?:^|\s)(?:[àa] venir|attendue?s?|en attente|manquante?s?|[àa] recevoir|[àa] demander|n[ée]ant|aucune?|inconnue?|pas de facture|sans facture)(?:\s|$|[.,;:!?])|^\W+$/i;
+export const vraiePiece = (/** @type {any} */ v) => { const t = String(v == null ? '' : v).trim(); return !PIECE_VIDE.test(t) && (/\d/.test(t) || /\.(pdf|jpe?g|png|xlsx?|docx?|eml|msg)\b/i.test(t)); };
 const texteCharge = (/** @type {any} */ c) => `${c.Fournisseur || ''} ${c.Objet || ''} ${c.Remarque || ''}`;
-const DEJA_ECRITE = /extourne|charges? (?:à|a) payer|\bFNP\b|non parvenue|constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|courus/i;
+const DEJA_ECRITE = /extourne|charges? (?:à|a) payer|\bFNP\b|non parvenue|constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|courus|produits? (?:à|a) recevoir|\bPAR\b|\bOD\b/i;
 
 /**
  * Écritures de fin d'année d'une année.
@@ -119,12 +127,13 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
     const d = c['Déductible'] === '' || c['Déductible'] == null ? m : centimes(c['Déductible']);
     if (d === null || !d || !deLAn(c.Date) || (t !== 'À venir' && t !== 'Charge')) return;
     const bien = String(c.Bien || '').trim(), categorie = String(c['Catégorie'] || 'Divers').trim(), objet = String(c.Objet || '');
-    const p = periodeDe(`${objet} ${c['Période'] || ''} ${c.Remarque || ''}`), r = p ? repartirPeriode(d, p, an) : null;
+    const p = periodeLigne(c), r = p ? repartirPeriode(d, p, an) : null;
     const base = { bien, categorie, fournisseurOrigine: String(c.Fournisseur || ''), objet, ligne: ligneLiasse(categorie, objet), source: `registre ${an}, onglet Charges, ligne ${i + 2}` };
     if (t === 'À venir') {
       if (PREVISION.test(`${objet} ${c.Remarque || ''}`)) { aProuver.push({ bien, montant: d, motif: `prévision, pas une facture due : pas une charge de ${an}`, source: base.source }); return; }
       const piece = String(c.Justificatif || '').trim();
-      if (!piece) { aProuver.push({ bien, montant: d, motif: `facture de ${an} pas payée sans pièce (colonne Justificatif vide) : hors du résultat tant que la facture n'est pas rangée`, source: base.source }); return; }
+      if (d < 0) { aProuver.push({ bien, montant: d, motif: `avoir de ${an} à recevoir : à vérifier (compte 4098, pas une charge à payer)`, source: base.source }); return; }
+      if (!vraiePiece(piece)) { aProuver.push({ bien, montant: d, motif: `facture de ${an} pas payée sans pièce (Justificatif « ${piece || 'vide'} » : il faut le numéro de la facture ou le fichier rangé) : hors du résultat`, source: base.source }); return; }
       ecrire('charge_a_payer', 'chargesAPayer', 'charge', { ...base, montant: r ? r.dansN : d, piece, libelle: `Charge à payer : facture de ${an} due et pas payée au 31/12${r && r.apres ? ` (part ${an} seulement)` : ''}` });
       return;
     }
@@ -139,8 +148,9 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
   recettes.forEach((x, i) => {
     const m = centimes(x.Montant);
     if (m === null || !m || compteDe(x['Compté']) !== true || !deLAn(x.Date)) return;
-    const p = periodeDe(`${x.Objet || ''} ${x['Période'] || ''} ${x.Remarque || ''}`), r = p ? repartirPeriode(m, p, an) : null;
-    if (!r || !r.apres) return;
+    const p = periodeLigne(x), r = p ? repartirPeriode(m, p, an) : null;
+    if (!p || !r || !r.apres) return;
+    if (m < 0) { aProuver.push({ bien: String(x.Bien || '').trim(), montant: -r.apres, motif: `avoir ou remboursement à cheval sur ${an + 1} : à vérifier`, source: `registre ${an}, onglet Recettes, ligne ${i + 2}` }); return; }
     ecrire('produit_constate', 'produitsConstates', 'recette', { bien: String(x.Bien || '').trim(), objet: String(x.Objet || ''), montant: -r.apres, piece: `${x.Source || ''} ${x.Date || ''}`.trim(), source: `registre ${an}, onglet Recettes, ligne ${i + 2}`, libelle: `Produit constaté d'avance : part ${an + 1} (${r.jours.apres} j sur ${r.jours.total})` });
   });
   // Registre de l'année suivante : 418 (loyer couru dans l'année, versé l'année suivante)
@@ -148,9 +158,10 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
   else recettesSuivantes.forEach((x, i) => {
     const m = centimes(x.Montant), d = dateRegistre(x.Date);
     if (m === null || !m || compteDe(x['Compté']) !== true || !d || d.vide || d.an !== an + 1) return;
-    const p = periodeDe(`${x.Objet || ''} ${x['Période'] || ''} ${x.Remarque || ''}`), r = p ? repartirPeriode(m, p, an) : null;
+    const p = periodeLigne(x), r = p ? repartirPeriode(m, p, an) : null;
     if (!p || !r || !r.dansN) return;
     const source = `registre ${an + 1}, onglet Recettes, ligne ${i + 2}`, bien = String(x.Bien || '').trim();
+    if (m < 0) { aProuver.push({ bien, montant: r.dansN, motif: `remboursement versé en ${an + 1} pour ${an} : à vérifier`, source }); return; }
     if (!String(x.Source || '').trim()) { aProuver.push({ bien, montant: r.dansN, motif: `loyer couru en ${an} sans source (colonne Source vide) : hors du résultat`, source }); return; }
     ecrire('produit_a_recevoir', 'produitsARecevoir', 'recette', { bien, objet: String(x.Objet || ''), montant: r.dansN, piece: `${x.Source} ${x.Date || ''}`.trim(), source, libelle: `Produit à recevoir : couru en ${an} (${r.jours.n} ${p.nuits ? 'nuit(s)' : 'j'} sur ${r.jours.total}), versé en ${an + 1}` });
   });
@@ -180,27 +191,34 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
   if (clotureN1 && Array.isArray(clotureN1.ecritures)) {
     for (const e of clotureN1.ecritures) ecritures.push({ ...e, type: 'extourne', origine: e.type, date: debut, extourne: null, montant: -e.montant, libelle: `Extourne au ${debut} : ${e.libelle}` });
   }
+  const repris = []; // provisions reprises (ou déjà extournées à la main) : les autres restent au contrôle « provision redéduite »
   for (const pv of Array.isArray(provisionsN1) ? provisionsN1 : []) {
     const cts = Math.round(Number(pv.montant) * 100), f = sansAcc(pv.fournisseur);
     if (!cts || !f) continue;
     const lignes = /** @type {{ c: any, i: number, d: number }[]} */ (charges.map((c, i) => ({ c, i, d: c['Déductible'] === '' || c['Déductible'] == null ? centimes(c['Montant TTC']) : centimes(c['Déductible']) }))
       .filter((/** @type {any} */ x) => x.d !== null && deLAn(x.c.Date) && traitementDe(x.c.Traitement) === 'Charge' && sansAcc(texteCharge(x.c)).includes(f)));
-    if (lignes.some((x) => x.d === -cts && DEJA_ECRITE.test(texteCharge(x.c)))) { infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €) : extourne déjà écrite dans le registre.`); continue; }
-    const une = lignes.find((x) => x.d === cts);
-    const choisie = une || (lignes.filter((x) => x.d > 0).reduce((s, x) => s + x.d, 0) === cts ? lignes.filter((x) => x.d > 0)[0] : null);
+    if (lignes.some((x) => x.d === -cts && DEJA_ECRITE.test(texteCharge(x.c)))) { repris.push(pv); infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €) : extourne déjà écrite dans le registre.`); continue; }
+    const memes = lignes.filter((x) => x.d === cts);
+    if (memes.length > 1) { aProuver.push({ bien: String(memes[0].c.Bien || '').trim(), montant: -cts, motif: `facture non parvenue ${an - 1} de ${pv.fournisseur} : ${memes.length} lignes ${an} du même montant, laquelle la solde ? extourne pas passée, à vérifier`, source: pv.source || 'FEC du cabinet' }); repris.push(pv); continue; }
+    const choisie = memes[0];
+    if (!choisie && lignes.length) { aProuver.push({ bien: String(lignes[0].c.Bien || '').trim(), montant: -cts, motif: `facture non parvenue ${an - 1} de ${pv.fournisseur} : aucune ligne ${an} du même montant (montant ou appartement différent) : extourne pas passée, à vérifier`, source: pv.source || 'FEC du cabinet' }); continue; }
     if (!choisie) { infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €, ${pv.source || 'FEC du cabinet'}) : facture pas encore dans le registre ${an}, extourne passée quand elle y sera.`); continue; }
-    const c = choisie.c, categorie = String(c['Catégorie'] || 'Divers').trim();
+    const c = choisie.c, categorie = String(c['Catégorie'] || 'Divers').trim(); repris.push(pv);
     ecritures.push({ type: 'extourne', origine: 'charge_a_payer', compte: String(pv.compte || C('chargesAPayer').compte), lib: C('chargesAPayer').lib, sens: 'charge', date: debut, extourne: null, bien: String(c.Bien || '').trim(), categorie, objet: String(c.Objet || ''), ligne: ligneLiasse(categorie, String(c.Objet || '')), montant: -cts, piece: String(pv.source || 'FEC du cabinet'), source: `registre ${an}, onglet Charges, ligne ${choisie.i + 2}`, libelle: `Extourne au ${debut} de la facture non parvenue ${an - 1} (${pv.fournisseur}) : la facture payée en ${an} est une charge de ${an - 1}` });
   }
   // Écriture déjà passée à la main dans le registre (même bien, même montant, libellé de fin d'année) : jamais deux fois
+  // (relecture D234 : extournes comprises, charges et recettes ; une ligne manuelle ne sert qu'une fois)
+  const prises = new Set();
   const gardees = ecritures.filter((e) => {
-    if (e.sens !== 'charge' || e.type === 'extourne') return true;
-    const deja = charges.some((c) => String(c.Bien || '').trim() === e.bien && traitementDe(c.Traitement) === 'Charge' && DEJA_ECRITE.test(texteCharge(c)) && (c['Déductible'] === '' || c['Déductible'] == null ? centimes(c['Montant TTC']) : centimes(c['Déductible'])) === e.montant);
+    const k = (e.sens === 'charge' ? charges : recettes).findIndex((l, j) => !prises.has(`${e.sens}${j}`) && String(l.Bien || '').trim() === e.bien && DEJA_ECRITE.test(e.sens === 'charge' ? texteCharge(l) : `${l.Source || ''} ${l.Objet || ''} ${l.Remarque || ''}`)
+      && (e.sens === 'charge' ? traitementDe(l.Traitement) === 'Charge' && (l['Déductible'] === '' || l['Déductible'] == null ? centimes(l['Montant TTC']) : centimes(l['Déductible'])) === e.montant : compteDe(l['Compté']) === true && centimes(l.Montant) === e.montant));
+    const deja = k >= 0; if (deja) prises.add(`${e.sens}${k}`);
     if (deja) infos.push(`${e.libelle} (${e.bien}, ${(e.montant / 100).toFixed(2)} €) : déjà écrite à la main dans le registre.`);
     return !deja;
   });
   const effet = { recettes: gardees.filter((e) => e.sens === 'recette').reduce((s, e) => s + e.montant, 0), charges: gardees.filter((e) => e.sens === 'charge').reduce((s, e) => s + e.montant, 0) };
-  return { an, ecritures: gardees, aProuver, infos, effet };
+  if (gardees.length) infos.push(`Bilan ${an} (2033-A) : les soldes de fin d'année (408, 418, 486, 487, 1688) ne sont pas encore reportés seuls dans le bilan : à reporter dans l'onglet « Bilan N ».`);
+  return { an, ecritures: gardees, aProuver, infos, effet, provisionsReprises: repris };
 }
 
 /**
@@ -227,16 +245,16 @@ export function appliquerCloture(biens, parLigne, clo, erreurs) {
     portees.push(e);
   }
   const effet = { recettes: portees.filter((e) => e.sens === 'recette').reduce((s, e) => s + e.montant, 0), charges: portees.filter((e) => e.sens === 'charge').reduce((s, e) => s + e.montant, 0) };
-  return { ...clo, ecritures: portees, effet };
+  return { ...clo, ecritures: portees, effet, provisionsReprises: clo.provisionsReprises || [] };
 }
 
 /**
  * Sources lues pour la fin d'année (chiffresLMNP) : registre suivant (Recettes), papiers de prêt (pointage), fin d'année d'avant.
  * Lecteurs injectés (pas d'import circulaire). Absent (null) ≠ en panne : une panne va dans sourcesNonLues, jamais un « vide ».
  * @param {{ an: number, lire: (an: number, onglet: string) => Promise<any[]|null>, pointage: (an: number) => Promise<any>,
- *   biens: any[], reglage?: any, provisionsN1?: any[], sourcesNonLues: string[] }} o
+ *   biens: any[], reglage?: any, provisionsN1?: any[], recettesAn?: any[]|null, sourcesNonLues: string[] }} o
  */
-export async function entreesCloture({ an, lire, pointage, biens, reglage = {}, provisionsN1 = [], sourcesNonLues }) {
+export async function entreesCloture({ an, lire, pointage, biens, reglage = {}, provisionsN1 = [], recettesAn = null, sourcesNonLues }) {
   const essai = async (/** @type {() => Promise<any>} */ f, /** @type {string} */ quoi) => { try { return await f(); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; sourcesNonLues.push(`${quoi} non lu (${(e && /** @type {any} */ (e).message) || e}) : écritures de fin d'année incomplètes`); return undefined; } };
   const recettesSuivantes = await essai(() => lire(an + 1, 'Recettes'), `Registre ${an + 1} (Recettes)`);
   const pt = await essai(() => pointage(an), `Pointage bancaire ${an}`);
@@ -245,7 +263,7 @@ export async function entreesCloture({ an, lire, pointage, biens, reglage = {}, 
   let clotureN1 = null;
   if (an - 1 >= premiere) {
     const [ch1, re1, pt1] = [await essai(() => lire(an - 1, 'Charges'), `Registre ${an - 1} (Charges)`), await essai(() => lire(an - 1, 'Recettes'), `Registre ${an - 1} (Recettes)`), await essai(() => pointage(an - 1), `Pointage bancaire ${an - 1}`)];
-    const recN = await essai(() => lire(an, 'Recettes'), `Registre ${an} (Recettes)`);
+    const recN = recettesAn;
     if (Array.isArray(ch1) && Array.isArray(re1)) clotureN1 = ecrituresCloture({ an: an - 1, charges: ch1, recettes: re1, recettesSuivantes: Array.isArray(recN) ? recN : null, papiersPret: pt1 && Array.isArray(pt1.papiersPret) ? pt1.papiersPret : null, prets: pretsDeConfig(biens, an - 1), superSimplifiee });
   }
   return { recettesSuivantes: Array.isArray(recettesSuivantes) ? recettesSuivantes : null, papiersPret, prets: pretsDeConfig(biens, an), provisionsN1: an - 1 >= premiere ? [] : provisionsN1, clotureN1, superSimplifiee };

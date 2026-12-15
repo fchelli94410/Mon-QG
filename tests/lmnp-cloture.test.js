@@ -19,8 +19,13 @@ const rc = (o) => ({ Date: '2031-06-10', Bien: 'Arles', Source: 'Airbnb', Objet:
 test('periodeDe : période écrite en clair seulement (jamais une année devinée)', () => {
   assert.deepEqual(periodeDe('Assurance du 01/07/2031 au 30/06/2032'), { debut: '2031-07-01', fin: '2032-06-30', nuits: false });
   assert.deepEqual(periodeDe('Séjour du 28/12/2031 au 03/01/2032'), { debut: '2031-12-28', fin: '2032-01-03', nuits: true });
-  assert.deepEqual(periodeDe('Loyer décembre 2031'), { debut: '2031-12-01', fin: '2031-12-31', nuits: false });
-  assert.deepEqual(periodeDe('Abonnement juil. 2031 - juin 2032'), { debut: '2031-07-01', fin: '2032-06-30', nuits: false });
+  // colonne « Période » : aussi « mois AAAA » et « JJ/MM/AAAA - JJ/MM/AAAA »
+  assert.deepEqual(periodeDe('décembre 2031', { colonne: true }), { debut: '2031-12-01', fin: '2031-12-31', nuits: false });
+  assert.deepEqual(periodeDe('juil. 2031 - juin 2032', { colonne: true }), { debut: '2031-07-01', fin: '2032-06-30', nuits: false });
+  // relecture D234 (GRAVE 4) : dans l'Objet, un mois ou deux dates ne sont jamais pris pour une période de service
+  assert.equal(periodeDe('Loyer décembre 2031'), null);
+  assert.equal(periodeDe('Paiement réservation de décembre 2031 (séjour)'), null);
+  assert.equal(periodeDe('réservation faite le 15/12/2031 - 20/12/2031'), null);
   assert.equal(periodeDe('Loyer décembre'), null, 'mois sans année : rien');
   assert.equal(periodeDe('Appel de fonds T3'), null);
   assert.equal(periodeDe('du 30/06/2032 au 01/07/2031'), null, 'fin avant début : rien');
@@ -173,4 +178,22 @@ test('intérêts courus sur un vrai tableau de la banque (BRED, rectificatif) : 
   const pause = lirePapierPret(fs.readFileSync(new URL('./donnees/prets/ca-pause-2512919.txt', import.meta.url), 'utf8'));
   const p = ecrituresCloture({ an: 2026, papiersPret: [{ fichier: 'pause.pdf', ...pause }], prets: [{ bien: 'Courbevoie', numero: '00002512919', quotePart: 1 }] });
   assert.equal(p.ecritures.length, 0); assert.equal(p.aProuver.length, 1);
+});
+
+test('relecture D234 : pièce « À venir » refusée, colonne Période lue, extourne manuelle de l\'an passé jamais doublée, provision ambiguë à vérifier', () => {
+  const a = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Traitement: 'À venir', Justificatif: 'À venir' }), ch({ Date: '2031-12-11', Traitement: 'À venir', Justificatif: 'en attente' })], recettes: [] });
+  assert.equal(a.ecritures.length, 0); assert.equal(a.aProuver.length, 2);
+  const avoir = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-12-10', Traitement: 'À venir', Justificatif: 'Avoir 7', 'Montant TTC': '-50' })], recettes: [] });
+  assert.equal(avoir.ecritures.length, 0); assert.match(avoir.aProuver[0].motif, /avoir/);
+  const p = ecrituresCloture({ an: AN, charges: [ch({ Date: '2031-07-01', 'Catégorie': 'Assurance', Objet: 'PNO', 'Période': '01/07/2031 - 30/06/2032', 'Montant TTC': '1200' })], recettes: [] });
+  assert.equal(p.ecritures[0].montant, -59672);
+  const n1 = ecrituresCloture({ an: AN - 1, charges: [ch({ Date: '2030-12-10', Traitement: 'À venir', Justificatif: 'Facture 9' })], recettes: [] });
+  const manuelle = ch({ Date: '2031-01-01', Objet: 'Extourne charge à payer 2030', 'Montant TTC': '-300' });
+  const c = ecrituresCloture({ an: AN, charges: [manuelle], recettes: [], clotureN1: n1 });
+  assert.equal(c.ecritures.length, 0, 'extourne déjà écrite à la main : pas une 2e fois');
+  const prov = [{ fournisseur: 'Cabinet', montant: 100, compte: '408100' }];
+  const deux = ecrituresCloture({ an: AN, charges: [ch({ Fournisseur: 'Cabinet', 'Montant TTC': '100' }), ch({ Date: '2031-07-10', Fournisseur: 'Cabinet', 'Montant TTC': '100' })], recettes: [], provisionsN1: prov });
+  assert.equal(deux.ecritures.length, 0); assert.match(deux.aProuver[0].motif, /laquelle/);
+  const autre = ecrituresCloture({ an: AN, charges: [ch({ Fournisseur: 'Cabinet', 'Montant TTC': '60' })], recettes: [], provisionsN1: prov });
+  assert.equal(autre.ecritures.length, 0); assert.equal(autre.provisionsReprises.length, 0, 'pas reprise : reste au contrôle « provision redéduite »');
 });
