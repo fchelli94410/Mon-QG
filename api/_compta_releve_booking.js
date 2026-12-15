@@ -5,7 +5,7 @@
 //   retenues = −(Commission + Frais de service de paiement), en positif ;
 //   loyer − retenues = Montant payable de la ligne ; Σ Montant payable d'un versement = Montant du versement.
 // Rien n'est deviné : montant illisible, TVA ou taxes non nulles, devise autre que EUR, écart de somme → erreurs.
-// Sortie : { source, versements: [{ ref, date, centimes }], lignes: [{ cleBien, mois, loyer, retenues, ref }],
+// Sortie : { source, versements: [{ ref, date, centimes }], lignes: [{ cleBien, mois, loyer, retenues, ref, numero }],
 //            autres: [{ ref, nature, cleBien, numero, centimes }], erreurs } (centimes entiers, dates AAAA-MM-JJ).
 // « autres » = mouvements d'un versement qui ne sont pas un séjour (ajustement de commission, dépôt de garantie) : gardés
 // pour que Σ lignes (loyer − retenues) + Σ autres = versement tombe juste, jamais comptés comme loyer.
@@ -30,7 +30,7 @@ const AUTRES = { 'ajustement de la commission': 'ajustement de commission', 'dep
 
 /** @param {string} texte contenu du CSV @param {string} [fichier] nom du fichier (pour les messages) */
 export function lireReleveBooking(texte, fichier = '') {
-  const res = { source: /** @type {'booking'} */ ('booking'), versements: /** @type {{ref:string,date:string,centimes:number}[]} */ ([]), lignes: /** @type {{cleBien:string,mois:string,loyer:number,retenues:number,ref:string}[]} */ ([]), autres: /** @type {{ref:string,nature:string,cleBien:string,numero:string,centimes:number}[]} */ ([]), erreurs: /** @type {string[]} */ ([]) };
+  const res = { source: /** @type {'booking'} */ ('booking'), versements: /** @type {{ref:string,date:string,centimes:number}[]} */ ([]), lignes: /** @type {{cleBien:string,mois:string,loyer:number,retenues:number,ref:string,numero:string}[]} */ ([]), autres: /** @type {{ref:string,nature:string,cleBien:string,numero:string,centimes:number}[]} */ ([]), erreurs: /** @type {string[]} */ ([]) };
   const lignes = lireCSV(texte);
   const manque = OBLIGATOIRES.filter((noms) => !noms.some((n) => lignes.entetes.some((x) => sansAccent(x) === sansAccent(n)))).map((noms) => noms[0]);
   if (manque.length) { res.erreurs.push(`${fichier} : colonne(s) introuvable(s) : ${manque.join(', ')}`); return res; }
@@ -62,7 +62,7 @@ export function lireReleveBooking(texte, fichier = '') {
     if (tva || taxes) { res.erreurs.push(`${ou} : réservation ${numero} : TVA ou taxes non nulles, règle non vérifiée (à vérifier)`); continue; }
     const loyer = /** @type {number} */ (brut) + /** @type {number} */ (taxe), retenues = -(/** @type {number} */ (commission) + /** @type {number} */ (frais));
     if (loyer - retenues !== net) { res.erreurs.push(`${ou} : réservation ${numero} : loyer − retenues ≠ Montant payable (à vérifier)`); continue; }
-    res.lignes.push({ cleBien, mois: /** @type {string} */ (depart).slice(0, 7), loyer, retenues, ref });
+    res.lignes.push({ cleBien, mois: /** @type {string} */ (depart).slice(0, 7), loyer, retenues, ref, numero });
     payable.set(ref, (payable.get(ref) || 0) + /** @type {number} */ (net));
   }
   // Preuve : Σ des lignes d'un versement = montant du versement

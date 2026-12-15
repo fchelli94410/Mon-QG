@@ -159,7 +159,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     for (const [k, g] of G) {
       const [p, b, m] = k.split('|');
       const rs = L.filter((r) => !out.has(r.id) && r.p === p && r.bien === b && r.m === m);
-      if (!rs.length || rs.reduce((a, r) => a + r.v, 0) !== g.loyer || ![...g.versements].every((id) => id && vu.has(id))) continue;
+      if (!rs.length || rs.reduce((a, r) => a + r.v, 0) !== g.loyer || ![...g.versements].every((id) => id && vu.has(id)) || g.retenues < 0) continue; // retenues nettes négatives (commission rendue > prise) : rien prouvé (relecture D248)
       // retenues du registre du mois = retenues du relevé au centime : prouvées (déduites du versement) ; sinon (registre en bloc
       // « janv.-sept. », ou écart) elles restent hors trésorerie et ce sont les retenues LUES sur le relevé (pièce, déduites d'un
       // versement lu) qui sortent de la trésorerie (retenuesReleve, sur la 1re ligne du groupe) : jamais le brut compté pour un net
