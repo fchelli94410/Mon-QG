@@ -37,7 +37,7 @@ test('D281 : autre prêt BRED, simple citation du numéro ou autre expéditeur :
 });
 
 const { GESTION } = /** @type {any} */ (await import('../api/_config.js'));
-const { rangementBanque, copiesAussi, texteBrouille } = await import('../pc/ranger-banques.mjs');
+const { rangementBanque, copiesAussi, texteBrouille, releveDejaLa } = await import('../pc/ranger-banques.mjs');
 const { connecterBunq } = await import('../pc/connexion-bunq.mjs');
 const fs = await import('node:fs');
 const SITES = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8')).sites;
@@ -64,7 +64,8 @@ test('D281 : bunq : page du selfie = code demandé à Franck, rien saisi ni cliq
   const actes = /** @type {string[]} */ ([]);
   const rien = (visible) => ({ first: () => rien(visible), isVisible: async () => visible, count: async () => 0, click: async () => { throw new Error('absent'); }, fill: async () => { actes.push('saisie'); } });
   const page = /** @type {any} */ ({ goto: async () => {}, waitForTimeout: async () => {}, url: () => 'https://web.bunq.com/', getByRole: () => rien(false), getByText: (re) => rien(re.test('Vérifier mon identité')), locator: () => rien(false) });
-  const r = await connecterBunq(page, { connexion: 'https://web.bunq.com/' }, Date.now() + 1000, { identifiant: 'x', motDePasse: '123456' }, { refuserCookies: async () => {}, permis: () => true });
+  const compte = { identifiant: 'x', motDePasse: 'x' };
+  const r = await connecterBunq(page, { connexion: 'https://web.bunq.com/' }, Date.now() + 1000, compte, { refuserCookies: async () => {}, permis: () => true });
   assert.equal(r.resultat, 'code'); assert.match(r.mode, /selfie/); assert.deepEqual(actes, []);
 });
 
@@ -77,4 +78,12 @@ test('D281 : papier de banque copié aussi chez le bien, d\'après son texte ; d
   assert.deepEqual(copiesAussi(regles, 'lcl', t.replace('31/12/2025', 'x')), []);
   assert.deepEqual(copiesAussi(undefined, 'lcl', t), []);
   assert.equal(texteBrouille('\uFFFD[.<(+!&'.repeat(20)), true); assert.equal(texteBrouille('Relevé de compte 12 345,67 '.repeat(10)), false);
+});
+
+test('D281 : relevé de compte du même mois déjà rangé : jamais un « (2) » ; factures et arrivées à la main : règle d\'avant', () => {
+  const releve = { si: ['fci', 'releve de comptes'] }, frais = { si: ['releve de factures'] };
+  assert.equal(releveDejaLa(releve, { site: 'cragr' }, true), true);
+  assert.equal(releveDejaLa(releve, { site: 'cragr' }, false), false);
+  assert.equal(releveDejaLa(frais, { site: 'cragr' }, true), false);
+  assert.equal(releveDejaLa(releve, null, true), false);
 });
