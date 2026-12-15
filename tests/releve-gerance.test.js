@@ -239,7 +239,7 @@ test('relevé : honoraires de location du lot = retenue du lot ; immeuble au dé
   const r = lireReleveImmeuble(t, 'avril.pdf');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.lots[0].retenues, 63180);
-  assert.deepEqual(r.autres, [{ libelle: 'Syndic fictif - appel de fonds 2031/2032', centimes: -15000 }]);
+  assert.deepEqual(r.autres, [{ libelle: 'Syndic fictif - appel de fonds 2031/2032', centimes: -15000, date: '2031-04-26' }]);
   assert.deepEqual(r.versement, { date: '2031-04-15', centimes: 40000 });
   assert.equal(r.soldeFinal, -55180);
 });

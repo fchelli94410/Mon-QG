@@ -29,6 +29,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
   /** @type {any[]} */ const lignes = [];
   /** @type {any[]} */ const versements = [];
   /** @type {string[]} */ const erreurs = [];
+  /** @type {any[]} */ const debitsMandant = [];
   const nomDe = (/** @type {any} */ b) => b.nomCourt || b.nom;
   for (const [cle, fichiers] of Object.entries(lus)) {
     const bienDe = (/** @type {string} */ x) => biens.find((b) => b.nuits && Array.isArray(b.nuits[cle]) && b.nuits[cle].includes(x)) || null;
@@ -157,16 +158,17 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       if (ko) continue;
       const lots = (r.lots || []).filter((/** @type {any} */ l) => l.loyer > 0);
       if (!lots.length) continue;
-      // relecture D250 : dépense payée par l'agence sur le compte mandant (appel de fonds, travaux…) : pas encore reliée à une charge
-      // du registre ; la compter à moitié gonflerait la trésorerie : le mois entier ne prouve rien (dit dans erreurs)
+      // relecture D250 : dépense payée par l'agence sur le compte mandant (appel de fonds, travaux…) = un débit de ce compte, lu sur le
+      // relevé (debitsMandant) : relié à sa charge du registre comme un débit bancaire (api/_compta_paiements.js › relierPaiements) ;
+      // si l'une n'est reliée à aucune charge, le mois ne prouve rien (api/_compta_cashflow.js), jamais une sortie oubliée
       const depenses = [...(r.autres || []), ...lots.flatMap((/** @type {any} */ l) => l.autres || [])].filter((/** @type {any} */ a) => a.centimes < 0);
-      if (depenses.length) { erreurs.push(`${r.fichier} : ${depenses.length} dépense(s) payée(s) par l'agence sur le compte du gérant, pas encore reliée(s) au registre : mois ${r.mois} non prouvé`); continue; }
       const id = `${ci}|${k}`;
       versements.push({ id, payeur, mandant: true, mois: r.mois, centimes: lots.reduce((a, /** @type {any} */ l) => a + l.loyer - l.retenues, 0), fichier: r.fichier });
+      for (const a of depenses) debitsMandant.push({ date: /^\d{4}-\d\d-\d\d$/.test(String(a.date)) ? a.date : null, /* date non lue : jamais reliée, le mois reste non prouvé */ montant: -a.centimes / 100, sens: 'debit', libelle: a.libelle, compte: `compte du gérant ${payeur}`, bien: nomDe(b), versement: id, fichier: r.fichier });
       for (const l of lots) lignes.push({ payeur, bien: nomDe(b), mois: r.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: r.fichier });
     }
   }
-  return { lignes: lignes.filter((l) => l.bien), versements, erreurs };
+  return { lignes: lignes.filter((l) => l.bien), versements, erreurs, debitsMandant };
 }
 
 /**

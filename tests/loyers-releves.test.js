@@ -204,18 +204,28 @@ test('BLOQUANT D250 : compte du gérant — relevé du compte mandant lu sans er
   assert.notEqual(ko.get('A|m')?.comment, 'releve', 'un centime d’écart avec le registre : rien');
 });
 
-test('BLOQUANT D250 relecture : acompte de l’agence lu en banque jamais pris pour un autre loyer ; mois avec dépense payée par l’agence → rien', () => {
-  const B = [{ id: 'b1', nom: 'Bien A', nomCourt: 'A' }];
+test('BLOQUANT D250 relecture : acompte de l’agence lu en banque jamais pris pour un autre loyer ; dépense payée par l’agence reliée à sa charge, sinon mois non prouvé', () => {
+  const B = [{ id: 'b1', nom: 'A' }];
   const R = { versements: { ag: { type: 'immeuble', payeur: 'z', immeubles: { b1: 'essais' } } } };
   const rel = (mois, o = {}) => ({ fichier: mois, mois, immeuble: 'Essais', lots: [{ lot: '1', loyer: 66000, retenues: 3960, autres: [], totalPeriode: 66000 }], autres: [], erreurs: [], ...o });
-  const n = normaliserReleves({ biens: B, regles: R, immeubles: [rel('2031-05'), rel('2031-06', { autres: [{ libelle: 'Appel de fonds', centimes: -30000 }] })] });
-  assert.deepEqual(n.versements.map((v) => v.mois), ['2031-05'], 'juin : appel de fonds payé par l’agence → mois non prouvé');
-  assert.match(n.erreurs.join(' '), /dépense/);
+  const n = normaliserReleves({ biens: B, regles: R, immeubles: [rel('2031-05'), rel('2031-06', { autres: [{ libelle: 'Syndic Q - appel de fonds', centimes: -18121, date: '2031-06-01' }] })] });
+  assert.deepEqual(n.versements.map((v) => v.mois), ['2031-05', '2031-06']);
+  assert.deepEqual(n.debitsMandant.map((d) => [d.date, d.montant, d.bien, d.versement]), [['2031-06-01', 181.21, 'A', 'ag|A|2031-06']], 'appel de fonds = débit du compte du gérant');
   const L = (m, montant) => ({ id: `A|${m}`, bien: 'A', date: m, source: 'Agence Z', objet: `loyer ${m}`, montant });
-  const out = rapprocherLoyers({ loyers: [L('2031-05', 66000), L('2031-06', 66000)], retenues: [], credits: [credit('2031-06-15', 660, 'VIR AGENCE Z ACOMPTE')], retenu: /agence z/i, an: 2031, releves: n });
+  const out = rapprocherLoyers({ loyers: [L('2031-05', 66000), L('2031-06', 66000)], retenues: [], credits: [credit('2031-06-15', 660, 'VIR AGENCE Z ACOMPTE')], retenu: /agence z/i, an: 2031,
+    releves: { ...n, versements: n.versements.map((v) => (v.mois === '2031-06' ? { ...v, bloque: true } : v)) } });
   assert.equal(out.get('A|2031-05').comment, 'releve');
   assert.equal(out.get('A|2031-05').mandant, true);
-  assert.equal(out.get('A|2031-06'), undefined, 'l’acompte de 660 € viré par l’agence ne prouve pas juin (transfert interne)');
+  assert.equal(out.get('A|2031-06'), undefined, 'mois bloqué : l’acompte de 660 € viré par l’agence ne le prouve pas (transfert interne)');
+  // trésorerie : charge du registre présente → reliée au débit du compte du gérant, juin prouvé ; absente → juin non prouvé, dit
+  const cf = (charges) => cashflowLMNP({ an: 2031, aujourdhui: '2031-08-02', config: [{ nomCourt: 'A', prets: [] }, { _retenu: /agence z/i }], biensCompte: [],
+    biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-05', montant: 66000, compte: true, source: 'Agence Z', objet: 'loyer mai' }, { date: '2031-06', montant: 66000, compte: true, source: 'Agence Z', objet: 'loyer juin' }], lignesCharges: charges }],
+    pointage: { lignes: [], entrees: [], releves: [] }, releves: JSON.parse(JSON.stringify(n)) });
+  const avec = cf([{ date: '2031-06-01', montant: 18121, fournisseur: 'Syndic Q', objet: 'appel de fonds', traitement: 'Charge', categorie: 'Charges de copropriété', deductible: 18121 }]);
+  assert.equal(avec.biens.find((x) => x.nom === 'A').preuve.loyersRelies, 2);
+  const sans = cf([]);
+  assert.equal(sans.biens.find((x) => x.nom === 'A').preuve.loyersRelies, 1, 'appel de fonds sans charge au registre : juin non prouvé');
+  assert.match(sans.doutes.find((x) => /lecture des relevés/.test(x.texte)).detail, /relié à aucune charge/);
 });
 
 test('BLOQUANT D251 : locataire nommé sans gérant — crédit du même montant dont le libellé porte son nom → prouvé ; nom absent ou montant différent → rien', () => {

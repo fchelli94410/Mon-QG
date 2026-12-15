@@ -119,7 +119,7 @@ function lireUnCRG(t, fichier) {
 
   // Contrôles au centime : toutes les lignes sont lues (D + C = somme des montants lus) ; C − D = montant final ;
   // loyer − retenues + report du compte précédent = montant final, le report valant ±solde ±règlement.
-  /** @type {{ libelle: string, centimes: number }[]} */
+  /** @type {{ libelle: string, centimes: number, date?: string }[]} */
   const autres = [];
   if (debit !== null && credit !== null) {
     if (debit + credit !== loyer + retenues + soldePrecedent + reglementPrecedent) {
@@ -301,7 +301,7 @@ export function lireReleveImmeuble(texte, fichier = '') {
 
   // Rattachement : honoraires de gestion « (base x 5%) » et leur TVA → le lot dont le « Total période » vaut la base
   // (TVA : celle qui suit) ; lignes « Autres recettes et dépenses du lot » → ce lot ; le reste de l'immeuble → autres.
-  /** @type {{ libelle: string, centimes: number }[]} */
+  /** @type {{ libelle: string, centimes: number, date?: string }[]} */
   const autres = [];
   let lotHonoraires = null;
   datees.forEach((d, i) => {
@@ -319,7 +319,7 @@ export function lireReleveImmeuble(texte, fichier = '') {
       lots[cible].retenues += d.centimes;
       lots[cible].retenuesDetail.push({ libelle: d.libelle, centimes: d.centimes });
     } else if (cible !== null && cible !== undefined) lots[cible].autres.push({ libelle: d.libelle, centimes: d.centimes });
-    else autres.push({ libelle: d.libelle, centimes: signe * d.centimes });
+    else autres.push({ libelle: d.libelle, centimes: signe * d.centimes, date: d.date });
   });
 
   // Compte : « Solde précédent X » (sens non écrit), « Versements effectués » (virements au propriétaire), « Total du compte D C ».
