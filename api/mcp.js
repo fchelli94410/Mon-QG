@@ -12,6 +12,7 @@ import { OUTILS as NOTES } from './_outils_notes.js';
 import { OUTILS as DOSSIERS } from './_outils_dossiers.js';
 import { renommerOutils, nomOutil } from './_outils_noms.js';
 import { PRENOM } from './_config.js';
+import { AVANT_COUPURE_MS } from './_lib.js';
 export { CAT_TACHE, marquerTraite, parisDate } from './_outils_aides.js';
 
 // ---------- Les outils ----------
@@ -76,13 +77,19 @@ export function sortirImages(raw) {
   if (raw && typeof raw === 'object') { prendre(raw); (Array.isArray(raw.lus) ? raw.lus : []).forEach(prendre); }
   return out.slice(0, 4);
 }
-async function appeler(id, tool, params) {
+// C149 (15/12) : Vercel coupe à 60 s sans rien dire (vu à 10 h 53, mémoire lente) : à 55 s, réponse lisible et nom de l'outil au journal.
+// L'outil n'est pas annulé : une écriture a pu se faire, Claude vérifie avant de recommencer.
+export const TROP_LONG = 'Erreur : Mon QG a mis trop de temps à répondre. Si cet outil écrit quelque chose, vérifie d’abord si c’est fait avant de recommencer ; sinon réessaie une fois avec une demande plus précise.';
+export async function appeler(id, tool, params, ms = AVANT_COUPURE_MS) {
   {
-    const { RESEAU, LENTS } = COMPTEUR.getStore();
+    const { RESEAU, LENTS } = COMPTEUR.getStore() || { RESEAU: new Map(), LENTS: [] };
     const t0 = Date.now();
     const chrono = (etat) => console.log('outil', tool.name, Date.now() - t0, 'ms', etat, '|', [...RESEAU].map(([h, [n, ms]]) => nomCourt(h) + ' ' + n + '× ' + ms + ' ms').join(', '), LENTS.length ? '| lents : ' + LENTS.join(' ; ') : '');
+    let minuteur;
+    const trop = new Promise((r) => { minuteur = setTimeout(() => r(TROP_LONG), ms); });
     try {
-      const raw = await tool.run(params.arguments || {});
+      const raw = await Promise.race([tool.run(params.arguments || {}), trop]);
+      if (raw === TROP_LONG) { chrono('trop long'); return ok(id, { isError: true, content: [{ type: 'text', text: TROP_LONG }] }); }
       chrono('ok');
       // 03/12 : un scan mal lu par l'OCR rend aussi ses pages en images (_images) : Claude les lit lui-même (forfait, gratuit).
       const images = sortirImages(raw);
@@ -91,7 +98,7 @@ async function appeler(id, tool, params) {
     } catch (e) {
       chrono('erreur');
       return ok(id, { isError: true, content: [{ type: 'text', text: e.status ? notionErrorMessage(e) : 'Erreur : ' + e.message }] });
-    }
+    } finally { clearTimeout(minuteur); }
   }
 }
 
