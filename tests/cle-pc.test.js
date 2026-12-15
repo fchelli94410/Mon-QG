@@ -262,3 +262,14 @@ test('V8 PC : site où le robot se connecte seul, pas connecté = envoi vide, «
   assert.deepEqual(await envoyerPassage({ cle: PAIRE.prive, connexion: FICHE.connexion, vu, maintenant: T + 1, fetch: pont(s) }), { etat: 'noté' });
   assert.equal(statutSite(s.site(), AUJ), 'contrôle impossible');
 });
+
+// D202 (15/12/2026) : le passage de nuit (session gardée) effaçait en « contrôle impossible » les 3 sites vérifiés en fenêtre neuve
+test('D202 : site du robot déjà connecté (session gardée) = rien envoyé, la vérification d’un passage --frais reste', () => {
+  const vuGarde = vuDuPassage({ resultat: 'deja', mode: 'session gardée dans le profil du robot' });
+  assert.deepEqual(vuGarde, { identifiant: '', mode: '' });
+  assert.equal(doitEnvoyer({ sessionGardee: true, vu: vuGarde }), false);
+  assert.equal(doitEnvoyer({ sessionGardee: true, vu: { identifiant: 'x@y.fr', mode: '' } }), false, 'identifiant seul ne prouve pas le mode');
+  assert.equal(doitEnvoyer({ sessionGardee: false, vu: vuGarde }), true, 'pas connecté : envoi vide (contrôle impossible)');
+  const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const gardee = r\.resultat === 'deja' && s\.connexionSeule !== false, e = doitEnvoyer\(\{ aFaireParFranck: s\.connexionSeule === false, sessionGardee: gardee, vu \}\)/);
+});

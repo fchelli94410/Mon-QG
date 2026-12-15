@@ -634,8 +634,8 @@ async function passerLesSites() {
         if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { coffre = ''; } }
         const vu = vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil });
         coffre = '';
-        const e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };
-        b.qg = e.etat === 'gardé' ? 'rien envoyé : site à faire par Franck, rien vu pendant sa séance (état gardé dans Mon QG)'
+        const gardee = r.resultat === 'deja' && s.connexionSeule !== false, e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, sessionGardee: gardee, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };
+        b.qg = e.etat === 'gardé' ? (gardee ? 'rien envoyé : session gardée, rien de prouvé (D202, état gardé dans Mon QG)' : 'rien envoyé : site à faire par Franck, rien vu pendant sa séance (état gardé dans Mon QG)')
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
