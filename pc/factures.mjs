@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
+import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs'; // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
@@ -391,7 +391,56 @@ const RESULTATS = { seul: 'connecté seul', deja: 'déjà connecté (session gar
 const ETAT_DE = { seul: ETATS.seul, code: ETATS.code, captcha: ETATS.code, refuse: ETATS.code, absent: ETATS.absent, franck: 'reconnexion', page: ETATS.page };
 
 // --- F. Téléchargement prudent des PDF de la page des documents
+// D196 (15/12) : rapport choisi dans une liste de boutons puis exporté (Airbnb : Rapports › mois › « Exporter le rapport au
+// format PDF » › « Télécharger »). Chaque bouton passe boutonPermis (jamais payer, envoyer, supprimer…). Clé = site + mois :
+// un mois déjà pris n'est jamais repris ; mois à 0,00 € sauté. Téléchargement annulé par Chrome (Airbnb : lien S3 signé) :
+// le fichier est relu à son adresse avec les cookies du profil (même repli que les liens PDF).
+async function telechargerParcours(page, s, b, fin) {
+  const pc = s.parcours;
+  const bouton = (motif) => page.getByRole('button', { name: new RegExp(motif, 'i') }).filter({ visible: true }).first();
+  const cliquer = async (motif) => {
+    const el = bouton(motif);
+    const t = await el.innerText({ timeout: 10000 }).catch(() => '');
+    if (!boutonPermis(t, false)) throw new Error(`bouton « ${t.slice(0, 40)} » non permis`);
+    await el.click({ timeout: 10000 });
+    await page.waitForTimeout(3000);
+  };
+  if (pc.ouvrir) await cliquer(pc.ouvrir);
+  const lignes = (await page.getByRole('button').filter({ visible: true }).allInnerTexts().catch(() => []))
+    .map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => new RegExp(pc.lignes, 'i').test(t));
+  log(`[${s.id}] ${lignes.length} rapport(s) dans la liste`);
+  for (const ligne of lignes) {
+    if (b.pris >= MAX_PAR_SITE || Date.now() > fin) break;
+    const mb = moisDuBouton(ligne);
+    if (mb && mb.nul) continue;
+    if (mb && pris[`${s.id}|rapport|${mb.cle}`]) { b.deja++; continue; }
+    try {
+      await cliquer(`^${ligne.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+      const titre = (await page.locator('h1').allInnerTexts().catch(() => [])).map(moisDuBouton).filter(Boolean).pop() || mb; // titre de la fenêtre du rapport
+      if (!titre) { log(`[${s.id}] rapport « ${ligne.slice(0, 30)} » : mois illisible, rien pris`); continue; }
+      const cle = `${s.id}|rapport|${titre.cle}`;
+      if (pris[cle]) { b.deja++; continue; }
+      for (const e of pc.etapes.slice(0, -1)) await cliquer(e);
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), cliquer(pc.etapes[pc.etapes.length - 1])]);
+      const nom = propre(`${s.id} - rapport ${titre.cle} - ${d.suggestedFilename()}`).replace(/(\.pdf)?$/i, '.pdf');
+      const f = path.join(SORTIE, nom);
+      try { await d.saveAs(f); } catch {
+        const r = await ctx.request.get(d.url()).catch(() => null);
+        if (!r || !r.ok() || !/pdf/i.test(r.headers()['content-type'] || '')) throw new Error('téléchargement annulé et adresse illisible');
+        fs.writeFileSync(f, await r.body());
+      }
+      pris[cle] = JOUR; b.pris++; log(`[${s.id}] pris : ${nom}`);
+    } catch (e) { log(`[${s.id}] rapport « ${ligne.slice(0, 30)} » : ${sansRequete(e.message.split('\n')[0])}`); }
+    finally {
+      if (pc.fermer) await page.keyboard.press('Escape').catch(() => {});
+      await page.goto(s.documents, { waitUntil: 'domcontentloaded', timeout: 45000 }).then(() => attendre(page)).catch(() => {});
+      if (pc.ouvrir) await cliquer(pc.ouvrir).catch(() => {});
+    }
+  }
+}
+
 async function telecharger(page, s, b, fin) {
+  if (s.parcours) return telechargerParcours(page, s, b, fin);
   // 14/12 : page des documents atteinte seulement par un lien du menu (Booking : l'adresse porte un jeton de session) :
   // le robot suit le premier lien dont le texte correspond à « lienDocuments », sur le domaine du site, jamais un mot interdit
   if (s.lienDocuments) {
