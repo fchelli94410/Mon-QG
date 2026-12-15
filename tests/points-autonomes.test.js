@@ -107,3 +107,11 @@ test('trésorerie : une extourne (charge à payer de l’an passé annulée) n�
   assert.equal(r.biens[0].depenses, 20640);
   assert.deepEqual(r.biens[0].familles, [{ nom: 'Honoraires', montant: 20640 }]);
 });
+
+test('BLOQUANT trésorerie = argent passé sur un compte : aucune écriture purement comptable n’y entre', async () => {
+  const { SANS_ARGENT } = await import('../api/_compta_cashflow.js');
+  for (const t of ['Extourne FNP honoraires bilan', 'Charges à payer 2030', 'Facture non parvenue', 'Charges constatées d’avance', 'OD de régularisation', 'Dotation aux amortissements', 'PCA loyers'])
+    assert.match(t, SANS_ARGENT, t);
+  for (const t of ['Honoraires de gestion', 'Appel de fonds travaux', 'Avoir Amazon', 'Remboursement régularisation appel de fonds', 'Taxe foncière', 'Odeurs : désodorisant', 'Code porte'])
+    assert.doesNotMatch(t, SANS_ARGENT, t);
+});

@@ -33,6 +33,7 @@ const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Mat
 // porte ses boutons (actions) ou sa règle automatique (auto). Un bouton « réglé » écrit le point dans le registre « Points réglés.json »
 // de l'année (api/_reglees_ecrire.js, route /api/point-regle) avec une empreinte par mois : le mois répondu n'est plus incomplet.
 export const empreintePoint = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {string|number} */ periode) => empreinte({ bien, document: 'tresorerie', periode, code });
+export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b/i;
 export const TOUS = 'tous les appartements';
 export const LIEN_REGISTRE = (/** @type {number} */ an) => `/api/home?op=ouvrir-registre&an=${an}`;
 /** Bouton qui note le point réglé (mois listés) ; decision = phrase gardée dans le registre des points réglés. */
@@ -187,7 +188,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       // D215 (Franck 15/12 : « la trésorerie ne prend pas en compte les dépenses par famille ? ») : une extourne (annulation au 1er
       // janvier d'une charge à payer ou facture non parvenue de l'an passé) est une écriture comptable sans mouvement d'argent :
       // comptée au résultat comptable, jamais dans la trésorerie (la facture réellement payée y est déjà, à sa date).
-      if (/\bextourne/i.test(`${texte} ${c.fournisseur || ''}`)) continue;
+      // Même règle pour toute écriture purement comptable (charge à payer, facture non parvenue, charge ou produit constaté d'avance,
+      // opération diverse, dotation) : la trésorerie ne compte que l'argent passé sur un compte.
+      if (SANS_ARGENT.test(`${texte} ${c.fournisseur || ''}`)) continue;
       if (c.ligne === 294 && sansInterets) {
         // intérêts : déjà dans la mensualité lue sur le relevé. Ligne qui mêle intérêts et assurance alors que l'assurance n'est pas
         // dans la mensualité : rien n'est retiré (pas sûr), l'appartement est « à vérifier » (relecture du 09/12, M9)
