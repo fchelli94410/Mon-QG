@@ -102,3 +102,21 @@ test('C152 : modules du départ demandés ensemble (index.html), tous dans sw.js
   const numerotes = new Function(...Object.keys(env), sw + '\nreturn NUMEROTES;')(...Object.values(env));
   assert.ok(numerotes.has('/' + vus[0])); assert.ok(!numerotes.has('/') && !numerotes.has('/index.html'));
 });
+
+test('C155 : accueil : réseau lent = copie de l’appareil après 1 s, la page neuve est gardée pour la fois d’après ; réseau rapide = page neuve', async () => {
+  const vm = await import('node:vm'), fs = await import('node:fs');
+  const source = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const essai = async (delai, avecCopie = true) => {
+    const ecoute = {}, garde = new Map(avecCopie ? [['/', 'copie']] : []), suites = [];
+    const cache = { match: async (q) => garde.get(typeof q === 'string' ? q : new URL(q.url).pathname), put: async (q, v) => { garde.set(new URL(q.url).pathname, v); }, addAll: async () => {} };
+    const neuve = { ok: true, clone: () => 'neuve' };
+    vm.runInNewContext(source, { self: { addEventListener: (n, fn) => { ecoute[n] = fn; } }, location: { origin: 'https://x.test' }, URL, Set, Promise, setTimeout: (fn, ms) => setTimeout(fn, ms / 20), caches: { open: async () => cache, match: cache.match },
+      fetch: () => new Promise((ok) => setTimeout(() => ok(neuve), delai)) });
+    let rendu; ecoute.fetch({ request: { method: 'GET', url: 'https://x.test/', mode: 'navigate' }, respondWith: (p) => { rendu = p; }, waitUntil: (p) => suites.push(p) });
+    const r = await rendu; await Promise.all(suites); await new Promise((ok) => setTimeout(ok, 5));
+    return [r === neuve ? 'neuve' : r, garde.get('/')];
+  };
+  assert.deepEqual(await essai(300), ['copie', 'neuve']);
+  assert.deepEqual(await essai(1), ['neuve', 'neuve']);
+  assert.deepEqual(await essai(300, false), ['neuve', 'neuve'], 'rien de gardé : on attend la page');
+});
