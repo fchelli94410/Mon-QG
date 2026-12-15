@@ -646,7 +646,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
   const parLigne = { 242: 0, 244: 0, 294: 0 };
   const acquisitions = [];
   const dotationsParCategorie = {};
-  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parMois: Array(12).fill(0), aDetailler: [], lignesCharges: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
+  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parMois: Array(12).fill(0), aDetailler: [], lignesCharges: [], lignesAmort: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
   const bien = (nom, ou) => {
     const n = String(nom || '').trim();
     if (!biens.has(n)) { erreurs.push(`${ou} : bien inconnu « ${n} »`); return null; }
@@ -723,7 +723,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     const b = bien(a.Bien, ou); const m = montantObligatoire(a[cle]);
     if (m === null) { erreurs.push(`${ou} : montant illisible ou vide`); return; }
     if (!b) return;
-    b.amort += m;
+    b.amort += m; b.lignesAmort.push({ composant: String(a.Composant || ''), montant: m }); // D217 : ligne lue, montrée telle quelle
     const categorie = categorieImmo(a.Composant);
     dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });

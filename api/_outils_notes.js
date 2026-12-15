@@ -300,6 +300,17 @@ export const OUTILS = [
     }
   },
   {
+    name: 'chiffres_compta',
+    title: 'Chiffres de la compta avec leurs lignes (écran /compta)',
+    description: `Répond à « d'où vient ce chiffre ? » : pour une entité (lmnp, une société, perso), une année et un appartement, la trésorerie (argent réellement passé sur un compte) et le résultat comptable, chaque montant avec ses familles et ses lignes sources (date, libellé, montant signé, source) ; ecriture_sans_argent = écriture purement comptable (extourne, charge à payer, OD, amortissement) : au résultat, jamais à la trésorerie ; controle = somme des lignes = chiffre. EXACTEMENT les chiffres de l'écran /compta (copie gardée, réponse immédiate ; sinon lecture en direct). Lecture seule. À appeler avant de donner un chiffre de compta à ${PRENOM}.`,
+    inputSchema: { type: 'object', properties: { entite: { type: 'string', description: 'lmnp (défaut), id d’une société, ou perso.' }, an: { type: 'number', description: 'Année (défaut : année en cours).' }, bien: { type: 'string', description: 'Appartement (LMNP), un mot du nom suffit ; vide = tous.' }, max_lignes: { type: 'number', description: 'Lignes au plus par liste (défaut 400).' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      try { return await (await import('./_compta_chiffres.js')).lireChiffresCompta(a || {}); } // D217
+      catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
+    }
+  },
+  {
     name: 'decider_lmnp',
     title: `Enregistrer une décision de ${PRENOM} sur l'écran LMNP`,
     description: `Fait à la place de ${PRENOM} le clic de l'écran LMNP, SEULEMENT pour une décision qu'il a prise ou validée dans la discussion (dit_par_utilisateur = ses mots). cle vient de etat_lmnp : banque.enRetard[].cle (débit : decision « perso », « lmnp <bien ou commun> », ` + SOC_DECISIONS + ") ou a_classer[].cle (fichier : « ignore », « doublon », « suivre » ou « <bien>|<doc> ») ou banque.entrees.questions[].cleEmetteur (decision « perso » : toutes les petites entrées de cet émetteur, ou « annule » ; libelle = celui de l'entrée) ou banque.entrees.questions[].cle ou banque.entrees.piecesAttendues[].cle (entrée d'argent, clé banque|…|c : decision = ce que c'est en clair, ex. « caution du locataire, à rendre » ; libelle = le libelle de cette entrée, obligatoire). Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.",

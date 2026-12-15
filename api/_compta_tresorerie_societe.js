@@ -203,5 +203,8 @@ export function resultatSociete({ an, cfg, tenue = null, estimations = [], plan 
     ...((tenue.points || []).some((/** @type {any} */ x) => x && /^Virements internes non soldés/.test(String(x.titre))) ? ['Virements entre comptes vus d’un seul côté'] : []),
     ...(nonRepris.length ? [`Écritures de fin ${an - 1} pas toutes reprises`] : [])];
   const statut = raisons.length ? 'à vérifier' : 'provisoire';
-  return { an, lu: false, provisoire: true, statut, raisons, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier };
+  // D217 : lignes du résultat (écritures 6 et 7 du FEC tenu, mêmes que produits et charges) ; écriture sans argent = reprise (EXT),
+  // opération diverse (OD), à-nouveaux (AN) (journaux sans banque) : comptée ici, jamais en trésorerie
+  const lignes = ((fec && fec.detail) || []).filter((x) => x.journal !== 'EST' && /^[67]/.test(x.compte)).map((x) => ({ date: x.date, libelle: x.lib, compte: String(x.compte), journal: x.journal, montant: x.debit - x.credit, ...(/^(EXT|OD|AN)$/.test(x.journal) ? { sansArgent: true } : {}) }));
+  return { an, lu: false, provisoire: true, statut, raisons, resultat: produits - charges, produits, charges, familles: famillesCharges(mvts, plan), jusquau, extournes, points, aVerifier, lignes };
 }
