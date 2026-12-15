@@ -67,21 +67,28 @@ export function planDuJour({ ouvertes, toutes, jour, max = MAX_PAR_JOUR, ordre =
   // du 08/12 déjà montrée bloquait la place : la question de la boîte du 07/12 ne sortait jamais).
   // La place prise est notée (contexte.reservee_jour) : une seule par jour, même sur plusieurs passages.
   let reservee = null;
-  if (compte < max && !toutes.some((x) => (x.contexte || {}).reservee_jour === jour)) {
-    const v = attente.filter(vieille).sort((a, b) => cree(a).localeCompare(cree(b)))[0];
-    if (v && attente.indexOf(v) >= max - compte) { attente.splice(attente.indexOf(v), 1); attente.unshift(v); reservee = v.id; }
-  }
   /** @type {{ id: any, posee_jour: string | null, reportee_le?: string, reservee_jour?: string }[]} */
   const changements = [];
+  // D210 (15/12, Franck « fais-le », point 2) : la place anti-oubli existe même quand le plafond de 5 est déjà atteint (une
+  // question de plus ce jour-là, au plus) et elle passe juste après les urgentes (rang 1) : avant, la question de la boîte restait
+  // en 9e rang derrière les autres et n'était jamais la question du moment.
+  if (!toutes.some((x) => (x.contexte || {}).reservee_jour === jour)) {
+    const v = attente.filter(vieille).sort((a, b) => cree(a).localeCompare(cree(b)))[0];
+    if (v && compte >= max) { attente.splice(attente.indexOf(v), 1); file.push(v); compte++; reservee = v.id; changements.push({ id: v.id, posee_jour: jour, reservee_jour: jour }); }
+    else if (v && attente.indexOf(v) >= max - compte) { attente.splice(attente.indexOf(v), 1); attente.unshift(v); reservee = v.id; }
+  }
   for (const q of attente) {
     if (compte < max) { file.push(q); compte++; changements.push({ id: q.id, posee_jour: jour, ...(q.id === reservee ? { reservee_jour: jour } : {}) }); continue; }
     if (rangFile(q, jour) !== 1) continue;
-    const place = [...file].sort(cmp).reverse().find((x) => rangFile(x, jour) > 1);
+    const place = [...file].sort(cmp).reverse().find((x) => rangFile(x, jour) > 1 && x.id !== reservee && (x.contexte || {}).reservee_jour !== jour); // D210 : la question gardée du jour ne cède pas sa place
     if (place) { file.splice(file.indexOf(place), 1); changements.push({ id: place.id, posee_jour: null, reportee_le: jour }); }
     else compte++; // aucune place à prendre : la question urgente passe quand même
     file.push(q); changements.push({ id: q.id, posee_jour: jour });
   }
   file.sort(cmp);
+  // D210 : la question gardée du jour passe juste après les urgentes (rang 1)
+  const r = file.findIndex((x) => x.id === reservee || (x.contexte || {}).reservee_jour === jour);
+  if (r > 0) { const [x] = file.splice(r, 1); const i = file.findIndex((y) => rangFile(y, jour) > 1); file.splice(i < 0 ? file.length : i, 0, x); }
   return { file, demain: attente.filter((x) => !file.includes(x)).sort(cmp), changements };
 }
 

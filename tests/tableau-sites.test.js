@@ -119,7 +119,7 @@ test('COL14 : le Word extrait a une ligne par site (comptes clos compris), relu 
 test('V7 : chaque case « toi », « mail » ou « robot » de la config renvoie à un site dont les 5 champs sont remplis, sinon manque', () => {
   const cases = casesDeCollecte(2026);
   assert.ok(cases.length > 80, `cases lues (${cases.length})`);
-  assert.ok(cases.every((c) => c.collecte === 'toi' || c.collecte === 'mail' || c.collecte.startsWith('robot:')));
+  assert.ok(cases.every((c) => c.collecte === 'toi' || c.collecte === 'mail' || c.collecte.startsWith('robot:') || c.collecte.startsWith('pc:')));
   assert.ok(cases.some((c) => c.cle.startsWith('lmnp|')) && cases.some((c) => c.cle.startsWith('fci|')));
   // aucun site : toutes les cases sont des manques visibles (jamais une erreur muette)
   const vide = ceQuOnVaChercher([], cases, {}, 2026);

@@ -369,6 +369,7 @@
 | `pc/tester-sites.bat` | Double-clic : range les mots de passe de la v7 puis lance le passage sur tous les sites (`factures.mjs --passage`) ; relevé dans OneDrive « 00 - Claude/Passages sites » |
 | `pc/apprendre-sites.bat` | Double-clic : Chrome visible site par site, le robot se connecte et cherche seul, dans les liens du site et de « mon compte », les pages factures, paiement et profil ; sans jamais attendre Franck (site non ouvert seul = passé) ; seule l'adresse est notée (`~/IndexDocs/pages-apprises.json`, copie dans OneDrive « 00 - Claude/Passages sites »), puis passage sur tous les sites |
 | `pc/banque-cragr.mjs` | D209 : documents du Crédit Agricole (3 espaces) pris par le robot du PC d'après la liste fixe « listeBanque », lecture seule, titulaire prouvé sur chaque document |
+| `pc/banque-n26.mjs` | D209 : relevés mensuels N26 pris par le robot du PC après la validation de Franck sur son téléphone, lecture seule |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
 | `pc/cle-pc.mjs` | Crée une fois la clé du PC (V8, 07/12) : clé privée Ed25519 dans le coffre de Windows « MonQG:clepc », jamais affichée ; clé publique affichée et copiée pour la variable Vercel `QG_PC_CLE` |
@@ -382,6 +383,7 @@
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
 | `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |
+| `pc/ranger-banques.mjs` | D209 : dossier et nom des PDF de banque pris par le robot du PC, d'après le site d'où ils viennent |
 | `pc/scans-vers-qg.py` | Dépose le texte des scans du portable dans OneDrive pour la mémoire de Mon QG |
 | `outils/lien-outlook-pc.bat` | Branche les liens de mail sur Outlook classique du PC |
 

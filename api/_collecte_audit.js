@@ -37,10 +37,10 @@ export function casesDe(o, fichier) {
 
 /**
  * @param {any[]} cases issues de casesDe
- * @param {{ sites: {id: string, nom: string}[], robotsGithub: string[] }} moyens
+ * @param {{ sites: {id: string, nom: string}[], robotsGithub: string[], an?: number }} moyens an = année en cours (D191)
  * @returns {{ cle: string, nom: string, collecte: string, ou: string, etat: 'ok'|'trou', pourquoi: string, site?: string }[]}
  */
-export function auditCollecte(cases, { sites, robotsGithub }) {
+export function auditCollecte(cases, { sites, robotsGithub, an = new Date().getFullYear() }) {
   const ids = new Set(sites.map((s) => s.id)), gh = new Set(robotsGithub);
   const noms = sites.map((s) => ({ id: s.id, n: nomCourt(s.nom) })).filter((s) => s.n.trim().length >= 3);
   return cases.map((c) => {
@@ -53,6 +53,9 @@ export function auditCollecte(cases, { sites, robotsGithub }) {
     if (c.collecte === 'outil') return { ...base, etat: 'ok', pourquoi: 'produit par Mon QG' };
     if (c.collecte === 'comptable') return { ...base, etat: 'ok', pourquoi: 'demandé à l’expert-comptable (brouillon de demande)' };
     if (c.collecte === 'toi') {
+      const ans = Object.entries(c.parAn || {}).filter(([, v]) => v && v.absent === false).map(([a]) => Number(a));
+      // D191 : case « absent » partout sauf des années déjà passées : plus rien à collecter (papiers de ces années lus à part, vue de l'année)
+      if (c.absent === true && ans.length && ans.every((a) => a < an)) return { ...base, etat: 'ok', pourquoi: `case des années closes seulement (${ans.join(', ')}) : plus rien à collecter` };
       if (c.freq === 'unique') return { ...base, etat: 'ok', pourquoi: 'papier unique (acte, offre, contrat) : à la main, justifié (audit de la collecte, « À la main, justifié »)' };
       const o = net(c.ou);
       const s = noms.find((x) => o.includes(x.n) || o.includes(` ${x.n.replace(/ /g, '')} `)); // mots entiers ; « France Travail » = « francetravail.fr »

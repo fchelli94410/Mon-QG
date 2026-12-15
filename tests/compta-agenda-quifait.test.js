@@ -58,7 +58,7 @@ test('D63 : chaque échéance du calendrier fiscal et chaque tâche de l’agend
   const pc = QF.taches.papiers.parCollecte;
   for (const f of ['lmnp.json', 'gestion.json']) {
     const vus = new Set(); JSON.parse(readFileSync(new URL('../config/' + f, import.meta.url), 'utf8'), (k, v) => { if (k === 'collecte' && typeof v === 'string') vus.add(v); return v; });
-    for (const c of vus) assert.ok(pc[c] || (c.startsWith('robot:') && pc.robot), `${f} : collecte « ${c} » sans règle`);
+    for (const c of vus) assert.ok(pc[c] || (c.startsWith('robot:') && pc.robot) || (c.startsWith('pc:') && pc.pc), `${f} : collecte « ${c} » sans règle`);
   }
 });
 
