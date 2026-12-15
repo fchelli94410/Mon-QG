@@ -271,6 +271,8 @@
 | `public/compta-papiers.js` | Onglet Papiers de /compta (D62) : Chercher, Scanner, Déposer ; 3 chiffres cliquables (papiers manquants dont relevés, doublons à trancher, dépenses sans papier) qui ouvrent leur liste et leur action (décisions par /api/lmnp-decision et /api/gestion-decision, 2e clic « Confirmer ») ; « Plus de détails » replié (ex-onglet Comptes : contrôle des relevés, mois après mois, entrées d'argent, toutes les lignes, cases, à classer, lecture des papiers) |
 | `public/compta-revue.js` | Revue unique de l'onglet Papiers (D205, D39) : lignes sans papier groupées par payeur ou fournisseur, une réponse par groupe. |
 | `tests/compta-revue.test.js` | Tests de la revue unique (D205), données fictives. |
+| `public/compta-registre.js` | Carte « Registre de la location meublée » de l'onglet Papiers (D320, point 45) : recette oubliée, ligne corrigée, par op=registre-ligne. |
+| `tests/compta-registre.test.js` | Tests de la carte du registre (D320), données fictives. |
 | `public/compta-agenda.js` | Onglet Agenda de /compta : le plus urgent avec « Comment faire », la suite, échéances seulement si l'état en donne |
 | `public/compta-bilan.js` | Onglet Résultats de /compta (ancien Bilan, D55) : provisoire, mois après mois (3 visibles, le reste dépliable), toutes les lignes, entrées, détail des calculs (« incomplet » si absent), sortir toutes les pièces |
 | `public/compta-fiches.js` | D91 : fiche de chaque montant de la location meublée (dictionnaire FICHES : ce que c'est, formule, source ; lignes exactement comptées par api/_compta_cashflow.js, somme des lignes = chiffre) ; ouverte en un clic depuis /compta |
