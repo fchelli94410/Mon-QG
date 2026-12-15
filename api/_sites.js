@@ -304,7 +304,7 @@ export function attendusAn(doc, an) {
   if (d.freq === 'an' || d.freq === 'an+1' || d.freq === 'an-1') return 1;
   return 0;
 }
-export const besoinSite = (collecte) => collecte === 'toi' || collecte === 'mail' || /^robot:/.test(String(collecte || ''));
+export const besoinSite = (collecte) => collecte === 'toi' || collecte === 'mail' || /^(?:robot|pc):/.test(String(collecte || '')); // pc:<site> = robot du PC (D188)
 
 /** Toutes les cases « toi », « mail » et « robot:… » de config/gestion.json et config/lmnp.json, avec leur clé unique. */
 export function casesDeCollecte(an, config = CONFIG()) {
