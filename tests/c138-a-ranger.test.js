@@ -78,3 +78,9 @@ test('C138 (relecture 3) : l’attente part de l’instant du mail (le mail d’
   assert.match(lus[0], /id=VIEUX/, 'le plus ancien est lu');
   assert.equal(creees[0].envoye_a_instant, '2026-11-01T08:00:00Z'); assert.deepEqual(creees[0].destinataires, ['a@invente.fr']);
 });
+
+test('C130 : la consigne du connecteur dit à Claude de répondre lui-même aux questions après lecture du mail', () => {
+  const s = fs.readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(s, /Jamais de réponse à sa place/);
+  assert.match(s, /lis toi-même le mail/);
+});
