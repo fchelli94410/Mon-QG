@@ -348,3 +348,12 @@ test('C85 : « Payer CFE avant le 15/12/2025 » / « 15/12/2026 » restent deux 
   assert.match(formesCommunes('Rendre le 5/12'), /5j12/);
   assert.equal(autreMarque('Couper 1/2 citron', 'Couper 1/4 citron'), true, 'deux fractions différentes : deux tâches');
 });
+
+test('C150 : deux tâches réunies, le texte ajouté est gardé même quand l’ancien est long', async () => {
+  const { joindreDetail, DETAIL_REUNI_MAX } = await import('../api/_coeur/texte.js');
+  assert.equal(joindreDetail(null, 'b'), 'b');
+  assert.equal(joindreDetail('a'.repeat(1042), 'dossier 4521'), 'a'.repeat(1042) + ' · dossier 4521');
+  const r = joindreDetail('a'.repeat(5000), 'dossier 4521');
+  assert.ok(r.length <= DETAIL_REUNI_MAX && r.endsWith('… · dossier 4521'));
+  assert.ok(joindreDetail('a', 'b'.repeat(5000)).length <= DETAIL_REUNI_MAX);
+});

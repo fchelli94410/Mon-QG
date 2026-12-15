@@ -236,10 +236,10 @@ test('3e relecture du 07/12 : tâche de garde en échec ou cœur inactif = erreu
   const { tacheGarde, erreursSuites, gardee, avantEcriture, MARGE_ECRITURE_MS } = await import('../api/_garde.js');
   const t = { titre: '2025 : 3 papiers à demander', detail: 'x', source_id: 'papiers:2025:2026-12-07' };
   assert.match((await tacheGarde(t, '2026-12-07', { actif: () => false })).erreur, /cœur de Mon QG éteint : tâche « 2025 : 3 papiers à demander » non créée/);
-  const casse = { creerTache: async () => { throw new Error('base 503'); }, base: { modifier: async () => {} } };
+  const casse = { creerTache: async () => { throw new Error('base 503'); }, base: { lire: async () => [], modifier: async () => {} } };
   assert.match((await tacheGarde(t, '2026-12-07', { actif: () => true, coeur: casse })).erreur, /non créée : base 503/);
   const notes = [];
-  const bon = { creerTache: async () => ({ action: 'cree', tache: { id: 1 } }), base: { modifier: async (tb, id, p) => { notes.push(p); } } };
+  const bon = { creerTache: async () => ({ action: 'cree', tache: { id: 1 } }), base: { lire: async () => [], modifier: async (tb, id, p) => { notes.push(p); } } };
   assert.deepEqual(await tacheGarde(t, '2026-12-07', { actif: () => true, coeur: bon, copier: async () => ({ id: 'n1' }) }), { action: 'cree' });
   assert.deepEqual(notes, [{ notion_id: 'n1' }]);
   assert.deepEqual(erreursSuites({ taches: { erreurs: ['cœur de Mon QG éteint : tâche « x » non créée'] } }), ['taches : cœur de Mon QG éteint : tâche « x » non créée']);

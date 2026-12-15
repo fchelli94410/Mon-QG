@@ -351,6 +351,8 @@ export function lecturesIncompletes(etats) {
   }
   return l;
 }
+/** C148 : fiches des papiers et notes lues partout (sinon une liste vide ne prouve rien). @param {any[]} etats */
+export const listesSures = (etats) => (etats || []).length > 0 && etats.every((d) => d && !d.erreur && d.fiable !== false && !(d.fichesPieces && d.fichesPieces.erreur) && !(d.sourcesNonLues || []).length && !(d.verifNotes && d.verifNotes.erreur));
 // 05/12 (COL4, faille : 11 fichiers perso non classés depuis mai, jamais signalés ; cases « à vérifier » FCI laissées
 //   à deviner) : chaque nuit, les fichiers « à classer » et les cases « à vérifier » des 4 deviennent UNE tâche
 //   « à trancher » pour Claude (preuve sur le relevé ou le fichier, puis decider_gestion). Une ligne par document.
@@ -392,6 +394,9 @@ export async function tacheGarde(t, quand, o = {}) {
   if (!actif()) return { erreur: `cœur de Mon QG éteint : tâche « ${String(t.titre).slice(0, 60)} » non créée` };
   try {
     const k = o.coeur || (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    // C148 : liste refaite chaque nuit (papiers, points à trancher) = la tâche déjà ouverte est mise à jour, jamais une de plus
+    const suivie = await (await import('./_coeur/series.js')).suivreSerie(k, t, o.copier);
+    if (suivie) return { action: suivie.action };
     const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
     if (r && r.action === 'cree' && r.tache) {
       const copier = o.copier || (async (x) => (await import('./_coeur/miroir.js')).copierTache(x, 'creee'));
@@ -400,6 +405,15 @@ export async function tacheGarde(t, quand, o = {}) {
     }
     return { action: (r && r.action) || 'rien' };
   } catch (e) { console.warn('tâche garde', e.message); return { erreur: `tâche « ${String(t.titre).slice(0, 60)} » non créée : ${String((e && e.message) || e).slice(0, 120)}` }; }
+}
+/** C148 : liste vide cette nuit = sa tâche encore ouverte est faite. @param {string} serie @param {{ actif?: () => boolean, coeur?: any, copier?: any }} [o] @returns {Promise<{ action?: string, erreur?: string }>} */
+export async function finirTacheGarde(serie, o = {}) {
+  const actif = o.actif || (await import('./_coeur/robots.js')).coeurActif;
+  if (!actif()) return { action: 'rien' };
+  try {
+    const k = o.coeur || (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    return { action: (await (await import('./_coeur/series.js')).finirSerie(k, serie, o.copier)) ? 'faite' : 'rien' };
+  } catch (e) { return { erreur: `tâche « ${serie} » non refermée : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 120)}` }; }
 }
 /** Écritures gardées : l'heure de fin est contrôlée juste avant chaque appel. @template {Function} F @param {(e: string) => void} avant @param {string} etape @param {F | null | undefined} fn @returns {F | null} */
 export const gardee = (avant, etape, fn) => (fn ? /** @type {any} */ (async (...a) => { avant(etape); return fn(...a); }) : null);
@@ -455,8 +469,9 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   const taches = { erreurs: /** @type {string[]} */ ([]) }, noter = (r) => { if (r && r.erreur) taches.erreurs.push(r.erreur); };
-  if (liste.length) { avant('tâche des papiers'); noter(await tacheGarde(textePapiers(liste, quand, an), quand)); }
-  if (trancher.length) { avant('tâche à trancher'); noter(await tacheGarde(texteATrancher(trancher, quand, an), quand)); }
+  const toutLu = listesSures(etats); // C148 : une liste vide ne ferme sa tâche que si tout a été lu
+  if (liste.length) { avant('tâche des papiers'); noter(await tacheGarde(textePapiers(liste, quand, an), quand)); } else if (toutLu) { avant('tâche des papiers finie'); noter(await finirTacheGarde(`papiers:${an}:`)); }
+  if (trancher.length) { avant('tâche à trancher'); noter(await tacheGarde(texteATrancher(trancher, quand, an), quand)); } else if (toutLu) { avant('tâche à trancher finie'); noter(await finirTacheGarde(`trancher:${an}:`)); }
   // 06/12 (S1, S7) : tâches manuelles (Test Compta Demat du FEC de l'exercice clos l'an dernier, créée seulement après la
   // clôture et à partir du premier FEC produit par Mon QG ; SIE pour Chelsy) : une seule fois chacune (source_id unique),
   // jamais cochées par l'outil

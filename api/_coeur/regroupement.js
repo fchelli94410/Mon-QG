@@ -9,6 +9,7 @@
 //  - moins de 0,5 : deux tâches ; avec un nom propre commun (règle du 03/12 gardée), le juge passe d'abord, comme ci-dessus.
 // Jamais de question sans avis du juge (relecture G2) : appels épuisés, juge en panne ou sans réponse → rien, on retente au
 // passage suivant. Une paire déjà jugée ou déjà demandée (clé « juge: » ou clé de la question) ne revient jamais.
+import { serieDe } from './series.js';
 import { avisDonne } from './juge.js';
 import { similariteComparee, nomPropreCommun, marquesEgales, autreMarque, SEUIL_MEME, SEUIL_DOUTE } from './texte.js';
 
@@ -42,7 +43,8 @@ export const texteRegroupement = (a, b) => `Ces deux tâches sont la même chose
  */
 export async function regrouperTaches(k, { max = 20, questionsMax = QUESTIONS_SOIR } = {}) {
   const bilan = { reunies: /** @type {string[]} */ ([]), questions: 0, jugees: 0, reportees: 0 };
-  const ouvertes = await k.base.lire('qg_taches', { statut: 'ouverte' });
+  // C148 : les listes refaites chaque nuit ont leur propre règle (series.js) : jamais réunies avec une autre tâche
+  const ouvertes = (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((/** @type {any} */ t) => !(t.source === 'garde' && serieDe(t.source_id)));
   const vus = await k.base.etats('juge:').catch(() => ({}));
   const noter = (/** @type {string} */ a, /** @type {string} */ b, /** @type {string} */ verdict) => k.base.etatEcrire('juge:' + cleDe(a, b), { verdict, le: k.aujourdhui() }).catch(() => {});
   const retirees = new Set();

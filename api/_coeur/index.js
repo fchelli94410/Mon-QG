@@ -4,7 +4,7 @@
 // Chaque changement est inscrit dans l'historique (qui, quand, avant, après) : tout s'explique et s'annule.
 
 import { baseSupabase } from './base.js';
-import { empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
+import { joindreDetail, empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier, avisDonne } from './juge.js';
@@ -252,7 +252,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const t = await base.un('qg_taches', 'id', id);
     if (!t) throw new Error('tâche introuvable');
     const patch = {};
-    if (d.detail && !String(t.detail || '').includes(d.detail)) patch.detail = [t.detail, d.detail].filter(Boolean).join(' · ').slice(0, 600);
+    if (d.detail && !String(t.detail || '').includes(d.detail)) patch.detail = joindreDetail(t.detail, d.detail);
     // la date la plus proche l'emporte (on ne repousse jamais en silence une chose déjà prévue)
     if (d.date && (!t.date || d.date < t.date)) { patch.date = d.date; patch.un_jour_depuis = null; }
     if (d.mail_lien && !t.mail_lien) patch.mail_lien = d.mail_lien;

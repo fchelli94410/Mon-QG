@@ -55,10 +55,16 @@ export async function effacerNotif(at, id) {
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const liste = () => (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
 const txtProp = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || (t.text && t.text.content) || '').join('').trim();
-export function titreTacheMail(action, de, sujet) {
-  const qui = String(de || '').replace(/<.*$/, '').replace(/["']/g, '').trim().split(/\s+/).slice(0, 2).join(' ');
+const TITRE_MAX = 120;
+export function titreTacheMail(action, de, sujet, max = TITRE_MAX) {
+  const qui = String(de || '').replace(/<.*$/, '').replace(/["']/g, '').trim().split(/\s+/).slice(0, 2).join(' ').slice(0, 40);
   const quoi = String(action || '').trim() || ('Traiter le mail « ' + String(sujet || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').trim() + ' »');
-  return (quoi.replace(/[.\s]+$/, '') + (qui && !quoi.toLowerCase().includes(qui.toLowerCase().split(' ')[0]) ? ' (' + qui + ')' : '')).slice(0, 68);
+  // C150 (15/12, ECR9 : un titre ne se coupe jamais en plein mot) : limite du cœur (120, avant : 68) ; objet trop long = coupé entre deux mots, « … »
+  const suite = qui && !quoi.toLowerCase().includes(qui.toLowerCase().split(' ')[0]) ? ' (' + qui + ')' : '';
+  const net = quoi.replace(/[.\s]+$/, ''), place = max - suite.length, ferme = / »$/.test(net) ? ' »' : '';
+  if (net.length <= place) return net + suite;
+  const brut = net.slice(0, place - 1 - ferme.length), mot = brut.replace(/\s+\S*$/, '');
+  return (mot.length > 40 ? mot : brut).replace(/[\s,;:(«-]+$/, '') + '…' + ferme + suite;
 }
 // 26/11 (Franck : « 5 ou 6 retours Amazon, c'est très lourd ») : les mails d'une même adresse AUTOMATIQUE
 // (retour@amazon.fr, no-reply…) ne font qu'UNE tâche : le 2e mail s'ajoute à la tâche ouverte (titre « Déposer les 3 retours
@@ -129,7 +135,8 @@ export async function tacheDuMail(m, action, limite = null) {
   // aurait perdu la sienne. Nouvelle tâche, titre complété par le jour du mail (jamais de mail sans tâche).
   if (r.tache && r.raison !== 'groupe' && r.raison !== 'meme_source' && r.tache.source_id !== 'outlook:' + m.id) {
     const jour = String(m.receivedDateTime || new Date().toISOString()).slice(0, 10);
-    const r2 = await QG.k().creerTache({ titre: (titre + ' (mail du ' + jour.slice(8, 10) + '/' + jour.slice(5, 7) + ')').slice(0, 120), detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400),
+    const duJour = ' (mail du ' + jour.slice(8, 10) + '/' + jour.slice(5, 7) + ')'; // C150 : sa place est réservée, jamais coupée
+    const r2 = await QG.k().creerTache({ titre: titreTacheMail(action, de.name || de.address, m.subject, TITRE_MAX - duJour.length) + duJour, detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400),
       date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true });
     if (r2.tache && r2.tache.source_id === 'outlook:' + m.id) return { id: r2.tache.id, titre_distinct: true, ...(echeance ? { echeance } : {}) };
     throw new Error('tâche du mail non créée (titre déjà pris)');
