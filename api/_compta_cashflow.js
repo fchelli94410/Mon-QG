@@ -144,10 +144,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const relLus = close && pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null;
   const releveLu = (/** @type {string} */ compte, /** @type {number} */ m) => { const x = relLus && relLus.get(String(compte)); return !!(x && x.has(`${an}-${p2(m)}`)); };
   if (!lignesBanque) alertes.push({ texte: `Relevés ${an} à pointer : prêts inconnus`, detail: `fichier « Pointage bancaire.json » ${an} non lu : mensualités de prêt inconnues`, auto: 'le robot du pointage lit les relevés déposés (le 10 du mois)', actions: [{ libelle: 'Déposer les relevés', action: 'deposer' }] });
-  // D221 : chaque charge du registre reliée à l'argent qui l'a payée (api/_compta_paiements.js) ; année ouverte et relevés pointés lus
+  // D222 : chaque charge du registre reliée à l'argent qui l'a payée (api/_compta_paiements.js) ; année ouverte et relevés pointés lus
   const retenu = ((config || []).find((c) => c && c._retenu instanceof RegExp) || {})._retenu || null;
   const paye = (/** @type {string} */ code, /** @type {string} */ k, /** @type {string} */ bien) => reglees.has(empreintePoint(bien, `${code} ${k}`, String(an)));
-  // Relecture D221 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
+  // Relecture D222 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
   const paiements = !close && lignesBanque ? relierPaiements({ an, retenu, estPaye: (k, b) => paye('paye_autrement', k, b), estNonPaye: (k, b) => paye('pas_paye', k, b),
@@ -191,7 +191,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const reAssur = cfg && cfg._assurancePret instanceof RegExp ? cfg._assurancePret : null;
     const melanges = [];
     const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent?: true, sansDebit?: boolean, nonPaye?: boolean, cle?: string}[]} */ ([]); // D218
-    const sansDebit = /** @type {any[]} */ ([]); let aLire = 0; // D221
+    const sansDebit = /** @type {any[]} */ ([]); let aLire = 0; // D222
     for (const [ic, c] of (b.lignesCharges || []).entries()) {
       if (!c || c.traitement !== 'Charge') continue; // À amortir : par les achats ci-dessous ; Perso, Exclu, Manquant, À venir : pas payé par la location
       const m = moisDe(c.date, an);
@@ -211,7 +211,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (!/assurance/i.test(texte) || sansAssurance) continue;
         melanges.push(`${c.date || an} ${String(c.objet || c.categorie || '').trim()}`.trim());
       } else if (sansAssurance && reAssur && reAssur.test(texte)) continue; // assurance déjà dans la mensualité
-      // D221 : la trésorerie ne compte que l'argent parti : sans débit lu, retenue ni bouton, la ligne reste au résultat seulement
+      // D222 : la trésorerie ne compte que l'argent parti : sans débit lu, retenue ni bouton, la ligne reste au résultat seulement
       const pay = paiements && paiements.get(`${b.nom}|${ic}`);
       if (pay && (pay.comment === 'aucun' || pay.comment === 'nonpaye')) {
         if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, sansDebit: true, ...(pay.comment === 'nonpaye' ? { nonPaye: true } : {}), cle: pay.cle };
@@ -363,6 +363,6 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
 
 /** Réglages des prêts pour cashflowLMNP : biens de config/lmnp.json, avec le motif « assurance du prêt » de config/lmnp.json › cashflow. */
 export function configPrets(lmnp) {
-  const cf = (lmnp && lmnp.cashflow) || {}, re = cf.assurancePret instanceof RegExp ? cf.assurancePret : null, ret = cf.retenuSurVersement instanceof RegExp ? cf.retenuSurVersement : null; // D221
+  const cf = (lmnp && lmnp.cashflow) || {}, re = cf.assurancePret instanceof RegExp ? cf.assurancePret : null, ret = cf.retenuSurVersement instanceof RegExp ? cf.retenuSurVersement : null; // D222
   return ((lmnp && lmnp.biens) || []).filter((b) => b && b.type === 'bien').map((b) => ({ ...b, _assurancePret: re, _retenu: ret }));
 }

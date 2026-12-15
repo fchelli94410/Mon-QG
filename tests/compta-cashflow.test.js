@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cashflowLMNP as cashflowBrut, dernierMoisClos, configPrets } from '../api/_compta_cashflow.js';
-// D221 : la trésorerie ne compte qu'une charge payée (débit lu). Ces tests portent sur autre chose : chaque charge y a son débit
+// D222 : la trésorerie ne compte qu'une charge payée (débit lu). Ces tests portent sur autre chose : chaque charge y a son débit
 // (« PAIEMENT », même montant, même date) ; le lien charge → débit est testé dans tests/tresorerie-releves.test.js.
 const payees = (/** @type {any} */ o) => (o.pointage && Array.isArray(o.pointage.lignes) ? { ...o.pointage, lignes: [...o.pointage.lignes, ...(o.biens || []).flatMap((b) => (b.lignesCharges || []).filter((c) => c && c.traitement === 'Charge').map((c) => {
   const d = String(c.date || o.an), j = /^\d{4}-\d\d-\d\d$/.test(d) ? d : /^\d{4}-\d\d$/.test(d) ? `${d}-15` : `${o.an}-06-15`;
