@@ -100,3 +100,9 @@ test('D246 : relevé LCL « ANCIEN SOLDE » … « SOLDE EN EUROS » lu ; « sol
   const h = ' DATE      LIBELLE                      VALEUR        DEBIT          CREDIT';
   assert.deepEqual(soldesReleve([h, ' 05.02                ANCIEN SOLDE                                     22,02', ' 07.02  PRET   07.02.31          88,33', '                     TOTAUX            88,33          258,90', ' 05.03                SOLDE EN EUROS                                  192,59'].join('\n')), { ouverture: 2202, cloture: 19259 });
 });
+
+test('D246 relecture (vu en prod) : deux comptes de la même banque = deux suites, numéro lu dans le nom', () => {
+  const R = (nom, mois, ouverture, cloture) => ({ compte: 'Banque A', nom, mois, soldes: { ouverture, cloture, mouvements: cloture - ouverture, ecart: 0 } });
+  const s = soldesDuBien([R('Releve 11111111 jan.pdf', '2031-01', 0, 100), R('Releve 22222222Z jan.pdf', '2031-01', 500, 600), R('Releve 11111111 fev.pdf', '2031-02', 100, 50), R('Releve 22222222Z fev.pdf', '2031-02', 600, 700)], 'Appart un', ['Appart un'], 2031, bc);
+  assert.equal(s.ecarts.length, 0);
+});

@@ -156,12 +156,17 @@ export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAG
   const trous = /** @type {{ compte: string, nom: string, ecart: number, trou?: boolean }[]} */ ([]);
   for (const c of new Set(R.map((x) => x.compte))) {
     // relecture D246 : relevés aux soldes non lus gardés dans la suite (jamais comparés par-dessus) ; relevés qui se chevauchent pas comparés
-    const L = R.filter((x) => x.compte === c).sort((a, b) => fin(a).localeCompare(fin(b)));
+    // relecture D246 (vu en prod) : plusieurs comptes de la même banque (LCL 00518021110 et 00518207399Z) : une suite par numéro lu dans le nom
+    const num = (/** @type {any} */ x) => { const m = /(\d{8,}[A-Z]?)/.exec(String(x.nom || '')); return m ? m[1] : ''; };
+    for (const n of new Set(R.filter((x) => x.compte === c).map(num))) {
+    const L = R.filter((x) => x.compte === c && num(x) === n).sort((a, b) => fin(a).localeCompare(fin(b)));
     for (let k = 1; k < L.length; k++) {
       const p = L[k - 1], q = L[k], a = p.soldes, b = q.soldes;
       if (!a || !b || fin(p) === fin(q) || (q.du && p.au && q.du <= p.au)) continue;
       if ((a.postes || 1) !== (b.postes || 1)) continue; // poste annexe présent sur un seul des deux : pas comparable
       if (a.cloture !== b.ouverture) trous.push({ compte: c, nom: `entre « ${p.nom} » et « ${q.nom} »`, ecart: b.ouverture - a.cloture, trou: true });
+    }
+
     }
   }
   return { controles: R.filter((x) => x.soldes && x.soldes.ecart === 0).length, ecarts: [...ecarts, ...trous], nonLus: R.filter((x) => !x.soldes).map((x) => x.nom), comptes: [...new Set(R.map((x) => x.compte))] };
