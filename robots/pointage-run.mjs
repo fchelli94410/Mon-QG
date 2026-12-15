@@ -30,7 +30,7 @@ fs.mkdirSync('rel', { recursive: true });
 let ops = [];
 // V3 (relecture du 06/12) : chaque relevé lu ou non est dit au serveur (couverture compte par compte ; un relevé non téléchargé ou
 // illisible n'est plus sauté en silence : « contrôle impossible » à l'écran, avec son nom)
-const relevesLus = [], relevesNonLus = [];
+const relevesLus = [], relevesNonLus = [], autresDocuments = []; // D312 : documents de banque qui ne sont pas des relevés
 // 2e relecture (F2) : sous-comptes bunq = comptes attendus (config/lmnp.json › comptesPointes), « bunq principal » compris
 const SOUS_BUNQ = comptesAttendus(LMNP.comptesPointes, POINTAGE.biensCompte).map((c) => c.compte).filter((c) => c.startsWith('bunq '));
 for (const rel of releves) {
@@ -45,7 +45,8 @@ for (const rel of releves) {
   const lues = rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
   // V3 (5e relecture) : décision pure (robots/releves_lecture.mjs) : sous-compte bunq par l'en-tête ou l'IBAN, période écrite en haut
   // du texte, 0 opération lu seulement si soldes égaux ou « aucune opération » ; sinon « non lu », mois manquant
-  const j = jugerReleve({ rel, texte, lues, sousComptes: SOUS_BUNQ, ibans: POINTAGE.bunqIbans || {} });
+  const j = jugerReleve({ rel, texte, lues, sousComptes: SOUS_BUNQ, ibans: POINTAGE.bunqIbans || {}, nonReleve: POINTAGE.documentsNonReleves || null });
+  if (j.autre) { console.log(`AUTRE DOCUMENT | ${j.autre.compte} | ${rel.nom} | ${j.autre.raison}`); autresDocuments.push(j.autre); continue; }
   console.log(`${j.lu ? j.lu.compte : j.nonLu.compte} | ${rel.nom} | ${lues.length} opérations${j.nonLu ? ' | NON LU' : ''}`);
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
   ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
@@ -91,7 +92,7 @@ if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
 const entrees = ops.filter((o) => o.sens === 'credit' && !POINTAGE.entrees.societes.test(o.compte)).map(({ compte: c, date, libelle, montant, sens }) => ({ compte: c, date, libelle, montant, sens }));
 const versements = justifs.filter((j) => POINTAGE.entrees.plateformes.some(([, re]) => re.test(j)));
 console.log(`${entrees.length} entrées d'argent, ${versements.length} papiers de plateformes`);
-const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus, ...(Array.isArray(papiersPret) ? { papiersPret } : {}) }) }); // D78 : papiers de prêt lus par le serveur
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus, autresDocuments, ...(Array.isArray(papiersPret) ? { papiersPret } : {}) }) }); // D78 : papiers de prêt lus par le serveur
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
 console.log('Résultat déposé dans OneDrive.');

@@ -52,6 +52,13 @@ export function regleMixte(P) {
   const raison = P && typeof P.sansFactureMixte === 'string' ? P.sansFactureMixte.trim() : '';
   return raison ? { raison, cle: cleDecisionRegle(raison, [P.comptesMixtes, P.pisteLmnp, P.achatsEnLigne, P.comptesAchatsPerso].filter(Boolean)) } : null;
 }
+/** D310 (15/12, MAR3) : source écrite (règle d'expert-comptable) d'une règle « sans facture », lue dans les réglages
+ * (config/pointage.json › reglesSourcees, clé = raison exacte) ; null = pas de source : la règle reste à valider une fois.
+ * @param {any} P réglages du pointage @param {string} raison @returns {string|null} */
+export function sourceRegle(P, raison) {
+  const s = P && P.reglesSourcees && typeof P.reglesSourcees === 'object' ? P.reglesSourcees[String(raison || '')] : null;
+  return typeof s === 'string' && s.trim() ? s.trim() : null;
+}
 /** Toutes les règles à valider une fois : sansFacture, plus le défaut des comptes mixtes s'il est réglé. @param {any} P */
 export const toutesLesRegles = (P) => [...reglesParRaison(P && P.sansFacture), ...[regleMixte(P)].filter((x) => !!x)];
 
