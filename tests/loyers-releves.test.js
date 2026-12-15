@@ -128,8 +128,8 @@ test('BLOQUANT D248 : retenue du registre ≠ relevé → remplacée par celle d
 });
 
 test('D249 : gérance — état récapitulatif = versement si le compte du bien suivi a son compte-rendu au même montant ; autres comptes lus sur le récapitulatif', () => {
-  const B = [{ nom: 'G', releves: { gerance: ['00001'] } }];
-  const R = { versements: { gerance: { type: 'gerance', payeur: 'agencez' } } };
+  const B = [{ id: 'g', nom: 'G' }];
+  const R = { versements: { gerance: { type: 'gerance', payeur: 'agencez', comptes: { g: ['00001'] } } } };
   const crg = (compte, mois, loyer, retenues, autres = []) => ({ fichier: `crg ${compte} ${mois}`, mois, lots: [{ compte, loyer, retenues, autres, verse: loyer - retenues }], comptes: [], erreurs: [] });
   const recap = { fichier: 'recap', mois: '2031-11', lots: [], comptes: [{ compte: '00001', centimes: 60000 }, { compte: '00009', centimes: 80000 }], faitLe: '2031-11-18', versement: { centimes: 140000 }, erreurs: [] };
   const n = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', '2031-11', 70000, 10000), recap, crg('00001', '2031-10', 70000, 10000, [{ centimes: -500 }])] });

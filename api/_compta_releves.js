@@ -84,7 +84,8 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
   // montant, du mois du « Fait le » (versé du « Fait le » − 2 à + 10) ; un compte-rendu sans état récapitulatif ne prouve rien (date non lue). Compte avec d'autres mouvements (report du mois d'avant…) : ne prouve rien (pas loyer − retenues).
   const cg = Object.keys(types).find((k) => types[k] && types[k].type === 'gerance') || null;
   if (cg && gerance.length) {
-    const payeur = String(types[cg].payeur || cg);
+    const payeur = String(types[cg].payeur || cg), comptesDe = types[cg].comptes || {};
+    const bienDuCompte = (/** @type {string} */ c) => biens.find((x) => Array.isArray(comptesDe[x.id]) && comptesDe[x.id].includes(c)) || null;
     const lots = new Map(), recaps = new Map();
     for (const r of gerance.slice().sort((a, b) => String(a.fichier).localeCompare(String(b.fichier)))) {
       erreurs.push(...(r.erreurs || []));
@@ -101,7 +102,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
       const m0 = rc.faitLe.slice(0, 7);
       // comptes d'un bien suivi (biens[].releves) : leur compte-rendu lu au même montant est exigé ; les autres comptes (hors LMNP)
       // sont lus sur l'état récapitulatif lui-même (Σ comptes = virement, contrôlé par le lecteur)
-      const suivis = rc.comptes.filter((/** @type {any} */ c) => biens.some((x) => x.releves && Array.isArray(x.releves[cg]) && x.releves[cg].includes(c.compte)));
+      const suivis = rc.comptes.filter((/** @type {any} */ c) => bienDuCompte(c.compte));
       // relecture D249 : un seul mois, celui du « Fait le » lu sur la pièce ; compte-rendu revendiqué par deux récapitulatifs = aucun
       const pris = suivis.map((/** @type {any} */ c) => { const l = lots.get(`${m0}|${c.compte}`); return l && !l.ko && l.verse === c.centimes ? l : null; });
       if (!suivis.length || pris.some((l) => !l)) continue;
@@ -111,7 +112,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
       for (const l of pris) l.recap = id;
     }
     for (const l of lots.values()) {
-      const b = biens.find((x) => x.releves && Array.isArray(x.releves[cg]) && x.releves[cg].includes(l.compte));
+      const b = bienDuCompte(l.compte);
       if (!b) continue;
       const id = l.recap; // relecture D249 : sans état récapitulatif lu, aucun versement (date du virement non lue : rien inventé)
       const sain = !l.ko && !(l.autres || []).some((/** @type {any} */ a) => a.centimes);
@@ -127,7 +128,8 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], biens
  */
 export async function relevesVersements(at, o) {
   const { LMNP: CFG } = await import('./_config.js');
-  const an = Number(o.an), biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || b.releves), regles = o.regles || CFG.nuits || {};
+  const an = Number(o.an), regles = o.regles || CFG.nuits || {};
+  const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && v.comptes && v.comptes[b.id]));
   const lister = o.lister || (async () => {
     const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [];
     for (const b of biens) for (const d of L.dossiersLus(b, an)) {
