@@ -42,3 +42,13 @@ test('D201 : aucun robot ne pousse en force sur recette ou main', () => {
   }
   assert.match(lire('.github/workflows/recette.yml'), /git push origin HEAD:recette \|\| echo/);
 });
+
+// D201 (15/12/2026) : playwright dans le package.json de l'appli rendait les tests d'écran actifs sur la recette GitHub,
+// qui n'a pas de Chromium : tests bloqués jusqu'à la limite de 15 min, lot annulé deux fois. Le navigateur du robot du PC
+// vit dans pc/package.json (installé par pc/lancer-ranger.bat s'il manque).
+test('D201 : playwright seulement dans pc/package.json, jamais dans le package.json de l’appli', () => {
+  const racine = JSON.parse(lire('package.json'));
+  assert.ok(!racine.dependencies?.playwright && !racine.devDependencies?.playwright, 'playwright hors du package.json racine');
+  assert.ok(JSON.parse(lire('pc/package.json')).dependencies.playwright, 'pc/package.json porte playwright');
+  assert.match(lire('pc/lancer-ranger.bat'), /if not exist pc\\node_modules\\playwright/);
+});
