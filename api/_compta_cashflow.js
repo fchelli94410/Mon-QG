@@ -128,6 +128,27 @@ export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAG
   const ecarts = R.filter((x) => x.soldes && x.soldes.ecart !== 0).map((x) => ({ compte: x.compte, nom: x.nom, ecart: x.soldes.ecart }));
   return { controles: R.filter((x) => x.soldes && x.soldes.ecart === 0).length, ecarts, nonLus: R.filter((x) => !x.soldes).map((x) => x.nom), comptes: [...new Set(R.map((x) => x.compte))] };
 }
+/**
+ * D244 (pour le bilan, fil « bilan LMNP sans solde de calage ») : disponibilités au 31/12 = solde de clôture LU sur le relevé qui
+ * couvre décembre, pour chaque compte de la location meublée (config/pointage.json › biensCompte), contrôlé au centime (D229).
+ * Le relevé de décembre arrive souvent en janvier (BRED « 2027-01-02 … n01 ») : passer les relevés des années an ET an + 1.
+ * Jamais deviné : un compte sans relevé de décembre, aux soldes non lus ou faux = inventaire null, avec la raison.
+ * @param {any[]} releves « Pointage bancaire.json » › releves (an et an + 1) @param {number|string} an @param {any[]} [biensCompte]
+ * @returns {{ inventaire: { centimes: number, source: string } | null, raison: string | null, comptes: { compte: string, nom: string | null, cloture: number | null }[] }}
+ */
+export function disponibilitesLMNP(releves, an, biensCompte = POINTAGE.biensCompte) {
+  const fin = `${an}-12-31`;
+  const dansLMNP = (/** @type {string} */ c) => (biensCompte || []).some(([rc]) => rc instanceof RegExp && rc.test(String(c || '')));
+  const R = (Array.isArray(releves) ? releves : []).filter((x) => x && !x.couvre && dansLMNP(x.compte));
+  const comptes = [...new Set(R.map((x) => String(x.compte)))].sort();
+  const dec = (/** @type {any} */ x) => x.mois === `${an}-12` || (x.du && x.au && x.du <= fin && x.au >= fin);
+  const lignes = comptes.map((c) => { const r = R.filter((x) => x.compte === c && dec(x)).sort((a, b) => String(a.au || a.mois).localeCompare(String(b.au || b.mois))).pop(); return { compte: c, nom: r ? r.nom : null, cloture: r && r.soldes && r.soldes.ecart === 0 ? r.soldes.cloture : null, _r: r }; });
+  const manque = lignes.filter((l) => l.cloture === null).map((l) => `${l.compte} : ${!l._r ? 'relevé de décembre pas lu' : !l._r.soldes ? 'soldes non lus' : 'soldes faux au centime'}`);
+  const sortie = lignes.map(({ _r, ...l }) => l);
+  if (!comptes.length) return { inventaire: null, raison: 'aucun relevé des comptes de la location meublée', comptes: [] };
+  if (manque.length) return { inventaire: null, raison: manque.join(' ; '), comptes: sortie };
+  return { inventaire: { centimes: sortie.reduce((a, l) => a + /** @type {number} */ (l.cloture), 0), source: `soldes de clôture des relevés de décembre ${an} : ${sortie.map((l) => l.nom).join(', ')}` }, raison: null, comptes: sortie };
+}
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /**
