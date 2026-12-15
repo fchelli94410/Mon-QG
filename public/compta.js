@@ -96,6 +96,8 @@
 
   const app = document.getElementById('app');
   const q = new URLSearchParams(location.search);
+  // D314 : bouton de « À toi de faire » (…&o=2&ouvrir=revue) : la revue unique de l'onglet Papiers s'ouvre directement
+  if (q.get('ouvrir') === 'revue') (/** @type {any} */ (window).ComptaVues = /** @type {any} */ (window).ComptaVues || {})._papOuvert = 'revue';
   let entites = [], ent = q.get('e') || 'lmnp', onglet = ongletDe(q.get('o')), menu = false;
   const an = Number(q.get('an')) || Number(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4)); // année à l'heure de Paris, comme le serveur
   const cache = {};
