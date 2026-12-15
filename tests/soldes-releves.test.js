@@ -42,3 +42,32 @@ test('relecture D229 : vrais formats (date à points, « créditeur au », « So
   assert.deepEqual(soldesReleve('bunq Arles Solde au 2031-01-01: 5,00 €\nbunq Ville Solde au 2031-01-01: 7,00 €\nbunq Arles Solde au 2031-01-31: 6,00 €\nbunq Ville Solde au 2031-01-31: 9,00 €', ['bunq Ville']), { ouverture: 500, cloture: 600 });
   assert.deepEqual(soldesReleve('Ancien solde 10,00\nSolde intermédiaire de fin de page 55,00\nNouveau solde 20,00'), { ouverture: 1000, cloture: 2000 });
 });
+
+test('D243 BLOQUANT : relevé à colonnes Débit/Crédit (solde débiteur lu à la colonne) et à 2 postes dans le même fichier', () => {
+  const t = [
+    'Relevé d\'opérations du poste principal',
+    '    Date                     Référence           Débit            Crédit',
+    '    05.12          Solde précédent            1.000,00',
+    '    09.12   Prélèvement SEPA      0092         50,00',
+    '                   Total des mouvements          50,00',
+    '    02.01          Nouveau solde              1.050,00',
+    'Relevé d\'opérations poste annexe',
+    '  Date                     Référence             Débit            Crédit',
+    '  26.09          Solde précédent                                   10,00',
+    '  31.12   Intérêts créditeurs   2190                               100,00',
+    '  02.01          Nouveau solde                                    110,00',
+  ].join('\n');
+  const s = soldesReleve(t);
+  assert.deepEqual(s, { ouverture: -100000 + 1000, cloture: -105000 + 11000, postes: 2 });
+  assert.equal(controleSoldes(s, [{ montant: 50 }, { montant: 100, sens: 'credit' }]).ecart, 0);
+  // un seul poste, solde créditeur (colonne Crédit) : signe gardé
+  assert.deepEqual(soldesReleve(t.split('\n').slice(6).join('\n')), { ouverture: 1000, cloture: 11000 });
+});
+
+test('D243 relecture : solde en texte libre = sens écrit gardé ; encadré de résumé en double jamais additionné', () => {
+  const h = '  Date     Libellé            Débit        Crédit';
+  assert.deepEqual(soldesReleve([h, 'Solde précédent au 31/10/2031 : 1 234,56', 'Nouveau solde au 30/11 : 1 300,00'].join('\n')), { ouverture: 123456, cloture: 130000 });
+  assert.deepEqual(soldesReleve(['Ancien solde 100,00', 'Nouveau solde 120,00', h, '  Solde précédent                     100,00', '  Nouveau solde                       120,00'].join('\n')), { ouverture: 10000, cloture: 12000 });
+  // même compte répété page après page (clôture = ouverture suivante) : 1re ouverture, dernière clôture
+  assert.deepEqual(soldesReleve([h, '  Solde précédent                     100,00', '  Nouveau solde                       120,00', h, '  Solde précédent                     120,00', '  Nouveau solde                       150,00'].join('\n')), { ouverture: 10000, cloture: 15000 });
+});
