@@ -351,6 +351,8 @@ export function lecturesIncompletes(etats) {
   }
   return l;
 }
+/** C148 : fiches des papiers et notes lues partout (sinon une liste vide ne prouve rien). @param {any[]} etats */
+export const listesSures = (etats) => (etats || []).length > 0 && etats.every((d) => d && !d.erreur && d.fiable !== false && !(d.fichesPieces && d.fichesPieces.erreur) && !(d.sourcesNonLues || []).length && !(d.verifNotes && d.verifNotes.erreur));
 // 05/12 (COL4, faille : 11 fichiers perso non classés depuis mai, jamais signalés ; cases « à vérifier » FCI laissées
 //   à deviner) : chaque nuit, les fichiers « à classer » et les cases « à vérifier » des 4 deviennent UNE tâche
 //   « à trancher » pour Claude (preuve sur le relevé ou le fichier, puis decider_gestion). Une ligne par document.
@@ -467,8 +469,9 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   const taches = { erreurs: /** @type {string[]} */ ([]) }, noter = (r) => { if (r && r.erreur) taches.erreurs.push(r.erreur); };
-  if (liste.length) { avant('tâche des papiers'); noter(await tacheGarde(textePapiers(liste, quand, an), quand)); } else { avant('tâche des papiers finie'); noter(await finirTacheGarde(`papiers:${an}:`)); }
-  if (trancher.length) { avant('tâche à trancher'); noter(await tacheGarde(texteATrancher(trancher, quand, an), quand)); } else { avant('tâche à trancher finie'); noter(await finirTacheGarde(`trancher:${an}:`)); }
+  const toutLu = listesSures(etats); // C148 : une liste vide ne ferme sa tâche que si tout a été lu
+  if (liste.length) { avant('tâche des papiers'); noter(await tacheGarde(textePapiers(liste, quand, an), quand)); } else if (toutLu) { avant('tâche des papiers finie'); noter(await finirTacheGarde(`papiers:${an}:`)); }
+  if (trancher.length) { avant('tâche à trancher'); noter(await tacheGarde(texteATrancher(trancher, quand, an), quand)); } else if (toutLu) { avant('tâche à trancher finie'); noter(await finirTacheGarde(`trancher:${an}:`)); }
   // 06/12 (S1, S7) : tâches manuelles (Test Compta Demat du FEC de l'exercice clos l'an dernier, créée seulement après la
   // clôture et à partir du premier FEC produit par Mon QG ; SIE pour Chelsy) : une seule fois chacune (source_id unique),
   // jamais cochées par l'outil

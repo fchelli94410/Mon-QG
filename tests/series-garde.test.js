@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
-import { tacheGarde, finirTacheGarde, textePapiers, texteATrancher } from '../api/_garde.js';
-import { serieDe } from '../api/_coeur/series.js';
+import { tacheGarde, finirTacheGarde, textePapiers, texteATrancher, listesSures } from '../api/_garde.js';
+import { regrouperTaches } from '../api/_coeur/regroupement.js';
+import { serieDe, ajoute } from '../api/_coeur/series.js';
 
 const monde = (depart = {}) => {
   const copies = [];
@@ -59,4 +60,41 @@ test('seules les listes refaites chaque nuit sont suivies', () => {
   assert.equal(serieDe('trancher:2026:2026-12-15'), 'trancher:2026:');
   assert.equal(serieDe('papiers:2026-12-05'), 'papiers:');
   for (const s of ['alerte:x:2026-12-15', 'rib:hostinger', 'mail:abc', null, 'papiers:2026:']) assert.equal(serieDe(s), null);
+});
+
+test('relecture : ce qui a été ajouté à la main reste, l’ancien texte est dans l’historique, un vieux texte du robot recollé part', async () => {
+  const m = monde();
+  await tacheGarde(texteATrancher(['a'], '2026-12-13', 2026), '2026-12-13', m.o);
+  await m.c.creerTache({ titre: 'Appeler la banque', detail: 'dossier 4521', date: '2026-12-14', source: 'ecran', forcer: true });
+  const [liste, main] = (await m.ouvertes()).sort((a) => (a.source === 'garde' ? -1 : 1));
+  await m.c.reunirTaches(liste.id, main.id);
+  for (const j of ['2026-12-14', '2026-12-15']) await tacheGarde(texteATrancher([j], j, 2026), j, m.o);
+  const [t] = await m.ouvertes();
+  assert.match(t.detail, /^2026-12-15\./);
+  assert.equal(t.detail.split('Appeler la banque : dossier 4521').length, 2, 'gardé, une seule fois');
+  assert.ok(m.c.base.tables.qg_historique.some((h) => h.action === 'liste-maj' && /^a\./.test(h.avant.detail)));
+  const robot = texteATrancher(['x'], '2026-12-15', 2026);
+  assert.equal(ajoute(`${robot.detail} · ${robot.titre} : ${robot.detail}`), '');
+  assert.equal(ajoute(`${robot.detail} · ${robot.titre} : ${robot.detail} · Rappeler Paul`), 'Rappeler Paul');
+  assert.equal(ajoute(`${robot.detail} · ${robot.titre} : 2026 · coupé au mil`), '');
+  assert.equal(ajoute('texte écrit à la main'), '');
+});
+
+test('relecture : jamais réunie par le passage du soir ; liste vide avec doublons = une seule comptée faite ; cochée entre-temps = laissée', async () => {
+  const l = (id, jour) => ({ id, version: 1, statut: 'ouverte', source: 'garde', titre: '2026 : 3 points à trancher', cle: id, date: jour, source_id: `trancher:2026:${jour}` });
+  const m = monde({ qg_taches: [l('a', '2026-12-10'), l('b', '2026-12-11'), l('c', '2026-12-12')] });
+  const b = await regrouperTaches({ base: m.c.base, juge: async () => ({ verdict: 'meme' }), poserQuestion: async () => ({}), reunirTaches: m.c.reunirTaches, trace: async () => {}, aujourdhui: () => '2026-12-15' });
+  assert.deepEqual([b.reunies.length, b.jugees], [0, 0]);
+  const un = m.c.base.un.bind(m.c.base);
+  m.c.base.un = async (tb, ch, v) => { const t = await un(tb, ch, v); return v === 'c' ? { ...t, statut: 'faite' } : t; };
+  await finirTacheGarde('trancher:2026:', m.o);
+  m.c.base.un = un;
+  assert.deepEqual(await Promise.all(['a', 'b', 'c'].map(async (i) => (await un('qg_taches', 'id', i)).statut)), ['faite', 'supprimee', 'ouverte']);
+});
+
+test('relecture : une liste vide ne ferme rien si une source n’a pas été lue', () => {
+  const bon = { nom: 'A', fichesPieces: { lues: 3 } };
+  assert.equal(listesSures([bon, bon]), true);
+  for (const d of [{ erreur: 'x' }, { fiable: false }, { fichesPieces: { erreur: 'x' } }, { sourcesNonLues: ['x'] }, { verifNotes: { erreur: 'x' } }, null]) assert.equal(listesSures([bon, d]), false);
+  assert.equal(listesSures([]), false);
 });
