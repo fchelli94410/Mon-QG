@@ -432,7 +432,7 @@ async function telechargerParcours(page, s, b, fin) {
       pris[cle] = JOUR; b.pris++; log(`[${s.id}] pris : ${nom}`);
     } catch (e) { log(`[${s.id}] rapport « ${ligne.slice(0, 30)} » : ${sansRequete(e.message.split('\n')[0])}`); }
     finally {
-      if (pc.fermer) await page.keyboard.press('Escape').catch(() => {});
+      if (pc.fermer) await page.locator('body').press('Escape').catch(() => {});
       await page.goto(s.documents, { waitUntil: 'domcontentloaded', timeout: 45000 }).then(() => attendre(page)).catch(() => {});
       if (pc.ouvrir) await cliquer(pc.ouvrir).catch(() => {});
     }
