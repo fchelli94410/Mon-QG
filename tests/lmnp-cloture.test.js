@@ -216,3 +216,9 @@ test('feuille de saisie : la source des cases du bilan est celle du 2033-A calcu
   const src = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
   assert.match(src, /bilan: liasse\.a && liasse\.a\.source \? \[\{ nom: String\(liasse\.a\.source\) \}\]/);
 });
+
+test('bilan 2033-A (fil G2) : chiffresLMNP passe à la liasse les 408 et 418 de fin d\'année et les papiers de prêt', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
+  assert.match(src, /inventaire: \{ papiersPret: cloture \? cloture\.papiersPret : null, fournisseurs: solde\('charge_a_payer'\), clients: solde\('produit_a_recevoir'\)/);
+});
