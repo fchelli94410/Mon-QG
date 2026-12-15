@@ -8,7 +8,7 @@ const { cashflowLMNP, estBloc } = await import('../api/_compta_cashflow.js');
 
 const C = (date, montant, fournisseur, objet) => ({ date, deductible: montant, montant, ligne: 242, traitement: 'Charge', categorie: 'Gestion', fournisseur, objet, justificatif: 'Relevés gérant' });
 const LUS = Array.from({ length: 11 }, (_, i) => ({ compte: 'CPT', mois: `2031-${String(i + 1).padStart(2, '0')}` }));
-const cf = (charges, recettes = [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer janvier' }]) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: recettes, lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [], releves: LUS } });
+const cf = (charges, recettes = [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer janvier' }]) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: recettes, lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [], entrees: recettes.map((r) => ({ date: r.date, montant: r.montant / 100, sens: 'credit', libelle: 'VIR LOYER', compte: 'X' })), releves: LUS } }); // D247 : loyers encaissés
 
 test('estBloc : 2 mois ou plus en mots entiers ; « (N x M) », un seul mois, « Marseille », « Decor » = pas un bloc', () => {
   for (const s of ['Commissions janv.-sept. (8 factures)', 'Ménage (janv.-oct.)', 'Honoraires janvier à septembre', 'frais juin-août', 'Ménage juin-juillet', 'juin-juil.', 'Commissions jan.-sept.', 'Frais mar.-avr.']) assert.equal(estBloc(s), true, s);

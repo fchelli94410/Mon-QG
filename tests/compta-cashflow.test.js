@@ -6,7 +6,9 @@ import { cashflowLMNP as cashflowBrut, dernierMoisClos, configPrets } from '../a
 // (« PAIEMENT », même montant, même date) ; le lien charge → débit est testé dans tests/tresorerie-releves.test.js.
 const payees = (/** @type {any} */ o) => (o.pointage && Array.isArray(o.pointage.lignes) ? { ...o.pointage, lignes: [...o.pointage.lignes, ...(o.biens || []).flatMap((b) => (b.lignesCharges || []).filter((c) => c && c.traitement === 'Charge').map((c) => {
   const d = String(c.date || o.an), j = /^\d{4}-\d\d-\d\d$/.test(d) ? d : /^\d{4}-\d\d$/.test(d) ? `${d}-15` : `${o.an}-06-15`;
-  return { date: j, montant: Math.abs(c.montant) / 100, sens: c.montant < 0 ? 'credit' : 'debit', libelle: 'PAIEMENT', compte: 'X', statut: 'justifié', justif: 'piece.pdf' }; }))] } : o.pointage);
+  return { date: j, montant: Math.abs(c.montant) / 100, sens: c.montant < 0 ? 'credit' : 'debit', libelle: 'PAIEMENT', compte: 'X', statut: 'justifié', justif: 'piece.pdf' }; }))], entrees: [...(o.pointage.entrees || []), ...(o.biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && r.compte && r.montant > 0).map((r) => { // D247 : chaque loyer encaissé (crédit lu)
+  const d = String(r.date || o.an), j = /^\d{4}-\d\d-\d\d$/.test(d) ? d : /^\d{4}-\d\d$/.test(d) ? `${d}-15` : `${o.an}-06-15`;
+  return { date: j, montant: r.montant / 100, sens: 'credit', libelle: 'LOYER RECU', compte: 'X' }; }))] } : o.pointage);
 const cashflowLMNP = (/** @type {any} */ o) => cashflowBrut({ ...o, pointage: payees(o) });
 import { LMNP } from '../api/_config.js';
 

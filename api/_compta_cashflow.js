@@ -25,7 +25,7 @@ import { suspendusDe, interetsAnnee } from './_pret_papier.js';
 import '../public/compta-ui.js';
 import { couvertureDesReleves, moisCouverts, comptesAttendus } from './_banque_juge.js';
 import { empreinte } from './_reglees.js';
-import { relierPaiements, rapprocherLoyers } from './_compta_paiements.js';
+import { relierPaiements, rapprocherLoyers, cleLigne } from './_compta_paiements.js';
 import { POINTAGE, LMNP } from './_config.js'; // D229 : comptes attitrés à un bien (biensCompte)
 /** D242 (G6, audit du 15/12/2026 : « une ligne = une pièce ») : ligne du registre qui couvre plusieurs mois sans détail « (N x M) »
  * (ex. « Commissions janv.-sept. », « Ménage (janv.-oct.) ») : un total en bloc, jamais une preuve (pur). */
@@ -284,8 +284,18 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const m = moisDe(r.date, an);
       if (m === -1) continue; // autre année ou date illisible : déjà signalé par le registre (erreurs)
       if (estBloc(r.objet)) { if (compte(m)) { const x = { date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: -(Number(r.montant) || 0), source: `registre ${an}, onglet Recettes`, bloc: true }; horsTreso.push(x); blocs.push(x); } continue; } // D242
+      // D247 (Franck 15/12 12 h 21, rappel coordinateur 17 h 24) : loyer sans crédit lu = hors trésorerie, « à prouver », bouton
+      // « encaissé autrement » (espèces, compte non lu) ; reste au résultat comptable (onglet Recettes)
+      if (encaisses && Number(r.montant) > 0 && !encaisses.has(`${b.nom}|${ir}`)) {
+        const cle = cleLigne({ date: r.date, fournisseur: r.source, objet: r.objet, montant: r.montant });
+        if (!paye('encaisse_autrement', cle, b.nom)) {
+          if (compte(m)) { const x = { date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: -(Number(r.montant) || 0), source: `registre ${an}, onglet Recettes`, sansCredit: true, cle }; horsTreso.push(x); loyersARapprocher.push({ ...x, montant: Number(r.montant) || 0 }); }
+          if (m) moisLoyer.add(m);
+          if (m && m >= 1 && m <= M) moisTot[m - 1].loyersSaisis = true;
+          continue;
+        }
+      } else if (encaisses && compte(m) && Number(r.montant) > 0) loyersRelies++;
       ajoute(m, 'loyers', Number(r.montant) || 0);
-      if (encaisses && compte(m) && Number(r.montant) > 0) { if (encaisses.has(`${b.nom}|${ir}`)) loyersRelies++; else loyersARapprocher.push({ date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0 }); }
       if (compte(m)) detail.push({ k: 'loyers', m, date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes` });
       if (m) moisLoyer.add(m);
       if (m && m >= 1 && m <= M) moisTot[m - 1].loyersSaisis = true;
@@ -338,7 +348,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       if (c.ligne !== 244) ajouteFam(m, fam, v);
       if (compte(m)) detail.push({ k: c.ligne === 244 ? 'impots' : 'depenses', m, date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || fam, montant: v, source: `registre ${an}, onglet Charges (${fam})`, ...(c.ligne !== 244 ? { famille: fam } : {}) });
     }
-    if (loyersARapprocher.length) { const t = loyersARapprocher.reduce((x, y) => x + y.montant, 0); dt.push({ texte: `${b.nom} : ${loyersARapprocher.length} loyer${loyersARapprocher.length > 1 ? 's' : ''} sans versement lu`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € au registre sans crédit du même montant sur les relevés lus (ni versement du gérant ou de la plateforme = loyers − retenues) : ${loyersARapprocher.slice(0, 6).map((x) => `${String(x.date).slice(0, 10)} ${x.libelle} ${(x.montant / 100).toFixed(2).replace('.', ',')} €`).join(' ; ')}${loyersARapprocher.length > 6 ? '…' : ''}`, auto: 'le robot du pointage lit les relevés et les rapports de gérance déposés', actions: [{ libelle: 'Ouvrir le registre', lien: LIEN_REGISTRE(an) }] }); } // D247
+    if (loyersARapprocher.length) { const t = loyersARapprocher.reduce((x, y) => x + y.montant, 0); dt.push({ texte: `${b.nom} : ${loyersARapprocher.length} loyer${loyersARapprocher.length > 1 ? 's' : ''} sans versement lu, hors trésorerie`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € au registre (comptés au résultat, pas en trésorerie) sans crédit du même montant sur les relevés lus (ni versement du gérant ou de la plateforme = loyers − retenues) : ${loyersARapprocher.slice(0, 6).map((x) => `${String(x.date).slice(0, 10)} ${x.libelle} ${(x.montant / 100).toFixed(2).replace('.', ',')} €`).join(' ; ')}${loyersARapprocher.length > 6 ? '…' : ''}`, auto: 'le robot du pointage lit les relevés et les rapports de gérance déposés', actions: [regler('Encaissés autrement : les compter', loyersARapprocher.slice(0, 24).map((x) => empreintePoint(b.nom, `encaisse_autrement ${x.cle}`, String(an))), `${b.nom} : ${loyersARapprocher.length} loyer(s) sans versement lu`, 'encaissés autrement (espèces, compte non lu) : comptés en trésorerie'), { libelle: 'Ouvrir le registre', lien: LIEN_REGISTRE(an) }] }); } // D247
     if (sansPiece.length) { const t = sansPiece.reduce((a, x) => a + x.montant, 0); dt.push({ texte: `${b.nom} : ${sansPiece.length} dépense${sansPiece.length > 1 ? 's' : ''} payée${sansPiece.length > 1 ? 's' : ''} sans pièce, hors trésorerie`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € débités sans facture ni ticket relié : comptés quand la pièce est reliée par le pointage : ${sansPiece.slice(0, 6).map((x) => `${String(x.date).slice(0, 10)} ${x.libelle} ${(x.montant / 100).toFixed(2).replace('.', ',')} €`).join(' ; ')}${sansPiece.length > 6 ? '…' : ''}`, auto: 'le robot du pointage relie chaque nuit les papiers reçus (mails, OneDrive, sites)', actions: [{ libelle: 'Voir les dépenses à justifier', lien: `/compta.html?e=lmnp&o=papiers&an=${an}` }] }); }
     if (aLire) dt.push({ texte: `${b.nom} : ${aLire} dépense${aLire > 1 ? 's' : ''} à vérifier au prochain relevé`, detail: 'pas de débit du même montant sur les relevés lus, mais les relevés des 30 jours qui suivent ne sont pas encore tous lus : gardées dans la trésorerie jusque-là', auto: 'le robot du pointage lit les relevés suivants (le 10 du mois) et tranche seul' });
     if (sansDebit.length) { const tot = sansDebit.reduce((a, x) => a + x.montant, 0), lot = sansDebit.slice(0, 24) /* api/_compta_points.js › MAX_EMPREINTES */, emp = lot.map((x) => empreintePoint(b.nom, `paye_autrement ${x.cle}`, String(an))), emp2 = lot.map((x) => empreintePoint(b.nom, `pas_paye ${x.cle}`, String(an)));

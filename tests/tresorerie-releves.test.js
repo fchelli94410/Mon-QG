@@ -12,7 +12,7 @@ const C = (date, montant, fournisseur, objet = '', justificatif = '') => ({ date
 const D = (date, montant, libelle, sens) => ({ date, montant, libelle, compte: 'CPT', statut: 'justifié', justif: 'piece.pdf', ...(sens ? { sens } : {}) });
 const LUS = Array.from({ length: 11 }, (_, i) => ({ compte: 'CPT', mois: `2031-${String(i + 1).padStart(2, '0')}` })); // relevés lus de janvier à novembre
 const RETENU = /plateforme|g[ée]rant/i;
-const cf = (charges, lignes, regles = []) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], pointage: { lignes, releves: LUS }, regles });
+const cf = (charges, lignes, regles = []) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], pointage: { lignes, entrees: [{ date: '2031-01-10', montant: 10000, sens: 'credit', libelle: 'VIR LOCATAIRE', compte: 'X' }], releves: LUS }, regles }); // D247 : le loyer est encaissé
 
 test('BLOQUANT : factures saisies sans aucun débit lu = hors trésorerie (comptées au résultat), dites avec 2 boutons', () => {
   const factures = Array.from({ length: 10 }, (_, i) => C('2031-10-30', 30000 + i, 'Conciergerie du coin', `ménage mois ${i + 1}`));
@@ -109,14 +109,28 @@ test('BLOQUANT D224 : chaque trésorerie dit sur quoi elle est arrêtée (dépen
   const r = cf([C('2031-04-01', 2000, 'Boutique', 'a'), C('2031-10-30', 30000, 'Conciergerie du coin', 'ménage'), C('2031-09', 36156, 'Gérant X', 'honoraires', 'Relevés gérant')],
     [D('2031-04-03', 20, 'CB BOUTIQUE')]);
   const p = r.biens[0].preuve;
-  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, sansPiece: 0, piecesNommees: 1, aProuverPiece: 0, blocs: 0, enBloc: 0, loyersRapproches: false, loyersRelies: 0, loyersARapprocher: 1, montantARapprocher: 1000000, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
+  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, sansPiece: 0, piecesNommees: 1, aProuverPiece: 0, blocs: 0, enBloc: 0, loyersRapproches: true, loyersRelies: 1, loyersARapprocher: 0, montantARapprocher: 0, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
   assert.equal(r.total.preuve.depensesProuvees, 2);
   assert.equal(r.total.preuve.aProuver, 30000);
-  assert.equal(r.total.preuve.loyersRapproches, false, 'loyer sans crédit lu : pas rapproché (D247)');
+  assert.equal(r.total.preuve.loyersRapproches, true, 'loyer relié à son crédit (D247)');
 });
 
 test('D247 : le loyer est relié à un crédit des « entrees » du pointage (pas des lignes de dépenses)', () => {
   const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: [] }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], pointage: { lignes: [], entrees: [{ date: '2031-01-12', montant: 10000, sens: 'credit', libelle: 'VIR LOCATAIRE' }], releves: LUS }, regles: [] });
   assert.equal(r.biens[0].preuve.loyersRelies, 1);
   assert.equal(r.biens[0].preuve.loyersARapprocher, 0);
+});
+
+test('BLOQUANT D247 : loyer sans crédit lu = hors trésorerie, « à prouver », bouton « encaissé autrement » le recompte', async () => {
+  const { cleLigne } = await import('../api/_compta_paiements.js');
+  const rec = { date: '2031-01-10', montant: 1000000, compte: true, source: 'Locataire', objet: 'Loyer' };
+  const base = (regles) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [rec], lignesCharges: [] }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], pointage: { lignes: [], entrees: [], releves: LUS }, regles });
+  const r = base([]);
+  assert.equal(r.biens[0].loyers, 0);
+  assert.equal(r.biens[0].preuve.loyersARapprocher, 1);
+  assert.equal(r.biens[0].horsTresorerie[0].sansCredit, true);
+  const d = r.doutes.find((x) => /sans versement lu, hors trésorerie/.test(x.texte));
+  assert.ok(d && d.actions[0].regle, 'bouton');
+  const k = cleLigne({ date: rec.date, fournisseur: rec.source, objet: rec.objet, montant: rec.montant });
+  assert.equal(base([{ empreinte: empreintePoint('A', `encaisse_autrement ${k}`, '2031'), statut: 'regle' }]).biens[0].loyers, 1000000);
 });

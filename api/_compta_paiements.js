@@ -122,8 +122,12 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
   const R = retenues.map((c) => ({ ...c, v: cts(c.montant), p: payeur(`${c.fournisseur || ''} ${c.justificatif || ''}`), m: mois(c.date) })).filter((c) => c.v);
   const libres = new Set(R.map((_, k) => k));
   // 1. même montant
-  for (const r of L.slice().sort((a, b) => String(b.date).length - String(a.date).length)) {
-    const cand = cherche(r.v, fenetre(r.date, an)); if (cand.length === 1 || (cand.length > 1 && r.p && cand.some((x) => x.lib.includes(r.p)))) prend([r.id], cand.find((x) => r.p && x.lib.includes(r.p)) || cand[0], 'credit');
+  for (const r of L.slice().sort((a, b) => (String(b.date).length - String(a.date).length) || String(a.date).localeCompare(String(b.date)))) {
+    // plusieurs crédits du même montant (loyer fixe chaque mois) : le plus proche de la date du loyer, loyers pris dans l'ordre des dates
+    const f = fenetre(r.date, an), ref = /^\d{4}-\d\d-\d\d$/.test(String(r.date)) ? jour(String(r.date)) : (f[0] + f[1]) / 2;
+    const cand = cherche(r.v, f).sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));
+    const nomme = r.p ? cand.find((x) => x.lib.includes(r.p)) : null;
+    if (cand.length) prend([r.id], nomme || cand[0], 'credit');
   }
   // 2. loyer − retenues du même payeur, même bien, à 5 jours près
   for (const r of L) {
