@@ -620,7 +620,7 @@ async function passerLesSites() {
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel }[s.id]; // D209, D215, D217, D218 : prise propre à la banque
+      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);

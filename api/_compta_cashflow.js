@@ -179,6 +179,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const sansAssurance = sansInterets && prets.some((p) => p.assuranceIncluse === true);
     const reAssur = cfg && cfg._assurancePret instanceof RegExp ? cfg._assurancePret : null;
     const melanges = [];
+    const horsTreso = /** @type {{date: string, libelle: string, montant: number, source: string, sansArgent: true}[]} */ ([]); // D218
     for (const c of b.lignesCharges || []) {
       if (!c || c.traitement !== 'Charge') continue; // À amortir : par les achats ci-dessous ; Perso, Exclu, Manquant, À venir : pas payé par la location
       const m = moisDe(c.date, an);
@@ -190,7 +191,8 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       // comptée au résultat comptable, jamais dans la trésorerie (la facture réellement payée y est déjà, à sa date).
       // Même règle pour toute écriture purement comptable (charge à payer, facture non parvenue, charge ou produit constaté d'avance,
       // opération diverse, dotation) : la trésorerie ne compte que l'argent passé sur un compte.
-      if (SANS_ARGENT.test(`${texte} ${c.fournisseur || ''}`)) continue;
+      // D218 : ces lignes sont gardées à part (horsTresorerie), montrées « écriture sans argent, non comptée » à l'écran et par chiffres_compta
+      if (SANS_ARGENT.test(`${texte} ${c.fournisseur || ''}`)) { if (compte(m)) horsTreso.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'écriture'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, sansArgent: true }); continue; }
       if (c.ligne === 294 && sansInterets) {
         // intérêts : déjà dans la mensualité lue sur le relevé. Ligne qui mêle intérêts et assurance alors que l'assurance n'est pas
         // dans la mensualité : rien n'est retiré (pas sûr), l'appartement est « à vérifier » (relecture du 09/12, M9)
@@ -296,7 +298,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       }
     });
     alertes.push(...al); doutes.push(...dt);
-    return { nom: b.nom, ...somme, familles, detail, reste: somme.loyers - somme.depenses - somme.pret - somme.impots, complet, prets: infoPrets, achats, _sansLoyer: sansLoyer, moisSansLoyer,
+    return { nom: b.nom, ...somme, familles, detail, horsTresorerie: horsTreso, reste: somme.loyers - somme.depenses - somme.pret - somme.impots, complet, prets: infoPrets, achats, _sansLoyer: sansLoyer, moisSansLoyer,
       ...(prets === undefined ? { pretAVerifier: true } : {}), ...(aVerifier.length ? { aVerifier } : {}), alertes: al, doutes: dt, manques: al.map((a) => a.texte), ...(finAnNote ? { note: finAnNote } : {}) };
   });
   // C1 : année ouverte, mois fini sans AUCUNE ligne de loyer au registre (tous biens) = « loyers pas encore saisis », jamais un 0 sûr.

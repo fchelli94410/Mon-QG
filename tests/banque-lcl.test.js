@@ -1,4 +1,4 @@
-// D218 : documents de LCL (structure des listes relevée le 15/12/2026, valeurs inventées)
+// D220 : documents de LCL (structure des listes relevée le 15/12/2026, valeurs inventées)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const LISTE = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', im
 const papier = (j, t) => ({ datprddoccli: j, liblg_typdoc: `${t}   `, libsoufamdoc_1: 'x', downloadToken: `jeton-${j}` });
 const releve = (j, n = '111111') => ({ datprddoccli: j, codlccpt: 'T', numageclicl: '00000', numcptclicl: n, downloadToken: `r-${j}-${n}` });
 
-test('D218 : LCL : chaque titre suit la liste fixe, les conventions sont laissées et dites', () => {
+test('D220 : LCL : chaque titre suit la liste fixe, les conventions sont laissées et dites', () => {
   for (const [t, r] of Object.entries({ 'Imprimé Fiscal Unique': 'fiscal', "Relevé annuel d'intérêts sur prêt immobilier": 'interets', "Tableau d'amortissement prêt immobilier": 'prets', "Lettre d'information annuelle Assurance Des Emprunteurs": 'prets', 'Relevé de frais': 'frais', "Attestation de votre contrat d'assurance": 'assurances', 'Rendez-Vous Gestion du Budget': null })) assert.equal(regleLcl(t), r, t);
   for (const r of ['fiscal', 'interets', 'prets', 'frais', 'assurances', 'releves']) assert.ok(LISTE.some((x) => x.id === r), r);
   const { docs, hors } = documentsLcl('lcl', { releves: [releve('2026-12-04'), releve('2026-12-04', '222222'), releve('2019-04-05')], papiers: [papier('2019-04-30', "Tableau d'amortissement prêt immobilier"), papier('2019-04-30', "Tableau d'amortissement prêt immobilier"), papier('2019-01-17', 'Relevé de frais'), papier('2026-01-09', 'Convention')] }, { liste: LISTE, an: 2026 });
@@ -18,7 +18,7 @@ test('D218 : LCL : chaque titre suit la liste fixe, les conventions sont laissé
   assert.equal(new Set(docs.map((d) => d.nom)).size, 4, 'jamais deux documents sous le même nom');
   assert.deepEqual(hors, ['Convention']);
 });
-test('D218 : LCL : PDF vérifié, session tombée = arrêt net et dit, jeton jamais au journal', async () => {
+test('D220 : LCL : PDF vérifié, session tombée = arrêt net et dit, jeton jamais au journal', async () => {
   const sortie = fs.mkdtempSync(path.join(os.tmpdir(), 'lcl-')), journal = [], reponses = [{ statut: 200, b64: Buffer.from('%PDF-1.3 essai').toString('base64') }, { statut: 401 }];
   const rep = (nom, corps) => ({ url: () => `https://x/api/user/documents/${nom}?a=1`, ok: () => true, json: async () => corps, request: () => ({ method: () => 'GET', allHeaders: async () => ({ 'x-authorization': 'SECRET' }) }) });
   const tous = [rep('accounts_statements', [releve('2026-12-04'), releve('2026-11-05'), releve('2026-10-05')]), rep('documents', [])];

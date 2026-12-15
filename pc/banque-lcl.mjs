@@ -1,4 +1,4 @@
-// D218 (15/12/2026) : documents de LCL pris par le robot du PC, après sa connexion. LECTURE SEULE : page « Mes documents », dont le
+// D220 (15/12/2026) : documents de LCL pris par le robot du PC, après sa connexion. LECTURE SEULE : page « Mes documents », dont le
 // site lit deux listes (relevés des comptes ; crédits, fiscalité, assurances, frais), puis les PDF. Rien de cliqué, rien d'envoyé.
 import fs from 'node:fs';
 import path from 'node:path';

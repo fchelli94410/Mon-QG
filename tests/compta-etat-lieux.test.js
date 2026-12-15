@@ -82,7 +82,7 @@ test('photo() : registre et agenda lus, copie gardée seulement si tout est lu',
   const rendezVous = async () => ({ agenda: 'ok', evenements: [{ titre: 'a', debut: '2099-12-10' }, { titre: 'b' }, { titre: 'vieux', debut: '2000-01-01T08:00:00' }] });
   const q = new URLSearchParams('an=2026');
   const o = await photo('lmnp', q, null, { ce, chiffres, rendezVous, at: 'jeton' });
-  assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10, resultatComptable: 40 }]); // DC42 : 100 − 50 − 10
+  assert.deepEqual(o.biens, [{ nom: 'X', recettes: 100, charges: 50, amort: 10, resultatComptable: 40, lignes: [] }]); // DC42 : 100 − 50 − 10 ; D218 : lignes lues du registre (aucune ici)
   assert.equal(o.rdv.length, 1); assert.equal(o.close, false); assert.equal(gardes.length, 1);
   const o2 = await photo('lmnp', q, null, { ce, chiffres, rendezVous: async () => ({ agenda: 'absent', evenements: [] }), at: null });
   assert.equal(o2.biensErreur, 'Connexion OneDrive indisponible'); assert.equal(gardes.length, 1, 'erreur jamais gardée');
