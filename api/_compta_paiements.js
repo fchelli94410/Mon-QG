@@ -56,7 +56,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set();
   const reste = [];
   // 1 et 4 d'abord (sans débit), puis les débits exacts des lignes datées au jour avant celles datées du mois (plus sûres)
@@ -72,7 +72,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const v = cts(c.montant);
     if (v == null || v === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: cleLigne(c) }); continue; }
     const [d0, d1] = fenetre(c.date, an), credit = v < 0, a = Math.abs(v);
-    const dans = D.filter((x) => !pris.has(x.i) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1);
+    const dans = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1); // D250 : débit du compte du gérant = ce bien seul
     // relecture D222 : 1) même montant ET nom du fournisseur dans le libellé ; 2) montant seul : un seul débit possible, montant non rond
     const mot = motFournisseur(c.fournisseur), avecNom = mot ? dans.filter((x) => x.lib.includes(mot)) : [];
     const cand = avecNom.length ? avecNom : dans.length === 1 && a % 1000 !== 0 ? dans : [];
@@ -87,7 +87,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
     if (mot && v) {
       const [, d1] = fenetre(c.date, an);
-      const cand = D.filter((x) => !pris.has(x.i) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
+      const cand = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
       let s = 0, n = 0;
       for (const x of cand) { s += x.c || 0; n++; if (s >= Math.abs(v)) break; }
       if (n > 1 && s === Math.abs(v)) { cand.slice(0, n).forEach((x) => pris.add(x.i)); out.set(c.id, { comment: 'somme', debits: cand.slice(0, n), cle: k }); continue; }
@@ -153,7 +153,7 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     const vu = new Map();
     for (const x of V) if (x.cand.length === 1 && vise.get(x.cand[0].i) === 1) vu.set(x.v.id, x.cand[0]);
     // D250 : mouvement du compte mandant de l'agence (relevé de gérance lu sans erreur) = mouvement lu : aucun crédit bancaire pris
-    for (const v of releves.versements) if (v && v.id && v.mandant) vu.set(v.id, { i: `mandant:${v.id}`, mandant: true, fichier: v.fichier });
+    for (const v of releves.versements) if (v && v.id && v.mandant && !v.bloque) vu.set(v.id, { i: `mandant:${v.id}`, mandant: true, fichier: v.fichier });
     // relecture D250 : un virement de l'agence au propriétaire (acompte) n'est qu'un transfert du compte mandant vers la banque :
     // jamais un 2e encaissement ; les crédits qui nomment un payeur tenu en compte mandant ne servent à aucune autre étape
     const mandants = [...new Set(releves.versements.filter((v) => v && v.mandant && v.payeur).map((v) => sansAccent(v.payeur)))];

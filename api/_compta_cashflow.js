@@ -247,14 +247,22 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
   const debitsLus = (lignesBanque || []).filter((l) => l && !libPrets.some((r) => r.test(String(l.libelle || ''))) && !/^perso\b/i.test(String(l.raison || '')));
   const paiements = !close && lignesBanque ? relierPaiements({ an, retenu, estPaye: (k, b) => paye('paye_autrement', k, b), estNonPaye: (k, b) => paye('pas_paye', k, b),
-    debits: debitsLus,
+    debits: [...debitsLus, ...(releves && Array.isArray(releves.debitsMandant) ? releves.debitsMandant : [])], // D250 : débits du compte du gérant
     couverture: pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null,
     lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !estBloc(c.objet) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
   // D247 : chaque loyer relié au crédit lu qui l'a encaissé (versement d'un gérant = loyers − ses retenues)
   // relecture D247 : crédits = entrées du pointage seules (jamais les lignes de dépenses) ; compte attitré à d'autres biens = refusé
   const nomsBiens = (biens || []).map((b) => b.nom);
   const biensDe = (/** @type {string} */ compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); return r && r[1] instanceof RegExp ? nomsBiens.filter((n) => r[1].test(sansAccents(n))) : null; };
-  const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, nommes, biensDe, releves, credits: pointage && Array.isArray(pointage.entrees) ? pointage.entrees : [], // crédits : « entrees » du pointage (robots/pointage-run.mjs)
+  // D250 relecture : dépense payée par l'agence (débit du compte du gérant) reliée à aucune charge du registre : le mois du relevé ne
+  // prouve aucun loyer (sinon une sortie d'argent manquerait en trésorerie)
+  const mandantLibres = new Set();
+  if (paiements && releves && Array.isArray(releves.debitsMandant) && releves.debitsMandant.length) {
+    const pris = new Set([...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : [])));
+    releves.debitsMandant.forEach((d, j) => { if (!pris.has(debitsLus.length + j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
+  }
+  const relevesSurs = releves && mandantLibres.size ? { ...releves, versements: releves.versements.map((v) => (mandantLibres.has(v.id) ? { ...v, bloque: true } : v)) } : releves;
+  const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, nommes, biensDe, releves: relevesSurs, credits: pointage && Array.isArray(pointage.entrees) ? pointage.entrees : [], // crédits : « entrees » du pointage (robots/pointage-run.mjs)
     loyers: (biens || []).flatMap((b) => (b.lignesRecettes || []).map((r, i) => ({ ...r, id: `${b.nom}|${i}`, bien: b.nom })).filter((r) => r && r.compte && !estBloc(r.objet))),
     retenues: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom, pay: paiements && paiements.get(`${b.nom}|${i}`) })).filter((c) => c.pay && c.pay.comment === 'retenu')) }) : null;
   // D248 : fichier, dossier ou ligne de relevé de versement illisible (le versement concerné ne prouve rien) : dites, relues seules au prochain calcul

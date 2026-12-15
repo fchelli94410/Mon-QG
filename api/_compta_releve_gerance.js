@@ -319,7 +319,7 @@ export function lireReleveImmeuble(texte, fichier = '') {
       lots[cible].retenues += d.centimes;
       lots[cible].retenuesDetail.push({ libelle: d.libelle, centimes: d.centimes });
     } else if (cible !== null && cible !== undefined) lots[cible].autres.push({ libelle: d.libelle, centimes: d.centimes });
-    else autres.push({ libelle: d.libelle, centimes: signe * d.centimes });
+    else autres.push({ libelle: d.libelle, centimes: signe * d.centimes, date: d.date });
   });
 
   // Compte : « Solde précédent X » (sens non écrit), « Versements effectués » (virements au propriétaire), « Total du compte D C ».
