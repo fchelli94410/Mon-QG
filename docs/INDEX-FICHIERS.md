@@ -567,4 +567,5 @@
 | `tests/soldes-releves.test.js` | D229 : bloquant soldes des relevés au centime, appartement « non arrêté » si écart |
 | `tests/totaux-bloc.test.js` | D242 : bloquant total saisi en bloc (2 mois ou plus) hors trésorerie, dit « à découper » |
 | `tests/disponibilites-lmnp.test.js` | D244 : bloquant disponibilités au 31/12 = soldes de clôture lus des relevés de décembre |
+| `tests/pieces-tresorerie.test.js` | D245 : bloquant dépense payée sans pièce hors trésorerie |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

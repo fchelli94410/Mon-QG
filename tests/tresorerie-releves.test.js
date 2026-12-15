@@ -9,7 +9,7 @@ const P = await import('../api/_compta_paiements.js');
 const { LMNP } = await import('../api/_config.js');
 
 const C = (date, montant, fournisseur, objet = '', justificatif = '') => ({ date, deductible: montant, montant, ligne: 242, traitement: 'Charge', categorie: 'Gestion', fournisseur, objet, justificatif });
-const D = (date, montant, libelle, sens) => ({ date, montant, libelle, compte: 'CPT', ...(sens ? { sens } : {}) });
+const D = (date, montant, libelle, sens) => ({ date, montant, libelle, compte: 'CPT', statut: 'justifié', justif: 'piece.pdf', ...(sens ? { sens } : {}) });
 const LUS = Array.from({ length: 11 }, (_, i) => ({ compte: 'CPT', mois: `2031-${String(i + 1).padStart(2, '0')}` })); // relevés lus de janvier à novembre
 const RETENU = /plateforme|g[ée]rant/i;
 const cf = (charges, lignes, regles = []) => cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true }], lignesCharges: charges }], config: [{ nomCourt: 'A', prets: [], _retenu: RETENU }], pointage: { lignes, releves: LUS }, regles });
@@ -26,7 +26,7 @@ test('BLOQUANT : factures saisies sans aucun débit lu = hors trésorerie (compt
 });
 
 test('BLOQUANT : retenue d’un gérant ou d’une plateforme = argent parti (loyer compté brut), sans débit', () => {
-  const r = cf([C('2031-09', 36156, 'Gérant X', 'honoraires', 'Relevés gérant'), C('2031-09', 284644, 'Plateforme', 'commissions')], []);
+  const r = cf([C('2031-09', 36156, 'Gérant X', 'honoraires', 'Relevés gérant'), C('2031-09', 284644, 'Plateforme', 'commissions', 'Factures plateforme')], []);
   assert.equal(r.biens[0].depenses, 36156 + 284644);
 });
 
@@ -46,7 +46,7 @@ test('somme de débits du même fournisseur depuis janvier (ligne qui regroupe d
 });
 
 test('boutons : « payées autrement » les recompte, « pas payées » les laisse dehors sans plus rien demander', () => {
-  const c = C('2031-10-30', 30000, 'Conciergerie du coin', 'ménage');
+  const c = C('2031-10-30', 30000, 'Conciergerie du coin', 'ménage', 'Facture F-1.pdf');
   const k = P.cleLigne(c);
   const paye = cf([c], [], [{ empreinte: empreintePoint('A', `paye_autrement ${k}`, '2031'), statut: 'regle' }]);
   assert.equal(paye.biens[0].depenses, 30000);
@@ -109,7 +109,7 @@ test('BLOQUANT D224 : chaque trésorerie dit sur quoi elle est arrêtée (dépen
   const r = cf([C('2031-04-01', 2000, 'Boutique', 'a'), C('2031-10-30', 30000, 'Conciergerie du coin', 'ménage'), C('2031-09', 36156, 'Gérant X', 'honoraires', 'Relevés gérant')],
     [D('2031-04-03', 20, 'CB BOUTIQUE')]);
   const p = r.biens[0].preuve;
-  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, blocs: 0, enBloc: 0, loyersRapproches: false, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
+  assert.deepEqual(p, { depensesProuvees: 2, depensesAVerifier: 0, aProuver: 30000, lignesAProuver: 1, sansPiece: 0, aProuverPiece: 0, blocs: 0, enBloc: 0, loyersRapproches: false, soldes: { justes: 0, ecarts: 0, nonLus: 0 } });
   assert.equal(r.total.preuve.depensesProuvees, 2);
   assert.equal(r.total.preuve.aProuver, 30000);
   assert.equal(r.total.preuve.loyersRapproches, false, 'jamais dit rapproché tant que ce n’est pas codé');

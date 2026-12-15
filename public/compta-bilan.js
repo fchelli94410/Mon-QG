@@ -59,7 +59,7 @@
   function preuveDe(ui, x) {
     if (!x || typeof x.depensesProuvees !== 'number') return '';
     const e = (c) => signe(ui, c).replace(/^[+−-]\s*/, '');
-    return `<div class="s cf-st" style="color:#92400E">Arrêté sur ${x.depensesProuvees} dépense${x.depensesProuvees > 1 ? 's' : ''} prouvée${x.depensesProuvees > 1 ? 's' : ''} par la banque${x.depensesAVerifier ? `, ${x.depensesAVerifier} à vérifier` : ''}${x.lignesAProuver ? ` · ${e(x.aProuver)} à prouver (${x.lignesAProuver} ligne${x.lignesAProuver > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.blocs ? ` · ${e(x.enBloc)} en bloc à découper (${x.blocs} ligne${x.blocs > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.loyersRapproches ? '' : ' · loyers pas encore rapprochés des versements'}${soldesDe(x.soldes)}</div>`;
+    return `<div class="s cf-st" style="color:#92400E">Arrêté sur ${x.depensesProuvees} dépense${x.depensesProuvees > 1 ? 's' : ''} prouvée${x.depensesProuvees > 1 ? 's' : ''} par la banque${x.depensesAVerifier ? `, ${x.depensesAVerifier} à vérifier` : ''}${x.lignesAProuver ? ` · ${e(x.aProuver)} à prouver (${x.lignesAProuver} ligne${x.lignesAProuver > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.sansPiece ? ` · ${e(x.aProuverPiece)} payés sans pièce (${x.sansPiece} ligne${x.sansPiece > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.blocs ? ` · ${e(x.enBloc)} en bloc à découper (${x.blocs} ligne${x.blocs > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.loyersRapproches ? '' : ' · loyers pas encore rapprochés des versements'}${soldesDe(x.soldes)}</div>`;
   }
   function phare(ui, cf, an, close, opt = OPT_LOC) {
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;

@@ -38,7 +38,7 @@ test('BLOQUANT : recette en bloc hors trésorerie ; découpée en lignes d’un 
 });
 
 test('BLOQUANT : un bloc ne prend jamais le débit de la vraie ligne du mois', () => {
-  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer' }], lignesCharges: [{ ...C('2031-03-01', 5000, 'Boutique', 'Fournitures janv.-mars'), justificatif: '' }, { ...C('2031-03-02', 5000, 'Boutique', 'Fournitures mars'), justificatif: '' }] }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [{ date: '2031-03-03', montant: 50, libelle: 'CB BOUTIQUE', compte: 'CPT' }], releves: LUS } });
+  const r = cashflowLMNP({ an: 2031, aujourdhui: '2031-12-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 1000000, compte: true, objet: 'Loyer' }], lignesCharges: [{ ...C('2031-03-01', 5000, 'Boutique', 'Fournitures janv.-mars'), justificatif: '' }, { ...C('2031-03-02', 5000, 'Boutique', 'Fournitures mars'), justificatif: '' }] }], config: [{ nomCourt: 'A', prets: [], _retenu: /g[ée]rant/i }], pointage: { lignes: [{ date: '2031-03-03', montant: 50, libelle: 'CB BOUTIQUE', compte: 'CPT', statut: 'justifié', justif: 'ticket.pdf' }], releves: LUS } });
   assert.equal(r.biens[0].depenses, 5000, 'la ligne de mars garde son débit');
   assert.equal(r.biens[0].horsTresorerie.filter((x) => x.sansDebit).length, 0);
 });
