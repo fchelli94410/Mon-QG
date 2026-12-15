@@ -135,3 +135,21 @@ test('Avis « nouveau document disponible » (AG2R) : pas de tâche ; l’attest
   assert.equal(estConnexion(m('Un nouveau document « Attestation fiscale » est disponible dans votre espace')), false);
   assert.equal(estConnexion(m('Relevé de gérance')), false);
 });
+
+test('C150 : deuxième mail au même objet long (ou différent seulement à la fin) : il a quand même sa tâche, jour lisible', async () => {
+  const { tacheDuMail } = await import('../api/_mailtache.js');
+  const Q = await import('../api/_coeur/claude.js'), { baseMemoire } = await import('../api/_coeur/base.js'), { imposerCopie } = await import('../api/_coeur/copieNotion.js');
+  imposerCopie(false);
+  try {
+    const debut = 'Relance concernant la facture de régularisation des charges de copropriété du lot';
+    for (const [a, b] of [[debut, debut], [debut + ' principal et annexes', debut + ' principal et annexes'], [debut + ' principal, appartement nord', debut + ' principal, appartement sud']]) {
+      const base = baseMemoire({});
+      Q.brancherBase(base);
+      for (const [id, s, j] of [['a'.repeat(30), a, '14'], ['b'.repeat(30), b, '15']]) await tacheDuMail({ id, subject: s, receivedDateTime: `2026-12-${j}T08:00:00Z`, from: { emailAddress: { name: 'Paul Martin', address: 'paul@exemple.fr' } } }, '');
+      const l = await base.lire('qg_taches');
+      assert.equal(l.length, 2);
+      assert.match(l[1].titre, /» \(Paul Martin\) \(mail du 15\/12\)$/);
+      assert.ok(l.every((t) => t.titre.length <= 120));
+    }
+  } finally { imposerCopie(null); Q.brancherBase(null); }
+});
