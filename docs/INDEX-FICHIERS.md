@@ -376,6 +376,8 @@
 | `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
 | `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
 | `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |
+| `pc/banque-lcl.mjs` | D218 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
+| `tests/banque-lcl.test.js` | D218 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
 | `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
