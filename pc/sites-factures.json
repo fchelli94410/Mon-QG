@@ -47,7 +47,7 @@
     { "id": "binance", "qg": "s-binance", "n": 25, "nom": "Binance", "type": "banque", "connexion": "https://accounts.binance.com/fr/login", "documents": null, "paiement": null, "profil": "https://www.binance.com/fr/my/settings/profile", "connexionSeule": false, "remarque": "double authentification : Franck ; lecture seule ; aucune adresse publique sûre des relevés ; adresses ajoutées le 06/12 au soir d'après les pages d'aide (à vérifier au passage) ; 07/12/2026 : aide Binance : Wallet › Account Statement (relevé par date) ; pas d'adresse de page publiée : toujours null", "source": "woob modules/binance (interface à clé, pas de page) ; 07/12/2026 : https://www.binance.com/en/support/faq/detail/e12bc83ec9ba4e96a076d2b4a4419182" }
   ],
   "exclus": [
-    { "nom": "impots.gouv", "raison": "SEC3 : aucune connexion à impots.gouv" },
+    { "nom": "impots.gouv", "raison": "SEC3 changée le 15/12/2026 (D223) : connexion permise en lecture seule avec l'identifiant du coffre ; reste exclu tant que le robot n'a pas son mode lecture seule codé et testé" },
     { "nom": "FranceConnect", "raison": "SEC3 : aucune connexion par FranceConnect" },
     { "nom": "OHM Énergie", "raison": "a déjà son propre robot (robots/ohm.mjs)" },
     { "nom": "Anthropic", "raison": "factures par mail" },
