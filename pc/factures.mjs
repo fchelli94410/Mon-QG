@@ -632,12 +632,12 @@ async function passerLesSites() {
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
-      // D209 : Crédit Agricole : espace prouvé par le titulaire écrit sur chaque document ; liste fixe « listeBanque » ; la banque freine, 25 min au plus
-      else if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)) });
       // D94 : plusieurs espaces d'une même banque partagent la page des documents ; tant que le bon espace n'est pas prouvé
       // sur la page, rien n'est téléchargé (jamais les relevés d'un compte rangés sous un autre)
-      else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; log(`[${s.id}] ${b.erreur}`); }
+      else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { if (!s.titulaire) b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; if (b.erreur) log(`[${s.id}] ${b.erreur}`); }
       else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
+      // D209 : Crédit Agricole, au téléchargement comme au passage (une seule connexion par jour) : titulaire prouvé sur chaque document, liste fixe, 25 min au plus
+      if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)) });
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
   }

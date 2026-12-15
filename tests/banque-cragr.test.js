@@ -59,3 +59,11 @@ test('D209 : session fermée par la banque = arrêt net, les papiers d’impôts
   await prendreCragr(page, { id: 'banque', titulaire: 'DUPONT' }, b, Date.now() + 60000, { log: () => {}, pris: {}, jour: '2026-12-15', sortie: fs.mkdtempSync(path.join(os.tmpdir(), 'cragr-')), liste: CONF.listeBanque });
   assert.deepEqual(demandes, ['5', '1']); assert.equal(b.pris, 1); assert.match(b.erreur, /session fermée/);
 });
+test('D209 : robot : prise au téléchargement et au passage, sans quitter la page de la banque après la connexion', () => {
+  const code = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  assert.match(code, /\n {6}if \(r\.resultat === 'seul' && s\.titulaire\) await prendreCragr\(/, 'hors du « else » du passage');
+  const banques = CONF.sites.filter((s) => s.titulaire);
+  assert.equal(banques.length, 3);
+  // ouvrir l'adresse du hub sans passer par le menu donne une page d'erreur (vu le 15/12) : documents reste vide
+  for (const s of banques) { assert.equal(s.documents, null, s.id); assert.ok(s.clavierVirtuel, s.id); }
+});
