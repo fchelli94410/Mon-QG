@@ -30,7 +30,8 @@ export function garderSessions(profil) {
 // (relecture D196) Chrome peut remettre par défaut un réglage de démarrage écrit à la main (préférences protégées) :
 // en plus, le robot garde lui-même ses cookies de session (sans date de fin) dans un fichier du PC à la fin de chaque
 // lancement et les remet au suivant. Le fichier reste sur le PC (IndexDocs), comme le profil ; jamais copié ni envoyé.
-export const deSession = (cookies) => (cookies || []).filter((c) => c && c.name && c.domain && (c.expires === -1 || c.expires === undefined));
+// D227 : jamais la session d'impots.gouv ni de FranceConnect dans ce fichier
+export const deSession = (cookies) => (cookies || []).filter((c) => c && c.name && c.domain && !/(impots|franceconnect)\.gouv\.fr$/i.test(c.domain) && (c.expires === -1 || c.expires === undefined));
 export function sauverCookiesSession(fichier, cookies) {
   const l = deSession(cookies);
   fs.writeFileSync(fichier, JSON.stringify(l));

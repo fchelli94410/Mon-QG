@@ -334,7 +334,7 @@ async function connecterSeul(page, s, fin) {
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
-    const propre = { bunq: connecterBunq, sg: connecterSg, impotspart: connecterImpots }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
+    const propre = { bunq: connecterBunq, sg: connecterSg, impotspart: connecterImpots }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, modeRefus, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
     if (s.clavierVirtuel) return await connecterClavier(page, s, fin, acces); // D94 : pavé de chiffres
     await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
@@ -643,7 +643,7 @@ async function passerLesSites() {
       const prise = { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => garderPris() };
       if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, prise);
       if (['seul', 'deja'].includes(r.resultat) && prendre) await prendre(page, s, b, Date.now() + 10 * 60000, prise);
-    } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
+    } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (s.lectureSeule) await ctx.clearCookies({ domain: /impots\.gouv\.fr$/i }).catch(() => {}); if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
   }
   garderPris();
