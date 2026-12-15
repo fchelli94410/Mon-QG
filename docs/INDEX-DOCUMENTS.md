@@ -45,7 +45,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
 | `docs/ETUDE-TIIME.md` | Étude : récupérer les factures reçues par Tiime (plateforme agréée de FCI, offre gratuite), avec sources | en vigueur |
-| `docs/ETUDE-MARCHE-RAPPROCHEMENT.md` | Étude du 15/12 : fonctionnement de Pennylane, Indy, Tiime et Qonto (rapprochement, pièces, doublons, factures dues, relances, clic), sources officielles ; règles MAR1-MAR8 (D225) | en vigueur |
+| `docs/ETUDE-MARCHE-RAPPROCHEMENT.md` | Étude du 15/12 : fonctionnement de Pennylane, Indy, Tiime et Qonto (rapprochement, pièces, doublons, factures dues, relances, clic), sources officielles ; règles MAR1-MAR8 (D291) | en vigueur |
 | `docs/ETUDE-NUITEES.md` | Étude des meilleures méthodes pour compter les nuits de courte durée (Booking, Airbnb, Abritel, Smoobu, Cleerz, DAC7), avec sources | en vigueur |
 | `docs/LISTE-100.md` | Liste figée des points restants pour finir l'application à 100 % (rien n'est ajouté sans Franck) | en vigueur |
 | `docs/POINT-ETAPE.md` | Où on en est, nouvelle façon de travailler (un sujet à la fois), ordre des sujets | en vigueur |

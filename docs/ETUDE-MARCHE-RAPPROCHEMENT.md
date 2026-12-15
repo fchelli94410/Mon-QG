@@ -3,7 +3,7 @@
 Demande : coordinateur pour Franck, 15/12/2026 vers 12 h 40 Paris (fonctionnement, pas design). Lecture seule, aucun code.
 Méthode : centres d'aide et pages officielles des 4 éditeurs, lus le 15/12/2026. Une case « pas documenté » veut dire :
 rien trouvé dans la doc officielle lue, pas « n'existe pas ». Rien n'est déduit (règle CLAUDE.md « Rien n'est deviné »).
-Règles retenues : cahier des charges MAR1 à MAR8, décision D225.
+Règles retenues : cahier des charges MAR1 à MAR8, décision D291.
 
 ## 1. Tableau comparatif
 
