@@ -306,6 +306,7 @@
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
 | `public/copie-ecran.js` | Pages /lmnp, /perso, /gestion (09/12, D43, SUI6) : dernière lecture datée montrée tout de suite, bandeau « Lecture du … affichée, relecture en cours », échec écrit |
+| `public/question-claude.js` | Pages compta (/compta, /lmnp, /gestion, /perso, /pieces, sociétés) (15/12, D211, SUI23) : bouton « Poser une question » qui ouvre Claude (claude.ai/new?q=) pré-rempli avec le contexte de la page et l'outil Mon QG, 0 € |
 | `public/marchands.js` | Page LMNP, point 3 (07/12) : lignes du relevé mal lues, règles « sans facture » à valider, dépenses sans papier par marchand (case « perso », rien coché d'avance) |
 
 ## robots/ — GitHub Actions
