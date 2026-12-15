@@ -62,3 +62,10 @@ export function bilanSeance(sites = {}) {
     texte: lignes.map((l) => `${l.nom} : ${l.etat}`).join(' | ')
   };
 }
+
+// D209 (15/12/2026) : banque qui demande une validation dans son appli (N26) : le robot a tapé l'identifiant et le mot de passe du
+// coffre ; il attend que Franck valide sur son téléphone (2 min au plus) et ne clique rien. Vrai dès que la page est connectée.
+export async function validationTelephone(page, connecte, fin, pause = 2000) {
+  for (const limite = Math.min(fin, Date.now() + 120000); Date.now() < limite; await page.waitForTimeout(pause)) if (await connecte(page).catch(() => false)) return true;
+  return false;
+}

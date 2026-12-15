@@ -38,7 +38,7 @@ test('les 3 espaces Crédit Agricole (FCI, perso, Chelsy) se connectent seuls pa
     assert.ok(!s.deconnecte.test('https://espace-client.credit-agricole.fr/ca-paris/particulier/synthese'), id);
   }
   // D200 (15/12/2026) : LCL aussi (pavé au nom des chiffres, téléphone tous les 90 jours seulement)
-  for (const s of CONF.sites.filter((x) => x.type === 'banque' && !CA.includes(x.id) && x.id !== 'lcl')) assert.equal(s.connexionSeule, false, s.id);
+  for (const s of CONF.sites.filter((x) => x.type === 'banque' && !CA.includes(x.id) && x.id !== 'lcl' && !x.telephone)) assert.equal(s.connexionSeule, false, s.id);
 });
 
 test('le robot ne garde jamais le code : effacé après la saisie, jamais écrit dans le journal', () => {
@@ -53,5 +53,5 @@ test('le robot ne garde jamais le code : effacé après la saisie, jamais écrit
   // relecture : rien tapé hors de la page de connexion ; jamais d'attente sans fin ; aucun relevé téléchargé tant que l'espace n'est pas prouvé
   assert.match(f, /if \(!s\.deconnecte\.test\(page\.url\(\)\)\) return/);
   assert.match(f, /attente < 1000/);
-  assert.match(code, /s\.clavierVirtuel\) \{ b\.erreur = 'connecté ; téléchargement des relevés pas encore fait/);
+  assert.match(code, /s\.clavierVirtuel\) \{ if \(!s\.titulaire\) b\.erreur = 'connecté ; téléchargement des relevés pas encore fait/);
 });
