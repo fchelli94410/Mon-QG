@@ -125,7 +125,7 @@
     const ailleurs = aj && !aj.length && vl ? vl.aJustifier : null; // perso : débits jugés avec la location meublée
     return {
       close: !b && !!d.annee_close, // année close : relevés plus jugés (banque: null), affiché « année close » et non « à vérifier »
-      manquants: { n: nManquants, cases: cases || [], releves, malLus, banqueConnue, casesConnues: !!cases },
+      manquants: { n: nManquants, cases: cases || [], releves, malLus, autres: liste(bq.autresDocuments).filter(Boolean), banqueConnue, casesConnues: !!cases }, // D312
       doublons: { n: dbl ? dbl.length : null, liste: dbl || [] },
       depenses: { n: ailleurs != null ? ailleurs : aj ? aj.length : null, liste: aj || [], ailleurs, voirLmnp: vl },
     };
@@ -186,6 +186,9 @@
       const fic = sansExt(x.nom || x.fichier || ''); // C2 (lot D66) : nom du fichier replié
       h += `<div class="mt"><div><div class="t">Relevé mal lu${x.compte ? ` · ${esc(x.compte)}` : ''}</div><div class="s">redéposer un relevé lisible${fic ? `<details class="cf-det"><summary>détail</summary><div class="s">${esc(fic)}</div></details>` : ''}</div></div>${deposer(ui)}</div>`;
     }
+    // D312 : documents de banque rangés avec les relevés mais qui n'en sont pas : dits (jamais cachés), rien à faire
+    const autres = liste(m.autres);
+    if (autres.length) h += `<div class="mt"><div><div class="t">Pas des relevés de compte (${autres.length})</div><div class="s">ignorés par le pointage, rien à faire<details class="cf-det"><summary>détail</summary><div class="s">${autres.map((x) => esc(sansExt(x.nom || ''))).join('<br>')}</div></details></div></div></div>`;
     if (m.n === 0) h += '<div class="mt"><div class="s">Aucun papier manquant.</div></div>';
     return h;
   }

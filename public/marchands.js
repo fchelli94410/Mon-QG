@@ -23,7 +23,7 @@
     let d;
     try { const r = await fetch(`/api/home?op=lmnp-marchands&an=${encodeURIComponent(an)}`, { credentials: 'same-origin' }); if (!r.ok) return; d = await r.json(); } catch { return; }
     if (!d || d.absent) { zone.innerHTML = ''; return; }
-    const m = d.marchands || [], ml = d.malLues || [], sm = d.sansMarchand || [], rg = (d.regles || []).filter((x) => x.n || !x.valideLe);
+    const m = d.marchands || [], ml = d.malLues || [], sm = d.sansMarchand || [], rg = (d.regles || []).filter((x) => !x.source && (x.n || !x.valideLe)); // D310 : règle sourcée = pièce non requise, rien à valider
     if (!m.length && !ml.length && !sm.length && !(d.pro || []).length && !rg.some((x) => !x.valideLe)) { zone.innerHTML = ''; return; }
     const blocs = [];
     if (ml.length) blocs.push(`<section class="bloc"><h2>Lignes du relevé mal lues (${ml.length})</h2><p class="sous">Le libellé n'a pas pu être lu : le montant peut être faux. Regarde ces débits sur le relevé ; ils ne sont classés nulle part.</p><ul class="afaire marchands">${ml.map((e) => `<li><span class="bien">${esc(e.compte)}</span><span>${esc(fr(e.date))} · ${esc(eur(e.montant))}<br><span class="ou">${esc(e.libelle) || '(libellé vide)'}</span></span><span></span></li>`).join('')}</ul></section>`);

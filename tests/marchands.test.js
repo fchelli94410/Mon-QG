@@ -100,7 +100,9 @@ test('pointage : plus de « perso probable », ligne mal lue = question, décisi
   const amz = r.find((l) => l.montant === 18.4);
   assert.equal(amz.statut, 'sans facture');
   assert.equal(amz.parDefautMixte, true);
-  assert.ok(amz.regleAValider);
+  // D310 (15/12) : règle sourcée dans les réglages (reglesSourcees) = pièce non requise, plus rien à valider, source gardée
+  assert.equal(amz.regleAValider, undefined);
+  assert.match(amz.regleSource, /CGI/);
   assert.equal(amz.marchand, 'amazon payments');
   const pro = pointer(ops, [], { 'marchand|amazon payments': 'pro|2026-12-08' }).find((l) => l.montant === 18.4);
   assert.equal(pro.statut, 'à justifier');

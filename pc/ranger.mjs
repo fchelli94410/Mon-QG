@@ -14,7 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { rangementBanque, memeTexte } from './ranger-banques.mjs'; // D209
+import { rangementBanque, memeTexte, copiesAussi, texteBrouille } from './ranger-banques.mjs'; // D209, D281
 import { nomRange, lireNomRange } from '../api/_nom_range.js'; // 06/12 (COL19) : nom unique, lu aussi par lireNom
 
 const GO = process.argv.includes('--go');
@@ -52,11 +52,12 @@ const CACHE_F = path.join(os.homedir(), 'IndexDocs', 'ranger-textes.json');
 let cache = null;
 export function texteDe(f, h) {
   // un scan déjà passé à l'OCR sans résultat n'est pas relu à chaque passage (repère « h:ocr », 90 s de gagnées par scan)
-  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && (cache[h].replace(/\s/g, '').length >= 50 || cache[h + ':ocr'])) return cache[h]; }
+  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && ((cache[h].replace(/\s/g, '').length >= 50 && !texteBrouille(cache[h])) || cache[h + ':ocr'])) return cache[h]; }
   let t = '';
   try { t = execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { t = ''; }
   // scan sans texte : OCR intégré à Windows (pc/ocr.ps1, gratuit, local)
-  if (t.replace(/\s/g, '').length < 50) { t = ocr(f) || t; if (h) cache[h + ':ocr'] = 1; }
+  if (t.replace(/\s/g, '').length < 50 || texteBrouille(t)) { // D281 : ou texte brouillé
+    t = ocr(f) || t; if (h) cache[h + ':ocr'] = 1; }
   if (h) cache[h] = t.slice(0, 4000);
   return t;
 }
@@ -227,6 +228,12 @@ function dejaParTexte(dossier, texte) {
   return textesDossier.get(dossier).find((x) => memeTexte(x.t, texte)) || null;
 }
 function rangerBanque(b, { f, h, source, texte, lignes, stats, prevus }) {
+  for (const c of copiesAussi(REGLES.aussi, b.site, texte)) {
+    const d = path.join(ONEDRIVE, c.dossier); if (dejaDans(d, h) || dejaParTexte(d, texte)) { lignes.push(['deja range', 'aussi', source, d]); continue; }
+    const p = placeLibre(d, c.nom, tailleDe(f), (x) => (prevus.has(x) ? prevus.get(x) : tailleDe(x))); if (!p.nom) continue;
+    const vers = path.join(d, p.nom); prevus.set(vers, tailleDe(f)); lignes.push(['copie', 'aussi', source, vers]); stats.copies++;
+    if (GO) { fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(f, vers); hashesDossier.get(d)?.add(h); }
+  }
   const dossier = path.join(ONEDRIVE, b.dossier), id = `banque-${b.site}`, le = new Date().toISOString().slice(0, 10), voulu = path.join(dossier, b.nom);
   const voisins = [dossier, ...(b.dossier.endsWith(String(b.an)) ? [path.join(path.dirname(dossier), String(b.an + 1))] : [])]; // l'IFU de l'année est parfois rangé dans l'année suivante
   const meme = voisins.some((d) => dejaDans(d, h) || dejaParTexte(d, texte)) || (b.mensuel && fs.existsSync(voulu));
