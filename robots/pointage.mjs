@@ -495,7 +495,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
   // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
   // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
-  return unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
+  return achatsAnnules(unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) }), ops);
 }
 
 // D101 (R5) : ticket groupé (« <enseigne> - 3 tickets … - <total> € », « Lot A 12 tickets ») = plusieurs paiements carte de la même
@@ -529,3 +529,33 @@ export { euros };
 
 // V3 : période d'un relevé et jugement d'un relevé lu (lu, 0 opération accepté, non lu) : robots/releves_lecture.mjs
 export { periodeDuReleve } from './releves_lecture.mjs';
+
+// D317 (15/12/2026) : achat annulé : débit encore à justifier, puis crédit du MÊME marchand sur le même compte, même montant au
+// centime, dans les 60 jours après : le marchand a rendu l'argent, ni charge ni recette, aucune pièce requise (PCG : l'avoir annule
+// la charge ; config/pointage.json › reglesSourcees). Un crédit n'annule qu'un débit ; marchand illisible ou ambigu : rien.
+export const ACHAT_ANNULE = 'achat annulé (remboursé au centime par le marchand)';
+const SANS_CODE_REMB = /\bremb(t|oursement)?\b|\brefund:?|\bretour\b/gi;
+/** @param {any[]} resultat @param {any[]} ops */
+export function achatsAnnules(resultat, ops) {
+  const cts = (x) => Math.round(Number(x) * 100), j = (d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
+  // relecture : jamais un virement (« de X » et « vers X » donnent le même marchand) : seulement un crédit écrit par la banque
+  // pour un marchand (remboursement carte, Refund, crédit carte bunq)
+  const VIREMENT = /\bvir(ement)?\b|\bvir\.|\bsepa\b|\bwero\b|\bremise\b|\bcheque\b|\bchq\b/i;
+  const credits = (ops || []).filter((o) => o && o.sens === 'credit' && !VIREMENT.test(String(o.libelle || '').split(' / ')[0])).map((o) => ({ o, m: cleMarchand(String(o.libelle || '').split(' / ')[0].replace(SANS_CODE_REMB, ' ')) }));
+  const tousDebits = (ops || []).filter((o) => o && o.sens !== 'credit');
+  const pris = new Set();
+  for (const l of [...resultat].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+    if (l.statut !== 'à justifier' || l.malLue) continue;
+    const m = cleMarchand(String(l.libelle || '').split(' / ')[0]);
+    if (!m) continue;
+    const cs = credits.filter((c) => !pris.has(c) && c.m === m && c.o.compte === l.compte && cts(c.o.montant) === cts(l.montant) && j(c.o.date) >= j(l.date) && j(c.o.date) - j(l.date) <= 60);
+    if (cs.length !== 1) continue;
+    // relecture : UN seul débit du compte (tous statuts) de ce marchand et de ce montant dans les 60 jours avant le crédit ; sinon
+    // le crédit rend peut-être une charge déjà justifiée : rien
+    const c0 = cs[0].o, memes = tousDebits.filter((o) => o.compte === l.compte && cts(o.montant) === cts(l.montant) && cleMarchand(String(o.libelle || '').split(' / ')[0]) === m && j(o.date) <= j(c0.date) && j(c0.date) - j(o.date) <= 60);
+    if (memes.length !== 1) continue;
+    pris.add(cs[0]);
+    resultat[resultat.indexOf(l)] = { ...l, statut: 'sans facture', raison: ACHAT_ANNULE, regleSource: sourceRegle(CONFIG_POINTAGE, ACHAT_ANNULE) || undefined, annulePar: `${cs[0].o.date}|${cts(cs[0].o.montant)}`, piste: undefined, candidat: undefined, marchand: undefined };
+  }
+  return resultat;
+}

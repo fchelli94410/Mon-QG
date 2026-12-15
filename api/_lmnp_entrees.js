@@ -284,6 +284,10 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     // D315 (15/12) : payeur dont la nature est écrite avec sa source (config/pointage.json › entrees.horsLmnp) : pas une recette LMNP
     const hors = (E.horsLmnp || []).find(([re]) => re.test(lib));
     if (!l.enRetard && hors) { classer(l, { lib: `pas une recette LMNP : ${hors[1]}`, sorte: 'hors LMNP' }); continue; }
+    // D317 (15/12) : crédit qui annule un achat au centime (robots/pointage.mjs › achatsAnnules a marqué ce débit) : pas une recette
+    const annule = (debits || []).find((d) => d && d.compte === l.compte && d.annulePar === `${l.date}|${cents(l.montant)}`);
+    const jumeaux = annule ? lignes.filter((x) => x.compte === l.compte && x.date === l.date && cents(x.montant) === cents(l.montant)).length : 0; // relecture : 2 crédits identiques = question
+    if (!l.enRetard && annule && jumeaux === 1) { classer(l, { lib: `achat du ${fr(annule.date)} annulé : le marchand a rendu le même montant au centime (pas une recette)`, sorte: 'remboursement' }); continue; }
     // D316 (15/12) : remboursement d'une commande : son n° (config › entrees.numeroCommande) est celui d'UN seul débit du même compte,
     // même montant au centime, avant l'entrée ; classé seulement si ce débit est perso (sinon les règles suivantes, puis question)
     const cmd = !l.enRetard && E.numeroCommande instanceof RegExp ? (lib.match(E.numeroCommande) || [])[0] : null;
