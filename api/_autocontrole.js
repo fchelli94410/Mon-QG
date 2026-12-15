@@ -75,7 +75,7 @@ export function autocontroleChiffres(ch) {
   add(sommeExacte([t.recettes, -t.charges], t.avantAmort, 'recettes − charges ↔ résultat avant amortissement'));
   for (const b of ch.biens || []) {
     add(sommeExacte((b.parCategorie || []).map((x) => x.montant), b.charges, `${b.nom} : charges par catégorie ↔ charges du bien`));
-    const mois = (b.parMois || []).reduce((s, x) => s + x, 0) + (b.aDetailler || []).reduce((s, x) => s + x.montant, 0);
+    const mois = (b.parMois || []).reduce((s, x) => s + x, 0) + (b.aDetailler || []).reduce((s, x) => s + x.montant, 0) + (b.clotureRecettes || 0); // D234 : écritures de fin d'année (418, 487), sans mois d'encaissement
     add(sommeExacte([mois], b.recettes, `${b.nom} : recettes par mois (+ à détailler) ↔ recettes du bien`));
   }
   add(sommeExacte((ch.biens || []).map((b) => b.recettes), t.recettes, 'recettes des biens ↔ recettes totales'));

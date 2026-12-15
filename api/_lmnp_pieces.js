@@ -122,7 +122,9 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
       const ou = `Recettes (${b.nom}, ${r.source || ''} ${r.objet || ''})`;
       if (!rec) { erreurs.push(`${ou} : bien sans compte de recettes dans config/plan-comptable-lmnp.json`); continue; }
       const d = dater(r.date, ou); if (!d) continue;
-      deux('VT', d, `REC${p2(nR)}`, `${b.nom} ${r.source || ''} ${r.objet || ''}`.replace(/\s+/g, ' ').trim(), EX, { compte: String(rec.compte), lib: rec.lib || '' }, r.montant);
+      // D234 : écriture de fin d'année (418 / 487) contre son compte, journal OD, jamais contre le compte de l'exploitant
+      const cl = r.cloture && r.cloture.compte ? { compte: String(r.cloture.compte), lib: r.cloture.lib || '' } : null;
+      deux(cl ? 'OD' : 'VT', d, `${cl ? 'CLO' : 'REC'}${p2(nR)}`, `${b.nom} ${r.source || ''} ${r.objet || ''}`.replace(/\s+/g, ' ').trim(), cl || EX, { compte: String(rec.compte), lib: rec.lib || '' }, r.montant);
     }
     for (const c of b.lignesCharges || []) {
       if (c.traitement !== 'Charge' || !c.deductible) continue;
@@ -131,7 +133,8 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
       const k = compteCharge(c, b.nom, plan, reglesLigne);
       if ('erreur' in k) { erreurs.push(`${ou} : ${k.erreur}`); continue; }
       const d = dater(c.date, ou); if (!d) continue;
-      deux('AC', d, `CHG${p2(nC)}`, `${b.nom} ${c.fournisseur || ''} ${c.objet || ''}`.replace(/\s+/g, ' ').trim(), k, EX, c.deductible);
+      const cl = c.cloture && c.cloture.compte ? { compte: String(c.cloture.compte), lib: c.cloture.lib || '' } : null; // D234 : 408, 486, 1688
+      deux(cl ? 'OD' : 'AC', d, `${cl ? 'CLO' : 'CHG'}${p2(nC)}`, `${b.nom} ${c.fournisseur || ''} ${c.objet || ''}`.replace(/\s+/g, ' ').trim(), k, cl || EX, c.deductible);
     }
   }
   // Achats à amortir de l'année : immobilisation du bien (catégorie du moteur), contrepartie l'exploitant

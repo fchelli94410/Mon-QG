@@ -100,10 +100,12 @@ test('G1 : rien n\'est gardé en cache quand une source n\'a pas été lue', asy
 test('G2 : Provisions N-1 en panne → source non lue (avant : contrôle sauté, vert)', async () => {
   const prov = [{ fournisseur: 'Plombier Zed', montant: 480, compte: '408' }];
   const lu = await sansBruit(() => lire({ provisions: { status: 200, body: prov }, plus: [PLOMBIER] }));
-  assert.equal(lu.d.autocontrole.ok, false, 'fichier lu : la provision redéduite est vue');
-  assert.ok(lu.d.autocontrole.anomalies.some((a) => a.code === 'provision_rededuite'));
+  // D234 (15/12/2026) : année ouverte : la provision lue est extournée au 01/01 contre la facture payée (la charge est de N-1)
+  const ext = lu.d.cloture.ecritures.find((e) => e.type === 'extourne');
+  assert.ok(ext && ext.montant === -48000 && ext.bien === 'Montévrain', 'fichier lu : la provision est reprise au 01/01');
+  assert.ok(!lu.d.autocontrole.anomalies.some((a) => a.code === 'provision_rededuite'), 'reprise passée : plus de constat');
   const panne = await sansBruit(() => lire({ provisions: { status: 503 }, plus: [PLOMBIER] }));
-  assert.equal(panne.d.autocontrole.ok, true, 'le contrôle n\'a pas pu se faire…');
+  assert.ok(!panne.d.cloture.ecritures.some((e) => e.type === 'extourne'), 'le fichier n\'a pas pu être lu : rien repris…');
   assert.ok(panne.d.sourcesNonLues.some((x) => /Provisions N-1/.test(x)));
   assert.equal(panne.p.fiable, false, '… donc pas fiable');
   assert.equal(panne.d.sourceCommune, undefined);
