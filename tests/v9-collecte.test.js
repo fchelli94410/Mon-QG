@@ -57,3 +57,16 @@ test('D188 : « pc:x » = robot du PC, accepté seulement pour un site de pc/sit
   const lmnp = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8'), agenda = fs.readFileSync(new URL('../public/compta-agenda.js', import.meta.url), 'utf8');
   assert.match(lmnp, /startsWith\('pc:'\)/); assert.match(agenda, /startsWith\('pc:'\)/);
 });
+
+test('D188 relecture : un papier des sociétés cherché par un robot est « à retrouver » par lui, jamais « pas encore demandé »', async () => {
+  const { marquerConnuEtDemande } = await import('../api/_gestion.js');
+  const c = { etat: 'manque', periode: '2026-11' };
+  const pc = marquerConnuEtDemande({ id: 'x', nom: 'X', freq: 'mois', collecte: 'pc:free', ou: 'Free (espace abonné)' }, c, 2026, [], 'fci');
+  assert.equal(pc.aDemander, undefined); assert.equal(pc.aRetrouver, 'robot du PC (free) : Free (espace abonné)');
+  const gh = marquerConnuEtDemande({ id: 'y', nom: 'Y', freq: 'mois', collecte: 'robot:airbnb', ou: 'Airbnb' }, c, 2026, [], 'perso');
+  assert.equal(gh.aRetrouver, 'robot des sites (airbnb) : Airbnb');
+  const toi = marquerConnuEtDemande({ id: 'z', nom: 'Z', freq: 'mois', collecte: 'toi', ou: 'notaire' }, c, 2026, [], 'fci');
+  assert.equal(toi.aDemander, true, '« toi » inchangé');
+  const cal = JSON.parse(fs.readFileSync(new URL('../config/calendrier.json', import.meta.url), 'utf8'));
+  assert.match(cal.quiFait.taches.papiers.parCollecte.pc.preuve, /^pc\//, 'l’agenda cite le robot du PC, pas robots/sites.mjs');
+});

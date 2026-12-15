@@ -636,8 +636,7 @@
   function collecte(doc) {
     const c = doc.collecte || '';
     if (c === 'mail') return { auto: 'oui', texte: `Arrive par mail, rangé tout seul (${doc.ou})` };
-    if (c.startsWith('robot:')) return { auto: 'robot', texte: `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` };
-    if (c.startsWith('pc:')) return { auto: 'robot', texte: `Robot du PC, site ${NOMS_SITES[c.slice(3)] || c.slice(3)} : ${doc.ou}` }; // D188
+    if (c.startsWith('robot:') || c.startsWith('pc:')) return { auto: 'robot', texte: c.startsWith('pc:') ? `Robot du PC, site ${NOMS_SITES[c.slice(3)] || c.slice(3)} : ${doc.ou}` : `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` }; // pc: = D188
     if (c === 'pointage') return { auto: 'robot', texte: `Contrôlé chaque mois sur les relevés bancaires : ${doc.ou}` };
     if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
     if (c === 'seance') return { auto: 'seance', texte: `Séance codes SMS, à la date de l'agenda (toi tu tapes le code SMS, Claude télécharge) : ${doc.ou}` };
