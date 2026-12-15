@@ -279,7 +279,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // les mails reçus depuis l'arrêt des copies (ARCHIVE_TRIEE_DEPUIS) et pas encore vus (catégorie VU_ARCHIVE).
   const idARanger = nuit ? await chercherDossierSansCreer(j.at, A_RANGER, MEMO).catch(() => null) : null;
   if (nuit) {
-    const ar = (await gget(j.at, `/me/mailFolders/archive/messages?${sel.replace(/$top=d+/, '$top=120')}`).catch(() => ({ value: [] }))).value || [];
+    const ar = (await gget(j.at, `/me/mailFolders/archive/messages?${sel.replace(/\$top=\d+/, '$top=120')}`).catch(() => ({ value: [] }))).value || [];
     for (const m of ar.filter((x) => String(x.receivedDateTime || '') >= ARCHIVE_TRIEE_DEPUIS && !(x.categories || []).includes(VU_ARCHIVE)).slice(0, 60)) { m.aRanger = true; m.deArchive = true; inbox.push(m); }
   }
   if (idARanger) {
@@ -340,6 +340,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }
   const avecTache = await mailsAvecTache().catch((e) => { console.warn('mails avec tâche', e.message); return new Set(); });
   const affaires = await import('./_coeur/claude.js').then(async (Q) => { if (!Q.actif()) return []; for (const t of await Q.k().base.lire('qg_taches', { statut: 'ouverte' })) if (String(t.source_id || '').startsWith('mail:')) avecTache.add(t.source_id.slice(5)); return Q.k().base.lire('qg_relances', { statut: 'ouverte' }); }).catch((e) => { console.warn('relances ouvertes (C138)', e.message); return null; });
+  if (nuit && affaires) await (await import('./_tri_aranger.js')).lireARanger(inbox, { affaires, mailsTache: avecTache }).catch((e) => console.warn('à ranger (C138)', e.message)); // C138 (1) : échéance ou relance des mails rangés
   const copiesLues = [];
   for (const m of inbox) {
     // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
@@ -479,6 +480,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
           continue;
         }
+        if (x.type === 'action' && m.aRanger && !m.deArchive) continue; // C138 : un mail rangé par Franck ne redevient jamais une tâche (échéance ou relance : api/_tri_aranger.js)
         if (x.type === 'action' && !x.a_verifier && !expediteurPersonne(m, { masse })) { console.log('tri : pas de tâche, expéditeur automatique', adr(m)); continue; } // TAC1 (sauf « à vérifier », MAI4 : trace toujours visible)
         if (x.type === 'action' && TACHES_PAR_IA && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
