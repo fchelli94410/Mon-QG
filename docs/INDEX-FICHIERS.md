@@ -223,6 +223,7 @@
 | `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
 | `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |
 | `api/_coeur/siri.js` | Clé du raccourci Siri, tirée du mot de passe de l'appli |
+| `api/_coeur/series.js` | C148 : listes refaites chaque nuit par le robot garde (papiers à demander, points à trancher) = une seule tâche ouverte par liste et par année, à jour |
 | `api/_coeur/sites.js` | Réponses déposées sur un site (impots.gouv, Ameli…) : tâche « aller voir », jamais en double |
 | `api/_coeur/texte.js` | Reconnaître la même chose formulée autrement (empreinte de mots, similarité) |
 | `api/_coeur/technique.js` | Journal technique (TAC2) : tâches des robots pour eux-mêmes, hors liste (qg_etat journal-technique) |
@@ -534,6 +535,7 @@
 | `tests/fraicheur-d100.test.js` | D100 : fraîcheur par source (relevés, pointage, robots), source jamais vue en retard, workflows de la config existants, pastille et panneau en heure de Paris. |
 | `tests/reglages-r1.test.js` | D135 : registre des comptes (données lues, rien inventé), Collecte (qui fait, dernier passage lu), écran Réglages (10 rubriques, filtre, fiche), lien depuis /compta |
 | `tests/reglages-r2.test.js` | D136 : IBAN lu après « IBAN » (clé juste, seul), cartes masquées, choix du relevé, sous-comptes, fusion avec le registre, dernier passage d'un site, écran (IBAN masqué dans la liste) ; données fictives |
+| `tests/series-garde.test.js` | C148 : une seule tâche par liste du robot garde, anciens doublons retirés, liste vide = faite |
 | `tests/clavier-virtuel.test.js` | D94 : pavé de chiffres du Crédit Agricole tapé par le robot depuis le coffre ; noms de boutons contrôlés ; code jamais gardé ni écrit |
 | `tests/compta-bilan-comptable.test.js` | Onglet Bilan comptable (D64) : 6 étapes jamais faussement « fait », amortissements par appartement lus, écart des loyers au centime, année close = rectification, écran |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
