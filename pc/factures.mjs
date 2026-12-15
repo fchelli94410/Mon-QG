@@ -22,7 +22,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { unEssai, essaiDuJour, bilanSeance, optionsPassage } from './seance.mjs';
+import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
@@ -31,6 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
+import { prendreN26 } from './banque-n26.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; // V8 : passage signé envoyé à Mon QG
 
@@ -60,7 +61,7 @@ const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
 const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
 for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
-const LISTE = Object.values(SITES).filter((s) => (!SEUL || s.id === SEUL) && !SAUF.includes(s.id));
+const LISTE = Object.values(SITES).filter((s) => (SEUL ? s.id === SEUL : !s.telephone) && !SAUF.includes(s.id)); // D209 : « telephone » : seulement nommé (--seul), jamais la nuit
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };
@@ -402,6 +403,7 @@ async function connecterSeul(page, s, fin) {
         b = await bloqueApresEnvoi(page);
       }
     }
+    if (s.telephone && b !== 'captcha') { const v = await validationTelephone(page, (p) => surPageConnectee(p, s), fin); return v ? { resultat: 'seul', mode: `${mode} + validation sur le téléphone de Franck`, identifiant } : { resultat: 'code', mode: `${mode} + validation sur le téléphone pas vue en 2 min ; ${(await modeRefus(page, 'écran')).slice(0, 200)}` }; }
     if (b) return { resultat: b, mode };
     // resté sur la page de connexion (adresse de connexion ET champ mot de passe visible) : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
     if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode: await modeRefus(page, mode) };
@@ -600,10 +602,10 @@ async function passerLesSites() {
       let r = { resultat: 'page', mode: 'page des documents inconnue' };
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
       if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
-      if (url || frais || s.clavierVirtuel) { // D200 : site à pavé (LCL) sans page des documents connue : connexion seule, prouvée sur la page
+      if (url || frais || s.clavierVirtuel || s.telephone) { // D200 : site à pavé (LCL) sans page des documents connue : connexion seule, prouvée sur la page
         // D94 : site à pavé (plusieurs espaces d'une même banque) : la session ouverte peut être celle d'un autre espace,
         // donc jamais réutilisée ; connexion à chaque fois (l'appareil reste reconnu : pas de nouvelle validation)
-        if (!frais && !s.clavierVirtuel && (await estConnecte(page, url, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+        if (!frais && !s.clavierVirtuel && (await estConnecte(page, url || s.connexion, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
         else {
           r = await connecterSeul(page, s, fin);
           if (r.resultat === 'seul' && url && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
@@ -635,9 +637,11 @@ async function passerLesSites() {
       // D94 : plusieurs espaces d'une même banque partagent la page des documents ; tant que le bon espace n'est pas prouvé
       // sur la page, rien n'est téléchargé (jamais les relevés d'un compte rangés sous un autre)
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { if (!s.titulaire) b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; if (b.erreur) log(`[${s.id}] ${b.erreur}`); }
-      else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
+      else if (['seul', 'deja'].includes(r.resultat) && !s.telephone) await telecharger(page, s, b, fin);
       // D209 : Crédit Agricole, au téléchargement comme au passage (une seule connexion par jour) : titulaire prouvé sur chaque document, liste fixe, 25 min au plus
-      if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)) });
+      const prise = { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1)) };
+      if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, prise);
+      if (['seul', 'deja'].includes(r.resultat) && s.id === 'n26') await prendreN26(page, s, b, Date.now() + 10 * 60000, prise);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage
     for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
   }
