@@ -19,7 +19,7 @@ test('D205 : lignes groupées par payeur ou fournisseur, libellé exact gardé, 
   assert.equal(G[0].lignes.length, 2); assert.equal(G[0].total, 92.28); assert.equal(G[0].sens, 'debit');
   assert.ok(G.every((g) => g.lignes.every((l) => l.libelle)));
   const e = G.find((g) => g.sens === 'entree'); assert.equal(e.total, 12000);
-  assert.ok(e.lignes.every((l) => !l.decidable), 'entrées : aucune réponse envoyée depuis cet écran (lot suivant)');
+  assert.ok(e.lignes.every((l) => l.decidable), 'D208 : entrée avec clé et libellé = réponse possible depuis cet écran');
 });
 
 test('D205 : boutons du groupe = clés des lignes, valeurs existantes ; « Je ne sais pas » n\'envoie rien', () => {
@@ -51,4 +51,25 @@ test('D205 (relecture) : libellé sans nom de tiers lisible = une ligne par grou
     { cle: 'banque|512001|2031-01-06|20.00', compte: '512001', date: '2031-01-06', montant: 20, libelle: 'PRLV SEPA 12/03', sens: 'debit' }] } };
   const G = V.revueGroupes({ id: 'fci' }, D, V.papiersListes({ id: 'fci' }, D).depenses.liste);
   assert.equal(G.length, 2); assert.ok(G.every((g) => g.lignes.length === 1 && g.nom !== 'libellé non lu'));
+});
+
+test('D208 : entrée d\'argent répondue à l\'écran : bouton « Remboursement d\'un achat » avec la clé et le libellé exact', () => {
+  const h = V.revue({ id: 'fci' }, SOC, ui, V.papiersListes({ id: 'fci' }, SOC).depenses.liste);
+  const m = /data-rev-dec="erembourse"[^>]*data-rev-cles="([^"]*)" data-rev-libs="([^"]*)"/.exec(h);
+  assert.ok(m); assert.equal(m[1], 'banque|512001|2031-05-07|12000.00|c');
+  assert.deepEqual(JSON.parse(m[2].replace(/&quot;/g, '"').replace(/&amp;/g, '&')), { 'banque|512001|2031-05-07|12000.00|c': 'Vir Les Freeriders / Rembcc Fci' });
+  assert.ok(!/data-rev-dec="eperso"/.test(h), 'sociétés : pas de « Perso » sur une entrée');
+});
+
+test('D208 : entrée sans libellé lu = pas de bouton (le serveur exige le libellé), dite à Claude', () => {
+  const D = { annee: 2031, banque: { aJustifierListe: [], entrees: { questions: [{ cle: 'banque|Banque A|2031-02-01|50.00|c', date: '2031-02-01', montant: 50, libelle: '' }, { cle: 'banque|Banque A|2031-02-02|60.00|c', date: '2031-02-02', montant: 60, libelle: 'Vir Dupont' }] } } };
+  const h = V.revue({ id: 'lmnp' }, D, ui, []);
+  assert.match(h, /data-rev-dec="eperso"[^>]*data-rev-cles="banque\|Banque A\|2031-02-02\|60\.00\|c"/);
+  assert.match(texte(h), /1 entrée\(s\) à dire à Claude/);
+});
+
+test('D208 : le lot des sociétés vérifie les entrées avec leur libellé (sans libellé = rien écrit)', async () => {
+  const { verifierLotGestion } = await import('../api/_porte.js');
+  const sans = await verifierLotGestion('fci', 2031, ['banque|512001|2031-05-07|12000.00|c'], 'remboursement d’un achat (pas une recette)', { lire: async () => ({}), lireEtat: async () => null });
+  assert.match(sans.erreur, /illisible/);
 });

@@ -4,7 +4,8 @@
 // Le regroupement ne sert qu'à l'affichage : aucune proposition n'est devinée ; la réponse vaut pour les lignes montrées du groupe.
 // Dépenses : « Perso » (et « Pas besoin de facture » pour les sociétés) envoyés par les routes existantes, ligne à ligne
 // (mêmes valeurs que les boutons de la liste « Dépenses à justifier », public/compta-papiers.js) ; « Je ne sais pas » n'envoie rien.
-// Entrées d'argent : groupées, réponse encore donnée à Claude (la réponse à l'écran demande une route serveur : lot suivant).
+// Entrées d'argent (D208) : « Perso » (location meublée) ou « Remboursement d'un achat », envoyés avec le libellé du relevé
+// (le serveur le compare au relevé) ; une entrée sans libellé lu reste à dire à Claude.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
   const liste = (v) => (Array.isArray(v) ? v : []);
@@ -18,6 +19,10 @@
   }
   const CLE_LMNP = /^[^|\n]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/; // mêmes contrôles que public/compta-papiers.js
   const CLE_SOC = /^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/;
+  // D208 : entrées d'argent répondues à l'écran (mêmes contrôles que api/_lmnp_entrees.js CLE_ENTREE et api/_gestion.js)
+  const CLE_ENT_LMNP = /^banque\|[^|\n]{1,60}\|20\d\d-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;
+  const CLE_ENT_SOC = /^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d\|c([2-9]|[1-9]\d)?$/;
+  const DEC_ENTREE = { eperso: 'perso (pas une recette)', erembourse: 'remboursement d’un achat (pas une recette)' };
 
   /** Groupes de la revue (pur). debits = liste « Dépenses à justifier » de l'onglet Papiers (même source, même nombre). */
   function groupes(ent, d, debits) {
@@ -29,7 +34,7 @@
       if (!out.has(k)) out.set(k, { id: k, sens, nom: t.nom || (String(x.libelle || '').split(' / ')[0].trim() || 'libellé non lu'), lignes: [], total: 0 });
       const g = out.get(k);
       const cle = String(x.cle || '');
-      g.lignes.push({ cle, date: String(x.date), montant: Number(x.montant) || 0, libelle: String(x.libelle || ''), compte: String(x.compte || ''), decidable: sens === 'debit' && (lmnp ? CLE_LMNP.test(cle) : CLE_SOC.test(cle)) });
+      g.lignes.push({ cle, date: String(x.date), montant: Number(x.montant) || 0, libelle: String(x.libelle || ''), compte: String(x.compte || ''), decidable: sens === 'debit' ? (lmnp ? CLE_LMNP.test(cle) : CLE_SOC.test(cle)) : !!String(x.libelle || '').trim() && (lmnp ? CLE_ENT_LMNP.test(cle) : CLE_ENT_SOC.test(cle)) });
       g.total += Number(x.montant) || 0;
     };
     for (const x of liste(debits)) ajouter('debit', x);
@@ -47,13 +52,14 @@
     const n = G.reduce((a, g) => a + g.lignes.length, 0);
     let h = `<div class="mt" style="display:block;background:#FFFBEB"><div class="s" style="color:#92400E">${n} ${n > 1 ? 'lignes' : 'ligne'} sans papier en ${G.length} ${G.length > 1 ? 'groupes' : 'groupe'}. Pour chaque groupe, la réponse vaut pour toutes ses lignes ; « Je ne sais pas » n’enregistre rien (la ligne reste à chercher, rien n’est deviné).</div></div>`;
     for (const g of G) {
-      const plus = g.sens === 'entree', dec = g.lignes.filter((l) => l.decidable).map((l) => l.cle);
+      const plus = g.sens === 'entree', dec = g.lignes.filter((l) => l.decidable).map((l) => l.cle), libs = plus ? Object.fromEntries(g.lignes.filter((l) => l.decidable).map((l) => [l.cle, l.libelle])) : {};
       const titre = `${plus ? 'Reçu de' : 'Payé à'} : ${esc(g.nom)} · ${g.lignes.length} ${g.lignes.length > 1 ? 'lignes' : 'ligne'} · ${plus ? '+' : '−'}${ui.eur(g.total)}`;
-      const btn = (cleDec, texte) => `<span class="pill" data-rev-dec="${cleDec}" data-rev-ent="${esc(ent.id || '')}" data-rev-an="${an}" data-rev-cles="${esc(dec.join('\n'))}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">${texte}</span>`;
+      const btn = (cleDec, texte) => `<span class="pill" data-rev-dec="${cleDec}" data-rev-ent="${esc(ent.id || '')}" data-rev-an="${an}" data-rev-cles="${esc(dec.join('\n'))}" data-rev-libs="${esc(JSON.stringify(libs))}" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">${texte}</span>`;
       let acts = '';
       if (!plus && dec.length && an) acts = btn('perso', `Perso (${dec.length})`) + (lmnp ? '' : btn('sansfacture', `Pas besoin de facture (${dec.length})`));
+      if (plus && dec.length && an) acts = (lmnp ? btn('eperso', `Perso (${dec.length})`) : '') + btn('erembourse', `Remboursement d’un achat (${dec.length})`);
       acts += '<span class="pill" data-rev-nsp="1" style="padding:6px 12px;font-size:12.5px;flex:none;cursor:pointer">Je ne sais pas</span>';
-      const note = plus ? 'Entrées d’argent : dis à Claude ce que c’est (la réponse à l’écran arrive au prochain lot).' : dec.length < g.lignes.length ? `${g.lignes.length - dec.length} ligne(s) à trancher dans l’ancienne page (clé non reconnue).` : '';
+      const note = plus && dec.length < g.lignes.length ? `${g.lignes.length - dec.length} entrée(s) à dire à Claude (clé ou libellé non reconnu).` : !plus && dec.length < g.lignes.length ? `${g.lignes.length - dec.length} ligne(s) à trancher dans l’ancienne page (clé non reconnue).` : '';
       const lignes = g.lignes.map((l) => `<div style="display:grid;grid-template-columns:90px 110px 1fr;gap:10px;padding:6px 0;border-top:1px solid #F3F4F6;font-size:13px"><span>${esc(ui.dateFr(l.date))}</span><span class="amt" style="text-align:right;color:${plus ? '#15803D' : 'inherit'}">${plus ? '+' : '−'}${ui.eur(l.montant)}</span><span><span class="s">Écrit par la banque : « ${esc(l.libelle || 'libellé non lu')} »</span>${l.compte ? `<span class="s"> · ${esc(l.compte)}</span>` : ''}</span></div>`).join('');
       h += `<div class="mt rev-g" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div class="t">${titre}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div>${note ? `<div class="s" style="margin-top:4px">${esc(note)}</div>` : ''}<div style="margin-top:6px">${lignes}</div><div class="s rev-err" style="color:#B3442B"></div></div>`;
     }
@@ -70,7 +76,7 @@
       if (nsp) { const e = nsp.closest('.rev-g') && nsp.closest('.rev-g').querySelector('.rev-err'); if (e) { e.style.color = '#4B5563'; e.textContent = 'Rien n’est enregistré : ces lignes restent à chercher.'; } return; }
       const b = t.closest('[data-rev-dec]');
       if (!b || b.dataset.revEnCours) return;
-      const decision = (racine.ComptaVues.papiersDecisions || {})[b.getAttribute('data-rev-dec')];
+      const decision = { ...(racine.ComptaVues.papiersDecisions || {}), ...DEC_ENTREE }[b.getAttribute('data-rev-dec')];
       if (!decision) return;
       const err = b.closest('.rev-g') && b.closest('.rev-g').querySelector('.rev-err');
       if (b.dataset.revEtat !== 'confirmer') {
@@ -81,6 +87,7 @@
       }
       const ent = b.getAttribute('data-rev-ent') || '', an = Number(b.getAttribute('data-rev-an'));
       const cles = String(b.getAttribute('data-rev-cles') || '').split('\n').filter(Boolean);
+      let libs = {}; try { libs = JSON.parse(b.getAttribute('data-rev-libs') || '{}') || {}; } catch { libs = {}; }
       b.dataset.revEnCours = '1';
       let faites = 0;
       try {
@@ -89,7 +96,7 @@
         for (const p of paquets) {
           b.textContent = `Envoi ${faites + 1} sur ${cles.length}…`;
           const url = ent === 'lmnp' ? '/api/lmnp-decision' : '/api/gestion-decision';
-          const corps = ent === 'lmnp' ? { an, cle: p[0], decision } : { societe: ent, an, cles: p, decision };
+          const corps = ent === 'lmnp' ? { an, cle: p[0], decision, ...(libs[p[0]] ? { libelle: libs[p[0]] } : {}) } : { societe: ent, an, cles: p, decision, ...(p.some((c) => libs[c]) ? { libelles: Object.fromEntries(p.filter((c) => libs[c]).map((c) => [c, libs[c]])) } : {}) };
           const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
           const j = await r.json().catch(() => ({}));
           if (r.status === 401) throw new Error('reconnecte-toi (mot de passe Mon QG), puis réessaie');
