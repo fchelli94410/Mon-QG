@@ -351,6 +351,7 @@
 | `pc/totp.mjs` | Code d'appli d'authentification (TOTP, RFC 6238) calculé par le robot à la place d'un SMS |
 | `pc/code-mail.mjs` | Code de connexion envoyé par mail (Abritel) lu par le robot du PC dans Outlook du PC, jamais écrit nulle part (15/12/2026, D200) |
 | `pc/profil-session.mjs` | Profil Chrome du robot réglé sur « Continuer là où je me suis arrêté » avant chaque lancement : cookies de session gardés (15/12/2026, D196) |
+| `pc/telecharger.mjs` | D206 : prise des PDF d'une page de documents par le robot du PC (téléchargement, visionneuse, facture derrière un lien), sans doublon, domaine du site seulement |
 | `pc/tour-nuit.mjs` | Tour de téléchargement des factures seul, la nuit, un tous les 7 jours (`factures.mjs --si-du=7`, 15/12/2026, D196) |
 | `pc/sms-pc.mjs` | Code reçu par SMS lu sur le PC dans les notifications de Lien avec Windows (wpndatabase.db), tapé par le robot sans Franck (14/12/2026) |
 | `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site et par jour, saisie seulement depuis le coffre, bilan « restée ouverte », « reconnexion », « connecté seul », « code à donner par Franck », « mot de passe absent du coffre », « page à régler » |
