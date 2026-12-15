@@ -144,6 +144,11 @@
 | `api/_compta_registre_op.js` | D241 (15/12) : op `registre-ligne` (POST, session connectée) : recette ajoutée ou ligne corrigée du registre LMNP, motif obligatoire (appelle `_lmnp_registre_lignes.js`) |
 | `api/_compta_chiffres.js` | D218 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
 | `api/_compta_paiements.js` | D222 (15/12) : relie chaque charge du registre à son paiement lu (retenue, débit au centime, somme de débits du fournisseur, bouton) ; sans paiement = hors trésorerie |
+| `api/_compta_releves.js` | D248 (15/12) : relevés de versement des plateformes et rapports de la conciergerie lus dans les dossiers du bien, mis sous une forme unique (lignes payeur/bien/mois, versements avec fenêtre) pour la preuve des loyers |
+| `api/_compta_releve_booking.js` | D248 : lecteur pur du relevé de versements par établissement (CSV) : versements, loyer = brut + taxe, retenues = commission + frais |
+| `api/_compta_releve_airbnb.js` | D248 : lecteur pur de l'export « Montant payé » par logement (CSV) : versements, loyer = revenus bruts, retenues = frais |
+| `api/_compta_releve_conciergerie.js` | D248 : lecteur pur du rapport mensuel de la conciergerie (PDF) : encaissé, retenues, montant dû |
+| `api/_compta_releve_gerance.js` | D248 : lecteurs purs des comptes-rendus de gérance et relevés d'immeuble (PDF) : loyers, retenues, versement (branchement au lot suivant) |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |
 | `api/_compta_tresorerie_societe.js` | D110 (lot F1, 14/12) : société à l'IS, pur et testé (centimes) : trésorerie nette des relevés lus (par mois, par compte bancaire, sorties par famille ; virements internes et placements à part ; contrôle au centime contre la variation des soldes), résultat comptable (année close lu dans la décision signée et contrôlé au grand livre ; année en cours provisoire, à vérifier) |
 | `api/_pret_papier.js` | D78 (09/12) : papiers de prêt de la banque lus par l'appli (lettre de pause, tableau d'amortissement après report, tableau rectificatif) : échéances du mois, mois suspendus, rattachés au prêt par son numéro ; pur et testé (tests/pret-papier.test.js) ; lecture des PDF au passage du robot du pointage |
@@ -571,4 +576,9 @@
 | `tests/disponibilites-lmnp.test.js` | D244 : bloquant disponibilités au 31/12 = soldes de clôture lus des relevés de décembre |
 | `tests/pieces-tresorerie.test.js` | D245 : bloquant dépense payée sans pièce hors trésorerie |
 | `tests/loyers-versements.test.js` | D247 : loyer relié au crédit lu (montant, net de commission, versement du gérant) |
+| `tests/loyers-releves.test.js` | D248 : loyer prouvé par relevé de versement + crédit au centime (bloquant) |
+| `tests/releve-booking.test.js` | D248 : lecteur du relevé de versements par établissement |
+| `tests/releve-airbnb.test.js` | D248 : lecteur de l'export « Montant payé » |
+| `tests/releve-conciergerie.test.js` | D248 : lecteur du rapport mensuel de la conciergerie |
+| `tests/releve-gerance.test.js` | D248 : lecteurs des comptes-rendus de gérance |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

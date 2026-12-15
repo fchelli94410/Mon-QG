@@ -3107,6 +3107,12 @@
   "conciergerie": {
    "re": "Rapport (de )?gestion Cleerz.*\\.pdf$"
   }
+  ,"versements": {
+   "_note": "D248 : lecteur des relevés de versement par clé de nuits (fichier = son motif re) : etablissement, logement, rapport ; sauf = fichiers écartés (export « À venir » sans versement).",
+   "airbnb": { "type": "logement", "sauf": "venir" },
+   "booking": { "type": "etablissement" },
+   "conciergerie": { "type": "rapport" }
+  }
  },
  "cashflow": {
   "_note": "D61 (09/12/2026) : ce que la location meublée rapporte vraiment (api/_compta_cashflow.js). Mensualités de prêt = débits lus sur les relevés (« Pointage bancaire.json »), reliés au bien par biens[].prets (numéro du prêt dans le libellé, source citée). assurancePret : lignes du registre qui sont l'assurance d'un prêt, retirées des dépenses seulement si la mensualité du relevé la contient (assuranceIncluse).",

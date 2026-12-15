@@ -154,7 +154,12 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
     // D216 : points réglés à l'écran (registre « Points réglés.json » de l'année) ; lecture en panne = aucun point réglé (rien caché)
     const lireRegles = deps.regles || (sansReseau ? async () => [] : (/** @type {number} */ a) => L.contenuJson(at, L.reglesChemin(a)));
     const regles = await Promise.resolve().then(() => lireRegles(an)).then((v) => (Array.isArray(v) ? v : []), () => []);
-    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles });
+    // D248 : relevés de versement des plateformes et de la conciergerie (pièces des loyers) ; année close ou lecture en panne = rien
+    const lireReleves = deps.releves || (sansReseau ? async () => null : async (/** @type {number} */ a) => (await import('./_compta_releves.js')).relevesVersements(at, { an: a }));
+    const rel = closes[an] ? null : await Promise.resolve().then(() => lireReleves(an)).catch((e) => ({ panne: /** @type {Error} */ (e).message || String(e) }));
+    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles, releves: rel && !rel.panne ? rel : null });
+    if (rel && rel.panne) cf.doutes.push({ texte: 'Relevés de versement illisibles', detail: rel.panne, auto: 'relus à la prochaine ouverture ; loyers non prouvés restent hors trésorerie' });
+
     const illisible = (/** @type {any} */ c, /** @type {number} */ a, /** @type {string} */ e) => { const x = { texte: `Relevés pointés ${a} illisibles : relancer la lecture`, detail: `« Pointage bancaire.json » ${a} : ${e}` }; c.alertes = [x, ...(c.alertes || []).filter((y) => !/^Relevés \d{4} à pointer/.test(y.texte))]; c.manques = c.alertes.map((y) => y.texte); };
     if (p.e) illisible(cf, an, p.e);
     out.cashflow = cf;
