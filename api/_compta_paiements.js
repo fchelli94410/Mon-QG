@@ -60,7 +60,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), persoPris = new Set();
   const reste = [];
   // 1 et 4 d'abord (sans débit), puis les débits exacts des lignes datées au jour avant celles datées du mois (plus sûres)
@@ -81,10 +81,14 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const v = cts(c.montant);
     if (v == null || v === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: cleLigne(c) }); continue; }
     const [d0, d1] = fenetre(c.date, an), credit = v < 0, a = Math.abs(v);
-    const dans = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1); // D250 : débit du compte du gérant = ce bien seul
+    const dans = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && (!x.pour || x.pour === c.bien) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1); // D250 : débit du compte du gérant = ce bien seul
     // relecture D222 : 1) même montant ET nom du fournisseur dans le libellé ; 2) montant seul : un seul débit possible, montant non rond
     const mot = motFournisseur(c.fournisseur), avecNom = mot ? dans.filter((x) => x.lib.includes(mot)) : [];
-    const cand = avecNom.length ? avecNom : dans.length === 1 && a % 1000 !== 0 ? dans : [];
+    // D346 : 3) débit que le pointage a rattaché à CE bien (papier rangé dans son dossier, ou décision « lmnp <bien> ») : seul de ce
+    // montant dans la fenêtre = payé, même rond ou entouré d'autres débits du même montant (virement entre comptes du même jour)
+    // relecture D346 (GRAVE) : seulement pour la taxe foncière du registre (débit de taxe foncière, bienDuDebit)
+    const pourBien = /taxe fonci/i.test(sansAccent(`${c.objet || ''} ${c.categorie || ''}`)) ? dans.filter((x) => x.pour === c.bien) : [];
+    const cand = avecNom.length ? avecNom : dans.length === 1 && a % 1000 !== 0 ? dans : pourBien.length === 1 ? pourBien : [];
     if (cand.length) {
       const ref = /^\d{4}-\d\d-\d\d$/.test(String(c.date)) ? jour(String(c.date)) : (d0 + d1) / 2;
       cand.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));

@@ -470,7 +470,7 @@ async function lirePointage(at, an) {
   const close = !!(/** @type {any} */ (CONFIG_LMNP.anneesCloses || {})[an]); // V3 : année close = relevés plus attendus (comme banqueExemptee)
   const juge = jugerBanque(p.lignes, Date.now(), { attendue: !close, an, couverture: couverturePointage(p), comptes: comptesAttendus(COMPTES_POINTES, POINTAGE.biensCompte), nonLus: p.relevesNonLus || [], releves: Array.isArray(p.releves) ? p.releves : null }); // 07/12 (M5) : opération avant l'ouverture déclarée = alerte
   const LE = await import('./_lmnp_entrees.js');
-  const lire = { // onglets Recettes et Charges lus une fois
+  const lire = { releves: async () => (await import('./_compta_releves.js')).relevesMemo(at, an), // onglets Recettes et Charges lus une fois ; D346 : relevés de versement (versement lu = entrée expliquée)
     registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; },
     // point 6 (07/12) : décisions par émetteur de l'an dernier valent encore (comme les marchands du point 3)
     decisions: async () => { const [n, n1] = await Promise.all([contenuJson(at, decisionsChemin(an)), contenuJson(at, decisionsChemin(an - 1)).catch((e) => { if (e && e.reconnect) throw e; throw new Error(`décisions ${an - 1} illisibles (${(e && e.message) || e})`); })]); return fusionnerReglesAnterieures(n || {}, n1 || {}); },

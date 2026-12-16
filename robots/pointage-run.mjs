@@ -2,7 +2,7 @@
 // extrait le texte (pdftotext -layout), pointe chaque débit contre les justificatifs OneDrive, dépose le résultat.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, ecartSyntheseTR, pointer } from './pointage.mjs';
+import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, ecartSyntheseTR, pointer, dedoublonner } from './pointage.mjs';
 import { jugerReleve, soldesReleve, controleSoldes } from './releves_lecture.mjs';
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE, LMNP } from '../api/_config.js';
@@ -49,7 +49,7 @@ for (const rel of releves) {
   if (j.autre) { console.log(`AUTRE DOCUMENT | ${j.autre.compte} | ${rel.nom} | ${j.autre.raison}`); autresDocuments.push(j.autre); continue; }
   console.log(`${j.lu ? j.lu.compte : j.nonLu.compte} | ${rel.nom} | ${lues.length} opérations${j.nonLu ? ' | NON LU' : ''}`);
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
-  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte })));
+  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte, releve: rel.nom, releveDu: j.lu.du, releveAu: j.lu.au }))); // D346 : relevé d'origine, pour dedoublonner
   relevesLus.push({ ...j.lu, soldes: j.lu.couvre ? null : controleSoldes(soldesReleve(texte, SOUS_BUNQ.filter((c) => c !== j.lu.compte)), lues) }); // D229 : soldes au centime (null = non lus)
   // 14/12 : Trade Republic : total lu ≠ synthèse du relevé = opérations sautées : dit à l'écran (« contrôle impossible »), jamais deviné
   if (rel.compte === 'Trade Republic') { const ec = ecartSyntheseTR(texte, lues); if (ec) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: ec }); }
@@ -59,9 +59,9 @@ for (const rel of releves) {
 }
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
-const vus = new Set();
-const vusTous = new Set(), tousOps = ops.filter((o) => !vusTous.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vusTous.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`)); // janvier N+1 compris
-ops = ops.filter((o) => o.date.startsWith(String(an)) && !vus.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vus.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`));
+// D346 : même mouvement sur deux relevés au libellé coupé autrement = une fois (dedoublonner)
+const tousOps = dedoublonner(ops); // janvier N+1 compris
+ops = tousOps.filter((o) => o.date.startsWith(String(an)));
 const lignes = pointer(ops, justifs, decisions, { echeanciers, montantsLus, ticketsLus });
 const compte = {};
 for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; // V3 : « justifié » sans papier compté à justifier
