@@ -331,7 +331,7 @@ for (const [nom, scheme, regl] of [['clair', 'light', {}], ['sombre', 'dark', {}
   const cx = await b.newContext({ viewport: { width: 1903, height: 1000 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: /** @type {any} */ (scheme) });
   await cx.addInitScript((r) => localStorage.setItem('qg_reglages', JSON.stringify(r)), regl);
   const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
-  const mesurer = async (p) => { await pg.waitForTimeout(900); const l = await pg.evaluate(MESURE); verifier(!l.length, `C173 ${nom}, ${p} : tout texte se lit ${l.slice(0, 4).join(' | ')}`); };
+  const mesurer = async (p) => { await pg.waitForTimeout(900); const l = await pg.evaluate(MESURE, false); verifier(!l.length, `C173 ${nom}, ${p} : tout texte se lit ${l.slice(0, 4).join(' | ')}`); };
   const ouvrir = async () => { await pg.goto('about:blank'); await pg.goto(URL_); await pg.waitForSelector('.h8-carte'); };
   await ouvrir(); await mesurer('8 jours');
   await pg.click('.h8-carte[data-id="t3"] .h8-t'); await pg.waitForSelector('.h8-fiche [data-desc]'); await mesurer('fiche'); await ouvrir();

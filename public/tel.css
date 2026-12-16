@@ -125,7 +125,7 @@ body.tel .jt-carte .corps { display: block; width: 100%; padding: 10px 0; min-he
 body.tel .jt-jour > :not(.jt-liste) { flex: none; }
 body.tel .jt-carte .t { display: block; font-size: 1.118rem; font-weight: 400; line-height: 1.25; color: var(--texte); overflow-wrap: break-word; hyphens: auto; }
 body.tel .jt-carte .prio { color: var(--corail-texte); font-size: .8em; }
-body.tel .jt-carte .d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: .882rem; line-height: 1.3; color: var(--gris); }
+body.tel .jt-carte .d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: .9412rem; line-height: 1.3; color: var(--gris); }
 body.tel .jt-et { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--bleu-pale); color: var(--accent); font-weight: 500; }
 body.tel .jt-et.r { background: #FBEDE8; color: var(--corail-texte); }
 body.tel .jt-et.rel { background: #F1EAFA; color: #7A4FB5; }
@@ -233,7 +233,7 @@ body.tel .jt-et.mail { background: #E3F2FC; color: #0E6FAE; }
 body.tel.v-jour { background: linear-gradient(160deg, #6C4FA3, #8E5BB5) fixed; }
 body.tel .jt-carte.faite .jt-et { opacity: .55; }
 body.tel #bandeau-tel { display: block; position: sticky; top: 0; z-index: 30; padding: calc(10px + env(safe-area-inset-top)) 10px 8px; color: #FFFFFF; background: linear-gradient(160deg, #6C4FA3, #7D55AC); }
-body.tel .bt-av { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; font-size: 15px; }
+body.tel .bt-av { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; font-size: 16px; }
 body.tel .bt-av b { font-size: 18px; }
 body.tel .bt-barre { height: 8px; margin: 6px 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
 body.tel .bt-barre i { display: block; height: 100%; border-radius: 4px; background: #A8E6A1; transition: width .3s; }
@@ -286,3 +286,17 @@ body.tel .cp-b { min-height: 48px; padding: 6px 8px; border-radius: 12px; backgr
 body.tel .cp-b.plein { background: var(--accent-fond); color: #FFFFFF; }
 body.tel .cp-b.large { width: 100%; margin-top: 8px; background: none; border: 1px solid var(--trait); }
 body.tel .cp-vide { padding: 40px 20px; text-align: center; font-size: 1.118rem; color: var(--gris); }
+/* C174 (ECR15) : contraste renforcé (réglage de l'appli, ou « Augmenter le contraste » de l'iPhone) : tout texte à 7:1 au moins, en clair, en sombre choisi et en sombre automatique */
+:root.contraste.clair body.tel.v4 { --texte: #121417; --gris: #3A3D42; --accent: #123C8C; --accent-fond: #123C8C; --corail-texte: #85270F; }
+@media (prefers-color-scheme: light) { :root.contraste:not(.sombre) body.tel.v4 { --texte: #121417; --gris: #3A3D42; --accent: #123C8C; --accent-fond: #123C8C; --corail-texte: #85270F; } }
+@media (prefers-color-scheme: dark) { :root.contraste:not(.clair) body.tel.v4 { --texte: #FFFFFF; --gris: #D6D4CF; --accent: #9CC0FF; --accent-fond: #1A4FB0; --trait: #9A9EA6; --filet: #55585E; --contour: #9A9EA6; --pale: #2C2E33; --bleu-pale: #222C40; --corail-texte: #FFAD96; --accent-pale: #1B2539; --vert: #7FD9A6; } }
+:root.contraste body.tel.v4 .a4.jt :is(.jt-jour, .jt-zoom) { --accent: #123C8C; --accent-fond: #123C8C; --corail-texte: #85270F; }
+:root.contraste body.tel #bandeau-tel { background: linear-gradient(160deg, #513880, #5F4088); } :root.contraste body.tel .jt-et:is(.tac, .rdv, .mail, .ech, .r, .rel) { background: #FFFFFF; color: #121417; box-shadow: inset 0 0 0 1px #5F636A; } :root.contraste body.tel .jt-et.r { color: #85270F; } :root.contraste body.tel .jt-et.rel { color: #55308A; }
+@media (prefers-contrast: more) {
+  :root.clair body.tel.v4 { --texte: #121417; --gris: #3A3D42; --accent: #123C8C; --accent-fond: #123C8C; --corail-texte: #85270F; }
+  :root.sombre body.tel.v4 { --texte: #FFFFFF; --gris: #D6D4CF; --accent: #9CC0FF; --accent-fond: #1A4FB0; --trait: #9A9EA6; --filet: #55585E; --contour: #9A9EA6; --pale: #2C2E33; --bleu-pale: #222C40; --corail-texte: #FFAD96; --accent-pale: #1B2539; --vert: #7FD9A6; }
+  body.tel.v4 .a4.jt :is(.jt-jour, .jt-zoom) { --accent: #123C8C; --accent-fond: #123C8C; --corail-texte: #85270F; }
+  body.tel #bandeau-tel { background: linear-gradient(160deg, #513880, #5F4088); } body.tel .jt-et:is(.tac, .rdv, .mail, .ech, .r, .rel) { background: #FFFFFF; color: #121417; box-shadow: inset 0 0 0 1px #5F636A; } body.tel .jt-et.r { color: #85270F; } body.tel .jt-et.rel { color: #55308A; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: light) { :root:not(.sombre) body.tel.v4 { --texte: #121417; --gris: #3A3D42; --accent: #123C8C; --accent-fond: #123C8C; --corail-texte: #85270F; } }
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root:not(.clair) body.tel.v4 { --texte: #FFFFFF; --gris: #D6D4CF; --accent: #9CC0FF; --accent-fond: #1A4FB0; --trait: #9A9EA6; --filet: #55585E; --contour: #9A9EA6; --pale: #2C2E33; --bleu-pale: #222C40; --corail-texte: #FFAD96; --accent-pale: #1B2539; --vert: #7FD9A6; } }
