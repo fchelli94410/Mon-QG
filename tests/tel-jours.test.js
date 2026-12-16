@@ -238,3 +238,8 @@ test('C177 (ECR15) : aucun texte sous 16 px, sauf la barre du bas du téléphone
     }
   }
 });
+
+test('C178 (ECR14) : « réussi » est signé par l’utilisateur, avec la date, la version et sa réponse', () => {
+  const d = fs.readFileSync(new URL('../docs/DECISIONS-AGENDA.md', import.meta.url), 'utf8').split(/\r?\n/).find((l) => l.startsWith('| C178 |')) || '';
+  assert.match(d, /16\/12\/2026.*ECR14.*qg-v308.*« C'est bon »/);
+});
