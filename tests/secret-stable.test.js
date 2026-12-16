@@ -33,3 +33,9 @@ test('masquage stable sur 20 000 textes tirés au hasard (mots de secrets mêlé
     for (const x of textesJson(masquerObjet({ c: champ }).c)) assert.deepEqual(secretsRestants(x).bloquants, [], champ);
   }
 });
+
+test('relecture D292 : un JSON avec un secret reste un JSON lisible', () => {
+  const m = masquerObjet('{"a":"digicode 4512B"}');
+  assert.doesNotThrow(() => JSON.parse(m));
+  assert.doesNotMatch(m, /4512/);
+});
