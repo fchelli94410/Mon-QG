@@ -176,6 +176,21 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     pris.add(x.i); pe.forEach(({ j }) => persoPris.add(j));
     for (const c of ch) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [x], cle: cleLigne(c), detail: `un débit pour ${x.pieces.length} pièces nommées au registre` }); }
   }
+  // D358 : commande payée en plusieurs prélèvements qui citent tous son n° (« 407-1234567-1234567 ») : la ligne qui porte ce n°
+  // (objet, justificatif ou remarque), seule à le porter, est payée quand la somme de ces débits (libres, 0 à 40 jours après la
+  // ligne) = son montant TTC au centime ; un débit qui cite le n° hors de la fenêtre ou déjà pris : rien
+  const REF = /\b\d{3}-\d{7}-\d{7}\b/g, refsDe = (/** @type {any} */ c) => [...new Set(String(`${c.objet || ''} ${c.justificatif || ''} ${c.remarque || ''}`).match(REF) || [])];
+  for (const c of sansDebit) {
+    if (mixtes.has(c.id) || !(cts(c.montant) > 0)) continue;
+    const rs = refsDe(c);
+    if (rs.length !== 1 || (lignes || []).filter((o) => o && o.id !== c.id && refsDe(o).includes(rs[0])).length) continue;
+    const tous = D.filter((x) => !x.credit && x.lib.includes(rs[0]));
+    const d0 = jour(String(c.date).length === 7 ? `${c.date}-01` : String(c.date).slice(0, 10));
+    if (!tous.length || d0 == null || tous.some((x) => pris.has(x.i) || jour(x.date) < d0 || jour(x.date) > d0 + 40)) continue;
+    if (tous.reduce((a, x) => a + x.c, 0) !== cts(c.montant)) continue;
+    tous.forEach((x) => pris.add(x.i)); mixtes.add(c.id);
+    out.set(c.id, { comment: 'somme', debits: tous, cle: cleLigne(c), detail: `${tous.length} prélèvements citant la commande ${rs[0]}` });
+  }
   for (const c of sansDebit) {
     if (mixtes.has(c.id)) continue;
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
