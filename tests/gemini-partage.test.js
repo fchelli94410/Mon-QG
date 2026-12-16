@@ -269,7 +269,7 @@ test('C164 : au tri, un modèle muet laisse la place au suivant en 15 s au plus 
 
 test('C168 : au tri, un modèle resté muet passe après les autres pendant 30 min, sans être écarté ; autres appels inchangés', async () => {
   const b = base(), vus = /** @type {string[]} */ ([]); let muet = true;
-  const fe = async (u, o) => { vus.push(modele(u)); return muet && modele(u) === MODELES[0] ? new Promise(() => {}) : bonne(o); };
+  const fe = async (u, o) => { vus.push(modele(u)); return muet && modele(u) === MODELES[0] ? new Promise((ok) => setTimeout(() => ok(bonne(o)), 3000)) : bonne(o); }; // minuterie gardée : le test ne s'arrête pas avant le délai
   const appel = (maintenant, o = {}) => appelerGemini('essai', { base: b, cle: CLE, fe, tri: true, delaiMs: 2000, maintenant, lire: () => 'ok', ...o });
   assert.equal((await appel(T)).out, 'ok'); await ecrituresFinies();
   assert.deepEqual(vus.splice(0), MODELES.slice(0, 2), '1er passage : muet, puis le suivant');
