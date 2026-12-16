@@ -150,6 +150,7 @@
 | `api/_compta_releves.js` | D248 (15/12) : relevés de versement des plateformes et rapports de la conciergerie lus dans les dossiers du bien, mis sous une forme unique (lignes payeur/bien/mois, versements avec fenêtre) pour la preuve des loyers |
 | `api/_compta_releve_booking.js` | D248 : lecteur pur du relevé de versements par établissement (CSV) : versements, loyer = brut + taxe, retenues = commission + frais |
 | `api/_compta_releve_airbnb.js` | D248 : lecteur pur de l'export « Montant payé » par logement (CSV) : versements, loyer = revenus bruts, retenues = frais |
+| `api/_compta_releve_abritel.js` | D340 : lecteur pur du relevé de versements Abritel (CSV « ; », 2 formes) : un versement par réservation, loyer = brut, retenues = déductions ; annulée = à vérifier |
 | `api/_compta_releve_conciergerie.js` | D248 : lecteur pur du rapport mensuel de la conciergerie (PDF) : encaissé, retenues, montant dû |
 | `api/_compta_releve_gerance.js` | D248 : lecteurs purs des comptes-rendus de gérance et relevés d'immeuble (PDF) : loyers, retenues, versement (branchement au lot suivant) |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |

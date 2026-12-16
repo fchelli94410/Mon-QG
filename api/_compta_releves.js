@@ -8,16 +8,19 @@
 // Fichier ou ligne illisible : dit dans erreurs, jamais lu à moitié ; un versement dont une ligne manque ne prouve rien.
 import { lireReleveBooking } from './_compta_releve_booking.js';
 import { lireReleveAirbnb } from './_compta_releve_airbnb.js';
+import { lireReleveAbritel } from './_compta_releve_abritel.js';
 import { lireRapportConciergerie } from './_compta_releve_conciergerie.js';
 import { lireCompteRenduGerance, lireReleveImmeuble } from './_compta_releve_gerance.js';
 
-const LECTEURS = { etablissement: lireReleveBooking, logement: lireReleveAirbnb };
+const LECTEURS = { etablissement: lireReleveBooking, logement: lireReleveAirbnb, hebergement: lireReleveAbritel }; // D340 : hebergement = relevé Abritel
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const GERANCE = { du: '10', au: '01' }; // D252 : virement du gérant sans état récapitulatif, du 10 du mois au 1er du suivant
 const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; };
 // Délai banque vu sur les relevés 2026 : versement d'une plateforme crédité 0 à 5 jours après sa date ; rapport du mois M de la
 // conciergerie versé du 1er au 6 de M + 1 (docs/DECISIONS.md D248). Fenêtres un peu plus larges, montant au centime exigé.
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
+/** D340 : gabarits <an> et <aa> d'un chemin de dossier. Pur. @param {string} d @param {number} an */
+export const dossierDeLAn = (d, an) => String(d).replace(/<an>/g, String(an)).replace(/<aa>/g, String(an).slice(-2));
 export const LECTURE_VERSION = 'D254-1', CLE_CACHE = 'releves:lus'; // D252 : date des dépenses du relevé d'immeuble (après 'D250-1') ; D253 : CRG de plusieurs folios ; D254 : « par vos soins » pour ordre (tout relire)
 
 /**
@@ -33,8 +36,14 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
   /** @type {any[]} */ const debitsMandant = [];
   const nomDe = (/** @type {any} */ b) => b.nomCourt || b.nom;
   for (const [cle, fichiers] of Object.entries(lus)) {
-    const bienDe = (/** @type {string} */ x) => biens.find((b) => b.nuits && Array.isArray(b.nuits[cle]) && b.nuits[cle].includes(x)) || null;
+    // D340 : n° de l'hébergement aussi dans nuits.versements.<clé>.biens (id du bien → n° lus sur la pièce), sans toucher biens[]
+    const parBien = (((regles && regles.versements) || {})[cle] || {}).biens || {};
+    const bienDe = (/** @type {string} */ x) => biens.find((b) => (b.nuits && Array.isArray(b.nuits[cle]) && b.nuits[cle].includes(x)) || (Array.isArray(parBien[b.id]) && parBien[b.id].map(String).includes(String(x)))) || null;
     const vus = new Set();
+    // relecture D340 : relevé Abritel (une ligne = une réservation) : une réservation citée en erreur dans UN fichier (annulée,
+    // taxe, devise…) n'est prise dans aucun autre fichier de la même clé
+    const typeCle = (((regles && regles.versements) || {})[cle] || {}).type;
+    const erreursCle = typeCle === 'hebergement' ? fichiers.flatMap((x) => (x.res && x.res.erreurs) || []).map(String) : [];
     for (const { nom, res } of fichiers) {
       erreurs.push(...(res.erreurs || []));
       // même versement dans deux exports : pris une fois (le 1er fichier sans erreur sur lui) ; versement cité par une erreur : pas pris
@@ -60,7 +69,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
         if (/commission/i.test(x.nature) && mois) ajout.push({ cleBien: x.cleBien, mois, loyer: 0, retenues: -x.centimes, ref: x.ref });
         else malPlaces.add(x.ref);
       }
-      const fautifs = new Set((res.versements || []).filter((v) => (res.erreurs || []).some((e) => cite(v.ref).test(String(e))) || malPlaces.has(v.ref)).map((v) => v.ref));
+      const fautifs = new Set((res.versements || []).filter((v) => [...(res.erreurs || []), ...erreursCle].some((e) => cite(v.ref).test(String(e))) || malPlaces.has(v.ref)).map((v) => v.ref));
       for (const v of res.versements || []) {
         if (vus.has(v.ref) || fautifs.has(v.ref)) continue;
         vus.add(v.ref);
@@ -206,11 +215,12 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
 export async function relevesVersements(at, o) {
   const { LMNP: CFG } = await import('./_config.js');
   const an = Number(o.an), regles = o.regles || CFG.nuits || {};
-  const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && ((v.comptes && v.comptes[b.id]) || (v.immeubles && v.immeubles[b.id]))));
+  const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && ((v.comptes && v.comptes[b.id]) || (v.immeubles && v.immeubles[b.id]) || (v.biens && v.biens[b.id]))));
   const lister = o.lister || (async () => {
     const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [];
     // D252 : dossiers propres à un type de pièce (comptes-rendus des autres comptes du gérant, hors LMNP)
-    const extra = Object.values(regles.versements || {}).flatMap((/** @type {any} */ v) => (v && Array.isArray(v.dossiers) ? v.dossiers : []));
+    // D340 : gabarits <an> (2026) et <aa> (26) dans ces dossiers (dossier de l'année, ex. « LMNP<aa>/Recettes »)
+    const extra = Object.values(regles.versements || {}).flatMap((/** @type {any} */ v) => (v && Array.isArray(v.dossiers) ? v.dossiers : [])).map((/** @type {string} */ d) => dossierDeLAn(d, an));
     for (const d of [...new Set([...biens.flatMap((/** @type {any} */ b) => L.dossiersLus(b, an)), ...extra])]) {
       const r = await L.fichiersDe(at, d).catch((/** @type {any} */ e) => { if (e.reconnect) throw e; erreurs.push(`${d} : ${e.message}`); return { fichiers: [] }; });
       if ((/** @type {any} */ (r)).absent && extra.includes(d)) erreurs.push(`${d} : dossier introuvable (nuits.versements › dossiers)`); // relecture D252
@@ -246,7 +256,7 @@ export async function relevesVersements(at, o) {
     const fs = fichiers.filter((/** @type {any} */ f) => re.test(f.nom) && (anDuNom(f.nom) === null || Math.abs(/** @type {number} */ (anDuNom(f.nom)) - an) <= 1))
       .filter((/** @type {any} */ f) => !(r.sauf && new RegExp(r.sauf, 'i').test(f.nom)))
       .sort((/** @type {any} */ a, /** @type {any} */ b) => String(b.nom).localeCompare(String(a.nom))); // export le plus récent d'abord
-    const lire = LECTEURS[/** @type {'etablissement'|'logement'} */ (r.type)];
+    const lire = LECTEURS[/** @type {'etablissement'|'logement'|'hebergement'} */ (r.type)];
     for (let i = 0; i < fs.length; i += 5) {
       await Promise.all(fs.slice(i, i + 5).map(async (/** @type {any} */ f) => {
         try {
