@@ -72,6 +72,8 @@ function indication(v) {
 const ACTIONS = 'rappeler|rappelle|appeler|appelle|voir|envoyer|envoie|payer|paye|rdv|rendez[\\s-]*vous|relancer|relance|verifier|demander|demande|contacter|ecrire|prevoir|penser|signer|deposer|transmettre|attendre|noter|faire|passer|regler|valider|rappel';
 const DATES_SUITE = '\\d{1,2}\\/\\d{1,2}|\\d{1,2}(?:er)?\\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd|ce\\s+soir|la\\s+semaine|le\\s+\\d{1,2}';
 const RE_SUITE = new RegExp(`([.;,!?]+)\\s+(?=(?:${ACTIONS}|${DATES_SUITE})(?![a-z]))`);
+// C161 : valeur déjà cachée puis suite gardée exprès au 1er passage (RE_SUITE) : déjà jugée, pas un nouveau secret
+const RE_DEJA = new RegExp(`^["'«“(\\s]*${MASQUE}["'»”)]*[.;,!?]*\\s+(?=(?:${ACTIONS}|${DATES_SUITE})(?![a-z]))`);
 
 /** Clé de Luhn d'une suite de chiffres. @param {string} d */
 function luhn(d) {
@@ -138,6 +140,7 @@ export function passagesSecrets(t) {
       if (n[fin] !== '\n') continue;
       debutV = fin + 1; fin = finLigne(debutV);
     }
+    if (RE_DEJA.test(n.slice(debutV, fin))) continue; // un autre mot-clé plus loin sur la ligne est jugé à part
     // phrases de tête qui ne sont qu'une indication : gardées ; tout le reste de la ligne est masqué, sauf une suite qui commence
     // (après « . », « ; », « , », « ! » ou « ? » et une espace) par un verbe d'action courant ou une date (7e relecture) ;
     // un « . » ne coupe que suivi d'une espace (« free.fr », « impots.gouv.fr » restent d'un seul morceau)
@@ -302,20 +305,22 @@ export function passagesTout(t) {
   }
   return out;
 }
-/** Un passage de masquage. */
-function masquerUneFois(/** @type {string} */ s) {
+const TOURS = 12;
+/** Comme masquerSecrets (V3), formes de jetons comprises → { texte, n }. C161 : une fois une valeur cachée, la suite de la ligne peut
+ *  ressortir comme un secret (export de nuit refusé le 16/12) : on recommence tant qu'il en reste ; après 12 tours, chaque ligne
+ *  où il en reste est cachée, puis tout le texte (dernier recours). La relecture (secretsRestants) ne trouve donc plus rien. n : passages du 1er tour. @param {any} t */
+export function masquerTexte(t) {
+  const un = unTour(t);
+  let texte = un.texte;
+  if (un.n) for (let i = 0; secretsRestants(texte).bloquants.length; i++) texte = i < TOURS ? unTour(texte).texte : i > TOURS ? MASQUE : texte.split('\n').map((l) => (secretsRestants(l).bloquants.length ? MASQUE : l)).join('\n');
+  return { texte, n: un.n };
+}
+/** @param {any} t */
+function unTour(t) {
+  const s = String(t ?? '');
   let out = '', i = 0, n = 0;
   for (const x of passagesTout(s)) { if (x.debut < i) { i = Math.max(i, x.fin); continue; } out += s.slice(i, x.debut) + MASQUE; i = x.fin; n++; }
   return { texte: out + s.slice(i), n };
-}
-// 16/12 (sauvegarde du 16/12 refusée : « tables/qg_memoire.csv : secret trouvé » ×8) : un seul passage ne suffisait pas
-// (« code 56789 56789 » → « code •••• 56789 », que la relecture voit encore comme un code). Le texte est remasqué jusqu'à
-// ce que la relecture (secretsRestants) n'y trouve plus rien, 6 passes au plus ; le masquage est ainsi stable.
-/** Comme masquerSecrets (V3), formes de jetons comprises → { texte, n }. @param {any} t */
-export function masquerTexte(t) {
-  let r = masquerUneFois(String(t ?? '')), n = r.n;
-  for (let k = 0; k < 5 && r.n && secretsRestants(r.texte).bloquants.length; k++) { const r2 = masquerUneFois(r.texte); if (r2.texte === r.texte) break; n += r2.n; r = r2; }
-  return { texte: r.texte, n };
 }
 
 export const RETIRE = '[retiré]';
