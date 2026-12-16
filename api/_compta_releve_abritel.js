@@ -70,7 +70,7 @@ export function lireReleveAbritel(texte, fichier = '') {
     // réservation annulée ou à 0 nuit : vue en 2026 remboursée au voyageur APRÈS le versement (HA-… de juillet : versé 638,21 le
     // 07/07, remboursé −731,69 le 11/07, repris sur les versements suivants) : le relevé ne dit pas ce qui reste, rien n'est prouvé
     const statut = sansAccent(col(l, forme.statut)), nuits = col(l, forme.nuits);
-    if (/annul|rembours/.test(statut) || (nuits !== undefined && String(nuits).trim() === '0')) { res.erreurs.push(`${ou} : réservation ${ref} annulée ou à 0 nuit : remboursement possible après le versement (à vérifier)`); continue; }
+    if (/annul|rembours/.test(statut) || (nuits !== undefined && String(nuits).trim() === '0')) { { const pv = centimes(col(l, forme.paiement)); res.erreurs.push(`${ou} : réservation ${ref}${pv ? ` (versement ${(pv / 100).toFixed(2).replace('.', ',')} €)` : ''} annulée ou à 0 nuit : remboursement possible après le versement (à vérifier)`); continue; } }
     const cleBien = col(l, forme.bien) || '', date = dateFr(col(l, forme.date));
     const brut = centimes(col(l, forme.brut)), ded = centimes(col(l, forme.deductions), true), paye = centimes(col(l, forme.paiement));
     if (!ref || !cleBien || !date || brut === null || ded === null || paye === null) { res.erreurs.push(`${ou} : réservation ${ref || '?'} illisible`); continue; }
