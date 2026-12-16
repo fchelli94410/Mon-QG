@@ -3109,7 +3109,7 @@
   }
   ,"versements": {
    "_note": "D248 : lecteur des relevés de versement par clé de nuits (fichier = son motif re) : etablissement, logement, rapport ; sauf = fichiers écartés (export « À venir » sans versement). D249 : gerance = comptes-rendus de gérance (re propre ; payeur = dernier mot du motif cashflow.retenuSurVersement du gérant ; comptes = id du bien → numéros de compte du gérant).",
-   "airbnb": { "type": "logement", "sauf": "venir" },
+   "airbnb": { "type": "logement", "sauf": "venir", "re": "^(20\\d\\d-\\d\\d-\\d\\d - )?Airbnb - Montant pay[ée].*\\.csv$", "biens": { "arles": ["Loft moderne 2 ch. • Clim & Fibre • Proche Centre"] }, "_biens": "D348 (16/12/2026) : annonce lue dans la colonne Logement de « LMNP26/Arles/2026-12-16 - Airbnb - Montant payé - toutes dates (profil …) - Arles.csv » (export du robot du PC, versements sur le compte Crédit Agricole) ; seulement pour les versements, pas pour le compteur de nuits (nuits.airbnb : un seul export lu pour tous les biens)" },
    "booking": { "type": "etablissement" },
    "conciergerie": { "type": "rapport" },
    "gerance": { "type": "gerance", "re": "(\\bCRGR?_|Compte-rendu de g[ée]rance|\\bCRG (recap )?Baltard \\d{5}).*\\.pdf$", "payeur": "baltard", "_re": "D343 : « CRG recap <gérant> 00433 » = état récapitulatif du mois (virement total), rangé à côté du CRG du studio", "comptes": { "montevrain": ["00433"] }, "dossiers": ["01 - Immobilier/12.Loi Robien/121.Montévrain - F2 Pinel"], "_dossiers": "D252 : comptes-rendus des autres comptes du même gérant (parking 00434, F2 Pinel 00435, hors LMNP), lus seulement pour retrouver le virement total du mois", "note": "compte 00433 = studio LMNP (00434 parking et 00435 F2 Pinel hors LMNP), lu sur les CRG de 2026" },

@@ -268,6 +268,8 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     const enseigne = ENSEIGNES.find((e) => a(e, lib));
     for (const j of parMontant.get(o.montant) || []) {
       const nj = norm(j);
+      // D347 (relecture) : copie rangée dans un sous-dossier « Doublons » : jamais la pièce d'un paiement (l'original est ailleurs)
+      if (/\/doublons?\//.test(nj)) continue;
       // D346 : débit décidé « lmnp <bien> » payé depuis le compte d'un autre bien (taxe foncière du Havre prélevée sur le compte de
       // Courbevoie) : le papier peut être rangé dans le dossier du bien décidé (seul un avis annuel le justifie, passage D258 plus bas)
       const decB = lmnpBien(decisions[cleDe(o)]) ? platB0(String(decisions[cleDe(o)]).replace(/^lmnp\s+/i, '')) : '';
@@ -309,7 +311,8 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       // D258 : rangé dans le dossier d'un bien (« 1xx-Bien/4 - Impôts/ » ou « …/3 - Taxe foncière… ») ; plusieurs avis ou débits
       // possibles = doute (jamais un choix au hasard)
       const ansNom = (j.match(/\b20\d\d\b/g) || []);
-      const avisAnnuel = !pj && !cheque && tiersReglages && /taxe fonci/.test(nj) && /(^|\/)\d{3}-[^/]+\/(4 - imp[oô]ts|[^/]*\/\d - taxe fonci[^/]*)\//.test(nj) && ansNom.length > 0 && ansNom.every((x) => x === o.date.slice(0, 4));
+      // D347 : copie rangée dans un sous-dossier « Doublons » : pas un 2e avis, jamais la pièce
+      const avisAnnuel = !pj && !cheque && tiersReglages && /taxe fonci/.test(nj) && !/\/doublons?\//.test(nj) && /(^|\/)\d{3}-[^/]+\/(4 - imp[oô]ts|[^/]*\/\d - taxe fonci[^/]*)\//.test(nj) && ansNom.length > 0 && ansNom.every((x) => x === o.date.slice(0, 4));
       const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj && !avisAnnuel ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
       // D101 (R3) : le nom du papier ne cite pas le fournisseur du relevé, mais montant au centime (un seul montant), papier daté au
       // jour à 3 jours au plus du débit, 10 € au moins, ni contrat ni échéancier : levé plus bas s'il est le SEUL possible dans les 2 sens
@@ -610,12 +613,15 @@ export function achatsAnnules(resultat, ops) {
 export function dedoublonner(ops) {
   const num = (/** @type {any} */ o) => { const m = /(\d{8,}[A-Z]?)/.exec(String(o.releve || '').replace(/(?:^|\D)20\d{6}(?!\d)/g, ' ')); return m ? m[1] : ''; }; // date AAAAMMJJ ôtée
   const dedans = (/** @type {any} */ o) => !!o.releveDu && !!o.releveAu && o.date > o.releveDu && o.date < o.releveAu;
+  const idTx = (/** @type {any} */ o) => { const m = /(?:transaction id|id de transaction)\s*:\s*([A-Za-z0-9+]{10,})/i.exec(String(o.libelle || '')); return m ? m[1] : ''; };
   const parBase = new Map(), out = [];
   for (const o of ops || []) {
     const base = `${o.compte}|${o.date}|${o.montant}|${o.sens || ''}`;
     const memeCompte = (/** @type {any} */ g) => !num(g.o) || !num(o) || num(g.o) === num(o);
     const gardes = parBase.get(base) || [];
-    if (gardes.some((g) => g.o.libelle === o.libelle && memeCompte(g))) continue;
+    // D348 : même identifiant de transaction de la banque (« Transaction ID: X » / « ID de transaction : X », export anglais ou
+    // français du même compte) = la même opération, même un jour d'arrêté partagé (le texte autour peut différer : « Loyer » ajouté)
+    if (gardes.some((g) => (g.o.libelle === o.libelle || (!!idTx(o) && idTx(g.o) === idTx(o))) && memeCompte(g))) continue;
     const jumeau = dedans(o) && gardes.find((g) => !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g));
     if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)
     gardes.push({ o, releve: o.releve }); parBase.set(base, gardes);

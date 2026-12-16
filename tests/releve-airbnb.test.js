@@ -49,3 +49,19 @@ test('rien deviné : montant illisible, ligne sans Payout, frais incohérents, c
   assert.deepEqual(r.lignes.map((l) => l.ref), [null]);
   assert.match(lireReleveAirbnb('Date,Type\n', 'vide.csv').erreurs[0], /colonne\(s\) introuvable\(s\)/);
 });
+
+test('D348 : export sans « Code de référence » sur les Payout (autre profil) : versement repéré par sa ligne, Σ des lignes = versé', () => {
+  const r = lireReleveAirbnb(csv(
+    payout('02/02/2031', '', '163.00'),
+    resa('02/02/2031', 'HMFICTIF01', '01/30/2031', '02/01/2031', LOGEMENT, '163.00', '37,00', '200.00'),
+    payout('01/20/2031', '', '80.00'),
+    resa('01/20/2031', 'HMFICTIF05', '01/18/2031', '01/19/2031', LOGEMENT, '80.00', '20,00', '100.00'),
+  ), 'fictif.csv');
+  assert.deepEqual(r.erreurs, []);
+  assert.equal(r.versements.length, 2);
+  assert.equal(new Set(r.versements.map((v) => v.ref)).size, 2, 'deux versements distincts');
+  assert.deepEqual(r.versements.map((v) => [v.date, v.centimes]), [['2031-02-02', 16300], ['2031-01-20', 8000]]);
+  assert.equal(r.lignes[0].ref, r.versements[0].ref); assert.equal(r.lignes[1].ref, r.versements[1].ref);
+  const faux = lireReleveAirbnb(csv(payout('02/02/2031', '', '163.01'), resa('02/02/2031', 'HMFICTIF01', '01/30/2031', '02/01/2031', LOGEMENT, '163.00', '37,00', '200.00')), 'fictif.csv');
+  assert.equal(faux.erreurs.length, 1, 'somme fausse toujours refusée');
+});
