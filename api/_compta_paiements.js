@@ -196,7 +196,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
  * D257 : parReleve = payeurs dont les versements se lisent sur un relevé (config/lmnp.json › cashflow.payeursParReleve).
  * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
  */
-export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
+export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
     .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string>, retenuesCouvertes?: Set<string> }} */ (new Map()), prises = new Set();
@@ -280,6 +280,28 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     prend([r.id], [cand[0]], 'credit');
     // versé brut : ses retenues du mois ne sont pas déduites de ce versement (pas prouvées par lui)
     if (r.p) [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && R[k].m === r.m).forEach((k) => libres.delete(k));
+  }
+  // 1 bis. D355 (suite de D344) : recette mixte = recette comptée + lignes « Non » (part hors location) du même bien, même source, même
+  // date (au jour) : UN crédit = leur somme au centime, à 3 jours près, qui nomme la source, seul possible ; la part « Non » n'est jamais comptée
+  for (const r of L1) {
+    if (out.has(r.id) || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    const pp = (persos || []).filter((x) => x && x.bien === r.bien && String(x.date) === String(r.date) && sansAccent(x.source) === sansAccent(r.source) && (cts(x.montant) || 0) > 0);
+    const mot = sansAccent(r.source).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m)).sort((a, b) => b.length - a.length)[0]; // nom de 3 lettres admis (mot entier)
+    if (!pp.length || !mot) continue;
+    const tot = r.v + pp.reduce((a, x) => a + (cts(x.montant) || 0), 0), j0 = jour(String(r.date));
+    const cand = C.filter((x) => !pris.has(x.i) && x.c === tot && Math.abs(jour(x.date) - j0) <= 3 && new RegExp(`\\b${mot}\\b`).test(x.lib));
+    if (cand.length === 1) out.set(r.id, { comment: 'credit', credits: [cand[0]], mixte: true }), pris.add(cand[0].i);
+  }
+  // 1 ter. D355 : recette dont l'objet porte une référence (8 chiffres ou plus : n° de sinistre, de dossier) écrite aussi dans le libellé
+  // du crédit, même montant au centime, source nommée (mot entier), jour − 10 à + 20, seul crédit possible = prouvée (indemnité…)
+  for (const r of L1) {
+    if (out.has(r.id) || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    const refs = String(r.objet || '').match(/\d{8,}/g) || [];
+    const mot = sansAccent(r.source).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m)).sort((a, b) => b.length - a.length)[0];
+    if (!refs.length || !mot) continue;
+    const j0 = jour(String(r.date));
+    const cand = C.filter((x) => !pris.has(x.i) && x.c === r.v && jour(x.date) >= j0 - 10 && jour(x.date) <= j0 + 20 && new RegExp(`\\b${mot}\\b`).test(x.lib) && refs.some((n) => x.lib.includes(n)));
+    if (cand.length === 1) out.set(r.id, { comment: 'credit', credits: [cand[0]], reference: true }), pris.add(cand[0].i);
   }
   // 2. loyer − retenues du même payeur, même bien, à 5 jours près
   for (const r of L1) {
