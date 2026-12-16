@@ -38,7 +38,7 @@ export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, 
   const releves = [...parCompte].sort((a, b) => a[0].localeCompare(b[0])).map(([nom, d]) => {
     if (!d) return { nom, date: null, quand: null, retard: true, action: 'aucun relevé lu : dépose-le dans OneDrive' };
     const retard = maintenant - Date.parse(d + 'T12:00:00Z') > jr * JOUR;
-    return { nom, date: d, quand: null, retard, action: retard ? `relevé suivant pas encore lu (plus de ${jr} jours) : dépose-le dans OneDrive` : null };
+    return { nom, date: d, quand: null, retard, action: retard ? `relevé suivant pas encore lu (plus de ${jr} jours) : le robot du PC lit les opérations en ligne, en lecture seule (D372)` : null };
   });
   if (!releves.length) releves.push({ nom: 'Aucun relevé lu', date: null, quand: null, retard: true, action: 'pointage jamais déposé : lance le pointage' });
   // relevés déposés mais pas compris par le robot (PDF illisible, période introuvable…) : un par fichier, avec sa raison
