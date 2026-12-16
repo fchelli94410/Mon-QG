@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
+import { sitesPermis, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
@@ -77,10 +77,10 @@ if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE) {
 }
 const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
 const pris = lireJson(PRIS_F), garderPris = () => fs.writeFileSync(PRIS_F, JSON.stringify(Object.assign(pris, { ...lireJson(PRIS_F), ...pris }), null, 1)); // relu avant d'écrire : deux robots ensemble ne s'effacent plus leurs lignes (D215)
-const essais = lireJson(ESSAIS_F);
-const demandes = lireJson(DEMANDES_F);
+const essais = lireJson(ESSAIS_F), demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
-const JOUR = heureParis().jour;
+const JOUR = heureParis().jour; LISTE.splice(0, LISTE.length, ...sitesPermis(LISTE, { argv: process.argv, log, coffre: (id) => { try { return !!lireCoffre(id); } catch { return false; } } })); if (PASSAGE) fs.mkdirSync(path.join(PASSAGES, JOUR), { recursive: true }); // D286 : fouiller avant d'ouvrir ; aucun site permis = Chrome pas lancé (le passage continue : copie OneDrive)
+if (!LISTE.length && !PASSAGE) { log('Aucun site à ouvrir : Chrome pas lancé.'); process.exit(SEUL || CONNECTER ? 1 : 0); }
 // V8 : clé du PC (coffre de Windows « MonQG:clepc ») lue une fois, seulement pour le passage ; jamais écrite ni affichée
 const CLE_PC = lireClePc();
 if (PASSAGE && !CLE_PC) log('Mon QG : contrôle impossible : clé du PC absente (double-clic sur pc\\cle-pc.bat, pc/LISEZ-MOI.txt) ; relevé fait quand même');
@@ -620,7 +620,7 @@ async function passerLesSites() {
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat }; if (demandes[s.id]) await prevenir(r.resultat, { depuis: demandes[s.id].depuis });
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
+      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, airbnb: prendreCohote, bunq: prendreBunq, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);
@@ -640,7 +640,7 @@ async function passerLesSites() {
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { if (!s.titulaire && !prendre) b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; if (b.erreur) log(`[${s.id}] ${b.erreur}`); }
       else if (['seul', 'deja'].includes(r.resultat) && !s.telephone) await telecharger(page, s, b, fin);
       // D209 : Crédit Agricole, au téléchargement comme au passage (une seule connexion par jour) : titulaire prouvé sur chaque document, liste fixe, 25 min au plus
-      const prise = { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, garder: () => garderPris() };
+      const prise = { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, prive: reglesPrivees(), onedrive: racineOneDrive(), garder: () => garderPris() };
       if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, prise);
       if (['seul', 'deja'].includes(r.resultat) && prendre) await prendre(page, s, b, Date.now() + 10 * 60000, prise);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (s.lectureSeule) await ctx.clearCookies({ domain: /impots\.gouv\.fr$/i }).catch(() => {}); if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage

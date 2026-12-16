@@ -37,3 +37,8 @@
 - Aucun écran codé sans maquette validée par Franck.
 - « Fini » seulement après lecture des journaux et preuve montrée sur ses vraies données en production.
 - Un lot de code sans mise à jour du cahier, de DECISIONS, de LISTE-100 et de la matrice est bloqué par un test (D35). Test à coder ; d'ici là, chaque relecture le contrôle.
+
+## Fouiller avant d'ouvrir un site (ordre de Franck du 16/12/2026, docs/DECISIONS.md D286)
+- Avant d'ouvrir un site de Franck, par n'importe quel moyen (robot, script, Chrome, navigateur de l'appli) : chercher la pièce partout et écrire le résultat : `node pc/fouille.mjs --site=<id> --piece="…" --mots="a b|c d|e f" --index="réponse de chercher_document"` (OneDrive, PC, texte des PDF, relevés « Passages sites », mails).
+- Trouvé = la lire, pas d'ouverture. `pc/factures.mjs` refuse seul d'ouvrir sans cette fiche (moins de 24 h) ; tout autre script appelle `exigerFouille(id)`. Jamais `--par-franck` par Claude.
+- Un chemin suivi sur un site est écrit dans le robot (`pc/`) dans le même lot (D287) : rejoué sans IA, jamais refait à la main.
