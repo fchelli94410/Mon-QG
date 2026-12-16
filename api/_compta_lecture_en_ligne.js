@@ -41,7 +41,8 @@ export function attenduJusquAu(/** @type {any} */ date) {
  */
 export function aLireEnLigne({ attendus, releves, bien, tousBiens, biensCompte, auj, registre = [] }) {
   const attitre = (/** @type {string} */ compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); return !!r && r[1] instanceof RegExp && (tousBiens || []).filter((b) => r[1].test(sansAccents(b))).includes(bien); };
-  const fin = (/** @type {any} */ x) => (/^\d{4}-\d\d-\d\d$/.test(String(x.au || '')) ? String(x.au) : /^\d{4}-\d\d$/.test(String(x.mois || '')) ? finMois(String(x.mois)) : '');
+  // D382 : sans arrêté lu, jamais au-delà de la date du nom (jour d'émission : « 2026-12-01 - Releve BRED … n13 » ≠ lu au 31/12)
+  const fin = (/** @type {any} */ x) => { if (/^\d{4}-\d\d-\d\d$/.test(String(x.au || ''))) return String(x.au); const m = /^\d{4}-\d\d$/.test(String(x.mois || '')) ? finMois(String(x.mois)) : '', n = /^(\d{4}-\d\d-\d\d)\b/.exec(String(x.nom || '')); return m && n && n[1] < m ? n[1] : m; };
   const dernier = new Map();
   for (const r of Array.isArray(releves) ? releves : []) {
     if (!r || r.couvre || !r.compte || !attitre(r.compte)) continue;

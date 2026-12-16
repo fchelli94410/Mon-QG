@@ -128,6 +128,7 @@
 | 5.31 | 16/12/2026 | D379 (TRE1) : dépense payée par l'agence et refacturée au locataire : remboursement lu sur un relevé suivant (recette du lot au centime) = plus d'alerte « à suivre » |
 | 5.32 | 16/12/2026 | D380 (TRE1) : assurance d'un prêt hors mensualité reliée à son propre débit (plus « pas encore reliée ») |
 | 5.33 | 16/12/2026 | D381 (COL13) : relevé trimestriel du compte-titres limité à la fin du trimestre + marge ; avis de coupons daté du début du mois = coupons du mois d'avant |
+| 5.34 | 16/12/2026 | D382 (TRE1) : relevé sans arrêté lu compté jusqu'à la date de son nom au plus, pour la lecture en ligne |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |
