@@ -21,3 +21,8 @@ test('BLOQUANT D378 : 2 débits = 2 échéances (double paiement) : toujours sig
   const r = calc([D('2026-01-05', 1102.44), D('2026-02-05', 1102.44), D('2026-02-06', 1102.44), D('2026-03-05', 1102.44)]);
   assert.ok(r.alertes.some((a) => /plusieurs débits/.test(a.texte)));
 });
+
+test('BLOQUANT D378 (relecture) : un rattrapage ponctuel (2 échéances en un débit) ne fait pas taire un double paiement', () => {
+  const r = calc([D('2026-01-05', 2204.88), D('2026-02-05', 1102.44), D('2026-02-06', 1102.44), D('2026-03-05', 1102.44)]);
+  assert.ok(r.alertes.some((a) => /plusieurs débits/.test(a.texte)));
+});

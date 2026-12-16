@@ -548,7 +548,11 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       let total = 0, attendus = 0, absents = 0;
       const sansDebit = [], negatifs = [], doubles = [], doublesClos = [];
       // D378 : montants d'échéance lus les mois à un seul débit ; plusieurs débits dont la somme est l'une d'elles = une échéance en 2 lignes (ex. « Echéance » + « Capital »), pas un double paiement
-      const echeancesSeules = new Set(Array.from({ length: M }, (_, i) => lus.filter((l) => moisDuDebit(l, an) === i + 1)).filter((x) => x.length === 1).map((x) => enCentimes(x[0].montant)).filter((c) => c != null && c > 0));
+      const seuls = Array.from({ length: M }, (_, i) => ({ m: i + 1, du: lus.filter((l) => moisDuDebit(l, an) === i + 1) })).filter((x) => x.du.length === 1 && attendu(x.m) && !rejets.some((l) => moisDuDebit(l, an) === x.m)).map((x) => enCentimes(x.du[0].montant)).filter((c) => c != null && c > 0);
+      const freq = new Map(); for (const c of seuls) freq.set(c, (freq.get(c) || 0) + 1);
+      const top = [...freq.entries()].sort((a, b2) => b2[1] - a[1]);
+      // relecture D378 : seulement l'échéance habituelle (montant le plus fréquent, lu au moins 2 mois, sans ex æquo), jamais un rattrapage ponctuel
+      const echeancesSeules = new Set(top.length && top[0][1] >= 2 && (top.length === 1 || top[1][1] < top[0][1]) ? [top[0][0]] : []);
       for (let m = 1; m <= M; m++) {
         const du = lus.filter((l) => moisDuDebit(l, an) === m);
         if (!attendu(m)) { if (!du.length) continue; }
