@@ -167,6 +167,9 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     const t = jour(l.date), v = cents(l.montant);
     const ok = mixtes.filter((g) => !g.some((p) => prises.has(p)) && somme(g, (p) => p.montant) === v && t >= g[0].de && t <= g[0].a && bienOk(l.compte, g[0].bien));
     if (ok.length !== 1) continue;
+    // relecture D344 : deux crédits possibles pour le même groupe = on ne sait pas lequel : question pour les deux
+    const g = ok[0], rivaux = ouvertes().filter((x) => !plateformeDe(x.libelle) && cents(x.montant) === v && jour(x.date) >= g[0].de && jour(x.date) <= g[0].a && bienOk(x.compte, g[0].bien));
+    if (rivaux.length !== 1) continue;
     ok[0].forEach((p) => prises.add(p));
     classer(l, { lib: `recette mixte : ${ok[0].map((p) => `${p.lib} ${euros(p.montant)} (Compté : ${p.compte.trim()})`).join(' + ')} = l'entrée au centime`, sorte: 'recette mixte' });
   }
