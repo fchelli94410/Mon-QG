@@ -36,17 +36,31 @@ export function csvOperations(liste, { compte, jour }) {
   return `\ufeff${[['Date', 'Opération', 'Valeur', 'Quantité', 'Montant net', 'Frais', 'Compte', 'Lu le'], ...liste.map((v) => [v.date, v.type, v.valeur, v.quantite, v.montant, v.frais, compte, jour])].map((l) => l.map(champ).join(';')).join('\n')}\n`;
 }
 
-/** Nom du CSV dans « Factures sites ». */
-const nomOperations = (site, an) => `${site} - Historique des operations compte titres ${an}.csv`;
+/**
+ * Nom du CSV dans « Factures sites ». L'année n'est complète que lue après son 31 décembre : avant, « Mouvements … en cours »,
+ * un nom que l'appli ne prend pas pour l'historique annuel attendu (config/gestion.json, papier « titres »).
+ */
+const TITRE = { complet: 'Historique des operations compte titres', enCours: 'Mouvements compte titres en cours' };
+export const nomOperations = (site, an, jour) => `${site} - ${+an < +jour.slice(0, 4) ? TITRE.complet : TITRE.enCours} ${an}.csv`;
 
-/** CSV à ranger chez la société : nouveau, ou plus long que celui déjà rangé (jamais remplacé par une liste plus courte). */
+/**
+ * CSV à ranger chez la société : nouveau, ou contenant toutes les lignes de celui déjà rangé. Sinon (la banque a changé ou retiré
+ * une ligne), rangé à côté avec sa date de lecture : rien n'est remplacé ni perdu.
+ * @returns {{ de: string, vers: string, change?: boolean }[]}
+ */
 export function operationsARanger(sortie, racine, sites) {
-  const noms = fs.existsSync(sortie) ? fs.readdirSync(sortie) : [], lignes = (f) => fs.readFileSync(f, 'utf8').trim().split('\n').length;
+  const noms = fs.existsSync(sortie) ? fs.readdirSync(sortie) : [];
+  const lire = (f) => fs.readFileSync(f, 'utf8').trim().split('\n').slice(1), sansJour = (l) => l.replace(/;"[^"]*"$/, '');
   return (sites || []).filter((s) => s.comptetitres && s.rangement).flatMap((s) => noms.flatMap((n) => {
-    const an = n.match(/ compte titres (20\d\d)\.csv$/)?.[1], r = s.rangement;
-    if (!an || n !== nomOperations(s.id, an)) return [];
-    const de = path.join(sortie, n), vers = path.join(racine, r.dossier.split('{AAAA}').join(an), `${an} - ${r.banque} - Historique des operations compte titres - ${r.entite}.csv`);
-    return fs.existsSync(vers) && lignes(vers) >= lignes(de) ? [] : [{ de, vers }];
+    const m = n.startsWith(`${s.id} - `) && n.slice(s.id.length + 3).match(/^(.+) (20\d\d)\.csv$/), r = s.rangement;
+    if (!m || !Object.values(TITRE).includes(m[1])) return [];
+    const de = path.join(sortie, n), nom = `${m[2]} - ${r.banque} - ${m[1]} - ${r.entite}`, dossier = path.join(racine, r.dossier.split('{AAAA}').join(m[2])), vers = path.join(dossier, `${nom}.csv`);
+    if (!fs.existsSync(vers)) return [{ de, vers }];
+    const reste = lire(de), jour = reste[0]?.match(/"([^"]*)"$/)?.[1] || '', nouvelles = reste.map(sansJour);
+    const perdue = lire(vers).map(sansJour).some((l) => { const k = nouvelles.indexOf(l); if (k < 0) return true; nouvelles.splice(k, 1); return false; });
+    if (!perdue) return nouvelles.length ? [{ de, vers }] : [];
+    const cote = path.join(dossier, `${nom} (lu le ${jour}).csv`);
+    return fs.existsSync(cote) ? [] : [{ de, vers: cote, change: true }];
   }));
 }
 
@@ -54,10 +68,11 @@ const cliquer = (l) => l.evaluate((e) => /** @type {HTMLElement} */ (e.closest('
 
 /** Lit l'historique et écrit les CSV. N'arrête jamais la prise des documents : un échec est dit au journal, rien n'est écrit. */
 export async function prendreTitres(page, s, b, fin, o) {
-  const p = o.pause ?? 4000, accueil = page.url();
+  const p = o.pause ?? 4000, accueil = page.url(); let parti = false;
   try {
     if (Date.now() > fin) return;
     await page.locator('mds-tab', { hasText: 'Vos placements' }).first().click({ timeout: 15000 });
+    parti = true;
     await page.waitForTimeout(p);
     await cliquer(page.getByText(/Compte Titre Ordinaire/).first());
     const cadre = () => page.frames().find((f) => f.url().startsWith(BOURSE));
@@ -75,17 +90,23 @@ export async function prendreTitres(page, s, b, fin, o) {
     const plus = c.getByRole('button', { name: 'Afficher plus de valeurs', exact: true });
     let reste = true;
     for (let i = 0; i < 60 && (reste = !!(await plus.count()) && await plus.first().isVisible()); i++) { await cliquer(plus.first()); await page.waitForTimeout(o.pause ?? 2500); }
+    const combien = () => c.locator('table tbody tr').count();
+    for (let avant = -1, i = 0, stable = 0; stable < 2; i++) {
+      const n = await combien();
+      stable = n === avant ? stable + 1 : 0; avant = n;
+      if (i > 10 || ((await plus.count()) && await plus.first().isVisible())) { reste = true; break; }
+      await page.waitForTimeout(o.pause ?? 2500);
+    }
     const { operations, refusees } = operationsLues(await c.evaluate(() => [...document.querySelectorAll('table tbody tr')].map((r) => [...r.querySelectorAll('td')].map((x) => /** @type {HTMLElement} */ (x).innerText))));
     if (reste || refusees.length || !operations.length) throw new Error(reste ? 'liste pas entière' : refusees.length ? `${refusees.length} ligne(s) illisible(s)` : 'aucune opération lue');
     for (const [an, liste] of Object.entries(parAnnee(operations, o.jour))) {
       const cle = `${s.id}|titres|${an}`, empreinte = `${liste.length}|${liste.map((x) => Object.values(x).join('~')).join('#')}`;
       if (o.pris[cle] === empreinte) { b.deja++; continue; }
-      fs.writeFileSync(path.join(o.sortie, nomOperations(s.id, an)), csvOperations(liste, { compte: entete[1], jour: o.jour }));
+      fs.writeFileSync(path.join(o.sortie, nomOperations(s.id, an, o.jour)), csvOperations(liste, { compte: entete[1], jour: o.jour }));
       o.pris[cle] = empreinte; b.pris++; o.garder?.();
     }
     o.log(`[${s.id}] compte-titres : ${operations.length} opération(s) lue(s)`);
   } catch (e) { o.log(`[${s.id}] compte-titres : historique pas pris (${e.message.split('\n')[0]})`); } finally {
-    if (cadreOuvert(page)) { await page.goto(accueil, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {}); await page.waitForTimeout(p); }
+    if (parti) { await page.goto(accueil, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {}); await page.waitForTimeout(p); }
   }
 }
-const cadreOuvert = (page) => page.frames().some((f) => f.url().startsWith(BOURSE));

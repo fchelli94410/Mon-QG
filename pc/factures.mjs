@@ -61,7 +61,7 @@ const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
 const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
 for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
-const LISTE = Object.values(SITES).filter((s) => (SEUL ? s.id === SEUL : !s.telephone) && !SAUF.includes(s.id)); // D209 : « telephone » : seulement nommé (--seul), jamais la nuit
+const LISTE = Object.values(SITES).filter((s) => !s.pasPret && (SEUL ? s.id === SEUL : !s.telephone) && !SAUF.includes(s.id)); // D209 : « telephone » : seulement nommé (--seul), jamais la nuit
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };

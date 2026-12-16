@@ -290,8 +290,7 @@ function main() {
     }
   }
   for (const c of operationsARanger(FACTURES_SITES, ONEDRIVE, SEUL ? [] : BANQUES)) { // D282 : historique des titres, un CSV par année
-    lignes.push(['copie', 'titres', c.de, c.vers]); stats.copies++;
-    if (GO) { fs.mkdirSync(path.dirname(c.vers), { recursive: true }); fs.copyFileSync(c.de, c.vers); }
+    try { if (GO) { fs.mkdirSync(path.dirname(c.vers), { recursive: true }); fs.copyFileSync(c.de, c.vers); } lignes.push([c.change ? 'copie (ligne changee par la banque)' : 'copie', 'titres', c.de, c.vers]); stats.copies++; } catch (e) { lignes.push([`pas copie (${e.code || 'erreur'})`, 'titres', c.de, c.vers]); } // ouvert dans Excel : la nuit suivante
   }
   const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
   const rapport = path.join(DOSSIER, `Rapport${GO ? '' : ' (essai)'} - ${new Date().toISOString().slice(0, 10)}.csv`);
