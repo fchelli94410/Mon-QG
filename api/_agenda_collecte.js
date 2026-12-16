@@ -340,7 +340,7 @@ export async function piecesQuiManquent(site, auj, lire) {
 
 /** Faut-il ouvrir ce site ? `parFranck` : bouton « Tester » de l'appli (PAR_FRANCK=oui), pressé par Franck, jamais par Claude. */
 export async function verrou(site, auj, lire, parFranck = false) {
-  if (parFranck) return { ouvrir: true, raison: 'bouton « Tester » pressé par Franck' };
+  if (parFranck) return { ouvrir: true, raison: 'bouton « Tester » pressé par l’utilisateur' };
   try {
     const { connu, manquent } = await piecesQuiManquent(site, auj, lire);
     if (!connu) return { ouvrir: false, raison: 'aucune pièce attendue à cette date' };
