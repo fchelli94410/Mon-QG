@@ -32,7 +32,7 @@ import { POINTAGE, LMNP } from './_config.js'; // D229 : comptes attitrés à un
 // D242 (G6) : un mois = un mot entier (« Marseille », « Decor » ne sont pas des mois) ; bloc = 2 mois ou plus cités, sauf « (N x M) » (N lignes égales).
 const MOIS_MOT = /\b(janv(?:ier)?|jan|f[ée]vr?(?:ier)?|mars?|avr(?:il)?|mai|juin|juil(?:let)?|jul|ao[ûu]t|sept(?:embre)?(?=\.|embre|\s*[-–/à)]|$)|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?)\b\.?/gi;
 const NUM_MOIS = (/** @type {string} */ m) => { const t = m.toLowerCase().normalize('NFD').replace(/[̀-ͯ.]/g, ''); return t.startsWith('juil') || t === 'jul' ? 7 : t.startsWith('juin') ? 6 : ['jan', 'fev', 'mar', 'avr', 'mai', '', '', 'aou', 'sep', 'oct', 'nov', 'dec'].indexOf(t.slice(0, 3)) + 1; };
-const PIECE_NOMMEE = /relev|rapport|compte[- ]rendu|\bcrg\b|factur|d[ée]compte|ticket|re[çc]u|avis|\.pdf\b/i, PIECE_ABSENTE = /manquant|introuvable|[àa] trouver|\?/i;
+const PIECE_NOMMEE = /relev|rapport|compte[- ]rendu|\bcrg\b|factur|d[ée]compte|ticket|re[çc]u|avis|\.pdf\b|\bexport\b|\.csv\b/i, PIECE_ABSENTE = /manquant|introuvable|[àa] trouver|\?/i;
 /** D245 (G7, audit du 15/12 ; MAR3) : statut de la pièce d'une charge payée : « jointe » (papier relié au débit par le pointage, ou nommé
  * au registre pour une retenue ou un bouton), « non requise » (débit classé « sans facture » par une règle : prêt, frais de la banque…),
  * sinon « manquante ». Jamais supposée : un débit « à justifier » ou « décidé » sans papier = manquante.
@@ -72,6 +72,20 @@ export function debitsPourPaiements(lignes, libPrets) {
   const defaut = (/** @type {any} */ l) => l.parDefautMixte === true && l.sens !== 'credit'; // relecture D350 : drapeau du pointage, débits seuls
   return (lignes || []).filter((l) => l && !(libPrets || []).some((r) => r.test(String(l.libelle || ''))) && (!/^perso\b/i.test(String(l.raison || '')) || defaut(l)))
     .map((l) => (defaut(l) ? { ...l, defaut: true } : l));
+}
+/** D357 (16/12/2026, coordinateur 15 h 52 : relevé Poulet janvier) : dépenses payées par l'agence sur le compte du gérant (debitsMandant)
+ * que le registre classe « Exclu » (refacturées au locataire, pas une charge) : même bien, même mois que le relevé, même montant au
+ * centime, une seule ligne possible et une seule dépense pour cette ligne = expliquées (le mois du relevé n'est plus bloqué).
+ * @param {any[]} debitsMandant @param {any[]} exclus lignes du registre (bien, date, montant en centimes, traitement) @returns {Set<number>} index expliqués */
+export function depensesAgenceExpliquees(debitsMandant, exclus) {
+  const E = (exclus || []).filter((e) => e && e.traitement === 'Exclu' && typeof e.montant === 'number' && e.montant > 0);
+  const cand = (debitsMandant || []).map((x) => {
+    const mois = String(x && x.versement || '').split('|').pop(), c = Math.round(Number(x && x.montant) * 100);
+    return E.map((e, k) => ({ e, k })).filter(({ e }) => e.bien === x.bien && String(e.date).slice(0, 7) === mois && Math.round(e.montant) === c).map(({ k }) => k);
+  });
+  const vise = new Map();
+  cand.forEach((ks) => ks.forEach((k) => vise.set(k, (vise.get(k) || 0) + 1)));
+  return new Set(cand.map((ks, j) => (ks.length === 1 && vise.get(ks[0]) === 1 ? j : -1)).filter((j) => j >= 0));
 }
 /** D354 (16/12/2026) : crédits lus (pointage › entrees) offerts à relierPaiements pour les AVOIRS du registre seulement (montant
  * négatif : relierPaiements ne relie un crédit qu'à une ligne négative) ; crédit d'un payeur de loyers (gérant, plateforme : exclus)
@@ -320,7 +334,8 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   if (paiements && releves && Array.isArray(releves.debitsMandant) && releves.debitsMandant.length) {
     if (!Array.isArray(releves.erreurs)) releves.erreurs = [];
     const pris = new Set([...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : [])));
-    releves.debitsMandant.forEach((d, j) => { if (!pris.has(debitsLus.length + j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
+    const expliquees = depensesAgenceExpliquees(releves.debitsMandant, (biens || []).flatMap((b) => (b.lignesCharges || []).map((c) => ({ ...c, bien: b.nom })))); // D357
+    releves.debitsMandant.forEach((d, j) => { if (!pris.has(debitsLus.length + j) && !expliquees.has(j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
   }
   const relevesSurs = releves && mandantLibres.size ? { ...releves, versements: releves.versements.map((v) => (mandantLibres.has(v.id) ? { ...v, bloque: true } : v)) } : releves;
   // D354 : un crédit pris pour un avoir n'est plus offert aux loyers
