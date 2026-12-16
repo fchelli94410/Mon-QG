@@ -23,3 +23,12 @@ test('BLOQUANT D358 : (règle D358 seule ; la somme ordinaire D222 garde ses pro
   assert.doesNotMatch(String(relierPaiements({ lignes: [l(5395)], debits: [deb(10.92), deb(2.61), deb(40.42, '2031-09-30')], an: 2031 }).get('a').detail || ''), /citant la commande/);
   assert.doesNotMatch(String(relierPaiements({ lignes: [l(5395)], debits: [deb(10.92), deb(2.61), deb(40.42, '2031-07-01', undefined, { sens: 'credit' })], an: 2031 }).get('a').detail || ''), /citant la commande/);
 });
+
+test('BLOQUANT D358 (relecture) : débit d\'un autre bien, date vide, n° dans un nombre plus long, débit perso par défaut sans pièce nommée → rien', () => {
+  const ok = (lignes, debits) => /citant la commande/.test(String(relierPaiements({ lignes, debits, an: 2031 }).get('a').detail || ''));
+  const D = () => [deb(10.92), deb(2.61), deb(40.42, '2031-07-01')];
+  assert.equal(ok([l(5395)], [deb(10.92), deb(2.61), deb(40.42, '2031-07-01', undefined, { pour: 'C' })]), false);
+  assert.equal(ok([{ ...l(5395), date: '' }], D()), false);
+  assert.equal(ok([l(5395)], [deb(10.92), deb(2.61), deb(40.42, '2031-07-01', `MOTIF 1${N}8`)]), false);
+  assert.equal(ok([{ ...l(5395), justificatif: 'manquant' }], D().map((x) => ({ ...x, statut: 'sans facture', parDefautMixte: true, defaut: true }))), false);
+});

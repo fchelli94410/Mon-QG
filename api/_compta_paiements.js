@@ -184,9 +184,11 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     if (mixtes.has(c.id) || !(cts(c.montant) > 0)) continue;
     const rs = refsDe(c);
     if (rs.length !== 1 || (lignes || []).filter((o) => o && o.id !== c.id && refsDe(o).includes(rs[0])).length) continue;
-    const tous = D.filter((x) => !x.credit && x.lib.includes(rs[0]));
+    const re = new RegExp(`(^|[^0-9])${rs[0]}([^0-9]|$)`); // relecture D358 : n° entier, jamais dans un nombre plus long
+    const tous = D.filter((x) => !x.credit && re.test(x.lib));
     const d0 = jour(String(c.date).length === 7 ? `${c.date}-01` : String(c.date).slice(0, 10));
-    if (!tous.length || d0 == null || tous.some((x) => pris.has(x.i) || jour(x.date) < d0 || jour(x.date) > d0 + 40)) continue;
+    if (!tous.length || !isFinite(d0) || tous.some((x) => pris.has(x.i) || jour(x.date) < d0 || jour(x.date) > d0 + 40 || (x.bien && x.bien !== c.bien) || (x.pour && x.pour !== c.bien))) continue;
+    if (tous.some((x) => x.defaut) && !pieceAchatNommee(c)) continue; // relecture D358 : comme D350, débit perso par défaut seulement si la ligne nomme sa pièce
     if (tous.reduce((a, x) => a + x.c, 0) !== cts(c.montant)) continue;
     tous.forEach((x) => pris.add(x.i)); mixtes.add(c.id);
     out.set(c.id, { comment: 'somme', debits: tous, cle: cleLigne(c), detail: `${tous.length} prélèvements citant la commande ${rs[0]}` });
