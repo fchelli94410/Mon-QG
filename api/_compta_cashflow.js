@@ -62,6 +62,10 @@ export function pieceDe(c, pay, debits) {
   // relecture D245 : retenue ou bouton : la colonne Justificatif doit NOMMER un papier (relevé, rapport, facture…), jamais « manquant » ou « ? » ;
   // pièce nommée mais pas encore relue (fichier et montant) : dite comme telle (nommee: true), à vérifier par le rapprochement loyers ↔ versements
   if (pay && (pay.comment === 'retenu' || pay.comment === 'bouton')) {
+    // D367 : retenue déduite d'un versement relié, Justificatif « Rangé… » et objet qui nomme sa pièce avec son numéro ou sa date
+    // (« facture 1665699978 », « export … du 08/12/2026 ») = nommée ; pièce dite absente, attendue ou à fournir : manquante
+    const o = String((c && c.objet) || ''), absente = /\bsans\b|perdu|absent|\baucun|non fourni|pas re[çc]u|[àa] fournir|attendu|en attente|[àa] venir|manque/i;
+    if (pay.comment === 'retenu' && /^rang[ée](?![a-z])/i.test(nommee) && !PIECE_ABSENTE.test(nommee) && !absente.test(nommee) && (/\bfacture\s*(n[°o]\s*)?[A-Z0-9-]*\d{3,}/i.test(o) || /\bexport\b[^()]*\d{2}\/\d{2}\/\d{4}/i.test(o)) && !PIECE_ABSENTE.test(o) && !absente.test(o)) return { statut: 'jointe', source: `nommée au registre, pas encore relue : ${o}`, nommee: true };
     return nommee && (PIECE_NOMMEE.test(nommee) || (pay.comment === 'retenu' && EXPORT_NOMME.test(nommee))) && !PIECE_ABSENTE.test(nommee)
       ? { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true } : { statut: 'manquante' };
   }
