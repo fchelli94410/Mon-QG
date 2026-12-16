@@ -132,7 +132,7 @@ const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Mat
 // porte ses boutons (actions) ou sa règle automatique (auto). Un bouton « réglé » écrit le point dans le registre « Points réglés.json »
 // de l'année (api/_reglees_ecrire.js, route /api/point-regle) avec une empreinte par mois : le mois répondu n'est plus incomplet.
 export const empreintePoint = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {string|number} */ periode) => empreinte({ bien, document: 'tresorerie', periode, code });
-export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b/i;
+export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b|\bavoir non remboursable\b/i; // D360 : avoir non remboursable (bon d'achat) = aucun mouvement bancaire
 // D359 (Franck 16/12/2026 : « relevé Abritel manquant » dit alors que le relevé était lu) : cause lue d'un loyer hors trésorerie =
 // l'erreur d'un relevé de versement lu qui cite son montant au centime (« 638,21 € ») ; sinon null (aucun relevé lu ne le cite).
 /** n° d'annonce des relevés de versement du bien (config/lmnp.json › nuits.versements.<clé>.biens.<id>). @param {any} b */
@@ -417,7 +417,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         if (compte(m)) { relevesRetenues++; detail.push({ k: 'depenses', m, date: String(r.date || an), libelle: court(`retenues ${r.source || ''} lues sur le relevé de versement`), montant: rr.retenuesReleve, source: rr.mandant ? 'relevé du compte du gérant (pièce et mouvement)' : 'relevé de versement (pièce) + crédit lu (banque)' }); }
       }
       ajoute(m, 'loyers', Number(r.montant) || 0);
-      if (compte(m)) detail.push({ k: 'loyers', m, date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes` });
+      if (compte(m)) detail.push({ k: 'loyers', m, date: String(r.date || an), libelle: court(`${r.source || ''} ${r.objet || ''}`) || 'loyer', montant: Number(r.montant) || 0, source: `registre ${an}, onglet Recettes${rr && Array.isArray(rr.arrondis) && rr.arrondis.length ? ` ; ${rr.arrondis.join(' ; ')}` : ''}` }); // D360 : mention de l'arrondi lu
       if (m) moisLoyer.add(m);
       if (m && m >= 1 && m <= M) moisTot[m - 1].loyersSaisis = true;
     }

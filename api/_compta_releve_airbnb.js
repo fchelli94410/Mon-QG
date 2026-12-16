@@ -34,13 +34,13 @@ const TYPES_LOYER = ['reservation', 'regularisation de la resolution', 'versemen
 
 /** @param {string} texte contenu du CSV @param {string} [fichier] nom du fichier (pour les messages) */
 export function lireReleveAirbnb(texte, fichier = '') {
-  const res = { source: /** @type {'airbnb'} */ ('airbnb'), versements: /** @type {{ref:string,date:string,centimes:number}[]} */ ([]), lignes: /** @type {{cleBien:string,mois:string,loyer:number,retenues:number,ref:string|null}[]} */ ([]), erreurs: /** @type {string[]} */ ([]) };
+  const res = { source: /** @type {'airbnb'} */ ('airbnb'), versements: /** @type {{ref:string,date:string,centimes:number}[]} */ ([]), lignes: /** @type {{cleBien:string,mois:string,loyer:number,retenues:number,ref:string|null,arrondi?:string}[]} */ ([]), erreurs: /** @type {string[]} */ ([]) };
   const lignes = lireCSV(texte);
   const manque = OBLIGATOIRES.filter((n) => !lignes.entetes.some((x) => sansAccent(x) === sansAccent(n)));
   if (manque.length) { res.erreurs.push(`${fichier} : colonne(s) introuvable(s) : ${manque.join(', ')}`); return res; }
   const sommes = new Map(); // ref → Σ Montant des lignes payées
   const rangs = new Map(); // D348 : date|montant → rang du versement sans référence
-  /** @type {{ref:string,date:string}|null} */ let courant = null; // dernier Payout lu (ses lignes suivent, même date)
+  /** @type {{ref:string,date:string,c:number}|null} */ let courant = null; // dernier Payout lu (ses lignes suivent, même date)
   for (const [i, l] of lignes.entries()) {
     const ou = `${fichier} ligne ${i + 2}`, typeLu = colonne(l, 'Type') || '', type = sansAccent(typeLu);
     const devise = colonne(l, 'Devise');
@@ -52,7 +52,7 @@ export function lireReleveAirbnb(texte, fichier = '') {
       const c = centimes(colonne(l, 'Versé')), base = date && c !== null ? `${date}|${c}` : '';
       const ref = colonne(l, 'Code de référence') || (base ? `${base}#${(rangs.set(base, (rangs.get(base) || 0) + 1), rangs.get(base))}` : '');
       if (!ref || !date || c === null) { res.erreurs.push(`${ou} : versement illisible`); courant = null; continue; }
-      res.versements.push({ ref, date, centimes: c }); courant = { ref, date };
+      res.versements.push({ ref, date, centimes: c }); courant = { ref, date, c };
       continue;
     }
     if (!TYPES_LOYER.includes(type)) { res.erreurs.push(`${ou} : type de ligne inconnu « ${typeLu} »`); continue; }
@@ -60,12 +60,19 @@ export function lireReleveAirbnb(texte, fichier = '') {
     const loyer = centimes(colonne(l, 'Revenus bruts')), net = centimes(colonne(l, 'Montant'));
     const fs = centimes(colonne(l, 'Frais de service'), true), fv = centimes(colonne(l, 'Frais de Versement sur carte bancaire'), true);
     if (!code || !cleBien || !depart || loyer === null || net === null || fs === null || fv === null) { res.erreurs.push(`${ou} : ${typeLu} ${code} illisible`); continue; }
-    const retenues = fs + fv;
+    let retenues = fs + fv, arrondi = '';
+    // D360 (coordinateur 16/12/2026 16 h 30) : frais arrondis par Airbnb à 1 centime près (brut 55,00 − frais 8,52 ≠ montant 46,47) :
+    // pris seulement si le montant de la ligne = le versement « Payout » lu juste avant (même date, une seule ligne) ; la retenue réelle =
+    // brut − montant versé, avec la mention écrite. Le crédit bancaire au centime reste exigé au rapprochement (étape 0, D248).
+    if (loyer - retenues !== net && Math.abs(loyer - retenues - net) === 1 && courant && courant.date === date && courant.c === net && !sommes.has(courant.ref)) {
+      arrondi = `frais Airbnb arrondis à ${(retenues / 100).toFixed(2).replace('.', ',')} dans leur fichier ; retenue réelle ${((loyer - net) / 100).toFixed(2).replace('.', ',')} = brut − montant versé`;
+      retenues = loyer - net;
+    }
     if (loyer - retenues !== net) { res.erreurs.push(`${ou} : ${typeLu} ${code} : Revenus bruts − frais ≠ Montant (à vérifier)`); continue; }
     const ref = courant && courant.date === date ? courant.ref : null;
     if (!ref) res.erreurs.push(`${ou} : ${typeLu} ${code} sans ligne « Payout » lue juste avant à la même date`);
     else sommes.set(ref, (sommes.get(ref) || 0) + net);
-    res.lignes.push({ cleBien, mois: depart.slice(0, 7), loyer, retenues, ref });
+    res.lignes.push({ cleBien, mois: depart.slice(0, 7), loyer, retenues, ref, ...(arrondi ? { arrondi } : {}) });
   }
   // Preuve : Σ des lignes d'un versement = montant versé
   for (const v of res.versements) {
