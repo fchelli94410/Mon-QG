@@ -161,13 +161,18 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   // D356 : débit justifié par le pointage avec PLUSIEURS pièces (« A + B ») : chaque pièce nommée par une seule ligne du registre
   // (Charge sans débit, ou Perso du même achat), même bien, somme des lignes (TTC) = débit au centime = toutes payées par ce débit
   for (const x of D) {
-    if (pris.has(x.i) || x.credit || x.defaut || x.pieces.length < 2) continue;
-    const parPiece = x.pieces.map((f) => ({ ch: sansDebit.filter((c) => !mixtes.has(c.id) && memeChemin(cheminPiece(c.justificatif), f)),
-      pe: (persos || []).map((y, j) => ({ y, j })).filter(({ y, j }) => !persoPris.has(j) && y && memeChemin(cheminPiece(y.justificatif), f)) }));
-    if (!parPiece.every((p) => p.ch.length + p.pe.length === 1) || !parPiece.some((p) => p.ch.length)) continue;
+    if (pris.has(x.i) || x.credit || x.defaut || x.pieces.length < 2 || new Set(x.pieces).size !== x.pieces.length || x.date.slice(0, 4) !== String(an)) continue;
+    // relecture : la pièce est comptée sur TOUTES les lignes (payées ou non) et tous les Perso : un seul nommant chaque pièce, et il est libre
+    const nomme = (/** @type {any} */ v, /** @type {string} */ f) => v && cts(v.montant) !== 0 && memeChemin(cheminPiece(v.justificatif), f);
+    const parPiece = x.pieces.map((f) => ({ tous: (lignes || []).filter((c) => nomme(c, f)).length + (persos || []).filter((y) => nomme(y, f)).length,
+      ch: sansDebit.filter((c) => !mixtes.has(c.id) && nomme(c, f)),
+      pe: (persos || []).map((y, j) => ({ y, j })).filter(({ y, j }) => !persoPris.has(j) && nomme(y, f)) }));
+    if (!parPiece.every((p) => p.tous === 1 && p.ch.length + p.pe.length === 1) || !parPiece.some((p) => p.ch.length)) continue;
     const ch = parPiece.flatMap((p) => p.ch), pe = parPiece.flatMap((p) => p.pe);
-    if (new Set([...ch.map((c) => c.bien), ...pe.map(({ y }) => y.bien)]).size !== 1 || (x.bien && x.bien !== ch[0].bien)) continue;
-    if (ch.reduce((a, c) => a + (cts(c.montant) || 0), 0) + pe.reduce((a, { y }) => a + (cts(y.montant) || 0), 0) !== x.c) continue;
+    if (new Set([...ch.map((c) => c.id), ...pe.map(({ j }) => 'p' + j)]).size !== x.pieces.length) continue;
+    if (new Set([...ch.map((c) => c.bien), ...pe.map(({ y }) => y.bien)]).size !== 1 || (x.bien && x.bien !== ch[0].bien) || (x.pour && x.pour !== ch[0].bien)) continue;
+    if (pe.some(({ y }) => cts(y.montant) == null) || ch.some((c) => cts(c.montant) == null)) continue;
+    if (ch.reduce((a, c) => a + Number(cts(c.montant)), 0) + pe.reduce((a, { y }) => a + Number(cts(y.montant)), 0) !== x.c) continue;
     pris.add(x.i); pe.forEach(({ j }) => persoPris.add(j));
     for (const c of ch) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [x], cle: cleLigne(c), detail: `un débit pour ${x.pieces.length} pièces nommées au registre` }); }
   }
