@@ -547,6 +547,8 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const rejets = (lignesBanque || []).filter((l) => l && l.sens === 'credit' && l.compte === p.compte && (p.libelle.test(String(l.libelle || '')) || /rejet|impay/i.test(String(l.libelle || ''))));
       let total = 0, attendus = 0, absents = 0;
       const sansDebit = [], negatifs = [], doubles = [], doublesClos = [];
+      // D378 : montants d'échéance lus les mois à un seul débit ; plusieurs débits dont la somme est l'une d'elles = une échéance en 2 lignes (ex. « Echéance » + « Capital »), pas un double paiement
+      const echeancesSeules = new Set(Array.from({ length: M }, (_, i) => lus.filter((l) => moisDuDebit(l, an) === i + 1)).filter((x) => x.length === 1).map((x) => enCentimes(x[0].montant)).filter((c) => c != null && c > 0));
       for (let m = 1; m <= M; m++) {
         const du = lus.filter((l) => moisDuDebit(l, an) === m);
         if (!attendu(m)) { if (!du.length) continue; }
@@ -559,7 +561,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         // relecture D216 (MOYEN 1) : sans aucun débit positif, l'échéance n'est pas lue : le bouton « remboursement » ne la rend pas complète
         if (negatif && (!dejaRegle(b.nom, `pret_rembourse ${p.numero}`, m) || s === 0)) { pm.complet = false; negatifs.push(m); pm.manques.push(`${b.nom} : remboursement ${p.banque} à vérifier`); }
         if (du.length > 1 && close && !negatif && releveLu(p.compte, m) && !rejets.some((l) => moisDuDebit(l, an) === m)) doublesClos.push(m);
-        else if (du.length > 1 && !dejaRegle(b.nom, `pret_plusieurs ${p.numero}`, m)) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
+        else if (du.length > 1 && !(!negatif && echeancesSeules.has(s) && !rejets.some((l) => moisDuDebit(l, an) === m)) && !dejaRegle(b.nom, `pret_plusieurs ${p.numero}`, m)) { pm.complet = false; doubles.push(m); pm.manques.push(`${b.nom} : plusieurs débits ${p.banque} à vérifier`); }
         const part = p.quotePart === 'bien' && qp != null ? Math.round(s * qp / 100) : s;
         pm.pret += part; total += part;
         detail.push({ k: 'pret', m, date: `${an}-${p2(m)}`, libelle: court(`${part !== s ? `${p.partLibelle || 'part retenue'} ${String(qp).replace('.', ',')} % de ${(s / 100).toFixed(2).replace('.', ',')} € · ` : ''}${du.filter((l) => { const c = enCentimes(l.montant); return c != null && c >= 0; }).map((l) => `${l.libelle || 'échéance'} ${String(l.date || '').slice(0, 10)}`).join(' + ')}`), montant: part, source: `relevé ${p.compte}, prêt ${p.banque} n° ${p.numero}` });
