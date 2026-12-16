@@ -194,7 +194,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
  * (api/_compta_releves.js), lu avant l'étape 1 (étape 0).
  * D251 : nommes = locataires nommés sans gérant (config/lmnp.json › cashflow.payeursNommes) : payeur = le nom lu, en entier.
  * D257 : parReleve = payeurs dont les versements se lisent sur un relevé (config/lmnp.json › cashflow.payeursParReleve).
- * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
+ * @param {{ loyers: any[], retenues?: any[], persos?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
  */
 export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
