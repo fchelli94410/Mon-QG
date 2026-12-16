@@ -14,7 +14,7 @@ const AXA_CONTRATS = CONFIG_LMNP.robots.axaContrats; // config/lmnp.json
 // garder : texte de la ligne ou du fichier à garder ; type : nom du document ; bien : fixe, ou fonction du texte de la ligne
 export const FICHES = {
   orange: { login: 'https://login.orange.fr/', deuxEtapes: true, pages: ['https://espace-client.orange.fr/facture-paiement'], garder: /facture/i, type: 'Box Orange', bien: CONFIG_LMNP.robots.sites.orange },
-  redsfr: { login: 'https://www.sfr.fr/cas/login?red=true', pages: ['https://espace-client-red.sfr.fr/facture-fixe/consultation'], garder: /facture/i, type: 'Box RED by SFR', bien: CONFIG_LMNP.robots.sites.redsfr },
+  redsfr: { login: 'https://www.sfr.fr/cas/login?red=true', enPause: 'compte bloqué par RED le 15/12/2026 (D207) : aucun essai avant que Franck le débloque', pages: ['https://espace-client-red.sfr.fr/facture-fixe/consultation'], garder: /facture/i, type: 'Box RED by SFR', bien: CONFIG_LMNP.robots.sites.redsfr },
   cleerz: { login: 'https://app.cleerz.com/login', pages: ['https://app.cleerz.com/'], liens: /factures?|rapports?|documents?|relev[ée]s?/i, type: 'Cleerz', bien: CONFIG_LMNP.robots.sites.cleerz },
   airbnb: { login: 'https://www.airbnb.fr/login', pages: ['https://www.airbnb.fr/users/transaction_history'], garder: /versement|frais|facture|csv|pdf/i, type: 'Airbnb', bien: CONFIG_LMNP.robots.sites.airbnb },
   abritel: { login: 'https://www.abritel.fr/login', pages: ['https://www.abritel.fr/p/pmc/payments'], garder: /paiement|commission|facture|relev/i, type: 'Abritel', bien: CONFIG_LMNP.robots.sites.abritel },
@@ -121,6 +121,7 @@ const SEUL = (process.env.SITE || '').trim(); // bouton « Tester » de l'appli 
 const DU_JOUR = (process.env.SITES || '').split(',').map((x) => x.trim()).filter((x) => x && x !== 'tous'); // « tous » : repli quand l'agenda est en panne
 for (const [site, fiche] of Object.entries(FICHES)) {
   if (SEUL ? site !== SEUL : DU_JOUR.length && !DU_JOUR.includes(site)) continue;
+  if (fiche.enPause) { log(`[${site}] en pause : ${fiche.enPause}`); await envoyerBilan(site, { ranges: 0, deja: 0, erreur: `en pause : ${fiche.enPause}` }); continue; } // D207 : même au bouton « Tester »
   let comptes = [];
   try { comptes = await comptesDuCoffre(site); } catch (e) { log(`[${site}] accès illisibles : ${e.message}`); continue; }
   if (!comptes.length) { log(`[${site}] pas d'accès enregistré : sauté`); await envoyerBilan(site, { sansAcces: true }); continue; }

@@ -55,7 +55,19 @@
   function puce(item) {
     const t = typeof item === 'string' ? item : (item && item.texte) || '';
     const det = item && typeof item === 'object' && item.detail ? `<details class="cf-det"><summary>détail</summary><div class="s">${esc(item.detail)}</div></details>` : '';
-    return `<li>${esc(t)}${det}</li>`;
+    return `<li>${esc(t)}${det}${boutonsPoint(item)}</li>`;
+  }
+  /** D216 (Franck, 15/12/2026 : l'appli se règle sans passer par Claude) : boutons d'un point (actions) ou sa règle automatique (auto).
+   * lien = ouvre une page ; action = bouton existant de la page (data-action, ex. deposer) ; regle = note le point réglé (2 clics). */
+  function boutonsPoint(item) {
+    if (!item || typeof item !== 'object') return '';
+    const A = Array.isArray(item.actions) ? item.actions : [];
+    const pill = 'class="pill" style="padding:4px 10px;font-size:12.5px;cursor:pointer;margin:4px 6px 0 0;display:inline-flex"';
+    const b = A.map((a) => (a && a.lien ? `<a ${pill} href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.libelle)}</a>`
+      : a && a.action ? `<span ${pill} data-action="${esc(a.action)}">${esc(a.libelle)}</span>`
+        : a && a.regle ? `<span ${pill} data-pt="${esc(JSON.stringify(a.regle))}">${esc(a.libelle)}</span>` : '')).join('');
+    const auto = item.auto ? `<div class="s">Se règle seul : ${esc(item.auto)}</div>` : '';
+    return b || auto ? `<div class="pt-act">${auto}${b}<div class="s pt-err" style="color:#B3442B"></div></div>` : '';
   }
   /** Liste de puces (doublons texte + détail retirés) ; '' si vide. */
   function puces(items, cls = '') {
@@ -74,8 +86,33 @@
   }
   /** D79 : petite pastille grise « provisoire » à côté d'un chiffre pas encore définitif (au lieu d'un gros « incomplet »). */
   const provisoire = () => '<span class="tagg" style="margin-left:8px;font-size:12px;color:#4B5563;background:#F3F4F6;vertical-align:middle">provisoire</span>';
-  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, groupesMois, de, mots, puce, puces, aCompleter, provisoire };
+  const ui = { P, GEAR, esc, eur, ic, CH, row, H, MOIS, MOIS_LONG, dateFr, jm, somme, COUL, TABS, tabs, stat, pills, moisGroupes, groupesMois, de, mots, puce, puces, aCompleter, provisoire, boutonsPoint };
   racine.ComptaUI = ui;
+  // D216 : clic sur un bouton « réglé » : 1er clic = « Confirmer », 2e clic = envoi (route /api/home?op=point-regle), puis point grisé
+  if (typeof document !== 'undefined' && !racine._ptBranche) {
+    racine._ptBranche = true;
+    document.addEventListener('click', async (ev) => {
+      const t = /** @type {any} */ (ev.target), b = t && t.closest ? t.closest('[data-pt]') : null;
+      if (!b || b.dataset.ptEnCours) return;
+      const err = b.parentElement && b.parentElement.querySelector('.pt-err');
+      if (b.dataset.ptEtat !== 'confirmer') { b.dataset.ptTexte = b.textContent; b.dataset.ptEtat = 'confirmer'; b.textContent = `Confirmer : ${b.dataset.ptTexte}`; b.style.background = '#1A1C21'; b.style.color = '#fff'; return; }
+      let r0 = null; try { r0 = JSON.parse(b.getAttribute('data-pt') || 'null'); } catch { r0 = null; }
+      if (!r0 || !Array.isArray(r0.empreintes) || !r0.empreintes.length) return;
+      b.dataset.ptEnCours = '1'; b.textContent = 'Envoi…';
+      try {
+        const an = Number(String(r0.empreintes[0]).split('|')[2].slice(0, 4));
+        const r = await fetch('/api/home?op=point-regle', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ent: 'lmnp', an, empreintes: r0.empreintes, sujet: r0.sujet, decision: r0.decision }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) throw new Error('reconnecte-toi (mot de passe Mon QG), puis réessaie');
+        if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || `erreur ${r.status}`);
+        const li = b.closest('li'); if (li) { li.style.opacity = '0.55'; li.insertAdjacentHTML('beforeend', '<div class="s" style="color:#15803D">Noté : le chiffre se met à jour au prochain calcul.</div>'); }
+        b.parentElement && b.parentElement.querySelectorAll('[data-pt]').forEach((x) => x.remove());
+      } catch (e) {
+        delete b.dataset.ptEnCours; b.dataset.ptEtat = ''; b.textContent = b.dataset.ptTexte || b.textContent; b.style.background = ''; b.style.color = '';
+        if (err) err.textContent = `Rien n’est enregistré : ${String((e && e.message) || e)}.`;
+      }
+    });
+  }
   racine.ComptaVues = racine.ComptaVues || {};
   if (typeof module !== 'undefined') module.exports = ui;
 })(typeof window !== 'undefined' ? window : globalThis);

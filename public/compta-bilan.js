@@ -19,7 +19,8 @@
   const BC = (ui, chiffre, attrs, html) => (racine.ComptaVues.boutonChiffre ? racine.ComptaVues.boutonChiffre(ui, chiffre, attrs, html) : html);
   /** Montant signé en centimes : « +1 234,00 € » ou « −56,00 € ». */
   const signe = (ui, c) => (nombre(c) ? `${c >= 0 ? '+' : '−'}${ui.eur(Math.abs(c) / 100)}` : '—');
-  const sortie = (ui, c) => (nombre(c) ? `${c > 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}` : '—');
+  // D216 (Franck 15/12 : « Honoraires 823,20 € » sans signe) : une sortie négative = argent revenu (avoir, remboursement) : « + »
+  const sortie = (ui, c) => (nombre(c) ? `${c > 0 ? '−' : c < 0 ? '+' : ''}${ui.eur(Math.abs(c) / 100)}` : '—');
   const couleur = (c) => (c >= 0 ? VERT : ROUGE);
   const ligne = (lib, val, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt"${coul ? ` style="color:${coul}"` : ''}>${val}</div></div>`;
   // Lot D66 (C2, Franck 09/12/2026) : ce qui manque = une puce par point (texte court, numéros et sources repliés), dit une seule
@@ -27,6 +28,11 @@
   // D79 : ce qui manque, replié (« N points à compléter ») ; liste vide mais chiffre pas définitif = un point « à vérifier »
   const ilManque = (ui, x) => { const l = Array.isArray(x.alertes) ? x.alertes : liste(x.manques); return ui.aCompleter(l.length ? l : ['à vérifier']); };
   /** Doutes sans effet sur le chiffre (ex. identité d'un prêt dont les échéances sont lues) : repliés ; rien pour une année close. */
+  // D216 : un seul appartement ouvert à la fois (attribut name des details ; ce relais sert aux navigateurs qui ne le connaissent pas)
+  if (typeof document !== 'undefined' && !racine._cfUnSeul) {
+    racine._cfUnSeul = true;
+    document.addEventListener('toggle', (ev) => { const x = /** @type {any} */ (ev.target); if (!x || !x.matches || !x.matches('details.cf-li') || !x.open || !x.parentElement) return; x.parentElement.querySelectorAll(':scope > details.cf-li[open]').forEach((y) => { if (y !== x) y.open = false; }); }, true);
+  }
   const doutes = (ui, cf, close) => { const D = liste(cf.doutes); return D.length && !close ? `<details class="cf-av" style="margin-top:8px"><summary class="s" style="cursor:pointer">${D.length > 1 ? `${D.length} points` : '1 point'} à vérifier, sans effet sur le chiffre</summary>${ui.puces(D, 'gris')}</details>` : ''; };
 
   /** Les 4 composantes, dans l'ordre du calcul. */
@@ -42,13 +48,26 @@
   // D110 (lot F1) : le même bloc sert à une société à l'IS ; seuls les mots et la décomposition changent (OPT_SOC plus bas)
   const OPT_LOC = { cle: 'treso', titre: TITRE_TRESO, gagne: 'La location meublée te fait gagner de l’argent', perd: 'La location meublée te coûte de l’argent',
     calc: (ui, T) => decomposition(ui, T), apres: (ui, T) => achatsNote(ui, T.achats), formule: 'Trésorerie nette = loyers − dépenses − mensualités de prêt prélevées − impôts.' };
+  /** D229 : relevés des comptes attitrés contrôlés au centime (ouverture + mouvements = clôture). */
+  function soldesDe(s) {
+    if (!s) return '';
+    if (s.ecarts) return ` · <b>non arrêté</b> : soldes de la banque faux sur ${s.ecarts} relevé${s.ecarts > 1 ? 's' : ''}`;
+    const t = [s.justes ? `${s.justes} relevé${s.justes > 1 ? 's' : ''} juste${s.justes > 1 ? 's' : ''} au centime` : '', s.nonLus ? `${s.nonLus} aux soldes non lus` : ''].filter(Boolean).join(', ');
+    return t ? ` · soldes de la banque : ${t}` : '';
+  }
+  /** D224 : sur quoi le chiffre est arrêté (dépenses reliées à leur débit, montant à prouver, loyers pas encore rapprochés). */
+  function preuveDe(ui, x) {
+    if (!x || typeof x.depensesProuvees !== 'number') return '';
+    const e = (c) => signe(ui, c).replace(/^[+−-]\s*/, '');
+    return `<div class="s cf-st" style="color:#92400E">Arrêté sur ${x.depensesProuvees} dépense${x.depensesProuvees > 1 ? 's' : ''} prouvée${x.depensesProuvees > 1 ? 's' : ''} par la banque${x.depensesAVerifier ? `, ${x.depensesAVerifier} à vérifier` : ''}${x.lignesAProuver ? ` · ${e(x.aProuver)} à prouver (${x.lignesAProuver} ligne${x.lignesAProuver > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.piecesNommees ? ` (dont ${x.piecesNommees} à pièce nommée au registre, pas encore relue)` : ''}${x.sansPiece ? ` · ${e(x.aProuverPiece)} payés sans pièce (${x.sansPiece} ligne${x.sansPiece > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.blocs ? ` · ${e(x.enBloc)} en bloc à découper (${x.blocs} ligne${x.blocs > 1 ? 's' : ''}, hors trésorerie)` : ''}${x.loyersARapprocher == null ? (x.loyersRapproches ? '' : ' · loyers pas encore rapprochés des versements') : ` · ${x.loyersRelies} loyer${x.loyersRelies > 1 ? 's' : ''} relié${x.loyersRelies > 1 ? 's' : ''} à un versement lu${x.loyersARapprocher ? `, ${e(x.montantARapprocher)} de loyers sans versement lu (${x.loyersARapprocher} ligne${x.loyersARapprocher > 1 ? 's' : ''}, hors trésorerie)` : ''}`}${soldesDe(x.soldes)}</div>`;
+  }
   function phare(ui, cf, an, close, opt = OPT_LOC) {
     const T = cf.total || {}, M = Number(cf.dernierMoisClos) || 0;
     if (!M) return `<div class="card pad cf-phare">${opt.titre}<div class="cf-gros" style="color:#9CA3AF">—</div><div class="s">Aucun mois fini en ${ui.esc(an)} : le premier chiffre arrive à la fin de janvier.</div></div>`;
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
     const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${BC(ui, opt.cle + '.reste', {}, signe(ui, T.reste))}</div><div class="s">${T.reste >= 0 ? opt.gagne : opt.perd} · ${periode}</div>`
       : `<div class="cf-gros" style="color:${couleur(T.reste)}">${BC(ui, opt.cle + '.reste', {}, signe(ui, T.reste))}${ui.provisoire()}</div><div class="s">${periode}</div>${ilManque(ui, cf)}`;
-    return `<div class="card pad cf-phare">${opt.titre}${gros}${doutes(ui, cf, close)}<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${opt.calc(ui, T)}</div>${opt.apres(ui, T, cf)}<div class="s" style="margin-top:6px">${opt.formule}</div></details></div>`; // D103 : gros chiffre + phrase, le calcul replié
+    return `<div class="card pad cf-phare">${opt.titre}${gros}${preuveDe(ui, T.preuve)}${doutes(ui, cf, close)}<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${opt.calc(ui, T)}</div>${opt.apres(ui, T, cf)}<div class="s" style="margin-top:6px">${opt.formule}</div></details></div>`; // D103 : gros chiffre + phrase, le calcul replié
   }
 
   /** Achats à amortir comptés en sortie : leur paiement (compte ou déblocage du prêt) n'est pas lu, dit à part (relecture du 09/12, M10). */
@@ -62,6 +81,15 @@
   /** D106 (R2, audit « ce qui manque pour 9 ») : une liste d'une ligne par appartement (Appartement | Trésorerie nette | Résultat
    * comptable | ›) ; la ligne entière s'ouvre sur le détail (loyers, dépenses, prêt, impôts, familles DC41). Couleur (R3) : négatif en
    * rouge, positif en vert, pour les 2 colonnes ; « provisoire » dit une fois, dans l'en-tête de la liste (R4). */
+  /** D216 : calcul du résultat comptable d'un appartement (registre : loyers − charges − amortissements), lu dans p.biens. */
+  function calculComptable(ui, p, nom) {
+    const x = liste(p && p.biens).find((y) => y && y.nom === nom);
+    if (!x || !nombre(x.resultatComptable)) return '';
+    const parts = nombre(x.recettes) && nombre(x.charges) && nombre(x.amort);
+    return `<div class="s cf-st">Résultat comptable : ${signe(ui, x.resultatComptable)} = loyers − charges − amortissements (ce que regarde l’impôt)</div>`
+      + (parts ? ligne('Loyers du registre', signe(ui, x.recettes), VERT) + ligne('Charges (intérêts compris, sans le capital du prêt)', sortie(ui, x.charges)) + ligne('Amortissements (usure du logement et des meubles)', sortie(ui, x.amort)) : '')
+      + '<div class="s" style="margin-top:4px">Le capital remboursé ne compte pas ici ; les achats durables y entrent par petits morceaux, en amortissements.</div>';
+  }
   function cartes(ui, cf, p) {
     const B = liste(cf.biens);
     if (!B.length) return '';
@@ -75,11 +103,14 @@
       // Libellé de la part écrit dans les réglages (partLibelle : « part louée », « part du studio dans le prêt commun »…), jamais deviné (M7)
       const parts = liste(b.prets).filter((x) => x.quotePart != null).map((x) => `${ui.esc(x.partLibelle || 'part retenue')} ${String(x.quotePart).replace('.', ',')} %`);
       // Lot D66 (C2) : la raison de « incomplet » est dite une seule fois, en haut (Il manque) ; la ligne ne la répète pas
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.nom)}</span>${cell(b.reste, 'bien.reste', b.nom)}${cell(comptableDe(p, b.nom), 'comptable.bien', b.nom)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
-        + ligne('Loyers', BC(ui, 'bien.loyers', { bien: b.nom }, signe(ui, b.loyers)), VERT) + ligne('Dépenses', BC(ui, 'bien.depenses', { bien: b.nom }, sortie(ui, b.depenses)))
-        + ligne(`Prêt${parts.length ? ` (${parts.join(', ')})` : ''}`, pret) + ligne('Impôts', BC(ui, 'bien.impots', { bien: b.nom }, sortie(ui, b.impots)))
+      return `<details class="cf-li" name="cf-bien"><summary><span class="t">${ui.esc(b.nom)}</span>${cell(b.reste, 'bien.reste', b.nom)}${cell(comptableDe(p, b.nom), 'comptable.bien', b.nom)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+        // D216 (Franck 15/12 : « je ne comprends pas le calcul ») : chaque chiffre de la ligne a son calcul, sous son titre
+        + `<div class="s cf-st">Trésorerie nette : ${nombre(b.reste) ? signe(ui, b.reste) : 'à vérifier'} = argent entré − argent sorti du compte</div>${preuveDe(ui, b.preuve)}`
+        + ligne('Loyers encaissés', BC(ui, 'bien.loyers', { bien: b.nom }, signe(ui, b.loyers)), VERT) + ligne('Dépenses payées', BC(ui, 'bien.depenses', { bien: b.nom }, sortie(ui, b.depenses)))
+        + ligne(`Mensualités du prêt (capital, intérêts${parts.length ? `, ${parts.join(', ')}` : ''})`, pret) + ligne('Impôts (taxe foncière, CFE)', BC(ui, 'bien.impots', { bien: b.nom }, sortie(ui, b.impots)))
         + achatsNote(ui, b.achats)
-        + (liste(b.familles).length ? `<div class="s" style="font-weight:600;margin-top:8px">Dépenses par famille</div>${familles(ui, b.familles, b.nom)}` : '')
+        + (liste(b.familles).length ? `<div class="s" style="font-weight:600;margin-top:8px">Dépenses payées, par famille (total ${sortie(ui, b.depenses)} ; « + » = argent revenu : avoir, remboursement)</div>${familles(ui, b.familles, b.nom)}` : '')
+        + calculComptable(ui, p, b.nom)
         + (b.note ? `<div class="s" style="margin-top:4px">${ui.esc(b.note)}</div>` : '')
         + '</div></details>';
     }).join('') + '</div>';
@@ -231,7 +262,7 @@
     const solde = (c) => `${c < 0 ? '−' : ''}${ui.eur(Math.abs(c) / 100)}`; // D116 (R-3) : un solde n'est pas un gain : noir, sans « + »
     return ui.H('Comptes bancaires') + (ent ? `<div class="s" style="margin:-4px 4px 8px">${ent}</div>` : '') + /* D116 (R-5) : période sous le titre */ /* D115 (F5) : comptes en mots (config › releves.comptes[].nom), numéro en petit */ '<div class="card cf-liste"><div class="cf-lh"><span>Compte</span><span>Trésorerie nette</span><span>Solde au dernier relevé</span><span></span></div>' + B.map((b) => {
       const lu = b.lu ? `Relevés lus jusqu’au ${ui.esc(ui.dateFr(b.jusquau))} (${pl(b.releves, 'relevé')})` : 'Relevés pas lus : à vérifier';
-      return `<details class="cf-li"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}</span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
+      return `<details class="cf-li" name="cf-bien"><summary><span class="t">${ui.esc(b.titre || b.nom || b.compte)}</span>${cell(b.reste, BC(ui, 'soc.compte', { bien: b.compte }, signe(ui, b.reste)))}${cell(b.solde, nombre(b.solde) ? solde(b.solde) : '—', true)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         + (b.lu ? ligne('Entrées d’argent', signe(ui, b.entrees), VERT) + ligne('Sorties d’argent', sortie(ui, b.sorties))
           + (b.internes ? ligne('Virements entre comptes (non comptés)', signe(ui, b.internes)) : '') + (b.placements ? ligne('Placements (non comptés)', signe(ui, b.placements)) : '') : '')
         + `<div class="s" style="margin-top:4px">${lu}</div></div></details>`;

@@ -61,17 +61,24 @@ test('2033-A : postes du bilan de fin d\'année, plusieurs prêts additionnés, 
   const ch = calculerChiffres({ ...vide, an: 2026, recettes: [rec('Arles', 500)] });
   const li = liasseLMNP(ch, { bilanN: [{ Poste: 'Emprunts', Montant: 100 }] });
   assert.equal(li.a.cases, null);
-  assert.equal(li.a.manque.length, 2);
+  // D234 (G2) : 2 postes d'inventaire + capital d'ouverture (FEC N-1) + apports et prélèvements de l'année
+  assert.equal(li.a.manque.length, 5); // D270 : apports et prélèvements dits séparément
   assert.ok(li.points.some((x) => /Bilan N/.test(x)));
 });
 
-test('2033-A : actif = passif, capital individuel = solde, remboursement de capital affiché', () => {
+test('2033-A (D227, G2) : capital = ouverture + apports − prélèvements, jamais un solde ; écart affiché et bloquant', () => {
   const ch = calculerChiffres({ ...vide, an: 2026, recettes: [rec('Arles', 500)] });
-  const bilanN = [{ Poste: 'Emprunts', Montant: 900 }, { Poste: 'Disponibilités', Montant: 50 }, { Poste: 'Fournisseurs', Montant: 10 }];
-  const li = liasseLMNP(ch, { bilanN, bilan: [{ Poste: 'Emprunts', Montant: 1000 }] });
+  const fecPrec = { comptes: { 108000: { lib: 'COMPTE DE L\'EXPLOITANT', debit: 100000, credit: 0 } }, resultatComptable: 0 }; // capital d'ouverture −1 000 €
+  const bilanN = [{ Poste: 'Emprunts', Montant: 900 }, { Poste: 'Disponibilités', Montant: 50 }, { Poste: 'Fournisseurs', Montant: 10 }, { Poste: 'Apports', Montant: 0 }, { Poste: 'Prélèvements', Montant: 360 }];
+  const li = liasseLMNP(ch, { bilanN, bilan: [{ Poste: 'Emprunts', Montant: 1000 }], verifs: { an: 2026, fecPrec, fecAn: null, grandLivre: null, close: false } });
   const c = li.a.cases;
-  assert.equal(c['110'] - c['112'], c['142'] + c['176']);
-  assert.equal(c['120'], 5000 - 50000 - 91000); // actif 50 − résultat 500 − dettes 910
+  assert.equal(c['120'], -100000 - 36000); // ouverture − prélèvements, lu, pas déduit des autres cases
+  assert.equal(c['110'] - c['112'], c['180']);
+  assert.equal(li.a.ecart, 0);
   assert.equal(li.a.remboursementCapital, 10000);
-  assert.ok(li.controles.every((x) => x.ok));
+  assert.ok(li.controles.filter((x) => /2033-A/.test(x.libelle)).every((x) => x.ok));
+  // un prélèvement oublié : le capital ne se recale plus, l'écart bloque
+  const faux = liasseLMNP(ch, { bilanN: bilanN.map((l) => (l.Poste === 'Prélèvements' ? { ...l, Montant: 0 } : l)), verifs: { an: 2026, fecPrec, fecAn: null, grandLivre: null, close: false } });
+  assert.equal(faux.a.ecart, -36000);
+  assert.ok(faux.controles.some((x) => /sans solde de calage/.test(x.libelle) && !x.ok));
 });

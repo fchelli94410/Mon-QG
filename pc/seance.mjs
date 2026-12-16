@@ -62,3 +62,13 @@ export function bilanSeance(sites = {}) {
     texte: lignes.map((l) => `${l.nom} : ${l.etat}`).join(' | ')
   };
 }
+
+// D209 (15/12/2026) : banque qui demande une validation dans son appli (N26) : le robot a tapé l'identifiant et le mot de passe du
+// coffre ; il attend que Franck valide sur son téléphone (2 min au plus) et ne clique rien. Vrai dès que la page est connectée.
+// D228 : geste attendu en direct = demande dans « À toi de faire » (posé par pc/factures.mjs pour chaque site).
+export const attente = { prevenir: /** @type {null | ((raison: string, o: { enDirect: boolean }) => Promise<any>)} */ (null) };
+export async function validationTelephone(page, connecte, fin, pause = 2000) {
+  if (attente.prevenir && !(await connecte(page).catch(() => false))) attente.prevenir('telephone', { enDirect: true }).catch(() => {}); // sans attendre : le délai de 2 min reste entier
+  for (const limite = Math.min(fin, Date.now() + 120000); Date.now() < limite; await page.waitForTimeout(pause)) if (await connecte(page).catch(() => false)) return true;
+  return false;
+}

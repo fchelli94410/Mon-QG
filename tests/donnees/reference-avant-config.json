@@ -452,10 +452,10 @@
        ],
        "jour": 28,
        "mots": {
-        "re": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
+        "re": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille|instruments|relev[ée]s? (?:des |de )?frais|exc[ée]dent|factures|esp[èe]ces|[ée]pargne|livret|\\bESPE\\b|CPTEXCPRO|\\bDAT\\b))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (code SMS)"
       },
       {
@@ -467,7 +467,7 @@
         "re": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|relev[ée] frais|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (documents)"
       },
       {
@@ -479,7 +479,7 @@
         "re": "historique des op[ée]rations|avis (d.)?op[ée]r",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres, documents)"
       },
       {
@@ -488,10 +488,10 @@
        "freq": "an",
        "apres": 2,
        "mots": {
-        "re": "portefeuille",
+        "re": "portefeuille|^(?!.*\\bfrais\\b)20\\d\\d-12-(?:29|30|31)\\b.*relev[ée]s? comptes? titres",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres)"
       },
       {
@@ -503,7 +503,7 @@
         "re": "\\bifu\\b|imprim[ée] fiscal unique",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (février-mars)"
       },
       {
@@ -530,7 +530,7 @@
         "re": "esp[èe]ces titres",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
       },
       {
@@ -538,10 +538,10 @@
        "nom": "Relevé trimestriel du compte-titres",
        "freq": "trimestre",
        "mots": {
-        "re": "relev[ée] .{0,15}compte[- ]titres",
+        "re": "^(?!.*\\bfrais\\b).*relev[ée]s? .{0,15}comptes?[- ]titres",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres)"
       },
       {
@@ -569,7 +569,7 @@
         "re": "couponnement|avis de coupon",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des coupons)"
       },
       {
@@ -581,7 +581,7 @@
         "re": "\\bDAT\\b|d[ée]p[ôo]t [àa] terme",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro"
       }
      ]
@@ -651,7 +651,7 @@
         "re": "\\bfree\\b(?![ -]?mobile)",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:free",
        "ou": "Free (espace abonné)",
        "parAn": {
         "2025": {
@@ -1121,7 +1121,7 @@
         "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*compte courant",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragrchelsy",
        "ou": "Crédit Agricole Pro (code SMS)"
       },
       {
@@ -1140,7 +1140,7 @@
         "re": "e-relev[ée]|e\\.relev[ée]|frais bancaires",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragrchelsy",
        "ou": "Crédit Agricole Pro (documents)",
        "parAn": {
         "2025": {
@@ -1169,7 +1169,7 @@
         "re": "exc[ée]dent|cptexc",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragrchelsy",
        "ou": "Crédit Agricole Pro"
       },
       {
@@ -1181,7 +1181,7 @@
         "re": "\\bDAT\\b|d[ée]p[ôo]t [àa] terme|compte [àa] terme",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragrchelsy",
        "ou": "Crédit Agricole Pro"
       },
       {
@@ -1193,7 +1193,7 @@
         "re": "\\bifu\\b|imprim[ée] fiscal unique|revenus mobiliers",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragrchelsy",
        "ou": "Crédit Agricole Pro (février-mars)"
       },
       {
@@ -1205,7 +1205,7 @@
         "re": "[ée]pargne professionnelle",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragrchelsy",
        "ou": "Crédit Agricole Pro"
       }
      ]
@@ -1748,7 +1748,7 @@
         "re": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|la mondiale|[ée]pargne retraite|attestation fiscale.{0,40}retraite)",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:ag2r",
        "ou": "AG2R La Mondiale (espace client)"
       },
       {
@@ -1784,7 +1784,7 @@
         "re": "int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier|emprunt)|RELEVEANNUELDINTERETS",
         "f": "i"
        },
-       "collecte": "toi",
+       "collecte": "pc:lcl",
        "ou": "LCL (espace client, documents, février)"
       },
       {
@@ -2018,7 +2018,7 @@
       "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (Pacifica)"
     },
     {
@@ -2030,8 +2030,8 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "LCL"
+     "collecte": "pc:lcl",
+     "ou": "LCL : intérêts sur le relevé annuel d’intérêts, assurance sur les relevés de compte (prélèvement mensuel CACI GARANTIE EMPRUNTEUR)"
     },
     {
      "id": "bail",
@@ -2233,7 +2233,7 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL"
     },
     {
@@ -2534,8 +2534,8 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
-     "ou": "BRED"
+     "collecte": "mail",
+     "ou": "BRED : à demander par mail à la conseillère chaque début d’année ; l’attestation revient en pièce jointe (vu le 19/11/2026)"
     },
     {
      "id": "pvag",
@@ -2868,7 +2868,7 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
@@ -3172,7 +3172,7 @@
       "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
       "f": "i"
      },
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole"
     },
     {
@@ -3383,7 +3383,7 @@
      },
      "dossier": "03 - Finances personnelles/Banques/BRED",
      "moisSuivant": true,
-     "collecte": "toi",
+     "collecte": "pc:bred",
      "ou": "BRED (code SMS)"
     },
     {
@@ -3412,7 +3412,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/LCL",
-     "collecte": "toi",
+     "collecte": "pc:lcl",
      "ou": "LCL (code SMS)"
     },
     {
@@ -3439,7 +3439,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/Crédit Agricole",
-     "collecte": "toi",
+     "collecte": "pc:cragrperso",
      "ou": "Crédit Agricole (code SMS)"
     },
     {
@@ -3466,7 +3466,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/Société Générale",
-     "collecte": "toi",
+     "collecte": "pc:sg",
      "ou": "Société Générale (code SMS)"
     },
     {
@@ -3493,7 +3493,7 @@
       "f": ""
      },
      "dossier": "03 - Finances personnelles/Banques/N26",
-     "collecte": "toi",
+     "collecte": "pc:n26",
      "ou": "N26 (appli > Relevés)"
     },
     {

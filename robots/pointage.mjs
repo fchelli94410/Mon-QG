@@ -3,7 +3,7 @@
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
-import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand } from '../api/_marchands.js'; // point 3 (07/12)
+import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand, sourceRegle } from '../api/_marchands.js'; // point 3 (07/12)
 import { finDesTickets, LOT_DE_TICKETS } from './pointage_regles.mjs'; // D174 : tickets lus dans les PDF de tickets groupés
 import { finDuMois, papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
@@ -15,8 +15,13 @@ const euros = (n) => n.toFixed(2).replace('.', ',');
 export function lireColonnes(texte, an) {
   const lignes = texte.split('\n');
   const ops = [];
-  let colDeb = -1, colCre = -1, cur = null;
+  let colDeb = -1, colCre = -1, cur = null, carte = false;
   for (const l of lignes) {
+    // D246 : carte à débit différé (Crédit Agricole « … n° 534109xxxxxxxx79 » … « Montant prélevé au 31.12 ») : détail des paiements,
+    // déjà débité en un seul « Prlv Dépenses Carte » ; gardé pour relier les factures (detailCarte), hors contrôle des soldes
+    if (/n°\s*\d{4,}x{4,}\d{2}\b/i.test(l)) carte = true;
+    if (/montant pr[ée]lev[ée] au/i.test(l)) { carte = false; cur = null; continue; }
+    if (carte && /RELEVE DE COMPTES|Total des op[ée]rations|Nouveau solde|Ancien solde/i.test(l)) carte = false; // relecture D246 : section jamais ouverte jusqu'à la fin
     const h = /\b(D[ÉEé]BIT|D[ée]bit)\b.*\b(CR[ÉEé]DIT|Cr[ée]dit)\b/.exec(l);
     if (h && !/A DEBITER|perçus|Total/i.test(l)) { colDeb = l.search(/D[ÉEé]BIT|D[ée]bit/) + 5; colCre = l.search(/CR[ÉEé]DIT|Cr[ée]dit/) + 6; continue; }
     // D93 (13/12) : détail en retrait d'un paiement carte en devise (« 15/09 788,74 EUR THAILANDE », Société Générale) :
@@ -31,7 +36,7 @@ export function lireColonnes(texte, an) {
       const sens = Math.abs(fin - colDeb) <= Math.abs(fin - colCre) ? 'debit' : 'credit';
       let libelle = l.slice(m.index + m[0].lastIndexOf(m[4]), dern.index).replace(/\d{2}\.\d{2}(\.\d{2})?/g, ' ').replace(/\s{2,}/g, ' ').trim();
       const mois = Number(m[2]);
-      cur = { date: `${m[3] || (mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an)}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens };
+      cur = { date: `${m[3] || (mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an)}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens, ...(carte ? { detailCarte: true } : {}) };
       ops.push(cur);
       continue;
     }
@@ -151,6 +156,8 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // seul un échéancier ou un contrat LU (option echeanciers : échéances lues dans son texte) justifie chaque prélèvement, au centime ;
 // sans échéancier lu, le débit est une question avec la facture en candidat ; la facture de régularisation justifie son propre débit.
 const FOURNISSEURS = CONFIG_POINTAGE.fournisseurs;
+// D258 : décision qui dit seulement le bien LMNP du débit (« lmnp saintmaurice », « LMNP Courbevoie »), sans autre texte
+const lmnpBien = (d) => typeof d === 'string' && /^lmnp [a-zà-ÿ-]+$/i.test(d.trim());
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
 const BIENS_COMPTE = CONFIG_POINTAGE.biensCompte;
 const PAS_JUSTIF = CONFIG_POINTAGE.pasJustificatif;
@@ -180,6 +187,10 @@ const dateNom = (nom) => dateDuNom(nom).date;
 
 // Comptes mixtes (perso + LMNP) : seules les dépenses qui ressemblent à du LMNP sont à justifier, le reste est classé « perso probable »
 export const MIXTES = CONFIG_POINTAGE.comptesMixtes;
+// D322 (16/12/2026) : la piste LMNP se lit dans le libellé, jamais dans le BIC de la banque du bénéficiaire (« CHEZ: <BIC> »
+// en fin de virement émis) : « BOUSFRPP » contenait « sfr » et faisait d'un virement personnel une dépense de location
+/** @param {string} lib @returns {string} */
+export const libellePiste = (lib) => String(lib || '').replace(/\s*\/\s*CHEZ\s*:\s*[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s*$/i, '');
 const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
 // point 3 (07/12) : achats en ligne (config/pointage.json › achatsEnLigne) d'un compte mixte ou d'un compte des réglages
 // comptesAchatsPerso, sans facture rangée : à rattacher par marchand (avant : « perso probable » écrit dans le code)
@@ -237,13 +248,17 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // point 3 : chaque règle « sans facture » des réglages est validée une fois par la personne (sinon regleAValider, bloquant)
   const cleRegle = new Map(toutesLesRegles(CONFIG_POINTAGE).map((x) => [x.raison, x.cle]));
   const MIXTE_DEFAUT = regleMixte(CONFIG_POINTAGE); // 08/12 : réglage sansFactureMixte (perso par défaut, règle validée une fois)
-  const aValider = (raison) => { const k = cleRegle.get(raison); return k && !dateDecision(decisions[k], 'valide') ? { regleAValider: k } : {}; };
-  const bienDe = (o) => (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
+  // D310 (MAR3) : règle avec sa source écrite (config/pointage.json › reglesSourcees) = pièce non requise, sans validation à l'écran
+  const aValider = (raison) => { const src = sourceRegle(CONFIG_POINTAGE, raison); if (src) return { regleSource: src }; const k = cleRegle.get(raison); return k && !dateDecision(decisions[k], 'valide') ? { regleAValider: k } : {}; };
+  // D318 (15/12) : une facture rangée dans le dossier des charges communes de l'activité (config/pointage.json › dossierCommun) vaut
+  // pour tout compte qui paie des biens : honoraires du comptable, frais communs (avant : refusée sur le compte d'un bien)
+  const COMMUN = CONFIG_POINTAGE.dossierCommun instanceof RegExp ? CONFIG_POINTAGE.dossierCommun : null;
+  const bienDe = (o) => { const re = (BIENS_COMPTE.find(([r]) => r.test(o.compte)) || [null, /./])[1]; return COMMUN ? { test: (/** @type {string} */ j) => re.test(j) || COMMUN.test(j) } : re; };
   // Montant exact : on attribue d'abord les couples les plus sûrs (même fournisseur dans le nom, date la plus proche), un justificatif par paiement
   const couples = [];
   debits.forEach((o, k) => {
     const lib = norm(o.libelle);
-    if (decisions[cleDe(o)] || ligneMalLue(o.libelle) || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
+    if ((decisions[cleDe(o)] && !lmnpBien(decisions[cleDe(o)])) || ligneMalLue(o.libelle) || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
     const mots = (lib.match(/[a-z]{4,}/g) || []).filter((w) => !/^(carte|prlv|prelevement|europeen|sepa|commerce|electronique|mastercard|payments|virement|instantane|emis|facture|votre|suite|logement|energie|divers|frais|professionnels)$/.test(w));
     const pourNom = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const nomsPour = pourNom ? pourNom[1].split(/[ -]+/).filter((w) => w.length > 3) : [];
@@ -284,7 +299,13 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
         && debits.filter((d) => d.montant === o.montant && bienDe(d).test(j) && nomDansFenetre(j, d.libelle, d.date, 'paye')).length === 1;
       if (!tiers && !cheque && !viaPaypal && autreFournisseur(j, lib)) continue;
       const ecart = pj ? ecartJours(pj, o.date) : 50;
-      const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
+      // D258 (16/12) : avis d'imposition annuel (taxe foncière) nommé par son année seule : pas de jour sur l'avis, mais montant lu au
+      // centime dans sa fiche ou son nom, tiers reconnu par les réglages (DGFiP) et TOUTES les années citées = année du débit ; relecture
+      // D258 : rangé dans le dossier d'un bien (« 1xx-Bien/4 - Impôts/ » ou « …/3 - Taxe foncière… ») ; plusieurs avis ou débits
+      // possibles = doute (jamais un choix au hasard)
+      const ansNom = (j.match(/\b20\d\d\b/g) || []);
+      const avisAnnuel = !pj && !cheque && tiersReglages && /taxe fonci/.test(nj) && /(^|\/)\d{3}-[^/]+\/(4 - imp[oô]ts|[^/]*\/\d - taxe fonci[^/]*)\//.test(nj) && ansNom.length > 0 && ansNom.every((x) => x === o.date.slice(0, 4));
+      const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj && !avisAnnuel ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
       // D101 (R3) : le nom du papier ne cite pas le fournisseur du relevé, mais montant au centime (un seul montant), papier daté au
       // jour à 3 jours au plus du débit, 10 € au moins, ni contrat ni échéancier : levé plus bas s'il est le SEUL possible dans les 2 sens
       // (jamais quand le libellé nomme un fournisseur ou une enseigne connus : le papier doit alors le citer, V5 fin)
@@ -296,13 +317,17 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       const libSansMotif = lib.replace(/motif: ?[^/]*/g, ' ');
       const proche3 = !tiers && !cheque && !enseigne && !/paypal/.test(lib) && !motsTiers.some((w) => new RegExp(`\\b${w}\\b`).test(libSansMotif)) && !FOURNISSEURS.some(([re]) => re.test(lib)) && !!pj && dj.jourConnu && ecartJours(pj, o.date) <= 3 && o.montant >= 10 && !PAS_JUSTIF.test(j) && !papierCouvrant(j)
         && (j.match(/\d[,.]\d{2}\s*(€|EUR|eur)/g) || []).length <= 1;
-      couples.push({ k, j, proche3, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
+      couples.push({ k, j, proche3, avis: avisAnnuel, dec: !!decisions[cleDe(o)], doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
   });
   // D99 : plusieurs papiers possibles pour un même prélèvement PayPal = question (le marchand n'est pas dans le relevé)
   // relecture D99 : « seul possible » dans les deux sens : un seul papier pour ce débit ET aucun autre débit pour ce papier
   const nbParDebit = new Map(), nbParPapier = new Map();
+  // relecture D258 : les débits décidés « lmnp <bien> » sont mis à part (passage plus bas) : ils ne prennent ni ne bloquent rien ici
+  const decCouples = couples.filter((c) => c.dec);
+  couples.splice(0, couples.length, ...couples.filter((c) => !c.dec));
   for (const c of couples) { nbParDebit.set(c.k, (nbParDebit.get(c.k) || 0) + 1); nbParPapier.set(c.j, (nbParPapier.get(c.j) || 0) + 1); }
+  for (const c of couples) if (c.avis && !c.doute && (nbParDebit.get(c.k) > 1 || nbParPapier.get(c.j) > 1)) c.doute = 'avis annuel : plusieurs avis ou plusieurs débits du même montant, lequel est le bon ?';
   for (const c of couples) if (c.proche3 && nbParDebit.get(c.k) === 1 && nbParPapier.get(c.j) === 1) { c.doute = null; c.r3 = true; }
   for (const c of couples) if (c.paypal && (nbParDebit.get(c.k) > 1 || nbParPapier.get(c.j) > 1)) c.doute = 'payé par PayPal (le relevé ne dit pas le marchand) : plusieurs papiers ou plusieurs débits du même montant, lequel est le bon ?';
   const attribue = new Map(), doutes = new Map();
@@ -317,9 +342,19 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // couples sûrs d'abord (tiers, date) ; un couple douteux (chèque, papier sans date ou sans le fournisseur) ne justifie jamais :
   // il réserve son papier et devient une question
   for (const c of couples.sort((a, b) => Number(!!a.doute) - Number(!!b.doute) || a.score - b.score)) if (!attribue.has(c.k) && !pris.has(c.j)) { attribue.set(c.k, c.j); pris.add(c.j); if (c.doute) doutes.set(c.k, c.doute); }
+  // D258 : débit décidé « lmnp <bien> » : seulement un avis annuel (règle ci-dessus), rangé dans le dossier de CE bien, seul candidat dans
+  // les deux sens et pas déjà pris par un autre débit
+  const platB = (t) => norm(String(t)).replace(/[^a-z]/g, '');
+  const avisDec = new Map();
+  for (const c of decCouples) if (c.avis && !c.doute && !pris.has(c.j)) { const b = platB(String(decisions[cleDe(debits[c.k])]).replace(/^lmnp\s+/i, '')); if (b && platB(c.j.split('/')[0]).includes(b)) { if (!avisDec.has(c.k)) avisDec.set(c.k, []); avisDec.get(c.k).push(c.j); } }
+  const papiersDec = [...avisDec.values()].flat();
+  for (const [k, js] of avisDec) if (js.length === 1 && papiersDec.filter((x) => x === js[0]).length === 1) { attribue.set(k, js[0]); pris.add(js[0]); }
   for (const [k, o] of [...debits.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date))) {
     const cle = cleDe(o);
     const lib = norm(o.libelle);
+    // D258 : débit décidé « lmnp <bien> » (où il va) dont le papier est trouvé au centime, sans doute : justifié (la décision ne dit
+    // que le bien ; le papier est la pièce) ; sinon il reste « décidé » comme avant
+    if (decisions[cle] && lmnpBien(decisions[cle]) && attribue.has(k) && !doutes.get(k) && !/hors lmnp/i.test(attribue.get(k))) { resultat.push({ ...o, cle, statut: 'justifié', justif: attribue.get(k), raison: decisions[cle] }); continue; }
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
     // point 3 (07/12) : libellé illisible = ligne mal lue du relevé (montant en devise lu comme des euros, suite de ligne) :
     // jamais classée ni rapprochée, question à vérifier sur le relevé
@@ -355,6 +390,11 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     // D101 (R4) : prélèvement qui cite la référence de la facture (« Prelevement Facture R… ») d'un montant au plus égal à
     // celui de la facture (jamais un avoir) : solde de cette facture (mensualités déjà déduites), justifié par elle ; R1 : montant lu
     const f0 = FOURNISSEURS.find(([re]) => re.test(lib)); // relecture D101 (M7) : solde seulement chez un fournisseur des réglages, même tiers
+    // D319 (15/12) : la facture (ou l'avoir) porte « prélevé le jj-mm-aaaa X € » dans son nom, recopié de sa ligne « MONTANT PRÉLEVÉ LE … »
+    // (reste dû des factures d'avant déduit) : ce montant au centime, prélevé 0 à 7 jours avant le débit, le justifie
+    const prel = parRef && /pr[ée]lev[ée] le (\d{2})-(\d{2})-(\d{4}) (\d{1,3}(?:[ .]\d{3})*,\d{2}) ?(?:€|EUR)/i.exec(parRef);
+    const ecartPrel = prel ? (Date.parse(`${o.date}T12:00:00Z`) - Date.parse(`${prel[3]}-${prel[2]}-${prel[1]}T12:00:00Z`)) / 864e5 : NaN;
+    if (prel && Math.round(montant(prel[4]) * 100) === Math.round(o.montant * 100) && ecartPrel >= 0 && ecartPrel <= 7) { pris.add(parRef); resultat.push({ ...o, cle, statut: 'justifié', justif: parRef, raison: `montant prélevé écrit sur la pièce ${ref[0]} (${prel[4]} € le ${prel[1]}/${prel[2]}/${prel[3]})` }); continue; }
     if (parRef) { pris.add(parRef); const mr = montantDe(parRef); const solde = mr != null && !/\bavoir\b/i.test(parRef) && Math.round(o.montant * 100) < Math.round(mr * 100) && /factur/.test(lib) && !!f0 && f0[1].test(parRef);
       if (solde) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef, raison: `prélèvement qui cite la facture ${ref[0]} (${euros(mr)} €) : solde de cette facture` }); continue; }
       resultat.push(mr != null && Math.round(mr * 100) === Math.round(o.montant * 100) ? { ...o, cle, statut: 'justifié', justif: parRef } : { ...o, cle, ...question(mr == null ? 'papier qui porte la référence de ce débit, sans montant dans son nom : montant non vérifié' : `papier qui porte la référence de ce débit mais un autre montant (${euros(mr)} €)`, parRef) }); continue; }
@@ -426,7 +466,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     // point 3 (07/12) : débit sans papier d'un compte mixte (sans piste du bien), ou achat en ligne d'un compte mixte ou perso
     // (réglage comptesAchatsPerso) sans facture rangée : jamais « perso probable » deviné. La personne décide une fois par
     // marchand (écran des marchands) ; sinon « à justifier », à rattacher
-    const mixte = MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib);
+    const mixte = MIXTES.test(o.compte || '') && !PISTE_LMNP.test(libellePiste(lib));
     const achatEnLigne = (MIXTES.test(o.compte || '') || ACHATS_PERSO.test(o.compte || '')) && ACHATS_EN_LIGNE.test(lib);
     if (mixte || achatEnLigne) {
       const m = cleMarchand(o.libelle), dm = m ? decisions[cleDecisionMarchand(m)] : null;
@@ -489,7 +529,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
   // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
   // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
-  return unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
+  return achatsAnnules(unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) }), ops);
 }
 
 // D101 (R5) : ticket groupé (« <enseigne> - 3 tickets … - <total> € », « Lot A 12 tickets ») = plusieurs paiements carte de la même
@@ -523,3 +563,33 @@ export { euros };
 
 // V3 : période d'un relevé et jugement d'un relevé lu (lu, 0 opération accepté, non lu) : robots/releves_lecture.mjs
 export { periodeDuReleve } from './releves_lecture.mjs';
+
+// D317 (15/12/2026) : achat annulé : débit encore à justifier, puis crédit du MÊME marchand sur le même compte, même montant au
+// centime, dans les 60 jours après : le marchand a rendu l'argent, ni charge ni recette, aucune pièce requise (PCG : l'avoir annule
+// la charge ; config/pointage.json › reglesSourcees). Un crédit n'annule qu'un débit ; marchand illisible ou ambigu : rien.
+export const ACHAT_ANNULE = 'achat annulé (remboursé au centime par le marchand)';
+const SANS_CODE_REMB = /\bremb(t|oursement)?\b|\brefund:?|\bretour\b/gi;
+/** @param {any[]} resultat @param {any[]} ops */
+export function achatsAnnules(resultat, ops) {
+  const cts = (x) => Math.round(Number(x) * 100), j = (d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
+  // relecture : jamais un virement (« de X » et « vers X » donnent le même marchand) : seulement un crédit écrit par la banque
+  // pour un marchand (remboursement carte, Refund, crédit carte bunq)
+  const VIREMENT = /\bvir(ement)?\b|\bvir\.|\bsepa\b|\bwero\b|\bremise\b|\bcheque\b|\bchq\b/i;
+  const credits = (ops || []).filter((o) => o && o.sens === 'credit' && !VIREMENT.test(String(o.libelle || '').split(' / ')[0])).map((o) => ({ o, m: cleMarchand(String(o.libelle || '').split(' / ')[0].replace(SANS_CODE_REMB, ' ')) }));
+  const tousDebits = (ops || []).filter((o) => o && o.sens !== 'credit');
+  const pris = new Set();
+  for (const l of [...resultat].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+    if (l.statut !== 'à justifier' || l.malLue) continue;
+    const m = cleMarchand(String(l.libelle || '').split(' / ')[0]);
+    if (!m) continue;
+    const cs = credits.filter((c) => !pris.has(c) && c.m === m && c.o.compte === l.compte && cts(c.o.montant) === cts(l.montant) && j(c.o.date) >= j(l.date) && j(c.o.date) - j(l.date) <= 60);
+    if (cs.length !== 1) continue;
+    // relecture : UN seul débit du compte (tous statuts) de ce marchand et de ce montant dans les 60 jours avant le crédit ; sinon
+    // le crédit rend peut-être une charge déjà justifiée : rien
+    const c0 = cs[0].o, memes = tousDebits.filter((o) => o.compte === l.compte && cts(o.montant) === cts(l.montant) && cleMarchand(String(o.libelle || '').split(' / ')[0]) === m && j(o.date) <= j(c0.date) && j(c0.date) - j(o.date) <= 60);
+    if (memes.length !== 1) continue;
+    pris.add(cs[0]);
+    resultat[resultat.indexOf(l)] = { ...l, statut: 'sans facture', raison: ACHAT_ANNULE, regleSource: sourceRegle(CONFIG_POINTAGE, ACHAT_ANNULE) || undefined, annulePar: `${cs[0].o.date}|${cts(cs[0].o.montant)}`, piste: undefined, candidat: undefined, marchand: undefined };
+  }
+  return resultat;
+}

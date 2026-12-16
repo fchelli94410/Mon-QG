@@ -2,6 +2,7 @@
 // Montants en centimes entiers, dates du registre, durée et dotation des achats, listes fermées (traitement, compté),
 // fiscalité au réel (art. 39 C, déficits 10 ans). Aucun réseau (tests/calcul-reference.test.js, tests/audit-lmnp-0412.test.js).
 import { dateDuNom } from './_lmnp_dates.js';
+import { memePret } from './_pret_papier.js'; // D270 : même numéro de prêt
 
 const p2 = (n) => String(n).padStart(2, '0');
 // Montant Excel (nombre, ou texte « 1 234,56 € ») → centimes entiers ; null si illisible
@@ -303,20 +304,78 @@ export function sourcePoidsDecides(dec) {
 // Bilan de fin d'exercice (onglet « Bilan N » du registre : Poste, Montant, Remarque) → montants en centimes.
 // Plusieurs lignes du même poste s'additionnent (une ligne par prêt : « Emprunt LCL Le Havre »…). Un poste absent vaut null
 // (« à compléter »), jamais 0 ; un montant illisible est une erreur.
-/** @param {any[]} lignes @returns {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, detailEmprunts: { poste: string, montant: number }[], erreurs: string[] }} */
+// D234 (15/12/2026, audit expert G2) : l'onglet sert d'INVENTAIRE (relevés au 31/12, tableaux de prêt, factures dues) quand
+// l'année n'a pas encore d'écritures complètes ; il porte aussi les apports et prélèvements de l'exploitant de l'année, qui font
+// le capital (case 120 = capital d'ouverture + apports − prélèvements), jamais un solde de calage.
+/** @typedef {'emprunts'|'disponibilites'|'fournisseurs'|'apports'|'prelevements'} PosteBilan */
+/** @param {any[]} lignes @returns {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, apports: number|null, prelevements: number|null, detailEmprunts: { poste: string, montant: number }[], inconnus: string[], erreurs: string[] }} */
 export function postesBilan(lignes) {
-  /** @type {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, detailEmprunts: { poste: string, montant: number }[], erreurs: string[] }} */
-  const out = { emprunts: null, disponibilites: null, fournisseurs: null, detailEmprunts: [], erreurs: [] };
-  /** @type {[('emprunts'|'disponibilites'|'fournisseurs'), RegExp][]} */
-  const regles = [['emprunts', /emprunt|pr[êe]t\b|capital restant/i], ['disponibilites', /disponibilit|banque|tr[ée]sorerie/i], ['fournisseurs', /fournisseur/i]];
+  /** @type {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, apports: number|null, prelevements: number|null, detailEmprunts: { poste: string, montant: number }[], inconnus: string[], erreurs: string[] }} */
+  const out = { emprunts: null, disponibilites: null, fournisseurs: null, apports: null, prelevements: null, detailEmprunts: [], inconnus: /** @type {string[]} */ ([]), erreurs: [] };
+  /** @type {[PosteBilan, RegExp][]} */
+  const regles = [['apports', /\bapports?\b/i], ['prelevements', /pr[ée]l[èe]vements?/i], ['emprunts', /emprunt|pr[êe]t\b|capital restant/i], ['disponibilites', /disponibilit|banque|tr[ée]sorerie/i], ['fournisseurs', /fournisseur/i]];
   (lignes || []).forEach((r, i) => {
     const poste = String(r.Poste || '');
     const k = (regles.find(([, re]) => re.test(poste)) || [])[0];
-    if (!k) return;
+    if (!k) { if (poste.trim()) out.inconnus.push(poste.trim()); return; } // D234 : dit, jamais ignoré en silence
     const m = montantObligatoire(r.Montant);
     if (m === null) { out.erreurs.push(`Bilan N ligne ${i + 2} : montant illisible ou vide pour « ${poste} »`); return; }
     out[k] = (out[k] || 0) + /** @type {number} */ (m);
     if (k === 'emprunts') out.detailEmprunts.push({ poste, montant: /** @type {number} */ (m) });
   });
   return out;
+}
+
+/**
+ * D234 (G2) : capital de l'exploitant à l'ouverture de l'année (centimes, au crédit = positif), lu dans les écritures de l'an
+ * dernier : soldes des comptes 10 (capital, compte de l'exploitant), 11 (report) et 12 (résultat) au 31/12 de N-1, plus le
+ * résultat de N-1 (classes 6 et 7), affecté au compte de l'exploitant à l'ouverture (bilan d'ouverture = bilan de clôture,
+ * C. com. art. L123-19). null sans écritures de N-1 lisibles.
+ * @param {any} fecPrec parseFEC du FEC de N-1 @returns {number|null}
+ */
+export function capitalOuverture(fecPrec) {
+  if (!fecPrec || !fecPrec.comptes || !Number.isInteger(fecPrec.resultatComptable)) return null;
+  let cap = 0;
+  for (const [num, c] of Object.entries(fecPrec.comptes)) if (/^1[012]/.test(num)) cap += /** @type {any} */ (c).credit - /** @type {any} */ (c).debit;
+  return cap + fecPrec.resultatComptable;
+}
+
+/**
+ * D270 (15/12/2026, audit G2) : emprunts restant dus au 31/12 de `an` (centimes), LUS dans les tableaux d'amortissement de la banque
+ * (pointage.papiersPret, colonne « capital restant dû » lue par api/_pret_papier.js), prêt par prêt (config/lmnp.json › biens[].prets).
+ * Pour chaque prêt : le papier le plus récent qui porte un capital restant dû à une échéance ≤ décembre de `an`, puis sa dernière
+ * échéance ≤ décembre (pause ou report compris : c'est le papier de la banque qui le dit). Prêt commun (quotePart « bien ») : part du
+ * bien (biens[].quotePart, %). Prêt fini avant décembre (fin) ou pas commencé (debut) : hors du total. Rien n'est supposé : un prêt sans
+ * capital restant dû lisible rend centimes null et sa raison dans manque. Intérêts différés ou franchise restant dus : rendus à part
+ * (differe), jamais ajoutés au capital.
+ * @param {any[]} biens config/lmnp.json › biens @param {any[]|null|undefined} papiers @param {number} an
+ * @returns {{ centimes: number|null, differe: number, detail: { bien: string, numero: string, mois: string, capital: number, part: number, differe: number, source: string }[], manque: string[] }}
+ */
+export function empruntsFinAnnee(biens, papiers, an) {
+  const fin = `${an}-12`, detail = [], manque = [];
+  let total = 0, differe = 0;
+  const dateP = (/** @type {any} */ p) => { const m = /(?:^|\/)(\d{4}-\d{2}(?:-\d{2})?)[ _-][^/]*$/.exec(String(p.fichier || '')); const a = m ? m[1] : '', b = p.modifie ? String(p.modifie) : ''; return a > b ? a : b; };
+  for (const b of biens || []) {
+    for (const p of (b && b.prets) || []) {
+      if (!p || !p.numero) continue;
+      if ((p.fin && String(p.fin) < fin) || (p.debut && String(p.debut) > fin)) continue;
+      const nom = `${b.nomCourt || b.nom} (${p.banque || 'banque'} ${p.numero})`;
+      const P = (Array.isArray(papiers) ? papiers : []).filter((x) => x && memePret(x.numero, p.numero))
+        .map((x) => ({ x, e: (x.echeances || []).filter((/** @type {any} */ e) => e && e.mois <= fin && e.mois >= `${an}-01` && Number.isInteger(e.capital)).sort((/** @type {any} */ u, /** @type {any} */ v) => v.mois.localeCompare(u.mois))[0] }))
+        .filter((y) => y.e).sort((u, v) => dateP(v.x).localeCompare(dateP(u.x)));
+      if (!P.length) { manque.push(`${nom} : aucun tableau d'amortissement lu avec le capital restant dû d'une échéance de ${an}`); continue; }
+      // un papier plus récent du même prêt sans capital lisible (lettre de pause…) peut changer le tableau : à vérifier, jamais l'ancien pris en silence
+      const recent = (Array.isArray(papiers) ? papiers : []).filter((x) => x && memePret(x.numero, p.numero) && dateP(x) > dateP(P[0].x) && (x.echeances || []).some((/** @type {any} */ e) => e && e.mois >= `${an}-01` && e.mois <= fin));
+      if (recent.length) { manque.push(`${nom} : papier plus récent sans capital restant dû lisible (${recent.map((x) => x.fichier).join(', ')}) : tableau à jour à lire`); continue; }
+      const { x, e } = P[0];
+      let part = e.capital, dif = Number.isInteger(e.differe) ? e.differe : 0;
+      if (p.quotePart === 'bien') {
+        if (typeof b.quotePart !== 'number') { manque.push(`${nom} : prêt commun sans quote-part du bien (config/lmnp.json › quotePart)`); continue; }
+        part = Math.round(e.capital * b.quotePart / 100); dif = Math.round(dif * b.quotePart / 100);
+      }
+      total += part; differe += dif;
+      detail.push({ bien: String(b.nomCourt || b.nom), numero: String(p.numero), mois: e.mois, capital: e.capital, part, differe: dif, source: String(x.fichier || 'tableau de la banque') });
+    }
+  }
+  return { centimes: manque.length ? null : total, differe, detail, manque };
 }

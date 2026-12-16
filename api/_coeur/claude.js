@@ -9,6 +9,7 @@ import { sansAccents } from './texte.js';
 import { jourParis } from './dates.js';
 import { lienMail } from './regles.js';
 import { lienPC } from '../_outlookpc.js';
+import { carteClaire } from './carteClaire.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -35,7 +36,7 @@ export const relanceParId = (id) => parId('qg_relances', id);
 export async function chercherTaches(mots) {
   const q = norm(mots);
   if (!q) return [];
-  return (await k().base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => norm(t.titre).includes(q));
+  return (await k().base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => norm(t.titre).includes(q) || norm(carteClaire(t).titre).includes(q)); // C153 : aussi le titre vu à l'écran
 }
 export async function chercherRelances(mots) {
   const q = norm(mots);
@@ -47,7 +48,7 @@ export async function chercherRelances(mots) {
 export const lienMailAppli = (t) => lienPC(lienMail(t) || '');
 // Vue courte d'une tâche / d'une attente pour Claude (noms de dossiers fournis par l'appelant : fiches Notion)
 export const courteTache = (t, dossiers = {}) => ({
-  id: t.id, titre: t.titre, date: t.date || null, detail: t.detail || null,
+  id: t.id, titre: t.titre, ...(carteClaire(t).titre !== t.titre ? { titre_ecran: carteClaire(t).titre } : {}), date: t.date || null, detail: t.detail || null,
   dossier: t.dossier_id ? (dossiers[t.dossier_id] || null) : null, ...(lienMailAppli(t) ? { mail: lienMailAppli(t) } : {})
 });
 export const courteRelance = (r, dossiers = {}) => ({
@@ -59,7 +60,8 @@ export const courteRelance = (r, dossiers = {}) => ({
 // Journée : la liste ordonnée de l'écran (TAC8), puis tâches du jour, en retard, attentes et échéances arrivées à date
 export async function journee(day = jourParis()) {
   const c = k();
-  const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }), c.base.lire('qg_relances', { statut: 'ouverte' })]);
+  const { horsListe, attentesVisibles } = await import('./technique.js'); // C146 : les pannes de robots sont dans lire_en_premier
+  const [taches, relances] = await Promise.all([c.base.lire('qg_taches', { statut: 'ouverte' }).then((l) => l.filter((t) => !horsListe(t))), c.base.lire('qg_relances', { statut: 'ouverte' }).then(attentesVisibles)]);
   // TAC8 : même ordre que l'écran (règle unique ordreListe, appliquée par maJournee)
   const { maJournee } = await import('./regles.js');
   await (await import('./estimations.js')).avecRangs(c.base, { taches, relances }); // TAC12, TAC13 : même ordre que l'écran

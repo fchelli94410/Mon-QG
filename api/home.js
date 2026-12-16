@@ -373,7 +373,8 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     try {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
-      const r = /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision, { motif: b.motif }) : await deciderPointage(at, b.an, b.cle, b.decision, { motif: b.motif }); // 06/12 (V6) : année validée = motif écrit
+      const r = /\|c\d*$/.test(String(b.cle || '')) ? await (await import('./_lmnp_entrees.js')).deciderEntreeLMNP(at, b.an, b.cle, b.decision, b.libelle, { motif: b.motif }) // D208 : entrée d'argent répondue depuis la revue unique
+        : /^(doc|fic|dbl)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision, { motif: b.motif }) : await deciderPointage(at, b.an, b.cle, b.decision, { motif: b.motif }); // 06/12 (V6) : année validée = motif écrit
       return send(res, r.erreur ? 400 : 200, r);
     } catch (e) {
       console.warn('decision', e.message);
@@ -433,6 +434,8 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
   if (op === 'lmnp-marchands') return (await import('./_marchands_op.js')).opMarchands(req, res, { send, guard, isLoggedIn, jetonServeur }); // point 3 : décision par marchand, session connectée seulement
+  if (op === 'registre-ligne') return (await import('./_compta_registre_op.js')).opRegistreLigne(req, res, { send, guard, jetonServeur }); // D241 : recette ajoutée / ligne corrigée depuis l'appli, session connectée
+  if (op === 'point-regle' || op === 'ouvrir-registre') return (await import('./_compta_points.js')).opPoints(op, req, res, { send, guard, jetonServeur }); // D216 : boutons des points à vérifier
   if (op === 'pieces-recherche' || op === 'pieces-ouvrir') return (await import('./_compta_pieces.js')).opPieces(op, req, res, { send, guard, jetonServeur }); // 08/12 (étude indexation, « go » de Franck) : écran /pieces, lecture seule
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
@@ -447,9 +450,10 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
         const b = (req.body && typeof req.body === 'object') ? req.body : {};
         if (!anValide(b.an)) return send(res, 400, { erreur: 'année illisible' });
         const cles = Array.isArray(b.cles) ? b.cles.slice(0, 24) : [b.cle];
-        const lot = await verifierLotGestion(b.societe, b.an, cles, b.decision, { motif: b.motif }); // V6 : tout le lot vérifié avant la 1re écriture
+        const libelles = b.libelles && typeof b.libelles === 'object' && !Array.isArray(b.libelles) ? b.libelles : {}; // D208 : entrées d'argent répondues depuis la revue unique
+        const lot = await verifierLotGestion(b.societe, b.an, cles, b.decision, { motif: b.motif, libelles }); // V6 : tout le lot vérifié avant la 1re écriture
         if (lot.erreur) return send(res, 400, lot);
-        for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision, { motif: b.motif }); if (r.erreur) return send(res, 400, r); } // 06/12 (V6) : année validée = motif écrit
+        for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision, { motif: b.motif, libelle: String(libelles[cle] || '') }); if (r.erreur) return send(res, 400, r); } // 06/12 (V6) : année validée = motif écrit
         return send(res, 200, { ok: true });
       }
       const q = new URL(req.url, 'http://x').searchParams;
@@ -608,6 +612,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000, revue: new URL(req.url, 'http://x').searchParams.get('mode') === 'revue' /* REL4 */ })); }
     catch (e) { console.warn('attentes réglées', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
+  if (op === 'a-toi') return (await import('./_a_toi_op.js')).opAToi(req, res); // D225 (15/12) : « À toi de faire », seul canal vers l'utilisateur
   if (op === 'push') return (await import('./_push.js')).opPush(req, res); // point 34 (07/12) : résumé du jour sur le téléphone
   if (op === 'sites') return (await import('./_sites.js')).traiterSites(req, res, { guard, send, vientDeGithub, jetonServeur }); // 06/12 (COL14, V7) : tableau des sites, onglet « Ce qu'on va chercher », extraction Word
   if (['feux', 'feuille', 'signer', 'saisie', 'deficits', 'archives', 'planb', 'suivi'].includes(op)) return (await import('./_ops_compta.js')).traiter(op, req, res); // 05/12 (SUI4, FC1, SUI1) feux, feuille, « Je signe », avancement ; 06/12 (FC3, P7, P9, FC4) saisie relue, déficits, archives, plan B (api/_ops_compta.js)

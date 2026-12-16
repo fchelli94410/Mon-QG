@@ -15,7 +15,34 @@ const lectures = (/** @type {string} */ s) => { const g = s.split(' '); return g
 // Sens au Crédit Agricole (les colonnes débit/crédit se perdent dans le texte du PDF) : crédit = argent qui entre.
 // Contrôlé ensuite par les totaux : une erreur de sens fait tomber le relevé faux, jamais un chiffre faux accepté.
 // Virement : sortant s'il est « Web », « Vir Inst vers » ou « Vir Perm » ; tout autre virement est reçu (« Virement De … », « Virement Les Freeriders »).
-export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre|De L.ann[ée]e)|Remise|Versement|Avoir|Annulation|Vente |Coupon|Dividende)/i;
+// D199 : « Annul. Vir Inst vers … » (virement sortant annulé) = argent qui revient, crédit (relevé FCI 07/2025).
+// D194 : ce n'est qu'un premier sens ; si le relevé ne tombe pas juste, le sens des virements est fixé par les deux totaux (voir plus bas).
+export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre|De L.ann[ée]e)|Remise|Versement|Avoir|Annulation|Annul\. (Vir Inst vers|Vir Perm|Virement Web|Prlv|Paiement)|Vente |Coupon|Dividende)/i;
+
+// D197 (15/12/2026) : relevé scanné lu par l'OCR de l'appli (texte qui commence par « === OCR === ») : traits du tableau
+// (« | », « [ »), marques de colonne (« Oo », « 1) ») et montants sans espace des milliers (« 10000,00 ») remis à la forme du
+// texte d'un vrai PDF. Rien n'est deviné : le relevé n'est ensuite accepté que si soldes, totaux et opérations tombent juste.
+const MONTANT_OCR = /(\d{1,3}(?: \d{3})+,\d{2}|\d+,\d{2})/g;
+const milliers = (/** @type {string} */ m) => { const [e, c] = m.replace(/ /g, '').split(','); return `${e.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${c}`; };
+/** @param {string} texte */
+export function normaliserOCR(texte) {
+  const t = String(texte || '');
+  if (!/^=== OCR ===/.test(t)) return t;
+  return t.split('\n').map((brut) => {
+    const l = brut.replace(/[|[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+    const solde = /(Ancien|Nouveau) solde (créditeur|débiteur) au (\d\d\.\d\d\.\d{4})\b(.*)$/.exec(l);
+    if (solde) { const m = solde[4].match(MONTANT_OCR); return m ? `${solde[1]} solde ${solde[2]} au ${solde[3]} ${milliers(m[m.length - 1])}` : l; }
+    const tot = /Total des opérations(.*)$/.exec(l);
+    if (tot) return `Total des opérations ${(tot[1].replace(/\b(\d{4,}),(\d{2})\b/g, (x) => milliers(x)).match(MONTANT_OCR) || []).join(' ')}`.trim();
+    const op = /^\W*(\d\d\.\d\d) (\d\d\.\d\d) (.*)$/.exec(l);
+    if (!op) return l;
+    // marques de colonne laissées par l'OCR APRÈS un montant (« Oo », « O », « / », « __ », « 1) ») ; sans montant devant, rien n'est ôté
+    const marques = /^(.*\d,\d{2})(?: (?:[A-Za-z]{1,2}|[\/_()]+|\d\)))+$/.exec(op[3]);
+    const reste = (marques ? marques[1] : op[3]).trim();
+    const m = /(\d{1,3}(?: \d{3})*,\d{2}|\d{4,},\d{2})$/.exec(reste);
+    return m ? `${op[1]} ${op[2]} ${reste.slice(0, m.index).trim()} ${milliers(m[1])} ¨`.replace(/  +/g, ' ') : `${op[1]} ${op[2]} ${reste}`;
+  }).join('\n');
+}
 
 /**
  * @param {string} texte texte du relevé (pages « === Page N === »)
@@ -23,7 +50,8 @@ export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Int
  */
 export function lireReleveCA(texte, { an }) {
   const erreurs = [];
-  const t = String(texte || '');
+  const ocr = /^=== OCR ===/.test(String(texte || ''));
+  const t = normaliserOCR(String(texte || ''));
   const sol = (/** @type {string} */ quoi) => { const m = new RegExp(`${quoi} solde (créditeur|débiteur) au (\\d\\d)\\.(\\d\\d)\\.(\\d{4}) (\\d{1,3}(?: \\d{3})*,\\d{2})`).exec(t); return m ? { date: `${m[4]}-${m[3]}-${m[2]}`, c: (m[1] === 'débiteur' ? -1 : 1) * cts(m[5]) } : null; };
   const ancien = sol('Ancien'), nouveau = sol('Nouveau');
   const tot = /Total des opérations (\d[\d ]*,\d{2})(?: (\d[\d ]*,\d{2}))?/.exec(t);
@@ -60,7 +88,8 @@ export function lireReleveCA(texte, { an }) {
     if (!cur) continue;
     const fin = /(\d{1,3}(?: \d{3})*,\d{2}) ¨$/.exec(d ? d[5] : l);
     if (fin) {
-      cur.montants = lectures(fin[1]);
+      // D199 : montant seul sur sa ligne = rien de collé devant, une seule lecture (avant : « 9 600,00 » pouvait se lire 600,00)
+      cur.montants = !d && fin.index === 0 ? [cts(fin[1])] : lectures(fin[1]);
       if (d) cur.libelle = d[5].slice(0, fin.index).trim(); else cur.detail.pop();
       cur = null;
     }
@@ -71,26 +100,48 @@ export function lireReleveCA(texte, { an }) {
   // choisit la lecture de chaque montant ambigu pour retrouver les deux totaux (peu d'ambiguïtés par relevé)
   const ambigus = ops.filter((o) => o.montants.length > 1);
   if (ambigus.length > 12) return { erreurs: [...erreurs, 'relevé illisible : trop de montants ambigus'], operations: [] };
-  let trouve = null;
-  for (let k = 0; k < (1 << ambigus.length) && !trouve; k++) {
-    // chaque ambigu : lecture longue (bit 0) ou la plus courte (bit 1)
-    const choix = new Map(ambigus.map((o, i) => [o, (k >> i) & 1 ? o.montants[o.montants.length - 1] : o.montants[0]]));
-    const m = (/** @type {any} */ o) => (choix.has(o) ? choix.get(o) : o.montants[0]);
-    const d = ops.filter((o) => o.sens === 'debit').reduce((s, o) => s + m(o), 0), c = ops.filter((o) => o.sens === 'credit').reduce((s, o) => s + m(o), 0);
-    if (d === totaux.debit && c === totaux.credit) trouve = m;
+  // max = 0 : première lecture qui tombe juste (fonction ou null) ; max > 0 : jusqu'à max lectures justes (liste)
+  const chercher = (max = 0) => {
+    const res = [];
+    for (let k = 0; k < (1 << ambigus.length); k++) {
+      // chaque ambigu : lecture longue (bit 0) ou la plus courte (bit 1)
+      const choix = new Map(ambigus.map((o, i) => [o, (k >> i) & 1 ? o.montants[o.montants.length - 1] : o.montants[0]]));
+      const m = (/** @type {any} */ o) => (choix.has(o) ? choix.get(o) : o.montants[0]);
+      const d = ops.filter((o) => o.sens === 'debit').reduce((s, o) => s + m(o), 0), c = ops.filter((o) => o.sens === 'credit').reduce((s, o) => s + m(o), 0);
+      if (d === totaux.debit && c === totaux.credit) { if (!max) return m; res.push(m); if (res.length >= max) break; }
+    }
+    return max ? res : null;
+  };
+  let trouve = /** @type {any} */ (chercher());
+  // D194 (15/12/2026) : un « Virement … » n'a pas de sens sûr au libellé (sortant écrit « Virement Ag … ») : si le relevé ne
+  // tombe pas juste, chaque sens des virements est essayé ; retenu seulement si UNE seule combinaison redonne les deux totaux
+  // du relevé (débits ET crédits), sinon erreur (rien de deviné). Au plus 8 virements (256 essais).
+  // relecture : seuls les virements dont le libellé ne dit pas le sens (ni « Web », « Vir Inst vers », « Vir Perm », ni « De ») ;
+  // la solution doit être unique en sens ET en lecture des montants ; chaque opération retournée est marquée sensParTotaux
+  const virements = ops.filter((o) => /^Virement /i.test(o.libelle) && !/^Virement (Web |Vir Inst vers |Vir Perm|De )/i.test(o.libelle));
+  if (!trouve && !sansMontant.length && virements.length && virements.length <= 8 && virements.length + ambigus.length <= 16) {
+    const depart = virements.map((o) => o.sens), sols = [];
+    for (let k = 1; k < (1 << virements.length) && sols.length < 2; k++) {
+      virements.forEach((o, i) => { o.sens = (k >> i) & 1 ? (depart[i] === 'credit' ? 'debit' : 'credit') : depart[i]; });
+      const ms = /** @type {any[]} */ (chercher(2));
+      for (const m of ms) sols.push({ k, m });
+    }
+    if (sols.length === 1) { virements.forEach((o, i) => { if ((sols[0].k >> i) & 1) { o.sens = depart[i] === 'credit' ? 'debit' : 'credit'; o.sensParTotaux = true; } else o.sens = depart[i]; }); trouve = sols[0].m; }
+    else virements.forEach((o, i) => { o.sens = depart[i]; });
+    if (sols.length > 1) return { erreurs: [...erreurs, `relevé du ${nouveau.date} : sens des virements impossible à départager (plusieurs lectures redonnent les totaux)`], operations: [] };
   }
   if (!trouve || sansMontant.length) {
     const d = ops.filter((o) => o.sens === 'debit').reduce((s, o) => s + o.montants[0], 0), c = ops.filter((o) => o.sens === 'credit').reduce((s, o) => s + o.montants[0], 0);
     return { erreurs: [...erreurs, `relevé du ${nouveau.date} : opérations lues (débits ${eur(d)}, crédits ${eur(c)}) ≠ totaux du relevé (${eur(totaux.debit)}, ${eur(totaux.credit)}) : opération mal lue ou sens à ajouter aux règles`], operations: [] };
   }
-  const operations = ops.map((o) => ({ date: o.date, libelle: [o.libelle, ...o.detail].join(' / ').slice(0, 200), montant: trouve(o) / 100, sens: o.sens }));
-  return { du: ancien.date, au: nouveau.date, ancien: ancien.c / 100, nouveau: nouveau.c / 100, totaux: { debit: totaux.debit / 100, credit: totaux.credit / 100 }, operations, erreurs };
+  const operations = ops.map((o) => ({ date: o.date, libelle: [o.libelle, ...o.detail].join(' / ').slice(0, 200), montant: trouve(o) / 100, sens: o.sens, ...(o.sensParTotaux ? { sensParTotaux: true } : {}) }));
+  return { ...(ocr ? { ocr: true } : {}), du: ancien.date, au: nouveau.date, ancien: ancien.c / 100, nouveau: nouveau.c / 100, totaux: { debit: totaux.debit / 100, credit: totaux.credit / 100 }, operations, erreurs };
 }
 
 /**
  * Compte de chaque opération : première règle de la configuration dont le motif reconnaît le libellé (et le sens, s'il est donné).
  * @param {any[]} operations sorties de lireReleveCA
- * @param {{ re: string, compte: string, sens?: string, lib?: string, compteLib?: string }[]} regles
+ * @param {{ re: string, compte: string, sens?: string, lib?: string, compteLib?: string, tva?: boolean, raisonTva?: string, piece?: boolean, raison?: string }[]} regles
  * @param {{ banque: string, attente?: string, attenteLib?: string }} opts
  */
 export function classerOperations(operations, regles, { banque, attente = '471000', attenteLib = 'Compte d\u2019attente' }) {
@@ -105,7 +156,10 @@ export function classerOperations(operations, regles, { banque, attente = '47100
     const libCompte = r ? (r.compteLib || r.lib || '') : attenteLib; // D142 (14/12, point 23, S1) : libellé PCG du compte 471 ; le FEC 2026 de Chelsy était refusé (CompteLib vide)
     res.push({ date: o.date, libelle: r && r.lib ? `${r.lib} (${o.libelle.slice(0, 60)})` : o.libelle, montant: o.montant, journal: 'BQ', piece: o.releve || 'relevé',
       debit: o.sens === 'debit' ? compte : banque, credit: o.sens === 'debit' ? banque : compte,
-      ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r });
+      ...(libCompte ? (o.sens === 'debit' ? { debitLib: libCompte } : { creditLib: libCompte }) : {}), aClasser: !r,
+      // G4 (15/12) : ligne hors TVA écrite par sa règle (tva: false + raisonTva : exonération, hors champ) ou sans facture
+      // (piece: false : prêt, frais de banque, cotisation) : jamais ventilée en HT + TVA (api/_compta_tva_ventes.js)
+      ...(r && (r.tva === false || r.piece === false) ? { sansTVA: r.raisonTva || r.raison || 'hors TVA' } : {}) });
   }
   return { operations: res, aClasser };
 }
@@ -188,7 +242,7 @@ export async function relevesAnnee(at, cfg, an, { dernier = false } = {}) {
     // 06/12 (lenteur de nuit) : 4 relevés lus à la fois (avant : un par un, 12 PDF = 5 à 8 s) ; même ordre, et la 1re erreur
     // dans l'ordre des noms est celle qui remonte (comme avant)
     // 06/12 (relecture) : 4 téléchargements de relevés AU TOTAL (tous comptes et sociétés : limiteReleves), plus 4 par compte
-    const res = await Promise.allSettled(items.map((/** @type {any} */ x) => limiteReleves(() => texteDe(at, { nom: x.name, dossier, modifie: x.lastModifiedDateTime }))));
+    const res = await Promise.allSettled(items.map((/** @type {any} */ x) => limiteReleves(() => texteDe(at, { nom: x.name, dossier, modifie: x.lastModifiedDateTime, ocr: true }))));
     return res.map((r, i) => { if (r.status === 'rejected') throw r.reason; return { nom: noms[i], texte: r.value }; });
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;

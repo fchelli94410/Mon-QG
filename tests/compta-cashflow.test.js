@@ -1,7 +1,15 @@
 // D61 (09/12/2026) : ce que la location meublée rapporte vraiment (api/_compta_cashflow.js, calcul pur, centimes).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cashflowLMNP, dernierMoisClos, configPrets } from '../api/_compta_cashflow.js';
+import { cashflowLMNP as cashflowBrut, dernierMoisClos, configPrets } from '../api/_compta_cashflow.js';
+// D222 : la trésorerie ne compte qu'une charge payée (débit lu). Ces tests portent sur autre chose : chaque charge y a son débit
+// (« PAIEMENT », même montant, même date) ; le lien charge → débit est testé dans tests/tresorerie-releves.test.js.
+const payees = (/** @type {any} */ o) => (o.pointage && Array.isArray(o.pointage.lignes) ? { ...o.pointage, lignes: [...o.pointage.lignes, ...(o.biens || []).flatMap((b) => (b.lignesCharges || []).filter((c) => c && c.traitement === 'Charge').map((c) => {
+  const d = String(c.date || o.an), j = /^\d{4}-\d\d-\d\d$/.test(d) ? d : /^\d{4}-\d\d$/.test(d) ? `${d}-15` : `${o.an}-06-15`;
+  return { date: j, montant: Math.abs(c.montant) / 100, sens: c.montant < 0 ? 'credit' : 'debit', libelle: 'PAIEMENT', compte: 'X', statut: 'justifié', justif: 'piece.pdf' }; }))], entrees: [...(o.pointage.entrees || []), ...(o.biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && r.compte && r.montant > 0).map((r) => { // D247 : chaque loyer encaissé (crédit lu)
+  const d = String(r.date || o.an), j = /^\d{4}-\d\d-\d\d$/.test(d) ? d : /^\d{4}-\d\d$/.test(d) ? `${d}-15` : `${o.an}-06-15`;
+  return { date: j, montant: r.montant / 100, sens: 'credit', libelle: 'LOYER RECU', compte: 'X' }; }))] } : o.pointage);
+const cashflowLMNP = (/** @type {any} */ o) => cashflowBrut({ biensCompte: [[/^X$/, /./]], ...o, pointage: payees(o) }); // D247 : compte « X » attitré
 import { LMNP } from '../api/_config.js';
 
 const PRET = { banque: 'BANQUE-A', compte: 'BANQUE-A', numero: 'N1', libelle: /ECH PRET N1/, source: 'tableau lu' };
@@ -87,7 +95,8 @@ test('G4 : prêt « à vérifier » dans les réglages = appartement incomplet, 
   const r = cashflowLMNP({ an: 2026, aujourdhui: '2026-02-02', biens, pointage: { lignes: [D('2026-01-05', 1)] }, config: cfg });
   assert.equal(r.biens[0].complet, false);
   assert.deepEqual(r.biens[0].aVerifier, ['2e prêt à confirmer']);
-  assert.deepEqual(r.biens[0].alertes, [{ texte: 'A : prêt BANQUE-A à vérifier', detail: 'prêt BANQUE-A n° N1 : 2e prêt à confirmer' }]);
+  assert.deepEqual(r.biens[0].alertes.map(({ texte, detail }) => ({ texte, detail })), [{ texte: 'A : prêt BANQUE-A à vérifier', detail: 'prêt BANQUE-A n° N1 : 2e prêt à confirmer' }]);
+  assert.equal(r.biens[0].alertes[0].actions[0].libelle, 'Déposer le tableau du prêt'); // D216 : doute bloquant = jamais « c'est le bon prêt »
   assert.equal(r.biens[0].prets[0].aVerifier, '2e prêt à confirmer');
   assert.equal(r.total.complet, false); assert.equal(r.mois[0].complet, false);
   assert.match(r.mois[0].manques.join(), /A : prêt BANQUE-A à vérifier/);
@@ -191,7 +200,7 @@ test('B3 : doute sur l’identité du prêt (aVerifierBloquant false) : jamais �
   const cfg = [{ nomCourt: 'A', prets: [{ ...PRET, aVerifier: 'numéro lu dans un fichier nommé « prêt 283624 »', aVerifierCourt: 'lien du prêt à confirmer', aVerifierBloquant: false }] }];
   const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: loyersAn(2025), lignesCharges: [] }], pointage: { lignes: echAn(2025) }, config: cfg, close: true });
   assert.equal(r.total.complet, true); assert.equal(r.biens[0].complet, true); assert.deepEqual(r.manques, []);
-  assert.deepEqual(r.doutes, [{ texte: 'A : lien du prêt à confirmer', detail: 'prêt BANQUE-A n° N1 : numéro lu dans un fichier nommé « prêt 283624 »' }]);
+  assert.deepEqual(r.doutes.map(({ texte, detail }) => ({ texte, detail })), [{ texte: 'A : lien du prêt à confirmer', detail: 'prêt BANQUE-A n° N1 : numéro lu dans un fichier nommé « prêt 283624 »' }]);
   // portée mal écrite : jamais ignorée en silence
   const mal = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens: [{ nom: 'A', lignesRecettes: loyersAn(2025), lignesCharges: [] }], pointage: { lignes: echAn(2025) }, config: [{ nomCourt: 'A', prets: [{ ...PRET, aVerifier: 'x', aVerifierAnnees: '2026' }] }], close: true });
   assert.equal(mal.total.complet, false); assert.match(mal.manques.join(), /prêt mal décrit/);

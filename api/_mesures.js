@@ -10,7 +10,7 @@
 import { similariteComparee, autreMarque, marquesEgales } from './_coeur/texte.js';
 import { maJournee, RELANCES_AVANT_DECISION } from './_coeur/regles.js';
 import { relanceDue, doutesOuverts, CLE as CLE_BROUILLON } from './_coeur/relancesDues.js';
-import { tacheDeRobot } from './_coeur/technique.js';
+import { tacheDeRobot, horsListe, attenteDeClaude } from './_coeur/technique.js';
 import { ajouterJours } from './_coeur/dates.js';
 
 export const JOURS_GARDES = 30;
@@ -84,10 +84,10 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
   // T5 : relance due sans brouillon REL6 pour cette échéance (marque qg_etat « relance-brouillon:<id> » = { prochaine }) ;
   // hors attentes à décider (2 relances faites, REL7) et attentes avec une question de doute ouverte (REL6 attend la réponse).
   const doutes = doutesOuverts(questions);
-  const nonPreparees = relances.filter((r) => relanceDue(r, jour) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION && !doutes.has(String(r.id))
+  const nonPreparees = relances.filter((r) => relanceDue(r, jour) && !attenteDeClaude(r) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION && !doutes.has(String(r.id))
     && !(prepares[r.id] && prepares[r.id].prochaine === r.prochaine)).length;
   const ids = new Set(maJournee({ taches: ouvertes, relances: relances.filter((r) => r.statut === 'ouverte') }, jour).lignes.map((l) => l.id));
-  const absentes = ouvertes.filter((t) => t.date && t.date <= jour && !tacheDeRobot(t) && !ids.has(t.id)).length
+  const absentes = ouvertes.filter((t) => t.date && t.date <= jour && !horsListe(t) && !ids.has(t.id)).length
     + relances.filter((r) => r.statut === 'ouverte' && r.genre === 'echeance' && r.prochaine && r.prochaine <= jour && !ids.has(r.id)).length;
   // T7 : robots de l'organisation rouges ce jour-là (api/_orga_robots.js, robots:etat) ; état non lu = inconnu, jamais 0
   const rob = robots && robots.jour === jour ? robots.rouges_du_jour || [] : null;

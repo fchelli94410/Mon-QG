@@ -1,0 +1,275 @@
+// D222 (coordinateur pour Franck, 15/12/2026 : « la trésorerie ne compte que l'argent débité. Une facture due mais pas payée reste
+// une charge pour le résultat, sans entrer dans la trésorerie » ; Arles : 10 factures de conciergerie saisies au registre, débitées
+// sur aucun relevé, comptées comme sorties). Chaque ligne de charge du registre est reliée à l'argent qui l'a payée, lu :
+//  1. retenue sur un versement : le payeur est une plateforme ou un gérant qui se paie sur ce qu'il reverse (Booking, gérant de
+//     l'appartement…), liste écrite dans config/lmnp.json › cashflow.retenuSurVersement, cherchée dans le fournisseur et la colonne
+//     « Justificatif » (ex. « Relevés Poulet », « CRG ») : le loyer est compté brut, la retenue est donc bien de l'argent parti ;
+//  2. un débit lu sur un relevé (« Pointage bancaire.json ») du même montant TTC au centime, daté autour de la ligne (10 jours avant,
+//     45 jours après ; ligne datée d'un mois : ce mois) ; un avoir se relie à un crédit ; chaque débit ne sert qu'une fois ;
+//  3. plusieurs débits du même fournisseur (son nom dans le libellé) depuis le 1er janvier, dont la somme fait la ligne au centime
+//     (ligne qui regroupe des mois : « Box janv.-oct. ») ;
+//  3 bis. D341 : facture mixte (part de la location + services personnels) saisie en deux lignes du même mois et du même
+//     fournisseur, l'une « Charge », l'autre « Perso » : charge + lignes perso du même bien, même fournisseur, même date = un débit
+//     au centime qui nomme le fournisseur, dans la fenêtre de la ligne ; chaque ligne perso et chaque débit ne servent qu'une fois ;
+//  4. un bouton à l'écran : « Payées autrement : les compter » (espèces, compte non lu) ou « Pas payées : hors trésorerie ».
+// Sans aucun des 4 : la ligne sort de la trésorerie (dite à l'écran, avec les 2 boutons), elle reste au résultat comptable.
+// Année close : pas appliqué (trésorerie figée, comparée à la liasse du cabinet).
+
+const sansAccent = (/** @type {any} */ t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const cts = (/** @type {any} */ v) => (typeof v === 'number' && isFinite(v) ? Math.round(v) : null);
+const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
+const MOTS_VIDES = new Set(['divers', 'impots', 'impot', 'services', 'france', 'assurance', 'les', 'des', 'sas', 'sarl']);
+
+/** Fenêtre de dates [début, fin] (jours) où chercher le paiement d'une ligne datée d (AAAA-MM-JJ, AAAA-MM ou AAAA). */
+export function fenetre(d, an) {
+  const s = String(d || '');
+  if (/^\d{4}-\d\d-\d\d$/.test(s)) return [jour(s) - 10, jour(s) + 45];
+  if (/^\d{4}-\d\d$/.test(s)) { const a = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)); return [jour(`${s}-01`) - 10, Date.UTC(a, m, 0) / 864e5 + 45]; }
+  return [jour(`${an}-01-01`), jour(`${an}-12-31`) + 45];
+}
+
+/** Clé courte et stable d'une ligne du registre (date, fournisseur, montant), pour son bouton. @param {any} c */
+export function cleLigne(c) {
+  const t = `${c.date}|${sansAccent(c.fournisseur)}|${sansAccent(c.objet)}|${c.montant}`;
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+/** Mot du fournisseur cherché dans les libellés de banque (le plus long, 4 lettres au moins), null si aucun. @param {any} f */
+function motFournisseur(f) {
+  const mots = sansAccent(f).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m));
+  return mots.sort((a, b) => b.length - a.length)[0] || null;
+}
+
+/**
+ * Relie chaque ligne à son paiement. lignes = [{ id, bien, date, fournisseur, objet, justificatif, montant (centimes TTC) }] ;
+ * debits = lignes du pointage ({ date, montant ≥ 0 en euros, sens, libelle, compte }) ; retenu = RegExp ; regles = Set d'empreintes
+ * réglées ({ paye: cle => bool, nonPaye: cle => bool }). Renvoie Map id → { comment, detail?, debits? } ; comment = 'retenu' |
+ * 'debit' | 'somme' | 'bouton' | 'nonpaye' | 'aucun'. Pur.
+ * couverture = Map compte → Set de mois « AAAA-MM » lus (pointage › releves) : sans relevé lu au moins 30 jours après la ligne sur
+ * chaque compte actif ce mois-là, la ligne est « a_lire » (gardée en trésorerie : un relevé non lu ne prouve rien).
+ * persos = lignes « Perso » du registre (bien, date, fournisseur, montant en centimes), pour les factures mixtes (D341).
+ * @param {{ lignes: any[], debits: any[]|null, retenu?: RegExp|null, estPaye?: (cle: string, bien: string) => boolean, estNonPaye?: (cle: string, bien: string) => boolean, an: number, couverture?: Map<string, Set<string>>|null, persos?: any[] }} p
+ */
+export function relierPaiements({ lignes, debits, retenu = null, estPaye = () => false, estNonPaye = () => false, an, couverture = null, persos = [] }) {
+  const mois = (/** @type {number} */ j) => new Date(j * 864e5).toISOString().slice(0, 7);
+  const lu = (/** @type {any} */ c) => { // relevés lus sur toute la période où le paiement est attendu (ligne → 30 jours après)
+    if (!couverture || !couverture.size) return false;
+    const [d0] = fenetre(c.date, an), m0 = mois(d0 + 10), m1 = mois(d0 + 40);
+    const actifs = [...couverture.values()].filter((s) => s.has(m0));
+    return actifs.length > 0 && actifs.every((s) => s.has(m1));
+  };
+  const out = new Map();
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const pris = new Set(), persoPris = new Set();
+  const reste = [];
+  // 1 et 4 d'abord (sans débit), puis les débits exacts des lignes datées au jour avant celles datées du mois (plus sûres)
+  for (const c of lignes) {
+    const k = cleLigne(c);
+    if (estNonPaye(k, c.bien)) { out.set(c.id, { comment: 'nonpaye', cle: k }); continue; }
+    // D250 : dépense payée par l'agence sur le compte du gérant (débit lu sur son relevé, réservé à ce bien) : même montant au centime
+    // dans la fenêtre de la ligne, un seul débit possible = payée ; seulement pour une charge que la règle « retenue sur versement » vise (relecture)
+    const vm = cts(c.montant), fm = fenetre(c.date, an);
+    const dm = vm && retenu && retenu.test(`${c.fournisseur || ''} ${c.justificatif || ''}`) ? D.filter((x) => x.bien && x.bien === c.bien && !pris.has(x.i) && !x.credit && x.c === Math.abs(vm) && vm > 0 && jour(x.date) >= fm[0] && jour(x.date) <= fm[1]) : [];
+    if (dm.length === 1) { pris.add(dm[0].i); out.set(c.id, { comment: 'debit', debits: [dm[0]], cle: k }); continue; }
+    if (retenu && retenu.test(`${c.fournisseur || ''} ${c.justificatif || ''}`)) { out.set(c.id, { comment: 'retenu', cle: k }); continue; }
+    reste.push(c);
+  }
+  const ordre = reste.slice().sort((a, b) => (String(b.date).length - String(a.date).length) || String(a.date).localeCompare(String(b.date)));
+  const sansDebit = [];
+  for (const c of ordre) {
+    const v = cts(c.montant);
+    if (v == null || v === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: cleLigne(c) }); continue; }
+    const [d0, d1] = fenetre(c.date, an), credit = v < 0, a = Math.abs(v);
+    const dans = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1); // D250 : débit du compte du gérant = ce bien seul
+    // relecture D222 : 1) même montant ET nom du fournisseur dans le libellé ; 2) montant seul : un seul débit possible, montant non rond
+    const mot = motFournisseur(c.fournisseur), avecNom = mot ? dans.filter((x) => x.lib.includes(mot)) : [];
+    const cand = avecNom.length ? avecNom : dans.length === 1 && a % 1000 !== 0 ? dans : [];
+    if (cand.length) {
+      const ref = /^\d{4}-\d\d-\d\d$/.test(String(c.date)) ? jour(String(c.date)) : (d0 + d1) / 2;
+      cand.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));
+      pris.add(cand[0].i);
+      out.set(c.id, { comment: 'debit', debits: [cand[0]], cle: cleLigne(c) });
+    } else sansDebit.push(c);
+  }
+  // D341 (étape 3 bis), avant les sommes de l'étape 3, lignes les plus anciennes d'abord : facture mixte = charge + lignes perso du
+  // même bien, même fournisseur, même date (valide) = un débit nommé ; relecture : ligne datée d'un mois = débit de CE mois seulement,
+  // ligne datée au jour = débit de ce jour à 20 jours après (jamais le débit de la facture d'un autre mois) ; remise perso négative
+  // admise, total > 0
+  const mixtes = new Set();
+  for (const c of sansDebit.slice().sort((x, y) => String(x.date).localeCompare(String(y.date)))) {
+    const v = cts(c.montant), mot = motFournisseur(c.fournisseur), ds = String(c.date || '');
+    if (!mot || !v || v <= 0 || !/^\d{4}-\d\d(-\d\d)?$/.test(ds)) continue;
+    const pp = (persos || []).map((x, j) => ({ x, j })).filter(({ x, j }) => !persoPris.has(j) && x && x.bien === c.bien && String(x.date) === ds && sansAccent(x.fournisseur) === sansAccent(c.fournisseur) && cts(x.montant) != null && cts(x.montant) !== 0);
+    if (!pp.length) continue;
+    const tot = v + pp.reduce((s, { x }) => s + (cts(x.montant) || 0), 0);
+    if (tot <= 0) continue;
+    const dans = (/** @type {string} */ d) => (ds.length === 7 ? d.slice(0, 7) === ds : jour(d) >= jour(ds) && jour(d) <= jour(ds) + 20);
+    const dd = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && !x.credit && x.c === tot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
+    if (!dd.length) continue;
+    pris.add(dd[0].i); pp.forEach(({ j }) => persoPris.add(j)); mixtes.add(c.id);
+    out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture partagée : part location + ${pp.length} ligne(s) perso = débit` });
+  }
+  for (const c of sansDebit) {
+    if (mixtes.has(c.id)) continue;
+    const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
+    if (mot && v) {
+      const [, d1] = fenetre(c.date, an);
+      const cand = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
+      let s = 0, n = 0;
+      for (const x of cand) { s += x.c || 0; n++; if (s >= Math.abs(v)) break; }
+      if (n > 1 && s === Math.abs(v)) { cand.slice(0, n).forEach((x) => pris.add(x.i)); out.set(c.id, { comment: 'somme', debits: cand.slice(0, n), cle: k }); continue; }
+    }
+    out.set(c.id, { comment: estPaye(k, c.bien) ? 'bouton' : lu(c) ? 'aucun' : 'a_lire', cle: k });
+  }
+  return out;
+}
+
+/**
+ * D247 (Franck 15/12/2026 12 h 21 : « tout chiffre … une preuve incontestable : pièce + mouvement bancaire » ; relevé de gérance :
+ * loyers − retenues = versement). Chaque loyer du registre relié à l'argent reçu, lu sur un relevé (crédit), dans cet ordre :
+ *  1. un crédit du même montant au centime, dans la fenêtre du loyer (fenetre), le plus proche ;
+ *  2. loyer d'un payeur qui se paie sur ce qu'il reverse (config/lmnp.json › cashflow.retenuSurVersement) : loyer − ses retenues
+ *     du même bien datées à 5 jours près = un crédit (versement par réservation) ;
+ *  3. loyers d'un même payeur et d'un même mois (un bien, puis tous) − leurs retenues du mois = un crédit, ou leur brut = un crédit ;
+ *  4. (comme api/_lmnp_entrees.js) somme des crédits nommés du payeur, du mois puis de l'année = brut − retenues ou brut.
+ * Relecture D247 (2e agent, 4 GRAVE) : jamais le montant seul :
+ *  - loyer d'un payeur connu : le crédit porte son nom dans le libellé (étapes 1 à 4) ;
+ *  - loyer sans payeur connu (locataire, société) : crédit unique dans la fenêtre, sur un compte attitré au bien (compte du bien :
+ *    un montant rond y est admis, pas sur un compte commun) ;
+ *  - un crédit d'un compte attitré à d'autres biens (config/pointage.json › biensCompte) ne prouve jamais ce loyer ;
+ *  - chaque crédit et chaque retenue servent une fois ; retenue déduite d'un versement relié = prouvée (retenuesPrises), sinon pas.
+ * loyers = [{ id, bien, date, source, objet, montant (centimes) }] ; retenues = [{ id, bien, date, fournisseur, justificatif, montant }] ;
+ * credits = crédits lus (pointage › entrees, euros) ; biensDe(compte) = biens attitrés au compte, ou null. Renvoie Map id →
+ * { comment: 'releve'|'credit'|'net'|'groupe', credits }, avec .retenuesPrises (Set des id de retenues déduites d'un versement relié). Pur.
+ * D248 : releves = { lignes: [{ payeur, bien, mois, loyer, retenues, versement }], versements: [{ id, payeur, du, au, centimes }] }
+ * (api/_compta_releves.js), lu avant l'étape 1 (étape 0).
+ * D251 : nommes = locataires nommés sans gérant (config/lmnp.json › cashflow.payeursNommes) : payeur = le nom lu, en entier.
+ * D257 : parReleve = payeurs dont les versements se lisent sur un relevé (config/lmnp.json › cashflow.payeursParReleve).
+ * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
+ */
+export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
+  const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
+    .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string>, retenuesCouvertes?: Set<string> }} */ (new Map()), prises = new Set();
+  const payeur = (/** @type {any} */ t) => { const s = sansAccent(t); const m = retenu ? new RegExp(retenu.source, 'i').exec(s) : null; if (m) return m[0].split(/\s+/).pop() || null; const n = nommes ? new RegExp(nommes.source, 'i').exec(s) : null; return n ? n[0] : null; }; // dernier mot : « cabinet poulet » et « relevés poulet » = poulet
+  const mois = (/** @type {any} */ d) => (/^\d{4}-\d\d/.test(String(d)) ? String(d).slice(0, 7) : null);
+  // crédit admis pour des loyers (payeur p, biens bs) : compte attitré à l'un de ces biens, ou compte non attitré et payeur nommé
+  const admis = (/** @type {any} */ x, /** @type {string|null} */ p, /** @type {string[]} */ bs) => (p ? x.lib.includes(p) : true) && (x.bs ? x.bs.some((b) => bs.includes(b)) : !!p);
+  const proche = (/** @type {any[]} */ xs, /** @type {any} */ d, /** @type {number[]} */ f) => { const ref = /^\d{4}-\d\d-\d\d$/.test(String(d)) ? jour(String(d)) : (f[0] + f[1]) / 2; return xs.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref)); };
+  const cherche = (/** @type {number} */ v, /** @type {number[]} */ f, /** @type {string|null} */ p, /** @type {string[]} */ bs) => C.filter((x) => !pris.has(x.i) && x.c === v && jour(x.date) >= f[0] && jour(x.date) <= f[1] && admis(x, p, bs));
+  const prend = (/** @type {any[]} */ ids, /** @type {any[]} */ xs, /** @type {string} */ comment) => { xs.forEach((x) => pris.add(x.i)); for (const id of ids) out.set(id, { comment, credits: xs }); };
+  // D251 relecture : payeur nommé sans gérant (nommes) : seulement l'étape 1, fenêtre courte, crédit unique, nom entier dans le libellé
+  const nomme = (/** @type {any} */ t) => { const z = sansAccent(t); return !(retenu && new RegExp(retenu.source, 'i').test(z)) && !!(nommes && new RegExp(nommes.source, 'i').test(z)); };
+  const L = loyers.map((r) => ({ ...r, v: cts(r.montant), p: payeur(`${r.source || ''} ${r.objet || ''}`), n: nomme(`${r.source || ''} ${r.objet || ''}`), m: mois(r.date) })).filter((r) => r.v && r.v > 0);
+  const R = retenues.map((c) => ({ ...c, v: cts(c.montant), p: payeur(`${c.fournisseur || ''} ${c.justificatif || ''}`), m: mois(c.date) })).filter((c) => c.v);
+  const libres = new Set(R.map((_, k) => k));
+  const couvertes = new Set(); // D248 : retenues du registre remplacées par celles lues sur le relevé (ni comptées, ni bouton)
+  const deduit = (/** @type {number[]} */ ks) => ks.forEach((k) => { libres.delete(k); prises.add(R[k].id); });
+  // 0. D248 : relevés de versement des plateformes et de la conciergerie (pièce) : chaque versement du relevé = un crédit lu au
+  // centime (payeur nommé dans le libellé, ou compte attitré à l'un de ses biens), dans sa fenêtre [du ; au]. Un groupe payeur + bien
+  // + mois du registre est prouvé quand Σ loyers du relevé = Σ loyers du registre au centime ET que tous ses versements sont lus ;
+  // ses retenues sont prouvées seulement si Σ retenues du relevé = Σ retenues du registre (sinon elles restent hors trésorerie).
+  if (releves && Array.isArray(releves.lignes) && Array.isArray(releves.versements)) {
+    // crédit admis pour un versement : compte attitré à l'un de ses biens ; compte non attitré seulement si le libellé nomme le payeur
+    // (comme admis, D247) ; un crédit candidat de deux versements, ou deux crédits pour un versement : rien de prouvé (relecture D248)
+    const V = releves.versements.filter((v) => v && v.id && !v.mandant && v.centimes > 0 && /^\d{4}-\d\d-\d\d$/.test(String(v.du)) && /^\d{4}-\d\d-\d\d$/.test(String(v.au)))
+      .map((v) => ({ v, bs: [...new Set(releves.lignes.filter((l) => l && l.versement === v.id && l.bien).map((l) => l.bien))], p: sansAccent(v.payeur) }))
+      .filter((x) => x.bs.length)
+      .map((x) => ({ ...x, cand: C.filter((c) => c.c === x.v.centimes && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : !!x.p && c.lib.includes(x.p))) }));
+    const vise = new Map();
+    for (const x of V) for (const c of x.cand) vise.set(c.i, (vise.get(c.i) || 0) + 1);
+    const vu = new Map();
+    for (const x of V) if (x.cand.length === 1 && vise.get(x.cand[0].i) === 1) vu.set(x.v.id, x.cand[0]);
+    // D250 : mouvement du compte mandant de l'agence (relevé de gérance lu sans erreur) = mouvement lu : aucun crédit bancaire pris
+    for (const v of releves.versements) if (v && v.id && v.mandant && !v.bloque) vu.set(v.id, { i: `mandant:${v.id}`, mandant: true, fichier: v.fichier });
+    // relecture D250 : un virement de l'agence au propriétaire (acompte) n'est qu'un transfert du compte mandant vers la banque :
+    // jamais un 2e encaissement ; les crédits qui nomment un payeur tenu en compte mandant ne servent à aucune autre étape
+    const mandants = [...new Set(releves.versements.filter((v) => v && v.mandant && v.payeur).map((v) => sansAccent(v.payeur)))];
+    for (const c of C) if (mandants.some((p) => c.lib.includes(p))) pris.add(c.i);
+    const G = new Map();
+    for (const l of releves.lignes) {
+      if (!l || !l.bien || !/^\d{4}-\d\d$/.test(String(l.mois)) || typeof l.loyer !== 'number') continue;
+      const k = `${sansAccent(l.payeur)}|${l.bien}|${l.mois}`;
+      if (!G.has(k)) G.set(k, { loyer: 0, retenues: 0, versements: new Set() });
+      const g = G.get(k); g.loyer += l.loyer; g.retenues += l.retenues || 0; g.versements.add(l.versement);
+    }
+    for (const [k, g] of G) {
+      const [p, b, m] = k.split('|');
+      const rs = L.filter((r) => !out.has(r.id) && r.p === p && r.bien === b && r.m === m);
+      if (!rs.length || rs.reduce((a, r) => a + r.v, 0) !== g.loyer || ![...g.versements].every((id) => id && vu.has(id)) || g.retenues < 0) continue; // retenues nettes négatives (commission rendue > prise) : rien prouvé (relecture D248)
+      // retenues du registre du mois = retenues du relevé au centime : prouvées (déduites du versement) ; sinon (registre en bloc
+      // « janv.-sept. », ou écart) elles restent hors trésorerie et ce sont les retenues LUES sur le relevé (pièce, déduites d'un
+      // versement lu) qui sortent de la trésorerie (retenuesReleve, sur la 1re ligne du groupe) : jamais le brut compté pour un net
+      // reçu (relecture D248)
+      const ks = [...libres].filter((j) => R[j].p === p && R[j].bien === b && R[j].m === m);
+      const egales = ks.reduce((a, j) => a + R[j].v, 0) === g.retenues;
+      const xs = [...new Set([...g.versements].map((id) => vu.get(id)))];
+      xs.forEach((x) => pris.add(x.i)); // crédit pris seulement par un groupe prouvé
+      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m }));
+      if (egales) deduit(ks); else ks.forEach((j) => { libres.delete(j); couvertes.add(R[j].id); }); // remplacées par retenuesReleve
+    }
+  }
+  // D257 (Franck 15/12/2026 12 h 21 « pièce ET mouvement » ; coordinateur 16/12 0 h 38 : virements Airbnb sans relevé « restent hors
+  // trésorerie ») : un payeur dont les versements se lisent sur un relevé (plateforme, conciergerie, gérant) n'est prouvé QUE par
+  // l'étape 0 ; sans ligne de relevé, son seul crédit bancaire n'est pas une pièce : le loyer reste hors trésorerie (bouton)
+  // relecture D257 : liste lue dans la config (pas seulement les versements lus cette année : relevés en panne ou absents = rien
+  // prouvé), plus tout payeur d'un versement lu ; texte du loyer (source + objet) testé en entier (« CRG Immo Baltard ») ; les
+  // crédits qui nomment ces payeurs ne servent à aucune autre étape (comme les mandants)
+  const parRel = new Set(releves && Array.isArray(releves.versements) ? releves.versements.filter((v) => v && v.payeur).map((v) => sansAccent(v.payeur)) : []);
+  const estParReleve = (/** @type {string} */ t) => { const z = sansAccent(t); return !!(parReleve && new RegExp(parReleve.source, 'i').test(z)) || [...parRel].some((p) => new RegExp(`(^|[^a-z0-9])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(z)); };
+  const L1 = L.filter((r) => !estParReleve(`${r.source || ''} ${r.objet || ''}`));
+  for (const c of C) if (!pris.has(c.i) && estParReleve(c.lib)) pris.add(c.i);
+  // 1. même montant
+  for (const r of L1.slice().sort((a, b) => (String(b.date).length - String(a.date).length) || String(a.date).localeCompare(String(b.date)))) {
+    // sans payeur (loyer fixe chaque mois) : fenêtre courte (jour − 10 à + 20 ; mois ± 10 jours), sinon le crédit du mois suivant
+    // compterait comme 2e candidat
+    const fl = fenetre(r.date, an), d = String(r.date), f = r.p && !r.n ? fl : /^\d{4}-\d\d-\d\d$/.test(d) ? [jour(d) - 10, jour(d) + 20] : /^\d{4}-\d\d$/.test(d) ? [fl[0], fl[1] - 35] : fl;
+    const mot = r.n ? new RegExp(`(^|[^a-z0-9])${String(r.p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`) : null;
+    const cand = proche(cherche(r.v, f, r.p, [r.bien]).filter((x) => !mot || mot.test(x.lib)), r.date, f);
+    const ok = r.n ? cand.length === 1 : r.p ? cand.length > 0 : cand.length === 1 && !!cand[0].bs; // sans payeur : crédit unique sur un compte attitré au bien
+    if (!ok) continue;
+    prend([r.id], [cand[0]], 'credit');
+    // versé brut : ses retenues du mois ne sont pas déduites de ce versement (pas prouvées par lui)
+    if (r.p) [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && R[k].m === r.m).forEach((k) => libres.delete(k));
+  }
+  // 2. loyer − retenues du même payeur, même bien, à 5 jours près
+  for (const r of L1) {
+    if (out.has(r.id) || !r.p || r.n || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    const ks = [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && /^\d{4}-\d\d-\d\d$/.test(String(R[k].date)) && Math.abs(jour(String(R[k].date)) - jour(String(r.date))) <= 5);
+    if (!ks.length) continue;
+    const f = fenetre(r.date, an), cand = proche(cherche(r.v - ks.reduce((a, k) => a + R[k].v, 0), f, r.p, [r.bien]), r.date, f);
+    if (cand.length) { prend([r.id], [cand[0]], 'net'); deduit(ks); }
+  }
+  // 3. groupes payeur + mois : par bien, puis tous biens
+  for (const parBien of [true, false]) {
+    const G = new Map();
+    for (const r of L1) if (!out.has(r.id) && r.p && !r.n && r.m) { const k = `${r.p}|${r.m}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const [k, rs] of G) {
+      const [p, m, b] = k.split('|'), bs = [...new Set(rs.map((r) => r.bien))];
+      const brut = rs.reduce((a, r) => a + r.v, 0);
+      const ks = [...libres].filter((j) => R[j].p === p && R[j].m === m && (!parBien || R[j].bien === b) && bs.includes(R[j].bien));
+      const net = brut - ks.reduce((a, j) => a + R[j].v, 0), f = fenetre(m, an);
+      const cn = ks.length ? cherche(net, f, p, bs) : [], cb = cherche(brut, f, p, bs);
+      if (cn.length) { prend(rs.map((r) => r.id), [cn[0]], 'groupe'); deduit(ks); } else if (cb.length) { prend(rs.map((r) => r.id), [cb[0]], 'groupe'); ks.forEach((k) => libres.delete(k)); } // versé brut : retenues pas déduites (relecture 2)
+    }
+  }
+  // 4. versements nommés du payeur, du mois puis de l'année, par bien puis tous biens : somme = brut − retenues (ou brut) au centime
+  for (const cle of ['m', 'a']) for (const parBien of [true, false]) {
+    const per = (/** @type {any} */ r) => (cle === 'm' ? r.m : String(an));
+    const G = new Map();
+    for (const r of L1) if (!out.has(r.id) && r.p && !r.n && r.m) { const k = `${r.p}|${per(r)}|${parBien ? r.bien : ''}`; if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+    for (const [k, rs] of G) {
+      const [p, pe, b] = k.split('|'), bs = [...new Set(rs.map((r) => r.bien))];
+      const cs = C.filter((x) => !pris.has(x.i) && admis(x, p, bs) && (cle === 'm' ? x.date.slice(0, 7) === pe : x.date.slice(0, 4) === pe));
+      if (!cs.length) continue;
+      const brut = rs.reduce((a, r) => a + r.v, 0);
+      const ks = [...libres].filter((j) => R[j].p === p && (cle === 'm' ? R[j].m === pe : String(R[j].m || R[j].date).slice(0, 4) === pe) && (!parBien || R[j].bien === b) && bs.includes(R[j].bien));
+      const net = brut - ks.reduce((a, j) => a + R[j].v, 0), t = cs.reduce((a, x) => a + (x.c || 0), 0);
+      if (t === net && ks.length) { prend(rs.map((r) => r.id), cs, 'groupe'); deduit(ks); } else if (t === brut) prend(rs.map((r) => r.id), cs, 'groupe');
+    }
+  }
+  out.retenuesPrises = prises;
+  out.retenuesCouvertes = couvertes;
+  return out;
+}

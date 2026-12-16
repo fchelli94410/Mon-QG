@@ -57,7 +57,7 @@ test('COL7 : pages documents / paiement / profil — le motif « déconnecté »
 
 test('config des sites : aucun champ secret, aucun identifiant, numéro de compte ni impots.gouv / FranceConnect (SEC3)', () => {
   const sites = JSON.stringify(CONF.sites);
-  for (const s of CONF.sites) assert.doesNotMatch([s.id, s.nom, s.connexion, s.documents, s.paiement, s.profil].join(' '), /impots|franceconnect/i, s.id);
+  for (const s of CONF.sites) assert.doesNotMatch([s.id, s.nom, s.connexion, s.documents, s.paiement, s.profil].join(' '), s.id === 'impotspart' ? /franceconnect/i : /impots|franceconnect/i, s.id); // D227 : seule exception, en lecture seule
   assert.doesNotMatch(TEXTE, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'aucune adresse e-mail');
   assert.doesNotMatch(TEXTE, /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,}/, 'aucun IBAN');
   assert.doesNotMatch(sites.replace(/https:\/\/[^"]+/g, ''), /\d{6,}/, 'aucun numéro de compte ou de client');
@@ -85,7 +85,7 @@ test('valeurs par défaut sûres : champ mot de passe, identifiant visible, moti
   assert.ok(s.deconnecte.test('https://x.fr/login'));
   // 07/12 : toute fiche « banque » (PayPal compris) ne se connecte jamais seule : validation de Franck ;
   // 13/12 (D94) : sauf les sites à pavé de chiffres décrit (Crédit Agricole), tapé par le robot depuis le coffre (tests/clavier-virtuel.test.js)
-  const banques = CONF.sites.filter((x) => x.type === 'banque' && !x.clavierVirtuel);
+  const banques = CONF.sites.filter((x) => x.type === 'banque' && !x.clavierVirtuel && !x.telephone); // D209 : telephone = validation de Franck dans son appli (N26)
   assert.ok(banques.some((x) => x.id === 'paypal'));
   for (const x of banques) { assert.equal(x.connexionSeule, false, x.id); assert.equal(avecDefauts(x).connexionSeule, false, x.id); }
 });
@@ -238,7 +238,7 @@ test('G1 : saisie seulement sur une page https du domaine du site ; jamais Googl
   // chaque saisie est précédée du contrôle du domaine, et la navigation vers impots.gouv / FranceConnect est coupée
   const lignes = FACTURES.split('\n');
   lignes.forEach((l, i) => { if (/\.fill\(/.test(l)) assert.match(lignes.slice(Math.max(0, i - 3), i).join('\n'), /horsDomaine\(page, s\)/, `contrôle du domaine avant : ${l.trim()}`); });
-  assert.match(FACTURES, /ctx\.route\(ADRESSES_INTERDITES, \(r\) => r\.abort\(\)\)/);
+  assert.match(FACTURES, /ctx\.route\(ADRESSES_INTERDITES, gardeImpots\)/); assert.match(FACTURES, /ctxFrais\.route\(ADRESSES_INTERDITES, gardeImpots\)/); assert.doesNotMatch(FACTURES, /lectureImpots|LECTURES/); // D227
 });
 
 test('G2 : masquage renforcé (insécables, minuscules, compte, cryptogramme visuel, mot de passe à la ligne, jetons) ; code postal, e-mail et téléphone visibles', () => {
@@ -322,8 +322,9 @@ test('mineurs 6 et 7 : ranger un mot de passe efface la demande et l’essai du 
 });
 
 test('mineurs 8 et 9 : journal sans requête et limité à 20 éléments ; délai global par site, onglets en plus fermés', () => {
-  assert.match(FACTURES, /log\(`\[\$\{s\.id\}\] page \$\{sansRequete\(page\.url\(\)\)\}/);
-  assert.match(FACTURES, /els\.slice\(0, 20\)/);
+  const PRISE = readFileSync(new URL('../pc/telecharger.mjs', import.meta.url), 'utf8'); // D206 : sorti de factures.mjs
+  assert.match(PRISE, /page \$\{o\.cleFixe \? new URL\(liste\)\.hostname : sansRequete\(liste\)\}/);
+  assert.match(PRISE, /els\.slice\(0, 20\)/);
   assert.match(FACTURES, /const fin = Date\.now\(\) \+ TEMPS_MAX_SITE;/);
   assert.match(FACTURES, /await connecterSeul\(page, s, fin\)/);
   assert.ok((FACTURES.match(/if \(Date\.now\(\) > fin\) return TEMPS;/g) || []).length >= 3);
@@ -388,4 +389,20 @@ test('D198 : Free veut l’identifiant « fbx… » : le robot écarte une fiche
   const src = lire('pc/factures.mjs');
   assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
   assert.match(src, /mds-button/, 'Crédit Agricole : bouton <mds-button> cherché par son texte');
+});
+
+// D207 (15/12/2026) : RED a répondu « Compte bloqué » ; chaque nouvel essai prolonge le blocage
+test('D207 : RED en pause partout (robot du PC, passage en fenêtre neuve, robot GitHub)', () => {
+  const red = JSON.parse(lire('pc/sites-factures.json')).sites.find((s) => s.id === 'redsfr');
+  assert.equal(red.connexionSeule, false);
+  assert.match(red.remarque, /D207/);
+  assert.doesNotMatch(lire('pc/passage-sites.bat'), /redsfr/);
+  const robot = lire('robots/sites.mjs');
+  assert.match(robot, /redsfr: \{ login: '[^']+', enPause: /);
+  assert.ok(robot.indexOf('if (fiche.enPause)') > 0 && robot.indexOf('if (fiche.enPause)') < robot.indexOf('await comptesDuCoffre(site)'), 'pause lue avant les accès');
+});
+
+test('D283 : ordre des sites figé : les demandes « À toi de faire » disent « tape 27 » dans ranger-mot-de-passe ; un nouveau site se met à la fin', () => {
+  const ordre = 'redsfr orange free saur cleerz airbnb abritel booking etcgestion axa ag2r urssaf francetravail infogreffe openai microsoft ovh hostinger notion canalplus cragr cragrperso cragrchelsy lcl bred sg paypal n26 bunq traderepublic binance impotspart airbnbarles'.split(' ');
+  assert.deepEqual(CONF.sites.slice(0, ordre.length).map((s) => s.id), ordre);
 });

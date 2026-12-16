@@ -8,7 +8,7 @@ import { porteEcriture, avecVersion, enFile } from './_porte.js';
 import { lireJsonStrict, cheminApi } from './_jsonsur.js';
 import { anValide } from './_lmnp_dates.js';
 import { statutJuge } from './_banque_juge.js';
-import { aDeciderDuPointage, cleDecisionMarchand, raisonMarchand, toutesLesRegles, dateDecision, fusionnerReglesAnterieures } from './_marchands.js';
+import { aDeciderDuPointage, cleDecisionMarchand, raisonMarchand, toutesLesRegles, dateDecision, fusionnerReglesAnterieures, sourceRegle } from './_marchands.js';
 import { POINTAGE } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -35,6 +35,9 @@ export function reappliquerDecisions(p, decisions) {
     const pro = (l.parDefautMixte || (l.statut === 'à justifier' && l.piste === 'à rattacher')) && l.marchand ? dateDecision(decisions[cleDecisionMarchand(l.marchand)], 'pro') : null;
     if (pro) { l.statut = 'à justifier'; l.piste = 'papier attendu'; delete l.raison; delete l.parDefautMixte; delete l.regleAValider; n++; continue; }
     if (l.regleAValider && dateDecision(decisions[l.regleAValider], 'valide')) { delete l.regleAValider; n++; }
+    // D310 (MAR3) : règle devenue sourcée dans les réglages : pièce non requise, la source est gardée sur la ligne (clic = pourquoi)
+    const src = l.regleAValider ? sourceRegle(POINTAGE, l.raison) : null;
+    if (src) { delete l.regleAValider; l.regleSource = src; n++; }
   }
   if (n && p && Array.isArray(p.lignes)) { p.compte = {}; for (const l of p.lignes) { const st = statutJuge(l); p.compte[st] = (p.compte[st] || 0) + 1; } }
   return n;
@@ -45,8 +48,8 @@ export function vueMarchands(p, decisions) {
   const a = aDeciderDuPointage(p);
   const regles = toutesLesRegles(POINTAGE).map((r) => {
     const x = a.regles.find((y) => y.cle === r.cle);
-    const le = dateDecision((decisions || {})[r.cle], 'valide');
-    return { cle: r.cle, raison: r.raison, valideLe: le, n: x ? x.n : 0, total: x ? x.total : 0, exemples: x ? x.exemples : [] };
+    const le = dateDecision((decisions || {})[r.cle], 'valide'), source = sourceRegle(POINTAGE, r.raison); // D310
+    return { cle: r.cle, raison: r.raison, valideLe: le, ...(source ? { source } : {}), n: x ? x.n : 0, total: x ? x.total : 0, exemples: x ? x.exemples : [] };
   });
   return { maj: (p && p.maj) || null, marchands: a.marchands, malLues: a.malLues, sansMarchand: a.sansMarchand, pro: a.pro, regles };
 }

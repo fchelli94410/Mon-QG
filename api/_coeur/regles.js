@@ -3,7 +3,7 @@
 
 import { ajouterJours, ajouterJoursOuvres, joursOuvres, jourParis, ecartJours, jourSemaine } from './dates.js';
 import { RE_MES_ADRESSES } from '../_config.js';
-import { tacheDeRobot } from './technique.js';
+import { horsListe, attenteDeClaude } from './technique.js';
 import { rdvTouche } from './rdvJour.js'; // AGE3 (C92) : même règle que la page Agenda et ma_journee
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
@@ -89,7 +89,7 @@ export function trierListe(lignes, jour) {
 export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @type {any[]} */ ([]), evenements = /** @type {any[]} */ ([]) }, aujourdhui) {
   const lignes = [];
   for (const t of taches) {
-    if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
+    if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui || horsListe(t)) continue; // C146 : jamais une tâche de robot
     lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', date: t.date, retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1, cree_le: t.cree_le || null,
       heure: heureDe(t.detail), priorite: t.priorite || null, duree_min: t.duree_min ?? null }); // TAC13
   }
@@ -191,7 +191,7 @@ export function apresRelanceEnvoyee(relance, envoyeLe) {
 
 // Relances qui demandent une décision de Franck aujourd'hui (assez relancé, toujours pas de réponse, date arrivée).
 export function relancesADecider(relances, aujourdhui) {
-  return (relances || []).filter((r) => r.statut === 'ouverte' && r.genre !== 'echeance' && (r.nb_relances || 0) >= RELANCES_AVANT_DECISION && r.prochaine && r.prochaine <= aujourdhui);
+  return (relances || []).filter((r) => r.statut === 'ouverte' && r.genre !== 'echeance' && !attenteDeClaude(r) && (r.nb_relances || 0) >= RELANCES_AVANT_DECISION && r.prochaine && r.prochaine <= aujourdhui);
 }
 
 // Une relance ne doit jamais porter sur une chose passée ou réglée : une échéance dont la date butoir est passée
@@ -382,7 +382,7 @@ export function metriques({ taches = /** @type {any[]} */ ([]), relances = /** @
   const semaines = [];
   for (let i = 7; i >= 0; i--) semaines.push({ debut: ajouterJours(lundi, -7 * i), faites: 0 });
   for (const t of taches) {
-    if (t.statut !== 'faite' || !t.fait_le || tacheDeRobot(t)) continue; // TAC2 (C85) : une tâche de robot n'est pas « faite »
+    if (t.statut !== 'faite' || !t.fait_le || horsListe(t)) continue; // TAC2 (C85) : une tâche de robot n'est pas « faite »
     const l = lundiDe(jourDe(t.fait_le));
     const s = semaines.find((x) => x.debut === l);
     if (s) s.faites++;

@@ -191,11 +191,11 @@ export function soldeDate(texte, date, sens, autres = []) {
 export const soldeAuDebut = (texte, du, autres = []) => soldeDate(texte, du, 'debut', autres);
 const finMois = (m) => { const [a, n] = m.split('-').map(Number); return new Date(Date.UTC(a, n, 0)).toISOString().slice(0, 10); };
 /**
- * Décision pour un relevé téléchargé et passé dans pdftotext : { lu: { compte, nom, du, au | mois, operations } } ou
- * { nonLu: { compte, nom, raison } }. rel : { compte, nom, bunq? } ; lues : opérations trouvées par le lecteur ; aujourdhui : AAAA-MM-JJ.
- * @param {{ rel: { compte: string, nom: string, bunq?: boolean }, texte: string, lues: any[], sousComptes?: string[], ibans?: Record<string, string>, aujourdhui?: string }} o
+ * Décision pour un relevé téléchargé et passé dans pdftotext : { lu: { compte, nom, du, au | mois, operations } },
+ * { nonLu: { compte, nom, raison } } ou (D312) { autre: { compte, nom, raison } } pour un document qui n'est pas un relevé. rel : { compte, nom, bunq? } ; lues : opérations trouvées par le lecteur ; aujourdhui : AAAA-MM-JJ.
+ * @param {{ rel: { compte: string, nom: string, bunq?: boolean }, texte: string, lues: any[], sousComptes?: string[], ibans?: Record<string, string>, aujourdhui?: string, nonReleve?: RegExp|null }} o
  */
-export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, aujourdhui = new Date().toISOString().slice(0, 10) }) {
+export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, aujourdhui = new Date().toISOString().slice(0, 10), nonReleve = null }) {
   let compte = rel.compte;
   if (rel.bunq && compte === 'bunq') {
     const c = sousCompteBunq(texte, sousComptes, ibans);
@@ -210,6 +210,9 @@ export function jugerReleve({ rel, texte, lues, sousComptes = [], ibans = {}, au
   // lecture partielle (7e relecture) : nettement plus de lignes date + montant vues que d'opérations lues
   const vues = lignesOperations(texte).length;
   if (ops.length && vues > 2 * ops.length && vues - ops.length >= 2) return non(`lecture partielle : ${vues} vues, ${ops.length} lues`);
+  // D312 (15/12) : document de banque qui n'est pas un relevé de compte (nom reconnu par config/pointage.json › documentsNonReleves)
+  // ET aucune opération lue : dit à part, jamais « non lu » ; un fichier qui montre des opérations reste jugé comme un relevé
+  if (!ops.length && nonReleve instanceof RegExp && nonReleve.test(plat(rel.nom)) && !/releve de compte|extrait de compte/.test(plat(rel.nom))) return { autre: { compte, nom: rel.nom, raison: 'pas un relevé de compte (document de la banque reconnu à son nom, aucune opération) : ignoré par le pointage' } };
   if (!ops.length && !zeroOperationAccepte(texte)) return non('aucune opération lue alors que le relevé en montre, ou sans « aucune opération » ni soldes égaux (mise en page changée ?)');
   const cumule = !!rel.bunq || exportCumule(compte); // F5 : une seule règle (api/_banque_juge.js)
   const lp = lirePeriode(rel.nom, texte, { cumule });
@@ -265,4 +268,71 @@ export function garderReleveAnSuivant(nom, compte, an, a) {
   if (!(compte === 'bunq' || exportCumule(compte))) return false;
   const p = lirePeriode(nom, '', { cumule: true }).periode;
   return !!p && p.du <= `${an}-12-31` && p.au >= `${an}-01-01`;
+}
+
+// D229 (G1 de l'audit expert-comptable du 15/12/2026 ; Franck : « la banque est le seul juge ») : pour chaque relevé lu, solde
+// d'ouverture + mouvements lus = solde de clôture, au centime. Soldes lus sur les lignes « ancien solde / solde précédent / solde
+// d'ouverture / solde initial / solde au <début> » et « nouveau solde / solde final / solde de clôture / solde au <fin> » ;
+// « débiteur » ou signe moins = négatif. Une ligne de solde introuvable = null (« soldes non lus »), jamais un solde deviné.
+const RE_OUV = /(?:ancien|pr[ée]c[ée]dent|initial|d['’]\s*ouverture|opening|de\s+d[ée]part|de\s+d[ée]but)/i;
+const RE_CLO = /(?:nouveau|final|de\s+cl[oô]ture|closing|de\s+fin|solde\s+en\s+euros(?!\s+au\b))/i; // D246 : LCL « SOLDE EN EUROS » en fin de relevé
+const RE_PAS_SOLDE = /interm[ée]diaire|report|total|sous[- ]total|en\s+attente|pending/i;
+/** Relecture D229 : montant d'une ligne de solde = le DERNIER montant au format strict (« 1 234,56 », ou « 1,234.56 » sans
+ * virgule décimale) ; une date « 31.03.2031 » n'est jamais un montant ; « débiteur » ou signe moins = négatif (pur). */
+export function montantSolde(l) {
+  const t = String(l || '');
+  const fr = [...t.matchAll(/(-\s?)?(?<![\d.,])(\d{1,3}(?:[ .\u00a0\u202f]\d{3})*|\d+),(\d{2})(?![\d])/g)];
+  const en = fr.length ? [] : [...t.matchAll(/(-\s?)?(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?![\d.])/g)];
+  const m = (fr.length ? fr : en).pop();
+  if (!m) return null;
+  const v = Number(m[2].replace(/[^\d]/g, '') + '.' + m[3]) * (m[1] ? -1 : 1);
+  return /d[eé]biteur|\bDB\b/i.test(t) ? -Math.abs(v) : v;
+}
+/** Soldes d'ouverture et de clôture du relevé, en centimes, ou null (pur). « autres » = noms des autres sous-comptes du même
+ * fichier (une ligne de solde qui en nomme un n'est pas celle de ce compte). @param {string} texte @param {string[]} [autres]
+ * @returns {{ ouverture: number, cloture: number, postes?: number } | null} */
+export function soldesReleve(texte, autres = []) {
+  const plat2 = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const tout = String(texte || '').split('\n');
+  // D243 : sens lu à la colonne (BRED : « Solde précédent 1.085,18 » sous « Débit » = solde débiteur) : en-tête Débit/Crédit le plus proche au-dessus
+  let tete = /** @type {{ d: number, c: number } | null} */ (null);
+  const L = /** @type {{ l: string, v: number, col: boolean }[]} */ ([]);
+  for (const l of tout) {
+    const pd = plat2(l).search(/\bdebit\b/), pc = plat2(l).search(/\bcredit\b/);
+    if (pd >= 0 && pc >= 0 && !/solde|balance/i.test(l)) { tete = { d: pd, c: pc }; continue; }
+    if (!/solde|balance/i.test(l) || RE_PAS_SOLDE.test(l) || autres.some((a) => a && plat2(l).includes(plat2(a)))) continue;
+    let v = montantSolde(l);
+    if (v === null) continue;
+    // relecture D243 : position du montant lui-même (pas de la fin de ligne), et seulement s'il est en colonne (3 espaces au moins avant)
+    const mt = [...l.matchAll(/ {3,}(\d{1,3}(?:[ .\u00a0]\d{3})*,\d{2})(?![\d])/g)].pop();
+    if (tete && v > 0 && mt && !/-\s?\d/.test(l) && !/cr[ée]diteur|d[ée]biteur/i.test(l)) { const fin = /** @type {number} */ (mt.index) + mt[0].length; if (tete.d < tete.c && fin > tete.d && fin <= tete.c) v = -v; }
+    L.push({ l, v, col: !!mt });
+  }
+  const cents = (/** @type {number} */ x) => Math.round(x * 100);
+  const ouv = L.filter((x) => RE_OUV.test(x.l) && !RE_CLO.test(x.l)), clo = L.filter((x) => RE_CLO.test(x.l) && !RE_OUV.test(x.l));
+  // D243 : plusieurs postes dans le même fichier (BRED : poste principal + poste annexe), chacun « précédent … nouveau » : on les additionne,
+  // car le lecteur lit les opérations de tous les postes ; seulement si chaque ouverture est suivie de sa clôture, dans l'ordre
+  const paire = (/** @type {number} */ k) => L.indexOf(ouv[k]) < L.indexOf(clo[k]) && (k === 0 || L.indexOf(clo[k - 1]) < L.indexOf(ouv[k]));
+  if (ouv.length >= 2 && ouv.length === clo.length && ouv.every((_, k) => paire(k)) && [...ouv, ...clo].every((x) => x.col)) { // postes = lignes du tableau, jamais un encadré de résumé
+    const cle = ouv.map((x, k) => `${cents(x.v)}|${cents(clo[k].v)}`);
+    const suite = ouv.every((x, k) => k === 0 || cents(x.v) === cents(clo[k - 1].v)); // même compte page après page : 1re ouverture, dernière clôture
+    if (suite) return { ouverture: cents(ouv[0].v), cloture: cents(clo[clo.length - 1].v) };
+    // résumé en double (mêmes soldes deux fois) ou enchaînement partiel = pas des postes distincts : « non lus », jamais additionnés au hasard
+    if (new Set(cle).size !== cle.length || ouv.some((x, k) => k > 0 && cents(x.v) === cents(clo[k - 1].v))) return null;
+    return { ouverture: ouv.reduce((a, x) => a + cents(x.v), 0), cloture: clo.reduce((a, x) => a + cents(x.v), 0), postes: ouv.length };
+  }
+  let o = ouv[0], c = clo[clo.length - 1];
+  // « Solde au 2031-01-01 » … « Solde au 2031-01-31 » (bunq), « SOLDE CREDITEUR AU … » : la 1re et la dernière ligne datées
+  const dates = L.filter((x) => /solde\s+(?:cr[ée]diteur\s+|d[ée]biteur\s+)?(?:en\s+euros\s+)?au\b/i.test(x.l) && !RE_OUV.test(x.l) && !RE_CLO.test(x.l));
+  if (!o && dates.length >= 2) o = dates[0];
+  if (!c && dates.length >= 2) c = dates[dates.length - 1];
+  if (!o || !c || o === c) return null;
+  return { ouverture: cents(o.v), cloture: cents(c.v) };
+}
+/** Contrôle des soldes : ouverture + crédits − débits lus = clôture (pur). @param {{ ouverture: number, cloture: number } | null} s
+ * @param {{ montant: number, sens?: string }[]} ops @returns {{ ouverture: number, cloture: number, mouvements: number, ecart: number } | null} */
+export function controleSoldes(s, ops) {
+  if (!s) return null;
+  const mouvements = (ops || []).filter((o) => !(/** @type {any} */ (o)).detailCarte).reduce((a, o) => a + Math.round(Math.abs(Number(o.montant) || 0) * 100) * (o.sens === 'credit' ? 1 : -1), 0);
+  return { ...s, mouvements, ecart: s.cloture - (s.ouverture + mouvements) };
 }

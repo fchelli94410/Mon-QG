@@ -128,7 +128,7 @@ export function controleCommun(ch, base, an) {
     const attendu = Math.round(c.flux.reduce((s, id) => s + (c.part ? ((repartir(base, id, an) || {})[c.part] || 0) : valeur(base, id, an)), 0) * 100);
     const b = (ch.biens || []).find((x) => x.nom === c.bien) || {};
     const lignes = (c.sens === 'charges' ? b.lignesCharges : b.lignesRecettes) || [];
-    const vues = lignes.filter((l) => { const t = `${l.fournisseur || l.source || ''} ${l.objet || ''} ${l.categorie || ''}`; return c.mots.test(t) && !(c.sauf && c.sauf.test(t)); });
+    const vues = lignes.filter((l) => { if (l.cloture) return false; /* D260 : écriture de fin d'année, sans argent */ const t = `${l.fournisseur || l.source || ''} ${l.objet || ''} ${l.categorie || ''}`; return c.mots.test(t) && !(c.sauf && c.sauf.test(t)); });
     const registre = vues.reduce((s, l) => s + (c.sens === 'charges' ? (l.deductible || 0) : (l.compte === false ? 0 : l.montant || 0)), 0);
     // 04/12 (règle « zéro écart ») : plus de tolérance d'1 €. Un écart n'est accepté que s'il a sa cause écrite
     // dans config/commun.json (ecartsExpliques : même libellé, même année, même montant en centimes).

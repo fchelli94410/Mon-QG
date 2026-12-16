@@ -22,6 +22,7 @@ export function pagePlus(d) {
   return `<div class="a4 p6 plus-tel" data-aujourdhui="${esc((d && d.aujourdhui) || '')}">${tete6()}<h1 class="titre"><span>Plus</span></h1>`
     + `<nav class="carte acces" aria-label="Mes listes">${avec.map((a) => ligne(a, t[a[2]])).join('')}</nav>${rien}`
     + '<div class="section petite"><h2>Ailleurs</h2></div><nav class="carte acces" aria-label="Ailleurs">'
+    + `<a class="a-ligne lien-bas" href="/a-toi">${pastille('alerte')}<span class="nom">À toi de faire</span>${ic('chevD', 'chev')}</a>` // D225 : demandes de l'appli à l'utilisateur
     + `<button class="a-ligne" data-vue="faire">${pastille('liste')}<span class="nom">Tout voir</span>${ic('chevD', 'chev')}</button>`
     + `<a class="a-ligne lien-bas" href="/notifications.html">${pastille('alerte')}<span class="nom">Recevoir les alertes sur ce téléphone</span>${ic('chevD', 'chev')}</a>` // V4 point 34 : seul accès depuis l'appli installée (pas de barre d'adresse)
     + `<a class="a-ligne lien-bas" href="/siri.html">${pastille('onde')}<span class="nom">Parler avec Siri</span>${ic('chevD', 'chev')}</a>` // ORA2 : venu de la feuille Ajouter (J2)
@@ -39,7 +40,7 @@ export function pageUnJour(d) {
     + '<p class="unjour-aide">Sans date. Touche une ligne pour lui donner un jour ; Claude te les repropose au tri.</p>'
     + (l.length ? `<div class="carte taches-tout"><ul class="liste afaire-liste" aria-label="Un jour">${l.map((x) => ligneTache(x)).join('')}</ul></div>`
       : `<div class="carte vide"><div class="tout-fait">${ic('boite')}<b>Rien sans date</b><p>Tout ce que tu as noté a un jour.</p></div></div>`)
-    + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="annonce" role="status" aria-live="polite"></div></div>';
+    + '<p class="tel-actualiser"><button class="lien-b" data-actualiser-bas>Actualiser</button></p><div class="tirer" aria-hidden="true"><span class="roue"></span></div><div class="annonce" role="status" aria-live="polite"></div></div>';
 }
 export const squeletteUnJour = () => '<div class="a4 p6 unjour-tel charge" aria-busy="true" aria-label="Chargement"><h1 class="titre"><span>Un jour</span></h1>'
   + `<div class="carte">${[200, 160, 220].map((w) => `<div class="sq-ligne"><span class="c"></span><span><span class="sq" style="width:${w}px;height:19px"></span></span></div>`).join('')}</div></div>`;

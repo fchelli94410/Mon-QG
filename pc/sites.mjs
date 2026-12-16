@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
+const CHAMPS = ['comptetitres', 'pasPret', 'lectureSeule', 'rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -28,7 +28,9 @@ export function touchesDuCode(code) {
 }
 const TYPES = ['operateur', 'energie', 'plateforme', 'copropriete', 'assurance', 'administration', 'logiciel', 'banque'];
 const EXCLUS_TOUJOURS = /impots\.gouv|franceconnect/i; // SEC3
-export const ADRESSES_INTERDITES = /franceconnect\.gouv\.fr|impots\.gouv\.fr/i; // SEC3 : aucune navigation vers ces sites
+// D227 : seule exception, la fiche de l'espace particulier d'impots.gouv, en lecture seule (pc/site-impots.mjs), jamais la nuit, jamais FranceConnect
+const impotsPermis = (s) => s.id === 'impotspart' && s.lectureSeule === true && s.telephone === true && String(s.domaines) === 'impots.gouv.fr' && !/franceconnect/i.test(JSON.stringify([s.connexion, s.documents, s.paiement, s.profil]));
+export const ADRESSES_INTERDITES = /franceconnect\.gouv\.fr|impots\.gouv\.fr/i; // SEC3 : coupées, sauf impots.gouv particulier en lecture seule (gardeImpots, D227)
 
 // Vérifie la configuration ; renvoie la liste des problèmes (vide = bonne).
 export function validerConfig(conf) {
@@ -49,13 +51,18 @@ export function validerConfig(conf) {
       const u = s[k];
       if (u === null || (u === undefined && k !== 'connexion')) continue;
       if (typeof u !== 'string' || !/^https:\/\/[^\s]+$/.test(u)) pb.push(`${n} : ${k} doit être une adresse https (ou null)`);
-      else if (EXCLUS_TOUJOURS.test(u)) pb.push(`${n} : ${k} vers impots.gouv ou FranceConnect interdit (SEC3)`);
+      else if (EXCLUS_TOUJOURS.test(u) && !impotsPermis(s)) pb.push(`${n} : ${k} vers impots.gouv ou FranceConnect interdit (SEC3)`);
     }
-    if (EXCLUS_TOUJOURS.test(`${s.id} ${s.nom} ${(s.domaines || []).join(' ')}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
+    if (s.lectureSeule !== undefined && !impotsPermis(s)) pb.push(`${n} : lectureSeule réservé à impots.gouv particulier`);
+    if (!impotsPermis(s) && EXCLUS_TOUJOURS.test(`${s.id} ${s.nom} ${(s.domaines || []).join(' ')}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
     if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
+    if (s.lienFacture !== undefined) { const f = s.lienFacture || {}; try { if (!f.texte || INTERDIT.test(f.texte)) throw new Error(); new RegExp(f.texte, 'i'); } catch { pb.push(`${n} : motif lienFacture illisible ou interdit`); } if (!/^[a-z0-9.-]+\.[a-z]+$/.test(f.domaine || '')) pb.push(`${n} : domaine lienFacture illisible`); } // D206
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
+    if (s.rangement !== undefined && !(s.rangement.dossier && (s.rangement.releve || (s.rangement.motif && s.rangement.nom) || (s.rangement.banque && s.rangement.entite)))) pb.push(`${n} : rangement = dossier, puis releve, ou motif et nom, ou banque et entite`);
+    if (s.telephone !== undefined && s.telephone !== true) pb.push(`${n} : telephone = true seulement (validation dans l'appli du téléphone)`);
+    if (s.titulaire !== undefined) { try { if (!String(s.titulaire).trim()) throw new Error(); new RegExp(s.titulaire, 'i'); } catch { pb.push(`${n} : motif titulaire vide ou illisible`); } }
     // D200 : codeMail = motif de l'expéditeur du mail qui porte le code (lu dans Outlook du PC) ; jamais pour une banque
     if (s.codeMail !== undefined) { try { new RegExp(s.codeMail, 'i'); } catch { pb.push(`${n} : motif codeMail illisible`); } if (s.banque || /banque/.test(String(s.type))) pb.push(`${n} : codeMail interdit pour une banque`); }
     // D196 : parcours = boutons à cliquer pour un rapport (Airbnb) : { ouvrir, lignes, etapes[], fermer } ; motifs lisibles, jamais un mot interdit
@@ -91,7 +98,7 @@ export const domaineDe = (url) => new URL(url).hostname.split('.').slice(-2).joi
 export function adressePermise(url, domaines = []) {
   let u;
   try { u = new URL(url); } catch { return false; }
-  if (u.protocol !== 'https:' || ADRESSES_INTERDITES.test(u.hostname)) return false;
+  if (u.protocol !== 'https:' || (ADRESSES_INTERDITES.test(u.hostname) && !(domaines.includes('impots.gouv.fr') && !/franceconnect/i.test(u.hostname)))) return false;
   return domaines.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`));
 }
 
@@ -112,13 +119,13 @@ export function avecDefauts(s) {
 export const INTERDIT = /payer|\bpay\b|paiement|r[ée]gler|valider|confirmer|\bconfirm|virement|virer|signer|signature|modifier|supprimer|\bdelete|r[ée]silier|annuler|\bcancel|commander|acheter|souscrire|s'inscrire|ajouter|transf[ée]rer|envoyer|\bsubmit|recevoir|d[ée]sactiver|activer|demander|duplicata|contester|[ée]chelonner|enregistrer/i;
 // Connexion par un autre compte (Google, Apple, Facebook, Microsoft, FranceConnect) : jamais.
 export const TIERS = /google|apple|facebook|microsoft|franceconnect/i;
-const HREF_INTERDIT = /payer|\/pay\b|virement|sign|supprim|delete|cancel|annul|r[ée]sili|franceconnect|impots\.gouv/i;
+const HREF_INTERDIT = /apps\.apple\.com|play\.google\.com|appgallery|payer|\/pay\b|virement|sign|supprim|delete|cancel|annul|r[ée]sili|franceconnect|impots\.gouv/i;
 const PDF_TEXTE = /t[ée]l[ée]charg|download|\bpdf\b/i;
 
 // Lien ou bouton de PDF permis : { texte, href } lus sur la page.
 export function lienPermis({ texte = '', href = '' } = {}) {
   const t = String(texte).replace(/\s+/g, ' ').trim();
-  if (INTERDIT.test(t) || TIERS.test(t) || HREF_INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
+  if (INTERDIT.test(t) || TIERS.test(t) || /^(print|imprimer)\b|\bcsv\b/i.test(t) || HREF_INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
   // liste blanche : le lien dit « télécharger », « download » ou « PDF », ou pointe vers un fichier .pdf ; rien d'autre
   return /\.pdf([?#;]|$)/i.test(href || '') || PDF_TEXTE.test(t);
 }

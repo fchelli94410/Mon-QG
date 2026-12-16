@@ -4,17 +4,17 @@
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Les rendus se lisent aussi sans navigateur (tests).
 import { brancherChamp, entreeValide } from './micro.js?v=2';
 import { lienQuestion, nOubliePas, montrerRaisons, cacherRaisons, journeeFinie, motFin } from './jour-plus.js?v=4';
-import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, journeeGardeeDuJour, gestesNotes, noterGeste, oublierGeste, oublierGestesAvant, avecGestes, noteDuGeste, luLeTexte, fermerFiches, fermerFichesDe, doux, colonneDroite } from './accueil.js?v=16'; import { basculerCarte, agirCarte } from './carte.js?v=7'; import { brancherBordPage } from './bord.js?v=1';
+import { accueil, retardOuvertGarde, squeletteAccueil, etatErreur, brancherAccueil, appliquerReglages, cocher, decocher, majJournee, mettreEnFile, viderFile, jourParis, garderJour, dernierJour, oublierJour, envoyerOuFile, journeeGardeeDuJour, gestesNotes, noterGeste, oublierGeste, oublierGestesAvant, avecGestes, noteDuGeste, luLeTexte, fermerFiches, fermerFichesDe, doux, colonneDroite } from './accueil.js?v=16'; import { dessus, boutonRetour, fermerPages, brancherRetour } from './retour.js?v=1'; import { basculerCarte, agirCarte } from './carte.js?v=7'; import { brancherBordPage } from './bord.js?v=1';
 import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=4';
 import { ouvrirFiche } from './fiche.js?v=9';
-import { ouvrirAjouter } from './ajouter.js?v=6';
+import { ouvrirAjouter } from './ajouter.js?v=7';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=4'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
 import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=7'; import { ouvrirAttente } from './attente.js?v=4'; // lot 3
-import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=9'; // lot 5 : É5 Dossiers et fiche d'un dossier
+import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=10'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=5'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=3'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
 import { PAGES7 } from './pages7.js?v=10'; import { dureeAnnuler, sonFait, reveillerSon } from './reglages-ecran.js?v=4'; import { proposerRevue } from './idees.js?v=9';
-import { brancherPlanche, chargerPlanche } from './huit.js?v=14'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=16'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
+import { brancherPlanche, chargerPlanche } from './huit.js?v=19'; import { chargerJours, brancherTel, estTel } from './jours-tel.js?v=21'; import { oublierJours, luJours } from './jours-gardes.js?v=1'; // DC09 : Résumé et 8 jours sur l'ordinateur (É9, É10) ; C123 : l'iPhone (body.tel)
 Object.assign(PAGES6, PAGES7); // lot 7 : Idées (revue du mois, IDE1) et Réglages (ECR20), rangées avec les pages du lot 6
 let DUREE_ANNULER = dureeAnnuler(); // MES1 / ECR20 : « Annuler » 4, 8 ou 12 s (qg_reglages), relu à chaque page et après un réglage
 
@@ -40,7 +40,7 @@ const V4 = (vue) => vue === 'jour' || vue === 'faire' || vue === 'attends' || vu
 // G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
 async function api(params = '', corps) {
   const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
-  if (r.status === 401) { oublierJour(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
+  if (r.status === 401) { oublierJour(); oublierJours(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
   return j;
@@ -54,9 +54,9 @@ export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length 
   : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
 
 // ouverture rapide (13/12) : chaque geste réussi est noté (accueil.js › noterGeste) ; enVol = gestes partis, réponse pas encore là
-let enVol = 0, lectures = 0;
-const noter = (corps, r) => { if (!r || r.ok === false) return; const n = noteDuGeste(corps, etat.donnees && etat.donnees.aujourdhui); if (n === 'oublier') oublierGeste(corps.id); else if (n) noterGeste(corps.id, n.fait); };
-async function action(corps, message) { enVol++; try { const r = await actionBrute(corps, message); noter(corps, r); return r; } finally { enVol--; } }
+let enVol = 0, lectures = 0, dernierGeste = 0; // C152 : fin du dernier geste (lireJours)
+const noter = (corps, r) => { if (!r || r.ok === false) return; const n = corps.action === 'archiver' ? { fait: false } : corps.action === 'desarchiver' ? 'oublier' : noteDuGeste(corps, etat.donnees && etat.donnees.aujourdhui); if (n === 'oublier') oublierGeste(corps.id); else if (n) noterGeste(corps.id, n.fait); };
+async function action(corps, message) { enVol++; try { const r = await actionBrute(corps, message); noter(corps, r); return r; } finally { enVol--; dernierGeste = Date.now(); } }
 async function actionBrute(corps, message) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false && mettreEnFile(corps)) {
     if (message !== null) toast('Pas de réseau : partira à son retour');
@@ -204,7 +204,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
   etat.vue = vue;
   DUREE_ANNULER = dureeAnnuler(); if (['jour', 'attends', 'projets', 'plus'].includes(vue)) etat.telDe = vue; // C123 (B2) : la page d'onglet d'où part une page ouverte par-dessus
-  if (await chargerPlanche(vue)) { etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
+  if (await chargerPlanche(vue)) { if (etat.vue === vue) etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   document.body.classList.toggle('v-jour', vue === 'jour'); // ECR16 : accueil v4 sans onglets ; l'iPhone (C123, body.tel) les garde
@@ -250,7 +250,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   if (n !== lectures || !$('#contenu')) return; // une lecture plus récente affichera
   if (source === 'jour') {
     while (enVol > 0) await new Promise((ok) => setTimeout(ok, 200)); // un geste en route : sa note d'abord
-    if (n !== lectures) return; garderJour(d, undefined, new Date(t0)); oublierGestesAvant(t0); d = avecGestes(d, gestesNotes(), t0); // jamais une ligne cochée qui revient
+    if (n !== lectures) return; garderJour(d, undefined, new Date(t0)); oublierGestesAvant(Math.min(t0, luJours())); d = avecGestes(d, gestesNotes(), t0); // jamais une ligne cochée qui revient
   }
   (etat.memo ||= new Map()).set(cle, d); afficherLu(vue, d, n, deja || !!memo);
   // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
@@ -480,7 +480,7 @@ let partis = Promise.resolve(); // au retour sur l'appli, la relecture attend ce
 export function partirEnAttente() {
   if (!enAttente.size) return; // visibilitychange puis pagehide : le 2e appel n'écrase pas les envois en cours
   $('#toast')?.classList.remove('vu'); // déjà envoyée : plus d'« Annuler »
-  partis = Promise.all([...enAttente.values()].map((x) => (clearTimeout(x.t), noter(x.corps, { ok: true }), envoyerOuFile(API, x.corps)))); enAttente.clear();
+  partis = Promise.all([...enAttente.values()].map((x) => (clearTimeout(x.t), noter(x.corps, { ok: true }), envoyerOuFile(API, x.corps)))); enAttente.clear(); dernierGeste = Date.now();
 }
 function regler(li) {
   const id = li.dataset.id, retard = Number(li.dataset.retard) > 0 ? 1 : 0;
@@ -645,7 +645,7 @@ function signalerErreur(msg, ou, pile) {
 }
 
 // Outils donnés à public/fiche.js, public/ajouter.js et aux pages du lot 6 (mail : ouvre un brouillon dans l'appli Outlook, MAI1)
-const outils = { api, action, toast, charger, mail: (lien) => ouvrirMail(lien), faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, reveillerSon, sonFait: () => sonFait(), get DUREE_ANNULER() { return DUREE_ANNULER; }, reglagesChanges: () => { DUREE_ANNULER = dureeAnnuler(); }, garderEnvoi: (id, corps, t) => enAttente.set(id, { corps, t }), oublierEnvoi: (id) => enAttente.delete(id), demain: () => demainReel(), ouvrirAttente: (li) => ouvrirAttente(li, { ...outils, mail: ouvrirMail, donnees: () => etat.donnees }),
+const outils = { api, gestes: () => ({ enVol: enVol + enAttente.size, dernier: dernierGeste }), action, toast, charger, mail: (lien) => ouvrirMail(lien), faite, plusTard, sortir, revenir, raisonsApres, actionsDe, etat, feuille, fermerFeuille, majJournee, mettreEnFile, messageErreur, reveillerSon, sonFait: () => sonFait(), get DUREE_ANNULER() { return DUREE_ANNULER; }, reglagesChanges: () => { DUREE_ANNULER = dureeAnnuler(); }, garderEnvoi: (id, corps, t) => enAttente.set(id, { corps, t }), oublierEnvoi: (id) => enAttente.delete(id), demain: () => demainReel(), ouvrirAttente: (li) => ouvrirAttente(li, { ...outils, mail: ouvrirMail, donnees: () => etat.donnees }),
   ouvrirFiche: (id) => { const li = document.querySelector(`#contenu .ligne[data-id="${CSS.escape(id)}"]`) || document.createElement('li'); li.dataset.id = id; ouvrirFiche(li, outils); } };
 
 // Démarrage : seulement dans un navigateur (les tests lisent les rendus sans page)
@@ -660,12 +660,12 @@ function demarrer() {
   window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(ev.message, (ev.filename || '').split('/').pop() + ':' + ev.lineno, ev.error && ev.error.stack); });
   window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'connexion' && !/Failed to fetch|Load failed|NetworkError/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
-  $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
+  $('#onglets').onclick = (e) => { if (e.target.closest('#parler-tel')) { ouvrirAjouter(outils, { parler: true }); return; } const b = e.target.closest('[data-vue]'); if (b) { fermerPages(); window.scrollTo(0, 0); charger(b.dataset.vue); } }; brancherRetour(); // C145
   $('#fond').onclick = fermerFeuille;
   $('#retour').onclick = () => charger('jour');
   // ECR20 point 5 (C80) : au téléphone, balayer depuis le bord gauche d'une page = la flèche retour, qui reste ; relecture C80 : rien si #feuille est ouverte (F5) ni pendant une saisie (M3) ; la page glisse par `left`, jamais par un transform qui ferait de #contenu le repère du + fixe (M1)
-  const fleche = () => $('#contenu .nav .retour4') || ($('#retour').hidden ? null : $('#retour'));
-  brancherBordPage({ doux, actif: () => { const b = fleche(); return !!b && !b.closest('[inert]') && !colonneDroite() && !$('#feuille:not([hidden])') && !enSaisie(); }, retour: () => fleche()?.click(), suivre: (dx) => { const c = $('#contenu'); c.style.position = dx ? 'relative' : ''; c.style.left = dx ? `${dx}px` : ''; } });
+  const fleche = () => { const p = dessus(); return p && p.matches('.fiche4') ? null : boutonRetour(); }; // C145 : aussi la fiche et la liste d'un compteur ; .fiche4 a déjà sa bande
+  brancherBordPage({ doux, actif: () => { const b = fleche(); return !!b && !b.closest('[inert]') && !colonneDroite() && !$('#feuille:not([hidden])') && !enSaisie(); }, retour: () => fleche()?.click(), suivre: (dx) => { const p = dessus(), c = p || $('#contenu'); if (!p) c.style.position = dx ? 'relative' : ''; c.style.left = dx ? `${dx}px` : ''; } });
   $('#ajouter').onclick = () => ouvrirAjouter(outils);
   appliquerReglages();
   // ECR20 : les gestes faits hors ligne partent au retour du réseau
@@ -682,15 +682,15 @@ function demarrer() {
   window.addEventListener('online', () => envoyerFile().then((n) => { if ((n || etat.cache) && !enSaisie()) charger(etat.vue, { garder: true }); }));
   // 28/11 : chaque ouverture lance aussi le tri des mails (le serveur ignore un appel trop rapproché), même sans robots
   const trier = () => (triPermis(location.hostname) ? fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {}) : null);
+  const puisTrier = (p) => Promise.race([p, new Promise((ok) => setTimeout(ok, 15000))]).finally(trier); // C152 : le tri (40 s de lectures) part après l'écran, 15 s au plus tard
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { partirEnAttente(); return; } // une échéance réglée pendant les 4 s ne se perd pas
-    partis.then(envoyerFile).finally(() => { if (!enSaisie()) charger(etat.vue, { garder: true }); trier(); });
+    partis.then(envoyerFile).finally(() => puisTrier(enSaisie() ? null : charger(etat.vue, { garder: true })));
   });
   addEventListener('pagehide', partirEnAttente);
   // M-3 : le squelette tout de suite, jamais un écran vide pendant l'envoi de la file
   brancherPlanche(outils, appareil(uaNavigateur())); brancherTel(outils); // DC09 (É9) : ordinateur et fenêtre d'au moins 1 000 px ; C123 : sinon l'iPhone (body.tel)
   document.body.classList.add('v-jour', 'v4'); if (!$('#contenu').children.length) $('#contenu').innerHTML = squeletteAccueil();
-  envoyerFile().finally(() => charger('jour')); // gestes hors ligne d'abord, puis une seule lecture : jamais une vue périmée qui écrase la bonne
-  trier();
+  envoyerFile().finally(() => puisTrier(charger('jour'))); // gestes hors ligne d'abord, puis une seule lecture : jamais une vue périmée qui écrase la bonne
 }
 if (typeof document !== 'undefined' && document.getElementById('contenu')) demarrer();

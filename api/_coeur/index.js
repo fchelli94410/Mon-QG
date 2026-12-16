@@ -4,11 +4,12 @@
 // Chaque changement est inscrit dans l'historique (qui, quand, avant, après) : tout s'explique et s'annule.
 
 import { baseSupabase } from './base.js';
-import { empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
+import { joindreDetail, empreinte, cleTexte, comparer, contactCle, hash, mots } from './texte.js';
+import { horsListe } from './technique.js';
 import { jourParis, ajouterJours, joursOuvres } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier, avisDonne } from './juge.js';
-import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
+import { lireReponse, titreRepondre, echecLecture, lectureRatee, CLE_DOUTE, cleDoute } from './lecteur.js';
 import { guichet, brancheCoach, choixReel } from './guichet.js'; import { PRENOM } from '../_config.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
@@ -55,7 +56,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const resultat = await executer(q.action, choix);
       await trace('qg_questions', q.id, 'repondue', null, { choix });
       // F : réponse notée tout de suite au journal et sur la fiche du sujet ; vaut aussi pour les questions rattachées
-      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? `${PRENOM} (via Claude)` : `${PRENOM}` }).catch((e) => console.warn('après réponse', e.message));
+      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? `${PRENOM} (via Claude)` : qui === 'garde' ? 'l’appli (papier lu, rangé seul, D211)' : `${PRENOM}` }).catch((e) => console.warn('après réponse', e.message));
       return { question: prise, resultat, avant: avantRes };
     } catch (e) {
       // l'action a échoué : la question est rendue, Franck pourra répondre à nouveau
@@ -200,7 +201,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     }
     // 3. Même chose formulée autrement, parmi les tâches ouvertes.
     if (!d.forcer) {
-      const ouvertes = await base.lire('qg_taches', { statut: 'ouverte' });
+      const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => d.source === 'garde' || !horsListe(t)); // C153 : jamais fondue dans une tâche que l'utilisateur ne voit pas
       const v = comparer(titre, ouvertes);
       if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
       if (v.verdict === 'doute') {
@@ -252,7 +253,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const t = await base.un('qg_taches', 'id', id);
     if (!t) throw new Error('tâche introuvable');
     const patch = {};
-    if (d.detail && !String(t.detail || '').includes(d.detail)) patch.detail = [t.detail, d.detail].filter(Boolean).join(' · ').slice(0, 600);
+    if (d.detail && !String(t.detail || '').includes(d.detail)) patch.detail = joindreDetail(t.detail, d.detail);
     // la date la plus proche l'emporte (on ne repousse jamais en silence une chose déjà prévue)
     if (d.date && (!t.date || d.date < t.date)) { patch.date = d.date; patch.un_jour_depuis = null; }
     if (d.mail_lien && !t.mail_lien) patch.mail_lien = d.mail_lien;
@@ -430,6 +431,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
         contexte: { mail_lien: mail.lien || null, qui: mail.de_nom || mail.de || null, objet: mail.objet || null, quand: mail.recu || mail.quand || null, echeance: r.prochaine || null }
       });
+      if (cleMail) await base.etatEcrire(CLE_DOUTE + cleDoute(r.id, cleMail), { le: aujourdhui() }); // C158
       return { fait: 'doute', question: nouvelle ? question.id : null };
     }
     await fermerRelance(r.id, 'reponse', mail.internet_id || null);
@@ -446,12 +448,13 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 
   // Un mail vient d'arriver : ferme les relances dont il est la réponse (preuve dans le fil),
   // et pose une question Oui/Non quand ce n'est que probable. Jamais de fermeture sur une simple ressemblance.
-  async function mailRecu(mail, { seulementSansNotion = false, lus = null } = {}) {
+  async function mailRecu(mail, { seulementSansNotion = false, lus = null, doutes = null } = {}) {
     if (lus && lus[String(mail.id || mail.internet_id || '')]) return { fermees: [], questions: [] }; // accusé de réception déjà lu
     const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente' && (!seulementSansNotion || !r.notion_id));
     const fermees = [];
     const questions = [];
     for (const r of ouvertes) {
+      if (doutes && doutes[cleDoute(r.id, mail.id || mail.internet_id)]) continue; // C158 : déjà lue sans certitude
       const v = reponseFerme(r, mail);
       if (v === 'certain') {
         const l = await reponseLue(r, mail);

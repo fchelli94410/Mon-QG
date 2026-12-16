@@ -141,14 +141,13 @@ assert.deepEqual(l25.controles.filter((x) => !x.ok), []);
 const l25b = liasseLMNP(calculerChiffres(in25(13292)), { immobilisations: IM25 });
 assert.deepEqual([l25b.b[350], l25b.b[352], l25b.b[360], l25b.d[870], l25b.d.ard.fin], [13292, 804, 804, 21133, 0].map(E));
 assert.deepEqual(l25b.controles.filter((x) => !x.ok), []);
-// 05/12 : 2033-A complète contre le bilan 2025 déposé (Fideliance 29/05/2026) : brut 715 194, amortissements 158 553,
-// net 556 640 ; capital individuel 70 188 ; résultat 14 096 ; emprunts 471 324 ; fournisseurs 1 032 ; dettes 472 356
+// D234 (15/12/2026, audit G2) : plus de capital individuel « solde » : sans écritures de l'an dernier (capital d'ouverture) ni
+// apports et prélèvements, le 2033-A reste « à compléter », jamais équilibré de force. Le bilan 2025 refait depuis les écritures du
+// cabinet = liasse déposée, case par case : tests/bilan-lmnp-sans-calage.test.js.
 const BN25 = [{ Poste: 'Emprunts', Montant: 471324 }, { Poste: 'Fournisseurs', Montant: 1032 }, { Poste: 'Disponibilités', Montant: 0 }];
-const a25 = liasseLMNP(c25, { immobilisations: IM25, bilanN: BN25 }).a.cases;
-assert.deepEqual(['028', '030', '084', '110', '112', '120', '136', '142', '156', '166', '176', '180', '182'].map((k) => a25[k]),
-  [715194, 158553, 0, 715194, 158553, 70189, 14096, 84285, 471324, 1032, 472356, 556641, 158915].map(E));
-// Écart de 1 € expliqué : Fideliance arrondit les amortissements de début à 128 628 (outil : 128 627, voir 2033-C ci-dessus),
-// d'où son net 556 640 et son capital 70 188 ; les autres cases sont identiques au centime
+const a25 = liasseLMNP(c25, { immobilisations: IM25, bilanN: BN25 }).a;
+assert.equal(a25.cases, null);
+assert.ok(a25.manque.some((m) => /capital de l'exploitant/.test(m)) && a25.manque.some((m) => /^apports de l'exploitant/.test(m)) && a25.manque.some((m) => /^prélèvements de l'exploitant/.test(m)));
 assert.equal(liasseLMNP(c25, { immobilisations: IM25 }).a.cases, null); // sans onglet « Bilan N » : à compléter, jamais 0
 // 2031 bis (cadres E et I) = 14 096 ; état 39 C 2025 avec 13 292 reportés : tout imputé (G = 13 292, H = 0, règle du Conseil d État)
 assert.equal(l25.d2031bis.E.quotePartNonPro, E(14096));

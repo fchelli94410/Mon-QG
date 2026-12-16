@@ -188,3 +188,14 @@ export function contactCle(c) {
   if (adr) return adr[0].toLowerCase();
   return mots(c).join(' ');
 }
+
+// C150 (15/12) : deux tâches réunies = le texte ajouté est toujours gardé ; trop long, c'est l'ancien texte qui est raccourci
+// (avant : coupe à 600 caractères, l'ajout disparaissait quand l'ancien texte était long).
+export const DETAIL_REUNI_MAX = 2000;
+/** @param {string | null | undefined} ancien @param {string} ajout */
+export function joindreDetail(ancien, ajout) {
+  const a = String(ancien || '').trim(), b = String(ajout || '').trim().slice(0, DETAIL_REUNI_MAX - 10);
+  if (!a) return b;
+  const place = DETAIL_REUNI_MAX - b.length - 3;
+  return (a.length <= place ? a : a.slice(0, Math.max(0, place - 1)).trimEnd() + '…') + ' · ' + b;
+}

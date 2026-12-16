@@ -13,7 +13,13 @@
 | `api/_fiche_passage.js` | Fiches de passage par site (V7, 07/12) : ce que le robot de séance va chercher sur chaque site ouvert (documents manquants, non vérifiés ou non lus, période, module, prochain passage, mode de connexion ; jamais de mot de passe ni code, valeur piégée masquée), tirées de LA liste des documents attendus (`listeAttendue` de api/_sites.js), la même que l'onglet « Ce qu'on va chercher » et le contrôle quotidien ; Impôts gardés mais jamais visités, connexion via Google, Apple, Facebook, Microsoft ou FranceConnect = « à faire par Franck » (sans adresse), banques en lecture seule stricte ; banque, crypto, courtage (quel que soit le mode) et site qui demande un code = « robot + validation de Franck » (accès `validation`, décision du 07/12 : jamais de connexion sans la validation de Franck sur son téléphone) ; site « non vérifié » jamais vert ; règle sûre du mode de connexion (`modeConnexion` : tiers reconnu sans majuscules, accents ni ponctuation ; mode non reconnu comme connexion propre, adresse non https = à faire par Franck, aussi à la saisie) ; années N-1 et N jusqu'à fin mai comme le contrôle ; résumé de la liste pour le contrôle quotidien (`resumeAttendus`, `attendusDuJour`) ; op `sites` vue `passage` (robot GitHub permis) |
 | `api/_cle_pc.js` | Authentification du robot du PC vers l'API (V8, 07/12) pour la seule action « passage » des sites : signature Ed25519 (clé privée créée sur le PC, dans le coffre de Windows ; Vercel ne connaît que la clé publique `QG_PC_CLE`), heure à 5 min près et plus récente que le dernier envoi accepté (anti-rejeu, qg_etat « sites:pc-dernier »), empreinte comparée en temps constant ; refus par défaut, aucune lecture |
 | `api/_reception.js` | Point 5 (07/12) : réception des factures électroniques (Tiime) par entité (FCI, Chelsy, LMNP), lue dans config/factures.json › reception : dossier de réception de chaque entité, ce qu'on attend de l'utilisateur (compte à ouvrir) |
+| `api/_a_toi.js` | D225 (15/12) : règles de « À toi de faire » (causes en liste fermée, 5 voies, jamais deux fois, alerte en direct ou groupée, relance unique, compteur du mois) |
+| `api/_a_toi_op.js` | D225 : op=a-toi (liste et compteur, demande d'un robot, réponse de l'utilisateur, alertes) |
+| `api/_papiers_a_toi.js` | D314 : ce qui reste sans preuve après le pointage = une demande « À toi de faire » par mois, bouton vers la revue unique ; D321 : aussi pour chaque société (FCI, Chelsy) après le contrôle de nuit |
+| `tests/pointage-d322.test.js` | Test D322 : le BIC du bénéficiaire (« CHEZ: … ») ne donne jamais une piste LMNP, données fictives. |
+| `tests/papiers-a-toi-societes.test.js` | Tests D321 : demande mensuelle par société, rien écrit si panne, fermée seule, données fictives. |
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
+| `public/a-toi.html` | D225 (15/12) : écran « À toi de faire » (/a-toi) : demandes ouvertes en 3 lignes, boutons « Y aller » et « C'est fait », compteur du mois |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
@@ -37,6 +43,8 @@
 | `api/_tva_declarations.js` | Déclarations de TVA de FCI comparées aux lignes du FEC (S7) : 4457x net et 4452, 4456x, liquidations 44551 (écart « à vérifier ») au centime ; inconnu sans déclaration ; tâche SIE pour Chelsy (06/12) |
 | `api/_societes_annuel.js` | Exercice d'une société pour l'écran « Déclaration » (S1, S5, S7) : FEC contrôlé (échec bloquant), comptes annuels, décision, TVA, tâches de Franck ; tâches fixes créées la nuit par le robot « papiers » (06/12) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
+| `api/_compta_tva_ventes.js` | G4/G5 (15/12) : règles pures : TVA séparée du HT d'après la facture lue au centime (sinon TTC « à prouver »), ventes 411/706/4457 d'après les factures émises, lettrage exact des encaissements |
+| `api/_compta_tva_pieces.js` | G4/G5 (15/12) : lecture OneDrive des factures d'achat (fiche + texte, HT + TVA = TTC = relevé) et des factures émises (réglages ventes › dossiers), en mémoire 15 min, échéance 25 s |
 | `api/_mails_envoyes.js` | Mails envoyés de l'année lus une fois (pages de 1 000, 15 s par page), gardés 10 min et partagés par les 4 sociétés pour savoir quel papier a déjà été demandé (06/12, lenteur de nuit) |
 | `api/_lectures_dossiers.js` | 07/12 : dossiers OneDrive suivis rangés l'un dans l'autre lus une seule fois par le parent (lecturesDossiers), résultat de chacun sur 5 niveaux comme une lecture à part (restreindreLecture) ; utilisé par etatGestion (participations : 14 lectures → 7) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
@@ -57,6 +65,7 @@
 | `api/_collecte_voyants.js` | Onglet « Collecte » de l'outil LMNP : voyant de chaque automatisme (passages GitHub) et bilan d'un site après un passage (sortis de `_lmnp.js` le 06/12) |
 | `api/_lmnp_recoupements.js` | Recoupements de la liasse LMNP (06/12) : plaquette du cabinet par année (L2), composants = prix d'achat hors terrain (L7), quote-part de chaque ligne mixte au centime (L8), grand livre ↔ FEC compte par compte (L14) ; jamais vert sans donnée |
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
+| `api/_lmnp_cloture.js` | Écritures de fin d'année de la location meublée (D260) : charges à payer 408, produits à recevoir 418, charges et produits constatés d'avance 486/487, intérêts courus 1688, extournes au 01/01 ; sans pièce = « à prouver », jamais dans un total ; aucune trésorerie |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
 | `api/_lmnp_nuits.js` | Compteur de nuits courte durée par bien et par mois (point 19, L17) : lit les exports Airbnb, le relevé de versements Booking et les rapports de la conciergerie (config/lmnp.json › nuits), arrivée incluse et départ exclu, annulation = 0, plus de 30 nuits hors compteur, mois non couvert = « incomplet », chevauchement ou mois trop plein = rouge ; rendu par /api/lmnp?vue=nuits |
@@ -65,6 +74,9 @@
 | `api/_boite_arrivee.js` | Boîte d’arrivée (COL4, 05/12) : la réponse de Franck sur un fichier « à classer » est retenue pour son fournisseur (`four|<bien>|<fournisseur>` dans les décisions) ; les suivants se rangent seuls si leur fiche donne la période ; âge de la boîte (> 7 jours, > 30 jours) |
 | `api/_doublons.js` | Doublon reconnu par sa fiche (COL19, 06/12) : même entité, fournisseur, montant au centime, jour d’une vraie date des deux noms à 1 jour près (sinon même mois), jamais deux périodes différentes ; on garde la pièce qui remplit une case ; retirée du calcul seulement si même contenu (même empreinte OneDrive), sinon « doublon possible » (même n° de facture, mail + dépôt à la main ou sans signe), compté deux fois ; signalée (`doublons` de etat_lmnp et etat_gestion), jamais supprimée ni déplacée |
 | `api/_nom_range.js` | Nom unique d’une pièce nouvelle (COL19, 06/12 ; robots des mails depuis le 07/12) : « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité » (`nomRange`, entité en dernier, montant omis s’il est inconnu) et sa lecture (`lireNomRange`, anciens noms compris) ; sans import, chargé aussi par le robot du PC |
+| `tests/secret-stable.test.js` | D292 (16/12) : masquage des secrets stable (remasqué jusqu'à ce que la relecture ne voie plus rien ; textes JSON masqués un par un) |
+| `tests/a-toi.test.js` | D225 : liste fermée des causes (bloquant), jamais deux fois, alertes, compteur, op=a-toi |
+| `tests/d281-collecte.test.js` | D281 : attestation du prêt BRED prise dans le mail (jamais un autre prêt), relevés FCI reconnus sous le nom du rangement, page du selfie bunq |
 | `tests/noms-uniques.test.js` | Preuves COL19 (07/12) : les 4 noms des robots des mails par le nom unique, un test par ancien nom lu par tous les lecteurs (lireNom, dateDuNom, montantsDuNom, jourDuNom des doublons, pointage), date exacte gardée dans la fiche (`date_piece`) et lue d’abord par les doublons, règles du robot du PC « nom » ou « type » |
 | `tests/compta-tresorerie-societe.test.js` | D110 (lot F1) : trésorerie FCI 2026 sur les vrais relevés de test (mois et total figés, contrôle au centime), familles = sorties, aucune estimation, année en paramètre, résultat 2025 lu = grand livre, 2026 provisoire, écrans Accueil et Résultats société, photo() |
 | `tests/compta-bilan-societe.test.js` | D114 (lot F3) : Bilan comptable d'une société à l'IS, 8 étapes : état valide, source non vide, phrase de 10 mots au plus ; année close (réglages réels) « fait » sauf greffe ; aucun « fait » sans pièce lue ; année en cours 1-5 en cours / à vérifier, 6-8 à faire ; Chelsy ; vue serveur (délai, résumé lu) ; écran |
@@ -91,6 +103,7 @@
 | `api/_banque_entrees.js` | La banque juge aussi les entrées d'argent de FCI et Chelsy (COL12, 06/12) : crédit reconnu (règle du relevé ou famille connue : coupons, dividendes, loyers, remboursements, intérêts) = classé ; inconnu = question obligatoire (decider_gestion) ; mois couvert sans entrée = sans objet |
 | `api/_case_generique.js` | Case générique FCI « Factures et justificatifs du mois » (COL20, 06/12) : jamais verte seule, jugée sur les débits du mois (à justifier = rouge, mois non couvert = à vérifier) ; débit qui revient 2 mois de suite sans case = question « nouveau papier à suivre ? » |
 | `api/_lmnp_decisions.js` | Écritures LMNP de Franck (V6, 06/12, sorties de api/_lmnp.js) : décision sur un débit du pointage, réponse sur un document ou un fichier, dépense ajoutée et report mis à jour au registre ; porte d'écriture, file d'attente par fichier, nouvelle version si l'année est validée ; relecture des cellules du registre pour la réconciliation de nuit |
+| `api/_lmnp_registre_lignes.js` | D226 (15/12) : recette ajoutée et ligne corrigée du registre LMNP (trace dans la remarque, porte d'écriture) |
 | `api/_lmnp_entrees.js` | La banque LMNP juge aussi les entrées d'argent (COL12, 06/12) : recette de l'onglet Recettes (même montant à ±3 jours) ou versement d'une plateforme rapproché = classée ; virement entre tes comptes classé ; inconnue = question « c'est quoi ? » (decider_lmnp, libellé gardé) |
 | `api/_historique_versements.js` | Historique annuel des versements d'une plateforme relu (COL12, 07/12) : texte du PDF, CSV ou tableur → versements (date, montant) et total ; montant strict seul (milliers par 3, virgule + 2 décimales ou € attaché), date ou montant à deviner, plusieurs montants sur une ligne, montant orphelin, total annoncé différent = « non lu » ; listes blanches des signes, des mots d'une ligne de versement et des statuts (4e relecture) ; fichier texte (PDF) lu seulement si la somme des versements égale au centime le total annoncé ou chaque total du mois, sinon « non lu, range le CSV » ; CSV dont une ligne n'a pas le nombre de cellules de l'en-tête = non lu (5e relecture) ; montant à milliers par espace toujours ambigu en PDF, date seule rattachée seulement si la mise en page le prouve, « Total <autre bien> » = non lu, CSV : échec / attente = ligne ignorée avec mention (6e relecture) ; Description CSV toujours lue en liste blanche, PDF ≥ 1 000 sans point des milliers = non lu (7e relecture) ; pairesSures : appariement sans départage, filtre facultatif pour un appariement unique sur tous les historiques |
 | `api/_facturx.js` | Factures électroniques reçues (COL10, 06/12) : lit le XML d'un PDF Factur-X, d'un UBL ou d'un CII (fournisseur, n°, date, HT, TVA, TTC, SIREN), sans plateforme ni abonnement ; le fichier d'origine n'est jamais modifié |
@@ -131,6 +144,16 @@
 | `api/_compta_fraicheur.js` | D100 : « À jour au … » : dernier pointage, dernier relevé lu par compte (« Pointage bancaire.json ») et dernier passage de chaque robot GitHub ; source en retard avec son action (seuils config/fraicheur.json) |
 | `api/_compta_reglages.js` | D135 : écran Réglages (lecture seule) : registre des comptes (config/comptes.json + biens, prêts, relevés lus dans les réglages existants) et lignes de la Collecte (sites, boîtes, dépôt, OneDrive, relevés, « qui fait ») |
 | `api/_compta_reglages_lus.js` | D136 : ce que l'écran Réglages lit à l'ouverture : IBAN et cartes (4 derniers chiffres) sur le dernier relevé de chaque compte (jamais écrits nulle part), dernier passage des sites du robot du PC |
+| `api/_compta_points.js` | D216 (15/12) : boutons des points à vérifier : op `point-regle` (note un point de trésorerie réglé dans « Points réglés.json », empreintes de trésorerie seules) et op `ouvrir-registre` (ouvre le registre LMNP de l'année dans OneDrive) |
+| `api/_compta_registre_op.js` | D241 (15/12) : op `registre-ligne` (POST, session connectée) : recette ajoutée ou ligne corrigée du registre LMNP, motif obligatoire (appelle `_lmnp_registre_lignes.js`) |
+| `api/_compta_chiffres.js` | D218 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
+| `api/_compta_paiements.js` | D222 (15/12) : relie chaque charge du registre à son paiement lu (retenue, débit au centime, somme de débits du fournisseur, bouton) ; sans paiement = hors trésorerie |
+| `api/_compta_releves.js` | D248 (15/12) : relevés de versement des plateformes et rapports de la conciergerie lus dans les dossiers du bien, mis sous une forme unique (lignes payeur/bien/mois, versements avec fenêtre) pour la preuve des loyers |
+| `api/_compta_releve_booking.js` | D248 : lecteur pur du relevé de versements par établissement (CSV) : versements, loyer = brut + taxe, retenues = commission + frais |
+| `api/_compta_releve_airbnb.js` | D248 : lecteur pur de l'export « Montant payé » par logement (CSV) : versements, loyer = revenus bruts, retenues = frais |
+| `api/_compta_releve_abritel.js` | D340 : lecteur pur du relevé de versements Abritel (CSV « ; », 2 formes) : un versement par réservation, loyer = brut, retenues = déductions ; annulée = à vérifier |
+| `api/_compta_releve_conciergerie.js` | D248 : lecteur pur du rapport mensuel de la conciergerie (PDF) : encaissé, retenues, montant dû |
+| `api/_compta_releve_gerance.js` | D248 : lecteurs purs des comptes-rendus de gérance et relevés d'immeuble (PDF) : loyers, retenues, versement (branchement au lot suivant) |
 | `api/_compta_cashflow.js` | D61 (09/12) : ce que la location meublée rapporte vraiment, pur et testé (centimes) : loyers − dépenses − mensualités de prêt lues sur les relevés (prêts reliés par config/lmnp.json › biens[].prets) − impôts, par mois, par appartement et pour l'année d'avant ; prêt non lu = incomplet |
 | `api/_compta_tresorerie_societe.js` | D110 (lot F1, 14/12) : société à l'IS, pur et testé (centimes) : trésorerie nette des relevés lus (par mois, par compte bancaire, sorties par famille ; virements internes et placements à part ; contrôle au centime contre la variation des soldes), résultat comptable (année close lu dans la décision signée et contrôlé au grand livre ; année en cours provisoire, à vérifier) |
 | `api/_pret_papier.js` | D78 (09/12) : papiers de prêt de la banque lus par l'appli (lettre de pause, tableau d'amortissement après report, tableau rectificatif) : échéances du mois, mois suspendus, rattachés au prêt par son numéro ; pur et testé (tests/pret-papier.test.js) ; lecture des PDF au passage du robot du pointage |
@@ -143,6 +166,7 @@
 | `api/_lmnp_pieces.js` | Pièces comptables de la location meublée produites par l'appli (D66) : écritures en partie double depuis le registre, FEC, grand livre, balance, liasse, 39 C, amortissements, 2042 C PRO, dossier PDF ; comparaison avec le FEC, la liasse corrigée et la déclaration du cabinet ; vue `piece` de l'op `compta-etat` ; lecture seule |
 | `api/_compta_pieces.js` | Écran « Pièces » (08/12, « go » de Franck après l'étude d'indexation) : chercher et compter les pièces déjà lues (qg_pieces) par marchand, bien, mois et type, pour LMNP, les sociétés et perso ; montants lus sur la pièce, « à vérifier » sous le seuil de confiance, sans fiche compté à part, papier de locataire jamais montré ; lien OneDrive d'une pièce suivie (op `pieces-ouvrir`) ; lecture seule |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
+| `api/_texte_envoi.js` | Ce que l'utilisateur a écrit lui-même dans un mail envoyé, et la preuve de sa demande (C157) |
 | `api/_mesures.js` | Mesures de « terminé » de l’organisation (MES2, MES3, 08/12) : 8 compteurs T1 à T8 chaque nuit (op `garde` quoi `mesures`, robot memoire.yml à 21 h UTC ; T6 déposé à part par l’op robot mesures-nuit, `noterT6`, C93), 30 jours dans `qg_etat` « mesures:jours » ; tirage du mois de 10 relances fermées, écrit au journal, résultat noté par Claude (noter_journal « tirage ») ; lus par mon_journal |
 | `api/_orga_robots.js` | Robots de l’organisation et sources (MES4, DON1, 08/12) : état du tri, de la mémoire, du rangement de nuit et de l’étape « copie » de la sauvegarde (API GitHub), lu à chaque passage du tri (`robots:etat`) ; `tri:dernier` / `tri:nuit` notés ; « mails non lus depuis … » et « état des robots inconnu » pour l’accueil |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
@@ -201,6 +225,7 @@
 | `api/_coeur/semaine.js` | Ligne « Cette semaine » de l'accueil (AGE4) : dates butoirs et rendez-vous des 7 jours (`semaineAVenir`), sortie de l'ancien brief retiré par RET1 (C81) |
 | `api/_coeur/documentsAttente.js` | REL10 : les documents attendus d'un dossier deviennent une attente (un élément par document), appelé par maj_dossier et l'entretien de nuit |
 | `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
+| `api/_coeur/carteClaire.js` | C153 : titre avec un verbe, « De quoi il s’agit » et « À faire » de chaque carte, à l’affichage (rien d’inventé, texte en base inchangé) |
 | `api/_coeur/dates.js` | Dates à l'heure de Paris, jours ouvrés avec jours fériés (`joursOuvres`, REL5), lecture rapide des phrases courtes dites à l'oral (sans IA) |
 | `api/_coeur/ecrire2.js` | Refonte agenda (lot 1a, spec technique § 2.1) : éléments des attentes gardés dans la base (`qg_relances.elements`) : remplis à la création, migration des Notes Notion (essai à blanc, paquets de 20, drapeau `migration-elements`, comparaison avant / après, retour arrière), garde et forme stockée pour la fermeture (`api/_fermeture.js`) ; op `garde` quoi=migration-elements ; REL3 : `cocherElement` (Oui à la question sur un élément) |
 | `api/_coeur/faitSeul.js` | Refonte agenda (lot 1a, REL2) : ligne « Fait seul » (`qg_historique`, action fait_seul) avec la preuve à chaque attente fermée seule, liste des lignes non annulées (et celles des 7 derniers jours pour le bloc « Fait seul » de l’accueil), « Annuler » (attente rouverte côté Notion par `changerRelance` retour et côté base, éléments et Notes d'avant remis) ; action d'écran `annuler_fait_seul` |
@@ -223,6 +248,7 @@
 | `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
 | `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |
 | `api/_coeur/siri.js` | Clé du raccourci Siri, tirée du mot de passe de l'appli |
+| `api/_coeur/series.js` | C148 : listes refaites chaque nuit par le robot garde (papiers à demander, points à trancher) = une seule tâche ouverte par liste et par année, à jour |
 | `api/_coeur/sites.js` | Réponses déposées sur un site (impots.gouv, Ameli…) : tâche « aller voir », jamais en double |
 | `api/_coeur/texte.js` | Reconnaître la même chose formulée autrement (empreinte de mots, similarité) |
 | `api/_coeur/technique.js` | Journal technique (TAC2) : tâches des robots pour eux-mêmes, hors liste (qg_etat journal-technique) |
@@ -247,6 +273,10 @@
 | `public/compta-ui.js` | Page /compta : briques d'affichage communes (lignes, titres, euros, dates, onglets, pastilles), texte toujours échappé |
 | `public/compta-accueil.js` | Onglet Accueil de /compta : état de la déclaration ou des comptes, « À faire » et « En chiffres », tout lu dans l'état de l'entité |
 | `public/compta-papiers.js` | Onglet Papiers de /compta (D62) : Chercher, Scanner, Déposer ; 3 chiffres cliquables (papiers manquants dont relevés, doublons à trancher, dépenses sans papier) qui ouvrent leur liste et leur action (décisions par /api/lmnp-decision et /api/gestion-decision, 2e clic « Confirmer ») ; « Plus de détails » replié (ex-onglet Comptes : contrôle des relevés, mois après mois, entrées d'argent, toutes les lignes, cases, à classer, lecture des papiers) |
+| `public/compta-revue.js` | Revue unique de l'onglet Papiers (D205, D39) : lignes sans papier groupées par payeur ou fournisseur, une réponse par groupe. |
+| `tests/compta-revue.test.js` | Tests de la revue unique (D205), données fictives. |
+| `public/compta-registre.js` | Carte « Registre de la location meublée » de l'onglet Papiers (D320, point 45) : recette oubliée, ligne corrigée, par op=registre-ligne. |
+| `tests/compta-registre.test.js` | Tests de la carte du registre (D320), données fictives. |
 | `public/compta-agenda.js` | Onglet Agenda de /compta : le plus urgent avec « Comment faire », la suite, échéances seulement si l'état en donne |
 | `public/compta-bilan.js` | Onglet Résultats de /compta (ancien Bilan, D55) : provisoire, mois après mois (3 visibles, le reste dépliable), toutes les lignes, entrées, détail des calculs (« incomplet » si absent), sortir toutes les pièces |
 | `public/compta-fiches.js` | D91 : fiche de chaque montant de la location meublée (dictionnaire FICHES : ce que c'est, formule, source ; lignes exactement comptées par api/_compta_cashflow.js, somme des lignes = chiffre) ; ouverte en un clic depuis /compta |
@@ -291,6 +321,9 @@
 | `public/jours-tel.js` | C123 (P1, P2, C1 ; ECR32, ECR33) : l’accueil de l’iPhone (body.tel) = la page des jours : 8 pages glissées au doigt, points, « N fait sur M », « Encore N à faire », rond = Fait, carte = fiche, appui long = ordre, tenu au bord = autre jour ; pose body.tel au démarrage (`brancherTel`) et nomme le retour « ‹ Nom » des pages ouvertes par-dessus |
 | `public/fiche-tel.js` | C123 (F2) : fiche d’une tâche en pleine page sur l’iPhone (vue fiche8 : Fait en tête, puce de retard, Demain, Déplacer à…, Ce que Claude a compris, Ton mot, Archiver cette action) |
 | `public/plus-tel.js` | C123 (B3) : onglet « Plus » de l’iPhone (listes avec leur nombre, « Rien en attente : … », Tout voir, Parler avec Siri, Réglages) |
+| `public/retour.js` | C145 : revenir en arrière, une seule règle : la page ouverte au premier plan et son bouton retour (glissement du bord, « précédent » du navigateur, onglets) ; la barre du bas du téléphone reste touchable |
+| `public/compteur.js` | C144 : la liste ouverte par un compteur de « Ma journée » (Rdv, Tâches, Mails à traiter, Relances), iPhone et ordinateur : Fait ou Reçu, Demain, Archiver, Ouvrir le mail, Annuler ; cartesDuCompteur = le calcul unique du nombre et de la liste |
+| `public/jours-gardes.js` | C152 : la dernière lecture des 8 jours gardée sur l’appareil (iPhone et ordinateur) : affichée tout de suite à l’ouverture, remise au jour si elle est d’hier, gestes faits depuis appliqués ; 3 jours au plus |
 | `public/tel.css` | C123 : styles de l’iPhone, tous sous body.tel (onglets, page des jours, fiche pleine page, J’attends, Dossiers, Idées, Ajouter) ; l’ordinateur ne change pas |
 | `public/v4.css` | Styles de l'accueil v4 (contraste, sombre, texte agrandi, mouvement réduit) |
 | `public/lmnp.css` | Styles de l'écran LMNP |
@@ -304,6 +337,7 @@
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
 | `public/copie-ecran.js` | Pages /lmnp, /perso, /gestion (09/12, D43, SUI6) : dernière lecture datée montrée tout de suite, bandeau « Lecture du … affichée, relecture en cours », échec écrit |
+| `public/question-claude.js` | Pages compta (/compta, /lmnp, /gestion, /perso, /pieces, sociétés) (15/12, D214, SUI23) : bouton « Poser une question » qui ouvre Claude (claude.ai/new?q=) pré-rempli avec le contexte de la page et l'outil Mon QG, 0 € |
 | `public/marchands.js` | Page LMNP, point 3 (07/12) : lignes du relevé mal lues, règles « sans facture » à valider, dépenses sans papier par marchand (case « perso », rien coché d'avance) |
 
 ## robots/ — GitHub Actions
@@ -349,6 +383,7 @@
 | `pc/totp.mjs` | Code d'appli d'authentification (TOTP, RFC 6238) calculé par le robot à la place d'un SMS |
 | `pc/code-mail.mjs` | Code de connexion envoyé par mail (Abritel) lu par le robot du PC dans Outlook du PC, jamais écrit nulle part (15/12/2026, D200) |
 | `pc/profil-session.mjs` | Profil Chrome du robot réglé sur « Continuer là où je me suis arrêté » avant chaque lancement : cookies de session gardés (15/12/2026, D196) |
+| `pc/telecharger.mjs` | D206 : prise des PDF d'une page de documents par le robot du PC (téléchargement, visionneuse, facture derrière un lien), sans doublon, domaine du site seulement |
 | `pc/tour-nuit.mjs` | Tour de téléchargement des factures seul, la nuit, un tous les 7 jours (`factures.mjs --si-du=7`, 15/12/2026, D196) |
 | `pc/sms-pc.mjs` | Code reçu par SMS lu sur le PC dans les notifications de Lien avec Windows (wpndatabase.db), tapé par le robot sans Franck (14/12/2026) |
 | `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site et par jour, saisie seulement depuis le coffre, bilan « restée ouverte », « reconnexion », « connecté seul », « code à donner par Franck », « mot de passe absent du coffre », « page à régler » |
@@ -363,6 +398,24 @@
 | `pc/ranger-maintenant.bat` | Double-clic : range tout de suite, sans rien afficher, les mots de passe du tableau de Franck dans le coffre de Windows (même travail que le robot de nuit `--importer-auto`, une seule fois) |
 | `pc/tester-sites.bat` | Double-clic : range les mots de passe de la v7 puis lance le passage sur tous les sites (`factures.mjs --passage`) ; relevé dans OneDrive « 00 - Claude/Passages sites » |
 | `pc/apprendre-sites.bat` | Double-clic : Chrome visible site par site, le robot se connecte et cherche seul, dans les liens du site et de « mon compte », les pages factures, paiement et profil ; sans jamais attendre Franck (site non ouvert seul = passé) ; seule l'adresse est notée (`~/IndexDocs/pages-apprises.json`, copie dans OneDrive « 00 - Claude/Passages sites »), puis passage sur tous les sites |
+| `pc/banque-cragr.mjs` | D209 : documents du Crédit Agricole (3 espaces) pris par le robot du PC d'après la liste fixe « listeBanque », lecture seule, titulaire prouvé sur chaque document |
+| `pc/titres-cragr.mjs` | D282 : historique des opérations du compte-titres lu dans l'espace bourse du Crédit Agricole, un CSV par année, lecture seule |
+| `tests/titres-cragr.test.js` | D282 : lignes recopiées telles quelles, année pas finie jamais comptée, ligne changée par la banque rangée à côté ; D283 : site pas prêt jamais ouvert |
+| `pc/banque-n26.mjs` | D209 : relevés mensuels N26 pris par le robot du PC après la validation de Franck sur son téléphone, lecture seule |
+| `pc/banque-bred.mjs` | D215 : documents du coffre-fort BRED pris par le robot du PC d'après la liste fixe, lecture seule |
+| `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
+| `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
+| `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |
+| `pc/connexion-tr.mjs` | D284 : connexion à Trade Republic par numéro et code du coffre, validation de Franck sur son téléphone, arrêt si la page du code n'est pas reconnue |
+| `tests/connexion-tr.test.js` | D284 : numéro français seulement, code jamais tapé sur une page inconnue, jamais au journal |
+| `pc/banque-lcl.mjs` | D220 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
+| `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
+| `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
+| `pc/a-toi-qg.mjs` | D228 : demande du robot du PC vers « À toi de faire », signée avec la clé du PC, appelée par pc/factures.mjs |
+| `tests/a-toi-pc.test.js` | D228 : causes permises, jamais deux fois, tout champ signé, panne sans effet sur le robot |
+| `pc/site-impots.mjs` | D227 : impots.gouv particulier en lecture seule : connexion directe avec le coffre, verrou réseau, récapitulatif des paiements |
+| `tests/site-impots.test.js` | D227 : FranceConnect, paiement, modification et envoi coupés ; code demandé = arrêt ; numéro fiscal jamais écrit |
+| `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
 | `pc/cle-pc.mjs` | Crée une fois la clé du PC (V8, 07/12) : clé privée Ed25519 dans le coffre de Windows « MonQG:clepc », jamais affichée ; clé publique affichée et copiée pour la variable Vercel `QG_PC_CLE` |
@@ -376,6 +429,7 @@
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
 | `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |
+| `pc/ranger-banques.mjs` | D209 : dossier et nom des PDF de banque pris par le robot du PC, d'après le site d'où ils viennent |
 | `pc/scans-vers-qg.py` | Dépose le texte des scans du portable dans OneDrive pour la mémoire de Mon QG |
 | `outils/lien-outlook-pc.bat` | Branche les liens de mail sur Outlook classique du PC |
 
@@ -446,6 +500,9 @@
 | `tests/ind2-autre-personne.test.js` | IND2 (09/12, C88) : l’organisation copiée à part tourne pour une autre personne (profil inventé), réglages de l’organisation vides, année du jour + 5, fuseau America/New_York : identité, années des écrans, fériés sur deux années, brouillon sans police, réponse reçue, fermeture d’une attente, cœur, semaine ; rien de Franck ni de l’année réelle dans les résultats ; node_modules relié par une jonction sous Windows |
 | `tests/ind1-non-regression.test.js` | IND1 (09/12, C88, relecture) : avec les réglages réels, nature d’une pièce, destination « location » et sites des organismes identiques à l’ancien code (45 cas relevés sur le commit 67d0d3ff) ; ordre des organismes du réglage ; motif illisible écarté avec un avertissement sans sa valeur |
 | `tests/donnees/ind2-autre-personne.json` | Jeu de test INVENTÉ d’IND2 (C88) : profil, mails, attentes, tâches, rendez-vous et échéances d’une autre personne ; « AAAA » = année du test |
+| `tests/donnees/releves-chelsy-2025/` | Parties opérations des relevés Chelsy 01-06/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D194) |
+| `tests/donnees/releves-fci-2025/` | Parties opérations des relevés FCI 06 et 07/2025 (texte du PDF) pour tests/releves-sens-virement.test.js (D199) |
+| `tests/donnees/releves-ocr-fci-2025/` | Textes OCR (bruit gardé) de 4 relevés FCI 2025 scannés pour tests/releves-ocr.test.js (D197) |
 | `tests/donnees/releves-perso-2026/` | Extraits ANONYMISÉS de relevés BRED, N26, LCL, Trade Republic 2026 (faux numéro de compte, IBAN à zéro, « M. TITULAIRE ») pour tests/releves-lecture-d66.test.js (D66) |
 | `tests/donnees/lmnp-registre-2025.json.enc` | D120 : CHIFFRÉ (AES-256-GCM, clé = secret GitHub QG_CLE_DONNEES_TEST) ; D92 : copie telle quelle du registre LMNP 2025 de Franck (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1 ; année close), lue par tests/d72-2025-bloquant.test.js |
 | `tests/donnees/lmnp-2025-fige.json.enc` | D120 : chiffres figés du test bloquant 2025 (centimes, écarts connus avec le cabinet), CHIFFRÉ comme le registre |
@@ -504,6 +561,8 @@
 | `tests/lmnp-pieces.test.js` | Pièces LMNP produites par l'appli (D66) : équilibre, relecture du FEC, totaux = moteur, comparaison compte par compte, liasse corrigée de référence |
 | `tests/compta-messages.test.js` | /compta (D66, C2) : mois regroupés (« février à novembre »), puces de 10 mots avec détail replié |
 | `tests/compta-messages-resultats.test.js` | /compta Résultats (D66, C1) : une ligne courte par mois, raison « incomplet » dite une fois, loyers pas encore saisis |
+| `tests/releves-ocr.test.js` | Relevé Crédit Agricole scanné lu par OCR (D197) : 4 relevés FCI 2025 justes au centime, un chiffre faux refusé |
+| `tests/releves-sens-virement.test.js` | Sens des « Virement … » fixé par les deux totaux du relevé (D194), dont les 6 relevés Chelsy 01-06/2025 |
 | `tests/releves-lecture-d66.test.js` | Lecture des relevés (D66, C4) : BRED et N26 sans dates prises pour des montants, période LCL, en-tête Trade Republic, sur extraits anonymisés |
 | `tests/releve-sg-detail-carte.test.js` | D93 : relevés Société Générale, ligne de détail d'un paiement carte en devise jamais lue comme un débit |
 | `tests/releve-bred-mois-suivant.test.js` | D94 : relevé BRED d'un mois attendu le mois d'après (décembre « à venir » en décembre) |
@@ -517,6 +576,21 @@
 | `tests/fraicheur-d100.test.js` | D100 : fraîcheur par source (relevés, pointage, robots), source jamais vue en retard, workflows de la config existants, pastille et panneau en heure de Paris. |
 | `tests/reglages-r1.test.js` | D135 : registre des comptes (données lues, rien inventé), Collecte (qui fait, dernier passage lu), écran Réglages (10 rubriques, filtre, fiche), lien depuis /compta |
 | `tests/reglages-r2.test.js` | D136 : IBAN lu après « IBAN » (clé juste, seul), cartes masquées, choix du relevé, sous-comptes, fusion avec le registre, dernier passage d'un site, écran (IBAN masqué dans la liste) ; données fictives |
+| `tests/series-garde.test.js` | C148 : une seule tâche par liste du robot garde, anciens doublons retirés, liste vide = faite |
 | `tests/clavier-virtuel.test.js` | D94 : pavé de chiffres du Crédit Agricole tapé par le robot depuis le coffre ; noms de boutons contrôlés ; code jamais gardé ni écrit |
 | `tests/compta-bilan-comptable.test.js` | Onglet Bilan comptable (D64) : 6 étapes jamais faussement « fait », amortissements par appartement lus, écart des loyers au centime, année close = rectification, écran |
+| `tests/points-autonomes.test.js` | D216 : test bloquant : chaque point de la trésorerie a un bouton ou une règle automatique ; bouton « réglé » par mois ; route limitée aux points de trésorerie ; doublon sûr réglé seul ; « pas un doublon » par paire |
+| `tests/chiffres-compta.test.js` | D218 : lignes du résultat = résultat du registre au centime (bloquant) ; extourne hors trésorerie mais montrée ; outil lit la copie gardée d'abord ; société ; écran |
+| `tests/tresorerie-releves.test.js` | D222 : bloquant trésorerie = relevés : factures sans débit dehors, retenue comptée, un débit par ligne, avoir, somme, boutons, extourne jamais |
+| `tests/registre-lignes.test.js` | D226 : validations de la recette ajoutée et de la ligne corrigée, ligne trouvée une seule fois |
+| `tests/soldes-releves.test.js` | D229 : bloquant soldes des relevés au centime, appartement « non arrêté » si écart |
+| `tests/totaux-bloc.test.js` | D242 : bloquant total saisi en bloc (2 mois ou plus) hors trésorerie, dit « à découper » |
+| `tests/disponibilites-lmnp.test.js` | D244 : bloquant disponibilités au 31/12 = soldes de clôture lus des relevés de décembre |
+| `tests/pieces-tresorerie.test.js` | D245 : bloquant dépense payée sans pièce hors trésorerie |
+| `tests/loyers-versements.test.js` | D247 : loyer relié au crédit lu (montant, net de commission, versement du gérant) |
+| `tests/loyers-releves.test.js` | D248 : loyer prouvé par relevé de versement + crédit au centime (bloquant) |
+| `tests/releve-booking.test.js` | D248 : lecteur du relevé de versements par établissement |
+| `tests/releve-airbnb.test.js` | D248 : lecteur de l'export « Montant payé » |
+| `tests/releve-conciergerie.test.js` | D248 : lecteur du rapport mensuel de la conciergerie |
+| `tests/releve-gerance.test.js` | D248 : lecteurs des comptes-rendus de gérance |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |

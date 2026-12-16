@@ -40,7 +40,7 @@
   ],
   [
    {
-    "re": "tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais(?! professionnels)|bunq bv.{0,3}invoice|^prlv floa|^floa"
+    "re": "tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|^(prlv )?frais\\b(?! (de )?(gestion|m[ée]nage|acte|agence|notaire|dossier|professionnels))|commission d.intervention|\\bagios\\b|bunq bv.{0,3}invoice"
    },
    "frais bancaires (le relevé suffit)"
   ],
@@ -63,6 +63,16 @@
  ],
  "noteFournisseurs": "Règle fournisseur : [libellé du relevé, nom du papier, jours au plus entre papier et débit, true = papier d'un autre montant accepté (mensualité), true = papier qui couvre plusieurs prélèvements]. 5e élément (V5, exception écrite le 06/12/2026) : contrat d'assurance, échéancier ou facture de mensualisation (EDF, Ohm, eau ACCM, AXA, Pacifica/LCL), reconnu par son nom (contrat, échéancier, mensualisation : api/_rapprochement.js › papierCouvrant ; une simple facture ne couvre qu'un prélèvement) ; V5 fin (07/12/2026) : ce papier ne justifie un prélèvement que s'il a été LU (texte : échéances ou mensualité, api/_rapprochement.js › lireEcheancier, lu par api/_echeanciers.js) et que le débit vaut SON échéance au centime, dans la fenêtre « prélèvement » de sa date (une échéance = un débit) ; non lu, ou 4e élément (facture d'un autre montant), ou papier sans montant : question avec le papier en candidat, jamais « justifié » ni « approx ». Partout ailleurs une pièce ne justifie qu'une ligne.",
  "fournisseurs": [
+  [
+   {
+    "re": "direction generale des|finances publiques|\\bdgfip\\b",
+    "f": ""
+   },
+   {
+    "re": "taxe fonci"
+   },
+   120
+  ],
   [
    {
     "re": "sdc 26 blvd|l.?adb",
@@ -334,8 +344,10 @@
  "rechercheMails": {"amzn": "amazon", "amz": "amazon"},
  "noteRechercheMailsSans": "08/12 (Franck, « go » 19 h 38) : débits jamais cherchés dans les mails : ils se justifient par un contrat, un échéancier ou un avis (impôts, taxes, cotisations, prêts, assurances). Chèques et retraits d'espèces aussi (le relevé ne dit pas à qui). Les fournisseurs à contrat (5e élément true de fournisseurs) sont aussi écartés. Ils restent « à justifier » tant que le pointage ne lit pas leur échéancier.",
  "rechercheMailsSans": {"re": "\\b(?:ch[eè]que|chq|cheq)(?=[\\s.:#n°]*\\d)|^\\s*(?:ch[eè]que|chq|cheq)\\b|\\bremise (?:de )?(?:ch[eè]ques?|chq)\\b|\\bretraits?\\b|\\bdab\\b|\\b(?:retrait|versement)s? (?:d.)?esp[eè]ces\\b|imp[oô]ts?|dgfip|tr[ée]sor public|finances publiques|urssaf|\\btaxes?\\b|cotisations? (?:sociales|urssaf|retraite|madelin)|[ée]ch[ée]ance pr[eê]t|pr[eê]t immo|remboursement pr[eê]t|assurance|mutuelle|pr[ée]voyance", "f": "i"},
+ "noteDossierCommun": "D318 (15/12/2026) : dossier des charges communes de l'activité LMNP (honoraires du comptable, frais communs à tous les biens) : une facture qui y est rangée vaut pour tout compte qui paie des biens.",
+ "dossierCommun": {"re": "/LMNP\\d\\d/Commun/"},
  "comptesMixtes": {
-  "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)",
+  "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI|bunq principal$)",
   "f": ""
  },
  "pisteLmnp": {
@@ -373,7 +385,16 @@
    }
   ]
  ],
+ "noteReglesSourcees": "D310 (15/12/2026, MAR3) : une règle « sans facture » qui a ici sa source écrite (règle d'expert-comptable) vaut « pièce non requise » sans validation à l'écran ; sans source, elle reste à valider une fois. Clé = raison exacte de la règle (sansFacture ou sansFactureMixte).",
+ "reglesSourcees": {"virement entre tes comptes": "virement entre deux comptes du même titulaire : simple mouvement de trésorerie, ni charge ni produit ; les deux relevés sont la pièce (PCG, compte 58 « virements internes »)", "échéance de prêt (tableau d'amortissement)": "échéance d'emprunt : le tableau d'amortissement du prêt est la pièce (capital remboursé non déductible ; intérêts déductibles, CGI art. 39-1-1°, BOI-BIC-CHG-50-20)", "assurance emprunteur (relevé + tableau)": "assurance emprunteur prélevée avec le prêt : l'offre de prêt (ou le certificat d'assurance) et le relevé sont la pièce (frais d'emprunt, CGI art. 39-1-1°)", "frais bancaires (le relevé suffit)": "frais et intérêts prélevés par la banque elle-même : la banque n'émet pas de facture, son relevé est la pièce (charge justifiée, BOI-BIC-CHG-10-20-20) ; seuls les libellés écrits par la banque (tenue de compte, cotisation carte, commission d'intervention, agios, frais en tête de libellé)", "apport au gestionnaire (dans le relevé de gérance)": "fonds versés au gestionnaire du bien : le relevé de gérance qui les reprend est la pièce", "personnel": "dépense personnelle jamais déduite : seule une charge déduite doit être justifiée (CGI art. 39-1 et 54) ; une pièce rangée plus tard la reclasse seule", "achat annulé (remboursé au centime par le marchand)": "achat rendu par le marchand : même marchand, même compte, même montant au centime, crédit dans les 60 jours ; l'avoir annule la charge (PCG : un avoir reçu vient en déduction de l’achat) : ni charge ni recette, aucune pièce exigée (D317)", "perso par défaut (compte mixte, aucune facture rangée)": "dépense d'un compte personnel sans facture professionnelle rangée : jamais déduite, donc aucune pièce exigée (CGI art. 39-1 et 54 ; décision de Franck du 08/12/2026, D28) ; une facture rangée plus tard la reclasse seule"},
+ "noteDocumentsNonReleves": "D312 (15/12/2026) : document de banque rangé avec les relevés mais d'un type qui n'est jamais un relevé de compte (tableau d'amortissement, IFU, lettre d'assurance, relevé de situation d'assurance-vie…), reconnu à son nom (jamais un nom qui dit « relevé de compte » ou « extrait de compte ») ET sans aucune opération lue : dit à part (« pas un relevé de compte ») avec la banque, il ne rend plus le contrôle impossible. Un fichier dont des opérations sont lues reste toujours jugé comme un relevé.",
+ "documentsNonReleves": {"re": "tableau.{0,3}amortissement|lettre d.information|imprim[ée] fiscal unique|\\bifu\\b|interets payes|releve annuel d.interets|avis de renouvellement|capitaux restant dus|courrier information annuelle|avis de virements? non execute|avis (d.)?echeance|releve (annuel|trimestriel) de situation|avis de rachat|rapport de situation|releve de frais"},
  "entrees": {
+  "noteHorsLmnp": "D315 (15/12/2026) : payeur dont la nature est écrite par la personne (décision datée) ou par une pièce rangée (avis, contrat), source citée : l'entrée n'est pas une recette LMNP, classée avec cette source. numeroCommande (D316) : n° de commande d'un marchand en ligne ; une entrée qui porte le n° d'UN seul débit du même compte, de même montant au centime, est le remboursement de cette commande (classée si ce débit est perso).",
+  "horsLmnp": [[{"re": "de: sogecap / motif: 00569522440700252515300985sogec"}, "rachat partiel de l'assurance-vie Sogevie Erable Essentiel (adhésion 00569/5224407 6) : 25 000 € moins prélèvements = 24 982,98 €, réglé le 07/07/2026 selon l'avis d'opération rangé (03 - Finances personnelles/Banques/Société Générale/2026/2026-07-09 - SG - Avis de rachat - Erable Essentiel 4076 - Perso.pdf) : épargne personnelle"], [{"re": "vir inst de mme b conceicao"}, "loyer de la place de parking de Montévrain (lot 161, n° 44, 70 €/mois, louée depuis le 01/10/2025, mails du 22-24/09/2025), location nue hors LMNP, à déclarer en revenu foncier : décision de Franck du 16/11/2026 (journal : « le parking est ignoré »)"]],
+  "numeroCommande": {"re": "(?<!\\d)\\d{3}-\\d{7}-\\d{7}(?!\\d)"},
+  "noteRemboursements": "D311 (15/12/2026) : format de remboursement propre à la banque en tête du libellé (remboursement carte « CARTE Xnnnn REMBT », remboursement ou retour de prélèvement, « Refund: » de bunq ; jamais le motif d'un virement, écrit par celui qui paie) : l'entrée est le remboursement d'un achat, pas une recette (PCG : avoir = réduction de la charge). Classée seule seulement si au moins un débit de ce marchand est lu sur le même compte dans les 120 jours avant ET que tous sont perso (raison « personnel », perso par défaut ou décidé perso) ; sinon question.",
+  "remboursements": {"re": "^carte x\\d{4} rembt\\b|^remboursement (prlv|prelevement)\\b|\\brefund:|^retour prlv\\b"},
   "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). emetteursGeneriques (point 6, 07/12) : mots d'intermédiaire ou génériques : un émetteur qui en contient un (ou d'un seul mot) n'a pas de décision groupée, question à l'unité. plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
   "plateformes": [["Airbnb", { "re": "airbnb" }], ["Booking", { "re": "booking" }], ["Abritel", { "re": "abritel|homeaway|vrbo" }], ["Cleerz", { "re": "cleerz" }]],
   "seuilMixte": 300,

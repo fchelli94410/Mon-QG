@@ -112,7 +112,7 @@ export function contexteAttente(r, qui = '') {
   // sigles en capitales du contact (« Mme Martin (LCL) ») : liens courts mais sûrs (2e relecture du 07/12) ; formes de société écartées
   const sigles = [...new Set((String(r.contact || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ' ').match(/\b[A-Z]{2,3}\b/g) || []).filter((w) => !C.formesSociete.includes(w)))];
   const domainesContact = [...new Set((String(r.contact || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((x) => domaine(x.toLowerCase())).filter((x) => domaines.includes(x)))];
-  return { adresses, domaines, domainesContact, motsContact, motsSociete, sigles, conv: r.conversation_id || null };
+  return { adresses, domaines, domainesContact, motsContact, motsSociete, sigles, qui, conv: r.conversation_id || null };
 }
 
 // Le texte propre d'un mail : sans la partie citée (« De : … », « Le … a écrit »), où sont souvent les mots de la question de Franck.
@@ -131,6 +131,13 @@ export function nomsPropres(el) {
   return [...new Set(mots.filter((w, i) => /^[A-Z]{2,}$/.test(w) || (i > 0 && /^[A-ZÀ-Ý][a-zà-ÿ]+/.test(w))).map(sansAcc))].filter((w) => el.mots.includes(w));
 }
 const nomsPropresPresents = (el, texte) => { const vus = new Set([...jetons(texte)].map(cle)); return nomsPropres(el).every((w) => vus.has(cle(w))); };
+// C163 (16/12, fermeture à tort : « résiliation du contrat » réglée par le contrat lui-même, 3 mots sur 4) : un acte nommé par
+// l'élément (config › actes) doit être nommé par la preuve, sinon jamais de coche.
+const ACTES = (C.actes || []).map((g) => g.map(sansAcc));
+const acteDit = (el, texte, ctx) => {
+  const attendu = jetons(`${el.libelle || ''} ${(ctx && ctx.qui) || ''}`), vus = jetons(texte);
+  return ACTES.filter((g) => g.some((w) => attendu.has(w))).every((g) => g.some((w) => vus.has(w)));
+};
 const assez = (cv, el) => (el.type === 'document'
   ? cv.trouves === cv.total || (cv.trouves >= C.seuils.motsDocumentMin && cv.part >= C.seuils.partDocument)
   : cv.trouves === cv.total);
@@ -185,7 +192,7 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
     const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, total: -1, part: 0 }; // total -1 : sans pièce jointe, jamais « assez »
     const cvTx = couverture(el.mots, texteMail(m));
     const ok = el.type === 'document' ? assez(cvPj, el) || (pj.length > 0 && assez(cvTx, el) && !estAccuse(m)) : assez(cvTx, el) && !estAccuse(m);
-    if (ok && bonneAnnee && (fil(m) || memeSociete(m.de, ctx))) return { etat: 'coche', preuve: preuveMail(m), etape: fil(m) ? 1 : 2 };
+    if (ok && bonneAnnee && acteDit(el, `${pj.join(' ')} ${texteMail(m)}`, ctx) && (fil(m) || memeSociete(m.de, ctx))) return { etat: 'coche', preuve: preuveMail(m), etape: fil(m) ? 1 : 2 };
     garder(cvPj.part > cvTx.part ? cvPj : cvTx, preuveMail(m));
   }
   // 3. fichier rangé (documents seulement), daté d'après l'envoi
@@ -201,6 +208,7 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
       // 04/12 (audit LMNP-H8) : un fichier ne ferme seul que s'il porte les noms propres de l'élément (société, bien, organisme :
       // FCI, BRED, Urssaf…), dans son nom ou son dossier ; sinon c'est une question (« Attestation Urssaf 2025 - Chelsy Invest »
       // ne règle pas celle de FCI). Le seuil de mots reste celui du cas réel du 04/12 (accusé « ar lmnp … rectif »).
+      if (!acteDit(el, `${f.nom} ${f.dossier || ''}`, ctx)) continue; // C163 : ni coche ni question
       const cv = couverture(el.mots, `${f.nom} ${f.dossier || ''}`);
       if (memesAnnees(el, f.nom) && nomsPropresPresents(el, `${f.nom} ${f.dossier || ''}`) && assez(cv, el) && lie(f)) return { etat: 'coche', preuve: preuveFichier(f), etape: 3 };
       if (lie(f) || !lien.length) garder(cv, preuveFichier(f)); // fichier d’une autre société : ni coche ni question (contact inconnu : doute)
@@ -212,7 +220,7 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
     const lienContact = [...[...(ctx.motsContact || []), ...(ctx.motsSociete || [])].filter((w) => w.length >= 4), ...(ctx.sigles || []).map(sansAcc)].map(cle);
     for (const f of fichiers.filter((x) => apresFichier(x.quand) && C.courrier.test(`${x.nom} ${x.dossier || ''}`))) {
       const vus = new Set([...jetons(`${f.nom} ${f.dossier || ''}`)].map(cle));
-      if (lienContact.some((w) => vus.has(w))) return { etat: 'coche', preuve: preuveFichier(f), etape: 4 };
+      if (lienContact.some((w) => vus.has(w)) && acteDit(el, `${f.nom} ${f.dossier || ''}`, ctx)) return { etat: 'coche', preuve: preuveFichier(f), etape: 4 };
       garder({ trouves: 1, total: 1, part: 0.99 }, preuveFichier(f)); // avis sans nom du contact : LE document à montrer
     }
   }
@@ -340,7 +348,7 @@ export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, m
     if (v.fermer) {
       await agir.fermer(r, v.elements.map((e) => `${e.libelle} : ${e.etat === 'coche' ? (e.preuve ? e.preuve.texte : 'déjà noté') : 'tâche'}`).join(' ; '), v.elements);
       bilan.fermees.push(r.dossier);
-    } else for (const q of v.questions) { await agir.question(r, documents.perime ? { ...q, documents: documents.texte } : q); bilan.questions.push(q.texte); }
+    } else for (const q of v.questions) if (await agir.question(r, documents.perime ? { ...q, documents: documents.texte } : q) !== false) bilan.questions.push(q.texte); // C163 : false = pas posée (déjà répondue), pas comptée
   }
   return bilan;
 }
@@ -424,13 +432,14 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
       }
     },
     question: async (r, q) => {
-      if (!k) return;
+      if (!k) return false;
       const rc = r.rc_id ? await k.base.un('qg_relances', 'id', r.rc_id) : (await k.base.lire('qg_relances', { notion_id: r.id }))[0]; // RET3 : attente sans copie Notion aussi
-      if (!rc || rc.statut !== 'ouverte') return;
-      await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 120)}`, texte: q.texte, source: revue ? 'mise-en-ligne' : 'fermeture', action: { type: 'fermer_relance', relance: rc.id, ...(q.plusieurs ? { element: q.element } : {}) },
+      if (!rc || rc.statut !== 'ouverte' || (await import('./_coeur/technique.js')).attenteDeClaude(rc)) return false; // C157
+      const { nouvelle } = await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 120)}`, texte: q.texte, source: revue ? 'mise-en-ligne' : 'fermeture', action: { type: 'fermer_relance', relance: rc.id, ...(q.plusieurs ? { element: q.element } : {}) },
         contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
           qui: q.preuve && q.preuve.genre === 'mail' ? q.preuve.de : null, objet: q.preuve && q.preuve.genre === 'mail' ? q.preuve.objet : null,
           mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null, ...(q.documents ? { documents: q.documents } : {}) } });
+      return nouvelle;
     }
   };
   if (revue) { // REL4 : un paquet de la revue de mise en ligne (robot « Migration des éléments », mode revue)

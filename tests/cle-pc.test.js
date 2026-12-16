@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { ajouterSite, statutSite, traiterSites, siteParAdresse, CLE_LISTE, CLE_RELEVES } from '../api/_sites.js';
 import { signerPc, verifierPc, messagePc, CLE_DERNIER_PC, FENETRE_MS } from '../api/_cle_pc.js';
-import { vuDuPassage, envoyerPassage, lireClePc, doitEnvoyer, MODE_MDP_SEUL } from '../pc/passage-qg.mjs';
+import { vuDuPassage, envoyerPassage, lireClePc, doitEnvoyer, pasEssaye, MODE_MDP_SEUL } from '../pc/passage-qg.mjs';
 import { comparerChamp, MODES_EQUIVALENTS } from '../api/_formats.js';
 import { noterPassage } from '../api/_sites.js';
 import { secondMoyen } from '../api/_controle_controle.js';
@@ -271,5 +271,20 @@ test('D202 : site du robot déjà connecté (session gardée) = rien envoyé, la
   assert.equal(doitEnvoyer({ sessionGardee: true, vu: { identifiant: 'x@y.fr', mode: '' } }), false, 'identifiant seul ne prouve pas le mode');
   assert.equal(doitEnvoyer({ sessionGardee: false, vu: vuGarde }), true, 'pas connecté : envoi vide (contrôle impossible)');
   const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
-  assert.match(src, /const gardee = r\.resultat === 'deja' && s\.connexionSeule !== false, e = doitEnvoyer\(\{ aFaireParFranck: s\.connexionSeule === false, sessionGardee: gardee, vu \}\)/);
+  assert.match(src, /const gardee = r\.resultat === 'deja' && s\.connexionSeule !== false, nonEssaye = pasEssaye\(r\), e = doitEnvoyer\(\{ aFaireParFranck: s\.connexionSeule === false, sessionGardee: gardee, nonEssaye, vu \}\)/);
+});
+
+// D293 (16/12/2026) : le passage de nuit envoyait « pas connecté » pour des sites pas essayés (essai du jour déjà fait : Free, ETC ;
+// page des documents inconnue : Cleerz) et effaçait leur vérification --frais de 0 h 53
+test('D293 : site pas essayé = rien envoyé ; page à régler après réponse du site, code, captcha, refus = passage vide', () => {
+  const pasTentes = [{ resultat: 'franck', mode: 'essai du jour déjà fait', pasEssaye: true }, { resultat: 'page', mode: 'page des documents inconnue', pasEssaye: true }, { resultat: 'absent', mode: 'mot de passe pas encore rangé', pasEssaye: true }];
+  for (const r of pasTentes) assert.equal(doitEnvoyer({ nonEssaye: pasEssaye(r), vu: vuDuPassage(r) }), false, r.mode);
+  const tentes = [{ resultat: 'page', mode: 'champ mot de passe introuvable' }, { resultat: 'page', mode: 'page de connexion hors du domaine du site : rien saisi' }, { resultat: 'page', mode: 'temps maximum du site dépassé' },
+    { resultat: 'page', mode: 'mot de passe ; page des documents pas atteinte' }, { resultat: 'code', mode: 'code' }, { resultat: 'captcha', mode: '' }, { resultat: 'refuse', mode: '' }];
+  for (const r of tentes) assert.equal(doitEnvoyer({ nonEssaye: pasEssaye(r), vu: vuDuPassage(r) }), true, r.mode);
+  assert.equal(pasEssaye(null), false);
+  const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  assert.equal((src.match(/pasEssaye: true/g) || []).length, 4, 'marque posée aux 4 seuls non-essais (défaut, 2 coffres vides, essai du jour)');
+  assert.match(src, /let r = \{ resultat: 'page', mode: 'page des documents inconnue', pasEssaye: true \}/);
+  assert.match(src, /return \{ resultat: 'franck', mode: 'essai du jour déjà fait', pasEssaye: true \}/);
 });

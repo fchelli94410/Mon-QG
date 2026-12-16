@@ -72,6 +72,8 @@ function indication(v) {
 const ACTIONS = 'rappeler|rappelle|appeler|appelle|voir|envoyer|envoie|payer|paye|rdv|rendez[\\s-]*vous|relancer|relance|verifier|demander|demande|contacter|ecrire|prevoir|penser|signer|deposer|transmettre|attendre|noter|faire|passer|regler|valider|rappel';
 const DATES_SUITE = '\\d{1,2}\\/\\d{1,2}|\\d{1,2}(?:er)?\\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd|ce\\s+soir|la\\s+semaine|le\\s+\\d{1,2}';
 const RE_SUITE = new RegExp(`([.;,!?]+)\\s+(?=(?:${ACTIONS}|${DATES_SUITE})(?![a-z]))`);
+// C161 : valeur déjà cachée puis suite gardée exprès au 1er passage (RE_SUITE) : déjà jugée, pas un nouveau secret
+const RE_DEJA = new RegExp(`^["'«“(\\s]*${MASQUE}["'»”)]*[.;,!?]*\\s+(?=(?:${ACTIONS}|${DATES_SUITE})(?![a-z]))`);
 
 /** Clé de Luhn d'une suite de chiffres. @param {string} d */
 function luhn(d) {
@@ -138,6 +140,7 @@ export function passagesSecrets(t) {
       if (n[fin] !== '\n') continue;
       debutV = fin + 1; fin = finLigne(debutV);
     }
+    if (RE_DEJA.test(n.slice(debutV, fin))) continue; // un autre mot-clé plus loin sur la ligne est jugé à part
     // phrases de tête qui ne sont qu'une indication : gardées ; tout le reste de la ligne est masqué, sauf une suite qui commence
     // (après « . », « ; », « , », « ! » ou « ? » et une espace) par un verbe d'action courant ou une date (7e relecture) ;
     // un « . » ne coupe que suivi d'une espace (« free.fr », « impots.gouv.fr » restent d'un seul morceau)
@@ -302,8 +305,18 @@ export function passagesTout(t) {
   }
   return out;
 }
-/** Comme masquerSecrets (V3), formes de jetons comprises → { texte, n }. @param {any} t */
+const TOURS = 12;
+/** Comme masquerSecrets (V3), formes de jetons comprises → { texte, n }. C161 : une fois une valeur cachée, la suite de la ligne peut
+ *  ressortir comme un secret (export de nuit refusé le 16/12) : on recommence tant qu'il en reste ; après 12 tours, chaque ligne
+ *  où il en reste est cachée, puis tout le texte (dernier recours). La relecture (secretsRestants) ne trouve donc plus rien. n : passages du 1er tour. @param {any} t */
 export function masquerTexte(t) {
+  const un = unTour(t);
+  let texte = un.texte;
+  if (un.n) for (let i = 0; secretsRestants(texte).bloquants.length; i++) texte = i < TOURS ? unTour(texte).texte : i > TOURS ? MASQUE : texte.split('\n').map((l) => (secretsRestants(l).bloquants.length ? MASQUE : l)).join('\n');
+  return { texte, n: un.n };
+}
+/** @param {any} t */
+function unTour(t) {
   const s = String(t ?? '');
   let out = '', i = 0, n = 0;
   for (const x of passagesTout(s)) { if (x.debut < i) { i = Math.max(i, x.fin); continue; } out += s.slice(i, x.debut) + MASQUE; i = x.fin; n++; }
@@ -328,9 +341,25 @@ export function sansSecrets(v, profondeur = 0) {
   for (const [k, x] of Object.entries(v)) o[k] = nomSecret(k) ? RETIRE : sansSecrets(x, profondeur + 1);
   return o;
 }
+// 16/12 (même sauvegarde refusée) : un texte qui est un JSON (liste d'échanges, fiche) est relu texte par texte (api/_export_tables.js
+// relireTout) : « code\n1234 » écrit en JSON (« \\n ») n'était pas vu au masquage mais l'était à la relecture. Chaque texte du JSON
+// est donc masqué à part, puis le JSON réécrit ; sans rien à masquer, le texte reste tel quel.
+const estJson = (/** @type {string} */ t) => { try { const x = JSON.parse(t); return !!x && typeof x === 'object'; } catch { return false; } };
+function jsonMasque(/** @type {string} */ s, /** @type {number} */ profondeur) {
+  if (!/^\s*[[{]/.test(s) || profondeur > 12) return s;
+  let j;
+  try { j = JSON.parse(s); } catch { return s; }
+  if (!j || typeof j !== 'object') return s;
+  const m = masquerObjet(j, profondeur + 1);
+  return JSON.stringify(m) === JSON.stringify(j) ? s : JSON.stringify(m);
+}
 /** sansSecrets + masquerTexte sur chaque texte (noms de champs compris). @param {any} v @param {number} [profondeur] @returns {any} */
 export function masquerObjet(v, profondeur = 0) {
-  if (typeof v === 'string') return masquerTexte(v).texte;
+  if (typeof v === 'string') {
+    const j = jsonMasque(v, profondeur), m = masquerTexte(j).texte;
+    // relecture 16/12 : remasqué en entier, un JSON pouvait perdre sa fin (« "} » mangé) ; on garde alors le JSON masqué texte par texte
+    return j !== v || /^\s*[[{]/.test(j) ? (estJson(m) || !estJson(j) ? m : j) : m;
+  }
   if (profondeur > 12 || v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map((x) => masquerObjet(x, profondeur + 1));
   /** @type {Record<string, any>} */

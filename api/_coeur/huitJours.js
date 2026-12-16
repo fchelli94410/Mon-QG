@@ -13,7 +13,8 @@
 // Tests : tests/huit-jours.test.js, tests/resume.test.js, tests/ecrans-8jours.mjs.
 import { maJournee, trierListe, placeMain, codeOrdre, sorteTache, lienMail, heureDe } from './regles.js';
 import { ajouterJours, ecartJours, jourParis } from './dates.js';
-import { tacheDeRobot } from './technique.js';
+import { horsListe, attentesVisibles } from './technique.js';
+import { eclaircir } from './carteClaire.js'; // C153
 import { rdvTouche } from './rdvJour.js';
 import { formeRdv } from './agendaVue.js';
 import { attentesOuvertes, reponsesPretes } from './accueilVue.js';
@@ -53,7 +54,7 @@ function carteDe(l, j, auj, { faite = false, reponse = false } = {}) {
 }
 // Une tâche ou relance (ouverte ou faite) mise au format des lignes de maJournee pour le jour j (même règle de tri).
 function ligneTache(t, j) {
-  return { genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', date: t.date || null, retard: t.date ? Math.max(0, ecartJours(t.date, j)) : 0,
+  return { genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: eclaircir(t).titre, detail: t.detail || '', date: t.date || null, retard: t.date ? Math.max(0, ecartJours(t.date, j)) : 0,
     mail: lienMail(t), cree_le: t.cree_le || null, heure: heureDe(t.detail), priorite: t.priorite || null, duree_min: t.duree_min ?? null };
 }
 function ligneRelance(r, j) {
@@ -92,7 +93,7 @@ export function colonnes(d, { faites = [], fermees = [], evenements = [], liens 
   // une carte cochée aujourd'hui reste dans la colonne où elle était (ECR24) : son jour, ou aujourd'hui (retard, échéance de la veille)
   const colT = (t) => (!t.date || t.date <= auj || t.date > fin ? auj : t.date);
   const colR = (r) => (!r.prochaine || r.prochaine <= (r.genre === 'echeance' ? demain : auj) || r.prochaine > fin ? auj : r.prochaine);
-  const faitesAuj = (faites || []).filter((t) => t && !tacheDeRobot(t) && jourDe(t.fait_le) === auj);
+  const faitesAuj = (faites || []).filter((t) => t && !horsListe(t) && jourDe(t.fait_le) === auj);
   const fermeesAuj = (fermees || []).filter((r) => r && r.ferme_raison === 'reponse' && r.ferme_le === auj);
   const res = [];
   for (let i = 0; i < NB_JOURS; i++) {
@@ -138,7 +139,7 @@ export function nombres({ taches, relances, evenements, liens, mailsLus = true, 
   const ajoute = (g, j) => { if (!j || !JOUR_OK.test(j)) return; dans(j).forEach((b, i) => { if (b) n[g][i]++; }); };
   const rep = tachesAvecReponse(liens);
   for (const t of taches || []) {
-    if (!t || t.statut === 'supprimee' || tacheDeRobot(t)) continue;
+    if (!t || t.statut === 'supprimee' || horsListe(t)) continue;
     let j = t.date || (t.statut === 'faite' ? jourDe(t.fait_le) : null);
     if (j && j < auj && (t.statut === 'ouverte' || jourDe(t.fait_le) === auj)) j = auj; // C122 (R1) : en retard = à faire aujourd'hui (comme la colonne)
     ajoute(rep && rep.has(t.id) ? 'mail' : 'tache', j);
@@ -158,20 +159,38 @@ export function nombres({ taches, relances, evenements, liens, mailsLus = true, 
 const avant = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), ms))]);
 
 /**
- * La vue « huit » : Résumé et 8 jours. deps : rdv (lecture d'Outlook), sources (D1, D6), q (question du jour), idees.
- * @param {any} c @param {{ taches: any[], relances: any[] }} d @param {string} auj
- * @param {{ rdv: (a: string, b: string) => Promise<any>, sources: () => Promise<any>, q: any, idees?: (() => Promise<any[]>) | null }} deps
+ * C152 : l'agenda de l'année en 3 lectures simultanées (Outlook le rend par pages de 100, l'une après l'autre) ; un rendez-vous à
+ * cheval sur deux morceaux n'est gardé qu'une fois. Un morceau illisible = agenda illisible (jamais une année incomplète).
+ * @param {(a: string, b: string) => Promise<any>} rdv @param {string} debut @param {string} fin
  */
-export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
+export async function rdvAnnee(rdv, debut, fin) {
+  const an = debut.slice(0, 4);
+  const r = await Promise.all([[debut, `${an}-04-30`], [`${an}-05-01`, `${an}-08-31`], [`${an}-09-01`, fin]].map(([a, b]) => rdv(a, b)));
+  const ko = r.find((x) => !x || x.agenda !== 'ok');
+  if (ko !== undefined) return ko || { evenements: [], agenda: 'erreur' };
+  const vus = new Set();
+  return { agenda: 'ok', evenements: r.flatMap((x) => x.evenements || []).filter((e) => { const k = e.id || `${e.debut}|${e.titre}`; return vus.has(k) ? false : !!vus.add(k); }) };
+}
+
+/**
+ * La vue « huit » : Résumé et 8 jours. deps : rdv (lecture d'Outlook), sources (D1, D6), q (question du jour), idees.
+ * C152 : d peut être une promesse (les autres lectures partent sans l'attendre) ; ch = chrono du journal Vercel (vueJour.js).
+ * @param {any} c @param {{ taches: any[], relances: any[] } | Promise<{ taches: any[], relances: any[] }>} dP @param {string} auj
+ * @param {{ rdv: (a: string, b: string) => Promise<any>, sources: () => Promise<any>, q: any, idees?: (() => Promise<any[]>) | null, ch?: any }} deps
+ */
+export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = null }) {
   const debutAn = `${auj.slice(0, 4)}-01-01`, finAn = `${auj.slice(0, 4)}-12-31`, fin8 = ajouterJours(auj, NB_JOURS - 1);
   /** @type {(p: () => any) => Promise<any>} */
   const lire = (p) => Promise.resolve().then(p).catch(() => null);
-  const [rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps] = await Promise.all([
-    rdv(debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' })),
-    lire(() => c.base.lire('qg_taches')), lire(() => c.base.lire('qg_relances')), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
-    sources(), lire(async () => (await import('./dossiersCoeur.js')).nombreEnCours(c.base, d.taches)),
-    lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj)), idees ? avant(lire(idees), 2500) : null,
-    avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500) // AGE14 (C95), en même temps que le reste
+  /** @type {(nom: string, p: Promise<any>) => Promise<any>} */
+  const et = (nom, p) => (ch ? ch.etape(nom, p) : p);
+  const pD = et('donnees', Promise.resolve(dP));
+  const [d, rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps] = await Promise.all([
+    pD, et('agenda', rdvAnnee(rdv, debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' }))),
+    et('taches', lire(() => c.base.lire('qg_taches'))), et('relances', lire(() => c.base.lire('qg_relances').then(attentesVisibles))), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
+    et('sources', sources()), et('dossiers', lire(async () => (await import('./dossiersCoeur.js')).nombreEnCours(c.base, (await pD).taches))),
+    et('fait_seul', lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj))), et('idees', idees ? avant(lire(idees), 2500) : Promise.resolve(null)),
+    et('preparations', avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500)) // AGE14 (C95), en même temps que le reste
   ]);
   const agendaOk = rv.agenda === 'ok';
   const faites = toutesT ? toutesT.filter((t) => t.statut === 'faite') : null;
@@ -182,6 +201,7 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
   if (preps) for (const j of jours) for (const k of j.cartes) if (k.genre === 'rdv' && preps[k.id]) k.prepare = true;
   const manque = [...(agendaOk ? [] : [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }]), ...s.manque,
     ...(toutesT ? [] : [{ source: 'D3', texte: 'Tâches faites : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).' }])];
+  if (ch) ch.fin();
   const mailsLus = !s.manque.some((m) => m && m.source === 'D1');
   const auJour = jours[0];
   const nbRdv8 = agendaOk ? jours.reduce((n, j) => n + j.cartes.filter((x) => x.genre === 'rdv').length, 0) : null;
@@ -190,7 +210,7 @@ export async function vueHuit(c, d, auj, { rdv, sources, q, idees = null }) {
     resume: { genres: nombres({ taches: toutesT, relances: toutesR, evenements: agendaOk ? rv.evenements : null, liens, mailsLus, jour0: auJour.cartes }, auj), faites_jour: auJour.faites, prevues_jour: auJour.cochables,
       retard_jour: auJour.cartes.filter((k) => k.retard > 0 && !k.faite).length }, // C122 (R2) : « dont N en retard »
     tuiles: { attends: attentesOuvertes(d.relances), reponses: reponsesPretes(liens, d.taches), agenda: nbRdv8, dossiers: dossiersN, idees: Array.isArray(lesIdees) ? lesIdees.length : null,
-      unjour: d.taches.filter((t) => !t.date && !tacheDeRobot(t)).length, asavoir: manque.length + s.alertes.length, faitseul: Array.isArray(faitSeul) ? faitSeul.length : null },
+      unjour: d.taches.filter((t) => !t.date && !horsListe(t)).length, asavoir: manque.length + s.alertes.length, faitseul: Array.isArray(faitSeul) ? faitSeul.length : null },
     manque, alertes_robots: s.alertes, ...q
   };
 }

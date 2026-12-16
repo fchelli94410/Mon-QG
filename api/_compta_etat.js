@@ -151,7 +151,15 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
     const an = Number(ch.an);
     const p = await lu(an);
     // Lot D66 (A3) : année close = registre fourni en entier ; un doute d'une autre année ne la rend jamais incomplète (B3)
-    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an] });
+    // D216 : points réglés à l'écran (registre « Points réglés.json » de l'année) ; lecture en panne = aucun point réglé (rien caché)
+    const lireRegles = deps.regles || (sansReseau ? async () => [] : (/** @type {number} */ a) => L.contenuJson(at, L.reglesChemin(a)));
+    const regles = await Promise.resolve().then(() => lireRegles(an)).then((v) => (Array.isArray(v) ? v : []), () => []);
+    // D248 : relevés de versement des plateformes et de la conciergerie (pièces des loyers) ; année close ou lecture en panne = rien
+    const lireReleves = deps.releves || (sansReseau ? async () => null : async (/** @type {number} */ a) => (await import('./_compta_releves.js')).relevesVersements(at, { an: a }));
+    const rel = closes[an] ? null : await Promise.resolve().then(() => lireReleves(an)).catch((e) => ({ panne: /** @type {Error} */ (e).message || String(e) }));
+    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles, releves: rel && !rel.panne ? rel : null });
+    if (rel && rel.panne) cf.doutes.push({ texte: 'Relevés de versement illisibles', detail: rel.panne, auto: 'relus à la prochaine ouverture ; loyers non prouvés restent hors trésorerie' });
+
     const illisible = (/** @type {any} */ c, /** @type {number} */ a, /** @type {string} */ e) => { const x = { texte: `Relevés pointés ${a} illisibles : relancer la lecture`, detail: `« Pointage bancaire.json » ${a} : ${e}` }; c.alertes = [x, ...(c.alertes || []).filter((y) => !/^Relevés \d{4} à pointer/.test(y.texte))]; c.manques = c.alertes.map((y) => y.texte); };
     if (p.e) illisible(cf, an, p.e);
     out.cashflow = cf;
@@ -173,7 +181,7 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
         const p1 = await lu(an - 1);
         out.n1 = CF.cashflowLMNP({ an: an - 1, aujourdhui: auj, biens: c1.biens, acquisitions: c1.acquisitions || [], pointage: p1.v, config: cfg, moisMax: cf.dernierMoisClos, close: !!closes[an - 1] });
         if (p1.e) illisible(out.n1, an - 1, p1.e);
-        for (const x of out.n1.biens || []) delete /** @type {any} */ (x).detail; // D91 : lignes de l'année d'avant inutiles à l'écran (copie plus légère)
+        for (const x of out.n1.biens || []) { delete /** @type {any} */ (x).detail; delete /** @type {any} */ (x).horsTresorerie; } // D91 : lignes de l'année d'avant inutiles à l'écran (copie plus légère)
         n1Sur = !p1.e && p1.v != null && !!out.n1.total.complet;
       } else { out.n1Erreur = `comparaison avec ${an - 1} : registre ${an - 1} non lu`; n1Sur = false; }
     }
@@ -216,7 +224,7 @@ export async function fiscalDefinitif(an, deps = {}, registre = null) {
 }
 
 /** D91 : la copie porte-t-elle les lignes de chaque montant (cashflow.biens[].detail) ? */
-const avecLignes = (/** @type {any} */ g) => Array.isArray(g.cashflow && g.cashflow.biens) && g.cashflow.biens.every((/** @type {any} */ x) => Array.isArray(x.detail));
+const avecLignes = (/** @type {any} */ g) => Array.isArray(g.cashflow && g.cashflow.biens) && g.cashflow.biens.every((/** @type {any} */ x) => Array.isArray(x.detail) && Array.isArray(x.horsTresorerie)) && Array.isArray(g.biens) && g.biens.every((/** @type {any} */ x) => Array.isArray(x.lignes)); // D218 : + lignes du résultat et écritures sans argent
 /** D91 : mêmes chiffres au centime (total et chaque appartement : 4 composantes, reste, résultat comptable). */
 export function memesChiffres(/** @type {any} */ a, /** @type {any} */ b) {
   const K = ['loyers', 'depenses', 'pret', 'impots', 'reste'];
@@ -345,7 +353,9 @@ export async function photo(s, q, _send, deps = {}) {
           // Relecture (M2) : par appartement, apresAmort de api/_lmnp.js (seule source) ; total = avantAmort − amort du même moteur.
           const rc = (/** @type {any} */ x) => ([x.recettes, x.charges, x.amort].every((v) => typeof v === 'number' && isFinite(v)) ? x.recettes - x.charges - x.amort : null);
           const ok = (/** @type {any} */ v) => (typeof v === 'number' && isFinite(v) ? v : null);
-          out.biens = (Array.isArray(ch.biens) ? ch.biens : []).map((b) => ({ nom: b.nom, recettes: b.recettes, charges: b.charges, amort: b.amort, resultatComptable: 'apresAmort' in b ? ok(b.apresAmort) : rc(b) }));
+          // D218 : lignes du résultat comptable (registre, mêmes règles que les totaux ; écritures sans argent marquées) : clic à l'écran et chiffres_compta
+          const { lignesResultatBien } = await import('./_compta_chiffres.js'), { SANS_ARGENT } = await import('./_compta_cashflow.js');
+          out.biens = (Array.isArray(ch.biens) ? ch.biens : []).map((b) => ({ nom: b.nom, recettes: b.recettes, charges: b.charges, amort: b.amort, resultatComptable: 'apresAmort' in b ? ok(b.apresAmort) : rc(b), lignes: lignesResultatBien(b, ch.acquisitions || [], ch.an, SANS_ARGENT) }));
           out.total = ch.total ? { recettes: ch.total.recettes, charges: ch.total.charges, avantAmort: ch.total.avantAmort, amort: ch.total.amort, resultatComptable: rc({ recettes: ch.total.recettes, charges: ch.total.charges, amort: ch.total.amort }) } : null;
           // Résultat de la location meublée tel que calculé par le moteur (fiscalite, règle de l'article 39 C : l'amortissement
           // ne crée jamais de déficit, le surplus est reporté). Lu tel quel, jamais recalculé à l'écran (D55).

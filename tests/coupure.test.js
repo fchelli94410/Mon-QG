@@ -25,3 +25,16 @@ test('contrôle : une étape trop lente est coupée à temps et comptée comme r
   await assert.rejects(borne(new Promise((ok) => setTimeout(ok, 100)), 20), /trop lent/);
   assert.equal(await borne(Promise.resolve(3), 50), 3);
 });
+
+test('C149 : un outil du connecteur trop long rend une réponse lisible ; un outil rapide ou en erreur ne change pas', async () => {
+  const { appeler, TROP_LONG } = await import('../api/mcp.js');
+  const outil = (run) => ({ name: 'essai', run });
+  const lent = await appeler(1, outil(() => new Promise((ok) => setTimeout(() => ok({ a: 1 }), 80))), {}, 20);
+  assert.equal(lent.result.isError, true);
+  assert.equal(lent.result.content[0].text, TROP_LONG);
+  assert.match(TROP_LONG, /vérifie d’abord si c’est fait/);
+  const vite = await appeler(2, outil(async () => ({ a: 1 })), {}, 1000);
+  assert.equal(vite.result.structuredContent.a, 1);
+  const casse = await appeler(3, outil(async () => { throw new Error('non'); }), {}, 1000);
+  assert.match(casse.result.content[0].text, /Erreur : non/);
+});

@@ -183,3 +183,29 @@ test('D172 : un mail de la boîte de réception ne coche rien, le même mail ran
   assert.notEqual(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, dossier: 'Boîte de réception' }], ctx }).etat, 'coche');
   assert.equal(evaluerElement(el, { depuis: '2026-11-25', mails: [{ ...pj, dossier: 'À ranger' }], ctx }).etat, 'coche');
 });
+
+test('C163 : le contrat ne prouve pas sa résiliation (ni coche ni question) ; la lettre de résiliation, si', () => {
+  const r = { id: 'x', dossier: 'Confirmation de la résiliation du contrat Alpha Énergie', contact: 'Alpha Énergie', notes: '', envoye_le: '2026-12-05' };
+  const avec = (nom) => evaluerAttente(r, { fichiers: [{ nom, quand: '2026-12-10' }], mails: [], aujourdhui: '2026-12-16' });
+  const vieux = avec('2026-02-17 - Alpha Energie - Contrat electricite CT-1, 1er prelevement.pdf');
+  assert.equal(vieux.fermer, false);
+  assert.equal(vieux.question, null);
+  assert.equal(avec('2026-12-10 - Alpha Energie - Contrat résilié.pdf').fermer, true);
+  const mail = (texte) => evaluerAttente({ ...r, conversation_id: 'c1' }, { fichiers: [], aujourdhui: '2026-12-16',
+    mails: [{ objet: 'Votre contrat Alpha Energie', texte, de: 'contact@alpha-energie.fr', quand: '2026-12-10', pieces: ['contrat.pdf'], conv: 'c1' }] });
+  assert.equal(mail('Voici votre contrat.').fermer, false);
+  assert.equal(mail('Votre contrat est résilié.').fermer, true);
+  // l'acte écrit avant les deux-points compte aussi ; un infinitif ne prouve rien
+  assert.equal(evaluerAttente({ ...r, dossier: 'Résiliation : contrat Alpha Energie' }, { fichiers: [{ nom: 'Contrat Alpha Energie.pdf', quand: '2026-12-10' }], mails: [], aujourdhui: '2026-12-16' }).fermer, false);
+  assert.equal(mail('Voici votre contrat. Vous pouvez résilier à tout moment.').fermer, false);
+  const remb = evaluerAttente({ ...r, dossier: 'Remboursement Alpha Energie', conversation_id: 'c1' }, { fichiers: [], aujourdhui: '2026-12-16', mails: [{ objet: 'Alpha Energie', texte: 'Nous ne pouvons pas vous rembourser.', de: 'contact@alpha-energie.fr', quand: '2026-12-10', conv: 'c1' }] });
+  assert.equal(remb.fermer, false);
+});
+
+test('C163 : une question pas posée (déjà répondue « Non ») n’est pas comptée dans le bilan', async () => {
+  const att = { id: 'q1', dossier: 'Attestation Urssaf FCI', contact: 'Alpha', notes: '', envoye_le: '2026-12-01' };
+  const chercher = async (q, { sources }) => (sources[0] === 'document' ? [{ source: 'document', titre: '2026-12-10 - Attestation Alpha.pdf', quand: '2026-12-10' }] : []);
+  const passe = (rep) => verifierAttentes({ ouvertes: [att], chercher, aujourdhui: '2026-12-16', agir: { noter: async () => {}, fermer: async () => {}, tache: async () => {}, question: async () => rep } });
+  assert.equal((await passe(true)).questions.length, 1);
+  assert.equal((await passe(false)).questions.length, 0);
+});

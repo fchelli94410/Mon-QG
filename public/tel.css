@@ -17,13 +17,23 @@ body.tel .onglets button[aria-current="true"] { color: var(--accent, #2463CF); f
 body.tel .onglets svg { width: 24px; height: 24px; stroke-width: 1.6; }
 :root.grand body.tel .onglets button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } /* 150-200 % : icônes seules, aria-label gardé (HIG Large Content Viewer) */
 :root.grand body.tel .onglets svg { width: 28px; height: 28px; }
-body.tel.fiche-tel .onglets, body.tel.dossier-page .onglets, body.tel.fiche-page .onglets { display: none !important; }
+/* C145 (utilisateur, 15/12 : « on est souvent bloqué dans une page ») : la barre du bas reste sur toutes les pages, et « ‹ » reste en haut de l'écran même après avoir défilé */
+body.tel .onglets { z-index: 10; min-height: var(--barre); box-sizing: border-box; }
+body.tel :is(.ficheTel, .compteur-page, .a4.fiche4) { bottom: var(--barre); }
+body.tel :is(.ficheTel, .compteur-page, .a4.fiche4) { padding-bottom: 32px; }
+body.tel:is(.fiche-tel, .fiche-page, .dossier-page, .question-page, .compteur-ouvert) :is(#bandeau-tel, .jt-zoom, .jt-points) { visibility: hidden; }
+body.tel .a4 > .nav:has(.ft-retour) { position: sticky; top: var(--bandeau, 0px); z-index: 6; background: var(--fond); }
+body.tel .a4.fiche4 > .nav { position: sticky; top: 0; z-index: 7; background: var(--fond); box-shadow: 0 -60px 0 var(--fond); }
+body.tel .p7 .id7-zone > .ft-retour { position: sticky; top: calc(var(--bandeau, 0px) + 4px); z-index: 6; background: var(--fond); border-radius: 10px; }
+/* C145 (utilisateur : « où est-ce que je fais pour ajouter quelque chose ? ») : le micro au milieu de la barre, sur toutes les pages ; plus de « + » rond à part */
+body.tel #parler-tel svg { width: 34px; height: 34px; padding: 7px; border-radius: 17px; background: var(--accent, #2463CF); color: #FFFFFF; box-sizing: border-box; }
+body.tel #parler-tel { color: var(--accent, #2463CF); font-weight: 500; gap: 0; }
+:root.grand body.tel #parler-tel svg { width: 44px; height: 44px; border-radius: 22px; padding: 9px; }
+body.tel .a4 .plus { display: none; }
 
 /* ---------- A4 : le « + » rond ne recouvre plus rien ; réserve de bas de page partout ---------- */
 body.tel .a4:not(.fiche4):not(.jt):not(.ficheTel) { padding-bottom: calc(var(--barre) + 60px + 40px); }
-body.tel .a4 .plus { bottom: calc(var(--barre) + 14px); }
 body.tel .toast { bottom: calc(var(--barre) + 10px) !important; }
-body.tel.fiche-tel .toast, body.tel.dossier-page .toast { bottom: max(30px, calc(env(safe-area-inset-bottom) + 10px)) !important; }
 
 /* ---------- B2 : pages de 1er niveau sans « ‹ » ni « ··· » ; pages par-dessus : « ‹ Nom » en texte ---------- */
 body.tel :is(.attends4, .dos4-page, .plus-tel) > .nav { display: none; }
@@ -161,8 +171,9 @@ body.tel .a4.jt .sq { display: inline-block; border-radius: 8px; background: var
 @media (prefers-reduced-motion: reduce) { body.tel .jt-jours { scroll-behavior: auto; } body.tel .jt-rond i { transition: none; } }
 
 /* ---------- F2 : la fiche d'une tâche, en pleine page ---------- */
-body.tel .ficheTel { position: fixed; inset: 0; z-index: 8; overflow-y: auto; max-width: none; margin: 0; padding: max(6px, env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom)); background: var(--fond); }
-body.tel .ficheTel .ft-tete { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+body.tel .ficheTel { position: fixed; inset: 0; z-index: 8; overflow-y: auto; max-width: none; margin: 0; padding: 0 0 32px; background: var(--fond); }
+body.tel .ficheTel .ft-tete { display: flex; justify-content: flex-start; position: sticky; top: 0; z-index: 1; max-width: 640px; margin: 0 auto; padding: max(6px, env(safe-area-inset-top)) 16px 0; background: var(--fond); }
+body.tel .ficheTel .ft-su { margin-top: 10px; } body.tel .ficheTel .ft-su p { margin: 0 0 6px; font-size: 1rem; line-height: 1.45; color: var(--gris); overflow-wrap: anywhere; }
 body.tel .ficheTel .ft-corps { max-width: 640px; margin: 0 auto; padding: 4px 20px 0; }
 body.tel .ficheTel .ft-charge { padding: 20px; font-size: 1.118rem; color: var(--gris); }
 body.tel .ficheTel .ft-puce { display: inline-block; margin: 6px 0 10px; padding: 6px 14px; border-radius: 18px; background: var(--bleu-pale); color: var(--accent); font-size: 1rem; font-weight: 500; }
@@ -227,7 +238,8 @@ body.tel .bt-av b { font-size: 18px; }
 body.tel .bt-barre { height: 8px; margin: 6px 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
 body.tel .bt-barre i { display: block; height: 100%; border-radius: 4px; background: #A8E6A1; transition: width .3s; }
 body.tel .bt-cpts { display: flex; gap: 6px; }
-body.tel .bt-c { flex: 1; min-width: 0; padding: 6px 2px; border-radius: 12px; background: rgba(255, 255, 255, .18); text-align: center; font-size: 12px; line-height: 1.2; }
+body.tel .bt-c { flex: 1; min-width: 0; min-height: 48px; padding: 6px 2px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .18); color: #FFFFFF; font-family: inherit; text-align: center; font-size: 12px; line-height: 1.2; }
+body.tel .bt-c:active { background: rgba(255, 255, 255, .34); }
 body.tel .bt-c b { display: block; font-size: 22px; }
 :root.grand body.tel .bt-c { font-size: 14px; }
 :root.grand body.tel .bt-c b { font-size: 26px; }
@@ -244,6 +256,28 @@ body.tel .jt-saisie-ok { min-height: 44px; padding: 0 16px; border-radius: 10px;
 body.tel .jt-saisie-x { min-width: 44px; min-height: 44px; font-size: 1.3rem; color: var(--gris); }
 body.tel .jt-carte.envoi { opacity: .6; }
 /* C141 : bouton de zoom ↙↗ (Trello) : vue d'ensemble à 60 %, 2 jours et le bord du 3e ; le calage colonne par colonne reste */
-body.tel .jt-zoom { position: fixed; right: 14px; bottom: calc(var(--barre) + 62px); z-index: 40; width: 52px; height: 52px; border-radius: 26px; background: #FFFFFF; border: 1.5px solid var(--trait); box-shadow: 0 2px 8px rgba(0, 0, 0, .15); font-size: 20px; color: var(--texte); }
+body.tel .jt-zoom { position: fixed; right: 14px; bottom: calc(var(--barre) + 62px); z-index: 40; width: 52px; height: 52px; border-radius: 26px; background: #FFFFFF; border: 1.5px solid var(--trait); box-shadow: 0 2px 8px rgba(0, 0, 0, .15); display: grid; place-items: center; padding: 0; color: var(--texte); }
+body.tel .jt-zoom svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.tel .jt-ajout { margin-right: 72px; } /* C144 : le bouton de zoom ne couvre plus « + Ajouter une carte » */
+body.tel .a4.jt.large .jt-ajout { margin-right: 10px; }
 body.tel .a4.jt.glisse .jt-zoom { display: none; }
 body.tel .a4.jt.large .jt-jour { zoom: .6; flex-basis: calc(50% - 20px); scroll-snap-align: start; } /* la largeur en % n'est pas réduite par zoom : 2 jours entiers */
+/* C144 : la liste ouverte par un compteur du bandeau, en page ; une fiche ouverte depuis la liste passe par-dessus (z-index 8 et 9) */
+body.tel .compteur-page { position: fixed; inset: 0; z-index: 7; overflow-y: auto; overscroll-behavior: contain; max-width: none; margin: 0; padding: 0 0 32px; background: var(--fond); color: var(--texte); }
+body.tel .cp-panneau { max-width: 640px; margin: 0 auto; }
+body.tel .cp-tete { position: sticky; top: 0; z-index: 1; padding: max(6px, env(safe-area-inset-top)) 16px 10px; background: var(--fond); }
+body.tel .cp-retour { min-height: 44px; padding: 0 12px 0 0; color: var(--accent); font-size: 1.118rem; }
+body.tel .cp-tete h2 { margin: 0; font: 600 clamp(24px, 1.529rem, 34px)/1.2 var(--police-titre); outline: none; }
+body.tel .cp-liste { list-style: none; margin: 0; padding: 0 12px; }
+body.tel .cp-carte { margin: 0 0 12px; padding: 12px 14px 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--ombre); }
+body.tel .cp-carte[hidden], body.tel .cp-carte.partie { display: none; }
+body.tel .cp-titre { display: block; width: 100%; min-height: 44px; padding: 4px 0; text-align: left; color: var(--texte); }
+body.tel .cp-t { display: block; font-size: 1.118rem; font-weight: 500; line-height: 1.35; overflow-wrap: break-word; hyphens: auto; }
+body.tel .cp-d { display: block; margin-top: 2px; font-size: 1rem; color: var(--gris); }
+body.tel .cp-r { margin: 2px 0 0; font-size: 1rem; color: var(--corail-texte); }
+body.tel .cp-bs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
+:root.grand body.tel .cp-bs { grid-template-columns: 1fr; }
+body.tel .cp-b { min-height: 48px; padding: 6px 8px; border-radius: 12px; background: var(--bleu-pale); color: var(--accent); font-size: 1rem; font-weight: 500; }
+body.tel .cp-b.plein { background: var(--accent); color: #FFFFFF; }
+body.tel .cp-b.large { width: 100%; margin-top: 8px; background: none; border: 1px solid var(--trait); }
+body.tel .cp-vide { padding: 40px 20px; text-align: center; font-size: 1.118rem; color: var(--gris); }

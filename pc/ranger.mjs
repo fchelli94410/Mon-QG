@@ -14,6 +14,8 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { rangementBanque, memeTexte, copiesAussi, texteBrouille, releveDejaLa } from './ranger-banques.mjs'; // D209, D281
+import { operationsARanger } from './titres-cragr.mjs'; // D282
 import { nomRange, lireNomRange } from '../api/_nom_range.js'; // 06/12 (COL19) : nom unique, lu aussi par lireNom
 
 const GO = process.argv.includes('--go');
@@ -51,11 +53,12 @@ const CACHE_F = path.join(os.homedir(), 'IndexDocs', 'ranger-textes.json');
 let cache = null;
 export function texteDe(f, h) {
   // un scan déjà passé à l'OCR sans résultat n'est pas relu à chaque passage (repère « h:ocr », 90 s de gagnées par scan)
-  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && (cache[h].replace(/\s/g, '').length >= 50 || cache[h + ':ocr'])) return cache[h]; }
+  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && ((cache[h].replace(/\s/g, '').length >= 50 && !texteBrouille(cache[h])) || cache[h + ':ocr'])) return cache[h]; }
   let t = '';
   try { t = execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { t = ''; }
   // scan sans texte : OCR intégré à Windows (pc/ocr.ps1, gratuit, local)
-  if (t.replace(/\s/g, '').length < 50) { t = ocr(f) || t; if (h) cache[h + ':ocr'] = 1; }
+  if (t.replace(/\s/g, '').length < 50 || texteBrouille(t)) { // D281 : ou texte brouillé
+    t = ocr(f) || t; if (h) cache[h + ':ocr'] = 1; }
   if (h) cache[h] = t.slice(0, 4000);
   return t;
 }
@@ -218,6 +221,29 @@ function inventaire(extra) {
   return { fichiers: lignes.length - 1, pcNonRanges: nonRanges };
 }
 
+// D209 : copie d'un PDF de banque. Déjà là = mêmes octets, même texte, ou (relevé mensuel : la banque y écrit la date du jour) même nom.
+const BANQUES = JSON.parse(fs.readFileSync(new URL('./sites-factures.json', import.meta.url), 'utf8')).sites.filter((s) => s.rangement);
+const textesDossier = new Map();
+function dejaParTexte(dossier, texte) {
+  if (!textesDossier.has(dossier)) textesDossier.set(dossier, (fs.existsSync(dossier) ? fs.readdirSync(dossier) : []).filter((n) => /\.pdf$/i.test(n)).map((n) => { const p = path.join(dossier, n); return { n, t: texteDe(p, hash(p)) }; }));
+  return textesDossier.get(dossier).find((x) => memeTexte(x.t, texte)) || null;
+}
+function rangerBanque(b, { f, h, source, texte, lignes, stats, prevus }) {
+  for (const c of copiesAussi(REGLES.aussi, b.site, texte)) {
+    const d = path.join(ONEDRIVE, c.dossier); if (dejaDans(d, h) || dejaParTexte(d, texte)) { lignes.push(['deja range', 'aussi', source, d]); continue; }
+    const p = placeLibre(d, c.nom, tailleDe(f), (x) => (prevus.has(x) ? prevus.get(x) : tailleDe(x))); if (!p.nom) continue;
+    const vers = path.join(d, p.nom); prevus.set(vers, tailleDe(f)); lignes.push(['copie', 'aussi', source, vers]); stats.copies++;
+    if (GO) { fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(f, vers); hashesDossier.get(d)?.add(h); }
+  }
+  const dossier = path.join(ONEDRIVE, b.dossier), id = `banque-${b.site}`, le = new Date().toISOString().slice(0, 10), voulu = path.join(dossier, b.nom);
+  const voisins = [dossier, ...(b.dossier.endsWith(String(b.an)) ? [path.join(path.dirname(dossier), String(b.an + 1))] : [])]; // l'IFU de l'année est parfois rangé dans l'année suivante
+  const meme = voisins.some((d) => dejaDans(d, h) || dejaParTexte(d, texte)) || (b.mensuel && fs.existsSync(voulu));
+  const place = meme ? null : placeLibre(dossier, b.nom, tailleDe(f), (p) => (prevus.has(p) ? prevus.get(p) : tailleDe(p)));
+  if (meme || !place.nom) { stats.deja++; lignes.push([meme || place.deja ? 'deja range' : 'nom pris', id, source, dossier]); if (GO && (meme || place.deja)) journal[h] = { source, deja: dossier, le }; return; }
+  const but = path.join(dossier, place.nom); prevus.set(but, tailleDe(f)); lignes.push(['copie', id, source, but]); stats.copies++;
+  if (GO) { fs.mkdirSync(dossier, { recursive: true }); fs.copyFileSync(f, but); hashesDossier.get(dossier).add(h); journal[h] = { source, cible: but, le }; }
+}
+
 function main() {
   TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ranger-'));
   const lignes = [['action', 'regle', 'source', 'cible']];
@@ -229,7 +255,10 @@ function main() {
       let h; try { h = hash(f); } catch { continue; }
       if (journal[h] && !journal[h].inconnu) continue; // déjà rangé une autre nuit (les inconnus sont relus : une nouvelle règle peut les reconnaître)
       const texte = texteDe(f, h);
-      const r = regleDe(texte, SEUL);
+      // D209 : PDF de banque pris par le robot : le site décide ; règle de texte seulement si elle est de la même entité (FCI, Chelsy)
+      const b = src === FACTURES_SITES ? rangementBanque(path.basename(f), BANQUES) : null, pref = b && BANQUES.find((s) => s.id === b.site).rangement.regles;
+      const lue = regleDe(texte, SEUL), r = !b || (lue && pref && lue.id.startsWith(pref)) ? lue : null;
+      if (b && !r) { if (!SEUL) rangerBanque(b, { f, h, source, texte, lignes, stats, prevus }); continue; }
       if (!r) { if (SEUL) continue; stats.inconnus++; lignes.push(['inconnu', '', source, '']); if (GO) journal[h] = { source, inconnu: true, le: new Date().toISOString().slice(0, 10) }; continue; }
       if (source === f) reconnus.set(f, r.id);
       const date = r.date ? dateRegle(r, texte) : dateDe(texte, path.basename(f));
@@ -240,6 +269,7 @@ function main() {
       if (!formeRegle(r)) { lignes.push(['regle sans nom', r.id, source, '']); continue; } // ni « type » ni « nom » : rien n'est copié
       const c = cible(r, date, bien, formeRegle(r) === 'type' ? montantRegle(r, texte) : null);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
+      if (releveDejaLa(r, b, fs.existsSync(path.join(c.dossier, c.nom)))) { stats.deja++; lignes.push(['deja range (meme releve)', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
       // 07/12 (COL19) : même nom et même taille = même document, déjà là ; même nom, autre document (même mois sans jour) :
       // suffixe « (2) », « (3) »… jamais rien d'écrasé
       const place = placeLibre(c.dossier, c.nom, tailleDe(f), (p) => (prevus.has(p) ? prevus.get(p) : tailleDe(p)));
@@ -258,6 +288,10 @@ function main() {
         journal[h] = { source, cible: path.join(c.dossier, nom), le: new Date().toISOString().slice(0, 10) };
       }
     }
+  }
+  let titres = []; try { titres = operationsARanger(FACTURES_SITES, ONEDRIVE, SEUL ? [] : BANQUES); } catch (e) { lignes.push([`pas lu (${e.code || 'erreur'})`, 'titres', FACTURES_SITES, '']); }
+  for (const c of titres) { // D282 : historique des titres, un CSV par année
+    try { if (GO) { fs.mkdirSync(path.dirname(c.vers), { recursive: true }); fs.copyFileSync(c.de, c.vers); } lignes.push([c.change ? 'copie (ligne changee par la banque)' : 'copie', 'titres', c.de, c.vers]); stats.copies++; } catch (e) { lignes.push([`pas copie (${e.code || 'erreur'})`, 'titres', c.de, c.vers]); } // ouvert dans Excel : la nuit suivante
   }
   const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
   const rapport = path.join(DOSSIER, `Rapport${GO ? '' : ' (essai)'} - ${new Date().toISOString().slice(0, 10)}.csv`);

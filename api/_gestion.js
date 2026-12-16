@@ -84,7 +84,7 @@ export function decisionGestionValide(cle, decision, soc = null) {
   if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
   // 07/12 (COL21) : facture en devise sans débit libre (déjà couvert ailleurs) fermée par Franck, raison écrite
   if (/^devise\|[\w!.-]{4,200}$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || IDS_SOCIETES.includes(/** @type {any} */ (soc).id));
-  if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
+  if (/^dbl\|[\w!.-]{4,200}\|[\w!.-]{4,200}$/.test(cle)) return decision === 'pasdoublon'; if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
     return !!v && existe(v[1], v[2]);
@@ -383,7 +383,7 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   // 06/12 (lenteur de nuit : « relevés (COL12) » jusqu'à 5 s) : chaque relevé lu une fois, 4 à la fois (avant : un par un) ;
   // même résultat, et un accès refusé (reconnect) remonte dans le même ordre qu'avant
   const aLire = parDoc.flat().filter((f, i, l) => l.findIndex((x) => x.id === f.id) === i);
-  const lu = await lireParLots(aLire, 4, (f) => limiteReleves(() => texteDe(at, f)).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
+  const lu = await lireParLots(aLire, 4, (f) => limiteReleves(() => texteDe(at, { ...f, ocr: true })).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
   aLire.forEach((f, i) => {
     const x = lu[i];
     if (x.status === 'rejected') throw x.reason;

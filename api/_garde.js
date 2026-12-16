@@ -243,22 +243,14 @@ export async function retabli({ robot }) {
   return { ok: true, fermees: a.length + n };
 }
 
-/** @param {{ robot?: string | null, lien?: string | null, detail?: string }} o @param {{ k?: any, quand?: string, copier?: Function, noterJournal?: Function }} [deps] */
+/** @param {{ robot?: string | null, lien?: string | null, detail?: string }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
 export async function alerte({ robot, lien, detail }, deps = {}) {
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const t = texteAlerte({ robot, lien, quand, detail });
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
   if (k) {
-    try { // relecture G3 : tâche de panne visible dans la journée (comme avant le 08/12)
-      const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
-      if (r && r.action === 'cree' && r.tache) {
-        const copier = deps.copier || (await import('./_coeur/miroir.js')).copierTache;
-        const n = await copier(r.tache, 'creee').catch(() => null);
-        if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
-      }
-    } catch (e) { console.warn('alerte robot', e.message); } // déjà créée aujourd'hui (clé unique) : rien de plus
-    // TAC2 : et une ligne du journal technique (même clé = même ligne)
+    // C146 (utilisateur, 15/12 : « ça pollue de les voir, c'est tes tâches ») : plus de tâche, une ligne du journal technique (même clé = même ligne), lue par Claude
     await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
   }
   const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
@@ -329,8 +321,10 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
   const dansControle = new Set(entrees.filter((e) => e.sid === 'participations').map((e) => e.cle));
   return entrees.filter((e) => !(e.sid !== 'participations' && e.memeQue && dansControle.has(e.memeQue))).map((e) => e.texte);
 }
-/** @param {string[]} liste @param {string} quand @param {string | number} [an] */
-export function textePapiers(liste, quand, an = '') {
+/** @param {string[]} toute @param {string} quand @param {string | number} [an] */
+export function textePapiers(toute, quand, an = '') {
+  // C153 : les papiers que l'utilisateur est seul à pouvoir télécharger d'abord (seuls montrés sur sa carte ; le reste est le travail de Claude)
+  const aToi = (l) => / : à récupérer toi-même \(/.test(l), liste = [...toute.filter(aToi), ...toute.filter((l) => !aToi(l))];
   // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
   // 07/12 (relecture G4) : un papier « à retrouver » se cherche d'abord (chercher_document : mails, OneDrive) ; jamais poussé à la demande
   const aRetrouver = liste.some((l) => / : à retrouver \(/.test(l));
@@ -359,6 +353,8 @@ export function lecturesIncompletes(etats) {
   }
   return l;
 }
+/** C148 : fiches des papiers et notes lues partout (sinon une liste vide ne prouve rien). @param {any[]} etats */
+export const listesSures = (etats) => (etats || []).length > 0 && etats.every((d) => d && !d.erreur && d.fiable !== false && !(d.fichesPieces && d.fichesPieces.erreur) && !(d.sourcesNonLues || []).length && !(d.verifNotes && d.verifNotes.erreur));
 // 05/12 (COL4, faille : 11 fichiers perso non classés depuis mai, jamais signalés ; cases « à vérifier » FCI laissées
 //   à deviner) : chaque nuit, les fichiers « à classer » et les cases « à vérifier » des 4 deviennent UNE tâche
 //   « à trancher » pour Claude (preuve sur le relevé ou le fichier, puis decider_gestion). Une ligne par document.
@@ -400,6 +396,9 @@ export async function tacheGarde(t, quand, o = {}) {
   if (!actif()) return { erreur: `cœur de Mon QG éteint : tâche « ${String(t.titre).slice(0, 60)} » non créée` };
   try {
     const k = o.coeur || (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    // C148 : liste refaite chaque nuit (papiers, points à trancher) = la tâche déjà ouverte est mise à jour, jamais une de plus
+    const suivie = await (await import('./_coeur/series.js')).suivreSerie(k, t, o.copier);
+    if (suivie) return { action: suivie.action };
     const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
     if (r && r.action === 'cree' && r.tache) {
       const copier = o.copier || (async (x) => (await import('./_coeur/miroir.js')).copierTache(x, 'creee'));
@@ -408,6 +407,15 @@ export async function tacheGarde(t, quand, o = {}) {
     }
     return { action: (r && r.action) || 'rien' };
   } catch (e) { console.warn('tâche garde', e.message); return { erreur: `tâche « ${String(t.titre).slice(0, 60)} » non créée : ${String((e && e.message) || e).slice(0, 120)}` }; }
+}
+/** C148 : liste vide cette nuit = sa tâche encore ouverte est faite. @param {string} serie @param {{ actif?: () => boolean, coeur?: any, copier?: any }} [o] @returns {Promise<{ action?: string, erreur?: string }>} */
+export async function finirTacheGarde(serie, o = {}) {
+  const actif = o.actif || (await import('./_coeur/robots.js')).coeurActif;
+  if (!actif()) return { action: 'rien' };
+  try {
+    const k = o.coeur || (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    return { action: (await (await import('./_coeur/series.js')).finirSerie(k, serie, o.copier)) ? 'faite' : 'rien' };
+  } catch (e) { return { erreur: `tâche « ${serie} » non refermée : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 120)}` }; }
 }
 /** Écritures gardées : l'heure de fin est contrôlée juste avant chaque appel. @template {Function} F @param {(e: string) => void} avant @param {string} etape @param {F | null | undefined} fn @returns {F | null} */
 export const gardee = (avant, etape, fn) => (fn ? /** @type {any} */ (async (...a) => { avant(etape); return fn(...a); }) : null);
@@ -460,11 +468,14 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   for (let i = 0; i < ids.length; i += 2) etats.push(...await Promise.all(ids.slice(i, i + 2).map((s) => etatGestion(at, { societe: s, an }))));
   const incomplet = lecturesIncompletes(etats);
   if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet, versions };
+  // D321 (points 3 et 6) : sociétés aux relevés jugés = même demande mensuelle « À toi de faire » que la location meublée (année ouverte seulement)
+  const aToi = an === y ? await (await import('./_papiers_a_toi.js')).apresEtatsSocietes(an, etats, ids, { avant }).catch((e) => ({ erreur: `À toi (papiers, sociétés) : ${e.message}` })) : null;
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   const taches = { erreurs: /** @type {string[]} */ ([]) }, noter = (r) => { if (r && r.erreur) taches.erreurs.push(r.erreur); };
-  if (liste.length) { avant('tâche des papiers'); noter(await tacheGarde(textePapiers(liste, quand, an), quand)); }
-  if (trancher.length) { avant('tâche à trancher'); noter(await tacheGarde(texteATrancher(trancher, quand, an), quand)); }
+  const toutLu = listesSures(etats); // C148 : une liste vide ne ferme sa tâche que si tout a été lu
+  if (liste.length) { avant('tâche des papiers'); noter(await tacheGarde(textePapiers(liste, quand, an), quand)); } else if (toutLu) { avant('tâche des papiers finie'); noter(await finirTacheGarde(`papiers:${an}:`)); }
+  if (trancher.length) { avant('tâche à trancher'); noter(await tacheGarde(texteATrancher(trancher, quand, an), quand)); } else if (toutLu) { avant('tâche à trancher finie'); noter(await finirTacheGarde(`trancher:${an}:`)); }
   // 06/12 (S1, S7) : tâches manuelles (Test Compta Demat du FEC de l'exercice clos l'an dernier, créée seulement après la
   // clôture et à partir du premier FEC produit par Mon QG ; SIE pour Chelsy) : une seule fois chacune (source_id unique),
   // jamais cochées par l'outil
@@ -478,8 +489,8 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   if (an === y) avant('rien en trop');
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at, avant }).catch((e) => ({ erreur: e.message })) : null;
   // 07/12 (relecture) : une suite en échec n'est plus un « ok » (robot rouge, erreurs affichées par controles-nuit.yml)
-  const erreurs = erreursSuites({ taches, demandes: seules, boite, rien_en_trop: rien, versions });
-  return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, taches, demandes: seules, boite, rien_en_trop: rien, versions };
+  const erreurs = erreursSuites({ taches, demandes: seules, boite, rien_en_trop: rien, versions, a_toi: aToi });
+  return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, taches, demandes: seules, boite, rien_en_trop: rien, versions, a_toi: aToi };
 }
 // 07/12 (point 2, COL4) : étape de nuit LÉGÈRE de la question « c'est quoi ? » : une société et une année par appel (robot
 // controles-nuit.yml), seulement dossiers, décisions et fiches (etatClassement, ni banque ni mails), bornée à LIMITE_PAPIERS_MS.
@@ -519,7 +530,7 @@ async function questionsBoiteNuit(etats, an, avant = () => {}, fichesLues = null
   // 07/12 (3e relecture) : chaque question posée ou complétée et chaque alerte contrôlent l'heure de fin juste avant
   const alerter = gardee(avant, 'alerte de la boîte', async (x) => (await import('./_porte.js')).alerteVerrou(x));
   const fiches = fichesLues ? async () => ({ fiches: fichesLues, erreur: null }) : undefined; // déjà lues avec l'état : pas relues
-  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: gardee(avant, 'question de la boîte', k ? (q) => k.poserQuestion(q) : null), repondre: k ? gardee(avant, 'rangement seul de la boîte', (id, ch) => k.repondre(id, ch)) : null, ajouter: gardee(avant, 'question de la boîte', ajouter), alerter: /** @type {any} */ (alerter), historique, ...(fiches ? { fiches } : {}) });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées

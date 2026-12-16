@@ -7,6 +7,7 @@ import {
 } from './_outils_aides.js';
 
 import { noterPointRegle } from './_reglees_ecrire.js';
+import { ajouterRecetteLMNP, corrigerLigneLMNP } from './_lmnp_registre_lignes.js'; // D226
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 import { nomPolice } from './_coeur/relanceBrouillon.js'; // C79 : police des brouillons lue dans les réglages (IND1)
@@ -273,6 +274,32 @@ export const OUTILS = [
     }
   },
   {
+    name: 'ajouter_recette_lmnp',
+    title: 'Ajouter une recette au registre LMNP',
+    description: `Ajoute UNE recette oubliée (loyer, versement d'un gérant) à l'onglet Recettes du registre LMNP de l'année, ligne suivante. Rien n'est effacé ; refus si la même ligne (date, bien, objet) existe. remarque obligatoire : la pièce lue (relevé du gérant, virement reçu). compte (obligatoire) : Oui, ou Non (caution…). Seulement des faits lus dans un document.`,
+    inputSchema: { type: 'object', required: ['date', 'bien', 'source', 'objet', 'montant', 'compte', 'remarque'], properties: { date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM' }, bien: { type: 'string' }, source: { type: 'string', description: 'Ex. gérant, plateforme, locataire.' }, objet: { type: 'string' }, montant: { type: 'number' }, compte: { type: 'string', description: 'Oui ou Non' }, remarque: { type: 'string' }, motif: { type: 'string', description: 'Obligatoire si l’année est validée.' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
+      try { return await ajouterRecetteLMNP(at, null, a); }
+      catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
+    }
+  },
+  {
+    name: 'corriger_ligne_lmnp',
+    title: 'Corriger une ligne du registre LMNP',
+    description: `Corrige UNE ligne du registre LMNP (onglet Charges ou Recettes) trouvée par sa date, son bien et son objet exacts : nouveau montant (Charges : avec le déductible) et/ou nouvel_objet. L'ancienne valeur et la raison (pièce qui prouve) sont écrites dans la Remarque ; rien n'est effacé ; refus si 0 ou plusieurs lignes correspondent.`,
+    inputSchema: { type: 'object', required: ['onglet', 'date', 'bien', 'objet', 'raison'], properties: { onglet: { type: 'string', description: 'Charges ou Recettes' }, date: { type: 'string' }, bien: { type: 'string' }, objet: { type: 'string', description: 'Objet actuel, exact' }, montant: { type: 'number' }, deductible: { type: 'number' }, nouvel_objet: { type: 'string' }, raison: { type: 'string' }, motif: { type: 'string' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
+      try { return await corrigerLigneLMNP(at, null, a); }
+      catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
+    }
+  },
+  {
     name: 'maj_report_lmnp',
     title: 'Mettre à jour un report du registre LMNP',
     description: "Met à jour UNE ligne de l'onglet Reports du registre LMNP de l'année (« Déficits antérieurs <année> » ou « Amortissements reportés ») : écrit le Montant et la Remarque (source du chiffre, ex. « Liasse AAAA corrigée par le comptable le JJ/MM/AAAA »). La ligne est trouvée par sa nature ; rien n'est créé ni effacé ; renvoie l'ancienne valeur. Seulement un chiffre lu dans un document du cabinet comptable.",
@@ -296,6 +323,17 @@ export const OUTILS = [
       if (!at) return { erreur: `OneDrive pas autorisé : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` };
       const auj = dayParis(new Date());
       try { return await noterPointRegle(at, Number(a.an) || Number(auj.slice(0, 4)), { sujet: a.sujet, mots: a.mots, decision: a.decision || 'réglé', date: auj, preuve: `dit par ${PRENOM} à Claude le ${auj}`, par: `${PRENOM}` }); }
+      catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
+    }
+  },
+  {
+    name: 'chiffres_compta',
+    title: 'Chiffres de la compta avec leurs lignes (écran /compta)',
+    description: `Répond à « d'où vient ce chiffre ? » : pour une entité (lmnp, une société, perso), une année et un appartement, la trésorerie (argent réellement passé sur un compte) et le résultat comptable, chaque montant avec ses familles et ses lignes sources (date, libellé, montant signé, source) ; ecriture_sans_argent = écriture purement comptable (extourne, charge à payer, OD, amortissement) : au résultat, jamais à la trésorerie ; aucun_debit_lu / pas_payee = dépense du registre sans paiement lu sur les relevés : au résultat, pas en trésorerie (boutons à l'écran) ; controle = somme des lignes = chiffre. EXACTEMENT les chiffres de l'écran /compta (copie gardée, réponse immédiate ; sinon lecture en direct). Lecture seule. À appeler avant de donner un chiffre de compta à ${PRENOM}.`,
+    inputSchema: { type: 'object', properties: { entite: { type: 'string', description: 'lmnp (défaut), id d’une société, ou perso.' }, an: { type: 'number', description: 'Année (défaut : année en cours).' }, bien: { type: 'string', description: 'Appartement (LMNP), un mot du nom suffit ; vide = tous.' }, max_lignes: { type: 'number', description: 'Lignes au plus par liste (défaut 400).' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      try { return await (await import('./_compta_chiffres.js')).lireChiffresCompta(a || {}); } // D218
       catch (e) { return { erreur: e.reconnect ? `OneDrive refuse : ${PRENOM} doit faire Réglages > Reconnecter Outlook dans Mon QG.` : e.message }; }
     }
   },

@@ -70,3 +70,13 @@ test('D188 relecture : un papier des sociétés cherché par un robot est « à 
   const cal = JSON.parse(fs.readFileSync(new URL('../config/calendrier.json', import.meta.url), 'utf8'));
   assert.match(cal.quiFait.taches.papiers.parCollecte.pc.preuve, /^pc\//, 'l’agenda cite le robot du PC, pas robots/sites.mjs');
 });
+
+test('D191 : une case « absent » qui ne sert que pour des années passées n’est plus un trou ; l’année en cours ou future en reste un', () => {
+  const m = { sites: [{ id: 'free', nom: 'Free (box)' }], robotsGithub: [] };
+  const c = (parAn) => auditCollecte(casesDe({ docs: [{ id: 'b', nom: 'Box', collecte: 'toi', ou: 'Free (espace abonné)', absent: true, parAn }] }, 'f'), { ...m, an: 2030 })[0];
+  assert.equal(c({ 2029: { absent: false } }).etat, 'ok');
+  assert.match(c({ 2029: { absent: false } }).pourquoi, /années closes/);
+  assert.equal(c({ 2030: { absent: false } }).etat, 'trou');
+  assert.equal(c({ 2029: { absent: false }, 2031: { absent: false } }).etat, 'trou');
+  assert.equal(auditCollecte(casesDe({ docs: [{ id: 'b', nom: 'Box', collecte: 'toi', ou: 'Free', parAn: { 2029: { absent: false } } }] }, 'f'), { ...m, an: 2030 })[0].etat, 'trou', 'sans « absent » : la case sert chaque année');
+});

@@ -89,22 +89,31 @@ export function sujetCompta(texte) {
 // (le bien si un seul bien est nommé, sinon « Justificatifs à classer »). Le corps du mail n'est pas lu : trop de faux positifs.
 const NOMS_BIENS = CONFIG_LMNP.biens.filter((b) => b.nomDansMail).map((b) => [b.nomDansMail, b.nomCourt]);
 const MOT_LMNP = { de: /./, type: 'Document LMNP' };
-export function destination(m, texte = '', nomsPJ = '') {
+export function destination(m, texte = '', nomsPJ = '', pdf = '') { // pdf (D281) : texte de la pièce, seul lu par une règle « parPiece »
   const de = adresse(m);
   const r = REGLES.find((x) => x.de.test(de));
-  if (!r) {
+  const parMot = () => {
     const vu = `${m.subject || ''} ${nomsPJ}`;
     if (!/lmnp/i.test(vu)) return null;
     const an = Number(jourParis(m.receivedDateTime).slice(0, 4));
     const biens = NOMS_BIENS.filter(([re]) => re.test(vu)).map(([, b]) => b);
     if (biens.length === 1) return { regle: MOT_LMNP, bien: biens[0], dossier: `${dossierAn(an)}/${BIEN_DOSSIER[biens[0]]}` };
     return { regle: MOT_LMNP, bien: null, dossier: `${dossierAn(an)}/Justificatifs à classer` };
-  }
+  };
+  if (!r) return parMot();
   if (r.sujet && !r.sujet.test(m.subject || '')) return null;
   const tout = `${m.subject || ''} ${texte}`;
   const an = Number(jourParis(m.receivedDateTime).slice(0, 4));
   if (r.pinel && r.pinel.test(tout) && !CM.pinel.sauf.test(tout)) return { regle: r, bien: CM.pinel.bien, dossier: PINEL };
-  const bien = typeof r.bien === 'function' ? r.bien(tout) : r.bien;
+  const lu = r.parPiece ? pdf : tout; // jamais le corps du mail : il peut citer une autre année ou un autre prêt
+  const bien = typeof r.bien === 'function' ? r.bien(lu) : r.bien;
+  // D281 : « parPiece » (attestation BRED) : pièce non reconnue = tri habituel ; l'année écrite dans le PDF va dans le nom et
+  // choisit le dossier (jamais la date du mail) ; année pas lue = à classer
+  if (!bien && r.parPiece) return parMot();
+  if (bien && r.annee) {
+    const a = r.annee.exec(lu);
+    return a ? { regle: { ...r, type: `${r.type} ${a[1]}` }, bien, dossier: `${dossierAn(Number(a[1]))}/${BIEN_DOSSIER[bien]}` } : { regle: r, bien: null, dossier: `${dossierAn(an)}/Justificatifs à classer` };
+  }
   if (!bien && r.sinonIgnorer) return null; // ex. une assurance AXA perso (voiture) : pas un document LMNP
   // D196 : « typeSelonTexte » : type plus précis si le texte (PDF compris) le dit (« Commission » d'une facture Booking du mois)
   const rt = r.typeSelonTexte && r.typeSelonTexte.motif.test(tout) ? { ...r, type: r.typeSelonTexte.type } : r;
@@ -297,7 +306,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
       const regleDe = REGLES.find((x) => x.de.test(adresse(m)));
       // (relecture D196) seulement si le sujet de la règle est bon ; temps de la fonction compté ; PDF gardé pour l'envoi
       let textePdfs = '';
-      const pdfLus = new Map();
+      const pdfLus = new Map(), textes = new Map(); // D281 : texte de chaque PDF (règle « parPiece »)
       if (regleDe && regleDe.lirePdf && (!regleDe.sujet || regleDe.sujet.test(m.subject || ''))) {
         if (Date.now() > debutTri + 40000) { reportes++; continue; } // lu au passage suivant (mail pas noté fait)
         for (const pj of pjsLmnp.filter((x) => /\.pdf$/i.test(x.nom || '') || /pdf/i.test(x.type || ''))) {
@@ -305,14 +314,17 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           if (!d.ok) throw new Error('lecture du PDF ' + d.status);
           const buf = Buffer.from(await d.arrayBuffer());
           pdfLus.set(pj.id, buf);
-          textePdfs += ' ' + (await textePDFBrut(buf)).join('\n');
+          const lu = (await textePDFBrut(buf)).join('\n');
+          textePdfs += ' ' + lu; textes.set(pj.id, lu);
         }
       }
-      const dest = destination(m, texte + ' ' + nomsPJ + textePdfs, nomsPJ);
+      const dest = destination(m, texte + ' ' + nomsPJ + textePdfs, nomsPJ, textePdfs);
       const fac = dest ? null : facC;
       // audit 3 : mail LMNP aussi : toutes ses pièces (photos comprises). Audit 4 (M3) : dossier et nom de chaque pièce choisis
       // d'abord (sans réseau), noms rendus distincts dans le mail, puis chaque pièce rangée une seule fois (pjFaites).
+      const destMail = dest;
       const cibles = nomsDistincts(toutes.map((pj) => {
+        const dest = regleDe && regleDe.parPiece ? destination(m, texte, nomsPJ, textes.get(pj.id) || '') : destMail;
         const fp = !dest && !fac ? fiscalPerso(m, pj) : null;
         if (dest) return { pj, dossier: dest.dossier, nom: nomFichier(m, dest, pj), liste: dest.bien ? ranges : aClasser };
         if (fac) return { pj, dossier: fac.dossier, nom: nomFacture(m, fac, pj), liste: ranges };
