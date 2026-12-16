@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['comptetitres', 'pasPret', 'lectureSeule', 'rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
+const CHAMPS = ['attendu', 'attenduExport', 'cohote', 'comptetitres', 'pasPret', 'lectureSeule', 'rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -59,6 +59,8 @@ export function validerConfig(conf) {
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     if (s.lienFacture !== undefined) { const f = s.lienFacture || {}; try { if (!f.texte || INTERDIT.test(f.texte)) throw new Error(); new RegExp(f.texte, 'i'); } catch { pb.push(`${n} : motif lienFacture illisible ou interdit`); } if (!/^[a-z0-9.-]+\.[a-z]+$/.test(f.domaine || '')) pb.push(`${n} : domaine lienFacture illisible`); } // D206
+    for (const k of ['attendu', 'attenduExport']) if (s[k] !== undefined) { try { if (!String(s[k]).trim()) throw new Error(); new RegExp(s[k], 'i'); } catch { pb.push(`${n} : motif ${k} vide ou illisible`); } } // D286 : noms des documents déjà rangés
+    if (s.cohote !== undefined && !(s.cohote && s.cohote.dossier && s.cohote.nom)) pb.push(`${n} : cohote = { dossier, nom }`); // D287
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
     if (s.rangement !== undefined && !(s.rangement.dossier && (s.rangement.releve || (s.rangement.motif && s.rangement.nom) || (s.rangement.banque && s.rangement.entite)))) pb.push(`${n} : rangement = dossier, puis releve, ou motif et nom, ou banque et entite`);
     if (s.telephone !== undefined && s.telephone !== true) pb.push(`${n} : telephone = true seulement (validation dans l'appli du téléphone)`);

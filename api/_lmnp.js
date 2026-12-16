@@ -949,7 +949,7 @@ export async function lancerAutomatisme(id, site) {
   const a = AUTOMATISMES.find((x) => x.id === id);
   if (!a || !a.testable) return { erreur: 'automatisme inconnu' };
   if (!ghTok()) return { erreur: 'clé GitHub absente sur le serveur' };
-  const inputs = a.id === 'sites' && /^[a-z]+$/.test(String(site || '')) ? { site } : undefined;
+  const inputs = a.id === 'sites' && /^[a-z]+$/.test(String(site || '')) ? { site, par_franck: 'oui' } : undefined; // D288
   const r = await gh(`/repos/${REPO_GH}/actions/workflows/${a.workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main', ...(inputs ? { inputs } : {}) }) });
   if (!r || r.erreur) return { erreur: 'GitHub a refusé le lancement' + (r && r.erreur ? ' (' + r.erreur + ')' : '') };
   return { ok: true };

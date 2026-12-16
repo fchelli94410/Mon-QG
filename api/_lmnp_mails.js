@@ -563,8 +563,8 @@ const propreNom = (s) => String(s || '').replace(/[\\/:*?"<>|#%]/g, '-').replace
 
 // Noms des fichiers déjà présents pour un bien et une année (le robot saute les factures déjà rangées)
 export async function existants(at, bien, an) {
-  if (!BIENS_OK.has(bien)) return { erreur: 'bien inconnu' };
-  const chemin = `${dossierAn(an)}/${BIEN_DOSSIER[bien]}`;
+  if (!BIENS_OK.has(bien) && bien !== 'Recettes') return { erreur: 'bien inconnu' }; // D288 : « Recettes » lu par le verrou des robots, jamais écrit
+  const chemin = `${dossierAn(an)}/${BIEN_DOSSIER[bien] || bien}`;
   const r = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}:/children?$top=999&$select=name`, { headers: { Authorization: 'Bearer ' + at } });
   if (r.status === 404) return { noms: [] };
   if (!r.ok) throw new Error('OneDrive ' + r.status);

@@ -14,7 +14,7 @@ if not defined QG (
 )
 cd /d "%QG%"
 echo Chrome va s'ouvrir sur tous les sites. Connecte-toi la ou il le faut (code SMS, appli), coche « rester connecte », puis ferme Chrome.
-node pc\factures.mjs --connecter
+node pc\factures.mjs --connecter --par-franck
 echo.
 echo Fini. Tu peux fermer cette fenetre.
 pause

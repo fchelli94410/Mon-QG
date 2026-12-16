@@ -642,18 +642,27 @@ export function dedoublonner(ops) {
   const num = (/** @type {any} */ o) => { const m = /(\d{8,}[A-Z]?)/.exec(String(o.releve || '').replace(/(?:^|\D)20\d{6}(?!\d)/g, ' ')); return m ? m[1] : ''; }; // date AAAAMMJJ ôtée
   const dedans = (/** @type {any} */ o) => !!o.releveDu && !!o.releveAu && o.date > o.releveDu && o.date < o.releveAu;
   const idTx = (/** @type {any} */ o) => { const m = /(?:transaction id|id de transaction)\s*:\s*([A-Za-z0-9+]{10,})/i.exec(String(o.libelle || '')); return m ? m[1] : ''; };
-  const parBase = new Map(), out = [];
+  const parBase = new Map(), out = [], vusFichier = new Map();
   for (const o of ops || []) {
     const base = `${o.compte}|${o.date}|${o.montant}|${o.sens || ''}`;
     const memeCompte = (/** @type {any} */ g) => !num(g.o) || !num(o) || num(g.o) === num(o);
     const gardes = parBase.get(base) || [];
     // D348 : même identifiant de transaction de la banque (« Transaction ID: X » / « ID de transaction : X », export anglais ou
     // français du même compte) = la même opération, même un jour d'arrêté partagé (le texte autour peut différer : « Loyer » ajouté)
-    if (gardes.some((g) => (g.o.libelle === o.libelle || (!!idTx(o) && idTx(g.o) === idTx(o))) && memeCompte(g))) continue;
-    const jumeau = dedans(o) && gardes.find((g) => !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g));
+    // D361 (16/12/2026 : 3 débits « CARTE X2204 30/03 AMAZON PAYMENTS 45,59 » du même relevé SG gardés une fois) : des lignes identiques
+    // d'UN MÊME relevé sont des opérations distinctes ; seul un autre relevé (ou une origine inconnue) est un doublon
+    // relecture D361 : on garde au plus le nombre du relevé qui en compte le plus (r1 : 1 ligne, r2 : 3 lignes → 3, dans tout ordre)
+    const fichier = o.releveId || o.releve || '';
+    const pareil = (/** @type {any} */ g) => (g.o.libelle === o.libelle || (!!idTx(o) && idTx(g.o) === idTx(o))) && memeCompte(g);
+    if (!fichier) { if (gardes.some(pareil)) continue; }
+    else {
+      const cle = `${base}|${o.libelle}|${fichier}`; vusFichier.set(cle, (vusFichier.get(cle) || 0) + 1);
+      if (vusFichier.get(cle) <= gardes.filter(pareil).length) continue;
+    }
+    const jumeau = dedans(o) && gardes.find((g) => !pareil(g) && !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g)); // relecture D361 : libellé identique = règle 1 seule
     if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)
     gardes.push({ o, releve: o.releve }); parBase.set(base, gardes);
-    const { releve, releveDu, releveAu, ...x } = o; out.push(x);
+    const { releve, releveId, releveDu, releveAu, ...x } = o; out.push(x);
   }
   return out;
 }

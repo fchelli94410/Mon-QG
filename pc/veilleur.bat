@@ -13,10 +13,15 @@ rem Second ordre : ordre-connexion.txt = Chrome visible du robot sur tous les si
 rem 07/12 : hors d'un bloc ( ), sinon %time% est lu une seule fois et l'heure de fermeture recopiait celle d'ouverture
 if not exist "%C%\ordre-connexion.txt" goto tour
 del "%C%\ordre-connexion.txt"
-echo %date% %time% Chrome ouvert pour les connexions de Franck >> "%E%"
+echo %date% %time% ordre de connexion recu >> "%E%"
 cd /d "%~dp0.."
 node pc\factures.mjs --connecter >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
+if errorlevel 1 goto refus
 echo %date% %time% Chrome ferme par Franck, connexions gardees >> "%E%"
+exit /b 0
+:refus
+rem D286 : ordre depose par Claude : une fouille ecrite de moins de 24 h par site est exigee (pc\fouille.mjs)
+echo %date% %time% aucun site ouvert (pas de fouille ecrite, ou panne) : voir ranger-journal.txt >> "%E%"
 exit /b 0
 :tour
 if not exist "%ORDRE%" exit /b 0

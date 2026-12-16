@@ -29,6 +29,7 @@
 // op `sites` de api/home.js, vue « agenda » (écran public/sites.js, onglet « Agenda »).
 import { createRequire } from 'node:module';
 import { casesGestion } from './_gestion.js';
+import { BIENS, cases } from './_lmnp.js';
 import { docDeLAnnee } from './_doc_annee.js';
 
 const req = createRequire(import.meta.url);
@@ -287,4 +288,62 @@ export function robotsDuJour({ auj = aujourdhuiParis(), config = CONFIG(), rattr
     }
   }
   return [...parRobot.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([robot, raisons]) => ({ robot, raisons }));
+}
+
+// D288 (16/12/2026) : les robots GitHub n'ouvrent plus un site sans avoir cherché la pièce avant (même règle que pc/fouille.mjs, D286).
+// Le moteur des cases de l'appli (api/_lmnp.js › cases) dit si la pièce attendue est déjà rangée, sur les vrais noms de fichiers.
+// Liste illisible = site pas ouvert. Aucun mail lu ici : les pièces reçues par mail sont déjà rangées dans ces dossiers par l'appli.
+const moisAvant = (auj) => { const [a, m] = auj.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
+// « AXA habitation - Avis 2026-05-01.pdf » : le moteur lit la date en tête du nom ; une date écrite plus loin y est recopiée
+const dateEnTete = (nom) => { const m = /^20\d\d-/.test(nom) ? null : /20\d\d-(?:0[1-9]|1[0-2])-\d\d/.exec(nom); return m ? `${m[0]} - ${nom}` : nom; };
+// Relecture du 16/12 : preuve plus stricte que les mots du catalogue (un PV d'assemblée n'est pas un appel de fonds, une indemnité
+// n'est pas un avis d'échéance). Nom ambigu = pièce manquante, donc site ouvert, jamais un faux « déjà rangé ».
+const PREUVE = {
+  copro: (n) => /appel|provision|\bAF T[1-4]\b/i.test(n) && !/\bpv\b|assembl|d[ée]compte/i.test(n),
+  decompte: (n) => /d[ée]compte/i.test(n),
+  assu: (n) => /\baxa\b/i.test(n) && /[ée]ch[ée]ance/i.test(n) && !/attestation|emprunteur|indemnit|sinistre|virement/i.test(n)
+};
+// Relevé d'une plateforme : le mois fini est prouvé par un relevé fait après sa fin (date au jour en tête), ou par le rapport de ce mois
+const RELEVE = /versement|paiement|montant pay[ée]|transaction|rapport de revenus/i;
+const prouveLeMois = (n, mois) => RELEVE.test(n) && !/commission|facture/i.test(n) && ((/^20\d\d-\d\d-\d\d\b/.test(n) && n.slice(0, 7) > mois) || (n.startsWith(`${mois} - `) && /rapport de revenus/i.test(n)));
+
+/**
+ * Pièces encore à prendre sur un site, parmi celles dont la date de passage est arrivée depuis un an au plus.
+ * @param {string} site @param {string} auj AAAA-MM-JJ
+ * @param {(bien: string, an: number) => Promise<string[]>} lire noms des fichiers rangés (lève si illisible)
+ * @returns {Promise<{ connu: boolean, manquent: string[] }>} connu = false : aucune pièce attendue n'est décrite pour ce site
+ */
+export async function piecesQuiManquent(site, auj, lire) {
+  const an = Number(auj.slice(0, 4)), depuis = `${an - 1}${auj.slice(4)}`, vus = new Map(), manquent = [];
+  const noms = (bien, a) => { const c = `${bien}|${a}`; if (!vus.has(c)) vus.set(c, lire(bien, a)); return vus.get(c); };
+  const docs = BIENS.flatMap((b) => b.docs.filter((d) => d.collecte === `robot:${site}`).map((d) => ({ b, d })));
+  let connu = false;
+  const releve = docs.length && robotsMensuels().has(site) && docs.every(({ d }) => d.freq === 'an'); // Airbnb, Abritel
+  for (const { b, d } of releve ? [] : docs) {
+    for (const a of [an - 1, an]) {
+      const dus = passagesDoc(d, a).filter((p) => p.passage && p.passage <= auj && p.passage > depuis).map((p) => p.periode);
+      if (!dus.length) continue;
+      connu = true;
+      const fichiers = (await noms(b.nomCourt, a)).filter((n) => !PREUVE[d.id] || PREUVE[d.id](n.normalize('NFC'))).map((nom) => ({ nom: dateEnTete(nom) }));
+      for (const c of cases(d, fichiers, a, auj)) if (dus.includes(String(c.periode)) && c.etat !== 'ok') manquent.push(`${b.nomCourt} ${d.id} ${c.periode}`);
+    }
+  }
+  // Airbnb, Abritel : case annuelle, mais un relevé chaque mois (robots.passageMensuel) ; celui de janvier couvre toute l'année finie
+  if (releve) {
+    connu = true;
+    const mois = moisAvant(auj), a = Number(mois.slice(0, 4)), tous = [];
+    for (const bien of [...new Set([...docs.map(({ b }) => b.nomCourt), 'Commun', 'Recettes'])]) for (const x of new Set([a, an])) tous.push(...await noms(bien, x));
+    if (!tous.some((n) => docs[0].d.mots.test(n) && prouveLeMois(n.normalize('NFC'), mois))) manquent.push(`${site} ${mois}`);
+  }
+  return { connu, manquent };
+}
+
+/** Faut-il ouvrir ce site ? `parFranck` : bouton « Tester » de l'appli (PAR_FRANCK=oui), pressé par Franck, jamais par Claude. */
+export async function verrou(site, auj, lire, parFranck = false) {
+  if (parFranck) return { ouvrir: true, raison: 'bouton « Tester » pressé par l’utilisateur' };
+  try {
+    const { connu, manquent } = await piecesQuiManquent(site, auj, lire);
+    if (!connu) return { ouvrir: false, raison: 'aucune pièce attendue à cette date' };
+    return manquent.length ? { ouvrir: true, raison: `manque : ${manquent.join(', ')}` } : { ouvrir: false, trouve: true, raison: 'pièces déjà rangées' };
+  } catch (e) { return { ouvrir: false, erreur: `fouille impossible, site pas ouvert : ${e.message}` }; }
 }
