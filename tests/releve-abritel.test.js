@@ -23,9 +23,9 @@ test('Abritel : récapitulatif du site lu (brut, déductions, paiement, mois du 
   const r = lireReleveAbritel(RECAP, 'recap.csv');
   assert.deepEqual(r.versements, [{ ref: 'HA-AAA111', date: '2031-04-04', centimes: 37862 }]);
   assert.deepEqual(r.lignes, [{ cleBien: '900001', mois: '2031-04', loyer: 42000, retenues: 4138, ref: 'HA-AAA111' }]);
-  assert.equal(r.erreurs.length, 1); assert.match(r.erreurs[0], /HA-BBB222 (\(versement [0-9,]+ €\) )?annulée ou à 0 nuit/, 'annulée payée puis remboursée au voyageur : jamais comptée');
+  assert.equal(r.erreurs.length, 1); assert.match(r.erreurs[0], /HA-BBB222 (\([^)]*\) )?annulée ou à 0 nuit/, 'annulée payée puis remboursée au voyageur : jamais comptée');
   const zero = lireReleveAbritel(COPIE.replace('HA-CCC333;x;31 déc. 2030;1;', 'HA-CCC333;x;31 déc. 2030;0;'), 'copie.csv');
-  assert.deepEqual(zero.lignes.map((l) => l.ref), ['HA-AAA111']); assert.match(zero.erreurs[0], /HA-CCC333 (\(versement [0-9,]+ €\) )?annulée ou à 0 nuit/);
+  assert.deepEqual(zero.lignes.map((l) => l.ref), ['HA-AAA111']); assert.match(zero.erreurs[0], /HA-CCC333 (\([^)]*\) )?annulée ou à 0 nuit/);
 });
 
 test('Abritel : relevé recopié (ligne « Lu sur » avant les en-têtes, déductions négatives, dates « 4 avr. ») lu pareil', () => {

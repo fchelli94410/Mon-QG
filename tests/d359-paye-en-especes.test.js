@@ -44,8 +44,23 @@ test('BLOQUANT D359 : loyer hors trésorerie = cause lue du relevé qui cite son
   const { lireReleveAbritel } = await import('../api/_compta_releve_abritel.js');
   const csv = 'Lu sur le site, le 15/12/2031\nHébergement;Réservation;Voyageur;Date;Nuits;Montant brut;Déductions;Paiement;Date de versement\n1111111;HA-XXXX01;X;6 juil. 2031;0;708,00;-69,79;638,21;7 juil. 2031\n';
   const r = lireReleveAbritel(csv, 'releve.csv');
-  assert.match(r.erreurs[0], /HA-XXXX01 \(versement 638,21 €\) annulée/);
-  assert.match(String(causeLoyer({ montant: 63821 }, r.erreurs)), /HA-XXXX01/);
+  assert.match(r.erreurs[0], /HA-XXXX01 \(brut 708,00 €, versement 638,21 €\) annulée/);
+  assert.match(String(causeLoyer({ montant: 63821 }, r.erreurs, ['1111111'])), /HA-XXXX01/);
   assert.equal(causeLoyer({ montant: 3821 }, r.erreurs), null); // 38,21 € ne prend pas 638,21 €
   assert.equal(causeLoyer({ montant: 63821 }, []), null);
+});
+
+test('BLOQUANT D359 (relecture) : négation, futur, ancienne impayée réglée, bouton de Franck, bien d\'un autre relevé', async () => {
+  for (const r of ['non payé en espèces', 'sera payé en espèces', 'pas encore payé en espèces', 'jamais payé en liquide']) assert.notEqual(com(l({ remarque: r })).comment, 'bouton', r);
+  assert.equal(com(l({ remarque: 'réglé en espèces' })).comment, 'bouton');
+  const f = l({ justificatif: 'Rangé', remarque: 'FAC00000644 ; impayé' });
+  assert.equal(com(f).comment, 'nonpaye');
+  for (const r of ['FAC00000644 ; était impayée, réglée le 31/12', 'FAC00000644 ; plus impayée', 'FAC00000644 ; impayée par le locataire']) assert.notEqual(com({ ...f, remarque: r }).comment, 'nonpaye', r);
+  const m = relierPaiements({ lignes: [f], debits: [], an: 2031, estPaye: () => true }).get('a');
+  assert.equal(m.comment, 'bouton'); // « Payées autrement » cliqué : la décision passe avant la remarque
+  const { causeLoyer } = await import('../api/_compta_cashflow.js');
+  const err = ['r.csv ligne 3 : bien 1111111 : réservation HA-X (brut 708,00 €, versement 638,21 €) annulée ou à 0 nuit'];
+  assert.equal(causeLoyer({ montant: 63821 }, err, ['2222222']), null); // erreur d'une annonce d'un autre bien
+  assert.match(String(causeLoyer({ montant: 70800 }, err, ['1111111'])), /HA-X/); // brut cité aussi
+  assert.equal(causeLoyer({ montant: 63821 }, ["x.pdf : « Plombier » 638,21 € payé par l'agence, relié à aucune charge"], []), null);
 });
