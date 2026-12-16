@@ -8,6 +8,9 @@
 //     45 jours après ; ligne datée d'un mois : ce mois) ; un avoir se relie à un crédit ; chaque débit ne sert qu'une fois ;
 //  3. plusieurs débits du même fournisseur (son nom dans le libellé) depuis le 1er janvier, dont la somme fait la ligne au centime
 //     (ligne qui regroupe des mois : « Box janv.-oct. ») ;
+//  3 bis. D341 : facture mixte (part de la location + services personnels) saisie en deux lignes du même mois et du même
+//     fournisseur, l'une « Charge », l'autre « Perso » : charge + lignes perso du même bien, même fournisseur, même date = un débit
+//     au centime qui nomme le fournisseur, dans la fenêtre de la ligne ; chaque ligne perso et chaque débit ne servent qu'une fois ;
 //  4. un bouton à l'écran : « Payées autrement : les compter » (espèces, compte non lu) ou « Pas payées : hors trésorerie ».
 // Sans aucun des 4 : la ligne sort de la trésorerie (dite à l'écran, avec les 2 boutons), elle reste au résultat comptable.
 // Année close : pas appliqué (trésorerie figée, comparée à la liasse du cabinet).
@@ -45,9 +48,10 @@ function motFournisseur(f) {
  * 'debit' | 'somme' | 'bouton' | 'nonpaye' | 'aucun'. Pur.
  * couverture = Map compte → Set de mois « AAAA-MM » lus (pointage › releves) : sans relevé lu au moins 30 jours après la ligne sur
  * chaque compte actif ce mois-là, la ligne est « a_lire » (gardée en trésorerie : un relevé non lu ne prouve rien).
- * @param {{ lignes: any[], debits: any[]|null, retenu?: RegExp|null, estPaye?: (cle: string, bien: string) => boolean, estNonPaye?: (cle: string, bien: string) => boolean, an: number, couverture?: Map<string, Set<string>>|null }} p
+ * persos = lignes « Perso » du registre (bien, date, fournisseur, montant en centimes), pour les factures mixtes (D341).
+ * @param {{ lignes: any[], debits: any[]|null, retenu?: RegExp|null, estPaye?: (cle: string, bien: string) => boolean, estNonPaye?: (cle: string, bien: string) => boolean, an: number, couverture?: Map<string, Set<string>>|null, persos?: any[] }} p
  */
-export function relierPaiements({ lignes, debits, retenu = null, estPaye = () => false, estNonPaye = () => false, an, couverture = null }) {
+export function relierPaiements({ lignes, debits, retenu = null, estPaye = () => false, estNonPaye = () => false, an, couverture = null, persos = [] }) {
   const mois = (/** @type {number} */ j) => new Date(j * 864e5).toISOString().slice(0, 7);
   const lu = (/** @type {any} */ c) => { // relevés lus sur toute la période où le paiement est attendu (ligne → 30 jours après)
     if (!couverture || !couverture.size) return false;
@@ -57,7 +61,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   };
   const out = new Map();
   const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
-  const pris = new Set();
+  const pris = new Set(), persoPris = new Set();
   const reste = [];
   // 1 et 4 d'abord (sans débit), puis les débits exacts des lignes datées au jour avant celles datées du mois (plus sûres)
   for (const c of lignes) {
@@ -90,6 +94,14 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   }
   for (const c of sansDebit) {
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
+    if (mot && v && v > 0) { // D341 : facture mixte, charge + lignes perso du même bien, fournisseur et date = un débit nommé
+      const pp = (persos || []).map((x, j) => ({ x, j })).filter(({ x, j }) => !persoPris.has(j) && x && x.bien === c.bien && String(x.date) === String(c.date) && sansAccent(x.fournisseur) === sansAccent(c.fournisseur) && (cts(x.montant) || 0) > 0);
+      const tot = v + pp.reduce((s, { x }) => s + (cts(x.montant) || 0), 0), [d0, d1] = fenetre(c.date, an);
+      const dd = pp.length ? D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && !x.credit && x.c === tot && x.lib.includes(mot) && jour(x.date) >= d0 && jour(x.date) <= d1) : [];
+      const ref = /^\d{4}-\d\d-\d\d$/.test(String(c.date)) ? jour(String(c.date)) : d0 + 10;
+      dd.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));
+      if (dd.length) { pris.add(dd[0].i); pp.forEach(({ j }) => persoPris.add(j)); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: k, detail: `facture partagée : part location + ${pp.length} ligne(s) perso = débit` }); continue; }
+    }
     if (mot && v) {
       const [, d1] = fenetre(c.date, an);
       const cand = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
