@@ -365,7 +365,12 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     persos: (biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && r.compte === false).map((r) => ({ ...r, bien: b.nom }))), // D355 : parts « Non » d'une recette mixte
     retenues: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom, pay: paiements && paiements.get(`${b.nom}|${i}`) })).filter((c) => c.pay && c.pay.comment === 'retenu')) }) : null;
   // D248 : fichier, dossier ou ligne de relevé de versement illisible (le versement concerné ne prouve rien) : dites, relues seules au prochain calcul
-  if (encaisses && releves && Array.isArray(releves.erreurs) && releves.erreurs.length) doutes.push({ texte: `${releves.erreurs.length} erreur(s) de lecture des relevés de versement`, detail: releves.erreurs.slice(0, 8).join(' ; '), auto: 'leurs loyers restent hors trésorerie ; relus au prochain dépôt de relevé' });
+  // D377 : erreur d'un versement d'une autre année (toutes ses dates hors de l'année et de janvier suivant) = sans effet sur l'année ;
+  // réservation annulée déjà tranchée au registre (une recette qui nomme sa référence, à 0 €, avec la raison) = réglée, plus redite
+  const refsTranchees = new Set((biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && Number(r.montant) === 0).flatMap((r) => String(`${r.objet || ''} ${r.remarque || ''} ${r.justificatif || ''}`).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || [])));
+  const deLAnnee = (/** @type {string} */ t) => { const ds = String(t).match(/\b\d{4}-\d\d-\d\d\b/g) || []; return !ds.length || ds.some((d) => d >= `${an}-01-01` && d <= `${Number(an) + 1}-01-31`); };
+  const erreursAn = releves && Array.isArray(releves.erreurs) ? releves.erreurs.filter((t) => deLAnnee(t) && !(String(t).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || []).some((r) => refsTranchees.has(r))) : [];
+  if (encaisses && erreursAn.length) doutes.push({ texte: `${erreursAn.length} erreur(s) de lecture des relevés de versement`, detail: erreursAn.slice(0, 8).join(' ; '), auto: 'leurs loyers restent hors trésorerie ; relus au prochain dépôt de relevé' });
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
   const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, loyersSaisis: false, manques: /** @type {string[]} */ ([]) }));
   const horsMois = vide(); // lignes datées de l'année seule, comptées quand l'année entière est close : total = somme des mois + horsMois
