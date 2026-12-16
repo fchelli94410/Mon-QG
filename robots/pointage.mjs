@@ -187,6 +187,10 @@ const dateNom = (nom) => dateDuNom(nom).date;
 
 // Comptes mixtes (perso + LMNP) : seules les dépenses qui ressemblent à du LMNP sont à justifier, le reste est classé « perso probable »
 export const MIXTES = CONFIG_POINTAGE.comptesMixtes;
+// D322 (16/12/2026) : la piste LMNP se lit dans le libellé, jamais dans le BIC de la banque du bénéficiaire (« CHEZ: <BIC> »
+// en fin de virement émis) : « BOUSFRPP » contenait « sfr » et faisait d'un virement personnel une dépense de location
+/** @param {string} lib @returns {string} */
+export const libellePiste = (lib) => String(lib || '').replace(/\s*\/\s*CHEZ\s*:\s*[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s*$/i, '');
 const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
 // point 3 (07/12) : achats en ligne (config/pointage.json › achatsEnLigne) d'un compte mixte ou d'un compte des réglages
 // comptesAchatsPerso, sans facture rangée : à rattacher par marchand (avant : « perso probable » écrit dans le code)
@@ -462,7 +466,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     // point 3 (07/12) : débit sans papier d'un compte mixte (sans piste du bien), ou achat en ligne d'un compte mixte ou perso
     // (réglage comptesAchatsPerso) sans facture rangée : jamais « perso probable » deviné. La personne décide une fois par
     // marchand (écran des marchands) ; sinon « à justifier », à rattacher
-    const mixte = MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib);
+    const mixte = MIXTES.test(o.compte || '') && !PISTE_LMNP.test(libellePiste(lib));
     const achatEnLigne = (MIXTES.test(o.compte || '') || ACHATS_PERSO.test(o.compte || '')) && ACHATS_EN_LIGNE.test(lib);
     if (mixte || achatEnLigne) {
       const m = cleMarchand(o.libelle), dm = m ? decisions[cleDecisionMarchand(m)] : null;
