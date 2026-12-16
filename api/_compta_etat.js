@@ -170,7 +170,11 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
     // D248 : relevés de versement des plateformes et de la conciergerie (pièces des loyers) ; année close ou lecture en panne = rien
     const lireReleves = deps.releves || (sansReseau ? async () => null : async (/** @type {number} */ a) => (await import('./_compta_releves.js')).relevesVersements(at, { an: a }));
     const rel = closes[an] ? null : await Promise.resolve().then(() => lireReleves(an)).catch((e) => ({ panne: /** @type {Error} */ (e).message || String(e) }));
-    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles, releves: rel && !rel.panne ? rel : null });
+    // D383 : fiches des fichiers nommés au registre (montant lu) ; panne = aucune (pièces restent « nommées, pas encore relues »)
+    const lireFiches = deps.fiches || (sansReseau ? async () => null : async (/** @type {any[]} */ biens) => (await import('./_compta_pieces_relues.js')).fichesNommees(biens));
+    let panneFiches = ''; const fichesLues = closes[an] ? null : await Promise.resolve().then(() => lireFiches(ch.biens || [])).catch((e) => { panneFiches = String((e && e.message) || e).slice(0, 150); return null; });
+    const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles, releves: rel && !rel.panne ? rel : null, fichesLues });
+    if (panneFiches) cf.doutes.push({ texte: 'Fiches des pièces illisibles', detail: panneFiches, auto: 'montants relus à la prochaine ouverture ; pièces restent « nommées, pas encore relues »' });
     if (rel && rel.panne) cf.doutes.push({ texte: 'Relevés de versement illisibles', detail: rel.panne, auto: 'relus à la prochaine ouverture ; loyers non prouvés restent hors trésorerie' });
 
     const illisible = (/** @type {any} */ c, /** @type {number} */ a, /** @type {string} */ e) => { const x = { texte: `Relevés pointés ${a} illisibles : relancer la lecture`, detail: `« Pointage bancaire.json » ${a} : ${e}` }; c.alertes = [x, ...(c.alertes || []).filter((y) => !/^Relevés \d{4} à pointer/.test(y.texte))]; c.manques = c.alertes.map((y) => y.texte); };

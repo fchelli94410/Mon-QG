@@ -27,6 +27,7 @@ import { couvertureDesReleves, moisCouverts, comptesAttendus } from './_banque_j
 import { empreinte } from './_reglees.js';
 import { relierPaiements, rapprocherLoyers, cleLigne, pieceAchatNommee } from './_compta_paiements.js';
 import { aLireEnLigne } from './_compta_lecture_en_ligne.js'; // D372
+import { piecesRelues } from './_compta_pieces_relues.js'; // D383
 import { REGISTRE } from './_compta_reglages.js'; // D373 : site et numéro du compte pour la commande du robot
 import { POINTAGE, LMNP } from './_config.js'; // D229 : comptes attitrés à un bien (biensCompte)
 /** D242 (G6, audit du 15/12/2026 : « une ligne = une pièce ») : ligne du registre qui couvre plusieurs mois sans détail « (N x M) »
@@ -304,7 +305,7 @@ export function disponibilitesLMNP(releves, an, biensCompte = POINTAGE.biensComp
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /**
- * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean, regles?: any[], biensCompte?: any[], releves?: any }} o
+ * @param {{ an: number, aujourdhui: string, biens: any[], acquisitions?: any[], pointage?: any, config?: any[], moisMax?: number, close?: boolean, regles?: any[], biensCompte?: any[], releves?: any, fichesLues?: any[] | null }} o
  *  biens : biens de calculerChiffres (nom, lignesRecettes, lignesCharges) ; acquisitions : achats à amortir de l'année (base, bien, date) ;
  *  pointage : contenu de « Pointage bancaire.json » (null = non lu) ; config : biens de config/lmnp.json (nomCourt, quotePart, prets) ;
  *  moisMax : arrêter à ce mois (comparaison avec l'année d'avant sur les mêmes mois) ; close : année close (config/lmnp.json ›
@@ -312,8 +313,8 @@ const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u0
  * Sortie : alertes (manques qui rendent incomplet) et doutes (« à vérifier » sans effet sur le chiffre) = [{ texte, detail }] ;
  * manques = leurs textes (compatibilité) ; chaque mois porte loyersSaisis.
  */
-export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointage = null, config = [], moisMax, close = false, regles = [], biensCompte = POINTAGE.biensCompte, releves = null }) {
-  an = Number(an);
+export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointage = null, config = [], moisMax, close = false, regles = [], biensCompte = POINTAGE.biensCompte, releves = null, fichesLues = null }) {
+  an = Number(an); const relues = piecesRelues(biens, fichesLues); // D383 : pièces nommées relues par le montant lu
   const reglees = new Set((Array.isArray(regles) ? regles : []).filter((e) => e && e.empreinte && ['regle', 'clos'].includes(e.statut || 'regle')).map((e) => e.empreinte));
   const dejaRegle = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {number} */ m) => reglees.has(empreintePoint(bien, code, `${an}-${p2(m)}`));
   const ym = (/** @type {number[]} */ l) => l.map((m) => `${an}-${p2(m)}`);
@@ -463,7 +464,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const reAssur = cfg && cfg._assurancePret instanceof RegExp ? cfg._assurancePret : null;
     const melanges = [];
     const sansDebit = /** @type {any[]} */ ([]); let aLire = 0; const aLireLignes = /** @type {any[]} */ ([]); const nonVerifLignes = /** @type {any[]} */ ([]); // D222, D372, D376
-    let prouvees = relevesRetenues, nonVerifiees = 0; const sansPiece = /** @type {any[]} */ ([]); let piecesNommees = 0; // D224 : dépenses comptées reliées à leur argent (débit, retenue, bouton) ou pas vérifiées
+    let prouvees = relevesRetenues, nonVerifiees = 0; const sansPiece = /** @type {any[]} */ ([]); let piecesNommees = 0; const ecartsLus = /** @type {any[]} */ ([]); // D224 : dépenses comptées reliées à leur argent (débit, retenue, bouton) ou pas vérifiées
     for (const [ic, c] of (b.lignesCharges || []).entries()) {
       if (!c || c.traitement !== 'Charge') continue; // À amortir : par les achats ci-dessous ; Perso, Exclu, Manquant, À venir : pas payé par la location
       const m = moisDe(c.date, an);
@@ -506,7 +507,8 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         continue;
       }
       // D245 (G7) : payée mais sans pièce = hors trésorerie, « à prouver » (Franck 15/12 12 h 21 : pièce ET mouvement bancaire)
-      const piece = pay && pay.comment !== 'a_lire' && lignesBanque ? pieceDe(c, pay, debitsTous) : null;
+      let piece = pay && pay.comment !== 'a_lire' && lignesBanque ? pieceDe(c, pay, debitsTous) : null; const rl = piece && piece.nommee ? relues.get(c) : null; // D383
+      if (rl && rl.relue) piece = { statut: 'jointe', source: `relue : ${rl.nom} (montant lu ${(rl.lu / 100).toFixed(2).replace('.', ',')} €)` }; else if (rl && compte(m)) ecartsLus.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')), montant: Number(c.montant) || 0, lu: rl.lu, registre: rl.registre, fichier: rl.nom });
       if (piece && piece.nommee && compte(m)) piecesNommees++;
       if (piece && piece.statut === 'manquante') {
         if (compte(m)) { const x = { date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || String(c.categorie || 'charge'), montant: v, source: `registre ${an}, onglet Charges (${String(c.categorie || '').trim() || 'Divers'})`, sansPiece: true }; horsTreso.push(x); sansPiece.push(x); }
@@ -637,7 +639,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (enLigne.length) dt.push({ texte: `${b.nom} : ${enLigne.reduce((a, x) => a + x.pour.length, 0)} opération(s) attendue(s) après le dernier relevé lu`, detail: enLigne.map((x) => `${x.compte} lu jusqu'au ${x.luJusquAu.split('-').reverse().join('/')} : opérations du ${x.depuis.split('-').reverse().join('/')} à aujourd'hui demandées au robot du PC, en lecture seule (${x.pour.slice(0, 4).join(' ; ')}${x.pour.length > 4 ? '…' : ''})${x.commande ? ` : ${x.commande}` : ` : ${x.manque}`}`).join(' ; '), auto: 'le robot du PC lit les opérations en ligne de la banque (lecture seule) ; la ligne est comptée dès que l’opération est lue' });
     alertes.push(...al); doutes.push(...dt);
     // D224 (Franck 15/12 : « tout chiffre écrit doit avoir une preuve ») : sur quoi le chiffre est arrêté ; loyers pas encore rapprochés
-    const preuve = { depensesProuvees: prouvees, depensesAVerifier: aLire + nonVerifiees, aVerifierLignes: [...aLireLignes.map((x) => ({ ...x, lien: 'relevé pas encore lu' })), ...nonVerifLignes], aProuver: sansDebit.reduce((a, x) => a + x.montant, 0), lignesAProuver: sansDebit.length, sansPiece: sansPiece.length, piecesNommees, aProuverPiece: sansPiece.reduce((a, x) => a + x.montant, 0), blocs: blocs.length, enBloc: blocs.reduce((a, x) => a + Math.abs(x.montant), 0), loyersRapproches: !!encaisses && !loyersARapprocher.length, ...(encaisses ? { loyersRelies, loyersARapprocher: loyersARapprocher.length, montantARapprocher: loyersARapprocher.reduce((a, x) => a + x.montant, 0) } : {}), ...(soldes ? { soldes: { justes: soldes.controles, ecarts: soldes.ecarts.length, nonLus: soldes.nonLus.length } } : {}), ...(ecartsGerant.length ? { ecartsGerant: ecartsGerant.length, montantEcartsGerant: ecartsGerant.reduce((a, x) => a + x.montant, 0) } : {}) };
+    const preuve = { depensesProuvees: prouvees, depensesAVerifier: aLire + nonVerifiees, aVerifierLignes: [...aLireLignes.map((x) => ({ ...x, lien: 'relevé pas encore lu' })), ...nonVerifLignes], aProuver: sansDebit.reduce((a, x) => a + x.montant, 0), lignesAProuver: sansDebit.length, sansPiece: sansPiece.length, piecesNommees, ...(ecartsLus.length ? { piecesEcartLu: ecartsLus } : {}), aProuverPiece: sansPiece.reduce((a, x) => a + x.montant, 0), blocs: blocs.length, enBloc: blocs.reduce((a, x) => a + Math.abs(x.montant), 0), loyersRapproches: !!encaisses && !loyersARapprocher.length, ...(encaisses ? { loyersRelies, loyersARapprocher: loyersARapprocher.length, montantARapprocher: loyersARapprocher.reduce((a, x) => a + x.montant, 0) } : {}), ...(soldes ? { soldes: { justes: soldes.controles, ecarts: soldes.ecarts.length, nonLus: soldes.nonLus.length } } : {}), ...(ecartsGerant.length ? { ecartsGerant: ecartsGerant.length, montantEcartsGerant: ecartsGerant.reduce((a, x) => a + x.montant, 0) } : {}) };
     return { nom: b.nom, ...somme, familles, detail, horsTresorerie: horsTreso, preuve, lectureEnLigne: enLigne, reste: somme.loyers - somme.depenses - somme.pret - somme.impots, complet, prets: infoPrets, achats, _sansLoyer: sansLoyer, moisSansLoyer,
       ...(prets === undefined ? { pretAVerifier: true } : {}), ...(aVerifier.length ? { aVerifier } : {}), alertes: al, doutes: dt, manques: al.map((a) => a.texte), ...(finAnNote ? { note: finAnNote } : {}) };
   });
