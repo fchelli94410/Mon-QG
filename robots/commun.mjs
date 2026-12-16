@@ -14,7 +14,9 @@ async function jeton() {
 export async function dejaRanges(bien, an) {
   const r = await fetch(`${QG}?op=lmnp-existants&bien=${encodeURIComponent(bien)}&an=${an}`, { headers: { Authorization: 'Bearer ' + await jeton() } });
   if (!r.ok) throw new Error('Mon QG (liste) ' + r.status);
-  return (await r.json()).noms || [];
+  const d = await r.json();
+  if (!Array.isArray(d.noms)) throw new Error('Mon QG (liste) ' + (d.erreur || 'illisible')); // D288 : une erreur n'est pas un dossier vide
+  return d.noms;
 }
 export async function deposer(doc) {
   const r = await fetch(`${QG}?op=lmnp-depot`, { method: 'POST', headers: { Authorization: 'Bearer ' + await jeton(), 'Content-Type': 'application/json' }, body: JSON.stringify(doc) });
