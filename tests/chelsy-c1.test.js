@@ -53,7 +53,7 @@ test('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100 1 585,
   assert.ok(!p.coupure.ecritures.some((e) => e.lignes.some((l) => l.compte === '518000')), '518000 déjà extourné à part (intérêts courus), jamais deux fois');
 });
 
-test('C1 (3) : virements des SCI Les Trois M et Le Trident rangés en compte courant (grand livre 2025), le chèque reste à classer', async () => {
+test('C1 (3) : virements des SCI Les Trois M et Le Trident rangés en compte courant (grand livre 2025), le chèque du don (D374) en 401', async () => {
   const { classerOperations } = await import('../api/_releves.js');
   const cfg = JSON.parse(readFileSync(new URL('../config/chelsy.json', import.meta.url), 'utf8'));
   // libellés lus sur les relevés 2026 du compte courant (prod, 14/12/2026)
@@ -66,7 +66,9 @@ test('C1 (3) : virements des SCI Les Trois M et Le Trident rangés en compte cou
   ].map(([libelle, montant, attendu]) => ({ date: '2026-01-09', libelle, montant, sens: 'credit', attendu }));
   const r = classerOperations([...ops, { date: '2026-01-12', libelle: 'Chèque 3728878', montant: 1000, sens: 'debit' }], cfg.releves.regles, { banque: '512000' });
   ops.forEach((o, i) => assert.equal(r.operations[i].credit, o.attendu, o.libelle));
-  assert.deepEqual(r.aClasser.map((o) => o.libelle), ['Chèque 3728878'], 'chèque sans bénéficiaire lu : jamais deviné');
+  // D374 (16/12/2026) : bénéficiaire lu (mail de Franck à Fideliance du 16/04/2026 + balance 2025 : 401 créditeur 1 000) : dette 2025 réglée
+  assert.deepEqual(r.aClasser.map((o) => o.libelle), []);
+  assert.equal(r.operations[ops.length].debit, '401');
   // un virement envoyé À une SCI n'est pas un remboursement reçu : pas rangé par ces règles
   const v = classerOperations([{ date: '2026-02-01', libelle: 'Virement SCI Les Trois M / apport', montant: 10, sens: 'debit' }], cfg.releves.regles, { banque: '512000' });
   assert.equal(v.aClasser.length, 1);

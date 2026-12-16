@@ -37,9 +37,20 @@ test('BLOQUANT D343 relecture : récapitulatif seul avec un compte au débit : s
   const B = [{ id: 'g', nom: 'G' }], R = { versements: { gerance: { type: 'gerance', payeur: 'agencez', comptes: { g: ['00001'] } } } };
   const ok = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00002', -2594), crg('00003', 48281), rc] });
   assert.ok(ok.versements.some((v) => v.centimes === 94019 && v.du === '2031-10-13'), 'récapitulatif pris avec le sens lu sur les CRG');
-  const manque = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00003', 48281), rc] });
-  assert.ok(!manque.versements.some((v) => v.du === '2031-10-13'), 'CRG du compte au débit manquant : récapitulatif inutilisable');
+  // D363 : CRG d'un compte hors LMNP manquant : son sens est le seul qui fait le virement lu (même papier) → pris
+  const horsLmnp = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00003', 48281), rc] });
+  assert.ok(horsLmnp.versements.some((v) => v.centimes === 94019 && v.du === '2031-10-13'), 'compte hors LMNP sans CRG : sens unique qui fait le virement');
+  // CRG du compte du bien suivi manquant : rien
+  const manque = normaliserReleves({ biens: B, regles: R, gerance: [crg('00002', -2594), crg('00003', 48281), rc] });
+  assert.ok(!manque.versements.some((v) => v.du === '2031-10-13'), 'CRG du compte du bien manquant : récapitulatif inutilisable');
   assert.ok(manque.erreurs.some((e) => /somme des comptes/.test(e)));
+  // relecture D363 : CRG hors LMNP présent mais de montant différent : jamais remplacé par la somme
+  const contredit = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00002', -2500), crg('00003', 48281), rc] });
+  assert.ok(!contredit.versements.some((v) => v.centimes === 94019), 'CRG lu qui contredit : rien');
+  // deux comptes hors LMNP sans CRG, deux sens possibles (même montant) : rien
+  const t2 = `001 00001 Fait le : 15/10/2031\nCOMPTE-RENDU DE GERANCE\nEtat récapitulatif de vos comptes\n00001 1 rue Fictive 483.32 €\n00002 1 rue Fictive 25.94 €\n00003 1 rue Fictive 25.94 €\nFolio 1 Soit à vous devoir la somme de\nRèglement par virement de\n483.32 €`;
+  const deux = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), lireCompteRenduGerance(t2, 'recap2.pdf')] });
+  assert.ok(!deux.versements.some((v) => v.centimes === 48332 && v.du === '2031-10-13'), 'deux sens possibles : rien');
   const faux = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00002', 2594), crg('00003', 48281), rc] });
   assert.ok(!faux.versements.some((v) => v.centimes === 94019), 'compte lu au crédit : la somme ne tombe pas, rien');
 });

@@ -458,6 +458,14 @@
     "lib": "Honoraires Fideliance"
    },
    {
+    "re": "^Ch[eè]que 3728878\\b",
+    "compte": "401",
+    "sens": "debit",
+    "lib": "Règlement du don à l'association Saint-Amour (dette fournisseur fin 2025)",
+    "piece": false,
+    "raison": "D374 : chèque du don Saint-Amour de 1 000 € comptabilisé en 2025 par Fideliance (balance 2025 : 623800 Dons 1 000 et 401 Fournisseurs créditeur 1 000), encaissé le 12/01/2026 : règlement de la dette 2025, pas une charge 2026 ; Franck à Fideliance le 16/04/2026 : « le 1000 c'est le don a l'association saint amour »"
+   },
+   {
     "re": "Intérêts (Dat|créditeurs|Du Trimestre)",
     "compte": "768000",
     "sens": "credit",

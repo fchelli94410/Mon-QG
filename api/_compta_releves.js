@@ -134,6 +134,14 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       const m0 = rc.faitLe.slice(0, 7);
       if (rc.signeInconnu) { // D343 : sens de chaque compte lu sur son CRG du mois (tous fichiers) ; un compte non lu ou un écart = rien
         const vals = rc.comptes.map((/** @type {any} */ c) => { const l = lots.get(`${m0}|${c.compte}`); return c.centimes === 0 ? 0 : l && !l.ko && typeof l.verse === 'number' && Math.abs(l.verse) === c.centimes ? l.verse : null; });
+        // D363 : compte hors LMNP (jamais un compte d'un bien suivi) sans son CRG du mois : son sens est celui, unique, qui fait le
+        // virement lu (Σ = virement au centime) ; deux sens possibles ou un compte suivi non lu = rien
+        const inconnus = vals.map((v, i) => (v === null && !bienDuCompte(rc.comptes[i].compte) && !lots.has(`${m0}|${rc.comptes[i].compte}`) ? i : -1)).filter((i) => i >= 0);
+        if (inconnus.length && inconnus.length <= 4 && vals.every((v, i) => v !== null || inconnus.includes(i))) {
+          const connus = vals.reduce((/** @type {number} */ a, v) => a + (v || 0), 0), ok = [];
+          for (let b = 0; b < (1 << inconnus.length); b++) { const t = inconnus.reduce((a, i, k) => a + ((b >> k) & 1 ? -1 : 1) * rc.comptes[i].centimes, connus); if (t === rc.versement.centimes) ok.push(b); }
+          if (ok.length === 1) inconnus.forEach((i, k) => { vals[i] = ((ok[0] >> k) & 1 ? -1 : 1) * rc.comptes[i].centimes; });
+        }
         if (vals.some((v) => v === null) || vals.reduce((a, v) => a + v, 0) !== rc.versement.centimes) { erreurs.push(`${rc.fichier} : somme des comptes ≠ virement ${(rc.versement.centimes / 100).toFixed(2)} € (CRG du mois manquant ou différent)`); continue; }
       }
       // comptes d'un bien suivi (biens[].releves) : leur compte-rendu lu au même montant est exigé ; les autres comptes (hors LMNP)

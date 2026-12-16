@@ -114,6 +114,20 @@
 | 5.14 | 16/12/2026 | D360 (TRE1) : ligne Airbnb à 1 centime d'arrondi prise si montant = versement lu = crédit bancaire, avec mention ; avoir non remboursable = sans argent ; pièce sans paiement trouvé ni souvenir de Franck = non retenue (prudence). |
 | 5.15 | 16/12/2026 | D361 (TRE1) : lignes identiques d'un même relevé = opérations distinctes ; doublon seulement entre deux relevés. |
 | 5.16 | 16/12/2026 | D362 (TRE1) : débit cité au registre (banque, JJ/MM, montant) = paiement lu ; lignes citant un même débit = un groupe (part d'un débit). |
+| 5.20 | 16/12/2026 | D367 (TRE1, PRV4) : retenue de plateforme, « Rangé » + objet qui nomme la pièce (numéro ou date) = pièce nommée. |
+| 5.21 | 16/12/2026 | D368 (TRE1) : registre seul, réservation annulée et remboursée = revenu 0, dépense sans pièce = non déduite (prudence) ; Booking nov. en attente du relevé BRED. |
+| 5.22 | 16/12/2026 | D369 (TRE1) : écart gérant : versement reçu ≠ rapport de la conciergerie, loyer et retenues du rapport, différence comptée à part avec son détail, hors « à prouver ». |
+| 5.23 | 16/12/2026 | D371 (TRE1, PRV4) : mail daté du fournisseur qui cite son dossier ou sa commande = pièce d'un avoir. |
+| 5.24 | 16/12/2026 | D372 (TRE1, COL) : opération attendue après le dernier relevé lu = lecture en ligne demandée au robot du PC (lecture seule), plus jamais « attendre le relevé suivant ». |
+| 5.25 | 16/12/2026 | D373 (TRE1, COL) : la demande de lecture en ligne porte la commande exacte du robot du PC (site et compte lus dans config/comptes.json) |
+| 5.26 | 16/12/2026 | D374 (COL21) : devise lue : signe seul sans centimes ignoré, devise du nom du fichier prioritaire, THB ; règles Chelsy (chèque du don en 401) et FCI (Fideliance en 622600) |
+| 5.27 | 16/12/2026 | D375 (TRE1, forme) : sous la trésorerie nette, une ou deux lignes simples (lignes à prouver et montant), détail au clic |
+| 5.28 | 16/12/2026 | D376 (TRE1) : chaque dépense pas encore reliée à un débit lu est listée (date, libellé, montant, lien) |
+| 5.29 | 16/12/2026 | D377 (TRE1) : erreurs de lecture des relevés de versement limitées à l'année ; réservation annulée tranchée au registre plus redite |
+| 5.30 | 16/12/2026 | D378 (TRE1) : prêt débité en 2 lignes le même mois dont la somme = l'échéance lue des autres mois = une échéance, pas d'alerte « plusieurs débits » |
+| 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
+| 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
+| 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |
 | 4.87 | 15/12/2026 | D255 : bloc de commissions égal au centime aux retenues lues sur les relevés reliés de chaque mois cité = couvert (ni compté deux fois ni à découper). | Claude |
 | 4.86 | 15/12/2026 | D320 (point 45, PRV2) : bouton du registre LMNP dans l'onglet Papiers (recette oubliée, ligne corrigée), route op=registre-ligne, 2e clic de confirmation. | Claude |
 | 4.78 | 15/12/2026 | D315-D316 (points 3 et 6) : bunq principal compte mixte (pas le Crédit Agricole, compte de 3 biens) (perso par défaut sans piste LMNP) ; payeurs hors LMNP écrits avec date et source (parking de Montévrain) ; remboursement d'une commande rapproché par son n° au centime. |

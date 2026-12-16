@@ -19,6 +19,10 @@ const sansAccent = (/** @type {any} */ t) => String(t || '').normalize('NFD').re
 const cts = (/** @type {any} */ v) => (typeof v === 'number' && isFinite(v) ? Math.round(v) : null);
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
 const MOTS_VIDES = new Set(['divers', 'impots', 'impot', 'services', 'france', 'assurance', 'les', 'des', 'sas', 'sarl']);
+// D369 : jours admis après la fenêtre d'un versement de gérant pour le versement reçu avec écart (cas lu : rapport payé du 1er au 10, reçu le 12)
+const ECART_APRES = 5;
+// relecture D369 : écart admis au plus ce pourcentage du versement du relevé (plus grand lu : 16 %)
+const ECART_MAX_PC = 25;
 
 /** Fenêtre de dates [début, fin] (jours) où chercher le paiement d'une ligne datée d (AAAA-MM-JJ, AAAA-MM ou AAAA). */
 export function fenetre(d, an) {
@@ -41,7 +45,9 @@ const cheminPiece = (/** @type {any} */ t) => sansAccent(String(t || '').replace
 const memeChemin = (/** @type {string} */ a, /** @type {string} */ b) => { if (!a || !b) return false; const [c, l] = a.length <= b.length ? [a, b] : [b, a]; return c.split('/').length >= 2 && (l === c || l.endsWith(`/${c}`)); };
 // D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; D354 : appel de fonds, avis d'échéance ; jamais un relevé, « manquant » ni « ? »)
 // D362 : « bon de livraison » nommé = pièce ; justificatif « Rangé » (papier rangé au dossier) quand l'objet nomme le ticket ou la facture
-export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); const o = String((c && c.objet) || ''); return !!t && (/factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance|bon de livraison/i.test(t) || (/^rang[ée]$/i.test(t) && /\b(ticket|facture)\b/i.test(o) && !/manquant|introuvable|[àa] trouver|\?|\bsans\b|\bpas d|perdu|absent/i.test(o))) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
+// relecture D371 : le mail pièce doit nommer le fournisseur de la ligne (un mot d'au moins 3 lettres de son nom)
+const mailDuFournisseur = (/** @type {any} */ c, /** @type {string} */ t) => { const z = sansAccent(t); return sansAccent((c && c.fournisseur) || '').split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !MOTS_VIDES.has(w)).some((w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(z)); };
+export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); const o = String((c && c.objet) || ''); return !!t && (/factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance|bon de livraison|preuve d.achat/i.test(t) || (/\bmail\b/i.test(t) && /\b(dossier|n[°o]|r[ée]f[ée]rence|commande)\s*:?\s*\d{4,}/i.test(t) && /\b\d{2}\/\d{2}\/\d{4}\b/.test(t) && mailDuFournisseur(c, t)) || (/^rang[ée]$/i.test(t) && /\b(ticket|facture)\b|preuve d.achat/i.test(o) && !/manquant|introuvable|[àa] trouver|\?|\bsans\b|\bpas d|perdu|absent/i.test(o))) && !/(^|[^a-zà-ÿ])relev|manquant|introuvable|[àa] trouver|\?|\bsans\b|\bpas d|\baucun|non fourni|perdu|absent|[àa] relancer|[àa] demander|[àa] obtenir|en attente|demand[ée]|attendu|envoy[ée]|non re[çc]u|pas re[çc]u|r[ée]clam/i.test(t); }; // D366 : « prélèvement » ≠ relevé ; preuve d'achat = pièce ; D371 : mail du fournisseur daté qui cite son dossier, sa commande ou sa référence = pièce
 
 // D359 (Franck 16/12/2026 : Monoprix, cordonnerie « payé en liquide ») : remarque « payé en espèces / en liquide » sans doute
 // (jamais « probable », « ? », « à vérifier », « pas payé ») + Justificatif qui nomme un ticket ou une facture = payée sans débit.
@@ -311,9 +317,10 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
  * (api/_compta_releves.js), lu avant l'étape 1 (étape 0).
  * D251 : nommes = locataires nommés sans gérant (config/lmnp.json › cashflow.payeursNommes) : payeur = le nom lu, en entier.
  * D257 : parReleve = payeurs dont les versements se lisent sur un relevé (config/lmnp.json › cashflow.payeursParReleve).
- * @param {{ loyers: any[], retenues?: any[], persos?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
+ * D369 : ecartGerant = gérants ou conciergeries dont l'écart versement reçu − versement du relevé est admis (config › cashflow.ecartGerant).
+ * @param {{ loyers: any[], retenues?: any[], persos?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any, ecartGerant?: RegExp|null }} p
  */
-export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
+export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null, ecartGerant = null }) {
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
     .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string>, retenuesCouvertes?: Set<string> }} */ (new Map()), prises = new Set();
@@ -341,18 +348,41 @@ export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, 
     const V = releves.versements.filter((v) => v && v.id && !v.mandant && v.centimes > 0 && /^\d{4}-\d\d-\d\d$/.test(String(v.du)) && /^\d{4}-\d\d-\d\d$/.test(String(v.au)))
       .map((v) => ({ v, bs: [...new Set(releves.lignes.filter((l) => l && l.versement === v.id && l.bien).map((l) => l.bien))], p: sansAccent(v.payeur) }))
       .filter((x) => x.bs.length)
-      .map((x) => ({ ...x, cand: C.filter((c) => c.c === x.v.centimes && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : !!x.p && c.lib.includes(x.p))) }));
+      .map((x) => ({ ...x, cand: C.filter((c) => c.c === x.v.centimes && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : !!x.p && c.lib.includes(x.p))) }))
+      // D364 : plusieurs crédits au centime dans la fenêtre (virement du gérant + virement interne du propriétaire du même montant sur
+      // le compte du bien) : seul celui dont le libellé nomme le payeur est gardé, s'il est l'unique à le nommer ; sinon rien (inchangé)
+      .map((x) => { const re = x.p ? new RegExp(`(^|[^a-z0-9])${x.p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`) : null; const n = x.cand.length > 1 && re ? x.cand.filter((c) => re.test(c.lib)) : []; return n.length === 1 ? { ...x, cand: n } : x; });
     const vise = new Map();
     for (const x of V) for (const c of x.cand) vise.set(c.i, (vise.get(c.i) || 0) + 1);
     const vu = new Map();
     for (const x of V) if (x.cand.length === 1 && vise.get(x.cand[0].i) === 1) vu.set(x.v.id, x.cand[0]);
+    // D369 (coordinateur 16/12/2026 18 h 12, règle d'expert-comptable) : gérant ou conciergerie listé (config/lmnp.json ›
+    // cashflow.ecartGerant) dont le versement lu sur son relevé n'a aucun crédit au centime : les crédits qui le nomment (mot entier),
+    // libres, dans la fenêtre du versement prolongée de ECART_APRES jours, candidats d'aucun autre versement, sont le versement reçu.
+    // Le loyer et les retenues restent ceux du relevé (pièce) ; la différence crédits − versement du relevé est un « écart gérant »
+    // (ecartGerant, centimes, sur la 1re ligne du 1er groupe), compté en trésorerie et montré avec son détail, hors « à prouver ».
+    const ecarts = new Map();
+    if (ecartGerant) {
+      const motDe = (/** @type {string} */ p) => new RegExp(`(^|[^a-z0-9])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`);
+      const ouverts = V.filter((x) => !vu.has(x.v.id) && x.p && new RegExp(ecartGerant.source, 'i').test(x.p))
+        .map((x) => ({ ...x, xs: C.filter((c) => !pris.has(c.i) && !vise.has(c.i) && motDe(x.p).test(c.lib) && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) + ECART_APRES && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : true) && !V.some((y) => y !== x && y.p === x.p && jour(c.date) >= jour(y.v.du) && jour(c.date) <= jour(y.v.au))) }));
+      const n = new Map();
+      for (const x of ouverts) for (const c of x.xs) n.set(c.i, (n.get(c.i) || 0) + 1);
+      for (const x of ouverts) {
+        if (!x.xs.length || x.xs.some((c) => n.get(c.i) !== 1)) continue;
+        const recu = x.xs.reduce((a, c) => a + c.c, 0);
+        if (Math.abs(recu - x.v.centimes) * 100 > ECART_MAX_PC * x.v.centimes) continue; // relecture D369 : écart trop grand = autre chose (remboursement, dépôt) : rien
+        vu.set(x.v.id, x.xs.length === 1 ? x.xs[0] : { i: `ecart:${x.v.id}`, xs: x.xs });
+        ecarts.set(x.v.id, { ecart: recu - x.v.centimes, recu, releve: x.v.centimes, credits: x.xs.map((c) => `${c.date} ${(c.c / 100).toFixed(2).replace('.', ',')}`), fichier: x.v.fichier });
+      }
+    }
     // D250 : mouvement du compte mandant de l'agence (relevé de gérance lu sans erreur) = mouvement lu : aucun crédit bancaire pris
     for (const v of releves.versements) if (v && v.id && v.mandant && !v.bloque) vu.set(v.id, { i: `mandant:${v.id}`, mandant: true, fichier: v.fichier });
     // relecture D250 : un virement de l'agence au propriétaire (acompte) n'est qu'un transfert du compte mandant vers la banque :
     // jamais un 2e encaissement ; les crédits qui nomment un payeur tenu en compte mandant ne servent à aucune autre étape
     const mandants = [...new Set(releves.versements.filter((v) => v && v.mandant && v.payeur).map((v) => sansAccent(v.payeur)))];
     for (const c of C) if (mandants.some((p) => c.lib.includes(p))) pris.add(c.i);
-    const G = new Map();
+    const G = new Map(), ecartsPoses = new Set();
     for (const l of releves.lignes) {
       if (!l || !l.bien || !/^\d{4}-\d\d$/.test(String(l.mois)) || typeof l.loyer !== 'number') continue;
       const k = `${sansAccent(l.payeur)}|${l.bien}|${l.mois}`;
@@ -369,9 +399,10 @@ export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, 
       // reçu (relecture D248)
       const ks = [...libres].filter((j) => R[j].p === p && R[j].bien === b && R[j].m === m);
       const egales = ks.reduce((a, j) => a + R[j].v, 0) === g.retenues;
-      const xs = [...new Set([...g.versements].map((id) => vu.get(id)))];
+      const xs = [...new Set([...g.versements].map((id) => vu.get(id)))].flatMap((x) => (x && Array.isArray(x.xs) ? x.xs : [x]));
       xs.forEach((x) => pris.add(x.i)); // crédit pris seulement par un groupe prouvé
-      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m, ...(g.arrondis.length && n === 0 ? { arrondis: g.arrondis } : {}) }));
+      const ec = [...g.versements].filter((id) => ecarts.has(id) && !ecartsPoses.has(id)); ec.forEach((id) => ecartsPoses.add(id)); // D369 : un écart posé une fois
+      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m, ...(g.arrondis.length && n === 0 ? { arrondis: g.arrondis } : {}), ...(ec.length && n === 0 ? { ecartGerant: ec.reduce((a, id) => a + ecarts.get(id).ecart, 0), ecartDetail: ec.map((id) => ecarts.get(id)) } : {}) }));
       if (egales) deduit(ks); else ks.forEach((j) => { libres.delete(j); couvertes.add(R[j].id); }); // remplacées par retenuesReleve
     }
   }

@@ -90,8 +90,10 @@ const marquesDe = (d, cfg) => cfg.devises.marques[d].join('|');
 // montants d'une ligne écrits avec la marque de la devise, avant ou après le nombre
 function montantsDevise(ligne, d, cfg) {
   const m = marquesDe(d, cfg);
-  const re = new RegExp(`(?:(?:${m})\\s?(${NOMBRE}))|(?:(${NOMBRE})\\s?(?:${m}))`, 'g');
-  return [...ligne.matchAll(re)].map((x) => lireMontant(x[1] || x[2])).filter((n) => n != null);
+  const re = new RegExp(`(?:(${m})\\s?(${NOMBRE}))|(?:(${NOMBRE})\\s?(${m}))`, 'g');
+  // D374 : un signe seul ($, £, ฿…) devant ou après un nombre SANS centimes n'est pas un montant (« $ 91100 Corbeil » = code postal
+  // lu par l'OCR, pris pour 91 100 USD) ; les codes en lettres (USD, EUR, THB) restent lus avec ou sans centimes
+  return [...ligne.matchAll(re)].filter((x) => /[A-Za-z]/.test(x[1] || x[4] || '') || /[.,]\d{1,2}$/.test(x[2] || x[3] || '')).map((x) => lireMontant(x[2] || x[3])).filter((n) => n != null);
 }
 
 /** Devise lue (celle qui revient le plus souvent à côté d'un montant ; XML d'abord) et montant total dans cette devise.
