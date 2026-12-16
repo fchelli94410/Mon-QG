@@ -41,11 +41,18 @@ test('D344 : date hors de ±3 jours : question ; groupe servi une seule fois', (
   const r = jugerEntreesLMNP({ entrees: [e('Banque Test', '2031-05-30', 500, 'VIR X')], recettes: [lmnp, perso], auj: '2031-06-01' });
   assert.equal(ligne(r, '2031-05-30', 500).statut, 'question');
   const r2 = jugerEntreesLMNP({ entrees: [e('Banque Test', '2031-05-22', 500, 'VIR X'), e('Banque Test', '2031-05-23', 500, 'VIR X')], recettes: [lmnp, perso], auj: '2031-06-01' });
-  assert.equal(r2.lignes.filter((l) => l.statut === 'classée').length, 1);
+  assert.equal(r2.lignes.filter((l) => l.statut === 'classée').length, 0, 'deux crédits possibles pour un groupe : question pour les deux (relecture D344)');
 });
 
 test('D344 : la part LMNP seule (même montant que la ligne Oui) reste reconnue par la règle 1', () => {
   const r = jugerEntreesLMNP({ entrees: [e('Banque Test', '2031-05-22', 300, 'VIR X')], recettes: [lmnp, perso], auj: '2031-06-01' });
   assert.equal(ligne(r, '2031-05-22', 300).statut, 'classée');
   assert.notEqual(ligne(r, '2031-05-22', 300).sorte, 'recette mixte');
+});
+
+test('D344 relecture : plateforme, date sans jour : jamais de recette mixte', () => {
+  const pf = jugerEntreesLMNP({ entrees: [e('Banque Test', '2031-05-22', 500, 'VIR X')], recettes: [{ ...lmnp, Source: 'Booking' }, { ...perso, Source: 'Booking' }], auj: '2031-06-01' });
+  assert.notEqual(ligne(pf, '2031-05-22', 500).sorte, 'recette mixte');
+  const sj = jugerEntreesLMNP({ entrees: [e('Banque Test', '2031-05-22', 500, 'VIR X')], recettes: [{ ...lmnp, Date: '05/2031' }, { ...perso, Date: '05/2031' }], auj: '2031-06-01' });
+  assert.equal(ligne(sj, '2031-05-22', 500).statut, 'question');
 });
