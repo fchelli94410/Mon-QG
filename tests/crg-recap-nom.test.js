@@ -26,3 +26,20 @@ test('BLOQUANT D343 : état récapitulatif seul : virement = Σ des comptes au c
   assert.equal(r.versement.centimes, 146993);
   assert.equal(r.comptes.length, 3);
 });
+
+test('BLOQUANT D343 relecture : récapitulatif seul avec un compte au débit : sens lu sur le CRG de ce compte dans un autre fichier ; CRG absent ou différent → rien', async () => {
+  const { normaliserReleves } = await import('../api/_compta_releves.js');
+  const t = `001 00001 Fait le : 15/10/2031\nCOMPTE-RENDU DE GERANCE\nEtat récapitulatif de vos comptes\n00001 1 rue Fictive 483.32 €\n00002 1 rue Fictive 25.94 €\n00003 1 rue Fictive 482.81 €\nFolio 1 Soit à vous devoir la somme de\nRèglement par virement de\n940.19 €`;
+  const rc = lireCompteRenduGerance(t, 'recap.pdf');
+  assert.deepEqual(rc.erreurs, [], 'récapitulatif seul : pas d’erreur, sens à lire ailleurs');
+  assert.equal(rc.signeInconnu, true);
+  const crg = (compte, verse) => ({ fichier: `crg ${compte}`, mois: '2031-10', lots: [{ compte, loyer: Math.max(verse, 0) + 1000, retenues: 1000 - Math.min(verse, 0), autres: [], verse }], comptes: [], erreurs: [] });
+  const B = [{ id: 'g', nom: 'G' }], R = { versements: { gerance: { type: 'gerance', payeur: 'agencez', comptes: { g: ['00001'] } } } };
+  const ok = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00002', -2594), crg('00003', 48281), rc] });
+  assert.ok(ok.versements.some((v) => v.centimes === 94019 && v.du === '2031-10-13'), 'récapitulatif pris avec le sens lu sur les CRG');
+  const manque = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00003', 48281), rc] });
+  assert.ok(!manque.versements.some((v) => v.du === '2031-10-13'), 'CRG du compte au débit manquant : récapitulatif inutilisable');
+  assert.ok(manque.erreurs.some((e) => /somme des comptes/.test(e)));
+  const faux = normaliserReleves({ biens: B, regles: R, gerance: [crg('00001', 48332), crg('00002', 2594), crg('00003', 48281), rc] });
+  assert.ok(!faux.versements.some((v) => v.centimes === 94019), 'compte lu au crédit : la somme ne tombe pas, rien');
+});

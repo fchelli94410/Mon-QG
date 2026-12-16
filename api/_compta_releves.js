@@ -132,6 +132,10 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
     }
     for (const rc of recaps.values()) {
       const m0 = rc.faitLe.slice(0, 7);
+      if (rc.signeInconnu) { // D343 : sens de chaque compte lu sur son CRG du mois (tous fichiers) ; un compte non lu ou un écart = rien
+        const vals = rc.comptes.map((/** @type {any} */ c) => { const l = lots.get(`${m0}|${c.compte}`); return c.centimes === 0 ? 0 : l && !l.ko && typeof l.verse === 'number' && Math.abs(l.verse) === c.centimes ? l.verse : null; });
+        if (vals.some((v) => v === null) || vals.reduce((a, v) => a + v, 0) !== rc.versement.centimes) { erreurs.push(`${rc.fichier} : somme des comptes ≠ virement ${(rc.versement.centimes / 100).toFixed(2)} € (CRG du mois manquant ou différent)`); continue; }
+      }
       // comptes d'un bien suivi (biens[].releves) : leur compte-rendu lu au même montant est exigé ; les autres comptes (hors LMNP)
       // sont lus sur l'état récapitulatif lui-même (Σ comptes = virement, contrôlé par le lecteur)
       const suivis = rc.comptes.filter((/** @type {any} */ c) => bienDuCompte(c.compte));

@@ -132,11 +132,12 @@ test('CRG + état récapitulatif : le virement unique se partage au centime entr
   assert.deepEqual(r.lots.map((l) => [l.compte, l.loyer, l.retenues]), [['00901', 70010, 11221], ['00902', 0, 2500], ['00903', 100000, 10000]]);
 });
 
-test('état récapitulatif seul : un compte au débit sans son CRG = erreur (sens non lisible)', () => {
+test('état récapitulatif seul : un compte au débit sans son CRG = sens non lisible, à lire sur les CRG des autres fichiers (D343)', () => {
   const r = lireCompteRenduGerance(recap([['00901', '587.89'], ['00902', '25.00'], ['00903', '900.00']], '1 462.89'), 'recap.pdf');
   assert.equal(r.versement.centimes, 146289);
   assert.equal(r.mois, '2031-03');
-  assert.match(r.erreurs.join(' '), /au débit, fournir son CRG/);
+  assert.deepEqual(r.erreurs, [], 'D343 : le CRG du compte peut être dans un autre fichier ; contrôle dans normaliserReleves (tests/crg-recap-nom.test.js)');
+  assert.equal(r.signeInconnu, true);
   const ok = lireCompteRenduGerance(recap([['00901', '587.89'], ['00902', '0.00'], ['00903', '900.00']], '1 487.89'), 'recap.pdf');
   assert.deepEqual(ok.erreurs, []);
 });

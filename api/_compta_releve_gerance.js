@@ -189,7 +189,7 @@ export function lireCompteRenduGerance(texte, fichier = '') {
 
   const lots = crgs.map((c) => ({ lot: c.compte ? `compte ${c.compte}` : '?', compte: c.compte, locataires: c.locataires, loyer: c.loyer, retenues: c.retenues, retenuesDetail: c.retenuesDetail, autres: c.autres, verse: c.resultat }));
   /** @type {{ date: string|null, centimes: number|null }} */
-  let versement = { date: null, centimes: null };
+  let versement = { date: null, centimes: null }, signeInconnu = false;
   if (recap) {
     versement = { date: null, centimes: recap.total };
     // Sens de chaque ligne : celui du CRG du compte quand il est fourni ; sinon positif, et le total le confirme ou non.
@@ -201,7 +201,10 @@ export function lireCompteRenduGerance(texte, fichier = '') {
         signe += c.resultat;
       } else { signe += l.centimes; if (l.centimes) inconnu = true; }
     }
-    if (recap.total !== null && signe !== recap.total) {
+    // D343 (relecture) : état récapitulatif seul dans son fichier, un compte au débit : le sens se lit sur les CRG des autres
+    // fichiers du même mois (api/_compta_releves.js normaliserReleves), jamais deviné ici
+    if (recap.total !== null && signe !== recap.total && inconnu && !crgs.length) signeInconnu = true;
+    else if (recap.total !== null && signe !== recap.total) {
       erreurs.push(inconnu
         ? `${fichier} : somme des comptes ${euros(signe)} ≠ virement ${euros(recap.total)} : un compte est au débit, fournir son CRG pour le lire`
         : `${fichier} : somme des comptes ${euros(signe)} ≠ virement ${euros(recap.total)}`);
@@ -213,7 +216,7 @@ export function lireCompteRenduGerance(texte, fichier = '') {
     const net = somme(lots.map((l) => l.loyer - l.retenues + somme(l.autres.map((a) => a.centimes))));
     if (net !== recap.total) erreurs.push(`${fichier} : Σ(loyer − retenues ± autres) ${euros(net)} ≠ virement ${euros(recap.total)}`);
   }
-  return { source: 'CRG (compte-rendu de gérance)', fichier, mois, lots, comptes: recap ? recap.comptes : [], faitLe: recap ? recap.faitLe : null, versement, erreurs };
+  return { source: 'CRG (compte-rendu de gérance)', fichier, mois, lots, comptes: recap ? recap.comptes : [], faitLe: recap ? recap.faitLe : null, versement, erreurs, ...(signeInconnu ? { signeInconnu: true } : {}) };
 }
 
 // ───────────────────────────── 2. Relevé de gérance (Cabinet Poulet) ─────────────────────────────
