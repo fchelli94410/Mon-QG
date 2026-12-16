@@ -57,3 +57,8 @@ test('BLOQUANT D362 : « 45,59 + 45,59 + 45,59 » = trois débits identiques, ni
   assert.notEqual(relierPaiements({ lignes: [c], debits: trois.slice(0, 2), an: 2031 }).get('a').comment, 'somme');
   assert.notEqual(relierPaiements({ lignes: [c], debits: [...trois, deb(45.59, '2031-04-01')], an: 2031 }).get('a').comment, 'somme');
 });
+
+test('BLOQUANT D362 : date de carte puis date du relevé = un seul débit ; date sans montant non trouvée = ignorée', () => {
+  const m = relierPaiements({ lignes: [l('a', 947, 'débit SG 25/07 « X » 9,47 ; lu : SG 27/07 « CARTE 25/07 X » 9,47 ; relevé SG du 22/04 p. 3')], debits: [deb(9.47, '2031-07-27')], an: 2031 });
+  assert.equal(m.get('a').comment, 'somme'); assert.equal(m.get('a').debits.length, 1);
+});

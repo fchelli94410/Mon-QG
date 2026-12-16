@@ -82,7 +82,12 @@ export function citesDe(lignes, D, pris, an) {
         const k = `${banque[1].source}|${m[3]}/${m[4]}|${mt}`, f = (fois.get(mt) || 0) + 1; fois.set(mt, f);
         if (trouves.has(`${k}|${f}`)) continue;
         const deja = new Set(trouves.values());
-        const ds = D.filter((x) => !x.credit && !pris.has(x.i) && !deja.has(x) && x.c === mt && banque[1].test(sansAccent(x.compte)) && jour(x.date) >= d0 && jour(x.date) <= d0 + 5 && (!x.bien || x.bien === c.bien) && (!x.pour || x.pour === c.bien));
+        const tous = D.filter((x) => !x.credit && !pris.has(x.i) && x.c === mt && banque[1].test(sansAccent(x.compte)) && jour(x.date) >= d0 && jour(x.date) <= d0 + 5 && (!x.bien || x.bien === c.bien) && (!x.pour || x.pour === c.bien));
+        // le même débit redit autrement (date de la carte puis date du relevé) : déjà trouvé, rien de plus
+        if (tous.length && tous.every((x) => deja.has(x))) continue;
+        const ds = tous.filter((x) => !deja.has(x));
+        // citation sans montant écrit (date seule, ex. « relevé SG du 22/04 ») et rien trouvé : ce n'est pas un débit cité, ignorée
+        if (!m[5] && !ds.length) { n--; continue; }
         // « 45,59 + 45,59 + 45,59 » : autant de débits identiques que de fois cité, ni plus ni moins
         const total = montants.filter((x) => x === mt).length;
         if (ds.length !== total - f + 1) { ko = true; break; }
