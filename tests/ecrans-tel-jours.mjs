@@ -16,7 +16,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
 import { lecteursAgenda } from '../api/_coeur/agendaVue.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
-import { MESURE } from './contraste.mjs';
+import { MESURE, LARGEUR } from './contraste.mjs';
 
 let pw = null;
 try { pw = createRequire(import.meta.url)('playwright'); } catch { /* pas dans ce dossier */ }
@@ -628,6 +628,16 @@ for (const [nom, regl, scheme] of [['clair', {}, 'light'], ['sombre', {}, 'dark'
   await pas('dossier', async () => { await pg.click(`.dos4-page [data-dossier="${DA}"]`); await pg.waitForSelector('.dos4.page #dossier-titre:not([aria-busy])'); });
   await pas('plus', () => onglet('plus', '.plus-tel:not(.charge)'));
   for (const [v, sel] of [['idees', '.idees7'], ['faire', '.tout4:not(.charge)'], ['unjour', '.unjour-tel:not(.charge)'], ['reglages', '#contenu'], ['rdv', '#contenu']]) await pas(v, async () => { await onglet('plus', '.plus-tel:not(.charge)'); await pg.click(`.plus-tel [data-vue="${v}"]`); await pg.waitForSelector(sel); });
+  await cx.close();
+}
+// C176 (ECR2, É9) : l'accueil à toutes les largeurs, texte à 100, 150 et 200 %
+for (const taille of [100, 150, 200]) for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [844, 390], [999, 860]]) {
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'light' });
+  await cx.addInitScript((r) => localStorage.setItem('qg_reglages', JSON.stringify(r)), { taille });
+  const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  await pg.goto(URL_); await pg.waitForSelector('.jt-jour.auj .jt-carte'); await pg.waitForTimeout(900);
+  const l = await pg.evaluate(LARGEUR); verifier(!l.length, `C176 (ECR2) ${width} × ${height}, ${taille} % : l'accueil tient ${l.slice(0, 4).join(' | ')}`);
   await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main

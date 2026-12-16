@@ -414,3 +414,9 @@ test('C173 (ECR15) : l’ordinateur reste en clair (Windows ou réglage en sombr
   assert.match(js, /new MutationObserver\(enClair\)/, 'changer un réglage ne remet pas le sombre');
   assert.match(css, /#rg-apparence\).*display: none/);
 });
+
+test('C176 (ECR2) : en grand texte, les tâches gardent leur place et le menu du bas passe à la ligne', () => {
+  const css = readFileSync(new URL('../public/huit.css', import.meta.url), 'utf8');
+  assert.match(css, /\.h8-huit \{ height: max\(calc\(100vh - var\(--h8-bas\)\), 37rem\)/);
+  assert.match(css, /:root\.grand \.h8-barre \{[^}]*flex-wrap: wrap/);
+});

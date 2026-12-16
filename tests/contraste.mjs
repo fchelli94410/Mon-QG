@@ -27,3 +27,19 @@ export const MESURE = (renforce = false) => {
   }
   return [...new Set(out)];
 };
+
+/** C176 (ECR2) : rien ne dépasse de l'écran, rien n'est coupé, au moins une tâche du jour se voit (rien = tout va bien). Passé à page.evaluate : se suffit à lui-même. */
+export const LARGEUR = () => {
+  const d = globalThis.document, L = globalThis.innerWidth, H = globalThis.innerHeight, st = globalThis.getComputedStyle, out = [];
+  const nom = (e) => (e.className || e.tagName) + ' « ' + e.textContent.trim().slice(0, 25) + ' »';
+  if (d.documentElement.scrollWidth - L > 1) out.push('page plus large que l’écran');
+  for (const e of d.querySelectorAll('body *')) {
+    const b = e.getBoundingClientRect(), c = st(e);
+    if (!b.width || b.width <= 1 || !b.height || c.visibility === 'hidden' || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    if (/hidden|clip/.test(c.overflowX) && e.scrollWidth > e.clientWidth + 1) out.push('coupé ' + nom(e));
+    if (b.left < L && b.right > L + 2 && !e.closest('.jt-jour:not(.auj), .h8-col')) out.push('dépasse ' + nom(e));
+  }
+  const vues = [...d.querySelectorAll('.jt-jour.auj .jt-carte, .h8-col.auj .h8-carte')].filter((e) => { const b = e.getBoundingClientRect(), z = e.parentElement.getBoundingClientRect(); return b.top >= 0 && b.top + 20 < Math.min(H - 60, z.bottom) && b.left >= 0; });
+  if (!vues.length) out.push('aucune tâche du jour visible');
+  return [...new Set(out)];
+};
