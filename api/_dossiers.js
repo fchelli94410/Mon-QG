@@ -408,7 +408,9 @@ export async function verifierDocumentsDossiers(chercherFichiers, etat = {}, { b
     const manquants = (d.fiche.documents || []).filter((x) => !x.recu).slice(0, 6);
     if (manquants.length > reste) return { cochees: n, tourFini: false, vues: aVoir.length - depart.length + depart.indexOf(d) };
     const fichiers = [];
-    for (const m of manquants) { reste--; fichiers.push(...(await chercherFichiers(m.mots.join(' ')))); }
+    // C162 : 3 recherches à la fois (27 s l'une après l'autre le 16/12 : la fin du tri était reportée) ; ordre gardé, une panne lève toujours
+    for (let i = 0; i < manquants.length; i += 3) fichiers.push(...(await Promise.all(manquants.slice(i, i + 3).map((m) => chercherFichiers(m.mots.join(' '))))).flat());
+    reste -= manquants.length;
     const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui, d.titre || '');
     if (coches.length) {
       const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
