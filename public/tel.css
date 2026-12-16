@@ -238,10 +238,10 @@ body.tel .bt-av b { font-size: 18px; }
 body.tel .bt-barre { height: 8px; margin: 6px 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
 body.tel .bt-barre i { display: block; height: 100%; border-radius: 4px; background: #A8E6A1; transition: width .3s; }
 body.tel .bt-cpts { display: flex; gap: 6px; }
-body.tel .bt-c { flex: 1; min-width: 0; min-height: 48px; padding: 6px 2px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .16); color: #FFFFFF; font-family: inherit; text-align: center; font-size: 13px; line-height: 1.2; }
+body.tel .bt-c { flex: 1; min-width: 0; min-height: 48px; padding: 6px 2px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .16); color: #FFFFFF; font-family: inherit; text-align: center; font-size: 16px; line-height: 1.15; }
 body.tel .bt-c:active { background: rgba(255, 255, 255, .34); }
 body.tel .bt-c b { display: block; font-size: 22px; }
-:root.grand body.tel .bt-c { font-size: 14px; }
+:root.grand body.tel .bt-c { font-size: 17px; }
 :root.grand body.tel .bt-c b { font-size: 26px; }
 /* C171 : les panneaux des jours et leurs cartes restent clairs quand l'iPhone est en sombre : leurs textes gardent donc les teintes claires de v4.css (avant : texte clair sur carte blanche, illisible) */
 body.tel .a4.jt :is(.jt-jour, .jt-zoom) { --fond: #F8F5EF; --surface: #FFFFFF; --texte: #1F2328; --gris: #4A4D53; --trait: #BFC2C7; --filet: #ECE7DF; --pale: #F2EEE7; --accent: #2463CF; --accent-fond: #2463CF; --accent-pale: #E8F0FD; --bleu-pale: #EEF3FC; --corail-texte: #B3442B; --corail-trait: #C8705A; --vert: #2E9E62; --vert-pale: #E2F3E9; --contour: #898D93; --zero: #64686F; --piste: #EBEFF6; --carte: #FFFFFF; --doux: #4A4D53; --doux-fond: #F2EEE7; --bleu: #2463CF; color-scheme: light; color: var(--texte); }
@@ -250,7 +250,7 @@ body.tel .a4.jt :is(.jt-jour, .jt-zoom) { --fond: #F8F5EF; --surface: #FFFFFF; -
 body.tel :is(input, textarea)::placeholder { color: var(--gris); opacity: 1; }
 body.tel .jt-jours { height: calc(100dvh - var(--barre) - 52px - var(--bandeau, 0px)); }
 :root.grand body.tel #bandeau-tel { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
-:root.grand body.tel .bt-av { font-size: 14px; }
+:root.grand body.tel .bt-av { font-size: 17px; }
 :root.grand body.tel .bt-barre { margin: 3px 4px 4px; }
 /* C140 : écrire une carte directement dans la colonne (Trello) */
 body.tel .jt-ajout[hidden] { display: none; }

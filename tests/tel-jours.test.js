@@ -130,9 +130,9 @@ test('B1 : 4 onglets du téléphone et le micro (C145) ; versions des fichiers n
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
   assert.match(onglets, /id="parler-tel" class="tel-seul"/);
-  assert.match(html, /tel\.css\?v=20/);
+  assert.match(html, /tel\.css\?v=21/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=20', '/jours-tel.js?v=23', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=21', '/jours-tel.js?v=23', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -227,4 +227,14 @@ test('C174 (ECR15) : contraste renforcé, jamais le bleu foncé sur fond sombre 
   assert.match(css, /@media \(prefers-color-scheme: dark\) \{ :root\.contraste:not\(\.clair\) body\.tel\.v4 \{[^}]*--accent: #9CC0FF/);
   assert.match(css, /prefers-contrast: more\) and \(prefers-color-scheme: dark/);
   assert.match(css, /\.jt-carte \.d \{[^}]*font-size: \.9412rem/);
+});
+
+test('C177 (ECR15) : aucun texte sous 16 px, sauf la barre du bas du téléphone (C130) et les pictogrammes', () => {
+  for (const f of ['tel.css', 'huit.css']) {
+    const css = fs.readFileSync(new URL('../public/' + f, import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    for (const r of css.split('}')) {
+      const [, n, u] = /font-size: ?([\d.]+)(px|rem)/.exec(r) || [], px = u === 'rem' ? n * 17 : Number(n);
+      if (n && px < 15.9) assert.match(r, /\.onglets button|\.h8-entre b|::before|::after/, f + ' : ' + r.trim().slice(0, 120));
+    }
+  }
 });

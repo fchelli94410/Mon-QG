@@ -420,3 +420,12 @@ test('C176 (ECR2) : en grand texte, les tâches gardent leur place et le menu du
   assert.match(css, /\.h8-huit \{ height: max\(calc\(100vh - var\(--h8-bas\)\), 37rem\)/);
   assert.match(css, /:root\.grand \.h8-barre \{[^}]*flex-wrap: wrap/);
 });
+
+test('ECR3, ECR12, ECR13 : les études d’écran (ordinateur et téléphone) citent leurs sources et couvrent chaque écran', () => {
+  for (const f of ['AUDIT-ECRANS-AGENDA-2026-12-14.md', 'AUDIT-ECRANS-TELEPHONE-2026-12-14.md']) {
+    const t = readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
+    assert.ok((t.match(/https?:\/\//g) || []).length >= 8, f + ' : sources citées');
+    for (const m of ['J\'attends', 'Dossiers', 'Idées', 'WCAG', 'HIG']) assert.ok(t.replaceAll('’', '\'').includes(m), f + ' : ' + m);
+  }
+  assert.match(readFileSync(new URL('../docs/DECISIONS-AGENDA.md', import.meta.url), 'utf8'), /\| C123 \|[^\n]*cette délégation remplace « maquette validée par Franck avant le code » d'ECR12/);
+});
