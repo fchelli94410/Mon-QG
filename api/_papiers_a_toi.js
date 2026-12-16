@@ -57,15 +57,45 @@ export async function apresDepot(an, lire, { maintenant = Date.now(), etat = nul
   // relecture D314 (GRAVE) : une lecture ratée n'est jamais « 0 ligne » : rien n'est changé (la demande ne se ferme pas sur une panne)
   if (en.erreur || en.alerte || en.absent || !Array.isArray(en.questions) || !Array.isArray(lu.juge.aJustifierListe)) return null;
   const depenses = lu.juge.aJustifierListe.length, entrees = en.questions.length;
+  const r = await ecrireDemande({ entite: 'lmnp', nom: 'Location meublée', an, depenses, entrees, maintenant, etat });
+  console.log(`À toi (papiers) : ${depenses} dépenses, ${entrees} entrées${r.ajoutee ? ', demande ajoutée' : ''}${r.fermees.length ? `, ${r.fermees.length} fermée(s)` : ''}`);
+  return r;
+}
+
+/** Écrit la demande d'une entité dans « À toi de faire » : état relu juste avant d'écrire, seul le changement de cette demande y
+ * est reporté (une réponse donnée entre-temps est gardée ; relecture D314).
+ * @param {{ entite: string, nom: string, an: number, depenses: number, entrees: number, maintenant?: number, etat?: any }} o */
+async function ecrireDemande({ entite, nom, an, depenses, entrees, maintenant = Date.now(), etat = null }) {
   const { listeDe } = await import('./_etat.js'), { CLE_A_TOI } = await import('./_a_toi.js');
   const E = /** @type {{ lire: (k: string) => Promise<any>, ecrire: (k: string, v: any) => Promise<any> }} */ (etat || await import('./_souvenirs.js').then((s) => ({ lire: s.etatLire, ecrire: s.etatEcrire })));
-  const r = majDemandePapiers(listeDe(await E.lire(CLE_A_TOI)), { entite: 'lmnp', nom: 'Location meublée', an, depenses, entrees, maintenant });
+  const r = majDemandePapiers(listeDe(await E.lire(CLE_A_TOI)), { entite, nom, an, depenses, entrees, maintenant });
   if (r.change) {
-    // relecture D314 : état relu juste avant d'écrire, seul le changement de cette demande y est reporté (une réponse donnée entre-temps est gardée)
-    const frais = listeDe(await E.lire(CLE_A_TOI)), change = new Map(r.liste.filter((x) => x && (x.sujet || '').startsWith(`${FAMILLE}|lmnp|${an}|`)).map((x) => [x.id, x]));
+    const frais = listeDe(await E.lire(CLE_A_TOI)), change = new Map(r.liste.filter((x) => x && (x.sujet || '').startsWith(`${FAMILLE}|${entite}|${an}|`)).map((x) => [x.id, x]));
     const fusion = [...frais.map((x) => (change.has(x.id) && x.statut === 'ouverte' ? change.get(x.id) : x)), ...[...change.values()].filter((x) => !frais.some((y) => y.id === x.id))];
     await E.ecrire(CLE_A_TOI, fusion);
   }
-  console.log(`À toi (papiers) : ${depenses} dépenses, ${entrees} entrées${r.ajoutee ? ', demande ajoutée' : ''}${r.fermees.length ? `, ${r.fermees.length} fermée(s)` : ''}`);
   return r;
+}
+
+/** D321 (16/12/2026, points 3 et 6, sociétés) : même demande mensuelle pour chaque société dont les relevés sont jugés,
+ * après la lecture de nuit des papiers de l'année ouverte (api/_garde.js). Une société sans débits jugés (perso : tranché dans la
+ * location meublée ; contrôle des participations : pas de relevé), ou dont la lecture est incomplète (relevé illisible ou mois sans relevé : « contrôle impossible »), n'est jamais touchée :
+ * une panne n'est jamais « 0 ligne » (la demande ne se ferme pas sur une panne).
+ * @param {number} an @param {any[]} etats états de etatGestion, dans l'ordre de ids @param {string[]} ids
+ * @param {{ maintenant?: number, etat?: any, avant?: (etape: string) => void }} [o] avant : contrôle de l'heure de fin (api/_garde.js avantEcriture) */
+export async function apresEtatsSocietes(an, etats, ids, { maintenant = Date.now(), etat = null, avant = () => {} } = {}) {
+  const faits = [];
+  for (let i = 0; i < ids.length; i++) {
+    const s = ids[i], d = etats[i], b = d && d.banque, en = b && b.entrees;
+    if (!d || d.erreur || !b || !Array.isArray(b.aJustifier) || !en || en.erreur || !Array.isArray(en.questions)) continue;
+    if ((Array.isArray(d.erreursLecture) && d.erreursLecture.length) || (Array.isArray(b.nonLus) && b.nonLus.length)) continue;
+    const vide = (x) => !Array.isArray(x) || !x.length;
+    if (b.etat === 'contrôle impossible' || !vide(b.moisManquants) || !vide(b.comptesManquants) || !vide(b.alertesFin)) continue;
+    const nom = String(d.nom || s);
+    avant(`À toi (papiers, ${s})`);
+    const r = await ecrireDemande({ entite: s, nom, an, depenses: b.aJustifier.length, entrees: en.questions.length, maintenant, etat });
+    faits.push({ societe: s, depenses: b.aJustifier.length, entrees: en.questions.length, ajoutee: !!r.ajoutee, fermees: r.fermees.length });
+  }
+  console.log(`À toi (papiers, sociétés) : ${faits.map((f) => `${f.societe} ${f.depenses} dépenses, ${f.entrees} entrées${f.ajoutee ? ', demande ajoutée' : ''}`).join(' ; ') || 'aucune société jugée'}`);
+  return faits;
 }

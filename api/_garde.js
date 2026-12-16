@@ -468,6 +468,8 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   for (let i = 0; i < ids.length; i += 2) etats.push(...await Promise.all(ids.slice(i, i + 2).map((s) => etatGestion(at, { societe: s, an }))));
   const incomplet = lecturesIncompletes(etats);
   if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet, versions };
+  // D321 (points 3 et 6) : sociétés aux relevés jugés = même demande mensuelle « À toi de faire » que la location meublée (année ouverte seulement)
+  const aToi = an === y ? await (await import('./_papiers_a_toi.js')).apresEtatsSocietes(an, etats, ids, { avant }).catch((e) => ({ erreur: `À toi (papiers, sociétés) : ${e.message}` })) : null;
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   const taches = { erreurs: /** @type {string[]} */ ([]) }, noter = (r) => { if (r && r.erreur) taches.erreurs.push(r.erreur); };
@@ -487,8 +489,8 @@ async function papiersSansLimite({ annee, finA = Date.now() + LIMITE_PAPIERS_MS 
   if (an === y) avant('rien en trop');
   const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at, avant }).catch((e) => ({ erreur: e.message })) : null;
   // 07/12 (relecture) : une suite en échec n'est plus un « ok » (robot rouge, erreurs affichées par controles-nuit.yml)
-  const erreurs = erreursSuites({ taches, demandes: seules, boite, rien_en_trop: rien, versions });
-  return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, taches, demandes: seules, boite, rien_en_trop: rien, versions };
+  const erreurs = erreursSuites({ taches, demandes: seules, boite, rien_en_trop: rien, versions, a_toi: aToi });
+  return { ok: !erreurs.length, ...(erreurs.length ? { erreur: erreurs.join(' ; '), erreurs } : {}), papiers: liste.length, liste, a_trancher: trancher.length, trancher, taches, demandes: seules, boite, rien_en_trop: rien, versions, a_toi: aToi };
 }
 // 07/12 (point 2, COL4) : étape de nuit LÉGÈRE de la question « c'est quoi ? » : une société et une année par appel (robot
 // controles-nuit.yml), seulement dossiers, décisions et fiches (etatClassement, ni banque ni mails), bornée à LIMITE_PAPIERS_MS.
