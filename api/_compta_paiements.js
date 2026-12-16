@@ -181,7 +181,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   // ligne) = son montant TTC au centime ; un débit qui cite le n° hors de la fenêtre ou déjà pris : rien
   const REF = /\b\d{3}-\d{7}-\d{7}\b/g, refsDe = (/** @type {any} */ c) => [...new Set(String(`${c.objet || ''} ${c.justificatif || ''} ${c.remarque || ''}`).match(REF) || [])];
   for (const c of sansDebit) {
-    if (mixtes.has(c.id) || !(cts(c.montant) > 0)) continue;
+    if (mixtes.has(c.id) || !(Number(cts(c.montant)) > 0)) continue;
     const rs = refsDe(c);
     if (rs.length !== 1 || (lignes || []).filter((o) => o && o.id !== c.id && refsDe(o).includes(rs[0])).length) continue;
     const re = new RegExp(`(^|[^0-9])${rs[0]}([^0-9]|$)`); // relecture D358 : n° entier, jamais dans un nombre plus long
@@ -189,7 +189,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const d0 = jour(String(c.date).length === 7 ? `${c.date}-01` : String(c.date).slice(0, 10));
     if (!tous.length || !isFinite(d0) || tous.some((x) => pris.has(x.i) || jour(x.date) < d0 || jour(x.date) > d0 + 40 || (x.bien && x.bien !== c.bien) || (x.pour && x.pour !== c.bien))) continue;
     if (tous.some((x) => x.defaut) && !pieceAchatNommee(c)) continue; // relecture D358 : comme D350, débit perso par défaut seulement si la ligne nomme sa pièce
-    if (tous.reduce((a, x) => a + x.c, 0) !== cts(c.montant)) continue;
+    if (tous.reduce((a, x) => a + Number(x.c), 0) !== cts(c.montant)) continue;
     tous.forEach((x) => pris.add(x.i)); mixtes.add(c.id);
     out.set(c.id, { comment: 'somme', debits: tous, cle: cleLigne(c), detail: `${tous.length} prélèvements citant la commande ${rs[0]}` });
   }
