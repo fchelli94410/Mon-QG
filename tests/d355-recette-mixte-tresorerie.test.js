@@ -42,3 +42,21 @@ test('BLOQUANT D355 : recette dont la référence (n° de sinistre) est dans le 
   assert.equal(ok(cre(329.98, 'VIREMENT W / 19114957573', '2031-05-28')), undefined, 'source absente');
   assert.equal(rapprocherLoyers({ loyers: [{ ...r, objet: 'Indemnité sinistre' }], credits: [cre(329.98, 'VIREMENT ZYX 19114957573')], an: 2031 }).get('r'), undefined, 'pas de référence au registre');
 });
+
+test('BLOQUANT D355 relecture : n° de contrat ou date jamais référence ; référence au milieu d\'un nombre refusée ; compte d\'un autre bien refusé', () => {
+  const r = { id: 'r', bien: 'C', date: '2031-05-28', source: 'Zyx France IARD', objet: 'Indemnité sinistre 19114957573 (contrat 20958680504) du 20310528', montant: 32998 };
+  const run = (c, biensDe) => rapprocherLoyers({ loyers: [r], credits: [c], an: 2031, ...(biensDe ? { biensDe } : {}) }).get('r');
+  assert.equal(run(cre(329.98, 'VIR ZYX REMB CONTRAT 20958680504')), undefined, 'n° de contrat');
+  assert.equal(run(cre(329.98, 'VIR ZYX REMB 20310528')), undefined, 'date');
+  assert.equal(run(cre(329.98, 'VIR ZYX 98191149575731234')), undefined, 'référence dans un nombre plus long');
+  assert.equal(run(cre(329.98, 'VIR ZYX 0000019114957573')).comment, 'credit');
+  assert.equal(run(cre(329.98, 'VIR ZYX 0000019114957573'), () => ['B']), undefined, 'compte attitré à un autre bien');
+  assert.equal(run(cre(329.98, 'VIR ALLIANZ IARD 0000019114957573')), undefined, 'mot générique « iard »');
+});
+
+test('BLOQUANT D355 relecture : une part « Non » ne sert qu\'une fois ; compte d\'un autre bien refusé en recette mixte', () => {
+  const a = { ...oui, id: 'a', montant: 10000 }, b = { ...oui, id: 'b', objet: 'autre', montant: 20000 }, n = { ...non, montant: 5000 };
+  const m = rapprocherLoyers({ loyers: [a, b], persos: [n], credits: [cre(150, 'ASSUREUR Z'), cre(250, 'ASSUREUR Z')], an: 2031 });
+  assert.equal([m.get('a'), m.get('b')].filter(Boolean).length, 1);
+  assert.equal(rapprocherLoyers({ loyers: [oui], persos: [non], credits: [cre(685.64, 'VIR ASSUREUR Z')], an: 2031, biensDe: () => ['A'] }).get('r'), undefined);
+});
