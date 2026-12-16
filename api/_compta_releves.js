@@ -284,3 +284,14 @@ export async function relevesVersements(at, o) {
   const n = normaliserReleves({ lus, rapports, gerance, immeubles, biens, regles });
   return { ...n, erreurs: [...erreurs, ...n.erreurs], fichiers: fichiers.length };
 }
+
+// relecture D346 : relevés de versement lus une fois par minute et par année (dépôt du robot, etat_lmnp et /compta dans la même minute)
+const MEMO_RELEVES = new Map();
+/** @param {any} at @param {number} an */
+export function relevesMemo(at, an) {
+  const m = MEMO_RELEVES.get(an);
+  if (m && Date.now() - m.t < 60e3) return m.p;
+  const p = relevesVersements(at, { an });
+  MEMO_RELEVES.set(an, { t: Date.now(), p }); p.catch(() => MEMO_RELEVES.delete(an));
+  return p;
+}

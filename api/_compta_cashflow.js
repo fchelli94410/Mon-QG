@@ -57,6 +57,19 @@ export function pieceDe(c, pay, debits) {
   }
   return { statut: 'manquante' };
 }
+/** D346 (16/12/2026, points 47 et 50) : bien auquel le pointage rattache un débit, lu et jamais deviné : décision « lmnp <bien> »
+ * (le nom du bien seul, comme D258) ou papier « justifié » rangé dans le dossier du bien (« 1xx-<Bien>…/… »). Un seul bien possible,
+ * sinon null. @param {any} l ligne du pointage @param {string[]} noms biens @returns {string|null} */
+export function bienDuDebit(l, noms) {
+  // relecture D346 (GRAVE) : seulement un prélèvement de taxe foncière (libellé lu), jamais un autre débit du bien
+  if (!/\bimpot tf\b|taxe fonci/i.test(sansAccents(String((l && l.libelle) || '')))) return null;
+  const plat = (/** @type {any} */ t) => sansAccents(String(t || '')).toLowerCase().replace(/[^a-z]/g, '');
+  const r = /^lmnp ([a-zà-ÿ]+(?:[ -][a-zà-ÿ]+)*)$/i.exec(String((l && l.raison) || '').trim());
+  if (r) { const t = (noms || []).filter((n) => plat(n) === plat(r[1])); if (t.length === 1) return t[0]; }
+  const seg = l && l.statut === 'justifié' && /^\d{3}-/.test(String(l.justif || '')) ? plat(String(l.justif).split('/')[0].replace(/^\d{3}-/, '').split(' - ')[0]) : ''; // « 115-Arles - André Benoît » → arles
+  const t = seg ? (noms || []).filter((n) => plat(n) && seg === plat(n)) : [];
+  return t.length === 1 ? t[0] : null;
+}
 export const estBloc = (/** @type {any} */ objet) => { const t = String(objet || ''); return new Set((t.match(MOIS_MOT) || []).map(NUM_MOIS).filter((n) => n > 0)).size >= 2 && !/\(\s*\d+\s*[x×]\s*[\d\s.,]+\s*€?\s*\)/i.test(t); };
 // D255 : mois cités par un total en bloc, dans l'ordre ; « janv.-sept. » (deux mois reliés par un tiret ou « à ») = tous les mois entre
 export const moisDuBloc = (/** @type {any} */ objet) => {
@@ -180,6 +193,9 @@ export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAG
       for (let k = 1; k < L.length; k++) {
       const p = L[k - 1], q = L[k], a = p.soldes, b = q.soldes;
       if (!a || !b || fin(p) === fin(q) || (q.du && p.au && q.du <= p.au)) continue;
+      // D346 : trou couvert par un autre relevé du même compte, aux soldes justes, qui commence au plus tard à la fin du premier et
+      // finit au plus tôt au début du second (relevé de toute la période redemandé à la banque) : les opérations entre les deux sont lues
+      if (p.au && q.du && R.some((r) => r !== p && r !== q && r.compte === c && num(r) === n && r.soldes && r.soldes.ecart === 0 && r.du && r.au && r.du <= p.au && r.au >= q.du)) continue;
       if ((a.postes || 1) !== (b.postes || 1)) continue; // poste annexe présent sur un seul des deux : pas comparable
       if (a.cloture !== b.ouverture) trous.push({ compte: c, nom: `entre « ${p.nom} » et « ${q.nom} »`, ecart: b.ouverture - a.cloture, trou: true });
     }
@@ -259,7 +275,8 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // Relecture D222 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
-  const debitsLus = (lignesBanque || []).filter((l) => l && !libPrets.some((r) => r.test(String(l.libelle || ''))) && !/^perso\b/i.test(String(l.raison || '')));
+  const debitsLus = (lignesBanque || []).filter((l) => l && !libPrets.some((r) => r.test(String(l.libelle || ''))) && !/^perso\b/i.test(String(l.raison || '')))
+    .map((l) => { const pour = bienDuDebit(l, (biens || []).map((b) => b.nom)); return pour ? { ...l, pour } : l; }); // D346
   // D250 : débits du compte du gérant à la suite des débits bancaires (mêmes index pour relierPaiements et pieceDe)
   const debitsTous = [...debitsLus, ...(releves && Array.isArray(releves.debitsMandant) ? releves.debitsMandant : [])];
   const paiements = !close && lignesBanque ? relierPaiements({ an, retenu, estPaye: (k, b) => paye('paye_autrement', k, b), estNonPaye: (k, b) => paye('pas_paye', k, b),

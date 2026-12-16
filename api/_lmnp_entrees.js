@@ -132,12 +132,12 @@ const debitsDuMarchand = (l, debits, m) => (debits || []).filter((d) => d && d.c
 /** @param {any[]} ds */
 const toutPerso = (ds) => ds.length > 0 && ds.every((d) => (d.statut === 'sans facture' && PERSO_RAISONS().has(String(d.raison || ''))) || (d.statut === 'décidé' && /^perso/i.test(String(d.raison || ''))));
 /**
- * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], historiques?: Record<string, string|null>, decisions?: Record<string, string>, auj?: string, debits?: any[] }} o
+ * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], historiques?: Record<string, string|null>, decisions?: Record<string, string>, auj?: string, debits?: any[], releves?: any }} o
  * entrees : crédits des relevés pointés [{ compte, date, libelle, montant, sens }] ; recettes, charges : onglets du registre (objets) ;
  * versements : chemins des relevés de versement des plateformes rangés dans LMNP ; historiques : texte des historiques annuels
  * (chemin → texte, lu par entreesDuPointage ; absent ou null = non lu) ; auj : jour (Europe/Paris) du calcul
  */
-export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], versements = [], historiques = {}, decisions = {}, auj = aujParis(), debits = [] }) {
+export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], versements = [], historiques = {}, decisions = {}, auj = aujParis(), debits = [], releves = null }) {
   const credits = (entrees || []).filter((o) => o && o.sens === 'credit' && !E.societes.test(String(o.compte || '')));
   const base = jugerEntrees({ operations: credits, decisions: decisions || {} });
   const lignes = base.lignes;
@@ -208,6 +208,18 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     const doc = pf && docs.find((x) => !servis.has(x) && x.pf === pf && bienOk(l.compte, x.v) && x.f.montants.includes(cents(l.montant))
       && (x.f.jourConnu ? Math.abs(jour(String(x.f.date)) - jour(l.date)) <= MARGE : Math.abs(jour(l.date) - jour(`${String(x.f.date).slice(0, 7)}-15`)) <= 15 + MARGE));
     if (doc) { servis.add(doc); classer(l, { lib: `versement ${pf} : relevé de versement rangé (${doc.v})`, sorte: 'versement' }); }
+  }
+  // 4 ter) D346 (16/12/2026) : versement LU dans un relevé de versements de la plateforme (CSV Booking, Abritel, rapports, CRG : sortie
+  //    de api/_compta_releves.js normaliserReleves, déjà prise pour la trésorerie) : même plateforme, montant au centime, date dans la
+  //    fenêtre du versement, bien du versement payé par ce compte ; seul versement possible pour l'entrée ET seule entrée possible pour
+  //    le versement (sinon rien : la question reste)
+  const RV = releves && Array.isArray(releves.versements) ? releves.versements.filter((v) => v && v.id && !v.mandant && v.centimes > 0 && v.du && v.au)
+    .map((v) => ({ v, biens: [...new Set((releves.lignes || []).filter((x) => x && x.versement === v.id && x.bien).map((x) => x.bien))] })).filter((x) => x.biens.length) : [];
+  const vaRV = (l, x) => !!pfDe(l) && plat(pfDe(l)) === plat(x.v.payeur) && x.v.centimes === cents(l.montant) && l.date >= x.v.du && l.date <= x.v.au && x.biens.some((b) => bienOk(l.compte, b));
+  for (const l of ouvertes()) {
+    const c = RV.filter((x) => vaRV(l, x));
+    if (c.length !== 1 || lignes.filter((y) => vaRV(y, c[0])).length !== 1) continue; // relecture D346 : toutes les entrées, classées comprises
+    classer(l, { lib: `versement ${pfDe(l)} lu dans ${c[0].v.fichier} (${c[0].v.id.split('|').slice(1).join('|')}, ${c[0].biens.join(', ')}) : ${euros(c[0].v.centimes)} au centime`, sorte: 'versement' });
   }
   // 4 bis) historique annuel des versements de la plateforme rangé dans le dossier d'un bien payé par ce compte, RELU (07/12, COL12) :
   //    versements lus dans le fichier (api/_historique_versements.js) ; une entrée = un versement de l'historique (même montant au
@@ -379,11 +391,13 @@ export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un his
   + "(où le trouver : dit dans chaque ligne ; Airbnb : Revenus > Historique des transactions > Exporter en CSV ; Booking : Extranet > Comptabilité > relevés de versement ; Abritel : Paiements > Relevés et rapports > Versements) ; un PDF ne se lit que si ses montants restent sous 1 000 € (sans milliers) et qu'il annonce son total. "
   + "banque.entrees.historiquesIgnores : fichier écarté parce qu'un autre fichier lu couvre le même historique (ex. CSV lu, PDF ignoré) : rien à faire. "
   + `banque.entrees.mentions : lignes d'historique ignorées (versement non effectué ou non prouvé), à dire à ${PRENOM} si une entrée reste en question.`;
+// D346 : relevés de versement lus (lire.releves), une panne de lecture = rien de plus classé (jamais bloquant ni deviné)
+const relevesLus = async (/** @type {any} */ lire) => { if (!lire || !lire.releves) return null; try { return await lire.releves(); } catch (e) { if (e && e.reconnect) throw e; return null; } };
 /**
  * Entrées du pointage déposé, jugées avec le registre et les décisions du moment (résumé pour l'écran et etat_lmnp).
  * Onglets Recettes et Charges lus une seule fois par calcul (lire.registre). Entrées au-delà de la coupure du dépôt : alerte.
  * @param {any} p contenu de « Pointage bancaire.json »
- * @param {{ registre: () => Promise<{ recettes: any[]|null, charges: any[]|null }>, decisions: () => Promise<any>, texte?: (chemin: string) => Promise<string|null> }} lire
+ * @param {{ registre: () => Promise<{ recettes: any[]|null, charges: any[]|null }>, decisions: () => Promise<any>, texte?: (chemin: string) => Promise<string|null>, releves?: () => Promise<any> }} lire
  * @param {{ close?: boolean }} [o] année close : écarts et historiques non lus ne bloquent pas
  */
 export async function entreesDuPointage(p, lire, { close = false } = {}) {
@@ -397,7 +411,7 @@ export async function entreesDuPointage(p, lire, { close = false } = {}) {
   // 07/12 (COL12) : texte de chaque historique annuel rangé (lire.texte) ; une lecture qui échoue = historique « non lu », jamais classé
   const historiques = /** @type {Record<string, string|null>} */ ({});
   await Promise.all(historiquesAnnuels(p.versements || []).map(async (x) => { try { historiques[x.v] = lire.texte ? await lire.texte(x.v) : null; } catch (e) { if (e && e.reconnect) throw e; historiques[x.v] = null; } }));
-  const r = jugerEntreesLMNP({ entrees: p.entrees, recettes: reg.recettes, charges: reg.charges || [], versements: p.versements || [], historiques, decisions: decisions || {}, debits: (Array.isArray(p.lignes) ? p.lignes : []).filter((x) => x && x.sens !== 'credit') }); // D311
+  const r = jugerEntreesLMNP({ entrees: p.entrees, recettes: reg.recettes, charges: reg.charges || [], versements: p.versements || [], historiques, decisions: decisions || {}, debits: (Array.isArray(p.lignes) ? p.lignes : []).filter((x) => x && x.sens !== 'credit'), releves: await relevesLus(lire) }); // D311, D346
   const coupees = Number(p.entreesCoupees) || 0;
   // relecture 2 : année close : écarts et historiques non lus gardés pour mémoire, sans bloquer ni s'afficher
   if (close && (r.ecarts.length || r.historiquesNonLus.length)) Object.assign(r, { anneeClose: { ecarts: r.ecarts, historiquesNonLus: r.historiquesNonLus }, ecarts: [], historiquesNonLus: [], bloquant: r.questions.length > 0 });

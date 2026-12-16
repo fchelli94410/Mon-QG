@@ -157,7 +157,8 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // sans échéancier lu, le débit est une question avec la facture en candidat ; la facture de régularisation justifie son propre débit.
 const FOURNISSEURS = CONFIG_POINTAGE.fournisseurs;
 // D258 : décision qui dit seulement le bien LMNP du débit (« lmnp saintmaurice », « LMNP Courbevoie »), sans autre texte
-const lmnpBien = (d) => typeof d === 'string' && /^lmnp [a-zà-ÿ-]+$/i.test(d.trim());
+// D346 : nom de bien en plusieurs mots (« lmnp Le Havre ») admis ; un texte après un tiret (« lmnp Arles - eau ») reste une autre décision
+const lmnpBien = (d) => typeof d === 'string' && /^lmnp [a-zà-ÿ]+(?:[ -][a-zà-ÿ]+)*$/i.test(d.trim());
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
 const BIENS_COMPTE = CONFIG_POINTAGE.biensCompte;
 const PAS_JUSTIF = CONFIG_POINTAGE.pasJustificatif;
@@ -256,6 +257,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   const bienDe = (o) => { const re = (BIENS_COMPTE.find(([r]) => r.test(o.compte)) || [null, /./])[1]; return COMMUN ? { test: (/** @type {string} */ j) => re.test(j) || COMMUN.test(j) } : re; };
   // Montant exact : on attribue d'abord les couples les plus sûrs (même fournisseur dans le nom, date la plus proche), un justificatif par paiement
   const couples = [];
+  const platB0 = (t) => norm(String(t)).replace(/[^a-z]/g, '');
   debits.forEach((o, k) => {
     const lib = norm(o.libelle);
     if ((decisions[cleDe(o)] && !lmnpBien(decisions[cleDe(o)])) || ligneMalLue(o.libelle) || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
@@ -266,7 +268,10 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     const enseigne = ENSEIGNES.find((e) => a(e, lib));
     for (const j of parMontant.get(o.montant) || []) {
       const nj = norm(j);
-      if (!bienDe(o).test(j) || !villeOk(lib, nj)) continue;
+      // D346 : débit décidé « lmnp <bien> » payé depuis le compte d'un autre bien (taxe foncière du Havre prélevée sur le compte de
+      // Courbevoie) : le papier peut être rangé dans le dossier du bien décidé (seul un avis annuel le justifie, passage D258 plus bas)
+      const decB = lmnpBien(decisions[cleDe(o)]) ? platB0(String(decisions[cleDe(o)]).replace(/^lmnp\s+/i, '')) : '';
+      if ((!bienDe(o).test(j) && !(decB && /^\d{3}-/.test(j) && platB0(j.split('/')[0].replace(/^\d{3}-/, '').split(' - ')[0]) === decB)) || !villeOk(lib, nj)) continue;
       // virement à une personne : seulement sa facture ou son attestation ; achat chez une enseigne : pas la facture d'une autre enseigne
       if (nomsPour.length && !nomsPour.some((w) => nj.includes(w))) continue;
       if (enseigne && ENSEIGNES.some((e) => e !== enseigne && a(e, nj)) && !a(enseigne === 'amzn' ? 'amazon' : enseigne, nj)) continue;
@@ -592,4 +597,29 @@ export function achatsAnnules(resultat, ops) {
     resultat[resultat.indexOf(l)] = { ...l, statut: 'sans facture', raison: ACHAT_ANNULE, regleSource: sourceRegle(CONFIG_POINTAGE, ACHAT_ANNULE) || undefined, annulePar: `${cs[0].o.date}|${cts(cs[0].o.montant)}`, piste: undefined, candidat: undefined, marchand: undefined };
   }
   return resultat;
+}
+
+/** D346 (16/12/2026) : un même mouvement lu sur deux relevés qui se chevauchent (bunq « 07-06 au 26-10 » et « 10-01 au 16-12 », exportés
+ * dans deux langues ou avec une coupure de ligne différente : « ID de transaction » / « Transaction ID », « ID.61449- 15 » /
+ * « ID.6144915 ») : gardé une fois.
+ *  1. libellé identique, même compte (n° compatible), jour, montant et sens : une fois (règle d'avant, tous relevés) ;
+ *  2. sinon, mouvement d'un autre relevé du même compte (n° de compte lu dans les deux noms et différent = autre compte), même jour,
+ *     montant et sens, jour STRICTEMENT dans les deux périodes lues (chaque relevé liste tous les mouvements de ce jour) : apparié un
+ *     pour un (on garde au plus le nombre du relevé qui en compte le plus, jamais la somme). Jour d'arrêté ou période inconnue : gardé.
+ * ops = [{ compte, date, montant, sens, libelle, releve, releveDu, releveAu }] ; renvoie les ops sans ces 3 champs, dans l'ordre. Pur. */
+export function dedoublonner(ops) {
+  const num = (/** @type {any} */ o) => { const m = /(\d{8,}[A-Z]?)/.exec(String(o.releve || '').replace(/(?:^|\D)20\d{6}(?!\d)/g, ' ')); return m ? m[1] : ''; }; // date AAAAMMJJ ôtée
+  const dedans = (/** @type {any} */ o) => !!o.releveDu && !!o.releveAu && o.date > o.releveDu && o.date < o.releveAu;
+  const parBase = new Map(), out = [];
+  for (const o of ops || []) {
+    const base = `${o.compte}|${o.date}|${o.montant}|${o.sens || ''}`;
+    const memeCompte = (/** @type {any} */ g) => !num(g.o) || !num(o) || num(g.o) === num(o);
+    const gardes = parBase.get(base) || [];
+    if (gardes.some((g) => g.o.libelle === o.libelle && memeCompte(g))) continue;
+    const jumeau = dedans(o) && gardes.find((g) => !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g));
+    if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)
+    gardes.push({ o, releve: o.releve }); parBase.set(base, gardes);
+    const { releve, releveDu, releveAu, ...x } = o; out.push(x);
+  }
+  return out;
 }
