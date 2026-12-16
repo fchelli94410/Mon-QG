@@ -225,3 +225,25 @@ test('C120 : cases { table, id, champ, motif } sans valeur, gardées pour la nui
   }
   assert.ok(!ymlC120().includes('.cases'), 'sauvegarde.yml (partagé avec la compta) inchangé');
 });
+
+// C161 (16/12) : export de nuit refusé (« secret trouvé ») alors que tout avait été masqué : le 2e passage voyait la suite de la ligne
+test('C161 : un texte masqué n’est plus jamais relu comme un secret, et une phrase sans secret ne change pas', () => {
+  for (const t of ['mdp : soleil94 ; rappeler Paul, voir le dossier, payer la facture', 'mot de passe : tigre\nsoleil94\nsuite', 'code PIN https://x.invente.fr?code=abcdef123456789012345 ; rappeler Paul',
+    'Free mdp (voir le carnet) code ; payer la facture le 12 mars', 'code PIN4970 1000 0000 0055 482913']) {
+    const m = masquerTexte(t).texte;
+    assert.deepEqual(secretsRestants(m).bloquants, [], t); assert.equal(masquerTexte(m).texte, m, 'stable : ' + t);
+    for (const v of ['soleil94', 'tigre', 'abcdef123456789012345', '482913']) assert.ok(!m.includes(v), v);
+  }
+  for (const t of ['Payer la facture du plombier le 12 mars', 'mot de passe rangé dans le coffre']) assert.equal(masquerTexte(t).n ? '' : masquerTexte(t).texte, masquerTexte(t).n ? '' : t);
+  const mots = ['mot de passe', 'mdp', 'code PIN', 'code', ' : ', '\n', '. ', '; ', ', ', 'rappeler Paul', 'le 12 mars', 'soleil94', '482913', 'Free', '(voir le carnet)', 'OTP', '/', '4970 1000 0000 0055', 'https://x.invente.fr?code=abcdef123456789012345'];
+  // relecture : la suite utile gardée au 1er passage reste gardée, même longue ; un autre mot-clé plus loin est toujours jugé
+  const long = 'Mot de passe : soleil94. ' + 'Appeler le syndic. Le 12 mars réunion. '.repeat(20);
+  assert.equal(masquerTexte(long).texte, long.replace('soleil94', MASQUE));
+  assert.equal(masquerTexte('Digicode : 4821. Rappeler le plombier, demander le devis').texte, `Digicode : ${MASQUE}. Rappeler le plombier, demander le devis`);
+  assert.ok(!masquerTexte('mdp : soleil94. Rappeler Paul, mdp : tigre12').texte.includes('tigre12'));
+  let g = 161; const al = (/** @type {number} */ n) => { g = (g * 48271) % 2147483647; return Math.floor((g / 2147483647) * n); };
+  for (let i = 0; i < 5000; i++) {
+    const t = Array.from({ length: 3 + al(12) }, () => mots[al(mots.length)]).join(al(2) ? ' ' : '');
+    assert.deepEqual(secretsRestants(masquerTexte(t).texte).bloquants, [], JSON.stringify(t));
+  }
+});
