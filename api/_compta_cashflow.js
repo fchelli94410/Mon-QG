@@ -344,6 +344,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // Relecture D222 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
+  // D380 : l'assurance d'un prêt n'est retirée du lien charge → débit que si la mensualité lue la contient (assuranceIncluse) ;
+  // sinon elle a son propre débit (ex. CAAE Courbevoie 50,82 €/mois sur le relevé CA) : reliée comme une autre charge
+  const assurDansMensualite = (/** @type {string} */ nom) => { const cf = (config || []).find((c) => c && (c.nomCourt === nom || c.nom === nom)); return !!(cf && Array.isArray(cf.prets) && cf.prets.some((/** @type {any} */ p) => p && p.assuranceIncluse === true)); };
   const debitsLus = debitsPourPaiements(lignesBanque || [], libPrets)
     .map((l) => { const pour = bienDuDebit(l, (biens || []).map((b) => b.nom)); return pour ? { ...l, pour } : l; }); // D346
   // D250 : débits du compte du gérant à la suite des débits bancaires (mêmes index pour relierPaiements et pieceDe)
@@ -354,7 +357,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     debits: debitsTous,
     persos: (biens || []).flatMap((b) => (b.lignesCharges || []).filter((c) => c && c.traitement === 'Perso' && !estBloc(c.objet)).map((c) => ({ ...c, bien: b.nom }))), // D341
     couverture: pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null,
-    lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !(estBloc(c.objet) && !(Number(c.montant) === 0 && Number(c.deductible || 0) === 0)) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
+    lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !(estBloc(c.objet) && !(Number(c.montant) === 0 && Number(c.deductible || 0) === 0)) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && assurDansMensualite(c.bien) && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
   // D247 : chaque loyer relié au crédit lu qui l'a encaissé (versement d'un gérant = loyers − ses retenues)
   // relecture D247 : crédits = entrées du pointage seules (jamais les lignes de dépenses) ; compte attitré à d'autres biens = refusé
   const nomsBiens = (biens || []).map((b) => b.nom);

@@ -126,6 +126,7 @@
 | 5.29 | 16/12/2026 | D377 (TRE1) : erreurs de lecture des relevés de versement limitées à l'année ; réservation annulée tranchée au registre plus redite |
 | 5.30 | 16/12/2026 | D378 (TRE1) : prêt débité en 2 lignes le même mois dont la somme = l'échéance lue des autres mois = une échéance, pas d'alerte « plusieurs débits » |
 | 5.31 | 16/12/2026 | D379 (TRE1) : dépense payée par l'agence et refacturée au locataire : remboursement lu sur un relevé suivant (recette du lot au centime) = plus d'alerte « à suivre » |
+| 5.32 | 16/12/2026 | D380 (TRE1) : assurance d'un prêt hors mensualité reliée à son propre débit (plus « pas encore reliée ») |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |
