@@ -1,8 +1,9 @@
 // Pointage bancaire LMNP (09/11, décision de Franck) : chaque sortie d'argent des comptes des biens doit avoir un justificatif.
 // Le robot lit les relevés (texte extrait par pdftotext -layout), trouve les débits, et cherche un justificatif dans OneDrive.
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
-import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
-import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
+import { POINTAGE as CONFIG_POINTAGE, LMNP as CONFIG_LMNP, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
+import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs';
+import { fichierBanque, memePapier } from '../api/_banque_societe.js'; // relecture D353 : .pdf et .msg du même papier // 06/12 (COL9) : 1 papier pour plusieurs débits
 import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand, sourceRegle } from '../api/_marchands.js'; // point 3 (07/12)
 import { finDesTickets, LOT_DE_TICKETS } from './pointage_regles.mjs'; // D174 : tickets lus dans les PDF de tickets groupés
 import { finDuMois, papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
@@ -160,7 +161,7 @@ const FOURNISSEURS = CONFIG_POINTAGE.fournisseurs;
 // D346 : nom de bien en plusieurs mots (« lmnp Le Havre ») admis ; un texte après un tiret (« lmnp Arles - eau ») reste une autre décision
 const lmnpBien = (d) => typeof d === 'string' && /^lmnp [a-zà-ÿ]+(?:[ -][a-zà-ÿ]+)*$/i.test(d.trim());
 // D353 (16/12/2026) : toute décision qui envoie le débit au LMNP (« lmnp Arles », « lmnp - comptable Fideliance ») ; jamais « hors lmnp »
-const lmnpVers = (d) => typeof d === 'string' && /^lmnp\b(?![\s-]*(?:hors|non|pas)\b)/i.test(d.trim()) && !d.includes('?'); // relecture D353 : jamais « lmnp hors … », « lmnp non », « lmnp ? »
+const lmnpVers = (d) => typeof d === 'string' && /^lmnp\b(?![\s:;,.–—-]*(?:hors|non|pas|perso|à vérifier|a verifier)\b)/i.test(d.trim()) && !d.includes('?'); // relecture D353 : jamais « lmnp hors … », « lmnp non », « lmnp ? »
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
 const BIENS_COMPTE = CONFIG_POINTAGE.biensCompte;
 const PAS_JUSTIF = CONFIG_POINTAGE.pasJustificatif;
@@ -546,13 +547,18 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // doute, jamais PayPal sans marchand), libre (ni pièce ni candidat d'une autre ligne, ni réservé par sa référence), rangé dans le
   // dossier du bien décidé ou dans Commun si la décision nomme un bien, seul possible dans les deux sens = justifié, décision gardée
   const utilises = new Set([...pris, ...fin.flatMap((l) => [l.justif, l.candidat].filter(Boolean))]);
+  const fiche = (/** @type {string} */ j) => fichierBanque({ nom: String(j).split('/').pop() });
+  const fichesUtilisees = [...utilises].map(fiche);
+  const nomsBiens = ((CONFIG_LMNP && CONFIG_LMNP.biens) || []).map((b) => platB(String(b && b.nom || '').replace(/\(.*?\)/g, ''))).filter((n) => n.length >= 4);
   const parCle = new Map(); for (const l of fin) parCle.set(l.cle, parCle.has(l.cle) ? null : l);
   const decLibres = decCouples.filter((c) => {
     const dec = decisions[cleDe(debits[c.k])], l = parCle.get(cleDe(debits[c.k]));
-    if (c.avis || c.doute || c.paypal || utilises.has(c.j) || /hors lmnp/i.test(c.j) || reserveAutre(c.j, cleDe(debits[c.k])) || !lmnpVers(dec) || !l || l.statut !== 'décidé') return false;
-    if (!lmnpBien(dec)) return true;
-    const b = platB(String(dec).replace(/^lmnp\s+/i, ''));
-    return (COMMUN && COMMUN.test(c.j)) || (/^\d{3}-/.test(c.j) && platB(c.j.split('/')[0].replace(/^\d{3}-/, '').split(' - ')[0]) === b);
+    if (c.avis || c.doute || c.paypal || utilises.has(c.j) || fichesUtilisees.some((x) => memePapier(fiche(c.j), x)) || /hors lmnp/i.test(c.j) || reserveAutre(c.j, cleDe(debits[c.k])) || !lmnpVers(dec) || !l || l.statut !== 'décidé') return false;
+    if (COMMUN && COMMUN.test(c.j)) return true;
+    // relecture D353 (GRAVE) : papier rangé dans le dossier d'un bien : si la décision nomme un ou des biens (« lmnp Arles - eau »),
+    // seulement le dossier de l'un d'eux ; sinon les biens payés par ce compte (filtre ordinaire des couples)
+    const nommes = nomsBiens.filter((n) => platB(dec).includes(n));
+    return !nommes.length || nommes.some((n) => platB(c.j).includes(n));
   });
   for (const c of decLibres) {
     if (decLibres.filter((x) => x.k === c.k).length !== 1 || decLibres.filter((x) => x.j === c.j).length !== 1) continue;

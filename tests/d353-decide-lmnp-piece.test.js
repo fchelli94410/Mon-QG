@@ -49,16 +49,26 @@ test('BLOQUANT D353 relecture : décision « lmnp <bien> » : papier rangé dans
   const arl = '115-Arles - André Benoît/3 - Factures/2031-03-02 - EDF - Facture - 51,04 € - Arles.pdf';
   assert.equal(pointer([D], [cbv], { [k]: 'lmnp Arles' })[0].statut, 'décidé');
   const r = pointer([D], [arl], { [k]: 'lmnp Arles' })[0];
-  if (r.statut === 'justifié') assert.equal(r.justif, arl);
+  assert.equal(r.statut, 'justifié'); assert.equal(r.justif, arl);
+  assert.equal(pointer([D], [cbv, arl], { [k]: 'lmnp Arles - eau' })[0].justif, arl);
+  assert.equal(pointer([D], [cbv], { [k]: 'lmnp Arles - eau' })[0].statut, 'décidé');
+  assert.equal(pointer([D], [cbv], { [k]: 'lmnp - eau Arles' })[0].statut, 'décidé');
 });
 
 test('BLOQUANT D353 relecture : « lmnp hors activité », « lmnp non », « lmnp ? » ne cherchent pas de pièce', () => {
-  for (const dec of ['lmnp hors activité', 'lmnp non', 'lmnp ?', 'LMNP - pas sûr ?']) assert.equal(pointer([DEB], [FAC], { [cle]: dec })[0].statut, 'décidé', dec);
+  for (const dec of ['lmnp hors activité', 'lmnp non', 'lmnp ?', 'LMNP - pas sûr ?', 'lmnp : non', 'lmnp: hors activité', 'lmnp à vérifier', 'lmnp perso']) assert.equal(pointer([DEB], [FAC], { [cle]: dec })[0].statut, 'décidé', dec);
 });
 
 test('BLOQUANT D353 relecture : papier réservé par la référence d\'un autre débit, ou déjà candidat d\'un virement non décidé → jamais pris', () => {
   const ref = '116-Comptabilité & Fiscalité LMNP/LMNP31/Commun/2031-04-10 - Fideliance - Facture R123456789 - 1 032,00 € - Commun.pdf';
   const B = d('Crédit Agricole', '2031-04-25', 1032, 'Prlv Fideliance Facture R123456789');
   const out = pointer([DEB, B], [ref], { [cle]: 'lmnp - comptable Fideliance' });
+  assert.equal(out.find((x) => x.date === '2031-04-20').statut, 'décidé');
+});
+
+test('BLOQUANT D353 relecture : le double .msg d\'une facture déjà prise par un débit non décidé n\'est jamais repris', () => {
+  const msg = FAC.replace('.pdf', '.msg');
+  const D2 = d('Crédit Agricole', '2031-04-21', 1032, 'Prlv SAS Fideliance Serris / Fichier Prelvt 21.04.2031');
+  const out = pointer([DEB, D2], [FAC, msg], { [cle]: 'lmnp - comptable Fideliance' });
   assert.equal(out.find((x) => x.date === '2031-04-20').statut, 'décidé');
 });
