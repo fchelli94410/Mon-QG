@@ -367,9 +367,9 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // D248 : fichier, dossier ou ligne de relevé de versement illisible (le versement concerné ne prouve rien) : dites, relues seules au prochain calcul
   // D377 : erreur d'un versement d'une autre année (toutes ses dates hors de l'année et de janvier suivant) = sans effet sur l'année ;
   // réservation annulée déjà tranchée au registre (une recette qui nomme sa référence, à 0 €, avec la raison) = réglée, plus redite
-  const refsTranchees = new Set((biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && Number(r.montant) === 0).flatMap((r) => String(`${r.objet || ''} ${r.remarque || ''} ${r.justificatif || ''}`).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || [])));
+  const refsTranchees = new Set((biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && r.montant !== '' && r.montant != null && Number(r.montant) === 0 && /annul|rembours/i.test(`${r.objet || ''} ${r.remarque || ''} ${r.justificatif || ''}`)).flatMap((r) => String(`${r.objet || ''} ${r.remarque || ''} ${r.justificatif || ''}`).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || [])));
   const deLAnnee = (/** @type {string} */ t) => { const ds = String(t).match(/\b\d{4}-\d\d-\d\d\b/g) || []; return !ds.length || ds.some((d) => d >= `${an}-01-01` && d <= `${Number(an) + 1}-01-31`); };
-  const erreursAn = releves && Array.isArray(releves.erreurs) ? releves.erreurs.filter((t) => deLAnnee(t) && !(String(t).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || []).some((r) => refsTranchees.has(r))) : [];
+  const erreursAn = releves && Array.isArray(releves.erreurs) ? releves.erreurs.filter((t) => deLAnnee(t) && !((/** @type {string[]} */ (String(t).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || [])).every((r) => refsTranchees.has(r)) && /\b[A-Z]{2}-[A-Z0-9]{5,}\b/.test(String(t)))) : [];
   if (encaisses && erreursAn.length) doutes.push({ texte: `${erreursAn.length} erreur(s) de lecture des relevés de versement`, detail: erreursAn.slice(0, 8).join(' ; '), auto: 'leurs loyers restent hors trésorerie ; relus au prochain dépôt de relevé' });
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
   const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, loyersSaisis: false, manques: /** @type {string[]} */ ([]) }));

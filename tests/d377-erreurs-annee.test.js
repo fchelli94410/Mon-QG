@@ -16,3 +16,12 @@ test('BLOQUANT D377 : erreurs des versements de 2029 retirées ; celles de 2031,
 test('BLOQUANT D377 : réservation annulée tranchée au registre (0 €) retirée ; une autre référence (recette non nulle) gardée', () => {
   assert.deepEqual(E(['a.csv ligne 4 : réservation XY-AB12CD annulée', 'a.csv ligne 5 : réservation XY-ZZ99ZZ annulée']), ['a.csv ligne 5 : réservation XY-ZZ99ZZ annulée']);
 });
+
+test('BLOQUANT D377 (relecture) : une erreur qui cite aussi une référence non tranchée reste ; un montant vide ou sans mention d’annulation ne tranche rien', () => {
+  const b2 = [{ lignesRecettes: [{ montant: 0, objet: 'Réservation XY-AB12CD annulée' }, { montant: '', objet: 'XY-VIDE01 annulée' }, { montant: 0, objet: 'XY-SANS01' }] }];
+  const f = (/** @type {string[]} */ e) => filtre(b2, 2031, { erreurs: e });
+  assert.equal(f(['XY-AB12CD et XY-ZZ99ZZ illisibles']).length, 1);
+  assert.equal(f(['XY-VIDE01 illisible']).length, 1);
+  assert.equal(f(['XY-SANS01 illisible']).length, 1);
+  assert.equal(f(['XY-AB12CD illisible']).length, 0);
+});
