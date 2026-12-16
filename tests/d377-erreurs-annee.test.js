@@ -4,7 +4,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const src = (await import('node:fs')).readFileSync(new URL('../api/_compta_cashflow.js', import.meta.url), 'utf8');
 const corps = src.slice(src.indexOf('const refsTranchees'), src.indexOf('if (encaisses && erreursAn.length)'));
-// eslint-disable-next-line no-new-func
 const filtre = new Function('biens', 'an', 'releves', `${corps}; return erreursAn;`);
 const biens = [{ lignesRecettes: [{ montant: 0, objet: 'Réservation XY-AB12CD annulée, remboursée au voyageur' }, { montant: 100, objet: 'Réservation XY-ZZ99ZZ' }] }];
 const E = (/** @type {string[]} */ e) => filtre(biens, 2031, { erreurs: e });
