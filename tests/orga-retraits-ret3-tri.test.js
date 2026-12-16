@@ -165,3 +165,18 @@ test('C159 : 60 mails sans rapport ne font pas relire la base des attentes un pa
     assert.ok(lectures < 25, lectures + ' lectures des attentes');
   } finally { global.fetch = suite; RECUS.length = avant; C.imposerCopie(null); C.imposerLecture(null); }
 });
+
+test('C167 : destinataires d’un fil cherchés une seule fois, 3 au plus à la fois ; mêmes résultats et même ordre', async () => {
+  const { parTrois } = await import('../api/_tri_envois.js');
+  let ensemble = 0, max = 0;
+  const r = await parTrois([5, 4, 3, 2, 1], async (x) => { max = Math.max(max, ++ensemble); await new Promise((ok) => setTimeout(ok, x)); ensemble--; return x * 10; });
+  assert.deepEqual(r, [50, 40, 30, 20, 10]); assert.equal(max, 3);
+  const { M } = monde(true); void M;
+  for (const x of T.qg_relances) { x.conversation_id = 'vieux-fil'; x.prochaine = '2026-01-01'; } // dues, mail d'origine absent des 30 derniers envois
+  const suite = global.fetch, vus = /** @type {string[]} */ ([]);
+  global.fetch = /** @type {any} */ (async (url, o = {}) => { if (decodeURIComponent(String(url)).includes("conversationId eq 'vieux-fil'")) vus.push(String(url)); return suite(url, o); });
+  try {
+    await silence(() => suivreEnvois('AT', /** @type {any} */ ({ envoisJusqua: iso(MAINTENANT), envoisIds: [] }), [], MAINTENANT));
+    assert.equal(vus.length, 1, 'un seul appel à Outlook pour ce fil');
+  } finally { global.fetch = suite; C.imposerCopie(null); C.imposerLecture(null); }
+});
