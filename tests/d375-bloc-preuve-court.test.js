@@ -23,3 +23,9 @@ test('BLOQUANT D375 : rien à prouver = « Tout est prouvé par la banque » ; s
   assert.match(avant(phare(ui, cf({ depensesProuvees: 10, depensesAVerifier: 0, aProuver: 0, lignesAProuver: 0, loyersRelies: 3, loyersARapprocher: 0 }), '2031', false)), /Tout est prouvé par la banque/);
   assert.match(avant(phare(ui, cf({ depensesProuvees: 10, lignesAProuver: 0, loyersARapprocher: 0, soldes: { ecarts: 2 } }), '2031', false)), /Non arrêté/);
 });
+
+test('BLOQUANT D376 : chaque dépense « pas encore reliée à un débit lu » est nommée (date, libellé, montant, lien), une ligne par dépense', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../api/_compta_cashflow.js', import.meta.url), 'utf8');
+  assert.match(src, /aVerifierLignes: \[\.\.\.aLireLignes\.map/);
+  assert.match(src, /nonVerifLignes\.push\(\{ date: .*montant: v, lien:/);
+});

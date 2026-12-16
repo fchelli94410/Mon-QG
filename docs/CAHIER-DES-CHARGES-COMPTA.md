@@ -122,6 +122,7 @@
 | 5.25 | 16/12/2026 | D373 (TRE1, COL) : la demande de lecture en ligne porte la commande exacte du robot du PC (site et compte lus dans config/comptes.json) |
 | 5.26 | 16/12/2026 | D374 (COL21) : devise lue : signe seul sans centimes ignoré, devise du nom du fichier prioritaire, THB ; règles Chelsy (chèque du don en 401) et FCI (Fideliance en 622600) |
 | 5.27 | 16/12/2026 | D375 (TRE1, forme) : sous la trésorerie nette, une ou deux lignes simples (lignes à prouver et montant), détail au clic |
+| 5.28 | 16/12/2026 | D376 (TRE1) : chaque dépense pas encore reliée à un débit lu est listée (date, libellé, montant, lien) |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |
