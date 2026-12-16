@@ -50,6 +50,8 @@ export function pieceDe(c, pay, debits) {
     if (L.length && L.every((l) => l.defaut)) return pieceAchatNommee(c) ? { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true } : { statut: 'manquante' };
     // relecture D245 : règle « sans facture » validée seulement ; débit rangé « hors LMNP » jamais « non requise » pour une charge LMNP
     if (L.length && L.every((l) => l.statut === 'sans facture' && !l.regleAValider && !/hors\s+lmnp/i.test(String(l.raison || '')))) return { statut: 'non requise', source: L.map((l) => String(l.raison || 'règle sans facture')).join(' ; ') };
+    // D351 : débit relié (décidé, sans papier au pointage) d'une ligne qui nomme sa pièce d'achat : pièce nommée, pas encore relue
+    if (L.length && L.every((l) => l.statut === 'décidé' && !/hors\s+lmnp|perso/i.test(String(l.raison || ''))) && pieceAchatNommee(c)) return { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true };
     return { statut: 'manquante' };
   }
   // relecture D245 : retenue ou bouton : la colonne Justificatif doit NOMMER un papier (relevé, rapport, facture…), jamais « manquant » ou « ? » ;
@@ -295,7 +297,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     debits: debitsTous,
     persos: (biens || []).flatMap((b) => (b.lignesCharges || []).filter((c) => c && c.traitement === 'Perso' && !estBloc(c.objet)).map((c) => ({ ...c, bien: b.nom }))), // D341
     couverture: pointage && Array.isArray(pointage.releves) ? moisLusParCompte(pointage.releves) : null,
-    lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !estBloc(c.objet) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
+    lignes: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom })).filter((c) => c && !(estBloc(c.objet) && !(Number(c.montant) === 0 && Number(c.deductible || 0) === 0)) && c.traitement === 'Charge' && c.ligne !== 294 && !(reAssurP && reAssurP.test(`${c.categorie || ''} ${c.objet || ''}`)) && !SANS_ARGENT.test(`${c.categorie || ''} ${c.objet || ''} ${c.fournisseur || ''}`))) }) : null;
   // D247 : chaque loyer relié au crédit lu qui l'a encaissé (versement d'un gérant = loyers − ses retenues)
   // relecture D247 : crédits = entrées du pointage seules (jamais les lignes de dépenses) ; compte attitré à d'autres biens = refusé
   const nomsBiens = (biens || []).map((b) => b.nom);
@@ -404,7 +406,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         melanges.push(`${c.date || an} ${String(c.objet || c.categorie || '').trim()}`.trim());
       } else if (sansAssurance && reAssur && reAssur.test(texte)) continue; // assurance déjà dans la mensualité
       // D242 : total en bloc (plusieurs mois sans détail) : jamais compté, à découper ligne par ligne
-      if (estBloc(c.objet)) {
+      if (estBloc(c.objet) && !(Number(c.montant) === 0 && Number(c.deductible || 0) === 0)) { // D351 : bloc déjà découpé (mis à 0 €) : plus un bloc
         // D255 : bloc de retenues d'un gérant ou d'une plateforme dont CHAQUE mois cité a ses retenues lues sur un relevé relié, et dont le
         // total = leur somme au centime : déjà dans la trésorerie (retenues lues, pièce + versement) ; ni compté une 2e fois ni « à découper »
         const pb = payeurRetenu(retenu, `${c.fournisseur || ''} ${c.justificatif || ''}`), mb = moisDuBloc(c.objet);
