@@ -32,7 +32,8 @@ import { POINTAGE, LMNP } from './_config.js'; // D229 : comptes attitrés à un
 // D242 (G6) : un mois = un mot entier (« Marseille », « Decor » ne sont pas des mois) ; bloc = 2 mois ou plus cités, sauf « (N x M) » (N lignes égales).
 const MOIS_MOT = /\b(janv(?:ier)?|jan|f[ée]vr?(?:ier)?|mars?|avr(?:il)?|mai|juin|juil(?:let)?|jul|ao[ûu]t|sept(?:embre)?(?=\.|embre|\s*[-–/à)]|$)|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?)\b\.?/gi;
 const NUM_MOIS = (/** @type {string} */ m) => { const t = m.toLowerCase().normalize('NFD').replace(/[̀-ͯ.]/g, ''); return t.startsWith('juil') || t === 'jul' ? 7 : t.startsWith('juin') ? 6 : ['jan', 'fev', 'mar', 'avr', 'mai', '', '', 'aou', 'sep', 'oct', 'nov', 'dec'].indexOf(t.slice(0, 3)) + 1; };
-const PIECE_NOMMEE = /relev|rapport|compte[- ]rendu|\bcrg\b|factur|d[ée]compte|ticket|re[çc]u|avis|\.pdf\b|\bexport\b|\.csv\b/i, PIECE_ABSENTE = /manquant|introuvable|[àa] trouver|\?/i;
+const PIECE_NOMMEE = /relev|rapport|compte[- ]rendu|\bcrg\b|factur|d[ée]compte|ticket|re[çc]u|avis|\.pdf\b/i, PIECE_ABSENTE = /manquant|introuvable|[àa] trouver|\?|[àa] faire|[àa] demander|\bpas d|non re[çc]u/i;
+const EXPORT_NOMME = /\bexport\b|\.csv\b/i; // D357 : retenue d'une plateforme lue dans son export (jamais pour un bouton)
 /** D245 (G7, audit du 15/12 ; MAR3) : statut de la pièce d'une charge payée : « jointe » (papier relié au débit par le pointage, ou nommé
  * au registre pour une retenue ou un bouton), « non requise » (débit classé « sans facture » par une règle : prêt, frais de la banque…),
  * sinon « manquante ». Jamais supposée : un débit « à justifier » ou « décidé » sans papier = manquante.
@@ -59,7 +60,7 @@ export function pieceDe(c, pay, debits) {
   // relecture D245 : retenue ou bouton : la colonne Justificatif doit NOMMER un papier (relevé, rapport, facture…), jamais « manquant » ou « ? » ;
   // pièce nommée mais pas encore relue (fichier et montant) : dite comme telle (nommee: true), à vérifier par le rapprochement loyers ↔ versements
   if (pay && (pay.comment === 'retenu' || pay.comment === 'bouton')) {
-    return nommee && PIECE_NOMMEE.test(nommee) && !PIECE_ABSENTE.test(nommee)
+    return nommee && (PIECE_NOMMEE.test(nommee) || (pay.comment === 'retenu' && EXPORT_NOMME.test(nommee))) && !PIECE_ABSENTE.test(nommee)
       ? { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true } : { statut: 'manquante' };
   }
   return { statut: 'manquante' };
@@ -78,10 +79,13 @@ export function debitsPourPaiements(lignes, libPrets) {
  * centime, une seule ligne possible et une seule dépense pour cette ligne = expliquées (le mois du relevé n'est plus bloqué).
  * @param {any[]} debitsMandant @param {any[]} exclus lignes du registre (bien, date, montant en centimes, traitement) @returns {Set<number>} index expliqués */
 export function depensesAgenceExpliquees(debitsMandant, exclus) {
-  const E = (exclus || []).filter((e) => e && e.traitement === 'Exclu' && typeof e.montant === 'number' && e.montant > 0);
+  // relecture D357 : « Exclu » sert aussi aux doublons : seulement une ligne dite refacturée, dont le fournisseur est nommé par la dépense
+  const sa = (/** @type {any} */ t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const mot = (/** @type {any} */ f) => sa(f).split(/[^a-z0-9]+/).filter((m) => m.length >= 4).sort((a, b) => b.length - a.length)[0] || null;
+  const E = (exclus || []).filter((e) => e && e.traitement === 'Exclu' && typeof e.montant === 'number' && e.montant > 0 && /refactur/.test(sa(`${e.objet || ''} ${e.remarque || ''}`)) && mot(e.fournisseur));
   const cand = (debitsMandant || []).map((x) => {
     const mois = String(x && x.versement || '').split('|').pop(), c = Math.round(Number(x && x.montant) * 100);
-    return E.map((e, k) => ({ e, k })).filter(({ e }) => e.bien === x.bien && String(e.date).slice(0, 7) === mois && Math.round(e.montant) === c).map(({ k }) => k);
+    return E.map((e, k) => ({ e, k })).filter(({ e }) => e.bien === x.bien && sa(x && x.libelle).includes(String(mot(e.fournisseur))) && String(e.date).slice(0, 7) === mois && Math.round(e.montant) === c).map(({ k }) => k);
   });
   const vise = new Map();
   cand.forEach((ks) => ks.forEach((k) => vise.set(k, (vise.get(k) || 0) + 1)));
@@ -335,7 +339,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (!Array.isArray(releves.erreurs)) releves.erreurs = [];
     const pris = new Set([...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : [])));
     const expliquees = depensesAgenceExpliquees(releves.debitsMandant, (biens || []).flatMap((b) => (b.lignesCharges || []).map((c) => ({ ...c, bien: b.nom })))); // D357
-    releves.debitsMandant.forEach((d, j) => { if (!pris.has(debitsLus.length + j) && !expliquees.has(j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
+    releves.debitsMandant.forEach((d, j) => { if (expliquees.has(j)) alertes.push({ texte: `${d.bien} : ${String(d.montant).replace('.', ',')} € payés par l'agence, refacturés au locataire : remboursement à suivre`, detail: `${d.fichier} : « ${d.libelle} » ; ligne « Exclu » du registre (refacturée), hors trésorerie tant que le remboursement n'est pas lu` }); if (!pris.has(debitsLus.length + j) && !expliquees.has(j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
   }
   const relevesSurs = releves && mandantLibres.size ? { ...releves, versements: releves.versements.map((v) => (mandantLibres.has(v.id) ? { ...v, bloque: true } : v)) } : releves;
   // D354 : un crédit pris pour un avoir n'est plus offert aux loyers

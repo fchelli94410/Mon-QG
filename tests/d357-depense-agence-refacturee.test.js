@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 process.env.ONEDRIVE_ALTEDIS = '/nexistepas';
 const { depensesAgenceExpliquees } = await import('../api/_compta_cashflow.js');
 
-const d = (montant, mois = '2031-01', bien = 'B') => ({ montant, sens: 'debit', libelle: 'Intervention X', compte: 'compte du gérant G', bien, versement: `g|${bien}|${mois}`, fichier: 'r.pdf' });
-const ex = (montant, date = '2031-01', bien = 'B', traitement = 'Exclu') => ({ bien, date, montant, traitement, objet: 'Intervention (refacturée au locataire)' });
+const d = (montant, mois = '2031-01', bien = 'B') => ({ montant, sens: 'debit', libelle: 'DUPONTEL intervention', compte: 'compte du gérant G', bien, versement: `g|${bien}|${mois}`, fichier: 'r.pdf' });
+const ex = (montant, date = '2031-01', bien = 'B', traitement = 'Exclu') => ({ bien, date, montant, traitement, fournisseur: 'J. Dupontel', objet: 'Intervention (refacturée au locataire)' });
 
 test('BLOQUANT D357 : dépense de l\'agence = ligne Exclu du même bien, même mois, même montant → expliquée', () => {
   assert.deepEqual([...depensesAgenceExpliquees([d(86)], [ex(8600)])], [0]);
@@ -30,4 +30,12 @@ test('BLOQUANT D357 : retenue dont le justificatif nomme un export de plateforme
   assert.equal(pieceDe({ justificatif: 'Export Airbnb LMNP31/B/2031-12 - Airbnb - Montant payé (colonne Frais de service)' }, { comment: 'retenu' }, []).statut, 'jointe');
   assert.equal(pieceDe({ justificatif: 'LMNP31/B/versements.csv' }, { comment: 'retenu' }, []).statut, 'jointe');
   assert.equal(pieceDe({ justificatif: 'export à trouver' }, { comment: 'retenu' }, []).statut, 'manquante');
+});
+
+test('BLOQUANT D357 (relecture) : ligne Exclu non refacturée (doublon) ou fournisseur absent du libellé → pas expliquée ; export « à faire » jamais une pièce', async () => {
+  assert.equal(depensesAgenceExpliquees([d(86)], [{ ...ex(8600), objet: 'Doublon facture' }]).size, 0);
+  assert.equal(depensesAgenceExpliquees([d(86)], [{ ...ex(8600), fournisseur: 'Autre Artisan' }]).size, 0);
+  const { pieceDe } = await import('../api/_compta_cashflow.js');
+  for (const j of ['export à faire', 'export à demander', "pas d'export", 'Export non reçu']) assert.equal(pieceDe({ justificatif: j }, { comment: 'retenu' }, []).statut, 'manquante', j);
+  assert.equal(pieceDe({ justificatif: 'LMNP31/B/versements.csv' }, { comment: 'bouton' }, []).statut, 'manquante');
 });
