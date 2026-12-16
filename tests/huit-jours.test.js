@@ -1,5 +1,6 @@
 // DC09 — Résumé et 8 jours de l'ordinateur (cahier § 7 : ECR21 à ECR27, ECR35, ECR38 à ECR40, TAC11 à TAC14 ; C97).
 // Données inventées (base en mémoire), aucun réseau, aucune vraie donnée.
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -405,4 +406,11 @@ test('C166 : une carte cochée s’archive : elle reste faite, sort des 8 jours 
   await api.agir({ action: 'annuler', id: 't-faite' }, c); await api.agir({ action: 'faite', id: 't-faite' }, c);
   assert.equal((await carte('t-faite')).faite, true, 'recochée : elle se voit de nouveau');
   assert.equal(apres.faites, avant.faites - 1); assert.equal(apres.cochables, avant.cochables - 1);
+});
+
+test('C173 (ECR15) : l’ordinateur reste en clair (Windows ou réglage en sombre), sans le choix d’apparence qui n’y sert pas', () => {
+  const lire = (x) => readFileSync(new URL('../public/' + x, import.meta.url), 'utf8'), js = lire('huit.js'), css = lire('huit.css');
+  assert.match(js, /dataset\.theme = 'light'/); assert.match(js, /classList\.remove\('sombre'\)/);
+  assert.match(js, /new MutationObserver\(enClair\)/, 'changer un réglage ne remet pas le sombre');
+  assert.match(css, /#rg-apparence\).*display: none/);
 });
