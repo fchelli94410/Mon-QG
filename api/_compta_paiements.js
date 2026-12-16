@@ -124,9 +124,13 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const g = `${sansAccent(c.fournisseur)}|${ds}`; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(c);
   }
   for (const g of [...groupes.values()].sort((x, y) => String(x[0].date).localeCompare(String(y[0].date)))) {
-    if (g.length < 2 || new Set(g.map((c) => c.bien)).size < 2) continue;
-    const tot = g.reduce((s, c) => s + (cts(c.montant) || 0), 0), mot = motFournisseur(g[0].fournisseur), [d0, d1] = fenetre(g[0].date, an);
-    const dd = D.filter((x) => !pris.has(x.i) && !x.bien && !x.credit && x.c === tot && x.lib.includes(mot) && jour(x.date) >= d0 && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
+    // relecture D349 : une seule facture = chaque ligne se dit « 1/N » de la facture, N = nombre de lignes, un bien par ligne
+    const parts = g.map((c) => /\b1\s*\/\s*(\d+)\b/.exec(String(c.objet || '')));
+    if (g.length < 2 || new Set(g.map((c) => c.bien)).size !== g.length || !parts.every((m) => m && Number(m[1]) === g.length)) continue;
+    const tot = g.reduce((s, c) => s + (cts(c.montant) || 0), 0), mot = motFournisseur(g[0].fournisseur), ds = String(g[0].date);
+    // relecture D349 : comme D341, ligne datée d'un mois = débit de CE mois ; datée au jour = de ce jour à 20 jours après ; débit rattaché à un bien jamais
+    const dans = (/** @type {string} */ d) => (ds.length === 7 ? d.slice(0, 7) === ds : jour(d) >= jour(ds) && jour(d) <= jour(ds) + 20);
+    const dd = D.filter((x) => !pris.has(x.i) && !x.bien && !x.pour && !x.credit && x.c === tot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
     if (!dd.length) continue;
     pris.add(dd[0].i);
     for (const c of g) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture répartie entre ${g.length} biens : somme des parts = un débit` }); }

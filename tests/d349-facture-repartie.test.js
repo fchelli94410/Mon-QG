@@ -30,7 +30,17 @@ test('BLOQUANT D349 : somme fausse, débit qui ne nomme pas le fournisseur, déb
 test('BLOQUANT D349 : le débit ne sert qu’une fois (deux factures réparties de même total, un seul débit → une seule payée)', () => {
   const L = [...BIENS.map((b) => ({ ...part(b), id: `${b}1` })), ...BIENS.map((b) => ({ ...part(b, 20640, '2031-05-10'), id: `${b}2` }))];
   const r = relierPaiements({ lignes: L, debits: [deb('2031-05-15', 1032)], an: 2031 });
-  assert.equal(['A1', 'A2'].filter((k) => r.get(k).comment === 'somme').length, 1);
+  assert.equal(r.get('A2').comment, 'somme', 'le débit du 15/05 paie la facture du 10/05');
+  assert.notEqual(r.get('A1').comment, 'somme', 'jamais la facture du mois d’avant');
+});
+
+test('BLOQUANT D349 relecture : débit rattaché à un bien, lignes sans « 1/N » ou N ≠ nombre de lignes → jamais', () => {
+  const L = BIENS.map((b) => part(b));
+  assert.notEqual(relierPaiements({ lignes: L, debits: [{ ...deb('2031-04-20', 1032), pour: 'C' }], an: 2031 }).get('A').comment, 'somme', 'débit d’un bien');
+  const sansPart = BIENS.map((b) => ({ ...part(b), objet: 'Abonnement' }));
+  assert.notEqual(relierPaiements({ lignes: sansPart, debits: [deb('2031-04-20', 1032)], an: 2031 }).get('A').comment, 'somme', 'pas une facture répartie');
+  const troisSurCinq = ['A', 'B', 'C'].map((b) => part(b));
+  assert.notEqual(relierPaiements({ lignes: troisSurCinq, debits: [deb('2031-04-20', 619.2)], an: 2031 }).get('A').comment, 'somme', '3 parts d’une facture en 5');
 });
 
 test('BLOQUANT D349 : ligne à 0 € (bloc découpé) d’un gérant qui retient ses frais → rien à payer, jamais « retenu » ni « aucun »', () => {
