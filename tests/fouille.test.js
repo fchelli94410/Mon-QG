@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { validerConfig } from '../pc/sites.mjs';
-import { decider, exportAJour, faireFiche, ficheValide, mailsLus, exigerFouille, modeDuLancement, moisDuDocument, moisFinis, moisManquants } from '../pc/fouille.mjs';
+import { anFini, decider, exportAJour, faireFiche, ficheValide, mailsLus, exigerFouille, modeDuLancement, moisDuDocument, moisFinis, moisManquants } from '../pc/fouille.mjs';
 
 const lire = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const T = Date.parse('2026-12-16T10:00:00Z'), J = '2026-12-16';
@@ -11,7 +11,7 @@ const doc = (nom, dossier = 'LMNP') => ['OneDrive', dossier, nom, 'pdf', '10', J
 const AUTRE = [doc('2026-01 - Autre chose.pdf')];
 const S = { id: 'orange', nom: 'Orange / Sosh', attendu: 'Orange - Box' };
 const base = { jour: J, maintenant: T, inventaire: AUTRE };
-const bonne = { piece: 'Versements Arles 2026', mots: 'airbnb arles|versement arles|payout arles', index: 'rien', mails: 'rien', inventaire: AUTRE };
+const bonne = { piece: 'Versements Arles 2026', mots: 'airbnb arles|versement arles|payout arles', index: 'rien', mails: 'rien', inventaire: AUTRE, textes: 0 };
 
 test('pc/factures.mjs : la fouille passe avant Chrome et seuls les sites permis restent', () => {
   const c = lire('pc/factures.mjs');
@@ -23,7 +23,7 @@ test('pc/factures.mjs : la fouille passe avant Chrome et seuls les sites permis 
 
 test('--par-franck : seulement dans les .bat que Franck double-clique', () => {
   const avec = fs.readdirSync(new URL('../pc/', import.meta.url)).filter((f) => /\.(bat|mjs|ps1)$/.test(f) && lire(`pc/${f}`).includes('--par-franck')).sort();
-  assert.deepEqual(avec, ['apprendre-sites.bat', 'connecter-sites.bat', 'fouille.mjs', 'passage-sites.bat']);
+  assert.deepEqual(avec, ['apprendre-sites.bat', 'connecter-sites.bat', 'fouille.mjs', 'passage-sites.bat', 'tester-sites.bat']);
 });
 
 test('cas d’un lancement : un site nommé ou visible exige toujours une fiche', () => {
@@ -33,8 +33,9 @@ test('cas d’un lancement : un site nommé ou visible exige toujours une fiche'
   assert.equal(modeDuLancement(['--si-du=7']), 'tour');
 });
 
-test('sans inventaire : aucun site ouvert, même demandé par Franck', () => {
-  for (const mode of ['nomme', 'tour', 'passage', 'apprendre']) assert.equal(decider(S, { ...base, mode, inventaire: null, parFranck: true }).ouvrir, false);
+test('sans inventaire : aucun site ouvert, sauf double-clic de Franck (écrit au journal)', () => {
+  for (const mode of ['nomme', 'tour', 'passage', 'apprendre']) assert.equal(decider(S, { ...base, mode, inventaire: null }).ouvrir, false);
+  assert.match(decider(S, { ...base, mode: 'nomme', inventaire: null, parFranck: true }).raison, /recherche impossible.*Franck/);
 });
 
 test('site nommé : refus sans fiche, vieille fiche, ou pièce trouvée ; ouvert après une vraie fouille', () => {
@@ -50,11 +51,12 @@ test('site nommé : refus sans fiche, vieille fiche, ou pièce trouvée ; ouvert
 
 test('fiche : 3 recherches, index, mails et inventaire obligatoires ; trouvé partout = trouvé', () => {
   assert.equal(faireFiche(bonne).fiche?.trouve, false);
-  for (const [k, v] of /** @type {[string, any][]} */ ([['piece', ''], ['mots', 'airbnb arles|airbnb arles|Airbnb Arles'], ['index', ''], ['mails', null], ['inventaire', null], ['pasLaPiece', 'non']])) assert.ok(faireFiche({ ...bonne, [k]: v }).manque?.length, k);
+  for (const [k, v] of /** @type {[string, any][]} */ ([['piece', ''], ['mots', 'airbnb arles|airbnb arles|Airbnb Arles'], ['index', ''], ['mails', null], ['inventaire', null], ['textes', null], ['pasLaPiece', 'non']])) assert.ok(faireFiche({ ...bonne, [k]: v }).manque?.length, k);
   assert.equal(faireFiche({ ...bonne, inventaire: [doc('Airbnb versements.csv', 'LMNP26/Arles')] }).fiche?.trouve, true, 'dossier + nom');
   assert.equal(faireFiche({ ...bonne, textes: 2 }).fiche?.trouve, true);
   assert.equal(faireFiche({ ...bonne, mails: '2 mail(s) : …' }).fiche?.trouve, true);
-  assert.equal(faireFiche({ ...bonne, index: '3 documents' }).fiche?.trouve, true);
+  for (const x of ['3 documents', 'rien en 2025 mais 2 documents en 2026', 'aucun doute : 3 documents', "rien (1 dossier(s) d'Outlook pas lus)"]) assert.equal(faireFiche({ ...bonne, index: x }).fiche?.trouve, true, x);
+  for (const x of ['rien', 'Aucun document', '0 mail']) assert.equal(faireFiche({ ...bonne, index: x }).fiche?.trouve, false, x);
   assert.equal(ficheValide({ ...faireFiche({ ...bonne, textes: 2 }).fiche, quand: '2026-12-16T09:00:00Z' }, T), false);
 });
 
@@ -65,6 +67,8 @@ test('mois : lu dans le nom, jamais deviné', () => {
   assert.equal(moisFinis(J).length, 11);
   assert.deepEqual(moisFinis('2027-01-04').slice(0, 1), ['2026-01']);
   assert.equal(moisFinis('2027-01-04').length, 12);
+  assert.equal(moisFinis('2027-02-03').length, 13, 'un papier de décembre reste cherché en février');
+  assert.deepEqual([anFini('2027-01-04'), anFini('2027-02-03')], [2026, 2027]);
 });
 
 test('tour de nuit : tous les mois finis rangés = pas ouvert ; un seul mois manquant = ouvert', () => {
@@ -109,7 +113,8 @@ test('export cumulé : à jour seulement s’il est daté après la fin du derni
 test('une fois la fouille branchée, les fiches de sites restent valides', () => { assert.deepEqual(validerConfig(JSON.parse(lire('pc/sites-factures.json'))), []); });
 
 test('mails : aucun dossier lu = recherche impossible, jamais « rien »', () => {
-  assert.equal(mailsLus(''), null); assert.equal(mailsLus('DOSSIERS 0\r\n'), null);
-  assert.equal(mailsLus('DOSSIERS 12\r\n'), 'rien');
-  assert.equal(mailsLus('DOSSIERS 12\r\n2026-01-02 Re%u00e7u\r\n2026-01-02 Re%u00e7u\r\n'), '1 mail(s) : 2026-01-02 Reçu');
+  assert.equal(mailsLus(''), null); assert.equal(mailsLus('DOSSIERS 0 ILLISIBLES 3\r\n'), null);
+  assert.equal(mailsLus('DOSSIERS 12 ILLISIBLES 0\r\n'), 'rien');
+  assert.equal(mailsLus('DOSSIERS 12 ILLISIBLES 1\r\n'), "rien (1 dossier(s) d'Outlook pas lus)");
+  assert.equal(mailsLus('DOSSIERS 12 ILLISIBLES 0\r\n2026-01-02 Re%u00e7u\r\n2026-01-02 Re%u00e7u\r\n'), '1 mail(s) : 2026-01-02 Reçu');
 });

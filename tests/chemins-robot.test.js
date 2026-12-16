@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { adresseExport, exportLisible, placeExport, prendreCohote } from '../pc/site-airbnb.mjs';
+import { adresseExport, exportLisible, logementsLus, placeExport, prendreCohote } from '../pc/site-airbnb.mjs';
 import { relevesBunq, prendreBunq } from '../pc/banque-bunq.mjs';
 
-const CSV = '\ufeffDate,Arrivée au plus tard le,Type,Code,Logement,Détails,Montant,Versé,Revenus bruts\n01/23/2026,01/30/2026,Payout,,,"x",,10.00,\n';
+const CSV = '\ufeffDate,Arrivée au plus tard le,Type,Code,Logement,Détails,Montant,Versé,Revenus bruts\n01/23/2026,01/30/2026,Payout,,,"x",,10.00,\n01/23/2026,,Réservation,AB,Studio,,"10,00",,"12,00"\n';
 const COHOTE = { dossier: 'LMNP{AA}/Bien', nom: 'Airbnb - Montant payé - toutes dates (profil co-hôte) - Bien' };
 const lire = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -39,18 +39,21 @@ function fausse({ code = false, profil = 'Alice Martin', autre = false } = {}) {
     waitForEvent: async () => ({ url: () => 'https://airbnb-payments.s3.amazonaws.com/x' }), context: () => ({ request: { get: async () => ({ ok: () => true, body: async () => Buffer.from(CSV) }) } }) };
   return { page, clics };
 }
-const lancer = async (opt, jour = '2026-12-16', d = fs.mkdtempSync(path.join(os.tmpdir(), 'cohote-')), prive = { cohotes: { airbnb: 'Alice Martin' } }) => {
+const lancer = async (opt, jour = '2026-12-16', d = fs.mkdtempSync(path.join(os.tmpdir(), 'cohote-')), prive = { cohotes: { airbnb: { profil: 'Alice Martin', logements: ['Studio'] } } }) => {
   const f = fausse(opt), b = { pris: 0, deja: 0, erreur: '' };
-  await prendreCohote(f.page, { id: 'airbnb', documents: 'https://www.airbnb.fr/earnings', cohote: COHOTE }, b, Date.now() + 9e5, { log: () => {}, jour, onedrive: d, prive, pause: 0 });
+  await prendreCohote(f.page, { id: 'airbnb', documents: 'https://www.airbnb.fr/earnings', cohote: COHOTE, attenduExport: 'profil co-hôte' }, b, Date.now() + 9e5, { log: () => {}, jour, onedrive: d, prive, pause: 0 });
   const r = path.join(d, 'LMNP26/Bien');
   return { b, clics: f.clics, d, fichiers: fs.existsSync(r) ? fs.readdirSync(r).sort() : [] };
 };
 
-test('co-hôte : chemin complet, export rangé une fois par mois au plus s’il n’a pas changé', async () => {
+test('co-hôte : chemin complet, export rangé une fois par mois, logement vérifié', async () => {
   const r = await lancer({});
   assert.deepEqual(r.clics, ['Afficher en tant que co-hôte', 'Alice Martin', 'Consulter les revenus', 'Montant payé', 'export', 'export final']);
   assert.deepEqual([r.b.pris, r.b.erreur, r.fichiers.length], [1, '', 1]);
-  const meme = await lancer({}, '2026-12-20', r.d); assert.deepEqual([meme.b.pris, meme.b.deja, meme.fichiers.length], [0, 1, 1]);
+  const meme = await lancer({}, '2026-12-20', r.d); assert.deepEqual([meme.b.pris, meme.b.deja, meme.fichiers.length, meme.clics.length], [0, 1, 1, 0]);
+  assert.deepEqual(logementsLus(CSV), ['Studio']);
+  const autre = await lancer({}, '2026-12-16', undefined, { cohotes: { airbnb: { profil: 'Alice Martin', logements: ['Maison'] } } });
+  assert.match(autre.b.erreur, /logement inconnu/); assert.equal(autre.fichiers.length, 0);
 });
 
 test('co-hôte : code demandé, autre profil ou profil absent = arrêt, rien envoyé, rien rangé', async () => {
@@ -64,6 +67,8 @@ test('bunq : mois finis, jamais deux fois, seulement les comptes du fichier priv
   const conf = { depuis: '2026-10', comptes: { A: '11', B: '22' } };
   const l = relevesBunq(conf, { jour: '2026-12-16', pris: { 'bunq|releve|A|2026-10': 'x' }, ranges: ['2026-11-30 - Releve bunq B.pdf'] });
   assert.deepEqual(l.map((x) => [x.nom, x.mois, x.du, x.au]), [['B', '2026-10', '01-10-2026', '31-10-2026'], ['A', '2026-11', '01-11-2026', '30-11-2026']]);
+  const long = ['2026-12-16 - Releve bunq A (2026-10-01 au 16-12).pdf', '2026-11-30 - Releve bunq B.pdf'];
+  assert.deepEqual(relevesBunq(conf, { jour: '2026-12-16', pris: {}, ranges: long }).map((x) => [x.nom, x.mois]), [['B', '2026-10']], 'période déjà couverte : pas redemandée');
   const b = { pris: 0, deja: 0, erreur: '' };
   await prendreBunq({ url: () => 'https://web.bunq.com/user/1/x' }, { id: 'bunq' }, b, Date.now() + 1000, { log: () => {}, jour: '2026-12-16', prive: {}, pris: {} });
   assert.match(b.erreur, /absents de regles\.json/);

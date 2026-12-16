@@ -4,9 +4,11 @@
 // { depuis: "AAAA-MM", comptes: { nom: id } }, hors GitHub) ; rangement par pc/ranger.mjs (IBAN lu dans le PDF).
 import fs from 'node:fs';
 import path from 'node:path';
-import { moisFinis } from './fouille.mjs';
+import { moisFinis, anFini } from './fouille.mjs';
 
 const fr = (d) => d.split('-').reverse().join('-');
+/** Période couverte par un relevé rangé « AAAA-MM-JJ - Releve bunq X (AAAA-MM-JJ au …) » : [du, au] ; sans période = son seul mois. */
+const couvre = (nom, compte, du, au) => { const m = /^(20\d\d-\d\d-\d\d) - Releve bunq (\S+?)(?: \((20\d\d-\d\d-\d\d) au [^)]*\))?(?: \(\d+\))?\.pdf$/.exec(nom); return !!m && m[2] === compte && m[1] >= au && (m[3] || `${m[1].slice(0, 7)}-01`) <= du; };
 /** Relevés à prendre : { nom, id, mois, du, au } des mois finis, sauf ceux déjà rangés ou déjà pris. */
 export function relevesBunq(conf, { jour, pris, ranges }) {
   const l = [];
@@ -14,7 +16,7 @@ export function relevesBunq(conf, { jour, pris, ranges }) {
     if (mois < conf.depuis) continue;
     const [a, m] = mois.split('-').map(Number), au = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
     for (const [nom, id] of Object.entries(conf.comptes || {})) {
-      if (!/^\d+$/.test(String(id)) || pris[`bunq|releve|${nom}|${mois}`] || (ranges || []).some((x) => x.startsWith(`${au} - Releve bunq ${nom}`))) continue;
+      if (!/^\d+$/.test(String(id)) || pris[`bunq|releve|${nom}|${mois}`] || (ranges || []).some((x) => couvre(x, nom, `${mois}-01`, au))) continue;
       l.push({ nom, id: String(id), mois, du: fr(`${mois}-01`), au: fr(au) });
     }
   }
@@ -25,8 +27,8 @@ export async function prendreBunq(page, s, b, fin, o) {
   const conf = (o.prive || {}).bunqComptes, u = /^https:\/\/web\.bunq\.com\/user\/(\d+)\//.exec(page.url());
   if (!conf || !conf.comptes || !/^20\d\d-\d\d$/.test(conf.depuis || '')) { b.erreur = 'connecté ; comptes bunq absents de regles.json'; return; }
   if (!u) { b.erreur = 'connecté ; espace bunq pas reconnu dans l’adresse'; return; }
-  const an = moisFinis(o.jour)[0].slice(0, 4), dossier = o.onedrive && path.join(o.onedrive, '03 - Finances personnelles', 'Banques', 'bunq', an);
-  const l = relevesBunq(conf, { jour: o.jour, pris: o.pris, ranges: dossier && fs.existsSync(dossier) ? fs.readdirSync(dossier) : [] });
+  const a = anFini(o.jour), ranges = !o.onedrive ? [] : [a - 1, a].flatMap((x) => { const d = path.join(o.onedrive, '03 - Finances personnelles', 'Banques', 'bunq', String(x)); return fs.existsSync(d) ? fs.readdirSync(d) : []; });
+  const l = relevesBunq(conf, { jour: o.jour, pris: o.pris, ranges });
   o.log(`[${s.id}] ${l.length} relevé(s) à prendre`);
   for (const r of l) {
     if (Date.now() > fin) { b.erreur = 'arrêt avant la fin : la suite au prochain passage'; return; }
@@ -38,6 +40,7 @@ export async function prendreBunq(page, s, b, fin, o) {
         const c = page.locator(`input[name=${nom}]`);
         await c.click(); await c.press('Control+a'); await c.pressSequentially(v, { delay: 60 }); await page.keyboard.press('Tab'); await page.waitForTimeout(o.pause ?? 700);
       }
+      if (!page.url().includes(`/account/${r.id}/`)) throw new Error('la page affiche un autre compte');
       if ((await page.inputValue('input[name=dateFrom]')) !== r.du || (await page.inputValue('input[name=dateTo]')) !== r.au) throw new Error('dates pas acceptées par la page');
       // Chrome annule l'enregistrement du PDF (vu le 16/12) : le fichier fabriqué par la page est lu dans la page
       await page.evaluate(() => { const w = /** @type {any} */ (window); w.qgPdf = []; if (!w.qgAncien) { w.qgAncien = URL.createObjectURL; URL.createObjectURL = (x) => { w.qgPdf.push(x); return w.qgAncien.call(URL, x); }; } });
@@ -49,6 +52,6 @@ export async function prendreBunq(page, s, b, fin, o) {
       if (pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error('PDF pas reçu');
       fs.writeFileSync(path.join(o.sortie, `${s.id} - releve ${r.mois} - ${r.nom}.pdf`), pdf);
       o.pris[`bunq|releve|${r.nom}|${r.mois}`] = o.jour; b.pris++; o.garder?.();
-    } catch (e) { b.erreur = `relevé ${r.nom} ${r.mois} pas pris`; o.log(`[${s.id}] ${b.erreur} : ${e.message.split('\n')[0]}`); }
+    } catch (e) { b.erreur = `relevé ${r.nom} ${r.mois} pas pris`; o.log(`[${s.id}] ${b.erreur} : ${e.message.split('\n')[0].replace(/https?:\S+/g, '(adresse)')}`); }
   }
 }

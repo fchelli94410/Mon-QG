@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { sitesPermis, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
+import { sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
@@ -73,19 +73,18 @@ if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE) {
   const t = tourAFaire(lireDernier(TOUR_F), Date.now(), SI_DU);
   log(`Tour de nuit : ${t.raison}${t.faire ? ' : téléchargement lancé' : ''}`);
   if (!t.faire) process.exit(0);
-  noterTour(TOUR_F, Date.now());
 }
 const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
 const pris = lireJson(PRIS_F), garderPris = () => fs.writeFileSync(PRIS_F, JSON.stringify(Object.assign(pris, { ...lireJson(PRIS_F), ...pris }), null, 1)); // relu avant d'écrire : deux robots ensemble ne s'effacent plus leurs lignes (D215)
 const essais = lireJson(ESSAIS_F), demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
-const JOUR = heureParis().jour; LISTE.splice(0, LISTE.length, ...sitesPermis(LISTE, { argv: process.argv, log, coffre: (id) => { try { return !!lireCoffre(id); } catch { return false; } } })); if (PASSAGE) fs.mkdirSync(path.join(PASSAGES, JOUR), { recursive: true }); // D286 : fouiller avant d'ouvrir ; aucun site permis = Chrome pas lancé (le passage continue : copie OneDrive)
-if (!LISTE.length && !PASSAGE) { log('Aucun site à ouvrir : Chrome pas lancé.'); process.exit(SEUL || CONNECTER ? 1 : 0); }
+const JOUR = heureParis().jour; LISTE.splice(0, LISTE.length, ...sitesPermis(LISTE, { argv: process.argv, log, coffre: (id) => { try { return !!lireCoffre(id); } catch { return false; } } })); if (PASSAGE) fs.mkdirSync(path.join(PASSAGES, JOUR), { recursive: true }); // D286 : fouiller avant d'ouvrir
+if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE && inventaireRecent()) noterTour(TOUR_F, Date.now()); // inventaire illisible : tour refait la nuit suivante
 // V8 : clé du PC (coffre de Windows « MonQG:clepc ») lue une fois, seulement pour le passage ; jamais écrite ni affichée
 const CLE_PC = lireClePc();
 if (PASSAGE && !CLE_PC) log('Mon QG : contrôle impossible : clé du PC absente (double-clic sur pc\\cle-pc.bat, pc/LISEZ-MOI.txt) ; relevé fait quand même');
 const ecrireBilan = (contenu) => fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), ...contenu }, null, 1));
-
+if (!LISTE.length) { log('Aucun site à ouvrir : Chrome pas lancé.'); ecrireBilan({ info: 'aucun site à ouvrir', bilan: {}, seance: bilanSeance({}) }); if (PASSAGE) { log(copierOneDrive()); try { log((await import('./releve-word.mjs')).ecrireReleveWord()); } catch (e) { log(`relevé du Word pas fait : ${String(e.message).split('\n')[0]}`); } } process.exit(SEUL || CONNECTER ? 1 : 0); }
 // --- A. Vrai Chrome du robot
 function trouverChrome() {
   const env = process.env;
@@ -546,7 +545,7 @@ async function apprendreLesSites() {
       const page = await ctx.newPage();
       await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
       const r = s.documents && (await estConnecte(page, s.documents, s).catch(() => false)) ? { resultat: 'deja' } : await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
-      if (!['seul', 'deja'].includes(r.resultat)) {
+      if (!pasEssaye(r)) noterVisite(s.id); if (!['seul', 'deja'].includes(r.resultat)) {
         // jamais d'attente de Franck : site non connecté seul = passé, noté dans le journal
         log(`[${s.id}] ${s.nom} : pas de connexion seul — ${CAUSE[r.resultat] || r.resultat || 'erreur'} (${r.mode || '-'}) sur ${adresseCourte(page.url())}, site passé.`); // D361
         await fermerSaufGarde();
@@ -619,7 +618,7 @@ async function passerLesSites() {
       if (['seul', 'deja'].includes(r.resultat)) { delete demandes[s.id]; await prevenir.clore(); } // D280 : geste fait = demande close dans l'appli
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat }; if (demandes[s.id]) await prevenir(r.resultat, { depuis: demandes[s.id].depuis });
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
-      log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
+      if (!pasEssaye(r)) noterVisite(s.id); log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
       const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, airbnb: prendreCohote, bunq: prendreBunq, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);

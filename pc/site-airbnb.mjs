@@ -5,7 +5,8 @@
 // Nom du profil : regles.json de OneDrive (« cohotes », hors GitHub). Fichier rangé tel que reçu : rien de recalculé, rien d'écrasé.
 import fs from 'node:fs';
 import path from 'node:path';
-import { moisFinis } from './fouille.mjs';
+import { anFini } from './fouille.mjs';
+import { lireCSV } from '../api/_lmnp_nuits.js';
 
 // Seuls libellés cliqués, mot pour mot, plus le nom du profil et le bouton d'export (liste fermée, plus stricte que boutonPermis, qui
 // refuse « Montant payé » à cause de « pay ») : aucun ne modifie, n'envoie ni ne paie.
@@ -15,15 +16,19 @@ const net = (t) => String(t || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 export const exportLisible = (texte) => /^\ufeff?Date,[^\n]*\bType,[^\n]*Logement,[^\n]*Montant,[^\n]*Revenus bruts/.test(String(texte)) && /\n[\d/]+,[\d/]*,Payout,/.test(String(texte));
 /** Adresse d'où l'export peut être lu : Airbnb ou son stockage « airbnb-payments ». */
 export const adresseExport = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && (/(^|\.)airbnb\.(fr|com)$/.test(x.hostname) || /^airbnb-payments\.s3[a-z0-9.-]*\.amazonaws\.com$/.test(x.hostname)); } catch { return false; } };
+/** Logements nommés dans l'export (colonne « Logement »), sans doublon. */
+export const logementsLus = (texte) => [...new Set(lireCSV(texte).map((l) => net(l.Logement)).filter(Boolean))];
 /** Dossier et nom : année du dernier mois fini. Le nom commence par la date : l'appli ne le prend pas pour l'export du compte principal. */
-export const placeExport = (c, jour) => { const an = moisFinis(jour)[0].slice(0, 4); return { dossier: c.dossier.split('{AAAA}').join(an).split('{AA}').join(an.slice(2)), nom: `${jour} - ${c.nom}.csv` }; };
+export const placeExport = (c, jour) => { const an = String(anFini(jour)); return { dossier: c.dossier.split('{AAAA}').join(an).split('{AA}').join(an.slice(2)), nom: `${jour} - ${c.nom}.csv` }; };
 
 /** @param {any} page @param {any} s @param {any} b @param {number} fin @param {{ log: (t: string) => void, jour: string, onedrive: string|null, prive: any, pause?: number }} o */
 export async function prendreCohote(page, s, b, fin, o) {
-  const c = s.cohote, profil = net(((o.prive || {}).cohotes || {})[s.id]);
+  const c = s.cohote, prive = ((o.prive || {}).cohotes || {})[s.id] || {}, profil = net(prive.profil), logements = (prive.logements || []).map(net);
   if (!c || Date.now() > fin) return;
   const dit = (t) => { b.erreur = b.erreur || `co-hôte : ${t}`; o.log(`[${s.id}] co-hôte : ${t}`); };
-  if (!profil || !o.onedrive) return dit('nom du profil (regles.json, « cohotes ») ou OneDrive absent : rien ouvert');
+  if (!profil || !logements.length || !o.onedrive) return dit('nom du profil ou logements (regles.json, « cohotes ») ou OneDrive absent : rien ouvert');
+  const p = placeExport(c, o.jour), dossier = path.join(o.onedrive, p.dossier), vers = path.join(dossier, p.nom), motif = new RegExp(s.attenduExport || '(?!)', 'i');
+  if ((fs.existsSync(dossier) ? fs.readdirSync(dossier) : []).some((x) => motif.test(x) && x.slice(0, 7) === o.jour.slice(0, 7))) { b.deja++; return o.log(`[${s.id}] co-hôte : export du mois déjà rangé, pas rejoué`); }
   const pause = o.pause ?? 5000, fenetre = page.getByRole('dialog').last(), prenom = profil.split(' ')[0];
   const cliquer = async (ou, t) => { if (!PERMIS.includes(t) && t !== profil) throw new Error(`bouton « ${t} » non permis`); await ou.getByText(t, { exact: true }).first().click({ timeout: 10000 }); await page.waitForTimeout(pause); };
   const codeDemande = async () => /deux [ée]tapes|code de v[ée]rification|code secret/i.test(await fenetre.innerText({ timeout: 2000 }).catch(() => ''));
@@ -46,9 +51,8 @@ export async function prendreCohote(page, s, b, fin, o) {
   if (!d || !adresseExport(d.url())) return dit('export pas reçu');
   const r = await page.context().request.get(d.url()), corps = r.ok() ? await r.body() : Buffer.alloc(0); // Chrome annule l'enregistrement (vu le 16/12) : relu à son adresse
   if (!exportLisible(corps.toString('utf8'))) return dit('export illisible : pas rangé');
-  const p = placeExport(c, o.jour), dossier = path.join(o.onedrive, p.dossier), vers = path.join(dossier, p.nom);
-  const deja = (fs.existsSync(dossier) ? fs.readdirSync(dossier) : []).filter((x) => x.endsWith(` - ${c.nom}.csv`)).find((x) => fs.readFileSync(path.join(dossier, x)).equals(corps));
-  if (deja && deja.slice(0, 7) === o.jour.slice(0, 7)) { b.deja++; o.log(`[${s.id}] co-hôte : export inchangé, déjà rangé`); return; }
+  const autres = logementsLus(corps.toString('utf8')).filter((x) => !logements.includes(x));
+  if (autres.length) return dit(`logement inconnu dans l'export (${autres.length}) : à vérifier, pas rangé`);
   if (fs.existsSync(vers)) return dit('un autre export du même jour est déjà rangé : rien écrasé');
   fs.mkdirSync(dossier, { recursive: true });
   fs.writeFileSync(vers, corps);
