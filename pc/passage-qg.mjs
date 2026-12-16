@@ -34,7 +34,14 @@ export function vuDuPassage({ resultat = '', mode = '', identifiantTape = '', id
  */
 // D202 (15/12) : site du robot trouvé déjà connecté (session gardée) : rien n'est prouvé (ni identifiant tapé ni mode vu, D198) ;
 // rien envoyé, sinon le passage de nuit effaçait la vérification d'un passage en fenêtre neuve (--frais) en « contrôle impossible »
-export const doitEnvoyer = ({ aFaireParFranck = false, sessionGardee = false, vu }) => !sessionGardee && (!aFaireParFranck || !!(String(vu?.identifiant ?? '').trim() || String(vu?.mode ?? '').trim()));
+// D293 (16/12) : site que le robot n'a pas essayé (essai du jour déjà fait, page des documents inconnue, identifiant ou mot de passe
+// absent du coffre) : rien n'est prouvé dans un sens ou dans l'autre ; rien envoyé, sinon le passage de nuit effaçait la vérification
+// du passage --frais (16/12 : Free, Cleerz, ETC Gestion). Marque posée à la source (pasEssaye: true), jamais déduite du seul code
+// résultat : une « page à régler » venue après une réponse du site (champ introuvable après l'identifiant, hors domaine, temps
+// dépassé, identifiant différent) envoie toujours un passage vide (contrôle impossible), comme un code, un captcha ou un refus.
+/** @param {{ pasEssaye?: boolean } | null | undefined} r */
+export const pasEssaye = (r) => !!(r && r.pasEssaye === true);
+export const doitEnvoyer = ({ aFaireParFranck = false, sessionGardee = false, nonEssaye = false, vu }) => !sessionGardee && !nonEssaye && (!aFaireParFranck || !!(String(vu?.identifiant ?? '').trim() || String(vu?.mode ?? '').trim()));
 
 /** Clé privée du PC (base 64 PKCS8) lue du coffre ; absente, illisible ou PC sans Windows = null. */
 export function lireClePc(lire = lireCoffre) {

@@ -33,7 +33,7 @@ import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : 
 import { prendreCragr } from './banque-cragr.mjs'; // D209
 import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
-import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
+import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const INDEX = path.join(os.homedir(), 'IndexDocs');
@@ -212,7 +212,7 @@ async function connecterClavier(page, s, fin, acces) {
     if (!champ && !garde) return { resultat: 'page', mode: `${mode} ; champ identifiant introuvable (rien saisi)` };
     // jamais une zone de texte d'un espace déjà ouvert (recherche…) : seulement sur la page de connexion (motif « déconnecté » de la fiche)
     if (!s.deconnecte.test(page.url())) return { resultat: 'page', mode: `${mode} ; pas sur la page de connexion (rien saisi)` };
-    if (!acces.identifiant && !garde) return { resultat: 'absent', mode: 'identifiant absent du coffre' };
+    if (!acces.identifiant && !garde) return { resultat: 'absent', mode: 'identifiant absent du coffre', pasEssaye: true };
     if (horsDomaine(page, s)) return HORS_DOMAINE;
     const identifiant = garde ? '' : acces.identifiant;
     if (garde) mode += ' ; identifiant gardé par le site';
@@ -328,9 +328,9 @@ async function connecterSeul(page, s, fin) {
   if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   const bon = (a) => (a && (!s.identifiantMotif || new RegExp(s.identifiantMotif, 'i').test(a.identifiant || '')) ? a : null); // D198 : Free veut l'identifiant « fbx… », pas l'adresse mail
   let acces = bon(lireCoffre(s.id)) || (s.n ? bon(lireCoffre(`n${s.n}`)) : null);
-  if (!acces) return { resultat: 'absent', mode: s.identifiantMotif ? 'identifiant de la bonne forme absent du coffre' : 'mot de passe pas encore rangé' };
+  if (!acces) return { resultat: 'absent', mode: s.identifiantMotif ? 'identifiant de la bonne forme absent du coffre' : 'mot de passe pas encore rangé', pasEssaye: true };
   let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
-  if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
+  if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait', pasEssaye: true }; }
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
@@ -600,7 +600,7 @@ async function passerLesSites() {
     try {
       if (frais) { ctxFrais = await navigateur.newContext(); await ctxFrais.route(ADRESSES_INTERDITES, gardeImpots); } ouvrirImpots(s.id, log); page = await (ctxFrais || ctx).newPage(); // SEC3 avant toute page
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
-      let r = { resultat: 'page', mode: 'page des documents inconnue' };
+      let r = { resultat: 'page', mode: 'page des documents inconnue', pasEssaye: true }; // D293 : rien tenté tant que pas remplacé
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
       if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
       if (url || frais || s.clavierVirtuel || s.telephone) { // D200 : site à pavé (LCL) sans page des documents connue : connexion seule, prouvée sur la page
@@ -631,8 +631,8 @@ async function passerLesSites() {
         if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { coffre = ''; } }
         const vu = vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil });
         coffre = '';
-        const gardee = r.resultat === 'deja' && s.connexionSeule !== false, e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, sessionGardee: gardee, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };
-        b.qg = e.etat === 'gardé' ? (gardee ? 'rien envoyé : session gardée, rien de prouvé (D202, état gardé dans Mon QG)' : 'rien envoyé : site à faire par Franck, rien vu pendant sa séance (état gardé dans Mon QG)')
+        const gardee = r.resultat === 'deja' && s.connexionSeule !== false, nonEssaye = pasEssaye(r), e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, sessionGardee: gardee, nonEssaye, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };
+        b.qg = e.etat === 'gardé' ? (gardee ? 'rien envoyé : session gardée, rien de prouvé (D202, état gardé dans Mon QG)' : nonEssaye ? `rien envoyé : site pas essayé ou page à régler (${b.connexion}), rien de prouvé (D293, état gardé dans Mon QG)` : 'rien envoyé : site à faire par Franck, rien vu pendant sa séance (état gardé dans Mon QG)')
           : e.etat !== 'noté' ? `contrôle impossible : ${e.raison}` : connecte ? 'passage noté dans Mon QG' : 'passage noté dans Mon QG : pas connecté, rien de lu (contrôle impossible)';
         log(`[${s.id}] Mon QG : ${b.qg}`);
       }
