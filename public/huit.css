@@ -321,3 +321,8 @@ body.pc8 .reglages7 .section:has(#rg-apparence), body.pc8 .reglages7 .section:ha
 body.pc8 .resume .tuile:not(.forte), body.pc8 .resume .periodes { background: rgba(0, 0, 0, .16); }
 body.pc8 .resume .tuile span, body.pc8 .resume .periodes button { opacity: 1; }
 body.pc8 .haut .sur { color: var(--h8-gris); }
+/* C176 (ECR2) : la planche garde la place de montrer les tâches (fenêtre basse ou grand texte : la page défile), et en grand texte
+   le menu du bas passe à la ligne au lieu de dépasser */
+.h8-huit { height: max(calc(100vh - var(--h8-bas)), 37rem); }
+:root.grand .h8-barre { left: .75rem; right: .75rem; width: fit-content; max-width: none; margin: 0 auto; transform: none; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 1650px) { :root.grand .h8-sep { display: none; } }

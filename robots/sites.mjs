@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { dejaRanges, deposer, log, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
+import { aujourdhuiParis, verrou } from '../api/_agenda_collecte.js';
 import { LMNP as CONFIG_LMNP } from '../api/_config.js'; // biens et n° de contrat : config/lmnp.json
 
 const AN = new Date().getFullYear();
@@ -15,7 +16,7 @@ const AXA_CONTRATS = CONFIG_LMNP.robots.axaContrats; // config/lmnp.json
 export const FICHES = {
   orange: { login: 'https://login.orange.fr/', deuxEtapes: true, pages: ['https://espace-client.orange.fr/facture-paiement'], garder: /facture/i, type: 'Box Orange', bien: CONFIG_LMNP.robots.sites.orange },
   redsfr: { login: 'https://www.sfr.fr/cas/login?red=true', enPause: 'compte bloqué par RED le 15/12/2026 (D207) : aucun essai avant que Franck le débloque', pages: ['https://espace-client-red.sfr.fr/facture-fixe/consultation'], garder: /facture/i, type: 'Box RED by SFR', bien: CONFIG_LMNP.robots.sites.redsfr },
-  cleerz: { login: 'https://app.cleerz.com/login', pages: ['https://app.cleerz.com/'], liens: /factures?|rapports?|documents?|relev[ée]s?/i, type: 'Cleerz', bien: CONFIG_LMNP.robots.sites.cleerz },
+  cleerz: { login: 'https://app.cleerz.com/login', pages: ['https://app.cleerz.com/'], liens: /factures?|rapports?|documents?|relev[ée]s?/i, type: (t) => (/rapport/i.test(t) ? 'Rapport gestion Cleerz' : /facture/i.test(t) ? 'Facture Cleerz' : 'Cleerz'), bien: CONFIG_LMNP.robots.sites.cleerz },
   airbnb: { login: 'https://www.airbnb.fr/login', pages: ['https://www.airbnb.fr/users/transaction_history'], garder: /versement|frais|facture|csv|pdf/i, type: 'Airbnb', bien: CONFIG_LMNP.robots.sites.airbnb },
   abritel: { login: 'https://www.abritel.fr/login', pages: ['https://www.abritel.fr/p/pmc/payments'], garder: /paiement|commission|facture|relev/i, type: 'Abritel', bien: CONFIG_LMNP.robots.sites.abritel },
   etcgestion: { login: 'https://www.orchestrav2.egiweb.net/', pages: [], liens: /documents?|appels? de fonds|comptes?/i, garder: /appel|fonds|d[ée]compte|r[ée]partition|pv|assembl/i, type: 'Copropriété ETC Gestion', bien: CONFIG_LMNP.robots.sites.etcgestion },
@@ -109,7 +110,7 @@ async function telecharger(page, site, fiche, noms) {
       const mois = moisDe(ligne) || moisDe(nom);
       const bien = typeof fiche.bien === 'function' ? fiche.bien(texte) : fiche.bien;
       if (!mois || !bien) { log(`  [${site}] « ${nom} » : ${!mois ? 'date' : 'bien'} introuvable, pas rangé`); continue; }
-      const r = await deposer({ bien, type: fiche.type, date: mois, ref, ext, contenu: fs.readFileSync(chemin).toString('base64') });
+      const r = await deposer({ bien, type: typeof fiche.type === 'function' ? fiche.type(texte) : fiche.type, date: mois, ref, ext, contenu: fs.readFileSync(chemin).toString('base64') });
       if (r.deja) bilan[site].deja++; else { bilan[site].ranges++; noms.push(r.nom); log(`  [${site}] rangé : ${r.nom}`); }
     } catch (e) { log(`  [${site}] document ${i + 1} : ${e.message}`); }
   }
@@ -122,6 +123,9 @@ const DU_JOUR = (process.env.SITES || '').split(',').map((x) => x.trim()).filter
 for (const [site, fiche] of Object.entries(FICHES)) {
   if (SEUL ? site !== SEUL : DU_JOUR.length && !DU_JOUR.includes(site)) continue;
   if (fiche.enPause) { log(`[${site}] en pause : ${fiche.enPause}`); await envoyerBilan(site, { ranges: 0, deja: 0, erreur: `en pause : ${fiche.enPause}` }); continue; } // D207 : même au bouton « Tester »
+  const v = await verrou(site, aujourdhuiParis(), dejaRanges, !!SEUL && process.env.PAR_FRANCK === 'oui'); // D288 : fouiller avant d'ouvrir
+  log(`[${site}] ${v.ouvrir ? 'à ouvrir' : 'SITE PAS OUVERT'} : ${v.erreur || v.raison}`);
+  if (!v.ouvrir) { if (v.erreur || v.trouve) await envoyerBilan(site, { ranges: 0, deja: v.trouve ? 1 : 0, erreur: v.erreur || '' }); continue; }
   let comptes = [];
   try { comptes = await comptesDuCoffre(site); } catch (e) { log(`[${site}] accès illisibles : ${e.message}`); continue; }
   if (!comptes.length) { log(`[${site}] pas d'accès enregistré : sauté`); await envoyerBilan(site, { sansAcces: true }); continue; }

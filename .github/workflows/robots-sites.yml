@@ -12,6 +12,10 @@ on:
         description: 'Un seul site (ex. orange) ; vide = tous'
         required: false
         default: ''
+      par_franck:
+        description: 'oui = bouton « Tester » pressé par Franck (passe outre la fouille, D288) ; jamais par Claude'
+        required: false
+        default: ''
 permissions:
   contents: read
   id-token: write
@@ -68,6 +72,7 @@ jobs:
         if: steps.repli.outputs.go != 'non'
         env:
           SITE: ${{ inputs.site }}
+          PAR_FRANCK: ${{ inputs.par_franck }}
           SITES: ${{ github.event_name == 'schedule' && needs.agenda.outputs.sites || '' }}
         # D104 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré, rien dans le journal public
         run: |
