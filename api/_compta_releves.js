@@ -34,6 +34,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
   /** @type {any[]} */ const versements = [];
   /** @type {string[]} */ const erreurs = [];
   /** @type {any[]} */ const debitsMandant = [];
+  /** @type {any[]} */ const recettesLotMandant = []; // D379 : autres recettes d'un lot lues (ex. « Entretien divers » refacturé au locataire)
   const nomDe = (/** @type {any} */ b) => b.nomCourt || b.nom;
   for (const [cle, fichiers] of Object.entries(lus)) {
     // D340 : n° de l'hébergement aussi dans nuits.versements.<clé>.biens (id du bien → n° lus sur la pièce), sans toucher biens[]
@@ -212,9 +213,10 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
       versements.push({ id, payeur, mandant: true, mois: r.mois, centimes: lots.reduce((a, /** @type {any} */ l) => a + l.loyer - l.retenues, 0), fichier: r.fichier });
       for (const a of depenses) debitsMandant.push({ date: /^\d{4}-\d\d-\d\d$/.test(String(a.date)) ? a.date : null, /* date non lue : jamais reliée, le mois reste non prouvé */ montant: -a.centimes / 100, sens: 'debit', libelle: a.libelle, compte: `compte du gérant ${payeur}`, bien: nomDe(b), versement: id, fichier: r.fichier });
       for (const l of lots) lignes.push({ payeur, bien: nomDe(b), mois: r.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: r.fichier });
+      for (const l of lots) for (const a of (l.autres || [])) if (a.centimes > 0) recettesLotMandant.push({ bien: nomDe(b), mois: r.mois, centimes: a.centimes, libelle: a.libelle, lot: l.lot, fichier: r.fichier });
     }
   }
-  return { lignes: lignes.filter((l) => l.bien), versements, erreurs, debitsMandant };
+  return { lignes: lignes.filter((l) => l.bien), versements, erreurs, debitsMandant, recettesLotMandant };
 }
 
 /**

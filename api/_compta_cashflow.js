@@ -82,6 +82,14 @@ export function debitsPourPaiements(lignes, libPrets) {
   return (lignes || []).filter((l) => l && !(libPrets || []).some((r) => r.test(String(l.libelle || ''))) && (!/^perso\b/i.test(String(l.raison || '')) || defaut(l)))
     .map((l) => (defaut(l) ? { ...l, defaut: true } : l));
 }
+/** D379 (16/12/2026, alerte Accueil « Le Havre : 86 € payés par l'agence, refacturés au locataire ») : le remboursement est lu quand
+ * un relevé du même gérant, même bien, mois égal ou suivant, porte une recette de lot (hors loyer et provisions) au même montant au
+ * centime, et une seule. Ex. : relevé Poulet février, lot 2 « Entretien divers 86,00 ».
+ * @param {any} d dépense payée par l'agence (debitsMandant) @param {any[]|undefined} recettesLot recettes de lot lues @returns {boolean} */
+export function remboursementLu(d, recettesLot) {
+  const c = Math.round(Number(d && d.montant) * 100), mois = String(d && d.versement || '').split('|').pop();
+  return Number.isFinite(c) && c > 0 && (Array.isArray(recettesLot) ? recettesLot : []).filter((x) => x && x.bien === d.bien && x.centimes === c && String(x.mois) >= String(mois)).length === 1;
+}
 /** D357 (16/12/2026, coordinateur 15 h 52 : relevé Poulet janvier) : dépenses payées par l'agence sur le compte du gérant (debitsMandant)
  * que le registre classe « Exclu » (refacturées au locataire, pas une charge) : même bien, même mois que le relevé, même montant au
  * centime, une seule ligne possible et une seule dépense pour cette ligne = expliquées (le mois du relevé n'est plus bloqué).
@@ -354,7 +362,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     if (!Array.isArray(releves.erreurs)) releves.erreurs = [];
     const pris = new Set([...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : [])));
     const expliquees = depensesAgenceExpliquees(releves.debitsMandant, (biens || []).flatMap((b) => (b.lignesCharges || []).map((c) => ({ ...c, bien: b.nom })))); // D357
-    releves.debitsMandant.forEach((d, j) => { if (expliquees.has(j)) alertes.push({ texte: `${d.bien} : ${String(d.montant).replace('.', ',')} € payés par l'agence, refacturés au locataire : remboursement à suivre`, detail: `${d.fichier} : « ${d.libelle} » ; ligne « Exclu » du registre (refacturée), hors trésorerie tant que le remboursement n'est pas lu` }); if (!pris.has(debitsLus.length + j) && !expliquees.has(j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
+    // D379 : dépense refacturée dont le remboursement est lu sur un relevé suivant du même gérant (recette du lot, même bien, même
+    // montant au centime, mois égal ou après, une seule possible) = remboursée : plus d'alerte « à suivre »
+    const remboursee = (/** @type {any} */ d) => remboursementLu(d, releves.recettesLotMandant);
+    releves.debitsMandant.forEach((d, j) => { if (expliquees.has(j) && !remboursee(d)) alertes.push({ texte: `${d.bien} : ${String(d.montant).replace('.', ',')} € payés par l'agence, refacturés au locataire : remboursement à suivre`, detail: `${d.fichier} : « ${d.libelle} » ; ligne « Exclu » du registre (refacturée), hors trésorerie tant que le remboursement n'est pas lu` }); if (!pris.has(debitsLus.length + j) && !expliquees.has(j)) { mandantLibres.add(d.versement); releves.erreurs.push(`${d.fichier} : « ${d.libelle} » ${String(d.montant).replace('.', ',')} € payé par l'agence, relié à aucune charge du registre : mois non prouvé`); } });
   }
   const relevesSurs = releves && mandantLibres.size ? { ...releves, versements: releves.versements.map((v) => (mandantLibres.has(v.id) ? { ...v, bloque: true } : v)) } : releves;
   // D354 : un crédit pris pour un avoir n'est plus offert aux loyers
