@@ -35,8 +35,12 @@ export function cleLigne(c) {
   return h.toString(36);
 }
 
-// D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; jamais un relevé, « manquant » ni « ? »)
-export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
+// D351 : nom du fichier d'une pièce (sans dossier ni « (page N) »), en minuscules sans accents
+const cheminPiece = (/** @type {any} */ t) => sansAccent(String(t || '').replace(/\s*\(page[^)]*\)\s*$/i, '')).trim();
+// relecture D351 (GRAVE) : même pièce = le chemin le plus court (dossier du bien + fichier, 2 segments au moins) termine le plus long
+const memeChemin = (/** @type {string} */ a, /** @type {string} */ b) => { if (!a || !b) return false; const [c, l] = a.length <= b.length ? [a, b] : [b, a]; return c.split('/').length >= 2 && (l === c || l.endsWith(`/${c}`)); };
+// D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; D354 : appel de fonds, avis d'échéance ; jamais un relevé, « manquant » ni « ? »)
+export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
 
 /** Mot du fournisseur cherché dans les libellés de banque (le plus long, 4 lettres au moins), null si aucun. @param {any} f */
 function motFournisseur(f) {
@@ -63,7 +67,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut) })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), entree: !!(l && l.entree), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '' })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), persoPris = new Set();
   const lieux = new Set((lignes || []).flatMap((c) => sansAccent(c && c.bien).split(/[^a-z0-9]+/)).filter((m) => m.length >= 4)); // D350
   const reste = [];
@@ -81,8 +85,11 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     reste.push(c);
   }
   const ordre = reste.slice().sort((a, b) => (String(b.date).length - String(a.date).length) || String(a.date).localeCompare(String(b.date)));
-  const sansDebit = [];
-  for (const c of ordre) {
+  const sansDebit = [], secondTour = [];
+  const autresMots = /** @type {[any, string][]} */ ((lignes || []).map((c) => [c.id, motFournisseur(c.fournisseur)]).filter(([, m]) => !!m));
+  // D351 : deux tours ; 1er tour = débit sûr (même pièce que la ligne, ou nom du fournisseur) pour toutes les lignes ; 2e tour =
+  // montant seul / taxe foncière : un débit qui nomme un autre fournisseur n'est plus pris d'abord par le montant seul d'une autre ligne
+  for (const tour of [1, 2]) for (const c of tour === 1 ? ordre : secondTour) {
     const v = cts(c.montant);
     if (v == null || v === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: cleLigne(c) }); continue; }
     const [d0, d1] = fenetre(c.date, an), credit = v < 0, a = Math.abs(v);
@@ -100,13 +107,18 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     // montant dans la fenêtre = payé, même rond ou entouré d'autres débits du même montant (virement entre comptes du même jour)
     // relecture D346 (GRAVE) : seulement pour la taxe foncière du registre (débit de taxe foncière, bienDuDebit)
     const pourBien = /taxe fonci/i.test(sansAccent(`${c.objet || ''} ${c.categorie || ''}`)) ? dans.filter((x) => x.pour === c.bien && !x.defaut) : [];
-    const cand = avecNom.length ? avecNom : surs.length === 1 && a % 1000 !== 0 ? surs : pourBien.length === 1 ? pourBien : [];
+    // D351 : débit que le pointage a justifié par la MÊME pièce que la ligne (même nom de fichier) = sûr, avant le nom
+    // relecture D351 : au montant seul, jamais un débit qui nomme le fournisseur d'une autre ligne du registre
+    // relecture D354 (MOYEN) : au montant seul, un crédit lu (avoir) seulement s'il se dit remboursement, jamais un loyer
+    const libres = surs.filter((x) => !autresMots.some(([id, m]) => id !== c.id && x.lib.includes(m)) && (!x.entree || (/rembt|rembours|refund|\b(?:avoir|retour)\b/.test(x.lib) && !/\bloyers?\b/.test(x.lib))));
+    const fc = cheminPiece(c.justificatif), memePiece = fc ? surs.filter((x) => memeChemin(x.piece, fc)) : [];
+    const cand = memePiece.length ? memePiece : avecNom.length ? avecNom : tour === 1 ? [] : libres.length === 1 && a % 1000 !== 0 ? libres : pourBien.length === 1 ? pourBien : [];
     if (cand.length) {
       const ref = /^\d{4}-\d\d-\d\d$/.test(String(c.date)) ? jour(String(c.date)) : (d0 + d1) / 2;
       cand.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));
       pris.add(cand[0].i);
       out.set(c.id, { comment: 'debit', debits: [cand[0]], cle: cleLigne(c) });
-    } else sansDebit.push(c);
+    } else if (tour === 1) secondTour.push(c); else sansDebit.push(c);
   }
   // D341 (étape 3 bis), avant les sommes de l'étape 3, lignes les plus anciennes d'abord : facture mixte = charge + lignes perso du
   // même bien, même fournisseur, même date (valide) = un débit nommé ; relecture : ligne datée d'un mois = débit de CE mois seulement,

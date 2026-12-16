@@ -263,8 +263,11 @@ export async function cocherTachesRepondues(at, { max = 15 } = {}) {
     const lot = [...ouvertes.slice(depart), ...ouvertes.slice(0, depart)].slice(0, max);
     if (ouvertes.length) await base.etatEcrire('curseur:repondues', { n: depart + lot.length });
     const faites = [];
-    for (const t of lot) {
-      if (!(await verifierMail(at, t.source_id.slice(8)).catch(() => false))) continue;
+    // C170 : mails vérifiés 3 à la fois (avant : un par un) ; les tâches sont cochées ensuite, une par une, dans le même ordre
+    const { parTrois } = await import('./_tri_envois.js');
+    const regles = await parTrois(lot, (t) => verifierMail(at, t.source_id.slice(8)).catch(() => false));
+    for (const [i, t] of lot.entries()) {
+      if (!regles[i]) continue;
       await QG.k().terminerTache(t.id, { dominos: false }); // C121 : geste de robot = aucun domino (cœur et Notion)
       if (t.notion_id && !sansNotion()) { const { modifierItem } = await import('./_cascade.js'); await modifierItem(t.notion_id, { archived: true, faitLe: dayParis(new Date()) }, { dominos: false }).catch((e) => console.warn('copie Notion tâche mail', e.message)); }
       faites.push(t.titre);

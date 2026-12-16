@@ -12,7 +12,7 @@ import { cleCollecte, retenirSansCollecte, resumeCollecte } from './_tri_collect
 import { notion, withRetry } from './_lib.js';
 import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, COPIE_ARCHIVE_JUSQUA, jetonMail, gget, dossierNom, dossierStable, chercherDossierSansCreer, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
 import { dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
-import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois } from './_tri_envois.js';
+import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois, parTrois } from './_tri_envois.js';
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
 export { TRI_NOM, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, REGLE_OUTLOOK, corpsRegleOutlook, inventaireDossiers, regrouperTout, jetonServeur, oublierJetons, entretienListe, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour };
 import { garderAbonnement } from './_direct.js';
@@ -647,9 +647,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let traites = 0;
   await etape('mails à valider', 12000, async () => { try {
     const lignes = (await mailsAValider()).filter((l) => /tri auto/i.test(l.et)).slice(0, 10);
-    for (const l of lignes) {
+    await parTrois(lignes, async (l) => { // C170 : 3 lignes à la fois (avant : une par une)
       const ref = await refMail(l.id);
-      if (!ref || !ref.mid) continue;
+      if (!ref || !ref.mid) return;
       let fini = false;
       try {
         const m = await gget(j.at, `/me/messages/${ref.mid}?$select=parentFolderId`);
@@ -662,7 +662,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         if (fini && ref.mid) await fetch(`${G}/me/messages/${encodeURIComponent(ref.mid)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) }).catch(() => {});
       }
       if (fini) { await withRetry(() => notion('pages/' + l.id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); traites++; }
-    }
+    });
   } catch (e) { console.warn('tri suivi', e.message); } });
 
   // abonnement Outlook (mails en direct) gardé à jour à chaque tri normal (RET2, 09/12 : plus de réveil de Claude pour préparer
