@@ -92,16 +92,27 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
       out.set(c.id, { comment: 'debit', debits: [cand[0]], cle: cleLigne(c) });
     } else sansDebit.push(c);
   }
+  // D341 (étape 3 bis), avant les sommes de l'étape 3, lignes les plus anciennes d'abord : facture mixte = charge + lignes perso du
+  // même bien, même fournisseur, même date (valide) = un débit nommé ; relecture : ligne datée d'un mois = débit de CE mois seulement,
+  // ligne datée au jour = débit de ce jour à 20 jours après (jamais le débit de la facture d'un autre mois) ; remise perso négative
+  // admise, total > 0
+  const mixtes = new Set();
+  for (const c of sansDebit.slice().sort((x, y) => String(x.date).localeCompare(String(y.date)))) {
+    const v = cts(c.montant), mot = motFournisseur(c.fournisseur), ds = String(c.date || '');
+    if (!mot || !v || v <= 0 || !/^\d{4}-\d\d(-\d\d)?$/.test(ds)) continue;
+    const pp = (persos || []).map((x, j) => ({ x, j })).filter(({ x, j }) => !persoPris.has(j) && x && x.bien === c.bien && String(x.date) === ds && sansAccent(x.fournisseur) === sansAccent(c.fournisseur) && cts(x.montant) != null && cts(x.montant) !== 0);
+    if (!pp.length) continue;
+    const tot = v + pp.reduce((s, { x }) => s + (cts(x.montant) || 0), 0);
+    if (tot <= 0) continue;
+    const dans = (/** @type {string} */ d) => (ds.length === 7 ? d.slice(0, 7) === ds : jour(d) >= jour(ds) && jour(d) <= jour(ds) + 20);
+    const dd = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && !x.credit && x.c === tot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
+    if (!dd.length) continue;
+    pris.add(dd[0].i); pp.forEach(({ j }) => persoPris.add(j)); mixtes.add(c.id);
+    out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture partagée : part location + ${pp.length} ligne(s) perso = débit` });
+  }
   for (const c of sansDebit) {
+    if (mixtes.has(c.id)) continue;
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
-    if (mot && v && v > 0) { // D341 : facture mixte, charge + lignes perso du même bien, fournisseur et date = un débit nommé
-      const pp = (persos || []).map((x, j) => ({ x, j })).filter(({ x, j }) => !persoPris.has(j) && x && x.bien === c.bien && String(x.date) === String(c.date) && sansAccent(x.fournisseur) === sansAccent(c.fournisseur) && (cts(x.montant) || 0) > 0);
-      const tot = v + pp.reduce((s, { x }) => s + (cts(x.montant) || 0), 0), [d0, d1] = fenetre(c.date, an);
-      const dd = pp.length ? D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && !x.credit && x.c === tot && x.lib.includes(mot) && jour(x.date) >= d0 && jour(x.date) <= d1) : [];
-      const ref = /^\d{4}-\d\d-\d\d$/.test(String(c.date)) ? jour(String(c.date)) : d0 + 10;
-      dd.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));
-      if (dd.length) { pris.add(dd[0].i); pp.forEach(({ j }) => persoPris.add(j)); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: k, detail: `facture partagée : part location + ${pp.length} ligne(s) perso = débit` }); continue; }
-    }
     if (mot && v) {
       const [, d1] = fenetre(c.date, an);
       const cand = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));

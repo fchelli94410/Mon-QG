@@ -37,3 +37,13 @@ test('BLOQUANT D341 : chaque débit et chaque ligne perso ne servent qu’une fo
   assert.equal(deux.get('j').comment, 'somme'); assert.equal(deux.get('f').comment, 'somme');
   assert.notEqual(deux.get('j').debits[0].date, deux.get('f').debits[0].date);
 });
+
+test('BLOQUANT D341 relecture : débit du mois manquant → la charge de janvier ne prend jamais le débit de février ; remise perso négative admise ; date vide jamais', () => {
+  const r = relierPaiements({ lignes: [ch('2031-01', 3000, 'j'), ch('2031-02', 3000, 'f')], persos: [pe('2031-01', 3098), pe('2031-02', 3098)], debits: [deb('2031-02-05', 60.98), deb('2031-03-05', 60.98)], an: 2031 });
+  assert.notEqual(r.get('j').comment, 'somme', 'janvier sans son débit');
+  assert.equal(r.get('f').comment, 'somme'); assert.equal(r.get('f').debits[0].date, '2031-02-05');
+  const remise = relierPaiements({ lignes: [ch('2031-02', 3000)], persos: [pe('2031-02', 4098), pe('2031-02', -1000)], debits: [deb('2031-02-05', 60.98)], an: 2031 });
+  assert.equal(remise.get('c').comment, 'somme');
+  const sansDate = relierPaiements({ lignes: [{ ...ch('', 3000) }], persos: [pe('', 3098)], debits: [deb('2031-02-05', 60.98)], an: 2031 });
+  assert.notEqual(sansDate.get('c').comment, 'somme');
+});
