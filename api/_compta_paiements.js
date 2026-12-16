@@ -130,7 +130,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const tot = g.reduce((s, c) => s + (cts(c.montant) || 0), 0), mot = motFournisseur(g[0].fournisseur), ds = String(g[0].date);
     // relecture D349 : comme D341, ligne datée d'un mois = débit de CE mois ; datée au jour = de ce jour à 20 jours après ; débit rattaché à un bien jamais
     const dans = (/** @type {string} */ d) => (ds.length === 7 ? d.slice(0, 7) === ds : jour(d) >= jour(ds) && jour(d) <= jour(ds) + 20);
-    const dd = D.filter((x) => !pris.has(x.i) && !x.bien && !x.pour && !x.credit && x.c === tot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
+    const dd = D.filter((x) => !pris.has(x.i) && !x.bien && !x.pour && !x.credit && x.c === tot && !!mot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
     if (!dd.length) continue;
     pris.add(dd[0].i);
     for (const c of g) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture répartie entre ${g.length} biens : somme des parts = un débit` }); }
