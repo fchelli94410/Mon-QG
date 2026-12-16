@@ -93,7 +93,7 @@ function places(recettes) {
     if (!m || m < 0 || !d || d.vide || !d.mois) return; // montant ou date illisible : l'écran « Les chiffres » le signale déjà
     const debut = jour(`${d.an}-${String(d.mois).padStart(2, '0')}-${String(d.jour || 1).padStart(2, '0')}`);
     const finMois = jour(`${d.an}-${String(d.mois).padStart(2, '0')}-01`) + new Date(Date.UTC(d.an, d.mois, 0)).getUTCDate() - 1;
-    const base = { bien: String(r.Bien || ''), plateforme: plateformeDe(`${r.Source} ${r.Objet}`), lib: `recette du registre : ${r.Source || '?'}, ${r.Objet || '?'} (ligne ${i + 2})`, mois: `${d.an}-${String(d.mois).padStart(2, '0')}`, compte: String(r['Compté'] || '') };
+    const base = { bien: String(r.Bien || ''), plateforme: plateformeDe(`${r.Source} ${r.Objet}`), lib: `recette du registre : ${r.Source || '?'}, ${r.Objet || '?'} (ligne ${i + 2})`, mois: `${d.an}-${String(d.mois).padStart(2, '0')}`, compte: String(r['Compté'] || ''), src: String(r.Source || '').trim().toLowerCase(), dk: `${d.an}-${d.mois}-${d.jour || 0}` };
     const fois = /\((\d{1,2})\s*x\s*(\d+(?:[.,]\d{1,2})?)\)/i.exec(String(r.Objet || ''));
     const unite = fois ? centimes(fois[2]) : null;
     if (fois && unite && Number(fois[1]) * unite === m) {
@@ -155,6 +155,23 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     prises.add(c.p);
     if (/^non$/i.test(c.p.compte.trim())) lignes[lignes.indexOf(c.l)] = { ...c.l, nonComptee: true, question: `Entrée de ${euros(cents(c.l.montant))} le ${fr(c.l.date)} sur le compte ${c.l.compte} (« ${c.l.libelle} ») : même montant que la ${c.p.lib}, notée « Compté : Non » : est-ce bien elle (hors recettes, ex. caution) ou une recette à compter ? Réponse : decider_lmnp.` };
     else classer(c.l, { lib: c.p.lib, sorte: c.p.plateforme ? 'versement' : 'recette' });
+  }
+  // 1 bis) D344 (16/12/2026) : recette mixte (ex. indemnité d'assurance d'une résidence mixte) : un crédit = une ligne « Compté :
+  //    Oui » + une ou des lignes « Compté : Non » du même jour, même bien, même source, hors plateforme, somme au centime ; le groupe
+  //    doit être le seul possible pour ce crédit et ne sert qu'une fois
+  const groupes = new Map();
+  for (const p of ps) if (!p.plateforme && p.jour != null && p.src && !prises.has(p)) { const k = `${p.bien}|${p.src}|${p.dk}`; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(p); }
+  const mixtes = [...groupes.values()].filter((g) => g.some((p) => /^oui$/i.test(p.compte.trim())) && g.some((p) => /^non$/i.test(p.compte.trim())));
+  for (const l of ouvertes()) {
+    if (plateformeDe(l.libelle)) continue;
+    const t = jour(l.date), v = cents(l.montant);
+    const ok = mixtes.filter((g) => !g.some((p) => prises.has(p)) && somme(g, (p) => p.montant) === v && t >= g[0].de && t <= g[0].a && bienOk(l.compte, g[0].bien));
+    if (ok.length !== 1) continue;
+    // relecture D344 : deux crédits possibles pour le même groupe = on ne sait pas lequel : question pour les deux
+    const g = ok[0], rivaux = ouvertes().filter((x) => !plateformeDe(x.libelle) && cents(x.montant) === v && jour(x.date) >= g[0].de && jour(x.date) <= g[0].a && bienOk(x.compte, g[0].bien));
+    if (rivaux.length !== 1) continue;
+    ok[0].forEach((p) => prises.add(p));
+    classer(l, { lib: `recette mixte : ${ok[0].map((p) => `${p.lib} ${euros(p.montant)} (Compté : ${p.compte.trim()})`).join(' + ')} = l'entrée au centime`, sorte: 'recette mixte' });
   }
   // Plateformes (Airbnb, Booking, Abritel, Cleerz) : le registre note le brut (nuitées, total encaissé) et les commissions à part
   const coms = commissions(charges), pfDe = (l) => plateformeDe(l.libelle);
