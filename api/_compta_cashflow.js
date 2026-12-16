@@ -378,7 +378,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     let achats = 0;
     // D91 (Franck, 09/12 et go du 13/12/2026) : chaque montant s'ouvre sur ses lignes. detail = les lignes EXACTEMENT comptées
     // (mêmes conditions que le chiffre), k = composante, m = mois (null = datée de l'année seule) ; somme des lignes = chiffre (testé).
-    const detail = /** @type {{k: string, m: number|null, date: string, libelle: string, montant: number, source: string, famille?: string}[]} */ ([]);
+    const detail = /** @type {{k: string, m: number|null, date: string, libelle: string, montant: number, source: string, famille?: string, ecartGerant?: boolean}[]} */ ([]);
     const compte = (/** @type {number|null} */ m) => (m === null ? M === 12 : m >= 1 && m <= M);
     const court = (/** @type {any} */ t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 90);
     const ajoute = (m, cle, v) => { if (m === null) finAn[cle] += v; else if (m >= 1 && m <= M) parMois[m - 1][cle] += v; };
