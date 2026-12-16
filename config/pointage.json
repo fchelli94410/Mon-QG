@@ -65,6 +65,16 @@
  "fournisseurs": [
   [
    {
+    "re": "direction generale des|finances publiques|\\bdgfip\\b",
+    "f": ""
+   },
+   {
+    "re": "taxe fonci"
+   },
+   120
+  ],
+  [
+   {
     "re": "sdc 26 blvd|l.?adb",
     "f": ""
    },
