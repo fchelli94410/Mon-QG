@@ -196,7 +196,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
  * D257 : parReleve = payeurs dont les versements se lisent sur un relevé (config/lmnp.json › cashflow.payeursParReleve).
  * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
  */
-export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
+export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
     .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string>, retenuesCouvertes?: Set<string> }} */ (new Map()), prises = new Set();
@@ -280,6 +280,35 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     prend([r.id], [cand[0]], 'credit');
     // versé brut : ses retenues du mois ne sont pas déduites de ce versement (pas prouvées par lui)
     if (r.p) [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && R[k].m === r.m).forEach((k) => libres.delete(k));
+  }
+  // relecture D355 : nom de la source = son 1er mot distinctif (jamais « assurances », « iard »…) ; compte attitré à un autre bien refusé
+  const GENERIQUES = new Set(['assurances', 'assurance', 'iard', 'mutuelle', 'france', 'vie', 'banque', 'societe', 'groupe', 'compagnie']);
+  const motSource = (/** @type {any} */ t) => sansAccent(t).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m) && !GENERIQUES.has(m))[0] || null;
+  const bonCompte = (/** @type {any} */ x, /** @type {string} */ b) => !x.bs || x.bs.includes(b);
+  const nonPris = new Set();
+  // 1 bis. D355 (suite de D344) : recette mixte = recette comptée + lignes « Non » (part hors location) du même bien, même source, même
+  // date (au jour) : UN crédit = leur somme au centime, à 3 jours près, qui nomme la source, seul possible ; la part « Non » n'est jamais comptée
+  for (const r of L1) {
+    if (out.has(r.id) || r.n || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    const pp = (persos || []).filter((x) => x && !nonPris.has(x) && x.bien === r.bien && String(x.date) === String(r.date) && sansAccent(x.source) === sansAccent(r.source) && (cts(x.montant) || 0) > 0);
+    const mot = motSource(r.source); // nom de 3 lettres admis (mot entier)
+    if (!pp.length || !mot) continue;
+    const tot = r.v + pp.reduce((a, x) => a + (cts(x.montant) || 0), 0), j0 = jour(String(r.date));
+    const cand = C.filter((x) => !pris.has(x.i) && x.c === tot && Math.abs(jour(x.date) - j0) <= 3 && bonCompte(x, r.bien) && new RegExp(`\\b${mot}\\b`).test(x.lib));
+    if (cand.length === 1) { out.set(r.id, { comment: 'credit', credits: [cand[0]], mixte: true }); pris.add(cand[0].i); pp.forEach((x) => nonPris.add(x)); }
+  }
+  // 1 ter. D355 : recette dont l'objet porte une référence (9 chiffres ou plus : n° de sinistre, de dossier) écrite aussi dans le libellé
+  // du crédit, même montant au centime, source nommée (mot entier), jour − 10 à + 20, seul crédit possible = prouvée (indemnité…)
+  for (const r of L1) {
+    if (out.has(r.id) || r.n || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    // relecture D355 : 9 chiffres ou plus (jamais une date AAAAMMJJ), jamais le n° qui suit « contrat » / « police »
+    const obj = sansAccent(r.objet), exclus = new Set([...obj.matchAll(/(?:contrat|police)\D{0,6}(\d+)/g)].map((m) => m[1]));
+    const refs = (obj.match(/\d{9,}/g) || []).filter((n) => !exclus.has(n));
+    const mot = motSource(r.source);
+    if (!refs.length || !mot) continue;
+    const j0 = jour(String(r.date));
+    const cand = C.filter((x) => !pris.has(x.i) && x.c === r.v && jour(x.date) >= j0 - 10 && jour(x.date) <= j0 + 20 && bonCompte(x, r.bien) && new RegExp(`\\b${mot}\\b`).test(x.lib) && refs.some((n) => new RegExp(`(^|\\D)0*${n}(\\D|$)`).test(x.lib))); // relecture : référence entière (zéros devant admis)
+    if (cand.length === 1) out.set(r.id, { comment: 'credit', credits: [cand[0]], reference: true }), pris.add(cand[0].i);
   }
   // 2. loyer − retenues du même payeur, même bien, à 5 jours près
   for (const r of L1) {
