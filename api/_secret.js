@@ -303,11 +303,18 @@ export function passagesTout(t) {
   return out;
 }
 /** Comme masquerSecrets (V3), formes de jetons comprises → { texte, n }. @param {any} t */
-export function masquerTexte(t) {
-  const s = String(t ?? '');
+function masquerUneFois(/** @type {string} */ s) {
   let out = '', i = 0, n = 0;
   for (const x of passagesTout(s)) { if (x.debut < i) { i = Math.max(i, x.fin); continue; } out += s.slice(i, x.debut) + MASQUE; i = x.fin; n++; }
   return { texte: out + s.slice(i), n };
+}
+// 16/12 (sauvegarde du 16/12 refusée : « tables/qg_memoire.csv : secret trouvé » ×8) : un seul passage ne suffisait pas
+// (« code 56789 56789 » → « code •••• 56789 », que la relecture voit encore comme un code). Le texte est remasqué jusqu'à
+// ce que la relecture (secretsRestants) n'y trouve plus rien, 6 passes au plus ; le masquage est ainsi stable.
+export function masquerTexte(t) {
+  let r = masquerUneFois(String(t ?? '')), n = r.n;
+  for (let k = 0; k < 5 && r.n && secretsRestants(r.texte).bloquants.length; k++) { const r2 = masquerUneFois(r.texte); if (r2.texte === r.texte) break; n += r2.n; r = r2; }
+  return { texte: r.texte, n };
 }
 
 export const RETIRE = '[retiré]';
@@ -328,9 +335,20 @@ export function sansSecrets(v, profondeur = 0) {
   for (const [k, x] of Object.entries(v)) o[k] = nomSecret(k) ? RETIRE : sansSecrets(x, profondeur + 1);
   return o;
 }
+// 16/12 (même sauvegarde refusée) : un texte qui est un JSON (liste d'échanges, fiche) est relu texte par texte (api/_export_tables.js
+// relireTout) : « code\n1234 » écrit en JSON (« \\n ») n'était pas vu au masquage mais l'était à la relecture. Chaque texte du JSON
+// est donc masqué à part, puis le JSON réécrit ; sans rien à masquer, le texte reste tel quel.
+function jsonMasque(/** @type {string} */ s, /** @type {number} */ profondeur) {
+  if (!/^\s*[[{]/.test(s) || profondeur > 12) return s;
+  let j;
+  try { j = JSON.parse(s); } catch { return s; }
+  if (!j || typeof j !== 'object') return s;
+  const m = masquerObjet(j, profondeur + 1);
+  return JSON.stringify(m) === JSON.stringify(j) ? s : JSON.stringify(m);
+}
 /** sansSecrets + masquerTexte sur chaque texte (noms de champs compris). @param {any} v @param {number} [profondeur] @returns {any} */
 export function masquerObjet(v, profondeur = 0) {
-  if (typeof v === 'string') return masquerTexte(v).texte;
+  if (typeof v === 'string') return masquerTexte(jsonMasque(v, profondeur)).texte;
   if (profondeur > 12 || v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map((x) => masquerObjet(x, profondeur + 1));
   /** @type {Record<string, any>} */

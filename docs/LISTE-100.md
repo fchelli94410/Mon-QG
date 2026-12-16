@@ -47,7 +47,7 @@ Depuis le 09/12, chaque point suit aussi les 8 règles de méthode de D72 (sourc
 
 ## F. Garder et exporter (2)
 30. Garder chaque papier 10 ans, avec la preuve qu'il n'a pas changé. — État au 14/12 : en ligne ; nuit du 14/12 : 1 626 pièces, 1 305 empreintes, 0 altérée, 0 disparue ; toutes les pièces sans empreinte reçoivent la leur chaque nuit dans le temps permis (le reste la nuit d'après), celles de 15 à 60 Mo comprises, et leur nombre est compté (D137) ; fait quand le contrôle de nuit montre 0 pièce sans empreinte ; **Fait le 14/12** (D185) : robot des empreintes relancé à la main (pieces.yml run 49389422807, 4 passages) : 1 627 pièces, 0 sans empreinte, 48 revérifiées au dernier passage, 0 altérée, 0 modifiée, 0 disparue.
-31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion. — **Fait le 14/12** : export complet relu chaque nuit du 09 au 14/12 (run 49194554110 : « export relu : ok », archive chiffrée de 35,5 Mo gardée 90 jours) ; export mensuel CSV + PDF dans OneDrive « Exports Mon QG/2026-12 » (D137).
+31. Pouvoir tout exporter (CSV, PDF) sans dépendre de Vercel, Supabase ou Notion. — **Fait le 14/12** : export complet relu chaque nuit du 09 au 14/12 (run 49194554110 : « export relu : ok », archive chiffrée de 35,5 Mo gardée 90 jours) ; export mensuel CSV + PDF dans OneDrive « Exports Mon QG/2026-12 » (D137). 16/12 (D292) : export de la nuit refusé (masquage des secrets pas stable), corrigé et relancé.
 
 ## G. Être sûr que ce qui est affiché est vrai (7)
 32. Chaque information affichée a sa source. — **Fait le 14/12** : vu en production (Chelsy 2026 : chaque case cite ses fichiers, 25 vérifiées ; LMNP 238 et FCI 66 le 08/12) (D139).
