@@ -64,8 +64,8 @@ export function lireReleveAirbnb(texte, fichier = '') {
     // D360 (coordinateur 16/12/2026 16 h 30) : frais arrondis par Airbnb à 1 centime près (brut 55,00 − frais 8,52 ≠ montant 46,47) :
     // pris seulement si le montant de la ligne = le versement « Payout » lu juste avant (même date, une seule ligne) ; la retenue réelle =
     // brut − montant versé, avec la mention écrite. Le crédit bancaire au centime reste exigé au rapprochement (étape 0, D248).
-    if (loyer - retenues !== net && Math.abs(loyer - retenues - net) === 1 && courant && courant.date === date && courant.c === net && !sommes.has(courant.ref)) {
-      arrondi = `frais Airbnb arrondis à ${(retenues / 100).toFixed(2).replace('.', ',')} dans leur fichier ; retenue réelle ${((loyer - net) / 100).toFixed(2).replace('.', ',')} = brut − montant versé`;
+    if (loyer > 0 && net > 0 && loyer - retenues !== net && Math.abs(loyer - retenues - net) === 1 && courant && courant.date === date && courant.c === net && !sommes.has(courant.ref)) {
+      arrondi = `frais Airbnb arrondis à ${(retenues / 100).toFixed(2).replace('.', ',')} dans leur fichier ; retenue déduite ${((loyer - net) / 100).toFixed(2).replace('.', ',')} = brut − montant versé`;
       retenues = loyer - net;
     }
     if (loyer - retenues !== net) { res.erreurs.push(`${ou} : ${typeLu} ${code} : Revenus bruts − frais ≠ Montant (à vérifier)`); continue; }

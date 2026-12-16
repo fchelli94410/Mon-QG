@@ -132,7 +132,7 @@ const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Mat
 // porte ses boutons (actions) ou sa règle automatique (auto). Un bouton « réglé » écrit le point dans le registre « Points réglés.json »
 // de l'année (api/_reglees_ecrire.js, route /api/point-regle) avec une empreinte par mois : le mois répondu n'est plus incomplet.
 export const empreintePoint = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {string|number} */ periode) => empreinte({ bien, document: 'tresorerie', periode, code });
-export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b|\bavoir non remboursable\b/i; // D360 : avoir non remboursable (bon d'achat) = aucun mouvement bancaire
+export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b|\bavoir non remboursable \(bon d.achat\)/i; // D360 : avoir non remboursable (bon d'achat) = aucun mouvement bancaire
 // D359 (Franck 16/12/2026 : « relevé Abritel manquant » dit alors que le relevé était lu) : cause lue d'un loyer hors trésorerie =
 // l'erreur d'un relevé de versement lu qui cite son montant au centime (« 638,21 € ») ; sinon null (aucun relevé lu ne le cite).
 /** n° d'annonce des relevés de versement du bien (config/lmnp.json › nuits.versements.<clé>.biens.<id>). @param {any} b */

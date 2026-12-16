@@ -17,7 +17,7 @@ test('BLOQUANT D360 : 1 centime d\'arrondi Airbnb, montant = versement → ligne
   assert.equal(r.lignes.length, 1);
   assert.equal(r.lignes[0].loyer, 5500);
   assert.equal(r.lignes[0].retenues, 853);
-  assert.match(String(r.lignes[0].arrondi), /arrondis à 8,52.*8,53/);
+  assert.match(String(r.lignes[0].arrondi), /arrondis à 8,52.*déduite 8,53/);
   assert.deepEqual(r.erreurs, []);
 });
 
@@ -28,6 +28,7 @@ test('BLOQUANT D360 : écart de 2 centimes, ou montant ≠ versement, ou 2e lign
   assert.equal(r.lignes.length, 1);
   assert.ok(r.erreurs.some((e) => /HMTEST0002 : Revenus bruts − frais ≠ Montant/.test(e)));
   assert.equal(lis(res('03/12/2031', 'HMTEST0001', '46.47', '8,52', '55.00')).lignes.length, 0); // aucun Payout lu
+  assert.equal(lis(pay('03/12/2031', '-46.47'), res('03/12/2031', 'HMTEST0001', '-46.47', '-8,52', '-55.00')).lignes.length, 0); // remboursement négatif : jamais d'arrondi
 });
 
 test('BLOQUANT D360 : sans arrondi, aucune mention', () => {
@@ -40,4 +41,5 @@ test('BLOQUANT D360 : avoir non remboursable (bon d\'achat) = sans argent ; avoi
   assert.ok(SANS_ARGENT.test("Équipement Avoir non remboursable (bon d'achat), retour rideaux Foir'Fouille"));
   assert.ok(!SANS_ARGENT.test('Équipement Avoir retour rideaux (ticket d\'avoir)'));
   assert.ok(!SANS_ARGENT.test('Avoir remboursé sur carte'));
+  assert.ok(!SANS_ARGENT.test('Avoir non remboursable, complément payé par carte'));
 });

@@ -112,6 +112,7 @@
 | 5.12 | 16/12/2026 | D358 (TRE1) : commande payée en plusieurs prélèvements citant son n° : la ligne qui porte ce n° est payée quand leur somme = son TTC au centime (0 à 40 jours, aucun débit déjà pris). |
 | 5.13 | 16/12/2026 | D359 (TRE1) : payé en espèces dit au registre + pièce nommée = payée sans débit ; facture due impayée = charge à payer hors trésorerie (engagement) ; loyer hors trésorerie = cause lue du relevé qui cite son montant, jamais « manquant ». |
 | 5.14 | 16/12/2026 | D360 (TRE1) : ligne Airbnb à 1 centime d'arrondi prise si montant = versement lu = crédit bancaire, avec mention ; avoir non remboursable = sans argent ; pièce sans paiement trouvé ni souvenir de Franck = non retenue (prudence). |
+| 5.15 | 16/12/2026 | D361 (TRE1) : lignes identiques d'un même relevé = opérations distinctes ; doublon seulement entre deux relevés. |
 | 4.87 | 15/12/2026 | D255 : bloc de commissions égal au centime aux retenues lues sur les relevés reliés de chaque mois cité = couvert (ni compté deux fois ni à découper). | Claude |
 | 4.86 | 15/12/2026 | D320 (point 45, PRV2) : bouton du registre LMNP dans l'onglet Papiers (recette oubliée, ligne corrigée), route op=registre-ligne, 2e clic de confirmation. | Claude |
 | 4.78 | 15/12/2026 | D315-D316 (points 3 et 6) : bunq principal compte mixte (pas le Crédit Agricole, compte de 3 biens) (perso par défaut sans piste LMNP) ; payeurs hors LMNP écrits avec date et source (parking de Montévrain) ; remboursement d'une commande rapproché par son n° au centime. |

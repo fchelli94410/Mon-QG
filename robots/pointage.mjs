@@ -649,7 +649,9 @@ export function dedoublonner(ops) {
     const gardes = parBase.get(base) || [];
     // D348 : même identifiant de transaction de la banque (« Transaction ID: X » / « ID de transaction : X », export anglais ou
     // français du même compte) = la même opération, même un jour d'arrêté partagé (le texte autour peut différer : « Loyer » ajouté)
-    if (gardes.some((g) => (g.o.libelle === o.libelle || (!!idTx(o) && idTx(g.o) === idTx(o))) && memeCompte(g))) continue;
+    // D361 (16/12/2026 : 3 débits « CARTE X2204 30/03 AMAZON PAYMENTS 45,59 » du même relevé SG gardés une fois) : des lignes identiques
+    // d'UN MÊME relevé sont des opérations distinctes ; seul un autre relevé (ou une origine inconnue) est un doublon
+    if (gardes.some((g) => (!o.releve || g.releve !== o.releve) && (g.o.libelle === o.libelle || (!!idTx(o) && idTx(g.o) === idTx(o))) && memeCompte(g))) continue;
     const jumeau = dedans(o) && gardes.find((g) => !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g));
     if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)
     gardes.push({ o, releve: o.releve }); parBase.set(base, gardes);

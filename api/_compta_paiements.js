@@ -300,7 +300,7 @@ export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, 
       const egales = ks.reduce((a, j) => a + R[j].v, 0) === g.retenues;
       const xs = [...new Set([...g.versements].map((id) => vu.get(id)))];
       xs.forEach((x) => pris.add(x.i)); // crédit pris seulement par un groupe prouvé
-      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m, ...(g.arrondis.length ? { arrondis: g.arrondis } : {}) }));
+      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m, ...(g.arrondis.length && n === 0 ? { arrondis: g.arrondis } : {}) }));
       if (egales) deduit(ks); else ks.forEach((j) => { libres.delete(j); couvertes.add(R[j].id); }); // remplacées par retenuesReleve
     }
   }
