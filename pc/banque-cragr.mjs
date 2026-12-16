@@ -4,6 +4,7 @@
 // L'espace est prouvé par le titulaire écrit par la banque sur CHAQUE document (FCI, perso, Chelsy partagent la même page).
 import fs from 'node:fs';
 import path from 'node:path';
+import { prendreTitres } from './titres-cragr.mjs';
 
 const HUB = 'https://hubdocumentaire.credit-agricole.fr/';
 const net = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -56,6 +57,7 @@ const signeDeVie = async (page, n) => { try { await page.mouse.move(300 + (n % 2
 
 /** Prend les documents de l'espace ouvert. b = { pris, deja, erreur } ; o = { log, pris, jour, sortie, liste, garder }. */
 export async function prendreCragr(page, s, b, fin, o) {
+  if (s.comptetitres) await prendreTitres(page, s, b, fin, o); // D282 : historique des opérations du compte-titres, avant la longue prise des PDF
   const cadre = await ouvrirDocuments(page);
   if (!cadre) { b.erreur = 'connecté ; rubrique « Accéder à mes documents » introuvable'; return; }
   const base = `${HUB}${new URL(cadre.url()).pathname.split('/')[1]}/`;

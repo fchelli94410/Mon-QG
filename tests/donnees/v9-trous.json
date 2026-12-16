@@ -1,5 +1,4 @@
 [
- "gestion:societes.fci.groupes[banque].docs[titres]",
  "gestion:societes.fci.groupes[comptes].docs[greffe]",
  "gestion:societes.fci.groupes[social].docs[echeancier]",
  "gestion:societes.fci.groupes[social].docs[attestation]",

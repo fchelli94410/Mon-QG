@@ -15,6 +15,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { rangementBanque, memeTexte, copiesAussi, texteBrouille, releveDejaLa } from './ranger-banques.mjs'; // D209, D281
+import { operationsARanger } from './titres-cragr.mjs'; // D282
 import { nomRange, lireNomRange } from '../api/_nom_range.js'; // 06/12 (COL19) : nom unique, lu aussi par lireNom
 
 const GO = process.argv.includes('--go');
@@ -287,6 +288,10 @@ function main() {
         journal[h] = { source, cible: path.join(c.dossier, nom), le: new Date().toISOString().slice(0, 10) };
       }
     }
+  }
+  for (const c of operationsARanger(FACTURES_SITES, ONEDRIVE, SEUL ? [] : BANQUES)) { // D282 : historique des titres, un CSV par année
+    lignes.push(['copie', 'titres', c.de, c.vers]); stats.copies++;
+    if (GO) { fs.mkdirSync(path.dirname(c.vers), { recursive: true }); fs.copyFileSync(c.de, c.vers); }
   }
   const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
   const rapport = path.join(DOSSIER, `Rapport${GO ? '' : ' (essai)'} - ${new Date().toISOString().slice(0, 10)}.csv`);

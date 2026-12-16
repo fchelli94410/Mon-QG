@@ -437,7 +437,7 @@
        "mots": {
         "re": "historique des op[ée]rations|avis (d.)?op[ée]r"
        },
-       "collecte": "toi",
+       "collecte": "pc:cragr",
        "ou": "Crédit Agricole Pro (compte-titres, documents)"
       },
       {
