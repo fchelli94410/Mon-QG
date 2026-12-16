@@ -340,7 +340,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }
   const avecTache = await mailsAvecTache().catch((e) => { console.warn('mails avec tâche', e.message); return new Set(); });
   const affaires = await import('./_coeur/claude.js').then(async (Q) => { if (!Q.actif()) return []; for (const t of await Q.k().base.lire('qg_taches', { statut: 'ouverte' })) if (String(t.source_id || '').startsWith('mail:')) avecTache.add(t.source_id.slice(5)); return Q.k().base.lire('qg_relances', { statut: 'ouverte' }); }).catch((e) => { console.warn('relances ouvertes (C138)', e.message); return null; });
-  if (nuit && affaires) await (await import('./_tri_aranger.js')).lireARanger(inbox, { affaires, mailsTache: avecTache }).catch((e) => console.warn('à ranger (C138)', e.message)); // C138 (1) : échéance ou relance des mails rangés
+  if (nuit && affaires) await (await import('./_tri_aranger.js')).lireARanger(inbox, { affaires, mailsTache: avecTache, corps: (m) => gget(j.at, `/me/messages/${encodeURIComponent(m.id)}?$select=body,bodyPreview`) }).catch((e) => console.warn('à ranger (C138)', e.message)); // C138 (1) : échéance ou relance des mails rangés
   const copiesLues = [];
   for (const m of inbox) {
     // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
