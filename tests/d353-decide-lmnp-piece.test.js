@@ -72,3 +72,10 @@ test('BLOQUANT D353 relecture : le double .msg d\'une facture déjà prise par u
   const out = pointer([DEB, D2], [FAC, msg], { [cle]: 'lmnp - comptable Fideliance' });
   assert.equal(out.find((x) => x.date === '2031-04-20').statut, 'décidé');
 });
+
+test('BLOQUANT D353 relecture : le bien se lit dans les dossiers, jamais dans le nom du fichier', () => {
+  const D = d('Crédit Agricole', '2031-03-10', 51.04, 'PRLV SEPA EDF CLIENTS PARTICULIERS');
+  const k = 'Crédit Agricole|2031-03-10|51,04';
+  const piege = '102-Courbevoie/3 - Factures/2031-03-02 - EDF - Facture - 51,04 € - Arles.pdf';
+  assert.equal(pointer([D], [piege], { [k]: 'lmnp Arles' })[0].statut, 'décidé');
+});

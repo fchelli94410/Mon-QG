@@ -2,8 +2,8 @@
 // Le robot lit les relevés (texte extrait par pdftotext -layout), trouve les débits, et cherche un justificatif dans OneDrive.
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
 import { POINTAGE as CONFIG_POINTAGE, LMNP as CONFIG_LMNP, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
-import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs';
-import { fichierBanque, memePapier } from '../api/_banque_societe.js'; // relecture D353 : .pdf et .msg du même papier // 06/12 (COL9) : 1 papier pour plusieurs débits
+import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
+import { fichierBanque, memePapier } from '../api/_banque_societe.js'; // relecture D353 : .pdf et .msg du même papier
 import { ligneMalLue, cleMarchand, cleDecisionMarchand, toutesLesRegles, regleMixte, dateDecision, raisonMarchand, sourceRegle } from '../api/_marchands.js'; // point 3 (07/12)
 import { finDesTickets, LOT_DE_TICKETS } from './pointage_regles.mjs'; // D174 : tickets lus dans les PDF de tickets groupés
 import { finDuMois, papierCouvrant, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes, dateDuNom, question, echeanceExacte, registrePieces } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
@@ -558,7 +558,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     // relecture D353 (GRAVE) : papier rangé dans le dossier d'un bien : si la décision nomme un ou des biens (« lmnp Arles - eau »),
     // seulement le dossier de l'un d'eux ; sinon les biens payés par ce compte (filtre ordinaire des couples)
     const nommes = nomsBiens.filter((n) => platB(dec).includes(n));
-    return !nommes.length || nommes.some((n) => platB(c.j).includes(n));
+    return !nommes.length || nommes.some((n) => platB(c.j.split('/').slice(0, -1).join('/')).includes(n)); // dossiers seuls, jamais le nom du fichier
   });
   for (const c of decLibres) {
     if (decLibres.filter((x) => x.k === c.k).length !== 1 || decLibres.filter((x) => x.j === c.j).length !== 1) continue;
