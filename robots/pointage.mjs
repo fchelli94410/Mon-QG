@@ -160,7 +160,7 @@ const FOURNISSEURS = CONFIG_POINTAGE.fournisseurs;
 // D346 : nom de bien en plusieurs mots (« lmnp Le Havre ») admis ; un texte après un tiret (« lmnp Arles - eau ») reste une autre décision
 const lmnpBien = (d) => typeof d === 'string' && /^lmnp [a-zà-ÿ]+(?:[ -][a-zà-ÿ]+)*$/i.test(d.trim());
 // D353 (16/12/2026) : toute décision qui envoie le débit au LMNP (« lmnp Arles », « lmnp - comptable Fideliance ») ; jamais « hors lmnp »
-const lmnpVers = (d) => typeof d === 'string' && /^lmnp\b/i.test(d.trim());
+const lmnpVers = (d) => typeof d === 'string' && /^lmnp\b(?![\s-]*(?:hors|non|pas)\b)/i.test(d.trim()) && !d.includes('?'); // relecture D353 : jamais « lmnp hors … », « lmnp non », « lmnp ? »
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
 const BIENS_COMPTE = CONFIG_POINTAGE.biensCompte;
 const PAS_JUSTIF = CONFIG_POINTAGE.pasJustificatif;
@@ -333,7 +333,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // D99 : plusieurs papiers possibles pour un même prélèvement PayPal = question (le marchand n'est pas dans le relevé)
   // relecture D99 : « seul possible » dans les deux sens : un seul papier pour ce débit ET aucun autre débit pour ce papier
   const nbParDebit = new Map(), nbParPapier = new Map();
-  // relecture D258 : les débits décidés « lmnp <bien> » sont mis à part (passage plus bas) : ils ne prennent ni ne bloquent rien ici
+  // relecture D258 : les débits décidés « lmnp … » (D353) sont mis à part (passage plus bas) : ils ne prennent ni ne bloquent rien ici
   const decCouples = couples.filter((c) => c.dec);
   couples.splice(0, couples.length, ...couples.filter((c) => !c.dec));
   for (const c of couples) { nbParDebit.set(c.k, (nbParDebit.get(c.k) || 0) + 1); nbParPapier.set(c.j, (nbParPapier.get(c.j) || 0) + 1); }
@@ -357,10 +357,6 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   const platB = (t) => norm(String(t)).replace(/[^a-z]/g, '');
   const avisDec = new Map();
   for (const c of decCouples) if (c.avis && !c.doute && !pris.has(c.j)) { const b = platB(String(decisions[cleDe(debits[c.k])]).replace(/^lmnp\s+/i, '')); if (b && platB(c.j.split('/')[0]).includes(b)) { if (!avisDec.has(c.k)) avisDec.set(c.k, []); avisDec.get(c.k).push(c.j); } }
-  // D353 (16/12/2026) : débit décidé vers le LMNP (cause des « payées sans pièce » : facture Fideliance 1 032 € rangée dans Commun,
-  // jamais cherchée parce que la décision arrêtait tout) : un papier trouvé par la règle ordinaire (montant au centime, papier daté dans
-  // sa fenêtre, nom qui cite le fournisseur du relevé, aucun doute), pas déjà pris, seul possible dans les deux sens = sa pièce
-  for (const c of decCouples) if (!c.avis && !c.doute && !c.paypal && !pris.has(c.j) && !/hors lmnp/i.test(c.j)) { if (!avisDec.has(c.k)) avisDec.set(c.k, []); avisDec.get(c.k).push(c.j); }
   const papiersDec = [...avisDec.values()].flat();
   for (const [k, js] of avisDec) if (js.length === 1 && papiersDec.filter((x) => x === js[0]).length === 1) { attribue.set(k, js[0]); pris.add(js[0]); }
   for (const [k, o] of [...debits.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date))) {
@@ -368,7 +364,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     const lib = norm(o.libelle);
     // D258 : débit décidé « lmnp <bien> » (où il va) dont le papier est trouvé au centime, sans doute : justifié (la décision ne dit
     // que le bien ; le papier est la pièce) ; sinon il reste « décidé » comme avant
-    if (decisions[cle] && lmnpVers(decisions[cle]) && attribue.has(k) && !doutes.get(k) && !/hors lmnp/i.test(attribue.get(k))) { resultat.push({ ...o, cle, statut: 'justifié', justif: attribue.get(k), raison: decisions[cle] }); continue; }
+    if (decisions[cle] && lmnpBien(decisions[cle]) && attribue.has(k) && !doutes.get(k) && !/hors lmnp/i.test(attribue.get(k))) { resultat.push({ ...o, cle, statut: 'justifié', justif: attribue.get(k), raison: decisions[cle] }); continue; }
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
     // point 3 (07/12) : libellé illisible = ligne mal lue du relevé (montant en devise lu comme des euros, suite de ligne) :
     // jamais classée ni rapprochée, question à vérifier sur le relevé
@@ -543,7 +539,27 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
   // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
   // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
-  return achatsAnnules(unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) }), ops);
+  const fin = unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
+  // D353 (16/12/2026) : débit décidé vers le LMNP (cause des « payées sans pièce » : facture Fideliance 1 032 € rangée dans Commun,
+  // jamais cherchée parce que la décision arrêtait tout). Relecture D353 : passe APRÈS toutes les règles des débits non décidés (ils
+  // gardent leurs papiers) ; papier trouvé par la règle ordinaire (montant au centime, daté dans sa fenêtre, fournisseur cité, aucun
+  // doute, jamais PayPal sans marchand), libre (ni pièce ni candidat d'une autre ligne, ni réservé par sa référence), rangé dans le
+  // dossier du bien décidé ou dans Commun si la décision nomme un bien, seul possible dans les deux sens = justifié, décision gardée
+  const utilises = new Set([...pris, ...fin.flatMap((l) => [l.justif, l.candidat].filter(Boolean))]);
+  const parCle = new Map(); for (const l of fin) parCle.set(l.cle, parCle.has(l.cle) ? null : l);
+  const decLibres = decCouples.filter((c) => {
+    const dec = decisions[cleDe(debits[c.k])], l = parCle.get(cleDe(debits[c.k]));
+    if (c.avis || c.doute || c.paypal || utilises.has(c.j) || /hors lmnp/i.test(c.j) || reserveAutre(c.j, cleDe(debits[c.k])) || !lmnpVers(dec) || !l || l.statut !== 'décidé') return false;
+    if (!lmnpBien(dec)) return true;
+    const b = platB(String(dec).replace(/^lmnp\s+/i, ''));
+    return (COMMUN && COMMUN.test(c.j)) || (/^\d{3}-/.test(c.j) && platB(c.j.split('/')[0].replace(/^\d{3}-/, '').split(' - ')[0]) === b);
+  });
+  for (const c of decLibres) {
+    if (decLibres.filter((x) => x.k === c.k).length !== 1 || decLibres.filter((x) => x.j === c.j).length !== 1) continue;
+    const l = parCle.get(cleDe(debits[c.k]));
+    fin[fin.indexOf(l)] = { ...l, statut: 'justifié', justif: c.j };
+  }
+  return achatsAnnules(fin, ops);
 }
 
 // D101 (R5) : ticket groupé (« <enseigne> - 3 tickets … - <total> € », « Lot A 12 tickets ») = plusieurs paiements carte de la même

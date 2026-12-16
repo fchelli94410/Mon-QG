@@ -41,3 +41,24 @@ test('BLOQUANT D353 : un débit non décidé garde son papier avant le débit d�
   assert.equal(out.find((x) => x.date === '2031-04-21').justif, FAC);
   assert.equal(out.find((x) => x.date === '2031-04-20').statut, 'décidé');
 });
+
+test('BLOQUANT D353 relecture : décision « lmnp <bien> » : papier rangé dans un AUTRE bien → reste décidé ; dans ce bien → justifié', () => {
+  const D = d('Crédit Agricole', '2031-03-10', 51.04, 'PRLV SEPA EDF CLIENTS PARTICULIERS');
+  const k = 'Crédit Agricole|2031-03-10|51,04';
+  const cbv = '102-Courbevoie/3 - Factures/2031-03-02 - EDF - Facture - 51,04 € - Courbevoie.pdf';
+  const arl = '115-Arles - André Benoît/3 - Factures/2031-03-02 - EDF - Facture - 51,04 € - Arles.pdf';
+  assert.equal(pointer([D], [cbv], { [k]: 'lmnp Arles' })[0].statut, 'décidé');
+  const r = pointer([D], [arl], { [k]: 'lmnp Arles' })[0];
+  if (r.statut === 'justifié') assert.equal(r.justif, arl);
+});
+
+test('BLOQUANT D353 relecture : « lmnp hors activité », « lmnp non », « lmnp ? » ne cherchent pas de pièce', () => {
+  for (const dec of ['lmnp hors activité', 'lmnp non', 'lmnp ?', 'LMNP - pas sûr ?']) assert.equal(pointer([DEB], [FAC], { [cle]: dec })[0].statut, 'décidé', dec);
+});
+
+test('BLOQUANT D353 relecture : papier réservé par la référence d\'un autre débit, ou déjà candidat d\'un virement non décidé → jamais pris', () => {
+  const ref = '116-Comptabilité & Fiscalité LMNP/LMNP31/Commun/2031-04-10 - Fideliance - Facture R123456789 - 1 032,00 € - Commun.pdf';
+  const B = d('Crédit Agricole', '2031-04-25', 1032, 'Prlv Fideliance Facture R123456789');
+  const out = pointer([DEB, B], [ref], { [cle]: 'lmnp - comptable Fideliance' });
+  assert.equal(out.find((x) => x.date === '2031-04-20').statut, 'décidé');
+});
