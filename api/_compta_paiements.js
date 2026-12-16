@@ -40,7 +40,8 @@ const cheminPiece = (/** @type {any} */ t) => sansAccent(String(t || '').replace
 // relecture D351 (GRAVE) : même pièce = le chemin le plus court (dossier du bien + fichier, 2 segments au moins) termine le plus long
 const memeChemin = (/** @type {string} */ a, /** @type {string} */ b) => { if (!a || !b) return false; const [c, l] = a.length <= b.length ? [a, b] : [b, a]; return c.split('/').length >= 2 && (l === c || l.endsWith(`/${c}`)); };
 // D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; D354 : appel de fonds, avis d'échéance ; jamais un relevé, « manquant » ni « ? »)
-export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
+// D362 : « bon de livraison » nommé = pièce ; justificatif « Rangé » (papier rangé au dossier) quand l'objet nomme le ticket ou la facture
+export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); const o = String((c && c.objet) || ''); return !!t && (/factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance|bon de livraison/i.test(t) || (/^rang[ée]$/i.test(t) && /\b(ticket|facture)\b/i.test(o) && !/manquant|introuvable|[àa] trouver|\?|\bsans\b|\bpas d|perdu|absent/i.test(o))) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
 
 // D359 (Franck 16/12/2026 : Monoprix, cordonnerie « payé en liquide ») : remarque « payé en espèces / en liquide » sans doute
 // (jamais « probable », « ? », « à vérifier », « pas payé ») + Justificatif qui nomme un ticket ou une facture = payée sans débit.
@@ -55,6 +56,57 @@ export const chargeAPayer = (/** @type {any} */ c) => { const r = String((c && c
 function motFournisseur(f) {
   const mots = sansAccent(f).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m));
   return mots.sort((a, b) => b.length - a.length)[0] || null;
+}
+
+// D362 : banques nommées au registre → compte du pointage (nom du compte, sans accent, en minuscules)
+const BANQUES = /** @type {[RegExp, RegExp][]} */ ([[/^(?:sg|soci[ée]t[ée] g[ée]n[ée]rale)$/i, /societe generale/], [/^bred$/i, /bred/], [/^bunq$/i, /bunq/], [/^(?:ca|cr[ée]dit agricole)$/i, /credit agricole/], [/^lcl$/i, /lcl/], [/^n26$/i, /n26/]]);
+const CITE = /\b(SG|BRED|bunq|CA|LCL|N26|Soci[ée]t[ée] G[ée]n[ée]rale|Cr[ée]dit Agricole)\b([^;.()+,=]{0,40}?)\b(\d{2})\/(\d{2})\b(?:[^;()]{0,40}?(\d{1,5},\d{2}(?:\s*\+\s*\d{1,5},\d{2})*))?/g;
+/** D362 : débits cités dans l'objet ou la remarque des lignes sans débit, regroupés. Pur. @param {any[]} lignes @param {any[]} D @param {Set<number>} pris @param {number} an */
+export function citesDe(lignes, D, pris, an) {
+  const parLigne = new Map(), cle = (/** @type {any} */ x) => x.i;
+  for (const c of lignes) {
+    const t = `${c.objet || ''} ; ${c.remarque || ''}`, v = cts(c.montant);
+    if (!v) continue;
+    const trouves = new Map(); let ko = false, n = 0;
+    for (const m of t.matchAll(CITE)) {
+      const avant = t.slice(Math.max(0, (m.index || 0) - 25), m.index);
+      const apres = t.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 15); // relecture D362 : « 5,99 remboursé » = crédit
+      if (/rembours|rembt|\bavoir\b|\bretour\b|cr[ée]dit/i.test(avant + m[2]) || /^\s*\(?(?:rembours|rembt|avoir|retour|cr[ée]dit)/i.test(apres)) continue;
+      const banque = BANQUES.find(([r]) => r.test(m[1])); if (!banque) continue;
+      const d0 = jour(`${an}-${m[4]}-${m[3]}`); if (!isFinite(d0)) continue;
+      const montants = m[5] ? m[5].split('+').map((s) => Math.round(Number(s.trim().replace(',', '.')) * 100)) : [Math.abs(v)];
+      const fois = new Map();
+      for (const mt of montants) {
+        n++;
+        // même débit cité deux fois (objet et remarque) = une fois ; « 45,59 + 45,59 » = deux débits distincts
+        const k = `${banque[1].source}|${m[3]}/${m[4]}|${mt}`, f = (fois.get(mt) || 0) + 1; fois.set(mt, f);
+        if (trouves.has(`${k}|${f}`)) continue;
+        const deja = new Set(trouves.values());
+        const ds = D.filter((x) => !x.credit && !pris.has(x.i) && !deja.has(x) && x.c === mt && banque[1].test(sansAccent(x.compte)) && jour(x.date) >= d0 && jour(x.date) <= d0 + 5 && (!x.bien || x.bien === c.bien) && (!x.pour || x.pour === c.bien));
+        if (ds.length !== 1) { ko = true; break; }
+        trouves.set(`${k}|${f}`, ds[0]);
+      }
+      if (ko) break;
+    }
+    if (!ko && n) {
+      // même débit cité deux fois dans la ligne (objet et remarque) = une fois
+      const uniq = [...new Set(trouves.values())];
+      parLigne.set(c.id, { c, debits: uniq });
+    }
+  }
+  // groupes : lignes reliées par un débit commun
+  const groupes = /** @type {{ lignes: any[], debits: any[], somme: number, total: number, part: boolean }[]} */ ([]);
+  const vus = new Set();
+  for (const [id, e] of parLigne) {
+    if (vus.has(id)) continue;
+    const g = { lignes: [e.c], debits: [...e.debits] }; vus.add(id);
+    let change = true;
+    while (change) { change = false; for (const [id2, e2] of parLigne) if (!vus.has(id2) && e2.debits.some((x) => g.debits.includes(x))) { vus.add(id2); g.lignes.push(e2.c); e2.debits.forEach((x) => { if (!g.debits.includes(x)) g.debits.push(x); }); change = true; } }
+    const somme = g.lignes.reduce((a, c) => a + Number(cts(c.montant)), 0), total = g.debits.reduce((a, x) => a + Number(x.c), 0);
+    if (somme > 0 && somme <= total && new Set(g.lignes.map((c) => c.bien)).size === 1) groupes.push({ ...g, somme, total, part: somme < total });
+  }
+  void cle;
+  return groupes;
 }
 
 /**
@@ -134,6 +186,18 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   // ligne datée au jour = débit de ce jour à 20 jours après (jamais le débit de la facture d'un autre mois) ; remise perso négative
   // admise, total > 0
   const mixtes = new Set();
+  // D362 (Franck 16/12/2026 17 h 05 : « virer des lignes en direct » ; coordinateur 17 h 04 : ligne mixte = part d'un débit, achat en
+  // plusieurs débits, noms de libellés qui diffèrent) : débit CITÉ au registre (objet ou remarque : « <banque> [carte X…] JJ/MM [« libellé »]
+  // montant [+ montant…] », ex. « Débit SG 13/07 « MVDA » 5,99 », « débit bunq 05/10 116,82 ») = lu sur le relevé de cette banque, daté
+  // de JJ/MM à 5 jours après, au centime, un seul possible et libre ; sans montant écrit : le montant TTC de la ligne. Les lignes qui
+  // citent un même débit forment un groupe (ex. appel de fonds + avoir déduit = un débit ; 3 factures + avoir = 2 débits) : payé si
+  // tous les débits cités sont trouvés et que la somme des lignes (> 0) ne dépasse pas celle des débits (ligne = part d'un débit :
+  // assurance d'une copropriété mixte, facture mixte). Un débit cité après « rembours/avoir/retour » est un crédit : ignoré.
+  const citees = citesDe(sansDebit, D, pris, an);
+  for (const g of citees) {
+    for (const x of g.debits) pris.add(x.i);
+    for (const c of g.lignes) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: g.debits, cle: cleLigne(c), detail: g.part ? `part d'un débit cité au registre (${g.lignes.length} ligne(s) = ${(g.somme / 100).toFixed(2).replace('.', ',')} sur ${(g.total / 100).toFixed(2).replace('.', ',')})` : `débit cité au registre (${g.lignes.length} ligne(s) = ${g.debits.length} débit(s))` }); }
+  }
   for (const c of sansDebit.slice().sort((x, y) => String(x.date).localeCompare(String(y.date)))) {
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), ds = String(c.date || '');
     if (!mot || !v || v <= 0 || !/^\d{4}-\d\d(-\d\d)?$/.test(ds)) continue;
