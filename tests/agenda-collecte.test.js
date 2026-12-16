@@ -125,7 +125,7 @@ test('relecture : sur la vraie config, aucune séance à code après la limite d
   }
   // compte-titres FCI T1 2026 : plus le 29/04 pour une limite au 07/03
   const ct = passagesDoc(/** @type {any} */ (docs.find((x) => x.cle === 'fci|banque|comptetitres')).doc, 2026)[0];
-  assert.equal(ct.limite, '2026-03-11', 'marge propre du Crédit Agricole Pro (11 jours)');
+  assert.equal(ct.limite, '2026-04-11', 'D381 : émis après la fin du trimestre (T3 lu : situation au 30.09, émis le 07/10) + marge propre du Crédit Agricole Pro (11 jours)');
   assert.ok(ct.passage <= ct.limite);
 });
 

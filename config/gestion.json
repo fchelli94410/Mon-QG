@@ -481,7 +481,7 @@
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
       },
       {
-       "id": "comptetitres", "marge": 11,
+       "id": "comptetitres", "marge": 11, "apresTrimestre": true,
        "nom": "Relevé trimestriel du compte-titres",
        "freq": "trimestre",
        "mots": {
@@ -491,7 +491,7 @@
        "ou": "Crédit Agricole Pro (compte-titres)"
       },
       {
-       "id": "coupons", "marge": 11,
+       "id": "coupons", "marge": 11, "couvrePrecedent": true,
        "nom": "Avis de couponnement (coupons reçus)",
        "nomEcran": "Avis de coupons reçus",
        "freq": "mois",

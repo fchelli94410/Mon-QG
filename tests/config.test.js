@@ -55,6 +55,7 @@ function instantane() {
   sansDeduction(out.etatPerso); sansDeduction(out.perso);
   delete out.etatChelsy.anClos.sci; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
+  for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) { delete d.apresTrimestre; if (d.id === 'coupons') delete d.couvrePrecedent; } // 16/12 (D381) : relevé trimestriel émis après le trimestre, testé dans tests/d381-trimestre-apres.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.rattache; // 14/12 (D134) : réglage « rattache » ajouté, testé dans tests/compta-perso-p12.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) if (d.id === 'francetravail' && d.mots && /attestation\|fiscal/.test(d.mots.re)) d.mots.re = 'france ?travail|p[ôo]le emploi'; // 14/12 (D134, relecture) : « attestation/fiscal/impôt » exigé (avis de paiement exclu), testé dans tests/compta-perso-p12.test.js
   // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js

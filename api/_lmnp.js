@@ -140,7 +140,7 @@ export function cases(doc, fichiers, an, auj) {
     return [1, 2, 3, 4].map((q) => {
       const ms = [q * 3 - 2, q * 3 - 1, q * 3];
       const t = bons.filter((f) => f.p && f.p.annee === an && f.p.trimestre === q);
-      return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - 1), marge)) };
+      return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - (doc.apresTrimestre ? 0 : 1)), marge)) }; // D381 : apresTrimestre = émis après la fin du trimestre
     });
   }
   if (doc.freq === 'an') {
