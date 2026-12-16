@@ -2,6 +2,18 @@
 // les outils MCP etat_lmnp / etat_gestion. Lecture seule, rien n'est calculé ici. La liste des entités vient des réglages.
 import { anValide } from './_lmnp.js';
 
+/**
+ * D370 (16/12/2026, ordre de Franck du 16/12) : choix de la revue unique (public/compta-revue.js) : un bouton par bien de la
+ * location meublée (config/lmnp.json › biens de type « bien », nom court) et par société tenue (config/gestion.json, nom court).
+ * Rien en dur : une autre personne a ses propres biens et sociétés.
+ * @param {any} cl config LMNP @param {any[]} st sociétés tenues
+ */
+export function choixRevue(cl, st) {
+  const biens = ((cl && cl.biens) || []).filter((b) => b && b.type === 'bien' && b.id).map((b) => ({ id: String(b.id), nom: String(b.nomCourt || b.nom) }));
+  const societes = (st || []).filter((x) => x && x.id).map((x) => ({ id: String(x.id), nom: String(x.court || x.nom) }));
+  return { biens, societes };
+}
+
 /** Années de premiere à fin (la plus récente d'abord) ; premiere absente ou plus tard que fin = l'année en cours seule.
  * @param {any} premiere @param {number} fin @param {Record<string, any>} closes */
 export function anneesDe(premiere, fin, closes) {
@@ -50,8 +62,9 @@ export async function opComptaEtat(req, res, { send, guard }) {
     // D110 (lot F1) : type d'entité lu en config (typeCompta) ; société : année close = décision d'affectation signée lue (config).
     const { anneesClosesSociete } = await import('./_compta_tresorerie_societe.js');
     const { chiffresSociete } = await import('./_config.js');
-    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', type: (CL && CL.typeCompta) || null, annees: annees(CL, CL && CL.anneesCloses) },
-      ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))) })), { id: 'perso', nom: 'Perso', type: (CP && CP.typeCompta) || null, annees: anneesPerso(CP, Number(aujourdhuiParis().slice(0, 4))) }] });
+    const choix = choixRevue(CL, ST); // D370 : boutons de la revue unique (un par bien et par société), lus en config
+    return send(res, 200, { entites: [{ id: 'lmnp', nom: 'Location meublée', type: (CL && CL.typeCompta) || null, annees: annees(CL, CL && CL.anneesCloses), choix },
+      ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))), choix })), { id: 'perso', nom: 'Perso', type: (CP && CP.typeCompta) || null, annees: anneesPerso(CP, Number(aujourdhuiParis().slice(0, 4))), choix }] });
   }
   if (s === 'reglages') return send(res, 200, await (await import('./_compta_reglages.js')).etatReglages(q.get('r'))); // D135 (REG1-REG5) : écran Réglages, lecture seule
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
