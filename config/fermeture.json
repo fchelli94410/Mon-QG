@@ -66,6 +66,44 @@
     "copie",
     "pv"
   ],
+  "_docActes": "C163 (16/12/2026) : quand l'attente nomme un acte (1er mot de chaque ligne ou une de ses formes), la preuve doit le nommer aussi ; un contrat seul ne prouve pas sa résiliation. Ces formes ne servent qu'à ce contrôle, jamais à fermer plus facilement. Pas d'infinitif (« vous pouvez résilier » ne prouve rien).",
+  "actes": [
+    [
+      "resiliation",
+      "resiliations",
+      "resilie",
+      "resiliee",
+      "resilies",
+      "resiliees"
+    ],
+    [
+      "remboursement",
+      "remboursements",
+      "rembourse",
+      "remboursee",
+      "rembourses"
+    ],
+    [
+      "radiation",
+      "radie",
+      "radiee"
+    ],
+    [
+      "annulation",
+      "annulations",
+      "annule",
+      "annulee"
+    ],
+    [
+      "avenant",
+      "avenants"
+    ],
+    [
+      "mainlevee",
+      "mainlevees",
+      "levee"
+    ]
+  ],
   "synonymes": [
     [
       "ar",
