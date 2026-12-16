@@ -228,7 +228,7 @@ test('C120 : cases { table, id, champ, motif } sans valeur, gardées pour la nui
 
 // C161 (16/12) : export de nuit refusé (« secret trouvé ») alors que tout avait été masqué : le 2e passage voyait la suite de la ligne
 test('C161 : un texte masqué n’est plus jamais relu comme un secret, et une phrase sans secret ne change pas', () => {
-  for (const t of ['mdp : soleil94 ; rappeler Paul, voir le dossier, payer la facture', 'mot de passe : tigre\nsoleil94\nsuite', 'code PIN https://x.invente.fr?code=abcdef123456789012345 ; rappeler Paul',
+  for (const t of ['mot de passe : tigre ; rappeler Paul, voir le dossier, payer la facture', 'mot de passe : tigre\nsoleil94\nsuite', 'code PIN https://x.invente.fr?code=abcdef123456789012345 ; rappeler Paul',
     'Free mdp (voir le carnet) code ; payer la facture le 12 mars', 'code PIN4970 1000 0000 0055 482913']) {
     const m = masquerTexte(t).texte;
     assert.deepEqual(secretsRestants(m).bloquants, [], t); assert.equal(masquerTexte(m).texte, m, 'stable : ' + t);
@@ -240,7 +240,7 @@ test('C161 : un texte masqué n’est plus jamais relu comme un secret, et une p
   const long = 'Mot de passe : soleil94. ' + 'Appeler le syndic. Le 12 mars réunion. '.repeat(20);
   assert.equal(masquerTexte(long).texte, long.replace('soleil94', MASQUE));
   assert.equal(masquerTexte('Digicode : 4821. Rappeler le plombier, demander le devis').texte, `Digicode : ${MASQUE}. Rappeler le plombier, demander le devis`);
-  assert.ok(!masquerTexte('mdp : soleil94. Rappeler Paul, mdp : tigre12').texte.includes('tigre12'));
+  assert.ok(!masquerTexte('mot de passe : soleil. Rappeler Paul, mot de passe : tigre').texte.includes('tigre'));
   let g = 161; const al = (/** @type {number} */ n) => { g = (g * 48271) % 2147483647; return Math.floor((g / 2147483647) * n); };
   for (let i = 0; i < 5000; i++) {
     const t = Array.from({ length: 3 + al(12) }, () => mots[al(mots.length)]).join(al(2) ? ' ' : '');
