@@ -351,7 +351,7 @@ async function connecterSeul(page, s, fin) {
       mode = 'identifiant puis mot de passe (deux écrans)';
       if (Date.now() > fin) return TEMPS;
       const envoiId = Date.now();
-      if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return { resultat: 'page', mode: 'bouton « suivant » introuvable ou interdit' };
+      if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return (await visiblePremier(page, CAPTCHA_VISIBLE)) ? { resultat: 'captcha', mode } : { resultat: 'page', mode: 'bouton « suivant » introuvable ou interdit' }; // D285 : captcha venu après coup (AXA)
       await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 10000 }).catch(() => {});
       champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
       if (!champMdp && await attendreFranckCaptcha(page, s, fin)) {
@@ -545,7 +545,7 @@ async function apprendreLesSites() {
       if (!manque.length) continue;
       const page = await ctx.newPage();
       await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
-      const r = await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
+      const r = s.documents && (await estConnecte(page, s.documents, s).catch(() => false)) ? { resultat: 'deja' } : await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
       if (!['seul', 'deja'].includes(r.resultat)) {
         // jamais d'attente de Franck : site non connecté seul = passé, noté dans le journal
         log(`[${s.id}] ${s.nom} : pas de connexion seul — ${CAUSE[r.resultat] || r.resultat || 'erreur'} (${r.mode || '-'}) sur ${adresseCourte(page.url())}, site passé.`); // D361

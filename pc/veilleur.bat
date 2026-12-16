@@ -37,9 +37,9 @@ echo %date% %time% debut du tour, dossier %CD% > "%E%"
 where node >> "%E%" 2>&1
 node pc\coffre.mjs --importer-auto --encore >> "%J%" 2>&1
 echo %date% %time% import fini, code %errorlevel% >> "%E%"
-node pc\factures.mjs --apprendre >> "%J%" 2>&1
-echo %date% %time% recherche des pages finie, code %errorlevel% >> "%E%"
 node pc\factures.mjs --passage >> "%J%" 2>&1
 echo %date% %time% passage fini, code %errorlevel% >> "%E%"
+node pc\factures.mjs --apprendre >> "%J%" 2>&1
+echo %date% %time% recherche des pages finie, code %errorlevel% >> "%E%"
 powershell -NoProfile -Command "Get-Content -Path '%J%' -Tail 200 | Set-Content -Path '%C%\veilleur-journal.txt' -Encoding UTF8"
 del "%VERROU%"

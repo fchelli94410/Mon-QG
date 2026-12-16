@@ -19,3 +19,16 @@ test('le passage « apprendre » écrit cause et adresse courte', () => {
   const src = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
   assert.match(src, /pas de connexion seul — \$\{CAUSE\[r\.resultat\][^\n]*adresseCourte\(page\.url\(\)\)/);
 });
+
+test('D285 : le passage vient avant la recherche des pages (un seul essai par site et par jour) ; site déjà ouvert = aucun essai ; captcha venu après coup = captcha', () => {
+  for (const f of ['lancer-ranger.bat', 'veilleur.bat']) {
+    const bat = fs.readFileSync(new URL(`../pc/${f}`, import.meta.url), 'utf8');
+    const p = bat.indexOf('factures.mjs --passage'), a = bat.indexOf('factures.mjs --apprendre');
+    assert.ok(p > 0 && p < a, f);
+  }
+  const code = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
+  assert.match(code, /estConnecte\(page, s\.documents, s\)\.catch\(\(\) => false\)\) \? \{ resultat: 'deja' \} : await connecterSeul/);
+  assert.match(code, /s\.selecteurs\.suivant\)\)\) return \(await visiblePremier\(page, CAPTCHA_VISIBLE\)\) \? \{ resultat: 'captcha'/);
+  const notion = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8')).sites.find((s) => s.id === 'notion');
+  assert.match(notion.selecteurs.suivant, /:text-is\("Continuer"\)/, 'texte exact : jamais « Continuer avec Google »');
+});
