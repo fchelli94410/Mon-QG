@@ -403,7 +403,7 @@
 | `pc/titres-cragr.mjs` | D282 : historique des opérations du compte-titres lu dans l'espace bourse du Crédit Agricole, un CSV par année, lecture seule |
 | `tests/titres-cragr.test.js` | D282 : lignes recopiées telles quelles, année pas finie jamais comptée, ligne changée par la banque rangée à côté ; D283 : site pas prêt jamais ouvert |
 | `pc/banque-n26.mjs` | D209 : relevés mensuels N26 pris par le robot du PC après la validation de Franck sur son téléphone, lecture seule |
-| `pc/banque-bred.mjs` | D215 : documents du coffre-fort BRED pris par le robot du PC d'après la liste fixe, lecture seule |
+| `pc/banque-bred.mjs` | D215 : documents du coffre-fort BRED pris par le robot du PC d'après la liste fixe ; D289 : opérations d'un compte sur demande ; lecture seule |
 | `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
 | `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
 | `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |

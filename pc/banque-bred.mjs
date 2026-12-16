@@ -35,7 +35,72 @@ async function ouvrirDossier(page, id, pause) {
   return null; // rubrique vide : la page n'affiche aucune ligne
 }
 
+// D289 (16/12/2026) : opérations d'un compte, d'une date à aujourd'hui, demandées par --operations=<compte>[,AAAA-MM-JJ]. LECTURE SEULE :
+// trois adresses, celles de la page du compte (jeton du jour, liste des comptes, recherche d'opérations) ; jamais un virement.
+const ADRESSES = { jeton: '/transactionnel/services/rest/User/nonce', comptes: '/transactionnel/services/rest/Account/accounts', operations: '/transactionnel/services/applications/operations/getSearch/' };
+const vraiJour = (j) => /^\d{4}-\d{2}-\d{2}$/.test(j) && !Number.isNaN(Date.parse(j)) && new Date(j).toISOString().slice(0, 10) === j;
+/** « 123,2026-12-01 » → { compte, du } ; sans date : le 1er du mois d'avant ; null si rien n'est demandé. */
+export function demandeOperations(argv, jour) {
+  const a = argv.find((x) => /^--operations(=|$)/.test(x)); if (!a) return null;
+  const [compte, du = new Date(Date.UTC(Number(jour.slice(0, 4)), Number(jour.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10)] = a.slice(13).split(',');
+  if (!argv.includes('--seul=bred') || !/^\d{6,}$/.test(compte) || !vraiJour(du) || du > jour) throw new Error('--seul=bred --operations=<numéro de compte>[,AAAA-MM-JJ]');
+  return { compte, du, au: jour };
+}
+const jourDe = (v) => (Number.isInteger(v) && v > 0 ? new Date(v).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) : ''); // le site donne des millisecondes ; toute autre forme est refusée
+const sansZeros = (n) => String(n ?? '').replace(/\D/g, '').replace(/^0+/, '');
+const appeler = (page, adresse, corps) => page.evaluate(async ([u, c, j]) => {
+  try {
+    if (!/(^|\.)bred\.fr$/.test(location.hostname)) return { statut: 'pas sur le site de la banque' };
+    const ent = { accept: 'application/json' }, o = { credentials: 'include', signal: AbortSignal.timeout(30000) };
+    if (c) {
+      const n = await (await fetch(`${j}?random=${Date.now()}`, o)).json(); if (typeof n.content !== 'string' || !n.content) return { statut: 'jeton absent' };
+      Object.assign(ent, { 'content-type': 'application/json', 'x-token-bred': n.content });
+    }
+    const r = await fetch(u, { ...o, headers: ent, ...(c ? { method: 'POST', body: JSON.stringify(c) } : {}) });
+    return r.ok ? await r.json() : { statut: r.status };
+  } catch (e) { return { statut: e.name }; } // nom de l'erreur seulement : son texte peut recopier la réponse du site
+}, [adresse, corps || null, ADRESSES.jeton]).catch(() => ({ statut: 'page en cours de changement' }));
+const contenu = (r, quoi) => { if (!r || r.statut || String(r.erreur?.code ?? '') !== '0' || !r.content) throw new Error(`connecté ; ${quoi} : réponse illisible (${r?.statut || 'erreur du site'})`); return r.content; };
+/** Toutes les opérations du compte, ou une erreur : jamais une liste partielle ni une date ou un montant deviné. */
+export async function lireOperations(page, { compte, du, au }, pause = 3000) {
+  let rc = await appeler(page, ADRESSES.comptes);
+  for (let n = 0; n < 4 && rc?.statut; n++) { await page.waitForTimeout(pause); rc = await appeler(page, ADRESSES.comptes); } // page encore en train de s'ouvrir après la connexion
+  const c = contenu(rc, 'liste des comptes').filter((x) => [x.numero, x.numeroLong].some((n) => sansZeros(n) === sansZeros(compte)));
+  const p = c.length === 1 ? (c[0].postes || []).filter((x) => x.codeNature === '000' && x.consultable) : [];
+  if (p.length !== 1) throw new Error('connecté ; compte demandé introuvable dans l’espace ouvert par le site (particulier ou professionnel)');
+  const devise = net(p[0].solde?.monnaie?.code); if (!devise) throw new Error('connecté ; devise du compte illisible');
+  const lues = []; let total = null;
+  for (let n = 0; n < 40 && (total === null || lues.length < total); n++) {
+    const r = contenu(await appeler(page, ADRESSES.operations, { account: c[0].numeroLong, poste: '000', sousPoste: p[0].codeSousPoste || '00', devise, fromDate: du, toDate: au, from: lues.length, size: 50, search: '', categorie: '' }), 'opérations');
+    if (!Number.isInteger(r.total) || !Array.isArray(r.operations) || (total !== null && total !== r.total)) throw new Error('connecté ; nombre d’opérations illisible');
+    total = r.total; if (!r.operations.length) break;
+    lues.push(...r.operations);
+  }
+  if (lues.length !== total) throw new Error(`connecté ; opérations incomplètes (${lues.length} sur ${total}) : rien gardé`);
+  const ids = lues.filter((x) => x.intraday !== true).map((x) => String(x.id ?? '')).filter((x) => x && !/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x));
+  if (new Set(ids).size !== ids.length) throw new Error('connecté ; la même opération est revenue deux fois : rien gardé');
+  return lues.map((x) => {
+    const l = { date: jourDe(x.dateOperation), valeur: jourDe(x.dateValeur), libelle: net(x.libelle), details: net(x.details), montant: x.montant, devise, aVenir: x.intraday };
+    const texte = typeof x.libelle === 'string' && (x.details == null || typeof x.details === 'string'), valeur = x.dateValeur == null || l.valeur;
+    if (!texte || !valeur || typeof x.intraday !== 'boolean' || !l.date || l.date < du || l.date > au && !l.aVenir || typeof l.montant !== 'number' || !Number.isFinite(l.montant)) throw new Error(`connecté ; une opération pas lisible en entier (${Object.entries(x).map(([k, v]) => `${k}:${typeof v}`).join(' ')}) : rien gardé`); // noms et formes seulement
+    return l;
+  });
+}
+const caseCsv = (v) => `"${String(v).replace(/"/g, '""')}"`;
+export const csvOperations = (l) => `\ufeff${['Date;Valeur;Libellé;Détails;Montant;Devise;État', ...l.map((x) => [x.date, x.valeur, caseCsv(x.libelle), caseCsv(x.details), x.montant.toFixed(2).replace('.', ','), x.devise, x.aVenir ? 'pas encore comptabilisée' : 'comptabilisée'].join(';'))].join('\r\n')}\r\n`;
+async function prendreOperations(page, s, b, o) {
+  const { compte, du, au } = o.operations;
+  if (!o.onedrive) { b.erreur = 'dossier OneDrive introuvable'; return; }
+  const l = await lireOperations(page, o.operations, o.pause), d = path.join(o.onedrive, s.rangement.dossier.replace('{AAAA}', au.slice(0, 4)));
+  try {
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, `${au} - Operations ${s.nom} compte ${compte} (${du} au ${au}).csv`), csvOperations(l));
+  } catch (e) { b.erreur = `opérations lues, tableau pas écrit (${e.code || 'erreur'})`; return; } // jamais le chemin : il porte le numéro de compte
+  b.pris++; o.log(`[${s.id}] opérations lues du ${du} au ${au} : ${l.length}`);
+}
+
 export async function prendreBred(page, s, b, fin, o) {
+  if (o.operations) return prendreOperations(page, s, b, o);
   const pause = o.pause ?? 2000, an = Number(o.jour.slice(0, 4));
   if (!/#\/safebox/.test(page.url())) {
     const lien = page.getByText('Accéder à mes relevés de compte / coffre-fort', { exact: true }).first();
