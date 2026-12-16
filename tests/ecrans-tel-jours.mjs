@@ -290,7 +290,8 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await toucher('touchStart', [d1]); await pg.waitForTimeout(120); await toucher('touchMove', [[d1[0] + 7, d1[1] + 6]]); await pg.waitForTimeout(330);
       const leve = await pg.locator('.jt-fantome').count();
       const b0 = await boite('.jt-jour:first-child .jt-liste > .jt-carte[data-id]:nth-child(3)'); // vers le bas : les cartes du dessus remontent
-      await toucher('touchMove', [[d1[0], b0.y + b0.height - 4]]); await pg.waitForTimeout(40);
+      const l0 = await boite('.jt-jour:first-child .jt-liste'); // C177 : le doigt reste dans la liste, jamais sur la zone « Archiver » en dessous
+      await toucher('touchMove', [[d1[0], Math.min(b0.y + b0.height, l0.y + l0.height) - 4]]); await pg.waitForTimeout(40);
       const anime = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour:first-child .jt-carte')].some((c) => c.getAnimations().length > 0));
       const pp = () => pg.evaluate(() => document.querySelector('#jt-jours').scrollLeft);
       const x0 = await pp(); await toucher('touchMove', [[vue.width - 6, d1[1]]]);
