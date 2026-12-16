@@ -60,6 +60,28 @@ export function pairesSansQuestion(taches, questions, maintenant, juges = {}) {
 }
 
 /**
+ * ECR10 (C172) : clarté des questions ouvertes, telles que l'écran et Claude les montrent (présentation de api.js). Une question est
+ * complète si elle dit quoi (sa phrase), sa date, ce que font Oui et Non, et, quand elle parle d'un mail, de qui et quel objet.
+ * « cachées » = jugées pas claires, jamais montrées. Causes seulement : aucun texte de question dans les mesures.
+ * @param {any[]} questions @param {{ presenter: Function, documentQuestion: Function, taches?: any[], relances?: any[] }} o
+ */
+export function clarteQuestions(questions, { presenter, documentQuestion, taches = [], relances = [] }) {
+  const manques = /** @type {Record<string, number>} */ ({});
+  let vues = 0, completes = 0, cachees = 0;
+  for (const q of questions.filter((x) => x.statut === 'ouverte')) {
+    const p = presenter(q, { taches, relances });
+    if (p.pas_claire) cachees++;
+    if (p.inutile) continue;
+    vues++;
+    const d = documentQuestion(q), mail = (d && d.genre === 'mail') || !!(q.action && q.action.mail) || !!(q.contexte && q.contexte.mail_lien && !(d && d.genre === 'fichier'));
+    const manque = [!(p.sous || p.titre) && 'quoi', !p.quand && 'date', !p.oui && 'oui', !p.non && 'non', mail && !p.qui && 'qui', mail && !p.objet && 'objet'].filter(Boolean);
+    if (!manque.length) completes++;
+    for (const m of manque) manques[String(m)] = (manques[String(m)] || 0) + 1;
+  }
+  return { vues, completes, cachees, manques };
+}
+
+/**
  * Les 8 compteurs d'un jour (pur). Chaque compteur : { valeur, ok, detail } ; ok = critère tenu ce jour-là (null = mesuré ailleurs).
  * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any>, t6?: any, juges?: Record<string, any> }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id ; juges : avis du juge TAC9 par clé « a:b » ; t6 : mesure d'écran déjà notée ce jour-là)
  * @param {string} jour AAAA-MM-JJ (Paris) @param {{ maintenant?: number }} [o]
@@ -203,6 +225,9 @@ export async function mesuresNuit({ base, maintenant = Date.now() }) {
   ]);
   const prepares = Object.fromEntries(Object.entries(marques || {}).map(([k, v]) => [k.startsWith(CLE_BROUILLON) ? k.slice(CLE_BROUILLON.length) : k, v]));
   const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, prepares, juges: juges || {}, t6: t6Garde(((deja.jours && deja.jours.jours) || {})[jour]) }, jour, { maintenant });
+  // ECR10 (C172) : à côté des 8 compteurs, sans changer T4 ; panne = non mesuré, jamais un faux 100 %
+  const clarte = await import('./_coeur/api.js').then((a) => clarteQuestions(questions, { presenter: a.presenter, documentQuestion: a.documentQuestion, taches, relances: relances.filter((r) => r.statut === 'ouverte') })).catch((e) => ({ mesure: `clarté non mesurée : ${e.message}` }));
+  Object.assign(compteurs.T4.detail, { clarte });
   const avant = (deja.jours && deja.jours.jours) || {};
   const jours = garderTrente({ ...avant, [jour]: compteurs }, jour);
   const effaces = Object.keys(avant).filter((j) => !(j in jours));

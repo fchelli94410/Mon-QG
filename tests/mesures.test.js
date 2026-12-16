@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { TABLES } from '../api/_schema.js';
-import { compteursDuJour, pairesSansQuestion, jourMesure, SANS_MOTIFS, T6_SANS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
+import { compteursDuJour, clarteQuestions, pairesSansQuestion, jourMesure, SANS_MOTIFS, T6_SANS, mesuresNuit, resumeMesures, lireMesures, raisonDe, tirer, tirageDuMois, noterResultatTirage, moisAvant, JOURS_GARDES } from '../api/_mesures.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
 
 const J = '2026-12-10';
@@ -194,4 +194,17 @@ test('MES2/T2 suit TAC9 : paire jugée « différente » ou « loyer 1 / loyer 2
   assert.equal(pairesSansQuestion(taches, [], m, { 'a:b': { verdict: 'different' } }), 0, 'juge sûr : deux choses différentes');
   assert.equal(pairesSansQuestion(taches, [], m, { 'a:b': { verdict: 'a-poser' } }), 1, 'question pas encore posée : compte');
   assert.equal(pairesSansQuestion([t('e', 'Payer le loyer inventé'), t('f', 'Payer le loyer inventé 2')], [], m), 1, 'très proches mais marques différentes : le juge passe, donc compte');
+});
+
+test('ECR10 (C172) : chaque question ouverte est comptée complète ou non, avec ce qui manque, sans son texte', async () => {
+  const { presenter, documentQuestion } = await import('../api/_coeur/api.js');
+  const r1 = { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Devis inventé', contact: 'Société Exemple' };
+  const mail = (objet) => ({ statut: 'ouverte', cree_le: '2026-12-10T10:00:00Z', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { attendu: 'Devis inventé', document: { genre: 'mail', de: 'Société Exemple', objet, quand: '2026-12-10' } } });
+  const c = clarteQuestions([
+    { id: 'a', ...mail('Votre devis') }, { id: 'b', ...mail(null) },
+    { id: 'c', ...mail('Votre devis'), statut: 'repondue' },
+    { id: 'd', ...mail('Votre devis'), action: { type: 'fermer_relance', relance: 'fermée' } }
+  ], { presenter, documentQuestion, relances: [r1] });
+  assert.deepEqual(c, { vues: 2, completes: 1, cachees: 0, manques: { objet: 1 } }, 'répondue et sans objet : pas comptées');
+  assert.deepEqual(clarteQuestions([], { presenter, documentQuestion }), { vues: 0, completes: 0, cachees: 0, manques: {} });
 });

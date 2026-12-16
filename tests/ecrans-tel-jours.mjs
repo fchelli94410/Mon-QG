@@ -16,6 +16,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
 import { lecteursAgenda } from '../api/_coeur/agendaVue.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
+import { MESURE } from './contraste.mjs';
 
 let pw = null;
 try { pw = createRequire(import.meta.url)('playwright'); } catch { /* pas dans ce dossier */ }
@@ -599,6 +600,34 @@ for (const taille of process.env.SANS_PARCOURS ? [] : [100, 200]) {
   verifier(!await pg.locator('.ficheTel').count() && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `C145 ${taille} % : « Fait » répond sans attendre le serveur`);
   await aller(['jour']); await pg.waitForTimeout(800); await cx.setOffline(true); await pg.tap('.jt-carte[data-id="t6"] .corps'); await pg.waitForSelector('.ficheTel [data-fermer]'); await pg.waitForTimeout(300); await pg.tap('.ficheTel [data-fermer]'); await pg.waitForTimeout(250);
   verifier(!await pg.locator('.ficheTel').count(), `C145 ${taille} % : sans réseau, « ‹ » marche aussi`); await cx.setOffline(false);
+  await cx.close();
+}
+// C171 (ECR15) : contraste de chaque texte, page par page, iPhone en clair puis en sombre
+for (const [nom, regl, scheme] of [['clair', {}, 'light'], ['sombre', {}, 'dark'], ['renforcé clair', { contraste: true }, 'light'], ['renforcé sombre', { contraste: true, apparence: 'sombre' }, 'light'], ['renforcé sombre auto', { contraste: true }, 'dark'], ['iPhone renforcé clair', {}, 'light'], ['iPhone renforcé sombre', {}, 'dark']]) {
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: /** @type {any} */ (scheme), contrast: nom.startsWith('iPhone') ? 'more' : 'no-preference' });
+  await cx.addInitScript((r) => { localStorage.setItem('qg_reglages', JSON.stringify(r)); localStorage.setItem('qg_idees', JSON.stringify({ fait: new Date().toISOString().slice(0, 10) })); }, regl);
+  const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  const onglet = async (v, sel) => { await pg.click(`#onglets [data-vue="${v}"]`); await pg.waitForSelector(sel); };
+  const pas = async (p, fn) => {
+    try { await fn(); } catch (e) { return verifier(false, `C171 ${nom}, ${p} : page pas ouverte (${e.message.split('\n')[0]})`); }
+    await pg.waitForTimeout(700); await pg.screenshot({ path: path.join(DOSSIER, `contraste-${nom}-${p}.png`) });
+    const l = await pg.evaluate(MESURE, nom.includes('renforcé')); verifier(!l.length, `C171 (ECR15) ${nom}, ${p} : tout texte se lit (4,5:1, ou 3:1 en grand) ${l.slice(0, 4).join(' | ')}`);
+  };
+  await pas('aujourd’hui', async () => { await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour'); });
+  await pas('fiche', async () => { await pg.click('.jt-jour:first-child .jt-carte[data-id="t3"] .corps'); await pg.waitForSelector('.ficheTel [data-principal]'); });
+  await pg.click('.ficheTel [data-fermer]'); await pg.waitForTimeout(500);
+  await pas('compteur', async () => { await pg.click('#bandeau-tel [data-compteur="taches"]'); await pg.waitForSelector('.compteur-page .cp-carte'); });
+  await pg.evaluate(() => history.back()); await pg.waitForTimeout(500);
+  await pas('saisie', () => pg.locator('.jt-jour.auj .jt-ajout').click());
+  await pg.locator('.jt-jour.auj .jt-saisie-x').click();
+  await pas('ajouter', async () => { await pg.click('#parler-tel'); await pg.waitForSelector('#feuille .ajout-tel'); });
+  await pg.click('#feuille .f-fermer'); await pg.waitForTimeout(400);
+  await pas('attends', () => onglet('attends', '.attends4:not(.charge)'));
+  await pas('dossiers', () => onglet('projets', '.dos4-page:not(.charge)'));
+  await pas('dossier', async () => { await pg.click(`.dos4-page [data-dossier="${DA}"]`); await pg.waitForSelector('.dos4.page #dossier-titre:not([aria-busy])'); });
+  await pas('plus', () => onglet('plus', '.plus-tel:not(.charge)'));
+  for (const [v, sel] of [['idees', '.idees7'], ['faire', '.tout4:not(.charge)'], ['unjour', '.unjour-tel:not(.charge)'], ['reglages', '#contenu'], ['rdv', '#contenu']]) await pas(v, async () => { await onglet('plus', '.plus-tel:not(.charge)'); await pg.click(`.plus-tel [data-vue="${v}"]`); await pg.waitForSelector(sel); });
   await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main

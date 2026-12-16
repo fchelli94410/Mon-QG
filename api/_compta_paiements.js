@@ -42,6 +42,15 @@ const memeChemin = (/** @type {string} */ a, /** @type {string} */ b) => { if (!
 // D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; D354 : appel de fonds, avis d'échéance ; jamais un relevé, « manquant » ni « ? »)
 export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
 
+// D359 (Franck 16/12/2026 : Monoprix, cordonnerie « payé en liquide ») : remarque « payé en espèces / en liquide » sans doute
+// (jamais « probable », « ? », « à vérifier », « pas payé ») + Justificatif qui nomme un ticket ou une facture = payée sans débit.
+export const payeEnEspeces = (/** @type {any} */ c) => { const r = String((c && c.remarque) || ''); return /\b(pay|r[ée]gl)[ée]e?s? en (esp[eè]ces?|liquide)(?![a-z])/i.test(r) && !/probable|peut[- ][êe]tre|\?|[àa] v[ée]rifier|\b(non|pas|jamais|sera|seront|doit|devra|reste|encore)\b/i.test(r) && pieceAchatNommee(c); };
+
+// D359 (Franck 16/12/2026 : conciergerie Arles « je les dois bien, je les payerai le 31/12 ») : compta d'engagement, la facture
+// 2026 reste une charge 2026 ; remarque « impayée » ou « charge à payer » + n° de facture (FAC…) ou Justificatif nommé = charge à
+// payer, hors trésorerie, jamais « à prouver ». Un débit lu passe avant (la ligne n'arrive ici que sans débit).
+export const chargeAPayer = (/** @type {any} */ c) => { const r = String((c && c.remarque) || ''); return /(\bimpay[ée]e?s?|\bcharges? [àa] payer)(?![a-z])/i.test(r) && !/probable|peut[- ][êe]tre|\?|[àa] v[ée]rifier|r[ée]gl[ée]e?|sold[ée]e?|plus impay|pay[ée]e? le|locataire/i.test(r) && (pieceAchatNommee(c) || /\bFAC[-\w]*\d{4,}/.test(r)); };
+
 /** Mot du fournisseur cherché dans les libellés de banque (le plus long, 4 lettres au moins), null si aucun. @param {any} f */
 function motFournisseur(f) {
   const mots = sansAccent(f).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m));
@@ -67,7 +76,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), entree: !!(l && l.entree), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '' })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), entree: !!(l && l.entree), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '', pieces: l && l.statut === 'justifié' && String(l.justif || '').includes(' + ') ? String(l.justif).split(' + ').map(cheminPiece).filter(Boolean) : [] })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), persoPris = new Set();
   const lieux = new Set((lignes || []).flatMap((c) => sansAccent(c && c.bien).split(/[^a-z0-9]+/)).filter((m) => m.length >= 4)); // D350
   const reste = [];
@@ -158,6 +167,41 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     pris.add(dd[0].i);
     for (const c of g) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture répartie entre ${g.length} biens : somme des parts = un débit` }); }
   }
+  // D356 : débit justifié par le pointage avec PLUSIEURS pièces (« A + B ») : chaque pièce nommée par une seule ligne du registre
+  // (Charge sans débit, ou Perso du même achat), même bien, somme des lignes (TTC) = débit au centime = toutes payées par ce débit
+  for (const x of D) {
+    if (pris.has(x.i) || x.credit || x.defaut || x.pieces.length < 2 || new Set(x.pieces).size !== x.pieces.length || x.date.slice(0, 4) !== String(an)) continue;
+    // relecture : la pièce est comptée sur TOUTES les lignes (payées ou non) et tous les Perso : un seul nommant chaque pièce, et il est libre
+    const nomme = (/** @type {any} */ v, /** @type {string} */ f) => v && cts(v.montant) !== 0 && memeChemin(cheminPiece(v.justificatif), f);
+    const parPiece = x.pieces.map((f) => ({ tous: (lignes || []).filter((c) => nomme(c, f)).length + (persos || []).filter((y) => nomme(y, f)).length,
+      ch: sansDebit.filter((c) => !mixtes.has(c.id) && nomme(c, f)),
+      pe: (persos || []).map((y, j) => ({ y, j })).filter(({ y, j }) => !persoPris.has(j) && nomme(y, f)) }));
+    if (!parPiece.every((p) => p.tous === 1 && p.ch.length + p.pe.length === 1) || !parPiece.some((p) => p.ch.length)) continue;
+    const ch = parPiece.flatMap((p) => p.ch), pe = parPiece.flatMap((p) => p.pe);
+    if (new Set([...ch.map((c) => c.id), ...pe.map(({ j }) => 'p' + j)]).size !== x.pieces.length) continue;
+    if (new Set([...ch.map((c) => c.bien), ...pe.map(({ y }) => y.bien)]).size !== 1 || (x.bien && x.bien !== ch[0].bien) || (x.pour && x.pour !== ch[0].bien)) continue;
+    if (pe.some(({ y }) => cts(y.montant) == null) || ch.some((c) => cts(c.montant) == null)) continue;
+    if (ch.reduce((a, c) => a + Number(cts(c.montant)), 0) + pe.reduce((a, { y }) => a + Number(cts(y.montant)), 0) !== x.c) continue;
+    pris.add(x.i); pe.forEach(({ j }) => persoPris.add(j));
+    for (const c of ch) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [x], cle: cleLigne(c), detail: `un débit pour ${x.pieces.length} pièces nommées au registre` }); }
+  }
+  // D358 : commande payée en plusieurs prélèvements qui citent tous son n° (« 407-1234567-1234567 ») : la ligne qui porte ce n°
+  // (objet, justificatif ou remarque), seule à le porter, est payée quand la somme de ces débits (libres, 0 à 40 jours après la
+  // ligne) = son montant TTC au centime ; un débit qui cite le n° hors de la fenêtre ou déjà pris : rien
+  const REF = /\b\d{3}-\d{7}-\d{7}\b/g, refsDe = (/** @type {any} */ c) => [...new Set(String(`${c.objet || ''} ${c.justificatif || ''} ${c.remarque || ''}`).match(REF) || [])];
+  for (const c of sansDebit) {
+    if (mixtes.has(c.id) || !(Number(cts(c.montant)) > 0)) continue;
+    const rs = refsDe(c);
+    if (rs.length !== 1 || (lignes || []).filter((o) => o && o.id !== c.id && refsDe(o).includes(rs[0])).length) continue;
+    const re = new RegExp(`(^|[^0-9])${rs[0]}([^0-9]|$)`); // relecture D358 : n° entier, jamais dans un nombre plus long
+    const tous = D.filter((x) => !x.credit && re.test(x.lib));
+    const d0 = jour(String(c.date).length === 7 ? `${c.date}-01` : String(c.date).slice(0, 10));
+    if (!tous.length || !isFinite(d0) || tous.some((x) => pris.has(x.i) || jour(x.date) < d0 || jour(x.date) > d0 + 40 || (x.bien && x.bien !== c.bien) || (x.pour && x.pour !== c.bien))) continue;
+    if (tous.some((x) => x.defaut) && !pieceAchatNommee(c)) continue; // relecture D358 : comme D350, débit perso par défaut seulement si la ligne nomme sa pièce
+    if (tous.reduce((a, x) => a + Number(x.c), 0) !== cts(c.montant)) continue;
+    tous.forEach((x) => pris.add(x.i)); mixtes.add(c.id);
+    out.set(c.id, { comment: 'somme', debits: tous, cle: cleLigne(c), detail: `${tous.length} prélèvements citant la commande ${rs[0]}` });
+  }
   for (const c of sansDebit) {
     if (mixtes.has(c.id)) continue;
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
@@ -168,6 +212,8 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
       for (const x of cand) { s += x.c || 0; n++; if (s >= Math.abs(v)) break; }
       if (n > 1 && s === Math.abs(v)) { cand.slice(0, n).forEach((x) => pris.add(x.i)); out.set(c.id, { comment: 'somme', debits: cand.slice(0, n), cle: k }); continue; }
     }
+    if (!estPaye(k, c.bien) && chargeAPayer(c)) { out.set(c.id, { comment: 'nonpaye', cle: k, detail: 'facture due, impayée : charge à payer (hors trésorerie)' }); continue; } // D359
+    if (!estPaye(k, c.bien) && payeEnEspeces(c)) { out.set(c.id, { comment: 'bouton', cle: k, detail: 'payé en espèces (dit au registre), pièce nommée' }); continue; } // D359
     out.set(c.id, { comment: estPaye(k, c.bien) ? 'bouton' : lu(c) ? 'aucun' : 'a_lire', cle: k });
   }
   return out;
@@ -194,9 +240,9 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
  * (api/_compta_releves.js), lu avant l'étape 1 (étape 0).
  * D251 : nommes = locataires nommés sans gérant (config/lmnp.json › cashflow.payeursNommes) : payeur = le nom lu, en entier.
  * D257 : parReleve = payeurs dont les versements se lisent sur un relevé (config/lmnp.json › cashflow.payeursParReleve).
- * @param {{ loyers: any[], retenues?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
+ * @param {{ loyers: any[], retenues?: any[], persos?: any[], credits: any[]|null, retenu?: RegExp|null, nommes?: RegExp|null, parReleve?: RegExp|null, an: number, biensDe?: (compte: string) => string[]|null, releves?: any }} p
  */
-export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
+export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, retenu = null, nommes = null, parReleve = null, an, biensDe = () => null, releves = null }) {
   const C = (credits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && l.sens === 'credit', lib: sansAccent(l && l.libelle), bs: biensDe(String(l && l.compte || '')) }))
     .filter((x) => x.credit && x.c && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), out = /** @type {Map<string, any> & { retenuesPrises?: Set<string>, retenuesCouvertes?: Set<string> }} */ (new Map()), prises = new Set();
@@ -280,6 +326,35 @@ export function rapprocherLoyers({ loyers, retenues = [], credits, retenu = null
     prend([r.id], [cand[0]], 'credit');
     // versé brut : ses retenues du mois ne sont pas déduites de ce versement (pas prouvées par lui)
     if (r.p) [...libres].filter((k) => R[k].p === r.p && R[k].bien === r.bien && R[k].m === r.m).forEach((k) => libres.delete(k));
+  }
+  // relecture D355 : nom de la source = son 1er mot distinctif (jamais « assurances », « iard »…) ; compte attitré à un autre bien refusé
+  const GENERIQUES = new Set(['assurances', 'assurance', 'iard', 'mutuelle', 'france', 'vie', 'banque', 'societe', 'groupe', 'compagnie']);
+  const motSource = (/** @type {any} */ t) => sansAccent(t).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m) && !GENERIQUES.has(m))[0] || null;
+  const bonCompte = (/** @type {any} */ x, /** @type {string} */ b) => !x.bs || x.bs.includes(b);
+  const nonPris = new Set();
+  // 1 bis. D355 (suite de D344) : recette mixte = recette comptée + lignes « Non » (part hors location) du même bien, même source, même
+  // date (au jour) : UN crédit = leur somme au centime, à 3 jours près, qui nomme la source, seul possible ; la part « Non » n'est jamais comptée
+  for (const r of L1) {
+    if (out.has(r.id) || r.n || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    const pp = (persos || []).filter((x) => x && !nonPris.has(x) && x.bien === r.bien && String(x.date) === String(r.date) && sansAccent(x.source) === sansAccent(r.source) && (cts(x.montant) || 0) > 0);
+    const mot = motSource(r.source); // nom de 3 lettres admis (mot entier)
+    if (!pp.length || !mot) continue;
+    const tot = r.v + pp.reduce((a, x) => a + (cts(x.montant) || 0), 0), j0 = jour(String(r.date));
+    const cand = C.filter((x) => !pris.has(x.i) && x.c === tot && Math.abs(jour(x.date) - j0) <= 3 && bonCompte(x, r.bien) && new RegExp(`\\b${mot}\\b`).test(x.lib));
+    if (cand.length === 1) { out.set(r.id, { comment: 'credit', credits: [cand[0]], mixte: true }); pris.add(cand[0].i); pp.forEach((x) => nonPris.add(x)); }
+  }
+  // 1 ter. D355 : recette dont l'objet porte une référence (9 chiffres ou plus : n° de sinistre, de dossier) écrite aussi dans le libellé
+  // du crédit, même montant au centime, source nommée (mot entier), jour − 10 à + 20, seul crédit possible = prouvée (indemnité…)
+  for (const r of L1) {
+    if (out.has(r.id) || r.n || !/^\d{4}-\d\d-\d\d$/.test(String(r.date))) continue;
+    // relecture D355 : 9 chiffres ou plus (jamais une date AAAAMMJJ), jamais le n° qui suit « contrat » / « police »
+    const obj = sansAccent(r.objet), exclus = new Set([...obj.matchAll(/(?:contrat|police)\D{0,6}(\d+)/g)].map((m) => m[1]));
+    const refs = (obj.match(/\d{9,}/g) || []).filter((n) => !exclus.has(n));
+    const mot = motSource(r.source);
+    if (!refs.length || !mot) continue;
+    const j0 = jour(String(r.date));
+    const cand = C.filter((x) => !pris.has(x.i) && x.c === r.v && jour(x.date) >= j0 - 10 && jour(x.date) <= j0 + 20 && bonCompte(x, r.bien) && new RegExp(`\\b${mot}\\b`).test(x.lib) && refs.some((n) => new RegExp(`(^|\\D)0*${n}(\\D|$)`).test(x.lib))); // relecture : référence entière (zéros devant admis)
+    if (cand.length === 1) out.set(r.id, { comment: 'credit', credits: [cand[0]], reference: true }), pris.add(cand[0].i);
   }
   // 2. loyer − retenues du même payeur, même bien, à 5 jours près
   for (const r of L1) {

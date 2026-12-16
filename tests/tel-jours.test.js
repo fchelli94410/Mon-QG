@@ -130,9 +130,9 @@ test('B1 : 4 onglets du téléphone et le micro (C145) ; versions des fichiers n
   for (const v of ['jour', 'attends', 'projets', 'plus']) assert.match(onglets, new RegExp(`data-vue="${v}"`));
   assert.match(onglets, /data-vue="programme" class="hors-tel"/);
   assert.match(onglets, /id="parler-tel" class="tel-seul"/);
-  assert.match(html, /tel\.css\?v=18/);
+  assert.match(html, /tel\.css\?v=20/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=18', '/jours-tel.js?v=23', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=20', '/jours-tel.js?v=23', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -213,4 +213,18 @@ test('C166 : une carte cochée à l’instant puis archivée : « fait » part a
   const lire = (n) => fs.readFileSync(new URL(`../public/${n}`, import.meta.url), 'utf8');
   assert.match(lire('jours-tel.js'), /await li\.partir\(\);\s+const r = await o\.action\(\{ action: 'archiver'/);
   assert.match(lire('huit.js'), /await li\.envoi\.catch[^\n]+\s+const r = await o\.action\(\{ action: 'archiver'/);
+});
+
+test('C171 (ECR15) : iPhone en sombre, panneaux et cartes clairs = textes foncés ; jamais un texte variable sur un fond blanc fixe', () => {
+  const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
+  assert.match(css, /body\.tel \.a4\.jt :is\(\.jt-jour, \.jt-zoom\) \{[^}]*--texte: #1F2328;[^}]*--gris: #4A4D53;[^}]*color: var\(--texte\)/);
+  for (const s of ['.h8-recu', '.jt-info']) assert.match(css, new RegExp(`body\\.tel (?:\\.a4 )?\\${s} \\{[^}]*background: var\\(--surface\\)`), s);
+});
+
+test('C174 (ECR15) : contraste renforcé, jamais le bleu foncé sur fond sombre ; étiquettes des cartes à 16 px', () => {
+  const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(prefers-color-scheme: light\) \{ :root\.contraste:not\(\.sombre\) body\.tel\.v4 \{[^}]*--accent: #123C8C/);
+  assert.match(css, /@media \(prefers-color-scheme: dark\) \{ :root\.contraste:not\(\.clair\) body\.tel\.v4 \{[^}]*--accent: #9CC0FF/);
+  assert.match(css, /prefers-contrast: more\) and \(prefers-color-scheme: dark/);
+  assert.match(css, /\.jt-carte \.d \{[^}]*font-size: \.9412rem/);
 });

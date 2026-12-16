@@ -278,14 +278,14 @@ body.pc8.h8-violet { background: linear-gradient(160deg, #6C4FA3, #8E5BB5) fixed
 body.pc8.h8-violet .h8-planche { background: transparent; padding-left: 0; padding-right: 0; }
 body.pc8.h8-violet .h8-reperes button { color: #FFFFFF; }
 body.pc8 .h8-huit .h8-haut h1, body.pc8 .h8-huit .h8-haut p { color: #FFFFFF; }
-body.pc8 .h8-bandeau { margin: 0 16px 12px; padding: 12px 16px; border-radius: 12px; background: rgba(255, 255, 255, .14); color: #FFFFFF; max-width: 760px; }
+body.pc8 .h8-bandeau { margin: 0 16px 12px; padding: 12px 16px; border-radius: 12px; background: rgba(0, 0, 0, .12); color: #FFFFFF; max-width: 760px; }
 body.pc8 .h8-bandeau .bt-av { display: flex; justify-content: space-between; align-items: baseline; font-size: 1rem; }
 body.pc8 .h8-bandeau .bt-av b { font-size: 1.125rem; }
 body.pc8 .h8-bandeau .bt-barre { height: 8px; margin: 8px 0 10px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
 body.pc8 .h8-bandeau .bt-barre i { display: block; height: 100%; background: #FFFFFF; }
 body.pc8 .h8-bandeau .bt-cpts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-body.pc8 .h8-bandeau .bt-c { padding: 6px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #FFFFFF; font: inherit; text-align: center; cursor: pointer; }
-body.pc8 .h8-bandeau .bt-c:hover { background: rgba(255, 255, 255, .28); }
+body.pc8 .h8-bandeau .bt-c { padding: 6px; border: 0; border-radius: 10px; background: rgba(0, 0, 0, .16); color: #FFFFFF; font: inherit; text-align: center; cursor: pointer; }
+body.pc8 .h8-bandeau .bt-c:hover { background: rgba(0, 0, 0, .3); }
 body.pc8 .h8-bandeau .bt-c b { display: block; font-size: 1.375rem; }
 body.pc8 .h8-bandeau .bt-c span { font-size: .8125rem; }
 body.pc8 .h8-carte.faite .h8-t { color: #8A8F98; text-decoration: line-through; }
@@ -316,3 +316,8 @@ body.pc8 .cp-b.large { grid-column: 1; justify-self: start; min-height: 2rem; pa
 body.pc8 .cp-vide { padding: 1rem 1.25rem 2rem; text-align: center; color: var(--h8-gris); }
 /* C152 : la vue gardée dit son heure de lecture jusqu'à la réponse du serveur ; posée par-dessus, rien ne saute quand elle part */
 .h8-lu { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 20; background: #FFFFFF; color: #44546F; border-radius: 8px; padding: 0.35rem 0.9rem; font-size: 0.9412rem; box-shadow: 0 1px 4px rgba(9, 30, 66, 0.25); pointer-events: none; }
+/* C173 (ECR15) : contraste 4,5:1 au moins partout ; l'ordinateur reste clair, le choix d'apparence n'y sert pas */
+body.pc8 .reglages7 .section:has(#rg-apparence), body.pc8 .reglages7 .section:has(#rg-apparence) + .rg-carte { display: none; }
+body.pc8 .resume .tuile:not(.forte), body.pc8 .resume .periodes { background: rgba(0, 0, 0, .16); }
+body.pc8 .resume .tuile span, body.pc8 .resume .periodes button { opacity: 1; }
+body.pc8 .haut .sur { color: var(--h8-gris); }

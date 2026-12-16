@@ -122,6 +122,12 @@ const occupe = () => !!(document.querySelector('#contenu .h8-form, #contenu :is(
 const $ = (s) => document.querySelector(s);
 export const actif = () => typeof document !== 'undefined' && document.body.classList.contains('pc8');
 
+/** C173 : l'écran de l'ordinateur n'existe qu'en clair (fonds fixes de huit.css) : jamais les textes clairs du mode sombre dessus. */
+function enClair() {
+  const h = document.documentElement; h.dataset.theme = 'light';
+  if (!h.classList.contains('clair')) h.classList.add('clair');
+  if (h.classList.contains('sombre')) h.classList.remove('sombre');
+}
 /** Branché au démarrage par jour.js : vrai si l'ordinateur prend la version 8 jours. */
 export function brancherPlanche(outils, app) {
   o = outils;
@@ -130,6 +136,7 @@ export function brancherPlanche(outils, app) {
   const oui = surOrdinateur(app, window.innerWidth) && q.get('accueil') !== 'v4' && (!navigator.webdriver || q.get('pc8') === '1');
   document.body.classList.toggle('pc8', oui);
   if (!oui) return false;
+  enClair(); new MutationObserver(enClair).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); // le choix d'apparence (réglages, taille) repose ses classes
   if (!$('#h8-nav')) { const n = document.createElement('div'); n.id = 'h8-nav'; document.body.prepend(n); }
   $('#h8-nav').addEventListener('click', clicMenu);
   document.addEventListener('click', (e) => { if (!e.target.closest('.h8-plusmenu')) fermerPlus(); });

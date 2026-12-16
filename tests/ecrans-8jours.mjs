@@ -15,6 +15,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
 import { lecteursAgenda } from '../api/_coeur/agendaVue.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
+import { MESURE } from './contraste.mjs';
 
 let pw = null;
 try { pw = createRequire(import.meta.url)('playwright'); } catch { /* pas dans ce dossier */ }
@@ -322,6 +323,21 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   await pg.reload(); await pg.waitForSelector('.h8-carte'); monde.lent = 0; await pg.click('#h8-nav [data-aller="attends"]'); await pg.waitForTimeout(5500);
   verifier(!await pg.locator('.h8-col').count() && await pg.locator('#contenu .attends4').count() === 1, 'C152 PC : la page ouverte pendant l’attente n’est pas remplacée par les 8 jours');
   verifier(!err.length, 'C152 PC : aucune erreur JavaScript ' + err.join(' | '));
+  await cx.close();
+}
+// C173 (ECR15) : contraste de chaque page de l'ordinateur, Windows en clair puis en sombre, et « Sombre » gardé dans les réglages
+for (const [nom, scheme, regl] of [['clair', 'light', {}], ['sombre', 'dark', {}], ['réglage sombre', 'light', { apparence: 'sombre' }]]) {
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 1903, height: 1000 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: /** @type {any} */ (scheme) });
+  await cx.addInitScript((r) => localStorage.setItem('qg_reglages', JSON.stringify(r)), regl);
+  const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  const mesurer = async (p) => { await pg.waitForTimeout(900); const l = await pg.evaluate(MESURE, false); verifier(!l.length, `C173 ${nom}, ${p} : tout texte se lit ${l.slice(0, 4).join(' | ')}`); };
+  const ouvrir = async () => { await pg.goto('about:blank'); await pg.goto(URL_); await pg.waitForSelector('.h8-carte'); };
+  await ouvrir(); await mesurer('8 jours');
+  await pg.click('.h8-carte[data-id="t3"] .h8-t'); await pg.waitForSelector('.h8-fiche [data-desc]'); await mesurer('fiche'); await ouvrir();
+  for (const v of ['resume', 'rdv', 'attends', 'reponses', 'projets', 'idees', 'programme', 'asavoir', 'faitseul', 'reglages']) {
+    await pg.evaluate((w) => /** @type {any} */ (document.querySelector(`#h8-nav [data-aller="${w}"]`)).click(), v); await pg.waitForTimeout(600); await mesurer(v);
+  }
   await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
