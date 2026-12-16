@@ -7,7 +7,7 @@ import { openRelances, creerRelance, projetsListe, sansAcc, relanceProps, isDay 
 import { coeurActif, certitudeReponse, questionReponse, attenteDepuisEnvoi, questionAttenteEnvoi, lierNotion, lireAvantFermer, accusesLus, doutesLus } from './_coeur/robots.js';
 import { suivreMailsDossiers, suivreEnvoisDossiers } from './_dossiers.js';
 import { demanderGemini, json } from './_gemini.js';
-import { texteEcrit, texteReponse, demandeEcrite, quoiClair, aSoiMeme } from './_texte_envoi.js'; // C157
+import { texteDemande, texteReponse, demandeEcrite, quoiClair, aSoiMeme } from './_texte_envoi.js'; // C157
 import { PRENOM, NOM_COMPLET, MOTS_UTILISATEUR_PLIES, RE_NOM, RE_MES_ADRESSES, MESSAGERIES_PUBLIQUES } from './_config.js';
 
 // ---------- Lignes « Mail » du Journal ----------
@@ -105,7 +105,7 @@ async function classerEnvois(mails, dossiers) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key || !mails.length) return null;
   const dest = (m) => (m.toRecipients || []).map((r) => (r.emailAddress || {}).name || (r.emailAddress || {}).address).filter(Boolean).join(', ');
-  const liste = mails.map((m) => `- id=${m.k} | à : ${dest(m)} | objet : ${m.subject || ''} | texte écrit par lui : ${texteEcrit(m).replace(/\s+/g, ' ').slice(0, 3000) || '(rien : simple transfert)'}`).join('\n');
+  const liste = mails.map((m) => `- id=${m.k} | à : ${dest(m)} | objet : ${m.subject || ''} | texte écrit par lui : ${texteDemande(m).replace(/\s+/g, ' ').slice(0, 3000) || '(rien : simple transfert)'}`).join('\n');
   const consigne = CONSIGNE_ENVOI.replace('{DOSSIERS}', dossiers.map((d) => d.title).join(' ; ').slice(0, 2500) || '(aucun)');
   // C117 : appel partagé (modèles en 404 écartés, pause après 429 partout) ; même consigne, même repli (null)
   return demanderGemini(consigne + '\n\nMails envoyés :\n' + liste, { maxTokens: 1500, prefere: [process.env.GEMINI_TEXT_MODEL], delaiMs: 12000, budgetMs: 36000, lire: (t) => { const out = json(t); return Array.isArray(out) ? out : undefined; }, nom: 'envois gemini' });

@@ -15,8 +15,8 @@ if not defined QG (
 set "QG_BUREAU=%~dp0."
 cd /d "%QG%"
 node pc\coffre.mjs --importer-auto --encore
-node pc\factures.mjs --apprendre
+node pc\factures.mjs --apprendre --par-franck
 echo Passage sur les sites (Chrome va s'ouvrir, ne touche a rien sauf si un code SMS est demande)...
-node pc\factures.mjs --passage
+node pc\factures.mjs --passage --par-franck
 echo.
 pause
