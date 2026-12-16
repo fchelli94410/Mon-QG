@@ -290,7 +290,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       const leve = await pg.locator('.jt-fantome').count();
       const b0 = await boite('.jt-jour:first-child .jt-liste > .jt-carte[data-id]:nth-child(3)'); // vers le bas : les cartes du dessus remontent
       await toucher('touchMove', [[d1[0], b0.y + b0.height - 4]]); await pg.waitForTimeout(40);
-      const anime = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour:first-child .jt-carte')].some((c) => /transform/.test(c.style.transition)));
+      const anime = await pg.evaluate(() => [...document.querySelectorAll('.jt-jour:first-child .jt-carte')].some((c) => c.getAnimations().length > 0));
       const pp = () => pg.evaluate(() => document.querySelector('#jt-jours').scrollLeft);
       const x0 = await pp(); await toucher('touchMove', [[vue.width - 6, d1[1]]]);
       const pas = []; for (let k = 0; k < 5; k++) { await pg.waitForTimeout(120); pas.push(await pp()); }

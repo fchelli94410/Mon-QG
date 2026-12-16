@@ -2,7 +2,14 @@
 // Souris : la carte part après 6 px ; doigt : après 450 ms d'appui (sinon la planche défile). Une carte fantôme légèrement
 // penchée suit le pointeur ; une place vide montre où elle tombera. Lâcher sur une colonne = deposer(carte, colonne) ;
 // lâcher sur la bande du bas = archiver(id). Rendez-vous et échéance due ne bougent pas (data-glisse="0").
+import { carteSous, ecarter, sobre, COURBE } from './glisse-doux.js?v=1'; // C165
 const SEUIL = 6, APPUI = 450;
+const BORD = 70, VITE = 18; // défilement seul : à 70 px du bord, de plus en plus vite, 18 px par image au plus
+/** Vitesse (px par image) selon la distance à chaque bord : négative vers le début, positive vers la fin, 0 au milieu. */
+export function vitesseBord(debut, fin) {
+  const v = (d) => (d >= BORD ? 0 : Math.ceil(VITE * Math.pow((BORD - Math.max(0, d)) / BORD, 2)));
+  return (debut < fin ? -v(debut) : v(fin)) || 0;
+}
 
 /** @param {HTMLElement} racine @param {{ deposer: (li: HTMLElement, col: HTMLElement) => any, archiver: (id: string) => any }} f */
 export function brancherGlisser(racine, { deposer, archiver }) {
@@ -20,25 +27,28 @@ export function brancherGlisser(racine, { deposer, archiver }) {
     if (!g.parti) {
       const loin = Math.hypot(e.clientX - g.x, e.clientY - g.y) > SEUIL;
       if (g.doigt && loin) { clearTimeout(g.minuteur); g = null; return; } // le doigt fait défiler
-      if (!g.doigt && loin) partir(e.clientX, e.clientY); else return;
+      if (!g.doigt && loin) partir(e.clientX, e.clientY);
+      if (!g || !g.parti) return;
     }
     e.preventDefault();
-    suivre(e.clientX, e.clientY);
+    g.cx = e.clientX; g.cy = e.clientY; g.bouge = true; // C165 : une seule mise à jour par image (la souris envoie plus de points que l'écran)
   }, { passive: false });
   const finir = (e) => {
     if (!g || (e && e.pointerId !== g.id)) return;
     clearTimeout(g.minuteur);
+    if (g.parti && g.bouge) suivre();
     const x = g; g = null;
     if (!x.parti) return;
-    x.fantome.remove(); lache = Date.now();
+    cancelAnimationFrame(x.image); lache = Date.now();
     document.body.classList.remove('h8-glisse');
+    calerPlusTard(x);
     const arch = document.getElementById('h8-archive');
     const surArchive = arch && arch.classList.contains('dessus');
     if (arch) arch.classList.remove('dessus');
-    if (surArchive) { x.place.remove(); x.li.hidden = false; archiver(x.li.dataset.id); return; }
+    if (surArchive) { x.fantome.remove(); x.place.remove(); x.li.hidden = false; archiver(x.li.dataset.id); return; }
     const col = x.place.closest('.h8-col');
-    x.place.replaceWith(x.li); x.li.hidden = false; x.li.classList.add('posee');
-    setTimeout(() => x.li.classList.remove('posee'), 400);
+    x.li.classList.add('h8-vol'); x.place.replaceWith(x.li); x.li.hidden = false;
+    voler(x);
     if (col) deposer(x.li, col);
   };
   addEventListener('pointerup', finir);
@@ -46,30 +56,54 @@ export function brancherGlisser(racine, { deposer, archiver }) {
 
   function partir(x, y) {
     if (g.li.dataset.glisse === '0') { g.li.classList.add('fixe'); setTimeout(() => g && g.li.classList.remove('fixe'), 500); g = null; return; } // GAR2, C95
-    const r = g.li.getBoundingClientRect();
-    g.parti = true; g.dx = x - r.left; g.dy = y - r.top;
+    const r = g.li.getBoundingClientRect(), p = document.getElementById('h8-planche');
+    g.parti = true; g.dx = g.x - r.left; g.dy = g.y - r.top; g.cx = x; g.cy = y; // C165 : tenue là où on l'a prise
     g.fantome = g.li.cloneNode(true); g.fantome.className += ' h8-fantome'; g.fantome.style.width = r.width + 'px';
     document.body.appendChild(g.fantome);
     g.place = document.createElement('li'); g.place.className = 'h8-place'; g.place.style.height = r.height + 'px';
     g.li.after(g.place); g.li.hidden = true;
+    g.planche = p; if (p) { g.x0 = p.scrollLeft; p.style.scrollSnapType = 'none'; } // le calage du navigateur ne tire pas la planche pendant le geste
     document.body.classList.add('h8-glisse');
-    suivre(x, y);
+    suivre();
+    g.image = requestAnimationFrame(boucle);
   }
-  function suivre(x, y) {
-    g.fantome.style.transform = `translate(${x - g.dx}px, ${y - g.dy}px) rotate(2.5deg)`;
-    const arch = document.getElementById('h8-archive');
-    const sous = document.elementsFromPoint(x, y);
-    const dessus = sous.some((el) => el === arch);
+  /** C165 : à chaque image, la carte suit le pointeur ; près d'un bord, la planche ou la colonne défile en continu, même souris immobile. */
+  function boucle() {
+    if (!g || !g.parti) return;
+    const p = g.planche, b = p && p.getBoundingClientRect(), l = g.place.closest('.h8-cartes'), q = l && l.getBoundingClientRect();
+    if (g.bouge) g.demarre = true;
+    if (g.demarre && b) { const v = vitesseBord(g.cx - b.left, b.right - g.cx), av = p.scrollLeft; if (v) { p.scrollLeft += v; if (p.scrollLeft !== av) g.bouge = true; } }
+    if (g.demarre && q && g.cx >= q.left && g.cx <= q.right) { const v = vitesseBord(g.cy - q.top, q.bottom - g.cy), av = l.scrollTop; if (v && l.scrollHeight > l.clientHeight + 4) { l.scrollTop += v; if (l.scrollTop !== av) g.bouge = true; } }
+    if (g.bouge) suivre();
+    g.image = requestAnimationFrame(boucle);
+  }
+  function suivre() {
+    const x = g.cx, y = g.cy, dans = (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    g.bouge = false;
+    g.fantome.style.transform = `translate3d(${x - g.dx}px, ${y - g.dy}px, 0) rotate(2.5deg)`;
+    const arch = document.getElementById('h8-archive'), dessus = !!arch && dans(arch.getBoundingClientRect());
     if (arch) arch.classList.toggle('dessus', dessus);
-    if (dessus) return;
-    const col = sous.map((el) => el.closest && el.closest('.h8-col')).find(Boolean);
+    if (dessus || !g.planche || !dans(g.planche.getBoundingClientRect())) return;
+    const col = [...g.planche.querySelectorAll('.h8-col')].find((c) => { const r = c.getBoundingClientRect(); return x >= r.left && x <= r.right; }); // toute la hauteur : une colonne courte reçoit aussi
     if (!col) return;
-    const liste = col.querySelector('.h8-cartes');
-    const cartes = [...liste.querySelectorAll('.h8-carte:not([hidden])')];
-    const apres = cartes.find((c) => { const b = c.getBoundingClientRect(); return y < b.top + b.height / 2; });
-    if (apres) liste.insertBefore(g.place, apres); else liste.appendChild(g.place);
-    // défilement de la planche près des bords
-    const p = document.getElementById('h8-planche');
-    if (p) { const b = p.getBoundingClientRect(); if (x > b.right - 60) p.scrollLeft += 18; else if (x < b.left + 60) p.scrollLeft -= 18; }
+    const liste = col.querySelector('.h8-cartes'), apres = carteSous([...liste.querySelectorAll(':scope > .h8-carte:not([hidden]):not([data-genre="rdv"])')], y); // jamais au-dessus d'un rendez-vous (ils restent en tête)
+    if (g.place.parentElement === liste && suivante(g.place) === apres) return; // déjà là : rien à refaire
+    ecarter([g.place.parentElement, liste], () => { if (apres) liste.insertBefore(g.place, apres); else liste.appendChild(g.place); });
+  }
+  /** La carte visible après la place vide (la carte tenue, cachée, ne compte pas). */
+  function suivante(el) { let n = el.nextElementSibling; while (n && (n.hidden || !n.classList.contains('h8-carte'))) n = n.nextElementSibling; return n; }
+  /** C165 : la carte lâchée rejoint sa place en glissant, au lieu d'apparaître d'un coup. */
+  function voler(x) {
+    const fin = () => { x.fantome.remove(); x.li.classList.remove('h8-vol'); };
+    if (sobre() || !x.fantome.animate) { fin(); return; }
+    const r = x.li.getBoundingClientRect(), a = x.fantome.animate([{ transform: x.fantome.style.transform }, { transform: `translate3d(${r.left}px, ${r.top}px, 0) rotate(0deg)` }], { duration: 220, easing: COURBE, fill: 'forwards' });
+    a.onfinish = fin; a.oncancel = fin;
+  }
+  /** Le calage des jours revient au prochain coup de molette ou clic : au lâcher, la planche ne saute pas. */
+  function calerPlusTard(x) {
+    const p = x.planche; if (!p) return;
+    const remettre = () => { p.removeEventListener('wheel', remettre); p.removeEventListener('pointerdown', remettre); if (!g) p.style.scrollSnapType = ''; };
+    if (p.scrollLeft === x.x0) { p.style.scrollSnapType = ''; return; }
+    p.addEventListener('wheel', remettre, { passive: true }); p.addEventListener('pointerdown', remettre);
   }
 }

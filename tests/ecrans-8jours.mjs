@@ -139,7 +139,11 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   const de = await pg.locator('.h8-carte[data-id="t4"]').boundingBox();
   const vers = await pg.locator(`.h8-col[data-jour="${cible}"] .h8-cartes`).boundingBox();
   await pg.mouse.move(de.x + de.width / 2, de.y + de.height / 2); await pg.mouse.down(); await pg.mouse.move(de.x + de.width / 2 + 20, de.y + de.height / 2 + 15, { steps: 3 });
-  await pg.mouse.move(vers.x + 40, vers.y + 10, { steps: 12 }); await pg.mouse.up(); await pg.waitForTimeout(900);
+  await pg.mouse.move(vers.x + 40, vers.y + 10, { steps: 12 }); await pg.waitForTimeout(300);
+  await pg.evaluate(() => { const im = window.__im = []; const f = () => { const q = document.querySelector('.h8-fantome') || document.querySelector('.h8-carte[data-id="t4"]'), r = q && q.getBoundingClientRect(); im.push(r ? [r.left, r.top] : null); if (im.length < 50) requestAnimationFrame(f); }; f(); });
+  await pg.mouse.up(); await pg.waitForTimeout(900);
+  const sauts = await pg.evaluate(() => window.__im.map((p, i, l) => (i && (!p || !l[i - 1]) ? 999 : i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0)));
+  verifier(Math.max(...sauts) < 60, `${L} C165 : la carte lâchée glisse à sa place, sans saut ni disparition (${Math.round(Math.max(...sauts))} px au plus par image)`);
   verifier((await monde.base.un('qg_taches', 'id', 't4')).date === cible, `${L} TAC11 : la carte glissée a la date du jour visé`);
   verifier(monde.journal.some((a) => a.action === 'glisser' && a.id === 't4' && a.jour === cible), `${L} TAC11 : action glisser envoyée`);
   await pg.locator('#h8-planche').evaluate((p) => { p.scrollLeft = 0; }); await pg.waitForTimeout(300);

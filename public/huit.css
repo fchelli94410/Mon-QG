@@ -91,7 +91,7 @@ body.pc8 #h8-nav, body.pc8 .h8-fiche { max-width: none; } /* jour.css limite bod
 .h8-carte:hover:not(:has(.h8-entre:hover)), .h8-carte:focus-visible { box-shadow: inset 0 0 0 2px var(--h8-contour); outline: 0; padding-right: 40px; }
 .h8-carte.choisie { box-shadow: inset 0 0 0 2px var(--h8-contour); }
 .h8-carte.fixe { animation: h8-non 400ms ease-out; }
-.h8-carte.posee { animation: h8-pose 300ms ease-out; }
+.h8-carte.h8-vol { visibility: hidden; } /* C165 : sa place l'attend pendant qu'elle y vole */
 .h8-texte { flex: 1; min-width: 0; }
 .h8-t { font-size: 0.9412rem; line-height: 1.4rem; /* C122 (H1, accord de Franck du 14/12 : 16 px) */ font-weight: 400; color: var(--h8-texte); overflow-wrap: anywhere; }
 .h8-d { font-size: 0.824rem; line-height: 1.2rem; color: var(--h8-gris); margin-top: 4px; }
@@ -136,7 +136,7 @@ body.h8-glisse .h8-entre, .h8-fantome .h8-entre, .h8-fantome .h8-crayon { displa
 .h8-ok { border: 0; border-radius: 4px; background: var(--h8-bleu); color: #FFFFFF; font: inherit; font-size: 0.9412rem; font-weight: 500; padding: 0 14px; min-height: 36px; cursor: pointer; }
 .h8-non { border: 0; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--h8-gris); cursor: pointer; padding: 0 0.5rem; min-width: 36px; min-height: 36px; }
 .h8-place { list-style: none; border-radius: var(--h8-r); background: #DCDFE4; flex: none; }
-.h8-fantome { position: fixed; left: 0; top: 0; z-index: 30; margin: 0; pointer-events: none; box-shadow: var(--h8-ombre-haute); opacity: .97; list-style: none; }
+.h8-fantome { will-change: transform; transition: none; position: fixed; left: 0; top: 0; z-index: 30; margin: 0; pointer-events: none; box-shadow: var(--h8-ombre-haute); opacity: .97; list-style: none; }
 body.h8-glisse, body.h8-glisse * { cursor: grabbing !important; }
 .h8-archive { position: fixed; left: 1.5rem; right: 1.5rem; bottom: 1rem; z-index: 25; display: none; padding: 1rem; border-radius: var(--h8-R); background: rgba(9,30,66,.85); color: #FFFFFF; text-align: center; font-size: 0.9412rem; transition: background var(--h8-d); }
 body.h8-glisse .h8-archive { display: block; }
@@ -203,7 +203,6 @@ textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var
 @media (max-width: 1100px) { .h8-f-corps { grid-template-columns: minmax(0, 1fr); } .h8-f-d { border-left: 0; border-top: 1px solid #DCDFE4; border-radius: 0 0 var(--h8-R) var(--h8-R); } }
 
 @keyframes h8-entre { from { opacity: 0; } }
-@keyframes h8-pose { from { transform: scale(1.03); } }
 @keyframes h8-non { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .h8-fiche, .h8-carte { animation: none !important; transition: none !important; } }
 

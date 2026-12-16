@@ -8,9 +8,9 @@
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { QUESTIONS_A_L_ECRAN, luLeTexte } from './accueil.js?v=16'; import { gardee, lireJours } from './jours-gardes.js?v=1'; // C130, C152
-import { brancherGlisser } from './huit-glisser.js?v=1';
+import { brancherGlisser } from './huit-glisser.js?v=2'; import { accorderListe } from './glisse-doux.js?v=1'; // C165
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
-import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=21'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
+import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=22'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -118,7 +118,7 @@ let o = null; // outils de jour.js
 let donnees = null;
 let sousVue = 'huit', lectures = 0, lueLe = 0, lu = /** @type {string | null} */ (null); // lu : heure de lecture de la vue gardée affichée (null = lue à l'instant)
 const ici = () => !o.etat || ['jour', 'resume', 'huit'].includes(o.etat.vue);
-const occupe = () => !!(document.querySelector('#contenu .h8-form, #contenu :is(input, textarea):focus') || (lu && document.querySelector('.h8-fiche')) || document.body.classList.contains('h8-glisse'));
+const occupe = () => !!(document.querySelector('#contenu .h8-form, #contenu :is(input, textarea):focus') || (lu && document.querySelector('.h8-fiche')) || document.querySelector('.h8-fantome') || document.body.classList.contains('h8-glisse'));
 const $ = (s) => document.querySelector(s);
 export const actif = () => typeof document !== 'undefined' && document.body.classList.contains('pc8');
 
@@ -143,7 +143,7 @@ function dessinerMenu(vue) { const n = $('#h8-nav'); if (n) n.innerHTML = menu(d
 function fermerPlus() { const s = document.querySelector('.h8-sous'); if (s && !s.hidden) { s.hidden = true; s.previousElementSibling.setAttribute('aria-expanded', 'false'); } }
 
 /** Appelé par charger() de jour.js : la vue « jour » devient le Résumé ou les 8 jours ; les autres vues gardent leur page. */
-export async function chargerPlanche(vue) {
+export async function chargerPlanche(vue, { calme = false } = {}) { // calme (C165) : après un glisser, l'écran est déjà juste : on relit sans le refaire
   if (!actif()) return false;
   if (vue !== 'jour' && vue !== 'resume' && vue !== 'huit') { dessinerMenu(vue === 'programme' ? 'programme' : vue); document.body.classList.remove('h8-plein', 'h8-violet'); return false; }
   if (vue === 'resume' || vue === 'huit') sousVue = vue;
@@ -152,7 +152,7 @@ export async function chargerPlanche(vue) {
   const n = ++lectures, v = gardee();
   if (v && (!donnees || Date.parse(v.lu) >= lueLe)) { if (!donnees || donnees.aujourdhui !== v.d.aujourdhui) lu = v.lu; donnees = v.d; }
   if (!donnees) $('#contenu').innerHTML = '<div class="h8-page"><p class="h8-charge">Chargement…</p></div>';
-  else if (!$(sousVue === 'resume' ? '#contenu .h8-resume' : '#contenu .h8-huit') || !occupe()) dessiner(); // C143 ; une saisie en cours n'est jamais effacée
+  else if (calme && $('#h8-planche')) { /* rien avant la réponse */ } else if (!$(sousVue === 'resume' ? '#contenu .h8-resume' : '#contenu .h8-huit') || !occupe()) dessiner(); // C143 ; une saisie en cours n'est jamais effacée
   let d; const t0 = Date.now();
   try { d = await lireJours(o, { valable: () => n === lectures && !!$('#contenu'), occupe }); } catch (e) {
     if (n !== lectures || !$('#contenu') || e.message === 'connexion' || !ici()) return true;
@@ -168,8 +168,20 @@ export async function chargerPlanche(vue) {
   return true;
 }
 
+/** C165 : mêmes 8 jours déjà à l'écran : seules les cartes qui changent bougent, les défilements restent. Faux = tout redessiner. */
+function surPlace() {
+  const ici8 = $('#contenu .h8-huit'); if (!ici8 || sousVue !== 'huit' || lu || $('#h8-lu')) return false;
+  const t = document.createElement('template'); t.innerHTML = planche(donnees);
+  const n = /** @type {HTMLElement} */ (t.content.firstElementChild), cols = (r) => [...r.querySelectorAll('.h8-col')], a = cols(ici8), b = cols(n);
+  const tete = (r) => [...r.querySelectorAll('.h8-haut, .h8-manque')].map((x) => x.textContent).join('|') + cols(r).map((c) => c.dataset.jour + c.querySelector('h2').textContent).join('|');
+  if (!a.length || tete(ici8) !== tete(n)) return false;
+  $('#h8-bandeau').innerHTML = n.querySelector('#h8-bandeau').innerHTML;
+  a.forEach((c, i) => { const ol = c.querySelector('.h8-cartes'); accorderListe(ol, b[i].querySelector('.h8-cartes')); c.querySelector('.h8-tete p').textContent = b[i].querySelector('.h8-tete p').textContent; encore(ol); });
+  return true;
+}
 function dessiner() {
   if (!$('#contenu')) return; // la page de connexion a pris l'écran pendant la lecture
+  if (surPlace()) { dessinerMenu(sousVue); return; }
   const p = $('#h8-planche'); const x = p ? p.scrollLeft : 0;
   $('#contenu').innerHTML = sousVue === 'resume' ? resume(donnees) : planche(donnees);
   if (lu) $('#contenu .h8-page')?.insertAdjacentHTML('afterbegin', `<p class="h8-lu" id="h8-lu" role="status">${esc(luLeTexte(lu))} · mise à jour…</p>`);
@@ -309,7 +321,8 @@ async function deposer(li, col) {
   const ids = [...col.querySelectorAll('.h8-carte:not([data-genre="rdv"])')].map((x) => x.dataset.id);
   const r = await o.action({ action: 'glisser', id: li.dataset.id, jour: col.dataset.jour, ids }, null);
   if (r && r.ok && r.message) o.toast(r.message);
-  if (!r || r.ok === false || r.message) chargerPlanche('jour'); else { majNombres(); remettreEntres(col); }
+  if (!r || r.ok === false) { chargerPlanche('jour'); return; }
+  document.querySelectorAll('.h8-col').forEach(remettreEntres); majNombres(); if (r.message) chargerPlanche('jour', { calme: true });
 }
 // C104 : après un glisser dans le jour, la ligne « + » d'entre deux suit l'ordre (jamais au-dessus de la 1re carte)
 function remettreEntres(col) {
