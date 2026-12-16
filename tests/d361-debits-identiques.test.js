@@ -14,3 +14,9 @@ test('BLOQUANT D361 : les mêmes 3 lignes sur un 2e relevé → toujours 3 (jama
 test('BLOQUANT D361 : sans relevé d\'origine connu, règle d\'avant (une fois)', () => {
   assert.equal(dedoublonner([op(undefined), op(undefined)]).length, 1);
 });
+test('BLOQUANT D361 relecture : 1 ligne sur r1, 3 sur r2 → 3, dans les deux ordres ; même nom dans 2 dossiers = 2 relevés', () => {
+  assert.equal(dedoublonner([op('r1.pdf'), op('r2.pdf'), op('r2.pdf'), op('r2.pdf')]).length, 3);
+  assert.equal(dedoublonner([op('r2.pdf'), op('r2.pdf'), op('r2.pdf'), op('r1.pdf')]).length, 3);
+  assert.equal(dedoublonner([op('r.pdf', { releveId: 'A/r.pdf' }), op('r.pdf', { releveId: 'B/r.pdf' })]).length, 1);
+  assert.equal(dedoublonner([op('r1.pdf'), op('r1.pdf'), op(undefined)]).length, 2);
+});
