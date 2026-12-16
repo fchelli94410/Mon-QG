@@ -280,7 +280,8 @@ test('M-2b : documents attendus à tour de rôle (20 recherches par passage) : c
   const n = notionFiches(fiches);
   const etat = /** @type {any} */ ({});
   const cherche = [];
-  const chercherFichiers = async (q) => { cherche.push(q); return q === 'urssaf' ? [{ nom: 'Attestation urssaf 2026.pdf', dossier: 'X', quand: '2026-12-02 09:00' }] : []; };
+  let ouvertes = 0, max = 0; // C162 : 3 recherches à la fois
+  const chercherFichiers = async (q) => { cherche.push(q); max = Math.max(max, ++ouvertes); await new Promise((ok) => setTimeout(ok, 1)); ouvertes--; return q === 'urssaf' ? [{ nom: 'Attestation urssaf 2026.pdf', dossier: 'X', quand: '2026-12-02 09:00' }] : []; };
   const tours = [];
   for (let p = 1; p <= 3; p++) {
     const avant = cherche.length;
@@ -290,6 +291,7 @@ test('M-2b : documents attendus à tour de rôle (20 recherches par passage) : c
     if (r.tourFini) break;
   }
   assert.deepEqual(tours, [false, true], '18 recherches (3 fiches), puis les 2 dernières : tour fini au 2e passage');
+  assert.equal(max, 3, 'trois à la fois, pas plus (C162)');
   assert.ok(cherche.includes('urssaf'), 'la fiche du bas est enfin vérifiée');
   assert.equal(n.ecrits.length, 1, 'le document trouvé est coché');
   assert.equal(etat.docsCurseur, undefined, 'tour fini : le prochain repart du début');
