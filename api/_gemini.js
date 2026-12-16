@@ -25,6 +25,7 @@ const H = 3600e3;
 export const MORT_MS = 7 * 24 * H; // modèle en 404 : plus appelé pendant 7 jours
 export const PAUSE_MS = 2 * 60e3; // 429 partout, pas le quota du jour : pause commune de 2 min
 export const PAUSE_TRI_MS = H; // tri des mails trop lent (délai, temps épuisé) : le tri seul laisse Gemini 1 h
+export const MUET_MS = 30 * 60e3; // C168 : modèle resté muet au tri : essayé en dernier pendant 30 min (jamais écarté)
 export const BUDGET_GEMINI_MS = 35000; // tous les modèles ensemble (le tri a 60 s en tout)
 export const LECTURE_MS = 800; // lecture de l'état : au-delà, état vide et rien d'écrit
 export const CACHE_MS = 45e3; // état gardé en mémoire de l'instance
@@ -74,7 +75,7 @@ export async function baseTri() {
 let cache = /** @type {{ t: number, etat: any } | null} */ (null);
 /** Tests : oublie l'état gardé en mémoire. */
 export const oublierEtat = () => { cache = null; };
-const normal = (v) => ({ ...(v && typeof v === 'object' ? v : {}), morts: { ...((v && v.morts) || {}) }, epuises: { ...((v && v.epuises) || {}) } });
+const normal = (v) => ({ ...(v && typeof v === 'object' ? v : {}), morts: { ...((v && v.morts) || {}) }, epuises: { ...((v && v.epuises) || {}) }, muets: { ...((v && v.muets) || {}) } });
 const borne = (p, ms) => Promise.race([p, new Promise((_, ko) => { const t = setTimeout(() => ko(new Error('état trop lent')), ms); t.unref?.(); })]);
 
 /** Lecture stricte (lance une erreur si la base ne répond pas à temps). @param {any} base */
@@ -92,7 +93,7 @@ export async function lireEtat(base, { implicite = false } = {}) {
 /**
  * Écriture par fusion avec l'état relu juste avant, sous le verrou atomique de qg_etat (20 essais espacés de 50 ms : ~1 s
  * d'attente en mémoire, jusqu'à ~3 s avec la base, chaque essai étant une requête ; verrou indisponible = écriture fusionnée quand même). Relecture ratée = rien écrit.
- * @param {any} base @param {{ morts?: Record<string, string>, epuises?: Record<string, string>, pauseJusqua?: string | null, pauseLe?: string, pauseJour?: boolean,
+ * @param {any} base @param {{ morts?: Record<string, string>, epuises?: Record<string, string>, muets?: Record<string, string>, pauseJusqua?: string | null, pauseLe?: string, pauseJour?: boolean,
  *   pauseTri?: string | null, succesDepuis?: number, tri?: boolean }} maj succesDepuis : début d'un appel réussi (retire les pauses posées avant)
  * @param {number} maintenant @param {{ implicite?: boolean }} [o]
  */
@@ -111,6 +112,8 @@ async function fusionner(base, maj, maintenant, o) {
   const plusTard = (a, b) => !Number.isFinite(Date.parse(a)) || Date.parse(a) < Date.parse(b);
   for (const [m, d] of Object.entries(maj.morts || {})) if (plusTard(n.morts[m], d)) n.morts[m] = d;
   for (const [m, d] of Object.entries(maj.epuises || {})) if (plusTard(n.epuises[m], d)) n.epuises[m] = d;
+  for (const [m, d] of Object.entries(maj.muets || {})) if (plusTard(n.muets[m], d)) n.muets[m] = d;
+  for (const m of Object.keys(n.muets)) if (!actif(n.muets[m], maintenant)) delete n.muets[m];
   for (const m of Object.keys(n.morts)) if (!(maintenant - Date.parse(n.morts[m]) < MORT_MS)) delete n.morts[m];
   for (const m of Object.keys(n.epuises)) if (!actif(n.epuises[m], maintenant)) delete n.epuises[m];
   if (maj.pauseJusqua && (!actif(n.pauseJusqua, maintenant) || plusTard(n.pauseJusqua, maj.pauseJusqua))) Object.assign(n, { pauseJusqua: maj.pauseJusqua, pauseLe: maj.pauseLe, pauseJour: !!maj.pauseJour });
@@ -172,7 +175,8 @@ export async function appelerGemini(texte, o = {}) {
   if (pause) return { out: null, raison: `Gemini saturé, en pause jusqu'à ${heureParis(pause, maintenant)}` };
   const vivant = (m) => !(ia.morts[m] && maintenant - Date.parse(ia.morts[m]) < MORT_MS) && !actif(ia.epuises[m], maintenant);
   const liste = [...new Set([...(o.prefere || []).map((x) => String(x || '').trim()), ...(o.modeles || (o.leger ? MODELES_LITE_D_ABORD : MODELES))].filter(Boolean))].filter(vivant);
-  const maj = { morts: /** @type {Record<string, string>} */ ({}), epuises: /** @type {Record<string, string>} */ ({}), tri: !!o.tri, pauseLe: new Date(maintenant).toISOString() };
+  if (o.tri) liste.sort((a, b) => Number(actif(ia.muets[a], maintenant)) - Number(actif(ia.muets[b], maintenant))); // C168 : un modèle muet il y a peu passe après les autres
+  const maj = { morts: /** @type {Record<string, string>} */ ({}), epuises: /** @type {Record<string, string>} */ ({}), muets: /** @type {Record<string, string>} */ ({}), tri: !!o.tri, pauseLe: new Date(maintenant).toISOString() };
   const nom = o.nom || 'gemini';
   const ecrire = (/** @type {any} */ m) => (ia.sur ? ecrireEtat(base, m, maintenant, { implicite }) : Promise.resolve());
   const refus = []; let lents = 0, autres = 0, illisible = false;
@@ -184,11 +188,12 @@ export async function appelerGemini(texte, o = {}) {
     if (r.ok) {
       // succès : écriture en arrière-plan (ne retarde pas la réponse) ; retire les pauses posées avant cet appel
       const aRetirer = ia.pauseJusqua || (o.tri && ia.pauseTri);
-      if (aRetirer || Object.keys(maj.morts).length || Object.keys(maj.epuises).length) enArriere(ecrire({ ...maj, succesDepuis: maintenant - (Date.now() - debut) - 1 }).catch((e) => console.warn(CLE_ETAT, e.message)));
+      if (aRetirer || Object.keys(maj.muets).length || Object.keys(maj.morts).length || Object.keys(maj.epuises).length) enArriere(ecrire({ ...maj, succesDepuis: maintenant - (Date.now() - debut) - 1 }).catch((e) => console.warn(CLE_ETAT, e.message)));
       return { out: r.out, model };
     }
     console.warn(nom, model, r.statut);
     if (r.illisible) illisible = true;
+    if (r.statut === 'délai' && o.tri) maj.muets[model] = new Date(maintenant + MUET_MS).toISOString(); // C168
     if (r.statut === 404) { maj.morts[model] = new Date(maintenant).toISOString(); console.warn(nom, ': modèle', model, 'retiré (404), mis de côté 7 jours'); }
     else if (r.statut === 429) { refus.push(r.corps || ''); maj.epuises[model] = new Date(parJour(r.corps) ? minuitPacifique(maintenant) : maintenant + PAUSE_MS).toISOString(); } // quota du jour : jusqu'à minuit ; sinon 2 min
     else if (r.statut === 'délai' && o.tri && !o.sansPause) lents++;
@@ -210,7 +215,7 @@ export async function appelerGemini(texte, o = {}) {
   } else if (lents && !autres) maj.pauseTri = new Date(maintenant + PAUSE_TRI_MS).toISOString(); // tri trop lent : le tri seul
   const fin = maj.pauseJusqua || maj.pauseTri;
   if (fin) raison = `Gemini saturé, en pause jusqu'à ${heureParis(fin, maintenant)}`;
-  if (fin || Object.keys(maj.morts).length || Object.keys(maj.epuises).length) await ecrire(maj).catch((e) => console.warn(CLE_ETAT, e.message));
+  if (fin || Object.keys(maj.muets).length || Object.keys(maj.morts).length || Object.keys(maj.epuises).length) await ecrire(maj).catch((e) => console.warn(CLE_ETAT, e.message));
   return { out: null, raison, ...(illisible ? { illisible } : {}) };
 }
 

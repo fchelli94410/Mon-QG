@@ -266,3 +266,17 @@ test('C164 : au tri, un modèle muet laisse la place au suivant en 15 s au plus 
   assert.equal(delaiModele({ reste: 35000, autres: 3 }), 30000, 'hors tri');
   assert.equal(delaiModele({ reste: 35000, max: 7000, autres: 1 }), 7000);
 });
+
+test('C168 : au tri, un modèle resté muet passe après les autres pendant 30 min, sans être écarté ; autres appels inchangés', async () => {
+  const b = base(), vus = /** @type {string[]} */ ([]); let muet = true;
+  const fe = async (u, o) => { vus.push(modele(u)); return muet && modele(u) === MODELES[0] ? new Promise(() => {}) : bonne(o); };
+  const appel = (maintenant, o = {}) => appelerGemini('essai', { base: b, cle: CLE, fe, tri: true, delaiMs: 2000, maintenant, lire: () => 'ok', ...o });
+  assert.equal((await appel(T)).out, 'ok'); await ecrituresFinies();
+  assert.deepEqual(vus.splice(0), MODELES.slice(0, 2), '1er passage : muet, puis le suivant');
+  assert.equal((await appel(T + 5 * 60e3)).out, 'ok');
+  assert.deepEqual(vus.splice(0), [MODELES[1]], '2e passage : plus d’attente');
+  muet = false;
+  await appel(T + 5 * 60e3, { tri: false }); assert.deepEqual(vus.splice(0), [MODELES[0]], 'hors tri : même ordre qu’avant');
+  await appel(T + 6 * 60e3, { modeles: [MODELES[0]] }); assert.deepEqual(vus.splice(0), [MODELES[0]], 'seul disponible : appelé quand même');
+  await appel(T + 31 * 60e3); assert.deepEqual(vus.splice(0), [MODELES[0]], 'après 30 min : de nouveau le premier');
+});
