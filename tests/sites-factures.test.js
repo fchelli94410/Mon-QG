@@ -401,3 +401,8 @@ test('D207 : RED en pause partout (robot du PC, passage en fenêtre neuve, robot
   assert.match(robot, /redsfr: \{ login: '[^']+', enPause: /);
   assert.ok(robot.indexOf('if (fiche.enPause)') > 0 && robot.indexOf('if (fiche.enPause)') < robot.indexOf('await comptesDuCoffre(site)'), 'pause lue avant les accès');
 });
+
+test('D283 : ordre des sites figé : les demandes « À toi de faire » disent « tape 27 » dans ranger-mot-de-passe ; un nouveau site se met à la fin', () => {
+  const ordre = 'redsfr orange free saur cleerz airbnb abritel booking etcgestion axa ag2r urssaf francetravail infogreffe openai microsoft ovh hostinger notion canalplus cragr cragrperso cragrchelsy lcl bred sg paypal n26 bunq traderepublic binance impotspart airbnbarles'.split(' ');
+  assert.deepEqual(CONF.sites.slice(0, ordre.length).map((s) => s.id), ordre);
+});
