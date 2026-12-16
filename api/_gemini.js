@@ -29,6 +29,10 @@ export const BUDGET_GEMINI_MS = 35000; // tous les modèles ensemble (le tri a 6
 export const LECTURE_MS = 800; // lecture de l'état : au-delà, état vide et rien d'écrit
 export const CACHE_MS = 45e3; // état gardé en mémoire de l'instance
 
+/** C164 (16/12) : temps laissé à un modèle. Au tri des mails, tant qu'un autre modèle peut répondre, 15 s au plus (jamais moins de 8 s) :
+ *  un modèle muet prenait 30 s sur les 60 s du tri. Dernier modèle et autres appels : comme avant. @param {{ reste: number, max?: number, tri?: boolean, autres: number }} x */
+export const delaiModele = ({ reste, max = 30000, tri = false, autres }) => Math.min(max, reste, tri && autres > 0 ? Math.max(8000, Math.min(15000, reste / 2)) : Infinity);
+
 /** Heure de Paris courte (« 14 h 05 », ou « le 08/12 à 23 h 00 » un autre jour). */
 export const heureParis = (t, maintenant) => {
   const f = (o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(t));
@@ -173,8 +177,8 @@ export async function appelerGemini(texte, o = {}) {
   const ecrire = (/** @type {any} */ m) => (ia.sur ? ecrireEtat(base, m, maintenant, { implicite }) : Promise.resolve());
   const refus = []; let lents = 0, autres = 0, illisible = false;
   const debut = Date.now(), finBudget = debut + (o.budgetMs ?? BUDGET_GEMINI_MS);
-  for (const model of liste) {
-    const delai = Math.min(o.delaiMs ?? 30000, finBudget - Date.now());
+  for (const [i, model] of liste.entries()) {
+    const delai = delaiModele({ reste: finBudget - Date.now(), max: o.delaiMs, tri: o.tri, autres: liste.length - 1 - i });
     if (delai < 2000) { if (o.tri && !o.sansPause) lents++; else autres++; break; } // temps épuisé : jamais une pause commune
     const r = await appelModele(model, texte, cle, o.fe || fetch, delai, o);
     if (r.ok) {

@@ -255,3 +255,14 @@ test('MAI4 / C117 : écriture fusionnée, deux appels en même temps n’effacen
   assert.equal(b2.kv.get(CLE_ETAT).pauseJusqua, new Date(T + 1000).toISOString(), 'une pause plus courte n’écrase pas une plus longue');
   assert.equal(b2.kv.get(CLE_ETAT).morts.vieux, undefined, 'écarté depuis plus de 7 jours : oublié');
 });
+
+test('C164 : au tri, un modèle muet laisse la place au suivant en 15 s au plus ; le dernier garde le reste ; autres appels inchangés', async () => {
+  const { delaiModele } = await import('../api/_gemini.js');
+  assert.equal(delaiModele({ reste: 35000, tri: true, autres: 3 }), 15000);
+  assert.equal(delaiModele({ reste: 20000, tri: true, autres: 2 }), 10000);
+  assert.equal(delaiModele({ reste: 10000, tri: true, autres: 1 }), 8000);
+  assert.equal(delaiModele({ reste: 3000, tri: true, autres: 1 }), 3000, 'jamais plus que le temps restant');
+  assert.equal(delaiModele({ reste: 31000, tri: true, autres: 0 }), 30000, 'dernier modèle');
+  assert.equal(delaiModele({ reste: 35000, autres: 3 }), 30000, 'hors tri');
+  assert.equal(delaiModele({ reste: 35000, max: 7000, autres: 1 }), 7000);
+});
