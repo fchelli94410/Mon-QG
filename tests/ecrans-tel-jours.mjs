@@ -601,6 +601,61 @@ for (const taille of process.env.SANS_PARCOURS ? [] : [100, 200]) {
   verifier(!await pg.locator('.ficheTel').count(), `C145 ${taille} % : sans réseau, « ‹ » marche aussi`); await cx.setOffline(false);
   await cx.close();
 }
+// C171 (ECR15) : contraste de chaque texte, page par page, iPhone en clair puis en sombre
+const MESURE = () => {
+  const rgba = (s) => { const k = s.match(/color\(srgb ([^)]+)\)/); if (k) { const p = k[1].split(/[ /]+/).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1]; } const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+  const sur = (h, f) => [0, 1, 2].map((i) => h[i] * h[3] + f[i] * (1 - h[3])).concat(1);
+  const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const ratio = (a, z) => { const [x, y] = [lum(a), lum(z)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  // les fonds possibles sous un texte (chaque couleur d'un dégradé compte)
+  const fonds = (e) => {
+    const pile = [];
+    for (let x = e; x; x = x.parentElement) {
+      const c = getComputedStyle(x), col = rgba(c.backgroundColor);
+      if (c.backgroundImage.includes('gradient')) { const st = [...c.backgroundImage.matchAll(/rgba?\([^)]+\)/g)].map((m) => rgba(m[0])); if (st.length) { pile.push(st); if (st.every((q) => q[3] === 1)) break; } }
+      if (col && col[3] > 0) { pile.push([col]); if (col[3] === 1) break; }
+    }
+    let r = [[255, 255, 255, 1]]; for (const cs of pile.reverse()) r = cs.flatMap((c) => r.map((f) => sur(c, f))).slice(0, 12); return r;
+  };
+  const out = [];
+  for (const e of (document.querySelector('.ficheTel') || document.body).querySelectorAll('*')) {
+    if (!e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || e.closest('[aria-hidden="true"],[disabled]')) continue;
+    const champ = e.matches('input,textarea'), t = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(' ').trim() || (champ && e.placeholder) || ''; if (!t) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right < 0 || r.left > innerWidth) continue;
+    const c = getComputedStyle(e), px = parseFloat(c.fontSize); let o = 1; for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+    const col = rgba(champ && !e.value ? getComputedStyle(e, '::placeholder').color : c.color); if (!col) continue;
+    const k = Math.min(...fonds(e).map((f) => ratio(sur([col[0], col[1], col[2], col[3] * o], f), f)));
+    if (k < (px >= 24 || (Number(c.fontWeight) >= 700 && px >= 18.66) ? 3 : 4.5)) out.push(`${k.toFixed(1)}:1 « ${t.slice(0, 30)} »`);
+  }
+  return [...new Set(out)];
+};
+for (const [nom, regl, scheme] of [['clair', {}, 'light'], ['sombre', {}, 'dark']]) {
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: /** @type {any} */ (scheme) });
+  await cx.addInitScript((r) => { localStorage.setItem('qg_reglages', JSON.stringify(r)); localStorage.setItem('qg_idees', JSON.stringify({ fait: new Date().toISOString().slice(0, 10) })); }, regl);
+  const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  const onglet = async (v, sel) => { await pg.click(`#onglets [data-vue="${v}"]`); await pg.waitForSelector(sel); };
+  const pas = async (p, fn) => {
+    try { await fn(); } catch (e) { return verifier(false, `C171 ${nom}, ${p} : page pas ouverte (${e.message.split('\n')[0]})`); }
+    await pg.waitForTimeout(700); await pg.screenshot({ path: path.join(DOSSIER, `contraste-${nom}-${p}.png`) });
+    const l = await pg.evaluate(MESURE); verifier(!l.length, `C171 (ECR15) ${nom}, ${p} : tout texte se lit (4,5:1, ou 3:1 en grand) ${l.slice(0, 4).join(' | ')}`);
+  };
+  await pas('aujourd’hui', async () => { await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour'); });
+  await pas('fiche', async () => { await pg.click('.jt-jour:first-child .jt-carte[data-id="t3"] .corps'); await pg.waitForSelector('.ficheTel [data-principal]'); });
+  await pg.click('.ficheTel [data-fermer]'); await pg.waitForTimeout(500);
+  await pas('compteur', async () => { await pg.click('#bandeau-tel [data-compteur="taches"]'); await pg.waitForSelector('.compteur-page .cp-carte'); });
+  await pg.evaluate(() => history.back()); await pg.waitForTimeout(500);
+  await pas('saisie', () => pg.locator('.jt-jour.auj .jt-ajout').click());
+  await pg.locator('.jt-jour.auj .jt-saisie-x').click();
+  await pas('ajouter', async () => { await pg.click('#parler-tel'); await pg.waitForSelector('#feuille .ajout-tel'); });
+  await pg.click('#feuille .f-fermer'); await pg.waitForTimeout(400);
+  await pas('attends', () => onglet('attends', '.attends4:not(.charge)'));
+  await pas('dossiers', () => onglet('projets', '.dos4-page:not(.charge)'));
+  await pas('dossier', async () => { await pg.click(`.dos4-page [data-dossier="${DA}"]`); await pg.waitForSelector('.dos4.page #dossier-titre:not([aria-busy])'); });
+  await pas('plus', () => onglet('plus', '.plus-tel:not(.charge)'));
+  for (const [v, sel] of [['idees', '.idees7'], ['faire', '.tout4:not(.charge)'], ['unjour', '.unjour-tel:not(.charge)'], ['reglages', '#contenu'], ['rdv', '#contenu']]) await pas(v, async () => { await onglet('plus', '.plus-tel:not(.charge)'); await pg.click(`.plus-tel [data-vue="${v}"]`); await pg.waitForSelector(sel); });
+  await cx.close();
+}
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
 console.log(`\nCaptures : ${DOSSIER}`);
 if (echecs.length) { console.log(`${echecs.length} échec(s)`); process.exit(1); } else { console.log('Tout est bon.'); process.exit(0); }

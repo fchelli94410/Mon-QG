@@ -26,7 +26,7 @@ body.tel .a4 > .nav:has(.ft-retour) { position: sticky; top: var(--bandeau, 0px)
 body.tel .a4.fiche4 > .nav { position: sticky; top: 0; z-index: 7; background: var(--fond); box-shadow: 0 -60px 0 var(--fond); }
 body.tel .p7 .id7-zone > .ft-retour { position: sticky; top: calc(var(--bandeau, 0px) + 4px); z-index: 6; background: var(--fond); border-radius: 10px; }
 /* C145 (utilisateur : « où est-ce que je fais pour ajouter quelque chose ? ») : le micro au milieu de la barre, sur toutes les pages ; plus de « + » rond à part */
-body.tel #parler-tel svg { width: 34px; height: 34px; padding: 7px; border-radius: 17px; background: var(--accent, #2463CF); color: #FFFFFF; box-sizing: border-box; }
+body.tel #parler-tel svg { width: 34px; height: 34px; padding: 7px; border-radius: 17px; background: var(--accent-fond, #2463CF); color: #FFFFFF; box-sizing: border-box; }
 body.tel #parler-tel { color: var(--accent, #2463CF); font-weight: 500; gap: 0; }
 :root.grand body.tel #parler-tel svg { width: 44px; height: 44px; border-radius: 22px; padding: 9px; }
 body.tel .a4 .plus { display: none; }
@@ -63,7 +63,7 @@ body.tel .attends4 .h8-att .s { display: block; white-space: normal; overflow: v
 body.tel .attends4 .h8-att .h8-etat { color: var(--texte); }
 body.tel .attends4 .h8-att.due .h8-etat { color: var(--corail-texte, #B3442B); }
 body.tel .attends4 .h8-etiq { font-weight: 600; }
-body.tel .a4 .h8-recu { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 22px; background: #FFFFFF; color: var(--texte); font-size: 1rem; font-weight: 500; white-space: nowrap; }
+body.tel .a4 .h8-recu { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 22px; background: var(--surface); color: var(--texte); font-size: 1rem; font-weight: 500; white-space: nowrap; }
 body.tel .a4 .h8-recu svg.i { width: 18px; height: 18px; color: var(--vert, #2E9E62); }
 :root.grand body.tel .attends4 .h8-att .tache-in { grid-template-columns: 24px 1fr; }
 :root.grand body.tel .attends4 .h8-att .h8-recu { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 8px; }
@@ -141,7 +141,7 @@ body.tel .a4.jt.bord-g .jt-jours { box-shadow: inset 10px 0 0 rgba(var(--calque)
 body.tel .a4.jt.bord-d .jt-jours { box-shadow: inset -10px 0 0 rgba(var(--calque), .25); }
 body.tel .jt-vide { margin: 4px 16px 2px; font-size: 1.118rem; color: var(--gris); }
 body.tel .jt-infos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 12px 0; } /* C128 : question et À savoir en petits boutons, sous les cartes */
-body.tel .jt-info { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: #FFFFFF; color: var(--accent); font-size: 1rem; font-weight: 500; box-shadow: 0 0 0 1px rgba(26, 79, 176, .25); }
+body.tel .jt-info { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); color: var(--accent); font-size: 1rem; font-weight: 500; box-shadow: 0 0 0 1px rgba(26, 79, 176, .25); }
 body.tel .jt-info svg.i { width: 20px; height: 20px; flex: none; }
 body.tel .jt-ajout { display: flex; align-items: center; min-height: 52px; margin: 8px 10px 0; padding: 0 14px; border-radius: 12px; background: rgba(0, 0, 0, .06); color: var(--gris); font-size: 1.118rem; font-weight: 500; text-align: left; }
 /* relecture C124 : M1 fondu et « ↓ N autres » quand la colonne continue ; M2 le coach (aujourd'hui) et le badge de J'attends */
@@ -177,7 +177,7 @@ body.tel .ficheTel .ft-su { margin-top: 10px; } body.tel .ficheTel .ft-su p { ma
 body.tel .ficheTel .ft-corps { max-width: 640px; margin: 0 auto; padding: 4px 20px 0; }
 body.tel .ficheTel .ft-charge { padding: 20px; font-size: 1.118rem; color: var(--gris); }
 body.tel .ficheTel .ft-puce { display: inline-block; margin: 6px 0 10px; padding: 6px 14px; border-radius: 18px; background: var(--bleu-pale); color: var(--accent); font-size: 1rem; font-weight: 500; }
-body.tel .ficheTel .ft-puce.retard { background: #FBEDE8; color: var(--corail-texte); }
+body.tel .ficheTel .ft-puce.retard { background: #FBEDE8; color: #B3442B; }
 body.tel .ficheTel .ft-titre { display: block; width: 100%; margin: 0 0 16px; padding: 4px 0; border: 0; background: none; resize: none; overflow: hidden; font: 600 clamp(22px, 1.529rem, 34px)/1.25 var(--police-titre); color: var(--texte); overflow-wrap: break-word; } /* 200 % : le titre plafonne à 34 px pour que « Fait » reste visible sans défiler (ECR42) */
 body.tel .ficheTel textarea.ft-titre:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 body.tel .ficheTel .ft-large { width: 100%; }
@@ -238,11 +238,16 @@ body.tel .bt-av b { font-size: 18px; }
 body.tel .bt-barre { height: 8px; margin: 6px 4px 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
 body.tel .bt-barre i { display: block; height: 100%; border-radius: 4px; background: #A8E6A1; transition: width .3s; }
 body.tel .bt-cpts { display: flex; gap: 6px; }
-body.tel .bt-c { flex: 1; min-width: 0; min-height: 48px; padding: 6px 2px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .18); color: #FFFFFF; font-family: inherit; text-align: center; font-size: 12px; line-height: 1.2; }
+body.tel .bt-c { flex: 1; min-width: 0; min-height: 48px; padding: 6px 2px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .16); color: #FFFFFF; font-family: inherit; text-align: center; font-size: 13px; line-height: 1.2; }
 body.tel .bt-c:active { background: rgba(255, 255, 255, .34); }
 body.tel .bt-c b { display: block; font-size: 22px; }
 :root.grand body.tel .bt-c { font-size: 14px; }
 :root.grand body.tel .bt-c b { font-size: 26px; }
+/* C171 : les panneaux des jours et leurs cartes restent clairs quand l'iPhone est en sombre : leurs textes gardent donc les teintes claires de v4.css (avant : texte clair sur carte blanche, illisible) */
+body.tel .a4.jt :is(.jt-jour, .jt-zoom) { --fond: #F8F5EF; --surface: #FFFFFF; --texte: #1F2328; --gris: #4A4D53; --trait: #BFC2C7; --filet: #ECE7DF; --pale: #F2EEE7; --accent: #2463CF; --accent-fond: #2463CF; --accent-pale: #E8F0FD; --bleu-pale: #EEF3FC; --corail-texte: #B3442B; --corail-trait: #C8705A; --vert: #2E9E62; --vert-pale: #E2F3E9; --contour: #898D93; --zero: #64686F; --piste: #EBEFF6; --carte: #FFFFFF; --doux: #4A4D53; --doux-fond: #F2EEE7; --bleu: #2463CF; color-scheme: light; color: var(--texte); }
+:root.contraste body.tel .a4.jt :is(.jt-jour, .jt-zoom) { --texte: #121417; --gris: #3A3D42; --accent: #1A4FB0; --accent-fond: #1A4FB0; --contour: #5F636A; --filet: #CFC8BD; --trait: #6E7278; --corail-texte: #962F1A; }
+@media (prefers-contrast: more) { body.tel .a4.jt :is(.jt-jour, .jt-zoom) { --texte: #121417; --gris: #3A3D42; --accent: #1A4FB0; --accent-fond: #1A4FB0; --contour: #5F636A; --filet: #CFC8BD; --trait: #6E7278; --corail-texte: #962F1A; } }
+body.tel :is(input, textarea)::placeholder { color: var(--gris); opacity: 1; }
 body.tel .jt-jours { height: calc(100dvh - var(--barre) - 52px - var(--bandeau, 0px)); }
 :root.grand body.tel #bandeau-tel { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
 :root.grand body.tel .bt-av { font-size: 14px; }
@@ -252,7 +257,7 @@ body.tel .jt-ajout[hidden] { display: none; }
 body.tel .jt-saisie { margin: 8px 10px 0; }
 body.tel .jt-saisie textarea { display: block; width: 100%; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 10px; background: #FFFFFF; box-shadow: 0 1px 1px rgba(0, 0, 0, .15); font: inherit; font-size: 1.059rem; color: var(--texte); resize: none; }
 body.tel .jt-saisie-b { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-body.tel .jt-saisie-ok { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #FFFFFF; font-weight: 600; }
+body.tel .jt-saisie-ok { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--accent-fond); color: #FFFFFF; font-weight: 600; }
 body.tel .jt-saisie-x { min-width: 44px; min-height: 44px; font-size: 1.3rem; color: var(--gris); }
 body.tel .jt-carte.envoi { opacity: .6; }
 /* C141 : bouton de zoom ↙↗ (Trello) : vue d'ensemble à 60 %, 2 jours et le bord du 3e ; le calage colonne par colonne reste */
@@ -278,6 +283,6 @@ body.tel .cp-r { margin: 2px 0 0; font-size: 1rem; color: var(--corail-texte); }
 body.tel .cp-bs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
 :root.grand body.tel .cp-bs { grid-template-columns: 1fr; }
 body.tel .cp-b { min-height: 48px; padding: 6px 8px; border-radius: 12px; background: var(--bleu-pale); color: var(--accent); font-size: 1rem; font-weight: 500; }
-body.tel .cp-b.plein { background: var(--accent); color: #FFFFFF; }
+body.tel .cp-b.plein { background: var(--accent-fond); color: #FFFFFF; }
 body.tel .cp-b.large { width: 100%; margin-top: 8px; background: none; border: 1px solid var(--trait); }
 body.tel .cp-vide { padding: 40px 20px; text-align: center; font-size: 1.118rem; color: var(--gris); }
