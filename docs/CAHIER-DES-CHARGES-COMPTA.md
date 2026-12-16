@@ -100,6 +100,7 @@
 | 5.01 | 16/12/2026 | D346 (points 47, 50, COL12) : taxe foncière payée d'un autre compte ou au montant rond reliée ; trou entre relevés couvert par un relevé de toute la période ; doublons d'import des relevés qui se chevauchent ; entrées prouvées par les relevés de versements (Booking CSV, rapports en plusieurs fiches). | 5.00 | — |
 | 5.02 | 16/12/2026 | D347 (point 50, PRV4) : copie d'un avis rangée dans un sous-dossier « Doublons » = pas un 2e avis ; point 47 fait (0 écart de solde vu en production). |
 | 5.03 | 16/12/2026 | D348 (COL12, point 6) : export Airbnb sans référence de versement lu (Arles) ; doublon bunq FR/EN reconnu par l'identifiant de transaction ; relevé cumulé daté par son nom. |
+| 5.04 | 16/12/2026 | D349 (TRE1) : ligne à 0 € jamais « sans débit » ; facture répartie entre plusieurs biens payée par un seul débit (somme des parts au centime, fournisseur nommé). |
 | 4.87 | 15/12/2026 | D255 : bloc de commissions égal au centime aux retenues lues sur les relevés reliés de chaque mois cité = couvert (ni compté deux fois ni à découper). | Claude |
 | 4.86 | 15/12/2026 | D320 (point 45, PRV2) : bouton du registre LMNP dans l'onglet Papiers (recette oubliée, ligne corrigée), route op=registre-ligne, 2e clic de confirmation. | Claude |
 | 4.78 | 15/12/2026 | D315-D316 (points 3 et 6) : bunq principal compte mixte (pas le Crédit Agricole, compte de 3 biens) (perso par défaut sans piste LMNP) ; payeurs hors LMNP écrits avec date et source (parking de Montévrain) ; remboursement d'une commande rapproché par son n° au centime. |

@@ -66,6 +66,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
   // 1 et 4 d'abord (sans débit), puis les débits exacts des lignes datées au jour avant celles datées du mois (plus sûres)
   for (const c of lignes) {
     const k = cleLigne(c);
+    if (cts(c.montant) === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: k }); continue; } // D349 : bloc découpé à 0 €, même chez un gérant
     if (estNonPaye(k, c.bien)) { out.set(c.id, { comment: 'nonpaye', cle: k }); continue; }
     // D250 : dépense payée par l'agence sur le compte du gérant (débit lu sur son relevé, réservé à ce bien) : même montant au centime
     // dans la fenêtre de la ligne, un seul débit possible = payée ; seulement pour une charge que la règle « retenue sur versement » vise (relecture)
@@ -113,6 +114,22 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     if (!dd.length) continue;
     pris.add(dd[0].i); pp.forEach(({ j }) => persoPris.add(j)); mixtes.add(c.id);
     out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture partagée : part location + ${pp.length} ligne(s) perso = débit` });
+  }
+  // D349 : facture répartie entre plusieurs biens (même fournisseur, même date, au moins 2 biens) = UN débit au centime qui nomme
+  // le fournisseur, dans la fenêtre de la date ; chaque part est payée par ce débit (il ne sert qu'une fois)
+  const groupes = new Map();
+  for (const c of sansDebit) {
+    const v = cts(c.montant), mot = motFournisseur(c.fournisseur), ds = String(c.date || '');
+    if (mixtes.has(c.id) || !mot || !v || v <= 0 || !/^\d{4}-\d\d(-\d\d)?$/.test(ds)) continue;
+    const g = `${sansAccent(c.fournisseur)}|${ds}`; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(c);
+  }
+  for (const g of [...groupes.values()].sort((x, y) => String(x[0].date).localeCompare(String(y[0].date)))) {
+    if (g.length < 2 || new Set(g.map((c) => c.bien)).size < 2) continue;
+    const tot = g.reduce((s, c) => s + (cts(c.montant) || 0), 0), mot = motFournisseur(g[0].fournisseur), [d0, d1] = fenetre(g[0].date, an);
+    const dd = D.filter((x) => !pris.has(x.i) && !x.bien && !x.credit && x.c === tot && x.lib.includes(mot) && jour(x.date) >= d0 && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
+    if (!dd.length) continue;
+    pris.add(dd[0].i);
+    for (const c of g) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture répartie entre ${g.length} biens : somme des parts = un débit` }); }
   }
   for (const c of sansDebit) {
     if (mixtes.has(c.id)) continue;
