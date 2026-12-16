@@ -42,6 +42,15 @@ const memeChemin = (/** @type {string} */ a, /** @type {string} */ b) => { if (!
 // D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; D354 : appel de fonds, avis d'échéance ; jamais un relevé, « manquant » ni « ? »)
 export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
 
+// D359 (Franck 16/12/2026 : Monoprix, cordonnerie « payé en liquide ») : remarque « payé en espèces / en liquide » sans doute
+// (jamais « probable », « ? », « à vérifier », « pas payé ») + Justificatif qui nomme un ticket ou une facture = payée sans débit.
+export const payeEnEspeces = (/** @type {any} */ c) => { const r = String((c && c.remarque) || ''); return /\b(pay|r[ée]gl)[ée]e?s? en (esp[eè]ces?|liquide)(?![a-z])/i.test(r) && !/probable|peut[- ][êe]tre|\?|[àa] v[ée]rifier|\b(non|pas|jamais|sera|seront|doit|devra|reste|encore)\b/i.test(r) && pieceAchatNommee(c); };
+
+// D359 (Franck 16/12/2026 : conciergerie Arles « je les dois bien, je les payerai le 31/12 ») : compta d'engagement, la facture
+// 2026 reste une charge 2026 ; remarque « impayée » ou « charge à payer » + n° de facture (FAC…) ou Justificatif nommé = charge à
+// payer, hors trésorerie, jamais « à prouver ». Un débit lu passe avant (la ligne n'arrive ici que sans débit).
+export const chargeAPayer = (/** @type {any} */ c) => { const r = String((c && c.remarque) || ''); return /(\bimpay[ée]e?s?|\bcharges? [àa] payer)(?![a-z])/i.test(r) && !/probable|peut[- ][êe]tre|\?|[àa] v[ée]rifier|r[ée]gl[ée]e?|sold[ée]e?|plus impay|pay[ée]e? le|locataire/i.test(r) && (pieceAchatNommee(c) || /\bFAC[-\w]*\d{4,}/.test(r)); };
+
 /** Mot du fournisseur cherché dans les libellés de banque (le plus long, 4 lettres au moins), null si aucun. @param {any} f */
 function motFournisseur(f) {
   const mots = sansAccent(f).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m));
@@ -203,6 +212,8 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
       for (const x of cand) { s += x.c || 0; n++; if (s >= Math.abs(v)) break; }
       if (n > 1 && s === Math.abs(v)) { cand.slice(0, n).forEach((x) => pris.add(x.i)); out.set(c.id, { comment: 'somme', debits: cand.slice(0, n), cle: k }); continue; }
     }
+    if (!estPaye(k, c.bien) && chargeAPayer(c)) { out.set(c.id, { comment: 'nonpaye', cle: k, detail: 'facture due, impayée : charge à payer (hors trésorerie)' }); continue; } // D359
+    if (!estPaye(k, c.bien) && payeEnEspeces(c)) { out.set(c.id, { comment: 'bouton', cle: k, detail: 'payé en espèces (dit au registre), pièce nommée' }); continue; } // D359
     out.set(c.id, { comment: estPaye(k, c.bien) ? 'bouton' : lu(c) ? 'aucun' : 'a_lire', cle: k });
   }
   return out;
