@@ -84,7 +84,7 @@ body.pc8 #h8-nav, body.pc8 .h8-fiche { max-width: none; } /* jour.css limite bod
 .h8-tete { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 0.5rem; /* C122 : « 1 fait sur 6 » passe dessous plutôt que couper le jour */ padding: 12px 12px 8px 16px; flex: none; }
 .h8-tete h2 { white-space: nowrap; font-size: 0.9412rem; line-height: 1.4rem; font-weight: 600; color: var(--h8-texte); }
 .h8-tete h2 span { font-weight: 400; color: var(--h8-gris); margin-left: 0.25rem; }
-.h8-tete p { color: var(--h8-gris); font-variant-numeric: tabular-nums; font-size: 0.824rem; line-height: 1.25rem; white-space: nowrap; }
+.h8-tete p { color: var(--h8-gris); font-variant-numeric: tabular-nums; font-size: .9412rem; line-height: 1.25rem; white-space: nowrap; }
 .h8-cartes { list-style: none; margin: 0; padding: 2px 8px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; flex: 0 1 auto; scrollbar-width: thin; scrollbar-color: rgba(9,30,66,.3) transparent; }
 .h8-carte { position: relative; display: flex; gap: 0; align-items: flex-start; padding: 8px 12px; background: var(--h8-carte); border-radius: var(--h8-r); box-shadow: var(--h8-ombre); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; transition: box-shadow var(--h8-d); flex: none; }
 /* C102, C103 : au passage du curseur, contour bleu, rond à gauche du titre, crayon à droite (pas sur la ligne « + » d'entre deux) */
@@ -94,17 +94,17 @@ body.pc8 #h8-nav, body.pc8 .h8-fiche { max-width: none; } /* jour.css limite bod
 .h8-carte.h8-vol { visibility: hidden; } /* C165 : sa place l'attend pendant qu'elle y vole */
 .h8-texte { flex: 1; min-width: 0; }
 .h8-t { font-size: 0.9412rem; line-height: 1.4rem; /* C122 (H1, accord de Franck du 14/12 : 16 px) */ font-weight: 400; color: var(--h8-texte); overflow-wrap: anywhere; }
-.h8-d { font-size: 0.824rem; line-height: 1.2rem; color: var(--h8-gris); margin-top: 4px; }
-.h8-r { display: inline-block; margin-top: 4px; font-size: 0.824rem; line-height: 1.2rem; font-weight: 500; color: var(--h8-rouge); background: var(--h8-rouge-pale); border-radius: 3px; padding: 2px 4px; } /* C102 : retard = petite étiquette rouge */
-.h8-prep, .h8-mail { display: inline-block; margin: 4px 6px 0 0; padding: 2px 6px; border: 0; border-radius: 3px; background: var(--h8-bleu-pale); color: var(--h8-bleu); font: inherit; font-size: 0.824rem; line-height: 1.2rem; font-weight: 500; cursor: pointer; min-height: 28px; } /* AGE14, C101 */
+.h8-d { font-size: .9412rem; line-height: 1.2rem; color: var(--h8-gris); margin-top: 4px; }
+.h8-r { display: inline-block; margin-top: 4px; font-size: .9412rem; line-height: 1.2rem; font-weight: 500; color: var(--h8-rouge); background: var(--h8-rouge-pale); border-radius: 3px; padding: 2px 4px; } /* C102 : retard = petite étiquette rouge */
+.h8-prep, .h8-mail { display: inline-block; margin: 4px 6px 0 0; padding: 2px 6px; border: 0; border-radius: 3px; background: var(--h8-bleu-pale); color: var(--h8-bleu); font: inherit; font-size: .9412rem; line-height: 1.2rem; font-weight: 500; cursor: pointer; min-height: 28px; } /* AGE14, C101 */
 .h8-prep:hover, .h8-mail:hover { background: #CCE0FF; }
 .h8-carte.faite .h8-t { color: var(--h8-gris); }
-.h8-genre { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 0.824rem; line-height: 1rem; font-weight: 600; color: var(--h8-gris); font-variant: small-caps; letter-spacing: .02em; } /* C122 (H4) : la couleur et son mot */
+.h8-genre { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: .9412rem; line-height: 1rem; font-weight: 600; color: var(--h8-gris); font-variant: small-caps; letter-spacing: .02em; } /* C122 (H4) : la couleur et son mot */
 .h8-sorte { display: block; flex: none; width: 32px; height: 8px; border-radius: 4px; background: #579DFF; } /* C102 : relance = barre de couleur en haut */
 .h8-sorte.h8-echeance { background: #F5CD47; }
 .h8-sorte.h8-rdv { background: #9F8FEF; }
 .h8-sorte.h8-mail { background: #4BCE97; }
-.h8-prio { color: #C9372C; font-size: 0.824rem; vertical-align: 0.1em; margin-right: 0.3rem; }
+.h8-prio { color: #C9372C; font-size: .9412rem; vertical-align: 0.1em; margin-right: 0.3rem; }
 /* C122 (H2) : zone de clic de 24 × 24 px (WCAG 2.5.8), le rond dessiné garde 16 px ; (H3, accord de Franck du 14/12, remplace C102
    sur ce point) : dans la colonne Aujourd'hui le rond est toujours là, en gris pâle, plein au survol ; ailleurs, au survol comme Trello */
 .h8-rond { display: none; position: relative; flex: none; width: 24px; height: 24px; margin: 0 4px 0 -4px; padding: 0; border: 0; border-radius: 50%; background: transparent; place-items: center; cursor: pointer; box-sizing: border-box; }
@@ -176,7 +176,7 @@ textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var
 .h8-desc.fixe { cursor: default; min-height: 0; }
 .h8-desc:not(.fixe):hover { background: #F7F8F9; }
 .h8-desc p { margin: 0 0 8px; }
-.h8-desc .qui { color: var(--h8-gris); font-size: 0.824rem; line-height: 1.2rem; } /* C122 (H8) : « Écrit par Claude » à 14 px */
+.h8-desc .qui { color: var(--h8-gris); font-size: .9412rem; line-height: 1.2rem; } /* C122 (H8) : « Écrit par Claude » à 14 px */
 .h8-desc-liens { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
 .h8-perdu { color: var(--h8-gris2); }
 .h8-desc-ecrire { display: block; width: calc(100% - 30px); margin-left: 30px; box-sizing: border-box; min-height: 5.5rem; border: 0; border-radius: 4px; padding: 10px 12px; box-shadow: inset 0 0 0 2px var(--h8-contour); font: inherit; color: var(--h8-texte); resize: vertical; }
@@ -189,9 +189,9 @@ textarea.h8-f-titre:focus { background: #FFFFFF; box-shadow: inset 0 0 0 2px var
 .h8-mot { display: block; width: 100%; box-sizing: border-box; margin: 10px 0 14px; border: 0; border-radius: 8px; padding: 9px 12px; background: #FFFFFF; box-shadow: var(--h8-ombre); font: inherit; color: var(--h8-texte); resize: vertical; }
 .h8-mot:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--h8-contour); }
 .h8-act { display: flex; gap: 10px; margin: 0 0 12px; }
-.h8-av { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1D7AFC; color: #FFFFFF; font-weight: 600; display: grid; place-items: center; font-size: 0.824rem; }
-.h8-act small { color: var(--h8-bleu); font-size: 0.824rem; }
-.h8-sources { margin: 1.2rem 0 0 30px; font-size: 0.824rem; color: var(--h8-gris); }
+.h8-av { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1D7AFC; color: #FFFFFF; font-weight: 600; display: grid; place-items: center; font-size: .9412rem; }
+.h8-act small { color: var(--h8-bleu); font-size: .9412rem; }
+.h8-sources { margin: 1.2rem 0 0 30px; font-size: .9412rem; color: var(--h8-gris); }
 .h8-sources summary { cursor: pointer; color: var(--h8-bleu); display: inline-flex; align-items: center; min-height: 32px; } /* C122 (H8) */
 .h8-sources ul { margin: 0.5rem 0 0; padding-left: 1.1rem; }
 .h8-deplacer { margin: -10px 0 18px 30px; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
@@ -268,7 +268,7 @@ body.pc8 .id7-choix [data-choix="dossier"] { background: #FFFFFF; color: var(--h
 body.pc8 .a4 .attente4.choisie .tache-in { background-color: var(--h8-bleu-pale); } /* la ligne dont le détail est à droite */
 
 /* Relecture C122 */
-.h8-col .h8-encore { margin: 4px 0 0; padding: 0 16px; font-size: 0.8236rem; color: var(--h8-gris); }
+.h8-col .h8-encore { margin: 4px 0 0; padding: 0 16px; font-size: .9412rem; color: var(--h8-gris); }
 body.pc8:not(.h8-plein) .h8-cote { bottom: auto; max-height: calc(100vh - 4.25rem - var(--h8-bas) - 0.25rem); } /* le volet suit son contenu (plus de 2/3 vides) */
 body.pc8:not(.h8-plein).dossier-cote:has(.dos4-page) .a4.fiche4.cote > .nav { display: none; } /* T1 : pas de ‹ ni ··· dans le volet ; « Actualiser » de la page suffit, la liste reste à gauche */
 body.pc8 .a4.fiche4.cote.dos4 :is(.d-objectif, .d-objectif-f, .note) { margin-left: 20px; }
@@ -287,7 +287,7 @@ body.pc8 .h8-bandeau .bt-cpts { display: grid; grid-template-columns: repeat(4, 
 body.pc8 .h8-bandeau .bt-c { padding: 6px; border: 0; border-radius: 10px; background: rgba(0, 0, 0, .16); color: #FFFFFF; font: inherit; text-align: center; cursor: pointer; }
 body.pc8 .h8-bandeau .bt-c:hover { background: rgba(0, 0, 0, .3); }
 body.pc8 .h8-bandeau .bt-c b { display: block; font-size: 1.375rem; }
-body.pc8 .h8-bandeau .bt-c span { font-size: .8125rem; }
+body.pc8 .h8-bandeau .bt-c span { font-size: .9412rem; }
 body.pc8 .h8-carte.faite .h8-t { color: #8A8F98; text-decoration: line-through; }
 body.pc8 .h8-carte.faite .h8-genre { opacity: .55; }
 /* C144 : la liste ouverte par un compteur du bandeau, en fenêtre ; une fiche ouverte depuis la liste passe par-dessus */
@@ -305,10 +305,10 @@ body.pc8 .cp-carte[hidden], body.pc8 .cp-carte.partie { display: none; }
 body.pc8 .cp-titre { grid-column: 1; min-height: 2rem; text-align: left; color: inherit; cursor: pointer; }
 body.pc8 .cp-titre:hover .cp-t { text-decoration: underline; }
 body.pc8 .cp-t { display: block; font-size: .9412rem; line-height: 1.35; overflow-wrap: anywhere; }
-body.pc8 .cp-d { display: block; font-size: .8236rem; color: var(--h8-gris); }
-body.pc8 .cp-r { grid-column: 1; margin: 0; font-size: .8236rem; color: #AE2E24; }
+body.pc8 .cp-d { display: block; font-size: .9412rem; color: var(--h8-gris); }
+body.pc8 .cp-r { grid-column: 1; margin: 0; font-size: .9412rem; color: #AE2E24; }
 body.pc8 .cp-bs { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: .375rem; }
-body.pc8 .cp-b { min-height: 2.25rem; padding: 0 .75rem; border-radius: .375rem; background: rgba(9, 30, 66, .07); color: var(--h8-texte); font-size: .875rem; cursor: pointer; }
+body.pc8 .cp-b { min-height: 2.25rem; padding: 0 .75rem; border-radius: .375rem; background: rgba(9, 30, 66, .07); color: var(--h8-texte); font-size: .9412rem; cursor: pointer; }
 body.pc8 .cp-b:hover { background: rgba(9, 30, 66, .14); }
 body.pc8 .cp-b.plein { background: #0C66E4; color: #FFFFFF; }
 body.pc8 .cp-b.plein:hover { background: #0055CC; }
