@@ -115,6 +115,7 @@
 | 5.15 | 16/12/2026 | D361 (TRE1) : lignes identiques d'un même relevé = opérations distinctes ; doublon seulement entre deux relevés. |
 | 5.16 | 16/12/2026 | D362 (TRE1) : débit cité au registre (banque, JJ/MM, montant) = paiement lu ; lignes citant un même débit = un groupe (part d'un débit). |
 | 5.20 | 16/12/2026 | D367 (TRE1, PRV4) : retenue de plateforme, « Rangé » + objet qui nomme la pièce (numéro ou date) = pièce nommée. |
+| 5.21 | 16/12/2026 | D368 (TRE1) : registre seul, réservation annulée et remboursée = revenu 0, dépense sans pièce = non déduite (prudence) ; Booking nov. en attente du relevé BRED. |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |
