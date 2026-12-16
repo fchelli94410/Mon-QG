@@ -191,12 +191,14 @@ test('07/12 papiers : 2 sociétés à la fois, limite de temps (ok: false), suit
   }), ['boite : FCI : base 503', 'rien_en_trop : PayPal : relevé illisible', 'rien_en_trop › questions : question refusée', 'versions › lmnp:2026 : décisions illisibles', 'versions › alertes : base 500']);
   // réponse de papiers() avec { erreurs: ['connexion Outlook indisponible'] } dans les demandes : ok: false
   const pi = garde.indexOf('const erreurs = erreursSuites(');
-  const fin = new Function('erreursSuites', 'taches', 'seules', 'boite', 'rien', 'versions', 'liste', 'trancher', garde.slice(pi, garde.indexOf('\n}', pi)).replace(/^\s*\/\/.*$/gm, ''));
-  const rep = fin(erreursSuites, { erreurs: [] }, { erreurs: ['connexion Outlook indisponible'] }, {}, null, null, [], []);
+  const fin = new Function('erreursSuites', 'taches', 'seules', 'boite', 'rien', 'versions', 'liste', 'trancher', 'aToi', garde.slice(pi, garde.indexOf('\n}', pi)).replace(/^\s*\/\/.*$/gm, ''));
+  const rep = fin(erreursSuites, { erreurs: [] }, { erreurs: ['connexion Outlook indisponible'] }, {}, null, null, [], [], null);
+  // D321 : panne de la demande des sociétés = ok: false
+  assert.equal(fin(erreursSuites, { erreurs: [] }, { erreurs: [] }, {}, null, null, [], [], { erreur: 'À toi (papiers, sociétés) : base 503' }).ok, false);
   assert.equal(rep.ok, false); assert.deepEqual(rep.erreurs, ['demandes : connexion Outlook indisponible']);
   assert.equal(fin(erreursSuites, { erreurs: [] }, { erreurs: [] }, {}, null, null, [], []).ok, true);
   assert.equal(fin(erreursSuites, { erreurs: ['cœur de Mon QG éteint : tâche « x » non créée'] }, { erreurs: [] }, {}, null, null, [], []).ok, false, 'tâche non créée : ok: false');
-  assert.match(garde, /const erreurs = erreursSuites\(\{ taches, demandes: seules, boite, rien_en_trop: rien, versions \}\);\n\s+return \{ ok: !erreurs\.length,/);
+  assert.match(garde, /const erreurs = erreursSuites\(\{ taches, demandes: seules, boite, rien_en_trop: rien, versions, a_toi: aToi \}\);\n\s+return \{ ok: !erreurs\.length,/);
   const y = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
   assert.match(y, /\.erreurs\[\]\? \| "  en échec : \\\(\.\)"/, 'erreurs des suites affichées par le robot');
   // OneDrive qui demande d'attendre : délai suivi (5 s au plus), aucune attente après le dernier essai
