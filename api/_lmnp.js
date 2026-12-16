@@ -53,7 +53,7 @@ const MOIS_NOMS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', '
 export const aujourdhuiParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const ajoute = (iso, jours) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + jours); return d.toISOString().slice(0, 10); };
 const p2 = (n) => String(n).padStart(2, '0');
-const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).getUTCDate())}`;
+const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).getUTCDate())}`; const emissionSeule = (f, doc) => { const n = doc.couvrePrecedent && dateDuNom(f.nom), d = f.pFiche && f.pFiche.d; return !!(n && n.jour && n.jour <= 12 && d && d.an === n.an && d.mois === n.mois); }; // D381 : fiche = mois d'émission seul (avis du 02/11 = octobre)
 
 // ---------- OneDrive (lecture seule) ----------
 // 20/11 (contre-audit) : g, cheminApi et lireJsonStrict vivent dans _jsonsur.js (sans dépendance), partagés avec _commun.js
@@ -116,7 +116,7 @@ export function cases(doc, fichiers, an, auj) {
   // 05/12 (plan collecte sans trou, étape 2) : fiche sûre (_pieces.js) = pour + parFiche (le nom ne le rattache plus ailleurs) + pFiche (période lue)
   const bons = fichiers.filter((f) => f.pour === doc.id || (!f.parFiche && doc.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom))))
     .map((f) => {
-      if (f.pFiche && f.pour === doc.id && !(doc.freq === 'cumul' && (dateDuNom(f.nom) || {}).jour)) return { ...f, d: f.pFiche.d, source: 'fiche', p: f.pFiche.p }; // D348 : export cumulé daté par son nom (la fiche dit « 2026 » = 01/01)
+      if (f.pFiche && f.pour === doc.id && !(doc.freq === 'cumul' && (dateDuNom(f.nom) || {}).jour) && !emissionSeule(f, doc)) return { ...f, d: f.pFiche.d, source: 'fiche', p: f.pFiche.p }; // D348 : export cumulé daté par son nom (la fiche dit « 2026 » = 01/01) ; D381 : emissionSeule
       const n = dateDuNom(f.nom), m = !n && f.pour === doc.id ? dateModif(f.modifie) : null, c = !n && !m ? anneeDuNom(f.nom) : null;
       return { ...f, d: n || m || c, source: n ? 'nom' : m ? 'modif' : 'cite', p: periodeDuDocument(f.nom, n || m || c, doc, n ? 'nom' : m ? 'modif' : 'cite') };
     }).filter((f) => f.d || anneesDuNom(f.nom).annee !== null);

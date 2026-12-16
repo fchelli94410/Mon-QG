@@ -30,3 +30,23 @@ test('BLOQUANT D381 : avis de couponnement daté du 02/11 = coupons d’octobre 
   assert.equal(r.find((c) => c.periode === '2026-07').etat, 'ok');
   assert.notEqual(r.find((c) => c.periode === '2026-11').etat, 'ok');
 });
+
+test('BLOQUANT D381 : la fiche lue qui dit « 2026-11 » (mois d’émission) ne remplace pas la date complète du nom pour un document couvrePrecedent', () => {
+  const coupons = { id: 'coupons', freq: 'mois', mois: [10, 11], jour: 28, marge: 11, activite: true, mots: /couponnement/i, couvrePrecedent: true };
+  const f = { id: 'a1', nom: '2026-11-02 - Avis couponnement CA titres - FCI.pdf', lien: null, pour: 'coupons', parFiche: true, pFiche: { d: { an: 2026, mois: 11 }, p: { annee: 2026, mois: 11, trimestre: 4 } } };
+  const r = cases(coupons, [f], 2026, '2026-12-16');
+  assert.equal(r.find((c) => c.periode === '2026-10').etat, 'ok');
+  assert.notEqual(r.find((c) => c.periode === '2026-11').etat, 'ok');
+  const sansCouvre = cases({ ...coupons, couvrePrecedent: false }, [f], 2026, '2026-12-16');
+  assert.equal(sansCouvre.find((c) => c.periode === '2026-11').etat, 'ok', 'autre document : la fiche garde la main');
+});
+
+test('relecture D381 : fiche juste gardée (relevé daté du 05/02 lu « 2025-12 » ; avis du 20/11 lu « 2026-10 »)', () => {
+  const doc = { id: 'r', freq: 'mois', mois: [1, 2, 10, 11, 12], jour: 28, marge: 11, activite: true, mots: /releve|couponnement/i, couvrePrecedent: true };
+  const pf = (an, mois) => ({ d: { an, mois }, p: { annee: an, mois, trimestre: Math.ceil(mois / 3) } });
+  const a = cases(doc, [{ id: 'l1', nom: '2026-02-05 - Releve LCL.pdf', lien: null, pour: 'r', parFiche: true, pFiche: pf(2025, 12) }], 2026, '2026-12-16');
+  assert.notEqual(a.find((c) => c.periode === '2026-01').etat, 'ok', 'fiche 2025-12 juste : janvier pas couvert à tort');
+  const b = cases(doc, [{ id: 'c1', nom: '2026-11-20 - Avis couponnement.pdf', lien: null, pour: 'r', parFiche: true, pFiche: pf(2026, 10) }], 2026, '2026-12-16');
+  assert.equal(b.find((c) => c.periode === '2026-10').etat, 'ok');
+  assert.notEqual(b.find((c) => c.periode === '2026-11').etat, 'ok');
+});
