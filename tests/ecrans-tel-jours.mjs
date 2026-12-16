@@ -603,16 +603,16 @@ for (const taille of process.env.SANS_PARCOURS ? [] : [100, 200]) {
   await cx.close();
 }
 // C171 (ECR15) : contraste de chaque texte, page par page, iPhone en clair puis en sombre
-for (const [nom, regl, scheme] of [['clair', {}, 'light'], ['sombre', {}, 'dark']]) {
+for (const [nom, regl, scheme] of [['clair', {}, 'light'], ['sombre', {}, 'dark'], ['renforcé clair', { contraste: true }, 'light'], ['renforcé sombre', { contraste: true, apparence: 'sombre' }, 'light'], ['renforcé sombre auto', { contraste: true }, 'dark'], ['iPhone renforcé clair', {}, 'light'], ['iPhone renforcé sombre', {}, 'dark']]) {
   await nouveauMonde();
-  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: /** @type {any} */ (scheme) });
+  const cx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: /** @type {any} */ (scheme), contrast: nom.startsWith('iPhone') ? 'more' : 'no-preference' });
   await cx.addInitScript((r) => { localStorage.setItem('qg_reglages', JSON.stringify(r)); localStorage.setItem('qg_idees', JSON.stringify({ fait: new Date().toISOString().slice(0, 10) })); }, regl);
   const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
   const onglet = async (v, sel) => { await pg.click(`#onglets [data-vue="${v}"]`); await pg.waitForSelector(sel); };
   const pas = async (p, fn) => {
     try { await fn(); } catch (e) { return verifier(false, `C171 ${nom}, ${p} : page pas ouverte (${e.message.split('\n')[0]})`); }
     await pg.waitForTimeout(700); await pg.screenshot({ path: path.join(DOSSIER, `contraste-${nom}-${p}.png`) });
-    const l = await pg.evaluate(MESURE); verifier(!l.length, `C171 (ECR15) ${nom}, ${p} : tout texte se lit (4,5:1, ou 3:1 en grand) ${l.slice(0, 4).join(' | ')}`);
+    const l = await pg.evaluate(MESURE, nom.includes('renforcé')); verifier(!l.length, `C171 (ECR15) ${nom}, ${p} : tout texte se lit (4,5:1, ou 3:1 en grand) ${l.slice(0, 4).join(' | ')}`);
   };
   await pas('aujourd’hui', async () => { await pg.goto(URL_); await pg.waitForSelector('.a4.jt:not(.charge) .jt-jour'); });
   await pas('fiche', async () => { await pg.click('.jt-jour:first-child .jt-carte[data-id="t3"] .corps'); await pg.waitForSelector('.ficheTel [data-principal]'); });

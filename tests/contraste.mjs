@@ -1,6 +1,6 @@
 // Contraste de chaque texte visible d'une page (C171, C173, ECR15) : fonction jouée dans le navigateur par ecrans-tel-jours.mjs et
-// ecrans-8jours.mjs ; rend les textes sous 4,5:1 (3:1 en grand). Une fiche ouverte est mesurée seule.
-export const MESURE = () => {
+// ecrans-8jours.mjs ; rend les textes sous 4,5:1 (3:1 en grand) ; renforcé : 7:1 (4,5:1 en grand). Une fiche ouverte est mesurée seule.
+export const MESURE = (renforce = false) => {
   const rgba = (s) => { const k = s.match(/color\(srgb ([^)]+)\)/); if (k) { const p = k[1].split(/[ /]+/).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1]; } const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
   const sur = (h, f) => [0, 1, 2].map((i) => h[i] * h[3] + f[i] * (1 - h[3])).concat(1);
   const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
@@ -23,7 +23,7 @@ export const MESURE = () => {
     const c = getComputedStyle(e), px = parseFloat(c.fontSize); let o = 1; for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
     const col = rgba(champ && !e.value ? getComputedStyle(e, '::placeholder').color : c.color); if (!col) continue;
     const k = Math.min(...fonds(e).map((f) => ratio(sur([col[0], col[1], col[2], col[3] * o], f), f)));
-    if (k < (px >= 24 || (Number(c.fontWeight) >= 700 && px >= 18.66) ? 3 : 4.5)) out.push(`${k.toFixed(1)}:1 « ${t.slice(0, 30)} »`);
+    if (k < (px >= 24 || (Number(c.fontWeight) >= 700 && px >= 18.66) ? (renforce ? 4.5 : 3) : renforce ? 7 : 4.5)) out.push(`${k.toFixed(1)}:1 « ${t.slice(0, 30)} »`);
   }
   return [...new Set(out)];
 };
