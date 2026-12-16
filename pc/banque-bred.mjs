@@ -43,7 +43,7 @@ const vraiJour = (j) => /^\d{4}-\d{2}-\d{2}$/.test(j) && !Number.isNaN(Date.pars
 export function demandeOperations(argv, jour) {
   const a = argv.find((x) => /^--operations(=|$)/.test(x)); if (!a) return null;
   const [compte, du = new Date(Date.UTC(Number(jour.slice(0, 4)), Number(jour.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10)] = a.slice(13).split(',');
-  if (!argv.includes('--seul=bred') || !/^\d{6,}$/.test(compte) || !vraiJour(du) || du > jour) throw new Error('--seul=bred --operations=<numéro de compte>[,AAAA-MM-JJ]');
+  if (!argv.some((x) => /^--seul=(bred|sg)$/.test(x)) || !/^\d{6,}$/.test(compte) || !vraiJour(du) || du > jour) throw new Error('--seul=bred|sg --operations=<numéro de compte>[,AAAA-MM-JJ]');
   return { compte, du, au: jour };
 }
 const jourDe = (v) => (Number.isInteger(v) && v > 0 ? new Date(v).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) : ''); // le site donne des millisecondes ; toute autre forme est refusée
@@ -69,11 +69,12 @@ export async function lireOperations(page, { compte, du, au }, pause = 3000) {
   const p = c.length === 1 ? (c[0].postes || []).filter((x) => x.codeNature === '000' && x.consultable) : [];
   if (p.length !== 1) throw new Error('connecté ; compte demandé introuvable dans l’espace ouvert par le site (particulier ou professionnel)');
   const devise = net(p[0].solde?.monnaie?.code); if (!devise) throw new Error('connecté ; devise du compte illisible');
-  const lues = []; let total = null;
+  const lues = []; let total = null, avant = '';
   for (let n = 0; n < 40 && (total === null || lues.length < total); n++) {
     const r = contenu(await appeler(page, ADRESSES.operations, { account: c[0].numeroLong, poste: '000', sousPoste: p[0].codeSousPoste || '00', devise, fromDate: du, toDate: au, from: lues.length, size: 50, search: '', categorie: '' }), 'opérations');
     if (!Number.isInteger(r.total) || !Array.isArray(r.operations) || (total !== null && total !== r.total)) throw new Error('connecté ; nombre d’opérations illisible');
     total = r.total; if (!r.operations.length) break;
+    const ici = JSON.stringify(r.operations.map((x) => ({ ...x, id: 0 }))); if (ici === avant) throw new Error('connecté ; la même page est revenue deux fois : rien gardé'); avant = ici;
     lues.push(...r.operations);
   }
   if (lues.length !== total) throw new Error(`connecté ; opérations incomplètes (${lues.length} sur ${total}) : rien gardé`);
@@ -88,15 +89,16 @@ export async function lireOperations(page, { compte, du, au }, pause = 3000) {
 }
 const caseCsv = (v) => `"${String(v).replace(/"/g, '""')}"`;
 export const csvOperations = (l) => `\ufeff${['Date;Valeur;Libellé;Détails;Montant;Devise;État', ...l.map((x) => [x.date, x.valeur, caseCsv(x.libelle), caseCsv(x.details), x.montant.toFixed(2).replace('.', ','), x.devise, x.aVenir ? 'pas encore comptabilisée' : 'comptabilisée'].join(';'))].join('\r\n')}\r\n`;
-async function prendreOperations(page, s, b, o) {
+/** Lit les opérations demandées (fonction « lire » de la banque) et range le tableau dans le dossier de la banque. */
+export async function prendreOperations(page, s, b, o, lire = lireOperations) {
   const { compte, du, au } = o.operations;
   if (!o.onedrive) { b.erreur = 'dossier OneDrive introuvable'; return; }
-  const l = await lireOperations(page, o.operations, o.pause), d = path.join(o.onedrive, s.rangement.dossier.replace('{AAAA}', au.slice(0, 4)));
+  const l = await lire(page, o.operations, o.pause), d = path.join(o.onedrive, s.rangement.dossier.replace('{AAAA}', au.slice(0, 4)));
   try {
     fs.mkdirSync(d, { recursive: true });
     fs.writeFileSync(path.join(d, `${au} - Operations ${s.nom} compte ${compte} (${du} au ${au}).csv`), csvOperations(l));
   } catch (e) { b.erreur = `opérations lues, tableau pas écrit (${e.code || 'erreur'})`; return; } // jamais le chemin : il porte le numéro de compte
-  b.pris++; o.log(`[${s.id}] opérations lues du ${du} au ${au} : ${l.length}`);
+  b.pris++; o.log(`[${s.id}] opérations lues du ${du} au ${au} : ${l.length}${l.note ? ` ; ${l.note}` : ''}`);
 }
 
 export async function prendreBred(page, s, b, fin, o) {

@@ -2,6 +2,7 @@
 // « Documents », compte par compte et année par année. Jamais un virement, un formulaire ni la déclaration de résidence fiscale.
 import fs from 'node:fs';
 import path from 'node:path';
+import { prendreOperations } from './banque-bred.mjs'; // D289 : même demande et même tableau
 
 export const DOCUMENTS_SG = 'https://particuliers.sg.fr/icd/epe/index-authsec.html#/sg/pri/e-document';
 const net = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -36,7 +37,60 @@ export function documentsSg(idSite, compte, donnees, liste, an) {
 
 const lire = (page, u) => page.evaluate(async (x) => { const r = await fetch(x, { credentials: 'include' }); return r.ok ? r.json() : null; }, u).catch(() => null);
 
+// D289 (16/12/2026) : opérations d'un compte, LECTURE SEULE : liste des comptes puis liste des opérations, par paquets.
+const CBO = '/icd/cbo/data/', SUITE = '&an200_operationsSupplementaires=true';
+const chiffres = (n) => String(n ?? '').replace(/\D/g, '');
+const jourMs = (v) => (/^\d{12,13}$/.test(String(v ?? '')) ? new Date(Number(v)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }) : '');
+const montantDe = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : /^-?\d+(\.\d{1,2})?$/.test(v) ? Number(v) : null);
+const formes = (x) => Object.entries(x || {}).map(([k, v]) => `${k}:${v === null ? 'vide' : typeof v}`).join(' '); // noms et formes seulement, jamais une valeur
+const appelerSg = (page, u) => page.evaluate(async (x) => {
+  try {
+    if (!/(^|\.)sg\.fr$/.test(location.hostname)) return { refus: 'pas sur le site de la banque' };
+    const r = await fetch(x, { credentials: 'include', signal: AbortSignal.timeout(30000) }); return r.ok ? await r.json() : { refus: r.status };
+  } catch (e) { return { refus: e.name }; }
+}, u).catch(() => ({ refus: 'page en cours de changement' }));
+const bonne = (r, quoi) => { if (!r || r.refus || r.commun?.statut !== 'OK' || !r.donnees) throw new Error(`connecté ; ${quoi} : réponse illisible (${r?.refus || 'erreur du site'})`); return r.donnees; };
+/** Toutes les opérations du compte depuis « du », ou une erreur : jamais une liste partielle ni une valeur devinée. */
+export async function lireOperationsSg(page, { compte, du, au }, pause = 3000) {
+  let rc = await appelerSg(page, `${CBO}liste-prestation-v2-authsec.json?an200_typePrestations=PRESTATIONS_AVEC_MONTANT`);
+  for (let n = 0; n < 4 && rc?.refus; n++) { await page.waitForTimeout(pause); rc = await appelerSg(page, `${CBO}liste-prestation-v2-authsec.json?an200_typePrestations=PRESTATIONS_AVEC_MONTANT`); }
+  const groupes = Object.values(bonne(rc, 'liste des comptes').syntheseParGroupeProduit || {}), c = groupes.flatMap((g) => g?.prestations || []).filter((x) => chiffres(compte).length >= 8 && chiffres(x.numeroCompteFormate).endsWith(chiffres(compte)));
+  if (c.length !== 1 || c[0].produit !== 'COMPTE_COURANT' || !c[0].idTechnique) throw new Error('connecté ; compte demandé introuvable sur le site');
+  const devise = net(c[0].soldes?.devise); if (!devise) throw new Error('connecté ; devise du compte illisible');
+  const u = `${CBO}liste-operations-authsec.json?b64e200_prestationIdTechnique=${encodeURIComponent(c[0].idTechnique)}`;
+  let lues = [], fini = false; const paquets = [];
+  for (let n = 0; n < 40 && !fini; n++) {
+    let rep = await appelerSg(page, n ? u + SUITE : u);
+    if (/err_tech/.test(rep?.commun?.raison || '')) { await page.waitForTimeout(pause); rep = await appelerSg(page, n ? u + SUITE : u); } // erreur passagère du site : relue une fois
+    // vide écrit par le site (null) = plus rien à lire ; champ absent = page inconnue, erreur
+    const d = bonne(rep, 'opérations'), p = d.listeOperations === null ? [] : d.listeOperations, q = d.recapitulatifCompte?.chargerPlusOperations, plus = q === null ? false : q;
+    if (!Array.isArray(p) || typeof plus !== 'boolean') throw new Error(`connecté ; opérations illisibles (${formes(d)} ; ${formes(d.recapitulatifCompte)})`);
+    // le site rend la suite seule, ou tout depuis le début : reconnu en comparant, jamais supposé
+    const tout = lues.length > 0 && p.length >= lues.length && lues.every((x, i) => JSON.stringify(x) === JSON.stringify(p[i]));
+    if (tout && p.length === lues.length && plus) throw new Error('connecté ; la suite des opérations ne vient pas : rien gardé');
+    const neuves = tout ? p.slice(lues.length) : p;
+    if (plus && !neuves.length) throw new Error('connecté ; la suite des opérations ne vient pas : rien gardé');
+    lues = lues.concat(neuves); paquets.push(neuves); fini = !plus; // lu jusqu'au bout : l'ordre des paquets n'est pas prouvé
+  }
+  if (!fini) throw new Error('connecté ; trop d’opérations : rien gardé');
+  const ids = lues.map((x) => String(x.idOpe ?? '')).filter((x) => /\/.*\//.test(x) && !/^(0|null)\//.test(x));
+  if (new Set(ids).size !== ids.length) throw new Error('connecté ; la même opération est revenue deux fois : rien gardé');
+  // sans numéro (opération du jour, total de carte) : la même ligne dans deux paquets est peut-être une répétition
+  const deja = new Set();
+  for (const p of paquets) { const ici = p.map((x) => JSON.stringify([x.dateOpe, x.mnt, x.libOpe, x.libOpeComplet, x.statutOperation])); p.forEach((x, i) => { if (!ids.includes(String(x.idOpe ?? '')) && deja.has(ici[i])) throw new Error('connecté ; la même opération est peut-être revenue deux fois : rien gardé'); }); ici.forEach((x) => deja.add(x)); }
+  const toutes = lues.map((x) => {
+    const l = { date: jourMs(x.dateOpe), valeur: jourMs(x.dateChargement), libelle: net(x.libOpe), details: net(x.libOpeComplet), montant: montantDe(x.mnt), devise, aVenir: x.statutOperation !== 'COMPTABILISE' };
+    const texte = typeof x.libOpe === 'string' && (x.libOpeComplet == null || typeof x.libOpeComplet === 'string'), valeur = x.dateChargement == null || l.valeur;
+    if (!texte || !valeur || !['COMPTABILISE', 'INTRADAY'].includes(x.statutOperation) || !l.date || (l.date > au && !l.aVenir) || l.montant === null) throw new Error(`connecté ; une opération pas lisible en entier (${formes(x)}) : rien gardé`);
+    return l;
+  });
+  if (!toutes.some((l) => l.date <= du)) throw new Error('connecté ; le site ne remonte pas jusqu’à la date demandée (historique limité) : rien gardé');
+  const carte = lues.reduce((n, x) => n + (x.listeOpeFilles?.length || 0), 0);
+  return Object.assign(toutes.filter((l) => l.date >= du), { note: carte ? `détail de carte pas repris : ${carte} achat(s)` : '' });
+}
+
 export async function prendreSg(page, s, b, fin, o) {
+  if (o.operations) return prendreOperations(page, s, b, o, lireOperationsSg);
   const pause = o.pause ?? 1500, an = Number(o.jour.slice(0, 4)), q = encodeURIComponent;
   await page.goto(DOCUMENTS_SG, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await page.waitForTimeout(pause * 4);
