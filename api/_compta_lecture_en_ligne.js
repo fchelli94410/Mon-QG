@@ -9,6 +9,21 @@ const plus = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date
 const finMois = (/** @type {string} */ m) => { const [a, mo] = m.split('-').map(Number); return new Date(Date.UTC(a, mo, 0)).toISOString().slice(0, 10); };
 /** Jours après la date du registre (jour, ou fin du mois) où l'argent d'un versement ou d'un prélèvement peut encore arriver. */
 export const DELAI_ATTENDU = 10;
+/** D373 : sites dont la lecture des opérations en ligne est écrite dans pc/ (D289 : pc/banque-bred.mjs, demandeOperations). */
+export const SITES_OPERATIONS = ['bred'];
+
+/** D373 : commande du robot du PC pour un compte (format D289), ou ce qui manque pour l'écrire ; rien n'est deviné. */
+export function commandeRobot(/** @type {string} */ compte, /** @type {string} */ depuis, /** @type {any[]} */ registre) {
+  const c = (Array.isArray(registre) ? registre : []).find((x) => x && x.lien && Array.isArray(x.lien.pointage) && x.lien.pointage.includes(compte));
+  const site = c && typeof c.site === 'string' ? c.site : '';
+  const numero = c ? String(c.numero ?? '').replace(/\s/g, '') : '';
+  if (!site) return { site: null, commande: null, manque: 'site du compte absent de config/comptes.json' };
+  if (!SITES_OPERATIONS.includes(site)) return { site, commande: null, manque: 'lecture des opérations en ligne pas encore écrite dans pc/ pour ce site (D287)' };
+  // numéro en config s'il y est ; sinon le nom du compte au pointage, que le robot traduit en numéro sur le PC (coordinateur 16/12 22 h 02)
+  const quoi = /^\d{6,}$/.test(numero) ? numero : compte;
+  if (!/^[\w .-]+$/.test(quoi)) return { site, commande: null, manque: 'nom du compte illisible pour la commande du robot' };
+  return { site, commande: `node pc/factures.mjs --seul=${site} --operations="${quoi},${depuis}"`, manque: null };
+}
 
 /** Date jusqu'à laquelle l'argent est attendu (date + délai ; mois = fin du mois + délai) ; null si la date est illisible. */
 export function attenduJusquAu(/** @type {any} */ date) {
@@ -19,12 +34,12 @@ export function attenduJusquAu(/** @type {any} */ date) {
 }
 
 /**
- * @param {{ attendus: { date: any, libelle?: string, montant?: number }[], releves: any[], bien: string, tousBiens: string[], biensCompte: any[], auj: string }} o
+ * @param {{ attendus: { date: any, libelle?: string, montant?: number }[], releves: any[], bien: string, tousBiens: string[], biensCompte: any[], auj: string, registre?: any[] }} o
  *   releves = pointage › releves (compte, du, au, mois, couvre) ; biensCompte = config/pointage.json (compte → biens attitrés)
- * @returns {{ compte: string, luJusquAu: string, depuis: string, jusqua: string, pour: string[] }[]} une demande par compte du bien
+ * @returns {{ compte: string, luJusquAu: string, depuis: string, jusqua: string, pour: string[], site: string|null, commande: string|null, manque: string|null }[]} une demande par compte du bien
  *   dont le dernier relevé lu s'arrête avant la date attendue ; rien pour un compte déjà lu au-delà
  */
-export function aLireEnLigne({ attendus, releves, bien, tousBiens, biensCompte, auj }) {
+export function aLireEnLigne({ attendus, releves, bien, tousBiens, biensCompte, auj, registre = [] }) {
   const attitre = (/** @type {string} */ compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); return !!r && r[1] instanceof RegExp && (tousBiens || []).filter((b) => r[1].test(sansAccents(b))).includes(bien); };
   const fin = (/** @type {any} */ x) => (/^\d{4}-\d\d-\d\d$/.test(String(x.au || '')) ? String(x.au) : /^\d{4}-\d\d$/.test(String(x.mois || '')) ? finMois(String(x.mois)) : '');
   const dernier = new Map();
@@ -40,7 +55,7 @@ export function aLireEnLigne({ attendus, releves, bien, tousBiens, biensCompte, 
     if (!j) continue;
     for (const [compte, lu] of dernier) {
       if (lu >= j || lu >= auj) continue; // relecture D372 : chaque compte du bien lu moins loin que l'attente (l'argent peut y arriver)
-      if (!out.has(compte)) out.set(compte, { compte, luJusquAu: lu, depuis: plus(lu, 1), jusqua: auj, pour: /** @type {string[]} */ ([]) });
+      if (!out.has(compte)) out.set(compte, { compte, luJusquAu: lu, depuis: plus(lu, 1), jusqua: auj, pour: /** @type {string[]} */ ([]), ...commandeRobot(compte, plus(lu, 1), registre) });
       out.get(compte).pour.push(`${String(a.date).slice(0, 10)} ${String(a.libelle || '').slice(0, 60)}`.trim());
     }
   }

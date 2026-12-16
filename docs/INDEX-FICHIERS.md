@@ -148,6 +148,7 @@
 | `api/_compta_registre_op.js` | D241 (15/12) : op `registre-ligne` (POST, session connectée) : recette ajoutée ou ligne corrigée du registre LMNP, motif obligatoire (appelle `_lmnp_registre_lignes.js`) |
 | `api/_compta_chiffres.js` | D218 (15/12) : outil Mon QG chiffres_compta : trésorerie et résultat comptable avec leurs lignes sources (copie de l'écran /compta d'abord), lignes du résultat d'un appartement (lignesResultatBien), écritures sans argent marquées |
 | `api/_compta_paiements.js` | D222 (15/12) : relie chaque charge du registre à son paiement lu (retenue, débit au centime, somme de débits du fournisseur, bouton) ; sans paiement = hors trésorerie |
+| `api/_compta_lecture_en_ligne.js` | D372-D373 (16/12) : opération attendue après le dernier relevé lu = demande de lecture en ligne au robot du PC (lecture seule), avec la commande exacte du robot (D289) |
 | `api/_compta_releves.js` | D248 (15/12) : relevés de versement des plateformes et rapports de la conciergerie lus dans les dossiers du bien, mis sous une forme unique (lignes payeur/bien/mois, versements avec fenêtre) pour la preuve des loyers |
 | `api/_compta_releve_booking.js` | D248 : lecteur pur du relevé de versements par établissement (CSV) : versements, loyer = brut + taxe, retenues = commission + frais |
 | `api/_compta_releve_airbnb.js` | D248 : lecteur pur de l'export « Montant payé » par logement (CSV) : versements, loyer = revenus bruts, retenues = frais |
