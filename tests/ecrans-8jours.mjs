@@ -133,6 +133,16 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
   verifier(courte < longue.h - 100, `${L} C108 : une colonne courte est plus basse qu’une longue (${Math.round(courte)} < ${Math.round(longue.h)})`);
   verifier(longue.bas <= bb.y && longue.ajout <= bb.y && longue.defile, `${L} C108 (${JSON.stringify(longue)} menu ${Math.round(bb.y)}) : la longue s’arrête au-dessus du menu, ses cartes défilent dedans, « + Ajouter une action » visible`);
   verifier(await pg.locator('#h8-planche').evaluate((p) => p.scrollWidth > p.clientWidth && getComputedStyle(p).overflowX === 'auto'), `${L} C108 : la planche défile à l’horizontale`);
+  // C166 : une carte cochée se prend aussi : lâchée ailleurs elle revient, lâchée sur la bande du bas elle est archivée (ECR25)
+  {
+    const n0 = monde.journal.length, prendre = async () => { const q = await pg.locator(c1).boundingBox(); await pg.mouse.move(q.x + 60, q.y + 12); await pg.mouse.down(); await pg.mouse.move(q.x + 90, q.y + 40, { steps: 5 }); };
+    await prendre(); await pg.mouse.move(vue.width / 2, vue.height / 2, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(500);
+    verifier(await pg.locator(`.h8-col.auj ${c1}`).count() === 1 && monde.journal.length === n0, `${L} C166 : carte cochée lâchée ailleurs = elle revient, rien d'écrit`);
+    await prendre(); const bande = await pg.locator('#h8-archive').isVisible(); await pg.mouse.move(vue.width / 2, vue.height - 35, { steps: 10 }); await pg.waitForTimeout(100); await pg.mouse.up(); await pg.waitForTimeout(700);
+    verifier(bande && !(await pg.locator(c1).count()) && monde.journal.at(-1).action === 'archiver' && (await monde.base.un('qg_taches', 'id', 't1')).statut === 'faite', `${L} C166, ECR25 : carte cochée lâchée sur « archiver » = sortie de l'écran, toujours faite`);
+    await pg.click('#t-annuler'); await pg.waitForTimeout(900);
+    verifier(await pg.locator(`${c1}.faite`).count() === 1, `${L} C166 : « Annuler » la remet, cochée`);
+  }
   // TAC11 : glisser t4 (demain) vers J+2
   const cible = ajouterJours(auj, 2);
   await pg.locator(`.h8-col[data-jour="${cible}"]`).scrollIntoViewIfNeeded(); await pg.waitForTimeout(400);
