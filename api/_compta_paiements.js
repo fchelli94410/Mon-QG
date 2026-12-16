@@ -39,8 +39,8 @@ export function cleLigne(c) {
 const cheminPiece = (/** @type {any} */ t) => sansAccent(String(t || '').replace(/\s*\(page[^)]*\)\s*$/i, '')).trim();
 // relecture D351 (GRAVE) : même pièce = le chemin le plus court (dossier du bien + fichier, 2 segments au moins) termine le plus long
 const memeChemin = (/** @type {string} */ a, /** @type {string} */ b) => { if (!a || !b) return false; const [c, l] = a.length <= b.length ? [a, b] : [b, a]; return c.split('/').length >= 2 && (l === c || l.endsWith(`/${c}`)); };
-// D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; jamais un relevé, « manquant » ni « ? »)
-export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
+// D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; D354 : appel de fonds, avis d'échéance ; jamais un relevé, « manquant » ni « ? »)
+export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b|appel de fonds|avis d.[ée]ch[ée]ance/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
 
 /** Mot du fournisseur cherché dans les libellés de banque (le plus long, 4 lettres au moins), null si aucun. @param {any} f */
 function motFournisseur(f) {
@@ -67,7 +67,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '' })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), entree: !!(l && l.entree), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '' })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), persoPris = new Set();
   const lieux = new Set((lignes || []).flatMap((c) => sansAccent(c && c.bien).split(/[^a-z0-9]+/)).filter((m) => m.length >= 4)); // D350
   const reste = [];
@@ -109,7 +109,8 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const pourBien = /taxe fonci/i.test(sansAccent(`${c.objet || ''} ${c.categorie || ''}`)) ? dans.filter((x) => x.pour === c.bien && !x.defaut) : [];
     // D351 : débit que le pointage a justifié par la MÊME pièce que la ligne (même nom de fichier) = sûr, avant le nom
     // relecture D351 : au montant seul, jamais un débit qui nomme le fournisseur d'une autre ligne du registre
-    const libres = surs.filter((x) => !autresMots.some(([id, m]) => id !== c.id && x.lib.includes(m)));
+    // relecture D354 (MOYEN) : au montant seul, un crédit lu (avoir) seulement s'il se dit remboursement, jamais un loyer
+    const libres = surs.filter((x) => !autresMots.some(([id, m]) => id !== c.id && x.lib.includes(m)) && (!x.entree || (/rembt|rembours|refund|\b(?:avoir|retour)\b/.test(x.lib) && !/\bloyers?\b/.test(x.lib))));
     const fc = cheminPiece(c.justificatif), memePiece = fc ? surs.filter((x) => memeChemin(x.piece, fc)) : [];
     const cand = memePiece.length ? memePiece : avecNom.length ? avecNom : tour === 1 ? [] : libres.length === 1 && a % 1000 !== 0 ? libres : pourBien.length === 1 ? pourBien : [];
     if (cand.length) {
