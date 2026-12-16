@@ -22,7 +22,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente } from './seance.mjs';
+import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente, CAUSE, adresseCourte } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
@@ -300,7 +300,7 @@ async function codeParSmsPc(page, s, fin, depuis) {
   if (!champ) return { resultat: 'code', mode: 'code SMS demandé, champ du code introuvable' };
   const attente = Math.max(0, Math.min(120000, fin - Date.now()));
   const codeSms = await attendreCodeSms(new RegExp(s.sms, 'i'), { depuis, attente });
-  if (!codeSms) return (await visiblePremier(page, CHAMP_CODE).then((c) => c && c.isVisible()).catch(() => true)) ? { resultat: 'code', mode: 'code SMS pas reçu sur le PC en 2 min (téléphone relié par Lien avec Windows ?)' } : { resultat: null, mode: 'code SMS tapé par Franck dans le Chrome du robot' }; // D203
+  if (!codeSms) return (await visiblePremier(page, CHAMP_CODE).then((c) => c && c.isVisible()).catch(() => true)) || !(await surPageConnectee(page, s).catch(() => false)) ? { resultat: 'code', mode: 'code SMS pas reçu sur le PC en 2 min (téléphone relié par Lien avec Windows ?)' } : { resultat: null, mode: 'code SMS tapé par Franck dans le Chrome du robot' }; // D360
   if (horsDomaine(page, s)) return HORS_DOMAINE;
   await champ.fill(codeSms);
   if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'code SMS lu, bouton de validation introuvable ou interdit' };
@@ -548,7 +548,7 @@ async function apprendreLesSites() {
       const r = await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
       if (!['seul', 'deja'].includes(r.resultat)) {
         // jamais d'attente de Franck : site non connecté seul = passé, noté dans le journal
-        log(`[${s.id}] ${s.nom} : pas de connexion seul (${r.mode || r.resultat}), site passé.`);
+        log(`[${s.id}] ${s.nom} : pas de connexion seul — ${CAUSE[r.resultat] || r.resultat || 'erreur'} (${r.mode || '-'}) sur ${adresseCourte(page.url())}, site passé.`); // D361
         await fermerSaufGarde();
         continue;
       }

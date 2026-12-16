@@ -72,3 +72,19 @@ export async function validationTelephone(page, connecte, fin, pause = 2000) {
   for (const limite = Math.min(fin, Date.now() + 120000); Date.now() < limite; await page.waitForTimeout(pause)) if (await connecte(page).catch(() => false)) return true;
   return false;
 }
+
+// D361 (16/12) : cause lisible d'une connexion seule ratée (journal du passage « apprendre »), et adresse sans paramètres
+// (jamais la partie « ?… » ni « #… », qui peut porter un jeton).
+export const CAUSE = {
+  code: 'code ou validation sur le téléphone demandé',
+  captcha: 'images à reconnaître (captcha)',
+  refuse: 'refusé par le site',
+  absent: 'mot de passe absent du coffre',
+  franck: 'à faire par Franck',
+  page: 'page à régler',
+  erreur: 'erreur du robot',
+};
+export function adresseCourte(url) {
+  // morceau du chemin long ou plein de chiffres (jeton possible : /reset/<jeton>) remplacé par « … »
+  try { const u = new URL(url); return u.origin + u.pathname.split('/').map((m) => (m.length > 24 || /\d.*\d.*\d.*\d/.test(m) ? '…' : m)).join('/'); } catch { return 'adresse inconnue'; }
+}
