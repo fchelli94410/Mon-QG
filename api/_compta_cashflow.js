@@ -25,13 +25,14 @@ import { suspendusDe, interetsAnnee } from './_pret_papier.js';
 import '../public/compta-ui.js';
 import { couvertureDesReleves, moisCouverts, comptesAttendus } from './_banque_juge.js';
 import { empreinte } from './_reglees.js';
-import { relierPaiements, rapprocherLoyers, cleLigne } from './_compta_paiements.js';
+import { relierPaiements, rapprocherLoyers, cleLigne, pieceAchatNommee } from './_compta_paiements.js';
 import { POINTAGE, LMNP } from './_config.js'; // D229 : comptes attitrés à un bien (biensCompte)
 /** D242 (G6, audit du 15/12/2026 : « une ligne = une pièce ») : ligne du registre qui couvre plusieurs mois sans détail « (N x M) »
  * (ex. « Commissions janv.-sept. », « Ménage (janv.-oct.) ») : un total en bloc, jamais une preuve (pur). */
 // D242 (G6) : un mois = un mot entier (« Marseille », « Decor » ne sont pas des mois) ; bloc = 2 mois ou plus cités, sauf « (N x M) » (N lignes égales).
 const MOIS_MOT = /\b(janv(?:ier)?|jan|f[ée]vr?(?:ier)?|mars?|avr(?:il)?|mai|juin|juil(?:let)?|jul|ao[ûu]t|sept(?:embre)?(?=\.|embre|\s*[-–/à)]|$)|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?)\b\.?/gi;
 const NUM_MOIS = (/** @type {string} */ m) => { const t = m.toLowerCase().normalize('NFD').replace(/[̀-ͯ.]/g, ''); return t.startsWith('juil') || t === 'jul' ? 7 : t.startsWith('juin') ? 6 : ['jan', 'fev', 'mar', 'avr', 'mai', '', '', 'aou', 'sep', 'oct', 'nov', 'dec'].indexOf(t.slice(0, 3)) + 1; };
+const PIECE_NOMMEE = /relev|rapport|compte[- ]rendu|\bcrg\b|factur|d[ée]compte|ticket|re[çc]u|avis|\.pdf\b/i, PIECE_ABSENTE = /manquant|introuvable|[àa] trouver|\?/i;
 /** D245 (G7, audit du 15/12 ; MAR3) : statut de la pièce d'une charge payée : « jointe » (papier relié au débit par le pointage, ou nommé
  * au registre pour une retenue ou un bouton), « non requise » (débit classé « sans facture » par une règle : prêt, frais de la banque…),
  * sinon « manquante ». Jamais supposée : un débit « à justifier » ou « décidé » sans papier = manquante.
@@ -45,6 +46,8 @@ export function pieceDe(c, pay, debits) {
     // relecture D250 : débit lu sur le relevé du compte du gérant = le relevé est la pièce (dépense de l'agence, détail sur le relevé)
     if (L.length && L.every((l) => /^compte du g[ée]rant\b/.test(String(l.compte || '')) && l.fichier)) return { statut: 'jointe', source: L.map((l) => `relevé du compte du gérant : ${l.fichier}`).join(' + ') };
     if (L.length && L.every((l) => l.statut === 'justifié' && l.justif)) return { statut: 'jointe', source: L.map((l) => String(l.justif)).join(' + ') };
+    // D350 : débit « perso par défaut » (aucune facture rangée sous son montant) : la pièce est celle que la ligne nomme au registre
+    if (L.length && L.every((l) => l.defaut)) return pieceAchatNommee(c) ? { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true } : { statut: 'manquante' };
     // relecture D245 : règle « sans facture » validée seulement ; débit rangé « hors LMNP » jamais « non requise » pour une charge LMNP
     if (L.length && L.every((l) => l.statut === 'sans facture' && !l.regleAValider && !/hors\s+lmnp/i.test(String(l.raison || '')))) return { statut: 'non requise', source: L.map((l) => String(l.raison || 'règle sans facture')).join(' ; ') };
     return { statut: 'manquante' };
@@ -52,10 +55,19 @@ export function pieceDe(c, pay, debits) {
   // relecture D245 : retenue ou bouton : la colonne Justificatif doit NOMMER un papier (relevé, rapport, facture…), jamais « manquant » ou « ? » ;
   // pièce nommée mais pas encore relue (fichier et montant) : dite comme telle (nommee: true), à vérifier par le rapprochement loyers ↔ versements
   if (pay && (pay.comment === 'retenu' || pay.comment === 'bouton')) {
-    return nommee && /relev|rapport|compte[- ]rendu|\bcrg\b|factur|d[ée]compte|ticket|re[çc]u|avis|\.pdf\b/i.test(nommee) && !/manquant|introuvable|[àa] trouver|\?/i.test(nommee)
+    return nommee && PIECE_NOMMEE.test(nommee) && !PIECE_ABSENTE.test(nommee)
       ? { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true } : { statut: 'manquante' };
   }
   return { statut: 'manquante' };
+}
+/** D350 (16/12/2026) : débits que relierPaiements peut prendre : hors prêts ; un débit « perso » décidé reste exclu ; un débit
+ * rangé « perso par défaut » par le pointage (drapeau parDefautMixte : compte mixte, aucune facture rangée) est gardé, marqué
+ * defaut (pris seulement s'il nomme le fournisseur d'une ligne qui nomme sa pièce d'achat). @param {any[]} lignes pointage.lignes
+ * @param {RegExp[]} libPrets @returns {any[]} */
+export function debitsPourPaiements(lignes, libPrets) {
+  const defaut = (/** @type {any} */ l) => l.parDefautMixte === true && l.sens !== 'credit'; // relecture D350 : drapeau du pointage, débits seuls
+  return (lignes || []).filter((l) => l && !(libPrets || []).some((r) => r.test(String(l.libelle || ''))) && (!/^perso\b/i.test(String(l.raison || '')) || defaut(l)))
+    .map((l) => (defaut(l) ? { ...l, defaut: true } : l));
 }
 /** D346 (16/12/2026, points 47 et 50) : bien auquel le pointage rattache un débit, lu et jamais deviné : décision « lmnp <bien> »
  * (le nom du bien seul, comme D258) ou papier « justifié » rangé dans le dossier du bien (« 1xx-<Bien>…/… »). Un seul bien possible,
@@ -275,7 +287,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // Relecture D222 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
-  const debitsLus = (lignesBanque || []).filter((l) => l && !libPrets.some((r) => r.test(String(l.libelle || ''))) && !/^perso\b/i.test(String(l.raison || '')))
+  const debitsLus = debitsPourPaiements(lignesBanque || [], libPrets)
     .map((l) => { const pour = bienDuDebit(l, (biens || []).map((b) => b.nom)); return pour ? { ...l, pour } : l; }); // D346
   // D250 : débits du compte du gérant à la suite des débits bancaires (mêmes index pour relierPaiements et pieceDe)
   const debitsTous = [...debitsLus, ...(releves && Array.isArray(releves.debitsMandant) ? releves.debitsMandant : [])];
