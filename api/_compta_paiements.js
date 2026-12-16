@@ -341,7 +341,10 @@ export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, 
     const V = releves.versements.filter((v) => v && v.id && !v.mandant && v.centimes > 0 && /^\d{4}-\d\d-\d\d$/.test(String(v.du)) && /^\d{4}-\d\d-\d\d$/.test(String(v.au)))
       .map((v) => ({ v, bs: [...new Set(releves.lignes.filter((l) => l && l.versement === v.id && l.bien).map((l) => l.bien))], p: sansAccent(v.payeur) }))
       .filter((x) => x.bs.length)
-      .map((x) => ({ ...x, cand: C.filter((c) => c.c === x.v.centimes && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : !!x.p && c.lib.includes(x.p))) }));
+      .map((x) => ({ ...x, cand: C.filter((c) => c.c === x.v.centimes && jour(c.date) >= jour(x.v.du) && jour(c.date) <= jour(x.v.au) && (c.bs ? c.bs.some((b) => x.bs.includes(b)) : !!x.p && c.lib.includes(x.p))) }))
+      // D364 : plusieurs crédits au centime dans la fenêtre (virement du gérant + virement interne du propriétaire du même montant sur
+      // le compte du bien) : seul celui dont le libellé nomme le payeur est gardé, s'il est l'unique à le nommer ; sinon rien (inchangé)
+      .map((x) => { const re = x.p ? new RegExp(`(^|[^a-z0-9])${x.p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`) : null; const n = x.cand.length > 1 && re ? x.cand.filter((c) => re.test(c.lib)) : []; return n.length === 1 ? { ...x, cand: n } : x; });
     const vise = new Map();
     for (const x of V) for (const c of x.cand) vise.set(c.i, (vise.get(c.i) || 0) + 1);
     const vu = new Map();
