@@ -15,7 +15,7 @@ import { coeur } from '../api/_coeur/index.js';
 import { lireVue, agir, lecteurs } from '../api/_coeur/api.js';
 import { lecteursAgenda } from '../api/_coeur/agendaVue.js';
 import { ajouterJours } from '../api/_coeur/dates.js';
-import { MESURE } from './contraste.mjs';
+import { MESURE, LARGEUR } from './contraste.mjs';
 
 let pw = null;
 try { pw = createRequire(import.meta.url)('playwright'); } catch { /* pas dans ce dossier */ }
@@ -338,6 +338,16 @@ for (const [nom, scheme, regl] of [['clair', 'light', {}], ['sombre', 'dark', {}
   for (const v of ['resume', 'rdv', 'attends', 'reponses', 'projets', 'idees', 'programme', 'asavoir', 'faitseul', 'reglages']) {
     await pg.evaluate((w) => /** @type {any} */ (document.querySelector(`#h8-nav [data-aller="${w}"]`)).click(), v); await pg.waitForTimeout(600); await mesurer(v);
   }
+  await cx.close();
+}
+// C176 (ECR2, É9) : l'accueil à toutes les largeurs, texte à 100, 150 et 200 %
+for (const taille of [100, 150, 200]) for (const [width, height] of [[1000, 860], [1280, 860], [1903, 1000]]) {
+  await nouveauMonde();
+  const cx = await b.newContext({ viewport: { width, height }, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'light' });
+  await cx.addInitScript((r) => localStorage.setItem('qg_reglages', JSON.stringify(r)), { taille });
+  const pg = await cx.newPage(); await pg.route('**/api/tri', (r) => r.fulfill({ status: 200, body: '{}' }));
+  await pg.goto(URL_); await pg.waitForSelector('.h8-carte'); await pg.waitForTimeout(900);
+  const l = await pg.evaluate(LARGEUR); verifier(!l.length, `C176 (ECR2) ${width} × ${height}, ${taille} % : l'accueil tient ${l.slice(0, 4).join(' | ')}`);
   await cx.close();
 }
 await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 5000))]); s.closeAllConnections?.(); s.close(); // sous Windows, la fermeture de Chromium peut ne jamais rendre la main
