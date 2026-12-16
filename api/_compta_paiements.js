@@ -83,8 +83,10 @@ export function citesDe(lignes, D, pris, an) {
         if (trouves.has(`${k}|${f}`)) continue;
         const deja = new Set(trouves.values());
         const ds = D.filter((x) => !x.credit && !pris.has(x.i) && !deja.has(x) && x.c === mt && banque[1].test(sansAccent(x.compte)) && jour(x.date) >= d0 && jour(x.date) <= d0 + 5 && (!x.bien || x.bien === c.bien) && (!x.pour || x.pour === c.bien));
-        if (ds.length !== 1) { ko = true; break; }
-        trouves.set(`${k}|${f}`, ds[0]);
+        // « 45,59 + 45,59 + 45,59 » : autant de débits identiques que de fois cité, ni plus ni moins
+        const total = montants.filter((x) => x === mt).length;
+        if (ds.length !== total - f + 1) { ko = true; break; }
+        ds.sort((x, y) => x.i - y.i); trouves.set(`${k}|${f}`, ds[0]);
       }
       if (ko) break;
     }

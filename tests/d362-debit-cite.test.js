@@ -40,3 +40,20 @@ test('BLOQUANT D362 : pièce nommée : bon de livraison ; « Rangé » si l\'obj
   assert.ok(!pieceAchatNommee({ justificatif: 'Rangé', objet: 'Kit (sans ticket)' }));
   assert.ok(!pieceAchatNommee({ justificatif: 'Rangé', objet: 'Kit, ticket perdu' }));
 });
+
+test('BLOQUANT D362 : pièce d\'un groupe cité aux débits mêlés (justifié + décidé) = jointe si la ligne nomme sa pièce ; sinon manquante', async () => {
+  const { pieceDe } = await import('../api/_compta_cashflow.js');
+  const D = [{ statut: 'justifié', justif: 'LMNP31/B/f.pdf' }, { statut: 'décidé', raison: 'lmnp B' }];
+  const pay = { comment: 'somme', detail: 'débit cité au registre (3 ligne(s) = 2 débit(s))', debits: [{ i: 0 }, { i: 1 }] };
+  assert.equal(pieceDe({ justificatif: 'LMNP31/B/facture.pdf' }, pay, D).statut, 'jointe');
+  assert.equal(pieceDe({ justificatif: 'Relevé' }, pay, D).statut, 'manquante');
+  assert.equal(pieceDe({ justificatif: 'LMNP31/B/facture.pdf' }, { ...pay, detail: 'autre' }, D).statut, 'manquante');
+});
+
+test('BLOQUANT D362 : « 45,59 + 45,59 + 45,59 » = trois débits identiques, ni plus ni moins', () => {
+  const c = l('a', 13677, 'débits SG 30/03 45,59 + 45,59 + 45,59');
+  const trois = [deb(45.59, '2031-03-31'), deb(45.59, '2031-03-31'), deb(45.59, '2031-03-31')];
+  assert.equal(relierPaiements({ lignes: [c], debits: trois, an: 2031 }).get('a').debits.length, 3);
+  assert.notEqual(relierPaiements({ lignes: [c], debits: trois.slice(0, 2), an: 2031 }).get('a').comment, 'somme');
+  assert.notEqual(relierPaiements({ lignes: [c], debits: [...trois, deb(45.59, '2031-04-01')], an: 2031 }).get('a').comment, 'somme');
+});

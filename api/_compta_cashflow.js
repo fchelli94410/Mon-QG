@@ -55,6 +55,8 @@ export function pieceDe(c, pay, debits) {
     if (L.length && L.every((l) => l.entree)) return pieceAchatNommee(c) ? { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true } : { statut: 'manquante' };
     // D351 : débit relié (décidé, sans papier au pointage) d'une ligne qui nomme sa pièce d'achat : pièce nommée, pas encore relue
     if (L.length && L.every((l) => l.statut === 'décidé' && !/hors\s+lmnp|perso/i.test(String(l.raison || ''))) && pieceAchatNommee(c)) return { statut: 'jointe', source: `nommée au registre, pas encore relue : ${nommee}`, nommee: true };
+    // D362 : débits cités au registre de natures mêlées (l'un justifié par son papier, l'autre décidé ou perso par défaut) : chacun a sa pièce
+    if (pay.comment === 'somme' && /cité au registre/.test(String(pay.detail || '')) && L.length && L.every((l) => (l.statut === 'justifié' && l.justif) || ((l.defaut || (l.statut === 'décidé' && !/hors\s+lmnp|perso/i.test(String(l.raison || '')))) && pieceAchatNommee(c)))) return { statut: 'jointe', source: L.map((l) => (l.statut === 'justifié' && l.justif ? String(l.justif) : `nommée au registre, pas encore relue : ${nommee}`)).join(' + '), nommee: true };
     return { statut: 'manquante' };
   }
   // relecture D245 : retenue ou bouton : la colonne Justificatif doit NOMMER un papier (relevé, rapport, facture…), jamais « manquant » ou « ? » ;
