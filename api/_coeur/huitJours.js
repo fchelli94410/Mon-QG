@@ -172,6 +172,11 @@ export async function rdvAnnee(rdv, debut, fin) {
   return { agenda: 'ok', evenements: r.flatMap((x) => x.evenements || []).filter((e) => { const k = e.id || `${e.debut}|${e.titre}`; return vus.has(k) ? false : !!vus.add(k); }) };
 }
 
+/** C166 : une carte cochée puis archivée reste faite ; elle sort seulement des 8 jours (repère du jour dans qg_etat, aucun statut changé). */
+const RANGEE = 'huit-range:';
+const repere = (x, auj) => `${auj}|${x.fait_le || ''}`; // recochée plus tard : un autre repère, elle se voit de nouveau
+const cochee = (t, r) => (t ? t.statut === 'faite' : r.statut !== 'ouverte' && r.ferme_raison === 'reponse');
+
 /**
  * La vue « huit » : Résumé et 8 jours. deps : rdv (lecture d'Outlook), sources (D1, D6), q (question du jour), idees.
  * C152 : d peut être une promesse (les autres lectures partent sans l'attendre) ; ch = chrono du journal Vercel (vueJour.js).
@@ -185,13 +190,16 @@ export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = 
   /** @type {(nom: string, p: Promise<any>) => Promise<any>} */
   const et = (nom, p) => (ch ? ch.etape(nom, p) : p);
   const pD = et('donnees', Promise.resolve(dP));
-  const [d, rv, toutesT, toutesR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps] = await Promise.all([
+  const [d, rv, lusT, lusR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps, rangees] = await Promise.all([
     pD, et('agenda', rdvAnnee(rdv, debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' }))),
     et('taches', lire(() => c.base.lire('qg_taches'))), et('relances', lire(() => c.base.lire('qg_relances').then(attentesVisibles))), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
     et('sources', sources()), et('dossiers', lire(async () => (await import('./dossiersCoeur.js')).nombreEnCours(c.base, (await pD).taches))),
     et('fait_seul', lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj))), et('idees', idees ? avant(lire(idees), 2500) : Promise.resolve(null)),
-    et('preparations', avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500)) // AGE14 (C95), en même temps que le reste
+    et('preparations', avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500)), // AGE14 (C95), en même temps que le reste
+    lire(() => c.base.etats(RANGEE))
   ]);
+  const sortie = (x, faite) => faite && !!rangees && rangees[x.id] === repere(x, auj); // C166
+  const toutesT = lusT && lusT.filter((t) => !sortie(t, cochee(t, null))), toutesR = lusR && lusR.filter((r) => !sortie(r, cochee(null, r)));
   const agendaOk = rv.agenda === 'ok';
   const faites = toutesT ? toutesT.filter((t) => t.statut === 'faite') : null;
   const fermees = toutesR ? toutesR.filter((r) => r.statut !== 'ouverte') : null;
@@ -207,7 +215,7 @@ export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = 
   const nbRdv8 = agendaOk ? jours.reduce((n, j) => n + j.cartes.filter((x) => x.genre === 'rdv').length, 0) : null;
   return {
     aujourdhui: auj, date: dateLongue(auj), jours, agenda: rv.agenda,
-    resume: { genres: nombres({ taches: toutesT, relances: toutesR, evenements: agendaOk ? rv.evenements : null, liens, mailsLus, jour0: auJour.cartes }, auj), faites_jour: auJour.faites, prevues_jour: auJour.cochables,
+    resume: { genres: nombres({ taches: lusT, relances: lusR, evenements: agendaOk ? rv.evenements : null, liens, mailsLus, jour0: auJour.cartes }, auj), faites_jour: auJour.faites, prevues_jour: auJour.cochables,
       retard_jour: auJour.cartes.filter((k) => k.retard > 0 && !k.faite).length }, // C122 (R2) : « dont N en retard »
     tuiles: { attends: attentesOuvertes(d.relances), reponses: reponsesPretes(liens, d.taches), agenda: nbRdv8, dossiers: dossiersN, idees: Array.isArray(lesIdees) ? lesIdees.length : null,
       unjour: d.taches.filter((t) => !t.date && !horsListe(t)).length, asavoir: manque.length + s.alertes.length, faitseul: Array.isArray(faitSeul) ? faitSeul.length : null },
@@ -236,7 +244,7 @@ async function placerTout(c, ids, jour, auj) {
  * Écritures des 8 jours (TAC11, TAC12, ECR25). Le cœur, puis Notion par miroir.js (api/_cascade.js).
  * - glisser { id, jour, ids? } : nouvelle date si le jour change (tâche : deplacerTache ; relance ou échéance future :
  *   reporterRelance), puis place à la main dans ce jour (ids = les cartes du jour dans l'ordre, sans les rendez-vous) ;
- * - archiver { id } : tâche Archivée (« effacée, pas faite »), relance close ; desarchiver { id } : remise ouverte.
+ * - archiver { id } : tâche Archivée (« effacée, pas faite »), relance close ; carte déjà cochée : elle reste faite et sort de l'écran (C166) ; desarchiver { id } : remise ouverte.
  * @param {any} c @param {any} a @param {string} auj
  */
 export async function agirHuit(c, a, auj) {
@@ -263,13 +271,15 @@ export async function agirHuit(c, a, auj) {
     return { ok: true, message: change ? `Déplacée à ${nomJour(jour)}` : '', avant: dateAvant || null };
   }
   if (a.action === 'archiver') {
-    if (t ? t.statut !== 'ouverte' : r.statut !== 'ouverte') return { ok: false, message: 'Une carte faite ne s’archive pas' }; // relecture DC09 (2)
+    if (cochee(t, r)) { await c.base.etatEcrire(RANGEE + id, repere(t || r, auj)); return { ok: true, message: 'Archivée (elle reste faite)' }; } // C166
+    if (t ? t.statut !== 'ouverte' : r.statut !== 'ouverte') return { ok: false, message: 'Déjà archivée' };
     if (r && r.genre === 'echeance' && r.prochaine && r.prochaine <= auj) return { ok: false, message: 'Une échéance due ne s’archive pas : règle-la' }; // relecture DC09 (11), GAR2
     if (t) { const x = await c.supprimerTache(id); await copierTache(x && x.tache, 'supprimee'); }
     else { const x = await c.fermerRelance(id, 'abandon'); await copierRelance(x && x.relance, 'abandon'); }
     return { ok: true, message: 'Archivée (rien n’est supprimé)' };
   }
   if (a.action === 'desarchiver') {
+    if (cochee(t, r) && (await c.base.etats(RANGEE))[id]) { await c.base.etatEcrire(RANGEE + id, ''); return { ok: true, message: 'Remise' }; } // C166 : elle revient cochée
     if (t) { const x = await c.rouvrirTache(id); await copierTache(x && x.tache, 'rouverte'); return { ok: true, message: 'Remise' }; }
     const avantR = await c.base.un('qg_relances', 'id', id);
     if (avantR.statut === 'ouverte') return { ok: true, message: 'Déjà ouverte' };

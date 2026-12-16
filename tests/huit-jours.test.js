@@ -208,10 +208,9 @@ test('Relecture DC09 (GRAVE 1, E3) : une échéance de demain, affichée aujourd
   assert.equal(t.message, '');
 });
 
-test('Relecture DC09 (2, 4, 11) : une carte faite ne se glisse ni ne s’archive ; une échéance due ne s’archive pas', async () => {
+test('Relecture DC09 (2, 4, 11) : une carte faite ne change pas de jour ; une échéance due ne s’archive pas', async () => {
   const { c } = monde();
   assert.equal((await api.agir({ action: 'glisser', id: 't-faite', jour: J(2) }, c)).ok, false);
-  assert.equal((await api.agir({ action: 'archiver', id: 't-faite' }, c)).ok, false);
   assert.equal((await api.agir({ action: 'archiver', id: 'e-due' }, c)).ok, false);
   const v = await vue(c, 'huit');
   assert.equal(v.jours[0].cartes.find((x) => x.id === 't-faite').glissable, false);
@@ -384,4 +383,26 @@ test('C165 : après un glisser, l’écran n’est ni vidé ni refait (ordinateu
   const lire = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
   assert.match(lire('huit.js'), /if \(r\.message\) chargerPlanche\('jour', \{ calme: true \}\)/);
   for (const f of ['huit.js', 'jours-tel.js']) assert.match(lire(f), /accorderListe\(/, f);
+});
+
+test('C166 : une carte cochée s’archive : elle reste faite, sort des 8 jours et du compte ; « Annuler » la remet cochée', async () => {
+  const { c, base } = monde();
+  await api.agir({ action: 'relance_reponse', id: 'r-1' }, c);
+  const carte = async (id) => (await vue(c, 'huit')).jours.flatMap((j) => j.cartes).find((x) => x.id === id);
+  const v0 = await vue(c, 'huit'), avant = v0.jours[0], mois = v0.resume.genres.map((g) => g.valeurs.slice(1));
+  for (const [id, table] of [['t-faite', 'qg_taches'], ['r-1', 'qg_relances']]) {
+    const x0 = { ...base.tables[table].find((x) => x.id === id) };
+    assert.equal((await carte(id)).faite, true, id);
+    assert.equal((await api.agir({ action: 'archiver', id }, c)).ok, true);
+    assert.equal(await carte(id), undefined, id + ' sortie de l’écran');
+    assert.deepEqual(base.tables[table].find((x) => x.id === id), x0, id + ' : rien ne change dans le cœur, elle reste faite');
+    assert.equal((await api.agir({ action: 'desarchiver', id }, c)).ok, true);
+    assert.equal((await carte(id)).faite, true, id + ' revient cochée');
+  }
+  await api.agir({ action: 'archiver', id: 't-faite' }, c);
+  const apres = (await vue(c, 'huit')).jours[0];
+  assert.deepEqual((await vue(c, 'huit')).resume.genres.map((g) => g.valeurs.slice(1)), mois, 'semaine, mois et année comptent toujours ce qui est fait');
+  await api.agir({ action: 'annuler', id: 't-faite' }, c); await api.agir({ action: 'faite', id: 't-faite' }, c);
+  assert.equal((await carte('t-faite')).faite, true, 'recochée : elle se voit de nouveau');
+  assert.equal(apres.faites, avant.faites - 1); assert.equal(apres.cochables, avant.cochables - 1);
 });

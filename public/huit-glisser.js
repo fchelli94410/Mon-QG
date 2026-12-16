@@ -49,13 +49,14 @@ export function brancherGlisser(racine, { deposer, archiver }) {
     const col = x.place.closest('.h8-col');
     x.li.classList.add('h8-vol'); x.place.replaceWith(x.li); x.li.hidden = false;
     voler(x);
-    if (col) deposer(x.li, col);
+    if (col && !x.seule) deposer(x.li, col);
   };
   addEventListener('pointerup', finir);
   addEventListener('pointercancel', (e) => { if (g && !g.parti) { clearTimeout(g.minuteur); g = null; } else finir(e); });
 
   function partir(x, y) {
-    if (g.li.dataset.glisse === '0') { g.li.classList.add('fixe'); setTimeout(() => g && g.li.classList.remove('fixe'), 500); g = null; return; } // GAR2, C95
+    g.seule = g.li.classList.contains('faite') && g.li.dataset.genre !== 'rdv'; // C166 : une carte cochée se prend seulement pour l'archiver ; lâchée ailleurs, elle revient
+    if (g.li.dataset.glisse === '0' && !g.seule) { g.li.classList.add('fixe'); setTimeout(() => g && g.li.classList.remove('fixe'), 500); g = null; return; } // GAR2, C95
     const r = g.li.getBoundingClientRect(), p = document.getElementById('h8-planche');
     g.parti = true; g.dx = g.x - r.left; g.dy = g.y - r.top; g.cx = x; g.cy = y; // C165 : tenue là où on l'a prise
     g.fantome = g.li.cloneNode(true); g.fantome.className += ' h8-fantome'; g.fantome.style.width = r.width + 'px';
@@ -71,7 +72,7 @@ export function brancherGlisser(racine, { deposer, archiver }) {
   function boucle() {
     if (!g || !g.parti) return;
     const p = g.planche, b = p && p.getBoundingClientRect(), l = g.place.closest('.h8-cartes'), q = l && l.getBoundingClientRect();
-    if (g.bouge) g.demarre = true;
+    if (g.bouge && !g.seule) g.demarre = true;
     if (g.demarre && b) { const v = vitesseBord(g.cx - b.left, b.right - g.cx), av = p.scrollLeft; if (v) { p.scrollLeft += v; if (p.scrollLeft !== av) g.bouge = true; } }
     if (g.demarre && q && g.cx >= q.left && g.cx <= q.right) { const v = vitesseBord(g.cy - q.top, q.bottom - g.cy), av = l.scrollTop; if (v && l.scrollHeight > l.clientHeight + 4) { l.scrollTop += v; if (l.scrollTop !== av) g.bouge = true; } }
     if (g.bouge) suivre();
@@ -83,7 +84,7 @@ export function brancherGlisser(racine, { deposer, archiver }) {
     g.fantome.style.transform = `translate3d(${x - g.dx}px, ${y - g.dy}px, 0) rotate(2.5deg)`;
     const arch = document.getElementById('h8-archive'), dessus = !!arch && dans(arch.getBoundingClientRect());
     if (arch) arch.classList.toggle('dessus', dessus);
-    if (dessus || !g.planche || !dans(g.planche.getBoundingClientRect())) return;
+    if (dessus || g.seule || !g.planche || !dans(g.planche.getBoundingClientRect())) return;
     const col = [...g.planche.querySelectorAll('.h8-col')].find((c) => { const r = c.getBoundingClientRect(); return x >= r.left && x <= r.right; }); // toute la hauteur : une colonne courte reçoit aussi
     if (!col) return;
     const liste = col.querySelector('.h8-cartes'), apres = carteSous([...liste.querySelectorAll(':scope > .h8-carte:not([hidden]):not([data-genre="rdv"])')], y); // jamais au-dessus d'un rendez-vous (ils restent en tête)

@@ -132,7 +132,7 @@ test('B1 : 4 onglets du téléphone et le micro (C145) ; versions des fichiers n
   assert.match(onglets, /id="parler-tel" class="tel-seul"/);
   assert.match(html, /tel\.css\?v=18/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=18', '/jours-tel.js?v=22', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=18', '/jours-tel.js?v=23', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
@@ -207,4 +207,10 @@ test('C145 : une seule case « Notes » : le mot, sinon la description corrigée
 
 test('C156 : tenir une tâche ou une relance montre « Lâcher ici pour archiver » ; jamais une échéance ni un rendez-vous', () => {
   assert.deepEqual(['tache', 'relance', 'echeance', 'rdv'].map(archivable), [true, true, false, false]);
+});
+
+test('C166 : une carte cochée à l’instant puis archivée : « fait » part avant « archiver » (téléphone et ordinateur)', () => {
+  const lire = (n) => fs.readFileSync(new URL(`../public/${n}`, import.meta.url), 'utf8');
+  assert.match(lire('jours-tel.js'), /await li\.partir\(\);\s+const r = await o\.action\(\{ action: 'archiver'/);
+  assert.match(lire('huit.js'), /await li\.envoi\.catch[^\n]+\s+const r = await o\.action\(\{ action: 'archiver'/);
 });
