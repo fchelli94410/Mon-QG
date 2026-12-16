@@ -268,6 +268,10 @@ test('C164 : au tri, un modèle muet laisse la place au suivant en 15 s au plus 
 });
 
 test('C168 : au tri, un modèle resté muet passe après les autres pendant 30 min, sans être écarté ; autres appels inchangés', async () => {
+  // l'attente du modèle muet est un minuteur « unref » (api/_gemini.js) : un minuteur gardé tient la boucle d'événements en vie le
+  // temps du test, sinon node annule le test (« Promise resolution is still pending ») selon l'ordre des tests (recette 16/12)
+  const garde = setInterval(() => {}, 1000);
+  try {
   const b = base(), vus = /** @type {string[]} */ ([]); let muet = true;
   const fe = async (u, o) => { vus.push(modele(u)); return muet && modele(u) === MODELES[0] ? new Promise(() => {}) : bonne(o); };
   const appel = (maintenant, o = {}) => appelerGemini('essai', { base: b, cle: CLE, fe, tri: true, delaiMs: 2000, maintenant, lire: () => 'ok', ...o });
@@ -279,4 +283,5 @@ test('C168 : au tri, un modèle resté muet passe après les autres pendant 30 m
   await appel(T + 5 * 60e3, { tri: false }); assert.deepEqual(vus.splice(0), [MODELES[0]], 'hors tri : même ordre qu’avant');
   await appel(T + 6 * 60e3, { modeles: [MODELES[0]] }); assert.deepEqual(vus.splice(0), [MODELES[0]], 'seul disponible : appelé quand même');
   await appel(T + 31 * 60e3); assert.deepEqual(vus.splice(0), [MODELES[0]], 'après 30 min : de nouveau le premier');
+  } finally { clearInterval(garde); }
 });
