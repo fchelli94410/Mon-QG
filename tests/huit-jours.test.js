@@ -372,3 +372,16 @@ test('C104 : ajouter entre deux = action ajouter avec le jour puis glisser à ce
   const h = fs.readFileSync(new URL('../public/huit.js', import.meta.url), 'utf8');
   assert.match(h, /ids\.splice\(rang < 0 \? ids\.length : rang, 0, nv\.id\); await o\.action\(\{ action: 'glisser'/);
 });
+
+test('C165 : défilement seul près d’un bord (ordinateur) : 0 au milieu, de plus en plus vite vers le bord, 18 px par image au plus', async () => {
+  const { vitesseBord } = await import('../public/huit-glisser.js');
+  assert.equal(vitesseBord(400, 400), 0); assert.equal(vitesseBord(70, 900), 0);
+  assert.equal(vitesseBord(0, 900), -18); assert.equal(vitesseBord(900, -5), 18);
+  assert.ok(vitesseBord(900, 20) > vitesseBord(900, 50));
+});
+
+test('C165 : après un glisser, l’écran n’est ni vidé ni refait (ordinateur et téléphone)', () => {
+  const lire = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  assert.match(lire('huit.js'), /if \(r\.message\) chargerPlanche\('jour', \{ calme: true \}\)/);
+  for (const f of ['huit.js', 'jours-tel.js']) assert.match(lire(f), /accorderListe\(/, f);
+});

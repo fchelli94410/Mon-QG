@@ -134,9 +134,9 @@ body.tel .jt-det { overflow-wrap: break-word; min-width: 0; }
 body.tel .jt-carte.faite .t, body.tel .jt-carte.faite .d { color: var(--gris); }
 body.tel .jt-carte.trou { background: rgba(0, 0, 0, .07); box-shadow: none; }
 body.tel .jt-carte.trou > * { visibility: hidden; }
-body.tel .jt-fantome { position: fixed; z-index: 30; margin: 0; list-style: none; pointer-events: none; transform: rotate(2.5deg); box-shadow: 0 12px 28px rgba(0, 0, 0, .22) !important; }
+body.tel .jt-fantome { will-change: transform; position: fixed; z-index: 30; margin: 0; list-style: none; pointer-events: none; transform: rotate(2.5deg); box-shadow: 0 12px 28px rgba(0, 0, 0, .22) !important; }
 body.tel .a4.jt.glisse .jt-liste { scroll-behavior: auto; }
-body.tel .a4.jt.glisse .jt-jours { scroll-snap-type: none; scroll-behavior: auto; } /* C133 : défilement continu pendant qu’on tient une carte ; calage au lâcher */
+body.tel .a4.jt.cale .jt-jours, body.tel .a4.jt.glisse .jt-jours { scroll-snap-type: none; scroll-behavior: auto; } /* C133 : défilement continu pendant qu’on tient une carte ; calage au lâcher */
 body.tel .a4.jt.bord-g .jt-jours { box-shadow: inset 10px 0 0 rgba(var(--calque), .25); }
 body.tel .a4.jt.bord-d .jt-jours { box-shadow: inset -10px 0 0 rgba(var(--calque), .25); }
 body.tel .jt-vide { margin: 4px 16px 2px; font-size: 1.118rem; color: var(--gris); }

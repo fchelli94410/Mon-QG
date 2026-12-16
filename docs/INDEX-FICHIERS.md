@@ -315,6 +315,7 @@
 | `public/pages7.css` | Lot 7 : styles des pages Idées et Réglages (gros boutons en segments, revue en grand ; contraste, sombre, texte agrandi, mouvement réduit), à lier dans index.html par l’intégrateur |
 | `public/huit.js` | DC09 (É9, É10) : version ordinateur (≥ 1 000 px, appareil bureau) : menu de gauche, Résumé, 8 jours façon Trello (rond à cocher, + Ajouter une carte, archive) ; branché par jour.js |
 | `public/huit-glisser.js` | DC09 (TAC11, TAC12, ECR25) : glisser une carte (souris 6 px, doigt 450 ms), fantôme penché, place vide, bande « Archiver » |
+| `public/glisse-doux.js` | C165 : mouvements des cartes communs à l’ordinateur et au téléphone (les voisines glissent, une liste relue garde ses cartes et son défilement) |
 | `public/huit-fiche.js` | DC09 (ECR27, ECR35, ECR38 à ECR42, C97) et revue d’écran (C105, C106) : fiche au milieu de l’écran comme Trello, remplie par Claude (description, trois lignes, commentaires et activité), Fait / Reçu en haut, « Sources » dépliables, Déplacer à…, Archiver ; fiche d’un rendez-vous avec « Ouvrir dans l’agenda » |
 | `public/huit-ecrire.js` | ECR43 (C100, C105) : écrire sur place dans la fiche des 8 jours (titre d’une tâche, description) ; Entrée ou appui ailleurs enregistre, Échap annule ; actions « titre » et « description » du cœur |
 | `public/huit.css` | DC09 : styles de la version ordinateur (seulement sous body.pc8 ; couleurs de la maquette validée) |
