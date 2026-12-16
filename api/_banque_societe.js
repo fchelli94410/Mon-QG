@@ -20,7 +20,7 @@ import { jugerBanque, STATUTS_BANQUE, statutJuge, couvertureDesLignes, couvertur
 // V5 (06/12) : règles uniques du rapprochement relevé ↔ pièce : montant au centime, fenêtre écrite par type de pièce, tiers
 // concordant, somme exacte, une pièce pour une ligne au plus (api/_rapprochement.js)
 import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom, question, echeanceExacte, registrePieces } from './_rapprochement.js';
-import { rapprocherDevise, tauxInfo, CONFIG as CONFIG_FACTURES } from './_facture_controle.js';
+import { rapprocherDevise, tauxInfo, lireDevise, CONFIG as CONFIG_FACTURES } from './_facture_controle.js';
 import { MOTS_UTILISATEUR } from './_config.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -237,7 +237,10 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
   // facture en devise peut payer n'est jamais pris par le pointage par le nom (les factures en devise passent avant)
   // 2e relecture : pièce dont le contrôle dit devise ≠ EUR (devis en dollars compris) ou « pas une facture » : jamais un justificatif
   // par son nom (mise de côté du pointage par le nom et des groupes) ; papier sans contrôle lu : « à vérifier (contrôle non lu) »
-  const parId = new Map(fs.filter((f) => f.id).map((f) => [f.id, f])), ctl = (controles || []).filter((c) => c && c.id);
+  const parId = new Map(fs.filter((f) => f.id).map((f) => [f.id, f]));
+  // D374 : la devise et le montant écrits dans le NOM du fichier (« 4214 THB », « 29,04 USD », « 340,80 € ») passent avant ceux du
+  // contrôle lu dans le texte (OCR) : le contrôle avait pris un ticket en bahts pour des dollars ; nom muet ou signe seul (« 340,80 € ») = contrôle gardé (relecture)
+  const ctl = (controles || []).filter((c) => c && c.id).map((c) => { const f = parId.get(c.id), n = f ? lireDevise(String(f.nom).replace(/\.\w{2,4}$/, '')) : null; return n && n.devise && n.devise !== c.devise && new RegExp(`\\b${n.devise}\\b`).test(String(f.nom)) ? { ...c, devise: n.devise, montant_devise: n.montant, deviseLue: c.devise, deviseDe: 'nom du fichier' } : c; });
   const ctlDe = new Map(ctl.map((c) => [c.id, c])), pasFacture = (c) => (c.infos || []).includes('pas une facture');
   const enDeviseTous = ctl.filter((c) => parId.has(c.id) && c.devise && c.devise !== 'EUR' && !pasFacture(c)).map((c) => ({ f: parId.get(c.id), c }));
   const { garde: enDevise, doutes } = uneParPiece(enDeviseTous);

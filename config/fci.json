@@ -1046,6 +1046,12 @@
     "lib": "Honoraires comptables (Capex)"
    },
    {
+    "re": "Fideliance",
+    "compte": "622600",
+    "sens": "debit",
+    "lib": "Honoraires comptables (Fideliance)"
+   },
+   {
     "re": "SFR|Radioteleph|Free (Telecom|Mobile)",
     "compte": "626000",
     "lib": "Téléphone et internet"
