@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { operationsLues, parAnnee, csvOperations, operationsARanger, nomOperations, prendreTitres } from '../pc/titres-cragr.mjs';
+import { operationsLues, parAnnee, csvOperations, operationsARanger, nomOperations, ecrireOperations, prendreTitres } from '../pc/titres-cragr.mjs';
 
 const L = (quoi, date, montant = '- 1\u202f000,50 €') => [`${quoi}\nVALEUR A - FR0000000001`, '10', montant, '-1,50 €', date];
 test('D282 : chaque opération est recopiée telle quelle ; une ligne illisible est dite, jamais devinée', () => {
@@ -32,6 +32,12 @@ test('D282 : rangé chez la société ; ligne changée ou retirée par la banque
   fs.mkdirSync(path.dirname(premier[0].vers), { recursive: true });
   for (const [range, attendu] of [[['1', '2'], [`${nom}.csv`]], [['1', '2', '2'], []], [['1', '2', '2', '3'], [`${nom} (lu le 2026-12-16).csv`]], [['1', '2', '9'], [`${nom} (lu le 2026-12-16).csv`]]]) { fs.writeFileSync(premier[0].vers, csv('2026-12-01', ...range)); assert.deepEqual(noms(operationsARanger(s, r, sites)), attendu, range.join()); }
   assert.deepEqual(operationsARanger(s, r, [{ ...sites[0], comptetitres: false }]), []);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+test('D282 : mêmes opérations relues après le 31 décembre : l\'historique annuel est écrit', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'titres-')), ops = operationsLues([L('VENTE', '02/03/2026')]).operations, pris = {}, b = { pris: 0, deja: 0 };
+  for (const jour of ['2026-12-30', '2026-12-31', '2027-01-05', '2027-01-06']) ecrireOperations(ops, 'C', { id: 'banque' }, b, { jour, pris, sortie: d });
+  assert.deepEqual([b, fs.readdirSync(d).sort()], [{ pris: 2, deja: 2 }, ['banque - Historique des operations compte titres 2026.csv', 'banque - Mouvements compte titres en cours 2026.csv']]);
   fs.rmSync(d, { recursive: true, force: true });
 });
 test('D283 : un site pas encore codé n\'est jamais ouvert (il prendrait la session du compte principal)', () => {

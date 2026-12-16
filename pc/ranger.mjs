@@ -289,7 +289,8 @@ function main() {
       }
     }
   }
-  for (const c of operationsARanger(FACTURES_SITES, ONEDRIVE, SEUL ? [] : BANQUES)) { // D282 : historique des titres, un CSV par année
+  let titres = []; try { titres = operationsARanger(FACTURES_SITES, ONEDRIVE, SEUL ? [] : BANQUES); } catch (e) { lignes.push([`pas lu (${e.code || 'erreur'})`, 'titres', FACTURES_SITES, '']); }
+  for (const c of titres) { // D282 : historique des titres, un CSV par année
     try { if (GO) { fs.mkdirSync(path.dirname(c.vers), { recursive: true }); fs.copyFileSync(c.de, c.vers); } lignes.push([c.change ? 'copie (ligne changee par la banque)' : 'copie', 'titres', c.de, c.vers]); stats.copies++; } catch (e) { lignes.push([`pas copie (${e.code || 'erreur'})`, 'titres', c.de, c.vers]); } // ouvert dans Excel : la nuit suivante
   }
   const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');

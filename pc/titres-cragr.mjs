@@ -64,6 +64,16 @@ export function operationsARanger(sortie, racine, sites) {
   }));
 }
 
+/** Écrit un CSV par année si la liste a changé ou si l'année vient de finir (le nom du fichier change, donc la clé aussi). */
+export function ecrireOperations(operations, compte, s, b, o) {
+  for (const [an, liste] of Object.entries(parAnnee(operations, o.jour))) {
+    const nom = nomOperations(s.id, an, o.jour), empreinte = `${liste.length}|${liste.map((x) => Object.values(x).join('~')).join('#')}`;
+    if (o.pris[`titres|${nom}`] === empreinte) { b.deja++; continue; }
+    fs.writeFileSync(path.join(o.sortie, nom), csvOperations(liste, { compte, jour: o.jour }));
+    o.pris[`titres|${nom}`] = empreinte; b.pris++; o.garder?.();
+  }
+}
+
 const cliquer = (l) => l.evaluate((e) => /** @type {HTMLElement} */ (e.closest('a, button, [role=tab]') || e).click());
 
 /** Lit l'historique et écrit les CSV. N'arrête jamais la prise des documents : un échec est dit au journal, rien n'est écrit. */
@@ -99,12 +109,7 @@ export async function prendreTitres(page, s, b, fin, o) {
     }
     const { operations, refusees } = operationsLues(await c.evaluate(() => [...document.querySelectorAll('table tbody tr')].map((r) => [...r.querySelectorAll('td')].map((x) => /** @type {HTMLElement} */ (x).innerText))));
     if (reste || refusees.length || !operations.length) throw new Error(reste ? 'liste pas entière' : refusees.length ? `${refusees.length} ligne(s) illisible(s)` : 'aucune opération lue');
-    for (const [an, liste] of Object.entries(parAnnee(operations, o.jour))) {
-      const cle = `${s.id}|titres|${an}`, empreinte = `${liste.length}|${liste.map((x) => Object.values(x).join('~')).join('#')}`;
-      if (o.pris[cle] === empreinte) { b.deja++; continue; }
-      fs.writeFileSync(path.join(o.sortie, nomOperations(s.id, an, o.jour)), csvOperations(liste, { compte: entete[1], jour: o.jour }));
-      o.pris[cle] = empreinte; b.pris++; o.garder?.();
-    }
+    ecrireOperations(operations, entete[1], s, b, o);
     o.log(`[${s.id}] compte-titres : ${operations.length} opération(s) lue(s)`);
   } catch (e) { o.log(`[${s.id}] compte-titres : historique pas pris (${e.message.split('\n')[0]})`); } finally {
     if (parti) { await page.goto(accueil, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {}); await page.waitForTimeout(p); }
