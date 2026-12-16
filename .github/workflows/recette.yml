@@ -24,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # 16/12/2026 : openpyxl pour que tests/tableau-sites-excel.test.js tourne (sauté sans lui : D283 avait cassé l'Excel sans alerte)
+      - run: python3 -m pip install --quiet --break-system-packages openpyxl || python3 -m pip install --quiet openpyxl
       - run: npm test
         env:
           # D120 : clé du registre 2025 chiffré (test bloquant D92) ; jamais affichée

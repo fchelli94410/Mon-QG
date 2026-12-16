@@ -38,7 +38,9 @@ from openpyxl.utils import get_column_letter
 
 RACINE = __file__.rsplit('/scripts/', 1)[0]
 depart = json.load(open(f'{RACINE}/config/sites-depart.json', encoding='utf8'))['sites']
-robot = {s['n']: s for s in json.load(open(f'{RACINE}/pc/sites-factures.json', encoding='utf8'))['sites'] if 'n' in s}  # 16/12 : un site sans N° (D283, pas encore prêt) n'a pas de ligne dans l'Excel
+# D283 : un site du robot sans numéro (pas encore dans la liste de départ, ex. second compte Airbnb « pasPret ») n'a pas de ligne
+# dans le tableau : ignoré ici (avant : KeyError 'n', tableau jamais écrit)
+robot = {s['n']: s for s in json.load(open(f'{RACINE}/pc/sites-factures.json', encoding='utf8'))['sites'] if 'n' in s}
 TITRE_DESCRIPTION = 'Description'
 TITRE_ETAT = 'État au 06/12/2026'
 NUMEROS = {x['n'] for x in depart}
