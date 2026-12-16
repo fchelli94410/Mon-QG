@@ -67,7 +67,7 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), entree: !!(l && l.entree), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '' })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut), entree: !!(l && l.entree), piece: l && l.statut === 'justifié' ? cheminPiece(l.justif) : '', pieces: l && l.statut === 'justifié' && String(l.justif || '').includes(' + ') ? String(l.justif).split(' + ').map(cheminPiece).filter(Boolean) : [] })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), persoPris = new Set();
   const lieux = new Set((lignes || []).flatMap((c) => sansAccent(c && c.bien).split(/[^a-z0-9]+/)).filter((m) => m.length >= 4)); // D350
   const reste = [];
@@ -157,6 +157,19 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     if (!dd.length) continue;
     pris.add(dd[0].i);
     for (const c of g) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture répartie entre ${g.length} biens : somme des parts = un débit` }); }
+  }
+  // D356 : débit justifié par le pointage avec PLUSIEURS pièces (« A + B ») : chaque pièce nommée par une seule ligne du registre
+  // (Charge sans débit, ou Perso du même achat), même bien, somme des lignes (TTC) = débit au centime = toutes payées par ce débit
+  for (const x of D) {
+    if (pris.has(x.i) || x.credit || x.defaut || x.pieces.length < 2) continue;
+    const parPiece = x.pieces.map((f) => ({ ch: sansDebit.filter((c) => !mixtes.has(c.id) && memeChemin(cheminPiece(c.justificatif), f)),
+      pe: (persos || []).map((y, j) => ({ y, j })).filter(({ y, j }) => !persoPris.has(j) && y && memeChemin(cheminPiece(y.justificatif), f)) }));
+    if (!parPiece.every((p) => p.ch.length + p.pe.length === 1) || !parPiece.some((p) => p.ch.length)) continue;
+    const ch = parPiece.flatMap((p) => p.ch), pe = parPiece.flatMap((p) => p.pe);
+    if (new Set([...ch.map((c) => c.bien), ...pe.map(({ y }) => y.bien)]).size !== 1 || (x.bien && x.bien !== ch[0].bien)) continue;
+    if (ch.reduce((a, c) => a + (cts(c.montant) || 0), 0) + pe.reduce((a, { y }) => a + (cts(y.montant) || 0), 0) !== x.c) continue;
+    pris.add(x.i); pe.forEach(({ j }) => persoPris.add(j));
+    for (const c of ch) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [x], cle: cleLigne(c), detail: `un débit pour ${x.pieces.length} pièces nommées au registre` }); }
   }
   for (const c of sansDebit) {
     if (mixtes.has(c.id)) continue;
