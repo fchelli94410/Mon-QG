@@ -166,8 +166,18 @@ export async function recuDuTri(r, rep, k) {
   return (await import('./_coeur/recu.js')).recu(c, { notionId: r.id, row: r, par: 'tri', mail: (rep && rep.internetMessageId) || null });
 }
 const coeurDuTri = async () => (await import('./_coeur/index.js')).coeur({ qui: 'tri' });
+/** C167 : fn sur chaque élément, 3 à la fois (Outlook refuse au-delà de 4 demandes ensemble) ; même ordre de résultats. */
+export async function parTrois(liste, fn) {
+  const res = [];
+  for (let i = 0; i < liste.length; i += 3) res.push(...await Promise.all(liste.slice(i, i + 3).map(fn)));
+  return res;
+}
+const filDe = (r) => (String(r.notes || '').match(CID) || [])[1];
 export async function suivreEnvois(at, etat, inbox, debut) {
   let ajoutees = 0, recues = 0, relancees = 0;
+  // C167 : durée de chaque morceau au journal technique (l'étape prenait 6 à 16 s sans dire où)
+  const detail = {}; let t0 = Date.now();
+  const note = (nom) => { const t = Date.now(); detail[nom] = t - t0; t0 = t; };
   // RET3 (G54, C91) : organisation lue dans le cœur = la base Notion des relances n'est plus lue : la liste vient du cœur, sous la
   // forme d'une ligne Notion (fil = conversation_id). Les attentes qui ont une copie Notion passent par la boucle ci-dessous (comme
   // avant), les autres par mailRecu (plus bas) : toutes sont suivies, copie gardée ou coupée (G2 de la relecture).
@@ -179,27 +189,35 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // 1. réponses reçues (décision du 05/11) : tout mail reçu après l'envoi, dans N'IMPORTE QUEL dossier, qui vient
   // de la même conversation, de la même adresse, du même domaine (hors Gmail & co) ou dont l'expéditeur porte le nom du contact
   // (ex. « Youtrust pour Cabinet POULET Immobilier ») -> « Répondu » + carte « Réponse reçue ». Règles fixes, pas d'IA, gratuit.
-  const env = (await gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$orderby=sentDateTime desc&$top=30')).value || [];
+  note('liste');
+  // C167 : les 4 lectures partent ensemble (avant : l'une après l'autre)
+  const pEnv = gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$orderby=sentDateTime desc&$top=30').then((x) => x.value || []);
   const plusVieux = suivies.map((r) => (String(r.notes || '').match(ENVOI) || [])[1] || r.envoye_le).filter(Boolean).sort()[0];
   const limite = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString();
   const depuisTous = !plusVieux || plusVieux < limite ? limite : (isDay(plusVieux) ? plusVieux + 'T00:00:00Z' : plusVieux);
-  let recus = inbox;
-  try {
+  const pRecus = (async () => {
     const f = encodeURIComponent(`receivedDateTime ge ${new Date(depuisTous).toISOString()}`);
-    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,internetMessageId,webLink,bodyPreview&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
-  } catch (e) { console.warn('reçus tous dossiers', e.message); }
+    return (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,internetMessageId,webLink,bodyPreview&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
+  })().catch((e) => { console.warn('reçus tous dossiers', e.message); return inbox; });
   // 03/12 : un mail lu comme simple accusé de réception n'est plus jamais pris pour la réponse (la vraie viendra après)
   // 05/12 (audit 9) : liste des accusés illisible → aucune réponse cherchée ce passage (jamais un accusé pris pour la réponse)
-  const lus = coeurActif() ? await accusesLus().catch((e) => { console.warn('accusés illisibles', e.message); return null; }) : {};
+  const pLus = coeurActif() ? accusesLus().catch((e) => { console.warn('accusés illisibles', e.message); return null; }) : {};
+  const pDoutes = coeurActif() ? doutesLus().catch((e) => { console.warn('doutes illisibles', e.message); return {}; }) : {};
+  const [env, recus, lus, doutes] = await Promise.all(/** @type {[Promise<any[]>, Promise<any[]>, any, any]} */ ([pEnv, pRecus, pLus, pDoutes]));
+  note('lectures');
   const recusUtiles = lus ? (recus || []).filter((m) => !lus[m.id]) : [];
   // C158 : une réponse lue sans certitude pour une attente laisse la place aux suivantes ; chaque réponse retenue est lue en entier
-  const doutes = coeurActif() ? await doutesLus().catch((e) => { console.warn('doutes illisibles', e.message); return {}; }) : {};
   const { cleDoute } = await import('./_coeur/lecteur.js');
   const entier = (m) => () => avantDelai(gget(at, `/me/messages/${encodeURIComponent(m.id)}?$select=body,bodyPreview`).then(texteReponse), 5000);
+  // C167 : destinataires de chaque fil, cherchés une seule fois (avant : deux fois, un par un)
+  const aujP = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const fils = [...new Set([...ouvertes, ...suivies.filter((r) => r.prochaine_relance && r.prochaine_relance <= aujP)].map(filDe).filter(Boolean))];
+  const adressesDuFil = new Map(await parTrois(fils, async (c) => /** @type {[string, string[]]} */ ([c, await adressesDe(at, env, c)])));
+  note('destinataires');
   const trouvees = [];
   for (const r of ouvertes) {
-    const c = (String(r.notes || '').match(CID) || [])[1];
-    const adresses = c ? await adressesDe(at, env, c) : [];
+    const c = filDe(r);
+    const adresses = adressesDuFil.get(c) || [];
     // la réponse certaine (même fil, même personne) d'abord : un mail seulement probable, plus ancien, ne la cache pas
     const dispo = recusUtiles.filter((m) => !doutes[cleDoute(r.rc_id || r.id, m.id)] && !doutes[cleDoute(r.id, m.id)]);
     const rep = reponsePour(r, dispo.filter((m) => certitudeReponse(r, m, adresses, c) === 'certain'), adresses) || reponsePour(r, dispo, adresses);
@@ -228,6 +246,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       await recuDuTri(r, rep).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
     } else if (v === 'probable') await questionReponse(r, rep).catch((e) => console.warn('question réponse', e.message));
   }
+  note('réponses');
   // 27/11 (audit) : relances qui n'existent que dans le cœur (copie Notion ratée) : leur réponse est cherchée aussi
   if (coeurActif()) {
     const { coeur } = await import('./_coeur/index.js');
@@ -241,6 +260,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       if (seules.some((r) => reponseFerme(r, mail) !== 'non')) await k.mailRecu(mail, { seulementSansNotion: true, lus, doutes }).catch(() => {});
     }
   }
+  note('attentes du cœur');
   // 03/12 (Franck) : « nouveau message dans votre espace » d'un organisme (impôts, Ameli, AG2R…) avec une attente ouverte
   // → tâche « Lire sur <site> la réponse » (la réponse n'arrive jamais par mail)
   if (coeurActif()) {
@@ -256,6 +276,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       if (!faites.length) await documentDepose(k, { ...mail, de_nom: ((m.from || {}).emailAddress || {}).name, texte: m.texte || m.bodyPreview }, jourParis()).then((t) => { if (t) console.log('document à récupérer :', t); }).catch((e) => console.warn('document déposé', e.message));
     }
   }
+  note('sites');
   // 11/11 : un mail reçu d'un contact écrit dans une fiche de sujet = fait nouveau, noté dans la fiche ; le Coach en reparle
   await suivreMailsDossiers(recus).catch((e) => console.warn('mails des dossiers', e.message));
   // 16/11 23 h 45 : un mail ENVOYÉ par Franck à un contact d'une fiche = fait nouveau aussi (on attend la réponse)
@@ -263,13 +284,11 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
   // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 5 jours ouvrés, REL11) et sort du placard
   const jourP = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
-  const aujP = jourP(new Date().toISOString());
+  note('dossiers');
   for (const r of suivies) {
     const c = String(r.notes || '').match(CID);
     if (r.fini || !c || !r.prochaine_relance || r.prochaine_relance > aujP) continue;
-    let orig = env.filter((e) => e.conversationId === c[1]).sort((a, b) => String(a.sentDateTime).localeCompare(String(b.sentDateTime)))[0];
-    if (!orig) orig = ((await gget(at, `/me/mailFolders/sentitems/messages?$select=toRecipients,sentDateTime&$top=1&$orderby=sentDateTime asc&$filter=${encodeURIComponent(`conversationId eq '${c[1].replace(/'/g, "''")}'`)}`).catch(() => ({ value: [] }))).value || [])[0];
-    const adr = new Set(((orig && orig.toRecipients) || []).map((x) => String((x.emailAddress || {}).address || '').toLowerCase()).filter(Boolean));
+    const adr = new Set(adressesDuFil.get(c[1]) || []);
     const fait = env.find((e) => jourP(e.sentDateTime) >= r.prochaine_relance && (e.conversationId === c[1] || (e.toRecipients || []).some((x) => adr.has(String((x.emailAddress || {}).address || '').toLowerCase()))));
     if (!fait) continue;
     if (r.rc_id && (coupe || !r.notion_id)) { await coeurDuTri().then((k) => k.relanceEnvoyee(r.rc_id, aujP)).then(() => { relancees++; }).catch((e) => console.warn('relance auto', e.message)); continue; } // RET3 : cœur seul
@@ -279,6 +298,8 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       await relanceModifiee(r.id, 'relance');
     }).catch((e) => console.warn('relance auto', e.message));
   }
+  note('relances faites');
+  console.log('tri attentes :', JSON.stringify(detail));
   // 2. nouveaux mails envoyés (au plus 20 par passage ; la 1re fois, seulement les dernières 24 h)
   // Audit 04/12 (H7) : avant, les 20 PLUS RÉCENTS des 30 derniers étaient pris et le curseur sautait au plus récent :
   // au-delà de 20 envois entre deux passages, les plus anciens n'étaient jamais classés. Maintenant : les plus anciens

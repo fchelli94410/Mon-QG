@@ -39,6 +39,7 @@ export function lireReleveAirbnb(texte, fichier = '') {
   const manque = OBLIGATOIRES.filter((n) => !lignes.entetes.some((x) => sansAccent(x) === sansAccent(n)));
   if (manque.length) { res.erreurs.push(`${fichier} : colonne(s) introuvable(s) : ${manque.join(', ')}`); return res; }
   const sommes = new Map(); // ref → Σ Montant des lignes payées
+  const rangs = new Map(); // D348 : date|montant → rang du versement sans référence
   /** @type {{ref:string,date:string}|null} */ let courant = null; // dernier Payout lu (ses lignes suivent, même date)
   for (const [i, l] of lignes.entries()) {
     const ou = `${fichier} ligne ${i + 2}`, typeLu = colonne(l, 'Type') || '', type = sansAccent(typeLu);
@@ -46,7 +47,10 @@ export function lireReleveAirbnb(texte, fichier = '') {
     if (devise && devise.toUpperCase() !== 'EUR') { res.erreurs.push(`${ou} : devise « ${devise} » (seul EUR est lu)`); courant = type === 'payout' ? null : courant; continue; }
     const date = usDate(colonne(l, 'Date'));
     if (type === 'payout') {
-      const ref = colonne(l, 'Code de référence') || '', c = centimes(colonne(l, 'Versé'));
+      // D348 : export d'un autre profil sans « Code de référence » sur les Payout : versement repéré par sa date, son montant et son rang
+      // parmi les versements de même date et même montant (stable d'un export à l'autre, contrairement au n° de ligne)
+      const c = centimes(colonne(l, 'Versé')), base = date && c !== null ? `${date}|${c}` : '';
+      const ref = colonne(l, 'Code de référence') || (base ? `${base}#${(rangs.set(base, (rangs.get(base) || 0) + 1), rangs.get(base))}` : '');
       if (!ref || !date || c === null) { res.erreurs.push(`${ou} : versement illisible`); courant = null; continue; }
       res.versements.push({ ref, date, centimes: c }); courant = { ref, date };
       continue;

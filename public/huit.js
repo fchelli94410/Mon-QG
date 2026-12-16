@@ -8,9 +8,9 @@
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { QUESTIONS_A_L_ECRAN, luLeTexte } from './accueil.js?v=16'; import { gardee, lireJours } from './jours-gardes.js?v=1'; // C130, C152
-import { brancherGlisser } from './huit-glisser.js?v=2'; import { accorderListe } from './glisse-doux.js?v=1'; // C165
+import { brancherGlisser } from './huit-glisser.js?v=3'; import { accorderListe } from './glisse-doux.js?v=1'; // C165
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
-import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=22'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
+import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=23'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -277,7 +277,7 @@ async function cocher(li) {
   if (!faite && o.sonFait) o.sonFait();
   const corps = genre === 'tache' || genre === 'mail' ? { action: faite ? 'annuler' : 'faite', id }
     : { action: 'relance_reponse', id };
-  const r = await o.action(corps, null).finally(() => { delete li.dataset.envoi; });
+  const r = await (li.envoi = o.action(corps, null)).finally(() => { delete li.dataset.envoi; });
   if (!r || r.ok === false) { li.classList.toggle('faite', faite); return; }
   li.dataset.glisse = faite ? '1' : '0'; // une carte faite ne se glisse pas
   const col = li.closest('.h8-col'); rangerFaite(li, !faite, () => { if (col) remettreEntres(col); }); // C146 : cochée = fin de liste
@@ -336,6 +336,7 @@ async function archiver(id) {
   const li = document.querySelector(`.h8-carte[data-id="${CSS.escape(id)}"]`); const col = li && li.closest('.h8-col'); if (li) li.remove();
   if (col) remettreEntres(col);
   fermerFiche8();
+  if (li && li.envoi) await li.envoi.catch(() => null); // C166 : cochée à l'instant = « fait » part d'abord
   const r = await o.action({ action: 'archiver', id }, null);
   if (!r || r.ok === false) { chargerPlanche('jour'); return; }
   majNombres();

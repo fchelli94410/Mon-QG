@@ -425,7 +425,9 @@ export async function cocher(li) {
     li.dataset.envoi = '1'; basculer(li, true); majNombres(s); o.reveillerSon?.(); o.sonFait?.();
     const corps = { action: 'relance_reponse', id };
     let annule = false;
-    const t = setTimeout(async () => { if (annule) return; o.oublierEnvoi?.(id); const r = await o.action(corps, null); delete li.dataset.envoi; if (!r || r.ok === false) recharger(); }, o.DUREE_ANNULER + 300);
+    let parti = null;
+    li.partir = () => (parti ||= (async () => { if (annule) return; clearTimeout(t); o.oublierEnvoi?.(id); const r = await o.action(corps, null); delete li.dataset.envoi; if (!r || r.ok === false) recharger(); })()); // C166 : archivée avant la fin du bandeau = « Reçu » part d'abord
+    const t = setTimeout(li.partir, o.DUREE_ANNULER + 300);
     o.garderEnvoi?.(id, corps, t); // appli quittée pendant le bandeau : part aussitôt (partirEnAttente de jour.js)
     o.toast(genre === 'echeance' ? 'Échéance réglée.' : 'Reçu : attente fermée.', () => { annule = true; clearTimeout(t); o.oublierEnvoi?.(id); delete li.dataset.envoi; basculer(li, false); majNombres(s); o.toast('Remis'); });
     return;
@@ -433,7 +435,8 @@ export async function cocher(li) {
   li.dataset.envoi = '1'; basculer(li, !faite);
   if (!faite) o.reveillerSon?.();
   const reste = majNombres(s);
-  const r = await o.action({ action: faite ? 'annuler' : 'faite', id }, null);
+  const envoi = o.action({ action: faite ? 'annuler' : 'faite', id }, null); li.partir = () => envoi; // C166
+  const r = await envoi;
   delete li.dataset.envoi;
   if (!r || r.ok === false) { basculer(li, faite); majNombres(s); return; }
   if (faite) { o.toast(r.horsligne ? 'Remis à faire. Pas de réseau : partira à son retour.' : 'Remis à faire'); return; }
@@ -511,6 +514,7 @@ function surPoubelle(x, y) {
 async function archiverGlissee(li) {
   const id = li.dataset.id, s = li.closest('.jt-jour');
   li.remove(); if (s) majNombres(s);
+  if (li.partir) await li.partir();
   const r = await o.action({ action: 'archiver', id }, null);
   if (!r || r.ok === false) { recharger(); return; }
   o.toast('Archivée (rien n’est supprimé)', async () => { await o.action({ action: 'desarchiver', id }, 'Remise'); recharger(); });
@@ -578,6 +582,7 @@ function brancherGlisser(racine) {
   const defiler = () => { // F2 : minuterie, la colonne défile seule près de ses bords
     if (!g || !g.tenue) return;
     if (g.bouge) suivreDoigt(); // C165 : une seule mise à jour par image
+    if (g.seule) { g.raf = requestAnimationFrame(defiler); return; } // C166 : une carte cochée se prend seulement pour l'archiver
     const ecoule = performance.now() - g.debut, pp = p();
     const cx = g.x - g.dx + g.l / 2, cy = g.y - g.dy + g.h / 2; // comme Trello : on mesure depuis le centre de la carte tenue, pas depuis le doigt
     { // C133 / C135 : près du bord gauche ou droit, les jours défilent en continu, avec la courbe de Trello
@@ -618,7 +623,7 @@ function brancherGlisser(racine) {
     f.style.width = `${w}px`; f.style.left = `${r.left + (r.width - w) / 2}px`; f.style.top = `${r.top + (r.height - h) / 2}px`;
     f._k = k; f._x0 = r.left; f._y0 = r.top; f.style.transform = `translate3d(0px, 0px, 0) scale(${k}) rotate(2.5deg)`;
     document.body.appendChild(f); g.fantome = f;
-    g.li.classList.add('trou'); racine.classList.add('glisse'); racine.classList.toggle('glisse-tache', archivable(g.li.dataset.genre)); // C156 : une relance aussi
+    g.li.classList.add('trou'); racine.classList.add('glisse'); racine.classList.toggle('glisse-tache', g.seule || archivable(g.li.dataset.genre)); // C156 : une relance aussi
     if (navigator.vibrate) navigator.vibrate(10);
     g.raf = requestAnimationFrame(defiler);
   };
@@ -636,9 +641,9 @@ function brancherGlisser(racine) {
   const suivreDoigt = () => {
     g.bouge = false;
     g.fantome.style.transform = `translate3d(${g.x - g.x0}px, ${g.y - g.y0}px, 0) scale(${g.fantome._k}) rotate(2.5deg)`; // C133 : suit le doigt sans recalcul de la page
-    changerSous();
+    if (!g.seule) changerSous();
     const poub = surPoubelle(g.x, g.y); racine.classList.toggle('sur-poubelle', poub); // C131
-    if (!poub) poser(g.y);
+    if (!poub && !g.seule) poser(g.y);
   };
   const lacher = async (type) => {
     if (!g) return;
@@ -646,7 +651,7 @@ function brancherGlisser(racine) {
     if (g.bouge) suivreDoigt();
     if (racine.classList.contains('sur-poubelle')) { const x = finir(true); if (x) archiverGlissee(x.li); return; } // C131 : lâchée sur « Archiver »
     const sous = document.elementFromPoint(g.x, g.y), dedans = !!(sous && sous.closest('.a4.jt .jt-jour'));
-    if (!dedans || type === 'touchcancel' || type === 'pointercancel') { finir(true, type !== 'touchcancel' && type !== 'pointercancel'); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
+    if (!dedans || g.seule || type === 'touchcancel' || type === 'pointercancel') { finir(true, type !== 'touchcancel' && type !== 'pointercancel'); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
     const x = finir(false, true); if (!x) return;
     racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300);
     const s = x.li.closest('.jt-jour'), jour = s.dataset.date, li = x.li, id = li.dataset.id;
@@ -666,9 +671,9 @@ function brancherGlisser(racine) {
   racine.addEventListener('pointerdown', (e) => {
     if (g) finir(true); // un geste resté en l'air ne bloque jamais le suivant
     const li = e.target.closest('.jt-carte[data-id]');
-    if (!li || e.target.closest('button') || e.button > 0 || li.classList.contains('faite') || li.dataset.glisse !== '1') return;
+    if (!li || e.target.closest('button') || e.button > 0 || (li.dataset.glisse !== '1' && !li.classList.contains('faite'))) return;
     const s = li.closest('.jt-jour'), i = Number(s.dataset.i);
-    g = { li, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, tenue: false, i, i0: i, liste: li.parentElement, origine: li.parentElement, suivant: li.nextElementSibling, jour: s.dataset.date, avant: [...li.parentElement.children].map((x) => x.dataset.id || '').join(',') };
+    g = { li, seule: li.classList.contains('faite'), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, tenue: false, i, i0: i, liste: li.parentElement, origine: li.parentElement, suivant: li.nextElementSibling, jour: s.dataset.date, avant: [...li.parentElement.children].map((x) => x.dataset.id || '').join(',') };
     g.t = setTimeout(lever, TENIR_MS);
     finGeste = lacher; bougerGeste = bouger;
   });

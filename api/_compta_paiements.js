@@ -35,6 +35,9 @@ export function cleLigne(c) {
   return h.toString(36);
 }
 
+// D350 : la ligne du registre nomme sa pièce d'achat (ticket, facture, reçu, PDF ; jamais un relevé, « manquant » ni « ? »)
+export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c && c.justificatif) || '').trim(); return !!t && /factur|ticket|re[çc]u|\.pdf\b/i.test(t) && !/relev|manquant|introuvable|[àa] trouver|\?/i.test(t); };
+
 /** Mot du fournisseur cherché dans les libellés de banque (le plus long, 4 lettres au moins), null si aucun. @param {any} f */
 function motFournisseur(f) {
   const mots = sansAccent(f).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m));
@@ -60,17 +63,19 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     return actifs.length > 0 && actifs.every((s) => s.has(m1));
   };
   const out = new Map();
-  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
+  const D = (debits || []).map((l, i) => ({ i, date: String(l && l.date || '').slice(0, 10), c: cts(Math.abs(Number(l && l.montant) * 100)), credit: l && (l.sens === 'credit' || Number(l.montant) < 0), lib: sansAccent(l && l.libelle), compte: l && l.compte, bien: l && l.bien || null, pour: l && l.pour || null, defaut: !!(l && l.defaut) })).filter((x) => x.c != null && /^\d{4}-\d\d-\d\d$/.test(x.date));
   const pris = new Set(), persoPris = new Set();
+  const lieux = new Set((lignes || []).flatMap((c) => sansAccent(c && c.bien).split(/[^a-z0-9]+/)).filter((m) => m.length >= 4)); // D350
   const reste = [];
   // 1 et 4 d'abord (sans débit), puis les débits exacts des lignes datées au jour avant celles datées du mois (plus sûres)
   for (const c of lignes) {
     const k = cleLigne(c);
+    if (cts(c.montant) === 0) { out.set(c.id, { comment: 'debit', detail: 'montant nul : rien à payer', cle: k }); continue; } // D349 : bloc découpé à 0 €, même chez un gérant
     if (estNonPaye(k, c.bien)) { out.set(c.id, { comment: 'nonpaye', cle: k }); continue; }
     // D250 : dépense payée par l'agence sur le compte du gérant (débit lu sur son relevé, réservé à ce bien) : même montant au centime
     // dans la fenêtre de la ligne, un seul débit possible = payée ; seulement pour une charge que la règle « retenue sur versement » vise (relecture)
     const vm = cts(c.montant), fm = fenetre(c.date, an);
-    const dm = vm && retenu && retenu.test(`${c.fournisseur || ''} ${c.justificatif || ''}`) ? D.filter((x) => x.bien && x.bien === c.bien && !pris.has(x.i) && !x.credit && x.c === Math.abs(vm) && vm > 0 && jour(x.date) >= fm[0] && jour(x.date) <= fm[1]) : [];
+    const dm = vm && retenu && retenu.test(`${c.fournisseur || ''} ${c.justificatif || ''}`) ? D.filter((x) => !x.defaut && x.bien && x.bien === c.bien && !pris.has(x.i) && !x.credit && x.c === Math.abs(vm) && vm > 0 && jour(x.date) >= fm[0] && jour(x.date) <= fm[1]) : [];
     if (dm.length === 1) { pris.add(dm[0].i); out.set(c.id, { comment: 'debit', debits: [dm[0]], cle: k }); continue; }
     if (retenu && retenu.test(`${c.fournisseur || ''} ${c.justificatif || ''}`)) { out.set(c.id, { comment: 'retenu', cle: k }); continue; }
     reste.push(c);
@@ -83,12 +88,19 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const [d0, d1] = fenetre(c.date, an), credit = v < 0, a = Math.abs(v);
     const dans = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && (!x.pour || x.pour === c.bien) && x.credit === credit && x.c === a && jour(x.date) >= d0 && jour(x.date) <= d1); // D250 : débit du compte du gérant = ce bien seul
     // relecture D222 : 1) même montant ET nom du fournisseur dans le libellé ; 2) montant seul : un seul débit possible, montant non rond
-    const mot = motFournisseur(c.fournisseur), avecNom = mot ? dans.filter((x) => x.lib.includes(mot)) : [];
+    const mot = motFournisseur(c.fournisseur), tous = mot ? dans.filter((x) => x.lib.includes(mot)) : [];
+    // D350 : débit « perso par défaut » seulement s'il nomme le fournisseur et que la ligne nomme sa pièce ; un débit sûr d'abord
+    // (un des mots du fournisseur, pas seulement le plus long : « Gifi Arles », « Marché aux affaires (MVDA) »)
+    // relecture D350 (GRAVE) : mot entier, jamais le nom d'un bien (ville écrite sur les libellés de carte), un seul débit possible
+    const mots = sansAccent(c.fournisseur).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m) && !lieux.has(m));
+    const sur = tous.filter((x) => !x.defaut), parDefaut = pieceAchatNommee(c) ? dans.filter((x) => x.defaut && mots.some((m) => new RegExp(`\\b${m}\\b`).test(x.lib))) : [];
+    const avecNom = sur.length ? sur : parDefaut.length === 1 ? parDefaut : [];
+    const surs = dans.filter((x) => !x.defaut); // relecture D350 : la règle du montant seul ignore les débits « par défaut » (comme avant)
     // D346 : 3) débit que le pointage a rattaché à CE bien (papier rangé dans son dossier, ou décision « lmnp <bien> ») : seul de ce
     // montant dans la fenêtre = payé, même rond ou entouré d'autres débits du même montant (virement entre comptes du même jour)
     // relecture D346 (GRAVE) : seulement pour la taxe foncière du registre (débit de taxe foncière, bienDuDebit)
-    const pourBien = /taxe fonci/i.test(sansAccent(`${c.objet || ''} ${c.categorie || ''}`)) ? dans.filter((x) => x.pour === c.bien) : [];
-    const cand = avecNom.length ? avecNom : dans.length === 1 && a % 1000 !== 0 ? dans : pourBien.length === 1 ? pourBien : [];
+    const pourBien = /taxe fonci/i.test(sansAccent(`${c.objet || ''} ${c.categorie || ''}`)) ? dans.filter((x) => x.pour === c.bien && !x.defaut) : [];
+    const cand = avecNom.length ? avecNom : surs.length === 1 && a % 1000 !== 0 ? surs : pourBien.length === 1 ? pourBien : [];
     if (cand.length) {
       const ref = /^\d{4}-\d\d-\d\d$/.test(String(c.date)) ? jour(String(c.date)) : (d0 + d1) / 2;
       cand.sort((x, y) => Math.abs(jour(x.date) - ref) - Math.abs(jour(y.date) - ref));
@@ -109,17 +121,37 @@ export function relierPaiements({ lignes, debits, retenu = null, estPaye = () =>
     const tot = v + pp.reduce((s, { x }) => s + (cts(x.montant) || 0), 0);
     if (tot <= 0) continue;
     const dans = (/** @type {string} */ d) => (ds.length === 7 ? d.slice(0, 7) === ds : jour(d) >= jour(ds) && jour(d) <= jour(ds) + 20);
-    const dd = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && !x.credit && x.c === tot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
+    const dd = D.filter((x) => !x.defaut && !pris.has(x.i) && (!x.bien || x.bien === c.bien) && !x.credit && x.c === tot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
     if (!dd.length) continue;
     pris.add(dd[0].i); pp.forEach(({ j }) => persoPris.add(j)); mixtes.add(c.id);
     out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture partagée : part location + ${pp.length} ligne(s) perso = débit` });
+  }
+  // D349 : facture répartie entre plusieurs biens (même fournisseur, même date, au moins 2 biens) = UN débit au centime qui nomme
+  // le fournisseur, dans la fenêtre de la date ; chaque part est payée par ce débit (il ne sert qu'une fois)
+  const groupes = new Map();
+  for (const c of sansDebit) {
+    const v = cts(c.montant), mot = motFournisseur(c.fournisseur), ds = String(c.date || '');
+    if (mixtes.has(c.id) || !mot || !v || v <= 0 || !/^\d{4}-\d\d(-\d\d)?$/.test(ds)) continue;
+    const g = `${sansAccent(c.fournisseur)}|${ds}`; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(c);
+  }
+  for (const g of [...groupes.values()].sort((x, y) => String(x[0].date).localeCompare(String(y[0].date)))) {
+    // relecture D349 : une seule facture = chaque ligne se dit « 1/N » de la facture, N = nombre de lignes, un bien par ligne
+    const parts = g.map((c) => /\b1\s*\/\s*(\d+)\b/.exec(String(c.objet || '')));
+    if (g.length < 2 || new Set(g.map((c) => c.bien)).size !== g.length || !parts.every((m) => m && Number(m[1]) === g.length)) continue;
+    const tot = g.reduce((s, c) => s + (cts(c.montant) || 0), 0), mot = motFournisseur(g[0].fournisseur), ds = String(g[0].date);
+    // relecture D349 : comme D341, ligne datée d'un mois = débit de CE mois ; datée au jour = de ce jour à 20 jours après ; débit rattaché à un bien jamais
+    const dans = (/** @type {string} */ d) => (ds.length === 7 ? d.slice(0, 7) === ds : jour(d) >= jour(ds) && jour(d) <= jour(ds) + 20);
+    const dd = D.filter((x) => !x.defaut && !pris.has(x.i) && !x.bien && !x.pour && !x.credit && x.c === tot && !!mot && x.lib.includes(mot) && dans(x.date)).sort((x, y) => x.date.localeCompare(y.date));
+    if (!dd.length) continue;
+    pris.add(dd[0].i);
+    for (const c of g) { mixtes.add(c.id); out.set(c.id, { comment: 'somme', debits: [dd[0]], cle: cleLigne(c), detail: `facture répartie entre ${g.length} biens : somme des parts = un débit` }); }
   }
   for (const c of sansDebit) {
     if (mixtes.has(c.id)) continue;
     const v = cts(c.montant), mot = motFournisseur(c.fournisseur), k = cleLigne(c);
     if (mot && v) {
       const [, d1] = fenetre(c.date, an);
-      const cand = D.filter((x) => !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
+      const cand = D.filter((x) => !x.defaut && !pris.has(x.i) && (!x.bien || x.bien === c.bien) && x.credit === (v < 0) && x.lib.includes(mot) && jour(x.date) >= jour(`${an}-01-01`) && jour(x.date) <= d1).sort((x, y) => x.date.localeCompare(y.date));
       let s = 0, n = 0;
       for (const x of cand) { s += x.c || 0; n++; if (s >= Math.abs(v)) break; }
       if (n > 1 && s === Math.abs(v)) { cand.slice(0, n).forEach((x) => pris.add(x.i)); out.set(c.id, { comment: 'somme', debits: cand.slice(0, n), cle: k }); continue; }

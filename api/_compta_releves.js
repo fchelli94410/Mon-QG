@@ -21,7 +21,7 @@ const moisSuivant = (/** @type {string} */ m) => { const [y, mo] = m.split('-').
 const DELAI = { avant: 1, apres: 7 }, RAPPORT = { du: '01', au: '10' };
 /** D340 : gabarits <an> et <aa> d'un chemin de dossier. Pur. @param {string} d @param {number} an */
 export const dossierDeLAn = (d, an) => String(d).replace(/<an>/g, String(an)).replace(/<aa>/g, String(an).slice(-2));
-export const LECTURE_VERSION = 'D343-1', CLE_CACHE = 'releves:lus'; // D252 : date des dépenses du relevé d'immeuble (après 'D250-1') ; D253 : CRG de plusieurs folios ; D254 : « par vos soins » pour ordre (tout relire) ; D343 : récapitulatif seul au sens inconnu
+export const LECTURE_VERSION = 'D348-1', CLE_CACHE = 'releves:lus'; // D252 : date des dépenses du relevé d'immeuble (après 'D250-1') ; D253 : CRG de plusieurs folios ; D254 : « par vos soins » pour ordre (tout relire) ; D343 : récapitulatif seul au sens inconnu ; D348 : Payout Airbnb sans référence
 
 /**
  * Pur. lus = { [clé]: [{ nom, res }] } (res = sortie du lecteur) ; rapports = sorties de lireRapportConciergerie ;
