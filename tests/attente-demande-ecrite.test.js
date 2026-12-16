@@ -2,7 +2,7 @@
 // travail de Claude. Formes de mails vues en vrai (iPhone, Outlook), contenu inventé. Aucun réseau réel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { texteEcrit, texteReponse, demandeEcrite, quoiClair, aSoiMeme } from '../api/_texte_envoi.js';
+import { texteEcrit, texteDemande, texteReponse, demandeEcrite, quoiClair, aSoiMeme } from '../api/_texte_envoi.js';
 import { attentesVisibles, attenteDeClaude, travailPourClaude } from '../api/_coeur/technique.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
@@ -51,6 +51,18 @@ test('demandeEcrite : la phrase doit être dans son texte à lui', () => {
   assert.equal(demandeEcrite({ demande: 'Pouvez-vous confirmer la résiliation ?' }, mail), false, 'phrase inventée');
   for (const d of [undefined, null, '', 'Bonjour']) assert.equal(demandeEcrite({ demande: d }, mail), false);
   assert.equal(demandeEcrite(null, mail), false);
+});
+
+test('C175 : un échange recopié dans le mail n’est pas une demande au destinataire', () => {
+  const colle = m('Leur réponse :\r\n\r\nSERVICE EXEMPLE\r\nLe 16 décembre 2026\r\nBonjour, votre demande est terminée.\r\n\r\nMoi :\r\n\r\nBonjour Madame, pouvez-vous m’indiquer ce que vous appelez un contrat exclusif ?' + SIG);
+  assert.equal(texteDemande(colle), '');
+  assert.equal(demandeEcrite({ demande: 'pouvez-vous m’indiquer ce que vous appelez un contrat exclusif ?' }, colle), false);
+  assert.match(texteEcrit(colle), /contrat exclusif/, 'le texte entier reste lu ailleurs');
+  const avant = m('Peux-tu me renvoyer le contrat signé ?\r\n\r\nVoici leur réponse :\r\nMerci de nous adresser le chèque');
+  assert.equal(demandeEcrite({ demande: 'Peux-tu me renvoyer le contrat signé ?' }, avant), true, 'sa demande au-dessus reste');
+  assert.equal(demandeEcrite({ demande: 'Merci de nous adresser le chèque' }, avant), false);
+  for (const t of ['Ma question :\r\nPouvez-vous rappeler demain ?', 'Ma demande :\r\nPouvez-vous rappeler demain ?', 'Leur réponse : elle ne suffit pas.\r\nPouvez-vous rappeler demain ?', 'Dites-moi :\r\nPouvez-vous rappeler demain ?'])
+    assert.equal(demandeEcrite({ demande: 'Pouvez-vous rappeler demain ?' }, m(t)), true, t);
 });
 
 test('quoiClair : un titre de 3 mots au moins, sinon sa phrase', () => {

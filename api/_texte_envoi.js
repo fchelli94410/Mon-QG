@@ -33,6 +33,15 @@ export function texteEcrit(m) {
   return coller(fin < 0 ? l : l.slice(0, fin));
 }
 
+// C175 : échange recopié à la main dans le mail (« Leur réponse : », « Moi : », « Voici sa réponse : »), seul sur sa ligne.
+// « Ma question : » et « Ma demande : » s'adressent au destinataire : gardées.
+const RECOPIE = /^[\s*]*(?:(?:voici|ci-joint|ci-dessous|et)\s+)?(?:(?:leur|sa|son)\s+(?:derni[èe]re?\s+)?(?:r[ée]ponse|retour|message|mail|courrier)|moi|(?:ma|mon)\s+(?:r[ée]ponse|message|mail)\s+(?:[àa]|au|aux)\s+[^:]{2,60})\s*:[\s*]*$/i;
+/** C175 : ce que l'utilisateur demande au destinataire de CE mail : son texte, coupé aussi à l'échange recopié. Mails envoyés seulement. @param {any} m */
+export function texteDemande(m) {
+  const l = texteEcrit(m).split('\n'), fin = l.findIndex((x) => RECOPIE.test(x));
+  return coller(fin < 0 ? l : l.slice(0, fin));
+}
+
 /** C158 : une réponse reçue, sans le mail cité ; « mes réponses ci-dessous / en rouge » : le mail entier. @param {any} m */
 export const texteReponse = (m) => { const t = texteEcrit(m); return /ci[- ]dessous|en (rouge|bleu|vert)\b|dans (le|votre|ton) (mail|texte)/i.test(t) && m.body && !/html/i.test(m.body.contentType || '') ? String(m.body.content || '').slice(0, 20000) : t; };
 
@@ -43,7 +52,7 @@ const net = (s) => sansAcc(s).replace(/[^a-z0-9]+/g, ' ').trim();
 /** La phrase de demande donnée par l'IA est-elle vraiment dans ce qu'il a écrit ? (2 mots au moins, recopiée telle quelle) */
 export function demandeEcrite(x, m) {
   const d = net((x && x.demande) || '');
-  return d.split(' ').length >= 2 && (' ' + net(texteEcrit(m)) + ' ').includes(' ' + d + ' ');
+  return d.split(' ').length >= 2 && (' ' + net(texteDemande(m)) + ' ').includes(' ' + d + ' ');
 }
 
 /** C160 : la phrase recopiée par l'IA est-elle vraiment dans ce texte ? (3 mots au moins) @param {any} phrase @param {any} texte */
