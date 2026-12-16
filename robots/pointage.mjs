@@ -156,6 +156,8 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // seul un échéancier ou un contrat LU (option echeanciers : échéances lues dans son texte) justifie chaque prélèvement, au centime ;
 // sans échéancier lu, le débit est une question avec la facture en candidat ; la facture de régularisation justifie son propre débit.
 const FOURNISSEURS = CONFIG_POINTAGE.fournisseurs;
+// D258 : décision qui dit seulement le bien LMNP du débit (« lmnp saintmaurice », « LMNP Courbevoie »), sans autre texte
+const lmnpBien = (d) => typeof d === 'string' && /^lmnp [a-zà-ÿ-]+$/i.test(d.trim());
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
 const BIENS_COMPTE = CONFIG_POINTAGE.biensCompte;
 const PAS_JUSTIF = CONFIG_POINTAGE.pasJustificatif;
@@ -252,7 +254,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   const couples = [];
   debits.forEach((o, k) => {
     const lib = norm(o.libelle);
-    if (decisions[cleDe(o)] || ligneMalLue(o.libelle) || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
+    if ((decisions[cleDe(o)] && !lmnpBien(decisions[cleDe(o)])) || ligneMalLue(o.libelle) || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
     const mots = (lib.match(/[a-z]{4,}/g) || []).filter((w) => !/^(carte|prlv|prelevement|europeen|sepa|commerce|electronique|mastercard|payments|virement|instantane|emis|facture|votre|suite|logement|energie|divers|frais|professionnels)$/.test(w));
     const pourNom = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const nomsPour = pourNom ? pourNom[1].split(/[ -]+/).filter((w) => w.length > 3) : [];
@@ -293,7 +295,13 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
         && debits.filter((d) => d.montant === o.montant && bienDe(d).test(j) && nomDansFenetre(j, d.libelle, d.date, 'paye')).length === 1;
       if (!tiers && !cheque && !viaPaypal && autreFournisseur(j, lib)) continue;
       const ecart = pj ? ecartJours(pj, o.date) : 50;
-      const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
+      // D258 (16/12) : avis d'imposition annuel (taxe foncière) nommé par son année seule : pas de jour sur l'avis, mais montant lu au
+      // centime dans sa fiche ou son nom, tiers reconnu par les réglages (DGFiP) et TOUTES les années citées = année du débit ; relecture
+      // D258 : rangé dans le dossier d'un bien (« 1xx-Bien/4 - Impôts/ » ou « …/3 - Taxe foncière… ») ; plusieurs avis ou débits
+      // possibles = doute (jamais un choix au hasard)
+      const ansNom = (j.match(/\b20\d\d\b/g) || []);
+      const avisAnnuel = !pj && !cheque && tiersReglages && /taxe fonci/.test(nj) && /(^|\/)\d{3}-[^/]+\/(4 - imp[oô]ts|[^/]*\/\d - taxe fonci[^/]*)\//.test(nj) && ansNom.length > 0 && ansNom.every((x) => x === o.date.slice(0, 4));
+      const doute = cheque ? 'chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?' : !tiers ? 'le nom du papier ne cite pas le fournisseur du relevé : est-ce bien ce papier ?' : !pj && !avisAnnuel ? 'papier sans date lisible : est-ce bien le paiement de ce papier ?' : null;
       // D101 (R3) : le nom du papier ne cite pas le fournisseur du relevé, mais montant au centime (un seul montant), papier daté au
       // jour à 3 jours au plus du débit, 10 € au moins, ni contrat ni échéancier : levé plus bas s'il est le SEUL possible dans les 2 sens
       // (jamais quand le libellé nomme un fournisseur ou une enseigne connus : le papier doit alors le citer, V5 fin)
@@ -305,13 +313,17 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       const libSansMotif = lib.replace(/motif: ?[^/]*/g, ' ');
       const proche3 = !tiers && !cheque && !enseigne && !/paypal/.test(lib) && !motsTiers.some((w) => new RegExp(`\\b${w}\\b`).test(libSansMotif)) && !FOURNISSEURS.some(([re]) => re.test(lib)) && !!pj && dj.jourConnu && ecartJours(pj, o.date) <= 3 && o.montant >= 10 && !PAS_JUSTIF.test(j) && !papierCouvrant(j)
         && (j.match(/\d[,.]\d{2}\s*(€|EUR|eur)/g) || []).length <= 1;
-      couples.push({ k, j, proche3, doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
+      couples.push({ k, j, proche3, avis: avisAnnuel, dec: !!decisions[cleDe(o)], doute: viaPaypal && !tiers ? null : doute, paypal: viaPaypal && !tiers, score: ecart + (tiers ? 0 : 300) - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
   });
   // D99 : plusieurs papiers possibles pour un même prélèvement PayPal = question (le marchand n'est pas dans le relevé)
   // relecture D99 : « seul possible » dans les deux sens : un seul papier pour ce débit ET aucun autre débit pour ce papier
   const nbParDebit = new Map(), nbParPapier = new Map();
+  // relecture D258 : les débits décidés « lmnp <bien> » sont mis à part (passage plus bas) : ils ne prennent ni ne bloquent rien ici
+  const decCouples = couples.filter((c) => c.dec);
+  couples.splice(0, couples.length, ...couples.filter((c) => !c.dec));
   for (const c of couples) { nbParDebit.set(c.k, (nbParDebit.get(c.k) || 0) + 1); nbParPapier.set(c.j, (nbParPapier.get(c.j) || 0) + 1); }
+  for (const c of couples) if (c.avis && !c.doute && (nbParDebit.get(c.k) > 1 || nbParPapier.get(c.j) > 1)) c.doute = 'avis annuel : plusieurs avis ou plusieurs débits du même montant, lequel est le bon ?';
   for (const c of couples) if (c.proche3 && nbParDebit.get(c.k) === 1 && nbParPapier.get(c.j) === 1) { c.doute = null; c.r3 = true; }
   for (const c of couples) if (c.paypal && (nbParDebit.get(c.k) > 1 || nbParPapier.get(c.j) > 1)) c.doute = 'payé par PayPal (le relevé ne dit pas le marchand) : plusieurs papiers ou plusieurs débits du même montant, lequel est le bon ?';
   const attribue = new Map(), doutes = new Map();
@@ -326,9 +338,19 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // couples sûrs d'abord (tiers, date) ; un couple douteux (chèque, papier sans date ou sans le fournisseur) ne justifie jamais :
   // il réserve son papier et devient une question
   for (const c of couples.sort((a, b) => Number(!!a.doute) - Number(!!b.doute) || a.score - b.score)) if (!attribue.has(c.k) && !pris.has(c.j)) { attribue.set(c.k, c.j); pris.add(c.j); if (c.doute) doutes.set(c.k, c.doute); }
+  // D258 : débit décidé « lmnp <bien> » : seulement un avis annuel (règle ci-dessus), rangé dans le dossier de CE bien, seul candidat dans
+  // les deux sens et pas déjà pris par un autre débit
+  const platB = (t) => norm(String(t)).replace(/[^a-z]/g, '');
+  const avisDec = new Map();
+  for (const c of decCouples) if (c.avis && !c.doute && !pris.has(c.j)) { const b = platB(String(decisions[cleDe(debits[c.k])]).replace(/^lmnp\s+/i, '')); if (b && platB(c.j.split('/')[0]).includes(b)) { if (!avisDec.has(c.k)) avisDec.set(c.k, []); avisDec.get(c.k).push(c.j); } }
+  const papiersDec = [...avisDec.values()].flat();
+  for (const [k, js] of avisDec) if (js.length === 1 && papiersDec.filter((x) => x === js[0]).length === 1) { attribue.set(k, js[0]); pris.add(js[0]); }
   for (const [k, o] of [...debits.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date))) {
     const cle = cleDe(o);
     const lib = norm(o.libelle);
+    // D258 : débit décidé « lmnp <bien> » (où il va) dont le papier est trouvé au centime, sans doute : justifié (la décision ne dit
+    // que le bien ; le papier est la pièce) ; sinon il reste « décidé » comme avant
+    if (decisions[cle] && lmnpBien(decisions[cle]) && attribue.has(k) && !doutes.get(k) && !/hors lmnp/i.test(attribue.get(k))) { resultat.push({ ...o, cle, statut: 'justifié', justif: attribue.get(k), raison: decisions[cle] }); continue; }
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
     // point 3 (07/12) : libellé illisible = ligne mal lue du relevé (montant en devise lu comme des euros, suite de ligne) :
     // jamais classée ni rapprochée, question à vérifier sur le relevé
