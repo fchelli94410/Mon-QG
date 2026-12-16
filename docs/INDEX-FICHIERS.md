@@ -402,6 +402,8 @@
 | `pc/banque-sg.mjs` | D215 : documents de Société Générale pris par le robot du PC, compte par compte et année par année, lecture seule |
 | `pc/connexion-sg.mjs` | D215 : connexion à Société Générale, pavé de chiffres en image reconnu en entier ou rien tapé |
 | `pc/connexion-bunq.mjs` | D215 : connexion à bunq par adresse et code du coffre ; arrêt si le site demande de vérifier l'identité |
+| `pc/connexion-tr.mjs` | D284 : connexion à Trade Republic par numéro et code du coffre, validation de Franck sur son téléphone, arrêt si la page du code n'est pas reconnue |
+| `tests/connexion-tr.test.js` | D284 : numéro français seulement, code jamais tapé sur une page inconnue, jamais au journal |
 | `pc/banque-lcl.mjs` | D220 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |

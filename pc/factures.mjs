@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
+import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
@@ -334,7 +334,7 @@ async function connecterSeul(page, s, fin) {
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
-    const propre = { bunq: connecterBunq, sg: connecterSg, impotspart: connecterImpots }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, modeRefus, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
+    const propre = { bunq: connecterBunq, traderepublic: connecterTr, sg: connecterSg, impotspart: connecterImpots }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, modeRefus, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
     if (s.clavierVirtuel) return await connecterClavier(page, s, fin, acces); // D94 : pavé de chiffres
     await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
