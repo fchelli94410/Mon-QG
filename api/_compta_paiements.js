@@ -285,8 +285,8 @@ export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, 
     for (const l of releves.lignes) {
       if (!l || !l.bien || !/^\d{4}-\d\d$/.test(String(l.mois)) || typeof l.loyer !== 'number') continue;
       const k = `${sansAccent(l.payeur)}|${l.bien}|${l.mois}`;
-      if (!G.has(k)) G.set(k, { loyer: 0, retenues: 0, versements: new Set() });
-      const g = G.get(k); g.loyer += l.loyer; g.retenues += l.retenues || 0; g.versements.add(l.versement);
+      if (!G.has(k)) G.set(k, { loyer: 0, retenues: 0, versements: new Set(), arrondis: /** @type {string[]} */ ([]) });
+      const g = G.get(k); g.loyer += l.loyer; g.retenues += l.retenues || 0; g.versements.add(l.versement); if (l.arrondi) g.arrondis.push(String(l.arrondi)); // D360
     }
     for (const [k, g] of G) {
       const [p, b, m] = k.split('|');
@@ -300,7 +300,7 @@ export function rapprocherLoyers({ loyers, retenues = [], persos = [], credits, 
       const egales = ks.reduce((a, j) => a + R[j].v, 0) === g.retenues;
       const xs = [...new Set([...g.versements].map((id) => vu.get(id)))];
       xs.forEach((x) => pris.add(x.i)); // crédit pris seulement par un groupe prouvé
-      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m }));
+      rs.forEach((r, n) => out.set(r.id, { comment: 'releve', credits: xs, mandant: xs.some((x) => x && x.mandant), retenuesReleve: !egales && n === 0 ? g.retenues : 0, moisReleve: m, ...(g.arrondis.length && n === 0 ? { arrondis: g.arrondis } : {}) }));
       if (egales) deduit(ks); else ks.forEach((j) => { libres.delete(j); couvertes.add(R[j].id); }); // remplacées par retenuesReleve
     }
   }

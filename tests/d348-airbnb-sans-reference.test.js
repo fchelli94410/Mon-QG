@@ -29,8 +29,8 @@ test('BLOQUANT D348 : Payout sans référence lu, rattaché au bien par l\'annon
   assert.notEqual(jugerEntreesLMNP({ entrees: [e('2031-02-20', 287.3)], releves: rel }).lignes[0].statut, 'classée', 'hors fenêtre');
 });
 
-test('BLOQUANT D348 : brut − frais ≠ montant (1 centime) = erreur, versement non prouvé', () => {
-  const r = lireReleveAirbnb([TETE, payout('03/12/2031', '46.47'), resa('03/12/2031', 'HMFICT03', '02/23/2031', '03/20/2031', '46.47', '8,52', '55.00')].join('\n') + '\n', 'arles.csv');
+test('BLOQUANT D348 : brut − frais ≠ montant (2 centimes ; 1 centime = arrondi accepté sous conditions, D360) = erreur, versement non prouvé', () => {
+  const r = lireReleveAirbnb([TETE, payout('03/12/2031', '46.46'), resa('03/12/2031', 'HMFICT03', '02/23/2031', '03/20/2031', '46.46', '8,52', '55.00')].join('\n') + '\n', 'arles.csv');
   assert.equal(r.erreurs.length, 2);
 });
 

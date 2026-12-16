@@ -77,7 +77,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
         versements.push({ id, payeur: cle, du: plus(v.date, -DELAI.avant), au: plus(v.date, DELAI.apres), centimes: v.centimes, fichier: nom });
         for (const l of [...(res.lignes || []), ...ajout].filter((x) => x.ref === v.ref)) {
           const b = bienDe(l.cleBien);
-          lignes.push({ payeur: cle, bien: b ? nomDe(b) : null, mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: nom });
+          lignes.push({ payeur: cle, bien: b ? nomDe(b) : null, mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: nom, ...(l.arrondi ? { arrondi: l.arrondi } : {}) }); // D360
         }
       }
     }

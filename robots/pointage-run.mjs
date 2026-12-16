@@ -49,7 +49,7 @@ for (const rel of releves) {
   if (j.autre) { console.log(`AUTRE DOCUMENT | ${j.autre.compte} | ${rel.nom} | ${j.autre.raison}`); autresDocuments.push(j.autre); continue; }
   console.log(`${j.lu ? j.lu.compte : j.nonLu.compte} | ${rel.nom} | ${lues.length} opérations${j.nonLu ? ' | NON LU' : ''}`);
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
-  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte, releve: rel.nom, releveDu: j.lu.du, releveAu: j.lu.au }))); // D346 : relevé d'origine, pour dedoublonner
+  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte, releve: rel.nom, releveId: rel.url || rel.nom, releveDu: j.lu.du, releveAu: j.lu.au }))); // D361 : releveId = ce fichier-là (même nom dans 2 dossiers = 2 relevés) // D346 : relevé d'origine, pour dedoublonner
   relevesLus.push({ ...j.lu, soldes: j.lu.couvre ? null : controleSoldes(soldesReleve(texte, SOUS_BUNQ.filter((c) => c !== j.lu.compte)), lues) }); // D229 : soldes au centime (null = non lus)
   // 14/12 : Trade Republic : total lu ≠ synthèse du relevé = opérations sautées : dit à l'écran (« contrôle impossible »), jamais deviné
   if (rel.compte === 'Trade Republic') { const ec = ecartSyntheseTR(texte, lues); if (ec) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: ec }); }

@@ -201,6 +201,7 @@ async function ranger() {
   const r = spawnSync(cmd.exe, cmd.args, { stdio: 'inherit' });
   if (r.status !== 0) process.exit(1);
   // Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site : demande en cours et essai du jour effacés.
+  { const f = path.join(os.homedir(), 'IndexDocs', 'fouilles-nuit.json'); if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k of Object.keys(d)) if (k.endsWith(`|${s.id}`)) delete d[k]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); } } // D286 : délai avant nouvel essai effacé
   for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
     const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
     if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); delete d[s.id]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
