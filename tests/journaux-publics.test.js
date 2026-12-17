@@ -60,7 +60,9 @@ test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une
   for (const [f, cmd] of [['ecran.yml', 'node ecran.mjs > captures/sortie.txt 2>&1'], ['robot-ohm.yml', 'node ohm.mjs > traces/sortie.txt 2>&1'], ['robots-sites.yml', 'node sites.mjs > traces/sortie.txt 2>&1'], ['lmnp-pointage.yml', 'node pointage-run.mjs > traces/sortie.txt 2>&1']]) {
     const y = lire('.github/workflows/' + f);
     assert.ok(y.includes(cmd), f + ' : ' + cmd);
-    assert.equal((y.match(/\bnode (ecran|ohm|sites|pointage-run)\.mjs/g) || []).length, 1, f + ' : aucun autre lancement en clair');
+    // D424 : un 2e lancement (janvier : année d'avant) est permis s'il écrit aussi tout dans le dossier chiffré
+    const lancements = y.split('\n').filter((l) => /\bnode (ecran|ohm|sites|pointage-run)\.mjs/.test(l));
+    assert.ok(lancements.length >= 1 && lancements.every((l) => /\.mjs > (captures|traces)\/[\w.-]+\.txt 2>&1(?: \|\| s=\$\?)?\s*$/.test(l)), f + ' : aucun autre lancement en clair');
   }
   const p = lire('.github/workflows/lmnp-point.yml');
   assert.ok(p.includes('> point.txt') && p.indexOf('bash scripts/verrouiller.sh point') < p.indexOf('uses: actions/upload-artifact'), 'lmnp-point.yml : liste dans un fichier chiffré');

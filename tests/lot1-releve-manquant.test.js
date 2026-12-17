@@ -39,3 +39,17 @@ test('D424 : branché dans la photo /compta de la location (après le sens banqu
   assert.match(e, /marquerRelevesManquants\(cf, manq/);
   assert.match(e, /comptesManquants\(\{ couverture: BJ\.couverturePointage\(p\.v\)/);
 });
+
+test('D424 relecture : mois lu en partie = « lu du … au … », jamais « aucun relevé » ; aucune promesse de téléchargement', () => {
+  const c = marquerRelevesManquants(cf(), [{ compte: 'bunq Arles', mois: ['2026-10'], partiels: { '2026-10': { lu: [['2026-10-01', '2026-10-26']], manque: [['2026-10-27', '2026-10-31']] } } }], { an: 2026, moisMax: 10, biensDe });
+  assert.match(c.alertes[0].detail, /lu du 01\/10\/2026 au 26\/10\/2026/);
+  assert.ok(!/le robot du PC le télécharge/.test(c.alertes[0].auto));
+});
+
+test('D424 relecture : en janvier, le robot de pointage pointe aussi l’année d’avant si elle n’est pas close', async () => {
+  const { readFileSync } = await import('node:fs');
+  const y = readFileSync(new URL('../.github/workflows/lmnp-pointage.yml', import.meta.url), 'utf8');
+  assert.match(y, /date -u \+%m\)" = 01/);
+  assert.match(y, /Object\.keys\(c\.anneesCloses/);
+  assert.match(y, /AN=\$A node pointage-run\.mjs/);
+});

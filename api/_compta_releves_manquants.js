@@ -5,7 +5,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 
 /**
  * @param {any} cf trésorerie (api/_compta_cashflow.js › cashflowLMNP)
- * @param {Array<{ compte: string, mois: string[] }>} manquants
+ * @param {Array<{ compte: string, mois: string[], partiels?: Record<string, any> }>} manquants
  * @param {{ an: number, moisMax: number, biensDe: (compte: string) => string[]|null }} o
  */
 export function marquerRelevesManquants(cf, manquants, { an, moisMax, biensDe }) {
@@ -14,9 +14,12 @@ export function marquerRelevesManquants(cf, manquants, { an, moisMax, biensDe })
     const nums = [...new Set((m.mois || []).filter((x) => String(x).startsWith(`${an}-`)).map((x) => Number(String(x).slice(5, 7))).filter((n) => n >= 1 && n <= moisMax))].sort((a, b) => a - b);
     if (!nums.length) continue;
     const noms = biensDe(m.compte) || [];
+    // relecture D424 (M2) : mois lu en partie (export arrêté en cours de mois) : dit « lu jusqu'au … », jamais « aucun relevé »
+    const partiel = (/** @type {number} */ n) => { const k = `${an}-${String(n).padStart(2, '0')}`, x = m.partiels && /** @type {any} */ (m.partiels)[k]; const fr = (/** @type {string} */ d) => String(d).split('-').reverse().join('/'); return x && Array.isArray(x.lu) && x.lu.length ? ` (${MOIS[n - 1]} lu du ${x.lu.map((/** @type {string[]} */ p) => `${fr(p[0])} au ${fr(p[1])}`).join(', ')})` : ''; };
     const al = { texte: `Relevé ${m.compte} manquant : ${nums.map((n) => MOIS[n - 1]).join(', ')} ${an}`,
-      detail: `aucun relevé lu pour ces mois : des opérations peuvent manquer${noms.length ? ` (${noms.join(', ')})` : ' (compte de plusieurs activités : bien inconnu)'}.`,
-      auto: 'le robot du PC le télécharge (lecture seule) ; le total reste « incomplet » jusque-là (D424)' };
+      detail: `opérations de ces mois pas toutes lues${nums.map(partiel).join('')} : des mouvements peuvent manquer${noms.length ? ` (${noms.join(', ')})` : ' (compte de plusieurs activités : bien inconnu)'}.`,
+      // relecture D424 (M1) : pas de promesse de téléchargement (Trade Republic n'a pas de robot d'export)
+      auto: 'relevé à télécharger (robot du PC, lecture seule) ou à déposer dans OneDrive ; le total reste « incomplet » jusque-là (D424)' };
     (cf.alertes = cf.alertes || []).push(al);
     cf.manques = cf.alertes.map((/** @type {any} */ y) => y.texte);
     for (const n of nums) { const t = (cf.mois || [])[n - 1]; if (t) { t.complet = false; t.manques = [...(t.manques || []), `relevé ${m.compte} manquant`]; } }

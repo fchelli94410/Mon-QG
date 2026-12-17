@@ -37,6 +37,15 @@ jobs:
         run: |
           mkdir -p traces
           node pointage-run.mjs > traces/sortie.txt 2>&1
+      # D424 (relecture M3) : en janvier, le relevé de décembre arrive : l'année d'avant est aussi pointée tant qu'elle n'est pas close
+      # (sinon décembre resterait « manquant » et la trésorerie de l'année d'avant « incomplète » jusqu'à la clôture)
+      - name: Pointer aussi l'année d'avant (janvier)
+        if: github.event_name == 'schedule'
+        run: |
+          [ "$(date -u +%m)" = 01 ] || exit 0
+          A=$(( $(date -u +%Y) - 1 ))
+          node -e "const c=require('../config/lmnp.json');process.exit(Object.keys(c.anneesCloses||{}).includes('$A')?1:0)" || { echo "année $A close : pas repointée"; exit 0; }
+          AN=$A node pointage-run.mjs > traces/sortie-annee-avant.txt 2>&1
       - name: Chiffrer avant l'envoi (D104)
         id: verrou
         continue-on-error: true
