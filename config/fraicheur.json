@@ -15,19 +15,22 @@
    "nom": "Fiches des papiers (lecture de nuit)",
    "groupe": "Mails et papiers",
    "maxHeures": 30,
-   "seulPlanifie": true
+   "seulPlanifie": true,
+   "chiffres": true
   },
   {
    "workflow": "robots-sites.yml",
    "nom": "Factures des sites (robots)",
    "groupe": "Mails et papiers",
-   "maxHeures": 30
+   "maxHeures": 30,
+   "chiffres": true
   },
   {
    "workflow": "controles-nuit.yml",
    "nom": "Contrôles de nuit",
    "groupe": "Calculs",
-   "maxHeures": 30
+   "maxHeures": 30,
+   "chiffres": true
   },
   {
    "workflow": "chiffres-prets.yml",
@@ -40,6 +43,14 @@
    "nom": "Sauvegarde",
    "groupe": "Calculs",
    "maxHeures": 30
+  },
+  {
+   "workflow": "lmnp-pointage.yml",
+   "nom": "Pointage bancaire de la location",
+   "groupe": "Calculs",
+   "maxHeures": 840,
+   "chiffres": true
   }
- ]
+ ],
+ "_noteChiffres": "D470 (17/12/2026, audit « outil pro » B2) : chiffres = robot dont les données entrent dans les chiffres (montants lus, factures, contrôles, pointage) : son dernier passage en échec, ou son état illisible, rend les chiffres préparés « incomplets » (« pas revérifiés »), jamais « sûrs »."
 }

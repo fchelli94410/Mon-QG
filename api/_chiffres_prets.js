@@ -110,8 +110,45 @@ export function empreinte(p) {
  * Année close : si l'empreinte change par rapport au calcul gardé, état « panne » (un chiffre arrêté ne bouge jamais seul) et
  * l'ancien calcul est gardé à côté.
  * @param {{ s: string, an: number }} a
- * @param {{ photo?: (s: string, q: URLSearchParams) => Promise<any>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: string, horloge?: () => number }} [deps]
+ * @param {{ robots?: () => Promise<{ enPanne: string[], inconnus: string[] }>, photo?: (s: string, q: URLSearchParams) => Promise<any>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: string, horloge?: () => number }} [deps]
  */
+/**
+ * D470 (lot 4 de l'audit « outil pro », B2) : robots dont les données entrent dans les chiffres (config/fraicheur.json › chiffres).
+ * Pur : runs[workflow] = derniers passages terminés (GitHub) ou null (illisible). Même règle que l'écran (etatRuns ; seulPlanifie).
+ * @param {any} regles @param {Record<string, any[]|null>} runs @param {(l: any[]) => { etat: string }} etatRuns
+ * @returns {{ enPanne: string[], inconnus: string[] }}
+ */
+export function jugerRobotsDesChiffres(regles, runs, etatRuns) {
+  const enPanne = /** @type {string[]} */ ([]), inconnus = /** @type {string[]} */ ([]);
+  if (!regles || regles.illisible || !L(regles.robots).length) return { enPanne, inconnus: ['réglages des robots illisibles'] };
+  for (const rb of L(regles.robots).filter((x) => x && x.chiffres)) {
+    const liste = runs[rb.workflow];
+    if (!Array.isArray(liste)) { inconnus.push(rb.nom); continue; }
+    const e = etatRuns(rb.seulPlanifie ? liste.filter((x) => x && x.event === 'schedule') : liste).etat;
+    if (e === 'rouge') enPanne.push(rb.nom); else if (e === 'inconnu') inconnus.push(rb.nom);
+  }
+  return { enPanne, inconnus };
+}
+
+/** D470 : lecture réelle (GitHub) des robots des chiffres. */
+export async function robotsDesChiffres() {
+  const F = await import('./_compta_fraicheur.js'), O = await import('./_orga_robots.js');
+  const rbs = L(F.REGLES_FRAICHEUR.robots).filter((x) => x && x.chiffres);
+  const runs = Object.fromEntries(await Promise.all(rbs.map(async (/** @type {any} */ rb) => {
+    const r = await Promise.resolve().then(() => O.ghLire(`/actions/workflows/${rb.workflow}/runs?per_page=10&status=completed`)).catch(() => null);
+    return [rb.workflow, r && Array.isArray(r.workflow_runs) ? r.workflow_runs : null];
+  })));
+  return jugerRobotsDesChiffres(F.REGLES_FRAICHEUR, runs, O.etatRuns);
+}
+
+/** D470 : robot des chiffres en échec ou d'état inconnu = chiffres « incomplets » (pas revérifiés), jamais « sûrs ». Pur. @param {any} st @param {{ enPanne: string[], inconnus: string[] }} rb */
+export function appliquerRobots(st, rb) {
+  if (!st || st.etat === 'panne' || !rb || (!L(rb.enPanne).length && !L(rb.inconnus).length)) return st;
+  const raisons = [...L(rb.enPanne).map((n) => `robot « ${n} » en échec au dernier passage : chiffres pas revérifiés`), ...L(rb.inconnus).map((n) => `état du robot « ${n} » inconnu : chiffres pas revérifiés`)];
+  const etats = { ...st.etats, robots: 'incomplet' };
+  return { ...st, etats, etat: pire(Object.values(etats)), raisons: [...raisons, ...L(st.raisons)] };
+}
+
 export async function preparer({ s, an }, deps = {}) {
   const horloge = deps.horloge || Date.now;
   const t0 = horloge();
@@ -120,7 +157,9 @@ export async function preparer({ s, an }, deps = {}) {
   const ecrire = deps.ecrire || (await import('./_souvenirs.js')).etatEcrire;
   let p = null, erreur = '';
   try { p = await photo(s, new URLSearchParams({ s, an: String(an) })); } catch (e) { erreur = String((e && /** @type {any} */ (e).message) || e).slice(0, 300); }
-  const st = erreur ? { etat: 'panne', etats: { tout: 'panne' }, raisons: [`panne : calcul en échec : ${erreur}`] } : etatPhoto(s, p);
+  const st0 = erreur ? { etat: 'panne', etats: { tout: 'panne' }, raisons: [`panne : calcul en échec : ${erreur}`] } : etatPhoto(s, p);
+  // D470 (B2) : robot des chiffres en panne ou d'état illisible = « incomplet » (lecture en échec = inconnu, jamais ignorée)
+  const st = deps.robots ? appliquerRobots(st0, await Promise.resolve().then(() => deps.robots && deps.robots()).catch(() => ({ enPanne: [], inconnus: ['GitHub injoignable'] }))) : st0;
   const emp = erreur ? '' : empreinte(p);
   /** @type {any} */
   const rec = { s, an, calcule_le: deps.maintenant || new Date(t0).toISOString(), ms: horloge() - t0, ...st, empreinte: emp, photo: p };
@@ -176,6 +215,6 @@ export async function preparerServeur(s, an) {
   if (!s && !an) return { liste };
   const x = liste.find((y) => y.s === String(s) && y.an === Number(an));
   if (!x) return { ok: false, erreur: 'entité ou année hors de la liste à préparer', liste };
-  const r = await preparer(x);
+  const r = await preparer(x, { robots: robotsDesChiffres }); // D470
   return { ok: r.etat !== 'panne', ...r };
 }
