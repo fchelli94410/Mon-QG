@@ -202,6 +202,7 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
   if (clotureN1 && Array.isArray(clotureN1.ecritures)) {
     for (const e of clotureN1.ecritures) ecritures.push({ ...e, type: 'extourne', origine: e.type, date: debut, extourne: null, montant: -e.montant, libelle: `Extourne au ${debut} : ${e.libelle}` });
   }
+  const prises = new Set(); // une ligne du registre écrite à la main ne sert qu'une fois (reprise de provision ou écriture déjà écrite)
   const aLaMain = { charges: 0, recettes: 0 }; // D386 : écritures de fin d'année écrites à la main dans le registre (sans argent : flux de l'exploitant)
   const repris = []; // provisions reprises (ou déjà extournées à la main) : les autres restent au contrôle « provision redéduite »
   for (const pv of Array.isArray(provisionsN1) ? provisionsN1 : []) {
@@ -209,7 +210,8 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
     if (!cts || !f) continue;
     const lignes = /** @type {{ c: any, i: number, d: number }[]} */ (charges.map((c, i) => ({ c, i, d: c['Déductible'] === '' || c['Déductible'] == null ? centimes(c['Montant TTC']) : centimes(c['Déductible']) }))
       .filter((/** @type {any} */ x) => x.d !== null && deLAn(x.c.Date) && traitementDe(x.c.Traitement) === 'Charge' && sansAcc(texteCharge(x.c)).includes(f)));
-    if (lignes.some((x) => x.d === -cts && DEJA_ECRITE.test(texteCharge(x.c)))) { repris.push(pv); aLaMain.charges -= cts; /* D386 : ligne du registre sans argent */ infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €) : extourne déjà écrite dans le registre.`); continue; }
+    const ext = lignes.find((x) => x.d === -cts && DEJA_ECRITE.test(texteCharge(x.c)) && !prises.has(`charge${x.i}`));
+    if (ext) { prises.add(`charge${ext.i}`); repris.push(pv); aLaMain.charges -= cts; /* D386 : ligne du registre sans argent */ infos.push(`Facture non parvenue ${an - 1} de ${pv.fournisseur} (${(cts / 100).toFixed(2)} €) : extourne déjà écrite dans le registre.`); continue; }
     const memes = lignes.filter((x) => x.d === cts);
     if (memes.length > 1) { aProuver.push({ bien: String(memes[0].c.Bien || '').trim(), montant: -cts, motif: `facture non parvenue ${an - 1} de ${pv.fournisseur} : ${memes.length} lignes ${an} du même montant, laquelle la solde ? extourne pas passée, double déduction possible, à vérifier`, source: pv.source || 'FEC du cabinet' }); continue; } // reste au contrôle bloquant « provision redéduite »
     const choisie = memes[0];
@@ -220,7 +222,6 @@ export function ecrituresCloture({ an, charges = [], recettes = [], recettesSuiv
   }
   // Écriture déjà passée à la main dans le registre (même bien, même montant, libellé de fin d'année) : jamais deux fois
   // (relecture D260 : extournes comprises, charges et recettes ; une ligne manuelle ne sert qu'une fois)
-  const prises = new Set();
   const gardees = ecritures.filter((e) => {
     const k = (e.sens === 'charge' ? charges : recettes).findIndex((l, j) => !prises.has(`${e.sens}${j}`) && String(l.Bien || '').trim() === e.bien && DEJA_ECRITE.test(e.sens === 'charge' ? texteCharge(l) : `${l.Source || ''} ${l.Objet || ''} ${l.Remarque || ''}`)
       && (e.sens === 'charge' ? traitementDe(l.Traitement) === 'Charge' && (l['Déductible'] === '' || l['Déductible'] == null ? centimes(l['Montant TTC']) : centimes(l['Déductible'])) === e.montant : compteDe(l['Compté']) === true && centimes(l.Montant) === e.montant));
