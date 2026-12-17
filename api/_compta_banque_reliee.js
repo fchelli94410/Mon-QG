@@ -47,7 +47,7 @@ export function bienDuMouvement(l, noms, biensDe) {
 /**
  * Mouvements bancaires de la location qui ne sont dans aucun total de la trésorerie.
  * Débit de la location = papier rangé (« justifié », hors papier « hors LMNP »), décision qui commence par le motif lmnp, ou débit
- * « sans facture » d'un compte attitré dont la raison est une charge sans pièce (règle comptees : frais bancaires…). Débit écarté :
+ * « sans facture » d'un compte attitré dont la raison est une charge sans pièce (règle comptees : assurance emprunteur, échéance de prêt ; frais bancaires de la location = 0 € comme le cabinet en 2025, décision de Franck du 17/12). Débit écarté :
  * toute autre décision ou raison (perso, virement entre comptes, autre entité) : écrite par le pointage, jamais supposée ici.
  * Crédit de la location : crédit d'un compte attitré ou qui nomme un payeur de loyers (motif payeurs), hors virement entre comptes
  * (motif entreComptes) ; un crédit d'un compte attitré sans payeur nommé n'est attendu que si la règle creditsAttitres le dit.

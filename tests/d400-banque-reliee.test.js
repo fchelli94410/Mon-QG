@@ -69,11 +69,12 @@ test('écartés par la raison écrite du pointage : perso, virement entre compte
   assert.equal(r.banqueNonReliee.lignes.length, 0);
 });
 
-test('frais bancaires d’un compte attitré à un bien = charge sans pièce attendue dans la trésorerie ; même raison sur un compte perso = écartée', () => {
+test('assurance emprunteur d’un compte attitré à un bien = attendue dans la trésorerie ; même raison sur un compte perso = écartée ; frais bancaires = jamais (0 € comme le cabinet, Franck 17/12)', () => {
   const r = calcul([], [
-    D('2031-04-07', 1.5, 'ABONNEMENT BANQUE EN LIGNE', { statut: 'sans facture', raison: 'frais bancaires (le relevé suffit)', compte: 'ATT' }),
-    D('2031-04-07', 2.5, 'ABONNEMENT BANQUE EN LIGNE', { statut: 'sans facture', raison: 'frais bancaires (le relevé suffit)', compte: 'PERSO' })]);
-  assert.deepEqual(r.banqueNonReliee.lignes.map((x) => [x.compte, x.montant, x.bien]), [['ATT', 150, 'Clairmont']]);
+    D('2031-04-07', 12.97, 'ASSURANCE PRET', { statut: 'sans facture', raison: 'assurance emprunteur (le relevé suffit)', compte: 'ATT' }),
+    D('2031-04-07', 2.5, 'ASSURANCE PRET', { statut: 'sans facture', raison: 'assurance emprunteur (le relevé suffit)', compte: 'PERSO' }),
+    D('2031-04-08', 1.5, 'ABONNEMENT BANQUE EN LIGNE', { statut: 'sans facture', raison: 'frais bancaires (le relevé suffit)', compte: 'ATT' })]);
+  assert.deepEqual(r.banqueNonReliee.lignes.map((x) => [x.compte, x.montant, x.bien]), [['ATT', 1297, 'Clairmont']]);
   assert.equal(r.biens.find((x) => x.nom === 'Clairmont').complet, false);
 });
 

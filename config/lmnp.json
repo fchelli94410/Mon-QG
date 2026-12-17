@@ -3139,7 +3139,7 @@
   "banqueAttendue": {
    "lmnp": { "re": "^lmnp\\b" },
    "horsLmnp": { "re": "hors lmnp" },
-   "comptees": { "re": "frais bancaires|assurance emprunteur|echeance de pret" },
+   "comptees": { "re": "assurance emprunteur|echeance de pret" },
    "payeurs": { "re": "booking|airbnb|abritel|cleerz|baltard|poulet|\\bfci\\b|chelsy invest" },
    "entreComptes": { "re": "entre (tes|vos|mes) comptes" }
   },
