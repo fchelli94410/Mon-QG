@@ -111,6 +111,16 @@ export async function lireChiffresCompta(a, deps = {}) {
   const auj = deps.auj || (await import('./_lmnp.js')).aujourdhuiParis();
   const an = Number(a.an) || Number(auj.slice(0, 4));
   if (!(an >= 2000 && an <= 2100)) return { erreur: 'année illisible' };
+  const max = Math.min(Math.max(Number(a.max_lignes) || 400, 10), 2000);
+  // D420 (lot 5) : d'abord le calcul préparé de la nuit (api/_chiffres_prets.js), avec son état (sûr, incomplet, provisoire, panne)
+  const prets = await Promise.resolve().then(async () => (deps.lirePrets || (await import('./_chiffres_prets.js')).lirePrets)(s, an)).catch(() => null);
+  if (prets && prets.photo) {
+    const etat = { etat: prets.etat, etats: prets.etats || {}, raisons: (prets.raisons || []).slice(0, 15), lu: `calcul préparé du ${String(prets.calcule_le).slice(0, 16).replace('T', ' ')} UTC (robot de nuit)` };
+    const p0 = prets.photo;
+    if (s === 'lmnp') return { ...chiffresLMNP(p0, { bien: a.bien, max }), ...etat };
+    if (s === 'perso') return { entite: 'perso', an, impot_sur_le_revenu: p0.impot || null, resultats: p0.resultats || null, ...etat };
+    return { ...chiffresSociete({ ...p0, entite: s }, { max }), ...etat };
+  }
   const ce = deps.ce || (await import('./_copie_ecran.js'));
   const photo = deps.photo || (await import('./_compta_etat.js')).photo;
   const anEnCours = an === Number(auj.slice(0, 4));
@@ -120,7 +130,6 @@ export async function lireChiffresCompta(a, deps = {}) {
   copies.sort((x, y) => String(y.copie || '').localeCompare(String(x.copie || '')));
   let p = copies[0], lu = p ? `copie de l’écran du ${p.copie || '?'} (relue à chaque ouverture de /compta)` : '';
   if (!p) { p = await photo(s, new URLSearchParams({ s, an: String(an) }), null); lu = 'lu en direct'; }
-  const max = Math.min(Math.max(Number(a.max_lignes) || 400, 10), 2000);
   if (s === 'lmnp') return { ...chiffresLMNP(p, { bien: a.bien, max }), lu };
   if (s === 'perso') return { entite: 'perso', an, lu, impot_sur_le_revenu: p.impot || null, resultats: p.resultats || null };
   return { ...chiffresSociete({ ...p, entite: s }, { max }), lu };
