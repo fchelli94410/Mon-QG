@@ -190,7 +190,7 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
       const BR = await import('./_compta_banque_reliee.js'), C = deps.configBanque || (await import('./_config.js'));
       const noms = (ch.biens || []).map((/** @type {any} */ b) => b.nom), sa = (/** @type {any} */ t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const biensDe = (/** @type {string} */ c) => { const r = ((C.POINTAGE && C.POINTAGE.biensCompte) || []).find((/** @type {any} */ [rc]) => rc instanceof RegExp && rc.test(String(c || ''))); return r && r[1] instanceof RegExp ? noms.filter((/** @type {string} */ n) => r[1].test(sa(n))) : null; };
-      BR.appliquerBanqueReliee(cf, BR.mouvementsNonRelies({ an, moisMax: cf.dernierMoisClos, pointage: p.v, reliees: cf.banqueReliee || [], noms, biensDe, regles: ((C.LMNP && C.LMNP.cashflow) || {}).banqueAttendue || {} }));
+      BR.appliquerBanqueReliee(cf, BR.mouvementsNonRelies({ an, moisMax: cf.dernierMoisClos, pointage: p.v, reliees: cf.banqueReliee || [], noms, biensDe, regles: ((C.LMNP && C.LMNP.cashflow) || {}).banqueAttendue || {}, registre: ch.biens || [] })); // D403 : registre = raisons écrites
       // D424 (lot 1, A2) : mois sans relevé d'un compte pointé = mois, bien (compte attitré) et total incomplets
       const BJ = await import('./_banque_juge.js');
       const manq = BJ.comptesManquants({ couverture: BJ.couverturePointage(p.v), comptes: BJ.comptesAttendus((C.LMNP || {}).comptesPointes, (C.POINTAGE || {}).biensCompte), an, maintenant: Date.parse(`${auj}T12:00:00Z`) });

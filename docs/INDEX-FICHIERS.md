@@ -614,3 +614,4 @@
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
 | `tests/d400-banque-reliee.test.js` | D400 : mouvements de banque hors trésorerie (cas Cleerz, écartés, prêt, crédits observés) |
 | `tests/d401-tableau-preuves.test.js` | D401 : tableau des preuves (synthèse, feuilles par bien, Excel relu) |
+| `tests/d403-debits-expliques.test.js` | D403 : débit de la location déjà expliqué (remboursé, cité par le registre, échéance de l'an passé) |

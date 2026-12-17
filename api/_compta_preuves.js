@@ -64,7 +64,8 @@ export function feuillesPreuves(etat) {
   const sansBien = hb.filter((/** @type {any} */ y) => !y.bien), cr = (cf.banqueNonReliee && cf.banqueNonReliee.creditsObserves) || [];
   const autres = [['Sens', 'Date', 'Compte', 'Libellé', 'Montant (€)', 'Pourquoi attendu', 'Bien', 'Statut'],
     ...sansBien.map((/** @type {any} */ x) => ['Débit', x.date, x.compte, x.libelle, eur(-x.montant), x.pourquoi, 'bien non dit', 'HORS DES TOTAUX']),
-    ...cr.map((/** @type {any} */ x) => ['Crédit', x.date, x.compte, x.libelle, eur(x.montant), x.pourquoi, x.bien || 'bien non dit', 'à relier (observé)'])];
+    ...cr.map((/** @type {any} */ x) => ['Crédit', x.date, x.compte, x.libelle, eur(x.montant), x.pourquoi, x.bien || 'bien non dit', 'à relier (observé)']),
+    ...((cf.banqueNonReliee && cf.banqueNonReliee.expliques) || []).map((/** @type {any} */ x) => ['Débit', x.date, x.compte, x.libelle, eur(-x.montant), x.raison, '', 'expliqué, hors des totaux (D403)'])];
   return [{ nom: 'Synthèse', lignes: synth, largeurs: [16, 16, 16, 16, 16, 14, 34, 90] }, ...parBien, { nom: 'Banque sans bien', lignes: autres, largeurs: [8, 12, 18, 60, 12, 40, 14, 22] }];
 }
 
