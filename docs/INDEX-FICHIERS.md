@@ -134,6 +134,7 @@
 | `api/_chiffres_connus.js` | Chiffres connus du pointage (sortis de api/_gestion.js le 07/12) : valeur connue d'une case (perso.json et noter_chiffre), conflit perso.json / pièce, écriture d'un chiffre noté sans écraser une valeur prouvée, avis d'impôt à relire |
 | `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
 | `api/_marchands.js` | Point 3 (07/12) : clé du marchand d'un libellé de relevé, ligne mal lue, clés de décision (marchand, règle « sans facture » + empreinte), reprise des décisions de l'an passé, liste de ce qui reste à décider dans le pointage |
+| `api/_rib_cibles.js` | D395 : compte cible des changements de RIB calculé depuis le classement compta (règle tranchée ou décisions du pointage, puis cibleRib du compte), toujours sourcé |
 | `api/_marchands_op.js` | Point 3 (07/12) : route /api/home?op=lmnp-marchands : GET ce qui reste à décider, POST « perso » par marchand ou « je valide » une règle, avec la session connectée seulement ; écrit « Pointage décisions.json » par la porte d'écriture |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
@@ -416,6 +417,7 @@
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV, lecture seule |
 | `pc/fouille.mjs` | D286 : fouille obligatoire avant d'ouvrir un site (fiche écrite, refus du robot sinon) |
+| `pc/rib-cible.mjs` | D395 : le robot du PC refuse d'ouvrir le site d'un fournisseur dont la cible RIB n'a pas de source (exigerCible) |
 | `pc/site-airbnb.mjs` | D287 : versements Airbnb d'un profil co-hôte, export CSV rangé tel que reçu, lecture seule |
 | `pc/banque-bunq.mjs` | D287 : relevés bunq des mois finis, après la validation de Franck, lecture seule |
 | `pc/a-toi-qg.mjs` | D228 : demande du robot du PC vers « À toi de faire », signée avec la clé du PC, appelée par pc/factures.mjs |
