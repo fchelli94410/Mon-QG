@@ -196,6 +196,7 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
       const manq = BJ.comptesManquants({ couverture: BJ.couverturePointage(p.v), comptes: BJ.comptesAttendus((C.LMNP || {}).comptesPointes, (C.POINTAGE || {}).biensCompte), an, maintenant: Date.parse(`${auj}T12:00:00Z`) });
       (await import('./_compta_releves_manquants.js')).marquerRelevesManquants(cf, manq, { an, moisMax: cf.dernierMoisClos, biensDe });
     }
+    if (!closes[an]) (await import('./_compta_ecarts_gerant.js')).marquerEcartsGerant(cf); // D425 (A6) : écart gérant relié sans centime = incomplet
     if (panneFiches) cf.doutes.push({ texte: 'Fiches des pièces illisibles', detail: panneFiches, auto: 'montants relus à la prochaine ouverture ; pièces restent « nommées, pas encore relues »' });
     if (rel && rel.panne) cf.doutes.push({ texte: 'Relevés de versement illisibles', detail: rel.panne, auto: 'relus à la prochaine ouverture ; loyers non prouvés restent hors trésorerie' });
 
