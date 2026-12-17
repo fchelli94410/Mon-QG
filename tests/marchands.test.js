@@ -96,10 +96,13 @@ test('pointage : plus de « perso probable », ligne mal lue = question, décisi
   const mal = r.find((l) => l.montant === 29250);
   assert.equal(mal.malLue, true);
   assert.equal(mal.statut, 'à justifier');
-  // D428 (17/12, D39 appliquée) : réglage sansFactureMixte retiré : sans facture rangée = à justifier (à rattacher), jamais perso par défaut
+  // 08/12 (décision de Franck, réglage sansFactureMixte) : sans facture rangée = perso PAR DÉFAUT, règle à valider une fois
   const amz = r.find((l) => l.montant === 18.4);
-  assert.equal(amz.statut, 'à justifier');
-  assert.equal(amz.parDefautMixte, undefined);
+  assert.equal(amz.statut, 'sans facture');
+  assert.equal(amz.parDefautMixte, true);
+  // D310 (15/12) : règle sourcée dans les réglages (reglesSourcees) = pièce non requise, plus rien à valider, source gardée
+  assert.equal(amz.regleAValider, undefined);
+  assert.match(amz.regleSource, /CGI/);
   assert.equal(amz.marchand, 'amazon payments');
   const pro = pointer(ops, [], { 'marchand|amazon payments': 'pro|2026-12-08' }).find((l) => l.montant === 18.4);
   assert.equal(pro.statut, 'à justifier');
