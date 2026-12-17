@@ -370,6 +370,7 @@
 | `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
 | `robots/t6.mjs` | MES2, compteur T6 (C93) : job ecran-t6 du robot de nuit memoire.yml (pas un robot à part ; sa ligne cron de 21 h 07, son groupe, son run « T6 seul » ; ordre avec les compteurs libre, chacun garde la mesure de l’autre) ; accueil en ligne dans Chromium servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub), 390 × 844, texte 100/150/200 %, déplié par les boutons ; `releverLignes` (seule la fenêtre défile, cadres, point au centre) puis `etatLigne` et `compterT6` (purs) ; sortie : comptes seulement, déposés par l’op mesures-nuit ; en panne : `{ erreur }` → T6 non mesuré |
 | `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
+| `robots/virements_internes.mjs` | D473 (17/12, audit « outil pro » A17) : virement entre tes comptes relié à son arrivée sur un autre relevé (au centime, ≤ 5 jours), sinon « sans arrivée » compté |
 
 ## scripts/, pc/, outils/
 | Fichier | Rôle |

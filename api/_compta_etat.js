@@ -198,6 +198,7 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
     }
     if (!closes[an]) (await import('./_compta_ecarts_gerant.js')).marquerEcartsGerant(cf); // D425 (A6) : écart gérant relié sans centime = incomplet
     if (!closes[an] && p.v && Array.isArray(p.v.doublons) && cf && cf.total) { const c = /** @type {any} */ (cf); c.doublonsLus = p.v.doublons; c.total.preuve = { ...(c.total.preuve || {}), doublonsLus: p.v.doublons.length + (Number(p.v.doublonsCoupes) || 0) }; } // D426 (A8) : mouvements lus deux fois, comptés une fois, montrés
+    if (!closes[an] && p.v && Array.isArray(p.v.lignes) && cf && cf.total) { const C = deps.configBanque || (await import('./_config.js')); const lm = new Set((await import('./_banque_juge.js')).comptesAttendus((C.LMNP || {}).comptesPointes, (C.POINTAGE || {}).biensCompte).map((/** @type {any} */ x) => x.compte)); const n = (await import('../robots/virements_internes.mjs')).sansArriveeLmnp(p.v.lignes, (c) => lm.has(c)).length; if (n) { const c = /** @type {any} */ (cf); c.total.preuve = { ...(c.total.preuve || {}), virementsSansArrivee: n }; } } // D473 (A17) : mesure, aucun total changé
     if (panneFiches) cf.doutes.push({ texte: 'Fiches des pièces illisibles', detail: panneFiches, auto: 'montants relus à la prochaine ouverture ; pièces restent « nommées, pas encore relues »' });
     if (rel && rel.panne) cf.doutes.push({ texte: 'Relevés de versement illisibles', detail: rel.panne, auto: 'relus à la prochaine ouverture ; loyers non prouvés restent hors trésorerie' });
 

@@ -8,7 +8,7 @@ import { estOperationsEnLigne, lireOperationsEnLigne, jugerEnLigne, dedoublonner
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE, LMNP } from '../api/_config.js';
 import { statutJuge, comptesAttendus } from '../api/_banque_juge.js';
-import { reclasserParSociete } from '../api/_marchands.js'; // 08/12 : perso par défaut, facture rangée chez une société
+import { reclasserParSociete } from '../api/_marchands.js'; import { relierVirementsInternes, libelleInterne } from './virements_internes.mjs'; // D473 // 08/12 : perso par défaut, facture rangée chez une société
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -66,6 +66,9 @@ const doublonsLus = /** @type {any[]} */ ([]); // D426 : mouvements lus deux foi
 const tousOps = dedoublonnerEnLigne(ops, dedoublonner, doublonsLus); // D385 : relevés d'abord, puis opérations en ligne pas encore lues // janvier N+1 compris
 ops = tousOps.filter((o) => o.date.startsWith(String(an)));
 const lignes = pointer(ops, justifs, decisions, { echeanciers, montantsLus, ticketsLus });
+// D473 (A17) : chaque « virement entre tes comptes » cherche son arrivée sur un autre compte lu (journal public : nombres seulement, D104)
+const vi = relierVirementsInternes(lignes, tousOps, libelleInterne(POINTAGE.sansFacture, ((LMNP.cashflow || {}).banqueAttendue || {}).entreComptes || null));
+console.log(`Virements entre tes comptes : ${vi.relies} arrivée(s) lue(s), ${vi.sansArrivee.length} sans arrivée lue`);
 const compte = {};
 for (const l of lignes) compte[statutJuge(l)] = (compte[statutJuge(l)] || 0) + 1; // V3 : « justifié » sans papier compté à justifier
 console.log(JSON.stringify(compte));
