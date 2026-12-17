@@ -141,10 +141,10 @@ export async function robotsDesChiffres() {
   return jugerRobotsDesChiffres(F.REGLES_FRAICHEUR, runs, O.etatRuns);
 }
 
-/** D470 : robot des chiffres en échec ou d'état inconnu = chiffres « incomplets » (pas revérifiés), jamais « sûrs ». Pur. @param {any} st @param {{ enPanne: string[], inconnus: string[] }} rb */
+/** D470 : robot des chiffres en échec ou d'état inconnu = chiffres « incomplets » (pas revérifiés), jamais « sûrs ». Pur. @param {any} st @param {{ enPanne: string[], inconnus: string[], illisible?: string }} rb */
 export function appliquerRobots(st, rb) {
-  if (!st || st.etat === 'panne' || !rb || (!L(rb.enPanne).length && !L(rb.inconnus).length)) return st;
-  const raisons = [...L(rb.enPanne).map((n) => `robot « ${n} » en échec au dernier passage : chiffres pas revérifiés`), ...L(rb.inconnus).map((n) => `état du robot « ${n} » inconnu : chiffres pas revérifiés`)];
+  if (!st || st.etat === 'panne' || !rb || (!L(rb.enPanne).length && !L(rb.inconnus).length && !rb.illisible)) return st;
+  const raisons = [...(rb.illisible ? [String(rb.illisible)] : []), ...L(rb.enPanne).map((n) => `robot « ${n} » en échec au dernier passage : chiffres pas revérifiés`), ...L(rb.inconnus).map((n) => `état du robot « ${n} » inconnu : chiffres pas revérifiés`)];
   const etats = { ...st.etats, robots: 'incomplet' };
   return { ...st, etats, etat: pire(Object.values(etats)), raisons: [...raisons, ...L(st.raisons)] };
 }
@@ -159,7 +159,7 @@ export async function preparer({ s, an }, deps = {}) {
   try { p = await photo(s, new URLSearchParams({ s, an: String(an) })); } catch (e) { erreur = String((e && /** @type {any} */ (e).message) || e).slice(0, 300); }
   const st0 = erreur ? { etat: 'panne', etats: { tout: 'panne' }, raisons: [`panne : calcul en échec : ${erreur}`] } : etatPhoto(s, p);
   // D470 (B2) : robot des chiffres en panne ou d'état illisible = « incomplet » (lecture en échec = inconnu, jamais ignorée)
-  const st = deps.robots ? appliquerRobots(st0, await Promise.resolve().then(() => deps.robots && deps.robots()).catch(() => ({ enPanne: [], inconnus: ['GitHub injoignable'] }))) : st0;
+  const st = deps.robots ? appliquerRobots(st0, await Promise.resolve().then(() => deps.robots && deps.robots()).catch(() => ({ enPanne: [], inconnus: [], illisible: 'état des robots illisible (GitHub injoignable) : chiffres pas revérifiés' }))) : st0;
   const emp = erreur ? '' : empreinte(p);
   /** @type {any} */
   const rec = { s, an, calcule_le: deps.maintenant || new Date(t0).toISOString(), ms: horloge() - t0, ...st, empreinte: emp, photo: p };

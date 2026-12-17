@@ -24,11 +24,21 @@ test('BLOQUANT D470 : « sûr » devient « incomplet » avec la raison ; « pan
   assert.equal(appliquerRobots(sur, { enPanne: [], inconnus: [] }), sur);
 });
 
-test('BLOQUANT D470 : preparer applique l’état des robots, et GitHub injoignable = inconnu (jamais ignoré)', async () => {
+test('BLOQUANT D470 : preparer applique l’état des robots (panne, lecture en échec) ; sans robots fournis, état inchangé', async () => {
   const base = { photo: async () => ({ type: 'perso', close: true }), lire: async () => null, ecrire: async () => {}, maintenant: '2031-03-10T06:00:00Z' };
-  const o = await preparer({ s: 'perso', an: 2030 }, { ...base, robots: async () => { throw new Error('réseau'); } });
-  assert.ok(o.raisons.some((r) => /GitHub injoignable/.test(r)) || o.etat === 'panne');
-  assert.notEqual(o.etat, 'sûr');
+  const sans = await preparer({ s: 'perso', an: 2030 }, base);
+  assert.equal(sans.etats.robots, undefined);
+  const pan = await preparer({ s: 'perso', an: 2030 }, { ...base, robots: async () => ({ enPanne: ['A'], inconnus: [] }) });
+  assert.equal(pan.etats.robots, 'incomplet');
+  assert.match(pan.raisons[0], /robot « A » en échec/);
+  const err = await preparer({ s: 'perso', an: 2030 }, { ...base, robots: async () => { throw new Error('réseau'); } });
+  assert.equal(err.etats.robots, 'incomplet');
+  assert.match(err.raisons[0], /^état des robots illisible \(GitHub injoignable\)/);
+});
+
+test('BLOQUANT D470 : branché dans la préparation de nuit (preparerServeur)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../api/_chiffres_prets.js', import.meta.url), 'utf8');
+  assert.match(src, /preparer\(x, \{ robots: robotsDesChiffres \}\)/);
 });
 
 test('BLOQUANT D470 : les vrais réglages marquent pointage, fiches, factures et contrôles comme robots des chiffres', () => {
