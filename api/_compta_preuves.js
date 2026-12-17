@@ -67,3 +67,16 @@ export function feuillesPreuves(etat) {
     ...cr.map((/** @type {any} */ x) => ['Crédit', x.date, x.compte, x.libelle, eur(x.montant), x.pourquoi, x.bien || 'bien non dit', 'à relier (observé)'])];
   return [{ nom: 'Synthèse', lignes: synth, largeurs: [16, 16, 16, 16, 16, 14, 34, 90] }, ...parBien, { nom: 'Banque sans bien', lignes: autres, largeurs: [8, 12, 18, 60, 12, 40, 14, 22] }];
 }
+
+/** D402 : le tableau est rangé par le serveur dans OneDrive, à côté du registre de l'année (remplacé à chaque passage : c'est un état
+ * produit par l'appli, jamais une pièce). Chemin lu de registreChemin (config), aucun nom de dossier en dur.
+ * @param {string} registre chemin OneDrive du registre de l'année @param {number|string} an */
+export const cheminPreuves = (registre, an) => `${String(registre).split('/').slice(0, -1).join('/')}/LMNP ${an} - Tableau des preuves.xlsx`;
+
+/** @param {string} at jeton OneDrive (écriture) @param {string} chemin @param {Buffer} contenu @param {(u: string, o: any) => Promise<any>} [f] */
+export async function rangerPreuves(at, chemin, contenu, f = fetch) {
+  const J = await import('./_jsonsur.js');
+  const r = await f(`https://graph.microsoft.com/v1.0${J.cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at }, body: contenu });
+  if (!r.ok) throw new Error(`OneDrive a refusé le tableau des preuves (${r.status})`);
+  return { ok: true, chemin, octets: contenu.length };
+}

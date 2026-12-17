@@ -84,6 +84,10 @@ export async function opComptaEtat(req, res, { send, guard }) {
   if (q.get('vue') === 'preuves') { // D401 : tableau des preuves de la trésorerie (Excel), même source que l'écran
     if (s !== 'lmnp') return send(res, 400, { erreur: 'tableau des preuves : location meublée seulement' });
     const P = await import('./_compta_preuves.js'), e = await photo(s, q, send), an = (e && e.an) || q.get('an') || '';
+    // D402 : ranger=1 (POST) : le serveur écrit le fichier dans OneDrive à côté du registre ; panne dite, jamais tue
+    if (q.get('ranger') === '1') { if (req.method !== 'POST') return send(res, 405, { erreur: 'ranger : POST seulement' }); if (!e || !e.cashflow) return send(res, 503, { erreur: 'trésorerie illisible : rien rangé' });
+      const L = await import('./_lmnp.js'), at = await (await import('./_tri.js')).jetonServeur('Files.ReadWrite offline_access'); if (!at) return send(res, 503, { erreur: 'connexion OneDrive indisponible' });
+      return P.rangerPreuves(at, P.cheminPreuves(L.registreChemin(Number(an)), an), P.xlsxSimple(P.feuillesPreuves(e))).then((r) => send(res, 200, r), (x) => send(res, 502, { erreur: String((x && x.message) || x) })); }
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Tableau des preuves ${an}.xlsx`)}`);
     return res.end(P.xlsxSimple(P.feuillesPreuves(e)));
