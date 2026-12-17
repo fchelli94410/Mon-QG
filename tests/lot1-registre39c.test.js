@@ -25,7 +25,7 @@ test('D423 : le calcul LMNP dit le registre illisible dans les sources non lues 
   const lmnp = readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
   assert.ok(!/bDuRegistre\(an\)\.catch\(\(\) => \(\{\}\)\)/.test(lmnp), 'plus de registre vide en silence');
   assert.match(lmnp, /sourcesNonLues\.push\(`\$\{e\.message\} : amortissements reportés/);
-  assert.match(lmnp, /if \(errCumul/);
+  assert.match(lmnp, /if \(errCumul &&/);
   const sig = readFileSync(new URL('../api/_signature.js', import.meta.url), 'utf8');
   assert.ok(!/cumulDuRegistre\(an, lire\)\.catch\(\(\) => \(\{\}\)\)/.test(sig), 'signature : registre illisible = refus, jamais un cumul vide');
 });
@@ -37,4 +37,10 @@ test('D423 : signature : registre de l’an dernier illisible = refus net, rien 
   const feuille = { declaration: 'lmnp', titre: 'LMNP', an: 2026, version: 'v', empreinte: 'e'.repeat(64), lignes: [], totaux: [], signable: true, raisons: [], e39 };
   await assert.rejects(signerDeclaration({ decl: 'lmnp', an: 2026, feuille, lire, ecrire: async (/** @type {string} */ k) => { ecrits.push(k); }, journal: async () => {}, jeton: async () => null }), /registre 39 C 2025 illisible/);
   assert.deepEqual(ecrits, []);
+});
+
+test('D423 : mémoire pas configurée du tout (aucune donnée gardée) = absent, pas illisible', async () => {
+  const nonBranchee = async () => { throw Object.assign(new Error('mémoire pas branchée'), { pasBranchee: true }); };
+  assert.deepEqual(await bDuRegistre(2026, nonBranchee), {});
+  assert.deepEqual(await registresGardes(2026, nonBranchee, 2024), []);
 });

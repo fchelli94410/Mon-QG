@@ -25,7 +25,8 @@ export const deduitDe = (b) => (Number.isInteger(b.deduit) ? b.deduit : Number.i
 /** Cumul d'un registre gardé, par bien → Prec (ancien format : cumul inconnu). */
 const precDe = (r) => Object.fromEntries((r && Array.isArray(r.biens) ? r.biens : []).map((b) => [b.nom, Number.isInteger(b.cumulDeduit) ? { cumul: b.cumulDeduit, complet: b.cumulComplet === true, depuis: b.cumulDepuis ?? null } : { cumul: null, complet: false, depuis: null }]));
 /** D423 (lot 1, A9) : registre absent = null ; lecture en échec = erreur levée « registre 39 C AAAA illisible » (jamais vide en silence). */
-const lireRegistre = async (/** @type {any} */ lit, /** @type {number} */ a) => { try { return await lit(`registre39c:${a}`); } catch (e) { throw new Error(`registre 39 C ${a} illisible : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 150)}`); } };
+// mémoire pas configurée du tout (pasBranchee : aucune donnée gardée nulle part, tests) = absent ; toute autre erreur = illisible
+const lireRegistre = async (/** @type {any} */ lit, /** @type {number} */ a) => { try { return await lit(`registre39c:${a}`); } catch (e) { if (e && /** @type {any} */ (e).pasBranchee) return null; throw new Error(`registre 39 C ${a} illisible : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 150)}`); } };
 /** B de chaque bien pour l'année `an` = H gardé au registre de `an - 1` (vide si pas de registre ; erreur si illisible). */
 export async function bDuRegistre(an, lire) {
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
