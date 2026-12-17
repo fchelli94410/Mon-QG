@@ -151,6 +151,7 @@
 | 5.54 | 17/12/2026 | D425 (CPL3, lot 1 de l'audit « outil pro », Claude) : écart gérant relié sans centime (D369) = mois, bien et total de trésorerie « incomplets ». |
 | 5.55 | 17/12/2026 | D426 (CPL4, lot 1 de l'audit « outil pro », Claude) : mouvement lu deux fois compté une fois, noté avec sa raison et montré. |
 | 5.56 | 17/12/2026 | D427 (CPL5, lot 1 de l'audit « outil pro », Claude) : solde de relevé non lu = appartement et total « incomplets » en année ouverte. |
+| 5.57 | 17/12/2026 | D428 (COL5, lot 1 de l'audit « outil pro », Claude) : perso par défaut seulement sans piste pro ; un achat en ligne d'un compte perso reste « à justifier ». |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |
@@ -612,7 +613,7 @@ Relevé fait le 08/12/2026 au soir sur `main` au commit 28dbe43 : `git log --sin
 |---|---|---|---|
 | Écran Pièces, arrêt rapide du robot quand l'IA refuse (456dcab, 17b99bb, 67bda70, 1c1caaa, 28dbe43) | api/_compta_pieces.js, public/lmnp-pieces-recherche.js, robots/pieces-lent.mjs | absent | COL22 (nouvelle), COL2 ; D37 |
 | Recherche ciblée des factures depuis chaque débit (ed617c5, 74f63c6, e4906e0, 28e365f, 13ee976, 14c7915, e2854d3, 7261c03, 7f445ea) | api/_compta_cibler.js, config/pointage.json, controles-nuit.yml, cibler-rattrapage.yml | absent | COL23 (nouvelle) ; D29 |
-| Comptes mixtes : dépense sans papier = perso par défaut (52eb933, e249810, eeab1f3, 09eb0ab) | api/_marchands.js, robots/pointage.mjs, config/pointage.json | absent | COL5 ; D28, remplacée par D39 (pas encore codée) |
+| Comptes mixtes : dépense sans papier = perso par défaut (52eb933, e249810, eeab1f3, 09eb0ab) | api/_marchands.js, robots/pointage.mjs, config/pointage.json | ciblé | COL5 ; D28, ciblée le 17/12/2026 par D428 (perso par défaut seulement sans piste pro ; achat en ligne = à justifier ; tests/lot1-pas-de-perso-par-defaut.test.js) |
 | Déclaration 2026 préparée avant le dépôt (eb869b7, bf8b8a5) | api/_perso.js, api/_signature.js, config/efi.json | absent | P10 (nouvelle) ; D30, D32 |
 | Greffe et affectation FCI 2025 (8099932, 68aac15, 256b03a, 3ecc908, 5884c81) | api/_societes_suivi.js, api/_comptes_annuels.js, config/fci.json | non décrit | S5, S6 ; D30 |
 | Fiche d'un fichier, retrait des fiches de fichiers supprimés (94a54db, 1251db6, c30a262, 3646c07) | api/_pieces_taux.js, pieces.yml | D26 seulement | COL2 ; D26 |

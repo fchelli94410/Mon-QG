@@ -487,7 +487,10 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       if (d) { resultat.push({ ...o, cle, statut: 'décidé', raison: raisonMarchand(m, d), marchand: m }); continue; }
       // 08/12 (décision de Franck) : défaut des réglages (sansFactureMixte) : perso tant qu'aucune facture n'est rangée ; une facture
       // LMNP rangée plus tard est trouvée ci-dessus au passage suivant, une facture FCI ou Chelsy par robots/depenses.mjs › ventiler
-      if (MIXTE_DEFAUT) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
+      // D428 (17/12/2026, lot 1 de l'audit, A7 ; D39 ciblée, décision d'expert-comptable validée par le coordinateur) : le défaut
+      // « perso » ne vaut que pour un débit de compte personnel SANS piste pro (hors activité par nature ; cartes LMNP = bunq seul, D396).
+      // Un achat en ligne (piste pro possible) n'est jamais perso par défaut : « à justifier », à rattacher par marchand (revue unique).
+      if (MIXTE_DEFAUT && !achatEnLigne) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
       resultat.push({ ...o, cle, statut: 'à justifier', piste: 'à rattacher', ...(m ? { marchand: m } : {}) });
       continue;
     }
