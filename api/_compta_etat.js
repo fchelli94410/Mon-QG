@@ -294,12 +294,15 @@ export async function photoSociete(s, an, deps = {}) {
           estimations = (parseFEC(tenue.texte, { details: true }).detail || []).filter((x) => x.journal === 'EST' && /^[67]/.test(x.compte)).map((x) => ({ compte: x.compte, lib: x.lib, montant: x.debit - x.credit }));
         }
         if (tenue && tenue.erreurs && tenue.erreurs.length) out.erreursTenue = tenue.erreurs.slice(0, 20);
+        // D422 (lot 3) : révision du FEC de l'année (hors estimations) et de la suite des factures émises
+        if (tenue && tenue.texte) out.revision = (await import('./_revision.js')).revisionSociete({ an, lignes: (await import('./_fec.js')).parseFEC(tenue.texte, { details: true }).detail || [], ventes: tenue.ventesEmises || [] });
       }
     } catch (e) { if (e && /** @type {any} */ (e).reconnect) out.photoErreur = 'OneDrive à reconnecter'; else out.photoErreur = /** @type {Error} */ (e).message; }
   }
   const noms = Object.fromEntries((rcfg.comptes || []).filter((/** @type {any} */ c) => c && c.nom).map((/** @type {any} */ c) => [String(c.compte), String(c.nom)])); // D115 (F5) : nom de chaque compte en mots (config › releves.comptes[].nom)
   out.tresorerie = TS.tresorerieSociete({ an, aujourdhui: auj, tenue, comptes, noms, balancePrec: prec && Array.isArray(prec.balance) ? prec.balance : null, close });
   out.resultat = TS.resultatSociete({ an, cfg, tenue, estimations, controle: out.tresorerie.controle }); // MOYEN 3 (relecture F1+F4) : même contrôle
+  if (out.revision && out.revision.length && out.resultat) out.resultat.aVerifier = [...(out.resultat.aVerifier || []), ...out.revision.map((x) => ({ texte: `Révision : ${x.texte}`, detail: x.detail }))]; // D422 : visible à l'écran
   // Comparé à l'année d'avant (à l'année seulement) : résultat et charges lus, si l'année d'avant est dans la configuration
   const premiere = Number(((deps.gestion || (await import('./_config.js')).GESTION) || {}).premiereAnnee) || 0;
   if (!(premiere && an - 1 < premiere)) out.n1 = { an: an - 1, resultat: TS.resultatSociete({ an: an - 1, cfg }) };

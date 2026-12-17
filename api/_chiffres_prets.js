@@ -50,7 +50,9 @@ export function etatPhoto(s, p) {
     else if (p.tresorerie && p.tresorerie.total && p.tresorerie.total.complet === true && !L(p.tresorerie.alertes).length) { etats.tresorerie = 'incomplet'; raisons.push('trésorerie : contrôle des soldes au centime pas fait (solde de départ non lu)'); }
     else { etats.tresorerie = 'incomplet'; raisons.push(...(L(p.tresorerie && p.tresorerie.alertes).length ? L(p.tresorerie.alertes).map((a) => `trésorerie : ${txt(a)}`) : ['trésorerie : un mois ou un compte pas encore lu en entier'])); }
     const r = p.resultat || {};
-    if (close && typeof r.resultat === 'number' && !L(r.aVerifier).length) etats.resultat = 'sûr';
+    // D422 (lot 3) : une anomalie de révision (471 non soldé, sens anormal, trou dans les factures) = résultat jamais sûr ni « provisoire » seul
+    if (L(p.revision).length) { etats.resultat = 'incomplet'; raisons.push(...L(p.revision).slice(0, 5).map((x) => `révision : ${txt(x)}`)); }
+    else if (close && typeof r.resultat === 'number' && !L(r.aVerifier).length) etats.resultat = 'sûr';
     else if (close) { etats.resultat = 'incomplet'; raisons.push(...(L(r.aVerifier).length ? L(r.aVerifier).map((x) => `résultat : ${txt(x)}`) : ['résultat de l’année close pas lu'])); }
     else { etats.resultat = 'provisoire'; raisons.push('résultat : année pas close, provisoire jusqu’à l’arrêté des comptes'); }
   } else {
@@ -59,7 +61,7 @@ export function etatPhoto(s, p) {
     else if (L(p.sourcesNonLues).length) etats.resultat = panne(`sources non lues : ${L(p.sourcesNonLues).slice(0, 3).map(txt).join(' ; ')}`);
     else if (p.erreursRegistre) etats.resultat = panne(`${p.erreursRegistre} ligne(s) du registre illisible(s)`);
     else if (close && p.lignesNonReprises) { etats.resultat = 'incomplet'; raisons.push(`résultat : ${txt(p.lignesNonReprises)}`); } // relecture D420 (M4a)
-    else if (close && p.fiscalDefinitif && p.fiscalDefinitif.comptable && typeof p.fiscalDefinitif.comptable.ecartRegistre === 'number' && p.fiscalDefinitif.comptable.ecartRegistre !== 0) { etats.resultat = 'incomplet'; raisons.push(`résultat : registre ≠ liasse de ${(p.fiscalDefinitif.comptable.ecartRegistre / 100).toFixed(2)} € (le résultat fiscal lu dans la liasse fait foi)`); } // M4b
+    else if (close && p.fiscalDefinitif && p.fiscalDefinitif.comptable && typeof p.fiscalDefinitif.comptable.ecartRegistre === 'number' && p.fiscalDefinitif.comptable.ecartRegistre !== 0) { etats.resultat = 'incomplet'; raisons.push('résultat : registre ≠ liasse (écart à l’écran ; le résultat fiscal lu dans la liasse fait foi)'); } // M4b ; D422 : aucun montant dans les raisons (journal public du robot, D104)
     else if (close && p.fiscalDefinitif && typeof p.fiscalDefinitif === 'object' && Object.keys(p.fiscalDefinitif).length) etats.resultat = 'sûr';
     else if (close) { etats.resultat = 'incomplet'; raisons.push('résultat : année close sans liasse corrigée lue'); }
     else { etats.resultat = 'provisoire'; raisons.push('résultat : année pas close, provisoire jusqu’à l’arrêté des comptes'); }
