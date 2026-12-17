@@ -28,8 +28,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      passe: ${{ steps.vu.outputs.passe }}
+      passe: ${{ steps.matin.outputs.passe == '1' && '1' || steps.vu.outputs.passe }}
     steps:
+      # relecture D398 : le 2e passage des fiches (8 h 23 UTC, D399) ne relance pas les contrôles de nuit (papiers, brouillons…)
+      - name: Lancé par le passage du matin des fiches ? Alors rien à refaire
+        id: matin
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule'
+        env:
+          CREE: ${{ github.event.workflow_run.created_at }}
+        run: |
+          H=$((10#$(echo "$CREE" | cut -c12-13)))
+          echo "fiches lancées à $CREE"
+          [ "$H" -ge 7 ] && echo "passe=1" >> "$GITHUB_OUTPUT" || echo "passe=0" >> "$GITHUB_OUTPUT"
       - name: Contrôles déjà réussis aujourd'hui après les fiches des pièces ? (horaire de secours seulement)
         id: vu
         if: github.event_name == 'schedule'
@@ -77,8 +87,15 @@ jobs:
         run: |
           OK=1
           for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
-            JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" || true)
+            # 17/12 (D398) : le 16/12 à 8 h 14 UTC, « papiers 2026 » a été arrêté par sa limite de temps (« temps dépassé avant
+            # « questions rien en trop » : arrêté, rien écrit de plus ») puis a réussi 7 min plus tard : OneDrive lent ce jour-là.
+            # Arrêt pour temps dépassé = rien d'écrit : UN 2e essai après 30 s ; toujours trop lent = rouge, comme avant.
+            for ESSAI in 1 2; do
+              JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" || true)
+              [ "$ESSAI" = 1 ] && [ "$(echo "$R" | jq -r .ok 2>/dev/null)" != "true" ] && echo "$R" | grep -q 'temps dépassé' && { echo "::warning::papiers $A : temps dépassé, 2e essai dans 30 s"; sleep 30; continue; }
+              break
+            done
             # 07/12 : réponse « lent » (coupée à 55 s) ou lecture incomplète = rouge, avec ce qui n'a pas été lu (avant : vert)
             echo "$R" | jq -c '{ok, papiers, erreur, versions}' 2>/dev/null || echo "papiers $A : réponse illisible : $(echo "$R" | head -c 200)"
             echo "$R" | jq -r '.incomplet[]? | "  pas lu : \(.)"' 2>/dev/null || true
@@ -144,3 +161,26 @@ jobs:
           JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=definitions" > controle/fonctions.json
           node scripts/comparer-fonctions.mjs controle/fonctions.json
+  # 17/12 (D398) : le robot prévient lui-même l'écran (alerte rouge) ou ferme l'alerte : le robot de surveillance (workflow_run)
+  # ne s'est pas lancé après les passages programmés des 16 et 17/12 (le passage réussi du 17/12 à 4 h 14 UTC n'a rien fermé).
+  prevenir:
+    needs: [deja, controles]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Alerte rouge à l'écran si un job a échoué, sinon alerte fermée
+        env:
+          RESULTATS: ${{ join(needs.*.result, ' ') }}
+          LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ROBOT: ${{ github.workflow }}
+          CONTROLES: ${{ needs.controles.result }}
+        # job raté ou coupé = alerte (même ligne si elle est déjà ouverte) ; contrôles faits et réussis = alerte fermée ;
+        # contrôles sautés (déjà réussis ce jour, ou passage du matin des fiches) = rien : un saut ne prouve pas que le robot marche
+        run: |
+          [ "$CONTROLES" = skipped ] && [ "${{ needs.deja.result }}" = success ] && { echo "contrôles sautés : rien à dire à l'écran"; exit 0; }
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          echo "jobs : $RESULTATS"
+          if echo " $RESULTATS " | grep -Eq ' (failure|cancelled) '; then Q=alerte; else Q=retabli; fi
+          echo "écran : $Q"
+          curl -sS --fail-with-body --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=$Q" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN"

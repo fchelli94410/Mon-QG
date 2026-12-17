@@ -142,6 +142,17 @@ const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.mess
 // lot 6 (MES4) : « J'ai tout vu » sur la page À savoir garde les textes vus aujourd'hui ; la ligne bleue passe alors après la question
 export const CLE_ALERTES_VUES = 'qg_alertes_vues';
 export const alertesToutesVues = (alertes, jour, stockage = globalThis.localStorage) => { try { const v = JSON.parse(stockage.getItem(CLE_ALERTES_VUES) || 'null'); return !!(v && v.jour === jour && alertes.length && alertes.every((t) => v.textes.includes(t))); } catch { return false; } };
+// D398 (17/12, ordre écrit de l'utilisateur) : robot en panne = bandeau ROUGE en haut de l'accueil, toujours visible (jamais caché
+// derrière « À savoir », jamais marqué « vu ») ; il part tout seul quand le robot repasse au vert (api/_coeur/technique.js › pannesEcran).
+const jjmm = (iso) => /^\d{4}-\d\d-\d\d/.test(String(iso || '')) ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '';
+export const bandeauPannes = (d) => {
+  // null = journal des pannes illisible : dit en rouge aussi (jamais « aucune panne » muet) ; absent (ancienne réponse) = rien
+  if (d && d.pannes_robots === null) return `<div class="bandeau-rouge" role="alert">${ic('alerte')}<div><b>État des robots illisible</b><ul><li>Un robot en panne pourrait ne pas s’afficher.</li></ul></div></div>`;
+  const p = Array.isArray(d && d.pannes_robots) ? d.pannes_robots.filter((x) => x && x.robot) : [];
+  if (!p.length) return '';
+  const ligne = (x) => `<li>« ${esc(x.robot)} »${jjmm(x.depuis) ? ` depuis le ${jjmm(x.depuis)}` : ''}</li>`;
+  return `<div class="bandeau-rouge" role="alert">${ic('alerte')}<div><b>${p.length > 1 ? `${p.length} robots en panne` : 'Robot en panne'}</b><ul>${p.map(ligne).join('')}</ul></div></div>`;
+};
 export const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
 
 // ECR10 (capture de l’utilisateur, 13/12) : jamais une adresse mail à lire ; le nom de la personne ou de la société.
@@ -222,6 +233,7 @@ export function accueil(d, { maintenant = new Date(), luLe = null, retardOuvert 
     + `${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>` // M-b : vue gardée, réseau revenu
     + `<p class="date arrive">${esc(dateLongue(d.aujourdhui))}</p>`
     + `<h1 class="titre arrive">${etoile()}<span>Aujourd’hui</span></h1>`
+    + bandeauPannes(d)
     + `<p class="encourage arrive"><b data-jt>${esc(tb)}</b> <span data-jp>${esc(tp)}</span></p>`
     + `<div class="journee arrive${fini ? ' fini' : ''}" style="--d:1" data-moment="${momentParis(maintenant)}"><div class="journee-haut">${anneau(fait, total)}<div class="compteurs">`
     + compteur('jour', connu(d.en_retard) ? lignes.filter((l) => !(Number(l.retard) > 0)).length : null, 'Aujourd’hui', (n) => `${n} pour aujourd’hui`)

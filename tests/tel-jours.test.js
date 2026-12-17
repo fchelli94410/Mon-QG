@@ -132,7 +132,7 @@ test('B1 : 4 onglets du téléphone et le micro (C145) ; versions des fichiers n
   assert.match(onglets, /id="parler-tel" class="tel-seul"/);
   assert.match(html, /tel\.css\?v=21/);
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const f of ['/tel.css?v=21', '/jours-tel.js?v=23', '/fiche-tel.js?v=4', '/retour.js?v=1', '/plus-tel.js?v=4', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['/tel.css?v=21', '/jours-tel.js?v=24', '/fiche-tel.js?v=5', '/retour.js?v=1', '/plus-tel.js?v=5', '/compteur.js?v=1']) assert.ok(sw.includes(`'${f}'`), f);
   const css = fs.readFileSync(new URL('../public/tel.css', import.meta.url), 'utf8');
   const regles = css.replace(/\/\*[^]*?\*\//g, '').split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@media'));
   const horsTel = regles.filter((r) => !/body\.tel|^\.tel-seul|^\.f4 \.ajout-tel|^\}/.test(r.split('{')[0]) && r.includes('{'));
