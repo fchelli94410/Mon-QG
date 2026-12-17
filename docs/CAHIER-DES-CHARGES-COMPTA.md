@@ -133,6 +133,7 @@
 | 5.36 | 16/12/2026 | D383 (TRE1) : pièce nommée relue par le montant lu sur sa fiche (somme des lignes qui citent le même fichier) ; écart listé |
 | 5.37 | 17/12/2026 | D384 (TRE1) : « reste à payer » recopié d'un ticket n'annule plus « payé en espèces » |
 | 5.38 | 17/12/2026 | D385 (TRE1) : opérations lues en ligne par le robot du PC (PDF texte) lues par le pointage comme relevé partiel |
+| 5.39 | 17/12/2026 | LISTE-100 : points 50 (dépense sans pièce hors trésorerie) et 51 (loyer relié à l'argent reçu) vus en production, « Fait » |
 | 5.39 | 17/12/2026 | D395 (SEC6, point 52) : compte cible des changements de RIB calculé depuis le classement compta, toujours sourcé ; le robot du PC refuse un site sans cible sourcée |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
