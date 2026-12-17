@@ -20,6 +20,18 @@ const eur = (/** @type {number} */ c) => c / 100;
  * Négatif = bénéfice (solde créditeur), positif = perte.
  * @param {{ num: string, solde: number }[]} balance
  */
+/**
+ * D421 : rapprochement bancaire du FEC : solde de chaque compte 512 lu (débit − crédit, à-nouveaux compris) = solde du dernier relevé.
+ * @param {any} comptesFec t.fec.comptes @param {Array<{compte: string, solde: number, jusquau?: string}>} lus @returns {string[]} erreurs
+ */
+export function rapprochement512(comptesFec, lus) {
+  return (lus || []).flatMap((c) => {
+    const x = comptesFec && comptesFec[c.compte];
+    const fec = x ? x.debit - x.credit : 0, rel = Math.round(Number(c.solde) * 100);
+    return fec === rel ? [] : [`Rapprochement ${c.compte} : FEC ${(fec / 100).toFixed(2)} € ≠ relevé du ${c.jusquau || '?'} ${(rel / 100).toFixed(2)} €`];
+  });
+}
+
 export function resultatDe(balance) {
   return (balance || []).filter((x) => /^(6|7|12)/.test(String(x.num))).reduce((s, x) => s + (cts(x.solde) || 0), 0);
 }
@@ -383,6 +395,8 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null),
   // virements internes : 580000 revient à 0 quand les deux comptes sont lus ; sinon un côté manque
   const vi = t.fec && t.fec.comptes && t.fec.comptes['580000'];
   if (sourceReleves && vi && vi.debit !== vi.credit) pointsReleves.push({ titre: 'Virements internes non soldés (580000)', detail: `écart ${((vi.debit - vi.credit) / 100).toFixed(2)} € : un virement entre comptes n’a été lu que d’un côté (relevé de l’autre compte manquant ou pas encore lu).` });
+  // D421 (lot 2 audit « outil pro », A13) : rapprochement bancaire : chaque compte 512 lu = solde de son dernier relevé, au centime
+  const ecarts512 = sourceReleves ? rapprochement512(t.fec && t.fec.comptes, sourceReleves.comptes) : [];
   // Acomptes d'IS : dus seulement si l'impôt de l'an dernier dépasse 3 000 € (art. 1668 du CGI) ; sinon 0.
   const clos = cfg[`annee${an - 1}`]; // 07/12 (T13) : bilan de l'année d'avant, plus « annee2025 » écrit en dur
   const impotAvant = clos && clos.fiscal && clos.fiscal.impot;
@@ -390,5 +404,5 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null),
   // 08/12 (déclaration perso préparée) : opérations RÉELLES seulement (relevés lus), null sans relevés lus. GRAVE 1 (relecture
   // F1+F4, 14/12) : hors estimation « EST » ET hors reprise de la coupure « EXT » (écritures 2025 du cabinet, pas des relevés 2026 :
   // elles gonflaient les cotisations de gérant de la déclaration perso). La reprise reste dans le FEC (t.fec, coupure).
-  return { tva: tvaVentes, reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST' && o.journal !== 'EXT') : null, supposees, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs] };
+  return { tva: tvaVentes, reelles: sourceReleves ? operations.filter((o) => o.journal !== 'EST' && o.journal !== 'EXT') : null, supposees, fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, coupure, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...coupure.erreurs, ...t.erreurs, ...ecarts512] };
 }

@@ -1,0 +1,41 @@
+name: Chiffres préparés
+# D420 (lot 5 de l'audit « outil pro », 17/12/2026, critère de Franck : n'importe quel chiffre presque instantané, sûr ou dit en
+# panne) : chaque nuit, après les contrôles de nuit, les chiffres de /compta (location meublée, chaque société, perso ; année en
+# cours et précédente) sont calculés par le moteur de l'écran et gardés avec leur état (api/_chiffres_prets.js). Une entité en
+# panne (lecture en échec, année close qui a bougé) rend CE robot rouge ; le robot de surveillance prévient Franck. Une entité
+# « incomplète » n'est pas une panne : son état et ses raisons sont gardés et dits à chaque lecture.
+on:
+  workflow_run:
+    workflows: ['Contrôles de nuit', 'Pointage bancaire LMNP']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '37 5 * * *' # secours : vers 6 h 37 / 7 h 37 (heure de Paris) ; refait tout, sans dégât (chaque calcul remplace le précédent)
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: chiffres-prets
+  cancel-in-progress: false
+jobs:
+  preparer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Préparer chaque entité et chaque année
+        run: |
+          jwt() { curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value; }
+          L=$(curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $(jwt)" "https://mon-qg.vercel.app/api/home?op=garde&quoi=chiffres-prets") || { echo "::error::liste illisible : $L"; exit 1; }
+          N=$(echo "$L" | jq '.liste | length')
+          [ "${N:-0}" -gt 0 ] || { echo "::error::liste vide"; exit 1; }
+          OK=1
+          for X in $(echo "$L" | jq -r '.liste[] | "\(.s):\(.an)"'); do
+            S=${X%%:*}; A=${X##*:}
+            # chaque appel dans les 300 s de la fonction ; réponse illisible ou coupée = panne (jamais verte en silence)
+            R=$(curl -sS --max-time 290 -H "Authorization: Bearer $(jwt)" "https://mon-qg.vercel.app/api/home?op=garde&quoi=chiffres-prets&s=$S&an=$A" || true)
+            echo "$R" | jq -e 'has("etat")' >/dev/null 2>&1 || { echo "::error::$S $A : réponse illisible ou coupée : $(echo "$R" | head -c 200)"; OK=0; continue; }
+            echo "$R" | jq -r '"\(.s) \(.an) : \(.etat) (\(.ms) ms)" , (.raisons[]? | "   - " + .)'
+            [ "$(echo "$R" | jq -r .etat)" = "panne" ] && { echo "::error::$S $A en panne"; OK=0; }
+          done
+          [ "$OK" = 1 ]
