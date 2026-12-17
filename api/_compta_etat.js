@@ -81,6 +81,13 @@ export async function opComptaEtat(req, res, { send, guard }) {
       throw e;
     }
   }
+  if (q.get('vue') === 'preuves') { // D401 : tableau des preuves de la trésorerie (Excel), même source que l'écran
+    if (s !== 'lmnp') return send(res, 400, { erreur: 'tableau des preuves : location meublée seulement' });
+    const P = await import('./_compta_preuves.js'), e = await photo(s, q, send), an = (e && e.an) || q.get('an') || '';
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`Tableau des preuves ${an}.xlsx`)}`);
+    return res.end(P.xlsxSimple(P.feuillesPreuves(e)));
+  }
   if (q.get('vue') === 'photo') return send(res, 200, await photo(s, q, send)); // D53 : état des lieux (appartements, rendez-vous)
   // Copie datée de la dernière lecture réussie (D43, D52) : renvoyée tout de suite, la relecture en direct (OneDrive, lente) suit.
   const ce = await import('./_copie_ecran.js');
@@ -174,6 +181,13 @@ async function ajouterCashflow(out, ch, at, deps, closes = {}) {
     const lireFiches = deps.fiches || (sansReseau ? async () => null : async (/** @type {any[]} */ biens) => (await import('./_compta_pieces_relues.js')).fichesNommees(biens));
     let panneFiches = ''; const fichesLues = closes[an] ? null : await Promise.resolve().then(() => lireFiches(ch.biens || [])).catch((e) => { panneFiches = String((e && e.message) || e).slice(0, 150); return null; });
     const cf = CF.cashflowLMNP({ an, aujourdhui: auj, biens: ch.biens || [], acquisitions: ch.acquisitions || [], pointage: p.v, config: cfg, close: !!closes[an], regles, releves: rel && !rel.panne ? rel : null, fichesLues });
+    // D400 (TRE2, sens banque → trésorerie) : mouvement d'un compte de la location compté dans aucun total = mois et bien incomplets
+    if (!closes[an] && p.v) {
+      const BR = await import('./_compta_banque_reliee.js'), C = deps.configBanque || (await import('./_config.js'));
+      const noms = (ch.biens || []).map((/** @type {any} */ b) => b.nom), sa = (/** @type {any} */ t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const biensDe = (/** @type {string} */ c) => { const r = ((C.POINTAGE && C.POINTAGE.biensCompte) || []).find((/** @type {any} */ [rc]) => rc instanceof RegExp && rc.test(String(c || ''))); return r && r[1] instanceof RegExp ? noms.filter((/** @type {string} */ n) => r[1].test(sa(n))) : null; };
+      BR.appliquerBanqueReliee(cf, BR.mouvementsNonRelies({ an, moisMax: cf.dernierMoisClos, pointage: p.v, reliees: cf.banqueReliee || [], noms, biensDe, regles: ((C.LMNP && C.LMNP.cashflow) || {}).banqueAttendue || {} }));
+    }
     if (panneFiches) cf.doutes.push({ texte: 'Fiches des pièces illisibles', detail: panneFiches, auto: 'montants relus à la prochaine ouverture ; pièces restent « nommées, pas encore relues »' });
     if (rel && rel.panne) cf.doutes.push({ texte: 'Relevés de versement illisibles', detail: rel.panne, auto: 'relus à la prochaine ouverture ; loyers non prouvés restent hors trésorerie' });
 
