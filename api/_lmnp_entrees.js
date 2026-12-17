@@ -281,10 +281,10 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   // total : entrées du bien reçues pour l'année de l'historique (celles de l'année, sauf celles servies par un historique d'une
   // autre année, plus celles d'à côté servies par celui-ci : versement du 30/12 reçu le 03/01)
   const servieAilleurs = (l, x) => { const t = sures.get(l.cle); return !!t && t.x !== x && t.x.an !== x.an; };
-  // D397 : année jugée = l'année qui a le plus d'entrées ; un historique non lu d'une autre année (rapports Abritel 2019-2025, Cleerz 2025…) ne bloque pas
-  const parAn = credits.reduce((m, o) => m.set(String(o.date || '').slice(0, 4), (m.get(String(o.date || '').slice(0, 4)) || 0) + 1), new Map());
-  const anJuge = [...parAn.entries()].sort((a, b) => b[1] - a[1])[0];
-  const autreAnnee = (/** @type {any} */ h) => !!anJuge && String(h.an) !== anJuge[0];
+  // D397 (relecture) : un historique non lu ne dispense de blocage que si son année n'a AUCUNE entrée jugée (rapports Abritel 2019-2025,
+  // Cleerz 2025… rangés dans les dossiers) ; une année qui a des entrées reste bloquée par son historique non lu
+  const ansEntrees = new Set(credits.map((o) => String(o.date || '').slice(0, 4)).filter((a) => /^\d{4}$/.test(a)));
+  const autreAnnee = (/** @type {any} */ h) => ansEntrees.size > 0 && /^\d{4}$/.test(String(h.an)) && !ansEntrees.has(String(h.an));
   const historiquesLus = annuels.map((x) => {
     if (!x.versements) return { chemin: x.v, plateforme: x.pf, an: x.an, ...(x.bien ? { bien: x.bien.nom } : {}), lu: false, raison: x.nonLu }; // 09/12 : bien dit (contrôle des loyers : « rangé mais pas lu »)
     const recues = lignes.filter((l) => vaAvec(l, x) && ((sures.get(l.cle) || {}).x === x || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));

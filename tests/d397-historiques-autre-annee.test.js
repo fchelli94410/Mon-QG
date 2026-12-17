@@ -23,3 +23,10 @@ test('D397 : un historique de l’année des entrées illisible reste « non lu 
   assert.equal(r.historiquesNonLus.length, 1);
   assert.equal(r.bloquant, true);
 });
+
+test('D397 relecture : une année qui a des entrées (janvier N+1, décembre N-1) reste bloquée par son historique non lu', () => {
+  const v = '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Courbevoie/2025 - Cleerz - Rapport annuel - Courbevoie.pdf';
+  const r = jugerEntreesLMNP({ entrees: [{ ...entree, compte: 'bunq Courbevoie' }, { ...entree, compte: 'bunq Courbevoie', date: '2025-12-30' }], versements: [v], historiques: { [v]: 'ligne sans rien' }, auj: '2026-12-17' });
+  assert.equal(r.historiquesNonLus.length, 1);
+  assert.deepEqual(r.historiquesAutresAnnees, []);
+});
