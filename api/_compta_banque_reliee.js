@@ -44,6 +44,39 @@ export function bienDuMouvement(l, noms, biensDe) {
   return a && a.length === 1 ? a[0] : null;
 }
 
+const jours = (/** @type {any} */ a, /** @type {any} */ b) => (Date.parse(String(b || '').slice(0, 10)) - Date.parse(String(a || '').slice(0, 10))) / 864e5;
+const motsDe = (/** @type {any} */ t) => sansAccents(t).replace(/[^a-z]+/g, ' ').split(' ').filter(Boolean);
+/** D403 : mots d'un libellé qui nomment le marchand (5 lettres et plus, hors mots de la banque lus en config).
+ * @param {any} t @param {RegExp|undefined} motsBanque @returns {Set<string>} */
+const motsMarchand = (t, motsBanque) => new Set(motsDe(t).filter((w) => w.length >= 5 && !(motsBanque && motsBanque.test(w))));
+
+/**
+ * D403 (17/12/2026, règle d'expert-comptable : un avoir annule l'achat ; le rapprochement écrit la raison de chaque écart) : débit de
+ * la location déjà expliqué, ni compté ni listé, raison écrite. 1) Remboursé en entier : crédit lu qui dit remboursement (motif
+ * remboursement, hors motif remboursementExclu : prêt, crédit), même montant au centime, un mot du marchand en commun (hors motsBanque),
+ * 0 à 90 jours après, le plus proche ; le crédit sert une fois (comptes du pointage = comptes du titulaire). 2) Cité par le registre :
+ * ligne Perso ou Exclu de même montant au centime dont le fournisseur (mot entier, 3 lettres et plus) est dans le libellé, à 45 jours ;
+ * ou ligne à 0 € dont l'objet ou la remarque écrit son montant (« 62,79 ») et qui est datée du jour du débit ou nomme le marchand, sans
+ * « à vérifier » (doublon, charge déjà au grand livre de l'an passé). La ligne la plus proche, une fois. Rien n'est supposé.
+ * @param {any} l débit @param {any[]} entrees @param {any[]} lignesReg @param {Set<any>} pris @param {any} R règles (config)
+ * @returns {string|null}
+ */
+export function debitExplique(l, entrees, lignesReg, pris, R) {
+  const c = cts(l.montant), mots = motsMarchand(l.libelle, R && R.motsBanque), motsLib = new Set(motsDe(l.libelle));
+  const proche = (/** @type {any[]} */ xs) => xs.sort((a, b) => Math.abs(jours(l.date, a.date)) - Math.abs(jours(l.date, b.date)))[0];
+  if (R && R.remboursement) {
+    const e = proche((entrees || []).filter((x) => x && x.sens === 'credit' && !pris.has(x) && cts(x.montant) === c && R.remboursement.test(sansAccents(x.libelle)) && !(R.remboursementExclu && R.remboursementExclu.test(sansAccents(x.libelle))) && jours(l.date, x.date) >= 0 && jours(l.date, x.date) <= 90 && [...motsMarchand(x.libelle, R.motsBanque)].some((w) => mots.has(w))));
+    if (e) { pris.add(e); return `remboursé le ${String(e.date).slice(0, 10).split('-').reverse().join('/')} (${String(e.compte || '')} « ${String(e.libelle || '').slice(0, 50)} »)`; }
+  }
+  const eu = (c / 100).toFixed(2).replace('.', '[,.]'), reMontant = new RegExp(`(?<![\\d,.]|\\d\\s)${eu}(?![\\d%]|\\s%)`);
+  const fourn = (/** @type {any} */ x) => { const w = motsDe(x.fournisseur)[0] || ''; return w.length >= 3 && motsLib.has(w); };
+  const r = proche((lignesReg || []).filter((x) => x && !pris.has(x) && (
+    (/^(Perso|Exclu)$/.test(x.traitement) && Math.abs(Number(x.montant) || 0) === c && Math.abs(jours(l.date, x.date)) <= 45 && fourn(x))
+    || (Number(x.montant) === 0 && Number(x.deductible || 0) === 0 && Math.abs(jours(l.date, x.date)) <= 7 && (jours(l.date, x.date) === 0 || fourn(x)) && !/a verifier|a confirmer/.test(sansAccents(`${x.objet || ''} ${x.remarque || ''}`)) && reMontant.test(`${x.objet || ''} ${x.remarque || ''}`)))));
+  if (r) { pris.add(r); return `registre ${String(r.date || '').slice(0, 10)} ${r.bien || ''} « ${String(r.objet || '').slice(0, 70)} »${/^(Perso|Exclu)$/.test(r.traitement) ? ` (${r.traitement})` : ' (0 €)'}`; }
+  return null;
+}
+
 /**
  * Mouvements bancaires de la location qui ne sont dans aucun total de la trésorerie.
  * Débit de la location = papier rangé (« justifié », hors papier « hors LMNP »), décision qui commence par le motif lmnp, ou débit
@@ -52,11 +85,13 @@ export function bienDuMouvement(l, noms, biensDe) {
  * Crédit de la location : crédit d'un compte attitré ou qui nomme un payeur de loyers (motif payeurs), hors virement entre comptes
  * (motif entreComptes) ; un crédit d'un compte attitré sans payeur nommé n'est attendu que si la règle creditsAttitres le dit.
  * @param {{ an: number, moisMax: number, pointage: any, reliees: [string, number][], noms: string[], biensDe: (c: string) => string[]|null,
- *  regles: { lmnp?: RegExp, horsLmnp?: RegExp, comptees?: RegExp, payeurs?: RegExp, entreComptes?: RegExp, creditsAttitres?: boolean } }} o
- * @returns {{ lignes: {bien: string|null, mois: number, date: string, compte: string, libelle: string, montant: number, sens: 'debit'|'credit', pourquoi: string}[], lus: number }}
+ *  regles: { lmnp?: RegExp, horsLmnp?: RegExp, comptees?: RegExp, payeurs?: RegExp, entreComptes?: RegExp, creditsAttitres?: boolean, remboursement?: RegExp, remboursementExclu?: RegExp, motsBanque?: RegExp }, registre?: any[] }} o
+ * @returns {{ lignes: {bien: string|null, mois: number, date: string, compte: string, libelle: string, montant: number, sens: 'debit'|'credit', pourquoi: string}[], lus: number, ecartes?: any[] }}
  */
-export function mouvementsNonRelies({ an, moisMax, pointage, reliees, noms, biensDe, regles }) {
+export function mouvementsNonRelies({ an, moisMax, pointage, reliees, noms, biensDe, regles, registre }) {
   const R = regles || {}, reste = new Map((reliees || []).map(([k, n]) => [k, n]));
+  const lignesReg = (registre || []).flatMap((/** @type {any} */ b) => (b && b.lignesCharges ? b.lignesCharges.map((/** @type {any} */ x) => ({ ...x, bien: b.nom })) : []));
+  const prisEx = new Set(), ecartes = /** @type {any[]} */ ([]);
   const prendre = (/** @type {string} */ k) => { const n = reste.get(k) || 0; if (n > 0) { reste.set(k, n - 1); return true; } return false; };
   const moisDe = (/** @type {any} */ d) => (String(d || '').slice(0, 4) === String(an) ? Number(String(d).slice(5, 7)) : 0);
   const sortie = /** @type {any[]} */ ([]); let lus = 0;
@@ -71,18 +106,20 @@ export function mouvementsNonRelies({ an, moisMax, pointage, reliees, noms, bien
     const pourquoi = debitLmnp(l); if (!pourquoi) continue;
     lus++;
     if (prendre(cleMouvement(l))) continue;
+    const ex = debitExplique(l, pointage.entrees, lignesReg, prisEx, R); // D403
+    if (ex) { ecartes.push({ date: String(l.date).slice(0, 10), compte: String(l.compte || ''), libelle: String(l.libelle || '').slice(0, 90), montant: cts(l.montant), raison: ex }); continue; }
     sortie.push({ bien: bienDuMouvement(l, noms, biensDe), mois: m, date: String(l.date).slice(0, 10), compte: String(l.compte || ''), libelle: String(l.libelle || '').slice(0, 90), montant: cts(l.montant), sens: 'debit', pourquoi });
   }
   for (const e of (pointage && Array.isArray(pointage.entrees) ? pointage.entrees : [])) {
     const m = moisDe(e && e.date); if (!m || m > moisMax || !e || e.sens !== 'credit') continue;
-    const lib = sansAccents(e.libelle); if (R.entreComptes && R.entreComptes.test(lib)) continue;
+    const lib = sansAccents(e.libelle); if (prisEx.has(e) || (R.entreComptes && R.entreComptes.test(lib))) continue; // D403 : crédit qui rembourse un débit
     const attitre = biensDe ? biensDe(String(e.compte || '')) : null, payeur = !!(R.payeurs && R.payeurs.test(lib));
     if (!payeur && !(attitre && attitre.length && R.creditsAttitres)) continue;
     lus++;
     if (prendre(cleMouvement(e))) continue;
     sortie.push({ bien: bienDuMouvement(e, noms, biensDe), mois: m, date: String(e.date).slice(0, 10), compte: String(e.compte || ''), libelle: String(e.libelle || '').slice(0, 90), montant: cts(e.montant), sens: 'credit', pourquoi: payeur ? 'crédit d’un payeur de loyers' : 'crédit d’un compte de la location' });
   }
-  return { lignes: sortie.sort((a, b) => a.date.localeCompare(b.date)), lus };
+  return { lignes: sortie.sort((a, b) => a.date.localeCompare(b.date)), lus, ecartes };
 }
 
 /**
@@ -102,7 +139,7 @@ export function appliquerBanqueReliee(cf, r) {
   const ligne = (/** @type {any} */ x) => `${x.date.split('-').reverse().join('/')} ${x.compte} « ${x.libelle} » ${x.sens === 'credit' ? '+' : '−'}${eur(x.montant)} (${x.pourquoi})`;
   const parBien = new Map();
   for (const x of r.lignes) { const k = x.bien || ''; if (!parBien.has(k)) parBien.set(k, []); parBien.get(k).push(x); }
-  cf.banqueNonReliee = { lus: r.lus, lignes: r.lignes, creditsObserves: credits };
+  cf.banqueNonReliee = { lus: r.lus, lignes: r.lignes, creditsObserves: credits, expliques: r.ecartes || [] }; // D403
   if (credits.length) (cf.doutes = cf.doutes || []).push({ texte: `${credits.length} crédit${credits.length > 1 ? 's' : ''} de banque de la location à relier`, detail: `${eur(credits.reduce((a, x) => a + x.montant, 0))} reçus d’un payeur de loyers, reliés à aucun loyer du registre (observation, sans effet sur le chiffre tant que la mesure n’est pas faite) : ${credits.slice(0, 8).map(ligne).join(' ; ')}${credits.length > 8 ? '…' : ''}`, auto: 'relu à chaque calcul (D400)' });
   for (const [nom, L] of parBien) {
     const b = nom ? (cf.biens || []).find((x) => x.nom === nom) : null;
