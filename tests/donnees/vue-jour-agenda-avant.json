@@ -121,6 +121,7 @@
     "texte": "Robot « Copie de la sauvegarde » en panne (jeton expiré) : le faire réparer par Claude."
    }
   ],
+  "pannes_robots": [],
   "fait_seul": [],
   "n_oublie_pas": true,
   "questions": [
@@ -269,6 +270,7 @@
     "texte": "Robot « Copie de la sauvegarde » en panne (jeton expiré) : le faire réparer par Claude."
    }
   ],
+  "pannes_robots": [],
   "fait_seul": [],
   "n_oublie_pas": true,
   "questions": [
