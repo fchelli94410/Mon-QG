@@ -285,3 +285,8 @@ test('C168 : au tri, un modèle resté muet passe après les autres pendant 30 m
   await appel(T + 31 * 60e3); assert.deepEqual(vus.splice(0), [MODELES[0]], 'après 30 min : de nouveau le premier');
   } finally { clearInterval(garde); }
 });
+
+test('C180 (SEC3) : coûts réels lus et notés, 0 € chez Google et Supabase', () => {
+  const d = readFileSync(new URL('../docs/DECISIONS-AGENDA.md', import.meta.url), 'utf8').split(/\r?\n/).find((l) => l.startsWith('| C180 |')) || '';
+  assert.match(d, /SEC3.*Niveau sans frais.*Free Plan.*0 €/);
+});
