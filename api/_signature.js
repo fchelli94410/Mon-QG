@@ -141,7 +141,7 @@ export async function signerDeclaration({ decl, an, qui = `${PRENOM}`, jeton, li
   let reg39 = null;
   if (decl === 'lmnp' && f.e39) {
     const r = await import('./_registre39c.js');
-    reg39 = r.registreDe(f.e39, an, await r.datesMiseEnLocation(), await r.cumulDuRegistre(an, lire).catch(() => ({}))); // 06/12 (L6) : cumul déduit par bien
+    reg39 = r.registreDe(f.e39, an, await r.datesMiseEnLocation(), await r.cumulDuRegistre(an, lire)); // D423 (A9) : registre illisible = signature refusée, jamais un cumul vide // 06/12 (L6) : cumul déduit par bien
     if (reg39.sansDate.length) throw Object.assign(new Error(`registre 39 C : date de mise en location à fournir pour ${reg39.sansDate.join(', ')} (config/lmnp.json › cumulOuverture.parBien[].debutAmortissement)`), { status: 409 });
   }
   const ecrit = ecrire || (await import('./_souvenirs.js')).etatEcrire;
