@@ -51,7 +51,7 @@ export const pieceAchatNommee = (/** @type {any} */ c) => { const t = String((c 
 
 // D359 (Franck 16/12/2026 : Monoprix, cordonnerie « payé en liquide ») : remarque « payé en espèces / en liquide » sans doute
 // (jamais « probable », « ? », « à vérifier », « pas payé ») + Justificatif qui nomme un ticket ou une facture = payée sans débit.
-export const payeEnEspeces = (/** @type {any} */ c) => { const r = String((c && c.remarque) || ''); return /\b(pay|r[ée]gl)[ée]e?s? en (esp[eè]ces?|liquide)(?![a-z])/i.test(r) && !/probable|peut[- ][êe]tre|\?|[àa] v[ée]rifier|\b(non|pas|jamais|sera|seront|doit|devra|reste|encore)\b/i.test(r) && pieceAchatNommee(c); };
+export const payeEnEspeces = (/** @type {any} */ c) => { const r = String((c && c.remarque) || ''), d = r.replace(/reste [àa] payer\s*:?\s*\d[\d\s.,]*(?:€|eur)?\s*,?\s*(?:pay[ée] en )?(?:esp[eè]ces?|liquide)(?![a-z])/gi, ' '); return /\b(pay|r[ée]gl)[ée]e?s? en (esp[eè]ces?|liquide)(?![a-z])/i.test(r) && !/probable|peut[- ][êe]tre|\?|[àa] v[ée]rifier|\b(non|pas|jamais|sera|seront|doit|devra|reste|encore)\b/i.test(d) && pieceAchatNommee(c); }; // D384 : ligne de ticket « reste à payer <montant>, espèces » ≠ doute
 
 // D359 (Franck 16/12/2026 : conciergerie Arles « je les dois bien, je les payerai le 31/12 ») : compta d'engagement, la facture
 // 2026 reste une charge 2026 ; remarque « impayée » ou « charge à payer » + n° de facture (FAC…) ou Justificatif nommé = charge à
