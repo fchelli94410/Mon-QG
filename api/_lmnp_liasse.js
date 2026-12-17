@@ -6,6 +6,7 @@ import { classer } from './_liasse_is.js'; // D234 (G2) : comptes du FEC → cas
 import { LIASSE_IS, COMMUN, LMNP } from './_config.js';
 import { controlesAmortissement, controle2042CPro } from './_controles_compta.js'; // 05/12 (lot 2 : L7, P6)
 import { recoupementsLMNP, controlesRecoupements } from './_lmnp_recoupements.js'; // 06/12 (L2, L7, L8, L14)
+import { fluxExploitant, empruntsFEC } from './_lmnp_exploitant.js'; // D386 : bilan sans compte bancaire propre (méthode du cabinet 2025)
 
 // =====================================================================
 // Déclaration : cases de la liasse 2031 / 2033 et de la 2042 C PRO, calculées à partir des chiffres (en centimes).
@@ -50,7 +51,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   const poste = (re) => { const r = bilan.find((x) => re.test(String(x.Poste || ''))); return r ? centimes(r.Montant) : null; };
   const pN = postesBilan(bilanN);
   const empruntsN1 = poste(/emprunt/i);
-  const bA = bilanLMNP({ C, l310: l[310], pN, fecAn: verifs && verifs.fecAn, fecPrec: verifs && verifs.fecPrec, close: !!(verifs && verifs.close), inventaire, cloture: ch.cloture || null, an: Number((verifs && verifs.an) || ch.an) || 0 }); // D270 : inventaire prouvé passé par chiffresLMNP
+  const bA = bilanLMNP({ C, l310: l[310], pN, fecAn: verifs && verifs.fecAn, fecPrec: verifs && verifs.fecPrec, close: !!(verifs && verifs.close), inventaire, cloture: ch.cloture || null, an: Number((verifs && verifs.an) || ch.an) || 0, exploitant: LMNP.bilanExploitant && LMNP.bilanExploitant.sansCompteBancaire && (Number((verifs && verifs.an) || ch.an) || 0) >= (Number(LMNP.bilanExploitant.depuis) || 0) ? { charges: l[242] + l[244] + l[294], produits: l[232] } : null }); // D270 : inventaire prouvé passé par chiffresLMNP
   const A = {
     brut: C.brutFin, amort: C.amortFin, net: C.brutFin - C.amortFin, resultat: l[310],
     cases: bA.cases, source: bA.source, ecart: bA.ecart, capital: bA.capital,
@@ -145,8 +146,8 @@ const eur = (c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits:
 // centimes : écart d'arrondi de la liasse toléré (config/commun.json › arrondiLiasse, D70), comme le recoupement L2
 const TOL = Number.isFinite(Number(COMMUN && COMMUN.arrondiLiasse && COMMUN.arrondiLiasse.euros)) ? Number(COMMUN.arrondiLiasse.euros) * 100 : 99;
 
-/** @param {{ C: any, l310: number, pN: ReturnType<typeof postesBilan>, fecAn?: any, fecPrec?: any, close?: boolean, inventaire?: any, cloture?: any, biens?: any[], an?: number }} o */
-export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = false, inventaire = null, cloture = null, biens = /** @type {any[]} */ (LMNP.biens || []), an = 0 }) {
+/** @param {{ C: any, l310: number, pN: ReturnType<typeof postesBilan>, fecAn?: any, fecPrec?: any, close?: boolean, inventaire?: any, cloture?: any, biens?: any[], an?: number, exploitant?: { charges: number, produits: number } | null }} o */
+export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = false, inventaire = null, cloture = null, biens = /** @type {any[]} */ (LMNP.biens || []), an = 0, exploitant = null }) {
   /** @type {[string, boolean][]} */ const controles = [];
   /** @type {string[]} */ const points = [];
   // écart en année close : « à noter » (non bloquant) ; année ouverte : contrôle bloquant
@@ -191,7 +192,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
   }
   // 2. Inventaire + capital d'ouverture. D270 : chaque poste vient d'abord de sa source prouvée (inventaire passé par chiffresLMNP :
   // tableaux de prêt, clôture 408/418/486/487/1688, soldes des relevés, virements perso), sinon de l'onglet « Bilan N », sinon « à compléter ».
-  const inv = inventaire || null;
+  const inv = inventaire ? { ...inventaire } : null;
   const lu = (/** @type {string} */ k) => (inv && inv[k] && Number.isInteger(inv[k].centimes) ? { centimes: /** @type {number} */ (inv[k].centimes), source: String(inv[k].source || k) } : null);
   const manque = [], sources = /** @type {Record<string, string>} */ ({});
   /** @param {string} k @param {number|null} saisi @param {string} raison */
@@ -199,7 +200,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
     const x = lu(k);
     if (x) { sources[k] = x.source; return x.centimes; }
     if (saisi !== null) { sources[k] = 'onglet « Bilan N » du registre'; return saisi; }
-    manque.push(raison); return null;
+    if (raison) manque.push(raison); return null;
   };
   // emprunts : tableaux d'amortissement de la banque (capital restant dû), sinon onglet « Bilan N »
   let emprunts = null, differe = 0, detailPrets = /** @type {any[]} */ ([]);
@@ -211,6 +212,18 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
     if (e.differe) points.push(`Intérêts différés ou franchise restant dus au 31/12 (tableaux de la banque) : ${eur(e.differe)}, hors capital restant dû (case 156) ; rattachement à confirmer à la clôture`);
     if (pN.emprunts !== null && emprunts !== null) verifier('2033-A : onglet « Bilan N » (emprunts) = tableaux de la banque', Math.abs(pN.emprunts - emprunts) <= TOL, `onglet ${eur(pN.emprunts)}, tableaux ${eur(emprunts)}`);
   } else emprunts = prendre('emprunts', pN.emprunts, 'emprunts restant dus au 31/12 (tableaux de prêt non lus)');
+  // D386 : location meublée sans compte bancaire propre (config bilanExploitant, méthode du cabinet en 2025, permanence des méthodes) :
+  // disponibilités 0, apports et prélèvements = flux de l'année par le compte de l'exploitant (api/_lmnp_exploitant.js), jamais l'onglet
+  let exManque = /** @type {string[]} */ ([]);
+  if (exploitant && inv) {
+    const x401 = lu('fournisseurs401');
+    const fx = fluxExploitant({ ...exploitant, effet: (cloture && cloture.effet) || null, f401: x401 ? x401.centimes : null, empruntsOuv: empruntsFEC(fecPrec), empruntsFin: emprunts, augmentations: C.augmentations, fecNom: `FEC ${(fecPrec && fecPrec.annee) || "de l'an dernier"}` });
+    Object.assign(inv, { disponibilites: fx.disponibilites, apports: fx.apports, prelevements: fx.prelevements });
+    exManque = fx.manque.filter((m) => !/\(401\)/.test(m));
+    manque.push(...exManque);
+    points.push("Bilan sans compte bancaire propre (D386) : les soldes des comptes bancaires ne sont pas au bilan, l'argent passe par le compte de l'exploitant (108), comme dans les comptes 2025 du cabinet");
+  }
+  const ex = exploitant && inv ? '' : null;
   const dispo = prendre('disponibilites', pN.disponibilites, 'disponibilités au 31/12 (soldes des relevés des comptes propres au LMNP : pas encore calculés)');
   // fournisseurs : charges à payer de la clôture (408) + factures de l'année pas encore payées (401) ; null de la clôture = aucune,
   // seulement si la clôture a tourné (ch.cloture) ; 401 sans source = « à compléter » (jamais 0 supposé)
@@ -224,8 +237,8 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
     if (f408 !== null && f401 !== null) fournisseurs = f408 + f401;
   } else fournisseurs = prendre('fournisseurs', pN.fournisseurs, 'fournisseurs restant dus au 31/12 (0 si rien à payer)');
   const clients = lu('clients') ? prendre('clients', null, '') : inv && cloOk ? (sources.clients = 'clôture : aucun produit à recevoir (418)', 0) : inv ? (manque.push('produits à recevoir au 31/12 (418) : écritures de clôture pas encore produites'), 0) : 0;
-  const apports = prendre('apports', pN.apports, "apports de l'exploitant dans l'année (virements des comptes perso vers les comptes du LMNP : pas encore lus sur les relevés)");
-  const prelevements = prendre('prelevements', pN.prelevements, "prélèvements de l'exploitant dans l'année (virements des comptes du LMNP vers les comptes perso : pas encore lus sur les relevés)");
+  const apports = prendre('apports', ex === null ? pN.apports : null, ex ?? "apports de l'exploitant dans l'année (virements des comptes perso vers les comptes du LMNP : pas encore lus sur les relevés)");
+  const prelevements = prendre('prelevements', ex === null ? pN.prelevements : null, ex ?? "prélèvements de l'exploitant dans l'année (virements des comptes du LMNP vers les comptes perso : pas encore lus sur les relevés)");
   // clôture (ch.cloture, api/_lmnp_cloture.js) : charges constatées d'avance (486, actif), produits constatés d'avance (487) et intérêts courus (1688, avec les emprunts)
   // sens attendu : 486 et 487 en montant négatif (charge ou produit retiré de l'année), 1688 positif ; un autre signe = erreur dite, jamais corrigée en silence
   const clo = (/** @type {string} */ type, /** @type {number} */ signe) => ((cloture && Array.isArray(cloture.ecritures)) ? cloture.ecritures : []).filter((/** @type {any} */ x) => x && x.type === type && !x.extourne && Number.isInteger(x.montant)).reduce((/** @type {number} */ t, /** @type {any} */ x) => {

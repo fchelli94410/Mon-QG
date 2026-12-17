@@ -2310,6 +2310,7 @@
    ]
   }
  },
+ "bilanExploitant": {"sansCompteBancaire": true, "depuis": 2026, "source": "FEC 2025 du cabinet : aucun compte 512, l'argent passe par le compte de l'exploitant (108) ; permanence des méthodes, C. com. art. L123-17 (D386)"},
  "anneesCloses": {
   "2025": "Franck a fourni tous les documents 2025 (dit le 04/12/2026) : ne plus rien lui demander pour 2025"
  },
