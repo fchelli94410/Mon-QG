@@ -154,6 +154,7 @@
 | 5.57 | 17/12/2026 | D428 (COL5, lot 1 de l'audit « outil pro », Claude) : perso par défaut seulement sans piste pro ; un achat en ligne d'un compte perso reste « à justifier ». |
 | 5.58 | 17/12/2026 | D429 (SUI26, lot 4 de l'audit « outil pro », Claude) : réglages des robots illisibles ou vides = ligne rouge « Suivi des robots ». |
 | 5.59 | 17/12/2026 | D470 (SUI27, lot 4 de l'audit « outil pro », Claude) : robot des chiffres en échec ou d'état illisible = chiffres préparés « incomplets ». |
+| 5.60 | 17/12/2026 | D471 (S7, lot 3 de l'audit « outil pro », Claude) : blocage « TVA déclarée ≠ comptes 445 » des comptes tenus par l'appli sous test bloquant ; base HT CA3 ↔ 706 pas encore codée. |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |

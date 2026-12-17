@@ -330,3 +330,18 @@ test('relecture (08/12) : l’à-nouveau 2026 de FCI suit la décision signée 2
   assert.ok(!Object.keys(s).some((n) => n.startsWith('119')));
   void aNouveaux;
 });
+
+// D471 (lot 3 de l'audit « outil pro », A14 : « le blocage CA3 ≠ 445 n'est jamais testé ») : comptes tenus par l'appli, TVA déclarée
+// ≠ comptes 445 au centime = BLOQUANT pour l'exercice ; égal = rien ; FEC du cabinet (pas tenu par l'appli) = jamais bloquant ici
+test('BLOQUANT D471 : comptes tenus par l’appli, déclarations de TVA ≠ comptes 445 = exercice bloqué ; égal = pas bloqué', async () => {
+  const lireDecl = (d) => async (k) => (k === 'tva-declarations:fci:2026' ? d : null);
+  const r = { fecTexte: fecTVA(), source: { type: 'tenue' } };
+  const faux = await suiviAnnuel('fci', annuelle, 2026, { r, lire: lireDecl([{ ...decl[0], collectee: 200 }]), aujourdhui: '2026-12-17' });
+  assert.equal(faux.tva.etat, 'ecart');
+  assert.ok(faux.bloquants.some((b) => /^TVA 2026 : déclarations ≠ comptes 445/.test(b)), faux.bloquants.join(' | '));
+  const juste = await suiviAnnuel('fci', annuelle, 2026, { r, lire: lireDecl(decl), aujourdhui: '2026-12-17' });
+  assert.equal(juste.tva.etat, 'egal');
+  assert.ok(!juste.bloquants.some((b) => /TVA/.test(b)));
+  const cabinet = await suiviAnnuel('fci', annuelle, 2026, { r: { ...r, source: { type: 'fec' } }, lire: lireDecl([{ ...decl[0], collectee: 200 }]), aujourdhui: '2026-12-17' });
+  assert.ok(!cabinet.bloquants.some((b) => /TVA/.test(b)));
+});
