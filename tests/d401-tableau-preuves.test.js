@@ -48,3 +48,14 @@ test('trésorerie non lue : une seule feuille qui le dit, jamais un chiffre', ()
   assert.equal(f.length, 1);
   assert.match(String(f[0].lignes[1][0]), /non lue : relevés illisibles/);
 });
+
+// D402 (17/12, coordinateur : « le serveur écrit le tableau dans OneDrive ») : chemin lu du registre de l'année, écriture remplacée, panne dite.
+test('D402 : tableau rangé à côté du registre de l’année, OneDrive qui refuse = erreur dite (rien de tu)', async () => {
+  const P = await import('../api/_compta_preuves.js');
+  assert.equal(P.cheminPreuves('Dossier/Compta 2031/LMNP 2031 - Registre.xlsx', 2031), 'Dossier/Compta 2031/LMNP 2031 - Tableau des preuves.xlsx');
+  const appels = [];
+  const r = await P.rangerPreuves('jeton', 'A/B c.xlsx', Buffer.from('xy'), async (u, o) => { appels.push([u, o.method]); return { ok: true, status: 200 }; });
+  assert.deepEqual(r, { ok: true, chemin: 'A/B c.xlsx', octets: 2 });
+  assert.match(appels[0][0], /\/me\/drive\/root:\/A\/B%20c\.xlsx:\/content$/); assert.equal(appels[0][1], 'PUT');
+  await assert.rejects(P.rangerPreuves('jeton', 'A/x.xlsx', Buffer.from('x'), async () => ({ ok: false, status: 403 })), /403/);
+});
