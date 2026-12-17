@@ -56,8 +56,26 @@ export async function lignesTechniques(base) {
 /** @param {any} base @returns {Promise<any[]>} */
 export const ouvertesTechniques = async (base) => (await lignesTechniques(base)).filter((l) => l.statut === 'ouverte');
 
-/** C146 : les pannes de robots encore ouvertes, pour Claude (lire_en_premier), jamais pour l'écran. @param {any} base */
+/** C146 : les pannes de robots encore ouvertes, pour Claude (lire_en_premier) ; l'écran a son bandeau rouge (pannesEcran, D398). @param {any} base */
 export const pannesPourClaude = async (base) => (await ouvertesTechniques(base)).filter((l) => /^alerte:/.test(String(l.source_id || ''))).map((l) => ({ panne: l.titre, detail: l.detail, depuis: l.cree_le ? String(l.cree_le).slice(0, 10) : l.date }));
+/** D398 (17/12, ordre écrit de l'utilisateur : « si un robot de contrôle tombe, affiche une alerte rouge visible sur l'écran, sans
+ *  passer par Claude ») : les pannes encore ouvertes, une par robot (la plus ancienne date), pour le bandeau rouge de l'accueil.
+ *  Ce n'est pas une tâche (C146 tient) : un bandeau qui part tout seul quand le robot repasse au vert. @param {any} base
+ *  @returns {Promise<{ robot: string, depuis: string | null }[]>} */
+export const pannesEcran = async (base) => {
+  /** @type {Map<string, string | null>} */
+  const par = new Map();
+  // lecture sans filet (lignesTechniques rend [] si la base ne répond pas) : illisible = erreur, dite à l'écran, jamais « aucune panne »
+  const v = (await base.etats(CLE_JOURNAL_TECHNIQUE))[''];
+  for (const l of Array.isArray(v && v.lignes) ? v.lignes.filter((/** @type {any} */ x) => x && x.statut === 'ouverte') : []) {
+    if (!/^alerte:/.test(String(l.source_id || ''))) continue;
+    const robot = (/« (.+?) »/.exec(String(l.titre || '')) || [])[1] || String(l.titre || 'robot').slice(0, 60);
+    const depuis = l.date ? String(l.date).slice(0, 10) : l.cree_le ? String(l.cree_le).slice(0, 10) : null; // date de l'alerte (jour de Paris)
+    const avant = par.get(robot);
+    if (!par.has(robot) || (depuis && (!avant || depuis < avant))) par.set(robot, depuis);
+  }
+  return [...par].map(([robot, depuis]) => ({ robot, depuis })).sort((a, b) => String(a.depuis || '').localeCompare(String(b.depuis || '')) || a.robot.localeCompare(b.robot));
+};
 
 /** @param {any[]} lignes */
 function garder(lignes) {

@@ -9,13 +9,13 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur } from './accueil.js?v=16'; import { garder, gardee, lireJours } from './jours-gardes.js?v=1'; import { accorderListe, carteSous, ecarter, sobre } from './glisse-doux.js?v=1'; // C152, C165
-import { ouvrirFiche } from './fiche.js?v=9';
-import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=7';
-import { ouvrirQuestion } from './question.js?v=5';
+import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, bandeauPannes } from './accueil.js?v=17'; import { garder, gardee, lireJours } from './jours-gardes.js?v=2'; import { accorderListe, carteSous, ecarter, sobre } from './glisse-doux.js?v=1'; // C152, C165
+import { ouvrirFiche } from './fiche.js?v=10';
+import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=8';
+import { ouvrirQuestion } from './question.js?v=6';
 import { cartesDuCompteur, estMail, ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 : un compteur touché ouvre sa liste
 export { estMail };
-import { lienExterne } from './agenda.js?v=4'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
+import { lienExterne } from './agenda.js?v=5'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
 
 const pl = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const maj = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
@@ -172,7 +172,7 @@ function ouvrirListe(quoi) {
     try { const t0 = Date.now(), x = await o.api('&vue=huit'); garder(x, t0); donnees = x; majBandeau(compteJour(x)); rafraichirCompteur(x); } catch { /* la prochaine lecture mettra à jour */ }
   };
   ouvrirCompteur(quoi, d, outilsListe(d, { relire, retour: NOMS[o.etat.telDe] || 'Jours',
-    ouvrirRdv: (li) => ouvrirRdv(li.dataset.cal), ouvrirCarte: (li, x) => (li.dataset.genre === 'relance' ? import('./attente.js?v=4').then((m) => m.ouvrirAttente(li, { ...o, ...x })) : ouvrirFiche(li, { ...o, ...x, cocherTel: x.faire, retourNom: 'Liste' })) }));
+    ouvrirRdv: (li) => ouvrirRdv(li.dataset.cal), ouvrirCarte: (li, x) => (li.dataset.genre === 'relance' ? import('./attente.js?v=5').then((m) => m.ouvrirAttente(li, { ...o, ...x })) : ouvrirFiche(li, { ...o, ...x, cocherTel: x.faire, retourNom: 'Liste' })) }));
 }
 /** Ce que la liste emprunte à jour.js (iPhone et ordinateur) ; plus = ce qui change de l'un à l'autre. */
 export function outilsListe(d, plus, outils = o) {
@@ -230,7 +230,7 @@ export function pageJours(d, { page = 0, luLe = null } = {}) {
   const jours = (d && d.jours) || [];
   const manque = ((d && d.manque) || []).filter((m) => m && m.source === 'D4').map((m) => `<p class="jt-manque">${esc(m.texte || m)}</p>`).join(''); // agenda pas lu : dit en clair (DON1)
   return `<div class="a4 jt${luLe ? ' vue-gardee' : ''}${vueLarge() ? ' large' : ''}" data-aujourdhui="${esc((d && d.aujourdhui) || '')}">`
-    + `<div class="horsligne" role="status">${ic('nuage')}<span class="hl-hors">${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span>${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>${manque}`
+    + `<div class="horsligne" role="status">${ic('nuage')}<span class="hl-hors">${luLe ? `Hors ligne · ${esc(luLeTexte(luLe))}. Tes gestes partiront au retour du réseau.` : 'Hors ligne : tes gestes partiront au retour du réseau.'}</span>${luLe ? `<span class="hl-maj">${esc(luLeTexte(luLe))} · mise à jour…</span>` : ''}</div>${bandeauPannes(d)}${manque}`
     + `<div class="jt-jours" id="jt-jours" aria-label="Les 8 jours">${jours.map((j, i) => pageJour(d, j, i)).join('')}</div>`
     + `<nav class="jt-points" aria-label="Choisir un jour">${jours.map((j, i) => `<button data-aller="${i}" aria-label="${esc(nomsJour(j, i).long)}"${i === page ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</nav>`
     + `<div class="jt-poubelle" aria-hidden="true">${ic('archive')}<span>Lâcher ici pour archiver</span></div>` // C131 : la « poubelle » de Trello, visible seulement pendant qu'on tient une tâche
@@ -305,7 +305,7 @@ export async function chargerJours(outils, { garderPage = true } = {}) {
 
 function dessiner(d, luLe = null, garderPage = true) {
   donnees = d; majBandeau(compteJour(d));
-  if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: d.aujourdhui, questions: d.questions, questions_en_attente: d.questions_en_attente, manque: d.manque, alertes_robots: d.alertes_robots, lignes: [] };
+  if (o.etat) o.etat.donnees = { ...(o.etat.donnees || {}), aujourdhui: d.aujourdhui, questions: d.questions, questions_en_attente: d.questions_en_attente, manque: d.manque, alertes_robots: d.alertes_robots, pannes_robots: d.pannes_robots, lignes: [] };
   if (!luLe && garderPage && surPlace(d)) { badgeAttends((d.tuiles || {}).attends); setTimeout(() => prechargerJour(page), 600); return; } // C165
   const vieux = $('#jt-jours'), x = vieux ? vieux.scrollLeft : 0;
   const hauts = vieux ? [...vieux.querySelectorAll('.jt-liste')].map((s) => s.scrollTop) : [];
@@ -327,7 +327,7 @@ function surPlace(d) {
   const a = /** @type {HTMLElement} */ ($('#contenu .a4.jt')); if (!a || a.matches('.vue-gardee, .charge')) return false;
   const t = document.createElement('template'); t.innerHTML = pageJours(d, { page });
   const b = /** @type {HTMLElement} */ (t.content.firstElementChild), ja = panneaux(a), jb = panneaux(b);
-  const tete = (r) => r.dataset.aujourdhui + [...r.querySelectorAll('.jt-manque')].map((x) => x.textContent).join('|') + panneaux(r).map((x) => x.dataset.date).join('|');
+  const tete = (r) => r.dataset.aujourdhui + [...r.querySelectorAll('.jt-manque, .bandeau-rouge')].map((x) => x.textContent).join('|') + panneaux(r).map((x) => x.dataset.date).join('|');
   if (!ja.length || tete(a) !== tete(b)) return false;
   ja.forEach((s, i) => {
     const n = jb[i], l = s.querySelector('.jt-liste');
@@ -344,7 +344,7 @@ function surPlace(d) {
 function prechargerJour(i) {
   const p = $('#jt-jours'); const s = p && panneaux(p)[i]; if (!s || !o) return;
   const ids = [...s.querySelectorAll('.jt-carte[data-genre="tache"][data-id]:not(.faite)')].map((x) => x.dataset.id);
-  import('./fiche-tel.js?v=4').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
+  import('./fiche-tel.js?v=5').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];

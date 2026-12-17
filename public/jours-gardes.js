@@ -3,7 +3,7 @@
 // lecture ; la réponse du serveur la remplace. Gardée un jour d'avant (3 jours au plus) : les jours passés sortent, ce qui n'y était
 // pas fait passe dans Aujourd'hui avec son retard. Les gestes faits depuis la lecture (accueil.js, noterGeste) sont appliqués.
 // Fonctions pures testées sans navigateur : tests/jours-gardes.test.js.
-import { gestesNotes, jourParis, dateLongue } from './accueil.js?v=16';
+import { gestesNotes, jourParis, dateLongue } from './accueil.js?v=17';
 
 export const CLE_JOURS = 'qg_tel_huit';
 const TROIS_JOURS = 3 * 864e5;
