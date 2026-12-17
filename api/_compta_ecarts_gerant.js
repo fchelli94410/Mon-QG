@@ -11,7 +11,7 @@ export function marquerEcartsGerant(cf) {
     if (!xs.length) continue;
     const al = { texte: `${b.nom} : ${xs.length} écart${xs.length > 1 ? 's' : ''} gérant non expliqué${xs.length > 1 ? 's' : ''}`,
       detail: xs.map((/** @type {any} */ d) => String(d.libelle || '').replace(/^écart gérant\s*/, '')).join(' ; '),
-      auto: 'réglé seul quand un relevé ou une facture du gérant donne la différence au centime ; d’ici là, total « incomplet » (D425)' };
+      auto: 'reste « incomplet » tant qu’aucune pièce du gérant n’explique l’écart au centime (lecture de cette pièce pas encore codée), même pour 0,01 € (D425)' };
     (cf.alertes = cf.alertes || []).push(al);
     cf.manques = cf.alertes.map((/** @type {any} */ y) => y.texte);
     b.complet = false; b.alertes = [...(b.alertes || []), al]; b.manques = b.alertes.map((/** @type {any} */ y) => y.texte);
