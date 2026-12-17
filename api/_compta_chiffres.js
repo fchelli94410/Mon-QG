@@ -115,6 +115,7 @@ export async function lireChiffresCompta(a, deps = {}) {
   // D420 (lot 5) : d'abord le calcul préparé de la nuit (api/_chiffres_prets.js), avec son état (sûr, incomplet, provisoire, panne)
   let pannePrets = '';
   const prets = await Promise.resolve().then(async () => (deps.lirePrets || (await import('./_chiffres_prets.js')).lirePrets)(s, an)).catch((e) => { pannePrets = String((e && e.message) || e).slice(0, 200); return null; });
+  if (prets && !prets.photo && prets.etat === 'panne') pannePrets = String((prets.raisons || [])[0] || 'calcul préparé en panne').replace(/^panne : /, '');
   if (prets && prets.photo) {
     const etat = { etat: prets.etat, etats: prets.etats || {}, raisons: (prets.raisons || []).slice(0, 15), lu: `calcul préparé du ${String(prets.calcule_le).slice(0, 16).replace('T', ' ')} UTC (robot de nuit)` };
     const p0 = prets.photo;
@@ -132,7 +133,7 @@ export async function lireChiffresCompta(a, deps = {}) {
   let p = copies[0], lu = p ? `copie de l’écran du ${p.copie || '?'} (relue à chaque ouverture de /compta)` : '';
   if (!p) { p = await photo(s, new URLSearchParams({ s, an: String(an) }), null); lu = 'lu en direct'; }
   // relecture D420 (M6) : sans calcul préparé, l'état le dit (jamais une réponse sans état)
-  const sansPret = pannePrets ? { etat: 'panne', raisons: [`panne : calcul préparé illisible : ${pannePrets}`] } : { etat: 'non préparé', raisons: ['pas de calcul préparé pour cette année : lu sans contrôle d’état, à ne pas présenter comme sûr'] };
+  const sansPret = pannePrets ? { etat: 'panne', raisons: [`panne : ${pannePrets}`] } : { etat: 'non préparé', raisons: ['pas de calcul préparé pour cette année : lu sans contrôle d’état, à ne pas présenter comme sûr'] };
   if (s === 'lmnp') return { ...chiffresLMNP(p, { bien: a.bien, max }), lu, ...sansPret };
   if (s === 'perso') return { entite: 'perso', an, lu, impot_sur_le_revenu: p.impot || null, resultats: p.resultats || null, ...sansPret };
   return { ...chiffresSociete({ ...p, entite: s }, { max }), lu, ...sansPret };

@@ -156,3 +156,17 @@ test('D420 relecture : année close qui bouge reste en panne chaque nuit, même 
   assert.match(r.raisons[0], /2026-12-16/);
   assert.notEqual((await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(100), lire, ecrire, maintenant: '2026-12-21T02:00:00Z' })).etat, 'panne', 'revenu au chiffre arrêté');
 });
+
+test('D420 2e relecture : ancien calcul illisible = panne sans rien réécrire ; référence jamais posée par un calcul en panne', async () => {
+  const { m, lire, ecrire } = memoire();
+  const clos = (/** @type {number} */ rc, /** @type {any} */ plus = {}) => ({ ...lmnpOuvert(), close: true, fiscalDefinitif: { resultat: 1 }, total: { recettes: 1, charges: 1, amort: 1, resultatComptable: rc }, ...plus });
+  await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(100), lire, ecrire, maintenant: '2026-12-16T02:00:00Z' });
+  const avant = JSON.stringify(m.get(CLE('lmnp', 2025)));
+  const r = await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(200), lire: async () => { throw new Error('Supabase 503'); }, ecrire, maintenant: '2026-12-17T02:00:00Z' });
+  assert.equal(r.etat, 'panne');
+  assert.equal(JSON.stringify(m.get(CLE('lmnp', 2025))), avant, 'rien réécrit');
+  const { lire: l2, ecrire: e2 } = memoire();
+  await preparer({ s: 'lmnp', an: 2024 }, { photo: async () => clos(0, { biensErreur: 'OneDrive 503' }), lire: l2, ecrire: e2, maintenant: '2026-12-16T02:00:00Z' });
+  assert.notEqual((await preparer({ s: 'lmnp', an: 2024 }, { photo: async () => clos(100), lire: l2, ecrire: e2, maintenant: '2026-12-17T02:00:00Z' })).etat, 'panne', 'la photo en panne n’est pas la référence');
+  assert.equal((await lirePrets('lmnp', 2025, { lire: async () => { throw new Error('Supabase 503'); } })).etat, 'panne');
+});

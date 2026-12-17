@@ -122,16 +122,19 @@ export async function preparer({ s, an }, deps = {}) {
   const emp = erreur ? '' : empreinte(p);
   /** @type {any} */
   const rec = { s, an, calcule_le: deps.maintenant || new Date(t0).toISOString(), ms: horloge() - t0, ...st, empreinte: emp, photo: p };
-  const avant = await Promise.resolve().then(() => lire(CLE(s, an))).catch(() => null);
+  // 2e relecture D420 : lecture de l'ancien calcul en échec = panne et RIEN réécrit (sinon la référence d'année close serait perdue)
+  let echecLecture = '';
+  const avant = await Promise.resolve().then(() => lire(CLE(s, an))).catch((e) => { echecLecture = String((e && e.message) || e).slice(0, 200); return null; });
+  if (echecLecture) return { s, an, etat: 'panne', etats: { tout: 'panne' }, raisons: [`panne : calcul précédent illisible (${echecLecture}) : rien réécrit`], ms: rec.ms };
   const ancien = avant && avant.d ? avant.d : avant;
   // relecture D420 (GRAVE 1) : année close : la RÉFÉRENCE est la 1re empreinte d'année close ; elle n'est jamais remplacée par un
   // calcul différent ni par une empreinte vide (calcul en échec) : un chiffre arrêté qui bouge reste en panne chaque nuit
-  const ref = ancien && ancien.reference ? ancien.reference : (ancien && ancien.photo && ancien.photo.close === true && ancien.empreinte ? { calcule_le: ancien.calcule_le, empreinte: ancien.empreinte } : null);
+  const ref = ancien && ancien.reference ? ancien.reference : (ancien && ancien.photo && ancien.photo.close === true && ancien.empreinte && ancien.etat !== 'panne' ? { calcule_le: ancien.calcule_le, empreinte: ancien.empreinte } : null);
   if (ref) rec.reference = ref;
-  else if (p && p.close === true && emp) rec.reference = { calcule_le: rec.calcule_le, empreinte: emp };
+  else if (p && p.close === true && emp && st.etat !== 'panne') rec.reference = { calcule_le: rec.calcule_le, empreinte: emp };
   if (p && p.close === true && ref && emp && ref.empreinte !== emp) {
     rec.etat = 'panne';
-    rec.raisons = [`panne : année close ${an} : chiffres différents du calcul de référence du ${String(ref.calcule_le || '?').slice(0, 16)} (un chiffre arrêté ne doit jamais bouger seul ; une rectification se fait avec sa trace, V6)`, ...rec.raisons];
+    rec.raisons = [`panne : année close ${an} : chiffres différents du calcul de référence du ${String(ref.calcule_le || '?').slice(0, 16)} (un chiffre arrêté ne doit jamais bouger seul ; une rectification se fait avec sa trace, V6, puis la clé ${CLE(s, an)} est effacée avec l'accord de Franck)`, ...rec.raisons];
   }
   await ecrire(CLE(s, an), { d: rec });
   return { s, an, etat: rec.etat, etats: rec.etats, raisons: rec.raisons.slice(0, 10), ms: rec.ms };
@@ -144,7 +147,7 @@ export async function preparer({ s, an }, deps = {}) {
  */
 export async function lirePrets(s, an, deps = {}) {
   const lire = deps.lire || (await import('./_souvenirs.js')).etatLire;
-  const v = await Promise.resolve().then(() => lire(CLE(s, an))).catch(() => null);
+  const v = await Promise.resolve().then(() => lire(CLE(s, an))).catch((e) => ({ d: { s, an, calcule_le: new Date(deps.maintenant || Date.now()).toISOString(), etat: 'panne', etats: { tout: 'panne' }, raisons: [`panne : calcul préparé illisible : ${String((e && e.message) || e).slice(0, 200)}`], photo: null } }));
   const r = v && v.d ? v.d : v;
   if (!r || typeof r !== 'object' || !r.calcule_le) return null;
   const age = ((deps.maintenant || Date.now()) - Date.parse(r.calcule_le)) / 36e5;
