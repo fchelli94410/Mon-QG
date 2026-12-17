@@ -16,9 +16,9 @@ test('D322 : le BIC du bénéficiaire (« CHEZ: … ») ne donne jamais une pist
   ];
   const r = pointer(ops, []);
   const cadeau = r.find((l) => l.montant === 183), sfr = r.find((l) => l.montant === 40);
-  // compte personnel, aucune piste dans le libellé lu : perso par défaut (D28), pièce non requise (D310)
-  assert.equal(cadeau.statut, 'sans facture');
-  assert.equal(cadeau.parDefautMixte, true);
+  // compte personnel, aucune piste dans le libellé lu : à justifier, à rattacher (D428 = D39 ; plus de perso par défaut D28)
+  assert.equal(cadeau.statut, 'à justifier');
+  assert.equal(cadeau.parDefautMixte, undefined);
   // la piste écrite dans le libellé (bénéficiaire SFR) reste : papier attendu
   assert.equal(sfr.statut, 'à justifier');
 });
