@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, ecartSyntheseTR, pointer, dedoublonner } from './pointage.mjs';
 import { jugerReleve, soldesReleve, controleSoldes } from './releves_lecture.mjs';
+import { estOperationsEnLigne, lireOperationsEnLigne, jugerEnLigne, dedoublonnerEnLigne } from './releves_en_ligne.mjs'; // D385
 import { ventiler, ajouterPaypal, noteDeFrais, ecarts } from './depenses.mjs';
 import { POINTAGE, LMNP } from '../api/_config.js';
 import { statutJuge, comptesAttendus } from '../api/_banque_juge.js';
@@ -42,15 +43,16 @@ for (const rel of releves) {
   try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: 'PDF illisible' }); continue; }
   if (process.env.DUMP && rel.compte === process.env.DUMP) { console.log('=== ' + rel.nom); console.log(texte.split('\n').slice(0, 90).join('\n')); }
   const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
-  const lues = rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
+  const enLigne = !!estOperationsEnLigne(rel.nom); // D385 : page des opérations lue en ligne par le robot du PC
+  const lues = enLigne ? lireOperationsEnLigne(texte) : rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
   // V3 (5e relecture) : décision pure (robots/releves_lecture.mjs) : sous-compte bunq par l'en-tête ou l'IBAN, période écrite en haut
   // du texte, 0 opération lu seulement si soldes égaux ou « aucune opération » ; sinon « non lu », mois manquant
-  const j = jugerReleve({ rel, texte, lues, sousComptes: SOUS_BUNQ, ibans: POINTAGE.bunqIbans || {}, nonReleve: POINTAGE.documentsNonReleves || null });
+  const j = enLigne ? jugerEnLigne({ rel, lues }) : jugerReleve({ rel, texte, lues, sousComptes: SOUS_BUNQ, ibans: POINTAGE.bunqIbans || {}, nonReleve: POINTAGE.documentsNonReleves || null });
   if (j.autre) { console.log(`AUTRE DOCUMENT | ${j.autre.compte} | ${rel.nom} | ${j.autre.raison}`); autresDocuments.push(j.autre); continue; }
   console.log(`${j.lu ? j.lu.compte : j.nonLu.compte} | ${rel.nom} | ${lues.length} opérations${j.nonLu ? ' | NON LU' : ''}`);
   if (j.nonLu) { relevesNonLus.push(j.nonLu); continue; }
-  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte, releve: rel.nom, releveId: rel.url || rel.nom, releveDu: j.lu.du, releveAu: j.lu.au }))); // D361 : releveId = ce fichier-là (même nom dans 2 dossiers = 2 relevés) // D346 : relevé d'origine, pour dedoublonner
-  relevesLus.push({ ...j.lu, soldes: j.lu.couvre ? null : controleSoldes(soldesReleve(texte, SOUS_BUNQ.filter((c) => c !== j.lu.compte)), lues) }); // D229 : soldes au centime (null = non lus)
+  ops.push(...lues.map((o) => ({ ...o, compte: j.lu.compte, releve: rel.nom, releveId: rel.url || rel.nom, releveDu: j.lu.du, releveAu: j.lu.au, ...(enLigne ? { enLigne: true } : {}) }))); // D361 : releveId = ce fichier-là (même nom dans 2 dossiers = 2 relevés) // D346 : relevé d'origine, pour dedoublonner
+  relevesLus.push({ ...j.lu, soldes: j.lu.couvre || enLigne ? null : controleSoldes(soldesReleve(texte, SOUS_BUNQ.filter((c) => c !== j.lu.compte)), lues) }); // D229 : soldes au centime (null = non lus)
   // 14/12 : Trade Republic : total lu ≠ synthèse du relevé = opérations sautées : dit à l'écran (« contrôle impossible »), jamais deviné
   if (rel.compte === 'Trade Republic') { const ec = ecartSyntheseTR(texte, lues); if (ec) relevesNonLus.push({ compte: j.lu.compte, nom: rel.nom, raison: ec }); }
   // 07/12 (M1) : relevé partiel (période du nom non prouvée par ses opérations) : ses opérations sont pointées, mais il ne couvre
@@ -60,7 +62,7 @@ for (const rel of releves) {
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
 // D346 : même mouvement sur deux relevés au libellé coupé autrement = une fois (dedoublonner)
-const tousOps = dedoublonner(ops); // janvier N+1 compris
+const tousOps = dedoublonnerEnLigne(ops, dedoublonner); // D385 : relevés d'abord, puis opérations en ligne pas encore lues // janvier N+1 compris
 ops = tousOps.filter((o) => o.date.startsWith(String(an)));
 const lignes = pointer(ops, justifs, decisions, { echeanciers, montantsLus, ticketsLus });
 const compte = {};

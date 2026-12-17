@@ -244,7 +244,7 @@ export function soldesDuBien(releves, bien, tousBiens, an, biensCompte = POINTAG
   // partagé rend « non arrêtés » tous les biens qui le partagent (l'argent de chacun y passe)
   const attitre = (compte) => { const r = (biensCompte || []).find(([rc]) => rc instanceof RegExp && rc.test(String(compte || ''))); if (!r || !(r[1] instanceof RegExp)) return false; return (tousBiens || []).filter((b) => r[1].test(sansAccents(b))).includes(bien); };
   const dans = (x) => String(x.mois || x.au || x.du || '').startsWith(String(an)) || String(x.du || '').startsWith(String(an));
-  const R = (Array.isArray(releves) ? releves : []).filter((x) => x && !x.couvre && attitre(x.compte) && dans(x)); // relevé partiel : ne couvre aucun mois (dit ailleurs)
+  const R = (Array.isArray(releves) ? releves : []).filter((x) => x && !x.couvre && !x.enLigne && attitre(x.compte) && dans(x)); // D385 : opérations en ligne = sans soldes ; relevé partiel : ne couvre aucun mois (dit ailleurs)
   const ecarts = R.filter((x) => x.soldes && x.soldes.ecart !== 0).map((x) => ({ compte: x.compte, nom: x.nom, ecart: x.soldes.ecart }));
   // D246 : suite des relevés d'un même compte : clôture de l'un = ouverture du suivant (sinon des opérations entre les deux ne sont pas lues)
   const fin = (/** @type {any} */ x) => String(x.au || (x.mois ? `${x.mois}-31` : '') || '');
@@ -286,7 +286,7 @@ export function disponibilitesLMNP(releves, an, biensCompte = POINTAGE.biensComp
   const dansLMNP = (/** @type {string} */ c) => (biensCompte || []).some(([rc]) => rc instanceof RegExp && rc.test(String(c || '')));
   // relecture D244 : comptes ATTENDUS (ouverts au 31/12, pas fermés avant), pas seulement ceux dont un relevé est arrivé
   const comptes = (attendus || []).filter((a) => a && dansLMNP(a.compte) && (!a.ouvert || a.ouvert <= fin) && (!a.ferme || a.ferme >= fin)).map((a) => String(a.compte)).sort();
-  const R = (Array.isArray(releves) ? releves : []).filter((x) => x && !x.couvre && comptes.includes(String(x.compte)));
+  const R = (Array.isArray(releves) ? releves : []).filter((x) => x && !x.couvre && !x.enLigne && comptes.includes(String(x.compte))); // D385
   // relecture D244 : seul un relevé dont la fin LUE est le 31/12 donne le solde du 31/12 ; « mois » seul ou fin au 02/01 = date de clôture pas au 31/12
   const lignes = comptes.map((c) => {
     const juste = R.filter((x) => x.compte === c && x.au === fin && x.soldes && x.soldes.ecart === 0);

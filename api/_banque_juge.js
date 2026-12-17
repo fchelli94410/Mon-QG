@@ -90,10 +90,10 @@ export function moisEntiers(du, au) {
 /** @param {any[]|null|undefined} releves @returns {{ compte?: string, du?: string, au?: string, periode?: { du: string, au: string } }[]} */
 export const couvertureDesReleves = (releves) => (releves || []).filter((r) => r && r.ok !== false).flatMap((r) => {
   const p = r.du && r.au ? { du: String(r.du).slice(0, 10), au: String(r.au).slice(0, 10) } : null;
-  const mois = p ? (exportCumule(r.compte) ? moisEntiers(p.du, p.au) : moisDeLaPeriode(p.du, p.au)) : r.mois ? [r.mois] : [];
+  const mois = p ? (r.enLigne ? [] : exportCumule(r.compte) ? moisEntiers(p.du, p.au) : moisDeLaPeriode(p.du, p.au)) : r.mois ? [r.mois] : []; // D385 : opérations lues en ligne (page peut-être tronquée) = jamais un mois couvert, période brute seule
   const out = mois.map((m) => ({ compte: r.compte, du: `${m}-01`, au: `${m}-28` }));
   // période brute gardée (sans du/au : ne couvre aucun mois d'elle-même) quand elle commence ou finit en cours de mois
-  const bord = p && exportCumule(r.compte) && (p.du.slice(8) !== '01' || moisEntiers(`${p.au.slice(0, 7)}-01`, p.au).length === 0);
+  const bord = p && (r.enLigne || (exportCumule(r.compte) && (p.du.slice(8) !== '01' || moisEntiers(`${p.au.slice(0, 7)}-01`, p.au).length === 0)));
   return bord ? [...out, { compte: r.compte, periode: p }] : out;
 });
 

@@ -354,6 +354,7 @@
 | `robots/pieces-lent.mjs` | Voie lente des fiches des pièces (07/12, point 1, COL2) : longs scans téléchargés par un lien OneDrive court, texte du PDF ou OCR des 3 premières pages sur la machine GitHub, texte renvoyé au serveur qui fait la fiche ; jamais un papier de locataire ; journal en compteurs |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
+| `robots/releves_en_ligne.mjs` | D385 (17/12) : page « Mes opérations » de la banque lue en ligne par le robot du PC (PDF texte « … Operations … (du au) ») : lecture, jugement (relevé partiel, aucun mois entier d'office), opérations déjà lues sur un relevé gardées une fois |
 | `robots/releves_lecture.mjs` | V3 : lecture d'un relevé par le robot du pointage (période écrite en haut du texte, 0 opération accepté seulement si soldes égaux ou « aucune opération », sous-compte bunq par l'en-tête ou l'IBAN), règles pures |
 | `robots/pointage_regles.mjs` | D101 : montant lu dans la fiche d'un papier sans montant dans son nom (fiches sûres et à jour seulement), pour le pointage LMNP ; D174 : totaux des tickets lus dans le texte d'un PDF de tickets groupés (montantsDesTickets, finDesTickets) |
 | `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
