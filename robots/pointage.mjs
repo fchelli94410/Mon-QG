@@ -200,6 +200,7 @@ const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
 // comptesAchatsPerso, sans facture rangée : à rattacher par marchand (avant : « perso probable » écrit dans le code)
 const ACHATS_EN_LIGNE = CONFIG_POINTAGE.achatsEnLigne || /(?!)/;
 const ACHATS_PERSO = CONFIG_POINTAGE.comptesAchatsPerso || /(?!)/;
+const SANS_PERSO_DEFAUT = CONFIG_POINTAGE.comptesSansPersoParDefaut || /(?!)/; // D428 : compte des cartes de la location (D396)
 // papier d'un AUTRE fournisseur connu (règle fournisseur ou enseigne qui reconnaît le papier mais pas le libellé du débit)
 const autreFournisseur = (j, lib) => { const nj = norm(j); return FOURNISSEURS.some(([re, rj]) => !re.test(lib) && rj.test(j)) || ENSEIGNES.some((e) => new RegExp(`\\b${e}`).test(nj) && !new RegExp(`\\b${e}`).test(lib)); };
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
@@ -490,7 +491,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       // D428 (17/12/2026, lot 1 de l'audit, A7 ; D39 ciblée, décision d'expert-comptable validée par le coordinateur) : le défaut
       // « perso » ne vaut que pour un débit de compte personnel SANS piste pro (hors activité par nature ; cartes LMNP = bunq seul, D396).
       // Un achat en ligne (piste pro possible) n'est jamais perso par défaut : « à justifier », à rattacher par marchand (revue unique).
-      if (MIXTE_DEFAUT && !achatEnLigne) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
+      if (MIXTE_DEFAUT && !achatEnLigne && !SANS_PERSO_DEFAUT.test(o.compte || '')) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
       resultat.push({ ...o, cle, statut: 'à justifier', piste: 'à rattacher', ...(m ? { marchand: m } : {}) });
       continue;
     }

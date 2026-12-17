@@ -17,7 +17,7 @@ test('D315 : bunq principal est un compte mixte ; le Crédit Agricole (prêts et
 
 test('D315 : débit sans piste LMNP d’un compte mixte = perso par défaut ; avec piste LMNP (Ohm, Orange) = reste à justifier', () => {
   const d = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'debit' });
-  const r = pointer([d('bunq principal', '2026-11-07', 100.97, 'Auchan Auchan Villeneuve d\', FR'), d('bunq principal', '2026-02-19', 47.91, 'Prlv Ohm Energie / 1er Prelevement'),
+  const r = pointer([d('Société Générale', '2026-11-07', 100.97, 'Auchan Auchan Villeneuve d\', FR'), d('bunq principal', '2026-02-19', 47.91, 'Prlv Ohm Energie / 1er Prelevement'),
     d('Crédit Agricole', '2026-01-05', 1.25, 'Prlv Floa / 4424247511')], []);
   const q = (m) => r.find((x) => x.libelle.includes(m));
   assert.equal(q('Auchan').statut, 'sans facture');

@@ -359,6 +359,11 @@
  "achatsEnLigne": {
   "re": "amazon|amzn"
  },
+ "comptesSansPersoParDefaut": {
+  "re": "^bunq principal$",
+  "f": ""
+ },
+ "noteSansPersoParDefaut": "D428 (17/12/2026) : compte mixte qui porte aussi les cartes de la location (D396 : bunq seul) : jamais perso par défaut, un débit sans facture y reste « à justifier ».",
  "comptesAchatsPerso": {
   "re": "^Cr[ée]dit Agricole",
   "f": ""

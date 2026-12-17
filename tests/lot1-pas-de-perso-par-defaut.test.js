@@ -27,3 +27,13 @@ test('BLOQUANT D428 : débit perso sans piste pro = perso par défaut, avec sa s
   assert.match(src, /D396/);
   assert.match(src, /CGI/);
 });
+
+test('BLOQUANT D428 : compte des cartes de la location (bunq, D396) = jamais perso par défaut ; achat en ligne Crédit Agricole = à justifier', () => {
+  assert.equal(pointer([d('CARTE X1 01/03 MONOPRIX PARIS', 'bunq principal')], [])[0].statut, 'à justifier');
+  assert.equal(pointer([d('PRLV AMAZON PAYMENTS', 'Crédit Agricole')], [])[0].statut, 'à justifier');
+});
+
+test('BLOQUANT D428 : une décision « perso » par marchand solde tous ses achats en ligne en un clic', () => {
+  const r = pointer([d('CARTE X1 01/03 AMAZON PAYMENTS'), { ...d('CARTE X1 05/03 AMAZON PAYMENTS'), date: '2031-03-05' }], [], { 'marchand|amazon payments': 'perso|2031-01-07' });
+  assert.ok(r.every((l) => l.statut === 'décidé'));
+});
