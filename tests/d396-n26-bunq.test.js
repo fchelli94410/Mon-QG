@@ -12,7 +12,8 @@ test('D396 : N26 carte perso de secours, bunq carte de la location meublée, un 
   assert.match(compte('n26').cartes[0].usage, /perso de secours/);
   assert.doesNotMatch(compte('n26').organisation, /^carte de la location meublée seule/);
   assert.match(compte('bunq').cartes[0].usage, /location meublée/);
-  assert.match(compte('bunq').organisation, /UN seul compte/);
+  assert.match(compte('bunq').organisation, /UN seul compte pour les paiements PAR CARTE/);
+  assert.match(compte('bunq').organisation, /prélèvements et virements de chaque bien = compte de son prêt/);
 });
 
 test('D396 : aucune cible de RIB sur N26 ni bunq (prêts, loyers, prélèvements restent sur le compte de chaque bien)', () => {
