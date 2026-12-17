@@ -134,7 +134,7 @@ export async function preparer({ s, an }, deps = {}) {
   else if (p && p.close === true && emp && st.etat !== 'panne') rec.reference = { calcule_le: rec.calcule_le, empreinte: emp };
   if (p && p.close === true && ref && emp && ref.empreinte !== emp) {
     rec.etat = 'panne';
-    rec.raisons = [`panne : année close ${an} : chiffres différents du calcul de référence du ${String(ref.calcule_le || '?').slice(0, 16)} (un chiffre arrêté ne doit jamais bouger seul ; une rectification se fait avec sa trace, V6, puis la clé ${CLE(s, an)} est effacée avec l'accord de Franck)`, ...rec.raisons];
+    rec.raisons = [`panne : année close ${an} : chiffres différents du calcul de référence du ${String(ref.calcule_le || '?').slice(0, 16)} (un chiffre arrêté ne doit jamais bouger seul ; une rectification se fait avec sa trace, V6, puis la clé ${CLE(s, an)} est effacée avec l'accord de l'utilisateur)`, ...rec.raisons];
   }
   await ecrire(CLE(s, an), { d: rec });
   return { s, an, etat: rec.etat, etats: rec.etats, raisons: rec.raisons.slice(0, 10), ms: rec.ms };
