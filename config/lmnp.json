@@ -3135,6 +3135,14 @@
   "payeursParReleve": {
    "re": "booking|airbnb|abritel|cleerz|baltard|\\bcrg\\b|poulet"
   },
+  "_banqueAttendue": "D400 (17/12/2026, TRE2 sens banque → trésorerie, demande de Franck du 17/12 : « plus d'erreurs dans les chiffres ») : mouvements des relevés qui DOIVENT être dans un total de la trésorerie (api/_compta_banque_reliee.js). Débit de la location = papier rangé par le pointage (statut « justifié », sauf papier dont le chemin ou la raison dit horsLmnp), décision du pointage qui commence par lmnp, ou débit « sans facture » d'un compte attitré à un bien (config/pointage.json › biensCompte) dont la raison est une charge sans pièce (comptees : le relevé est la pièce, MAR3). Toute autre raison écrite par le pointage (perso, virement entre comptes, autre entité) l'écarte. Crédits : crédit qui nomme un payeur de loyers (payeurs), hors virement entre comptes (entreComptes), observé seulement. Textes comparés sans accents, en minuscules.",
+  "banqueAttendue": {
+   "lmnp": { "re": "^lmnp\\b" },
+   "horsLmnp": { "re": "hors lmnp" },
+   "comptees": { "re": "frais bancaires|assurance emprunteur|echeance de pret" },
+   "payeurs": { "re": "booking|airbnb|abritel|cleerz|baltard|poulet|\\bfci\\b|chelsy invest" },
+   "entreComptes": { "re": "entre (tes|vos|mes) comptes" }
+  },
   "_ecartGerant": "D369 (16/12/2026, coordinateur 18 h 12, règle d'expert-comptable) : conciergerie dont le versement reçu (crédits qui la nomment, fenêtre du rapport + 5 jours) diffère du « montant dû » de son rapport : loyer et retenues = rapport (pièce), différence = « écart gérant » compté en trésorerie avec son détail, hors « à prouver ».",
   "ecartGerant": {
    "re": "cleerz"

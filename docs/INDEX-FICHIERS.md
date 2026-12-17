@@ -166,6 +166,8 @@
 | `api/_compta_resultats_perso.js` | Onglet Résultats perso (D125, lot P3) : revenus de l'année par nature (déclaration lue ou estimation etatPerso) et impôt de la carte du haut, comparaison N-1 sur chiffres lus |
 | `api/_simulations.js` | D96 : simulations de l'onglet Bilan comptable : micro-BIC contre réel, CFE lue au registre, données de départ de la plus-value (prix de l'acte, amortissements déduits, mise en location) |
 | `api/_compta_plan_amortissement.js` | D97 : plan d'amortissement par appartement (tableau du cabinet en config, puis linéaire prorata 360 jours jusqu'à la fin), résumé pour Bilan comptable et PDF |
+| `api/_compta_banque_reliee.js` | D400 (TRE2, sens banque → trésorerie) : liste les mouvements de banque de la location meublée (pointage) qu'aucune ligne de la trésorerie n'a comptés ; jamais ajoutés au chiffre, ils rendent le bien et le mois « incomplets » |
+| `api/_compta_preuves.js` | D401 : tableau des preuves par bien en Excel (vue=preuves) : synthèse sûr/incomplet, chaque ligne avec pièce, paiement lu, statut, et mouvements hors des totaux |
 | `api/_lmnp_pieces.js` | Pièces comptables de la location meublée produites par l'appli (D66) : écritures en partie double depuis le registre, FEC, grand livre, balance, liasse, 39 C, amortissements, 2042 C PRO, dossier PDF ; comparaison avec le FEC, la liasse corrigée et la déclaration du cabinet ; vue `piece` de l'op `compta-etat` ; lecture seule |
 | `api/_compta_pieces.js` | Écran « Pièces » (08/12, « go » de Franck après l'étude d'indexation) : chercher et compter les pièces déjà lues (qg_pieces) par marchand, bien, mois et type, pour LMNP, les sociétés et perso ; montants lus sur la pièce, « à vérifier » sous le seuil de confiance, sans fiche compté à part, papier de locataire jamais montré ; lien OneDrive d'une pièce suivie (op `pieces-ouvrir`) ; lecture seule |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
@@ -605,3 +607,5 @@
 | `tests/releve-conciergerie.test.js` | D248 : lecteur du rapport mensuel de la conciergerie |
 | `tests/releve-gerance.test.js` | D248 : lecteurs des comptes-rendus de gérance |
 | `tests/compta-page.test.js` | Page /compta : cadre (entités, onglets, initiales) et op compta-etat (connexion exigée, entité inconnue refusée, liste lue dans les réglages) |
+| `tests/d400-banque-reliee.test.js` | D400 : mouvements de banque hors trésorerie (cas Cleerz, écartés, prêt, crédits observés) |
+| `tests/d401-tableau-preuves.test.js` | D401 : tableau des preuves (synthèse, feuilles par bien, Excel relu) |
