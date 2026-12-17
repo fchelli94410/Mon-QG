@@ -108,7 +108,7 @@ test('pieces.yml : entrée « retirer » isolée', async () => {
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
   assert.match(y, /  retirer:\n(?:.*\n){0,2}    if: inputs\.retirer/);
   assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche && !inputs\.retirer \}\}/);
-  assert.equal((y.match(/always\(\) && !inputs\.fiche && !inputs\.retirer/g) || []).length, 5);
+  assert.equal((y.match(/always\(\) && !inputs\.fiche && !inputs\.retirer/g) || []).length, 6); // D398 : + job « prevenir »
 });
 
 test('retirer (base réelle simulée) : filtres exacts, contrôle avant fiche, lignes relues ; identifiant douteux refusé', async () => {

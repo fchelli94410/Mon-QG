@@ -6,7 +6,7 @@
 // droite, la liste reste lisible à gauche (ECR19). Échap ferme ; le focus va au titre puis revient sur la ligne.
 // Effacer = la tâche part (Archivé dans Notion), « Annuler » 4 s, pas de confirmation (Q11). Rendu pur (tests sans navigateur) ;
 // les échanges passent par les outils de jour.js (api, action, toast…) : pas d'import circulaire.
-import { esc, ic, pastille, caseRonde, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=16';
+import { esc, ic, pastille, caseRonde, dateLongue, doux, inscrireFiche, fermerFiches, colonneDroite } from './accueil.js?v=17';
 import { brancherBordFiche, transition } from './bord.js?v=1'; // ECR20 point 5 (C80)
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
@@ -101,7 +101,7 @@ function echap(e) {
  * @param {HTMLElement} li @param {any} o outils de jour.js
  */
 export function ouvrirFiche(li, o) {
-  if (typeof document !== 'undefined' && document.body.classList.contains('tel') && li.dataset.genre !== 'relance' && li.dataset.genre !== 'echeance') { import('./fiche-tel.js?v=4').then((m) => m.ouvrirFicheTel(li, o)); return; } // C123 (F2) : sur l'iPhone, la fiche pleine page de Claude
+  if (typeof document !== 'undefined' && document.body.classList.contains('tel') && li.dataset.genre !== 'relance' && li.dataset.genre !== 'echeance') { import('./fiche-tel.js?v=5').then((m) => m.ouvrirFicheTel(li, o)); return; } // C123 (F2) : sur l'iPhone, la fiche pleine page de Claude
   fermerFiches({ sauf: ['dossier'] }); // lot 8 : la fiche d'un dossier reste dessous (une tâche du dossier s'ouvre par-dessus)
   const id = li.dataset.id;
   const cote = colonneDroite();

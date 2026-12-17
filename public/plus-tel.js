@@ -4,8 +4,8 @@
 // l'ordinateur), enfin les pages sans nombre (Tout voir, Réglages, Parler avec Siri, venu de la feuille Ajouter). Nombres : la vue
 // « huit » du cœur (mêmes nombres que le Résumé de l'ordinateur) ; une source pas lue s'écrit « — », jamais un faux 0 (DON1).
 // Rendu pur (tests sans navigateur) ; les liens [data-vue] sont branchés par jour.js (brancher).
-import { esc, ic, pastille, ligneTache } from './accueil.js?v=16';
-import { tete6 } from './reponses.js?v=3'; // en-tête commun (menu « Actualiser » que brancherAccueil attend) ; caché sur le téléphone (B2)
+import { esc, ic, pastille, ligneTache } from './accueil.js?v=17';
+import { tete6 } from './reponses.js?v=4'; // en-tête commun (menu « Actualiser » que brancherAccueil attend) ; caché sur le téléphone (B2)
 
 const REGLAGE = '<span class="pastille"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.75v2.5M12 18.75v2.5M4.75 12h-2M21.25 12h-2M6.4 6.4 4.95 4.95M19.05 19.05 17.6 17.6M6.4 17.6l-1.45 1.45M19.05 4.95 17.6 6.4"/></svg></span>';
 /** [vue, nom, clé du nombre dans « tuiles », icône] : l'ordre de la page. */

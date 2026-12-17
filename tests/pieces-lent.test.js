@@ -180,10 +180,11 @@ test('08/12 : ancienne fiche « illisible : texte vide » relue une fois, la nou
   assert.equal(aRelire({ id: 'B', modifie: f.modifie, erreur: 'illisible : texte vide, lu par le robot GitHub', lu_le: '2026-12-08T01:00:00Z', source: 'contenu' }, f), false);
 });
 
-test('08/12 (étude indexation) : pieces.yml s’arrête au 1er lot refusé par l’IA ou à 10 refus, sans rouge ni pause de 60 s', () => {
+test('08/12 puis D399 (17/12) : pieces.yml attend 2 min après un lot refusé par l’IA, s’arrête sans rouge après 3 lots de suite ou 40 refus', () => {
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
-  assert.doesNotMatch(y, /sleep 60/, 'plus de pause payée à attendre l’IA');
-  assert.match(y, /IA_TOT" -ge 10/);
+  assert.doesNotMatch(y, /sleep 60/, 'plus de pause de 60 s à chaque refus');
+  assert.match(y, /\[ "\$MAUVAIS" -ge 3 \] \|\| \[ "\$IA_TOT" -ge 40 \]/);
+  assert.match(y, /\[ "\$MAUVAIS" -gt 0 \] && \{[^}]*sleep 120; continue; \}/, 'un lot refusé ne compte pas comme « passage sans fiche » (pas de rouge)');
   assert.match(y, /STOP_IA=1; break/);
   assert.match(y, /::warning::/);
   const lent = readFileSync(new URL('../robots/pieces-lent.mjs', import.meta.url), 'utf8');

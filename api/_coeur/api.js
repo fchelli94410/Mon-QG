@@ -345,12 +345,15 @@ async function etatSources(c, maintenant = Date.now()) {
   const r = await (async () => (rob ? R.lectureRobots(rob.etat || null, maintenant) : { alertes: [], manque: D6_INCONNU }))().catch(() => ({ alertes: [], manque: D6_INCONNU }));
   const m = await (async () => (tri ? R.manqueMails(tri.dernier || null, maintenant) : D1_ILLISIBLE))().catch(() => D1_ILLISIBLE);
   const retard = tri ? await import('../_tri_secours.js').then((T) => T.alerteRetard(tri.retard || null, maintenant)).catch(() => null) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
-  return { alertes: r.alertes, manque: [m, retard, r.manque].filter(Boolean) };
+  // D398 : pannes des robots (journal technique) pour le bandeau rouge ; illisible = null et dit en clair (jamais « aucune panne »)
+  const pannes = await import('./technique.js').then((J) => J.pannesEcran(c.base)).catch(() => null);
+  // pannes null = illisible : l'écran le dit une fois, en rouge (bandeauPannes) ; pas une 2e fois dans « manque »
+  return { alertes: r.alertes, pannes, manque: [m, retard, r.manque].filter(Boolean) };
 }
 const D6_INCONNU = { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' };
 const D1_ILLISIBLE = { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
 // C90 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
-const SOURCES_INCONNUES = () => ({ alertes: [], manque: [D1_ILLISIBLE, D6_INCONNU] });
+const SOURCES_INCONNUES = () => ({ alertes: [], pannes: null, manque: [D1_ILLISIBLE, D6_INCONNU] });
 export const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
 // C90 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
 // leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)

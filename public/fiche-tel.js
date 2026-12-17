@@ -140,7 +140,7 @@ export async function ouvrirFicheTel(li, o) {
       o.charger(); o.toast(f.faite ? 'Remis à faire' : 'Fait', f.faite ? undefined : async () => { await o.action({ action: 'annuler', id }, 'Remis'); o.charger(); }); return;
     }
     const m = c.closest('[data-mail]'); if (m && o.mail) { o.mail(m.dataset.mail); return; }
-    const dz = c.closest('[data-dossier]'); if (dz) { fermer(); import('./dossiers.js?v=10').then((x) => x.ouvrirDossier(dz.dataset.dossier, null, o)); return; }
+    const dz = c.closest('[data-dossier]'); if (dz) { fermer(); import('./dossiers.js?v=11').then((x) => x.ouvrirDossier(dz.dataset.dossier, null, o)); return; }
     if (c.closest('[data-demain]')) { apres(await o.action({ action: 'glisser', id, jour: plus(f.aujourdhui, 1) }, null), 'Déplacée à demain'); return; }
     const ov = c.closest('[data-ouvrir-deplacer]');
     if (ov) { const s = sec.querySelector('.ft-deplacer'); s.hidden = !s.hidden; ov.setAttribute('aria-expanded', String(!s.hidden)); if (!s.hidden) s.scrollIntoView({ block: 'nearest' }); return; }

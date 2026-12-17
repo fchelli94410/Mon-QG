@@ -4,8 +4,8 @@
 // réessaie tout seul). « Reconnecter Outlook » quand l'agenda (D4) ou les mails (D1) ne sont pas lus. « J'ai tout vu » garde les
 // informations vues aujourd'hui sur l'appareil (qg_alertes_vues) : la ligne bleue de l'accueil passe alors après la question
 // (MES4). La page finit par la question du jour, toujours à un appui (ECR17). Rendu pur (tests sans navigateur).
-import { esc, chiffre, questionDuJour, QUESTIONS_A_L_ECRAN, CLE_ALERTES_VUES, jourParis } from './accueil.js?v=16';
-import { ic, pastille, tete6, pied6 } from './reponses.js?v=3';
+import { esc, chiffre, questionDuJour, QUESTIONS_A_L_ECRAN, CLE_ALERTES_VUES, jourParis } from './accueil.js?v=17';
+import { ic, pastille, tete6, pied6 } from './reponses.js?v=4';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const texteDe = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.message || m.titre)) || (m && m.source ? `${m.source} : pas lu` : ''));
