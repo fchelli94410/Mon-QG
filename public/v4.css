@@ -59,10 +59,10 @@ body.v4 .haut, body.v4 .ajouter { display: none; }
 /* hors ligne : bande discrète */
 .a4 .horsligne { display: none; align-items: center; gap: 10px; margin: 8px 20px 0; padding: 10px 14px; border-radius: 14px; background: var(--pale); font-size: 0.941rem; line-height: 1.35; color: var(--gris); }
 /* D398 (17/12) : robot en panne = bandeau rouge, toujours visible en haut, sans geste ; il part quand le robot remarche */
-.a4 .bandeau-rouge { display: flex; align-items: flex-start; gap: 10px; margin: 10px 20px 0; padding: 12px 14px; border-radius: 14px; background: #B91C1C; color: #fff; font-size: 1rem; line-height: 1.35; }
-.a4 .bandeau-rouge svg.i { flex: none; width: 22px; height: 22px; stroke: currentColor; }
-.a4 .bandeau-rouge b { display: block; font-weight: 700; }
-.a4 .bandeau-rouge ul { margin: 2px 0 0; padding: 0; list-style: none; }
+.bandeau-rouge { display: flex; align-items: flex-start; gap: 10px; margin: 10px 20px 0; text-align: left; padding: 12px 14px; border-radius: 14px; background: #B91C1C; color: #fff; font-size: 1rem; line-height: 1.35; }
+.bandeau-rouge svg.i { flex: none; width: 22px; height: 22px; stroke: currentColor; }
+.bandeau-rouge b { display: block; font-weight: 700; }
+.bandeau-rouge ul { margin: 2px 0 0; padding: 0; list-style: none; }
 .a4 .horsligne svg.i { width: 22px; height: 22px; }
 .hors-ligne .a4 .horsligne, .a4.vue-gardee .horsligne { display: flex; }
 .a4 .hl-maj, :root:not(.hors-ligne) .a4.vue-gardee .hl-hors { display: none; }

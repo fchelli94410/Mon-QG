@@ -7,7 +7,7 @@
 // desarchiver, ajouter avec jour, titre, description) : le cœur, puis Notion par api/_cascade.js. Gestes : public/huit-glisser.js ;
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
-import { QUESTIONS_A_L_ECRAN, luLeTexte } from './accueil.js?v=17'; import { gardee, lireJours } from './jours-gardes.js?v=2'; // C130, C152
+import { QUESTIONS_A_L_ECRAN, luLeTexte, bandeauPannes } from './accueil.js?v=17'; import { gardee, lireJours } from './jours-gardes.js?v=2'; // C130, C152
 import { brancherGlisser } from './huit-glisser.js?v=3'; import { accorderListe } from './glisse-doux.js?v=1'; // C165
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
 import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=24'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
@@ -65,7 +65,7 @@ export function colonne(j) {
 /** La planche des 8 jours et la bande « Archiver » (ECR25 : une seule zone, rien n'est supprimé). */
 export function planche(d) {
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
-  return `<div class="h8-page h8-huit"><header class="h8-haut"><h1>8 jours</h1><p>${esc(maj(d.date))}</p></header><div class="h8-bandeau" id="h8-bandeau">${bandeauTel(compteJour(d))}</div>${manque}` // C142 : bandeau « Ma journée » (C137)
+  return `<div class="h8-page h8-huit"><header class="h8-haut"><h1>8 jours</h1><p>${esc(maj(d.date))}</p></header><div class="h8-bandeau" id="h8-bandeau">${bandeauTel(compteJour(d))}</div>${bandeauPannes(d)}${manque}` // D398 : robot en panne ; C142 : bandeau « Ma journée » (C137)
     + `<div class="h8-planche" id="h8-planche">${(d.jours || []).map(colonne).join('')}</div>`
     + `<nav class="h8-reperes" aria-label="Jours"><button data-defile="-1" aria-label="Jours précédents">‹</button>${(d.jours || []).map((j, i) => `<button class="h8-point" data-point="${i}" aria-label="${esc(maj(j.long))}"><span></span></button>`).join('')}<button data-defile="1" aria-label="Jours suivants">›</button></nav>` // C122 (H5, ECR32) : où suis-je dans les 8 jours
     + `<div class="h8-archive" id="h8-archive" aria-hidden="true">Lâcher ici pour archiver (rien n’est supprimé)</div></div>`;
@@ -98,7 +98,7 @@ export function resume(d) {
     : `Aujourd’hui : ${reste} chose${reste > 1 ? 's' : ''} à faire${r.retard_jour ? `, dont ${r.retard_jour} en retard` : ''}${r.faites_jour ? ` (${r.faites_jour} déjà faite${r.faites_jour > 1 ? 's' : ''})` : ''}.`;
   const q = QUESTIONS_A_L_ECRAN && d.question ? `<button class="h8-question" data-aller="question">${esc(d.question.texte || d.question.titre || 'Une question t’attend')}</button>` : '';
   const manque = (d.manque || []).map((m) => `<p class="h8-manque">${esc(m.texte || m)}</p>`).join('');
-  return `<div class="h8-page h8-resume"><header class="h8-haut"><h1>Résumé</h1><p>${esc(maj(d.date))}${r.prevues_jour ? ` · ${r.faites_jour} sur ${r.prevues_jour} fait${r.faites_jour > 1 ? 's' : ''} aujourd’hui` : ''}</p></header>${manque}${q}`
+  return `<div class="h8-page h8-resume"><header class="h8-haut"><h1>Résumé</h1><p>${esc(maj(d.date))}${r.prevues_jour ? ` · ${r.faites_jour} sur ${r.prevues_jour} fait${r.faites_jour > 1 ? 's' : ''} aujourd’hui` : ''}</p></header>${bandeauPannes(d)}${manque}${q}` // D398 : robot en panne
     + `<div class="h8-jour${r.retard_jour ? ' retard' : ''}"><p>${esc(phrase)}</p>${reste > 0 ? '<button class="h8-commencer" data-commencer>Commencer</button>' : ''}</div>`
     + `<div class="h8-deux"><div class="h8-g"><table class="h8-table"><thead><tr><th></th>${PERIODES.map((p) => `<th scope="col">${p}</th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>${pasLus}`
     + `<button class="h8-voir" data-aller="huit">Voir les 8 jours</button></div><div class="h8-d2"><h2 class="h8-titre2">Mes listes</h2><div class="h8-tuiles">${tuiles}</div>${rien}</div></div></div>`;
@@ -180,7 +180,7 @@ function surPlace() {
   const ici8 = $('#contenu .h8-huit'); if (!ici8 || sousVue !== 'huit' || lu || $('#h8-lu')) return false;
   const t = document.createElement('template'); t.innerHTML = planche(donnees);
   const n = /** @type {HTMLElement} */ (t.content.firstElementChild), cols = (r) => [...r.querySelectorAll('.h8-col')], a = cols(ici8), b = cols(n);
-  const tete = (r) => [...r.querySelectorAll('.h8-haut, .h8-manque')].map((x) => x.textContent).join('|') + cols(r).map((c) => c.dataset.jour + c.querySelector('h2').textContent).join('|');
+  const tete = (r) => [...r.querySelectorAll('.h8-haut, .h8-manque, .bandeau-rouge')].map((x) => x.textContent).join('|') + cols(r).map((c) => c.dataset.jour + c.querySelector('h2').textContent).join('|');
   if (!a.length || tete(ici8) !== tete(n)) return false;
   $('#h8-bandeau').innerHTML = n.querySelector('#h8-bandeau').innerHTML;
   a.forEach((c, i) => { const ol = c.querySelector('.h8-cartes'); accorderListe(ol, b[i].querySelector('.h8-cartes')); c.querySelector('.h8-tete p').textContent = b[i].querySelector('.h8-tete p').textContent; encore(ol); });

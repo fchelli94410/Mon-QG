@@ -28,8 +28,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      passe: ${{ steps.vu.outputs.passe }}
+      passe: ${{ steps.matin.outputs.passe == '1' && '1' || steps.vu.outputs.passe }}
     steps:
+      # relecture D398 : le 2e passage des fiches (8 h 23 UTC, D399) ne relance pas les contrôles de nuit (papiers, brouillons…)
+      - name: Lancé par le passage du matin des fiches ? Alors rien à refaire
+        id: matin
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'schedule'
+        env:
+          CREE: ${{ github.event.workflow_run.created_at }}
+        run: |
+          H=$((10#$(echo "$CREE" | cut -c12-13)))
+          echo "fiches lancées à $CREE"
+          [ "$H" -ge 6 ] && echo "passe=1" >> "$GITHUB_OUTPUT" || echo "passe=0" >> "$GITHUB_OUTPUT"
       - name: Contrôles déjà réussis aujourd'hui après les fiches des pièces ? (horaire de secours seulement)
         id: vu
         if: github.event_name == 'schedule'
@@ -164,8 +174,11 @@ jobs:
           RESULTATS: ${{ join(needs.*.result, ' ') }}
           LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ROBOT: ${{ github.workflow }}
-        # job raté ou coupé = alerte (même ligne si elle est déjà ouverte) ; tous réussis ou sautés = alerte fermée
+          CONTROLES: ${{ needs.controles.result }}
+        # job raté ou coupé = alerte (même ligne si elle est déjà ouverte) ; contrôles faits et réussis = alerte fermée ;
+        # contrôles sautés (déjà réussis ce jour, ou passage du matin des fiches) = rien : un saut ne prouve pas que le robot marche
         run: |
+          [ "$CONTROLES" = skipped ] && [ "${{ needs.deja.result }}" = success ] && { echo "contrôles sautés : rien à dire à l'écran"; exit 0; }
           JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           echo "jobs : $RESULTATS"
           if echo " $RESULTATS " | grep -Eq ' (failure|cancelled) '; then Q=alerte; else Q=retabli; fi

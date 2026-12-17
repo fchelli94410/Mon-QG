@@ -13,6 +13,7 @@ import { sourcesSures } from '../api/_coeur/api.js';
 import { alerte, texteAlerte } from '../api/_garde.js';
 import { accueil, bandeauPannes } from '../public/accueil.js';
 import { pageJours } from '../public/jours-tel.js';
+import { planche, resume } from '../public/huit.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const texte = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -61,12 +62,20 @@ test('D398 : bandeau rouge (accueil ordinateur et iPhone), toujours visible, tex
   assert.ok(!accueil({ ...d, pannes_robots: [] }).includes('bandeau-rouge'), 'aucune panne : aucun bandeau');
   const t = pageJours({ aujourdhui: '2026-12-17', jours: [], pannes_robots: d.pannes_robots });
   assert.ok(t.includes('bandeau-rouge') && t.includes('Contrôles de nuit'), 'iPhone : même bandeau');
-  assert.match(lire('public/v4.css'), /\.a4 \.bandeau-rouge \{[^}]*background: #B91C1C/);
+  const hp = planche({ date: '2026-12-17', jours: [], manque: [], pannes_robots: d.pannes_robots });
+  assert.ok(hp.includes('bandeau-rouge') && hp.includes('Contrôles de nuit'), 'ordinateur (planche 8 jours) : même bandeau');
+  const hr = resume({ date: '2026-12-17', jours: [], manque: [], resume: { genres: [] }, tuiles: {}, pannes_robots: d.pannes_robots });
+  assert.ok(hr.includes('bandeau-rouge') && hr.includes('Contrôles de nuit'), 'ordinateur (Résumé) : même bandeau');
+  // journal des pannes illisible (null) : dit en rouge aussi ; réponse ancienne sans le champ : rien
+  assert.match(texte(bandeauPannes({ pannes_robots: null })), /^État des robots illisible/);
+  assert.equal(bandeauPannes({ pannes_robots: undefined }), '');
+  assert.match(lire('public/v4.css'), /\n\.bandeau-rouge \{[^}]*background: #B91C1C/);
 });
 
 test('D398 : la vue du jour et la vue 8 jours portent pannes_robots', () => {
-  assert.match(lire('api/_coeur/vueJour.js'), /pannes_robots: sources\.pannes \|\| \[\]/);
-  assert.match(lire('api/_coeur/huitJours.js'), /pannes_robots: s\.pannes \|\| \[\]/);
+  assert.match(lire('api/_coeur/vueJour.js'), /pannes_robots: sources\.pannes \?\? null/);
+  assert.match(lire('api/_coeur/huitJours.js'), /pannes_robots: s\.pannes \?\? null/);
+  assert.match(lire('api/_coeur/api.js'), /SOURCES_INCONNUES = \(\) => \(\{ alertes: \[\], pannes: null,/);
 });
 
 // D398 : les robots de contrôle préviennent eux-mêmes (le workflow_run de surveillance.yml ne part pas toujours)
@@ -81,6 +90,13 @@ test('D398 : fiches des pièces et contrôles de nuit préviennent l’écran eu
     assert.ok(x.includes("grep -Eq ' (failure|cancelled) '; then Q=alerte; else Q=retabli; fi"));
     assert.match(x, /--data-urlencode "quoi=\$Q" --data-urlencode "robot=\$ROBOT"/);
   }
+  // relecture : le passage du matin des fiches (sans empreintes, contrôle ni export) n'efface jamais une alerte de la nuit
+  assert.match(prevenir(p), /MATIN: \$\{\{ github\.event\.schedule == '23 8 \* \* \*' && '1' \|\| '0' \}\}/);
+  assert.ok(prevenir(p).includes('[ "$Q" = retabli ] && [ "$MATIN" = 1 ] && {'));
+  // contrôles sautés (déjà faits, ou lancés par le passage du matin des fiches) : rien dit à l'écran
+  assert.ok(prevenir(c).includes('[ "$CONTROLES" = skipped ] && [ "${{ needs.deja.result }}" = success ] && {'));
+  assert.match(c, /if: github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'[\s\S]*\[ "\$H" -ge 6 \] && echo "passe=1"/);
+  assert.match(c, /passe: \$\{\{ steps\.matin\.outputs\.passe == '1' && '1' \|\| steps\.vu\.outputs\.passe \}\}/);
   const b = lire('.github/workflows/bilan-nuit.yml');
   assert.match(b, /if: failure\(\) \|\| cancelled\(\)[\s\S]*quoi=alerte/);
   assert.match(b, /if: success\(\)[\s\S]*quoi=retabli/);

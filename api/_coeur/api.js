@@ -347,13 +347,14 @@ async function etatSources(c, maintenant = Date.now()) {
   const retard = tri ? await import('../_tri_secours.js').then((T) => T.alerteRetard(tri.retard || null, maintenant)).catch(() => null) : null; // MAI4 : mails pas lus par l'IA depuis plus d'1 h
   // D398 : pannes des robots (journal technique) pour le bandeau rouge ; illisible = null et dit en clair (jamais « aucune panne »)
   const pannes = await import('./technique.js').then((J) => J.pannesEcran(c.base)).catch(() => null);
+  // pannes null = illisible : l'écran le dit en rouge (bandeauPannes), Claude le lit dans manque
   return { alertes: r.alertes, pannes, manque: [m, retard, r.manque, pannes ? null : PANNES_ILLISIBLES].filter(Boolean) };
 }
 const PANNES_ILLISIBLES = { source: 'D6', texte: 'Pannes des robots illisibles pour l’instant : un robot en panne pourrait ne pas être affiché.' };
 const D6_INCONNU = { source: 'D6', texte: 'État des robots inconnu : à faire vérifier par Claude.' };
 const D1_ILLISIBLE = { source: 'D1', texte: 'Mails non lus : état du tri illisible. Rien n’est fermé ni créé depuis les mails.' };
 // C90 (F3) : un état abîmé (lecture qui plante) n'empêche jamais la vue de s'afficher ; les deux sources sont alors dites inconnues
-const SOURCES_INCONNUES = () => ({ alertes: [], manque: [D1_ILLISIBLE, D6_INCONNU] });
+const SOURCES_INCONNUES = () => ({ alertes: [], pannes: null, manque: [D1_ILLISIBLE, D6_INCONNU] });
 export const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('état des sources', e && e.message); return SOURCES_INCONNUES(); });
 // C90 (M1) : J'attends dépend du tri des mails (D1) et du robot Mémoire (memoire.yml → op=attentes → _fermeture) ; leur alerte et
 // leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)

@@ -146,6 +146,8 @@ export const alertesToutesVues = (alertes, jour, stockage = globalThis.localStor
 // derrière « À savoir », jamais marqué « vu ») ; il part tout seul quand le robot repasse au vert (api/_coeur/technique.js › pannesEcran).
 const jjmm = (iso) => /^\d{4}-\d\d-\d\d/.test(String(iso || '')) ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '';
 export const bandeauPannes = (d) => {
+  // null = journal des pannes illisible : dit en rouge aussi (jamais « aucune panne » muet) ; absent (ancienne réponse) = rien
+  if (d && d.pannes_robots === null) return `<div class="bandeau-rouge" role="alert">${ic('alerte')}<div><b>État des robots illisible</b><ul><li>Un robot en panne pourrait ne pas s’afficher.</li></ul></div></div>`;
   const p = Array.isArray(d && d.pannes_robots) ? d.pannes_robots.filter((x) => x && x.robot) : [];
   if (!p.length) return '';
   const ligne = (x) => `<li>« ${esc(x.robot)} »${jjmm(x.depuis) ? ` depuis le ${jjmm(x.depuis)}` : ''}</li>`;

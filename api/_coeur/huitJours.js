@@ -219,7 +219,7 @@ export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = 
       retard_jour: auJour.cartes.filter((k) => k.retard > 0 && !k.faite).length }, // C122 (R2) : « dont N en retard »
     tuiles: { attends: attentesOuvertes(d.relances), reponses: reponsesPretes(liens, d.taches), agenda: nbRdv8, dossiers: dossiersN, idees: Array.isArray(lesIdees) ? lesIdees.length : null,
       unjour: d.taches.filter((t) => !t.date && !horsListe(t)).length, asavoir: manque.length + s.alertes.length, faitseul: Array.isArray(faitSeul) ? faitSeul.length : null },
-    manque, alertes_robots: s.alertes, pannes_robots: s.pannes || [], ...q // D398 : bandeau rouge (robots en panne)
+    manque, alertes_robots: s.alertes, pannes_robots: s.pannes ?? null, ...q // D398 : bandeau rouge (robots en panne)
   };
 }
 
