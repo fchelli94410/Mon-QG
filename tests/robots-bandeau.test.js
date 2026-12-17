@@ -44,7 +44,7 @@ test('D398 : sourcesSures donne les pannes ; journal illisible = dit en clair, j
   c.base.etats = async (k) => { if (String(k).startsWith('journal-technique')) throw new Error('base injoignable'); return etats(k); };
   const s2 = await sourcesSures(c);
   assert.equal(s2.pannes, null);
-  assert.ok(s2.manque.some((m) => /Pannes des robots illisibles/.test(m.texte)));
+  assert.ok(!s2.manque.some((m) => /Pannes des robots/.test(m.texte)), 'dit une seule fois : le bandeau rouge « État des robots illisible »');
 });
 
 test('D398 : bandeau rouge (accueil ordinateur et iPhone), toujours visible, texte échappé', () => {
@@ -92,10 +92,12 @@ test('D398 : fiches des pièces et contrôles de nuit préviennent l’écran eu
   }
   // relecture : le passage du matin des fiches (sans empreintes, contrôle ni export) n'efface jamais une alerte de la nuit
   assert.match(prevenir(p), /MATIN: \$\{\{ github\.event\.schedule == '23 8 \* \* \*' && '1' \|\| '0' \}\}/);
-  assert.ok(prevenir(p).includes('[ "$Q" = retabli ] && [ "$MATIN" = 1 ] && {'));
+  assert.ok(prevenir(p).includes('if [ "$Q" = retabli ] && [ "$MATIN" = 1 ]; then'));
+  assert.ok(prevenir(p).includes('[ "$RATES" = 0 ] || {'), 'le matin ne ferme que si la nuit est prouvée bonne');
+  assert.match(p, /permissions:\n  id-token: write\n  contents: read\n  actions: read/);
   // contrôles sautés (déjà faits, ou lancés par le passage du matin des fiches) : rien dit à l'écran
   assert.ok(prevenir(c).includes('[ "$CONTROLES" = skipped ] && [ "${{ needs.deja.result }}" = success ] && {'));
-  assert.match(c, /if: github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'[\s\S]*\[ "\$H" -ge 6 \] && echo "passe=1"/);
+  assert.match(c, /if: github\.event_name == 'workflow_run' && github\.event\.workflow_run\.event == 'schedule'[\s\S]*\[ "\$H" -ge 7 \] && echo "passe=1"/);
   assert.match(c, /passe: \$\{\{ steps\.matin\.outputs\.passe == '1' && '1' \|\| steps\.vu\.outputs\.passe \}\}/);
   const b = lire('.github/workflows/bilan-nuit.yml');
   assert.match(b, /if: failure\(\) \|\| cancelled\(\)[\s\S]*quoi=alerte/);

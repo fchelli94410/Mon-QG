@@ -39,7 +39,7 @@ jobs:
         run: |
           H=$((10#$(echo "$CREE" | cut -c12-13)))
           echo "fiches lancées à $CREE"
-          [ "$H" -ge 6 ] && echo "passe=1" >> "$GITHUB_OUTPUT" || echo "passe=0" >> "$GITHUB_OUTPUT"
+          [ "$H" -ge 7 ] && echo "passe=1" >> "$GITHUB_OUTPUT" || echo "passe=0" >> "$GITHUB_OUTPUT"
       - name: Contrôles déjà réussis aujourd'hui après les fiches des pièces ? (horaire de secours seulement)
         id: vu
         if: github.event_name == 'schedule'

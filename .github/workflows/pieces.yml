@@ -32,6 +32,7 @@ on:
 permissions:
   id-token: write
   contents: read
+  actions: read # D398 : le passage du matin lit les jobs du dernier passage de nuit avant de fermer une alerte
 concurrency:
   group: pieces-${{ inputs.retirer && 'tous' || inputs.fiche && 'fiche' || inputs.domaine || 'tous' }}
   cancel-in-progress: false
@@ -234,6 +235,7 @@ jobs:
           LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ROBOT: ${{ github.workflow }}
           MATIN: ${{ github.event.schedule == '23 8 * * *' && '1' || '0' }}
+          GH_TOKEN: ${{ github.token }}
         # job raté ou coupé = alerte (même ligne si elle est déjà ouverte) ; tous réussis ou sautés = alerte fermée
         run: |
           JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
@@ -241,6 +243,13 @@ jobs:
           if echo " $RESULTATS " | grep -Eq ' (failure|cancelled) '; then Q=alerte; else Q=retabli; fi
           # relecture D398 : le passage du matin saute empreintes, contrôle et export : il peut ouvrir une alerte, jamais en fermer
           # une (une pièce altérée ou un export raté la nuit resterait sinon caché)
-          [ "$Q" = retabli ] && [ "$MATIN" = 1 ] && { echo "passage du matin réussi : l'alerte éventuelle de la nuit reste ouverte"; exit 0; }
+          # 2e relecture : il la ferme seulement si empreintes, contrôle et export du dernier passage de nuit ont réussi (sinon le taux
+          # manqué la nuit puis atteint le matin laissait le bandeau rouge pour toujours) ; lecture impossible = rien fermé
+          if [ "$Q" = retabli ] && [ "$MATIN" = 1 ]; then
+            NUIT=$(gh api "repos/${{ github.repository }}/actions/workflows/pieces.yml/runs?event=schedule&status=completed&per_page=10" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.created_at[11:13] < "07")][0].id // empty' 2>/dev/null || true)
+            RATES=$( [ -n "$NUIT" ] && gh api "repos/${{ github.repository }}/actions/runs/$NUIT/jobs" --jq '[.jobs[] | select(.name == "empreintes" or .name == "controle" or .name == "export") | select(.conclusion != "success")] | length' 2>/dev/null || echo '?')
+            echo "dernier passage de nuit : ${NUIT:-introuvable}, jobs de nuit pas réussis : $RATES"
+            [ "$RATES" = 0 ] || { echo "passage du matin réussi, mais la nuit n'est pas prouvée bonne : l'alerte reste ouverte"; exit 0; }
+          fi
           echo "écran : $Q"
           curl -sS --fail-with-body --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=$Q" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN"
