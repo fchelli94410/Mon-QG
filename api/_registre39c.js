@@ -24,10 +24,12 @@ export function registreDe(e39, an, dates = {}, prec = {}) {
 export const deduitDe = (b) => (Number.isInteger(b.deduit) ? b.deduit : Number.isInteger(b.dotations) ? b.dotations - (b.C || 0) + (b.G || 0) : null);
 /** Cumul d'un registre gardé, par bien → Prec (ancien format : cumul inconnu). */
 const precDe = (r) => Object.fromEntries((r && Array.isArray(r.biens) ? r.biens : []).map((b) => [b.nom, Number.isInteger(b.cumulDeduit) ? { cumul: b.cumulDeduit, complet: b.cumulComplet === true, depuis: b.cumulDepuis ?? null } : { cumul: null, complet: false, depuis: null }]));
-/** B de chaque bien pour l'année `an` = H gardé au registre de `an - 1` (vide si pas de registre). */
+/** D423 (lot 1, A9) : registre absent = null ; lecture en échec = erreur levée « registre 39 C AAAA illisible » (jamais vide en silence). */
+const lireRegistre = async (/** @type {any} */ lit, /** @type {number} */ a) => { try { return await lit(`registre39c:${a}`); } catch (e) { throw new Error(`registre 39 C ${a} illisible : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 150)}`); } };
+/** B de chaque bien pour l'année `an` = H gardé au registre de `an - 1` (vide si pas de registre ; erreur si illisible). */
 export async function bDuRegistre(an, lire) {
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
-  const r = await lit(`registre39c:${an - 1}`).catch(() => null);
+  const r = await lireRegistre(lit, an - 1);
   return r && Array.isArray(r.biens) ? Object.fromEntries(r.biens.filter((b) => b.H).map((b) => [b.nom, b.H])) : {};
 }
 /** Dates de mise en location (par nom de bien) : début d'amortissement du tableau des dotations (config/lmnp.json ›
@@ -102,7 +104,7 @@ const plusParlant = (o, r) => { const rang = (/** @type {Prec|undefined} */ p) =
  * @param {number} an @param {any} [lire] @param {Ouverture|null} [ouv] undefined = lue dans la config, null = aucune @returns {Promise<Record<string, Prec>>} */
 export async function cumulDuRegistre(an, lire, ouv) {
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
-  const reg = precDe(await lit(`registre39c:${an - 1}`).catch(() => null));
+  const reg = precDe(await lireRegistre(lit, an - 1));
   const o = ouv === undefined ? await cumulOuverture().catch(() => null) : ouv;
   if (!o || o.an !== an - 1) return reg;
   const noms = [...new Set([...Object.keys(o.parBien), ...Object.keys(reg)])];
@@ -158,14 +160,14 @@ export function cumulAmortissements(registres, ouv = null) {
 /** Registres 39 C gardés de `depuis` à `an - 1` (ceux qui existent). */
 export async function registresGardes(an, lire, depuis = 2019) {
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
-  const l = await Promise.all(Array.from({ length: Math.max(0, an - depuis) }, (_, i) => lit(`registre39c:${depuis + i}`).catch(() => null)));
+  const l = await Promise.all(Array.from({ length: Math.max(0, an - depuis) }, (_, i) => lireRegistre(lit, depuis + i)));
   return l.filter((r) => r && Array.isArray(r.biens));
 }
 /** Cumul avec l'année en cours (état 39 C calculé, pas encore signé) ajoutée aux registres gardés et au cumul d'ouverture.
  * Lecture injectable (tests). @param {number} an @param {any} e39 @param {any} [lire] @param {Ouverture|null} [ouv] undefined = lue dans la config, null = aucune */
 export async function cumulAvecAnnee(an, e39, lire, ouv) {
   const o = ouv === undefined ? await cumulOuverture().catch(() => null) : ouv;
-  const gardes = await registresGardes(an, lire).catch(() => []);
+  const gardes = await registresGardes(an, lire); // D423 : illisible = erreur (l'appelant la dit), jamais une liste vide
   const courant = e39 ? [registreDe(e39, an, {}, await cumulDuRegistre(an, async (/** @type {string} */ k) => gardes.find((g) => `registre39c:${g.an}` === k) ?? null, o))] : [];
   // 07/12 (L6) : suivi à part par bien et par année (calculé, déduit, ARD ; vérifié seulement sur liasse déposée), avec la config réelle
   const suivi = ouv === undefined ? await (await import('./_suivi_deduits.js')).suiviAvecConfig(an, [...gardes, ...courant]).catch(() => null) : null;
