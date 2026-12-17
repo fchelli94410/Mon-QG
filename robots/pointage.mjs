@@ -660,7 +660,7 @@ export function dedoublonner(ops, retires) {
     if (!fichier) { const g = gardes.find(pareil); if (g) { note(o, g, 'même mouvement, relevé inconnu'); continue; } }
     else {
       const cle = `${base}|${o.libelle}|${fichier}`; vusFichier.set(cle, (vusFichier.get(cle) || 0) + 1);
-      if (vusFichier.get(cle) <= gardes.filter(pareil).length) { note(o, gardes.find(pareil), 'même mouvement lu sur un autre relevé'); continue; }
+      if (vusFichier.get(cle) <= gardes.filter(pareil).length) { note(o, gardes.find((g) => pareil(g) && g.releve !== o.releve) || gardes.find(pareil), 'même mouvement lu sur un autre relevé'); continue; }
     }
     const jumeau = dedans(o) && gardes.find((g) => !pareil(g) && !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g)); // relecture D361 : libellé identique = règle 1 seule
     if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); note(o, jumeau, 'même jour, montant et sens sur deux relevés du même compte'); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)

@@ -17,6 +17,11 @@ test('BLOQUANT D426 : 2e lecture sur un autre relevé = notée (relevé gardé, 
   assert.equal(r[0].garde, 'r1.pdf');
   assert.equal(r[0].montant, -45.59);
   assert.match(r[0].raison, /autre relevé/);
+  const r3 = [];
+  dedoublonner([op('r2.pdf'), op('r2.pdf'), op('r2.pdf'), op('r1.pdf')], r3);
+  assert.equal(r3.length, 1);
+  assert.equal(r3[0].garde, 'r2.pdf');
+  assert.equal(r3[0].releve, 'r1.pdf');
 });
 
 test('BLOQUANT D426 : jumeau au libellé coupé autrement = noté ; mêmes lignes du même relevé = rien noté', () => {
@@ -44,5 +49,5 @@ test('BLOQUANT D426 : déposé par le robot, gardé par le serveur, montré à l
   assert.match(run, /doublons: doublonsLus/);
   assert.match(fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8'), /doublons: data\.doublons\.slice/);
   assert.match(fs.readFileSync(new URL('../api/_compta_etat.js', import.meta.url), 'utf8'), /c\.doublonsLus = p\.v\.doublons/);
-  assert.match(fs.readFileSync(new URL('../public/compta-bilan.js', import.meta.url), 'utf8'), /lu.*sur deux relevés, compté/);
+  assert.match(fs.readFileSync(new URL('../public/compta-bilan.js', import.meta.url), 'utf8'), /lu.*deux fois, compté/);
 });
