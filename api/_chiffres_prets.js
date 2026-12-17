@@ -33,16 +33,21 @@ export function etatPhoto(s, p) {
   if (p.erreur) return { etat: 'panne', etats: { tout: 'panne' }, raisons: [`panne : ${String(p.erreur).slice(0, 200)}`] };
   const close = p.close === true;
   if (s === 'perso' || p.type === 'foyer') {
+    // relecture D420 (M5) : avis lu dont le contrôle diffère, ou estimation à compléter = incomplet ; seule « Chiffre définitif sur l'avis » est normale
+    const manquesImpot = L(p.impot && p.impot.aVerifier).filter((x) => !/^Chiffre définitif sur l/.test(txt(x)));
     if (p.impotErreur) etats.impot = panne(`impôt illisible : ${p.impotErreur}`);
-    else if (p.impot && p.impot.statut === 'lu' && !L(p.impot.aVerifier).length) etats.impot = 'sûr';
-    else if (p.impot && p.impot.statut === 'lu') { etats.impot = 'incomplet'; raisons.push(...L(p.impot.aVerifier).map((x) => `impôt : ${txt(x)}`)); }
-    else if (p.impot && p.impot.statut === 'estime') { etats.impot = 'provisoire'; raisons.push('impôt estimé : année pas encore close (avis d’impôt pas reçu)'); }
+    else if (p.impot && p.impot.statut === 'lu' && !manquesImpot.length && p.impot.controleOk !== false) etats.impot = 'sûr';
+    else if (p.impot && p.impot.statut === 'lu') { etats.impot = 'incomplet'; raisons.push(...manquesImpot.map((x) => `impôt : ${txt(x)}`), ...(p.impot.controleOk === false ? ['impôt : recalcul de l’appli ≠ avis'] : [])); }
+    else if (p.impot && p.impot.statut === 'estime' && !manquesImpot.length) { etats.impot = 'provisoire'; raisons.push('impôt estimé : année pas encore close (avis d’impôt pas reçu)'); }
+    else if (p.impot && p.impot.statut === 'estime') { etats.impot = 'incomplet'; raisons.push(...manquesImpot.map((x) => `impôt estimé : ${txt(x)}`)); }
     else { etats.impot = 'incomplet'; raisons.push(...(L(p.impot && p.impot.aVerifier).length ? L(p.impot.aVerifier).map((x) => `impôt : ${txt(x)}`) : ['impôt : ni avis lu ni estimation'])); }
   } else if (p.type === 'societeIS' || p.tresorerie) {
     if (p.photoErreur) etats.tresorerie = panne(p.photoErreur);
     else if (L(p.erreursTenue).length) etats.tresorerie = panne(`relevés mal lus : ${L(p.erreursTenue).slice(0, 3).join(' ; ')}`);
     else if (close) { etats.tresorerie = 'incomplet'; raisons.push('trésorerie : année close, relevés pas recalculés (résultat lu dans la décision signée)'); }
-    else if (p.tresorerie && p.tresorerie.total && p.tresorerie.total.complet === true && !L(p.tresorerie.alertes).length) etats.tresorerie = 'sûr';
+    // relecture D420 (M3) : « sûr » seulement si le contrôle au centime (variation des soldes = mouvements) a été fait et tombe juste
+    else if (p.tresorerie && p.tresorerie.total && p.tresorerie.total.complet === true && !L(p.tresorerie.alertes).length && p.tresorerie.controle && p.tresorerie.controle.egal === true) etats.tresorerie = 'sûr';
+    else if (p.tresorerie && p.tresorerie.total && p.tresorerie.total.complet === true && !L(p.tresorerie.alertes).length) { etats.tresorerie = 'incomplet'; raisons.push('trésorerie : contrôle des soldes au centime pas fait (solde de départ non lu)'); }
     else { etats.tresorerie = 'incomplet'; raisons.push(...(L(p.tresorerie && p.tresorerie.alertes).length ? L(p.tresorerie.alertes).map((a) => `trésorerie : ${txt(a)}`) : ['trésorerie : un mois ou un compte pas encore lu en entier'])); }
     const r = p.resultat || {};
     if (close && typeof r.resultat === 'number' && !L(r.aVerifier).length) etats.resultat = 'sûr';
@@ -53,12 +58,16 @@ export function etatPhoto(s, p) {
     if (p.biensErreur) etats.resultat = panne(`registre : ${p.biensErreur}`);
     else if (L(p.sourcesNonLues).length) etats.resultat = panne(`sources non lues : ${L(p.sourcesNonLues).slice(0, 3).map(txt).join(' ; ')}`);
     else if (p.erreursRegistre) etats.resultat = panne(`${p.erreursRegistre} ligne(s) du registre illisible(s)`);
+    else if (close && p.lignesNonReprises) { etats.resultat = 'incomplet'; raisons.push(`résultat : ${txt(p.lignesNonReprises)}`); } // relecture D420 (M4a)
+    else if (close && p.fiscalDefinitif && p.fiscalDefinitif.comptable && typeof p.fiscalDefinitif.comptable.ecartRegistre === 'number' && p.fiscalDefinitif.comptable.ecartRegistre !== 0) { etats.resultat = 'incomplet'; raisons.push(`résultat : registre ≠ liasse de ${(p.fiscalDefinitif.comptable.ecartRegistre / 100).toFixed(2)} € (le résultat fiscal lu dans la liasse fait foi)`); } // M4b
     else if (close && p.fiscalDefinitif && typeof p.fiscalDefinitif === 'object' && Object.keys(p.fiscalDefinitif).length) etats.resultat = 'sûr';
     else if (close) { etats.resultat = 'incomplet'; raisons.push('résultat : année close sans liasse corrigée lue'); }
     else { etats.resultat = 'provisoire'; raisons.push('résultat : année pas close, provisoire jusqu’à l’arrêté des comptes'); }
     const cf = p.cashflow;
     if (p.cashflowErreur) etats.tresorerie = panne(`trésorerie : ${p.cashflowErreur}`);
     else if (!cf || !cf.total) etats.tresorerie = panne('trésorerie non calculée');
+    // relecture D420 (M2) : pointage, relevés de versement ou fiches illisibles = lecture en échec = panne (jamais un simple manque)
+    else if ([...L(cf.alertes), ...L(cf.doutes)].some((x) => /illisible/i.test(txt(x)))) etats.tresorerie = panne(`trésorerie : ${[...L(cf.alertes), ...L(cf.doutes)].filter((x) => /illisible/i.test(txt(x))).map(txt).join(' ; ')}`);
     else {
       const pr = cf.total.preuve || {};
       const manques = [
@@ -74,6 +83,9 @@ export function etatPhoto(s, p) {
   return { etat: pire(Object.values(etats)), etats, raisons };
 }
 
+/** Seulement les montants d'un objet (textes, sources et dates retirés), pour l'empreinte. @param {any} o @returns {any} */
+const nombres = (o) => (typeof o === 'number' ? o : Array.isArray(o) ? o.map(nombres) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number' || (v && typeof v === 'object')).map(([k, v]) => [k, nombres(v)])) : null);
+
 /**
  * Empreinte des chiffres clés d'une photo (pour voir qu'un chiffre d'une année close a bougé). Pur.
  * @param {any} p
@@ -84,7 +96,7 @@ export function empreinte(p) {
   return JSON.stringify({
     total: p.total ? { r: p.total.recettes, c: p.total.charges, a: p.total.amort, rc: p.total.resultatComptable } : null,
     biens: L(p.biens).map((b) => [b.nom, b.recettes, b.charges, b.amort, b.resultatComptable]),
-    fiscal: p.fiscalDefinitif || null, cf,
+    fiscal: p.fiscalDefinitif ? nombres(p.fiscalDefinitif) : null, cf,
     tre: p.tresorerie && p.tresorerie.total ? { e: p.tresorerie.total.entrees, s: p.tresorerie.total.sorties } : null,
     res: p.resultat ? p.resultat.resultat : null,
     impot: p.impot ? p.impot.montant ?? p.impot.impot ?? null : null,
@@ -112,10 +124,14 @@ export async function preparer({ s, an }, deps = {}) {
   const rec = { s, an, calcule_le: deps.maintenant || new Date(t0).toISOString(), ms: horloge() - t0, ...st, empreinte: emp, photo: p };
   const avant = await Promise.resolve().then(() => lire(CLE(s, an))).catch(() => null);
   const ancien = avant && avant.d ? avant.d : avant;
-  if (p && p.close === true && ancien && ancien.photo && ancien.photo.close === true && ancien.empreinte && emp && ancien.empreinte !== emp) {
+  // relecture D420 (GRAVE 1) : année close : la RÉFÉRENCE est la 1re empreinte d'année close ; elle n'est jamais remplacée par un
+  // calcul différent ni par une empreinte vide (calcul en échec) : un chiffre arrêté qui bouge reste en panne chaque nuit
+  const ref = ancien && ancien.reference ? ancien.reference : (ancien && ancien.photo && ancien.photo.close === true && ancien.empreinte ? { calcule_le: ancien.calcule_le, empreinte: ancien.empreinte } : null);
+  if (ref) rec.reference = ref;
+  else if (p && p.close === true && emp) rec.reference = { calcule_le: rec.calcule_le, empreinte: emp };
+  if (p && p.close === true && ref && emp && ref.empreinte !== emp) {
     rec.etat = 'panne';
-    rec.raisons = [`panne : année close ${an} : chiffres différents du calcul du ${String(ancien.calcule_le || '?').slice(0, 16)} (un chiffre arrêté ne doit jamais bouger seul)`, ...rec.raisons];
-    rec.precedent = { calcule_le: ancien.calcule_le, empreinte: ancien.empreinte };
+    rec.raisons = [`panne : année close ${an} : chiffres différents du calcul de référence du ${String(ref.calcule_le || '?').slice(0, 16)} (un chiffre arrêté ne doit jamais bouger seul ; une rectification se fait avec sa trace, V6)`, ...rec.raisons];
   }
   await ecrire(CLE(s, an), { d: rec });
   return { s, an, etat: rec.etat, etats: rec.etats, raisons: rec.raisons.slice(0, 10), ms: rec.ms };

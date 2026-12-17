@@ -18,7 +18,7 @@ test('D420 : location meublée, tout lu et rien à prouver = trésorerie sûre, 
 test('D420 : une ligne à prouver, un doute, une alerte ou un mois pas complet = jamais « sûr », avec la raison', () => {
   for (const [nom, modif] of [
     ['ligne à prouver', (/** @type {any} */ c) => { c.total.preuve.lignesAProuver = 2; }],
-    ['doute', (/** @type {any} */ c) => { c.doutes.push({ texte: 'Relevés de versement illisibles' }); }],
+    ['doute', (/** @type {any} */ c) => { c.doutes.push({ texte: 'Versement Airbnb sans relevé' }); }],
     ['alerte', (/** @type {any} */ c) => { c.alertes.push({ texte: 'A : non arrêté' }); }],
     ['mois pas complet', (/** @type {any} */ c) => { c.total.complet = false; }],
   ]) {
@@ -46,10 +46,13 @@ test('D420 : année close LMNP : résultat sûr seulement avec la liasse lue ; t
 });
 
 test('D420 : société : trésorerie sûre seulement complète et sans alerte ; résultat clos sûr seulement sans « à vérifier »', () => {
-  const base = { type: 'societeIS', an: 2026, close: false, tresorerie: { total: { complet: true, entrees: 1, sorties: 1 }, alertes: [] }, resultat: { resultat: 5, aVerifier: [] } };
+  const base = { type: 'societeIS', an: 2026, close: false, tresorerie: { total: { complet: true, entrees: 1, sorties: 1 }, alertes: [], controle: { egal: true } }, resultat: { resultat: 5, aVerifier: [] } };
   assert.equal(etatPhoto('fci', base).etats.tresorerie, 'sûr');
   assert.equal(etatPhoto('fci', base).etats.resultat, 'provisoire');
   assert.equal(etatPhoto('fci', { ...base, tresorerie: { total: { complet: false }, alertes: [] } }).etats.tresorerie, 'incomplet');
+  // relecture D420 : sans contrôle des soldes au centime (ou contrôle faux), jamais « sûr »
+  assert.equal(etatPhoto('fci', { ...base, tresorerie: { ...base.tresorerie, controle: null } }).etats.tresorerie, 'incomplet');
+  assert.equal(etatPhoto('fci', { ...base, tresorerie: { ...base.tresorerie, controle: { egal: false } } }).etats.tresorerie, 'incomplet');
   assert.equal(etatPhoto('fci', { ...base, erreursTenue: ['x'] }).etat, 'panne');
   assert.equal(etatPhoto('fci', { ...base, photoErreur: 'OneDrive à reconnecter' }).etat, 'panne');
   const clos = { ...base, close: true };
@@ -119,4 +122,37 @@ test('D420 : chiffres_compta répond depuis le calcul préparé (état et date c
   assert.equal(r.etat, 'provisoire');
   assert.equal(r.etats.tresorerie, 'sûr');
   assert.match(r.lu, /calcul préparé/);
+});
+
+test('D420 relecture : lecture illisible (pointage, versements, fiches) = panne, jamais un simple manque', () => {
+  for (const t of ['Relevés pointés 3 illisibles', 'Relevés de versement illisibles', 'Fiches des pièces illisibles']) {
+    const cf = cfComplet(); cf.alertes.push({ texte: t });
+    assert.equal(etatPhoto('lmnp', lmnpOuvert(cf)).etat, 'panne', t);
+  }
+});
+
+test('D420 relecture : année close LMNP : lignes non reprises ou registre ≠ liasse = incomplet', () => {
+  const clos = { ...lmnpOuvert(), close: true, fiscalDefinitif: { resultat: 1, comptable: { ecartRegistre: 0 } } };
+  assert.equal(etatPhoto('lmnp', clos).etats.resultat, 'sûr');
+  assert.equal(etatPhoto('lmnp', { ...clos, lignesNonReprises: '2 lignes du registre non reprises' }).etats.resultat, 'incomplet');
+  assert.equal(etatPhoto('lmnp', { ...clos, fiscalDefinitif: { resultat: 1, comptable: { ecartRegistre: 1250 } } }).etats.resultat, 'incomplet');
+});
+
+test('D420 relecture : perso : avis définitif normal = sûr ; estimation à compléter ou contrôle faux = incomplet', () => {
+  assert.equal(etatPhoto('perso', { type: 'foyer', impot: { statut: 'lu', aVerifier: [{ texte: 'Chiffre définitif sur l’avis d’impôt' }] } }).etat, 'sûr');
+  assert.equal(etatPhoto('perso', { type: 'foyer', impot: { statut: 'lu', aVerifier: [], controleOk: false } }).etat, 'incomplet');
+  assert.equal(etatPhoto('perso', { type: 'foyer', impot: { statut: 'estime', aVerifier: [{ texte: 'Revenus financiers à compléter' }] } }).etat, 'incomplet');
+});
+
+test('D420 relecture : année close qui bouge reste en panne chaque nuit, même après une nuit en échec', async () => {
+  const { lire, ecrire } = memoire();
+  const clos = (/** @type {number} */ rc) => ({ ...lmnpOuvert(), close: true, fiscalDefinitif: { resultat: 1 }, total: { recettes: 1, charges: 1, amort: 1, resultatComptable: rc } });
+  await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(100), lire, ecrire, maintenant: '2026-12-16T02:00:00Z' });
+  assert.equal((await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(200), lire, ecrire, maintenant: '2026-12-17T02:00:00Z' })).etat, 'panne');
+  assert.equal((await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(200), lire, ecrire, maintenant: '2026-12-18T02:00:00Z' })).etat, 'panne', '2e nuit');
+  await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => { throw new Error('OneDrive 503'); }, lire, ecrire, maintenant: '2026-12-19T02:00:00Z' });
+  const r = await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(200), lire, ecrire, maintenant: '2026-12-20T02:00:00Z' });
+  assert.equal(r.etat, 'panne', 'après une nuit en échec');
+  assert.match(r.raisons[0], /2026-12-16/);
+  assert.notEqual((await preparer({ s: 'lmnp', an: 2025 }, { photo: async () => clos(100), lire, ecrire, maintenant: '2026-12-21T02:00:00Z' })).etat, 'panne', 'revenu au chiffre arrêté');
 });
