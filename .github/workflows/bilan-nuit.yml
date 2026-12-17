@@ -20,3 +20,17 @@ jobs:
           set -o pipefail
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=bilan-nuit" | jq -c '{ok, date, bloquantes: (.bloquantes | length), mineures: (.mineures | length), compteur, notification: (.notification // {} | {ok, envoyes, retires, erreurs: (.erreurs // [] | length), attente})}'
+      # 17/12 (D398) : le robot prévient lui-même l'écran (alerte rouge) ou ferme l'alerte : le robot de surveillance
+      # (workflow_run) ne s'est pas lancé après les passages programmés des 16 et 17/12.
+      - name: Alerte rouge à l'écran si le bilan a échoué
+        if: failure() || cancelled()
+        env:
+          LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=${{ github.workflow }}" --data-urlencode "lien=$LIEN"
+      - name: Fermer l'alerte du bilan
+        if: success()
+        run: |
+          JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=${{ github.workflow }}" || true

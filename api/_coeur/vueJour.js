@@ -99,6 +99,7 @@ export async function vueJour(c, auj, { synchro = null, lecture = false } = {}) 
     // DON1 (08/12) : sources qui ne répondent pas (D1 mails, D4 agenda, D6 robots), dites en clair ; MES4 : robots en panne
     manque: [...(rv.agenda !== 'ok' ? [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }] : []), ...sources.manque, ...manqueAccueil(accueil), ...(dossiersN == null ? [{ source: 'D3', texte: 'Dossiers en cours : illisibles pour l’instant (« ? » à l’écran, jamais un faux 0).' }] : [])], // M6 : un « ? » se dit aussi
     alertes_robots: sources.alertes,
+    pannes_robots: sources.pannes || [], // D398 : bandeau rouge de l'accueil (robots en panne, depuis quand)
     fait_seul: faitSeul,
     n_oublie_pas: R.nOubliePas(), // ECR7 : un seul réglage (config/organisation.json › ecran)
     ...q

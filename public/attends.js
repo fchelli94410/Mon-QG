@@ -5,9 +5,9 @@
 // déplie en carte : ce qu'on attend, depuis quand, la prochaine relance, les liens (mail, relance) et les actions (Reçu,
 // relance, Plus attendu, Voir le détail → fiche, public/attente.js). Rien d'écrit en gros. Données : vue « attente » du cœur
 // (api/_coeur/attenteVue.js). Rendu pur (tests sans navigateur) ; les échanges passent par les outils de jour.js.
-import { esc, ic, chiffre, alertesDe, luLeTexte } from './accueil.js?v=16';
-import { lienner } from './carte.js?v=7';
-import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=4';
+import { esc, ic, chiffre, alertesDe, luLeTexte } from './accueil.js?v=17';
+import { lienner } from './carte.js?v=8';
+import { ouvrirAttente, envoiDiffere, quandRelatif, jjmm, preparerRelance } from './attente.js?v=5';
 
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 /** C122 (audit des écrans du 14/12) : sur l'ordinateur (body.pc8), liste à gauche et attente choisie à droite ; le téléphone ne change pas. */
