@@ -281,6 +281,10 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   // total : entrées du bien reçues pour l'année de l'historique (celles de l'année, sauf celles servies par un historique d'une
   // autre année, plus celles d'à côté servies par celui-ci : versement du 30/12 reçu le 03/01)
   const servieAilleurs = (l, x) => { const t = sures.get(l.cle); return !!t && t.x !== x && t.x.an !== x.an; };
+  // D397 : année jugée = l'année qui a le plus d'entrées ; un historique non lu d'une autre année (rapports Abritel 2019-2025, Cleerz 2025…) ne bloque pas
+  const parAn = credits.reduce((m, o) => m.set(String(o.date || '').slice(0, 4), (m.get(String(o.date || '').slice(0, 4)) || 0) + 1), new Map());
+  const anJuge = [...parAn.entries()].sort((a, b) => b[1] - a[1])[0];
+  const autreAnnee = (/** @type {any} */ h) => !!anJuge && String(h.an) !== anJuge[0];
   const historiquesLus = annuels.map((x) => {
     if (!x.versements) return { chemin: x.v, plateforme: x.pf, an: x.an, ...(x.bien ? { bien: x.bien.nom } : {}), lu: false, raison: x.nonLu }; // 09/12 : bien dit (contrôle des loyers : « rangé mais pas lu »)
     const recues = lignes.filter((l) => vaAvec(l, x) && ((sures.get(l.cle) || {}).x === x || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));
@@ -361,14 +365,15 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     // 07/12 (COL12) : historiques annuels relus : versements lus, total comparé aux entrées reçues ; écart signalé ; non lu dit
     historiques: historiquesLus,
     ecarts: historiquesLus.filter((h) => h.message).map((h) => h.message),
-    historiquesNonLus: historiquesLus.filter((h) => !h.lu).map((h) => `${h.chemin} : non lu (${h.raison}) : ${ouCSV(h.plateforme)}`),
+    historiquesNonLus: historiquesLus.filter((h) => !h.lu && !autreAnnee(h)).map((h) => `${h.chemin} : non lu (${h.raison}) : ${ouCSV(h.plateforme)}`),
+    historiquesAutresAnnees: historiquesLus.filter((h) => !h.lu && autreAnnee(h)).map((h) => `${h.chemin} : historique ${h.an}, autre année que les entrées jugées : ne bloque pas`), // D397
     // 8e : fichiers écartés parce qu'un autre fichier lu couvre le même historique (« CSV lu, PDF ignoré »), dits à l'écran
     historiquesIgnores: ignores,
     // 7e relecture : lignes ignorées (versement non effectué ou non prouvé), montrées à l'écran
     mentions: historiquesLus.flatMap((h) => (h.mentions || []).map((m) => `${h.chemin} : ${m}`)),
     lignes,
     // 07/12 (relecture) : écart de total ou historique non lu = banque bloquante (pas seulement 99 % à l'écran)
-    bloquant: questions.length > 0 || historiquesLus.some((h) => !h.lu || h.message)
+    bloquant: questions.length > 0 || historiquesLus.some((h) => (!h.lu && !autreAnnee(h)) || h.message)
   };
 }
 
