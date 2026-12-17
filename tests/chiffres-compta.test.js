@@ -66,7 +66,7 @@ test('outil : copie gardée lue d’abord (rapide), appartement cherché par un 
   const lus = [];
   const ce = { cleCopie: (...p) => p.join(':'), copieLue: async (k) => { lus.push(k); return k.endsWith(':2031') ? { ...photo, copie: '2031-05-02T08:00' } : { copieAbsente: true }; } };
   let direct = 0;
-  const deps = { ce, auj: '2031-05-02', config: { IDS_SOCIETES: ['soc'] }, photo: async () => { direct++; return photo; } };
+  const deps = { lirePrets: async () => null, ce, auj: '2031-05-02', config: { IDS_SOCIETES: ['soc'] }, photo: async () => { direct++; return photo; } };
   const o = await CC.lireChiffresCompta({ an: 2031, bien: 'un' }, deps);
   assert.equal(direct, 0, 'copie trouvée : pas de lecture en direct');
   assert.equal(o.biens.length, 1);
@@ -78,7 +78,7 @@ test('outil : copie gardée lue d’abord (rapide), appartement cherché par un 
   assert.deepEqual(x.appartements, ['Appart Un', 'Deux']);
   assert.match((await CC.lireChiffresCompta({ entite: 'autre' }, deps)).erreur, /entité inconnue/);
   const ce2 = { cleCopie: ce.cleCopie, copieLue: async () => ({ copieAbsente: true }) };
-  await CC.lireChiffresCompta({ an: 2031 }, { ...deps, ce: ce2 });
+  await CC.lireChiffresCompta({ an: 2031 }, { lirePrets: async () => null, ...deps, ce: ce2 });
   assert.equal(direct, 1, 'sans copie : lecture en direct');
 });
 
