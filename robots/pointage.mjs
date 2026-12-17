@@ -200,7 +200,6 @@ const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
 // comptesAchatsPerso, sans facture rangée : à rattacher par marchand (avant : « perso probable » écrit dans le code)
 const ACHATS_EN_LIGNE = CONFIG_POINTAGE.achatsEnLigne || /(?!)/;
 const ACHATS_PERSO = CONFIG_POINTAGE.comptesAchatsPerso || /(?!)/;
-const SANS_PERSO_DEFAUT = CONFIG_POINTAGE.comptesSansPersoParDefaut || /(?!)/; // D428 : compte des cartes de la location (D396)
 // papier d'un AUTRE fournisseur connu (règle fournisseur ou enseigne qui reconnaît le papier mais pas le libellé du débit)
 const autreFournisseur = (j, lib) => { const nj = norm(j); return FOURNISSEURS.some(([re, rj]) => !re.test(lib) && rj.test(j)) || ENSEIGNES.some((e) => new RegExp(`\\b${e}`).test(nj) && !new RegExp(`\\b${e}`).test(lib)); };
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
@@ -488,10 +487,12 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
       if (d) { resultat.push({ ...o, cle, statut: 'décidé', raison: raisonMarchand(m, d), marchand: m }); continue; }
       // 08/12 (décision de Franck) : défaut des réglages (sansFactureMixte) : perso tant qu'aucune facture n'est rangée ; une facture
       // LMNP rangée plus tard est trouvée ci-dessus au passage suivant, une facture FCI ou Chelsy par robots/depenses.mjs › ventiler
-      // D428 (17/12/2026, lot 1 de l'audit, A7 ; D39 ciblée, décision d'expert-comptable validée par le coordinateur) : le défaut
-      // « perso » ne vaut que pour un débit de compte personnel SANS piste pro (hors activité par nature ; cartes LMNP = bunq seul, D396).
-      // Un achat en ligne (piste pro possible) n'est jamais perso par défaut : « à justifier », à rattacher par marchand (revue unique).
-      if (MIXTE_DEFAUT && !achatEnLigne && !SANS_PERSO_DEFAUT.test(o.compte || '')) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
+      // D474 (17/12/2026, règle d'expert-comptable, ordre du coordinateur) : D428 ANNULÉE, retour au comptage d'avant (D28) : tout débit
+      // d'un compte perso sans facture rangée (achat en ligne compris) est perso par défaut : sans pièce il n'est jamais déductible
+      // (CGI art. 39-1 et 54) ; la facture rangée qui prouve l'usage LMNP est cherchée avant (justifié) et le reclasse seule au passage
+      // suivant ; « pro » par marchand reste possible. Limite connue (relecture) : une facture Amazon LMNP rangée sans le montant exact
+      // ne retient pas le débit (comme avant D428).
+      if (MIXTE_DEFAUT) { resultat.push({ ...o, cle, statut: 'sans facture', raison: MIXTE_DEFAUT.raison, parDefautMixte: true, ...(m ? { marchand: m } : {}), ...aValider(MIXTE_DEFAUT.raison) }); continue; }
       resultat.push({ ...o, cle, statut: 'à justifier', piste: 'à rattacher', ...(m ? { marchand: m } : {}) });
       continue;
     }
