@@ -137,6 +137,7 @@
 | 5.39 | 17/12/2026 | D395 (SEC6, point 52) : compte cible des changements de RIB calculé depuis le classement compta, toujours sourcé ; le robot du PC refuse un site sans cible sourcée |
 | 5.40 | 17/12/2026 | D386 (L20, BAN2) : bilan 2033-A 2026 de la location meublée sans compte bancaire propre, comme le FEC 2025 du cabinet : disponibilités 0, apports et prélèvements = flux de l'année par le compte de l'exploitant (108), chaque terme lu, écart bloquant |
 | 5.41 | 17/12/2026 | D387 (TRE1) : location meublée, entrées identiques du même jour gardées une par une, la réponse donnée pour la 1re (même libellé) couvre chaque mouvement ; sociétés inchangées |
+| 5.42 | 17/12/2026 | D386 suite (L20) : écriture de fin d'année écrite à la main au registre (extourne de facture non parvenue) reconnue par la clôture = sans argent, hors flux de l'exploitant |
 | 5.19 | 16/12/2026 | D365-D366 (TRE1) : charge facturée en 2025 déjà au grand livre 2025 = doublon 2026 à 0 ; pièce nommée : « prélèvement » ≠ relevé, « preuve d'achat » = pièce. |
 | 5.18 | 16/12/2026 | D364 (TRE1) : versement du gérant, deux crédits au centime : celui qui nomme le payeur (mot entier, seul) prouve. |
 | 5.17 | 16/12/2026 | D363 (TRE1) : récapitulatif du gérant, compte hors LMNP sans CRG : sens unique qui fait le virement lu. |

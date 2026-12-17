@@ -217,7 +217,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
   let exManque = /** @type {string[]} */ ([]);
   if (exploitant && inv) {
     const x401 = lu('fournisseurs401');
-    const fx = fluxExploitant({ ...exploitant, effet: (cloture && cloture.effet) || null, f401: x401 ? x401.centimes : null, empruntsOuv: empruntsFEC(fecPrec), empruntsFin: emprunts, augmentations: C.augmentations, fecNom: `FEC ${(fecPrec && fecPrec.annee) || "de l'an dernier"}` });
+    const fx = fluxExploitant({ ...exploitant, effet: cloture && cloture.effet ? { charges: cloture.effet.charges + ((cloture.effetALaMain && cloture.effetALaMain.charges) || 0), recettes: cloture.effet.recettes + ((cloture.effetALaMain && cloture.effetALaMain.recettes) || 0) } : null /* effet porté + lignes de fin d'année écrites à la main (sans argent) */, f401: x401 ? x401.centimes : null, empruntsOuv: empruntsFEC(fecPrec), empruntsFin: emprunts, augmentations: C.augmentations, fecNom: `FEC ${(fecPrec && fecPrec.annee) || "de l'an dernier"}` });
     Object.assign(inv, { disponibilites: fx.disponibilites, apports: fx.apports, prelevements: fx.prelevements });
     exManque = fx.manque.filter((m) => !/\(401\)/.test(m));
     manque.push(...exManque);
