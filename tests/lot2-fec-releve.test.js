@@ -33,7 +33,7 @@ test('D421 : résultat 2026 affiché = produits − charges du FEC (hors estimat
   assert.equal(r.resultat, res);
 });
 
-test('D421 : un relevé dont le solde ne colle pas au FEC (opération oubliée) = erreur de rapprochement → panne', async () => {
+test('D421 : opération retirée d’un relevé (soldes imprimés inchangés) = relevé écarté avec erreur de lecture → panne, jamais muet', async () => {
   const rel = RELEVES();
   // on retire une ligne d'opération du relevé d'octobre sans toucher aux soldes imprimés : le FEC n'arrive plus au solde du relevé
   const oct = rel['512001'].at(-1);
