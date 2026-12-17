@@ -221,7 +221,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
     Object.assign(inv, { disponibilites: fx.disponibilites, apports: fx.apports, prelevements: fx.prelevements });
     exManque = fx.manque.filter((m) => !/\(401\)/.test(m));
     manque.push(...exManque);
-    points.push("Bilan sans compte bancaire propre (D386) : les soldes des comptes bancaires ne sont pas au bilan, l'argent passe par le compte de l'exploitant (108), comme dans les comptes 2025 du cabinet");
+    points.push("Bilan sans compte bancaire propre (D386) : les soldes des comptes bancaires ne sont pas au bilan, l'argent passe par le compte de l'exploitant (108), comme dans les comptes du cabinet de l'an dernier");
   }
   const ex = exploitant && inv ? '' : null;
   const dispo = prendre('disponibilites', pN.disponibilites, 'disponibilités au 31/12 (soldes des relevés des comptes propres au LMNP : pas encore calculés)');
