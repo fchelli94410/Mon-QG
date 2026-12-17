@@ -867,7 +867,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   ch.erreurs.unshift(...illisibles);
   // 20/11 : cohérence avec la base commune des 4 outils ; 05/12 (audit 8) : base non lue ou contrôle en échec → sourcesNonLues (bandeau orange)
   const { coherence, sourceCommune } = await coherenceCommune(at, ch, an); if (sourceCommune) sourcesNonLues.unshift(sourceCommune.message);
-  if (!Object.keys(ch.ardParBien || {}).length) { ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch((e) => { sourcesNonLues.push(`Registre 39 C ${an - 1} : ${e.message} : amortissements reportés par bien non lus`); return {}; }); /* D423 (A9) */ if (Object.keys(ch.ardParBien).length) ch.ardParBienSource = `registre 39 C ${an - 1}`; } // 05/12 (L5) : B par bien = H du registre de l'an dernier
+  if (!Object.keys(ch.ardParBien || {}).length) { ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch((e) => { sourcesNonLues.push(`${e.message} : amortissements reportés par bien non lus`); return {}; }); /* D423 (A9) */ if (Object.keys(ch.ardParBien).length) ch.ardParBienSource = `registre 39 C ${an - 1}`; } // 05/12 (L5) : B par bien = H du registre de l'an dernier
   ch.poidsReports = poidsReportsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee, an);
   ch.sourcePoids = sourcePoidsDecides((CONFIG_LMNP.deduitsHistorique || {}).repartitionDecidee); // D98 : sinon répartition décidée le 07/12
   const solde = (t) => { const e = ((ch.cloture && ch.cloture.ecritures) || []).filter((x) => x.type === t); return e.length ? { centimes: e.reduce((v, x) => v + x.montant, 0), source: `écritures de fin d'année ${an} (${e.length}, D260) : ${e.map((x) => x.piece).join(' ; ').slice(0, 300)}` } : null; }; // 408 / 418 au 31/12 pour le 2033-A (fil G2)
@@ -899,7 +899,8 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const cumul = await (await import('./_registre39c.js')).cumulAvecAnnee(an, liasse && liasse.e39).catch((e) => ({ parBien: {}, constats: [], erreur: e.message })), av = filtrerConstats([...fondsTravauxEnCharge(charges), ...((ch.cloture && ch.cloture.aProuver) || []).map((x) => ({ code: 'cloture_a_prouver', bien: x.bien, periode: String(an), ...(x.montant == null ? {} : { montant: x.montant / 100 }), detail: `Fin d'année ${an}, hors du résultat : ${x.motif} (${x.source})` })), ...cumul.constats, ...seuils.filter((c) => !c.ok && !c.bloquant).map((c) => ({ code: c.code, bien: c.bien, periode: String(an), detail: c.nom }))], registre); // 06/12 (L12, L6, L13) : à vérifier (fonds de travaux en charge, cumul ≠ somme des années, seuil inconnu ou 100 nuits)
   data.datesMiseEnLocation = dml.parBien; if (dml.alertes.length) av.affiches.push(...dml.alertes.map((a) => ({ code: 'date_mise_en_location', bien: a.bien, periode: String(an), detail: a.texte, bloquant: a.bloquant }))); // 07/12 (L5) : visible à l'écran, jamais masquée
   data.cumulAmortissements = cumul; data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length + av.masques.length, a_verifier: av.affiches, seuils };
-  if (cumul.erreur) sourcesNonLues.push(`Cumul des amortissements : ${cumul.erreur}`); // D423 (A9) : registres illisibles = source non lue
+  const errCumul = /** @type {any} */ (cumul).erreur;
+  if (errCumul && !sourcesNonLues.some((x) => x.startsWith(String(errCumul).split(' : ')[0]))) sourcesNonLues.push(`Cumul des amortissements : ${errCumul}`); // D423 (A9) : registres illisibles = source non lue
   if (sourcesNonLues.length) data.sourcesNonLues = sourcesNonLues; cacheChiffres = !illisibles.length && !sourcesNonLues.length ? { an, t: Date.now(), data } : null; // audit 8 : ni gardé, ni ancien servi
   return data;
 }
