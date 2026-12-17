@@ -111,6 +111,8 @@ test('reprise : facture non parvenue de l\'an passé (FEC du cabinet) extournée
   assert.equal(e.montant, -103200); assert.equal(e.compte, '408100'); assert.equal(e.date, '01/01/2031');
   const deja = ecrituresCloture({ an: AN, charges: [payee, ch({ Date: '2031-01-01', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Extourne FNP bilan 2030', 'Montant TTC': '-1032' })], recettes: [], provisionsN1 });
   assert.equal(deja.ecritures.length, 0, 'extourne déjà écrite à la main dans le registre');
+  assert.deepEqual(deja.effetALaMain, { charges: -103200, recettes: 0 }, 'D386 : extourne à la main gardée à part (sans argent) pour les flux de l’exploitant');
+  assert.deepEqual(c.effetALaMain, { charges: 0, recettes: 0 });
   const sansFacture = ecrituresCloture({ an: AN, charges: [], recettes: [], provisionsN1 });
   assert.equal(sansFacture.ecritures.length, 0); assert.ok(sansFacture.infos.some((x) => /Cabinet/.test(x)));
 });
@@ -191,6 +193,7 @@ test('relecture D260 : pièce « À venir » refusée, colonne Période lue, ext
   const manuelle = ch({ Date: '2031-01-01', Objet: 'Extourne charge à payer 2030', 'Montant TTC': '-300' });
   const c = ecrituresCloture({ an: AN, charges: [manuelle], recettes: [], clotureN1: n1 });
   assert.equal(c.ecritures.length, 0, 'extourne déjà écrite à la main : pas une 2e fois');
+  assert.equal(c.effetALaMain.charges, n1.ecritures.reduce((t, x) => t - x.montant, 0), 'D386 : écriture de fin d’année écrite à la main = sans argent, gardée à part');
   const prov = [{ fournisseur: 'Cabinet', montant: 100, compte: '408100' }];
   const deux = ecrituresCloture({ an: AN, charges: [ch({ Fournisseur: 'Cabinet', 'Montant TTC': '100' }), ch({ Date: '2031-07-10', Fournisseur: 'Cabinet', 'Montant TTC': '100' })], recettes: [], provisionsN1: prov });
   assert.equal(deux.ecritures.length, 0); assert.match(deux.aProuver[0].motif, /laquelle/);
