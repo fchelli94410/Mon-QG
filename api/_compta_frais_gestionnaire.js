@@ -149,3 +149,22 @@ export function fraisDuBien(o) {
   }
   return { prouvees, controles };
 }
+
+/** D411 : ajoute v centimes aux frais du gestionnaire g du mois m (1..M) de l'année an (pur, modifie la Map t). */
+export function fraisAjoute(/** @type {Map<string, number>} */ t, /** @type {string|null} */ g, /** @type {any} */ m, /** @type {number} */ v, /** @type {any} */ an, /** @type {number} */ M) {
+  if (g && typeof m === 'number' && m >= 1 && m <= M) { const k = `${g}|${an}-${String(m).padStart(2, '0')}`; t.set(k, (t.get(k) || 0) + v); }
+}
+
+/**
+ * D410 : virements directs à un gestionnaire suivi (facture rangée, reliés à aucune ligne du registre) : argent sorti, compté dans la
+ * trésorerie du bien ; facture d'un mois déjà retenue sur un versement = doute à trancher. Virement sans bien = alerte (hors trésorerie).
+ * @param {{ config: any[], paiements: Map<any, any>|null|undefined, debitsTous: any[], nomsBiens: string[], releves: any, moisDe: Function, an: any, alertes: any[] }} o
+ * @returns {{ directs: { paiements: any[], sansBien: any[] }, fraisRe: RegExp|null }}
+ */
+export function directsGestionnaires({ config, paiements, debitsTous, nomsBiens, releves, moisDe, an, alertes }) {
+  const fraisRe = ((config || []).find((c) => c && c._fraisGestionnaire instanceof RegExp) || {})._fraisGestionnaire || null;
+  const pris = new Set([...(paiements ? paiements.values() : [])].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : [])));
+  const directs = paiements && fraisRe ? paiementsDirects({ debits: debitsTous, pris, re: fraisRe, noms: nomsBiens, lignesReleves: releves && Array.isArray(releves.lignes) ? releves.lignes : [] }) : { paiements: [], sansBien: [] };
+  for (const x of directs.sansBien) if (moisDe(x.date, an) !== -1) alertes.push({ texte: `Virement à ${x.gestionnaire} sans bien : à rattacher`, detail: `${x.date} ${euros(x.centimes)} « ${x.libelle.slice(0, 80)} », pièce ${x.justif} : ni le dossier de la facture ni les rapports ne donnent un seul bien ; hors trésorerie (D410)` });
+  return { directs, fraisRe };
+}

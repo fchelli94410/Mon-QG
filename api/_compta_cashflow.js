@@ -28,9 +28,9 @@ import { empreinte } from './_reglees.js';
 import { relierPaiements, rapprocherLoyers, cleLigne, pieceAchatNommee } from './_compta_paiements.js';
 import { aLireEnLigne } from './_compta_lecture_en_ligne.js'; // D372
 import { piecesRelues } from './_compta_pieces_relues.js'; // D383
+import { cleMouvement, debitDAchat } from './_compta_banque_reliee.js'; import { directsGestionnaires, gestionnaireDe, fraisAjoute, fraisDuBien } from './_compta_frais_gestionnaire.js'; // D400 ; D410, D411
 import { REGISTRE } from './_compta_reglages.js'; // D373 : site et numéro du compte pour la commande du robot
 import { POINTAGE, LMNP } from './_config.js'; // D229 : comptes attitrés à un bien (biensCompte)
-import { paiementsDirects, gestionnaireDe, euros, fraisDuBien } from './_compta_frais_gestionnaire.js'; // D410, D411
 /** D242 (G6, audit du 15/12/2026 : « une ligne = une pièce ») : ligne du registre qui couvre plusieurs mois sans détail « (N x M) »
  * (ex. « Commissions janv.-sept. », « Ménage (janv.-oct.) ») : un total en bloc, jamais une preuve (pur). */
 // D242 (G6) : un mois = un mot entier (« Marseille », « Decor » ne sont pas des mois) ; bloc = 2 mois ou plus cités, sauf « (N x M) » (N lignes égales).
@@ -342,7 +342,6 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const nommes = ((config || []).find((c) => c && c._nommes instanceof RegExp) || {})._nommes || null; // D251
   const parReleve = ((config || []).find((c) => c && c._parReleve instanceof RegExp) || {})._parReleve || null; // D257
   const ecartGerant = ((config || []).find((c) => c && c._ecartGerant instanceof RegExp) || {})._ecartGerant || null; // D369
-  const fraisRe = ((config || []).find((c) => c && c._fraisGestionnaire instanceof RegExp) || {})._fraisGestionnaire || null; // D410, D411
   const paye = (/** @type {string} */ code, /** @type {string} */ k, /** @type {string} */ bien) => reglees.has(empreintePoint(bien, `${code} ${k}`, String(an)));
   // Relecture D222 : débits des prêts jamais pris pour une facture ; intérêts (294) et assurance de prêt pas reliés (dans la mensualité)
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
@@ -381,24 +380,26 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   // D354 : un crédit pris pour un avoir n'est plus offert aux loyers
   const avoirsPris = new Set(paiements ? [...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => debitsTous[d.i]).filter((l) => l && l.entree).map((l) => l.k) : [])) : []);
   const creditsLoyers = (pointage && Array.isArray(pointage.entrees) ? pointage.entrees : []).filter((_, k) => !avoirsPris.has(k));
+  // D400 (TRE2, sens banque → trésorerie) : mouvements bancaires pris par un calcul (paiement d'une charge, avoir, échéance de prêt,
+  // loyer encaissé), en multiensemble de clés cleMouvement : api/_compta_banque_reliee.js liste ceux de la location qui ne sont dans aucun
+  // relecture D400 : un mouvement pris par plusieurs lignes n'est compté qu'une fois (MOYEN 3) ; charges du mois compté seulement (MOYEN 2)
+  const banqueReliee = new Map(), vusBanque = new Set(), relie = (/** @type {any} */ l) => { if (!l || l.versement || vusBanque.has(l)) return; vusBanque.add(l); const k = cleMouvement(l); banqueReliee.set(k, (banqueReliee.get(k) || 0) + 1); };
+  const moisCompte = (/** @type {any} */ date) => { const m = moisDe(date, an); return m === null ? M === 12 : m >= 1 && m <= M; };
+  if (paiements) for (const b of biens || []) (b.lignesCharges || []).forEach((c, ic) => { const x = paiements.get(`${b.nom}|${ic}`); if (x && Array.isArray(x.debits) && c && moisCompte(c.date)) for (const d of x.debits) relie(debitsTous[d.i]); });
   const encaisses = !close && lignesBanque ? rapprocherLoyers({ an, retenu, nommes, parReleve, ecartGerant, biensDe, releves: relevesSurs, credits: creditsLoyers, // crédits : « entrees » du pointage (robots/pointage-run.mjs)
     loyers: (biens || []).flatMap((b) => (b.lignesRecettes || []).map((r, i) => ({ ...r, id: `${b.nom}|${i}`, bien: b.nom })).filter((r) => r && r.compte && !estBloc(r.objet))),
     persos: (biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && r.compte === false).map((r) => ({ ...r, bien: b.nom }))), // D355 : parts « Non » d'une recette mixte
     retenues: (biens || []).flatMap((b) => (b.lignesCharges || []).map((c, i) => ({ ...c, id: `${b.nom}|${i}`, bien: b.nom, pay: paiements && paiements.get(`${b.nom}|${i}`) })).filter((c) => c.pay && c.pay.comment === 'retenu')) }) : null;
+  if (encaisses) for (const x of encaisses.values()) for (const k of (x && Array.isArray(x.credits) ? x.credits : [])) relie(creditsLoyers[k.i]); // D400
   // D248 : fichier, dossier ou ligne de relevé de versement illisible (le versement concerné ne prouve rien) : dites, relues seules au prochain calcul
-  // D377 : erreur d'un versement d'une autre année (toutes ses dates hors de l'année et de janvier suivant) = sans effet sur l'année ;
-  // réservation annulée déjà tranchée au registre (une recette qui nomme sa référence, à 0 €, avec la raison) = réglée, plus redite
-  // D410 : virements directs à un gestionnaire suivi (facture rangée, reliés à aucune ligne du registre) : argent sorti, compté dans la
-  // trésorerie du bien ; facture d'un mois déjà retenue sur un versement = doute à trancher
-  const directs = paiements && fraisRe ? paiementsDirects({ debits: debitsTous, pris: new Set([...paiements.values()].flatMap((x) => (x && Array.isArray(x.debits) ? x.debits.map((/** @type {any} */ d) => d.i) : []))), re: fraisRe, noms: nomsBiens, lignesReleves: releves && Array.isArray(releves.lignes) ? releves.lignes : [] }) : { paiements: [], sansBien: [] };
-  for (const x of directs.sansBien) if (moisDe(x.date, an) !== -1) alertes.push({ texte: `Virement à ${x.gestionnaire} sans bien : à rattacher`, detail: `${x.date} ${euros(x.centimes)} « ${x.libelle.slice(0, 80)} », pièce ${x.justif} : ni le dossier de la facture ni les rapports ne donnent un seul bien ; hors trésorerie (D410)` });
+  // D377 : erreur d'un versement d'une autre année (toutes ses dates hors de l'année et de janvier suivant) = sans effet sur l'année ; réservation annulée déjà tranchée au registre (une recette qui nomme sa référence, à 0 €, avec la raison) = réglée, plus redite
+  const controles = /** @type {any[]} */ ([]), { directs, fraisRe } = directsGestionnaires({ config, paiements, debitsTous, nomsBiens, releves, moisDe, an, alertes }); // D410, D411 : virements directs au gestionnaire, contrôle des frais
   const refsTranchees = new Set((biens || []).flatMap((b) => (b.lignesRecettes || []).filter((r) => r && r.montant !== '' && r.montant != null && Number(r.montant) === 0 && /annul|rembours/i.test(`${r.objet || ''} ${r.remarque || ''} ${r.justificatif || ''}`)).flatMap((r) => String(`${r.objet || ''} ${r.remarque || ''} ${r.justificatif || ''}`).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || [])));
   const deLAnnee = (/** @type {string} */ t) => { const ds = String(t).match(/\b\d{4}-\d\d-\d\d\b/g) || []; return !ds.length || ds.some((d) => d >= `${an}-01-01` && d <= `${Number(an) + 1}-01-31`); };
   const erreursAn = releves && Array.isArray(releves.erreurs) ? releves.erreurs.filter((t) => deLAnnee(t) && !((/** @type {string[]} */ (String(t).match(/\b[A-Z]{2}-[A-Z0-9]{5,}\b/g) || [])).every((r) => refsTranchees.has(r)) && /\b[A-Z]{2}-[A-Z0-9]{5,}\b/.test(String(t)))) : [];
   if (encaisses && erreursAn.length) doutes.push({ texte: `${erreursAn.length} erreur(s) de lecture des relevés de versement`, detail: erreursAn.slice(0, 8).join(' ; '), auto: 'leurs loyers restent hors trésorerie ; relus au prochain dépôt de relevé' });
   const vide = () => ({ loyers: 0, depenses: 0, pret: 0, impots: 0 });
   const moisTot = Array.from({ length: M }, (_, i) => ({ mois: `${an}-${p2(i + 1)}`, ...vide(), complet: true, loyersSaisis: false, manques: /** @type {string[]} */ ([]) }));
-  const controles = /** @type {any[]} */ ([]); // D411 : contrôle des frais des gestionnaires, tous biens
   const horsMois = vide(); // lignes datées de l'année seule, comptées quand l'année entière est close : total = somme des mois + horsMois
   const sortie = (biens || []).map((b) => {
     const cfg = (config || []).find((c) => c && (c.nomCourt === b.nom || c.nom === b.nom)) || null;
@@ -411,7 +412,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     let achats = 0;
     // D91 (Franck, 09/12 et go du 13/12/2026) : chaque montant s'ouvre sur ses lignes. detail = les lignes EXACTEMENT comptées
     // (mêmes conditions que le chiffre), k = composante, m = mois (null = datée de l'année seule) ; somme des lignes = chiffre (testé).
-    const detail = /** @type {{k: string, m: number|null, date: string, libelle: string, montant: number, source: string, famille?: string, ecartGerant?: boolean}[]} */ ([]);
+    const detail = /** @type {{k: string, m: number|null, date: string, libelle: string, montant: number, source: string, famille?: string, ecartGerant?: boolean, piece?: string, paiement?: string}[]} */ ([]);
     const compte = (/** @type {number|null} */ m) => (m === null ? M === 12 : m >= 1 && m <= M);
     const court = (/** @type {any} */ t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 90);
     const ajoute = (m, cle, v) => { if (m === null) finAn[cle] += v; else if (m >= 1 && m <= M) parMois[m - 1][cle] += v; };
@@ -424,9 +425,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
     const blocs = /** @type {any[]} */ ([]); // D242
     let loyersRelies = 0, relevesRetenues = 0; const loyersARapprocher = /** @type {any[]} */ ([]); const ecartsGerant = /** @type {any[]} */ ([]); // D247, D369
     const loyersDuPayeur = new Set(); // D256 : payeur|mois (1-12) où le registre a au moins un loyer de ce payeur (bloc : tous ses mois)
-    const retenuesLues = new Map(); // D255 : payeur|mois (1-12) → retenues lues sur les relevés de versement reliés (centimes)
-    const fraisTre = new Map(); // D411 : gestionnaire|AAAA-MM → frais en trésorerie (centimes)
-    const fraisAjoute = (/** @type {Map<string, number>} */ t, /** @type {string|null} */ g, /** @type {any} */ m, /** @type {number} */ v) => { if (g && typeof m === 'number' && m >= 1 && m <= M) { const k = `${g}|${an}-${p2(m)}`; t.set(k, (t.get(k) || 0) + v); } };
+    const retenuesLues = new Map(), fraisTre = new Map(); // D411 : gestionnaire|AAAA-MM → frais en trésorerie (centimes) ; D255 : payeur|mois (1-12) → retenues lues sur les relevés de versement reliés (centimes)
     for (const [ir, r] of (b.lignesRecettes || []).entries()) {
       if (!r) continue;
       { // D256 (relecture) : mois où le registre a un loyer de ce payeur, AVANT tout filtre (Compté = Non, date illisible ou année seule =
@@ -455,7 +454,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       const rr = encaisses && encaisses.get(`${b.nom}|${ir}`);
       if (rr && rr.retenuesReleve > 0) {
         { const p = payeurRetenu(retenu, `${r.source || ''} ${r.objet || ''}`), mm = String(rr.moisReleve || '').slice(0, 4) === String(an) ? Number(String(rr.moisReleve).slice(5, 7)) : 0; if (p && mm && compte(m)) retenuesLues.set(`${p}|${mm}`, (retenuesLues.get(`${p}|${mm}`) || 0) + rr.retenuesReleve); }
-        ajoute(m, 'depenses', rr.retenuesReleve); ajouteFam(m, 'Commissions', rr.retenuesReleve); fraisAjoute(fraisTre, gestionnaireDe(fraisRe, `${r.source || ''} ${r.objet || ''}`), String(rr.moisReleve || '').slice(0, 4) === String(an) ? Number(String(rr.moisReleve).slice(5, 7)) : m, rr.retenuesReleve); // D411 : mois du rapport
+        ajoute(m, 'depenses', rr.retenuesReleve); ajouteFam(m, 'Commissions', rr.retenuesReleve); fraisAjoute(fraisTre, gestionnaireDe(fraisRe, `${r.source || ''} ${r.objet || ''}`), String(rr.moisReleve || '').slice(0, 4) === String(an) ? Number(String(rr.moisReleve).slice(5, 7)) : m, rr.retenuesReleve, an, M); // D411 : mois du rapport
         if (compte(m)) { relevesRetenues++; detail.push({ k: 'depenses', m, date: String(r.date || an), libelle: court(`retenues ${r.source || ''} lues sur le relevé de versement`), montant: rr.retenuesReleve, source: rr.mandant ? 'relevé du compte du gérant (pièce et mouvement)' : 'relevé de versement (pièce) + crédit lu (banque)' }); }
       }
       ajoute(m, 'loyers', Number(r.montant) || 0);
@@ -525,11 +524,12 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       }
       if (pay && pay.comment === 'a_lire' && compte(m)) { aLire++; aLireLignes.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')), montant: v }); } // relevé pas encore lu : gardée ; D372 : opérations lues en ligne par le robot du PC
       else if (compte(m)) { if (pay && /^(retenu|debit|somme|bouton)$/.test(pay.comment)) prouvees++; else { nonVerifiees++; nonVerifLignes.push({ date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')), montant: v, lien: pay ? String(pay.comment || '') : 'aucun lien' }); } } // D376 : chaque « à vérifier » nommé
-      ajoute(m, c.ligne === 244 ? 'impots' : 'depenses', v);
-      if (c.ligne !== 244) fraisAjoute(fraisTre, gestionnaireDe(fraisRe, `${c.fournisseur || ''} ${c.justificatif || ''}`), m, v); // D411
+      ajoute(m, c.ligne === 244 ? 'impots' : 'depenses', v); if (c.ligne !== 244) fraisAjoute(fraisTre, gestionnaireDe(fraisRe, `${c.fournisseur || ''} ${c.justificatif || ''}`), m, v, an, M); // D411
       const fam = String(c.categorie || '').trim() || 'Divers';
       if (c.ligne !== 244) ajouteFam(m, fam, v);
-      if (compte(m)) detail.push({ k: c.ligne === 244 ? 'impots' : 'depenses', m, date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || fam, montant: v, source: `registre ${an}, onglet Charges (${fam})`, ...(c.ligne !== 244 ? { famille: fam } : {}) });
+      const banqueDe /* D401 : pièce et paiement lus de la ligne, pour le tableau des preuves */ = pay && Array.isArray(pay.debits) ? pay.debits.map((/** @type {any} */ d) => debitsTous[d.i]).filter(Boolean).map((/** @type {any} */ l) => `${String(l.date || '').slice(0, 10)} ${l.compte || ''} ${Number(l.montant).toFixed(2).replace('.', ',')} € « ${court(l.libelle)} »`).join(' + ') : '';
+      const preuveLigne = { piece: court(String((piece && piece.source) || c.justificatif || '')), paiement: banqueDe || (pay ? String(pay.comment || '') : '') };
+      if (compte(m)) detail.push({ k: c.ligne === 244 ? 'impots' : 'depenses', m, date: String(c.date || an), libelle: court([c.fournisseur, c.objet].filter(Boolean).join(' · ')) || fam, montant: v, source: `registre ${an}, onglet Charges (${fam})`, ...(c.ligne !== 244 ? { famille: fam } : {}), ...preuveLigne });
     }
     if (loyersARapprocher.length) { const t = loyersARapprocher.reduce((x, y) => x + y.montant, 0); dt.push({ texte: `${b.nom} : ${loyersARapprocher.length} loyer${loyersARapprocher.length > 1 ? 's' : ''} sans versement lu, hors trésorerie`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € au registre (comptés au résultat, pas en trésorerie) sans crédit lu qui les prouve : même montant sur le compte du bien, ou versement nommé du gérant ou de la plateforme = loyers − retenues (versement après le dernier relevé lu : opérations lues en ligne par le robot du PC, D372) : ${loyersARapprocher.slice(0, 6).map((x) => { const ca = causeLoyer(x, (releves && releves.erreurs) || [], refsAnnonces(b)); return `${String(x.date).slice(0, 10)} ${x.libelle} ${(x.montant / 100).toFixed(2).replace('.', ',')} € (${ca ? `relevé lu : ${ca}` : 'aucun relevé lu ne le cite'})`; }).join(' ; ')}${loyersARapprocher.length > 6 ? '…' : ''}`, auto: 'le robot du pointage lit les relevés et les rapports de gérance déposés', actions: [regler('Encaissés autrement : les compter', loyersARapprocher.slice(0, 24).map((x) => empreintePoint(b.nom, `encaisse_autrement ${x.cle}`, String(an))), `${b.nom} : ${loyersARapprocher.length} loyer(s) sans versement lu`, 'encaissés autrement (espèces, compte non lu) : comptés en trésorerie'), { libelle: 'Ouvrir le registre', lien: LIEN_REGISTRE(an) }] }); } // D247
     if (sansPiece.length) { const t = sansPiece.reduce((a, x) => a + x.montant, 0); dt.push({ texte: `${b.nom} : ${sansPiece.length} dépense${sansPiece.length > 1 ? 's' : ''} payée${sansPiece.length > 1 ? 's' : ''} sans pièce, hors trésorerie`, detail: `${(t / 100).toFixed(2).replace('.', ',')} € débités sans facture ni ticket relié : comptés quand la pièce est reliée par le pointage : ${sansPiece.slice(0, 6).map((x) => `${String(x.date).slice(0, 10)} ${x.libelle} ${(x.montant / 100).toFixed(2).replace('.', ',')} €`).join(' ; ')}${sansPiece.length > 6 ? '…' : ''}`, auto: 'le robot du pointage relie chaque nuit les papiers reçus (mails, OneDrive, sites)', actions: [{ libelle: 'Voir les dépenses à justifier', lien: `/compta.html?e=lmnp&o=papiers&an=${an}` }] }); }
@@ -549,12 +549,10 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
       ajoute(m, 'depenses', v);
       ajouteFam(m, ACHATS, v);
       if (compte(m)) detail.push({ k: 'depenses', m, date: String(a.date || an), libelle: court(a.objet || a.categorie || 'achat à amortir'), montant: v, source: `registre ${an}, achats à amortir`, famille: ACHATS });
+      if (compte(m) && lignesBanque) relie(debitDAchat(a, b.nom, debitsTous, vusBanque)); // relecture D400 (GRAVE 1) : débit de l'achat à amortir
       if (m === null ? M === 12 : m >= 1 && m <= M) achats += v;
     }
-    { const f = fraisDuBien({ b, an, M, directs, fraisRe, lignesReleves: releves && Array.isArray(releves.lignes) ? releves.lignes : [], controler: !close && !!lignesBanque, paye, compte, moisDe, ajoute, ajouteFam, detail, al, dt, court, regler, empreintePoint, sansArgent: SANS_ARGENT, fraisTre, estBloc }); // D410, D411
-      prouvees += f.prouvees; controles.push(...f.controles);
-    }
-    const infoPrets = [];
+    const infoPrets = []; { const f = fraisDuBien({ b, an, M, directs, fraisRe, lignesReleves: releves && Array.isArray(releves.lignes) ? releves.lignes : [], controler: !close && !!lignesBanque, paye, compte, moisDe, ajoute, ajouteFam, detail, al, dt, court, regler, empreintePoint, sansArgent: SANS_ARGENT, fraisTre, estBloc }); prouvees += f.prouvees; controles.push(...f.controles); } // D410, D411
     if (prets === undefined) al.push({ texte: `${b.nom} : tableau du prêt à fournir`, detail: 'aucun prêt écrit dans les réglages (config/lmnp.json › biens[].prets) : fournir le tableau d’amortissement', actions: [{ libelle: 'Déposer le tableau du prêt', action: 'deposer' }] });
     if (malDecrits) { aVerifier.push('prêt mal décrit dans les réglages'); al.push({ texte: `${b.nom} : prêt mal décrit dans les réglages`, detail: `${malDecrits} prêt(s) : numéro, motif du libellé, compte, source, dates ou portée du doute à corriger dans config/lmnp.json`, actions: [{ libelle: 'Ouvrir les réglages', lien: '/reglages-compta' }] }); }
     for (const p of prets || []) {
@@ -593,6 +591,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
         const pm = parMois[m - 1];
         if (!du.length && dejaRegle(b.nom, `pret_sans_echeance ${p.numero}`, m)) { attendus--; continue; } // D216 : « pas d'échéance ce mois-là » répondu à l'écran (plus attendu, jamais « lu »)
         if (!du.length) { absents++; if (lignesBanque) { pm.complet = false; sansDebit.push(m); pm.manques.push(`${b.nom} : échéance ${p.banque} non lue`); } continue; }
+        du.forEach(relie); // D400 : échéances lues = argent compté (prêt)
         let s = 0, negatif = false;
         for (const l of du) { const c = enCentimes(l.montant); if (c == null) continue; if (c < 0) negatif = true; else s += c; }
         // relecture D216 (MOYEN 1) : sans aucun débit positif, l'échéance n'est pas lue : le bouton « remboursement » ne la rend pas complète
@@ -687,6 +686,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   return {
     an, dernierMoisClos: M,
     total: { ...total, reste: total.loyers - total.depenses - total.pret - total.impots, achats, preuve: ['depensesProuvees', 'depensesAVerifier', 'aProuver', 'lignesAProuver', 'sansPiece', 'piecesNommees', 'aProuverPiece', 'blocs', 'enBloc', ...(encaisses ? ['loyersRelies', 'loyersARapprocher', 'montantARapprocher'] : [])].reduce((o, k) => ({ ...o, [k]: sortie.reduce((a, x) => a + ((x.preuve && x.preuve[k]) || 0), 0) }), { loyersRapproches: !!encaisses && sortie.every((x) => x.preuve && x.preuve.loyersRapproches), ...(sortie.some((x) => x.preuve && x.preuve.soldes) ? { soldes: ['justes', 'ecarts', 'nonLus'].reduce((o, k) => ({ ...o, [k]: sortie.reduce((a, x) => a + ((x.preuve && x.preuve.soldes && x.preuve.soldes[k]) || 0), 0) }), {}) } : {}) }), familles: triFamilles(sortie.map((x) => new Map(x.familles.map((f) => [f.nom, f.montant])))), complet: M > 0 && sortie.length > 0 && sortie.every((x) => x.complet) && mois.every((t) => t.complet) },
+    banqueReliee: [...banqueReliee.entries()], // D400
     biens: sortie, mois, ...(avecHorsMois ? { horsMois: { ...horsMois, reste: horsMois.loyers - horsMois.depenses - horsMois.pret - horsMois.impots } } : {}),
     alertes, doutes, manques: alertes.map((a) => a.texte), sources, ...(controles.length ? { controleFrais: controles } : {})
   };
