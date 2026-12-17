@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { etatRuns } from './_orga_robots.js';
 const req = createRequire(import.meta.url);
 /** Chemin écrit en entier : Vercel voit le fichier et l'embarque (comme api/_config.js). */
-export const REGLES_FRAICHEUR = (() => { try { return req('../config/fraicheur.json'); } catch { return { robots: [] }; } })();
+// D429 (lot 4 de l'audit « outil pro », B3) : réglages illisibles = panne dite en rouge, jamais « aucun robot » en silence
+export const REGLES_FRAICHEUR = (() => { try { return req('../config/fraicheur.json'); } catch (e) { return { robots: [], illisible: String((e && /** @type {any} */ (e).message) || e).slice(0, 120) }; } })();
 const JOUR = 864e5, HEURE = 36e5;
 const finMois = (m) => { const [a, mo] = m.split('-').map(Number); return new Date(Date.UTC(a, mo, 0)).toISOString().slice(0, 10); };
 
@@ -49,6 +50,8 @@ export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, 
   const calc = [{ nom: 'Pointage des dépenses', date: null, quand: pm, retard: !pm || maintenant - Date.parse(pm) > jp * JOUR, action: !pm ? 'jamais déposé : lance le pointage' : maintenant - Date.parse(pm) > jp * JOUR ? `pas refait depuis plus de ${jp} jours : lance le pointage` : null }];
   // robots : même règle que l'écran des robots (etatRuns : annulé, sauté écartés)
   const groupes = new Map([['Mails et papiers', /** @type {any[]} */ ([])], ['Calculs', calc]]);
+  // D429 (B3) : réglages des robots illisibles ou vides = aucun robot suivi : une ligne rouge (panne), pas un écran tout vert
+  if ((regles && regles.illisible) || !Array.isArray(regles && regles.robots) || !regles.robots.length) calc.push({ nom: 'Suivi des robots', date: null, quand: null, retard: true, action: `réglages des robots (config/fraicheur.json) ${regles && regles.illisible ? `illisibles : ${regles.illisible}` : 'vides'} : aucun robot suivi, panne à réparer` });
   for (const rb of regles.robots || []) {
     const liste = runs ? runs[rb.workflow] : null;
     let ligne;

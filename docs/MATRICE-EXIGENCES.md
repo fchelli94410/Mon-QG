@@ -172,6 +172,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | CPL3 | Écart gérant relié sans centime = mois, bien et total incomplets (D425) | fait | tests/lot1-ecart-gerant.test.js | prod à vérifier après mise en ligne | api/_compta_ecarts_gerant.js, api/_compta_etat.js | M |
 | CPL4 | Mouvement lu deux fois compté une fois, noté et montré (D426) | fait | tests/lot1-doublons-montres.test.js | prod à vérifier au prochain pointage | robots/pointage.mjs, robots/releves_en_ligne.mjs, robots/pointage-run.mjs, api/_lmnp.js, api/_compta_etat.js, public/compta-bilan.js | M |
 | CPL5 | Solde de relevé non lu = appartement et total incomplets (D427) | fait | tests/lot1-solde-non-lu.test.js | prod à vérifier après mise en ligne | api/_compta_cashflow.js | M |
+| SUI26 | Réglages des robots illisibles ou vides = ligne rouge « Suivi des robots » (D429) | fait | tests/lot4-reglages-robots-illisibles.test.js | prod : réglages lus, aucune ligne | api/_compta_fraicheur.js | M |
 | DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | fait | tests/cartographie.test.js |  | docs/INDEX-DOCUMENTS.md | S |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | fait | tests/plan-tests.test.js, tests/cartographie.test.js |  | docs/CARTOGRAPHIE.md | S |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | fait | tests/matrice.test.js |  | docs/MATRICE-EXIGENCES.md | S |
