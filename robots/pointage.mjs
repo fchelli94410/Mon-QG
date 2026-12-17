@@ -638,7 +638,10 @@ export function achatsAnnules(resultat, ops) {
  *     montant et sens, jour STRICTEMENT dans les deux périodes lues (chaque relevé liste tous les mouvements de ce jour) : apparié un
  *     pour un (on garde au plus le nombre du relevé qui en compte le plus, jamais la somme). Jour d'arrêté ou période inconnue : gardé.
  * ops = [{ compte, date, montant, sens, libelle, releve, releveDu, releveAu }] ; renvoie les ops sans ces 3 champs, dans l'ordre. Pur. */
-export function dedoublonner(ops) {
+export function dedoublonner(ops, retires) {
+  // D426 (lot 1, A8 ; MAR5 « jamais retiré en silence ») : chaque mouvement écarté comme 2e lecture est noté dans retires (si donné),
+  // avec le relevé gardé : la liste est déposée avec le pointage et montrée à l'écran (jamais supprimé sans trace)
+  const note = (/** @type {any} */ o, /** @type {any} */ g, /** @type {string} */ raison) => { if (Array.isArray(retires)) retires.push({ compte: o.compte, date: o.date, montant: o.montant, sens: o.sens || '', libelle: String(o.libelle || '').slice(0, 120), releve: o.releve || '', garde: (g && g.releve) || '', raison }); };
   const num = (/** @type {any} */ o) => { const m = /(\d{8,}[A-Z]?)/.exec(String(o.releve || '').replace(/(?:^|\D)20\d{6}(?!\d)/g, ' ')); return m ? m[1] : ''; }; // date AAAAMMJJ ôtée
   const dedans = (/** @type {any} */ o) => !!o.releveDu && !!o.releveAu && o.date > o.releveDu && o.date < o.releveAu;
   const idTx = (/** @type {any} */ o) => { const m = /(?:transaction id|id de transaction)\s*:\s*([A-Za-z0-9+]{10,})/i.exec(String(o.libelle || '')); return m ? m[1] : ''; };
@@ -654,13 +657,13 @@ export function dedoublonner(ops) {
     // relecture D361 : on garde au plus le nombre du relevé qui en compte le plus (r1 : 1 ligne, r2 : 3 lignes → 3, dans tout ordre)
     const fichier = o.releveId || o.releve || '';
     const pareil = (/** @type {any} */ g) => (g.o.libelle === o.libelle || (!!idTx(o) && idTx(g.o) === idTx(o))) && memeCompte(g);
-    if (!fichier) { if (gardes.some(pareil)) continue; }
+    if (!fichier) { const g = gardes.find(pareil); if (g) { note(o, g, 'même mouvement, relevé inconnu'); continue; } }
     else {
       const cle = `${base}|${o.libelle}|${fichier}`; vusFichier.set(cle, (vusFichier.get(cle) || 0) + 1);
-      if (vusFichier.get(cle) <= gardes.filter(pareil).length) continue;
+      if (vusFichier.get(cle) <= gardes.filter(pareil).length) { note(o, gardes.find(pareil), 'même mouvement lu sur un autre relevé'); continue; }
     }
     const jumeau = dedans(o) && gardes.find((g) => !pareil(g) && !(g.pris || new Set()).has(o.releve) && g.releve !== o.releve && dedans(g.o) && memeCompte(g)); // relecture D361 : libellé identique = règle 1 seule
-    if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)
+    if (jumeau) { (jumeau.pris = jumeau.pris || new Set()).add(o.releve); note(o, jumeau, 'même jour, montant et sens sur deux relevés du même compte'); continue; } // relecture : apparié une fois PAR relevé (3 relevés = 1)
     gardes.push({ o, releve: o.releve }); parBase.set(base, gardes);
     const { releve, releveId, releveDu, releveAu, ...x } = o; out.push(x);
   }

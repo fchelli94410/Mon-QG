@@ -41,10 +41,11 @@ export function jugerEnLigne({ rel, lues, aujourdhui = new Date().toISOString().
 
 /** dedoublonner (robots/pointage.mjs) sur les relevés d'abord, puis les opérations en ligne : chacune déjà gardée d'un relevé du même
  * compte (jour, montant, sens ; libellé libre, la page en ligne l'écrit autrement) est appariée une fois et retirée.
- * @param {any[]} ops @param {(o: any[]) => any[]} dedoublonner */
-export function dedoublonnerEnLigne(ops, dedoublonner) {
-  const reg = dedoublonner((ops || []).filter((o) => !o.enLigne)), cle = (/** @type {any} */ o) => `${o.compte}|${o.date}|${o.montant}|${o.sens || ''}`;
+ * D426 : retires (facultatif) reçoit chaque mouvement écarté, avec sa raison (jamais retiré en silence).
+ * @param {any[]} ops @param {(o: any[], r?: any[]) => any[]} dedoublonner @param {any[]} [retires] */
+export function dedoublonnerEnLigne(ops, dedoublonner, retires) {
+  const reg = dedoublonner((ops || []).filter((o) => !o.enLigne), retires), cle = (/** @type {any} */ o) => `${o.compte}|${o.date}|${o.montant}|${o.sens || ''}`;
   const dispo = new Map(); for (const o of reg) dispo.set(cle(o), (dispo.get(cle(o)) || 0) + 1);
-  const lig = dedoublonner((ops || []).filter((o) => o.enLigne)).filter((o) => { const k = cle(o), n = dispo.get(k) || 0; if (n) { dispo.set(k, n - 1); return false; } return true; });
+  const lig = dedoublonner((ops || []).filter((o) => o.enLigne), retires).filter((o) => { const k = cle(o), n = dispo.get(k) || 0; if (n) { dispo.set(k, n - 1); if (Array.isArray(retires)) retires.push({ compte: o.compte, date: o.date, montant: o.montant, sens: o.sens || '', libelle: String(o.libelle || '').slice(0, 120), releve: 'opérations en ligne', garde: 'relevé', raison: 'opération en ligne déjà lue sur un relevé' }); return false; } return true; });
   return [...reg, ...lig.map(({ enLigne, ...x }) => x)];
 }

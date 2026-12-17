@@ -170,6 +170,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | CPL1 | Registre 39 C illisible = source non lue (panne), signature refusée ; absent = vide (D423) | fait | tests/lot1-registre39c.test.js | prod à vérifier après mise en ligne | api/_registre39c.js, api/_lmnp.js, api/_signature.js | M |
 | CPL2 | Relevé manquant d'un compte pointé = mois, bien et total incomplets (D424) | fait | tests/lot1-releve-manquant.test.js | prod à vérifier après mise en ligne | api/_compta_releves_manquants.js, api/_compta_etat.js | M |
 | CPL3 | Écart gérant relié sans centime = mois, bien et total incomplets (D425) | fait | tests/lot1-ecart-gerant.test.js | prod à vérifier après mise en ligne | api/_compta_ecarts_gerant.js, api/_compta_etat.js | M |
+| CPL4 | Mouvement lu deux fois compté une fois, noté et montré (D426) | fait | tests/lot1-doublons-montres.test.js | prod à vérifier au prochain pointage | robots/pointage.mjs, robots/releves_en_ligne.mjs, robots/pointage-run.mjs, api/_lmnp.js, api/_compta_etat.js, public/compta-bilan.js | M |
 | DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | fait | tests/cartographie.test.js |  | docs/INDEX-DOCUMENTS.md | S |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | fait | tests/plan-tests.test.js, tests/cartographie.test.js |  | docs/CARTOGRAPHIE.md | S |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | fait | tests/matrice.test.js |  | docs/MATRICE-EXIGENCES.md | S |

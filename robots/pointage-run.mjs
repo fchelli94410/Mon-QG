@@ -62,7 +62,8 @@ for (const rel of releves) {
 for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
 // D346 : même mouvement sur deux relevés au libellé coupé autrement = une fois (dedoublonner)
-const tousOps = dedoublonnerEnLigne(ops, dedoublonner); // D385 : relevés d'abord, puis opérations en ligne pas encore lues // janvier N+1 compris
+const doublonsLus = /** @type {any[]} */ ([]); // D426 : mouvements lus deux fois, écartés avec leur raison, déposés (jamais en silence)
+const tousOps = dedoublonnerEnLigne(ops, dedoublonner, doublonsLus); // D385 : relevés d'abord, puis opérations en ligne pas encore lues // janvier N+1 compris
 ops = tousOps.filter((o) => o.date.startsWith(String(an)));
 const lignes = pointer(ops, justifs, decisions, { echeanciers, montantsLus, ticketsLus });
 const compte = {};
@@ -94,7 +95,7 @@ if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
 const entrees = ops.filter((o) => o.sens === 'credit' && !POINTAGE.entrees.societes.test(o.compte)).map(({ compte: c, date, libelle, montant, sens }) => ({ compte: c, date, libelle, montant, sens }));
 const versements = justifs.filter((j) => POINTAGE.entrees.plateformes.some(([, re]) => re.test(j)));
 console.log(`${entrees.length} entrées d'argent, ${versements.length} papiers de plateformes`);
-const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus, autresDocuments, ...(Array.isArray(papiersPret) ? { papiersPret } : {}) }) }); // D78 : papiers de prêt lus par le serveur
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus, autresDocuments, doublons: doublonsLus.filter((o) => String(o.date).startsWith(String(an))), ...(Array.isArray(papiersPret) ? { papiersPret } : {}) }) }); // D78 : papiers de prêt lus par le serveur
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
 console.log('Résultat déposé dans OneDrive.');
