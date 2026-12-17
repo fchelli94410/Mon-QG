@@ -34,11 +34,11 @@ test('motif : 10 caractères au moins ; message vrai (l’écran ne permet pas d
 test('période non validée : pas de verrou, écriture seule, aucune version', async () => {
   const e = faussesCles();
   const v = await verrouPeriode({ decl: 'fci', an: 2026, lireEtat: e.lire });
-  assert.deepEqual(v, { verrouillee: false });
+  assert.deepEqual(v, { verrouillee: false, decl: 'fci', an: 2026 }); // D472 : decl et an pour la trace
   let ecrit = 0;
   assert.deepEqual(await avecVersion({ verrou: v, cle: 'x', avant: 'a', apres: 'b', lireEtat: e.lire, ecrireEtat: e.ecrire }, async () => { ecrit++; return 'ok'; }), { resultat: 'ok', version: null });
   assert.equal(ecrit, 1);
-  assert.equal(e.m.size, 0);
+  assert.deepEqual([...e.m.keys()], ['trace:fci:2026'], 'D472 : seule la trace est écrite, aucune version');
 });
 
 test('période validée sans motif : refusée (423) avec la phrase vraie ; base illisible : refusée', async () => {
@@ -91,11 +91,15 @@ async function avecFaux(etatInit, fichiersInit, fn, { putStatus = 200, postEchou
   const etat = new Map(Object.entries({ sauvegarde: { quand: new Date().toISOString() }, ...etatInit }));
   const ecrits = [], fichiers = new Map();
   let posts = 0;
+  const majs = new Map();
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
   globalThis.fetch = async (url, o = {}) => {
     url = decodeURIComponent(String(url));
     if (url.includes('faux.supabase.local')) {
-      if (url.includes('qg_etat?select')) { const k = /cle=eq\.(.*)$/.exec(url)[1]; return json(etat.has(k) ? [{ valeur: etat.get(k), maj: 'x' }] : []); }
+      if (url.includes('qg_etat?select')) { const k = /cle=eq\.(.*)$/.exec(url)[1]; return json(etat.has(k) ? [{ valeur: etat.get(k), maj: majs.get(k) || 'x' }] : []); }
+      // D472 : écriture conditionnelle de la trace (insertion seule, ou PATCH si maj inchangé)
+      if (/qg_etat\?cle=eq\./.test(url) && o.method === 'PATCH') { const [, k, m] = /cle=eq\.(.*)&maj=eq\.(.*)$/.exec(url); if ((majs.get(k) || 'x') !== m) return json([]); const b = JSON.parse(o.body); etat.set(k, b.valeur); majs.set(k, b.maj + Math.random()); return json([{ cle: k }]); }
+      if (/qg_etat$/.test(url) && o.method === 'POST') { const [l] = JSON.parse(o.body); if (etat.has(l.cle)) return new Response('existe', { status: 409 }); etat.set(l.cle, l.valeur); majs.set(l.cle, l.maj); return new Response('', { status: 201 }); }
       if (url.includes('qg_etat?on_conflict')) { const [l] = JSON.parse(o.body); if (postEchoue(++posts, l)) return new Response('panne', { status: 500 }); etat.set(l.cle, l.valeur); return new Response('', { status: 201 }); }
       return json([]);
     }

@@ -98,7 +98,7 @@ export async function verrouPeriode({ decl, an, ans, motif, lireEtat, configLmnp
   let signes;
   try { signes = await anneesSignees(decl, ans && ans.length ? [an, ...ans] : [an], lireEtat || null, configLmnp || null); }
   catch (e) { throw Object.assign(new Error(`Enregistrement refusé : impossible de savoir si ${decl} ${an} est validée (${String((e && e.message) || e).slice(0, 80)}). Réessaie dans quelques minutes.`), { status: 423, lecture: true }); }
-  if (!signes.length) return { verrouillee: false };
+  if (!signes.length) return { verrouillee: false, decl, an }; // D472 : decl et an servent à la trace
   if (!motifValide(motif)) throw Object.assign(new Error(`${MESSAGE_VERROU} (${decl} ${signes.map((x) => x.an).join(', ')}, ${/** @type {any} */ (signes[0]).definitive ? 'liasse corrigée déposée' : `signée le ${String(signes[0].quand || '').slice(0, 10) || '?'}`}).`), { status: 423, verrou: true, annees: signes.map((x) => x.an) });
   return { verrouillee: true, decl, an, motif: String(motif).trim(), signes, signature: signes[0] };
 }
@@ -197,7 +197,30 @@ export async function tacheGarde(t, mode = null, coeurTest = null) {
  * @param {{ verrou: any, cle: string, avant: any, apres: any, qui?: string, quand?: string, lireEtat?: (k: string) => Promise<any>, ecrireEtat?: (k: string, v: any) => Promise<any> }} o
  * @param {() => Promise<any>} ecrire
  */
-export async function avecVersion({ verrou, cle, avant, apres, qui = `${PRENOM}`, quand = new Date().toISOString(), lireEtat, ecrireEtat }, ecrire) {
+export async function avecVersion(o, ecrire) {
+  const v = o.verrou;
+  if (!v || !v.decl) return avecVersionSeule(o, ecrire);
+  // D472 (B4) : trace chaînée, année signée ou non ; pas de trace possible = rien d'écrit
+  const T = await import('./_trace.js');
+  const S = o.ecrireEtat ? null : await import('./_souvenirs.js');
+  const lit = o.lireEtat || await etatParDefaut(), ecrit = o.ecrireEtat || /** @type {any} */ (S).etatEcrire, ecritSi = S ? S.etatEcrireSi : null;
+  const k = T.CLE_TRACE(v.decl, v.an), quand = o.quand || new Date().toISOString();
+  const tracer = (/** @type {any} */ e) => enFile(k, () => T.ajouterTrace(k, e, lit, ecrit, ecritSi));
+  /** @type {any} */ let dem;
+  try { dem = await tracer({ id: `${quand}|${Math.random().toString(36).slice(2, 10)}`, etat: 'demandée', cle: o.cle, avant: T.valeurTrace(o.avant), apres: T.valeurTrace(o.apres), motif: v.motif || null, qui: o.qui || `${PRENOM}`, quand }); }
+  catch (e) {
+    if (e && e.pasBranchee && !o.lireEtat) return avecVersionSeule(o, ecrire); // sans base (machine de travail) : rien à tracer, comme porteEcriture
+    throw Object.assign(new Error(`Enregistrement refusé : trace du changement non gardée (${String((e && e.message) || e).slice(0, 80)}). Réessaie dans quelques minutes.`), { status: 423, lecture: true }); }
+  const issue = (/** @type {string} */ etat) => tracer({ ref: dem.id, etat, quand: new Date().toISOString() }).catch((e) => console.warn('trace : issue non gardée', k, (e && e.message) || e));
+  let r;
+  try { r = await avecVersionSeule(o, ecrire); }
+  catch (e) { await issue('échouée'); throw e; }
+  await issue(r.resultat && r.resultat.erreur ? 'échouée' : 'écrite');
+  return r;
+}
+
+/** @param {{ verrou: any, cle: string, avant: any, apres: any, qui?: string, quand?: string, lireEtat?: (k: string) => Promise<any>, ecrireEtat?: (k: string, v: any) => Promise<any> }} o @param {() => Promise<any>} ecrire */
+async function avecVersionSeule({ verrou, cle, avant, apres, qui = `${PRENOM}`, quand = new Date().toISOString(), lireEtat, ecrireEtat }, ecrire) {
   if (!verrou || !verrou.verrouillee) return { resultat: await ecrire(), version: null };
   const id = `${quand}|${Math.random().toString(36).slice(2, 10)}`;
   const base = { id, cle, avant: avant === undefined ? null : avant, apres, motif: verrou.motif, qui, quand, ecritDans: verrou.an, decl: verrou.decl };

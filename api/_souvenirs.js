@@ -89,6 +89,16 @@ export async function etatLire(k) {
 export async function etatEcrire(k, valeur) {
   await sb('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle: k, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
 }
+/** D472 : écrit seulement si la clé n'a pas changé depuis la lecture (`majLue` = _maj lu ; null = clé absente). false = un autre
+ * serveur a écrit entre-temps (l'appelant relit et recommence). @param {string} k @param {any} valeur @param {string | null} majLue */
+export async function etatEcrireSi(k, valeur, majLue) {
+  const maj = new Date().toISOString();
+  if (!majLue) {
+    try { await sb('qg_etat', { method: 'POST', body: [{ cle: k, valeur, maj }], prefer: 'return=minimal' }); return true; } catch (e) { if (/^mémoire 409 /.test(String(e && e.message))) return false; throw e; }
+  }
+  const r = await sb(`qg_etat?cle=eq.${encodeURIComponent(k)}&maj=eq.${encodeURIComponent(majLue)}`, { method: 'PATCH', body: { valeur, maj }, prefer: 'return=representation' });
+  return Array.isArray(r) && r.length === 1;
+}
 
 // ---------- Recherche ----------
 export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'];

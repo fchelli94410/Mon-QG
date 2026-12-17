@@ -116,6 +116,8 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   const controles = [...veille, ...gelsRompus(/** @type {any} */ (FISCALITE_BRUT)).map((g) => ({ decl: `règles ${g.an}`, message: `règle modifiée après le gel du ${g.date}`, bloquant: true }))];
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
+  // D472 (B4) : trace chaînée des changements compta (lmnp, perso, sociétés ; année en cours et les 2 d'avant) ; cassée ou raccourcie = bloquant
+  controles.push(...await Promise.all([import('./_trace.js'), import('./_config.js')]).then(([T, C]) => T.controlesTrace({ lit, ecrit, decls: ['lmnp', 'perso', ...C.IDS_SOCIETES], ans: [2, 1, 0].map((i) => Number(date.slice(0, 4)) - i), maintenant }), (e) => [{ decl: 'trace', message: `contrôle impossible : ${e.message}`, bloquant: true }]));
   controles.push(...await archivesNuit({ lit, ecrit, archivesImpots, delaiArchivesMs, date }));
   // T12 (Agenda 2) : alertes de l'agenda des sociétés (périodicité de TVA à recopier…), bloquantes après leur date limite
   controles.push(...await Promise.resolve().then(alertesAgenda || (async () => { const { CALENDRIER } = await import('./_config.js'); return (await import('./_calendrier.js')).echeances(CALENDRIER, date).alertes; }))
