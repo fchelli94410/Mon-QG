@@ -73,3 +73,13 @@ test('D422 : vrais relevés FCI 2026 : révision figée (3 comptes touchés seul
   assert.deepEqual(r.map((x) => `${x.code}:${x.compte}`), ['sens:622601', 'sens:622700', 'sens:763800']);
   assert.ok(r.every((x) => /extourne/.test(x.detail)));
 });
+
+test('D422 relecture : 409 (avances), 419 (avoirs à établir) et 699 jamais « sens anormal »', () => {
+  assert.deepEqual(revisionSociete({ an: 2026, lignes: [L('409100', 500), L('419800', 0, 172800), L('699500', 0, 100)] }), []);
+});
+
+test('D422 relecture : le journal public du robot ne porte ni texte de raison ni corps de réponse (D104)', () => {
+  const y = readFileSync(new URL('../.github/workflows/chiffres-prets.yml', import.meta.url), 'utf8');
+  assert.ok(!/raisons\[\]/.test(y), 'texte des raisons jamais imprimé');
+  assert.ok(!/head -c/.test(y), 'corps de réponse jamais imprimé');
+});

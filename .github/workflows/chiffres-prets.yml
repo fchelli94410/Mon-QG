@@ -34,8 +34,10 @@ jobs:
             S=${X%%:*}; A=${X##*:}
             # chaque appel dans les 300 s de la fonction ; réponse illisible ou coupée = panne (jamais verte en silence)
             R=$(curl -sS --max-time 290 -H "Authorization: Bearer $(jwt)" "https://mon-qg.vercel.app/api/home?op=garde&quoi=chiffres-prets&s=$S&an=$A" || true)
-            echo "$R" | jq -e 'has("etat")' >/dev/null 2>&1 || { echo "::error::$S $A : réponse illisible ou coupée : $(echo "$R" | head -c 200)"; OK=0; continue; }
-            echo "$R" | jq -r '"\(.s) \(.an) : \(.etat) (\(.ms) ms)" , (.raisons[]? | "   - " + .)'
+            # D422 (relecture) : journal PUBLIC (D104) : ni le corps de la réponse, ni le texte des raisons (montants, noms des biens) ;
+            # seulement l'état et le nombre de raisons, le détail se lit dans l'appli (chiffres_compta)
+            echo "$R" | jq -e 'has("etat")' >/dev/null 2>&1 || { echo "::error::$S $A : réponse illisible ou coupée"; OK=0; continue; }
+            echo "$R" | jq -r '"\(.s) \(.an) : \(.etat), \((.raisons // []) | length) raison(s) (\(.ms) ms)"'
             [ "$(echo "$R" | jq -r .etat)" = "panne" ] && { echo "::error::$S $A en panne"; OK=0; }
           done
           [ "$OK" = 1 ]

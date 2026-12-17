@@ -51,7 +51,7 @@ export function etatPhoto(s, p) {
     else { etats.tresorerie = 'incomplet'; raisons.push(...(L(p.tresorerie && p.tresorerie.alertes).length ? L(p.tresorerie.alertes).map((a) => `trésorerie : ${txt(a)}`) : ['trésorerie : un mois ou un compte pas encore lu en entier'])); }
     const r = p.resultat || {};
     // D422 (lot 3) : une anomalie de révision (471 non soldé, sens anormal, trou dans les factures) = résultat jamais sûr ni « provisoire » seul
-    if (L(p.revision).length) { etats.resultat = 'incomplet'; raisons.push(...L(p.revision).slice(0, 5).map((x) => `révision : ${txt(x)}`)); }
+    if (L(p.revision).length) { etats.resultat = 'incomplet'; raisons.push(...L(p.revision).slice(0, 5).map((x) => `révision : ${txt(x)}`), ...(close ? [] : ['résultat : année pas close, provisoire jusqu’à l’arrêté des comptes'])); }
     else if (close && typeof r.resultat === 'number' && !L(r.aVerifier).length) etats.resultat = 'sûr';
     else if (close) { etats.resultat = 'incomplet'; raisons.push(...(L(r.aVerifier).length ? L(r.aVerifier).map((x) => `résultat : ${txt(x)}`) : ['résultat de l’année close pas lu'])); }
     else { etats.resultat = 'provisoire'; raisons.push('résultat : année pas close, provisoire jusqu’à l’arrêté des comptes'); }

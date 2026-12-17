@@ -4,8 +4,8 @@
 // art. 242 nonies A). Chaque anomalie : { code, compte?, texte (sans montant : journaux publics), detail (avec montant) }.
 
 const eur = (/** @type {number} */ c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
-// comptes dont le sens normal est inversé par nature (rabais obtenus/accordés, variations de stocks) : jamais « sens anormal »
-const INVERSES = /^(609|619|629|709|603|713)/;
+// comptes dont le sens normal est inversé par nature (fournisseurs débiteurs, clients créditeurs, rabais, variations de stocks, 699) : jamais « sens anormal »
+const INVERSES = /^(409|419|609|619|629|699|709|603|713)/; // D422 relecture : 409 avances (débiteur), 419 avoirs à établir (créditeur), 699 réductions d'impôt
 /** @type {Array<{ re: RegExp, normal: 'debit'|'credit', nom: string }>} */
 const SENS = [
   { re: /^40/, normal: 'credit', nom: 'fournisseur au solde débiteur' },
