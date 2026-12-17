@@ -48,11 +48,11 @@ function moisEntre(du, au) {
 }
 
 /**
- * @param {{ operations: any[], regles?: any[], familles?: any[], decisions?: Record<string, string>, couverture?: { compte: string, du: string, au: string }[] }} o
+ * @param {{ operations: any[], regles?: any[], familles?: any[], decisions?: Record<string, string>, couverture?: { compte: string, du: string, au: string }[], memeReponse?: boolean }} o
  * operations : [{ compte, date, libelle, montant, sens }] ; regles : règles « releves » (première qui répond gagne) ;
  * familles : [{ re, sorte, lib }] ; couverture : période de chaque relevé lu, par compte.
  */
-export function jugerEntrees({ operations, regles = [], familles = [], decisions = {}, couverture = [] }) {
+export function jugerEntrees({ operations, regles = [], familles = [], decisions = {}, couverture = [], memeReponse = false }) {
   const credits = (operations || []).filter((o) => o && o.sens === 'credit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
   // première règle du compte qui répond ; elle ne classe l'entrée que si c'est une règle de crédit ou le virement interne
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && r.sens !== 'debit' && re(r.re).test(o.libelle));
@@ -70,6 +70,10 @@ export function jugerEntrees({ operations, regles = [], familles = [], decisions
       if (lib == null) return { ...base, statut: 'question', libelleNonGarde: true, question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} ») : la réponse « ${decisions[base.cle]} » n'a pas son libellé gardé, à redonner.` };
       return { ...base, statut: 'question', libelleChange: lib, question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} ») : la réponse « ${decisions[base.cle]} » avait été donnée pour « ${lib} », le libellé ne correspond plus : c'est quoi ?` };
     }
+    // D387 (location meublée seulement, option memeReponse ; les sociétés gardent G1 : chaque entrée tranchée une par une) : 2e, 3e… entrée identique du jour (vrais mouvements distincts du relevé, D361, gardés un par un) : la réponse donnée
+    // pour la 1re, au libellé gardé identique, couvre chaque occurrence ; jamais une entrée au libellé différent
+    const k1 = memeReponse && rang > 1 ? cleEntree(o, 1) : null, lib1 = k1 && decisions[k1] ? decisions[cleLibelle(k1)] : null;
+    if (k1 && lib1 != null && plat(lib1) === plat(o.libelle)) return { ...base, statut: 'décidée', raison: `${decisions[k1]} (même réponse que la 1re entrée identique du jour, mouvement distinct n° ${rang} du relevé)` };
     const r = regleDe(o);
     if (r && pourEntree(r)) return { ...base, statut: 'classée', compteProbable: r.compte, lib: r.lib };
     const f = r ? null : familleDe(o);

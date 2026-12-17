@@ -139,7 +139,7 @@ const toutPerso = (ds) => ds.length > 0 && ds.every((d) => (d.statut === 'sans f
  */
 export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], versements = [], historiques = {}, decisions = {}, auj = aujParis(), debits = [], releves = null }) {
   const credits = (entrees || []).filter((o) => o && o.sens === 'credit' && !E.societes.test(String(o.compte || '')));
-  const base = jugerEntrees({ operations: credits, decisions: decisions || {} });
+  const base = jugerEntrees({ operations: credits, decisions: decisions || {}, memeReponse: true }); // D387
   const lignes = base.lignes;
   const ouvertes = () => lignes.filter((l) => l.statut === 'question' && !l.libelleChange && !l.libelleNonGarde && !l.nonComptee && !l.horsHistorique); // nonComptee : question « Compté : Non » déjà posée
   const classer = (l, extra) => { lignes[lignes.indexOf(l)] = { ...l, statut: 'classée', question: undefined, ...extra }; };
