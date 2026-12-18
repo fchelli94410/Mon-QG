@@ -96,10 +96,12 @@ test('pointage : plus de « perso probable », ligne mal lue = question, décisi
   const mal = r.find((l) => l.montant === 29250);
   assert.equal(mal.malLue, true);
   assert.equal(mal.statut, 'à justifier');
-  // D428 (17/12) : achat en ligne d'un compte mixte, sans facture rangée = « à justifier » (piste pro possible), jamais perso par défaut
+  // D474 (17/12) : achat en ligne d'un compte mixte sans facture rangée = perso PAR DÉFAUT (jamais déduit sans pièce), règle sourcée
   const amz = r.find((l) => l.montant === 18.4);
-  assert.equal(amz.statut, 'à justifier');
-  assert.equal(amz.parDefautMixte, undefined);
+  assert.equal(amz.statut, 'sans facture');
+  assert.equal(amz.parDefautMixte, true);
+  assert.equal(amz.regleAValider, undefined);
+  assert.match(amz.regleSource, /CGI/);
   assert.equal(amz.marchand, 'amazon payments');
   const pro = pointer(ops, [], { 'marchand|amazon payments': 'pro|2026-12-08' }).find((l) => l.montant === 18.4);
   assert.equal(pro.statut, 'à justifier');
