@@ -1130,7 +1130,7 @@ test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon no
     if (o.method === 'POST') return ok({ id: 'B2', webLink: 'https://outlook/?ItemID=B2' });
     return { ok: false, status: 404 };
   };
-  const ia = async () => ({ texte: 'Bonjour,\n\nOù en est le devis ?\n\nSincères Salutations.\nFranck' });
+  const ia = async () => ({ texte: 'Bonjour,\n\nJe vous ai demandé le devis de GPE pour la toiture.\nOù en est le devis ?\n\nSincères Salutations.\nFranck' }); // 18/12 : texte assez précis (sinon texte de secours)
   let b = await preparerRelance('AT', { objet: 'Devis GPE', contact: 'GPE', conversation_id: 'C1', destinataires: ['gpe@ex.fr'] }, { ia, f });
   assert.ok(b.ok && b.lien.includes('B1'));
   const patch = appels.find((x) => x.m === 'PATCH').b;
