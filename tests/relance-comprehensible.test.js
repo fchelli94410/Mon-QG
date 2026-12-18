@@ -120,6 +120,11 @@ test('outils purs : date citée, texte de secours, historique dans l’ordre', (
   assert.equal(dateCitee('rien', null), true);
   assert.equal(dateCitee('mon mail du 5 déc.', '2026-12-05'), true);
   assert.equal(dateCitee('le 3 fevrier', '2026-02-03'), true);
+  assert.equal(dateCitee('le 12 juillet', '2026-06-12'), false, 'juin et juillet jamais confondus');
+  assert.equal(dateCitee('le 12 juin', '2026-07-12'), false);
+  assert.equal(dateCitee('le 11.12.2025', '2026-12-11'), false, 'autre année refusée');
+  assert.equal(dateCitee('le 11 décembre 2025', '2026-12-11'), false);
+  assert.equal(dateCitee('le 11/12/26', '2026-12-11'), true);
   assert.equal(relanceComprehensible(`Bonjour,\nOù en est ma demande ?\n${PRENOM}`, '2026-12-11'), false);
   const t = texteParDefaut({ objet: 'Devis cuisine', contact: 'Paul Girard', envoye_le: '2026-12-09' }, { origine: ORIGINE, premierLe: '2026-12-01' });
   assert.match(t, /^Bonjour Paul,\n\n.*Devis cuisine \(mon mail du 01\/12\/2026\)/);
@@ -140,6 +145,9 @@ test('brouillon_mail : nouveau mail refusé si un échange existe avec l’adres
   assert.match(src, /TOUJOURS une réponse dans le fil d'un mail qui existe/);
   const l = echangesAvec([{ id: 'M7', from: { emailAddress: { address: 'a@b.fr' } }, toRecipients: [], receivedDateTime: '2026-12-01T00:00:00Z', subject: 's', bodyPreview: 'x' },
     { id: 'M8', from: { emailAddress: { address: MOI } }, toRecipients: [{ emailAddress: { address: 'a@b.fr' } }], receivedDateTime: '2026-12-02T00:00:00Z', subject: 's', bodyPreview: 'y' }], 'a@b.fr');
-  assert.deepEqual(l.map((e) => e.id), [undefined, 'M7'], 'id seulement sur un mail reçu (répondre à son propre mail l’adresserait à soi)');
+  assert.deepEqual(l.map((e) => e.id), ['M8', 'M7'], 'id de chaque mail, envoyé compris (relance de son propre mail resté sans réponse)');
+  const ms = fs.readFileSync('api/_ms.js', 'utf8');
+  assert.match(ms, /\$\{deMoi \? 'createReplyAll' : 'createReply'\}/, 'son propre mail : réponse à tous');
+  assert.match(ms, /if \(deMoi\) maj\.toRecipients = \(orig\.toRecipients \|\| \[\]\)\.filter\(\(\/\*\* @type \{any\} \*\/ x\) => !RE_REPERES_MOI\.test/, 'jamais adressé à soi');
   assert.match(src, /chercherEchanges\(at, dest, \{ strict: true \}\)\.catch\(\(\) => null\);\s*if \(!avant\) return \{ erreur:/);
 });

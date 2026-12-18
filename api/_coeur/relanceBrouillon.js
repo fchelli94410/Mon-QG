@@ -78,9 +78,12 @@ export function dateCitee(texte, iso) {
   const j = Number(m[3]), mo = Number(m[2]);
   const jour = j === 1 ? '(?:1er|0?1)' : `0?${j}`;
   const sansAcc = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const mois = sansAcc(MOIS[mo - 1]).slice(0, 3); // « déc. », « decembre », « février » ou « fevrier »
+  // « déc. », « decembre », « février » ou « fevrier » ; juin et juillet jamais confondus (relecture)
+  const mois = mo === 6 ? 'juin' : mo === 7 ? 'juil' : sansAcc(MOIS[mo - 1]).slice(0, 3);
   const t = sansAcc(String(texte || ''));
-  return new RegExp(`(?:^|\\D)${jour}[/.]0?${mo}(?:\\D|$)|(?:^|\\D)${jour}\\s+${mois}|${m[1]}-${m[2]}-${m[3]}`, 'i').test(t);
+  // année écrite derrière = la bonne (« 11/12/2025 » refusé pour le 11/12/2026)
+  const an = `(?:[/.\\s](?:${m[1]}|${m[1].slice(2)})(?:\\D|$)|(?![/.\\s]?\\d))`;
+  return new RegExp(`(?:^|\\D)${jour}[/.]0?${mo}${an}|(?:^|\\D)${jour}\\s+${mois}[a-z]*(?![a-z])\\.?${an}|${m[1]}-${m[2]}-${m[3]}`, 'i').test(t);
 }
 /** Choses encore attendues de l'attente (libellés des éléments non reçus). @param {any} r */
 export const attendus = (r) => (Array.isArray(r && r.elements) ? r.elements : []).filter((e) => e && e.libelle && e.etat !== 'coche').map((e) => String(e.libelle).slice(0, 160));
@@ -234,7 +237,8 @@ export async function preparerRelance(at, r, { ia, f = fetch } = {}) {
   const vers = adressesRelance(r);
   // relecture G2 : dans un fil retrouvé, on répond au dernier mail où l'adresse de l'attente écrit ou reçoit
   const candidats = retrouve ? fil.filter((m) => vers.some((v) => [m.from, ...(m.toRecipients || []), ...(m.ccRecipients || [])].some((x) => adr(x) === v.toLowerCase()))) : fil;
-  const dernier = candidats.slice().sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))[0] || null;
+  // aucun mail du fil retrouvé ne porte l'adresse exacte : réponse au dernier mail du fil, destinataire forcé (jamais un nouveau mail)
+  const dernier = (candidats.length ? candidats : fil).slice().sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))[0] || null;
   // fil vide et aucune adresse : rien à préparer, sans appel à l'IA (pas « sans adresse » : la conversation est connue)
   if (!dernier && !adressesRelance(r).length) return { ok: false, message: PAS_D_ADRESSE };
   const premier = premierMailDeMoi(fil);

@@ -3,6 +3,7 @@
 // un justificatif de 240 € alors que c'était Fideliance qui avait posé la question le 16/04/2026.
 
 import { PRENOM } from './_config.js';
+const jourParis = (/** @type {any} */ iso) => { const d = new Date(String(iso || '')); return iso && !isNaN(d.getTime()) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d) : ''; };
 export const CONSIGNE_ECHANGES = `AVANT D'EN PARLER À ${PRENOM.toUpperCase()}, relis deja_echange : si un point du brouillon a déjà été demandé, déjà reçu, déjà réglé, ou si c'est le destinataire lui-même qui a posé la question, corrige le brouillon (nouveau brouillon_mail) et dis-le à ${PRENOM}.`;
 
 /** Derniers échanges (reçus et envoyés) avec une adresse, du plus récent au plus ancien, sans les brouillons.
@@ -18,8 +19,8 @@ export function echangesAvec(messages, adresse, max = 12) {
     .sort((x, y) => String(y.receivedDateTime || '').localeCompare(String(x.receivedDateTime || '')))
     .slice(0, max)
     .map((m) => ({
-      ...(m.id && adr(m.from) === a ? { id: m.id } : {}), // 18/12 : id d'un mail REÇU, pour y répondre (repondreA) ; jamais d'un mail envoyé (relecture M1)
-      date: String(m.receivedDateTime || '').slice(0, 10),
+      ...(m.id ? { id: m.id } : {}), // 18/12 : pour répondre dans ce fil (repondreA) ; un mail envoyé par soi = réponse à tous sans soi (api/_ms.js createDraft)
+      date: jourParis(m.receivedDateTime), // 18/12 (relecture) : jour de Paris, pas UTC
       sens: adr(m.from) === a ? 'reçu' : 'envoyé',
       sujet: m.subject || '',
       extrait: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 300)
