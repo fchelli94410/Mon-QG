@@ -11,6 +11,9 @@ export function relevesDuCompte(compte, noms) {
   return noms.filter((n) => re.test(n)).sort();
 }
 
+/** Le relevé qui finit à `au` contient-il la fin de l'année `an` ? (dates AAAA-MM-JJ) */
+export const couvreFinAnnee = (/** @type {string|null|undefined} */ au, /** @type {number} */ an) => Boolean(au) && String(au) >= `${an}-12-31`;
+
 /**
  * Relevés à lire pour l'année, dans l'ordre ; `finDe(nom)` donne la fin de période lue dans le relevé (après lecture).
  * Retourne la liste des noms de l'année et ceux de l'année suivante à lire tant que la fin d'année n'est pas couverte.
@@ -21,12 +24,11 @@ export function relevesDuCompte(compte, noms) {
  */
 export function couvertureAnnee(anneeNoms, suivanteNoms, an, finDe) {
   const lus = [...anneeNoms];
-  const finAn = `${an}-12-31`;
-  if (anneeNoms.some((n) => String(finDe(n) || '') >= finAn)) return lus; // fin d'année déjà dans un relevé de l'année
+  if (anneeNoms.some((n) => couvreFinAnnee(finDe(n), an))) return lus; // fin d'année déjà dans un relevé de l'année
   for (const n of [...suivanteNoms].sort()) {
     lus.push(n);
     const f = finDe(n);
-    if (!f || f >= finAn) break;
+    if (!f || couvreFinAnnee(f, an)) break;
   }
   return lus;
 }

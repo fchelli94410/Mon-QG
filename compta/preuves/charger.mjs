@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
-import { couvertureAnnee } from './comptes.js';
+import { couvertureAnnee, couvreFinAnnee } from './comptes.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -90,8 +90,8 @@ async function main() {
     for (const f of c.annee) await lire(f);
     const suite = [];
     // fin d'année déjà couverte par un relevé de l'année (fin de période au 31/12) : aucun relevé de l'année suivante
-    const couverte = c.annee.some((/** @type {any} */ f) => String((lus.get(f.nom) || {}).au || '') >= `${AN}-12-31`);
-    if (!couverte) for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || x.au >= `${AN}-12-31`) break; }
+    const couverte = c.annee.some((/** @type {any} */ f) => couvreFinAnnee((lus.get(f.nom) || {}).au, AN));
+    if (!couverte) for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || couvreFinAnnee(x.au, AN)) break; }
     const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null);
     const lectures = noms.map((n) => lus.get(n));
     const tries = [...lectures].filter((l) => !l.erreur).sort((a, b) => String(a.au).localeCompare(String(b.au)));

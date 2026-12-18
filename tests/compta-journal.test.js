@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireReleve, jugerReleve, jugerChaine, banqueDuNom, VERSION_LECTEUR } from '../compta/preuves/releves.js';
-import { couvertureAnnee, relevesDuCompte } from '../compta/preuves/comptes.js';
+import { couvertureAnnee, couvreFinAnnee, relevesDuCompte } from '../compta/preuves/comptes.js';
 import { comparerBase, doublonsEntreReleves } from '../compta/preuves/charger.mjs';
 import { controlerLecture, chargerReleve, journalDuReleve, etatJournal, SUIVIS } from '../api/_compta_journal.js';
 
@@ -112,6 +112,12 @@ test('règle 10 : comptes suivis sans numéro complet ; banque du nom ; couvertu
   // relevé de décembre qui finit le 31/12 : rien de l'année suivante (bug vu au 1er chargement : janvier N26 lu en trop)
   assert.deepEqual(couvertureAnnee(['d12'], ['j1'], 2025, (n) => (n === 'd12' ? '2025-12-31' : '2026-01-31')), ['d12']);
   assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'j1' ? '2025-12-31' : n === 'd' ? '2025-12-01' : '2026-02-01')), ['d', 'j1']);
+  assert.equal(couvreFinAnnee('2025-12-31', 2025), true); assert.equal(couvreFinAnnee('2025-12-30', 2025), false); assert.equal(couvreFinAnnee(null, 2025), false);
+  // relevé de l'année illisible (fin vide) : l'année suivante est lue ; relevé de l'année qui finit après le 31/12 : rien de plus
+  assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'd' ? null : n === 'j1' ? '2026-01-05' : '2026-02-05')), ['d', 'j1']);
+  assert.deepEqual(couvertureAnnee(['d'], ['j1'], 2025, (n) => (n === 'd' ? '2026-01-03' : '2026-02-03')), ['d']);
+  // fin vide dans l'année suivante : la lecture s'arrête (l'écart « fin d'année non couverte » est donné par le chargeur)
+  assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'd' ? '2025-12-01' : n === 'j1' ? null : '2026-02-05')), ['d', 'j1']);
 });
 
 const lectureOk = () => { const r = lireReleve(lclFictif(), 'LCL'); return { ...r, empreinte: 'a'.repeat(64), version_lecteur: VERSION_LECTEUR }; };
