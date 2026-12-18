@@ -5,6 +5,8 @@ description: Méthode de Franck pour créer une nouvelle application ou faire la
 
 # Fabriquer ou refondre une application : la méthode de Franck
 
+> **Compta (ordre de Franck du 18/12/2026)** : pour tout ce qui touche aux chiffres comptables, la seule référence est `docs/PLAN-RECONSTRUCTION.md` (le cahier des charges compta, DECISIONS et les anciennes règles sont abandonnés). La lire avant tout travail compta.
+
 Cette méthode a été mise au point sur l'appli Mon QG (décembre 2026). Elle s'applique telle quelle, sans
 raccourci. Rien ne se code tant que ce n'est pas écrit et validé.
 

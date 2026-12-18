@@ -1,70 +1,92 @@
-# Plan de reconstruction de la comptabilité (18/12/2026) — SEULE référence compta
+# Plan de reconstruction de la comptabilité — SEULE référence compta (version 2, 18/12/2026)
 
-> Ordre de Franck du 18/12/2026 : les anciennes règles (cahier des charges compta, DECISIONS, règles `config/` antérieures au 18/12) sont abandonnées. Pour tout ce qui touche aux chiffres de la comptabilité, ce fichier est la seule référence. Une règle de classement n'est écrite qu'à l'étape 4, et seulement si un écart avec un juge extérieur la justifie (pièce + règle officielle PCG/BOFiP ; Fideliance n'est pas la vérité absolue : s'il a tort, on l'écrit avec la source).
-> Franck ne valide rien entre les étapes : chaque étape est jugée par son juge extérieur et son test bloquant ; compte rendu au coordinateur du projet.
+> Ordre de Franck du 18/12/2026 : les anciennes règles (cahier des charges compta, `docs/DECISIONS.md`, LISTE-100 pour la compta, règles `config/` antérieures au 18/12, test D72 sur le registre) sont abandonnées. Pour tout ce qui touche aux chiffres de la comptabilité, ce fichier est la seule référence. Toute session (Claude Code, appli Claude, robot de nuit) le lit avant de toucher à la compta.
+> Franck ne valide rien entre les étapes et ne veut pas de nouvelles avant la fin (ordre du 18/12, 9 h 34). Chaque étape est jugée par son juge extérieur et son test bloquant ; compte rendu au coordinateur du projet (la session Claude qui pilote le projet « finir mon QG compta »).
 
-## Ce qui change par rapport à avant
+## A. Règles (numérotées, à appliquer telles quelles)
+
+1. **Un journal par compte bancaire, pas par entité.** Chaque opération de banque = une ligne, une seule fois. Elle reçoit une entité (LMNP, FCI, Chelsy, perso) ou est ventilée en parts dont la somme = la ligne, au centime. Test bloquant permanent : pour chaque relevé, Σ des parts de toutes les entités = total du relevé. Contrepartie des lignes perso sur un compte qui porte du LMNP = compte de l'exploitant 108 (comme Fideliance).
+2. **Rien par défaut.** Une ligne sans règle reste « à classer » avec sa raison ; jamais « perso » par défaut, jamais deviné par ressemblance de libellé.
+3. **Règles de classement sans montant, sans date, sans numéro de ligne** : seulement libellé, contrepartie, compte, IBAN. Une exception à une seule ligne n'est permise qu'avec sa pièce (chemin du fichier). Plus de 5 % des lignes en exception = étape non finie.
+4. **Écarts acceptés écrits.** Tout écart gardé avec un juge est écrit dans `compta/ecarts-acceptes.json` (hors montants si public : identifiant de ligne, pièce, article PCG/BOFiP, relecteur). Interdit : recopier un chiffre de Fideliance pour faire tomber un écart. Fideliance n'est pas la vérité absolue : un écart tranché contre lui est listé « à corriger ou non sur 2025 déposée » ; il ne change jamais les chiffres 2025 du juge, seulement la règle pour 2026.
+5. **Aucun chiffre écrit à la main.** Seule saisie permise : « ligne avec pièce » (pièce obligatoire, montant lu dans la pièce par programme), pour les cas sans banque (espèces, paiement par un tiers). Tout autre outil d'écriture compta est retiré (étape 0).
+6. **Lu, jamais calculé** : brut et commission des plateformes, travaux payés par un gérant, échéances de prêt (capital, intérêts, assurance), TVA d'une facture, sont lus dans la pièce (relevé plateforme, compte rendu du gérant, tableau d'amortissement, facture), jamais recalculés.
+7. **Unité = le relevé.** L'année se coupe par date d'opération ; le solde au 31/12 de chaque compte = solde du relevé qui contient le 31/12 − mouvements après le 31/12, prouvé pour chaque compte.
+8. **Traçabilité.** Chaque ligne garde : fichier du relevé + empreinte SHA-256, page, rang ; règle appliquée (id + version) ; pièce reliée (chemin + empreinte). Un clic sur un total donne ses lignes.
+9. **Doublons.** Clé unique = compte + date + montant + libellé + rang dans le relevé ; un même mouvement lu deux fois (relevés qui se chevauchent) = une seule ligne (test).
+10. **Comptes suivis** listés dans `config/` avec date de début et de fin. Alerte « compte non suivi » (test bloquant) : nouveau dossier de relevés sous « Banques », virement d'un compte suivi vers un IBAN de Franck non suivi, prélèvement d'un tiers connu (impôts, assurance, plateforme) depuis un compte non suivi. Le compte entre dans la liste et passe l'étape 1 avant que l'année soit dite juste.
+11. **Preuves dans le dépôt, données hors dépôt.** Le dépôt est public : aucun montant, relevé ni numéro de compte complet dans le code, les tests ou les journaux GitHub. Les programmes de preuve vont dans `compta/preuves/` (Node, sans chiffre). Les données (lignes, totaux imprimés, empreintes des PDF) vont dans Supabase. Le test bloquant de recette lit Supabase et n'écrit que « OK n/n » ou « ÉCART relevé X » (jamais un montant). PDF changé (empreinte différente) = test rouge. Les tableaux détaillés restent dans le dossier du projet, refaits par le même programme.
+12. **Seuls tests compta bloquants = ceux des étapes de ce plan.** Les anciens tests compta (registre) sont retirés par un lot nommé, liste écrite fichier par fichier avec la raison « testait le registre ».
+13. **Écran pendant la reconstruction** : bandeau « anciens chiffres, non prouvés, en reconstruction » sur les écrans compta ; aucun ancien total affiché comme sûr. La sortie Excel a un nom différent de l'ancien registre et n'est jamais relue par le code (test).
+14. **Mise en ligne** : la PR de l'étape est ouverte ; tests de l'étape verts + relecture par un 2e agent (classe GRAVE toute valeur devinée ou recopiée) ; puis `git push origin HEAD:recette`, sans « validé » de Franck (ordres de Franck du 17/12 16 h 39 et du 18/12 9 h 34). Avant de pousser : vérifier que `recette` ne porte aucun commit d'un fil arrêté (D475, D404) ; sinon le retirer par `git revert`, jamais par écrasement. Si le mode auto bloque : le coordinateur joint les ordres de Franck ; si ça bloque encore, une seule demande à Franck d'un accord durable « mises en ligne compta des étapes du plan », écrit ensuite dans `CLAUDE.md`.
+15. **Documentation du même lot** : ce fichier (section « Avancement ») + le rapport d'étape dans le dossier du projet. Plus le cahier ni DECISIONS.
+
+## B. Les étapes, dans l'ordre
+
+On ne passe à l'étape suivante que quand le tableau d'écarts de l'étape est à 0 €, ou chaque écart est inscrit au registre des écarts acceptés (règle 4). On commence par la location meublée (LMNP) 2025, parce que Fideliance a fait ses comptes.
+
+### Étape 0. Couper l'ancien (avant l'étape 3)
+- Retirer du connecteur Mon QG les outils qui écrivent un chiffre ou une ligne compta : `ajouter_charge_lmnp`, `ajouter_recette_lmnp`, `corriger_ligne_lmnp`, `maj_report_lmnp`, `noter_chiffre`, `noter_bilan`, `noter_tva`, `decider_lmnp`, `decider_gestion` (et tout outil équivalent trouvé). Test bloquant : la liste des outils ne contient aucun outil d'écriture compta.
+- Arrêter les robots qui écrivent au registre ou au pointage (`lmnp-pointage.yml`, `lmnp-point.yml`, `bilan-nuit.yml`, partie compta de `controles-nuit.yml`, et tout autre trouvé).
+- Couper la maintenance de nuit (`maintenance.yml`) pour tout fichier compta (`api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`) jusqu'à la fin de l'étape 8.
+- Bandeau « anciens chiffres, non prouvés » (règle 13).
+- Consignes alignées : `CLAUDE.md`, `api/_regles.js` (lire_en_premier), les skills `fabrication-appli` et `maintenance-mon-qg`, 1re ligne de la mémoire du projet. Test bloquant : ces fichiers citent « PLAN-RECONSTRUCTION ».
+- Le calcul de la liasse (`api/_lmnp.js`) n'est gardé que s'il prend le journal en entrée et passe le juge de l'étape 6 ; le registre Excel n'est plus lu dès que le journal sert à l'écran.
+
+### Étape 1. Les relevés de banque 2025
+- **Quoi :** tous les relevés 2025 de tous les comptes qui portent l'entité (comptes trouvés en cherchant chaque montant du FEC dans tous les relevés rangés).
+- **Juge :** pour chaque relevé, solde de début + crédits − débits = solde de fin imprimé, au centime ; fin d'un relevé = début du suivant ; aucun trou du 01/01 au 31/12 ; solde au 31/12 prouvé (règle 7).
+- **Preuve :** tableau compte par compte, relevé par relevé.
+
+### Étape 2. Chaque opération dans la base
+- **A :** chaque opération lue (date, montant signé, libellé complet) ; Σ des lignes = totaux imprimés, au centime, par relevé.
+- **B :** chaque ligne dans Supabase (journal par compte, règle 1 ; traçabilité, règle 8 ; doublons, règle 9) ; test bloquant « base = relevés » (règle 11).
+
+### Étape 3. Plateformes, gérants, conciergerie
+- Pour chaque plateforme ou gérant : un compte intermédiaire propre (467 ou 411). Brut (706), commission (6226), travaux et charges payés par le gérant (6152, 6140) lus dans le relevé de la plateforme ou le compte rendu du gérant (CRG), jamais calculés. Versement = solde du compte intermédiaire qui part en banque.
+- Année d'un loyer = date de fin de séjour (règle d'engagement, écrite avec sa source BOFiP ; si Fideliance a fait autrement en 2025, l'écrire).
+- **Juge :** chaque versement = un crédit en banque, au centime ; totaux de l'année = Fideliance ; solde de chaque compte intermédiaire au 31/12 expliqué par les séjours non encore versés.
+
+### Étape 4. Classer chaque ligne
+- Chaque ligne reçoit une catégorie par une règle écrite (règles 2 et 3). Échéance de prêt ventilée d'après le tableau d'amortissement de la banque (pièce).
+- **Juge :** total de chaque catégorie = total du même compte chez Fideliance 2025, au centime ; Σ entités = relevé (règle 1) ; nombre d'exceptions donné (règle 3).
+
+### Étape 5. Les pièces, dans les deux sens
+- (a) Chaque débit classé en charge → ses pièces (une ou plusieurs, somme = débit). (b) Chaque facture rangée au nom d'une entité → son paiement (banque, compte intermédiaire, ou compte non suivi).
+- Payée depuis un compte non suivi : écriture 108 (apport de l'exploitant) avec la pièce ET la preuve de paiement ; sans preuve de paiement : « à prouver », hors total. Débit sans pièce : règle de prudence écrite (perso ou non déductible) avec sa source, jamais « probable ».
+- **Juge :** montant de la pièce = montant payé ; listes complètes « charge sans pièce » et « pièce sans paiement ».
+
+### Étape 6. Fin d'année
+- Registre des immobilisations = pièces (actes, factures de meubles) ; seuil et durées écrits une fois avec leur source (PCG, BOFiP LMNP), appliqués aussi en 2026. Inventaire de fin d'année avec pièces. Charges à payer, part perso.
+- **Juge :** tableau des amortissements Fideliance ligne par ligne ; chaque case de la liasse 2025 = liasse déposée, au centime.
+
+### Étape 7. FCI, Chelsy, perso
+- Mêmes étapes 1 à 6, avec en plus :
+  - **FCI :** juges = CA3 déposées (TVA collectée et déductible par période = journal), liasse IS 2065, FEC 2025 ; TVA lue sur chaque facture, jamais recalculée depuis un TTC ; devises : taux BCE du jour de l'opération, source écrite.
+  - **Chelsy :** régime fiscal (IR ou IS) écrit avec sa source avant de coder ; juge = ses comptes 2025.
+  - **Perso :** juge = avis d'impôt 2025 et IFU ; pas de liasse.
+- Si une échéance légale arrive avant (CA3 FCI), FCI passe avant les autres pour la TVA seule.
+
+### Étape 8. 2026
+- Seulement quand 2025 est juste pour les quatre.
+- **Juges 2026 :** (a) soldes enchaînés des relevés (étapes 1-2) ; (b) 0 ligne « à classer » ; (c) chaque ligne classée par une règle prouvée sur 2025 (liste figée, avec sa date) ou par une nouvelle règle écrite avec sa source PCG/BOFiP et relue par un 2e agent ; (d) chaque charge = pièce dont le montant = débit, au centime ; (e) chaque versement de plateforme ou gérant = son relevé (étape 3) ; (f) tableaux d'amortissement des prêts et des biens pour 164, 661, 68 ; (g) comparaison 2026/2025 par compte : tout écart de plus de 20 % ou de plus de 500 € expliqué ligne par ligne ; (h) déclarations déjà déposées (avis de taxe foncière, CA3, IFU) = montants du journal ; (i) aucun compte non suivi (règle 10).
+
+## C. Ce qu'on garde de l'ancien code
+Seulement ce qui passe le juge de son étape : la lecture des relevés (étape 1), le calcul de la liasse s'il prend le journal en entrée (étape 6). Le reste n'est pas gardé tant qu'il n'est pas prouvé.
+
+## D. Avancement (aucun montant ici : dépôt public)
+- Étape 1 (LMNP 2025) : TENUE le 18/12/2026. 5 comptes (LCL, BRED, Crédit Agricole : prêts ; Société Générale : versements des plateformes ; N26 : achats), 68 relevés, 0 écart, 0 trou. Preuve hors dépôt : dossier du projet `cause-profonde/etape-1/`. Reste à ajouter : solde au 31/12 de chaque compte (règle 7).
+- Étape 2A (LMNP 2025) : TENUE le 18/12/2026. 1 463 opérations lues, 136 totaux sur 136 égaux au centime. Preuve : `cause-profonde/etape-2/`. Programmes encore en Python hors dépôt : à porter dans `compta/preuves/` (règle 11).
+- Étape 0 : à faire avant l'étape 3.
+- Fait prouvé : le FEC LMNP 2025 du cabinet n'a aucun compte 512 (tout passe par 108000) ; le juge des soldes est la banque, le FEC juge les étapes 3, 4 et 6.
+
+## Annexe. Ce qui change par rapport à avant
 
 | Avant | Maintenant |
 |---|---|
-| Les chiffres partent du registre Excel, tapé à la main | L'Excel n'est plus jamais lu. Il devient une simple sortie |
-| La banque sert seulement à vérifier | Chaque opération de banque devient une ligne dans Supabase, toute seule, une seule fois |
-| On corrige ligne par ligne quand une erreur apparaît | Rien n'est tapé à la main. Une opération non classée = « à classer », jamais oubliée |
-| « Fait » dès que le code est écrit | « Fait » seulement quand le tableau d'écarts avec un juge extérieur est à 0 € |
-| Le juge, c'étaient nos propres tests | Le juge, ce sont tes relevés de banque et les comptes 2025 de Fideliance |
-| Chaque fil repart sans mémoire | Ce plan est écrit dans le code ; chaque fil le lit avant de travailler |
-
-## Les 8 étapes, dans l'ordre
-
-On ne passe à l'étape suivante que quand le tableau d'écarts de l'étape est à 0 € (ou chaque écart expliqué par une pièce et une règle officielle).
-On commence par la location meublée (LMNP) 2025, parce que Fideliance a fait ses comptes : on sait quel est le bon résultat.
-
-### Étape 1. Les relevés de banque 2025
-- **Quoi :** lire tous les relevés 2025 des comptes de la location meublée.
-- **Juge :** pour chaque mois, solde de début + opérations = solde de fin imprimé par la banque, au centime. Le solde de fin d'un mois = le solde de début du suivant. Aucun mois manquant.
-- **Preuve montrée :** un tableau compte par compte, mois par mois, avec l'écart (0,00 €).
-
-### Étape 2. Chaque opération dans la base
-- **Quoi :** chaque opération des relevés devient une ligne dans Supabase (date, montant, libellé, compte, relevé d'origine).
-- **Juge :** nombre de lignes et totaux de la base = ceux des relevés, au centime, pour chaque mois.
-- **Preuve montrée :** même tableau, base contre relevés.
-
-### Étape 3. Airbnb, Booking, Abritel, gérants, conciergerie
-- **Quoi :** lire leurs relevés de versements, comme des comptes à part.
-- **Juge :** chaque versement = un crédit sur ta banque, au centime ; leurs totaux de l'année = ceux de Fideliance.
-- **Preuve montrée :** liste des versements reliés, et liste de ceux qui ne le sont pas.
-
-### Étape 4. Classer chaque ligne
-- **Quoi :** chaque ligne reçoit une catégorie (loyer, type de charge, perso, prêt, virement entre tes comptes) par une règle écrite. Sans règle : « à classer ».
-- **Juge :** total de chaque catégorie = total du même compte chez Fideliance 2025, au centime.
-- **Preuve montrée :** tableau catégorie par catégorie, et chaque écart ligne par ligne.
-
-### Étape 5. Les factures
-- **Quoi :** relier chaque charge à sa facture rangée.
-- **Juge :** montant de la facture = montant payé en banque.
-- **Preuve montrée :** liste complète des charges sans facture.
-
-### Étape 6. Le bilan de fin d'année
-- **Quoi :** amortissements, charges à payer, part perso.
-- **Juge :** chaque case de la liasse 2025 = liasse déposée par Fideliance, au centime.
-- **Preuve montrée :** la liasse calculée à côté de la liasse déposée, case par case.
-
-### Étape 7. Pareil pour FCI, puis Chelsy, puis le perso
-- Mêmes étapes 1 à 6, juge = comptes 2025 de chacune.
-
-### Étape 8. 2026
-- Seulement quand 2025 est juste au centime pour les quatre.
-- Même chaîne, déjà prouvée. Juge : soldes de tes relevés 2026 ; plus de cabinet pour comparer, donc chaque ligne doit être classée et justifiée.
-
-## Ce qui garantit que ça ne recommence pas
-1. Chaque étape a son test automatique qui bloque toute mise en ligne si l'écart n'est plus à 0 €.
-2. Aucun outil ne permet plus d'écrire un chiffre à la main.
-3. Un chiffre non prouvé s'affiche « à prouver », jamais comme sûr.
-
-## Ce qu'on garde de l'ancien code
-Seulement ce qui passe le juge de son étape : la lecture des relevés (étape 1), le calcul de la liasse (étape 6). Le reste n'est pas gardé tant qu'il n'est pas prouvé.
-
-## Avancement (aucun montant ici : dépôt public, D104)
-- Étape 1 (LMNP 2025) : TENUE le 18/12/2026. 5 comptes (LCL, BRED, Crédit Agricole : prêts ; Société Générale : versements des plateformes ; N26 : achats), 68 relevés, 0 écart, 0 trou. Comptes trouvés en cherchant chaque montant du FEC 2025 dans tous les relevés rangés. Preuve hors dépôt : dossier du projet `cause-profonde/etape-1/` (tableau + programmes `soldes.py`, `soldes2.py`, `chaine.py`, `match.py`).
-- Étape 2 (LMNP 2025) : en cours.
-- Fait prouvé en route : le FEC LMNP 2025 du cabinet n'a aucun compte 512 (tout passe par 108000) ; le juge des soldes est donc la banque, le FEC juge les étapes 4 et 6.
+| Les chiffres partent du registre Excel, tapé à la main | L'Excel n'est plus jamais lu ; il devient une sortie |
+| La banque sert seulement à vérifier | Chaque opération de banque devient une ligne, une seule fois |
+| Lignes « perso » par défaut, règles avec des montants | « À classer » sans règle ; règles sans montant ni date |
+| « Fait » dès que le code est écrit | « Fait » quand le tableau d'écarts avec un juge extérieur est à 0 € |
+| Le juge, c'étaient nos propres tests | Le juge : relevés, pièces, comptes Fideliance 2025, règles officielles |
+| Chaque fil repart sans mémoire | Ce plan est dans le code ; chaque fil le lit avant de travailler |

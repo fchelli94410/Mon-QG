@@ -22,6 +22,7 @@ But : zéro bug, appli aussi rapide qu'avant, le moins de travail (et de consomm
 6. Écris dans `bilan.txt` une seule ligne, en français simple, sans jargon : ce qui a été corrigé, ou « rien à corriger », ou ce que tu n'as pas pu corriger et pourquoi.
 
 ## Interdits
+- Compta en reconstruction (`docs/PLAN-RECONSTRUCTION.md`, ordre de Franck du 18/12/2026) : ne touche à AUCUN fichier compta (`api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`, `robots/pointage*`, `config/lmnp*`) ni à leurs tests, même si un test compta échoue : écris « À décider : test compta » dans `bilan.txt`.
 - Ne jamais toucher aux règles de Franck (`api/_regles.js`), aux secrets, à `vercel.json` (sauf bug prouvé), ni aux workflows.
 - Ne jamais envoyer, supprimer ou déplacer un mail, ni appeler une API réelle : les tests utilisent de fausses données.
 - Pas de nouvelle dépendance, pas de service payant, pas de nouvelle fonctionnalité, pas de refonte : seulement des corrections.

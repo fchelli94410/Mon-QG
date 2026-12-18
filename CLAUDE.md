@@ -1,19 +1,26 @@
 # Mon QG : règles pour Claude
 
+## En tête : COMPTABILITÉ (ordre de Franck du 18/12/2026)
+- COMPTA = `docs/PLAN-RECONSTRUCTION.md` SEUL. Le lire en entier avant de toucher à un chiffre, à un fichier `api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`, ou à un robot compta.
+- ABANDONNÉS pour la compta (ordre de Franck du 18/12, ~1 080 anciennes règles) : `docs/CAHIER-DES-CHARGES-COMPTA.md`, `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, LISTE-100, les règles `config/` antérieures au 18/12, le test D72 sur le registre, le registre Excel comme source. Ne pas les appliquer, ne pas coder dessus.
+- Pour la compta, les sections plus bas marquées « non compta » ne s'appliquent pas ; en cas de conflit, le plan gagne.
+- Franck ne valide rien et ne veut pas de nouvelles avant que l'appli soit fiable (18/12 9 h 34) : compte rendu au coordinateur du projet.
+
 ## En tête (Franck, 15/12/2026 18 h 54)
-- (18/12/2026, ordre de Franck) COMPTA = docs/PLAN-RECONSTRUCTION.md SEUL. Le cahier des charges compta, docs/DECISIONS.md et les règles `config/` antérieurs au 18/12/2026 sont ABANDONNÉS : ne pas les appliquer, ne pas coder dessus. Une étape à la fois, juge extérieur (relevés, comptes Fideliance 2025, pièces, PCG/BOFiP), écart 0 € avant l'étape suivante.
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
-- LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313).
+- LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313). Ne s'applique plus à la compta.
 - Tout ce qui est indépendant avance en parallèle, sans pause.
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
 - Vercel gratuit : 100 mises en ligne par jour au plus, sinon tout est bloqué 24 h.
 - Pendant le travail : commits et envois seulement sur la branche `claude/...` (elle ne se construit pas, voir vercel.json).
 - Mise en ligne : UNE fois par lot de corrections, quand tout est fini et `npm test` à 0 échec, par `git push origin HEAD:recette` (jamais directement sur main). Le robot `.github/workflows/recette.yml` relance les tests et pousse sur main seulement si tout passe ; s'il bloque, fusionner origin/main puis repousser.
-- Avant chaque mise en ligne (décision de Franck du 07/12/2026) : lui envoyer un résumé de 5 lignes en mots simples et attendre son « validé ». Il contrôle aussi les résultats visibles (ex. l'Excel du tableau des sites, le nombre de nuits 2026 de Saint-Maurice).
+- Plus aucune demande de « validé » à Franck avant une mise en ligne (ordre de Franck du 17/12/2026 16 h 39 : « arrête de me demander les mises en ligne, mets-les tout seul » ; confirmé le 18/12 9 h 34). Condition : `npm test` à 0 échec + relecture par un 2e agent. Compta : chemin exact = règle 14 du plan.
+- Avant de pousser sur `recette` : vérifier qu'elle ne porte aucun commit d'un fil arrêté (ex. D475, D404) ; sinon le retirer par `git revert`, jamais par écrasement.
 - Le projet Vercel « product-builder » est un doublon : sa construction est coupée (commande d'ignorance `exit 0`). Ne pas la rallumer.
 
-## Documentation à jour dans le même lot (règle de Franck du 09/12/2026, docs/DECISIONS.md D35)
+## Documentation à jour dans le même lot (règle de Franck du 09/12/2026, D35) — non compta
+- Compta : la doc du lot = `docs/PLAN-RECONSTRUCTION.md` (section Avancement) + rapport d'étape (règle 15 du plan), plus le cahier ni DECISIONS.
 - Chaque changement de code mis en ligne met à jour, dans le même commit : `docs/CAHIER-DES-CHARGES-COMPTA.md` (exigence, colonnes Code et Réel), `docs/DECISIONS.md` (toute décision de Franck, avec sa date et sa source), `docs/LISTE-100.md` et `docs/MATRICE-EXIGENCES.md` (ou les fichiers « -AGENDA » pour l'organisation). Sans cela, le lot n'est pas fini.
 - Pourquoi : le 08/12, 108 changements étaient en ligne sans trace dans le cahier (DC33) ; le cahier doit permettre de refaire l'appli à l'identique.
 
@@ -27,9 +34,9 @@
 - Règle déjà écrite dans le skill fabrication-appli (section 6) : toute valeur affichée vient d'une source lue (fichier, relevé, mail), jamais d'une déduction entre plusieurs fichiers ou d'une supposition.
 - Si la source manque ou est douteuse : « incomplet » ou « à vérifier », avec ce qu'il faut fournir. Jamais un chiffre déduit.
 - Chaque consigne envoyée à un agent la recopie ; chaque relecture classe GRAVE toute valeur déduite au lieu d'être lue.
-- Avant toute recherche sur Internet ou toute réponse sur un sujet déjà travaillé : lire d'abord ce qui existe (docs/ETUDE-*.md, docs/DECISIONS.md, outil memoire). Une étude ou une décision déjà validée passe avant un résultat web, surtout s'il est plus ancien (rappel de Franck du 07/12/2026 : export Airbnb redonné à tort).
+- Avant toute recherche sur Internet ou toute réponse sur un sujet déjà travaillé : lire d'abord ce qui existe (compta : docs/PLAN-RECONSTRUCTION.md ; ailleurs : docs/ETUDE-*.md, docs/DECISIONS.md, outil memoire). Une étude ou une décision déjà validée passe avant un résultat web, surtout s'il est plus ancien (rappel de Franck du 07/12/2026 : export Airbnb redonné à tort).
 
-## Erreurs de méthode à ne plus refaire (décision de Franck du 09/12/2026, docs/DECISIONS.md D72)
+## Erreurs de méthode à ne plus refaire (décision de Franck du 09/12/2026, D72) — compta : remplacé par le plan (test D72 et maquettes non applicables)
 - Un chiffre = une source unique ; chaque écran la réutilise, jamais un nouveau calcul.
 - Test bloquant sur les vrais chiffres : l'appli refait 2025 et `npm test` échoue si un total diffère des comptes Fideliance (un écran de comparaison ne suffit pas). Codé le 13/12/2026 : `tests/d72-2025-bloquant.test.js` (D92).
 - Chaque robot prend l'année en paramètre ; un test le fait tourner sur une année close (le robot du pointage ne lisait que l'année en cours, D71).
