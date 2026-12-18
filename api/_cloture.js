@@ -6,7 +6,7 @@
 //  - Chaque nuit (bilan-nuit) : instantané recalculé et comparé ; un centime de différence = alerte bloquante
 //    « exercice clos modifié », avec les comptes en cause. Une correction après clôture = écriture inverse sur l'exercice suivant.
 import { createHash } from 'node:crypto';
-import { porteEcriture } from './_porte.js';
+import { porteEcriture, refuserEcritureCompta } from './_porte.js';
 import { valeurEtat } from './_etat.js';
 import { IDS_SOCIETES, chiffresSociete } from './_config.js';
 
@@ -39,9 +39,10 @@ export function differences(avant, apres) {
 
 /**
  * Clôture : refus si l'exercice est déjà clos (jamais d'écrasement), ou si la sauvegarde n'est pas récente.
- * @param {{ op: string, an: number, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, deposer?: (chemin: string, texte: string) => Promise<any>, maintenant?: string }} o
+ * @param {{ op: string, an: number, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, deposer?: (chemin: string, texte: string) => Promise<any>, maintenant?: string, env?: any }} o
  */
-export async function cloturer({ op, an, lire, ecrire, deposer, maintenant = new Date().toISOString() }) {
+export async function cloturer({ op, an, lire, ecrire, deposer, maintenant = new Date().toISOString(), env }) {
+  refuserEcritureCompta(env); // 18/12 : étape 0 du plan de reconstruction (clôture = écriture compta)
   if (!SOCIETES_CLOTURE.includes(op)) throw Object.assign(new Error(`société inconnue : ${op}`), { status: 400 });
   const s = lire && ecrire ? null : await import('./_souvenirs.js');
   const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);

@@ -206,9 +206,10 @@ export function formulaireDansPiece(fiche, f) {
 }
 /**
  * @param {{ op: string, an: number, periode: string, formulaire: string, collectee: number, deductible: number, netAPayer: number, creditReporte?: number, creditDegage?: number, relu?: any, source: string, empreinte: string }} a
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: string, config?: any }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: string, config?: any, env?: any }} [o]
  */
-export async function importerDeclarationTVA(a, { lire, ecrire, maintenant = new Date().toISOString(), config } = {}) {
+export async function importerDeclarationTVA(a, { lire, ecrire, maintenant = new Date().toISOString(), config, env } = {}) {
+  (await import('./_porte.js')).refuserEcritureCompta(env); // 18/12 : étape 0 du plan de reconstruction
   const op = String(a.op || '').toLowerCase(), an = Number(a.an), periode = String(a.periode || '').trim().toUpperCase();
   const C = await import('./_config.js'); // 07/12 (T13) : sociétés et chiffres lus dans les réglages
   if (!C.SOCIETES_TENUES.some((x) => x.id === op)) return { erreur: `société inconnue (${C.SOCIETES_TENUES.map((x) => x.id).join(' ou ')})` };

@@ -48,5 +48,15 @@ test('PLAN-RECONSTRUCTION étape 0 : en production, la porte refuse toute écrit
   assert.equal(ecritureComptaCoupee({}), false);
   await assert.rejects(porteEcriture({ periode: { decl: 'lmnp', an: 2026 }, env: { VERCEL: '1' }, lire: async () => ({ quand: new Date().toISOString() }) }), /Écriture compta coupée/);
   const r = await porteEcriture({ env: { VERCEL: '1' }, lire: async () => ({ quand: new Date().toISOString() }) });
-  assert.equal(r.ok, true, 'les écritures hors compta (fiches des pièces, signature) restent permises');
+  assert.equal(r.ok, true, 'les écritures hors compta (fiches des pièces) restent permises');
+});
+
+test('PLAN-RECONSTRUCTION étape 0 : en production, clôture, déclaration TVA, saisie de déclaration et choix d’un chiffre sont refusés aussi', async () => {
+  const PROD = { VERCEL: '1' };
+  const rien = async () => { throw new Error('ne doit pas être appelé'); };
+  const { cloturer } = await import('../api/_cloture.js');
+  await assert.rejects(cloturer({ op: 'x', an: 2025, lire: rien, ecrire: rien, env: PROD }), /Écriture compta coupée/);
+  const { importerDeclarationTVA } = await import('../api/_tva_declarations.js');
+  await assert.rejects(importerDeclarationTVA(/** @type {any} */ ({}), { lire: rien, ecrire: rien, env: PROD }), /Écriture compta coupée/);
+  for (const f of ['api/_ops_compta.js', 'api/_trancher.js']) assert.match(lire(f), /refuserEcritureCompta\(/, f + ' passe par le refus');
 });

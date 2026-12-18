@@ -53,7 +53,7 @@ export async function codesPdf(feuille) {
 
 /**
  * @param {string} op @param {any} req @param {any} res
- * @param {{ jeton?: () => Promise<string|null>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, chiffres?: any, aujourdhui?: string, texteDe?: any }} [deps] (tests)
+ * @param {{ jeton?: () => Promise<string|null>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, chiffres?: any, aujourdhui?: string, texteDe?: any, env?: any }} [deps] (tests)
  */
 export async function traiter(op, req, res, deps = {}) {
   if (!guard(req, res)) return;
@@ -107,6 +107,7 @@ export async function traiter(op, req, res, deps = {}) {
         // 07/12 (V6, point 35) : la 1re saisie d'une source (recopie ou PDF) est un relevé, pas une modification ; REMPLACER une
         // saisie déjà gardée d'une période signée exige un motif écrit, et la version (avant, après, motif, qui, quand) est gardée
         const porte = await import('./_porte.js');
+        porte.refuserEcritureCompta(deps.env); // 18/12 : étape 0 du plan de reconstruction (1re saisie comprise)
         const remplace = gardee && (saisie.depuisPdf ? gardee.pdf : gardee.manuel);
         const { verrou } = await porte.porteEcriture({ ...(deps.lire ? { lire: () => etatLire('sauvegarde') } : {}), ...(remplace ? { periode: { decl, an }, motif: corps && corps.motif, lireEtat: etatLire } : {}) });
         let ajout = /** @type {any} */ ({ cases: saisie.cases, totaux: saisie.totaux });

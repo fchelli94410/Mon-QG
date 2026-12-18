@@ -78,8 +78,11 @@ jobs:
           # aux scripts ni aux paquets (changements et nouveaux fichiers annulés), pour qu'aucun code d'agent ne lise la clé par un test
           git checkout -- tests scripts package.json package-lock.json 2>/dev/null || true
           # 18/12/2026 (étape 0 de docs/PLAN-RECONSTRUCTION.md) : compta en reconstruction : aucune correction de nuit sur un fichier compta
-          git checkout -- 'api/_lmnp*' 'api/_compta*' 'api/_ecritures*' 'config/lmnp*' 'robots/pointage*' compta 2>/dev/null || true
-          git clean -fdq -- compta 2>/dev/null || true
+          # (une pathspec à la fois : une seule absente ferait échouer tout le checkout)
+          for P in 'api/_lmnp*' 'api/_compta*' 'api/_ecritures*' 'api/_gestion*' 'api/_tva*' 'api/_chiffres*' 'api/_trancher*' 'api/_cloture*' 'api/_signature*' 'api/_ops_compta*' 'api/_porte*' 'api/_bilan*' 'api/_banque*' 'config/lmnp*' 'robots/pointage*' 'compta'; do
+            git checkout -- "$P" 2>/dev/null || true
+            git clean -fdq -- "$P" 2>/dev/null || true
+          done
           git clean -fdq -- .github .claude tests scripts 2>/dev/null || true
           if git diff --quiet; then echo "etat=rien" >> "$GITHUB_OUTPUT"; exit 0; fi
           if bash tests/syntaxe.sh && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs; then
