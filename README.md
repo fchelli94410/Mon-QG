@@ -13,8 +13,8 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire ; `docs/fonctions-memoire.sql` : fonctions SQL de la mémoire.
 5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
-7. Compta, un document par niveau : cadrage, cahier des charges, décisions (ci-dessous) ; les anciens plans sont dans `docs/archives/`.
-8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : cahier des charges unique de la compta (4 déclarations), version 2 du 05/12 (77 exigences numérotées, priorités MoSCoW), validée le 05/12/2026 ; seule liste de travail.
+7. **Compta (18/12/2026) : `docs/PLAN-RECONSTRUCTION.md` est la seule référence** ; les documents compta ci-dessous sont abandonnés (ordre de Franck), gardés pour l'historique. Ancienne organisation : un document par niveau : cadrage, cahier des charges, décisions (ci-dessous) ; les anciens plans sont dans `docs/archives/`.
+8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : ancien cahier des charges de la compta, REMPLACÉ le 18/12/2026 par `docs/PLAN-RECONSTRUCTION.md`.
    `docs/SPECIFICATIONS-COMPTA.md` : spécifications fonctionnelles de la compta (étape 3 sur 10 : écrans, feuille de contrôle, règles de calcul, cas particuliers), validées le 05/12/2026.
    `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` : spécifications techniques de la compta (étape 4 sur 10 : données, verrou, robots, sécurité), validées le 05/12/2026.
    `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), validée le 05/12/2026 ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.

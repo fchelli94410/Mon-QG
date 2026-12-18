@@ -12,8 +12,9 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 
 | Fichier | Rôle | État |
 |---|---|---|
+| `docs/PLAN-RECONSTRUCTION.md` | SEULE référence compta depuis le 18/12/2026 (ordre de Franck) : règles, étapes 0 à 8, juges extérieurs, avancement | en vigueur (v2 du 18/12/2026) |
 | `docs/CADRAGE-COMPTA.md` | Note de cadrage de la compta (étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | validée le 05/12/2026, figée |
-| `docs/CAHIER-DES-CHARGES-COMPTA.md` | Cahier des charges de la compta (étape 2 sur 10) : 77 exigences numérotées et priorisées | v2 validée le 05/12/2026, figée |
+| `docs/CAHIER-DES-CHARGES-COMPTA.md` | Cahier des charges de la compta (étape 2 sur 10) : 77 exigences numérotées et priorisées | remplacé le 18/12/2026 par `PLAN-RECONSTRUCTION.md` |
 | `docs/SPECIFICATIONS-COMPTA.md` | Spécifications fonctionnelles de la compta (étape 3 sur 10) : écrans, feuille de contrôle, règles de calcul, cas particuliers, alertes | v1.0 validée le 05/12/2026, figée |
 | `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` | Spécifications techniques de la compta (étape 4 sur 10) : données, verrou des écritures, feuille de contrôle, robots, sécurité, conservation | v1.0 validée le 05/12/2026, figée |
 | `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
