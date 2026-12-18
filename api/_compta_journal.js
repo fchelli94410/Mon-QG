@@ -10,8 +10,8 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { jugerReleve, VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
-/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null }[] }} */
 const req = createRequire(import.meta.url);
+/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null }[] }} */
 export const SUIVIS = req('../config/comptes-suivis.json');
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent).join('/');
