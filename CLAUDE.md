@@ -1,6 +1,7 @@
 # Mon QG : règles pour Claude
 
 ## En tête (Franck, 15/12/2026 18 h 54)
+- (18/12/2026) Chiffres compta : suivre docs/PLAN-CHIFFRES-SURS.md, une étape à la fois, juge extérieur (relevés, comptes Fideliance 2025), écart 0 € avant l'étape suivante.
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
 - LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313).
 - Tout ce qui est indépendant avance en parallèle, sans pause.
