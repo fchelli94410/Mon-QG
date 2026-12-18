@@ -61,7 +61,7 @@ export const lignesEtatGestion = (d, etat) => (d.groupes || []).flatMap((g) => g
 // C79 : description de brouillon_mail cohérente avec la police réglée (aucune phrase sur la police si rien n'est réglé).
 /** @param {string} [nom] police réglée (« Nom 12 »), vide si aucune */
 /** Message du refus d'un nouveau mail quand un échange existe déjà (règle de Franck du 18/12). @param {string} dest */
-export const refusNouveauMail = (dest) => `Un échange existe déjà avec ${dest} : aucun brouillon créé. Réponds dans le bon fil (repondreA = id du mail, ou recherche) pour garder l'historique. Nouveau mail seulement si aucun de ces échanges ne porte sur ce sujet : rappelle avec nouveau = true et un texte qui dit tout le contexte (quoi, quand, ce qui est attendu).`;
+export const refusNouveauMail = (dest) => `Un échange existe déjà avec ${dest} : aucun brouillon créé. Réponds dans le bon fil (repondreA = id d'un mail reçu de la liste, ou recherche) pour garder l'historique. Nouveau mail seulement si aucun de ces échanges ne porte sur ce sujet : rappelle avec nouveau = true et un texte qui dit tout le contexte (quoi, quand, ce qui est attendu).`;
 export const descBrouillon = (nom = nomPolice()) => `Range un mail en BROUILLON dans l'Outlook de ${PRENOM}${nom ? `, toujours en ${nom}` : ''}. Jamais envoyé : c'est ${PRENOM} qui envoie. À utiliser à la place du connecteur Microsoft 365${nom ? ' (qui ne garde pas la police)' : ''}. Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou de l'objet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet (objet du mail), texte. RÈGLE DE ${PRENOM} (18/12) : un brouillon est TOUJOURS une réponse dans le fil d'un mail qui existe, avec son historique ; s'il existe déjà un échange avec l'adresse, le nouveau mail est refusé et la liste des échanges est renvoyée : réponds dans le bon fil (repondreA). Nouveau mail seulement si aucun échange ne porte sur ce sujet (nouveau = true) ; son texte doit alors se comprendre SEUL : quoi, sur quoi, depuis quand (dates), références et montants, ce qui est attendu. Une relance dit toujours la date du premier mail et le fait précis, jamais « ma demande » ou « l'erreur rencontrée » sans dire laquelle. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.`;
 export const OUTILS = [
   {
@@ -205,7 +205,9 @@ export const OUTILS = [
       // 18/12 (Franck) : « tu ne fais pas un brouillon sans l'historique ». Nouveau mail alors qu'un échange existe avec cette
       // adresse : refusé, la liste des échanges revient pour répondre dans le bon fil (sauf nouveau = true, sujet sans rapport).
       if (!id && !a.nouveau) {
-        const avant = await chercherEchanges(at, dest);
+        // relecture M3 : Outlook muet = on ne sait pas s'il existe un échange : pas de brouillon (jamais un mail sans historique par panne)
+        const avant = await chercherEchanges(at, dest, { strict: true }).catch(() => null);
+        if (!avant) return { erreur: `Outlook ne répond pas : impossible de vérifier s'il existe déjà un échange avec ${dest}. Réessaie dans un moment.` };
         if (avant.length) return { brouillon_cree: false, deja_echange: avant, message: refusNouveauMail(dest) };
       }
       const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte, copie: a.copie });

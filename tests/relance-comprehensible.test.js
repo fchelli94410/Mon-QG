@@ -75,9 +75,42 @@ test('aucun mail sur ce sujet : nouveau mail autonome (date, objet, attendus) ; 
   assert.ok(b.ok);
   assert.equal(appels.filter((x) => /createReply/.test(x.u)).length, 0);
   const post = appels.find((x) => x.m === 'POST').b;
-  assert.match(post.body.content, /Exemple Identité[\s\S]*11\/12\/2026[\s\S]*marche à suivre pour débloquer le compte/);
+  assert.match(post.body.content, /Exemple Identité[\s\S]*marche à suivre pour débloquer le compte/);
+  assert.doesNotMatch(post.body.content, /mon mail du/, 'sans fil lu, aucune date citée (envoye_le n’est pas lu dans un mail)');
   assert.doesNotMatch(post.body.content, /accusé/, 'un élément déjà reçu n’est pas redemandé');
   assert.equal(choisirFil({ objet: 'Devis toiture' }, [{ conversationId: 'A', subject: 'Facture', receivedDateTime: '2026-12-01' }]), null);
+});
+
+test('relecture : date lue dans le fil (heure de Paris), jamais envoye_le ; fil retrouvé = réponse à l’adresse de l’attente', async () => {
+  // mail de Franck envoyé le 12/12 à 0 h 30 heure de Paris (11/12 23 h 30 UTC) ; envoye_le (création de l'attente) = 18/12
+  const fil = [{ ...filExemple()[0], sentDateTime: '2026-12-11T23:30:00Z', receivedDateTime: '2026-12-11T23:30:00Z' },
+    { id: 'M2', conversationId: 'C1', subject: 'RE: Erreur application Exemple Identité', from: { emailAddress: { address: 'autre@exemple.test' } }, toRecipients: [{ emailAddress: { address: MOI } }], receivedDateTime: '2026-12-13T10:00:00Z', uniqueBody: { content: 'je transmets' } }];
+  const { f, appels } = fauxOutlook({ fil, recherche: [{ id: 'M1', conversationId: 'C1', subject: 'Erreur application Exemple Identité', receivedDateTime: '2026-12-11T23:30:00Z' }] });
+  const b = await preparerRelance('AT', { ...ATTENTE, conversation_id: null, envoye_le: '2026-12-18' }, { f, ia: async () => null });
+  assert.match(b.texte, /mon mail du 12\/12\/2026/);
+  assert.doesNotMatch(b.texte, /18\/12/);
+  assert.ok(appels.some((x) => /\/messages\/M1\/createReplyAll$/.test(x.u)), 'réponse au dernier mail où l’adresse de l’attente figure (pas celui d’autre@)');
+  const patch = appels.find((x) => x.m === 'PATCH').b;
+  assert.deepEqual(patch.toRecipients.map((x) => x.emailAddress.address), ['support@exemple-identite.test']);
+});
+
+test('relecture : panne Outlook pendant la recherche = erreur (retentée), jamais un nouveau mail ; 400 sur uniqueBody = relu sans', async () => {
+  const appels = [];
+  const panne = async (u, o = {}) => { appels.push(o.method || 'GET'); return /\$search=/.test(u) ? { ok: false, status: 503 } : { ok: true, json: async () => ({ id: 'B2' }) }; };
+  await assert.rejects(preparerRelance('AT', { ...ATTENTE, conversation_id: null }, { f: panne, ia: async () => null }), /Outlook 503/);
+  assert.ok(!appels.includes('POST'), 'aucun brouillon créé');
+  const { f, appels: a2 } = fauxOutlook();
+  const f400 = async (u, o) => (/uniqueBody/.test(u) && /\$filter=/.test(u) ? { ok: false, status: 400 } : f(u, o));
+  const b = await preparerRelance('AT', ATTENTE, { f: f400, ia: async () => null });
+  assert.ok(b.ok && a2.some((x) => /createReplyAll$/.test(x.u)));
+});
+
+test('relecture : un seul mot commun, un nombre ou deux fils à égalité = aucun fil', () => {
+  const m = (c, s) => ({ conversationId: c, subject: s, receivedDateTime: '2026-12-01' });
+  assert.equal(choisirFil({ objet: 'Attestation assurance 2026' }, [m('A', 'Facture 2026')]), null);
+  assert.equal(choisirFil({ objet: 'Attestation assurance habitation' }, [m('A', 'Assurance auto')]), null);
+  assert.equal(choisirFil({ objet: 'Attestation assurance habitation' }, [m('A', 'Attestation assurance auto'), m('B', 'Assurance attestation 2025')]), null);
+  assert.equal(choisirFil({ objet: 'Attestation assurance habitation' }, [m('A', 'Attestation assurance habitation'), m('B', 'Attestation assurance auto')]), 'A');
 });
 
 test('outils purs : date citée, texte de secours, historique dans l’ordre', () => {
@@ -85,8 +118,10 @@ test('outils purs : date citée, texte de secours, historique dans l’ordre', (
   assert.equal(dateCitee('mon mail du 11 décembre', '2026-12-11'), true);
   assert.equal(dateCitee('mon mail du 12/11', '2026-12-11'), false);
   assert.equal(dateCitee('rien', null), true);
-  assert.equal(relanceComprehensible(`Bonjour,\nOù en est ma demande ?\n${PRENOM}`, { envoye_le: '2026-12-11' }), false);
-  const t = texteParDefaut({ objet: 'Devis cuisine', contact: 'Paul Girard', envoye_le: '2026-12-01' }, { origine: ORIGINE });
+  assert.equal(dateCitee('mon mail du 5 déc.', '2026-12-05'), true);
+  assert.equal(dateCitee('le 3 fevrier', '2026-02-03'), true);
+  assert.equal(relanceComprehensible(`Bonjour,\nOù en est ma demande ?\n${PRENOM}`, '2026-12-11'), false);
+  const t = texteParDefaut({ objet: 'Devis cuisine', contact: 'Paul Girard', envoye_le: '2026-12-09' }, { origine: ORIGINE, premierLe: '2026-12-01' });
   assert.match(t, /^Bonjour Paul,\n\n.*Devis cuisine \(mon mail du 01\/12\/2026\)/);
   assert.match(t, /Pour rappel, je vous écrivais : « L'application/);
   assert.ok(t.endsWith(PRENOM));
@@ -101,8 +136,10 @@ test('ecrireRelance sans IA : texte de secours qui cite le message d’origine',
 
 test('brouillon_mail : nouveau mail refusé si un échange existe avec l’adresse (id renvoyé pour répondre dans le fil)', () => {
   const src = fs.readFileSync('api/_outils_notes.js', 'utf8');
-  assert.match(src, /if \(!id && !a\.nouveau\) \{\s*const avant = await chercherEchanges\(at, dest\);\s*if \(avant\.length\) return \{ brouillon_cree: false/);
+  assert.match(src, /if \(!id && !a\.nouveau\) \{[\s\S]{0,400}if \(avant\.length\) return \{ brouillon_cree: false/);
   assert.match(src, /TOUJOURS une réponse dans le fil d'un mail qui existe/);
-  const l = echangesAvec([{ id: 'M7', from: { emailAddress: { address: 'a@b.fr' } }, toRecipients: [], receivedDateTime: '2026-12-01T00:00:00Z', subject: 's', bodyPreview: 'x' }], 'a@b.fr');
-  assert.equal(l[0].id, 'M7');
+  const l = echangesAvec([{ id: 'M7', from: { emailAddress: { address: 'a@b.fr' } }, toRecipients: [], receivedDateTime: '2026-12-01T00:00:00Z', subject: 's', bodyPreview: 'x' },
+    { id: 'M8', from: { emailAddress: { address: MOI } }, toRecipients: [{ emailAddress: { address: 'a@b.fr' } }], receivedDateTime: '2026-12-02T00:00:00Z', subject: 's', bodyPreview: 'y' }], 'a@b.fr');
+  assert.deepEqual(l.map((e) => e.id), [undefined, 'M7'], 'id seulement sur un mail reçu (répondre à son propre mail l’adresserait à soi)');
+  assert.match(src, /chercherEchanges\(at, dest, \{ strict: true \}\)\.catch\(\(\) => null\);\s*if \(!avant\) return \{ erreur:/);
 });

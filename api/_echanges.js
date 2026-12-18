@@ -18,7 +18,7 @@ export function echangesAvec(messages, adresse, max = 12) {
     .sort((x, y) => String(y.receivedDateTime || '').localeCompare(String(x.receivedDateTime || '')))
     .slice(0, max)
     .map((m) => ({
-      ...(m.id ? { id: m.id } : {}), // 18/12 : pour répondre dans ce fil (brouillon_mail › repondreA)
+      ...(m.id && adr(m.from) === a ? { id: m.id } : {}), // 18/12 : id d'un mail REÇU, pour y répondre (repondreA) ; jamais d'un mail envoyé (relecture M1)
       date: String(m.receivedDateTime || '').slice(0, 10),
       sens: adr(m.from) === a ? 'reçu' : 'envoyé',
       sujet: m.subject || '',
@@ -26,15 +26,16 @@ export function echangesAvec(messages, adresse, max = 12) {
     }));
 }
 
-/** Va chercher dans Outlook les échanges avec l'adresse (un an). Ne lève jamais : [] si Outlook ne répond pas.
- * @param {string} at jeton Graph @param {string} adresse */
-export async function chercherEchanges(at, adresse) {
+/** Va chercher dans Outlook les échanges avec l'adresse (un an). Ne lève jamais : [] si Outlook ne répond pas, sauf
+ * strict = true (18/12 : brouillon_mail doit savoir si la recherche a échoué). @param {string} at jeton Graph @param {string} adresse
+ * @param {{ strict?: boolean }} [o] */
+export async function chercherEchanges(at, adresse, { strict = false } = {}) {
   try {
     const a = String(adresse || '').trim();
     if (!at || !/@/.test(a)) return [];
     const q = encodeURIComponent('"participants:' + a.replace(/"/g, '') + '"');
     const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=40&$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,isDraft`, { headers: { Authorization: 'Bearer ' + at } });
-    if (!r.ok) return [];
+    if (!r.ok) { if (strict) throw new Error('Outlook ' + r.status); return []; }
     return echangesAvec((await r.json()).value || [], a);
-  } catch { return []; }
+  } catch (e) { if (strict) throw e; return []; }
 }

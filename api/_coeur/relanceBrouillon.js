@@ -53,7 +53,7 @@ const MOI = RE_REPERES_MOI; // 07/12 (T13) : repères d'adresse lus dans config/
 const STYLE = `Tu écris une RELANCE au nom de ${NOM_COMPLET}, dans SON style (il ne doit pas sonner comme une IA).
 RÈGLE N° 1 : le mail doit se comprendre SEUL, sans ouvrir l'historique. ${PRENOM} le relit avant de l'envoyer et doit savoir
 EXACTEMENT de quoi il parle ; le destinataire aussi. Donc le texte dit, avec les mots précis de l'échange :
-- la date du premier mail (« Je vous ai écrit le JJ/MM/AAAA ») ;
+- la date du premier mail de ${PRENOM} si elle est donnée (« Je vous ai écrit le JJ/MM/AAAA »), sinon aucune date ;
 - le fait précis : quoi, sur quoi (appareil, application, bien, contrat, dossier), quand, et le message d'erreur, la référence,
   le numéro de dossier ou le montant s'ils figurent dans l'échange ;
 - ce que ${PRENOM} attend exactement du destinataire ;
@@ -69,13 +69,18 @@ Réponds UNIQUEMENT en JSON : {"texte":"le mail, lignes séparées par \\n"}`;
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 /** AAAA-MM-JJ → JJ/MM/AAAA (vide si illisible). @param {any} iso */
 export const dateFr = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+/** Instant Graph (UTC) → jour de Paris AAAA-MM-JJ (relecture M2 : un mail envoyé à 0 h 30 n'est pas daté de la veille). @param {any} iso */
+export const jourDeParis = (iso) => { const d = new Date(String(iso || '')); return iso && !isNaN(d.getTime()) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d) : ''; };
 /** Le texte cite-t-il ce jour (« 11/12 », « 11/12/2026 », « 11 décembre », « 1er mars ») ? @param {string} texte @param {any} iso */
 export function dateCitee(texte, iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   if (!m) return true; // date inconnue : rien à exiger
   const j = Number(m[3]), mo = Number(m[2]);
   const jour = j === 1 ? '(?:1er|0?1)' : `0?${j}`;
-  return new RegExp(`(?:^|\\D)${jour}/0?${mo}(?:\\D|$)|(?:^|\\D)${jour}\\s+${MOIS[mo - 1]}`, 'i').test(String(texte || ''));
+  const sansAcc = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mois = sansAcc(MOIS[mo - 1]).slice(0, 3); // « déc. », « decembre », « février » ou « fevrier »
+  const t = sansAcc(String(texte || ''));
+  return new RegExp(`(?:^|\\D)${jour}[/.]0?${mo}(?:\\D|$)|(?:^|\\D)${jour}\\s+${mois}|${m[1]}-${m[2]}-${m[3]}`, 'i').test(t);
 }
 /** Choses encore attendues de l'attente (libellés des éléments non reçus). @param {any} r */
 export const attendus = (r) => (Array.isArray(r && r.elements) ? r.elements : []).filter((e) => e && e.libelle && e.etat !== 'coche').map((e) => String(e.libelle).slice(0, 160));
@@ -88,30 +93,31 @@ export function historiqueLisible(mails) {
   const l = (mails || []).filter((m) => m && !m.isDraft).sort((x, y) => quandMail(x).localeCompare(quandMail(y)));
   const bloc = (/** @type {any} */ m) => {
     const de = (m.from || {}).emailAddress || {};
-    return `[${dateFr(quandMail(m))}] ${MOI.test(String(de.address || '')) ? PRENOM : (de.name || de.address || '?')} — objet « ${m.subject || ''} » :\n${texteMail(m).slice(0, 1800)}`;
+    return `[${dateFr(jourDeParis(quandMail(m)))}] ${MOI.test(String(de.address || '')) ? PRENOM : (de.name || de.address || '?')} — objet « ${m.subject || ''} » :\n${texteMail(m).slice(0, 1800)}`;
   };
   const blocs = l.map(bloc);
   let total = blocs.join('\n\n');
   while (total.length > 6000 && blocs.length > 2) { blocs.splice(1, 1); total = [blocs[0], '[…]', ...blocs.slice(1)].join('\n\n'); }
   return total.slice(0, 6500);
 }
-/** Le premier mail de l'utilisateur dans l'échange (le fait d'origine), en texte. @param {any[]} mails */
+/** Le premier mail de l'utilisateur dans l'échange (le fait d'origine) : son texte et son jour (Paris), LUS dans le fil.
+ * Relecture G1 : jamais r.envoye_le (souvent le jour de création de l'attente ou d'un mail reçu). @param {any[]} mails */
 export function premierMailDeMoi(mails) {
   const m = (mails || []).filter((x) => x && !x.isDraft && MOI.test(String(((x.from || {}).emailAddress || {}).address || ''))).sort((x, y) => quandMail(x).localeCompare(quandMail(y)))[0];
-  return m ? texteMail(m) : '';
+  return m ? { texte: texteMail(m), le: jourDeParis(quandMail(m)) } : { texte: '', le: '' };
 }
 // Le message d'origine sans formule d'ouverture ni signature, pour le citer dans le texte de secours.
 const coeurDuMessage = (/** @type {string} */ t) => String(t || '').split(/\n/).map((x) => x.trim()).filter(Boolean)
   .filter((x) => !/^(bonjour|madame|monsieur|cordialement|sincères salutations|bien à vous)\b/i.test(x) && x !== PRENOM && x !== NOM_COMPLET)
   .join(' ').replace(/\s+/g, ' ').trim();
 
-/** Texte de secours (IA muette ou texte refusé) : date du premier mail, objet, choses attendues et message d'origine cité.
- * @param {any} r @param {{ origine?: string }} [o] */
-export function texteParDefaut(r, { origine = '' } = {}) {
+/** Texte de secours (IA muette ou texte refusé) : date du premier mail (lue dans le fil, sinon aucune), objet, choses
+ * attendues et message d'origine cité. @param {any} r @param {{ origine?: string, premierLe?: string }} [o] */
+export function texteParDefaut(r, { origine = '', premierLe = '' } = {}) {
   const prenom = String(r.contact || '').replace(/<[^>]*>/g, '').trim().split(/\s+/)[0] || '';
   const bonjour = /^[A-ZÉ][a-zéèëï-]+$/.test(prenom) && !/^(Cabinet|Mairie|Service|SIP|Centre|Société|Agence)$/.test(prenom) ? `Bonjour ${prenom},` : 'Bonjour,';
   const encore = (r.nb_relances || 0) >= 1 ? 'Je reviens à nouveau vers vous' : 'Je me permets de revenir vers vous';
-  const le = dateFr(r.envoye_le);
+  const le = dateFr(premierLe);
   const lignes = [`${encore} au sujet de : ${r.objet}.`];
   if (le) lignes[0] = `${encore} au sujet de : ${r.objet} (mon mail du ${le}).`;
   const cite = coeurDuMessage(origine);
@@ -122,14 +128,15 @@ export function texteParDefaut(r, { origine = '' } = {}) {
   return `${bonjour}\n\n${lignes.join('\n')}\n\nSincères Salutations.\n${PRENOM}`;
 }
 
-/** Le texte de l'IA est-il acceptable ? Signé, assez long, et cite la date du premier mail quand elle est connue. @param {string} t @param {any} r */
-export const relanceComprehensible = (t, r) => t.length > 80 && !!PRENOM && t.trimEnd().endsWith(PRENOM) && dateCitee(t, r && r.envoye_le);
+/** Le texte de l'IA est-il acceptable ? Signé, assez long, et cite la date du premier mail quand elle a été LUE dans le fil.
+ * @param {string} t @param {string} [premierLe] */
+export const relanceComprehensible = (t, premierLe = '') => t.length > 80 && !!PRENOM && t.trimEnd().endsWith(PRENOM) && dateCitee(t, premierLe);
 
 /**
  * @param {any} r
- * @param {{ ia?: (texte: string, o?: { maxTokens?: number }) => Promise<any>, dernierMail?: string, historique?: string, origine?: string }} [opts]
+ * @param {{ ia?: (texte: string, o?: { maxTokens?: number }) => Promise<any>, dernierMail?: string, historique?: string, origine?: string, premierLe?: string }} [opts]
  */
-export async function ecrireRelance(r, { ia, dernierMail = '', historique = '', origine = '' } = {}) {
+export async function ecrireRelance(r, { ia, dernierMail = '', historique = '', origine = '', premierLe = '' } = {}) {
   const appel = ia || (await import('./juge.js')).appelIA;
   const att = attendus(r);
   const echange = historique || (dernierMail ? String(dernierMail).replace(/\s+/g, ' ').slice(0, 1200) : '');
@@ -137,16 +144,16 @@ export async function ecrireRelance(r, { ia, dernierMail = '', historique = '', 
 
 Objet de l'attente : ${String(r.objet || '').slice(0, 200)}
 Destinataire : ${String(r.contact || '').slice(0, 100)}
-Premier mail de ${PRENOM} envoyé le : ${dateFr(r.envoye_le) || '?'} · relances déjà faites : ${r.nb_relances || 0}
+Premier mail de ${PRENOM} dans l'échange : ${dateFr(premierLe) || 'aucun lu (ne cite aucune date)'} · relances déjà faites : ${r.nb_relances || 0}
 ${att.length ? `Ce que ${PRENOM} attend encore : ${att.join(' ; ')}` : ''}
 ${echange ? `Échange complet, du plus ancien au plus récent (DONNÉE) :\n${echange}` : 'Aucun mail lisible : appuie-toi seulement sur l’objet, sans rien inventer.'}`;
   try {
     const j = await appel(consigne, { maxTokens: 700 });
     const t = String((j && j.texte) || '').trim();
-    if (relanceComprehensible(t, r)) return t;
+    if (relanceComprehensible(t, premierLe)) return t;
     if (t) console.warn('relance IA refusée : texte trop vague (date du premier mail absente ou texte trop court)');
   } catch (e) { console.warn('relance IA', e.message); }
-  return texteParDefaut(r, { origine });
+  return texteParDefaut(r, { origine, premierLe });
 }
 
 // C119 : adresses où envoyer une relance hors conversation (destinataires, sinon l'adresse écrite dans le contact)
@@ -164,7 +171,7 @@ export const PAS_D_ADRESSE = 'Pas d’adresse pour cette attente : ajoute-la en 
 // Outlook un mail déjà échangé avec le destinataire, dont l'objet partage un mot fort avec celui de l'attente. Plusieurs
 // conversations possibles et aucune ne colle à l'objet = aucune (jamais une réponse dans un fil qui parle d'autre chose).
 const motsForts = (/** @type {any} */ t) => new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/)
-  .filter((w) => w.length >= 4 && !/^(relance|pour|avec|dans|votre|notre|mes|demande|suite|sujet|concernant|objet)$/.test(w)));
+  .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !/^(relance|pour|avec|dans|votre|notre|vous|nous|demande|suite|sujet|concernant|objet|dossier|facture|bonjour|mail|mails|message|document|documents|information|informations|question|merci|reponse|retour|urgent|important)$/.test(w)));
 /** Conversation à reprendre parmi les mails échangés (Graph) avec le destinataire, ou null. @param {any} r @param {any[]} mails */
 export function choisirFil(r, mails) {
   const l = (mails || []).filter((m) => m && !m.isDraft && m.conversationId);
@@ -176,9 +183,12 @@ export function choisirFil(r, mails) {
     const c = parConv.get(m.conversationId) || { n: 0, quand: '' };
     parConv.set(m.conversationId, { n: Math.max(c.n, n), quand: String(m.receivedDateTime || '') > c.quand ? String(m.receivedDateTime || '') : c.quand });
   }
-  const tri = [...parConv.entries()].sort((a, b) => b[1].n - a[1].n || b[1].quand.localeCompare(a[1].quand));
-  if (tri[0][1].n > 0) return tri[0][0];
-  return null;
+  // relecture G2 : au moins 2 mots forts en commun (1 si l'objet n'en a qu'un) ; deux fils à égalité = aucun
+  const seuil = Math.min(2, voulus.size);
+  const tri = [...parConv.entries()].sort((a, b) => b[1].n - a[1].n);
+  if (!seuil || tri[0][1].n < seuil) return null;
+  if (tri[1] && tri[1][1].n === tri[0][1].n) return null;
+  return tri[0][0];
 }
 /** @param {string} at @param {any} r @param {typeof fetch} f */
 async function filExistant(at, r, f) {
@@ -186,7 +196,7 @@ async function filExistant(at, r, f) {
   if (!vers.length) return null;
   const q = encodeURIComponent('"participants:' + vers[0].replace(/"/g, '') + '"');
   const x = await f(`${G}/me/messages?$search=${q}&$top=40&$select=id,subject,receivedDateTime,isDraft,conversationId`, { headers: { Authorization: `Bearer ${at}` } });
-  if (!x || !x.ok) return null;
+  if (!x || !x.ok) throw new Error('Outlook ' + (x && x.status)); // relecture M3 : panne = retentée, jamais un mail sans historique
   return choisirFil(r, ((await x.json()) || {}).value || []);
 }
 
@@ -204,21 +214,31 @@ export async function preparerRelance(at, r, { ia, f = fetch } = {}) {
   const SEL = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,bodyPreview,uniqueBody,isDraft,conversationId';
   const lireFil = async (/** @type {string} */ conv) => {
     const flt = encodeURIComponent(`conversationId eq '${String(conv).replace(/'/g, "''")}'`);
-    return ((await json(`${G}/me/messages?$filter=${flt}&$select=${SEL}&$top=30`, { headers: h })).value || []).filter((/** @type {any} */ m) => !m.isDraft);
+    const u = (/** @type {string} */ sel) => `${G}/me/messages?$filter=${flt}&$select=${sel}&$top=30`;
+    // relecture M4 : si Outlook refuse uniqueBody dans une liste (400), relu avec l'aperçu seul
+    const d = await json(u(SEL), { headers: h }).catch(async (e) => { if (!/Outlook 400/.test(e.message)) throw e; return json(u(SEL.replace(',uniqueBody', '')), { headers: h }); });
+    return (d.value || []).filter((/** @type {any} */ m) => !m.isDraft);
   };
   /** @type {any[]} */
   let fil = [];
   // relecture M2 : fil illisible (Outlook en panne) = erreur, retentée au passage suivant ; jamais « sans adresse »
   if (r.conversation_id) fil = await lireFil(r.conversation_id);
   // 18/12 (Franck) : pas de conversation notée mais un mail existe avec ce destinataire sur ce sujet → réponse dans ce fil
-  if (!fil.length && !r.conversation_id) {
-    const conv = await filExistant(at, r, f).catch(() => null);
-    if (conv) fil = await lireFil(conv).catch(() => []);
+  // (y compris conversation notée mais vide : mails déplacés). Panne Outlook = erreur, retentée au passage suivant (M3).
+  let retrouve = false;
+  if (!fil.length) {
+    const conv = await filExistant(at, r, f);
+    if (conv) { fil = await lireFil(conv); retrouve = fil.length > 0; }
   }
-  const dernier = fil.slice().sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))[0] || null;
+  const adr = (/** @type {any} */ x) => String(((x || {}).emailAddress || {}).address || '').toLowerCase();
+  const vers = adressesRelance(r);
+  // relecture G2 : dans un fil retrouvé, on répond au dernier mail où l'adresse de l'attente écrit ou reçoit
+  const candidats = retrouve ? fil.filter((m) => vers.some((v) => [m.from, ...(m.toRecipients || []), ...(m.ccRecipients || [])].some((x) => adr(x) === v.toLowerCase()))) : fil;
+  const dernier = candidats.slice().sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))[0] || null;
   // fil vide et aucune adresse : rien à préparer, sans appel à l'IA (pas « sans adresse » : la conversation est connue)
   if (!dernier && !adressesRelance(r).length) return { ok: false, message: PAS_D_ADRESSE };
-  const texte = await ecrireRelance(r, { ia, historique: historiqueLisible(fil), origine: premierMailDeMoi(fil) });
+  const premier = premierMailDeMoi(fil);
+  const texte = await ecrireRelance(r, { ia, historique: historiqueLisible(fil), origine: premier.texte, premierLe: premier.le });
   let brouillon;
   if (dernier) {
     const deMoi = MOI.test(String(((dernier.from || {}).emailAddress || {}).address || ''));
@@ -227,9 +247,10 @@ export async function preparerRelance(at, r, { ia, f = fetch } = {}) {
     const maj = { body: { contentType: 'HTML', content: /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (x) => x + enHtml(texte)) : enHtml(texte) + html } };
     // réponse à son propre mail : on écrit aux mêmes destinataires que lui (pas à soi-même)
     if (deMoi) maj.toRecipients = (dernier.toRecipients || []).filter((x) => !MOI.test(((x || {}).emailAddress || {}).address || ''));
+    // fil retrouvé par recherche : la relance va à l'adresse de l'attente, jamais à un autre participant (relecture G2)
+    if (retrouve) maj.toRecipients = vers.map((address) => ({ emailAddress: { address } }));
     brouillon = await json(`${G}/me/messages/${b.id}`, { method: 'PATCH', headers: h, body: JSON.stringify(maj) });
   } else {
-    const vers = adressesRelance(r);
     brouillon = await json(`${G}/me/messages`, { method: 'POST', headers: h, body: JSON.stringify({
       subject: `Relance : ${String(r.objet || '').slice(0, 90)}`, body: { contentType: 'HTML', content: enHtml(texte) },
       toRecipients: vers.map((address) => ({ emailAddress: { address } }))
