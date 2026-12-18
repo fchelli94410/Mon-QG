@@ -45,7 +45,7 @@ const MAX_EXCLUSIONS = 100;
 const RACINE_SCANNEE = ['api', 'public', 'robots', 'scripts', 'outils', '.github', 'vercel.json', 'eslint.config.js', 'package.json', 'tsconfig.json'];
 const RACINE_EXCLUE = {
   '.git': 'historique de git', node_modules: 'dépendances installées', '.claude': 'réglages de l’outil Claude Code, pas l’appli',
-  pc: 'robot du PC : compta (règle du projet)', config: 'réglages : c’est là que les valeurs doivent être', docs: 'documents',
+  pc: 'robot du PC : compta (règle du projet)', compta: 'compta reconstruite (docs/PLAN-RECONSTRUCTION.md), gardée par T13 et SEC1', config: 'réglages : c’est là que les valeurs doivent être', docs: 'documents',
   reports: 'documents', research_notes: 'documents', tests: 'tests et données de test (hors IND1)', 'CLAUDE.md': 'document',
   'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
   'skills-a-installer': 'skills de Claude à installer (fichiers zip), pas le code de l’appli (arrivé avec main le 08/12)',
