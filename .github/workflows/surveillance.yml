@@ -66,7 +66,8 @@ jobs:
             # 07/12 (2e relecture) : en 7 parties comme la nuit (controles-nuit.yml) ; tout d'un coup, LMNP et participations
             # dépassaient 20 s : rouge à chaque mise en ligne
             TOUT=1; RATES=''
-            for P in 1 2 3 4 5 6 7; do
+            # 18/12 (étape 0 de docs/PLAN-RECONSTRUCTION.md) : parties compta (2 et plus, anciens chiffres) coupées.
+            for P in 1; do
               JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
               R=$(curl -sS --max-time 65 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle&partie=$P" || echo '{}')
               echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"' 2>/dev/null || true

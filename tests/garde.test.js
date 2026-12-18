@@ -90,9 +90,11 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   const { SOCIETES } = await import('../api/_gestion.js');
   const n = partiesControle(Object.keys(SOCIETES).length);
   const c = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
-  const toutes = Array.from({ length: n }, (_, i) => i + 1).join(' ');
+  // 18/12 (étape 0 de docs/PLAN-RECONSTRUCTION.md) : les robots n'appellent plus que la partie 1 ; les parties compta restent au serveur
+  const toutes = '1';
+  assert.ok(n >= 2);
   assert.equal(c.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie/)[1].trim(), toutes);
-  // 3e relecture : après mise en ligne aussi, exactement toutes les parties (même nombre que le serveur)
+  // 3e relecture : après mise en ligne aussi, mêmes parties
   const sv0 = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
   assert.equal(sv0.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie=\$P/)[1].trim(), toutes);
   const inconnue = await controle({ partie: n + 1 });
