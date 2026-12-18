@@ -6,8 +6,8 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { waitUntil } from '@vercel/functions';
 const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
 const FICHIERS_CACHE = new Map(); // 04/12 : 28 s pour LMNP 2025 → lecture gardée 10 min ; audit 04/12 (B5) : tableau marqué .pas_branchee ou .coupee ; { frais: true } relit
-// 15/12 (D203, contrôles de nuit coupés à 45 s) : chaque lecture d'année parcourt tous les fichiers (aucun index) ; années de la fenêtre [an − 5 ; + 1] lues en UN parcours (20 000 par année), triées ici par la même règle
-export const FENETRE_ANS = { avant: 5, apres: 1 };
+// 15/12 (D203, contrôles de nuit coupés à 45 s) : chaque lecture d'année parcourt tous les fichiers (aucun index) ; années de la fenêtre [an − 6 ; + 1] (D476) lues en UN parcours (20 000 par année), triées ici par la même règle
+export const FENETRE_ANS = { avant: 6, apres: 1 }; // 18/12 (D476, contrôles de nuit rouges 3 nuits sur 12) : « ce qui manque perso » d'une année close (an − 1) relit les avis des 5 années d'avant (an − 6) : hors fenêtre = parcours complet (25-45 s, coupé à 45 s)
 const fenetre = () => { const y = Number(dayParis().slice(0, 4)); return Array.from({ length: FENETRE_ANS.avant + FENETRE_ANS.apres + 1 }, (_, i) => y - FENETRE_ANS.avant + i); }, citeAnnee = (f, a) => String(f.nom || '').includes(String(Number(a))) || String(f.dossier || '').includes(String(Number(a)));
 export const viderFichiers = () => FICHIERS_CACHE.clear();
 export async function fichiersDesAnnees(ans, o = {}) {

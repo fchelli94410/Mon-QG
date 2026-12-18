@@ -176,3 +176,20 @@ test('D204 : liste gardée abîmée = reconstruite, jamais une erreur sans fin',
   assert.ok(b.appels.memoire >= 1);
 });
 
+
+// 18/12 (contrôles de nuit rouges 3 nuits sur 12 : « ce qui manque perso : trop lent (coupé à 45 s) », chrono bloqué après
+// « débits jugés », 25-43 s les autres nuits) : la compta perso d'une année close (an − 1) relit les avis des 5 années d'avant ;
+// l'année an − 6 sortait de la fenêtre gardée → parcours complet de la mémoire à chaque contrôle.
+test('18/12 : les années relues par « ce qui manque perso » de l\'année close sont toutes dans la fenêtre gardée (aucun parcours)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8');
+  const k = src.match(/pAnciens = [^\n]*?\[([\d, ]+)\]\.map\(\(k\) => m\.fichiersDesAnnees\(\[an - k\]\)\)/);
+  assert.ok(k, 'lecture des années passées de la compta perso retrouvée');
+  const recul = Math.max(...k[1].split(',').map(Number));
+  const anClose = y - 1; // le contrôle de nuit lit l'année close (api/_garde.js › etatGestion an − 1)
+  for (let a = anClose - recul; a <= anClose + 1; a++) assert.ok(fenetre.includes(a), `${a} hors de la fenêtre ${fenetre.join(',')}`);
+  nouvelleInstance(); const b = base([...MEM, ligne('v1', `Avis d'impôt ${anClose - recul}.pdf`)]);
+  await fichiersDesAnnees([y]); nouvelleInstance(); b.appels.memoire = 0;
+  const r = await Promise.all(Array.from({ length: recul }, (_, i) => fichiersDesAnnees([anClose - 1 - i])));
+  assert.equal(b.appels.memoire, 0, 'pas de parcours de la mémoire');
+  assert.deepEqual(noms(r.flat()).filter((n) => n.startsWith('Avis')), [`Avis d'impôt ${anClose - recul}.pdf`]);
+});
