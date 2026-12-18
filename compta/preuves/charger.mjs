@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
-import { couvertureAnnee, couvreFinAnnee } from './comptes.js';
+import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -121,7 +121,10 @@ async function main() {
     // règle 9 : pas encore de règle « une seule ligne » codée (aucun cas sur 2025) : un cas = écart à trancher, jamais silencieux
     const dbl = doublonsEntreReleves(tries);
     if (dbl) { ecarts++; console.log(`ÉCART ${c.id} : ${dbl} opération(s) lue(s) dans deux relevés (règle 9 à appliquer)`); }
-    console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés`);
+    // règle 7 : solde au 31/12 prouvé par deux calculs (jamais imprimé ici : dépôt public)
+    const s31 = soldeFinAnnee(tries, AN);
+    if (!s31.ok) { ecarts++; console.log(`ÉCART ${c.id} : ${s31.ecart}`); }
+    console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés${s31.ok ? ', solde au 31/12 prouvé' : ''}`);
   }
   const etat = await appli('op=etat');
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);

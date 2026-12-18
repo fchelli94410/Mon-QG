@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireReleve, jugerReleve, jugerChaine, banqueDuNom, VERSION_LECTEUR } from '../compta/preuves/releves.js';
-import { couvertureAnnee, couvreFinAnnee, relevesDuCompte } from '../compta/preuves/comptes.js';
+import { couvertureAnnee, couvreFinAnnee, relevesDuCompte, soldeFinAnnee } from '../compta/preuves/comptes.js';
 import { comparerBase, doublonsEntreReleves } from '../compta/preuves/charger.mjs';
 import { controlerLecture, chargerReleve, journalDuReleve, etatJournal, SUIVIS } from '../api/_compta_journal.js';
 
@@ -230,4 +230,17 @@ test('11 : robot public sans montant ni libellé ; écriture réservée au robot
   assert.doesNotMatch(serveur, /method: '(PATCH|DELETE|PUT)'/);
   const y = lire('.github/workflows/compta-journal.yml');
   assert.match(y, /id-token: write/); assert.match(y, /poppler-utils/); assert.match(y, /compta\/preuves\/charger\.mjs/);
+});
+
+test('règle 7 : solde au 31/12 prouvé par deux calculs, écart sinon (données fictives)', () => {
+  const r1 = { du: '2024-12-10', au: '2025-01-09', ancien: 1000, nouveau: 1150, ops: [{ date: '2024-12-20', montant: 100 }, { date: '2025-01-05', montant: 50 }] };
+  const r2 = { du: '2025-01-10', au: '2025-12-09', ancien: 1150, nouveau: 900, ops: [{ date: '2025-06-01', montant: -250 }] };
+  const r3 = { du: '2025-12-10', au: '2026-01-09', ancien: 900, nouveau: 870, ops: [{ date: '2025-12-31', montant: -10 }, { date: '2026-01-02', montant: -20 }] };
+  assert.deepEqual(soldeFinAnnee([r3, r1, r2], 2025), { ok: true, solde: 890, debut: 1100 });
+  // mouvement de 2025 lu en double dans un autre relevé : les deux calculs divergent
+  const r3b = { ...r3, ops: [...r3.ops, { date: '2025-06-01', montant: -250 }] };
+  assert.equal(soldeFinAnnee([r1, r2, r3b], 2025).ok, false);
+  assert.equal(soldeFinAnnee([r1, r2], 2025).ecart, 'aucun relevé ne contient le 31/12');
+  assert.equal(soldeFinAnnee([r2, r3], 2025).ecart, 'aucun relevé ne contient le 01/01');
+  assert.equal(soldeFinAnnee([r1, r2, { ...r3, nouveau: NaN }], 2025).ecart, 'solde imprimé illisible');
 });
