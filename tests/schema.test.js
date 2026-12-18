@@ -6,7 +6,7 @@ import { TABLES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema, blocsFonctions, e
 
 function tablesDesFichiersSql() {
   const out = {};
-  for (const f of ['schema-coeur.sql', 'schema-memoire.sql']) {
+  for (const f of ['schema-coeur.sql', 'schema-memoire.sql', 'schema-compta-journal.sql']) {
     const s = readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
     for (const m of s.matchAll(/create table if not exists (\w+) \(([\s\S]*?)\n\);/g)) {
       const cols = m[2].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('--'))

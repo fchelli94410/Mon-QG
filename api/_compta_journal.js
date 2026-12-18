@@ -1,0 +1,166 @@
+// Étape 2B du plan de reconstruction (docs/PLAN-RECONSTRUCTION.md, règles 1, 5 bis, 8, 9, 11) : journal de banque.
+// Le serveur ne lit pas lui-même le texte des PDF (pas de poppler sur Vercel) : le robot GitHub (compta/preuves/charger.mjs)
+// télécharge le relevé ici, le lit avec « pdftotext -layout » et compta/preuves/releves.js, puis renvoie sa lecture.
+// Le serveur RE-TÉLÉCHARGE le PDF, recalcule son empreinte SHA-256, refuse une lecture dont l'empreinte diffère ou dont
+// les totaux ne tombent pas juste (jugerReleve), puis AJOUTE (jamais de mise à jour) dans compta_releves / compta_lignes.
+// Seuls les relevés des comptes suivis (config/comptes-suivis.json) sous la racine des banques sont servis.
+// Réponses et erreurs sans montant (journal public des robots, règle 11).
+
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+import { jugerReleve, VERSION_LECTEUR } from '../compta/preuves/releves.js';
+
+const req = createRequire(import.meta.url);
+/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null }[] }} */
+export const SUIVIS = req('../config/comptes-suivis.json');
+const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
+const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent).join('/');
+
+export const compteSuivi = (/** @type {string} */ id) => SUIVIS.comptes.find((c) => c.id === id) || null;
+
+/** relevés (nom + id OneDrive) d'un compte suivi pour un dossier d'année ; dossier absent = liste vide */
+async function enfants(/** @type {string} */ at, /** @type {string} */ dossier) {
+  /** @type {{ nom: string, id: string }[]} */ const out = [];
+  let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file&$top=200`;
+  while (url) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
+    if (r.status === 404) return out;
+    if (!r.ok) throw new Error(`OneDrive ${r.status} (liste ${dossier.split('/').slice(-2).join('/')})`);
+    const j = await r.json();
+    for (const x of j.value || []) if (x.file) out.push({ nom: x.name, id: x.id });
+    url = j['@odata.nextLink'] || '';
+  }
+  return out;
+}
+
+/**
+ * Relevés de chaque compte suivi dans les dossiers <an> et <an+1>.
+ * @param {string} at jeton OneDrive
+ * @param {number} an
+ */
+export async function listerReleves(at, an) {
+  const comptes = [];
+  for (const c of SUIVIS.comptes) {
+    const re = new RegExp(c.motif);
+    const base = `${SUIVIS.racine}/${c.dossier}`;
+    const [a, s] = await Promise.all([enfants(at, `${base}/${an}`), enfants(at, `${base}/${an + 1}`)]);
+    const garder = (/** @type {{nom:string,id:string}[]} */ l) => l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
+    comptes.push({ id: c.id, banque: c.banque, annee: garder(a), suivante: garder(s) });
+  }
+  return { ok: true, an, comptes };
+}
+
+/** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
+export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId) {
+  const c = compteSuivi(compteId);
+  if (!c) throw new Error('compte non suivi');
+  const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
+  const meta = await m.json();
+  const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
+  if (!parent.startsWith(`${SUIVIS.racine}/${c.dossier}/`) || !new RegExp(c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
+  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu du relevé)`);
+  const octets = Buffer.from(await r.arrayBuffer());
+  return { nom: meta.name, fichier: `${parent}/${meta.name}`, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
+}
+
+// ---------- base (clé du serveur, tables en ajout seul : docs/schema-compta-journal.sql) ----------
+const urlBase = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const cleBase = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
+/** @param {string} c @param {{ method?: string, body?: any, prefer?: string }} [o] */
+async function rest(c, { method = 'GET', body, prefer } = {}) {
+  if (!urlBase() || !cleBase()) throw new Error('base pas branchée');
+  const r = await fetch(`${urlBase()}/rest/v1/${c}`, {
+    method,
+    headers: { apikey: cleBase(), Authorization: `Bearer ${cleBase()}`, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  });
+  const t = await r.text();
+  /** jamais un morceau du corps dans un message (il peut citer un montant ou un libellé) */
+  const lu = () => { try { return t ? JSON.parse(t) : null; } catch { throw new Error(`base ${r.status} : réponse illisible`); } };
+  if (!r.ok) {
+    // jamais le corps de la réponse (il peut citer une valeur) : seulement le code et le code Postgres
+    let code = ''; try { code = JSON.parse(t).code || ''; } catch { /* corps illisible */ }
+    throw new Error(`base ${r.status}${code ? ' ' + code : ''}${code === '42P01' || code === 'PGRST205' ? ' (table du journal absente : docs/schema-compta-journal.sql)' : ''}`);
+  }
+  return lu();
+}
+
+/**
+ * Contrôle d'une lecture envoyée par le robot, SANS la base : forme des lignes et juge des totaux.
+ * @param {any} lecture
+ * @returns {string[]} raisons du refus (vide = acceptée)
+ */
+export function controlerLecture(lecture) {
+  const raisons = [];
+  if (!lecture || typeof lecture !== 'object' || !Array.isArray(lecture.ops)) return ['lecture illisible'];
+  if (lecture.version_lecteur !== VERSION_LECTEUR) raisons.push('version du lecteur différente de celle du serveur');
+  if (!/^[0-9a-f]{64}$/.test(String(lecture.empreinte || ''))) raisons.push('ligne sans empreinte de relevé');
+  lecture.ops.forEach((/** @type {any} */ o, /** @type {number} */ i) => {
+    if (!Number.isInteger(o.montant) || o.montant === 0) raisons.push(`opération ${i + 1} : montant illisible`);
+    if (!/^\d{4}-\d\d-\d\d$/.test(String(o.date))) raisons.push(`opération ${i + 1} : date illisible`);
+    if (o.rang !== i + 1) raisons.push(`opération ${i + 1} : rang`);
+    if (typeof o.libelle !== 'string') raisons.push(`opération ${i + 1} : libellé`);
+    if (!Number.isInteger(o.page) || o.page < 1) raisons.push(`opération ${i + 1} : page`);
+  });
+  const j = jugerReleve(lecture);
+  if (!j.ok) raisons.push(...j.ecarts);
+  return raisons;
+}
+
+/**
+ * Ajoute un relevé lu par le robot. Refus si l'empreinte du PDF re-téléchargé diffère, si la lecture ne passe pas le juge.
+ * Rien n'est réécrit : un relevé déjà là ne reçoit que ses lignes MANQUANTES (reprise d'un chargement coupé entre l'en-tête
+ * et les lignes ; l'index unique (relevé, version, rang) empêche tout doublon), après contrôle que l'en-tête en base est le même.
+ * @param {{ at: string, compte: string, id: string, lecture: any, versionCode: string, base?: typeof rest }} o
+ */
+export async function chargerReleve({ at, compte, id, lecture, versionCode, base = rest }) {
+  const raisons = controlerLecture(lecture);
+  if (raisons.length) return { ok: false, refus: raisons };
+  const pdf = await telechargerReleve(at, compte, id);
+  if (pdf.empreinte !== lecture.empreinte) return { ok: false, refus: ['PDF changé depuis la lecture (empreinte différente)'] };
+  const c = /** @type {NonNullable<ReturnType<typeof compteSuivi>>} */ (compteSuivi(compte));
+  const v = encodeURIComponent(VERSION_LECTEUR);
+  const entete = { empreinte: pdf.empreinte, version_lecteur: VERSION_LECTEUR, compte: c.id, banque: c.banque, fichier: pdf.fichier,
+    du: lecture.du || null, au: lecture.au, ancien: lecture.ancien, nouveau: lecture.nouveau, total_debit: lecture.totD, total_credit: lecture.totC, operations: lecture.ops.length };
+  const deja = await base(`compta_releves?empreinte=eq.${pdf.empreinte}&version_lecteur=eq.${v}&select=compte,fichier,du,au,ancien,nouveau,total_debit,total_credit,operations`);
+  let rangsLa = new Set();
+  if (deja && deja.length) {
+    const d = deja[0];
+    const autre = Object.keys(d).filter((k) => String(d[k]) !== String(/** @type {any} */ (entete)[k] ?? null));
+    if (autre.length) return { ok: false, refus: [`en-tête déjà en base différent (${autre.join(', ')})`] };
+    rangsLa = new Set(((await base(`compta_lignes?releve=eq.${pdf.empreinte}&version_lecteur=eq.${v}&select=rang&limit=10000`)) || []).map((/** @type {any} */ x) => x.rang));
+  } else await base('compta_releves', { method: 'POST', prefer: 'return=minimal', body: [{ ...entete, version_code: versionCode }] });
+  const manquent = lecture.ops.filter((/** @type {any} */ o) => !rangsLa.has(o.rang));
+  for (let i = 0; i < manquent.length; i += 500) {
+    await base('compta_lignes', { method: 'POST', prefer: 'return=minimal', body: manquent.slice(i, i + 500).map((/** @type {any} */ o) => ({
+      releve: pdf.empreinte, version_lecteur: VERSION_LECTEUR, version_code: versionCode, compte: c.id, page: o.page, rang: o.rang, date_op: o.date, montant: o.montant, libelle: o.libelle
+    })) });
+  }
+  return { ok: true, deja: !!(deja && deja.length) && !manquent.length, ajoutees: manquent.length, operations: lecture.ops.length };
+}
+
+/** lignes chargées d'un relevé (pour le juge rejouable) */
+export async function journalDuReleve(/** @type {string} */ empreinte, base = rest) {
+  if (!/^[0-9a-f]{64}$/.test(empreinte)) throw new Error('empreinte illisible');
+  const v = encodeURIComponent(VERSION_LECTEUR);
+  const [r, l] = await Promise.all([
+    base(`compta_releves?empreinte=eq.${empreinte}&version_lecteur=eq.${v}&select=compte,fichier,au,du,ancien,nouveau,total_debit,total_credit,operations,version_lecteur`),
+    base(`compta_lignes?releve=eq.${empreinte}&version_lecteur=eq.${v}&select=compte,page,rang,date_op,montant,libelle,version_lecteur&order=rang&limit=10000`)
+  ]);
+  return { ok: true, releve: r && r[0] || null, lignes: l || [] };
+}
+
+/** état de la base du journal : tables présentes, nombre de relevés et de lignes, lignes sans relevé connu */
+export async function etatJournal(base = rest) {
+  try {
+    const tout = async (/** @type {string} */ c) => { const out = []; for (let o = 0; ; o += 1000) { const p = await base(`${c}&order=${c.startsWith('compta_lignes') ? 'id' : 'empreinte,version_lecteur'}&limit=1000&offset=${o}`) || []; out.push(...p); if (p.length < 1000) return out; } };
+    const r = await tout('compta_releves?select=empreinte,operations');
+    const l = await tout('compta_lignes?select=releve');
+    const connus = new Set((r || []).map((/** @type {any} */ x) => x.empreinte));
+    const sansReleve = (l || []).filter((/** @type {any} */ x) => !connus.has(x.releve)).length;
+    const attendu = (r || []).reduce((s, /** @type {any} */ x) => s + x.operations, 0);
+    return { ok: sansReleve === 0 && attendu === (l || []).length, tables: true, releves: (r || []).length, lignes: (l || []).length, sansReleve, attendu };
+  } catch (e) { return { ok: false, tables: false, erreur: String(/** @type {Error} */ (e).message) }; }
+}

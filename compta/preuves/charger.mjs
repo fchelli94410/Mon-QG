@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Robot « Journal de banque » (plan de reconstruction, étapes 1, 2A, 2B ; règles 5 bis, 9, 11). Sans IA.
+//   node compta/preuves/charger.mjs --an=2025 [--charger]
+// Pour chaque compte suivi : télécharge chaque relevé de l'année depuis OneDrive (par l'appli, /api/compta), calcule son
+// empreinte SHA-256, le lit (pdftotext -layout + compta/preuves/releves.js), le juge (soldes et totaux imprimés au centime,
+// enchaînement, couverture du 01/01 au 31/12), puis :
+//   - sans --charger : compare la base au relevé (juge rejouable : même nombre de lignes, mêmes date, montant, libellé, rang) ;
+//   - avec --charger : ajoute les relevés jugés justes qui ne sont pas encore en base (le serveur refait les contrôles).
+// Journal PUBLIC : aucun montant, aucun libellé, aucun numéro ; seulement « OK n/n » ou « ÉCART <compte> relevé <rang> : raison ».
+// Code de sortie 1 au moindre écart, PDF injoignable ou relevé changé (jamais « sauté »).
+
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
+import { couvertureAnnee } from './comptes.js';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
+const AN = Number(args.an);
+const BASE = process.env.MONQG_URL || 'https://mon-qg.vercel.app';
+
+async function jeton() {
+  const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+  return (await r.json()).value;
+}
+/** @param {string} q @param {any} [corps] */
+async function appli(q, corps) {
+  const entetes = { Authorization: `Bearer ${await jeton()}`, 'Content-Type': 'application/json' };
+  const r = corps
+    ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) })
+    : await fetch(`${BASE}/api/compta?${q}`, { headers: entetes });
+  let j; try { j = await r.json(); } catch { j = { ok: false, erreur: `réponse illisible (${r.status})` }; }
+  if (r.status !== 200 && !j.erreur) j.erreur = `HTTP ${r.status}`;
+  return j;
+}
+/** journal public : un message venu de l'appli ne garde aucun nombre à virgule ni suite de chiffres (montant, numéro) */
+export const sansChiffre = (/** @type {any} */ m) => String(m || '').replace(/\d[\d .]*,\d\d/g, '…').replace(/\d{5,}/g, '…').slice(0, 160);
+/** texte « pdftotext -layout » d'un PDF (octets) */
+export function texteDuPdf(/** @type {Buffer} */ octets) {
+  return execFileSync('pdftotext', ['-layout', '-', '-'], { input: octets, maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
+}
+
+/**
+ * Compare une lecture fraîche aux lignes de la base (juge rejouable, règle 11). Raisons SANS montant.
+ * @param {any} lecture @param {{ releve: any, lignes: any[] }} base
+ */
+export function comparerBase(lecture, base) {
+  if (!base.releve) return ['absent de la base'];
+  const r = [];
+  const b = base.releve;
+  if (b.operations !== lecture.ops.length || base.lignes.length !== lecture.ops.length) r.push('nombre de lignes différent');
+  for (const [k, v] of [['ancien', lecture.ancien], ['nouveau', lecture.nouveau], ['total_debit', lecture.totD], ['total_credit', lecture.totC], ['au', lecture.au], ['du', lecture.du || null], ['compte', lecture.compte]]) if (String(b[k]) !== String(v)) r.push(`${k} différent`);
+  if (lecture.fichier && b.fichier !== lecture.fichier) r.push('fichier différent');
+  lecture.ops.forEach((/** @type {any} */ o, /** @type {number} */ i) => {
+    const l = base.lignes[i];
+    if (!l || l.rang !== o.rang || l.page !== o.page || l.date_op !== o.date || Number(l.montant) !== o.montant || l.libelle !== o.libelle || l.compte !== lecture.compte) r.push(`ligne ${i + 1} différente`);
+    if (l && l.version_lecteur !== VERSION_LECTEUR) r.push(`ligne ${i + 1} : version du lecteur`);
+  });
+  return r;
+}
+
+/** doublons (règle 9) : même compte, date, montant et libellé lus dans deux relevés différents */
+export function doublonsEntreReleves(/** @type {{ empreinte: string, ops: any[] }[]} */ lectures) {
+  const vu = new Map(); let n = 0;
+  for (const l of lectures) for (const o of l.ops) {
+    const k = `${o.date}|${o.montant}|${o.libelle}`;
+    const autre = vu.get(k);
+    if (autre && autre !== l.empreinte) n++; else if (!autre) vu.set(k, l.empreinte);
+  }
+  return n;
+}
+
+async function main() {
+  if (!AN) throw new Error('--an=AAAA manquant');
+  const liste = await appli(`op=releves&an=${AN}`);
+  if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
+  let ecarts = 0, total = 0, charges = 0, ops = 0;
+  for (const c of liste.comptes) {
+    /** @type {Map<string, any>} */ const lus = new Map();
+    const lire = async (/** @type {{nom:string,id:string}} */ f) => {
+      if (lus.has(f.nom)) return lus.get(f.nom);
+      const p = await appli(`op=pdf&compte=${encodeURIComponent(c.id)}&id=${encodeURIComponent(f.id)}`);
+      if (!p.ok) { lus.set(f.nom, { erreur: `PDF injoignable (${sansChiffre(p.erreur)})` }); return lus.get(f.nom); }
+      const octets = Buffer.from(p.pdf, 'base64');
+      const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
+      if (empreinte !== p.empreinte) { lus.set(f.nom, { erreur: 'PDF changé pendant le téléchargement' }); return lus.get(f.nom); }
+      const r = lireReleve(texteDuPdf(octets), c.banque);
+      const x = { ...r, empreinte, version_lecteur: VERSION_LECTEUR, id: f.id, compte: c.id, fichier: p.fichier };
+      lus.set(f.nom, x); return x;
+    };
+    for (const f of c.annee) await lire(f);
+    const suite = [];
+    for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || x.au > `${AN}-12-31`) break; }
+    const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null);
+    const lectures = noms.map((n) => lus.get(n));
+    const tries = [...lectures].filter((l) => !l.erreur).sort((a, b) => String(a.au).localeCompare(String(b.au)));
+    const rangDe = (/** @type {any} */ l) => tries.indexOf(l) + 1;
+    let okCompte = 0;
+    for (const l of lectures) {
+      total++;
+      if (l.erreur) { ecarts++; console.log(`ÉCART ${c.id} : ${l.erreur}`); continue; }
+      const j = jugerReleve(l);
+      if (!j.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : ${j.ecarts.join(' ; ')}`); continue; }
+      ops += l.ops.length;
+      if (args.charger) {
+        const r = await appli('op=charger', { compte: c.id, id: l.id, lecture: { ...l, id: undefined } });
+        if (!r.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : chargement refusé (${sansChiffre((r.refus || [r.erreur]).join(' ; '))})`); continue; }
+        if (!r.deja) charges++;
+      }
+      const b = await appli(`op=journal&empreinte=${l.empreinte}`);
+      const diff = b.ok ? comparerBase(l, b) : [`base illisible (${sansChiffre(b.erreur)})`];
+      if (diff.length) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : base ≠ relevé (${diff.slice(0, 3).join(' ; ')}${diff.length > 3 ? ` ; +${diff.length - 3}` : ''})`); continue; }
+      okCompte++;
+    }
+    const ch = jugerChaine(tries);
+    if (ch.ruptures.length) { ecarts++; console.log(`ÉCART ${c.id} : soldes non enchaînés (relevés ${ch.ruptures.join(', ')})`); }
+    if (ch.trous.length) { ecarts++; console.log(`ÉCART ${c.id} : période non continue, relevé manquant avant les relevés ${ch.trous.join(', ')}`); }
+    if (tries.length && (!tries[0].du || tries[0].du > `${AN}-01-01`)) { ecarts++; console.log(`ÉCART ${c.id} : début d'année non couvert`); }
+    if (!tries.length || String(tries[tries.length - 1].au) < `${AN}-12-31`) { ecarts++; console.log(`ÉCART ${c.id} : fin d'année non couverte`); }
+    // règle 9 : pas encore de règle « une seule ligne » codée (aucun cas sur 2025) : un cas = écart à trancher, jamais silencieux
+    const dbl = doublonsEntreReleves(tries);
+    if (dbl) { ecarts++; console.log(`ÉCART ${c.id} : ${dbl} opération(s) lue(s) dans deux relevés (règle 9 à appliquer)`); }
+    console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés`);
+  }
+  const etat = await appli('op=etat');
+  console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
+  if (!etat.ok) ecarts++;
+  console.log(`${AN} : ${total} relevés lus, ${ops} opérations${args.charger ? `, ${charges} relevé(s) ajouté(s)` : ''} ; ${ecarts ? `${ecarts} ÉCART(S)` : 'OK'}`);
+  process.exit(ecarts ? 1 : 0);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.log(`::error::journal de banque : ${sansChiffre(e.message)}`); process.exit(1); });

@@ -1,0 +1,11 @@
+{
+  "_source": "Plan de reconstruction (docs/PLAN-RECONSTRUCTION.md), règle 10, créé le 18/12/2026 : comptes bancaires suivis pour la compta, trouvés à l'étape 1 (chaque montant du FEC 2025 cherché dans tous les relevés rangés). Aucun numéro complet (dépôt public, règle 11) : le motif du nom de fichier ne garde que la fin du numéro.",
+  "racine": "03 - Finances personnelles/Banques",
+  "comptes": [
+    { "id": "lcl-courant", "banque": "LCL", "dossier": "LCL", "motif": "^\\d{4}-\\d\\d-\\d\\d - (Releve LCL compte \\d*1110|LCL - Releve de compte - \\d*1110T - Perso)\\.pdf$", "debut": "2025-01-01", "fin": null, "entites": ["LMNP", "perso"] },
+    { "id": "bred-courant", "banque": "BRED", "dossier": "BRED", "motif": "^\\d{4}-\\d\\d-\\d\\d - Releve BRED compte \\d*1896 n\\d+\\.pdf$", "debut": "2025-01-01", "fin": null, "entites": ["LMNP", "perso"] },
+    { "id": "ca-courant", "banque": "CA", "dossier": "Crédit Agricole", "motif": "^\\d{4}-\\d\\d-\\d\\d - (CA Compte courant - Releve n\\d+ - Perso|Releve CA compte \\d*0001 n\\d+)\\.pdf$", "debut": "2025-01-01", "fin": null, "entites": ["LMNP", "perso"] },
+    { "id": "sg-courant", "banque": "SG", "dossier": "Société Générale", "motif": "^\\d{4}-\\d\\d-\\d\\d - Releve SG compte 1240\\.pdf$", "debut": "2025-01-01", "fin": null, "entites": ["LMNP", "perso"] },
+    { "id": "n26-courant", "banque": "N26", "dossier": "N26", "motif": "^\\d{4}-\\d\\d-\\d\\d - Releve N26 compte 7040\\.pdf$", "debut": "2025-01-01", "fin": null, "entites": ["LMNP", "perso"] }
+  ]
+}

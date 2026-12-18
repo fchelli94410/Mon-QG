@@ -41,6 +41,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/DECISIONS-AGENDA.md` | Registre des décisions de l'organisation (G01 à G61, C01 à C10) | en vigueur |
 | `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |
 | `docs/schema-coeur.sql` | Structure du cœur des données Supabase | en vigueur |
+| `docs/schema-compta-journal.sql` | Journal de banque de la compta, tables en ajout seul (plan de reconstruction, étape 2B, 18/12/2026) | en vigueur |
 | `docs/schema-memoire.sql` | Table de la mémoire | en vigueur |
 | `docs/fonctions-memoire.sql` | Fonctions SQL de la mémoire | en vigueur |
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
