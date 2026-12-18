@@ -33,12 +33,6 @@
    "chiffres": true
   },
   {
-   "workflow": "chiffres-prets.yml",
-   "nom": "Chiffres préparés (D420)",
-   "groupe": "Calculs",
-   "maxHeures": 30
-  },
-  {
    "workflow": "sauvegarde.yml",
    "nom": "Sauvegarde",
    "groupe": "Calculs",

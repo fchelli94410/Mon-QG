@@ -4,13 +4,10 @@ name: Chiffres préparés
 # cours et précédente) sont calculés par le moteur de l'écran et gardés avec leur état (api/_chiffres_prets.js). Une entité en
 # panne (lecture en échec, année close qui a bougé) rend CE robot rouge ; le robot de surveillance prévient Franck. Une entité
 # « incomplète » n'est pas une panne : son état et ses raisons sont gardés et dits à chaque lecture.
+# Étape 0 du plan de reconstruction (docs/PLAN-RECONSTRUCTION.md, 18/12/2026) : COUPÉ. Il recalculait chaque nuit les anciens
+# chiffres compta (registre, anciennes règles abandonnées). Plus de passage automatique ; les chiffres déjà préparés restent lus
+# avec l'avertissement « non prouvés ». Les chiffres prouvés viendront du journal de banque (compta-journal.yml).
 on:
-  workflow_run:
-    workflows: ['Contrôles de nuit', 'Pointage bancaire LMNP']
-    types: [completed]
-    branches: [main]
-  schedule:
-    - cron: '37 5 * * *' # secours : vers 6 h 37 / 7 h 37 (heure de Paris) ; refait tout, sans dégât (chaque calcul remplace le précédent)
   workflow_dispatch:
 permissions:
   id-token: write

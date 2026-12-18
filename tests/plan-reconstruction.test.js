@@ -60,3 +60,10 @@ test('PLAN-RECONSTRUCTION étape 0 : en production, clôture, déclaration TVA, 
   await assert.rejects(importerDeclarationTVA(/** @type {any} */ ({}), { lire: rien, ecrire: rien, env: PROD }), /Écriture compta coupée/);
   for (const f of ['api/_ops_compta.js', 'api/_trancher.js']) assert.match(lire(f), /refuserEcritureCompta\(/, f + ' passe par le refus');
 });
+
+test('PLAN-RECONSTRUCTION étape 0 : le robot « Chiffres préparés » (anciens chiffres) ne passe plus tout seul', () => {
+  const y = readFileSync(new URL('../.github/workflows/chiffres-prets.yml', import.meta.url), 'utf8');
+  const on = y.slice(y.indexOf('\non:'), y.indexOf('\npermissions:'));
+  assert.doesNotMatch(on, /schedule:|workflow_run:|push:/, 'plus aucun déclencheur automatique');
+  assert.match(on, /workflow_dispatch:/);
+});
