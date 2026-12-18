@@ -84,28 +84,9 @@ jobs:
             [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "::error::contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"; OK=0; }
           done
           [ "$OK" = 1 ]
-      - name: Papiers attendus jamais demandés → une tâche du jour
-        if: ${{ !cancelled() }}
-        run: |
-          OK=1
-          for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
-            # 17/12 (D398) : le 16/12 à 8 h 14 UTC, « papiers 2026 » a été arrêté par sa limite de temps (« temps dépassé avant
-            # « questions rien en trop » : arrêté, rien écrit de plus ») puis a réussi 7 min plus tard : OneDrive lent ce jour-là.
-            # Arrêt pour temps dépassé = rien d'écrit : UN 2e essai après 30 s ; toujours trop lent = rouge, comme avant.
-            for ESSAI in 1 2; do
-              JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" || true)
-              [ "$ESSAI" = 1 ] && [ "$(echo "$R" | jq -r .ok 2>/dev/null)" != "true" ] && echo "$R" | grep -q 'temps dépassé' && { echo "::warning::papiers $A : temps dépassé, 2e essai dans 30 s"; sleep 30; continue; }
-              break
-            done
-            # 07/12 : réponse « lent » (coupée à 55 s) ou lecture incomplète = rouge, avec ce qui n'a pas été lu (avant : vert)
-            echo "$R" | jq -c '{ok, papiers, erreur, versions}' 2>/dev/null || echo "papiers $A : réponse illisible : $(echo "$R" | head -c 200)"
-            echo "$R" | jq -r '.incomplet[]? | "  pas lu : \(.)"' 2>/dev/null || true
-            echo "$R" | jq -r '.erreurs[]? | "  en échec : \(.)"' 2>/dev/null || true
-            echo "$R" | jq -r '.rien_en_trop.manque? // empty | "  manque (à venir, pas une panne) : \(.)"' 2>/dev/null || true
-            [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::papiers $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
-          done
-          [ "$OK" = 1 ]
+      # 18/12 (étape 0, docs/PLAN-RECONSTRUCTION.md) : étape « Papiers attendus jamais demandés » (appel « papiers » de la garde) coupée :
+      # elle lisait les anciens états compta des sociétés (non prouvés) pour créer tâches et brouillons de demande, et
+      # rendait le robot rouge (« papiers 2025 : trop lent (coupé à 50 s) », run 50265564885).
       - name: Boîte d'arrivée → question « c'est quoi ? » (COL4, une société et une année par appel)
         if: ${{ !cancelled() }}
         # 07/12 (point 2) : étape légère à part (avant : au bout des « papiers », coupée à 60 s, jamais posée) ; chaque appel

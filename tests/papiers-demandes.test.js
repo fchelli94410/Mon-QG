@@ -488,7 +488,7 @@ test('2e relecture 2 : la sauvegarde (qui demande les papiers) ne tourne jamais 
   // 07/12 : la demande des papiers est dans les contrôles de nuit (sortis de la sauvegarde) : jamais deux passages à la fois
   const y = fs.readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
   assert.match(y, /\nconcurrency:\n {2}group: controles-nuit\n {2}cancel-in-progress: false\n/);
-  assert.match(y, /quoi=papiers/);
+  assert.doesNotMatch(y, /quoi=papiers/); // 18/12 : étape coupée (plan de reconstruction, étape 0)
   assert.match(fs.readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /\nconcurrency:\n {2}group: sauvegarde\n {2}cancel-in-progress: false\n/);
 });
 

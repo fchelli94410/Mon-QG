@@ -118,10 +118,9 @@ test('D399 : 2e passage des fiches après la remise à zéro des quotas Gemini ;
   }
 });
 
-test('D399 : papiers coupés par « temps dépassé » (rien écrit) = un seul 2e essai, puis rouge comme avant', () => {
+test('D399 remplacé (18/12, étape 0 du plan de reconstruction) : étape « Papiers attendus » coupée des contrôles de nuit', () => {
   const c = lire('.github/workflows/controles-nuit.yml');
-  const etape = c.slice(c.indexOf('- name: Papiers attendus jamais demandés'), c.indexOf('- name: Boîte d'));
-  assert.match(etape, /for ESSAI in 1 2; do/);
-  assert.match(etape, /\[ "\$ESSAI" = 1 \] && \[ "\$\(echo "\$R" \| jq -r \.ok 2>\/dev\/null\)" != "true" \] && echo "\$R" \| grep -q 'temps dépassé' && \{[^}]*sleep 30; continue; \}/);
-  assert.match(etape, /\[ "\$OK" = 1 \]/);
+  assert.ok(!c.includes('- name: Papiers attendus jamais demandés'));
+  assert.ok(!c.includes('quoi=papiers'));
+  assert.match(c, /PLAN-RECONSTRUCTION/);
 });

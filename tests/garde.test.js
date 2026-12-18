@@ -202,7 +202,7 @@ test('07/12 papiers : 2 sociétés à la fois, limite de temps (ok: false), suit
   assert.equal(fin(erreursSuites, { erreurs: ['cœur de Mon QG éteint : tâche « x » non créée'] }, { erreurs: [] }, {}, null, null, [], []).ok, false, 'tâche non créée : ok: false');
   assert.match(garde, /const erreurs = erreursSuites\(\{ taches, demandes: seules, boite, rien_en_trop: rien, versions, a_toi: aToi \}\);\n\s+return \{ ok: !erreurs\.length,/);
   const y = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
-  assert.match(y, /\.erreurs\[\]\? \| "  en échec : \\\(\.\)"/, 'erreurs des suites affichées par le robot');
+  assert.doesNotMatch(y, /quoi=papiers/, '18/12 : étape « papiers » coupée des contrôles de nuit (plan de reconstruction, étape 0)');
   // OneDrive qui demande d'attendre : délai suivi (5 s au plus), aucune attente après le dernier essai
   const { g } = await import('../api/_jsonsur.js');
   const avant = globalThis.fetch, st = globalThis.setTimeout;

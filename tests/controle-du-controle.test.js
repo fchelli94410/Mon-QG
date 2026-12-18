@@ -241,7 +241,7 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
   const v8 = etape(c, 'quoi=controle-du-controle');
   assert.match(v8, /set -o pipefail/); assert.match(v8, /curl -sS --fail/); assert.match(v8, /jq -e/); assert.doesNotMatch(v8, /\|\| true/);
   assert.match(v8, /\|\| \{ echo "contrôle du contrôle en échec : \$R"; exit 1; \}/, 'raison de l’échec montrée, robot rouge');
-  for (const m of ['quoi=controle-du-controle', 'quoi=controle&partie', 'quoi=papiers', 'quoi=rib', 'comparer-fonctions']) assert.match(etape(c, m), /if: \$\{\{ !cancelled\(\) \}\}/, `${m} jamais sauté`);
+  for (const m of ['quoi=controle-du-controle', 'quoi=controle&partie', 'quoi=rib', 'comparer-fonctions']) assert.match(etape(c, m), /if: \$\{\{ !cancelled\(\) \}\}/, `${m} jamais sauté`);
   // le contrôle du contrôle lit la restauration de la nuit : il tourne après la sauvegarde (heure UTC du cron)
   const heure = (t) => { const [mi, h] = t.match(/cron: '(\d+) (\d+) \* \* \*'/).slice(1).map(Number); return h * 60 + mi; };
   assert.ok(heure(c) - heure(y) >= 60, 'contrôles au moins 1 h après la sauvegarde');
