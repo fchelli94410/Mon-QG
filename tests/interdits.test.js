@@ -134,6 +134,7 @@ const DOSSIERS = {
   scripts: { plancher: 7, temoin: 'scripts/mesure-rapprochement.mjs' }, public: { plancher: 36, temoin: 'public/index.html' },
   '.github': { plancher: 17, temoin: '.github/workflows/recette.yml' }, outils: { plancher: 1, temoin: 'outils/lien-outlook-pc.bat' },
   pc: { plancher: 21, temoin: 'pc/veilleur.bat' }, '.claude/hooks': { plancher: 2, temoin: '.claude/hooks/interdits.sh' },
+  compta: { plancher: 3, temoin: 'compta/preuves/releves.js' }, // 18/12 : programmes de preuve du plan de reconstruction
 };
 const FICHIERS_SEULS = ['vercel.json', 'package.json', 'eslint.config.js', 'tsconfig.json'];
 const SQL_DOCS = () => readdirSync(new URL('docs', racine)).filter((n) => /\.sql$/i.test(n)).map((n) => `docs/${n}`); // structure de la base
@@ -279,7 +280,8 @@ const SUPPRESSION = [
   ['client .delete()', /\.delete\(\s*(\)|\{)|\b(axios|got|ky|superagent|supabase|requests|httpx|session)\.del(ete)?\(/], // client Supabase, HTTP, Python
   ['objet.delete(x)', /\b([\w$]+)\.delete\(\s*\S/, pasMemoire], // autre .delete(…) : hors Map et Set du programme
   ['corbeille Notion', /in_trash['"]?\s*:\s*true|notion\([^)]*['"]PATCH['"]\s*,\s*\{\s*['"]?archived['"]?\s*:\s*true/], // la case « Archivé » n'est pas une suppression
-  ['SQL', /\bDELETE\s+FROM\b|\bDROP\s+(SCHEMA|FUNCTION|TABLE|VIEW)\b|\bTRUNCATE\b/i],
+  // 18/12 : « before truncate on … » = événement qui déclenche un refus (table en ajout seul), pas un vidage
+  ['SQL', /\bDELETE\s+FROM\b|\bDROP\s+(SCHEMA|FUNCTION|TABLE|VIEW)\b|(?<!before\s)\bTRUNCATE\b/i],
   ['écrasement OneDrive', /conflictBehavior['"]?\s*[:=]\s*['"]?replace/i], // un dépôt qui remplace un fichier existant
   ['effacement OneDrive', /(\bunlink(Sync)?\(|\brmSync\(|\bfs\.rm\(|\bRemove-Item\b|(^|[\s(&|])(del|erase|rd|rmdir)\s|\brm\s)[^\n]*(OneDrive|00 - Claude)/i], // fichier local du dossier OneDrive
 ];

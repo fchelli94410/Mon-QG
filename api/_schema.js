@@ -12,7 +12,10 @@ export const TABLES = {
   qg_etat: ['cle', 'valeur', 'maj'],
   qg_pieces: ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'], // 05/12 : fiches des pièces (api/_pieces.js) ; 07/12 (COL19) : date_piece
   qg_memoire: ['id', 'source', 'titre', 'personnes', 'texte', 'quand', 'lien', 'meta', 'refs', 'fiche_id', 'lien_score', 'maj', 'tsv'],
-  qg_discussions: ['id', 'titre', 'resume', 'faits', 'echanges', 'sujets', 'debut', 'maj', 'origine']
+  qg_discussions: ['id', 'titre', 'resume', 'faits', 'echanges', 'sujets', 'debut', 'maj', 'origine'],
+  // 18/12 (plan de reconstruction, étape 2B) : journal de banque en ajout seul, docs/schema-compta-journal.sql
+  compta_releves: ['empreinte', 'version_lecteur', 'version_code', 'compte', 'banque', 'fichier', 'du', 'au', 'ancien', 'nouveau', 'total_debit', 'total_credit', 'operations', 'charge_le'],
+  compta_lignes: ['id', 'releve', 'version_lecteur', 'version_code', 'compte', 'rang', 'date_op', 'montant', 'libelle', 'charge_le', 'page']
 };
 // 07/12 (COL19) : colonnes attendues plus tard : écrites dans le dépôt (et dans TABLES) mais pas encore créées dans la vraie base.
 // Absentes : pas un écart (le contrôle « schéma de la base » reste vert), mais UNE tâche Mon QG avec la ligne SQL à coller dans le
@@ -46,7 +49,7 @@ export const FONCTIONS = {
 // Lit le vrai schéma : la description OpenAPI que la base publie (tables, colonnes, fonctions et paramètres).
 export function schemaDepuisOpenapi(doc) {
   const tables = {}, fonctions = {};
-  for (const [nom, d] of Object.entries((doc && doc.definitions) || {})) if (/^qg_/.test(nom)) tables[nom] = Object.keys(d.properties || {});
+  for (const [nom, d] of Object.entries((doc && doc.definitions) || {})) if (/^(qg|compta)_/.test(nom)) /* 18/12 : + journal compta (plan de reconstruction) */ tables[nom] = Object.keys(d.properties || {});
   for (const [chemin, p] of Object.entries((doc && doc.paths) || {})) {
     const m = /^\/rpc\/(qg_\w+)$/.exec(chemin);
     if (!m) continue;

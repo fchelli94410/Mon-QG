@@ -1,0 +1,231 @@
+// Étapes 1 et 2A du plan de reconstruction (docs/PLAN-RECONSTRUCTION.md) : lecture d'un relevé bancaire PDF à partir de son
+// texte « pdftotext -layout » (poppler). Aucune donnée ici (dépôt public, règle 11) : seulement les règles de lecture, prouvées
+// le 18/12/2026 sur les 68 relevés 2025 de la location meublée (5 banques, 1 463 opérations, 136 totaux égaux au centime).
+// Montants en centimes (entiers), signés : débit < 0, crédit > 0. Rien n'est deviné : une valeur introuvable reste absente
+// et le juge (jugerReleve) le dit.
+
+export const VERSION_LECTEUR = 'releves-2'; // 2 : page de chaque opération (règle 8)
+
+const AM = String.raw`(\d{1,3}(?:[ .]\d{3})*,\d{2})`; // « 1 234,56 » ou « 1.234,56 »
+const AM_POINT = String.raw`(\d{1,3}(?:\.\d{3})*,\d{2})`; // SG et N26 : séparateur de milliers « . » seulement
+/** @param {string} s */
+export const centimes = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', ''));
+const espaces = (/** @type {string} */ s) => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * Banque d'un relevé, d'après le nom du fichier (les noms de Franck : « Releve BRED compte … », « LCL - Releve de compte … »,
+ * « CA Compte courant … » ou « Releve CA compte … », « Releve SG compte … », « Releve N26 compte … »).
+ * @param {string} nom
+ * @returns {'LCL'|'BRED'|'CA'|'SG'|'N26'|null}
+ */
+export function banqueDuNom(nom) {
+  const n = String(nom);
+  if (/\bBRED\b/.test(n)) return 'BRED';
+  if (/\bLCL\b/.test(n)) return 'LCL';
+  if (/\bN26\b/.test(n)) return 'N26';
+  if (/\bSG\b/.test(n)) return 'SG';
+  if (/\bCA\b/.test(n)) return 'CA';
+  return null;
+}
+
+/** colonne d'en-tête « Débit … Crédit » : position de FIN de chaque mot (comme dans les preuves du 18/12) */
+function enTete(/** @type {string} */ l) {
+  const m = /(D[ée]bit|DEBIT)\b.*?(Cr[ée]dit|CREDIT)\b/.exec(l);
+  if (!m || l.length <= 60) return null;
+  const d = m.index + m[0].indexOf(m[1]) + m[1].length;
+  const c = m.index + m[0].lastIndexOf(m[2]) + m[2].length;
+  return { D: d, C: c };
+}
+/** signe par colonne : montant plus près de la colonne Débit (−) ou Crédit (+) */
+const signeColonne = (/** @type {number} */ fin, /** @type {{D:number,C:number}} */ h) => (Math.abs(fin - h.D) < Math.abs(fin - h.C) ? -1 : 1);
+
+/** dates jj.mm sans année → année d'après la fin du relevé (une date après la fin = année précédente) */
+function avecAnnee(/** @type {string} */ jjmm, /** @type {string|null} */ finIso) {
+  if (!finIso) return null;
+  const [j, m] = jjmm.split(/[./]/).map(Number);
+  const [af, mf, jf] = finIso.split('-').map(Number);
+  const a = m * 100 + j > mf * 100 + jf ? af - 1 : af;
+  return `${a}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
+}
+const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const isoFr = (/** @type {string} */ d) => { const [j, m, a] = d.split(/[./]/); return `${a}-${m}-${j}`; };
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+const EXCLU = /ANCIEN SOLDE|SOLDE EN EUROS|SOLDE INTERMEDIAIRE|TOTAUX|Solde pr[ée]c[ée]dent|Nouveau solde|Total des|Ancien solde|Sous totaux|frais de gestion d[ée]bit|R[ée]capitulatif|^\s*Total\b/i;
+
+/** LCL, BRED, Crédit Agricole : opérations « jj.mm libellé … montant » en colonnes Débit / Crédit */
+function operationsColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque) {
+  /** @type {{D:number,C:number}|null} */ let h = null;
+  /** @type {{jjmm:string, montant:number, libelle:string, page:number}[]} */ const ops = [];
+  /** @type {{jjmm:string, montant:number, libelle:string, page:number}|null} */ let cur = null;
+  let page = 1;
+  for (const l of lignes) {
+    page += (l.match(/\f/g) || []).length; // pdftotext : saut de page = \f
+    if (banque === 'BRED' && (l.includes('poste annexe') || /^\s*Total des mouvements/.test(l))) break;
+    if (banque === 'CA' && /Nouveau solde (cr|d)/.test(l)) break;
+    const hh = enTete(l);
+    if (hh) { h = hh; cur = null; continue; }
+    if (!h) continue;
+    if (EXCLU.test(l)) { cur = null; continue; }
+    const m = /^\s*(\d\d\.\d\d)\b/.exec(l);
+    const hc = h;
+    const ams = [...l.matchAll(new RegExp(AM, 'g'))].filter((a) => { const fin = (a.index ?? 0) + a[0].length; return Math.min(Math.abs(fin - hc.D), Math.abs(fin - hc.C)) <= 16; });
+    if (m && ams.length) {
+      const dist = (/** @type {RegExpMatchArray} */ a) => { const fin = (a.index ?? 0) + a[0].length; return Math.min(Math.abs(fin - hc.D), Math.abs(fin - hc.C)); };
+      const a = ams.length === 1 ? ams[0] : ams.reduce((x, y) => (dist(y) < dist(x) ? y : x));
+      const fin = (a.index ?? 0) + a[0].length;
+      cur = { jjmm: m[1], montant: signeColonne(fin, h) * centimes(a[1]), libelle: espaces(l.slice(m[0].length, a.index)), page };
+      ops.push(cur);
+    } else if (cur && l.trim() && !ams.length && l.trim().length < 120) {
+      cur.libelle += ' | ' + espaces(l);
+    } else if (!l.trim()) { /* ligne vide : l'opération en cours continue */ } else cur = null;
+  }
+  return ops;
+}
+
+/** soldes et totaux imprimés, LCL / BRED / CA */
+function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque) {
+  /** @type {Record<string, any>} */ const r = {};
+  /** @type {{D:number,C:number}|null} */ let h = null;
+  const col = (/** @type {RegExpExecArray} */ m, /** @type {number} */ g) => { if (!h) return NaN; /* sans en-tête lu : signe illisible, jamais 0 */ const i = m.index + m[0].lastIndexOf(m[g]); return signeColonne(i + m[g].length, h); };
+  for (const l of lignes) {
+    if (banque === 'BRED' && /poste annexe/.test(l)) { r.annexeIgnoree = true; break; }
+    const hh = enTete(l); if (hh) h = hh;
+    let m;
+    if (banque === 'LCL') {
+      if ((m = new RegExp(String.raw`ANCIEN SOLDE\s+` + AM).exec(l)) && r.ancien === undefined) r.ancien = col(m, 1) * centimes(m[1]);
+      if ((m = new RegExp(String.raw`TOTAUX\s+` + AM + String.raw`\s+` + AM).exec(l))) { r.totD = centimes(m[1]); r.totC = centimes(m[2]); r.totInclutAncien = true; }
+      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+SOLDE EN EUROS\s+` + AM).exec(l))) r.nouveau = col(m, 2) * centimes(m[2]);
+      if ((m = /du (\d\d\.\d\d\.\d{4}) au (\d\d\.\d\d\.\d{4})/.exec(l)) && !r.du) { r.du = isoFr(m[1]); r.au = isoFr(m[2]); }
+    } else if (banque === 'BRED') {
+      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+Solde pr[ée]c[ée]dent\s+` + AM).exec(l))) { r.ancien = col(m, 2) * centimes(m[2]); r.debutJjmm = m[1]; }
+      if ((m = new RegExp(String.raw`Total des mouvements\s+` + AM + String.raw`\s+` + AM).exec(l))) { r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
+      else if ((m = new RegExp(String.raw`Total des mouvements\s+` + AM + String.raw`\s*$`).exec(l))) { const s = col(m, 1); r.totD = s < 0 ? centimes(m[1]) : 0; r.totC = s > 0 ? centimes(m[1]) : 0; }
+      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+Nouveau solde\s+` + AM).exec(l))) { r.nouveau = col(m, 2) * centimes(m[2]); r.finJjmm = m[1]; }
+      if (!r.dateReleve && lignes.indexOf(l) < 6 && (m = new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS.join('|')})\s+(20\d\d)\b`).exec(l))) r.dateReleve = `${m[3]}-${String(MOIS.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    } else {
+      if ((m = new RegExp(String.raw`Ancien solde (cr[ée]diteur|d[ée]biteur) au\s+(\d\d\.\d\d\.\d{4})\s+` + AM).exec(l))) { r.ancien = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.du = isoFr(m[2]); }
+      if ((m = new RegExp(String.raw`Total des op[ée]rations\s+` + AM + String.raw`\s+` + AM).exec(l))) { r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
+      if ((m = new RegExp(String.raw`Nouveau solde (cr[ée]diteur|d[ée]biteur) au (\d\d\.\d\d\.\d{4})\s+` + AM).exec(l))) { r.nouveau = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.au = isoFr(m[2]); }
+    }
+  }
+  if (banque === 'BRED' && r.finJjmm && r.dateReleve) r.au = avecAnnee(r.finJjmm, r.dateReleve);
+  if (banque === 'BRED' && r.debutJjmm && r.au) r.du = avecAnnee(r.debutJjmm, r.au);
+  delete r.finJjmm; delete r.dateReleve; delete r.debutJjmm;
+  return r;
+}
+
+function lireSG(/** @type {string} */ texte) {
+  const lignes = texte.split('\n');
+  /** @type {Record<string, any>} */ const r = {};
+  const p = new RegExp(String.raw`SOLDE PR.C.DENT AU (\S+)\s+([+-]?)\s*` + AM_POINT).exec(texte);
+  const tot = new RegExp(String.raw`TOTAUX DES MOUVEMENTS\s+` + AM_POINT + String.raw`\s+` + AM_POINT).exec(texte);
+  const nv = new RegExp(String.raw`NOUVEAU SOLDE AU (\S+)\s+([+-])\s*` + AM_POINT).exec(texte);
+  const per = /du (\d\d\/\d\d\/\d{4}) au (\d\d\/\d\d\/\d{4})/.exec(texte);
+  if (per) { r.du = isoFr(per[1]); r.au = isoFr(per[2]); }
+  if (p) {
+    const ligne = lignes.find((l) => /SOLDE PR.C.DENT AU/.test(l)) || '';
+    const h = lignes.find((l) => l.includes('Débit') && l.includes('Crédit')) || '';
+    const pos = ligne.lastIndexOf(p[3]);
+    const parColonne = Math.abs(pos - h.indexOf('Débit')) < Math.abs(pos - h.indexOf('Crédit')) ? -1 : 1;
+    const imprime = p[2] === '-' ? -1 : p[2] === '+' ? 1 : 0;
+    r.ancien = imprime && imprime !== parColonne ? NaN : parColonne * centimes(p[3]); // signe imprimé contraire à la colonne : illisible
+  }
+  if (tot) { r.totD = centimes(tot[1]); r.totC = centimes(tot[2]); }
+  if (nv) r.nouveau = (nv[2] === '+' ? 1 : -1) * centimes(nv[3]);
+  /** @type {[number, number]|null} */ let h = null;
+  /** @type {any[]} */ const ops = []; /** @type {any} */ let cur = null;
+  let page = 1;
+  for (const l of lignes) {
+    page += (l.match(/\f/g) || []).length;
+    if (/NOUVEAU SOLDE AU|TOTAUX DES MOUVEMENTS/.test(l)) break;
+    if (l.includes('Débit') && l.includes('Crédit')) { h = [l.indexOf('Débit') + 5, l.indexOf('Crédit') + 6]; cur = null; continue; }
+    const m = /^\s*(\d\d\/\d\d\/\d{4})\s+(\d\d\/\d\d\/\d{4})\s+(.*)$/.exec(l);
+    if (m && h) {
+      const ams = [...l.matchAll(new RegExp(AM_POINT, 'g'))]; const a = ams[ams.length - 1];
+      if (!a) { cur = null; continue; }
+      const fin = (a.index ?? 0) + a[0].length;
+      const debut3 = l.length - m[3].length;
+      cur = { date: isoFr(m[1]), montant: (Math.abs(fin - h[0]) < Math.abs(fin - h[1]) ? -1 : 1) * centimes(a[1]), libelle: espaces(l.slice(debut3, a.index)), page };
+      ops.push(cur); continue;
+    }
+    if (cur && /^\s{15,}\S/.test(l) && !new RegExp(AM_POINT).test(l) && l.trim().length < 90) cur.libelle += ' | ' + l.trim();
+    else if (!l.trim()) { /* rien */ } else cur = null;
+  }
+  r.ops = ops;
+  return r;
+}
+
+function lireN26(/** @type {string} */ texte) {
+  /** @type {Record<string, any>} */ const r = {};
+  const v = (/** @type {string} */ k) => { const m = new RegExp(k + String.raw`\s+([+-]?)` + AM_POINT + '€').exec(texte); return m ? (m[1] === '-' ? -1 : 1) * centimes(m[2]) : undefined; };
+  r.ancien = v('Ancien solde'); const s = v('Transactions sortantes'); const e = v('Transactions entrantes'); r.nouveau = v('Votre nouveau solde');
+  if (s !== undefined) r.totD = -s; if (e !== undefined) r.totC = e;
+  const per = /(\d\d\.\d\d\.\d{4}) jusqu'au (\d\d\.\d\d\.\d{4})/.exec(texte);
+  if (per) { r.du = isoFr(per[1]); r.au = isoFr(per[2]); }
+  const i = texte.indexOf('Ancien solde'); const t = i > 0 ? texte.slice(0, i) : texte; // compte principal, avant le récapitulatif
+  r.ops = [...t.matchAll(new RegExp(String.raw`^(\S.*?)\s{2,}(\d\d\.\d\d\.\d{4})\s+([+-]?)` + AM_POINT + '€', 'gm'))]
+    .map((m) => ({ date: isoFr(m[2]), montant: (m[3] === '-' ? -1 : 1) * centimes(m[4]), libelle: m[1].trim(), page: 1 + (t.slice(0, m.index).match(/\f/g) || []).length }));
+  return r;
+}
+
+/**
+ * Lit un relevé : soldes, totaux imprimés, période, opérations (date ISO, montant en centimes, libellé, rang).
+ * @param {string} texte sortie de « pdftotext -layout »
+ * @param {'LCL'|'BRED'|'CA'|'SG'|'N26'} banque
+ */
+export function lireReleve(texte, banque) {
+  /** @type {Record<string, any>} */ let r;
+  if (banque === 'SG') r = lireSG(texte);
+  else if (banque === 'N26') r = lireN26(texte);
+  else {
+    const lignes = texte.split('\n');
+    r = soldesColonnes(lignes, banque);
+    r.ops = operationsColonnes(lignes, banque).map((o) => ({ date: avecAnnee(o.jjmm, r.au || null), montant: o.montant, libelle: o.libelle, page: o.page }));
+  }
+  r.banque = banque;
+  r.ops = r.ops.map((/** @type {any} */ o, /** @type {number} */ i) => ({ ...o, rang: i + 1 }));
+  return r;
+}
+
+/**
+ * Juge d'un relevé (étapes 1 et 2A) : ancien + crédits − débits = nouveau (imprimés) ; Σ lignes = totaux imprimés ; chaque
+ * opération datée. Retourne la liste des écarts SANS montant (journal public, règle 11).
+ * @param {Record<string, any>} r résultat de lireReleve
+ */
+export function jugerReleve(r) {
+  const ecarts = [];
+  for (const k of ['ancien', 'nouveau', 'totD', 'totC']) if (typeof r[k] !== 'number' || Number.isNaN(r[k])) ecarts.push(`${k} illisible`);
+  let td = r.totD, tc = r.totC;
+  if (r.totInclutAncien && typeof r.ancien === 'number') { if (r.ancien >= 0) tc -= r.ancien; else td += r.ancien; }
+  const d = -r.ops.filter((/** @type {any} */ o) => o.montant < 0).reduce((s, /** @type {any} */ o) => s + o.montant, 0);
+  const c = r.ops.filter((/** @type {any} */ o) => o.montant > 0).reduce((s, /** @type {any} */ o) => s + o.montant, 0);
+  if (!ecarts.length) {
+    if (r.ancien + tc - td !== r.nouveau) ecarts.push('soldes imprimés incohérents');
+    if (d !== td) ecarts.push('somme des débits ≠ total imprimé');
+    if (c !== tc) ecarts.push('somme des crédits ≠ total imprimé');
+  }
+  if (r.ops.some((/** @type {any} */ o) => !o.date)) ecarts.push('opération sans date');
+  // date lue hors de la période du relevé (après la fin, ou plus de 5 jours avant le début : au plus 1 jour vu sur 2025) = année
+  // ou date mal lue
+  else if (r.au && r.ops.some((/** @type {any} */ o) => o.date > r.au || (r.du && o.date < plusJours(r.du, -5)))) ecarts.push('opération datée hors de la période du relevé');
+  if (r.ops.some((/** @type {any} */ o) => !Number.isInteger(o.page) || o.page < 1)) ecarts.push('opération sans page');
+  if (!r.au) ecarts.push('fin de période illisible');
+  return { ok: !ecarts.length, ecarts, operations: r.ops.length };
+}
+
+/**
+ * Enchaînement d'un compte (étape 1) : nouveau solde d'un relevé = ancien solde du suivant, relevés triés par fin de période.
+ * @param {Record<string, any>[]} releves
+ */
+export function jugerChaine(releves) {
+  const tries = [...releves].sort((a, b) => String(a.au).localeCompare(String(b.au)));
+  const ruptures = [];
+  const trous = [];
+  for (let i = 1; i < tries.length; i++) {
+    if (tries[i - 1].nouveau !== tries[i].ancien) ruptures.push(i + 1);
+    // un relevé manquant dont les mouvements s'annulent garde des soldes enchaînés : la période aussi doit suivre
+    if (!tries[i].du || tries[i].du > plusJours(tries[i - 1].au, 1)) trous.push(i + 1);
+  }
+  return { ok: !ruptures.length && !trous.length, ruptures, trous, releves: tries.length };
+}

@@ -1,0 +1,38 @@
+# Journal de banque (plan de reconstruction, docs/PLAN-RECONSTRUCTION.md, étapes 1, 2A, 2B ; règles 5 bis, 9, 11). Sans IA.
+# Relit chaque relevé des comptes suivis (config/comptes-suivis.json) depuis OneDrive par l'appli, le juge (soldes et totaux
+# imprimés au centime, enchaînement, 01/01 → 31/12) et compare la base au relevé (juge rejouable). « charger » ajoute les relevés
+# jugés justes qui manquent (ajout seul). Journal public : aucun montant, aucun libellé (dépôt public).
+name: Journal de banque (compta)
+on:
+  schedule:
+    - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année passée (lecture seule)
+  workflow_dispatch:
+    inputs:
+      an:
+        description: 'année à juger (vide = année passée)'
+        required: false
+      charger:
+        description: 'ajouter les relevés jugés justes qui manquent en base (oui / non)'
+        required: true
+        default: 'non'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-journal
+  cancel-in-progress: false
+jobs:
+  journal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
+      - name: Juger (et charger si demandé)
+        env:
+          AN: ${{ inputs.an }}
+          CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
+        run: node compta/preuves/charger.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" $CHARGER
