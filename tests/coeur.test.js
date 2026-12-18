@@ -1125,12 +1125,13 @@ test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon no
     appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
     const ok = (j) => ({ ok: true, json: async () => j });
     if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: 'fchelli@altedis.com' } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: 'fchelli@altedis.com' } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
+    if (/\/me\/messages\?\$search=/.test(u)) return ok({ value: [] }); // 18/12 : aucun fil déjà échangé avec Martin
     if (/createReplyAll$/.test(u)) return ok({ id: 'B1', body: { content: '<html><body><p>historique</p></body></html>' } });
     if (o.method === 'PATCH') return ok({ id: 'B1', webLink: 'https://outlook/?ItemID=B1' });
     if (o.method === 'POST') return ok({ id: 'B2', webLink: 'https://outlook/?ItemID=B2' });
     return { ok: false, status: 404 };
   };
-  const ia = async () => ({ texte: 'Bonjour,\n\nOù en est le devis ?\n\nSincères Salutations.\nFranck' });
+  const ia = async () => ({ texte: 'Bonjour,\n\nJe vous ai demandé le 20/11 le devis de GPE pour la toiture.\nOù en est le devis ?\n\nSincères Salutations.\nFranck' }); // 18/12 : texte assez précis (sinon texte de secours)
   let b = await preparerRelance('AT', { objet: 'Devis GPE', contact: 'GPE', conversation_id: 'C1', destinataires: ['gpe@ex.fr'] }, { ia, f });
   assert.ok(b.ok && b.lien.includes('B1'));
   const patch = appels.find((x) => x.m === 'PATCH').b;

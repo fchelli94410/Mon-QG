@@ -3,7 +3,7 @@
 // ni lisibles par la page). Chaque appareil (PC, iPhone) a sa propre connexion.
 
 import crypto from 'node:crypto';
-import { PRENOM } from './_config.js';
+import { PRENOM, RE_REPERES_MOI } from './_config.js';
 import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
@@ -304,13 +304,18 @@ export async function createDraft(accessToken, { repondreA = '', a = '', sujet =
   const cc = await adr(copie);
   let r;
   if (repondreA) {
-    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}/createReply`, { method: 'POST', headers: h, body: '{}' });
+    // 18/12 (relecture) : relancer son propre mail resté sans réponse = répondre à tous, sans soi-même (sinon le brouillon
+    // serait adressé à soi) ; le fil et son historique sont gardés.
+    const orig = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}?$select=from,toRecipients`, { headers: h }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const deMoi = !!orig && RE_REPERES_MOI.test(String(((orig.from || {}).emailAddress || {}).address || ''));
+    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}/${deMoi ? 'createReplyAll' : 'createReply'}`, { method: 'POST', headers: h, body: '{}' });
     if (r.ok) {
       const d = await r.json();
       const html = String((d.body && d.body.content) || '');
       const tout = /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + corps) : corps + html;
       const maj = { body: { contentType: 'HTML', content: tout } };
       if (cc.length) maj.ccRecipients = [...(d.ccRecipients || []), ...cc];
+      if (deMoi) maj.toRecipients = (orig.toRecipients || []).filter((/** @type {any} */ x) => !RE_REPERES_MOI.test(String(((x || {}).emailAddress || {}).address || '')));
       r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${d.id}`, { method: 'PATCH', headers: h, body: JSON.stringify(maj) });
     }
   } else {
