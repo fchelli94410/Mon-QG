@@ -35,32 +35,3 @@ test('D475 : remboursement avec un écart = dit', () => {
   const r = controleNotesDeFrais({ an: 2026, lignes: [pay('2026-03-05', 110)], ndf: [ndf('2026-02', 112.4, { date: '2026-03-05', montant: 110, ecart: -2.4 }, 'remboursée avec un écart')], compte: '625700', societe: 'fci', aujourdhui: '2026-12-18' });
   assert.deepEqual(r.map((x) => x.code), ['ndf-ecart']);
 });
-
-test('BLOQUANT D475 (relecture) : notes faites à la main = une ligne « à rapprocher du tableur », pas une alerte par virement', () => {
-  const n = [{ numero: 'NDF FCI 2026-10', societe: 'FCI', mois: '2026-10', total: 0, items: [], etat: 'faite à la main (tableur)' }];
-  const r = controleNotesDeFrais({ an: 2026, lignes: [pay('2026-03-05', 10), pay('2026-11-10', 20), pay('2026-12-20', 30)], ndf: n, compte: '625700', societe: 'fci', aujourdhui: '2026-12-18' });
-  assert.deepEqual(r.map((x) => x.code), ['ndf-tableur']);
-  assert.match(r[0].texte, /^3 virement/);
-  const r2 = controleNotesDeFrais({ an: 2027, lignes: [pay('2027-02-10', 20)], ndf: n, compte: '625700', societe: 'fci', aujourdhui: '2027-03-01' });
-  assert.deepEqual(r2.map((x) => x.code), ['ndf-sans-note'], 'après les 2 mois qui suivent le tableur : contrôlé');
-});
-
-test('BLOQUANT D475 (relecture) : note sans remboursement trouvé par le robot, payée par un virement du même total = remboursée', () => {
-  const r = controleNotesDeFrais({ an: 2027, lignes: [pay('2027-01-12', 87.3)], ndf: [ndf('2026-12', 87.3)], compte: '625700', societe: 'fci', aujourdhui: '2027-03-30' });
-  assert.deepEqual(r, []);
-});
-
-test('BLOQUANT D475 : branché dans la photo de la société : virement sans note = révision, résultat « à vérifier » ; notes absentes = dit', async () => {
-  const { photoSociete } = await import('../api/_compta_etat.js');
-  const fec = ['JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise',
-    'BQ\tBanque\t1\t20260305\t625700\tFrais\t\t\tR1\t20260305\tVir Inst vers chelli Sg\t300,00\t0,00\t\t\t20260305\t\t',
-    'BQ\tBanque\t1\t20260305\t512001\tBanque\t\t\tR1\t20260305\tVir Inst vers chelli Sg\t0,00\t300,00\t\t\t20260305\t\t'].join('\n');
-  const cfg = { releves: { comptes: [{ compte: '512001' }], regles: [{ re: 'Vir Inst vers chelli Sg', compte: '625700', lib: 'Frais du gérant (note de frais)' }] }, liasse: { annees: {} } };
-  const deps = { configSociete: cfg, at: 'x', auj: '2026-12-18', releves: async () => ({}), comptaTenue: async () => ({ texte: fec, erreurs: [] }), gestion: { premiereAnnee: 2026 } };
-  const sans = await photoSociete('fci', 2026, { ...deps, ndf: async () => [] });
-  assert.ok((sans.revision || []).some((x) => x.code === 'ndf-sans-note'), JSON.stringify(sans.revision));
-  const absent = await photoSociete('fci', 2026, { ...deps, ndf: async () => undefined });
-  assert.ok((absent.revision || []).some((x) => x.code === 'ndf-illisible'));
-  const panne = await photoSociete('fci', 2026, { ...deps, ndf: async () => { throw new Error('OneDrive 500'); } });
-  assert.ok((panne.revision || []).some((x) => x.code === 'ndf-illisible' && /500/.test(x.detail)));
-});

@@ -321,18 +321,14 @@ export async function photoSociete(s, an, deps = {}) {
         if (tenue && tenue.erreurs && tenue.erreurs.length) out.erreursTenue = tenue.erreurs.slice(0, 20);
         // D422 (lot 3) : révision du FEC de l'année (hors estimations) et de la suite des factures émises
         // relecture D422 (G1) : suite des factures émises PAS branchée tant que le numéro lu n'est pas sûr (lireFactureEmise peut prendre un jour de date ou la facture citée par un avoir : faux trous)
-        const detailFec = tenue && tenue.texte ? (await import('./_fec.js')).parseFEC(tenue.texte, { details: true }).detail || [] : [];
-        if (tenue && tenue.texte) out.revision = (await import('./_revision.js')).revisionSociete({ an, lignes: detailFec });
+        if (tenue && tenue.texte) out.revision = (await import('./_revision.js')).revisionSociete({ an, lignes: (await import('./_fec.js')).parseFEC(tenue.texte, { details: true }).detail || [] });
         // D475 (lot 3, A17) : note de frais des deux côtés (virement au gérant ↔ note lue par le robot) ; notes illisibles = dit
         const RN = await import('./_revision_ndf.js'), cNdf = RN.compteNoteDeFrais(cfg);
         if (tenue && tenue.texte && cNdf) {
           try {
-            const L = await import('./_lmnp.js');
-            const lire = deps.ndf || (async (/** @type {number} */ a) => (((await L.contenuJson(at, L.pointageChemin(a))) || {}).depenses || {}).ndf);
-            const [ndf, avant] = await Promise.all([lire(an), lire(an - 1).catch(() => [])]); // relecture (G2) : décembre d'avant payé en janvier
-            if (Array.isArray(ndf) && Array.isArray(avant)) ndf.push(...avant.filter((/** @type {any} */ n) => n && String(n.mois) === `${an - 1}-12`));
+            const ndf = deps.ndf ? await deps.ndf(an) : (((await (await import('./_lmnp.js')).contenuJson(at, (await import('./_lmnp.js')).pointageChemin(an))) || {}).depenses || {}).ndf;
             if (!Array.isArray(ndf)) out.revision = [...(out.revision || []), { code: 'ndf-illisible', texte: 'Notes de frais pas encore déposées par le robot du pointage', detail: 'virements au gérant non contrôlés' }];
-            else out.revision = [...(out.revision || []), ...RN.controleNotesDeFrais({ an, lignes: detailFec, ndf, compte: cNdf, societe: s, aujourdhui: auj })];
+            else out.revision = [...(out.revision || []), ...RN.controleNotesDeFrais({ an, lignes: (await import('./_fec.js')).parseFEC(tenue.texte, { details: true }).detail || [], ndf, compte: cNdf, societe: s, aujourdhui: auj })];
           } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; out.revision = [...(out.revision || []), { code: 'ndf-illisible', texte: 'Notes de frais illisibles', detail: String(/** @type {any} */ (e).message || e).slice(0, 120) }]; }
         }
       }
