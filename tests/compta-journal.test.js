@@ -109,13 +109,13 @@ test('règle 10 : comptes suivis sans numéro complet ; banque du nom ; couvertu
     ['2025-01-31 - Releve N26 compte 1234.pdf', '2025-02-28 - Releve N26 compte 1234.pdf']);
   const fins = { 'j1': '2025-12-31', 'j2': '2026-01-05', 'j3': '2026-02-05' };
   assert.deepEqual(couvertureAnnee(['d'], ['j3', 'j1', 'j2'], 2025, (n) => fins[/** @type {'j1'} */ (n)]), ['d', 'j1']);
-  // relevé de décembre qui finit le 31/12 : rien de l'année suivante (bug vu au 1er chargement : janvier N26 lu en trop)
-  assert.deepEqual(couvertureAnnee(['d12'], ['j1'], 2025, (n) => (n === 'd12' ? '2025-12-31' : '2026-01-31')), ['d12']);
+  // relevé de décembre qui finit le 31/12 : le 1er relevé de l'année suivante est quand même lu (opérations datées de l'année)
+  assert.deepEqual(couvertureAnnee(['d12'], ['j1', 'j2'], 2025, (n) => (n === 'd12' ? '2025-12-31' : n === 'j1' ? '2026-01-31' : '2026-02-28')), ['d12', 'j1']);
   assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'j1' ? '2025-12-31' : n === 'd' ? '2025-12-01' : '2026-02-01')), ['d', 'j1']);
   assert.equal(couvreFinAnnee('2025-12-31', 2025), true); assert.equal(couvreFinAnnee('2025-12-30', 2025), false); assert.equal(couvreFinAnnee(null, 2025), false);
   // relevé de l'année illisible (fin vide) : l'année suivante est lue ; relevé de l'année qui finit après le 31/12 : rien de plus
   assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'd' ? null : n === 'j1' ? '2026-01-05' : '2026-02-05')), ['d', 'j1']);
-  assert.deepEqual(couvertureAnnee(['d'], ['j1'], 2025, (n) => (n === 'd' ? '2026-01-03' : '2026-02-03')), ['d']);
+  assert.deepEqual(couvertureAnnee(['d'], ['j1'], 2025, (n) => (n === 'd' ? '2026-01-03' : '2026-02-03')), ['d', 'j1']);
   // fin vide dans l'année suivante : la lecture s'arrête (l'écart « fin d'année non couverte » est donné par le chargeur)
   assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'd' ? '2025-12-01' : n === 'j1' ? null : '2026-02-05')), ['d', 'j1']);
 });
@@ -237,6 +237,12 @@ test('règle 7 : solde au 31/12 prouvé par deux calculs, écart sinon (données
   const r2 = { du: '2025-01-10', au: '2025-12-09', ancien: 1150, nouveau: 900, ops: [{ date: '2025-06-01', montant: -250 }] };
   const r3 = { du: '2025-12-10', au: '2026-01-09', ancien: 900, nouveau: 870, ops: [{ date: '2025-12-31', montant: -10 }, { date: '2026-01-02', montant: -20 }] };
   assert.deepEqual(soldeFinAnnee([r3, r1, r2], 2025), { ok: true, solde: 890, debut: 1100 });
+  // relevés pile au 31/12 et au 01/01 ; opération du 31/12 imprimée seulement dans le relevé de janvier (avant son début)
+  const p1 = { du: '2025-01-01', au: '2025-12-31', ancien: 500, nouveau: 600, ops: [{ date: '2025-03-01', montant: 100 }] };
+  const p2 = { du: '2026-01-01', au: '2026-01-31', ancien: 600, nouveau: 570, ops: [{ date: '2026-01-10', montant: -30 }] };
+  assert.deepEqual(soldeFinAnnee([p1, p2], 2025), { ok: true, solde: 600, debut: 500 });
+  const p2b = { du: '2026-01-01', au: '2026-01-31', ancien: 600, nouveau: 560, ops: [{ date: '2025-12-31', montant: -10 }, { date: '2026-01-10', montant: -30 }] };
+  assert.equal(soldeFinAnnee([p1, p2b], 2025).ok, false, 'opération de 2025 lue hors du relevé du 31/12 : écart, jamais un solde faux');
   // mouvement de 2025 lu en double dans un autre relevé : les deux calculs divergent
   const r3b = { ...r3, ops: [...r3.ops, { date: '2025-06-01', montant: -250 }] };
   assert.equal(soldeFinAnnee([r1, r2, r3b], 2025).ok, false);
