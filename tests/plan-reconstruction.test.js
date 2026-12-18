@@ -27,3 +27,26 @@ test('PLAN-RECONSTRUCTION étape 0 : le connecteur n’annonce ni n’accepte au
   assert.ok(!noms.some((n) => /^(ajouter|corriger|noter|maj|decider)_.*(lmnp|gestion|chiffre|bilan|tva)/.test(n)), 'aucun nouvel outil d’écriture compta');
   assert.ok(noms.includes('ma_journee') && noms.includes('lire_en_premier'), 'les autres outils restent');
 });
+
+test('PLAN-RECONSTRUCTION règle 13 : les outils de lecture compta disent « non prouvés » à chaque réponse', async () => {
+  const { appeler, AVERTISSEMENT_COMPTA, TOOLS_CONNECTEUR } = await import('../api/mcp.js');
+  const faux = { name: 'etat_lmnp', run: async () => ({ total: 1 }) };
+  const r = /** @type {any} */ (await appeler(1, faux, { arguments: {} }));
+  assert.equal(r.result.structuredContent.avertissement_compta, AVERTISSEMENT_COMPTA);
+  const autre = /** @type {any} */ (await appeler(2, { name: 'ma_journee', run: async () => ({}) }, { arguments: {} }));
+  assert.equal(autre.result.structuredContent.avertissement_compta, undefined);
+  assert.ok(TOOLS_CONNECTEUR.some((t) => t.name === 'etat_lmnp'), 'la lecture reste permise');
+});
+
+test('PLAN-RECONSTRUCTION règle 13 : bandeau « non prouvés » sur chaque écran compta', () => {
+  for (const f of ['compta', 'lmnp', 'gestion', 'perso']) assert.match(lire(`public/${f}.html`), /id="bandeau-reconstruction"[^>]*>Anciens chiffres, non prouvés/, f + '.html');
+});
+
+test('PLAN-RECONSTRUCTION étape 0 : en production, la porte refuse toute écriture compta d’une période (registre, décisions, sociétés)', async () => {
+  const { porteEcriture, ecritureComptaCoupee } = await import('../api/_porte.js');
+  assert.equal(ecritureComptaCoupee({ VERCEL: '1' }), true);
+  assert.equal(ecritureComptaCoupee({}), false);
+  await assert.rejects(porteEcriture({ periode: { decl: 'lmnp', an: 2026 }, env: { VERCEL: '1' }, lire: async () => ({ quand: new Date().toISOString() }) }), /Écriture compta coupée/);
+  const r = await porteEcriture({ env: { VERCEL: '1' }, lire: async () => ({ quand: new Date().toISOString() }) });
+  assert.equal(r.ok, true, 'les écritures hors compta (fiches des pièces, signature) restent permises');
+});

@@ -19,7 +19,11 @@ export function sauvegardeRecente(derniere, maintenant = Date.now()) {
  * (feuille signée) exige un motif écrit ; la réponse porte alors `verrou` (à passer à avecVersion, qui fait l'écriture).
  * ans = toutes les années que l'écriture touche (une décision « une fois » vaut aussi pour les années voisines).
  * @param {{ lire?: () => Promise<any>, maintenant?: number, periode?: { decl: string, an: number, ans?: number[] }, motif?: string, lireEtat?: (k: string) => Promise<any> }} [o] */
-export async function porteEcriture({ lire, maintenant = Date.now(), periode, motif, lireEtat } = {}) {
+// 18/12 (étape 0 de docs/PLAN-RECONSTRUCTION.md, ordre de Franck) : en production, plus aucune écriture compta d'une période
+// (registre, décisions, pointage, entrées, sociétés, perso) : la compta est refaite depuis la banque. Hors production (tests) inchangé.
+export const ecritureComptaCoupee = (env = process.env) => !!env.VERCEL;
+export async function porteEcriture({ lire, maintenant = Date.now(), periode, motif, lireEtat, env } = {}) {
+  if (periode && ecritureComptaCoupee(env)) throw Object.assign(new Error('Écriture compta coupée : comptabilité en reconstruction depuis la banque (docs/PLAN-RECONSTRUCTION.md).'), { status: 423 });
   let v;
   try {
     v = await (lire || (async () => (await import('./_souvenirs.js')).etatLire('sauvegarde')))();

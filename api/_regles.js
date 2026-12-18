@@ -9,7 +9,7 @@
 // obligatoire avant envoi (boucle : raccourcir tant que ça dépasse), dans la règle 1 ET dans le rappel lu juste avant chaque réponse.
 // 23/11 : encore « trop long » 15 fois dans une discussion : passage à 3 lignes, sans cause ni solution non demandées.
 // 08/12 (C02, RET8) : la phrase sur la mise en ligne de chaque changement est retirée : mise en ligne une fois par lot, par recette.
-// 18/12/2026 : compta en reconstruction (docs/PLAN-RECONSTRUCTION.md) : anciens chiffres non prouvés, aucune écriture compta.
+// 18/12 : compta en reconstruction (docs/PLAN-RECONSTRUCTION.md) : anciens chiffres non prouvés, aucune écriture compta.
 // Le détail de chaque outil est dans sa description, pas ici. En cas de conflit, la règle la plus haute gagne.
 import { PRENOM } from './_config.js';
 export const REGLES = [

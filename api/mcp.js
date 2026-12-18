@@ -17,11 +17,14 @@ export { CAT_TACHE, marquerTraite, parisDate } from './_outils_aides.js';
 
 // ---------- Les outils ----------
 export const TOOLS = renommerOutils([...JOURNEE, ...NOTES, ...DOSSIERS]); // DOS5 : « dossier » partout (api/_outils_noms.js)
-// 18/12/2026, étape 0 de docs/PLAN-RECONSTRUCTION.md (ordre de Franck) : plus aucun outil du connecteur n'écrit un chiffre
+// 18/12, étape 0 de docs/PLAN-RECONSTRUCTION.md (ordre de Franck) : plus aucun outil du connecteur n'écrit un chiffre
 // ou une ligne compta. Les outils restent dans le code (appels internes, tests) mais ne sont plus annoncés ni appelables.
 export const OUTILS_COMPTA_RETIRES = ['ajouter_charge_lmnp', 'ajouter_recette_lmnp', 'corriger_ligne_lmnp', 'maj_report_lmnp',
   'noter_chiffre', 'noter_bilan', 'noter_tva', 'decider_lmnp', 'decider_gestion'];
 export const TOOLS_CONNECTEUR = TOOLS.filter((t) => !OUTILS_COMPTA_RETIRES.includes(t.name));
+// Règle 13 du plan : les outils qui lisent les anciens chiffres compta les disent non prouvés, à chaque réponse.
+export const OUTILS_COMPTA_LECTURE = ['verifier_compta', 'chiffres_compta', 'etat_lmnp', 'etat_gestion'];
+export const AVERTISSEMENT_COMPTA = 'Anciens chiffres compta, NON prouvés : comptabilité en reconstruction depuis la banque (docs/PLAN-RECONSTRUCTION.md). Ne jamais les donner comme sûrs.';
 
 // 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
 // chaque demande a son propre compteur (plusieurs discussions peuvent appeler en même temps la même instance)
@@ -69,7 +72,7 @@ async function handle(msg) {
   }
   if (method === 'tools/call') {
     const nom = nomOutil(params.name);
-    if (OUTILS_COMPTA_RETIRES.includes(nom)) return fail(id, -32602, 'Outil retiré le 18/12/2026 : compta en reconstruction (docs/PLAN-RECONSTRUCTION.md), aucun chiffre compta écrit par le connecteur.');
+    if (OUTILS_COMPTA_RETIRES.includes(nom)) return fail(id, -32602, 'Outil retiré : compta en reconstruction (docs/PLAN-RECONSTRUCTION.md), aucun chiffre compta écrit par le connecteur.');
     const tool = TOOLS_CONNECTEUR.find((t) => t.name === nom); // ancien nom (mes_projets) accepté 30 jours
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
     // 18/11 : chrono de l'outil (temps total + appels réseau de CETTE demande) dans les journaux Vercel
@@ -100,7 +103,7 @@ export async function appeler(id, tool, params, ms = AVANT_COUPURE_MS) {
       chrono('ok');
       // 03/12 : un scan mal lu par l'OCR rend aussi ses pages en images (_images) : Claude les lit lui-même (forfait, gratuit).
       const images = sortirImages(raw);
-      const data = tool.name === 'lire_en_premier' ? raw : Object.assign({}, raw, { rappel: RAPPEL });
+      const data = tool.name === 'lire_en_premier' ? raw : Object.assign(OUTILS_COMPTA_LECTURE.includes(tool.name) ? { avertissement_compta: AVERTISSEMENT_COMPTA } : {}, raw, { rappel: RAPPEL });
       return ok(id, { content: [{ type: 'text', text: JSON.stringify(data) }, ...images.map((im) => ({ type: 'image', data: im.data, mimeType: im.mimeType }))], structuredContent: data });
     } catch (e) {
       chrono('erreur');
