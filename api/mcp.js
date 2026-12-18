@@ -17,6 +17,11 @@ export { CAT_TACHE, marquerTraite, parisDate } from './_outils_aides.js';
 
 // ---------- Les outils ----------
 export const TOOLS = renommerOutils([...JOURNEE, ...NOTES, ...DOSSIERS]); // DOS5 : « dossier » partout (api/_outils_noms.js)
+// 18/12/2026, étape 0 de docs/PLAN-RECONSTRUCTION.md (ordre de Franck) : plus aucun outil du connecteur n'écrit un chiffre
+// ou une ligne compta. Les outils restent dans le code (appels internes, tests) mais ne sont plus annoncés ni appelables.
+export const OUTILS_COMPTA_RETIRES = ['ajouter_charge_lmnp', 'ajouter_recette_lmnp', 'corriger_ligne_lmnp', 'maj_report_lmnp',
+  'noter_chiffre', 'noter_bilan', 'noter_tva', 'decider_lmnp', 'decider_gestion'];
+export const TOOLS_CONNECTEUR = TOOLS.filter((t) => !OUTILS_COMPTA_RETIRES.includes(t.name));
 
 // 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
 // chaque demande a son propre compteur (plusieurs discussions peuvent appeler en même temps la même instance)
@@ -60,10 +65,12 @@ async function handle(msg) {
   }
   if (method === 'ping') return ok(id, {});
   if (method === 'tools/list') {
-    return ok(id, { tools: TOOLS.map(({ run, ...t }) => t) });
+    return ok(id, { tools: TOOLS_CONNECTEUR.map(({ run, ...t }) => t) });
   }
   if (method === 'tools/call') {
-    const tool = TOOLS.find((t) => t.name === nomOutil(params.name)); // ancien nom (mes_projets) accepté 30 jours
+    const nom = nomOutil(params.name);
+    if (OUTILS_COMPTA_RETIRES.includes(nom)) return fail(id, -32602, 'Outil retiré le 18/12/2026 : compta en reconstruction (docs/PLAN-RECONSTRUCTION.md), aucun chiffre compta écrit par le connecteur.');
+    const tool = TOOLS_CONNECTEUR.find((t) => t.name === nom); // ancien nom (mes_projets) accepté 30 jours
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
     // 18/11 : chrono de l'outil (temps total + appels réseau de CETTE demande) dans les journaux Vercel
     return COMPTEUR.run({ RESEAU: new Map(), LENTS: [] }, () => appeler(id, tool, params));

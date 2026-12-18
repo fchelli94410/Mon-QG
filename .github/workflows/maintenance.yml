@@ -77,6 +77,9 @@ jobs:
           # D120 : la recette fait tourner les tests avec la clé des vraies données : la maintenance ne touche jamais aux tests,
           # aux scripts ni aux paquets (changements et nouveaux fichiers annulés), pour qu'aucun code d'agent ne lise la clé par un test
           git checkout -- tests scripts package.json package-lock.json 2>/dev/null || true
+          # 18/12/2026 (étape 0 de docs/PLAN-RECONSTRUCTION.md) : compta en reconstruction : aucune correction de nuit sur un fichier compta
+          git checkout -- 'api/_lmnp*' 'api/_compta*' 'api/_ecritures*' 'config/lmnp*' 'robots/pointage*' compta 2>/dev/null || true
+          git clean -fdq -- compta 2>/dev/null || true
           git clean -fdq -- .github .claude tests scripts 2>/dev/null || true
           if git diff --quiet; then echo "etat=rien" >> "$GITHUB_OUTPUT"; exit 0; fi
           if bash tests/syntaxe.sh && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs; then

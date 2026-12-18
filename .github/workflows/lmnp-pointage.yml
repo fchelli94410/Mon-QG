@@ -2,8 +2,7 @@
 # Le 10 de chaque mois (relevés arrivés vers le 5), ou à la demande. Résultat affiché dans l'outil LMNP.
 name: Pointage bancaire LMNP
 on:
-  schedule:
-    - cron: '41 6 10 * *'
+  # 18/12/2026 : passage du 10 de chaque mois COUPÉ (étape 0 de docs/PLAN-RECONSTRUCTION.md, ordre de Franck) ; à la demande seulement.
   workflow_dispatch:
     inputs:
       dump:
