@@ -89,7 +89,9 @@ async function main() {
     };
     for (const f of c.annee) await lire(f);
     const suite = [];
-    for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || x.au > `${AN}-12-31`) break; }
+    // fin d'année déjà couverte par un relevé de l'année (fin de période au 31/12) : aucun relevé de l'année suivante
+    const couverte = c.annee.some((/** @type {any} */ f) => String((lus.get(f.nom) || {}).au || '') >= `${AN}-12-31`);
+    if (!couverte) for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || x.au >= `${AN}-12-31`) break; }
     const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null);
     const lectures = noms.map((n) => lus.get(n));
     const tries = [...lectures].filter((l) => !l.erreur).sort((a, b) => String(a.au).localeCompare(String(b.au)));

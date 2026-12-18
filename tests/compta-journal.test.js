@@ -108,7 +108,10 @@ test('règle 10 : comptes suivis sans numéro complet ; banque du nom ; couvertu
   assert.deepEqual(relevesDuCompte({ motif: '^\\d{4}-\\d\\d-\\d\\d - Releve N26 compte 1234\\.pdf$' }, ['2025-02-28 - Releve N26 compte 1234.pdf', 'autre.pdf', '2025-01-31 - Releve N26 compte 1234.pdf']),
     ['2025-01-31 - Releve N26 compte 1234.pdf', '2025-02-28 - Releve N26 compte 1234.pdf']);
   const fins = { 'j1': '2025-12-31', 'j2': '2026-01-05', 'j3': '2026-02-05' };
-  assert.deepEqual(couvertureAnnee(['d'], ['j3', 'j1', 'j2'], 2025, (n) => fins[/** @type {'j1'} */ (n)]), ['d', 'j1', 'j2']);
+  assert.deepEqual(couvertureAnnee(['d'], ['j3', 'j1', 'j2'], 2025, (n) => fins[/** @type {'j1'} */ (n)]), ['d', 'j1']);
+  // relevé de décembre qui finit le 31/12 : rien de l'année suivante (bug vu au 1er chargement : janvier N26 lu en trop)
+  assert.deepEqual(couvertureAnnee(['d12'], ['j1'], 2025, (n) => (n === 'd12' ? '2025-12-31' : '2026-01-31')), ['d12']);
+  assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2'], 2025, (n) => (n === 'j1' ? '2025-12-31' : n === 'd' ? '2025-12-01' : '2026-02-01')), ['d', 'j1']);
 });
 
 const lectureOk = () => { const r = lireReleve(lclFictif(), 'LCL'); return { ...r, empreinte: 'a'.repeat(64), version_lecteur: VERSION_LECTEUR }; };

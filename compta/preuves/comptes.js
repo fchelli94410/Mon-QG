@@ -1,6 +1,6 @@
 // Plan de reconstruction, règles 7 et 10 : quels relevés d'un compte suivi couvrent une année.
-// Relevés du dossier <banque>/<an>, puis ceux de <an+1> dans l'ordre jusqu'au premier dont la période finit après le 31/12
-// (il contient la fin d'année). Rien n'est deviné : un nom qui ne suit pas le motif du compte n'est pas un relevé de ce compte.
+// Relevés du dossier <banque>/<an>, puis ceux de <an+1> dans l'ordre jusqu'au premier dont la période finit le 31/12 ou après
+// (il contient la fin d'année) ; aucun si un relevé de l'année finit déjà le 31/12. Rien n'est deviné : un nom qui ne suit pas le motif du compte n'est pas un relevé de ce compte.
 
 /**
  * @param {{ motif: string }} compte
@@ -22,10 +22,11 @@ export function relevesDuCompte(compte, noms) {
 export function couvertureAnnee(anneeNoms, suivanteNoms, an, finDe) {
   const lus = [...anneeNoms];
   const finAn = `${an}-12-31`;
+  if (anneeNoms.some((n) => String(finDe(n) || '') >= finAn)) return lus; // fin d'année déjà dans un relevé de l'année
   for (const n of [...suivanteNoms].sort()) {
     lus.push(n);
     const f = finDe(n);
-    if (!f || f > finAn) break;
+    if (!f || f >= finAn) break;
   }
   return lus;
 }
