@@ -1,7 +1,7 @@
 # Mon QG : règles pour Claude
 
 ## En tête (Franck, 15/12/2026 18 h 54)
-- (18/12/2026) Chiffres compta : suivre docs/PLAN-CHIFFRES-SURS.md, une étape à la fois, juge extérieur (relevés, comptes Fideliance 2025), écart 0 € avant l'étape suivante.
+- (18/12/2026, ordre de Franck) COMPTA = docs/PLAN-RECONSTRUCTION.md SEUL. Le cahier des charges compta, docs/DECISIONS.md et les règles `config/` antérieurs au 18/12/2026 sont ABANDONNÉS : ne pas les appliquer, ne pas coder dessus. Une étape à la fois, juge extérieur (relevés, comptes Fideliance 2025, pièces, PCG/BOFiP), écart 0 € avant l'étape suivante.
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
 - LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313).
 - Tout ce qui est indépendant avance en parallèle, sans pause.

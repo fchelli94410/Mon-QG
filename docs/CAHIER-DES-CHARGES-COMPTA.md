@@ -1,5 +1,8 @@
 # Mon QG comptabilité — cahier des charges (étape 2 sur 10)
 
+> **REMPLACÉ le 18/12/2026 (ordre de Franck)** : ce document décrit l'ancienne tenue par registre, abandonnée. Ne plus l'appliquer ni coder dessus. Seule référence compta : `docs/PLAN-RECONSTRUCTION.md`.
+
+
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
 | 3.2 | 13/12/2026 | D88 année close à liasse déposée = signée (V6) ; D89 Trésorerie nette, Résultats repliable, résumé du bilan (SUI8, DC43, DC44) | Claude (go de Franck 13/12 03 h 23) |

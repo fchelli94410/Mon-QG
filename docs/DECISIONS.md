@@ -1,5 +1,8 @@
 # Registre des décisions — Mon QG comptabilité
 
+> **REMPLACÉ le 18/12/2026 (ordre de Franck)** : ce document décrit l'ancienne tenue par registre, abandonnée. Ne plus l'appliquer ni coder dessus. Seule référence compta : `docs/PLAN-RECONSTRUCTION.md`.
+
+
 Version 1 du 05/12/2026. Créé à l'étape 1 (cadrage), comme le demande `docs/PROMPT-CADRAGE-COMPTA.md` § 0.6.
 Une ligne = une décision : date, décision, raison, ce qu'elle remplace, source. Une décision nouvelle qui en contredit
 une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide hors de ce registre.
