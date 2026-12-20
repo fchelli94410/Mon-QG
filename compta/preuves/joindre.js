@@ -73,7 +73,7 @@ export function paiementsGroupes(cfg) {
 
 /**
  * @param {{ cle: string, type?: any, vendeur?: any, date?: any, montant?: any, ref_paiement?: any, montant_verifie?: any }[]} pieces
- * @param {{ id: string, date: string, date_achat?: string, montant: number, libelle: string }[]} lignes
+ * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string }[]} lignes
  * @param {{ groupes?: any }} [o] groupes = config/classement.json › paiementsGroupes (sans config : règle c non appliquée)
  * @returns {{ piece: string, ligne: string|null, regle: string|null, raison: string|null }[]} un résultat par pièce, dans l'ordre reçu
  */
@@ -117,9 +117,14 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     const k = `${[...mots].sort().join(' ')}|${p.montant}`;
     grp.set(k, [...(grp.get(k) || []), p]);
   }
-  // lot 18 : fin des relevés lus, PAR COMPTE (date de la dernière ligne reçue de ce compte)
-  /** @type {Map<string, number>} */ const finCompte = new Map();
-  for (const l of ls) { const j = jour(dateLigne(l)); if (!(finCompte.get(l.compte) >= j)) finCompte.set(l.compte, j); }
+  // lot 18 : début et fin des lignes lues de l'année, PAR COMPTE (date de passage des lignes reçues de ce compte)
+  /** @type {Map<string, number>} */ const finCompte = new Map(), debutCompte = new Map();
+  for (const l of ls) {
+    const j = jour(String(l.date));
+    const k = String(l.compte);
+    if (!((finCompte.get(k) ?? -Infinity) >= j)) finCompte.set(k, j);
+    if (!((debutCompte.get(k) ?? Infinity) <= j)) debutCompte.set(k, j);
+  }
   const cands = [...grp.entries()].map(([k, g]) => {
     const tous = [...g].sort((a, b) => parDate(a, b, (x) => x.date)), mots = motsDuVendeur(tous[0].vendeur), m = tous[0].montant;
     const apres = Math.max(...tous.map(apresDe));
@@ -128,17 +133,23 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     // la fin des relevés lus de TOUS les comptes où ce vendeur est payé à ce montant : elle ne compte pas dans le groupe (raison
     // dite). Vendeur jamais vu à ce montant dans la banque : raison ordinaire (« aucune ligne au montant… »). Un paiement manquant
     // AVANT la fin des relevés reste « ambigu ».
-    const fin = Math.max(-Infinity, ...duVendeur.map((l) => finCompte.get(l.compte)));
-    const horsFin = !duVendeur.length ? [] : tous.filter((p) => jour(p.date) + apresDe(p) > fin
+    const fin = Math.max(-Infinity, ...duVendeur.map((l) => finCompte.get(String(l.compte)) ?? -Infinity));
+    // relecture 3 (GRAVE) : retrait permis seulement si les lignes lues de ces comptes commencent au moins 60 jours avant la 1re
+    // pièce (sinon un paiement anticipé de la 1re pièce, dans l'année d'avant, serait invisible et décalerait toutes les paires)
+    const debut = Math.max(-Infinity, ...duVendeur.map((l) => debutCompte.get(String(l.compte)) ?? Infinity));
+    const couvert = debut <= jour(tous[0].date) - APRES_J;
+    const horsFin = !duVendeur.length || !couvert ? [] : tous.filter((p) => jour(p.date) + apresDe(p) > fin
       && !duVendeur.some((l) => { const j = jour(dateLigne(l)) - jour(p.date); return j >= -AVANT_J && j <= apresDe(p); }));
-    for (const p of horsFin) sans(p, `paiement attendu après la fin des relevés lus des comptes de ce vendeur (aucune ligne dans sa fenêtre −${AVANT_J}/+${apresDe(p)} jours)`);
+    for (const p of horsFin) sans(p, `paiement attendu après la fin des lignes lues de l’année sur les comptes de ce vendeur (aucune ligne dans sa fenêtre −${AVANT_J}/+${apresDe(p)} jours)`);
     const ps = tous.filter((p) => !horsFin.includes(p));
     const c = ps.length ? duVendeur.filter((l) => dansFenetre(l, ps[0].date, ps[ps.length - 1].date, apres)).sort((a, b) => parDate(a, b, dateLigne)) : [];
     // relecture 2 du lot 18 (GRAVE) : retrait permis seulement si aucune ligne du vendeur au montant ne reste sans pièce hors de
     // la période du groupe (ex. facture datée du 31 et prélevée le 15 : la ligne de janvier orpheline montre le décalage) ;
     // sinon tout le groupe reste « ambigu »
     if (horsFin.length && duVendeur.some((l) => !c.includes(l))) {
-      return { k, ps: tous, mots, c, apres, bloque: `ambigu : ${tous.length} pièce(s) du vendeur au montant ; une ligne du vendeur au montant reste sans pièce hors de la période du groupe` };
+      // relecture 3 (MOYEN) : lignes candidates du groupe bloqué prises sur la période de TOUTES ses pièces (règle d)
+      const cTous = duVendeur.filter((l) => dansFenetre(l, tous[0].date, tous[tous.length - 1].date, apres));
+      return { k, ps: tous, mots, c: cTous, apres, bloque: `ambigu : ${tous.length} pièce(s) du vendeur au montant ; une ligne du vendeur au montant reste sans pièce hors de la période du groupe` };
     }
     return { k, ps, mots, c, apres, bloque: '' };
   });

@@ -43,11 +43,11 @@ test('avis d’impôt : prélèvement jusqu’à +90 jours ; une facture garde +
 test('fin des relevés : la facture de janvier suivant (paiement hors relevés lus) ne bloque plus l’abonnement de l’année', () => {
   const ps = ['2025-08-02', '2025-09-02', '2025-10-02', '2025-11-02', '2025-12-02', '2026-01-02'].map((d, i) => P(`f${i}`, d, 6098, 'Opérateur Essai'));
   const ls = ['2025-08-06', '2025-09-05', '2025-10-06', '2025-11-06', '2025-12-05'].map((d, i) => L(`l${i}`, d, -6098, 'PRLV OPERATEUR ESSAI'));
-  ls.push(L('fin', '2026-01-20', -999, 'AUTRE')); // dernière ligne lue : 20/01/2026
+  ls.push(L('fin', '2026-01-20', -999, 'AUTRE'), L('deb', '2025-01-02', -999, 'AUTRE')); // lignes lues du 02/01/2025 au 20/01/2026
   const r = joindre(ps, ls);
   assert.deepEqual(r.slice(0, 5).map((x) => x.ligne), ['l0', 'l1', 'l2', 'l3', 'l4']);
   assert.equal(r[5].ligne, null);
-  assert.match(r[5].raison, /après la fin des relevés lus/);
+  assert.match(r[5].raison, /après la fin des lignes lues/);
 });
 
 test('fin des relevés : un paiement manquant en milieu d’année reste « ambigu » (relecture du lot 17)', () => {
@@ -86,14 +86,14 @@ test('relecture lot 18 : OCR dont la date n’est pas dans le texte OCR gardé =
 
 test('relecture lot 18 : fin des relevés prise sur les comptes du vendeur, pas sur un autre compte lu plus loin', () => {
   const ps = ['2025-04-02', '2025-05-02', '2025-06-02'].map((d, i) => P(`f${i}`, d, 6098, 'Opérateur Essai'));
-  const ls = [L('l0', '2025-04-06', -6098, 'PRLV OPERATEUR ESSAI'), L('l1', '2025-05-06', -6098, 'PRLV OPERATEUR ESSAI'), L('a', '2025-06-10', -1, 'AUTRE')];
+  const ls = [L('d', '2025-01-02', -1, 'AUTRE'), L('l0', '2025-04-06', -6098, 'PRLV OPERATEUR ESSAI'), L('l1', '2025-05-06', -6098, 'PRLV OPERATEUR ESSAI'), L('a', '2025-06-10', -1, 'AUTRE')];
   ls.push({ ...L('b', '2025-12-31', -1, 'AUTRE'), compte: 'banque2' }); // autre compte lu jusqu'au 31/12
   const r = joindre(ps, ls);
   // compte du vendeur lu jusqu'au 10/06 : la pièce de juin sort du groupe, son raison le dit
   assert.deepEqual(r.map((x) => x.ligne), ['l0', 'l1', null]);
-  assert.match(r[2].raison, /après la fin des relevés lus des comptes de ce vendeur/);
+  assert.match(r[2].raison, /après la fin des lignes lues de l’année sur les comptes de ce vendeur/);
   // si le compte du vendeur est lu jusqu'au 31/12, le paiement de juin manque AVANT la fin : ambigu, aucun lien
-  const r2 = joindre(ps, [...ls.slice(0, 2), L('z', '2025-12-31', -1, 'AUTRE')]);
+  const r2 = joindre(ps, [...ls.slice(0, 3), L('z', '2025-12-31', -1, 'AUTRE')]);
   assert.ok(r2.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
 });
 
@@ -116,4 +116,17 @@ test('relecture 2 lot 18 : avis d’impôt et facture du même vendeur au même 
   const ps = [P('av', '2025-08-01', 1000, 'Service Essai', { type: 'avis-impot' }), P('fa', '2025-09-01', 1000, 'Service Essai')];
   const r = joindre(ps, [L('l1', '2025-09-20', -1000, 'PRLV SERVICE ESSAI'), L('l2', '2025-11-25', -1000, 'PRLV SERVICE ESSAI'), L('z', '2026-03-31', -1, 'AUTRE')]);
   assert.ok(r.every((x) => x.ligne === null));
+});
+
+test('relecture 3 lot 18 : lignes lues qui commencent moins de 60 j avant la 1re pièce : aucun retrait (paiement anticipé de l’année d’avant invisible)', () => {
+  const ps = ['01-01', '02-01', '03-01', '04-01', '05-01', '06-01', '07-01', '08-01', '09-01', '10-01', '11-01', '12-01'].map((d, i) => P(`f${i}`, `2025-${d}`, 1500, 'Service Essai'));
+  const ls = ['01-20', '02-20', '03-20', '04-20', '05-20', '06-20', '07-20', '08-20', '09-20', '10-20', '11-20'].map((d, i) => L(`l${i}`, `2025-${d}`, -1500, 'PRLV SERVICE ESSAI'));
+  ls.push(L('a', '2025-01-02', -1, 'AUTRE'), L('z', '2025-11-25', -1, 'AUTRE'));
+  assert.ok(joindre(ps, ls).every((x) => x.ligne === null && /ambigu/.test(x.raison)));
+});
+
+test('relecture 3 lot 18 : groupe bloqué : ses lignes restent candidates (règle d), l’autre vendeur n’est pas relié', () => {
+  const ps = [P('m1', '2025-01-01', 1999, 'Free Mobile'), P('m2', '2025-06-01', 1999, 'Free Mobile'), P('f', '2025-03-10', 1999, 'Free')];
+  const ls = [L('d', '2024-10-01', -1, 'AUTRE'), L('l1', '2024-12-05', -1999, 'PRLV FREE MOBILE'), L('l2', '2025-03-15', -1999, 'PRLV FREE MOBILE'), L('z', '2025-06-20', -1, 'AUTRE')];
+  assert.ok(joindre(ps, ls).every((x) => x.ligne === null));
 });
