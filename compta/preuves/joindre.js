@@ -3,7 +3,9 @@
 // « Classement » (base-banque). Montants en centimes : pièce positive = dépense (facture, ticket…), négative = avoir ; ligne
 // négative = débit. Une pièce se relie à une ligne de montant opposé au centime (dépense → débit, avoir → crédit).
 // Une pièce n'entre dans AUCUN lien si :
-//  - son montant n'a pas été vérifié sur le texte de la pièce (montant_verifie = false : scan sans texte) ;
+//  - son montant n'a pas été vérifié sur le texte de la pièce (montant_verifie = false : scan sans texte), SAUF (lot 18)
+//    montant_ocr = true : montant ET date retrouvés dans le texte OCR gardé ; ces pièces suivent les mêmes règles (vendeur dans
+//    le libellé, fenêtre, montant exact), jamais le montant seul, et leur règle porte « +ocr » (montant_verifie reste false) ;
 //  - son signe contredit son type (avoir positif, dépense négative).
 // Règles (lot 13 bis, relecture du 20/12) :
 //  a. « unique » : UNE pièce d'un vendeur à un montant, face à UNE seule ligne de même montant (signe opposé) dont le libellé
@@ -19,6 +21,8 @@
 //     c'est la seule ligne candidate dans SA fenêtre −10/+35 jours et que cette ligne n'est dans la fenêtre d'aucune autre pièce
 //     du groupe, et seulement s'il y a PLUS de lignes que de pièces ; les autres restent « ambigu » ;
 //  c bis. (lot 17) une ref_paiement portée par UNE seule pièce (comptée sur toutes les pièces reçues, OCR compris) d'un vendeur non configuré suit les règles a/b (plus de refus) ;
+//  lot 18 : avis d'impôt (type avis-impot) : fenêtre −10/+90 jours ; pièce dont la fenêtre dépasse la fin des relevés lus des
+//     comptes de son vendeur, sans ligne dans sa fenêtre : retirée du groupe avec sa raison (voir plus bas) ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
 export const VERSION_JOINDRE = 'joindre-4';
@@ -113,16 +117,21 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     const k = `${[...mots].sort().join(' ')}|${p.montant}`;
     grp.set(k, [...(grp.get(k) || []), p]);
   }
-  // lot 18 : fin des relevés lus = date de la dernière ligne reçue
-  const finReleves = ls.length ? Math.max(...ls.map((l) => jour(dateLigne(l)))) : -Infinity;
+  // lot 18 : fin des relevés lus, PAR COMPTE (date de la dernière ligne reçue de ce compte)
+  /** @type {Map<string, number>} */ const finCompte = new Map();
+  for (const l of ls) { const j = jour(dateLigne(l)); if (!(finCompte.get(l.compte) >= j)) finCompte.set(l.compte, j); }
   const cands = [...grp.entries()].map(([k, g]) => {
     const tous = [...g].sort((a, b) => parDate(a, b, (x) => x.date)), mots = motsDuVendeur(tous[0].vendeur), m = tous[0].montant;
     const apres = Math.max(...tous.map(apresDe));
     const duVendeur = ls.filter((l) => !prises.has(l.id) && l.montant === -m && vendeurDans(mots, l.libelle));
-    // lot 18 : pièce sans aucune ligne dans sa fenêtre −10/+35 jours, fenêtre qui dépasse la fin des relevés lus : son paiement
-    // est après les relevés ; elle ne compte pas dans le groupe (raison dite). Un paiement manquant AVANT la fin reste « ambigu ».
-    const horsFin = !duVendeur.length ? [] : tous.filter((p) => jour(p.date) + MENSUEL_J > finReleves && !duVendeur.some((l) => { const j = jour(dateLigne(l)) - jour(p.date); return j >= -AVANT_J && j <= MENSUEL_J; }));
-    for (const p of horsFin) sans(p, 'paiement attendu après la fin des relevés lus (aucune ligne dans sa fenêtre −10/+35 jours)');
+    // lot 18 : une pièce sans AUCUNE ligne du vendeur au montant dans sa fenêtre −10/+60 (+90 avis d'impôt), fenêtre qui dépasse
+    // la fin des relevés lus de TOUS les comptes où ce vendeur est payé à ce montant : elle ne compte pas dans le groupe (raison
+    // dite). Vendeur jamais vu à ce montant dans la banque : raison ordinaire (« aucune ligne au montant… »). Un paiement manquant
+    // AVANT la fin des relevés reste « ambigu ».
+    const fin = Math.max(-Infinity, ...duVendeur.map((l) => finCompte.get(l.compte)));
+    const horsFin = !duVendeur.length ? [] : tous.filter((p) => jour(p.date) + apresDe(p) > fin
+      && !duVendeur.some((l) => { const j = jour(dateLigne(l)) - jour(p.date); return j >= -AVANT_J && j <= apresDe(p); }));
+    for (const p of horsFin) sans(p, `paiement attendu après la fin des relevés lus des comptes de ce vendeur (aucune ligne dans sa fenêtre −${AVANT_J}/+${apresDe(p)} jours)`);
     const ps = tous.filter((p) => !horsFin.includes(p));
     const c = ps.length ? duVendeur.filter((l) => dansFenetre(l, ps[0].date, ps[ps.length - 1].date, apres)).sort((a, b) => parDate(a, b, dateLigne)) : [];
     return { k, ps, mots, c, apres };

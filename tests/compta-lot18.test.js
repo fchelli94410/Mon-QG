@@ -71,3 +71,35 @@ test('noter_pieces : montant OCR retrouvé dans le texte OCR gardé = montant_oc
   p = d.etat.get('base-pieces:lmnp:2025:P3').pieces[0];
   assert.deepEqual([p.montant_verifie, p.montant_ocr], [false, false]);
 });
+
+test('relecture lot 18 : OCR dont la date n’est pas dans le texte OCR gardé = montant_ocr faux (date jamais devinée)', async () => {
+  const SHA4 = '4'.repeat(64);
+  const d = depotMemoire([]);
+  d.etat.set('pieces-liste:lmnp:2025', { fichiers: [{ id: 'P4', nom: 'scan.jpg', dossier: 'X/BienB/2025', modifie: '2025-06-01T10:00:00Z', bien: 'bienb' }], docs: {}, biens: [{ id: 'bienb', nom: 'Bien B' }] });
+  d.etat.set(clePiece(SHA4), { noms: ['scan.jpg'], fichiers: { P4: '2025-06-01T10:00:00Z' }, texte: false, montants: [] });
+  d.etat.set(CLE_TEXTE + SHA4, { texte: 'MAGASIN ESSAI 30/03/2025\nTOTAL 42,10 EUR', origine: 'ocr', complet: true });
+  const o = { depot: d, porte: async () => ({ ok: true }), maintenant: () => '2025-12-20T10:00:00.000Z' };
+  await noterPieces({ domaine: 'lmnp', an: 2025, id: 'P4', empreinte: SHA4, pieces: [{ type: 'ticket', vendeur: 'Magasin Essai', date: '2025-05-04', montant: '42,10', preuve: 'Ticket total EUR lu' }] }, o);
+  const p = d.etat.get('base-pieces:lmnp:2025:P4').pieces[0];
+  assert.deepEqual([p.montant_verifie, p.montant_ocr], [false, false]);
+});
+
+test('relecture lot 18 : fin des relevés prise sur les comptes du vendeur, pas sur un autre compte lu plus loin', () => {
+  const ps = ['2025-04-02', '2025-05-02', '2025-06-02'].map((d, i) => P(`f${i}`, d, 6098, 'Opérateur Essai'));
+  const ls = [L('l0', '2025-04-06', -6098, 'PRLV OPERATEUR ESSAI'), L('l1', '2025-05-06', -6098, 'PRLV OPERATEUR ESSAI'), L('a', '2025-06-10', -1, 'AUTRE')];
+  ls.push({ ...L('b', '2025-12-31', -1, 'AUTRE'), compte: 'banque2' }); // autre compte lu jusqu'au 31/12
+  const r = joindre(ps, ls);
+  // compte du vendeur lu jusqu'au 10/06 : la pièce de juin sort du groupe, son raison le dit
+  assert.deepEqual(r.map((x) => x.ligne), ['l0', 'l1', null]);
+  assert.match(r[2].raison, /après la fin des relevés lus des comptes de ce vendeur/);
+  // si le compte du vendeur est lu jusqu'au 31/12, le paiement de juin manque AVANT la fin : ambigu, aucun lien
+  const r2 = joindre(ps, [...ls.slice(0, 2), L('z', '2025-12-31', -1, 'AUTRE')]);
+  assert.ok(r2.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
+});
+
+test('relecture lot 18 : pièce OCR dans une référence de paiement d’un vendeur configuré : règle « ref_paiement+ocr »', () => {
+  const groupes = [{ vendeur: 'Boutique', libelle: ['BOUTIQUE'] }];
+  const ps = [P('a', '2025-04-02', 2000, 'Boutique Test', { ref_paiement: 'R' }), O('b', '2025-04-02', 3000, 'Boutique Test', { ref_paiement: 'R' })];
+  const r = joindre(ps, [L('l1', '2025-04-03', -5000, 'CB BOUTIQUE TEST')], { groupes });
+  assert.deepEqual(r.map((x) => [x.ligne, x.regle]), [['l1', 'ref_paiement'], ['l1', 'ref_paiement+ocr']]);
+});
