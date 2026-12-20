@@ -50,3 +50,29 @@ test('durée : 300 pièces × 1 500 lignes en moins de 1 s', () => {
   const ls = Array.from({ length: 1500 }, (_, i) => L(`l${i}`, `2025-${String(1 + (i % 12)).padStart(2, '0')}-10`, -(1000 + (i % 400)), `PRLV VENDEUR${i % 30}`));
   const t = Date.now(); joindre(ps, ls); assert.ok(Date.now() - t < 1000);
 });
+
+test('relecture : c bis compte la référence sur TOUTES les pièces (une pièce OCR de la même référence = paiement groupé, pas de lien)', () => {
+  const r = joindre([P('a', '2025-04-02', 2000, 'Boutique Test', { ref_paiement: 'R' }), P('b', '2025-04-02', 3000, 'Boutique Test', { ref_paiement: 'R', montant_verifie: false })],
+    [L('l1', '2025-04-05', -2000, 'CB BOUTIQUE TEST'), L('l2', '2025-04-05', -5000, 'CB BOUTIQUE TEST')]);
+  assert.ok(r.every((x) => x.ligne === null));
+  assert.match(r[0].raison, /référence de paiement/);
+});
+
+test('relecture : mensuel seulement s’il y a plus de lignes que de pièces ; un paiement manquant = ambigu', () => {
+  const ps = [P('j', '2025-01-19', 4099, 'Orange SA'), P('f', '2025-02-19', 4099, 'Orange SA'), P('m', '2025-03-19', 4099, 'Orange SA')];
+  const r = joindre(ps, [L('l1', '2025-02-28', -4099, 'PRLV ORANGE'), L('l2', '2025-03-31', -4099, 'PRLV ORANGE')]);
+  assert.ok(r.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
+});
+
+test('relecture : une seule pièce, deux lignes du vendeur sur la période : reliée à la seule ligne de sa fenêtre −10/+35', () => {
+  const r = joindre([P('p', '2025-03-01', 4099, 'Orange SA')], [L('l1', '2025-03-03', -4099, 'PRLV ORANGE'), L('l2', '2025-04-20', -4099, 'PRLV ORANGE')])[0];
+  assert.deepEqual([r.ligne, r.regle], ['l1', 'mensuel']);
+  const r2 = joindre([P('p', '2025-03-01', 4099, 'Orange SA')], [L('l1', '2025-03-03', -4099, 'PRLV ORANGE'), L('l2', '2025-03-30', -4099, 'PRLV ORANGE')])[0];
+  assert.equal(r2.ligne, null);
+});
+
+test('relecture : mensuel sur des avoirs (montant négatif ↔ crédit)', () => {
+  const av = (c, d) => P(c, d, -1500, 'Orange SA', { type: 'avoir' });
+  const r = joindre([av('a1', '2025-02-10'), av('a2', '2025-03-10')], [L('l1', '2025-02-15', 1500, 'REMB ORANGE'), L('l2', '2025-03-20', 1500, 'REMB ORANGE'), L('l3', '2025-04-25', 1500, 'REMB ORANGE')]);
+  assert.deepEqual(r.map((x) => x.ligne), ['l1', 'l2']);
+});
