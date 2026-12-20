@@ -53,6 +53,10 @@ async function main() {
   const ff = await appli(`op=fecfaits&an=${AN}`, {});
   if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
   else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
+  // lot base 3 : export Abritel en faits, jeu « abritel » comparé aux faits du FEC (après le FEC : il s'en sert)
+  const fa = await appli(`op=abritelfaits&an=${AN}`, {});
+  if (!fa.ok) { bloquants++; console.log(`::error::Abritel en faits : ${sansChiffre(fa.erreur)}`); }
+  else console.log(`Abritel en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {
     const lire = LECTEURS[s.lecteur];

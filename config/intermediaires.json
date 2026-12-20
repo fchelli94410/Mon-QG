@@ -355,7 +355,9 @@
       "nonJuges": {
         "brut:courbevoie": "Courbevoie passe au FEC par les mois du rapport Cleerz (source cleerz-courbevoie, total encaisse) ; écarts de montants Cleerz/Abritel à l'étape 4",
         "frais:courbevoie": "idem brut:courbevoie"
-      }
+      },
+      "annee": "paiement",
+      "_annee": "Lot base 3 (plan v4 § 7.8) : une ligne Abritel compte dans l'exercice de sa date de paiement (comme le cabinet en 2025), pas de son séjour"
     },
     {
       "id": "airbnb",
