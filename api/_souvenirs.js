@@ -5,6 +5,7 @@
 //   - OneDrive : nom et dossier de chaque fichier ;
 //   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges). Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
 // et toutes les 3 h (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
+import { garderEcritureEtat } from './_faits.js';
 import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus ou masquage en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
@@ -34,6 +35,7 @@ const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim()
 
 // ---------- Base ----------
 /** @param {string} path @param {{ method?: string, body?: any, prefer?: string, signal?: AbortSignal }} [opts] */ async function sb(path, { method = 'GET', body, prefer, signal } = {}) {
+  garderEcritureEtat(path, method, body); // lot base 1 : aucune clé de fait écrite hors api/_faits.js
   if (!memoireActive()) throw Object.assign(new Error('mémoire pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY manquants sur Vercel)'), { pasBranchee: true });
   const r = await fetch(base() + '/rest/v1/' + path, {
     method,

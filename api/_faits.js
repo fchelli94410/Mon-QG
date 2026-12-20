@@ -107,6 +107,20 @@ function controlerPaire([k, v]) {
   }
 }
 
+// Garde commune (relecture 5) : tout autre écrivain de qg_etat l'appelle avant d'écrire ; une clé de fait n'est écrite que par ajouter()
+export function refuserClesFaits(cles) {
+  for (const c of cles || []) if (PREFIXES_FAITS.some((p) => String(c).startsWith(p))) throw new Error(`clé ${String(c).slice(0, 40)} : réservée à api/_faits.js (ajout seul)`);
+}
+/** Écriture PostgREST dans qg_etat (POST, PATCH, DELETE) : clés du corps et filtre « cle=eq. » contrôlés ; tout autre filtre refusé. */
+export function garderEcritureEtat(chemin, methode, corps) {
+  if (!/^qg_etat(\?|$)/.test(String(chemin)) || String(methode || 'GET').toUpperCase() === 'GET') return;
+  const cles = (Array.isArray(corps) ? corps : []).map((x) => x && x.cle);
+  const q = new URLSearchParams(String(chemin).split('?')[1] || '');
+  const eq = q.get('cle');
+  if (eq) { verifier(eq.startsWith('eq.'), 'qg_etat : écriture filtrée autrement que par « cle=eq. » refusée'); cles.push(eq.slice(3)); }
+  else verifier(cles.length > 0 && cles.every((c) => typeof c === 'string'), 'qg_etat : écriture sans clé nommée refusée');
+  refuserClesFaits(cles);
+}
 export const cleJeu = (robot, exercice, contenu) => {
   verifier(MOT.test(String(robot)), 'jeu : robot invalide'); verifier(Number.isInteger(exercice), 'jeu : exercice invalide');
   return `jeu:${robot}:${exercice}:${empreinte(contenu)}`;

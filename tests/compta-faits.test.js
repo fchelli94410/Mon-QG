@@ -167,3 +167,25 @@ test('relecture 4 : champ permis mais mal typé refusé (objet dans reference, p
   await assert.rejects(b.prendreVerrou('fin' + ':r:2025:x', 1000), /réservée/);
   await assert.rejects(b.lacherVerrou('fin' + ':r:2025:x'), /réservée/);
 });
+
+test('relecture 5 : tout écrivain de qg_etat passe par la garde commune (souvenirs, contrôle du contrôle, fichiers des années, base, pièces)', async () => {
+  const { garderEcritureEtat } = await charger();
+  const F = 'fin' + ':r:2025:2025-12-31T00:00:00Z';
+  assert.throws(() => garderEcritureEtat('qg_etat?on_conflict=cle', 'POST', [{ cle: F }]), /réservée/);
+  assert.throws(() => garderEcritureEtat(`qg_etat?cle=eq.${encodeURIComponent(F)}`, 'PATCH', {}), /réservée/);
+  assert.throws(() => garderEcritureEtat('qg_etat?cle=like.f*', 'DELETE'), /cle=eq/);
+  assert.throws(() => garderEcritureEtat('qg_etat', 'PATCH', {}), /sans clé/);
+  assert.doesNotThrow(() => garderEcritureEtat('qg_etat?select=cle&cle=like.' + 'fin' + ':*', 'GET'));
+  assert.doesNotThrow(() => garderEcritureEtat('qg_etat?on_conflict=cle', 'POST', [{ cle: 'robots:etat' }]));
+  const { etatEcrire, etatEcrireSi } = await import('../api/_souvenirs.js');
+  await assert.rejects(etatEcrire(F, {}), /réservée/);
+  await assert.rejects(etatEcrireSi(F, {}, null), /réservée/);
+  const { ecrireSiInchange } = await import('../api/_controle_controle.js');
+  await assert.rejects(ecrireSiInchange(async () => [], F, {}, null), /réservée/);
+  // statique : tout fichier de code qui écrit dans qg_etat appelle la garde
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const racine = path.join(import.meta.dirname, '..'); const sans = [];
+  const parcourir = (d) => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, n.name); if (n.isDirectory()) { if (!/node_modules|\.git/.test(n.name)) parcourir(p); } else if (/\.(m?js)$/.test(n.name)) { const t = fs.readFileSync(p, 'utf8'); if (t.split('\n').some((l) => /qg_etat/.test(l) && /method: '(POST|PATCH|DELETE)'|on_conflict=cle/.test(l)) && !/garderEcritureEtat|refuserClesFaits/.test(t) && !p.endsWith(path.join('api', '_faits.js'))) sans.push(path.relative(racine, p)); } } };
+  for (const d of ['api', 'compta', 'robots', 'scripts', 'pc']) if (fs.existsSync(path.join(racine, d))) parcourir(path.join(racine, d));
+  assert.deepEqual(sans, [], 'écrivains de qg_etat sans la garde commune');
+});

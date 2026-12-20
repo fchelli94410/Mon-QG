@@ -8,6 +8,7 @@
 // (sourcesNonLues, fiable = false, bandeau orange). Fiche peu sûre → jamais « ok » seule : le fichier va dans « à classer ».
 // Ce module ne dépend pas de _lmnp.js au chargement (pas d'import circulaire) : les sources de fichiers l'importent à la demande.
 
+import { refuserClesFaits, garderEcritureEtat } from './_faits.js';
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
@@ -164,12 +165,13 @@ export const messageFiches = (erreur) => `Fiches des pièces non lues (${erreur}
 // Même accès que le cœur (api/_coeur/base.js) : SUPABASE_URL + clé de service. Jamais d'erreur muette : une lecture en échec lève.
 // opts.fetch : remplaçable dans les tests (aucun réseau).
 // lot base 1 (20/12/2026) : les clés des faits prouvés (doc:, fait:, jeu:, fin:) ne s'écrivent que par api/_faits.js (ajout seul)
-const refuserFaits = (/** @type {any[]} */ cles) => { for (const c of cles) if (/^(doc|fait|jeu|fin):/.test(String(c))) throw new Error(`clé ${String(c).slice(0, 40)} : réservée à api/_faits.js (ajout seul)`); };
+const refuserFaits = refuserClesFaits; // lot base 1 : garde commune de api/_faits.js
 /** @param {{ fetch?: any }} [opts] */
 export function depotSupabase(opts = {}) {
   const url = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   const appel = async (chemin, init = {}) => {
+    garderEcritureEtat(chemin, init.method, typeof init.body === 'string' ? JSON.parse(init.body) : init.body); // lot base 1
     if (!url() || !cle()) throw new Error('base pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY)');
     const r = await (opts.fetch || fetch)(`${url()}/rest/v1/${chemin}`, { ...init, headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), 'Content-Type': 'application/json', ...(init.headers || {}) } });
     const t = await r.text();
