@@ -1,0 +1,33 @@
+# Classement des lignes de banque (plan de reconstruction, docs/PLAN-RECONSTRUCTION.md, étape 4 ; règles 1, 2, 3, 4, 6, 11). Sans IA, lecture seule.
+# Classe chaque ligne du journal de banque (étape 2B) par la première règle écrite de config/classement.json (cartes à débit
+# différé ventilées par leur détail imprimé sur le relevé) et compare chaque compte du plan comptable et chaque prêt au FEC du
+# cabinet. Un écart ne bloque plus s'il est inscrit dans compta/ecarts-acceptes.json. Journal public : aucun montant ni libellé.
+name: Classement (compta)
+on:
+  schedule:
+    - cron: '40 6 * * *' # chaque nuit, après les comptes intermédiaires (6 h 10 UTC)
+  workflow_dispatch:
+    inputs:
+      an:
+        description: 'année à juger (vide = année passée)'
+        required: false
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-classement
+  cancel-in-progress: false
+jobs:
+  classement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
+      - name: Classer et juger les lignes de banque
+        env:
+          AN: ${{ inputs.an }}
+        run: node compta/preuves/classement.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"

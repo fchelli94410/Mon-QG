@@ -229,3 +229,70 @@ export function jugerChaine(releves) {
   }
   return { ok: !ruptures.length && !trous.length, ruptures, trous, releves: tries.length };
 }
+
+/**
+ * Étape 4 (règle 1, ventilation) : détail d'une carte à DÉBIT DIFFÉRÉ imprimé dans le relevé du Crédit Agricole, après le
+ * « Nouveau solde » : bloc « … n° 123456xxxxxxxx12 », achats « jj.mm libellé montant », clos par « Montant prélevé (ou
+ * crédité) au jj.mm.aaaa montant ». La ligne du compte « Prlv Dépenses Carte X… » (ou « Virement Carte X… » quand les
+ * remboursements dépassent les achats) de même date et même montant signé est la somme de ces achats :
+ * ils en sont les parts (la pièce est le relevé lui-même). Lecture séparée de lireReleve : l'étape 2 (version releves-2) ne
+ * change pas. Une ligne de suite (sans date en tête) n'est jamais ajoutée au libellé : les sauts de page passent entre deux
+ * achats.
+ * @param {string} texte texte « pdftotext -layout »
+ * @returns {{ carte: string, preleveLe: string|null, preleve: number|null, ops: { date: string|null, montant: number, libelle: string, page: number }[] }[]}
+ */
+export function lireCartesDifferees(texte) {
+  const lignes = texte.split('\n');
+  /** @type {ReturnType<typeof lireCartesDifferees>} */ const blocs = [];
+  /** @type {any} */ let bloc = null;
+  /** @type {{D:number,C:number}|null} */ let h = null;
+  /** @type {{jjmm:string, montant:number, libelle:string, page:number}[]} */ let brut = [];
+  let page = 1;
+  for (const l of lignes) {
+    page += (l.match(/\f/g) || []).length;
+    const carte = /\bn° (\d{4,6}x{4,}\d{2})\b/.exec(l);
+    if (carte) {
+      if (!bloc || !/\(suite\)/.test(l)) { bloc = { carte: carte[1].slice(-2), preleveLe: null, preleve: null, ops: [] }; blocs.push(bloc); brut = []; }
+      h = null; continue;
+    }
+    if (!bloc) continue;
+    const fin = new RegExp(String.raw`Montant (pr[ée]lev[ée]|cr[ée]dit[ée]) au (\d\d\.\d\d\.\d{4})\s+` + AM).exec(l);
+    if (fin) {
+      // « prélevé » : achats > remboursements, débit du compte ; « crédité » : remboursements > achats, crédit du compte
+      bloc.preleveLe = isoFr(fin[2]); bloc.preleve = (/^pr/.test(fin[1]) ? -1 : 1) * centimes(fin[3]);
+      bloc.ops = brut.map((o) => ({ date: avecAnnee(o.jjmm, bloc.preleveLe), montant: o.montant, libelle: o.libelle, page: o.page }));
+      bloc = null; h = null; continue;
+    }
+    const hh = enTete(l); if (hh) { h = hh; continue; }
+    if (!h) continue;
+    const m = /^\s*(\d\d\.\d\d)\s/.exec(l);
+    const hc = h;
+    const ams = [...l.matchAll(new RegExp(AM, 'g'))].filter((a) => { const f = (a.index ?? 0) + a[0].length; return Math.min(Math.abs(f - hc.D), Math.abs(f - hc.C)) <= 16; });
+    if (m && ams.length === 1) {
+      const a = ams[0]; const f = (a.index ?? 0) + a[0].length;
+      brut.push({ jjmm: m[1], montant: signeColonne(f, hc) * centimes(a[1]), libelle: espaces(l.slice(m[0].length, a.index)), page });
+    }
+  }
+  return blocs;
+}
+
+/**
+ * Juge d'une carte à débit différé : Σ achats = montant prélevé imprimé, et le relevé porte une ligne de débit de même date et
+ * même montant (la ligne ventilée). Raisons SANS montant (journal public).
+ * @param {ReturnType<typeof lireCartesDifferees>} blocs @param {{ date: string, montant: number, libelle: string, rang: number }[]} ops lignes du relevé
+ */
+export function jugerCartesDifferees(blocs, ops) {
+  const ecarts = []; const ventilees = [];
+  for (const [i, b] of blocs.entries()) {
+    if (b.preleve === null || !b.preleveLe) { ecarts.push(`carte ${i + 1} : montant prélevé illisible`); ventilees.push(null); continue; }
+    if (!b.ops.length) ecarts.push(`carte ${i + 1} : aucun achat lu`);
+    // règle 1 : Σ parts = ligne ; sinon la ligne n'est pas ventilée (elle reste entière, à classer)
+    if (b.ops.reduce((s, o) => s + o.montant, 0) !== b.preleve) { ecarts.push(`carte ${i + 1} : somme des achats ≠ montant prélevé`); ventilees.push(null); continue; }
+    const l = ops.filter((o) => o.date === b.preleveLe && o.montant === b.preleve && /\bCarte X\d/i.test(o.libelle) && !ventilees.includes(o.rang));
+    if (l.length !== 1) { ecarts.push(`carte ${i + 1} : ligne de prélèvement du relevé ${l.length ? 'en double' : 'introuvable'}`); ventilees.push(null); } else ventilees.push(l[0].rang);
+  }
+  // sens inverse : toute ligne « … Carte X… » de prélèvement ou de versement d'une carte différée a son détail
+  for (const o of ops) if (/(D[ée]penses|Virement) Carte X\d/i.test(o.libelle) && !ventilees.includes(o.rang)) ecarts.push(`ligne ${o.rang} : carte à débit différé sans détail lu`);
+  // ventilees[i] = rang de la ligne ventilée par la carte i (null si non reliée)
+  return { ok: !ecarts.length, ecarts, ventilees };
+}

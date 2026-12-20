@@ -248,7 +248,7 @@ test('lecteurs : date Airbnb jour/mois refusée ; montant Poulet sans chiffre co
 test('registre : écart inscrit disparu signalé ; registre public sans montant ; chaque inscription complète', () => {
   assert.deepEqual(inscritsOrphelins([{ source: 's', cle: 'x' }, { source: 's', cle: 'y' }, { source: 't', cle: 'z' }], { s: [{ cle: 'x' }] }).map((x) => x.cle), ['y']);
   const reg = JSON.parse(lire('compta/ecarts-acceptes.json'));
-  const ids = JSON.parse(lire('config/intermediaires.json')).sources.map((/** @type {any} */ s) => s.id);
+  const ids = [...JSON.parse(lire('config/intermediaires.json')).sources.map((/** @type {any} */ s) => s.id), 'classement'];
   for (const e of reg.ecarts) {
     assert.ok(ids.includes(e.source), e.source);
     assert.match(e.empreinte, /^([0-9a-f]{16}|a-calculer)$/);
@@ -318,7 +318,7 @@ test('empreintes calculées par le serveur : deux passages du juge identiques, e
   assert.deepEqual(parServeur, jugerSource(SOURCE, DOCS(), OPS, f, 2025, [], K));
   assert.throws(() => jugerSource(SOURCE, DOCS(), OPS, f, 2025, [], () => /** @type {any} */ (undefined)), /empreinte d'écart illisible/);
   const route = lire('api/compta.js');
-  assert.match(route, /\['lignes', 'pieces', 'piece', 'empreintes', 'fec'\]\.includes\(String\(op\)\) && !\/.*compta-\(intermediaires\|journal\)/);
+  assert.match(route, /\['lignes', 'pieces', 'piece', 'empreintes', 'fec'\]\.includes\(String\(op\)\) && !\/.*compta-\(intermediaires\|journal\|classement\)/);
   const robot = lire('compta/preuves/intermediaires.mjs');
   assert.match(robot, /op=empreintes/); assert.doesNotMatch(robot, /ECARTS_CLE|secrets\./);
 });

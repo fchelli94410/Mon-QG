@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+// Robot « Classement » (plan de reconstruction, étape 4 ; règles 1, 2, 3, 4, 6, 11). Sans IA. Lecture seule.
+//   node compta/preuves/classement.mjs --an=2025
+// Prend les lignes du journal de banque (étape 2B), ventile chaque prélèvement de carte à débit différé en ses achats lus sur
+// le même relevé (compta/preuves/releves.js › lireCartesDifferees), classe chaque ligne par la première règle écrite de
+// config/classement.json, puis juge : 0 ligne à classer, exceptions ≤ 5 %, et pour chaque compte du plan comptable (et chaque
+// prêt) les lignes classées = les écritures du FEC du cabinet (hors écritures déjà jugées à l'étape 3). Un écart ne bloque
+// plus s'il est inscrit dans compta/ecarts-acceptes.json (source « classement ») avec la même empreinte.
+// Journal PUBLIC : aucun montant, aucun libellé de banque, aucun nom de fichier.
+
+import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
+import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
+import { lireFec, priseParSource } from './intermediaires.js';
+import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
+import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, unites } from './classement.js';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
+const AN = Number(args.an);
+const RACINE = new URL('../../', import.meta.url);
+const PART_EXCEPTIONS_MAX = 0.05;
+
+async function main() {
+  if (!AN) throw new Error('--an=AAAA manquant');
+  const cfg = JSON.parse(readFileSync(new URL('config/classement.json', RACINE), 'utf8'));
+  const inter = JSON.parse(readFileSync(new URL('config/intermediaires.json', RACINE), 'utf8'));
+  const inscrits = (JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || []).filter((/** @type {any} */ e) => e.source === 'classement');
+  let bloquants = 0;
+  const defauts = controlerConfig(cfg);
+  for (const d of defauts) { bloquants++; console.log(`ÉCART règles : ${d}`); }
+  const lignes = await appli(`op=lignes&an=${AN}`);
+  if (!lignes.ok) { console.log(`::error::journal de banque : ${sansChiffre(lignes.erreur)}`); process.exit(1); }
+  const f = await appli(`op=fec&an=${AN}`);
+  const octetsFec = f.ok ? Buffer.from(f.contenu, 'base64') : null;
+  const fec = octetsFec && crypto.createHash('sha256').update(octetsFec).digest('hex') === f.empreinte ? lireFec(texteBrut(octetsFec)) : null;
+  if (!fec) { bloquants++; console.log(`ÉCART FEC ${AN} absent (${f.ok ? 'empreinte fausse' : sansChiffre(f.erreur)})`); }
+  // cartes à débit différé : le détail est imprimé sur le relevé lui-même (la pièce de la ventilation)
+  const releves = await appli(`op=releves&an=${AN}`);
+  if (!releves.ok) { console.log(`::error::liste des relevés : ${sansChiffre(releves.erreur)}`); process.exit(1); }
+  /** @type {any[]} */ const ventilations = [];
+  let nbCartes = 0, nbAchats = 0;
+  for (const c of releves.comptes) {
+    for (const fi of [...c.annee, ...c.suivante.slice(0, 1)]) {
+      const p = await appli(`op=pdf&compte=${encodeURIComponent(c.id)}&id=${encodeURIComponent(fi.id)}`);
+      if (!p.ok) { bloquants++; console.log(`ÉCART ${c.id} : relevé injoignable (${sansChiffre(p.erreur)})`); continue; }
+      const octets = Buffer.from(p.pdf, 'base64');
+      const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
+      if (empreinte !== p.empreinte) { bloquants++; console.log(`ÉCART ${c.id} : relevé changé pendant le téléchargement`); continue; }
+      const blocs = lireCartesDifferees(texteDuPdf(octets));
+      if (!blocs.length) continue;
+      const ops = lignes.lignes.filter((/** @type {any} */ l) => l.releve === empreinte);
+      const jc = jugerCartesDifferees(blocs, ops);
+      for (const e of jc.ecarts) { bloquants++; console.log(`ÉCART ${c.id} carte à débit différé : ${e}`); }
+      blocs.forEach((b, i) => {
+        const r = jc.ventilees[i];
+        if (r === null || r === undefined) return;
+        const l = ops.find((/** @type {any} */ o) => o.rang === r);
+        ventilations.push({ ligne: { compte: l.compte, releve: empreinte, rang: r }, parts: b.ops });
+        nbCartes++; nbAchats += b.ops.length;
+      });
+    }
+  }
+  const us = unites(lignes.lignes.map((/** @type {any} */ l) => ({ ...l, libelle: String(l.libelle).normalize('NFC') })), ventilations);
+  const j = jugerClassement({ unites: us, fec, cfg, an: AN, prisParSource: priseParSource(inter.sources) });
+  console.log(`${AN} : ${j.unites} lignes à classer (dont ${nbAchats} achats de ${nbCartes} prélèvement(s) de carte ventilés), règles ${VERSION_CLASSEMENT} (${cfg.regles.length})`);
+  console.log(`par catégorie : ${Object.entries(j.parType).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  if (j.aClasser.length) { bloquants++; console.log(`ÉCART ${j.aClasser.length} ligne(s) sans règle (« à classer », règle 2)`); }
+  // « pièce attendue » : la règle est écrite mais la catégorie se lit sur la pièce (étape 5) : la ligne n'est PAS finie
+  console.log(`lignes dont la catégorie attend sa pièce (étape 5, non finies) : ${j.parType.piece || 0}`);
+  for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }
+  console.log(`exceptions d'une ligne : ${j.exceptions} (${(j.partExceptions * 100).toFixed(1)} %)`);
+  if (j.partExceptions > PART_EXCEPTIONS_MAX) { bloquants++; console.log('ÉCART plus de 5 % d\'exceptions (règle 3)'); }
+  // écarts par compte : le serveur signe les valeurs (HMAC, clé chez lui) ; inscrits = non bloquants
+  const ecarts = ecartsClassement(j);
+  const sig = ecarts.length ? await appli('op=empreintes', { valeurs: ecarts.map((e) => ({ source: 'classement', cle: e.cle, valeur: e.valeur })) }) : { ok: true, empreintes: [] };
+  if (!sig.ok || !Array.isArray(sig.empreintes) || sig.empreintes.length !== ecarts.length) { console.log(`::error::empreintes des écarts indisponibles (${sansChiffre(sig.erreur)})`); process.exit(1); }
+  /** @type {{ cle: string }[]} */ const vus = [];
+  ecarts.forEach((e, i) => {
+    const a = inscrits.find((/** @type {any} */ x) => x.cle === e.cle && x.empreinte === sig.empreintes[i]);
+    if (a) { vus.push({ cle: e.cle }); console.log(`  ${e.raison} : écart inscrit (${a.statut})`); } else { bloquants++; console.log(`ÉCART ${e.raison} (empreinte ${sig.empreintes[i]})`); }
+  });
+  const justes = j.parCompte.filter((c) => !c.fecSeul.length && !c.banqueSeule.length).map((c) => c.compte);
+  console.log(`comptes justes au centime : ${justes.length}/${j.parCompte.length} (${justes.join(', ') || 'aucun'})`);
+  for (const o of inscritsOrphelins(inscrits, { classement: vus })) { bloquants++; console.log(`ÉCART registre : écart inscrit classement › ${o.cle} disparu (à retirer de compta/ecarts-acceptes.json)`); }
+  console.log(`${AN} : ${bloquants ? `${bloquants} ÉCART(S) non inscrit(s)` : 'OK, tous les écarts sont inscrits'}`);
+  process.exit(bloquants ? 1 : 0);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.log(`::error::classement : ${sansChiffre(e.message)}`); process.exit(1); });

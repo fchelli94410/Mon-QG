@@ -1,0 +1,797 @@
+{
+ "_source": "Plan de reconstruction (docs/PLAN-RECONSTRUCTION.md), étape 4, créé le 20/12/2026 : règles de classement des lignes de banque (règles 1, 2, 3). Chaque règle : comptes suivis (codes des banques du lecteur de relevés), sens, motif du libellé (insensible à la casse), catégorie, source écrite. La PREMIÈRE règle qui convient gagne. Jamais de montant, de date ni de numéro de ligne. Catégories : lmnp (compte du plan comptable, bien, quote-part éventuelle), perso, interne (entre comptes de Franck), intermediaire (source de l'étape 3), pret (échéance ventilée par le tableau d'amortissement), piece (la catégorie se lit sur la pièce : étape 5 ; la ligne reste comptée « pièce attendue »), societe. Aucun numéro de compte bancaire complet (dépôt public, règle 11).",
+ "version": 1,
+ "fenetreJours": 366,
+ "journauxHorsJuge": [
+  "AN",
+  "DK"
+ ],
+ "comptesExclus": {
+  "211400": "entrée du bien au bilan au 1er janvier (apport de l'exploitant, contrepartie 108) : aucun flux de banque ; jugée à l'étape 6 avec l'acte et la décomposition par composants",
+  "213400": "entrée du bien au bilan au 1er janvier (apport de l'exploitant, contrepartie 108) : aucun flux de banque ; jugée à l'étape 6 avec l'acte et la décomposition par composants",
+  "218140": "entrée du bien au bilan au 1er janvier (apport de l'exploitant, contrepartie 108) : aucun flux de banque ; jugée à l'étape 6 avec l'acte et la décomposition par composants",
+  "661100": "intérêts d'emprunt : jugés avec leur prêt (l'échéance prélevée = crédit du compte 164 du prêt, ventilée en capital et intérêts)"
+ },
+ "comptesJuges": [
+  "658000",
+  "758000",
+  "606100",
+  "606300",
+  "614000",
+  "615200",
+  "616100",
+  "616110",
+  "616120",
+  "622600",
+  "625700",
+  "626100",
+  "626200",
+  "626300",
+  "635100",
+  "635120",
+  "706100",
+  "706300",
+  "218110",
+  "218410",
+  "218420",
+  "218430"
+ ],
+ "prets": [
+  {
+   "id": "arles-ca",
+   "bien": "arles",
+   "comptes": [
+    "164100"
+   ]
+  },
+  {
+   "id": "courbevoie-ca-1",
+   "bien": "courbevoie",
+   "comptes": [
+    "164120"
+   ]
+  },
+  {
+   "id": "courbevoie-ca-2",
+   "bien": "courbevoie",
+   "comptes": [
+    "164121"
+   ]
+  },
+  {
+   "id": "le-havre-lcl",
+   "bien": "le-havre",
+   "comptes": [
+    "164110"
+   ]
+  },
+  {
+   "id": "montevrain-lcl",
+   "bien": "montevrain",
+   "comptes": [
+    "164130"
+   ]
+  },
+  {
+   "id": "saint-maurice-bred",
+   "bien": "saint-maurice",
+   "comptes": []
+  }
+ ],
+ "quotesParts": {
+  "saint-maurice": {
+   "taux": null,
+   "source": null,
+   "raison": "part louée de la résidence principale de Saint-Maurice : à prouver par une pièce (surfaces, bail), jamais recopiée du cabinet (règle 4)"
+  },
+  "montevrain": {
+   "taux": null,
+   "source": null,
+   "raison": "part du studio LMNP dans les appels de charges de Montévrain : à lire sur l'appel de fonds par lot (tantièmes du lot)"
+  }
+ },
+ "regles": [
+  {
+   "id": "cleerz",
+   "sens": "debit",
+   "libelle": "cleerz|super ?bnb",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "cleerz-courbevoie"
+   },
+   "source": "Étape 3 : virements à Cleerz = factures Cleerz (config/intermediaires.json)."
+  },
+  {
+   "id": "baltard",
+   "sens": "credit",
+   "libelle": "baltard",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "baltard-montevrain"
+   },
+   "source": "Étape 3 : virements du gérant = comptes rendus de gestion."
+  },
+  {
+   "id": "poulet-credit",
+   "sens": "credit",
+   "libelle": "cabinet m\\.?poulet",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "poulet-le-havre"
+   },
+   "source": "Étape 3 : virements du gérant = relevés de gérance."
+  },
+  {
+   "id": "poulet-debit",
+   "comptes": [
+    "SG"
+   ],
+   "sens": "debit",
+   "libelle": "POUR: cabinet Poulet",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "poulet-le-havre"
+   },
+   "source": "Étape 3 : acompte versé au gérant, au relevé de gérance."
+  },
+  {
+   "id": "booking",
+   "sens": "credit",
+   "libelle": "booking\\.com",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "booking-saint-maurice"
+   },
+   "source": "Étape 3 : versements Booking = relevés de versements."
+  },
+  {
+   "id": "airbnb",
+   "sens": "credit",
+   "libelle": "airbnb payments",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "airbnb"
+   },
+   "source": "Étape 3 : versements Airbnb = export « Montant payé »."
+  },
+  {
+   "id": "abritel",
+   "sens": "credit",
+   "libelle": "abritel|vrbo",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "abritel"
+   },
+   "source": "Étape 3 : versements Abritel (par PayPal) = export des revenus Abritel."
+  },
+  {
+   "id": "loyer-fci",
+   "sens": "credit",
+   "libelle": "s\\.a\\.r\\.l\\. fci.*(loyer|LYR)",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "706300",
+    "bien": "saint-maurice"
+   },
+   "source": "Bail des bureaux de Saint-Maurice loués à FCI ; FEC 2025 : 706300 « location habitation principale »."
+  },
+  {
+   "id": "loyer-chelsy",
+   "sens": "credit",
+   "libelle": "chelsy invest.*(loyer|LYR)",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "706300",
+    "bien": "saint-maurice"
+   },
+   "source": "Bail des bureaux de Saint-Maurice loués à Chelsy Invest ; FEC 2025 : 706300."
+  },
+  {
+   "id": "pret-arles",
+   "libelle": "Ech Pr[êe]t 0*\\d*9190",
+   "categorie": {
+    "type": "pret",
+    "pret": "arles-ca"
+   },
+   "source": "Échéance du prêt Crédit Agricole d'Arles (numéro du contrat dans le libellé) ; ventilée par le tableau d'amortissement."
+  },
+  {
+   "id": "pret-cbv-1",
+   "libelle": "Ech Pr[êe]t (Solde Retard Pr[êe]t )?0*\\d*2919",
+   "categorie": {
+    "type": "pret",
+    "pret": "courbevoie-ca-1"
+   },
+   "source": "Échéance du 1er prêt Crédit Agricole de Courbevoie."
+  },
+  {
+   "id": "pret-cbv-2",
+   "libelle": "Ech Pr[êe]t 0*\\d*2920",
+   "categorie": {
+    "type": "pret",
+    "pret": "courbevoie-ca-2"
+   },
+   "source": "Échéance du 2e prêt Crédit Agricole de Courbevoie (travaux)."
+  },
+  {
+   "id": "pret-lh",
+   "libelle": "PRET IMMOBILIER ECH.*X11GH",
+   "categorie": {
+    "type": "pret",
+    "pret": "le-havre-lcl"
+   },
+   "source": "Échéance du prêt LCL du Havre (fin du numéro de dossier)."
+  },
+  {
+   "id": "pret-mtv",
+   "libelle": "PRET IMMOBILIER ECH.*X11AH|RBT ECHE.*X11AH",
+   "categorie": {
+    "type": "pret",
+    "pret": "montevrain-lcl"
+   },
+   "source": "Échéance du prêt LCL de Montévrain (studio + F2, un seul prêt ; fin du numéro de dossier)."
+  },
+  {
+   "id": "pret-stm",
+   "comptes": [
+    "BRED"
+   ],
+   "libelle": "echeance.*pret personnel habitat",
+   "categorie": {
+    "type": "pret",
+    "pret": "saint-maurice-bred"
+   },
+   "source": "Échéance du prêt BRED de Saint-Maurice."
+  },
+  {
+   "id": "edf-ca",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "Electricit[ée] De France",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "606100"
+   },
+   "source": "Électricité des biens Courbevoie et Arles, prélevée sur le compte Crédit Agricole des deux biens (décision de Franck du 08/12/2026 14 h 47) ; FEC 2025 : 606100."
+  },
+  {
+   "id": "edf-bred",
+   "comptes": [
+    "BRED"
+   ],
+   "sens": "debit",
+   "libelle": "edf clients particuliers",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "606100",
+    "bien": "saint-maurice",
+    "quotePart": "saint-maurice"
+   },
+   "source": "Électricité de Saint-Maurice, compte BRED du bien ; FEC 2025 : 606100."
+  },
+  {
+   "id": "eau-lh",
+   "comptes": [
+    "CA"
+   ],
+   "libelle": "^\\d\\d\\.\\d\\d Ch[èe]que",
+   "categorie": {
+    "type": "piece",
+    "raison": "chèque : bénéficiaire lu seulement sur la pièce (talon, facture)"
+   },
+   "source": "Un chèque ne dit pas son bénéficiaire : la pièce le dit."
+  },
+  {
+   "id": "orange",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "Prlv Orange SA \\| Votre abonnement internet",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "626100",
+    "bien": "courbevoie"
+   },
+   "source": "Box internet de Courbevoie (Orange) ; FEC 2025 : 626100 ; règle des abonnements du 16/12/2026 18 h 18."
+  },
+  {
+   "id": "sfr-box",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "Prlv SFR",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "626200",
+    "bien": "arles"
+   },
+   "source": "Box internet d'Arles (RED by SFR) ; FEC 2025 : 626200."
+  },
+  {
+   "id": "copro-cbv",
+   "sens": "debit",
+   "libelle": "Prlv Sdc 26 |Copro Lamennais",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "614000",
+    "bien": "courbevoie"
+   },
+   "source": "Charges de copropriété de Courbevoie (syndic L'ADB) ; FEC 2025 : 614000."
+  },
+  {
+   "id": "copro-stm",
+   "sens": "debit",
+   "libelle": "Sdc 144 |SYNDIC ETC GESTION",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "614000",
+    "bien": "saint-maurice",
+    "quotePart": "saint-maurice"
+   },
+   "source": "Charges de copropriété de Saint-Maurice (syndic ETC Gestion) ; part LMNP = quote-part du bien (config quotesParts)."
+  },
+  {
+   "id": "copro-mtv",
+   "comptes": [
+    "LCL"
+   ],
+   "sens": "debit",
+   "libelle": "PRLV SEPA Matera",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "614000",
+    "bien": "montevrain",
+    "quotePart": "montevrain"
+   },
+   "source": "Appels de charges Matera (copropriété de Montévrain, studio + F2) ; part du studio LMNP = quote-part (config quotesParts)."
+  },
+  {
+   "id": "eau-arles",
+   "comptes": [
+    "SG"
+   ],
+   "libelle": "ACCM EAU",
+   "categorie": {
+    "type": "piece",
+    "raison": "eau ACCM (Arles) payée sur le compte perso : bien et contrat lus sur la facture"
+   },
+   "source": "Eau de la communauté d'agglomération d'Arles : le contrat (bien) est sur la facture."
+  },
+  {
+   "id": "fideliance",
+   "sens": "debit",
+   "libelle": "Fideliance",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "622600"
+   },
+   "source": "Honoraires de l'expert-comptable de la location meublée (Fideliance) ; FEC 2025 : 622600."
+  },
+  {
+   "id": "diag-dayan",
+   "sens": "debit",
+   "libelle": "dayan gabriel diag",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "615200"
+   },
+   "source": "Diagnostic immobilier (facture Gabriel Dayan) ; FEC 2025 : 615200."
+  },
+  {
+   "id": "diag-bs",
+   "sens": "debit",
+   "libelle": "Bs Diag Immo",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "615200"
+   },
+   "source": "Diagnostic immobilier (BS Diag Immo) ; FEC 2025 : 615200."
+  },
+  {
+   "id": "saa-plomberie",
+   "sens": "debit",
+   "libelle": "Saa plomberie",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "615200"
+   },
+   "source": "Intervention de plomberie (SAA) ; FEC 2025 : 615200."
+  },
+  {
+   "id": "home-reno",
+   "sens": "debit",
+   "libelle": "home reno",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "218420"
+   },
+   "source": "Radiateurs (Home Reno) : immobilisation ; FEC 2025 : 218420."
+  },
+  {
+   "id": "tf",
+   "sens": "debit",
+   "libelle": "Imp[ôo]t Tf|IMPOT 7\\d{4}\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "taxe foncière : bien et part LMNP lus sur l'avis d'imposition"
+   },
+   "source": "Taxe foncière : le bien est sur l'avis (numéro d'avis dans le libellé)."
+  },
+  {
+   "id": "cfe",
+   "sens": "debit",
+   "libelle": "Imp[ôo]t Cfe",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "635100"
+   },
+   "source": "Cotisation foncière des entreprises de la location meublée ; FEC 2025 : 635100."
+  },
+  {
+   "id": "th",
+   "sens": "debit",
+   "libelle": "Imp[ôo]t Th\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "taxe d'habitation : bien lu sur l'avis"
+   },
+   "source": "Taxe d'habitation : le local est sur l'avis."
+  },
+  {
+   "id": "axa-arles",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "CONTRAT0*\\d*732149",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "616120",
+    "bien": "arles"
+   },
+   "source": "Assurance AXA du bien d'Arles (numéro de contrat) ; FEC 2025 : 616120."
+  },
+  {
+   "id": "axa-cbv",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "CONTRAT0*\\d*958680",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "616120",
+    "bien": "courbevoie"
+   },
+   "source": "Assurance AXA du bien de Courbevoie ; FEC 2025 : 616120."
+  },
+  {
+   "id": "axa-mtv",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "CONTRAT0*\\d*136031",
+   "categorie": {
+    "type": "lmnp",
+    "compte": "616120",
+    "bien": "montevrain"
+   },
+   "source": "Assurance AXA de Montévrain ; FEC 2025 : 616120."
+  },
+  {
+   "id": "axa-autres",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "Prlv AXA|axa nimes",
+   "categorie": {
+    "type": "piece",
+    "raison": "contrat AXA : bien ou objet assuré lu sur l'avis d'échéance"
+   },
+   "source": "Autres contrats AXA : l'objet assuré est sur l'avis d'échéance."
+  },
+  {
+   "id": "assur-pret-caae",
+   "comptes": [
+    "CA"
+   ],
+   "libelle": "Assu\\. Caae Pr[êe]t",
+   "categorie": {
+    "type": "piece",
+    "raison": "assurance emprunteur CAAE : prêt couvert lu sur le certificat d'adhésion"
+   },
+   "source": "Assurance emprunteur : charge du prêt qu'elle couvre (pièce : certificat)."
+  },
+  {
+   "id": "assur-pret-mi",
+   "comptes": [
+    "CA"
+   ],
+   "libelle": "Multi Impact",
+   "categorie": {
+    "type": "piece",
+    "raison": "assurance de prêt Multi Impact : prêt couvert lu sur le contrat"
+   },
+   "source": "Assurance emprunteur : charge du prêt qu'elle couvre."
+  },
+  {
+   "id": "assur-pret-kereis",
+   "comptes": [
+    "CA"
+   ],
+   "libelle": "Kereis",
+   "categorie": {
+    "type": "piece",
+    "raison": "Kereis (assurance emprunteur) : prêt couvert et objet du versement lus sur la pièce"
+   },
+   "source": "Assurance emprunteur : pièce nécessaire."
+  },
+  {
+   "id": "assur-pret-caci",
+   "comptes": [
+    "LCL"
+   ],
+   "libelle": "CACI NON LIFE",
+   "categorie": {
+    "type": "piece",
+    "raison": "assurance emprunteur CACI : prêt couvert lu sur la lettre annuelle"
+   },
+   "source": "Assurance emprunteur LCL : la lettre annuelle dit le prêt."
+  },
+  {
+   "id": "assur-hab-lcl",
+   "comptes": [
+    "LCL"
+   ],
+   "libelle": "LCL ASSURANCE HABITATION",
+   "categorie": {
+    "type": "piece",
+    "raison": "assurance habitation LCL (Pacifica) : logement assuré lu sur le contrat"
+   },
+   "source": "Le logement assuré est sur le contrat."
+  },
+  {
+   "id": "amazon",
+   "libelle": "amazon(?! prime)|AMZN",
+   "categorie": {
+    "type": "piece",
+    "raison": "achat en ligne : bien lu sur l'adresse de facturation de la commande (décision de Franck du 16/12/2026 16 h 04)"
+   },
+   "source": "Décision de Franck du 16/12/2026 16 h 04 : le bien d'un achat en ligne = adresse de facturation de la commande."
+  },
+  {
+   "id": "bricolage",
+   "sens": "debit",
+   "libelle": "brico|castorama|leroy|ikea|\\baction\\b|gifi|\\butile\\b|itam\\b|foirfouille|darty|boulanger|relaxdays|blachere|\\bbut\\b|conforama|mr bricolage|bihannic|allain|lemaire",
+   "categorie": {
+    "type": "piece",
+    "raison": "magasin d'équipement ou de bricolage : bien lu sur le ticket ou la facture"
+   },
+   "source": "Achat qui peut servir un bien ou la vie privée : la pièce tranche (règle 2, jamais deviné)."
+  },
+  {
+   "id": "paypal-prlv",
+   "comptes": [
+    "CA"
+   ],
+   "sens": "debit",
+   "libelle": "Prlv Paypal Europe",
+   "categorie": {
+    "type": "piece",
+    "raison": "paiement PayPal : marchand et objet lus sur l'historique PayPal"
+   },
+   "source": "Le libellé PayPal ne dit pas le marchand."
+  },
+  {
+   "id": "carte-a-piece",
+   "libelle": "SFR DIGITAL MOBI|IMPF |GSB$|^Virement \\d+",
+   "categorie": {
+    "type": "piece",
+    "raison": "objet lu sur la facture, l'avis ou l'ordre de virement"
+   },
+   "source": "Le libellé ne dit pas l'objet (téléphone, impôt, virement sans motif) : la pièce tranche."
+  },
+  {
+   "id": "cheque-sg",
+   "comptes": [
+    "SG"
+   ],
+   "libelle": "^CHEQUE \\d+",
+   "categorie": {
+    "type": "piece",
+    "raison": "chèque : bénéficiaire lu seulement sur la pièce"
+   },
+   "source": "Un chèque ne dit pas son bénéficiaire."
+  },
+  {
+   "id": "pret-lcl-autre",
+   "comptes": [
+    "LCL"
+   ],
+   "libelle": "PRET IMMOBILIER ECH",
+   "categorie": {
+    "type": "piece",
+    "raison": "échéance d'un prêt LCL hors X11GH/X11AH : prêt lu sur le tableau d'amortissement du dossier"
+   },
+   "source": "Le numéro de dossier ne figure dans aucun prêt du FEC 2025 : la pièce dit le prêt."
+  },
+  {
+   "id": "n26-frais",
+   "comptes": [
+    "N26"
+   ],
+   "sens": "debit",
+   "libelle": "^N26$",
+   "categorie": {
+    "type": "perso",
+    "raison": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
+   },
+   "source": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
+  },
+  {
+   "id": "dab",
+   "sens": "debit",
+   "libelle": "RETRAIT DAB|BRED CHARENTON MAIRIE|Ret DAB|CASH DISPENSER",
+   "categorie": {
+    "type": "perso",
+    "raison": "retrait d'espèces : perso tant qu'aucune pièce ne montre une dépense d'un bien payée en espèces (règle 5 : ligne avec pièce)"
+   },
+   "source": "Retrait d'espèces sans pièce."
+  },
+  {
+   "id": "transferts-tiers",
+   "libelle": "\\b(wise|revolut|remitly|mangopay|leetchi|sumup|zettle_|ovh|gandi|microsoft|la ?poste|parking|relais|relay|cles du sud|hotel)\\b",
+   "categorie": {
+    "type": "piece",
+    "raison": "service de paiement, d'hébergement, de poste, de parking ou de clés : objet (et compte non suivi éventuel, règle 10) lu sur la pièce"
+   },
+   "source": "Le libellé ne dit pas l'objet de la dépense."
+  },
+  {
+   "id": "vie-cartes-2",
+   "sens": "debit",
+   "libelle": "costa toscana|rosa bonheur|carrefourmarket|\\buber\\b|ubr\\*|grab\\.com|grabtaxi|pacyl\\d*|lily comptoir|areas - a\\.s\\.|ssam ssam|marina bercy|formule 1 \\d|wym ii|stradivari\\w*|stgm - automate|statiomt\\w*|sj supermarche|\\d\\d/\\d\\d sera$|royal st mauric|r&k$|pepe 2000|\\bmylo$|mc donalds|le bar des halle|juliane montagne|food y vino|ets nicolas|el corte ingles|\\d\\d/\\d\\d dylan$|coeur des sables|code aveclaposte|chateau de reignac|cesar eden|cbs ph sucy|avantage service|atelier de chri|sniffyfrance|transport bus|tings innovation|^sesson$|sc-brigitte|^brigitte$|rest\\. le kanoun|le poulet grille|^kocaoglu$|^bym$|tola 13|\\d\\d/\\d\\d dr |^dr ",
+   "categorie": {
+    "type": "perso",
+    "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+   },
+   "source": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025. Liste fermée de commerçants (libellé exact de la carte)."
+  },
+  {
+   "id": "vie-cartes",
+   "sens": "debit",
+   "libelle": "\\b(12go|air france|amazon prime|asf-|auchan|autoroute|avignon festival|baie des sing|baillargues|bakery|bali|baroche|barriol|basic.?fit|beach|bedugul|bistro|boucherie|boulang(?!er)|brasserie|brika|caf[ée]|carref|carrefour|casa paco|casino|ce cepac|cedipsa|certas|chamby|chatgpt|cocci|coiffure|creteil soleil|dbs bank|decathlon|delices de c|deliveroo|delko|distriprot|docteur|e\\.?leclerc|easyjet|effia|emt valencia|essence|estanc|finns|fnac|fournil|franprix|goddes|groupon|hamecon|hp\\*my origines|indigo|inter carburant|inter marlit|intermarche|jacar|jm2c|kebab|kiabi|kuta|l'hamecon|la cipale|la javelle|lancon|le noir|le point a|le rhonas|leonard by legalvision|lidl|mambo|maraga|marigny|mc ?donald|medecin|mercure|monoprix|montelimar|mpl\\*tdsi|mrt|mvda|my center|netto|newrest|norauto|npa tarascon|o'village|openai|optasal|optic|ouigo|pacyl|padel|parfum|penida|permata|petite terass|pharmacie|picard|pilpil|pizza|poissonnerie|poulet grill|presse du stade|prime video|qare|ratp|reborn|rekreasi|resort|restau|restdelices|rolls|ryanair|saemes|sagest|sanef|sanur|sfr paiement|shiro kujira|smtpc|snc riviere|sncf|sniffy|stat avia|statiomt|stradivari|sud padel|supermercado|sushi|tabac|talmelier|taxi|timbre|tojomi|transatel|transavia|transmart|traveling|trip\\.com|tyrwhitt|ubigi|warung|wok|wokerry|yumis|zara)\\b",
+   "categorie": {
+    "type": "perso",
+    "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+   },
+   "source": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+  },
+  {
+   "id": "vie-rembt-carte",
+   "sens": "credit",
+   "libelle": "CARTE X\\d+ REMBT|deliveroo|grabtaxi|amazon eu sarl",
+   "categorie": {
+    "type": "piece",
+    "raison": "remboursement d'un achat par carte : suit l'achat remboursé (même pièce)"
+   },
+   "source": "Un remboursement suit l'achat qu'il annule."
+  },
+  {
+   "id": "frais-banque",
+   "libelle": "abonnement bredconnect|frais impay|int[ée]r[êe]ts (forfaitaires|d[ée]biteurs)|TENUE DE COMPTE|REMISE FIDELITE|Total Incidents|Offre Compte|Fourniture carte|Frais Irreg|Commission d.intervention|FRAIS (PAIEMENT|RETRAIT) HORS ZONE|FRAIS VIR INSTANTANE|OPTION TRANQUILLITE|COTISATION JAZZ|COTIS OPTION|PRLV Floa|Floa Bank",
+   "categorie": {
+    "type": "perso",
+    "raison": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
+   },
+   "source": "Frais et services bancaires des comptes mixtes : perso, comme le cabinet en 2025 (aucun compte 627 au FEC LMNP 2025) ; décision de Franck du 17/12/2026 12 h 21."
+  },
+  {
+   "id": "epargne-virement",
+   "libelle": "[ÉE]PARGNE EXPRESS|MOTIF: Epargne|SOGECAP|\\bxtb\\b",
+   "categorie": {
+    "type": "interne"
+   },
+   "source": "Virement vers ou depuis un compte d'épargne ou de placement de Franck : interne ; l'autre jambe doit être sur un compte suivi, sinon écart (règle 10)."
+  },
+  {
+   "id": "epargne",
+   "libelle": "Int[ée]r[êe]ts Dat|Int[ée]r[êe]ts Cl|Contribution Sociale|Pr[ée]l[èe]vement Solidarit[ée]|Servant D.acompte|Remboursement Dette Sociale|xtb|SPS BETTING|[ÉE]PARGNE EXPRESS|MOTIF: Epargne",
+   "categorie": {
+    "type": "perso",
+    "raison": "Épargne, placements, jeux et prélèvements sociaux sur épargne de Franck : patrimoine privé, hors location meublée."
+   },
+   "source": "Épargne, placements, jeux et prélèvements sociaux sur épargne de Franck : patrimoine privé, hors location meublée."
+  },
+  {
+   "id": "ir",
+   "libelle": "IMPOT PAS|SOLDE IMPOT REVENUS|AVANCE CREDIMPOT",
+   "categorie": {
+    "type": "perso",
+    "raison": "Impôt sur le revenu du foyer (prélèvement à la source, solde, avance de crédit d'impôt) : impôt personnel, jamais une charge de la location meublée."
+   },
+   "source": "Impôt sur le revenu du foyer (prélèvement à la source, solde, avance de crédit d'impôt) : impôt personnel, jamais une charge de la location meublée."
+  },
+  {
+   "id": "societe",
+   "libelle": "ALTEDIS|frais kilometrique|frais .*Fci|S\\.A\\.R\\.L\\. FCI \\| DATE|DE: S\\.A\\.R\\.L\\. FCI \\| (N° ADEME : \\S+ \\| )?(DATE|REF: frais)|delubac|STIMLOG",
+   "categorie": {
+    "type": "perso",
+    "raison": "Salaire, rémunération de gérance ou remboursement de frais versés par une société de Franck (FCI, Altedis) : revenu ou remboursement personnel, hors location meublée (la charge est dans la société)."
+   },
+   "source": "Salaire, rémunération de gérance ou remboursement de frais versés par une société de Franck (FCI, Altedis) : revenu ou remboursement personnel, hors location meublée (la charge est dans la société)."
+  },
+  {
+   "id": "abonnements",
+   "libelle": "Free Telecom|Free SAS|CANAL\\+|Basic Fit",
+   "categorie": {
+    "type": "perso",
+    "raison": "Abonnement personnel (télévision, box du domicile, salle de sport, téléphone) : perso, comme le cabinet en 2025 (Freebox, Canal+, Prime absents des 3 grands livres 2025, règle notée le 16/12/2026 18 h 18)."
+   },
+   "source": "Abonnement personnel (télévision, box du domicile, salle de sport, téléphone) : perso, comme le cabinet en 2025 (Freebox, Canal+, Prime absents des 3 grands livres 2025, règle notée le 16/12/2026 18 h 18)."
+  },
+  {
+   "id": "sante",
+   "sens": "credit",
+   "libelle": "AXA France Vie|CPAM",
+   "categorie": {
+    "type": "perso",
+    "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+   },
+   "source": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+  },
+  {
+   "id": "vinted",
+   "sens": "credit",
+   "libelle": "MOTIF: Vinted",
+   "categorie": {
+    "type": "perso",
+    "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+   },
+   "source": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+  },
+  {
+   "id": "sncf-rmbt",
+   "sens": "credit",
+   "libelle": "SNCF Mobilites",
+   "categorie": {
+    "type": "perso",
+    "raison": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+   },
+   "source": "Dépense de la vie privée (alimentation, restaurant, santé, transport, loisirs, sport, habillement, voyage) : non engagée dans l'intérêt de la location meublée ; absente du FEC LMNP 2025 du cabinet et des grands livres FCI et Chelsy 2025."
+  },
+  {
+   "id": "paypal-compte",
+   "sens": "credit",
+   "libelle": "DE: PAYPAL \\| DATE|Vir Inst de Paypal|Virement Paypal Europe",
+   "categorie": {
+    "type": "piece",
+    "raison": "virement depuis le compte PayPal de Franck, compte non suivi en 2025 (relevé PayPal 2025 à récupérer, étape 1 incomplète ; règle 10)"
+   },
+   "source": "Le compte PayPal n'a pas de relevé 2025 : l'origine du virement se lit sur ce relevé."
+  },
+  {
+   "id": "interne",
+   "libelle": "chelli (sg|n26|bred)|Chelli Bred|VIR PERM \\| POUR: BRED|POUR: (M FRANCK CHELLI|Chelli franck|LCL CHELLI|franck chelli \\(perso\\))|DE: (M\\.\\s+CHELLI FRANCK|MR FRANCK CHELLI)|m franck chelli|m\\. chelli franck|Virement De Chelli Franck|VIR INST (Franck Franck|bred fchelli)|VIR SEPA fcn26|LCL CHELLI|BRED CHELLI|^SOCIETE GENERALE$|M FRANCK CHELLI|MR FRANCK CHELLI|franck franck|Annul\\. Vir Inst|Rejet Recu Virt|apport M\\. Chelli|creances M\\. Chelli|\\| chelli \\| .*\\| ntsbfrm1xxx|\\| franck gs \\| .*\\| sogefrppxxx",
+   "categorie": {
+    "type": "interne"
+   },
+   "source": "Virement entre deux comptes de Franck : ni charge ni produit ; le juge vérifie l'arrivée sur l'autre compte quand il est suivi."
+  },
+  {
+   "id": "proches",
+   "libelle": "Wero|Paylib|^\\d\\d\\.\\d\\d Virement |VIR RECU \\S+ \\| DE: |VIR INST(ANTANE)? (EMIS|RE)|Vir Inst (vers|de) |VIR EUROPEEN EMIS LOGITEL \\| POUR:|Virement (instantan[ée]|SEPA) (re[çc]u|[ée]mis)|^Virement \\d+|REMISE CHEQUE",
+   "categorie": {
+    "type": "piece",
+    "raison": "virement avec un particulier ou une association : objet lu sur une pièce (reçu, facture, bail), sinon perso par règle de prudence à l'étape 5"
+   },
+   "source": "Un virement à une personne ne dit pas son objet : jamais deviné (règle 2)."
+  }
+ ]
+}

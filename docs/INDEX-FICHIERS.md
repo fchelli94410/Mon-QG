@@ -460,6 +460,7 @@
 |---|---|
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
 | `config/comptes-suivis.json` | 18/12 (plan de reconstruction, règle 10) : comptes bancaires suivis pour la compta (banque, dossier, motif du nom des relevés sans numéro complet, début, fin, entités) |
+| `config/classement.json` | 20/12 (plan de reconstruction, étape 4) : règles de classement des lignes de banque (motif de libellé, compte suivi, sens, catégorie, source écrite ; la première qui convient gagne ; jamais de montant, de date ni de numéro complet), prêts, quotes-parts à prouver, comptes du FEC jugés ou exclus avec leur raison ; généré, aucun montant |
 | `config/intermediaires.json` | 20/12 (plan de reconstruction, étape 3) : une source par intermédiaire (plateforme, gérant, conciergerie) : dossier et motif des pièces, lecteur, règle de banque (sens, libellé, fenêtre, banques), totaux comparés au FEC du cabinet, montants non jugés avec leur raison ; aucun montant |
 | `config/sauvegarde-cle-publique.pem` | C115 (13/12) : clé PUBLIQUE qui chiffre la sauvegarde et l’export de nuit (scripts/verrouiller.sh) ; la clé privée n’est jamais dans le dépôt |
 | `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
@@ -492,6 +493,7 @@
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/compta-journal.yml` | 18/12 (plan de reconstruction, étape 2B) : robot « Journal de banque », sans IA : juge rejouable de l'année passée chaque nuit (lecture seule) ; à la demande, ajoute en base les relevés jugés justes (compta/preuves/charger.mjs) |
+| `.github/workflows/compta-classement.yml` | 20/12 (plan de reconstruction, étape 4) : robot « Classement », sans IA, chaque nuit, lecture seule : chaque ligne du journal de banque classée par une règle écrite (cartes à débit différé ventilées par le détail du relevé), chaque compte du FEC et chaque prêt comparés au centime, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/classement.mjs) |
 | `.github/workflows/compta-intermediaires.yml` | 20/12 (plan de reconstruction, étape 3) : robot « Comptes intermédiaires », sans IA, chaque nuit, lecture seule : pièces des intermédiaires ↔ journal de banque au centime, totaux = FEC, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/intermediaires.mjs) |
 | `.github/workflows/chiffrer-donnees-test.yml` | D120 (13/12) : à la demande, chiffre chez GitHub un fichier de vraies données de test, retire la copie en clair et pousse sur une branche claude/… |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |

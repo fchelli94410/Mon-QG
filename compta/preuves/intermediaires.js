@@ -14,7 +14,7 @@ export const plusJours = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.set
 /**
  * FEC (texte, séparateur tabulation, 1re ligne = en-têtes normés de l'article A47 A-1 du LPF).
  * @param {string} texte
- * @returns {{ num: string, date: string, compte: string, libelle: string, debit: number, credit: number }[]}
+ * @returns {{ num: string, date: string, compte: string, libelle: string, debit: number, credit: number, journal: string }[]}
  */
 export function lireFec(texte) {
   const lignes = String(texte).replace(/\r/g, '').split('\n').filter((l) => l.trim());
@@ -22,11 +22,12 @@ export function lireFec(texte) {
   const i = (/** @type {string} */ n) => t.indexOf(n);
   const [iNum, iDate, iCpt, iLib, iD, iC] = ['EcritureNum', 'EcritureDate', 'CompteNum', 'EcritureLib', 'Debit', 'Credit'].map(i);
   if ([iNum, iDate, iCpt, iLib, iD, iC].some((x) => x < 0)) throw new Error('FEC : en-têtes normés absents');
+  const iJ = i('JournalCode');
   const cts = (/** @type {string} */ s) => Math.round(Number(String(s || '0').replace(/\s/g, '').replace(',', '.')) * 100);
   return lignes.map((l) => {
     const c = l.split('\t');
     const d = String(c[iDate] || '');
-    return { num: c[iNum], date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, compte: c[iCpt], libelle: c[iLib] || '', debit: cts(c[iD]), credit: cts(c[iC]) };
+    return { num: c[iNum], date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, compte: c[iCpt], libelle: c[iLib] || '', debit: cts(c[iD]), credit: cts(c[iC]), journal: iJ < 0 ? '' : c[iJ] };
   });
 }
 
@@ -178,4 +179,16 @@ export function couvertureFec(fec, sources, an) {
     else if (ids.length > 1) doubles.push(`écriture ${l.num} (compte ${l.compte}) prise par ${ids.join(' et ')}`);
   }
   return { doubles, horsSources };
+}
+
+/**
+ * Écriture du FEC prise par une source de l'étape 3 (même filtre que couvertureFec : compte d'un total et libellé de la
+ * source) : l'étape 4 ne la juge pas une deuxième fois.
+ * @param {any[]} sources config/intermediaires.json › sources
+ * @returns {(l: { compte: string, libelle: string }) => boolean}
+ */
+export function priseParSource(sources) {
+  const filtres = [];
+  for (const s of sources) for (const g of Object.values(s.fec?.totaux || {})) filtres.push({ comptes: /** @type {any} */ (g).comptes, re: new RegExp(/** @type {any} */ (g).libelle ?? s.fec.libelle ?? '', 'i') });
+  return (l) => filtres.some((f) => f.comptes.includes(l.compte) && f.re.test(l.libelle));
 }
