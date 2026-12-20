@@ -6,6 +6,8 @@
 // chaque écriture ou ligne sans vis-à-vis. Aucune donnée ici (dépôt public, règle 11) ; montants en centimes signés
 // (débit < 0) ; raisons sans montant.
 
+import crypto from 'node:crypto';
+
 export const VERSION_CLASSEMENT = 'classement-1';
 
 /** types de catégorie permis (config/classement.json › regles[].categorie.type) */
@@ -192,6 +194,14 @@ export function apparierGroupes({ gauche, droite }) {
  * @param {ReturnType<typeof jugerClassement>} j
  */
 export function ecartsClassement(j) {
+  // valeur envoyée au serveur = condensé SHA-256 de la liste (une liste longue dépasserait la taille permise ; le serveur
+  // signe ensuite ce condensé par HMAC : la liste ne quitte jamais le robot)
+  const h = (/** @type {string} */ v) => `sha256:${crypto.createHash('sha256').update(v).digest('hex')}`;
+  return ecartsBruts(j).map((e) => ({ ...e, valeur: h(e.valeur) }));
+}
+
+/** @param {ReturnType<typeof jugerClassement>} j */
+function ecartsBruts(j) {
   const pieces = j.classees.filter((u) => u.categorie?.type === 'piece');
   const enAttente = pieces.length ? [{ cle: 'pieces', valeur: JSON.stringify(pieces.map((u) => [u.id, u.part, u.regle]).sort()), raison: `pieces : ${pieces.length} ligne(s) dont la catégorie attend sa pièce (étape 5)` }] : [];
   return [...enAttente, ...j.parCompte.filter((c) => c.fecSeul.length || c.banqueSeule.length).map((c) => ({

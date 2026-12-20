@@ -116,7 +116,8 @@ test('juge : compte juste au centime, prêt par crédits du 164, écart sans mon
   const e = ecartsClassement(j);
   assert.deepEqual(e.map((x) => x.cle), ['626100']);
   assert.ok(!/\d+[,.]\d\d/.test(e[0].raison)); assert.ok(!e[0].raison.includes('4099'));
-  assert.match(e[0].valeur, /4099/, 'la valeur (signée par le serveur, jamais publiée) porte le montant');
+  assert.match(e[0].valeur, /^sha256:[0-9a-f]{64}$/, 'condensé envoyé au serveur (jamais la liste)');
+  assert.notEqual(e[0].valeur, ecartsClassement({ ...j, parCompte: j.parCompte.map((c) => (c.compte === '626100' ? { ...c, banqueSeule: [{ ...c.banqueSeule[0], montant: 1 }] } : c)) })[0].valeur, 'un montant changé change la valeur');
 });
 
 test('FEC : colonne JournalCode lue ; écriture prise par une source de l\'étape 3', () => {
