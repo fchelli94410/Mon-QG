@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
@@ -90,4 +91,16 @@ test('D120 : le registre 2025 et les chiffres figés du test bloquant ne sont da
     const e = JSON.parse(lire('tests/donnees/' + f + '.enc'));
     assert.equal(e.format, 'aes-256-gcm', f + '.enc');
   }
+});
+
+test('règle 11 : FEC, grand livre LMNP 2025 et exports des plateformes ne sont suivis par git que chiffrés', () => {
+  const suivis = execFileSync('git', ['ls-files', '-z', 'tests/donnees'], { cwd: RACINE }).toString('utf8').split('\0').filter(Boolean);
+  const proteges = ['tests/donnees/lmnp-fec-2025.txt', 'tests/donnees/lmnp-grand-livre-2025.txt'];
+  for (const f of proteges) {
+    assert.ok(!suivis.includes(f), f + ' en clair interdit (dépôt public)');
+    assert.equal(JSON.parse(lire(f + '.enc')).format, 'aes-256-gcm', f + '.enc');
+  }
+  const nuits = suivis.filter((f) => f.startsWith('tests/donnees/nuits/'));
+  assert.ok(nuits.length >= 5 && nuits.every((f) => f.endsWith('.enc')), 'exports des plateformes : seulement chiffrés');
+  assert.match(lire('.gitignore'), /tests\/donnees\/lmnp-fec-2025\.txt/);
 });
