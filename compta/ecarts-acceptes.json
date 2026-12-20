@@ -1,5 +1,5 @@
 {
-  "_source": "Registre des écarts inscrits (docs/PLAN-RECONSTRUCTION.md, règle 4), créé le 20/12/2026 à l'étape 3. Dépôt public : aucun montant, aucune pièce en clair ; l'écart est désigné par sa source (config/intermediaires.json), sa clé et l'empreinte HMAC de sa valeur, clé secrète gardée par le serveur (api/_compta_intermediaires.js › empreintesEcarts, tirée de son secret de base : si ce secret change, toutes les empreintes changent et les écarts redeviennent bloquants) ; empreintes recopiées le 20/12/2026 du journal du 1er passage en production (robot « Comptes intermédiaires », passage 50563045734), après contrôle que les 16 écarts sont ceux de l'essai local (mêmes clés, mêmes raisons) ; « a-calculer » = empreinte encore à recopier (l'écart reste bloquant d'ici là). Si la valeur change, l'empreinte change et l'écart redevient bloquant. statut « accepte » = tranché par la pièce et la règle citée, sans recopier un chiffre du cabinet ; statut « a-prouver » = pièce manquante, cherchée partout (OneDrive, mails, mémoire) le 20/12/2026, à récupérer (robot du PC après la fouille D286) : l'écart reste affiché, il n'est jamais compté comme prouvé. corriger2025 : faut-il corriger les comptes 2025 déposés par Fideliance (règle 4).",
+  "_source": "Registre des écarts inscrits (docs/PLAN-RECONSTRUCTION.md, règle 4), créé le 20/12/2026 à l'étape 3, étendu à l'étape 4 (source « classement » : empreintes recopiées du 1er passage du robot « Classement », passage 50573688689, mêmes 25 clés que l'essai local). Dépôt public : aucun montant, aucune pièce en clair ; l'écart est désigné par sa source (config/intermediaires.json), sa clé et l'empreinte HMAC de sa valeur, clé secrète gardée par le serveur (api/_compta_intermediaires.js › empreintesEcarts, tirée de son secret de base : si ce secret change, toutes les empreintes changent et les écarts redeviennent bloquants) ; empreintes recopiées le 20/12/2026 du journal du 1er passage en production (robot « Comptes intermédiaires », passage 50563045734), après contrôle que les 16 écarts sont ceux de l'essai local (mêmes clés, mêmes raisons) ; « a-calculer » = empreinte encore à recopier (l'écart reste bloquant d'ici là). Si la valeur change, l'empreinte change et l'écart redevient bloquant. statut « accepte » = tranché par la pièce et la règle citée, sans recopier un chiffre du cabinet ; statut « a-prouver » = pièce manquante, cherchée partout (OneDrive, mails, mémoire) le 20/12/2026, à récupérer (robot du PC après la fouille D286) : l'écart reste affiché, il n'est jamais compté comme prouvé. corriger2025 : faut-il corriger les comptes 2025 déposés par Fideliance (règle 4).",
   "ecarts": [
     {
       "source": "baltard-montevrain",
@@ -196,7 +196,7 @@
     {
       "source": "classement",
       "cle": "218110",
-      "empreinte": "a-calculer",
+      "empreinte": "2aad7597cb7f1d14",
       "statut": "a-prouver",
       "piece": "facture de l'immobilisation + son paiement",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -208,7 +208,7 @@
     {
       "source": "classement",
       "cle": "218410",
-      "empreinte": "a-calculer",
+      "empreinte": "ef2a5a1d2b59e215",
       "statut": "a-prouver",
       "piece": "factures des immobilisations + paiements",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -220,7 +220,7 @@
     {
       "source": "classement",
       "cle": "218430",
-      "empreinte": "a-calculer",
+      "empreinte": "9a74cbfa2956a87c",
       "statut": "a-prouver",
       "piece": "factures des immobilisations + paiements",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -232,7 +232,7 @@
     {
       "source": "classement",
       "cle": "606100",
-      "empreinte": "a-calculer",
+      "empreinte": "ee6edd259ab354de",
       "statut": "a-prouver",
       "piece": "factures d'énergie et d'eau (dates de facture et de paiement)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -244,7 +244,7 @@
     {
       "source": "classement",
       "cle": "606300",
-      "empreinte": "a-calculer",
+      "empreinte": "9cfa3449863ec681",
       "statut": "a-prouver",
       "piece": "factures des achats (Amazon, magasins)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -256,7 +256,7 @@
     {
       "source": "classement",
       "cle": "614000",
-      "empreinte": "a-calculer",
+      "empreinte": "e769016f0c350ab1",
       "statut": "a-prouver",
       "piece": "appels de fonds des syndics par lot + preuve de la quote-part de Saint-Maurice",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -268,7 +268,7 @@
     {
       "source": "classement",
       "cle": "615200",
-      "empreinte": "a-calculer",
+      "empreinte": "bc52287301317aa3",
       "statut": "a-prouver",
       "piece": "factures d'entretien + leurs paiements",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -280,7 +280,7 @@
     {
       "source": "classement",
       "cle": "616100",
-      "empreinte": "a-calculer",
+      "empreinte": "0eb816066a05efc4",
       "statut": "a-prouver",
       "piece": "avis d'échéance de l'assurance propriétaire non occupant du Havre",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -292,7 +292,7 @@
     {
       "source": "classement",
       "cle": "616110",
-      "empreinte": "a-calculer",
+      "empreinte": "9864507e68c51123",
       "statut": "a-prouver",
       "piece": "certificat de l'assurance emprunteur LCL + quote-part du studio",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -304,7 +304,7 @@
     {
       "source": "classement",
       "cle": "616120",
-      "empreinte": "a-calculer",
+      "empreinte": "4b4ef2a942dfe91e",
       "statut": "a-prouver",
       "piece": "avis d'échéance de l'assurance de Saint-Maurice + preuve de la quote-part",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -316,7 +316,7 @@
     {
       "source": "classement",
       "cle": "625700",
-      "empreinte": "a-calculer",
+      "empreinte": "25eba7b8ed2b7254",
       "statut": "a-prouver",
       "piece": "ticket de caisse",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -328,7 +328,7 @@
     {
       "source": "classement",
       "cle": "626100",
-      "empreinte": "a-calculer",
+      "empreinte": "318d83d056ec44e0",
       "statut": "a-prouver",
       "piece": "facture Orange du mois sans écriture",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -340,7 +340,7 @@
     {
       "source": "classement",
       "cle": "626200",
-      "empreinte": "a-calculer",
+      "empreinte": "a0c57a4f190e9bdc",
       "statut": "a-prouver",
       "piece": "facture SFR du mois sans écriture",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -352,7 +352,7 @@
     {
       "source": "classement",
       "cle": "626300",
-      "empreinte": "a-calculer",
+      "empreinte": "44f4a86058bbb77e",
       "statut": "a-prouver",
       "piece": "facture de la box de Saint-Maurice + preuve de la quote-part",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -364,7 +364,7 @@
     {
       "source": "classement",
       "cle": "635120",
-      "empreinte": "a-calculer",
+      "empreinte": "ed65339234018a1d",
       "statut": "a-prouver",
       "piece": "avis de taxe foncière 2025 de chaque bien",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -376,7 +376,7 @@
     {
       "source": "classement",
       "cle": "pret:arles-ca",
-      "empreinte": "a-calculer",
+      "empreinte": "8d8177c13241997c",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt (banque)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -388,7 +388,7 @@
     {
       "source": "classement",
       "cle": "pret:courbevoie-ca-1",
-      "empreinte": "a-calculer",
+      "empreinte": "2ab7fd95f63c74ee",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt (banque)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -400,7 +400,7 @@
     {
       "source": "classement",
       "cle": "pret:courbevoie-ca-2",
-      "empreinte": "a-calculer",
+      "empreinte": "a85b5b8446ad0f82",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt (banque)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -412,7 +412,7 @@
     {
       "source": "classement",
       "cle": "pret:le-havre-lcl",
-      "empreinte": "a-calculer",
+      "empreinte": "6374394c0c0a3f34",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt (banque) + relevés de gérance du Havre",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -424,7 +424,7 @@
     {
       "source": "classement",
       "cle": "pret:montevrain-lcl",
-      "empreinte": "a-calculer",
+      "empreinte": "9b9efdc0cd2b6a2f",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt (banque) + quote-part du studio",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -436,7 +436,7 @@
     {
       "source": "classement",
       "cle": "pret:saint-maurice-bred",
-      "empreinte": "a-calculer",
+      "empreinte": "c97f9e66780cc416",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt (banque)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -448,7 +448,7 @@
     {
       "source": "classement",
       "cle": "658000",
-      "empreinte": "a-calculer",
+      "empreinte": "364db7e14fa05fb0",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt d'Arles",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -460,7 +460,7 @@
     {
       "source": "classement",
       "cle": "758000",
-      "empreinte": "a-calculer",
+      "empreinte": "e6f8e8b3d364d5ee",
       "statut": "a-prouver",
       "piece": "tableau d'amortissement du prêt LCL du Havre",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -472,7 +472,7 @@
     {
       "source": "classement",
       "cle": "interne",
-      "empreinte": "a-calculer",
+      "empreinte": "e9b8954942cf158a",
       "statut": "a-prouver",
       "piece": "relevés des comptes de Franck d'où viennent ou vont ces virements (autre compte SG, compte d'origine des apports)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
@@ -484,7 +484,7 @@
     {
       "source": "classement",
       "cle": "pieces",
-      "empreinte": "a-calculer",
+      "empreinte": "498669100179d86f",
       "statut": "a-prouver",
       "piece": "factures, avis, tickets et contrats de chaque ligne (étape 5)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
