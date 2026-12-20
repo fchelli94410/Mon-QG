@@ -6,7 +6,7 @@
     "motif": "^\\d{4}-\\d\\d-\\d\\d - FEC {an} LMNP - .*\\.txt$"
   },
   "piecesBiens": {
-    "_source": "Étape 5 (20/12/2026) : pièces des biens rangées par Franck dans <racine>/LMNP<aa>/<dossier> (année jugée et suivante), lues par le robot « Classement » pour relier chaque ligne « pièce attendue » (compta/preuves/relier.js : montant exact dans le texte, fenêtre de date du nom).",
+    "_source": "Étape 5 (20/12/2026) : pièces des biens rangées par Franck dans <racine>/LMNP<aa>/<dossier> (année jugée et suivante), lues par le robot « Classement » pour relier chaque ligne « pièce attendue » (compta/preuves/relier.js : montant exact dans le texte, fenêtre de date du nom). autres : dossiers de chaque bien hors LMNP<aa> (factures, impôts, copropriété, achat et travaux ; sous-dossiers lus jusqu'à 3 niveaux), étiquetés du bien ; seules les pièces dont la date du nom touche l'année jugée sont téléchargées.",
     "dossiers": [
       "Arles",
       "Commun",
@@ -15,7 +15,58 @@
       "Montévrain",
       "Saint-Maurice"
     ],
-    "motif": "^\\d{4}(-\\d\\d)? - .*\\.pdf$"
+    "motif": "^\\d{4}(-\\d\\d)? - .*\\.pdf$",
+    "autres": [
+      {
+        "chemin": "01 - Immobilier/11.LMNP/111-Le Havre - Raspail",
+        "bien": "Le Havre",
+        "sous": [
+          "1 - Achat, prêt et gros travaux",
+          "3 - Factures",
+          "4 - Impôts",
+          "5 - Copropriété"
+        ]
+      },
+      {
+        "chemin": "01 - Immobilier/11.LMNP/112-Courbevoie",
+        "bien": "Courbevoie",
+        "sous": [
+          "1 - Achat, prêt et gros travaux",
+          "3 - Factures",
+          "4 - Impôts",
+          "5 - Copropriété"
+        ]
+      },
+      {
+        "chemin": "01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale",
+        "bien": "Saint-Maurice",
+        "sous": [
+          "1 - Achat, prêt et gros travaux",
+          "3 - Factures",
+          "4 - Impôts",
+          "5 - Copropriété"
+        ]
+      },
+      {
+        "chemin": "01 - Immobilier/11.LMNP/114-Montévrain - Studio FM",
+        "bien": "Montévrain",
+        "sous": [
+          "1 - Achat, prêt et gros travaux",
+          "3 - Factures",
+          "4 - Impôts",
+          "5 - Commun studio + F2"
+        ]
+      },
+      {
+        "chemin": "01 - Immobilier/11.LMNP/115-Arles - André Benoît",
+        "bien": "Arles",
+        "sous": [
+          "1 - Achat, prêt et gros travaux",
+          "3 - Factures",
+          "4 - Impôts"
+        ]
+      }
+    ]
   },
   "sources": [
     {

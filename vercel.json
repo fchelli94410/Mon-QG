@@ -31,6 +31,9 @@
     }
   ],
   "functions": {
+    "api/compta.js": {
+      "maxDuration": 120
+    },
     "api/home.js": {
       "maxDuration": 300,
       "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,docs/MATRICE-EXIGENCES.md,docs/PROMPT-CADRAGE-COMPTA.md,docs/DECISIONS.md,pc/sites-factures.json,config/sites-depart.json,config/boites.json}"

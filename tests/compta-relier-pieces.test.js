@@ -63,3 +63,17 @@ test('pièce sans texte lisible (scan) comptée à part', () => {
   assert.equal(r.sansTexte, 1);
   assert.equal(r.sansPiece.length, 1);
 });
+
+test('pièces des biens : seuls les dossiers configurés sont permis (même profondeur que la liste)', async () => {
+  const { cheminPieceBienPermis } = await import('../api/_compta_intermediaires.js');
+  const R = 'racine/compta';
+  const pb = { dossiers: ['Arles'], autres: [{ chemin: 'immo/115-Arles', sous: ['3 - Factures', '5 - Copropriété'] }] };
+  assert.ok(cheminPieceBienPermis('racine/compta/LMNP25/Arles', pb, R));
+  assert.ok(!cheminPieceBienPermis('racine/compta/LMNP25/Arles/sous', pb, R));
+  assert.ok(!cheminPieceBienPermis('racine/compta/LMNP25/Lyon', pb, R));
+  assert.ok(cheminPieceBienPermis('immo/115-Arles/3 - Factures', pb, R));
+  assert.ok(cheminPieceBienPermis('immo/115-Arles/3 - Factures/a/b', pb, R));
+  assert.ok(!cheminPieceBienPermis('immo/115-Arles/3 - Factures/a/b/c', pb, R));
+  assert.ok(!cheminPieceBienPermis('immo/115-Arles/2 - Locataires', pb, R));
+  assert.ok(!cheminPieceBienPermis('immo/115-Arles/5 - Copropriété X', pb, R));
+});

@@ -72,10 +72,42 @@ export async function listerPiecesBiens(at, an) {
   for (const d of pb.dossiers) {
     for (const a of [an, an + 1]) for (const x of await enfants(at, dossierAnnee(d, a))) if (re.test(x.nom)) pieces.push({ dossier: d, nom: x.nom, id: x.id });
   }
-  return { ok: true, an, pieces };
+  let dossiersEnErreur = 0;
+  for (const o of pb.autres || []) for (const sd of o.sous) {
+    // un dossier en erreur (429…) est compté, il ne fait pas perdre les autres
+    try { await parcourir(at, `${o.chemin}/${sd}`, 3, (x) => { if (re.test(x.nom)) pieces.push({ dossier: o.bien, nom: x.nom, id: x.id }); }); } catch { dossiersEnErreur++; }
+  }
+  return { ok: true, an, pieces, dossiersEnErreur };
 }
 
-/** télécharge une pièce d'un bien (refus si elle n'est pas directement dans <racine>/LMNP<aa>/<dossier des biens> ou ne suit pas le motif) */
+/** fichiers d'un dossier et de ses sous-dossiers (profondeur limitée) */
+async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier, /** @type {number} */ prof, /** @type {(x: {nom:string,id:string}) => void} */ f) {
+  let url = `${GRAPH}/root:/${dossier.split('/').map(encodeURIComponent).join('/')}:/children?$select=name,id,file,folder&$top=200`;
+  while (url) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
+    if (r.status === 404) return;
+    if (!r.ok) throw new Error(`OneDrive ${r.status} (liste des pièces d'un bien)`);
+    const j = await r.json();
+    for (const x of j.value || []) {
+      if (x.file) f({ nom: x.name, id: x.id });
+      else if (x.folder && prof > 1) await parcourir(at, `${dossier}/${x.name}`, prof - 1, f);
+    }
+    url = j['@odata.nextLink'] || '';
+  }
+}
+
+/**
+ * dossier parent permis pour une pièce de bien : <racine>/LMNP<aa>/<dossier des biens>, ou un dossier « autres » configuré et
+ * jusqu'à 2 niveaux de sous-dossiers (même profondeur que parcourir).
+ * @param {string} parent @param {{ dossiers: string[], autres?: { chemin: string, sous: string[] }[] }} pb @param {string} racine
+ */
+export function cheminPieceBienPermis(parent, pb, racine) {
+  const autre = (pb.autres || []).some((o) => o.sous.some((sd) => { const base = `${o.chemin}/${sd}`; return (parent === base || parent.startsWith(`${base}/`)) && parent.slice(base.length).split('/').length <= 3; }));
+  const reste = parent.startsWith(`${racine}/`) ? parent.slice(racine.length + 1).split('/') : [];
+  return autre || (reste.length === 2 && /^LMNP\d\d$/.test(reste[0]) && pb.dossiers.includes(reste[1]));
+}
+
+/** télécharge une pièce d'un bien (refus si elle n'est ni directement dans <racine>/LMNP<aa>/<dossier des biens>, ni sous un dossier « autres » configuré (3 niveaux), ou ne suit pas le motif) */
 export async function telechargerPieceBien(/** @type {string} */ at, /** @type {string} */ itemId) {
   const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
   if (!pb) throw new Error('piecesBiens absent de la configuration');
@@ -83,8 +115,7 @@ export async function telechargerPieceBien(/** @type {string} */ at, /** @type {
   if (!m.ok) throw new Error(`OneDrive ${m.status} (pièce)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
-  const reste = parent.startsWith(`${INTERMEDIAIRES.racine}/`) ? parent.slice(INTERMEDIAIRES.racine.length + 1).split('/') : [];
-  const bon = reste.length === 2 && /^LMNP\d\d$/.test(reste[0]) && pb.dossiers.includes(reste[1]);
+  const bon = cheminPieceBienPermis(parent, pb, INTERMEDIAIRES.racine);
   if (!bon || !new RegExp(pb.motif).test(meta.name)) throw new Error('fichier hors des pièces des biens');
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);

@@ -15,7 +15,7 @@ import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, unites } from './classement.js';
-import { VERSION_RELIER, relierPieces } from './relier.js';
+import { VERSION_RELIER, fenetreDuNom, relierPieces } from './relier.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -70,8 +70,8 @@ async function main() {
   // « pièce attendue » : la règle est écrite mais la catégorie se lit sur la pièce (étape 5) : la ligne n'est PAS finie
   console.log(`lignes dont la catégorie attend sa pièce (étape 5, non finies) : ${j.parType.piece || 0}`);
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
-  const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant }));
-  const lp = await appli(`op=piecesbiens&an=${AN}`).catch((e) => ({ ok: false, erreur: e.message }));
+  const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, regle: u.regle }));
+  const lp = await Promise.race([appli(`op=piecesbiens&an=${AN}`), new Promise((ok) => setTimeout(() => ok({ ok: false, erreur: 'liste trop longue (3 min)' }), 180000))]).catch((e) => ({ ok: false, erreur: e.message }));
   if (!lp.ok) console.log(`pièces des biens : liste indisponible (${sansChiffre(lp.erreur)})`);
   else {
     /** @type {any[]} */ const lues = [];
@@ -79,7 +79,9 @@ async function main() {
     // budget de temps : le classement reste dans les 20 min du robot ; une pièce injoignable, abîmée ou trop lourde ne fait jamais rouge
     const fin = Date.now() + 8 * 60 * 1000;
     let horsTemps = 0;
-    for (const x of lp.pieces) {
+    // seules les pièces dont la fenêtre du nom touche l'année jugée (et le 1er trimestre suivant) sont téléchargées
+    const utiles = lp.pieces.filter((/** @type {any} */ x) => { const f = fenetreDuNom(x.nom); return f && f.fin >= `${AN}-01-01` && f.debut <= `${AN + 1}-03-31`; });
+    for (const x of utiles) {
       if (Date.now() > fin) { horsTemps++; continue; }
       try {
         const q = await Promise.race([appli(`op=piecebien&id=${encodeURIComponent(x.id)}`), new Promise((ok) => setTimeout(() => ok({ ok: false }), 60000))]);
@@ -90,7 +92,13 @@ async function main() {
     }
     const r = relierPieces(attendues, lues);
     const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
-    console.log(`pièces des biens (${VERSION_RELIER}) : ${lues.length} lues (${r.sansTexte} sans texte, ${r.sansDate} sans date dans le nom, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien), ambiguës ${r.ambigues.length}, sans pièce ${r.sansPiece.length}`);
+    const regleDe = new Map(attendues.map((x) => [x.id, x.regle]));
+    /** @type {Record<string, number[]>} */ const parRegle = {};
+    for (const x of attendues) parRegle[x.regle] = parRegle[x.regle] || [0, 0];
+    for (const x of attendues) parRegle[x.regle][1]++;
+    for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
+    console.log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
+    console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${r.sansTexte} sans texte, ${r.sansDate} sans date dans le nom, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien), ambiguës ${r.ambigues.length}, sans pièce ${r.sansPiece.length}`);
   }
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }
   console.log(`exceptions d'une ligne : ${j.exceptions} (${(j.partExceptions * 100).toFixed(1)} %)`);
