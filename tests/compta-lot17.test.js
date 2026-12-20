@@ -76,3 +76,10 @@ test('relecture : mensuel sur des avoirs (montant négatif ↔ crédit)', () => 
   const r = joindre([av('a1', '2025-02-10'), av('a2', '2025-03-10')], [L('l1', '2025-02-15', 1500, 'REMB ORANGE'), L('l2', '2025-03-20', 1500, 'REMB ORANGE'), L('l3', '2025-04-25', 1500, 'REMB ORANGE')]);
   assert.deepEqual(r.map((x) => x.ligne), ['l1', 'l2']);
 });
+
+test('relecture 2 : mensuel compte aussi la fenêtre d’une pièce OCR du même vendeur au même montant', () => {
+  const r = joindre([P('v', '2025-02-19', 4099, 'Orange SA'), P('o', '2025-03-01', 4099, 'Orange SA', { montant_verifie: false })],
+    [L('l1', '2025-03-05', -4099, 'PRLV ORANGE'), L('l2', '2025-04-05', -4099, 'PRLV ORANGE')]);
+  assert.equal(r[0].ligne, null);
+  assert.match(r[0].raison, /ambigu/);
+});

@@ -132,6 +132,10 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
       const parPiece = ps.map((p) => fen(p));
       const nb = /** @type {Map<string, number>} */ (new Map());
       for (const f of parPiece) for (const l of f) nb.set(l.id, (nb.get(l.id) || 0) + 1);
+      // relecture 2 du lot 17 (MOYEN) : les pièces écartées (OCR seul, signe, référence) du même vendeur au même montant
+      // comptent aussi : une ligne dans leur fenêtre n'est pas « à personne d'autre »
+      for (const p of pieces) if (!ps.includes(p) && Number.isInteger(p.montant) && p.montant === ps[0].montant && dateOk(p.date)
+        && [...motsDuVendeur(p.vendeur)].sort().join(' ') === [...mots].sort().join(' ')) for (const l of fen(p)) nb.set(l.id, (nb.get(l.id) || 0) + 1);
       ps.forEach((p, i) => {
         const f = parPiece[i];
         if (f.length === 1 && nb.get(f[0].id) === 1) { prises.add(f[0].id); res.set(p.cle, { piece: p.cle, ligne: f[0].id, regle: 'mensuel', raison: null }); }
