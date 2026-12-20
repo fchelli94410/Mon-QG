@@ -7,7 +7,8 @@
 - Franck ne valide rien et ne veut pas de nouvelles avant que l'appli soit fiable (18/12 9 h 34) : compte rendu au coordinateur du projet.
 
 ## Méthode de code (Franck, 20/12/2026)
-- Suivre les skills Superpowers pour tout travail de code (plan écrit, tests d'abord, débogage méthodique, relecture).
+- Tout travail de code : d'abord le skill fabrication-appli de Franck, puis les skills Superpowers (`.claude/skills/`).
+- En cas de conflit : fabrication-appli gagne sur quoi construire, budget, validations ; Superpowers gagne sur la façon de coder, les tests, le débogage.
 
 ## En tête (Franck, 15/12/2026 18 h 54)
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
