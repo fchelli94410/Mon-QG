@@ -35,6 +35,7 @@ const PJ_MAX_KO = 30 * 1024; // au-delà, l'appli refuse la pièce jointe (parts
 const OCR_PAGES_MAX = 8;
 const PART_EXCEPTIONS_MAX = 0.05;
 const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
+const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus, api/_compta_pieces_robot.js)
 const ENVOI_MAX = 3.5e6; // corps d'un envoi piecesrobot (Vercel : 4,5 Mo au plus)
 
 /** nombre de pages d'un PDF (pdfinfo) ; null si illisible */
@@ -104,7 +105,7 @@ async function rangerLues(xs) {
     if (!x.modifie) { c.sansDate++; continue; }
     const l = { id: x.id, nom: x.nom, modifie: x.modifie, sha256: crypto.createHash('sha256').update(x.octets).digest('hex'), texte: String(x.texte || '').slice(0, TEXTE_MAX), ocr: !!x.ocr, complet: x.complet !== false };
     const n = Buffer.byteLength(JSON.stringify(l));
-    if (taille + n > ENVOI_MAX && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
+    if ((taille + n > ENVOI_MAX || lots[lots.length - 1].length >= LOT_FICHIERS) && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
     lots[lots.length - 1].push(l); taille += n;
   }
   for (const lot of lots.filter((l) => l.length)) {

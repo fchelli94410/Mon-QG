@@ -193,7 +193,7 @@ export async function noterPieces(a, { depot = depotSupabase(), etat, porte = po
     const texte = t && typeof t.texte === 'string' ? t.texte : null;
     /** @type {any[]} */ const pieces = [];
     for (const [i, p] of /** @type {any[]} */ (fx.pieces).entries()) {
-      const r = pieceControlee(p, i + 1, { biens: v.biens || [], bienDossier: f.bien || null, lue, texte, texteReel: !!t && t.origine !== 'ocr' });
+      const r = pieceControlee(p, i + 1, { biens: v.biens || [], bienDossier: f.bien || null, lue, texte, texteReel: !!t && t.origine === 'texte' });
       if (r.erreur) return { erreur: r.erreur };
       pieces.push(r.piece);
     }
