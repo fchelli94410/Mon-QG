@@ -1,6 +1,10 @@
+Verdict : pro
+
+SHA de base : 7a5ad7db3d533473e135aa762423c66a797d79f3 ; SHA relu : ec45ea4dcccaa6f440b1fbde62bbc940186a3e46.
+
 # Lot 17 : relectures indépendantes
 
-Lot : liens pièce ↔ banque, règles « c bis » et « mensuel » (compta/preuves/joindre.js, joindre-3). Base 7a5ad7d.
+Lot : liens pièce ↔ banque, règles « c bis » et « mensuel » (compta/preuves/joindre.js, joindre-3). 
 
 ## Relecture 1 (SHA f16c1aa) : verdict « non »
 - GRAVE : c bis comptait la référence de paiement après avoir écarté les pièces lues par OCR seul : une pièce d'un paiement groupé pouvait être reliée seule. Corrigé (comptage sur toutes les pièces reçues) + test.
