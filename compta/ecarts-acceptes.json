@@ -294,10 +294,10 @@
       "cle": "616110",
       "empreinte": "9864507e68c51123",
       "statut": "a-prouver",
-      "piece": "certificat de l'assurance emprunteur LCL + quote-part du studio",
+      "piece": "Montévrain : certificat de l'assurance emprunteur LCL + quote-part du studio ; Arles : certificat d'adhésion Direct Emprunteur 4915 (prêt CA d'Arles, même montant, durée, taux et coût d'assurance que l'offre signée)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
-      "raison": "assurance emprunteur de Montévrain passée en quote-part par le cabinet, prélèvement non relié (étape 5)",
-      "corriger2025": "à trancher sur la pièce (étape 5)",
+      "raison": "assurance emprunteur de Montévrain passée en quote-part par le cabinet, prélèvement non relié (étape 5) ; assurance du prêt d'Arles (Multi Impact) prélevée et prouvée par sa pièce, absente du FEC du cabinet",
+      "corriger2025": "oui pour Arles : ajouter en 616110 les 4 cotisations Multi Impact 2025 prélevées (montant lu en banque ; le certificat prouve le prêt couvert, pas le montant 2025, l'appel de cotisation 2025 n'est pas lu) ; Montévrain à trancher sur la pièce (étape 5)",
       "date": "2026-12-20",
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },

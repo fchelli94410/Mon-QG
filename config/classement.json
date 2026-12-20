@@ -515,10 +515,11 @@
    ],
    "libelle": "Multi Impact",
    "categorie": {
-    "type": "piece",
-    "raison": "assurance de prêt Multi Impact : prêt couvert lu sur le contrat"
+    "type": "lmnp",
+    "compte": "616110",
+    "bien": "arles"
    },
-   "source": "Assurance emprunteur : charge du prêt qu'elle couvre."
+   "source": "Assurance emprunteur du prêt d'Arles (étape 5, 20/12/2026) : certificat d'adhésion Direct Emprunteur 4915 (contrat cité dans le libellé) = prêt CA Île-de-France de même montant, durée, taux et coût total d'assurance que l'offre signée d'Arles ; BOFiP BOI-BIC-CHG, PCG 616. Non passée par le cabinet en 2025. Analyse : dossier du projet, etape-5/assurances-pret-2025.md."
   },
   {
    "id": "assur-pret-kereis",
@@ -527,10 +528,10 @@
    ],
    "libelle": "Kereis",
    "categorie": {
-    "type": "piece",
-    "raison": "Kereis (assurance emprunteur) : prêt couvert et objet du versement lus sur la pièce"
+    "type": "perso",
+    "raison": "Kereis : assurance de deux prêts d'une banque où Franck n'a aucun prêt (lettre de l'assureur et réponse de la banque), résiliée et remboursée ; aucun prêt d'un bien loué assuré : hors LMNP, comme le cabinet."
    },
-   "source": "Assurance emprunteur : pièce nécessaire."
+   "source": "Étape 5, 20/12/2026 : lettre Kereis et mails de l'assureur et de la banque lus (dossier du projet, etape-5/assurances-pret-2025.md)."
   },
   {
    "id": "assur-pret-caci",
