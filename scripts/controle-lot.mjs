@@ -25,7 +25,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
   const lignes = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   /** @type {string[]} */ const erreurs = [];
   // relecture 4 (MOYEN) : un .md de docs/ cité par le code (api/, scripts/, public/, compta/, robots/, pc/) est lu en production : c'est du code
-  const citeParLeCode = (f) => ok('grep', '-q', '-F', f.split('/').pop(), 'HEAD', '--', 'api', 'scripts', 'public', 'compta', 'robots', 'pc');
+  // chemin écrit entre guillemets ('../docs/X.md', "docs/X.md") : fichier ouvert par le code (une simple mention en commentaire ne compte pas)
+  const echappe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const citeParLeCode = (f) => ok('grep', '-q', '-E', `['"](\\.\\./)*${echappe(f)}['"]`, 'HEAD', '--', 'api', 'scripts', 'public', 'compta', 'robots', 'pc');
   const HORS_CODE = (f) => HORS_TEXTE(f) && !(/\.md$/.test(f) && citeParLeCode(f));
   // commits propres à ce lot (hors commits déjà sur la branche principale). Fusion : seul ce qu'elle ajoute à TOUS ses parents
   // compte (--cc : « fusion piégée », relecture 1 GRAVE 1) ; une fusion propre de main n'ajoute rien.
