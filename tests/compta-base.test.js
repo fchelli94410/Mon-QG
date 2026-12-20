@@ -360,12 +360,12 @@ test('outils MCP : noter_pieces (écriture non destructrice), chercher_base (lec
 // ---------- relecture du 20/12 (lot 13 bis) ----------
 test('noter_pieces : date de la pièce écrite dans son texte quand il est connu (JJ/MM/AAAA, JJ.MM.AAAA, AAAA-MM-JJ)', async () => {
   const d = depot();
-  d.etat.set(CLE_TEXTE + SHA, { texte: 'Facture F-1 du 04/03/2025\nTotal TTC 42,10', complet: true });
+  d.etat.set(CLE_TEXTE + SHA, { texte: 'Facture F-1 du 04/03/2025\nTotal TTC 42,10', origine: 'texte', complet: true });
   assert.equal((await noterPieces(base, o(d))).ok, true);
   assert.match((await noterPieces({ ...base, pieces: [{ ...fac, date: '2025-03-05' }] }, o(d))).erreur, /date 2025-03-05 absente du texte/);
-  d.etat.set(CLE_TEXTE + SHA, { texte: 'Facture F-1 du 04.03.2025 Total TTC 42,10', complet: true });
+  d.etat.set(CLE_TEXTE + SHA, { texte: 'Facture F-1 du 04.03.2025 Total TTC 42,10', origine: 'texte', complet: true });
   assert.equal((await noterPieces(base, o(d))).ok, true);
-  d.etat.set(CLE_TEXTE + SHA, { texte: 'Facture F-1 2025-03-04 Total TTC 42,10', complet: true });
+  d.etat.set(CLE_TEXTE + SHA, { texte: 'Facture F-1 2025-03-04 Total TTC 42,10', origine: 'texte', complet: true });
   assert.equal((await noterPieces(base, o(d))).ok, true);
 });
 
