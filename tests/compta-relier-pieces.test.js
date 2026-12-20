@@ -107,7 +107,7 @@ const facture = (/** @type {string} */ date, /** @type {string} */ ref, /** @typ
 
 test('dates lues dans le texte : mois en lettres ou chiffres, date impossible ignorée', async () => {
   const { datesDuTexte } = await import('../compta/preuves/relier.js');
-  assert.deepEqual(datesDuTexte('le 1er Février 2025, puis 31/04/2025 et 05/06/2025 ; 3  août  2025').map((x) => x.iso), ['2025-02-01', '2025-06-05', '2025-08-03']);
+  assert.deepEqual(datesDuTexte('le 1er Février 2025, puis 31/04/2025 et 05/06/2025 ; 3  août  2025, 02.01.2026, 02.01/2026').map((x) => x.iso), ['2025-02-01', '2025-06-05', '2025-08-03', '2026-01-02']);
 });
 
 test('factures d\'une même référence de paiement : chaque facture et leur somme, datées par le texte', async () => {

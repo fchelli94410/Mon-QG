@@ -56,14 +56,14 @@ export function fenetreDuNom(/** @type {string} */ nom) {
 }
 
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
-const DATE_TEXTE = new RegExp(`\\b(\\d{1,2})(?:er)?\\s+(${MOIS.join('|')})\\s+(\\d{4})\\b|\\b(\\d{2})/(\\d{2})/(\\d{4})\\b`, 'g');
+const DATE_TEXTE = new RegExp(`\\b(\\d{1,2})(?:er)?\\s+(${MOIS.join('|')})\\s+(\\d{4})\\b|\\b(\\d{2})([/.])(\\d{2})\\5(\\d{4})\\b(?![-_./]\\d)`, 'g');
 const MARGE_AVANT = 15, MARGE_APRES = 30;
 
-/** dates écrites dans un texte (« 14 juillet 2025 », « 14/07/2025 »), avec leur position ; une date impossible est ignorée */
+/** dates écrites dans un texte (« 14 juillet 2025 », « 14/07/2025 », « 14.07.2025 »), avec leur position ; une date impossible est ignorée */
 export function datesDuTexte(/** @type {string} */ texte) {
   /** @type {{ pos: number, iso: string }[]} */ const r = [];
   for (const m of sansAccent(texte).matchAll(DATE_TEXTE)) {
-    const [j, mo, a] = m[1] ? [Number(m[1]), MOIS.indexOf(m[2]) + 1, Number(m[3])] : [Number(m[4]), Number(m[5]), Number(m[6])];
+    const [j, mo, a] = m[1] ? [Number(m[1]), MOIS.indexOf(m[2]) + 1, Number(m[3])] : [Number(m[4]), Number(m[6]), Number(m[7])];
     const d = new Date(Date.UTC(a, mo - 1, j));
     if (mo < 1 || mo > 12 || d.getUTCDate() !== j) continue;
     r.push({ pos: m.index ?? 0, iso: jour(d) });
