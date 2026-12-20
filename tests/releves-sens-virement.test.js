@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireReleveCA } from '../api/_releves.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-chelsy-2025/', 'releves-fci-2025/');
 
 const releve = (lignes, total, ancien, nouveau) => [
   'Date d\'arrêté : 30 Avril 2031',
@@ -45,10 +47,10 @@ test('D194 : un relevé déjà juste au libellé ne change pas', () => {
   assert.deepEqual(x.operations.map((o) => o.sens), ['debit', 'credit']);
 });
 
-test('D194 : les 6 relevés réels de Chelsy de janvier à juin 2025 tombent juste, le loyer « Virement Ag » lu en débit', async () => {
+testD('D194 : les 6 relevés réels de Chelsy de janvier à juin 2025 tombent juste, le loyer « Virement Ag » lu en débit', async () => {
   const attendus = { '01': [20693.99, 7000], '02': [249.99, 194.1], '03': [17249.99, 20000], '04': [350.65, 350], '05': [1102.99, 187.72], '06': [249.99, 0] };
   for (const [m, [deb, cre]] of Object.entries(attendus)) {
-    const r = lireReleveCA(readFileSync(new URL(`./donnees/releves-chelsy-2025/2025-${m}.txt`, import.meta.url), 'utf8'), { an: 2025 });
+    const r = lireReleveCA(donnee(`releves-chelsy-2025/2025-${m}.txt`, 'utf8'), { an: 2025 });
     assert.deepEqual(r.erreurs, [], `relevé ${m}`);
     const somme = (s) => Math.round(r.operations.filter((o) => o.sens === s).reduce((t, o) => t + o.montant * 100, 0)) / 100;
     assert.equal(somme('debit'), deb, `débits ${m}`);
@@ -64,23 +66,23 @@ test('D194 (relecture) : un virement au sens écrit (« Virement Web ») n\'est 
   assert.ok(r.erreurs.length);
 });
 
-test('D194 (relecture) : l\'opération dont le sens vient des totaux est marquée', () => {
-  const r = lireReleveCA(readFileSync(new URL('./donnees/releves-chelsy-2025/2025-02.txt', import.meta.url), 'utf8'), { an: 2025 });
+testD('D194 (relecture) : l\'opération dont le sens vient des totaux est marquée', () => {
+  const r = lireReleveCA(donnee('releves-chelsy-2025/2025-02.txt', 'utf8'), { an: 2025 });
   assert.ok(r.operations.find((o) => /^Virement Ag /.test(o.libelle)).sensParTotaux);
   assert.ok(!r.operations.find((o) => /^Prlv/.test(o.libelle)).sensParTotaux);
 });
 
-test('D199 : relevés FCI réels de juin et juillet 2025 (« Annul. Vir Inst » = crédit ; montant seul sur sa ligne = une lecture)', () => {
+testD('D199 : relevés FCI réels de juin et juillet 2025 (« Annul. Vir Inst » = crédit ; montant seul sur sa ligne = une lecture)', () => {
   const attendus = { '06': [18465.16, 22923.15], '07': [14581.01, 12311.35] };
   for (const [m, [deb, cre]] of Object.entries(attendus)) {
-    const r = lireReleveCA(readFileSync(new URL(`./donnees/releves-fci-2025/2025-${m}.txt`, import.meta.url), 'utf8'), { an: 2025 });
+    const r = lireReleveCA(donnee(`releves-fci-2025/2025-${m}.txt`, 'utf8'), { an: 2025 });
     assert.deepEqual(r.erreurs, [], `relevé ${m}`);
     const somme = (s) => Math.round(r.operations.filter((o) => o.sens === s).reduce((t, o) => t + o.montant * 100, 0)) / 100;
     assert.equal(somme('debit'), deb); assert.equal(somme('credit'), cre);
   }
-  const juin = lireReleveCA(readFileSync(new URL('./donnees/releves-fci-2025/2025-06.txt', import.meta.url), 'utf8'), { an: 2025 });
+  const juin = lireReleveCA(donnee('releves-fci-2025/2025-06.txt', 'utf8'), { an: 2025 });
   assert.ok(juin.operations.some((o) => /^Virement Altedis/.test(o.libelle) && o.montant === 5400 && o.sens === 'credit'));
   assert.equal(juin.operations.filter((o) => /Revenu/.test(o.libelle)).map((o) => o.montant).join(' '), '108.47 506.21 108.47');
-  const juil = lireReleveCA(readFileSync(new URL('./donnees/releves-fci-2025/2025-07.txt', import.meta.url), 'utf8'), { an: 2025 });
+  const juil = lireReleveCA(donnee('releves-fci-2025/2025-07.txt', 'utf8'), { an: 2025 });
   assert.ok(juil.operations.filter((o) => /^Annul\. /.test(o.libelle)).every((o) => o.sens === 'credit'));
 });

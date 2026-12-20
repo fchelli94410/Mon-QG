@@ -6,12 +6,14 @@ import { readFileSync } from 'node:fs';
 import { parseFEC } from '../api/_fec.js';
 import { liasseIS, balanceVersComptes, liasseSociete, classer } from '../api/_liasse_is.js';
 import { FCI, CHELSY, LIASSE_IS } from '../api/_config.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('chelsy-fec-2024.txt');
 
 const pris = (o, cles) => Object.fromEntries(cles.map((k) => [k, o[k]]));
 const tousOk = (l) => assert.deepEqual(l.controles.filter((c) => !c.ok), [], 'contrôles');
 
-test('Chelsy 2024 : FEC Fideliance → liasse déposée (plaquette 2024, pages 17 à 29)', () => {
-  const fec = parseFEC(readFileSync(new URL('./donnees/chelsy-fec-2024.txt', import.meta.url), 'utf8'));
+testD('Chelsy 2024 : FEC Fideliance → liasse déposée (plaquette 2024, pages 17 à 29)', () => {
+  const fec = parseFEC(donnee('chelsy-fec-2024.txt', 'utf8'));
   const l = liasseIS(fec, { fiscal: { reintegrations: [{ case: '330', libelle: 'quotes-parts SCI', montant: 13760 }], deductions: [{ case: '350', libelle: 'quotes-parts SCI 2023', montant: 14561 }], deficitsAvant: 0, acomptes: 0 } });
   assert.deepEqual(l.erreurs, []); tousOk(l);
   assert.deepEqual(pris(l.a.cases, ['040', '044', '072', '080', '084', '096', '110', '120', '132', '134', '136', '142', '166', '172', '173', '176', '180', '199']),
@@ -84,10 +86,10 @@ test('bénéfice : 15 % jusqu’à 42 500 €, pertes d’avant imputées, rédu
   assert.ok(l.controles.some((c) => !c.ok && /699/.test(c.nom)), 'réduction saisie sans compte 699 : signalée');
 });
 
-test('liasseSociete : FEC d’abord, sinon balance de la configuration, sinon la raison', () => {
+testD('liasseSociete : FEC d’abord, sinon balance de la configuration, sinon la raison', () => {
   const avecBalance = liasseSociete(CHELSY, 2025, null);
   assert.equal(avecBalance.source.type, 'balance'); assert.equal(avecBalance.a.cases['180'], 65281);
-  const fec = { nom: 'FEC 2024', ...parseFEC(readFileSync(new URL('./donnees/chelsy-fec-2024.txt', import.meta.url), 'utf8')) };
+  const fec = { nom: 'FEC 2024', ...parseFEC(donnee('chelsy-fec-2024.txt', 'utf8')) };
   assert.equal(liasseSociete(CHELSY, 2024, fec).source.type, 'fec');
   const rien = liasseSociete(CHELSY, 2019, null);
   assert.equal(rien.absent, true); assert.match(rien.raison, /Pas de FEC 2019/);

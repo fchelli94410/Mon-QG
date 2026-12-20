@@ -9,3 +9,7 @@ tests/donnees/lmnp-fec-2025.txt
 tests/donnees/lmnp-grand-livre-2025.txt
 tests/donnees/nuits/*.csv
 tests/donnees/nuits/*.txt
+tests/donnees/releves-*/*.txt
+tests/donnees/prets/*.txt
+tests/donnees/chelsy-fec-2024.txt
+tests/donnees/2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe } from '../api/_ecritures.js';
 import { liasseIS } from '../api/_liasse_is.js';
+import { donnee, testDonnees } from './donnees-lues.js';
 import { FCI, CHELSY } from '../api/_config.js';
 import { estimerAnnee as estFci } from '../api/_fci.js';
 import { estimerAnnee as estChelsy, reporterDeficits } from '../api/_chelsy.js';
@@ -10,6 +11,8 @@ import { estimerAnnee as estChelsy, reporterDeficits } from '../api/_chelsy.js';
 const bal = (cfg) => cfg.liasse.annees['2025'].balance;
 const ouverture = (cfg) => bal(cfg).map((x) => ({ num: x.num, lib: x.lib, solde: x.ouverture }));
 const solde = (b, n) => (b.find((x) => x.num === n) || { solde: 0 }).solde;
+
+const testD = testDonnees('releves-chelsy-2026/', 'releves-fci-2026/');
 
 test('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 31/12/2025)', () => {
   // FCI : bénéfice 2024 de 33 954,90 € tout en autres réserves (réserve légale déjà à 10 % du capital)
@@ -106,12 +109,12 @@ test('écran Déclaration 2026 : liasse tirée des écritures de l’outil, marq
   assert.equal(liasseSociete(FCI, 2025, null, await comptaTenue('fci', 2026)).source.type, 'balance');
 });
 
-test('A17 : relevés réels FCI janvier–avril 2026 lus, contrôlés et passés en écritures (solde retrouvé au centime)', async () => {
+testD('A17 : relevés réels FCI janvier–avril 2026 lus, contrôlés et passés en écritures (solde retrouvé au centime)', async () => {
   const { readFileSync } = await import('node:fs');
   const { lireReleveCA, enchainer } = await import('../api/_releves.js');
   const { comptaTenue } = await import('../api/_ecritures.js');
   const { parseFEC } = await import('../api/_fec.js');
-  const releves = ['01', '02', '03', '04'].map((m) => ({ nom: `2026-${m} - Releve CA Compte courant - FCI.pdf`, texte: readFileSync(new URL(`./donnees/releves-fci-2026/2026-${m}.txt`, import.meta.url), 'utf8') }));
+  const releves = ['01', '02', '03', '04'].map((m) => ({ nom: `2026-${m} - Releve CA Compte courant - FCI.pdf`, texte: donnee(`releves-fci-2026/2026-${m}.txt`, 'utf8') }));
   // montant collé à une référence (« Intérêts Dat Prof Revenu 5 107,92 » = 107,92 €) : tranché par les totaux du relevé
   const mars = lireReleveCA(releves[2].texte, { an: 2026 });
   assert.deepEqual(mars.operations.filter((o) => /Dat/.test(o.libelle)).map((o) => o.montant), [107.92, 503.62, 107.92]);
@@ -133,11 +136,11 @@ test('A17 : relevés réels FCI janvier–avril 2026 lus, contrôlés et passés
   assert.ok(t.points.some((p) => /Virements internes non soldés/.test(p.titre)));
 });
 
-test('A18 : compte courant + compte excédent FCI lus ensemble : virements internes soldés, deux soldes au centime', async () => {
+testD('A18 : compte courant + compte excédent FCI lus ensemble : virements internes soldés, deux soldes au centime', async () => {
   const { readFileSync } = await import('node:fs');
   const { comptaTenue } = await import('../api/_ecritures.js');
   const { parseFEC } = await import('../api/_fec.js');
-  const lit = (n) => readFileSync(new URL(`./donnees/releves-fci-2026/${n}.txt`, import.meta.url), 'utf8');
+  const lit = (n) => donnee(`releves-fci-2026/${n}.txt`, 'utf8');
   const mois = ['01', '02', '03', '04'];
   const t = await comptaTenue('fci', 2026, { releves: {
     '512001': mois.map((m) => ({ nom: `cc-${m}`, texte: lit(`2026-${m}`) })),
@@ -158,10 +161,10 @@ test('A18 : compte courant + compte excédent FCI lus ensemble : virements inter
   assert.ok(p.points.some((x) => /512200 non lus/.test(x.titre)));
 });
 
-test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, sans double compte des intérêts', async () => {
+testD('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, sans double compte des intérêts', async () => {
   const { readFileSync } = await import('node:fs');
   const { lireReleveCA, classerOperations } = await import('../api/_releves.js');
-  const texte = readFileSync(new URL('./donnees/releves-chelsy-2026/2026-10.txt', import.meta.url), 'utf8');
+  const texte = donnee('releves-chelsy-2026/2026-10.txt', 'utf8');
   const r = lireReleveCA(texte, { an: 2026 });
   assert.deepEqual(r.erreurs, []);
   assert.deepEqual(r.totaux, { debit: 1014.2, credit: 0 });
@@ -173,7 +176,7 @@ test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, san
   assert.equal(lireReleveCA(texte.replace('1 014,20', '1 014,21'), { an: 2026 }).operations.length, 0);
   // intérêts du dépôt à terme lus sur le relevé : l'estimation de 768000 est retirée (FCI)
   const { comptaTenue } = await import('../api/_ecritures.js');
-  const releves = ['01', '02', '03', '04'].map((m) => ({ nom: `2026-${m}.pdf`, texte: readFileSync(new URL(`./donnees/releves-fci-2026/2026-${m}.txt`, import.meta.url), 'utf8') }));
+  const releves = ['01', '02', '03', '04'].map((m) => ({ nom: `2026-${m}.pdf`, texte: donnee(`releves-fci-2026/2026-${m}.txt`, 'utf8') }));
   const t = await comptaTenue('fci', 2026, { releves });
   const { parseFEC } = await import('../api/_fec.js');
   const p = parseFEC(t.texte).comptes['768000'];
@@ -182,11 +185,11 @@ test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, san
   assert.equal(p.credit - p.debit, lus - courus); // extourne des intérêts courus au 31/12/2025
 });
 
-test('A18 : compte espèces titres FCI : achat et vente STMicro, plus-value en 767000, solde au centime', async () => {
+testD('A18 : compte espèces titres FCI : achat et vente STMicro, plus-value en 767000, solde au centime', async () => {
   const { readFileSync } = await import('node:fs');
   const { comptaTenue } = await import('../api/_ecritures.js');
   const { parseFEC } = await import('../api/_fec.js');
-  const texte = readFileSync(new URL('./donnees/releves-fci-2026/titres-2026-01.txt', import.meta.url), 'utf8');
+  const texte = donnee('releves-fci-2026/titres-2026-01.txt', 'utf8');
   const t = await comptaTenue('fci', 2026, { releves: { '512300': [{ nom: 'titres-01', texte }] } });
   assert.deepEqual(t.erreurs, []);
   const c = parseFEC(t.texte).comptes;

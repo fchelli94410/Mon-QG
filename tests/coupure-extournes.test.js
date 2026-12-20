@@ -13,6 +13,8 @@ import { chiffresSociete } from '../api/_config.js';
 import { liasseSociete } from '../api/_liasse_is.js';
 import { geranceDepuisTenue } from '../api/_signature.js';
 import { parseFEC } from '../api/_fec.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
 const CFG = /** @type {any} */ (chiffresSociete('fci'));
 const A25 = CFG.liasse.annees['2025'];
@@ -69,7 +71,7 @@ test('F4 : origine non lue = solde « à vérifier », jamais extourné ni devin
   assert.equal(date.operations.length, 0); assert.match(date.erreurs.join(), /P3.*2025/);
 });
 
-test('F4 : le FEC tenu contient les extournes (journal EXT au 01/01), équilibré ; comptes de coupure soldés après à-nouveaux', () => {
+testD('F4 : le FEC tenu contient les extournes (journal EXT au 01/01), équilibré ; comptes de coupure soldés après à-nouveaux', () => {
   const x = extournesCoupure({ an: 2026, balancePrec: A25.balance, comptes: PREFIXES, coupure: A25.coupure });
   const t = tenirAnnee({ an: 2026, balancePrecedente: A25.balance, decision: CFG.approbation.decisionsLues['2025'], operations: x.operations });
   assert.deepEqual(t.erreurs, []);
@@ -84,11 +86,11 @@ test('F4 : le FEC tenu contient les extournes (journal EXT au 01/01), équilibr�
   assert.equal(tot[0], tot[1], 'FEC équilibré');
 });
 
-const DOS = new URL('./donnees/releves-fci-2026/', import.meta.url);
-const lit = (re) => readdirSync(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: readFileSync(new URL(n, DOS), 'utf8') }));
+const DOS = 'releves-fci-2026/';
+const lit = (re) => nomsDonnees(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: donnee(DOS + n, 'utf8') }));
 const RELEVES = { '512001': lit(/^2026-/), '512200': lit(/^excedent-/), '512300': lit(/^titres-/) };
 
-test('F4 + GRAVE 1 : résultat FCI 2026 = relevés + extournes, plus-value supposée exclue ; « provisoire » une fois tout repris', async () => {
+testD('F4 + GRAVE 1 : résultat FCI 2026 = relevés + extournes, plus-value supposée exclue ; « provisoire » une fois tout repris', async () => {
   const t = await comptaTenue('fci', 2026, { releves: RELEVES });
   assert.ok(t.coupure, 'comptaTenue rend la reprise de la coupure');
   assert.equal(t.coupure.operations.length, 12);
@@ -118,7 +120,7 @@ test('F4 + GRAVE 1 : résultat FCI 2026 = relevés + extournes, plus-value suppo
   assert.ok(r2.aVerifier.some((x) => /pas toutes reprises/.test(x.texte) && /486000/.test(x.detail)));
 });
 
-test('F4 : Chelsy Invest (même moteur) : 408100 de fin 2025 sans écriture lue = « à vérifier », rien extourné', () => {
+testD('F4 : Chelsy Invest (même moteur) : 408100 de fin 2025 sans écriture lue = « à vérifier », rien extourné', () => {
   const C = /** @type {any} */ (chiffresSociete('chelsy'));
   // D118 (C1, 14/12) : l'écriture de Chelsy est désormais lue (tests/chelsy-c1.test.js) ; la règle reste testée sans elle
   const a = { ...C.liasse.annees['2025'], coupure: undefined };
@@ -131,7 +133,7 @@ test('F4 : Chelsy Invest (même moteur) : 408100 de fin 2025 sans écriture lue 
 let tenue26 = null;
 const T26 = async () => (tenue26 ||= await comptaTenue('fci', 2026, { releves: RELEVES }));
 
-test('Relecture GRAVE 1 : cotisations de gérant FCI 2026 de la déclaration perso = relevés seulement (11 223 €), sans les extournes 646100 / 637180', async () => {
+testD('Relecture GRAVE 1 : cotisations de gérant FCI 2026 de la déclaration perso = relevés seulement (11 223 €), sans les extournes 646100 / 637180', async () => {
   const t = await T26();
   const C = { remuneration: ['644'], cotisations: ['646', '63718'] };
   // relevés de test : compte « autres » de la config pas lu → erreur dite, jamais un chiffre tiré de comptes incomplets
@@ -142,7 +144,7 @@ test('Relecture GRAVE 1 : cotisations de gérant FCI 2026 de la déclaration per
   assert.equal(g.jusquau, '31/01/2026', 'date = relevés lus jusqu’au plus tôt des comptes');
 });
 
-test('Relecture MOYEN 3 : statut « à vérifier » et une raison courte par cause ; estimations seules = « provisoire »', async () => {
+testD('Relecture MOYEN 3 : statut « à vérifier » et une raison courte par cause ; estimations seules = « provisoire »', async () => {
   const t = await T26();
   const propre = { ...t, supposees: [], points: [] };
   const C = { egal: true };
@@ -165,7 +167,7 @@ test('Relecture MOYEN 3 : statut « à vérifier » et une raison courte par cau
   assert.deepEqual(vi.raisons, ['Virements entre comptes vus d’un seul côté']);
 });
 
-test('Relecture MOYEN 4 : plus-value supposée hors du FEC ; liasse provisoire = résultat de l’écran + estimations de l’appli (seul écart, dit à l’écran de la liasse)', async () => {
+testD('Relecture MOYEN 4 : plus-value supposée hors du FEC ; liasse provisoire = résultat de l’écran + estimations de l’appli (seul écart, dit à l’écran de la liasse)', async () => {
   const t = await T26();
   assert.equal(t.fec.comptes['767000'], undefined, 'aucune écriture supposée dans le FEC');
   assert.ok(!/Plus-value de cession/.test(t.texte));
@@ -184,7 +186,7 @@ test('Relecture MOYEN 4 : plus-value supposée hors du FEC ; liasse provisoire =
   assert.ok(t.points.some((p) => /Plus-value sur titres 503128/.test(p.titre) && /créditeur de 570\.96 € .*case 175/.test(p.detail)));
 });
 
-test('Relecture MOYEN 5 : résultat tiré du FEC produit (hors EST) ; une opération refusée par « passer » n’est pas comptée et met « à vérifier »', async () => {
+testD('Relecture MOYEN 5 : résultat tiré du FEC produit (hors EST) ; une opération refusée par « passer » n’est pas comptée et met « à vérifier »', async () => {
   const t = await T26();
   const refusee = { date: '2025-06-30', libelle: 'Honoraires hors exercice', montant: 1000, debit: '622600', credit: '512001', journal: 'BQ', piece: 'x' };
   const ops = [...t.reelles, refusee];
@@ -200,7 +202,7 @@ test('Relecture FAIBLE 7 : 4098 (fournisseurs, avoirs à recevoir) dans les comp
   assert.ok(PLAN_SOCIETE.coupure.includes('4098'));
 });
 
-test('Relecture FAIBLE 9 : année 2025 (close) sans double reprise ; année suivante sans balance N-1 : rien repris, rien inventé', async () => {
+testD('Relecture FAIBLE 9 : année 2025 (close) sans double reprise ; année suivante sans balance N-1 : rien repris, rien inventé', async () => {
   // 2025 : le cabinet a déjà extourné au 01/01/2025 ; l'appli ne tient pas 2025 et n'extourne jamais une 2e fois
   assert.equal(await comptaTenue('fci', 2025, { releves: RELEVES }), null);
   const x25 = extournesCoupure({ an: 2025, balancePrec: (CFG.liasse.annees['2024'] || {}).balance || [], comptes: PREFIXES, coupure: A25.coupure });

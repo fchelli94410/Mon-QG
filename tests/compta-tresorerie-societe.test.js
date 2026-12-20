@@ -10,9 +10,11 @@ import { createRequire } from 'node:module';
 import { comptaTenue, resultatDe } from '../api/_ecritures.js';
 import { tresorerieSociete, resultatSociete, anneesClosesSociete } from '../api/_compta_tresorerie_societe.js';
 import { chiffresSociete } from '../api/_config.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
-const DOS = new URL('./donnees/releves-fci-2026/', import.meta.url);
-const lit = (re) => readdirSync(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: readFileSync(new URL(n, DOS), 'utf8') }));
+const DOS = 'releves-fci-2026/';
+const lit = (re) => nomsDonnees(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: donnee(DOS + n, 'utf8') }));
 const RELEVES = { '512001': lit(/^2026-/), '512200': lit(/^excedent-/), '512300': lit(/^titres-/) };
 const CFG = /** @type {any} */ (chiffresSociete('fci'));
 const BAL = CFG.liasse.annees['2025'].balance;
@@ -25,7 +27,7 @@ const treso = async (auj = '2026-11-05') => tresorerieSociete({ an: 2026, aujour
 const MOIS = [-660405, -608170, -215643, -558748, 787389, 540130, -284331, -346013, -74389, -447786];
 const TOTAL = { entrees: 2811412, sorties: 4679378, reste: -1867966 };
 
-test('F1 (1) : trésorerie 2026 sur les vrais relevés FCI = valeurs figées, mois par mois et au total', async () => {
+testD('F1 (1) : trésorerie 2026 sur les vrais relevés FCI = valeurs figées, mois par mois et au total', async () => {
   const t = await treso();
   assert.equal(t.dernierMoisClos, 10);
   assert.deepEqual(t.mois.map((m) => m.reste), MOIS);
@@ -34,7 +36,7 @@ test('F1 (1) : trésorerie 2026 sur les vrais relevés FCI = valeurs figées, mo
   assert.equal(t.total.entrees - t.total.sorties, t.total.reste);
 });
 
-test('F1 (1) : trésorerie + placements + virements internes = variation des soldes des relevés, au centime', async () => {
+testD('F1 (1) : trésorerie + placements + virements internes = variation des soldes des relevés, au centime', async () => {
   const t = await treso();
   const dep = (c) => Math.round(BAL.find((x) => x.num === c).solde * 100);
   const variation = (await T()).releves.comptes.reduce((a, c) => a + Math.round(c.solde * 100) - dep(c.compte), 0);
@@ -45,7 +47,7 @@ test('F1 (1) : trésorerie + placements + virements internes = variation des sol
   assert.equal(t.internes.net, 19700); // virements vers le compte excédent dont le relevé n'est pas lu (mai à octobre)
 });
 
-test('F1 (1) : compte lu moins loin que le dernier mois clos = « incomplet », jamais 0 ; compte lu en entier = complet', async () => {
+testD('F1 (1) : compte lu moins loin que le dernier mois clos = « incomplet », jamais 0 ; compte lu en entier = complet', async () => {
   const t = await treso();
   const c = Object.fromEntries(t.comptes.map((x) => [x.compte, x]));
   assert.equal(c['512001'].complet, true);
@@ -59,7 +61,7 @@ test('F1 (1) : compte lu moins loin que le dernier mois clos = « incomplet », 
   assert.equal(n.total.reste, null); assert.equal(n.total.complet, false); assert.ok(n.alertes.length);
 });
 
-test('F1 (2) : somme des familles = sorties ; (3) aucune ligne d’estimation (EST) dans la trésorerie', async () => {
+testD('F1 (2) : somme des familles = sorties ; (3) aucune ligne d’estimation (EST) dans la trésorerie', async () => {
   const t = await treso();
   assert.equal(t.total.familles.reduce((a, f) => a + f.montant, 0), t.total.sorties);
   const F = Object.fromEntries(t.total.familles.map((f) => [f.cle, f.montant]));
@@ -71,7 +73,7 @@ test('F1 (2) : somme des familles = sorties ; (3) aucune ligne d’estimation (E
   assert.ok(t.lignes.every((l) => l.date && l.libelle && l.banque && l.source));
 });
 
-test('F1 (5) : année en paramètre : 2027 sans relevés = incomplet, rien à 0 ; 2026 avant fin janvier = aucun mois fini', async () => {
+testD('F1 (5) : année en paramètre : 2027 sans relevés = incomplet, rien à 0 ; 2026 avant fin janvier = aucun mois fini', async () => {
   const v = tresorerieSociete({ an: 2027, aujourdhui: '2027-03-10', tenue: null, comptes: COMPTES, balancePrec: null });
   assert.equal(v.dernierMoisClos, 2); assert.equal(v.total.reste, null); assert.equal(v.total.complet, false);
   assert.ok(v.mois.every((m) => m.reste === null));
@@ -97,7 +99,7 @@ test('F1 (4) : 2025 close = résultat LU (décision signée), égal au grand liv
   assert.equal(rf.controle.egal, false); assert.ok(rf.aVerifier.some((x) => /grand livre/.test(x.texte)));
 });
 
-test('F1 : 2026 = résultat des écritures tirées des relevés + reprise de la coupure 2025 (F4), PROVISOIRE ; estimations et plus-value supposée à part', async () => {
+testD('F1 : 2026 = résultat des écritures tirées des relevés + reprise de la coupure 2025 (F4), PROVISOIRE ; estimations et plus-value supposée à part', async () => {
   const t = await T();
   const r = resultatSociete({ an: 2026, cfg: CFG, tenue: t, estimations: [{ compte: '681120', lib: 'Dotations', montant: 11500 }] });
   // MOYEN 3 (relecture F1+F4) : plus-value supposée non passée = statut « à vérifier », raison dite
@@ -127,7 +129,7 @@ const ui = globalThis.ComptaUI, V = globalThis.ComptaVues;
 const ENT = { id: 'x', nom: 'Société X', type: 'societeIS' };
 const photoSoc = async () => ({ type: 'societeIS', an: 2026, agenda: 'ok', rdv: [], calendrier: [], tresorerie: await treso(), resultat: resultatSociete({ an: 2026, cfg: CFG, tenue: await T() }), n1: { an: 2025, resultat: resultatSociete({ an: 2025, cfg: CFG }) } });
 
-test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail ; montants = boutons vers une fiche connue', async () => {
+testD('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail ; montants = boutons vers une fiche connue', async () => {
   const h = V.bilan(ENT, { _photo: await photoSoc() }, ui);
   assert.match(h, /cf-duo/); assert.match(h, /Trésorerie nette/); assert.match(h, /Résultat comptable/);
   // MOYEN 3 (relecture F1+F4) puis D115 (F5, A1-A3, A5) : « provisoire » seul ; les raisons dans un seul dépliant (nombre = nombre de raisons)
@@ -159,7 +161,7 @@ test('F1 (6) : Résultats société : duo, liste par compte bancaire, En détail
   assert.match(fi, /somme des lignes = le chiffre affiché/);
 });
 
-test('F1 (6) : Accueil société au modèle location meublée ; 2025 lu ; champ absent = « à vérifier », jamais 0', async () => {
+testD('F1 (6) : Accueil société au modèle location meublée ; 2025 lu ; champ absent = « à vérifier », jamais 0', async () => {
   const d = { annee: 2026, total: { ok: 10, manque: 2 }, banque: { aJustifier: 3 } };
   const h = V.accueil(ENT, { ...d, _photo: await photoSoc() }, ui);
   assert.match(h, /cf-duo/); assert.match(h, /Voir le détail par compte bancaire/); assert.match(h, /Préparation du bilan 2026/); assert.match(h, /Prochaines échéances/);
@@ -172,7 +174,7 @@ test('F1 (6) : Accueil société au modèle location meublée ; 2025 lu ; champ 
   assert.match(r, /à vérifier/); assert.doesNotMatch(r, /0,00 €/);
 });
 
-test('F1 : photo() d’une société (type lu en config) : relevés lus, échéances et rendez-vous, copie gardée ; 2025 close sans relecture', async () => {
+testD('F1 : photo() d’une société (type lu en config) : relevés lus, échéances et rendez-vous, copie gardée ; 2025 close sans relecture', async () => {
   const { photo, typeEntite } = await import('../api/_compta_etat.js');
   assert.equal(await typeEntite('fci'), 'societeIS'); assert.equal(await typeEntite('lmnp'), 'location'); assert.equal(await typeEntite('perso'), 'foyer'); // D123 (lot P1) : perso a désormais son type lu en config
   assert.equal(await typeEntite('chelsy'), 'societeIS', 'FAIBLE 12 : Chelsy Invest suit le même écran sans recoder (type lu en config)');

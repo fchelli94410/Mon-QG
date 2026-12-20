@@ -13,6 +13,8 @@ import { comparerGrandLivreFEC, collecteGrandLivreFEC, soldesGrandLivre } from '
 import { calculer2044, declarations2044 } from '../api/_foncier.js';
 import { caseDRI, etatDri3916 } from '../api/_dri3916.js';
 import { rapprocherTVA, sourceFEC } from '../api/_tva_declarations.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
 const AUJ = '2026-12-07';
 const doc = (s, g, d) => SOCIETES[s].groupes.find((x) => x.id === g).docs.find((x) => x.id === d);
@@ -429,11 +431,11 @@ test('M-a : montant sur la ligne de son libellé, variantes CA3 et CA12 ; libell
   assert.equal(surSaLigne(f('TVA collectée 75,00\n'), 'collectee', 75), false, '« TVA collectée » n’est pas un libellé de la déclaration');
 });
 
-test('F-b : l’indice TVA 2026 de FCI cite le relevé d’avril et son texte gardé ; le prélèvement y est bien', () => {
+testD('F-b : l’indice TVA 2026 de FCI cite le relevé d’avril et son texte gardé ; le prélèvement y est bien', () => {
   const ind = FCI.tva.indices['2026'];
   assert.equal(ind.formulaire, 'CA3');
   assert.match(ind.source, /tests\/donnees\/releves-fci-2026\/2026-04\.txt/);
-  const t = fs.readFileSync(new URL('./donnees/releves-fci-2026/2026-04.txt', import.meta.url), 'utf8');
+  const t = donnee('releves-fci-2026/2026-04.txt', 'utf8');
   assert.match(t, /22\.04 22\.04 Prlv B2B Dgfip\s*\nTVA1-042026-3310CA3\S*\s*\n395,00/);
 });
 

@@ -11,6 +11,8 @@ import { rapprocherTVA, declarationsTVA } from '../api/_tva_declarations.js';
 import { suiviAnnuel, tachesAnnuelles } from '../api/_societes_annuel.js';
 import { comptaTenue } from '../api/_ecritures.js';
 import { liasseSociete } from '../api/_liasse_is.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
 const E = (num, date, lignes, o = {}) => ({ journal: o.journal || 'OD', journalLib: 'Opérations diverses', num, date, piece: o.piece ?? `P-${num}`, lib: o.lib || 'Écriture', lignes });
 const L = (compte, debit, credit) => ({ compte, compteLib: `Compte ${compte}`, debit, credit });
@@ -261,11 +263,11 @@ test('tâches de Franck : Test Compta Demat du FEC N seulement après la clôtur
 // 08/12 (S1, n° FEC de Franck) : FEC 2026 tenu sur les VRAIS relevés de FCI (compte courant janvier-octobre, excédent
 // janvier-avril) et sur l'estimation de Chelsy : tous les contrôles locaux verts. PieceRef = nom du relevé lu (pièce de
 // banque), « Bilan N-1 » pour l'extourne, « Estimation N » pour les lignes encore estimées ; CompteLib jamais vide.
-test('S1 : FEC 2026 réel de FCI et de Chelsy conforme (PieceRef et CompteLib remplis depuis leur source)', async () => {
+testD('S1 : FEC 2026 réel de FCI et de Chelsy conforme (PieceRef et CompteLib remplis depuis leur source)', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
-  const D = new URL('./donnees/releves-fci-2026/', import.meta.url);
-  const f = readdirSync(D);
-  const lit = (n) => ({ nom: `${n.replace('.txt', '')} - Releve CA - FCI.pdf`, texte: readFileSync(new URL(n, D), 'utf8') });
+  const D = 'releves-fci-2026/';
+  const f = nomsDonnees(D);
+  const lit = (n) => ({ nom: `${n.replace('.txt', '')} - Releve CA - FCI.pdf`, texte: donnee(D + n, 'utf8') });
   const releves = { '512001': f.filter((n) => /^2026-/.test(n)).map(lit), '512200': f.filter((n) => /^excedent-/.test(n)).map(lit) };
   for (const [op, cfg, rel] of [['fci', FCI, releves], ['chelsy', CHELSY, null]]) {
     const t = await comptaTenue(op, 2026, rel ? { releves: rel } : {});
@@ -285,9 +287,9 @@ test('S1 : FEC 2026 réel de FCI et de Chelsy conforme (PieceRef et CompteLib re
   }
 });
 
-test('S1 : relevé sans nom de fichier → pièce « à vérifier » et point écrit, jamais « relevé » muet', async () => {
+testD('S1 : relevé sans nom de fichier → pièce « à vérifier » et point écrit, jamais « relevé » muet', async () => {
   const { readFileSync } = await import('node:fs');
-  const texte = readFileSync(new URL('./donnees/releves-fci-2026/2026-01.txt', import.meta.url), 'utf8');
+  const texte = donnee('releves-fci-2026/2026-01.txt', 'utf8');
   const t = await comptaTenue('fci', 2026, { releves: { '512001': [{ nom: '', texte }] } });
   assert.ok(t.texte.includes('relevé sans nom (à vérifier)'));
   assert.ok(t.points.some((p) => /sans nom de fichier/.test(p.titre)));

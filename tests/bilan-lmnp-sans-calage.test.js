@@ -4,7 +4,7 @@
 // (config/lmnp.json › plaquettesCorrigees › 2025 › a), case par case, écart 0.
 import test from 'node:test';
 import { donnee, testDonnees } from './donnees-lues.js';
-const testD = testDonnees('lmnp-fec-2025.txt');
+const testD = testDonnees('lmnp-fec-2025.txt', 'prets/');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseFEC } from '../api/_fec.js';
@@ -83,17 +83,17 @@ testD('G2 : bilan d’ouverture = bilan de clôture de l’an dernier (C. com. L
 import { lirePapierPret } from '../api/_pret_papier.js';
 import { empruntsFinAnnee } from '../api/_lmnp_calculs.js';
 import { liasseLMNP } from '../api/_lmnp_liasse.js';
-const PRETS = (n) => readFileSync(new URL(`./donnees/prets/${n}`, import.meta.url), 'utf8');
+const PRETS = (n) => donnee(`prets/${n}`, 'utf8');
 const papier = (n, fichier) => ({ fichier, ...lirePapierPret(PRETS(n)) });
 
-test('D270 : capital restant dû lu dans les tableaux (BRED : capital et franchise ; LCL : capital et intérêts différés)', () => {
+testD('D270 : capital restant dû lu dans les tableaux (BRED : capital et franchise ; LCL : capital et intérêts différés)', () => {
   const b = papier('bred-rectif-06146137.txt', 'x/2026-01-09 - BRED tableau.pdf').echeances.find((e) => e.mois === '2026-12');
   assert.deepEqual([b.capital, b.differe], [15309761, 147562]); // « 153 097,61 1 475,62 » (échéance du 05/12/2026)
   const l = papier('lcl-report-mtv.txt', 'x/2025-07 - LCL report.pdf').echeances.find((e) => e.mois === '2026-01');
   assert.deepEqual([l.capital, l.differe], [28179879, 0]); // « 281 798,79 0,00 »
 });
 
-test('D270 : emprunts au 31/12 : dernière échéance ≤ décembre du papier le plus récent, part du bien, prêt fini ou absent', () => {
+testD('D270 : emprunts au 31/12 : dernière échéance ≤ décembre du papier le plus récent, part du bien, prêt fini ou absent', () => {
   const biens = [
     { nom: 'Saint-Maurice', quotePart: 64.1, prets: [{ banque: 'BRED', numero: '06146137', quotePart: 'bien' }] },
     { nom: 'Montévrain', quotePart: 27.94, prets: [{ banque: 'LCL', numero: '50005188AN7X11AH', quotePart: 'bien', fin: '2025-12' }] }

@@ -11,6 +11,8 @@ import { deuxiemeMoteur } from '../api/_controles.js';
 import { autocontroleChiffres } from '../api/_autocontrole.js';
 import { cashflowLMNP } from '../api/_compta_cashflow.js';
 import { ecrituresLMNP } from '../api/_lmnp_pieces.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('prets/');
 
 const AN = 2031; // année fictive : rien de propre à une année
 const ch = (o) => ({ Date: '2031-06-10', Bien: 'Arles', 'Catégorie': 'Copropriété', Fournisseur: 'Syndic', Objet: 'Appel de fonds', 'Montant TTC': '300', 'Déductible': '', Traitement: 'Charge', Justificatif: '', Remarque: '', ...o });
@@ -166,10 +168,10 @@ test('FEC : écriture de fin d\'année passée contre son compte (408, 487…), 
   assert.ok(f.controles.every((x) => x.ok), JSON.stringify(f.controles.filter((x) => !x.ok)));
 });
 
-test('intérêts courus sur un vrai tableau de la banque (BRED, rectificatif) : jour et intérêts lus, rien supposé', async () => {
+testD('intérêts courus sur un vrai tableau de la banque (BRED, rectificatif) : jour et intérêts lus, rien supposé', async () => {
   const fs = await import('node:fs');
   const { lirePapierPret, papiersPretValides } = await import('../api/_pret_papier.js');
-  const papier = lirePapierPret(fs.readFileSync(new URL('./donnees/prets/bred-rectif-06146137.txt', import.meta.url), 'utf8'));
+  const papier = lirePapierPret(donnee('prets/bred-rectif-06146137.txt', 'utf8'));
   const [valide] = papiersPretValides([{ fichier: 'bred.pdf', ...papier }]);
   const dec = valide.echeances.find((e) => e.mois === '2026-12'), jan = valide.echeances.find((e) => e.mois === '2027-01');
   assert.equal(dec.jour, 5, 'jour gardé par papiersPretValides (Pointage bancaire.json)');
@@ -177,7 +179,7 @@ test('intérêts courus sur un vrai tableau de la banque (BRED, rectificatif) : 
   assert.equal(c.ecritures.length, 1);
   assert.equal(c.ecritures[0].montant, Math.round(jan.interets * 0.641 * 26 / 31));
   // lettre de pause sans colonne intérêts : à prouver, jamais un 0
-  const pause = lirePapierPret(fs.readFileSync(new URL('./donnees/prets/ca-pause-2512919.txt', import.meta.url), 'utf8'));
+  const pause = lirePapierPret(donnee('prets/ca-pause-2512919.txt', 'utf8'));
   const p = ecrituresCloture({ an: 2026, papiersPret: [{ fichier: 'pause.pdf', ...pause }], prets: [{ bien: 'Courbevoie', numero: '00002512919', quotePart: 1 }] });
   assert.equal(p.ecritures.length, 0); assert.equal(p.aProuver.length, 1);
 });

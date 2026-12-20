@@ -8,6 +8,8 @@ import { liasseSociete, balanceVersComptes } from '../api/_liasse_is.js';
 import { parseFEC } from '../api/_fec.js';
 import { construireFeuille } from '../api/_feuille.js';
 import { FCI, CHELSY, COMMUN, EFI } from '../api/_config.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('chelsy-fec-2024.txt');
 
 const N1 = { Loyer: 9588, 'Sous-traitance': 13500, Honoraires: 2224, Fournitures: 300 };
 const EXPL = /** @type {any} */ (COMMUN).ecartsExpliques;
@@ -118,8 +120,8 @@ test('vraies données FCI 2025 contre elles-mêmes : 0 alerte', () => {
   assert.deepEqual(meme.ecartsN1, []); assert.deepEqual(meme.ecartsN1AVerifier, []);
 });
 
-test('vraies données Chelsy 2025 (configuration) contre le FEC 2024 réel : 0 bloquant, écarts du bilan en « à vérifier »', () => {
-  const fec = { nom: 'FEC 2024', ...parseFEC(readFileSync(new URL('./donnees/chelsy-fec-2024.txt', import.meta.url), 'utf8')) };
+testD('vraies données Chelsy 2025 (configuration) contre le FEC 2024 réel : 0 bloquant, écarts du bilan en « à vérifier »', () => {
+  const fec = { nom: 'FEC 2024', ...parseFEC(donnee('chelsy-fec-2024.txt', 'utf8')) };
   const precedent = liasseSociete(CHELSY, 2024, fec, null, { sansN1: true });
   const r = /** @type {any} */ (liasseSociete(CHELSY, 2025, null, null, { entite: 'Chelsy', precedent }));
   assert.deepEqual(r.controles.filter((c) => c.code === 'ecart_n1'), []);

@@ -5,11 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireReleveCA, normaliserOCR } from '../api/_releves.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-ocr-fci-2025/');
 
-const lire = (n) => readFileSync(new URL(`./donnees/releves-ocr-fci-2025/${n}.txt`, import.meta.url), 'utf8');
+const lire = (n) => donnee(`releves-ocr-fci-2025/${n}.txt`, 'utf8');
 const somme = (r, s) => Math.round(r.operations.filter((o) => o.sens === s).reduce((t, o) => t + o.montant * 100, 0)) / 100;
 
-test('D197 : les 4 relevés FCI 2025 scannés tombent juste après OCR', () => {
+testD('D197 : les 4 relevés FCI 2025 scannés tombent juste après OCR', () => {
   const attendus = { '2025-09-excedent': [3000, 0, 1], '2025-10-excedent': [10000, 0, 2], '2025-11-excedent': [0, 577.69, 1], '2025-12-courant': [8472.46, 1927.47, 20] };
   for (const [n, [deb, cre, nb]] of Object.entries(attendus)) {
     const r = lireReleveCA(lire(n), { an: 2025 });
@@ -24,7 +26,7 @@ test('D197 : les 4 relevés FCI 2025 scannés tombent juste après OCR', () => {
   assert.ok(d.operations.some((o) => o.montant === 509.23 && o.sens === 'credit'));
 });
 
-test('D197 : un chiffre mal lu par l\'OCR fait refuser le relevé (jamais un montant faux accepté)', () => {
+testD('D197 : un chiffre mal lu par l\'OCR fait refuser le relevé (jamais un montant faux accepté)', () => {
   const faux = lire('2025-12-courant').replace('283,82', '288,82');
   const r = lireReleveCA(faux, { an: 2025 });
   assert.equal(r.operations.length, 0);

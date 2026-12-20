@@ -4,13 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { comptaTenue } from '../api/_ecritures.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
-const DOS = new URL('./donnees/releves-fci-2026/', import.meta.url);
-const lit = (re) => readdirSync(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: readFileSync(new URL(n, DOS), 'utf8') }));
+const DOS = 'releves-fci-2026/';
+const lit = (re) => nomsDonnees(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: donnee(DOS + n, 'utf8') }));
 const RELEVES = { '512001': lit(/^2026-/), '512200': lit(/^excedent-/), '512300': lit(/^titres-/) };
 const solde = (t, c) => { const x = t.fec.comptes[c]; return x ? x.debit - x.credit : 0; };
 
-test('sans pièce lue : rien n’est séparé, tout paiement taxable est « à prouver », la banque ne bouge pas', async () => {
+testD('sans pièce lue : rien n’est séparé, tout paiement taxable est « à prouver », la banque ne bouge pas', async () => {
   const t = await comptaTenue('fci', 2026, { releves: RELEVES });
   assert.ok(t.tva, 'bloc TVA rendu pour une société assujettie');
   assert.equal(t.tva.separees, 0);
@@ -23,7 +25,7 @@ test('sans pièce lue : rien n’est séparé, tout paiement taxable est « à p
   assert.ok(t.points.some((p) => /À prouver/.test(p.titre)));
 });
 
-test('avec la facture lue : HT + TVA séparés, 512 inchangé ; acomptes sur une facture d’avant au reste dû non lu = à prouver', async () => {
+testD('avec la facture lue : HT + TVA séparés, 512 inchangé ; acomptes sur une facture d’avant au reste dû non lu = à prouver', async () => {
   const sans = await comptaTenue('fci', 2026, { releves: RELEVES });
   let vu = null;
   const pieces = async ({ operations }) => {
@@ -51,7 +53,7 @@ test('avec la facture lue : HT + TVA séparés, 512 inchangé ; acomptes sur une
   assert.equal(res(t) - res(sans), 682);
 });
 
-test('vente de l’année : 411 / 706 / TVA en attente (exigible à l’encaissement) écrits, CA au centime', async () => {
+testD('vente de l’année : 411 / 706 / TVA en attente (exigible à l’encaissement) écrits, CA au centime', async () => {
   const pieces = async () => ({ achats: {}, ventes: [{ numero: '268', date: '2026-01-25', ht: 100000, tva: 20000, ttc: 120000, nom: '2026-01-25 - Facture 268 - FCI', texte: 'facture 268 up my factory' }], anterieures: [], illisibles: [], erreurs: [], ventesCompletes: true });
   const sans = await comptaTenue('fci', 2026, { releves: RELEVES });
   const t = await comptaTenue('fci', 2026, { releves: RELEVES, pieces });
@@ -62,7 +64,7 @@ test('vente de l’année : 411 / 706 / TVA en attente (exigible à l’encaisse
   assert.ok(t.tva.aProuver.some((x) => x.quoi === 'vente'));
 });
 
-test('dossier des factures émises pas lu en entier : aucune vente écrite, « incomplètes » dit', async () => {
+testD('dossier des factures émises pas lu en entier : aucune vente écrite, « incomplètes » dit', async () => {
   const pieces = async () => ({ achats: {}, ventes: [{ numero: '268', date: '2026-01-25', ht: 100000, tva: 20000, ttc: 120000, nom: 'f', texte: 'f' }], anterieures: [], illisibles: [{ nom: 'x.pdf', raison: 'illisible' }], erreurs: [], ventesCompletes: false });
   const t = await comptaTenue('fci', 2026, { releves: RELEVES, pieces });
   assert.equal(t.tva.chiffreAffaires, 0);

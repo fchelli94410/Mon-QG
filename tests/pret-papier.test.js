@@ -4,10 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { lirePapierPret, suspendusDe, numeroPret, memePret, interetsAnnee } from '../api/_pret_papier.js';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('prets/');
 
-const T = (n) => fs.readFileSync(new URL(`./donnees/prets/${n}`, import.meta.url), 'utf8');
+const T = (n) => donnee(`prets/${n}`, 'utf8');
 
-test('D78 lettre de pause (Crédit Agricole) : 6 échéances à 0 de juillet à décembre 2025, reprise en janvier 2026', () => {
+testD('D78 lettre de pause (Crédit Agricole) : 6 échéances à 0 de juillet à décembre 2025, reprise en janvier 2026', () => {
   const p = lirePapierPret(T('ca-pause-2512919.txt'));
   assert.equal(p.numero, '00002512919');
   assert.deepEqual(p.suspendus, ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12']);
@@ -17,7 +19,7 @@ test('D78 lettre de pause (Crédit Agricole) : 6 échéances à 0 de juillet à 
   assert.equal(p.echeances.filter((e) => e.mois.startsWith('2025')).every((e) => e.centimes === 0), true);
 });
 
-test('D78 tableau LCL après report : juin et juillet 2025 à 0 ; août 2025 400,82 dont 238,53 d’intérêts', () => {
+testD('D78 tableau LCL après report : juin et juillet 2025 à 0 ; août 2025 400,82 dont 238,53 d’intérêts', () => {
   const p = lirePapierPret(T('lcl-report-lh.txt'));
   assert.equal(p.numero, '500051862HCX11GH');
   assert.deepEqual(p.suspendus, ['2025-06', '2025-07']);
@@ -26,7 +28,7 @@ test('D78 tableau LCL après report : juin et juillet 2025 à 0 ; août 2025 400
   assert.equal(p.echeances.length, 8);
 });
 
-test('D78 tableau LCL : mois avec l’assurance seule (88,33) = échéance attendue, pas une suspension', () => {
+testD('D78 tableau LCL : mois avec l’assurance seule (88,33) = échéance attendue, pas une suspension', () => {
   const p = lirePapierPret(T('lcl-report-mtv.txt'));
   assert.equal(p.numero, '50005188AN7X11AH');
   assert.deepEqual(p.suspendus, []);
@@ -35,7 +37,7 @@ test('D78 tableau LCL : mois avec l’assurance seule (88,33) = échéance atten
   assert.equal(p.echeances.find((e) => e.mois === '2025-09').centimes, 135526);
 });
 
-test('D78 tableau BRED rectificatif : modifié le 09/01/2026, 1re échéance le 05/12/2026 = février à novembre 2026 sans échéance', () => {
+testD('D78 tableau BRED rectificatif : modifié le 09/01/2026, 1re échéance le 05/12/2026 = février à novembre 2026 sans échéance', () => {
   const p = lirePapierPret(T('bred-rectif-06146137.txt'));
   assert.equal(p.numero, '06146137');
   assert.equal(p.modifie, '2026-01');
@@ -51,7 +53,7 @@ test('D78 papier sans numéro de prêt ou sans échéance lisible : null (rien n
   assert.equal(lirePapierPret(''), null);
 });
 
-test('D78 numéro : zéros de tête et espaces ignorés ; suspendusDe réunit les papiers du même prêt', () => {
+testD('D78 numéro : zéros de tête et espaces ignorés ; suspendusDe réunit les papiers du même prêt', () => {
   assert.equal(numeroPret(' 0000 2512919 '), '2512919');
   assert.equal(memePret('00002512919', '2512919'), true);
   assert.equal(memePret('06146137', '6146138'), false);
@@ -63,7 +65,7 @@ test('D78 numéro : zéros de tête et espaces ignorés ; suspendusDe réunit le
 });
 
 // D84 : intérêts de l'année = colonne « intérêts » du tableau de la banque à jour (le papier le plus récent gagne, report compris)
-test('D84 : intérêts 2025 du prêt de Montévrain : tableau de 2022 de janvier à juin, tableau après report de juillet à décembre', () => {
+testD('D84 : intérêts 2025 du prêt de Montévrain : tableau de 2022 de janvier à juin, tableau après report de juillet à décembre', () => {
   const a = lirePapierPret(T('lcl-initial-mtv-2022.txt')), b = lirePapierPret(T('lcl-report-mtv.txt'));
   assert.ok(a && b);
   const papiers = [

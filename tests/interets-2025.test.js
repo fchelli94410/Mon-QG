@@ -2,13 +2,13 @@
 // banque à jour, comparés au FEC 2025 du cabinet (tests/donnees/lmnp-fec-2025.txt). Chaque écart est soit nul, soit écrit ici avec sa
 // cause lue ; un écart nouveau ou un montant qui change fait échouer npm test.
 import test from 'node:test';
-import { donneeBrute, testDonnees } from './donnees-lues.js';
-const testD = testDonnees('lmnp-fec-2025.txt');
+import { donnee, donneeBrute, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt', 'prets/');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { lirePapierPret, interetsAnnee } from '../api/_pret_papier.js';
 
-const T = (n) => fs.readFileSync(new URL(`./donnees/prets/${n}`, import.meta.url), 'utf8');
+const T = (n) => donnee(`prets/${n}`, 'utf8');
 const fec = new TextDecoder('latin1').decode(donneeBrute('lmnp-fec-2025.txt'));
 const cabinet = (re) => fec.split(/\r?\n/).map((l) => l.split('\t')).filter((c) => c[4] === '661100' && re.test(c[10] || ''))
   .reduce((t, c) => t + Math.round(Number(String(c[11]).replace(',', '.')) * 100) - Math.round(Number(String(c[12]).replace(',', '.')) * 100), 0);

@@ -7,6 +7,8 @@ import { moyensDePaiement, ribAChanger, synchroRib, tacheRib, ribNuit, moyenDe, 
 import { lireReleveCA } from '../api/_releves.js';
 import { lireCsvPaypal, depensesPaypal, jugerPaypal } from '../api/_paypal.js';
 import { classerDemande } from '../api/_bilan_nuit.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv', 'releves-fci-2026/');
 
 const d = (compte, date, montant, libelle, x = {}) => ({ cle: `${compte}|${date}|${montant.toFixed(2).replace('.', ',')}`, compte, date, montant, libelle, sens: 'debit', ...x });
 const CLAUDE_TR = [d('Trade Republic', '2026-08-14', 108, 'Anthropic'), d('Trade Republic', '2026-09-14', 108, 'Anthropic'), d('Trade Republic', '2026-10-14', 108, 'Anthropic')];
@@ -212,14 +214,14 @@ test('etat_gestion : moyens_paiement filtré par société', async () => {
   assert.ok(!('_maj' in fci) && !fci.calcule);
 });
 
-test('données réelles (tests/donnees : relevés FCI 2026 et PayPal perso) : liste « RIB à changer »', () => {
+testD('données réelles (tests/donnees : relevés FCI 2026 et PayPal perso) : liste « RIB à changer »', () => {
   const lignes = [];
-  const dos = new URL('./donnees/releves-fci-2026/', import.meta.url);
-  for (const f of fs.readdirSync(dos).filter((n) => /^2026-\d\d\.txt$/.test(n))) {
-    const x = lireReleveCA(fs.readFileSync(new URL(f, dos), 'utf8'), { an: 2026 });
+  const dos = 'releves-fci-2026/';
+  for (const f of nomsDonnees(dos).filter((n) => /^2026-\d\d\.txt$/.test(n))) {
+    const x = lireReleveCA(donnee(dos + f, 'utf8'), { an: 2026 });
     lignes.push(...x.operations.filter((o) => o.sens === 'debit').map((o) => ({ ...o, compte: 'FCI', cle: `FCI|${o.date}|${o.montant}`, statut: 'sans facture', raison: 'compte d’une société (hors LMNP)' })));
   }
-  const csv = fs.readFileSync(new URL('./donnees/2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv', import.meta.url), 'utf8');
+  const csv = donnee('2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv', 'utf8');
   const pp = jugerPaypal(depensesPaypal(lireCsvPaypal(csv), 2026).depenses, { pointage: { lignes: [] }, maintenant: Date.parse('2026-12-06T12:00:00Z') });
   const t = moyensDePaiement({ lignes, paypal: pp.lignes });
   assert.ok(t.filter((r) => r.moyen === 'prélèvement FCI').every((r) => r.doit_payer === 'FCI'), 'payé par FCI = FCI');

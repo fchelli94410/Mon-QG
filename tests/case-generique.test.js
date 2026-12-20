@@ -10,6 +10,8 @@ import { jugerDebitsSociete } from '../api/_banque_societe.js';
 import { lireReleveCA } from '../api/_releves.js';
 import { FCI } from '../api/_config.js';
 import fs from 'node:fs';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
 const fci = SOCIETES.fci;
 const frais = fci.groupes.find((g) => g.id === 'frais');
@@ -125,7 +127,7 @@ test('débit récurrent : règles annuel, contrat, sansQuestion ou sans facture 
   assert.deepEqual(debitsRecurrents([debit('2026-09-03', 'Prlv O2SWITCH', 9, 'à justifier'), debit('2026-10-03', 'Prlv O2SWITCH', 9, 'à justifier')], docs).map((r) => r.fournisseur), ['o2switch']);
 });
 
-test('débit récurrent : pas de question s’il a sa case, s’il est sans facture ou décidé, ni sur 2 mois non consécutifs', () => {
+testD('débit récurrent : pas de question s’il a sa case, s’il est sans facture ou décidé, ni sur 2 mois non consécutifs', () => {
   assert.equal(marchand('Prlv Sepa Vercel Inc. Ref 88'), 'vercel');
   // vrais libellés du Crédit Agricole : coupés au « / », sans référence ; même nom que la veille de la banque
   assert.equal(fournisseurDuLibelle('Prlv AXA France Vie SA / I0000922594553-CONTRAT000001138727300400AX'), 'axa vie');
@@ -164,12 +166,12 @@ test('branchement : debitsSociete donne le résumé par mois et les récurrents 
   assert.ok(r.questions >= 1);
 });
 
-test('vrais relevés FCI 2026 : mois sans relevé titres non bloquants, virement vers l’excédent sans relevé = à vérifier, AXA mensuel détecté', () => {
-  const D = new URL('./donnees/releves-fci-2026/', import.meta.url);
+testD('vrais relevés FCI 2026 : mois sans relevé titres non bloquants, virement vers l’excédent sans relevé = à vérifier, AXA mensuel détecté', () => {
+  const D = 'releves-fci-2026/';
   const compteDe = (f) => (f.startsWith('excedent') ? '512200' : f.startsWith('titres') ? '512300' : '512001');
   const operations = [], couv = [];
-  for (const f of fs.readdirSync(D)) {
-    const x = lireReleveCA(fs.readFileSync(new URL(f, D), 'utf8'), { an: 2026 });
+  for (const f of nomsDonnees(D)) {
+    const x = lireReleveCA(donnee(D + f, 'utf8'), { an: 2026 });
     assert.deepEqual(x.erreurs, [], f);
     operations.push(...x.operations.map((o) => ({ ...o, compte: compteDe(f) })));
     couv.push({ compte: compteDe(f), du: x.du, au: x.au });
@@ -198,8 +200,8 @@ test('vrais relevés FCI 2026 : mois sans relevé titres non bloquants, virement
   assert.deepEqual(g.recurrents.map((r) => r.cle), ['veille:banque:free mobile', 'veille:banque:sfr']);
 });
 
-test('relevé aux lignes illisibles : mois pas couvert (jamais vert)', async () => {
-  const lit = (m) => fs.readFileSync(new URL(`./donnees/releves-fci-2026/2026-${m}.txt`, import.meta.url), 'utf8');
+testD('relevé aux lignes illisibles : mois pas couvert (jamais vert)', async () => {
+  const lit = (m) => donnee(`releves-fci-2026/2026-${m}.txt`, 'utf8');
   const lire = async () => ({ 512001: [{ nom: 'cc-01', texte: lit('01').replace('46,14 ¨', '46,15 ¨') }, { nom: 'cc-02', texte: lit('02') }] });
   const { juge } = await debitsSociete('t', fci, 2026, new Map(), {}, lire, { aujourdhui: AUJ });
   assert.equal(juge.generique.mois['2026-01'].couvert, false);

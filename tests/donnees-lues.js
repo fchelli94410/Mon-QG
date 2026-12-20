@@ -15,7 +15,7 @@ export const RAISON = 'vraies données chiffrées : clé QG_CLE_DONNEES_TEST abs
 /** octets d'un fichier de tests/donnees (chemin relatif), en clair ou déchiffré ; null si ni copie ni clé (hors CI) */
 export function octetsDonnee(/** @type {string} */ nom) {
   const clair = new URL(nom, D), enc = new URL(nom + '.enc', D);
-  if (fs.existsSync(clair)) return fs.readFileSync(clair);
+  if (fs.existsSync(clair) && fs.statSync(clair).isFile()) return fs.readFileSync(clair);
   if (CLE && fs.existsSync(enc)) {
     try { return dechiffrer(CLE, fs.readFileSync(enc, 'utf8')); } catch { throw new Error('D120 : ' + nom + '.enc illisible avec la clé (fichier abîmé ou autre clé)'); }
   }
@@ -38,11 +38,12 @@ export function nomsDonnees(/** @type {string} */ dossier) {
 }
 
 /**
- * `test` de node:test, sauté avec la raison si un des fichiers nommés est indisponible sur ce poste
+ * `test` de node:test, sauté avec la raison si un des fichiers (ou dossiers « x/ ») nommés est indisponible sur ce poste
  * @param {...string} noms
  */
 export function testDonnees(...noms) {
-  const manque = noms.some((n) => octetsDonnee(n) === null);
+  // un dossier (nom finissant par « / ») est disponible si son premier fichier l'est
+  const manque = noms.some((n) => octetsDonnee(n.endsWith('/') ? n + (nomsDonnees(n)[0] || '?') : n) === null);
   if (!manque) return test;
   const saute = /** @type {any} */ ((/** @type {string} */ nom, /** @type {any[]} */ ..._r) => test(nom, { skip: RAISON }, () => {}));
   return /** @type {typeof test} */ (saute);

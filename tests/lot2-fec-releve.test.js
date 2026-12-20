@@ -10,13 +10,15 @@ import { comptaTenue, rapprochement512 } from '../api/_ecritures.js';
 import { resultatSociete } from '../api/_compta_tresorerie_societe.js';
 import { chiffresSociete } from '../api/_config.js';
 import { etatPhoto } from '../api/_chiffres_prets.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
-const DOS = new URL('./donnees/releves-fci-2026/', import.meta.url);
-const lit = (/** @type {RegExp} */ re) => readdirSync(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: readFileSync(new URL(n, DOS), 'utf8') }));
+const DOS = 'releves-fci-2026/';
+const lit = (/** @type {RegExp} */ re) => nomsDonnees(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: donnee(DOS + n, 'utf8') }));
 const RELEVES = () => ({ '512001': lit(/^2026-/), '512200': lit(/^excedent-/), '512300': lit(/^titres-/) });
 const net = (/** @type {any} */ t, /** @type {string} */ c) => { const x = t.fec.comptes[c]; return x ? x.debit - x.credit : 0; };
 
-test('D421 : FEC FCI 2026 réel : chaque compte 512 lu = solde du dernier relevé, au centime ; aucune erreur de rapprochement', async () => {
+testD('D421 : FEC FCI 2026 réel : chaque compte 512 lu = solde du dernier relevé, au centime ; aucune erreur de rapprochement', async () => {
   const t = await comptaTenue('fci', 2026, { releves: RELEVES() });
   assert.equal(t.releves.comptes.length, 3);
   for (const c of t.releves.comptes) assert.equal(net(t, c.compte), Math.round(c.solde * 100), `compte ${c.compte}`);
@@ -24,7 +26,7 @@ test('D421 : FEC FCI 2026 réel : chaque compte 512 lu = solde du dernier relev�
   assert.ok(!t.erreurs.some((e) => /Rapprochement/.test(String(e))), 'aucune erreur de rapprochement sur les vrais relevés');
 });
 
-test('D421 : résultat 2026 affiché = produits − charges du FEC (hors estimations), une seule source', async () => {
+testD('D421 : résultat 2026 affiché = produits − charges du FEC (hors estimations), une seule source', async () => {
   const t = await comptaTenue('fci', 2026, { releves: RELEVES() });
   const r = resultatSociete({ an: 2026, cfg: chiffresSociete('fci'), tenue: t });
   const lignes = t.texte.trim().split('\n').slice(1).map((l) => l.split('\t'));
@@ -33,7 +35,7 @@ test('D421 : résultat 2026 affiché = produits − charges du FEC (hors estimat
   assert.equal(r.resultat, res);
 });
 
-test('D421 : opération retirée d’un relevé (soldes imprimés inchangés) = relevé écarté avec erreur de lecture → panne, jamais muet', async () => {
+testD('D421 : opération retirée d’un relevé (soldes imprimés inchangés) = relevé écarté avec erreur de lecture → panne, jamais muet', async () => {
   const rel = RELEVES();
   // on retire une ligne d'opération du relevé d'octobre sans toucher aux soldes imprimés : le FEC n'arrive plus au solde du relevé
   const oct = rel['512001'].at(-1);

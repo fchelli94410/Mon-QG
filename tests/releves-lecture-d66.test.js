@@ -13,27 +13,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-perso-2026/');
 const RL = await import('../robots/releves_lecture.mjs');
 
-const lit = (n) => readFileSync(new URL(`./donnees/releves-perso-2026/${n}`, import.meta.url), 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n');
+const lit = (n) => donnee(`releves-perso-2026/${n}`, 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n');
 const ops = (dates) => dates.map((date) => ({ date, libelle: 'x', montant: 1, sens: 'debit' }));
 const juge = (fichier, compte, nom, dates) => RL.jugerReleve({ rel: { compte, nom }, texte: lit(fichier), lues: ops(dates), aujourdhui: '2026-12-09' });
 
-test('D66 C4 : BRED n11 (4 opérations sur le relevé) : lu, plus « 13 vues, 4 lues »', () => {
+testD('D66 C4 : BRED n11 (4 opérations sur le relevé) : lu, plus « 13 vues, 4 lues »', () => {
   const t = lit('bred-2026-10-n11.txt');
   assert.equal(RL.lignesOperations(t).length, 4, 'seules les 4 lignes d’opération (02.09, 04.09, 07.09, 09.09) sont vues');
   const j = juge('bred-2026-10-n11.txt', 'BRED', '2026-10-01 - Releve BRED compte X n11.pdf', ['2026-09-02', '2026-09-04', '2026-09-07', '2026-09-09']);
   assert.ok(j.lu, JSON.stringify(j));
 });
 
-test('D66 C4 : BRED n01 (2 opérations : 09.12 et 31.12) : lu, plus « 6 vues, 2 lues »', () => {
+testD('D66 C4 : BRED n01 (2 opérations : 09.12 et 31.12) : lu, plus « 6 vues, 2 lues »', () => {
   const t = lit('bred-2026-01-n01.txt');
   assert.ok(RL.lignesOperations(t).length <= 3, RL.lignesOperations(t).join(' | '));
   const j = juge('bred-2026-01-n01.txt', 'BRED', '2026-01-02 - Releve BRED compte X n01.pdf', ['2025-12-09', '2025-12-31']);
   assert.ok(j.lu, JSON.stringify(j));
 });
 
-test('D66 C4 : N26 août (1 opération) : lu, plus « 8 vues, 1 lues » ; période « 01.08.2026 jusqu’au 31.08.2026 » lue dans le texte', () => {
+testD('D66 C4 : N26 août (1 opération) : lu, plus « 8 vues, 1 lues » ; période « 01.08.2026 jusqu’au 31.08.2026 » lue dans le texte', () => {
   const t = lit('n26-2026-08.txt');
   assert.deepEqual(RL.lignesOperations(t).map((l) => l.trim()), ['27.08.2026 -9,90€']);
   assert.deepEqual(RL.lirePeriode('2026-08-31 - Releve N26 compte X.pdf', t, { cumule: true }), { periode: { du: '2026-08-01', au: '2026-08-31' }, source: 'texte' });
@@ -52,7 +54,7 @@ test('D66 C4 : une vraie opération reste vue (montant à virgule, montant angla
   assert.equal(RL.lignesOperations('09.12 Frais 12.50').length, 1, 'date courte + montant anglais à part : vue');
 });
 
-test('D66 C4 : LCL « COMPTEDEDEPOTS_…_AAAAMMJJ » : période du texte qui finit à la date du nom (06/01 au 05/02/2026)', () => {
+testD('D66 C4 : LCL « COMPTEDEDEPOTS_…_AAAAMMJJ » : période du texte qui finit à la date du nom (06/01 au 05/02/2026)', () => {
   const nom = 'COMPTEDEDEPOTS_00000000000_20260205.pdf';
   assert.deepEqual(RL.lirePeriode(nom, lit('lcl-20260205.txt')), { periode: { du: '2026-01-06', au: '2026-02-05' }, source: 'texte' }, 'jamais la plage des frais (19/12 au 20/01)');
   const j = juge('lcl-20260205.txt', 'LCL', nom, ['2025-12-31', '2026-01-06', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-10', '2026-01-13', '2026-01-26', '2026-01-26', '2026-01-27']); // 10 opérations lues par le robot
@@ -65,7 +67,7 @@ test('D66 C4 : LCL « COMPTEDEDEPOTS_…_AAAAMMJJ » : période du texte qui fin
   assert.deepEqual(RL.lirePeriode(nom, 'du 01.01.2025 au 05.02.2026'), {});
 });
 
-test('D66 C4 : Trade Republic : « DATE 01 janv. 2026 - 25 oct. 2026 » lu ; nom « (2026-01 au 2026-10) » compris (mois entiers, date d’export respectée)', () => {
+testD('D66 C4 : Trade Republic : « DATE 01 janv. 2026 - 25 oct. 2026 » lu ; nom « (2026-01 au 2026-10) » compris (mois entiers, date d’export respectée)', () => {
   const nom = '2026-10-26 - Releve Trade Republic compte (2026-01 au 2026-10).pdf';
   assert.deepEqual(RL.lirePeriode(nom, lit('trade-republic-2026-10-entete.txt'), { cumule: true }), { periode: { du: '2026-01-01', au: '2026-10-25' }, source: 'texte' });
   const j = juge('trade-republic-2026-10-entete.txt', 'Trade Republic', nom, ['2026-01-08', '2026-10-16']);

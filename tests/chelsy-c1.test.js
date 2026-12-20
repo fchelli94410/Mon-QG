@@ -2,10 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-chelsy-2026/');
 
-test('C1 (4) : même relevé déposé deux fois (même période, mêmes soldes, mêmes totaux) = compté une fois, doublon signalé', async () => {
+testD('C1 (4) : même relevé déposé deux fois (même période, mêmes soldes, mêmes totaux) = compté une fois, doublon signalé', async () => {
   const { lireReleveCA, enchainer } = await import('../api/_releves.js');
-  const texte = readFileSync(new URL('./donnees/releves-chelsy-2026/2026-10.txt', import.meta.url), 'utf8');
+  const texte = donnee('releves-chelsy-2026/2026-10.txt', 'utf8');
   const a = { nom: '2026-10-31 - Relevé 010 compte courant - X.pdf', ...lireReleveCA(texte, { an: 2026 }) };
   const b = { nom: '2026-10-31 - Relevé compte courant - X.pdf', ...lireReleveCA(texte, { an: 2026 }) };
   const ch = enchainer([a, b]);

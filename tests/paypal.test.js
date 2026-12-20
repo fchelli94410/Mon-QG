@@ -6,9 +6,11 @@ import fs from 'node:fs';
 import { lireCsvPaypal, depensesPaypal, jugerPaypal } from '../api/_paypal.js';
 import { etatPaypal, ligneBanquePerso } from '../api/_banque_perso.js';
 import { debitsSociete, SOCIETES } from '../api/_gestion.js';
+import { donnee, testDonnees } from './donnees-lues.js';
 
 const NOM = '2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv';
-const CSV = fs.readFileSync(new URL(`./donnees/${NOM}`, import.meta.url), 'utf8');
+const CSV = donnee(NOM, 'utf8');
+const testD = testDonnees(NOM);
 const DOSSIER = '03 - Finances personnelles/Banques/PayPal/2026';
 const MAINTENANT = Date.parse('2026-12-06T12:00:00Z');
 const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
@@ -23,7 +25,7 @@ const POINTAGE = { lignes: [
 ] };
 const DECISIONS = { 'PayPal|2026-01-31|6,67': 'fci: OpenAI' };
 
-test('format réel : CSV avec BOM, montants « -1 787,68 », dépenses = lignes avec Nom, négatives, Terminé', () => {
+testD('format réel : CSV avec BOM, montants « -1 787,68 », dépenses = lignes avec Nom, négatives, Terminé', () => {
   const rows = lireCsvPaypal(CSV);
   assert.equal(rows.length, 30);
   assert.equal(rows[0].nom, 'Bolt Operations OÜ');
@@ -35,7 +37,7 @@ test('format réel : CSV avec BOM, montants « -1 787,68 », dépenses = lignes 
   assert.equal(lireCsvPaypal('Relevé d’activité PayPal\nFranck Chelli\n"Date","Heure","Nom","Brut"\n'), null, 'autre format : pas lu comme l’export CSV');
 });
 
-test('paiement en USD (GitHub) : montant en euros de la ligne EUR de la même minute', () => {
+testD('paiement en USD (GitHub) : montant en euros de la ligne EUR de la même minute', () => {
   const g = depensesPaypal(lireCsvPaypal(CSV), 2026).depenses.find((x) => /GitHub/.test(x.nom));
   assert.equal(g.montant, 10.69);
   assert.equal(g.devise, 'USD');
@@ -46,7 +48,7 @@ test('paiement en USD (GitHub) : montant en euros de la ligne EUR de la même mi
   assert.equal(jugerPaypal([sansEuros], { maintenant: MAINTENANT }).sansStatut.length, 1, 'montant en euros introuvable : sans statut (bloquant)');
 });
 
-test('remboursement du même marchand et du même montant (30 jours au plus) : la dépense est annulée', () => {
+testD('remboursement du même marchand et du même montant (30 jours au plus) : la dépense est annulée', () => {
   const d = depensesPaypal(lireCsvPaypal(CSV), 2026);
   assert.deepEqual(d.annulees.map((x) => `${x.nom} ${x.date} ${x.heure}`), ['Apple Services 2026-02-08 08:50:43', 'OpenAI Ireland Limited 2026-07-27 11:16:06']);
   assert.ok(d.depenses.some((x) => /OpenAI/.test(x.nom) && x.heure === '16:48:10'), 'le paiement refait après le remboursement reste');
@@ -54,7 +56,7 @@ test('remboursement du même marchand et du même montant (30 jours au plus) : l
   assert.ok(depensesPaypal(lireCsvPaypal(tard), 2026).depenses.some((x) => /Apple/.test(x.nom)), 'remboursement 40 jours après : la dépense reste');
 });
 
-test('décisions existantes reconnues : clé PayPal (decider_lmnp) ou débit de la banque qui a payé PayPal', () => {
+testD('décisions existantes reconnues : clé PayPal (decider_lmnp) ou débit de la banque qui a payé PayPal', () => {
   const j = jugerPaypal(depensesPaypal(lireCsvPaypal(CSV), 2026).depenses, { pointage: POINTAGE, decisions: DECISIONS, maintenant: MAINTENANT });
   const de = (re) => j.lignes.find((x) => re.test(x.nom));
   assert.deepEqual([de(/GitHub/).statut, de(/GitHub/).raison, de(/GitHub/).via], ['décidé', 'fci: GitHub', 'Crédit Agricole|2026-10-13|10,69']);
@@ -68,7 +70,7 @@ test('décisions existantes reconnues : clé PayPal (decider_lmnp) ou débit de 
   assert.deepEqual([seul.lignes[0].statut, seul.lignes[0].raison], ['sans facture', 'personnel']);
 });
 
-test('sans papier ni décision : « à justifier », bloquant après 45 jours ; don signalé (reçu fiscal à vérifier)', () => {
+testD('sans papier ni décision : « à justifier », bloquant après 45 jours ; don signalé (reçu fiscal à vérifier)', () => {
   const j = jugerPaypal(depensesPaypal(lireCsvPaypal(CSV), 2026).depenses, { pointage: POINTAGE, decisions: DECISIONS, maintenant: MAINTENANT });
   assert.deepEqual(j.aJustifier.map((x) => x.nom), ['MEUBLES IKEA FRANCE', 'OpenAI Ireland Limited', 'ASSURANCES COURTAGES ET SERVICES', "SAVEUR EXPRESS'O", 'OVH']);
   assert.deepEqual(j.enRetard.map((x) => x.date), ['2026-01-15', '2026-07-27', '2026-09-15', '2026-09-17'], 'OVH du 01/12 : moins de 45 jours');
@@ -79,7 +81,7 @@ test('sans papier ni décision : « à justifier », bloquant après 45 jours ; 
   assert.equal(j.lignes.find((x) => x.don).statut, 'décidé', 'le don garde son statut (débit perso décidé)');
 });
 
-test('relevé réel du 03/01 au 01/12 : lu sans nom de titulaire (rangé dans PayPal perso), « partiel » après le 15/01/N+1', async () => {
+testD('relevé réel du 03/01 au 01/12 : lu sans nom de titulaire (rangé dans PayPal perso), « partiel » après le 15/01/N+1', async () => {
   const lister = async () => [{ nom: NOM, dossier: DOSSIER }];
   const r = await etatPaypal(2026, { lister, lire: async () => CSV, aujourdhui: '2027-02-01' });
   assert.equal(r.etat, 'partiel');
@@ -96,7 +98,7 @@ test('relevé réel du 03/01 au 01/12 : lu sans nom de titulaire (rangé dans Pa
   assert.equal(complet.etat, 'lu');
 });
 
-test('feuille perso : la ligne banque intègre les dépenses PayPal jugées', async () => {
+testD('feuille perso : la ligne banque intègre les dépenses PayPal jugées', async () => {
   const p = await etatPaypal(2026, { lister: async () => [{ nom: NOM, dossier: DOSSIER }], lire: async () => CSV, aujourdhui: '2027-02-01' });
   const propre = { lignes: [{ cle: 'BRED|2026-11-05|820,00', compte: 'BRED', date: '2026-11-05', libelle: 'Ech Pret', montant: 820, sens: 'debit', statut: 'sans facture', raison: "échéance de prêt (tableau d'amortissement)" }, ...POINTAGE.lignes.slice(0, 4)] };
   const b = await debitsSociete('t', perso, 2026, new Map(), {}, async () => propre, { paypal: async () => p, decisionsLmnp: DECISIONS, aujourdhui: '2027-02-01' });

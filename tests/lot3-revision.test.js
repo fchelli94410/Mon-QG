@@ -12,6 +12,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { revisionSociete } from '../api/_revision.js';
 import { comptaTenue } from '../api/_ecritures.js';
 import { etatPhoto } from '../api/_chiffres_prets.js';
+import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('releves-fci-2026/');
 
 const L = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit = 0) => ({ compte, debit, credit, journal: 'BQ' });
 const codes = (/** @type {any} */ r) => r.map((x) => x.code).sort();
@@ -50,9 +52,9 @@ test('D422 : anomalie de révision = résultat de la société « incomplet » (
   assert.equal(etatPhoto('fci', { ...base, close: true, revision: [{ code: 'sens', compte: '401000', texte: 'x', detail: 'y' }] }).etats.resultat, 'incomplet');
 });
 
-test('D422 : comptaTenue rend les factures émises lues de l’année (numéro, date) pour la révision', async () => {
-  const DOS = new URL('./donnees/releves-fci-2026/', import.meta.url);
-  const lit = (/** @type {RegExp} */ re) => readdirSync(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: readFileSync(new URL(n, DOS), 'utf8') }));
+testD('D422 : comptaTenue rend les factures émises lues de l’année (numéro, date) pour la révision', async () => {
+  const DOS = 'releves-fci-2026/';
+  const lit = (/** @type {RegExp} */ re) => nomsDonnees(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: donnee(DOS + n, 'utf8') }));
   const t = await comptaTenue('fci', 2026, { releves: { '512001': lit(/^2026-/) } });
   assert.ok(Array.isArray(t.ventesEmises), 'liste rendue (vide sans pièces lues)');
 });
@@ -62,10 +64,10 @@ test('D422 : compte touché seulement par l’extourne de l’an dernier : dit c
   assert.equal(r.length, 1); assert.match(r[0].detail, /extourne/);
 });
 
-test('D422 : vrais relevés FCI 2026 : révision figée (3 comptes touchés seulement par l’extourne 2025) ; tout changement = rouge', async () => {
+testD('D422 : vrais relevés FCI 2026 : révision figée (3 comptes touchés seulement par l’extourne 2025) ; tout changement = rouge', async () => {
   const { parseFEC } = await import('../api/_fec.js');
-  const DOS = new URL('./donnees/releves-fci-2026/', import.meta.url);
-  const lit = (/** @type {RegExp} */ re) => readdirSync(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: readFileSync(new URL(n, DOS), 'utf8') }));
+  const DOS = 'releves-fci-2026/';
+  const lit = (/** @type {RegExp} */ re) => nomsDonnees(DOS).filter((n) => re.test(n)).sort().map((n) => ({ nom: n, texte: donnee(DOS + n, 'utf8') }));
   const t = await comptaTenue('fci', 2026, { releves: { '512001': lit(/^2026-/), '512200': lit(/^excedent-/), '512300': lit(/^titres-/) } });
   const r = revisionSociete({ an: 2026, lignes: parseFEC(t.texte, { details: true }).detail || [], ventes: t.ventesEmises });
   // relevé le 17/12/2026 : FNP 2025 (honoraires 622601, greffe 622700) et intérêts de comptes courants à recevoir (763800) extournés

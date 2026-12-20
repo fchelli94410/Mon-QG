@@ -8,9 +8,11 @@ import { lireCsvPaypal, depensesPaypal, jugerPaypal, recuDuDon, recusPossibles, 
 import { rienEnTropNuit } from '../api/_rien_en_trop.js';
 import { debitsSociete, SOCIETES } from '../api/_gestion.js';
 import { PERSO } from '../api/_config.js';
+import { donnee, testDonnees } from './donnees-lues.js';
 
 const NOM = '2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv';
-const CSV = fs.readFileSync(new URL(`./donnees/${NOM}`, import.meta.url), 'utf8');
+const CSV = donnee(NOM, 'utf8');
+const testD = testDonnees(NOM);
 const MAINTENANT = Date.parse('2026-12-06T12:00:00Z');
 const RECU = { nom: '2026-06-10 - Reçu fiscal (don) revenus 2026 - Gustave Roussy (recu-fiscal-42S92581).pdf' };
 const depenses = () => depensesPaypal(lireCsvPaypal(CSV), 2026).depenses;
@@ -18,11 +20,11 @@ const don = () => depenses().filter((x) => x.don);
 // deux dons du même jour au même organisme + un autre : 0,10 + 0,20 doit donner 0,30 exactement (centimes)
 const fauxDon = (nom, date, montant, cle) => ({ compte: 'PayPal', date, nom, libelle: `${nom} / Paiement de don`, montant, sens: 'debit', don: true, cle, financement: { type: 'solde' } });
 
-test('dossier des reçus : « 31 - Impôts/Revenus AAAA » de l’année du don (où le tri des mails les range)', () => {
+testD('dossier des reçus : « 31 - Impôts/Revenus AAAA » de l’année du don (où le tri des mails les range)', () => {
   assert.equal(dossierRecusDons(2026), '03 - Finances personnelles/31 - Impôts/Revenus 2026');
 });
 
-test('reçu reconnu par un mot distinctif de l’organisme, jamais par un mot commun ni sans « reçu fiscal »', () => {
+testD('reçu reconnu par un mot distinctif de l’organisme, jamais par un mot commun ni sans « reçu fiscal »', () => {
   const d = don()[0];
   assert.equal(d.nom, 'GUSTAVE ROUSSY');
   assert.equal(recuDuDon(d, [{ nom: 'Avis impot 2026.pdf' }, RECU]), RECU);
@@ -31,7 +33,7 @@ test('reçu reconnu par un mot distinctif de l’organisme, jamais par un mot co
   assert.equal(recuDuDon({ nom: 'Fondation de France' }, [{ nom: 'Reçu fiscal Fondation pour la recherche médicale France.pdf' }]), null, 'mots communs seuls : pas de rapprochement');
 });
 
-test('sans décision ni débit bancaire : don « justifié » par son reçu, sinon « sans facture » (perso), jamais « à justifier »', () => {
+testD('sans décision ni débit bancaire : don « justifié » par son reçu, sinon « sans facture » (perso), jamais « à justifier »', () => {
   const avec = jugerPaypal(don(), { recus: [RECU], maintenant: MAINTENANT });
   assert.deepEqual([avec.lignes[0].statut, avec.lignes[0].justif], ['justifié', RECU.nom]);
   assert.equal(avec.bloquant, false);
@@ -46,14 +48,14 @@ test('sans décision ni débit bancaire : don « justifié » par son reçu, sin
   assert.equal(sans.caseDons.aFournir, 1);
 });
 
-test('dossier des reçus non lu : « non vérifié », rien compté en 7UF, la raison dite', () => {
+testD('dossier des reçus non lu : « non vérifié », rien compté en 7UF, la raison dite', () => {
   const j = jugerPaypal(don(), { recus: null, erreurRecus: 'OneDrive a répondu 503', maintenant: MAINTENANT });
   assert.equal(j.dons[0].recuFiscal, 'non vérifié');
   assert.match(j.dons[0].texte, /reçu fiscal non vérifié \(OneDrive a répondu 503\)/);
   assert.deepEqual([j.caseDons.centimes, j.caseDons.nonVerifies], [0, 1]);
 });
 
-test('décision de Franck « sans reçu » : le don sort de la case 7UF ; décision ou débit hérité gardent leur statut', () => {
+testD('décision de Franck « sans reçu » : le don sort de la case 7UF ; décision ou débit hérité gardent leur statut', () => {
   const d = don()[0];
   const j = jugerPaypal([d], { decisions: { [d.cle]: 'perso, sans reçu' }, recus: [RECU], maintenant: MAINTENANT });
   assert.deepEqual([j.lignes[0].statut, j.dons[0].recuFiscal, j.caseDons.centimes, j.caseDons.sansRecu], ['décidé', 'sans reçu', 0, 1]);
@@ -61,7 +63,7 @@ test('décision de Franck « sans reçu » : le don sort de la case 7UF ; décis
   assert.deepEqual([h.lignes[0].statut, h.dons[0].recuFiscal, h.caseDons.centimes], ['décidé', 'trouvé', 2500]);
 });
 
-test('total par case en centimes entiers (0,10 + 0,20 = 0,30) avec un reçu annuel ; 7UD pour les Restos du Coeur', () => {
+testD('total par case en centimes entiers (0,10 + 0,20 = 0,30) avec un reçu annuel ; 7UD pour les Restos du Coeur', () => {
   const ds = [fauxDon('GUSTAVE ROUSSY', '2026-03-01', 0.1, 'PayPal|2026-03-01|0,10'), fauxDon('GUSTAVE ROUSSY', '2026-04-01', 0.2, 'PayPal|2026-04-01|0,20'), fauxDon('Les Restos du Coeur', '2026-05-01', 50, 'PayPal|2026-05-01|50,00')];
   const annuel = { nom: 'Reçu fiscal annuel 2026 - Gustave Roussy.pdf' }, restos = { nom: 'Reçu fiscal 2026 - Restos du Coeur.pdf' };
   const j = jugerPaypal(ds, { recus: [annuel, restos], maintenant: MAINTENANT });
@@ -72,7 +74,7 @@ test('total par case en centimes entiers (0,10 + 0,20 = 0,30) avec un reçu annu
   assert.match(textePaypalJuge(j), /3 dons : 0,30 € en case 7UF, 50,00 € en case 7UD \(3 reçus fiscaux trouvés\)/);
 });
 
-test('relecture : jamais le reçu d’un autre organisme qui partage un seul mot', () => {
+testD('relecture : jamais le reçu d’un autre organisme qui partage un seul mot', () => {
   assert.equal(recuDuDon({ nom: 'CROIX ROUGE FRANCAISE', montant: 20 }, [{ nom: 'Reçu fiscal (don) revenus 2026 - Ligue française contre le cancer.pdf' }]), null);
   assert.equal(recuDuDon({ nom: 'MEDECINS SANS FRONTIERES', montant: 20 }, [{ nom: 'Reçu fiscal 2026 - Les amis sans abri.pdf' }]), null);
   assert.equal(recuDuDon({ nom: 'SECOURS POPULAIRE FRANCAIS', montant: 20 }, [{ nom: 'Reçu fiscal 2026 - Secours catholique français.pdf' }]), null);
@@ -81,7 +83,7 @@ test('relecture : jamais le reçu d’un autre organisme qui partage un seul mot
   assert.equal(recuDuDon({ nom: 'MEDECINS SANS FRONTIERES', montant: 20 }, [{ nom: 'Reçu fiscal Médecins Sans Frontières.pdf' }]).nom, 'Reçu fiscal Médecins Sans Frontières.pdf');
 });
 
-test('relecture : un reçu = un don ; montant du nom vérifié au centime ; reçu annuel faux = aucun don couvert', () => {
+testD('relecture : un reçu = un don ; montant du nom vérifié au centime ; reçu annuel faux = aucun don couvert', () => {
   const ds = [fauxDon('GUSTAVE ROUSSY', '2026-03-01', 25, 'PayPal|2026-03-01|25,00'), fauxDon('GUSTAVE ROUSSY', '2026-04-01', 50, 'PayPal|2026-04-01|50,00'), fauxDon('GUSTAVE ROUSSY', '2026-05-01', 100, 'PayPal|2026-05-01|100,00')];
   const un = jugerPaypal(ds, { recus: [RECU], maintenant: MAINTENANT });
   assert.deepEqual(un.dons.map((x) => x.recuFiscal), ['trouvé', 'à fournir', 'à fournir'], '3 dons, 1 reçu : 1 seul compté');
@@ -108,7 +110,7 @@ test('case : 7UD pour les organismes d’aide aux personnes en difficulté de la
   assert.equal(caseDuDon('GUSTAVE ROUSSY'), '7UF');
 });
 
-test('relecture : dossier des reçus non lu = don « à justifier » (jamais vert), raison dite', () => {
+testD('relecture : dossier des reçus non lu = don « à justifier » (jamais vert), raison dite', () => {
   const j = jugerPaypal(don(), { recus: null, erreurRecus: 'OneDrive a répondu 503', maintenant: MAINTENANT });
   assert.equal(j.lignes[0].statut, 'à justifier');
   assert.match(j.lignes[0].raison, /dossier des reçus fiscaux non lu \(OneDrive a répondu 503\)/);
@@ -121,7 +123,7 @@ test('rien en trop (nuit) : panne du dossier des reçus dite dans les erreurs', 
   assert.ok((r.erreurs || []).some((e) => /reçus fiscaux des dons non lus \(OneDrive a répondu 503\)/.test(e)), JSON.stringify(r));
 });
 
-test('outil perso : reçus lus (deps.recusDons) ou liste en panne (non vérifié, don « à justifier »)', async () => {
+testD('outil perso : reçus lus (deps.recusDons) ou liste en panne (non vérifié, don « à justifier »)', async () => {
   const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
   // relevés perso lus de janvier à décembre (crédits dans « entrees ») : sans eux la banque est « contrôle impossible » (V3)
   const entrees = (PERSO.releves.comptes || []).flatMap((c) => Array.from({ length: 12 }, (_, i) => ({ compte: typeof c === 'string' ? c : c.compte, date: `2026-${String(i + 1).padStart(2, '0')}-28`, libelle: 'Vir salaire', montant: 100, sens: 'credit' })));
@@ -146,7 +148,7 @@ test('contre-relecture : 7UD pour « Les Restaurants du Coeur » et « Restos du
   assert.equal(recuDuDon({ nom: 'ŒUVRE DES PUPILLES ORPHELINS', montant: 10 }, [{ nom: 'Reçu fiscal Oeuvre des pupilles orphelins.pdf' }]) !== null, true, 'œ du nom = oe du fichier');
 });
 
-test('contre-relecture : un reçu annuel rangé avant ne vole pas le don qui a son propre reçu', () => {
+testD('contre-relecture : un reçu annuel rangé avant ne vole pas le don qui a son propre reçu', () => {
   const ds = [fauxDon('CROIX ROUGE', '2026-02-01', 25, 'PayPal|2026-02-01|25,00'), fauxDon('CROIX ROUGE', '2026-03-01', 30, 'PayPal|2026-03-01|30,00')];
   const indiv = { nom: 'Reçu fiscal Croix Rouge 25,00 €.pdf' };
   const faux = jugerPaypal(ds, { recus: [{ nom: 'Reçu fiscal annuel Croix Rouge 50,00 €.pdf' }, indiv], maintenant: MAINTENANT });
@@ -167,7 +169,7 @@ test('contre-relecture : organisme au sigle seul (« MSF », « WWF France ») r
   assert.equal(recusPossibles({ nom: 'Les Amis', montant: 20 }, [{ nom: 'Reçu fiscal Les Restos.pdf' }]).length, 0, 'mot vide : pas de rapprochement');
 });
 
-test('contre-relecture : don payé pour une société (« fci: … ») hors case 7UF, ne prend aucun reçu', () => {
+testD('contre-relecture : don payé pour une société (« fci: … ») hors case 7UF, ne prend aucun reçu', () => {
   const ds = [fauxDon('GUSTAVE ROUSSY', '2026-02-01', 25, 'PayPal|2026-02-01|25,00'), fauxDon('GUSTAVE ROUSSY', '2026-03-01', 40, 'PayPal|2026-03-01|40,00')];
   const j = jugerPaypal(ds, { recus: [RECU], decisions: { 'PayPal|2026-02-01|25,00': 'fci: mécénat' }, maintenant: MAINTENANT });
   assert.deepEqual(j.dons.map((x) => x.recuFiscal), ['société', 'trouvé'], 'le reçu va au don perso');
