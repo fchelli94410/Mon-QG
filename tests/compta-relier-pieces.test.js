@@ -169,3 +169,31 @@ test('relier-4 : part « hors bien » lue sur l\'en-tête de chaque facture du p
   const r2 = relierPieces([l('b', '2025-03-05', -300, 'VENDEUR')], [p('Arles', '2026-01-31 - Facture - Vendeur.pdf', 'vendeur\n' + deux)], motifs);
   assert.deepEqual(r2.reliees.map((x) => x.hors), [null]);
 });
+
+test('pièce d\'un bien : tout format servi dans les dossiers permis (lu par le robot), refusée ailleurs', async () => {
+  const { telechargerPieceBien } = await import('../api/_compta_intermediaires.js');
+  const cfg = JSON.parse((await import('node:fs')).readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8'));
+  const avant = globalThis.fetch;
+  const servir = (parent, size = 4) => { globalThis.fetch = async (url) => (String(url).endsWith('/content') ? { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('xlsx').buffer } : { ok: true, status: 200, json: async () => ({ name: 'Tableau.xlsx', size, parentReference: { path: `/drive/root:/${parent}` } }) }); };
+  try {
+    servir(`${cfg.racine}/LMNP25/${cfg.piecesBiens.dossiers[0]}`);
+    const p = await telechargerPieceBien('j', 'id');
+    assert.equal(p.octets.toString(), 'xlsx'); assert.match(p.empreinte, /^[0-9a-f]{64}$/);
+    servir(`${cfg.racine}/LMNP25/${cfg.piecesBiens.dossiers[0]}`, 31 * 1024 * 1024);
+    await assert.rejects(() => telechargerPieceBien('j', 'id'), /trop lourde/, 'taille lue avant le contenu');
+    servir(`${cfg.racine}/Autre`);
+    await assert.rejects(() => telechargerPieceBien('j', 'id'), /hors des pièces des biens/);
+  } finally { globalThis.fetch = avant; }
+});
+
+test('pièce servie en parts de 3 Mo : parts réunies = pièce entière, empreinte de la pièce entière, part inexistante refusée', async () => {
+  const { decouper, PART_OCTETS } = await import('../api/_compta_mails.js');
+  const crypto = await import('node:crypto');
+  const o = Buffer.alloc(PART_OCTETS * 2 + 5, 7); o[o.length - 1] = 9;
+  const p0 = decouper(o, 0);
+  assert.equal(p0.parties, 3);
+  const tout = Buffer.concat([0, 1, 2].map((i) => Buffer.from(decouper(o, i).contenu, 'base64')));
+  assert.ok(tout.equals(o));
+  assert.equal(p0.empreinte, crypto.createHash('sha256').update(o).digest('hex'));
+  for (const i of [3, -1, 0.5, NaN]) assert.throws(() => decouper(o, i), /part inexistante/);
+});

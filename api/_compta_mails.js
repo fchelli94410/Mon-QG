@@ -4,6 +4,7 @@
 // qu'aucun mail de la fenêtre ne porte son montant exact au centime (texte du mail ou pièce jointe). Le serveur lit le texte des
 // mails ; les pièces jointes sont lues par le robot (op mailpj, parts de 3 Mo). La réponse de mailspieces ne contient que des
 // nombres de mails et des identifiants de pièces jointes avec leur extension (aucun montant, aucun texte, aucun sujet).
+import { createHash } from 'node:crypto';
 import { montantsDuTexte, motsDuLibelle } from '../compta/preuves/relier.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -77,9 +78,12 @@ export async function partiePJ(at, m, pj, partie) {
   if (!r.ok) throw new Error(`Outlook ${r.status} (pièce jointe)`);
   const o = Buffer.from(await r.arrayBuffer());
   if (o.length > PJ_MAX_OCTETS) return { ok: false, erreur: 'pièce jointe trop lourde' };
+  return decouper(o, partie);
+}
+/** une part de 3 Mo d'une pièce (base64) et l'empreinte SHA-256 de la pièce entière ; part inexistante = erreur */
+export function decouper(/** @type {Buffer} */ o, /** @type {number} */ partie) {
   const parties = Math.max(1, Math.ceil(o.length / PART_OCTETS));
-  if (partie >= parties) throw new Error('pièce jointe : part inexistante');
-  const { createHash } = await import('node:crypto');
+  if (!Number.isInteger(partie) || partie < 0 || partie >= parties) throw new Error('part inexistante');
   return { ok: true, empreinte: createHash('sha256').update(o).digest('hex'), parties, contenu: o.subarray(partie * PART_OCTETS, (partie + 1) * PART_OCTETS).toString('base64') };
 }
 

@@ -10,7 +10,7 @@
 //   GET  ?op=pieces&an=AAAA            pièces des intermédiaires (config/intermediaires.json), dossiers LMNP<aa> et LMNP<aa-1>
 //   GET  ?op=piece&source=ID&id=ITEM   une pièce d'une source (base64) et son empreinte
 //   GET  ?op=piecesbiens&an=AAAA       pièces des biens (étape 5, config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1>
-//   GET  ?op=piecebien&id=ITEM         une pièce d'un bien (base64) et son empreinte
+//   GET  ?op=piecebien&id=ITEM[&partie=N] une pièce d'un bien (base64, parts de 3 Mo, 30 Mo au plus) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
@@ -85,7 +85,9 @@ export default async function handler(req, res) {
     if (op === 'piecesbiens') return send(res, 200, await im.listerPiecesBiens(at, Number(u.get('an'))));
     if (op === 'piecebien') {
       const p = await im.telechargerPieceBien(at, String(u.get('id') || ''));
-      return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });
+      // parts de 3 Mo (réponse Vercel limitée à 4,5 Mo) ; l'empreinte est celle de la pièce entière
+      const { decouper } = await import('./_compta_mails.js');
+      try { return send(res, 200, { nom: p.nom, ...decouper(p.octets, Number(u.get('partie') || 0)) }); } catch { return send(res, 400, { ok: false, erreur: 'part inexistante' }); }
     }
     if (op === 'fec') return send(res, 200, await im.telechargerFec(at, Number(u.get('an'))));
     if (op === 'piece') {
