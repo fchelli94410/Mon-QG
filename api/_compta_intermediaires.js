@@ -10,7 +10,7 @@ import { enfants, rest, SUIVIS } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 const req = createRequire(import.meta.url);
-/** @type {{ racine: string, sources: { id: string, dossier?: string, motif?: string, depot?: string }[] }} */
+/** @type {{ racine: string, fec: { dossier: string, motif: string }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
 export const INTERMEDIAIRES = req('../config/intermediaires.json');
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 
@@ -19,7 +19,7 @@ export const dossierAnnee = (/** @type {string} */ dossier, /** @type {number} *
 
 /**
  * Pièces de chaque source rangée dans OneDrive, dossiers de l'année et de l'année précédente (rapprochement d'un paiement de
- * janvier). Les sources « depot » (export gardé dans le dépôt) ne sont pas listées ici.
+ * janvier). Source « export » : un seul fichier, le plus récent des dossiers de l'année et de l'année suivante.
  * @param {string} at jeton OneDrive @param {number} an
  */
 export async function listerPieces(at, an) {
@@ -28,8 +28,15 @@ export async function listerPieces(at, an) {
   for (const s of INTERMEDIAIRES.sources) {
     if (!s.dossier || !s.motif) continue;
     const re = new RegExp(s.motif);
-    const [a, p] = await Promise.all([enfants(at, dossierAnnee(s.dossier, an)), enfants(at, dossierAnnee(s.dossier, an - 1))]);
     const garder = (/** @type {{nom:string,id:string}[]} */ l) => l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
+    if (s.export) {
+      // export cumulé (toutes dates) : le plus récent des dossiers de l'année et de l'année suivante, un seul fichier
+      const [a, n] = await Promise.all([enfants(at, dossierAnnee(s.dossier, an)), enfants(at, dossierAnnee(s.dossier, an + 1))]);
+      const tous = garder([...a, ...n]);
+      sources.push({ id: s.id, annee: tous.slice(-1), precedente: [] });
+      continue;
+    }
+    const [a, p] = await Promise.all([enfants(at, dossierAnnee(s.dossier, an)), enfants(at, dossierAnnee(s.dossier, an - 1))]);
     sources.push({ id: s.id, annee: garder(a), precedente: garder(p) });
   }
   return { ok: true, an, sources };
@@ -50,6 +57,23 @@ export async function telechargerPiece(/** @type {string} */ at, /** @type {stri
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
   const octets = Buffer.from(await r.arrayBuffer());
   return { nom: meta.name, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
+}
+
+/**
+ * FEC du cabinet de l'année, rangé dans <racine>/<fec.dossier> (motif de config/intermediaires.json, {an} = année), le plus
+ * récent par nom s'il y en a plusieurs. Jamais lu dans le dépôt public (règle 11).
+ * @param {string} at @param {number} an
+ */
+export async function telechargerFec(at, an) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const re = new RegExp(INTERMEDIAIRES.fec.motif.replace('{an}', String(an)));
+  const l = (await enfants(at, `${INTERMEDIAIRES.racine}/${INTERMEDIAIRES.fec.dossier}`)).filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
+  if (!l.length) return { ok: false, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
+  const f = l[l.length - 1];
+  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) throw new Error(`OneDrive ${r.status} (FEC)`);
+  const octets = Buffer.from(await r.arrayBuffer());
+  return { ok: true, nom: f.nom, empreinte: crypto.createHash('sha256').update(octets).digest('hex'), contenu: octets.toString('base64') };
 }
 
 /**

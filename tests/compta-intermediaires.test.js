@@ -145,7 +145,10 @@ test('Airbnb : Payout = virement attendu, réservations par annonce au mois de f
 test('lecteurs : chaque lecteur de config/intermediaires.json existe', () => {
   const cfg = JSON.parse(lire('config/intermediaires.json'));
   for (const s of cfg.sources) assert.ok(LECTEURS[s.lecteur], s.id);
-  for (const s of cfg.sources) assert.ok(s.depot || (s.dossier && s.motif), `${s.id} : dossier + motif ou depot`);
+  // règle 11 : pièces et FEC lus dans OneDrive, jamais dans le dépôt public
+  for (const s of cfg.sources) assert.ok(s.dossier && s.motif && !s.depot, `${s.id} : dossier + motif (OneDrive)`);
+  assert.ok(cfg.fec && cfg.fec.dossier && /\{an\}/.test(cfg.fec.motif), 'FEC du cabinet : dossier OneDrive + motif avec {an}');
+  assert.doesNotMatch(JSON.stringify(cfg), /tests\/donnees/);
 });
 
 // ---------- juge ----------
@@ -258,6 +261,8 @@ test('registre : écart inscrit disparu signalé ; registre public sans montant 
 
 test('robot : texte d\'une pièce CSV en UTF-8 ; workflow en lecture seule avec poppler, journal sans montant', () => {
   assert.equal(texteDePiece('a.csv', Buffer.from('é;1')), 'é;1');
+  // FEC du cabinet en Windows-1252 (« à » sur un octet) : lu tel quel, jamais remplacé par « � »
+  assert.equal(texteDePiece('fec.txt', Buffer.from([0x53, 0x6f, 0x6c, 0x64, 0x65, 0x20, 0xe0, 0x20, 0x6e])), 'Solde à n');
   const y = lire('.github/workflows/compta-intermediaires.yml');
   assert.match(y, /contents: read/); assert.match(y, /poppler-utils/); assert.match(y, /compta\/preuves\/intermediaires\.mjs/);
   const code = lire('compta/preuves/intermediaires.mjs');
@@ -281,6 +286,26 @@ test('serveur : pièces servies seulement sous LMNP<aa>/<dossier> avec le motif 
   assert.notEqual(im.empreintesEcarts([{ source: 's', cle: 'c', valeur: 1 }], 'autre-secret-fictif-0123')[0], a[0]);
   assert.throws(() => im.empreintesEcarts([], ''), /clé des empreintes/);
   assert.match(route, /job_workflow_ref/);
+  // export cumulé (Airbnb) : le plus récent des dossiers LMNP25 et LMNP26 ; FEC : le plus récent du dossier des échanges
+  const fetch0 = globalThis.fetch;
+  const fichiers = /** @type {Record<string, string[]>} */ ({ LMNP25: ['Airbnb - Montant payé - toutes dates (export 2025-06-01).csv'], LMNP26: ['Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', 'Airbnb - À venir (export 2026-12-08).csv'] });
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url) => {
+    const u = decodeURIComponent(String(url));
+    if (/\/content$/.test(u)) return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('FEC').buffer };
+    if (/\/items\/[^/]+\?\$select=name,parentReference$/.test(u)) return { ok: true, status: 200, json: async () => ({ name: 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', parentReference: { path: `/drive/root:/${im.INTERMEDIAIRES.racine}/LMNP26/Saint-Maurice` } }) };
+    const dos = /LMNP(\d\d)\/Saint-Maurice/.exec(u);
+    const noms = dos ? (fichiers['LMNP' + dos[1]] || []) : /changes comptables/.test(u) ? ['2026-11-30 - FEC 2025 LMNP - X.txt', '2026-12-02 - FEC 2025 LMNP - X.txt', '2026-12-02 - FEC 2024 LMNP - X.txt'] : [];
+    return { ok: true, status: 200, json: async () => ({ value: noms.map((n) => ({ name: n, id: 'id:' + n, file: {} })) }) };
+  });
+  try {
+    const p = await im.listerPieces('jeton', 2025);
+    const ab = p.sources.find((/** @type {any} */ x) => x.id === 'airbnb');
+    assert.deepEqual(ab.annee.map((/** @type {any} */ x) => x.nom), ['Airbnb - Montant payé - toutes dates (export 2026-12-08).csv']);
+    assert.deepEqual(ab.precedente, []);
+    const f = await im.telechargerFec('jeton', 2025);
+    assert.equal((await im.telechargerPiece('jeton', 'airbnb', 'id:x')).nom, 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', 'export rangé dans LMNP<aa+1> servi');
+    assert.equal(f.nom, '2026-12-02 - FEC 2025 LMNP - X.txt'); assert.equal(Buffer.from(f.contenu, 'base64').toString(), 'FEC');
+  } finally { globalThis.fetch = fetch0; }
 });
 
 test('empreintes calculées par le serveur : deux passages du juge identiques, empreinte illisible refusée, op réservée au robot', () => {
@@ -293,7 +318,7 @@ test('empreintes calculées par le serveur : deux passages du juge identiques, e
   assert.deepEqual(parServeur, jugerSource(SOURCE, DOCS(), OPS, f, 2025, [], K));
   assert.throws(() => jugerSource(SOURCE, DOCS(), OPS, f, 2025, [], () => /** @type {any} */ (undefined)), /empreinte d'écart illisible/);
   const route = lire('api/compta.js');
-  assert.match(route, /\['lignes', 'pieces', 'piece', 'empreintes'\]\.includes\(String\(op\)\) && !\/.*compta-\(intermediaires\|journal\)/);
+  assert.match(route, /\['lignes', 'pieces', 'piece', 'empreintes', 'fec'\]\.includes\(String\(op\)\) && !\/.*compta-\(intermediaires\|journal\)/);
   const robot = lire('compta/preuves/intermediaires.mjs');
   assert.match(robot, /op=empreintes/); assert.doesNotMatch(robot, /ECARTS_CLE|secrets\./);
 });

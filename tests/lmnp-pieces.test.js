@@ -1,6 +1,8 @@
 // D66 (09/12/2026) : pièces comptables de la location meublée produites par l'appli à partir du registre, puis comparées aux
 // documents du cabinet. Vraies données : registre 2026 (tests/registre-2026.json), FEC 2025 du cabinet (tests/donnees/lmnp-fec-2025.txt).
 import test from 'node:test';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calculerChiffres, liasseLMNP } from '../api/_lmnp.js';
@@ -13,7 +15,7 @@ import { pdfDepuisLignes, verifierPDF } from '../api/_export_pdf.js';
 
 const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const obj = (/** @type {any[][]} */ v) => { const [h, ...l] = v; return l.map((x) => Object.fromEntries(h.map((c, k) => [c, x[k]]))); };
-const FEC25 = parseFEC(readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'utf8'));
+const FEC25 = parseFEC(donnee('lmnp-fec-2025.txt'));
 const REGLES = reglesFEC(LMNP.biens, LMNP.fecComptes).charges;
 const chiffres2026 = () => {
   const ch = calculerChiffres({ charges: obj(REG.Charges), recettes: obj(REG.Recettes), amortissements: obj(REG.Amortissements), reports: obj(REG.Reports), an: 2026 });
@@ -21,7 +23,7 @@ const chiffres2026 = () => {
 };
 const AMORT = obj(REG.Amortissements);
 
-test('écritures 2026 (toute l’année) : partie double équilibrée, mêmes totaux que le moteur, aucun compte inventé', () => {
+testD('écritures 2026 (toute l’année) : partie double équilibrée, mêmes totaux que le moteur, aucun compte inventé', () => {
   const ch = chiffres2026();
   const e = ecrituresLMNP({ ch, amortissements: AMORT, an: 2026, ouverture: FEC25, reglesLigne: REGLES });
   assert.deepEqual(e.erreurs, []);
@@ -43,7 +45,7 @@ test('écritures 2026 (toute l’année) : partie double équilibrée, mêmes to
   assert.ok(e.ecritures.some((x) => /Assurance emprunteur/.test(x.lib) && x.lignes[0].compte === '616110'));
 });
 
-test('à-nouveaux 2026 = soldes de clôture du FEC 2025 du cabinet, résultat 2025 au compte de l’exploitant', () => {
+testD('à-nouveaux 2026 = soldes de clôture du FEC 2025 du cabinet, résultat 2025 au compte de l’exploitant', () => {
   const e = ecrituresLMNP({ ch: chiffres2026(), amortissements: AMORT, an: 2026, ouverture: FEC25, reglesLigne: REGLES });
   const an = e.ecritures.find((x) => x.journal === 'AN');
   assert.equal(an.date, '2026-01-01');
@@ -55,7 +57,7 @@ test('à-nouveaux 2026 = soldes de clôture du FEC 2025 du cabinet, résultat 20
   assert.match(ecrituresLMNP({ ch: chiffres2026(), amortissements: AMORT, an: 2026, reglesLigne: REGLES }).points.join(' '), /À-nouveaux non passés : FEC 2025/);
 });
 
-test('FEC produit : 18 colonnes, relu par parseFEC sans anomalie, équilibré ; nom SIREN si connu', () => {
+testD('FEC produit : 18 colonnes, relu par parseFEC sans anomalie, équilibré ; nom SIREN si connu', () => {
   const e = ecrituresLMNP({ ch: chiffres2026(), amortissements: AMORT, an: 2026, ouverture: FEC25, reglesLigne: REGLES });
   const f = fecLMNP(e);
   assert.deepEqual(f.erreurs, []);
@@ -78,7 +80,7 @@ test('compte d’une charge : catégorie inconnue = erreur, jamais un compte inv
   assert.equal(e.ecritures.some((x) => /SNCF/.test(x.lib)), false);
 });
 
-test('dates : mois seul = dernier jour du mois (dit), année en cours arrêtée au dernier mois clos', () => {
+testD('dates : mois seul = dernier jour du mois (dit), année en cours arrêtée au dernier mois clos', () => {
   assert.deepEqual(dateEcriture('2026-02', 2026), { date: '2026-02-28', complete: false });
   assert.deepEqual(dateEcriture('07/12/2026', 2026), { date: '2026-12-07', complete: true });
   assert.equal(dateEcriture('n’importe', 2026), null);
@@ -90,7 +92,7 @@ test('dates : mois seul = dernier jour du mois (dit), année en cours arrêtée 
   assert.ok(e.controles.every((c) => c.ok));
 });
 
-test('grand livre et balance : totaux égaux, soldes progressifs, CSV « ; »', () => {
+testD('grand livre et balance : totaux égaux, soldes progressifs, CSV « ; »', () => {
   const e = ecrituresLMNP({ ch: chiffres2026(), amortissements: AMORT, an: 2026, ouverture: FEC25, reglesLigne: REGLES });
   const gl = grandLivre(e.ecritures), b = balance(e.ecritures);
   assert.equal(b.total.equilibre, true); assert.equal(b.total.debit, e.totaux.debit);
@@ -100,7 +102,7 @@ test('grand livre et balance : totaux égaux, soldes progressifs, CSV « ; »', 
   assert.match(csvGrandLivre(gl), /706100;LOYERS ARLES;/);
 });
 
-test('comparaison FEC compte par compte : égal, expliqué (config), à expliquer ; pas de FEC du cabinet = pas de document', () => {
+testD('comparaison FEC compte par compte : égal, expliqué (config), à expliquer ; pas de FEC du cabinet = pas de document', () => {
   const r = comparerFEC(FEC25, FEC25, { an: 2025 });
   assert.equal(r.resume.aExpliquer, 0); assert.equal(r.resume.egaux, Object.keys(FEC25.comptes).length);
   const nous = JSON.parse(JSON.stringify(FEC25));
@@ -156,7 +158,7 @@ test('statut : année finie = définitives ; année en cours = provisoires jusqu
   assert.ok(p.liens.every((x) => x.lien.startsWith('/api/compta-etat?s=lmnp&an=2025&vue=piece&doc=')));
 });
 
-test('dossier complet : PDF lisible ; comparaison 2026 sans FEC du cabinet = pas de document', () => {
+testD('dossier complet : PDF lisible ; comparaison 2026 sans FEC du cabinet = pas de document', () => {
   const ch = chiffres2026();
   const p = construirePieces({ ch, amortissements: AMORT, an: 2026, auj: '2026-12-09', fecPrec: FEC25, fecAn: null, reglesLigne: REGLES, plaquettes: LMNP.plaquettes, c2042: null });
   assert.equal(p.comparaison.fec.sansDocument, true); assert.equal(p.comparaison.liasse.sansDocument, true); assert.equal(p.comparaison.d2042.sansDocument, true);
@@ -164,7 +166,7 @@ test('dossier complet : PDF lisible ; comparaison 2026 sans FEC du cabinet = pas
   assert.equal(verifierPDF(pdfDepuisLignes(lignesDossier(p))).ok, true);
 });
 
-test('opPiece : FEC téléchargé en pièce jointe, comparaison en JSON, pièce inconnue refusée', async () => {
+testD('opPiece : FEC téléchargé en pièce jointe, comparaison en JSON, pièce inconnue refusée', async () => {
   const ch = chiffres2026();
   const deps = { at: 'j', auj: '2027-02-01', lmnp: { aujourdhuiParis: () => '2027-02-01', registreChemin: () => 'r.xlsx' }, chiffres: async () => ch, onglet: async () => AMORT,
     fecs: { fecPrec: FEC25, fecAn: null }, config: { LMNP: { ...LMNP, anneesCloses: {} }, PERSO: {} } };
@@ -194,7 +196,7 @@ test('D66 : plaquettesDefinitives prend la liasse corrigée, cases vides = 0', a
 });
 
 // ——— Relecture indépendante du lot D66 ———
-test('M1 : 99 999 € injectés sur 164100 / 108000 : 164 « non comparé » (compté à part), 108 expliqué seulement comme contrepartie exacte', () => {
+testD('M1 : 99 999 € injectés sur 164100 / 108000 : 164 « non comparé » (compté à part), 108 expliqué seulement comme contrepartie exacte', () => {
   const nous = JSON.parse(JSON.stringify(FEC25));
   nous.comptes['164100'].debit += 9999900; nous.comptes['108000'].credit += 9999900;
   const r = comparerFEC(nous, FEC25, { an: 2025 });
@@ -230,7 +232,7 @@ test('M4 : liasse corrigée : état 39 C (B, C, H) et dotation (2033-C) comparé
   assert.deepEqual(vraie.e39C, LMNP.plaquettesCorrigees['2025'].e39C); assert.equal(vraie.c.dotation, LMNP.plaquettesCorrigees['2025'].c.dotation);
 });
 
-test('M4 : grand livre produit ↔ grand livre « après modifs » du cabinet, compte par compte ; sans grand livre = pas de document', () => {
+testD('M4 : grand livre produit ↔ grand livre « après modifs » du cabinet, compte par compte ; sans grand livre = pas de document', () => {
   const ch = chiffres2026();
   const p = construirePieces({ ch, amortissements: AMORT, an: 2026, auj: '2027-02-01', fecPrec: FEC25, reglesLigne: REGLES });
   assert.equal(p.comparaison.grandlivre.sansDocument, true);
@@ -313,7 +315,7 @@ test('G-a : compte illisible du grand livre du cabinet = non comparé, sans mont
 });
 
 // D74 (09/12/2026, Franck « il ne doit plus y avoir d'écarts ») : tests écrits avant le code.
-test('D74 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal AN du FEC de l’année du cabinet (soldes d’ouverture lus)', () => {
+testD('D74 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal AN du FEC de l’année du cabinet (soldes d’ouverture lus)', () => {
   const ch = chiffres2026();
   const e = ecrituresLMNP({ ch, amortissements: AMORT, an: 2025, ouverture: null, ouvertureAN: FEC25, reglesLigne: REGLES });
   const an = e.ecritures.find((x) => x.journal === 'AN');

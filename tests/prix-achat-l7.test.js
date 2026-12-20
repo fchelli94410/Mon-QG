@@ -1,6 +1,8 @@
 // Point 4 (D95, 13/12/2026) : prix d'achat hors terrain des biens loués, lu sur l'acte, part du terrain lue au FEC du cabinet.
 // Tests écrits avant le code (D65). Données réelles : config/lmnp.json et tests/donnees/lmnp-fec-2025.txt (copie du FEC Fideliance 2025).
 import test from 'node:test';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { composantsDepuisFEC, controleComposants } from '../api/_lmnp_recoupements.js';
@@ -10,7 +12,7 @@ import { blocStatut, blocComposants } from '../api/_compta_bilan.js';
 
 const cfg = /** @type {any} */ (LMNP);
 const biens = cfg.biens.filter((b) => b.type === 'bien');
-const fec = parseFEC(fs.readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'utf8'));
+const fec = parseFEC(donnee('lmnp-fec-2025.txt'));
 
 test('D95 : chaque bien loué a un prix hors terrain renseigné et sa source (acte, page, compte terrain du FEC)', () => {
   for (const b of biens) {
@@ -25,7 +27,7 @@ test('D95 : chaque bien loué a un prix hors terrain renseigné et sa source (ac
   }
 });
 
-test('D95 : le terrain de la config est celui du FEC 2025 (compte 211…), au centime', () => {
+testD('D95 : le terrain de la config est celui du FEC 2025 (compte 211…), au centime', () => {
   for (const b of biens) {
     const s = b.prixAchatSource, c = fec.comptes[String(s.compteTerrain)];
     assert.ok(c, `${b.nom} : compte ${s.compteTerrain} absent du FEC`);
@@ -33,14 +35,14 @@ test('D95 : le terrain de la config est celui du FEC 2025 (compte 211…), au ce
   }
 });
 
-test('D95 : L7 sur le FEC 2025 réel : 5 biens égaux au centime (construction 213 = prix hors terrain)', () => {
+testD('D95 : L7 sur le FEC 2025 réel : 5 biens égaux au centime (construction 213 = prix hors terrain)', () => {
   const r = controleComposants(composantsDepuisFEC(fec, biens, cfg.fecComptes), biens);
   assert.equal(r.filter((x) => x.code === 'composants_non_rattaches').length, 0);
   assert.equal(r.length, biens.length);
   for (const x of r) assert.ok(x.ok && x.etat === 'ok', `${x.bien} : ${x.etat} ${x.nom}`);
 });
 
-test('D95 (relecture, D72) : une autre année où le mobilier et les agencements changent reste verte (année en paramètre, pas d’écart figé)', () => {
+testD('D95 (relecture, D72) : une autre année où le mobilier et les agencements changent reste verte (année en paramètre, pas d’écart figé)', () => {
   const comptes = JSON.parse(JSON.stringify(fec.comptes));
   for (const [n, v] of Object.entries(comptes)) if (/^218[14]/.test(n)) /** @type {any} */ (v).debit += 123456;
   comptes['218499'] = { lib: 'MOBILIER ARLES 2026', debit: 50000, credit: 0 };
@@ -48,7 +50,7 @@ test('D95 (relecture, D72) : une autre année où le mobilier et les agencements
   for (const x of r) assert.ok(x.ok && x.etat === 'ok', `${x.bien} : ${x.etat}`);
 });
 
-test('D95 : un prix faux de 2 € (au-delà de la marge d’1 €) fait passer le bien en écart (pas de faux vert)', () => {
+testD('D95 : un prix faux de 2 € (au-delà de la marge d’1 €) fait passer le bien en écart (pas de faux vert)', () => {
   const faux = biens.map((b, i) => (i === 0 ? { ...b, prixAchatHorsTerrain: b.prixAchatHorsTerrain + 2 } : b));
   const r = controleComposants(composantsDepuisFEC(fec, faux, cfg.fecComptes), faux);
   assert.equal(r[0].etat, 'ecart');

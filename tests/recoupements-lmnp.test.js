@@ -2,6 +2,8 @@
 // Règle commune : jamais de faux vert. Sans donnée : « à venir », « à renseigner » ou « inconnu », toujours ok = false.
 // Montants en centimes (outil, FEC), euros dans la config (plaquette, prix d'achat, écarts expliqués).
 import test from 'node:test';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { recouperPlaquette, composantsDepuisFEC, controleComposants, controleQuotesParts, soldesGrandLivre, comparerGrandLivreFEC, recoupementsLMNP } from '../api/_lmnp_recoupements.js';
@@ -53,15 +55,15 @@ test('L2 : case de la plaquette que l’outil ne calcule pas → inconnu (jamais
 });
 
 // ---------- L7 : composants = prix d'achat hors terrain ----------
-test('L7 (règle) : prix hors terrain non renseigné = « à renseigner », bloquant, jamais vert', () => {
+testD('L7 (règle) : prix hors terrain non renseigné = « à renseigner », bloquant, jamais vert', () => {
   const r = controlesAmortissement({ dotationsParCategorie: {}, avant: 0, apresAmort: 0, ard: { utilise: 0 }, composants: { Arles: 20000000 }, prixHorsTerrain: {} });
   const p = r.find((x) => x.code === 'prix_a_renseigner');
   assert.ok(p); assert.equal(p.ok, false); assert.equal(p.bloquant, true);
 });
 
-const FEC25 = parseFEC(fs.readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'latin1'));
+const FEC25 = parseFEC(donnee('lmnp-fec-2025.txt', 'latin1'));
 
-test('L7 : composants de chaque bien lus dans le FEC (immobilisations hors terrain 211), rattachés par le libellé', () => {
+testD('L7 : composants de chaque bien lus dans le FEC (immobilisations hors terrain 211), rattachés par le libellé', () => {
   const c = composantsDepuisFEC(FEC25, biens, cfg.fecComptes);
   assert.deepEqual(c.nonRattaches, []);
   // D95 (13/12) : construction seule (213) ; terrain 211, agencements 2181 et mobilier 2184 exclus
@@ -83,7 +85,7 @@ test('L7 : contrôle par bien : prix non renseigné → à renseigner bloquant ;
   assert.deepEqual(inc.map((x) => [x.etat, x.ok, x.bloquant]), [['inconnu', false, true]], 'pas de FEC : composants inconnus');
 });
 
-test('L7 : config réelle : chaque bien loué a sa case prixAchatHorsTerrain (null = à renseigner)', () => {
+testD('L7 : config réelle : chaque bien loué a sa case prixAchatHorsTerrain (null = à renseigner)', () => {
   for (const b of biens) assert.ok('prixAchatHorsTerrain' in b, `${b.nom} : prixAchatHorsTerrain absent de config/lmnp.json`);
   const r = controleComposants(composantsDepuisFEC(FEC25, biens, cfg.fecComptes), biens);
   assert.equal(r.length, biens.length);
@@ -166,7 +168,7 @@ test('L14 : grand livre ou FEC absent → inconnu / à venir, jamais vert', () =
   assert.deepEqual(comparerGrandLivreFEC({ lu: true, comptes: {}, erreurs: ['ligne illisible'] }, f, {}).filter((x) => x.etat === 'inconnu').length, 1);
 });
 
-test('L14 : FEC 2025 réel contre un grand livre qui en reprend les soldes : 0 écart sur tous les comptes', () => {
+testD('L14 : FEC 2025 réel contre un grand livre qui en reprend les soldes : 0 écart sur tous les comptes', () => {
   const eur = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }).replace(/ /g, ' ');
   const texte = Object.entries(FEC25.comptes).map(([n, v]) => `Compte ${n} ${v.lib.replace(/\d/g, '')}\nTotal compte ${n} ${eur(v.debit)} ${eur(v.credit)}`).join('\n');
   const r = comparerGrandLivreFEC(soldesGrandLivre(texte), FEC25, {});
@@ -175,7 +177,7 @@ test('L14 : FEC 2025 réel contre un grand livre qui en reprend les soldes : 0 �
 });
 
 // ---------- Assemblage : la liste des recoupements de l'année ----------
-test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → plaquette sans objet (D01), grand livre à venir ; année close → rien de bloquant', () => {
+testD('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → plaquette sans objet (D01), grand livre à venir ; année close → rien de bloquant', () => {
   const ch = chDe('Saint-Maurice', [ligne(157275, 100812)]);
   const r = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg });
   const codes = new Set(r.map((x) => x.code));

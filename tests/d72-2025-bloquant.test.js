@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { dechiffrer } from '../scripts/donnees-test.mjs';
+import { donnee, octetsDonnee } from './donnees-lues.js';
 // D120 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
 // GitHub QG_CLE_DONNEES_TEST. Sans clé : en recette ou sur GitHub (CI), le test ÉCHOUE (jamais sauté sans le dire) ; sur un poste
 // sans la clé, il est sauté avec la raison ; la maintenance de nuit (agent avec Bash, journal public) ne reçoit jamais la clé et le
@@ -27,7 +28,7 @@ const lire = (nom) => {
   try { return JSON.parse(dechiffrer(CLE, fs.readFileSync(enc, 'utf8')).toString('utf8')); } catch { throw new Error('D120 : ' + nom + '.enc illisible avec la clé (fichier absent, abîmé ou autre clé)'); }
 };
 const REGISTRE = lire('lmnp-registre-2025.json'), FIGE = lire('lmnp-2025-fige.json');
-const SAUTE = REGISTRE && FIGE ? false : 'clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)';
+const SAUTE = REGISTRE && FIGE && octetsDonnee('lmnp-fec-2025.txt') && octetsDonnee('lmnp-grand-livre-2025.txt') ? false : 'clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)';
 
 async function refaire2025(j) {
   const R = '../';
@@ -41,9 +42,9 @@ async function refaire2025(j) {
   const obj = ([h, ...l] = []) => (!h ? [] : l.filter((x) => x.some((v) => v !== '' && v != null)).map((x) => Object.fromEntries(h.map((k, i) => [String(k).trim(), x[i]]))));
   const an = 2025;
   const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an });
-  const texte = fs.readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'utf8');
+  const texte = donnee('lmnp-fec-2025.txt');
   const fecAn = { ...parseFEC(texte), nom: 'FEC 2025 LMNP du cabinet', texte };
-  const gl = { nom: 'grand livre 2025 du cabinet', texte: fs.readFileSync(new URL('./donnees/lmnp-grand-livre-2025.txt', import.meta.url), 'utf8') };
+  const gl = { nom: 'grand livre 2025 du cabinet', texte: donnee('lmnp-grand-livre-2025.txt') };
   const L = cfg.LMNP, persoAn = cfg.PERSO.annee2025;
   ch.liasse = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']), bilanN: obj(j['Bilan N']), cases2042: persoAn && persoAn.cases2042, verifs: { an, fecPrec: null, fecAn, grandLivre: gl, close: true } });
   const p = P.construirePieces({ ch, amortissements: obj(j.Amortissements), an, auj: '2026-12-13', fecPrec: null, fecAn, reglesLigne: reglesFEC(L.biens || [], L.fecComptes).charges, plaquettes: plaquettesDefinitives(L), c2042: persoAn && persoAn.cases2042, tableau: tableauAmortissements(ch, L.cumulOuverture), glCabinet: gl, origineDeficits: (L.deficitsParOrigine || {})['2025'] || null, close: true, detailCabinet: parseFEC(texte, { details: true }).detail || null, ecartsGLFEC: (L.ecartsGrandLivreFEC || {})['2025'] || null });

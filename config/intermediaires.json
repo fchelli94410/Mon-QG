@@ -1,7 +1,10 @@
 {
-  "_source": "Plan de reconstruction (docs/PLAN-RECONSTRUCTION.md), étape 3, créé le 20/12/2026 : une source par intermédiaire et par bien. Pièces rangées par Franck dans <racine>/LMNP<aa>/<dossier> (OneDrive). banque : motif du libellé de l'opération et fenêtre en jours autour de la date de la pièce. fec : libellé des écritures du cabinet et comptes de chaque total lu. Aucun montant ni numéro de compte (dépôt public, règle 11). banque.toutRelier : chaque opération de l'année de l'intermédiaire doit avoir sa pièce ; banque.comptes : codes des banques concernées. fec.totaux.<clé>.libelle remplace le libellé commun pour ce total. Montants « clé:bien » quand une pièce couvre plusieurs biens. nonJuges : montants lus sans total au FEC, avec la raison écrite (sinon écart).",
+  "_source": "Plan de reconstruction (docs/PLAN-RECONSTRUCTION.md), étape 3, créé le 20/12/2026 : une source par intermédiaire et par bien. Pièces rangées par Franck dans <racine>/LMNP<aa>/<dossier> (OneDrive). banque : motif du libellé de l'opération et fenêtre en jours autour de la date de la pièce. fec : libellé des écritures du cabinet et comptes de chaque total lu. Aucun montant ni numéro de compte (dépôt public, règle 11). banque.toutRelier : chaque opération de l'année de l'intermédiaire doit avoir sa pièce ; banque.comptes : codes des banques concernées. fec.totaux.<clé>.libelle remplace le libellé commun pour ce total. Montants « clé:bien » quand une pièce couvre plusieurs biens. nonJuges : montants lus sans total au FEC, avec la raison écrite (sinon écart). fec : FEC du cabinet rangé dans <racine>/<dossier> ({an} = année jugée), le plus récent s'il y en a plusieurs ; jamais dans le dépôt (règle 11). export : export cumulé de la plateforme (toutes dates), pris le plus récent des dossiers LMNP<aa> et LMNP<aa+1> (l'export de l'année est fait l'année suivante).",
   "racine": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP",
-  "fec": "tests/donnees/lmnp-fec-{an}.txt",
+  "fec": {
+    "dossier": "Échanges comptables",
+    "motif": "^\\d{4}-\\d\\d-\\d\\d - FEC {an} LMNP - .*\\.txt$"
+  },
   "sources": [
     {
       "id": "cleerz-courbevoie",
@@ -275,7 +278,9 @@
       "intermediaire": "Airbnb (plateforme, compte de Franck)",
       "bien": "Saint-Maurice, Courbevoie",
       "compteIntermediaire": "411 Airbnb",
-      "depot": "tests/donnees/nuits/Airbnb - Montant payé - toutes dates (export 2026-12-08).csv",
+      "dossier": "Saint-Maurice",
+      "motif": "^Airbnb - Montant payé - toutes dates \\(export \\d{4}-\\d\\d-\\d\\d\\)\\.csv$",
+      "export": true,
       "lecteur": "airbnb-montant-paye",
       "annonces": {
         "saint-maurice": "Porte De Paris",

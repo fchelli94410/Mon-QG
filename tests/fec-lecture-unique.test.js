@@ -1,6 +1,8 @@
 // Fusion du 06/12/2026 (L7, L14 avec DC4) : les FEC du LMNP sont lus UNE fois, avant la liasse ; l'écart N/N-1 se calcule après,
 // sans relire ; chaque alerte de lecture va une seule fois dans sourcesNonLues. Année close : grand livre gardé, pas recherché deux fois.
 import test from 'node:test';
+import { donneeBrute, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { lireFECsLMNP, ecartN1Apres, GL_CLOS } from '../api/_lmnp_sources.js';
@@ -11,7 +13,7 @@ async function avec(fetch, f) {
   try { return await f(); } finally { globalThis.fetch = f0; console.warn = w; }
 }
 const item = (name) => ({ name, file: {}, parentReference: { path: '/drive/root:/LMNP' }, webUrl: 'https://x/' + name, lastModifiedDateTime: '2026-06-01T00:00:00Z' });
-const FEC25 = fs.readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url));
+const FEC25 = donneeBrute('lmnp-fec-2025.txt');
 const GL25 = 'Compte 606100 EAU ELECTRICITE\nTotal compte 606100 2 977,32 0,00';
 
 // Faux OneDrive : FEC 2025 et grand livre 2025 présents ; compte les recherches du grand livre
@@ -29,7 +31,7 @@ function faux(compteur) {
   };
 }
 
-test('une seule lecture : FEC N et grand livre N lus ; alertes de lecture une seule fois dans sourcesNonLues', () => {
+testD('une seule lecture : FEC N et grand livre N lus ; alertes de lecture une seule fois dans sourcesNonLues', () => {
   const c = { gl: 0 };
   return avec(faux(c), async () => {
     GL_CLOS.clear();
@@ -70,7 +72,7 @@ test('chiffresLMNP : une seule lecture des FEC, avant la liasse ; écart N-1 apr
   for (const v of ['fecPrec', 'fecAn', 'notesFEC']) assert.equal((corps.match(new RegExp(`\\{[^{}]*\\b${v}\\b[^{}]*\\}\\s*=[^=>]`, 'g')) || []).length, 1, `${v} déclaré une fois`);
 });
 
-test('année close : grand livre gardé en cache, pas recherché une 2e fois ; année en cours : recherché à chaque fois', () => {
+testD('année close : grand livre gardé en cache, pas recherché une 2e fois ; année en cours : recherché à chaque fois', () => {
   const c = { gl: 0 };
   return avec(faux(c), async () => {
     GL_CLOS.clear();

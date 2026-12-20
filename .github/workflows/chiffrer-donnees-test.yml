@@ -10,7 +10,7 @@ on:
         description: 'Branche claude/... où pousser le résultat'
         required: true
       fichiers:
-        description: 'Fichiers en clair sous tests/donnees/ à chiffrer (.json, séparés par une espace)'
+        description: 'Fichiers en clair sous tests/donnees/ à chiffrer (.json, .txt ou .csv), séparés par « | » (les noms peuvent contenir des espaces)'
         required: true
 permissions:
   contents: write
@@ -42,10 +42,11 @@ jobs:
           [ -n "$CLE" ] || { echo "::error::secret QG_CLE_DONNEES_TEST absent"; exit 1; }
           OUTIL="$GITHUB_WORKSPACE/outil/scripts/donnees-test.mjs"
           K=$(mktemp); trap 'rm -f "$K"' EXIT; printf '%s' "$CLE" > "$K"
-          for F in $FICHIERS; do
-            case "$F" in *..*|*//*) echo "::error::chemin refusé"; exit 1;; tests/donnees/*.json) ;; *) echo "::error::fichier tests/donnees/*.json attendu"; exit 1;; esac
+          IFS='|' read -r -a LISTE <<< "$FICHIERS"
+          for F in "${LISTE[@]}"; do
+            case "$F" in *..*|*//*) echo "::error::chemin refusé"; exit 1;; tests/donnees/*.json|tests/donnees/*.txt|tests/donnees/*.csv) ;; *) echo "::error::fichier tests/donnees/*.json, *.txt ou *.csv attendu"; exit 1;; esac
             [ -f "$F" ] && [ ! -L "$F" ] || { echo "::error::fichier absent ou lien"; exit 1; }
-            case "$(realpath -e "$F")" in "$PWD"/tests/donnees/*.json) ;; *) echo "::error::chemin refusé"; exit 1;; esac
+            case "$(realpath -e "$F")" in "$PWD"/tests/donnees/*.json|"$PWD"/tests/donnees/*.txt|"$PWD"/tests/donnees/*.csv) ;; *) echo "::error::chemin refusé"; exit 1;; esac
             node "$OUTIL" chiffrer "$K" "$F" "$F.enc"
             node "$OUTIL" verifier "$K" "$F" "$F.enc"
             git rm -q "$F"

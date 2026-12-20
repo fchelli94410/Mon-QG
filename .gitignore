@@ -4,3 +4,8 @@ node_modules
 tests/capture-accueil.png
 tests/capture-*.png
 .verrou.*/
+# règle 11 / D120 : vraies données de test, seulement chiffrées dans le dépôt (<nom>.enc) ; copie en clair locale jamais suivie
+tests/donnees/lmnp-fec-2025.txt
+tests/donnees/lmnp-grand-livre-2025.txt
+tests/donnees/nuits/*.csv
+tests/donnees/nuits/*.txt

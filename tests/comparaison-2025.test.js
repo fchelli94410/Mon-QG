@@ -5,6 +5,8 @@
 // 2. les chiffres partagés 2025 de la base commune (config/commun.json) n'étaient comparés qu'au bilan saisi ; ici ils sont
 //    comparés aux comptes du comptable : grand livre FCI, grand livre Chelsy, FEC LMNP 2025 (tests/donnees/lmnp-fec-2025.txt).
 import test from 'node:test';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FCI, CHELSY } from '../api/_config.js';
@@ -48,10 +50,10 @@ test('FCI 2025 : chaque ligne du bilan saisi = comptes du grand livre Fideliance
   assert.equal(Math.round(exact / 100), a.resultat);
 });
 
-test('base commune 2025 = livres du comptable (grand livres FCI et Chelsy, FEC LMNP)', () => {
+testD('base commune 2025 = livres du comptable (grand livres FCI et Chelsy, FEC LMNP)', () => {
   const f = soldes(FCI), c = soldes(CHELSY);
   // FEC LMNP 2025 de Fideliance : lignes par compte et libellé (montant au crédit pour les produits, au débit pour les charges)
-  const fec = readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'latin1').split(/\r?\n/).slice(1).filter(Boolean).map((l) => l.split('\t'));
+  const fec = donnee('lmnp-fec-2025.txt', 'latin1').split(/\r?\n/).slice(1).filter(Boolean).map((l) => l.split('\t'));
   const ligne = (compte, lib) => {
     const t = fec.filter((x) => x[4] === compte && x[10].includes(lib));
     assert.equal(t.length, 1, `${compte} « ${lib} » : une ligne attendue dans le FEC`);

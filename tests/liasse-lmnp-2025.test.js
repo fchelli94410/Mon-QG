@@ -1,6 +1,8 @@
 // Faille A16 (exigence T4) : LMNP 2025 refait case par case depuis le FEC de Fideliance (02/12/2026) = liasse déposée
 // (comptes annuels et liasse fiscale 2025 rectifiés, pages 14 à 22 : 2033-A, 2033-B, 2031).
 import test from 'node:test';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseFEC } from '../api/_fec.js';
@@ -9,8 +11,8 @@ import { fiscalite } from '../api/_lmnp_calculs.js';
 
 const pris = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
 
-test('LMNP 2025 : FEC Fideliance → 2033-A, 2033-B et 2031 déposées, au centime arrondi', () => {
-  const fec = parseFEC(readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'utf8'));
+testD('LMNP 2025 : FEC Fideliance → 2033-A, 2033-B et 2031 déposées, au centime arrondi', () => {
+  const fec = parseFEC(donnee('lmnp-fec-2025.txt'));
   assert.deepEqual(fec.erreurs, []);
   const l = liasseIS(fec, { fiscal: { deficitsAvant: 0, acomptes: 0, distributions: 0 } });
   assert.deepEqual(l.erreurs, []);

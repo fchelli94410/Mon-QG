@@ -1,18 +1,19 @@
 // Point 19 (L17, DC23) : compteur de nuits par bien et par mois, sur les vrais fichiers de Franck (exports du 08/12/2026,
 // noms et téléphones des voyageurs retirés) et sur des cas construits pour chaque règle du cahier.
 import test from 'node:test';
+import { donneeBrute, nomsDonnees, testDonnees } from './donnees-lues.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { sejoursAirbnb, sejoursBooking, sejoursConciergerie, compterBien, moisCouvert, nuitsLMNP, dateExportDuNom, lireCSV, ecartJours, anneeDuReleve } from '../api/_lmnp_nuits.js';
 import { LMNP } from '../api/_config.js';
 
-const D = new URL('./donnees/nuits/', import.meta.url);
-const lire = (n) => fs.readFileSync(new URL(n, D));
+const lire = (n) => donneeBrute('nuits/' + n);
+const testD = testDonnees(...nomsDonnees('nuits/').map((n) => 'nuits/' + n));
 const AIRBNB = 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', AVENIR = 'Airbnb - À venir (export 2026-12-08).csv', BOOKING = 'Booking - Relevé de versements 2026 (export 2026-12-08).csv';
-const vrais = () => fs.readdirSync(D).map((n, i) => ({ id: String(i), nom: n.endsWith('.txt') ? `${n.slice(7, 14)} Rapport gestion Cleerz Courbevoie (${n.slice(15, 21)}).pdf` : n, fichier: n, modifie: '2026-12-08T10:00:00Z' }));
+const vrais = () => nomsDonnees('nuits/').map((n, i) => ({ id: String(i), nom: n.endsWith('.txt') ? `${n.slice(7, 14)} Rapport gestion Cleerz Courbevoie (${n.slice(15, 21)}).pdf` : n, fichier: n, modifie: '2026-12-08T10:00:00Z' }));
 const lancer = (o = {}) => nuitsLMNP(null, { an: 2026, lister: async () => ({ fichiers: o.fichiers || vrais(), erreurs: [] }), telecharger: async (f) => lire(f.fichier), textePdf: async (b) => [b.toString('utf8')], ...o });
 
-test('L17 vrais fichiers : Saint-Maurice 2026 = 115 nuits de janvier à octobre, novembre et décembre incomplets', async () => {
+testD('L17 vrais fichiers : Saint-Maurice 2026 = 115 nuits de janvier à octobre, novembre et décembre incomplets', async () => {
   const r = await lancer();
   const sm = r.biens.find((b) => b.id === 'saintmaurice');
   assert.deepEqual(sm.mois.map((m) => m.nuits), [4, 0, 12, 8, 16, 10, 13, 15, 14, 23, 0, 0]);
@@ -27,7 +28,7 @@ test('L17 vrais fichiers : Saint-Maurice 2026 = 115 nuits de janvier à octobre,
   assert.deepEqual(r.erreursLecture, []);
 });
 
-test('L17 vrais fichiers : janvier Saint-Maurice = Airbnb HMTQPSF5Q5 (3) + Booking 5271456969 (1) ; annulation 5530501469 = 0', async () => {
+testD('L17 vrais fichiers : janvier Saint-Maurice = Airbnb HMTQPSF5Q5 (3) + Booking 5271456969 (1) ; annulation 5530501469 = 0', async () => {
   const sm = (await lancer()).biens.find((b) => b.id === 'saintmaurice');
   assert.deepEqual(sm.mois[0].reservations.map((x) => `${x.plateforme} ${x.code} ${x.nuits}`).sort(), ['airbnb HMTQPSF5Q5 3', 'booking 5271456969 1']);
   assert.ok(!sm.mois.flatMap((m) => m.reservations).some((x) => x.code === '5530501469'));
@@ -35,7 +36,7 @@ test('L17 vrais fichiers : janvier Saint-Maurice = Airbnb HMTQPSF5Q5 (3) + Booki
   assert.deepEqual([mars.arrivee, mars.depart, mars.nuits], ['2026-03-29', '2026-04-02', 4], 'séjour à cheval : 3 nuits en mars, 1 en avril');
 });
 
-test('L17 vrais fichiers : la conciergerie (rapport de mars) et Airbnb donnent le même séjour : compté une fois', async () => {
+testD('L17 vrais fichiers : la conciergerie (rapport de mars) et Airbnb donnent le même séjour : compté une fois', async () => {
   const cb = (await lancer()).biens.find((b) => b.id === 'courbevoie');
   const fev = cb.mois[1].reservations.filter((x) => x.code === 'HM4XDQMQH4');
   assert.equal(fev.length, 1); assert.equal(fev[0].sources.length, 2);
@@ -43,7 +44,7 @@ test('L17 vrais fichiers : la conciergerie (rapport de mars) et Airbnb donnent l
   assert.equal(cb.mois[2].etat, 'incomplet', 'rapport d’avril absent du jeu de test : mars pas couvert');
 });
 
-test('L17 Airbnb : dates mois/jour/année, Payout et régularisations ignorés', () => {
+testD('L17 Airbnb : dates mois/jour/année, Payout et régularisations ignorés', () => {
   const { sejours, erreurs } = sejoursAirbnb(lire(AIRBNB).toString('utf8'), AIRBNB);
   assert.deepEqual(erreurs, []);
   assert.equal(sejours.length, 147);
@@ -53,7 +54,7 @@ test('L17 Airbnb : dates mois/jour/année, Payout et régularisations ignorés',
   assert.equal(sejoursAirbnb(lire(AVENIR).toString('utf8')).sejours[0].code, 'HMNTAH3WDR');
 });
 
-test('L17 Booking : séjours, annulations, dépôts de garantie ignorés, fréquence de versement par établissement', () => {
+testD('L17 Booking : séjours, annulations, dépôts de garantie ignorés, fréquence de versement par établissement', () => {
   const { sejours, erreurs, frequences } = sejoursBooking(lire(BOOKING).toString('utf8'), BOOKING);
   assert.deepEqual(erreurs, []);
   assert.equal(sejours.filter((s) => s.etablissement === '6526564' && s.etat === 'ok').length, 41);
@@ -61,7 +62,7 @@ test('L17 Booking : séjours, annulations, dépôts de garantie ignorés, fréqu
   assert.equal(frequences['6526564'].frequence, 'mensuel'); assert.equal(frequences['6144915'].frequence, 'hebdomadaire');
 });
 
-test('L17 conciergerie : période, propriété, séjour par mois de départ', () => {
+testD('L17 conciergerie : période, propriété, séjour par mois de départ', () => {
   const r = sejoursConciergerie(lire('cleerz-2026-03-fiche1.txt').toString('utf8'), 'mars');
   assert.equal(r.periode, '2026-03'); assert.equal(r.propriete, 'PRS - T1 Paix - Chelli');
   assert.deepEqual(r.sejours.map((s) => [s.code, s.arrivee, s.depart, s.nuitsLues, s.etat]), [['HM4XDQMQH4', '2026-02-27', '2026-03-02', 3, 'ok']]);
@@ -123,7 +124,7 @@ test('L17 couverture Booking : départs jusqu’à 30 jours après le mois vers�
   assert.equal(moisCouvert({ ...b, releves: [rel(2026, null)] }, 2026, 1), false, 'sans date d’export dans le nom : ne couvre rien');
   assert.equal(moisCouvert({ ...b, releves: [rel(2026, '2026-03-01')] }, 2026, 1), false, 'séjour de 30 nuits du 31/01 au 02/03 : versé le 01/04');
 });
-test('L17 couverture Airbnb et conciergerie', () => {
+testD('L17 couverture Airbnb et conciergerie', () => {
   const a = { type: 'airbnb', exportLe: '2026-12-08', marge: 6 };
   assert.equal(moisCouvert(a, 2026, 11), true); assert.equal(moisCouvert(a, 2026, 12), false);
   assert.equal(moisCouvert({ ...a, exportLe: '2026-12-05' }, 2026, 11), false, 'versement jusqu’à 5 jours après l’arrivée (lu dans l’export) : marge de 6 jours');
@@ -139,13 +140,13 @@ test('L17 couverture Airbnb et conciergerie', () => {
 });
 
 const remplacer = (n, f) => ({ telecharger: async (x) => (x.fichier === n ? Buffer.from(f(lire(n).toString('utf8'))) : lire(x.fichier)) });
-test('L17 relecture : export « À venir » seul ne couvre pas le passé ; nom sans date d’export ne couvre rien', async () => {
+testD('L17 relecture : export « À venir » seul ne couvre pas le passé ; nom sans date d’export ne couvre rien', async () => {
   const sm = (await lancer({ fichiers: vrais().filter((f) => !/Montant/.test(f.nom)) })).biens.find((b) => b.id === 'saintmaurice');
   assert.ok(sm.mois.every((m) => m.incomplet)); assert.match(sm.aFournir.join(), /Montant payé/);
   const sans = vrais().map((f) => (/^Booking/.test(f.nom) ? { ...f, nom: 'Booking - Relevé de versements 2026.csv', modifie: '2027-03-01T10:00:00Z' } : f));
   assert.ok((await lancer({ fichiers: sans })).biens.find((b) => b.id === 'saintmaurice').mois.every((m) => m.incomplet), 'date de modification jamais prise pour une date d’export');
 });
-test('L17 relecture : colonne renommée, CSV en « ; » ou ligne illisible = erreur et source non couvrante, jamais un faux 0', async () => {
+testD('L17 relecture : colonne renommée, CSV en « ; » ou ligne illisible = erreur et source non couvrante, jamais un faux 0', async () => {
   for (const f of [(t) => t.replace('Type/Type de transaction', 'Kind'), (t) => t.replace(/,/g, ';')]) {
     const r = await lancer(remplacer(BOOKING, f)), sm = r.biens.find((b) => b.id === 'saintmaurice');
     assert.ok(r.erreursLecture.length > 0); assert.ok(sm.mois.every((m) => m.incomplet));
@@ -153,7 +154,7 @@ test('L17 relecture : colonne renommée, CSV en « ; » ou ligne illisible = err
   const r = await lancer(remplacer(AIRBNB, (t) => t.replace('01/01/2026,01/04/2026', '2026-01-01,01/04/2026'))), sm = r.biens.find((b) => b.id === 'saintmaurice');
   assert.match(r.erreursLecture.join(), /illisible/); assert.ok(sm.mois.every((m) => m.incomplet), 'une ligne perdue : l’export ne couvre plus rien');
 });
-test('L17 relecture : annonce non rattachée, statut inconnu, réservation de conciergerie non lue = à vérifier ou erreur', async () => {
+testD('L17 relecture : annonce non rattachée, statut inconnu, réservation de conciergerie non lue = à vérifier ou erreur', async () => {
   const r = await lancer(remplacer(AIRBNB, (t) => t.replace('3,(retiré),,3,0,0,Cosy / Porte De Paris / Parc Floral / Parking,,,EUR,359.98', '3,(retiré),,3,0,0,Cosy renommé,,,EUR,359.98')));
   const sm = r.biens.find((b) => b.id === 'saintmaurice');
   assert.match(sm.aVerifier.join(), /Cosy renommé.*non rattachée/); assert.equal(sm.mois[0].nuits, 1);
@@ -165,7 +166,7 @@ test('L17 relecture : annonce non rattachée, statut inconnu, réservation de co
   assert.equal(sejoursConciergerie(t.replace('HM4XDQMQH4   airbnb   Active', 'HM4XDQMQH4   airbnb   Annulée'), 'x').sejours[0].etat, 'annulee');
 });
 
-test('L17 fichier illisible ou absent : lecture incomplète dite, source jamais couverte', async () => {
+testD('L17 fichier illisible ou absent : lecture incomplète dite, source jamais couverte', async () => {
   const sans = vrais().filter((f) => !/^Booking/.test(f.nom));
   const sm = (await lancer({ fichiers: sans })).biens.find((b) => b.id === 'saintmaurice');
   assert.ok(sm.mois.every((m) => m.etat === 'incomplet'), 'aucun relevé Booking trouvé : aucun mois complet');
@@ -189,7 +190,7 @@ test('L17 écran : vue « Nuits » branchée depuis « Chiffres » (route vue=nu
   assert.match(home, /vue'\) === 'nuits'/); assert.match(page, /lmnp-nuits\.js[^]*lmnp\.js\?/); assert.match(js, /lien-reglages" data-o="nuits"/); assert.match(js, /onglet === 'nuits' \? chargerNuits\(\)/); assert.match(js, /LMNPNuitsCharger/);
 });
 
-test('L17 2e relecture : carte jamais « sûre » si un mois est à vérifier ; versions aux dates différentes ; statuts et types inconnus', () => {
+testD('L17 2e relecture : carte jamais « sûre » si un mois est à vérifier ; versions aux dates différentes ; statuts et types inconnus', () => {
   const r = compterBien({ sejours: [], sources: src, raisons: ['annonce X non rattachée'] }, 2026);
   assert.equal(r.complet, true); assert.equal(r.auMoins, true, 'raison à vérifier : total « au moins »');
   const v = compterBien({ sejours: [s('A', '2026-06-28', '2026-06-30', { source: 'export' }), s('A', '2026-06-28', '2026-07-03', { source: 'rapport' })], sources: src }, 2026);

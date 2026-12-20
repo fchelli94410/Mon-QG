@@ -2,6 +2,8 @@
 // tests/donnees/lmnp-grand-livre-2025.txt = texte du PDF) contre le vrai FEC 2025 du 02/12/2026 (tests/donnees/lmnp-fec-2025.txt).
 // Le PDF colle débit et crédit (« 241 388,01147 556,14 -93 831,87 ») : lu par la seule lecture où débit − crédit = solde.
 import test from 'node:test';
+import { donnee, donneeBrute, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt', 'lmnp-grand-livre-2025.txt');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { soldesGrandLivre, comparerGrandLivreFEC, controlesRecoupements } from '../api/_lmnp_recoupements.js';
@@ -10,10 +12,10 @@ import { parseFEC } from '../api/_fec.js';
 import { LMNP } from '../api/_config.js';
 
 const L = /** @type {any} */ (LMNP);
-const GL = fs.readFileSync(new URL('./donnees/lmnp-grand-livre-2025.txt', import.meta.url), 'utf8');
-const FEC = parseFEC(fs.readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url)));
+const GL = donnee('lmnp-grand-livre-2025.txt');
+const FEC = parseFEC(donneeBrute('lmnp-fec-2025.txt'));
 
-test('L14 réel 2025 : grand livre lu sans erreur, 65 comptes, amortissements cumulés = 158 553,42 €', () => {
+testD('L14 réel 2025 : grand livre lu sans erreur, 65 comptes, amortissements cumulés = 158 553,42 €', () => {
   const gl = soldesGrandLivre(GL);
   assert.deepEqual(gl.erreurs, []);
   assert.equal(Object.keys(gl.comptes).length, 65);
@@ -23,7 +25,7 @@ test('L14 réel 2025 : grand livre lu sans erreur, 65 comptes, amortissements cu
   assert.equal(amort, 15855342);
 });
 
-test('L14 réel 2025 : grand livre ↔ FEC, 59 comptes égaux, 6 écarts tous expliqués par les écritures du 02/12, 0 rouge', () => {
+testD('L14 réel 2025 : grand livre ↔ FEC, 59 comptes égaux, 6 écarts tous expliqués par les écritures du 02/12, 0 rouge', () => {
   const r = comparerGrandLivreFEC(soldesGrandLivre(GL), FEC, L.ecartsGrandLivreFEC['2025'], { an: 2025, cabinet: L.cabinet });
   assert.deepEqual(r.filter((x) => !x.ok).map((x) => x.nom), []);
   assert.deepEqual(r.filter((x) => x.etat === 'explique').map((x) => x.compte).sort(), ['108000', '606300', '615200', '622620', '661100', '706500']);
@@ -41,7 +43,7 @@ test('L14 : total collé incohérent (débit − crédit ≠ solde) = illisible,
   assert.deepEqual(t('Total 31 770,00 31 770,00').comptes['108000'], { lib: 'EXPLOITANT', debit: 3177000, credit: 0 });
 });
 
-test('N° 6 : dotations 2025 par bien de la config (deduitsHistorique) = mouvements 2025 des comptes 28 du vrai grand livre, bien par bien', () => {
+testD('N° 6 : dotations 2025 par bien de la config (deduitsHistorique) = mouvements 2025 des comptes 28 du vrai grand livre, bien par bien', () => {
   const norme = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/^SAINT\b/, 'ST').replace(/[-\s]+/g, ' ');
   /** @type {Record<string, number>} */ const parBien = {};
   let num = null;
@@ -69,7 +71,7 @@ test('L14 relecture : colonne Solde + sens « C » écrit = ancien chemin ; plus
   assert.equal(t('Total 100,00 50,00 50,00 0,00').erreurs.length, 1);
 });
 
-test('N° 4 (08/12) : écran 2025, année close → la ligne L14 s’affiche quand même (59 égaux, 6 expliqués) ; un échec d’année close reste caché', () => {
+testD('N° 4 (08/12) : écran 2025, année close → la ligne L14 s’affiche quand même (59 égaux, 6 expliqués) ; un échec d’année close reste caché', () => {
   const close = (/** @type {any[]} */ r) => r.map((x) => ({ ...x, bloquant: false })); // comme recoupementsLMNP({ close: true })
   const r = close(comparerGrandLivreFEC(soldesGrandLivre(GL), FEC, L.ecartsGrandLivreFEC['2025'], { an: 2025, cabinet: L.cabinet }));
   assert.deepEqual(controlesRecoupements(r), [{ libelle: 'L14 : 65 recoupement(s) vérifié(s) sans écart non expliqué (59 égaux, 6 écart(s) expliqué(s))', ok: true }]);

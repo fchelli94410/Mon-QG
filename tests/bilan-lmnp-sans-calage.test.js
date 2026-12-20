@@ -3,6 +3,8 @@
 // Preuve sur les vrais chiffres : 2025 refait depuis le FEC du cabinet = 2033-A de la liasse corrigée déposée
 // (config/lmnp.json › plaquettesCorrigees › 2025 › a), case par case, écart 0.
 import test from 'node:test';
+import { donnee, testDonnees } from './donnees-lues.js';
+const testD = testDonnees('lmnp-fec-2025.txt');
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseFEC } from '../api/_fec.js';
@@ -10,7 +12,7 @@ import { bilanLMNP, ouvertureContreCloture } from '../api/_lmnp_liasse.js';
 import { postesBilan, capitalOuverture } from '../api/_lmnp_calculs.js';
 import { LMNP } from '../api/_config.js';
 
-const TEXTE = readFileSync(new URL('./donnees/lmnp-fec-2025.txt', import.meta.url), 'utf8');
+const TEXTE = donnee('lmnp-fec-2025.txt');
 const fec = (t = TEXTE) => ({ ...parseFEC(t), nom: 'FEC 2025 du cabinet' });
 const F = fec();
 // 2033-C du registre 2025 = immobilisations du FEC (plan d'amortissement du cabinet, config/lmnp.json › immobilisations › total)
@@ -18,7 +20,7 @@ const T = LMNP.immobilisations.total, C = { brutFin: Math.round(T.valeur * 100),
 const euros = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v / 100)]));
 const bloquants = (r) => r.controles.filter(([, ok]) => !ok).map(([l]) => l);
 
-test('G2 : 2025 calculé depuis les écritures du cabinet = 2033-A de la liasse déposée, sans calage', () => {
+testD('G2 : 2025 calculé depuis les écritures du cabinet = 2033-A de la liasse déposée, sans calage', () => {
   const r = bilanLMNP({ C, l310: F.resultatComptable, pN: postesBilan([]), fecAn: F, close: true });
   assert.equal(r.ecart, 0);
   assert.deepEqual(bloquants(r), []);
@@ -28,7 +30,7 @@ test('G2 : 2025 calculé depuis les écritures du cabinet = 2033-A de la liasse 
   assert.equal(r.capital.calcul, 'soldes des comptes 101 et 108 dans les écritures');
 });
 
-test('G2 : une écriture fausse n’est plus absorbée par le capital : écart affiché et bloquant', () => {
+testD('G2 : une écriture fausse n’est plus absorbée par le capital : écart affiché et bloquant', () => {
   // +100 € au crédit d'un emprunt sans contrepartie : FEC déséquilibré
   const t = TEXTE.replace(/(\t164100\t[^\n]*\t)0,00(\t\t\t\d+\t)/, '$1100,00$2');
   assert.notEqual(t, TEXTE);
@@ -37,7 +39,7 @@ test('G2 : une écriture fausse n’est plus absorbée par le capital : écart a
   assert.ok(bloquants(r).some((l) => /sans solde de calage/.test(l)));
 });
 
-test('G2 : inventaire « Bilan N » différent des écritures = bloquant en année ouverte, « à noter » en année close', () => {
+testD('G2 : inventaire « Bilan N » différent des écritures = bloquant en année ouverte, « à noter » en année close', () => {
   const pN = postesBilan([{ Poste: 'Emprunts restant dus', Montant: 471424.24 }]);
   const ouverte = bilanLMNP({ C, l310: F.resultatComptable, pN, fecAn: F, close: false });
   assert.ok(bloquants(ouverte).some((l) => /inventaire « Bilan N » \(emprunts\)/.test(l)));
@@ -46,7 +48,7 @@ test('G2 : inventaire « Bilan N » différent des écritures = bloquant en ann�
   assert.ok(close.points.some((p) => /emprunts/.test(p)));
 });
 
-test('G2 : année sans écritures : capital = ouverture (FEC N-1) + apports − prélèvements ; écart affiché et bloquant', () => {
+testD('G2 : année sans écritures : capital = ouverture (FEC N-1) + apports − prélèvements ; écart affiché et bloquant', () => {
   const ouv = capitalOuverture(F);
   assert.equal(ouv, 9435306 - 1006884, 'capital 2025 + résultat 2025 affecté');
   // année suivante fictive cohérente : 10 000 € de capital remboursé payé par l'exploitant (apport), résultat 0
@@ -68,7 +70,7 @@ test('G2 : année sans écritures : capital = ouverture (FEC N-1) + apports − 
   assert.equal(bilanLMNP({ C: C2, l310: 0, pN: postesBilan(lignes) }).cases, null);
 });
 
-test('G2 : bilan d’ouverture = bilan de clôture de l’an dernier (C. com. L123-19)', () => {
+testD('G2 : bilan d’ouverture = bilan de clôture de l’an dernier (C. com. L123-19)', () => {
   // le FEC 2025 rouvert sur lui-même : ouverture fictive = clôture → aucun écart attendu seulement si les à-nouveaux le portent
   const clot = { ...F, comptes: Object.fromEntries(Object.entries(F.comptes).filter(([n]) => /^[1-5]/.test(n)).map(([n, c]) => [n, { ...c, ouverture: { debit: c.debit, credit: c.credit } }])) };
   const precSansResultat = { ...F, resultatComptable: 0 };
@@ -112,7 +114,7 @@ test('D270 : emprunts au 31/12 : dernière échéance ≤ décembre du papier le
   assert.equal(empruntsFinAnnee([{ nom: 'X', prets: [{ numero: '06146137', quotePart: 'bien' }] }], P, 2026).centimes, null);
 });
 
-test('D270 : bilan 2026 depuis l’inventaire prouvé (tableaux, clôture, relevés), écart bloquant, source citée', () => {
+testD('D270 : bilan 2026 depuis l’inventaire prouvé (tableaux, clôture, relevés), écart bloquant, source citée', () => {
   const F25 = fec();
   const biens = [{ nom: 'Saint-Maurice', quotePart: 64.1, prets: [{ banque: 'BRED', numero: '06146137', quotePart: 'bien' }] }];
   const P = [papier('bred-rectif-06146137.txt', 'x/2026-01-09 - BRED tableau.pdf')];

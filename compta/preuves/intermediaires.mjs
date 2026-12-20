@@ -2,8 +2,9 @@
 // Robot « Comptes intermédiaires » (plan de reconstruction, étape 3 ; règles 4, 6, 11). Sans IA. Lecture seule.
 //   node compta/preuves/intermediaires.mjs --an=2025
 // Pour chaque source de config/intermediaires.json (un intermédiaire, un ou plusieurs biens) : télécharge ses pièces depuis
-// OneDrive par l'appli (/api/compta, dossiers LMNP<aa> et LMNP<aa-1>) ou les lit dans le dépôt (source « depot »), les lit
-// (compta/preuves/pieces.js), prend les lignes du journal de banque déjà chargées (étape 2B) et le FEC du cabinet de l'année,
+// OneDrive par l'appli (/api/compta, dossiers LMNP<aa> et LMNP<aa-1> ; export cumulé : LMNP<aa> ou LMNP<aa+1>), les lit
+// (compta/preuves/pieces.js), prend les lignes du journal de banque déjà chargées (étape 2B) et le FEC du cabinet de l'année
+// (OneDrive, jamais le dépôt public),
 // puis juge (compta/preuves/intermediaires.js) : chaque mouvement d'une pièce = une opération de banque au centime, chaque
 // opération de l'intermédiaire a sa pièce, totaux de l'année = FEC, solde au 31/12 expliqué. Un écart ne bloque plus s'il est
 // inscrit dans compta/ecarts-acceptes.json avec la même empreinte.
@@ -11,7 +12,7 @@
 // Code de sortie 1 au moindre écart non inscrit, pièce injoignable ou FEC absent.
 
 import crypto from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { LECTEURS, VERSION_PIECES } from './pieces.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
@@ -20,8 +21,12 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] 
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
 
-/** texte d'une pièce : PDF lu par pdftotext -layout, CSV ou texte en UTF-8 */
-export const texteDePiece = (/** @type {string} */ nom, /** @type {Buffer} */ octets) => (/\.pdf$/i.test(nom) ? texteDuPdf(octets) : octets.toString('utf8'));
+/** texte en UTF-8, sinon Windows-1252 (FEC du cabinet : export Windows, « à » sur un octet) ; jamais de caractère perdu en silence */
+export function texteBrut(/** @type {Buffer} */ octets) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(octets); } catch { return new TextDecoder('windows-1252').decode(octets); }
+}
+/** texte d'une pièce : PDF lu par pdftotext -layout, CSV ou texte en UTF-8 (sinon Windows-1252) */
+export const texteDePiece = (/** @type {string} */ nom, /** @type {Buffer} */ octets) => (/\.pdf$/i.test(nom) ? texteDuPdf(octets) : texteBrut(octets));
 
 /**
  * écarts inscrits qui ne correspondent plus à aucun écart du juge (à retirer du registre : jamais silencieux)
@@ -35,13 +40,14 @@ async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
   const cfg = JSON.parse(readFileSync(new URL('config/intermediaires.json', RACINE), 'utf8'));
   const inscrits = JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || [];
-  const cheminFec = new URL(cfg.fec.replace('{an}', String(AN)), RACINE);
-  const fec = existsSync(cheminFec) ? lireFec(readFileSync(cheminFec, 'utf8')) : null;
+  const f = await appli(`op=fec&an=${AN}`);
+  const octetsFec = f.ok ? Buffer.from(f.contenu, 'base64') : null;
+  const fec = octetsFec && crypto.createHash('sha256').update(octetsFec).digest('hex') === f.empreinte ? lireFec(texteBrut(octetsFec)) : null;
   const lignes = await appli(`op=lignes&an=${AN}`);
   if (!lignes.ok) { console.log(`::error::journal de banque : ${sansChiffre(lignes.erreur)}`); process.exit(1); }
   const pieces = await appli(`op=pieces&an=${AN}`);
   if (!pieces.ok) { console.log(`::error::pièces des intermédiaires : ${sansChiffre(pieces.erreur)}`); process.exit(1); }
-  console.log(`${AN} : ${lignes.lignes.length} lignes de banque, FEC ${fec ? 'lu' : 'ABSENT'}, lecteurs ${VERSION_PIECES}`);
+  console.log(`${AN} : ${lignes.lignes.length} lignes de banque, FEC ${fec ? 'lu' : `ABSENT (${f.ok ? 'empreinte fausse' : sansChiffre(f.erreur)})`}, lecteurs ${VERSION_PIECES}`);
   let bloquants = 0;
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {
@@ -49,22 +55,16 @@ async function main() {
     if (!lire) { bloquants++; console.log(`ÉCART ${s.id} : lecteur inconnu`); continue; }
     /** @type {any[]} */ const docs = [];
     let illisibles = 0, nb = 0;
-    if (s.depot) {
-      const f = new URL(s.depot, RACINE);
-      if (!existsSync(f)) { bloquants++; console.log(`ÉCART ${s.id} : export du dépôt absent`); continue; }
-      nb = 1; docs.push(...lire(readFileSync(f, 'utf8'), s.depot.split('/').pop(), s));
-    } else {
-      const liste = pieces.sources.find((/** @type {any} */ x) => x.id === s.id) || { annee: [], precedente: [] };
-      for (const [f, precedente] of [...liste.precedente.map((/** @type {any} */ x) => [x, true]), ...liste.annee.map((/** @type {any} */ x) => [x, false])]) {
-        const p = await appli(`op=piece&source=${encodeURIComponent(s.id)}&id=${encodeURIComponent(f.id)}`);
-        const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
-        if (!octets || crypto.createHash('sha256').update(octets).digest('hex') !== p.empreinte) { illisibles++; continue; }
-        nb++;
-        // pièce du dossier de l'année d'avant : sert seulement à relier un paiement de janvier (jamais jugée ici)
-        try { docs.push(...lire(texteDePiece(f.nom, octets), f.nom, s).map((d) => (precedente ? { ...d, precedente: true } : d))); } catch { illisibles++; }
-      }
-      if (!liste.annee.length) { bloquants++; console.log(`ÉCART ${s.id} : aucune pièce ${AN} rangée`); continue; }
+    const liste = pieces.sources.find((/** @type {any} */ x) => x.id === s.id) || { annee: [], precedente: [] };
+    for (const [f, precedente] of [...liste.precedente.map((/** @type {any} */ x) => [x, true]), ...liste.annee.map((/** @type {any} */ x) => [x, false])]) {
+      const p = await appli(`op=piece&source=${encodeURIComponent(s.id)}&id=${encodeURIComponent(f.id)}`);
+      const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
+      if (!octets || crypto.createHash('sha256').update(octets).digest('hex') !== p.empreinte) { illisibles++; continue; }
+      nb++;
+      // pièce du dossier de l'année d'avant : sert seulement à relier un paiement de janvier (jamais jugée ici)
+      try { docs.push(...lire(texteDePiece(f.nom, octets), f.nom, s).map((d) => (precedente ? { ...d, precedente: true } : d))); } catch { illisibles++; }
     }
+    if (!liste.annee.length) { bloquants++; console.log(`ÉCART ${s.id} : aucune pièce ${AN} rangée`); continue; }
     if (illisibles) { bloquants++; console.log(`ÉCART ${s.id} : ${illisibles} pièce(s) injoignable(s) ou illisible(s)`); }
     // 1er passage : relever les valeurs des écarts ; le serveur les signe (HMAC, clé gardée chez lui) ; 2e passage : juger
     /** @type {{ source: string, cle: string, valeur: string|number }[]} */ const valeurs = [];
