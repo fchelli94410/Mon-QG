@@ -49,9 +49,14 @@ const CHAMPS_DOC = new Set(['nom', 'sources', 'modifie', 'pages', 'origine', 've
 // objets simples et tableaux seulement (une Map, une Date ou une classe sont refusées : rangées vides en JSON)
 const JSON_SUR = (o) => o === null || typeof o === 'string' || typeof o === 'boolean' || (typeof o === 'number' && Number.isFinite(o)) || (typeof o === 'object' && (Array.isArray(o) || Object.getPrototypeOf(o) === Object.prototype) && Object.values(o).every(JSON_SUR));
 // noms de champs déduits, refusés aussi dans « champs » (relecture 3), quelle que soit l'écriture
-const MOTS_DEDUITS = ['entite', 'bien', 'exercice', 'annee', 'societe', 'nature', 'intermediaire', 'comptepcg', 'categorie', 'classement', 'logement', 'proprietaire'];
+const MOTS_DEDUITS = ['entite', 'bien', 'exercice', 'annee', 'societe', 'nature', 'intermediaire', 'comptepcg', 'categorie', 'classement', 'logement', 'proprietaire', 'year', 'property', 'company', 'entity', 'category', 'owner', 'lot'];
 const nomSimple = (k) => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
 const dateVraie = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
+// relecture 4 : chaque champ permis a son TYPE (un objet glissé dans « reference » portait des valeurs déduites)
+const TEXTE = (x) => x === null || typeof x === 'string';
+const TYPES_FAIT = { libelle_imprime: TEXTE, tiers_imprime: TEXTE, reference: TEXTE, date: TEXTE, periode_imprimee: TEXTE, montant: () => true /* contrôlé par montantsEntiers */, devise: TEXTE, compte_fec: TEXTE, sens_fec: TEXTE, journal_fec: TEXTE, champs: (x) => x !== null && typeof x === 'object' && !Array.isArray(x) };
+const TYPES_DOC = { nom: (x) => typeof x === 'string', sources: (x) => Array.isArray(x) && x.every((y) => typeof y === 'string'), modifie: TEXTE, pages: (x) => x === null || (Number.isInteger(x) && x >= 0), origine: (x) => typeof x === 'string', version_code: TEXTE, texte_sha: (x) => x === null || (typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) };
+const typer = (v, types, quoi) => { for (const [k, x] of Object.entries(v)) verifier(types[k](x), `${quoi} : « ${k} » de type invalide`); };
 function champsListe(v, permis, quoi) {
   verifier(v && typeof v === 'object' && !Array.isArray(v), `${quoi} : valeur = objet`);
   for (const k of Object.keys(v)) verifier(permis.has(k), `${quoi} : champ « ${k} » refusé (liste blanche ; un champ déduit va dans le jeu du robot)`);
@@ -60,7 +65,7 @@ function champsListe(v, permis, quoi) {
 const toutEntier = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (typeof x === 'number') verifier(Number.isInteger(x), `${quoi} : « ${k} » nombre entier (centimes) attendu`); if (x && typeof x === 'object') toutEntier(x, quoi); } };
 const montantsEntiers = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (/montant/i.test(k) && x !== null) verifier(Number.isInteger(x), `${quoi} : « ${k} » en centimes entiers`); if (x && typeof x === 'object') montantsEntiers(x, quoi); } };
 export function valeurFait(v) {
-  champsListe(v, CHAMPS_FAIT, 'fait');
+  champsListe(v, CHAMPS_FAIT, 'fait'); typer(v, TYPES_FAIT, 'fait');
   if (v.champs !== undefined) {
     verifier(v.champs && typeof v.champs === 'object' && !Array.isArray(v.champs), 'fait : champs = objet');
     for (const [c, x] of Object.entries(v.champs)) {
@@ -73,7 +78,7 @@ export function valeurFait(v) {
   return { ...v };
 }
 export function valeurDoc(v) {
-  champsListe(v, CHAMPS_DOC, 'doc');
+  champsListe(v, CHAMPS_DOC, 'doc'); typer(v, TYPES_DOC, 'doc');
   verifier(typeof v.nom === 'string' && v.nom.length > 0, 'doc : nom obligatoire');
   verifier(['texte', 'ocr', 'tableur'].includes(v.origine), 'doc : origine = texte, ocr ou tableur');
   return { ...v };

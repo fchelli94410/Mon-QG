@@ -155,3 +155,15 @@ test('relecture 3 : champ déduit dans « champs », Map, date impossible, monta
   assert.equal(await f.jeuActif('r', 2025), null, 'aucune fin écrite après un conflit');
   assert.equal((await st.lire([j])).size, 0, 'aucun jeu écrit après un conflit');
 });
+
+test('relecture 4 : champ permis mais mal typé refusé (objet dans reference, pages en texte) ; verrous et facturesEcrire gardés en production', async () => {
+  const { creerFaits, stockageMemoire } = await charger();
+  const f = creerFaits(stockageMemoire());
+  const k = `fait:piece:${SHA}:p1r1:v1`;
+  for (const v of [{ reference: { bien: 'x', exercice: 2025 } }, { libelle_imprime: ['a'] }, { montant: '12' }, { champs: { year: 2025 } }]) await assert.rejects(f.ajouter([[k, v]]), /type|déduit|entiers/, JSON.stringify(v));
+  await assert.rejects(f.ajouter([[`doc:${SHA}:v1`, { nom: 'a.pdf', origine: 'texte', pages: 'abc' }]]), /type/);
+  const { baseSupabase } = await import('../api/_coeur/base.js');
+  const b = baseSupabase();
+  await assert.rejects(b.prendreVerrou('fin' + ':r:2025:x', 1000), /réservée/);
+  await assert.rejects(b.lacherVerrou('fin' + ':r:2025:x'), /réservée/);
+});

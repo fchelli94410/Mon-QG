@@ -134,6 +134,7 @@ export function baseSupabase() {
     // 03/12 : verrou atomique dans qg_etat (clé unique) : insertion si absent, sinon reprise seulement s'il est périmé
     // (mise à jour conditionnelle : un seul appel gagne, même lancé à la même milliseconde).
     async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
+      if (/^(doc|fait|jeu|fin):/.test(String(cle))) throw new Error('clé réservée à api/_faits.js (ajout seul)'); 
       const maj = new Date(maintenant).toISOString();
       try { await rest('qg_etat', { method: 'POST', body: [{ cle, valeur: { pris: maj }, maj }], prefer: 'return=minimal' }); return true; }
       catch (e) { if (!(e instanceof Conflit)) throw e; }
@@ -141,7 +142,7 @@ export function baseSupabase() {
       const r = await rest(`qg_etat?cle=eq.${enc(cle)}&maj=lt.${enc(avant)}`, { method: 'PATCH', body: { valeur: { pris: maj }, maj }, prefer: 'return=representation' });
       return !!(r && r.length);
     },
-    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { const filtre = pris ? '&valeur->>pris=eq.' + enc(new Date(pris).toISOString()) : ''; await rest(`qg_etat?cle=eq.${enc(cle)}${filtre}`, { method: 'DELETE', prefer: 'return=minimal' }); }, // C119 : pris = seulement ce verrou
+    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { if (/^(doc|fait|jeu|fin):/.test(String(cle))) throw new Error('clé réservée à api/_faits.js (ajout seul)'); const filtre = pris ? '&valeur->>pris=eq.' + enc(new Date(pris).toISOString()) : ''; await rest(`qg_etat?cle=eq.${enc(cle)}${filtre}`, { method: 'DELETE', prefer: 'return=minimal' }); }, // C119 : pris = seulement ce verrou
     async etats(prefixe) {
       // « _ » est un joker d'un caractère pour like : il se reconnaît lui-même ; on refiltre exactement ensuite
       // audit 03/12 : toutes les pages (avant : 1 000 lignes au plus, sans le dire)

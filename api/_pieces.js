@@ -202,7 +202,7 @@ export function depotSupabase(opts = {}) {
       }
     },
     // 05/12 : liste des fichiers gardée 30 min (qg_etat) : 6 robots ne relistent pas OneDrive à chaque lot (OneDrive saturait)
-    async facturesEcrire(l, prefixe = CLE_FACTURE) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: prefixe + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
+    async facturesEcrire(l, prefixe = CLE_FACTURE) { refuserFaits(l.map((x) => prefixe + x.id)); await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: prefixe + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     async listeLire(c) { const l = (await appel(`qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] && Date.now() - Date.parse(l[0].maj) < LISTE_MS ? l[0].valeur : null; },
     async listeEcrire(c, valeur) { refuserFaits([c]); await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     // 06/12 (CON1) : registre des empreintes dans qg_etat (sans durée de vie), et toutes les fiches lues (par pages de 1 000)
