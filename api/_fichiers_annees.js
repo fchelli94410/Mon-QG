@@ -2,6 +2,7 @@
 // Sorti de api/_souvenirs.js le 15/12 (D203 : contrôles de nuit coupés à 45 s, fichier au plafond de taille).
 import { lireMemoire as sb, memoireActive, PREFIXE_FICHIER } from './_souvenirs.js';
 import { dayParis } from './_dossiers.js';
+import { garderEcritureEtat } from './_faits.js';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { waitUntil } from '@vercel/functions';
 const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
@@ -26,7 +27,8 @@ export async function fichiersDesAnnees(ans, o = {}) {
 // que celle en base (deux reconstructions en même temps). Changement non noté = tête marquée périmée (relue en entier), sinon erreur levée,
 // jamais en silence. Aucune suppression (règle SEC1, tests/interdits.test.js) : seuls les changements récents sont relus.
 export const LISTE_GARDEE = { cle: 'listefichiers', ajout: 'listefichiers:+:', ageMaxJours: 1, ajoutsMax: 3000 };
-const etatPost = (lignes, prefer = 'resolution=merge-duplicates,return=minimal') => sb('qg_etat?on_conflict=cle', { method: 'POST', body: lignes, prefer });
+// lot base 1 : lireMemoire applique déjà garderEcritureEtat ; appel explicite ici pour le test statique des écrivains de qg_etat
+const etatPost = (lignes, prefer = 'resolution=merge-duplicates,return=minimal') => (garderEcritureEtat('qg_etat', 'POST', lignes), sb('qg_etat?on_conflict=cle', { method: 'POST', body: lignes, prefer }));
 let enCours = /** @type {Promise<any> | null} */ (null);
 export const reconstructionEnCours = () => enCours || Promise.resolve();
 async function lirePages(filtre) { // pages de 1 000 lignes (plafond de Supabase), triées par clé ; « + » encodé (%2B), jamais lu comme une espace

@@ -1,3 +1,4 @@
+import { refuserClesFaits, garderEcritureEtat } from '../_faits.js';
 // Cœur de Mon QG — accès à la base (Supabase/Postgres). Une seule porte d'entrée pour lire et écrire.
 // La base refuse physiquement deux éléments ouverts avec la même clé (index unique) : c'est la garantie anti-doublon,
 // même si deux appareils ou deux robots écrivent à la même seconde.
@@ -52,11 +53,12 @@ export function baseMemoire(depart = {}) {
     async etatEcrire(cle, valeur) { kv.set(cle, valeur); },
     // 03/12 : verrou (un seul tri à la fois) : pris si libre ou périmé (plus vieux que dureeMs)
     async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
+      refuserClesFaits([cle]);
       const v = verrous.get(cle);
       if (v != null && maintenant - v < dureeMs) return false;
       verrous.set(cle, maintenant); return true;
     },
-    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { const v = verrous.get(cle); if (pris == null || (v != null && new Date(v).toISOString() === new Date(pris).toISOString())) verrous.delete(cle); }, // C119 : pris = seulement ce verrou
+    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { refuserClesFaits([cle]); const v = verrous.get(cle); if (pris == null || (v != null && new Date(v).toISOString() === new Date(pris).toISOString())) verrous.delete(cle); }, // C119 : pris = seulement ce verrou
     async etats(prefixe) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), v])); },
     // filtre : valeur exacte, liste de valeurs, ou { gte: v } (à partir de v ; MES2 lit l'historique des 31 derniers jours)
     async lire(table, filtre = {}) {
@@ -94,6 +96,7 @@ export const baseActive = () => !!(url() && cle());
  * @param {{ method?: string, body?: any, prefer?: string }} [opts]
  */
 async function rest(chemin, { method = 'GET', body, prefer } = {}) {
+  garderEcritureEtat(chemin, method, body); // lot base 1 : aucune clé de fait écrite hors api/_faits.js
   if (!baseActive()) throw new Error('base pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY)');
   let dernier;
   for (let essai = 0; essai < 3; essai++) {
@@ -126,11 +129,14 @@ const enc = (v) => encodeURIComponent(String(v));
 export function baseSupabase() {
   return {
     async etatEcrire(cle, valeur) {
+      // lot base 1 (20/12/2026) : clés des faits prouvés réservées à api/_faits.js (ajout seul)
+      refuserClesFaits([cle]);
       await rest('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
     },
     // 03/12 : verrou atomique dans qg_etat (clé unique) : insertion si absent, sinon reprise seulement s'il est périmé
     // (mise à jour conditionnelle : un seul appel gagne, même lancé à la même milliseconde).
     async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
+      refuserClesFaits([cle]);
       const maj = new Date(maintenant).toISOString();
       try { await rest('qg_etat', { method: 'POST', body: [{ cle, valeur: { pris: maj }, maj }], prefer: 'return=minimal' }); return true; }
       catch (e) { if (!(e instanceof Conflit)) throw e; }
@@ -138,7 +144,7 @@ export function baseSupabase() {
       const r = await rest(`qg_etat?cle=eq.${enc(cle)}&maj=lt.${enc(avant)}`, { method: 'PATCH', body: { valeur: { pris: maj }, maj }, prefer: 'return=representation' });
       return !!(r && r.length);
     },
-    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { const filtre = pris ? '&valeur->>pris=eq.' + enc(new Date(pris).toISOString()) : ''; await rest(`qg_etat?cle=eq.${enc(cle)}${filtre}`, { method: 'DELETE', prefer: 'return=minimal' }); }, // C119 : pris = seulement ce verrou
+    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { refuserClesFaits([cle]); const filtre = pris ? '&valeur->>pris=eq.' + enc(new Date(pris).toISOString()) : ''; await rest(`qg_etat?cle=eq.${enc(cle)}${filtre}`, { method: 'DELETE', prefer: 'return=minimal' }); }, // C119 : pris = seulement ce verrou
     async etats(prefixe) {
       // « _ » est un joker d'un caractère pour like : il se reconnaît lui-même ; on refiltre exactement ensuite
       // audit 03/12 : toutes les pages (avant : 1 000 lignes au plus, sans le dire)

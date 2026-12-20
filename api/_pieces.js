@@ -8,6 +8,7 @@
 // (sourcesNonLues, fiable = false, bandeau orange). Fiche peu sûre → jamais « ok » seule : le fichier va dans « à classer ».
 // Ce module ne dépend pas de _lmnp.js au chargement (pas d'import circulaire) : les sources de fichiers l'importent à la demande.
 
+import { refuserClesFaits, garderEcritureEtat } from './_faits.js';
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
@@ -163,11 +164,14 @@ export const messageFiches = (erreur) => `Fiches des pièces non lues (${erreur}
 // ---------- Base des fiches (Supabase, table qg_pieces) ----------
 // Même accès que le cœur (api/_coeur/base.js) : SUPABASE_URL + clé de service. Jamais d'erreur muette : une lecture en échec lève.
 // opts.fetch : remplaçable dans les tests (aucun réseau).
+// lot base 1 (20/12/2026) : les clés des faits prouvés (doc:, fait:, jeu:, fin:) ne s'écrivent que par api/_faits.js (ajout seul)
+const refuserFaits = refuserClesFaits; // lot base 1 : garde commune de api/_faits.js
 /** @param {{ fetch?: any }} [opts] */
 export function depotSupabase(opts = {}) {
   const url = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   const appel = async (chemin, init = {}) => {
+    garderEcritureEtat(chemin, init.method, typeof init.body === 'string' ? JSON.parse(init.body) : init.body); // lot base 1
     if (!url() || !cle()) throw new Error('base pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY)');
     const r = await (opts.fetch || fetch)(`${url()}/rest/v1/${chemin}`, { ...init, headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), 'Content-Type': 'application/json', ...(init.headers || {}) } });
     const t = await r.text();
@@ -200,9 +204,9 @@ export function depotSupabase(opts = {}) {
       }
     },
     // 05/12 : liste des fichiers gardée 30 min (qg_etat) : 6 robots ne relistent pas OneDrive à chaque lot (OneDrive saturait)
-    async facturesEcrire(l, prefixe = CLE_FACTURE) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: prefixe + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
+    async facturesEcrire(l, prefixe = CLE_FACTURE) { refuserFaits(l.map((x) => prefixe + x.id)); await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: prefixe + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     async listeLire(c) { const l = (await appel(`qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] && Date.now() - Date.parse(l[0].maj) < LISTE_MS ? l[0].valeur : null; },
-    async listeEcrire(c, valeur) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
+    async listeEcrire(c, valeur) { refuserFaits([c]); await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     // 06/12 (CON1) : registre des empreintes dans qg_etat (sans durée de vie), et toutes les fiches lues (par pages de 1 000)
     async etatLire(c) { const l = (await appel(`qg_etat?select=valeur&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] ? l[0].valeur : null; },
     // 06/12 (COL21) : par pages de 1 000 (les contrôles des factures dépassent la limite d'une seule lecture)
@@ -211,9 +215,10 @@ export function depotSupabase(opts = {}) {
       for (let n = 0; n < 50; n++) {
         const l = (await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(p + '*')}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
         out.push(...l.map((/** @type {any} */ x) => x.valeur));
-        if (l.length < 1000) break;
+        if (l.length < 1000) return out;
       }
-      return out;
+      // lot base 1 (relecture) : plafond atteint = erreur, jamais une lecture coupée en silence
+      throw new Error(`etatPrefixe ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
     },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
     // 20/12 (lot 13, base des pièces) : plusieurs clés en une lecture (lots de 80, en parallèle) : une recherche reste sous 3 s
@@ -227,6 +232,7 @@ export function depotSupabase(opts = {}) {
     },
     // 20/12 (lot 14) : plusieurs clés en une écriture (lots de 2 Mo au plus : corps de requête Supabase raisonnable)
     async etatEcrirePlusieurs(paires) {
+      refuserFaits(paires.map(([c]) => c));
       const maj = new Date().toISOString(), /** @type {any[][]} */ lots = [[]];
       let taille = 0;
       for (const [cle, valeur] of paires) {

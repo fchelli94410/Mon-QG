@@ -22,6 +22,7 @@
 // Fonctions pures testées par tests/controle-du-controle.test.js ; op garde quoi=controle-du-controle (robot « Contrôles de
 // nuit », .github/workflows/controles-nuit.yml, sorti du robot de sauvegarde le 07/12).
 import { webcrypto } from 'node:crypto';
+import { refuserClesFaits } from './_faits.js';
 import { statutSite, dateParis, derniereConfirmation, CLE_RELEVES } from './_sites.js';
 import { valeurEtat } from './_etat.js';
 import { identifiantHorsFormat, normaliser, memeValeur, comparerChamp } from './_formats.js';
@@ -299,6 +300,7 @@ async function uneNuit({ lire, ecrire, lireSites, graine, maintenant = new Date(
  * @param {(path: string, o?: any) => Promise<any>} sb @param {string} k @param {any} valeur @param {string | null | undefined} majAvant
  */
 export async function ecrireSiInchange(sb, k, valeur, majAvant) {
+  refuserClesFaits([k]); // lot base 1
   const maj = new Date().toISOString(), conflit = () => Object.assign(new Error('journal écrit entre-temps'), { conflitVersion: true });
   if (majAvant) {
     const r = await sb(`qg_etat?cle=eq.${encodeURIComponent(k)}&maj=eq.${encodeURIComponent(majAvant)}`, { method: 'PATCH', body: { valeur, maj }, prefer: 'return=representation' });
