@@ -100,12 +100,17 @@ do $$ declare t text; begin
 end $$;
 
 -- Vues : réponse par un simple filtre, en lisant seulement le jeu actif de chaque robot.
-create or replace view compta_jeux_actifs as
+-- Vues avec les droits de l'appelant (security_invoker) : la RLS des tables s'applique aussi à travers les vues.
+create or replace view compta_jeux_actifs with (security_invoker = true) as
   select distinct on (robot, exercice) robot, exercice, jeu, fini_le from compta_fins order by robot, exercice, fini_le desc;
 
-create or replace view compta_lignes_actives as
+create or replace view compta_lignes_actives with (security_invoker = true) as
   select a.robot, l.* from compta_jeu_lignes l join compta_jeux_actifs a on a.jeu = l.jeu;
 
 -- Exemple : revenus d'un intermédiaire pour un bien et un exercice :
 --   select sum(montant) from compta_lignes_actives where robot = 'intermediaires' and type = 'produit'
---     and intermediaire = 'abritel' and bien = 'arles' and exercice = 2025 and statut = 'prouve';
+--     and intermediaire = '<id intermediaire>' and bien = '<id bien>' and exercice = <annee> and statut = 'prouve';
+
+-- Aucun accès public : seule la clé du serveur (service_role) lit et ajoute.
+revoke all on compta_docs, compta_doc_sources, compta_faits, compta_jeux, compta_jeu_lignes, compta_fins,
+  compta_jeux_actifs, compta_lignes_actives from anon, authenticated;

@@ -11,7 +11,7 @@
 // Seul ce module écrit ces préfixes (test anti-contournement : tests/compta-faits.test.js).
 import { createHash } from 'node:crypto';
 
-const PREFIXES = ['doc:', 'fait:', 'jeu:', 'fin:'];
+export const PREFIXES_FAITS = ['doc:', 'fait:', 'jeu:', 'fin:'];
 const SHA = /^[0-9a-f]{64}$/;
 const MOT = /^[a-z][a-z0-9-]{0,39}$/;
 const VERSION = /^[A-Za-z0-9._-]{1,40}$/;
@@ -41,12 +41,39 @@ export function cleFait({ type, sha, page, rang, position, version }) {
   return `fait:${type}:${sha}:${lieu}:${version}`;
 }
 
-// Un fait ne garde que des valeurs imprimées ; un champ déduit est refusé (il appartient au jeu du robot)
+// Un fait ne garde que des valeurs imprimées ; un champ déduit est refusé (il appartient au jeu du robot), à toute profondeur,
+// quelle que soit l'écriture (majuscules, accents) ; montant en centimes entiers ; aucune valeur undefined (perdue en JSON)
+const nomSimple = (k) => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const DEDUITS_SIMPLES = new Set(DEDUITS.map(nomSimple));
 export function valeurFait(v) {
-  const sortie = { ...v };
-  for (const k of DEDUITS) verifier(!(k in sortie), `fait : « ${k} » est déduit, il va dans le jeu du robot, jamais dans le fait`);
-  if ('montant' in sortie && sortie.montant !== null) verifier(Number.isInteger(sortie.montant), 'fait : montant en centimes entiers');
-  return sortie;
+  verifier(v && typeof v === 'object' && !Array.isArray(v), 'fait : valeur = objet');
+  const parcourir = (o) => {
+    if (o === undefined) throw new Error('fait : valeur undefined refusée');
+    if (!o || typeof o !== 'object') return;
+    for (const [k, x] of Object.entries(o)) {
+      verifier(!Array.isArray(o) ? !DEDUITS_SIMPLES.has(nomSimple(k)) : true, `fait : « ${k} » est déduit, il va dans le jeu du robot, jamais dans le fait`);
+      parcourir(x);
+    }
+  };
+  parcourir(v);
+  if ('montant' in v && v.montant !== null) verifier(Number.isInteger(v.montant), 'fait : montant en centimes entiers');
+  return { ...v };
+}
+const FORME = {
+  doc: /^doc:[0-9a-f]{64}:[A-Za-z0-9._-]{1,40}$/,
+  fait: /^fait:[a-z][a-z0-9-]{0,39}:[0-9a-f]{64}:(p[1-9]\d*r[1-9]\d*|o\d+):[A-Za-z0-9._-]{1,40}$/,
+  jeu: /^jeu:([a-z][a-z0-9-]{0,39}):(\d{4}):[0-9a-f]{64}$/,
+  fin: /^fin:[a-z][a-z0-9-]{0,39}:\d{4}:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+};
+// contrôle complet d'une paire avant écriture : forme de la clé, contenu du fait, empreinte du jeu, jeu de la fin
+function controlerPaire([k, v]) {
+  const p = String(k).split(':')[0];
+  verifier(FORME[p] && FORME[p].test(k), `clé ${String(k).slice(0, 60)} : forme refusée (préfixe non réservé aux faits ou source absente)`);
+  const sansUndefined = (o) => o !== undefined && (!o || typeof o !== 'object' || Object.values(o).every(sansUndefined));
+  verifier(sansUndefined(v), `clé ${String(k).slice(0, 40)} : valeur undefined refusée (perdue en JSON)`);
+  if (p === 'fait') valeurFait(v);
+  if (p === 'jeu') { const [, robot, ex] = /** @type {RegExpExecArray} */ (FORME.jeu.exec(k)); verifier(cleJeu(robot, Number(ex), v) === k, `jeu ${k.slice(0, 40)} : empreinte différente du contenu`); }
+  if (p === 'fin') verifier(v && FORME.jeu.test(String(v.jeu)), 'fin : clé de jeu absente ou invalide');
 }
 
 export const cleJeu = (robot, exercice, contenu) => {
@@ -71,9 +98,13 @@ export function creerFaits(stockage) {
   return {
     /** @param {[string, any][]} paires */
     async ajouter(paires) {
-      for (const [k] of paires) verifier(PREFIXES.some((p) => String(k).startsWith(p)), `clé ${String(k).slice(0, 40)} : préfixe non réservé aux faits`);
+      for (const paire of paires) controlerPaire(paire);
       verifier(new Set(paires.map(([k]) => k)).size === paires.length, 'ajout : clé en double dans le même envoi');
-      const ecrites = await stockage.inserer(paires);
+      // une fin ne vise qu'un jeu déjà écrit ou écrit dans le même envoi (jeux d'abord, fin ensuite)
+      const finsJeux = paires.filter(([k]) => k.startsWith('fin:')).map(([, v]) => v.jeu).filter((j) => !paires.some(([k]) => k === j));
+      if (finsJeux.length) { const lu = await stockage.lire(finsJeux); for (const j of finsJeux) verifier(lu.has(j), `fin : jeu ${j.slice(0, 40)} introuvable`); }
+      const ordre = [...paires].sort(([a], [b]) => (a.startsWith('fin:') ? 1 : 0) - (b.startsWith('fin:') ? 1 : 0));
+      const ecrites = await stockage.inserer(ordre);
       const deja = paires.filter(([k]) => !ecrites.has(k));
       if (deja.length) {
         const lu = await stockage.lire(deja.map(([k]) => k));
@@ -138,12 +169,17 @@ export function stockageQgEtat(opts = {}) {
       for (const r of res) for (const l of r || []) out.set(l.cle, l.valeur);
       return out;
     },
+    // pagination par clé (cle > dernière lue), arrêt sur une page vide seulement : une page courte (limite du serveur)
+    // ne coupe jamais la lecture
     async tranche(prefixe, max) {
       const out = [];
-      for (let n = 0; out.length < max; n++) {
-        const l = (await appel(`qg_etat?select=cle,valeur&cle=gte.${encodeURIComponent(prefixe)}&cle=lt.${encodeURIComponent(fin(prefixe))}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+      let apres = null;
+      while (out.length < max) {
+        const bas = apres === null ? `cle=gte.${encodeURIComponent(prefixe)}` : `cle=gt.${encodeURIComponent(apres)}`;
+        const l = (await appel(`qg_etat?select=cle,valeur&${bas}&cle=lt.${encodeURIComponent(fin(prefixe))}&order=cle&limit=1000`)) || [];
+        if (!l.length) break;
         out.push(...l);
-        if (l.length < 1000) break;
+        apres = l[l.length - 1].cle;
       }
       return out.slice(0, max);
     }

@@ -63,9 +63,9 @@ test('jeu actif = fin la plus récente ; un passage sans fin n\'est jamais lu', 
 test('tranche : erreur si le plafond est atteint (jamais une coupure silencieuse)', async () => {
   const { creerFaits, stockageMemoire } = await charger();
   const f = creerFaits(stockageMemoire());
-  await f.ajouter(Array.from({ length: 5 }, (_, i) => [`fin:r:2025:2026-12-0${i + 1}T00:00:00.000Z`, { i }]));
-  assert.equal((await f.tranche('fin:r:2025:', { max: 10 })).length, 5);
-  await assert.rejects(f.tranche('fin:r:2025:', { max: 4 }), /plafond/);
+  await f.ajouter(Array.from({ length: 5 }, (_, i) => [`doc:${SHA}:v${i + 1}`, { i }]));
+  assert.equal((await f.tranche(`doc:${SHA}:`, { max: 10 })).length, 5);
+  await assert.rejects(f.tranche(`doc:${SHA}:`, { max: 4 }), /plafond/);
 });
 
 test('stockage qg_etat : POST ignore-duplicates + return=representation, lecture par tranche gte/lt (sans like)', async () => {
@@ -82,20 +82,24 @@ test('stockage qg_etat : POST ignore-duplicates + return=representation, lecture
     }
     const gte = u.searchParams.get('cle')?.startsWith('in.') ? null : u.searchParams.getAll('cle');
     if (gte) {
-      const bas = gte.find((x) => x.startsWith('gte.')).slice(4), haut = gte.find((x) => x.startsWith('lt.')).slice(3);
-      return new Response(JSON.stringify([...base].filter(([k]) => k >= bas && k < haut).map(([cle, valeur]) => ({ cle, valeur }))), { status: 200 });
+      const ge = gte.find((x) => x.startsWith('gte.')), gt = gte.find((x) => x.startsWith('gt.')), haut = gte.find((x) => x.startsWith('lt.')).slice(3);
+      const ok = (k) => (ge ? k >= ge.slice(4) : k > gt.slice(3)) && k < haut;
+      // page courte volontaire (2 lignes) : la lecture doit continuer jusqu'à une page vide
+      return new Response(JSON.stringify([...base].sort(([a], [b]) => (a < b ? -1 : 1)).filter(([k]) => ok(k)).slice(0, 2).map(([cle, valeur]) => ({ cle, valeur }))), { status: 200 });
     }
     const cles = decodeURIComponent(u.searchParams.get('cle').slice(4, -1)).split(',').map((x) => x.replace(/"/g, ''));
     return new Response(JSON.stringify(cles.filter((k) => base.has(k)).map((cle) => ({ cle, valeur: base.get(cle) }))), { status: 200 });
   };
   process.env.SUPABASE_URL = 'https://exemple.test'; process.env.SUPABASE_SERVICE_KEY = 'cle-test';
   const s = stockageQgEtat({ fetch });
-  const ins = await s.inserer([['fin:r:2025:a', { x: 1 }], ['fin:r:2025:b', { x: 2 }]]);
-  assert.deepEqual([...ins].sort(), ['fin:r:2025:a', 'fin:r:2025:b']);
+  const ins = await s.inserer([['fin:r:2025:a', { x: 1 }], ['fin:r:2025:b', { x: 2 }], ['fin:r:2025:c', { x: 3 }]]);
+  assert.deepEqual([...ins].sort(), ['fin:r:2025:a', 'fin:r:2025:b', 'fin:r:2025:c']);
+  base.set('fin:r:20250', { hors: 1 }); base.set('fin:r:2025;', { hors: 2 });
+  assert.equal((await s.inserer([['fin:r:2025:a', { x: 9 }]])).size, 0, 'clé existante : rien d’inséré');
   assert.match(appels[0].init.headers.Prefer, /ignore-duplicates/);
   assert.match(appels[0].init.headers.Prefer, /return=representation/);
   const t = await s.tranche('fin:r:2025:', 100);
-  assert.equal(t.length, 2);
+  assert.deepEqual(t.map((x) => x.cle), ['fin:r:2025:a', 'fin:r:2025:b', 'fin:r:2025:c'], 'pages courtes suivies, bornes exactes');
   assert.ok(!appels.some((a) => /like\./.test(a.url)));
 });
 
@@ -105,6 +109,24 @@ test('anti-contournement : seul api/_faits.js écrit les préfixes doc:, fait:, 
   for (const d of ['api', 'compta', 'robots', 'pc', 'scripts']) parcourir(d);
   // exceptions écrites, avec leur raison : api/_coeur/sites.js › source_id « doc:<id de mail> » d'une tâche (table des tâches, pas qg_etat)
   const permis = new Set([join('api', '_faits.js'), join('api', '_coeur', 'sites.js')]);
-  const fautifs = fichiers.filter((p) => !permis.has(p) && /['"`](doc|fait|jeu|fin):[$a-z{]/.test(readFileSync(p, 'utf8').replace(/^\s*\/\/.*$/gm, '')));
+  const fautifs = fichiers.filter((p) => !permis.has(p) && /['"`](doc|fait|jeu|fin):/.test(readFileSync(p, 'utf8').replace(/^\s*\/\/.*$/gm, '')));
   assert.deepEqual(fautifs, [], 'clés de faits écrites hors de api/_faits.js');
+});
+
+test('ajouter contrôle tout : champ déduit (même imbriqué ou accentué), montant non entier, fait sans source, jeu à empreinte fausse, fin sans jeu, undefined', async () => {
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await charger();
+  const f = creerFaits(stockageMemoire());
+  const k = `fait:piece:${SHA}:p1r1:v1`;
+  for (const v of [{ montant: 1, Bien: 'x' }, { montant: 1, champs: { entité: 'x' } }, { montant: 1.5 }, { montant: 1, date: undefined }]) await assert.rejects(f.ajouter([[k, v]]), /déduit|centimes|undefined/, JSON.stringify(v));
+  await assert.rejects(f.ajouter([['fait:x', { montant: 1 }]]), /forme/);
+  await assert.rejects(f.ajouter([[`jeu:r:2025:${'0'.repeat(64)}`, { n: 1 }]]), /empreinte/);
+  await assert.rejects(f.ajouter([[cleFin('r', 2025), { jeu: cleJeu('r', 2025, { n: 1 }) }]]), /introuvable/);
+});
+
+test('_pieces.js : etatEcrire et etatEcrirePlusieurs refusent les clés de faits', async () => {
+  const { depotSupabase } = await import('../api/_pieces.js');
+  process.env.SUPABASE_URL = 'https://exemple.test'; process.env.SUPABASE_SERVICE_KEY = 'cle-test';
+  const d = depotSupabase({ fetch: async () => new Response('', { status: 201 }) });
+  await assert.rejects(d.etatEcrire(`fait:piece:${SHA}:p1r1:v1`, {}), /réservée/);
+  await assert.rejects(d.etatEcrirePlusieurs([['jeu:r:2025:x', {}]]), /réservée/);
 });
