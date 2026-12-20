@@ -26,11 +26,11 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] 
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
 const DEBUT = Date.now();
-// le robot a 95 min (compta-classement.yml) : l'OCR des pièces rangées s'arrête à 24 min, la recherche des mails à 38 min,
-// la lecture de leurs pièces jointes à 80 min
+// le robot a 100 min (compta-classement.yml) : l'OCR des pièces rangées s'arrête à 24 min, la recherche des mails à 55 min,
+// la lecture de leurs pièces jointes à 85 min
 const FIN_ROBOT = DEBUT + 24 * 60 * 1000;
-const FIN_MAILS = DEBUT + 38 * 60 * 1000;
-const FIN_PJ = DEBUT + 80 * 60 * 1000;
+const FIN_MAILS = DEBUT + 55 * 60 * 1000;
+const FIN_PJ = DEBUT + 85 * 60 * 1000;
 const PJ_MAX_KO = 30 * 1024; // au-delà, l'appli refuse la pièce jointe (parts de 3 Mo)
 const OCR_PAGES_MAX = 8;
 const PART_EXCEPTIONS_MAX = 0.05;
@@ -78,8 +78,9 @@ async function telechargerPJ(/** @type {{ m: string, pj: string, ko: number }} *
   /** @type {Buffer[]} */ const parts = [];
   let empreinte = '', n = 1;
   for (let i = 0; i < n; i++) {
-    const q = await Promise.race([appli(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`), new Promise((ok) => setTimeout(() => ok({ ok: false }), 90000))]).catch(() => ({ ok: false }));
-    if (!q.ok || typeof q.contenu !== 'string') return { erreur: q.erreur === 'pièce jointe trop lourde' ? q.erreur : 'pièce jointe injoignable' };
+    const q = await Promise.race([appli(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`), new Promise((ok) => setTimeout(() => ok({ ok: false, erreur: 'délai du robot' }), 90000))]).catch(() => ({ ok: false, erreur: 'délai du robot' }));
+    // cause en mots fixes avec le code HTTP lu dans l'erreur (jamais le texte de l'erreur au journal)
+    if (!q.ok || typeof q.contenu !== 'string') return { erreur: q.erreur === 'pièce jointe trop lourde' ? q.erreur :  `pièce jointe injoignable (${((x) => (x ? x[1] || x[2] : ''))(/(?:Outlook|HTTP) ([1-5]\d\d)\b|\(([1-5]\d\d)\)/.exec(String(q.erreur || ''))) || (/délai|time|abort/i.test(String(q.erreur || '')) ? 'délai' : 'autre')})` };
     if (empreinte && q.empreinte !== empreinte) return { erreur: 'pièce jointe injoignable' };
     empreinte = String(q.empreinte); n = Number(q.parties) || 1;
     parts.push(Buffer.from(q.contenu, 'base64'));
@@ -213,12 +214,12 @@ async function main() {
     for (const x of attendues) parRegle[x.regle][1]++;
     for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
     console.log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
-    // fouille des mails Outlook des lignes sans pièce rangée (avant la prudence) : 5 lignes par appel, 2 appels à la fois
+    // fouille des mails Outlook des lignes sans pièce rangée (avant la prudence) : 2 lignes par appel, 3 appels à la fois (une boîte Outlook accepte 4 appels à la fois)
     /** @type {Map<string, { complet: boolean, avecMontant: number }>} */ const mails = new Map();
     /** @type {Map<string, any>} */ const bruts = new Map();
     const aFouiller = r.sansPiece.map((/** @type {any} */ x) => attendues.find((a) => a.id === x.ligne)).filter(Boolean);
     const paquets = [];
-    for (let i = 0; i < aFouiller.length; i += 5) paquets.push(aFouiller.slice(i, i + 5));
+    for (let i = 0; i < aFouiller.length; i += 2) paquets.push(aFouiller.slice(i, i + 2));
     let erreursMails = 0;
     /** @type {Record<string, number>} */ const causesMails = {}, causesNonFinies = {};
     /** @type {any[][]} */ const aRejouer = [];
@@ -234,8 +235,8 @@ async function main() {
         for (const x of q.resultats) bruts.set(String(x.id), x);
       }
     };
-    await Promise.all([ouvrier(paquets, false), ouvrier(paquets, false)]);
-    await Promise.all([ouvrier(aRejouer, true), ouvrier(aRejouer, true)]);
+    await Promise.all([ouvrier(paquets, false), ouvrier(paquets, false), ouvrier(paquets, false)]);
+    await Promise.all([ouvrier(aRejouer, true), ouvrier(aRejouer, true), ouvrier(aRejouer, true)]);
     // pièces jointes des mails (aLire du serveur) lues ici : PDF et scans (OCR), images (OCR), tableurs, documents, zip, mails
     // joints ; une pièce lue une fois sert à toutes les lignes ; les lignes à peu de pièces d'abord (plus de lignes finies)
     const outilsPJ = { pdf: lirePdfJoint, image: ocrImage };

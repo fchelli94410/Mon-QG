@@ -217,3 +217,17 @@ test('fouille des mails : 4 pages lues avec encore une suite, ou page suivante e
     assert.equal(await fouillerMails('j', ligne, outils([])).then((x) => x.complet, () => false), false);
   } finally { globalThis.fetch = avant; }
 });
+
+test('Outlook trop sollicité (429) : nouvelle tentative après Retry-After ; cause d\'erreur en mots fixes avec le code HTTP', async () => {
+  const { causeErreur } = await import('../api/_compta_mails.js');
+  assert.equal(causeErreur(new Error('Outlook 429')), 'erreur Outlook (429)');
+  assert.equal(causeErreur(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })), 'erreur Outlook (délai)');
+  assert.equal(causeErreur(new Error('x')), 'erreur Outlook (autre)');
+  const avant = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = async () => (++n === 1 ? { ok: false, status: 429, headers: { get: () => '1' }, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ value: [mail()] }) });
+  try {
+    const r = await fouillerMails('j', ligne, outils([]));
+    assert.equal(r.complet, true); assert.ok(n >= 2);
+  } finally { globalThis.fetch = avant; }
+});

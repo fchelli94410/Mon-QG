@@ -44,9 +44,20 @@ export function verdictMails(/** @type {number} */ centimes, /** @type {{ textes
 
 /** @param {string} at @param {string} url @param {any} [opts] */
 async function g(at, url, opts = {}) {
-  const r = await fetch(url.startsWith('http') ? url : G + url, { signal: AbortSignal.timeout(15000), ...opts, headers: { Authorization: `Bearer ${at}`, ...(opts.headers || {}) } });
-  if (r.status === 401 || r.status === 403) throw new Error(`Outlook ${r.status} (droit refusé)`);
-  return r;
+  // boîte trop sollicitée (429, 503) : Graph dit combien attendre (Retry-After) ; 2 nouvelles tentatives au plus, 10 s d'attente au plus
+  for (let essai = 0; ; essai++) {
+    const r = await fetch(url.startsWith('http') ? url : G + url, { signal: AbortSignal.timeout(15000), ...opts, headers: { Authorization: `Bearer ${at}`, ...(opts.headers || {}) } });
+    if (r.status === 401 || r.status === 403) throw new Error(`Outlook ${r.status} (droit refusé)`);
+    if ((r.status !== 429 && r.status !== 503) || essai >= 2) return r;
+    await r.body?.cancel().catch(() => {}); // réponse refusée : connexion rendue tout de suite
+    await new Promise((ok) => setTimeout(ok, Math.min(10, Math.max(1, Number(r.headers?.get?.('retry-after')) || 2 * (essai + 1))) * 1000));
+  }
+}
+/** cause d'une erreur Outlook en mots fixes, avec le code HTTP (jamais de contenu) : « erreur Outlook (429) », « (délai) », « (autre) » */
+export function causeErreur(/** @type {any} */ e) {
+  const m = String(e && e.message || e || '');
+  const c = /(?:Outlook|HTTP) ([1-5]\d\d)\b|\(([1-5]\d\d)\)/.exec(m); // code HTTP écrit par le serveur, jamais un autre nombre
+  return `erreur Outlook (${c ? c[1] || c[2] : /time|abort|délai/i.test(`${m} ${e && e.name}`) ? 'délai' : 'autre'})`;
 }
 
 /** toutes les pièces jointes d'un mail : [{ id, nom, taille_ko, inline, image, fichier, genre }] ; genre = fichier, mail (mail joint) ou lien (fichier en ligne) */

@@ -67,15 +67,17 @@ export default async function handler(req, res) {
         return send(res, 200, await partiePJ(am, String(u.get('m') || ''), String(u.get('pj') || ''), Number(u.get('partie') || 0)));
       }
       const b = /** @type {any} */ (await corps(req)), ls = (Array.isArray(b.lignes) ? b.lignes : []).filter((/** @type {any} */ l) => l && typeof l === 'object').slice(0, 5);
-      const { fouillerMails } = await import('./_compta_mails.js');
-      const fin = Date.now() + 55000; // marge sous les 120 s de Vercel : l'heure est relue avant chaque page de recherche et chaque mail (un appel Graph : 15 s au plus)
-      const resultats = await Promise.all(ls.map(async (/** @type {any} */ l) => {
+      const { fouillerMails, causeErreur } = await import('./_compta_mails.js');
+      const fin = Date.now() + 40000; // marge sous les 120 s de Vercel : l'heure est relue avant chaque appel Graph, qui dure 65 s au plus (15 s, 2 nouvelles tentatives sur 429 après 10 s au plus)
+      // lignes fouillées l'une après l'autre : une boîte Outlook accepte peu d'appels à la fois (429 sinon) ; le robot fait 3 appels à la fois
+      /** @type {any[]} */ const resultats = [];
+      for (const l of ls) resultats.push(await (async () => {
         // entrée illisible (montant non entier en centimes, date) : fouille non faite, jamais « finie »
         if (!Number.isInteger(l.montant) || !l.montant || !/^\d{4}-\d\d-\d\d$/.test(String(l.date))) return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { 'ligne illisible': 1 } };
         try {
           return { id: String(l.id), ...(await fouillerMails(am, { date: String(l.date), montant: Number(l.montant), libelle: String(l.libelle || '') }, { fin })) };
-        } catch { return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { 'erreur Outlook': 1 } }; }
-      }));
+        } catch (e) { return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { [causeErreur(e)]: 1 } }; }
+      })());
       return send(res, 200, { ok: true, resultats });
     }
     const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
