@@ -1,0 +1,13 @@
+{
+  "lot": "base2b",
+  "objet": "config/lecteurs.json embarqué en ligne pour l'op fecfaits (req sur sa ligne + includeFiles) ; garde-fou Vercel étendu à compta/",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant ae96ac82523eaa98d",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "31daf9c3b934a10bf49a6a00cf5a30153b35929c",
+  "relu": "7615ac2ed07f1e457bcbb382d1e7088bc7e67b31",
+  "rapport": "docs/lots/LOT-base2b-relecture.md",
+  "rapport_sha256": "e52ba83bc939412ef9b06b2a8665588a010f11c650553b89c4886800a0f2b082",
+  "restes": "FAIBLE : le garde-fou ne lit pas les .mjs (aucun importé par le serveur aujourd'hui)"
+}

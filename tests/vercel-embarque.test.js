@@ -22,7 +22,8 @@ function fichiersJs(dossier) {
 
 test('Vercel : chaque config/*.json lu par le serveur l’est sous la forme req(\'../config/x.json\') (sinon panne 500 en ligne)', () => {
   const fautes = [];
-  for (const f of fichiersJs(path.join(RACINE, 'api'))) {
+  // 21/12/2026 (lot base 2) : aussi compta/ (lecteurs importés par le serveur) : compta/faits/fec.js avait la forme fautive
+  for (const f of [...fichiersJs(path.join(RACINE, 'api')), ...fichiersJs(path.join(RACINE, 'compta'))]) {
     const rel = path.relative(RACINE, f).split(path.sep).join('/');
     fs.readFileSync(f, 'utf8').split(/\r?\n/).forEach((l, i) => {
       if (/^\s*\/\//.test(l)) return;

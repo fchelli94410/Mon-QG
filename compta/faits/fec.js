@@ -7,7 +7,10 @@ import { createHash } from 'node:crypto';
 import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 import { createRequire } from 'node:module';
 
-const LECTEURS = createRequire(import.meta.url)('../../config/lecteurs.json');
+// même forme que les autres lectures de config (req('chemin littéral')) : le bundler de Vercel suit ce chemin ;
+// en plus, config/lecteurs.json est listé dans includeFiles de api/compta.js (vercel.json) : le 1er passage en ligne ne le trouvait pas
+const req = createRequire(import.meta.url);
+const LECTEURS = req('../../config/lecteurs.json');
 export const VERSION_FEC = LECTEURS.fec;
 const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x).digest('hex');
 
