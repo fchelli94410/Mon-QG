@@ -7,7 +7,11 @@
 // Une seule pièce = reliée ; plusieurs du même dossier = bien sûr (dossier), pièce non choisie (« plusieurs »). Plusieurs dossiers = ambiguë.
 // Aucune = sans pièce. Le signe n'est pas lu sur la pièce (facture ou avoir) : relevé de mesure, pas encore un juge. Rien n'est deviné. Aucune donnée ici (dépôt public).
 
-export const VERSION_RELIER = 'relier-2';
+// relier-3 : une pièce peut réunir plusieurs factures d'un même paiement (ex. récapitulatif rangé l'année suivante) : chaque
+// « total à payer » est rattaché à la dernière référence de paiement et à la dernière date lues avant lui (motifs dans
+// config/intermediaires.json › piecesBiens.paiements) ; une facture et la somme des factures d'une même référence deviennent
+// des montants datés par le texte (de la 1re date − 15 jours à la dernière + 30 jours), en plus de la fenêtre du nom.
+export const VERSION_RELIER = 'relier-3';
 
 // mots de banque qui ne désignent pas le marchand
 const COMMUNS = new Set('prlv prelevement sepa virement carte facture factures echeance paiement reglement retrait remise cheque recu emis inst motif creancier initial libelle mandat page releve comptes compte date client clients particuliers france paris sarl europe frais euros'.split(' '));
@@ -51,19 +55,77 @@ export function fenetreDuNom(/** @type {string} */ nom) {
   return { debut: decaler(`${m[1]}-${m[2]}-01`, -45), fin: decaler(fin, 62) };
 }
 
+const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+const DATE_TEXTE = new RegExp(`\\b(\\d{1,2})(?:er)?\\s+(${MOIS.join('|')})\\s+(\\d{4})\\b|\\b(\\d{2})/(\\d{2})/(\\d{4})\\b`, 'g');
+const MARGE_AVANT = 15, MARGE_APRES = 30;
+
+/** dates écrites dans un texte (« 14 juillet 2025 », « 14/07/2025 »), avec leur position ; une date impossible est ignorée */
+export function datesDuTexte(/** @type {string} */ texte) {
+  /** @type {{ pos: number, iso: string }[]} */ const r = [];
+  for (const m of sansAccent(texte).matchAll(DATE_TEXTE)) {
+    const [j, mo, a] = m[1] ? [Number(m[1]), MOIS.indexOf(m[2]) + 1, Number(m[3])] : [Number(m[4]), Number(m[5]), Number(m[6])];
+    const d = new Date(Date.UTC(a, mo - 1, j));
+    if (mo < 1 || mo > 12 || d.getUTCDate() !== j) continue;
+    r.push({ pos: m.index ?? 0, iso: jour(d) });
+  }
+  return r;
+}
+
+/**
+ * Factures d'un même paiement dans le texte d'une pièce. Chaque total (motif `total`, 1er groupe = montant) est rattaché à la
+ * dernière référence (motif `reference`, 1er groupe) et à la dernière date lues avant lui. Sans motifs ou sans total : [].
+ * @param {string} texte @param {{ total?: string, reference?: string } | undefined} motifs
+ * @returns {{ montant: number, debut: string, fin: string, par: string }[]} chaque facture datée, puis chaque somme par référence (2 factures et plus)
+ */
+export function paiementsDuTexte(texte, motifs) {
+  if (!motifs?.total || !motifs?.reference) return [];
+  // un seul texte (accents composés, NFC) pour les dates, les références et les totaux : positions comparables
+  const t = String(texte || '').normalize('NFC');
+  const refs = [...t.matchAll(new RegExp(motifs.reference, 'gi'))].map((m) => ({ pos: m.index ?? 0, ref: m[1] }));
+  const dates = datesDuTexte(t);
+  /** @type {Map<string, { montant: number, dates: string[], n: number }>} */ const parRef = new Map();
+  /** @type {{ montant: number, debut: string, fin: string, par: string }[]} */ const r = [];
+  const vus = new Set();
+  for (const m of t.matchAll(new RegExp(motifs.total, 'gi'))) {
+    const pos = m.index ?? 0;
+    const v = [...montantsDuTexte(m[1])][0];
+    const d = dates.filter((x) => x.pos < pos).pop();
+    if (v === undefined || !d) continue;
+    const ref = refs.filter((x) => x.pos < pos).pop();
+    // un même total écrit deux fois dans une facture (même date et même référence lues avant lui) n'est compté qu'une fois
+    const bloc = `${d.pos}|${ref ? ref.pos : ''}|${v}`;
+    if (vus.has(bloc)) continue;
+    vus.add(bloc);
+    r.push({ montant: v, debut: decaler(d.iso, -MARGE_AVANT), fin: decaler(d.iso, MARGE_APRES), par: 'facture' });
+    if (!ref) continue;
+    const g = parRef.get(ref.ref) || { montant: 0, dates: [], n: 0 };
+    g.montant += v; g.dates.push(d.iso); g.n++;
+    parRef.set(ref.ref, g);
+  }
+  for (const g of parRef.values()) {
+    if (g.n < 2) continue;
+    const ds = [...g.dates].sort();
+    r.push({ montant: g.montant, debut: decaler(ds[0], -MARGE_AVANT), fin: decaler(ds[ds.length - 1], MARGE_APRES), par: 'somme' });
+  }
+  return r;
+}
+
 /**
  * @param {{ id: string, date: string, montant: number, libelle: string }[]} lignes lignes « pièce attendue » (centimes signés, libellé de banque)
  * @param {{ dossier: string, nom: string, id: string, texte: string }[]} pieces pièces rangées avec leur texte
+ * @param {{ total?: string, reference?: string }} [motifsPaiement] factures d'un même paiement (relier-3)
  */
-export function relierPieces(lignes, pieces) {
-  const lues = pieces.map((p) => ({ ...p, fenetre: fenetreDuNom(p.nom), montants: montantsDuTexte(p.texte), mots: motsDuTexte(p.texte), vide: !String(p.texte || '').trim() }));
+export function relierPieces(lignes, pieces, motifsPaiement) {
+  const lues = pieces.map((p) => ({ ...p, fenetre: fenetreDuNom(p.nom), montants: montantsDuTexte(p.texte), mots: motsDuTexte(p.texte), vide: !String(p.texte || '').trim(), paiements: paiementsDuTexte(p.texte, motifsPaiement) }));
   /** @type {Record<string, number>} */ const freq = {};
   for (const p of lues) for (const m of p.mots) freq[m] = (freq[m] || 0) + 1;
   const tropCourant = (/** @type {string} */ m) => lues.length >= 3 && (freq[m] || 0) > lues.length * PART_MOT_TROP_COURANT;
   /** @type {any[]} */ const reliees = [], ambigues = [], sansPiece = [], candidats = [];
   for (const l of lignes) {
     const v = Math.abs(l.montant);
-    const parMontant = lues.filter((p) => p.fenetre && l.date >= p.fenetre.debut && l.date <= p.fenetre.fin && p.montants.has(v));
+    const parNom = (/** @type {any} */ p) => p.fenetre && l.date >= p.fenetre.debut && l.date <= p.fenetre.fin && p.montants.has(v);
+    const parPaiement = (/** @type {any} */ p) => p.paiements.find((/** @type {any} */ x) => x.montant === v && l.date >= x.debut && l.date <= x.fin);
+    const parMontant = lues.filter((p) => parNom(p) || parPaiement(p));
     const mots = motsDuLibelle(l.libelle).filter((m) => !tropCourant(m));
     // mot entier (« martin » ne trouve pas « martine »)
     const cands = parMontant.filter((p) => mots.some((m) => p.mots.has(m)));
@@ -74,7 +136,7 @@ export function relierPieces(lignes, pieces) {
     }
     else if (dossiers.length > 1) ambigues.push({ ligne: l.id, dossiers });
     // plusieurs pièces du même dossier : le bien est sûr, la pièce non (rien deviné : piece null, « plusieurs »)
-    else reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1 });
+    else reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : parPaiement(cands[0])?.par) : null });
   }
-  return { reliees, ambigues, candidats, sansPiece, sansTexte: lues.filter((p) => p.vide).length, sansDate: lues.filter((p) => !p.fenetre).length };
+  return { reliees, ambigues, candidats, sansPiece, sansTexte: lues.filter((p) => p.vide).length, sansDate: lues.filter((p) => !p.fenetre).length, aPaiements: lues.filter((p) => p.paiements.length).length };
 }

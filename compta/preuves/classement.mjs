@@ -114,7 +114,7 @@ async function main() {
       const t = ocrDuPdf(x.octets);
       if (t.trim()) { x.texte = t; ocr++; }
     }
-    const r = relierPieces(attendues, lues);
+    const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements);
     const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
     const regleDe = new Map(attendues.map((x) => [x.id, x.regle]));
     /** @type {Record<string, number[]>} */ const parRegle = {};
@@ -122,7 +122,7 @@ async function main() {
     for (const x of attendues) parRegle[x.regle][1]++;
     for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
     console.log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
-    console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
+    console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   }
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }
   console.log(`exceptions d'une ligne : ${j.exceptions} (${(j.partExceptions * 100).toFixed(1)} %)`);

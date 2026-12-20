@@ -99,3 +99,44 @@ test('mot entier seulement, libellé vide = candidat, mot présent dans plus d\'
   assert.equal(r.reliees.length, 0);
   assert.deepEqual(r.candidats.map((x) => x.ligne), ['a', 'b', 'c']);
 });
+
+// relier-3 : factures d'un même paiement réunies dans une pièce rangée l'année suivante (valeurs inventées, dépôt public)
+const MOTIFS = JSON.parse((await import('node:fs')).readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens.paiements;
+const facture = (/** @type {string} */ date, /** @type {string} */ ref, /** @type {string} */ total) => `Date de la commande 2 mars 2025\nObjet ${total} €\nDate de la facture/Date de la livraison ${date}\nRéférence de paiement  ${ref}\nTotal à payer ${total} €\n`;
+
+test('dates lues dans le texte : mois en lettres ou chiffres, date impossible ignorée', async () => {
+  const { datesDuTexte } = await import('../compta/preuves/relier.js');
+  assert.deepEqual(datesDuTexte('le 1er Février 2025, puis 31/04/2025 et 05/06/2025 ; 3  août  2025').map((x) => x.iso), ['2025-02-01', '2025-06-05', '2025-08-03']);
+});
+
+test('factures d\'une même référence de paiement : chaque facture et leur somme, datées par le texte', async () => {
+  const { paiementsDuTexte } = await import('../compta/preuves/relier.js');
+  const t = facture('3 mars 2025', 'REF0A1', '10,00') + facture('3 mars 2025', 'REF0A1', '2,50') + facture('9 mai 2025', 'REF0B2', '7,00');
+  const r = paiementsDuTexte(t, MOTIFS);
+  assert.deepEqual(r.map((x) => x.montant), [1000, 250, 700, 1250]);
+  assert.deepEqual(r[3], { montant: 1250, debut: '2025-02-16', fin: '2025-04-02', par: 'somme' });
+  assert.deepEqual(paiementsDuTexte(t, undefined), []);
+  assert.deepEqual(paiementsDuTexte('Total à payer 3,00 €', MOTIFS), [], 'sans date avant le total : rien');
+});
+
+test('pièce rangée l\'année suivante : reliée par la somme du paiement et la date du texte, jamais hors de ces dates', () => {
+  const t = 'www.vendeur.fr\n' + facture('3 mars 2025', 'REF0A1', '10,00') + facture('4 mars 2025', 'REF0A1', '2,50');
+  const pieces = [p('Arles', '2026-01-31 - Facture - Vendeur.pdf', t)];
+  const r = relierPieces([l('a', '2025-03-05', -1250, 'VENDEUR PAYMENTS'), l('b', '2025-07-05', -1250, 'VENDEUR PAYMENTS'), l('c', '2025-03-05', -1000, 'VENDEUR')], pieces, MOTIFS);
+  assert.deepEqual(r.reliees.map((x) => [x.ligne, x.par]), [['a', 'somme'], ['c', 'facture']]);
+  assert.deepEqual(r.sansPiece.map((x) => x.ligne), ['b']);
+  assert.equal(relierPieces([l('a', '2025-03-05', -1250, 'VENDEUR')], pieces).reliees.length, 0, 'sans motifs : comme relier-2');
+});
+
+test('relecture relier-3 : accents décomposés, référence absente, total écrit deux fois', async () => {
+  const { paiementsDuTexte } = await import('../compta/preuves/relier.js');
+  // accents décomposés (NFD) avant le total : la date lue APRÈS le total n'est jamais prise
+  const nfd = ('é'.normalize('NFD')).repeat(30);
+  assert.deepEqual(paiementsDuTexte(`${nfd} 3 mars 2025\nTotal a\u0300 payer 4,00 €\n9 mai 2025`, MOTIFS).map((x) => x.debut), ['2025-02-16']);
+  // référence vide en fin de ligne : le mot suivant n'est jamais pris pour référence (pas de faux paiement)
+  const sansRef = 'Date 3 mars 2025\nRéférence de paiement\nTotal à payer 5,00 €\nDate 4 mars 2025\nRéférence de paiement\nTotal à payer 6,00 €';
+  assert.deepEqual(paiementsDuTexte(sansRef, MOTIFS).map((x) => x.montant), [500, 600]);
+  // même total écrit en haut et en bas d'une facture : compté une fois
+  const deux = 'le 3 mars 2025\nRéférence de paiement REF0A1\nTotal à payer 5,00 €\nTotal à payer 5,00 €\nle 3 mars 2025\nRéférence de paiement REF0A1\nTotal à payer 2,00 €';
+  assert.deepEqual(paiementsDuTexte(deux, MOTIFS).map((x) => [x.montant, x.par]), [[500, 'facture'], [200, 'facture'], [700, 'somme']]);
+});

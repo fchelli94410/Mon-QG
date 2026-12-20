@@ -66,7 +66,12 @@
           "4 - Impôts"
         ]
       }
-    ]
+    ],
+    "paiements": {
+      "_source": "Étape 5, relier-3 (20/12/2026) : factures de marketplace réunies dans une pièce rangée l'année suivante (lu sur une pièce Montévrain : 3 factures d'une même commande, même référence de paiement, somme = un seul débit N26 au centime). Total de chaque facture et référence de paiement qui le précède.",
+      "total": "Total à payer\\s*(\\d[\\d \\u00a0.]*,\\d{2})",
+      "reference": "Référence de paiement[ \\t\\u00a0]+((?=[A-Z]*\\d)[A-Z0-9]{6,})"
+    }
   },
   "sources": [
     {
