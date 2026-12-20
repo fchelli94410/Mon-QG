@@ -36,6 +36,8 @@ test('lot base 2 : montant ou date illisible, en-têtes absents = erreur (jamais
   assert.throws(() => faitsDuFec({ octets: Buffer.from(TETE + '\n' + ligne('1', '20250115', '606300', 'x', '12,3a', '')), ...fichier }), /débit illisible/);
   assert.throws(() => faitsDuFec({ octets: Buffer.from(TETE + '\n' + ligne('1', '2025-01-15', '606300', 'x', '1', '')), ...fichier }), /date/);
   assert.throws(() => faitsDuFec({ octets: Buffer.from('a\tb\n1\t2\n'), ...fichier }), /en-têtes/);
+  assert.throws(() => faitsDuFec({ octets: Buffer.from(TETE + '\n' + ligne('1', '20250115', '606300', 'x', '', '')), ...fichier }), /sans débit ni crédit/);
+  assert.throws(() => faitsDuFec({ octets: Buffer.from(TETE + '\n' + ligne('1', '20250115', '606300', 'x', '1', '').split('\t').slice(0, 11).join('\t')), ...fichier }), /coupée/);
 });
 
 test('lot base 2 : jeu « fec » = totaux par compte calculés depuis les faits ; fin du même robot et exercice', () => {
@@ -68,6 +70,13 @@ test('lot base 2 : rangerFec range en bloc, 2e passage = 0 téléchargement et 0
   const actif = await faits.jeuActif('fec', 2025);
   assert.deepEqual(actif.valeur.totaux['706100'], { debit: 0, credit: 10100, lignes: 1 });
   assert.equal((await faits.tranche('fait:fec:')).length, 8, 'les anciens faits restent (ajout seul)');
+});
+
+test('lot base 2 : FEC à en-tête seul = erreur bloquante (document sans fait)', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const r = await rangerFec('jeton', 2025, { faits, choisir: async () => fichier, telecharger: async () => Buffer.from(TETE + '\n'), maintenant: new Date('2026-12-01T00:00:00Z') });
+  assert.equal(r.ok, false); assert.match(r.erreur, /aucune ligne/);
+  assert.equal(await faits.jeuActif('fec', 2025), null, 'aucune fin écrite');
 });
 
 test('lot base 2 : FEC absent = erreur dite, rien écrit', async () => {
