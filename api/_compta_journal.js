@@ -20,14 +20,14 @@ export const compteSuivi = (/** @type {string} */ id) => SUIVIS.comptes.find((c)
 
 /** relevés (nom + id OneDrive) d'un compte suivi pour un dossier d'année ; dossier absent = liste vide */
 export async function enfants(/** @type {string} */ at, /** @type {string} */ dossier) {
-  /** @type {{ nom: string, id: string }[]} */ const out = [];
-  let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file&$top=200`;
+  /** @type {{ nom: string, id: string, modifie?: string }[]} */ const out = [];
+  let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file,lastModifiedDateTime&$top=200`;
   while (url) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
     if (r.status === 404) return out;
     if (!r.ok) throw new Error(`OneDrive ${r.status} (liste ${dossier.split('/').slice(-2).join('/')})`);
     const j = await r.json();
-    for (const x of j.value || []) if (x.file) out.push({ nom: x.name, id: x.id });
+    for (const x of j.value || []) if (x.file) out.push({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: x.lastModifiedDateTime } : {}) }); // lot base 2 : date de modification (lu une fois)
     url = j['@odata.nextLink'] || '';
   }
   return out;

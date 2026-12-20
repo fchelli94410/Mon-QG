@@ -12,6 +12,7 @@
 //   GET  ?op=piecesbiens&an=AAAA       pièces des biens (étape 5, config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1>
 //   GET  ?op=piecebien&id=ITEM[&partie=N] une pièce d'un bien (base64, parts de 3 Mo, 30 Mo au plus) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
+//   POST ?op=fecfaits&an=AAAA         FEC de l'année rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
 //                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes?,
@@ -55,7 +56,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -107,6 +108,8 @@ export default async function handler(req, res) {
       try { return send(res, 200, { nom: p.nom, ...decouper(p.octets, Number(u.get('partie') || 0)) }); } catch { return send(res, 400, { ok: false, erreur: 'part inexistante' }); }
     }
     if (op === 'fec') return send(res, 200, await im.telechargerFec(at, Number(u.get('an'))));
+    // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement
+    if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an'))));
     if (op === 'piece') {
       const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''));
       return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });

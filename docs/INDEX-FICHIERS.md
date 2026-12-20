@@ -8,6 +8,8 @@
 | Fichier | Rôle |
 |---|---|
 | `api/_faits.js` | Lot base 1 (20/12) : faits prouvés de la compta en AJOUT SEUL (doc:, fait:, jeu:, fin:), indépendant du stockage (qg_etat aujourd'hui, tables de docs/schema-compta-faits.sql demain) ; seul écrivain de ces préfixes |
+| `api/_compta_faits_fec.js` | Lot base 2 (21/12) : range le FEC du cabinet de l'exercice en faits « fec » (api/_faits.js), op POST fecfaits du robot « Comptes intermédiaires » ; rien téléchargé ni écrit si le jeu actif vient du même fichier |
+| `compta/faits/fec.js` | Lot base 2 (21/12) : lecteur pur du FEC : une ligne = un fait imprimé (position + empreinte du texte), jeu « fec » = totaux par compte calculés depuis les faits |
 | `api/_annee_close.js` | Année close (ex. 2025) : plus rien n'est demandé à Franck, les cases manquantes passent en « introuvable » grisée |
 | `api/_autocontrole.js` | Autocontrôle LMNP : l'écran est-il cohérent avec lui-même (chaque « reçu » a sa preuve, zéro écart non expliqué) |
 | `api/_controle_controle.js` | Contrôle du contrôle (V8, 06/12) : un tirage par mois (graine aléatoire gardée) de 10 informations « vérifiées », revérifiées par une seconde lecture du robot faite au moins 20 h après la 1re vérification (relevé brut « sites:releves »), sinon « contrôle impossible » ; écarts gardés ouverts d'un mois sur l'autre ; sites aux règles non relues depuis 12 mois ; restauration de sauvegarde récente ; trace qg_etat « controle-du-controle », une tâche par mois si pas bon (op garde quoi=controle-du-controle, robot de sauvegarde) |
@@ -469,6 +471,7 @@
 | `config/comptes-suivis.json` | 18/12 (plan de reconstruction, règle 10) : comptes bancaires suivis pour la compta (banque, dossier, motif du nom des relevés sans numéro complet, début, fin, entités) |
 | `config/classement.json` | 20/12 (plan de reconstruction, étape 4) : règles de classement des lignes de banque (motif de libellé, compte suivi, sens, catégorie, source écrite ; la première qui convient gagne ; jamais de montant, de date ni de numéro complet), prêts, quotes-parts à prouver, comptes du FEC jugés ou exclus avec leur raison ; généré, aucun montant |
 | `config/intermediaires.json` | 20/12 (plan de reconstruction, étape 3) : une source par intermédiaire (plateforme, gérant, conciergerie) : dossier et motif des pièces, lecteur, règle de banque (sens, libellé, fenêtre, banques), totaux comparés au FEC du cabinet, montants non jugés avec leur raison ; aucun montant |
+| `config/lecteurs.json` | Lot base 2 (21/12) : version de chaque lecteur qui range des faits (changer la version = nouveaux faits à côté, jamais un remplacement) |
 | `config/sauvegarde-cle-publique.pem` | C115 (13/12) : clé PUBLIQUE qui chiffre la sauvegarde et l’export de nuit (scripts/verrouiller.sh) ; la clé privée n’est jamais dans le dépôt |
 | `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
 | `config/profil.json` | Profil de l'utilisateur (T13, 07/12) : prénom, nom, présentation pour l'IA, dossiers OneDrive (Claude, pièces reçues, impôts par année avec <an>, règles des mails), nom et motif du cabinet comptable ; lu par api/_config.js (PROFIL, dossierProfil, CABINET) |

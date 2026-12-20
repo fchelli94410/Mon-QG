@@ -204,3 +204,21 @@ test('relecture 5 : tout écrivain de qg_etat passe par la garde commune (souven
   for (const d of ['api', 'compta', 'robots', 'scripts', 'pc']) if (fs.existsSync(path.join(racine, d))) parcourir(path.join(racine, d));
   assert.deepEqual(sans, [], 'écrivains de qg_etat sans la garde commune');
 });
+
+test('lot base 2 (MOYEN des relectures 5 à 7) : garde sans échappement ni corps objet, fait par position avec empreinte du texte, fin datée réelle, montant de jeu jamais en texte', async () => {
+  const { garderEcritureEtat, creerFaits, stockageMemoire, cleJeu } = await charger();
+  const F = 'fin' + ':r:2025:2025-12-31T00:00:00Z';
+  assert.throws(() => garderEcritureEtat(`qg_etat?cle=like.${encodeURIComponent('d\\oc:*')}`, 'DELETE'), /oblique/);
+  assert.throws(() => garderEcritureEtat(`qg_etat?cle=in.(${encodeURIComponent('"\\fin:x"')})`, 'DELETE'), /oblique/);
+  assert.throws(() => garderEcritureEtat('qg_etat?cle=eq.robots:etat', 'PATCH', { cle: F }), /réservée/);
+  assert.throws(() => garderEcritureEtat('qg_etat?or=(cle.eq.x)', 'PATCH', [{ cle: 'leurre' }]), /sans clé nommée/);
+  assert.throws(() => garderEcritureEtat('qg_etat?or=(cle.eq.x)', 'DELETE', [{ cle: 'leurre' }]), /sans clé nommée/);
+  const f = creerFaits(stockageMemoire());
+  await assert.rejects(f.ajouter([[`fait:fec:${SHA}:o12:v1`, { montant: 1 }]]), /texte_sha/);
+  await f.ajouter([[`fait:fec:${SHA}:o12:v1`, { montant: 1, texte_sha: SHA }]]);
+  await assert.rejects(f.ajouter([[`fait:fec:${SHA}:o13:v1`, { montant: 1, texte_sha: 'x' }]]), /type/);
+  await assert.rejects(f.ajouter([[cleJeu('r', 2025, { total: '12.5' }), { total: '12.5' }]]), /centimes/);
+  const j = cleJeu('r', 2025, { total: 1 });
+  await f.ajouter([[j, { total: 1 }]]);
+  await assert.rejects(f.ajouter([['fin' + ':r:2025:2025-02-30T00:00:00.000Z', { jeu: j }]]), /ISO réel/);
+});

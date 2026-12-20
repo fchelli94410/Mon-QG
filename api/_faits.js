@@ -44,7 +44,7 @@ export function cleFait({ type, sha, page, rang, position, version }) {
 // Un fait ne garde que des valeurs IMPRIMÉES : liste BLANCHE de champs (relecture 2 : une liste noire laissait passer
 // « annee », « societe », « bien_id »...). Tout autre champ imprimé va dans « champs » (texte, nombre entier ou date).
 // Tout champ dont le nom contient « montant » est en centimes entiers. Aucune valeur undefined, NaN ou fonction.
-const CHAMPS_FAIT = new Set(['libelle_imprime', 'tiers_imprime', 'reference', 'date', 'periode_imprimee', 'montant', 'devise', 'compte_fec', 'sens_fec', 'journal_fec', 'champs']);
+const CHAMPS_FAIT = new Set(['libelle_imprime', 'tiers_imprime', 'reference', 'date', 'periode_imprimee', 'montant', 'devise', 'compte_fec', 'sens_fec', 'journal_fec', 'champs', 'texte_sha']);
 const CHAMPS_DOC = new Set(['nom', 'sources', 'modifie', 'pages', 'origine', 'version_code', 'texte_sha']);
 // objets simples et tableaux seulement (une Map, une Date ou une classe sont refusées : rangées vides en JSON)
 const JSON_SUR = (o) => o === null || typeof o === 'string' || typeof o === 'boolean' || (typeof o === 'number' && Number.isFinite(o)) || (typeof o === 'object' && (Array.isArray(o) || Object.getPrototypeOf(o) === Object.prototype) && Object.values(o).every(JSON_SUR));
@@ -54,7 +54,7 @@ const nomSimple = (k) => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const dateVraie = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
 // relecture 4 : chaque champ permis a son TYPE (un objet glissé dans « reference » portait des valeurs déduites)
 const TEXTE = (x) => x === null || typeof x === 'string';
-const TYPES_FAIT = { libelle_imprime: TEXTE, tiers_imprime: TEXTE, reference: TEXTE, date: TEXTE, periode_imprimee: TEXTE, montant: () => true /* contrôlé par montantsEntiers */, devise: TEXTE, compte_fec: TEXTE, sens_fec: TEXTE, journal_fec: TEXTE, champs: (x) => x !== null && typeof x === 'object' && !Array.isArray(x) };
+const TYPES_FAIT = { libelle_imprime: TEXTE, tiers_imprime: TEXTE, reference: TEXTE, date: TEXTE, periode_imprimee: TEXTE, montant: () => true /* contrôlé par montantsEntiers */, devise: TEXTE, compte_fec: TEXTE, sens_fec: TEXTE, journal_fec: TEXTE, texte_sha: (x) => typeof x === 'string' && SHA.test(x), champs: (x) => x !== null && typeof x === 'object' && !Array.isArray(x) };
 const TYPES_DOC = { nom: (x) => typeof x === 'string', sources: (x) => Array.isArray(x) && x.every((y) => typeof y === 'string'), modifie: TEXTE, pages: (x) => x === null || (Number.isInteger(x) && x >= 0), origine: (x) => typeof x === 'string', version_code: TEXTE, texte_sha: (x) => x === null || (typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) };
 const typer = (v, types, quoi) => { for (const [k, x] of Object.entries(v)) verifier(types[k](x), `${quoi} : « ${k} » de type invalide`); };
 function champsListe(v, permis, quoi) {
@@ -62,7 +62,7 @@ function champsListe(v, permis, quoi) {
   for (const k of Object.keys(v)) verifier(permis.has(k), `${quoi} : champ « ${k} » refusé (liste blanche ; un champ déduit va dans le jeu du robot)`);
 }
 // jeu et fin : TOUT nombre est entier (centimes, taux en dix-millièmes) ; fait : les champs « montant* » en centimes
-const toutEntier = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (typeof x === 'number') verifier(Number.isInteger(x), `${quoi} : « ${k} » nombre entier (centimes) attendu`); if (x && typeof x === 'object') toutEntier(x, quoi); } };
+const toutEntier = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (/montant|total|debit|credit|solde/i.test(k) && x !== null && typeof x !== 'object') verifier(Number.isInteger(x), `${quoi} : « ${k} » en centimes entiers (jamais en texte)`); if (typeof x === 'number') verifier(Number.isInteger(x), `${quoi} : « ${k} » nombre entier (centimes) attendu`); if (x && typeof x === 'object') toutEntier(x, quoi); } };
 const montantsEntiers = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (/montant/i.test(k) && x !== null) verifier(Number.isInteger(x), `${quoi} : « ${k} » en centimes entiers`); if (x && typeof x === 'object') montantsEntiers(x, quoi); } };
 export function valeurFait(v) {
   champsListe(v, CHAMPS_FAIT, 'fait'); typer(v, TYPES_FAIT, 'fait');
@@ -94,7 +94,7 @@ function controlerPaire([k, v]) {
   const p = String(k).split(':')[0];
   verifier(FORME[p] && FORME[p].test(k), `clé ${String(k).slice(0, 60)} : forme refusée (préfixe non réservé aux faits ou source absente)`);
   verifier(JSON_SUR(v), `clé ${String(k).slice(0, 40)} : valeur non JSON (undefined, NaN, fonction) refusée`);
-  if (p === 'fait') valeurFait(v);
+  if (p === 'fait') { valeurFait(v); if (/:o\d+:[^:]+$/.test(k)) verifier(v.texte_sha, 'fait par position : empreinte du texte (texte_sha) obligatoire'); }
   if (p === 'doc') valeurDoc(v);
   if (p === 'jeu' || p === 'fin') toutEntier(v, p);
   if (p === 'jeu') { const [, robot, ex] = /** @type {RegExpExecArray} */ (FORME.jeu.exec(k)); verifier(cleJeu(robot, Number(ex), v) === k, `jeu ${k.slice(0, 40)} : empreinte différente du contenu`); }
@@ -103,6 +103,7 @@ function controlerPaire([k, v]) {
     // relecture 2 : une fin vise un jeu du MÊME robot et du MÊME exercice, jamais datée dans le futur
     const [, robot, ex, quand] = /** @type {RegExpExecArray} */ (/^fin:([^:]+):(\d{4}):(.+)$/.exec(k));
     verifier(String(v.jeu).startsWith(`jeu:${robot}:${ex}:`), 'fin : le jeu visé est d’un autre robot ou d’un autre exercice');
+    verifier(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{3})?Z$/.test(quand) && dateVraie(quand.slice(0, 10)) && !Number.isNaN(Date.parse(quand)), 'fin : horodatage ISO réel obligatoire');
     verifier(Date.parse(quand) <= Date.now() + 5 * 60000, 'fin : date dans le futur refusée');
   }
 }
@@ -116,7 +117,10 @@ export function refuserClesFaits(cles) {
 export function garderEcritureEtat(chemin, methode, corps) {
   const c = String(chemin).replace(/^\/+/, '');
   if (!/^qg_etat(\?|$)/i.test(c) || String(methode || 'GET').toUpperCase() === 'GET') return;
-  const cles = (Array.isArray(corps) ? corps : []).map((x) => x && x.cle);
+  const meth = String(methode).toUpperCase();
+  // relecture 7 (MOYEN) : barre oblique inverse refusée (échappement PostgREST) ; corps objet contrôlé ; PATCH et DELETE filtrés par « cle »
+  verifier(!c.includes('\\') && !decodeURIComponent(c).includes('\\'), 'qg_etat : barre oblique inverse refusée dans le chemin');
+  const cles = (Array.isArray(corps) ? corps : corps && typeof corps === 'object' && 'cle' in corps ? [corps] : []).map((x) => x && x.cle);
   const filtre = new URLSearchParams(c.split('?')[1] || '').get('cle');
   if (filtre !== null) {
     if (filtre.startsWith('eq.')) cles.push(filtre.slice(3));
@@ -125,7 +129,7 @@ export function garderEcritureEtat(chemin, methode, corps) {
       const debut = filtre.slice(5).split(/[*%_]/)[0];
       verifier(debut.length > 0 && !PREFIXES_FAITS.some((p) => p.startsWith(debut) || debut.startsWith(p)), 'qg_etat : « like » qui peut toucher une clé de fait refusé');
     } else verifier(false, 'qg_etat : filtre de clé non permis (eq, in ou like seulement)');
-  } else verifier(cles.length > 0 && cles.every((x) => typeof x === 'string'), 'qg_etat : écriture sans clé nommée refusée');
+  } else verifier(meth === 'POST' && cles.length > 0 && cles.every((x) => typeof x === 'string'), 'qg_etat : écriture sans clé nommée refusée (PATCH et DELETE filtrés par « cle »)');
   refuserClesFaits(cles);
 }
 export const cleJeu = (robot, exercice, contenu) => {

@@ -142,15 +142,23 @@ export async function telechargerPieceBien(/** @type {string} */ at, /** @type {
  * récent par nom s'il y en a plusieurs. Jamais lu dans le dépôt public (règle 11).
  * @param {string} at @param {number} an
  */
-export async function telechargerFec(at, an) {
+/** FEC de l'exercice rangé dans OneDrive (le plus récent s'il y en a plusieurs), sans le télécharger ; null s'il est absent */
+export async function choisirFec(/** @type {string} */ at, /** @type {number} */ an) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const re = new RegExp(INTERMEDIAIRES.fec.motif.replace('{an}', String(an)));
   const l = (await enfants(at, `${INTERMEDIAIRES.racine}/${INTERMEDIAIRES.fec.dossier}`)).filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
-  if (!l.length) return { ok: false, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
-  const f = l[l.length - 1];
-  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: `Bearer ${at}` } });
+  return l.length ? l[l.length - 1] : null;
+}
+/** contenu d'un fichier OneDrive par son id (octets) */
+export async function telechargerItem(/** @type {string} */ at, /** @type {string} */ id) {
+  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(id)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (FEC)`);
-  const octets = Buffer.from(await r.arrayBuffer());
+  return Buffer.from(await r.arrayBuffer());
+}
+export async function telechargerFec(/** @type {string} */ at, /** @type {number} */ an) {
+  const f = await choisirFec(at, an);
+  if (!f) return { ok: false, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
+  const octets = await telechargerItem(at, f.id);
   return { ok: true, nom: f.nom, empreinte: crypto.createHash('sha256').update(octets).digest('hex'), contenu: octets.toString('base64') };
 }
 

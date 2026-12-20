@@ -49,6 +49,10 @@ async function main() {
   if (!pieces.ok) { console.log(`::error::pièces des intermédiaires : ${sansChiffre(pieces.erreur)}`); process.exit(1); }
   console.log(`${AN} : ${lignes.lignes.length} lignes de banque, FEC ${fec ? 'lu' : `ABSENT (${f.ok ? 'empreinte fausse' : sansChiffre(f.erreur)})`}, lecteurs ${VERSION_PIECES}`);
   let bloquants = 0;
+  // lot base 2 : FEC rangé en faits (ajout seul) ; rien de téléchargé ni d'écrit s'il l'est déjà (2e passage = 0 lecture)
+  const ff = await appli(`op=fecfaits&an=${AN}`, {});
+  if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
+  else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {
     const lire = LECTEURS[s.lecteur];
