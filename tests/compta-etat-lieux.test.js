@@ -14,7 +14,7 @@ const accueil = globalThis.ComptaVues.accueil;
 const d = {
   annee: 2026, calcule_le: '2026-12-09T11:00:00Z',
   total: { ok: 232, manque: 14 },
-  manquants: [{ document: 'Relevé SG', limite: '2026-02-08' }, { document: 'Relevé bunq', limite: '2026-12-20' }],
+  manquants: [{ document: 'Relevé SG', limite: '2026-02-08' }, { document: 'Relevé bunq', limite: '2099-12-20' }],
   banque: { parStatut: { 'à justifier': 90 }, comptesManquants: [{ compte: 'A' }, { compte: 'B' }], etat: 'contrôle impossible' }
 };
 const photoOk = { an: 2026, close: false, lu_le: '2026-12-09T11:01:00Z', agenda: 'ok',
@@ -56,7 +56,7 @@ test('état des lieux : bilan (reçus, manquants, à justifier) et échéances (
   assert.match(h, /90 dépenses à justifier/);
   assert.match(h, /Relevés manquants sur 2 comptes/);
   assert.match(h, /1 échéance dépassée/);
-  assert.match(h, /20\/12\/2026/);
+  assert.match(h, /20\/12\/2099/); // 21/12/2026 : date fixe 2026-12-20 passée (test à retardement) → 2099
   assert.match(h, /Banque/); assert.match(h, /à 9 h/); // D115 (A9)
   assert.doesNotMatch(h, /Passé/, 'rendez-vous passé retiré');
   // D107 (K9) : la ligne rendez-vous a la même flèche › et le même lien vers l'Agenda que les autres échéances
