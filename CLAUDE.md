@@ -1,10 +1,17 @@
 # Mon QG : règles pour Claude
 
+## En tête : MÉTHODE (Franck, 20/12/2026)
+- Avant tout travail, charger le skill fabrication-appli (Skill tool) et l'appliquer, en particulier : comparer la vitesse avant de coder, lire une fois = ranger en base, ne relire que le nouveau.
+
 ## En tête : COMPTABILITÉ (ordre de Franck du 18/12/2026)
 - COMPTA = `docs/PLAN-RECONSTRUCTION.md` SEUL. Le lire en entier avant de toucher à un chiffre, à un fichier `api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`, ou à un robot compta.
 - ABANDONNÉS pour la compta (ordre de Franck du 18/12, ~1 080 anciennes règles) : `docs/CAHIER-DES-CHARGES-COMPTA.md`, `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, LISTE-100, les règles `config/` antérieures au 18/12, le test D72 sur le registre, le registre Excel comme source. Ne pas les appliquer, ne pas coder dessus.
 - Pour la compta, les sections plus bas marquées « non compta » ne s'appliquent pas ; en cas de conflit, le plan gagne.
 - Franck ne valide rien et ne veut pas de nouvelles avant que l'appli soit fiable (18/12 9 h 34) : compte rendu au coordinateur du projet.
+
+## Méthode de code (Franck, 20/12/2026)
+- Tout travail de code : d'abord le skill fabrication-appli de Franck, puis les skills Superpowers (`.claude/skills/`).
+- En cas de conflit : fabrication-appli gagne sur quoi construire, budget, validations ; Superpowers gagne sur la façon de coder, les tests, le débogage.
 
 ## En tête (Franck, 15/12/2026 18 h 54)
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
