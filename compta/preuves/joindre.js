@@ -70,7 +70,7 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
   /** @type {any[]} */ const utiles = [];
   for (const p of pieces) {
     if (!(Number.isInteger(p.montant) && p.montant !== 0 && dateOk(p.date))) sans(p, 'montant ou date manquant');
-    else if (p.montant_verifie === false) sans(p, 'montant non vérifié sur le texte');
+    else if (p.montant_verifie !== true) sans(p, 'montant non vérifié sur le texte');
     else if (signeIncoherent(p)) sans(p, /** @type {string} */ (signeIncoherent(p)));
     else utiles.push(p);
   }

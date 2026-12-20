@@ -137,7 +137,7 @@ test('noter_pieces : relecture après écriture ratée = erreur dite', async () 
 
 // ---------- joindre ----------
 const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montant, libelle, regle: 'r', type: 'piece' });
-const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, ...extra });
+const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
 
 test('mots du vendeur : accents et mots vides retirés, 3 lettres au moins', () => {
   assert.deepEqual(motsDuVendeur('Électricité Dupont SARL'), ['electricite', 'dupont']);
@@ -445,4 +445,10 @@ test('op basebanque (handler réel) : sans jeton du robot = 401, rien rangé', a
     assert.ok([401, 403].includes(res.statusCode), String(res.statusCode));
     assert.equal(JSON.parse(res.corps).ok, false);
   }
+});
+
+test('joindre : une pièce sans montant_verifie = true ne crée aucun lien', () => {
+  const r = joindre([{ cle: 'p1', type: 'facture', vendeur: 'Dupont', date: '2025-03-01', montant: 1234 }], [L('l1', '2025-03-05', -1234, 'PRLV DUPONT')]);
+  assert.equal(r[0].ligne, null);
+  assert.match(r[0].raison, /non vérifié/);
 });

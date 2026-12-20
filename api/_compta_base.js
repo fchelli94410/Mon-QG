@@ -144,9 +144,10 @@ export async function noterPieces(a, { depot = depotSupabase(), etat, porte = po
   });
   if (!idx) return { erreur: `index non tenu après 3 essais : les pièces sont écrites (fichier ${id}) mais l'id manque à base-pieces-index:${domaine}:${an} ; chercher_base les retrouve par la liste des clés ; relance noter_pieces pour réparer l'index` };
   // liens recalculés avec la banque déjà rangée (sinon au prochain passage du robot « Classement »)
-  const liens = await recalculerLiens(depot, an, ligne.lu_le);
+  /** @type {any} */ let liens = null, erreurLiens = null;
+  try { liens = await recalculerLiens(depot, an, ligne.lu_le); } catch (e) { erreurLiens = String((e && /** @type {any} */ (e).message) || e).slice(0, 160); }
   return { ok: true, domaine, an, id, pieces: pieces.length, montants_verifies: pieces.filter((p) => p.montant_verifie).length, fichiers_dans_la_base: idx.ids.length,
-    liens: liens ? `${liens.reliees} pièce(s) reliée(s) sur ${liens.pieces}` : 'banque pas encore rangée (robot « Classement ») : liens calculés à son passage' };
+    liens: erreurLiens ? `pièces écrites, liens non recalculés (${erreurLiens}) : ils le seront au prochain noter_pieces ou passage du robot « Classement »` : liens ? `${liens.reliees} pièce(s) reliée(s) sur ${liens.pieces}` : 'banque pas encore rangée (robot « Classement ») : liens calculés à son passage' };
 }
 
 /**
@@ -179,6 +180,7 @@ export async function piecesDeLAnnee(depot, an, domaine = null) {
  * @param {any} depot @param {number} an @param {string} le @param {any[]|null} [lignesBanque]
  */
 export async function recalculerLiens(depot, an, le, lignesBanque = null) {
+  return enFile(`base-liens:${an}`, async () => {
   let lignes = lignesBanque;
   if (!lignes) { const b = await depot.etatLire(`base-banque:${an}`); lignes = b && Array.isArray(b.lignes) ? b.lignes : null; }
   if (!lignes) return null;
@@ -188,6 +190,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
   return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens };
+  });
 }
 
 /** une ligne envoyée par le robot, contrôlée @param {any} l */
