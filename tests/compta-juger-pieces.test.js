@@ -69,8 +69,8 @@ test('recherches Outlook d\'une ligne : mots du libellé et montant écrit à la
 test('verdict d\'une fouille de mails : montant exact au centime dans le texte ou une pièce jointe ; pièce illisible = non finie', () => {
   assert.deepEqual(verdictMails(4595, [{ textes: ['Total 45,95 €'] }, { textes: ['rien'] }], { coupee: false }), { mails: 2, avecMontant: 1, complet: true });
   assert.deepEqual(verdictMails(4595, [{ textes: ['Total 145,95 €'] }], { coupee: false }), { mails: 1, avecMontant: 0, complet: true });
-  assert.deepEqual(verdictMails(4595, [{ textes: ['x'], illisible: true }], { coupee: false }), { mails: 1, avecMontant: 0, complet: false });
-  assert.deepEqual(verdictMails(4595, [], { coupee: true }), { mails: 0, avecMontant: 0, complet: false });
+  assert.deepEqual(verdictMails(4595, [{ textes: ['x'], illisible: true, causes: ['PDF scanné'] }], { coupee: false }), { mails: 1, avecMontant: 0, complet: false, causes: { 'PDF scanné': 1 } });
+  assert.deepEqual(verdictMails(4595, [], { coupee: true }), { mails: 0, avecMontant: 0, complet: false, causes: { 'recherche coupée': 1 } });
 });
 
 // faux Graph : une recherche rend les mails donnés ; les pièces jointes sont listées par le faux lecteur
@@ -185,4 +185,28 @@ test('exports csv/txt : UTF-16 marqué lu, octets nuls sans marque = non lu ; mo
   assert.equal(texteDExport(Buffer.from([0x41, 0, 0x42])), null);
   const m = montantsDExport('date;montant\n2025-03-10;45\n2025-03-11;12.5\n2025-03-12;7,25');
   for (const v of [4500, 1250, 725]) assert.ok(m.has(v), String(v));
+});
+
+test('fouille des mails : causes d\'une fouille non finie (mots fixes, sans contenu) ; pages suivantes lues', async () => {
+  const r1 = await avecGraph({ value: [mail({ hasAttachments: true })] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'ticket.jpg', taille_ko: 200, inline: false, image: true, fichier: true }, { id: 'b', nom: 'x.xlsx', taille_ko: 20, inline: false, image: false, fichier: true }])));
+  assert.deepEqual(r1.causes, { 'image jointe': 1, 'autre pièce jointe (tableur, zip, docx…)': 1 });
+  // 1re page avec lien vers la suite, 2e page sans : non coupée, mails des deux pages lus
+  const avant = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = async () => { n++; const page = n % 2 === 1 ? { value: [mail({ id: `m${n}`, internetMessageId: `i${n}` })], '@odata.nextLink': 'https://x/suite' } : { value: [mail({ id: `m${n}`, internetMessageId: `i${n}` })] }; return { ok: true, status: 200, json: async () => page }; };
+  try { const r2 = await fouillerMails('j', ligne, outils([])); assert.equal(r2.complet, true); assert.ok(r2.mails >= 2); } finally { globalThis.fetch = avant; }
+});
+
+test('fouille des mails : 4 pages lues avec encore une suite, ou page suivante en erreur = recherche coupée, jamais finie', async () => {
+  const avant = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ value: [mail()], '@odata.nextLink': 'https://x/suite' }) });
+    const r1 = await fouillerMails('j', ligne, outils([]));
+    assert.equal(r1.complet, false);
+    assert.ok(r1.causes['recherche coupée']);
+    let n = 0;
+    globalThis.fetch = async () => (++n === 1 ? { ok: true, status: 200, json: async () => ({ value: [mail()], '@odata.nextLink': 'https://x/suite' }) } : { ok: false, status: 500, json: async () => ({}) });
+    // erreur : soit coupée, soit levée (l'op la rend « non finie », cause « erreur Outlook »)
+    assert.equal(await fouillerMails('j', ligne, outils([])).then((x) => x.complet, () => false), false);
+  } finally { globalThis.fetch = avant; }
 });

@@ -166,7 +166,7 @@ async function main() {
     const paquets = [];
     for (let i = 0; i < aFouiller.length; i += 5) paquets.push(aFouiller.slice(i, i + 5));
     let erreursMails = 0;
-    /** @type {Record<string, number>} */ const causesMails = {};
+    /** @type {Record<string, number>} */ const causesMails = {}, causesNonFinies = {};
     /** @type {any[][]} */ const aRejouer = [];
     // un appel en erreur est rejoué une fois, ligne par ligne, après les autres (délai, coupure, 504)
     const ouvrier = async (/** @type {any[][]} */ file, /** @type {boolean} */ dernier) => {
@@ -177,7 +177,11 @@ async function main() {
           if (dernier) { erreursMails++; const c = sansChiffre(String(q.erreur || 'réponse illisible')).slice(0, 60); causesMails[c] = (causesMails[c] || 0) + 1; } else for (const a of p) aRejouer.push([a]);
           continue;
         }
-        for (const x of q.resultats) mails.set(x.id, { complet: x.complet === true, avecMontant: Number(x.avecMontant) || 0 });
+        for (const x of q.resultats) {
+          mails.set(x.id, { complet: x.complet === true, avecMontant: Number(x.avecMontant) || 0 });
+          // causes d'une fouille non finie (mots fixes du serveur), comptées par ligne
+          if (x.complet !== true && !(Number(x.avecMontant) > 0)) for (const c of Object.keys(x.causes || { 'cause non dite': 1 })) causesNonFinies[sansChiffre(c).slice(0, 50)] = (causesNonFinies[sansChiffre(c).slice(0, 50)] || 0) + 1;
+        }
       }
     };
     await Promise.all([ouvrier(paquets, false), ouvrier(paquets, false)]);
@@ -195,7 +199,7 @@ async function main() {
     const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets, presents });
     /** @type {Record<string, number>} */ const raisons = {};
     for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1;
-    console.log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide ou faute de temps), ${ocrPartiels} scan(s) lus en partie, ${horsTemps} faute de temps, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} dans un format non lu) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''})`);
+    console.log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide ou faute de temps), ${ocrPartiels} scan(s) lus en partie, ${horsTemps} faute de temps, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} dans un format non lu) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''})`);
     console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   }
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }

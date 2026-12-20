@@ -14,7 +14,7 @@
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
-//                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet }] }
+//                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes? }] }
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -63,13 +63,13 @@ export default async function handler(req, res) {
       const b = /** @type {any} */ (await corps(req)), ls = (Array.isArray(b.lignes) ? b.lignes : []).filter((/** @type {any} */ l) => l && typeof l === 'object').slice(0, 5);
       const { fouillerMails } = await import('./_compta_mails.js');
       const pj = await import('./_pj.js');
-      const fin = Date.now() + 55000; // marge sous les 120 s de Vercel (après la dernière heure lue : 3 appels Graph de 15 s au plus)
+      const fin = Date.now() + 55000; // marge sous les 120 s de Vercel : l'heure est relue avant chaque page de recherche, chaque mail et chaque PDF (un appel Graph : 15 s au plus)
       const resultats = await Promise.all(ls.map(async (/** @type {any} */ l) => {
         // entrée illisible (montant non entier en centimes, date) : fouille non faite, jamais « finie »
-        if (!Number.isInteger(l.montant) || !l.montant || !/^\d{4}-\d\d-\d\d$/.test(String(l.date))) return { id: String(l.id), mails: 0, avecMontant: 0, complet: false };
+        if (!Number.isInteger(l.montant) || !l.montant || !/^\d{4}-\d\d-\d\d$/.test(String(l.date))) return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { 'ligne illisible': 1 } };
         try {
           return { id: String(l.id), ...(await fouillerMails(am, { date: String(l.date), montant: Number(l.montant), libelle: String(l.libelle || '') }, { fin, textePDF: pj.textePDF, textePDFBrut: pj.textePDFBrut })) };
-        } catch { return { id: String(l.id), mails: 0, avecMontant: 0, complet: false }; }
+        } catch { return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { 'erreur Outlook': 1 } }; }
       }));
       return send(res, 200, { ok: true, resultats });
     }
