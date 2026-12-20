@@ -3,7 +3,7 @@
 -- Le script n'est PAS appliqué : une session Claude n'a pas d'accès DDL. Le coordinateur tentera une seule application par le
 -- connecteur Supabase. Si elle est refusée, les faits restent dans qg_etat (api/_faits.js › stockageQgEtat).
 -- Il réutilise compta_ajout_seul() de schema-compta-journal.sql, déjà appliqué le 18/12.
--- Toutes les tables sont en AJOUT SEUL : un déclencheur refuse UPDATE, DELETE et TRUNCATE.
+-- Toutes les tables sont en AJOUT SEUL : un déclencheur refuse toute modification, tout effacement de ligne et tout vidage.
 -- Seuls les robots du dépôt y écrivent, en relisant la source, jamais un rapport .md (règle 5 bis du plan).
 
 -- 1. Documents lus : une ligne par fichier et par version du lecteur. Le texte intégral reste dans qg_etat › texte-piece:<sha>.
@@ -80,7 +80,7 @@ create index if not exists compta_jeu_lignes_filtre on compta_jeu_lignes (jeu, t
 
 -- 6. Fins de passage : écrites EN DERNIER. Le jeu actif d'un robot est celui de la fin la plus récente.
 create table if not exists compta_fins (
-  robot text not null,
+  robot text not null,  -- même robot et même exercice que le jeu visé (contrôle ci-dessous)
   exercice int not null,
   fini_le timestamptz not null default now(),
   jeu text not null references compta_jeux (jeu),
@@ -88,6 +88,18 @@ create table if not exists compta_fins (
   compteurs jsonb not null default '{}'::jsonb,
   primary key (robot, exercice, fini_le)
 );
+
+-- une fin vise un jeu du MÊME robot et du MÊME exercice, et n'est jamais datée dans le futur
+create or replace function compta_fin_coherente() returns trigger language plpgsql as $$
+begin
+  if not exists (select 1 from compta_jeux j where j.jeu = new.jeu and j.robot = new.robot and j.exercice = new.exercice) then
+    raise exception 'compta_fins : le jeu vise n''est pas de ce robot ou de cet exercice';
+  end if;
+  if new.fini_le > now() + interval '5 minutes' then raise exception 'compta_fins : date dans le futur'; end if;
+  return new;
+end $$;
+drop trigger if exists compta_fins_coherente on compta_fins;
+create trigger compta_fins_coherente before insert on compta_fins for each row execute function compta_fin_coherente();
 
 do $$ declare t text; begin
   foreach t in array array['compta_docs','compta_doc_sources','compta_faits','compta_jeux','compta_jeu_lignes','compta_fins'] loop

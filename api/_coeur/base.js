@@ -126,6 +126,8 @@ const enc = (v) => encodeURIComponent(String(v));
 export function baseSupabase() {
   return {
     async etatEcrire(cle, valeur) {
+      // lot base 1 (20/12/2026) : clés des faits prouvés réservées à api/_faits.js (ajout seul)
+      if (/^(doc|fait|jeu|fin):/.test(String(cle))) throw new Error(`clé ${String(cle).slice(0, 40)} : réservée à api/_faits.js (ajout seul)`);
       await rest('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
     },
     // 03/12 : verrou atomique dans qg_etat (clé unique) : insertion si absent, sinon reprise seulement s'il est périmé

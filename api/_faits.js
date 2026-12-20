@@ -41,22 +41,30 @@ export function cleFait({ type, sha, page, rang, position, version }) {
   return `fait:${type}:${sha}:${lieu}:${version}`;
 }
 
-// Un fait ne garde que des valeurs imprimées ; un champ déduit est refusé (il appartient au jeu du robot), à toute profondeur,
-// quelle que soit l'écriture (majuscules, accents) ; montant en centimes entiers ; aucune valeur undefined (perdue en JSON)
-const nomSimple = (k) => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-const DEDUITS_SIMPLES = new Set(DEDUITS.map(nomSimple));
+// Un fait ne garde que des valeurs IMPRIMÉES : liste BLANCHE de champs (relecture 2 : une liste noire laissait passer
+// « annee », « societe », « bien_id »...). Tout autre champ imprimé va dans « champs » (texte, nombre entier ou date).
+// Tout champ dont le nom contient « montant » est en centimes entiers. Aucune valeur undefined, NaN ou fonction.
+const CHAMPS_FAIT = new Set(['libelle_imprime', 'tiers_imprime', 'reference', 'date', 'periode_imprimee', 'montant', 'devise', 'compte_fec', 'sens_fec', 'journal_fec', 'champs']);
+const CHAMPS_DOC = new Set(['nom', 'sources', 'modifie', 'pages', 'origine', 'version_code', 'texte_sha']);
+const JSON_SUR = (o) => o === null || typeof o === 'string' || typeof o === 'boolean' || (typeof o === 'number' && Number.isFinite(o)) || (typeof o === 'object' && Object.values(o).every(JSON_SUR));
+function champsListe(v, permis, quoi) {
+  verifier(v && typeof v === 'object' && !Array.isArray(v), `${quoi} : valeur = objet`);
+  for (const k of Object.keys(v)) verifier(permis.has(k), `${quoi} : champ « ${k} » refusé (liste blanche ; un champ déduit va dans le jeu du robot)`);
+}
+const montantsEntiers = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (/montant/i.test(k) && x !== null) verifier(Number.isInteger(x), `${quoi} : « ${k} » en centimes entiers`); if (x && typeof x === 'object') montantsEntiers(x, quoi); } };
 export function valeurFait(v) {
-  verifier(v && typeof v === 'object' && !Array.isArray(v), 'fait : valeur = objet');
-  const parcourir = (o) => {
-    if (o === undefined) throw new Error('fait : valeur undefined refusée');
-    if (!o || typeof o !== 'object') return;
-    for (const [k, x] of Object.entries(o)) {
-      verifier(!Array.isArray(o) ? !DEDUITS_SIMPLES.has(nomSimple(k)) : true, `fait : « ${k} » est déduit, il va dans le jeu du robot, jamais dans le fait`);
-      parcourir(x);
-    }
-  };
-  parcourir(v);
-  if ('montant' in v && v.montant !== null) verifier(Number.isInteger(v.montant), 'fait : montant en centimes entiers');
+  champsListe(v, CHAMPS_FAIT, 'fait');
+  if (v.champs !== undefined) {
+    verifier(v.champs && typeof v.champs === 'object' && !Array.isArray(v.champs), 'fait : champs = objet');
+    for (const x of Object.values(v.champs)) verifier(x === null || typeof x === 'string' || Number.isInteger(x), 'fait : champs = textes ou entiers imprimés');
+  }
+  montantsEntiers(v, 'fait');
+  return { ...v };
+}
+export function valeurDoc(v) {
+  champsListe(v, CHAMPS_DOC, 'doc');
+  verifier(typeof v.nom === 'string' && v.nom.length > 0, 'doc : nom obligatoire');
+  verifier(['texte', 'ocr', 'tableur'].includes(v.origine), 'doc : origine = texte, ocr ou tableur');
   return { ...v };
 }
 const FORME = {
@@ -69,11 +77,17 @@ const FORME = {
 function controlerPaire([k, v]) {
   const p = String(k).split(':')[0];
   verifier(FORME[p] && FORME[p].test(k), `clé ${String(k).slice(0, 60)} : forme refusée (préfixe non réservé aux faits ou source absente)`);
-  const sansUndefined = (o) => o !== undefined && (!o || typeof o !== 'object' || Object.values(o).every(sansUndefined));
-  verifier(sansUndefined(v), `clé ${String(k).slice(0, 40)} : valeur undefined refusée (perdue en JSON)`);
+  verifier(JSON_SUR(v), `clé ${String(k).slice(0, 40)} : valeur non JSON (undefined, NaN, fonction) refusée`);
   if (p === 'fait') valeurFait(v);
+  if (p === 'doc') valeurDoc(v);
   if (p === 'jeu') { const [, robot, ex] = /** @type {RegExpExecArray} */ (FORME.jeu.exec(k)); verifier(cleJeu(robot, Number(ex), v) === k, `jeu ${k.slice(0, 40)} : empreinte différente du contenu`); }
-  if (p === 'fin') verifier(v && FORME.jeu.test(String(v.jeu)), 'fin : clé de jeu absente ou invalide');
+  if (p === 'fin') {
+    verifier(v && FORME.jeu.test(String(v.jeu)), 'fin : clé de jeu absente ou invalide');
+    // relecture 2 : une fin vise un jeu du MÊME robot et du MÊME exercice, jamais datée dans le futur
+    const [, robot, ex, quand] = /** @type {RegExpExecArray} */ (/^fin:([^:]+):(\d{4}):(.+)$/.exec(k));
+    verifier(String(v.jeu).startsWith(`jeu:${robot}:${ex}:`), 'fin : le jeu visé est d’un autre robot ou d’un autre exercice');
+    verifier(Date.parse(quand) <= Date.now() + 5 * 60000, 'fin : date dans le futur refusée');
+  }
 }
 
 export const cleJeu = (robot, exercice, contenu) => {
@@ -91,8 +105,9 @@ export const cleFin = (robot, exercice, quand = new Date()) => {
  */
 export function creerFaits(stockage) {
   const tranche = async (prefixe, { max = PLAFOND } = {}) => {
+    verifier(PREFIXES_FAITS.some((p) => String(prefixe).startsWith(p)) && Number.isInteger(max) && max > 0, 'tranche : préfixe de faits et plafond entier obligatoires');
     const l = await stockage.tranche(prefixe, max + 1);
-    verifier(l.length <= max, `tranche ${prefixe} : plafond de ${max} lignes atteint (lecture incomplète, rien n'est rendu)`);
+    verifier(l.length <= max && l.every((x) => String(x.cle).startsWith(prefixe)), `tranche ${prefixe} : plafond de ${max} lignes atteint (lecture incomplète, rien n'est rendu)`);
     return l;
   };
   return {
@@ -116,6 +131,7 @@ export function creerFaits(stockage) {
     tranche,
     // jeu actif = celui de la fin la plus récente ; un passage sans fin n'est jamais lu
     async jeuActif(robot, exercice) {
+      verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuActif : robot et exercice invalides');
       const fins = await tranche(`fin:${robot}:${exercice}:`, { max: 5000 });
       if (!fins.length) return null;
       const der = fins.reduce((a, b) => (a.cle > b.cle ? a : b));
@@ -149,8 +165,6 @@ export function stockageQgEtat(opts = {}) {
     if (!r.ok) throw new Error(`base ${r.status} ${t.slice(0, 160)}`);
     return t ? JSON.parse(t) : null;
   };
-  // borne haute d'une tranche : le préfixe dont le dernier caractère est augmenté d'un cran
-  const fin = (p) => p.slice(0, -1) + String.fromCharCode(p.charCodeAt(p.length - 1) + 1);
   return {
     async inserer(paires) {
       const out = new Set(), maj = new Date().toISOString();
@@ -175,8 +189,11 @@ export function stockageQgEtat(opts = {}) {
       const out = [];
       let apres = null;
       while (out.length < max) {
-        const bas = apres === null ? `cle=gte.${encodeURIComponent(prefixe)}` : `cle=gt.${encodeURIComponent(apres)}`;
-        const l = (await appel(`qg_etat?select=cle,valeur&${bas}&cle=lt.${encodeURIComponent(fin(prefixe))}&order=cle&limit=1000`)) || [];
+        // relecture 2 : « like » sur le préfixe (juste quel que soit le classement de la base ; gte/lt rendait 0 ligne avec un
+        // classement non C) ; préfixes de faits = [a-z0-9:-] seulement, donc sans joker ; pagination par clé dans le même ordre
+        verifier(/^[a-z0-9:.TZ-]+$/.test(prefixe), 'tranche : préfixe invalide');
+        const apresQ = apres === null ? '' : `&cle=gt.${encodeURIComponent(apres)}`;
+        const l = (await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(prefixe)}*${apresQ}&order=cle&limit=1000`)) || [];
         if (!l.length) break;
         out.push(...l);
         apres = l[l.length - 1].cle;
