@@ -2,6 +2,14 @@
  "_source": "Plan de reconstruction (docs/PLAN-RECONSTRUCTION.md), étape 4, créé le 20/12/2026 : règles de classement des lignes de banque (règles 1, 2, 3). Chaque règle : comptes suivis (codes des banques du lecteur de relevés), sens, motif du libellé (insensible à la casse), catégorie, source écrite. La PREMIÈRE règle qui convient gagne. Jamais de montant, de date ni de numéro de ligne. Catégories : lmnp (compte du plan comptable, bien, quote-part éventuelle), perso, interne (entre comptes de Franck), intermediaire (source de l'étape 3), pret (échéance ventilée par le tableau d'amortissement), piece (la catégorie se lit sur la pièce : étape 5 ; la ligne reste comptée « pièce attendue »), societe. Aucun numéro de compte bancaire complet (dépôt public, règle 11).",
  "version": 1,
  "fenetreJours": 366,
+ "libellesVendeurs": [
+  {
+   "vendeur": "edf",
+   "libelle": [
+    "electricite de france"
+   ]
+  }
+ ],
  "paiementsGroupes": [
   {
    "vendeur": "amazon",

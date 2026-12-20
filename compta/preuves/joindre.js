@@ -23,9 +23,15 @@
 //  c bis. (lot 17) une ref_paiement portée par UNE seule pièce (comptée sur toutes les pièces reçues, OCR compris) d'un vendeur non configuré suit les règles a/b (plus de refus) ;
 //  lot 18 : avis d'impôt (type avis-impot) : fenêtre −10/+90 jours ; pièce dont la fenêtre dépasse la fin des relevés lus des
 //     comptes de son vendeur, sans ligne dans sa fenêtre : retirée du groupe avec sa raison (voir plus bas) ;
+//  lot 19 : « prelevement » : date de prélèvement (et montant prélevé s'il diffère) imprimés sur la pièce et retrouvés dans son texte ;
+//     ligne du vendeur à ce montant passée entre −2 et +4 jours de cette date, candidate d'aucune autre pièce ; libellé de banque
+//     d'un vendeur écrit autrement que son nom : config/classement.json › libellesVendeurs (règles a, b, b bis et prélèvement) ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
-export const VERSION_JOINDRE = 'joindre-4';
+export const VERSION_JOINDRE = 'joindre-5';
+/** lot 19 : ligne passée entre −2 et +4 jours de la date de prélèvement imprimée sur la pièce */
+export const PRELEVE_AVANT_J = 2;
+export const PRELEVE_APRES_J = 4;
 /** lot 17 : fenêtre d'une facture mensuelle (prélèvement dans le mois qui suit) */
 export const MENSUEL_J = 35;
 export const AVANT_J = 10;
@@ -66,6 +72,12 @@ export function signeIncoherent(p) {
  * Paiements groupés de la config (config/classement.json › paiementsGroupes) contrôlés : [{ vendeur, libelle: string[] }]
  * @param {any} cfg @returns {{ vendeur: string, libelle: string[] }[]}
  */
+export function libellesVendeurs(cfg) {
+  return (Array.isArray(cfg) ? cfg : []).filter((x) => x && typeof x.vendeur === 'string' && net(x.vendeur) && Array.isArray(x.libelle))
+    .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) })).filter((x) => x.libelle.length);
+}
+
+/** @param {any} cfg */
 export function paiementsGroupes(cfg) {
   return (Array.isArray(cfg) ? cfg : []).filter((x) => x && typeof x.vendeur === 'string' && net(x.vendeur) && Array.isArray(x.libelle))
     .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) }));
@@ -74,12 +86,15 @@ export function paiementsGroupes(cfg) {
 /**
  * @param {{ cle: string, type?: any, vendeur?: any, date?: any, montant?: any, ref_paiement?: any, montant_verifie?: any }[]} pieces
  * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string }[]} lignes
- * @param {{ groupes?: any }} [o] groupes = config/classement.json › paiementsGroupes (sans config : règle c non appliquée)
+ * @param {{ groupes?: any, alias?: any }} [o] groupes = config/classement.json › paiementsGroupes (sans config : règle c non appliquée) ; alias = › libellesVendeurs (lot 19)
  * @returns {{ piece: string, ligne: string|null, regle: string|null, raison: string|null }[]} un résultat par pièce, dans l'ordre reçu
  */
-export function joindre(pieces, lignes, { groupes = [] } = {}) {
+export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   const ls = (lignes || []).filter((l) => l && Number.isInteger(l.montant) && dateOk(dateLigne(l)));
   const pg = paiementsGroupes(groupes);
+  // lot 19 : mots du libellé de banque d'un vendeur écrit autrement que son nom (config/classement.json › libellesVendeurs)
+  const al = libellesVendeurs(alias);
+  const avec = (/** @type {string[]} */ mots) => [...mots, ...al.filter((a) => mots.includes(a.vendeur)).flatMap((a) => a.libelle)];
   const prises = new Set();
   /** @type {Map<string, { piece: string, ligne: string|null, regle: string|null, raison: string|null }>} */ const res = new Map();
   const sans = (/** @type {any} */ p, /** @type {string} */ raison) => res.set(p.cle, { piece: p.cle, ligne: null, regle: null, raison });
@@ -108,6 +123,26 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     prises.add(c[0].id);
     for (const p of g) res.set(p.cle, { piece: p.cle, ligne: c[0].id, regle: suffixe(p, 'ref_paiement'), raison: null });
   }
+  // lot 19 : prélèvement imprimé sur la pièce (« prélevé le », « net à prélever ») : ligne du vendeur à ce montant, passée entre
+  // −2 et +4 jours de cette date ; reliée seulement si cette ligne n'est candidate d'aucune autre pièce (avec ou sans date de
+  // prélèvement : même vendeur, ligne dans sa fenêtre, au montant de la pièce ou de son prélèvement)
+  const aPayer = (/** @type {any} */ p) => (Number.isInteger(p.montant_preleve) && p.montant_preleve > 0 ? p.montant_preleve : p.montant);
+  /** @type {Map<any, any[]>} */ const parPre = new Map();
+  for (const p of utiles) {
+    if (res.has(p.cle) || !dateOk(p.preleve_le) || p.montant <= 0) continue;
+    const mots = avec(motsDuVendeur(p.vendeur));
+    if (!mots.length) continue;
+    parPre.set(p, ls.filter((l) => { const j = jour(String(l.date)) - jour(p.preleve_le);
+      return !prises.has(l.id) && l.montant === -aPayer(p) && vendeurDans(mots, l.libelle) && j >= -PRELEVE_AVANT_J && j <= PRELEVE_APRES_J; }));
+  }
+  /** @type {Map<string, number>} */ const visees = new Map();
+  for (const c of parPre.values()) for (const l of c) visees.set(l.id, (visees.get(l.id) || 0) + 1);
+  const concurrente = (/** @type {any} */ l, /** @type {any} */ p) => utiles.some((q) => q !== p && !res.has(q.cle) && !parPre.has(q)
+    && Math.abs(l.montant) === aPayer(q) && vendeurDans(avec(motsDuVendeur(q.vendeur)), l.libelle) && dansFenetre(l, q.date, q.date, apresDe(q)));
+  for (const [p, c] of parPre) {
+    if (c.length !== 1 || visees.get(c[0].id) !== 1 || concurrente(c[0], p)) continue;
+    prises.add(c[0].id); res.set(p.cle, { piece: p.cle, ligne: c[0].id, regle: suffixe(p, 'prelevement'), raison: null });
+  }
   // a. et b. groupes « même vendeur, même montant »
   /** @type {Map<string, any[]>} */ const grp = new Map();
   for (const p of utiles) {
@@ -128,7 +163,7 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
   const cands = [...grp.entries()].map(([k, g]) => {
     const tous = [...g].sort((a, b) => parDate(a, b, (x) => x.date)), mots = motsDuVendeur(tous[0].vendeur), m = tous[0].montant;
     const apres = Math.max(...tous.map(apresDe));
-    const duVendeur = ls.filter((l) => !prises.has(l.id) && l.montant === -m && vendeurDans(mots, l.libelle));
+    const duVendeur = ls.filter((l) => !prises.has(l.id) && l.montant === -m && vendeurDans(avec(mots), l.libelle));
     // lot 18 : une pièce sans AUCUNE ligne du vendeur au montant dans sa fenêtre −10/+60 (+90 avis d'impôt), fenêtre qui dépasse
     // la fin des relevés lus de TOUS les comptes où ce vendeur est payé à ce montant : elle ne compte pas dans le groupe (raison
     // dite). Vendeur jamais vu à ce montant dans la banque : raison ordinaire (« aucune ligne au montant… »). Un paiement manquant
@@ -164,7 +199,7 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
       for (const p of ps) {
         const auMontant = ls.filter((l) => l.montant === -p.montant && dansFenetre(l, p.date, p.date, apres));
         sans(p, !auMontant.length ? 'aucune ligne au montant dans la fenêtre de dates'
-          : !auMontant.some((l) => vendeurDans(mots, l.libelle)) ? 'vendeur absent du libellé des lignes au montant'
+          : !auMontant.some((l) => vendeurDans(avec(mots), l.libelle)) ? 'vendeur absent du libellé des lignes au montant'
             : 'lignes du vendeur au montant déjà prises par d’autres pièces');
       }
       continue;

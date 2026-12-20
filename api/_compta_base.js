@@ -27,6 +27,8 @@ import { createRequire } from 'node:module';
 /** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
 const req = createRequire(import.meta.url);
 export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroupes || [];
+/** lot 19 : config/classement.json › libellesVendeurs : libellé de banque d'un vendeur écrit autrement que son nom */
+export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeurs || [];
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
 export const MAX_PIECES = 60;
@@ -131,8 +133,17 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte, texteReel }) 
     // lot 18 : montant ET date retrouvés dans le texte OCR gardé : non vérifié, mais relié par la banque seulement (compta/preuves/joindre.js)
     ocr = !verifie && !!texte && !texteReel && montantsDuTexte(texte).includes(Math.abs(montant)) && !!date && dateDansTexte(date, texte);
   }
+  // lot 19 : prélèvement imprimé (« prélevé le », « net à prélever ») gardé seulement si sa date, et son montant s'il est donné,
+  // sont écrits dans le texte gardé de la pièce (texte réel ou OCR) ; sinon null (jamais deviné)
+  let preleveLe = null, montantPreleve = null;
+  const dp = p.preleve_le == null || p.preleve_le === '' ? null : String(p.preleve_le);
+  if (dp && /^\d{4}-\d\d-\d\d$/.test(dp) && new Date(`${dp}T12:00:00Z`).toISOString().slice(0, 10) === dp && texte && dateDansTexte(dp, texte)) {
+    const mp = p.montant_preleve == null || p.montant_preleve === '' ? null : montantEnCentimes(p.montant_preleve);
+    if (mp == null && (p.montant_preleve == null || p.montant_preleve === '')) preleveLe = dp;
+    else if (mp != null && mp > 0 && montantsDuTexte(texte).includes(mp)) { preleveLe = dp; montantPreleve = mp; }
+  }
   return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien, bien_du_dossier: bienDossier || null, theme: texteCourt(p.theme, 60),
-    page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie, montant_ocr: ocr } };
+    page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie, montant_ocr: ocr, preleve_le: preleveLe, montant_preleve: montantPreleve } };
 }
 
 /** date de modification ACTUELLE d'un fichier relue dans OneDrive par le serveur (jamais celle de l'appelant) @param {string} id */
@@ -299,7 +310,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   if (!lignes) { const b = await depot.etatLire(`base-banque:${an}`); lignes = b && Array.isArray(b.lignes) ? b.lignes : null; }
   if (!lignes) return null;
   const pieces = await piecesDeLAnnee(depot, an);
-  const liens = joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES });
+  const liens = joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS });
   await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
