@@ -25,7 +25,7 @@ function depot() {
 const sha = (t) => createHash('sha256').update(t).digest('hex');
 function lot(r, relu, champs = {}) {
   const base = champs.base || r.g('rev-parse', 'origin/main');
-  const rapport = champs.texte || `Relecture indépendante de ${base}..${relu}. Verdict : pro, 0 GRAVE.\n${'Détail des contrôles faits sur le code et les tests. '.repeat(5)}\n`;
+  const rapport = champs.texte || `Verdict : pro\nRelecture indépendante de ${base}..${relu}, 0 GRAVE.\n${'Détail des contrôles faits sur le code et les tests. '.repeat(5)}\n`;
   r.ecrire('docs/lots/LOT-15-relecture.md', rapport);
   const fiche = { lot: '15', auteur: 'fil A', relecteur: 'agent relecteur', verdict: 'pro', graves: 0, base, relu, rapport: 'docs/lots/LOT-15-relecture.md', rapport_sha256: sha(rapport), ...champs };
   return r.commit('docs/lots/LOT-15.json', JSON.stringify(fiche), 'Lot 15 : fiche');
@@ -55,7 +55,7 @@ test('verdict « non », GRAVE restant, relecteur = auteur : rouge', async () =>
 test('rapport du relecteur modifié après coup (empreinte fausse) : rouge', async () => {
   const { controlerLot } = await charger();
   const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
-  lot(r, relu); r.commit('docs/lots/LOT-15-relecture.md', `Autre texte ${r.g('rev-parse', 'origin/main')}..${relu}. Verdict : pro. ${'x '.repeat(120)}\n`);
+  lot(r, relu); r.commit('docs/lots/LOT-15-relecture.md', `Verdict : pro\nAutre texte ${r.g('rev-parse', 'origin/main')}..${relu}. ${'x '.repeat(120)}\n`);
   assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /empreinte/);
 });
 
@@ -136,6 +136,35 @@ test('rapport qui dit « Verdict : NON (pas pro) » : rouge', async () => {
   const { controlerLot } = await charger();
   const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
   const base = r.g('rev-parse', 'origin/main');
-  lot(r, relu, { texte: `Relecture ${base}..${relu}. Verdict : NON (pas pro), 2 GRAVE. ${'x '.repeat(120)}\n` });
+  lot(r, relu, { texte: `Verdict : pas pro\nRelecture ${base}..${relu}, 2 GRAVE ; verdict pro plus tard. ${'x '.repeat(120)}\n` });
   assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /rapport/);
+});
+
+test('fusion à 3 parents qui annule un correctif de main : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  r.g('checkout', '-q', '-b', 'docs1', 'origin/main'); r.commit('docs/y.md', 'y\n');
+  r.g('checkout', '-q', '-b', 'fil', 'origin/main'); r.commit('docs/x.md', 'x\n');
+  r.g('checkout', '-q', 'main'); r.commit('api/a.js', 'export const a = 9;\n', 'correctif main');
+  r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'fil'); r.g('merge', '-q', '-s', 'ours', '--no-edit', 'docs1', 'origin/main');
+  assert.ok(controlerLot({ cwd: r.d }).erreurs.length > 0);
+});
+
+test('conflit résolu dans un .md de docs seulement : pas de nouvelle relecture', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  r.g('checkout', '-q', '-b', 'fil', 'origin/main'); r.commit('docs/PLAN.md', 'version fil\n');
+  r.g('checkout', '-q', 'main'); r.commit('docs/PLAN.md', 'version main\n');
+  r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'fil');
+  try { r.g('merge', '-q', '--no-edit', 'origin/main'); } catch { /* conflit attendu */ }
+  r.ecrire('docs/PLAN.md', 'version fil + main\n'); r.g('add', '-A'); r.g('commit', '-q', '--no-edit');
+  assert.deepEqual(controlerLot({ cwd: r.d }).erreurs, []);
+});
+
+test('nom de fichier .md accentué sous docs/ : pas du code', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); r.commit('docs/Étude-été.md', 'texte\n');
+  assert.deepEqual(controlerLot({ cwd: r.d }).erreurs, []);
 });

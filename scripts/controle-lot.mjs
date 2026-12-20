@@ -8,7 +8,7 @@
 // annoncée, SHA relu connu et contenu dans la recette, et AUCUN commit de code (hors fusions, hors code déjà sur main)
 // qui ne soit pas contenu dans un SHA relu : un code changé après la relecture met la recette au rouge.
 // Limite dite : la sincérité du verdict n'est pas prouvable par la machine ; le rapport est commité et son empreinte figée.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -30,10 +30,13 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
   const parents = (c) => git('rev-list', '--parents', '-n', '1', c).split(' ').slice(1);
   // relecture 2 (GRAVE 1) : une fusion est comparée à la fusion automatique de ses parents (git merge-tree) : tout écart
   // (code ajouté, code de main annulé par « -s ours » ou par un conflit résolu) est du code à faire relire
-  const ecartFusion = (c, [p1, p2]) => {
-    let arbre = null;
-    try { arbre = git('merge-tree', '--write-tree', p1, p2).split('\n')[0]; } catch { arbre = null; }
-    return arbre ? lignes(git('diff', '--name-only', arbre, c)) : lignes(git('diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c));
+  // relecture 3 : arbre lu même en cas de conflit (seuls les fichiers résolus à la main comptent) ; fusion à plus de 2 parents
+  // = toujours du code à faire relire (« -s ours » à 3 parents annulait un correctif de main)
+  const ecartFusion = (c, p) => {
+    if (p.length !== 2) return ['(fusion à plus de 2 parents)'];
+    const m = spawnSync('git', ['-c', 'core.quotepath=off', 'merge-tree', '--write-tree', p[0], p[1]], { cwd, encoding: 'utf8' });
+    const arbre = /^[0-9a-f]{40}$/.test(String(m.stdout || '').split('\n')[0]) ? m.stdout.split('\n')[0] : null;
+    return arbre ? lignes(git('diff', '--name-only', arbre, c)) : ['(fusion illisible)'];
   };
   const fichiersDe = (c) => { const p = parents(c); return p.length > 1 ? ecartFusion(c, p) : lignes(git('diff-tree', '--no-commit-id', '--name-only', '-r', c)); };
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
@@ -51,11 +54,12 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     const dire = (m) => erreurs.push(`${f} : ${m}`);
     if (l.verdict !== 'pro') dire(`verdict « ${l.verdict} » (attendu « pro »)`);
     if (l.graves !== 0) dire(`GRAVE restants : ${l.graves} (attendu 0)`);
-    if (!l.auteur || !l.relecteur || String(l.auteur).trim() === String(l.relecteur).trim()) dire('relecteur absent ou identique à l’auteur (relecture indépendante obligatoire)');
+    if (!l.auteur || !l.relecteur || String(l.auteur).trim().toLowerCase() === String(l.relecteur).trim().toLowerCase()) dire('relecteur absent ou identique à l’auteur (relecture indépendante obligatoire)');
     const rapport = l.rapport && /^docs\/lots\/LOT-[A-Za-z0-9-]+-relecture\.md$/.test(l.rapport) && existsSync(join(cwd, l.rapport)) ? readFileSync(join(cwd, l.rapport), 'utf8') : null;
     if (rapport === null) dire('rapport du relecteur absent (attendu docs/lots/LOT-<n>-relecture.md)');
     // relecture 2 (MOYEN 1 et 2) : verdict écrit « Verdict : pro » (jamais « non »), SHA de base et SHA relu recopiés
-    else if (rapport.trim().length < 200 || !/verdict\s*:?\s*[«*"]*\s*pro\b/i.test(rapport) || /verdict\s*:?\s*[«*"]*\s*non\b/i.test(rapport) || !rapport.includes(String(l.relu || '').slice(0, 8)) || !rapport.includes(String(l.base || '').slice(0, 8))) dire('rapport du relecteur trop court, sans « Verdict : pro », ou sans les SHA de base et relu');
+    // relecture 3 : 1re ligne exacte « Verdict : pro » ; SHA de base et relu recopiés en entier (40 caractères)
+    else if (rapport.trim().length < 200 || rapport.split('\n')[0].trim() !== 'Verdict : pro' || !/^[0-9a-f]{40}$/.test(String(l.relu)) || !/^[0-9a-f]{40}$/.test(String(l.base)) || !rapport.includes(l.relu) || !rapport.includes(l.base)) dire('rapport du relecteur : 1re ligne « Verdict : pro », SHA de base et relu en entier (40 caractères), 200 caractères au moins');
     else if (createHash('sha256').update(readFileSync(join(cwd, l.rapport))).digest('hex') !== l.rapport_sha256) dire('empreinte du rapport du relecteur différente de rapport_sha256 (rapport changé après coup)');
     const connu = (x) => /^[0-9a-f]{7,40}$/.test(String(x || '')) && ok('cat-file', '-e', `${x}^{commit}`);
     // relecture 1 (GRAVE 2) : une fiche ne couvre que les commits de base..relu, jamais le code d'un autre fil fusionné avant base
