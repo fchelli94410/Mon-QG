@@ -426,12 +426,12 @@
       "cle": "pret:montevrain-lcl",
       "empreinte": "9b9efdc0cd2b6a2f",
       "statut": "a-prouver",
-      "piece": "« 2025-06-12 - Tableau amortissement prêt LCL (studio + F2) - report échéance - Montévrain.pdf » (lu) ; « 2025-12-18 - Tableau amortissement nouveau prêt LCL (franchise 12 mois) - Montévrain.pdf » (à lire) ; preuve de la quote-part du studio (un seul prêt pour le studio LMNP et le F2 Pinel)",
+      "piece": "tableaux LCL du prêt studio + F2 (édition 2022 pour janvier-juin, édition du 12/06/2025 après report pour juillet-décembre) + tableau du nouveau prêt LCL du 18/12/2025 + attestation de vente VEFA avec prix par lot + mandats de location de 2021 (studio sans parking ; parking loué avec le F2) (dossier Montévrain « Commun studio + F2 », OneDrive)",
       "regle": "PCG art. 512-1 et 921-1 (charge rattachée à l'exercice par sa pièce) ; plan, règle 4",
-      "raison": "prouvé par la pièce : juillet et août 2025 = assurance seule, échéance pleine dès septembre ; remboursement de l'échéance de décembre et nouveau prêt de décembre à expliquer par le 2e tableau ; le cabinet passe une seule écriture de capital (part du studio, taux non prouvé)",
-      "corriger2025": "à trancher sur la pièce (étape 5)",
+      "raison": "prouvé par la pièce : somme des échéances 2025 des tableaux = la banque au centime ; juillet et août = assurance seule, intérêts différés payés en septembre ; prêt remplacé en novembre par un nouveau prêt LCL du montant du capital restant dû (aucun mouvement d'argent, franchise totale de 12 mois, seule l'assurance prélevée en décembre ; l'échéance de décembre de l'ancien prêt est prélevée puis remboursée) ; part du studio prouvée par l'attestation de vente : prix du lot studio / prix total des lots de l'attestation (le second parking n'est cité par aucun mandat), même taux que le cabinet (vérifié sur l'assurance) ; reste à expliquer : la base d'intérêts du cabinet est plus haute que les intérêts des tableaux, et son écriture de capital ne suit pas le tableau",
+      "corriger2025": "à chiffrer à l'étape 6 : intérêts, assurance et capital refaits depuis les tableaux et la part du studio",
       "date": "2026-12-20",
-      "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
+      "relecteur": "2e agent, trois relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
       "source": "classement",
