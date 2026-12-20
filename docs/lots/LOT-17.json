@@ -1,0 +1,14 @@
+{
+  "lot": "17",
+  "objet": "Étape 5 : liens pièce ↔ banque, règles c bis (référence d'une seule pièce) et mensuel (joindre-3)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a19c6d6c007406b46 (relecture 1 « non »), a7cb0ebbf314ba32c (relecture 2 « pro », 1 MOYEN corrigé), ae452fa653da268a6 (relecture 3 « pro »)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7a5ad7db3d533473e135aa762423c66a797d79f3",
+  "relu": "ec45ea4dcccaa6f440b1fbde62bbc940186a3e46",
+  "rapport": "docs/lots/LOT-17-relecture.md",
+  "rapport_sha256": "3c2132cd2e184fcd06d3bf26ead0458e33f1b421c46cc37f708f9a0f90899275",
+  "tests": "tests/compta-lot17.test.js + compta-base + valeurs-en-dur 61/61 ; npm test complet sur ec45ea4 (voir recette)",
+  "restes": "FAIBLE : vendeur voisin non compté par mensuel ; règle unique sans comptage des pièces OCR ; deux cas sans test du dépôt. Hors lot : pièces payées par un gérant (CRG) à relier quand ses lignes seront des faits (plan de la base, lot 2)."
+}

@@ -15,9 +15,15 @@
 //     paiementsGroupes ; leur somme est reliée à UNE seule ligne dont le libellé contient un mot du vendeur ou un des mots de
 //     libellé écrits pour lui dans la config ; plusieurs lignes possibles = ambigu ;
 //  d. une ligne candidate pour deux groupes (vendeurs ou montants différents) n'est reliée à aucun : ambigu ;
+//  b bis. « mensuel » (lot 17) : quand le nombre de pièces ≠ le nombre de lignes, une pièce est reliée à une ligne SEULEMENT si
+//     c'est la seule ligne candidate dans SA fenêtre −10/+35 jours et que cette ligne n'est dans la fenêtre d'aucune autre pièce
+//     du groupe, et seulement s'il y a PLUS de lignes que de pièces ; les autres restent « ambigu » ;
+//  c bis. (lot 17) une ref_paiement portée par UNE seule pièce (comptée sur toutes les pièces reçues, OCR compris) d'un vendeur non configuré suit les règles a/b (plus de refus) ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
-export const VERSION_JOINDRE = 'joindre-2';
+export const VERSION_JOINDRE = 'joindre-3';
+/** lot 17 : fenêtre d'une facture mensuelle (prélèvement dans le mois qui suit) */
+export const MENSUEL_J = 35;
 export const AVANT_J = 10;
 export const APRES_J = 60;
 /** types de pièce dont le montant est une dépense (positif) ; un avoir est négatif */
@@ -77,8 +83,12 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
   // c. références de paiement : somme des pièces du groupe → une seule ligne du vendeur configuré
   /** @type {Map<string, any[]>} */ const refs = new Map();
   for (const p of utiles) if (String(p.ref_paiement || '').trim()) { const k = net(p.ref_paiement); refs.set(k, [...(refs.get(k) || []), p]); }
+  // c bis (relecture lot 17, GRAVE) : nombre de pièces d'une référence compté sur TOUTES les pièces reçues (OCR seul compris)
+  /** @type {Map<string, number>} */ const nbRef = new Map();
+  for (const p of pieces) if (String(p.ref_paiement || '').trim()) { const k = net(p.ref_paiement); nbRef.set(k, (nbRef.get(k) || 0) + 1); }
   for (const g of [...refs.values()].sort((a, b) => Math.min(...a.map((p) => jour(p.date))) - Math.min(...b.map((p) => jour(p.date))))) {
     const conf = pg.find((c) => g.every((p) => motsDuVendeur(p.vendeur).includes(c.vendeur)));
+    if (!conf && nbRef.get(net(g[0].ref_paiement)) === 1) continue; // c bis : règles a/b
     if (!conf) { for (const p of g) sans(p, 'référence de paiement : vendeur absent de config/classement.json › paiementsGroupes'); continue; }
     const somme = g.reduce((s, p) => s + p.montant, 0), dates = g.map((p) => String(p.date)).sort();
     const mots = [...new Set([...g.flatMap((p) => motsDuVendeur(p.vendeur)), ...conf.libelle])];
@@ -114,6 +124,23 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
           : !auMontant.some((l) => vendeurDans(mots, l.libelle)) ? 'vendeur absent du libellé des lignes au montant'
             : 'lignes du vendeur au montant déjà prises par d’autres pièces');
       }
+      continue;
+    }
+    if (c.length > ps.length) {
+      // b bis : « mensuel » (relecture lot 17 : seulement s'il y a PLUS de lignes que de pièces ; un paiement manquant = ambigu)
+      const fen = (/** @type {any} */ p) => c.filter((l) => { const j = jour(dateLigne(l)) - jour(p.date); return j >= -AVANT_J && j <= MENSUEL_J; });
+      const parPiece = ps.map((p) => fen(p));
+      const nb = /** @type {Map<string, number>} */ (new Map());
+      for (const f of parPiece) for (const l of f) nb.set(l.id, (nb.get(l.id) || 0) + 1);
+      // relecture 2 du lot 17 (MOYEN) : les pièces écartées (OCR seul, signe, référence) du même vendeur au même montant
+      // comptent aussi : une ligne dans leur fenêtre n'est pas « à personne d'autre »
+      for (const p of pieces) if (!ps.includes(p) && Number.isInteger(p.montant) && p.montant === ps[0].montant && dateOk(p.date)
+        && [...motsDuVendeur(p.vendeur)].sort().join(' ') === [...mots].sort().join(' ')) for (const l of fen(p)) nb.set(l.id, (nb.get(l.id) || 0) + 1);
+      ps.forEach((p, i) => {
+        const f = parPiece[i];
+        if (f.length === 1 && nb.get(f[0].id) === 1) { prises.add(f[0].id); res.set(p.cle, { piece: p.cle, ligne: f[0].id, regle: 'mensuel', raison: null }); }
+        else sans(p, `ambigu : ${ps.length} pièce(s) du vendeur au montant pour ${c.length} ligne(s) candidate(s) sur la période ; ${f.length} ligne(s) dans la fenêtre −${AVANT_J}/+${MENSUEL_J} jours de la pièce`);
+      });
       continue;
     }
     if (c.length !== ps.length) { for (const p of ps) sans(p, `ambigu : ${ps.length} pièce(s) du vendeur au montant pour ${c.length} ligne(s) candidate(s) sur la période`); continue; }
