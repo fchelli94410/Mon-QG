@@ -68,6 +68,28 @@ export function dateDansTexte(iso, texte) {
   return new RegExp(`(?:^|[^0-9])${jj}\\.? ?${mo} ?,? ${a}(?![0-9])`).test(t) || new RegExp(`(?:^|[^a-z])${mo} ${jj},? ${a}(?![0-9])`).test(t);
 }
 
+/** lot 19 (relecture 1) : mots qui désignent un prélèvement, cherchés à 80 caractères au plus d'une valeur */
+const MOTS_PRELEVEMENT = /prelev|debit|abbuchung|lastschrift|direct debit/;
+/** la valeur (texte exact) est-elle imprimée près d'un mot de prélèvement ? @param {string} t texte sans accents @param {string[]} formes */
+function presDunPrelevement(t, formes) {
+  for (const f of formes) {
+    for (let i = t.indexOf(f); i >= 0; i = t.indexOf(f, i + 1)) {
+      const avant = t[i - 1], apres = t[i + f.length];
+      if ((avant && /[0-9]/.test(avant)) || (apres && /[0-9]/.test(apres))) continue; // jamais un chiffre collé
+      if (MOTS_PRELEVEMENT.test(t.slice(Math.max(0, i - 80), i + f.length + 80))) return true;
+    }
+  }
+  return false;
+}
+/** date de prélèvement (chiffres) et montant prélevé imprimés près d'un mot de prélèvement @param {string} iso @param {number|null} mp @param {string} texte */
+export function prelevementDansTexte(iso, mp, texte) {
+  const t = sansAccent(texte);
+  if (!presDunPrelevement(t, datesImprimees(iso))) return false;
+  if (mp == null) return true;
+  const e = euros(mp);
+  return presDunPrelevement(t, [e, e.replace(',', '.')]);
+}
+
 /** « 12,34 », « 1 234,50 », « -7,00 », « 8 » → centimes signés ; un nombre JSON ou un texte illisible → null @param {any} m */
 export function montantEnCentimes(m) {
   if (typeof m !== 'string') return null;
@@ -139,8 +161,9 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte, texteReel }) 
   const dp = p.preleve_le == null || p.preleve_le === '' ? null : String(p.preleve_le);
   if (dp && /^\d{4}-\d\d-\d\d$/.test(dp) && new Date(`${dp}T12:00:00Z`).toISOString().slice(0, 10) === dp && texte && dateDansTexte(dp, texte)) {
     const mp = p.montant_preleve == null || p.montant_preleve === '' ? null : montantEnCentimes(p.montant_preleve);
-    if (mp == null && (p.montant_preleve == null || p.montant_preleve === '')) preleveLe = dp;
-    else if (mp != null && mp > 0 && montantsDuTexte(texte).includes(mp)) { preleveLe = dp; montantPreleve = mp; }
+    // relecture 1 du lot 19 (MOYEN) : la date (et le montant) doivent être imprimés près d'un mot de prélèvement
+    if (mp == null && (p.montant_preleve == null || p.montant_preleve === '')) { if (prelevementDansTexte(dp, null, texte)) preleveLe = dp; }
+    else if (mp != null && mp > 0 && montantsDuTexte(texte).includes(mp) && prelevementDansTexte(dp, mp, texte)) { preleveLe = dp; montantPreleve = mp; }
   }
   return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien, bien_du_dossier: bienDossier || null, theme: texteCourt(p.theme, 60),
     page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie, montant_ocr: ocr, preleve_le: preleveLe, montant_preleve: montantPreleve } };

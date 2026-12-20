@@ -77,3 +77,40 @@ test('noter_pieces : date et montant de prélèvement gardés seulement s’ils 
   p = d.etat.get('base-pieces:lmnp:2025:P5').pieces[0];
   assert.deepEqual([p.preleve_le, p.montant_preleve], [null, null]);
 });
+
+test('relecture 1 lot 19 : pièce à la date de prélèvement imprimée sans sa ligne : jamais reliée ailleurs, ses voisines au même montant restent ambiguës', () => {
+  const ps = [P('a', '2025-01-20', 2446, 'Box Essai', { preleve_le: '2025-01-28' }), P('b', '2025-02-20', 2446, 'Box Essai', { preleve_le: '2025-02-28' }),
+    P('c', '2025-03-20', 2446, 'Box Essai', { preleve_le: '2025-03-28' }), P('d', '2025-03-25', 2446, 'Box Essai')];
+  const ls = ['2025-01-28', '2025-03-28', '2025-04-10', '2025-04-28'].map((d, i) => L(`l${i}`, d, -2446, 'PRLV BOX ESSAI'));
+  const r = Object.fromEntries(joindre(ps, ls).map((x) => [x.piece, x]));
+  assert.equal(r.a.ligne, 'l0'); assert.equal(r.c.ligne, null); // la ligne du 28/03 est aussi dans la fenêtre de d
+  assert.equal(r.b.ligne, null); assert.match(r.b.raison, /prélèvement imprimé le 2025-02-28/);
+  assert.equal(r.d.ligne, null); assert.match(r.d.raison, /ambigu/);
+});
+
+test('relecture 1 lot 19 : une pièce écartée (OCR non retrouvé) du vendeur au montant dans la fenêtre bloque le lien par prélèvement', () => {
+  const ps = [P('b', '2025-03-01', 5000, 'Box Essai', { preleve_le: '2025-03-05' }), P('a', '2025-03-02', 5000, 'Box Essai', { montant_verifie: false })];
+  const r = joindre(ps, [L('l1', '2025-03-05', -5000, 'PRLV BOX ESSAI'), L('l2', '2025-04-06', -5000, 'PRLV BOX ESSAI')]);
+  assert.ok(r.every((x) => x.ligne === null));
+});
+
+test('relecture 1 lot 19 : « EDF » et « Electricité de France » forment un seul vendeur (alias)', () => {
+  const a = [{ vendeur: 'edf', libelle: ['electricite de france'] }];
+  const r = joindre([P('x', '2025-03-01', 5000, 'EDF'), P('y', '2025-04-01', 5000, 'Electricité de France')],
+    [L('l1', '2025-03-05', -5000, 'PRLV ELECTRICITE DE FRANCE'), L('l2', '2025-04-05', -5000, 'PRLV ELECTRICITE DE FRANCE')], { alias: a });
+  assert.deepEqual(r.map((x) => [x.ligne, x.regle]), [['l1', 'abonnement'], ['l2', 'abonnement']]);
+});
+
+test('relecture 1 lot 19 : date de prélèvement gardée seulement près d’un mot de prélèvement (pas la date de facture seule)', async () => {
+  const SHA = '6'.repeat(64);
+  const d = depotMemoire([]);
+  d.etat.set('pieces-liste:lmnp:2025', { fichiers: [{ id: 'P6', nom: 'f.pdf', dossier: 'X/BienB/2025', modifie: '2025-06-01T10:00:00Z', bien: 'bienb' }], docs: {}, biens: [{ id: 'bienb', nom: 'Bien B' }] });
+  d.etat.set(clePiece(SHA), { noms: ['f.pdf'], fichiers: { P6: '2025-06-01T10:00:00Z' }, texte: false, montants: [] });
+  d.etat.set(CLE_TEXTE + SHA, { texte: 'OPERATEUR ESSAI facture du 17/11/2025 total 30,17 EUR. Dernier paiement reçu le 15/10/2025.', origine: 'ocr', complet: true });
+  const o = { depot: d, porte: async () => ({ ok: true }), maintenant: () => '2025-12-20T10:00:00.000Z' };
+  const f = (x) => ({ type: 'facture', vendeur: 'Opérateur Essai', date: '2025-11-17', montant: '30,17', preuve: 'Facture total lu', ...x });
+  for (const pl of ['2025-11-17', '2025-10-15']) {
+    await noterPieces({ domaine: 'lmnp', an: 2025, id: 'P6', empreinte: SHA, pieces: [f({ preleve_le: pl })] }, o);
+    assert.equal(d.etat.get('base-pieces:lmnp:2025:P6').pieces[0].preleve_le, null);
+  }
+});
