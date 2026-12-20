@@ -3,6 +3,7 @@
 // dossiers différents = ambiguë (rien deviné) ; aucune = sans pièce. Données fictives (dépôt public, règle 11).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { montantsDuTexte, fenetreDuNom, relierPieces } from '../compta/preuves/relier.js';
 
 test('montants lus dans un texte de pièce, formats français et anglais', () => {
@@ -139,4 +140,12 @@ test('relecture relier-3 : accents décomposés, référence absente, total écr
   // même total écrit en haut et en bas d'une facture : compté une fois
   const deux = 'le 3 mars 2025\nRéférence de paiement REF0A1\nTotal à payer 5,00 €\nTotal à payer 5,00 €\nle 3 mars 2025\nRéférence de paiement REF0A1\nTotal à payer 2,00 €';
   assert.deepEqual(paiementsDuTexte(deux, MOTIFS).map((x) => [x.montant, x.par]), [[500, 'facture'], [200, 'facture'], [700, 'somme']]);
+});
+
+test('pièces nommées avec le jour (« AAAA-MM-JJ - … ») listées et datées par leur mois', () => {
+  const pb = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens;
+  const re = new RegExp(pb.motif);
+  for (const n of ['2026-01-31 - Facture - Vendeur - Arles.pdf', '2025-03 - Eau.pdf', '2025 - Taxe.pdf']) assert.ok(re.test(n), n);
+  for (const n of ['2025-3 - Eau.pdf', 'Facture 2025.pdf', '2025-01-31 - Eau.txt']) assert.ok(!re.test(n), n);
+  assert.deepEqual(fenetreDuNom('2026-01-31 - Facture.pdf'), fenetreDuNom('2026-01 - Facture.pdf'));
 });

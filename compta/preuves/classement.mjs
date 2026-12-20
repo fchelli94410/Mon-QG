@@ -97,6 +97,8 @@ async function main() {
     let horsTemps = 0;
     // seules les pièces dont la fenêtre du nom touche l'année jugée (et le 1er trimestre suivant) sont téléchargées
     const utiles = lp.pieces.filter((/** @type {any} */ x) => { const f = fenetreDuNom(x.nom); return f && f.fin >= `${AN}-01-01` && f.debut <= `${AN + 1}-03-31`; });
+    // faute de temps, ce sont les pièces de l'année suivante qui restent non lues, jamais celles de l'année jugée
+    utiles.sort((/** @type {any} */ a, /** @type {any} */ b) => Number(fenetreDuNom(a.nom)?.debut > `${AN}-12-31`) - Number(fenetreDuNom(b.nom)?.debut > `${AN}-12-31`));
     for (const x of utiles) {
       if (Date.now() > fin) { horsTemps++; continue; }
       try {
