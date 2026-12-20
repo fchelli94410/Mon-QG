@@ -27,6 +27,8 @@ jobs:
         with:
           node-version: 22
       - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
+      # OCR des scans (étape 5) : facultatif, son absence laisse seulement les scans sans texte
+      - run: (sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-fra >/dev/null && tesseract --version 2>&1 | head -1) || echo 'OCR indisponible'
       - name: Classer et juger les lignes de banque
         env:
           AN: ${{ inputs.an }}

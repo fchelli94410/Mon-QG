@@ -9,7 +9,10 @@
 // Journal PUBLIC : aucun montant, aucun libellé de banque, aucun nom de fichier.
 
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
@@ -20,7 +23,20 @@ import { VERSION_RELIER, fenetreDuNom, relierPieces } from './relier.js';
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
+const DEBUT = Date.now();
+// le robot a 20 min (compta-classement.yml) : l'OCR s'arrête 5 min avant
+const FIN_ROBOT = DEBUT + 15 * 60 * 1000;
 const PART_EXCEPTIONS_MAX = 0.05;
+
+/** texte d'un scan par OCR (pdftoppm puis tesseract, 3 pages au plus) ; '' si l'outil manque ou échoue */
+function ocrDuPdf(/** @type {Buffer} */ octets) {
+  const d = mkdtempSync(join(tmpdir(), 'ocr-'));
+  try {
+    writeFileSync(join(d, 'p.pdf'), octets);
+    execFileSync('pdftoppm', ['-r', '200', '-l', '3', '-png', join(d, 'p.pdf'), join(d, 'i')], { timeout: 20000, stdio: ['ignore', 'ignore', 'ignore'] });
+    return readdirSync(d).filter((f) => f.endsWith('.png')).sort().map((f) => execFileSync('tesseract', [join(d, f), '-', '-l', 'fra'], { timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8')).join('\n');
+  } catch { return ''; } finally { rmSync(d, { recursive: true, force: true }); }
+}
 
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
@@ -87,8 +103,16 @@ async function main() {
         const q = await Promise.race([appli(`op=piecebien&id=${encodeURIComponent(x.id)}`), new Promise((ok) => setTimeout(() => ok({ ok: false }), 60000))]);
         const o = q.ok ? Buffer.from(q.contenu, 'base64') : null;
         if (!o || crypto.createHash('sha256').update(o).digest('hex') !== q.empreinte) { injoignables++; continue; }
-        lues.push({ dossier: x.dossier, nom: x.nom, id: x.id, texte: texteDuPdf(o) });
+        lues.push({ dossier: x.dossier, nom: x.nom, id: x.id, texte: texteDuPdf(o), octets: o });
       } catch { injoignables++; }
+    }
+    // scans sans texte : OCR (tesseract, français, 3 premières pages), budget de temps séparé ; un échec laisse la pièce sans texte
+    const finOcr = Math.min(Date.now() + 7 * 60 * 1000, FIN_ROBOT);
+    let ocr = 0;
+    for (const x of lues) {
+      if (String(x.texte).trim() || Date.now() > finOcr) continue;
+      const t = ocrDuPdf(x.octets);
+      if (t.trim()) { x.texte = t; ocr++; }
     }
     const r = relierPieces(attendues, lues);
     const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
@@ -98,7 +122,7 @@ async function main() {
     for (const x of attendues) parRegle[x.regle][1]++;
     for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
     console.log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
-    console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${r.sansTexte} sans texte, ${r.sansDate} sans date dans le nom, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
+    console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   }
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }
   console.log(`exceptions d'une ligne : ${j.exceptions} (${(j.partExceptions * 100).toFixed(1)} %)`);
