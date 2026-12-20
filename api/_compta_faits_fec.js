@@ -25,6 +25,9 @@ export async function rangerFec(at, an, d = {}) {
   const { doc, faits: lignes } = faitsDuFec({ octets, nom: f.nom, id: f.id, modifie: f.modifie });
   // § 7.7 : document sans aucun fait = étape non tenue, rien n'est écrit (le robot le compte bloquant)
   if (!lignes.length) return { ok: false, erreur: 'FEC sans aucune ligne d\'écriture : étape non tenue, rien écrit' };
+  // FEC équilibré (total débit = total crédit) : sinon une colonne est mal lue, rien n'est écrit
+  const sommes = lignes.reduce((t, [, v]) => [t[0] + v.champs.debit, t[1] + v.champs.credit], [0, 0]);
+  if (sommes[0] !== sommes[1]) return { ok: false, erreur: 'FEC déséquilibré (total débit différent du total crédit) : rien écrit' };
   const { jeu, fin } = jeuDuFec(an, doc, lignes, f, d.maintenant || new Date());
   // même jeu déjà actif (fichier re-déposé à l'identique) : aucune nouvelle fin
   // même contenu déjà rangé sous un autre nom ou une autre date : le doc d'origine reste (ajout seul), le fichier lu est dans le jeu

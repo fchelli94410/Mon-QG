@@ -45,7 +45,7 @@ export function faitsDuFec(f) {
     if (!l.trim()) continue;
     const c = l.split('\t');
     // relecture lot 2 : ligne coupée (moins de colonnes que l'en-tête) ou sans aucun montant imprimé = erreur, jamais un 0
-    if (c.length < tete.length) throw new Error('FEC : ligne coupée (moins de colonnes que l\'en-tête)');
+    if (c.length !== tete.length) throw new Error('FEC : ligne coupée ou décalée (nombre de colonnes différent de l\'en-tête)');
     if (!String(c[i.Debit] || '').trim() && !String(c[i.Credit] || '').trim()) throw new Error('FEC : ligne sans débit ni crédit imprimé');
     const debit = centimes(c[i.Debit], 'débit'), credit = centimes(c[i.Credit], 'crédit');
     const date = dateIso(c[i.EcritureDate]);
