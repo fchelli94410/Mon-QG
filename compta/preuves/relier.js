@@ -172,3 +172,61 @@ export function relierPieces(lignes, pieces, motifsPaiement) {
   }
   return { reliees, ambigues, candidats, sansPiece, sansTexte: lues.filter((p) => p.vide).length, sansDate: lues.filter((p) => !p.fenetre).length, aPaiements: lues.filter((p) => p.paiements.length).length };
 }
+
+/**
+ * Juge de l'étape 5 (plan, étape 5 : « débit sans pièce : règle de prudence écrite ») : un verdict par ligne « pièce ».
+ *   reliee    : une pièce d'un seul bien ; part hors bien lue quand le lien vient des factures datées ; bien sans quote-part à prouver
+ *   sansPiece : rien dans les pièces rangées des biens ET fouille des mails finie sans le montant → charge non déductible (prudence)
+ *   aTrancher : tout le reste, avec sa raison (règle 2 : rien par défaut ; sans fouille des mails, jamais « sans pièce »)
+ * @param {{ id: string }[]} lignes @param {any} r résultat de relierPieces
+ * dossiersComplets : vrai seulement si toutes les pièces rangées des biens ont été lues (aucune non lue faute de temps,
+ * injoignable, scan sans texte, sans date dans le nom, dossier en erreur) ; sinon « sans pièce » est impossible.
+ * @param {{ mails?: Map<string, { complet: boolean, avecMontant: number }>, quotePartAProuver?: string[], dossiersComplets?: boolean }} [o]
+ */
+export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiersComplets = false } = {}) {
+  /** @type {Map<string, { verdict: string, raison?: string }>} */ const v = new Map();
+  for (const x of r.reliees) {
+    const raison = x.plusieurs ? 'plusieurs pièces du même bien'
+      : (x.par === 'facture' || x.par === 'somme') && x.hors === null ? 'part hors bien non lue'
+        : quotePartAProuver.includes(x.dossier) ? 'quote-part du bien à prouver' : null;
+    v.set(x.ligne, raison ? { verdict: 'aTrancher', raison } : { verdict: 'reliee' });
+  }
+  for (const x of r.ambigues) v.set(x.ligne, { verdict: 'aTrancher', raison: 'pièces de plusieurs biens' });
+  for (const x of r.candidats) v.set(x.ligne, { verdict: 'aTrancher', raison: 'montant seul, sans mot du libellé' });
+  for (const x of r.sansPiece) {
+    const m = mails ? mails.get(x.ligne) : undefined;
+    v.set(x.ligne, !dossiersComplets ? { verdict: 'aTrancher', raison: 'pièces rangées non toutes lues' }
+      : !m ? { verdict: 'aTrancher', raison: 'fouille des mails non faite' }
+      : m.avecMontant > 0 ? { verdict: 'aTrancher', raison: 'montant trouvé dans un mail' }
+        : !m.complet ? { verdict: 'aTrancher', raison: 'fouille des mails non finie' } : { verdict: 'sansPiece' });
+  }
+  const verdicts = lignes.map((l) => ({ ligne: l.id, ...(v.get(l.id) || { verdict: 'aTrancher', raison: 'ligne non rapprochée' }) }));
+  /** @type {Record<string, number>} */ const compte = { reliee: 0, sansPiece: 0, aTrancher: 0 };
+  for (const x of verdicts) compte[x.verdict]++;
+  return { verdicts, compte };
+}
+
+const lettresDe = (/** @type {string} */ t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
+/**
+ * Pages d'une pièce sans vrai texte (moins de 40 lettres : scan, ou couche de texte réduite à un code-barres) relues par OCR,
+ * page par page : chaque page relue REMPLACE sa page (jamais une 2e copie d'une page déjà lue, qui doublerait ses factures).
+ * Au plus `max` pages relues ; une page qui reste sans vrai texte est « non lue ».
+ * @param {string} texte texte du PDF, pages séparées par '\f' @param {number|null} nPages nombre de pages (pdfinfo)
+ * @param {(i: number) => string} ocr texte OCR de la page i (0 = 1re) @param {number} [max]
+ * @returns {{ texte: string, relues: number, nonLues: number }}
+ */
+export function relireParOcr(texte, nPages, ocr, max = 3) {
+  const pages = String(texte || '').split('\f');
+  if (pages.length > 1 && !pages[pages.length - 1].trim()) pages.pop(); // '\f' final de pdftotext
+  if (Number.isInteger(nPages) && /** @type {number} */ (nPages) > pages.length) while (pages.length < /** @type {number} */ (nPages)) pages.push('');
+  let relues = 0, nonLues = 0, essais = 0;
+  for (let i = 0; i < pages.length; i++) {
+    if (lettresDe(pages[i]) >= 40) continue;
+    if (essais >= max) { nonLues++; continue; }
+    essais++;
+    const t = String(ocr(i) || '');
+    if (lettresDe(t) >= 40) { pages[i] = t; relues++; } else nonLues++;
+  }
+  if (nPages === null && !lettresDe(pages.join(''))) nonLues = Math.max(nonLues, 1); // nombre de pages inconnu et rien lu
+  return { texte: pages.join('\f'), relues, nonLues };
+}

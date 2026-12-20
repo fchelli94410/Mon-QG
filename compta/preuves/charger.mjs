@@ -25,7 +25,7 @@ async function jeton() {
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=empreintes\b/.test(q);
+  const relancable = !corps || /^op=(empreintes|mailspieces)\b/.test(q); // deux lectures
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;

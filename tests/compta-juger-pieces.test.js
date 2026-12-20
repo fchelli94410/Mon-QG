@@ -1,0 +1,154 @@
+// Étape 5 du plan de reconstruction, juge des lignes « pièce » : chaque ligne reçoit un verdict écrit.
+//   reliée     : une pièce d'un seul bien, part hors bien lue quand elle vient des factures, bien sans quote-part à prouver ;
+//   sans pièce : rien dans les dossiers des biens ET fouille des mails finie sans le montant → prudence « non déductible » ;
+//   à trancher : tout le reste, avec sa raison (jamais deviné).
+// Et la fouille des mails : un mail dont le texte ou une pièce jointe porte le montant exact empêche « sans pièce ».
+// Données fictives (dépôt public, règle 11).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { jugerPieces, relireParOcr, paiementsDuTexte } from '../compta/preuves/relier.js';
+import { readFileSync } from 'node:fs';
+import { requetesMails, verdictMails, fouillerMails, montantsDuMail } from '../api/_compta_mails.js';
+
+const lignes = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) => ({ id }));
+const r = {
+  reliees: [
+    { ligne: 'a', dossier: 'Arles', piece: 'p1', plusieurs: false, par: 'nom', hors: null },
+    { ligne: 'b', dossier: 'Arles', piece: 'p2', plusieurs: false, par: 'facture', hors: 0 },
+    { ligne: 'c', dossier: 'Arles', piece: 'p3', plusieurs: false, par: 'somme', hors: null },
+    { ligne: 'd', dossier: 'Arles', piece: null, plusieurs: true, par: null, hors: null },
+    { ligne: 'e', dossier: 'Saint-Maurice', piece: 'p4', plusieurs: false, par: 'nom', hors: null },
+  ],
+  ambigues: [{ ligne: 'f', dossiers: ['Arles', 'Courbevoie'] }],
+  candidats: [{ ligne: 'g', dossiers: ['Arles'] }],
+  sansPiece: [{ ligne: 'h' }, { ligne: 'i' }, { ligne: 'j' }],
+};
+
+test('verdict de chaque ligne « pièce » : reliée, sans pièce après fouille, à trancher avec sa raison', () => {
+  const mails = new Map([['h', { complet: true, avecMontant: 0 }], ['i', { complet: true, avecMontant: 1 }], ['j', { complet: false, avecMontant: 0 }]]);
+  const v = jugerPieces(lignes, r, { mails, quotePartAProuver: ['Saint-Maurice'], dossiersComplets: true });
+  const de = (id) => v.verdicts.find((x) => x.ligne === id);
+  assert.equal(de('a').verdict, 'reliee');
+  assert.equal(de('b').verdict, 'reliee');
+  assert.deepEqual([de('c').verdict, de('c').raison], ['aTrancher', 'part hors bien non lue']);
+  assert.deepEqual([de('d').verdict, de('d').raison], ['aTrancher', 'plusieurs pièces du même bien']);
+  assert.deepEqual([de('e').verdict, de('e').raison], ['aTrancher', 'quote-part du bien à prouver']);
+  assert.deepEqual([de('f').verdict, de('f').raison], ['aTrancher', 'pièces de plusieurs biens']);
+  assert.deepEqual([de('g').verdict, de('g').raison], ['aTrancher', 'montant seul, sans mot du libellé']);
+  assert.equal(de('h').verdict, 'sansPiece');
+  assert.deepEqual([de('i').verdict, de('i').raison], ['aTrancher', 'montant trouvé dans un mail']);
+  assert.deepEqual([de('j').verdict, de('j').raison], ['aTrancher', 'fouille des mails non finie']);
+  assert.deepEqual(v.compte, { reliee: 2, sansPiece: 1, aTrancher: 7 });
+});
+
+test('règle 2 : pièces rangées non toutes lues (scan, temps, dossier en erreur) = jamais « sans pièce »', () => {
+  const mails = new Map([['h', { complet: true, avecMontant: 0 }]]);
+  const v = jugerPieces(lignes, r, { mails, dossiersComplets: false });
+  assert.equal(v.compte.sansPiece, 0);
+  assert.equal(v.verdicts.find((x) => x.ligne === 'h').raison, 'pièces rangées non toutes lues');
+});
+
+test('règle 2 : sans fouille des mails, aucune ligne ne passe en « sans pièce »', () => {
+  const v = jugerPieces(lignes, r, { dossiersComplets: true });
+  assert.equal(v.compte.sansPiece, 0);
+  assert.equal(v.verdicts.find((x) => x.ligne === 'h').raison, 'fouille des mails non faite');
+});
+
+test('une ligne absente du résultat du rapprochement est « à trancher », jamais perdue', () => {
+  const v = jugerPieces([{ id: 'z' }], { reliees: [], ambigues: [], candidats: [], sansPiece: [] }, {});
+  assert.deepEqual(v.verdicts, [{ ligne: 'z', verdict: 'aTrancher', raison: 'ligne non rapprochée' }]);
+});
+
+test('recherches Outlook d\'une ligne : mots du libellé et montant écrit à la française, dans la fenêtre de dates', () => {
+  const q = requetesMails({ date: '2025-03-10', montant: -123456, libelle: 'PRLV SEPA FOURNISSEUR MARTIN' });
+  assert.deepEqual(q.mots, ['fournisseur', 'martin', '1234,56', '1234.56', '1 234,56', '1.234,56', '1,234.56']);
+  assert.deepEqual([q.du, q.au], ['2025-01-19', '2025-03-20']);
+  assert.deepEqual(requetesMails({ date: '2025-03-10', montant: -4595, libelle: 'CB X' }).mots, ['45,95', '45.95']);
+});
+
+test('verdict d\'une fouille de mails : montant exact au centime dans le texte ou une pièce jointe ; pièce illisible = non finie', () => {
+  assert.deepEqual(verdictMails(4595, [{ textes: ['Total 45,95 €'] }, { textes: ['rien'] }], { coupee: false }), { mails: 2, avecMontant: 1, complet: true });
+  assert.deepEqual(verdictMails(4595, [{ textes: ['Total 145,95 €'] }], { coupee: false }), { mails: 1, avecMontant: 0, complet: true });
+  assert.deepEqual(verdictMails(4595, [{ textes: ['x'], illisible: true }], { coupee: false }), { mails: 1, avecMontant: 0, complet: false });
+  assert.deepEqual(verdictMails(4595, [], { coupee: true }), { mails: 0, avecMontant: 0, complet: false });
+});
+
+// faux Graph : une recherche rend les mails donnés ; les pièces jointes sont listées par le faux lecteur
+async function avecGraph(reponse, f) {
+  const avant = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => reponse, arrayBuffer: async () => new ArrayBuffer(4) });
+  try { return await f(); } finally { globalThis.fetch = avant; }
+}
+const mail = (x) => ({ id: 'm1', internetMessageId: 'i1', subject: 'Votre commande', receivedDateTime: '2025-03-08T10:00:00Z', body: { content: 'merci' }, ...x });
+const outils = (pjs) => ({ fin: Date.now() + 60000, textePDF: async () => null, textePDFBrut: async () => [], listerPJ: async () => pjs });
+const ligne = { date: '2025-03-10', montant: -4595, libelle: 'CB X' };
+
+test('fouille des mails : une pièce jointe non PDF (photo, mail joint, lien en ligne) laisse la fouille non finie', async () => {
+  const r1 = await avecGraph({ value: [mail({ hasAttachments: true })] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'ticket.jpg', taille_ko: 200, inline: false, fichier: true }])));
+  assert.equal(r1.complet, false);
+  const r2 = await avecGraph({ value: [mail({ hasAttachments: true })] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'facture.pdf', taille_ko: 0, inline: false, fichier: false }])));
+  assert.equal(r2.complet, false);
+});
+
+test('fouille des mails : liste avec une page suivante = coupée ; montant dans le texte du mail = trouvé ; rien = finie', async () => {
+  assert.equal((await avecGraph({ value: [mail()], '@odata.nextLink': 'x' }, () => fouillerMails('j', ligne, outils([])))).complet, false);
+  assert.deepEqual(await avecGraph({ value: [mail({ body: { content: 'Total payé 45,95 EUR' } })] }, () => fouillerMails('j', ligne, outils([]))), { mails: 1, avecMontant: 1, complet: true });
+  assert.deepEqual(await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([]))), { mails: 1, avecMontant: 0, complet: true });
+});
+
+test('montants d\'un mail : écritures française et anglaise (« 1,234.56 »), jamais une date', () => {
+  for (const t of ['Total 1,234.56 USD', '$1,234.56', 'Total 1 234,56 €', 'Total 1234.56']) assert.ok(montantsDuMail(t).has(123456), t);
+  assert.ok(!montantsDuMail('le 12.03.2025').has(1203));
+});
+
+test('fouille des mails : PDF « inline » lu ; petite image inline (logo) ignorée ; grande image inline = non finie', async () => {
+  const pdf = { ...outils([{ id: 'a', nom: 'facture.pdf', taille_ko: 50, inline: true, image: false, fichier: true }]), textePDF: async () => ['Facture Total 45,95 EUR ' + 'x'.repeat(50)], textePDFBrut: async () => ['Facture Total 45,95 EUR ' + 'texte'.repeat(20)] };
+  assert.deepEqual(await avecGraph({ value: [mail({ hasAttachments: false })] }, () => fouillerMails('j', ligne, pdf)), { mails: 1, avecMontant: 1, complet: true });
+  assert.equal((await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([{ id: 'l', nom: 'logo.png', taille_ko: 8, inline: true, image: true, fichier: true }])))).complet, true);
+  assert.equal((await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([{ id: 'p', nom: 'ticket.jpg', taille_ko: 900, inline: true, image: true, fichier: true }])))).complet, false);
+});
+
+test('liste des pièces des biens : fichiers hors motif, sous-dossiers et raccourcis non lus comptés ; dossier de l\'année jugée absent = erreur', async () => {
+  const { listerPiecesBiens } = await import('../api/_compta_intermediaires.js');
+  const avant = globalThis.fetch;
+  const vus = [];
+  globalThis.fetch = async (url) => {
+    const u = decodeURIComponent(String(url));
+    vus.push(u);
+    const rep = (value) => ({ ok: true, status: 200, json: async () => ({ value }) });
+    if (u.includes('/LMNP26/')) return { ok: false, status: 404, json: async () => ({}) }; // année suivante pas encore créée : permis
+    if (u.includes('/LMNP25/Arles:')) return { ok: false, status: 404, json: async () => ({}) }; // année jugée absente : erreur
+    if (u.includes('/LMNP25/')) return rep([{ name: '2025-03 - X - Facture.pdf', id: 'a', file: {} }, { name: 'photo.jpg', id: 'b', file: {} }, { name: 'Sous', id: 'c', folder: {} }, { name: 'Partagé', id: 'd', remoteItem: {} }]);
+    return rep([]);
+  };
+  try {
+    const r = await listerPiecesBiens('j', 2025);
+    const n = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens.dossiers.filter((d) => d !== 'Arles').length; // dossiers de l'année jugée qui répondent (Arles absent)
+    assert.equal(r.pieces.length, n);
+    assert.equal(r.horsMotif, n);
+    assert.equal(r.dossiersNonLus, 2 * n);
+    assert.equal(r.dossiersEnErreur, 1);
+  } finally { globalThis.fetch = avant; }
+});
+
+const LONG = 'Facture du fournisseur, texte lisible de la page ';
+test('OCR page par page : seule la page scannée est relue et remplacée, jamais une 2e copie d\'une page lue', () => {
+  const vues = [];
+  const r = relireParOcr(`${LONG}un\f\f`, 2, (i) => { vues.push(i); return `${LONG}deux (OCR)`; });
+  assert.deepEqual(vues, [1]);
+  assert.deepEqual(r, { texte: `${LONG}un\f${LONG}deux (OCR)`, relues: 1, nonLues: 0 });
+});
+
+test('OCR page par page : page scannée illisible = non lue, même si une autre page a du texte (règle 2)', () => {
+  assert.deepEqual(relireParOcr(`${LONG}un\f`, 2, () => 'x').nonLues, 1);
+  assert.deepEqual(relireParOcr('', 5, () => `${LONG}ocr`, 3), { texte: [1, 2, 3].map(() => `${LONG}ocr`).concat(['', '']).join('\f'), relues: 3, nonLues: 2 });
+  assert.equal(relireParOcr('', null, () => '').nonLues, 1);
+});
+
+test('PDF mixte relu par OCR : une facture déjà lue n\'est pas comptée deux fois (pas de « somme » inventée)', () => {
+  const motifs = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens.paiements;
+  const page1 = 'Date 10.03.2025 Référence de paiement ABC123456 Total à payer 100,00 € ' + LONG;
+  const r = relireParOcr(`${page1}\f`, 2, () => `${LONG}conditions générales`);
+  const p = paiementsDuTexte(r.texte, motifs);
+  assert.ok(!p.some((x) => x.montant === 20000), JSON.stringify(p));
+});

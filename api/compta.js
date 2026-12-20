@@ -13,6 +13,8 @@
 //   GET  ?op=piecebien&id=ITEM         une pièce d'un bien (base64) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
+//   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
+//                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet }] }
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -47,12 +49,30 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
     if (op === 'empreintes' && req.method === 'POST') return send(res, 200, { ok: true, empreintes: im.empreintesEcarts((await corps(req)).valeurs) });
     const { jetonServeur } = await import('./_tri.js');
+    if (op === 'mailspieces' && req.method === 'POST') {
+      // lecture seule des mails ; le jeton Outlook du serveur est celui du tri (même droit, rien n'est écrit)
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
+      const am = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access').catch(() => null);
+      if (!am) return send(res, 503, { ok: false, erreur: 'connexion Outlook indisponible' });
+      const b = /** @type {any} */ (await corps(req)), ls = (Array.isArray(b.lignes) ? b.lignes : []).filter((/** @type {any} */ l) => l && typeof l === 'object').slice(0, 5);
+      const { fouillerMails } = await import('./_compta_mails.js');
+      const pj = await import('./_pj.js');
+      const fin = Date.now() + 55000; // marge sous les 120 s de Vercel (après la dernière heure lue : 3 appels Graph de 15 s au plus)
+      const resultats = await Promise.all(ls.map(async (/** @type {any} */ l) => {
+        // entrée illisible (montant non entier en centimes, date) : fouille non faite, jamais « finie »
+        if (!Number.isInteger(l.montant) || !l.montant || !/^\d{4}-\d\d-\d\d$/.test(String(l.date))) return { id: String(l.id), mails: 0, avecMontant: 0, complet: false };
+        try {
+          return { id: String(l.id), ...(await fouillerMails(am, { date: String(l.date), montant: Number(l.montant), libelle: String(l.libelle || '') }, { fin, textePDF: pj.textePDF, textePDFBrut: pj.textePDFBrut })) };
+        } catch { return { id: String(l.id), mails: 0, avecMontant: 0, complet: false }; }
+      }));
+      return send(res, 200, { ok: true, resultats });
+    }
     const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
     if (!at) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible' });
     if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an'))));

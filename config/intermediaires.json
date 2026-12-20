@@ -16,6 +16,10 @@
       "Saint-Maurice"
     ],
     "motif": "^\\d{4}(-\\d\\d){0,2} - .*\\.pdf$",
+    "quotePartAProuver": [
+      "Saint-Maurice"
+    ],
+    "_sourceQuotePart": "Étape 5 (20/12/2026) : Saint-Maurice n'est loué qu'en partie ; le cabinet applique une part fixe (plafond de jours) qu'aucune pièce lue ne prouve (nuits, conventions, désignation des pièces louées, attestation d'intérêts) : une pièce reliée à ce bien laisse la ligne « à trancher » tant que la part n'est pas prouvée (plan, règles 2 et 6).",
     "autres": [
       {
         "chemin": "01 - Immobilier/11.LMNP/111-Le Havre - Raspail",

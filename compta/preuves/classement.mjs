@@ -18,23 +18,34 @@ import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
-import { VERSION_RELIER, fenetreDuNom, relierPieces } from './relier.js';
+import { VERSION_RELIER, fenetreDuNom, jugerPieces, relierPieces, relireParOcr } from './relier.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
 const DEBUT = Date.now();
-// le robot a 20 min (compta-classement.yml) : l'OCR s'arrête 5 min avant
+// le robot a 35 min (compta-classement.yml) : l'OCR s'arrête à 15 min, la fouille des mails à 28 min
 const FIN_ROBOT = DEBUT + 15 * 60 * 1000;
+const FIN_MAILS = DEBUT + 28 * 60 * 1000;
 const PART_EXCEPTIONS_MAX = 0.05;
 
-/** texte d'un scan par OCR (pdftoppm puis tesseract, 3 pages au plus) ; '' si l'outil manque ou échoue */
-function ocrDuPdf(/** @type {Buffer} */ octets) {
+/** nombre de pages d'un PDF (pdfinfo) ; null si illisible */
+function pagesDuPdf(/** @type {Buffer} */ octets) {
+  const d = mkdtempSync(join(tmpdir(), 'pg-'));
+  try {
+    writeFileSync(join(d, 'p.pdf'), octets);
+    const m = /^Pages:\s+(\d+)/m.exec(execFileSync('pdfinfo', [join(d, 'p.pdf')], { timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'));
+    return m ? Number(m[1]) : null;
+  } catch { return null; } finally { rmSync(d, { recursive: true, force: true }); }
+}
+
+/** texte OCR d'une page d'un PDF (pdftoppm puis tesseract, français) ; '' si l'outil manque ou échoue */
+function ocrPage(/** @type {Buffer} */ octets, /** @type {number} */ i) {
   const d = mkdtempSync(join(tmpdir(), 'ocr-'));
   try {
     writeFileSync(join(d, 'p.pdf'), octets);
-    execFileSync('pdftoppm', ['-r', '200', '-l', '3', '-png', join(d, 'p.pdf'), join(d, 'i')], { timeout: 20000, stdio: ['ignore', 'ignore', 'ignore'] });
-    return readdirSync(d).filter((f) => f.endsWith('.png')).sort().map((f) => execFileSync('tesseract', [join(d, f), '-', '-l', 'fra'], { timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8')).join('\n');
+    execFileSync('pdftoppm', ['-r', '200', '-f', String(i + 1), '-l', String(i + 1), '-png', join(d, 'p.pdf'), join(d, 'i')], { timeout: 20000, stdio: ['ignore', 'ignore', 'ignore'] });
+    return readdirSync(d).filter((f) => f.endsWith('.png')).map((f) => execFileSync('tesseract', [join(d, f), '-', '-l', 'fra'], { timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8').replace(/\f/g, '')).join('\n');
   } catch { return ''; } finally { rmSync(d, { recursive: true, force: true }); }
 }
 
@@ -108,13 +119,18 @@ async function main() {
         lues.push({ dossier: x.dossier, nom: x.nom, id: x.id, texte: texteDuPdf(o), octets: o });
       } catch { injoignables++; }
     }
-    // scans sans texte : OCR (tesseract, français, 3 premières pages), budget de temps séparé ; un échec laisse la pièce sans texte
+    // pages sans vrai texte : OCR (tesseract, français, 3 pages au plus par pièce), budget de temps séparé
     const finOcr = Math.min(Date.now() + 7 * 60 * 1000, FIN_ROBOT);
     let ocr = 0;
+    // pages sans vrai texte (moins de 40 lettres) relues par OCR page par page, chacune à sa place (relier.js › relireParOcr) ;
+    // une page restée sans texte, ou non relue faute de temps (au plus 3 par pièce), rend la pièce « non lue en entier »
+    let ocrPartiels = 0, sansVraiTexte = 0;
     for (const x of lues) {
-      if (String(x.texte).trim() || Date.now() > finOcr) continue;
-      const t = ocrDuPdf(x.octets);
-      if (t.trim()) { x.texte = t; ocr++; }
+      const n = pagesDuPdf(x.octets);
+      const tard = Date.now() > finOcr;
+      const r0 = relireParOcr(x.texte, n, (i) => (tard ? '' : ocrPage(x.octets, i)));
+      if (r0.relues) { x.texte = r0.texte; ocr++; }
+      if (r0.nonLues) { if (r0.relues) ocrPartiels++; else sansVraiTexte++; }
     }
     const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements);
     const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
@@ -124,6 +140,31 @@ async function main() {
     for (const x of attendues) parRegle[x.regle][1]++;
     for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
     console.log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
+    // fouille des mails Outlook des lignes sans pièce rangée (avant la prudence) : 5 lignes par appel, 2 appels à la fois
+    /** @type {Map<string, { complet: boolean, avecMontant: number }>} */ const mails = new Map();
+    const aFouiller = r.sansPiece.map((/** @type {any} */ x) => attendues.find((a) => a.id === x.ligne)).filter(Boolean);
+    const paquets = [];
+    for (let i = 0; i < aFouiller.length; i += 5) paquets.push(aFouiller.slice(i, i + 5));
+    let erreursMails = 0;
+    const ouvrier = async () => {
+      for (let p = paquets.shift(); p; p = paquets.shift()) {
+        if (Date.now() > FIN_MAILS) continue;
+        const q = await Promise.race([appli('op=mailspieces', { lignes: p.map((/** @type {any} */ a) => ({ id: a.id, date: a.date, montant: a.montant, libelle: a.libelle })) }), new Promise((ok) => setTimeout(() => ok({ ok: false }), 150000))]).catch(() => ({ ok: false }));
+        if (!q.ok || !Array.isArray(q.resultats)) { erreursMails++; continue; }
+        for (const x of q.resultats) mails.set(x.id, { complet: x.complet === true, avecMontant: Number(x.avecMontant) || 0 });
+      }
+    };
+    await Promise.all([ouvrier(), ouvrier()]);
+    // « sans pièce » seulement si toutes les pièces rangées ont été lues (règle 2) ; une pièce rangée sans date dans le nom n'est jamais lue
+    // non lus : fichiers hors du motif (sans date dans le nom, pas un PDF), sous-dossiers trop profonds, scans sans vrai texte,
+    // pages sans texte au-delà des 3 relues par OCR. Une pièce dont la date du nom est hors de l'année jugée et du 1er trimestre
+    // suivant n'est pas une pièce de l'année (fenêtre du nom, plan étape 5).
+    const nomsSansFenetre = lp.pieces.filter((/** @type {any} */ x) => !fenetreDuNom(x.nom)).length; // ex. mois impossible
+    const dossiersComplets = !nomsSansFenetre && lp.dossiersEnErreur === 0 && lp.horsMotif === 0 && lp.dossiersNonLus === 0 && !horsTemps && !injoignables && !sansVraiTexte && !ocrPartiels;
+    const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets });
+    /** @type {Record<string, number>} */ const raisons = {};
+    for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1;
+    console.log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${lp.horsMotif ?? '?'} fichier(s) hors du motif des noms, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide ou faute de temps), ${ocrPartiels} scan(s) lus en partie, ${horsTemps} faute de temps, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (${erreursMails} appel(s) en erreur)`);
     console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   }
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }
