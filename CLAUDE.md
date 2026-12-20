@@ -10,6 +10,7 @@
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
 - LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313). Ne s'applique plus à la compta.
 - Tout ce qui est indépendant avance en parallèle, sans pause.
+- Outil Mon QG nouveau invisible dans une session déjà ouverte (liste chargée à l'ouverture) : le faire appeler par un nouveau fil, ou passer par le robot ; ne jamais rester bloqué.
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
 - Vercel gratuit : 100 mises en ligne par jour au plus, sinon tout est bloqué 24 h.

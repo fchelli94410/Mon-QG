@@ -68,13 +68,14 @@ export async function listerPiecesBiens(at, an) {
   const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
   if (!pb) return { ok: false, erreur: 'piecesBiens absent de la configuration' };
   const re = new RegExp(pb.motif);
-  /** @type {{ dossier: string, nom: string, id: string }[]} */ const pieces = [];
+  /** @type {{ dossier: string, nom: string, id: string, modifie?: string }[]} */ const pieces = [];
   // règle 2 (le juge ne dit « sans pièce » que si tout est lu) : les fichiers hors du motif (nom sans date en tête, pas un PDF)
   // sont rendus à part (horsNom) pour que le robot les lise ou les compte ; sous-dossiers au-delà de la profondeur lue comptés
-  /** @type {{ dossier: string, nom: string, id: string, lmnp?: number }[]} */ const horsNom = [];
+  /** @type {{ dossier: string, nom: string, id: string, lmnp?: number, modifie?: string }[]} */ const horsNom = [];
   let dossiersEnErreur = 0, dossiersNonLus = 0;
   // lmnp : année du dossier LMNP<aa> où le fichier est rangé (absent pour les dossiers « autres »)
-  const garder = (/** @type {string} */ bien, lmnp = 0) => (/** @type {{ nom: string, id: string }} */ x) => { if (re.test(x.nom)) pieces.push({ dossier: bien, nom: x.nom, id: x.id }); else horsNom.push({ dossier: bien, nom: x.nom, id: x.id, ...(lmnp ? { lmnp } : {}) }); };
+  // modifie : date de modification OneDrive (lot 14 : version lue par le robot, rangée par l'op piecesrobot)
+  const garder = (/** @type {string} */ bien, lmnp = 0) => (/** @type {{ nom: string, id: string, modifie?: string }} */ x) => { const m = x.modifie ? { modifie: x.modifie } : {}; if (re.test(x.nom)) pieces.push({ dossier: bien, nom: x.nom, id: x.id, ...m }); else horsNom.push({ dossier: bien, nom: x.nom, id: x.id, ...m, ...(lmnp ? { lmnp } : {}) }); };
   for (const d of pb.dossiers) {
     for (const a of [an, an + 1]) {
       // dossier absent : permis seulement pour l'année suivante (pas encore créée) ; pour l'année jugée, c'est une erreur comptée
@@ -92,15 +93,15 @@ export async function listerPiecesBiens(at, an) {
  * fichiers d'un dossier et de ses sous-dossiers (profondeur limitée) ; saute() pour chaque élément non parcouru (sous-dossier trop
  * profond, raccourci vers un dossier partagé, bloc-notes) ; dossier absent (404) : vide si absentPermis, sinon erreur
  */
-async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier, /** @type {number} */ prof, /** @type {(x: {nom:string,id:string}) => void} */ f, /** @type {() => void} */ saute = () => {}, absentPermis = true) {
-  let url = `${GRAPH}/root:/${dossier.split('/').map(encodeURIComponent).join('/')}:/children?$select=name,id,file,folder&$top=200`;
+async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier, /** @type {number} */ prof, /** @type {(x: {nom:string,id:string,modifie?:string}) => void} */ f, /** @type {() => void} */ saute = () => {}, absentPermis = true) {
+  let url = `${GRAPH}/root:/${dossier.split('/').map(encodeURIComponent).join('/')}:/children?$select=name,id,file,folder,lastModifiedDateTime&$top=200`;
   while (url) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
     if (r.status === 404 && absentPermis) return;
     if (!r.ok) throw new Error(`OneDrive ${r.status} (liste des pièces d'un bien)`);
     const j = await r.json();
     for (const x of j.value || []) {
-      if (x.file) f({ nom: x.name, id: x.id });
+      if (x.file) f({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: String(x.lastModifiedDateTime) } : {}) });
       else if (x.folder && prof > 1) await parcourir(at, `${dossier}/${x.name}`, prof - 1, f, saute, false);
       else saute();
     }

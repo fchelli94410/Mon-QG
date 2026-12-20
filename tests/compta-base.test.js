@@ -6,11 +6,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { depotMemoire } from '../api/_pieces.js';
-import { clePiece, sansInterne } from '../api/_verite.js';
+import { clePiece, sansInterne, montantsDuTexte } from '../api/_verite.js';
 import { OUTILS, garderEmpreintes } from '../api/_outils_notes.js';
-import { noterPieces, chercherBase, rangerBanque, garderTextes, TYPES_PIECE, CLE_TEXTE, MAX_TEXTE, montantEnCentimes, MAX_LIGNES_BANQUE, PAIEMENTS_GROUPES } from '../api/_compta_base.js';
+import { noterPieces, chercherBase, rangerBanque, garderTextes, TYPES_PIECE, CLE_TEXTE, MAX_TEXTE, montantEnCentimes, MAX_LIGNES_BANQUE, PAIEMENTS_GROUPES, MAX_FICHIERS_LOT } from '../api/_compta_base.js';
 import { joindre, motsDuVendeur } from '../compta/preuves/joindre.js';
 import handler from '../api/compta.js';
+import { rangerPiecesRobot, CLE_ROBOT } from '../api/_compta_pieces_robot.js';
 
 const SHA = '1'.repeat(64), SHA2 = '2'.repeat(64), SHA3 = '3'.repeat(64);
 const liste = {
@@ -112,7 +113,7 @@ test('noter_pieces : plusieurs factures dans un même fichier, relues, index ten
   assert.equal(r0.ok, true); assert.equal(d.etat.get('base-pieces-index:lmnp:2025').nb.P3, 0);
 });
 
-test('noter_pieces : scan sans texte : montant gardé mais non vérifié ; vérifié par le texte OCR gardé', async () => {
+test('noter_pieces : scan sans texte : montant gardé mais non vérifié, même avec le texte OCR gardé (lot 14 : OCR seul = non vérifié)', async () => {
   const d = depot();
   const t = { type: 'ticket', vendeur: 'Magasin Essai', date: '2025-05-30', montant: '5,50', preuve: 'Ticket total 5,50 EUR' };
   const r = await noterPieces({ ...base, id: 'P3', empreinte: SHA3, pieces: [t] }, o(d));
@@ -120,7 +121,7 @@ test('noter_pieces : scan sans texte : montant gardé mais non vérifié ; véri
   assert.equal(d.etat.get('base-pieces:lmnp:2025:P3').pieces[0].montant_verifie, false);
   d.etat.set(CLE_TEXTE + SHA3, { texte: 'MAGASIN ESSAI 30/05/2025\nTOTAL 5,50 EUR', origine: 'ocr', complet: true });
   await noterPieces({ ...base, id: 'P3', empreinte: SHA3, pieces: [t] }, o(d));
-  assert.equal(d.etat.get('base-pieces:lmnp:2025:P3').pieces[0].montant_verifie, true);
+  assert.equal(d.etat.get('base-pieces:lmnp:2025:P3').pieces[0].montant_verifie, false);
 });
 
 test('noter_pieces : porte d’écriture fermée = rien écrit', async () => {
@@ -259,7 +260,7 @@ test('basebanque : lignes rangées, liens calculés et rangés ; réponse en com
 
 test('op basebanque : réservée au robot « Classement » (même garde que mailpj)', () => {
   const route = readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8');
-  assert.match(route, /'mailpj', 'basebanque'\]\.includes\(String\(op\)\)/);
+  assert.match(route, /'mailpj', 'basebanque', 'piecesrobot'\]\.includes\(String\(op\)\)/);
   assert.match(route, /op === 'basebanque'[\s\S]{0,300}compta-classement\\\.yml@refs\\\/heads\\\/main/);
   const robot = readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8');
   assert.match(robot, /appli\('op=basebanque'/);
@@ -347,7 +348,9 @@ test('outils MCP : noter_pieces (écriture non destructrice), chercher_base (lec
   const n = OUTILS.find((x) => x.name === 'noter_pieces'), c = OUTILS.find((x) => x.name === 'chercher_base');
   assert.ok(n && c);
   assert.equal(n.annotations.destructiveHint, false); assert.equal(n.annotations.readOnlyHint, false);
-  assert.deepEqual(n.inputSchema.required, ['id', 'empreinte', 'pieces']);
+  // lot 14 : un fichier (id, empreinte, pieces) ou un lot (fichiers) : rien d'exigé par le schéma, contrôlé par le code
+  assert.equal(n.inputSchema.required, undefined);
+  assert.equal(n.inputSchema.properties.fichiers.maxItems, MAX_FICHIERS_LOT);
   assert.deepEqual(n.inputSchema.properties.pieces.items.properties.type.enum, TYPES_PIECE);
   assert.equal(n.inputSchema.properties.pieces.maxItems, 60);
   assert.equal(c.annotations.readOnlyHint, true);
@@ -451,4 +454,115 @@ test('joindre : une pièce sans montant_verifie = true ne crée aucun lien', () 
   const r = joindre([{ cle: 'p1', type: 'facture', vendeur: 'Dupont', date: '2025-03-01', montant: 1234 }], [L('l1', '2025-03-05', -1234, 'PRLV DUPONT')]);
   assert.equal(r[0].ligne, null);
   assert.match(r[0].raison, /non vérifié/);
+});
+
+// ---------- lot 14 : pièces lues par le robot « Classement » rangées en base, noter_pieces par lot ----------
+const SHA4 = '4'.repeat(64), SHA5 = '5'.repeat(64), SHA6 = '6'.repeat(64);
+const lueRobot = (id, nom, modifie, sha, texte, ocr = false) => ({ id, nom, modifie, sha256: sha, texte, ocr });
+const robot = (d, fichiers) => rangerPiecesRobot({ fichiers }, o(d));
+
+test('op piecesrobot : piece_lue au format de fusionPiece (montants de montantsDuTexte), texte masqué gardé une fois ; réponse en comptes seulement', async () => {
+  const d = depot();
+  d.etat.set(CLE_TEXTE + SHA5, { texte: 'déjà gardé', origine: 'texte', complet: true });
+  const r = await robot(d, [
+    lueRobot('P1', liste.fichiers[0].nom, '2025-03-05T10:00:00Z', SHA4, 'Facture F-1 du 04/03/2025\nTotal TTC 42,10\nMot de passe : Zq8kLp3x'),
+    lueRobot('P3', 'photo ticket.jpg', '2025-06-01T10:00:00Z', SHA5, 'MAGASIN ESSAI 30/05/2025 TOTAL 5,50', true),
+    lueRobot('P9', 'x.pdf', 'pas une date', 'zz', 'x')
+  ]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual([r.recus, r.rangees, r.refusees, r.textes_gardes, r.textes_deja], [3, 2, 1, 1, 1]);
+  assert.ok(Number.isInteger(r.ms));
+  assert.ok(!/42|5,50|Facture|ticket|P1/.test(JSON.stringify(r)), 'journal : des comptes seulement');
+  const p = d.etat.get(clePiece(SHA4));
+  assert.deepEqual(p.noms, [liste.fichiers[0].nom]);
+  assert.deepEqual(p.fichiers, { P1: '2025-03-05T10:00:00Z' });
+  assert.equal(p.texte, true);
+  assert.deepEqual(p.montants, montantsDuTexte('Facture F-1 du 04/03/2025\nTotal TTC 42,10\nMot de passe : Zq8kLp3x'));
+  assert.ok(p.montants.includes(4210));
+  assert.deepEqual(p.robot, { P1: '2025-03-05T10:00:00Z' });
+  assert.equal(d.etat.get(clePiece(SHA5)).texte, false, 'OCR : texte false');
+  assert.equal(d.etat.get(CLE_TEXTE + SHA5).texte, 'déjà gardé', 'texte déjà gardé : jamais remplacé');
+  assert.ok(!d.etat.get(CLE_TEXTE + SHA4).texte.includes('Zq8kLp3x'), 'texte masqué');
+  assert.equal(d.etat.get(CLE_ROBOT + 'P1').sha, SHA4);
+  // une 2e lecture d'une pièce déjà lue par lire_piece_jointe : noms et fichiers gardés, jamais rétrogradée par un OCR
+  await robot(d, [lueRobot('P2', liste.fichiers[1].nom, '2025-05-01T10:00:00Z', SHA2, 'scan', true)]);
+  const p2 = d.etat.get(clePiece(SHA2));
+  assert.equal(p2.texte, true); assert.deepEqual(p2.montants, [1999, 3001, 1000]);
+  assert.deepEqual(Object.keys(p2.fichiers), ['P2']);
+});
+
+test('noter_pieces par lot : 3 fichiers dont un refusé ; le refus n’arrête pas le lot ; index écrit une fois, liens une fois ; durée rendue', async () => {
+  const d = depot(), ecrire = d.etatEcrire.bind(d);
+  await rangerBanque({ an: 2025, lignes: lignesRobot }, o(d));
+  const n = { index: 0, liens: 0 };
+  d.etatEcrire = async (c, v) => { if (c.startsWith('base-pieces-index:')) n.index++; if (c.startsWith('base-liens:')) n.liens++; return ecrire(c, v); };
+  const t = { type: 'ticket', vendeur: 'Magasin Essai', date: '2025-05-30', montant: '5,50', preuve: 'Ticket total 5,50 EUR' };
+  const r = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [
+    { id: 'P1', empreinte: SHA, pieces: [fac] },
+    { id: 'P2', empreinte: SHA2, pieces: [{ ...fac, vendeur: 'Boutique Test', montant: '19,98' }] },
+    { id: 'P3', empreinte: SHA3, pieces: [t] }
+  ] }, o(d));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.resultats.map((x) => [x.id, x.ok]), [['P1', true], ['P2', false], ['P3', true]]);
+  assert.match(r.resultats[1].raison, /absent du texte/);
+  assert.deepEqual([r.acceptes, r.refuses], [2, 1]);
+  assert.ok(Number.isInteger(r.ms));
+  assert.equal(n.index, 1, 'index écrit une seule fois par lot');
+  assert.equal(n.liens, 1, 'liens recalculés une seule fois');
+  assert.ok(d.etat.has('base-pieces:lmnp:2025:P1') && d.etat.has('base-pieces:lmnp:2025:P3') && !d.etat.has('base-pieces:lmnp:2025:P2'));
+  assert.deepEqual(d.etat.get('base-pieces-index:lmnp:2025').ids, ['P1', 'P3']);
+  assert.match((await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: Array.from({ length: MAX_FICHIERS_LOT + 1 }, () => ({ id: 'P1', empreinte: SHA, pieces: [] })) }, o(d))).erreur, /80/);
+});
+
+test('noter_pieces par lot : fichier lu par le robot sans empreinte = accepté (date de modification de la liste suivie)', async () => {
+  const d = depot();
+  await robot(d, [lueRobot('P1', liste.fichiers[0].nom, '2025-03-05T10:00:00Z', SHA4, 'Facture F-1 du 04/03/2025\nTotal TTC 42,10')]);
+  const r = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [{ id: 'P1', pieces: [fac] }] }, o(d));
+  assert.equal(r.resultats[0].ok, true, JSON.stringify(r));
+  const g = d.etat.get('base-pieces:lmnp:2025:P1');
+  assert.equal(g.empreinte, SHA4);
+  assert.equal(g.pieces[0].montant_verifie, true);
+  // montant et date toujours contrôlés sur le texte
+  const r2 = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [{ id: 'P1', pieces: [{ ...fac, date: '2025-03-06' }] }] }, o(d));
+  assert.match(r2.resultats[0].raison, /absente du texte/);
+  // date actuelle absente de la liste : relue dans OneDrive par le serveur, jamais celle de l'appelant
+  d.etat.set('pieces-liste:lmnp:2025', { ...liste, fichiers: liste.fichiers.map((f) => (f.id === 'P1' ? { ...f, modifie: null } : f)) });
+  const r3 = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [{ id: 'P1', pieces: [fac] }] }, { ...o(d), relireModifie: async () => '2025-03-05T10:00:00Z' });
+  assert.equal(r3.resultats[0].ok, true, JSON.stringify(r3));
+  const r4 = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [{ id: 'P1', modifie: '2025-03-05T10:00:00Z', pieces: [fac] }] }, { ...o(d), relireModifie: async () => '2025-09-01T10:00:00Z' });
+  assert.match(r4.resultats[0].raison, /modifié depuis la lecture du robot/);
+});
+
+test('noter_pieces par lot : fichier modifié depuis la lecture du robot = refusé ; sans lecture du robot = empreinte exigée', async () => {
+  const d = depot();
+  await robot(d, [lueRobot('P2', liste.fichiers[1].nom, '2025-04-01T10:00:00Z', SHA6, 'Total à payer 19,99 du 02/04/2025')]);
+  const p = { type: 'facture', vendeur: 'Boutique Test', date: '2025-04-02', montant: '19,99', preuve: 'Facture 1 Total à payer 19,99' };
+  const r = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [
+    { id: 'P2', modifie: '2025-04-01T10:00:00Z', pieces: [p] }, // date envoyée par l'appelant : jamais prise
+    { id: 'P1', pieces: [fac] }
+  ] }, o(d));
+  assert.match(r.resultats[0].raison, /modifié depuis la lecture du robot/);
+  assert.match(r.resultats[1].raison, /empreinte/);
+  assert.equal(d.etat.has('base-pieces:lmnp:2025:P2'), false);
+});
+
+test('noter_pieces par lot : OCR seul = montant_verifie false', async () => {
+  const d = depot();
+  await robot(d, [lueRobot('P3', 'photo ticket.jpg', '2025-06-01T10:00:00Z', SHA5, 'MAGASIN ESSAI 30/05/2025 TOTAL 5,50', true)]);
+  const t = { type: 'ticket', vendeur: 'Magasin Essai', date: '2025-05-30', montant: '5,50', preuve: 'Ticket total 5,50 EUR' };
+  const r = await noterPieces({ domaine: 'lmnp', an: 2025, fichiers: [{ id: 'P3', pieces: [t] }] }, o(d));
+  assert.equal(r.resultats[0].ok, true, JSON.stringify(r));
+  assert.equal(r.resultats[0].montants_verifies, 0);
+  assert.equal(d.etat.get('base-pieces:lmnp:2025:P3').pieces[0].montant_verifie, false);
+});
+
+test('op piecesrobot (handler réel) : sans jeton ou avec un jeton faux = 401 ou 403, rien rangé', async () => {
+  const reponse = () => { const r = { statusCode: 0, corps: '', headers: {}, setHeader(k, v) { r.headers[k] = v; }, end(x) { r.corps = String(x || ''); } }; return r; };
+  for (const authorization of [undefined, 'Bearer a.b.c', 'Bearer pasunjeton']) {
+    const res = reponse();
+    await handler({ method: 'POST', url: '/api/compta?op=piecesrobot', headers: authorization ? { authorization } : {}, body: { fichiers: [lueRobot('P1', 'a.pdf', '2025-03-05T10:00:00Z', SHA4, 'x')] } }, res);
+    assert.ok([401, 403].includes(res.statusCode), String(res.statusCode));
+    assert.equal(JSON.parse(res.corps).ok, false);
+  }
+  assert.match(readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), /op === 'piecesrobot'[^\n]*\n[^\n]*compta-classement\\\.yml@refs\\\/heads\\\/main/);
 });

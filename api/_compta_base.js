@@ -17,7 +17,7 @@
 import { depotSupabase } from './_pieces.js';
 import { DOMAINES } from './_pieces_taux.js';
 import { controlerLecture } from './_compta_pieces_claude.js';
-import { montantsDuTexte } from './_verite.js';
+import { montantsDuTexte, clePiece } from './_verite.js';
 import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent } from '../compta/preuves/joindre.js';
@@ -35,6 +35,9 @@ export const TABLES = ['pieces', 'banque', 'liens'];
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
+// lot 14 : noter_pieces par lot (80 fichiers au plus) ; lecture du robot « Classement » retrouvée par l'id (api/_compta_pieces_robot.js)
+export const MAX_FICHIERS_LOT = 80;
+export const CLE_ROBOT = 'piece-robot:';
 const SHA = /^[0-9a-f]{64}$/;
 const cleBase = (/** @type {string} */ d, /** @type {number} */ an, /** @type {string} */ id) => `base-pieces:${d}:${an}:${id}`;
 const cleIndex = (/** @type {string} */ d, /** @type {number} */ an) => `base-pieces-index:${d}:${an}`;
@@ -58,18 +61,25 @@ export function montantEnCentimes(m) {
 export const euros = (c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')}`;
 
 /** lectures groupées : une requête pour toutes les clés quand le dépôt le permet @param {any} depot @param {string[]} cles @returns {Promise<Map<string, any>>} */
-async function lireGroupe(depot, cles) {
+export async function lireGroupe(depot, cles) {
   if (!cles.length) return new Map();
   if (typeof depot.etatPlusieurs === 'function') return depot.etatPlusieurs(cles);
   return new Map(await Promise.all(cles.map(async (c) => /** @type {[string, any]} */ ([c, await depot.etatLire(c)]))));
+}
+/** écritures groupées quand le dépôt le permet (Supabase, lot 14), sinon une par une @param {any} depot @param {[string, any][]} paires */
+export async function ecrireGroupe(depot, paires) {
+  if (!paires.length) return;
+  if (typeof depot.etatEcrirePlusieurs === 'function') return depot.etatEcrirePlusieurs(paires);
+  for (const [c, v] of paires) await depot.etatEcrire(c, v);
 }
 const anOk = (/** @type {any} */ an) => Number.isInteger(Number(an)) && Number(an) >= 2000 && Number(an) <= 2100;
 
 /**
  * Une pièce notée par Claude, contrôlée ; { piece } ou { erreur }.
- * @param {any} p @param {number} rang @param {{ biens: any[], bienDossier: string|null, lue: any, texte: string|null }} c
+ * Lot 14 : un texte lu par OCR seul ne vérifie ni le montant ni la date (texteReel = texte d'un PDF ou d'un fichier texte).
+ * @param {any} p @param {number} rang @param {{ biens: any[], bienDossier: string|null, lue: any, texte: string|null, texteReel: boolean }} c
  */
-function pieceControlee(p, rang, { biens, bienDossier, lue, texte }) {
+function pieceControlee(p, rang, { biens, bienDossier, lue, texte, texteReel }) {
   const n = `pièce ${rang}`;
   if (!p || typeof p !== 'object') return { erreur: `${n} : objet attendu` };
   if (!TYPES_PIECE.includes(String(p.type))) return { erreur: `${n} : type hors liste (${TYPES_PIECE.join(', ')})` };
@@ -93,61 +103,145 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte }) {
   if (page !== null && !(Number.isInteger(page) && page >= 1 && page <= 10000)) return { erreur: `${n} : page illisible` };
   if (montant != null) { const s = signeIncoherent({ type: String(p.type), montant }); if (s) return { erreur: `${n} : ${s} (avoir négatif, dépense positive)` }; }
   // date écrite dans le texte de la pièce quand il est connu
-  if (date && texte && !datesImprimees(date).some((x) => texte.includes(x))) return { erreur: `${n} : date ${date} absente du texte de la pièce (JJ/MM/AAAA, JJ.MM.AAAA ou AAAA-MM-JJ) : relis-la` };
-  // montant écrit dans le texte de la pièce : texte connu = obligatoire ; scan = vérifié par le texte OCR gardé s'il y est
+  if (date && texte && texteReel && !datesImprimees(date).some((x) => texte.includes(x))) return { erreur: `${n} : date ${date} absente du texte de la pièce (JJ/MM/AAAA, JJ.MM.AAAA ou AAAA-MM-JJ) : relis-la` };
+  // montant écrit dans le texte de la pièce : texte connu = obligatoire ; scan lu par OCR seul = jamais vérifié (lot 14)
   let verifie = false;
   if (montant != null) {
     const connus = lue && lue.texte === true && Array.isArray(lue.montants) && lue.montants.length ? lue.montants : null;
     if (connus && !connus.includes(Math.abs(montant))) return { erreur: `${n} : montant ${euros(montant)} absent du texte de la pièce : relis-la` };
-    verifie = !!connus || (!!texte && montantsDuTexte(texte).includes(Math.abs(montant)));
+    verifie = !!connus || (!!texte && texteReel && montantsDuTexte(texte).includes(Math.abs(montant)));
   }
   return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien, bien_du_dossier: bienDossier || null, theme: texteCourt(p.theme, 60),
     page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie } };
 }
 
+/** date de modification ACTUELLE d'un fichier relue dans OneDrive par le serveur (jamais celle de l'appelant) @param {string} id */
+async function modifieOneDrive(id) {
+  const { jetonServeur } = await import('./_tri.js');
+  const at = await jetonServeur('Files.Read.All offline_access');
+  if (!at) throw new Error('connexion OneDrive indisponible');
+  const r = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(id)}?$select=lastModifiedDateTime`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) throw new Error(`OneDrive ${r.status}`);
+  return String((await r.json()).lastModifiedDateTime || '');
+}
+const anDe = (/** @type {any} */ an) => Number(an) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
+const SANS_EMPREINTE = 'empreinte manquante et fichier pas encore lu par le robot « Classement » : lis-le avec lire_piece_jointe et envoie l\'empreinte rendue';
+
 /**
- * Outil noter_pieces : les pièces lues dans un fichier, rangées en base, puis relues ; index tenu.
- * @param {{ domaine?: string, an?: any, id?: string, empreinte?: string, pieces?: any[] }} a
- * @param {{ depot?: any, etat?: { etatLire: (k: string) => Promise<any> }, porte?: () => Promise<any>, maintenant?: () => string }} [o]
+ * Outil noter_pieces : les pièces lues dans un fichier (id, empreinte, pieces), ou dans un lot de fichiers (lot 14 : fichiers:
+ * [{ id, empreinte?, pieces }], MAX_FICHIERS_LOT au plus), rangées en base puis relues ; index tenu.
+ * Empreinte absente (lot 14) : seulement si le robot « Classement » a lu CE fichier (piece-robot:<id> → piece_lue:<sha>) dans sa
+ * version ACTUELLE : date de modification de la liste suivie (pieces-liste), sinon relue dans OneDrive par le serveur ; jamais
+ * une date envoyée par l'appelant. Tous les autres contrôles restent (controlerLecture, montant et date dans le texte).
+ * Lot : une erreur sur un fichier n'arrête pas le lot ; écriture groupée, index écrit une fois, liens recalculés une fois.
+ * @param {{ domaine?: string, an?: any, id?: string, empreinte?: string, pieces?: any[], fichiers?: any[] }} a
+ * @param {{ depot?: any, etat?: { etatLire: (k: string) => Promise<any> }, porte?: () => Promise<any>, maintenant?: () => string, relireModifie?: (id: string) => Promise<string> }} [o]
  */
-export async function noterPieces(a, { depot = depotSupabase(), etat, porte = porteEcriture, maintenant = () => new Date().toISOString() } = {}) {
-  const lireEtat = etat ? etat.etatLire.bind(etat) : depot.etatLire.bind(depot);
-  if (!Array.isArray(a && a.pieces)) return { erreur: 'pieces : tableau attendu (0 à 60 pièces)' };
-  if (/** @type {any[]} */ (a.pieces).length > MAX_PIECES) return { erreur: `${MAX_PIECES} pièces au plus par appel` };
-  const c = await controlerLecture(a, { depot, lireEtat });
-  if (c.erreur) return { erreur: c.erreur };
-  const { domaine, an, id, f, v, piece: lue, emp } = /** @type {any} */ (c);
-  const t = await lireEtat(CLE_TEXTE + emp);
-  const texte = t && typeof t.texte === 'string' ? t.texte : null;
-  /** @type {any[]} */ const pieces = [];
-  for (const [i, p] of /** @type {any[]} */ (a.pieces).entries()) {
-    const r = pieceControlee(p, i + 1, { biens: v.biens || [], bienDossier: f.bien || null, lue, texte });
-    if (r.erreur) return { erreur: r.erreur };
-    pieces.push(r.piece);
-  }
-  const ligne = { fichier: id, nom: f.nom, dossier: f.dossier || null, lu_le: maintenant(), empreinte: emp, pieces };
-  await porte();
-  const cle = cleBase(domaine, an, id);
-  await depot.etatEcrire(cle, ligne);
-  const relue = await depot.etatLire(cle);
-  if (!relue || relue.lu_le !== ligne.lu_le || !Array.isArray(relue.pieces) || relue.pieces.length !== pieces.length) return { erreur: 'pièces non relues après écriture : réessaie' };
-  const idx = await enFile(cleIndex(domaine, an), async () => {
-    for (let essai = 0; essai < 3; essai++) {
-      const avant = await depot.etatLire(cleIndex(domaine, an));
-      const ids = Array.isArray(avant && avant.ids) ? avant.ids.map(String) : [];
-      const nb = { ...(avant && avant.nb && typeof avant.nb === 'object' ? avant.nb : {}), [id]: pieces.length };
-      await depot.etatEcrire(cleIndex(domaine, an), { ids: ids.includes(id) ? ids : [...ids, id], nb, maj: ligne.lu_le });
-      const apres = await depot.etatLire(cleIndex(domaine, an));
-      if (apres && Array.isArray(apres.ids) && apres.ids.includes(id) && apres.nb && apres.nb[id] === pieces.length) return apres;
+export async function noterPieces(a, { depot = depotSupabase(), etat, porte = porteEcriture, maintenant = () => new Date().toISOString(), relireModifie = modifieOneDrive } = {}) {
+  const t0 = Date.now();
+  const lot = Array.isArray(a && a.fichiers);
+  const fichiers = lot ? /** @type {any[]} */ (/** @type {any} */ (a).fichiers) : [{ id: a && a.id, empreinte: a && a.empreinte, pieces: a && a.pieces }];
+  if (lot && !fichiers.length) return { erreur: `fichiers : 1 à ${MAX_FICHIERS_LOT} fichiers` };
+  if (fichiers.length > MAX_FICHIERS_LOT) return { erreur: `${MAX_FICHIERS_LOT} fichiers au plus par appel` };
+  const domaine = String((a && a.domaine) || 'lmnp'), an = anDe(a && a.an);
+  // lectures mémorisées pour tout le lot (liste suivie, lectures du robot, pièces lues, textes : une requête groupée chacune)
+  const lireBase = etat ? etat.etatLire.bind(etat) : depot.etatLire.bind(depot);
+  /** @type {Map<string, Promise<any>>} */ const memo = new Map();
+  const lireEtat = (/** @type {string} */ k) => { if (!memo.has(k)) memo.set(k, lireBase(k)); return /** @type {Promise<any>} */ (memo.get(k)); };
+  const precharger = async (/** @type {string[]} */ cles) => {
+    const manque = [...new Set(cles)].filter((k) => !memo.has(k));
+    if (!manque.length) return;
+    const m = etat ? null : await lireGroupe(depot, manque);
+    for (const k of manque) memo.set(k, m ? Promise.resolve(m.get(k) ?? null) : lireBase(k));
+  };
+  const ids = fichiers.map((f) => String((f && f.id) || ''));
+  const fiches = await depot.lire(ids.filter(Boolean));
+  const vue = Object.create(depot, { etatLire: { value: lireEtat }, lire: { value: async (/** @type {string[]} */ l) => new Map(l.filter((i) => fiches.has(i)).map((i) => [i, fiches.get(i)])) } });
+  await precharger([`pieces-liste:${domaine}:${an}`, ...ids.filter(Boolean).map((id) => CLE_ROBOT + id)]);
+  const liste = await lireEtat(`pieces-liste:${domaine}:${an}`);
+  /** empreinte envoyée, ou celle de la lecture du robot de la version actuelle du fichier @param {any} fx @param {string} id */
+  const empreinte = async (fx, id) => {
+    const e = String((fx && fx.empreinte) || '').trim().toLowerCase();
+    if (e || !id) return { emp: e };
+    const r = await lireEtat(CLE_ROBOT + id);
+    const p = r && SHA.test(String(r.sha || '')) ? await lireEtat(clePiece(r.sha)) : null;
+    const vu = p && p.robot && typeof p.robot === 'object' ? p.robot[id] : null;
+    if (!vu) return { erreur: SANS_EMPREINTE };
+    const fl = liste && Array.isArray(liste.fichiers) ? liste.fichiers.find((/** @type {any} */ x) => x && x.id === id) : null;
+    if (!fl) return { erreur: `fichier hors de la liste suivie ${domaine} ${an}` };
+    let actuelle = fl.modifie ? String(fl.modifie) : '';
+    if (!actuelle) { try { actuelle = await relireModifie(id); } catch (x) { return { erreur: `date de modification actuelle illisible (${String((x && /** @type {any} */ (x).message) || x).slice(0, 60)}) : envoie l'empreinte de lire_piece_jointe` }; } }
+    const tA = Date.parse(actuelle), tR = Date.parse(String(vu));
+    if (!isFinite(tA) || !isFinite(tR) || tA !== tR) return { erreur: 'fichier modifié depuis la lecture du robot (ou date inconnue) : relis-le avec lire_piece_jointe et envoie l\'empreinte rendue' };
+    return { emp: String(r.sha) };
+  };
+  const emps = await Promise.all(fichiers.map((fx, i) => empreinte(fx, ids[i])));
+  await precharger(emps.flatMap((e) => (e.emp && SHA.test(e.emp) ? [clePiece(e.emp), CLE_TEXTE + e.emp] : [])));
+  const le = maintenant();
+  /** @type {Set<string>} */ const vus = new Set();
+  /** @param {any} fx @param {string} id @param {any} e @returns {Promise<{ erreur: string } | { ligne: any }>} */
+  const preparer = async (fx, id, e) => {
+    if (!Array.isArray(fx && fx.pieces)) return { erreur: `pieces : tableau attendu (0 à ${MAX_PIECES} pièces)` };
+    if (fx.pieces.length > MAX_PIECES) return { erreur: `${MAX_PIECES} pièces au plus par appel` };
+    if (id && vus.has(id)) return { erreur: 'fichier en double dans le lot' };
+    vus.add(id);
+    if (e.erreur) return { erreur: e.erreur };
+    const c = await controlerLecture({ domaine, an, id, empreinte: e.emp }, { depot: vue, lireEtat });
+    if (c.erreur) return { erreur: c.erreur };
+    const { f, v, piece: lue, emp } = /** @type {any} */ (c);
+    const t = await lireEtat(CLE_TEXTE + emp);
+    const texte = t && typeof t.texte === 'string' ? t.texte : null;
+    /** @type {any[]} */ const pieces = [];
+    for (const [i, p] of /** @type {any[]} */ (fx.pieces).entries()) {
+      const r = pieceControlee(p, i + 1, { biens: v.biens || [], bienDossier: f.bien || null, lue, texte, texteReel: !!t && t.origine !== 'ocr' });
+      if (r.erreur) return { erreur: r.erreur };
+      pieces.push(r.piece);
     }
-    return null;
-  });
-  if (!idx) return { erreur: `index non tenu après 3 essais : les pièces sont écrites (fichier ${id}) mais l'id manque à base-pieces-index:${domaine}:${an} ; chercher_base les retrouve par la liste des clés ; relance noter_pieces pour réparer l'index` };
-  // liens recalculés avec la banque déjà rangée (sinon au prochain passage du robot « Classement »)
-  /** @type {any} */ let liens = null, erreurLiens = null;
-  try { liens = await recalculerLiens(depot, an, ligne.lu_le); } catch (e) { erreurLiens = String((e && /** @type {any} */ (e).message) || e).slice(0, 160); }
-  return { ok: true, domaine, an, id, pieces: pieces.length, montants_verifies: pieces.filter((p) => p.montant_verifie).length, fichiers_dans_la_base: idx.ids.length,
-    liens: erreurLiens ? `pièces écrites, liens non recalculés (${erreurLiens}) : ils le seront au prochain noter_pieces ou passage du robot « Classement »` : liens ? `${liens.reliees} pièce(s) reliée(s) sur ${liens.pieces}` : 'banque pas encore rangée (robot « Classement ») : liens calculés à son passage' };
+    return { ligne: { fichier: id, nom: f.nom, dossier: f.dossier || null, lu_le: le, empreinte: emp, pieces } };
+  };
+  /** @type {any[]} */ const resultats = [];
+  for (const [i, fx] of fichiers.entries()) resultats.push({ id: ids[i], ...(await preparer(fx, ids[i], emps[i])) });
+  const prets = resultats.filter((r) => r.ligne);
+  /** @type {any} */ let idx = null, liens = null, erreurLiens = null;
+  if (prets.length) {
+    await porte();
+    await ecrireGroupe(depot, prets.map((r) => /** @type {[string, any]} */ ([cleBase(domaine, an, r.id), r.ligne])));
+    const relues = await lireGroupe(depot, prets.map((r) => cleBase(domaine, an, r.id)));
+    for (const r of prets) {
+      const x = relues.get(cleBase(domaine, an, r.id));
+      if (!x || x.lu_le !== le || !Array.isArray(x.pieces) || x.pieces.length !== r.ligne.pieces.length) { r.erreur = 'pièces non relues après écriture : réessaie'; delete r.ligne; }
+    }
+    const ecrits = prets.filter((r) => r.ligne);
+    if (ecrits.length) {
+      // index écrit une seule fois pour tout le lot, puis relu (3 essais)
+      idx = await enFile(cleIndex(domaine, an), async () => {
+        for (let essai = 0; essai < 3; essai++) {
+          const avant = await depot.etatLire(cleIndex(domaine, an));
+          const anciens = Array.isArray(avant && avant.ids) ? avant.ids.map(String) : [];
+          const nb = { ...(avant && avant.nb && typeof avant.nb === 'object' ? avant.nb : {}), ...Object.fromEntries(ecrits.map((r) => [r.id, r.ligne.pieces.length])) };
+          const tous = [...anciens, ...ecrits.map((r) => r.id).filter((id) => !anciens.includes(id))];
+          await depot.etatEcrire(cleIndex(domaine, an), { ids: tous, nb, maj: le });
+          const apres = await depot.etatLire(cleIndex(domaine, an));
+          if (apres && Array.isArray(apres.ids) && ecrits.every((r) => apres.ids.includes(r.id) && apres.nb && apres.nb[r.id] === r.ligne.pieces.length)) return apres;
+        }
+        return null;
+      });
+      // liens recalculés une seule fois, avec la banque déjà rangée (sinon au prochain passage du robot « Classement »)
+      if (idx) { try { liens = await recalculerLiens(depot, an, le); } catch (x) { erreurLiens = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); } }
+    }
+  }
+  const ecrits = resultats.filter((r) => r.ligne);
+  const erreurIndex = ecrits.length && !idx ? `index non tenu après 3 essais : les pièces sont écrites (fichier${ecrits.length > 1 ? 's' : ''} ${ecrits.map((r) => r.id).join(', ').slice(0, 200)}) mais l'id manque à base-pieces-index:${domaine}:${an} ; chercher_base les retrouve par la liste des clés ; relance noter_pieces pour réparer l'index` : null;
+  const texteLiens = erreurLiens ? `pièces écrites, liens non recalculés (${erreurLiens}) : ils le seront au prochain noter_pieces ou passage du robot « Classement »` : liens ? `${liens.reliees} pièce(s) reliée(s) sur ${liens.pieces}` : 'banque pas encore rangée (robot « Classement ») : liens calculés à son passage';
+  if (!lot) {
+    const r = resultats[0];
+    if (r.erreur) return { erreur: r.erreur };
+    if (erreurIndex) return { erreur: erreurIndex };
+    return { ok: true, domaine, an, id: r.id, pieces: r.ligne.pieces.length, montants_verifies: r.ligne.pieces.filter((/** @type {any} */ p) => p.montant_verifie).length, fichiers_dans_la_base: idx.ids.length, liens: texteLiens, ms: Date.now() - t0 };
+  }
+  return { ok: true, domaine, an, fichiers: resultats.length, acceptes: ecrits.length, refuses: resultats.length - ecrits.length,
+    resultats: resultats.map((r) => (r.ligne ? { id: r.id, ok: true, pieces: r.ligne.pieces.length, montants_verifies: r.ligne.pieces.filter((/** @type {any} */ p) => p.montant_verifie).length } : { id: r.id, ok: false, raison: r.erreur })),
+    ...(erreurIndex ? { erreur_index: erreurIndex } : {}), ...(idx ? { fichiers_dans_la_base: idx.ids.length } : {}), ...(ecrits.length ? { liens: texteLiens } : {}), ms: Date.now() - t0 };
 }
 
 /**

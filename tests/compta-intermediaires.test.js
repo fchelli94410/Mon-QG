@@ -318,7 +318,7 @@ test('empreintes calculées par le serveur : deux passages du juge identiques, e
   assert.deepEqual(parServeur, jugerSource(SOURCE, DOCS(), OPS, f, 2025, [], K));
   assert.throws(() => jugerSource(SOURCE, DOCS(), OPS, f, 2025, [], () => /** @type {any} */ (undefined)), /empreinte d'écart illisible/);
   const route = lire('api/compta.js');
-  assert.match(route, /\['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj', 'basebanque'\]\.includes\(String\(op\)\) && !\/.*compta-\(intermediaires\|journal\|classement\)/);
+  assert.match(route, /\['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'\]\.includes\(String\(op\)\) && !\/.*compta-\(intermediaires\|journal\|classement\)/);
   const robot = lire('compta/preuves/intermediaires.mjs');
   assert.match(robot, /op=empreintes/); assert.doesNotMatch(robot, /ECARTS_CLE|secrets\./);
 });

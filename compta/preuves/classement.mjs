@@ -34,6 +34,8 @@ const FIN_PJ = DEBUT + 85 * 60 * 1000;
 const PJ_MAX_KO = 30 * 1024; // au-delà, l'appli refuse la pièce jointe (parts de 3 Mo)
 const OCR_PAGES_MAX = 8;
 const PART_EXCEPTIONS_MAX = 0.05;
+const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
+const ENVOI_MAX = 3.5e6; // corps d'un envoi piecesrobot (Vercel : 4,5 Mo au plus)
 
 /** nombre de pages d'un PDF (pdfinfo) ; null si illisible */
 function pagesDuPdf(/** @type {Buffer} */ octets) {
@@ -87,6 +89,31 @@ async function telechargerPJ(/** @type {{ m: string, pj: string, ko: number }} *
   }
   const o = Buffer.concat(parts);
   return crypto.createHash('sha256').update(o).digest('hex') === empreinte ? { octets: o } : { erreur: 'pièce jointe injoignable' };
+}
+
+/**
+ * Lot 14 : PDF des biens lus ici (texte, OCR) rangés en base par l'op piecesrobot, en envois de moins de 3,5 Mo ; une lecture sans
+ * date de modification OneDrive n'est pas envoyée. Journal : des comptes seulement.
+ * @param {{ id: string, nom: string, modifie?: string, texte: string, octets: Buffer, ocr?: boolean, complet?: boolean }[]} xs
+ */
+async function rangerLues(xs) {
+  const c = { envoyees: 0, rangees: 0, refusees: 0, textes: 0, sansDate: 0, erreurs: 0 };
+  /** @type {any[][]} */ const lots = [[]];
+  let taille = 0;
+  for (const x of xs) {
+    if (!x.modifie) { c.sansDate++; continue; }
+    const l = { id: x.id, nom: x.nom, modifie: x.modifie, sha256: crypto.createHash('sha256').update(x.octets).digest('hex'), texte: String(x.texte || '').slice(0, TEXTE_MAX), ocr: !!x.ocr, complet: x.complet !== false };
+    const n = Buffer.byteLength(JSON.stringify(l));
+    if (taille + n > ENVOI_MAX && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
+    lots[lots.length - 1].push(l); taille += n;
+  }
+  for (const lot of lots.filter((l) => l.length)) {
+    c.envoyees += lot.length;
+    const r = await appli('op=piecesrobot', { fichiers: lot }).catch(() => null);
+    if (!r || typeof r.rangees !== 'number') { c.erreurs++; continue; }
+    c.rangees += r.rangees; c.refusees += (Number(r.refusees) || 0) + (Number(r.non_relues) || 0); c.textes += Number(r.textes_gardes) || 0;
+  }
+  return c;
 }
 
 async function main() {
@@ -175,7 +202,7 @@ async function main() {
       if (Date.now() > fin) { horsTemps++; continue; }
       const o = await telecharger(x);
       if (!o) { injoignables++; continue; }
-      lues.push({ dossier: x.dossier, nom: x.nom, id: x.id, texte: texteDuPdf(o), octets: o });
+      lues.push({ dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte: texteDuPdf(o), octets: o });
     }
     // fichiers rangés hors du motif des noms (règle 2) : hors de l'année par les dates de leur nom = ignorés ; PDF et textes (csv,
     // txt) lus pour savoir si le montant d'une ligne sans pièce y est écrit (jamais reliés : pas de fenêtre de date) ; autres
@@ -197,7 +224,7 @@ async function main() {
       }
       const pdf = /\.pdf$/i.test(x.nom), texte = pdf ? texteDuPdf(o) : texteDExport(o);
       if (texte === null) { horsNomIllisibles++; continue; } // export dans un encodage non lu
-      horsNomLus.push({ dossier: x.dossier, nom: x.nom, id: x.id, texte, octets: pdf ? o : null });
+      horsNomLus.push({ dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte, octets: pdf ? o : null });
     }
     // pages sans vrai texte : OCR (tesseract, français, OCR_PAGES_MAX pages au plus par pièce), budget de temps séparé
     const finOcr = Math.min(Date.now() + 10 * 60 * 1000, FIN_ROBOT);
@@ -210,8 +237,13 @@ async function main() {
       const tard = Date.now() > finOcr;
       const r0 = relireParOcr(x.texte, n, (i) => (tard ? '' : ocrPage(x.octets, i)), OCR_PAGES_MAX);
       if (r0.relues) { x.texte = r0.texte; ocr++; }
+      // lot 14 : texte de PDF seulement si aucune page n'a été relue par OCR ni n'est restée sans texte
+      x.ocr = r0.relues > 0 || r0.nonLues > 0; x.complet = !r0.nonLues;
       if (r0.nonLues) { if (r0.relues) ocrPartiels++; else sansVraiTexte++; }
     }
+    // lot 14 : chaque PDF lu rangé en base comme une lecture (op piecesrobot) : plus jamais rouvert par lire_piece_jointe
+    const rb = await rangerLues([...lues, ...horsNomLus.filter((y) => y.octets && !y.lu)]);
+    console.log(`pièces lues rangées en base (lot 14) : ${rb.envoyees} envoyées, ${rb.rangees} rangées, ${rb.refusees} refusées, ${rb.textes} textes gardés, ${rb.sansDate} sans date de modification, ${rb.erreurs} envoi(s) en erreur`);
     const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements);
     const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
     const regleDe = new Map(attendues.map((x) => [x.id, x.regle]));

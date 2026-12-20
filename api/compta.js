@@ -19,6 +19,8 @@
 //   GET  ?op=mailpj&m=ID&pj=ID&partie=N une part (3 Mo) d'une pièce jointe d'un mail (base64) et l'empreinte de la pièce entière
 //   POST ?op=basebanque                { an, lignes: [{ id, compte, date, date_achat?, montant, libelle, regle, type, pcg, bien }] } : lignes classées
 //                                      rangées (qg_etat base-banque:<an>), liens aux pièces calculés (base-liens:<an>) ; réponse : comptes seulement
+//   POST ?op=piecesrobot               { fichiers: [{ id, nom, modifie, sha256, texte, ocr, complet? }] } (lot 14) : pièces des biens lues par le
+//                                      robot « Classement » rangées comme une lecture (piece_lue:<sha>, texte-piece:<sha>, piece-robot:<id>) ; comptes seulement
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -53,7 +55,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj', 'basebanque'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -63,6 +65,11 @@ export default async function handler(req, res) {
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
       const { rangerBanque } = await import('./_compta_base.js');
       return send(res, 200, await rangerBanque(await corps(req)));
+    }
+    if (op === 'piecesrobot' && req.method === 'POST') {
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
+      const { rangerPiecesRobot } = await import('./_compta_pieces_robot.js'); // lot 14 : lectures du robot rangées ; réponse en comptes seulement
+      return send(res, 200, await rangerPiecesRobot(await corps(req)));
     }
     const { jetonServeur } = await import('./_tri.js');
     if ((op === 'mailspieces' && req.method === 'POST') || op === 'mailpj') {

@@ -225,6 +225,17 @@ export function depotSupabase(opts = {}) {
       for (const c of liste) if (!out.has(c)) out.set(c, null);
       return out;
     },
+    // 20/12 (lot 14) : plusieurs clés en une écriture (lots de 2 Mo au plus : corps de requête Supabase raisonnable)
+    async etatEcrirePlusieurs(paires) {
+      const maj = new Date().toISOString(), /** @type {any[][]} */ lots = [[]];
+      let taille = 0;
+      for (const [cle, valeur] of paires) {
+        const l = { cle, valeur, maj }, n = JSON.stringify(l).length;
+        if (taille + n > 2e6 && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
+        lots[lots.length - 1].push(l); taille += n;
+      }
+      for (const lot of lots) if (lot.length) await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(lot), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    },
     // 08/12 (n° 2) : fiche d'un fichier supprimé de OneDrive retirée, avec sa facture et son contrôle (registre des empreintes gardé)
     // contrôle et facture d'abord, puis la fiche (une panne entre les deux ne laisse jamais d'orphelins) ; lignes effacées relues
     // (return=representation), liste des fichiers gardée 30 min vidée (sinon le robot recrée la fiche du fichier supprimé)
