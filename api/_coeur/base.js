@@ -136,7 +136,7 @@ export function baseSupabase() {
     // 03/12 : verrou atomique dans qg_etat (clé unique) : insertion si absent, sinon reprise seulement s'il est périmé
     // (mise à jour conditionnelle : un seul appel gagne, même lancé à la même milliseconde).
     async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
-      refuserClesFaits([cle]); 
+      refuserClesFaits([cle]);
       const maj = new Date(maintenant).toISOString();
       try { await rest('qg_etat', { method: 'POST', body: [{ cle, valeur: { pris: maj }, maj }], prefer: 'return=minimal' }); return true; }
       catch (e) { if (!(e instanceof Conflit)) throw e; }

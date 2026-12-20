@@ -111,14 +111,21 @@ function controlerPaire([k, v]) {
 export function refuserClesFaits(cles) {
   for (const c of cles || []) if (PREFIXES_FAITS.some((p) => String(c).startsWith(p))) throw new Error(`clé ${String(c).slice(0, 40)} : réservée à api/_faits.js (ajout seul)`);
 }
-/** Écriture PostgREST dans qg_etat (POST, PATCH, DELETE) : clés du corps et filtre « cle=eq. » contrôlés ; tout autre filtre refusé. */
+/** Écriture PostgREST dans qg_etat (POST, PATCH, DELETE) : clés du corps et filtre sur « cle » contrôlés.
+ * Filtres permis : cle=eq.<clé>, cle=in.(<clés>), cle=like.<préfixe>* (préfixe qui ne peut toucher aucune clé de fait) ; tout autre refusé. */
 export function garderEcritureEtat(chemin, methode, corps) {
-  if (!/^qg_etat(\?|$)/.test(String(chemin)) || String(methode || 'GET').toUpperCase() === 'GET') return;
+  const c = String(chemin).replace(/^\/+/, '');
+  if (!/^qg_etat(\?|$)/i.test(c) || String(methode || 'GET').toUpperCase() === 'GET') return;
   const cles = (Array.isArray(corps) ? corps : []).map((x) => x && x.cle);
-  const q = new URLSearchParams(String(chemin).split('?')[1] || '');
-  const eq = q.get('cle');
-  if (eq) { verifier(eq.startsWith('eq.'), 'qg_etat : écriture filtrée autrement que par « cle=eq. » refusée'); cles.push(eq.slice(3)); }
-  else verifier(cles.length > 0 && cles.every((c) => typeof c === 'string'), 'qg_etat : écriture sans clé nommée refusée');
+  const filtre = new URLSearchParams(c.split('?')[1] || '').get('cle');
+  if (filtre !== null) {
+    if (filtre.startsWith('eq.')) cles.push(filtre.slice(3));
+    else if (filtre.startsWith('in.(') && filtre.endsWith(')')) cles.push(...filtre.slice(4, -1).split(',').map((x) => x.trim().replace(/^"(.*)"$/, '$1')));
+    else if (filtre.startsWith('like.')) {
+      const debut = filtre.slice(5).split(/[*%_]/)[0];
+      verifier(debut.length > 0 && !PREFIXES_FAITS.some((p) => p.startsWith(debut) || debut.startsWith(p)), 'qg_etat : « like » qui peut toucher une clé de fait refusé');
+    } else verifier(false, 'qg_etat : filtre de clé non permis (eq, in ou like seulement)');
+  } else verifier(cles.length > 0 && cles.every((x) => typeof x === 'string'), 'qg_etat : écriture sans clé nommée refusée');
   refuserClesFaits(cles);
 }
 export const cleJeu = (robot, exercice, contenu) => {
@@ -190,7 +197,7 @@ export function stockageMemoire() {
 }
 
 // Stockage qg_etat (PostgREST) : POST ignore-duplicates + return=representation (seules les lignes vraiment insérées
-// reviennent) ; lecture par tranche gte/lt sur la clé primaire (jamais de « like »), par pages de 1 000 ; lots de 40 clés.
+// reviennent) ; lecture par tranche « like » sur le préfixe, pagination par clé (cle=gt.), par pages de 1 000 ; lots de 40 clés.
 export function stockageQgEtat(opts = {}) {
   const url = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();

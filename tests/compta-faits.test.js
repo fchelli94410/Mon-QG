@@ -118,7 +118,7 @@ test('ajouter contrôle tout : champ déduit (même imbriqué ou accentué), mon
   const f = creerFaits(stockageMemoire());
   const k = `fait:piece:${SHA}:p1r1:v1`;
   for (const v of [{ montant: 1, Bien: 'x' }, { montant: 1, annee: 2025 }, { montant: 1, societe: 'x' }, { montant: 1, bien_id: 'x' }, { montant: 1, champs: { entite: { x: 1 } } }, { montant: 1.5 }, { montant_ht: 1.5 }, { montant: 1, date: undefined }, { montant: NaN }]) await assert.rejects(f.ajouter([[k, v]]), /refusé|centimes|non JSON|champs/, JSON.stringify(v));
-  await assert.rejects(f.ajouter([[`doc:${SHA}:v1`, { nom: 'x', origine: 'texte', bien: 'arles' }]]), /refusé/);
+  await assert.rejects(f.ajouter([[`doc:${SHA}:v1`, { nom: 'x', origine: 'texte', bien: 'x' }]]), /refusé/);
   assert.deepEqual(await f.ajouter([[`doc:${SHA}:v1`, { nom: 'x.pdf', origine: 'texte', pages: 2 }]]), { ecrites: 1, deja: 0 });
   await assert.rejects(f.ajouter([['fait:x', { montant: 1 }]]), /forme/);
   await assert.rejects(f.ajouter([[`jeu:r:2025:${'0'.repeat(64)}`, { n: 1 }]]), /empreinte/);
@@ -173,8 +173,23 @@ test('relecture 5 : tout écrivain de qg_etat passe par la garde commune (souven
   const F = 'fin' + ':r:2025:2025-12-31T00:00:00Z';
   assert.throws(() => garderEcritureEtat('qg_etat?on_conflict=cle', 'POST', [{ cle: F }]), /réservée/);
   assert.throws(() => garderEcritureEtat(`qg_etat?cle=eq.${encodeURIComponent(F)}`, 'PATCH', {}), /réservée/);
-  assert.throws(() => garderEcritureEtat('qg_etat?cle=like.f*', 'DELETE'), /cle=eq/);
+  assert.throws(() => garderEcritureEtat('qg_etat?cle=like.f*', 'DELETE'), /like/);
+  assert.throws(() => garderEcritureEtat('qg_etat?cle=like.*', 'DELETE'), /like/);
+  assert.throws(() => garderEcritureEtat('qg_etat?cle=like._in:*', 'DELETE'), /like/);
+  assert.throws(() => garderEcritureEtat('/QG_ETAT?on_conflict=cle', 'POST', [{ cle: F }]), /réservée/);
+  assert.throws(() => garderEcritureEtat(`qg_etat?cle=in.(${encodeURIComponent('"a","' + F + '"')})`, 'DELETE'), /réservée/);
+  assert.throws(() => garderEcritureEtat('qg_etat?cle=neq.x', 'DELETE'), /non permis/);
+  assert.doesNotThrow(() => garderEcritureEtat(`qg_etat?cle=in.(${encodeURIComponent('"facture:1","controle:1"')})`, 'DELETE'));
+  assert.doesNotThrow(() => garderEcritureEtat(`qg_etat?cle=like.${encodeURIComponent('pieces-liste:*')}`, 'DELETE'));
   assert.throws(() => garderEcritureEtat('qg_etat', 'PATCH', {}), /sans clé/);
+  // régression relecture 6 : retrait d'une fiche (DELETE in + like) toujours permis
+  const { depotSupabase } = await import('../api/_pieces.js');
+  const vus = []; const env = { ...process.env }; process.env.SUPABASE_URL = 'https://x.invalid'; process.env.SUPABASE_SERVICE_KEY = 'k';
+  try {
+    const d = depotSupabase({ fetch: async (u, i) => { vus.push([i.method, u]); return new Response('[]', { status: 200 }); } });
+    await d.retirer('ABC123');
+    assert.equal(vus.filter(([m]) => m === 'DELETE').length, 3);
+  } finally { process.env = env; }
   assert.doesNotThrow(() => garderEcritureEtat('qg_etat?select=cle&cle=like.' + 'fin' + ':*', 'GET'));
   assert.doesNotThrow(() => garderEcritureEtat('qg_etat?on_conflict=cle', 'POST', [{ cle: 'robots:etat' }]));
   const { etatEcrire, etatEcrireSi } = await import('../api/_souvenirs.js');
