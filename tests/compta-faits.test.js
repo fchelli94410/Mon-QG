@@ -1,0 +1,110 @@
+// Lot base 1 (20/12/2026, plan de la base v4 jugé « pro » : /mnt/project-files/cause-profonde/plan-base/plan-v4.md).
+// Module api/_faits.js : faits prouvés rangés en AJOUT SEUL, indépendant du stockage (qg_etat aujourd'hui, tables SQL demain).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+const charger = () => import('../api/_faits.js');
+const SHA = 'a'.repeat(64);
+
+test('clés : fait = valeur imprimée avec sa source (sha + page/rang ou position) ; rien sans source', async () => {
+  const { cleDoc, cleFait, cleFin } = await charger();
+  assert.equal(cleDoc(SHA, 'v1'), `doc:${SHA}:v1`);
+  assert.equal(cleFait({ type: 'sejour', sha: SHA, page: 2, rang: 5, version: 'v1' }), `fait:sejour:${SHA}:p2r5:v1`);
+  assert.equal(cleFait({ type: 'piece', sha: SHA, position: 1234, version: 'v1' }), `fait:piece:${SHA}:o1234:v1`);
+  assert.throws(() => cleFait({ type: 'piece', sha: SHA, version: 'v1' }), /source/);
+  assert.throws(() => cleFait({ type: 'piece', sha: 'xyz', page: 1, rang: 1, version: 'v1' }), /sha/);
+  assert.throws(() => cleFait({ type: 'Pièce', sha: SHA, page: 1, rang: 1, version: 'v1' }), /type/);
+  assert.match(cleFin('intermediaires', 2025, new Date('2026-12-20T21:00:00Z')), /^fin:intermediaires:2025:2026-12-20T21:00:00\.000Z$/);
+});
+
+test('un fait ne porte que des champs imprimés : entité, bien, nature, exercice refusés (valeurs déduites)', async () => {
+  const { valeurFait } = await charger();
+  assert.deepEqual(valeurFait({ montant: 12345, date: '2025-03-01', reference: 'R1' }), { montant: 12345, date: '2025-03-01', reference: 'R1' });
+  for (const champ of ['entite', 'bien', 'nature', 'exercice', 'intermediaire']) assert.throws(() => valeurFait({ montant: 1, [champ]: 'x' }), /déduit/);
+  assert.throws(() => valeurFait({ montant: 12.5 }), /centimes/);
+});
+
+test('jeu : clé = empreinte du contenu ; un jeu identique n\'est jamais réécrit', async () => {
+  const { cleJeu } = await charger();
+  const a = cleJeu('classement', 2025, { lignes: [1, 2] }), b = cleJeu('classement', 2025, { lignes: [1, 2] }), c = cleJeu('classement', 2025, { lignes: [2, 1] });
+  assert.equal(a, b); assert.notEqual(a, c);
+  assert.match(a, /^jeu:classement:2025:[0-9a-f]{64}$/);
+});
+
+test('ajout seul : une clé déjà écrite avec un autre contenu lève une erreur ; même contenu = rien', async () => {
+  const { creerFaits, stockageMemoire } = await charger();
+  const f = creerFaits(stockageMemoire());
+  const k = `fait:sejour:${SHA}:p1r1:v1`;
+  assert.deepEqual(await f.ajouter([[k, { montant: 100 }]]), { ecrites: 1, deja: 0 });
+  assert.deepEqual(await f.ajouter([[k, { montant: 100 }]]), { ecrites: 0, deja: 1 });
+  await assert.rejects(f.ajouter([[k, { montant: 101 }]]), /ajout seul/);
+  assert.deepEqual((await f.lire([k])).get(k), { montant: 100 });
+});
+
+test('préfixes réservés seulement : une autre clé est refusée', async () => {
+  const { creerFaits, stockageMemoire } = await charger();
+  const f = creerFaits(stockageMemoire());
+  await assert.rejects(f.ajouter([['piece_lue:x', {}]]), /préfixe/);
+});
+
+test('jeu actif = fin la plus récente ; un passage sans fin n\'est jamais lu', async () => {
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await charger();
+  const f = creerFaits(stockageMemoire());
+  const j1 = cleJeu('r', 2025, { n: 1 }), j2 = cleJeu('r', 2025, { n: 2 }), j3 = cleJeu('r', 2025, { n: 3 });
+  await f.ajouter([[j1, { n: 1 }], [cleFin('r', 2025, new Date('2026-12-01T00:00:00Z')), { jeu: j1 }]]);
+  await f.ajouter([[j2, { n: 2 }], [cleFin('r', 2025, new Date('2026-12-02T00:00:00Z')), { jeu: j2 }]]);
+  await f.ajouter([[j3, { n: 3 }]]); // passage interrompu : pas de fin
+  assert.deepEqual(await f.jeuActif('r', 2025), { cle: j2, valeur: { n: 2 } });
+  assert.equal(await f.jeuActif('r', 2024), null);
+});
+
+test('tranche : erreur si le plafond est atteint (jamais une coupure silencieuse)', async () => {
+  const { creerFaits, stockageMemoire } = await charger();
+  const f = creerFaits(stockageMemoire());
+  await f.ajouter(Array.from({ length: 5 }, (_, i) => [`fin:r:2025:2026-12-0${i + 1}T00:00:00.000Z`, { i }]));
+  assert.equal((await f.tranche('fin:r:2025:', { max: 10 })).length, 5);
+  await assert.rejects(f.tranche('fin:r:2025:', { max: 4 }), /plafond/);
+});
+
+test('stockage qg_etat : POST ignore-duplicates + return=representation, lecture par tranche gte/lt (sans like)', async () => {
+  const { stockageQgEtat } = await charger();
+  const appels = [];
+  const base = new Map();
+  const fetch = async (url, init = {}) => {
+    appels.push({ url, init });
+    const u = new URL(url);
+    if (init.method === 'POST') {
+      const lignes = JSON.parse(init.body).filter((l) => !base.has(l.cle));
+      for (const l of lignes) base.set(l.cle, l.valeur);
+      return new Response(JSON.stringify(lignes), { status: 201 });
+    }
+    const gte = u.searchParams.get('cle')?.startsWith('in.') ? null : u.searchParams.getAll('cle');
+    if (gte) {
+      const bas = gte.find((x) => x.startsWith('gte.')).slice(4), haut = gte.find((x) => x.startsWith('lt.')).slice(3);
+      return new Response(JSON.stringify([...base].filter(([k]) => k >= bas && k < haut).map(([cle, valeur]) => ({ cle, valeur }))), { status: 200 });
+    }
+    const cles = decodeURIComponent(u.searchParams.get('cle').slice(4, -1)).split(',').map((x) => x.replace(/"/g, ''));
+    return new Response(JSON.stringify(cles.filter((k) => base.has(k)).map((cle) => ({ cle, valeur: base.get(cle) }))), { status: 200 });
+  };
+  process.env.SUPABASE_URL = 'https://exemple.test'; process.env.SUPABASE_SERVICE_KEY = 'cle-test';
+  const s = stockageQgEtat({ fetch });
+  const ins = await s.inserer([['fin:r:2025:a', { x: 1 }], ['fin:r:2025:b', { x: 2 }]]);
+  assert.deepEqual([...ins].sort(), ['fin:r:2025:a', 'fin:r:2025:b']);
+  assert.match(appels[0].init.headers.Prefer, /ignore-duplicates/);
+  assert.match(appels[0].init.headers.Prefer, /return=representation/);
+  const t = await s.tranche('fin:r:2025:', 100);
+  assert.equal(t.length, 2);
+  assert.ok(!appels.some((a) => /like\./.test(a.url)));
+});
+
+test('anti-contournement : seul api/_faits.js écrit les préfixes doc:, fait:, jeu:, fin:', () => {
+  const fichiers = [];
+  const parcourir = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (n === 'node_modules') continue; if (statSync(p).isDirectory()) parcourir(p); else if (/\.(m?js)$/.test(n)) fichiers.push(p); } };
+  for (const d of ['api', 'compta', 'robots', 'pc', 'scripts']) parcourir(d);
+  // exceptions écrites, avec leur raison : api/_coeur/sites.js › source_id « doc:<id de mail> » d'une tâche (table des tâches, pas qg_etat)
+  const permis = new Set([join('api', '_faits.js'), join('api', '_coeur', 'sites.js')]);
+  const fautifs = fichiers.filter((p) => !permis.has(p) && /['"`](doc|fait|jeu|fin):[$a-z{]/.test(readFileSync(p, 'utf8').replace(/^\s*\/\/.*$/gm, '')));
+  assert.deepEqual(fautifs, [], 'clés de faits écrites hors de api/_faits.js');
+});

@@ -7,6 +7,7 @@
 ## api/ — fonctions du serveur
 | Fichier | Rôle |
 |---|---|
+| `api/_faits.js` | Lot base 1 (20/12) : faits prouvés de la compta en AJOUT SEUL (doc:, fait:, jeu:, fin:), indépendant du stockage (qg_etat aujourd'hui, tables de docs/schema-compta-faits.sql demain) ; seul écrivain de ces préfixes |
 | `api/_annee_close.js` | Année close (ex. 2025) : plus rien n'est demandé à Franck, les cases manquantes passent en « introuvable » grisée |
 | `api/_autocontrole.js` | Autocontrôle LMNP : l'écran est-il cohérent avec lui-même (chaque « reçu » a sa preuve, zéro écart non expliqué) |
 | `api/_controle_controle.js` | Contrôle du contrôle (V8, 06/12) : un tirage par mois (graine aléatoire gardée) de 10 informations « vérifiées », revérifiées par une seconde lecture du robot faite au moins 20 h après la 1re vérification (relevé brut « sites:releves »), sinon « contrôle impossible » ; écarts gardés ouverts d'un mois sur l'autre ; sites aux règles non relues depuis 12 mois ; restauration de sauvegarde récente ; trace qg_etat « controle-du-controle », une tâche par mois si pas bon (op garde quoi=controle-du-controle, robot de sauvegarde) |
