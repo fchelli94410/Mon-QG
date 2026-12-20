@@ -181,9 +181,10 @@ export function relierPieces(lignes, pieces, motifsPaiement) {
  * @param {{ id: string }[]} lignes @param {any} r résultat de relierPieces
  * dossiersComplets : vrai seulement si toutes les pièces rangées des biens ont été lues (aucune non lue faute de temps,
  * injoignable, scan sans texte, sans date dans le nom, dossier en erreur) ; sinon « sans pièce » est impossible.
- * @param {{ mails?: Map<string, { complet: boolean, avecMontant: number }>, quotePartAProuver?: string[], dossiersComplets?: boolean }} [o]
+ * presents : lignes dont le montant est écrit dans une pièce rangée au nom non daté (lue, mais jamais reliée : sans fenêtre de date)
+ * @param {{ mails?: Map<string, { complet: boolean, avecMontant: number }>, quotePartAProuver?: string[], dossiersComplets?: boolean, presents?: Set<string> }} [o]
  */
-export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiersComplets = false } = {}) {
+export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiersComplets = false, presents = new Set() } = {}) {
   /** @type {Map<string, { verdict: string, raison?: string }>} */ const v = new Map();
   for (const x of r.reliees) {
     const raison = x.plusieurs ? 'plusieurs pièces du même bien'
@@ -195,7 +196,8 @@ export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiers
   for (const x of r.candidats) v.set(x.ligne, { verdict: 'aTrancher', raison: 'montant seul, sans mot du libellé' });
   for (const x of r.sansPiece) {
     const m = mails ? mails.get(x.ligne) : undefined;
-    v.set(x.ligne, !dossiersComplets ? { verdict: 'aTrancher', raison: 'pièces rangées non toutes lues' }
+    v.set(x.ligne, presents.has(x.ligne) ? { verdict: 'aTrancher', raison: 'montant dans une pièce rangée au nom non daté' }
+      : !dossiersComplets ? { verdict: 'aTrancher', raison: 'pièces rangées non toutes lues' }
       : !m ? { verdict: 'aTrancher', raison: 'fouille des mails non faite' }
       : m.avecMontant > 0 ? { verdict: 'aTrancher', raison: 'montant trouvé dans un mail' }
         : !m.complet ? { verdict: 'aTrancher', raison: 'fouille des mails non finie' } : { verdict: 'sansPiece' });
@@ -229,4 +231,46 @@ export function relireParOcr(texte, nPages, ocr, max = 3) {
   }
   if (nPages === null && !lettresDe(pages.join(''))) nonLues = Math.max(nonLues, 1); // nombre de pages inconnu et rien lu
   return { texte: pages.join('\f'), relues, nonLues };
+}
+
+/**
+ * Fichier rangé hors du motif des noms : hors de l'année jugée seulement si (1) son nom COMMENCE par une date au mois ou au jour
+ * suivie de « - » (« AAAA-MM - objet », comme le motif des pièces), (2) cette date est APRÈS l'année jugée et son 1er trimestre suivant,
+ * (3) aucune autre année écrite dans le nom (même collée à des lettres ou des chiffres) ne touche cette fenêtre, et (4) le nom ne dit
+ * pas une période ou un export (« toutes dates », « historique », « export », « au », « exercice »…), où la date du nom n'est pas
+ * celle de la pièce. Sinon le fichier doit être lu (règle 2 : dans le doute, lu).
+ */
+export function horsAnneeParNom(/** @type {string} */ nom, /** @type {number} */ an) {
+  const debutA = `${an}-01-01`, finA = `${an + 1}-03-31`;
+  const n = String(nom || '');
+  const tete = /^((?:19|20)\d{2})-(\d{2})(?:-(\d{2}))? - /.exec(n);
+  if (!tete || +tete[2] < 1 || +tete[2] > 12) return false;
+  if (/toutes?\s+(?:les\s+)?dates|historique|export|cumul|capture|depuis|exercice|p[ée]riode|revenus?|versements?|[àa]\s+classer|identifier|image\s?\d|\bau\b|\bdu\b|[àa]\s+venir/i.test(sansAccent(n).replace(/[_-]/g, ' '))) return false;
+  const [d, f] = tete[3] ? [`${tete[1]}-${tete[2]}-${tete[3]}`, `${tete[1]}-${tete[2]}-${tete[3]}`] : [`${tete[1]}-${tete[2]}-01`, `${tete[1]}-${tete[2]}-31`];
+  // seule une date APRÈS la fenêtre écarte : un document plus ancien (contrat, offre, dossier d'achat) peut porter 2025
+  void f;
+  if (!(d > finA)) return false;
+  // toute autre année du nom (collée ou non) qui touche la fenêtre : le fichier est lu
+  for (const m of n.slice(tete[0].length).matchAll(/(?:19|20)\d{2}/g)) if (`${m[0]}-12-31` >= debutA && `${m[0]}-01-01` <= finA) return false;
+  return true;
+}
+
+/** un fichier rangé dans le dossier de l'année jugée (LMNP<aa>) n'est jamais hors de l'année par son nom */
+export const horsAnneeFichier = (/** @type {{ nom: string, lmnp?: number }} */ x, /** @type {number} */ an) => x.lmnp !== an && horsAnneeParNom(x.nom, an);
+
+/**
+ * Texte d'un export (csv, txt) : UTF-8, ou UTF-16 marqué (BOM) ; null si illisible (octets nuls sans marque) : le fichier est
+ * alors « non lu ».
+ */
+export function texteDExport(/** @type {Buffer} */ o) {
+  if (o[0] === 0xff && o[1] === 0xfe) return o.subarray(2).toString('utf16le');
+  if (o[0] === 0xfe && o[1] === 0xff) return Buffer.from(o.subarray(2)).swap16().toString('utf16le');
+  if (o.includes(0)) return null;
+  return o.toString('utf8');
+}
+/** montants d'un export (csv, txt) : en plus des montants à 2 décimales, nombres entiers ou à 1 décimale (« 45 », « 45.5 ») */
+export function montantsDExport(/** @type {string} */ t) {
+  const s = montantsDuTexte(t);
+  for (const m of String(t || '').matchAll(/(?<![\d.,])(\d{1,7})(?:[.,](\d))?(?![\d]|[.,]\d)/g)) s.add(Number(m[1]) * 100 + (m[2] ? Number(m[2]) * 10 : 0));
+  return s;
 }

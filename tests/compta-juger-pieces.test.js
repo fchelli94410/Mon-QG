@@ -6,7 +6,7 @@
 // Données fictives (dépôt public, règle 11).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jugerPieces, relireParOcr, paiementsDuTexte } from '../compta/preuves/relier.js';
+import { jugerPieces, relireParOcr, paiementsDuTexte, horsAnneeParNom, horsAnneeFichier, texteDExport, montantsDExport } from '../compta/preuves/relier.js';
 import { readFileSync } from 'node:fs';
 import { requetesMails, verdictMails, fouillerMails, montantsDuMail } from '../api/_compta_mails.js';
 
@@ -124,9 +124,11 @@ test('liste des pièces des biens : fichiers hors motif, sous-dossiers et raccou
   try {
     const r = await listerPiecesBiens('j', 2025);
     const n = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens.dossiers.filter((d) => d !== 'Arles').length; // dossiers de l'année jugée qui répondent (Arles absent)
-    assert.equal(r.pieces.length, n);
-    assert.equal(r.horsMotif, n);
-    assert.equal(r.dossiersNonLus, 2 * n);
+    // un niveau de sous-dossier lu dans LMNP<aa>/<bien> ; au-delà, compté non lu
+    assert.equal(r.pieces.length, 2 * n);
+    assert.equal(r.horsNom.length, 2 * n);
+    assert.ok(r.horsNom.every((x) => x.nom === 'photo.jpg' && x.lmnp === 2025));
+    assert.equal(r.dossiersNonLus, 3 * n);
     assert.equal(r.dossiersEnErreur, 1);
   } finally { globalThis.fetch = avant; }
 });
@@ -151,4 +153,36 @@ test('PDF mixte relu par OCR : une facture déjà lue n\'est pas comptée deux f
   const r = relireParOcr(`${page1}\f`, 2, () => `${LONG}conditions générales`);
   const p = paiementsDuTexte(r.texte, motifs);
   assert.ok(!p.some((x) => x.montant === 20000), JSON.stringify(p));
+});
+
+test('fichier au nom non daté : hors de l\'année seulement par une date de pièce en tête du nom, hors fenêtre, sans période ni autre année proche', () => {
+  for (const n of ['2026-04 - CBV Justif Cleerz X.png', '2026-05-01 - Avis.pdf', '2026-06 - releve.pdf']) assert.equal(horsAnneeParNom(n, 2025), true, n);
+  // relectures : dans le doute, le fichier est lu (noms réels du relevé du 20/12 et cas d'essai)
+  for (const n of [
+    'Attestation PNO 2024-2025.pdf', 'Bail 2023-2025.pdf', 'Releve_2024-2025.csv', 'Taxe fonciere-2025 avis 2026-09.pdf', '12-2025 releve 2024.pdf',
+    'Facture FA2027.pdf', 'Devis n 1987.pdf', 'Relevé 06-2026.pdf', 'AXA habitation Arles - Avis d\'échéance 2026-05-01.pdf', 'alldocuments_2026-05.zip',
+    'Charges du 01-10-2024 au 30-09-2025.pdf', '2026-02 Facture Cleerz F-554.pdf', 'Factures mai 2026.zip', 'TABLEAU D\'AMORTISSEMENT (83 700€).pdf',
+    '2026-10 Historique compte copro Matera Montevrain.pdf', 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv',
+    '2026-12-16 - Airbnb - Montant payé - toutes dates (profil X) - Arles.csv', 
+    'Facture2025 2026-05.pdf', 'LMNP2025_2026-06.pdf', 'Scan_20250315_2026-05.pdf', '2026-06 Appel de fonds exercice 25-26.pdf',
+    '2026-03-28 au 04-03 - Lot A tickets.pdf', 'Airbnb - À venir (export 2026-12-08).csv',
+    '2021-11-15 10-07.pdf', '2026-12-18 - Pièce jointe à classer (image002) - Courbevoie.png', '2026-10 Revenus Booking.com Arles.csv',
+    '2026-10 - Revenus Airbnb.csv', '2021-07-21 - MTV Documents achat (archive).zip', '2022-01-05 - Rib - X.docx', '2026-06 releve.pdf',
+  ]) assert.equal(horsAnneeParNom(n, 2025), false, n);
+  // rangé dans le dossier de l'année jugée : jamais hors de l'année par son nom (mail daté de 2026 rangé dans LMNP25)
+  assert.equal(horsAnneeFichier({ nom: '2026-08-06 - RE 144 MAL LECLERC.msg', lmnp: 2025 }, 2025), false);
+  assert.equal(horsAnneeFichier({ nom: '2026-08-06 - RE 144 MAL LECLERC.msg', lmnp: 2026 }, 2025), true);
+});
+
+test('montant d\'une ligne sans pièce écrit dans une pièce au nom non daté : à trancher, jamais « sans pièce »', () => {
+  const mails = new Map([['h', { complet: true, avecMontant: 0 }]]);
+  const v = jugerPieces(lignes, r, { mails, dossiersComplets: true, presents: new Set(['h']) });
+  assert.deepEqual(v.verdicts.find((x) => x.ligne === 'h'), { ligne: 'h', verdict: 'aTrancher', raison: 'montant dans une pièce rangée au nom non daté' });
+});
+
+test('exports csv/txt : UTF-16 marqué lu, octets nuls sans marque = non lu ; montants entiers ou à 1 décimale lus', () => {
+  assert.equal(texteDExport(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Total;45,95', 'utf16le')])), 'Total;45,95');
+  assert.equal(texteDExport(Buffer.from([0x41, 0, 0x42])), null);
+  const m = montantsDExport('date;montant\n2025-03-10;45\n2025-03-11;12.5\n2025-03-12;7,25');
+  for (const v of [4500, 1250, 725]) assert.ok(m.has(v), String(v));
 });

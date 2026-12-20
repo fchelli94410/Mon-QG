@@ -69,21 +69,23 @@ export async function listerPiecesBiens(at, an) {
   if (!pb) return { ok: false, erreur: 'piecesBiens absent de la configuration' };
   const re = new RegExp(pb.motif);
   /** @type {{ dossier: string, nom: string, id: string }[]} */ const pieces = [];
-  // non lus (règle 2 : le juge ne dit « sans pièce » que si tout est lu) : fichiers hors du motif (sans date dans le nom, pas un
-  // PDF) et sous-dossiers au-delà de la profondeur lue ; comptés, jamais téléchargés
-  let dossiersEnErreur = 0, horsMotif = 0, dossiersNonLus = 0;
-  const garder = (/** @type {string} */ bien) => (/** @type {{ nom: string, id: string }} */ x) => { if (re.test(x.nom)) pieces.push({ dossier: bien, nom: x.nom, id: x.id }); else horsMotif++; };
+  // règle 2 (le juge ne dit « sans pièce » que si tout est lu) : les fichiers hors du motif (nom sans date en tête, pas un PDF)
+  // sont rendus à part (horsNom) pour que le robot les lise ou les compte ; sous-dossiers au-delà de la profondeur lue comptés
+  /** @type {{ dossier: string, nom: string, id: string, lmnp?: number }[]} */ const horsNom = [];
+  let dossiersEnErreur = 0, dossiersNonLus = 0;
+  // lmnp : année du dossier LMNP<aa> où le fichier est rangé (absent pour les dossiers « autres »)
+  const garder = (/** @type {string} */ bien, lmnp = 0) => (/** @type {{ nom: string, id: string }} */ x) => { if (re.test(x.nom)) pieces.push({ dossier: bien, nom: x.nom, id: x.id }); else horsNom.push({ dossier: bien, nom: x.nom, id: x.id, ...(lmnp ? { lmnp } : {}) }); };
   for (const d of pb.dossiers) {
     for (const a of [an, an + 1]) {
       // dossier absent : permis seulement pour l'année suivante (pas encore créée) ; pour l'année jugée, c'est une erreur comptée
-      try { await parcourir(at, dossierAnnee(d, a), 1, garder(d), () => { dossiersNonLus++; }, a !== an); } catch { dossiersEnErreur++; }
+      try { await parcourir(at, dossierAnnee(d, a), 2, garder(d, a), () => { dossiersNonLus++; }, a !== an); } catch { dossiersEnErreur++; }
     }
   }
   for (const o of pb.autres || []) for (const sd of o.sous) {
     // un dossier en erreur (429…) est compté, il ne fait pas perdre les autres
     try { await parcourir(at, `${o.chemin}/${sd}`, 3, garder(o.bien), () => { dossiersNonLus++; }, false); } catch { dossiersEnErreur++; }
   }
-  return { ok: true, an, pieces, dossiersEnErreur, horsMotif, dossiersNonLus };
+  return { ok: true, an, pieces, horsNom, horsMotif: horsNom.length, dossiersEnErreur, dossiersNonLus };
 }
 
 /**
@@ -107,17 +109,17 @@ async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier
 }
 
 /**
- * dossier parent permis pour une pièce de bien : <racine>/LMNP<aa>/<dossier des biens>, ou un dossier « autres » configuré et
- * jusqu'à 2 niveaux de sous-dossiers (même profondeur que parcourir).
+ * dossier parent permis pour une pièce de bien : <racine>/LMNP<aa>/<dossier des biens> et un niveau de sous-dossier, ou un dossier
+ * « autres » configuré et jusqu'à 2 niveaux de sous-dossiers (même profondeur que parcourir).
  * @param {string} parent @param {{ dossiers: string[], autres?: { chemin: string, sous: string[] }[] }} pb @param {string} racine
  */
 export function cheminPieceBienPermis(parent, pb, racine) {
   const autre = (pb.autres || []).some((o) => o.sous.some((sd) => { const base = `${o.chemin}/${sd}`; return (parent === base || parent.startsWith(`${base}/`)) && parent.slice(base.length).split('/').length <= 3; }));
   const reste = parent.startsWith(`${racine}/`) ? parent.slice(racine.length + 1).split('/') : [];
-  return autre || (reste.length === 2 && /^LMNP\d\d$/.test(reste[0]) && pb.dossiers.includes(reste[1]));
+  return autre || ((reste.length === 2 || reste.length === 3) && /^LMNP\d\d$/.test(reste[0]) && pb.dossiers.includes(reste[1]));
 }
 
-/** télécharge une pièce d'un bien (refus si elle n'est ni directement dans <racine>/LMNP<aa>/<dossier des biens>, ni sous un dossier « autres » configuré (3 niveaux), ou ne suit pas le motif) */
+/** télécharge une pièce d'un bien (refus si elle n'est ni dans <racine>/LMNP<aa>/<dossier des biens> (et un sous-dossier), ni sous un dossier « autres » configuré (3 niveaux), ou n'est ni un PDF ni un texte : .pdf, .csv, .txt) */
 export async function telechargerPieceBien(/** @type {string} */ at, /** @type {string} */ itemId) {
   const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
   if (!pb) throw new Error('piecesBiens absent de la configuration');
@@ -126,7 +128,7 @@ export async function telechargerPieceBien(/** @type {string} */ at, /** @type {
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
   const bon = cheminPieceBienPermis(parent, pb, INTERMEDIAIRES.racine);
-  if (!bon || !new RegExp(pb.motif).test(meta.name)) throw new Error('fichier hors des pièces des biens');
+  if (!bon || !/\.(pdf|csv|txt)$/i.test(String(meta.name))) throw new Error('fichier hors des pièces des biens');
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
   const octets = Buffer.from(await r.arrayBuffer());

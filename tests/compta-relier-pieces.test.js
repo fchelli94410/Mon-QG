@@ -70,7 +70,8 @@ test('pièces des biens : seuls les dossiers configurés sont permis (même prof
   const R = 'racine/compta';
   const pb = { dossiers: ['Arles'], autres: [{ chemin: 'immo/115-Arles', sous: ['3 - Factures', '5 - Copropriété'] }] };
   assert.ok(cheminPieceBienPermis('racine/compta/LMNP25/Arles', pb, R));
-  assert.ok(!cheminPieceBienPermis('racine/compta/LMNP25/Arles/sous', pb, R));
+  assert.ok(cheminPieceBienPermis('racine/compta/LMNP25/Arles/sous', pb, R));
+  assert.ok(!cheminPieceBienPermis('racine/compta/LMNP25/Arles/sous/plus', pb, R));
   assert.ok(!cheminPieceBienPermis('racine/compta/LMNP25/Lyon', pb, R));
   assert.ok(cheminPieceBienPermis('immo/115-Arles/3 - Factures', pb, R));
   assert.ok(cheminPieceBienPermis('immo/115-Arles/3 - Factures/a/b', pb, R));
