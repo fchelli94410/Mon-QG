@@ -1,0 +1,13 @@
+{
+  "lot": "base1",
+  "objet": "Module des faits comptables en ajout seul (api/_faits.js), gardes de qg_etat, schéma SQL non appliqué",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a1181e778cf49b07f (relecture 7 ; relectures 1 à 6 « non », corrigées)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7a5ad7db3d533473e135aa762423c66a797d79f3",
+  "relu": "19403be7247dae7e727f4076acb4f3aa4ee2dfbe",
+  "rapport": "docs/lots/LOT-base1-relecture.md",
+  "rapport_sha256": "65b50a4b56b8a64298f260bd20b3461366fc0a88e144eab70fbfa7591cfef81a",
+  "restes": "MOYEN : course entre deux écrivains simultanés ; garde contournable par un code écrit exprès (barre oblique inverse, corps objet, or=, rpc) ; montant en texte dans un jeu ; synonymes dans champs ; texte_sha d'un fait par position ; exercice des lignes SQL ; FAIBLE : date impossible dans une fin. Au lot base 2."
+}
