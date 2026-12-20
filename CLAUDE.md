@@ -1,5 +1,8 @@
 # Mon QG : règles pour Claude
 
+## En tête : MÉTHODE (Franck, 20/12/2026)
+- Avant tout travail, charger le skill fabrication-appli (Skill tool) et l'appliquer, en particulier : comparer la vitesse avant de coder, lire une fois = ranger en base, ne relire que le nouveau.
+
 ## En tête : COMPTABILITÉ (ordre de Franck du 18/12/2026)
 - COMPTA = `docs/PLAN-RECONSTRUCTION.md` SEUL. Le lire en entier avant de toucher à un chiffre, à un fichier `api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`, ou à un robot compta.
 - ABANDONNÉS pour la compta (ordre de Franck du 18/12, ~1 080 anciennes règles) : `docs/CAHIER-DES-CHARGES-COMPTA.md`, `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, LISTE-100, les règles `config/` antérieures au 18/12, le test D72 sur le registre, le registre Excel comme source. Ne pas les appliquer, ne pas coder dessus.
