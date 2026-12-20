@@ -1,0 +1,14 @@
+{
+  "lot": "15a",
+  "objet": "La recette refuse tout lot de code sans fiche « pro » d'un relecteur indépendant et SHA relu",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a2297f2fb6a288632 (relecture 5 ; relectures 1 à 4 « non », corrigées)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "03eade8af9190b2c3247b09c610bd4f0f7b70a43",
+  "relu": "5ba8eb4aa4c1b66724689b06dd5e66cdc8f2c376",
+  "rapport": "docs/lots/LOT-15a-relecture.md",
+  "rapport_sha256": "3aaae953f416b2555dc93c7b637db5e912160cb0b229fe2d2fddd175300945e2",
+  "tests": "tests/controle-lot.test.js 18/18 ; npm test 4 904 / 0 sur 8af27351 (suite complète), tests touchés verts ensuite",
+  "restes": "MOYEN : chemins './docs/X.md' et accent grave non vus (aucun cas aujourd'hui) ; FAIBLE : dossiers fouillés limités, CLAUDE.md sans la règle .md lu par le code, pas de test DOCS/ majuscules ni --root : au lot suivant"
+}
