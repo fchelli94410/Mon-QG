@@ -19,14 +19,19 @@ import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
 import { VERSION_RELIER, fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, relireParOcr, texteDExport } from './relier.js';
+import { jugerPiecesJointes, lirePieceJointe } from './pj.js';
+import { montantsDuMail } from '../../api/_compta_mails.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
 const RACINE = new URL('../../', import.meta.url);
 const DEBUT = Date.now();
-// le robot a 45 min (compta-classement.yml) : l'OCR s'arrête à 24 min, la fouille des mails à 38 min
+// le robot a 95 min (compta-classement.yml) : l'OCR des pièces rangées s'arrête à 24 min, la recherche des mails à 38 min,
+// la lecture de leurs pièces jointes à 80 min
 const FIN_ROBOT = DEBUT + 24 * 60 * 1000;
 const FIN_MAILS = DEBUT + 38 * 60 * 1000;
+const FIN_PJ = DEBUT + 80 * 60 * 1000;
+const PJ_MAX_KO = 30 * 1024; // au-delà, l'appli refuse la pièce jointe (parts de 3 Mo)
 const OCR_PAGES_MAX = 8;
 const PART_EXCEPTIONS_MAX = 0.05;
 
@@ -48,6 +53,39 @@ function ocrPage(/** @type {Buffer} */ octets, /** @type {number} */ i) {
     execFileSync('pdftoppm', ['-r', '200', '-f', String(i + 1), '-l', String(i + 1), '-png', join(d, 'p.pdf'), join(d, 'i')], { timeout: 20000, stdio: ['ignore', 'ignore', 'ignore'] });
     return readdirSync(d).filter((f) => f.endsWith('.png')).map((f) => execFileSync('tesseract', [join(d, f), '-', '-l', 'fra'], { timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8').replace(/\f/g, '')).join('\n');
   } catch { return ''; } finally { rmSync(d, { recursive: true, force: true }); }
+}
+
+/** texte OCR d'une image (tesseract, français) ; '' si l'outil manque ou échoue */
+function ocrImage(/** @type {Buffer} */ octets, /** @type {string} */ ext) {
+  if (Date.now() > FIN_PJ) return ''; // faute de temps : image non lue (jamais « lue en entier »)
+  const d = mkdtempSync(join(tmpdir(), 'img-'));
+  try {
+    writeFileSync(join(d, `i.${ext}`), octets);
+    return execFileSync('tesseract', [join(d, `i.${ext}`), '-', '-l', 'fra'], { timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8').replace(/\f/g, '');
+  } catch { return ''; } finally { rmSync(d, { recursive: true, force: true }); }
+}
+/** texte d'un PDF joint à un mail : pdftotext, puis OCR des pages sans vrai texte (OCR_PAGES_MAX au plus) ; complet = toutes les pages lues */
+function lirePdfJoint(/** @type {Buffer} */ octets) {
+  let texte;
+  try { texte = texteDuPdf(octets); } catch { return { texte: '', complet: false }; }
+  const tard = Date.now() > FIN_PJ;
+  const r0 = relireParOcr(texte, pagesDuPdf(octets), (i) => (tard ? '' : ocrPage(octets, i)), OCR_PAGES_MAX);
+  return { texte: r0.texte, complet: !r0.nonLues, ocr: r0.relues > 0 };
+}
+/** pièce jointe d'un mail, réunie depuis ses parts de 3 Mo et vérifiée par son empreinte : { octets } ou { erreur } (mots fixes) */
+async function telechargerPJ(/** @type {{ m: string, pj: string, ko: number }} */ a) {
+  if (!(a.ko < PJ_MAX_KO)) return { erreur: 'pièce jointe trop lourde' };
+  /** @type {Buffer[]} */ const parts = [];
+  let empreinte = '', n = 1;
+  for (let i = 0; i < n; i++) {
+    const q = await Promise.race([appli(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`), new Promise((ok) => setTimeout(() => ok({ ok: false }), 90000))]).catch(() => ({ ok: false }));
+    if (!q.ok || typeof q.contenu !== 'string') return { erreur: q.erreur === 'pièce jointe trop lourde' ? q.erreur : 'pièce jointe injoignable' };
+    if (empreinte && q.empreinte !== empreinte) return { erreur: 'pièce jointe injoignable' };
+    empreinte = String(q.empreinte); n = Number(q.parties) || 1;
+    parts.push(Buffer.from(q.contenu, 'base64'));
+  }
+  const o = Buffer.concat(parts);
+  return crypto.createHash('sha256').update(o).digest('hex') === empreinte ? { octets: o } : { erreur: 'pièce jointe injoignable' };
 }
 
 async function main() {
@@ -162,6 +200,7 @@ async function main() {
     console.log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
     // fouille des mails Outlook des lignes sans pièce rangée (avant la prudence) : 5 lignes par appel, 2 appels à la fois
     /** @type {Map<string, { complet: boolean, avecMontant: number }>} */ const mails = new Map();
+    /** @type {Map<string, any>} */ const bruts = new Map();
     const aFouiller = r.sansPiece.map((/** @type {any} */ x) => attendues.find((a) => a.id === x.ligne)).filter(Boolean);
     const paquets = [];
     for (let i = 0; i < aFouiller.length; i += 5) paquets.push(aFouiller.slice(i, i + 5));
@@ -177,15 +216,27 @@ async function main() {
           if (dernier) { erreursMails++; const c = sansChiffre(String(q.erreur || 'réponse illisible')).slice(0, 60); causesMails[c] = (causesMails[c] || 0) + 1; } else for (const a of p) aRejouer.push([a]);
           continue;
         }
-        for (const x of q.resultats) {
-          mails.set(x.id, { complet: x.complet === true, avecMontant: Number(x.avecMontant) || 0 });
-          // causes d'une fouille non finie (mots fixes du serveur), comptées par ligne
-          if (x.complet !== true && !(Number(x.avecMontant) > 0)) for (const c of Object.keys(x.causes || { 'cause non dite': 1 })) causesNonFinies[sansChiffre(c).slice(0, 50)] = (causesNonFinies[sansChiffre(c).slice(0, 50)] || 0) + 1;
-        }
+        for (const x of q.resultats) bruts.set(String(x.id), x);
       }
     };
     await Promise.all([ouvrier(paquets, false), ouvrier(paquets, false)]);
     await Promise.all([ouvrier(aRejouer, true), ouvrier(aRejouer, true)]);
+    // pièces jointes des mails (aLire du serveur) lues ici : PDF et scans (OCR), images (OCR), tableurs, documents, zip, mails
+    // joints ; une pièce lue une fois sert à toutes les lignes ; les lignes à peu de pièces d'abord (plus de lignes finies)
+    const outilsPJ = { pdf: lirePdfJoint, image: ocrImage };
+    const montantDe = new Map(attendues.map((a) => [a.id, Math.abs(a.montant)]));
+    const cachePJ = await jugerPiecesJointes([...bruts.values()], montantDe, async (a) => {
+      const t = await telechargerPJ(a);
+      return t.octets ? lirePieceJointe(t.octets, String(a.ext || ''), outilsPJ) : { textes: [], complet: false, causes: [String(t.erreur)] };
+    }, () => Date.now() > FIN_PJ, new Map(), montantsDuMail);
+    const pjLues = [...cachePJ.values()];
+    /** @type {Record<string, number>} */ const causesPJ = {};
+    for (const lu of pjLues) for (const c of new Set(lu.causes)) causesPJ[c] = (causesPJ[c] || 0) + 1;
+    for (const x of bruts.values()) {
+      mails.set(String(x.id), { complet: x.complet === true, avecMontant: Number(x.avecMontant) || 0 });
+      // causes d'une fouille non finie (mots fixes du serveur et du robot), comptées par ligne
+      if (x.complet !== true && !(Number(x.avecMontant) > 0)) for (const c of Object.keys(x.causes || { 'cause non dite': 1 })) causesNonFinies[sansChiffre(c).slice(0, 50)] = (causesNonFinies[sansChiffre(c).slice(0, 50)] || 0) + 1;
+    }
     const mailsAvec = [...mails.values()].filter((m) => m.avecMontant > 0).length, mailsNonFinis = [...mails.values()].filter((m) => !m.avecMontant && !m.complet).length;
     // « sans pièce » seulement si toutes les pièces rangées ont été lues (règle 2) ; une pièce rangée sans date dans le nom n'est jamais lue
     // non lus : fichiers hors du motif (sans date dans le nom, pas un PDF), sous-dossiers trop profonds, scans sans vrai texte,
@@ -199,7 +250,7 @@ async function main() {
     const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets, presents });
     /** @type {Record<string, number>} */ const raisons = {};
     for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1;
-    console.log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide ou faute de temps), ${ocrPartiels} scan(s) lus en partie, ${horsTemps} faute de temps, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} dans un format non lu) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''})`);
+    console.log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide ou faute de temps), ${ocrPartiels} scan(s) lus en partie, ${horsTemps} faute de temps, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} dans un format non lu) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${Object.entries(causesPJ).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ')})` : ''})`);
     console.log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes, ${horsTemps} non lues faute de temps) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   }
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }

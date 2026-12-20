@@ -1,17 +1,17 @@
 // Étape 5 du plan de reconstruction (docs/PLAN-RECONSTRUCTION.md) : fouille des mails Outlook d'une ligne de banque restée
 // « sans pièce » dans les dossiers des biens, AVANT la règle de prudence (« charge sans pièce » = non déductible). Lecture seule.
 // Une ligne n'est « sans pièce » que si la fouille est FINIE (aucune recherche coupée, aucune pièce jointe illisible) et
-// qu'aucun mail de la fenêtre ne porte son montant exact au centime (texte du mail ou PDF joint). La réponse ne contient
-// que des nombres de mails (aucun montant, aucun texte, aucun sujet).
+// qu'aucun mail de la fenêtre ne porte son montant exact au centime (texte du mail ou pièce jointe). Le serveur lit le texte des
+// mails ; les pièces jointes sont lues par le robot (op mailpj, parts de 3 Mo). La réponse de mailspieces ne contient que des
+// nombres de mails et des identifiants de pièces jointes avec leur extension (aucun montant, aucun texte, aucun sujet).
 import { montantsDuTexte, motsDuLibelle } from '../compta/preuves/relier.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 // fenêtre autour du paiement : la facture arrive avant (jusqu'à 50 j : échéancier, commande), le reçu juste après
 export const AVANT = 50, APRES = 10;
-const TOP = 50, PAGES = 4, PJ_MAX = 5, PJ_KO = 3000, MOTS_MAX = 3, IMAGE_INLINE_KO = 100;
+const TOP = 50, PAGES = 4, MOTS_MAX = 3, IMAGE_INLINE_KO = 100;
 const plus = (/** @type {string} */ jour, /** @type {number} */ n) => new Date(Date.parse(`${jour}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const jourDe = (/** @type {string} */ iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
-const lettres = (/** @type {string} */ t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
 
 /** recherches d'une ligne : mots du libellé (3 au plus) puis le montant écrit à la française ; fenêtre de dates */
 export function requetesMails(/** @type {{ date: string, montant: number, libelle: string }} */ l) {
@@ -48,7 +48,7 @@ async function g(at, url, opts = {}) {
   return r;
 }
 
-/** toutes les pièces jointes d'un mail, liens vers un fichier en ligne compris : [{ id, nom, taille_ko, inline, fichier }] */
+/** toutes les pièces jointes d'un mail : [{ id, nom, taille_ko, inline, image, fichier, genre }] ; genre = fichier, mail (mail joint) ou lien (fichier en ligne) */
 export async function listerPJ(/** @type {string} */ at, /** @type {string} */ id) {
   /** @type {any[]} */ const tout = [];
   for (let url = `/me/messages/${encodeURIComponent(id)}/attachments?$select=id,name,size,isInline,contentType`; url;) {
@@ -58,7 +58,29 @@ export async function listerPJ(/** @type {string} */ at, /** @type {string} */ i
     tout.push(...(j.value || []));
     url = j['@odata.nextLink'] || ''; // liste en pages : toutes lues
   }
-  return tout.map((/** @type {any} */ x) => ({ id: x.id, nom: String(x.name || ''), taille_ko: Math.round((x.size || 0) / 1024), inline: !!x.isInline, image: /^image\//i.test(String(x.contentType || '')) || /\.(png|jpe?g|gif|bmp|heic|webp)$/i.test(String(x.name || '')), fichier: String(x['@odata.type'] || '').endsWith('fileAttachment') }));
+  return tout.map((/** @type {any} */ x) => {
+    const t = String(x['@odata.type'] || '');
+    return { id: x.id, nom: String(x.name || ''), taille_ko: Math.round((x.size || 0) / 1024), inline: !!x.isInline, image: /^image\//i.test(String(x.contentType || '')) || /\.(png|jpe?g|gif|bmp|heic|webp|tiff?)$/i.test(String(x.name || '')), fichier: t.endsWith('fileAttachment'), genre: t.endsWith('fileAttachment') ? 'fichier' : t.endsWith('itemAttachment') ? 'mail' : 'lien' };
+  });
+}
+
+// une pièce jointe passe par l'appli en parts de 3 Mo (réponse Vercel limitée à 4,5 Mo, base64 compris) ; 30 Mo au plus
+export const PART_OCTETS = 3 * 1024 * 1024, PJ_MAX_OCTETS = 30 * 1024 * 1024;
+/**
+ * Une part d'une pièce jointe (fichier, ou mail joint au format MIME) pour le robot « Classement » : { empreinte, parties, contenu }.
+ * L'empreinte (SHA-256) est celle de la pièce entière : le robot la vérifie une fois les parts réunies.
+ * @param {string} at @param {string} m @param {string} pj @param {number} partie
+ */
+export async function partiePJ(at, m, pj, partie) {
+  if (!m || !pj || !Number.isInteger(partie) || partie < 0) throw new Error('pièce jointe : paramètres illisibles');
+  const r = await g(at, `/me/messages/${encodeURIComponent(m)}/attachments/${encodeURIComponent(pj)}/$value`, { signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`Outlook ${r.status} (pièce jointe)`);
+  const o = Buffer.from(await r.arrayBuffer());
+  if (o.length > PJ_MAX_OCTETS) return { ok: false, erreur: 'pièce jointe trop lourde' };
+  const parties = Math.max(1, Math.ceil(o.length / PART_OCTETS));
+  if (partie >= parties) throw new Error('pièce jointe : part inexistante');
+  const { createHash } = await import('node:crypto');
+  return { ok: true, empreinte: createHash('sha256').update(o).digest('hex'), parties, contenu: o.subarray(partie * PART_OCTETS, (partie + 1) * PART_OCTETS).toString('base64') };
 }
 
 /** mails d'une recherche dans la fenêtre ; coupee = il a pu y en avoir d'autres (50 réponses) */
@@ -95,11 +117,14 @@ async function chercher(/** @type {string} */ at, /** @type {string} */ mot, /**
 }
 
 /**
- * Fouille d'une ligne : { mails, avecMontant, complet }. Tout ce qui n'a pas pu être lu (temps, pièce jointe trop lourde, scan,
- * erreur) rend la fouille non finie : la ligne reste « à trancher ».
- * @param {string} at @param {{ date: string, montant: number, libelle: string }} l @param {{ fin: number, textePDF: Function, textePDFBrut: Function, listerPJ?: Function }} o
+ * Fouille d'une ligne : { mails, avecMontant, complet, causes?, aLire?, completSiLues? }. Le serveur lit le texte des mails ; les
+ * pièces jointes (fichiers et mails joints) sont rendues dans aLire pour être lues par le robot (PDF et scans par OCR, images,
+ * tableurs, documents, zip, mails joints). Ce qui ne peut pas être lu (lien vers un fichier en ligne, temps, recherche coupée,
+ * erreur) rend la fouille non finie : la ligne reste « à trancher ». completSiLues = la fouille sera finie si toutes les pièces
+ * de aLire sont lues en entier (sans le montant).
+ * @param {string} at @param {{ date: string, montant: number, libelle: string }} l @param {{ fin: number, listerPJ?: Function }} o
  */
-export async function fouillerMails(at, l, { fin, textePDF, textePDFBrut, listerPJ: lister = listerPJ }) {
+export async function fouillerMails(at, l, { fin, listerPJ: lister = listerPJ }) {
   const q = requetesMails(l), centimes = Math.abs(l.montant);
   /** @type {Map<string, any>} */ const uniques = new Map();
   let coupee = false;
@@ -110,35 +135,26 @@ export async function fouillerMails(at, l, { fin, textePDF, textePDFBrut, lister
     for (const m of r.mails) uniques.set(m.internetMessageId || m.id, m);
   }
   /** @type {{ textes: string[], illisible?: boolean, causes?: string[] }[]} */ const lus = [];
+  /** @type {{ m: string, pj: string, ext: string, ko: number, genre: string }[]} */ const aLire = [];
   for (const m of uniques.values()) {
     const textes = [`${m.subject || ''}\n${(m.body || {}).content || ''}`];
     let illisible = false;
     /** @type {string[]} */ const causes = [];
     const non = (/** @type {string} */ c) => { illisible = true; causes.push(c); };
+    if (Date.now() > fin) { lus.push({ textes, illisible: true, causes: ['temps'] }); continue; }
     // toujours listées : Graph met hasAttachments à faux quand le mail n'a que des pièces « inline » (un PDF inline est un vrai document)
-    {
-      try {
-        // seules les petites images inline (logos, signatures) sont écartées ; une grande image inline peut être un ticket photographié
-        const pjs = (await lister(at, m.id)).filter((/** @type {any} */ x) => !(x.inline && x.image && x.taille_ko < IMAGE_INLINE_KO));
-        const pdfs = pjs.filter((/** @type {any} */ x) => x.fichier && /\.pdf$/i.test(x.nom || ''));
-        // pièce jointe qui n'est pas un PDF (photo, mail joint, lien vers un fichier en ligne, tableur…) : non lue ici, la fouille n'est pas finie
-        if (pdfs.length > PJ_MAX) non('plus de 5 PDF joints');
-        for (const x of pjs.filter((/** @type {any} */ y) => !pdfs.includes(y))) non(!x.fichier ? 'mail joint ou lien en ligne' : x.image ? 'image jointe' : 'autre pièce jointe (tableur, zip, docx…)');
-        for (const pj of pdfs.slice(0, PJ_MAX)) {
-          if (Date.now() > fin) { non('temps'); continue; }
-          if (pj.taille_ko >= PJ_KO) { non('PDF trop lourd'); continue; }
-          const rb = await g(at, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`);
-          if (!rb.ok) { non('PDF injoignable'); continue; }
-          const buf = Buffer.from(await rb.arrayBuffer());
-          const brut = /** @type {string[]} */ (await textePDFBrut(buf)) || [];
-          textes.push(brut.join('\n'));
-          // une page sans vrai texte (scan) : le montant peut y être sans être lu
-          if (!(await textePDF(buf)) || lettres(brut.join('\n')) < 40) non('PDF scanné');
-        }
-      } catch { non('pièces jointes injoignables'); }
-    }
+    try {
+      // seules les petites images inline (logos, signatures) sont écartées ; une grande image inline peut être un ticket photographié
+      for (const x of (await lister(at, m.id)).filter((/** @type {any} */ y) => !(y.inline && y.image && y.taille_ko < IMAGE_INLINE_KO))) {
+        const genre = x.genre || (x.fichier ? 'fichier' : 'lien');
+        if (genre === 'lien') { non('mail joint ou lien en ligne'); continue; } // fichier en ligne : hors de la boîte, non lu
+        aLire.push({ m: m.id, pj: x.id, ext: genre === 'mail' ? 'eml' : (/\.([a-z0-9]{1,5})$/i.exec(x.nom || '') || ['', ''])[1].toLowerCase(), ko: x.taille_ko, genre });
+      }
+    } catch { non('pièces jointes injoignables'); }
     lus.push({ textes, illisible, causes });
-    if (Date.now() > fin) return verdictMails(centimes, lus, { coupee: true, causes: ['temps'] });
   }
-  return verdictMails(centimes, lus, { coupee });
+  const v = verdictMails(centimes, lus, { coupee });
+  // montant déjà lu dans le texte d'un mail, ou fouille déjà non finie : pièces jointes inutiles
+  if (v.avecMontant || !v.complet || !aLire.length) return v;
+  return { ...v, complet: false, completSiLues: true, aLire };
 }

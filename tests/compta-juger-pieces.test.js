@@ -101,11 +101,17 @@ test('montants d\'un mail : écritures française et anglaise (« 1,234.56 »), 
   assert.ok(!montantsDuMail('le 12.03.2025').has(1203));
 });
 
-test('fouille des mails : PDF « inline » lu ; petite image inline (logo) ignorée ; grande image inline = non finie', async () => {
-  const pdf = { ...outils([{ id: 'a', nom: 'facture.pdf', taille_ko: 50, inline: true, image: false, fichier: true }]), textePDF: async () => ['Facture Total 45,95 EUR ' + 'x'.repeat(50)], textePDFBrut: async () => ['Facture Total 45,95 EUR ' + 'texte'.repeat(20)] };
-  assert.deepEqual(await avecGraph({ value: [mail({ hasAttachments: false })] }, () => fouillerMails('j', ligne, pdf)), { mails: 1, avecMontant: 1, complet: true });
+test('fouille des mails : pièces jointes rendues au robot (PDF inline compris) ; petite image inline (logo) ignorée ; lien en ligne = non finie', async () => {
+  const r = await avecGraph({ value: [mail({ hasAttachments: false })] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'Facture.PDF', taille_ko: 50, inline: true, image: false, fichier: true, genre: 'fichier' }, { id: 'b', nom: 'transfert', taille_ko: 9, inline: false, image: false, fichier: false, genre: 'mail' }])));
+  assert.deepEqual(r, { mails: 1, avecMontant: 0, complet: false, completSiLues: true, aLire: [{ m: 'm1', pj: 'a', ext: 'pdf', ko: 50, genre: 'fichier' }, { m: 'm1', pj: 'b', ext: 'eml', ko: 9, genre: 'mail' }] });
   assert.equal((await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([{ id: 'l', nom: 'logo.png', taille_ko: 8, inline: true, image: true, fichier: true }])))).complet, true);
-  assert.equal((await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([{ id: 'p', nom: 'ticket.jpg', taille_ko: 900, inline: true, image: true, fichier: true }])))).complet, false);
+  const grande = await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([{ id: 'p', nom: 'ticket.jpg', taille_ko: 900, inline: true, image: true, fichier: true }])));
+  assert.equal(grande.complet, false); assert.equal(grande.aLire.length, 1);
+  // montant déjà dans le texte du mail : pièces jointes inutiles
+  assert.deepEqual(await avecGraph({ value: [mail({ body: { content: 'Total 45,95 €' } })] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'f.pdf', taille_ko: 5, inline: false, fichier: true }]))), { mails: 1, avecMontant: 1, complet: true });
+  // lien vers un fichier en ligne : non lu, fouille non finie, rien rendu à lire
+  const lien = await avecGraph({ value: [mail()] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'f.pdf', taille_ko: 0, inline: false, fichier: false, genre: 'lien' }, { id: 'b', nom: 'g.pdf', taille_ko: 5, inline: false, fichier: true }])));
+  assert.equal(lien.complet, false); assert.equal(lien.aLire, undefined); assert.deepEqual(lien.causes, { 'mail joint ou lien en ligne': 1 });
 });
 
 test('liste des pièces des biens : fichiers hors motif, sous-dossiers et raccourcis non lus comptés ; dossier de l\'année jugée absent = erreur', async () => {
@@ -189,7 +195,8 @@ test('exports csv/txt : UTF-16 marqué lu, octets nuls sans marque = non lu ; mo
 
 test('fouille des mails : causes d\'une fouille non finie (mots fixes, sans contenu) ; pages suivantes lues', async () => {
   const r1 = await avecGraph({ value: [mail({ hasAttachments: true })] }, () => fouillerMails('j', ligne, outils([{ id: 'a', nom: 'ticket.jpg', taille_ko: 200, inline: false, image: true, fichier: true }, { id: 'b', nom: 'x.xlsx', taille_ko: 20, inline: false, image: false, fichier: true }])));
-  assert.deepEqual(r1.causes, { 'image jointe': 1, 'autre pièce jointe (tableur, zip, docx…)': 1 });
+  assert.deepEqual(r1.aLire.map((x) => x.ext), ['jpg', 'xlsx']);
+  assert.deepEqual(r1.causes, undefined);
   // 1re page avec lien vers la suite, 2e page sans : non coupée, mails des deux pages lus
   const avant = globalThis.fetch;
   let n = 0;
