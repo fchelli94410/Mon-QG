@@ -24,9 +24,10 @@ function depot() {
 }
 const sha = (t) => createHash('sha256').update(t).digest('hex');
 function lot(r, relu, champs = {}) {
-  const rapport = 'Relecture indépendante : pro, 0 GRAVE.\n';
+  const rapport = `Relecture indépendante du SHA ${relu} : verdict pro, 0 GRAVE.\n${'Détail des contrôles faits sur le code et les tests. '.repeat(5)}\n`;
+  const base = r.g('rev-parse', 'origin/main');
   r.ecrire('docs/lots/LOT-15-relecture.md', rapport);
-  const fiche = { lot: '15', auteur: 'fil A', relecteur: 'agent relecteur', verdict: 'pro', graves: 0, relu, rapport: 'docs/lots/LOT-15-relecture.md', rapport_sha256: sha(rapport), ...champs };
+  const fiche = { lot: '15', auteur: 'fil A', relecteur: 'agent relecteur', verdict: 'pro', graves: 0, base, relu, rapport: 'docs/lots/LOT-15-relecture.md', rapport_sha256: sha(rapport), ...champs };
   return r.commit('docs/lots/LOT-15.json', JSON.stringify(fiche), 'Lot 15 : fiche');
 }
 
@@ -54,7 +55,7 @@ test('verdict « non », GRAVE restant, relecteur = auteur : rouge', async () =>
 test('rapport du relecteur modifié après coup (empreinte fausse) : rouge', async () => {
   const { controlerLot } = await charger();
   const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
-  lot(r, relu); r.commit('docs/lots/LOT-15-relecture.md', 'autre texte\n');
+  lot(r, relu); r.commit('docs/lots/LOT-15-relecture.md', `Autre texte du SHA ${relu}, verdict pro. ${'x '.repeat(120)}\n`);
   assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /empreinte/);
 });
 
@@ -93,4 +94,30 @@ test('deux lots poussés ensemble : chaque commit de code couvert par un SHA rel
   const relu = r.commit('api/a.js', 'export const a = 2;\n'); lot(r, relu);
   r.commit('api/c.js', 'export const c = 1;\n', 'Lot 16 : code');
   assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /après la relecture/);
+});
+
+test('fusion piégée (code ajouté dans une fusion) : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  r.g('checkout', '-q', '-b', 'autre'); r.commit('api/b.js', 'export const b = 1;\n'); r.g('checkout', '-q', 'main');
+  r.commit('docs/x.md', 'x\n');
+  r.g('merge', '-q', '--no-ff', '--no-commit', 'autre'); r.ecrire('api/piege.js', 'export const p = 1;\n'); r.g('add', '-A'); r.g('commit', '-q', '-m', 'fusion');
+  assert.ok(controlerLot({ cwd: r.d }).erreurs.length > 0);
+});
+
+test('code d\'un autre fil sans fiche, fusionné avant la base d\'un lot relu : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  r.commit('api/a.js', 'export const a = 2;\n', 'fil A sans fiche');
+  const relu = r.commit('api/c.js', 'export const c = 1;\n', 'fil B'); lot(r, relu, { base: r.g('rev-parse', `${relu}~1`) });
+  assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /fil A/);
+});
+
+test('rapport vide ou hors docs/lots, fichier .sql sous docs/ sans fiche : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
+  lot(r, relu, { rapport: 'api/a.js' });
+  assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /rapport/);
+  const r2 = depot(); r2.commit('docs/schema.sql', 'create table t();\n');
+  assert.ok(controlerLot({ cwd: r2.d }).erreurs.length > 0);
 });

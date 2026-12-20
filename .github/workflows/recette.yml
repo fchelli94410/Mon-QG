@@ -21,14 +21,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # Lot 15a (20/12/2026, ordre de Franck) : tout lot de code sans docs/lots/LOT-<n>.json (verdict « pro » d'un relecteur
-      # indépendant, 0 GRAVE, SHA relu, rapport commité) est refusé, de même que tout code changé après la relecture.
-      - name: Liste pro du lot (relecture indépendante, SHA relu)
-        run: git fetch -q origin main && node scripts/controle-lot.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      # Lot 15a (20/12/2026, ordre de Franck) : tout lot de code sans docs/lots/LOT-<n>.json (verdict « pro » d'un relecteur
+      # indépendant, 0 GRAVE, SHA relu, rapport commité) est refusé, de même que tout code changé après la relecture.
+      - name: Liste pro du lot (relecture indépendante, SHA relu)
+        run: git fetch -q origin main && node scripts/controle-lot.mjs
       - run: npm ci --no-audit --no-fund
       # 16/12/2026 : openpyxl pour que tests/tableau-sites-excel.test.js tourne (sauté sans lui : D283 avait cassé l'Excel sans alerte)
       - run: python3 -m pip install --quiet --break-system-packages openpyxl || python3 -m pip install --quiet openpyxl

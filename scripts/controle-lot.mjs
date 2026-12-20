@@ -2,7 +2,8 @@
 // Lot 15a (20/12/2026, ordre de Franck relayé par le coordinateur : « pourquoi tu n'obliges pas à travailler comme un
 // expert développeur professionnel ? »). Étape de la recette (.github/workflows/recette.yml, clone complet) :
 // tout lot qui change du code (tout fichier hors docs/ et hors *.md) doit porter docs/lots/LOT-<n>.json avec
-//   { lot, auteur, relecteur (≠ auteur), verdict: "pro", graves: 0, relu: <SHA relu>, rapport: <chemin>, rapport_sha256 }.
+//   { lot, auteur, relecteur (≠ auteur), verdict: "pro", graves: 0, base: <SHA d'avant le lot>, relu: <SHA relu>,
+//     rapport: "docs/lots/LOT-<n>-relecture.md" (≥ 200 caractères, verdict pro et SHA relu écrits dedans), rapport_sha256 }.
 // Contrôles : fiche présente, verdict « pro », 0 GRAVE, relecteur différent de l'auteur, rapport commité à l'empreinte
 // annoncée, SHA relu connu et contenu dans la recette, et AUCUN commit de code (hors fusions, hors code déjà sur main)
 // qui ne soit pas contenu dans un SHA relu : un code changé après la relecture met la recette au rouge.
@@ -13,7 +14,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HORS_CODE = (f) => f.startsWith('docs/') || /\.md$/i.test(f);
+// relecture 1 (MOYEN 1) : seuls les textes .md de docs/ et les fiches de lot sont hors code (docs/*.sql, CLAUDE.md, skills : code)
+const HORS_CODE = (f) => /^docs\/.+\.md$/i.test(f) || /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/.test(f);
 const FICHE = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/;
 
 /** @param {{ cwd?: string, principale?: string }} [o] */
@@ -22,9 +24,11 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
   const ok = (...a) => { try { git(...a); return true; } catch { return false; } };
   const lignes = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   /** @type {string[]} */ const erreurs = [];
-  // commits propres à ce lot : ni fusions, ni commits déjà sur la branche principale
-  const commits = lignes(git('log', '--no-merges', '--format=%H', `${principale}..HEAD`));
-  const fichiersDe = (c) => lignes(git('diff-tree', '--no-commit-id', '--name-only', '-r', c));
+  // commits propres à ce lot (hors commits déjà sur la branche principale). Fusion : seul ce qu'elle ajoute à TOUS ses parents
+  // compte (--cc : « fusion piégée », relecture 1 GRAVE 1) ; une fusion propre de main n'ajoute rien.
+  const commits = lignes(git('log', '--format=%H', `${principale}..HEAD`));
+  const fusion = (c) => lignes(git('rev-list', '--parents', '-n', '1', c)).join(' ').split(' ').length > 2;
+  const fichiersDe = (c) => lignes(fusion(c) ? git('diff-tree', '--no-commit-id', '--name-only', '-r', '--cc', c) : git('diff-tree', '--no-commit-id', '--name-only', '-r', c));
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
   if (!code.length) return { erreurs, lots: [], commitsCode: 0 };
@@ -33,7 +37,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     erreurs.push(`code changé (${code.length} commit(s)) sans docs/lots/LOT-<n>.json : verdict « pro » d'un relecteur indépendant et SHA relu obligatoires`);
     return { erreurs, lots: [], commitsCode: code.length };
   }
-  /** @type {string[]} */ const relus = [];
+  /** @type {{ base: string, relu: string }[]} */ const relus = [];
   const lots = fiches.map((f) => {
     let l;
     try { l = JSON.parse(readFileSync(join(cwd, f), 'utf8')); } catch (e) { erreurs.push(`${f} : JSON illisible`); return { fichier: f }; }
@@ -41,15 +45,20 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     if (l.verdict !== 'pro') dire(`verdict « ${l.verdict} » (attendu « pro »)`);
     if (l.graves !== 0) dire(`GRAVE restants : ${l.graves} (attendu 0)`);
     if (!l.auteur || !l.relecteur || String(l.auteur).trim() === String(l.relecteur).trim()) dire('relecteur absent ou identique à l’auteur (relecture indépendante obligatoire)');
-    if (!l.rapport || !existsSync(join(cwd, l.rapport))) dire('rapport du relecteur absent du dépôt');
+    const rapport = l.rapport && /^docs\/lots\/LOT-[A-Za-z0-9-]+-relecture\.md$/.test(l.rapport) && existsSync(join(cwd, l.rapport)) ? readFileSync(join(cwd, l.rapport), 'utf8') : null;
+    if (rapport === null) dire('rapport du relecteur absent (attendu docs/lots/LOT-<n>-relecture.md)');
+    else if (rapport.trim().length < 200 || !/\bpro\b/i.test(rapport) || !rapport.includes(String(l.relu || '').slice(0, 8))) dire('rapport du relecteur trop court, sans verdict « pro » ou sans le SHA relu');
     else if (createHash('sha256').update(readFileSync(join(cwd, l.rapport))).digest('hex') !== l.rapport_sha256) dire('empreinte du rapport du relecteur différente de rapport_sha256 (rapport changé après coup)');
-    if (!/^[0-9a-f]{7,40}$/.test(String(l.relu || '')) || !ok('cat-file', '-e', `${l.relu}^{commit}`)) dire('SHA relu inconnu');
+    const connu = (x) => /^[0-9a-f]{7,40}$/.test(String(x || '')) && ok('cat-file', '-e', `${x}^{commit}`);
+    // relecture 1 (GRAVE 2) : une fiche ne couvre que les commits de base..relu, jamais le code d'un autre fil fusionné avant base
+    if (!connu(l.relu) || !connu(l.base)) dire('SHA relu ou SHA de base inconnu');
     else if (!ok('merge-base', '--is-ancestor', l.relu, 'HEAD')) dire('SHA relu absent de la recette');
-    else relus.push(l.relu);
+    else if (!ok('merge-base', '--is-ancestor', l.base, l.relu) || l.base === l.relu) dire('SHA de base pas antérieur au SHA relu');
+    else relus.push({ base: l.base, relu: l.relu });
     return { fichier: f, lot: l.lot, relu: l.relu };
   });
   for (const { c } of code) {
-    if (!relus.some((r) => ok('merge-base', '--is-ancestor', c, r))) erreurs.push(`commit ${c.slice(0, 8)} (${git('log', '-1', '--format=%s', c).slice(0, 70)}) : code changé après la relecture ou jamais relu`);
+    if (!relus.some((r) => ok('merge-base', '--is-ancestor', c, r.relu) && !ok('merge-base', '--is-ancestor', c, r.base))) erreurs.push(`commit ${c.slice(0, 8)} (${git('log', '-1', '--format=%s', c).slice(0, 70)}) : code changé après la relecture ou jamais relu`);
   }
   return { erreurs, lots, commitsCode: code.length };
 }
