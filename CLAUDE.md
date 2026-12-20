@@ -6,6 +6,9 @@
 - Pour la compta, les sections plus bas marquées « non compta » ne s'appliquent pas ; en cas de conflit, le plan gagne.
 - Franck ne valide rien et ne veut pas de nouvelles avant que l'appli soit fiable (18/12 9 h 34) : compte rendu au coordinateur du projet.
 
+## Méthode de code (Franck, 20/12/2026)
+- Suivre les skills Superpowers pour tout travail de code (plan écrit, tests d'abord, débogage méthodique, relecture).
+
 ## En tête (Franck, 15/12/2026 18 h 54)
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.
 - LISTE-100 figée à 17 points restants, rien ajouté sans son ordre écrit (test bloquant tests/liste-100-figee.test.js, D313). Ne s'applique plus à la compta.
