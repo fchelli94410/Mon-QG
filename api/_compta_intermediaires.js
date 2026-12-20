@@ -60,6 +60,39 @@ export async function telechargerPiece(/** @type {string} */ at, /** @type {stri
 }
 
 /**
+ * Étape 5 : pièces des biens (config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1> de chaque bien.
+ * @param {string} at @param {number} an
+ */
+export async function listerPiecesBiens(at, an) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
+  if (!pb) return { ok: false, erreur: 'piecesBiens absent de la configuration' };
+  const re = new RegExp(pb.motif);
+  /** @type {{ dossier: string, nom: string, id: string }[]} */ const pieces = [];
+  for (const d of pb.dossiers) {
+    for (const a of [an, an + 1]) for (const x of await enfants(at, dossierAnnee(d, a))) if (re.test(x.nom)) pieces.push({ dossier: d, nom: x.nom, id: x.id });
+  }
+  return { ok: true, an, pieces };
+}
+
+/** télécharge une pièce d'un bien (refus si elle n'est pas directement dans <racine>/LMNP<aa>/<dossier des biens> ou ne suit pas le motif) */
+export async function telechargerPieceBien(/** @type {string} */ at, /** @type {string} */ itemId) {
+  const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
+  if (!pb) throw new Error('piecesBiens absent de la configuration');
+  const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!m.ok) throw new Error(`OneDrive ${m.status} (pièce)`);
+  const meta = await m.json();
+  const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
+  const reste = parent.startsWith(`${INTERMEDIAIRES.racine}/`) ? parent.slice(INTERMEDIAIRES.racine.length + 1).split('/') : [];
+  const bon = reste.length === 2 && /^LMNP\d\d$/.test(reste[0]) && pb.dossiers.includes(reste[1]);
+  if (!bon || !new RegExp(pb.motif).test(meta.name)) throw new Error('fichier hors des pièces des biens');
+  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
+  const octets = Buffer.from(await r.arrayBuffer());
+  return { nom: meta.name, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
+}
+
+/**
  * FEC du cabinet de l'année, rangé dans <racine>/<fec.dossier> (motif de config/intermediaires.json, {an} = année), le plus
  * récent par nom s'il y en a plusieurs. Jamais lu dans le dépôt public (règle 11).
  * @param {string} at @param {number} an

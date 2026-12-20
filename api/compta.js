@@ -9,9 +9,11 @@
 //   GET  ?op=lignes&an=AAAA            lignes du journal de l'année et du 1er trimestre suivant (étape 3, robot « Comptes intermédiaires »)
 //   GET  ?op=pieces&an=AAAA            pièces des intermédiaires (config/intermediaires.json), dossiers LMNP<aa> et LMNP<aa-1>
 //   GET  ?op=piece&source=ID&id=ITEM   une pièce d'une source (base64) et son empreinte
+//   GET  ?op=piecesbiens&an=AAAA       pièces des biens (étape 5, config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1>
+//   GET  ?op=piecebien&id=ITEM         une pièce d'un bien (base64) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
-// Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/fec (lues seulement par le robot, jamais imprimées).
+// Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
 /** @param {any} res @param {number} status @param {any} body */
@@ -45,7 +47,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'empreintes', 'fec'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -55,6 +57,11 @@ export default async function handler(req, res) {
     if (!at) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible' });
     if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an'))));
     if (op === 'pieces') return send(res, 200, await im.listerPieces(at, Number(u.get('an'))));
+    if (op === 'piecesbiens') return send(res, 200, await im.listerPiecesBiens(at, Number(u.get('an'))));
+    if (op === 'piecebien') {
+      const p = await im.telechargerPieceBien(at, String(u.get('id') || ''));
+      return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });
+    }
     if (op === 'fec') return send(res, 200, await im.telechargerFec(at, Number(u.get('an'))));
     if (op === 'piece') {
       const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''));

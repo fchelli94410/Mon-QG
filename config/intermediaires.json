@@ -5,6 +5,18 @@
     "dossier": "Échanges comptables",
     "motif": "^\\d{4}-\\d\\d-\\d\\d - FEC {an} LMNP - .*\\.txt$"
   },
+  "piecesBiens": {
+    "_source": "Étape 5 (20/12/2026) : pièces des biens rangées par Franck dans <racine>/LMNP<aa>/<dossier> (année jugée et suivante), lues par le robot « Classement » pour relier chaque ligne « pièce attendue » (compta/preuves/relier.js : montant exact dans le texte, fenêtre de date du nom).",
+    "dossiers": [
+      "Arles",
+      "Commun",
+      "Courbevoie",
+      "Le Havre",
+      "Montévrain",
+      "Saint-Maurice"
+    ],
+    "motif": "^\\d{4}(-\\d\\d)? - .*\\.pdf$"
+  },
   "sources": [
     {
       "id": "cleerz-courbevoie",
