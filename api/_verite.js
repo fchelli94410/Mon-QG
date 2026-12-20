@@ -292,10 +292,10 @@ export function empreintesDe(r) {
   return l.filter((x) => x && !x.erreur && SHA.test(String(x.empreinte || '')) && plein(x.nom))
     .map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte, texte: x._texte === true, montants: x._texte === true && Array.isArray(x._montants) ? x._montants : [], ...(x._texte === true && Array.isArray(x._contextes) ? { contextes: x._contextes } : {}), ...(x._texte === true && Array.isArray(x._formulaires) ? { formulaires: x._formulaires } : {}), ...(x._texte === true && Array.isArray(x._periodes) ? { periodes: x._periodes } : {}), ...(x.onedrive_id ? { onedrive_id: String(x.onedrive_id), modifie: x.modifie || null } : {}) }));
 }
-/** Réponse montrée à Claude : sans les champs internes (_texte, _montants, _contextes). @param {any} r */
+/** Réponse montrée à Claude : sans les champs internes (_texte, _texteEntier, _montants, _contextes). @param {any} r */
 export function sansInterne(r) {
   if (!r || typeof r !== 'object') return r;
-  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _montants, _contextes, _formulaires, _periodes, ...reste } = x; return reste; };
+  const net = (x) => { if (!x || typeof x !== 'object') return x; const { _texte, _texteEntier, _montants, _contextes, _formulaires, _periodes, ...reste } = x; return reste; };
   const sortie = net(r);
   return Array.isArray(sortie.lus) ? { ...sortie, lus: sortie.lus.map(net) } : sortie;
 }

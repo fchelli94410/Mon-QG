@@ -17,6 +17,8 @@
 //                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes?,
 //                                      aLire?, completSiLues? }] } ; aLire = pièces jointes à lire par le robot ({ m, pj, ext, ko, genre })
 //   GET  ?op=mailpj&m=ID&pj=ID&partie=N une part (3 Mo) d'une pièce jointe d'un mail (base64) et l'empreinte de la pièce entière
+//   POST ?op=basebanque                { an, lignes: [{ id, compte, date, date_achat?, montant, libelle, regle, type, pcg, bien }] } : lignes classées
+//                                      rangées (qg_etat base-banque:<an>), liens aux pièces calculés (base-liens:<an>) ; réponse : comptes seulement
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -51,11 +53,17 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'mailspieces', 'mailpj', 'basebanque'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
     if (op === 'empreintes' && req.method === 'POST') return send(res, 200, { ok: true, empreintes: im.empreintesEcarts((await corps(req)).valeurs) });
+    if (op === 'basebanque' && req.method === 'POST') {
+      // lot 13 : lignes classées de l'année rangées en base (qg_etat base-banque, base-liens) ; réponse en comptes seulement
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
+      const { rangerBanque } = await import('./_compta_base.js');
+      return send(res, 200, await rangerBanque(await corps(req)));
+    }
     const { jetonServeur } = await import('./_tri.js');
     if ((op === 'mailspieces' && req.method === 'POST') || op === 'mailpj') {
       // lecture seule des mails ; le jeton Outlook du serveur est celui du tri (même droit, rien n'est écrit)

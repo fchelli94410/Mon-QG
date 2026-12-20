@@ -216,6 +216,15 @@ export function depotSupabase(opts = {}) {
       return out;
     },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
+    // 20/12 (lot 13, base des pièces) : plusieurs clés en une lecture (lots de 80, en parallèle) : une recherche reste sous 3 s
+    async etatPlusieurs(cles) {
+      const out = new Map(), liste = [...new Set(cles.filter(Boolean))], lots = [];
+      for (let i = 0; i < liste.length; i += 80) lots.push(liste.slice(i, i + 80).map((x) => `"${String(x).replace(/["\\]/g, '')}"`).join(','));
+      const res = await Promise.all(lots.map((lot) => appel(`qg_etat?select=cle,valeur&cle=in.(${encodeURIComponent(lot)})`)));
+      for (const r of res) for (const l of r || []) out.set(l.cle, l.valeur);
+      for (const c of liste) if (!out.has(c)) out.set(c, null);
+      return out;
+    },
     // 08/12 (n° 2) : fiche d'un fichier supprimé de OneDrive retirée, avec sa facture et son contrôle (registre des empreintes gardé)
     // contrôle et facture d'abord, puis la fiche (une panne entre les deux ne laisse jamais d'orphelins) ; lignes effacées relues
     // (return=representation), liste des fichiers gardée 30 min vidée (sinon le robot recrée la fiche du fichier supprimé)

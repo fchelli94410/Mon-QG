@@ -136,6 +136,12 @@ async function main() {
   if (j.aClasser.length) { bloquants++; console.log(`ÉCART ${j.aClasser.length} ligne(s) sans règle (« à classer », règle 2)`); }
   // « pièce attendue » : la règle est écrite mais la catégorie se lit sur la pièce (étape 5) : la ligne n'est PAS finie
   console.log(`lignes dont la catégorie attend sa pièce (étape 5, non finies) : ${j.parType.piece || 0}`);
+  // lot 13 : lignes classées de l'année rangées en base (qg_etat base-banque) et liens aux pièces notées (base-liens) ; mesure,
+  // jamais bloquant ; journal : des comptes seulement
+  const enBase = j.classees.map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, compte: String(u.compte), date: u.date, ...(u.dateAchat ? { date_achat: u.dateAchat } : {}), montant: u.montant,
+    libelle: sansPied(u.libelle).slice(0, 500), regle: u.regle || null, type: u.categorie?.type || null, pcg: u.categorie?.compte || null, bien: u.categorie?.bien || null }));
+  const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
+  console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
   const lp = await Promise.race([appli(`op=piecesbiens&an=${AN}`), new Promise((ok) => setTimeout(() => ok({ ok: false, erreur: 'liste trop longue (3 min)' }), 180000))]).catch((e) => ({ ok: false, erreur: e.message }));

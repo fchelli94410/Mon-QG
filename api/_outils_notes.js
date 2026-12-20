@@ -30,8 +30,12 @@ export function avecConsigneChiffres(r) {
 // Échec d'écriture : dit (empreinte_non_gardee), jamais caché.
 export async function garderEmpreintes(r, depot = null) {
   const { retenirEmpreintesLues, sansInterne } = await import('./_verite.js');
-  const g = await retenirEmpreintesLues(r, depot || await import('./_souvenirs.js'));
-  const net = sansInterne(r);
+  const d = depot || await import('./_souvenirs.js');
+  const g = await retenirEmpreintesLues(r, d);
+  // 20/12 (lot 13) : texte complet de la pièce gardé une fois (texte-piece:<sha>) : elle n'est jamais rouverte
+  const { garderTextes } = await import('./_compta_base.js');
+  const gt = await garderTextes(r, d);
+  const net = { ...sansInterne(r), ...(gt.erreur ? { texte_non_garde: gt.erreur } : {}) };
   return g.erreur ? { ...net, empreinte_non_gardee: `empreinte non gardée (${g.erreur}) : un chiffre de cette pièce ne pourra pas être prouvé, relis-la plus tard` } : net;
 }
 /** Outil lire_piece_jointe (jeton déjà obtenu) : lecture, consigne des chiffres, pièce gardée. depot : qg_etat (tests). */
@@ -433,6 +437,35 @@ export const OUTILS = [
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       try { const { noterFicheLue } = await import('./_compta_pieces_claude.js'); return await noterFicheLue(a || {}); } // 08/12 (n° 1, COL2)
+      catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
+    }
+  },
+  {
+    name: 'noter_pieces',
+    title: 'Ranger en base les pièces lues dans un fichier',
+    description: "Range en base TOUTES les pièces comptables lues dans UN fichier de pieces_a_lire (plusieurs factures d'un même PDF comprises), APRÈS l'avoir lu avec lire_piece_jointe (empreinte obligatoire, rendue par cette lecture) : la pièce n'est plus jamais relue, chercher_base la retrouve en quelques secondes. Chaque pièce : type (liste fermée), vendeur (émetteur), numero, date AAAA-MM-JJ, montant en TEXTE « 12,34 » (négatif pour un avoir ; doit être écrit dans le texte de la pièce), devise, bien (id), theme, page, ref_paiement (référence de paiement commune à plusieurs factures), remarque, preuve (mots recopiés). Seulement ce qui est écrit ; un champ non lu = null. pieces = [] pour un fichier lu sans pièce comptable. Refusé : papier de locataire, fiche classée à la main, empreinte d'une autre pièce, montant absent du texte. Une nouvelle lecture du même fichier remplace la précédente.",
+    inputSchema: { type: 'object', required: ['id', 'empreinte', 'pieces'], properties: {
+      domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] }, an: { type: 'number' }, id: { type: 'string', description: 'Identifiant OneDrive (pieces_a_lire).' }, empreinte: { type: 'string', description: 'Rendue par lire_piece_jointe pour CE fichier.' },
+      pieces: { type: 'array', minItems: 0, maxItems: 60, items: { type: 'object', required: ['type', 'vendeur', 'preuve'], properties: {
+        type: { type: 'string', enum: ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'] },
+        vendeur: { type: 'string' }, numero: { type: ['string', 'null'] }, date: { type: ['string', 'null'], description: 'AAAA-MM-JJ' }, montant: { type: ['string', 'null'], description: 'Texte « 12,34 », négatif pour un avoir.' },
+        devise: { type: ['string', 'null'] }, bien: { type: ['string', 'null'] }, theme: { type: ['string', 'null'] }, page: { type: ['number', 'null'] },
+        ref_paiement: { type: ['string', 'null'] }, remarque: { type: ['string', 'null'] }, preuve: { type: 'string', description: 'Mots recopiés de la pièce.' } } } } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      try { const { noterPieces } = await import('./_compta_base.js'); return await noterPieces(a || {}); } // 20/12 (lot 13)
+      catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
+    }
+  },
+  {
+    name: 'chercher_base',
+    title: 'Chercher dans la base des pièces, de la banque et des liens',
+    description: "Réponse en quelques secondes, par simple filtre, sans rouvrir aucune pièce : table pieces (pièces rangées par noter_pieces, chacune dit si elle est reliée et à quelle ligne de banque), banque (lignes classées par le robot « Classement »), liens (pièce ↔ ligne, avec la raison d'une pièce non reliée). Filtres : an (obligatoire), domaine, q (mots dans le vendeur, le libellé ou la remarque), bien, mois (AAAA-MM), type, theme (ou compte du plan pour la banque), max. Rend les lignes, leur nombre, la somme des montants et le temps de calcul. Lecture seule.",
+    inputSchema: { type: 'object', required: ['an'], properties: { table: { type: 'string', enum: ['pieces', 'banque', 'liens'] }, an: { type: 'number' }, domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] },
+      q: { type: 'string' }, bien: { type: 'string' }, mois: { type: 'string', description: 'AAAA-MM' }, type: { type: 'string' }, theme: { type: 'string' }, max: { type: 'number' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      try { const { chercherBase } = await import('./_compta_base.js'); return await chercherBase(a || {}); } // 20/12 (lot 13)
       catch (e) { return { erreur: String((e && e.message) || e).slice(0, 200) }; }
     }
   },

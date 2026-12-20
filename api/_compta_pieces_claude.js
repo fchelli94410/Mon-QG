@@ -17,9 +17,9 @@ import { porteEcriture } from './_porte.js';
 export const MAX_A_LIRE = 40; // fichiers rendus par appel (le nombre total est toujours dit)
 export const CLE_LU_PAR_CLAUDE = 'fiche_claude:'; // trace dans qg_etat : qui a lu, quand, avec quelle preuve
 const anDe = (an) => Number(an) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
-const parUtilisateur = (fi) => !!fi && !!fi.source && !['contenu', 'nom'].includes(fi.source);
+export const parUtilisateur = (fi) => !!fi && !!fi.source && !['contenu', 'nom'].includes(fi.source);
 
-async function listeSuivie(domaine, an, depot) {
+export async function listeSuivie(domaine, an, depot) {
   if (!DOMAINES.includes(domaine)) return { erreur: 'outil inconnu : ' + domaine };
   const v = await depot.etatLire(`pieces-liste:${domaine}:${an}`);
   if (!v || !Array.isArray(v.fichiers)) return { erreur: `liste des fichiers ${domaine} ${an} pas encore faite par le robot de nuit` };
@@ -135,4 +135,31 @@ async function noterIllisible(f, id, raison, preuve, { depot, porte, maintenant,
   try { await depot.etatEcrire(CLE_LU_PAR_CLAUDE + id, { le: ligne.lu_le, illisible: r, preuve: preuve.slice(0, 300), par: 'Claude' }); } catch { /* trace seulement */ }
   const ecran = /** @type {any} */ (lignePiece(f, relue, v));
   return { ok: true, id, etat_ecran: ecran.etat, raison: ecran.raison || ligne.erreur };
+}
+
+/**
+ * Lot 13 (base des pièces) : mêmes contrôles que noter_fiche_lue avant d'écrire quoi que ce soit sur un fichier : fichier de la
+ * liste suivie, format lisible, jamais un papier de locataire, jamais une fiche classée à la main, empreinte d'une lecture
+ * réussie de CE fichier (même id OneDrive, même version). Rend { f, v, piece, emp } ou { erreur }.
+ * @param {{ domaine?: string, an?: any, id?: string, empreinte?: string }} a @param {{ depot: any, lireEtat: (k: string) => Promise<any> }} o
+ */
+export async function controlerLecture(a, { depot, lireEtat }) {
+  const domaine = String((a && a.domaine) || 'lmnp'), an = anDe(a && a.an), id = String((a && a.id) || '');
+  if (!id) return { erreur: 'id manquant' };
+  const l = await listeSuivie(domaine, an, depot);
+  if (l.erreur) return { erreur: l.erreur };
+  const v = l.v, f = v.fichiers.find((/** @type {any} */ x) => x && x.id === id);
+  if (!f) return { erreur: `fichier hors de la liste suivie ${domaine} ${an}` };
+  if (!LISIBLE.test(String(f.nom || ''))) return { erreur: 'format non suivi' };
+  if (estLocataire(f)) return { erreur: 'papier de locataire : jamais lu ni fiché (SEC2)' };
+  if (parUtilisateur((await depot.lire([id])).get(id))) return { erreur: 'fiche classée à la main par l’utilisateur : jamais remplacée, aucune ligne écrite' };
+  const emp = String((a && a.empreinte) || '').trim().toLowerCase();
+  const piece = /^[0-9a-f]{64}$/.test(emp) ? await lireEtat(clePiece(emp)) : null;
+  const refus = raisonEmpreinte(piece, emp, f.nom);
+  if (refus) return { erreur: refus };
+  const lusId = piece && piece.fichiers && typeof piece.fichiers === 'object' ? piece.fichiers : {};
+  if (!Object.prototype.hasOwnProperty.call(lusId, id)) return { erreur: 'cette empreinte ne vient pas de ce fichier OneDrive : lis-le avec lire_piece_jointe (chemin de pieces_a_lire)' };
+  const tLu = Date.parse(String(lusId[id] || '')), tListe = Date.parse(String(f.modifie || ''));
+  if (isFinite(tLu) && isFinite(tListe) && tLu !== tListe) return { erreur: 'fichier changé depuis la liste du robot : liste à rafraîchir, rien écrit' };
+  return { domaine, an, id, f, v, piece, emp };
 }

@@ -386,7 +386,7 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   const fx = await import('./_facturx.js');
   const elec = fx.lireFactureElectronique({ type: mime, buf, nom });
   if (elec && elec.erreur) return { erreur: 'Facture électronique illisible : ' + elec.erreur };
-  const piece = (t) => ({ _texte: true, _montants: montantsDuTexte(t), _contextes: contextesDuTexte(t), _formulaires: formulairesDuTexte(t), _periodes: periodesDuTexte(t) }); // 3e relecture : chaque nombre avec son libellé
+  const piece = (t) => ({ _texte: true, _texteEntier: String(t), _montants: montantsDuTexte(t), _contextes: contextesDuTexte(t), _formulaires: formulairesDuTexte(t), _periodes: periodesDuTexte(t) }); // 3e relecture : chaque nombre avec son libellé ; 20/12 (lot 13) : texte entier gardé une fois (texte-piece:<sha>), jamais montré
   const texteXml = () => piece(fx.texteFacture(/** @type {any} */ (elec).facture)); // V1 : montants de la pièce, gardés par le serveur
   if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)', ...texteXml() };
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF, image ou facture XML (UBL, CII).' };
