@@ -103,3 +103,17 @@ test('relecture lot 18 : pièce OCR dans une référence de paiement d’un vend
   const r = joindre(ps, [L('l1', '2025-04-03', -5000, 'CB BOUTIQUE TEST')], { groupes });
   assert.deepEqual(r.map((x) => [x.ligne, x.regle]), [['l1', 'ref_paiement'], ['l1', 'ref_paiement+ocr']]);
 });
+
+test('relecture 2 lot 18 : facture datée du 31, prélevée le 15 : ligne de janvier orpheline → tout reste « ambigu »', () => {
+  const fins = ['01-31', '02-28', '03-31', '04-30', '05-31', '06-30', '07-31', '08-31', '09-30', '10-31', '11-30', '12-31'];
+  const ps = fins.map((d, i) => P(`f${i}`, `2025-${d}`, 2999, 'Service Essai'));
+  const ls = fins.map((d, i) => L(`l${i}`, `2025-${d.slice(0, 2)}-15`, -2999, 'PRLV SERVICE ESSAI'));
+  const r = joindre(ps, ls);
+  assert.ok(r.every((x) => x.ligne === null && /ambigu/.test(x.raison)));
+});
+
+test('relecture 2 lot 18 : avis d’impôt et facture du même vendeur au même montant : chaque paire garde la fenêtre de SA pièce', () => {
+  const ps = [P('av', '2025-08-01', 1000, 'Service Essai', { type: 'avis-impot' }), P('fa', '2025-09-01', 1000, 'Service Essai')];
+  const r = joindre(ps, [L('l1', '2025-09-20', -1000, 'PRLV SERVICE ESSAI'), L('l2', '2025-11-25', -1000, 'PRLV SERVICE ESSAI'), L('z', '2026-03-31', -1, 'AUTRE')]);
+  assert.ok(r.every((x) => x.ligne === null));
+});

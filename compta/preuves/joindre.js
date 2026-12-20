@@ -134,13 +134,20 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     for (const p of horsFin) sans(p, `paiement attendu après la fin des relevés lus des comptes de ce vendeur (aucune ligne dans sa fenêtre −${AVANT_J}/+${apresDe(p)} jours)`);
     const ps = tous.filter((p) => !horsFin.includes(p));
     const c = ps.length ? duVendeur.filter((l) => dansFenetre(l, ps[0].date, ps[ps.length - 1].date, apres)).sort((a, b) => parDate(a, b, dateLigne)) : [];
-    return { k, ps, mots, c, apres };
+    // relecture 2 du lot 18 (GRAVE) : retrait permis seulement si aucune ligne du vendeur au montant ne reste sans pièce hors de
+    // la période du groupe (ex. facture datée du 31 et prélevée le 15 : la ligne de janvier orpheline montre le décalage) ;
+    // sinon tout le groupe reste « ambigu »
+    if (horsFin.length && duVendeur.some((l) => !c.includes(l))) {
+      return { k, ps: tous, mots, c, apres, bloque: `ambigu : ${tous.length} pièce(s) du vendeur au montant ; une ligne du vendeur au montant reste sans pièce hors de la période du groupe` };
+    }
+    return { k, ps, mots, c, apres, bloque: '' };
   });
   // d. une ligne candidate de deux groupes : aucun des deux n'est relié
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const x of cands) for (const l of x.c) vues.set(l.id, (vues.get(l.id) || 0) + 1);
-  for (const { ps, mots, c, apres } of cands) {
+  for (const { ps, mots, c, apres, bloque } of cands) {
     if (!ps.length) continue;
+    if (bloque) { for (const p of ps) sans(p, bloque); continue; }
     if (c.some((l) => (vues.get(l.id) || 0) > 1)) { for (const p of ps) sans(p, 'ambigu : ligne candidate pour plusieurs vendeurs ou montants'); continue; }
     if (!c.length) {
       for (const p of ps) {
@@ -169,7 +176,7 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
       continue;
     }
     if (c.length !== ps.length) { for (const p of ps) sans(p, `ambigu : ${ps.length} pièce(s) du vendeur au montant pour ${c.length} ligne(s) candidate(s) sur la période`); continue; }
-    if (!ps.every((p, i) => dansFenetre(c[i], p.date, p.date, apres))) { for (const p of ps) sans(p, `ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −${AVANT_J}/+${apres} jours`); continue; }
+    if (!ps.every((p, i) => dansFenetre(c[i], p.date, p.date, apresDe(p)))) { for (const p of ps) sans(p, `ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −${AVANT_J}/+${APRES_J} jours (+${APRES_AVIS_J} pour un avis d’impôt) de sa pièce`); continue; }
     ps.forEach((p, i) => { prises.add(c[i].id); res.set(p.cle, { piece: p.cle, ligne: c[i].id, regle: suffixe(p, ps.length === 1 ? 'unique' : 'abonnement'), raison: null }); });
   }
   return pieces.map((p) => /** @type {any} */ (res.get(p.cle)));

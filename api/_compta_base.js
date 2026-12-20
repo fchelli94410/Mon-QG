@@ -3,7 +3,8 @@
 // de l'appli (jamais à la main, règles 5 et 5 bis) :
 //   base-pieces:<domaine>:<an>:<id>   pièces lues dans UN fichier OneDrive par Claude (outil noter_pieces) : { fichier, nom, dossier,
 //                                     lu_le, empreinte, pieces: [{ rang, type, vendeur, numero, date, montant (centimes signés),
-//                                     devise, bien, theme, page, ref_paiement, remarque, preuve, montant_verifie }] }
+//                                     devise, bien, theme, page, ref_paiement, remarque, preuve, montant_verifie,
+//                                     montant_ocr (lot 18 : montant et date retrouvés dans le texte OCR gardé) }] }
 //   base-pieces-index:<domaine>:<an>  { ids, nb: { id: nombre de pièces }, maj } (paire : rien n'est perdu)
 //   texte-piece:<sha256>              texte complet extrait par lire_piece_jointe (MAX_TEXTE caractères au plus, tronque dit)
 //   base-banque:<an>                  lignes classées du robot « Classement » (op basebanque de api/compta.js)
@@ -378,7 +379,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
     const lg = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l])), pc = new Map(pieces.map((p) => [p.cle, p]));
     lignes = (liens && Array.isArray(liens.liens) ? liens.liens : []).filter((/** @type {any} */ x) => pc.has(x.piece)).map((/** @type {any} */ x) => {
       const p = pc.get(x.piece), l = x.ligne ? lg.get(x.ligne) : null;
-      return { ...x, vendeur: p.vendeur, date: p.date, montant: p.montant, montant_verifie: p.montant_verifie, bien: p.bien, type: p.type, theme: p.theme, remarque: p.remarque, ...(p.hors_index ? { hors_index: true } : {}), ...(l ? { date_banque: l.date, libelle: l.libelle, montant_banque: l.montant } : {}) };
+      return { ...x, vendeur: p.vendeur, date: p.date, montant: p.montant, montant_verifie: p.montant_verifie, montant_ocr: p.montant_ocr === true, bien: p.bien, type: p.type, theme: p.theme, remarque: p.remarque, ...(p.hors_index ? { hors_index: true } : {}), ...(l ? { date_banque: l.date, libelle: l.libelle, montant_banque: l.montant } : {}) };
     }).filter((/** @type {any} */ x) => filtre(x, [x.vendeur, x.libelle, x.remarque], x.date));
   }
   // pièce au montant non vérifié sur son texte (scan sans texte) : somme à part, et chaque ligne le dit
