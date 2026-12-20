@@ -122,14 +122,16 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte, texteReel }) 
   // date écrite dans le texte de la pièce quand il est connu
   if (date && texte && texteReel && !dateDansTexte(date, texte)) return { erreur: `${n} : date ${date} absente du texte de la pièce (JJ/MM/AAAA, JJ.MM.AAAA, AAAA-MM-JJ ou en lettres) : relis-la` };
   // montant écrit dans le texte de la pièce : texte connu = obligatoire ; scan lu par OCR seul = jamais vérifié (lot 14)
-  let verifie = false;
+  let verifie = false, ocr = false;
   if (montant != null) {
     const connus = lue && lue.texte === true && Array.isArray(lue.montants) && lue.montants.length ? lue.montants : null;
     if (connus && !connus.includes(Math.abs(montant))) return { erreur: `${n} : montant ${euros(montant)} absent du texte de la pièce : relis-la` };
     verifie = !!connus || (!!texte && texteReel && montantsDuTexte(texte).includes(Math.abs(montant)));
+    // lot 18 : montant retrouvé dans le texte OCR gardé : non vérifié, mais relié par la banque seulement (compta/preuves/joindre.js)
+    ocr = !verifie && !!texte && !texteReel && montantsDuTexte(texte).includes(Math.abs(montant));
   }
   return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien, bien_du_dossier: bienDossier || null, theme: texteCourt(p.theme, 60),
-    page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie } };
+    page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie, montant_ocr: ocr } };
 }
 
 /** date de modification ACTUELLE d'un fichier relue dans OneDrive par le serveur (jamais celle de l'appelant) @param {string} id */

@@ -21,11 +21,18 @@
 //  c bis. (lot 17) une ref_paiement portée par UNE seule pièce (comptée sur toutes les pièces reçues, OCR compris) d'un vendeur non configuré suit les règles a/b (plus de refus) ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
-export const VERSION_JOINDRE = 'joindre-3';
+export const VERSION_JOINDRE = 'joindre-4';
 /** lot 17 : fenêtre d'une facture mensuelle (prélèvement dans le mois qui suit) */
 export const MENSUEL_J = 35;
 export const AVANT_J = 10;
 export const APRES_J = 60;
+/** lot 18 : un avis d'impôt est prélevé jusqu'à 90 jours après sa date (taxe foncière : avis début août, prélèvement fin octobre) */
+export const APRES_AVIS_J = 90;
+/** lot 18 : délai après la date d'une pièce au-delà duquel son paiement n'est plus cherché */
+export const apresDe = (/** @type {any} */ p) => (p && p.type === 'avis-impot' ? APRES_AVIS_J : APRES_J);
+/** lot 18 : pièce dont le montant n'est lu que par OCR mais retrouvé dans le texte OCR gardé (reliée par la banque seulement) */
+const ocr = (/** @type {any} */ p) => p.montant_verifie !== true && p.montant_ocr === true;
+const suffixe = (/** @type {any} */ p, /** @type {string} */ r) => (ocr(p) ? `${r}+ocr` : r);
 /** types de pièce dont le montant est une dépense (positif) ; un avoir est négatif */
 export const TYPES_DEPENSE = ['facture', 'ticket', 'appel-fonds', 'avis-impot'];
 const MOTS_VIDES = new Set(['sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie',
@@ -41,7 +48,7 @@ const dateOk = (/** @type {any} */ d) => /^\d{4}-\d\d-\d\d$/.test(String(d || ''
 /** un mot au début d'un mot du libellé */
 const vendeurDans = (/** @type {string[]} */ mots, /** @type {any} */ libelle) => { const l = ` ${net(libelle)}`; return mots.some((m) => l.includes(` ${m}`)); };
 const dateLigne = (/** @type {any} */ l) => l.date_achat || l.date;
-const dansFenetre = (/** @type {any} */ l, /** @type {string} */ debut, /** @type {string} */ fin) => { const j = jour(dateLigne(l)); return j >= jour(debut) - AVANT_J && j <= jour(fin) + APRES_J; };
+const dansFenetre = (/** @type {any} */ l, /** @type {string} */ debut, /** @type {string} */ fin, apres = APRES_J) => { const j = jour(dateLigne(l)); return j >= jour(debut) - AVANT_J && j <= jour(fin) + apres; };
 const parDate = (/** @type {any} */ a, /** @type {any} */ b, /** @type {(x: any) => string} */ d) => jour(d(a)) - jour(d(b)) || String(a.id ?? a.cle).localeCompare(String(b.id ?? b.cle));
 
 /** signe de la pièce contraire à son type → raison, sinon null @param {any} p */
@@ -76,7 +83,7 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
   /** @type {any[]} */ const utiles = [];
   for (const p of pieces) {
     if (!(Number.isInteger(p.montant) && p.montant !== 0 && dateOk(p.date))) sans(p, 'montant ou date manquant');
-    else if (p.montant_verifie !== true) sans(p, 'montant non vérifié sur le texte');
+    else if (p.montant_verifie !== true && !ocr(p)) sans(p, 'montant non vérifié sur le texte');
     else if (signeIncoherent(p)) sans(p, /** @type {string} */ (signeIncoherent(p)));
     else utiles.push(p);
   }
@@ -92,10 +99,10 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     if (!conf) { for (const p of g) sans(p, 'référence de paiement : vendeur absent de config/classement.json › paiementsGroupes'); continue; }
     const somme = g.reduce((s, p) => s + p.montant, 0), dates = g.map((p) => String(p.date)).sort();
     const mots = [...new Set([...g.flatMap((p) => motsDuVendeur(p.vendeur)), ...conf.libelle])];
-    const c = ls.filter((l) => !prises.has(l.id) && l.montant === -somme && vendeurDans(mots, l.libelle) && dansFenetre(l, dates[0], dates[dates.length - 1]));
+    const c = ls.filter((l) => !prises.has(l.id) && l.montant === -somme && vendeurDans(mots, l.libelle) && dansFenetre(l, dates[0], dates[dates.length - 1], Math.max(...g.map(apresDe))));
     if (c.length !== 1) { for (const p of g) sans(p, c.length ? `ambigu : ${c.length} lignes possibles pour la référence de paiement` : 'référence de paiement : aucune ligne du vendeur à la somme des pièces'); continue; }
     prises.add(c[0].id);
-    for (const p of g) res.set(p.cle, { piece: p.cle, ligne: c[0].id, regle: 'ref_paiement', raison: null });
+    for (const p of g) res.set(p.cle, { piece: p.cle, ligne: c[0].id, regle: suffixe(p, 'ref_paiement'), raison: null });
   }
   // a. et b. groupes « même vendeur, même montant »
   /** @type {Map<string, any[]>} */ const grp = new Map();
@@ -106,20 +113,29 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
     const k = `${[...mots].sort().join(' ')}|${p.montant}`;
     grp.set(k, [...(grp.get(k) || []), p]);
   }
+  // lot 18 : fin des relevés lus = date de la dernière ligne reçue
+  const finReleves = ls.length ? Math.max(...ls.map((l) => jour(dateLigne(l)))) : -Infinity;
   const cands = [...grp.entries()].map(([k, g]) => {
-    const ps = [...g].sort((a, b) => parDate(a, b, (x) => x.date)), mots = motsDuVendeur(ps[0].vendeur), m = ps[0].montant;
-    const c = ls.filter((l) => !prises.has(l.id) && l.montant === -m && vendeurDans(mots, l.libelle) && dansFenetre(l, ps[0].date, ps[ps.length - 1].date))
-      .sort((a, b) => parDate(a, b, dateLigne));
-    return { k, ps, mots, c };
+    const tous = [...g].sort((a, b) => parDate(a, b, (x) => x.date)), mots = motsDuVendeur(tous[0].vendeur), m = tous[0].montant;
+    const apres = Math.max(...tous.map(apresDe));
+    const duVendeur = ls.filter((l) => !prises.has(l.id) && l.montant === -m && vendeurDans(mots, l.libelle));
+    // lot 18 : pièce sans aucune ligne dans sa fenêtre −10/+35 jours, fenêtre qui dépasse la fin des relevés lus : son paiement
+    // est après les relevés ; elle ne compte pas dans le groupe (raison dite). Un paiement manquant AVANT la fin reste « ambigu ».
+    const horsFin = !duVendeur.length ? [] : tous.filter((p) => jour(p.date) + MENSUEL_J > finReleves && !duVendeur.some((l) => { const j = jour(dateLigne(l)) - jour(p.date); return j >= -AVANT_J && j <= MENSUEL_J; }));
+    for (const p of horsFin) sans(p, 'paiement attendu après la fin des relevés lus (aucune ligne dans sa fenêtre −10/+35 jours)');
+    const ps = tous.filter((p) => !horsFin.includes(p));
+    const c = ps.length ? duVendeur.filter((l) => dansFenetre(l, ps[0].date, ps[ps.length - 1].date, apres)).sort((a, b) => parDate(a, b, dateLigne)) : [];
+    return { k, ps, mots, c, apres };
   });
   // d. une ligne candidate de deux groupes : aucun des deux n'est relié
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const x of cands) for (const l of x.c) vues.set(l.id, (vues.get(l.id) || 0) + 1);
-  for (const { ps, mots, c } of cands) {
+  for (const { ps, mots, c, apres } of cands) {
+    if (!ps.length) continue;
     if (c.some((l) => (vues.get(l.id) || 0) > 1)) { for (const p of ps) sans(p, 'ambigu : ligne candidate pour plusieurs vendeurs ou montants'); continue; }
     if (!c.length) {
       for (const p of ps) {
-        const auMontant = ls.filter((l) => l.montant === -p.montant && dansFenetre(l, p.date, p.date));
+        const auMontant = ls.filter((l) => l.montant === -p.montant && dansFenetre(l, p.date, p.date, apres));
         sans(p, !auMontant.length ? 'aucune ligne au montant dans la fenêtre de dates'
           : !auMontant.some((l) => vendeurDans(mots, l.libelle)) ? 'vendeur absent du libellé des lignes au montant'
             : 'lignes du vendeur au montant déjà prises par d’autres pièces');
@@ -138,14 +154,14 @@ export function joindre(pieces, lignes, { groupes = [] } = {}) {
         && [...motsDuVendeur(p.vendeur)].sort().join(' ') === [...mots].sort().join(' ')) for (const l of fen(p)) nb.set(l.id, (nb.get(l.id) || 0) + 1);
       ps.forEach((p, i) => {
         const f = parPiece[i];
-        if (f.length === 1 && nb.get(f[0].id) === 1) { prises.add(f[0].id); res.set(p.cle, { piece: p.cle, ligne: f[0].id, regle: 'mensuel', raison: null }); }
+        if (f.length === 1 && nb.get(f[0].id) === 1) { prises.add(f[0].id); res.set(p.cle, { piece: p.cle, ligne: f[0].id, regle: suffixe(p, 'mensuel'), raison: null }); }
         else sans(p, `ambigu : ${ps.length} pièce(s) du vendeur au montant pour ${c.length} ligne(s) candidate(s) sur la période ; ${f.length} ligne(s) dans la fenêtre −${AVANT_J}/+${MENSUEL_J} jours de la pièce`);
       });
       continue;
     }
     if (c.length !== ps.length) { for (const p of ps) sans(p, `ambigu : ${ps.length} pièce(s) du vendeur au montant pour ${c.length} ligne(s) candidate(s) sur la période`); continue; }
-    if (!ps.every((p, i) => dansFenetre(c[i], p.date, p.date))) { for (const p of ps) sans(p, 'ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −10/+60 jours'); continue; }
-    ps.forEach((p, i) => { prises.add(c[i].id); res.set(p.cle, { piece: p.cle, ligne: c[i].id, regle: ps.length === 1 ? 'unique' : 'abonnement', raison: null }); });
+    if (!ps.every((p, i) => dansFenetre(c[i], p.date, p.date, apres))) { for (const p of ps) sans(p, `ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −${AVANT_J}/+${apres} jours`); continue; }
+    ps.forEach((p, i) => { prises.add(c[i].id); res.set(p.cle, { piece: p.cle, ligne: c[i].id, regle: suffixe(p, ps.length === 1 ? 'unique' : 'abonnement'), raison: null }); });
   }
   return pieces.map((p) => /** @type {any} */ (res.get(p.cle)));
 }
