@@ -1,0 +1,14 @@
+{
+  "lot": "base2",
+  "objet": "FEC du cabinet rangé en faits « fec » (ajout seul, 2e passage = 0 lecture), gardes de qg_etat renforcées, test à date fixe réparé",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agents relecteurs indépendants a1e5708284b2b513f (relecture 3 « pro ») et a6e34afb8f935c9ed (relecture 4 « pro », plage complète) ; relectures 1 et 2 « non », corrigées",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6d621f50dd4a2bdfffd05268aeb66094d747bab2",
+  "relu": "8c71f0765469c7791d494badba487a26bd5c3613",
+  "rapport": "docs/lots/LOT-base2-relecture.md",
+  "rapport_sha256": "c5996195dfc8684871e27878dcc4cfcd72819feae68d879ac0471a93ad30766c",
+  "tests": "npm test 4 949 tests, 1 échec (test à date fixe, réparé dans 8c71f076, fichier relancé 18/18) en 396 s",
+  "restes": "MOYEN : le robot relit encore le FEC avec l'ancien lecteur (lot 3 : juger depuis les faits) ; FAIBLE : ligne 0/0 au sens vide, année des lignes non contrôlée, compte vide totalisé sous null, autres tests à date fixe possibles"
+}
