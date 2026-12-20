@@ -235,6 +235,11 @@
       "dossier": "Saint-Maurice",
       "motif": "^\\d{4}-\\d\\d - Booking - Facture commission - .*\\.pdf$",
       "lecteur": "booking-facture",
+      "_sourceProprietes": "Lot 16 (20/12/2026) : n° d'établissement Booking imprimé dans le libellé du virement (« ID.<n°> ») → bien du versement (compta/preuves/classement.js › bienDuLibelle). Arles : config/lmnp.json (colonne City des relevés Booking, noté le 08/12) et étape 3 conciergerie-arles-2025.md (3 versements CA prouvés Arles) ; Saint-Maurice : étape 3 rapport-etape-3.md (extranet Booking du bien).",
+      "proprietes": {
+        "6526564": "saint-maurice",
+        "6144915": "arles"
+      },
       "banque": {
         "sens": "credit",
         "libelle": "booking",

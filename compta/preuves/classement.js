@@ -64,6 +64,16 @@ export function classer(ligne, cfg) {
 }
 
 /**
+ * Lot 16 (20/12/2026) : bien d'un versement de plateforme lu sur le n° de propriété ou d'établissement imprimé dans le libellé
+ * (source.proprietes de config/intermediaires.json : n° → bien). Aucun n°, ou les n° de deux biens = null (règle 2 : rien par défaut).
+ * @param {string} libelle @param {{ proprietes?: Record<string, string> }} [source]
+ */
+export function bienDuLibelle(libelle, source) {
+  const biens = new Set(Object.entries(source?.proprietes || {}).filter(([n]) => new RegExp(`(?:^|\\D)${n}(?:\\D|$)`).test(String(libelle))).map(([, b]) => b));
+  return biens.size === 1 ? [...biens][0] : null;
+}
+
+/**
  * Unités à classer : les lignes de banque, sauf celles ventilées (prélèvement d'une carte à débit différé), remplacées par
  * leurs parts. Chaque unité garde l'identifiant de sa ligne (compte|fichier|rang) et son rang de part.
  * @param {{ compte: string, fichier?: string, empreinte?: string, rang: number, date: string, montant: number, libelle: string }[]} lignes
