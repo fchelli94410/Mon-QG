@@ -7,7 +7,11 @@
 //   base-pieces-index:<domaine>:<an>  { ids, nb: { id: nombre de pièces }, maj } (paire : rien n'est perdu)
 //   texte-piece:<sha256>              texte complet extrait par lire_piece_jointe (MAX_TEXTE caractères au plus, tronque dit)
 //   base-banque:<an>                  lignes classées du robot « Classement » (op basebanque de api/compta.js)
-//   base-liens:<an>                   liens pièce ↔ ligne (compta/preuves/joindre.js), calculés à chaque op basebanque
+//   base-liens:<an>                   liens pièce ↔ ligne (compta/preuves/joindre.js), recalculés à chaque op basebanque ET à chaque
+//                                     noter_pieces (si base-banque:<an> existe)
+// Lot 13 bis (relecture du 20/12) : rien par défaut (devise non lue = null, bien = celui noté par la lecture, bien du dossier gardé
+// à part), date de la pièce écrite dans son texte, signe tenu par le type, tout texte gardé passe par le masquage des secrets
+// (api/_secret.js), pièce hors index retrouvée par la liste des clés, toute écriture derrière porteEcriture.
 // Contrôles de noter_pieces = ceux de noter_fiche_lue (controlerLecture) : empreinte d'une lecture réussie de CE fichier,
 // montant écrit dans le texte de la pièce quand il est connu, jamais une fiche classée à la main ni un papier de locataire.
 import { depotSupabase } from './_pieces.js';
@@ -15,17 +19,31 @@ import { DOMAINES } from './_pieces_taux.js';
 import { controlerLecture } from './_compta_pieces_claude.js';
 import { montantsDuTexte } from './_verite.js';
 import { porteEcriture, enFile } from './_porte.js';
-import { joindre } from '../compta/preuves/joindre.js';
+import { masquerTexte } from './_secret.js';
+import { joindre, signeIncoherent } from '../compta/preuves/joindre.js';
+import { createRequire } from 'node:module';
+
+/** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
+const req = createRequire(import.meta.url);
+export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroupes || [];
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
 export const TABLES = ['pieces', 'banque', 'liens'];
+// corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
+export const MAX_LIGNES_BANQUE = 10000;
+export const NON_VERIFIE = 'montant non vérifié sur le texte';
 const SHA = /^[0-9a-f]{64}$/;
 const cleBase = (/** @type {string} */ d, /** @type {number} */ an, /** @type {string} */ id) => `base-pieces:${d}:${an}:${id}`;
 const cleIndex = (/** @type {string} */ d, /** @type {number} */ an) => `base-pieces-index:${d}:${an}`;
-const texteCourt = (/** @type {any} */ x, /** @type {number} */ n) => (x == null || String(x).trim() === '' ? null : String(x).replace(/\s+/g, ' ').trim().slice(0, n));
+/** texte gardé : secrets masqués (api/_secret.js) AVANT d'être coupé et écrit */
+const masque = (/** @type {any} */ x) => masquerTexte(String(x ?? '')).texte;
+const texteCourt = (/** @type {any} */ x, /** @type {number} */ n) => (x == null || String(x).trim() === '' ? null : masque(String(x).replace(/\s+/g, ' ').trim()).slice(0, n));
+const cleBaseAn = (/** @type {string} */ d, /** @type {number} */ an) => `base-pieces:${d}:${an}:`;
+/** dates de la pièce telles qu'imprimées : JJ/MM/AAAA, JJ.MM.AAAA, AAAA-MM-JJ @param {string} iso */
+const datesImprimees = (iso) => { const [a, m, j] = iso.split('-'); return [`${j}/${m}/${a}`, `${j}.${m}.${a}`, iso]; };
 
 /** « 12,34 », « 1 234,50 », « -7,00 », « 8 » → centimes signés ; un nombre JSON ou un texte illisible → null @param {any} m */
 export function montantEnCentimes(m) {
@@ -66,12 +84,16 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte }) {
     montant = montantEnCentimes(p.montant);
     if (montant == null) return { erreur: `${n} : montant illisible : texte « 12,34 » attendu (négatif pour un avoir)` };
   }
-  const devise = p.devise == null || p.devise === '' ? 'EUR' : String(p.devise).toUpperCase();
-  if (!/^[A-Z]{3}$/.test(devise)) return { erreur: `${n} : devise illisible (code à 3 lettres)` };
-  const bien = p.bien == null || p.bien === '' ? bienDossier : String(p.bien);
+  // rien par défaut (règle 2) : devise non lue = null ; bien = celui noté par la lecture, le bien du dossier est gardé à part
+  const devise = p.devise == null || p.devise === '' ? null : String(p.devise).toUpperCase();
+  if (devise !== null && !/^[A-Z]{3}$/.test(devise)) return { erreur: `${n} : devise illisible (code à 3 lettres)` };
+  const bien = p.bien == null || p.bien === '' ? null : String(p.bien);
   if (bien && !biens.some((b) => b && b.id === bien)) return { erreur: `${n} : bien inconnu : ${bien}` };
   const page = p.page == null || p.page === '' ? null : Number(p.page);
   if (page !== null && !(Number.isInteger(page) && page >= 1 && page <= 10000)) return { erreur: `${n} : page illisible` };
+  if (montant != null) { const s = signeIncoherent({ type: String(p.type), montant }); if (s) return { erreur: `${n} : ${s} (avoir négatif, dépense positive)` }; }
+  // date écrite dans le texte de la pièce quand il est connu
+  if (date && texte && !datesImprimees(date).some((x) => texte.includes(x))) return { erreur: `${n} : date ${date} absente du texte de la pièce (JJ/MM/AAAA, JJ.MM.AAAA ou AAAA-MM-JJ) : relis-la` };
   // montant écrit dans le texte de la pièce : texte connu = obligatoire ; scan = vérifié par le texte OCR gardé s'il y est
   let verifie = false;
   if (montant != null) {
@@ -79,7 +101,7 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte }) {
     if (connus && !connus.includes(Math.abs(montant))) return { erreur: `${n} : montant ${euros(montant)} absent du texte de la pièce : relis-la` };
     verifie = !!connus || (!!texte && montantsDuTexte(texte).includes(Math.abs(montant)));
   }
-  return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien: bien || null, theme: texteCourt(p.theme, 60),
+  return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien, bien_du_dossier: bienDossier || null, theme: texteCourt(p.theme, 60),
     page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie } };
 }
 
@@ -120,23 +142,52 @@ export async function noterPieces(a, { depot = depotSupabase(), etat, porte = po
     }
     return null;
   });
-  if (!idx) return { erreur: 'pièces écrites mais index non relu : réessaie' };
-  return { ok: true, domaine, an, id, pieces: pieces.length, montants_verifies: pieces.filter((p) => p.montant_verifie).length, fichiers_dans_la_base: idx.ids.length };
+  if (!idx) return { erreur: `index non tenu après 3 essais : les pièces sont écrites (fichier ${id}) mais l'id manque à base-pieces-index:${domaine}:${an} ; chercher_base les retrouve par la liste des clés ; relance noter_pieces pour réparer l'index` };
+  // liens recalculés avec la banque déjà rangée (sinon au prochain passage du robot « Classement »)
+  const liens = await recalculerLiens(depot, an, ligne.lu_le);
+  return { ok: true, domaine, an, id, pieces: pieces.length, montants_verifies: pieces.filter((p) => p.montant_verifie).length, fichiers_dans_la_base: idx.ids.length,
+    liens: liens ? `${liens.reliees} pièce(s) reliée(s) sur ${liens.pieces}` : 'banque pas encore rangée (robot « Classement ») : liens calculés à son passage' };
 }
 
-/** pièces rangées d'une année, tous domaines ou un seul : [{ cle, domaine, fichier, nom, dossier, ...pièce }] @param {any} depot @param {number} an @param {string|null} [domaine] */
+/**
+ * Pièces rangées d'une année, tous domaines ou un seul : [{ cle, domaine, fichier, nom, dossier, hors_index?, ...pièce }].
+ * Index lu, puis rattrapage par la liste des clés « base-pieces:<domaine>:<an>: » (etatPrefixe : dépôt Supabase et mémoire) :
+ * une pièce écrite dont l'id manque à l'index est quand même rendue (hors_index: true).
+ * @param {any} depot @param {number} an @param {string|null} [domaine]
+ */
 export async function piecesDeLAnnee(depot, an, domaine = null) {
   const ds = domaine ? [domaine] : DOMAINES;
-  const idx = await lireGroupe(depot, ds.map((d) => cleIndex(d, an)));
-  /** @type {[string, string, string][]} */ const cles = [];
-  for (const d of ds) { const x = idx.get(cleIndex(d, an)); for (const id of (x && Array.isArray(x.ids) ? x.ids : [])) cles.push([cleBase(d, an, String(id)), d, String(id)]); }
-  const lus = await lireGroupe(depot, cles.map((x) => x[0]));
+  const parListe = typeof depot.etatPrefixe === 'function';
+  const [idx, listes] = await Promise.all([lireGroupe(depot, ds.map((d) => cleIndex(d, an))),
+    parListe ? Promise.all(ds.map((d) => depot.etatPrefixe(cleBaseAn(d, an)))) : Promise.resolve(null)]);
+  /** @type {Map<string, { d: string, id: string, g: any, hors: boolean }>} */ const fichiers = new Map();
+  /** @type {Set<string>} */ const indexes = new Set();
+  for (const d of ds) { const x = idx.get(cleIndex(d, an)); for (const id of (x && Array.isArray(x.ids) ? x.ids : [])) indexes.add(cleBase(d, an, String(id))); }
+  if (listes) ds.forEach((d, i) => { for (const g of (Array.isArray(listes[i]) ? listes[i] : [])) if (g && g.fichier != null) { const k = cleBase(d, an, String(g.fichier)); fichiers.set(k, { d, id: String(g.fichier), g, hors: !indexes.has(k) }); } });
+  const manquent = [...indexes].filter((k) => !fichiers.has(k));
+  const lus = await lireGroupe(depot, manquent);
+  for (const k of manquent) { const g = lus.get(k); if (g) { const [, d, , id] = /^base-pieces:([^:]+):(\d+):(.*)$/.exec(k) || []; fichiers.set(k, { d, id, g, hors: false }); } }
   /** @type {any[]} */ const out = [];
-  for (const [k, d, id] of cles) {
-    const g = lus.get(k);
-    for (const p of (g && Array.isArray(g.pieces) ? g.pieces : [])) out.push({ cle: `${id}#${p.rang}`, domaine: d, fichier: id, nom: g.nom, dossier: g.dossier, ...p });
+  for (const { d, id, g, hors } of [...fichiers.values()].sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id))) {
+    for (const p of (Array.isArray(g.pieces) ? g.pieces : [])) out.push({ cle: `${id}#${p.rang}`, domaine: d, fichier: id, nom: g.nom, dossier: g.dossier, ...(hors ? { hors_index: true } : {}), ...p });
   }
   return out;
+}
+
+/**
+ * Liens pièce ↔ ligne de l'année recalculés (base-liens:<an>) à partir de base-banque:<an> ; null si la banque n'est pas rangée.
+ * @param {any} depot @param {number} an @param {string} le @param {any[]|null} [lignesBanque]
+ */
+export async function recalculerLiens(depot, an, le, lignesBanque = null) {
+  let lignes = lignesBanque;
+  if (!lignes) { const b = await depot.etatLire(`base-banque:${an}`); lignes = b && Array.isArray(b.lignes) ? b.lignes : null; }
+  if (!lignes) return null;
+  const pieces = await piecesDeLAnnee(depot, an);
+  const liens = joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES });
+  await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens });
+  const relu = await depot.etatLire(`base-liens:${an}`);
+  if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
+  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens };
 }
 
 /** une ligne envoyée par le robot, contrôlée @param {any} l */
@@ -148,26 +199,26 @@ const ligneOk = (l) => l && typeof l === 'object' && typeof l.id === 'string' &&
 /**
  * Op basebanque (robot « Classement » seulement) : lignes classées de l'année rangées, puis liens calculés avec les pièces
  * rangées. Réponse : des comptes seulement (journal public, règle 11).
- * @param {any} b { an, lignes } @param {{ depot?: any, maintenant?: () => string }} [o]
+ * @param {any} b { an, lignes } @param {{ depot?: any, porte?: () => Promise<any>, maintenant?: () => string }} [o]
  */
-export async function rangerBanque(b, { depot = depotSupabase(), maintenant = () => new Date().toISOString() } = {}) {
+export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEcriture, maintenant = () => new Date().toISOString() } = {}) {
   const an = Number(b && b.an);
   if (!anOk(an)) return { ok: false, erreur: 'année illisible' };
   const ls = Array.isArray(b && b.lignes) ? b.lignes : null;
-  if (!ls || ls.length > 20000) return { ok: false, erreur: 'lignes : tableau attendu (20 000 au plus)' };
+  if (!ls) return { ok: false, erreur: 'lignes : tableau attendu' };
+  if (ls.length > MAX_LIGNES_BANQUE) return { ok: false, erreur: `trop de lignes : ${ls.length} reçues, ${MAX_LIGNES_BANQUE} au plus par envoi (corps de requête Vercel limité à 4,5 Mo) ; rien n'est rangé` };
   const mauvaise = ls.findIndex((l) => !ligneOk(l));
   if (mauvaise >= 0) return { ok: false, erreur: `ligne ${mauvaise + 1} illisible` };
   const lignes = ls.map((/** @type {any} */ l) => ({ id: l.id, compte: l.compte, date: l.date, ...(l.date_achat ? { date_achat: l.date_achat } : {}), montant: l.montant, libelle: l.libelle,
     regle: l.regle ?? null, type: l.type ?? null, pcg: l.pcg ?? null, bien: l.bien ?? null }));
   const le = maintenant();
+  await porte();
   await depot.etatEcrire(`base-banque:${an}`, { maj: le, lignes });
-  const pieces = await piecesDeLAnnee(depot, an);
-  const liens = joindre(pieces, lignes);
-  await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens });
-  const relu = await depot.etatLire(`base-banque:${an}`), reluL = await depot.etatLire(`base-liens:${an}`);
-  if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length || !reluL || !Array.isArray(reluL.liens) || reluL.liens.length !== liens.length) return { ok: false, erreur: 'base non relue après écriture' };
-  const reliees = liens.filter((x) => x.ligne).length;
-  return { ok: true, an, lignes: lignes.length, pieces: pieces.length, reliees, sans_lien: liens.length - reliees };
+  const relu = await depot.etatLire(`base-banque:${an}`);
+  if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
+  /** @type {any} */ let r;
+  try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}` }; }
+  return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees };
 }
 
 /** contient tous les mots de q @param {string} q @param {any[]} champs */
@@ -209,11 +260,18 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
     const lg = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l])), pc = new Map(pieces.map((p) => [p.cle, p]));
     lignes = (liens && Array.isArray(liens.liens) ? liens.liens : []).filter((/** @type {any} */ x) => pc.has(x.piece)).map((/** @type {any} */ x) => {
       const p = pc.get(x.piece), l = x.ligne ? lg.get(x.ligne) : null;
-      return { ...x, vendeur: p.vendeur, date: p.date, montant: p.montant, bien: p.bien, type: p.type, theme: p.theme, remarque: p.remarque, ...(l ? { date_banque: l.date, libelle: l.libelle, montant_banque: l.montant } : {}) };
+      return { ...x, vendeur: p.vendeur, date: p.date, montant: p.montant, montant_verifie: p.montant_verifie, bien: p.bien, type: p.type, theme: p.theme, remarque: p.remarque, ...(p.hors_index ? { hors_index: true } : {}), ...(l ? { date_banque: l.date, libelle: l.libelle, montant_banque: l.montant } : {}) };
     }).filter((/** @type {any} */ x) => filtre(x, [x.vendeur, x.libelle, x.remarque], x.date));
   }
-  const somme = lignes.reduce((s, x) => s + (Number.isInteger(x.montant) ? x.montant : 0), 0);
-  return { table, an, ...(domaine ? { domaine } : {}), nombre: lignes.length, somme: euros(somme), somme_centimes: somme, montants: 'centimes signés (pièce : positif = dépense, négatif = avoir ; banque : négatif = débit)',
+  // pièce au montant non vérifié sur son texte (scan sans texte) : somme à part, et chaque ligne le dit
+  const nonVerif = (/** @type {any} */ x) => table !== 'banque' && x.montant_verifie !== true;
+  if (table !== 'banque') lignes = lignes.map((x) => (nonVerif(x) && Number.isInteger(x.montant) ? { ...x, verification: NON_VERIFIE } : x));
+  const somme = lignes.reduce((s, x) => s + (Number.isInteger(x.montant) && !nonVerif(x) ? x.montant : 0), 0);
+  const sommeNV = lignes.reduce((s, x) => s + (Number.isInteger(x.montant) && nonVerif(x) ? x.montant : 0), 0);
+  return { table, an, ...(domaine ? { domaine } : {}), nombre: lignes.length, somme: euros(somme), somme_centimes: somme,
+    ...(table !== 'banque' ? { somme_non_verifiee: euros(sommeNV), somme_non_verifiee_centimes: sommeNV, nombre_non_verifie: lignes.filter((x) => Number.isInteger(x.montant) && nonVerif(x)).length } : {}),
+    ...(table !== 'banque' && lignes.some((x) => x.hors_index) ? { hors_index: lignes.filter((x) => x.hors_index).length } : {}),
+    montants: 'centimes signés (pièce : positif = dépense, négatif = avoir ; banque : négatif = débit) ; somme = montants vérifiés sur le texte de la pièce seulement',
     ...enPlus, ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (somme et nombre sur toutes)` } : {}), lignes: lignes.slice(0, max), ms: Date.now() - t0 };
 }
 
@@ -237,8 +295,9 @@ export async function garderTextes(r, depot, le = new Date().toISOString()) {
       await enFile(cle, async () => {
         const avant = await depot.etatLire(cle);
         if (avant && typeof avant.texte === 'string' && (avant.complet || !complet)) return;
-        const texte = brut.replace(/\u0000/g, '');
-        await depot.etatEcrire(cle, { nom: String(x.nom || '').slice(0, 200), le, origine: x._texte === true ? 'texte' : 'ocr', complet, texte: texte.slice(0, MAX_TEXTE), tronque: texte.length > MAX_TEXTE, longueur: texte.length });
+        // secrets masqués AVANT l'écriture (mot de passe imprimé sur un relevé de gérant, code, n° de carte : api/_secret.js)
+        const texte = masque(brut.replace(/\u0000/g, ''));
+        await depot.etatEcrire(cle, { nom: masque(String(x.nom || '')).slice(0, 200), le, origine: x._texte === true ? 'texte' : 'ocr', complet, texte: texte.slice(0, MAX_TEXTE), tronque: texte.length > MAX_TEXTE, longueur: texte.length });
         gardes++;
       });
     } catch (e) { erreurs.push(String((e && /** @type {any} */ (e).message) || e).slice(0, 80)); }
