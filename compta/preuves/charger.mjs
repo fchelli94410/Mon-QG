@@ -24,6 +24,17 @@ async function jeton() {
 }
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
+  // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
+  const relancable = !corps || /^op=empreintes\b/.test(q);
+  for (let essai = 1; ; essai++) {
+    try { return await appliUneFois(q, corps); } catch (e) {
+      if (!relancable || essai >= 3) throw e;
+      await new Promise((ok) => setTimeout(ok, essai * 3000));
+    }
+  }
+}
+/** @param {string} q @param {any} [corps] */
+async function appliUneFois(q, corps) {
   const entetes = { Authorization: `Bearer ${await jeton()}`, 'Content-Type': 'application/json' };
   const r = corps
     ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) })
