@@ -17,7 +17,7 @@ import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
-import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
+import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites, bienDuLibelle } from './classement.js';
 import { VERSION_RELIER, fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, relireParOcr, texteDExport } from './relier.js';
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail } from '../../api/_compta_mails.js';
@@ -167,7 +167,9 @@ async function main() {
   // lot 13 : lignes classées de l'année rangées en base (qg_etat base-banque) et liens aux pièces notées (base-liens) ; mesure,
   // jamais bloquant ; journal : des comptes seulement
   const enBase = j.classees.map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, compte: String(u.compte), date: u.date, ...(u.dateAchat ? { date_achat: u.dateAchat } : {}), montant: u.montant,
-    libelle: sansPied(u.libelle).slice(0, 500), regle: u.regle || null, type: u.categorie?.type || null, pcg: u.categorie?.compte || null, bien: u.categorie?.bien || null }));
+    libelle: sansPied(u.libelle).slice(0, 500), regle: u.regle || null, type: u.categorie?.type || null, pcg: u.categorie?.compte || null,
+    // lot 16 : versement de plateforme → bien lu sur le n° de propriété du libellé (Abritel, Booking) ; Airbnb n'en imprime aucun
+    bien: u.categorie?.bien || (u.categorie?.type === 'intermediaire' ? bienDuLibelle(u.libelle, inter.sources.find((/** @type {any} */ s) => s.id === u.categorie.source)) : null) || null }));
   const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens

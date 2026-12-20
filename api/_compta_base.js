@@ -47,6 +47,23 @@ const texteCourt = (/** @type {any} */ x, /** @type {number} */ n) => (x == null
 const cleBaseAn = (/** @type {string} */ d, /** @type {number} */ an) => `base-pieces:${d}:${an}:`;
 /** dates de la pièce telles qu'imprimées : JJ/MM/AAAA, JJ.MM.AAAA, AAAA-MM-JJ @param {string} iso */
 const datesImprimees = (iso) => { const [a, m, j] = iso.split('-'); return [`${j}/${m}/${a}`, `${j}.${m}.${a}`, iso]; };
+// lot 16 (20/12/2026) : 58 pièces (Amazon, Free, Cleerz…) impriment la date en lettres ; elles étaient refusées puis rangées
+// sans date, donc jamais reliées. Mois en français, anglais, allemand ; jour avec ou sans zéro, « 1er » ; casse et accents ignorés.
+const MOIS = [['janvier', 'january', 'januar', 'jan'], ['fevrier', 'february', 'februar', 'feb', 'fev', 'fevr'], ['mars', 'march', 'marz', 'mar'],
+  ['avril', 'april', 'avr', 'apr'], ['mai', 'may'], ['juin', 'june', 'juni', 'jun'], ['juillet', 'july', 'juli', 'jul', 'juil'],
+  ['aout', 'august', 'aug'], ['septembre', 'september', 'sept', 'sep'], ['octobre', 'october', 'oktober', 'oct', 'okt'],
+  ['novembre', 'november', 'nov'], ['decembre', 'december', 'dezember', 'dec', 'dez']];
+const sansAccent = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
+/** la date AAAA-MM-JJ est-elle imprimée dans le texte (chiffres ou lettres) ? @param {string} iso @param {string} texte */
+export function dateDansTexte(iso, texte) {
+  if (datesImprimees(iso).some((x) => texte.includes(x))) return true;
+  const [a, m, j] = iso.split('-').map(Number);
+  const noms = MOIS[m - 1];
+  if (!noms) return false;
+  const t = sansAccent(texte), mo = `(?:${noms.join('|')})\\.?`, jj = j === 1 ? '(?:0?1|1er)' : `0?${j}`;
+  // « 20 octobre 2025 », « 20. Oktober 2025 », « October 20, 2025 » ; jamais un chiffre collé (12 ≠ 2)
+  return new RegExp(`(?:^|[^0-9])${jj}\\.? ?${mo} ?,? ${a}(?![0-9])`).test(t) || new RegExp(`(?:^|[^a-z])${mo} ${jj},? ${a}(?![0-9])`).test(t);
+}
 
 /** « 12,34 », « 1 234,50 », « -7,00 », « 8 » → centimes signés ; un nombre JSON ou un texte illisible → null @param {any} m */
 export function montantEnCentimes(m) {
@@ -103,7 +120,7 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte, texteReel }) 
   if (page !== null && !(Number.isInteger(page) && page >= 1 && page <= 10000)) return { erreur: `${n} : page illisible` };
   if (montant != null) { const s = signeIncoherent({ type: String(p.type), montant }); if (s) return { erreur: `${n} : ${s} (avoir négatif, dépense positive)` }; }
   // date écrite dans le texte de la pièce quand il est connu
-  if (date && texte && texteReel && !datesImprimees(date).some((x) => texte.includes(x))) return { erreur: `${n} : date ${date} absente du texte de la pièce (JJ/MM/AAAA, JJ.MM.AAAA ou AAAA-MM-JJ) : relis-la` };
+  if (date && texte && texteReel && !dateDansTexte(date, texte)) return { erreur: `${n} : date ${date} absente du texte de la pièce (JJ/MM/AAAA, JJ.MM.AAAA, AAAA-MM-JJ ou en lettres) : relis-la` };
   // montant écrit dans le texte de la pièce : texte connu = obligatoire ; scan lu par OCR seul = jamais vérifié (lot 14)
   let verifie = false;
   if (montant != null) {
@@ -321,6 +338,8 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
 /** contient tous les mots de q @param {string} q @param {any[]} champs */
 const contient = (q, champs) => { const t = ` ${champs.map((x) => String(x ?? '')).join(' ').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}`; return q.split(/\s+/).filter(Boolean).every((m) => t.includes(m)); };
 
+/** « saint-maurice » = « saintmaurice » = « Saint Maurice » (les biens de la banque et des pièces s'écrivent avec ou sans tiret) */
+const memeBien = (/** @type {any} */ x, /** @type {any} */ y) => x != null && sansAccent(String(x)).replace(/[^a-z0-9]/g, '') === sansAccent(String(y)).replace(/[^a-z0-9]/g, '');
 /**
  * Outil chercher_base (lecture seule) : lignes filtrées d'une table, leur nombre, la somme des montants et le temps de calcul.
  * @param {{ table?: string, an?: any, domaine?: string, q?: string, bien?: string, mois?: string, type?: string, theme?: string, max?: any }} a
@@ -336,7 +355,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
   if (a.mois && !/^\d{4}-\d\d$/.test(String(a.mois))) return { erreur: 'mois illisible (AAAA-MM)' };
   const q = String(a.q || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const max = Math.min(2000, Math.max(1, Number(a.max) || 200));
-  const filtre = (/** @type {any} */ x, /** @type {any[]} */ champs, /** @type {string|null} */ date) => (!q || contient(q, champs)) && (!a.bien || x.bien === a.bien)
+  const filtre = (/** @type {any} */ x, /** @type {any[]} */ champs, /** @type {string|null} */ date) => (!q || contient(q, champs)) && (!a.bien || memeBien(x.bien, a.bien))
     && (!a.mois || String(date || '').startsWith(String(a.mois))) && (!a.type || x.type === a.type) && (!a.theme || x.theme === a.theme || x.pcg === a.theme);
   /** @type {any[]} */ let lignes;
   /** @type {Record<string, any>} */ const enPlus = {};
