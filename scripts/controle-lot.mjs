@@ -20,15 +20,22 @@ const FICHE = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/;
 
 /** @param {{ cwd?: string, principale?: string }} [o] */
 export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' } = {}) {
-  const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const ok = (...a) => { try { git(...a); return true; } catch { return false; } };
   const lignes = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   /** @type {string[]} */ const erreurs = [];
   // commits propres à ce lot (hors commits déjà sur la branche principale). Fusion : seul ce qu'elle ajoute à TOUS ses parents
   // compte (--cc : « fusion piégée », relecture 1 GRAVE 1) ; une fusion propre de main n'ajoute rien.
   const commits = lignes(git('log', '--format=%H', `${principale}..HEAD`));
-  const fusion = (c) => lignes(git('rev-list', '--parents', '-n', '1', c)).join(' ').split(' ').length > 2;
-  const fichiersDe = (c) => lignes(fusion(c) ? git('diff-tree', '--no-commit-id', '--name-only', '-r', '--cc', c) : git('diff-tree', '--no-commit-id', '--name-only', '-r', c));
+  const parents = (c) => git('rev-list', '--parents', '-n', '1', c).split(' ').slice(1);
+  // relecture 2 (GRAVE 1) : une fusion est comparée à la fusion automatique de ses parents (git merge-tree) : tout écart
+  // (code ajouté, code de main annulé par « -s ours » ou par un conflit résolu) est du code à faire relire
+  const ecartFusion = (c, [p1, p2]) => {
+    let arbre = null;
+    try { arbre = git('merge-tree', '--write-tree', p1, p2).split('\n')[0]; } catch { arbre = null; }
+    return arbre ? lignes(git('diff', '--name-only', arbre, c)) : lignes(git('diff-tree', '--no-commit-id', '--name-only', '-r', '-m', c));
+  };
+  const fichiersDe = (c) => { const p = parents(c); return p.length > 1 ? ecartFusion(c, p) : lignes(git('diff-tree', '--no-commit-id', '--name-only', '-r', c)); };
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
   if (!code.length) return { erreurs, lots: [], commitsCode: 0 };
@@ -47,7 +54,8 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     if (!l.auteur || !l.relecteur || String(l.auteur).trim() === String(l.relecteur).trim()) dire('relecteur absent ou identique à l’auteur (relecture indépendante obligatoire)');
     const rapport = l.rapport && /^docs\/lots\/LOT-[A-Za-z0-9-]+-relecture\.md$/.test(l.rapport) && existsSync(join(cwd, l.rapport)) ? readFileSync(join(cwd, l.rapport), 'utf8') : null;
     if (rapport === null) dire('rapport du relecteur absent (attendu docs/lots/LOT-<n>-relecture.md)');
-    else if (rapport.trim().length < 200 || !/\bpro\b/i.test(rapport) || !rapport.includes(String(l.relu || '').slice(0, 8))) dire('rapport du relecteur trop court, sans verdict « pro » ou sans le SHA relu');
+    // relecture 2 (MOYEN 1 et 2) : verdict écrit « Verdict : pro » (jamais « non »), SHA de base et SHA relu recopiés
+    else if (rapport.trim().length < 200 || !/verdict\s*:?\s*[«*"]*\s*pro\b/i.test(rapport) || /verdict\s*:?\s*[«*"]*\s*non\b/i.test(rapport) || !rapport.includes(String(l.relu || '').slice(0, 8)) || !rapport.includes(String(l.base || '').slice(0, 8))) dire('rapport du relecteur trop court, sans « Verdict : pro », ou sans les SHA de base et relu');
     else if (createHash('sha256').update(readFileSync(join(cwd, l.rapport))).digest('hex') !== l.rapport_sha256) dire('empreinte du rapport du relecteur différente de rapport_sha256 (rapport changé après coup)');
     const connu = (x) => /^[0-9a-f]{7,40}$/.test(String(x || '')) && ok('cat-file', '-e', `${x}^{commit}`);
     // relecture 1 (GRAVE 2) : une fiche ne couvre que les commits de base..relu, jamais le code d'un autre fil fusionné avant base

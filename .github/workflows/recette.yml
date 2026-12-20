@@ -28,7 +28,12 @@ jobs:
       # Lot 15a (20/12/2026, ordre de Franck) : tout lot de code sans docs/lots/LOT-<n>.json (verdict « pro » d'un relecteur
       # indépendant, 0 GRAVE, SHA relu, rapport commité) est refusé, de même que tout code changé après la relecture.
       - name: Liste pro du lot (relecture indépendante, SHA relu)
-        run: git fetch -q origin main && node scripts/controle-lot.mjs
+        # relecture 2 (MOYEN 3) : le contrôleur exécuté est celui déjà en ligne (origin/main), jamais celui du lot contrôlé
+        # (1re fois seulement, quand main ne l'a pas encore : celui du lot)
+        run: |
+          git fetch -q origin main
+          if git cat-file -e origin/main:scripts/controle-lot.mjs 2>/dev/null; then git show origin/main:scripts/controle-lot.mjs > /tmp/controle-lot.mjs; else cp scripts/controle-lot.mjs /tmp/controle-lot.mjs; fi
+          node /tmp/controle-lot.mjs
       - run: npm ci --no-audit --no-fund
       # 16/12/2026 : openpyxl pour que tests/tableau-sites-excel.test.js tourne (sauté sans lui : D283 avait cassé l'Excel sans alerte)
       - run: python3 -m pip install --quiet --break-system-packages openpyxl || python3 -m pip install --quiet openpyxl
