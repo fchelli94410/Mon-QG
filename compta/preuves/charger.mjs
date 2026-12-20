@@ -23,7 +23,7 @@ async function jeton() {
   return (await r.json()).value;
 }
 /** @param {string} q @param {any} [corps] */
-async function appli(q, corps) {
+export async function appli(q, corps) {
   const entetes = { Authorization: `Bearer ${await jeton()}`, 'Content-Type': 'application/json' };
   const r = corps
     ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) })

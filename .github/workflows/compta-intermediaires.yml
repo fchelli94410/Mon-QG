@@ -1,0 +1,33 @@
+# Comptes intermédiaires (plan de reconstruction, docs/PLAN-RECONSTRUCTION.md, étape 3 ; règles 4, 6, 11). Sans IA, lecture seule.
+# Lit les pièces des plateformes, gérants et conciergeries (config/intermediaires.json) depuis OneDrive par l'appli, les relie
+# au centime aux lignes du journal de banque (étape 2B) et compare les totaux de l'année au FEC du cabinet. Un écart ne bloque
+# plus s'il est inscrit dans compta/ecarts-acceptes.json. Journal public : aucun montant, aucun libellé, aucun nom de fichier.
+name: Comptes intermédiaires (compta)
+on:
+  schedule:
+    - cron: '10 6 * * *' # chaque nuit, après le journal de banque (5 h 40 UTC)
+  workflow_dispatch:
+    inputs:
+      an:
+        description: 'année à juger (vide = année passée)'
+        required: false
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-intermediaires
+  cancel-in-progress: false
+jobs:
+  intermediaires:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
+      - name: Juger les comptes intermédiaires
+        env:
+          AN: ${{ inputs.an }}
+        run: node compta/preuves/intermediaires.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"

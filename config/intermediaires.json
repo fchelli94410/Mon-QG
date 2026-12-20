@@ -1,0 +1,315 @@
+{
+  "_source": "Plan de reconstruction (docs/PLAN-RECONSTRUCTION.md), étape 3, créé le 20/12/2026 : une source par intermédiaire et par bien. Pièces rangées par Franck dans <racine>/LMNP<aa>/<dossier> (OneDrive). banque : motif du libellé de l'opération et fenêtre en jours autour de la date de la pièce. fec : libellé des écritures du cabinet et comptes de chaque total lu. Aucun montant ni numéro de compte (dépôt public, règle 11). banque.toutRelier : chaque opération de l'année de l'intermédiaire doit avoir sa pièce ; banque.comptes : codes des banques concernées. fec.totaux.<clé>.libelle remplace le libellé commun pour ce total. Montants « clé:bien » quand une pièce couvre plusieurs biens. nonJuges : montants lus sans total au FEC, avec la raison écrite (sinon écart).",
+  "racine": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP",
+  "fec": "tests/donnees/lmnp-fec-{an}.txt",
+  "sources": [
+    {
+      "id": "cleerz-courbevoie",
+      "intermediaire": "Cleerz (conciergerie)",
+      "bien": "Courbevoie",
+      "compteIntermediaire": "401 Cleerz",
+      "dossier": "Courbevoie",
+      "motif": "^\\d{4}-\\d\\d(-\\d\\d)? - Cleerz - Facture .*\\.pdf$",
+      "lecteur": "cleerz-facture",
+      "banque": {
+        "sens": "debit",
+        "libelle": "cleerz|super ?bnb",
+        "avantJours": 0,
+        "apresJours": 60,
+        "toutRelier": true
+      },
+      "fec": {
+        "libelle": "cleerz",
+        "totaux": {
+          "ttc": {
+            "comptes": [
+              "622620",
+              "615200",
+              "606300"
+            ],
+            "sens": "debit"
+          },
+          "commission": {
+            "comptes": [
+              "622620"
+            ],
+            "sens": "debit"
+          },
+          "encaisse": {
+            "comptes": [
+              "706500"
+            ],
+            "sens": "credit"
+          }
+        }
+      }
+    },
+    {
+      "id": "baltard-montevrain",
+      "intermediaire": "Immo Baltard (gérant)",
+      "bien": "Montévrain (studio, lot 00433)",
+      "compteIntermediaire": "467 Baltard",
+      "dossier": "Montévrain",
+      "motif": "^\\d{4}-\\d\\d - Baltard - CRG détail lot 00433 .*\\.pdf$",
+      "lecteur": "baltard-crg-lot",
+      "banque": {
+        "sens": "credit",
+        "libelle": "baltard",
+        "avantJours": 0,
+        "apresJours": 45
+      },
+      "fec": {
+        "libelle": "studio montevrain",
+        "totaux": {
+          "encaisse": {
+            "comptes": [
+              "706400"
+            ],
+            "sens": "credit"
+          },
+          "honoraires": {
+            "comptes": [
+              "622620"
+            ],
+            "sens": "debit"
+          },
+          "charges": {
+            "comptes": [
+              "614000"
+            ],
+            "sens": "debit"
+          },
+          "net": {
+            "comptes": [
+              "108000"
+            ],
+            "sens": "debit"
+          }
+        }
+      }
+    },
+    {
+      "id": "baltard-virements",
+      "intermediaire": "Immo Baltard (gérant)",
+      "bien": "Montévrain (récapitulatif des 3 lots)",
+      "compteIntermediaire": "467 Baltard",
+      "dossier": "Montévrain",
+      "motif": "^\\d{4}-\\d\\d - Baltard - Compte rendu de gérance \\(CRG\\) - .*\\.pdf$",
+      "lecteur": "baltard-crg-recap",
+      "banque": {
+        "sens": "credit",
+        "libelle": "baltard",
+        "avantJours": 0,
+        "apresJours": 15,
+        "toutRelier": true
+      }
+    },
+    {
+      "id": "poulet-le-havre",
+      "intermediaire": "Cabinet Poulet (gérant)",
+      "bien": "Le Havre",
+      "compteIntermediaire": "467 Poulet",
+      "dossier": "Le Havre",
+      "motif": "^\\d{4}-\\d\\d - Poulet - Relevé de gérance - .*\\.pdf$",
+      "lecteur": "poulet-releve-gerance",
+      "banque": {
+        "sens": "credit",
+        "libelle": "cabinet (m\\.)?poulet",
+        "avantJours": 0,
+        "apresJours": 10,
+        "toutRelier": true
+      },
+      "fec": {
+        "libelle": "poulet immo",
+        "totaux": {
+          "loyers": {
+            "comptes": [
+              "706200"
+            ],
+            "sens": "credit"
+          },
+          "charges": {
+            "comptes": [
+              "622620",
+              "614000",
+              "615200"
+            ],
+            "sens": "debit"
+          },
+          "net": {
+            "comptes": [
+              "108000"
+            ],
+            "sens": "debit"
+          }
+        }
+      }
+    },
+    {
+      "id": "booking-saint-maurice",
+      "intermediaire": "Booking.com (plateforme)",
+      "bien": "Saint-Maurice",
+      "compteIntermediaire": "411 Booking",
+      "dossier": "Saint-Maurice",
+      "motif": "^\\d{4}-\\d\\d - Booking - Facture commission - .*\\.pdf$",
+      "lecteur": "booking-facture",
+      "banque": {
+        "sens": "credit",
+        "libelle": "booking",
+        "comptes": [
+          "SG"
+        ],
+        "avantJours": 0,
+        "apresJours": 45,
+        "toutRelier": true
+      },
+      "fec": {
+        "libelle": "booking",
+        "totaux": {
+          "ventes": {
+            "comptes": [
+              "706300"
+            ],
+            "sens": "credit"
+          },
+          "commission": {
+            "comptes": [
+              "622620"
+            ],
+            "sens": "debit"
+          }
+        }
+      }
+    },
+    {
+      "id": "conciergerie-arles",
+      "intermediaire": "Conciergerie arlésienne",
+      "bien": "Arles",
+      "compteIntermediaire": "401 Conciergerie arlésienne",
+      "dossier": "Arles",
+      "motif": "^\\d{4} - Conciergerie arlésienne - Facture annuelle - .*\\.pdf$",
+      "lecteur": "conciergerie-arles-facture",
+      "banque": {
+        "sens": "debit",
+        "libelle": "concierg",
+        "avantJours": 0,
+        "apresJours": 120
+      },
+      "fec": {
+        "libelle": "conciergerie arlesienne",
+        "totaux": {
+          "ttc": {
+            "comptes": [
+              "622620",
+              "615200"
+            ],
+            "sens": "debit"
+          },
+          "percu": {
+            "comptes": [
+              "706100"
+            ],
+            "sens": "credit"
+          }
+        }
+      }
+    },
+    {
+      "id": "abritel",
+      "intermediaire": "Abritel (plateforme)",
+      "bien": "Saint-Maurice, Arles, Courbevoie",
+      "compteIntermediaire": "411 Abritel",
+      "dossier": "Saint-Maurice",
+      "motif": "^\\d{4} - Abritel Revenus .*\\.csv$",
+      "lecteur": "abritel-revenus",
+      "proprietes": {
+        "1688565": "saint-maurice",
+        "1884850": "arles",
+        "2034633": "courbevoie"
+      },
+      "banque": {
+        "sens": "credit",
+        "libelle": "abritel",
+        "avantJours": 0,
+        "apresJours": 5,
+        "toutRelier": true
+      },
+      "fec": {
+        "libelle": "abritel",
+        "totaux": {
+          "brut:saint-maurice": {
+            "comptes": [
+              "706300"
+            ],
+            "sens": "credit"
+          },
+          "frais:saint-maurice": {
+            "comptes": [
+              "622620"
+            ],
+            "sens": "debit",
+            "libelle": "st maurice abritel"
+          },
+          "brut:arles": {
+            "comptes": [
+              "706100"
+            ],
+            "sens": "credit"
+          },
+          "frais:arles": {
+            "comptes": [
+              "622620"
+            ],
+            "sens": "debit",
+            "libelle": "arles abritel"
+          }
+        }
+      },
+      "nonJuges": {
+        "brut:courbevoie": "Courbevoie passe au FEC par les mois du rapport Cleerz (source cleerz-courbevoie, total encaisse) ; écarts de montants Cleerz/Abritel à l'étape 4",
+        "frais:courbevoie": "idem brut:courbevoie"
+      }
+    },
+    {
+      "id": "airbnb",
+      "intermediaire": "Airbnb (plateforme, compte de Franck)",
+      "bien": "Saint-Maurice, Courbevoie",
+      "compteIntermediaire": "411 Airbnb",
+      "depot": "tests/donnees/nuits/Airbnb - Montant payé - toutes dates (export 2026-12-08).csv",
+      "lecteur": "airbnb-montant-paye",
+      "annonces": {
+        "saint-maurice": "Porte De Paris",
+        "courbevoie": "La Défense"
+      },
+      "banque": {
+        "sens": "credit",
+        "libelle": "airbnb",
+        "avantJours": 0,
+        "apresJours": 5,
+        "ignorerJusqua": 1,
+        "toutRelier": true
+      },
+      "fec": {
+        "libelle": "airbnb 4e trim",
+        "totaux": {
+          "brut:saint-maurice": {
+            "comptes": [
+              "706300"
+            ],
+            "sens": "credit"
+          },
+          "frais:saint-maurice": {
+            "comptes": [
+              "622620"
+            ],
+            "sens": "debit"
+          }
+        }
+      },
+      "nonJuges": {
+        "brut:courbevoie": "Courbevoie passe au FEC par les mois du rapport Cleerz (source cleerz-courbevoie, total encaisse, méthode nette) ; présentation brute à l'étape 4",
+        "frais:courbevoie": "idem brut:courbevoie"
+      }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// Robot « Comptes intermédiaires » (plan de reconstruction, étape 3 ; règles 4, 6, 11). Sans IA. Lecture seule.
+//   node compta/preuves/intermediaires.mjs --an=2025
+// Pour chaque source de config/intermediaires.json (un intermédiaire, un ou plusieurs biens) : télécharge ses pièces depuis
+// OneDrive par l'appli (/api/compta, dossiers LMNP<aa> et LMNP<aa-1>) ou les lit dans le dépôt (source « depot »), les lit
+// (compta/preuves/pieces.js), prend les lignes du journal de banque déjà chargées (étape 2B) et le FEC du cabinet de l'année,
+// puis juge (compta/preuves/intermediaires.js) : chaque mouvement d'une pièce = une opération de banque au centime, chaque
+// opération de l'intermédiaire a sa pièce, totaux de l'année = FEC, solde au 31/12 expliqué. Un écart ne bloque plus s'il est
+// inscrit dans compta/ecarts-acceptes.json avec la même empreinte.
+// Journal PUBLIC : aucun montant, aucun libellé de banque, aucun nom de fichier ; « OK » ou « ÉCART <source> : raison ».
+// Code de sortie 1 au moindre écart non inscrit, pièce injoignable ou FEC absent.
+
+import crypto from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
+import { LECTEURS, VERSION_PIECES } from './pieces.js';
+import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
+const AN = Number(args.an);
+const RACINE = new URL('../../', import.meta.url);
+
+/** texte d'une pièce : PDF lu par pdftotext -layout, CSV ou texte en UTF-8 */
+export const texteDePiece = (/** @type {string} */ nom, /** @type {Buffer} */ octets) => (/\.pdf$/i.test(nom) ? texteDuPdf(octets) : octets.toString('utf8'));
+
+/**
+ * écarts inscrits qui ne correspondent plus à aucun écart du juge (à retirer du registre : jamais silencieux)
+ * @param {{ source: string, cle: string }[]} inscrits @param {Record<string, { cle: string }[]>} vus clés inscrites retrouvées par source
+ */
+export function inscritsOrphelins(inscrits, vus) {
+  return inscrits.filter((i) => vus[i.source] && !vus[i.source].some((c) => c.cle === i.cle));
+}
+
+async function main() {
+  if (!AN) throw new Error('--an=AAAA manquant');
+  const cfg = JSON.parse(readFileSync(new URL('config/intermediaires.json', RACINE), 'utf8'));
+  const inscrits = JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || [];
+  const cheminFec = new URL(cfg.fec.replace('{an}', String(AN)), RACINE);
+  const fec = existsSync(cheminFec) ? lireFec(readFileSync(cheminFec, 'utf8')) : null;
+  const lignes = await appli(`op=lignes&an=${AN}`);
+  if (!lignes.ok) { console.log(`::error::journal de banque : ${sansChiffre(lignes.erreur)}`); process.exit(1); }
+  const pieces = await appli(`op=pieces&an=${AN}`);
+  if (!pieces.ok) { console.log(`::error::pièces des intermédiaires : ${sansChiffre(pieces.erreur)}`); process.exit(1); }
+  console.log(`${AN} : ${lignes.lignes.length} lignes de banque, FEC ${fec ? 'lu' : 'ABSENT'}, lecteurs ${VERSION_PIECES}`);
+  let bloquants = 0;
+  /** @type {Record<string, { cle: string }[]>} */ const vus = {};
+  for (const s of cfg.sources) {
+    const lire = LECTEURS[s.lecteur];
+    if (!lire) { bloquants++; console.log(`ÉCART ${s.id} : lecteur inconnu`); continue; }
+    /** @type {any[]} */ const docs = [];
+    let illisibles = 0, nb = 0;
+    if (s.depot) {
+      const f = new URL(s.depot, RACINE);
+      if (!existsSync(f)) { bloquants++; console.log(`ÉCART ${s.id} : export du dépôt absent`); continue; }
+      nb = 1; docs.push(...lire(readFileSync(f, 'utf8'), s.depot.split('/').pop(), s));
+    } else {
+      const liste = pieces.sources.find((/** @type {any} */ x) => x.id === s.id) || { annee: [], precedente: [] };
+      for (const [f, precedente] of [...liste.precedente.map((/** @type {any} */ x) => [x, true]), ...liste.annee.map((/** @type {any} */ x) => [x, false])]) {
+        const p = await appli(`op=piece&source=${encodeURIComponent(s.id)}&id=${encodeURIComponent(f.id)}`);
+        const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
+        if (!octets || crypto.createHash('sha256').update(octets).digest('hex') !== p.empreinte) { illisibles++; continue; }
+        nb++;
+        // pièce du dossier de l'année d'avant : sert seulement à relier un paiement de janvier (jamais jugée ici)
+        try { docs.push(...lire(texteDePiece(f.nom, octets), f.nom, s).map((d) => (precedente ? { ...d, precedente: true } : d))); } catch { illisibles++; }
+      }
+      if (!liste.annee.length) { bloquants++; console.log(`ÉCART ${s.id} : aucune pièce ${AN} rangée`); continue; }
+    }
+    if (illisibles) { bloquants++; console.log(`ÉCART ${s.id} : ${illisibles} pièce(s) injoignable(s) ou illisible(s)`); }
+    // 1er passage : relever les valeurs des écarts ; le serveur les signe (HMAC, clé gardée chez lui) ; 2e passage : juger
+    /** @type {{ source: string, cle: string, valeur: string|number }[]} */ const valeurs = [];
+    jugerSource(s, docs, lignes.lignes, fec, AN, [], (c, v) => { valeurs.push({ source: s.id, cle: c, valeur: v }); return '0000000000000000'; });
+    const sig = valeurs.length ? await appli('op=empreintes', { valeurs }) : { ok: true, empreintes: [] };
+    if (!sig.ok || !Array.isArray(sig.empreintes) || sig.empreintes.length !== valeurs.length || sig.empreintes.some((e) => !/^[0-9a-f]{16}$/.test(String(e)))) { bloquants++; console.log(`ÉCART ${s.id} : empreintes des écarts indisponibles (${sansChiffre(sig.erreur)})`); continue; }
+    const table = new Map(valeurs.map((v, i) => [JSON.stringify([v.cle, v.valeur]), sig.empreintes[i]]));
+    const j = jugerSource(s, docs, lignes.lignes, fec, AN, inscrits, (c, v) => /** @type {string} */ (table.get(JSON.stringify([c, v]))));
+    vus[s.id] = j.inscrits;
+    // raisons et notes du juge : sans montant par construction (périodes, nombres de lignes, empreintes)
+    for (const e of j.ecarts) { bloquants++; console.log(`ÉCART ${s.id} : ${e}`); }
+    for (const n of j.notes) console.log(`  ${s.id} : ${n}`);
+    console.log(`${s.id} : ${j.ok && !illisibles ? 'OK' : 'ÉCART'} — ${nb} fichier(s), ${j.pieces} pièce(s) ${AN}, mouvements reliés ${j.relies}/${j.attendus}, totaux = FEC ${j.totauxOk}/${j.totaux}, écarts inscrits ${j.inscrits.length}`);
+  }
+  if (fec) {
+    const c = couvertureFec(fec, cfg.sources, AN);
+    for (const d of c.doubles) { bloquants++; console.log(`ÉCART couverture du FEC : ${d}`); }
+    console.log(`couverture du FEC : écritures hors des sources de l'étape 3 (classement jugé à l'étape 4) : ${Object.entries(c.horsSources).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}`);
+  }
+  for (const o of inscritsOrphelins(inscrits, vus)) { bloquants++; console.log(`ÉCART registre : écart inscrit ${o.source} › ${o.cle} disparu (à retirer de compta/ecarts-acceptes.json)`); }
+  console.log(`${AN} : ${bloquants ? `${bloquants} ÉCART(S) non inscrit(s)` : 'OK, tous les écarts sont inscrits'}`);
+  process.exit(bloquants ? 1 : 0);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.log(`::error::comptes intermédiaires : ${sansChiffre(e.message)}`); process.exit(1); });

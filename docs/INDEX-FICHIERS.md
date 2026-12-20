@@ -222,6 +222,7 @@
 | `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, mail reçu d'une ligne (`op=mail`) ; brouillon de réponse et bouton « Envoyer » retirés (RET2, C84) |
 | `api/compta.js` | 18/12 (plan de reconstruction, étape 2B) : journal de banque, réservé au robot « Journal de banque » de main (jeton GitHub) : relevés des comptes suivis, PDF d'un relevé, chargement en ajout seul (écriture seulement depuis compta-journal.yml), lignes d'un relevé, état |
 | `api/_compta_journal.js` | 18/12 (étape 2B) : liste OneDrive des relevés des comptes suivis (config/comptes-suivis.json), téléchargement limité à ces relevés, contrôle de la lecture (empreinte, version, page, juge), ajout en base (compta_releves, compta_lignes) avec reprise d'un chargement coupé sans réécriture, juge de la base |
+| `api/_compta_intermediaires.js` | 20/12 (plan de reconstruction, étape 3) : pièces des intermédiaires (config/intermediaires.json) listées dans OneDrive (LMNP<aa> et LMNP<aa-1>), téléchargement limité au dossier et au motif de la source, lignes du journal de banque de l'année et du 1er trimestre suivant ; lecture seule, réservé au robot « Comptes intermédiaires » |
 | `api/login.js` | Connexion à l'appli (mot de passe, cookie 1 an), déconnexion |
 | `api/auth/callback.js` | Retour de Microsoft après la connexion Outlook (codes rangés en cookies protégés) |
 | `api/auth/login.js` | Adresse de connexion Microsoft, déconnexion Outlook de l'appareil |
@@ -459,6 +460,7 @@
 |---|---|
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
 | `config/comptes-suivis.json` | 18/12 (plan de reconstruction, règle 10) : comptes bancaires suivis pour la compta (banque, dossier, motif du nom des relevés sans numéro complet, début, fin, entités) |
+| `config/intermediaires.json` | 20/12 (plan de reconstruction, étape 3) : une source par intermédiaire (plateforme, gérant, conciergerie) : dossier et motif des pièces, lecteur, règle de banque (sens, libellé, fenêtre, banques), totaux comparés au FEC du cabinet, montants non jugés avec leur raison ; aucun montant |
 | `config/sauvegarde-cle-publique.pem` | C115 (13/12) : clé PUBLIQUE qui chiffre la sauvegarde et l’export de nuit (scripts/verrouiller.sh) ; la clé privée n’est jamais dans le dépôt |
 | `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
 | `config/profil.json` | Profil de l'utilisateur (T13, 07/12) : prénom, nom, présentation pour l'IA, dossiers OneDrive (Claude, pièces reçues, impôts par année avec <an>, règles des mails), nom et motif du cabinet comptable ; lu par api/_config.js (PROFIL, dossierProfil, CABINET) |
@@ -490,6 +492,7 @@
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
 | `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/compta-journal.yml` | 18/12 (plan de reconstruction, étape 2B) : robot « Journal de banque », sans IA : juge rejouable de l'année passée chaque nuit (lecture seule) ; à la demande, ajoute en base les relevés jugés justes (compta/preuves/charger.mjs) |
+| `.github/workflows/compta-intermediaires.yml` | 20/12 (plan de reconstruction, étape 3) : robot « Comptes intermédiaires », sans IA, chaque nuit, lecture seule : pièces des intermédiaires ↔ journal de banque au centime, totaux = FEC, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/intermediaires.mjs) |
 | `.github/workflows/chiffrer-donnees-test.yml` | D120 (13/12) : à la demande, chiffre chez GitHub un fichier de vraies données de test, retire la copie en clair et pousse sur une branche claude/… |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |

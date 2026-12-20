@@ -1,0 +1,87 @@
+// Étape 3 du plan de reconstruction (docs/PLAN-RECONSTRUCTION.md, règles 6, 11) : pièces des intermédiaires (plateformes,
+// gérants, conciergeries) et lignes du journal de banque, servies au robot « Comptes intermédiaires »
+// (compta/preuves/intermediaires.mjs). Le serveur ne lit rien lui-même : il liste, télécharge (avec contrôle du chemin et du
+// motif de config/intermediaires.json) et rend les lignes déjà chargées par le robot « Journal de banque ». Lecture seule.
+// Erreurs sans montant ni nom de fichier (journal public des robots).
+
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+import { enfants, rest, SUIVIS } from './_compta_journal.js';
+import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
+
+const req = createRequire(import.meta.url);
+/** @type {{ racine: string, sources: { id: string, dossier?: string, motif?: string, depot?: string }[] }} */
+export const INTERMEDIAIRES = req('../config/intermediaires.json');
+const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
+
+/** dossier d'année d'une source : <racine>/LMNP<aa>/<dossier> */
+export const dossierAnnee = (/** @type {string} */ dossier, /** @type {number} */ an) => `${INTERMEDIAIRES.racine}/LMNP${String(an).slice(-2)}/${dossier}`;
+
+/**
+ * Pièces de chaque source rangée dans OneDrive, dossiers de l'année et de l'année précédente (rapprochement d'un paiement de
+ * janvier). Les sources « depot » (export gardé dans le dépôt) ne sont pas listées ici.
+ * @param {string} at jeton OneDrive @param {number} an
+ */
+export async function listerPieces(at, an) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const sources = [];
+  for (const s of INTERMEDIAIRES.sources) {
+    if (!s.dossier || !s.motif) continue;
+    const re = new RegExp(s.motif);
+    const [a, p] = await Promise.all([enfants(at, dossierAnnee(s.dossier, an)), enfants(at, dossierAnnee(s.dossier, an - 1))]);
+    const garder = (/** @type {{nom:string,id:string}[]} */ l) => l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
+    sources.push({ id: s.id, annee: garder(a), precedente: garder(p) });
+  }
+  return { ok: true, an, sources };
+}
+
+/** télécharge une pièce d'une source (refus si elle n'est pas dans un dossier LMNP<aa>/<dossier> ou ne suit pas le motif) */
+export async function telechargerPiece(/** @type {string} */ at, /** @type {string} */ sourceId, /** @type {string} */ itemId) {
+  const s = INTERMEDIAIRES.sources.find((x) => x.id === sourceId);
+  if (!s || !s.dossier || !s.motif) throw new Error('source inconnue');
+  const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!m.ok) throw new Error(`OneDrive ${m.status} (pièce)`);
+  const meta = await m.json();
+  const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
+  const bon = parent.startsWith(`${INTERMEDIAIRES.racine}/LMNP`) && /^LMNP\d\d$/.test(parent.slice(INTERMEDIAIRES.racine.length + 1).split('/')[0])
+    && parent.endsWith(`/${s.dossier}`) && parent.split('/').length === INTERMEDIAIRES.racine.split('/').length + 2;
+  if (!bon || !new RegExp(s.motif).test(meta.name)) throw new Error('fichier hors des pièces de la source');
+  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
+  const octets = Buffer.from(await r.arrayBuffer());
+  return { nom: meta.name, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
+}
+
+/**
+ * Lignes du journal de banque datées de l'année et du 1er trimestre suivant (paiements d'après le 31/12), version du lecteur
+ * en vigueur, avec le code de la banque du compte suivi (règle de banque des sources).
+ * @param {number} an @param {(c: string) => Promise<any>} [base]
+ */
+export async function lignesDuJournal(an, base = rest) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const v = encodeURIComponent(VERSION_LECTEUR);
+  const out = [];
+  for (let o = 0; ; o += 1000) {
+    const p = await base(`compta_lignes?version_lecteur=eq.${v}&date_op=gte.${an}-01-01&date_op=lte.${an + 1}-03-31&select=compte,releve,rang,date_op,montant,libelle&order=id&limit=1000&offset=${o}`) || [];
+    out.push(...p);
+    if (p.length < 1000) break;
+  }
+  const banque = Object.fromEntries(SUIVIS.comptes.map((c) => [c.id, c.banque]));
+  return { ok: true, an, lignes: out.map((l) => ({ compte: banque[l.compte] || l.compte, date: l.date_op, montant: Number(l.montant), libelle: l.libelle, releve: l.releve, rang: l.rang })) };
+}
+
+/**
+ * Empreintes des écarts (registre compta/ecarts-acceptes.json) : HMAC-SHA256 avec une clé tirée d'un secret du serveur, pour
+ * qu'on ne retrouve pas la valeur (montant, liste de mouvements) en essayant toutes les valeurs (règles 4 et 11). La clé ne
+ * quitte jamais le serveur ; si le secret change, toutes les empreintes changent et les écarts redeviennent bloquants.
+ * @param {{ source: string, cle: string, valeur: string|number }[]} valeurs
+ * @param {string} [secret]
+ */
+export function empreintesEcarts(valeurs, secret = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim()) {
+  if (!secret || secret.length < 16) throw new Error('clé des empreintes absente sur le serveur');
+  const ok = (/** @type {any} */ v) => v && typeof v === 'object' && typeof v.source === 'string' && typeof v.cle === 'string' && v.cle.length <= 200
+    && ((typeof v.valeur === 'number' && Number.isFinite(v.valeur)) || (typeof v.valeur === 'string' && v.valeur.length <= 20000));
+  if (!Array.isArray(valeurs) || valeurs.length > 2000 || !valeurs.every(ok)) throw new Error('liste d\'écarts illisible');
+  const cle = crypto.createHmac('sha256', secret).update('mon-qg|ecarts-compta|v1').digest();
+  return valeurs.map((v) => crypto.createHmac('sha256', cle).update(`${String(v.source)}|${String(v.cle)}|${String(v.valeur)}`).digest('hex').slice(0, 16));
+}

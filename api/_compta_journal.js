@@ -19,7 +19,7 @@ const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent)
 export const compteSuivi = (/** @type {string} */ id) => SUIVIS.comptes.find((c) => c.id === id) || null;
 
 /** relevés (nom + id OneDrive) d'un compte suivi pour un dossier d'année ; dossier absent = liste vide */
-async function enfants(/** @type {string} */ at, /** @type {string} */ dossier) {
+export async function enfants(/** @type {string} */ at, /** @type {string} */ dossier) {
   /** @type {{ nom: string, id: string }[]} */ const out = [];
   let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file&$top=200`;
   while (url) {
@@ -69,7 +69,7 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
 const urlBase = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const cleBase = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
 /** @param {string} c @param {{ method?: string, body?: any, prefer?: string }} [o] */
-async function rest(c, { method = 'GET', body, prefer } = {}) {
+export async function rest(c, { method = 'GET', body, prefer } = {}) {
   if (!urlBase() || !cleBase()) throw new Error('base pas branchée');
   const r = await fetch(`${urlBase()}/rest/v1/${c}`, {
     method,

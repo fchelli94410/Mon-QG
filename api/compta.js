@@ -6,7 +6,11 @@
 //   POST ?op=charger                   { compte, id, lecture } : ajout seul, après contrôle de l'empreinte et du juge ;
 //                                      seulement depuis compta-journal.yml sur main (job_workflow_ref du jeton), version = sha du jeton
 //   GET  ?op=journal&empreinte=SHA     lignes chargées d'un relevé (juge rejouable)
-// Aucune réponse ne contient de montant hors des ops pdf/journal (lues seulement par le robot, jamais imprimées).
+//   GET  ?op=lignes&an=AAAA            lignes du journal de l'année et du 1er trimestre suivant (étape 3, robot « Comptes intermédiaires »)
+//   GET  ?op=pieces&an=AAAA            pièces des intermédiaires (config/intermediaires.json), dossiers LMNP<aa> et LMNP<aa-1>
+//   GET  ?op=piece&source=ID&id=ITEM   une pièce d'une source (base64) et son empreinte
+//   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
+// Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
 /** @param {any} res @param {number} status @param {any} body */
@@ -38,10 +42,22 @@ export default async function handler(req, res) {
   try {
     if (op === 'etat') return send(res, 200, await j.etatJournal());
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
+    const im = await import('./_compta_intermediaires.js');
+    // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
+    if (['lignes', 'pieces', 'piece', 'empreintes'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+      return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
+    }
+    if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
+    if (op === 'empreintes' && req.method === 'POST') return send(res, 200, { ok: true, empreintes: im.empreintesEcarts((await corps(req)).valeurs) });
     const { jetonServeur } = await import('./_tri.js');
     const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
     if (!at) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible' });
     if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an'))));
+    if (op === 'pieces') return send(res, 200, await im.listerPieces(at, Number(u.get('an'))));
+    if (op === 'piece') {
+      const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''));
+      return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });
+    }
     if (op === 'pdf') {
       const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''));
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
