@@ -102,5 +102,9 @@ test('règle 11 : FEC, grand livre LMNP 2025 et exports des plateformes ne sont 
   }
   const nuits = suivis.filter((f) => f.startsWith('tests/donnees/nuits/'));
   assert.ok(nuits.length >= 5 && nuits.every((f) => f.endsWith('.enc')), 'exports des plateformes : seulement chiffrés');
+  // relevés de banque (FCI, Chelsy, perso), papiers de prêt, FEC Chelsy 2024, relevé PayPal : seulement chiffrés
+  const reels = suivis.filter((f) => /^tests\/donnees\/(releves-[\w-]+\/|prets\/|chelsy-fec-|[^/]*Releve PayPal)/.test(f));
+  assert.ok(reels.length >= 40, 'relevés et papiers chiffrés présents');
+  assert.deepEqual(reels.filter((f) => !f.endsWith('.enc')), [], 'relevés et papiers en clair interdits (dépôt public)');
   assert.match(lire('.gitignore'), /tests\/donnees\/lmnp-fec-2025\.txt/);
 });
