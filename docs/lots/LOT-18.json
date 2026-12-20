@@ -1,0 +1,14 @@
+{
+  "lot": "18",
+  "objet": "Étape 5 : pièces au montant lu par OCR reliées par la banque (+ocr), avis d'impôt +90 j, pièce après la fin des lignes lues (joindre-4)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants aebebdba00718664f (non), ab6ce175ec586a4fb (non), a0d5f9bda00036b03 (non), a0f7807a05fbf26f1 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "bb196676722a4f06b92f8e1a66fd7b7b8c96e0a7",
+  "relu": "04fda5fd76a0c0a3155cb0262c9d178dff7ac6c9",
+  "rapport": "docs/lots/LOT-18-relecture.md",
+  "rapport_sha256": "913b196384ea07536e58bc0a6a695df2e6f99ca38a8f1449bb2de80bdbe5ba6a",
+  "tests": "tests/compta-lot18.test.js + compta-lot17 + compta-base 106/106 ; npm test complet sur 04fda5f",
+  "restes": "MINEUR : convention −10 j ; fenêtre +90 d'un avis retiré ; dates de passage. Hors lot : pièces payées par un gérant (plan de la base, lot 2)."
+}
