@@ -115,7 +115,7 @@ test('factures d\'une même référence de paiement : chaque facture et leur som
   const t = facture('3 mars 2025', 'REF0A1', '10,00') + facture('3 mars 2025', 'REF0A1', '2,50') + facture('9 mai 2025', 'REF0B2', '7,00');
   const r = paiementsDuTexte(t, MOTIFS);
   assert.deepEqual(r.map((x) => x.montant), [1000, 250, 700, 1250]);
-  assert.deepEqual(r[3], { montant: 1250, debut: '2025-02-16', fin: '2025-04-02', par: 'somme' });
+  assert.deepEqual(r[3], { montant: 1250, debut: '2025-02-16', fin: '2025-04-02', par: 'somme', hors: null });
   assert.deepEqual(paiementsDuTexte(t, undefined), []);
   assert.deepEqual(paiementsDuTexte('Total à payer 3,00 €', MOTIFS), [], 'sans date avant le total : rien');
 });
@@ -148,4 +148,23 @@ test('pièces nommées avec le jour (« AAAA-MM-JJ - … ») listées et datées
   for (const n of ['2026-01-31 - Facture - Vendeur - Arles.pdf', '2025-03 - Eau.pdf', '2025 - Taxe.pdf']) assert.ok(re.test(n), n);
   for (const n of ['2025-3 - Eau.pdf', 'Facture 2025.pdf', '2025-01-31 - Eau.txt']) assert.ok(!re.test(n), n);
   assert.deepEqual(fenetreDuNom('2026-01-31 - Facture.pdf'), fenetreDuNom('2026-01 - Facture.pdf'));
+});
+
+test('relier-4 : part « hors bien » lue sur l\'en-tête de chaque facture du paiement (valeurs inventées)', async () => {
+  const { paiementsDuTexte } = await import('../compta/preuves/relier.js');
+  const page = (/** @type {string} */ entete, /** @type {string} */ total) => `${entete}\nVILLE\nVeuillez contacter le Service Client ici     Référence de paiement REF0A1\nDate de la facture 3 mars 2025\nTotal à payer ${total} €\n`;
+  const motifs = { ...MOTIFS, entetesHorsBien: ['SOCIETE TEST'] };
+  const t = [page('PARTICULIER TEST', '10,00'), page('SOCIETE TEST', '2,50')].join('\f');
+  assert.deepEqual(paiementsDuTexte(t, motifs).map((x) => [x.montant, x.par, x.hors]), [[1000, 'facture', 0], [250, 'facture', 250], [1250, 'somme', 250]]);
+  // page sans en-tête après une page « société » : part inconnue, jamais héritée
+  const sansEntete = page('SOCIETE TEST', '2,50') + '\f' + '3 mars 2025\nRéférence de paiement REF0B2\nTotal à payer 7,00 €';
+  assert.deepEqual(paiementsDuTexte(sansEntete, motifs).map((x) => x.hors), [250, null]);
+  // sans en-tête lisible : part inconnue (null), jamais 0 par défaut
+  assert.deepEqual(paiementsDuTexte('3 mars 2025\nRéférence de paiement REF0A1\nTotal à payer 4,00 €', motifs).map((x) => x.hors), [null]);
+  const r = relierPieces([l('a', '2025-03-05', -1250, 'VENDEUR')], [p('Arles', '2026-01-31 - Facture - Vendeur.pdf', 'vendeur\n' + t)], motifs);
+  assert.deepEqual(r.reliees.map((x) => [x.par, x.hors]), [['somme', 250]]);
+  // deux factures au même montant aux en-têtes différents : part inconnue
+  const deux = [page('PARTICULIER TEST', '3,00'), page('SOCIETE TEST', '3,00')].join('\f').replace(/REF0A1/g, (m, i) => (i > 100 ? 'REF0C3' : m));
+  const r2 = relierPieces([l('b', '2025-03-05', -300, 'VENDEUR')], [p('Arles', '2026-01-31 - Facture - Vendeur.pdf', 'vendeur\n' + deux)], motifs);
+  assert.deepEqual(r2.reliees.map((x) => x.hors), [null]);
 });

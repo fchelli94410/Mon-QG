@@ -70,7 +70,14 @@
     "paiements": {
       "_source": "Étape 5, relier-3 (20/12/2026) : factures de marketplace réunies dans une pièce rangée l'année suivante (lu sur une pièce Montévrain : 3 factures d'une même commande, même référence de paiement, somme = un seul débit N26 au centime). Total de chaque facture et référence de paiement qui le précède.",
       "total": "Total à payer\\s*(\\d[\\d \\u00a0.]*,\\d{2})",
-      "reference": "Référence de paiement[ \\t\\u00a0]+((?=[A-Z]*\\d)[A-Z0-9]{6,})"
+      "reference": "Référence de paiement[ \\t\\u00a0]+((?=[A-Z]*\\d)[A-Z0-9]{6,})",
+      "finEntete": "Veuillez contacter le Service Client",
+      "colonneEntete": 60,
+      "entetesHorsBien": [
+        "PANDA SERVICES",
+        "SAINT AMOUR"
+      ],
+      "_sourceEntetes": "relier-4 (20/12/2026) : 50 factures Amazon 2025 des dossiers des biens lues une par une et comparées au FEC du cabinet (606300) : le cabinet retient la facture quand l'en-tête (bloc nom et adresse en haut à gauche, avant « Veuillez contacter ») est celui du particulier, l'écarte quand il porte la société (PANDA SERVICES) ou le bateau (SAINT AMOUR) ; 49/50 (exception : une facture vendeur sans cet en-tête). Analyse : dossier du projet, etape-5/amazon-2025.md."
     }
   },
   "sources": [

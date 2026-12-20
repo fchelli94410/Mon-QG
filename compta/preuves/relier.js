@@ -11,7 +11,10 @@
 // « total à payer » est rattaché à la dernière référence de paiement et à la dernière date lues avant lui (motifs dans
 // config/intermediaires.json › piecesBiens.paiements) ; une facture et la somme des factures d'une même référence deviennent
 // des montants datés par le texte (de la 1re date − 15 jours à la dernière + 30 jours), en plus de la fenêtre du nom.
-export const VERSION_RELIER = 'relier-3';
+// relier-4 : la part d'un paiement dont les factures portent un en-tête « hors bien » (société, autre activité : motifs
+// `entetesHorsBien`) est lue facture par facture (règle du cabinet relevée sur 50 factures Amazon 2025, 49/50 : seules les
+// factures à l'en-tête du particulier sont en charge du bien).
+export const VERSION_RELIER = 'relier-4';
 
 // mots de banque qui ne désignent pas le marchand
 const COMMUNS = new Set('prlv prelevement sepa virement carte facture factures echeance paiement reglement retrait remise cheque recu emis inst motif creancier initial libelle mandat page releve comptes compte date client clients particuliers france paris sarl europe frais euros'.split(' '));
@@ -74,8 +77,8 @@ export function datesDuTexte(/** @type {string} */ texte) {
 /**
  * Factures d'un même paiement dans le texte d'une pièce. Chaque total (motif `total`, 1er groupe = montant) est rattaché à la
  * dernière référence (motif `reference`, 1er groupe) et à la dernière date lues avant lui. Sans motifs ou sans total : [].
- * @param {string} texte @param {{ total?: string, reference?: string } | undefined} motifs
- * @returns {{ montant: number, debut: string, fin: string, par: string }[]} chaque facture datée, puis chaque somme par référence (2 factures et plus)
+ * @param {string} texte @param {{ total?: string, reference?: string, finEntete?: string, colonneEntete?: number, entetesHorsBien?: string[] } | undefined} motifs
+ * @returns {{ montant: number, debut: string, fin: string, par: string, hors: number | null }[]} chaque facture datée (hors : centimes des factures à en-tête hors bien, null si l'en-tête n'est pas lu), puis chaque somme par référence (2 factures et plus)
  */
 export function paiementsDuTexte(texte, motifs) {
   if (!motifs?.total || !motifs?.reference) return [];
@@ -84,8 +87,24 @@ export function paiementsDuTexte(texte, motifs) {
   const refs = [...t.matchAll(new RegExp(motifs.reference, 'gi'))].map((m) => ({ pos: m.index ?? 0, ref: m[1] }));
   const dates = datesDuTexte(t);
   /** @type {Map<string, { montant: number, dates: string[], n: number }>} */ const parRef = new Map();
-  /** @type {{ montant: number, debut: string, fin: string, par: string }[]} */ const r = [];
+  /** @type {{ montant: number, debut: string, fin: string, par: string, hors: number | null }[]} */ const r = [];
   const vus = new Set();
+  // en-têtes : sur chaque page qui contient le motif `finEntete`, la colonne de gauche (`colonneEntete` caractères) avant lui ;
+  // une facture est « hors bien » si l'en-tête qui la précède contient un des motifs `entetesHorsBien` (relier-4)
+  /** @type {{ debut: number, fin: number, hors: boolean }[]} */ const entetes = [];
+  if (motifs.finEntete && Number.isInteger(motifs.colonneEntete) && Array.isArray(motifs.entetesHorsBien)) {
+    const hors = motifs.entetesHorsBien.map((x) => new RegExp(x, 'i'));
+    let debut = 0;
+    for (const page of t.split('\f')) {
+      const i = page.indexOf(motifs.finEntete);
+      if (i >= 0) {
+        const gauche = page.slice(0, i).split('\n').map((l) => l.slice(0, motifs.colonneEntete)).join(' ');
+        entetes.push({ debut, fin: debut + page.length, hors: hors.some((h) => h.test(gauche)) });
+      }
+      debut += page.length + 1;
+    }
+  }
+  /** @type {Map<string, number>} */ const horsParRef = new Map();
   for (const m of t.matchAll(new RegExp(motifs.total, 'gi'))) {
     const pos = m.index ?? 0;
     const v = [...montantsDuTexte(m[1])][0];
@@ -96,16 +115,20 @@ export function paiementsDuTexte(texte, motifs) {
     const bloc = `${d.pos}|${ref ? ref.pos : ''}|${v}`;
     if (vus.has(bloc)) continue;
     vus.add(bloc);
-    r.push({ montant: v, debut: decaler(d.iso, -MARGE_AVANT), fin: decaler(d.iso, MARGE_APRES), par: 'facture' });
+    // en-tête de la MÊME page seulement (une page sans en-tête lisible : part inconnue, jamais celle d'une autre page)
+    const e = entetes.find((x) => pos >= x.debut && pos <= x.fin);
+    const hors = e ? (e.hors ? v : 0) : null;
+    r.push({ montant: v, debut: decaler(d.iso, -MARGE_AVANT), fin: decaler(d.iso, MARGE_APRES), par: 'facture', hors });
     if (!ref) continue;
+    horsParRef.set(ref.ref, hors === null || horsParRef.get(ref.ref) === null ? null : (horsParRef.get(ref.ref) || 0) + hors);
     const g = parRef.get(ref.ref) || { montant: 0, dates: [], n: 0 };
     g.montant += v; g.dates.push(d.iso); g.n++;
     parRef.set(ref.ref, g);
   }
-  for (const g of parRef.values()) {
+  for (const [k, g] of parRef) {
     if (g.n < 2) continue;
     const ds = [...g.dates].sort();
-    r.push({ montant: g.montant, debut: decaler(ds[0], -MARGE_AVANT), fin: decaler(ds[ds.length - 1], MARGE_APRES), par: 'somme' });
+    r.push({ montant: g.montant, debut: decaler(ds[0], -MARGE_AVANT), fin: decaler(ds[ds.length - 1], MARGE_APRES), par: 'somme', hors: horsParRef.get(k) ?? null });
   }
   return r;
 }
@@ -124,7 +147,12 @@ export function relierPieces(lignes, pieces, motifsPaiement) {
   for (const l of lignes) {
     const v = Math.abs(l.montant);
     const parNom = (/** @type {any} */ p) => p.fenetre && l.date >= p.fenetre.debut && l.date <= p.fenetre.fin && p.montants.has(v);
-    const parPaiement = (/** @type {any} */ p) => p.paiements.find((/** @type {any} */ x) => x.montant === v && l.date >= x.debut && l.date <= x.fin);
+    const parPaiement = (/** @type {any} */ p) => {
+      const ps = p.paiements.filter((/** @type {any} */ x) => x.montant === v && l.date >= x.debut && l.date <= x.fin);
+      if (!ps.length) return undefined;
+      // plusieurs factures ou paiements au même montant : la part hors bien n'est retenue que s'ils disent tous la même
+      return { par: ps[0].par, hors: ps.every((/** @type {any} */ x) => x.hors === ps[0].hors) ? ps[0].hors : null };
+    };
     const parMontant = lues.filter((p) => parNom(p) || parPaiement(p));
     const mots = motsDuLibelle(l.libelle).filter((m) => !tropCourant(m));
     // mot entier (« martin » ne trouve pas « martine »)
@@ -136,7 +164,11 @@ export function relierPieces(lignes, pieces, motifsPaiement) {
     }
     else if (dossiers.length > 1) ambigues.push({ ligne: l.id, dossiers });
     // plusieurs pièces du même dossier : le bien est sûr, la pièce non (rien deviné : piece null, « plusieurs »)
-    else reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : parPaiement(cands[0])?.par) : null });
+    else {
+      const pp = cands.length === 1 ? parPaiement(cands[0]) : undefined;
+      // part « hors bien » lue sur les en-têtes des factures du paiement (null : non lue)
+      reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : pp?.par) : null, hors: pp ? pp.hors : null });
+    }
   }
   return { reliees, ambigues, candidats, sansPiece, sansTexte: lues.filter((p) => p.vide).length, sansDate: lues.filter((p) => !p.fenetre).length, aPaiements: lues.filter((p) => p.paiements.length).length };
 }
