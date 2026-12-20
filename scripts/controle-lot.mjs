@@ -14,8 +14,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// relecture 1 (MOYEN 1) : seuls les textes .md de docs/ et les fiches de lot sont hors code (docs/*.sql, CLAUDE.md, skills : code)
-const HORS_CODE = (f) => /^docs\/.+\.md$/i.test(f) || /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/.test(f);
+// relecture 1 (MOYEN 1) et 4 : seuls les textes .md de docs/ et les fiches de lot sont hors code (docs/*.sql, CLAUDE.md, skills : code)
+const HORS_TEXTE = (f) => /^docs\/.+\.md$/.test(f) || /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/.test(f);
 const FICHE = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/;
 
 /** @param {{ cwd?: string, principale?: string }} [o] */
@@ -24,6 +24,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
   const ok = (...a) => { try { git(...a); return true; } catch { return false; } };
   const lignes = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   /** @type {string[]} */ const erreurs = [];
+  // relecture 4 (MOYEN) : un .md de docs/ cité par le code (api/, scripts/, public/, compta/, robots/, pc/) est lu en production : c'est du code
+  const citeParLeCode = (f) => ok('grep', '-q', '-F', f.split('/').pop(), 'HEAD', '--', 'api', 'scripts', 'public', 'compta', 'robots', 'pc');
+  const HORS_CODE = (f) => HORS_TEXTE(f) && !(/\.md$/.test(f) && citeParLeCode(f));
   // commits propres à ce lot (hors commits déjà sur la branche principale). Fusion : seul ce qu'elle ajoute à TOUS ses parents
   // compte (--cc : « fusion piégée », relecture 1 GRAVE 1) ; une fusion propre de main n'ajoute rien.
   const commits = lignes(git('log', '--format=%H', `${principale}..HEAD`));
@@ -36,9 +39,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     if (p.length !== 2) return ['(fusion à plus de 2 parents)'];
     const m = spawnSync('git', ['-c', 'core.quotepath=off', 'merge-tree', '--write-tree', p[0], p[1]], { cwd, encoding: 'utf8' });
     const arbre = /^[0-9a-f]{40}$/.test(String(m.stdout || '').split('\n')[0]) ? m.stdout.split('\n')[0] : null;
-    return arbre ? lignes(git('diff', '--name-only', arbre, c)) : ['(fusion illisible)'];
+    return arbre ? lignes(git('diff', '--no-renames', '--name-only', arbre, c)) : ['(fusion illisible)'];
   };
-  const fichiersDe = (c) => { const p = parents(c); return p.length > 1 ? ecartFusion(c, p) : lignes(git('diff-tree', '--no-commit-id', '--name-only', '-r', c)); };
+  const fichiersDe = (c) => { const p = parents(c); return p.length > 1 ? ecartFusion(c, p) : lignes(git('diff-tree', '--root', '--no-renames', '--no-commit-id', '--name-only', '-r', c)); };
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
   if (!code.length) return { erreurs, lots: [], commitsCode: 0 };

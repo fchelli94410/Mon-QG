@@ -168,3 +168,22 @@ test('nom de fichier .md accentué sous docs/ : pas du code', async () => {
   const r = depot(); r.commit('docs/Étude-été.md', 'texte\n');
   assert.deepEqual(controlerLot({ cwd: r.d }).erreurs, []);
 });
+
+test('fusion qui renomme un fichier de code de main en .md (renommage caché) : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  r.g('checkout', '-q', '-b', 'fil', 'origin/main'); r.commit('docs/x.md', 'x\n');
+  r.g('checkout', '-q', 'main'); r.commit('api/a.js', 'export const a = 9;\n', 'correctif main');
+  r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'fil'); r.g('merge', '-q', '--no-commit', 'origin/main');
+  r.g('mv', 'api/a.js', 'docs/a.md'); r.g('commit', '-q', '--no-edit');
+  assert.ok(controlerLot({ cwd: r.d }).erreurs.length > 0);
+});
+
+test('.md de docs/ lu par le code (cité dans api/) : compte comme du code', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); r.commit('api/suivi.js', "export const f = 'docs/SUIVI.md';\n");
+  r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.commit('docs/SUIVI.md', 'texte servi par l’appli\n');
+  assert.ok(controlerLot({ cwd: r.d }).erreurs.length > 0);
+});
