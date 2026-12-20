@@ -5,8 +5,9 @@
 //   fait:<type>:<sha>:<p<page>r<rang> | o<position>>:<version_lecteur>   UNE valeur IMPRIMÉE, recopiée telle quelle
 //   jeu:<robot>:<exercice>:<empreinte du contenu>     tout ce qu'un robot CALCULE ou TRANCHE (règle + entrées)
 //   fin:<robot>:<exercice>:<horodatage ISO>           écrite en dernier par un passage complet ({ jeu, version_code, compteurs })
-// Règles : une clé écrite n'est jamais remplacée (même contenu = rien ; autre contenu = erreur) ; un fait ne porte aucun
-// champ déduit (entité, bien, nature, exercice, intermédiaire : ce sont des sorties du jeu) ; montants en centimes entiers ;
+// Règles : une clé écrite n'est jamais remplacée (même contenu = rien ; autre contenu = erreur, contrôlée AVANT toute écriture) ;
+// un fait ne porte que des champs imprimés (liste blanche ; entité, bien, nature, exercice... sont des sorties du jeu) ;
+// montants en centimes entiers ; fins écrites en dernier ;
 // une lecture par tranche qui atteint son plafond lève une erreur (jamais de coupure silencieuse).
 // Seul ce module écrit ces préfixes (test anti-contournement : tests/compta-faits.test.js).
 import { createHash } from 'node:crypto';
@@ -15,7 +16,6 @@ export const PREFIXES_FAITS = ['doc:', 'fait:', 'jeu:', 'fin:'];
 const SHA = /^[0-9a-f]{64}$/;
 const MOT = /^[a-z][a-z0-9-]{0,39}$/;
 const VERSION = /^[A-Za-z0-9._-]{1,40}$/;
-const DEDUITS = ['entite', 'bien', 'nature', 'exercice', 'intermediaire', 'compte_pcg'];
 const PLAFOND = 50000;
 
 // JSON à clés triées : même contenu = même texte = même empreinte
@@ -46,19 +46,30 @@ export function cleFait({ type, sha, page, rang, position, version }) {
 // Tout champ dont le nom contient « montant » est en centimes entiers. Aucune valeur undefined, NaN ou fonction.
 const CHAMPS_FAIT = new Set(['libelle_imprime', 'tiers_imprime', 'reference', 'date', 'periode_imprimee', 'montant', 'devise', 'compte_fec', 'sens_fec', 'journal_fec', 'champs']);
 const CHAMPS_DOC = new Set(['nom', 'sources', 'modifie', 'pages', 'origine', 'version_code', 'texte_sha']);
-const JSON_SUR = (o) => o === null || typeof o === 'string' || typeof o === 'boolean' || (typeof o === 'number' && Number.isFinite(o)) || (typeof o === 'object' && Object.values(o).every(JSON_SUR));
+// objets simples et tableaux seulement (une Map, une Date ou une classe sont refusées : rangées vides en JSON)
+const JSON_SUR = (o) => o === null || typeof o === 'string' || typeof o === 'boolean' || (typeof o === 'number' && Number.isFinite(o)) || (typeof o === 'object' && (Array.isArray(o) || Object.getPrototypeOf(o) === Object.prototype) && Object.values(o).every(JSON_SUR));
+// noms de champs déduits, refusés aussi dans « champs » (relecture 3), quelle que soit l'écriture
+const MOTS_DEDUITS = ['entite', 'bien', 'exercice', 'annee', 'societe', 'nature', 'intermediaire', 'comptepcg', 'categorie', 'classement', 'logement', 'proprietaire'];
+const nomSimple = (k) => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const dateVraie = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
 function champsListe(v, permis, quoi) {
   verifier(v && typeof v === 'object' && !Array.isArray(v), `${quoi} : valeur = objet`);
   for (const k of Object.keys(v)) verifier(permis.has(k), `${quoi} : champ « ${k} » refusé (liste blanche ; un champ déduit va dans le jeu du robot)`);
 }
+// jeu et fin : TOUT nombre est entier (centimes, taux en dix-millièmes) ; fait : les champs « montant* » en centimes
+const toutEntier = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (typeof x === 'number') verifier(Number.isInteger(x), `${quoi} : « ${k} » nombre entier (centimes) attendu`); if (x && typeof x === 'object') toutEntier(x, quoi); } };
 const montantsEntiers = (o, quoi) => { for (const [k, x] of Object.entries(o || {})) { if (/montant/i.test(k) && x !== null) verifier(Number.isInteger(x), `${quoi} : « ${k} » en centimes entiers`); if (x && typeof x === 'object') montantsEntiers(x, quoi); } };
 export function valeurFait(v) {
   champsListe(v, CHAMPS_FAIT, 'fait');
   if (v.champs !== undefined) {
     verifier(v.champs && typeof v.champs === 'object' && !Array.isArray(v.champs), 'fait : champs = objet');
-    for (const x of Object.values(v.champs)) verifier(x === null || typeof x === 'string' || Number.isInteger(x), 'fait : champs = textes ou entiers imprimés');
+    for (const [c, x] of Object.entries(v.champs)) {
+      verifier(!MOTS_DEDUITS.some((m) => nomSimple(c).includes(m)), `fait : champs.« ${c} » est déduit, il va dans le jeu du robot`);
+      verifier(x === null || typeof x === 'string' || Number.isInteger(x), 'fait : champs = textes ou entiers imprimés');
+    }
   }
   montantsEntiers(v, 'fait');
+  if (v.date !== undefined && v.date !== null) verifier(dateVraie(v.date), 'fait : date AAAA-MM-JJ réelle');
   return { ...v };
 }
 export function valeurDoc(v) {
@@ -80,6 +91,7 @@ function controlerPaire([k, v]) {
   verifier(JSON_SUR(v), `clé ${String(k).slice(0, 40)} : valeur non JSON (undefined, NaN, fonction) refusée`);
   if (p === 'fait') valeurFait(v);
   if (p === 'doc') valeurDoc(v);
+  if (p === 'jeu' || p === 'fin') toutEntier(v, p);
   if (p === 'jeu') { const [, robot, ex] = /** @type {RegExpExecArray} */ (FORME.jeu.exec(k)); verifier(cleJeu(robot, Number(ex), v) === k, `jeu ${k.slice(0, 40)} : empreinte différente du contenu`); }
   if (p === 'fin') {
     verifier(v && FORME.jeu.test(String(v.jeu)), 'fin : clé de jeu absente ou invalide');
@@ -115,17 +127,22 @@ export function creerFaits(stockage) {
     async ajouter(paires) {
       for (const paire of paires) controlerPaire(paire);
       verifier(new Set(paires.map(([k]) => k)).size === paires.length, 'ajout : clé en double dans le même envoi');
-      // une fin ne vise qu'un jeu déjà écrit ou écrit dans le même envoi (jeux d'abord, fin ensuite)
+      // relecture 3 : tout est contrôlé AVANT la moindre écriture (contenu existant différent = rien n'est écrit) ;
+      // puis docs, faits et jeux ; les fins en dernier, seulement si le reste est écrit sans conflit
+      const existant = await stockage.lire(paires.map(([k]) => k));
+      for (const [k, v] of paires) verifier(!existant.has(k) || canonique(existant.get(k)) === canonique(v), `ajout seul : ${k.slice(0, 60)} existe déjà avec un autre contenu (une correction = nouvelle version ou nouveau jeu) : rien n'est écrit`);
       const finsJeux = paires.filter(([k]) => k.startsWith('fin:')).map(([, v]) => v.jeu).filter((j) => !paires.some(([k]) => k === j));
       if (finsJeux.length) { const lu = await stockage.lire(finsJeux); for (const j of finsJeux) verifier(lu.has(j), `fin : jeu ${j.slice(0, 40)} introuvable`); }
-      const ordre = [...paires].sort(([a], [b]) => (a.startsWith('fin:') ? 1 : 0) - (b.startsWith('fin:') ? 1 : 0));
-      const ecrites = await stockage.inserer(ordre);
-      const deja = paires.filter(([k]) => !ecrites.has(k));
-      if (deja.length) {
-        const lu = await stockage.lire(deja.map(([k]) => k));
-        for (const [k, v] of deja) verifier(lu.has(k) && canonique(lu.get(k)) === canonique(v), `ajout seul : ${k.slice(0, 60)} existe déjà avec un autre contenu (une correction = nouvelle version ou nouveau jeu)`);
-      }
-      return { ecrites: ecrites.size, deja: deja.length };
+      const envoyer = async (lot) => {
+        if (!lot.length) return 0;
+        const ecrites = await stockage.inserer(lot);
+        const deja = lot.filter(([k]) => !ecrites.has(k));
+        // course avec un autre écrivain entre la lecture et l'écriture : relu et comparé
+        if (deja.length) { const lu = await stockage.lire(deja.map(([k]) => k)); for (const [k, v] of deja) verifier(lu.has(k) && canonique(lu.get(k)) === canonique(v), `ajout seul : ${k.slice(0, 60)} écrit entre-temps avec un autre contenu`); }
+        return ecrites.size;
+      };
+      const n = (await envoyer(paires.filter(([k]) => !k.startsWith('fin:')))) + (await envoyer(paires.filter(([k]) => k.startsWith('fin:'))));
+      return { ecrites: n, deja: paires.length - n };
     },
     lire: (cles) => stockage.lire(cles),
     tranche,

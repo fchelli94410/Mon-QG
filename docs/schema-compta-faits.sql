@@ -98,6 +98,14 @@ begin
   if new.fini_le > now() + interval '5 minutes' then raise exception 'compta_fins : date dans le futur'; end if;
   return new;
 end $$;
+-- une ligne n'entre plus dans un jeu déjà terminé (une fin existe) : le jeu actif ne change jamais après coup
+create or replace function compta_jeu_ouvert() returns trigger language plpgsql as $$
+begin
+  if exists (select 1 from compta_fins f where f.jeu = new.jeu) then raise exception 'compta_jeu_lignes : jeu deja termine'; end if;
+  return new;
+end $$;
+drop trigger if exists compta_jeu_lignes_ouvert on compta_jeu_lignes;
+create trigger compta_jeu_lignes_ouvert before insert on compta_jeu_lignes for each row execute function compta_jeu_ouvert();
 drop trigger if exists compta_fins_coherente on compta_fins;
 create trigger compta_fins_coherente before insert on compta_fins for each row execute function compta_fin_coherente();
 

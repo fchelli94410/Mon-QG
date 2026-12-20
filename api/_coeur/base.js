@@ -52,11 +52,12 @@ export function baseMemoire(depart = {}) {
     async etatEcrire(cle, valeur) { kv.set(cle, valeur); },
     // 03/12 : verrou (un seul tri à la fois) : pris si libre ou périmé (plus vieux que dureeMs)
     async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
+      if (/^(doc|fait|jeu|fin):/.test(String(cle))) throw new Error('clé réservée à api/_faits.js (ajout seul)');
       const v = verrous.get(cle);
       if (v != null && maintenant - v < dureeMs) return false;
       verrous.set(cle, maintenant); return true;
     },
-    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { const v = verrous.get(cle); if (pris == null || (v != null && new Date(v).toISOString() === new Date(pris).toISOString())) verrous.delete(cle); }, // C119 : pris = seulement ce verrou
+    async lacherVerrou(cle, pris = /** @type {string | number | null} */ (null)) { if (/^(doc|fait|jeu|fin):/.test(String(cle))) throw new Error('clé réservée à api/_faits.js (ajout seul)'); const v = verrous.get(cle); if (pris == null || (v != null && new Date(v).toISOString() === new Date(pris).toISOString())) verrous.delete(cle); }, // C119 : pris = seulement ce verrou
     async etats(prefixe) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), v])); },
     // filtre : valeur exacte, liste de valeurs, ou { gte: v } (à partir de v ; MES2 lit l'historique des 31 derniers jours)
     async lire(table, filtre = {}) {

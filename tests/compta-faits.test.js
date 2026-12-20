@@ -142,3 +142,16 @@ test('fin : jeu d\'un autre robot ou d\'un autre exercice refusé ; fin datée d
   await assert.rejects(f.ajouter([[cleFin('b', 2025), { jeu: jB }]]), /autre robot/);
   await assert.rejects(f.ajouter([[cleFin('a', 2025, new Date(Date.now() + 86400000)), { jeu: jA }]]), /futur/);
 });
+
+test('relecture 3 : champ déduit dans « champs », Map, date impossible, montant décimal dans un jeu : refusés ; conflit = rien écrit, fin comprise', async () => {
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await charger();
+  const st = stockageMemoire(); const f = creerFaits(st);
+  const k = `fait:piece:${SHA}:p1r1:v1`;
+  for (const v of [{ montant: 1, champs: { bien: 'x' } }, { montant: 1, champs: { Exercice: 2025 } }, { montant: 1, champs: new Map([['a', 1]]) }, { montant: 1, date: '2025-02-30' }]) await assert.rejects(f.ajouter([[k, v]]), /déduit|objet|non JSON|date|entiers/, JSON.stringify(v));
+  await assert.rejects(f.ajouter([[cleJeu('r', 2025, { total: 12.5 }), { total: 12.5 }]]), /centimes/);
+  await f.ajouter([[k, { montant: 100 }]]);
+  const j = cleJeu('r', 2025, { total: 999 });
+  await assert.rejects(f.ajouter([[k, { montant: 999 }], [j, { total: 999 }], [cleFin('r', 2025), { jeu: j }]]), /rien n'est écrit/);
+  assert.equal(await f.jeuActif('r', 2025), null, 'aucune fin écrite après un conflit');
+  assert.equal((await st.lire([j])).size, 0, 'aucun jeu écrit après un conflit');
+});
