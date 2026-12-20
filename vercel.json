@@ -32,7 +32,8 @@
   ],
   "functions": {
     "api/compta.js": {
-      "maxDuration": 120
+      "maxDuration": 120,
+      "includeFiles": "config/lecteurs.json"
     },
     "api/home.js": {
       "maxDuration": 300,
