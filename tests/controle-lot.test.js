@@ -1,0 +1,96 @@
+// Lot 15a (20/12/2026, ordre de Franck relayé par le coordinateur) : la recette refuse tout lot de code sans
+// docs/lots/LOT-<n>.json portant le verdict « pro » d'un relecteur indépendant et le SHA relu.
+// Vrai dépôt git jetable dans /tmp : chaque cas rouge est construit, puis le cas vert.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const charger = () => import('../scripts/controle-lot.mjs');
+
+function depot() {
+  const d = mkdtempSync(join(tmpdir(), 'lot-'));
+  const g = (...a) => execFileSync('git', a, { cwd: d, encoding: 'utf8' }).trim();
+  g('init', '-q', '-b', 'main');
+  g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+  const ecrire = (f, c) => { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), c); };
+  const commit = (f, c, m = 'x') => { ecrire(f, c); g('add', '-A'); g('commit', '-q', '-m', m); return g('rev-parse', 'HEAD'); };
+  commit('api/a.js', 'export const a = 1;\n', 'départ');
+  g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return { d, g, ecrire, commit };
+}
+const sha = (t) => createHash('sha256').update(t).digest('hex');
+function lot(r, relu, champs = {}) {
+  const rapport = 'Relecture indépendante : pro, 0 GRAVE.\n';
+  r.ecrire('docs/lots/LOT-15-relecture.md', rapport);
+  const fiche = { lot: '15', auteur: 'fil A', relecteur: 'agent relecteur', verdict: 'pro', graves: 0, relu, rapport: 'docs/lots/LOT-15-relecture.md', rapport_sha256: sha(rapport), ...champs };
+  return r.commit('docs/lots/LOT-15.json', JSON.stringify(fiche), 'Lot 15 : fiche');
+}
+
+test('aucun changement de code : rien à contrôler', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); r.commit('docs/note.md', 'texte\n');
+  assert.deepEqual(controlerLot({ cwd: r.d }).erreurs, []);
+});
+
+test('code sans LOT-n.json : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); r.commit('api/a.js', 'export const a = 2;\n');
+  assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /LOT-<n>\.json/);
+});
+
+test('verdict « non », GRAVE restant, relecteur = auteur : rouge', async () => {
+  const { controlerLot } = await charger();
+  for (const champs of [{ verdict: 'non' }, { graves: 1 }, { relecteur: 'fil A' }]) {
+    const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
+    lot(r, relu, champs);
+    assert.ok(controlerLot({ cwd: r.d }).erreurs.length > 0, JSON.stringify(champs));
+  }
+});
+
+test('rapport du relecteur modifié après coup (empreinte fausse) : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
+  lot(r, relu); r.commit('docs/lots/LOT-15-relecture.md', 'autre texte\n');
+  assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /empreinte/);
+});
+
+test('code changé après le SHA relu : rouge ; SHA relu inconnu : rouge', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); const relu = r.commit('api/a.js', 'export const a = 2;\n');
+  lot(r, relu); r.commit('api/a.js', 'export const a = 3;\n');
+  assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /après la relecture/);
+  const r2 = depot(); r2.commit('api/a.js', 'export const a = 2;\n');
+  lot(r2, 'f'.repeat(40));
+  assert.ok(controlerLot({ cwd: r2.d }).erreurs.length > 0);
+});
+
+test('lot relu, fiche et rapport commités ensuite (docs seulement) : vert', async () => {
+  const { controlerLot } = await charger();
+  const r = depot(); r.commit('tests/a.test.js', 'x\n'); const relu = r.commit('api/a.js', 'export const a = 2;\n');
+  lot(r, relu); r.commit('docs/PLAN.md', 'avancement\n');
+  const res = controlerLot({ cwd: r.d });
+  assert.deepEqual(res.erreurs, []);
+  assert.equal(res.lots.length, 1);
+});
+
+test('fusion de main après la relecture : le code venu de main ne compte pas', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  const relu = r.commit('api/a.js', 'export const a = 2;\n'); lot(r, relu);
+  r.g('checkout', '-q', '-b', 'autre', 'origin/main'); r.commit('api/b.js', 'export const b = 1;\n', 'autre fil');
+  r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'main'); r.g('merge', '-q', '--no-edit', 'origin/main');
+  assert.deepEqual(controlerLot({ cwd: r.d }).erreurs, []);
+});
+
+test('deux lots poussés ensemble : chaque commit de code couvert par un SHA relu', async () => {
+  const { controlerLot } = await charger();
+  const r = depot();
+  const relu = r.commit('api/a.js', 'export const a = 2;\n'); lot(r, relu);
+  r.commit('api/c.js', 'export const c = 1;\n', 'Lot 16 : code');
+  assert.match(controlerLot({ cwd: r.d }).erreurs.join('\n'), /après la relecture/);
+});

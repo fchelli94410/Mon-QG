@@ -9,6 +9,7 @@
 ## Méthode de code (Franck, 20/12/2026)
 - Tout travail de code : d'abord le skill fabrication-appli de Franck, puis les skills Superpowers (`.claude/skills/`).
 - En cas de conflit : fabrication-appli gagne sur quoi construire, budget, validations ; Superpowers gagne sur la façon de coder, les tests, le débogage.
+- Lot 15a (20/12/2026, bloqué par la recette, `scripts/controle-lot.mjs`) : tout lot qui change du code (tout fichier hors `docs/` et `*.md`) porte `docs/lots/LOT-<n>.json` : `{ lot, auteur, relecteur (agent indépendant ≠ auteur), verdict: "pro", graves: 0, relu: <SHA du dernier commit de code relu>, rapport: "docs/lots/LOT-<n>-relecture.md", rapport_sha256 }`. Ordre : code + tests → relecture indépendante du SHA → commit du rapport et de la fiche (docs seulement) → recette. Un code changé après le SHA relu = recette rouge : refaire relire.
 
 ## En tête (Franck, 15/12/2026 18 h 54)
 - Messages à Franck : 25 mots maximum, compter avant d'envoyer.

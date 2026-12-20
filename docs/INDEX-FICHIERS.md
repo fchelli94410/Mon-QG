@@ -383,6 +383,7 @@
 ## scripts/, pc/, outils/
 | Fichier | Rôle |
 |---|---|
+| `scripts/controle-lot.mjs` | Lot 15a (20/12) : étape de la recette ; refuse tout lot de code sans `docs/lots/LOT-<n>.json` (verdict « pro » d'un relecteur indépendant, 0 GRAVE, SHA relu, rapport commité à son empreinte) et tout code changé après la relecture |
 | `scripts/taux-bce.mjs` | Relève les moyennes annuelles BCE (série EXR, CSV) et ajoute dans config/taux-bce.json les années finies qui manquent ; refuse tout si une année déjà écrite diffère ; `--ecrire` pour écrire (point 38, 07/12) |
 | `scripts/reglages-client.mjs` | Écrit `public/reglages.js` (réglages lus par les écrans) depuis config/profil.json et config/gestion.json ; à relancer après chaque changement de ces réglages ; vérifié par tests/reglages-client.test.js (T13, 07/12) |
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |

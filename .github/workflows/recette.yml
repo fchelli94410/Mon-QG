@@ -19,6 +19,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Lot 15a (20/12/2026, ordre de Franck) : tout lot de code sans docs/lots/LOT-<n>.json (verdict « pro » d'un relecteur
+      # indépendant, 0 GRAVE, SHA relu, rapport commité) est refusé, de même que tout code changé après la relecture.
+      - name: Liste pro du lot (relecture indépendante, SHA relu)
+        run: git fetch -q origin main && node scripts/controle-lot.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
