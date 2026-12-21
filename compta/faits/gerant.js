@@ -33,7 +33,7 @@ const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|R
 // lot 3d : « 1234,56 » lu aussi ; « 2025.12 » (4 chiffres, point, sans séparateur) n'est PAS lu comme montant : compté illisible
 const MONTANT = /(?<![\d.,])-?((?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d{1,3})[.,]\d{2}|\d{4,},\d{2})(?![\d.,])(?!\s*%)/g;
 // étiquettes d'identifiant (espaces insécables compris) ; lot 3d : sans « : », « - », « MDP »
-const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]f?s?|acc[eéè]s|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion|passwd|codes?[\s\u00a0]+(?:du[\s\u00a0]+)?(?:portail|b[aâ]timent|alarme|bo[iî]te)|bo[iî]te[\s\u00a0]+[àa][\s\u00a0]+cl[ée]f?s?|usr|id|ssid|cadenas|key)(?![A-Za-zÀ-ÿ0-9])`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
+const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]f?s?|acc[eéè]s|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion|passwd|codes?[\s\u00a0]+(?:du[\s\u00a0]+)?(?:portail|b[aâ]timent|alarme|bo[iî]te)|bo[iî]te[\s\u00a0]+[àa][\s\u00a0]+cl[ée]f?s?|usr|id|ssid|cadenas|key|badge|combinaison|keybox|r[ée]seau|code(?:[\s\u00a0]+[^\s\d]+){0,4}[\s\u00a0:]*(?=\d))(?![A-Za-zÀ-ÿ0-9])`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
 // étiquette coupée sur deux lignes (« Mot de » puis « passe : »)
 const SECRET_DEBUT = /mots?(?:[\s\u00a0-]*de)?[\s\u00a0-]*$/i, SECRET_SUITE = /^[\s\u00a0]*(?:de[\s\u00a0-]*)?passe\b/i;
 // nombre que MONTANT ne lit pas (« 1.234,567 », « 620 € ») : compté illisible, jamais jeté en silence
@@ -49,7 +49,19 @@ const DATE = /^(\d\d)\/(\d\d)\/(\d{4})\b/;
 // signe imprimé : « -12,00 », « (12,00) » ou « 12,00- » (lot 3d ter)
 // signe douteux : un tiret isolé par des espaces juste avant ou juste après le montant (« - 50,00 », « 50,00 - ») : séparateur
 // de libellé ou signe moins ? jamais tranché : le montant est compté illisible
-const signeDouteux = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => { const a = /** @type {number} */ (m.index), b = a + m[0].length; return !m[0].startsWith('-') && (/(^|\s)-\s+$/.test(ligne.slice(0, a)) || /^\s+-(\s|$)/.test(ligne.slice(b))); };
+const signeDouteux = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => {
+  // lot 3d septies (règle générale, pas une liste de formes) : seuls les entourages reconnus sont lus ; tout autre signe collé au
+  // montant (tiret, deux-points, tabulation, espace spéciale, « € » devant, apostrophe, suffixe DB/DR…) = montant illisible, compté
+  const a = /** @type {number} */ (m.index), b = a + m[0].length;
+  const gauche = /** @type {RegExpExecArray} */ (/[^A-Za-zÀ-ÿ0-9]*$/.exec(ligne.slice(0, a)))[0];
+  const droite = /** @type {RegExpExecArray} */ (/^[^A-Za-zÀ-ÿ0-9]*/.exec(ligne.slice(b)))[0];
+  const g = gauche.replace(/^ *€/, ''); // « € » de l'unité du montant précédent sur la même ligne
+  // libellé ponctué puis au moins 2 espaces (écart de colonne) : la ponctuation est celle du libellé, sauf « - ( : = » collés
+  const gaucheOk = /^ *$/.test(g) || (/^ *\($/.test(g) && /^\)/.test(droite)) || (/ {2,}$/.test(g) && !/[-(:=] *$/.test(g) && /^[\x20-\x7e€«»°]*$/.test(g));
+  const droiteOk = /^ *(€ *)?$/.test(droite) || (!m[0].startsWith('-') && /^-( |$)/.test(droite)) || (/\($/.test(g) && /^\)( |$)/.test(droite));
+  const suffixe = /^ *(?:DB|DR|CR|DT|CT|D|C)(?![A-Za-zÀ-ÿ0-9])/i.test(ligne.slice(b));
+  return !gaucheOk || !droiteOk || suffixe;
+};
 const negatif = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => { const a = /** @type {number} */ (m.index), b = a + m[0].length; return m[0].startsWith('-') || /^-/.test(ligne.slice(b)) || (/\(\s*$/.test(ligne.slice(0, a)) && /^\s*\)/.test(ligne.slice(b))); };
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;
 
@@ -67,7 +79,7 @@ export function faitsGerant(f) {
   const masquer = (/** @type {number} */ pos, /** @type {string} */ ligne) => { const n = [...ligne.matchAll(MONTANT)].length + [...ligne.matchAll(SUSPECT)].length; const lettres = /[A-Za-zÀ-ÿ]/.test(ligne) ? 1 : 0; if ((n || lettres) && colonnes) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { champs: { nombres_masques: n, lignes_masquees: lettres }, texte_sha: texteSha }]); };
   // lot 3d : espaces fines et apostrophes de milliers = espace ; signes moins typographiques = « - » (même longueur : les
   // positions restent celles du texte reçu)
-  const lu = texte.replace(/[\u202f\u2009\u2007\u200a]/g, ' ').replace(/(?<=\d)['’](?=\d{3}(?!\d))/g, ' ').replace(/[\u2212\u2013\u2011\u2010]/g, '-');
+  const lu = texte.replace(/[\u202f\u2009\u2007\u200a]/g, ' ').replace(/(?<=\d)['’](?=\d{3}(?!\d))/g, ' ').replace(/[\p{Pd}\u2212\uFE63\uFF0D\u2796\u02D7\u2043\u00AD]/gu, '-');
   for (const ligne of lu.split('\n')) {
     const pos = debut; debut += ligne.length + 1;
     // étiquette d'identifiant (lot 3d ter) : sa ligne et les CACHER_APRES lignes non vides suivantes ne sont jamais gardées

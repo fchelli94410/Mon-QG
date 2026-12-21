@@ -241,3 +241,15 @@ test('lot 3d sexies : espace fine ou apostrophe de milliers lue entière ; signe
   const ok = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
   assert.equal(ok.totaux_controles.recette.detail, undefined, 'la ligne « Détail » ne vaut pas preuve'); assert.equal(ok.totaux_controles.depense.debit, 31700);
 });
+
+test('lot 3d septies : tout entourage non reconnu du montant (espaces spéciales, tabulation, tirets, « -€ », « €- », DB) = illisible, jamais lu', () => {
+  const ligneSerrure = pad('              13/11/2025 SERRURIER - Remplct serrure', 140, '286,00');
+  for (const forme of ['1\u2003286,00', '1\t286,00', '1_286,00', '-€286,00', '286,00 €-', '286,00 DB', ':- 286,00', '\u2012286,00', '=- 286,00']) {
+    const t = TEXTE.replace(ligneSerrure, pad('              13/11/2025 SERRURIER - Remplct serrure', 140, forme));
+    const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+    assert.ok(!faits.some(([, v]) => v.montant === 28600 || v.montant === -28600 && !forme.includes('\u2012')), forme);
+    assert.ok(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1].hors_colonne >= 1 || faits.some(([, v]) => v.montant === -28600), forme);
+  }
+  const b = TEXTE.replace(pad('  Loyer', 106, '620,00'), pad('  Loyer', 106, '620,00') + '\nBadge : 4821\n  ZZB\n');
+  assert.ok(!/4821|ZZB/.test(JSON.stringify(faitsGerant({ texte: b, octetsSha: SHA, ...f1 }).faits)));
+});
