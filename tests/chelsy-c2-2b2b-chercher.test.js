@@ -108,5 +108,6 @@ test('C2-2b2b-7 (relecture code) : q = tous les mots, dans n\'importe quel ordre
   const b2 = (await ch({ q: [...mots].reverse().join(' '), max: N }, faits)).lignes.map((/** @type {any} */ x) => x.case);
   assert.ok(a.includes('2033-A|084')); assert.deepEqual(b2, a);
   assert.ok((await ch({ q: '2033-a 084' }, faits)).lignes.some((/** @type {any} */ x) => x.case === '2033-A|084'));
+  assert.ok((await ch({ q: '2033-a|084' }, faits)).lignes.some((/** @type {any} */ x) => x.case === '2033-A|084'));
   assert.equal((await ch({ q: '2033-a motinexistant' }, faits)).nombre, 0);
 });
