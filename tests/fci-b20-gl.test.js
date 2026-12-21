@@ -31,7 +31,7 @@ const passage = async (reponses) => {
 };
 
 test('B20-2 : un grand livre rangé = vert, journal sans montant ; zéro ou deux = rouge ; refus serveur = rouge', async () => {
-  const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, ecrites: 0 };
+  const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0 };
   let r = await passage([ok]);
   assert.equal(r.ecarts, 0);
   assert.ok(r.appels.every((q) => /op=piecesentite&an=2025&entite=FCI&sorte=gl/.test(q)));
@@ -41,6 +41,11 @@ test('B20-2 : un grand livre rangé = vert, journal sans montant ; zéro ou deux
   assert.ok(r.logs.some((l) => /ÉCART grand livre/.test(l)));
   assert.equal((await passage([{ ...ok, pieces: 2 }])).ecarts, 1);
   assert.equal((await passage([{ ok: false, erreur: 'panne' }])).ecarts, 1);
+  assert.ok(r.logs.length);
+  // relecture code 1 (GRAVE) : 1 fichier rangé mais aucun compte ou aucune écriture lus = rouge, aussi au passage suivant (deja)
+  assert.equal((await passage([{ ...ok, comptes: 0, ecritures: 0 }])).ecarts, 1);
+  assert.equal((await passage([{ ...ok, ecritures: 0 }])).ecarts, 1);
+  assert.ok((await passage([ok])).logs.some((l) => /3 comptes, 7 écritures lues, 1 à prouver/.test(l)));
 });
 
 test('B20-3 : entité sans réglage gl, ou avec étape « pièces et journal » (fec réglé) : rien appelé', async () => {

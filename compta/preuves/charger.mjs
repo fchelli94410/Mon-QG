@@ -133,6 +133,9 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   const c = await rangerPieces(an, entite, 'gl', async (q, corps) => (dernier = await appel(q, corps)), log);
   if (c || !dernier || !dernier.ok) { log(`ÉCART grand livre ${entite} ${an} : non rangé`); return 1; }
   if (dernier.pieces !== 1) { log(`ÉCART grand livre ${entite} ${an} : ${dernier.pieces} fichier(s) trouvé(s), un seul attendu`); return 1; }
+  // relecture code 1 (GRAVE) : un texte sans compte ni écriture lus (scan mal lu, format changé) ne laisse jamais le robot vert
+  if (!dernier.comptes || !dernier.ecritures) { log(`ÉCART grand livre ${entite} ${an} : ${dernier.comptes || 0} compte(s), ${dernier.ecritures || 0} écriture(s) lus`); return 1; }
+  log(`grand livre ${entite} ${an} : ${dernier.comptes} comptes, ${dernier.ecritures} écritures lues, ${dernier.ecrituresAProuver || 0} à prouver`);
   return 0;
 }
 
