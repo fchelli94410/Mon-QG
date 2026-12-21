@@ -410,8 +410,10 @@
 | Fichier | Rôle |
 |---|---|
 | `scripts/feuille-de-route.mjs` | 21/12 : copie la structure de la feuille de route (actions, « fini quand », relecture) dans `docs/FEUILLE-DE-ROUTE.md`, montants masqués |
-| `scripts/tableau-pro.mjs` | 21/12 : tableau « travail pro » (14 métriques) → `docs/TABLEAU-PRO.md` ; test bloquant `tests/tableau-pro.test.js` |
+| `scripts/tableau-pro.mjs` | 21/12 : tableau « travail pro » (16 métriques) → `docs/TABLEAU-PRO.md` ; test bloquant `tests/tableau-pro.test.js` |
 | `config/tableau-pro.json` | 21/12 : raison écrite de chaque métrique rouge du tableau « travail pro » |
+| `config/decisions-compta.json` | 21/12 : journal des choix comptables (règle, source officielle, verdict « pro » d'un expert-comptable indépendant), métrique 15 du tableau « travail pro » |
+| `config/questions-utilisateur.json` | 21/12 : journal des questions comptables posées à Franck, métrique 16 du tableau « travail pro » |
 | `scripts/controle-lot.mjs` | Lot 15a (20/12) : étape de la recette ; refuse tout lot de code sans `docs/lots/LOT-<n>.json` (verdict « pro » d'un relecteur indépendant, 0 GRAVE, SHA relu, rapport commité à son empreinte) et tout code changé après la relecture |
 | `scripts/taux-bce.mjs` | Relève les moyennes annuelles BCE (série EXR, CSV) et ajoute dans config/taux-bce.json les années finies qui manquent ; refuse tout si une année déjà écrite diffère ; `--ecrire` pour écrire (point 38, 07/12) |
 | `scripts/reglages-client.mjs` | Écrit `public/reglages.js` (réglages lus par les écrans) depuis config/profil.json et config/gestion.json ; à relancer après chaque changement de ces réglages ; vérifié par tests/reglages-client.test.js (T13, 07/12) |
