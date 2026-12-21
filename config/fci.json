@@ -900,6 +900,7 @@
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
  },
  "releves": {
+  "_abandon": "Lot FCI-31a (21/12/2026) : « regles » ci-dessous figées (règles d'avant le 18/12, abandonnées pour la compta) ; le classement des lignes de banque FCI suit config/classement-entites.json (test tests/fci31a-classement.test.js).",
   "note": "Relevés du compte courant Crédit Agricole (api/_releves.js) : dossier par année, règles lues de haut en bas (la première gagne), sens facultatif. Une opération sans règle va au compte d'attente 471000, listée « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus (intérêts du dépôt à terme versés au compte courant). « comptes » : un compte bancaire par relevé (même dossier) ; virements entre eux par 580000, qui revient à 0 si les deux côtés sont lus. « autres » : comptes pas encore lus, dits à l'écran.",
   "dossier": "02 - Activités Professionnelles/21.FCI/215 - Banque/{an}",
   "regles": [
