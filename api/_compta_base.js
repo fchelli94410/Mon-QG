@@ -39,18 +39,14 @@ import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-/** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
 const req = createRequire(import.meta.url);
-export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroupes || [];
-/** lot 19 : config/classement.json › libellesVendeurs : libellé de banque d'un vendeur écrit autrement que son nom */
-export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeurs || [];
+export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroupes || []; // vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre)
+export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeurs || []; // lot 19 : libellé de banque d'un vendeur écrit autrement que son nom
 /** lot 22 : config du juge du classement (fenêtre, journaux hors juge, comptes exclus) et sources de l'étape 3 */
 const CFG_CLASSEMENT = req('../config/classement.json');
 const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
-// lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
-const BIENS_LMNP = req('../config/lmnp.json').biens || [];
-// lot 24 : décisions d'expert sur les écarts (règle + source)
-const DECISIONS_ECARTS = req('../config/decisions-ecarts.json').decisions || [];
+const BIENS_LMNP = req('../config/lmnp.json').biens || []; // lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
+const DECISIONS_ECARTS = req('../config/decisions-ecarts.json').decisions || []; // lot 24 : décisions d'expert sur les écarts (règle + source)
 // lot 25 : tableau des amortissements du cabinet (lu ligne à ligne), journaux d'à-nouveaux, biens à quote-part non prouvée
 const IMMOS_LMNP = req('../config/lmnp.json').immobilisations || null;
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
@@ -65,7 +61,7 @@ export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds'
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'liasse', 'soldes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves »)
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'liasse', 'soldes', 'classement']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves ») ; classement : lot base 4b (jeu « classement »)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -521,9 +517,11 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   await depot.etatEcrire(`base-banque:${an}`, { maj: le, lignes });
   const relu = await depot.etatLire(`base-banque:${an}`);
   if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
+  // lot base 4b : jeu « classement » rangé par api/_faits.js, en bloc, après base-banque ; ne lève jamais (erreur_jeu rendue)
+  const jc = await (await import('./_compta_faits_classement.js')).rangerClassement(an, lignes, { faits: faitsDe(depot), ...(depot.journalBanque ? { journal: depot.journalBanque } : {}) });
   /** @type {any} */ let r;
-  try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}` }; }
-  return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}) };
+  try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}`, ...jc }; }
+  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}) };
 }
 
 /** contient tous les mots de q @param {string} q @param {any[]} champs */
@@ -612,6 +610,8 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     lignes = r.lignes.filter((/** @type {any} */ x) => !q || contient(q, [x.compte, x.banque])); if (ignores.length) enPlus.filtres_ignores = ignores;
     Object.assign(enPlus, { jeu: r.jeu, complet: r.complet, compteurs: r.compteurs, a_prouver: r.a_prouver, montant_est: 'solde au 31/12 du compte (centimes, règle 7 : relevé qui contient le 31/12 − mouvements datés après, recoupé au centime) ; statut a-prouver = hors de la somme, même si un solde est calculé (raisons de la ligne)',
       ...(r.jeu ? (r.complet ? {} : { incomplet: `${r.a_prouver.length} à prouver (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison)))].slice(0, 8).join(' ; ')})` }) : { note: 'aucun passage complet du robot « Journal de banque » pour cet exercice (faits des relevés)' }) });
+  } else if (table === 'classement') { // lot base 4b : lignes du jeu actif « classement » (api/_compta_faits_classement.js), aucun calcul ici
+    const r = await (await import('./_compta_faits_classement.js')).chercherClassement(an, a, q, faits || faitsDe(depot), depot); if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus);
   } else if (table === 'ecarts') {
     // lot 22 : écarts avec le FEC du cabinet (base-ecarts), rendus seulement s'ils suivent la banque et les liens en base
     const [e, b, li] = await Promise.all([depot.etatLire(`base-ecarts:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`)]);

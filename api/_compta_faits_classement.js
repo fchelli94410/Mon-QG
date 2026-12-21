@@ -1,0 +1,59 @@
+// Lot base 4b (21/12/2026, plan de la base v4, lot 4, F4) : jeu « classement » de l'exercice (compta/faits/classement.js) rangé
+// par api/_faits.js, appelé par rangerBanque (api/_compta_base.js, op basebanque du robot « Classement ») APRÈS l'écriture de
+// base-banque:<an>, dans la même requête. Le serveur relit le journal de banque de l'exercice (compta_lignes, lecture seule) et
+// recalcule chaque classement avec les règles du dépôt (config/classement.json). Clé du jeu = empreinte du contenu : un passage
+// identique (même jeu que le jeu actif) n'écrit RIEN ; une fin seulement si le jeu change. Ne lève jamais : une erreur est
+// rendue dans erreur_jeu (le robot l'affiche comme ÉCART, sans chiffre), base-banque reste rangé.
+// chercher_base, table « classement » : lignes du jeu actif (aucun calcul ici), filtrables par type, bien, mois, q, theme (compte).
+import { createRequire } from 'node:module';
+import { creerFaits, stockageQgEtat } from './_faits.js';
+import { jeuClassement } from '../compta/faits/classement.js';
+
+const req = createRequire(import.meta.url);
+const CFG = req('../config/classement.json');
+const SOURCES = req('../config/intermediaires.json').sources || [];
+const msg = (/** @type {any} */ e) => String((e && e.message) || e).slice(0, 120);
+
+/**
+ * @param {number} an @param {any[]} lignes lignes envoyées à basebanque (déjà contrôlées par rangerBanque)
+ * @param {{ faits?: ReturnType<typeof creerFaits> | null, journal?: (an: number) => Promise<{ ok: boolean, lignes: any[], erreur?: string }>, cfg?: any, sources?: any[], maintenant?: Date }} [d]
+ */
+export async function rangerClassement(an, lignes, d = {}) {
+  try {
+    const faits = d.faits === undefined ? creerFaits(stockageQgEtat()) : d.faits;
+    if (!faits) return { erreur_jeu: 'base des faits pas branchée' };
+    const lire = d.journal || (async (/** @type {number} */ a) => (await import('./_compta_intermediaires.js')).lignesDuJournal(a));
+    const [actif, journal] = /** @type {[any, any]} */ (await Promise.all([faits.jeuActif('classement', an), lire(an)]));
+    if (!journal || !journal.ok || !Array.isArray(journal.lignes)) return { erreur_jeu: `journal de banque illisible${journal && journal.erreur ? ` (${journal.erreur})` : ''}` };
+    const { jeu, fin } = jeuClassement(an, { lignes, journal: journal.lignes, cfg: d.cfg || CFG, sources: d.sources || SOURCES }, d.maintenant || new Date());
+    const c = jeu[1].compteurs, resume = { lignes: c.lignes, a_prouver: c.a_prouver, sans_classement: c.sans_classement, pieces_attendues: c.pieces_attendues, complet: jeu[1].complet };
+    if (actif && actif.cle === jeu[0]) return { classement: { deja: true, ecrites: 0, ...resume } };
+    const r = await faits.ajouter([jeu, fin]);
+    return { classement: { deja: false, ecrites: r.ecrites, ...resume } };
+  } catch (e) { return { erreur_jeu: msg(e) }; }
+}
+
+const simple = (/** @type {any} */ x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const memeBien = (/** @type {any} */ x, /** @type {any} */ y) => x != null && simple(x).replace(/[^a-z0-9]/g, '') === simple(y).replace(/[^a-z0-9]/g, '');
+
+/**
+ * chercher_base, table « classement ». Libellé de la ligne joint depuis base-banque:<an> (lecture seule, pour q et l'affichage).
+ * @param {number} an @param {any} a filtres de chercher_base @param {string} q q déjà simplifié @param {any} faits @param {any} depot
+ */
+export async function chercherClassement(an, a, q, faits, depot) {
+  if (!faits) return { erreur: 'base des faits pas branchée' };
+  const [actif, b] = await Promise.all([faits.jeuActif('classement', an), depot.etatLire(`base-banque:${an}`)]);
+  const ignores = ['domaine', 'verdict', 'statut'].filter((k) => a[k]);
+  const enPlus = /** @type {Record<string, any>} */ ({ ...(ignores.length ? { filtres_ignores: ignores } : {}) });
+  if (!actif) return { lignes: [], enPlus: { ...enPlus, jeu: null, complet: false, note: 'aucun passage du robot « Classement » n\'a rangé de jeu pour cet exercice' } };
+  const j = actif.valeur, lib = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l.libelle]));
+  const lignes = j.lignes.map((/** @type {any} */ l) => ({ ...l, libelle: lib.get(l.id) ?? null, montant_verifie: l.journal_ok === true }))
+    .filter((/** @type {any} */ l) => (!a.type || l.type === a.type || (a.type === 'non_classee' && !l.type)) && (!a.bien || memeBien(l.bien, a.bien)) && (!a.theme || l.pcg === a.theme)
+      && (!a.mois || String(l.date).startsWith(String(a.mois))) && (!q || q.split(/\s+/).filter(Boolean).every((m) => simple([l.libelle, l.regle, l.type, l.pcg, l.bien, l.compte].join(' ')).includes(m))))
+    .sort((/** @type {any} */ x, /** @type {any} */ y) => String(x.date).localeCompare(String(y.date)) || String(x.id).localeCompare(String(y.id)));
+  Object.assign(enPlus, { jeu: actif.cle, complet: j.complet, compteurs: j.compteurs, par_type: j.par_type, regle_version: j.regle_version, config_sha: j.config_sha, colonnes: j.colonnes,
+    a_prouver: j.a_prouver.slice(0, 50), lignes_sans_classement: j.lignes_sans_classement.slice(0, 50),
+    montant_est: 'montant signé de la ligne de banque (centimes, débit < 0) ; montant_verifie = ligne égale au journal de banque ; libellé joint depuis base-banque',
+    ...(j.complet ? {} : { incomplet: `${j.compteurs.a_prouver} à prouver, ${j.compteurs.sans_classement} ligne(s) du journal sans classement` }) });
+  return { lignes, enPlus };
+}

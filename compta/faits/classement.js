@@ -1,0 +1,105 @@
+// Lot base 4b (21/12/2026, plan de la base v4, lot 4, famille F4) : le classement des lignes de banque de l'exercice rangé en
+// JEU « classement » (api/_faits.js), en PLUS du JSON base-banque:<an> que d'autres modules lisent (inchangé).
+// Le jeu porte ce que les RÈGLES VERSIONNÉES produisent, recalculé ici avec LA fonction du robot (compta/preuves/classement.js ›
+// classer, bienDuLibelle) sur chaque ligne envoyée : version des règles (VERSION_CLASSEMENT), empreinte de config/classement.json
+// (JSON canonique : Vercel n'embarque pas ses octets) et des n° de propriété (config/intermediaires.json), puis une ligne par
+// ligne de banque (id = celui de base-banque : compte|relevé|rang#part, la ligne de compta_lignes et la part de carte) avec sa
+// règle, son type, son compte du plan, son bien. Rien n'est saisi à la main, rien n'est deviné :
+//   « à prouver » (avec sa raison) : ligne sans règle (règle 2), exception d'une seule ligne (règle 3), classement envoyé par le
+//     robot ≠ règles (le jeu garde celui des règles), ligne ≠ journal de banque (montant, libellé, date ; parts d'une carte dont
+//     la somme ≠ la ligne), ligne envoyée absente du journal de l'exercice, id en double ;
+//   compteur bloquant (§ 7.7) : ligne du journal de banque de l'exercice (compta_lignes) sans aucun classement ;
+//   complet = 0 à prouver et 0 ligne sans classement. Les lignes « pièce attendue » (type piece) sont classées par leur règle,
+//   comptées à part (pieces_attendues) : leur catégorie se lit sur la pièce (étape 5), jugée ailleurs (verdicts).
+// Vue à plat (§ 7.5) : « lignes » est déjà un tableau à colonnes fixes (colonnes), trié par id ; une clé « table » à part n'est
+// pas une forme permise par api/_faits.js. Fonctions pures : aucune lecture réseau ici (api/_compta_faits_classement.js).
+import { createHash } from 'node:crypto';
+import { cleJeu, cleFin } from '../../api/_faits.js';
+import { classer, bienDuLibelle, sansPied, VERSION_CLASSEMENT } from '../preuves/classement.js';
+
+export const VERSION_JEU_CLASSEMENT = 'classement-jeu-1';
+export const COLONNES = ['id', 'compte', 'date', 'date_achat', 'montant', 'regle', 'type', 'pcg', 'bien', 'statut', 'raison', 'journal_ok'];
+const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+/** empreinte SHA-256 du JSON canonique (clés triées) */
+export const empreinteConfig = (/** @type {any} */ v) => createHash('sha256').update(canon(v)).digest('hex');
+/** libellé tel que le robot l'envoie (compta/preuves/classement.mjs › enBase) */
+const commeRobot = (/** @type {string} */ l) => sansPied(String(l).normalize('NFC')).slice(0, 500);
+const cleLigne = (/** @type {any} */ l) => `${l.compte}|${l.releve}|${l.rang}`;
+
+/**
+ * Classement d'une ligne par les règles (même calcul que le robot) : { regle, type, pcg, bien, raison, exception }.
+ * @param {{ compte: string, montant: number, libelle: string }} l @param {any} cfg @param {any[]} sources
+ */
+export function classementDesRegles(l, cfg, sources) {
+  const c = classer(l, cfg);
+  if (!c.regle || !c.categorie) return { regle: null, type: null, pcg: null, bien: null, raison: c.raison || 'aucune règle écrite', exception: false };
+  const k = c.categorie;
+  const bien = k.bien || (k.type === 'intermediaire' ? bienDuLibelle(l.libelle, sources.find((s) => s.id === k.source)) : null) || null;
+  return { regle: c.regle, type: k.type, pcg: k.compte || null, bien, raison: typeof k.raison === 'string' ? k.raison : null, exception: !!k.exception };
+}
+
+/**
+ * Jeu « classement » de l'exercice.
+ * @param {number} an
+ * @param {{ lignes: any[], journal: { compte: string, releve: string, rang: number, date: string, montant: number, libelle: string }[], cfg: any, sources: any[] }} e
+ *   lignes : celles envoyées à basebanque ; journal : lignes du journal de banque (lignesDuJournal), toutes dates
+ * @param {Date} maintenant
+ */
+export function jeuClassement(an, e, maintenant) {
+  const journal = new Map(e.journal.filter((l) => String(l.date).startsWith(`${an}-`)).map((l) => [cleLigne(l), l]));
+  /** @type {Map<string, any[]>} */ const parLigne = new Map();
+  for (const l of e.lignes) { const b = String(l.id).replace(/#\d+$/, ''); parLigne.set(b, [...(parLigne.get(b) || []), l]); }
+  const vus = new Set();
+  /** @type {{ ligne: string, raison: string }[]} */ const aProuver = [];
+  const lignes = [];
+  for (const l of [...e.lignes].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+    /** @type {string[]} */ const raisons = [];
+    if (vus.has(l.id)) raisons.push('id en double dans l\'envoi');
+    vus.add(l.id);
+    const r = classementDesRegles({ compte: l.compte, montant: l.montant, libelle: l.libelle }, e.cfg, e.sources);
+    if (!r.regle) raisons.push(r.raison);
+    else if (r.exception) raisons.push('exception d\'une seule ligne (règle 3) : pièce à relire');
+    if ((l.regle ?? null) !== r.regle || (l.type ?? null) !== r.type || (l.pcg ?? null) !== r.pcg || (l.bien ?? null) !== r.bien) raisons.push('classement envoyé par le robot différent de celui des règles (le jeu garde celui des règles)');
+    const base = String(l.id).replace(/#\d+$/, ''), j = journal.get(base), part = /#(\d+)$/.exec(String(l.id));
+    let journalOk = false;
+    if (!part) raisons.push('id sans numéro de part');
+    else if (!j) raisons.push('ligne absente du journal de banque de l\'exercice');
+    else if (part[1] === '0') {
+      journalOk = l.montant === j.montant && l.date === j.date && l.libelle === commeRobot(j.libelle) && l.compte === j.compte;
+      if (!journalOk) raisons.push('ligne différente du journal de banque (montant, date ou libellé)');
+    } else {
+      const parts = /** @type {any[]} */ (parLigne.get(base));
+      journalOk = !parts.some((x) => /#0$/.test(String(x.id))) && parts.reduce((s, x) => s + x.montant, 0) === j.montant && parts.every((x) => x.date === j.date && x.compte === j.compte);
+      if (!journalOk) raisons.push('somme des parts différente de la ligne du journal de banque (règle 1), ou date différente');
+    }
+    const statut = raisons.length ? 'a-prouver' : 'classee';
+    if (raisons.length) aProuver.push({ ligne: l.id, raison: raisons.join(' ; ') });
+    lignes.push({ id: l.id, compte: l.compte, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, regle: r.regle, type: r.type, pcg: r.pcg, bien: r.bien, statut,
+      raison: raisons.length ? raisons.join(' ; ') : r.raison, journal_ok: journalOk });
+  }
+  const sansClassement = [...journal.keys()].filter((k) => !parLigne.has(k)).sort();
+  /** @type {Record<string, number>} */ const parType = {};
+  for (const l of lignes) { const t = l.type || 'non_classee'; parType[t] = (parType[t] || 0) + 1; }
+  const compteurs = { lignes: lignes.length, journal: journal.size, a_prouver: aProuver.length, sans_classement: sansClassement.length, pieces_attendues: parType.piece || 0 };
+  const contenu = {
+    regle: 'classement : chaque ligne de banque de l\'exercice (ou part d\'une carte ventilée) reçoit la catégorie de la PREMIÈRE règle de config/classement.json qui convient (compte suivi, sens, motif du libellé ; compta/preuves/classement.js › classer), bien du n° de propriété imprimé (config/intermediaires.json › proprietes) ; sans règle ou exception = à prouver ; ligne = journal de banque (compta_lignes) au centime, parts d\'une carte = la ligne ; ligne du journal sans classement = compteur bloquant',
+    version_code: VERSION_JEU_CLASSEMENT, regle_version: VERSION_CLASSEMENT, config_version: e.cfg.version ?? null,
+    config_sha: empreinteConfig(e.cfg), proprietes_sha: empreinteConfig(e.sources.map((s) => ({ id: s.id, proprietes: s.proprietes || null }))),
+    colonnes: COLONNES, lignes, par_type: parType, a_prouver: aProuver, lignes_sans_classement: sansClassement, compteurs,
+    complet: aProuver.length === 0 && sansClassement.length === 0
+  };
+  const jeu = /** @type {[string, any]} */ ([cleJeu('classement', an, contenu), contenu]);
+  const fin = /** @type {[string, any]} */ ([cleFin('classement', an, maintenant), { jeu: jeu[0], version_code: VERSION_JEU_CLASSEMENT, ...compteurs }]);
+  return { jeu, fin };
+}
+
+/**
+ * Ligne du journal du robot « Classement » (comptes seulement). null si basebanque a échoué (déjà dit par le robot).
+ * @param {any} bb réponse de basebanque @param {(s: string) => string} sansChiffre
+ */
+export function messageJeu(bb, sansChiffre) {
+  if (!bb || !bb.ok) return null;
+  if (bb.erreur_jeu || !bb.classement) return { ecart: true, texte: sansChiffre(`ÉCART jeu « classement » non rangé (${bb.erreur_jeu || 'réponse sans jeu'})`) };
+  const c = bb.classement;
+  return { ecart: false, texte: `jeu « classement » : ${c.ecrites} clé(s) écrite(s)${c.deja ? ' (inchangé)' : ''}, ${c.lignes} lignes, ${c.a_prouver} à prouver, ${c.sans_classement} ligne(s) du journal sans classement${c.complet ? ', complet' : ''}` };
+}

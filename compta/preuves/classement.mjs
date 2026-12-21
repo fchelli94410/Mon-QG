@@ -18,6 +18,7 @@ import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites, bienDuLibelle } from './classement.js';
+import { messageJeu } from '../faits/classement.js';
 import { VERSION_RELIER, fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, relireParOcr, texteDExport } from './relier.js';
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail } from '../../api/_compta_mails.js';
@@ -183,6 +184,8 @@ async function main() {
   } catch (e) { console.log(`liasse déposée : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
   const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
+  const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)
+  if (mj) { if (mj.ecart) bloquants++; console.log(mj.texte); }
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
   const lp = await Promise.race([appli(`op=piecesbiens&an=${AN}`), new Promise((ok) => setTimeout(() => ok({ ok: false, erreur: 'liste trop longue (3 min)' }), 180000))]).catch((e) => ({ ok: false, erreur: e.message }));
