@@ -12,7 +12,7 @@
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsReleve, jeuReleves, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
-import { jeuBanqueEntite, reglesDe, nomJeuClassement } from '../compta/faits/banque-entite.js';
+import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 export const MAX_TEXTE = 400000; // texte d'un relevé : quelques dizaines de Ko ; au-delà, refusé (jamais coupé)
@@ -166,7 +166,8 @@ export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat()), ent
  * @param {number} an @param {string} entite @param {{ statut?: string, mois?: string }} a @param {string} q @param {ReturnType<typeof creerFaits>} faits
  */
 export async function chercherBanqueEntite(an, entite, a, q, faits) {
-  if (!reglesDe(entite)) return { erreur: `domaine sans règles de classement (connus : lmnp, perso, ${Object.keys(/** @type {any} */ (SUIVIS).comptes.reduce((m, c) => ({ ...m, ...Object.fromEntries((c.entites || []).map((x) => [x, 1])) }), {})).filter((x) => reglesDe(x)).map((x) => x.toLowerCase()).join(', ')})` };
+  if (!reglesDe(entite)) return { erreur: `domaine sans règles de classement (connus : lmnp, perso, ${ENTITES.filter((x) => reglesDe(x)).map((x) => x.toLowerCase()).join(', ')})` };
+  if (a.statut && !STATUTS.includes(a.statut)) return { erreur: `statut inconnu (${STATUTS.join(', ')})` };
   const actif = await faits.jeuActif(nomJeuClassement(entite), an);
   if (!actif) return { lignes: [], enPlus: { jeu: null, complet: false, note: 'aucun passage complet du robot « Journal de banque » pour cette entité et cet exercice' } };
   const j = actif.valeur, bas = (/** @type {any} */ x) => String(x ?? '').toLowerCase();

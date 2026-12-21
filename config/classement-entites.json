@@ -105,7 +105,7 @@
         },
         {
           "id": "fci-avances",
-          "libelle": "\\bapport\\b|remb ?c+ ?asso|rembcompteasso|rembccassocies|solde dette|vir inst vers (boost invest|freeriders|sleeping paris|capex lcl)\\s*(\\||$)|virasso",
+          "libelle": "\\bapport\\b|remb ?c+ ?asso|rembcompteasso|rembccassocies|solde dette|vir inst vers (boost invest|freeriders|sleeping paris)\\s*(\\||$)|virasso",
           "famille": 10,
           "categorie": {
             "type": "societe"
@@ -157,14 +157,20 @@
         {
           "id": "fci-fournisseurs",
           "sens": "debit",
-          "libelle": "portify|courtage|facture|\\bfc\\d|^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b",
+          "libelle": "portify|vir inst vers capex\\b|courtage|facture|\\bfc\\d|^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b",
           "famille": 15,
           "categorie": {
             "type": "piece"
           },
-          "source": "Relevés CA 2025 : virements à des fournisseurs (« portify », « courtage », « facture … ») et chèque émis."
+          "source": "Relevés CA 2025 : virements à des fournisseurs (« portify », « courtage », « facture … ») et chèque émis. « Capex » = cabinet comptable (fournisseur lu dans les pièces), pas une société liée."
         }
-      ]
+      ],
+      "motsNonTiers": [
+        "fci",
+        "sarl",
+        "s.a.r.l"
+      ],
+      "_motsNonTiers": "Mots qui ne désignent jamais le tiers d'une annulation (nom et forme de la société elle-même) : jamais « mot commun » de la famille 9."
     }
   }
 }

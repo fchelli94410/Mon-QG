@@ -84,7 +84,7 @@ test('FCI31a-4 : ordre 9 → 8 → 6/10/11, statut fermé, une ligne = une entr�
   assert.equal(s['c|1|3'].statut, 'a-prouver'); assert.equal(s['c|1|4'].statut, 'a-prouver'); assert.equal(s['c|1|4'].raison, RAISONS[9]);
   assert.equal(s['c|1|5'].statut, 'reliee'); assert.equal(s['e|2|1'].statut, 'reliee');
   assert.equal(s['e|2|2'].raison, RAISONS[8]);
-  assert.equal(s['c|1|6'].statut, 'a-prouver'); assert.equal(s['c|1|6'].en_face, 'autre-compte'); assert.match(s['c|1|6'].raison, /nature non prouvée.*jambe en face lue/);
+  assert.equal(s['c|1|6'].statut, 'a-prouver'); assert.equal(s['c|1|6'].en_face, 'autre-compte'); assert.match(s['c|1|6'].raison, /nature non prouvée.*candidate non prouvée/);
   assert.match(s['c|1|7'].raison, /aucune règle/); assert.equal(j.sansRegle, 2, 'c|1|3 et c|1|7');
   for (const l of j.lignes) { assert.ok(STATUTS.includes(l.statut)); assert.equal(l.statut === 'a-prouver', !!l.raison); }
   assert.equal(STATUTS.reduce((t, k) => t + j.parStatut[k].lignes, 0), j.total);
@@ -124,4 +124,28 @@ test('FCI31a-7 : anciennes règles FCI (config/fci.json › releves.regles) fig�
   const c = JSON.parse(fs.readFileSync('config/fci.json', 'utf8'));
   assert.equal(createHash('sha256').update(JSON.stringify(c.releves.regles)).digest('hex'), '00f5cd0ec800d34323242c5cd2b2f551b6b4fba9aa4c6c17aef2a8e19c6fb6f7');
   assert.match(c.releves._abandon, /abandonnées/);
+});
+
+test('FCI31a-8 (relecture) : annulation jamais appariée sur le seul nom de l\'entité ou un pied de page ; même objet imprimé = appariée', () => {
+  const j = jugerBanqueEntite({ an: 2025, cfg: CFG, lignes: [
+    L('c|1|1', 'fci-ca-courant', '2025-07-21', -800, '21.07 Virement Web S.a.r.l. Fci | Page 1 / 2 | Alpha'),
+    L('c|1|2', 'fci-ca-courant', '2025-07-22', 800, '22.07 Annul. Vir Inst vers Alpha Fci'),
+    L('c|1|3', 'fci-ca-courant', '2025-08-01', -600, '01.08 Virement Vir Inst vers Fci'),
+    L('c|1|4', 'fci-ca-courant', '2025-08-01', 600, '01.08 Annul. Vir Inst vers Fci')
+  ] });
+  const s = Object.fromEntries(j.lignes.map((l) => [l.id, l.statut]));
+  assert.equal(s['c|1|1'], 'a-prouver'); assert.equal(s['c|1|2'], 'a-prouver');
+  assert.equal(s['c|1|3'], 'annulee'); assert.equal(s['c|1|4'], 'annulee');
+});
+
+test('FCI31a-9 (relecture) : statut inconnu refusé ; lignes des autres comptes : URL PostgREST bornée à l\'exercice, paginée, sans les comptes de l\'entité', async () => {
+  const faits = creerFaits(stockageMemoire());
+  assert.match((await chercherBanqueEntite(2025, 'FCI', { statut: 'relie' }, '', faits)).erreur, /statut inconnu/);
+  const urls = [];
+  const base = async (u) => { urls.push(u); return urls.length === 1 ? Array.from({ length: 1000 }, (_, i) => ({ compte: 'k', releve: 'r', rang: i, date_op: '2025-01-02', montant: '-1', libelle: 'x' })) : [{ compte: 'k', releve: 'r', rang: 1000, date_op: '2025-01-03', montant: '2', libelle: 'y' }]; };
+  const { lignesAutresComptes } = await import('../api/_compta_faits_releves.js');
+  const r = await lignesAutresComptes(2025, 'FCI', base);
+  assert.equal(r.length, 1001); assert.equal(r[1000].montant, 2); assert.equal(urls.length, 2);
+  assert.match(urls[0], /date_op=gte\.2025-01-01&date_op=lte\.2025-12-31/); assert.match(urls[1], /offset=1000/);
+  assert.doesNotMatch(urls[0], /fci-ca-/); assert.match(urls[0], /compte=in\.\(/);
 });
