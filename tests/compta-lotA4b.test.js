@@ -62,7 +62,7 @@ test('case 294 : attestation illisible, non lue ou changée ; quote-part prouvé
   assert.equal(controleInterets({ ...E, quotesParts: qp, lus: {} }).prets[0].statut, 'illisible');
   assert.equal(controleInterets({ ...E, quotesParts: qp, lus: { 'p-s': { ...LU['p-s'], fichier: 'autre.pdf' } } }).prets[0].statut, 'illisible');
   const ok = controleInterets({ ...E, quotesParts: qp }).prets[0];
-  assert.equal(ok.statut, 'prouvee'); assert.equal(ok.tableau, 61728); assert.equal(ok.ecart, 0); // inventé : 1 234,56 × 50 %
+  assert.equal(ok.statut, 'prouvee'); assert.equal(ok.tableau, 61728); assert.equal(ok.ecart, 0); // inventé
   const ecart = controleInterets({ ...E, quotesParts: { 'q-s': { taux: 0.4, source: 'pièce fictive' } } }).prets[0];
   assert.equal(ecart.statut, 'a-prouver'); assert.match(ecart.cause, /sans cause/);
   // attestation et tableau mêlés pour un même prêt : jamais additionnés
