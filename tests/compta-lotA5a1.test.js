@@ -345,7 +345,31 @@ test('A-5a-1 : aucune valeur propre à l\'utilisateur ni lecture de l\'ancien re
   for (const b of Object.values(CFG.part_privee.biens)) assert.ok(!/\b(19|20)\d\d\b|convention|loyer|avenant/i.test(String(/** @type {any} */ (b).surface.raison)), String(/** @type {any} */ (b).surface.raison));
 });
 
-// ---------- lecture des sources (fin-lmnp.js, non branchée au serveur : lot A-5a-1b) ----------
+// ---------- branchement (lot A-5a-1b) : serveur (plaquette de l'an dernier) et calcul depuis la base ----------
+// ---------- branchement : serveur (plaquette de l'an dernier) et calcul depuis la base ----------
+test('serveur : la page 2033-A de la plaquette de l\'an dernier est rangée avec sa 39 C ; une ancienne rangée sans elle est relue une fois', async () => {
+  const { rangerJugeLiasse } = await import('../api/_compta_liasse_juge.js');
+  const { depotMemoire } = await import('../api/_pieces.js');
+  const { page39C } = await import('./aide-liasse.js');
+  const octets = Buffer.from('%PDF fictif an dernier'), sha = (await import('node:crypto')).createHash('sha256').update(octets).digest('hex');
+  const avant = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async () => ({ ok: true, status: 200, arrayBuffer: async () => octets }));
+  try {
+    const d = depotMemoire([]);
+    // rangée par une version d'avant (39 C seule) : relue
+    d.etat.set('base-juge-liasse-prec:2025', { fichier: 'x', sha256: sha, page: page39C({ H: '1' }) });
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'precedente')).empreinte, sha);
+    const r = await rangerJugeLiasse('j', 2025, { octetsSha: sha, page: page39C({ H: '1' }), pages: { '2033-A': PAGE_PREC } }, d, 'precedente');
+    assert.equal(r.rangee, true);
+    assert.equal(d.etat.get('base-juge-liasse-prec:2025').page_2033a, PAGE_PREC);
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'precedente')).deja, true);
+    // page sans son repère : rangée à null (bilan de l'an dernier « non lu »), jamais une autre page
+    await rangerJugeLiasse('j', 2025, { octetsSha: sha, page: page39C({ H: '1' }), pages: { '2033-A': 'autre page' } }, d, 'precedente');
+    assert.equal(d.etat.get('base-juge-liasse-prec:2025').page_2033a, null);
+  } finally { globalThis.fetch = avant; }
+});
+
+
 test('calcul depuis la base : FEC de l\'an dernier, jeu « nuits » et pages du juge lus par les faits ; rien de réel en dur', async () => {
   const { finLmnpBase } = await import('../compta/preuves/fin-lmnp.js');
   const FAITS_PREC = FEC_PREC.map((v, i) => [`fait:fec:${'a'.repeat(64)}:o${i}:fec-v1`, v]);
@@ -388,4 +412,55 @@ test('57/58/25 (relecture 2) : raisons de la config = raisons du code, dans les 
   for (const r of c) for (const x of [...r.raisons, ...r.credits.map((/** @type {any} */ y) => y.raison), ...r.sorties.map((/** @type {any} */ y) => y.raison)]) if (x !== null) assert.ok(x in CFG.cessions.raisons, x);
   const p = [partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: null, fec: null, cfg: CFG_BIEN }), partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: { biens: [bienNuits({ complet: true, rouge: true })] }, fec: FEC_CAB, cfg: { ...CFG_BIEN, surface: { prouvee: true }, regle_cle: 'r' } })];
   for (const r of p) for (const x of r.raisons) assert.ok(x in CFG.part_privee.raisons, x);
+});
+
+// lot A-5a-1b : réordonnancement des clés façon jsonb (Postgres range un objet jsonb clés les plus courtes d'abord, puis par ordre
+// binaire) ; récursif. Toute valeur relue de qg_etat passe par là : la fraîcheur ne doit jamais dépendre de l'ordre des clés.
+/** @param {any} v @returns {any} */
+const jsonb = (v) => (Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map((k) => [k, jsonb(v[k])])) : v);
+
+test('fraîcheur (A-5a-1b, relecture 2) : liasse relue en jsonb (clés réordonnées) et sources inchangées = à jour ; une source changée ou une panne = périmée', async () => {
+  const { finLmnpBase, signatureFinLmnp, empreinteCanonique } = await import('../compta/preuves/fin-lmnp.js');
+  const { liasseAJour } = await import('../api/_compta_liasse_suivi.js');
+  const fxDe = (/** @type {string} */ cleFec, /** @type {string} */ cleNuits) => ({
+    /** @param {string} robot @param {number} an */
+    jeuActif: async (robot, an) => (robot === 'fec' && an === AN - 1 ? { cle: cleFec, valeur: { doc: 'd', lignes: 1 } } : robot === 'nuits' && an === AN ? { cle: cleNuits, valeur: { biens: [bienNuits({})] } } : null),
+    faitsDuDoc: async () => [['f', FEC_PREC[0]]]
+  });
+  const fx = fxDe('jeu-fec-a', 'jeu-nuits-a');
+  const r = await finLmnpBase({ fx, an: AN, fec: AN_OK, lignes: LIGNES, precA: PAGE_COMPLETE, pages: null, journauxOuverture: ['AN'], reglesBilan: REGLES.bilan, biens: BIENS });
+  // l'ordre des clés de l'objet relu diffère vraiment de celui écrit (sinon le test ne prouverait rien)
+  assert.notEqual(JSON.stringify(jsonb(r.sources)), JSON.stringify(r.sources), 'réordonnancement jsonb sans effet sur les sources : test inutile');
+  assert.equal(empreinteCanonique(jsonb(r.sources)), empreinteCanonique(r.sources), 'empreinte canonique indépendante de l\'ordre des clés');
+  assert.equal(empreinteCanonique({ a: [1, { y: 2, x: 1 }] }), empreinteCanonique({ a: [1, { x: 1, y: 2 }] }));
+  assert.notEqual(empreinteCanonique({ a: [1, 2] }), empreinteCanonique({ a: [2, 1] }), 'l\'ordre d\'un tableau compte');
+  const sig = await signatureFinLmnp({ fx, an: AN, precA: PAGE_COMPLETE });
+  assert.match(String(sig), /^[0-9a-f]{64}$/); assert.equal(r.sources_sha, sig, 'empreinte rangée = empreinte recalculée à la lecture');
+  const ecrite = { version: 'v', maj: 'm', banque_maj: 'b', fec_jeu: 'jf', cases: [], fin_lmnp: r };
+  const l = jsonb(JSON.parse(JSON.stringify(ecrite))); // écrite puis relue de qg_etat (jsonb)
+  const e = { version: 'v', b: { maj: 'b' }, li: { maj: 'm' }, jeuFec: { cle: 'jf' }, jg: null, jp: null, ja: null, jr: null };
+  assert.deepEqual(liasseAJour(l, { ...e, finLmnp: sig }), { ok: true }, 'liasse relue en jsonb, sources inchangées : à jour');
+  const autres = [await signatureFinLmnp({ fx: fxDe('jeu-fec-b', 'jeu-nuits-a'), an: AN, precA: PAGE_COMPLETE }),
+    await signatureFinLmnp({ fx: fxDe('jeu-fec-a', 'jeu-nuits-b'), an: AN, precA: PAGE_COMPLETE }),
+    await signatureFinLmnp({ fx, an: AN, precA: PAGE_COMPLETE.replace('1 000', '1 001') }), await signatureFinLmnp({ fx, an: AN, precA: null })];
+  for (const s of autres) assert.equal(/** @type {any} */ (liasseAJour(l, { ...e, finLmnp: s })).raison, 'perimee', String(s));
+  // panne de lecture des sources = périmée, même si la liasse rangée n'a pas d'empreinte
+  const panne = await signatureFinLmnp({ fx: { jeuActif: async () => { throw new Error('panne'); }, faitsDuDoc: async () => [] }, an: AN, precA: PAGE_COMPLETE });
+  assert.equal(/** @type {any} */ (liasseAJour(l, { ...e, finLmnp: panne })).raison, 'perimee', 'panne de lecture');
+  assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: undefined } }, { ...e, finLmnp: panne })).raison, 'perimee', 'panne, sans empreinte rangée');
+  assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: undefined }, { ...e, finLmnp: sig })).raison, 'perimee', 'liasse rangée sans fin_lmnp');
+  assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: undefined } }, { ...e, finLmnp: sig })).raison, 'perimee', 'fin_lmnp sans empreinte (version d\'avant)');
+  assert.deepEqual(liasseAJour({ ...l, fin_lmnp: { erreur: 'x' } }, { ...e, finLmnp: sig }), { ok: true }, 'erreur rangée : rien de prouvé affiché');
+  // une source changée DANS la valeur rangée (empreinte d'un autre état) = périmée
+  assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: autres[0] } }, { ...e, finLmnp: sig })).raison, 'perimee');
+  // jamais JSON.stringify d'un objet relu de jsonb pour la fraîcheur de fin_lmnp
+  const { readFileSync } = await import('node:fs');
+  assert.ok(!/JSON\.stringify\([^)]*fin_lmnp/.test(readFileSync('api/_compta_liasse_suivi.js', 'utf8')));
+  // branchement : l'écran compare l'empreinte recalculée ; _compta_base.js reste sous 700 lignes
+  const b = readFileSync('api/_compta_base.js', 'utf8');
+  assert.match(b, /liasseAJour\(l, \{ version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr, finLmnp \}\)/);
+  assert.match(b, /finLmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.signatureFinLmnp\(\{ fx, an, precA: jp \? jp\.page_2033a \|\| null : null \}\)/);
+  assert.match(b, /l\.fin_lmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.finLmnpBase\(/);
+  assert.ok(b.split('\n').length <= 700);
 });
