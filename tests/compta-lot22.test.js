@@ -102,3 +102,50 @@ test('base : écarts rangés avec les liens et rendus par chercher_base table ec
   assert.equal((await chercherBase({ table: 'ecarts', an: 2025, statut: 'explique' }, { depot: d })).nombre, 0);
   assert.ok((await chercherBase({ table: 'ecarts', an: 2025, statut: 'faux' }, { depot: d })).erreur);
 });
+
+test('relecture 1 : écriture en double (facture + paiement) : un seul paiement ne sert jamais deux écritures', () => {
+  const pieces = [P('p1', '2025-03-01', 5000)], liens = [{ piece: 'p1', ligne: 'L', regle: 'unique', raison: null }];
+  const r = ecartsFec({ fec: [F(1, '2025-03-01', '606100', 5000, 0), F(2, '2025-03-05', '606100', 5000, 0)], lignes: [B('L', '2025-03-05', -5000, '606100')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r.ecarts.length, 1);
+  assert.equal(r.ecarts[0].statut, 'a-prouver');
+  assert.match(r.ecarts[0].cause, /déjà rapproché/);
+  // deux comptes différents : même chose
+  const r2 = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 5000, 0), F(2, '2025-03-05', '606100', 5000, 0)], lignes: [B('L', '2025-03-05', -5000, '606100')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r2.ecarts.length, 1);
+  // pièce reliée à une ligne lmnp rapprochée : pas « absente du FEC »
+  const r3 = ecartsFec({ fec: [F(2, '2025-03-05', '606100', 5000, 0)], lignes: [B('L', '2025-03-05', -5000, '606100')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r3.ecarts.length, 0);
+});
+
+test('relecture 1 : date de pièce du FEC (AAAAMMJJ), avoir, amortissements', () => {
+  const pieces = [P('p1', '2025-02-20', 2400), P('a1', '2025-04-02', -1500, { type: 'avoir' })];
+  const liens = [{ piece: 'p1', ligne: 'b1', regle: 'unique', raison: null }, { piece: 'a1', ligne: 'b2', regle: 'unique', raison: null }];
+  const f1 = { ...F(1, '2025-03-01', '606300', 2400, 0), piece_date: '20250220' };
+  const r = ecartsFec({ fec: [f1, F(2, '2025-04-02', '606300', 0, 1500), F(3, '2025-12-31', '681120', 90000, 0, 'DOTATION', 'OD')],
+    lignes: [B('b1', '2025-02-25', -2400, null, 'piece'), B('b2', '2025-04-05', 1500, null, 'piece')], pieces, liens, cfg, an: 2025 });
+  assert.deepEqual(r.ecarts.map((x) => [x.cle, x.statut]), [['f3', 'explique']]);
+});
+
+test('relecture 1 : nouveau FEC rangé → écarts périmés ; nombre de faits ≠ lignes du jeu → aucun écart écrit', async () => {
+  const d = depotMemoire([]);
+  const faits = creerFaits(stockageMemoire());
+  d.faits = faits;
+  const sha = 'b'.repeat(64), doc = cleDoc(sha, 'fec-1');
+  const f1 = cleFait({ type: 'fec', sha, position: 10, version: 'fec-1' });
+  const v = { journal_fec: 'AC', date: '2025-03-01', compte_fec: '616100', reference: null, libelle_imprime: 'ECR', montant: 5000, sens_fec: 'D', champs: { ecriture_num: '1', piece_date: null, debit: 5000, credit: 0 }, texte_sha: sha };
+  const jeuV = { regle: 'r', version_code: 'fec-1', doc, fichier: { id: 'x', modifie: null }, lignes: 2, totaux: {}, docs_sans_fait: 0 };
+  const jeu = cleJeu('fec', 2025, jeuV);
+  await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: sha }], [f1, v], [jeu, jeuV], [cleFin('fec', 2025, new Date('2025-12-31T10:00:00Z')), { jeu, version_code: 'fec-1', lignes: 2 }]]);
+  const r = await rangerBanque({ an: 2025, lignes: [B('b1', '2025-03-03', -5000, '616100')] }, { depot: d, porte: async () => {}, maintenant: () => '2025-12-20T10:00:00.000Z' });
+  assert.equal(r.ecarts, null);
+  assert.match(r.erreur_ecarts, /1 faits lus pour 2 lignes/);
+  assert.equal(d.etat.get('base-ecarts:2025'), undefined);
+  // un jeu complet, puis un nouveau FEC : écarts périmés
+  const jeu1 = { ...jeuV, lignes: 1 }, k1 = cleJeu('fec', 2025, jeu1);
+  await faits.ajouter([[k1, jeu1], [cleFin('fec', 2025, new Date('2026-01-01T10:00:00Z')), { jeu: k1, version_code: 'fec-1', lignes: 1 }]]);
+  await rangerBanque({ an: 2025, lignes: [B('b1', '2025-03-03', -5000, '616100')] }, { depot: d, porte: async () => {}, maintenant: () => '2025-12-21T10:00:00.000Z' });
+  assert.equal((await chercherBase({ table: 'ecarts', an: 2025 }, { depot: d })).nombre, 0);
+  const jeu2 = { ...jeu1, fichier: { id: 'y', modifie: null } }, k2 = cleJeu('fec', 2025, jeu2);
+  await faits.ajouter([[k2, jeu2], [cleFin('fec', 2025, new Date('2026-01-02T10:00:00Z')), { jeu: k2, version_code: 'fec-1', lignes: 1 }]]);
+  assert.match((await chercherBase({ table: 'ecarts', an: 2025 }, { depot: d })).erreur, /FEC du cabinet changé/);
+});

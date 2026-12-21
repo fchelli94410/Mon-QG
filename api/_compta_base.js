@@ -397,14 +397,15 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   });
 }
 
+/** lot 22 : faits de la base (dépôt en mémoire des tests sans faits : jamais la vraie base) @param {any} depot */
+const faitsDe = (depot) => depot.faits || (!(depot.etat instanceof Map) && process.env.SUPABASE_URL ? creerFaits(stockageQgEtat()) : null);
 /**
  * lot 22 : lignes du FEC de l'exercice lues dans les faits « fec » du jeu actif (api/_faits.js), jamais dans un rapport ;
  * null si aucun jeu actif. Faits : depot.faits (tests) sinon la base Mon QG.
  * @param {any} depot @param {number} an
  */
 async function lignesFec(depot, an) {
-  // dépôt en mémoire (tests) sans faits : jamais la vraie base
-  const faits = depot.faits || (!(depot.etat instanceof Map) && process.env.SUPABASE_URL ? creerFaits(stockageQgEtat()) : null);
+  const faits = faitsDe(depot);
   if (!faits) return null;
   const actif = await faits.jeuActif('fec', an);
   if (!actif || !actif.valeur || !actif.valeur.doc) return null;
@@ -516,6 +517,9 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
   } else if (table === 'ecarts') {
     // lot 22 : écarts avec le FEC du cabinet (base-ecarts), rendus seulement s'ils suivent la banque et les liens en base
     const [e, b, li] = await Promise.all([depot.etatLire(`base-ecarts:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`)]);
+    // relecture 1 (MOYEN) : un nouveau FEC rangé (jeu actif changé) rend les écarts périmés
+    const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
+    if (e && jeuFec && e.fec_jeu !== jeuFec.cle) return { table, an, erreur: 'écarts à vérifier : FEC du cabinet changé depuis le calcul (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
     const frais = !!(e && Array.isArray(e.ecarts) && b && li && e.banque_maj === b.maj && e.maj === li.maj);
     if (!frais) return { table, an, erreur: e ? 'écarts à vérifier : calculés avant les dernières lignes ou les derniers liens (noter_pieces ou robot « Classement » à relancer)' : 'écarts pas encore calculés (FEC rangé en faits, puis noter_pieces ou robot « Classement »)', ms: Date.now() - t0 };
     lignes = e.ecarts.filter((/** @type {any} */ x) => (!q || contient(q, [x.libelle, x.cause, x.compte])) && (!a.theme || x.compte === a.theme)

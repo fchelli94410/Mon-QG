@@ -12,8 +12,10 @@
 //  5. écriture d'un compte exclu par la config (raison écrite) ou prise par une source de l'étape 3 (config/intermediaires.json,
 //     comptes et libellé du FEC de la source) : écart « explique » avec sa cause, jamais compté à prouver ;
 //  6. pièce LMNP reliée à un débit et prise par aucune écriture : écart « a-prouver » (le cabinet ne l'a pas passée).
+// Une ligne de banque sert une seule écriture (rapprochée directement, ou par la pièce qui lui est reliée) ; comptes 28 et 68
+// (amortissements, dotations) : « explique », jugés à l'étape 6.
 // Aucune écriture n'est rapprochée par le montant seul d'une pièce d'une autre date ni d'un autre domaine (rien n'est deviné).
-import { apparier } from './classement.js';
+import { apparier, apparierGroupes } from './classement.js';
 
 export const VERSION_ECARTS = 'ecarts-1';
 export const STATUTS_ECARTS = ['explique', 'a-prouver'];
@@ -40,6 +42,8 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   for (const l of ecr) {
     const m = l.debit - l.credit;
     if (exclus[l.compte]) { ecart({ cle: l.cle, sens: 'fec', compte: l.compte, date: l.date, montant: m, libelle: l.libelle || null, statut: 'explique', cause: `compte exclu : ${exclus[l.compte]}` }); continue; }
+    // relecture 1 (MINEUR) : amortissements (28…) et dotations (68…) jugés à l'étape 6 avec le registre des immobilisations
+    if (/^(28|68)/.test(String(l.compte))) { ecart({ cle: l.cle, sens: 'fec', compte: l.compte, date: l.date, montant: m, libelle: l.libelle || null, statut: 'explique', cause: 'amortissement ou dotation : jugé à l’étape 6 (registre des immobilisations et tableau du cabinet)' }); continue; }
     const s = source(l);
     if (s) { ecart({ cle: l.cle, sens: 'fec', compte: l.compte, date: l.date, montant: m, libelle: l.libelle || null, statut: 'explique', cause: `étape 3 : source ${s.id} (versements et frais jugés sur son relevé ou son compte rendu)` }); continue; }
     juges.push({ ...l, montant: m });
@@ -48,20 +52,31 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   const comptes = [...new Set([...juges.map((l) => l.compte), ...ban.map((b) => b.pcg)])].sort();
   const lmnp = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && Number.isInteger(p.montant) && p.montant !== 0 && p.date);
   /** @type {Map<string, any>} */ const lienDe = new Map((liens || []).filter((x) => x && x.piece).map((x) => [x.piece, x]));
-  const paye = (/** @type {any} */ p) => { const x = lienDe.get(p.cle); return !!(x && (x.ligne || (Array.isArray(x.lignes) && x.lignes.length))); };
+  const lignesDe = (/** @type {any} */ p) => { const x = lienDe.get(p.cle); return !x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : []; };
   const prises = new Set();
+  // relecture 1 (GRAVE) : une ligne de banque sert UNE écriture : celles rapprochées à l'étape 1 (ou par une pièce) sont tenues ici
+  /** @type {Set<string>} */ const lignesPrises = new Set();
   const parCompte = [];
-  for (const c of comptes) {
+  // étape 1 pour TOUS les comptes d'abord (relecture 1, GRAVE : une ligne rapprochée d'une écriture n'est jamais reprise par une pièce)
+  const parC = comptes.map((c) => {
     const e = juges.filter((l) => l.compte === c), b = ban.filter((l) => l.pcg === c).map((l) => ({ ...l, montant: -l.montant }));
-    const p = /** @type {{ gauche: any[], droite: any[] }} */ (apparier(e, b, cfg.fenetreJours || 120));
+    // relecture 1 (MINEUR) : mêmes groupes que le juge de l'étape 4 (passée puis annulée, somme d'une règle, HT + TVA)
+    const p = apparierGroupes(/** @type {{ gauche: any[], droite: any[] }} */ (apparier(e, b, cfg.fenetreJours || 120)));
+    for (const l of b) if (!p.droite.includes(l)) lignesPrises.add(l.id);
+    return { c, e, b, p };
+  });
+  for (const { c, e, b, p } of parC) {
     let egal = e.reduce((t, x) => t + x.montant, 0) - p.gauche.reduce((t, x) => t + x.montant, 0);
     for (const l of p.gauche) {
       const dates = [l.date, isoDe(l.piece_date)].filter(Boolean);
       const pc = lmnp.find((q) => !prises.has(q.cle) && q.montant === l.montant && dates.includes(String(q.date)));
       if (pc) {
         prises.add(pc.cle);
-        if (paye(pc)) { egal += l.montant; continue; }
-        ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}` });
+        const ls = lignesDe(pc);
+        if (ls.length && !ls.some((id) => lignesPrises.has(id))) { for (const id of ls) lignesPrises.add(id); egal += l.montant; continue; }
+        ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, piece: pc.cle, statut: 'a-prouver',
+          cause: ls.length ? `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) : son paiement est déjà rapproché d’une autre écriture du cabinet (écriture en double ?)`
+            : `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}` });
         continue;
       }
       ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, statut: 'a-prouver', cause: 'écriture du cabinet sans ligne de banque ni pièce LMNP au même montant (pièce datée du jour de l\'écriture)' });
@@ -71,7 +86,9 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   }
   // 6. pièce LMNP payée qu'aucune écriture du cabinet ne prend (pièces de dépense ou avoirs de l'année)
   for (const pc of lmnp) {
-    if (prises.has(pc.cle) || !aDe(pc.date) || !paye(pc)) continue;
+    // relecture 1 (MOYEN) : pièce dont le paiement est une ligne déjà rapprochée d'une écriture : elle est au FEC
+    const ls = lignesDe(pc);
+    if (prises.has(pc.cle) || !aDe(pc.date) || !ls.length || ls.some((id) => lignesPrises.has(id))) continue;
     ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC (aucune écriture au même montant datée du jour de la pièce)` });
   }
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(STATUTS_ECARTS.map((s) => [s, 0]));
