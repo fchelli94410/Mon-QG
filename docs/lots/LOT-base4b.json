@@ -1,0 +1,12 @@
+{
+  "lot": "base4b",
+  "objet": "classement des lignes de banque en jeu « classement » (faits), table classement de chercher_base",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA), agents a6a2b7156a068f289 et ab45e889b9ba7518e",
+  "relecteur": "agents relecteurs indépendants a97d7914b7a44f534 et abe4d59eaa4826709",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "bc6ea8128be0533450235f0a2e6feca8572a2cbf",
+  "relu": "5e94f21c931f12448310a0dc9e309893ec609423",
+  "rapport": "docs/lots/LOT-base4b-relecture.md",
+  "rapport_sha256": "cbbd7800d4d5ae4e8cc77ab4a7840b46212dd12c3063a0c76a842b2d19ffaadb"
+}
