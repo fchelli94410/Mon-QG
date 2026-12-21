@@ -1,0 +1,61 @@
+// Lot 34 (21/12/2026, référence unique /mnt/project-files/refaire-zero/REFERENCE.md, règle 4 et 5) : une case du bilan (2033-A), du
+// tableau des immobilisations (2033-C) ou des provisions (2033-D) qu'aucune écriture de l'exercice ni aucun à-nouveau ne touche est
+// prouvée à 0 (bilan d'ouverture = bilan de l'an dernier déposé, PCG art. 112-2) quand le cabinet et le juge lu disent 0.
+// Données fictives (aucun montant réel : dépôt public).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { liasseEntiere, sansEcriture } from '../compta/preuves/liasse-entiere.js';
+import { liasse2033B } from '../compta/preuves/liasse.js';
+import { page2033A } from './aide-liasse.js';
+const CFG = createRequire(import.meta.url)('../config/liasse_is.json');
+
+const E = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit, journal = 'OD', date = '2030-06-30') => ({ compte, debit, credit, journal, date, libelle_compte: compte });
+const FEC = [E('706000', 0, 100000), E('606000', 50000, 0), E('681100', 40000, 0), E('281300', 0, 40000), E('108000', 10000, 0), E('164000', 0, 20000),
+  E('213000', 100000, 0, 'AN', '2030-01-01'), E('281300', 0, 20000, 'AN', '2030-01-01'), E('164000', 0, 50000, 'AN', '2030-01-01'), E('108000', 0, 30000, 'AN', '2030-01-01')];
+const b = liasse2033B({ an: 2030, fec: FEC, ecarts: { comptes: [], ecarts: [] }, verdicts: [], lignes: [], pieces: [], acceptes: [], juge: null, journauxOuverture: ['AN'], regles: CFG.resultat, fiscal: null });
+const A1 = page2033A({ brut: '1 000', amort: '600', net: '400', capital: '200', resultat: '100', total1: '300', emprunts: '700', fourn: '', total3: '700', total: '1 000', plusUnAn: '', acquis: '' });
+const run = (/** @type {any} */ fec = FEC, accuseOk = true) => liasseEntiere({ an: 2030, fec, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1 }, prec39c: null, accuseOk }).cases;
+const cas = (/** @type {any[]} */ r, /** @type {string} */ k) => r.find((x) => x.case === k);
+
+test('sansEcriture : un compte du préfixe avec une écriture (même un à-nouveau) touche la case', () => {
+  const c = { '213000': { debit: 1, credit: 0 }, '164000': { debit: 0, credit: 0 } };
+  assert.equal(sansEcriture(c, ['21']), false);
+  assert.equal(sansEcriture(c, ['16']), true, 'compte présent sans aucune écriture');
+  assert.equal(sansEcriture(c, ['26', '27']), true);
+});
+
+test('2033-A : case sans écriture, 0 au cabinet et au juge = prouvée ; case touchée = à prouver ; total prouvé seulement si toutes ses composantes le sont', () => {
+  const r = run();
+  assert.equal(cas(r, '040').statut, 'prouvee'); assert.match(cas(r, '040').causes[0].cause, /112-2/);
+  assert.equal(cas(r, '042').statut, 'prouvee');
+  assert.equal(cas(r, '166').statut, 'prouvee', 'fournisseurs : aucun compte 40');
+  assert.equal(cas(r, '028').statut, 'a-prouver', 'compte 213 avec à-nouveau');
+  assert.equal(cas(r, '156').statut, 'a-prouver', 'emprunts touchés');
+  assert.equal(cas(r, '120').statut, 'a-prouver', 'compte 108 touché');
+  assert.notEqual(cas(r, '136').statut, 'prouvee', 'le résultat n’est jamais une case sans écriture');
+  assert.equal(cas(r, '096').statut, 'prouvee', 'actif circulant : aucune composante touchée');
+  assert.equal(cas(r, '044').statut, 'a-prouver', 'total avec une composante touchée');
+});
+
+test('2033-A : une écriture sur un compte de la case la rend à prouver, même soldée à 0', () => {
+  const r = run([...FEC, E('401000', 500, 0), E('401000', 0, 500)]);
+  assert.equal(cas(r, '166').statut, 'a-prouver');
+  assert.notEqual(cas(r, '072').statut, 'prouvee', 'préfixe 40 aussi dans les règles de 072');
+});
+
+test('2033-A : sans accusé de dépôt lu, une case sans écriture reste « juge à vérifier »', () => {
+  assert.equal(cas(run(FEC, false), '040').statut, 'juge-a-verifier');
+});
+
+test('2033-C et 2033-D : rangée sans écriture = prouvée ; rangée touchée = lu-cabinet ; page non lue = illisible', () => {
+  const r = run();
+  // pages 2033-C et 2033-D non fournies : juge illisible gagne toujours
+  assert.equal(cas(r, '400').statut, 'illisible'); assert.equal(cas(r, '600').statut, 'illisible');
+  const pages = { '2033-A': A1, '2033-C': '', '2033-D': '' };
+  const r2 = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages, prec39c: null, accuseOk: true }).cases;
+  assert.equal(cas(r2, '400').causes[0].cause.includes('112-2'), true, 'rangée 207 sans écriture');
+  assert.equal(cas(r2, '430').causes[0].cause.includes('112-2'), false, 'rangée 213 touchée');
+  assert.equal(cas(r2, '600').causes[0].cause.includes('112-2'), true, 'provisions sans compte');
+  assert.equal(cas(r2, '490').causes[0].cause.includes('112-2'), false, 'total des immobilisations : une rangée touchée');
+});

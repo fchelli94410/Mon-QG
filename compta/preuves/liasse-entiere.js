@@ -33,6 +33,25 @@ export function comptesDuFec(fec, an, journauxOuverture) {
 }
 
 /**
+ * Lot 34 (règle d'expert-comptable) : cases du bilan et des tableaux qu'aucune écriture de l'exercice ne touche. Le bilan d'ouverture
+ * est celui de l'an dernier déposé (PCG art. 112-2, intangibilité) : ses à-nouveaux sont dans le FEC (journaux d'ouverture). Une case
+ * dont AUCUN compte (à-nouveaux compris) n'a d'écriture dans l'exercice, sur aucun des préfixes de ses règles, vaut 0 au début et à la
+ * fin sans rien à reconstruire : prouvée si le cabinet et le juge lu disent 0. Prudence : un compte qui commence par un préfixe d'une
+ * des règles de la case suffit à la dire touchée (même s'il est pris par une autre règle), jamais l'inverse.
+ * @param {Record<string, { debit: number, credit: number }>} comptesFec @param {string[]} prefixes
+ */
+export function sansEcriture(comptesFec, prefixes) {
+  return !Object.entries(comptesFec).some(([num, c]) => (c.debit || c.credit) && prefixes.some((p) => String(num).startsWith(String(p))));
+}
+const SANS_ECRITURE = { cause: 'aucune écriture de l’exercice ni à-nouveau sur les comptes de cette case : 0 au bilan d’ouverture déposé (PCG art. 112-2) et 0 à la clôture' };
+// totaux du bilan : composantes (une composante absente des règles compte comme touchée)
+const TOTAUX_A = /** @type {Record<string, string[]>} */ ({ '044': ['010', '014', '028', '040'], '048': ['012', '016', '030', '042'],
+  '096': ['050', '060', '064', '068', '072', '092', '080', '084'], '098': ['052', '062', '066', '070', '074', '094', '082', '086'],
+  '142': ['120', '124', '126', '130', '132', '134', '136', '137', '140'], '176': ['156', '164', '166', '172', '173', '175', '174'] });
+TOTAUX_A['110'] = [...TOTAUX_A['044'], ...TOTAUX_A['096']]; TOTAUX_A['112'] = [...TOTAUX_A['048'], ...TOTAUX_A['098']];
+TOTAUX_A['180'] = [...TOTAUX_A['142'], '154', ...TOTAUX_A['176']];
+
+/**
  * @param {{ an: number, fec: any[], journauxOuverture: string[], regles: any, b: any,
  *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
  *   b = résultat de liasse2033B (cases et etat39c) ; pages = textes des pages du juge ('2033-A', '2033-C', '2033-D', '39C') ;
@@ -78,9 +97,13 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   ctlLu(jP, '180', v(a, '110') - v(a, '112'), 2);
   const aNouveaux = { cause: 'à-nouveaux de l’an dernier (bilan d’ouverture) pas reconstruits depuis la banque et les pièces' };
   const sansCompte51 = !(fec || []).some((l) => /^5[13]/.test(String(l && l.compte)));
+  /** @type {Record<string, string[]>} */ const prefA = {};
+  for (const x of regles.bilan || []) (prefA[x.case] || (prefA[x.case] = [])).push(...x.p);
+  const intacte = (/** @type {string} */ k) => (k in TOTAUX_A ? TOTAUX_A[k].every(intacte) : k in prefA && sansEcriture(comptesFec, prefA[k]));
   for (const [k, cab] of Object.entries(A)) {
     if (!/^\d{3}$/.test(k)) continue;
-    const st = ['a-prouver'], cs = [aNouveaux];
+    const vide = k !== '136' && cab === 0 && intacte(k);
+    const st = [vide ? 'prouvee' : 'a-prouver'], cs = [vide ? SANS_ECRITURE : aNouveaux];
     if (k === '136' && B['310']) { st.push(B['310'].statut); if (k in pa && B['310'].juge !== null && pa[k] !== B['310'].juge) { st.push('controle-different'); cs.push({ cause: 'résultat du bilan (136) ≠ résultat du compte de résultat (310) lus' }); } }
     if (k === '156') {
       // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
@@ -109,8 +132,13 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     ctlLu(jC, String(570 + 2 * i), RANGEES_2033C.slice(10, 18).reduce((t, q) => t + v(c, q[i]), 0), 9);
   }
   const tableau = { cause: 'tableau des immobilisations du cabinet (recalculé au lot 25) ; immobilisations d’avant l’exercice non prouvées par leurs pièces' };
+  /** @type {Set<string>} */ const videsC = new Set();
+  const rangsC = (regles.immobilisations || []).map((/** @type {any} */ x) => ({ codes: [...x.brut, ...(x.amort || [])], vide: sansEcriture(comptesFec, [...x.p, ...(x.pa || [])]) }));
+  for (const x of rangsC) if (x.vide) x.codes.forEach((k) => videsC.add(k));
+  if (rangsC.length && rangsC.every((x) => x.vide)) for (let i = 0; i < 4; i++) { videsC.add(String(490 + 2 * i)); videsC.add(String(570 + 2 * i)); }
   for (const [k, cab] of Object.entries(C)) {
-    const st = ['lu-cabinet'], cs = [tableau];
+    const vide = cab === 0 && videsC.has(k);
+    const st = [vide ? 'prouvee' : 'lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
     const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['044', a['044']], 576: ['048', a['048']] })[k];
     if (lien && k in c && lien[1] != null && c[k] !== lien[1]) { st.push('controle-different'); cs.push({ cause: `case ${k} lue ≠ case ${lien[0]} lue (${k === '572' ? '2033-B' : '2033-A'})` }); }
     ajouter('2033-C', k, cab, jC, st, cs);
@@ -118,7 +146,14 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
 
   // ---- 2033-D (cadre I) ----
   for (const q of RANGEES_2033D) ctlLu(jD, q[3], v(jD.cases, q[0]) + v(jD.cases, q[1]) - v(jD.cases, q[2]), 3);
-  for (const k of RANGEES_2033D.flat()) ajouter('2033-D', k, r.d[k] ?? 0, jD, ['lu-cabinet'], [{ cause: 'provisions du FEC (comptes 14, 15, 29, 39, 49, 59) ; déficits reportables : régime IR, hors liasse (2042 C PRO)' }]);
+  /** @type {Set<string>} */ const videsD = new Set();
+  const rangsD = (regles.provisions || []).map((/** @type {any} */ x) => ({ codes: x.cases, vide: sansEcriture(comptesFec, x.p) }));
+  for (const x of rangsD) if (x.vide) x.codes.forEach((/** @type {string} */ k) => videsD.add(k));
+  if (rangsD.length && rangsD.every((x) => x.vide)) ['680', '682', '684', '686'].forEach((k) => videsD.add(k));
+  for (const k of RANGEES_2033D.flat()) {
+    const cab = r.d[k] ?? 0, vide = cab === 0 && videsD.has(k);
+    ajouter('2033-D', k, cab, jD, [vide ? 'prouvee' : 'lu-cabinet'], [vide ? SANS_ECRITURE : { cause: 'provisions du FEC (comptes 14, 15, 29, 39, 49, 59) ; déficits reportables : régime IR, hors liasse (2042 C PRO)' }]);
+  }
 
   // ---- état de suivi 39 C ----
   const e = b.etat39c || {};
