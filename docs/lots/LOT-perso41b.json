@@ -2,11 +2,11 @@
   "lot": "perso41b",
   "objet": "action 41b : IFU des banques lus une fois, rangés en faits (jeu « ifu ») et jugés contre la déclaration déposée",
   "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
-  "relecteur": "agent relecteur indépendant a0f01d5b077cf8378 (après 9 relectures corrigées)",
+  "relecteur": "agents relecteurs indépendants a0f01d5b077cf8378 (après 9 relectures corrigées) et af57309948262bf23 (marques « inventé »)",
   "verdict": "pro",
   "graves": 0,
   "base": "15e432c62dfd51f981439492d6a9604c746d1de1",
-  "relu": "72f0fafead16f16e321669c90e8657b8682824c2",
+  "relu": "63a44f48832efde4ac0bd3a504b46eb20f177fa0",
   "rapport": "docs/lots/LOT-perso41b-relecture.md",
-  "rapport_sha256": "aa112cbe84a756de4c6209e14bf4763e795d6aaa0e3f438720e3767b632fa1e3"
+  "rapport_sha256": "1490721723a9d62a824bb1ab55c540559e5d8a6a7e99d608078cc162bd125f47"
 }
