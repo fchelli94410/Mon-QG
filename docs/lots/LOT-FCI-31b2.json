@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31b2",
+  "objet": "relevés annuels DAT et épargne, historique des titres en faits ; familles 13 (total annuel), 14 (historique) et 1 (raison fermée) du classement FCI",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant aab62e26dde68a5c3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e9c26d6065c7b8213b495d2124e4cadaf99fb01f",
+  "relu": "003e6b6214a1866e25b6a60818f97b61b85bd771",
+  "rapport": "docs/lots/LOT-FCI-31b2-relecture.md",
+  "rapport_sha256": "0a057505aaf0f4a386e6bb69086007ac6c88daa1514d5d01c6890c4b00708523"
+}
