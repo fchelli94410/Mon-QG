@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { lireCapitalRestant, controlePrets, LECTEURS, lireEcheances } from '../compta/preuves/prets-bilan.js';
 import { liasseEntiere } from '../compta/preuves/liasse-entiere.js';
+import { LECTEURS_ATTESTATION } from '../compta/preuves/prets-interets.js';
 import { rangerJugeLiasse, pretsPourLiasse, signaturePrets } from '../api/_compta_liasse_juge.js';
 import { depotMemoire } from '../api/_pieces.js';
 
@@ -141,7 +142,7 @@ test('config : chaque tableau déclaré nomme un prêt du classement, un lecteur
   const prets = req('../config/classement.json').prets.map((/** @type {any} */ p) => p.id);
   for (const t of req('../config/liasses-deposees.json').lmnp['2025'].prets) {
     assert.ok(prets.includes(t.pretDe || t.pret), t.pret); // lot A-4 : document successif d'un prêt (pretDe)
-    if (t.fichier || t.item) assert.ok(LECTEURS.includes(t.lecteur), t.pret);
+    if (t.fichier || t.item) assert.ok(LECTEURS.includes(t.lecteur) || LECTEURS_ATTESTATION.includes(t.lecteur), t.pret); // lot A-4b : attestation d'intérêts
     assert.ok(!t.fichier || !/\d{5,}/.test(t.fichier), 'aucun numéro de contrat ni montant dans un chemin (dépôt public)');
     if (t.cause_ecart) { assert.ok(t.source, t.pret); assert.doesNotMatch(t.cause_ecart + t.source, /\d+,\d\d/, 'aucun montant (dépôt public)'); }
     if (t.cause_interets) { assert.ok(t.source, t.pret); assert.doesNotMatch(t.cause_interets + t.source, /\d+,\d\d/, 'aucun montant (dépôt public)'); }

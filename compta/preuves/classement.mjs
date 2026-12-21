@@ -21,6 +21,7 @@ import { lirePieceJointe } from './pj.js';
 import { lirePdf, lirePdfJoint, ocrImage, versionFouille, versionLecture } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
 import { etapePieces } from './pieces-classement.mjs';
+import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -120,16 +121,19 @@ async function main() {
       console.log(lj.ok ? `liasse déposée (${doc}) : ${lj.absent ? 'aucune déclarée ou introuvable' : lj.deja ? 'déjà rangée, rien relu' : `rangée${lj.pages ? ` (${lj.pages} pages)` : ''}`}` : `liasse déposée (${doc}) : non rangée (${sansChiffre(lj.erreur)})`);
     } catch (e) { console.log(`liasse déposée (${doc}) : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
   }
+  const versions = { lecture: versionLecture(), fouille: versionFouille() };
   // lot 30 : tableaux d'amortissement des prêts déclarés (case 156) : texte -layout envoyé avec l'empreinte des octets
   const cfgLiasse = (JSON.parse(readFileSync(new URL('config/liasses-deposees.json', RACINE), 'utf8')).lmnp || {})[String(AN)] || {};
   for (const t of (cfgLiasse.prets || []).filter((/** @type {any} */ x) => x && (x.fichier || x.item))) {
     try {
       const q = `op=liassejuge&an=${AN}&doc=pret&pret=${encodeURIComponent(t.pret)}`;
-      let lp = await appli(q, {});
+      // lot A-4b : attestation d'intérêts : lue par le lecteur du robot (OCR des pages scannées), relue si sa version change
+      const lecture = LECTEURS_ATTESTATION.includes(t.lecteur) ? versions.lecture : null;
+      let lp = await appli(q, lecture ? { lecture } : {});
       if (lp.ok && !lp.deja && !lp.absent) {
         const octets = Buffer.from(lp.contenu, 'base64'), sha = crypto.createHash('sha256').update(octets).digest('hex');
-        const texte = sha === lp.empreinte ? texteDuPdf(octets) : '';
-        lp = sha !== lp.empreinte ? { ok: false, erreur: 'empreinte fausse' } : texte.length > 200000 ? { ok: false, erreur: 'texte du tableau trop long' } : await appli(q, { octetsSha: sha, texte });
+        const corps = sha === lp.empreinte ? corpsDocumentPret(t, octets, sha, { texteDuPdf, lirePdf, lecture: String(lecture) }) : null;
+        lp = !corps ? { ok: false, erreur: 'empreinte fausse' } : corps.texte.length > 200000 ? { ok: false, erreur: 'texte du tableau trop long' } : await appli(q, corps);
       }
       console.log(lp.ok ? `tableau de prêt (${t.pret}) : ${lp.absent ? 'non déclaré' : lp.deja ? 'déjà rangé, rien relu' : 'rangé'}` : `tableau de prêt (${t.pret}) : non rangé (${sansChiffre(lp.erreur)})`);
     } catch (e) { console.log(`tableau de prêt (${t.pret}) : non rangé (${sansChiffre(/** @type {any} */ (e).message)})`); }
@@ -149,7 +153,6 @@ async function main() {
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
   const cache = creerCache({ appel: appli, sansCache: SANS_CACHE });
-  const versions = { lecture: versionLecture(), fouille: versionFouille() };
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage };
   await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });

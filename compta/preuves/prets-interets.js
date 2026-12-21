@@ -25,9 +25,81 @@ export function interetsTableau(texte, lecteur, an, periode = {}) {
   if (fin === `${an}-12-31` && !r.lignes.some((x) => x.date > fin) && der.crd !== 0) return { ok: false, raison: 'tableau arrêté avant la fin de l’exercice (aucune échéance après le 31/12)' };
   // relecture F4 : tableau qui commence dans l'exercice avec des différés dès sa 1re ligne, sans période « du » : différés d'avant inconnus
   if (idx[0] === 0 && r.lignes[0].differes !== 0 && !periode.du) return { ok: false, raison: 'tableau qui commence dans l’exercice avec des intérêts différés dès sa 1re ligne : différés dus au début inconnus (période « du » à déclarer)' };
+  // lot A-4b (MOYEN 2) : 1re échéance du tableau retenue : son restant doit être contrôlé (déblocage ou montant débloqué avant elle),
+  // comme pour la case 156 ; sinon rien ne contrôle ses colonnes (ligne sans restant imprimé comprise)
+  if (idx[0] === 0 && !r.premierControle) return { ok: false, raison: '1re échéance du tableau retenue sans restant contrôlé (aucune échéance ni déblocage avant elle) : tableau illisible' };
   const avant = idx[0] > 0 ? r.lignes[idx[0] - 1].differes : 0;
   const sel = idx.map((i) => r.lignes[i]);
   return { ok: true, interets: sel.reduce((t, x) => t + x.interets, 0) + der.differes - avant, capital: sel.reduce((t, x) => t + x.capital, 0), nb: sel.length, du: debut, au: fin };
+}
+
+/** lot A-4b : documents de prêt qui ne sont pas des tableaux : attestation annuelle des intérêts de la banque (total du prêt) */
+export const LECTEURS_ATTESTATION = ['attestation-interets'];
+// montant « n,nn » (milliers séparés par espace, espace insécable, point ou rien), jamais un taux (suivi de « % »)
+const MONTANT = /(?<![\d,.])(?:\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+),\d\d(?!\d)(?!\s*%)/g;
+/**
+ * Lot A-4b : lecteur STRICT d'une attestation d'intérêts (texte « -layout », ou OCR des pages scannées, rangé par le robot
+ * « Classement ») : l'année de l'exercice est imprimée ; les montants lus sont ceux écrits APRÈS le libellé des intérêts, sur la même
+ * ligne (config › libelle_interets, motif sans casse) ; un seul montant (répété à l'identique au plus), sinon illisible avec la
+ * raison. Jamais de montant pris sur une autre ligne, jamais de calcul.
+ * @param {{ texte?: string, ocr?: { relues?: number, nonLues?: number } }} doc @param {number} an @param {string} libelle
+ * @returns {{ ok: true, interets: number } | { ok: false, raison: string }}
+ */
+export function lireAttestationInterets(doc, an, libelle) {
+  const texte = String((doc && doc.texte) || '');
+  const ko = (/** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `attestation d’intérêts : ${r}` });
+  if (doc && doc.ocr && Number(doc.ocr.nonLues) > 0) return ko('pages scannées non lues par l’OCR');
+  if (!texte.trim()) return ko('aucun texte lu (scan illisible même après OCR)');
+  if (!libelle) return ko('libellé des intérêts non déclaré (config/liasses-deposees.json › prets › libelle_interets)');
+  if (!new RegExp(`(?<!\\d)${an}(?!\\d)`).test(texte)) return ko(`année ${an} non imprimée`);
+  const re = new RegExp(libelle, 'i');
+  let vus = 0; /** @type {number[]} */ const montants = [];
+  for (const l of texte.split('\n')) {
+    const m = re.exec(l);
+    if (!m) continue;
+    vus++;
+    for (const x of l.slice(m.index + m[0].length).matchAll(MONTANT)) montants.push(Math.round(Number(x[0].replace(/[ \u00a0\u202f.]/g, '').replace(',', '.')) * 100));
+  }
+  if (!vus) return ko('libellé des intérêts absent');
+  const uniques = [...new Set(montants)];
+  if (!uniques.length) return ko('aucun montant après le libellé des intérêts sur sa ligne');
+  if (uniques.length > 1) return ko('plusieurs montants après le libellé des intérêts');
+  return { ok: true, interets: uniques[0] };
+}
+
+/**
+ * Lot A-4b : corps envoyé au serveur pour un document de prêt déclaré : tableau = texte « -layout » (comme avant) ; attestation =
+ * texte lu en entier par le lecteur du robot (pdftotext puis OCR des pages sans texte : compta/preuves/lecture.mjs › lirePdf), avec
+ * le compte des pages OCR et la version de lecture (le serveur relit si elle change).
+ * @param {any} t entrée de config @param {Buffer} octets @param {string} sha
+ * @param {{ texteDuPdf: (o: Buffer) => string, lirePdf: (o: Buffer) => { texte: string, relues: number, nonLues: number }, lecture: string }} outils
+ */
+export function corpsDocumentPret(t, octets, sha, { texteDuPdf, lirePdf, lecture }) {
+  if (!LECTEURS_ATTESTATION.includes(t && t.lecteur)) return { octetsSha: sha, texte: texteDuPdf(octets) };
+  const r = lirePdf(octets);
+  return { octetsSha: sha, texte: r.texte, ocr: { relues: r.relues, nonLues: r.nonLues }, lecture };
+}
+
+/**
+ * Lot A-4b : intérêts d'un prêt lus sur l'attestation de la banque (total du prêt) : statut de la lecture, puis part du bien (quote-part
+ * prouvée seulement, sinon « a-prouver » : part jamais déduite), puis comparaison au FEC comme pour un tableau.
+ * @param {any} base @param {any} t @param {Record<string, any>} lus @param {Record<string, any>} quotesParts @param {number} an
+ */
+function interetsAttestation(base, t, lus, quotesParts, an) {
+  const l = lus && lus[t.pret];
+  if (!l || typeof l.texte !== 'string') return { ...base, tableau: null, statut: 'illisible', cause: `attestation ${t.pret} pas encore lue par le robot « Classement »` };
+  if ((l.fichier || null) !== (t.fichier || t.item || null)) return { ...base, tableau: null, statut: 'illisible', cause: `attestation ${t.pret} rangée ≠ attestation déclarée (config changée) : à relire par le robot « Classement »` };
+  const a = lireAttestationInterets(l, an, t.libelle_interets);
+  if (!a.ok) return { ...base, tableau: null, statut: 'illisible', cause: a.raison, attestation: { statut: 'illisible', sha256: l.sha256 || null } };
+  const lu = { ...base, interets_banque: a.interets, attestation: { statut: 'lu', sha256: l.sha256 || null, fichier: l.fichier } };
+  /** @type {number} */ let taux = 1;
+  if (t.quotePart) {
+    const q = (quotesParts || {})[t.quotePart];
+    if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { ...lu, tableau: null, statut: 'a-prouver', cause: `intérêts de l’exercice lus sur l’attestation de la banque (total du prêt) ; quote-part du bien non prouvée (config quotesParts › ${t.quotePart}${q && q.raison ? ` : ${q.raison}` : ''}) : part du bien non déduite` };
+    taux = q.taux;
+  }
+  const tableau = Math.round(a.interets * taux), ecart = tableau - base.fec;
+  return { ...lu, tableau, ecart, taux, ...(ecart === 0 ? { statut: 'prouvee', cause: 'intérêts lus sur l’attestation de la banque × quote-part = écritures 661 du FEC au centime' } : { statut: 'a-prouver', cause: 'intérêts lus sur l’attestation ≠ écritures 661 du FEC, écart sans cause écrite' }) };
 }
 
 /**
@@ -68,6 +140,9 @@ export function controleInterets({ an, prets, tableaux, lus, quotesParts, fec })
     const base = { pret: p.id, fec: miennes.reduce((t, l) => t + (l.debit || 0) - (l.credit || 0), 0), ecritures: miennes.map((l) => l.cle) };
     const ts = tableauxDuPret(tableaux, p.id);
     if (!ts.length) return { ...base, tableau: null, statut: 'a-prouver', cause: 'tableau d’amortissement non déclaré (config/liasses-deposees.json › prets)' };
+    // lot A-4b : attestation d'intérêts de la banque : seule source du prêt (jamais additionnée à un tableau)
+    const att = ts.filter((t) => LECTEURS_ATTESTATION.includes(t.lecteur));
+    if (att.length) return att.length === 1 && ts.length === 1 ? interetsAttestation(base, att[0], lus, quotesParts, an) : { ...base, tableau: null, statut: 'illisible', cause: 'attestation d’intérêts et tableau (ou deux attestations) déclarés pour le même prêt : une seule source (config/liasses-deposees.json › prets)' };
     const tri = [...ts].sort((a, b) => String((a.periode || {}).du || '').localeCompare(String((b.periode || {}).du || '')));
     for (let i = 1; i < tri.length; i++) if (!(tri[i - 1].periode || {}).au || !(tri[i].periode || {}).du || tri[i - 1].periode.au >= tri[i].periode.du) return { ...base, tableau: null, statut: 'illisible', cause: 'périodes des tableaux du prêt qui se chevauchent ou sans bornes (config/liasses-deposees.json › prets › periode)' };
     // relecture M4 : périodes contiguës (sinon des échéances tombent entre deux tableaux)
@@ -82,7 +157,11 @@ export function controleInterets({ an, prets, tableaux, lus, quotesParts, fec })
       docs.push({ tableau: t.pret, du: r.du, au: r.au, interets: r.interets, capital: r.capital, echeances: r.nb, taux, sha256: lus[t.pret].sha256 || null });
     }
     const tableau = Math.round(brut), ecart = tableau - base.fec, lu = { ...base, tableau, ecart, docs };
+    // lot A-4b (MOYEN 1) : « a-corriger » seulement si la cause est prouvée par une pièce nommée (source) ; une raison sans pièce
+    // (raison_interets) ou une cause sans source laisse l'écart « a-prouver », avec la raison
     const c = ts.find((t) => t.cause_interets && t.source);
+    const sansPiece = ts.find((t) => t.raison_interets || (t.cause_interets && !t.source));
+    if (!c && sansPiece && ecart !== 0) return { ...lu, statut: 'a-prouver', cause: `écart sans cause prouvée par une pièce : ${sansPiece.raison_interets || sansPiece.cause_interets}` };
     if (c) {
       const refus = sensRefuse(ecart, c.sens_interets, 'sens_interets'); // relecture M1 : la cause doit coller au sens de l'écart
       return refus ? { ...lu, statut: 'a-prouver', cause: `${refus} ; cause écrite : ${c.cause_interets}` } : { ...lu, statut: 'a-corriger', cause: String(c.cause_interets), source: String(c.source) };

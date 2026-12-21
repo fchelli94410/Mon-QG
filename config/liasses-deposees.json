@@ -60,10 +60,8 @@
             "au": "2025-06-30"
           },
           "item": "01FRNT2NKFUY753VE3QZBYCW2XIU26QDT4",
-          "cause_interets": "base d'intérêts du cabinet sans source : ses écritures 661 ne sont pas les intérêts des tableaux 2025 de la banque × part du studio (même taux que le cabinet, vérifié sur l'assurance)",
-          "source": "tableaux LCL du 07/07/2022 (janv.-juin), du report du 12/06/2025 (juil.-nov.) et du nouveau prêt du 18/12/2025 (départ le 07/11/2025) ; étape 5, prets-2025.md",
-          "document": "tableau d'amortissement LCL du 07/07/2022 (studio + F2), échéances jusqu'au report de juin 2025 (dossier « 114-Montévrain/5 - Commun studio + F2/1 - Achat et prêt »)",
-          "sens_interets": "tableau<fec"
+          "raison_interets": "à prouver : aucune pièce lue ne donne la base d'intérêts du cabinet (ses écritures 661 ne sont pas les intérêts des tableaux 2025 de la banque × part du studio ; feuille de prorata du cabinet lue : base saisie sans source) ; pièce à fournir : le décompte des intérêts 2025 utilisé par le cabinet",
+          "document": "tableau d'amortissement LCL du 07/07/2022 (studio + F2), échéances jusqu'au report de juin 2025 (dossier « 114-Montévrain/5 - Commun studio + F2/1 - Achat et prêt »)"
         },
         {
           "pret": "montevrain-lcl-report",
@@ -90,11 +88,15 @@
         },
         {
           "pret": "saint-maurice-bred",
-          "lecteur": null,
-          "raison": "à prouver : pièce à fournir : l’attestation d’intérêts 2025 de la banque (BRED), à relire (celle du 19/11/2026 citée au débrief du 25/11 n'est pas relue) ; aucun tableau d'amortissement BRED couvrant 2025 rangé (rectificatif de 2016 dépassé, rectificatif du 09/01/2026 à partir de décembre 2026) et les relevés BRED ne donnent que l'échéance totale, sans les intérêts ; échéance de décembre impayée au 31/12 (dette) ; part privée à prouver (action 25)"
+          "lecteur": "attestation-interets",
+          "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Saint-Maurice/2026-11 - BRED - Attestation intérêts prêt 2025 - Saint-Maurice.pdf",
+          "libelle_interets": "int[ée]r[êe]ts",
+          "quotePart": "saint-maurice",
+          "document": "attestation d'intérêts 2025 de la banque (BRED) rangée dans LMNP25/Saint-Maurice ; l'autre exemplaire du même dossier (scan papier) n'est pas déclaré : son nom porte un montant (dépôt public)",
+          "raison": "lot A-4b : seul le total des intérêts 2025 du prêt est lu sur l'attestation (lecteur strict : un seul montant après le libellé des intérêts, sur sa ligne, sinon illisible) ; la part louée (quote-part « saint-maurice ») reste à prouver : la part LMNP n'est jamais déduite ; aucun tableau BRED couvrant 2025 rangé ; échéance de décembre impayée au 31/12 (dette) ; prêt absent du bilan du cabinet"
         }
       ]
     }
   },
-  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit."
+  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit. Lot A-4b (21/12/2026) : « lecteur » « attestation-interets » = attestation annuelle des intérêts de la banque (total du prêt, lu par compta/preuves/prets-interets.js › lireAttestationInterets ; « libelle_interets » = motif du libellé, sans casse) ; « raison_interets » = écart d'intérêts sans cause prouvée par une pièce : « a-prouver » avec cette raison (« a-corriger » exige « cause_interets » + « source » nommant la pièce)."
 }
