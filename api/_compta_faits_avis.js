@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
 import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
+import { faitsIfu, jeuIfu, VERSION_IFU } from '../compta/faits/ifu.js';
 import { enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
@@ -24,7 +25,9 @@ const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 /** sortes de papiers fiscaux : lecteur (faits), jeu, version, ancienne saisie de config/perso.json annee<AAAA> (comparaison) */
 const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, any], faits: [string, any][] }, jeu: (an: number, e: any, m: Date) => { jeu: [string, any], fin: [string, any] }, version: string, ancienne: (a: any) => any }>} */ ({
   avis: { faits: faitsAvis, jeu: jeuAvis, version: VERSION_AVIS, ancienne: (a) => a.avis || null },
-  declaration: { faits: faitsDeclaration, jeu: jeuDeclaration, version: VERSION_DECLARATION, ancienne: (a) => (a.cases2042 && a.cases2042.cases) || null }
+  declaration: { faits: faitsDeclaration, jeu: jeuDeclaration, version: VERSION_DECLARATION, ancienne: (a) => (a.cases2042 && a.cases2042.cases) || null },
+  // action 41b : IFU de chaque banque, jugés contre la déclaration déposée (jeu « declaration » : informations de l'administration)
+  ifu: { faits: faitsIfu, jeu: jeuIfu, version: VERSION_IFU, ancienne: () => null }
 });
 
 /** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */
@@ -34,7 +37,11 @@ export function reglagesAvis(an, perso = req('../config/perso.json'), sorte = 'a
   const motif = new RegExp(String(p.motif).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an)));
   const a = perso[`annee${an}`];
   const connues = p.actions ? Object.entries(p.actions).filter(([k]) => !k.startsWith('_')).flatMap(([, v]) => v) : [];
-  return { dossier: `${perso.papiersFiscaux.racine}/${p.dossier}`, motif, ancienne: (a && SORTES[sorte].ancienne(a)) || null, attendus: (p.attendus && p.attendus[String(an)]) || [], connues };
+  // action 41b : lecteur de chaque fichier par motif de nom (liste fermée de l'exercice) ; fichier sans lecteur = à prouver
+  const lecteurs = ((p.lecteurs && p.lecteurs[String(an)]) || []).map((/** @type {{ motif: string, lecteur: string }} */ x) => ({ motif: new RegExp(x.motif), lecteur: x.lecteur }));
+  const lecteur = (/** @type {string} */ nom) => { const l = lecteurs.find((/** @type {{ motif: RegExp }} */ x) => x.motif.test(nom)); return l ? l.lecteur : null; };
+  const dossier = String(p.dossier).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an));
+  return { dossier: `${perso.papiersFiscaux.racine}/${dossier}`, motif, ancienne: (a && SORTES[sorte].ancienne(a)) || null, attendus: (p.attendus && p.attendus[String(an)]) || [], connues, lecteur };
 }
 
 /** télécharge un fichier par son id OneDrive, seulement s'il est dans le dossier de l'avis et suit son motif */
@@ -50,9 +57,12 @@ export async function telechargerAvis(/** @type {string} */ at, /** @type {strin
   return { nom: meta.name, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
 }
 
+/** octets de PDF au plus par réponse (le base64 ajoute un tiers : reste sous 4 Mo) */
+const MAX_ENVOI = 2_500_000;
+
 /**
- * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[], connues?: string[] } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
+ * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
+ * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[], connues?: string[], lecteur?: (nom: string) => string | null } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
  *   telecharger?: typeof telechargerAvis, maintenant?: Date, sorte?: string }} [d]
  */
 export async function rangerAvis(at, an, corps = {}, d = {}) {
@@ -79,14 +89,17 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
     const e = envoyes.find((y) => y.id === x.id);
     if (!e) continue;
     if (e.empreinte !== x.empreinte) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
-    const f = S.faits({ texte: e.texte, octetsSha: x.empreinte, nom: x.nom, id: x.id, modifie: x.modifie || null });
+    const f = S.faits({ texte: e.texte, octetsSha: x.empreinte, nom: x.nom, id: x.id, modifie: x.modifie || null, lecteur: r.lecteur ? r.lecteur(x.nom) : null, an, origine: e.origine === 'ocr' ? 'ocr' : 'texte' });
     nouveaux.set(x.empreinte, { doc: f.doc, faits: f.faits });
   }
   const reste = aLire.filter((x) => !nouveaux.has(x.empreinte));
   if (reste.length) {
     let ecrites = 0;
     if (nouveaux.size) ecrites = (await faits.ajouter([...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]))).ecrites;
-    return { ok: true, deja: false, avis: trouves.length, lus: nouveaux.size, ecrites, aLire: reste.map((x) => ({ id: x.id, nom: x.nom, empreinte: x.empreinte, pdf: x.octets.toString('base64') })), ms: Date.now() - t0 };
+    // relecture 41b (MOYEN) : réponse bornée (limite de taille des réponses de l'hébergeur) ; le robot redemande le reste
+    let taille = 0;
+    const lot = reste.filter((x, i) => (taille += x.octets.length) <= MAX_ENVOI || i === 0);
+    return { ok: true, deja: false, avis: trouves.length, lus: nouveaux.size, ecrites, aLire: lot.map((x) => ({ id: x.id, nom: x.nom, empreinte: x.empreinte, pdf: x.octets.toString('base64') })), ms: Date.now() - t0 };
   }
   const docs = [];
   for (const [i, x] of trouves.entries()) {
@@ -96,7 +109,10 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
     docs.push({ doc: cle(s), id: x.id, nom: x.nom, modifie: x.modifie || null, texte_sha: dv.texte_sha || null, faits: l });
   }
   const manquant = trouves.length ? null : `${sorte} de l'exercice introuvable dans son dossier (documents rangés)`;
-  const { jeu, fin } = S.jeu(an, { docs, ancienne: r.ancienne, manquant, attendus: r.attendus || [], connues: r.connues || [] }, d.maintenant || new Date());
+  // action 41b : le juge des IFU est la déclaration déposée déjà rangée (lecture de son jeu actif)
+  const decl = sorte === 'ifu' ? await faits.jeuActif('declaration', an) : null;
+  const juge = decl && decl.valeur && decl.valeur.lecture ? decl.valeur.lecture : null;
+  const { jeu, fin } = S.jeu(an, { docs, ancienne: r.ancienne, manquant, attendus: r.attendus || [], connues: r.connues || [], juge }, d.maintenant || new Date());
   const v = actif && actif.valeur;
   if (!nouveaux.size && v && actif.cle === jeu[0]) return { ok: true, deja: true, avis: trouves.length, champsLus: v.compteurs.champs_lus, attendus: v.compteurs.attendus, attendusLus: v.compteurs.attendus_lus, controlesJustes: v.compteurs.controles_justes, controlesFaux: v.compteurs.controles_faux, ecartsAncienne: v.compteurs.ecarts_ancienne, aProuver: v.a_prouver.length, complet: v.complet, ecrites: 0, ms: Date.now() - t0 };
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];

@@ -1,7 +1,7 @@
 // Lot FCI-31a (21/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-action-31.md relu « pro », feuille de route action 31) :
 // statut de CHAQUE ligne de banque de l'exercice d'une entité autre que LMNP (FCI…), rangé en JEU « classement-<entité> »
 // (api/_faits.js). Population = lignes du journal de banque (compta_lignes) des relevés du jeu « releves-<entité> », datées de
-// l'exercice. Une ligne = une entrée, un seul statut dans une liste fermée :
+// l'exercice (lot Chelsy-36 : entité CHELSY et famille 16 « notaire » ajoutées en config). Une ligne = une entrée, un seul statut dans une liste fermée :
 //   « reliee »     : preuve au centime dans la base (virement entre deux comptes de l'entité, les deux jambes lues) ;
 //   « annulee »    : virement rejeté et son annulation (même compte, montants opposés, ≤ VIREMENT_J jours, même objet imprimé entier nommant un destinataire) ;
 //   « a-prouver »  : tout le reste, avec sa raison (table RAISONS, fermée, par famille de preuve du plan).
@@ -38,7 +38,8 @@ export const RAISONS = {
   12: 'vente : facture émise non reliée (lot 31d)',
   13: 'intérêts : avis de crédit non relié (lot 31b)',
   14: 'titres : avis d\'opéré non relié (lot 31b)',
-  15: 'fournisseur ou chèque : facture non reliée (lot 31e)'
+  15: 'fournisseur ou chèque : facture non reliée (lot 31e)',
+  16: 'notaire ou dépôt au Trésor : acte, décompte ou reçu non relié' // lot Chelsy-36 : aller-retour d'un achat annulé
 };
 const SANS_REGLE = 'aucune règle écrite ne couvre ce libellé (rien par défaut)';
 /** mots génériques : un objet fait seulement de ces mots ne nomme aucun destinataire */
