@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31c2a-bis",
+  "objet": "lecteur des notes de frais et relevés de km corrigé sur les vrais documents (feuille, total au millième, en-têtes, virement, espace insécable, date sans année) ; raisons au journal du robot",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant aa37de1b2d57aaba8 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "aadbc93bf99e2fbdb41cb5a60e1ea18c4e091d73",
+  "relu": "6a20f926f7ee541d767a0756c22fd3e0ebc69e58",
+  "rapport": "docs/lots/LOT-FCI-31c2a-bis-relecture.md",
+  "rapport_sha256": "1a3aa0dcac1bc97bbff533161876b99274f662ebbc2920d4eada9018547cc8ed"
+}
