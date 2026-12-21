@@ -21,14 +21,14 @@ const CLEERZ = (/** @type {{ ttc?: string, sansComm?: boolean, deuxTtc?: boolean
 ].join('\n');
 const BOOKING = (/** @type {{ heb?: string, per?: string }} */ o = {}) => ['Booking.com B.V. Fictive', `Identifiant de l'hébergement : ${o.heb || '111'}`, 'Date :      07/05/2025',
   `Période :    ${o.per || '01/04/2025 - 30/04/2025'}`, 'Réservations      EUR 2 340,00     EUR 410,00', 'Montant total dû     EUR 388,00'].join('\n');
-const CONC = ['FACTURE N° 1', 'Monsieur Nomfictif', 'VILLE LE 31/12/2025', '   TOTAL TTC         1 200,00', 'montant total perçu sur l’année : 4000,00€'].join('\n');
+const CONC = ['FACTURE N° 1', 'Monsieur Nomfictif', 'VILLE LE 31/12/2025', '   LOCATIONS année 2025          1 000,00', '   TOTAL TTC         1 200,00', 'montant total perçu sur l’année : 4000,00€'].join('\n');
 const f = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ texte, modifie = '2026-01-05T00:00:00Z') => ({ id, nom, modifie, texte, octetsSha: sha('pdf:' + id + texte) });
 
 const SRC_CLEERZ = { id: 'cleerz-x', faits: { type: 'facture', lecteur: 'cleerz', bien: 'courbe', annee: 'nom', frequence: 'mensuelle' },
   fec: { libelle: 'cleerz', totaux: { ttc: { comptes: ['622620', '615200'], sens: 'debit' }, commission: { comptes: ['622620'], sens: 'debit' }, encaisse: { comptes: ['706500'], sens: 'credit' } } } };
 const SRC_BOOKING = { id: 'booking-x', proprietes: { 111: 'saint-x', 222: 'autre' }, faits: { type: 'facture', lecteur: 'booking', annee: 'periode' },
   fec: { libelle: 'booking', totaux: { ventes: { comptes: ['706300'], sens: 'credit' }, commission: { comptes: ['622620'], sens: 'debit' } } } };
-const SRC_CONC = { id: 'conciergerie-arles', faits: { type: 'facture', lecteur: 'conciergerie', bien: 'ville', annee: 'date', frequence: 'annuelle' },
+const SRC_CONC = { id: 'conciergerie-arles', faits: { type: 'facture', lecteur: 'conciergerie', bien: 'ville', annee: 'imprimee', frequence: 'annuelle' },
   fec: { libelle: 'conciergerie', totaux: { ttc: { comptes: ['622620'], sens: 'debit' }, percu: { comptes: ['706100'], sens: 'credit' } } } };
 
 const docDe = (/** @type {string} */ lecteur, /** @type {any} */ x) => { const r = faitsFacture(lecteur, x); return { doc: r.doc[0], id: x.id, modifie: x.modifie, nom: x.nom, texte_sha: r.doc[1].texte_sha, faits: r.faits }; };
@@ -112,10 +112,10 @@ test('lot base 3g : jeu Booking = mois de la période imprimée, bien par identi
   assert.deepEqual(c.biens, ['autre', 'saint-x']);
 });
 
-test('lot base 3g : jeu conciergerie = mois de la date imprimée ; facture sans texte = à prouver, jamais 0 €', () => {
+test('lot base 3g (3h : année imprimée) : jeu conciergerie ; facture sans texte = à prouver, jamais 0 €', () => {
   const docs = [docDe('conciergerie', f('K1', '2025 - Conciergerie arlésienne - Facture annuelle - x.pdf', CONC)), docDe('conciergerie', f('K2', '2025 - Conciergerie arlésienne - Facture annuelle - scan.pdf', ''))];
   const c = jeuFacture(2025, docs, SRC_CONC, { fec: null, jeuFec: null }, new Date('2026-12-01T00:00:00Z')).jeu[1];
-  assert.deepEqual(c.lignes.map((/** @type {any} */ l) => [l.periode, l.bien, l.montants]), [['2025-12', 'ville', { ttc: 120000, percu: 400000 }]]);
+  assert.deepEqual(c.lignes.map((/** @type {any} */ l) => [l.periode, l.bien, l.montants]), [['2025', 'ville', { ttc: 120000, percu: 400000 }]]);
   assert.equal(c.a_prouver.length, 1); assert.match(c.a_prouver[0].raison, /aucune valeur lue|date/);
 });
 
@@ -189,8 +189,8 @@ test('lot base 3g : config — chaque source de l\'étape 3 a son lecteur en fai
 const SANS_FEC = { fec: null, jeuFec: null };
 const T0 = new Date('2026-12-01T00:00:00Z');
 
-test('G1 : conciergerie annuelle — facture du dossier de l\'exercice datée de l\'année suivante = 0 ligne, « à prouver », jamais complet ni 0 €', async () => {
-  const k26 = f('K9', '2025 - Conciergerie arlésienne - Facture annuelle - x.pdf', CONC.replace('LE 31/12/2025', 'LE 15/01/2026'));
+test('G1 (3h : année imprimée) : conciergerie annuelle — facture du dossier de l\'exercice qui couvre l\'année suivante = 0 ligne, « à prouver », jamais complet ni 0 €', async () => {
+  const k26 = f('K9', '2025 - Conciergerie arlésienne - Facture annuelle - x.pdf', CONC.replace('LOCATIONS année 2025', 'LOCATIONS année 2026'));
   const c = jeuFacture(2025, [docDe('conciergerie', k26)], SRC_CONC, SANS_FEC, T0).jeu[1];
   assert.equal(c.lignes.length, 0); assert.equal(c.hors_exercice, 1);
   assert.equal(c.a_prouver.length, 1); assert.match(c.a_prouver[0].raison, /aucune facture de l'exercice/);
@@ -204,7 +204,7 @@ test('G1 : conciergerie annuelle — facture du dossier de l\'exercice datée de
   const vide = jeuFacture(2025, [], SRC_CONC, SANS_FEC, T0).jeu[1];
   assert.equal(vide.a_prouver.length, 1); assert.match(vide.a_prouver[0].raison, /aucune facture de l'exercice/);
   // deux factures de l'exercice : la 2e à prouver, non comptée
-  const deux = jeuFacture(2025, [docDe('conciergerie', f('K1', '2025 - a.pdf', CONC)), docDe('conciergerie', f('K2', '2025 - b.pdf', CONC.replace('LE 31/12/2025', 'LE 30/12/2025')))], SRC_CONC, SANS_FEC, T0).jeu[1];
+  const deux = jeuFacture(2025, [docDe('conciergerie', f('K1', '2025 - a.pdf', CONC)), docDe('conciergerie', f('K2', '2025 - b.pdf', CONC.replace('LE 31/12/2025', 'LE 15/01/2026')))], SRC_CONC, SANS_FEC, T0).jeu[1];
   assert.equal(deux.lignes.length, 1); assert.equal(deux.a_prouver.length, 1); assert.match(deux.a_prouver[0].raison, /deux factures pour le même exercice/);
   // une seule facture lisible de l'exercice : complet
   assert.equal(jeuFacture(2025, [docDe('conciergerie', f('K1', '2025 - a.pdf', CONC))], SRC_CONC, SANS_FEC, T0).jeu[1].a_prouver.length, 0);
@@ -257,4 +257,69 @@ test('G1 : config — chaque source de factures dit sa fréquence (mensuelle, an
   const par = Object.fromEntries(cfg.sources.filter((/** @type {any} */ s) => s.faits && s.faits.type === 'facture').map((/** @type {any} */ s) => [s.faits.lecteur, s.faits.frequence]));
   assert.deepEqual(par, { cleerz: 'mensuelle', booking: undefined, conciergerie: 'annuelle' });
   assert.throws(() => jeuFacture(2025, [], { ...SRC_CONC, faits: { ...SRC_CONC.faits, frequence: 'trimestrielle' } }, SANS_FEC, T0), /fréquence/);
+});
+
+// Lot base 3h (21/12/2026) : corrections des MOYEN de la relecture du lot 3g. Tests écrits AVANT le code.
+const CONC_3H = (/** @type {{ date?: string, annee?: string | null }} */ o = {}) => ['FACTURE N° 1', 'Monsieur Nomfictif', `VILLE LE ${o.date || '31/12/2025'}`,
+  ...(o.annee === null ? [] : [`   LOCATIONS année ${o.annee ?? '2025'}          1 000,00`]), '   TOTAL TTC         1 200,00', 'montant total perçu sur l’année : 4000,00€'].join('\n');
+const SRC_CONC_3H = SRC_CONC;
+
+test('3h M2 : Booking — même hébergement, périodes égales écrites autrement ou qui se chevauchent = la 2e à prouver ; période illisible = à prouver', () => {
+  const doc = (/** @type {string} */ id, /** @type {string} */ per, heb = '111') => docDe('booking', f(id, `2025-05 - Booking - Facture commission - ${id}.pdf`, BOOKING({ per, heb })));
+  const juge = (/** @type {any[]} */ docs) => jeuFacture(2025, docs, SRC_BOOKING, SANS_FEC, T0).jeu[1];
+  const sansEsp = juge([doc('B1', '01/04/2025 - 30/04/2025'), doc('B2', '01/04/2025-30/04/2025')]);
+  assert.equal(sansEsp.lignes.length, 1); assert.ok(sansEsp.a_prouver.some((/** @type {any} */ x) => /même hébergement/.test(x.raison)));
+  const chev = juge([doc('B1', '01/04/2025 - 30/04/2025'), doc('B2', '15/04/2025 - 15/05/2025')]);
+  assert.equal(chev.lignes.length, 1); assert.ok(chev.a_prouver.some((/** @type {any} */ x) => /chevauch/.test(x.raison)));
+  assert.equal(juge([doc('B1', '01/04/2025 - 30/04/2025'), doc('B2', '01/05/2025 - 31/05/2025')]).lignes.length, 2, 'périodes qui se suivent');
+  assert.equal(juge([doc('B1', '01/04/2025 - 30/04/2025'), doc('B2', '15/04/2025 - 15/05/2025', '222')]).lignes.length, 2, 'autre hébergement');
+  for (const per of ['01/04/2025 - 31/04/2025', '30/04/2025 - 01/04/2025']) {
+    const j = juge([doc('B1', per)]);
+    assert.equal(j.lignes.length, 0, per); assert.ok(j.a_prouver.some((/** @type {any} */ x) => /période imprimée illisible/.test(x.raison)), per);
+  }
+});
+
+test('3h M4 : conciergerie — exercice = année imprimée « LOCATIONS année AAAA » (fait à sa position), pas la date d\'émission ; absente = à prouver', () => {
+  const t = CONC_3H({ date: '15/01/2026' });
+  const { faits } = faitsFacture('conciergerie', f('K1', '2025 - x.pdf', t));
+  const an = faits.find(([, v]) => v.champs.etiquette === 'annee');
+  assert.ok(an, 'année imprimée rangée en fait');
+  const pos = Number(/:o(\d+):/.exec(an[0])[1]);
+  assert.equal(t.slice(pos, pos + 4), '2025'); assert.equal(an[1].periode_imprimee, '2025');
+  assert.match(an[0], /conciergerie-v2/);
+  const juge = (/** @type {string} */ texte, a = 2025) => jeuFacture(a, [docDe('conciergerie', f('K1', '2025 - x.pdf', texte))], SRC_CONC_3H, SANS_FEC, T0).jeu[1];
+  const c = juge(t);
+  assert.deepEqual(c.lignes.map((/** @type {any} */ l) => [l.periode, l.bien]), [['2025', 'ville']]); assert.equal(c.a_prouver.length, 0);
+  assert.equal(juge(t, 2026).lignes.length, 0);
+  const a26 = juge(CONC_3H({ annee: '2026' }));
+  assert.equal(a26.lignes.length, 0); assert.match(a26.a_prouver[0].raison, /aucune facture de l'exercice/);
+  for (const texte of [CONC_3H({ annee: null }), CONC_3H({ annee: '20X5' })]) {
+    const j = juge(texte);
+    assert.equal(j.lignes.length, 0); assert.ok(j.a_prouver.some((/** @type {any} */ x) => /période absente ou illisible|annee absent/.test(x.raison)), JSON.stringify(j.a_prouver));
+  }
+  // règle d'année imposée par le lecteur : la date d'émission n'est plus acceptée
+  assert.throws(() => jeuFacture(2025, [], { ...SRC_CONC, faits: { ...SRC_CONC.faits, annee: 'date' } }, SANS_FEC, T0), /imprimee/);
+  assert.throws(() => jeuFacture(2025, [], { ...SRC_BOOKING, faits: { ...SRC_BOOKING.faits, annee: 'imprimee' } }, SANS_FEC, T0), /refusée/);
+});
+
+test('3h M4 : config — conciergerie en « imprimee », lecteur conciergerie-v2', async () => {
+  const { readFileSync } = await import('node:fs');
+  const cfg = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8'));
+  assert.equal(cfg.sources.find((/** @type {any} */ s) => s.id === 'conciergerie-arles').faits.annee, 'imprimee');
+  assert.equal(JSON.parse(readFileSync(new URL('../config/lecteurs.json', import.meta.url), 'utf8')).conciergerie, 'conciergerie-v2');
+});
+
+test('3h F1 : chercher_base « plateformes » — texte « incomplet » donne les raisons (Booking : complétude non prouvée)', async () => {
+  const { chercherBase } = await import('../api/_compta_base.js');
+  const faits = creerFaits(stockageMemoire());
+  const x = f('B1', '2025-10 - Booking - Facture commission - a.pdf', BOOKING());
+  const id = 'booking-saint-maurice';
+  const rg = await rangerFacture('jeton', 2025, id, { fichiers: [x] }, { faits, source: { ...SRC_BOOKING, id }, lister: async () => ({ ok: true, sources: [{ id, annee: [{ id: x.id, nom: x.nom, modifie: x.modifie }], precedente: [] }] }), maintenant: T0 });
+  assert.equal(rg.ok, true);
+  const { nomsPlateformes } = await import('../api/_compta_faits_plateformes.js');
+  const r = await chercherBase({ table: 'plateformes', an: 2025, q: 'booking' }, { depot: /** @type {any} */ ({}), faits });
+  assert.ok(r.jeu, JSON.stringify(r).slice(0, 300));
+  assert.equal(r.complet, false, JSON.stringify(r).slice(0, 300));
+  assert.match(r.incomplet, /complétude non prouvée/); assert.doesNotMatch(r.incomplet, /ligne\(s\) de l'exercice/);
+  assert.ok(nomsPlateformes());
 });
