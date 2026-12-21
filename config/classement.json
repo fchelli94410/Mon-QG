@@ -4,6 +4,14 @@
  "fenetreJours": 366,
  "libellesVendeurs": [
   {
+   "vendeur": "poulet immobilier",
+   "libelle": [
+    "orpi ys",
+    "ys appel de fonds"
+   ],
+   "source": "Lot 27 (21/12/2026) : appels de fonds du syndic du Havre à l'en-tête POULET IMMOBILIER, pied de page « Syndic … ys-immobilier@orpi.com, www.orpi.com/ys-immobilier » ; comptes rendus Poulet 2025 : « ORPI YS - Appel de fonds » (mars), « ys appel de fonds travaux » (octobre)."
+  },
+  {
    "vendeur": "edf",
    "libelle": [
     "electricite de france"

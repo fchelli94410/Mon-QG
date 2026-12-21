@@ -1,0 +1,106 @@
+// Lot 27 (pièces payées par un gérant, suite du lot 26 ; demande du coordinateur du 21/12/2026). Tests écrits avant le code.
+// Données fictives (dépôt public) : montants, noms et lots inventés.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { relierGerants, partDuLot, moisDuLibelle } from '../compta/preuves/gerants.js';
+
+const P = (cle, montant, extra = {}) => ({ cle, domaine: 'lmnp', type: 'appel-fonds', vendeur: 'Zorglub Gestion (syndic)', date: '2025-04-08', montant, montant_verifie: true, bien: 'b1', fichier: cle, ...extra });
+const L = (fait, montant, extra = {}) => ({ fait, bien: 'b1', periode: '2025-04', date: null, classe: 'depense', sens: 'debit', libelle: 'QUUX AB - Appel de fonds', montant, controlee: true, ...extra });
+const lien = (piece) => ({ piece, ligne: null, regle: null, raison: 'aucune ligne au montant' });
+const G = (lignes) => [{ source: 'g1', complet: true, lignes }];
+const ALIAS = [{ vendeur: 'zorglub gestion', libelle: ['quux ab'], source: 'appel de fonds : quux.example imprimé sous « Syndic » (test fictif)' }];
+
+test('lot 27 : alias sourcé du vendeur (nom commercial imprimé) : la ligne du gérant est reliée', () => {
+  const sans = relierGerants({ pieces: [P('p1', 12345)], liens: [lien('p1')], gerants: G([L('f1', 12345)]) });
+  assert.equal(sans[0].gerant, undefined, 'sans alias, aucun mot du vendeur dans le libellé');
+  const r = relierGerants({ pieces: [P('p1', 12345)], liens: [lien('p1')], gerants: G([L('f1', 12345)]), alias: ALIAS });
+  assert.deepEqual(r[0].gerant, { source: 'g1', faits: ['f1'] }); assert.equal(r[0].regle, 'gerant-1:ligne');
+});
+
+test('lot 27 : alias sans source écrite : ignoré', () => {
+  const r = relierGerants({ pieces: [P('p1', 12345)], liens: [lien('p1')], gerants: G([L('f1', 12345)]), alias: [{ vendeur: 'zorglub gestion', libelle: ['quux ab'] }] });
+  assert.equal(r[0].gerant, undefined);
+});
+
+test('lot 27 : unicité au montant : une ligne candidate d’autres pièces à d’autres montants reste reliée ; deux pièces au même montant : aucune', () => {
+  const autre = P('p2', 54321, { date: '2025-04-20' });
+  const r = relierGerants({ pieces: [P('p1', 12345), autre], liens: [lien('p1'), lien('p2')], gerants: G([L('f1', 12345)]), alias: ALIAS });
+  assert.equal(r[0].regle, 'gerant-1:ligne');
+  const d = relierGerants({ pieces: [P('p1', 12345), P('p2', 12345, { date: '2025-04-20' })], liens: [lien('p1'), lien('p2')], gerants: G([L('f1', 12345)]), alias: ALIAS });
+  assert.equal(d[0].gerant, undefined); assert.equal(d[1].gerant, undefined);
+});
+
+test('lot 27 : pièces d’un même fichier payées ensemble en une ligne (somme exacte, une seule ligne possible)', () => {
+  const ps = [P('x#1', 30000, { fichier: 'x' }), P('x#2', 11111, { fichier: 'x' })];
+  const r = relierGerants({ pieces: ps, liens: [lien('x#1'), lien('x#2')], gerants: G([L('f1', 41111)]), alias: ALIAS });
+  for (const x of r) { assert.deepEqual(x.gerant, { source: 'g1', faits: ['f1'] }); assert.equal(x.regle, 'gerant-1:fichier'); }
+  // un 2e fichier à la même somme : la ligne est ambiguë, aucune
+  const ps2 = [...ps, P('y#1', 30000, { fichier: 'y', date: '2025-04-20' }), P('y#2', 11111, { fichier: 'y', date: '2025-04-20' })];
+  const a = relierGerants({ pieces: ps2, liens: ps2.map((p) => lien(p.cle)), gerants: G([L('f1', 41111)]), alias: ALIAS });
+  assert.ok(a.every((x) => x.gerant === undefined));
+  // deux vendeurs différents dans le fichier : jamais
+  const mix = [P('z#1', 30000, { fichier: 'z' }), P('z#2', 11111, { fichier: 'z', vendeur: 'Autre Maison' })];
+  const m = relierGerants({ pieces: mix, liens: mix.map((p) => lien(p.cle)), gerants: G([L('f1', 41111)]), alias: ALIAS });
+  assert.ok(m.every((x) => x.gerant === undefined));
+});
+
+test('lot 27 : part du lot imprimée sur l’appel et mois de l’appel lus dans le texte', () => {
+  const t = 'APPEL DE FONDS DU 01/03/2025 DU 01/03/2025 ... Total de charges - Appartement (Lot 7) : 166,33 €\nTotal de charges - Appartement (Lot 9) : 12,34 €\nTotal de charges - Parking (Lot 90) : 1,00 €';
+  assert.deepEqual(partDuLot(t, '9'), { montant: 1234, mois: '2025-03' });
+  assert.equal(partDuLot(t, '8'), null, 'lot absent');
+  assert.equal(partDuLot('Total de charges - Appartement (Lot 9) : 12,34 €', '9'), null, 'mois de l’appel absent');
+  assert.equal(partDuLot(`${t} Total de charges - Cave (Lot 9) : 2,00 €`, '9'), null, 'deux montants pour le lot : refus');
+  assert.equal(partDuLot('APPEL DE FONDS DU 01/03/2025 APPEL DE FONDS DU 01/04/2025 Total de charges - Appartement (Lot 9) : 12,34 €', '9'), null, 'deux mois : refus');
+  assert.equal(moisDuLibelle('Appel de fonds Fev 25'), '2025-02');
+  assert.equal(moisDuLibelle('Appel de fonds Juil 25'), '2025-07');
+  assert.equal(moisDuLibelle('Appel de fonds Juin 25'), '2025-06');
+  assert.equal(moisDuLibelle('Appel de fonds Ju 25'), null, 'mois illisible');
+  assert.equal(moisDuLibelle('Nos honoraires'), null);
+});
+
+test('lot 27 : appel commun à plusieurs lots : la part du lot du gérant, au mois écrit sur la ligne, est reliée', () => {
+  const p = P('p1', 26577, { vendeur: 'Copro Exemple', date: '2025-02-15' });
+  const parts = new Map([['p1', { montant: 7348, mois: '2025-03' }]]);
+  const l = (f, mois, m = 7348) => L(f, m, { libelle: `Appel de fonds ${mois} 25`, periode: '2025-03' });
+  const ok = relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars'), l('f2', 'Fev')]), parts });
+  assert.deepEqual(ok[0].gerant, { source: 'g1', faits: ['f1'] }); assert.equal(ok[0].regle, 'gerant-1:lot');
+  // mois différent : jamais, même au bon montant
+  assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f2', 'Fev')]), parts })[0].gerant, undefined);
+  // montant ≠ part : jamais
+  assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars', 7349)]), parts })[0].gerant, undefined);
+  // sans part lue : jamais (pas de pourcentage calculé)
+  assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars')]) })[0].gerant, undefined);
+  // deux pièces du même mois : aucune
+  const p2 = P('p2', 26577, { vendeur: 'Copro Exemple', date: '2025-02-16' });
+  const deux = relierGerants({ pieces: [p, p2], liens: [lien('p1'), lien('p2')], gerants: G([l('f1', 'Mars')]), parts: new Map([...parts, ['p2', { montant: 7348, mois: '2025-03' }]]) });
+  assert.ok(deux.every((x) => x.gerant === undefined));
+});
+
+test('lot 27 : une ligne déjà prise par une pièce ne sert pas une 2e fois (règle du lot)', () => {
+  const a = P('a', 7348, { date: '2025-02-15' });
+  const p = P('p1', 26577, { vendeur: 'Copro Exemple', date: '2025-02-15' });
+  const r = relierGerants({ pieces: [a, p], liens: [lien('a'), lien('p1')], gerants: G([L('f1', 7348, { libelle: 'QUUX AB - Appel de fonds Mars 25', periode: '2025-03' })]), alias: ALIAS, parts: new Map([['p1', { montant: 7348, mois: '2025-03' }]]) });
+  assert.equal(r[0].regle, 'gerant-1:ligne'); assert.equal(r[1].gerant, undefined);
+});
+
+test('lot 27 : branché au recalcul des liens : part du lot lue dans le texte gardé de l’appel (config lotCopro)', async () => {
+  const { rangerBanque } = await import('../api/_compta_base.js');
+  const { depotMemoire } = await import('../api/_pieces.js');
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await import('../api/_faits.js');
+  const { createRequire } = await import('node:module');
+  const src = createRequire(import.meta.url)('../config/intermediaires.json').sources.find((s) => s.lotCopro);
+  assert.ok(src && src.faits && src.faits.bien === src.lotCopro.bien, 'lot de copropriété déclaré sur une source de gérant du même bien');
+  const lot = src.lotCopro.lot, emp = 'a'.repeat(64);
+  const d = depotMemoire([]); d.faits = creerFaits(stockageMemoire());
+  const ligne = L('fait:y', 4321, { bien: src.faits.bien, libelle: 'Appel de fonds Fev 25', periode: '2025-02' });
+  const jeuV = { regle: 'r', version_code: 'gerant-v3', lignes: [ligne], a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, totaux: {} };
+  const jeu = cleJeu(src.id, 2025, jeuV);
+  await d.faits.ajouter([[jeu, jeuV], [cleFin(src.id, 2025, new Date('2025-12-31T10:00:00Z')), { jeu, version_code: 'gerant-v3', lignes: 1 }]]);
+  d.etat.set('base-pieces:lmnp:2025:F9', { fichier: 'F9', empreinte: emp, pieces: [{ rang: 1, type: 'appel-fonds', vendeur: 'Copro Exemple', date: '2025-01-18', montant: 9999, montant_verifie: true, bien: src.faits.bien }] });
+  d.etat.set(`texte-piece:${emp}`, { texte: `APPEL DE FONDS DU 01/02/2025 Total de charges - Appartement (Lot ${lot}) : 43,21 €`, complet: true });
+  const r = await rangerBanque({ an: 2025, lignes: [{ id: 'b1', compte: 'c', date: '2025-03-03', montant: -100, libelle: 'X', regle: 'r', type: 'lmnp', pcg: '616100' }] },
+    { depot: d, porte: async () => {}, maintenant: () => '2025-12-20T10:00:00.000Z' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const x = d.etat.get('base-liens:2025').liens.find((l) => l.piece === 'F9#1');
+  assert.deepEqual(x.gerant, { source: src.id, faits: ['fait:y'] }); assert.equal(x.regle, 'gerant-1:lot');
+});
