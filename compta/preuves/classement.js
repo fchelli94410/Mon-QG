@@ -176,7 +176,7 @@ export function apparierVirements(it, { predicat, depart = 'debits', ordre = 'gl
   }
   /** @type {[number, number, number][]} */ const c = [];
   it.forEach((x, i) => { if (part(x) && !pris.has(i)) it.forEach((_, k) => { if (ok(i, k) && !(part(it[k]) && k < i && ok(k, i))) c.push([ecartJours(x.date, it[k].date), i, k]); }); });
-  const cle = (/** @type {number} */ i) => `${it[i].date}|${it[i].id ?? i}`;
+  const cle = (/** @type {number} */ i) => `${it[i].date}|${String(i).padStart(9, '0')}`; // ordre reçu (rang du relevé), jamais l'id en texte (« 10 » < « 9 »)
   c.sort((a, b) => a[0] - b[0] || cle(Math.min(a[1], a[2])).localeCompare(cle(Math.min(b[1], b[2]))) || cle(a[1]).localeCompare(cle(b[1])) || cle(a[2]).localeCompare(cle(b[2])));
   for (const [, i, k] of c) if (!pris.has(i) && !pris.has(k)) { pris.add(i); pris.add(k); out.push([i, k]); }
   return out;

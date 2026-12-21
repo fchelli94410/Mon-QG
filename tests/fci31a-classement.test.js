@@ -58,7 +58,7 @@ test('FCI31a-3 : chaque famille reconnue sur un libellé CA (date de valeur « j
 
 test('FCI31a-4 : ordre 9 → 8 → 6/10/11, statut fermé, une ligne = une entrée, lignes = Σ statuts', () => {
   const lignes = [
-    // virement rejeté puis annulé (même compte, mot du tiers commun) : la jambe débit est AUSSI une règle interne → 9 passe avant 8
+    // virement rejeté puis annulé (même compte, même objet imprimé) : la jambe débit est AUSSI une règle interne → 9 passe avant 8
     L('c|1|1', 'fci-ca-courant', '2025-07-18', -700, '18.07 Virement Vir Inst vers Fci Alpha'),
     L('c|1|2', 'fci-ca-courant', '2025-07-18', 700, '18.07 Annul. Vir Inst vers Fci Alpha'),
     // annulation sans mot commun : pas appariée
@@ -177,4 +177,33 @@ test('FCI31a-11 (relecture 3) : un seul mot commun ne fait jamais une annulation
     const j = jugerBanqueEntite({ an: 2025, cfg: CFG, lignes: [L('a', 'fci-ca-courant', '2025-07-21', -100, d), L('b', 'fci-ca-courant', '2025-07-22', 100, c)] });
     assert.equal(j.lignes.every((l) => l.statut === 'annulee'), attendu, `${d} / ${c}`);
   }
+});
+
+test('FCI31a-12 (relecture 4) : rejet refait, débit rejeté absent, débit postérieur, pied de page, débit « Annul. » : jamais « annulee » sur une supposition', () => {
+  const st = (lignes) => Object.fromEntries(jugerBanqueEntite({ an: 2025, cfg: CFG, lignes }).lignes.map((l) => [l.id, l]));
+  const A = 'Annul. Vir Inst vers Alpha Conseil', D = 'Virement Vir Inst vers Alpha Conseil';
+  // a) débit rejeté absent, nouvel envoi APRÈS l'annulation
+  let s = st([L('a', 'fci-ca-courant', '2025-07-21', 100, `21.07 ${A}`), L('d', 'fci-ca-courant', '2025-07-23', -100, `23.07 ${D}`)]);
+  assert.equal(s.d.statut, 'a-prouver'); assert.equal(s.a.statut, 'a-prouver');
+  // b) débit rejeté le 20, annulation le 21, nouvel envoi le 21 : deux candidats = ambigu
+  s = st([L('d1', 'fci-ca-courant', '2025-07-20', -100, `20.07 ${D}`), L('a', 'fci-ca-courant', '2025-07-21', 100, `21.07 ${A}`), L('d2', 'fci-ca-courant', '2025-07-21', -100, `21.07 ${D}`)]);
+  for (const k of ['d1', 'a', 'd2']) { assert.equal(s[k].statut, 'a-prouver', k); assert.match(s[k].raison, /ambiguë/, k); }
+  // c) trois le même jour, ids 9/10/11
+  s = st([L('c|1|9', 'fci-ca-courant', '2025-07-21', -100, `21.07 ${D}`), L('c|1|10', 'fci-ca-courant', '2025-07-21', 100, `21.07 ${A}`), L('c|1|11', 'fci-ca-courant', '2025-07-21', -100, `21.07 ${D}`)]);
+  assert.ok(Object.values(s).every((l) => l.statut === 'a-prouver'));
+  // pied de page : suite coupée, jamais appariée
+  s = st([L('d', 'fci-ca-courant', '2025-07-20', -100, `20.07 ${D} | Page 1 / 2 | x`), L('a', 'fci-ca-courant', '2025-07-21', 100, `21.07 ${A}`)]);
+  assert.equal(s.a.statut, 'a-prouver');
+  // débit qui commence lui-même par « Annul. »
+  s = st([L('d', 'fci-ca-courant', '2025-07-20', -100, `20.07 ${A}`), L('a', 'fci-ca-courant', '2025-07-21', 100, `21.07 ${A}`)]);
+  assert.equal(s.a.statut, 'a-prouver');
+  // cas simple : un seul débit, avant ou le jour même
+  s = st([L('d', 'fci-ca-courant', '2025-07-21', -100, `21.07 ${D}`), L('a', 'fci-ca-courant', '2025-07-21', 100, `21.07 ${A}`)]);
+  assert.equal(s.a.statut, 'annulee'); assert.equal(s.d.statut, 'annulee');
+});
+
+test('FCI31a-13 : deux virements identiques rejetés et deux annulations le même jour = les quatre lignes annulées', () => {
+  const D = '21.07 Virement Vir Inst vers Alpha Conseil', A = '21.07 Annul. Vir Inst vers Alpha Conseil';
+  const j = jugerBanqueEntite({ an: 2025, cfg: CFG, lignes: [L('1', 'fci-ca-courant', '2025-07-21', -100, D), L('2', 'fci-ca-courant', '2025-07-21', -100, D), L('3', 'fci-ca-courant', '2025-07-21', 100, A), L('4', 'fci-ca-courant', '2025-07-21', 100, A)] });
+  assert.ok(j.lignes.every((l) => l.statut === 'annulee'));
 });

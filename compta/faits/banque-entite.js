@@ -48,6 +48,8 @@ const VIDES = new Set(['annul', 'virement', 'vir', 'inst', 'vers', 'web', 'rejet
 const objet = (/** @type {string} */ l) => sansPied(String(l)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\d\d\.\d\d\s+/, '').replace(/^annul\.?\s*/, '').replace(/^virement\s+/, '')
   .split('|').map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => /[a-z0-9]/.test(x)).join(' | ');
 /** l'objet désigne un destinataire : au moins un mot hors mots génériques (VIDES) ; le nom de l'entité compte (virement vers elle-même) */
+/** écart en jours calendaires de deux dates AAAA-MM-JJ */
+const ecart = (/** @type {string} */ x, /** @type {string} */ y) => Math.abs(Date.parse(`${x}T12:00:00Z`) - Date.parse(`${y}T12:00:00Z`)) / 864e5;
 const objetNomme = (/** @type {string} */ o) => o.split(/[^a-z0-9]+/).some((m) => m.length >= 3 && !VIDES.has(m) && !/^\d+$/.test(m));
 
 /** règles de l'entité (null si l'entité n'a pas de règles) @param {string} entite */
@@ -69,9 +71,29 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg }) {
     return { id: l.id, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, annee: String(l.date).startsWith(`${an}`), regle: k.regle, type: k.categorie ? k.categorie.type : null, famille: r ? r.famille : null };
   });
   const pris = new Set(), statut = new Map(), enFace = new Map();
-  // famille 9 : annulation ↔ virement rejeté, même compte, MÊME objet imprimé (libellé entier sans pied ni « Annul. »/« Virement »,
-  // références comprises), qui nomme un destinataire (un mot hors mots génériques) ; jamais un seul mot commun (relecture 3) ; débits ET crédits de l'exercice partent
-  const p9 = apparierVirements(it, { predicat: (x, y) => x.compte === y.compte && (x.famille === 9) !== (y.famille === 9) && objet(x.libelle) === objet(y.libelle) && objetNomme(objet(x.libelle)), depart: 'tous', ordre: 'paires', pris });
+  // famille 9 : annulation (crédit) ↔ virement rejeté (débit), même compte, montant opposé au centime, débit daté AU PLUS TARD le jour
+  // de l'annulation et au plus VIREMENT_J jours avant, MÊME objet imprimé (libellé entier sans « Annul. »/« Virement », références
+  // comprises) qui nomme un destinataire ; aucun pied de page dans les deux libellés (suite coupée) ; le débit n'est pas lui-même
+  // une annulation. Jamais « le plus proche » (relecture 4) : voir les groupes ci-dessous ; rejet refait = « annulation ambiguë ».
+  const pied = (/** @type {string} */ l) => sansPied(String(l)) !== String(l);
+  const cand = (/** @type {any} */ a, /** @type {any} */ d) => a.famille === 9 && a.montant > 0 && d.montant === -a.montant && d.compte === a.compte && !/^(\d\d\.\d\d\s+)?annul/i.test(d.libelle)
+    && d.date <= a.date && ecart(d.date, a.date) <= VIREMENT_J && !pied(a.libelle) && !pied(d.libelle) && objet(a.libelle) === objet(d.libelle) && objetNomme(objet(a.libelle));
+  // groupes reliés par au moins un lien candidat : un groupe avec autant d'annulations que de débits, tous appariés, est entièrement
+  // annulé (deux virements identiques rejetés le même jour : chaque ligne est annulée, quelle que soit la paire) ; sinon ambigu
+  const chef = it.map((_, i) => i), racine = (/** @type {number} */ i) => { while (chef[i] !== i) i = chef[i] = chef[chef[i]]; return i; };
+  const dans = new Set();
+  it.forEach((a, i) => { if (a.famille === 9) it.forEach((d, k) => { if (cand(a, d)) { chef[racine(k)] = racine(i); dans.add(i); dans.add(k); } }); });
+  /** @type {Map<number, number[]>} */ const groupes = new Map();
+  for (const i of dans) groupes.set(racine(i), [...(groupes.get(racine(i)) || []), i]);
+  const equilibres = new Set([...groupes.values()].filter((g) => 2 * g.filter((i) => it[i].montant > 0).length === g.length).flat());
+  const local = new Set();
+  const p9brut = apparierVirements(it, { predicat: (x, y) => cand(x, y) || cand(y, x), depart: 'tous', ordre: 'paires', pris: local });
+  const ambigu = new Set();
+  /** @type {[number, number][]} */ const p9 = [];
+  for (const g of groupes.values()) {
+    const paires = p9brut.filter(([i]) => g.includes(i));
+    if (g.every((i) => equilibres.has(i)) && 2 * paires.length === g.length) { p9.push(...paires); for (const i of g) pris.add(i); } else for (const i of g) ambigu.add(i);
+  }
   for (const [i, k] of p9) { statut.set(i, 'annulee'); statut.set(k, 'annulee'); }
   // famille 8 : deux jambes de type interne sur deux comptes de l'entité
   const p8 = apparierVirements(it, { predicat: (x, y) => x.famille === 8 && y.famille === 8 && x.compte !== y.compte, depart: 'debits', ordre: 'paires', pris });
@@ -87,7 +109,7 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg }) {
     const s = statut.get(i) || 'a-prouver';
     let raison = null;
     if (s === 'a-prouver') {
-      raison = x.famille === null ? SANS_REGLE : /** @type {Record<number, string>} */ (RAISONS)[x.famille];
+      raison = ambigu.has(i) ? 'annulation ambiguë : plusieurs virements de même objet et de même montant en face (lequel est rejeté n\'est pas imprimé)' : x.famille === null ? SANS_REGLE : /** @type {Record<number, string>} */ (RAISONS)[x.famille];
       if (x.famille === 8 && x.montant > 0) raison += ' (seuls les débits de l\'exercice cherchent leur jambe : un débit hors exercice reste à prouver)';
       if ([6, 10, 11].includes(/** @type {number} */ (x.famille))) raison += enFace.has(i) ? ` ; ligne de montant opposé trouvée (${enFace.get(i)}), candidate non prouvée` : ' ; aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)';
     }
