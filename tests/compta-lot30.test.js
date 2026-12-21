@@ -12,7 +12,7 @@ const ca = (/** @type {string} */ type, /** @type {string} */ d, /** @type {stri
 const lcl = (/** @type {string} */ d, /** @type {string} */ reste, cols = 8, diff = '0,00', total = reste) => `ECH ${d}  ${['90,00', '10,00', '0,00', '0,00', '100,00', reste, diff, total, '1,00'].slice(0, cols).map((x) => x.padStart(12)).join('  ')}`;
 // relecture A-4 (M5) : échéance différée au format réel (un seul montant, le différé), lue par le lecteur commun des cases 156 et 294
 const caDiff = (/** @type {string} */ d, /** @type {string} */ x, /** @type {string} */ reste) => `${'ECHEANCE DIFFEREE'.padEnd(33)}${d}       1,0000                                ${x}                           ${reste}`;
-const TCA = ['Caractéristiques du prêt', ca('ECHEANCE', '05/11/2030', '1 200,00'), 'PAUSE                            05/12/2030     TEMPORAIRE', caDiff('05/12/2030', '10,00', '1 210,00'), ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n');
+const TCA = ['Caractéristiques du prêt', ca('ECHEANCE', '05/11/2030', '1 200,00'), 'PAUSE                            05/12/2030     TEMPORAIRE', caDiff('05/12/2030', '10,00', '1 210,00'), ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n'); // inventé
 
 test('tableau Crédit Agricole : dernière échéance de l\'exercice, échéance différée comprise, ligne de pause ignorée', () => {
   // relecture A-4 (M5) : intérêts différés dus lus par le lecteur commun (au CA, ajoutés au restant imprimé)
@@ -23,11 +23,11 @@ test('tableau Crédit Agricole : dernière échéance de l\'exercice, échéance
 test('tableau LCL : 8 colonnes, capital restant = 6e montant, intérêts différés = 7e ; autre nombre de colonnes = rien lu', () => {
   const t = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67'), lcl('13/01/2031', '2 255,67')].join('\n');
   assert.deepEqual(lireCapitalRestant(t, 'lcl', 2030), { ok: true, crd: 234567, differes: 0, date: '2030-12-13' });
-  assert.match(/** @type {any} */ (lireEcheances([lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 7)].join('\n'), 'lcl')).raison, /2030-12-13.*illisibles/);
-  assert.match(/** @type {any} */ (lireEcheances([lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 9)].join('\n'), 'lcl')).raison, /2030-12-13.*illisibles/);
+  assert.match(/** @type {any} */ (lireEcheances([lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 7)].join('\n'), 'lcl')).raison, /2030-12-13.*illisibles/); // inventé
+  assert.match(/** @type {any} */ (lireEcheances([lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 9)].join('\n'), 'lcl')).raison, /2030-12-13.*illisibles/); // inventé
   assert.equal(lireCapitalRestant(lcl('13/12/2030', '1,00', 7), 'lcl', 2030).ok, false);
   // relecture G3 : intérêts différés (report d'échéances) : capital restant (6e) ≠ total restant (8e)
-  const d = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n');
+  const d = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n'); // inventé
   assert.deepEqual(lireCapitalRestant(d, 'lcl', 2030), { ok: true, crd: 234567, differes: 7951, date: '2030-12-13' });
   assert.equal(lireEcheances(t + '\nPAUSE 13/12/2030', 'lcl').ok, true, 'ligne datée sans montants : ignorée');
 });
@@ -45,7 +45,7 @@ test('tableau illisible : arrêté avant le 31/12, hors ordre, date impossible, 
   const raison = (/** @type {string} */ t, l = 'ca') => /** @type {any} */ (lireCapitalRestant(t, l, 2030)).raison;
   assert.match(raison(ca('ECHEANCE', '05/11/2030', '1 200,00')), /arrêté avant/);
   assert.deepEqual(lireCapitalRestant([ca('ECHEANCE', '05/10/2030', '90,00'), ca('ECHEANCE', '05/11/2030', '0,00')].join('\n'), 'ca', 2030), { ok: true, crd: 0, differes: 0, date: '2030-11-05' });
-  assert.match(raison([ca('ECHEANCE', '05/12/2030', '1 200,00'), ca('ECHEANCE', '05/11/2030', '1 110,00'), ca('ECHEANCE', '05/01/2031', '1 020,00')].join('\n')), /ordre/);
+  assert.match(raison([ca('ECHEANCE', '05/12/2030', '1 200,00'), ca('ECHEANCE', '05/11/2030', '1 110,00'), ca('ECHEANCE', '05/01/2031', '1 020,00')].join('\n')), /ordre/); // inventé
   assert.match(raison([ca('ECHEANCE', '31/02/2030', '9,00'), ca('ECHEANCE', '05/01/2031', '8,00')].join('\n')), /impossible/);
   assert.match(raison('rien'), /aucune échéance/);
   assert.match(raison(ca('ECHEANCE', '05/01/2031', '8,00')), /aucune échéance de l’exercice/);
@@ -53,7 +53,7 @@ test('tableau illisible : arrêté avant le 31/12, hors ordre, date impossible, 
   assert.match(raison([ca('ECHEANCE', '05/11/2030', '1 300,00'), ca('ECHEANCE', '05/12/2030', '1 250,00'), ca('ECHEANCE', '05/01/2031', '1 160,00')].join('\n')), /non enchaîné/);
   assert.match(raison([ca('ECHEANCE', '05/12/2030', '1 300,00'), ca('ECHEANCE', '05/01/2031', '1 210,00')].join('\n')), /non contrôlable/);
   assert.match(raison([ca('ECHEANCE', '05/11/2030', '1 300,00'), ca('ECHEANCE  DIFFEREE', '05/12/2030', '1 310,00'), ca('ECHEANCE', '05/01/2031', '1 210,00')].join('\n')), /non reconnue/);
-  assert.equal(lireCapitalRestant([ca('ECHEANCE DE', '05/11/2029', '1 300,00'), TCA].join('\n'), 'ca', 2030).ok, false, 'relecture A-4 (G1) : ligne d\'une autre année lue et contrôlée, jamais sautée');
+  assert.equal(lireCapitalRestant([ca('ECHEANCE DE', '05/11/2029', '1 300,00'), TCA].join('\n'), 'ca', 2030).ok, false, 'relecture A-4 (G1) : ligne d\'une autre année lue et contrôlée, jamais sautée'); // inventé
   // frais en fin de ligne sans restant imprimé : enchaînement faux
   const sansReste = ca('ECHEANCE', '05/12/2030', '10,00');
   assert.equal(lireCapitalRestant([ca('ECHEANCE', '05/11/2030', '1 300,00'), sansReste, ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n'), 'ca', 2030).ok, false);
@@ -76,7 +76,7 @@ test('contrôle par prêt : égal = prouvée, écart avec cause et source = à c
   assert.equal(s.p6.statut, 'a-prouver', 'cause sans source = écart non expliqué');
   assert.equal(s.p7.statut, 'illisible');
   // intérêts différés lus à part, jamais ajoutés au restant
-  const dif = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n');
+  const dif = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n'); // inventé
   const rd = controlePrets({ an: 2030, prets: [PRETS[0]], tableaux: [{ pret: 'p1', lecteur: 'lcl', fichier: 'f1' }], lus: { p1: { texte: dif, fichier: 'f1' } }, soldes: { 164001: 234567 }, quotesParts: {} })[0];
   assert.equal(rd.statut, 'prouvee'); assert.equal(rd.differes, 7951);
   const q = controlePrets({ an: 2030, prets: [PRETS[4]], tableaux: TABLEAUX, lus: LUS, soldes: { 164005: 60500 }, quotesParts: { q: { taux: 0.5 } } });

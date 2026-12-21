@@ -153,7 +153,8 @@ test('M3 : version de la liasse changée (base-liasse refaite au prochain passag
 const place = (/** @type {string} */ type, /** @type {string} */ d, /** @type {Array<[string, number]>} */ m) => m.reduce((l, [v, fin]) => l.padEnd(fin - v.length - 2) + '  ' + v, `${type.padEnd(33)}${d}       1,0000`);
 test('CA : colonnes situées sur la page quand l’enchaînement ne tranche pas ; dernière échéance sans restant imprimé', () => {
   const t = [
-    place('ECHEANCE', '05/01/2030', [['10,00', 70], ['10,00', 90], ['1 000,00', 163]]), // inventé : 1re ligne, intérêts seuls (colonne des intérêts)
+    // 1re ligne, intérêts seuls (colonne des intérêts)
+    place('ECHEANCE', '05/01/2030', [['10,00', 70], ['10,00', 90], ['1 000,00', 163]]), // inventé
     place('ECHEANCE', '05/02/2030', [['110,00', 70], ['100,00', 80], ['10,00', 90], ['900,00', 163]]), // inventé
     place('ECHEANCE DIFFEREE', '05/03/2030', [['9,00', 125], ['909,00', 163]]), // inventé
     place('ECHEANCE DIFFEREE', '05/04/2030', [['9,00', 125], ['918,00', 163]]), // inventé
