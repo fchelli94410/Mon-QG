@@ -20,10 +20,11 @@ export async function rangerAvis(an, appel = appli, log = console.log, lire = te
       avis.push({ id: x.id, empreinte: x.empreinte, texte: lire(octets) });
     }
     r = await appel(q, { avis });
+    if (r.ok && r.aLire && r.aLire.length) { log(`::error::avis d'impôt ${an} : texte envoyé mais avis toujours à lire`); return 1; }
   }
   if (!r.ok) { log(`::error::avis d'impôt ${an} : ${sansChiffre(r.erreur)}`); return 1; }
-  log(`Avis d'impôt ${an} : ${r.avis} avis, ${r.champsLus} champs lus, contrôles internes ${r.controlesJustes} justes / ${r.controlesFaux} faux, ${r.ecartsAncienne} écarts avec l'ancienne saisie, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
-  return r.controlesFaux || r.aProuver ? 1 : 0;
+  log(`Avis d'impôt ${an} : ${r.avis} avis, ${r.champsLus} champs lus (exigés ${r.attendusLus}/${r.attendus}), contrôles internes ${r.controlesJustes} justes / ${r.controlesFaux} faux, ${r.ecartsAncienne} écarts avec l'ancienne saisie, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  return r.controlesFaux || r.aProuver || r.attendusLus !== r.attendus ? 1 : 0;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -21,7 +21,7 @@ const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('
  * Libellés imprimés de l'avis d'impôt sur le revenu. sorte : montant (euros entiers), date, taux (« 5,46% »), liste (une
  * ligne par année d'origine). prendre : rang du nombre lu après le libellé (défaut : le dernier). bloc : la ligne n'est
  * cherchée qu'entre ces deux libellés (même libellé imprimé ailleurs pour autre chose).
- * @type {{ cle: string, re: RegExp, sorte: 'montant'|'date'|'taux'|'liste', prendre?: number, bloc?: [RegExp, RegExp] }[]}
+ * @type {{ cle: string, re: RegExp, sorte: 'montant'|'date'|'taux'|'liste', prendre?: number, bloc?: { debut: RegExp[], fin: RegExp } }[]}
  */
 export const CHAMPS = [
   { cle: 'gerants', re: /^Revenus des associés et gérants\.{3,}/, sorte: 'montant' },
@@ -37,7 +37,9 @@ export const CHAMPS = [
   { cle: 'rcm_forfaitaire', re: /^Revenus au taux forfaitaire\.{3,}.*Montant/, sorte: 'montant' },
   { cle: 'credit_2ck', re: /^sur revenus de capitaux mobiliers\.{3,}/, sorte: 'montant', prendre: 1 },
   { cle: 'impot_net', re: /^Total de l'impôt sur le revenu net\.{3,}/, sorte: 'montant' },
-  { cle: 'acomptes_ir', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', bloc: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/] },
+  { cle: 'acomptes_ir', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^IMPOT SUR LE REVENU$/], fin: /^PRELEVEMENTS SOCIAUX$/ } },
+  { cle: 'acomptes_csg_crds', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', prendre: 0, bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/], fin: /^(Solde des prélèvements sociaux|COMPTE TENU|-{10,})/ } },
+  { cle: 'acomptes_psol', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', prendre: 1, bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/], fin: /^(Solde des prélèvements sociaux|COMPTE TENU|-{10,})/ } },
   { cle: 'avance', re: /^Avance perçue sur les réductions et crédits d'impôt :/, sorte: 'montant' },
   { cle: 'solde_ir', re: /^Solde d'impôt sur les revenus \d{4} :/, sorte: 'montant' },
   { cle: 'solde_ps', re: /^Solde des prélèvements sociaux \d{4} \d+:/, sorte: 'montant' },
@@ -45,7 +47,7 @@ export const CHAMPS = [
   { cle: 'rembourse_le', re: /Vous serez remboursé par virement le/, sorte: 'date' },
   { cle: 'reste_a_payer', re: /^TOTAL DE VOTRE IMPOSITION NETTE RESTANT A PAYER/, sorte: 'montant' },
   { cle: 'rfr', re: /^Revenu fiscal de référence \d+\.{3,}/, sorte: 'montant' },
-  { cle: 'deficits_lmnp_a_reporter', re: /^déficits provenant de l'année (\d{4})\.{3,}/, sorte: 'liste', bloc: [/^Déficits des locations meublées non professionnelles non$/, /^(Déficits |Informations |$)/] },
+  { cle: 'deficits_lmnp_a_reporter', re: /^déficits provenant de l'année (\d{4})\.{3,}/, sorte: 'liste', bloc: { debut: [/^Déficits des locations meublées non professionnelles non$/], fin: /^(Déficits |Informations |$)/ } },
   { cle: 'taux_moyen', re: /^Taux moyen d'imposition\.{3,}/, sorte: 'taux' },
   { cle: 'tmi', re: /^Taux marginal d'imposition\.{3,}/, sorte: 'taux' },
   { cle: 'plafond_per', re: /^Plafond pour les cotisations versées en \d{4}\.{3,}/, sorte: 'montant' }
@@ -60,6 +62,8 @@ function nombresApres(/** @type {string} */ reste, /** @type {number} */ decalag
   while ((m = re.exec(reste))) out.push({ brut: `${m[1] || ''}${m[2]}`, pos: decalage + m.index + m[0].length - m[2].length });
   return out;
 }
+/** libellé tel qu'imprimé sur la ligne (jusqu'à la fin du libellé repéré), sans les points de conduite */
+const libelleDe = (/** @type {string} */ ligne, /** @type {RegExpExecArray} */ m) => ligne.slice(0, m.index + m[0].length).replace(/\.{2,}.*$/, '').replace(/\s+:?$/, '').trim();
 const euros = (/** @type {string} */ b) => { const m = /^([-+=]?)(\d+)$/.exec(b); return m ? (m[1] === '-' ? -1 : 1) * Number(m[2]) * 100 : null; };
 const taux = (/** @type {string} */ b) => { const m = /^(\d+),(\d\d)%$/.exec(b); return m ? Number(m[1]) * 100 + Number(m[2]) : null; };
 
@@ -79,19 +83,24 @@ export function faitsAvis(f) {
   for (const c of CHAMPS) {
     let debut = 0, fin = lignes.length;
     if (c.bloc) {
-      const d = lignes.findIndex((l) => c.bloc && c.bloc[0].test(l.t));
+      // ancres successives : chaque libellé est cherché après le précédent (ex. « PRELEVEMENTS SOCIAUX » du calcul du solde)
+      let d = -1;
+      for (const a of c.bloc.debut) { d = lignes.findIndex((l, i) => i > d && a.test(l.t)); if (d < 0) break; }
       if (d < 0) continue;
-      const e = lignes.findIndex((l, i) => i > d + 1 && c.bloc && c.bloc[1].test(l.t) && !c.re.test(l.t));
+      const fin_ = c.bloc.fin, e = lignes.findIndex((l, i) => i > d + 1 && fin_.test(l.t) && !c.re.test(l.t));
       debut = d + 1; fin = e < 0 ? lignes.length : e;
     }
-    /** @type {{ valeur: string, pos: number, brut: string, origine: string | null }[]} */ const trouves = [];
+    /** @type {{ valeur: string, pos: number, brut: string, origine: string | null, libelle: string }[]} */ const trouves = [];
     for (const l of lignes.slice(debut, fin)) {
       const m = c.re.exec(l.t); if (!m) continue;
-      if (c.sorte === 'date') { const d = /(\d\d)\/(\d\d)\/(\d{4})/.exec(l.t.slice(m.index + m[0].length)); if (d) trouves.push({ valeur: `${d[3]}-${d[2]}-${d[1]}`, pos: l.pos + m.index + m[0].length + /** @type {number} */ (d.index), brut: d[0], origine: null }); continue; }
-      const ns = nombresApres(l.t.slice(m.index + m[0].length), l.pos + m.index + m[0].length);
+      if (c.sorte === 'date') { const d = /(\d\d)\/(\d\d)\/(\d{4})/.exec(l.t.slice(m.index + m[0].length)); if (d) trouves.push({ valeur: `${d[3]}-${d[2]}-${d[1]}`, pos: l.pos + m.index + m[0].length + /** @type {number} */ (d.index), brut: d[0], origine: null, libelle: libelleDe(l.t, m) }); continue; }
+      const reste = l.t.slice(m.index + m[0].length);
+      // « 13 461 » (milliers séparés par UNE espace) serait lu « 461 » : refusé, jamais deviné
+      if (/\d \d{3}(?!\d)/.test(reste.replace(/\s{2,}/g, '  '))) { aProuver.push({ cle: c.cle, raison: `${c.cle} : nombre imprimé avec une espace entre les milliers (illisible sans deviner)` }); continue; }
+      const ns = nombresApres(reste, l.pos + m.index + m[0].length);
       const n = c.prendre === undefined ? ns[ns.length - 1] : ns[c.prendre];
       if (!n) { aProuver.push({ cle: c.cle, raison: `${c.cle} : libellé imprimé sans nombre lisible` }); continue; }
-      trouves.push({ valeur: c.sorte === 'taux' ? String(taux(n.brut)) : String(euros(n.brut)), pos: n.pos, brut: n.brut, origine: c.sorte === 'liste' ? m[1] : null });
+      trouves.push({ valeur: c.sorte === 'taux' ? String(taux(n.brut)) : String(euros(n.brut)), pos: n.pos, brut: n.brut, origine: c.sorte === 'liste' ? m[1] : null, libelle: libelleDe(l.t, m) });
     }
     if (!trouves.length) continue;
     // liste : une valeur par année d'origine ; sinon une seule valeur pour le champ
@@ -102,7 +111,7 @@ export function faitsAvis(f) {
       if (new Set(g.map((/** @type {any} */ x) => x.valeur)).size > 1) { aProuver.push({ cle: nom, raison: `${nom} imprimé plusieurs fois avec des valeurs différentes (rien pour trancher)` }); continue; }
       const x = g[0];
       if (x.valeur === 'null') { aProuver.push({ cle: nom, raison: `${nom} : nombre illisible` }); continue; }
-      /** @type {Record<string, any>} */ const v = { libelle_imprime: c.re.source.replace(/^\^/, '').replace(/\\\.\{\d,\}.*$|\\/g, '').slice(0, 80), champs: { etiquette: c.cle }, texte_sha: texteSha };
+      /** @type {Record<string, any>} */ const v = { libelle_imprime: x.libelle, champs: { etiquette: c.cle, fois: g.length }, texte_sha: texteSha };
       if (c.sorte === 'date') v.date = x.valeur;
       else if (c.sorte === 'taux') v.champs.taux = Number(x.valeur);
       else v.montant = Number(x.valeur);
@@ -118,9 +127,10 @@ export function faitsAvis(f) {
 
 /** valeurs de l'avis tirées de ses faits (montants en centimes, taux en centièmes, date ISO, déficits par année d'origine) */
 export function lectureAvis(/** @type {[string, any][]} */ faits) {
-  /** @type {Record<string, any>} */ const r = { deficits_lmnp_a_reporter: {} };
+  /** @type {Record<string, any>} */ const r = { deficits_lmnp_a_reporter: {}, fois: {} };
   for (const [, v] of faits) {
     const k = v.champs && v.champs.etiquette; if (!k) continue;
+    r.fois[k] = Math.max(r.fois[k] || 0, v.champs.fois || 1);
     if (k === 'deficits_lmnp_a_reporter') r[k][v.periode_imprimee] = v.montant;
     else r[k] = v.date ?? (v.champs.taux !== undefined ? v.champs.taux : v.montant);
   }
@@ -136,6 +146,7 @@ export function controlesAvis(r) {
   const a = (/** @type {string} */ k) => (Number.isInteger(r[k]) ? r[k] : null);
   /** @type {[string, (number|null)[], (number|null)][]} */ const regles = [
     ['revenus des gérants + déduction = salaires nets', [a('gerants'), a('deduction_10')], a('salaires_nets')],
+    ['salaires nets + meublé imposable + revenus fonciers nets = revenu brut global', [a('salaires_nets'), a('lmnp_imposables') ?? 0, a('fonciers_nets') ?? 0], a('brut_global')],
     ['revenu brut global + CSG déductible = revenu imposable', [a('brut_global'), a('csg_deductible')], a('revenu_imposable')],
     ['impôt net + acomptes + avance = solde de l\'impôt', [a('impot_net'), a('acomptes_ir'), a('avance')], a('solde_ir')],
     ['solde de l\'impôt + solde des prélèvements sociaux = − remboursement', [a('solde_ir'), a('solde_ps')], a('rembourse') === null ? null : -(/** @type {number} */ (a('rembourse')))],
@@ -163,7 +174,7 @@ const ANCIENNE = /** @type {Record<string, (r: Record<string, any>) => any>} */ 
  * Jeu « avis » de l'exercice : lecture tirée des faits, champs lus et manquants, contrôles internes, comparaison avec
  * l'ancienne saisie (écarts listés, jamais corrigés ici).
  * @param {number} an
- * @param {{ docs: { doc: string, id: string, nom: string, modifie: string | null, texte_sha: string | null, faits: [string, any][] }[], ancienne: Record<string, any> | null, manquant: string | null }} e
+ * @param {{ docs: { doc: string, id: string, nom: string, modifie: string | null, texte_sha: string | null, faits: [string, any][] }[], ancienne: Record<string, any> | null, manquant: string | null, attendus?: string[] }} e
  * @param {Date} maintenant
  */
 export function jeuAvis(an, e, maintenant) {
@@ -172,18 +183,25 @@ export function jeuAvis(an, e, maintenant) {
   if (e.docs.length > 1) aProuver.push({ doc: null, raison: 'plusieurs avis pour l\'exercice : rien pour trancher' });
   const d = e.docs.length === 1 ? e.docs[0] : null;
   const r = d ? lectureAvis(d.faits) : null;
-  const lus = r ? Object.keys(r).filter((k) => k !== 'deficits_lmnp_a_reporter' || Object.keys(r[k]).length) : [];
-  if (r) for (const k of TOUJOURS) if (!lus.includes(k)) aProuver.push({ doc: d && d.doc, raison: `${k} non rangé en fait` });
+  const lus = r ? Object.keys(r).filter((k) => k !== 'fois' && (k !== 'deficits_lmnp_a_reporter' || Object.keys(r[k]).length)) : [];
+  // liste fermée des champs exigés pour l'exercice (config, « fini quand ») : chacun lu, et imprimé UNE seule fois
+  const attendus = [...new Set([...TOUJOURS, ...(e.attendus || [])])].sort();
+  if (r) for (const k of attendus) {
+    if (!lus.includes(k)) aProuver.push({ doc: d && d.doc, raison: `${k} exigé et non rangé en fait` });
+    else if (r.fois[k] !== 1) aProuver.push({ doc: d && d.doc, raison: `${k} imprimé ${r.fois[k]} fois : exigé une seule fois` });
+  }
   const controles = r ? controlesAvis(r) : [];
+  if (r && !controles.some((c) => c.regle.endsWith('= revenu imposable') && c.juste === true)) aProuver.push({ doc: d && d.doc, raison: 'contrôle du bloc des revenus (revenu brut global + CSG déductible = revenu imposable) non vérifiable' });
   for (const c of controles) if (c.juste === false) aProuver.push({ doc: d && d.doc, raison: `contrôle interne faux : ${c.regle}` });
   /** @type {{ cle: string, egal: boolean | null }[]} */ const comparaison = [];
   if (r && e.ancienne) for (const [k, f] of Object.entries(ANCIENNE)) if (k in e.ancienne) { const lu = f(r); comparaison.push({ cle: k, egal: lu === null ? null : String(lu) === String(e.ancienne[k]) }); }
+  const nonComparees = e.ancienne ? Object.keys(e.ancienne).filter((k) => !(k in ANCIENNE)).sort() : [];
   const contenu = {
     regle: 'avis d\'impôt : chaque ligne imprimée repérée par son libellé officiel (CHAMPS), lue une fois, rangée en fait ; même ligne imprimée deux fois avec deux valeurs = à prouver ; contrôles internes = égalités entre lignes imprimées ; ancienne saisie config/perso.json = comparaison seulement',
     version_code: VERSION_AVIS,
     docs: e.docs.map((x) => ({ doc: x.doc, id: x.id, modifie: x.modifie, texte_sha: x.texte_sha, faits: x.faits.length })),
-    lecture: r, champs_lus: lus.sort(), controles, comparaison, a_prouver: aProuver,
-    compteurs: { avis: e.docs.length, faits: e.docs.reduce((s, x) => s + x.faits.length, 0), champs_lus: lus.length, controles_justes: controles.filter((c) => c.juste === true).length, controles_faux: controles.filter((c) => c.juste === false).length, ecarts_ancienne: comparaison.filter((c) => c.egal === false).length, a_prouver: aProuver.length },
+    lecture: r, champs_lus: lus.sort(), attendus, controles, comparaison, non_comparees: nonComparees, a_prouver: aProuver,
+    compteurs: { avis: e.docs.length, faits: e.docs.reduce((s, x) => s + x.faits.length, 0), champs_lus: lus.length, attendus: attendus.length, attendus_lus: attendus.filter((k) => lus.includes(k) && r && r.fois[k] === 1).length, controles_justes: controles.filter((c) => c.juste === true).length, controles_faux: controles.filter((c) => c.juste === false).length, ecarts_ancienne: comparaison.filter((c) => c.egal === false).length, a_prouver: aProuver.length },
     complet: aProuver.length === 0 && e.docs.length === 1
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu('avis', an, contenu), contenu]);

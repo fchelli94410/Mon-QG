@@ -77,7 +77,7 @@ test('action 39 : chaque ligne imprimée de l\'avis est lue avec son signe, sa p
   assert.equal(l.credit_2ck, 900, '2CK : montant retenu (2e colonne)');
   assert.equal(l.fonciers_nets, 5000, 'la ligne des prélèvements sociaux (« 45 ») n\'est pas celle du barème');
   assert.equal(l.acomptes_ir, -40000, 'acomptes de l\'impôt, pas ceux des prélèvements sociaux');
-  assert.equal(l.avance, 5000); assert.equal(l.solde_ir, -29000); assert.equal(l.solde_ps, -2000); assert.equal(l.rembourse, 31000);
+  assert.equal(l.acomptes_csg_crds, -1200); assert.equal(l.acomptes_psol, -800); assert.equal(l.avance, 5000); assert.equal(l.solde_ir, -29000); assert.equal(l.solde_ps, -2000); assert.equal(l.rembourse, 31000);
   assert.equal(l.rembourse_le, '2032-07-24'); assert.equal(l.rfr, 99000); assert.equal(l.plafond_per, 400000);
   assert.equal(l.taux_moyen, 546); assert.equal(l.tmi, 1100);
   assert.deepEqual(l.deficits_lmnp_a_reporter, { 2028: 30000, 2029: 20000 }, 'seul le bloc des locations meublées, pas celui des BIC');
@@ -85,6 +85,8 @@ test('action 39 : chaque ligne imprimée de l\'avis est lue avec son signe, sa p
     assert.match(k, new RegExp(`^fait:avis:${S}:o\\d+:${VERSION_AVIS}$`));
     assert.equal(v.texte_sha, sha(t));
     const pos = Number(/:o(\d+):/.exec(k)?.[1]);
+    assert.ok(t.includes(v.libelle_imprime) && v.libelle_imprime.length > 3, `libellé imprimé tel quel : ${v.champs.etiquette}`);
+    assert.equal(v.champs.fois, 1);
     if (Number.isInteger(v.montant)) assert.equal(t.slice(pos).match(/^\d+/)?.[0], String(Math.abs(v.montant) / 100), `place de ${v.champs.etiquette}`);
   }
   assert.equal(r.doc[0], `doc:${S}:${VERSION_AVIS}`);
@@ -92,9 +94,9 @@ test('action 39 : chaque ligne imprimée de l\'avis est lue avec son signe, sa p
 
 test('action 39 : contrôles internes = égalités entre lignes imprimées ; un faux est dit, une ligne absente n\'est jamais « juste »', () => {
   const ok = controlesAvis(lectureAvis(faitsAvis({ texte: avisFictif(), octetsSha: S, nom: 'a', id: 'i' }).faits));
-  assert.deepEqual(ok.map((c) => c.juste), [true, true, true, true, null]);
+  assert.deepEqual(ok.map((c) => c.juste), [true, true, true, true, true, null]);
   const faux = controlesAvis(lectureAvis(faitsAvis({ texte: avisFictif({ csg: '-   31', rembourse: '311' }), octetsSha: S, nom: 'a', id: 'i' }).faits));
-  assert.equal(faux[1].juste, false); assert.equal(faux[3].juste, false);
+  assert.equal(faux[2].juste, false); assert.equal(faux[4].juste, false);
 });
 
 test('action 39 : même ligne imprimée deux fois avec deux valeurs = à prouver ; ligne toujours imprimée absente = à prouver', () => {
@@ -133,7 +135,7 @@ test('action 39 : rangerAvis lit une fois, refuse une empreinte différente, 2e 
   assert.equal(horsDossier.ok, false);
   const r2 = await rangerAvis('at', 2031, { avis: [{ id: 'id-avis', empreinte: S, texte: t }] }, d);
   assert.equal(r2.ok, true); assert.ok(r2.ecrites > 20); assert.equal(r2.controlesFaux, 0); assert.equal(r2.aProuver, 0); assert.equal(r2.complet, true);
-  assert.equal(r2.champsLus, 23, '25 libellés connus, 23 imprimés sur l\'avis fictif');
+  assert.equal(r2.champsLus, 25, '27 libellés connus, 25 imprimés sur l\'avis fictif');
   const r3 = await rangerAvis('at', 2031, {}, d);
   assert.equal(r3.deja, true); assert.equal(r3.ecrites, 0); assert.equal(r3.aLire, undefined);
   assert.ok(telechargements >= 3);
@@ -173,4 +175,32 @@ test('action 39 : réglages lus dans config/perso.json, aucun libellé de l\'uti
     assert.doesNotMatch(code, /\d+,\d\d\s*€|31 - Impôts|Finances personnelles/, f);
   }
   assert.ok(CHAMPS.length >= 19);
+});
+
+test('action 39 (relecture) : liste fermée des champs exigés, chacun imprimé une seule fois ; sinon à prouver, jamais complet', () => {
+  const jeu = (/** @type {string} */ t, /** @type {string[]} */ attendus) => {
+    const f = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
+    return jeuAvis(2031, { docs: [{ doc: f.doc[0], id: 'i', nom: 'a', modifie: null, texte_sha: f.doc[1].texte_sha, faits: f.faits }], ancienne: { impot: 60, solde: 1 }, manquant: null, attendus }, new Date()).jeu[1];
+  };
+  const ok = jeu(avisFictif(), ['avance', 'acomptes_ir', 'acomptes_csg_crds', 'acomptes_psol', 'plafond_per', 'deficits_lmnp_a_reporter']);
+  assert.equal(ok.complet, true); assert.equal(ok.compteurs.attendus_lus, ok.compteurs.attendus);
+  assert.deepEqual(ok.non_comparees, ['solde'], 'clé de l\'ancienne saisie sans équivalent : dite, pas ignorée');
+  const manque = jeu(avisFictif().replace(/^Avance perçue.*$/m, ''), ['avance']);
+  assert.equal(manque.complet, false); assert.ok(manque.a_prouver.some((/** @type {any} */ a) => /avance exigé/.test(a.raison)));
+  const deuxFois = jeu(avisFictif({ double: '50' }), ['fonciers_nets']);
+  assert.equal(deuxFois.complet, false); assert.ok(deuxFois.a_prouver.some((/** @type {any} */ a) => /fonciers_nets imprimé 2 fois/.test(a.raison)));
+  const sansBloc = jeu(avisFictif().replace('CALCUL DU SOLDE DE VOTRE IMPOT', 'AUTRE TITRE'), ['acomptes_ir']);
+  assert.equal(sansBloc.complet, false);
+});
+
+test('action 39 (relecture) : milliers séparés par une espace, signe collé, saut de page : jamais un nombre deviné, place juste', () => {
+  const milliers = faitsAvis({ texte: avisFictif().replace(L('Revenu fiscal de référence 25', '990'), L('Revenu fiscal de référence 25', '13 461')), octetsSha: S, nom: 'a', id: 'i' });
+  assert.ok(milliers.aProuver.some((a) => a.cle === 'rfr' && /milliers/.test(a.raison)));
+  assert.ok(!milliers.faits.some(([, v]) => v.champs.etiquette === 'rfr'));
+  const colle = faitsAvis({ texte: avisFictif({ csg: '-30' }), octetsSha: S, nom: 'a', id: 'i' });
+  assert.ok(colle.aProuver.some((a) => a.cle === 'csg_deductible'));
+  const t = avisFictif().replace('PRELEVEMENTS SOCIAUX\nRevenus fonciers nets 45', '\fPRELEVEMENTS SOCIAUX\nRevenus fonciers nets 45');
+  const p = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
+  assert.equal(p.doc[1].pages, 2);
+  for (const [k, v] of p.faits) if (Number.isInteger(v.montant)) assert.equal(t.slice(Number(/:o(\d+):/.exec(k)?.[1])).match(/^\d+/)?.[0], String(Math.abs(v.montant) / 100));
 });

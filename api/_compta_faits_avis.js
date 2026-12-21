@@ -24,7 +24,7 @@ export function reglagesAvis(an, perso = req('../config/perso.json')) {
   if (!p || !perso.papiersFiscaux.racine) return null;
   const motif = new RegExp(String(p.motif).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an)));
   const a = perso[`annee${an}`];
-  return { dossier: `${perso.papiersFiscaux.racine}/${p.dossier}`, motif, ancienne: (a && a.avis) || null };
+  return { dossier: `${perso.papiersFiscaux.racine}/${p.dossier}`, motif, ancienne: (a && a.avis) || null, attendus: (p.attendus && p.attendus[String(an)]) || [] };
 }
 
 /** télécharge un fichier par son id OneDrive, seulement s'il est dans le dossier de l'avis et suit son motif */
@@ -42,7 +42,7 @@ export async function telechargerAvis(/** @type {string} */ at, /** @type {strin
 
 /**
  * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: ReturnType<typeof reglagesAvis>, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
+ * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[] } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
  *   telecharger?: typeof telechargerAvis, maintenant?: Date }} [d]
  */
 export async function rangerAvis(at, an, corps = {}, d = {}) {
@@ -84,11 +84,11 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
     docs.push({ doc: cle(s), id: x.id, nom: x.nom, modifie: x.modifie || null, texte_sha: dv.texte_sha || null, faits: l });
   }
   const manquant = trouves.length ? null : 'avis de l\'exercice introuvable dans le dossier des avis (documents rangés)';
-  const { jeu, fin } = jeuAvis(an, { docs, ancienne: r.ancienne, manquant }, d.maintenant || new Date());
+  const { jeu, fin } = jeuAvis(an, { docs, ancienne: r.ancienne, manquant, attendus: r.attendus || [] }, d.maintenant || new Date());
   const v = actif && actif.valeur;
-  if (!nouveaux.size && v && actif.cle === jeu[0]) return { ok: true, deja: true, avis: trouves.length, champsLus: v.compteurs.champs_lus, controlesJustes: v.compteurs.controles_justes, controlesFaux: v.compteurs.controles_faux, ecartsAncienne: v.compteurs.ecarts_ancienne, aProuver: v.a_prouver.length, complet: v.complet, ecrites: 0, ms: Date.now() - t0 };
+  if (!nouveaux.size && v && actif.cle === jeu[0]) return { ok: true, deja: true, avis: trouves.length, champsLus: v.compteurs.champs_lus, attendus: v.compteurs.attendus, attendusLus: v.compteurs.attendus_lus, controlesJustes: v.compteurs.controles_justes, controlesFaux: v.compteurs.controles_faux, ecartsAncienne: v.compteurs.ecarts_ancienne, aProuver: v.a_prouver.length, complet: v.complet, ecrites: 0, ms: Date.now() - t0 };
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
   const ecrites = (await faits.ajouter(paires)).ecrites;
   const c = jeu[1].compteurs;
-  return { ok: true, deja: false, avis: trouves.length, lus: nouveaux.size, champsLus: c.champs_lus, controlesJustes: c.controles_justes, controlesFaux: c.controles_faux, ecartsAncienne: c.ecarts_ancienne, aProuver: c.a_prouver, complet: jeu[1].complet, ecrites, ms: Date.now() - t0 };
+  return { ok: true, deja: false, avis: trouves.length, lus: nouveaux.size, champsLus: c.champs_lus, attendus: c.attendus, attendusLus: c.attendus_lus, controlesJustes: c.controles_justes, controlesFaux: c.controles_faux, ecartsAncienne: c.ecarts_ancienne, aProuver: c.a_prouver, complet: jeu[1].complet, ecrites, ms: Date.now() - t0 };
 }
