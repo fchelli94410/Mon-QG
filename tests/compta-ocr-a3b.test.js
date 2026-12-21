@@ -111,7 +111,7 @@ test('pièces jointes .xls, .doc, .msg : lues par l\'outil donné, sinon « form
 });
 
 test('tableur .xls : nombres écrits au centime à la française, cellules de texte gardées', () => {
-  assert.equal(texteXls('Libellé\t45.95\nAutre\t1234.5\n\fTotal\t26.439999999999998\tréf 12.3.4\n'), 'Libellé\t45,95\nAutre\t1234,50\n\fTotal\t26,44\tréf 12.3.4\n');
+  assert.equal(texteXls('Libellé\t45.95\nAutre\t1234.5\n\fTotal\t26.439999999999998\tréf 12.3.4\n'), 'Libellé\t45,95\nAutre\t1234,50\n\fTotal\t26,44\tréf 12.3.4\n'); // inventé
 });
 
 test('lectures déjà rangées : une lecture complète sans OCR de la version précédente est gardée, toute autre est relue', () => {
