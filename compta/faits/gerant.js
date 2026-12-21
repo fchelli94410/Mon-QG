@@ -11,8 +11,9 @@
 // (« 1.234,56 ») lus ; montant à égale distance de deux colonnes = colonne ambiguë (sans sens, jamais rangé au hasard) ;
 // contrôle de chaque document par ses SOLDES IMPRIMÉS (crédits − débits depuis le solde précédent = solde imprimé), mois
 // absents et mois en double « à prouver » (frequence « mensuelle » en config), période AAAA-MM réelle.
-// Lot base 3d (21/12/2026, relecture de 3c) : étiquettes d'identifiant élargies (sans « : », MDP, insécables), 2 lignes
-// suivantes masquées si l'étiquette est seule ; montant hors colonne (sauf base d'un %), illisible ou masqué = compté
+// Lot base 3d (21/12/2026, relecture de 3c, 5 relectures) : étiquettes d'identifiant élargies ; toute étiquette masque sa
+// ligne et les 3 lignes non vides suivantes (en-tête compris, dont seules les positions de titres sont lues) ; montant hors
+// colonne (sauf base d'un %), nombre illisible (même sur une ligne d'en-tête), ligne masquée = compté
 // (hors_colonne), jamais jeté en silence ; 2e compte rendu d'un même mois non compté.
 // Fonctions pures.
 import { createHash } from 'node:crypto';
@@ -32,11 +33,11 @@ const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|R
 // lot 3d : « 1234,56 » lu aussi ; « 2025.12 » (4 chiffres, point, sans séparateur) n'est PAS lu comme montant : compté illisible
 const MONTANT = /(?<![\d.,])-?((?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d{1,3})[.,]\d{2}|\d{4,},\d{2})(?![\d.,])(?!\s*%)/g;
 // étiquettes d'identifiant (espaces insécables compris) ; lot 3d : sans « : », « - », « MDP »
-const SECRET = /mots?[\s\u00a0-]*de[\s\u00a0-]*passe|\bm\.?d\.?p\b|\bpwd\b|codes?[\s\u00a0]+(?:d.)?acc[eè]s|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi)|\bcode[\s\u00a0]*:|\bpin\b|digicode|identifiants?|password|pass(?:code|phrase)|\bpasse?\b|\bsecret\b|\blogin\b|utilisateur|\buser\b/gi;
+const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]|acc[eè]s[\s\u00a0]*:|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion)(?![A-Za-zÀ-ÿ0-9])`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
 // étiquette coupée sur deux lignes (« Mot de » puis « passe : »)
 const SECRET_DEBUT = /mots?(?:[\s\u00a0-]*de)?[\s\u00a0-]*$/i, SECRET_SUITE = /^[\s\u00a0]*(?:de[\s\u00a0-]*)?passe\b/i;
 // nombre que MONTANT ne lit pas (« 1.234,567 », « 620 € ») : compté illisible, jamais jeté en silence
-const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])(?!\s*%)|(?<![\d.,\/])\d{4,}\.\d{2}(?![\d.,\/])/g; // faux « illisible » possibles (prudent : jamais un faux complet)
+const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])(?!\s*%)|(?<![\d.,\/])\d{4,}\.\d{2}(?![\d.,\/])|(?<![\d.,\/])\d[\d \u00a0.]*,\d(?![\d.,\/])(?!\s*%)/g; // faux « illisible » possibles (prudent : jamais un faux complet)
 const CACHER_APRES = 3; // après toute étiquette d'identifiant, les 3 lignes non vides suivantes ne sont jamais gardées (montants comptés)
 const ECART_COLONNE = 8; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne
 const AMBIGU = 2; // deux titres de colonne à 2 signes ou moins d'écart du même montant : colonne ambiguë (même au-delà de 8 : prudence)
@@ -80,7 +81,7 @@ export function faitsGerant(f) {
     const dans = [], hors = [];
     // nombres que MONTANT ne lit pas, hors en-tête : faits « illisible » (comptés hors_colonne par le jeu)
     const lus = [...ligne.matchAll(MONTANT)].map((m) => [/** @type {number} */ (m.index), /** @type {number} */ (m.index) + m[0].length]);
-    for (const x of ligne.matchAll(SUSPECT)) { const a = /** @type {number} */ (x.index), b = a + x[0].length; if (titres.length < 2 && !lus.some(([u, v]) => u < b && a < v)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + a, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { illisible: 1 }, texte_sha: texteSha }]); }
+    for (const x of ligne.matchAll(SUSPECT)) { const a = /** @type {number} */ (x.index), b = a + x[0].length; if (!lus.some(([u, v]) => u < b && a < v)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + a, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { illisible: 1 }, texte_sha: texteSha }]); }
     for (const m of ligne.matchAll(MONTANT)) {
       const fin = /** @type {number} */ (m.index) + m[0].length;
       const proches = [...colonnes].sort((a, b) => Math.abs(a.fin - fin) - Math.abs(b.fin - fin));

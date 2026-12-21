@@ -214,3 +214,14 @@ test('lot 3d quater : titre de section masqué = compté (jamais un faux complet
     assert.ok(!/ZZV/.test(JSON.stringify(faitsGerant({ texte: x, octetsSha: SHA, ...f1 }).faits)), e);
   }
 });
+
+test('lot 3d quinquies : nombre non lu sur une ligne d\'en-tête compté ; « passé » ne masque rien ; nouvelles étiquettes', () => {
+  const t = TEXTE.replace(pad(pad(pad(' IMMEUBLE - 1, rue Fictive', 98, 'Détail'), 117, 'Recettes'), 134, 'Dépenses'), pad(pad(pad(pad(' IMMEUBLE - 1, rue Fictive', 60, '1234.50'), 98, 'Détail'), 117, 'Recettes'), 134, 'Dépenses'));
+  assert.ok(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].hors_colonne >= 1);
+  const p = TEXTE.replace("  Dépenses de l'immeuble", "  Régularisation exercice passé\n  Dépenses de l'immeuble");
+  assert.equal(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: p, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].hors_colonne, 0);
+  for (const e of ['Username :', 'Pswd', 'PW :', 'Wifi :', 'Clé :', 'Accès :', 'E-mail de connexion :', 'Code d\'entrée :', 'Code immeuble :', 'Interphone :', 'mot2passe']) {
+    const x = TEXTE.replace(pad('  Loyer', 106, '620,00'), `${e} ZZV1\n  ZZV2\n` + pad('  Loyer', 106, '620,00'));
+    assert.ok(!/ZZV/.test(JSON.stringify(faitsGerant({ texte: x, octetsSha: SHA, ...f1 }).faits)), e);
+  }
+});
