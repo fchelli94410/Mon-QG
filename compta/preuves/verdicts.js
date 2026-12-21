@@ -10,7 +10,7 @@
 //                    justifier (les deux lignes sont imprimées sur le relevé) ;
 //  - « a-prouver » : sinon, avec la raison (pièce au montant non reliée et la raison du lien manqué, ou aucune pièce au montant).
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
-import { net, apresDe, AVANT_J } from './joindre.js';
+import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
 
 export const VERSION_VERDICTS = 'verdicts-1';
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
@@ -25,7 +25,7 @@ const euros = (/** @type {number} */ c) => `${(Math.abs(c) / 100).toFixed(2).rep
 const decrit = (/** @type {any} */ p) => `${p.vendeur} du ${p.date} (${euros(p.montant)})`;
 
 /**
- * @param {{ id: string, compte?: string, date: string, montant: number, libelle: string, type?: string|null }[]} lignes
+ * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string, type?: string|null }[]} lignes
  * @param {{ piece: string, ligne: string|null, regle?: string|null, raison?: string|null }[]} liens
  * @param {{ cle: string, domaine?: string, vendeur?: any, date?: any, montant?: any, type?: any }[]} pieces
  * @returns {{ version: string, compte: Record<string, number>, verdicts: { ligne: string, verdict: string, raison: string, pieces: string[] }[] }}
@@ -43,7 +43,7 @@ export function jugerLignes(lignes, liens, pieces) {
     && marchand(m) === marchand(l)));
   // relecture 1 (MOYEN) : une ligne « pièce attendue » illisible a aussi son verdict
   const illisibles = (lignes || []).filter((l) => l && l.type === 'piece' && !lisible(l))
-    .map((l) => ({ ligne: String(l.id), verdict: 'a-prouver', raison: 'montant ou date de la ligne illisible', pieces: [] }));
+    .map((l) => ({ ligne: String(l.id ?? ''), verdict: 'a-prouver', raison: 'montant ou date de la ligne illisible', pieces: [] }));
   const verdicts = ls.filter((l) => l.type === 'piece').map((l) => {
     const ps = versLigne.get(l.id) || [];
     if (ps.length) {
@@ -61,9 +61,9 @@ export function jugerLignes(lignes, liens, pieces) {
     }
     // pièces au montant (signe opposé) dont la fenêtre −10/+60 (+90 avis d'impôt) contient la ligne, non reliées
     const au = (pieces || []).filter((p) => Number.isInteger(p.montant) && p.montant === -l.montant && p.date && raisonLien.has(p.cle)
-      && (() => { const j = jour(l.date) - jour(String(p.date)); return j >= -AVANT_J && j <= apresDe(p); })());
+      && (() => { const j = jour(l.date_achat || l.date) - jour(String(p.date)); return j >= -AVANT_J && j <= apresDe(p); })());
     if (au.length) return { ligne: l.id, verdict: 'a-prouver', raison: au.map((p) => `pièce ${decrit(p)} non reliée : ${raisonLien.get(p.cle)}`).join(' ; '), pieces: au.map((p) => p.cle) };
-    return { ligne: l.id, verdict: 'a-prouver', raison: `aucune pièce rangée au montant (date de la ligne entre −${AVANT_J} jours et le délai de paiement de la pièce : +60 jours, +90 pour un avis d’impôt)`, pieces: [] };
+    return { ligne: l.id, verdict: 'a-prouver', raison: `aucune pièce rangée au montant (date de la ligne entre −${AVANT_J} jours et le délai de paiement de la pièce : +${APRES_J} jours, +${APRES_AVIS_J} pour un avis d’impôt)`, pieces: [] };
   }).concat(illisibles);
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(VERDICTS.map((v) => [v, 0]));
   for (const v of verdicts) compte[v.verdict]++;

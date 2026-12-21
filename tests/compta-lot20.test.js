@@ -106,6 +106,11 @@ test('rangé en base avec les liens, rendu par chercher_base table banque (verdi
   const vieux = await chercherBase({ table: 'banque', an: 2025, type: 'piece' }, { depot: d });
   assert.equal(vieux.lignes.find((x) => x.id === 'a').verdict, undefined); assert.match(vieux.note_verdicts, /à vérifier/);
   d.etat.set('base-liens:2025', { ...d.etat.get('base-liens:2025'), maj: 'le' });
+  // relecture 2 (GRAVE) : noter_pieces recalcule liens et verdicts sans toucher la banque : verdicts toujours rendus
+  const { recalculerLiens } = await import('../api/_compta_base.js');
+  await recalculerLiens(d, 2025, 'apres-noter');
+  const apres = await chercherBase({ table: 'banque', an: 2025, type: 'piece' }, { depot: d });
+  assert.equal(apres.lignes.find((x) => x.id === 'a').verdict, 'reliee'); assert.equal(apres.note_verdicts, undefined);
   // ligne hors « pièce » : pas de verdict
   assert.equal((await chercherBase({ table: 'banque', an: 2025, type: 'lmnp' }, { depot: d })).lignes[0].verdict, undefined);
 });

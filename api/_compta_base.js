@@ -332,8 +332,8 @@ export async function piecesDeLAnnee(depot, an, domaine = null) {
  */
 export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   return enFile(`base-liens:${an}`, async () => {
-  let lignes = lignesBanque;
-  if (!lignes) { const b = await depot.etatLire(`base-banque:${an}`); lignes = b && Array.isArray(b.lignes) ? b.lignes : null; }
+  let lignes = lignesBanque, banqueMaj = le;
+  if (!lignes) { const b = await depot.etatLire(`base-banque:${an}`); lignes = b && Array.isArray(b.lignes) ? b.lignes : null; banqueMaj = b ? b.maj : null; }
   if (!lignes) return null;
   const pieces = await piecesDeLAnnee(depot, an);
   const liens = joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS });
@@ -342,7 +342,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
   // lot 20 : verdict de chaque ligne « pièce attendue », recalculé avec les liens (jamais l'un sans l'autre)
   const v = jugerLignes(lignes, liens, pieces);
-  await depot.etatEcrire(`base-verdicts:${an}`, { maj: le, ...v });
+  await depot.etatEcrire(`base-verdicts:${an}`, { maj: le, banque_maj: banqueMaj, ...v });
   const rv = await depot.etatLire(`base-verdicts:${an}`);
   if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
   return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte };
@@ -415,14 +415,15 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
     });
   } else if (table === 'banque') {
     const [b, vs, li] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`), depot.etatLire(`base-liens:${an}`)]);
-    // relecture 1 (MOYEN) : verdicts rendus seulement s'ils ont été calculés avec CES lignes et CES liens (même maj)
-    const frais = !!(vs && Array.isArray(vs.verdicts) && b && li && vs.maj === b.maj && vs.maj === li.maj);
+    // relecture 1 (MOYEN) : verdicts rendus seulement s'ils ont été calculés avec CES lignes et CES liens ; relecture 2 (GRAVE) :
+    // noter_pieces recalcule liens et verdicts sans toucher la banque : la banque utilisée est gardée à part (banque_maj)
+    const frais = !!(vs && Array.isArray(vs.verdicts) && b && li && vs.banque_maj === b.maj && vs.maj === li.maj);
     if (!frais) enPlus.note_verdicts = vs ? 'verdicts à vérifier : calculés avant les dernières lignes ou les derniers liens (robot « Classement » à relancer)' : 'verdicts pas encore calculés (robot « Classement »)';
     const pv = new Map((frais ? vs.verdicts : []).map((/** @type {any} */ x) => [x.ligne, x]));
     lignes = (b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => { const x = pv.get(l.id);
       return x ? { ...l, verdict: x.verdict, raison: x.raison, pieces: x.pieces } : l; })
       .filter((/** @type {any} */ l) => filtre(l, [l.libelle], l.date) && (!a.verdict || l.verdict === a.verdict));
-    if (pv.size) { /** @type {Record<string, number>} */ const cv = Object.fromEntries(VERDICTS.map((v) => [v, 0])); for (const l of lignes) if (l.verdict) cv[l.verdict]++; enPlus.compte_verdicts = cv; }
+    if (frais) { /** @type {Record<string, number>} */ const cv = Object.fromEntries(VERDICTS.map((v) => [v, 0])); for (const l of lignes) if (l.verdict) cv[l.verdict]++; enPlus.compte_verdicts = cv; }
     if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque est rangé par compte (filtrer par type ou bien)';
     if (b && b.maj) enPlus.maj = b.maj;
   } else {
