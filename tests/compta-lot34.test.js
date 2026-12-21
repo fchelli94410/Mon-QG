@@ -145,3 +145,9 @@ test('relecture 5 : un montant seul en bout de rangée (actif ou 2033-C) empêch
   assert.ok(['400', '402', '404', '406'].every((k) => rc.find((x) => x.formulaire === '2033-C' && x.case === k).statut !== 'prouvee'));
   assert.equal(rc.find((x) => x.formulaire === '2033-C' && x.case === '410').statut, 'prouvee', 'témoin : autre rangée');
 });
+
+test('relecture 6 : compte au solde que les règles ne classent pas (58 créditeur) = aucune preuve, erreur rendue', () => {
+  const res = liasseEntiere({ an: 2030, fec: [...FEC, E('580000', 0, 500), E('164000', 500, 0)], journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1 }, prec39c: null, accuseOk: true });
+  assert.ok(res.erreurs.length > 0, 'erreur de classement rendue');
+  assert.ok(!res.cases.some((x) => x.statut === 'prouvee' && /112-2/.test(x.causes[0].cause)));
+});

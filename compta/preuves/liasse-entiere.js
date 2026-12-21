@@ -105,7 +105,8 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   // relecture 3 : calculé ici (pas sur le texte des erreurs de liasseIS) et même pour un compte soldé à 0 dans l'exercice
   const prefBilan = (regles.bilan || []).flatMap((/** @type {any} */ x) => x.p.map(String));
   const touches = Object.keys(comptesFec).filter((n) => comptesFec[n].lignes || comptesFec[n].debit || comptesFec[n].credit);
-  const sansCase = touches.some((n) => /^[1-5]/.test(n) && !prefBilan.some((q) => n.startsWith(q)));
+  // relecture 6 : toute erreur de classement de liasseIS (ex. compte 58 créditeur, règle « débiteurs » seule) bloque aussi
+  const sansCase = (r.erreurs || []).length > 0 || touches.some((n) => /^[1-5]/.test(n) && !prefBilan.some((q) => n.startsWith(q)));
   // relecture 2 : aucune preuve « sans écriture » si le FEC n'a aucune ligne de l'exercice (source manquante ou exercice décalé),
   // si une ligne de l'exercice n'est pas en centimes entiers (ignorée par comptesDuFec), ou si un compte de bilan est sans case
   const lignesAn = (fec || []).filter((l) => l && String(l.date || '').startsWith(`${an}-`));
@@ -204,7 +205,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
 
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, 0]));
   for (const x of out) compte[x.statut]++;
-  return { cases: out, compte, lus: { '2033-A': [...jA.illisibles, ...jP.illisibles, ...jR.illisibles], '2033-C': jC.illisibles, '2033-D': jD.illisibles, '39C': j39.illisibles, '39C-N-1': j39p ? j39p.illisibles : null } };
+  return { cases: out, compte, lus: { '2033-A': [...jA.illisibles, ...jP.illisibles, ...jR.illisibles], '2033-C': jC.illisibles, '2033-D': jD.illisibles, '39C': j39.illisibles, '39C-N-1': j39p ? j39p.illisibles : null }, erreurs: (r.erreurs || []).slice(0, 10) };
 }
 
 /**
