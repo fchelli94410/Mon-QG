@@ -272,7 +272,11 @@
         }
       ],
       "recherches": {
-        "2025": "OneDrive, mails et base cherchés le 21/12/2026 ; sites (urssaf.fr, impots.gouv) non lus : aucun robot de site pour cet exercice (ordre du 21/12/2026)"
+        "2025": {
+          "3": "OneDrive, mails et base cherchés le 21/12/2026 : aucun appel, échéancier ni attestation Urssaf de l’exercice ; urssaf.fr non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)",
+          "4": "OneDrive (dossier de l’assureur et dossiers de la société), mails et base cherchés le 21/12/2026 : aucun appel ni attestation de l’assureur pour ces lignes",
+          "5": "déclarations CA3 déposées de l’exercice cherchées dans OneDrive et les mails le 21/12/2026 : introuvables ; avis CFE et IS : recherche non notée ; impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
+        }
       }
     },
     "CHELSY": {

@@ -45,7 +45,7 @@ export const RAISONS = {
   15: 'fournisseur ou chèque : paiement non relié (pièce à fournir : facture du fournisseur, ou talon et pièce du chèque)',
   16: 'notaire ou dépôt au Trésor : acte, décompte ou reçu non relié' // lot Chelsy-36 : aller-retour d'un achat annulé
 };
-/** lot FCI-31e-2 : familles dont la pièce se cherche hors de la banque : la recherche faite (config entites.<E>.recherches.<an>) est écrite */
+/** lot FCI-31e-2 : familles dont la pièce se cherche hors de la banque : la recherche faite (config entites.<E>.recherches.<an>.<famille>) est écrite ; absente = « non notée » */
 const AVEC_RECHERCHE = [3, 4, 5, 15];
 /**
  * Raison « à prouver » d'une famille, avec la recherche faite pour l'exercice (texte de config, jamais en code).
@@ -54,8 +54,8 @@ const AVEC_RECHERCHE = [3, 4, 5, 15];
 export function raisonFamille(f, cfg, an) {
   const r = /** @type {Record<number, string>} */ (RAISONS)[f];
   if (!AVEC_RECHERCHE.includes(f)) return r;
-  const t = cfg && cfg.recherches && cfg.recherches[String(an)];
-  return `${r} ; recherche : ${typeof t === 'string' && t ? t : 'non faite pour l\'exercice'}`;
+  const t = cfg && cfg.recherches && cfg.recherches[String(an)] && cfg.recherches[String(an)][String(f)];
+  return `${r} ; recherche : ${typeof t === 'string' && t ? t : 'non notée pour l\'exercice'}`;
 }
 const SANS_REGLE = 'aucune règle écrite ne couvre ce libellé (rien par défaut)';
 /** lot FCI-31b-2 (Note 31b-2 du plan action 31) : raison écrite d'une ligne reliée par le total annuel d'un relevé annuel */
