@@ -1,0 +1,12 @@
+{
+  "lot": "perso41c1b",
+  "objet": "action 41c : case 8HX jugée contre CSG-CRDS + PSOL de l'avis",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent relecteur indépendant a42c0d3ef96e18e38",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4d7b40b24a455c9c39d47c2ec3683fbaeb9279e2",
+  "relu": "1574d0d8147945b042c3476a0f4edd788875f431",
+  "rapport": "docs/lots/LOT-perso41c1b-relecture.md",
+  "rapport_sha256": "8d6d750d9fc80a7908deaa294834f32d7e7da44530fd5e27cf0ff0623f8c3254"
+}
