@@ -192,5 +192,16 @@ test('relecture 4 : paiement groupé réparti sur deux comptes ou en partie hors
   assert.match(r2.ecarts[0].cause, /f1 au compte 606300.*pièce Deux du 2025-03-01 absente du FEC/);
   const r3 = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0, 'A')], lignes: [B('L', '2025-03-04', -5000, '606300')], pieces, liens, cfg, an: 2025 });
   assert.equal(r3.ecarts.length, 1);
-  assert.match(r3.ecarts[0].cause, /sans écriture du cabinet au même montant ; pièce Deux du 2025-03-01 absente du FEC/);
+  assert.match(r3.ecarts[0].cause, /sans écriture du cabinet au même montant ; pièce Deux du 2025-03-01 absente du FEC 2025 ; écriture du cabinet f1 au compte 606300/);
+});
+
+test('relecture 5 : la part déjà égale sur le même compte est citée et retirée du montant de l’écart', () => {
+  const pieces = [P('p1', '2025-03-01', 1999, { vendeur: 'Un' }), P('p2', '2025-03-01', 3001, { vendeur: 'Deux' })];
+  const liens = [{ piece: 'p1', ligne: 'L', regle: 'groupe', raison: null }, { piece: 'p2', ligne: 'L', regle: 'groupe', raison: null }];
+  const r = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0, 'A'), F(2, '2025-03-01', '615000', 3001, 0, 'B')], lignes: [B('L', '2025-03-04', -5000, '606300')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r.ecarts.length, 1);
+  assert.equal(r.ecarts[0].montant, 3001);
+  assert.match(r.ecarts[0].cause, /f2 au compte 615000.*f1 au compte 606300/);
+  const c = r.comptes.find((x) => x.compte === '606300');
+  assert.equal(c.banque - c.egal, r.ecarts[0].montant);
 });

@@ -100,19 +100,22 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
     // paiement payé en entier par les pièces d'écritures de ce même compte : pas d'écart
     if (xs.length && !qs.length && xs.every((x) => x.compte === c)) continue;
     enEcart.add(l.id);
+    // relecture 5 : les pièces passées sur ce même compte sont citées et leur part retirée du montant (déjà comptée « égal »)
+    const memes = xs.filter((x) => x.compte === c), part = memes.reduce((t, x) => t + x.piece.montant, 0);
     const autres = xs.filter((x) => x.compte !== c).map((x) => `écriture du cabinet ${x.ecriture} au compte ${x.compte} (pièce ${x.piece.vendeur} du ${x.piece.date})`);
-    const absentes = qs.map((q) => `pièce ${q.vendeur} du ${q.date} absente du FEC`);
+    const absentes = qs.map((q) => `pièce ${q.vendeur} du ${q.date} absente du FEC ${an}`);
+    const egales = memes.map((x) => `écriture du cabinet ${x.ecriture} au compte ${c} (pièce ${x.piece.vendeur} du ${x.piece.date}, ${euros(x.piece.montant)} déjà égale, retirée)`);
     const pc0 = xs.length ? xs[0].piece : qs.length ? qs[0] : null;
-    ecart({ cle: l.id, sens: 'banque', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, ...(pc0 ? { piece: pc0.cle } : {}), statut: 'a-prouver',
-      cause: autres.length ? `classement : notre ligne classée ${c} (règle ${l.regle || '?'}) ; ${[...autres, ...absentes].join(' ; ')}`
-        : `ligne de banque classée ${c} (règle ${l.regle || '?'}) sans écriture du cabinet au même montant${absentes.length ? ` ; ${absentes.join(' ; ')}` : ''}` });
+    ecart({ cle: l.id, sens: 'banque', compte: c, date: l.date, montant: l.montant - part, libelle: l.libelle || null, ...(pc0 ? { piece: pc0.cle } : {}), statut: 'a-prouver',
+      cause: autres.length ? `classement : notre ligne classée ${c} (règle ${l.regle || '?'}) ; ${[...autres, ...absentes, ...egales].join(' ; ')}`
+        : `ligne de banque classée ${c} (règle ${l.regle || '?'}) sans écriture du cabinet au même montant${[...absentes, ...egales].length ? ` ; ${[...absentes, ...egales].join(' ; ')}` : ''}` });
   }
   // 6. pièce LMNP payée qu'aucune écriture du cabinet ne prend (pièces de dépense ou avoirs de l'année)
   for (const pc of lmnp) {
     // relecture 1 (MOYEN) : pièce dont le paiement est une ligne déjà rapprochée d'une écriture : elle est au FEC
     const ls = lignesDe(pc);
     if (prises.has(pc.cle) || !aDe(pc.date) || !ls.length || ls.some((id) => lignesPrises.has(id) || enEcart.has(id))) continue;
-    ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC (aucune écriture au même montant datée du jour de la pièce)` });
+    ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC ${an} (aucune écriture au même montant datée du jour de la pièce)` });
   }
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(STATUTS_ECARTS.map((s) => [s, 0]));
   for (const x of ecarts) compte[x.statut]++;
