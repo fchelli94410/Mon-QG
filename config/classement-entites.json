@@ -235,6 +235,28 @@
           ],
           "couverture": "aucune",
           "_source": "Lot FCI-31c-2a (plan plan-31c2.md v2 « pro ») : notes de frais et relevés de km du gérant, rangés par mois dans FRAIS <an> (un sous-dossier par mois, {an} = exercice) ; lus en faits (compta/faits/note-frais.js) ; les autres fichiers du dossier (justificatifs, factures) sont listés « non lus » avec leur raison (listerTout) ; aucune couverture attendue (un mois sans note n'est pas un trou de lecture ; le lien aux virements est le lot 31c-2b)."
+        },
+        {
+          "id": "ventes",
+          "lecteur": "facture-emise",
+          "compte": "fci-ca-courant",
+          "dossier": "213 - Factures clients/FACTURE CLIENT {an}",
+          "listerTout": true,
+          "motif": "^\\d{4}(-\\d\\d-\\d\\d)? - Facture \\d+( - copie \\d+)? - FCI\\.pdf$",
+          "familles": [
+            12
+          ],
+          "couverture": "aucune",
+          "siren": "534399787",
+          "taux": [
+            "20",
+            "10",
+            "5.5",
+            "2.1"
+          ],
+          "regle": "factures émises de l’entité (dossier de l’exercice) lues une fois en faits ; une facture sert de preuve seulement si tous ses contrôles passent (SIREN imprimé, n° et date lus une fois, client, HT + TVA = TTC, TVA = HT × taux légal) et si elle n’est ni en double, ni doublon possible, ni d’un autre exercice ; copie identique comptée une fois ; n° manquants de la séquence listés ; complet = tous les fichiers du motif lus et contrôlés",
+          "raisonHorsMotif": "non lu : nom hors motif (modèle tableur, brouillon ou autre papier : jamais une facture émise)",
+          "_source": "Lot FCI-31d-1 (plan /mnt/project-files/refaire-zero/fci/plan-31d.md v2.1 « pro ») : factures émises 2025 retrouvées dans les archives OneDrive et copiées le 21/12/2026 dans 213 - Factures clients/FACTURE CLIENT 2025 (« <date imprimée> - Facture <n°> - FCI.pdf », « copie 2 » = 2e PDF différent du même n°) ; SIREN = Kbis (config/fci.json identite) ; taux = taux légaux de TVA (CGI art. 278 à 281 nonies, comptes de config/fci.json tva.comptes.collectee) ; lues en faits (compta/faits/facture-emise.js). Liens aux encaissements : lot 31d-2."
         }
       ]
     },
