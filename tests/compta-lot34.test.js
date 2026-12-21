@@ -84,3 +84,30 @@ test('relecture lot 34 : juge lu différent de 0 sur une case sans écriture = c
   const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': page2033A({ brut: '1 000', amort: '600', net: '400', capital: '200', resultat: '100', total1: '300', emprunts: '700', fourn: '9', total3: '709', total: '1 009', plusUnAn: '', acquis: '' }) }, prec39c: null, accuseOk: true }).cases;
   assert.equal(cas(r, '166').statut, 'correspondance-a-verifier');
 });
+
+test('relecture 2 : actif dont la rangée lue porte un net N-1 ≠ 0 = pas prouvé (ouverture lue, pas déduite)', () => {
+  const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1.replace(/^(.*040\s+042).*$/m, '$1   0   5 000') }, prec39c: null, accuseOk: true }).cases;
+  assert.notEqual(cas(r, '040').statut, 'prouvee'); assert.notEqual(cas(r, '042').statut, 'prouvee');
+  assert.equal(run().find((x) => x.case === '040').statut, 'prouvee', 'témoin : rangée sans montant');
+});
+
+test('relecture 2 : une ligne et sa contre-passation négative touchent la case', () => {
+  assert.notEqual(cas(run([...FEC, E('401000', 50000, 0), E('401000', -50000, 0)]), '166').statut, 'prouvee');
+});
+
+test('relecture 2 : FEC sans ligne de l’exercice ou ligne hors centimes entiers = aucune case prouvée « sans écriture »', () => {
+  for (const fec of [[], FEC.map((l) => ({ ...l, date: '2029-06-30' })), [...FEC, E('623000', 12.5, 0)]]) {
+    assert.ok(!run(fec).some((x) => x.statut === 'prouvee' && /112-2/.test(x.causes[0].cause)));
+  }
+});
+
+test('relecture 2 : 2033-C et 2033-D lues à 0 avec accusé : rangée sans écriture prouvée, rangée touchée non, totaux non', async () => {
+  const { RANGEES_2033C, RANGEES_2033D } = await import('../compta/preuves/liasse-pages.js');
+  const page = (/** @type {string[][]} */ rg) => rg.map((q) => `     ${q.join('      ')}`).join('\n');
+  const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1, '2033-C': page(RANGEES_2033C), '2033-D': page(RANGEES_2033D) }, prec39c: null, accuseOk: true }).cases;
+  const C = (/** @type {string} */ k) => r.find((x) => x.formulaire === '2033-C' && x.case === k), D = (/** @type {string} */ k) => r.find((x) => x.formulaire === '2033-D' && x.case === k);
+  assert.equal(C('400').juge, 0, 'page 2033-C lue');
+  assert.equal(C('400').statut, 'prouvee');
+  assert.ok(['430', '490'].every((k) => C(k).statut !== 'prouvee'), 'rangée 213 touchée et total');
+  assert.equal(D('600').juge, 0); assert.equal(D('600').statut, 'prouvee');
+});
