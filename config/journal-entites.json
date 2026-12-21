@@ -1,0 +1,4 @@
+{
+  "_source": "Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : configuration du moteur commun du journal (compta/faits/journal.js) par entité. journaux : code et libellé du journal de chaque compte bancaire suivi ; comptes : numéro du compte de chaque compte suivi ; contreparties : compte de chaque règle de classement (config/classement-entites.json), null = pas de compte unique → compte d'attente ; attente : 471 (PCG art. 944-47, imputation incertaine, seulement pour une ligne sans règle) ; virement_interne : 580 ; ouverture : journal des à-nouveaux. Aucune donnée réelle (montant, numéro de compte bancaire, nom) ici.",
+  "entites": {}
+}
