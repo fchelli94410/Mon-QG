@@ -68,7 +68,7 @@ export function dateDansTexte(iso, texte) {
   // lot 21 : tickets OCR « 24-08-25 », « 30/09/25 », « 30.09.25 » (jour et mois sur 2 chiffres, même séparateur) ; « 5/11/2025 »
   // (jour ou mois sur 1 chiffre, année sur 4 chiffres) ; jamais un chiffre collé
   const d2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  const num = new RegExp(`(?<![0-9]|[0-9][/.-])(?:${d2(j)}([/.-])${d2(m)}\\1(?:${a}|${String(a).slice(2)})|0?${j}([/.-])0?${m}\\2(?:${a}))(?![/.-]?[0-9])`);
+  const num = new RegExp(`(?<![0-9A-Za-z]|[0-9A-Za-z][/.-])(?:${d2(j)}([/.-])${d2(m)}\\1(?:${a}|${String(a).slice(2)})|0?${j}([/.-])0?${m}\\2(?:${a}))(?![/.-]?[0-9])`);
   if (num.test(texte)) return true;
   const noms = MOIS[m - 1];
   if (!noms) return false;

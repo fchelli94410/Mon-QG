@@ -141,6 +141,9 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   for (const [p, c] of parContrat) {
     if (c.some((l) => (parLigneContrat.get(l.id) || 0) > 1)) { sans(p, `ambigu : contrat ${p.ref_contrat} : une ligne visée par plusieurs contrats`); continue; }
     if (!c.length) { sans(p, `contrat ${p.ref_contrat} : aucune ligne portant la référence au montant d’une mensualité dans la période ${p.periode_du} → ${p.periode_au}`); continue; }
+    // relecture 2 (MOYEN) : l'avis ne prouve que ses échéances : lignes au plus une par mois de la période, somme au plus le montant de la pièce
+    const mois = Math.ceil((jour(p.periode_au) - jour(p.periode_du) + 1) / 30.44), somme = -c.reduce((t, l) => t + l.montant, 0);
+    if (c.length > mois || somme > Math.abs(p.montant)) { sans(p, `ambigu : contrat ${p.ref_contrat} : ${c.length} ligne(s) pour ${mois} mois, somme au-delà du montant de la pièce ou trop de lignes`); continue; }
     const tri = [...c].sort((a, b) => parDate(a, b, dateLigne));
     for (const l of tri) prises.add(l.id);
     res.set(p.cle, { piece: p.cle, ligne: tri[0].id, lignes: tri.map((l) => l.id), regle: suffixe(p, 'contrat'), raison: null });

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { joindre, VERSION_JOINDRE, libellesVendeurs } from '../compta/preuves/joindre.js';
 import { jugerLignes } from '../compta/preuves/verdicts.js';
-import { noterPieces, CLE_TEXTE, dateDansTexte } from '../api/_compta_base.js';
+import { noterPieces, CLE_TEXTE, dateDansTexte, contratControle } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { clePiece } from '../api/_verite.js';
 
@@ -118,4 +118,18 @@ test('relecture 1 : référence courte sans le vendeur, période trop longue, al
   // date dans une référence : refusée
   assert.equal(dateDansTexte('2025-08-24', 'N° FA-24-08-25-0012'), false);
   assert.equal(dateDansTexte('2025-08-24', 'v 24.08.25.3'), false);
+});
+
+test('relecture 2 : lignes au-delà de l’avis (trop de lignes ou somme > pièce) → ambigu ; période > 366 jours refusée à noter_pieces', () => {
+  const ls = Array.from({ length: 13 }, (_, i) => L(`l${i}`, `2025-${String(6 + Math.floor(i / 2)).padStart(2, '0')}-${i % 2 ? '20' : '10'}`, -1588, lib(i)));
+  assert.match(joindre([C('c')], ls)[0].raison, /ambigu : contrat/);
+  assert.match(joindre([C('c', { montant: 3000 })], ls.slice(0, 2))[0].raison, /ambigu : contrat/);
+  assert.equal(dateDansTexte('2025-08-24', 'FA-24-08-25 total'), false);
+});
+
+test('relecture 2 : contratControle refuse une période de plus de 366 jours ou inversée', () => {
+  const t = 'contrat 1234567890 du 01/01/2024 au 07/06/2026 et du 08/06/2025 15,86';
+  assert.equal(contratControle({ ref_contrat: '1234567890', periode_du: '2024-01-01', periode_au: '2026-06-07', mensualites: ['15,86'] }, t).ref_contrat, null);
+  assert.equal(contratControle({ ref_contrat: '1234567890', periode_du: '2026-06-07', periode_au: '2025-06-08', mensualites: ['15,86'] }, t).ref_contrat, null);
+  assert.equal(contratControle({ ref_contrat: '1234567890', periode_du: '2025-06-08', periode_au: '2026-06-07', mensualites: ['15,86'] }, t).ref_contrat, '1234567890');
 });
