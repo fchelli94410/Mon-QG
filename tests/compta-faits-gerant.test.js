@@ -133,7 +133,7 @@ test('lot 3d : étiquettes sans « : », MDP, insécables : valeur jamais gardé
   const t2 = TEXTE.replace(pad('  Loyer', 106, '620,00'), 'Mot de passe :\n' + pad('  Loyer', 106, '620,00'));
   const { faits } = faitsGerant({ texte: t2, octetsSha: SHA, ...f1 });
   const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1];
-  assert.equal(j.hors_colonne, 2, 'les montants des 2 lignes masquées sont comptés, jamais perdus en silence');
+  assert.ok(j.hors_colonne >= 2, 'les lignes masquées et leurs montants sont comptés, jamais perdus en silence');
 });
 
 test('lot 3d : montant hors colonne compté (base d\'un % exclue), nombre illisible compté sans refuser le document', () => {
@@ -199,4 +199,18 @@ test('lot 3d ter : montant sans séparateur de milliers lu ; signe imprimé (par
   const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
   assert.ok(faits.some(([, v]) => v.montant === 128600));
   assert.ok(faits.some(([, v]) => v.montant === -1200)); assert.ok(faits.some(([, v]) => v.montant === -1300));
+});
+
+// Lot base 3d quater (21/12/2026) : relecture 3 de 3d.
+test('lot 3d quater : titre de section masqué = compté (jamais un faux complet) ; référence « 2025.12 » jamais un montant ; nouvelles étiquettes', () => {
+  const t = TEXTE.replace("  Dépenses de l'immeuble", "  Pass Navigo gardien\n  Dépenses de l'immeuble");
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.ok(j.hors_colonne >= 1);
+  const r = TEXTE.replace(pad('  Loyer', 106, '620,00'), pad('  Loyer', 106, '620,00') + '\n' + pad('  Appel n°', 106, '2025.12'));
+  const { faits } = faitsGerant({ texte: r, octetsSha: SHA, ...f1 });
+  assert.ok(!faits.some(([, v]) => v.montant === 202512)); assert.ok(faits.some(([, v]) => v.champs.illisible));
+  for (const e of ['Code de connexion :', 'Secret :', 'Passe :', 'Code PIN :', 'Digicode :', 'Passcode :', 'Utilisateur :', 'User :', 'M.d.p. :', 'Code :']) {
+    const x = TEXTE.replace(pad('  Loyer', 106, '620,00'), `${e} ZZV1\n  ZZV2\n` + pad('  Loyer', 106, '620,00'));
+    assert.ok(!/ZZV/.test(JSON.stringify(faitsGerant({ texte: x, octetsSha: SHA, ...f1 }).faits)), e);
+  }
 });

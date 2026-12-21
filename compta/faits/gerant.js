@@ -29,13 +29,14 @@ const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x)
 // titres de colonnes imprimés reconnus (vocabulaire des comptes rendus, pas des valeurs de l'utilisateur)
 const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|Recettes|Dépenses/g;
 // montant imprimé : « 1 247.93 », « 4 368,42 », « 7.61 » ; jamais un pourcentage
-const MONTANT = /(?<![\d.,])-?((?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d+)[.,]\d{2})(?![\d.,])(?!\s*%)/g; // lot 3d : « 1234,56 » lu aussi
+// lot 3d : « 1234,56 » lu aussi ; « 2025.12 » (4 chiffres, point, sans séparateur) n'est PAS lu comme montant : compté illisible
+const MONTANT = /(?<![\d.,])-?((?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d{1,3})[.,]\d{2}|\d{4,},\d{2})(?![\d.,])(?!\s*%)/g;
 // étiquettes d'identifiant (espaces insécables compris) ; lot 3d : sans « : », « - », « MDP »
-const SECRET = /mots?[\s\u00a0-]*de[\s\u00a0-]*passe|\bmdp\b|\bpwd\b|codes?[\s\u00a0]+(?:d.)?acc[eè]s|codes?[\s\u00a0]+(?:confidentiel|personnel|secret|client)|identifiants?|password|\bpass\b|\blogin\b/gi;
+const SECRET = /mots?[\s\u00a0-]*de[\s\u00a0-]*passe|\bm\.?d\.?p\b|\bpwd\b|codes?[\s\u00a0]+(?:d.)?acc[eè]s|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi)|\bcode[\s\u00a0]*:|\bpin\b|digicode|identifiants?|password|pass(?:code|phrase)|\bpasse?\b|\bsecret\b|\blogin\b|utilisateur|\buser\b/gi;
 // étiquette coupée sur deux lignes (« Mot de » puis « passe : »)
 const SECRET_DEBUT = /mots?(?:[\s\u00a0-]*de)?[\s\u00a0-]*$/i, SECRET_SUITE = /^[\s\u00a0]*(?:de[\s\u00a0-]*)?passe\b/i;
 // nombre que MONTANT ne lit pas (« 1.234,567 », « 620 € ») : compté illisible, jamais jeté en silence
-const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])(?!\s*%)/g; // faux « illisible » possibles (prudent : jamais un faux complet)
+const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])(?!\s*%)|(?<![\d.,\/])\d{4,}\.\d{2}(?![\d.,\/])/g; // faux « illisible » possibles (prudent : jamais un faux complet)
 const CACHER_APRES = 3; // après toute étiquette d'identifiant, les 3 lignes non vides suivantes ne sont jamais gardées (montants comptés)
 const ECART_COLONNE = 8; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne
 const AMBIGU = 2; // deux titres de colonne à 2 signes ou moins d'écart du même montant : colonne ambiguë (même au-delà de 8 : prudence)
@@ -58,21 +59,22 @@ export function faitsGerant(f) {
   /** @type {{ titre: string, fin: number }[] | null} */ let colonnes = null; // titres de colonnes vus et fin de chaque titre
   let debut = 0, cacher = 0, avant = '';
   // ligne jamais gardée : seul le nombre de montants qu'elle portait est rangé (compté hors colonne par le jeu)
-  const masquer = (/** @type {number} */ pos, /** @type {string} */ ligne) => { const n = [...ligne.matchAll(MONTANT)].length; if (n && colonnes) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { champs: { nombres_masques: n }, texte_sha: texteSha }]); };
+  // lot 3d quater : une ligne masquée avec des lettres (titre de section possible) est comptée aussi : le jeu n'est plus « complet »
+  const masquer = (/** @type {number} */ pos, /** @type {string} */ ligne) => { const n = [...ligne.matchAll(MONTANT)].length + [...ligne.matchAll(SUSPECT)].length; const lettres = /[A-Za-zÀ-ÿ]/.test(ligne) ? 1 : 0; if ((n || lettres) && colonnes) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { champs: { nombres_masques: n, lignes_masquees: lettres }, texte_sha: texteSha }]); };
   for (const ligne of texte.split('\n')) {
     const pos = debut; debut += ligne.length + 1;
     // étiquette d'identifiant (lot 3d ter) : sa ligne et les CACHER_APRES lignes non vides suivantes ne sont jamais gardées
     const etiquettes = [...ligne.matchAll(SECRET)];
     const coupee = SECRET_SUITE.test(ligne) && SECRET_DEBUT.test(avant);
     if (ligne.trim()) avant = ligne;
+    const titres = [...ligne.matchAll(TITRES)];
+    // en-têtes cumulés sur le document (un en-tête « pour mémoire » ne remplace pas « DEBIT CREDIT ») ; même titre = dernier vu
+    // (une ligne masquée, étiquette comprise, donne ses positions de titres, jamais son texte)
+    if (titres.length >= 2) { const m = new Map((colonnes || []).map((c) => [c.titre, c.fin])); for (const t of titres) m.set(t[0], /** @type {number} */ (t.index) + t[0].length); colonnes = [...m].map(([titre, fin]) => ({ titre, fin })); }
     if (etiquettes.length || coupee) {
       // lot 3d ter : quoi qu'il y ait après l'étiquette, les lignes suivantes sont masquées (jamais « devinées » sans valeur)
       cacher = CACHER_APRES; masquer(pos, ligne); continue;
     }
-    const titres = [...ligne.matchAll(TITRES)];
-    // en-têtes cumulés sur le document (un en-tête « pour mémoire » ne remplace pas « DEBIT CREDIT ») ; même titre = dernier vu
-    // (une ligne masquée donne ses positions de titres, jamais son texte)
-    if (titres.length >= 2) { const m = new Map((colonnes || []).map((c) => [c.titre, c.fin])); for (const t of titres) m.set(t[0], /** @type {number} */ (t.index) + t[0].length); colonnes = [...m].map(([titre, fin]) => ({ titre, fin })); }
     if (cacher && ligne.trim()) { cacher--; masquer(pos, ligne); continue; }
     if (!colonnes || !ligne.trim()) continue;
     const dans = [], hors = [];
@@ -151,7 +153,7 @@ export function jeuGerant(an, docs, source, maintenant) {
     for (const [cle, v] of parPosition) {
       // lot 3d : montants hors colonne, illisibles ou sur une ligne masquée (identifiant) : comptés, le jeu n'est plus « complet »
       if (v.champs && (v.champs.hors_colonne || v.champs.illisible)) { horsColonne++; continue; }
-      if (v.champs && v.champs.nombres_masques) { horsColonne += v.champs.nombres_masques; continue; }
+      if (v.champs && (v.champs.nombres_masques !== undefined || v.champs.lignes_masquees !== undefined)) { horsColonne += (v.champs.nombres_masques || 0) + (v.champs.lignes_masquees || 0); continue; }
       if (v.champs && v.champs.titre) { const s = sections.find(([, x]) => /** @type {RegExp} */ (x).test(v.libelle_imprime)); if (s) classe = /** @type {string} */ (s[0]); continue; }
       if (r.ignorer && re(r.ignorer).test(v.libelle_imprime)) { exclus++; continue; }
       const c = r.ouverture && re(r.ouverture).test(v.libelle_imprime) ? 'report' : r.cloture && re(r.cloture).test(v.libelle_imprime) ? 'solde' : classe;
