@@ -18,9 +18,34 @@ import { fileURLToPath } from 'node:url';
 const HORS_TEXTE = (f) => /^docs\/.+\.md$/.test(f) || /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/.test(f);
 const FICHE = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/;
 
+// Lot 9.0 (méthode étape 9, M9 b et M-4) : aucun NOUVEAU montant décimal en clair (dépôt public). Toute ligne AJOUTÉE par la
+// branche (git diff <principale>...HEAD) dans tout fichier, docs/*.md compris, qui porte un montant d'au moins 4 chiffres avant
+// la virgule est refusée. Exceptions : tests/donnees-inventees/, ligne marquée « inventé », fichiers .enc et binaires. Un retrait
+// n'est jamais bloqué. Le message ne donne que fichier:ligne (journal public), jamais la valeur.
+// Limite dite : un montant en centimes entiers (forme du code, api/_faits.js) ou de moins de 4 chiffres n'est pas vu ; la
+// relecture de chaque lot reste le contrôle de ces cas.
+export const MOTIF_MONTANT = /\d[\d \u00a0\u202f.]*\d{3}[,.]\d{2}\b/;
+const SANS_MONTANT = (f) => /^tests\/donnees-inventees\//.test(f) || /\.enc$/.test(f);
+function montantsAjoutes(git, principale) {
+  /** @type {string[]} */ const trouves = [];
+  let fichier = null, n = 0, entete = false;
+  for (const l of git('diff', '-M', '--no-color', '--no-ext-diff', '--unified=0', `${principale}...HEAD`).split('\n')) {
+    if (l.startsWith('diff --git ')) { fichier = null; entete = true; continue; }
+    // en-tête du fichier (jusqu'au 1er @@) : « +++ b/<chemin> » ; un fichier binaire n'en a pas (ignoré)
+    if (entete && l.startsWith('+++ ')) { fichier = l === '+++ /dev/null' ? null : l.slice(4).replace(/\t$/, '').replace(/^"(.*)"$/, '$1').replace(/^b\//, ''); continue; }
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
+    if (h) { n = Number(h[1]); entete = false; continue; }
+    if (entete || !fichier || !l.startsWith('+')) continue;
+    const t = l.slice(1).normalize('NFC');
+    if (!SANS_MONTANT(fichier) && !/inventé/i.test(t) && MOTIF_MONTANT.test(t)) trouves.push(`${fichier}:${n}`);
+    n++;
+  }
+  return trouves;
+}
+
 /** @param {{ cwd?: string, principale?: string }} [o] */
 export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' } = {}) {
-  const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const ok = (...a) => { try { git(...a); return true; } catch { return false; } };
   const lignes = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
   /** @type {string[]} */ const erreurs = [];
@@ -44,6 +69,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     return arbre ? lignes(git('diff', '--no-renames', '--name-only', arbre, c)) : ['(fusion illisible)'];
   };
   const fichiersDe = (c) => { const p = parents(c); return p.length > 1 ? ecartFusion(c, p) : lignes(git('diff-tree', '--root', '--no-renames', '--no-commit-id', '--name-only', '-r', c)); };
+  for (const m of montantsAjoutes(git, principale)) erreurs.push(`montant décimal ajouté en clair : ${m} (dépôt public ; données inventées : tests/donnees-inventees/ ou ligne marquée « inventé »)`);
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
   if (!code.length) return { erreurs, lots: [], commitsCode: 0 };
