@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { masquerMontants } from './feuille-de-route.mjs';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
@@ -27,7 +28,7 @@ export function actions(t) {
   }
   return out;
 }
-/** actions ✅ dont le texte a changé après avoir été cochées, ou numéro d'action en double, d'après l'historique git du fichier ;
+/** actions ✅ dont le texte (masqué) a changé après avoir été cochées, d'après l'historique git du fichier ;
  * null si pas d'historique ou si une version est illisible (non mesuré, jamais « 0 » par défaut) */
 export function rouvertes(git = (/** @type {string[]} */ a) => execFileSync('git', a, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) {
   let shas;
@@ -36,13 +37,15 @@ export function rouvertes(git = (/** @type {string[]} */ a) => execFileSync('git
   const gel = new Map(), res = new Set();
   for (const s of shas) {
     let t; try { t = git(['show', `${s}:${FEUILLE}`]); } catch { return null; }
-    const as = actions(t), vus = new Map(as.map((a) => [a.n, a]));
-    for (const n of doublons(as)) res.add(n);
+    // textes comparés après masquage : un changement du masquage ne « rouvre » pas une action
+    const vus = new Map(actions(masquerMontants(t)).map((a) => [a.n, a]));
     for (const [n, txt] of gel) if (!vus.has(n) || vus.get(n).texte !== txt) res.add(n);
     for (const a of vus.values()) if (a.etat === '✅' && !gel.has(a.n)) gel.set(a.n, a.texte);
   }
   return [...res].sort((a, b) => a - b);
 }
+/** lignes numérotées sans état reconnu (✅ 🔶 🔁 ⬜) @param {string} t */
+export function sansEtat(t) { return String(t).split('\n').filter((l) => /^\d+\. /.test(l) && !ETAT.test(l)).map((l) => l.slice(0, 40)); }
 /** numéros d'action présents plusieurs fois @param {{ n: number }[]} as */
 export function doublons(as) { const vu = new Set(), d = new Set(); for (const a of as) (vu.has(a.n) ? d : vu).add(a.n); return [...d]; }
 /** fiches de lot : toutes « pro », 0 grave */
@@ -58,13 +61,13 @@ export function metriques() {
   // actions ✅ : finies avec leur preuve, gelées (jamais réécrites) ; la mesure porte sur les actions ouvertes
   const ouvertes = as.filter((a) => a.etat !== '✅');
   const exemptes = new Set(CONFIG().finiesSansFiniQuand || []);
-  const sansFini = as.filter((a) => !a.fini && !(a.etat === '✅' && exemptes.has(a.n))).map((a) => a.n), sansDate = ouvertes.filter((a) => !a.date).map((a) => a.n), dbl = doublons(as);
+  const sansFini = as.filter((a) => !a.fini && !(a.etat === '✅' && exemptes.has(a.n))).map((a) => a.n), sansDate = ouvertes.filter((a) => !a.date).map((a) => a.n), dbl = doublons(as), se = sansEtat(t);
   const relu = /^Relecture ?: pro \(\d\d\/\d\d\/\d{4}, [^)]+\)/m.test(t);
   const rv = rouvertes();
   const f = fiches();
   const nm = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ source) => ({ id, nom, vert: false, valeur: 'non mesuré', source });
   return [
-    { id: '1', nom: 'Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques', vert: as.length > 0 && !sansFini.length && !sansDate.length && !dbl.length, valeur: `${as.length} actions dont ${ouvertes.length} ouvertes ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; ouvertes sans date prévue : ${sansDate.length}${sansDate.length ? ` (${sansDate.join(', ')})` : ''} ; numéros en double : ${dbl.length}`, source: FEUILLE },
+    { id: '1', nom: 'Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques', vert: as.length > 0 && !sansFini.length && !sansDate.length && !dbl.length && !se.length, valeur: `${as.length} actions dont ${ouvertes.length} ouvertes ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; ouvertes sans date prévue : ${sansDate.length}${sansDate.length ? ` (${sansDate.join(', ')})` : ''} ; numéros en double : ${dbl.length} ; sans état : ${se.length}`, source: FEUILLE },
     { id: '2', nom: 'Plan relu « pro » (ligne « Relecture : pro (date, relecteur) »)', vert: relu, valeur: relu ? 'oui' : 'non', source: FEUILLE },
     { id: '3', nom: '0 action ✅ rouverte', vert: Array.isArray(rv) && rv.length === 0, valeur: rv === null ? 'non mesuré (pas d’historique git)' : `${rv.length}${rv.length ? ` (${rv.join(', ')})` : ''}`, source: `historique git de ${FEUILLE}` },
     nm('4', 'Écart durée prévue / réelle ≤ 30 %', 'journal des actions (à créer)'),

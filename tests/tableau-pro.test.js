@@ -2,7 +2,7 @@
 // la feuille de route du dépôt : chaque action a un état et un « fini quand » ; une action ✅ ne change plus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons } from '../scripts/tableau-pro.mjs';
+import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat } from '../scripts/tableau-pro.mjs';
 import { masquerMontants, structure, resteMontant } from '../scripts/feuille-de-route.mjs';
 
 test('tableau pro : 14 métriques, chaque rouge a sa raison écrite', () => {
@@ -13,6 +13,9 @@ test('tableau pro : 14 métriques, chaque rouge a sa raison écrite', () => {
     else assert.equal(r[m.id], undefined, `métrique ${m.id} verte : sa raison de rouge doit être retirée de config/tableau-pro.json`);
   }
   assert.doesNotMatch(tableau(ms, r), /SANS RAISON/);
+  // docs/TABLEAU-PRO.md publié = mesure (état vert/rouge de chaque métrique)
+  const publie = new Map([...require_('docs/TABLEAU-PRO.md').matchAll(/^\| (\d+) \| [^|]+ \| (vert|rouge) \|/gm)].map((x) => [x[1], x[2]]));
+  for (const m of ms) assert.equal(publie.get(m.id), m.vert ? 'vert' : 'rouge', `docs/TABLEAU-PRO.md périmé pour la métrique ${m.id} : lancer node scripts/tableau-pro.mjs`);
 });
 
 test('feuille de route du dépôt : chaque action a un état, un « fini quand » non vide et un numéro unique', () => {
@@ -22,6 +25,8 @@ test('feuille de route du dépôt : chaque action a un état, un « fini quand �
   for (const n of exemptes) assert.equal(as.find((a) => a.n === n)?.etat, '✅', `exemption de « fini quand » réservée aux actions ✅ (action ${n})`);
   assert.deepEqual(as.filter((a) => !a.fini && !exemptes.includes(a.n)).map((a) => a.n), [], 'actions sans « fini quand » hors liste fermée');
   assert.deepEqual(doublons(as), [], 'numéros d’action en double');
+  assert.deepEqual(sansEtat(require_('docs/FEUILLE-DE-ROUTE.md')), [], 'action sans état');
+  assert.deepEqual(sansEtat('1. ⬜ a\n2. ❌ b\n3. c'), ['2. ❌ b', '3. c']);
   assert.equal(actions('1. ⬜ x\n   - Fini quand :   ')[0].fini, false, '« Fini quand » vide refusé');
   assert.equal(actions('1. ⬜ x (prévu le 22/12)\n   - Fini quand : y')[0].date, true);
   assert.equal(actions('1. ⬜ x lot du 22/12\n   - Fini quand : y')[0].date, false, 'une date quelconque n’est pas une date prévue');
@@ -42,8 +47,9 @@ test('feuille de route : copie sans montants (exemples inventés)', () => {
   assert.equal(structure('# T\nrègle\n## A\n1. ⬜ x\n   - Fait : détail\n   - Fini quand : y'), '# T\nrègle\n## A\n1. ⬜ x\n   - Fini quand : y');
   const g = (/** @type {string[]} */ a) => (a[0] === 'log' ? 'a\nb\n' : a[1].startsWith('a') ? '1. ✅ x\n   - Fini quand : y\n' : '1. ✅ x\n   - Fini quand : z\n');
   assert.deepEqual(rouvertes(g), [1], 'action cochée puis modifiée : vue');
-  const d = (/** @type {string[]} */ a) => (a[0] === 'log' ? 'a\n' : '1. ⬜ x\n1. ⬜ y\n');
-  assert.deepEqual(rouvertes(d), [1], 'numéro en double : vu');
+  const m = (/** @type {string[]} */ a) => (a[0] === 'log' ? 'a\nb\n' : a[1].startsWith('a') ? '1. ✅ run 98765\n' : '1. ✅ run [montant]\n'); // inventé
+  assert.deepEqual(rouvertes(m), [], 'changement du seul masquage : pas rouverte');
+  assert.equal(structure('## A\n1. ⬜ x. Fini quand :\n   - critère\n   - Fait : détail privé\n   - autre'), '## A\n1. ⬜ x. Fini quand :\n   - critère');
   const ill = (/** @type {string[]} */ a) => { if (a[0] === 'log') return 'a\n'; throw new Error('illisible'); };
   assert.equal(rouvertes(ill), null, 'version illisible : non mesuré');
 });

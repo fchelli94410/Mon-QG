@@ -28,6 +28,8 @@ export function structure(t) {
   // une ligne qui finit par « Fini quand … : » garde ses sous-lignes (le critère est dans la liste qui suit)
   let suite = false;
   const garder = (/** @type {string} */ l) => {
+    // sous-ligne de critère seulement : une sous-ligne « Fait / Notes / Preuve / Méthode… : » arrête la copie
+    if (suite && /^\s+- (?:Faits?|Notes?|Preuves?|Méthode|Détail|État|Résultat|Mesures?|Source|Remarques?)\b/i.test(l)) { suite = false; return false; }
     if (/^\s+\S/.test(l) && suite) return true;
     suite = /Fini quand[^:]*:\s*$/.test(l);
     return /^#{1,4} |^\d+\. |^\s*- .*Fini quand|^Relecture ?:|^-{3,}$/.test(l);
