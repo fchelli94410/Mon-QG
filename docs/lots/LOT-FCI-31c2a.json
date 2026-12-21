@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31c2a",
+  "objet": "notes de frais et relevés de km de FCI lus une fois en faits (dossier FRAIS {an}, sous-dossiers, non lus avec raison) ; MOYEN 31c-1 (contrat sans ligne ou sans fichier)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agents relecteurs indépendants adda0e82aaf6a83bd puis ab77aeaa87c2f1c00 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "270f83d393be57f5ca4eb2e7d3bb08f1bf0e3cb8",
+  "relu": "83c14106e0e71ec5a18f273dcace40663a52ecde",
+  "rapport": "docs/lots/LOT-FCI-31c2a-relecture.md",
+  "rapport_sha256": "197206d485228a1a71d57e6e4112db436d3c14d3be3b08b2276c24ec2e08acdc"
+}
