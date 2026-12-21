@@ -27,7 +27,7 @@ function page({ v = {}, avant = '', ancre = 'DECLARATION DES EFFECTIFS', sans117
 const et = (/** @type {any} */ j, /** @type {string} */ k) => j.cases[`2033-E|${k}`];
 
 test('C2-2a2-z1-1 : vides ancrées (26) ; en-tête, cadre CVAE et pied de page hors zone ; version', () => {
-  assert.match(VERSION_JUGE_IS, /^juge-is-a2z/);
+  assert.match(VERSION_JUGE_IS, /^juge-is-a(2z|3)/);
   const r = lireCadreE(page());
   assert.equal(r.raison, null);
   assert.deepEqual(r.illisibles, []);

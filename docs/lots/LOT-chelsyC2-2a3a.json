@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a3a",
+  "objet": "juge de la liasse IS : 2065 cadre C (23 cases), lecture prudente, seule la valeur de « Déficit » lue ; liste commune v4 (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant acce3348b901e77c2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5e18d1e3b040d5b3b6f5853566f53c8bcaa557bd",
+  "relu": "252d67b767cc1be9b9a2138aff08e53477304c77",
+  "rapport": "docs/lots/LOT-chelsyC2-2a3a-relecture.md",
+  "rapport_sha256": "68462bcdcd0e1024544bdc06f464dfd245f19fc068afd47c9b2adb8d180153d7"
+}

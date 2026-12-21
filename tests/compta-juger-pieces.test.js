@@ -144,12 +144,12 @@ test('OCR page par page : seule la page scannée est relue et remplacée, jamais
   const vues = [];
   const r = relireParOcr(`${LONG}un\f\f`, 2, (i) => { vues.push(i); return `${LONG}deux (OCR)`; });
   assert.deepEqual(vues, [1]);
-  assert.deepEqual(r, { texte: `${LONG}un\f${LONG}deux (OCR)`, relues: 1, nonLues: 0 });
+  assert.deepEqual(r, { texte: `${LONG}un\f${LONG}deux (OCR)`, relues: 1, nonLues: 0, vierges: 0 });
 });
 
 test('OCR page par page : page scannée illisible = non lue, même si une autre page a du texte (règle 2)', () => {
   assert.deepEqual(relireParOcr(`${LONG}un\f`, 2, () => 'x').nonLues, 1);
-  assert.deepEqual(relireParOcr('', 5, () => `${LONG}ocr`, 3), { texte: [1, 2, 3].map(() => `${LONG}ocr`).concat(['', '']).join('\f'), relues: 3, nonLues: 2 });
+  assert.deepEqual(relireParOcr('', 5, () => `${LONG}ocr`, 3), { texte: [1, 2, 3].map(() => `${LONG}ocr`).concat(['', '']).join('\f'), relues: 3, nonLues: 2, vierges: 0 });
   assert.equal(relireParOcr('', null, () => '').nonLues, 1);
 });
 

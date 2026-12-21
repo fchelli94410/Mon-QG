@@ -30,7 +30,7 @@ export async function enParallele(xs, n, fn) {
 
 /**
  * @param {{ an: number, attendues: any[], inter: any, appel: (q: string, corps?: any) => Promise<any>, cache: ReturnType<typeof import('./cache-robot.js').creerCache>,
- *   versions: { lecture: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
+ *   versions: { lecture: string, texte?: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number, vierges?: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
  *   log?: (l: string) => void, horloge?: () => number, delais?: { liste?: number, part?: number, mails?: number, pj?: number } }} o
  */
 export async function etapePieces({ an, attendues, inter, appel, cache, versions, lecteurs, log = (l) => console.log(l), horloge = Date.now, delais = {} }) {
@@ -76,7 +76,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     let lec = cache.lecture(cleLecture(sorte, t.sha, extDe(x.nom)), versions.lecture);
     const lectureNeuve = !lec;
     if (!lec) {
-      try { lec = { v: versions.lecture, ...lire(t.octets) }; } catch { cp.injoignables++; return null; } // PDF abîmé : non lu
+      try { lec = { v: versions.lecture, ...(versions.texte ? { vt: versions.texte } : {}), ...lire(t.octets) }; } catch { cp.injoignables++; return null; } // PDF abîmé : non lu
       cp.relus++; if (lec.relues > 0) cp.ocr++;
     }
     return { lec, sha: t.sha, neuf: true, lectureNeuve };
@@ -97,7 +97,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     return f && x.modifie && f.modifie === x.modifie ? cleLecture(s, f.sha, extDe(x.nom)) : null;
   }).filter((/** @type {string|null} */ c) => c !== null));
   /** @type {any[]} */ const lues = [], horsNomLus = [];
-  let horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0;
+  let horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0, vierges = 0;
   /** @type {Record<string, number>} */ const causesHorsNom = {};
   const rb = { envoyees: 0, rangees: 0, refusees: 0, textes: 0, sansDate: 0, erreurs: 0 };
   const taches = [...utiles.map((x) => ({ x, horsNom: false })), ...horsNomATraiter.map((x) => ({ x, horsNom: true }))];
@@ -128,8 +128,9 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
         continue;
       }
       // PDF : pages sans vrai texte relues par OCR ; une page restée sans texte rend la pièce « non lue en entier »
-      const y = { dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte: l.lec.texte, ocr: l.lec.relues > 0 || l.lec.nonLues > 0, complet: !l.lec.nonLues, pdf: true };
+      const y = { dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte: l.lec.texte, ocr: l.lec.relues > 0 || l.lec.nonLues > 0 || l.lec.vierges > 0, complet: !l.lec.nonLues, pdf: true };
       if (l.lec.relues) ocr++;
+      if (l.lec.vierges) vierges += l.lec.vierges; // lot A-3b-1 : pages blanches (rien à lire)
       if (l.lec.nonLues) { if (l.lec.relues) ocrPartiels++; else sansVraiTexte++; }
       (horsNom ? horsNomLus : lues).push(y);
       // lot 14 : PDF lu (téléchargé) rangé comme une lecture (op piecesrobot) ; noté en mémoire seulement une fois rangé
@@ -246,7 +247,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     cj.telechargees++;
     await cache.precharger('lecture', [cleLecture('pj', t.sha, String(a.ext || ''))]);
     let lec = cache.lecture(cleLecture('pj', t.sha, String(a.ext || '')), versions.lecture);
-    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', cleLecture('pj', t.sha, String(a.ext || '')), lec); cj.relues++; }
+    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, ...(versions.texte ? { vt: versions.texte } : {}), textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', cleLecture('pj', t.sha, String(a.ext || '')), lec); cj.relues++; }
     if (!m) cache.noter('pj', k, { sha: t.sha });
     if (++notees % 50 === 0) await cache.vider(); // un passage coupé garde ce qu'il a lu
     return { textes: lec.textes, complet: lec.complet, causes: lec.causes };
@@ -273,7 +274,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1;
   const liste = (/** @type {Record<string, number>} */ o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ');
   log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide), ${ocrPartiels} scan(s) lus en partie, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} non lus en entier${Object.keys(causesHorsNom).length ? ` : ${liste(causesHorsNom)}` : ''}) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${liste(causesPJ)})` : ''})`);
-  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
+  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   return { lp, jp, r, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
 }
 

@@ -34,7 +34,7 @@ function page({ v = {}, num = {}, ancre = 'NON DÉDUCTIBLES POUR L\'ASSIETTE DE 
 const et = (/** @type {any} */ j, /** @type {string} */ k) => j.cases[`2033-D|${k}`];
 
 test('C2-2a2-x2-1 : vides ancrées, numéros lus à leur colonne (reprise vide suivie du numéro = 0, régression G1) ; version', () => {
-  assert.match(VERSION_JUGE_IS, /^juge-is-a2/);
+  assert.match(VERSION_JUGE_IS, /^juge-is-a[23]/);
   const r = lireCadreIB(page());
   assert.equal(r.raison, null);
   assert.deepEqual(r.illisibles, []);

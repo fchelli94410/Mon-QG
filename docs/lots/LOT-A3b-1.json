@@ -1,0 +1,12 @@
+{
+  "lot": "A3b-1",
+  "objet": "lecture gratuite des scans (OCR orienté 300 dpi, page complète prouvée) et des pièces xls, doc, msg par le robot Classement (action 14)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agent a19bf63542be9af88",
+  "relecteur": "agent relecteur indépendant ab5de310c9ea151f2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0c86e2b7dc4af560f2c41e8f643af0114ecc721b",
+  "relu": "e0203097bef958067e53fa40547716c6c2434095",
+  "rapport": "docs/lots/LOT-A3b-1-relecture.md",
+  "rapport_sha256": "2c27b277be543cf5258b62d2c382cb17e6bf19ebff20bd447069881e241f65bc"
+}

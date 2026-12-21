@@ -10,11 +10,12 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a2z2a';
+export const VERSION_JUGE_IS = 'juge-is-a3b';
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
   '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles',
-    'II - Déficits reportables', 'III - Divers', 'IV - Travailleurs indépendants'], '2033-E': ['Effectifs', 'Valeur ajoutée', 'CVAE mono-établissement'] });
+    'II - Déficits reportables', 'III - Divers', 'IV - Travailleurs indépendants'], '2033-E': ['Effectifs', 'Valeur ajoutée', 'CVAE mono-établissement'],
+  '2065': ['C - Récapitulation des éléments d\'imposition'] });
 /** cases de la 2033-B absentes de CODES_2033B (cases « dont » et exonérations) : lues par code isolé ; vides jamais à 0 tant que la
  * formule de leur total (342, « dont » de 350) n'est pas confirmée sur la notice 2033-NOT-SD */
 export const B_EN_PLUS = ['986', '989', '138', '991', '992', '993', '987', '127', '181', '655', '641', '643', '645', '647', '648', '649', '990'];
@@ -43,7 +44,7 @@ export function pageDe(/** @type {string} */ texte, /** @type {RegExp} */ entete
   const p = String(texte || '').split('\f').filter((x) => entete.test(x));
   return p.length === 1 ? p[0] : null;
 }
-export const ENTETES = /** @type {Record<string, RegExp>} */ ({ '2033-A': /2033-A-SD/, '2033-B': /2033-B-SD/, '2033-C': /N° 2033-C\s*\d{4}/, '2033-D': /N° 2033-D\s*\d{4}/, '2033-E': /DGFiP N° 2033-E\s*\d{4}/ });
+export const ENTETES = /** @type {Record<string, RegExp>} */ ({ '2033-A': /2033-A-SD/, '2033-B': /2033-B-SD/, '2033-C': /N° 2033-C\s*\d{4}/, '2033-D': /N° 2033-D\s*\d{4}/, '2033-E': /DGFiP N° 2033-E\s*\d{4}/, '2065': /N° 2065-SD/ });
 
 /**
  * 2033-A actif par colonnes : en-têtes « Brut », « Amortissements… », « Net » (N puis N-1) lus sur la page. Pour chaque rangée
@@ -223,7 +224,7 @@ export function juge2033B(page) {
   }
   // contrôles de lireCases2033B : une case de total illisible rend la page fausse pour les vides (R4)
   const TOTAUX = ['232', '264', '270', '310', '352', '354'];
-  const ctl = TOTAUX.map((k) => ({ nom: `total ${k}`, ok: !b.illisibles.includes(k) && k in b.cases, cases: [k] }));
+  const ctl = TOTAUX.map((k) => ({ nom: `total ${k}`, ok: !/** @type {string[]} */ (b.illisibles).includes(k) && k in b.cases, cases: [k] }));
   // une case lue 0 dont la ligne porte un montant non attribué (case « dont » à mi-ligne, à gauche de la colonne N) : illisible
   const tousB = LIASSE_CASES.cases.filter((c) => c.formulaire === '2033-B').map((c) => c.case);
   for (const k of tousB) {
@@ -602,5 +603,81 @@ export function jugeLiasseA1(texte) {
     for (const c of r.controles) controles.push({ formulaire: f, ...c });
     if (r.erreur) erreurs.push(`${f} : ${r.erreur}`);
   }
+  const r2065 = juge2065(pageDe(texte, ENTETES['2065']));
+  Object.assign(cases, r2065.cases);
+  if (r2065.erreur) erreurs.push(`2065 : ${r2065.erreur}`);
   return { version: VERSION_JUGE_IS, cases, controles, erreurs };
+}
+
+/**
+ * 2065 cadre C (lot C2-2a3a) : pas de codes, une boîte par libellé imprimé (souvent coupé sur 2-3 lignes, en colonnes). Fragments = texte
+ * du formulaire DGFiP tel que la plaquette l'imprime (comparés en NFC, sans espaces, ’ → ') ; un champ porte un fragment s'il lui est égal
+ * ou finit par lui ; chaque fragment porté par exactement un champ de la zone, sinon case illisible.
+ */
+export const FRAGMENTS_2065_C = /** @type {Record<string, string[]>} */ ({
+  'C1-normal': ['Bénéfice imposable au taux normal'], 'C1-15': ['Bénéfice imposable à 15%'], 'C1-deficit': ['Déficit'], 'C1-brevets': ['imposable au taux de 10%'],
+  'C2-lt15': ['P V à long terme imposables à 15%'], 'C2-lt19': ['P V à long terme imposables à 19%'], 'C2-exo': ['P V exonérées (art. 238 quindecies)'],
+  'C2-autres19': ['Autres P V imposables à 19%'], 'C2-lt0': ['P V à long terme imposables à 0%'],
+  'C3-44sexies': ['Entreprise nouvelle art. 44 sexies'], 'C3-jei': ['Jeunes entreprises innovantes,', 'art. 44 sexies-0 A'],
+  'C3-zfu': ['Zone franche urbaine', 'Territoire entrepreneur', 'art 44 octies A'], 'C3-zrr': ['Zone de revitalisation', 'rurale, art. 44 quindecies'],
+  'C3-zrd': ['Zone de restructuration de', 'la défense art 44 terdecies'], 'C3-frr': ['France ruralités revitalisation', 'FRR art. 44 quindecies A'],
+  'C3-zfang': ["Zone franche d'activité", 'nouvelle génération', 'art.44 quaterdecies'], 'C3-zdp': ['Zone de développement', 'prioritaire art. 44 septdecies'],
+  'C3-ber': ["Bassins d'emploi à", 'redynamiser, art. 44 duodecies'], 'C3-bud': ['Bassins urbains à dynamiser (BUD)', 'art.44 sexdecies'],
+  'C3-autres': ['Autres dispositifs'], 'C3-siic-resultat': ['Bénéfice ou déficit exonéré', '(indiquer + ou - selon le cas)'],
+  'C3-siic-pv': ['P lus-values exonérées', 'relevant du taux de 15%'],
+  'C4-outremer': ["4. O ption pour le cré dit d'impôt outre -me r dans le secteur productif, art. 244 quater W du CGI"],
+});
+const norm2065 = (/** @type {string} */ t) => t.normalize('NFC').replace(/\s+/g, '').replace(/’/g, "'");
+
+/**
+ * Lit le cadre C de la 2065. Zone : après « RÉCAPITULATION DES ÉLÉMENTS » (exclue) jusqu'à la PREMIÈRE « CONTRIBUTION EXCEPTIONNELLE »
+ * (exclue). Seule valeur lue : « Déficit » (CHOIX appuyé sur le texte extrait : dernier libellé de la ligne, montant en fin de ligne ;
+ * repli illisible). Les 22 autres cases ne sont jamais lues : trouvées et rien d'orphelin = 0. Orphelin = champ sans aucune lettre ou « X »
+ * non pris par « Déficit » : les 22 autres et « Déficit » lu 0 deviennent illisibles.
+ * @param {string} page
+ */
+export function lireCadre2065(page) {
+  const codes = Object.keys(FRAGMENTS_2065_C);
+  const tout = { cases: {}, illisibles: [...codes] };
+  const lignes = String(page || '').split('\n').map(champsDe);
+  const debut = lignes.map((ch, n) => (ch.some((c) => norm2065(c.t).includes('RÉCAPITULATIONDESÉLÉMENTS')) ? n : -1)).filter((n) => n >= 0);
+  if (debut.length !== 1) return { ...tout, raison: 'ancre « RÉCAPITULATION DES ÉLÉMENTS » absente ou en double' };
+  const fin = lignes.findIndex((ch, n) => n > debut[0] && ch.some((c) => norm2065(c.t).includes('CONTRIBUTIONEXCEPTIONNELLE')));
+  if (fin < 0) return { ...tout, raison: 'fin du cadre C (« CONTRIBUTION EXCEPTIONNELLE ») absente' };
+  const zone = lignes.slice(debut[0] + 1, fin);
+  const porte = (/** @type {string} */ t, /** @type {string} */ f) => { const a = norm2065(t), b = norm2065(f); return a === b || a.endsWith(b); };
+  /** @type {Set<string>} */ const ill = new Set();
+  /** @type {Set<string>} */ const pris = new Set(); // « n:i » des champs libellés ou valeurs prises
+  /** @type {Record<string, { n: number, i: number }>} */ const deficit = {};
+  for (const k of codes) {
+    for (const f of FRAGMENTS_2065_C[k]) {
+      const ou = zone.flatMap((ch, n) => ch.map((c, i) => ({ n, i, ok: porte(c.t, f) })).filter((x) => x.ok));
+      if (ou.length !== 1) { ill.add(k); continue; }
+      pris.add(`${ou[0].n}:${ou[0].i}`);
+      if (k === 'C1-deficit') deficit.lieu = ou[0];
+    }
+  }
+  const aLettre = (/** @type {string} */ t) => /[A-Za-zÀ-ÿ]/.test(t);
+  /** @type {Record<string, number>} */ const cases = {};
+  for (const k of codes) if (!ill.has(k)) cases[k] = 0;
+  if (!ill.has('C1-deficit') && deficit.lieu) {
+    const { n, i } = deficit.lieu;
+    const apres = zone[n].slice(i + 1);
+    apres.forEach((_, j) => pris.add(`${n}:${i + 1 + j}`));
+    if (apres.some((c) => aLettre(c.t))) ill.add('C1-deficit');
+    else if (apres.length === 1 && MONTANT.test(apres[0].t) && valeur(apres[0].t) >= 0) cases['C1-deficit'] = valeur(apres[0].t);
+    else if (apres.length) ill.add('C1-deficit');
+  }
+  const orphelin = zone.some((ch, n) => ch.some((c, i) => !pris.has(`${n}:${i}`) && (!aLettre(c.t) || c.t === 'X')));
+  if (orphelin) for (const k of codes) if (k !== 'C1-deficit' || cases[k] === 0) ill.add(k);
+  for (const k of ill) delete cases[k];
+  return { cases, illisibles: [...ill], raison: orphelin ? 'valeur imprimée à une place non sourcée' : null };
+}
+
+/** @param {string|null} page */
+export function juge2065(page) {
+  const att = attendusDe('2065');
+  if (!page) return { cases: etats('2065', att, {}, att, []), controles: [], erreur: 'page 2065-SD introuvable ou en double' };
+  const r = lireCadre2065(page);
+  return { cases: etats('2065', att, r.cases, r.illisibles, []), controles: [], erreur: r.raison || undefined };
 }
