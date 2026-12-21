@@ -56,6 +56,7 @@ function appelSimule(/** @type {string[]} */ vus) {
     vus.push(q);
     if (q.startsWith('op=fecfaits')) return { ok: true, lignes: 1 };
     if (q.startsWith('op=piecesentite')) return { ok: true, pieces: 1, faits: 1, aProuver: 0, deja: true };
+    if (q.startsWith('op=liasseentite')) return { ok: true, deja: true, total: 1, justes: 0, a_prouver: 1, ecarts: 0, illisibles: 0, sans_cause: 0, causes_globales: 0, journal: true, plaquette: true, ecrites: 0 }; // lot C2-2b2
     return { ok: true, ecritures: 1, lignesBanque: 1, lignesAttendues: 1, equilibre: true, soldesEgaux: 1, soldes: 1, refusees: 0, aProuver: 0, comptes: 1, egaux: 1, ecarts: 0, sansCause: 0, controlesOk: true };
   };
 }

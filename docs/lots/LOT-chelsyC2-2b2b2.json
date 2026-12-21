@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b2b2",
+  "objet": "Schéma de l'outil chercher_base : statuts R1 de la liasse d'une entité",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet (relectures 1 et 2)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "250e9428ee33eb285d308e16faafb97fdb9fb6d6",
+  "relu": "ee65d2bb244bc420a25a7b9fa43c716b0678b08d",
+  "rapport": "docs/lots/LOT-chelsyC2-2b2b2-relecture.md",
+  "rapport_sha256": "82731684b652a5d8f8ade97e4fc3c2694e7fa111b90abf6814d2568d53e272e4"
+}

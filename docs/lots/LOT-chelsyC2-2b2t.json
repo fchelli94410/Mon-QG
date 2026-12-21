@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b2t",
+  "objet": "tests des codes de sortie et de la plaquette du lot C2-2b2",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant ab8f468338c8f03d1",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "766db55e168ad7a7ab476527cfc85c24a7ade068",
+  "relu": "1c2d01d71b828feafd3b1378f7d8f066ae7b2e4d",
+  "rapport": "docs/lots/LOT-chelsyC2-2b2t-relecture.md",
+  "rapport_sha256": "bbd3665a03c9b2b1c6c2c503b1000f5a336f620b556337f91200471ce22f1eeb"
+}

@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b2b1b",
+  "objet": "filtre q par mots et limites de fraîcheur du lot C2-2b2b-1",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a1fa1b3edbfb89bb0",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "619cf7ca89b30b98798d3ea0048d89ad258637c6",
+  "relu": "b5e3a04fa4a8561c5edc10e0222eb914f17481ea",
+  "rapport": "docs/lots/LOT-chelsyC2-2b2b1b-relecture.md",
+  "rapport_sha256": "82c28421132c06d5bec6590999f1fdbdff4628fc6370476ea853fbf00177567d"
+}

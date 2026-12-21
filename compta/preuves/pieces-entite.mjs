@@ -45,15 +45,26 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
   if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
   log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
-  let c = 0;
+  let c = 0, plaquetteEnErreur = false;
   for (const s of SORTES) {
     if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
-    c = Math.max(c, await rangerPieces(an, entite, s, appel, log));
+    const cs = await rangerPieces(an, entite, s, appel, log);
+    if (s === 'liasse' && cs) plaquetteEnErreur = true;
+    c = Math.max(c, cs);
   }
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
-  return Math.max(c, j.controlesOk ? 0 : 1);
+  c = Math.max(c, j.controlesOk ? 0 : 1);
+  // lot C2-2b2 : cases de la liasse IS de l'appli, seulement si l'entité a une plaquette réglée, après un journal rangé
+  if (!(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite].liasse)) { log(`liasse appli ${entite} ${an} : aucun réglage, sautée`); return c; }
+  // plaquette non rangée à ce passage : la comparer à un ancien jeu donnerait des « justes » périmés
+  if (plaquetteEnErreur) { log(`liasse appli ${entite} ${an} : plaquette non rangée à ce passage, sautée`); return 1; }
+  const l = await appel(`op=liasseentite&an=${an}&entite=${entite}`, {});
+  if (!l.ok) { log(`::error::liasse appli ${entite} ${an} : ${sansChiffre(l.erreur)}`); return 1; }
+  const on = (/** @type {boolean} */ x) => (x ? 'oui' : 'non');
+  log(`liasse appli ${entite} ${an} : ${l.justes} justes sur ${l.total}, ${l.a_prouver} à prouver, ${l.ecarts} écart(s) (${l.sans_cause} sans cause), ${l.illisibles} illisible(s), ${l.causes_globales} cause(s) globale(s), journal ${on(l.journal)}, plaquette ${on(l.plaquette)}${l.deja ? ' (inchangé)' : ''}`);
+  return c;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
