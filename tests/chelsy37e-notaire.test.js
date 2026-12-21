@@ -156,5 +156,17 @@ test('37e-7 (relecture 2) : restitution imprimée sans ligne de banque, restitut
   assert.ok(!c.journal.ecritures.some((x) => x.source === 'notaire-provision'));
   assert.equal(c.journal.balance[N.compte].statut, 'a-prouver');
   const d = run(BANQUE, jeuNot(R0.replace(', le 20/03/2029', ', le 20/03/2030'))); // relevé daté après le 31/12 : aucun relevé de l'exercice
-  assert.ok(d.statuts.some((s) => s.quoi === 'provision du notaire' && /aucun relevé/.test(s.raison)));
+  assert.ok(d.statuts.some((s) => s.quoi === 'provision du notaire' && /hors de l'exercice/.test(s.raison)));
+});
+
+test('37e-8 (relecture 3) : relevé ancien à solde nul + relevé de N+1 portant la provision, ou provision rendue sans le mot restitution : aucune charge', () => {
+  const vieux = releve('20/12/2028', [lg('01/12/2028', 'FRAIS ANCIENS', '10,00', ''), lg('02/12/2028', 'Reçu de TIERS', '', '10,00')], '10,00', '10,00', '0,00', '0,00'); // inventé
+  const lus = [faitsPiece('not', { texte: vieux, nom: 'a', id: 'a', empreinte: '1'.repeat(64) }), faitsPiece('not', { texte: R0.replace(', le 20/03/2029', ', le 20/03/2030'), nom: 'b', id: 'b', empreinte: '2'.repeat(64) })];
+  const a = run(BANQUE, jeuPieces('not', 'CHELSY', 2029, lus, new Date('2030-01-01T00:00:00Z')).jeu[1]);
+  assert.ok(!a.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
+  const rendu = R0.replace(lg('15/01/2029', 'VRT FRAIS DE FORMALITE', '50,00', ''), lg('15/01/2029', 'REMBT PROV', '50,00', '')); // inventé
+  const b = run(BANQUE, jeuNot(rendu));
+  assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.ok(b.statuts.some((s) => s.quoi === 'provision du notaire' && /visant la provision/.test(s.raison)));
 });

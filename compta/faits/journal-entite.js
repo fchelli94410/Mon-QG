@@ -194,16 +194,16 @@ function notaire(N, lignes, not, an, od, statuts) {
   if (!garde) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
   // lot 37e-2 : charge de la provision sur frais, seulement si TOUTES les conditions imprimées tiennent (sinon « à prouver ») :
   // 1) aucun « Reçu de » de l'entité daté de l'exercice ni aucune restitution datée de l'exercice ou après laissés sans ligne de banque ; 2) aucune restitution ne vise la
-  // provision ; 3) somme gardée = provision imprimée de l'exercice ; 4) dernier relevé de l'exercice (daté au plus tard le 31/12) sans
-  // solde créditeur (le notaire ne détient plus rien)
+  // provision (aucun débit imprimé au motif provision) ; 3) somme gardée = provision imprimée de l'exercice ; 4) relevé le plus récent
+  // rangé daté de l'exercice et après la provision, sans solde créditeur (le notaire ne détient plus rien)
   const fin = `${an}-12-31`, RP = new RegExp(N.provision, 'i');
   const prov = recus.filter((x) => RP.test(x.libelle) && x.date.startsWith(`${an}-`)), montant = prov.reduce((t, x) => t + x.credit, 0);
-  const avant = rel.filter((/** @type {any} */ r) => r.date <= fin), dernier = avant[avant.length - 1];
+  const dernier = rel[rel.length - 1]; // relevé le plus récent rangé, quel que soit son exercice
   const raison = toutes.some((x) => !prises.has(x.fait) && x.date >= `${an}-01-01` && ((x.credit && RR.test(x.libelle) && x.date <= fin) || (x.debit && RS.test(x.libelle)))) ? 'versement ou restitution du relevé sans ligne de banque'
-    : toutes.some((x) => x.debit && RS.test(x.libelle) && RP.test(x.libelle)) ? 'restitution de la provision imprimée'
+    : toutes.some((x) => x.debit && RP.test(x.libelle)) ? 'débit imprimé visant la provision (restitution possible)'
       : !montant || garde !== montant ? 'somme gardée par le notaire différente de la provision sur frais imprimée'
-        : !dernier ? 'aucun relevé du notaire daté de l\'exercice'
-          : dernier.solde_crediteur !== 0 ? 'solde créditeur au dernier relevé de l\'exercice : provision non consommée' : null;
+        : !dernier.date.startsWith(`${an}-`) || prov.some((x) => x.date > dernier.date) ? 'relevé du notaire le plus récent hors de l\'exercice ou antérieur à la provision'
+          : dernier.solde_crediteur !== 0 ? 'solde créditeur au dernier relevé du notaire : provision non consommée' : null;
   if (raison) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison, comptes }); return; }
   od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
     lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
