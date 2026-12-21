@@ -17,7 +17,7 @@ const resa = (/** @type {string} */ date, /** @type {string} */ code, /** @type 
 const CSV = '\uFEFF' + [TETE, payout('12/30/2025', '90.00'), resa('12/30/2025', 'HMAAA', '01/02/2026', 'Studio Fictif Centre', '100.00', '10,00'),
   payout('06/01/2025', '95.00'), resa('06/01/2025', 'HMBBB', '06/03/2025', 'Studio Fictif Centre', '105.00', '10.00'), resa('06/01/2025', 'HMCCC', '05/30/2025', 'Loft Fictif Gare', '55.00', '5.00'),
   payout('03/01/2025', '20.00'), resa('03/01/2025', 'HMDDD', '02/27/2025', 'Annonce Inconnue', '22.00', '2.00'), resa('03/01/2025', 'HMEEE', '02/28/2025', 'Loft Fictif Gare', '-3.00', '', 'Régularisation de la résolution')].join('\r\n') + '\r\n';
-const SOURCE = { id: 'airbnb', annee: 'fin', devise: 'EUR', date_export: String.raw`\(export (\d{4}-\d\d-\d\d)\)`, types_avec_frais: ['Réservation'], annonces: { 'saint-x': 'Studio Fictif', loft: 'Loft Fictif' }, faits: { type: 'plateforme', lecteur: 'airbnb' },
+const SOURCE = { id: 'airbnb', annee: 'fin', devise: 'EUR', date_export: String.raw`\(export (\d{4}-\d\d-\d\d)\)`, types: { 'Réservation': { frais: true }, 'Régularisation de la résolution': { frais: false }, 'Versement de résolution': { frais: false } }, annonces: { 'saint-x': 'Studio Fictif', loft: 'Loft Fictif' }, faits: { type: 'plateforme', lecteur: 'airbnb' },
   fec: { libelle: 'airbnb', totaux: { 'brut:saint-x': { comptes: ['706300'], sens: 'credit' }, 'frais:saint-x': { comptes: ['622620'], sens: 'debit' } } } };
 const f1 = { id: 'A1', nom: 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', modifie: '2026-12-08T10:00:00Z' };
 
@@ -119,7 +119,7 @@ test('F1 : frais de service vides = null, jamais 0 ; type de ligne qui imprime l
   const j2 = jeuDe(sansFrais, f1);
   assert.ok(j2.a_prouver.some((/** @type {any} */ x) => /frais de service absents/.test(x.raison)));
   assert.equal(j2.par_bien['saint-x'], undefined, 'ligne à prouver hors des totaux');
-  assert.throws(() => jeuAirbnb(2025, [], { ...SOURCE, types_avec_frais: undefined }, { fec: null, jeuFec: null }, new Date()), /types_avec_frais/);
+  assert.throws(() => jeuAirbnb(2025, [], { ...SOURCE, types: undefined }, { fec: null, jeuFec: null }, new Date()), /types/);
 });
 
 test('G2/F1 : config Airbnb — motif de la date de l\'export et types de ligne qui impriment les frais', async () => {
@@ -128,5 +128,46 @@ test('G2/F1 : config Airbnb — motif de la date de l\'export et types de ligne 
   const m = new RegExp(s.date_export).exec('Airbnb - Montant payé - toutes dates (export 2026-12-08).csv');
   assert.equal(m && m[1], '2026-12-08');
   assert.ok(new RegExp(s.motif).test('Airbnb - Montant payé - toutes dates (export 2026-12-08).csv'));
-  assert.deepEqual(s.types_avec_frais, ['Réservation']);
+  assert.deepEqual(s.types['Réservation'], { frais: true });
+});
+
+// Lot base 3h (21/12/2026) : corrections des MOYEN de la relecture du lot 3g. Tests écrits AVANT le code.
+const TYPES = { 'Réservation': { frais: true }, 'Régularisation de la résolution': { frais: false }, 'Versement de résolution': { frais: false } };
+const SOURCE_3H = SOURCE;
+const jeu3h = (/** @type {string} */ csv, an = 2025, source = SOURCE_3H) => { const { doc, faits } = faitsAirbnb({ octets: Buffer.from(csv), ...f1 }); return jeuAirbnb(an, [{ doc: doc[0], modifie: f1.modifie, id: f1.id, nom: f1.nom, faits }], source, { fec: null, jeuFec: null }, new Date('2026-12-08T00:00:00Z')).jeu[1]; };
+
+test('3h M1 : « Payout » à date vide ou illisible = à prouver (jamais disparu sans trace), hors des versements', () => {
+  for (const d of ['', '13/45/2025', 'zz']) {
+    const csv = '\uFEFF' + [TETE, payout(d, '90.00').replace(/^[^,]*,[^,]*,/, `${d},${d},`), resa('12/30/2025', 'HMAAA', '06/02/2025', 'Studio Fictif Centre', '100.00', '10.00')].join('\r\n') + '\r\n';
+    const j = jeu3h(csv);
+    assert.equal(j.versements.length, 0, `date « ${d} »`);
+    assert.ok(j.a_prouver.some((/** @type {any} */ x) => x.fait && /versement à date (vide|illisible)/.test(x.raison)), `date « ${d} » : ${JSON.stringify(j.a_prouver)}`);
+  }
+  // date lisible hors exercice : ni versement ni à prouver de l'exercice
+  const ok = '\uFEFF' + [TETE, payout('12/30/2024', '90.00'), resa('12/30/2024', 'HMAAA', '06/02/2025', 'Studio Fictif Centre', '100.00', '10.00')].join('\r\n') + '\r\n';
+  assert.equal(jeu3h(ok).a_prouver.filter((/** @type {any} */ x) => /versement/.test(x.raison)).length, 0);
+});
+
+test('3h M3 : liste FERMÉE des types de ligne (config « types », frais attendus ou non) ; type vide, casse différente ou nouveau = à prouver', () => {
+  const base = (/** @type {string} */ type, frais = '10.00') => '\uFEFF' + [TETE, payout('06/01/2025', '90.00'), resa('06/01/2025', 'HMBBB', '06/03/2025', 'Studio Fictif Centre', '105.00', frais, type)].join('\r\n') + '\r\n';
+  assert.equal(jeu3h(base('Réservation')).lignes.length, 1);
+  for (const t of ['', 'réservation', 'RÉSERVATION', 'Nouveau libellé']) {
+    const j = jeu3h(base(t));
+    assert.equal(j.lignes.length, 0, `type « ${t} »`);
+    assert.ok(j.a_prouver.some((/** @type {any} */ x) => /type de ligne inconnu/.test(x.raison)), `type « ${t} »`);
+  }
+  // type sans frais attendus : case vide = null ; frais imprimés quand même = à prouver
+  const reg = jeu3h(base('Régularisation de la résolution', ''));
+  assert.equal(reg.lignes.length, 1); assert.equal(reg.lignes[0].frais, null);
+  assert.ok(jeu3h(base('Versement de résolution', '1.00')).a_prouver.some((/** @type {any} */ x) => /frais de service imprimés/.test(x.raison)));
+  assert.ok(jeu3h(base('Réservation', '')).a_prouver.some((/** @type {any} */ x) => /frais de service absents/.test(x.raison)));
+  assert.throws(() => jeuAirbnb(2025, [], { ...SOURCE_3H, types: undefined }, { fec: null, jeuFec: null }, new Date()), /types/);
+  assert.throws(() => jeuAirbnb(2025, [], { ...SOURCE_3H, types: { 'Réservation': {} } }, { fec: null, jeuFec: null }, new Date()), /types/);
+});
+
+test('3h M3 : config Airbnb — liste fermée des types du vrai export (Payout à part), frais attendus pour chacun', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).sources.find((/** @type {any} */ x) => x.id === 'airbnb');
+  assert.deepEqual(s.types, TYPES);
+  assert.equal(s.types_avec_frais, undefined, 'ancienne liste ouverte retirée');
 });

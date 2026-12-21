@@ -374,8 +374,8 @@
       "dossier": "Arles",
       "motif": "^\\d{4} - Conciergerie arlésienne - Facture annuelle - .*\\.pdf$",
       "lecteur": "conciergerie-arles-facture",
-      "faits": { "type": "facture", "lecteur": "conciergerie", "bien": "arles", "annee": "date", "frequence": "annuelle" },
-      "_faits": "Lot base 3g (21/12/2026) : facture annuelle rangée en faits ; exercice = mois de la date imprimée (« VILLE LE jj/mm/aaaa »), comme le juge de l'étape 3. Fréquence « annuelle » (relecture du lot 3g) : exactement une facture datée de l'exercice attendue, sinon « à prouver » (jamais complet ni 0 €).",
+      "faits": { "type": "facture", "lecteur": "conciergerie", "bien": "arles", "annee": "imprimee", "frequence": "annuelle" },
+      "_faits": "Lot base 3g (21/12/2026) : facture annuelle rangée en faits. Lot base 3h (21/12/2026, relecture du lot 3g) : exercice = année IMPRIMÉE « LOCATIONS année AAAA » (fait rangé à sa position, lecteur conciergerie-v2), et non la date d'émission (« VILLE LE jj/mm/aaaa », souvent l'année suivante) ; année absente ou illisible = à prouver. Fréquence « annuelle » : exactement une facture de l'exercice attendue, sinon « à prouver » (jamais complet ni 0 €).",
       "banque": {
         "sens": "debit",
         "libelle": "concierg",
@@ -477,8 +477,8 @@
       "devise": "EUR",
       "date_export": "\\(export (\\d{4}-\\d\\d-\\d\\d)\\)",
       "_date_export": "Relecture du lot 3g (21/12/2026) : date de l'export lue dans le nom du fichier (groupe 1 = AAAA-MM-JJ) ; export retenu daté au plus tard le 31/12 de l'exercice, ou date illisible = à prouver (séjours finis après l'export absents).",
-      "types_avec_frais": ["Réservation"],
-      "_types_avec_frais": "Relecture du lot 3g (21/12/2026) : types de ligne de l'export qui impriment les frais de service (vu sur l'export réel : les lignes de résolution les laissent vides). Une telle ligne sans frais = à prouver ; les autres types sans frais gardent une case vide (null), jamais 0.",
+      "types": { "Réservation": { "frais": true }, "Régularisation de la résolution": { "frais": false }, "Versement de résolution": { "frais": false } },
+      "_types": "Lot base 3h (21/12/2026, relecture du lot 3g) : liste FERMÉE des types de ligne de l'export (colonne « Type », hors « Payout » = versement), lus sur l'export réel (les seuls présents) ; frais = la ligne imprime des frais de service (vu : les réservations toujours, les lignes de résolution jamais). Type absent de la liste (vide, autre casse, nouveau libellé), frais absents d'un type à frais ou présents sur un type sans frais = à prouver ; case vide = null, jamais 0.",
       "_annee": "Lot base 3g (21/12/2026) : une ligne Airbnb compte dans l'exercice de la date de fin du séjour (BOI-BIC-BASE-20-10, comme le juge de l'étape 3) ; export cumulé : seul le plus récent compte.",
       "annonces": {
         "saint-maurice": "Porte De Paris",

@@ -18,7 +18,7 @@ export async function faitsFecActifs(/** @type {ReturnType<typeof creerFaits>} *
 
 /** règles de config dont dépend le jeu (gardées dans le jeu : il se refait depuis son seul contenu) */
 const reglesAbritel = (/** @type {any} */ s) => ({ annee: s.annee ?? null, proprietes: s.proprietes ?? null, fec: s.fec ?? null, devise: s.devise ?? null });
-const reglesAirbnb = (/** @type {any} */ s) => ({ annee: s.annee ?? null, annonces: s.annonces ?? null, fec: s.fec ?? null, devise: s.devise ?? null, date_export: s.date_export ?? null, types_avec_frais: s.types_avec_frais ?? null });
+const reglesAirbnb = (/** @type {any} */ s) => ({ annee: s.annee ?? null, annonces: s.annonces ?? null, fec: s.fec ?? null, devise: s.devise ?? null, date_export: s.date_export ?? null, types: s.types ?? null });
 /** lecteurs d'exports (CSV) rangés en faits : nom du lecteur (config/intermediaires.json › sources[].faits.lecteur, sinon l'id) → lecteur */
 export const LECTEURS_PLATEFORMES = {
   abritel: { faits: faitsAbritel, jeu: jeuAbritel, version: VERSION_ABRITEL, regles: reglesAbritel },

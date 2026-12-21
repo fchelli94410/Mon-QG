@@ -603,7 +603,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     // montant = revenu lu (brut d'un export, chiffre d'affaires, ventes ou montant perçu d'une facture) : dit par le jeu
     lignes = r.lignes.filter(sansQ).map((/** @type {any} */ l) => ({ ...l, montant: r.revenu && r.revenu !== 'brut' ? l.montant : l.brut, montant_verifie: true }));
     Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: r.libelle_revenu || 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,
-      complet: r.complet, ...(r.jeu && !r.complet ? { incomplet: `${r.a_prouver.length} ligne(s) de l'exercice à prouver, hors de la somme` } : {}),
+      complet: r.complet, ...(r.jeu && !r.complet ? { incomplet: `${r.a_prouver.length} à prouver, hors de la somme (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison || 'raison non dite')))].join(' ; ')})` } : {}),
       ...(r.jeu ? {} : { note: 'aucun passage complet du robot « Comptes intermédiaires » pour cet exercice' }) });
   } else if (table === 'ecarts') {
     // lot 22 : écarts avec le FEC du cabinet (base-ecarts), rendus seulement s'ils suivent la banque et les liens en base
