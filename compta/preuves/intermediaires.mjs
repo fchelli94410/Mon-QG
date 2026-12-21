@@ -59,6 +59,10 @@ async function main() {
     if (!fa.ok) { bloquants++; console.log(`::error::${id} en faits : ${sansChiffre(fa.erreur)}`); }
     else console.log(`${id} en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, ${fa.horsExercice} hors exercice, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
   }
+  // lot 31 : nuits par bien et par mois depuis les jeux des plateformes qu'on vient de ranger (faits seulement, aucun CSV relu)
+  const nu = await appli(`op=nuitsfaits&an=${AN}`, {});
+  if (!nu.ok) { bloquants++; console.log(`::error::nuits en faits : ${sansChiffre(nu.erreur)}`); }
+  else console.log(`nuits en faits : ${nu.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${nu.biens} bien(s)${nu.mois !== undefined ? `, ${nu.moisComplets}/${nu.mois} mois complets, ${nu.aProuver} à prouver` : ''}, ${nu.ecrites} clés écrites, ${nu.ms} ms`);
   // lot base 3b : comptes rendus des gérants en faits ; lot base 3g : factures (Cleerz, Booking, conciergerie) aussi ; le serveur
   // dit quels fichiers lire (jamais deux fois), le robot envoie leur texte « -layout » et l'empreinte des octets (le serveur n'a
   // pas pdftotext)

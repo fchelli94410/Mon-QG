@@ -730,6 +730,8 @@
     "re": "saint.?maurice|st.?maurice|\\bstm\\b"
    },
    "nuits": {
+    "abritel": true,
+    "_abritel": "Lot 31 (21/12/2026) : bien relié à Abritel par config/intermediaires.json (sources[abritel].proprietes) ; nuits Abritel lues dans les faits du jeu « abritel »",
     "airbnb": [
      "Cosy / Porte De Paris / Parc Floral / Parking"
     ],
@@ -1041,6 +1043,8 @@
     "re": "arles|andre benoit"
    },
    "nuits": {
+    "abritel": true,
+    "_abritel": "Lot 31 (21/12/2026) : bien relié à Abritel par config/intermediaires.json (sources[abritel].proprietes) ; nuits Abritel lues dans les faits du jeu « abritel »",
     "booking": [
      "6144915"
     ],
@@ -1361,6 +1365,8 @@
     "re": "courbevoie|\\bcbv\\b|boulevard de la paix"
    },
    "nuits": {
+    "abritel": true,
+    "_abritel": "Lot 31 (21/12/2026) : bien relié à Abritel par config/intermediaires.json (sources[abritel].proprietes) ; nuits Abritel lues dans les faits du jeu « abritel »",
     "airbnb": [
      "Charmant T1 type loft Proche La Défense/Paris"
     ],
@@ -3098,6 +3104,12 @@
   }
  ],
  "nuits": {
+  "faits": {
+   "_source": "Lot 31 (21/12/2026, plan v3 point 3) : canaux sans lecteur en faits, écrits pour chaque bien qui a des nuits : mois « incomplet » avec la pièce à fournir tant qu'aucune pièce n'est rangée (le lecteur est codé avec la 1re pièce réelle).",
+   "autres": [
+    "contrats de location (bail mobilité, location directe) et location personnelle déclarée : aucune pièce rangée en faits pour ce bien"
+   ]
+  },
   "note": "Point 19 (L17) : fichiers lus pour compter les nuits. airbnb = export « Montant payé - toutes dates » et « À venir » ; booking = « Relevé de versements » (CSV) ; conciergerie = rapports de gestion mensuels (PDF). Voir docs/ETUDE-NUITEES.md § 6.",
   "airbnb": {
    "re": "^Airbnb - (Montant pay[ée]|[ÀA] venir).*\\.csv$"

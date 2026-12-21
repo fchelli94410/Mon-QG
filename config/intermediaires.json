@@ -461,7 +461,9 @@
       "_annee": "Lot base 3 (plan v4 § 7.8) : une ligne Abritel compte dans l'exercice de sa date de paiement (comme le cabinet en 2025), pas de son séjour",
       "faits": {
         "type": "plateforme"
-      }
+      },
+      "nuits": { "statuts": { "Réservée": "ok", "Annulée": "annulee" } },
+      "_nuits": "Lot 31 (21/12/2026) : statuts des réservations en liste FERMÉE pour le jeu « nuits » (libellés de la colonne « Statut de réservation » de l'export Revenus, ceux déjà lus par api/_compta_releve_abritel.js) ; tout autre libellé = nuits à vérifier, jamais comptées."
     },
     {
       "id": "airbnb",
@@ -478,6 +480,8 @@
       "date_export": "\\(export (\\d{4}-\\d\\d-\\d\\d)\\)",
       "_date_export": "Relecture du lot 3g (21/12/2026) : date de l'export lue dans le nom du fichier (groupe 1 = AAAA-MM-JJ) ; export retenu daté au plus tard le 31/12 de l'exercice, ou date illisible = à prouver (séjours finis après l'export absents).",
       "types": { "Réservation": { "frais": true }, "Régularisation de la résolution": { "frais": false }, "Versement de résolution": { "frais": false } },
+      "nuits": { "statuts": { "Ancien voyageur": "ok", "Séjour en cours": "ok", "Confirmée": "ok", "À venir": "ok" }, "sejour": ["Réservation"] },
+      "_nuits": "Lot 31 (21/12/2026) : jeu « nuits ». statuts = liste FERMÉE des libellés de « Statut de la réservation » comptés comme séjour (ceux déjà reconnus par api/_lmnp_nuits.js sur l'export réel du 08/12) ; aucun libellé d'annulation n'a été lu sur un vrai export : une annulation reste « à vérifier », jamais comptée. sejour = types de ligne qui sont des séjours (pris dans « types ») ; les autres types sont exclus avant le regroupement.",
       "_types": "Lot base 3h (21/12/2026, relecture du lot 3g) : liste FERMÉE des types de ligne de l'export (colonne « Type », hors « Payout » = versement), lus sur l'export réel (les seuls présents) ; frais = la ligne imprime des frais de service (vu : les réservations toujours, les lignes de résolution jamais). Type absent de la liste (vide, autre casse, nouveau libellé), frais absents d'un type à frais ou présents sur un type sans frais = à prouver ; case vide = null, jamais 0.",
       "_annee": "Lot base 3g (21/12/2026) : une ligne Airbnb compte dans l'exercice de la date de fin du séjour (BOI-BIC-BASE-20-10, comme le juge de l'étape 3) ; export cumulé : seul le plus récent compte.",
       "annonces": {
