@@ -6,7 +6,7 @@
 //    est reliée à un paiement, sinon écart « a-prouver » (pièce sans paiement relié) ;
 //  - sinon écart « a-prouver » : écriture du cabinet sans ligne de banque ni pièce ;
 //  - ligne de banque classée sur le compte sans écriture du cabinet : écart « a-prouver » ;
-//  - écriture d'un compte jugé à l'étape 3 (intermédiaire) ou exclu par la config avec sa raison : écart « explique », cause écrite ;
+//  - écriture d'un compte jugé à l'étape 3 (intermédiaire) ou exclu par la config avec sa raison : statut « autre-etape », cause écrite (pas une preuve) ;
 //  - pièce LMNP reliée à un débit, absente du FEC : écart « a-prouver » (compte inconnu).
 // Rangé dans base-ecarts:<an> avec les liens, rendu par chercher_base table ecarts (filtres theme = compte, statut).
 import { test } from 'node:test';
@@ -63,9 +63,9 @@ test('compte exclu, journal hors juge, intermédiaire : expliqué avec la cause 
   const sources = [{ id: 'gerant1', fec: { libelle: 'gerant', totaux: { brut: { comptes: ['706100'], sens: 'credit' } } } }];
   const r = ecartsFec({ fec: [F(1, '2025-02-01', '661100', 1000, 0), F(2, '2025-01-01', '606300', 999, 0, 'A NOUVEAU', 'AN'),
     F(3, '2025-02-01', '706100', 0, 50000, 'LOYER GERANT JANV'), F(4, '2025-02-01', '108000', 0, 1000), F(5, '2025-02-01', '401000', 0, 1)], lignes: [], pieces: [], liens: [], cfg, an: 2025, sources });
-  assert.deepEqual([un(r, 'f1').statut, un(r, 'f1').cause], ['explique', 'compte exclu : intérêts jugés avec leur prêt']);
+  assert.deepEqual([un(r, 'f1').statut, un(r, 'f1').cause], ['autre-etape', 'compte exclu : intérêts jugés avec leur prêt']);
   assert.equal(un(r, 'f2'), undefined);
-  assert.deepEqual([un(r, 'f3').statut], ['explique']);
+  assert.deepEqual([un(r, 'f3').statut], ['autre-etape']);
   assert.match(un(r, 'f3').cause, /étape 3 : source gerant1/);
   assert.equal(un(r, 'f4'), undefined);
   assert.equal(un(r, 'f5'), undefined);
@@ -74,7 +74,7 @@ test('compte exclu, journal hors juge, intermédiaire : expliqué avec la cause 
 test('produits : crédit du FEC = crédit de banque (signes) ; autre année ignorée', () => {
   const r = ecartsFec({ fec: [F(1, '2025-01-10', '706300', 0, 79900), F(2, '2024-12-10', '706300', 0, 79900)], lignes: [B('b1', '2025-01-10', 79900, '706300')], pieces: [], liens: [], cfg, an: 2025 });
   assert.equal(r.ecarts.length, 0);
-  assert.deepEqual(r.compte, { explique: 0, 'a-prouver': 0 });
+  assert.deepEqual(r.compte, { 'a-prouver': 0, 'autre-etape': 0 });
 });
 
 test('base : écarts rangés avec les liens et rendus par chercher_base table ecarts', async () => {
@@ -98,8 +98,8 @@ test('base : écarts rangés avec les liens et rendus par chercher_base table ec
   assert.equal(c.nombre, 1);
   assert.equal(c.lignes[0].cle, f2);
   assert.equal(c.somme_centimes, 7000);
-  assert.deepEqual(c.compte_ecarts, { explique: 0, 'a-prouver': 1 });
-  assert.equal((await chercherBase({ table: 'ecarts', an: 2025, statut: 'explique' }, { depot: d })).nombre, 0);
+  assert.deepEqual(c.compte_ecarts, { 'a-prouver': 1, 'autre-etape': 0 });
+  assert.equal((await chercherBase({ table: 'ecarts', an: 2025, statut: 'autre-etape' }, { depot: d })).nombre, 0);
   assert.ok((await chercherBase({ table: 'ecarts', an: 2025, statut: 'faux' }, { depot: d })).erreur);
 });
 
@@ -123,7 +123,7 @@ test('relecture 1 : date de pièce du FEC (AAAAMMJJ), avoir, amortissements', ()
   const f1 = { ...F(1, '2025-03-01', '606300', 2400, 0), piece_date: '20250220' };
   const r = ecartsFec({ fec: [f1, F(2, '2025-04-02', '606300', 0, 1500), F(3, '2025-12-31', '681120', 90000, 0, 'DOTATION', 'OD')],
     lignes: [B('b1', '2025-02-25', -2400, null, 'piece'), B('b2', '2025-04-05', 1500, null, 'piece')], pieces, liens, cfg, an: 2025 });
-  assert.deepEqual(r.ecarts.map((x) => [x.cle, x.statut]), [['f3', 'explique']]);
+  assert.deepEqual(r.ecarts.map((x) => [x.cle, x.statut]), [['f3', 'autre-etape']]);
 });
 
 test('relecture 1 : nouveau FEC rangé → écarts périmés ; nombre de faits ≠ lignes du jeu → aucun écart écrit', async () => {
@@ -148,4 +148,23 @@ test('relecture 1 : nouveau FEC rangé → écarts périmés ; nombre de faits �
   const jeu2 = { ...jeu1, fichier: { id: 'y', modifie: null } }, k2 = cleJeu('fec', 2025, jeu2);
   await faits.ajouter([[k2, jeu2], [cleFin('fec', 2025, new Date('2026-01-02T10:00:00Z')), { jeu: k2, version_code: 'fec-1', lignes: 1 }]]);
   assert.match((await chercherBase({ table: 'ecarts', an: 2025 }, { depot: d })).erreur, /FEC du cabinet changé/);
+});
+
+test('relecture 2 : paiement groupé, écart de classement, un paiement = un écart, devis, écriture à 0', () => {
+  const pieces = [P('p1', '2025-03-01', 1999), P('p2', '2025-03-01', 3001)];
+  const liens = [{ piece: 'p1', ligne: 'L', regle: 'groupe', raison: null }, { piece: 'p2', ligne: 'L', regle: 'groupe', raison: null }];
+  const r = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0), F(2, '2025-03-01', '606300', 3001, 0)], lignes: [B('L', '2025-03-04', -5000, null, 'piece')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r.ecarts.length, 0);
+  // ligne lmnp classée 606100 prise par la pièce d'une écriture 606300 : un écart de classement, pas « absente du FEC »
+  const l1 = [{ piece: 'p1', ligne: 'M', regle: 'unique', raison: null }];
+  const r2 = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0)], lignes: [B('M', '2025-03-04', -1999, '606100')], pieces: [pieces[0]], liens: l1, cfg, an: 2025 });
+  assert.equal(r2.ecarts.length, 1);
+  assert.match(r2.ecarts[0].cause, /^classement : écriture du cabinet f1 au compte 606300/);
+  // ligne lmnp non rapprochée reliée à une pièce absente du FEC : un seul écart (banque), la pièce nommée
+  const r3 = ecartsFec({ fec: [], lignes: [B('M', '2025-03-04', -1999, '606100')], pieces: [pieces[0]], liens: l1, cfg, an: 2025 });
+  assert.deepEqual(r3.ecarts.map((x) => [x.sens, x.piece]), [['banque', 'p1']]);
+  assert.match(r3.ecarts[0].cause, /absente du FEC/);
+  // devis jamais « absent du FEC » ; écriture à 0 écartée
+  const r4 = ecartsFec({ fec: [F(9, '2025-05-01', '606300', 0, 0)], lignes: [B('N', '2025-03-04', -700, null, 'piece')], pieces: [P('d1', '2025-03-01', 700, { type: 'devis' })], liens: [{ piece: 'd1', ligne: 'N', regle: 'unique', raison: null }], cfg, an: 2025 });
+  assert.equal(r4.ecarts.length, 0);
 });

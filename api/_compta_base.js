@@ -545,7 +545,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
   return { table, an, ...(domaine ? { domaine } : {}), nombre: lignes.length, somme: euros(somme), somme_centimes: somme,
     ...(table !== 'banque' ? { somme_non_verifiee: euros(sommeNV), somme_non_verifiee_centimes: sommeNV, nombre_non_verifie: lignes.filter((x) => Number.isInteger(x.montant) && nonVerif(x)).length } : {}),
     ...(table !== 'banque' && lignes.some((x) => x.hors_index) ? { hors_index: lignes.filter((x) => x.hors_index).length } : {}),
-    montants: 'centimes signés (pièce : positif = dépense, négatif = avoir ; banque : négatif = débit) ; somme = montants vérifiés sur le texte de la pièce seulement',
+    montants: table === 'ecarts' ? 'centimes signés comme le FEC : débit − crédit (charge positive, produit négatif ; lignes de banque inversées)' : 'centimes signés (pièce : positif = dépense, négatif = avoir ; banque : négatif = débit) ; somme = montants vérifiés sur le texte de la pièce seulement',
     ...enPlus, ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (somme et nombre sur toutes)` } : {}), lignes: lignes.slice(0, max), ms: Date.now() - t0 };
 }
 
