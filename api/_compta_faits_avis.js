@@ -15,6 +15,7 @@ import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
 import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
 import { faitsIfu, jeuIfu, VERSION_IFU } from '../compta/faits/ifu.js';
+import { faits2044, jeu2044, VERSION_2044 } from '../compta/faits/f2044.js';
 import { enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
@@ -27,7 +28,9 @@ const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, an
   avis: { faits: faitsAvis, jeu: jeuAvis, version: VERSION_AVIS, ancienne: (a) => a.avis || null },
   declaration: { faits: faitsDeclaration, jeu: jeuDeclaration, version: VERSION_DECLARATION, ancienne: (a) => (a.cases2042 && a.cases2042.cases) || null },
   // action 41b : IFU de chaque banque, jugés contre la déclaration déposée (jeu « declaration » : informations de l'administration)
-  ifu: { faits: faitsIfu, jeu: jeuIfu, version: VERSION_IFU, ancienne: () => null }
+  ifu: { faits: faitsIfu, jeu: jeuIfu, version: VERSION_IFU, ancienne: () => null },
+  // action 41c2 : 2044 déposée (revenus fonciers), report de la ligne 420 en 4BA jugé dans le jeu « cases41 »
+  f2044: { faits: faits2044, jeu: jeu2044, version: VERSION_2044, ancienne: () => null }
 });
 
 /** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */

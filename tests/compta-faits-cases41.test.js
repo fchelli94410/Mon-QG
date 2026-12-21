@@ -43,7 +43,7 @@ test('41c : preuves égales = juste ; cases sans preuve codée = à prouver avec
   assert.deepEqual(statut(r, '8HW').preuves.banque, ['c|r|1', 'c|r|2', 'c|r|8']);
   // avance : crédit de janvier de l'année suivante seulement (celui de janvier de l'exercice appartient à l'an passé)
   assert.deepEqual(statut(r, 'avance').preuves.banque, ['c|r|5']);
-  assert.match(statut(r, '4BA').raison, /pas encore codée/);
+  assert.match(statut(r, '4BA').raison, /2044/);
   const { jeu } = jeuCases41(AN, base(), new Date('2026-01-01T00:00:00Z'));
   assert.equal(jeu[1].complet, false);
   assert.deepEqual(jeu[1].compteurs, { cases: 7, justes: 5, ecarts: 0, a_prouver: 2 });

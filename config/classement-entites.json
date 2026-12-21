@@ -257,7 +257,12 @@
           },
           "source": "Relevés CA 2025 Chelsy : paiements au cabinet comptable (Fideliance Capex, « facture capex », « Vir Inst vers Capex ») et chèques émis."
         }
-      ]
+      ],
+      "documents": {
+        "compte": "chelsy-ca-courant",
+        "motif": "^\\d{4}-\\d\\d - E-relevé de factures \\(frais bancaires\\) - Chelsy Invest\\.pdf$",
+        "_source": "Lot Chelsy-37a : relevés de factures mensuels CA des frais bancaires, rangés dans le dossier unique des relevés (222 - Banque, sans sous-dossier d'année) ; lus en faits par le lecteur commun (compta/faits/releve-factures.js)"
+      }
     }
   }
 }

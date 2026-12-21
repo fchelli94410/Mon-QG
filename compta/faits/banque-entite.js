@@ -110,7 +110,7 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
   for (const [i, k] of p6) if (i < n) enFace.set(i, tous[k].compte);
   // famille 2 (lot FCI-31b-1) : n° de facture imprimé sur la ligne = n° imprimé sur un relevé de factures contrôlé ; une facture
   // prouve une seule ligne ; la facture est cherchée par son n° dans TOUS les documents, jamais par la date (plan 31b-1 v3)
-  const refs = (/** @type {string} */ l) => [...sansPied(String(l)).matchAll(/(Avoir )?Facture N[°˚o]\s*(\d{13})\b/g)].map((m) => ({ ref: m[2], avoir: !!m[1] }));
+  const refs = (/** @type {string} */ l) => [...sansPied(String(l)).matchAll(/(Avoir )?[Ff]acture N[°˚o]\s*(\d{13})\b/g)].map((m) => ({ ref: m[2], avoir: !!m[1] }));
   /** @type {Map<number, { raison?: string, preuve?: string }>} */ const f2 = new Map();
   const memes = (/** @type {{ ref: string, avoir: boolean }} */ r) => it.filter((y) => y.famille === 2 && y.annee && refs(y.libelle).some((z) => z.ref === r.ref && z.avoir === r.avoir)).length;
   /** @type {Set<string>} */ const utilisees = new Set();

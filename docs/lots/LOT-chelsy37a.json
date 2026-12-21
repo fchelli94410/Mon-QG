@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy37a",
+  "objet": "frais bancaires Chelsy reliés aux relevés de factures de la banque (moteur commun FCI-31b-1) : dossier sans sous-dossier d'année, n° « /facture » en minuscule (feuille de route action 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a0b4909f456dda2fa",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e9c26d6065c7b8213b495d2124e4cadaf99fb01f",
+  "relu": "c4ab7b82fff3f56cbc49f11ac2fdc55b3030d895",
+  "rapport": "docs/lots/LOT-chelsy37a-relecture.md",
+  "rapport_sha256": "a6bfce071725a06b6a301bd71b253d6549e14675c9c1731a5037d4abcaef7f47"
+}
