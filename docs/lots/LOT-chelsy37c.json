@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy37c",
+  "objet": "avoir du cabinet de Chelsy lu par programme (lignes négatives sans clôture) : le 408 de clôture n'est plus rendu « à prouver » par un avoir (feuille de route action 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant abb99bdba95e6c8d3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "06951d81982a29d41c3191ce13c4a0a3d347378a",
+  "relu": "7203a863f51eb4b55c5e509f4512ed82e5c5a358",
+  "rapport": "docs/lots/LOT-chelsy37c-relecture.md",
+  "rapport_sha256": "c6a069059937f805ff3cace4b50ee778a9dad10d7f527201fe6dd05dacf73b1d"
+}
