@@ -123,7 +123,7 @@ test('lot base 4a : relevé fictif équilibré, chaîne tenue, année couverte, 
   assert.equal(r2.complet, true, JSON.stringify(r2));
   const j = (await faits.jeuActif('releves', 2025)).valeur;
   assert.equal(j.complet, true);
-  assert.deepEqual(j.compteurs, { releves: 2, faits: j.compteurs.faits, a_prouver: 0, docs_sans_fait: 0 });
+  assert.deepEqual(j.compteurs, { releves: 2, faits: j.compteurs.faits, a_prouver: 0, docs_sans_fait: 0, doublons: 0, mois_couverts: 12, mois_attendus: 12 });
   const c = j.comptes.find((/** @type {any} */ x) => x.compte === 'ca-fictif');
   assert.equal(c.solde_31_12, 188000);
   assert.equal(c.solde_ouverture, 100000);
@@ -177,6 +177,10 @@ test('lot base 4a : lu une fois = rangé ; 2e passage = 0 lecture, 0 écriture, 
   const releves = ['R1', 'R2'].map((id) => ({ ...meta(id, `${id}.pdf`), texte: id === 'R1' ? R1 : R2, banque: 'CA' }));
   const r3 = await rangerReleves('at', 2025, { releves }, { faits, comptes: COMPTES, lister: liste([{ id: 'R1', nom: 'R1.pdf' }, { id: 'R2', nom: 'R2.pdf' }]), telecharger: async () => { throw new Error('jamais téléchargé'); }, journal: journalDe({ R1, R2 }), maintenant: new Date('2026-01-11T00:00:00Z') });
   assert.equal(r3.ecrites, 0);
+  // lot 38 : le 1er passage complet a écrit l'historique du journal de banque (un jeu, une fin), sans montant
+  const h = await faits.jeuActif('journal-banque', 2025);
+  assert.ok(h && h.valeur.compteurs.releves === 2 && h.valeur.compteurs.releves_incomplets === 0);
+  assert.equal((await faits.tranche('fin:journal-banque:2025:')).length, 1);
 });
 
 test('lot base 4a : relevé de l\'exercice non envoyé, relevé hors des dossiers, empreinte fausse : jamais un faux complet, rien écrit de faux', async () => {

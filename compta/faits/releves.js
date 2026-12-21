@@ -111,6 +111,30 @@ function lectureDesFaits(faits, banque) {
 }
 
 /**
+ * Lot 38 : mois de l'exercice où le compte est actif (mois attendus) et mois dont chaque jour actif est dans la période d'un
+ * relevé équilibré (mois couverts). Fonction pure.
+ * @param {number} an
+ * @param {{ debut?: string | null, fin?: string | null }} c
+ * @param {{ du: string | null, au: string | null, equilibre: boolean | null }[]} releves
+ */
+export function moisCouverts(an, c, releves) {
+  const periodes = releves.filter((r) => r.equilibre === true && r.du && r.au).map((r) => [String(r.du), String(r.au)]);
+  let attendus = 0, couverts = 0;
+  for (let m = 1; m <= 12; m++) {
+    const mm = String(m).padStart(2, '0'), der = new Date(Date.UTC(an, m, 0)).getUTCDate();
+    const jours = [];
+    for (let d = 1; d <= der; d++) {
+      const j = `${an}-${mm}-${String(d).padStart(2, '0')}`;
+      if ((!c.debut || c.debut <= j) && (!c.fin || c.fin >= j)) jours.push(j);
+    }
+    if (!jours.length) continue;
+    attendus++;
+    if (jours.every((j) => periodes.some(([du, au]) => du <= j && j <= au))) couverts++;
+  }
+  return { mois_couverts: couverts, mois_attendus: attendus };
+}
+
+/**
  * Jeu « releves » de l'exercice.
  * @param {number} an
  * @param {{ comptes: { id: string, banque: string, debut?: string | null, fin?: string | null, numeros?: boolean }[],
@@ -168,6 +192,11 @@ export function jeuReleves(an, e, maintenant, nom = 'releves') {
       }
     }
     const ordre = [...lectures].sort((a, b) => String(a.au).localeCompare(String(b.au)));
+    // lot 38 : doublon = même compte, même date d'arrêté (règle mesurée sur les relevés réels : un chevauchement de périodes
+    // est normal chez certaines banques, qui reprennent le jour d'arrêté précédent)
+    let doublons = 0;
+    ordre.forEach((l, i) => { if (i && ordre[i - 1].au === l.au) { doublons++; aProuver.push({ compte: c.id, doc: l.doc, raison: `relevé en double (même date d'arrêté que ${ordre[i - 1].doc})` }); } });
+    const mois = moisCouverts(an, c, releves);
     // lot FCI-30 : compte dont la banque numérote ses relevés (config numeros) : numéros consécutifs dans l'année (du relevé
     // qui la termine), repartant à 1 l'année suivante ; numéro absent = continuité à prouver (la chaîne des soldes est jugée à part)
     if (c.numeros) ordre.forEach((l, i) => {
@@ -192,7 +221,7 @@ export function jeuReleves(an, e, maintenant, nom = 'releves') {
       const s = soldeFinAnnee(ordre, an);
       if (s.ok) { solde = /** @type {number} */ (s.solde); ouverture = /** @type {number} */ (s.debut); } else aProuver.push({ compte: c.id, doc: null, raison: `solde au 31/12 : ${s.ecart}` });
     }
-    comptes.push({ compte: c.id, banque: c.banque, releves, chaine: ch.ok, debut_couvert: !!debutOk, fin_couverte: !!finOk, solde_31_12: solde, solde_ouverture: ouverture, cartes });
+    comptes.push({ compte: c.id, banque: c.banque, releves, chaine: ch.ok, debut_couvert: !!debutOk, fin_couverte: !!finOk, solde_31_12: solde, solde_ouverture: ouverture, cartes, doublons, ...mois });
   }
   const docsSansFait = tries.filter((d) => !d.faits.length).length;
   const nbFaits = tries.reduce((s, d) => s + d.faits.length, 0);
@@ -203,10 +232,41 @@ export function jeuReleves(an, e, maintenant, nom = 'releves') {
     docs: tries.map((d) => ({ doc: d.doc, compte: d.compte, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha, faits: d.faits.length, journal: e.journal.has(d.doc.split(':')[1]) })),
     manquants: e.manquants.map((m) => ({ compte: m.compte, id: m.id })),
     comptes, a_prouver: aProuver, docs_sans_fait: docsSansFait,
-    compteurs: { releves: tries.length, faits: nbFaits, a_prouver: aProuver.length, docs_sans_fait: docsSansFait },
+    compteurs: { releves: tries.length, faits: nbFaits, a_prouver: aProuver.length, docs_sans_fait: docsSansFait,
+      doublons: comptes.reduce((s, c) => s + c.doublons, 0), mois_couverts: comptes.reduce((s, c) => s + c.mois_couverts, 0), mois_attendus: comptes.reduce((s, c) => s + c.mois_attendus, 0) },
     complet: aProuver.length === 0 && docsSansFait === 0
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin(nom, an, maintenant), { jeu: jeu[0], version_code: VERSION_RELEVES, releves: tries.length, a_prouver: aProuver.length, docs_sans_fait: docsSansFait }]);
+  return { jeu, fin };
+}
+
+/**
+ * Lot 38 (métrique 11c) : historique du journal de banque de l'exercice, en ajout seul. Le jeu ne garde que l'état (par relevé :
+ * compte, opérations imprimées, lignes en base ; aucun montant) ; même état = même clé = rien d'écrit. La fin, écrite seulement
+ * quand le jeu actif diffère, compte depuis le jeu actif précédent : relevés déjà connus, lignes ajoutées sur ces relevés
+ * (réimport ou reprise d'un chargement coupé), relevés nouveaux et leurs lignes. Fonction pure.
+ * @param {number} an
+ * @param {Map<string, { releve: any, lignes: any[] }>} journal en-têtes et lignes, par empreinte du relevé
+ * @param {{ cle: string, valeur: any } | null} actif jeu actif précédent (même nom, même exercice)
+ * @param {Date} maintenant
+ * @param {string} [nom]
+ */
+export function jeuJournalBanque(an, journal, actif, maintenant, nom = 'journal-banque') {
+  const releves = [...journal].filter(([, x]) => x && x.releve).map(([releve, x]) => ({ releve, compte: String(x.releve.compte ?? ''), operations: Number(x.releve.operations), lignes: x.lignes.length }))
+    .sort((a, b) => a.releve.localeCompare(b.releve));
+  const contenu = {
+    regle: 'journal de banque de l\'exercice : par relevé (empreinte du PDF), opérations imprimées et lignes en base (compta_lignes, version du lecteur) ; aucune ligne ajoutée sur un relevé déjà connu = aucun réimport',
+    version_code: VERSION_RELEVES, releves,
+    compteurs: { releves: releves.length, lignes: releves.reduce((s, r) => s + r.lignes, 0), lignes_attendues: releves.reduce((s, r) => s + r.operations, 0), releves_incomplets: releves.filter((r) => r.lignes !== r.operations).length }
+  };
+  const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
+  if (actif && actif.cle === jeu[0]) return { jeu, fin: null };
+  const avant = new Map(((actif && actif.valeur && actif.valeur.releves) || []).map((/** @type {any} */ r) => [r.releve, r.lignes]));
+  const connus = releves.filter((r) => avant.has(r.releve)), nouveaux = releves.filter((r) => !avant.has(r.releve));
+  const fin = /** @type {[string, any]} */ ([cleFin(nom, an, maintenant), { jeu: jeu[0], version_code: VERSION_RELEVES, precedent: actif ? actif.cle : null,
+    releves_connus: connus.length, lignes_ajoutees_connus: connus.reduce((s, r) => s + Math.max(0, r.lignes - Number(avant.get(r.releve))), 0),
+    lignes_retirees_connus: connus.reduce((s, r) => s + Math.max(0, Number(avant.get(r.releve)) - r.lignes), 0),
+    releves_nouveaux: nouveaux.length, lignes_nouveaux: nouveaux.reduce((s, r) => s + r.lignes, 0) }]);
   return { jeu, fin };
 }
