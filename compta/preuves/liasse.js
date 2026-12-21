@@ -108,7 +108,9 @@ const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includ
  * @param {{ an: number, fec: any[], ecarts: any, verdicts: { ligne: string, verdict: string }[], lignes: any[], pieces: any[], acceptes: { source: string, statut: string }[],
  *   juge: { texte: string, fichier: string, sha256: string, accuse?: string|null, plus_recentes?: string[] } | null, biensQuotePart?: string[], journauxOuverture?: string[], regles: any[],
  *   sources?: Record<string, { prouvee: boolean, raison: string }>,
- *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null }} e
+ *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null,
+ *   prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
+ * prets (lot A-4) : entrées du contrôle des intérêts par prêt (api/_compta_liasse_juge.js › pretsPourLiasse) ; absent = 661 à prouver
  * fiscal (lot 29) : ard = stock d'amortissements non déduits au début (ligne H de l'état 39 C de l'an dernier, lu sur la plaquette
  * N-1, euros) ; regime = régime d'imposition lu sur l'accusé de dépôt ; reintegrer / deduire = totalisations lues sur les annexes
  * « Divers à réintégrer / à déduire » du juge (null = non lues).

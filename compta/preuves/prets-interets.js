@@ -139,7 +139,7 @@ export function controleInterets({ an, prets, tableaux, lus, quotesParts, fec })
     let brut = 0; /** @type {any[]} */ const docs = [];
     for (const t of tri) {
       const r = interetsTableau(lus[t.pret].texte, t.lecteur, an, t.periode || {});
-      if (!r.ok) return { ...base, tableau: null, statut: 'illisible', cause: `tableau ${t.pret} : ${r.raison}` };
+      if (!r.ok || r.interets === undefined) return { ...base, tableau: null, statut: 'illisible', cause: `tableau ${t.pret} : ${'raison' in r ? r.raison : 'intérêts non lus'}` };
       const taux = t.quotePart ? quotesParts[t.quotePart].taux : 1;
       brut += r.interets * taux;
       docs.push({ tableau: t.pret, du: r.du, au: r.au, interets: r.interets, capital: r.capital, echeances: r.nb, taux, sha256: lus[t.pret].sha256 || null });
@@ -150,5 +150,5 @@ export function controleInterets({ an, prets, tableaux, lus, quotesParts, fec })
     if (c) return { ...lu, statut: 'a-corriger', cause: String(c.cause_interets), source: String(c.source) };
     return { ...lu, statut: 'a-prouver', cause: 'intérêts lus sur le tableau ≠ écritures 661 du FEC, écart sans cause écrite' };
   });
-  return { prets: res, non_attribuees: nonAttribuees, tableau_centimes: res.every((x) => Number.isInteger(x.tableau)) ? res.reduce((t, x) => t + x.tableau, 0) : null };
+  return { prets: res, non_attribuees: nonAttribuees, tableau_centimes: res.every((x) => Number.isInteger(x.tableau)) ? res.reduce((t, x) => t + (x.tableau || 0), 0) : null };
 }
