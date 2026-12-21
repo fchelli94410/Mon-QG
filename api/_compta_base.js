@@ -32,7 +32,7 @@ export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds'
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens', 'plateformes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_abritel.js)
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -376,9 +376,10 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     if (b && b.maj) enPlus.maj = b.maj;
   } else if (table === 'plateformes') {
     // lot base 3 : vue à plat du jeu actif (faits rangés en ajout seul), aucun calcul ici ; q = nom de la plateforme
-    const plateforme = ['abritel'].find((x) => q.split(/\s+/).includes(x));
-    if (!plateforme) return { erreur: 'plateforme à donner dans q (abritel)' };
-    const { lignesPlateforme } = await import('./_compta_faits_abritel.js');
+    const { lignesPlateforme, LECTEURS_PLATEFORMES } = await import('./_compta_faits_plateformes.js');
+    const connues = Object.keys(LECTEURS_PLATEFORMES);
+    const plateforme = connues.find((x) => q.split(/\s+/).includes(x));
+    if (!plateforme) return { erreur: `plateforme à donner dans q (${connues.join(', ')})` };
     const r = await lignesPlateforme(plateforme, an, faits);
     // autres mots de q : bien (« abritel arles ») ou n° de réservation
     const mots = q.split(/\s+/).filter((w) => w && w !== plateforme);
@@ -386,6 +387,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       && (!a.bien || memeBien(x.bien, a.bien)) && (!a.mois || String(x.date || '').startsWith(String(a.mois)));
     lignes = r.lignes.filter(sansQ).map((/** @type {any} */ l) => ({ ...l, montant: l.brut, montant_verifie: true }));
     Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,
+      complet: r.complet, ...(r.jeu && !r.complet ? { incomplet: `${r.a_prouver.length} ligne(s) de l'exercice à prouver, hors de la somme` } : {}),
       ...(r.jeu ? {} : { note: 'aucun passage complet du robot « Comptes intermédiaires » pour cet exercice' }) });
   } else {
     const [liens, b, pieces] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-banque:${an}`), piecesDeLAnnee(depot, an, domaine)]);

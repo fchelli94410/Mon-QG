@@ -13,9 +13,13 @@
 
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { LECTEURS, VERSION_PIECES } from './pieces.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
+const req = createRequire(import.meta.url);
+/** versions des lecteurs qui rangent des faits (lot base 3 : une plateforme par clé, hors « fec ») */
+const LECTEURS_FAITS = req('../../config/lecteurs.json');
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -53,10 +57,12 @@ async function main() {
   const ff = await appli(`op=fecfaits&an=${AN}`, {});
   if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
   else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
-  // lot base 3 : export Abritel en faits, jeu « abritel » comparé aux faits du FEC (après le FEC : il s'en sert)
-  const fa = await appli(`op=abritelfaits&an=${AN}`, {});
-  if (!fa.ok) { bloquants++; console.log(`::error::Abritel en faits : ${sansChiffre(fa.erreur)}`); }
-  else console.log(`Abritel en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
+  // lot base 3 : exports des plateformes qui ont un lecteur en faits (config/lecteurs.json), après le FEC (ils s'en servent)
+  for (const id of Object.keys(LECTEURS_FAITS).filter((k) => k !== 'fec' && !k.startsWith('_'))) {
+    const fa = await appli(`op=plateformefaits&source=${encodeURIComponent(id)}&an=${AN}`, {});
+    if (!fa.ok) { bloquants++; console.log(`::error::${id} en faits : ${sansChiffre(fa.erreur)}`); }
+    else console.log(`${id} en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, ${fa.horsExercice} hors exercice, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
+  }
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {
     const lire = LECTEURS[s.lecteur];

@@ -45,8 +45,9 @@ export function faitsAbritel(f) {
   /** @type {[string, any][]} */ const faits = [];
   for (const { pos, cells: c } of lignes) {
     if (c.length !== tete.length) throw new Error('Abritel : ligne coupée ou décalée (nombre de colonnes différent de l\'en-tête)');
-    const date = dateLongue(c[i.paiement_le]);
-    if (!date) throw new Error('Abritel : date de paiement illisible');
+    // date vide = réservation pas encore payée : fait sans date, « à prouver » dans le jeu ; date présente mais illisible = erreur
+    const date = String(c[i.paiement_le] || '').trim() === '' ? null : dateLongue(c[i.paiement_le]);
+    if (date === undefined || (date === null && String(c[i.paiement_le] || '').trim() !== '')) throw new Error('Abritel : date de paiement illisible');
     const brut = centimes(c[i.brut], 'montant brut'), deductions = centimes(c[i.deductions], 'déductions'), paiement = centimes(c[i.paiement], 'montant du paiement');
     faits.push([cleFait({ type: 'abritel', sha: docSha, position: pos, version: VERSION_ABRITEL }), {
       date, reference: c[i.reservation] || null, montant: paiement, devise: c[i.devise] || null,
@@ -61,30 +62,48 @@ export function faitsAbritel(f) {
 /**
  * Jeu « abritel » de l'exercice, depuis les faits de chaque export (le plus récent d'abord pour le dédoublonnage) et les faits
  * « fec » du jeu actif. Règles lues dans config : proprietes (n° → bien), annee (« paiement »), fec.totaux (comptes, sens, libellé).
- * @param {number} an @param {{ doc: string, modifie: string | null, id: string, faits: [string, any][] }[]} exports
+ * @param {number} an @param {{ doc: string, modifie: string | null, id: string, faits: [string, any][], courant?: boolean }[]} exports
  * @param {any} source config/intermediaires.json › sources[abritel] @param {{ fec: [string, any][] | null, jeuFec: string | null }} fec
  * @param {Date} maintenant
  */
 export function jeuAbritel(an, exports, source, fec, maintenant) {
   if (source.annee !== 'paiement') throw new Error('Abritel : règle d\'année absente de la configuration (annee = « paiement »)');
   const recents = [...exports].sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')) || a.doc.localeCompare(b.doc));
-  const vus = new Set(), lignes = [], doublons = [], aProuver = [];
-  for (const e of recents) for (const [cle, v] of e.faits) {
-    if (!String(v.date).startsWith(`${an}-`)) continue;
-    const k = `${v.reference}|${v.date}|${v.champs.paiement}`;
-    if (vus.has(k)) { doublons.push(cle); continue; }
-    vus.add(k);
-    const bien = source.proprietes?.[v.champs.propriete] || null;
-    if (!bien) { aProuver.push({ fait: cle, raison: 'propriété inconnue de la configuration' }); continue; }
-    if (v.champs.brut - v.champs.deductions !== v.champs.paiement) { aProuver.push({ fait: cle, raison: 'brut − déductions ≠ paiement' }); continue; }
-    lignes.push({ fait: cle, bien, mois: v.date.slice(0, 7), date: v.date, reservation: v.reference, brut: v.champs.brut, frais: v.champs.deductions, paiement: v.champs.paiement });
+  // doublons seulement ENTRE exports (exports cumulés) : dans un même export, deux lignes identiques sont deux paiements ;
+  // pour chaque clé, on garde le plus grand nombre d'occurrences vu dans un même document (le plus récent d'abord)
+  /** @type {Map<string, number>} */ const pris = new Map();
+  const lignes = [], doublons = [], aProuver = [];
+  let horsExercice = 0;
+  for (const e of recents) {
+    /** @type {Map<string, number>} */ const local = new Map();
+    for (const [cle, v] of e.faits) {
+      if (v.date == null) { if (e.courant !== false) aProuver.push({ fait: cle, raison: 'date de paiement absente (pas encore payé ?)' }); continue; }
+      if (!String(v.date).startsWith(`${an}-`)) { horsExercice++; continue; }
+      const k = `${v.reference}|${v.date}|${v.champs.paiement}`;
+      const n = (local.get(k) || 0) + 1; local.set(k, n);
+      if (n <= (pris.get(k) || 0)) { doublons.push(cle); continue; }
+      const bien = Object.hasOwn(source.proprietes || {}, String(v.champs.propriete)) ? source.proprietes[v.champs.propriete] : null;
+      if (!bien) { aProuver.push({ fait: cle, raison: 'propriété inconnue de la configuration' }); continue; }
+      if (!v.reference) { aProuver.push({ fait: cle, raison: 'n° de réservation absent' }); continue; }
+      if (v.devise !== (source.devise || 'EUR')) { aProuver.push({ fait: cle, raison: 'devise différente de celle de la configuration' }); continue; }
+      if (v.champs.brut - v.champs.deductions !== v.champs.paiement) { aProuver.push({ fait: cle, raison: 'brut − déductions ≠ paiement' }); continue; }
+      lignes.push({ fait: cle, bien, mois: v.date.slice(0, 7), date: v.date, reservation: v.reference, brut: v.champs.brut, frais: v.champs.deductions, paiement: v.champs.paiement });
+    }
+    for (const [k, n] of local) if (n > (pris.get(k) || 0)) pris.set(k, n);
   }
+  // une même réservation payée à la même date avec deux montants différents (export corrigé) : signalée, pas additionnée en silence
+  const parResa = new Map();
+  for (const l of lignes) { const k = `${l.reservation}|${l.date}`; parResa.set(k, [...(parResa.get(k) || []), l]); }
+  for (const g of parResa.values()) if (g.length > 1 && new Set(g.map((/** @type {any} */ x) => x.paiement)).size > 1) for (const l of g) aProuver.push({ fait: l.fait, raison: 'même réservation et même date, montants différents selon les exports' });
+  const exclus = new Set(aProuver.map((x) => x.fait));
+  for (let j = lignes.length - 1; j >= 0; j--) if (exclus.has(lignes[j].fait)) lignes.splice(j, 1);
   lignes.sort((a, b) => a.date.localeCompare(b.date) || a.fait.localeCompare(b.fait));
   /** @type {Record<string, { brut: number, frais: number, paiement: number, lignes: number }>} */ const parBien = {};
   for (const l of lignes) { const t = parBien[l.bien] || (parBien[l.bien] = { brut: 0, frais: 0, paiement: 0, lignes: 0 }); t.brut += l.brut; t.frais += l.frais; t.paiement += l.paiement; t.lignes++; }
   /** @type {Record<string, { export: number, fec: number | null, ecart: number | null }>} */ const comparaison = {};
   for (const [cleTotal, g] of Object.entries(/** @type {Record<string, any>} */ (source.fec?.totaux || {}))) {
     const [genre, bien] = cleTotal.split(':');
+    if (genre !== 'brut' && genre !== 'frais') throw new Error('Abritel : total de comparaison inconnu dans la configuration (brut ou frais)');
     const lu = parBien[bien] ? (genre === 'brut' ? parBien[bien].brut : parBien[bien].frais) : 0;
     let total = null;
     if (fec.fec) {
@@ -96,8 +115,8 @@ export function jeuAbritel(an, exports, source, fec, maintenant) {
   }
   const contenu = {
     regle: 'ligne Abritel dans l\'exercice de sa date de paiement ; bien = n° de propriété (config) ; une ligne par réservation + date + montant payé, document le plus récent ; brut et frais (déductions) par bien ; comparaison aux faits « fec » du jeu actif (comptes et libellé de config)',
-    version_code: VERSION_ABRITEL, docs: recents.map((e) => ({ doc: e.doc, id: e.id, modifie: e.modifie })), jeu_fec: fec.jeuFec,
-    lignes, par_bien: parBien, comparaison, doublons: doublons.length, a_prouver: aProuver, docs_sans_fait: exports.filter((e) => !e.faits.length).length
+    version_code: VERSION_ABRITEL, config: { annee: source.annee ?? null, proprietes: source.proprietes ?? null, fec: source.fec ?? null }, docs: recents.map((e) => ({ doc: e.doc, id: e.id, modifie: e.modifie })), jeu_fec: fec.jeuFec,
+    lignes, par_bien: parBien, comparaison, doublons: doublons.length, hors_exercice: horsExercice, a_prouver: aProuver, docs_sans_fait: exports.filter((e) => !e.faits.length).length
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu('abritel', an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin('abritel', an, maintenant), { jeu: jeu[0], version_code: VERSION_ABRITEL, lignes: lignes.length }]);

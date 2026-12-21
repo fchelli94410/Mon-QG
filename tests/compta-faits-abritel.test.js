@@ -1,10 +1,10 @@
-// Lot base 3 (21/12/2026) : export Abritel rangé en faits (compta/faits/abritel.js, api/_compta_faits_abritel.js). Tests écrits
+// Lot base 3 (21/12/2026) : export Abritel rangé en faits (compta/faits/abritel.js, api/_compta_faits_plateformes.js). Tests écrits
 // avant le code : valeurs imprimées seulement (jamais le nom du voyageur ni l'adresse), exercice = date de paiement (config),
 // exports cumulés dédoublonnés, comparaison aux faits « fec » du jeu actif, 2e passage = 0 lecture, vue à plat pour chercher_base.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { faitsAbritel, jeuAbritel, lignesCsv } from '../compta/faits/abritel.js';
-import { rangerAbritel, lignesPlateforme } from '../api/_compta_faits_abritel.js';
+import { rangerAbritel, lignesPlateforme } from '../api/_compta_faits_plateformes.js';
 import { rangerFec } from '../api/_compta_faits_fec.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 
@@ -88,4 +88,45 @@ test('lot base 3 : chercher_base table « plateformes » = vue à plat du jeu ac
   assert.match((await chercherBase({ table: 'plateformes', an: 2025, q: 'airbnb' }, { depot, faits })).erreur, /plateforme/);
   const vide = await chercherBase({ table: 'plateformes', an: 2024, q: 'abritel' }, { depot, faits });
   assert.equal(vide.lignes.length, 0); assert.match(vide.note, /aucun passage complet/);
+});
+
+test('relecture 1 : doublons seulement entre exports, lignes identiques d\'un même export gardées, fichiers identiques une fois', async () => {
+  const deux = [TETE, l('111', 'HA-A', '2 août 2025', '300.00', '30.00', '270.00'), l('111', 'HA-A', '2 août 2025', '300.00', '30.00', '270.00')].join('\n') + '\n';
+  const a = faitsAbritel({ octets: Buffer.from(deux), ...f1 });
+  const { jeu } = jeuAbritel(2025, [{ doc: a.doc[0], ...f1, faits: a.faits }, { doc: a.doc[0], id: 'F2', modifie: '2026-11-01T00:00:00Z', faits: a.faits }], SOURCE, { fec: null, jeuFec: null }, new Date('2026-12-01T00:00:00Z'));
+  assert.equal(jeu[1].lignes.length, 2, 'deux paiements du même export'); assert.equal(jeu[1].doublons, 2);
+  const faits = creerFaits(stockageMemoire());
+  const f2 = { id: 'F2', nom: 'copie (1).csv', modifie: '2026-10-22T00:00:00Z' };
+  const r = await rangerAbritel('jeton', 2025, { faits, source: SOURCE, lister: async () => ({ ok: true, sources: [{ id: 'abritel', annee: [f1, f2] }] }), telecharger: async () => Buffer.from(CSV), maintenant: new Date('2026-12-01T00:00:00Z') });
+  assert.equal(r.ok, true); assert.equal(r.lignes, 3);
+});
+
+test('relecture 1 : sans date = à prouver ; date illisible = erreur ; devise, genre inconnu, hors exercice, export de l\'an d\'avant', async () => {
+  const sansDate = CSV.replace('"5 mars 2025"', '""');
+  const a = faitsAbritel({ octets: Buffer.from(sansDate), ...f1 });
+  assert.equal(a.faits[2][1].date, null);
+  assert.throws(() => faitsAbritel({ octets: Buffer.from(CSV.replace('"5 mars 2025"', '"mars"')), ...f1 }), /date de paiement illisible/);
+  const usd = faitsAbritel({ octets: Buffer.from(CSV.replace(/"EUR"/, '"USD"')), ...f1 });
+  const { jeu } = jeuAbritel(2025, [{ doc: usd.doc[0], ...f1, faits: usd.faits, courant: true }], SOURCE, { fec: null, jeuFec: null }, new Date('2026-12-01T00:00:00Z'));
+  assert.ok(jeu[1].a_prouver.some((x) => /devise/.test(x.raison))); assert.equal(jeu[1].hors_exercice, 1);
+  assert.throws(() => jeuAbritel(2025, [], { ...SOURCE, fec: { totaux: { 'net:a': { comptes: ['1'], sens: 'credit' } } } }, { fec: null, jeuFec: null }, new Date()), /inconnu/);
+  const faits = creerFaits(stockageMemoire());
+  const vieux = { id: 'F0', nom: '2024.csv', modifie: '2025-01-05T00:00:00Z' };
+  const r = await rangerAbritel('jeton', 2026, { faits, source: SOURCE, lister: async () => ({ ok: true, sources: [{ id: 'abritel', annee: [], precedente: [vieux] }] }), telecharger: async () => Buffer.from(CSV), maintenant: new Date('2026-12-01T00:00:00Z') });
+  assert.equal(r.lignes, 1, 'paiement 2026 lu dans l\'export de 2025'); assert.equal(r.aProuver, 0, 'pas de « sans date » tiré de l\'export de l\'an d\'avant');
+});
+
+test('relecture 1 : changement des règles de config = jeu refait, règles gardées dans le jeu ; incomplet dit par la vue', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const src0 = { ...SOURCE, proprietes: { 111: 'a' } };
+  const d = { faits, lister: async () => ({ ok: true, sources: [{ id: 'abritel', annee: [f1] }] }), telecharger: async () => Buffer.from(CSV), maintenant: new Date('2026-12-01T00:00:00Z') };
+  const r1 = await rangerAbritel('jeton', 2025, { ...d, source: src0 });
+  assert.equal(r1.aProuver, 1);
+  assert.equal((await lignesPlateforme('abritel', 2025, faits)).complet, false);
+  const r2 = await rangerAbritel('jeton', 2025, { ...d, source: SOURCE, maintenant: new Date('2026-12-01T00:05:00Z') });
+  assert.equal(r2.deja, false); assert.equal(r2.aProuver, 0);
+  const v = await lignesPlateforme('abritel', 2025, faits);
+  assert.equal(v.complet, true); assert.deepEqual((await faits.jeuActif('abritel', 2025)).valeur.config.proprietes, SOURCE.proprietes);
+  const r3 = await rangerAbritel('jeton', 2025, { ...d, source: SOURCE, maintenant: new Date('2026-12-01T00:06:00Z') });
+  assert.equal(r3.deja, true);
 });
