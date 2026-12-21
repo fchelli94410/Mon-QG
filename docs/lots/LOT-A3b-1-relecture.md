@@ -1,0 +1,8 @@
+Verdict : pro
+
+Lot A-3b-1 (action 14 de la feuille de route) : lecture gratuite des scans par le robot « Classement » améliorée. Nouveau compta/preuves/ocr-page.js (page jugée complète seulement si tous les mots sont lus avec confiance ≥ 60 et presque aucune encre hors des mots) ; lecture.mjs : OCR à 300 dpi avec orientation (psm 0) et rotation, psm 3, 30 pages au plus ; lecteurs xls (xls2csv), doc (catdoc), msg (msgconvert) ; réemploi des lectures déjà complètes quand seule la version OCR change ; schéma fermé de la mémoire du robot étendu aux champs vt et vierges (validés).
+Relu en lecture seule par l'agent indépendant ab5de310c9ea151f2 (Sonnet). Base 0c86e2b7dc4af560f2c41e8f643af0114ecc721b, relu e0203097bef958067e53fa40547716c6c2434095.
+0 GRAVE. Aucun lien pièce-banque ne naît d'un texte illisible ou partiel, aucun lien par montant seul ; commandes externes sans shell (tableaux d'arguments), dossiers temporaires nettoyés, délais et tampons bornés ; aucune donnée réelle (montants de test marqués inventé).
+MOYEN reportés au lot A-3b-2 : (1) la version du texte ne couvre pas les lecteurs xls/doc/msg ni les versions des outils : une correction future de ces lecteurs ne ferait pas relire ; (2) version 0fcd95d7821ac93b acceptée en dur pour le réemploi, à ne plus étendre ; (3) page sans mot et presque sans encre jugée blanche (seuil mesuré sur 6 scans), atténué : l'absence reste « non prouvée ».
+FAIBLE reportés : trace quand l'orientation est indisponible ; plafond de taille de page pdftoppm ; durée pire cas d'une page ; tests de bout en bout de la rotation et de la limite de 30 pages.
+Tests du lot : 39/39 ; npm test complet 5 453 réussis, 0 échec ; contrôle des montants : 0 erreur.

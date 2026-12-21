@@ -213,24 +213,28 @@ const lettresDe = (/** @type {string} */ t) => (String(t || '').match(/[A-Za-zÀ
  * Pages d'une pièce sans vrai texte (moins de 40 lettres : scan, ou couche de texte réduite à un code-barres) relues par OCR,
  * page par page : chaque page relue REMPLACE sa page (jamais une 2e copie d'une page déjà lue, qui doublerait ses factures).
  * Au plus `max` pages relues ; une page qui reste sans vrai texte est « non lue ».
+ * Lot A-3b-1 : ocr(i) peut rendre { texte, vierge, complete } (compta/preuves/ocr-page.js › jugerPage) : une page blanche est comptée
+ * dans `vierges` (rien à lire), une page courte dont toute l'encre est dans des mots lus est « relue » ; un simple texte est jugé comme avant.
  * @param {string} texte texte du PDF, pages séparées par '\f' @param {number|null} nPages nombre de pages (pdfinfo)
- * @param {(i: number) => string} ocr texte OCR de la page i (0 = 1re) @param {number} [max]
- * @returns {{ texte: string, relues: number, nonLues: number }}
+ * @param {(i: number) => string | { texte: string, vierge?: boolean, complete?: boolean }} ocr texte OCR de la page i (0 = 1re) @param {number} [max]
+ * @returns {{ texte: string, relues: number, nonLues: number, vierges: number }}
  */
 export function relireParOcr(texte, nPages, ocr, max = 3) {
   const pages = String(texte || '').split('\f');
   if (pages.length > 1 && !pages[pages.length - 1].trim()) pages.pop(); // '\f' final de pdftotext
   if (Number.isInteger(nPages) && /** @type {number} */ (nPages) > pages.length) while (pages.length < /** @type {number} */ (nPages)) pages.push('');
-  let relues = 0, nonLues = 0, essais = 0;
+  let relues = 0, nonLues = 0, essais = 0, vierges = 0;
   for (let i = 0; i < pages.length; i++) {
     if (lettresDe(pages[i]) >= 40) continue;
     if (essais >= max) { nonLues++; continue; }
     essais++;
-    const t = String(ocr(i) || '');
-    if (lettresDe(t) >= 40) { pages[i] = t; relues++; } else nonLues++;
+    const o = ocr(i);
+    const r = o && typeof o === 'object' ? o : { texte: String(o || '') };
+    const t = String(r.texte || '');
+    if (lettresDe(t) >= 40 || (r.complete === true && lettresDe(t) > 0)) { pages[i] = t; relues++; } else if (r.vierge === true) { pages[i] = ''; vierges++; } else nonLues++;
   }
   if (nPages === null && !lettresDe(pages.join(''))) nonLues = Math.max(nonLues, 1); // nombre de pages inconnu et rien lu
-  return { texte: pages.join('\f'), relues, nonLues };
+  return { texte: pages.join('\f'), relues, nonLues, vierges };
 }
 
 /**
