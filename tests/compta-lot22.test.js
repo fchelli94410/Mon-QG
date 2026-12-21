@@ -168,3 +168,13 @@ test('relecture 2 : paiement groupé, écart de classement, un paiement = un éc
   const r4 = ecartsFec({ fec: [F(9, '2025-05-01', '606300', 0, 0)], lignes: [B('N', '2025-03-04', -700, null, 'piece')], pieces: [P('d1', '2025-03-01', 700, { type: 'devis' })], liens: [{ piece: 'd1', ligne: 'N', regle: 'unique', raison: null }], cfg, an: 2025 });
   assert.equal(r4.ecarts.length, 0);
 });
+
+test('relecture 3 : paiement groupé sur une ligne lmnp du même compte ; pièce du groupe absente du FEC', () => {
+  const pieces = [P('p1', '2025-03-01', 1999), P('p2', '2025-03-01', 3001)];
+  const liens = [{ piece: 'p1', ligne: 'L', regle: 'groupe', raison: null }, { piece: 'p2', ligne: 'L', regle: 'groupe', raison: null }];
+  const fec = [F(1, '2025-03-01', '606300', 1999, 0, 'A'), F(2, '2025-03-01', '606300', 3001, 0, 'B')];
+  const r = ecartsFec({ fec, lignes: [B('L', '2025-03-04', -5000, '606300')], pieces, liens, cfg, an: 2025 });
+  assert.deepEqual(r.ecarts, []);
+  const r2 = ecartsFec({ fec: [fec[0]], lignes: [B('L', '2025-03-04', -5000, null, 'piece')], pieces, liens, cfg, an: 2025 });
+  assert.deepEqual(r2.ecarts.map((x) => [x.sens, x.cle, x.statut]), [['piece', 'p2', 'a-prouver']]);
+});

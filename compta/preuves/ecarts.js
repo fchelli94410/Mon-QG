@@ -96,6 +96,8 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   /** @type {Set<string>} */ const enEcart = new Set();
   for (const { c, p } of parC) for (const l of p.droite) {
     const x = parPiece.get(l.id), q = pieceDeLigne.get(l.id);
+    // relecture 3 : paiement groupé du même compte, payé par les pièces de ses écritures : pas d'écart
+    if (x && x.compte === c) continue;
     if (!x) enEcart.add(l.id);
     ecart({ cle: l.id, sens: 'banque', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, ...(x ? { piece: x.piece.cle } : q ? { piece: q.cle } : {}), statut: 'a-prouver',
       cause: x ? `classement : écriture du cabinet ${x.ecriture} au compte ${x.compte} (pièce ${x.piece.vendeur} du ${x.piece.date}), notre ligne classée ${c} (règle ${l.regle || '?'})`
@@ -105,7 +107,7 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   for (const pc of lmnp) {
     // relecture 1 (MOYEN) : pièce dont le paiement est une ligne déjà rapprochée d'une écriture : elle est au FEC
     const ls = lignesDe(pc);
-    if (prises.has(pc.cle) || !aDe(pc.date) || !ls.length || ls.some((id) => lignesPrises.has(id) || enEcart.has(id) || parPiece.has(id))) continue;
+    if (prises.has(pc.cle) || !aDe(pc.date) || !ls.length || ls.some((id) => lignesPrises.has(id) || enEcart.has(id))) continue;
     ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC (aucune écriture au même montant datée du jour de la pièce)` });
   }
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(STATUTS_ECARTS.map((s) => [s, 0]));
