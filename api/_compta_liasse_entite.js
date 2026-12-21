@@ -48,8 +48,8 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
 /**
  * Lot C2-2b2b-1 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2b2b-1.md v2 relu « pro ») : chercher_base, table « liasse » avec un
  * domaine d'entité : lignes du jeu actif « liasse-appli-<e> », une par case de la liste commune, sans aucun calcul (lecture du jeu ;
- * fraîcheur = comparaison des clés des jeux sources). Limite : un changement des règles sans nouveau passage du robot n'est pas vu
- * (le robot recalcule à chaque passage). Valeurs en euros arrondis : aucune somme rendue.
+ * fraîcheur = comparaison des clés des jeux sources). Limites : un changement des règles, ou un journal refusé au dernier passage
+ * (l'ancien journal reste actif), n'est pas vu ici ; le robot le dit dans sa ligne (::error:: journal) et recalcule au passage suivant. Valeurs en euros arrondis : aucune somme rendue.
  * @param {number} an @param {string} entite @param {any} a @param {string} q @param {ReturnType<typeof creerFaits> | null} faits
  */
 export async function chercherLiasseEntite(an, entite, a, q, faits) {
@@ -80,7 +80,7 @@ export async function chercherLiasseEntite(an, entite, a, q, faits) {
     if (x && rjs.length > 1) Object.assign(l, { raison_juge: x.raison_juge });
     return aJour ? l : { ...l, perime: true };
   }).filter((l) => (!a.statut || l.statut === a.statut) && (!a.theme || l.case === a.theme || l.formulaire === a.theme) && (!a.type || l.formulaire === a.type)
-    && (!q || [l.case, l.libelle, l.raison].some((s) => bas(s).includes(q))));
+    && (!q || q.split(/\s+/).filter(Boolean).every((m) => bas([l.case, l.libelle, l.raison].join(' ')).replace(/\|/g, ' ').includes(m))));
   Object.assign(enPlus, { jeu: actif.cle, a_jour: aJour, ...(aJour ? {} : { raisons_perime: perimes, note: 'statuts calculés sur un journal ou une plaquette antérieurs, ou par une autre version : relancer le robot « Journal de banque »' }),
     compteur: v.compteur, causes_globales: v.causes_globales, controles: v.controles, a_prouver_plaquette: v.a_prouver_plaquette, sources: src, ...(rjs.length === 1 ? { raison_juge: rjs[0] } : {}),
     hors_liste: Object.keys(v.cases || {}).filter((id) => !liste.has(id)), ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (nombre sur toutes ; max ≥ ${LIASSE_CASES.cases.length} pour tout voir)` } : {}) });

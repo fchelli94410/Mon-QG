@@ -99,3 +99,14 @@ test('C2-2b2b-6 : lmnp, perso et sans domaine : branche 2033-B ; statut « juste
   }
   assert.ok(readFileSync(new URL('../api/_compta_base.js', import.meta.url), 'utf8').split('\n').length <= 700);
 });
+
+test('C2-2b2b-7 (relecture code) : q = tous les mots, dans n\'importe quel ordre, comme les autres tables', async () => {
+  const faits = await base();
+  const lib = LIASSE_CASES.cases.find((c) => `${c.formulaire}|${c.case}` === '2033-A|084').libelle;
+  const mots = String(lib).split(/\s+/).filter((m) => m.length > 2);
+  const a = (await ch({ q: mots.join(' '), max: N }, faits)).lignes.map((/** @type {any} */ x) => x.case);
+  const b2 = (await ch({ q: [...mots].reverse().join(' '), max: N }, faits)).lignes.map((/** @type {any} */ x) => x.case);
+  assert.ok(a.includes('2033-A|084')); assert.deepEqual(b2, a);
+  assert.ok((await ch({ q: '2033-a 084' }, faits)).lignes.some((/** @type {any} */ x) => x.case === '2033-A|084'));
+  assert.equal((await ch({ q: '2033-a motinexistant' }, faits)).nombre, 0);
+});
