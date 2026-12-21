@@ -105,7 +105,7 @@ test('FCI31b2-3 : historique des titres : en-tête, signe imprimé, table fermé
 });
 
 test('FCI31b2-4 : entrées de documents : FCI en liste, objet seul = « factures », entité sans documents ; motifs', () => {
-  assert.deepEqual(entreesDe('FCI').map((e) => e.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge']); // lot FCI-31c-1 : + tableau du prêt
+  assert.deepEqual(entreesDe('FCI').map((e) => e.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge', 'frais']); // lot FCI-31c-1 : + tableau du prêt ; lot FCI-31c-2a : + notes de frais
   assert.equal(documentsDe('FCI').compte, 'fci-ca-courant');
   assert.deepEqual(entreesDe('LMNP'), []);
   assert.equal(nomJeuDocuments('FCI'), 'documents-fci'); assert.equal(nomJeuDocuments('FCI', 'dat'), 'documents-fci-dat');
@@ -165,7 +165,7 @@ test('FCI31b2-6 : historique des titres : 1re opération en mars couvre l\'anné
 
 test('FCI31b2-7 : op=documents : une entrée par config, fichiers de chacune', async () => {
   const r = await listerEntrees('at', 2025, 'FCI', async (_, an, e, id) => ({ ok: true, compte: entreeDe(e, id).compte, fichiers: [{ id: `f-${id}`, nom: 'x' }] }));
-  assert.deepEqual(r.entrees.map((e) => [e.id, e.compte]), [['factures', 'fci-ca-courant'], ['dat', 'fci-ca-courant'], ['epargne', 'fci-ca-excedent'], ['titres', 'fci-ca-titres'], ['pret-pge', 'fci-ca-courant']]); // lot FCI-31c-1
+  assert.deepEqual(r.entrees.map((e) => [e.id, e.compte]), [['factures', 'fci-ca-courant'], ['dat', 'fci-ca-courant'], ['epargne', 'fci-ca-excedent'], ['titres', 'fci-ca-titres'], ['pret-pge', 'fci-ca-courant'], ['frais', 'fci-ca-courant']]); // lot FCI-31c-1 ; lot FCI-31c-2a : + frais
   assert.equal((await listerEntrees('at', 2025, 'LMNP')).erreur, 'entité sans documents suivis');
 });
 

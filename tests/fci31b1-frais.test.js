@@ -190,7 +190,7 @@ test('FCI31b1-12 (relecture 1, M1) : 2e passage du robot : 0 texte extrait', asy
   const passage = async (dejaRange) => {
     let lus = 0;
     const appel = async (q, corps) => {
-      if (q.startsWith('op=documents&')) return { ok: true, entrees: [{ id: 'factures', compte: 'fci-ca-courant', fichiers: [{ id: 'i', nom: 'n' }] }] };
+      if (q.startsWith('op=documents&')) return { ok: true, entrees: [{ id: 'factures', compte: 'fci-ca-courant', fichiers: [{ id: 'i', nom: 'n.pdf' }] }] }; // lot FCI-31c-2a : le robot lit selon l'extension
       if (q.startsWith('op=pdf')) return { ok: true, empreinte: e, pdf: pdf.toString('base64') };
       const fini = { ok: true, aLire: [], documents: 1, lus: 0, aProuver: 0, trous: 0, manquants: 0, complet: true, classement: { ok: true } };
       return dejaRange || corps.documents[0].texte ? fini : { ok: true, aLire: [e] };

@@ -221,6 +221,20 @@
           ],
           "couverture": "contrat",
           "_source": "Lot FCI-31c-1 : tableau d'amortissement du prêt garanti par l'État (annexe de l'avenant), rangé dans le dossier des contrats de la société (dossier relatif à la racine du compte, sans sous-dossier d'année) ; couvre chaque exercice où il a une échéance ; lu en faits (compta/faits/tableau-pret.js)."
+        },
+        {
+          "id": "frais",
+          "lecteur": "note-frais",
+          "compte": "fci-ca-courant",
+          "dossier": "214 - Factures fournisseurs et frais/FRAIS {an}",
+          "sousDossiers": true,
+          "listerTout": true,
+          "motif": "^\\d{4}-\\d\\d - (Note de frais|Frais km|Déplacements) .* - FCI\\.(doc|docx|xlsm|pdf)$",
+          "familles": [
+            7
+          ],
+          "couverture": "aucune",
+          "_source": "Lot FCI-31c-2a (plan plan-31c2.md v2 « pro ») : notes de frais et relevés de km du gérant, rangés par mois dans FRAIS <an> (un sous-dossier par mois, {an} = exercice) ; lus en faits (compta/faits/note-frais.js) ; les autres fichiers du dossier (justificatifs, factures) sont listés « non lus » avec leur raison (listerTout) ; aucune couverture attendue (un mois sans note n'est pas un trou de lecture ; le lien aux virements est le lot 31c-2b)."
         }
       ]
     },

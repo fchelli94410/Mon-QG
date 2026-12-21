@@ -38,6 +38,21 @@ export async function enfants(/** @type {string} */ at, /** @type {string} */ do
   return out;
 }
 
+/** lot FCI-31c-2a : noms des SOUS-DOSSIERS d'un dossier (un niveau), triés ; dossier absent = [] */
+export async function sousDossiers(/** @type {string} */ at, /** @type {string} */ dossier) {
+  /** @type {string[]} */ const out = [];
+  let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,folder&$top=200`;
+  while (url) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
+    if (r.status === 404) return out;
+    if (!r.ok) throw new Error(`OneDrive ${r.status} (liste ${dossier.split('/').slice(-2).join('/')})`);
+    const j = await r.json();
+    for (const x of j.value || []) if (x.folder && x.name !== '.' && x.name !== '..' && !x.name.includes('/')) out.push(x.name);
+    url = j['@odata.nextLink'] || '';
+  }
+  return out.sort();
+}
+
 /**
  * Relevés de chaque compte suivi de l'entité dans les dossiers <an> et <an+1>.
  * @param {string} at jeton OneDrive
@@ -70,7 +85,7 @@ export async function listerReleves(at, an, entite = 'LMNP') {
 
 /** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
 // lot FCI-31b-1 : motif = autre document suivi du même dossier (config/classement-entites.json › documents), au lieu du motif des relevés
-export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | null} */ dossier = null) {
+export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | null} */ dossier = null, unNiveau = false) {
   const c = compteSuivi(compteId);
   // lot FCI-31c-1 : dossier d'une entrée de documents (config, relatif à la racine du compte) : le fichier doit être DANS ce dossier
   // exactement (ni sous-dossier, ni dossier des relevés) ; chemin relatif simple seulement
@@ -82,7 +97,10 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
-  const dansDossier = dossier !== null ? parent === `${c.racine || SUIVIS.racine}/${dossier}` : (parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c)));
+  // lot FCI-31c-2a : unNiveau = le dossier ou UN de ses sous-dossiers directs (segment non vide, ni « . » ni « .. »)
+  const baseDoc = dossier !== null ? `${c.racine || SUIVIS.racine}/${dossier}` : '';
+  const sous = dossier !== null && unNiveau && parent.startsWith(`${baseDoc}/`) ? parent.slice(baseDoc.length + 1) : null;
+  const dansDossier = dossier !== null ? parent === baseDoc || (sous !== null && !!sous && !sous.includes('/') && sous !== '.' && sous !== '..') : (parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c)));
   if (!dansDossier || !new RegExp(copie ? String(c.copies) : motif || c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu du relevé)`);
