@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy37d",
+  "objet": "lecteur des factures du cabinet en version fac-entite-v2 pour relire l'avoir refusé en v1 (feuille de route action 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant ab61ae52e4c47e768",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c767323519f0565ac396abedb12190283421d948",
+  "relu": "fd55fa4cdb94d74130d9deb4d8f2d40de1b812fc",
+  "rapport": "docs/lots/LOT-chelsy37d-relecture.md",
+  "rapport_sha256": "8035f0d8533e0b77fdf67771953acbc9e57cbbcfee316e8796a08ab233e4ee1c"
+}

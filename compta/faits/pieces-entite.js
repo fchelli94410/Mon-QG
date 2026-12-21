@@ -14,7 +14,7 @@ import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
-export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'] };
+export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'] };
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MT = String.raw`-?\d{1,3}(?:[ \u00a0.]\d{3})*,\d{2}`;
 /** « -1 234,56 » → centimes entiers */ // inventé
@@ -138,7 +138,51 @@ export function lireFactureHonoraires(texte) {
 }
 
 /**
- * Faits d'une pièce. @param {'gl' | 'dat' | 'fac'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string }} p
+ * Relevé de compte d'un notaire (pdftotext -layout) : date du relevé (« le JJ/MM/AAAA » de l'en-tête), lignes datées entre l'en-tête
+ * « Date … Débits Crédits » et « Total final », chacune avec son montant en bout de ligne, classé débit ou crédit par sa colonne
+ * (fin du montant avant le milieu des deux titres = débit) ; un montant qui finit avant la colonne « Débits » est un détail du libellé.
+ * Contrôles : Σ débits et Σ crédits = « Total final » imprimé ; solde imprimé (« Compte Débiteur » débit | crédit) = différence.
+ * @param {string} texte
+ */
+export function lireReleveNotaire(texte) {
+  const t = String(texte || ''), refus = /** @type {string[]} */ ([]);
+  const L = t.split('\n');
+  const iTete = L.findIndex((l) => /\bDate\b.*D[ée]bits\s+Cr[ée]dits\s*$/.test(l)), iTot = L.findIndex((l) => /\bTotal final\b/.test(l));
+  const dt = /\ble (\d\d\/\d\d\/\d{4})\b/.exec(t);
+  /** @type {{ date: string, libelle: string, debit: number, credit: number }[]} */ const lignes = [];
+  let totalD = null, totalC = null, soldeD = null, soldeC = null;
+  if (iTete < 0 || iTot < iTete) refus.push('tableau du relevé (en-tête Débits / Crédits, Total final) non lu');
+  else {
+    const fD = L[iTete].search(/D[ée]bits/), milieu = (L[iTete].search(/D[ée]bits/) + 6 + L[iTete].search(/Cr[ée]dits/) + 7) / 2;
+    /** @type {any} */ let cour = null;
+    for (const l of L.slice(iTete + 1, iTot)) {
+      if (/\bDate\b.*D[ée]bits\s+Cr[ée]dits\s*$/.test(l)) continue; // en-tête répété à un saut de page
+      const d = /^(\d\d\/\d\d\/\d{4})\s+(.*)$/.exec(l);
+      const m = new RegExp(String.raw`(?:^|\s)(${MT})\s*$`).exec(l), fin = m ? m.index + m[0].trimEnd().length : -1;
+      const montant = m && fin > fD ? centimes(m[1]) : null;
+      if (d) {
+        cour = { date: /** @type {string} */ (isoPoints(d[1])), libelle: (montant !== null ? l.slice(0, /** @type {any} */ (m).index) : l).replace(/^\S+\s+/, '').trim(), debit: 0, credit: 0, vu: false };
+        lignes.push(cour);
+      } else if (cour && l.trim() && montant === null) cour.libelle += ' ' + l.trim();
+      else if (montant !== null && !d) { refus.push('montant sans date de ligne'); continue; }
+      if (montant !== null && cour) { if (cour.vu) refus.push('ligne du relevé à deux montants'); cour.vu = true; if (fin < milieu) cour.debit = montant; else cour.credit = montant; }
+    }
+    for (const x of lignes) delete /** @type {any} */ (x).vu;
+    const tl = L[iTot], tm = [...tl.matchAll(new RegExp(MT, 'g'))];
+    if (tm.length === 2) { totalD = centimes(tm[0][0]); totalC = centimes(tm[1][0]); } else refus.push('« Total final » non lu');
+    const sl = L.slice(iTot + 1).find((l) => /Compte (D[ée]biteur|Cr[ée]diteur)/.test(l));
+    const sm = sl ? [...sl.matchAll(new RegExp(MT, 'g'))] : [];
+    if (sm.length === 2) { soldeD = centimes(sm[0][0]); soldeC = centimes(sm[1][0]); } else refus.push('solde du compte non lu');
+    const sd = lignes.reduce((a, x) => a + x.debit, 0), sc = lignes.reduce((a, x) => a + x.credit, 0);
+    if (totalD !== null && (sd !== totalD || sc !== totalC)) refus.push('Σ des lignes ≠ « Total final »');
+    if (totalD !== null && soldeD !== null && totalC !== null && soldeC !== null && soldeD - soldeC !== totalD - totalC) refus.push('solde imprimé ≠ débits − crédits');
+  }
+  if (!dt) refus.push('date du relevé non imprimée');
+  return { date: dt ? isoPoints(dt[1]) : null, lignes: lignes.filter((x) => x.debit || x.credit), total_debit: totalD, total_credit: totalC, solde_debiteur: soldeD, solde_crediteur: soldeC, refus };
+}
+
+/**
+ * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string }} p
  */
 export function faitsPiece(sorte, p) {
   const version = VERSIONS[sorte];
@@ -166,6 +210,15 @@ export function faitsPiece(sorte, p) {
     f.lignes.forEach((l, i) => faits.push([k(i + 1), { reference: f.numero, date: f.date, libelle_imprime: l.libelle, montant: l.ht, champs: { au_imprime: l.cloture }, texte_sha: ts }]));
     return { doc: docDe(p, version, ts), faits, refus: [] };
   }
+  if (sorte === 'not') {
+    const r = lireReleveNotaire(p.texte);
+    const k = (/** @type {number} */ i) => cleFait({ type: 'not', sha: p.empreinte, position: i, version });
+    if (r.refus.length) { faits.push([k(0), { date: null, champs: { refus: r.refus.join(' ; ') }, texte_sha: ts }]); return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) }; }
+    // position 0 : date, totaux et solde imprimés ; positions 1…n : une ligne datée par fait (débit ou crédit imprimé)
+    faits.push([k(0), { date: r.date, montant: r.total_debit, champs: { total_debit: r.total_debit, total_credit: r.total_credit, solde_debiteur: r.solde_debiteur, solde_crediteur: r.solde_crediteur }, texte_sha: ts }]);
+    r.lignes.forEach((l, i) => faits.push([k(i + 1), { date: l.date, libelle_imprime: l.libelle, montant: l.debit || l.credit, champs: { sens: l.debit ? 'debit' : 'credit' }, texte_sha: ts }]));
+    return { doc: docDe(p, version, ts), faits, refus: [] };
+  }
   for (const x of lireDatAnnuel(p.texte)) faits.push([cleFait({ type: 'dat', sha: p.empreinte, position: x.position, version }), { libelle_imprime: x.libelle, periode_imprimee: `${x.du}/${x.au}`, date: x.au, montant: x.montant, champs: { etiquette: x.etiquette, du: x.du, au: x.au }, texte_sha: ts }]);
   return { doc: docDe(p, version, ts), faits, refus: [] };
 }
@@ -175,7 +228,7 @@ const docDe = (/** @type {any} */ p, /** @type {string} */ version, /** @type {s
  * Jeu « <sorte>-<entité> » de l'exercice. gl : totaux par compte ; dat : courus au 31/12 de l'exercice et intérêts versés dans
  * l'exercice. Valeur absente ou en double = « à prouver ».
  * fac : factures lues sans refus (n°, date, T.T.C., taux, lignes) ; une facture refusée ou un n° en double = « à prouver ».
- * @param {'gl' | 'dat' | 'fac'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant
+ * @param {'gl' | 'dat' | 'fac' | 'not'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant
  */
 export function jeuPieces(sorte, entite, an, lus, maintenant) {
   const mot = `${sorte}-${String(entite).toLowerCase()}`, version = VERSIONS[sorte];
@@ -205,6 +258,20 @@ export function jeuPieces(sorte, entite, an, lus, maintenant) {
     }
     if (!factures.length) aProuver.push('aucune facture lue dans le dossier rangé');
     contenu = { regle: 'factures d\'honoraires lues (n°, date, lignes avec date de clôture imprimée, totaux contrôlés : Σ lignes = H.T., base × taux = TVA, H.T. + TVA = T.T.C.)', version_code: version, docs: lus.map((x) => x.doc[0]), factures, a_prouver: aProuver };
+  } else if (sorte === 'not') {
+    /** @type {any[]} */ const releves = [];
+    const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1));
+    for (const { doc, faits } of lus) {
+      const tete = faits.find(([k]) => pos(k) === 0);
+      if (!tete) { aProuver.push(`relevé du notaire ${doc[1].nom} : aucun fait lu`); continue; }
+      if (tete[1].champs.refus) { aProuver.push(`relevé du notaire ${doc[1].nom} : ${tete[1].champs.refus}`); continue; }
+      const lignes = faits.filter(([k]) => k !== tete[0]).sort(([a], [b]) => pos(a) - pos(b))
+        .map(([kl, l]) => ({ date: l.date, libelle: l.libelle_imprime, debit: l.champs.sens === 'debit' ? l.montant : 0, credit: l.champs.sens === 'credit' ? l.montant : 0, fait: kl }));
+      releves.push({ date: tete[1].date, solde_debiteur: tete[1].champs.solde_debiteur, solde_crediteur: tete[1].champs.solde_crediteur, lignes, fait: tete[0] });
+    }
+    releves.sort((a, b) => a.date.localeCompare(b.date));
+    if (!releves.length) aProuver.push('aucun relevé du notaire lu dans le dossier rangé');
+    contenu = { regle: 'relevés de compte du notaire lus (lignes datées au débit ou au crédit, Σ = « Total final », solde imprimé contrôlé)', version_code: version, docs: lus.map((x) => x.doc[0]), releves, a_prouver: aProuver };
   } else {
     const tous = lus.flatMap((x) => x.faits.map(([k, v]) => ({ cle: k, ...v.champs, montant: v.montant })));
     const courus = tous.filter((x) => x.etiquette === 'courus' && x.au === `${an}-12-31`);
