@@ -159,7 +159,7 @@ test('relecture 2 : paiement groupé, écart de classement, un paiement = un éc
   const l1 = [{ piece: 'p1', ligne: 'M', regle: 'unique', raison: null }];
   const r2 = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0)], lignes: [B('M', '2025-03-04', -1999, '606100')], pieces: [pieces[0]], liens: l1, cfg, an: 2025 });
   assert.equal(r2.ecarts.length, 1);
-  assert.match(r2.ecarts[0].cause, /^classement : écriture du cabinet f1 au compte 606300/);
+  assert.match(r2.ecarts[0].cause, /^classement : notre ligne classée 606100 .*écriture du cabinet f1 au compte 606300/);
   // ligne lmnp non rapprochée reliée à une pièce absente du FEC : un seul écart (banque), la pièce nommée
   const r3 = ecartsFec({ fec: [], lignes: [B('M', '2025-03-04', -1999, '606100')], pieces: [pieces[0]], liens: l1, cfg, an: 2025 });
   assert.deepEqual(r3.ecarts.map((x) => [x.sens, x.piece]), [['banque', 'p1']]);
@@ -177,4 +177,20 @@ test('relecture 3 : paiement groupé sur une ligne lmnp du même compte ; pièce
   assert.deepEqual(r.ecarts, []);
   const r2 = ecartsFec({ fec: [fec[0]], lignes: [B('L', '2025-03-04', -5000, null, 'piece')], pieces, liens, cfg, an: 2025 });
   assert.deepEqual(r2.ecarts.map((x) => [x.sens, x.cle, x.statut]), [['piece', 'p2', 'a-prouver']]);
+});
+
+test('relecture 4 : paiement groupé réparti sur deux comptes ou en partie hors FEC : un seul écart, chaque pièce nommée', () => {
+  const pieces = [P('p1', '2025-03-01', 1999, { vendeur: 'Un' }), P('p2', '2025-03-01', 3001, { vendeur: 'Deux' })];
+  const liens = [{ piece: 'p1', ligne: 'L', regle: 'groupe', raison: null }, { piece: 'p2', ligne: 'L', regle: 'groupe', raison: null }];
+  for (const cl of ['606300', '615000']) {
+    const r = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0, 'A'), F(2, '2025-03-01', '615000', 3001, 0, 'B')], lignes: [B('L', '2025-03-04', -5000, cl)], pieces, liens, cfg, an: 2025 });
+    assert.equal(r.ecarts.length, 1, cl);
+    assert.match(r.ecarts[0].cause, /^classement : /);
+  }
+  const r2 = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0, 'A')], lignes: [B('L', '2025-03-04', -5000, '616000')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r2.ecarts.length, 1);
+  assert.match(r2.ecarts[0].cause, /f1 au compte 606300.*pièce Deux du 2025-03-01 absente du FEC/);
+  const r3 = ecartsFec({ fec: [F(1, '2025-03-01', '606300', 1999, 0, 'A')], lignes: [B('L', '2025-03-04', -5000, '606300')], pieces, liens, cfg, an: 2025 });
+  assert.equal(r3.ecarts.length, 1);
+  assert.match(r3.ecarts[0].cause, /sans écriture du cabinet au même montant ; pièce Deux du 2025-03-01 absente du FEC/);
 });

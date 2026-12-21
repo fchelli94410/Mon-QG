@@ -79,7 +79,7 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
       if (pc) {
         prises.add(pc.cle);
         const ls = lignesDe(pc);
-        if (ls.length && !ls.some((id) => lignesPrises.has(id))) { for (const id of ls) parPiece.set(id, { ecriture: l.cle, compte: c, piece: pc }); egal += l.montant; continue; }
+        if (ls.length && !ls.some((id) => lignesPrises.has(id))) { for (const id of ls) parPiece.set(id, [...(parPiece.get(id) || []), { ecriture: l.cle, compte: c, piece: pc }]); egal += l.montant; continue; }
         ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, piece: pc.cle, statut: 'a-prouver',
           cause: ls.length ? `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) : son paiement est déjà rapproché d’une autre écriture du cabinet (écriture en double ?)`
             : `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}` });
@@ -91,17 +91,21 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   }
   // lignes classées sans écriture : après toutes les pièces (relecture 2 : une ligne prise par la pièce d'une écriture d'un autre
   // compte est un écart de classement, pas une ligne absente du FEC)
-  /** @type {Map<string, any>} */ const pieceDeLigne = new Map();
-  for (const pc of lmnp) for (const id of lignesDe(pc)) if (!prises.has(pc.cle) && !pieceDeLigne.has(id)) pieceDeLigne.set(id, pc);
+  /** @type {Map<string, any[]>} */ const horsFecDe = new Map();
+  for (const pc of lmnp) for (const id of lignesDe(pc)) if (!prises.has(pc.cle)) horsFecDe.set(id, [...(horsFecDe.get(id) || []), pc]);
   /** @type {Set<string>} */ const enEcart = new Set();
   for (const { c, p } of parC) for (const l of p.droite) {
-    const x = parPiece.get(l.id), q = pieceDeLigne.get(l.id);
-    // relecture 3 : paiement groupé du même compte, payé par les pièces de ses écritures : pas d'écart
-    if (x && x.compte === c) continue;
-    if (!x) enEcart.add(l.id);
-    ecart({ cle: l.id, sens: 'banque', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, ...(x ? { piece: x.piece.cle } : q ? { piece: q.cle } : {}), statut: 'a-prouver',
-      cause: x ? `classement : écriture du cabinet ${x.ecriture} au compte ${x.compte} (pièce ${x.piece.vendeur} du ${x.piece.date}), notre ligne classée ${c} (règle ${l.regle || '?'})`
-        : `ligne de banque classée ${c} (règle ${l.regle || '?'}) sans écriture du cabinet au même montant${q ? ` ; reliée à la pièce ${q.vendeur} du ${q.date}, absente du FEC` : ''}` });
+    // relecture 4 : un paiement = un seul écart, qui nomme chaque pièce du paiement (écriture et compte du cabinet, ou absente du FEC)
+    const xs = parPiece.get(l.id) || [], qs = horsFecDe.get(l.id) || [];
+    // paiement payé en entier par les pièces d'écritures de ce même compte : pas d'écart
+    if (xs.length && !qs.length && xs.every((x) => x.compte === c)) continue;
+    enEcart.add(l.id);
+    const autres = xs.filter((x) => x.compte !== c).map((x) => `écriture du cabinet ${x.ecriture} au compte ${x.compte} (pièce ${x.piece.vendeur} du ${x.piece.date})`);
+    const absentes = qs.map((q) => `pièce ${q.vendeur} du ${q.date} absente du FEC`);
+    const pc0 = xs.length ? xs[0].piece : qs.length ? qs[0] : null;
+    ecart({ cle: l.id, sens: 'banque', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, ...(pc0 ? { piece: pc0.cle } : {}), statut: 'a-prouver',
+      cause: autres.length ? `classement : notre ligne classée ${c} (règle ${l.regle || '?'}) ; ${[...autres, ...absentes].join(' ; ')}`
+        : `ligne de banque classée ${c} (règle ${l.regle || '?'}) sans écriture du cabinet au même montant${absentes.length ? ` ; ${absentes.join(' ; ')}` : ''}` });
   }
   // 6. pièce LMNP payée qu'aucune écriture du cabinet ne prend (pièces de dépense ou avoirs de l'année)
   for (const pc of lmnp) {
