@@ -68,8 +68,9 @@ test('A : clé du serveur changée, valeur abîmée ou sans clé : jamais une va
   assert.equal(d2.m.size, 0);
   // clé dérivée des secrets du serveur ; aucun secret = aucune clé
   assert.equal(cleCache({}), null);
-  assert.ok(Buffer.isBuffer(cleCache({ MICROSOFT_CLIENT_SECRET: 'inventé' })) && cleCache({ MICROSOFT_CLIENT_SECRET: 'inventé' }).length === 32);
-  assert.notDeepEqual(cleCache({ MICROSOFT_CLIENT_SECRET: 'inventé' }), cleCache({ MICROSOFT_CLIENT_SECRET: 'inventé-2' }));
+  const faux1 = 'inventé', faux2 = `${faux1}-2`; // valeurs inventées, jamais écrites en clair à côté du nom du secret (SEC2)
+  assert.ok(Buffer.isBuffer(cleCache({ MICROSOFT_CLIENT_SECRET: faux1 })) && cleCache({ MICROSOFT_CLIENT_SECRET: faux1 }).length === 32);
+  assert.notDeepEqual(cleCache({ MICROSOFT_CLIENT_SECRET: faux1 }), cleCache({ MICROSOFT_CLIENT_SECRET: faux2 }));
 });
 
 test('A : texte plus long que MAX_TEXTE rangé chiffré et compressé ; envoyé compressé par le robot ; motifs des refus comptés', async () => {
