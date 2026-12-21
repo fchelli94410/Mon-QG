@@ -144,7 +144,7 @@ const OPTIONNELS = ['.githooks']; // absent au 07/12 ; lu s'il apparaît
 const RACINE_HORS = {
   '.git': 'historique', node_modules: 'dépendances', tests: 'tests', docs: 'documents (sauf docs/*.sql, lus)', reports: 'documents',
   research_notes: 'documents', config: 'réglages (lus par SEC2)', '.claude': 'réglages de Claude Code (sauf .claude/hooks, lu)',
-  'CLAUDE.md': 'document', 'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
+  'CLAUDE.md': 'document', 'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git', '.codegraph': 'index du code (C182), jamais versionné', 'graphify-out': 'carte du code (C182), jamais versionnée',
   'skills-a-installer': 'skills de Claude à installer (fichiers zip, pas du code de l’appli ; arrivé avec main le 08/12)',
 };
 const tout = [...Object.keys(DOSSIERS), ...FICHIERS_SEULS, ...OPTIONNELS.filter(existe)].filter(existe).flatMap(arbre)
@@ -379,7 +379,7 @@ test('SEC1 : aucune API de paiement ni de virement dans tout le code', () => {
 // (generativelanguage.googleapis.com) et les adresses …@gmail.com reconnues dans les mails restent permis.
 // SEC2, reste (plan de tests § SEC2) : 0 secret dans le dépôt et 0 secret montré à l'écran : tests plus bas (08/12).
 const GOOGLE = [['Gmail ou Drive', /gmail\.googleapis\.com|googleapis\.com\/(upload\/)?(gmail|drive)\b|googleapis\.com\/auth\/(gmail|drive)|drive\.google\.com\/[^\s'"`]*api|\bgoogle\.(gmail|drive)\s*\(|@googleapis\/(gmail|drive)\b/i]];
-const HORS_SEC2 = new Set(['tests', 'docs', 'reports', 'research_notes', 'node_modules', '.git']);
+const HORS_SEC2 = new Set(['tests', 'docs', 'reports', 'research_notes', 'node_modules', '.git', '.codegraph', 'graphify-out']);
 test('SEC2 (lot 1a) : aucun appel Gmail ni Google Drive dans tout le code (hors tests et documents)', () => {
   const racineTout = readdirSync(racine).filter((n) => !HORS_SEC2.has(n) && !/\.md$/i.test(n) && n !== 'package-lock.json');
   const fichiersSec2 = racineTout.flatMap(arbre);
@@ -409,7 +409,7 @@ const BINAIRE = /\.(png|jpe?g|gif|ico|webp|pdf|zip|xlsx|xls|docx|doc|woff2?|ttf|
 const fichiersDepot = () => {
   const g = spawnSync('git', ['ls-files', '-z'], { cwd: racine, encoding: 'utf8', maxBuffer: 1 << 26 });
   if (g.status === 0 && g.stdout) return g.stdout.split('\0').filter((p) => p && !BINAIRE.test(p) && existe(p));
-  const tous = (dir) => readdirSync(new URL(dir || '.', racine)).filter((n) => n !== '.git' && n !== 'node_modules').flatMap((n) => {
+  const tous = (dir) => readdirSync(new URL(dir || '.', racine)).filter((n) => n !== '.git' && n !== 'node_modules' && n !== '.codegraph' && n !== 'graphify-out').flatMap((n) => {
     const p = dir ? `${dir}/${n}` : n;
     return statSync(new URL(p, racine)).isDirectory() ? tous(p) : (BINAIRE.test(p) ? [] : [p]);
   });
