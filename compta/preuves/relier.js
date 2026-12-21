@@ -14,13 +14,7 @@
 // relier-4 : la part d'un paiement dont les factures portent un en-tête « hors bien » (société, autre activité : motifs
 // `entetesHorsBien`) est lue facture par facture (règle du cabinet relevée sur 50 factures Amazon 2025, 49/50 : seules les
 // factures à l'en-tête du particulier sont en charge du bien).
-// relier-5 (lot A-3b-2) : une pièce PDF rangée hors du motif des noms (« au nom non daté ») est reliée SEULEMENT par une facture
-// (ou une somme de factures d'une même référence) datée dans son texte, avec un mot entier du libellé, jamais par la fenêtre de son nom.
-// relier-6 (relecture du lot A-3b-2) : cette règle ne vaut que pour un PDF qui ne contient qu'UNE facture lue (sinon « à prouver »,
-// recueil-non-decoupe : le mot pourrait venir d'une autre facture) ; toutes les dates distinctes lues dans ce PDF doivent mettre la
-// ligne dans leur fenêtre −15/+30 jours (sinon dates-facture-hors-fenetre : échéance, impression…) ; une même pièce pour plusieurs
-// lignes de banque : toutes « à prouver » (piece-plusieurs-lignes) ; le filtre « mot trop courant » compte toutes les pièces lues.
-export const VERSION_RELIER = 'relier-6';
+export const VERSION_RELIER = 'relier-4';
 
 // mots de banque qui ne désignent pas le marchand
 const COMMUNS = new Set('prlv prelevement sepa virement carte facture factures echeance paiement reglement retrait remise cheque recu emis inst motif creancier initial libelle mandat page releve comptes compte date client clients particuliers france paris sarl europe frais euros'.split(' '));
@@ -143,18 +137,13 @@ export function paiementsDuTexte(texte, motifs) {
  * @param {{ id: string, date: string, montant: number, libelle: string }[]} lignes lignes « pièce attendue » (centimes signés, libellé de banque)
  * @param {{ dossier: string, nom: string, id: string, texte: string }[]} pieces pièces rangées avec leur texte
  * @param {{ total?: string, reference?: string }} [motifsPaiement] factures d'un même paiement (relier-3)
- * @param {{ dossier: string, nom: string, id: string, texte: string }[]} [horsNom] PDF rangés au nom non daté (relier-5) : reliés
- *   seulement par leurs factures datées dans le texte (jamais par la fenêtre du nom)
  */
-export function relierPieces(lignes, pieces, motifsPaiement, horsNom = []) {
-  const lire = (/** @type {any} */ p, /** @type {boolean} */ hn) => ({ ...p, fenetre: hn ? null : fenetreDuNom(p.nom), montants: montantsDuTexte(p.texte), mots: motsDuTexte(p.texte), vide: !String(p.texte || '').trim(), paiements: paiementsDuTexte(p.texte, motifsPaiement), ...(hn ? { horsNom: true } : {}) });
-  const datees = pieces.map((p) => lire(p, false));
-  const lues = [...datees, ...horsNom.map((p) => lire(p, true))];
-  // mots trop courants : comptés sur TOUTES les pièces lues, datées et au nom non daté (relier-6)
+export function relierPieces(lignes, pieces, motifsPaiement) {
+  const lues = pieces.map((p) => ({ ...p, fenetre: fenetreDuNom(p.nom), montants: montantsDuTexte(p.texte), mots: motsDuTexte(p.texte), vide: !String(p.texte || '').trim(), paiements: paiementsDuTexte(p.texte, motifsPaiement) }));
   /** @type {Record<string, number>} */ const freq = {};
   for (const p of lues) for (const m of p.mots) freq[m] = (freq[m] || 0) + 1;
   const tropCourant = (/** @type {string} */ m) => lues.length >= 3 && (freq[m] || 0) > lues.length * PART_MOT_TROP_COURANT;
-  /** @type {any[]} */ const reliees = [], ambigues = [], sansPiece = [], candidats = [], aProuver = [];
+  /** @type {any[]} */ const reliees = [], ambigues = [], sansPiece = [], candidats = [];
   for (const l of lignes) {
     const v = Math.abs(l.montant);
     const parNom = (/** @type {any} */ p) => p.fenetre && l.date >= p.fenetre.debut && l.date <= p.fenetre.fin && p.montants.has(v);
@@ -177,25 +166,11 @@ export function relierPieces(lignes, pieces, motifsPaiement, horsNom = []) {
     // plusieurs pièces du même dossier : le bien est sûr, la pièce non (rien deviné : piece null, « plusieurs »)
     else {
       const pp = cands.length === 1 ? parPaiement(cands[0]) : undefined;
-      // relier-6 : pièce au nom non daté, une seule facture lue, toutes ses dates autour de la ligne ; sinon « à prouver »
-      if (cands.length === 1 && cands[0].horsNom) {
-        const c = cands[0];
-        const raison = c.paiements.filter((/** @type {any} */ x) => x.par === 'facture').length !== 1 ? 'recueil-non-decoupe'
-          : [...new Set(datesDuTexte(String(c.texte || '').normalize('NFC')).map((d) => d.iso))].some((d) => l.date < decaler(d, -MARGE_AVANT) || l.date > decaler(d, MARGE_APRES)) ? 'dates-facture-hors-fenetre' : null;
-        if (raison) { aProuver.push({ ligne: l.id, dossier: dossiers[0], piece: c.id, raison }); continue; }
-      }
       // part « hors bien » lue sur les en-têtes des factures du paiement (null : non lue)
-      reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : pp?.par) : null, hors: pp ? pp.hors : null, ...(cands.length === 1 && cands[0].horsNom ? { horsNom: true } : {}) });
+      reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : pp?.par) : null, hors: pp ? pp.hors : null });
     }
   }
-  // relier-6 : une pièce au nom non daté reliée à plusieurs lignes de banque : aucune n'est choisie
-  /** @type {Record<string, number>} */ const parPiece = {};
-  for (const x of reliees) if (x.horsNom) parPiece[x.piece] = (parPiece[x.piece] || 0) + 1;
-  for (let i = reliees.length - 1; i >= 0; i--) {
-    const x = reliees[i];
-    if (x.horsNom && parPiece[x.piece] > 1) { reliees.splice(i, 1); aProuver.push({ ligne: x.ligne, dossier: x.dossier, piece: x.piece, raison: 'piece-plusieurs-lignes' }); }
-  }
-  return { reliees, ambigues, candidats, sansPiece, aProuver, sansTexte: datees.filter((p) => p.vide).length, sansDate: datees.filter((p) => !p.fenetre).length, aPaiements: datees.filter((p) => p.paiements.length).length, horsNomReliees: reliees.filter((x) => x.horsNom).length };
+  return { reliees, ambigues, candidats, sansPiece, sansTexte: lues.filter((p) => p.vide).length, sansDate: lues.filter((p) => !p.fenetre).length, aPaiements: lues.filter((p) => p.paiements.length).length };
 }
 
 /**
@@ -223,13 +198,11 @@ export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiers
     const raison = x.plusieurs ? 'plusieurs-pieces'
       : (x.par === 'facture' || x.par === 'somme') && x.hors === null ? 'part-hors-bien-non-lue'
         : quotePartAProuver.includes(x.dossier) ? 'quote-part' : null;
-    const regle = x.horsNom ? 'facture-datee-nom-non-date' : x.par === 'nom' ? 'piece-nom-mot' : x.par === 'facture' ? 'facture-datee-mot' : x.par === 'somme' ? 'somme-factures-mot' : null;
+    const regle = x.par === 'nom' ? 'piece-nom-mot' : x.par === 'facture' ? 'facture-datee-mot' : x.par === 'somme' ? 'somme-factures-mot' : null;
     v.set(x.ligne, raison ? aProuver(raison) : regle ? { verdict: 'reliee', regle } : aProuver('non-rapprochee'));
   }
   for (const x of r.ambigues) v.set(x.ligne, aProuver('plusieurs-biens'));
   for (const x of r.candidats) v.set(x.ligne, aProuver('montant-seul'));
-  // relier-6 : refus de la règle « facture-datee-nom-non-date », raison écrite par relierPieces
-  for (const x of r.aProuver || []) v.set(x.ligne, aProuver(x.raison));
   for (const x of r.sansPiece) {
     const m = mails ? mails.get(x.ligne) : undefined;
     v.set(x.ligne, presents.has(x.ligne) ? aProuver('nom-non-date')

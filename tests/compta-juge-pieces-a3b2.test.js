@@ -17,7 +17,7 @@ const JUGE = JSON.parse(readFileSync(new URL('../config/pieces-juge.json', impor
 const MOTIFS = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens.paiements;
 
 // toutes les branches du juge, sur des lignes inventées
-const lignes = 'abcdefghijklmnopqrs'.split('').map((id) => ({ id }));
+const lignes = 'abcdefghijkmnop'.split('').map((id) => ({ id }));
 const r = {
   reliees: [
     { ligne: 'a', dossier: 'Arles', piece: 'p1', plusieurs: false, par: 'nom', hors: null },
@@ -26,19 +26,16 @@ const r = {
     { ligne: 'd', dossier: 'Arles', piece: null, plusieurs: true, par: null, hors: null },
     { ligne: 'e', dossier: 'Saint-Maurice', piece: 'p4', plusieurs: false, par: 'nom', hors: null },
     { ligne: 'k', dossier: 'Arles', piece: 'p5', plusieurs: false, par: 'somme', hors: 0 },
-    { ligne: 'l', dossier: 'Arles', piece: 'p6', plusieurs: false, par: 'facture', hors: 0, horsNom: true },
   ],
   ambigues: [{ ligne: 'f', dossiers: ['Arles', 'Courbevoie'] }],
   candidats: [{ ligne: 'g', dossiers: ['Arles'] }],
   sansPiece: [{ ligne: 'h' }, { ligne: 'i' }, { ligne: 'j' }, { ligne: 'm' }, { ligne: 'n' }, { ligne: 'o' }],
-  // relier-6 : lignes refusées par la règle « facture-datee-nom-non-date » (raison écrite par relierPieces)
-  aProuver: [{ ligne: 'q', dossier: 'Arles', raison: 'recueil-non-decoupe' }, { ligne: 'r', dossier: 'Arles', raison: 'dates-facture-hors-fenetre' }, { ligne: 's', dossier: 'Arles', raison: 'piece-plusieurs-lignes' }],
 };
 const mails = new Map([['h', { complet: true, avecMontant: 0 }], ['i', { complet: true, avecMontant: 1 }], ['j', { complet: false, avecMontant: 0 }], ['n', { complet: true, avecMontant: 0 }]]);
 const de = (v, id) => v.verdicts.find((x) => x.ligne === id);
 
 test('liste fermée : chaque règle et chaque raison a son id, son texte ; chaque raison dit ce qui manque et où on a cherché', () => {
-  assert.ok(Array.isArray(JUGE.regles) && JUGE.regles.length >= 4);
+  assert.ok(Array.isArray(JUGE.regles) && JUGE.regles.length >= 3);
   assert.ok(Array.isArray(JUGE.raisons) && JUGE.raisons.length >= 10);
   for (const x of JUGE.regles) for (const k of ['id', 'texte', 'faits']) assert.ok(typeof x[k] === 'string' && x[k].length > 10 || (k === 'id' && x.id), `${x.id} ${k}`);
   for (const x of JUGE.raisons) for (const k of ['id', 'texte', 'manque', 'cherche']) assert.ok(typeof x[k] === 'string' && x[k].length >= 3, `${x.id} ${k}`);
@@ -54,7 +51,6 @@ test('deux états seulement : reliee (règle écrite) ou aProuver (raison de la 
   assert.deepEqual([de(v, 'a').verdict, de(v, 'a').regle], ['reliee', 'piece-nom-mot']);
   assert.deepEqual([de(v, 'b').verdict, de(v, 'b').regle], ['reliee', 'facture-datee-mot']);
   assert.deepEqual([de(v, 'k').verdict, de(v, 'k').regle], ['reliee', 'somme-factures-mot']);
-  assert.deepEqual([de(v, 'l').verdict, de(v, 'l').regle], ['reliee', 'facture-datee-nom-non-date']);
   assert.deepEqual([de(v, 'c').verdict, de(v, 'c').raison], ['aProuver', 'part-hors-bien-non-lue']);
   assert.deepEqual([de(v, 'd').verdict, de(v, 'd').raison], ['aProuver', 'plusieurs-pieces']);
   assert.deepEqual([de(v, 'e').verdict, de(v, 'e').raison], ['aProuver', 'quote-part']);
@@ -66,10 +62,7 @@ test('deux états seulement : reliee (règle écrite) ou aProuver (raison de la 
   assert.deepEqual([de(v, 'm').verdict, de(v, 'm').raison], ['aProuver', 'nom-non-date']);
   assert.deepEqual([de(v, 'o').verdict, de(v, 'o').raison], ['aProuver', 'mails-non-fouilles']);
   assert.deepEqual([de(v, 'p').verdict, de(v, 'p').raison], ['aProuver', 'non-rapprochee']);
-  assert.deepEqual([de(v, 'q').verdict, de(v, 'q').raison], ['aProuver', 'recueil-non-decoupe']);
-  assert.deepEqual([de(v, 'r').verdict, de(v, 'r').raison], ['aProuver', 'dates-facture-hors-fenetre']);
-  assert.deepEqual([de(v, 's').verdict, de(v, 's').raison], ['aProuver', 'piece-plusieurs-lignes']);
-  assert.deepEqual(v.compte, { reliee: 4, aProuver: 15 });
+  assert.deepEqual(v.compte, { reliee: 3, aProuver: 12 });
   assert.ok(!JSON.stringify(v).includes('aTrancher'));
 });
 
@@ -114,26 +107,21 @@ const p = (dossier, nom, texte) => ({ dossier, nom, id: `${dossier}/${nom}`, tex
 const l = (id, date, montant, libelle = 'PRLV SEPA FOURNISSEUR X') => ({ id, date, montant, libelle });
 const facture = (date, ref, total, nom = 'Fournisseur') => `${nom}\nDate ${date}\nRéférence de paiement ${ref}\nTotal à payer ${total} €\n`;
 
-test(`règle « facture-datee-nom-non-date » (${VERSION_RELIER}) : pièce au nom non daté reliée seulement par une facture datée dans son texte + mot entier du libellé`, () => {
-  assert.equal(VERSION_RELIER, 'relier-6');
+test(`lot A-3b-2a (${VERSION_RELIER}) : un PDF au nom non daté n'est jamais relié ; la ligne reste « à prouver », raison nom-non-date (règle reportée au lot A-3b-2b)`, () => {
+  assert.equal(VERSION_RELIER, 'relier-4');
+  assert.ok(!JUGE.regles.some((x) => x.id === 'facture-datee-nom-non-date'), 'règle reportée au lot A-3b-2b');
+  for (const id of ['recueil-non-decoupe', 'dates-facture-hors-fenetre', 'piece-plusieurs-lignes']) assert.ok(!JUGE.raisons.some((x) => x.id === id), id);
   const horsNom = [p('Arles', 'Factures fournisseur.pdf', facture('10.03.2025', 'ABC123456', '45,95'))]; // inventé
-  const r1 = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, horsNom); // inventé
-  assert.equal(r1.reliees.length, 1);
-  assert.deepEqual([r1.reliees[0].par, r1.reliees[0].horsNom, r1.reliees[0].piece], ['facture', true, 'Arles/Factures fournisseur.pdf']);
-  // montant seul dans la pièce au nom non daté (sans facture datée) : jamais relié
-  const r2 = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, [p('Arles', 'Divers.pdf', 'Fournisseur total 45,95')]); // inventé
-  assert.equal(r2.reliees.length, 0);
-  // facture datée hors fenêtre (date de la ligne plus de 30 jours après) : jamais relié
-  const r3 = relierPieces([l('a', '2025-05-20', -4595)], [], MOTIFS, horsNom); // inventé
-  assert.equal(r3.reliees.length, 0);
-  // sans mot du libellé dans la pièce : candidat (montant seul), jamais relié
-  const r4 = relierPieces([l('a', '2025-03-20', -4595, 'CB AUTREMARCHAND')], [], MOTIFS, horsNom); // inventé
-  assert.deepEqual([r4.reliees.length, r4.candidats.length], [0, 1]);
-  // deux pièces possibles (une datée par son nom, une au nom non daté) : plusieurs, jamais un choix
-  const r5 = relierPieces([l('a', '2025-03-20', -4595)], [p('Arles', '2025-03 - Fournisseur.pdf', 'Fournisseur 45,95')], MOTIFS, horsNom); // inventé
-  assert.deepEqual([r5.reliees[0].plusieurs, r5.reliees[0].piece], [true, null]);
-  // pièces datées seules : résultat inchangé quand la liste au nom non daté est vide
-  assert.deepEqual(relierPieces([l('a', '2025-03-20', -4595)], [p('Arles', '2025-03 - Fournisseur.pdf', 'Fournisseur 45,95')], MOTIFS).reliees[0].horsNom, undefined); // inventé
+  const ligne = [l('a', '2025-03-20', -4595)]; // inventé
+  // un 4e argument (PDF au nom non daté) ne change rien : la ligne reste sans pièce rangée datée
+  const rr = relierPieces(ligne, [], MOTIFS, horsNom);
+  assert.deepEqual([rr.reliees.length, rr.sansPiece.length], [0, 1]);
+  const v = jugerPieces([{ id: 'a' }], rr, { dossiersComplets: true, presents: new Set(['a']), juge: JUGE });
+  assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison], ['aProuver', 'nom-non-date']);
+  assert.deepEqual(v.horsRegle, []);
+  // le robot ne passe au rapprochement que les pièces datées par leur nom
+  const src = readFileSync(new URL('../compta/preuves/pieces-classement.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const r = relierPieces\(attendues, lues, inter\.piecesBiens\?\.paiements\);/);
 });
 
 test('MOYEN 1 du lot A-3b-1 : la version « texte » couvre les lecteurs .xls, .doc, .msg (texteXls compris)', () => {
@@ -159,63 +147,36 @@ test('FAIBLE du lot A-3b-1 : détection d\'orientation (psm 0) en échec = « in
   assert.match(src, /orientation indisponible/);
 });
 
-// ——— corrections de la relecture du lot A-3b-2 (relier-6) ———
+// ——— corrections des relectures du lot A-3b-2 (gardées au lot A-3b-2a) ———
 
 test('aucun lien par montant seul (comportement) : montant exact sans mot du libellé → « à prouver », raison montant-seul, pour chaque règle', () => {
   const ligne = [l('a', '2025-03-20', -4595, 'CB AUTREMARCHAND')]; // inventé
-  for (const [datees, horsNom] of [
+  for (const [datees] of [
     [[p('Arles', '2025-03 - Fournisseur.pdf', 'Fournisseur 45,95')], []], // pièce datée par son nom ; inventé
     [[p('Arles', '2025 - Factures.pdf', facture('10.03.2025', 'ABC123456', '45,95'))], []], // facture datée ; inventé
     [[p('Arles', '2025 - Factures.pdf', facture('10.03.2025', 'ABC123456', '20,00') + facture('12.03.2025', 'ABC123456', '25,95'))], []], // somme ; inventé
-    [[], [p('Arles', 'Factures fournisseur.pdf', facture('10.03.2025', 'ABC123456', '45,95'))]], // nom non daté ; inventé
   ]) {
-    const rr = relierPieces(ligne, datees, MOTIFS, horsNom);
+    const rr = relierPieces(ligne, datees, MOTIFS);
     const v = jugerPieces(ligne, rr, { juge: JUGE });
     assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison, v.verdicts[0].regle], ['aProuver', 'montant-seul', undefined], JSON.stringify(rr));
     assert.deepEqual(v.horsRegle, []);
   }
 });
 
-test('nom non daté (2a) : un PDF qui réunit plusieurs factures (recueil non découpé) → « à prouver », raison recueil-non-decoupe', () => {
-  // le mot du libellé est dans une AUTRE facture du recueil que celle qui porte le montant : jamais relié
-  const recueil = facture('10.03.2025', 'AAA111111', '45,95', 'Autre') + facture('11.03.2025', 'BBB222222', '12,00', 'Fournisseur'); // inventé
-  const rr = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, [p('Arles', 'Recueil.pdf', recueil)]); // inventé
-  assert.equal(rr.reliees.length, 0);
-  const v = jugerPieces([{ id: 'a' }], rr, { juge: JUGE });
-  assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison], ['aProuver', 'recueil-non-decoupe']);
-  assert.deepEqual(v.horsRegle, []);
-});
-
-test('nom non daté (2b) : plusieurs dates lues dans la facture, pas toutes dans −15/+30 jours → « à prouver », raison dates-facture-hors-fenetre', () => {
-  // date d'échéance (ou d'impression) lue après la date de facture : la date retenue n'est pas sûre
-  const t = 'Fournisseur\nDate 10.03.2025\nRéférence de paiement ABC123456\nÉchéance 30.06.2025\nTotal à payer 45,95 €\n'; // inventé
-  const rr = relierPieces([l('a', '2025-07-10', -4595)], [], MOTIFS, [p('Arles', 'Facture.pdf', t)]); // inventé
-  assert.equal(rr.reliees.length, 0);
-  const v = jugerPieces([{ id: 'a' }], rr, { juge: JUGE });
-  assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison], ['aProuver', 'dates-facture-hors-fenetre']);
-  // plusieurs dates distinctes, toutes dans la fenêtre de la ligne : reliée
-  const t2 = 'Fournisseur\nCommande 08.03.2025\nDate 10.03.2025\nRéférence de paiement ABC123456\nTotal à payer 45,95 €\n'; // inventé
-  const r2 = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, [p('Arles', 'Facture.pdf', t2)]); // inventé
-  assert.deepEqual([r2.reliees.length, r2.reliees[0]?.horsNom], [1, true]);
-});
-
-test('nom non daté (2c) : le filtre « mot trop courant » compte TOUTES les pièces (datées et au nom non daté)', () => {
-  // « dupont » écrit dans 3 pièces au nom non daté sur 4 lues : mot trop courant, pas un indice
-  const autres = [1, 2].map((i) => p('Arles', `Note ${i}.pdf`, 'Dupont divers')); // inventé
-  const cible = p('Arles', 'Facture.pdf', facture('10.03.2025', 'ABC123456', '45,95', 'Dupont')); // inventé
-  const datee = p('Arles', '2025-01 - Eau.pdf', 'Eau 10,00'); // inventé
-  const rr = relierPieces([l('a', '2025-03-20', -4595, 'VIR DUPONT')], [datee], MOTIFS, [cible, ...autres]); // inventé
-  assert.deepEqual([rr.reliees.length, rr.candidats.length], [0, 1]);
-});
-
-test('nom non daté (2e) : plusieurs lignes de banque reliées à la même pièce par cette règle → toutes « à prouver », raison piece-plusieurs-lignes', () => {
-  const piece = [p('Arles', 'Facture.pdf', facture('10.03.2025', 'ABC123456', '45,95'))]; // inventé
-  const ls = [l('a', '2025-03-20', -4595), l('b', '2025-03-25', -4595)]; // inventé
-  const rr = relierPieces(ls, [], MOTIFS, piece);
-  assert.equal(rr.reliees.length, 0);
-  const v = jugerPieces(ls.map((x) => ({ id: x.id })), rr, { juge: JUGE });
-  assert.deepEqual(v.verdicts.map((x) => [x.verdict, x.raison]), [['aProuver', 'piece-plusieurs-lignes'], ['aProuver', 'piece-plusieurs-lignes']]);
-  assert.deepEqual(v.horsRegle, []);
+test('GRAVE de la 2e relecture : le filtre « mot trop courant » ne compte que les pièces datées ; 10 PDF au nom non daté sans rapport ne changent rien', () => {
+  // « dupont » écrit dans les 3 pièces datées : mot trop courant (base 1c55c813), la ligne reste candidate (montant seul)
+  const datees = [
+    p('Arles', '2025-03 - Dupont.pdf', 'Dupont facture 45,95'), // inventé
+    p('Arles', '2025-02 - Dupont.pdf', 'Dupont note 12,00'), // inventé
+    p('Arles', '2025-01 - Dupont.pdf', 'Dupont note 10,00'), // inventé
+  ];
+  const ligne = [l('a', '2025-03-20', -4595, 'VIR DUPONT')]; // inventé
+  const sansRapport = Array.from({ length: 10 }, (_, i) => p('Arles', `Notice ${i}.pdf`, `Notice appareil modele ${i} garantie`)); // inventé
+  const sans = relierPieces(ligne, datees, MOTIFS);
+  const avec = relierPieces(ligne, datees, MOTIFS, sansRapport);
+  assert.deepEqual([sans.reliees.length, sans.candidats.length], [0, 1]);
+  assert.deepEqual(avec, sans);
+  assert.deepEqual(jugerPieces([{ id: 'a' }], avec, { juge: JUGE }).verdicts, jugerPieces([{ id: 'a' }], sans, { juge: JUGE }).verdicts);
 });
 
 test('liste des pièces indisponible (MOYEN 1) : chaque ligne « à prouver » (liste-pieces-indisponible), ::error:: au journal et écart bloquant du robot', async () => {

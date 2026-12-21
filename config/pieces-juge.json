@@ -1,6 +1,6 @@
 {
-  "_source": "Lot A-3b-2 (21/12/2026, feuille de route LMNP action 15 ; plan de reconstruction, étape 5, règles 2 et 6). Juge des lignes « pièce » (compta/preuves/relier.js › jugerPieces) : chaque ligne est « reliee » par une règle de lien de la liste « regles », ou « aProuver » avec une raison de la liste FERMÉE « raisons ». Aucun autre état (plus de « à trancher »). Test bloquant : tests/compta-juge-pieces-a3b2.test.js (0 ligne classée hors règle) ; le robot « Classement » affiche toute ligne hors règle comme erreur bloquante. Interdits : lien par montant seul ; pièce au nom non daté reliée sans date lue dans son texte ; choix entre plusieurs pièces ; quote-part non prouvée. Dans le doute : à prouver. Relecture du lot A-3b-2 (relier-6) : pièce au nom non daté reliée seulement si elle ne contient qu'une facture, toutes ses dates autour de la ligne, une seule ligne pour elle ; liste des pièces indisponible = chaque ligne à prouver et écart bloquant.",
-  "version": "juge-pieces-2",
+  "_source": "Lot A-3b-2 (21/12/2026, feuille de route LMNP action 15 ; plan de reconstruction, étape 5, règles 2 et 6). Juge des lignes « pièce » (compta/preuves/relier.js › jugerPieces) : chaque ligne est « reliee » par une règle de lien de la liste « regles », ou « aProuver » avec une raison de la liste FERMÉE « raisons ». Aucun autre état (plus de « à trancher »). Test bloquant : tests/compta-juge-pieces-a3b2.test.js (0 ligne classée hors règle) ; le robot « Classement » affiche toute ligne hors règle comme erreur bloquante. Interdits : lien par montant seul ; pièce au nom non daté reliée sans date lue dans son texte ; choix entre plusieurs pièces ; quote-part non prouvée. Dans le doute : à prouver. Lot A-3b-2a (découpe après la 2e relecture) : aucune règle de lien pour les PDF au nom non daté (reportée au lot A-3b-2b) ; ces lignes restent « à prouver », raison nom-non-date ; liste des pièces indisponible = chaque ligne à prouver et écart bloquant.",
+  "version": "juge-pieces-3",
   "regles": [
     {
       "id": "piece-nom-mot",
@@ -16,11 +16,6 @@
       "id": "somme-factures-mot",
       "texte": "somme des factures d'une même référence de paiement",
       "faits": "montant exact = somme des « total à payer » rattachés à une même référence de paiement imprimée ; ligne entre la 1re date − 15 jours et la dernière + 30 jours ; mot entier du libellé de banque écrit dans la pièce ; part hors bien lue sur chaque en-tête ; une seule pièce possible, un seul bien, bien sans quote-part à prouver"
-    },
-    {
-      "id": "facture-datee-nom-non-date",
-      "texte": "pièce au nom non daté reliée par ses factures datées dans le texte",
-      "faits": "pièce PDF rangée hors du motif des noms : seulement par sa facture datée dans son texte, jamais par la fenêtre du nom ; le PDF ne contient qu'UNE facture lue (un recueil n'est jamais relié) ; montant exact ; chaque date distincte lue dans la pièce met la ligne entre −15 et +30 jours ; mot entier du libellé de banque écrit dans la pièce (hors mots écrits dans plus d'un tiers de toutes les pièces lues) ; part hors bien lue ; une seule pièce possible, un seul bien, une seule ligne de banque pour cette pièce, bien sans quote-part à prouver"
     }
   ],
   "raisons": [
@@ -57,7 +52,7 @@
     {
       "id": "nom-non-date",
       "texte": "montant dans une pièce rangée au nom non daté",
-      "manque": "la date de la pièce : son nom n'est pas daté et aucune facture datée de son texte ne porte le montant avec un mot du libellé ; à renommer « AAAA-MM - … » si c'est la pièce",
+      "manque": "la date de la pièce : son nom n'est pas daté (aucune règle de lien pour ces pièces au lot A-3b-2a) ; à renommer « AAAA-MM - … » si c'est la pièce",
       "cherche": "fichiers rangés hors du motif des noms (PDF, exports, tableurs, documents, mails), texte lu"
     },
     {
@@ -101,24 +96,6 @@
       "texte": "ligne non rapprochée",
       "manque": "le passage de la ligne dans le rapprochement des pièces (absente de son résultat)",
       "cherche": "rien : la ligne n'a pas été cherchée"
-    },
-    {
-      "id": "recueil-non-decoupe",
-      "texte": "pièce au nom non daté qui réunit plusieurs factures",
-      "manque": "la facture de ce paiement découpée ou rangée seule (« AAAA-MM - … ») : le PDF au nom non daté contient plusieurs factures lues ; le mot du libellé pourrait venir d'une autre facture que celle qui porte le montant",
-      "cherche": "fichiers rangés hors du motif des noms (PDF), factures datées dans le texte (motifs piecesBiens.paiements)"
-    },
-    {
-      "id": "dates-facture-hors-fenetre",
-      "texte": "plusieurs dates dans la facture, pas toutes autour du paiement",
-      "manque": "la date de la facture : la pièce au nom non daté porte plusieurs dates (échéance, impression, période…) et la ligne n'est pas entre −15 et +30 jours de chacune ; à renommer « AAAA-MM - … » si c'est la pièce",
-      "cherche": "fichiers rangés hors du motif des noms (PDF), dates lues dans le texte"
-    },
-    {
-      "id": "piece-plusieurs-lignes",
-      "texte": "une même pièce au nom non daté pour plusieurs paiements",
-      "manque": "la pièce de chaque paiement : une même facture au nom non daté porte le montant et un mot du libellé de plusieurs lignes de banque ; aucune ligne n'est choisie",
-      "cherche": "fichiers rangés hors du motif des noms (PDF), factures datées dans le texte"
     },
     {
       "id": "liste-pieces-indisponible",
