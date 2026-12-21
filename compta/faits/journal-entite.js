@@ -206,8 +206,6 @@ function notaire(N, lignes, not, an, od, statuts) {
         : !dernier.date.startsWith(`${an}-`) || prov.some((x) => x.date > dernier.date) ? 'relevé du notaire le plus récent hors de l\'exercice ou antérieur à la provision'
           : dernier.solde_crediteur !== 0 ? 'solde créditeur au dernier relevé du notaire : provision non consommée' : null;
   if (raison) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison, comptes }); return; }
-  // lot 37e-2a (découpé après 2 relectures) : conditions vérifiées, écriture de la charge au lot 37e-2b
-  if (!N.charge_ecrite) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'conditions remplies, charge non encore écrite (lot 37e-2b)', comptes }); return; }
   od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
     lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
   statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
