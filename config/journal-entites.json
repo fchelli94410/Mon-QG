@@ -173,8 +173,15 @@
       "motif": "^\\d{9}FEC{an}1231\\.txt$"
     }
   },
-  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1, fac = factures d'honoraires du fournisseur datées de N ou N+1 : lot Chelsy-37b) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1). Lot Chelsy-37e : « not » = relevé de compte du notaire (dossier juridique).",
+  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1, fac = factures d'honoraires du fournisseur datées de N ou N+1 : lot Chelsy-37b) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1). Lot Chelsy-37e : « not » = relevé de compte du notaire (dossier juridique). Lot FCI-B2-0 (22/12/2026, accord du coordinateur) : FCI = grand livre seul (dossier 217, nom « <date de dépôt> - Grand livre comptable - … (GD LIVRE <an> …).pdf »), rangé par le robot « Journal de banque » de l'entité tant que fec.FCI est absent (compta/preuves/charger.mjs › rangerGrandLivre).",
   "pieces": {
+    "FCI": {
+      "racine": "02 - Activités Professionnelles/21.FCI",
+      "gl": {
+        "dossier": "217 - Bilans et impôts",
+        "motif": "^\\d{4}-\\d\\d-\\d\\d - Grand livre comptable - .+\\(GD LIVRE {an} [^)]*\\)\\.pdf$"
+      }
+    },
     "CHELSY": {
       "racine": "02 - Activités Professionnelles/22.Chelsy Invest",
       "gl": {

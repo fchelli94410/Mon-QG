@@ -80,5 +80,5 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   const deja = !nouveaux.size && actif && actif.cle === jeu[0];
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(deja ? [] : actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
   const ecrites = paires.length ? (await faits.ajouter(paires)).ecrites : 0;
-  return { ok: true, deja: !!deja, pieces: trouves.length, lus: nouveaux.size, faits: lus.reduce((s, x) => s + x.faits.length, 0), aProuver: jeu[1].a_prouver.length, ecrites, ms: Date.now() - t0 };
+  return { ok: true, deja: !!deja, pieces: trouves.length, lus: nouveaux.size, faits: lus.reduce((s, x) => s + x.faits.length, 0), aProuver: jeu[1].a_prouver.length, ...(sorte === 'gl' ? { comptes: Object.keys(jeu[1].totaux || {}).length, ecritures: jeu[1].ecritures ? jeu[1].ecritures.lues : 0, ecrituresAProuver: jeu[1].ecritures ? jeu[1].ecritures.a_prouver.length : 0 } : {}), ecrites, ms: Date.now() - t0 };
 }
