@@ -12,15 +12,18 @@ export const nomJeuTva = (/** @type {string} */ entite) => `tva-${String(entite)
 /**
  * @param {number} an @param {string} entite
  * @param {{ faits: any, classement: [string, any], ventes: any[], factures: any[], maintenant?: Date }} d
- * @returns {Promise<{ ok: boolean, erreur?: string, jeu?: string, parTrimestre?: Record<string, Record<string, number>>, ecrites?: number }>}
+ * @returns {Promise<{ ok: boolean, erreur?: string, sansObjet?: string, jeu?: string, parTrimestre?: Record<string, Record<string, number>>, ecrites?: number }>}
  */
 export async function rangerTvaEntite(an, entite, d) {
   const cfg = reglesDe(entite);
   if (!cfg || !cfg.tva) return { ok: false, erreur: 'entité sans règles de TVA' };
   const societe = chiffresSociete(String(entite).toLowerCase());
+  const premier = societe && societe.fec && Number(societe.fec.premierExercice);
+  if (premier && an >= premier) return { ok: true, sansObjet: 'exercice tenu par Mon QG : TVA calculée par api/_compta_tva_ventes.js' };
   const [cle, c] = d.classement;
   const lignes = /** @type {any[][]} */ (c.lignes).map((l) => Object.fromEntries(COLONNES.map((k, i) => [k, l[i]])));
-  const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true,
+  const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true, // le classement n'est calculé que sur un jeu de relevés complet (api/_compta_faits_releves.js)
+   
     deposee: (cfg.tva.deposees || {})[String(an)] || null });
   if ('erreur' in r) return { ok: false, erreur: r.erreur };
   const nom = nomJeuTva(entite);

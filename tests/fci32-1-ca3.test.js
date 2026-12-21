@@ -147,5 +147,23 @@ test('FCI32-1-12 : jeu « tva-fci » écrit une fois depuis le classement (faits
   assert.equal(r.parTrimestre.T1['a-prouver'], 6, 'T1 : compte BRED non couvert');
   const r2 = await rangerTvaEntite(2025, 'FCI', { faits, classement, ventes: V, factures: F });
   assert.equal(r2.ecrites, 0, 'même contenu : rien réécrit');
-  assert.equal((await rangerTvaEntite(2026, 'FCI', { faits, classement, ventes: V, factures: F })).ok, false);
+  const r3 = await rangerTvaEntite(2026, 'FCI', { faits, classement, ventes: V, factures: F });
+  assert.equal(r3.ok, true);
+  assert.ok(/tenu par Mon QG/.test(r3.sansObjet));
+});
+
+test('FCI32-1-13 (relecture 1) : zéro sans preuve jamais « prouvée » ; ligne bloquante reliée bloque quand même ; premierExercice absent = erreur', () => {
+  const soc = { ...SOC, tva: { periodiciteLue: { 2025: { valeur: 'trimestrielle', source: 'inventé' } } } };
+  const r = calculerCa3(base({ societe: soc, creditInitial: { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] } }));
+  for (const c of ['collectee', 'deductible', 'base_ht']) {
+    assert.equal(T(r, 2)[c].valeur, 0);
+    assert.equal(T(r, 2)[c].statut, 'a-comparer', c);
+    assert.ok(T(r, 2)[c].raisons.includes(RAISONS_CA3.vide));
+  }
+  assert.equal(r.totaux.collectee.statut, 'a-comparer');
+  for (const l of [L('x', '2025-05-05', -300, 6, 'reliee'), L('x', '2025-05-05', -300, 15, 'reliee'), L('x', '2025-05-05', -300, 10, 'reliee')]) { // inventé
+    assert.equal(T(calculerCa3(base({ lignes: [l] })), 2).deductible.statut, 'a-prouver', `famille ${l.famille} reliée`);
+  }
+  assert.equal(T(calculerCa3(base({ lignes: [L('x', '2025-05-05', 300, 11, 'reliee')] })), 2).collectee.statut, 'a-prouver'); // inventé
+  assert.ok(calculerCa3(base({ societe: { ...SOC, fec: {} } })).erreur);
 });

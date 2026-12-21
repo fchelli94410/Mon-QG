@@ -52,3 +52,12 @@ test('robot-vert-3 (relecture 1) : fichier non lu par panne (outil absent, illis
   assert.equal(await run('n.pdf', () => { throw new Error('casse'); }), 1, 'fichier illisible');
   assert.equal(await run('n.bin', () => 'texte'), 0, 'format non lu');
 });
+
+test('robot-vert-4 (lot FCI-32-1) : TVA non calculée = rouge ; TVA comptée ou sans objet = vert, sans montant au journal', async () => {
+  const rouge = await passage({ classement: { ok: true, tva: { ok: false, erreur: 'panne' } } });
+  assert.equal(rouge.ecarts, 1);
+  const vert = await passage({ classement: { ok: true, tva: { ok: true, parTrimestre: { T1: { 'a-prouver': 6 } } } } });
+  assert.equal(vert.ecarts, 0);
+  assert.ok(vert.logs.some((l) => /TVA par trimestre : T1 6 a-prouver/.test(l)));
+  assert.equal((await passage({ classement: { ok: true, tva: { ok: true, sansObjet: 'exercice tenu' } } })).ecarts, 0);
+});

@@ -29,7 +29,9 @@ export const RAISONS_CA3 = {
   creditT1: 'crédit du dernier trimestre de l\'exercice précédent non lu (CA3 introuvable)',
   composante: 'composante à prouver',
   arrondi: 'règle d\'arrondi des cases de la CA3 non sourcée',
-  liasse: 'à comparer : liasse non lue (2033-D cases 374 et 378)'
+  liasse: 'à comparer : liasse non lue (2033-D cases 374 et 378)',
+  vide: 'aucune ligne prouvée dans le trimestre : zéro non prouvé par une pièce',
+  premier: 'fec.premierExercice absent de la config de la société'
 };
 
 const rang = (/** @type {string} */ s) => STATUTS_CA3.indexOf(s);
@@ -54,7 +56,8 @@ const fam = (/** @type {any} */ l) => (l.famille === null || l.famille === undef
 export function calculerCa3(e) {
   const { an, lignes, ventes, factures, societe, tvaCfg } = e;
   const premier = societe && societe.fec && Number(societe.fec.premierExercice);
-  if (premier && an >= premier) return { erreur: `exercice tenu par Mon QG (fec.premierExercice) : TVA calculée par api/_compta_tva_ventes.js` };
+  if (!premier) return { erreur: RAISONS_CA3.premier };
+  if (an >= premier) return { erreur: `exercice tenu par Mon QG (fec.premierExercice) : TVA calculée par api/_compta_tva_ventes.js` };
   const lue = societe && societe.tva && societe.tva.periodiciteLue ? societe.tva.periodiciteLue[an] : null;
   const periodicite = lue && lue.valeur === 'trimestrielle' && lue.source ? { valeur: 'trimestrielle', statut: 'prouvee', raison: null, source: lue.source }
     : lue && lue.valeur === 'mensuelle' && lue.source ? { valeur: 'mensuelle', statut: 'a-prouver', raison: RAISONS_CA3.mensuelle, source: lue.source }
@@ -85,7 +88,7 @@ export function calculerCa3(e) {
     if (!exig) rc.push(RAISONS_CA3.exigibilite); else if (exig !== 'encaissements') rc.push(RAISONS_CA3.debits);
     for (const l of ici) {
       if (collFam.has(l.famille) && l.statut !== 'reliee') rc.push(`${RAISONS_CA3.encaissement} le ${l.date}`);
-      else if (l.montant > 0 && l.statut !== 'reliee' && bloqueC.has(fam(l))) rc.push(`${RAISONS_CA3.credit} le ${l.date}`);
+      else if (l.montant > 0 && bloqueC.has(fam(l))) rc.push(`${RAISONS_CA3.credit} le ${l.date}`);
     }
     let ht = 0, tc = 0; /** @type {string[]} */ const pc = [];
     for (const cle of new Set(ici.filter((l) => collFam.has(l.famille) && l.statut === 'reliee' && l.preuve).map((l) => String(l.preuve)))) {
@@ -94,7 +97,8 @@ export function calculerCa3(e) {
       if (!ls.every((l) => dans(l, q)) || ls.reduce((s, l) => s + l.montant, 0) !== f.ttc) { rc.push(RAISONS_CA3.partiel); continue; }
       ht += f.ht; tc += f.tva; pc.push(cle, ...ls.map((l) => l.id));
     }
-    const ok = (/** @type {number} */ v, /** @type {string[]} */ p) => /** @type {Case} */ ({ valeur: v, statut: plafond, raisons: rPlafond, preuves: p });
+    const ok = (/** @type {number} */ v, /** @type {string[]} */ p) => /** @type {Case} */ (p.length ? { valeur: v, statut: plafond, raisons: rPlafond, preuves: p }
+      : { valeur: v, statut: pire([plafond, 'a-comparer']), raisons: [...rPlafond, RAISONS_CA3.vide], preuves: p });
     const collectee = rc.length ? aProuver(rc) : ok(tc, pc), base_ht = rc.length ? aProuver(rc) : ok(ht, pc);
     // déductible
     /** @type {string[]} */ const rd = [...communs];
@@ -105,7 +109,7 @@ export function calculerCa3(e) {
         const f = factures.find((x) => x.cle === String(l.preuve).split(' ')[0]);
         if (!f || f.tva === null || f.tva === undefined) { rd.push(RAISONS_CA3.fraisInconnus); continue; }
         td += Math.sign(-l.montant) * Math.abs(f.tva); pd.push(f.cle, l.id);
-      } else if (l.statut !== 'reliee' && bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) rd.push(`${RAISONS_CA3.debit} le ${l.date}`);
+      } else if (bloqueD.has(fam(l)) && (l.montant < 0 || fam(l) === 'sans-regle')) rd.push(`${RAISONS_CA3.debit} le ${l.date}`);
     }
     const deductible = rd.length ? aProuver(rd) : ok(td, pd);
     // crédit reporté, nette due, crédit à reporter
