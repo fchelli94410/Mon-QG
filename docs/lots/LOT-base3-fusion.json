@@ -1,0 +1,12 @@
+{
+  "lot": "base3-fusion",
+  "objet": "fusion de la recette (lots 19 et 20) dans le lot base 3 : conflits de chercher_base résolus en gardant les deux côtés",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant ac9889ffc041da4da",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "70e35a47dee8e70e84dfb216b5c3657f027bebbd",
+  "relu": "9f201df99b84c5c387b0441fa844ccd43156ebe5",
+  "rapport": "docs/lots/LOT-base3-fusion-relecture.md",
+  "rapport_sha256": "2429cb3299244ee73bf17ee9b3b43ade5a9509f7c22613560ef4100693a096f3"
+}
