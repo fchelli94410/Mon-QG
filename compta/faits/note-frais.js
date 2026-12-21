@@ -6,7 +6,7 @@
 //   des km (date = numéro de série du tableur, système 1900 ou 1904 lu dans le classeur). Faits : 1 « releve-km » (montant = total,
 //   champs taux_millieme, km_total) + 1 « trajet » par ligne (date, champs km). Contrôles : km entiers ; dates d'un seul mois ;
 //   Σ km × taux = total au centime (aucun arrondi ligne par ligne : le taux s'applique au total des km).
-// - note de frais (texte d'un .doc, .docx ou PDF) : en-tête « Frais [FCI] mm/aaaa » ou « Frais <mois> <aaaa> » (une seule fois) ;
+// - note de frais (texte d'un .doc, .docx ou PDF) : en-tête « Frais [mot] mm/aaaa » ou « Frais <mois> <aaaa> » (une seule fois) ;
 //   lignes « jj/mm[/aa[aa]] nature montant » ; le dernier montant de la dernière ligne, s'il y en a deux, = total imprimé.
 //   Montants mal tapés (« 6 .10 », « 101. ») : lus « montant corrigé » et acceptés SEULEMENT si Σ lignes = total imprimé (sinon le
 //   document est à prouver, aucun chiffre retenu). Faits : 1 « note » (montant = total, periode_imprimee = en-tête recopié) +
@@ -43,7 +43,7 @@ function lignesTableur(/** @type {string} */ texte) {
 }
 /** numéro de série d'une date de tableur → ISO (null si illisible) */
 const serieIso = (/** @type {string} */ v, /** @type {number} */ d1904) => {
-  if (!/^\d{4,5}$/.test(v)) return null;
+  if (!/^\d{4,5}(\.0+)?$/.test(v)) return null; // lot 31c-2b-1 (FAIBLE 31c-2a) : « 45000.0 » = numéro entier
   const base = d1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
   return new Date(base + Number(v) * 864e5).toISOString().slice(0, 10);
 };
@@ -118,7 +118,7 @@ const DATE_T = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/;
 const MOIS_T = '(janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)\\.?';
 const MOIS_COURT = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
 const numMois = (/** @type {string} */ m) => { const x = m.replace(/\.$/, ''); return MOIS_COURT.findIndex((c) => x.startsWith(c)) + 1; };
-const ENTETE = new RegExp(`\\b(?:frais|deplacements?)\\s+(?:(?!${MOIS_T.replace('(', '(?:')}\\s)[a-z]{2,12}\\s+)?(?:(\\d{2})\\/(\\d{4})|${MOIS_T}(?:(?:\\s*(?:-|et|&)\\s*|\\s+)${MOIS_T})?[ \\t\\u00a0]+(\\d{4}|\\d{2})(?![\\/\\d]))\\b`, 'g');
+const ENTETE = new RegExp(`\\b(?:frais|deplacements?)\\s+(?:(?!${MOIS_T.replace('(', '(?:')}\\s)[a-z]{2,12}\\s+)?(?:(\\d{2})\\/(\\d{4})|${MOIS_T}(?:(?:\\s*(?:-|et|&)\\s*|\\s+)${MOIS_T})?[ \\t\\u00a0]+(\\d{4}|\\d{2})(?![\\/\\d]|[.,]\\d))\\b`, 'g');
 /** mois imprimés d'un en-tête trouvé (« AAAA-MM », un ou deux) @param {RegExpMatchArray} m */
 const moisEntete = (m) => {
   if (m[1]) return [`${m[2]}-${m[1]}`];
