@@ -55,9 +55,9 @@
     {
       "id": "pno-le-havre-2025",
       "an": 2025,
-      "statut": "explique",
-      "regle": "même prime annuelle que l'avis de renouvellement (période 08/06/2025-07/06/2026, payée par mensualités) : charge répétitive et stable d'un contrat reconduit au même terme, rattachée à l'exercice de son échéance comme le cabinet (à défaut de cette tolérance, seule la part 2026 irait en charge constatée d'avance, compte 486 : écart de date, pas de montant)",
-      "source": "CGI art. 302 septies A ter A ; BOI-BIC-CHG-10-30-20 § 10 et § 20 ; PCG compte 486",
+      "statut": "a-corriger",
+      "regle": "charge 2025 surévaluée par le cabinet : la pièce (montant lu par OCR, non vérifié sur le texte) est la prime du contrat 08/06/2025-07/06/2026, payée par mensualités ; le cabinet a passé la prime entière en 2025 ; seule la part de 2025 est une charge de 2025 (prorata, la part 2026 en charge constatée d'avance), plus la part 2025 du contrat précédent si elle est prouvée",
+      "source": "PCG (règlement ANC n° 2014-03) : principe d'indépendance des exercices et compte 486 (charges constatées d'avance) ; CGI art. 39, 1",
       "ecarts": [
         {
           "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o58096:fec-v1",
@@ -72,8 +72,8 @@
     {
       "id": "multi-impact-arles-2025",
       "an": 2025,
-      "statut": "explique",
-      "regle": "oubli du cabinet : assurance emprunteur du prêt Crédit Agricole d'Arles (certificat d'adhésion Multi Impact 4915V2 = offre ND6397, prouvé à l'étape 5), 4 prélèvements 2025 en banque au centime : charge LMNP 2025 au 616110 à ajouter aux comptes du cabinet",
+      "statut": "a-corriger",
+      "regle": "oubli du cabinet (relevé à l'étape 5) : assurance emprunteur du prêt Crédit Agricole d'Arles (certificat d'adhésion Multi Impact 4915V2 = offre ND6397), 4 prélèvements 2025 en banque au centime, absente du 616110 du cabinet : à ajouter aux comptes 2025 (vérifier qu'elle n'est pas comptée avec les intérêts au 661100)",
       "source": "CGI art. 39, 1, 1° (frais généraux engagés dans l'intérêt de l'exploitation) ; PCG compte 616",
       "ecarts": [
         {
@@ -91,52 +91,6 @@
         {
           "cle": "CA|c73306ee04c47b71e4cf61ba55d6dd0ccf1d2de8dfa5d92b2256139eb040d42a|25#0",
           "montant": 4595
-        }
-      ]
-    },
-    {
-      "id": "axa-immeuble-arles-2025",
-      "an": 2025,
-      "statut": "explique",
-      "regle": "oubli du cabinet : cotisation 2025 de l'assurance de l'immeuble du bien d'Arles (contrat AXA 21652210804, période 01/01-31/12/2025), payée (pièce + banque au centime) : charge LMNP 2025 au 616 à ajouter aux comptes du cabinet",
-      "source": "CGI art. 39, 1, 1° ; PCG compte 616",
-      "ecarts": [
-        {
-          "cle": "01FRNT2NOTTG6QJ5LDZRHYDQVMXYVKS5MK#1",
-          "montant": 60184
-        }
-      ]
-    },
-    {
-      "id": "eau-arles-echeances-2025",
-      "an": 2025,
-      "statut": "explique",
-      "regle": "échéances mensuelles de l'échéancier d'eau (ACCM/SAUR) : acomptes versés sur la facture, pas une charge ; la charge est la facture d'eau (compte 606100), l'acompte est soldé par elle",
-      "source": "PCG compte 4091 (avances et acomptes versés) et compte 6061",
-      "ecarts": [
-        {
-          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#2",
-          "montant": 2250
-        },
-        {
-          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#3",
-          "montant": 2250
-        },
-        {
-          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#4",
-          "montant": 2250
-        },
-        {
-          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#5",
-          "montant": 2250
-        },
-        {
-          "cle": "01FRNT2NORPMGK3OFXL5ELKHKTPSEALDM7#2",
-          "montant": 2175
-        },
-        {
-          "cle": "01FRNT2NORPMGK3OFXL5ELKHKTPSEALDM7#3",
-          "montant": 900
         }
       ]
     },
@@ -202,5 +156,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_statuts": "explique = écart justifié par une règle sourcée (seulement si tous ses écarts existent) ; a-corriger = erreur du cabinet prouvée, à corriger dans ses comptes ; a-prouver avec « chacun » = cause réécrite écart par écart (question)"
 }

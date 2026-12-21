@@ -30,7 +30,7 @@ export const VERSION_ECARTS = 'ecarts-3';
 const MOTS_METIER = new Set(['gestion', 'immobilier', 'immobiliere', 'immo', 'syndic', 'copropriete', 'copro', 'assurance', 'assurances', 'finances', 'publiques',
   'publique', 'impots', 'impot', 'direction', 'generale', 'general', 'sip', 'tresor', 'cabinet', 'agence', 'location', 'locative', 'conseil', 'travaux',
   'entreprise', 'individuelle', 'renovation', 'batiment', 'mutuelle', 'banque', 'credit', 'sdc', 'syndicat', 'coproprietaires', 'asl', 'residence']);
-export const STATUTS_ECARTS = ['explique', 'a-prouver', 'autre-etape'];
+export const STATUTS_ECARTS = ['explique', 'a-corriger', 'a-prouver', 'autre-etape'];
 
 const euros = (/** @type {number} */ c) => `${c < 0 ? '-' : ''}${(Math.abs(c) / 100).toFixed(2).replace('.', ',')} €`;
 const isoDe = (/** @type {any} */ d) => (/^\d{8}$/.test(String(d || '')) ? `${String(d).slice(0, 4)}-${String(d).slice(4, 6)}-${String(d).slice(6, 8)}` : (/^\d{4}-\d\d-\d\d$/.test(String(d || '')) ? String(d) : null));
@@ -164,7 +164,8 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
   for (const d of decisions || []) {
     if (!d || d.an !== an || !STATUTS_ECARTS.includes(d.statut) || !d.regle || !d.source || !Array.isArray(d.ecarts) || !d.ecarts.length) continue;
     const vus = d.ecarts.map((/** @type {any} */ x) => ecarts.find((e) => e.cle === x.cle && e.montant === x.montant && e.statut === 'a-prouver' && !e.decision));
-    if (!d.chacun && vus.some((e) => !e)) continue;
+    // relecture lot 24 : « chacun » (écart par écart) seulement pour une question « a-prouver », jamais pour justifier
+    if ((!d.chacun || d.statut !== 'a-prouver') && vus.some((e) => !e)) continue;
     for (const e of vus) if (e) Object.assign(e, { statut: d.statut, decision: d.id, cause: `${e.cause} → décision ${d.id} : ${d.regle} (source : ${d.source})` });
   }
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(STATUTS_ECARTS.map((s) => [s, 0]));
