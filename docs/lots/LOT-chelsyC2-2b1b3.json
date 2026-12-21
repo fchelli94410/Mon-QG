@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b1b3",
+  "objet": "marque « inventé » sur un commentaire de test du lot C2-2b1b (garde-fou des montants)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant af803381c6ecd392c",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "04fb1b92d837fe63cb31c8702ddd722759a3226e",
+  "relu": "38961633e108b87def41d4e5138f7d5de626d408",
+  "rapport": "docs/lots/LOT-chelsyC2-2b1b3-relecture.md",
+  "rapport_sha256": "bdbf8800099adde5706a6ce94a615b620a358a481ec895fa9fe554e1e6336756"
+}
