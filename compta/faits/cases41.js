@@ -5,7 +5,8 @@
 //   2DC 2TR 2BH 2CK : statut de la case dans le jeu « ifu » (action 41b).
 //   8HW 8HX : somme des prélèvements à la source de l'exercice lus en banque (motif config/perso.json) = 8HW + 8HX, et
 //     acomptes imprimés sur l'avis de l'exercice = 8HW et 8HX.
-//   avance : crédits « avance » de l'exercice lus en banque = case avance = avance imprimée sur l'avis de l'exercice.
+//   avance : crédits « avance » lus en banque l'année qui suit l'exercice (avance de janvier N+1, imputée sur l'impôt des
+//     revenus N, relecture 41c GRAVE) = case avance = avance imprimée sur l'avis de l'exercice.
 //   6DE : « CSG déductible … pour l'imposition des revenus perçus en <exercice> » imprimée sur l'avis de l'an passé = 6DE.
 // Montants en centimes entiers.
 import { cleJeu, cleFin } from '../../api/_faits.js';
@@ -13,14 +14,15 @@ import { cleJeu, cleFin } from '../../api/_faits.js';
 export const VERSION_CASES41 = 'cases41-v1';
 const IFU = ['2DC', '2TR', '2BH', '2CK'];
 
-/** libellé de banque comparable : « REVENUS 202 | 5 » (ligne coupée par le relevé) redevient « REVENUS 2025 » */
-const net = (/** @type {string} */ l) => String(l || '').replace(/\s*\|\s*/g, '').replace(/\s+/g, ' ').toUpperCase();
+/** libellé de banque comparable, sans blanc ni « | » (ligne coupée par le relevé, sur un blanc ou au milieu d'un mot) :
+ * « REVENUS 202 | 5 » et « REVENUS | 2025 » donnent tous deux « REVENUS2025 » ; le motif est réduit de la même façon */
+const net = (/** @type {string} */ l) => String(l || '').replace(/[\s|]+/g, '').toUpperCase();
 
 /**
  * @param {number} an
  * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
  *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[] }} e
- *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice de tous les comptes suivis (null = non lues)
+ *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice et de l'année suivante, tous les comptes suivis (null = non lues)
  */
 export function statutsCases41(an, e) {
   /** @type {{ case: string, statut: string, raison?: string, preuves?: Record<string, any> }[]} */ const cases = [];
@@ -32,8 +34,9 @@ export function statutsCases41(an, e) {
   const avisL = e.avis && e.avis.lecture, avantL = e.avisAvant && e.avisAvant.lecture;
   // valeur d'un avis lue une seule fois et sans ligne illisible du même nom
   const surAvis = (/** @type {any} */ r, /** @type {string} */ k) => (r && Number.isInteger(r[k]) && r.fois[k] === 1 && !r.illisibles.some((/** @type {any} */ x) => x.cle === k) ? r[k] : null);
-  const banque = (/** @type {RegExp} */ re, /** @type {(m: number) => boolean} */ sens) => (e.banque ? e.banque.filter((x) => x.date >= `${an}-01-01` && x.date <= `${an}-12-31` && sens(x.montant) && re.test(net(x.libelle))) : null);
-  const pas = new RegExp(e.regles.pas.motif, 'i'), anPas = net(e.regles.pas.annee.replaceAll('{an}', String(an)));
+  const banque = (/** @type {RegExp} */ re, /** @type {(m: number) => boolean} */ sens, /** @type {number} */ annee) => (e.banque ? e.banque.filter((x) => x.date >= `${annee}-01-01` && x.date <= `${annee}-12-31` && sens(x.montant) && re.test(net(x.libelle))) : null);
+  const motif = (/** @type {string} */ m) => new RegExp(net(m), 'i');
+  const pas = motif(e.regles.pas.motif), anPas = net(e.regles.pas.annee.replaceAll('{an}', String(an)));
   for (const k of imprimees) {
     const v = l.cases[k];
     if (illisibles.has(k) || l.fois[k] !== 1) { ap(k, 'case illisible ou imprimée plusieurs fois sur la déclaration'); continue; }
@@ -45,8 +48,8 @@ export function statutsCases41(an, e) {
     }
     if (k === '8HW' || k === '8HX') {
       const hw = l.cases['8HW'], hx = l.cases['8HX'];
-      if (!Number.isInteger(hw) || !Number.isInteger(hx) || illisibles.has('8HW') || illisibles.has('8HX')) { ap(k, '8HW et 8HX se prouvent ensemble : l\'une manque ou est illisible'); continue; }
-      const lignes = banque(pas, (m) => m < 0);
+      if (!Number.isInteger(hw) || !Number.isInteger(hx) || illisibles.has('8HW') || illisibles.has('8HX') || l.fois['8HW'] !== 1 || l.fois['8HX'] !== 1) { ap(k, '8HW et 8HX se prouvent ensemble : l\'une manque ou est illisible'); continue; }
+      const lignes = banque(pas, (m) => m < 0, an);
       if (!lignes) { ap(k, 'journal de banque de l\'exercice non lu'); continue; }
       const pris = lignes.filter((x) => net(x.libelle).includes(anPas));
       if (!pris.length) { ap(k, 'aucun prélèvement à la source de l\'exercice lu en banque'); continue; }
@@ -61,13 +64,13 @@ export function statutsCases41(an, e) {
       continue;
     }
     if (k === 'avance') {
-      const lignes = banque(new RegExp(e.regles.avance.motif, 'i'), (m) => m > 0);
-      if (!lignes) { ap(k, 'journal de banque de l\'exercice non lu'); continue; }
+      const lignes = banque(motif(e.regles.avance.motif), (m) => m > 0, an + 1);
+      if (!lignes) { ap(k, 'journal de banque de l\'année qui suit l\'exercice non lu'); continue; }
       const somme = lignes.reduce((s, x) => s + x.montant, 0);
       const av = surAvis(avisL, 'avance');
       if (av === null) { ap(k, 'avance illisible ou absente de l\'avis de l\'exercice'); continue; }
       const preuves = { banque: lignes.map((x) => x.id), banque_total: somme, avis: av };
-      if (!lignes.length) { cases.push({ case: k, statut: v === 0 ? 'juste' : 'écart', ...(v === 0 ? {} : { raison: 'aucun crédit d\'avance lu en banque' }), preuves }); continue; }
+      // relecture 41c (GRAVE) : banque, case et avis toujours comparés, même sans crédit lu (somme 0)
       cases.push(somme === v && av === v ? { case: k, statut: 'juste', preuves } : { case: k, statut: 'écart', raison: 'crédits d\'avance en banque, avis et case déclarée différents', preuves });
       continue;
     }

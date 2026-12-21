@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statutsCases41, jeuCases41 } from '../compta/faits/cases41.js';
 import { faitsAvis, lectureAvis } from '../compta/faits/avis.js';
-import { jugerCases41 } from '../api/_compta_faits_cases41.js';
+import { jugerCases41, lignesBanqueAn } from '../api/_compta_faits_cases41.js';
 import { rangerAvis } from '../api/_compta_faits_avis.js';
 import { jugerCases41 as robot } from '../compta/preuves/avis.mjs';
 import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
@@ -22,13 +22,15 @@ const BANQUE = [
   { id: 'c|r|2', date: `${AN}-05-15`, montant: -30000, libelle: 'D.G.F.I.P. IMPOT PAS 123 MOTIF: PRELEVEMENT A LA SOURCE REVENUS 2031' },
   { id: 'c|r|3', date: `${AN}-08-15`, montant: -10000, libelle: 'DGFIP IMPOT PAS MOTIF: PRELEVEMENT A LA SOURCE REVENUS 2030' },
   { id: 'c|r|4', date: `${AN}-09-15`, montant: -50000, libelle: 'DGFIP IMPOT 123 MOTIF: SOLDE IMPOT REVENUS 2030' },
-  { id: 'c|r|5', date: `${AN}-01-15`, montant: 20000, libelle: 'DGFIP MOTIF: AVANCE CREDIMPOT' },
+  { id: 'c|r|5', date: `${AN + 1}-01-15`, montant: 20000, libelle: 'DGFIP MOTIF: AVANCE | CREDIMPOT' },
+  { id: 'c|r|7', date: `${AN}-01-15`, montant: 19000, libelle: 'DGFIP MOTIF: AVANCE CREDIMPOT' },
+  { id: 'c|r|8', date: `${AN}-11-15`, montant: -5000, libelle: 'D.G.F.I.P. IMPOT | PAS 123 MOTIF: PRELEVEMENT A LA SOURCE REVENUS | 2031' },
   { id: 'c|r|6', date: `${AN - 1}-11-15`, montant: -30000, libelle: 'DGFIP IMPOT PAS MOTIF: REVENUS 2031' }
 ];
 const base = () => ({
-  decl: decl({ '2TR': 3000, '4BA': 100000, '6DE': 40000, '8HW': 45000, '8HX': 15000, '8UU': 'X', avance: 20000 }),
+  decl: decl({ '2TR': 3000, '4BA': 100000, '6DE': 40000, '8HW': 50000, '8HX': 15000, '8UU': 'X', avance: 20000 }),
   ifu: { cases: [{ case: '2TR', statut: 'juste' }] },
-  avis: avis({ acomptes_ir: -45000, acomptes_psol: -15000, avance: 20000 }),
+  avis: avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 20000 }),
   avisAvant: avant({ [AN]: 40000 }),
   banque: BANQUE, regles: REGLES, connues: CONNUES
 });
@@ -38,7 +40,9 @@ test('41c : preuves égales = juste ; cases sans preuve codée = à prouver avec
   const r = statutsCases41(AN, base());
   assert.deepEqual(r.cases.map((x) => [x.case, x.statut]), [['2TR', 'juste'], ['4BA', 'à prouver'], ['6DE', 'juste'], ['8HW', 'juste'], ['8HX', 'juste'], ['8UU', 'à prouver'], ['avance', 'juste']]);
   // prélèvements de l'exercice seulement : année coupée par le relevé recollée, autre année et solde exclus, date hors exercice exclue
-  assert.deepEqual(statut(r, '8HW').preuves.banque, ['c|r|1', 'c|r|2']);
+  assert.deepEqual(statut(r, '8HW').preuves.banque, ['c|r|1', 'c|r|2', 'c|r|8']);
+  // avance : crédit de janvier de l'année suivante seulement (celui de janvier de l'exercice appartient à l'an passé)
+  assert.deepEqual(statut(r, 'avance').preuves.banque, ['c|r|5']);
   assert.match(statut(r, '4BA').raison, /pas encore codée/);
   const { jeu } = jeuCases41(AN, base(), new Date('2026-01-01T00:00:00Z'));
   assert.equal(jeu[1].complet, false);
@@ -52,7 +56,7 @@ test('41c : banque ≠ 8HW + 8HX = écart ; acompte de l\'avis ≠ case = écart
   const e2 = base(); e2.avis = avis({ acomptes_ir: -44000, acomptes_psol: -16000, avance: 20000 });
   const r2 = statutsCases41(AN, e2);
   assert.equal(statut(r2, '8HW').statut, 'écart'); assert.equal(statut(r2, '8HX').statut, 'écart');
-  const e3 = base(); e3.avis = avis({ acomptes_ir: -45000, acomptes_psol: -15000, avance: 21000 });
+  const e3 = base(); e3.avis = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 21000 });
   assert.equal(statut(statutsCases41(AN, e3), 'avance').statut, 'écart');
   const e4 = base(); e4.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
   assert.equal(statut(statutsCases41(AN, e4), 'avance').statut, 'écart');
@@ -76,7 +80,7 @@ test('41c : source absente ou douteuse = à prouver (jamais juste contre rien)',
   assert.equal(statut(sans({ avisAvant: ill }), '6DE').statut, 'à prouver');
   assert.equal(statut(sans({ avisAvant: avant({ [AN]: 41000 }) }), '6DE').statut, 'écart');
   // acompte lu deux fois sur l'avis
-  const a2 = avis({ acomptes_ir: -45000, acomptes_psol: -15000, avance: 20000 }); a2.lecture.fois.acomptes_ir = 2;
+  const a2 = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 20000 }); a2.lecture.fois.acomptes_ir = 2;
   assert.equal(statut(sans({ avis: a2 }), '8HW').statut, 'à prouver');
   // case de la déclaration illisible ou imprimée deux fois ; 8HX illisible rend 8HW à prouver
   const d = base().decl; d.lecture.fois['6DE'] = 2;
@@ -92,8 +96,14 @@ test('41c : statut IFU repris du jeu « ifu » (écart compris) ; avance 0 sans 
   const e = base(); e.ifu = { cases: [{ case: '2TR', statut: 'écart', raison: 'somme différente' }] };
   const r = statutsCases41(AN, e);
   assert.equal(statut(r, '2TR').statut, 'écart'); assert.match(statut(r, '2TR').raison, /^IFU : /);
-  const e2 = base(); e2.decl.lecture.cases.avance = 0; e2.avis = avis({ acomptes_ir: -45000, acomptes_psol: -15000, avance: 0 }); e2.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
+  const e2 = base(); e2.decl.lecture.cases.avance = 0; e2.avis = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 0 }); e2.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
   assert.equal(statut(statutsCases41(AN, e2), 'avance').statut, 'juste');
+  // relecture 41c (GRAVE) : sans crédit lu et case à 0, une avance imprimée sur l'avis reste un écart
+  const e4 = base(); e4.decl.lecture.cases.avance = 0; e4.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
+  assert.equal(statut(statutsCases41(AN, e4), 'avance').statut, 'écart');
+  // 8HX imprimée deux fois : 8HW non prouvée non plus
+  const e5 = base(); e5.decl.lecture.fois['8HX'] = 2;
+  assert.equal(statut(statutsCases41(AN, e5), '8HW').statut, 'à prouver');
   // case imprimée hors de l'action 41 : ignorée ici (action 40)
   const e3 = base(); e3.decl.lecture.cases['1GB'] = 100; e3.decl.lecture.fois['1GB'] = 1;
   assert.equal(statut(statutsCases41(AN, e3), '1GB'), undefined);
@@ -129,6 +139,10 @@ test('41c : serveur (jeux rangés + banque) puis 2e passage = 0 écriture ; robo
   const r2 = await jugerCases41(AN, { ...d, maintenant: new Date('2026-05-03T00:00:00Z') });
   assert.equal(r2.deja, true); assert.equal(r2.ecrites, 0);
   assert.equal((await jugerCases41(AN, { ...d, perso: { papiersFiscaux: {} } })).ok, false);
+  // banque : exercice et année suivante demandés en une fois
+  /** @type {string[]} */ const q = [];
+  await lignesBanqueAn(AN, async (/** @type {string} */ x) => { q.push(x); return []; });
+  assert.match(q[0], new RegExp(`date_op=gte\\.${AN}-01-01&date_op=lte\\.${AN + 1}-12-31`));
   // l'op avisfaits&sorte=cases41 mène au même calcul (aucune liste OneDrive)
   const r3 = await rangerAvis('jeton', AN, {}, { sorte: 'cases41', faits, banque: d.banque, maintenant: new Date('2026-05-04T00:00:00Z') });
   assert.equal(r3.ok, true); assert.equal(r3.deja, true);

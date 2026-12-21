@@ -1,7 +1,7 @@
 // Action 41c (21/12/2026, feuille de route refaire-zero, section D) : jeu « cases41 » de l'exercice (compta/faits/cases41.js),
 // sur demande du robot « Journal de banque » (POST /api/compta?op=avisfaits&an=AAAA&sorte=cases41, compta/preuves/avis.mjs).
 // Aucune lecture de document : jeux actifs « declaration », « ifu », « avis » (exercice et an passé) + lignes du journal de
-// banque de l'exercice (tous les comptes suivis). Jeu identique au jeu actif = rien écrit.
+// banque de l'exercice et de l'année suivante (tous les comptes suivis). Jeu identique au jeu actif = rien écrit.
 // Réponse en comptes seulement (journal public du robot) : aucun montant, aucun nom.
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -11,11 +11,12 @@ import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 const req = createRequire(import.meta.url);
 
-/** lignes de l'exercice de tous les comptes suivis (journal de banque) */
+/** lignes de l'exercice ET de l'année suivante (avance de janvier N+1) de tous les comptes suivis ; aucun compte suivi = null */
 export async function lignesBanqueAn(/** @type {number} */ an, base = rest) {
   const ids = SUIVIS.comptes.map((/** @type {any} */ c) => c.id), v = encodeURIComponent(VERSION_LECTEUR), out = [];
-  for (let o = 0; ids.length; o += 1000) {
-    const p = (await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${ids.join(',')})&date_op=gte.${an}-01-01&date_op=lte.${an}-12-31&select=compte,releve,rang,date_op,montant,libelle&order=id&limit=1000&offset=${o}`)) || [];
+  if (!ids.length) return null;
+  for (let o = 0; ; o += 1000) {
+    const p = (await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${ids.join(',')})&date_op=gte.${an}-01-01&date_op=lte.${an + 1}-12-31&select=compte,releve,rang,date_op,montant,libelle&order=id&limit=1000&offset=${o}`)) || [];
     out.push(...p.map((/** @type {any} */ l) => ({ id: `${l.compte}|${l.releve}|${l.rang}`, date: l.date_op, montant: Number(l.montant), libelle: l.libelle })));
     if (p.length < 1000) break;
   }
@@ -24,7 +25,7 @@ export async function lignesBanqueAn(/** @type {number} */ an, base = rest) {
 
 /**
  * @param {number} an
- * @param {{ faits?: ReturnType<typeof creerFaits>, banque?: (an: number) => Promise<any[]>, perso?: any, maintenant?: Date }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, banque?: (an: number) => Promise<any[] | null>, perso?: any, maintenant?: Date }} [d]
  */
 export async function jugerCases41(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
