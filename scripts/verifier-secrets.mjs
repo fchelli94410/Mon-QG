@@ -6,7 +6,9 @@
 // Usage : node scripts/verifier-secrets.mjs <dossier>
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { basename } from 'node:path';
 import { secretsRestants } from '../api/_secret.js';
+import { COPIE_EXACTE } from '../api/_garde.js';
 
 const dossier = process.argv[2];
 if (!dossier) { console.error('dossier manquant'); process.exit(2); }
@@ -17,7 +19,7 @@ const textes = (v, out = [], p = 0) => {
   return out;
 };
 const trouves = [];
-let n = 0;
+let n = 0, exacts = 0;
 for (const f of tous(dossier)) {
   n++;
   const t = readFileSync(f, 'utf8');
@@ -26,8 +28,11 @@ for (const f of tous(dossier)) {
     if (!String(m).trim()) continue;
     let vus;
     if (f.endsWith('.jsonl') || f.endsWith('.json')) { try { vus = textes(JSON.parse(String(m))); } catch { vus = [String(m)]; } } else vus = [String(m)];
-    for (const x of vus) { const r = secretsRestants(x); if (r.bloquants.length) trouves.push(`${f}${ligne ? ` ligne ${ligne}` : ''} : ${r.bloquants.join(', ')}`); }
+    // 21/12/2026 (action 73, relecture A-0 G1) : journal de banque copié tel quel (api/_garde.js › COPIE_EXACTE, ajout seul : un
+    // libellé de banque ne peut ni être masqué ni retiré) : un secret probable y est compté, jamais bloquant ; l'artefact est chiffré
+    const exact = f.endsWith('.jsonl') && COPIE_EXACTE.has(basename(f, '.jsonl'));
+    for (const x of vus) { const r = secretsRestants(x); if (r.bloquants.length && exact) exacts++; else if (r.bloquants.length) trouves.push(`${f}${ligne ? ` ligne ${ligne}` : ''} : ${r.bloquants.join(', ')}`); }
   }
 }
 if (trouves.length) { console.error(`secret trouvé (${trouves.length}) : rien n'est envoyé\n` + trouves.slice(0, 40).join('\n')); process.exit(1); }
-console.log(`aucun secret dans ${n} fichiers : ok`);
+console.log(`aucun secret dans ${n} fichiers : ok${exacts ? ` (${exacts} texte(s) du journal de banque à forme de secret, copie exacte, non bloquant)` : ''}`);
