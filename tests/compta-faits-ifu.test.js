@@ -1,0 +1,173 @@
+// Action 41b (21/12/2026, feuille de route refaire-zero, section D) : IFU de chaque banque lus une fois et rangés en faits
+// (compta/faits/ifu.js), jugés contre les informations connues de l'administration de la déclaration déposée (jeu « declaration »).
+// « Fini quand » : par case et par payeur, IFU arrondi à l'euro (0,50 → 1) = montant de la déclaration ; payeur sans IFU = à prouver ;
+// IFU non nul absent de la déclaration = écart ; 2e passage = 0 écriture.
+// Données INVENTÉES (dépôt public) : mises en page reprises des IFU « pdftotext -layout », année 2031, SIRET fictifs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { faitsIfu, lectureIfu, jeuIfu, euros, centimes, VERSION_IFU } from '../compta/faits/ifu.js';
+import { faitsDeclaration, lectureDeclaration } from '../compta/faits/declaration.js';
+import { rangerAvis, reglagesAvis } from '../api/_compta_faits_avis.js';
+import { rangerAvis as robot } from '../compta/preuves/avis.mjs';
+import { creerFaits, stockageMemoire } from '../api/_faits.js';
+
+const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
+const UN = '11111111100011', DEUX = '22222222200022', TROIS = '33333333300033';
+
+/** déclaration fictive : 2TR (deux payeurs) et 2CK (un payeur) dans les informations connues de l'administration */
+const DECL = [
+  'Revenus de capitaux mobiliers (2042 et 2042C)',
+  '   2TR Produits de placement à revenu fixe sans abattement : 30',
+  '   2CK Crédit d\'impôt prélèvement forfaitaire déjà versé : 4',
+  'Informations connues de l\'administration avant modifications éventuelles par le déclarant',
+  '2TR) Produits de placement à revenu fixe sans abattement',
+  `${UN} - BANQUE UN : 18 euros`,
+  `${DEUX} - BANQUE DEUX : 12 euros`,
+  'Total : 30 euros',
+  '',
+  '2CK) Crédit d\'impôt prélèvement forfaitaire déjà versé',
+  `${UN} - BANQUE UN : 4 euros`,
+  'Total : 4 euros'
+].join('\n');
+const juge = lectureDeclaration(faitsDeclaration({ texte: DECL, octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
+
+/** IFU « montants pré-remplis » (banque un) : 2TR 17,50 → 18 ; 2CK 3,60 → 4 ; 2DC imprimée sans montant */
+const ifuUn = (/** @type {string} */ autre = '', tr = '17.50') => [
+  '            IMPRIME FISCAL UNIQUE 2031',
+  'N° SIRET au 31-12-2031      111 111 111 00011',
+  'Revenus des actions et parts abattement de 40% si option barème     2DC',
+  `Intérêts et autres produits de placement à revenu fixe      voir notice      2TR     ${tr}`,
+  'Prélèvement forfaitaire non libératoire déjà versé       2CK     3.60',
+  autre
+].join('\n');
+/** IFU « récapitulatif d'intérêts » (banque deux) : gains 12,49 → 12 */
+const ifuDeux = (/** @type {string} */ siret = '222222222 00022', gains = '12.49') => [
+  `SIRET au 31/12/2031   ${siret}`,
+  `gains      ${gains}      TR`,
+  '2CK      0      des versements      2DH'
+].join('\n');
+
+const doc = (/** @type {string} */ texte, /** @type {string} */ lecteur, /** @type {string} */ nom) => {
+  const f = faitsIfu({ texte, octetsSha: sha(`pdf ${nom}`), nom, id: nom, lecteur, an: 2031 });
+  return { f, d: { doc: f.doc[0], id: nom, nom, modifie: null, texte_sha: f.doc[1].texte_sha, faits: f.faits } };
+};
+const jeu = (/** @type {any[]} */ docs, /** @type {any} */ j = juge) => jeuIfu(2031, { docs, manquant: null, juge: j }, new Date('2026-01-01')).jeu[1];
+
+test('action 41b : montants lus tels quels (centimes, SIRET avec blancs, case sans montant), un fait par ligne à sa place', () => {
+  const t = ifuUn();
+  const { f } = doc(t, 'montants-preremplis', 'un');
+  assert.deepEqual(f.aProuver, []);
+  const l = lectureIfu(f.faits);
+  assert.deepEqual(l, { sirets: [UN], cases: { '2TR': 1750, '2CK': 360 }, vides: ['2DC'], illisibles: [] });
+  for (const [k, v] of f.faits) {
+    assert.match(k, new RegExp(`^fait:ifu:${sha('pdf un')}:o\\d+:${VERSION_IFU}$`));
+    assert.equal(v.texte_sha, sha(t));
+    const ligne = t.slice(Number(/:o(\d+):/.exec(k)?.[1])).split('\n')[0];
+    if (Number.isInteger(v.montant)) assert.ok(ligne.endsWith(String((v.montant / 100).toFixed(2))), `place de ${v.libelle_imprime}`);
+  }
+  assert.equal(centimes('NEANT'), 0); assert.equal(centimes('1 945'), 194500); assert.equal(centimes('-1.17'), -117); assert.equal(centimes('9,5'), 950);
+  assert.equal(centimes('1.234'), null);
+  assert.equal(euros(50), 1); assert.equal(euros(49), 0); assert.equal(euros(-117), 1); assert.equal(euros(1750), 18);
+  // SIRET d'une autre année : ignoré (l'IFU porte l'exercice)
+  assert.deepEqual(lectureIfu(doc(t.replace('31-12-2031', '31-12-2030'), 'montants-preremplis', 'x').f.faits).sirets, []);
+});
+
+test('action 41b : par case et par payeur, IFU arrondi = déclaration ; somme des payeurs = case ; tout juste = complet', () => {
+  const j = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
+  assert.deepEqual(j.lignes.filter((/** @type {any} */ x) => x.declaration !== null).map((/** @type {any} */ x) => [x.case, x.siret, x.statut]), [['2TR', UN, 'juste'], ['2TR', DEUX, 'juste'], ['2CK', UN, 'juste']]);
+  assert.deepEqual(j.cases.map((/** @type {any} */ x) => [x.case, x.statut]), [['2DC', 'juste'], ['2TR', 'juste'], ['2CK', 'juste']]);
+  assert.equal(j.compteurs.controles_faux, 0); assert.deepEqual(j.a_prouver, []); assert.equal(j.complet, true);
+  // 12,50 arrondi à 13 ≠ 12 : écart, jamais juste
+  const e = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(undefined, '12.50'), 'recap-interets', 'deux').d]);
+  assert.equal(e.lignes.find((/** @type {any} */ x) => x.siret === DEUX && x.case === '2TR').statut, 'écart');
+  assert.equal(e.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'écart');
+});
+
+test('action 41b : payeur sans IFU, IFU muet sur la case, déclaration pas rangée : à prouver, jamais complet', () => {
+  const sans = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d]);
+  assert.equal(sans.complet, false);
+  assert.ok(sans.a_prouver.some((/** @type {any} */ a) => /2TR payeur 222222222 : payeur de la déclaration sans IFU rangé/.test(a.raison)));
+  assert.equal(sans.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
+  const muet = jeu([doc(ifuUn().replace(/^.*2CK.*$/m, ''), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
+  assert.ok(muet.a_prouver.some((/** @type {any} */ a) => /n'imprime pas de montant en 2CK/.test(a.raison)));
+  const sansJuge = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d], null);
+  assert.ok(sansJuge.a_prouver.some((/** @type {any} */ a) => /déclaration déposée pas encore rangée/.test(a.raison)));
+  const sansLecteur = doc(ifuUn(), 'lecteur-inconnu', 'un').f;
+  assert.ok(sansLecteur.aProuver.some((a) => a.cle === 'lecteur'));
+});
+
+test('action 41b : IFU d\'un payeur absent de la déclaration : non nul = écart (oubli), arrondi à 0 = juste', () => {
+  const base = [doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d];
+  const oubli = jeu([...base, doc(ifuDeux('333333333 00033', '5.00'), 'recap-interets', 'trois').d]);
+  const l = oubli.lignes.find((/** @type {any} */ x) => x.siret === TROIS && x.case === '2TR');
+  assert.equal(l.statut, 'écart'); assert.match(l.raison, /oubli/);
+  assert.equal(oubli.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'écart');
+  const zero = jeu([...base, doc(ifuDeux('333333333 00033', '0.40'), 'recap-interets', 'trois').d]);
+  assert.equal(zero.lignes.find((/** @type {any} */ x) => x.siret === TROIS && x.case === '2TR').statut, 'juste');
+  assert.equal(zero.complet, true);
+});
+
+test('action 41b : montant imprimé hors des lignes du lecteur = illisible (à prouver), sauf s\'il redit le montant lu ; doublon divergent = à prouver', () => {
+  const redit = doc(ifuUn('Report formulaire 2561     2CK     3.60'), 'montants-preremplis', 'un').f;
+  assert.deepEqual(redit.aProuver, []);
+  const autre = doc(ifuUn('Autre ligne      2TR     99.00'), 'montants-preremplis', 'un').f;
+  assert.ok(autre.aProuver.some((a) => a.cle === '2TR'));
+  assert.deepEqual(lectureIfu(autre.faits).illisibles, ['2TR']);
+  const j = jeu([doc(ifuUn('Autre ligne      2TR     99.00'), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
+  assert.equal(j.complet, false);
+  const memes = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuUn(), 'montants-preremplis', 'copie').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
+  assert.equal(memes.complet, true, 'deux copies identiques du même IFU : un seul payeur');
+  const diff = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuUn('', '17.40'), 'montants-preremplis', 'copie').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
+  assert.ok(diff.a_prouver.some((/** @type {any} */ a) => /deux IFU du même payeur/.test(a.raison)));
+});
+
+test('action 41b : rangé par le même échange (sorte « ifu »), juge = jeu « declaration » rangé, 2e passage = 0 écriture', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const maintenant = new Date('2026-01-01T00:00:00Z');
+  const octetsDecl = Buffer.from('pdf decl'), sDecl = sha('pdf decl');
+  const dDecl = { faits, maintenant, sorte: 'declaration', reglages: { dossier: 'impots', motif: /Declaration/, ancienne: null, attendus: [], connues: ['2TR', '2CK'] },
+    lister: async () => [{ nom: 'Declaration revenus 2031.pdf', id: 'id-d' }], telecharger: async () => ({ nom: 'n', octets: octetsDecl, empreinte: sDecl }) };
+  const fichiers = { 'id-1': ['2031 - IFU - BANQUE UN.pdf', ifuUn()], 'id-2': ['2031 - IFU - BANQUE DEUX.pdf', ifuDeux()] };
+  const lecteur = (/** @type {string} */ nom) => (/UN/.test(nom) ? 'montants-preremplis' : 'recap-interets');
+  const d = { faits, maintenant, sorte: 'ifu', reglages: { dossier: 'ifu', motif: /\.pdf$/, ancienne: null, lecteur },
+    lister: async () => Object.entries(fichiers).map(([id, [nom]]) => ({ nom, id })),
+    telecharger: async (/** @type {string} */ at, /** @type {string} */ id) => ({ nom: 'n', octets: Buffer.from(`pdf ${id}`), empreinte: sha(`pdf ${id}`) }) };
+  const envoi = { avis: Object.entries(fichiers).map(([id, [, texte]]) => ({ id, empreinte: sha(`pdf ${id}`), texte })) };
+  // sans déclaration rangée : rangé mais à prouver
+  const r0 = await rangerAvis('at', 2031, envoi, d);
+  assert.equal(r0.ok, true); assert.equal(r0.complet, false);
+  await rangerAvis('at', 2031, { avis: [{ id: 'id-d', empreinte: sDecl, texte: DECL }] }, dDecl);
+  const r1 = await rangerAvis('at', 2031, {}, { ...d, maintenant: new Date('2026-01-02T00:00:00Z') });
+  assert.equal(r1.ok, true); assert.equal(r1.complet, true); assert.equal(r1.aProuver, 0); assert.equal(r1.lus, 0, 'IFU déjà rangés : rien relu, seul le juge a changé');
+  assert.ok(r1.ecrites > 0);
+  const r2 = await rangerAvis('at', 2031, {}, { ...d, maintenant: new Date('2026-01-03T00:00:00Z') });
+  assert.equal(r2.deja, true); assert.equal(r2.ecrites, 0);
+  const j = await faits.jeuActif('ifu', 2031);
+  assert.equal(j && j.valeur.complet, true);
+});
+
+test('action 41b : réglages (dossier de l\'exercice, lecteur par nom de fichier), robot avec OCR des scans, code sans valeur', async () => {
+  const r = reglagesAvis(2025, undefined, 'ifu');
+  assert.ok(r && r.dossier.endsWith('/Revenus 2025/Banques - IFU'));
+  assert.ok(r.lecteur && r.lecteur('E - IFU - CA.pdf') === 'aide-code-nu');
+  assert.equal(r.lecteur('Inconnu.pdf'), null);
+  assert.deepEqual(reglagesAvis(2031, undefined, 'ifu')?.lecteur?.('E - IFU - CA.pdf'), null, 'lecteurs réglés par exercice');
+  const envois = /** @type {any[]} */ ([]);
+  const logs = /** @type {string[]} */ ([]);
+  const octets = Buffer.from('scan');
+  const appel = async (/** @type {string} */ q, /** @type {any} */ corps) => {
+    envois.push([q, corps]);
+    if (!corps.avis) return { ok: true, aLire: [{ id: 'a', nom: 'n', empreinte: sha('scan'), pdf: octets.toString('base64') }] };
+    return { ok: true, deja: false, avis: 1, champsLus: 2, attendus: 2, attendusLus: 1, controlesJustes: 1, controlesFaux: 1, ecartsAncienne: 0, aProuver: 1, ecrites: 3 };
+  };
+  const code = await robot(2031, appel, (m) => logs.push(m), () => '\f  \n', 'ifu', () => 'texte de l\'OCR');
+  assert.equal(code, 0, 'IFU : écart ou à prouver = constat du jeu, pas une panne du robot');
+  assert.equal(envois[0][0], 'op=avisfaits&an=2031&sorte=ifu');
+  assert.deepEqual(envois[1][1].avis[0], { id: 'a', empreinte: sha('scan'), texte: 'texte de l\'OCR', origine: 'ocr' });
+  assert.match(logs[0], /^IFU des banques 2031 : /);
+  assert.equal(await robot(2031, async () => ({ ok: false, erreur: 'refus' }), () => {}, () => '', 'ifu'), 1);
+  const src = readFileSync(new URL('../compta/faits/ifu.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\d{5,}/, 'aucun montant ni identifiant dans le code');
+});
