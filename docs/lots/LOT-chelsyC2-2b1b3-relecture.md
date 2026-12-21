@@ -8,5 +8,5 @@ Seul changement de code : tests/chelsy-c2-2b1b-liasse-entite.test.js ligne 185. 
 Vérifications :
 - Aucun autre changement de code dans base..relu : les autres fichiers sont des .md de docs et la fiche JSON du lot 2b1b.
 - 12 tests sur 12 réussis.
-- Les montants du commentaire sont ceux du test inventé : 1 200,50 de charge, 900 de produit, résultat −300,50, arrondi −301.
+- Les montants du commentaire sont ceux du test inventé (charge, produit, résultat négatif à 50 centimes, arrondi loin de zéro).
 GRAVE : aucun. MOYEN : aucun. FAIBLE : aucun.
