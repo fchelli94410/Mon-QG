@@ -100,29 +100,37 @@ test('C1-J-1 : journal Chelsy sur données inventées : N/N, équilibre, soldes,
   assert.equal(r.comparaison.absent, true);
 });
 
-test('C1-J-2 : comparaison au grand livre : égal, explique (montant des OD citées seulement), à prouver, sans cause', () => {
-  const base = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null }).journal;
+test('C1-J-2 : comparaison au grand livre : égal, explique (OD prouvées citées, montant exact seulement), à prouver, sans cause', () => {
+  // cause « explique » sur une OD prouvée (courus imprimés du DAT) ; aucune ligne de N+1 (pas d'OD déduite)
+  const cfg = { ...CFG, causes: { ...CFG.causes, 518000: { cause: 'explique', od: 'courus-dat', article: 'règle de test' } } };
+  const args = { an: 2029, cfg, classement: CL, fec: FEC1, releves: RL, suivants: [], fiches: [], dat: DATJ };
+  const base = journalEntite({ ...args, gl: null }).journal;
   const t = Object.fromEntries(Object.entries(base.balance).map(([c, b]) => [({ 613200: '613000', 627800: '627500', 518800: '518000', 512200: '503000', 401000: '40' })[c] || c, { debit: b.debit, credit: b.credit, solde: b.solde }]));
-  // le cabinet n'a pas couru les intérêts payés en N+1 (518 et 768), et a une charge de plus sur un compte prouvé (512100 faux)
-  const odN1 = 6100;
-  t['518000'] = { debit: t['518000'].debit - odN1, credit: t['518000'].credit, solde: t['518000'].solde - odN1 };
+  // le cabinet n'a pas couru les intérêts du DAT (518), et a une ligne de plus sur un compte prouvé (512100)
+  t['518000'] = { debit: t['518000'].debit - 700, credit: t['518000'].credit, solde: t['518000'].solde - 700 };
   t['512100'] = { ...t['512100'], debit: t['512100'].debit + 1, solde: t['512100'].solde + 1 };
-  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: { totaux: t, a_prouver: [] } });
+  const r = journalEntite({ ...args, gl: { totaux: t, a_prouver: [] } });
   const l = Object.fromEntries(r.comparaison.lignes.map((x) => [x.gl, x]));
   assert.equal(l['101300'].egal, true);
   assert.equal(l['518000'].cause, 'explique');
   assert.equal(l['512100'].cause, null, 'écart sur un compte prouvé = sans cause');
-  assert.equal(r.comparaison.sansCause, 1);
   // l'explication ne couvre pas un autre montant
   t['518000'] = { ...t['518000'], solde: t['518000'].solde + 1, debit: t['518000'].debit + 1 };
-  const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: { totaux: t, a_prouver: [] } });
-  assert.equal(r2.comparaison.lignes.find((x) => x.gl === '518000').cause, null);
+  assert.equal(journalEntite({ ...args, gl: { totaux: t, a_prouver: [] } }).comparaison.lignes.find((x) => x.gl === '518000').cause, null);
+  // une OD citée « à prouver » (période déduite, plan M8) n'explique rien : cause « à prouver »
+  const r3 = journalEntite({ ...args, cfg: CFG, suivants: SUIV, fiches: FICHES, gl: { totaux: t, a_prouver: [] } });
+  const n1 = r3.journal.ecritures.find((e) => String(e.source).startsWith('courus-n1-'));
+  assert.ok(n1.lignes.every((y) => y.statut === 'a-prouver'));
+  assert.equal(r3.comparaison.lignes.find((x) => x.gl === '518000').cause, 'a-prouver');
+  // 408 et don tirés des fiches remplies par IA : passés, mais « à prouver »
+  assert.ok(r3.journal.ecritures.filter((e) => /^(fnp-|408-|don-)/.test(String(e.source))).every((e) => e.lignes.every((y) => y.statut === 'a-prouver')));
+  assert.ok(r3.statuts.filter((x) => x.quoi === 'don' || x.quoi.startsWith('408')).every((x) => x.statut === 'a-prouver'));
   assert.equal(typeof r.comparaison.resultat_avant_is.appli, 'number');
 });
 
 test('C1-J-3 : ops du serveur : pièces en deux temps (lu une fois), journal rangé en jeu journal-chelsy', async () => {
   const faits = creerFaits(stockageMemoire());
-  const GLT = ['Compte 101300                 CAPITAL', '      Total                                    1 485,00     -1 485,00'].join('\n');
+  const GLT = ['Compte 101300                 CAPITAL', '      Total             0,00     1 481,00     -1 481,00'].join('\n'); // inventé
   const pdf = Buffer.from('%PDF gl');
   const sha = (await import('node:crypto')).createHash('sha256').update(pdf).digest('hex');
   const d = { faits, lister: async () => [{ nom: '2029 - Grand livre - X.pdf', id: 'G1' }], telecharger: async () => pdf, maintenant: new Date('2026-01-01T00:00:00Z') };

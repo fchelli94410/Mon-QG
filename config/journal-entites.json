@@ -76,7 +76,7 @@
         },
         "sci": {
           "produit": "761000",
-          "charge": "661000",
+          "charge": "655000",
           "liste": [
             {
               "id": "sci-1",
@@ -122,7 +122,7 @@
       "causes": {
         "518000": {
           "cause": "explique",
-          "article": "PCG art. 512-1 et principe d'indépendance des exercices : part de l'exercice des intérêts du compte rémunéré payés en N+1, non courue par le cabinet",
+          "article": "BOI-BIC-BASE-20-10 § 140 (produits à recevoir rattachés à l'exercice) : part de l'exercice des intérêts du compte rémunéré payés en N+1, non courue par le cabinet",
           "od": "courus-n1-"
         },
         "768000": {

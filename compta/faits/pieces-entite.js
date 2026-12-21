@@ -27,15 +27,39 @@ export function lireGrandLivre(texte) {
   /** @type {{ compte: string, lib: string, debit: number, credit: number, solde: number, position: number }[]} */ const comptes = [];
   /** @type {{ position: number, raison: string }[]} */ const refus = [];
   let pos = 0, courant = null;
-  for (const l of String(texte).split('\n')) {
+  const lignes = String(texte).split('\n');
+  // colonnes imprimées (elles se décalent d'une page à l'autre, avec le mot « Total ») : fins des colonnes débit, crédit, solde
+  // lues sur la ligne Total à trois montants la plus proche ayant le même retrait du mot « Total » ; jamais supposées
+  const MTG = new RegExp(MT, 'g'), TOT = /^\s+Total\s+(?!des |du )/;
+  const retrait = (/** @type {string} */ l) => l.indexOf('Total');
+  /** @type {(number[] | null)[]} */ const finsDe = lignes.map((l) => { const m = TOT.test(l) ? [...l.matchAll(MTG)] : []; return m.length === 3 ? m.map((x) => /** @type {number} */ (x.index) + x[0].length) : null; });
+  const colonnes = (/** @type {number} */ i) => {
+    const r = retrait(lignes[i]), ok = (/** @type {number} */ j) => finsDe[j] && Math.abs(retrait(lignes[j]) - r) <= 1;
+    for (let n = 1; n < lignes.length; n++) { if (i - n >= 0 && ok(i - n)) return finsDe[i - n]; if (i + n < lignes.length && ok(i + n)) return finsDe[i + n]; }
+    return null;
+  };
+  let i = -1;
+  for (const l of lignes) {
+    i++;
     const c = /^\s*Compte\s+([0-9A-Z]{2,12})\b\s*(.*)$/.exec(l);
     if (c) courant = { compte: c[1], lib: c[2].trim() };
     const t = /^\s+Total\s+(?!des |du )(.*)$/.exec(l);
     if (t && courant) {
-      const m = [...t[1].matchAll(new RegExp(MT, 'g'))].map((x) => centimes(x[0]));
+      const mm = [...l.matchAll(new RegExp(MT, 'g'))], m = mm.map((x) => centimes(x[0]));
       let d = null, k = null, s = null;
       if (m.length === 3) [d, k, s] = m;
-      else if (m.length === 2) { s = m[1]; if (s === m[0]) [d, k] = [m[0], 0]; else if (s === -m[0]) [d, k] = [0, m[0]]; }
+      else if (m.length === 2) {
+        // deux montants : débit ou crédit selon la colonne imprimée du premier ; le second doit être dans la colonne du solde
+        const f = colonnes(i), fin = (/** @type {RegExpMatchArray} */ x) => /** @type {number} */ (x.index) + x[0].length;
+        if (f) {
+          const a = fin(mm[0]), b = fin(mm[1]), pres = (/** @type {number} */ x, /** @type {number} */ c1, /** @type {number} */ c2) => Math.abs(x - c1) + 8 < Math.abs(x - c2);
+          if (pres(b, f[2], f[1])) {
+            s = m[1];
+            if (pres(a, f[0], f[1])) [d, k] = [m[0], 0];
+            else if (pres(a, f[1], f[0]) && pres(a, f[1], f[2])) [d, k] = [0, m[0]];
+          }
+        }
+      }
       if (d === null || k === null || s === null || d - k !== s) refus.push({ position: pos, raison: `total du compte ${courant.compte} : solde imprimé ≠ débit − crédit ou montants illisibles` });
       else comptes.push({ ...courant, debit: d, credit: k, solde: s, position: pos });
       courant = null;

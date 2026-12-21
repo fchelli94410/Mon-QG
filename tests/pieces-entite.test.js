@@ -4,17 +4,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lireGrandLivre, lireDatAnnuel, faitsPiece, jeuPieces } from '../compta/faits/pieces-entite.js';
 
+// ligne Total en colonnes fixes (débit fin col. 94, crédit fin col. 120, solde fin col. 137), comme pdftotext -layout
+const tot = (/** @type {string} */ d, /** @type {string} */ k, /** @type {string} */ sl, lib = 'Total') => ' '.repeat(59) + lib.padEnd(20) + d.padStart(15) + k.padStart(26) + sl.padStart(17);
 const GL = [
   'Compte FTEST                  TEST',
-  '01/01/2030 0001   AN    Honoraire                         C               100,00         -100,00',
-  '                                                           Total                          1 100,00                  1 100,00             0,00',
+  '01/01/2030 0001   AN    Honoraire                         C               100,00         -100,00', // inventé
+  tot('1 100,00', '1 100,00', '0,00'), // inventé
   'Compte 101300                 CAPITAL',
-  '                                                          Total                                                   2 000,00     -2 000,00',
+  tot('', '2 000,00', '-2 000,00'), // inventé
   'Compte 261000                 TITRES',
-  '                                                          Total                           300,00                    300,00',
+  tot('300,00', '', '300,00'), // inventé
+  'Compte 580000                 VIREMENTS',
+  tot('', '450,00', '450,00'), // inventé : crédit 450 et solde 450 imprimés = incohérent, refusé
+  'Compte 581000                 VIREMENTS',
+  tot('1 000,00', '1 000,00', ''), // inventé : débit = crédit sans solde imprimé, jamais « crédit 0 » supposé : refusé
   'Compte 512000                 BANQUE',
-  '                                                          Total                           900,00                    800,00           999,00',
-  '                                                           Total des Mouvements           2 300,00                  3 900,00      -1 600,00'
+  tot('900,00', '800,00', '999,00'), // inventé
+  tot('2 300,00', '3 900,00', '-1 600,00', 'Total des Mouvements') // inventé
 ].join('\n');
 const DAT = [
   'VALORISATION EN CAPITAL DE VOTRE DAT AU 31.12.2030 10 000,00',
@@ -28,8 +34,7 @@ const E = '0'.repeat(64);
 test('PE-1 : grand livre : un total par compte, solde imprimé = débit − crédit, sinon refusé', () => {
   const { comptes, refus } = lireGrandLivre(GL);
   assert.deepEqual(comptes.map((c) => [c.compte, c.debit, c.credit, c.solde]), [['FTEST', 110000, 110000, 0], ['101300', 0, 200000, -200000], ['261000', 30000, 0, 30000]]);
-  assert.equal(refus.length, 1);
-  assert.match(refus[0].raison, /512000/);
+  assert.deepEqual(refus.map((r) => /compte (\w+)/.exec(r.raison)?.[1]), ['580000', '581000', '512000']);
 });
 
 test('PE-2 : relevé annuel de DAT : courus et versés imprimés avec leur période', () => {
@@ -42,7 +47,7 @@ test('PE-3 : faits et jeux : gl-<entité> (totaux + à prouver), dat-<entité> (
   const jg = jeuPieces('gl', 'TEST', 2030, [g], m);
   assert.match(jg.jeu[0], /^jeu:gl-test:2030:/);
   assert.deepEqual(jg.jeu[1].totaux['101300'], { debit: 0, credit: 200000, solde: -200000 });
-  assert.equal(jg.jeu[1].a_prouver.length, 1);
+  assert.equal(jg.jeu[1].a_prouver.length, 3);
   const d = faitsPiece('dat', { texte: DAT, nom: 'dat.pdf', id: 'D', empreinte: E, origine: 'ocr' });
   assert.equal(d.doc[1].origine, 'ocr');
   const jd = jeuPieces('dat', 'TEST', 2030, [d], m);
