@@ -530,6 +530,8 @@
 | `config/fci.json` | FCI : bilan 2025 et références |
 | `config/fiscalite.json` | Règles fiscales par année (source écrite à côté) |
 | `config/liasse_is.json` | Passage des comptes du plan comptable aux cases 2033 (formulaire et notice 2026) |
+| `config/liasse-cases.json` | Lot C2-1 (21/12) : liste COMMUNE des cases de la liasse IS simplifiée (2033-A à E et 2065 cadre C, formulaires DGFiP 2026, 360 cases) lue par toutes les sociétés à l'IS ; N du compteur « N sur N » ; aucun montant |
+| `compta/faits/liasse-cases.js` | Lot C2-1 (21/12) : charge et contrôle config/liasse-cases.json (doublon, formulaire, minimum) ; compteur « N sur N » (case sans raison, statut hors liste refusé) ; fonctions pures |
 | `config/gestion.json` | Chemins OneDrive et catalogue du moteur « Ce qui manque » commun |
 | `config/perso.json` | Impôt du foyer : déclarations et avis par année |
 | `config/planb.json` | Plan B (FC4, 06/12) : par déclaration, où déposer sur impots.gouv, étapes à la main, dossier des pièces, points à vérifier |
