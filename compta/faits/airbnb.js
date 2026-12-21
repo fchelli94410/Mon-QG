@@ -32,6 +32,7 @@ export const PAYOUT = 'Payout';
 // Lot A-3a (21/12/2026, action 55) : colonnes FACULTATIVES gardées telles qu'imprimées (version airbnb-v2) : taxes de séjour
 // (« Taxes reversées par Airbnb », ou « Taxes de séjour » d'une autre forme de l'export) et « Montant » (ce qui revient à
 // l'utilisateur pour la ligne). Colonne absente = champ absent ; case vide = null ; colonnes_taxe = taxes présentes dans l'en-tête.
+// Illisible = null + « taxe_illisible » (relecture du 21/12), jamais « illisible » : brut, frais, nuits et jeu identiques à v1.
 export const TAXES_AIRBNB = { taxes_reversees: 'Taxes reversées par Airbnb', taxes_sejour: 'Taxes de séjour' };
 /** Lot 31 : bien de l'annonce = le seul motif de config (annonces : bien → motif) reconnu dans le titre imprimé, sinon null ;
  * même règle pour le jeu « airbnb » et le jeu « nuits » @param {Record<string, string>} annonces @param {string | null} titre */
@@ -63,11 +64,13 @@ export function faitsAirbnb(f) {
     if (type === PAYOUT) champs.verse = cts('verse');
     else {
       champs.revenus_bruts = cts('brut'); champs.frais_service = cts('frais');
-      // colonne facultative : vide = null ; illisible = null + « illisible » (jamais 0)
-      const opt = (/** @type {number} */ j, /** @type {string} */ k) => { const t = String(c[j] ?? '').trim(); if (!t) return null; const x = montant(t); if (x == null || !Number.isInteger(x)) { illisibles.push(k); return null; } return x; };
+      // colonne facultative : vide = null ; illisible = null + « taxe_illisible » (jamais 0 ; la ligne reste lue)
+      /** @type {string[]} */ const taxeIll = [];
+      const opt = (/** @type {number} */ j, /** @type {string} */ k) => { const t = String(c[j] ?? '').trim(); if (!t) return null; const x = montant(t); if (x == null || !Number.isInteger(x)) { taxeIll.push(k); return null; } return x; };
       if (iMontant >= 0) champs.montant_ligne = opt(iMontant, 'montant_ligne');
       for (const [k, j] of taxes) champs[k] = opt(j, k);
       champs.colonnes_taxe = taxes.map(([k]) => k).join(',');
+      if (taxeIll.length) champs.taxe_illisible = taxeIll.join(',');
     }
     if (illisibles.length) champs.illisible = illisibles.join(',');
     /** @type {any} */ const v = { date: d, devise: txt('devise') || null, champs, texte_sha: texteSha };

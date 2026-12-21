@@ -18,7 +18,7 @@ const AN = 2025;
 const TAXE = {
   plateformes: {
     airbnb: { type: 'export', jeu: 'airbnb', lecteur: 'airbnb', champs: { taxes_reversees: { role: 'plateforme', dansBrut: 'controle' }, taxes_sejour: { role: 'inconnu', dansBrut: null } } },
-    abritel: { type: 'export', jeu: 'abritel', lecteur: 'abritel', champs: { impots_retenus: { role: 'plateforme', dansBrut: null }, lodging_tax_remits: { role: 'utilisateur', dansBrut: true } } },
+    abritel: { type: 'export', jeu: 'abritel', lecteur: 'abritel', champs: { impots_retenus: { role: 'inconnu', dansBrut: null }, lodging_tax_remits: { role: 'inconnu', dansBrut: null } } },
     booking: { type: 'facture', jeux: ['booking-x'], etiquettes: {} },
     conciergerie: { type: 'facture', parBien: { b2: ['concierge-b2'] }, etiquettes: {} }
   },
@@ -28,7 +28,7 @@ const TAXE = {
 };
 const TVA = {
   seuil: 3, prestations: ['petit_dejeuner', 'nettoyage', 'linge', 'reception'], comptes: '^445',
-  biens: { b1: { statut: 'exonere', prestations: {}, source: 'règle inventée' }, b2: { statut: 'exonere', prestations: {}, source: 'règle inventée' } }
+  biens: { b1: { statut: 'exonere', prestations: {}, source: 'règle inventée', motif: 'bail inventé sans prestation' }, b2: { statut: 'exonere', prestations: {}, source: 'règle inventée', motif: 'bail inventé sans prestation' } }
 };
 const BIENS = [
   { id: 'b1', nom: 'Bien un', nuits: { abritel: true, airbnb: ['Annonce Un'], booking: ['111'] } },
@@ -36,6 +36,9 @@ const BIENS = [
   { id: 'b3', nom: 'Bien trois' }
 ];
 const CONFIG = { biens: BIENS, taxe: TAXE, tva: TVA, versions: { airbnb: VERSION_AIRBNB, abritel: VERSION_ABRITEL } };
+// rôles Abritel définis par une pièce de la plateforme (chemin inventé) : seul cas où « utilisateur » / « plateforme » sans contrôle ligne à ligne compte
+const TAXE_PIECES = { ...TAXE, plateformes: { ...TAXE.plateformes, abritel: { ...TAXE.plateformes.abritel, champs: { impots_retenus: { role: 'plateforme', dansBrut: null, piece: 'Plateformes/inventee/definitions.pdf' }, lodging_tax_remits: { role: 'utilisateur', dansBrut: true, piece: 'Plateformes/inventee/definitions.pdf' } } } } };
+const CONFIG_PIECES = { ...CONFIG, taxe: TAXE_PIECES };
 
 // ---------- faits Airbnb (lecteur réel, export inventé) ----------
 const TETE_AI = 'Date,Arrivée au plus tard le,Type,Code de confirmation,Statut de la réservation,Date de réservation,Date de début,Date de fin,Nuits,Voyageur,Numéro à contacter,Adultes,Enfants,Bébés,Logement,Détails,Code de référence,Devise,Montant,Versé,Frais de service,Frais de Versement sur carte bancaire,Frais de ménage,Frais pour les animaux,Revenus bruts,Taxes reversées par Airbnb,Année des revenus';
@@ -82,7 +85,8 @@ test('lecteurs : colonnes de taxe gardées telles qu\'imprimées (vide = null), 
   assert.deepEqual([ab[0][1].champs.lodging_tax_remits, ab[0][1].champs.impots_retenus, ab[0][1].champs.colonnes_taxe], [300, 0, 'impots_retenus,lodging_tax_remits']);
   const abSans = faitsAbritel({ octets: Buffer.from(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '', '').replace(';"";""', '')], TETE_AB.replace(';"Lodging Tax Owner Remits";"Impôts retenus"', ''))), id: 'B', nom: 'x.csv' }).faits; // inventé
   assert.equal(abSans[0][1].champs.colonnes_taxe, '');
-  assert.throws(() => faitsAbritel({ octets: Buffer.from(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '3,x', '0.00')])), id: 'B', nom: 'x.csv' }), /taxe illisible/); // inventé
+  const abIll = faitsAbritel({ octets: Buffer.from(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '3,x', '0.00')])), id: 'B', nom: 'x.csv' }).faits; // inventé
+  assert.deepEqual([abIll[0][1].champs.lodging_tax_remits, abIll[0][1].champs.taxe_illisible, abIll[0][1].champs.brut], [null, 'lodging_tax_remits', 20000]); // inventé
 });
 
 test('action 55 : chaque réservation imprime une taxe reversée par Airbnb et Revenus bruts − frais = Montant → « plateforme », 0 taxe dans le 706', () => {
@@ -97,10 +101,11 @@ test('action 55 : chaque réservation imprime une taxe reversée par Airbnb et R
   assert.ok(jeu[0].startsWith('jeu:taxe-tva:2025:'));
 });
 
-test('action 55 : taxe reversée par Airbnb mais Revenus bruts − frais ≠ Montant → 706 à prouver (jamais 0 deviné)', () => {
+test('action 55 : taxe reversée par Airbnb mais Revenus bruts − frais ≠ Montant → rôle « plateforme » non vérifié : à prouver, 706 à prouver (jamais 0 deviné)', () => {
   const ai = entreeAirbnb(csvAi([resa('HMA', 'Annonce Un', '104.40', '3.00', '97.00', '4.40')])); // inventé
   const j = jeuTaxeTva(AN, { airbnb: ai }, CONFIG, MAINTENANT).jeu[1];
-  assert.equal(statut(j, 'b1', 'airbnb').statut, 'plateforme');
+  assert.equal(statut(j, 'b1', 'airbnb').statut, 'a-prouver');
+  assert.match(statut(j, 'b1', 'airbnb').raison, /ligne à ligne/);
   assert.equal(j.a_prouver_706.length, 1);
   assert.match(j.a_prouver_706[0].raison, /Montant/);
 });
@@ -120,27 +125,27 @@ test('action 55 : à prouver — faits sans colonnes de taxe (ancienne version d
   assert.equal(s2.statut, 'a-prouver'); assert.match(s2.raison, /1\/2/);
   const amb = entreeAirbnb(csvAi([resa('HMA', 'Annonce Un', '100.00', '3.00', '97.00', '4.40')], TETE_AI.replace('Taxes reversées par Airbnb', 'Taxes de séjour'))); // inventé
   const j3 = jeuTaxeTva(AN, { airbnb: amb }, CONFIG, MAINTENANT).jeu[1];
-  assert.match(statut(j3, 'b1', 'airbnb').raison, /qui la reverse/);
+  assert.match(statut(j3, 'b1', 'airbnb').raison, /rôle de la colonne non défini par une pièce de la plateforme/);
   assert.equal(j3.a_prouver_706.length, 1);
   for (const s of j3.taxe_sejour) assert.ok(['plateforme', 'utilisateur', 'a-prouver'].includes(s.statut));
   assert.ok(!JSON.stringify(j3).includes('probable'));
 });
 
-test('action 55 : taxe à reverser par l\'utilisateur (Abritel) : dans le brut → écart bloquant « taxe dans le 706 » ; reversement en banque égal → « utilisateur »', () => {
+test('action 55 : rôle défini par une pièce (config inventée) : taxe à reverser par l\'utilisateur dans le brut → écart bloquant « taxe dans le 706 » ; reversement en banque égal → « utilisateur »', () => {
   const ab = entreeAbritel(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '3.00', '0.00')])); // inventé
-  const j = jeuTaxeTva(AN, { abritel: ab }, CONFIG, MAINTENANT).jeu[1];
+  const j = jeuTaxeTva(AN, { abritel: ab }, CONFIG_PIECES, MAINTENANT).jeu[1];
   const s = statut(j, 'b1', 'abritel');
   assert.equal(s.statut, 'a-prouver'); assert.match(s.raison, /reversement en banque/);
   assert.equal(s.taxe_utilisateur, 300); // inventé
   assert.deepEqual(j.taxe_dans_706.map((/** @type {any} */ x) => [x.bien, x.plateforme, x.montant]), [['b1', 'abritel', 300]]); // inventé
   const classement = { jeu: 'jeu:classement:2025:' + '3'.repeat(64), lignes: [{ id: 'L1', regle: 'taxe-sejour-commune', bien: 'b1', montant: -300, pcg: '637800', type: 'lmnp' }] }; // inventé
-  const j2 = jeuTaxeTva(AN, { abritel: ab, classement }, CONFIG, MAINTENANT).jeu[1];
+  const j2 = jeuTaxeTva(AN, { abritel: ab, classement }, CONFIG_PIECES, MAINTENANT).jeu[1];
   assert.equal(statut(j2, 'b1', 'abritel').statut, 'utilisateur');
   assert.equal(statut(j2, 'b1', 'abritel').reversements, 300); // inventé
   const autre = { ...classement, lignes: [{ ...classement.lignes[0], montant: -299 }] }; // inventé
-  assert.equal(statut(jeuTaxeTva(AN, { abritel: ab, classement: autre }, CONFIG, MAINTENANT).jeu[1], 'b1', 'abritel').statut, 'a-prouver');
+  assert.equal(statut(jeuTaxeTva(AN, { abritel: ab, classement: autre }, CONFIG_PIECES, MAINTENANT).jeu[1], 'b1', 'abritel').statut, 'a-prouver');
   const ret = entreeAbritel(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '0.00', '3.00')])); // inventé
-  const j3 = jeuTaxeTva(AN, { abritel: ret }, CONFIG, MAINTENANT).jeu[1];
+  const j3 = jeuTaxeTva(AN, { abritel: ret }, CONFIG_PIECES, MAINTENANT).jeu[1];
   assert.equal(statut(j3, 'b1', 'abritel').statut, 'plateforme');
   assert.equal(j3.a_prouver_706.length, 1, 'impôts retenus : présence dans le brut non lue');
 });
@@ -172,10 +177,10 @@ test('action 55 : factures sans étiquette de taxe, bien sans facture, plateform
 test('action 56 : statut TVA : assujetti seulement si 3 prestations sur 4 ont une pièce ; sinon exonéré par la règle ; statut écrit ≠ preuves = erreur', () => {
   const p = (/** @type {string} */ x) => ({ piece: `Biens/x/${x}.pdf` });
   assert.equal(statutTva({ statut: 'assujetti', prestations: { nettoyage: p('a'), linge: p('b'), reception: p('c') }, source: 's' }, TVA).statut, 'assujetti');
-  assert.equal(statutTva({ statut: 'exonere', prestations: { nettoyage: p('a'), linge: p('b') }, source: 's' }, TVA).statut, 'exonere');
-  assert.equal(statutTva({ statut: 'exonere', prestations: { nettoyage: p('a'), linge: { piece: '' }, reception: {} }, source: 's' }, TVA).prouvees, 1);
+  assert.equal(statutTva({ statut: 'exonere', prestations: { nettoyage: p('a'), linge: p('b') }, source: 's', motif: 'm' }, TVA).statut, 'exonere');
+  assert.equal(statutTva({ statut: 'exonere', prestations: { nettoyage: p('a'), linge: { piece: '' }, reception: {} }, source: 's', motif: 'm' }, TVA).prouvees, 1);
   assert.throws(() => statutTva({ statut: 'assujetti', prestations: { nettoyage: p('a'), linge: p('b') }, source: 's' }, TVA), /assujetti/);
-  assert.throws(() => statutTva({ statut: 'exonere', prestations: { nettoyage: p('a'), linge: p('b'), petit_dejeuner: p('c') }, source: 's' }, TVA), /exonere/);
+  assert.throws(() => statutTva({ statut: 'exonere', prestations: { nettoyage: p('a'), linge: p('b'), petit_dejeuner: p('c') }, source: 's', motif: 'm' }, TVA), /exonere/);
   assert.throws(() => statutTva({ statut: 'exonere', prestations: {} }, TVA), /source/);
   assert.throws(() => statutTva({ statut: 'exonere', prestations: { sauna: p('a') }, source: 's' }, TVA), /prestation inconnue/);
 });
@@ -193,12 +198,12 @@ test('vraie config : chaque bien LMNP a un statut TVA écrit avec sa source, coh
   const lmnp = json('config/lmnp.json'), cfg = json('config/taxe-tva.json'), cl = json('config/classement.json');
   const biens = lmnp.biens.filter((/** @type {any} */ b) => b.type === 'bien').map((/** @type {any} */ b) => b.id);
   assert.deepEqual(Object.keys(cfg.tva.biens).sort(), [...biens].sort());
-  for (const id of biens) { const r = statutTva(cfg.tva.biens[id], cfg.tva); assert.ok(['exonere', 'assujetti'].includes(r.statut), id); }
+  for (const id of biens) { const r = statutTva(cfg.tva.biens[id], cfg.tva); assert.ok(['exonere', 'assujetti', 'a-prouver'].includes(r.statut), id); }
   assert.match(cfg.tva.texte, /261 D 4°/);
   assert.match(cfg.tva.legifrance, /^https:\/\/www\.legifrance\.gouv\.fr\//);
   assert.match(cfg.tva.bofip, /^https:\/\/bofip\.impots\.gouv\.fr\/.*BOI-TVA-CHAMP-10-10-50-20/);
   const regles445 = cl.regles.filter((/** @type {any} */ r) => /^445/.test(String(r.categorie && r.categorie.compte)));
-  for (const r of regles445) assert.equal(statutTva(cfg.tva.biens[r.categorie.bien] || { statut: 'exonere', prestations: {}, source: 'x' }, cfg.tva).statut, 'assujetti', r.id);
+  for (const r of regles445) assert.equal(statutTva(cfg.tva.biens[r.categorie.bien] || { statut: 'a-prouver', prestations: {}, source: 'x', raison: 'x' }, cfg.tva).statut, 'assujetti', r.id);
   assert.deepEqual(regles706(cl, cfg.taxeSejour), [], 'règle de classement qui met une taxe de séjour au 706');
   assert.ok(!JSON.stringify(cfg).toLowerCase().includes('probable'));
   // chaque bien × plateforme de la config a un statut (aucun oublié), même sans aucun jeu en base

@@ -1,15 +1,23 @@
 {
   "_source": "Lot A-3a (21/12/2026, feuille de route actions 55 et 56 ; docs/PLAN-RECONSTRUCTION.md, règles 2, 6 et 11) : taxe de séjour et TVA de la location meublée. Jeu « taxe-tva » calculé par compta/faits/taxe-tva.js depuis les jeux déjà rangés (airbnb, abritel, factures des intermédiaires, classement, fec) : aucun document relu. Rien n'est deviné : sans valeur lue, « a-prouver » avec la raison.",
   "taxeSejour": {
-    "_regle": "Action 55 : la taxe de séjour est collectée par la plateforme ou par l'utilisateur, jamais un loyer (jamais au 706). Statuts par bien × plateforme (plateformes de config/lmnp.json › biens[].nuits) : « plateforme » = chaque réservation de l'exercice imprime une taxe reversée par la plateforme (colonne de rôle « plateforme ») ; « utilisateur » = taxe à reverser par l'utilisateur lue dans le relevé de la plateforme ET Σ des reversements en banque (lignes classées par une règle de « reversement.regles ») égale au centime ; sinon « a-prouver » avec la raison.",
+    "_regle": "Action 55 : la taxe de séjour est collectée par la plateforme ou par l'utilisateur, jamais un loyer (jamais au 706). Statuts par bien × plateforme (plateformes de config/lmnp.json › biens[].nuits) : « plateforme » = chaque réservation de l'exercice imprime une taxe reversée par la plateforme (colonne de rôle « plateforme » vérifié ligne à ligne, ou défini par une pièce de la plateforme) ; « utilisateur » = taxe à reverser par l'utilisateur lue dans le relevé de la plateforme ET Σ des reversements en banque (lignes classées par une règle de « reversement.regles ») égale au centime ; sinon « a-prouver » avec la raison. Relecture du 21/12 (GRAVE) : le rôle d'une colonne n'est jamais déduit de son nom. « plateforme » seulement si la règle est vérifiée ligne à ligne sur l'export (dansBrut « controle ») ou si « piece » (chemin d'un document de la plateforme qui définit la colonne) est écrit ; « utilisateur » et dansBrut true seulement avec « piece » ; sinon « inconnu » : valeur non nulle = à prouver (raison : rôle de la colonne non défini par une pièce de la plateforme), jamais « plateforme » ni écart 706 bloquant. Taxe illisible (champ « taxe_illisible ») = à prouver.",
     "plateformes": {
       "airbnb": {
         "type": "export",
         "jeu": "airbnb",
         "lecteur": "airbnb",
         "champs": {
-          "taxes_reversees": { "role": "plateforme", "dansBrut": "controle", "_source": "colonne « Taxes reversées par Airbnb » de l'export « Montant payé » (en-tête de l'export réel recopié dans tests/compta-faits-airbnb.test.js, lot base 3g) : taxe reversée à la commune par Airbnb. Hors du 706 seulement si chaque réservation taxée imprime Revenus bruts − Frais de service = Montant (colonne « Montant » : ce qui revient à l'utilisateur) ; sinon à prouver." },
-          "taxes_sejour": { "role": "inconnu", "dansBrut": null, "_source": "colonne « Taxes de séjour » d'une autre forme de l'export Airbnb (tests/col12-listes-blanches.test.js) : l'export ne dit pas qui la reverse ; valeur non nulle = à prouver." }
+          "taxes_reversees": {
+            "role": "plateforme",
+            "dansBrut": "controle",
+            "_source": "colonne « Taxes reversées par Airbnb » de l'export « Montant payé » (en-tête de l'export réel recopié dans tests/compta-faits-airbnb.test.js, lot base 3g). Aucune pièce d'Airbnb rangée ne définit la colonne : rôle « plateforme » gardé SEULEMENT ligne à ligne, quand la ligne imprime Revenus bruts − Frais de service = Montant (colonne « Montant » : ce qui revient à l'utilisateur), donc la taxe n'est ni dans ce qui revient à l'utilisateur ni au 706 ; ligne où la règle n'est pas vérifiée (ou Montant absent ou illisible) = rôle inconnu, à prouver."
+          },
+          "taxes_sejour": {
+            "role": "inconnu",
+            "dansBrut": null,
+            "_source": "colonne « Taxes de séjour » d'une autre forme de l'export Airbnb (tests/col12-listes-blanches.test.js) : l'export ne dit pas qui la reverse ; valeur non nulle = à prouver."
+          }
         }
       },
       "abritel": {
@@ -17,19 +25,33 @@
         "jeu": "abritel",
         "lecteur": "abritel",
         "champs": {
-          "impots_retenus": { "role": "plateforme", "dansBrut": null, "_source": "colonne « Impôts retenus » de l'export « Revenus » Abritel (vue sur les exports réels, api/_compta_releve_abritel.js) : taxe retenue par Abritel ; l'export ne dit pas si elle est dans le « Montant brut de la réservation » : non nulle = 706 à prouver." },
-          "lodging_tax_remits": { "role": "utilisateur", "dansBrut": true, "_source": "colonne « Lodging Tax Owner Remits » du même export : taxe que l'utilisateur reverse lui-même, donc payée à l'utilisateur ; le lecteur contrôle Montant brut − Déductions = Montant du paiement : elle est dans le brut, donc à retirer du 706 (écart bloquant tant qu'elle y est)." }
+          "impots_retenus": {
+            "role": "inconnu",
+            "dansBrut": null,
+            "_source": "colonne « Impôts retenus » de l'export « Revenus » Abritel (api/_compta_releve_abritel.js) : aucune pièce d'Abritel rangée ne dit qui la reverse ni si elle est dans le « Montant brut de la réservation » (relecture du 21/12 : rôle non déduit du nom) ; non nulle = à prouver. Une pièce de la plateforme qui la définit s'écrit dans « piece » avec son rôle."
+          },
+          "lodging_tax_remits": {
+            "role": "inconnu",
+            "dansBrut": null,
+            "_source": "colonne « Lodging Tax Owner Remits » du même export : aucune pièce d'Abritel rangée ne la définit (relecture du 21/12 : rôle et présence dans le brut non déduits du nom) ; non nulle = à prouver, jamais écart 706 bloquant. Une pièce de la plateforme qui la définit s'écrit dans « piece » avec son rôle."
+          }
         }
       },
       "booking": {
         "type": "facture",
-        "jeux": ["booking-saint-maurice"],
+        "jeux": [
+          "booking-saint-maurice"
+        ],
         "etiquettes": {},
         "_source": "factures de commission Booking (config/intermediaires.json, lecteur booking-facture) : étiquettes rangées « ventes », « commission », « période », « hébergement », « date » ; aucune étiquette de taxe de séjour n'est lue. Relevé des réservations Booking 2025 introuvable (écart inscrit à l'étape 3)."
       },
       "conciergerie": {
         "type": "facture",
-        "parBien": { "courbevoie": ["cleerz-courbevoie"] },
+        "parBien": {
+          "courbevoie": [
+            "cleerz-courbevoie"
+          ]
+        },
         "etiquettes": {},
         "_source": "factures mensuelles de la conciergerie (config/intermediaires.json, lecteur cleerz-facture) : étiquettes rangées « ttc », « commission », « encaisse », « date » ; aucune étiquette de taxe de séjour n'est lue."
       }
@@ -43,20 +65,50 @@
     "_motif706": "Test « 0 taxe de séjour dans le 706 » : aucune règle de classement vers un compte 706 dont le motif du libellé contient ces mots ; aucune règle de reversement vers un 706."
   },
   "tva": {
-    "_regle": "Action 56 : la location meublée à usage d'habitation est exonérée de TVA sans option (CGI art. 261 D 4°) sauf, notamment, le b du 4° (para-hôtellerie) : hébergement offert avec au moins trois des quatre prestations : petit déjeuner, nettoyage régulier des locaux, fourniture de linge de maison, réception même non personnalisée de la clientèle (BOFiP BOI-TVA-CHAMP-10-10-50-20 du 26/03/2025, § 1 et § 60 à § 100, lu le 21/12/2026). Ici un bien n'est « assujetti » que si au moins « seuil » prestations ont chacune une pièce (chemin du fichier) ; sinon « exonere » par la règle. Test « 0 compte 445 en LMNP sauf bien assujetti prouvé ».",
+    "_regle": "Action 56 : la location meublée à usage d'habitation est exonérée de TVA sans option (CGI art. 261 D 4°) sauf, notamment, le b du 4° (para-hôtellerie) : hébergement offert avec au moins trois des quatre prestations : petit déjeuner, nettoyage régulier des locaux, fourniture de linge de maison, réception même non personnalisée de la clientèle (BOFiP BOI-TVA-CHAMP-10-10-50-20 du 26/03/2025, § 1 et § 60 à § 100, lu le 21/12/2026). Ici un bien n'est « assujetti » que si au moins « seuil » prestations ont chacune une pièce (chemin du fichier) ; sinon « exonere » seulement avec un « motif » qui dit pourquoi aucune prestation para-hôtelière n'est offerte (lu sur pièce ou dans la config qui la cite), et « a-prouver » avec sa « raison » quand les prestations ne sont pas lues (relecture du 21/12 : jamais « exonere » par défaut ; « a-prouver » est un statut écrit, non bloquant pour le robot). Test « 0 compte 445 en LMNP sauf bien assujetti prouvé ».",
     "texte": "CGI art. 261 D 4° (b : para-hôtellerie)",
     "legifrance": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000034596921",
     "_legifrance": "Article cité ; Légifrance a refusé la lecture automatique le 21/12/2026 (texte relu par le BOFiP ci-dessous, qui le cite).",
     "bofip": "https://bofip.impots.gouv.fr/bofip/124-PGP.html/identifiant=BOI-TVA-CHAMP-10-10-50-20-20250326",
     "seuil": 3,
-    "prestations": ["petit_dejeuner", "nettoyage", "linge", "reception"],
+    "prestations": [
+      "petit_dejeuner",
+      "nettoyage",
+      "linge",
+      "reception"
+    ],
     "comptes": "^445",
     "biens": {
-      "lehavre": { "statut": "exonere", "prestations": {}, "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4) ; bail géré par l'agence (config/lmnp.json › gestion)." },
-      "montevrain": { "statut": "exonere", "prestations": {}, "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4) ; bail géré par l'agence (config/lmnp.json › gestion)." },
-      "saintmaurice": { "statut": "exonere", "prestations": {}, "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4)." },
-      "arles": { "statut": "exonere", "prestations": {}, "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).", "aVerifier": "bien confié à une conciergerie : la facture annuelle rangée n'a que les étiquettes « perçu » et « TTC » ; les prestations (ménage, linge, accueil) ne sont pas lues. Une pièce qui en prouve 3 rend le bien assujetti." },
-      "courbevoie": { "statut": "exonere", "prestations": {}, "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).", "aVerifier": "bien confié à une conciergerie : les factures rangées n'ont que les étiquettes « TTC », « commission », « encaissé » ; les prestations (ménage, linge, accueil) ne sont pas lues. Une pièce qui en prouve 3 rend le bien assujetti." }
+      "lehavre": {
+        "statut": "exonere",
+        "prestations": {},
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4) ; bail géré par l'agence (config/lmnp.json › gestion).",
+        "motif": "location meublée en bail longue durée gérée par une agence (config/lmnp.json › micro.source : « bail meublé longue durée », gestion : agence, longue durée) : hébergement loué à un locataire en bail, sans offre de prestations para-hôtelières à une clientèle de passage."
+      },
+      "montevrain": {
+        "statut": "exonere",
+        "prestations": {},
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4) ; bail géré par l'agence (config/lmnp.json › gestion).",
+        "motif": "location meublée en bail longue durée gérée par une agence (config/lmnp.json › micro.source : « bail meublé longue durée », gestion : agence, longue durée) : hébergement loué à un locataire en bail, sans offre de prestations para-hôtelières à une clientèle de passage."
+      },
+      "saintmaurice": {
+        "statut": "a-prouver",
+        "prestations": {},
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "raison": "location courte durée sur les plateformes, gérée par l'utilisateur : prestations para-hôtelières offertes aux voyageurs (petit déjeuner, ménage, linge, accueil) non lues sur pièce (annonces des plateformes non rangées). Une pièce qui en prouve 3 rend le bien assujetti ; une pièce qui montre qu'aucune n'est offerte le rend exonéré."
+      },
+      "arles": {
+        "statut": "a-prouver",
+        "prestations": {},
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "raison": "bien confié à une conciergerie : prestations para-hôtelières de la conciergerie (ménage, linge, accueil) non lues sur pièce ; la facture annuelle rangée n'a que les étiquettes « perçu » et « TTC ». Une pièce qui en prouve 3 rend le bien assujetti ; une pièce qui montre qu'aucune n'est offerte le rend exonéré."
+      },
+      "courbevoie": {
+        "statut": "a-prouver",
+        "prestations": {},
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "raison": "bien confié à une conciergerie : prestations para-hôtelières de la conciergerie (ménage, linge, accueil) non lues sur pièce ; les factures rangées n'ont que les étiquettes « TTC », « commission », « encaissé ». Une pièce qui en prouve 3 rend le bien assujetti ; une pièce qui montre qu'aucune n'est offerte le rend exonéré."
+      }
     },
     "_fec": "FEC LMNP 2025 du cabinet (faits « fec » rangés, lus le 21/12/2026) : aucun compte 44x."
   }

@@ -24,6 +24,14 @@ export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS) 
   };
 }
 
+/** comptes du jeu « taxe-tva » pour la réponse (journal public : aucun montant) @param {any} c contenu du jeu */
+export function comptes(c) {
+  const compte = (/** @type {string} */ s) => c.taxe_sejour.filter((/** @type {any} */ x) => x.statut === s).length;
+  const tva = (/** @type {string} */ s) => c.tva.filter((/** @type {any} */ x) => x.statut === s).length;
+  return { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length,
+    tvaBiens: c.tva.length, tvaAssujettis: tva('assujetti'), tvaAProuver: tva('a-prouver'), tvaManquants: c.tva_manquants.length, comptes445: c.comptes_445.length, fec445: c.fec_445 };
+}
+
 /** jeux de factures nommés par la config (booking, conciergerie…) @param {any} taxe */
 const jeuxFactures = (taxe) => [...new Set(Object.values(taxe.plateformes).filter((/** @type {any} */ p) => p.type === 'facture').flatMap((/** @type {any} */ p) => [...(p.jeux || []), ...Object.values(p.parBien || {}).flat()]))].map(String).sort();
 
@@ -41,7 +49,7 @@ export async function rangerTaxeTva(an, d = {}) {
   const cles = Object.fromEntries(ids.filter((id) => id !== 'taxe-tva').map((id) => [id, actifs[id] ? actifs[id].cle : null]));
   const v = actifs['taxe-tva'] && actifs['taxe-tva'].valeur;
   if (v && v.version_code === VERSION_TAXE_TVA && canon(v.config) === canon(JSON.parse(JSON.stringify(config))) && canon(v.cles_jeux) === canon(cles)) {
-    return { ok: true, deja: true, ecrites: 0, ms: Date.now() - t0 };
+    return { ...comptes(v), deja: true, ecrites: 0, ms: Date.now() - t0 }; // comptes relus dans le jeu rangé (ligne du journal complète)
   }
   /** @type {any} */ const entrees = { factures: {}, cles };
   for (const id of exportsCfg) {
@@ -60,10 +68,7 @@ export async function rangerTaxeTva(an, d = {}) {
     entrees.fec = { jeu: actifs.fec.cle, comptes445: fec.filter(([, x]) => new RegExp(config.tva.comptes).test(String(x.compte_fec || ''))).length };
   }
   const { jeu, fin } = jeuTaxeTva(an, entrees, config, d.maintenant || new Date());
-  const c = jeu[1];
-  const compte = (/** @type {string} */ s) => c.taxe_sejour.filter((/** @type {any} */ x) => x.statut === s).length;
-  const base = { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length,
-    tvaBiens: c.tva.length, tvaAssujettis: c.tva.filter((/** @type {any} */ x) => x.statut === 'assujetti').length, tvaManquants: c.tva_manquants.length, comptes445: c.comptes_445.length, fec445: c.fec_445 };
+  const base = comptes(jeu[1]);
   if (actifs['taxe-tva'] && actifs['taxe-tva'].cle === jeu[0]) return { ...base, deja: true, ecrites: 0, ms: Date.now() - t0 };
   const r = await faits.ajouter([jeu, fin]);
   return { ...base, deja: false, ecrites: r.ecrites, ms: Date.now() - t0 };

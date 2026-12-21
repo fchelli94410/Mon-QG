@@ -33,7 +33,8 @@ export function lignesCsv(/** @type {string} */ texte, sep = ';') {
 
 const COLONNES = { propriete: 'N° de propriété', reservation: 'N° de réservation', statut: 'Statut de réservation', arrivee: 'Arrivée', depart: 'Départ', nuitees: 'Nuitées', paiement_le: 'Date de paiement', brut: 'Montant brut de la réservation', deductions: 'Déductions', paiement: 'Montant du paiement', devise: 'Devise de paiement' };
 // Lot A-3a (21/12/2026, action 55) : colonnes de taxe FACULTATIVES gardées telles qu'imprimées (version abritel-v2) ; absente =
-// champ absent, vide = null, illisible = erreur (comme les autres montants) ; colonnes_taxe = taxes présentes dans l'en-tête
+// champ absent, vide = null, illisible = null + « taxe_illisible » (relecture du 21/12 : seule la taxe devient « à prouver »,
+// l'export reste lu) ; colonnes_taxe = taxes présentes dans l'en-tête
 export const TAXES_ABRITEL = { impots_retenus: 'Impôts retenus', lodging_tax_remits: 'Lodging Tax Owner Remits' };
 const centimes = (/** @type {string} */ s, /** @type {string} */ quoi) => { const m = montant(s); if (m == null || !Number.isInteger(m)) throw new Error(`Abritel : ${quoi} illisible`); return m; };
 
@@ -52,11 +53,13 @@ export function faitsAbritel(f) {
     // date vide = réservation pas encore payée : fait sans date, « à prouver » dans le jeu ; date présente mais illisible = erreur
     const date = String(c[i.paiement_le] || '').trim() === '' ? null : dateLongue(c[i.paiement_le]);
     if (date === undefined || (date === null && String(c[i.paiement_le] || '').trim() !== '')) throw new Error('Abritel : date de paiement illisible');
+    /** @type {string[]} */ const taxeIll = [];
+    const taxe = (/** @type {string} */ k, /** @type {number} */ j) => { const t = String(c[j] ?? '').trim(); if (!t) return null; const m = montant(t); if (m == null || !Number.isInteger(m)) { taxeIll.push(k); return null; } return m; };
     const brut = centimes(c[i.brut], 'montant brut'), deductions = centimes(c[i.deductions], 'déductions'), paiement = centimes(c[i.paiement], 'montant du paiement');
     faits.push([cleFait({ type: 'abritel', sha: docSha, position: pos, version: VERSION_ABRITEL }), {
       date, reference: c[i.reservation] || null, montant: paiement, devise: c[i.devise] || null,
       champs: { propriete: c[i.propriete] || null, statut: c[i.statut] || null, arrivee: c[i.arrivee] || null, depart: c[i.depart] || null, nuitees: c[i.nuitees] || null, paiement_imprime: c[i.paiement_le] || null, brut, deductions, paiement,
-        ...Object.fromEntries(taxes.map(([k, j]) => [k, String(c[j] ?? '').trim() === '' ? null : centimes(c[j], 'taxe')])), colonnes_taxe: taxes.map(([k]) => k).join(',') },
+        ...Object.fromEntries(taxes.map(([k, j]) => [k, taxe(k, j)])), colonnes_taxe: taxes.map(([k]) => k).join(','), ...(taxeIll.length ? { taxe_illisible: taxeIll.join(',') } : {}) },
       texte_sha: texteSha
     }]);
   }
