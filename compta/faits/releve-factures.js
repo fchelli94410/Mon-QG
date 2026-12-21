@@ -135,14 +135,14 @@ export function faitsReleveFactures(f) {
 /**
  * Lecture d'un document tirée de ses faits (ce que les jeux jugent, sans relire le PDF). Année des « jj/mm » = celle de la période.
  * @param {[string, any][]} faits
- * @returns {{ du: string | null, au: string | null, total: number | null, totalPeriode: number | null, prelevees: number, factures: { cle: string, reference: string, montant: number, date: string | null, avoir: boolean }[] }}
+ * @returns {{ du: string | null, au: string | null, total: number | null, totalPeriode: number | null, prelevees: number, factures: { cle: string, reference: string, montant: number, date: string | null, avoir: boolean, ht: number | null, tva: number | null }[] }}
  */
 export function lectureFactures(faits) {
   const par = (/** @type {string} */ e) => faits.filter(([, v]) => v.champs && v.champs.etiquette === e);
   const p = par('periode')[0];
   const m = p ? /^(\d\d\.\d\d\.\d{4}) au (\d\d\.\d\d\.\d{4})$/.exec(String(p[1].periode_imprimee)) : null;
   const du = m ? iso(m[1]) : null, au = m ? iso(m[2]) : null;
-  const factures = [...par('facture'), ...par('avoir')].map(([cle, v]) => ({ cle, reference: String(v.reference), montant: v.montant, avoir: v.champs.etiquette === 'avoir',
+  const factures = [...par('facture'), ...par('avoir')].map(([cle, v]) => ({ cle, reference: String(v.reference), montant: v.montant, avoir: v.champs.etiquette === 'avoir', ht: v.champs.ht ?? null, tva: v.champs.tva ?? null,
     date: du ? `${du.slice(0, 4)}-${String(v.periode_imprimee).slice(3, 5)}-${String(v.periode_imprimee).slice(0, 2)}` : null }));
   return { du, au, total: par('total')[0]?.[1].montant ?? null, totalPeriode: par('total_periode')[0]?.[1].montant ?? null, prelevees: par('prelevees').reduce((s, [, v]) => s + v.montant, 0), factures };
 }
