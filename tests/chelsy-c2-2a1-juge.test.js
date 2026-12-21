@@ -126,7 +126,7 @@ test('C2-2a1-9 : 337 cases des lots 2a1, 2a2-x1, x2, y, z1 et z2a, chacune avec 
   const r = jugeLiasseA1(['DGFiP N° 2033-A-SD 2026', 'autre page'].join('\f'));
   const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || c.formulaire === '2033-C' || c.formulaire === '2033-D' || (c.formulaire === '2033-E' && ['Effectifs', 'Valeur ajoutée', 'CVAE mono-établissement'].includes(c.cadre))).length;
   assert.equal(attendu, 337);
-  assert.equal(Object.keys(r.cases).length, 337);
+  assert.equal(Object.keys(r.cases).length, attendu + 23); // + 2065 cadre C (lot 2a3a)
   assert.ok(Object.values(r.cases).every((x) => ['imprime', 'vide-ancre', 'illisible'].includes(x.etat) && (x.etat !== 'illisible' || x.raison)));
   assert.equal(tolerance([0, 0]), 0);
   assert.equal(tolerance([3, 0, 4]), 1);
