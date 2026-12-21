@@ -192,11 +192,12 @@ test('config 2025 : quote-part du prêt de Montévrain prouvée avec sa source, 
   const m = tableauxDuPret(lia.prets, 'montevrain-lcl');
   assert.equal(m.length, 3); assert.ok(m.every((t) => t.quotePart === 'montevrain-pret' && t.lecteur && (t.fichier || t.item)));
   assert.ok(m.every((t) => !/\d,\d\d/.test(String(t.fichier || '')))); // nom de fichier sans montant (dépôt public)
-  assert.ok(m.find((t) => t.cause_interets && t.source));
+  // lot A-4b (MOYEN 1) : base d'intérêts du cabinet sans pièce qui prouve la cause : raison écrite (« a-prouver »), plus de cause
+  assert.ok(m.find((t) => t.raison_interets) && !m.find((t) => t.cause_interets));
   for (const id of ['arles-ca', 'le-havre-lcl']) { const t = lia.prets.find((/** @type {any} */ x) => x.pret === id); assert.ok(t.cause_interets && t.source, id); }
   const sm = lia.prets.find((/** @type {any} */ x) => x.pret === 'saint-maurice-bred');
-  assert.ok(sm && sm.lecteur === null && /à prouver/.test(sm.raison));
-  assert.match(sm.raison, /attestation d’intérêts 2025 de la banque/, 'relecture M6 : pièce à fournir nommée');
+  // lot A-4b : l'attestation d'intérêts 2025 de la banque est déclarée (lue par le robot) ; la part louée reste à prouver
+  assert.ok(sm && sm.lecteur === 'attestation-interets' && /reste à prouver/.test(sm.raison));
   // relecture M2 : chaque prêt porte sa référence propre au FEC (sans numéro complet : dépôt public)
   for (const p of cl.prets) { assert.ok(typeof p.refFec === 'string' && p.refFec, p.id); assert.doesNotMatch(p.refFec, /\d{4,}/, p.id); }
   // relecture M1 : causes d'intérêts d'Arles et du Havre = décalage dû à la pause, de quelques euros ; sens écrit pour chaque cause

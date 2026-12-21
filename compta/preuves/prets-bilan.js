@@ -149,6 +149,8 @@ export function lireEcheances(texte, lecteur) {
   }
   if (!lignes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
+  // lot A-4b (MOYEN 2) : deux échéances à la même date seraient comptées deux fois (intérêts, capital) : jamais additionnées
+  for (let i = 1; i < lignes.length; i++) if (lignes[i].date === lignes[i - 1].date) return { ok: false, raison: `deux échéances à la même date (${lignes[i].date}) : tableau illisible` };
   return { ok: true, lignes, debloque, premierControle, deblocages };
 }
 /**
