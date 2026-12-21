@@ -83,3 +83,26 @@ test('C2-2a2-x1-7 : montant collé au code : à un espace (« ) » final admis) 
   assert.deepEqual(montantsApres('dont 380          (2) 252', '380', ['252']), []);
   assert.deepEqual(montantsApres('Report col. 2 380   77', '380', []), [77]); // inventé
 });
+
+test('C2-2a2-x1-8 : gardes de l\'ancre : 2e ancre hors du bloc, 578 avant l\'ancre, 596 avant 578 = cadre illisible (raison « ancre »)', () => {
+  const T = page();
+  const double = lireCadreIII(`${T}\n   Valeur d'actif`);
+  assert.equal(double.illisibles.length, 17);
+  assert.match(String(double.raison), /ancre/);
+  const lignes = T.split('\n'), iA = lignes.findIndex((l) => /Valeur d'actif/.test(l)), i578 = lignes.findIndex((l) => /TO TAL 578/.test(l));
+  const apres = [...lignes.slice(0, iA), ...lignes.slice(iA + 1), lignes[iA]].join('\n');
+  assert.match(String(lireCadreIII(apres).raison), /ancre/);
+  const i596 = lignes.findIndex((l) => /\b596\b/.test(l));
+  const inverse = [...lignes.slice(0, i578), lignes[i596], ...lignes.slice(i578, i596)].join('\n');
+  const r = lireCadreIII(inverse);
+  assert.equal(r.illisibles.length, 17);
+  assert.match(String(r.raison), /ancre/);
+});
+
+test('C2-2a2-x1-9 : renvoi « (2) » seul entre 578 et 596 = pas un montant ; numéro de détail à droite ou 1er champ chiffré = cadre illisible', () => {
+  assert.deepEqual(lireCadreIII(page({ apresLigne: '          (2)' })).illisibles, []);
+  const loin = Array.from({ length: 10 }, (_, i) => `   ${i + 1}`); loin[4] = `${' '.repeat(30)}5`;
+  assert.equal(lireCadreIII(page({ detail: loin })).illisibles.length, 17);
+  const chiffre = Array.from({ length: 10 }, (_, i) => `   ${i + 1}`); chiffre.splice(5, 0, '   Terrain lot 7');
+  assert.equal(lireCadreIII(page({ detail: chiffre })).illisibles.length, 17);
+});
