@@ -23,6 +23,7 @@
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
 //   POST ?op=avisfaits&an=AAAA[&sorte=declaration]  avis d'impôt (action 39) ou déclaration déposée (action 41a) de l'exercice en faits : {} puis { avis: [{ id, empreinte, texte }] } ;
+//   GET ?op=documents&an=AAAA&entite=FCI / POST ?op=documentsfaits&an=AAAA&entite=FCI : relevés de factures en faits (lot FCI-31b-1) ;
 //   POST ?op=relevefaits&an=AAAA[&entite=FCI]     valeurs imprimées des relevés en faits (lot base 4a) : { releves: [{ compte, id, nom, empreinte }] } = relevés à lire ;
 //                                      puis les mêmes avec { texte } pour ceux demandés (lots de 10) ; jeu « releves » : comptes seulement
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
@@ -150,6 +151,9 @@ export default async function handler(req, res) {
     if (op === 'facturefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).rangerFacture(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
     // lot base 4a : valeurs imprimées des relevés en faits (texte envoyé par le robot « Journal de banque ») ; comptes seulement
     if (op === 'relevefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_releves.js')).rangerReleves(at, Number(u.get('an')), await corps(req), {}, String(u.get('entite') || 'LMNP')));
+    // lot FCI-31b-1 : relevés de factures des frais bancaires d'une entité en faits (texte envoyé par le robot « Journal de banque »)
+    if (op === 'documentsfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_documents.js')).rangerDocuments(at, Number(u.get('an')), await corps(req), {}, String(u.get('entite') || '')));
+    if (op === 'documents') return send(res, 200, await (await import('./_compta_faits_documents.js')).listerDocuments(at, Number(u.get('an')), String(u.get('entite') || '')));
     // action 39 (21/12/2026) : avis d'impôt de l'exercice en faits (texte envoyé par le robot « Journal de banque ») ; comptes seulement
     if (op === 'avisfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_avis.js')).rangerAvis(at, Number(u.get('an')), await corps(req), { sorte: String(u.get('sorte') || 'avis') }));
     if (op === 'piece') {
@@ -157,7 +161,10 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });
     }
     if (op === 'pdf') {
-      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1'); // lot Chelsy-35 : copie d'un relevé
+      // lot FCI-31b-1 : &document=ENTITE = document suivi de l'entité (motif de config/classement-entites.json › documents), même compte
+      const dc = u.get('document') ? (await import('./_compta_faits_documents.js')).documentsDe(String(u.get('document'))) : null;
+      if (u.get('document') && (!dc || dc.compte !== String(u.get('compte') || ''))) return send(res, 400, { ok: false, erreur: 'document non suivi' });
+      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null); // lot Chelsy-35 : copie d'un relevé
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
     }
     if (op === 'charger' && req.method === 'POST') {

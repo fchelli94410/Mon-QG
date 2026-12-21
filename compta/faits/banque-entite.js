@@ -18,14 +18,14 @@ const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */
 const REGLES = req('../../config/classement-entites.json');
 
-export const VERSION_BANQUE_ENTITE = 'banque-entite-1';
+export const VERSION_BANQUE_ENTITE = 'banque-entite-2'; // lot FCI-31b-1 : famille 2 par relevé de factures, colonne preuve
 export const STATUTS = ['reliee', 'annulee', 'a-prouver'];
-export const COLONNES = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
+export const COLONNES = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
 
 /** raison « à prouver » de chaque famille de preuve (plan action 31) ; une famille hors table = erreur de config (test) */
 export const RAISONS = {
   1: 'échéance de prêt : tableau d\'amortissement non lu (lot 31b)',
-  2: 'frais bancaires : e-relevé de factures non relié (lot 31b)',
+  2: 'frais bancaires : relevé de factures non relié',
   3: 'Urssaf : échéancier ou avis non relié (lot 31e)',
   4: 'prévoyance ou retraite : appel de cotisation non relié (lot 31e)',
   5: 'impôt : avis ou déclaration non relié (lot 31e)',
@@ -61,11 +61,15 @@ export const nomJeuClassement = (entite) => `classement-${String(entite).toLower
 /**
  * Statut de chaque ligne de l'exercice.
  * @param {{ an: number, lignes: { id: string, compte: string, date: string, montant: number, libelle: string }[],
- *   autres?: { id: string, compte: string, date: string, montant: number, libelle: string }[], cfg: { regles: any[] } }} e
+ *   autres?: { id: string, compte: string, date: string, montant: number, libelle: string }[], cfg: { regles: any[] },
+ *   factures?: { cle: string, doc: string, reference: string, montant: number, date: string | null, avoir: boolean }[],
+ *   couverture?: { du: string, au: string }[] }} e
  *   lignes : journal de banque des comptes de l'entité (dates hors exercice permises : jambes d'un virement à cheval) ;
- *   autres : lignes de l'exercice des AUTRES comptes suivis (jambes en face des familles 6/10/11, jamais une preuve)
+ *   autres : lignes de l'exercice des AUTRES comptes suivis (jambes en face des familles 6/10/11, jamais une preuve) ;
+ *   factures : factures et avoirs des relevés de factures CONTRÔLÉS (jeu documents-<entité>, lot FCI-31b-1) { cle, doc, reference, montant, date, avoir } ;
+ *   couverture : périodes { du, au } de ces documents contrôlés
  */
-export function jugerBanqueEntite({ an, lignes, autres = [], cfg }) {
+export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [], couverture = [] }) {
   const it = lignes.map((l) => {
     const k = classer(l, cfg);
     const r = k.regle ? cfg.regles.find((x) => x.id === k.regle) : null;
@@ -104,41 +108,67 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg }) {
   const tous = [...it, ...autres.map((a) => ({ id: a.id, compte: a.compte, date: a.date, montant: a.montant, libelle: a.libelle, annee: false, famille: null, autre: true }))];
   const p6 = apparierVirements(tous, { predicat: (x, y) => [6, 10, 11].includes(x.famille) && !x.autre && !!y.autre, depart: 'tous', ordre: 'paires', pris });
   for (const [i, k] of p6) if (i < n) enFace.set(i, tous[k].compte);
+  // famille 2 (lot FCI-31b-1) : n° de facture imprimé sur la ligne = n° imprimé sur un relevé de factures contrôlé ; une facture
+  // prouve une seule ligne ; la facture est cherchée par son n° dans TOUS les documents, jamais par la date (plan 31b-1 v3)
+  const refs = (/** @type {string} */ l) => [...sansPied(String(l)).matchAll(/(Avoir )?Facture N[°˚o]\s*(\d{13})\b/g)].map((m) => ({ ref: m[2], avoir: !!m[1] }));
+  /** @type {Map<number, { raison?: string, preuve?: string }>} */ const f2 = new Map();
+  const memes = (/** @type {{ ref: string, avoir: boolean }} */ r) => it.filter((y) => y.famille === 2 && y.annee && refs(y.libelle).some((z) => z.ref === r.ref && z.avoir === r.avoir)).length;
+  /** @type {Set<string>} */ const utilisees = new Set();
+  for (const [i, x] of it.entries()) {
+    if (x.famille !== 2 || !x.annee || pris.has(i)) continue;
+    const r = refs(x.libelle);
+    const ici = (/** @type {string} */ m) => f2.set(i, { raison: `frais bancaires : ${m}` });
+    if (r.length > 1) { ici('plusieurs n° de facture imprimés'); continue; }
+    if (!r.length) { ici('n° de facture non imprimé'); continue; }
+    if (memes(r[0]) > 1) { ici('facture imprimée sur plusieurs lignes de banque'); continue; }
+    const fs = factures.filter((f) => f.reference === r[0].ref && f.avoir === r[0].avoir);
+    if (fs.length > 1) { ici('facture imprimée deux fois dans les relevés de factures'); continue; }
+    if (!fs.length) { ici(couverture.some((c) => c.du <= x.date && x.date <= c.au) ? 'facture absente du relevé de factures qui couvre la date' : 'aucun relevé de factures lu et contrôlé ne couvre la date de la ligne'); continue; }
+    const f = fs[0];
+    if (Math.sign(f.montant) !== -Math.sign(x.montant)) { ici('sens différent de la facture (débit/crédit contre facture/avoir)'); continue; }
+    if (f.montant !== -x.montant) { ici('montant différent de la facture'); continue; }
+    if (!f.date || ecart(f.date, x.date) > VIREMENT_J) { ici('date de la facture à plus de 5 jours de la ligne'); continue; }
+    f2.set(i, { preuve: `${f.cle} ${f.doc}` }); statut.set(i, 'reliee'); pris.add(i); utilisees.add(f.cle);
+  }
+  const sansLigne = factures.filter((f) => !utilisees.has(f.cle) && String(f.date).startsWith(`${an}-`)) // factures de l'exercice seulement (dossiers AAAA±1 lus pour le n°)
+   .map((f) => ({ cle: f.cle, doc: f.doc, raison: 'facture imprimée sans ligne de banque reliée' }));
   const out = [];
   for (const [i, x] of it.entries()) {
     if (!x.annee) continue;
     const s = statut.get(i) || 'a-prouver';
     let raison = null;
     if (s === 'a-prouver') {
-      raison = ambigu.has(i) ? 'annulation ambiguë : plusieurs virements de même objet et de même montant en face (lequel est rejeté n\'est pas imprimé)' : x.famille === null ? SANS_REGLE : /** @type {Record<number, string>} */ (RAISONS)[x.famille];
+      raison = f2.get(i)?.raison ?? (ambigu.has(i) ? 'annulation ambiguë : plusieurs virements de même objet et de même montant en face (lequel est rejeté n\'est pas imprimé)' : x.famille === null ? SANS_REGLE : /** @type {Record<number, string>} */ (RAISONS)[x.famille]);
       if (x.famille === 8 && x.montant > 0) raison += ' (seuls les débits de l\'exercice cherchent leur jambe : un débit hors exercice reste à prouver)';
       if ([6, 10, 11].includes(/** @type {number} */ (x.famille))) raison += enFace.has(i) ? ` ; ligne de montant opposé trouvée (${enFace.get(i)}), candidate non prouvée` : ' ; aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)';
     }
-    out.push({ id: x.id, compte: x.compte, date: x.date, montant: x.montant, libelle: String(x.libelle).slice(0, 200), regle: x.regle, type: x.type, famille: x.famille, statut: s, raison, en_face: enFace.get(i) || null });
+    out.push({ id: x.id, compte: x.compte, date: x.date, montant: x.montant, libelle: String(x.libelle).slice(0, 200), regle: x.regle, type: x.type, famille: x.famille, statut: s, raison, en_face: enFace.get(i) || null, preuve: f2.get(i)?.preuve || null });
   }
   out.sort((a, b) => a.id.localeCompare(b.id));
   /** @type {Record<string, { lignes: number, montant: number }>} */ const parStatut = Object.fromEntries(STATUTS.map((s) => [s, { lignes: 0, montant: 0 }]));
   for (const l of out) { parStatut[l.statut].lignes++; parStatut[l.statut].montant += l.montant; }
-  return { lignes: out, parStatut, total: out.length, sansRegle: out.filter((l) => l.regle === null).length };
+  return { lignes: out, parStatut, total: out.length, sansRegle: out.filter((l) => l.regle === null).length, sansLigne };
 }
 
 /**
  * Jeu « classement-<entité> » de l'exercice (et sa fin), calculé sur les lignes du journal de banque.
- * @param {string} entite @param {number} an @param {{ lignes: any[], autres?: any[], releves: string }} e releves = clé du jeu « releves-<entité> » lu
+ * @param {string} entite @param {number} an @param {{ lignes: any[], autres?: any[], releves: string, documents?: string | null, factures?: any[], couverture?: any[] }} e
+ *   releves / documents = clés des jeux « releves-<entité> » et « documents-<entité> » lus
  * @param {Date} maintenant
  */
 export function jeuBanqueEntite(entite, an, e, maintenant) {
   const cfg = reglesDe(entite);
   if (!cfg) throw new Error('entité sans règles de classement');
-  const j = jugerBanqueEntite({ an, lignes: e.lignes, autres: e.autres || [], cfg });
+  const j = jugerBanqueEntite({ an, lignes: e.lignes, autres: e.autres || [], cfg, factures: e.factures || [], couverture: e.couverture || [] });
   const nom = nomJeuClassement(entite);
   const contenu = {
-    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé entier nommant un destinataire) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
+    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé entier nommant un destinataire) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; famille 2 : n° de facture imprimé = n° d'un relevé de factures contrôlé, même sens, montant au centime, date à 5 jours au plus, une facture = une ligne ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
     version_code: VERSION_BANQUE_ENTITE,
-    entite, config_sha: empreinteConfig(cfg), releves: e.releves,
+    entite, config_sha: empreinteConfig(cfg), releves: e.releves, documents: e.documents ?? null,
     colonnes: COLONNES, lignes: j.lignes.map((l) => COLONNES.map((c) => /** @type {any} */ (l)[c] ?? null)),
-    compteurs: { lignes: j.total, sans_regle: j.sansRegle, ...Object.fromEntries(STATUTS.map((s) => [s, j.parStatut[s].lignes])) },
+    compteurs: { lignes: j.total, sans_regle: j.sansRegle, factures_sans_ligne: j.sansLigne.length, ...Object.fromEntries(STATUTS.map((s) => [s, j.parStatut[s].lignes])) },
     montants: Object.fromEntries(STATUTS.map((s) => [s, j.parStatut[s].montant])),
+    sans_ligne: j.sansLigne,
     complet: j.parStatut['a-prouver'].lignes === 0
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);

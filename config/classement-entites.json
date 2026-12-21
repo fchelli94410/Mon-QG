@@ -164,7 +164,12 @@
           },
           "source": "Relevés CA 2025 : virements à des fournisseurs (« portify », « courtage », « facture … ») et chèque émis. « Capex » = cabinet comptable (fournisseur lu dans les pièces), pas une société liée."
         }
-      ]
+      ],
+      "documents": {
+        "compte": "fci-ca-courant",
+        "motif": "^\\d{4}-\\d\\d - Frais bancaires \\(e-releve de factures\\) - FCI\\.pdf$",
+        "_source": "Lot FCI-31b-1 : relevés de factures mensuels CA des frais bancaires, rangés dans le dossier des relevés (215 - Banque/AAAA) ; lus en faits (compta/faits/releve-factures.js)"
+      }
     },
     "CHELSY": {
       "comptes": [

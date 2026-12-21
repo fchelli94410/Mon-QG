@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31b1-fusion",
+  "objet": "fusion de origin/main dans FCI-31b-1 (conflits de config gardant les deux côtés) et exemples de montant marqués « inventé »",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a0af81a268625bf80",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2afbd10b28e33d62bb51dcabfed4c0673fd98637",
+  "relu": "39428b07c415d1cf99391bcb2173ab3891c88402",
+  "rapport": "docs/lots/LOT-FCI-31b1-fusion-relecture.md",
+  "rapport_sha256": "316743fe224898a7547000a820c84ad0d6e8a68dda7907e22829ff253054c34f"
+}
