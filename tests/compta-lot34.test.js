@@ -123,6 +123,10 @@ test('relecture 3 : compte sans rangée 2033-C (216, 2816) ou compte de bilan sa
     assert.notEqual(C(go([E('216000', 100000, 0), E('108000', 0, 100000)]), k).statut, 'prouvee', `216 ${k}`);
     assert.notEqual(C(go([E('281600', 0, 5000), E('681100', 5000, 0)]), k).statut, 'prouvee', `2816 ${k}`);
   }
+  for (const plus of [[E('216000', 100000, 0), E('108000', 0, 100000)], [E('281600', 0, 5000), E('681100', 5000, 0)]]) {
+    assert.ok(!go(plus).some((x) => x.formulaire === '2033-C' && x.statut === 'prouvee'), `rangées 2033-C ${plus[0].compte}`);
+  }
+  assert.ok(!go([{ ...E('401000', 100, 0), compte: 'F401' }]).some((x) => x.statut === 'prouvee'), 'compte mal formé');
   const r25 = go([E('251000', 1000, 0), E('251000', 0, 1000)]);
   assert.ok(!r25.some((x) => x.statut === 'prouvee' && /112-2/.test(x.causes[0].cause)), '25 soldé');
 });

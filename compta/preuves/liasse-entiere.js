@@ -110,7 +110,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   // si une ligne de l'exercice n'est pas en centimes entiers (ignorée par comptesDuFec), ou si un compte de bilan est sans case
   const lignesAn = (fec || []).filter((l) => l && String(l.date || '').startsWith(`${an}-`));
   // relecture 3 : une ligne du FEC hors de l'année civile (exercice décalé) = exercice non lu en entier, aucune preuve
-  const preuveOk = !sansCase && lignesAn.length > 0 && lignesAn.length === (fec || []).length && lignesAn.every((l) => Number.isInteger(l.debit) && Number.isInteger(l.credit));
+  const preuveOk = !sansCase && lignesAn.length > 0 && lignesAn.length === (fec || []).length && lignesAn.every((l) => Number.isInteger(l.debit) && Number.isInteger(l.credit) && /^\d{3,}$/.test(String(l.compte)));
   // actif : la rangée lue ne doit porter aucun montant non nul après ses deux codes (colonnes net N et N-1 du bilan déposé)
   const actifVide = (/** @type {string} */ k) => { const rg = RANGEES_ACTIF.find((x) => x.includes(k)); return !rg || !(jA.suites[rg[0]] || []).some((x) => x !== 0); };
   const n1Zero = (/** @type {string} */ k) => !CODES_PASSIF.includes(k) || (!jP.illisibles.includes(k) && ((jP.n1 || {})[k] ?? 0) === 0); // N-1 vide = 0, comme la colonne N
@@ -149,7 +149,11 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const tableau = { cause: 'tableau des immobilisations du cabinet (recalculé au lot 25) ; immobilisations d’avant l’exercice non prouvées par leurs pièces' };
   /** @type {Set<string>} */ const videsC = new Set();
   const rangsC = (regles.immobilisations || []).map((/** @type {any} */ x) => ({ codes: [...x.brut, ...(x.amort || [])], vide: sansEcriture(comptesFec, [...x.p, ...(x.pa || [])]) }));
-  for (const x of rangsC) if (x.vide) x.codes.forEach((k) => videsC.add(k));
+  // relecture 4 : un compte 20 à 28 touché qu'aucune rangée ne capte (216, 2816…) est forcément dans une rangée de la vraie 2033-C,
+  // on ne sait pas laquelle : aucune rangée n'est prouvée
+  const capteC = (regles.immobilisations || []).flatMap((/** @type {any} */ x) => [...x.p, ...(x.pa || [])].map(String));
+  const horsRangee = touches.some((n) => /^2[0-8]/.test(n) && !capteC.some((q) => n.startsWith(q)));
+  if (!horsRangee) for (const x of rangsC) if (x.vide) x.codes.forEach((k) => videsC.add(k));
   // relecture 3 : totaux seulement si AUCUN compte d'immobilisation ou d'amortissement (20 à 28) n'est touché (216, 2816… sans rangée)
   if (rangsC.length && rangsC.every((x) => x.vide) && !touches.some((n) => /^2[0-8]/.test(n))) for (let i = 0; i < 4; i++) { videsC.add(String(490 + 2 * i)); videsC.add(String(570 + 2 * i)); }
   for (const [k, cab] of Object.entries(C)) {
