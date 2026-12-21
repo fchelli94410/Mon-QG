@@ -64,8 +64,11 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
   if (!entreesDe(entite).length) return { ok: false, erreur: 'entité sans documents suivis' };
   if (!cfg || !c || !LECTEURS[cfg.lecteur]) return { ok: false, erreur: 'entrée de documents inconnue' };
   const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`;
-  const l = await Promise.all([an - 1, an, an + 1].map((a) => enfants(at, `${base}/${a}`)));
-  return { ok: true, an, entite, entree: cfg.id, compte: cfg.compte, fichiers: l.flat().filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom)) };
+  // compte sans sous-dossier d'année (config annees: false, lot Chelsy-35) : un seul dossier, l'année est celle du nom (AAAA en tête)
+  const l = c.annees === false
+    ? (await enfants(at, base)).filter((x) => { const y = Number(String(x.nom).slice(0, 4)); return y >= an - 1 && y <= an + 1; })
+    : (await Promise.all([an - 1, an, an + 1].map((a) => enfants(at, `${base}/${a}`)))).flat();
+  return { ok: true, an, entite, entree: cfg.id, compte: cfg.compte, fichiers: l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom)) };
 }
 
 /** op=documents : toutes les entrées de l'entité et leurs fichiers @param {string} at @param {number} an @param {string} entite */

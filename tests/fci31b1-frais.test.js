@@ -246,3 +246,10 @@ test('FCI31b2-14 (lot FCI-31b-2, demande du fil Chelsy) : relevé de période il
   assert.equal(r2.aProuver, 1); assert.equal(r2.complet, true);
   assert.equal(r3.complet, false, 'nom sans « AAAA-MM » : touche l\'exercice');
 });
+
+test('FCI31b1-16 (lot Chelsy-37a) : n° imprimé « /facture N° » en minuscule (commission de mouvement CA) relié comme « Facture N° »', () => {
+  const j = juge([B('b1', '2025-11-04', -500, `04.11 Cotis Offre Pro | ¨ | /facture N°${N1}`)], [F('fait:1', N1, 500, '2025-11-03')]);
+  assert.equal(j.lignes[0].statut, 'reliee');
+  const k = juge([B('b1', '2025-11-04', -500, `04.11 Cotis Offre Pro | /facture N°${N1} Facture N°${N2}`)], [F('fait:1', N1, 500, '2025-11-03')]);
+  assert.match(k.lignes[0].raison, /plusieurs n°/);
+});

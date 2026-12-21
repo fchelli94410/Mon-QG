@@ -7,6 +7,7 @@
 //     acomptes imprimés sur l'avis de l'exercice = 8HW et 8HX.
 //   avance : crédits « avance » lus en banque l'année qui suit l'exercice (avance de janvier N+1, imputée sur l'impôt des
 //     revenus N, relecture 41c GRAVE) = case avance = avance imprimée sur l'avis de l'exercice.
+//   4BA : résultat (ligne 420, bénéfice) de la 2044 déposée, jeu « f2044 » complet (lignes lues, sommes imprimées justes).
 //   6DE : « CSG déductible … pour l'imposition des revenus perçus en <exercice> » imprimée sur l'avis de l'an passé = 6DE.
 // Montants en centimes entiers.
 import { cleJeu, cleFin } from '../../api/_faits.js';
@@ -20,7 +21,7 @@ const net = (/** @type {string} */ l) => String(l || '').replace(/[\s|]+/g, '').
 
 /**
  * @param {number} an
- * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
+ * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, f2044?: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
  *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[] }} e
  *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice et de l'année suivante, tous les comptes suivis (null = non lues)
  */
@@ -75,6 +76,15 @@ export function statutsCases41(an, e) {
       cases.push(somme === v && av === v ? { case: k, statut: 'juste', preuves } : { case: k, statut: 'écart', raison: 'crédits d\'avance en banque, avis et case déclarée différents', preuves });
       continue;
     }
+    if (k === '4BA') {
+      const j = e.f2044;
+      if (!j || !j.lecture) { ap(k, '2044 déposée de l\'exercice pas encore rangée (jeu « f2044 »)'); continue; }
+      if (!j.complet) { ap(k, '2044 déposée : ligne illisible ou somme imprimée fausse (voir le jeu « f2044 »)'); continue; }
+      const r = j.lecture.r420;
+      if (!Number.isInteger(r) || r < 0) { ap(k, '2044 en déficit : report en 4BB/4BC pas encore codé'); continue; }
+      cases.push(r === v ? { case: k, statut: 'juste', preuves: { f2044_420: r } } : { case: k, statut: 'écart', raison: 'ligne 420 de la 2044 ≠ 4BA', preuves: { f2044_420: r } });
+      continue;
+    }
     if (k === '6DE') {
       if (!avantL) { ap(k, `avis de l'an passé (revenus ${an - 1}) pas encore rangé`); continue; }
       const lu = avantL.csg_deductible_suivante && avantL.csg_deductible_suivante[String(an)];
@@ -98,7 +108,7 @@ export function jeuCases41(an, e, maintenant) {
   const contenu = {
     regle: 'action 41 : chaque case imprimée sur la déclaration déposée a un statut ; IFU = jeu « ifu » ; 8HW/8HX = prélèvements à la source de l\'exercice en banque et acomptes de l\'avis ; avance = crédits en banque et avis ; 6DE = avis de l\'an passé ; sinon à prouver avec la raison',
     version_code: VERSION_CASES41,
-    sources: { declaration: !!(e.decl && e.decl.lecture), ifu: !!e.ifu, avis: !!e.avis, avis_avant: !!e.avisAvant, banque: e.banque ? e.banque.length : null },
+    sources: { declaration: !!(e.decl && e.decl.lecture), ifu: !!e.ifu, f2044: !!e.f2044, avis: !!e.avis, avis_avant: !!e.avisAvant, banque: e.banque ? e.banque.length : null },
     cases, a_prouver: raison ? [{ raison }] : cases.filter((x) => x.statut === 'à prouver').map((x) => ({ case: x.case, raison: x.raison })),
     compteurs: { cases: cases.length, justes: n('juste'), ecarts: n('écart'), a_prouver: raison ? 1 : n('à prouver') },
     complet: !raison && cases.length > 0 && cases.every((x) => x.statut === 'juste')
