@@ -21,6 +21,7 @@ ${compte}
                Facture N°${N2}
                   TOTAL
                                                     15,00                 10,00                     2,00       ${total}
+        * Exonération TVA, art. du code.
                                                                                                       Page 1      / 1
                      Relevé de factures en EURO n° 777
                                       Du ${du} au ${au}
@@ -205,4 +206,14 @@ test('FCI31b1-12 (relecture 1, M1) : 2e passage du robot : 0 texte extrait', asy
 test('FCI31b1-13 (relecture 1, M2) : factures sans ligne = celles de l\'exercice seulement', () => {
   const j = juge([], [F('fait:1', N1, 500, '2024-12-03'), F('fait:2', N2, 500, '2025-01-03'), F('fait:3', N3, 500, '2026-01-03')]);
   assert.deepEqual(j.sansLigne.map((x) => x.cle), ['fait:2']);
+});
+
+test('FCI31b1-14 (relecture 2) : « * » sans mention d\'exonération imprimée = colonnes non lues ; contrôles cherchés dans les jeux an-2 à an+2', async () => {
+  assert.ok(lireReleveFactures(releve().replace(/\* Exonération TVA[^\n]*/, '')).aProuver.some((r) => /colonnes/.test(r)));
+  const faits = creerFaits(stockageMemoire());
+  const t = mois('04', '0000000000401', '0000000000402');
+  const d = { faits, lister: async () => ({ ok: true, fichiers: [{ id: 'i1', nom: '2025-04 - Frais' }] }), telecharger: async () => ({ empreinte: sha(t) }), classement: async () => ({ ok: true }) };
+  await rangerDocuments('at', 2023, { documents: [{ id: 'i1', empreinte: sha(t), texte: t }] }, d, 'FCI');
+  const r = await rangerDocuments('at', 2025, { documents: [{ id: 'i1', empreinte: sha(t) }] }, d, 'FCI');
+  assert.deepEqual(r.aLire, []); assert.equal(r.aProuver, 0);
 });

@@ -77,7 +77,8 @@ export function lireReleveFactures(texte) {
         const m = j.filter((x) => MONTANT.test(x)), etoile = j.includes('*');
         /** @type {any} */ let c = null;
         if (j.length === 5 && m.length === 5) c = { ht: m[0], tva: m[3], taux: m[2], ttc: m[4], exonere: null };
-        else if (etoile && m.length === 3 && j.length === 4) c = { ht: m[0], tva: '0,00', taux: m[1], ttc: m[2], exonere: '*' };
+        // « * » = exonération : TVA 0 seulement si la mention d'exonération est imprimée (relecture 2)
+        else if (etoile && m.length === 3 && j.length === 4 && /\* Exonération TVA/.test(t)) c = { ht: m[0], tva: '0,00', taux: m[1], ttc: m[2], exonere: '*' };
         if (!c) { aProuver.push('colonnes d\'une facture non lues'); continue; }
         ouverte = { jour: f[1], pos: pos + ligne.indexOf(f[1]), nature: f[2].trim(), nbre: Number(f[3]), ht: enCentimes(c.ht), tva: enCentimes(c.tva), taux: c.taux, ttc: enCentimes(c.ttc), exonere: c.exonere };
       } else if (ref) {

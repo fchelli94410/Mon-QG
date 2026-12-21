@@ -75,9 +75,10 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '') {
   const docsEnvoyes = [...uniques.values()];
   const cle = (/** @type {string} */ s) => cleDoc(s, VERSION_FACTURES);
   // contrôles de lecture : rangés dans le jeu « documents-<entité> » du passage qui a lu le document ; ce passage a pu être celui
-  // d'une autre année (dossiers AAAA-1 à AAAA+1) : on les reprend des jeux an-1, an, an+1 de même version. Jamais rangés (coupure
+  // d'une autre année : un fichier du dossier Y est listé par les passages Y-1 à Y+1, et ce passage lit les dossiers an-1 à an+1, donc ses
+  // contrôles sont dans un jeu an-2 à an+2 de même version (relecture 2). Jamais rangés (coupure
   // entre écritures) = document redemandé (seul cas de relecture : doc et faits réécrits à l'identique, donc sans écriture)
-  const [existants, actif, ...autour] = await Promise.all([faits.lire(docsEnvoyes.map((e) => cle(e.empreinte))), faits.jeuActif(nom, an), faits.jeuActif(nom, an - 1), faits.jeuActif(nom, an + 1)]);
+  const [existants, actif, ...autour] = await Promise.all([faits.lire(docsEnvoyes.map((e) => cle(e.empreinte))), faits.jeuActif(nom, an), ...[-2, -1, 1, 2].map((k) => faits.jeuActif(nom, an + k))]);
   /** @type {Map<string, string[]>} */ const controles = new Map();
   for (const j of [...autour, actif]) for (const x of /** @type {any[]} */ ((j && j.valeur && j.valeur.version_code === VERSION_FACTURES && j.valeur.docs) || [])) if (Array.isArray(x.controles_lecture)) controles.set(x.doc, x.controles_lecture);
   const aLire = docsEnvoyes.filter((e) => !existants.has(cle(e.empreinte)) || !controles.has(cle(e.empreinte)));
