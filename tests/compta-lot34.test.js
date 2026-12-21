@@ -59,3 +59,28 @@ test('2033-C et 2033-D : rangée sans écriture = prouvée ; rangée touchée = 
   assert.equal(cas(r2, '600').causes[0].cause.includes('112-2'), true, 'provisions sans compte');
   assert.equal(cas(r2, '490').causes[0].cause.includes('112-2'), false, 'total des immobilisations : une rangée touchée');
 });
+
+test('relecture lot 34 : le résultat (136) rend ses totaux (142, 180) jamais prouvés « sans écriture », même avec un résultat nul', () => {
+  const P0 = page2033A({ brut: '', amort: '', net: '', capital: '', resultat: '', total1: '', emprunts: '', fourn: '', total3: '', total: '', plusUnAn: '', acquis: '' });
+  const r = liasseEntiere({ an: 2030, fec: [E('606000', 10000, 0), E('706000', 0, 10000)], journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': P0 }, prec39c: null, accuseOk: true }).cases;
+  assert.equal(cas(r, '142').juge, 0, 'page à 0 lue');
+  for (const k of ['136', '142', '180']) assert.notEqual(cas(r, k).statut, 'prouvee', k);
+  assert.equal(cas(r, '166').statut, 'prouvee', 'une case vraiment sans écriture reste prouvée');
+});
+
+test('relecture lot 34 : un compte de bilan sans case au FEC empêche toute preuve à 0 sur la 2033-A', () => {
+  const r = run([...FEC, E('259000', 100, 0), E('108000', 0, 100)]);
+  assert.ok(!r.some((x) => x.formulaire === '2033-A' && x.statut === 'prouvee'), r.filter((x) => x.statut === 'prouvee').map((x) => x.case).join(','));
+});
+
+test('relecture lot 34 : passif avec une colonne N-1 lue différente de 0 = pas prouvé', () => {
+  const lignes = A1.split('\n'), i = lignes.findIndex((l) => /Fournisseurs/.test(l));
+  lignes[i] = lignes[i].trimEnd() + '7'.padStart(65);
+  const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': lignes.join('\n') }, prec39c: null, accuseOk: true }).cases;
+  assert.notEqual(cas(r, '166').statut, 'prouvee');
+});
+
+test('relecture lot 34 : juge lu différent de 0 sur une case sans écriture = correspondance à vérifier, pas prouvée', () => {
+  const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': page2033A({ brut: '1 000', amort: '600', net: '400', capital: '200', resultat: '100', total1: '300', emprunts: '700', fourn: '9', total3: '709', total: '1 009', plusUnAn: '', acquis: '' }) }, prec39c: null, accuseOk: true }).cases;
+  assert.equal(cas(r, '166').statut, 'correspondance-a-verifier');
+});

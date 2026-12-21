@@ -43,7 +43,7 @@ export function comptesDuFec(fec, an, journauxOuverture) {
 export function sansEcriture(comptesFec, prefixes) {
   return !Object.entries(comptesFec).some(([num, c]) => (c.debit || c.credit) && prefixes.some((p) => String(num).startsWith(String(p))));
 }
-const SANS_ECRITURE = { cause: 'aucune écriture de l’exercice ni à-nouveau sur les comptes de cette case : 0 au bilan d’ouverture déposé (PCG art. 112-2) et 0 à la clôture' };
+const SANS_ECRITURE = { cause: 'aucune écriture de l’exercice ni à-nouveau dans le FEC sur les comptes de cette case : 0 à l’ouverture (à-nouveaux = bilan de l’an dernier déposé, PCG art. 112-2 ; colonne N-1 lue à 0 pour le passif) et 0 à la clôture' };
 // totaux du bilan : composantes (une composante absente des règles compte comme touchée)
 const TOTAUX_A = /** @type {Record<string, string[]>} */ ({ '044': ['010', '014', '028', '040'], '048': ['012', '016', '030', '042'],
   '096': ['050', '060', '064', '068', '072', '092', '080', '084'], '098': ['052', '062', '066', '070', '074', '094', '082', '086'],
@@ -99,17 +99,21 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const sansCompte51 = !(fec || []).some((l) => /^5[13]/.test(String(l && l.compte)));
   /** @type {Record<string, string[]>} */ const prefA = {};
   for (const x of regles.bilan || []) (prefA[x.case] || (prefA[x.case] = [])).push(...x.p);
-  const intacte = (/** @type {string} */ k) => (k in TOTAUX_A ? TOTAUX_A[k].every(intacte) : k in prefA && sansEcriture(comptesFec, prefA[k]));
+  // relecture lot 34 : le résultat (136) n'est jamais « sans écriture » (il vient des comptes 6 et 7) ; passif : colonne N-1 lue à 0 ;
+  // un compte de bilan (classes 1 à 5) sans case au FEC empêche toute preuve à 0 sur la 2033-A (actif ou passif non classé)
+  const sansCase = (r.erreurs || []).some((/** @type {string} */ e) => /^compte [1-5]/.test(String(e)));
+  const n1Zero = (/** @type {string} */ k) => !CODES_PASSIF.includes(k) || (!jP.illisibles.includes(k) && ((jP.n1 || {})[k] ?? 0) === 0); // N-1 vide = 0, comme la colonne N
+  const intacte = (/** @type {string} */ k) => k !== '136' && (k in TOTAUX_A ? TOTAUX_A[k].every(intacte) : k in prefA && sansEcriture(comptesFec, prefA[k]) && n1Zero(k));
   for (const [k, cab] of Object.entries(A)) {
     if (!/^\d{3}$/.test(k)) continue;
-    const vide = k !== '136' && cab === 0 && intacte(k);
+    const vide = !sansCase && cab === 0 && intacte(k);
     const st = [vide ? 'prouvee' : 'a-prouver'], cs = [vide ? SANS_ECRITURE : aNouveaux];
     if (k === '136' && B['310']) { st.push(B['310'].statut); if (k in pa && B['310'].juge !== null && pa[k] !== B['310'].juge) { st.push('controle-different'); cs.push({ cause: 'résultat du bilan (136) ≠ résultat du compte de résultat (310) lus' }); } }
     if (k === '156') {
       // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
       const soldes = Object.fromEntries(Object.entries(comptesFec).map(([c, x]) => [c, x.credit - x.debit]));
       const ctl = prets ? controlePrets({ an, ...prets, soldes }) : [];
-      if (!ctl.length) cs.push({ cause: prets ? 'aucun prêt au classement (config/classement.json › prets) : case 156 non contrôlée' : 'prêts non fournis au contrôle : case 156 non contrôlée' });
+      if (!ctl.length && !vide) cs.push({ cause: prets ? 'aucun prêt au classement (config/classement.json › prets) : case 156 non contrôlée' : 'prêts non fournis au contrôle : case 156 non contrôlée' });
       for (const x of ctl) { st.push(x.statut); cs.push(x); }
     }
     if (k === '084' && sansCompte51 && v(a, '084') !== 0) { st.push('controle-different'); cs.push({ cause: 'disponibilités lues alors que le FEC n’a aucun compte de banque (comptes bancaires mixtes)' }); }
