@@ -1,0 +1,12 @@
+{
+  "lot": "perso41c2",
+  "objet": "action 41c (2e partie) : 2044 déposée en faits (jeu « f2044 »), case 4BA = ligne 420",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent relecteur indépendant a02504915137192ea",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ff113006532f8847417f6a361d9a824009a382dc",
+  "relu": "05a79d31adcd6b9be85983c2414c10e76f32a370",
+  "rapport": "docs/lots/LOT-perso41c2-relecture.md",
+  "rapport_sha256": "0eddf2fd9998f1e5eb697ef6a8c5e9c466a547d8546b6be6549e57b2897204e1"
+}
