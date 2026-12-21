@@ -1,0 +1,13 @@
+{
+  "lot": "base3g",
+  "objet": "Airbnb, Booking, Cleerz et conciergerie d'Arles rangés en faits (méthode Abritel), complétude contrôlée, chercher_base plateformes",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA), agents aaf3cd1955573740b et a109398afd49764f9",
+  "relecteur": "agent relecteur indépendant a8d0a4bb648465e56",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b4bdaaef2646a221907840c029beec797c8debd2",
+  "relu": "5853f77aa5120b7c9332c1545b4f08724fe7a56a",
+  "rapport": "docs/lots/LOT-base3g-relecture.md",
+  "rapport_sha256": "92d113bc12c42fad6609f543ad1fcec582338e6fcf0bc8e2bcd3f0b5d9b66777",
+  "restes": "MOYEN : Payout Airbnb à date illisible, doublon Booking sur texte de période, types sans frais en liste ouverte, conciergerie rattachée à la date d'émission : lot base 3h."
+}

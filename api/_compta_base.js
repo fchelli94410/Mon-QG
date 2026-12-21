@@ -549,17 +549,20 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     if (b && b.maj) enPlus.maj = b.maj;
   } else if (table === 'plateformes') {
     // lot base 3 : vue à plat du jeu actif (faits rangés en ajout seul), aucun calcul ici ; q = nom de la plateforme
-    const { lignesPlateforme, LECTEURS_PLATEFORMES } = await import('./_compta_faits_plateformes.js');
-    const connues = Object.keys(LECTEURS_PLATEFORMES);
-    const plateforme = connues.find((x) => q.split(/\s+/).includes(x));
-    if (!plateforme) return { erreur: `plateforme à donner dans q (${connues.join(', ')})` };
+    // lot base 3g : noms connus = sources de la config rangées en faits (export ou factures), par id ou nom de lecteur
+    const { lignesPlateforme, nomsPlateformes } = await import('./_compta_faits_plateformes.js');
+    const noms = nomsPlateformes();
+    const connues = Object.keys(noms);
+    const nom = connues.find((x) => q.split(/\s+/).includes(x));
+    if (!nom) return { erreur: `plateforme à donner dans q (${connues.join(', ')})` };
+    const plateforme = noms[nom];
     const r = await lignesPlateforme(plateforme, an, faits);
     // autres mots de q : l'année de l'exercice (ignorée), le bien (« abritel arles », « abritel saint maurice ») ou un n° de
     // réservation ; un mot non reconnu = erreur dite, jamais « 0 € » en silence
-    const mots = q.split(/\s+/).filter((w) => w && w !== plateforme && w !== String(an));
+    const mots = q.split(/\s+/).filter((w) => w && w !== nom && w !== String(an));
     const reste = mots.join(' ');
     // biens connus = ceux de la config gardée dans le jeu (un bien sans ligne dans l'exercice reste reconnu)
-    const biens = [...new Set([...Object.values((r.config && r.config.proprietes) || {}), ...r.lignes.map((/** @type {any} */ x) => x.bien)])];
+    const biens = [...new Set([...r.biens.map(String), ...r.lignes.map((/** @type {any} */ x) => x.bien)])];
     if (r.jeu && a.bien && !biens.some((b) => memeBien(b, a.bien))) return { erreur: `bien inconnu pour cette plateforme : ${a.bien} (biens : ${biens.join(', ')})` };
     if (a.mois && !String(a.mois).startsWith(`${an}-`)) return { erreur: `mois ${a.mois} hors de l'exercice ${an}` };
     const parBien = !!reste && biens.some((b) => memeBien(b, reste));
@@ -568,9 +571,10 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     const ignores = ['domaine', 'type', 'theme'].filter((k) => /** @type {any} */ (a)[k]);
     if (ignores.length) enPlus.filtres_ignores = ignores;
     const sansQ = (/** @type {any} */ x) => (!parBien || memeBien(x.bien, reste)) && (!parResa || mots.includes(String(x.reservation || '').toLowerCase()))
-      && (!a.bien || memeBien(x.bien, a.bien)) && (!a.mois || String(x.date || '').startsWith(String(a.mois)));
-    lignes = r.lignes.filter(sansQ).map((/** @type {any} */ l) => ({ ...l, montant: l.brut, montant_verifie: true }));
-    Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,
+      && (!a.bien || memeBien(x.bien, a.bien)) && (!a.mois || String(x.mois || x.periode || x.date || '').startsWith(String(a.mois)));
+    // montant = revenu lu (brut d'un export, chiffre d'affaires, ventes ou montant perçu d'une facture) : dit par le jeu
+    lignes = r.lignes.filter(sansQ).map((/** @type {any} */ l) => ({ ...l, montant: r.revenu && r.revenu !== 'brut' ? l.montant : l.brut, montant_verifie: true }));
+    Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: r.libelle_revenu || 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,
       complet: r.complet, ...(r.jeu && !r.complet ? { incomplet: `${r.a_prouver.length} ligne(s) de l'exercice à prouver, hors de la somme` } : {}),
       ...(r.jeu ? {} : { note: 'aucun passage complet du robot « Comptes intermédiaires » pour cet exercice' }) });
   } else if (table === 'ecarts') {

@@ -85,7 +85,7 @@ test('lot base 3 : chercher_base table « plateformes » = vue à plat du jeu ac
   assert.equal(r.plateforme, 'abritel'); assert.ok(r.jeu.startsWith('jeu:abritel:2025:'));
   const mars = await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel', mois: '2025-03' }, { depot, faits });
   assert.deepEqual(mars.lignes.map((x) => x.bien), ['b']);
-  assert.match((await chercherBase({ table: 'plateformes', an: 2025, q: 'airbnb' }, { depot, faits })).erreur, /plateforme/);
+  assert.match((await chercherBase({ table: 'plateformes', an: 2025, q: 'inconnue' }, { depot, faits })).erreur, /plateforme/);
   const vide = await chercherBase({ table: 'plateformes', an: 2024, q: 'abritel' }, { depot, faits });
   assert.equal(vide.lignes.length, 0); assert.match(vide.note, /aucun passage complet/);
 });
