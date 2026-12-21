@@ -9,7 +9,12 @@ DOS="${1:?dossier de la sauvegarde}"
 ICI="$(cd "$(dirname "$0")/.." && pwd)"
 P() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 P -c "set client_min_messages = warning" -f "$ICI/docs/schema-coeur.sql" >/dev/null
-TABLES="qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces"
+# 21/12/2026 (action 73) : journal de banque compta. Rôles anon / authenticated de Supabase créés s'ils manquent (base vide du robot),
+# car le schéma leur retire tout accès.
+P -c "do \$\$ begin if not exists (select from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if; end \$\$" >/dev/null
+P -c "set client_min_messages = warning" -f "$ICI/docs/schema-compta-journal.sql" >/dev/null
+TABLES="qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces compta_releves compta_lignes"
 ok=1
 for T in $TABLES; do
   F="$DOS/$T.jsonl"
@@ -26,8 +31,12 @@ SQL
 )
   set -- $R
   # compteur des numéros (bigserial) remis après la plus grande valeur restaurée : la base repart sans collision
-  [ "$T" = qg_historique ] && P -tAc "select setval(pg_get_serial_sequence('qg_historique', 'id'), greatest(coalesce(max(id), 0), 1)) from qg_historique" >/dev/null
+  case "$T" in qg_historique|compta_lignes) P -tAc "select setval(pg_get_serial_sequence('$T', 'id'), greatest(coalesce(max(id), 0), 1)) from $T" >/dev/null ;; esac
   if [ "$1" = "$2" ] && [ "$3" = "0" ] && [ "$4" = "0" ]; then echo "$T : $1 lignes restaurées, identiques : ok"
   else echo "$T : sauvegarde $1 lignes, base $2, colonnes inconnues $3, lignes différentes $4 : ÉCHEC"; ok=0; fi
+done
+# compteurs relus dans la base restaurée (même règle que l'appli : case juste = statut « prouvee »), à comparer à la production
+for C in $(P -tAc "select cle from qg_etat where cle ~ '^base-liasse:[0-9]{4}$' order by cle"); do
+  echo "compteurs restaurés : $C prouvées $(P -tAc "select (select count(*) from jsonb_array_elements(valeur->'cases') x where x->>'statut' = 'prouvee') || ' sur ' || jsonb_array_length(valeur->'cases') from qg_etat where cle = '$C' and jsonb_typeof(valeur->'cases') = 'array'") ; relevés $(P -tAc "select count(*) from compta_releves") ; lignes $(P -tAc "select count(*) from compta_lignes")"
 done
 [ "$ok" = 1 ] && echo "RESTAURATION OK" || { echo "RESTAURATION RATÉE"; exit 1; }

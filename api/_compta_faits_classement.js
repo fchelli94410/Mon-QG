@@ -29,7 +29,7 @@ export async function rangerClassement(an, lignes, d = {}) {
     const [actif, journal] = /** @type {[any, any]} */ (await Promise.all([faits.jeuActif('classement', an), lire(an)]));
     if (!journal || !journal.ok || !Array.isArray(journal.lignes)) return { erreur_jeu: `journal de banque illisible${journal && journal.erreur ? ` (${journal.erreur})` : ''}` };
     const { jeu, fin } = jeuClassement(an, { lignes, journal: journal.lignes, cfg: d.cfg || CFG, sources: d.sources || SOURCES }, d.maintenant || new Date());
-    const c = jeu[1].compteurs, resume = { lignes: c.lignes, a_prouver: c.a_prouver, sans_classement: c.sans_classement, pieces_attendues: c.pieces_attendues, classement_complet: jeu[1].classement_complet, complet: jeu[1].complet };
+    const c = jeu[1].compteurs, resume = { lignes: c.lignes, a_prouver: c.a_prouver, sans_classement: c.sans_classement, pieces_attendues: c.pieces_attendues, repli_lignes: c.repli_lignes, repli_depenses_non_deduites: c.repli_depenses_non_deduites, repli_recettes_comptees: c.repli_recettes_comptees, classement_complet: jeu[1].classement_complet, complet: jeu[1].complet };
     if (actif && actif.cle === jeu[0]) return { classement: { deja: true, ecrites: 0, ...resume } };
     const r = await faits.ajouter([jeu, fin]);
     return { classement: { deja: false, ecrites: r.ecrites, ...resume } };

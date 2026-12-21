@@ -43,7 +43,7 @@ jobs:
           # mais ≥ total de la fin = accepté, raison écrite) ; textes secrets masqués comptés par table (lecture.txt, puis
           # restauration.txt) et une tâche Mon QG unique « secret trouvé dans <table>, à retirer ».
           : > sauvegarde/lecture.txt; SECRETS=''
-          for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces; do
+          for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces compta_releves compta_lignes; do
             : > "sauvegarde/$T.jsonl"
             LUES=0; TOTAL=''; FINI=0; APRES=''; MASQ=0
             for P in $(seq 0 500); do
