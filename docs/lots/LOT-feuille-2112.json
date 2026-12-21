@@ -1,0 +1,12 @@
+{
+  "lot": "feuille-2112",
+  "objet": "copie publique de la feuille de route et tableau pro régénérés (statuts du bloc A au 21/12 18 h)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant aba0b88f61253c9d9",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ef34b8a049ec38b32da16cdb83771da1f8991cfe",
+  "relu": "bb8cfe9b13a90844894abc25396a001c950f4b65",
+  "rapport": "docs/lots/LOT-feuille-2112-relecture.md",
+  "rapport_sha256": "1caf32742a799ac6a09b04b139fcb2cbdadf9cf04954f7ccca3b2d44b622bbf8"
+}

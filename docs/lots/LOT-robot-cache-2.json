@@ -1,0 +1,12 @@
+{
+  "lot": "robot-cache-2",
+  "objet": "mémoire du robot Classement : pièces à secret rangées chiffrées, fouilles reprises après coupure",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), codé par son agent aa0b0b822bd542be7",
+  "relecteur": "agent relecteur indépendant a97604c46e5c0ef8f",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "aadbc93bf99e2fbdb41cb5a60e1ea18c4e091d73",
+  "relu": "ef34b8a049ec38b32da16cdb83771da1f8991cfe",
+  "rapport": "docs/lots/LOT-robot-cache-2-relecture.md",
+  "rapport_sha256": "8a965e2773e2683a37988b6a924aaa3ed18b35bec52b26ba4ab380c48eff6b76"
+}
