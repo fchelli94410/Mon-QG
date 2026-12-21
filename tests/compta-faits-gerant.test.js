@@ -121,3 +121,37 @@ test('lot 3c : décembre rangé l\'année suivante lu ; fichier de l\'an passé 
   assert.ok(actif.valeur.docs.every((/** @type {any} */ x) => /^[0-9a-f]{64}$/.test(x.texte_sha)));
   assert.equal((await rangerGerant('jeton', 2025, 'gerant-x', {}, { ...d, maintenant: new Date('2026-12-01T00:01:00Z') })).deja, true);
 });
+
+// Lot base 3d (21/12/2026) : relecture de 3c.
+test('lot 3d : étiquettes sans « : », MDP, insécables : valeur jamais gardée, montants masqués comptés', () => {
+  for (const etiquette of ['Mot de passe', 'Mot\u00a0de passe -', 'MDP :']) {
+    const t = TEXTE.replace(pad('  Loyer', 106, '620,00'), `  ${etiquette}\n   ZZSECRET99\n   ZZSUITE77\n` + pad('  Loyer', 106, '620,00'));
+    const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+    assert.ok(!JSON.stringify(faits).includes('ZZSECRET99') && !JSON.stringify(faits).includes('ZZSUITE77'), etiquette);
+  }
+  const t2 = TEXTE.replace(pad('  Loyer', 106, '620,00'), 'Mot de passe :\n' + pad('  Loyer', 106, '620,00'));
+  const { faits } = faitsGerant({ texte: t2, octetsSha: SHA, ...f1 });
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1];
+  assert.equal(j.hors_colonne, 2, 'les montants des 2 lignes masquées sont comptés, jamais perdus en silence');
+});
+
+test('lot 3d : montant hors colonne compté (base d\'un % exclue), nombre illisible compté sans refuser le document', () => {
+  const t = TEXTE.replace(pad('  Loyer', 106, '620,00'), pad('  Loyer', 106, '620,00') + '\n' + pad('  Égaré', 60, '12,00') + '\n' + pad('  Réf', 121, '1.234.56'));
+  const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1];
+  assert.equal(j.hors_colonne, 2);
+  assert.equal(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].hors_colonne, 0, 'la base « 620,00 x 5% » n\'est pas comptée');
+});
+
+test('lot 3d : 2e compte rendu d\'un même mois non compté ; même PDF relu avec un autre texte = faits rangés repris', async () => {
+  const { faits: l } = faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 });
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: l }, { doc: 'doc:b', ...f1, nom: '2025-11 - bis.pdf', faits: l }], SOURCE, new Date()).jeu[1];
+  assert.equal(j.totaux.solde.credit, 80300);
+  const faits = creerFaits(stockageMemoire());
+  const d = { faits, source: SOURCE, lister: async () => ({ ok: true, sources: [{ id: 'gerant-x', annee: [f1], precedente: [] }] }), maintenant: new Date('2026-12-01T00:00:00Z') };
+  assert.equal((await rangerGerant('jeton', 2025, 'gerant-x', { fichiers: [{ ...f1, octetsSha: SHA, texte: TEXTE }] }, d)).ok, true);
+  const f2 = { ...f1, modifie: '2026-12-05T00:00:00Z' };
+  const d2 = { ...d, lister: async () => ({ ok: true, sources: [{ id: 'gerant-x', annee: [f2], precedente: [] }] }), maintenant: new Date('2026-12-05T00:00:00Z') };
+  const r = await rangerGerant('jeton', 2025, 'gerant-x', { fichiers: [{ ...f2, octetsSha: SHA, texte: TEXTE.replace('Monsieur', 'Madame  ') }] }, d2);
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.ecrites, 2, 'jeu + fin seulement, aucun fait réécrit');
+});
