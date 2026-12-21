@@ -249,7 +249,7 @@ test('basebanque : lignes rangées, liens calculés et rangés ; réponse en com
     { type: 'facture', vendeur: 'Amazon EU', date: '2025-04-02', montant: '19,99', ref_paiement: 'REF-A', preuve: 'Facture 1 Total à payer 19,99' },
     { type: 'facture', vendeur: 'Amazon EU', date: '2025-04-03', montant: '30,01', ref_paiement: 'REF-A', preuve: 'Facture 2 Total à payer 30,01' }] }, o(d));
   const r = await rangerBanque({ an: 2025, lignes: lignesRobot }, { ...o(d), maintenant: () => 'x' });
-  assert.deepEqual(r, { ok: true, an: 2025, lignes: 3, pieces: 3, reliees: 3, sans_lien: 0 });
+  assert.deepEqual({ ...r, verdicts: undefined }, { ok: true, an: 2025, lignes: 3, pieces: 3, reliees: 3, sans_lien: 0, verdicts: undefined });
   assert.equal(d.etat.get('base-banque:2025').lignes.length, 3);
   const liens = d.etat.get('base-liens:2025').liens;
   assert.equal(liens.find((x) => x.piece === 'P1#1').ligne, 'c1|e1|1#0');

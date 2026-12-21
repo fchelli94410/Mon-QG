@@ -10,6 +10,8 @@
 //   base-banque:<an>                  lignes classées du robot « Classement » (op basebanque de api/compta.js)
 //   base-liens:<an>                   liens pièce ↔ ligne (compta/preuves/joindre.js), recalculés à chaque op basebanque ET à chaque
 //                                     noter_pieces (si base-banque:<an> existe)
+//   base-verdicts:<an>                lot 20 (étape 6) : verdict de chaque ligne « pièce attendue » (compta/preuves/verdicts.js),
+//                                     { maj, version, compte, verdicts: [{ ligne, verdict, raison, pieces }] }, écrit avec les liens
 // Lot 13 bis (relecture du 20/12) : rien par défaut (devise non lue = null, bien = celui noté par la lecture, bien du dossier gardé
 // à part), date de la pièce écrite dans son texte, signe tenu par le type, tout texte gardé passe par le masquage des secrets
 // (api/_secret.js), pièce hors index retrouvée par la liste des clés, toute écriture derrière porteEcriture.
@@ -22,6 +24,7 @@ import { montantsDuTexte, clePiece } from './_verite.js';
 import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent } from '../compta/preuves/joindre.js';
+import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { createRequire } from 'node:module';
 
 /** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
@@ -337,7 +340,12 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
-  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens };
+  // lot 20 : verdict de chaque ligne « pièce attendue », recalculé avec les liens (jamais l'un sans l'autre)
+  const v = jugerLignes(lignes, liens, pieces);
+  await depot.etatEcrire(`base-verdicts:${an}`, { maj: le, ...v });
+  const rv = await depot.etatLire(`base-verdicts:${an}`);
+  if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
+  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte };
   });
 }
 
@@ -369,7 +377,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
   /** @type {any} */ let r;
   try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}` }; }
-  return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees };
+  return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts };
 }
 
 /** contient tous les mots de q @param {string} q @param {any[]} champs */
@@ -379,7 +387,8 @@ const contient = (q, champs) => { const t = ` ${champs.map((x) => String(x ?? ''
 const memeBien = (/** @type {any} */ x, /** @type {any} */ y) => x != null && sansAccent(String(x)).replace(/[^a-z0-9]/g, '') === sansAccent(String(y)).replace(/[^a-z0-9]/g, '');
 /**
  * Outil chercher_base (lecture seule) : lignes filtrées d'une table, leur nombre, la somme des montants et le temps de calcul.
- * @param {{ table?: string, an?: any, domaine?: string, q?: string, bien?: string, mois?: string, type?: string, theme?: string, max?: any }} a
+ * Lot 20 : table banque, chaque ligne « pièce attendue » porte son verdict et sa raison (base-verdicts) ; filtre verdict.
+ * @param {{ table?: string, an?: any, domaine?: string, q?: string, bien?: string, mois?: string, type?: string, theme?: string, verdict?: string, max?: any }} a
  * @param {{ depot?: any }} [o]
  */
 export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
@@ -390,6 +399,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
   const domaine = a.domaine ? String(a.domaine) : null;
   if (domaine && !DOMAINES.includes(domaine)) return { erreur: `domaine inconnu : ${DOMAINES.join(', ')}` };
   if (a.mois && !/^\d{4}-\d\d$/.test(String(a.mois))) return { erreur: 'mois illisible (AAAA-MM)' };
+  if (a.verdict && !VERDICTS.includes(String(a.verdict))) return { erreur: `verdict inconnu : ${VERDICTS.join(', ')}` };
   const q = String(a.q || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const max = Math.min(2000, Math.max(1, Number(a.max) || 200));
   const filtre = (/** @type {any} */ x, /** @type {any[]} */ champs, /** @type {string|null} */ date) => (!q || contient(q, champs)) && (!a.bien || memeBien(x.bien, a.bien))
@@ -404,8 +414,12 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
       return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
     });
   } else if (table === 'banque') {
-    const b = await depot.etatLire(`base-banque:${an}`);
-    lignes = (b && Array.isArray(b.lignes) ? b.lignes : []).filter((/** @type {any} */ l) => filtre(l, [l.libelle], l.date));
+    const [b, vs] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`)]);
+    const pv = new Map((vs && Array.isArray(vs.verdicts) ? vs.verdicts : []).map((/** @type {any} */ x) => [x.ligne, x]));
+    lignes = (b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => { const x = pv.get(l.id);
+      return x ? { ...l, verdict: x.verdict, raison: x.raison, pieces: x.pieces } : l; })
+      .filter((/** @type {any} */ l) => filtre(l, [l.libelle], l.date) && (!a.verdict || l.verdict === a.verdict));
+    if (pv.size) { /** @type {Record<string, number>} */ const cv = Object.fromEntries(VERDICTS.map((v) => [v, 0])); for (const l of lignes) if (l.verdict) cv[l.verdict]++; enPlus.compte_verdicts = cv; }
     if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque est rangé par compte (filtrer par type ou bien)';
     if (b && b.maj) enPlus.maj = b.maj;
   } else {
