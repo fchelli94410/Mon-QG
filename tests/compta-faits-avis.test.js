@@ -241,3 +241,12 @@ test('action 39 (relecture 3) : signe typographique, signe après le nombre, poi
   const faits = creerFaits(stockageMemoire());
   await assert.doesNotReject(() => faits.ajouter([r.doc, ...r.faits]));
 });
+
+test('action 39 (relecture 4) : un signe collé aux points de conduite garde sa valeur et sa place', () => {
+  const t = avisFictif().replace(L('Solde d\'impôt sur les revenus 2031 :', '-      290'), 'Solde d\'impôt sur les revenus 2031 :.......-      290');
+  const r = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
+  assert.deepEqual(r.aProuver, []);
+  assert.equal(lectureAvis(r.faits).solde_ir, -29000);
+  const [k] = /** @type {[string, any]} */ (r.faits.find(([, v]) => v.champs.etiquette === 'solde_ir'));
+  assert.equal(t.slice(Number(/:o(\d+):/.exec(k)?.[1])).match(/^\d+/)?.[0], '290');
+});

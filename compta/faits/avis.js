@@ -112,13 +112,14 @@ export function faitsAvis(f) {
     for (const l of lignes.slice(debut, fin)) {
       const m = c.re.exec(l.t); if (!m) continue;
       if (c.sorte === 'date') { const d = /(\d\d)\/(\d\d)\/(\d{4})/.exec(l.t.slice(m.index + m[0].length)); if (d) trouves.push({ valeur: `${d[3]}-${d[2]}-${d[1]}`, pos: l.pos + m.index + m[0].length + /** @type {number} */ (d.index), brut: d[0], origine: null, libelle: libelleDe(l.t, m) }); continue; }
-      const reste = l.t.slice(m.index + m[0].length);
+      // points de conduite remplacés par des espaces à longueur égale (places gardées) : « :.......-  290 » garde son signe
+      const reste = l.t.slice(m.index + m[0].length).replace(/\.{2,}/g, (x) => ' '.repeat(x.length));
       // « 13 461 » (milliers séparés par UNE espace) serait lu « 461 » : refusé, jamais deviné
       if (/\d\s\d{3}(?!\d)/.test(reste.replace(/\s{2,}/g, '  '))) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : nombre imprimé avec un blanc entre les milliers (illisible sans deviner)`); continue; }
       const ns = nombresApres(reste, l.pos + m.index + m[0].length);
       // relecture 3 : ce qui reste après le libellé et les nombres reconnus ne porte ni chiffre ni signe (« − 100 », « 100 - »,
       // « 1.234 » seraient lus faux) ; sinon illisible, jamais un signe ou un nombre deviné
-      const residu = reste.replace(/\.{2,}/g, ' ').replace(/(?:^|\s)(?:[-+=]\s+)?\d+(?:,\d+)?%?(?=\s|$)/g, ' ').replace(/(?:^|\s)\d+:(?=\s|$)/g, ' ');
+      const residu = reste.replace(/(?:^|\s)(?:[-+=]\s+)?\d+(?:,\d+)?%?(?=\s|$)/g, ' ').replace(/(?:^|\s)\d+:(?=\s|$)/g, ' ');
       if (/[\d\-+=\u2212\u2013\u2014]/.test(residu)) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : chiffre ou signe non reconnu après le libellé (illisible sans deviner)`); continue; }
       const n = c.prendre === undefined ? ns[ns.length - 1] : ns[c.prendre];
       if (!n) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : libellé imprimé sans nombre lisible`); continue; }
