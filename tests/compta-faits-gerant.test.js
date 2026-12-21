@@ -329,3 +329,21 @@ test('lot 3f (relecture 2) : un secret autour d\'un montant hors colonne = aucun
   const f = faits.find(([, v]) => v.champs && v.champs.hors_colonne);
   assert.ok(f); assert.equal(f[1].champs.entourage, undefined);
 });
+
+test('lot 3f (relecture 3) : secret coupé par la fenêtre (début hors fenêtre, fin coupée, carte) = aucun entourage gardé', () => {
+  const g = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+  const lignes = [
+    '  ref Bearer ' + 'Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe' + ' ' + 'a'.repeat(25) + ' 37,20',
+    '  ref ' + g + ' ' + 'b'.repeat(30) + ' 37,20',
+    '  versement 37,20 ' + g,
+    '  carte 4111 1111 1111 1111 ' + 'c'.repeat(40) + ' 37,20'
+  ];
+  for (const l of lignes) {
+    const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n' + l);
+    const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+    const h = faits.filter(([, v]) => v.champs && v.champs.hors_colonne);
+    assert.ok(h.length, l);
+    for (const [, v] of h) assert.equal(v.champs.entourage, undefined, l);
+    assert.ok(!/Zx9Yw8|I9j0K1l2|1111 1111/.test(JSON.stringify(faits)), l);
+  }
+});
