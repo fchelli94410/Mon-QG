@@ -95,6 +95,17 @@ export function jugerPage(p, mots) {
   };
 }
 
+/**
+ * Lot A-3b-2 (FAIBLE du lot A-3b-1) : résultat de la détection d'orientation (tesseract --psm 0, spawnSync) : disponible seulement si
+ * l'outil a fini sans erreur et a écrit « Rotate: » ; sinon la page est lue sans rotation et le robot compte « orientation indisponible ».
+ * @param {{ status?: number | null, stdout?: string, stderr?: string, error?: any }} r @returns {{ deg: number, disponible: boolean }}
+ */
+export function etatOsd(r) {
+  const sortie = `${r?.stdout || ''}`;
+  const disponible = !r?.error && r?.status === 0 && /Rotate:\s*\d+/.test(sortie);
+  return { deg: disponible ? rotationOsd(sortie) : 0, disponible };
+}
+
 /** rotation (degrés, sens des aiguilles) que la détection d'orientation de tesseract (--psm 0) demande ; 0 si sa confiance est faible */
 export function rotationOsd(/** @type {string} */ sortie) {
   const r = /Rotate:\s*(\d+)/.exec(String(sortie || '')), c = /Orientation confidence:\s*([\d.]+)/.exec(String(sortie || ''));

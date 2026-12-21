@@ -1,0 +1,12 @@
+{
+  "lot": "A3b-2a",
+  "objet": "juge des pièces à deux états (reliée par règle écrite ou à prouver avec raison d'une liste fermée), test bloquant 0 ligne hors règle (action 15, partie a)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a5320c6cbeed304e3, a6da8be3f6358277f, a6d001d36ba0e04c6",
+  "relecteur": "agent relecteur indépendant ab369fc5301b3b005",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1c55c81394f50f740212fce42b35e1f4c3b2a820",
+  "relu": "6f9546a92606aae1e6f29dd61e5dea1d0561afc1",
+  "rapport": "docs/lots/LOT-A3b-2a-relecture.md",
+  "rapport_sha256": "faa33d2b665b39b696d2d7cdcc45adbf6f05235eee87730bb88685ea881ed768"
+}
