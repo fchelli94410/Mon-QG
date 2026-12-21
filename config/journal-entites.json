@@ -105,11 +105,12 @@
           }
         ],
         "notaire": {
-          "_source": "Lot Chelsy-37e-1 (21/12/2026) : relevé de compte du notaire lu (jeu not-chelsy). Versement au notaire relié aux crédits « Reçu de » de l'entité d'une même date (somme exacte, délai en jours au plus) ; restitution reliée au débit « RESTITUTION » de même montant. Somme gardée par le notaire (versements − restitutions reliés) : nulle = 467 soldé ; sinon « à prouver » (charge dans un lot suivant).",
+          "_source": "Lots Chelsy-37e-1 et 37e-2 (21/12/2026) : relevé de compte du notaire lu (jeu not-chelsy). Versement au notaire relié aux crédits « Reçu de » de l'entité d'une même date (somme exacte, délai en jours au plus) ; restitution reliée au débit « RESTITUTION » de même montant. Somme gardée par le notaire (versements − restitutions reliés) : nulle = 467 soldé ; égale à la provision sur frais imprimée, tout relié, aucune restitution de provision, dernier relevé de l'exercice sans solde créditeur = charge (choix chelsy-notaire-provision de config/decisions-compta.json) ; sinon « à prouver ».",
           "compte": "467000",
           "charge": "635400",
           "regle": "chelsy-notaire",
           "recu": "^Reçu de STE CHELSY INVEST\\b",
+          "provision": "\\bPROV(?:ISION)?\\b",
           "restitution": "\\bRESTITUTION\\b",
           "delai_jours": 15
         }
