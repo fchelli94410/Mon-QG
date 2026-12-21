@@ -90,7 +90,6 @@ export function faitsIfu(f) {
   const lecteur = f.lecteur && Object.hasOwn(LECTEURS, f.lecteur) ? LECTEURS[f.lecteur] : null;
   if (!lecteur) aProuver.push({ cle: 'lecteur', raison: 'IFU sans lecteur réglé (config/perso.json papiersFiscaux.ifu.lecteurs) : rien lu' });
   let pos = 0;
-  /** @type {Set<string>} */ const trouvees = new Set();
   /** @type {{ case: string, p: number, t: string } | null} */ let videAvant = null; // case imprimée sans montant : la ligne suivante ne doit pas porter le montant
   /** @type {{ case: string, valeur: number | null, p: number, t: string }[]} */ const orphelins = [];
   /** @type {{ p: number, t: string } | null} */ let nombreAvant = null; // ligne précédente faite d'un seul montant (relecture 2, MOYEN)
@@ -111,7 +110,6 @@ export function faitsIfu(f) {
     const t1 = t.replace(/\s{2,}/g, ' ');
     const l = lecteur && lecteur.find((x) => x.re.test(t1));
     if (l) {
-      trouvees.add(l.case);
       const m = /** @type {RegExpExecArray} */ (l.re.exec(t1));
       const libelle = (m[1] ? t1.slice(0, t1.lastIndexOf(m[1])) : t1).trim();
       // relecture 2 (MOYEN) : même ligne du lecteur lue deux fois (IFU répété) ; (FAIBLE) montant recollé par la réduction des
@@ -142,8 +140,8 @@ export function faitsIfu(f) {
   // ne rien lire n'est jamais une preuve
   let fin = texte.length;
   if (!lecteur) ajouter(fin++, { libelle_imprime: 'IFU sans lecteur réglé', champs: { rubrique: 'lecteur', illisible: 1, raison: 'IFU sans lecteur réglé : rien lu' } });
-  for (const k of lecteur ? [...new Set(lecteur.map((x) => x.case))] : []) {
-    if (trouvees.has(k)) continue;
+  // relecture 4 (GRAVE) : contrôle PAR LIGNE du lecteur (deux lignes peuvent porter la même case, ex. 2CK)
+  for (const k of lecteur ? lecteur.filter((x) => !vues.has(x)).map((x) => x.case) : []) {
     const raison = `${k} : ligne attendue par le lecteur introuvable sur l'IFU`;
     aProuver.push({ cle: k, raison });
     ajouter(fin++, { libelle_imprime: `${k} introuvable`, champs: { case_imprimee: k, illisible: 1, raison } });
@@ -182,7 +180,7 @@ export const euros = (/** @type {number} */ c) => Math.floor((Math.abs(c) + 50) 
  * Jeu « ifu » de l'exercice : par case et par payeur, IFU (arrondi) contre la déclaration déposée (informations connues de
  * l'administration, faits du jeu « declaration ») ; puis somme des payeurs contre la case de la déclaration.
  * @param {number} an
- * @param {{ docs: { doc: string, id: string, nom: string, modifie: string | null, texte_sha: string | null, faits: [string, any][] }[], manquant: string | null, juge?: { admin: Record<string, { payeurs: { siret: string, nom: string, montant: number }[], total: number | null }>, cases: Record<string, any>, illisibles?: { cle: string, raison: string }[] } | null }} e
+ * @param {{ docs: { doc: string, id: string, nom: string, modifie: string | null, texte_sha: string | null, faits: [string, any][] }[], manquant: string | null, juge?: { admin: Record<string, { payeurs: { siret: string, nom: string, montant: number }[], total: number | null }>, cases: Record<string, any>, fois?: Record<string, number>, illisibles?: { cle: string, raison: string }[] } | null }} e
  * @param {Date} maintenant
  */
 export function jeuIfu(an, e, maintenant) {
@@ -218,10 +216,13 @@ export function jeuIfu(an, e, maintenant) {
   // relecture 3 (GRAVE) : une case dont la déclaration n'est pas sûre (une ligne illisible quelconque de la déclaration, ou total
   // imprimé des informations de l'administration absent ou différent de la somme des payeurs lus) n'est jamais jugée juste
   const declDouteuse = declIllisibles.size > 0;
-  const doute = (/** @type {string} */ k) => declDouteuse || (admin[k] ? admin[k].total === null || admin[k].payeurs.reduce((x, p) => x + p.montant, 0) !== admin[k].total : false);
+  // relecture 4 (MOYEN) : case imprimée plusieurs fois sur la déclaration = valeur non sûre
+  const doute = (/** @type {string} */ k) => declDouteuse || (e.juge && e.juge.fois && e.juge.fois[k] > 1) || (admin[k] ? admin[k].total === null || admin[k].payeurs.reduce((x, p) => x + p.montant, 0) !== admin[k].total : false);
   for (const k of casesJugees) {
     const decl = admin[k] ? admin[k].payeurs : [];
     for (const p of decl) {
+      // relecture 4 (MOYEN) : un même SIRET imprimé deux fois pour la case (deux comptes) : aucune règle pour apparier les IFU
+      if (decl.filter((x) => x.siret === p.siret).length > 1) { lignes.push({ case: k, siret: p.siret, ifu: null, declaration: p.montant, statut: 'à prouver', raison: 'payeur imprimé plusieurs fois pour la case : rien pour apparier les IFU' }); continue; }
       const i = parPayeur.get(p.siret);
       if (!i) { lignes.push({ case: k, siret: p.siret, ifu: null, declaration: p.montant, statut: 'à prouver', raison: 'payeur de la déclaration sans IFU rangé' }); continue; }
       if (i.douteux) { lignes.push({ case: k, siret: p.siret, ifu: null, declaration: p.montant, statut: 'à prouver', raison: 'IFU du payeur illisible ou en copies différentes' }); continue; }

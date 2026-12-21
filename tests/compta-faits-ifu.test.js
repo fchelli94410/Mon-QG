@@ -251,3 +251,22 @@ test('action 41b (relecture 3) : déclaration douteuse (ligne illisible, total d
   const total = lectureDeclaration(faitsDeclaration({ texte: DECL.replace('Total : 30 euros', 'Total : 31 euros'), octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
   assert.equal(jeu(docs, total).cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
 });
+
+test('action 41b (relecture 4) : chaque ligne du lecteur exigée (même case sur deux lignes), case imprimée deux fois sur la déclaration, même SIRET deux fois', () => {
+  const conduite = (/** @type {string} */ deuxieme) => ['N° SIRET au 31-12-2031   111 111 111 00011',
+    'Revenus des actions et parts (crédit d\'impôt inclus).........  DC   0',
+    'Produits de placement à revenu fixe ..........  TR   17.50',
+    'Revenus déjà soumis aux prélèvements sociaux.........  BH   0',
+    'Crédits d\'impôt restituables ..........  CK   3.00', deuxieme].join('\n');
+  const ok = doc(conduite('Crédits d\'impôt prélèvement restituable ..........  CK   1.00'), 'points-de-conduite', 'un').f;
+  assert.deepEqual(ok.aProuver, []); assert.equal(lectureIfu(ok.faits).cases['2CK'], 400);
+  const aLaLigne = doc(conduite('Crédits d\'impôt prélèvement restituable ..........  CK\n   7.00'), 'points-de-conduite', 'un').f;
+  assert.ok(aLaLigne.aProuver.some((a) => /2CK : ligne attendue par le lecteur introuvable/.test(a.raison)));
+  const docs = [doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d];
+  const deuxFois = lectureDeclaration(faitsDeclaration({ texte: DECL.replace('   2CK Crédit', '   2CK Crédit d\'impôt prélèvement forfaitaire déjà versé : 9\n   2CK Crédit'), octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
+  assert.equal(jeu(docs, deuxFois).cases.find((/** @type {any} */ x) => x.case === '2CK').statut, 'à prouver');
+  const memeSiret = lectureDeclaration(faitsDeclaration({ texte: DECL.replace(`${DEUX} - BANQUE DEUX : 12 euros`, `${UN} - BANQUE UN : 12 euros`).replace('Total : 30 euros', 'Total : 30 euros'), octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
+  const j = jeu([doc(ifuUn('', '12.00'), 'montants-preremplis', 'un').d], memeSiret);
+  assert.ok(j.lignes.filter((/** @type {any} */ x) => x.case === '2TR').every((/** @type {any} */ x) => x.statut === 'à prouver'));
+  assert.equal(j.complet, false);
+});
