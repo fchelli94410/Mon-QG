@@ -3,7 +3,7 @@
 // Données et configuration inventées : aucune donnée réelle dans le dépôt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { construireJournal, ecrituresVersFec, controlerConfigJournal, journalDe } from '../compta/faits/journal.js';
+import { construireJournal, ecrituresVersFec, controlerConfigJournal, journalDe, aNouveauxDuFec } from '../compta/faits/journal.js';
 import { parseFEC } from '../api/_fec.js';
 
 const CFG = {
@@ -115,4 +115,14 @@ test('JRN-8 : configuration des entités valide (comptes numériques, aucune don
   }
   assert.deepEqual(controlerConfigJournal(CFG), []);
   assert.ok(controlerConfigJournal({ ...CFG, attente: '47' }).length > 0);
+});
+
+test('JRN-9 : à-nouveaux depuis le FEC de N-1 : bilan par compte et auxiliaire, résultat en 120/129, équilibrés', () => {
+  const f = (compte, debit, credit, aux = null) => ({ compte_fec: compte, champs: { debit, credit, aux_num: aux, aux_lib: aux ? 'Nom ' + aux : null } });
+  const faits = [f('101300', 0, 1000), f('512000', 1500, 0), f('401000', 200, 0, 'F1'), f('401000', 0, 500, 'F1'), f('401000', 0, 100, 'F2'),
+    f('622600', 400, 0), f('768000', 0, 100), f('408100', 0, 0), f('512000', 0, 400)];
+  const o = aNouveauxDuFec(faits);
+  assert.deepEqual(o.map((x) => [x.compte, x.aux, x.debit, x.credit]), [['101300', null, 0, 1000], ['129000', null, 300, 0], ['401000', 'F1', 0, 300], ['401000', 'F2', 0, 100], ['512000', null, 1100, 0]]);
+  assert.equal(o.reduce((s, x) => s + x.debit - x.credit, 0), 0);
+  assert.throws(() => aNouveauxDuFec([f('801000', 1, 0)]), /hors classes/);
 });

@@ -132,3 +132,26 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
 export function ecrituresVersFec(ecritures, { an }) {
   return genererFEC(ecritures, { an });
 }
+
+/**
+ * À-nouveaux de l'exercice depuis les faits du FEC de N-1 (jeu « fec-<entité> » ; PCG art. 112-2 : bilan d'ouverture = bilan de
+ * clôture de N-1 avant répartition). Comptes de bilan (classes 1 à 5) : solde de N-1, par compte auxiliaire s'il y en a ;
+ * classes 6 et 7 : leur solde net va au compte de résultat de N-1 (120000 bénéfice, 129000 perte), en attente d'affectation.
+ * @param {{ compte_fec: string, champs: { debit: number, credit: number, aux_num?: string | null, aux_lib?: string | null } }[]} faits
+ */
+export function aNouveauxDuFec(faits) {
+  /** @type {Map<string, { compte: string, aux: string | null, auxLib: string | null, solde: number }>} */ const m = new Map();
+  let resultat = 0;
+  for (const f of faits) {
+    const c = String(f.compte_fec || ''), d = f.champs.debit || 0, k = f.champs.credit || 0;
+    if (!/^\d{3,}$/.test(c)) throw new Error('à-nouveaux : compte illisible');
+    if (/^[67]/.test(c)) { resultat += k - d; continue; }
+    if (!/^[1-5]/.test(c)) throw new Error('à-nouveaux : compte hors classes 1 à 7');
+    const aux = f.champs.aux_num || null, cle = `${c}|${aux || ''}`;
+    const x = m.get(cle) || { compte: c, aux, auxLib: f.champs.aux_lib || null, solde: 0 };
+    x.solde += d - k; m.set(cle, x);
+  }
+  const out = [...m.values()].filter((x) => x.solde !== 0).map((x) => ({ compte: x.compte, aux: x.aux, auxLib: x.auxLib, debit: x.solde > 0 ? x.solde : 0, credit: x.solde < 0 ? -x.solde : 0, statut: 'prouve' }));
+  if (resultat) out.push({ compte: resultat > 0 ? '120000' : '129000', aux: null, auxLib: null, debit: resultat < 0 ? -resultat : 0, credit: resultat > 0 ? resultat : 0, statut: 'prouve' });
+  return out.sort((a, b) => a.compte.localeCompare(b.compte) || String(a.aux || '').localeCompare(String(b.aux || '')));
+}
