@@ -59,7 +59,16 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
     if ((e.modifie || null) !== (f.modifie || null)) return { ok: false, erreur: 'fichier modifié entre la liste et l\'envoi : rien écrit' };
     if (typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'texte d\'un compte rendu absent ou trop long : rien écrit' };
     const { doc, faits: l } = faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie });
-    if (!paires.has(doc[0]) && !(await faits.lire([doc[0]])).has(doc[0])) paires.set(doc[0], doc[1]);
+    // lot 3d : mêmes octets déjà rangés (fichier seulement re-daté, ou même PDF sous deux noms) : les faits rangés sont repris
+    // tels quels, même si le texte extrait ce soir diffère (jamais deux contenus sous les mêmes clés de position)
+    const range = paires.has(doc[0]) ? paires.get(doc[0]) : (await faits.lire([doc[0]])).get(doc[0]);
+    if (range && range.texte_sha && range.texte_sha !== doc[1].texte_sha) {
+      const anciens = paires.has(doc[0]) ? (docs.find((x) => x.doc === doc[0]) || { faits: [] }).faits : (await faits.faitsDuDoc('gerant', doc[0])).filter(([, y]) => y.texte_sha === range.texte_sha);
+      if (!anciens.length) return { ok: false, erreur: 'faits rangés introuvables pour un compte rendu déjà lu : rien écrit' };
+      docs.push({ doc: doc[0], id: f.id, modifie: f.modifie || null, nom: f.nom, texte_sha: range.texte_sha, faits: anciens });
+      continue;
+    }
+    if (!range) paires.set(doc[0], doc[1]);
     for (const [k, x] of l) paires.set(k, x);
     docs.push({ doc: doc[0], id: f.id, modifie: f.modifie || null, nom: f.nom, texte_sha: doc[1].texte_sha, faits: l });
   }
@@ -75,13 +84,13 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
   const r = await faits.ajouter([...paires]);
   const j = jeu[1];
   return { ok: true, deja: false, fichiers: fichiers.length, lus: aLire.length, relus: ranges.length, lignes: j.lignes.length, aProuver: j.a_prouver.length,
-    horsSection: j.hors_section, sansSens: j.sans_sens, horsExercice: j.hors_exercice, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
+    horsSection: j.hors_section, sansSens: j.sans_sens, horsColonne: j.hors_colonne, horsExercice: j.hors_exercice, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
 }
 
 /** Lignes du jeu actif d'une source de gérant (lecture seule, aucun calcul) : pour le juge de l'étape 6 et chercher_base */
 export async function lignesGerant(/** @type {string} */ id, /** @type {number} */ an, faits = creerFaits(stockageQgEtat())) {
   const actif = await faits.jeuActif(id, an);
-  if (!actif) return { lignes: [], jeu: null, totaux: null, a_prouver: [], complet: false };
+  if (!actif) return { lignes: [], jeu: null, totaux: null, totaux_controles: null, a_prouver: [], complet: false };
   const v = actif.valeur;
-  return { lignes: v.lignes, jeu: actif.cle, totaux: v.totaux, a_prouver: v.a_prouver, complet: v.a_prouver.length === 0 && v.hors_section === 0 && v.sans_sens === 0 };
+  return { lignes: v.lignes, jeu: actif.cle, totaux: v.totaux, totaux_controles: v.totaux_controles || null, a_prouver: v.a_prouver, complet: v.a_prouver.length === 0 && v.hors_section === 0 && v.sans_sens === 0 && v.hors_colonne === 0 };
 }
