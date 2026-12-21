@@ -161,6 +161,9 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       if (pannes) log(`ÉCART documents ${e.id} : ${pannes} fichier(s) non lu(s) par panne du robot (outil absent ou fichier illisible)`);
       if (!r.complet && !erreurs && !pannes && !(r.manquants > 0)) log(`documents ${e.id} : incomplet : à prouver listé (pas une erreur du robot)`);
       if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
+      // lot FCI-32-1 : cases de TVA par trimestre (statuts comptés, aucun montant au journal public)
+      if (derniere && c.ok && c.tva && !c.tva.ok) ecarts = 1; // TVA non calculée = vraie erreur (robot rouge)
+      if (derniere && c.ok && c.tva) log(c.tva.sansObjet ? `TVA : ${sansChiffre(c.tva.sansObjet)}` : c.tva.ok ? `TVA par trimestre : ${Object.entries(c.tva.parTrimestre || {}).map(([t, n]) => `${t} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}` : `TVA non calculée : ${sansChiffre(c.tva.erreur || '')}`);
       if (erreurs || pannes || r.manquants > 0 || (derniere && !c.ok)) ecarts = 1;
     }
     return ecarts;

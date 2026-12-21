@@ -328,7 +328,7 @@ export async function ventesControlees(an, entite, faits) {
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
       if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
       const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
-      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, aProuver: bloquantes[0] || null });
+      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null });
     }
   }
   return out;

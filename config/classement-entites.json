@@ -277,7 +277,43 @@
           "4": "OneDrive (dossier de l’assureur et dossiers de la société), mails et base cherchés le 21/12/2026 : aucun appel ni attestation de l’assureur pour ces lignes",
           "5": "déclarations CA3 déposées de l’exercice cherchées dans OneDrive et les mails le 21/12/2026 : introuvables ; avis CFE et IS : recherche non notée ; impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
         }
-      }
+      },
+      "tva": {
+        "_source": "Lot FCI-32-1 (21/12/2026, plan plan-32-1.md relu « pro ») : familles de lignes qui portent la TVA de la CA3 (compta/faits/ca3-entite.js). Exercices antérieurs à fec.premierExercice seulement.",
+        "source": "CGI art. 269-2-c (prestations de services : TVA collectée exigible à l’encaissement), art. 271 et 269-2 (déduction : services à la date du paiement, sur facture) ; intérêts, opérations sur titres et assurance exonérés (CGI art. 261 C), prêt, impôts, cotisations sociales et virements internes hors TVA. Famille 12 (encaissements de factures émises) = collectée ; famille 2 (frais bancaires facturés, TVA imprimée) = déductible ; familles 6 (loyer), 7 (notes de frais), 15 (fournisseurs), 10 et 11 (nature non prouvée) et lignes sans règle : TVA possible non lue, donc bloquantes.",
+        "collectee": [
+          12
+        ],
+        "deductible": [
+          2
+        ],
+        "bloquentCollectee": [
+          10,
+          11,
+          "sans-regle"
+        ],
+        "bloquentDeductible": [
+          6,
+          7,
+          10,
+          11,
+          15,
+          "sans-regle"
+        ],
+        "arrondi": null,
+        "deposees": {
+          "2025": "déposée introuvable : CA3 de l’exercice cherchées dans OneDrive et les mails le 21/12/2026, impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
+        }
+      },
+      "comptesHorsSuivi": [
+        {
+          "id": "fci-bred",
+          "debut": null,
+          "fin": "2025-04-17",
+          "raison": "compte BRED de la société sans relevé de l’exercice lu ; fin = dernier mouvement lu (crédit du 17/04 au compte courant CA, libellé imprimé « clôture du compte »), clôture non prouvée",
+          "source": "grand livre 2025 du cabinet (compte « Bred », journal de banque de janvier à avril) et relevé CA d’avril ; relevés BRED de l’exercice cherchés dans OneDrive et les mails le 21/12/2026 : introuvables"
+        }
+      ]
     },
     "CHELSY": {
       "comptes": [
