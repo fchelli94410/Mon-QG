@@ -74,6 +74,43 @@ export function lireGrandLivre(texte) {
 }
 
 /**
+ * Lot GL-2 (22/12/2026, lecteur gl-entite-v2) : écritures du grand livre, une par ligne datée « jj/mm/aaaa » d'un bloc « Compte X »
+ * (« (Suite) » continue le même compte). Débit ou crédit lu par le SOLDE PROGRESSIF imprimé (dernier montant de la ligne) : solde −
+ * solde précédent = + montant (débit) ou − montant (crédit), montant = avant-dernier montant imprimé ; sinon ligne refusée (jamais
+ * un sens supposé). Pièce, journal et libellé lus dans le texte avant le montant ; lettrage (lettres seules en fin) mis à part.
+ * @param {string} texte
+ */
+export function lireEcrituresGrandLivre(texte) {
+  /** @type {{ compte: string, date: string, piece: string | null, journal: string | null, libelle: string, lettrage: string | null, debit: number, credit: number, solde: number, position: number }[]} */ const ecritures = [];
+  /** @type {{ compte: string, date: string | null, position: number, raison: string }[]} */ const refus = [];
+  let pos = 0, compte = /** @type {string | null} */ (null), prec = 0;
+  for (const l of String(texte).split('\n')) {
+    const c = /^\s*Compte\s+([0-9A-Z]{2,12})\b\s*(.*)$/.exec(l);
+    if (c) { if (!(/\(Suite\)\s*$/.test(l) && compte === c[1])) prec = 0; compte = c[1]; }
+    else if (/^\s+Total\s+(?!des |du )/.test(l)) compte = null;
+    else if (compte) {
+      const e = /^(\d\d)\/(\d\d)\/(\d{4})\s+(.*)$/.exec(l);
+      if (e) {
+        const date = `${e[3]}-${e[2]}-${e[1]}`, mm = [...e[4].matchAll(new RegExp(MT, 'g'))];
+        if (mm.length < 2) refus.push({ compte, date, position: pos, raison: `compte ${compte} : écriture du ${e[1]}/${e[2]} : montant ou solde illisible` });
+        else {
+          const m = centimes(mm[mm.length - 2][0]), sl = centimes(mm[mm.length - 1][0]);
+          const avant = e[4].slice(0, mm[mm.length - 2].index).replace(/\s+$/, '');
+          const let_ = /\s{3,}([A-Z]{1,3})$/.exec(avant), txt = let_ ? avant.slice(0, let_.index).trim() : avant.trim();
+          const pj = /^(.+?)\s{2,}([A-Z][A-Z0-9]{0,4})\s{2,}(.*)$/.exec(txt);
+          const d = sl - prec === m ? m : 0, k = prec - sl === m ? m : 0;
+          if ((d === 0 && k === 0 && m !== 0) || (d !== 0 && k !== 0)) refus.push({ compte, date, position: pos, raison: `compte ${compte} : écriture du ${e[1]}/${e[2]} : solde progressif imprimé ≠ solde précédent ± montant` });
+          else ecritures.push({ compte, date, piece: pj ? pj[1].trim() : null, journal: pj ? pj[2] : null, libelle: pj ? pj[3].trim() : txt, lettrage: let_ ? let_[1] : null, debit: d, credit: k, solde: sl, position: pos });
+          prec = sl;
+        }
+      }
+    }
+    pos += l.length + 1;
+  }
+  return { ecritures, refus };
+}
+
+/**
  * Relevé annuel de DAT : intérêts courus non échus « du X au Y » et intérêts versés « du X au Y » (montants imprimés).
  * @param {string} texte
  */
@@ -194,6 +231,11 @@ export function faitsPiece(sorte, p) {
   if (sorte === 'gl') {
     const { comptes, refus } = lireGrandLivre(p.texte);
     for (const c of comptes) faits.push([cleFait({ type: 'gl', sha: p.empreinte, position: c.position, version }), { libelle_imprime: `Compte ${c.compte}`, reference: c.compte, montant: c.solde, champs: { debit: c.debit, credit: c.credit, solde: c.solde }, texte_sha: ts }]);
+    // lot GL-2 : chaque écriture (ou son refus) en fait, étiquette « ecriture » ; les totaux et leurs refus ne changent pas
+    const ec = lireEcrituresGrandLivre(p.texte);
+    for (const x of ec.ecritures) faits.push([cleFait({ type: 'gl', sha: p.empreinte, position: x.position, version }), { reference: x.compte, date: x.date, libelle_imprime: x.libelle, montant: x.debit || x.credit,
+      champs: { etiquette: 'ecriture', piece: x.piece, journal: x.journal, lettrage: x.lettrage, debit: x.debit, credit: x.credit, solde: x.solde }, texte_sha: ts }]);
+    for (const x of ec.refus) faits.push([cleFait({ type: 'gl', sha: p.empreinte, position: x.position, version }), { reference: x.compte, date: x.date, champs: { etiquette: 'ecriture', refus: x.raison }, texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus };
   }
   if (sorte === 'fac') {
@@ -239,13 +281,32 @@ export function jeuPieces(sorte, entite, an, lus, maintenant) {
   let contenu;
   if (sorte === 'gl') {
     /** @type {Record<string, { debit: number, credit: number, solde: number }>} */ const totaux = {};
+    /** @type {Map<string, { debit: number, credit: number, n: number, refus: string[] }>} */ const parCompte = new Map();
     for (const { faits } of lus) for (const [, v] of faits) {
+      if (v.champs && v.champs.etiquette === 'ecriture') { // lot GL-2 : écritures, à part des totaux
+        const x = parCompte.get(v.reference) || { debit: 0, credit: 0, n: 0, refus: [] };
+        if (v.champs.refus) x.refus.push(v.champs.refus); else { x.debit += v.champs.debit; x.credit += v.champs.credit; x.n++; }
+        parCompte.set(v.reference, x); continue;
+      }
       if (totaux[v.reference]) aProuver.push(`compte ${v.reference} imprimé deux fois`);
       totaux[v.reference] = { debit: v.champs.debit, credit: v.champs.credit, solde: v.champs.solde };
     }
     for (const { refus } of lus) for (const r of refus) aProuver.push(r.raison);
     if (!lus.length) aProuver.push('grand livre de l\'exercice absent');
-    contenu = { regle: 'totaux imprimés par compte du grand livre du cabinet (« Total »), solde = débit − crédit vérifié', version_code: version, docs: lus.map((x) => x.doc[0]), totaux, a_prouver: aProuver };
+    // lot GL-2 : écritures d'un compte « égales » seulement si aucune n'est refusée et Σ débits / Σ crédits = total imprimé lu
+    /** @type {string[]} */ const egaux = [], ecAProuver = [];
+    let lues = 0;
+    for (const [compte, x] of [...parCompte].sort(([a], [b]) => a.localeCompare(b))) {
+      lues += x.n;
+      const t = totaux[compte];
+      if (x.refus.length) ecAProuver.push(...x.refus);
+      else if (!t) ecAProuver.push(`compte ${compte} : écritures lues, total imprimé non lu`);
+      else if (t.debit !== x.debit || t.credit !== x.credit) ecAProuver.push(`compte ${compte} : Σ des écritures ≠ total imprimé`);
+      else egaux.push(compte);
+    }
+    for (const compte of Object.keys(totaux)) if (!parCompte.has(compte) && lus.some(({ faits }) => faits.some(([, v]) => v.champs && v.champs.etiquette === 'ecriture'))) ecAProuver.push(`compte ${compte} : total imprimé sans écriture lue`);
+    contenu = { regle: 'totaux imprimés par compte du grand livre du cabinet (« Total »), solde = débit − crédit vérifié ; écritures (lecteur v2) lues par le solde progressif imprimé, Σ par compte = total imprimé', version_code: version, docs: lus.map((x) => x.doc[0]), totaux, a_prouver: aProuver,
+      ...(parCompte.size ? { ecritures: { lues, egaux, a_prouver: ecAProuver } } : {}) };
   } else if (sorte === 'fac') {
     /** @type {any[]} */ const factures = [];
     for (const { doc, faits } of lus) {

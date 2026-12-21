@@ -10,6 +10,7 @@
 // Code de sortie 1 au moindre écart, PDF injoignable ou relevé changé (jamais « sauté »).
 
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
@@ -116,6 +117,23 @@ export function texteDocument(octets, nom, outils = {}) {
   } catch (e) {
     return { nonLu: /** @type {any} */ (e).code === 'ENOENT' ? 'outil absent' : 'fichier illisible' };
   }
+}
+
+/**
+ * Lot FCI-B2-0 (22/12/2026) : grand livre du cabinet de l'entité en faits (lecteur gl du lot C1, compta/preuves/pieces-entite.mjs ›
+ * rangerPieces, réutilisé tel quel) quand l'entité a un réglage pieces.<E>.gl mais pas d'étape « pièces et journal » (fec.<E> absent :
+ * sinon cette étape le range déjà, jamais deux fois). Exactement un grand livre trouvé, sinon écart (robot rouge). Journal sans montant.
+ * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @returns {Promise<number>} écarts
+ */
+export async function rangerGrandLivre(an, entite, appel = appli, log = console.log) {
+  const J = createRequire(import.meta.url)('../../config/journal-entites.json');
+  if (!(J.pieces && J.pieces[entite] && J.pieces[entite].gl) || (J.fec && J.fec[entite])) return 0;
+  const { rangerPieces } = await import('./pieces-entite.mjs');
+  /** @type {any} */ let dernier = null;
+  const c = await rangerPieces(an, entite, 'gl', async (q, corps) => (dernier = await appel(q, corps)), log);
+  if (c || !dernier || !dernier.ok) { log(`ÉCART grand livre ${entite} ${an} : non rangé`); return 1; }
+  if (dernier.pieces !== 1) { log(`ÉCART grand livre ${entite} ${an} : ${dernier.pieces} fichier(s) trouvé(s), un seul attendu`); return 1; }
+  return 0;
 }
 
 /** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */
@@ -303,6 +321,7 @@ async function main() {
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
   if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE); // lot FCI-31b-1 : après les relevés (le classement les lit)
+  if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
   const etat = await appli('op=etat');
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;
