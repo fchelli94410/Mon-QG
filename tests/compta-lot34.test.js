@@ -34,7 +34,11 @@ test('2033-A : case sans écriture, 0 au cabinet et au juge = prouvée ; case to
   assert.equal(cas(r, '156').statut, 'a-prouver', 'emprunts touchés');
   assert.equal(cas(r, '120').statut, 'a-prouver', 'compte 108 touché');
   assert.notEqual(cas(r, '136').statut, 'prouvee', 'le résultat n’est jamais une case sans écriture');
-  assert.equal(cas(r, '096').statut, 'prouvee', 'actif circulant : aucune composante touchée');
+  assert.notEqual(cas(r, '096').statut, 'prouvee', 'composantes 050 à 080 non imprimées sur la page : non lues');
+  const rangs = ['050 052', '060 062', '064 066', '068 070', '072 074', '092 094', '080 082'].map((x) => `${''.padEnd(70)}${x.replace(' ', '   ')}`).join('\n');
+  const A2 = A1.replace(/^(.*040\s+042.*)$/m, `$1\n${rangs}`);
+  const r2 = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A2 }, prec39c: null, accuseOk: true }).cases;
+  assert.equal(cas(r2, '096').statut, 'prouvee', 'actif circulant : toutes les composantes lues à 0, aucune touchée');
   assert.equal(cas(r, '044').statut, 'a-prouver', 'total avec une composante touchée');
 });
 
@@ -54,10 +58,7 @@ test('2033-C et 2033-D : rangée sans écriture = prouvée ; rangée touchée = 
   assert.equal(cas(r, '400').statut, 'illisible'); assert.equal(cas(r, '600').statut, 'illisible');
   const pages = { '2033-A': A1, '2033-C': '', '2033-D': '' };
   const r2 = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages, prec39c: null, accuseOk: true }).cases;
-  assert.equal(cas(r2, '400').causes[0].cause.includes('112-2'), true, 'rangée 207 sans écriture');
-  assert.equal(cas(r2, '430').causes[0].cause.includes('112-2'), false, 'rangée 213 touchée');
-  assert.equal(cas(r2, '600').causes[0].cause.includes('112-2'), true, 'provisions sans compte');
-  assert.equal(cas(r2, '490').causes[0].cause.includes('112-2'), false, 'total des immobilisations : une rangée touchée');
+  for (const k of ['400', '430', '600', '490']) assert.notEqual(cas(r2, k).statut, 'prouvee', `${k} : page vide = rangée non lue, jamais prouvée`);
 });
 
 test('relecture lot 34 : le résultat (136) rend ses totaux (142, 180) jamais prouvés « sans écriture », même avec un résultat nul', () => {
@@ -133,4 +134,14 @@ test('relecture 3 : compte sans rangée 2033-C (216, 2816) ou compte de bilan sa
 
 test('relecture 3 : une ligne du FEC hors de l’année civile (exercice décalé) = aucune preuve « sans écriture »', () => {
   assert.ok(!run([...FEC, E('623000', 100, 0, 'OD', '2029-12-31')]).some((x) => x.statut === 'prouvee' && /112-2/.test(x.causes[0].cause)));
+});
+
+test('relecture 5 : un montant seul en bout de rangée (actif ou 2033-C) empêche la preuve de toute la rangée', async () => {
+  const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1.replace(/^(.*040\s+042).*$/m, '$1' + '5 000'.padStart(60)) }, prec39c: null, accuseOk: true }).cases;
+  assert.notEqual(cas(r, '040').statut, 'prouvee');
+  const { RANGEES_2033C, RANGEES_2033D } = await import('../compta/preuves/liasse-pages.js');
+  const page = (/** @type {string[][]} */ rg) => rg.map((q) => `     ${q.join('      ')}${q[0] === '400' ? '      0      5 000' : ''}`).join('\n');
+  const rc = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1, '2033-C': page(RANGEES_2033C), '2033-D': page(RANGEES_2033D) }, prec39c: null, accuseOk: true }).cases;
+  assert.ok(['400', '402', '404', '406'].every((k) => rc.find((x) => x.formulaire === '2033-C' && x.case === k).statut !== 'prouvee'));
+  assert.equal(rc.find((x) => x.formulaire === '2033-C' && x.case === '410').statut, 'prouvee', 'témoin : autre rangée');
 });

@@ -112,7 +112,12 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   // relecture 3 : une ligne du FEC hors de l'année civile (exercice décalé) = exercice non lu en entier, aucune preuve
   const preuveOk = !sansCase && lignesAn.length > 0 && lignesAn.length === (fec || []).length && lignesAn.every((l) => Number.isInteger(l.debit) && Number.isInteger(l.credit) && /^\d{3,}$/.test(String(l.compte)));
   // actif : la rangée lue ne doit porter aucun montant non nul après ses deux codes (colonnes net N et N-1 du bilan déposé)
-  const actifVide = (/** @type {string} */ k) => { const rg = RANGEES_ACTIF.find((x) => x.includes(k)); return !rg || !(jA.suites[rg[0]] || []).some((x) => x !== 0); };
+  // relecture 5 : et chaque code de la rangée lu à 0 (un montant seul en bout de rangée est rangé dans le 2e code)
+  const rangeeNulle = (/** @type {any} */ lu, /** @type {string[][]} */ rangees, /** @type {string} */ k) => {
+    const rg = rangees.find((x) => x.includes(k));
+    return !rg || (rg.every((c) => lu.cases[c] === 0) && !(lu.suites[rg[0]] || []).some((/** @type {number} */ x) => x !== 0));
+  };
+  const actifVide = (/** @type {string} */ k) => rangeeNulle(jA, RANGEES_ACTIF, k);
   const n1Zero = (/** @type {string} */ k) => !CODES_PASSIF.includes(k) || (!jP.illisibles.includes(k) && ((jP.n1 || {})[k] ?? 0) === 0); // N-1 vide = 0, comme la colonne N
   const intacte = (/** @type {string} */ k) => k !== '136' && (k in TOTAUX_A ? TOTAUX_A[k].every(intacte) : k in prefA && sansEcriture(comptesFec, prefA[k]) && n1Zero(k) && actifVide(k));
   for (const [k, cab] of Object.entries(A)) {
@@ -157,7 +162,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   // relecture 3 : totaux seulement si AUCUN compte d'immobilisation ou d'amortissement (20 à 28) n'est touché (216, 2816… sans rangée)
   if (rangsC.length && rangsC.every((x) => x.vide) && !touches.some((n) => /^2[0-8]/.test(n))) for (let i = 0; i < 4; i++) { videsC.add(String(490 + 2 * i)); videsC.add(String(570 + 2 * i)); }
   for (const [k, cab] of Object.entries(C)) {
-    const vide = preuveOk && cab === 0 && videsC.has(k);
+    const vide = preuveOk && cab === 0 && videsC.has(k) && rangeeNulle(jC, RANGEES_2033C, k);
     const st = [vide ? 'prouvee' : 'lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
     const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['044', a['044']], 576: ['048', a['048']] })[k];
     if (lien && k in c && lien[1] != null && c[k] !== lien[1]) { st.push('controle-different'); cs.push({ cause: `case ${k} lue ≠ case ${lien[0]} lue (${k === '572' ? '2033-B' : '2033-A'})` }); }
@@ -171,7 +176,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   for (const x of rangsD) if (x.vide) x.codes.forEach((/** @type {string} */ k) => videsD.add(k));
   if (rangsD.length && rangsD.every((x) => x.vide) && !touches.some((n) => /^(14|15|29|39|49|59)/.test(n))) ['680', '682', '684', '686'].forEach((k) => videsD.add(k));
   for (const k of RANGEES_2033D.flat()) {
-    const cab = r.d[k] ?? 0, vide = preuveOk && cab === 0 && videsD.has(k);
+    const cab = r.d[k] ?? 0, vide = preuveOk && cab === 0 && videsD.has(k) && rangeeNulle(jD, RANGEES_2033D, k);
     ajouter('2033-D', k, cab, jD, [vide ? 'prouvee' : 'lu-cabinet'], [vide ? SANS_ECRITURE : { cause: 'provisions du FEC (comptes 14, 15, 29, 39, 49, 59) ; déficits reportables : régime IR, hors liasse (2042 C PRO)' }]);
   }
 
