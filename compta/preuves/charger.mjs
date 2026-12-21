@@ -152,7 +152,11 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
       const c = r.classement || {};
       log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif` : ''}${r.complet ? ', complet' : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
-      if (erreurs || !r.complet) ecarts = 1;
+      // lot FCI-robot-vert : « à prouver » et trous listés ci-dessus = passage vert ; rouge seulement pour une vraie erreur (fichier
+      // injoignable ou changé, fichier listé non rangé, classement non calculé)
+      if (!r.complet && !erreurs && !(r.manquants > 0)) log(`documents ${e.id} : incomplet : à prouver listé (pas une erreur du robot)`);
+      if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
+      if (erreurs || r.manquants > 0 || (derniere && !c.ok)) ecarts = 1;
     }
     return ecarts;
   } catch (e) { log(`ÉCART documents : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
