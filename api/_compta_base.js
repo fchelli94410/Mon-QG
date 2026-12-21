@@ -468,7 +468,7 @@ export async function partsDesLots(depot, pieces, sources = SOURCES_INTER, /** @
     if ((!l && !periodes) || p.type !== 'appel-fonds' || !p.empreinte_fichier) continue;
     const t = await depot.etatLire(CLE_TEXTE + p.empreinte_fichier), complet = t && t.complet === true && typeof t.texte === 'string';
     // relecture 1 : texte complet seulement (un texte coupé ne prouve ni « un seul montant » ni « un seul mois », ni une seule période)
-    if (periodes && complet && periodeImprimee(t.texte)) periodes.set(p.cle, /** @type {string} */ (periodeImprimee(t.texte)));
+    const per = periodes && complet ? periodeImprimee(t.texte) : null; if (per && periodes) periodes.set(p.cle, per);
     const q = l && complet ? partDuLot(t.texte, String(l.lot)) : null;
     if (q) out.set(p.cle, { ...q, source: l.src });
   }

@@ -22,6 +22,7 @@ test('lot 35 : mois de la ligne du gérant en toutes lettres avec l’année ent
   assert.equal(moisDuLibelle('Appel de fonds du 01/01/2025 au 31/12/2025'), null);
   assert.equal(moisDuLibelle('Appel de fonds Juin 2025 au Aout 2025'), null);
   assert.equal(moisDuLibelle('Appel de Fonds 01/07/2025 01/08/2025'), null, 'deux dates : illisible');
+  for (const x of ['Appel de fonds Juin 2025 Juill 2025', 'Appel de Fonds 01/07/2025 - 30/09', 'Appel de fonds juin 2025 et 01/07']) assert.equal(moisDuLibelle(x), null, x);
 });
 
 const TABLEAU = (lots, mois = 'novembre') => `Appel de fonds\n     du 01 ${mois} 2025\n\nDétails de vos charges provisionnelles :\n\n${lots.map(([n, v]) => `    ${n}      Provision pour charges courantes\n        99,00 €    7 / 10000    1,00 €\n    Lot     (Charges générales)\n\n    ${n}      Provision pour fonds travaux\n        9,00 €    7 / 10000    0,10 €\n\n    Total du lot        ${v} €\n`).join('\n')}`;
@@ -41,6 +42,11 @@ test('lot 35 : part du lot lue dans le tableau « Total du lot » et mois « du 
   // relecture : une ligne d'un autre lot avec un autre mot, ou « Lot 8 … », rend le bloc illisible
   assert.equal(partDuLot('Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  8   Travaux ascenseur\n\n  Total du lot   3,00 €\n', '7'), null);
   assert.equal(partDuLot('Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  Lot 8   Provision\n\n  Total du lot   3,00 €\n', '7'), null);
+  for (const x of ['Lot 8 : Cave', '8 - Cave', '8. Cave', 'N° 8 Cave', 'Lot n°8 Cave', 'Lot 8 (Cave)', '8 (Cave)']) {
+    assert.equal(partDuLot(`Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  ${x}\n\n  Total du lot   3,00 €\n`, '7'), null, x);
+  }
+  assert.equal(partDuLot(`${TABLEAU([['7', '12,34']], 'mars')}\nappel de fonds du 01 avril 2025`, '7'), null, 'mois en minuscules : vu');
+  assert.equal(partDuLot(`${TABLEAU([['7', '12,34']], 'mars')}\nAppel de fonds du 15 avril 2025`, '7'), null, 'autre jour : illisible');
   // en-tête avant le tableau titré : ignoré ; sans titre, un numéro d'en-tête rend le 1er bloc illisible
   const entete = '12 Rue Exemple\nAppel de fonds du 01 mars 2025\nDétails de vos charges provisionnelles :\n  7   Provision\n   8 108,00 €  7 / 10000  1,00 €\n  Total du lot   1,00 €\n';
   assert.deepEqual(partDuLot(entete, '7'), { montant: 100, mois: '2025-03' });
@@ -51,6 +57,8 @@ test('lot 35 : période imprimée : une seule période distincte, sinon rien', (
   assert.equal(periodeImprimee('Appel du 01/09/2025 au 30/11/2025 … rappel du 01/09/2025 au 30/11/2025'), '2025-09-01/2025-11-30');
   assert.equal(periodeImprimee('du 01/09/2025 au 30/11/2025 et du 01/12/2025 au 28/02/2026'), null);
   assert.equal(periodeImprimee('aucune période'), null);
+  for (const sep of [' AU ', " jusqu'au ", ' - ', ' au\n', '  au  ']) assert.equal(periodeImprimee(`du 01/09/2025 au 30/11/2025 ; du 01/12/2025${sep}28/02/2026`), null, sep);
+  assert.equal(periodeImprimee('du 01/09/25 au 30/11/25'), null, 'année sur 2 chiffres : illisible');
 });
 
 test('lot 35 : même période sur la pièce et sur la ligne du gérant : départage deux appels de même montant', () => {
@@ -78,6 +86,11 @@ test('lot 35 : règle « période » refusée : montant différent, période dif
   // relecture : une autre pièce candidate au même montant SANS période lue n'est pas écartée : aucune
   const r = relierGerants({ pieces: ps, liens: ps.map((p) => lien(p.cle)), gerants: G([L('f1', 4321)]), alias: ALIAS, periodes: new Map([['b', '2025-09-01/2025-11-30']]) });
   assert.ok(r.every((x) => x.gerant === undefined), 'rivale sans période');
+  // relecture 2 : règle « ligne » refusée quand les deux périodes sont lues et diffèrent
+  const seule = relierGerants({ pieces: [ps[0]], liens: [lien('a')], gerants: G([L('f1', 4321)]), alias: ALIAS, periodes: new Map([['a', '2025-06-01/2025-08-31']]) });
+  assert.equal(seule[0].gerant, undefined);
+  const sansPer = relierGerants({ pieces: [ps[0]], liens: [lien('a')], gerants: G([L('f1', 4321)]), alias: ALIAS });
+  assert.equal(sansPer[0].regle, 'gerant-1:ligne', 'sans période lue : règle du lot 27 inchangée');
 });
 
 test('lot 35 : mois « Appel de Fonds 01/07/2025 » + part « Total du lot » : la règle « lot » du lot 27 relie l’appel commun', () => {
