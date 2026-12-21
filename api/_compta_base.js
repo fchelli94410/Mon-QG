@@ -39,6 +39,7 @@ import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
+import { memeBien } from './_meme_bien.js'; // lot 31 : déplacé dans un module commun (aussi utilisé par le jeu « nuits »)
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 const req = createRequire(import.meta.url);
@@ -64,7 +65,7 @@ export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds'
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'liasse', 'soldes', 'classement']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves ») ; classement : lot base 4b (jeu « classement »)
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'liasse', 'soldes', 'classement', 'nuits']; // nuits : lot 31 (jeu « nuits », api/_compta_faits_nuits.js) ; plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves ») ; classement : lot base 4b (jeu « classement »)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -523,8 +524,6 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
 /** contient tous les mots de q @param {string} q @param {any[]} champs */
 const contient = (q, champs) => { const t = ` ${champs.map((x) => String(x ?? '')).join(' ').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}`; return q.split(/\s+/).filter(Boolean).every((m) => t.includes(m)); };
 
-/** « saint-maurice » = « saintmaurice » = « Saint Maurice » (les biens de la banque et des pièces s'écrivent avec ou sans tiret) */
-const memeBien = (/** @type {any} */ x, /** @type {any} */ y) => x != null && sansAccent(String(x)).replace(/[^a-z0-9]/g, '') === sansAccent(String(y)).replace(/[^a-z0-9]/g, '');
 /**
  * Outil chercher_base (lecture seule) : lignes filtrées d'une table, leur nombre, la somme des montants et le temps de calcul.
  * Lot 20 : table banque, chaque ligne « pièce attendue » porte son verdict et sa raison (base-verdicts) ; filtre verdict.
@@ -606,6 +605,8 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     lignes = r.lignes.filter((/** @type {any} */ x) => !q || contient(q, [x.compte, x.banque])); if (ignores.length) enPlus.filtres_ignores = ignores;
     Object.assign(enPlus, { jeu: r.jeu, complet: r.complet, compteurs: r.compteurs, a_prouver: r.a_prouver, montant_est: 'solde au 31/12 du compte (centimes, règle 7 : relevé qui contient le 31/12 − mouvements datés après, recoupé au centime) ; statut a-prouver = hors de la somme, même si un solde est calculé (raisons de la ligne)',
       ...(r.jeu ? (r.complet ? {} : { incomplet: `${r.a_prouver.length} à prouver (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison)))].slice(0, 8).join(' ; ')})` }) : { note: 'aucun passage complet du robot « Journal de banque » pour cet exercice (faits des relevés)' }) });
+  } else if (table === 'nuits') { // lot 31 : nuits par bien et par mois du jeu actif « nuits » (complet ou incomplet), aucun calcul ici
+    const r = await (await import('./_compta_faits_nuits.js')).chercherNuits(an, a, faits || faitsDe(depot)); if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus);
   } else if (table === 'classement') { // lot base 4b : lignes du jeu actif « classement » (api/_compta_faits_classement.js), aucun calcul ici
     const r = await (await import('./_compta_faits_classement.js')).chercherClassement(an, a, q, faits || faitsDe(depot), depot); if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus);
   } else if (table === 'ecarts') {

@@ -138,7 +138,12 @@ const premierDuMoisSuivant = (d) => { const [y, m] = d.split('-').map(Number); r
 const periodesEntre = (a, b) => { const out = []; let [y, m] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); while (y < yb || (y === yb && m <= mb)) { out.push(`${y}-${String(m).padStart(2, '0')}`); [y, m] = m === 12 ? [y + 1, 1] : [y, m + 1]; } return out; };
 export function moisCouvert(source, an, mois) {
   const fin = finDuMois(an, mois), T = plus(fin, MOYENNE_DUREE);
-  if (source.type === 'airbnb') return !!source.exportLe && !source.erreur && plus(fin, source.marge || 2) <= source.exportLe;
+  // lot 31 : une marge mesurée de 0 jour est respectée (« ?? », jamais remplacée par 2) ; sans marge mesurée, le jeu « nuits » met erreur
+  if (source.type === 'airbnb') return !!source.exportLe && !source.erreur && plus(fin, source.marge ?? 2) <= source.exportLe;
+  // lot 31 (jeu « nuits », faits Abritel) : couvert si l'export porte un paiement positif daté APRÈS la fin du mois + l'écart
+  // arrivée → paiement le plus grand mesuré sur les lignes positives (jamais une marge supposée ; paiement avant l'arrivée = 0),
+  // et si le début de l'année est prouvé pour ce mois (moisDebut : export de l'an d'avant lu, ou totaux égaux au FEC)
+  if (source.type === 'abritel') return !source.erreur && Number.isInteger(source.ecart) && !!source.paiementMax && Number.isInteger(source.moisDebut) && mois >= source.moisDebut && plus(fin, Math.max(0, source.ecart)) < source.paiementMax;
   if (source.type === 'booking') {
     if (!source.frequence || source.frequence === 'inconnue') return false;
     const verse = source.frequence === 'mensuel' ? premierDuMoisSuivant(T) : plus(T, 8), besoin = plus(verse, 1), yv = Number(verse.slice(0, 4));
@@ -160,6 +165,7 @@ export const dateExportDuNom = (nom) => { const m = /export\s+(\d{4}-\d{2}-\d{2}
 // ---------- Compteur d'un bien ----------
 // sejours : réservations de CE bien (toutes sources) ; sources : [{ type, nom, aFournir, aVerifier?, … }] ;
 // manque : plateformes sans source ; raisons : autres raisons de vérifier (annonce non rattachée…).
+/** @param {{ sejours: any[], sources: any[], manque?: string[], raisons?: string[], aVerifierBien?: string[] }} entree @param {number} an */
 export function compterBien({ sejours, sources, manque = [], raisons = [], aVerifierBien = [] }, an) {
   const alertes = [], parCle = new Map();
   // Même réservation lue dans deux sources (plateforme + code) : gardée une fois ; dates ou état différents = à vérifier
@@ -206,7 +212,8 @@ export function compterBien({ sejours, sources, manque = [], raisons = [], aVeri
   for (const m of mois) {
     m.trop = m.nuits + m.nuitsMoyenneDuree + m.aVerifier > joursDuMois(an, m.mois);
     if (m.trop) alertes.push({ code: 'mois_trop_plein', detail: `${MOIS_FR[m.mois - 1]} ${an} : plus de nuits que de jours` });
-    m.aFournir = [...new Set(sources.filter((s) => !moisCouvert(s, an, m.mois)).map((s) => s.aFournir))];
+    // lot 31 : aFournir peut dépendre du mois (fonction du mois, texte écrit) : début ou fin de l'export à fournir
+    m.aFournir = [...new Set(sources.filter((s) => !moisCouvert(s, an, m.mois)).map((s) => (typeof s.aFournir === 'function' ? s.aFournir(m.mois) : s.aFournir)))];
     if (!sources.length) m.aFournir.push('aucune source de réservations configurée pour ce bien');
     m.incomplet = m.aFournir.length > 0;
     m.etat = m.chevauchement || m.trop ? 'rouge' : m.incomplet ? 'incomplet' : m.aVerifier || m.douteux || manque.length || aVerifierSources.length || raisons.length ? 'a-verifier' : 'ok';

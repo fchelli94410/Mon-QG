@@ -28,7 +28,10 @@ export const VERSION_AIRBNB = LECTEURS.airbnb;
 const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x).digest('hex');
 
 const COLONNES = { date: 'Date', type: 'Type', code: 'Code de confirmation', statut: 'Statut de la réservation', debut: 'Date de début', fin: 'Date de fin', nuits: 'Nuits', annonce: 'Logement', devise: 'Devise', verse: 'Versé', frais: 'Frais de service', brut: 'Revenus bruts' };
-const PAYOUT = 'Payout';
+export const PAYOUT = 'Payout';
+/** Lot 31 : bien de l'annonce = le seul motif de config (annonces : bien → motif) reconnu dans le titre imprimé, sinon null ;
+ * même règle pour le jeu « airbnb » et le jeu « nuits » @param {Record<string, string>} annonces @param {string | null} titre */
+export const bienDeAnnonce = (annonces, titre) => { const b = Object.entries(annonces || {}).filter(([, re]) => new RegExp(re, 'i').test(String(titre || ''))).map(([x]) => x); return b.length === 1 ? b[0] : null; };
 const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
 
 /** @param {{ octets: Buffer, nom: string, id: string, modifie?: string | null }} f */
@@ -91,7 +94,7 @@ export function jeuAirbnb(an, exports, source, fec, maintenant) {
     if (!de) aProuver.push({ fait: null, doc: e.doc, raison: 'date de l\'export illisible dans le nom (motif date_export de la configuration)' });
     else if (de <= `${an}-12-31`) aProuver.push({ fait: null, doc: e.doc, raison: `export antérieur à la fin de l'exercice (export du ${de}) : séjours finis après lui absents` });
   }
-  const bienDe = (/** @type {string | null} */ t) => { const b = annonces.filter(([, re]) => new RegExp(re, 'i').test(String(t || ''))).map(([x]) => x); return b.length === 1 ? b[0] : null; };
+  const bienDe = (/** @type {string | null} */ t) => bienDeAnnonce(source.annonces, t);
   /** @type {{ cle: string, v: any, resas: number } | null} */ let payout = null;
   // lot base 3h : un « Payout » sans date lisible n'a pas d'exercice connu : à prouver (jamais disparu sans trace)
   const fermer = () => { if (payout && !payout.v.date) aProuver.push({ fait: payout.cle, raison: payout.v.champs.date_imprimee ? 'versement à date illisible' : 'versement à date vide' }); else if (payout && String(payout.v.date || '').startsWith(`${an}-`)) { if (!payout.resas) aProuver.push({ fait: payout.cle, raison: 'versement sans réservation qui le suit dans l\'export' }); else if (payout.v.montant == null || payout.v.champs.illisible) aProuver.push({ fait: payout.cle, raison: 'versement illisible' }); else versements.push({ fait: payout.cle, date: payout.v.date, montant: payout.v.montant }); } payout = null; };

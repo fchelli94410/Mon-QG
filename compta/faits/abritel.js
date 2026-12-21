@@ -60,6 +60,34 @@ export function faitsAbritel(f) {
 }
 
 /**
+ * Lot 31 : lignes uniques des exports cumulés, même règle et même ordre pour le jeu « abritel » et le jeu « nuits ».
+ * Exports triés du plus récent (date de modification OneDrive) au plus ancien ; doublons seulement ENTRE exports : dans un même
+ * export, deux lignes identiques (réservation + date de paiement + montant payé) sont deux paiements ; pour chaque clé, on garde
+ * le plus grand nombre d'occurrences vu dans un même document (le plus récent d'abord). garder(v, e) écarte une ligne avant le
+ * comptage (elle n'est ni unique ni doublon).
+ * @template {{ doc: string, modifie: string | null, faits: [string, any][] }} E
+ * @param {E[]} exports @param {(v: any, e: E) => boolean} [garder]
+ */
+export function lignesUniques(exports, garder = () => true) {
+  const recents = [...exports].sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')) || a.doc.localeCompare(b.doc));
+  /** @type {Map<string, number>} */ const pris = new Map();
+  /** @type {{ cle: string, v: any, e: E }[]} */ const uniques = [];
+  /** @type {string[]} */ const doublons = [];
+  for (const e of recents) {
+    /** @type {Map<string, number>} */ const local = new Map();
+    for (const [cle, v] of e.faits) {
+      if (!garder(v, e)) continue;
+      const k = `${v.reference}|${v.date}|${v.champs.paiement}`;
+      const n = (local.get(k) || 0) + 1; local.set(k, n);
+      if (n <= (pris.get(k) || 0)) { doublons.push(cle); continue; }
+      uniques.push({ cle, v, e });
+    }
+    for (const [k, n] of local) if (n > (pris.get(k) || 0)) pris.set(k, n);
+  }
+  return { recents, uniques, doublons };
+}
+
+/**
  * Jeu « abritel » de l'exercice, depuis les faits de chaque export (le plus récent d'abord pour le dédoublonnage) et les faits
  * « fec » du jeu actif. Règles lues dans config : proprietes (n° → bien), annee (« paiement »), fec.totaux (comptes, sens, libellé).
  * @param {number} an @param {{ doc: string, modifie: string | null, id: string, faits: [string, any][], courant?: boolean }[]} exports
@@ -69,30 +97,21 @@ export function faitsAbritel(f) {
 export function jeuAbritel(an, exports, source, fec, maintenant) {
   if (source.annee !== 'paiement') throw new Error('Abritel : règle d\'année absente de la configuration (annee = « paiement »)');
   if (!source.devise) throw new Error('Abritel : devise attendue absente de la configuration');
-  const recents = [...exports].sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')) || a.doc.localeCompare(b.doc));
-  // doublons seulement ENTRE exports (exports cumulés) : dans un même export, deux lignes identiques sont deux paiements ;
-  // pour chaque clé, on garde le plus grand nombre d'occurrences vu dans un même document (le plus récent d'abord)
-  /** @type {Map<string, number>} */ const pris = new Map();
-  const lignes = [], doublons = [], aProuver = [];
+  const lignes = [], aProuver = [];
   let horsExercice = 0;
-  for (const e of recents) {
-    /** @type {Map<string, number>} */ const local = new Map();
-    for (const [cle, v] of e.faits) {
-      if (v.date != null && !String(v.date).startsWith(`${an}-`)) { horsExercice++; continue; }
-      // sans date : seulement depuis les exports de l'année, jamais compté via l'export de l'an d'avant (relecture lot 3, MOYEN 1)
-      if (v.date == null && e.courant === false) continue;
-      const k = `${v.reference}|${v.date}|${v.champs.paiement}`;
-      const n = (local.get(k) || 0) + 1; local.set(k, n);
-      if (n <= (pris.get(k) || 0)) { doublons.push(cle); continue; }
-      if (v.date == null) { aProuver.push({ fait: cle, raison: 'date de paiement absente (pas encore payé ?)' }); continue; }
-      const bien = Object.hasOwn(source.proprietes || {}, String(v.champs.propriete)) ? source.proprietes[v.champs.propriete] : null;
-      if (!bien) { aProuver.push({ fait: cle, raison: 'propriété inconnue de la configuration' }); continue; }
-      if (!v.reference) { aProuver.push({ fait: cle, raison: 'n° de réservation absent' }); continue; }
-      if (v.devise !== source.devise) { aProuver.push({ fait: cle, raison: 'devise différente de celle de la configuration' }); continue; }
-      if (v.champs.brut - v.champs.deductions !== v.champs.paiement) { aProuver.push({ fait: cle, raison: 'brut − déductions ≠ paiement' }); continue; }
-      lignes.push({ doc: e.doc, fait: cle, bien, mois: v.date.slice(0, 7), date: v.date, reservation: v.reference, brut: v.champs.brut, frais: v.champs.deductions, paiement: v.champs.paiement });
-    }
-    for (const [k, n] of local) if (n > (pris.get(k) || 0)) pris.set(k, n);
+  const { recents, uniques, doublons } = lignesUniques(exports, (v, e) => {
+    if (v.date != null && !String(v.date).startsWith(`${an}-`)) { horsExercice++; return false; }
+    // sans date : seulement depuis les exports de l'année, jamais compté via l'export de l'an d'avant (relecture lot 3, MOYEN 1)
+    return !(v.date == null && e.courant === false);
+  });
+  for (const { cle, v, e } of uniques) {
+    if (v.date == null) { aProuver.push({ fait: cle, raison: 'date de paiement absente (pas encore payé ?)' }); continue; }
+    const bien = Object.hasOwn(source.proprietes || {}, String(v.champs.propriete)) ? source.proprietes[v.champs.propriete] : null;
+    if (!bien) { aProuver.push({ fait: cle, raison: 'propriété inconnue de la configuration' }); continue; }
+    if (!v.reference) { aProuver.push({ fait: cle, raison: 'n° de réservation absent' }); continue; }
+    if (v.devise !== source.devise) { aProuver.push({ fait: cle, raison: 'devise différente de celle de la configuration' }); continue; }
+    if (v.champs.brut - v.champs.deductions !== v.champs.paiement) { aProuver.push({ fait: cle, raison: 'brut − déductions ≠ paiement' }); continue; }
+    lignes.push({ doc: e.doc, fait: cle, bien, mois: v.date.slice(0, 7), date: v.date, reservation: v.reference, brut: v.champs.brut, frais: v.champs.deductions, paiement: v.champs.paiement });
   }
   // une même réservation payée à la même date avec deux montants différents (export corrigé) : signalée, pas additionnée en silence
   const parResa = new Map();
