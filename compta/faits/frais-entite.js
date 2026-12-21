@@ -32,9 +32,10 @@ export const RAISONS_FRAIS = {
  */
 export function moisDuVirement(net) {
   const a = /(?<![a-z])(frais|km|kilometrique)(?![a-z])/.exec(net);
-  const forme = /(?<![a-z])(km|kilometr[a-z]*)(?![a-z])/.test(net) ? 'releve-km' : 'note';
-  if (!a) return { mois: [], forme };
+  if (!a) return { mois: [], forme: 'note' };
   const reste = net.slice(a.index);
+  // relecture 1 (FAIBLE) : forme lue seulement à partir du mot repère (jamais dans le nom du bénéficiaire imprimé avant)
+  const forme = /(?<![a-z0-9])(km|kilometr[a-z]*)(?![a-z0-9])/.test(reste) ? 'releve-km' : 'note';
   const mois = new Set();
   for (const m of reste.matchAll(new RegExp(`(?<![a-z])${MOIS}\\s*(\\d{4}|\\d{2})(?!\\d)`, 'g'))) {
     const an = m[2].length === 2 ? `20${m[2]}` : m[2];
@@ -65,9 +66,10 @@ export function jugerFrais({ an, it, pris, net, frais }) {
     const duMois = frais.filter((d) => d.forme === v.forme && d.mois.includes(m));
     const ok = duMois.filter((d) => !d.aProuver), ko = duMois.filter((d) => d.aProuver);
     const bons = ok.filter((d) => d.total === -x.montant);
-    for (const d of bons) candidats.add(d.cle);
+    // relecture 1 (MOYEN) : chaque document candidat compte la ligne, même quand elle a plusieurs candidats (unique des deux côtés)
+    for (const d of bons) { candidats.add(d.cle); nb.set(d.cle, (nb.get(d.cle) || 0) + 1); }
     if (bons.length > 1) { raisons.set(i, RAISONS_FRAIS.candidats); continue; }
-    if (bons.length === 1) { cand.set(i, { doc: bons[0], autre: ko.length > 0 }); nb.set(bons[0].cle, (nb.get(bons[0].cle) || 0) + 1); continue; }
+    if (bons.length === 1) { cand.set(i, { doc: bons[0], autre: ko.length > 0 }); continue; }
     raisons.set(i, ko.length ? RAISONS_FRAIS.lecture : ok.length ? RAISONS_FRAIS.total : RAISONS_FRAIS.aucun);
   }
   let reliees = 0;

@@ -86,6 +86,11 @@ test('FCI31c2b1-3 : plusieurs candidats, même document pour deux virements, aut
   assert.equal(r.a.raison, RAISONS_FRAIS.note + RAISONS_FRAIS.autre);
   r = juge([v('a', 'juillet 2025')], [NOTE('doc:1', ['2025-06', '2025-07'], 1000)]).par; // inventé
   assert.equal(r.a.preuve, 'doc:1');
+  // relecture 1 (MOYEN) : D (mai-juin) candidat de la ligne de mai (avec E) ET de celle de juin : jamais relié
+  const y = juge([v('m', 'mai 2025'), v('j', 'juin 2025')], [NOTE('doc:D', ['2025-05', '2025-06'], 1000), NOTE('doc:E', ['2025-05'], 1000)]); // inventé
+  assert.equal(y.par.m.raison, RAISONS_FRAIS.candidats); assert.equal(y.par.j.raison, RAISONS_FRAIS.partage); assert.equal(y.j.notesReliees, 0);
+  // relecture 1 (FAIBLE) : « km2 » (mot collé à un chiffre) ne fait pas un relevé de km
+  assert.equal(moisDuVirement(net('Virement Web Utilisateur km2 frais janvier 2025')).forme, 'note');
   // la forme compte : un relevé de km n'est jamais candidat d'un virement de note
   r = juge([v('a', 'janvier 2025')], [KM('doc:1', ['2025-01'], 1000)]).par; // inventé
   assert.equal(r.a.raison, RAISONS_FRAIS.aucun);
