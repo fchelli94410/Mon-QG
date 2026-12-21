@@ -36,7 +36,10 @@ export async function jugerCases41(an, d = {}) {
   const faits = d.faits || creerFaits(stockageQgEtat());
   const [decl, ifu, avis, avisAvant, f2044, actif, banque] = await Promise.all([faits.jeuActif('declaration', an), faits.jeuActif('ifu', an), faits.jeuActif('avis', an), faits.jeuActif('avis', an - 1), faits.jeuActif('f2044', an), faits.jeuActif('cases41', an), (d.banque || lignesBanqueAn)(an)]);
   const val = (/** @type {any} */ j) => (j && j.valeur) || null;
-  const { jeu, fin } = jeuCases41(an, { decl: val(decl), ifu: val(ifu), avis: val(avis), avisAvant: val(avisAvant), f2044: val(f2044), banque, regles, connues }, d.maintenant || new Date());
+  // action 41c3 : comptes suivis détenus hors de France (liste fermée de config/perso.json), dates des comptes suivis
+  const ce = p.comptesEtranger && Array.isArray(p.comptesEtranger.comptes) ? p.comptesEtranger.comptes : null;
+  const etranger = ce ? ce.map((/** @type {any} */ x) => { const c = /** @type {any} */ (SUIVIS.comptes.find((/** @type {any} */ y) => y.id === x.id) || {}); return { id: x.id, organisme: x.organisme, debut: x.debut || c.debut || '0000-01-01', fin: x.fin ?? c.fin ?? null }; }) : null;
+  const { jeu, fin } = jeuCases41(an, { decl: val(decl), ifu: val(ifu), avis: val(avis), avisAvant: val(avisAvant), f2044: val(f2044), etranger, banque, regles, connues }, d.maintenant || new Date());
   const c = jeu[1].compteurs, deja = !!(actif && actif.cle === jeu[0]);
   const ecrites = deja ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
   return { ok: true, deja, cases: c.cases, justes: c.justes, ecarts: c.ecarts, aProuver: c.a_prouver, complet: jeu[1].complet, ecrites, ms: Date.now() - t0 };

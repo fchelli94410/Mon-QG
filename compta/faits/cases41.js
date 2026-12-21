@@ -8,6 +8,8 @@
 //   avance : crédits « avance » lus en banque l'année qui suit l'exercice (avance de janvier N+1, imputée sur l'impôt des
 //     revenus N, relecture 41c GRAVE) = case avance = avance imprimée sur l'avis de l'exercice.
 //   4BA : résultat (ligne 420, bénéfice) de la 2044 déposée, jeu « f2044 » complet (lignes lues, sommes imprimées justes).
+//   8UU : case cochée = au moins un compte à l'étranger imprimé (3916) ; chaque compte suivi détenu hors de France pendant
+//     l'exercice (config/perso.json papiersFiscaux.comptesEtranger, avec sa source) doit y être, sinon écart (oubli du 3916).
 //   6DE : « CSG déductible … pour l'imposition des revenus perçus en <exercice> » imprimée sur l'avis de l'an passé = 6DE.
 // Montants en centimes entiers.
 import { cleJeu, cleFin } from '../../api/_faits.js';
@@ -22,7 +24,8 @@ const net = (/** @type {string} */ l) => String(l || '').replace(/[\s|]+/g, '').
 /**
  * @param {number} an
  * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, f2044?: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
- *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[] }} e
+ *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[],
+ *   etranger?: { id: string, organisme: string, debut: string, fin: string | null }[] }} e
  *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice et de l'année suivante, tous les comptes suivis (null = non lues)
  */
 export function statutsCases41(an, e) {
@@ -83,6 +86,17 @@ export function statutsCases41(an, e) {
       const r = j.lecture.r420;
       if (!Number.isInteger(r) || r < 0) { ap(k, '2044 en déficit : report en 4BB/4BC pas encore codé'); continue; }
       cases.push(r === v ? { case: k, statut: 'juste', preuves: { f2044_420: r } } : { case: k, statut: 'écart', raison: 'ligne 420 de la 2044 ≠ 4BA', preuves: { f2044_420: r } });
+      continue;
+    }
+    if (k === '8UU') {
+      if (!e.etranger) { ap(k, 'liste des comptes suivis détenus à l\'étranger absente (config)'); continue; }
+      const declares = Array.isArray(l.comptes) ? l.comptes : [];
+      const detenus = e.etranger.filter((c) => c.debut <= `${an}-12-31` && (!c.fin || c.fin >= `${an}-01-01`));
+      const oublis = detenus.filter((c) => !declares.some((/** @type {any} */ d) => String(d.organisme || '').toLowerCase().includes(c.organisme.toLowerCase())));
+      const preuves = { declares: declares.length, detenus: detenus.map((c) => c.id) };
+      if (v !== 'X') { cases.push({ case: k, statut: 'à prouver', raison: '8UU imprimée sans coche lisible', preuves }); continue; }
+      if (!declares.length) { cases.push({ case: k, statut: 'écart', raison: '8UU cochée sans compte à l\'étranger imprimé (3916)', preuves }); continue; }
+      cases.push(oublis.length ? { case: k, statut: 'écart', raison: `compte détenu à l'étranger absent du 3916 : ${oublis.map((c) => c.id).join(', ')}`, preuves } : { case: k, statut: 'juste', preuves });
       continue;
     }
     if (k === '6DE') {

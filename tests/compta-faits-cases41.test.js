@@ -150,9 +150,21 @@ test('41c : serveur (jeux rangés + banque) puis 2e passage = 0 écriture ; robo
   assert.match(q[0], new RegExp(`date_op=gte\\.${AN}-01-01&date_op=lte\\.${AN + 1}-12-31`));
   // l'op avisfaits&sorte=cases41 mène au même calcul (aucune liste OneDrive)
   const r3 = await rangerAvis('jeton', AN, {}, { sorte: 'cases41', faits, banque: d.banque, maintenant: new Date('2026-05-04T00:00:00Z') });
-  assert.equal(r3.ok, true); assert.equal(r3.deja, true);
+  assert.equal(r3.ok, true); assert.equal(r3.cases, 7);
   /** @type {string[]} */ const log = [];
   assert.equal(await robot(AN, async (q) => { assert.match(q, /sorte=cases41/); return r1; }, (m) => log.push(m)), 0);
   assert.match(log[0], /7 case\(s\), 5 justes, 0 écarts, 2 à prouver/);
   assert.equal(await robot(AN, async () => ({ ok: false, erreur: 'refus' }), (m) => log.push(m)), 1);
+});
+
+test('41c3 : 8UU cochée = juste si chaque compte suivi détenu à l\'étranger est imprimé au 3916 ; oubli = écart', () => {
+  const decl = (/** @type {Record<string, any>} */ cases) => ({ lecture: { cases, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [], admin: {}, comptes: [] } });
+  const avec = (/** @type {any[]} */ comptes, /** @type {any} */ etranger) => { const d = decl({ '8UU': 'X' }); d.lecture.comptes = comptes; return statut(statutsCases41(AN, { ...base(), decl: d, etranger }), '8UU'); };
+  const neo = [{ id: 'neo-courant', organisme: 'neobanque', debut: `${AN}-01-01`, fin: null }];
+  assert.equal(avec([{ nature: 'Compte courant', organisme: 'NEOBANQUE SE' }, { nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo).statut, 'juste');
+  const oubli = avec([{ nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo);
+  assert.equal(oubli.statut, 'écart'); assert.match(oubli.raison, /neo-courant/);
+  assert.equal(avec([], neo).statut, 'écart', 'cochée sans compte imprimé');
+  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], [{ ...neo[0], fin: `${AN - 1}-06-30` }]).statut, 'juste', 'compte fermé avant l\'exercice');
+  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], undefined).statut, 'à prouver', 'liste absente');
 });
