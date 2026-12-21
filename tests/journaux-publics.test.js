@@ -108,3 +108,30 @@ test('règle 11 : FEC, grand livre LMNP 2025 et exports des plateformes ne sont 
   assert.deepEqual(reels.filter((f) => !f.endsWith('.enc')), [], 'relevés et papiers en clair interdits (dépôt public)');
   assert.match(lire('.gitignore'), /tests\/donnees\/lmnp-fec-2025\.txt/);
 });
+
+// Lot 9.1 (21/12/2026, étape 9) : le garde compta (compta/garde/, .github/workflows/compta-garde.yml) a un journal public ;
+// il n'imprime que des noms de la liste fermée, des entiers et des codes (jamais une valeur, une clé, une empreinte, un corps).
+test('lot 9.1 : compta/garde/ n’imprime que par une seule fonction, sans assert, corps, clé ni valeur', () => {
+  const fichiers = readdirSync(join(RACINE, 'compta/garde')).filter((f) => /\.(m?js)$/.test(f));
+  assert.ok(fichiers.includes('garde.mjs'), 'compta/garde/garde.mjs présent');
+  for (const f of fichiers) {
+    const s = sansCommentaires(lire('compta/garde/' + f));
+    assert.doesNotMatch(s, /node:assert|from 'assert'|require\(/, f + ' : pas de node:assert (un échec imprimerait les valeurs comparées)');
+    const sorties = s.match(/console\.\w+\(|process\.std(out|err)\.write/g) || [];
+    assert.deepEqual(sorties, ['console.log('], f + ' : une seule sortie, la fonction de journal par défaut');
+    assert.match(s, /const ecrire = \(\/\*\* @type \{string\} \*\/ l\) => console\.log\(l\);/, f + ' : la sortie ne reçoit que des lignes déjà formées');
+    assert.doesNotMatch(s, /JSON\.stringify\([^)]*\)\s*\)|\.message\b|\.stack\b|\.erreur\b/, f + ' : ni corps, ni message d’erreur, ni pile');
+  }
+});
+
+test('lot 9.1 : compta-garde.yml — lancement à la main seul, jeton OIDC en lecture, aucun secret ni artefact, entrée par env', () => {
+  const y = lire('.github/workflows/compta-garde.yml');
+  const on = y.slice(y.indexOf('\non:'), y.indexOf('\npermissions:'));
+  assert.match(on, /workflow_dispatch:/);
+  assert.doesNotMatch(on, /schedule|workflow_run|push|pull_request|deployment_status|repository_dispatch/, 'workflow_dispatch seul au lot 9.1');
+  assert.match(y, /\npermissions:\n {2}contents: read\n {2}id-token: write\n/);
+  assert.doesNotMatch(y, /secrets\.|upload-artifact|run:[^\n]*\$\{\{/, 'aucun secret, aucun artefact, aucune entrée collée dans la commande');
+  assert.match(y, /\n {10}AN: \$\{\{ inputs\.an \}\}\n {8}run: /, 'entrée « an » passée par env');
+  assert.match(y, /run: node compta\/garde\/garde\.mjs --an="\$\{AN:-\$\(\( \$\(date \+%Y\) - 1 \)\)\}"/);
+  assert.doesNotMatch(y, /set -x|ACTIONS_STEP_DEBUG|curl /);
+});

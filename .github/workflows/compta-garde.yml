@@ -1,0 +1,31 @@
+# Garde compta (étape 9, lot 9.1 : MESURE seulement ; cause-profonde/etape-9/methode-v3.md § 7.1). Sans IA, lecture seule.
+# Appelle /api/compta?op=gardecompta (api/_compta_garde.js, réservée à ce workflow sur main par api/_compta_acces.js) : version
+# déployée, puis nombre de clés, octets et ms par préfixe de la base des faits (un appel par préfixe). Rien n'est écrit.
+# Lancement à la main seulement (workflow_dispatch) au lot 9.1 ; ni schedule ni workflow_run avant le lot 9.3.
+# Journal public : noms de la liste fermée, entiers et codes seulement (tests/journaux-publics.test.js).
+name: Garde compta
+on:
+  workflow_dispatch:
+    inputs:
+      an:
+        description: 'année mesurée (vide = année passée)'
+        required: false
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-garde
+  cancel-in-progress: false
+jobs:
+  garde:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Mesurer la base des faits
+        env:
+          AN: ${{ inputs.an }}
+        run: node compta/garde/garde.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"

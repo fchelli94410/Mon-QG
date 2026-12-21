@@ -1,6 +1,8 @@
 // /api/compta : journal de banque de la compta reconstruite (docs/PLAN-RECONSTRUCTION.md, étape 2B). Réservé au robot GitHub
 // « Journal de banque » (.github/workflows/compta-journal.yml), sur main : jeton OIDC signé par GitHub, vérifié ici.
 //   GET  ?op=etat                      tables présentes, relevés et lignes chargés, lignes sans relevé connu
+//   GET  ?op=gardecompta&mode=version|mesure  lot 9.1 : garde compta (compta-garde.yml seul), lecture seule, schéma fermé
+//   Lot 9.1 : chaque op n'est permise qu'aux workflows de api/_compta_acces.js (etat, journal, releves, pdf : les 3 robots compta)
 //   GET  ?op=releves&an=AAAA           relevés des comptes suivis (dossiers AAAA et AAAA+1)
 //   GET  ?op=pdf&compte=ID&id=ITEM     le PDF d'un relevé d'un compte suivi (base64) et son empreinte
 //   POST ?op=charger                   { compte, id, lecture } : ajout seul, après contrôle de l'empreinte et du juge ;
@@ -61,6 +63,17 @@ export default async function handler(req, res) {
   const u = new URL(req.url, 'http://x').searchParams, op = u.get('op');
   const j = await import('./_compta_journal.js');
   try {
+    // lot 9.1 : op permise au seul workflow appelant (api/_compta_acces.js, table complète testée), avant OneDrive, Outlook et la base
+    const { opAutorisee, ACCES_COMPTA } = await import('./_compta_acces.js');
+    if (!Object.hasOwn(ACCES_COMPTA, String(op))) return send(res, 400, { ok: false, erreur: 'op inconnue' });
+    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot' });
+    if (op === 'gardecompta') {
+      // lot 9.1 : garde compta, lecture seule ; schéma fermé contrôlé avant l'envoi ; erreur = code seul, jamais le message (F-4)
+      const { repondreGarde } = await import('./_compta_garde.js');
+      const { creerFaits, stockageQgEtat } = await import('./_faits.js');
+      const r = await repondreGarde({ mode: u.get('mode'), quoi: u.get('quoi'), an: u.get('an') }, { faits: creerFaits(stockageQgEtat()) });
+      return send(res, r.statut, r.corps);
+    }
     if (op === 'etat') return send(res, 200, await j.etatJournal());
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');

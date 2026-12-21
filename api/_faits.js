@@ -83,7 +83,7 @@ export function valeurDoc(v) {
   verifier(['texte', 'ocr', 'tableur'].includes(v.origine), 'doc : origine = texte, ocr ou tableur');
   return { ...v };
 }
-const FORME = {
+export const FORME = {
   doc: /^doc:[0-9a-f]{64}:[A-Za-z0-9._-]{1,40}$/,
   fait: /^fait:[a-z][a-z0-9-]{0,39}:[0-9a-f]{64}:(p[1-9]\d*r[1-9]\d*|o\d+):[A-Za-z0-9._-]{1,40}$/,
   jeu: /^jeu:([a-z][a-z0-9-]{0,39}):(\d{4}):[0-9a-f]{64}$/,

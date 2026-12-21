@@ -1,0 +1,30 @@
+// Lot 9.1 (21/12/2026, étape 9, relecture de la méthode v3, M-C) : quel workflow GitHub de main peut appeler quelle op de
+// /api/compta. Fonction PURE, testée sur la table complète (tests/compta-garde.test.js) ; api/compta.js l'appelle juste après
+// vientDeGithub (api/_direct.js : signature, dépôt et ref main), avant tout accès à OneDrive, Outlook ou à la base.
+// job_workflow_ref = « <propriétaire>/<dépôt>/.github/workflows/<fichier>@refs/heads/main », lu dans le jeton OIDC signé.
+// Les gardes déjà écrites op par op dans api/compta.js restent en place (même règle, en double : la plus stricte gagne).
+const robots = (/** @type {string} */ noms) => new RegExp(`/\\.github/workflows/compta-(${noms})\\.yml@refs/heads/main$`);
+const TROIS = robots('intermediaires|journal|classement');
+const CLASSEMENT = robots('classement');
+const JOURNAL = robots('journal');
+const INTERMEDIAIRES = robots('intermediaires');
+const GARDE = robots('garde');
+
+/** op → workflows permis ; une op absente de la table est refusée */
+export const ACCES_COMPTA = Object.freeze({
+  // lot 9.1 : jusque-là ouvertes à tout workflow de main ; appelants (grep) : compta/preuves/charger.mjs et classement.mjs
+  etat: TROIS, journal: TROIS, releves: TROIS, pdf: TROIS,
+  lignes: TROIS, pieces: TROIS, piece: TROIS, piecesbiens: TROIS, piecebien: TROIS, empreintes: TROIS, fec: TROIS,
+  fecfaits: TROIS, plateformefaits: TROIS, gerantfaits: TROIS, facturefaits: TROIS, relevefaits: TROIS,
+  mailspieces: CLASSEMENT, mailpj: CLASSEMENT, basebanque: CLASSEMENT, piecesrobot: CLASSEMENT, liassejuge: CLASSEMENT,
+  nuitsfaits: INTERMEDIAIRES,
+  charger: JOURNAL,
+  // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
+  gardecompta: GARDE
+});
+
+/** @param {string | null} op @param {string} jobWorkflowRef @returns {boolean} */
+export function opAutorisee(op, jobWorkflowRef) {
+  if (!Object.hasOwn(ACCES_COMPTA, String(op))) return false;
+  return ACCES_COMPTA[/** @type {keyof typeof ACCES_COMPTA} */ (String(op))].test(String(jobWorkflowRef || ''));
+}
