@@ -1,7 +1,12 @@
 {
-  "_note": "Journal des questions comptables posées à Franck (métrique 16 du tableau « travail pro », demande du 21/12/2026) : un choix de méthode est tranché par la règle et sa source, jamais demandé. Chaque question posée depuis la date « depuis » est écrite ici, même par erreur. Texte seulement, aucun montant ni nom de personne.",
+  "_note": "Journal des questions comptables posées à Franck (métrique 16 du tableau « travail pro », demande du 21/12/2026) : un choix de méthode est tranché par la règle et sa source, jamais demandé. Chaque question posée depuis la date « depuis » est écrite ici, même par erreur. Texte seulement, aucun montant ni nom de personne. Tenu par le coordinateur du projet (qui seul écrit à Franck) et contrôlé à chaque relecture de lot. « depuis » = début de la période mesurée : il ne bouge qu'au début d'un nouveau bloc de la feuille de route, par un lot relu ; une faute passée reste visible jusque-là.",
   "depuis": "2026-12-21",
   "questions": [
-    { "date": "2026-12-21", "sujet": "ménage Cleerz de juillet : facture ou rapport", "comptable": true, "source": "message du coordinateur du 21/12/2026" }
+    {
+      "date": "2026-12-21",
+      "sujet": "ménage Cleerz de juillet : facture ou rapport",
+      "comptable": true,
+      "source": "message du coordinateur du 21/12/2026"
+    }
   ]
 }

@@ -1,10 +1,77 @@
 {
-  "_note": "Journal des choix comptables (métrique 15 du tableau « travail pro », 3e rôle demandé par Franck le 21/12/2026 : expert-comptable senior). Chaque choix : la règle appliquée, sa source officielle (PCG, BOFiP, CGI…) et le verdict d'un relecteur expert-comptable indépendant (« pro » avec son identifiant). Vide = « à écrire » / « à relire », jamais deviné. Texte seulement, aucun montant ni nom de personne.",
+  "_note": "Journal des choix comptables (métrique 15 du tableau « travail pro », 3e rôle demandé par Franck le 21/12/2026 : expert-comptable senior). Chaque choix : la règle appliquée, sa source officielle (PCG, BOFiP, CGI…) et le verdict d'un relecteur expert-comptable indépendant (« pro » avec son identifiant). Vide = « à écrire » / « à relire », jamais deviné. Texte seulement, aucun montant ni nom de personne. Le programme ne contrôle que la forme de la source (PCG, CGI, BOI…) ; son exactitude est contrôlée par le relecteur expert-comptable, dont le rapport est cité (champ rapport) et qui n'est pas l'auteur du choix. Source vide = « à écrire ».",
   "choix": [
-    { "id": "tva-exigibilite-services", "date": "2026-12-21", "choix": "TVA collectée d'une société qui vend des services : due à l'encaissement, sauf option pour les débits prouvée par écrit", "source": "CGI art. 269-2-c", "verdict": "", "relecteur": "" },
-    { "id": "quote-part-prorata-temps", "date": "2026-12-21", "choix": "Bien loué une partie de l'année seulement : charges retenues au prorata du temps de location", "source": "BOI-BIC-CHAMP-40-20 § 59", "verdict": "", "relecteur": "" },
-    { "id": "a-nouveaux-bilan-depose", "date": "2026-12-21", "choix": "À-nouveaux de l'année N = bilan N-1 déposé, sans retouche ; une erreur passée se corrige dans l'année de sa découverte", "source": "PCG art. 112-2 ; CGI art. 38-4 bis", "verdict": "", "relecteur": "" },
-    { "id": "repli-prudent", "date": "2026-12-21", "choix": "Dépense sans pièce : non déduite ; recette vue en banque : comptée", "source": "", "verdict": "", "relecteur": "" },
-    { "id": "part-studio-tantiemes", "date": "2026-12-21", "choix": "Charges et prêt communs à plusieurs lots : part du lot loué = ses tantièmes sur le total imprimé de l'acte", "source": "", "verdict": "", "relecteur": "" }
+    {
+      "id": "tva-exigibilite-services",
+      "date": "2026-12-21",
+      "choix": "TVA collectée d'une société qui vend des services : due à l'encaissement, sauf option pour les débits (déclarée au service des impôts, mention « d'après les débits » sur les factures)",
+      "source": "CGI art. 269-2-c",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "a-nouveaux-bilan-cloture",
+      "date": "2026-12-21",
+      "choix": "Bilan d'ouverture de l'année N = bilan de clôture de N-1, avant répartition",
+      "source": "PCG art. 112-2",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "correction-erreur-comptable",
+      "date": "2026-12-21",
+      "choix": "Erreur comptable d'une année passée : corrigée dans le résultat de l'année où elle est constatée",
+      "source": "PCG art. 122-5",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "correction-erreur-fiscale",
+      "date": "2026-12-21",
+      "choix": "Erreur d'un exercice non prescrit : corrigée par déclaration rectificative de cet exercice ; bilan d'ouverture du premier exercice non prescrit intangible",
+      "source": "CGI art. 38-4 bis ; BOI-BIC-BASE-40-20-10",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "usage-prive-partiel",
+      "date": "2026-12-21",
+      "choix": "Bien loué en partie et utilisé en partie à titre privé : clé de répartition des charges",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "repli-prudent",
+      "date": "2026-12-21",
+      "choix": "Dépense sans pièce : non déduite ; recette vue en banque : comptée",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "part-pret-prix-acte",
+      "date": "2026-12-21",
+      "choix": "Prêt commun à plusieurs lots : part du lot loué = prix du lot / prix total des lots de l'acte",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    },
+    {
+      "id": "part-charges-tantiemes",
+      "date": "2026-12-21",
+      "choix": "Charges de copropriété : part du lot loué = tantièmes du lot lus sur l'appel de fonds",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": ""
+    }
   ]
 }

@@ -59,11 +59,13 @@ const SOURCE_OFFICIELLE = /\b(?:PCG|CGI|LPF|BOFiP|ANC)\b|\bBOI-[A-Z]|Code de com
 /** journal des choix comptables : sans source officielle, sans verdict « pro » d'un relecteur nommé */
 export function decisionsCompta(j = lireConfig('decisions-compta.json')) {
   const choix = j.choix || [];
-  return { choix, sansSource: choix.filter((c) => !SOURCE_OFFICIELLE.test(c.source || '')).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim()).map((c) => c.id) };
+  return { choix, sansSource: choix.filter((c) => !SOURCE_OFFICIELLE.test(c.source || '')).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.rapport || '').trim() || c.relecteur === c.auteur).map((c) => c.id) };
 }
 /** questions comptables posées à Franck depuis la date du journal */
 export function questionsFranck(j = lireConfig('questions-franck.json')) {
-  return { depuis: j.depuis, comptables: (j.questions || []).filter((q) => q.comptable !== false && q.date >= j.depuis).map((q) => `${q.date} ${q.sujet}`) };
+  // journal abîmé (date ou liste absente) : compté comme une question, jamais vert par défaut
+  if (!/^\d{4}-\d\d-\d\d$/.test(j.depuis || '') || !Array.isArray(j.questions)) return { depuis: j.depuis, comptables: ['journal illisible'] };
+  return { depuis: j.depuis, comptables: j.questions.filter((q) => q.comptable !== false && q.date >= j.depuis).map((q) => `${q.date} ${q.sujet}`) };
 }
 /** les 16 métriques @returns {{ id: string, nom: string, vert: boolean, valeur: string, source: string }[]} */
 export function metriques() {

@@ -58,8 +58,12 @@ import fs from 'node:fs';
 function require_(/** @type {string} */ f) { return fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); }
 
 test('métriques 15 et 16 : choix comptable sans source ou sans verdict, question comptable à Franck (exemples inventés)', () => {
-  const d = decisionsCompta({ choix: [{ id: 'a', source: 'CGI art. 1', verdict: 'pro', relecteur: 'r1' }, { id: 'b', source: 'idée', verdict: 'pro', relecteur: 'r1' }, { id: 'c', source: 'PCG art. 1', verdict: 'pro', relecteur: '' }] });
-  assert.deepEqual([d.sansSource, d.sansVerdict], [['b'], ['c']]);
+  const d = decisionsCompta({ choix: [{ id: 'a', source: 'CGI art. 1', verdict: 'pro', relecteur: 'r1', rapport: 'docs/x.md' }, { id: 'b', source: 'idée', verdict: 'pro', relecteur: 'r1', rapport: 'docs/x.md' }, { id: 'c', source: 'PCG art. 1', verdict: 'pro', relecteur: '' }, { id: 'd', source: 'PCG art. 1', verdict: 'pro', relecteur: 'r1' }, { id: 'e', source: 'PCG art. 1', verdict: 'pro', relecteur: 'r1', auteur: 'r1', rapport: 'docs/x.md' }] });
+  assert.deepEqual([d.sansSource, d.sansVerdict], [['b'], ['c', 'd', 'e']]);
+  assert.deepEqual(questionsFranck({ questions: [] }).comptables, ['journal illisible'], 'date « depuis » absente : jamais vert');
+  assert.deepEqual(questionsFranck({ depuis: '2026-12-21' }).comptables, ['journal illisible'], 'liste absente : jamais vert');
+  const ids = decisionsCompta().choix.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length, 'identifiants de choix uniques');
   assert.deepEqual(questionsFranck({ depuis: '2026-12-21', questions: [{ date: '2026-12-20', sujet: 'x', comptable: true }, { date: '2026-12-22', sujet: 'y', comptable: true }, { date: '2026-12-22', sujet: 'z', comptable: false }] }).comptables, ['2026-12-22 y']);
-  for (const c of decisionsCompta().choix) assert.ok(c.id && c.choix && 'source' in c && 'verdict' in c && 'relecteur' in c, `choix ${c.id} incomplet`);
+  for (const c of decisionsCompta().choix) assert.ok(c.id && c.choix && 'source' in c && 'verdict' in c && 'relecteur' in c && 'rapport' in c, `choix ${c.id} incomplet`);
 });
