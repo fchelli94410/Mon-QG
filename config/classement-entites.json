@@ -11,7 +11,7 @@
       "prets": [
         {
           "id": "fci-pret-ca",
-          "source": "Échéances « Ech Prêt … Capital / Intérêts / Com Gar Eta » du relevé du compte courant ; tableau d'amortissement lu au lot 31b."
+          "source": "Échéances « Ech Prêt … Capital / Intérêts / Com Gar Eta » du relevé du compte courant. Lot FCI-31b-2 (21/12/2026) : recherche faite (chercher_document, 215 - Banque 2024-2026, 212 - Contrats, archives) : contrat 2020 et attestations seulement, AUCUN tableau d'amortissement ni attestation de l'exercice : aucun document de prêt configuré, lignes à prouver."
         }
       ],
       "regles": [
@@ -165,11 +165,52 @@
           "source": "Relevés CA 2025 : virements à des fournisseurs (« portify », « courtage », « facture … ») et chèque émis. « Capex » = cabinet comptable (fournisseur lu dans les pièces), pas une société liée."
         }
       ],
-      "documents": {
-        "compte": "fci-ca-courant",
-        "motif": "^\\d{4}-\\d\\d - Frais bancaires \\(e-releve de factures\\) - FCI\\.pdf$",
-        "_source": "Lot FCI-31b-1 : relevés de factures mensuels CA des frais bancaires, rangés dans le dossier des relevés (215 - Banque/AAAA) ; lus en faits (compta/faits/releve-factures.js)"
-      }
+      "documents": [
+        {
+          "id": "factures",
+          "lecteur": "releve-factures-ca",
+          "compte": "fci-ca-courant",
+          "motif": "^\\d{4}-\\d\\d - Frais bancaires \\(e-releve de factures\\) - FCI\\.pdf$",
+          "familles": [
+            2
+          ],
+          "couverture": "mensuelle",
+          "_source": "Lot FCI-31b-1 : relevés de factures mensuels CA des frais bancaires, rangés dans le dossier des relevés (215 - Banque/AAAA) ; lus en faits (compta/faits/releve-factures.js)"
+        },
+        {
+          "id": "dat",
+          "lecteur": "releve-dat-ca",
+          "compte": "fci-ca-courant",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - Releve DAT CA - FCI\\.pdf$",
+          "familles": [
+            13
+          ],
+          "couverture": "annuelle",
+          "_source": "Lot FCI-31b-2 : relevé annuel des dépôts à terme CA (un bloc par contrat : intérêts nets versés de l'année, bruts, intérêts courus), rangé dans 215 - Banque/AAAA+1 ; lu en faits (compta/faits/releve-dat.js) ; lignes « Intérêts Dat … » reliées par total annuel imprimé (Note 31b-2 du plan action 31)."
+        },
+        {
+          "id": "epargne",
+          "lecteur": "releve-epargne-pro-ca",
+          "compte": "fci-ca-excedent",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - CA - e-Releve Annuel - Epargne Professionnelle - FCI\\.pdf$",
+          "familles": [
+            13
+          ],
+          "couverture": "annuelle",
+          "_source": "Lot FCI-31b-2 : relevé annuel du compte excédent professionnel CA (valorisations, mouvements de l'année, intérêts bruts versés), rangé dans 215 - Banque/AAAA+1 ; lu en faits (compta/faits/releve-epargne-pro.js) ; ligne « Intérêts De L'année » reliée par total annuel imprimé."
+        },
+        {
+          "id": "titres",
+          "lecteur": "historique-titres-ca",
+          "compte": "fci-ca-titres",
+          "motif": "^\\d{4} - CA - Historique des operations compte titres - FCI( \\(lu le [^)]*\\))?\\.csv$",
+          "familles": [
+            14
+          ],
+          "couverture": "annuelle",
+          "_source": "Lot FCI-31b-2 : historique annuel des opérations du compte-titres recopié par le robot du PC (pc/titres-cragr.mjs, D282, lecture seule), rangé dans 215 - Banque/AAAA ; lu en faits (compta/faits/historique-titres.js) ; une opération = une ligne du compte espèces titres. Un fichier « (lu le …) » = la banque a changé une ligne : historique à prouver."
+        }
+      ]
     },
     "CHELSY": {
       "comptes": [
