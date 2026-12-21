@@ -15,7 +15,8 @@ const sansBalises = (/** @type {string} */ x) => entites(x.replace(/<[^>]+>/g, '
 export function texteDocx(octets) {
   const p = lireZip(octets).find((x) => x.nom === 'word/document.xml');
   if (!p) throw new Error('document Word sans contenu (word/document.xml absent)');
-  const x = p.donnees.toString('utf8').replace(/<w:tab\b[^>]*\/>/g, '\t').replace(/<(w:br|w:cr)\b[^>]*\/>/g, '\n').replace(/<\/(w:p|w:tc)>/g, '\n');
+  // texte supprimé en suivi des modifications (w:del) jamais lu comme du texte vivant (relecture 1, FAIBLE)
+  const x = p.donnees.toString('utf8').replace(/<w:del\b[^>]*\/>/g, '').replace(/<w:del\b[\s\S]*?<\/w:del>/g, '').replace(/<w:tab\b[^>]*\/>/g, '\t').replace(/<(w:br|w:cr)\b[^>]*\/>/g, '\n').replace(/<\/(w:p|w:tc)>/g, '\n');
   return sansBalises(x).split('\n').map((l) => l.replace(/[ \u00a0]+$/g, '')).filter((l) => l.trim()).join('\n');
 }
 

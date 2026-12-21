@@ -116,16 +116,19 @@ function lireNote(texte) {
   // « 6 .10 » → « 6.10 » (montant corrigé)
   const corps = t.slice(debut).replace(/(\d)[ \t]+([.,]\d{1,2})(?!\d)/g, (m, a, b) => { corrections++; return `${a}${b}\u0001`; });
   const tokens = corps.split(/\s+/).filter(Boolean);
-  /** @type {{ date: string | null, mots: string[], montants: { c: number, corrige: boolean }[], pos: number }[]} */ const segs = [];
+  /** @type {{ date: string | null, hors?: boolean, mots: string[], montants: { c: number, corrige: boolean }[], pos: number }[]} */ const segs = [];
   let avant = false, pos = debut;
   for (const tk of tokens) {
     pos++;
     const marque = tk.includes('\u0001'), x = tk.replace(/\u0001/g, '');
     const dm = DATE_T.exec(x);
     if (dm) {
+      // relecture 1 (MOYEN 1) : année absente = celle de l'en-tête SEULEMENT pour une ligne du mois imprimé ; une date après le mois
+      // imprimé, ou sans année hors de ce mois, n'est pas devinée (ligne « hors période imprimée », document à prouver)
       const an = dm[3] ? (dm[3].length === 2 ? `20${dm[3]}` : dm[3]) : mois.slice(0, 4);
       const d = `${an}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`;
-      segs.push({ date: dateVraie(d) ? d : null, mots: [], montants: [], pos });
+      const hors = dateVraie(d) && ((!dm[3] && d.slice(0, 7) !== mois) || d.slice(0, 7) > mois);
+      segs.push({ date: dateVraie(d) && !hors ? d : null, hors, mots: [], montants: [], pos });
       continue;
     }
     const mm = MONTANT_T.exec(x);
@@ -148,7 +151,7 @@ function lireNote(texte) {
   else aProuver.push('total imprimé non lu (dernier montant de la note)');
   /** @type {{ date: string, montant: number, libelle: string, corrige: boolean, pos: number }[]} */ const lignes = [];
   for (const s of segs) {
-    if (!s.date) { aProuver.push('date d\'une ligne illisible'); continue; }
+    if (!s.date) { aProuver.push(/** @type {any} */ (s).hors ? 'date d\'une ligne hors de la période imprimée (après le mois, ou sans année hors du mois)' : 'date d\'une ligne illisible'); continue; }
     if (s.montants.length !== 1) { aProuver.push(s.montants.length ? 'ligne avec plusieurs montants' : 'ligne sans montant'); continue; }
     lignes.push({ date: s.date, montant: s.montants[0].c, libelle: s.mots.join(' ').slice(0, 120), corrige: s.montants[0].corrige, pos: s.pos });
   }

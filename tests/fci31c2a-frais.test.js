@@ -114,6 +114,10 @@ test('FCI31c2a-5 : note : lignes illisibles, total absent, en-tête absent ou do
   ko('FRAIS FCI 01/2025 Frais FCI 02/2025\n15/01 Repas 1.00 1.00', /en-tête/); // inventé
   ko('Déplacements de mars\n15/03 Paris', /forme non reconnue/);
   ko('', /texte vide/);
+  // relecture 1 (MOYEN 1) : date sans année hors du mois imprimé, ou après le mois : jamais devinée
+  ko('FRAIS FCI 12/2025\n02/01 Repas 1.00\n03/12 Taxi 2.00 3.00', /hors de la période imprimée/); // inventé
+  ko('Frais mars 2025\n01/04/25 Repas 1.00\n03/03 Taxi 2.00 3.00', /hors de la période imprimée/); // inventé
+  assert.deepEqual(lireNoteFrais('Frais octobre 2025\n13/09/25 Fourniture 1.00\n03/10 Taxi 2.00 3.00').aProuver, []); // inventé : dépense du mois précédent datée avec son année
   // OCR : jamais une preuve
   assert.ok(faitsNoteFrais({ texte: NOTE_DOC, octetsSha: sha('n'), nom: 'n', id: 'i', origine: 'ocr' }).aProuver.some((m) => /OCR/.test(m)));
 });
@@ -186,7 +190,7 @@ test('FCI31c2a-8 : jeu documents-fci-frais : lus, non lus avec raison, hors moti
   assert.equal(r.nonLus, 1); assert.equal(r.horsMotif, 1); assert.equal(r.complet, false, 'un fichier non lu = incomplet');
   const j = (await s.faits.jeuActif('documents-fci-frais', 2025)).valeur;
   assert.deepEqual(j.non_lus, [{ id: 'x', nom: fichiers[2].nom, raison: 'non lu : outil absent' }]);
-  assert.match(j.hors_motif[0].raison, /non lu : justificatif/);
+  assert.match(j.hors_motif[0].raison, /non lu : nom hors motif/);
   assert.deepEqual(j.docs.map((d) => [d.forme, d.mois, d.lignes]), [['releve-km', '2025-01', 2], ['note', '2025-01', 4]]);
   assert.deepEqual(j.trous, []); assert.deepEqual(j.couverture, []);
   // 1er appel du passage suivant : le non lu est redemandé, les lus ne le sont pas ; tous lus = complet
@@ -216,6 +220,11 @@ test('FCI31c2a-9 : robot : texte par extension ; .doc par catdoc ; outil absent,
   assert.deepEqual(texteDocument(Buffer.from('x'), 'a.doc', { doc: () => { const e = new Error('x'); /** @type {any} */ (e).code = 'ENOENT'; throw e; } }), { nonLu: 'outil absent' });
   assert.deepEqual(texteDocument(Buffer.from('x'), 'a.doc', { doc: () => '  ' }), { nonLu: 'fichier illisible' });
   assert.deepEqual(texteDocument(Buffer.from('pas un zip'), 'a.docx', o), { nonLu: 'fichier illisible' });
+  assert.deepEqual(texteDocument(Buffer.from('  '), 'a.csv', o), { nonLu: 'fichier illisible' }); // relecture 1 (MOYEN 2)
+  assert.deepEqual(texteDocument(docx([]), 'a.docx', o), { nonLu: 'fichier illisible' });
+  // texte supprimé en suivi des modifications : non lu
+  const del = zip({ 'word/document.xml': '<w:document><w:body><w:p><w:del w:id="1"><w:r><w:delText>supprime</w:delText></w:r></w:del><w:r><w:t>garde</w:t></w:r></w:p></w:body></w:document>' });
+  assert.equal(texteDocx(del), 'garde');
   assert.throws(() => texteOffice(Buffer.from('x'), 'pptx'), /format non lu/);
   const src = fs.readFileSync(new URL('../.github/workflows/compta-journal.yml', import.meta.url), 'utf8');
   assert.match(src, /apt-get install[^\n]*catdoc/);

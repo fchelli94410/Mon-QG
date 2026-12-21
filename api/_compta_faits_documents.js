@@ -152,7 +152,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const manquants = fichiers.filter((/** @type {any} */ f) => !envoyes.some((e) => e.id === f.id)).map((/** @type {any} */ f) => ({ id: f.id, nom: f.nom }));
   // lot FCI-31c-2a : fichiers que le robot n'a pas pu lire (jamais rangés, redemandés au passage suivant) et fichiers hors motif
   const nonLus = envoyes.filter((e) => /** @type {any} */ (e).nonLu !== undefined).map((e) => ({ id: e.id, nom: parId.get(e.id).nom, raison: `non lu : ${/** @type {any} */ (e).nonLu}` }));
-  const horsMotif = (/** @type {any[]} */ (liste.horsMotif || [])).map((f) => ({ id: f.id, nom: f.nom, raison: 'non lu : justificatif ou facture de dépense (lien ligne à ligne au lot 31e)' }));
+  const horsMotif = (/** @type {any[]} */ (liste.horsMotif || [])).map((f) => ({ id: f.id, nom: f.nom, raison: 'non lu : nom hors motif (justificatif, facture, ou note mal nommée ; lien ligne à ligne au lot 31e)' }));
   // même PDF sous deux noms (même empreinte) : un seul document, les autres fichiers notés « doublons » (jamais lus deux fois)
   const tries = envoyes.filter((e) => /** @type {any} */ (e).nonLu === undefined).sort((x, y) => String(parId.get(x.id).nom).localeCompare(String(parId.get(y.id).nom)));
   /** @type {Map<string, any>} */ const uniques = new Map();

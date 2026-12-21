@@ -106,10 +106,12 @@ export const texteDuDoc = (/** @type {Buffer} */ octets) => execFileSync('catdoc
 export function texteDocument(octets, nom, outils = {}) {
   const ext = ((/\.([a-z0-9]{1,5})$/i.exec(String(nom)) || ['', ''])[1]).toLowerCase();
   try {
-    if (ext === 'csv') return { texte: octets.toString('utf8') };
+    // relecture 1 (MOYEN 2) : texte vide = jamais compté lu
+    const plein = (/** @type {string} */ t) => (t.trim() ? { texte: t } : { nonLu: 'fichier illisible' });
+    if (ext === 'csv') return plein(octets.toString('utf8'));
     if (ext === 'pdf') { const t = (outils.pdf || texteDuPdf)(octets); return estScan(t) ? { texte: (outils.ocr || texteOcrColonnes)(octets), origine: 'ocr' } : { texte: t }; }
-    if (ext === 'docx' || ext === 'xlsx' || ext === 'xlsm') return { texte: texteOffice(octets, ext) };
-    if (ext === 'doc') { const t = (outils.doc || texteDuDoc)(octets); return t.trim() ? { texte: t } : { nonLu: 'fichier illisible' }; }
+    if (ext === 'docx' || ext === 'xlsx' || ext === 'xlsm') return plein(texteOffice(octets, ext));
+    if (ext === 'doc') return plein((outils.doc || texteDuDoc)(octets));
     return { nonLu: 'format non lu' };
   } catch (e) {
     return { nonLu: /** @type {any} */ (e).code === 'ENOENT' ? 'outil absent' : 'fichier illisible' };
