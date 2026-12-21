@@ -1,0 +1,13 @@
+{
+  "lot": "31",
+  "objet": "Nuits louées par bien et par mois depuis les faits des plateformes (jeu « nuits »)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k), agent a840104b486657bb7",
+  "relecteur": "agent relecteur indépendant afb155ed02428b0bd (pro) ; méthode : abd33480e89ff0ecf (non), a07ddc806255f8df5 (non), aff725bcaadb3e659 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "59b5c320f0697e532d3fc404f32dd6274edf727e",
+  "relu": "c9e259026862d1d80ba07e2e89ad9da9572339d6",
+  "rapport": "docs/lots/LOT-31-relecture.md",
+  "rapport_sha256": "5b1269c7be6d783a106fc2a067bfc60e9caad5ed0b89a9d331f7787df239de33",
+  "tests": "tests/compta-lot31-nuits.test.js ; npm test complet sur c9e25902 : 5 215, 0 échec"
+}
