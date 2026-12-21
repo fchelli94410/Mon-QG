@@ -154,7 +154,7 @@ export const VIREMENT_J = 5;
  * Lot FCI-31a : LA fonction qui apparie deux lignes de banque de montants opposés au centime, à VIREMENT_J jours au plus
  * (virements internes de l'étape 4, annulations et lignes en face d'une entité). Chaque ligne est prise une seule fois ; les
  * lignes déjà dans « pris » (famille précédente) ne sont plus candidates.
- *   ordre « glouton » (étape 4, inchangé) : chaque débit de l'exercice, dans l'ordre reçu, prend la candidate la plus proche ;
+ *   ordre « glouton » (étape 4, inchangé) : chaque débit de l'exercice, dans l'ordre reçu, prend la candidate la plus proche (depart ignoré) ;
  *   ordre « paires » : toutes les paires possibles triées par écart de jours, puis date, puis id, prises dans cet ordre
  *     (aucune jambe volée par une ligne lue plus tôt) ; depart « tous » : débits ET crédits de l'exercice.
  * @param {{ id?: string, date: string, montant: number, compte: string, libelle: string, annee: boolean }[]} it

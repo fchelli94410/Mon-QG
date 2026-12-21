@@ -149,3 +149,17 @@ test('FCI31a-9 (relecture) : statut inconnu refusé ; lignes des autres comptes 
   assert.match(urls[0], /date_op=gte\.2025-01-01&date_op=lte\.2025-12-31/); assert.match(urls[1], /offset=1000/);
   assert.doesNotMatch(urls[0], /fci-ca-/); assert.match(urls[0], /compte=in\.\(/);
 });
+
+test('FCI31a-10 (relecture 2) : tiers différent en ligne de suite ou objet générique = jamais une annulation', () => {
+  const j = jugerBanqueEntite({ an: 2025, cfg: CFG, lignes: [
+    L('c|1|1', 'fci-ca-courant', '2025-07-21', -800, '21.07 Virement Web | Alpha Sas'),
+    L('c|1|2', 'fci-ca-courant', '2025-07-22', 800, '22.07 Annul. Virement Web | Beta Sas'),
+    L('c|1|3', 'fci-ca-courant', '2025-08-21', -500, '21.08 Virement Web'),
+    L('c|1|4', 'fci-ca-courant', '2025-08-22', 500, '22.08 Annul. Web'),
+    L('c|1|5', 'fci-ca-courant', '2025-09-21', -300, '21.09 Virement Vir Inst vers Gamma | ¨'),
+    L('c|1|6', 'fci-ca-courant', '2025-09-21', 300, '21.09 Annul. Vir Inst vers Gamma | ¨ | ¨')
+  ] });
+  const s = Object.fromEntries(j.lignes.map((l) => [l.id, l.statut]));
+  for (const id of ['c|1|1', 'c|1|2', 'c|1|3', 'c|1|4']) assert.equal(s[id], 'a-prouver', id);
+  assert.equal(s['c|1|5'], 'annulee'); assert.equal(s['c|1|6'], 'annulee');
+});

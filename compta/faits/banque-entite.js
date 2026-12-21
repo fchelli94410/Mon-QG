@@ -3,7 +3,7 @@
 // (api/_faits.js). Population = lignes du journal de banque (compta_lignes) des relevés du jeu « releves-<entité> », datées de
 // l'exercice. Une ligne = une entrée, un seul statut dans une liste fermée :
 //   « reliee »     : preuve au centime dans la base (virement entre deux comptes de l'entité, les deux jambes lues) ;
-//   « annulee »    : virement rejeté et son annulation (même compte, montants opposés, ≤ VIREMENT_J jours, un mot du tiers commun) ;
+//   « annulee »    : virement rejeté et son annulation (même compte, montants opposés, ≤ VIREMENT_J jours, même objet imprimé nommant un destinataire, ou mot du tiers commun sur la 1re ligne) ;
 //   « a-prouver »  : tout le reste, avec sa raison (table RAISONS, fermée, par famille de preuve du plan).
 // Règles : config/classement-entites.json (LA fonction classer de compta/preuves/classement.js, première règle qui gagne).
 // Appariements : LA fonction apparierVirements, appelée une fois par famille, dans l'ordre 9 → 8 → 6/10/11 (une ligne prise par
@@ -42,11 +42,14 @@ export const RAISONS = {
 };
 const SANS_REGLE = 'aucune règle écrite ne couvre ce libellé (rien par défaut)';
 /** mots qui ne désignent pas un tiers : jamais « mot commun » d'une annulation */
-const VIDES = new Set(['annul', 'virement', 'vir', 'inst', 'vers', 'web', 'rejet', 'prlv', 'sepa', 'avis', 'fact']);
+const VIDES = new Set(['annul', 'virement', 'vir', 'inst', 'vers', 'web', 'rejet', 'prlv', 'sepa', 'avis', 'fact', 'sas', 'sarl', 'eurl', 'sasu', 'sci', 'ste', 'societe', 'des', 'les', 'pour']);
 const mots = (/** @type {string} */ l, /** @type {Set<string>} */ hors = new Set()) => new Set(sansPied(String(l)).split('|')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !VIDES.has(m) && !hors.has(m) && !/^\d+$/.test(m)));
 
 /** objet imprimé d'un virement sans date de valeur, « Annul. » ni « Virement » : « Annul. Vir Inst vers X » = « Virement Vir Inst vers X » */
-const objet = (/** @type {string} */ l) => sansPied(String(l)).split('|')[0].toLowerCase().replace(/^\d\d\.\d\d\s+/, '').replace(/^annul\.?\s*/, '').replace(/^virement\s+/, '').replace(/\s+/g, ' ').trim();
+const objet = (/** @type {string} */ l) => sansPied(String(l)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\d\d\.\d\d\s+/, '').replace(/^annul\.?\s*/, '').replace(/^virement\s+/, '')
+  .split('|').map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => /[a-z]/.test(x)).join(' | ');
+/** l'objet désigne un destinataire : au moins un mot hors mots génériques (VIDES) ; le nom de l'entité compte (virement vers elle-même) */
+const objetNomme = (/** @type {string} */ o) => mots(o).size > 0;
 
 /** règles de l'entité (null si l'entité n'a pas de règles) @param {string} entite */
 export const reglesDe = (entite) => REGLES.entites[entite] || null;
@@ -68,8 +71,9 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg }) {
     return { id: l.id, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, annee: String(l.date).startsWith(`${an}`), regle: k.regle, type: k.categorie ? k.categorie.type : null, famille: r ? r.famille : null };
   });
   const pris = new Set(), statut = new Map(), enFace = new Map();
-  // famille 9 : annulation ↔ virement rejeté, même compte, même objet imprimé ou un mot du tiers commun (hors nom de l'entité, config motsNonTiers) ; débits ET crédits de l'exercice partent
-  const p9 = apparierVirements(it, { predicat: (x, y) => x.compte === y.compte && (x.famille === 9) !== (y.famille === 9) && (objet(x.libelle) === objet(y.libelle) || [...mots(x.libelle, hors)].some((m) => mots(y.libelle, hors).has(m))), depart: 'tous', ordre: 'paires', pris });
+  // famille 9 : annulation ↔ virement rejeté, même compte, et soit même objet imprimé (libellé entier sans pied, au moins un mot
+  // qui nomme le destinataire), soit un mot du tiers commun sur la 1re ligne (hors mots génériques et nom de l'entité, config motsNonTiers) ; débits ET crédits de l'exercice partent
+  const p9 = apparierVirements(it, { predicat: (x, y) => x.compte === y.compte && (x.famille === 9) !== (y.famille === 9) && ((objet(x.libelle) === objet(y.libelle) && objetNomme(objet(x.libelle))) || [...mots(x.libelle, hors)].some((m) => mots(y.libelle, hors).has(m))), depart: 'tous', ordre: 'paires', pris });
   for (const [i, k] of p9) { statut.set(i, 'annulee'); statut.set(k, 'annulee'); }
   // famille 8 : deux jambes de type interne sur deux comptes de l'entité
   const p8 = apparierVirements(it, { predicat: (x, y) => x.famille === 8 && y.famille === 8 && x.compte !== y.compte, depart: 'debits', ordre: 'paires', pris });
@@ -108,7 +112,7 @@ export function jeuBanqueEntite(entite, an, e, maintenant) {
   const j = jugerBanqueEntite({ an, lignes: e.lignes, autres: e.autres || [], cfg });
   const nom = nomJeuClassement(entite);
   const contenu = {
-    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, mot du tiers commun) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
+    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé nommant un destinataire ou mot du tiers commun sur la 1re ligne) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
     version_code: VERSION_BANQUE_ENTITE,
     entite, config_sha: empreinteConfig(cfg), releves: e.releves,
     colonnes: COLONNES, lignes: j.lignes.map((l) => COLONNES.map((c) => /** @type {any} */ (l)[c] ?? null)),
