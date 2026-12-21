@@ -14,7 +14,7 @@ function dat(/** @type {string} */ avant, /** @type {string} */ apres, capital =
   const p1 = ['                    RELEVÉ ANNUEL DÉPÔT À TERME', `                    SITUATION AU ${apres}`, 'SYNTHÈSE DE VOTRE CONTRAT',
     droite('   DAT FICTIF        01.01.2020   01.01.2030', `${capital}     ${capital}`)].join('\n');
   const p2 = ['                    DÉTAIL DE VOS PRODUITS', droite('   Echéance au 01.01.2030', 'Mouvements              Solde'),
-    droite(`   VALORISATION EN CAPITAL DE VOTRE DAT AU ${avant}`, '1 000,00'),
+    droite(`   VALORISATION EN CAPITAL DE VOTRE DAT AU ${avant}`, '1 000,00'), // inventé
     droite(`   VALORISATION EN CAPITAL DE VOTRE DAT AU ${apres}`, capital)].join('\n');
   return `${p1}\n\f${p2}\n`;
 }

@@ -11,7 +11,9 @@
 // Réponses en comptes seulement (journal public du robot).
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_RELEVES } from '../compta/faits/releves.js';
-import { comptesDe, ENTITES, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
+import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
+import { facturesControlees } from './_compta_faits_documents.js';
+import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 export const MAX_TEXTE = 400000; // texte d'un relevé : quelques dizaines de Ko ; au-delà, refusé (jamais coupé)
@@ -93,7 +95,7 @@ export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP')
     // relecture 1 (GRAVE) : historique absent (année rangée avant le lot 38, ou écriture échouée) = écrit, même si le jeu est complet
     const sansHisto = !(await faits.jeuActif(nom.replace(/^releves/, 'journal-banque'), an).catch(() => null));
     const h = v.complet && !sansHisto ? { ecrites: 0 } : await historiqueJournal(an, envoyes.map((e) => e.empreinte), faits, nom, d.journal || journalDesReleves, d.maintenant || new Date());
-    return { ok: true, deja: true, releves: envoyes.length, aLire: [], aProuver: v.a_prouver.length, docsSansFait: v.docs_sans_fait, complet: v.complet, ecrites: h.ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0 };
+    return { ok: true, deja: true, releves: envoyes.length, aLire: [], aProuver: v.a_prouver.length, docsSansFait: v.docs_sans_fait, complet: v.complet, ecrites: h.ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0, ...(await classementApres(an, entite, faits, d)) };
   }
   // tout est contrôlé AVANT la moindre écriture : texte, banque, empreinte du PDF re-téléchargé
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE) return { ok: false, erreur: 'texte d\'un relevé trop long : rien écrit' };
@@ -122,7 +124,47 @@ export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP')
   const h = await historiqueJournal(an, envoyes.map((e) => e.empreinte), faits, nom, d.journal || journalDesReleves, d.maintenant || new Date(), journal);
   ecrites += h.ecrites;
   const j = jeu[1];
-  return { ok: true, deja: false, releves: envoyes.length, lus: nouveaux.size, aLire: [], aProuver: j.a_prouver.length, docsSansFait: j.docs_sans_fait, complet: j.complet, ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0 };
+  return { ok: true, deja: false, releves: envoyes.length, lus: nouveaux.size, aLire: [], aProuver: j.a_prouver.length, docsSansFait: j.docs_sans_fait, complet: j.complet, ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0, ...(await classementApres(an, entite, faits, d)) };
+}
+
+/** lot FCI-31a : après les relevés d'une entité qui a des règles, son jeu « classement-<entité> » (jamais LMNP, jamais en test injecté) */
+async function classementApres(/** @type {number} */ an, /** @type {string} */ entite, /** @type {any} */ faits, /** @type {any} */ d) {
+  if (entite === 'LMNP' || d.comptes || !reglesDe(entite)) return {};
+  try { return { classement: await rangerClassementEntite(an, entite, { faits, maintenant: d.maintenant }) }; } catch (e) { return { classement: { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) } }; }
+}
+
+/**
+ * Lot FCI-31a : jeu « classement-<entité> » = statut de chaque ligne de banque de l'exercice (compta/faits/banque-entite.js).
+ * Population = lignes du journal de banque des relevés du jeu « releves-<entité> » actif, qui doit être complet (sinon rien écrit).
+ * @param {number} an @param {string} entite
+ * @param {{ faits?: ReturnType<typeof creerFaits>, journal?: typeof journalDesReleves, autres?: (an: number, entite: string) => Promise<any[]>, maintenant?: Date }} [d]
+ */
+export async function rangerClassementEntite(an, entite, d = {}) {
+  if (entite === 'LMNP' || !reglesDe(entite)) return { ok: false, erreur: 'entité sans règles de classement' };
+  const faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuClassement(entite);
+  const [rel, actif] = await Promise.all([faits.jeuActif(nomJeu(entite), an), faits.jeuActif(nom, an)]);
+  if (!rel || !rel.valeur.complet) return { ok: false, erreur: 'relevés de l\'exercice incomplets : classement non calculé' };
+  const docs = /** @type {any[]} */ (rel.valeur.docs);
+  const journal = await (d.journal || journalDesReleves)(docs.map((x) => x.doc.split(':')[1]));
+  if (docs.some((x) => !journal.has(x.doc.split(':')[1]))) return { ok: false, erreur: 'relevé absent du journal de banque : classement non calculé' };
+  const lignes = docs.flatMap((x) => { const sha = x.doc.split(':')[1]; return /** @type {any} */ (journal.get(sha)).lignes.map((/** @type {any} */ l) => ({ id: `${x.compte}|${sha}|${l.rang}`, compte: x.compte, date: l.date_op, montant: l.montant, libelle: l.libelle })); });
+  const autres = await (d.autres || lignesAutresComptes)(an, entite);
+  const docs2 = await facturesControlees(an, entite, faits); // lot FCI-31b-1 : relevés de factures contrôlés (famille 2)
+  const { jeu, fin, juge } = jeuBanqueEntite(entite, an, { lignes, autres, releves: rel.cle, ...docs2 }, d.maintenant || new Date());
+  const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
+  return { ok: true, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.length, ecrites };
+}
+
+/** lignes de l'exercice des comptes suivis d'AUTRES entités (jambes en face des familles 6/10/11) */
+export async function lignesAutresComptes(/** @type {number} */ an, /** @type {string} */ entite, base = rest) {
+  const ids = SUIVIS.comptes.map((/** @type {any} */ c) => c.id).filter((/** @type {string} */ id) => !comptesDe(entite).some((c) => c.id === id));
+  const v = encodeURIComponent(VERSION_LECTEUR), out = [];
+  for (let o = 0; ids.length; o += 1000) {
+    const p = (await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${ids.join(',')})&date_op=gte.${an}-01-01&date_op=lte.${an}-12-31&select=compte,releve,rang,date_op,montant,libelle&order=id&limit=1000&offset=${o}`)) || [];
+    out.push(...p.map((/** @type {any} */ l) => ({ id: `${l.compte}|${l.releve}|${l.rang}`, compte: l.compte, date: l.date_op, montant: Number(l.montant), libelle: l.libelle })));
+    if (p.length < 1000) break;
+  }
+  return out;
 }
 
 /**
@@ -141,4 +183,19 @@ export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat()), ent
       statut: prouve ? 'prouve' : 'a-prouver', solde_ouverture: c.solde_ouverture, releves: c.releves.length, raisons };
   });
   return { jeu: actif.cle, complet: j.complet, compteurs: j.compteurs, a_prouver: j.a_prouver, lignes };
+}
+
+/**
+ * Lot FCI-31a, chercher_base table « banque » d'une entité : lignes du jeu actif « classement-<entité> », aucun calcul ici.
+ * @param {number} an @param {string} entite @param {{ statut?: string, mois?: string }} a @param {string} q @param {ReturnType<typeof creerFaits>} faits
+ */
+export async function chercherBanqueEntite(an, entite, a, q, faits) {
+  if (!reglesDe(entite)) return { erreur: `domaine sans règles de classement (connus : lmnp, perso, ${ENTITES.filter((x) => reglesDe(x)).map((x) => x.toLowerCase()).join(', ')})` };
+  if (a.statut && !STATUTS.includes(a.statut)) return { erreur: `statut inconnu (${STATUTS.join(', ')})` };
+  const actif = await faits.jeuActif(nomJeuClassement(entite), an);
+  if (!actif) return { lignes: [], enPlus: { jeu: null, complet: false, note: 'aucun passage complet du robot « Journal de banque » pour cette entité et cet exercice' } };
+  const j = actif.valeur, bas = (/** @type {any} */ x) => String(x ?? '').toLowerCase();
+  const lignes = j.lignes.map((/** @type {any[]} */ r) => Object.fromEntries(j.colonnes.map((/** @type {string} */ c, /** @type {number} */ i) => [c, r[i]])))
+    .filter((/** @type {any} */ l) => (!a.statut || l.statut === a.statut) && (!a.mois || String(l.date).startsWith(`${an}-${String(a.mois).padStart(2, '0')}`)) && (!q || [l.libelle, l.regle, l.raison, l.compte].some((x) => bas(x).includes(bas(q)))));
+  return { lignes, enPlus: { jeu: actif.cle, complet: j.complet, compteurs: j.compteurs, montants: j.montants, montant_est: 'montant signé de la ligne de banque (centimes, débit < 0) ; statut fermé reliee / annulee / a-prouver + raison (compta/faits/banque-entite.js)' } };
 }

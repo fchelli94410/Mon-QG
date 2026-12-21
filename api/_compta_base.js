@@ -556,6 +556,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       const l = parPiece.get(p.cle);
       return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && Array.isArray(l.lignes) ? { lignes_banque: l.lignes } : {}), ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
     });
+  } else if (table === 'banque' && domaine && !['lmnp', 'perso'].includes(String(domaine))) { const r = await (await import('./_compta_faits_releves.js')).chercherBanqueEntite(an, String(domaine).toUpperCase(), a, q, faits || faitsDe(depot)); if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus); // lot FCI-31a : jeu « classement-<entité> »
   } else if (table === 'banque') {
     const [b, vs, li] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`), depot.etatLire(`base-liens:${an}`)]);
     // relecture 1 (MOYEN) : verdicts rendus seulement s'ils ont été calculés avec CES lignes et CES liens ; relecture 2 (GRAVE) :
@@ -567,8 +568,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       return x ? { ...l, verdict: x.verdict, raison: x.raison, pieces: x.pieces } : l; })
       .filter((/** @type {any} */ l) => filtre(l, [l.libelle], l.date) && (!a.verdict || l.verdict === a.verdict));
     if (frais) { /** @type {Record<string, number>} */ const cv = Object.fromEntries(VERDICTS.map((v) => [v, 0])); for (const l of lignes) if (l.verdict) cv[l.verdict]++; enPlus.compte_verdicts = cv; }
-    if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque est rangé par compte (filtrer par type ou bien)';
-    if (b && b.maj) enPlus.maj = b.maj;
+    if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque LMNP est rangé par compte (filtrer par type ou bien)'; if (b && b.maj) enPlus.maj = b.maj;
   } else if (table === 'plateformes') {
     // lot base 3 : vue à plat du jeu actif (faits rangés en ajout seul), aucun calcul ici ; q = nom de la plateforme
     // lot base 3g : noms connus = sources de la config rangées en faits (export ou factures), par id ou nom de lecteur

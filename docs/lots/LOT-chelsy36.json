@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy36",
+  "objet": "statut de chaque ligne de banque de Chelsy Invest : règles entites.CHELSY sur le moteur commun du lot FCI-31a, famille 16 notaire (feuille de route, action 36)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a226d3295dfc85454",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3ffad7bad24052c06dd2637d13e7d2dff013e220",
+  "relu": "9e30148c79ec11270b54eb61b5020c0d5c9075bc",
+  "rapport": "docs/lots/LOT-chelsy36-relecture.md",
+  "rapport_sha256": "21aecc1e2d9baee1add01feac6b2c910472ce2110cceb727a38ed148253572c8"
+}

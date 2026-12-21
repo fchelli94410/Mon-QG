@@ -28,7 +28,7 @@ async function jeton() {
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|cacherobot|fecfaits|plateformefaits|gerantfaits|relevefaits|avisfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|cacherobot|fecfaits|plateformefaits|gerantfaits|relevefaits|documentsfaits|avisfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;
@@ -79,6 +79,47 @@ export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log =
   } catch (e) { log(`ÉCART faits des relevés : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
 }
 
+/** requête du PDF d'un compte suivi (relevé, copie ou document suivi) */
+const requetePdf = (/** @type {string} */ compte, /** @type {string} */ id, suite = '') => `op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(id)}${suite}`;
+
+/**
+ * Lot FCI-31b-1 : documents suivis de l'entité (relevés de factures des frais bancaires) rangés en faits (op documentsfaits,
+ * api/_compta_faits_documents.js). Le serveur liste les fichiers ; seuls ceux qu'il demande (jamais rangés) sont téléchargés, lus
+ * (pdftotext -layout ; un scan donne « format non lu », document à prouver) et envoyés ensemble. Erreur = 1 écart (journal en comptes seulement). Retourne 0 ou 1.
+ * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log]
+ * @param {(octets: Buffer) => string} [texteDe]
+ */
+export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf) {
+  try {
+    const l = await appel(`op=documents&an=${an}&entite=${entite}`);
+    if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
+    const q = `op=documentsfaits&an=${an}&entite=${entite}`;
+    /** @type {{ id: string, empreinte: string, texte?: string }[]} */ const meta = [];
+    /** @type {Map<string, Buffer>} */ const octetsDe = new Map();
+    const compte = l.compte;
+    let erreurs = 0;
+    for (const f of l.fichiers) {
+      const p = await appel(requetePdf(compte, f.id, `&document=${entite}`));
+      if (!p.ok) { erreurs++; continue; }
+      const octets = Buffer.from(p.pdf, 'base64');
+      const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
+      if (empreinte !== p.empreinte) { erreurs++; continue; }
+      meta.push({ id: f.id, empreinte }); octetsDe.set(empreinte, octets);
+    }
+    if (erreurs) log(`ÉCART documents : ${erreurs} fichier(s) injoignable(s) ou changé(s) pendant le téléchargement (comptés manquants)`);
+    let r = await appel(q, { documents: meta });
+    // texte extrait seulement pour les documents que le serveur demande (jamais rangés) : un document n'est lu qu'une fois
+    if (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
+      const demandes = new Set(r.aLire);
+      r = await appel(q, { documents: meta.map((m) => (demandes.has(m.empreinte) ? { ...m, texte: texteDe(/** @type {Buffer} */ (octetsDe.get(m.empreinte))) } : m)) });
+    }
+    if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); return 1; }
+    const c = r.classement || {};
+    log(`documents : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.complet ? ', complet' : ''} ; classement : ${c.ok ? `${c.reliees} reliée(s), ${c.aProuver} à prouver, ${c.facturesSansLigne} facture(s) sans ligne` : sansChiffre(c.erreur)}`);
+    return erreurs || !r.complet ? 1 : 0;
+  } catch (e) { log(`ÉCART documents : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
+}
+
 /**
  * Compare une lecture fraîche aux lignes de la base (juge rejouable, règle 11). Raisons SANS montant.
  * @param {any} lecture @param {{ releve: any, lignes: any[] }} base
@@ -123,7 +164,7 @@ export function copieDe(x, lectures) {
 }
 
 /** PDF d'un relevé suivi (ou, lot Chelsy-35, d'une copie : « copie=1 », jamais chargée) par l'appli */
-const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(`op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(id)}${copie ? '&copie=1' : ''}`);
+const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(requetePdf(compte, id, copie ? '&copie=1' : ''));
 
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
@@ -211,6 +252,7 @@ async function main() {
     if ((c.copies || []).length) console.log(`${c.id} : ${(c.copies || []).length} copie(s), ${exactes} même PDF qu'un relevé lu, ${lectures} même lecture qu'un relevé lu`);
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
+  if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE); // lot FCI-31b-1 : après les relevés (le classement les lit)
   const etat = await appli('op=etat');
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;

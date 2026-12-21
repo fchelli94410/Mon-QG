@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31a",
+  "objet": "statut de chaque ligne de banque FCI 2025 (reliee / annulee / a-prouver + raison) : règles config/classement-entites.json, appariement unique apparierVirements 9 → 8 → 6/10/11, jeu classement-fci, chercher_base banque domaine fci ; LMNP inchangé",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a641c906d1c614891",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "968c11a71867cb1cceb9e02dd7355bff883ece1b",
+  "relu": "080e31a27eb65d5fb1ef525bb141d3acc9f4f886",
+  "rapport": "docs/lots/LOT-FCI-31a-relecture.md",
+  "rapport_sha256": "2087201843241f76fa4fe02fc2650b1b07728e77993f4e95caed21e9351586cf"
+}
