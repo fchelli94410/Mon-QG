@@ -26,7 +26,7 @@ const net = (/** @type {string} */ l) => String(l || '').replace(/[\s|]+/g, '').
  * @param {number} an
  * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, f2044?: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
  *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[],
- *   etranger?: { etablies: string[], comptes: { id: string, organisme: string, annees: string[] }[] } | null }} e
+ *   etranger?: { etablies: string[], comptes: { id: string, motif: string, annees: string[] }[] } | null }} e
  *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice et de l'année suivante, tous les comptes suivis (null = non lues)
  */
 export function statutsCases41(an, e) {
@@ -90,15 +90,21 @@ export function statutsCases41(an, e) {
       continue;
     }
     if (k === '8UU') {
-      // relecture 41c3 (GRAVE) : détention lue par exercice (jamais déduite des dates de suivi compta)
-      if (!e.etranger || !e.etranger.etablies.includes(String(an))) { ap(k, 'comptes détenus à l\'étranger pendant l\'exercice non établis (config)'); continue; }
+      // relecture 41c3 (GRAVE) : détention lue par exercice (jamais déduite des dates de suivi compta) ; un oubli PROUVÉ (compte
+      // détenu absent du 3916) est un écart même si la liste n'est pas complète ; « juste » seulement si la liste de l'exercice est
+      // établie complète ET que chaque compte imprimé y correspond
+      if (!e.etranger) { ap(k, 'comptes détenus à l\'étranger absents des réglages (config)'); continue; }
       const declares = Array.isArray(l.comptes) ? l.comptes : [];
       const detenus = e.etranger.comptes.filter((c) => c.annees.includes(String(an)));
-      const oublis = detenus.filter((c) => !declares.some((/** @type {any} */ d) => String(d.organisme || '').toLowerCase().includes(c.organisme.toLowerCase())));
+      const de = (/** @type {any} */ d, /** @type {{ motif: string }} */ c) => new RegExp(c.motif, 'i').test(String(d.organisme || ''));
+      const oublis = detenus.filter((c) => !declares.some((/** @type {any} */ d) => de(d, c)));
       const preuves = { declares: declares.length, detenus: detenus.map((c) => c.id) };
       if (v !== 'X') { cases.push({ case: k, statut: 'à prouver', raison: '8UU imprimée sans coche lisible', preuves }); continue; }
       if (!declares.length) { cases.push({ case: k, statut: 'écart', raison: '8UU cochée sans compte à l\'étranger imprimé (3916)', preuves }); continue; }
-      cases.push(oublis.length ? { case: k, statut: 'écart', raison: `compte détenu à l'étranger absent du 3916 : ${oublis.map((c) => c.id).join(', ')}`, preuves } : { case: k, statut: 'juste', preuves });
+      if (oublis.length) { cases.push({ case: k, statut: 'écart', raison: `compte détenu à l'étranger absent du 3916 : ${oublis.map((c) => c.id).join(', ')}`, preuves }); continue; }
+      if (!e.etranger.etablies.includes(String(an))) { cases.push({ case: k, statut: 'à prouver', raison: 'liste des comptes détenus à l\'étranger pendant l\'exercice non établie complète (config)', preuves }); continue; }
+      if (declares.some((/** @type {any} */ d) => !detenus.some((c) => de(d, c)))) { cases.push({ case: k, statut: 'à prouver', raison: 'compte imprimé au 3916 absent de la liste des comptes détenus : liste incomplète', preuves }); continue; }
+      cases.push({ case: k, statut: 'juste', preuves });
       continue;
     }
     if (k === '6DE') {
@@ -112,9 +118,9 @@ export function statutsCases41(an, e) {
     ap(k, 'preuve de cette case pas encore codée (action 41c, lots suivants)');
   }
   // relecture 41c3 (MOYEN) : 8UU absente alors qu'un compte à l'étranger est détenu = oubli (8UU et 3916)
-  if (!imprimees.includes('8UU') && e.connues.includes('8UU') && e.etranger && e.etranger.etablies.includes(String(an))) {
+  if (!imprimees.includes('8UU') && e.connues.includes('8UU') && e.etranger) {
     const detenus = e.etranger.comptes.filter((c) => c.annees.includes(String(an)));
-    if (detenus.length) cases.push({ case: '8UU', statut: 'écart', raison: `8UU non cochée alors qu'un compte est détenu à l'étranger : ${detenus.map((c) => c.id).join(', ')}` });
+    if (detenus.length) cases.push({ case: '8UU', statut: 'écart', raison: `8UU non cochée alors qu'un compte est détenu à l'étranger : ${detenus.map((c) => c.id).join(', ')}`, preuves: { declares: 0, detenus: detenus.map((c) => c.id) } });
   }
   return { cases, raison: null };
 }

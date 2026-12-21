@@ -150,7 +150,9 @@ test('41c : serveur (jeux rangés + banque) puis 2e passage = 0 écriture ; robo
   assert.match(q[0], new RegExp(`date_op=gte\\.${AN}-01-01&date_op=lte\\.${AN + 1}-12-31`));
   // l'op avisfaits&sorte=cases41 mène au même calcul (aucune liste OneDrive)
   const r3 = await rangerAvis('jeton', AN, {}, { sorte: 'cases41', faits, banque: d.banque, maintenant: new Date('2026-05-04T00:00:00Z') });
-  assert.equal(r3.ok, true); assert.equal(r3.deja, true);
+  assert.equal(r3.ok, true);
+  const r4 = await rangerAvis('jeton', AN, {}, { sorte: 'cases41', faits, banque: d.banque, maintenant: new Date('2026-05-05T00:00:00Z') });
+  assert.equal(r4.deja, true); assert.equal(r4.ecrites, 0);
   /** @type {string[]} */ const log = [];
   assert.equal(await robot(AN, async (q) => { assert.match(q, /sorte=cases41/); return r1; }, (m) => log.push(m)), 0);
   assert.match(log[0], /7 case\(s\), 5 justes, 0 écarts, 2 à prouver/);
@@ -160,17 +162,21 @@ test('41c : serveur (jeux rangés + banque) puis 2e passage = 0 écriture ; robo
 test('41c3 : 8UU cochée = juste si chaque compte suivi détenu à l\'étranger est imprimé au 3916 ; oubli = écart', () => {
   const decl = (/** @type {Record<string, any>} */ cases) => ({ lecture: { cases, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [], admin: {}, comptes: [] } });
   const avec = (/** @type {any[]} */ comptes, /** @type {any} */ etranger) => { const d = decl({ '8UU': 'X' }); d.lecture.comptes = comptes; return statut(statutsCases41(AN, { ...base(), decl: d, etranger }), '8UU'); };
-  const neo = { etablies: [String(AN)], comptes: [{ id: 'neo-courant', organisme: 'neobanque', annees: [String(AN)] }] };
-  assert.equal(avec([{ nature: 'Compte courant', organisme: 'NEOBANQUE SE' }, { nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo).statut, 'juste');
+  const neo = { etablies: [String(AN)], comptes: [{ id: 'neo-courant', motif: '\\bneobanque\\b', annees: [String(AN)] }] };
+  const neo2 = { ...neo, comptes: [...neo.comptes, { id: 'pf', motif: 'plateforme', annees: [String(AN)] }] };
+  assert.equal(avec([{ nature: 'Compte courant', organisme: 'NEOBANQUE SE' }, { nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo2).statut, 'juste');
+  assert.equal(avec([{ nature: 'Compte courant', organisme: 'NEOBANQUE SE' }, { nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo).statut, 'à prouver', 'compte imprimé hors liste : liste incomplète');
   const oubli = avec([{ nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo);
   assert.equal(oubli.statut, 'écart'); assert.match(oubli.raison, /neo-courant/);
   assert.equal(avec([], neo).statut, 'écart', 'cochée sans compte imprimé');
-  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], { ...neo, comptes: [{ ...neo.comptes[0], annees: [String(AN - 1)] }] }).statut, 'juste', 'compte non détenu pendant l\'exercice');
+  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], { ...neo2, comptes: [{ ...neo.comptes[0], annees: [String(AN - 1)] }, neo2.comptes[1]] }).statut, 'juste', 'compte non détenu pendant l\'exercice');
   assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], undefined).statut, 'à prouver', 'liste absente');
-  assert.equal(avec([{ nature: 'x', organisme: 'neobanque' }], { ...neo, etablies: [String(AN - 1)] }).statut, 'à prouver', 'détention non établie pour l\'exercice');
+  assert.equal(avec([{ nature: 'x', organisme: 'neobanque' }], { ...neo, etablies: [String(AN - 1)] }).statut, 'à prouver', 'liste non établie complète pour l\'exercice');
+  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], { ...neo, etablies: [] }).statut, 'écart', 'oubli prouvé même liste incomplète');
   // coche illisible ; 8UU non imprimée alors qu'un compte est détenu = écart (oubli)
   const d2 = decl({ '8UU': 'Y' }); assert.equal(statut(statutsCases41(AN, { ...base(), decl: d2, etranger: neo }), '8UU').statut, 'à prouver');
   const sans = statut(statutsCases41(AN, { ...base(), decl: decl({ '4BA': 100 }), etranger: neo }), '8UU');
   assert.equal(sans.statut, 'écart'); assert.match(sans.raison, /non cochée/);
   assert.equal(statut(statutsCases41(AN, { ...base(), decl: decl({ '4BA': 100 }), etranger: { ...neo, comptes: [] } }), '8UU'), undefined);
+  assert.equal(statut(statutsCases41(AN, { ...base(), decl: decl({ '4BA': 100 }), etranger: { ...neo, etablies: [] } }), '8UU').statut, 'écart', '8UU oubliée, compte détenu prouvé');
 });
