@@ -53,6 +53,13 @@ function sauvegardeExemple() {
     insert into qg_historique (table_nom, element_id, action, avant, apres, par) values ('qg_taches', '1', 'maj', '{"titre":"a"}', '{"titre":"b","liste":[1,2,null]}', 'claude'), ('qg_taches', '2', 'creation', null, '{}', 'franck');
     insert into qg_etat (cle, valeur) values ('pointage', '{"dernier":"2026-12-05","n":3}'), ('vide', null);
     insert into qg_pieces (id, nom, dossier, modifie, type_doc, periode, montant_centimes, bien, confiance, source) values ('01ABC!123', '2020-07-02 - VENTE « Ben » - Courbevoie.pdf', 'Immo/X/1 - Achat', '2026-10-21 00:00:00+00', 'acte', null, 25000000, 'lehavre', 0.95, 'contenu');`);
+  // action 73 (21/12/2026) : journal de banque compta sauvegardé et restauré (données INVENTÉES)
+  psql('postgres', `do $$ begin if not exists (select from pg_roles where rolname = 'anon') then create role anon nologin; end if; if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if; end $$`);
+  execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', src, '-f', join(RACINE, 'docs/schema-compta-journal.sql')], { env, stdio: 'ignore' });
+  const e = 'a'.repeat(64);
+  psql(src, `insert into compta_releves (empreinte, version_lecteur, version_code, compte, banque, fichier, du, au, ancien, nouveau, total_debit, total_credit, operations) values ('${e}', 'releves-x', 'abc', 'compte-fictif', 'CA', 'Banques/X/2025/releve.pdf', '2025-01-01', '2025-01-31', 100, 150, 0, 50, 1);
+    insert into compta_lignes (releve, version_lecteur, version_code, compte, rang, date_op, montant, libelle, page) values ('${e}', 'releves-x', 'abc', 'compte-fictif', 1, '2025-01-15', 50, 'VIREMENT FICTIF « x »', 1);
+    insert into qg_etat (cle, valeur) values ('base-liasse:2025', '{"cases":[{"statut":"prouvee"},{"statut":"a-prouver"},{"statut":"prouvee"}]}');`); // inventé
   const dos = join(tmp, 'sauvegarde');
   execFileSync('mkdir', ['-p', dos]);
   for (const t of TABLES_SAUVEGARDE) writeFileSync(join(dos, `${t}.jsonl`), psql(src, `select to_jsonb(t) from ${t} t order by 1::text`));
@@ -71,6 +78,12 @@ test('sauvegarde restaurée dans une base vide : mêmes lignes, mêmes valeurs, 
   assert.equal(psql(db, `select detail from qg_taches where cle = 'appeler fideliance'`), psql('qg_source', `select detail from qg_taches where cle = 'appeler fideliance'`));
   // après restauration, la base fonctionne : un nouvel historique ne heurte pas les numéros restaurés
   psql(db, `insert into qg_historique (table_nom, action) values ('qg_taches', 'test')`);
+  // action 73 : journal de banque restauré (relevé puis lignes), compteurs compta relus dans la base restaurée
+  assert.match(r.stdout, /compta_releves : 1 lignes restaurées, identiques : ok/);
+  assert.match(r.stdout, /compta_lignes : 1 lignes restaurées, identiques : ok/);
+  assert.match(r.stdout, /compteurs restaurés : relevés 1 ; lignes 1 : identiques à la sauvegarde/);
+  assert.match(r.stdout, /compteurs restaurés : base-liasse:2025 prouvées 2 sur 3 : identiques à la sauvegarde/);
+  psql(db, `insert into compta_lignes (releve, version_lecteur, version_code, compte, rang, date_op, montant, libelle, page) values ('${'a'.repeat(64)}', 'releves-x', 'abc', 'compte-fictif', 2, '2025-01-16', -5, 'x', 1)`); // inventé
 });
 
 test('sauvegarde avec une colonne que la base ne connaît pas : échec (donnée qui serait perdue)', () => {

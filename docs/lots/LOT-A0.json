@@ -1,0 +1,12 @@
+{
+  "lot": "A0",
+  "objet": "sauvegarde et restauration du journal de banque compta (action 73), repli prudent du classement (action 16)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant a9ae4cb5a443e4042",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "575e4c5c684806cc165fadfe4b5f2131f9c73e22",
+  "relu": "826af4c878712f068804ac45ef56fbd50ffd406b",
+  "rapport": "docs/lots/LOT-A0-relecture.md",
+  "rapport_sha256": "ced9a9f2b3696cd5a17a25383da6baaa7e86750a40b775ccdaaaeacc11378f4c"
+}
