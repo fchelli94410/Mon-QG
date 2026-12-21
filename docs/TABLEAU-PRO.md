@@ -4,7 +4,7 @@ Généré par scripts/tableau-pro.mjs. Vert : 4 sur 16.
 
 | N° | Métrique | État | Valeur | Source | Raison si rouge |
 |---|---|---|---|---|---|
-| 1 | Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques | vert | 76 actions dont 59 ouvertes ; sans « fini quand » : 0 ; ouvertes sans date prévue : 0 ; numéros en double : 0 ; sans état : 0 | docs/FEUILLE-DE-ROUTE.md |  |
+| 1 | Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques | vert | 79 actions dont 62 ouvertes ; sans « fini quand » : 0 ; ouvertes sans date prévue : 0 ; numéros en double : 0 ; sans état : 0 | docs/FEUILLE-DE-ROUTE.md |  |
 | 2 | Plan relu « pro » (ligne « Relecture : pro (date, relecteur) ») | vert | oui | docs/FEUILLE-DE-ROUTE.md |  |
 | 3 | 0 action ✅ rouverte | vert | 0 | historique git de docs/FEUILLE-DE-ROUTE.md |  |
 | 4 | Écart durée prévue / réelle ≤ 30 % | rouge | non mesuré | journal des actions (à créer) | Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route. |
@@ -12,7 +12,7 @@ Généré par scripts/tableau-pro.mjs. Vert : 4 sur 16.
 | 6 | 0 question hors liste, 0 changement sans ordre écrit | rouge | non mesuré | journal du coordinateur | Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme. |
 | 7 | 0 chiffre sans lien vers sa preuve | rouge | non mesuré | rapports de relecture | Contrôlé par chaque relecteur de lot, pas encore par programme. |
 | 8 | Tests 0 échec et chaque règle compta testée | rouge | non mesuré | recette + tableau règle ↔ test (à créer) | Tests : 0 échec vérifié par la recette ; tableau règle ↔ test pas encore construit. |
-| 9 | Aucune mise en ligne sans « pro » | vert | 46 fiches de lot, 0 sans « pro » | docs/lots/*.json + scripts/controle-lot.mjs (recette) |  |
+| 9 | Aucune mise en ligne sans « pro » | vert | 47 fiches de lot, 0 sans « pro » | docs/lots/*.json + scripts/controle-lot.mjs (recette) |  |
 | 10 | Rapprochement bancaire à 0,00 par compte et par mois | rouge | non mesuré | base (soldes) | Rapprochement par compte et par mois : en base (robot « Journal de banque »), pas encore lu par ce tableau. |
 | 11 | Débit = crédit, 0 doublon, réimport = 0 ligne | rouge | non mesuré | base (journal) | Débit = crédit et 0 doublon : contrôlés en base par les robots, pas encore lus par ce tableau. |
 | 12 | Lignes de banque avec pièce ou « à prouver » | rouge | non mesuré | base (liens) | Lignes de banque avec pièce ou « à prouver » : en base (base-liens), pas encore lues par ce tableau. |
