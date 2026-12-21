@@ -17,7 +17,11 @@ test('lot 35 : mois de la ligne du gérant en toutes lettres avec l’année ent
   assert.equal(moisDuLibelle('Appel de fonds du 2ème Trim 25'), null);
   assert.equal(moisDuLibelle('Appel de Fonds 15/07/2025'), null, 'pas le 1er du mois : illisible');
   assert.equal(moisDuLibelle('Appel de Fonds 01/13/2025'), null, 'mois impossible');
-  assert.equal(moisDuLibelle('Appel de Fonds Juin 2025 Juillet 2025'), '2025-06', 'première forme lue seulement');
+  assert.equal(moisDuLibelle('Appel de Fonds Juin 2025 Juillet 2025'), null, 'deux mois : illisible');
+  assert.equal(moisDuLibelle('12/09/2025 QUUX AB - Appel de fonds - 01/09/2025 au 30/11/2025'), null, 'période, pas un mois (relecture)');
+  assert.equal(moisDuLibelle('Appel de fonds du 01/01/2025 au 31/12/2025'), null);
+  assert.equal(moisDuLibelle('Appel de fonds Juin 2025 au Aout 2025'), null);
+  assert.equal(moisDuLibelle('Appel de Fonds 01/07/2025 01/08/2025'), null, 'deux dates : illisible');
 });
 
 const TABLEAU = (lots, mois = 'novembre') => `Appel de fonds\n     du 01 ${mois} 2025\n\nDétails de vos charges provisionnelles :\n\n${lots.map(([n, v]) => `    ${n}      Provision pour charges courantes\n        99,00 €    7 / 10000    1,00 €\n    Lot     (Charges générales)\n\n    ${n}      Provision pour fonds travaux\n        9,00 €    7 / 10000    0,10 €\n\n    Total du lot        ${v} €\n`).join('\n')}`;
@@ -34,6 +38,13 @@ test('lot 35 : part du lot lue dans le tableau « Total du lot » et mois « du 
   const mele = 'Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n  1,00 €\n\n  8   Provision pour charges\n  2,00 €\n\n  Total du lot   3,00 €\n';
   assert.equal(partDuLot(mele, '8'), null);
   assert.equal(partDuLot(mele, '7'), null);
+  // relecture : une ligne d'un autre lot avec un autre mot, ou « Lot 8 … », rend le bloc illisible
+  assert.equal(partDuLot('Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  8   Travaux ascenseur\n\n  Total du lot   3,00 €\n', '7'), null);
+  assert.equal(partDuLot('Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  Lot 8   Provision\n\n  Total du lot   3,00 €\n', '7'), null);
+  // en-tête avant le tableau titré : ignoré ; sans titre, un numéro d'en-tête rend le 1er bloc illisible
+  const entete = '12 Rue Exemple\nAppel de fonds du 01 mars 2025\nDétails de vos charges provisionnelles :\n  7   Provision\n   8 108,00 €  7 / 10000  1,00 €\n  Total du lot   1,00 €\n';
+  assert.deepEqual(partDuLot(entete, '7'), { montant: 100, mois: '2025-03' });
+  assert.equal(partDuLot(entete.replace('Détails de vos charges provisionnelles :\n', ''), '7'), null);
 });
 
 test('lot 35 : période imprimée : une seule période distincte, sinon rien', () => {
@@ -64,6 +75,9 @@ test('lot 35 : règle « période » refusée : montant différent, période dif
   assert.equal(m[1].gerant, undefined, 'montant différent : jamais');
   const v = relierGerants({ pieces: ps, liens: ps.map((p) => lien(p.cle)), gerants: G([L('f1', 4321, { libelle: 'AUTRE SARL - 01/09/2025 au 30/11/2025' })]), alias: ALIAS, periodes: new Map([['b', '2025-09-01/2025-11-30']]) });
   assert.ok(v.every((x) => x.gerant === undefined), 'vendeur absent du libellé : jamais');
+  // relecture : une autre pièce candidate au même montant SANS période lue n'est pas écartée : aucune
+  const r = relierGerants({ pieces: ps, liens: ps.map((p) => lien(p.cle)), gerants: G([L('f1', 4321)]), alias: ALIAS, periodes: new Map([['b', '2025-09-01/2025-11-30']]) });
+  assert.ok(r.every((x) => x.gerant === undefined), 'rivale sans période');
 });
 
 test('lot 35 : mois « Appel de Fonds 01/07/2025 » + part « Total du lot » : la règle « lot » du lot 27 relie l’appel commun', () => {
