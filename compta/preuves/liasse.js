@@ -21,16 +21,15 @@
 import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
 
-export const VERSION_LIASSE = 'liasse-1';
+export const VERSION_LIASSE = 'liasse-2';
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
 export const HORS_LOT_LIASSE = [
-  '2033-A (bilan) : à-nouveaux 2024 non reconstruits depuis la banque ; cases du FEC avec contrôles (soldes de banque, tableaux de prêts, sources) au lot suivant',
-  '2033-C (immobilisations, amortissements) : tableau du cabinet recalculé au lot 25, immobilisations d’avant 2025 pas encore prouvées par leurs pièces',
-  '2033-D à G, 2031 et 2042 C PRO : au lot suivant',
-  'version d’origine de la liasse 2025 (déposée le 29/05/2026) : comparaison au lot suivant ; tant qu’aucun accusé de dépôt de la version jugée n’est lu, chaque case est « juge-a-verifier »',
-  'corrections fiscales hors FEC (cases 316, 322, 324, 330, 342, 350, 356 à 372), résultat fiscal (352, 354) et 318 quand le résultat avant amortissements dépasse la dotation (stock 39 C 2024 nécessaire) : au lot suivant',
-  'état de suivi 39 C : stock de début = état 39 C 2024 (plaquette 2024, tableau à colonnes) à lire au lot suivant ; amortissements non déductibles de l’exercice = case 318 ci-dessous ; répartition par bien absente des liasses déposées',
+  '2031, 2031 bis, 2033-E, F, G et 2042 C PRO : pas des chiffres de la tenue (identification, valeur ajoutée, composition du capital, report sur la déclaration du foyer)',
+  'état 39 C par bien : absent des liasses déposées (un seul état pour l’ensemble)',
+  'version d’origine de la liasse 2025 (déposée le 29/05/2026) : remplacée par la version du 02/12/2026, dont l’accusé de dépôt est lu',
+  '2033-A : à-nouveaux de l’an dernier non reconstruits depuis la banque (chaque case « a-prouver ») ; capital restant dû des tableaux de prêts (contrôle 156) et part à plus d’un an (195) pas encore rangés en base',
+  '2033-C : immobilisations d’avant l’exercice non prouvées par leurs pièces (tableau du cabinet recalculé au lot 25 : « lu-cabinet »)',
   'seuil d’immobilisation et durées sourcés, inventaire, charges à payer ; quote-part Saint-Maurice (question à Franck)',
 ];
 // Formulaire 2033-B-SD 2026 (n° 15948*08) : numéros de cases du compte de résultat (cadre A) et du résultat fiscal (cadre B).
@@ -107,9 +106,13 @@ const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includ
 /**
  * @param {{ an: number, fec: any[], ecarts: any, verdicts: { ligne: string, verdict: string }[], lignes: any[], pieces: any[], acceptes: { source: string, statut: string }[],
  *   juge: { texte: string, fichier: string, sha256: string, accuse?: string|null, plus_recentes?: string[] } | null, biensQuotePart?: string[], journauxOuverture?: string[], regles: any[],
- *   sources?: Record<string, { prouvee: boolean, raison: string }> }} e
+ *   sources?: Record<string, { prouvee: boolean, raison: string }>,
+ *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null }} e
+ * fiscal (lot 29) : ard = stock d'amortissements non déduits au début (ligne H de l'état 39 C de l'an dernier, lu sur la plaquette
+ * N-1, euros) ; regime = régime d'imposition lu sur l'accusé de dépôt ; reintegrer / deduire = totalisations lues sur les annexes
+ * « Divers à réintégrer / à déduire » du juge (null = non lues).
  */
-export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, acceptes, juge, biensQuotePart = [], journauxOuverture = [], regles, sources = {} }) {
+export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, acceptes, juge, biensQuotePart = [], journauxOuverture = [], regles, sources = {}, fiscal: fis = null }) {
   const aDe = (/** @type {string} */ d) => String(d || '').startsWith(`${an}-`), ouv = new Set(journauxOuverture);
   // comptes du FEC de l'exercice (à-nouveaux exclus), au format de classer
   /** @type {Record<string, { debit: number, credit: number, lib: string }>} */ const comptes = {};
@@ -182,19 +185,46 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
   // compte du FEC qu'aucune règle ne classe : les totaux ne peuvent pas être comparés
   const nonClasse = cl.nonClasses.length ? ['correspondance-a-verifier'] : [];
   tot('232', PRODUITS, []); tot('264', CHARGES, []); tot('270', ['232'], ['264']); tot('310', ['232', '280', '290'], ['264', '294', '300', '306']);
-  // partie fiscale (CGI art. 39 C, II) : dotation de l'exercice (case 254) déductible dans la limite du résultat avant amortissements
-  const fiscal = (/** @type {Record<string, number>} */ X) => {
-    const A = X['254'] || 0, avant = (X['310'] || 0) + A, f = fiscalite(avant, A, 0, 0);
-    const deduit = -/** @type {any} */ (f.etapes[0]).montant || 0;
+  // partie fiscale (CGI art. 39 C, II) : dotation de l'exercice (case 254) déductible dans la limite du résultat avant amortissements ;
+  // le stock des amortissements non déduits des exercices passés (ard, état 39 C de l'an dernier) s'impute ensuite (G de l'état 39 C)
+  const ardC = fis && Number.isFinite(fis.ard) ? Math.round(/** @type {number} */ (fis.ard) * 100) : null;
+  const impot = Object.entries(comptes).filter(([n]) => /^69[5-8]/.test(n)).reduce((t, [, c]) => t + c.debit - c.credit, 0);
+  /** @type {Record<string, { g: number, ard: number|null }>} */ const g39 = {};
+  const fiscal = (/** @type {Record<string, number>} */ X, /** @type {string} */ nom) => {
+    const A = X['254'] || 0, avant = (X['310'] || 0) + A, f = fiscalite(avant, A, 0, ardC || 0);
+    const deduit = -/** @type {any} */ (f.etapes[0]).montant || 0, g = -/** @type {any} */ (f.etapes[1]).montant || 0;
+    g39[nom] = { g, ard: ardC };
     X['312'] = Math.max(0, X['310'] || 0); X['314'] = Math.max(0, -(X['310'] || 0)); X['318'] = A - deduit;
-    const r = (X['310'] || 0) + X['318']; X['352'] = Math.max(0, r); X['354'] = Math.max(0, -r);
+    for (const k of ['316', '322', '330', '342']) X[k] = 0;
+    X['324'] = impot; X['350'] = g;
+    const r = (X['310'] || 0) + somme(X, REINTEGRATIONS) - somme(X, DEDUCTIONS); X['352'] = Math.max(0, r); X['354'] = Math.max(0, -r);
+    // régime IR : les déficits antérieurs s'imputent sur le revenu global ou les BIC non professionnels du foyer (CGI art. 156,
+    // I-1° ter ; 2042 C PRO), jamais sur la liasse : 360 = 0
+    X['360'] = 0; X['370'] = X['352'] - X['360']; X['372'] = X['354'];
   };
   for (const k of ['232', '264', '270', '310']) st[k].push(...nonClasse);
-  fiscal(C); fiscal(P);
-  for (const k of ['312', '314', '318']) { st[k] = [pire(st['310']), pire(st['254'] || ['prouvee'])]; causes[k] = []; }
-  // 318 sans stock 39 C de l'an dernier : juste seulement si le résultat avant amortissements ne dépasse pas la dotation
-  if ((C['310'] || 0) + (C['254'] || 0) > (C['254'] || 0)) st['318'] = ['hors-lot'];
-  for (const k of [...CODES_2033B].filter((x) => x >= '316' && x !== '318' && x !== '312' && x !== '314' && x < '997')) { st[k] = ['hors-lot']; causes[k] = []; }
+  fiscal(C, 'fec'); fiscal(P, 'prouve');
+  const s310 = pire(st['310']), s254 = pire(st['254'] || ['prouvee']), depasse = (C['310'] || 0) > 0;
+  const ardStatut = ardC === null ? 'a-prouver' : 'lu-cabinet';
+  const annexe = (/** @type {number|null|undefined} */ t) => (t === null || t === undefined ? 'illisible' : t === 0 ? 'lu-cabinet' : 'a-prouver');
+  for (const k of ['312', '314']) { st[k] = [s310]; causes[k] = []; }
+  // 318 ne dépend du stock de l'an dernier que si le résultat avant amortissements dépasse la dotation
+  st['318'] = [s310, s254, ...(depasse ? [ardStatut] : [])];
+  causes['318'] = depasse && ardC === null ? [{ cause: 'stock d’amortissements non déduits de l’an dernier (état 39 C N-1) non lu' }] : [];
+  for (const k of ['316', '322', '330']) { st[k] = [annexe(fis && fis.reintegrer)]; causes[k] = [{ cause: fis && fis.reintegrer ? 'annexe « Divers à réintégrer » du juge non vide : source de chaque ligne à fournir' : 'aucune réintégration lue (annexe « Divers à réintégrer » du juge)' }]; }
+  st['342'] = [annexe(fis && fis.deduire)]; causes['342'] = [{ cause: 'déductions lues sur l’annexe « Divers à déduire » du juge' }];
+  st['324'] = [impot ? 'a-prouver' : 'lu-cabinet']; causes['324'] = [{ cause: 'impôt sur les bénéfices (comptes 695 à 698 du FEC), réintégré (notice 2033-NOT-SD)' }];
+  // imputation des amortissements différés (G de l'état 39 C) : déduite ; case non tranchée par une source lue dans ce lot
+  const gC = g39.fec.g;
+  st['350'] = gC > 0 ? ['a-prouver'] : [s310, s254, ardStatut, annexe(fis && fis.deduire)];
+  causes['350'] = gC > 0 ? [{ cause: 'imputation des amortissements non déduits des exercices passés (G de l’état 39 C) : case de la 2033-B à confirmer sur l’annexe « Divers à déduire »' }] : [];
+  for (const k of ['352', '354']) { st[k] = [s310, ...['316', '318', '322', '324', '330', '342', '350'].map((x) => pire(st[x]))]; causes[k] = []; }
+  const reg = fis && fis.regime;
+  st['360'] = [reg === 'IR' ? 'prouvee' : 'a-prouver'];
+  causes['360'] = [{ cause: reg === 'IR' ? 'régime IR lu sur l’accusé de dépôt : déficits antérieurs imputés hors liasse (CGI art. 156, I-1° ter)' : 'régime d’imposition non lu sur un accusé de dépôt' }];
+  for (const k of ['370', '372']) { st[k] = [pire(st['352']), pire(st['354']), pire(st['360'])]; causes[k] = []; }
+  // cases sans écriture tenue ici (exonérations, zones, plus-values à long terme, report) : rien n'est calculé, le juge doit être vide
+  for (const k of [...CODES_2033B].filter((x) => x >= '316' && !(x in st))) { st[k] = ['lu-cabinet']; causes[k] = [{ cause: 'aucune écriture tenue pour cette case : le juge doit la laisser vide' }]; }
   const codes = [...new Set([...Object.keys(C), ...Object.keys(jugeLu.cases), ...jugeLu.illisibles, ...Object.keys(st)])].filter((k) => CODES_2033B.has(k)).sort();
   const cases = codes.map((k) => {
     const cab = k in C ? arrondiEuro(C[k]) : 0, j = k in jugeLu.cases ? jugeLu.cases[k] : null;
@@ -204,10 +234,12 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
     else if (juge && ((juge.plus_recentes || []).length || !juge.accuse)) s.push('juge-a-verifier');
     else if (j !== cab) s.push('correspondance-a-verifier');
     const statut = pire(s), c = causes[k] || [];
-    return { case: k, cabinet: cab, juge: j, prouve_centimes: P[k] ?? 0, fec_centimes: C[k] ?? 0, statut, causes: c.slice(0, 30), nb_causes: c.length };
+    return { formulaire: '2033-B', case: k, cabinet: cab, juge: j, prouve_centimes: P[k] ?? 0, fec_centimes: C[k] ?? 0, statut, causes: c.slice(0, 30), nb_causes: c.length };
   });
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, 0]));
   for (const x of cases) compte[x.statut]++;
   return { version: VERSION_LIASSE, an, juge: juge ? { fichier: juge.fichier, sha256: juge.sha256, depot: juge.accuse ? `accusé de dépôt lu : ${juge.accuse}` : 'à vérifier : aucun accusé de dépôt de cette version lu', ...(jugeLu.erreur ? { erreur: jugeLu.erreur } : {}), plus_recentes: juge.plus_recentes || [], vides: jugeLu.vides, illisibles: jugeLu.illisibles } : null,
-    non_classes: cl.nonClasses.map((x) => x.num), cases, compte, hors_lot: HORS_LOT_LIASSE };
+    non_classes: cl.nonClasses.map((x) => x.num), cases, compte, hors_lot: HORS_LOT_LIASSE,
+    // lot 29 : éléments de l'état 39 C (euros) calculés avec la 2033-B
+    etat39c: { b: ardC === null ? null : arrondiEuro(ardC), c: arrondiEuro(C['318'] || 0), g: arrondiEuro(gC), statut_b: ardStatut, statut_c: pire(st['318']), statut_g: pire(st['350']) } };
 }

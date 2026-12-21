@@ -1,0 +1,164 @@
+// Lot 29 (liasse entière : 2033-A, 2033-C, 2033-D, état 39 C, corrections fiscales, accusé de dépôt ; consigne du coordinateur du
+// 21/12/2026). Données fictives (aucun montant réel : dépôt public). Méthode relue « pro » : methode-liasse-lot29.md (v2.1).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { lireLignesCodes, lireColonnes, lireRenvois, lire39C, lireAnnexe, lireAccuse, CODES_PASSIF, CODES_RENVOIS, RANGEES_ACTIF } from '../compta/preuves/liasse-pages.js';
+import { liasseEntiere, comptesDuFec } from '../compta/preuves/liasse-entiere.js';
+import { liasse2033B, VERSION_LIASSE } from '../compta/preuves/liasse.js';
+import { choisirAccuse, rangerJugeLiasse, PAGES_JUGE } from '../api/_compta_liasse_juge.js';
+import { depotMemoire } from '../api/_pieces.js';
+import { accuseFictif, page39C, page2033A } from './aide-liasse.js';
+const CFG = createRequire(import.meta.url)('../config/liasse_is.json');
+
+test('lignes de codes : valeur collée au code suivant, code suivi du code suivant = 0, suite de la ligne, colonne seule = vide', () => {
+  const t = ['  Terrains   420     1 000 422      200 424      426      1 200', '  Constructions  430   (50) 432   432', '  Fonds 400', '  402', '  404', '  406'].join('\n');
+  const r = lireLignesCodes(t, [['420', '422', '424', '426'], ['400', '402', '404', '406']]);
+  assert.deepEqual(r.cases, { 420: 1000, 422: 200, 424: 0, 426: 1200, 400: 0, 402: 0, 404: 0, 406: 0 });
+  assert.deepEqual(r.illisibles, []);
+  const a = lireLignesCodes('  Immobilisations   028   2 000 030   500   1 500   900', [['028', '030']]);
+  assert.deepEqual(a.cases, { '028': 2000, '030': 500 }); assert.deepEqual(a.suites['028'], [1500, 900]);
+});
+
+test('lignes de codes : négatif lu, valeur finissant par le code suivant imprimé plus loin = valeur entière, ambiguïtés = illisible', () => {
+  assert.deepEqual(lireLignesCodes('  x   420   (1 422)   422   7', [['420', '422']]).cases, { 420: -1422, 422: 7 });
+  assert.deepEqual(lireLignesCodes('  x   420   1 422   422   7', [['420', '422']]).cases, { 420: 1422, 422: 7 }, 'découpage unique : 422 est imprimé plus loin');
+  assert.deepEqual(lireLignesCodes('  x   420   422   422   424', [['420', '422', '424']]).illisibles, ['420', '422', '424'], '« 422 » valeur ou code : deux lectures');
+  assert.deepEqual(lireLignesCodes('  x   420   12a4   422', [['420', '422']]).illisibles, ['420', '422'], 'champ ni nombre ni code');
+  assert.deepEqual(lireLignesCodes('  x   420   5   6   422', [['420', '422']]).illisibles, ['420', '422'], 'deux nombres pour une case');
+  assert.deepEqual(lireLignesCodes('  rien ici', [['420', '422']]).illisibles, ['420', '422'], 'code absent');
+  assert.deepEqual(lireLignesCodes('  x   420   1\n  y   420   2', [['420', '422']]).illisibles, ['420', '422'], 'code imprimé deux fois');
+});
+
+const A1 = page2033A({ brut: '1 000', amort: '400', net: '600', capital: '300', resultat: '(50)', total1: '250', emprunts: '340', fourn: '10', total3: '350', total: '600', plusUnAn: '200', acquis: '100' });
+
+test('2033-A : passif colonne N par le bord lu, N-1 à part ; renvois ; actif', () => {
+  const p = lireColonnes(A1, CODES_PASSIF);
+  assert.equal(p.cases['120'], 300); assert.equal(p.cases['136'], -50); assert.equal(p.cases['166'], 10); assert.equal(p.cases['124'], undefined);
+  assert.equal(p.n1['136'], -5); assert.ok(!('166' in p.n1)); assert.ok(p.illisibles.includes('124'), 'case non imprimée sur la page');
+  const r = lireRenvois(A1, CODES_RENVOIS);
+  assert.deepEqual(r.cases, { 193: 0, 195: 200, 197: 0, 182: 100, 199: 0, 184: 0 });
+  const a = lireLignesCodes(A1, RANGEES_ACTIF);
+  assert.equal(a.cases['028'], 1000); assert.equal(a.cases['030'], 400); assert.equal(a.cases['084'], 0); assert.equal(a.cases['110'], 1000);
+  assert.ok(lireColonnes('sans en-tête', CODES_PASSIF).erreur);
+});
+
+test('39 C : colonne Total, contrôles D = B + C et H = D − G', () => {
+  assert.deepEqual(lire39C(page39C({ A: '100,00', B: '30', C: '20', D: '50', G: '5', H: '45' })).cases, { A: 100, B: 30, C: 20, D: 50, E: 0, F: 0, G: 5, H: 45 });
+  const faux = lire39C(page39C({ B: '30', C: '20', D: '55', H: '55' }));
+  assert.ok(faux.illisibles.includes('D') && faux.illisibles.includes('H'));
+  assert.ok(lire39C('autre page').erreur);
+});
+
+test('annexes « Divers à réintégrer / à déduire » : totalisation vide = 0, lignes lues, somme ≠ total = illisible', () => {
+  const ann = (/** @type {string[]} */ ls, /** @type {string} */ tot) => ['2033B - Divers à déduire', 'Libellé                    Montant', ...ls, `Totalisation${tot}`].join('\n');
+  assert.deepEqual(lireAnnexe(ann([], ''), /Divers à déduire/), { total: 0, lignes: [] });
+  assert.equal(lireAnnexe(ann(['Amortissements imputés          12'], '        12'), /Divers à déduire/).total, 12);
+  assert.equal(lireAnnexe(ann(['Amortissements imputés          12'], '        15'), /Divers à déduire/).total, null);
+  assert.equal(lireAnnexe('autre', /Divers à déduire/).total, null);
+});
+
+test('accusé de dépôt : texte exigé (positif, période, date = plaquette, formulaires), régime lu, anomalie recopiée', () => {
+  const ok = lireAccuse(accuseFictif(2030, '02/12/2031'), 2030, '02/12/2031');
+  assert.equal(ok.ok, true); assert.equal(ok.regime, 'IR'); assert.equal(ok.depot, '02/12/2031'); assert.ok(ok.anomalies.length >= 1);
+  assert.match(lireAccuse(accuseFictif(2030, '03/12/2031'), 2030, '02/12/2031').causes.join(), /dépôt du 03\/12\/2031/);
+  assert.match(lireAccuse(accuseFictif(2030, '02/12/2031', { positif: false }), 2030, '02/12/2031').causes.join(), /positif/);
+  assert.match(lireAccuse(accuseFictif(2030, '02/12/2031', { formulaires: ['2033A', '2033B'] }), 2030, '02/12/2031').causes.join(), /2033C, 2033D, SUIV39C/);
+  assert.match(lireAccuse(accuseFictif(2029, '02/12/2031'), 2030, '02/12/2031').causes.join(), /période/);
+  assert.equal(lireAccuse(accuseFictif(2030, '02/12/2031', { regime: 'IS' }), 2030, '02/12/2031').regime, 'IS');
+});
+
+test('accusé : le plus récent du dossier dont le nom porte le motif ; aucun = absent', () => {
+  const c = { motif: ['ar lmnp', '2030'] };
+  assert.deepEqual(choisirAccuse(['2031-05-01 - AR LMNP x 2030.pdf', '2031-12-02 - ar lmnp x 2030 rectif.pdf', '2031-12-03 - plaquette 2030.pdf', 'ar lmnp 2030.pdf'], c), { nom: '2031-12-02 - ar lmnp x 2030 rectif.pdf', candidats: 2 });
+  assert.deepEqual(choisirAccuse(['2031-01-01 - ar lmnp 2029.pdf'], c), { nom: null, candidats: 0 });
+});
+
+// FEC fictif : produits, charges, dotation, à-nouveaux (immobilisation, amortissements, emprunt, compte de l'exploitant)
+const E = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit, journal = 'OD', date = '2030-06-30') => ({ compte, journal, date, debit, credit });
+const FEC = [E('706000', 0, 100000), E('606000', 50000, 0), E('681100', 40000, 0), E('281300', 0, 40000), E('108000', 10000, 0), E('164000', 0, 20000),
+  E('213000', 100000, 0, 'AN', '2030-01-01'), E('281300', 0, 20000, 'AN', '2030-01-01'), E('164000', 0, 50000, 'AN', '2030-01-01'), E('108000', 0, 30000, 'AN', '2030-01-01')];
+
+test('comptes du FEC : à-nouveaux comptés à part, autre exercice ignoré', () => {
+  const c = comptesDuFec([...FEC, E('606000', 999, 0, 'OD', '2029-12-31')], 2030, ['AN']);
+  assert.deepEqual(c['281300'].ouverture, { debit: 0, credit: 20000 }); assert.equal(c['281300'].credit, 60000); assert.equal(c['606000'].debit, 50000);
+});
+
+const B = (/** @type {any} */ o = {}) => liasse2033B({ an: 2030, fec: FEC, ecarts: { comptes: [], ecarts: [] }, verdicts: [], lignes: [], pieces: [], acceptes: [], juge: null, journauxOuverture: ['AN'], regles: CFG.resultat, ...o });
+const cas = (/** @type {any} */ r, /** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
+
+test('corrections fiscales : IR → 360 = 0 ; IS ou régime absent → à prouver ; stock 39 C imputé (G > 0) → 350 à prouver', () => {
+  // résultat 1 000 − 500 − 400 = 100 > 0 : dotation 400 déduite en entier ; stock de l'an dernier 300 imputé dans la limite de 100
+  const r = B({ fiscal: { ard: 300, regime: 'IR', reintegrer: 0, deduire: 0 } });
+  assert.equal(r.version, VERSION_LIASSE);
+  assert.equal(cas(r, '318').cabinet, 0); assert.equal(cas(r, '350').cabinet, 100); assert.match(cas(r, '350').causes[0].cause, /imputation/);
+  assert.equal(cas(r, '352').cabinet, 0); assert.equal(cas(r, '360').cabinet, 0); assert.equal(cas(r, '360').statut, 'illisible', 'juge absent');
+  assert.deepEqual([r.etat39c.b, r.etat39c.c, r.etat39c.g], [300, 0, 100]);
+  assert.match(cas(r, '360').causes[0].cause, /régime IR/);
+  assert.match(cas(B({ fiscal: { ard: 30, regime: 'IS', reintegrer: 0, deduire: 0 } }), '360').causes[0].cause, /non lu/);
+  const sans = B({ fiscal: null });
+  assert.equal(sans.etat39c.b, null); assert.equal(sans.etat39c.statut_b, 'a-prouver');
+  assert.equal(cas(B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 5, deduire: 0 } }), '316').causes[0].cause.includes('non vide'), true);
+});
+
+test('2033-A, 2033-C, 2033-D, 39 C : valeurs du FEC, statuts, contrôles lus, accusé', () => {
+  const b = B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 0, deduire: 0 } });
+  const prec = page39C({ A: '100,00', B: '30', D: '30', H: '30' });
+  const p39 = page39C({ A: '100,00', B: '30', D: '30', G: '30' });
+  const e = (/** @type {any} */ o = {}) => liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1, '39C': p39 }, prec39c: prec, accuseOk: true, ...o });
+  const r = e(), c = (/** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
+  assert.equal(c('028').cabinet, 1000); assert.equal(c('030').cabinet, 600); assert.equal(c('156').cabinet, 700);
+  assert.equal(c('030').statut, 'correspondance-a-verifier', 'juge fictif 400, FEC 600'); assert.equal(c('028').statut, 'a-prouver'); assert.equal(c('120').cabinet, 200);
+  assert.ok(r.cases.filter((/** @type {any} */ x) => x.formulaire === '2033-A' && !CODES_RENVOIS.includes(x.case) && !['correspondance-a-verifier', 'illisible', 'controle-different'].includes(x.statut)).every((/** @type {any} */ x) => x.statut === 'a-prouver'));
+  assert.match(c('156').causes.map((/** @type {any} */ x) => x.cause).join(), /capital restant dû/);
+  assert.equal(c('436').cabinet, 1000); assert.equal(c('436').statut, 'illisible', 'page 2033-C non lue');
+  assert.equal(c('606').statut, 'illisible'); assert.equal(c('606').cabinet, 0);
+  assert.deepEqual(['39C-B', '39C-C', '39C-D', '39C-G', '39C-H'].map((k) => c(k).cabinet), [30, 0, 30, 30, 0]);
+  assert.equal(c('39C-B').statut, 'lu-cabinet'); assert.equal(c('39C-G').statut, 'a-prouver'); assert.equal(c('39C-H').statut, 'a-prouver');
+  // sans accusé lu : juge à vérifier ; sans plaquette N-1 lue : B à prouver
+  assert.equal(e({ accuseOk: false }).cases.find((/** @type {any} */ x) => x.case === '39C-B').statut, 'juge-a-verifier');
+  const sansPrec = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b: B({ fiscal: null }), pages: { '39C': p39 }, prec39c: null, accuseOk: true });
+  assert.equal(sansPrec.cases.find((/** @type {any} */ x) => x.case === '39C-B').statut, 'a-prouver');
+});
+
+test('2033-A : contrôles lus (180 = 110 − 112, disponibilités sans compte de banque, 195 > 156)', () => {
+  const b = B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 0, deduire: 0 } });
+  const run = (/** @type {string} */ page) => liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': page }, prec39c: null, accuseOk: true }).cases;
+  const c = (/** @type {any[]} */ cs, /** @type {string} */ k) => cs.find((x) => x.case === k);
+  const base = { brut: '1 000', amort: '400', net: '600', capital: '300', resultat: '(50)', total1: '250', emprunts: '340', fourn: '10', total3: '350', total: '600' };
+  assert.notEqual(c(run(page2033A({ ...base, plusUnAn: '200' })), '195').statut, 'controle-different');
+  assert.equal(c(run(page2033A({ ...base, plusUnAn: '900' })), '195').statut, 'controle-different');
+  assert.equal(c(run(page2033A({ ...base, total: '610' })), '180').statut, 'illisible', 'total lu ≠ 110 − 112 lus');
+  assert.match(c(run(page2033A({ ...base, dispo: '7' })), '084').causes.map((/** @type {any} */ x) => x.cause).join(), /aucun compte de banque/);
+});
+
+test('juge : pages du lot 29 rangées seulement avec leur repère ; accusé cherché par motif ; plaquette N-1 (39 C)', async () => {
+  const octets = Buffer.from('%PDF fictif'), sha = (await import('node:crypto')).createHash('sha256').update(octets).digest('hex');
+  const cfg = createRequire(import.meta.url)('../config/liasses-deposees.json').lmnp['2025'];
+  const avant = globalThis.fetch;
+  let noms = [`2026-12-02 - ${cfg.accuse_cherche.motif.join(' ')}.pdf`];
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ u) => (u.includes(':/children') ? { ok: true, json: async () => ({ value: noms.map((name) => ({ name })) }) } : { ok: true, status: 200, arrayBuffer: async () => octets }));
+  try {
+    const d = depotMemoire([]);
+    const r = await rangerJugeLiasse('j', 2025, { octetsSha: sha, page: 'DGFiP N° 2033-B-SD', pages: { '2033-A': 'DGFiP N° 2033-A-SD', '2033-C': 'sans repère', '39C': page39C({}) } }, d);
+    assert.equal(r.pages, 3); assert.deepEqual(Object.keys(d.etat.get('base-juge-liasse:2025').pages).sort(), ['2033-A', '2033-B', '39C']);
+    assert.ok(Object.keys(PAGES_JUGE).includes('reintegrer'));
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'accuse')).empreinte, sha);
+    assert.equal((await rangerJugeLiasse('j', 2025, { octetsSha: sha, texte: 'autre chose' }, d, 'accuse')).ok, false);
+    assert.equal((await rangerJugeLiasse('j', 2025, { octetsSha: sha, texte: accuseFictif(2025, '02/12/2026') }, d, 'accuse')).rangee, true);
+    assert.match(d.etat.get('base-juge-accuse:2025').fichier, /Échanges comptables/);
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'accuse')).deja, true);
+    assert.equal((await rangerJugeLiasse('j', 2025, { octetsSha: sha, page: page39C({ H: '1' }) }, d, 'precedente')).rangee, true);
+    noms = [];
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'accuse')).absent, true);
+    assert.match(d.etat.get('base-juge-accuse:2025').raison, /aucun accusé/);
+  } finally { globalThis.fetch = avant; }
+});
+
+test('liasse-pages et liasse-entiere : aucune lecture du registre, de l\'ancienne liasse ni de valeur écrite en dur', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['compta/preuves/liasse-pages.js', 'compta/preuves/liasse-entiere.js']) {
+    const s = readFileSync(f, 'utf8');
+    assert.ok(!/_lmnp\.js|registre|_lmnp_liasse|prorata/i.test(s.replace(/^\/\/.*$/gm, '')), f);
+  }
+});

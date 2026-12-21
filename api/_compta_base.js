@@ -34,6 +34,8 @@ import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
 import { liasse2033B, VERSION_LIASSE, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
+import { liasseEntiere } from '../compta/preuves/liasse-entiere.js';
+import { lireAccuse, lireAnnexe, lire39C } from '../compta/preuves/liasse-pages.js';
 import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -58,7 +60,8 @@ const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || 
 const EMPREINTE_IMMOS = createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).digest('hex');
 const QUOTE_PART_A_PROUVER = (req('../config/intermediaires.json').piecesBiens || {}).quotePartAProuver || [];
 // lot 28 : règles comptes → cases du 2033-B (formulaire 2033-SD) et écarts inscrits des sources de l'étape 3
-const REGLES_RESULTAT = req('../config/liasse_is.json').resultat || [];
+const REGLES_LIASSE = req('../config/liasse_is.json');
+const REGLES_RESULTAT = REGLES_LIASSE.resultat || [];
 const ECARTS_ACCEPTES = req('../compta/ecarts-acceptes.json').ecarts || [];
 const biensQuotePart = () => BIENS_LMNP.filter((/** @type {any} */ b) => QUOTE_PART_A_PROUVER.includes(b.nomCourt) || QUOTE_PART_A_PROUVER.includes(b.nom) || QUOTE_PART_A_PROUVER.includes(b.id)).map((/** @type {any} */ b) => b.id);
 
@@ -424,7 +427,15 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       } catch (x) { erreurFin = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
       // lot 28 : liasse 2033-B depuis le journal (écarts, verdicts, sources), jugée sur la liasse déposée lue par le robot
       try {
-        const jg = await depot.etatLire(`base-juge-liasse:${an}`);
+        const [jg, jp, ja] = await Promise.all([depot.etatLire(`base-juge-liasse:${an}`), depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`)]);
+        // lot 29 : accusé de dépôt lu (date de dépôt = date du nom de la plaquette jugée), état 39 C de l'an dernier, annexes du juge
+        const nomJuge = jg ? String(jg.fichier || '').split('/').pop() || '' : '', dj = nomJuge.match(/^(\d{4})-(\d\d)-(\d\d)/);
+        const acc = ja && typeof ja.texte === 'string' ? { ...lireAccuse(ja.texte, an, dj ? `${dj[3]}/${dj[2]}/${dj[1]}` : null), fichier: ja.fichier, sha256: ja.sha256 }
+          : { ok: false, causes: [ja && ja.raison ? String(ja.raison) : 'accusé de dépôt pas encore lu par le robot'] };
+        const pages = jg && jg.pages && typeof jg.pages === 'object' ? jg.pages : null;
+        const p39 = jp && typeof jp.page === 'string' ? lire39C(jp.page) : null;
+        const fiscalLu = { ard: p39 && 'H' in p39.cases ? p39.cases.H : null, regime: acc.ok ? /** @type {any} */ (acc).regime : null,
+          reintegrer: pages ? lireAnnexe(pages.reintegrer || '', /Divers à réintégrer/).total : null, deduire: pages ? lireAnnexe(pages.deduire || '', /Divers à déduire/).total : null };
         // sources de l'étape 3 : prouvée seulement si son jeu actif est complet (aucune ligne à prouver) et égal au FEC (chaque total)
         /** @type {Record<string, { prouvee: boolean, raison: string }>} */ const etatSources = {};
         const fx = faitsDe(depot);
@@ -437,9 +448,13 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
                 : { prouvee: true, raison: 'jeu complet, égal au FEC' };
         }
         const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ECARTS_ACCEPTES,
-          juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: jg.accuse, plus_recentes: jg.plus_recentes } : null,
-          biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources });
-        await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, ...l });
+          juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
+          biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu });
+        const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [] });
+        const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, (l.compte[s] || 0) + ((ent.compte || {})[s] || 0)]));
+        Object.assign(l, { cases: [...l.cases, ...ent.cases], compte, compte_2033b: l.compte, pages_illisibles: ent.lus || null, ...(ent.erreurs ? { erreurs_liasse: ent.erreurs } : {}),
+          accuse: { ok: acc.ok, ...(acc.ok ? { depot: /** @type {any} */ (acc).depot, regime: /** @type {any} */ (acc).regime, anomalies: /** @type {any} */ (acc).anomalies } : {}), causes: acc.causes || [], fichier: /** @type {any} */ (acc).fichier || null } });
+        await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, ...l });
         const rl = await depot.etatLire(`base-liasse:${an}`);
         if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');
         liasse = l.compte;
@@ -633,13 +648,15 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       montant_est: 'valeur d\'entrée de l\'acquisition de l\'exercice (centimes) ; dotations en centimes' });
   } else if (table === 'liasse') {
     // lot 28 : liasse 2033-B depuis le journal (base-liasse), rendue seulement si elle suit la banque, les liens et le FEC en base
-    const [l, b, li, jg] = await Promise.all([depot.etatLire(`base-liasse:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-juge-liasse:${an}`)]);
+    const [l, b, li, jg, jp, ja] = await Promise.all([depot.etatLire(`base-liasse:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-juge-liasse:${an}`),
+      depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`)]);
     const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
     if (!l || !Array.isArray(l.cases) || l.version !== VERSION_LIASSE) return { table, an, erreur: 'liasse pas encore calculée pour cet exercice (FEC rangé et robot « Classement » requis)', ms: Date.now() - t0 };
-    if (!b || !li || l.banque_maj !== b.maj || l.maj !== li.maj || !jeuFec || l.fec_jeu !== jeuFec.cle || (l.juge_sha || null) !== (jg ? jg.sha256 : null) || JSON.stringify(l.juge ? l.juge.plus_recentes : []) !== JSON.stringify(jg ? jg.plus_recentes || [] : [])) return { table, an, erreur: 'liasse à vérifier : calculée avant les dernières lignes, les derniers liens, le dernier FEC ou la dernière liasse déposée (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
-    lignes = l.cases.filter((/** @type {any} */ x) => (!a.statut || x.statut === a.statut) && (!a.theme || x.case === a.theme))
-      .map((/** @type {any} */ x) => { const { prouve_centimes: pc, ...y } = x; return { ...y, montant: x.statut === 'prouvee' ? pc : null, montant_verifie: x.statut === 'prouvee' }; });
-    Object.assign(enPlus, { compte_liasse: l.compte, ordre_statuts: ORDRE_STATUTS, juge: l.juge, hors_lot: l.hors_lot, non_classes: l.non_classes, fec_jeu: l.fec_jeu, maj: l.maj,
+    if (!b || !li || l.banque_maj !== b.maj || l.maj !== li.maj || !jeuFec || l.fec_jeu !== jeuFec.cle || (l.juge_sha || null) !== (jg ? jg.sha256 : null) || JSON.stringify(l.juge ? l.juge.plus_recentes : []) !== JSON.stringify(jg ? jg.plus_recentes || [] : [])
+      || (l.prec_sha || null) !== (jp ? jp.sha256 : null) || (l.accuse_sha || null) !== (ja ? ja.sha256 || null : null)) return { table, an, erreur: 'liasse à vérifier : calculée avant les dernières lignes, les derniers liens, le dernier FEC ou la dernière liasse déposée (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
+    lignes = l.cases.filter((/** @type {any} */ x) => (!a.statut || x.statut === a.statut) && (!a.theme || x.case === a.theme || x.formulaire === a.theme))
+      .map((/** @type {any} */ x) => { const { prouve_centimes: pc, ...y } = x; const ok = x.statut === 'prouvee' && Number.isInteger(pc); return { ...y, montant: ok ? pc : null, montant_verifie: ok }; });
+    Object.assign(enPlus, { compte_liasse: l.compte, ordre_statuts: ORDRE_STATUTS, juge: l.juge, accuse: l.accuse || null, pages_illisibles: l.pages_illisibles || null, hors_lot: l.hors_lot, non_classes: l.non_classes, fec_jeu: l.fec_jeu, maj: l.maj,
       montant_est: 'case prouvée seulement (centimes) ; « cabinet » = case du FEC du cabinet arrondie à l\'euro, « juge » = case lue sur la liasse déposée (euros)' });
   } else {
     const [liens, b, pieces] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-banque:${an}`), piecesDeLAnnee(depot, an, domaine)]);

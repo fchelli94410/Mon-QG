@@ -13,6 +13,7 @@
 //   GET  ?op=piecebien&id=ITEM[&partie=N] une pièce d'un bien (base64, parts de 3 Mo, 30 Mo au plus) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
 //   POST ?op=liassejuge&an=AAAA       lot 28 : liasse déposée (juge) servie au robot « Classement », page 2033-B rangée en base
+//                                      lot 29 : &doc=plaquette|precedente|accuse (pages 2033-A à D, 39 C, annexes ; 39 C de l'an dernier ; accusé de dépôt)
 //   POST ?op=fecfaits&an=AAAA         FEC de l'année rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
@@ -115,7 +116,10 @@ export default async function handler(req, res) {
     // lot 28 : liasse déposée (juge) : PDF servi au robot « Classement », page 2033-B (-layout) rangée en base
     if (op === 'liassejuge' && req.method === 'POST') {
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
-      return send(res, 200, await (await import('./_compta_liasse_juge.js')).rangerJugeLiasse(at, Number(u.get('an')), await corps(req)));
+      // lot 29 : doc = plaquette (pages 2033-A à D, 39 C, annexes), precedente (39 C de l'an dernier) ou accuse (accusé de dépôt)
+      const doc = String(u.get('doc') || 'plaquette');
+      if (!['plaquette', 'precedente', 'accuse'].includes(doc)) return send(res, 400, { ok: false, erreur: 'doc inconnu' });
+      return send(res, 200, await (await import('./_compta_liasse_juge.js')).rangerJugeLiasse(at, Number(u.get('an')), await corps(req), undefined, doc));
     }
     // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement
     if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an'))));
