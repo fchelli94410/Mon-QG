@@ -21,7 +21,7 @@ const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */
 const REGLES = req('../../config/classement-entites.json');
 
-export const VERSION_BANQUE_ENTITE = 'banque-entite-7'; // lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12 (encaissements ↔ factures émises) ; lot FCI-31e-1 : famille 4 (contrats d'assurance, total annuel)
+export const VERSION_BANQUE_ENTITE = 'banque-entite-8'; // lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12 (encaissements ↔ factures émises) ; lot FCI-31e-1 : famille 4 (contrats d'assurance, total annuel) ; lot FCI-31e-2 : raisons finales (pièce à fournir, recherche en config)
 // banque-entite-4 : // lot FCI-31b-2 : familles 13 (total annuel imprimé) et 14 (historique des titres) ; lot FCI-31c-1 : famille 1 (tableau d'amortissement)
 export const STATUTS = ['reliee', 'annulee', 'a-prouver'];
 export const COLONNES = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
@@ -30,21 +30,33 @@ export const COLONNES = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 
 export const RAISONS = {
   1: 'échéance de prêt : aucun document de prêt configuré (recherche faite : config prets[].source) ; pièce à fournir : tableau d\'amortissement ou attestation de l\'exercice',
   2: 'frais bancaires : relevé de factures non relié',
-  3: 'Urssaf : échéancier ou avis non relié (lot 31e)',
-  4: 'prévoyance ou retraite : appel de cotisation non relié (lot 31e)',
-  5: 'impôt : avis ou déclaration non relié (lot 31e)',
-  6: 'nature non prouvée : loyer du bureau, convention et quittance à relier (lot 31b)',
-  7: 'note de frais : justificatifs du mois non reliés (lot 31c)',
+  3: 'Urssaf : cotisation non reliée (pièce à fournir : appel, échéancier ou attestation de cotisations de l\'exercice)',
+  4: 'prévoyance ou retraite : aucun n° de contrat d\'un document lu sur la ligne (pièce à fournir : appel ou attestation de versements de l\'assureur)',
+  5: 'impôt : paiement non relié (pièce à fournir : avis CFE ou IS, ou déclaration déposée CA3, 2571, 2572)',
+  6: 'nature non prouvée : loyer du bureau (pièce à fournir : convention et quittance de l\'exercice)',
+  7: 'note de frais : document du mois non relié (pièce à fournir : note ou relevé de km du mois)',
   8: 'virement entre comptes de l\'entité sans jambe en face au centime',
   9: 'annulation sans virement rejeté en face au centime',
-  10: 'nature non prouvée : avance entre sociétés, convention ou reconnaissance à relier (lot 31e)',
-  11: 'nature non prouvée : virement au gérant, décision ou compte courant à relier (lot 31e)',
-  12: 'vente : facture émise non reliée (lot 31d)',
-  13: 'intérêts : avis de crédit non relié (lot 31b)',
+  10: 'nature non prouvée : avance entre sociétés (pièce à fournir : convention ou reconnaissance de dette, et relevé de l\'autre société)',
+  11: 'nature non prouvée : virement au gérant (pièce à fournir : décision de rémunération ou relevé du compte courant d\'associé)',
+  12: 'vente : encaissement non relié (pièce à fournir : facture émise lue et contrôlée)',
+  13: 'intérêts : versement non relié (pièce à fournir : relevé annuel ou avis de crédit)',
   14: 'titres : historique des opérations du compte-titres non relié (aucune entrée de documents sur ce compte)',
-  15: 'fournisseur ou chèque : facture non reliée (lot 31e)',
+  15: 'fournisseur ou chèque : paiement non relié (pièce à fournir : facture du fournisseur, ou talon et pièce du chèque)',
   16: 'notaire ou dépôt au Trésor : acte, décompte ou reçu non relié' // lot Chelsy-36 : aller-retour d'un achat annulé
 };
+/** lot FCI-31e-2 : familles dont la pièce se cherche hors de la banque : la recherche faite (config entites.<E>.recherches.<an>) est écrite */
+const AVEC_RECHERCHE = [3, 4, 5, 15];
+/**
+ * Raison « à prouver » d'une famille, avec la recherche faite pour l'exercice (texte de config, jamais en code).
+ * @param {number} f @param {any} cfg @param {number} an
+ */
+export function raisonFamille(f, cfg, an) {
+  const r = /** @type {Record<number, string>} */ (RAISONS)[f];
+  if (!AVEC_RECHERCHE.includes(f)) return r;
+  const t = cfg && cfg.recherches && cfg.recherches[String(an)];
+  return `${r} ; recherche : ${typeof t === 'string' && t ? t : 'non faite pour l\'exercice'}`;
+}
 const SANS_REGLE = 'aucune règle écrite ne couvre ce libellé (rien par défaut)';
 /** lot FCI-31b-2 (Note 31b-2 du plan action 31) : raison écrite d'une ligne reliée par le total annuel d'un relevé annuel */
 export const PAR_TOTAL = 'reliée par total annuel imprimé (versement non imprimé)';
@@ -165,7 +177,7 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
     const s = statut.get(i) || 'a-prouver';
     let raison = null;
     if (s === 'a-prouver') {
-      raison = f2.get(i)?.raison ?? a.raisons.get(i) ?? f7.raisons.get(i) ?? f12.raisons.get(i) ?? (ambigu.has(i) ? 'annulation ambiguë : plusieurs virements de même objet et de même montant en face (lequel est rejeté n\'est pas imprimé)' : avantDebut.has(i) ? 'annulation ambiguë : aucun virement en face, à 5 jours ou moins du début des relevés lus (le virement rejeté peut être daté avant)' : x.famille === null ? SANS_REGLE : /** @type {Record<number, string>} */ (RAISONS)[x.famille]);
+      raison = f2.get(i)?.raison ?? a.raisons.get(i) ?? f7.raisons.get(i) ?? f12.raisons.get(i) ?? (ambigu.has(i) ? 'annulation ambiguë : plusieurs virements de même objet et de même montant en face (lequel est rejeté n\'est pas imprimé)' : avantDebut.has(i) ? 'annulation ambiguë : aucun virement en face, à 5 jours ou moins du début des relevés lus (le virement rejeté peut être daté avant)' : x.famille === null ? SANS_REGLE : raisonFamille(x.famille, cfg, an));
       if (x.famille === 8 && x.montant > 0) raison += ' (seuls les débits de l\'exercice cherchent leur jambe : un débit hors exercice reste à prouver)';
       if ([6, 10, 11].includes(/** @type {number} */ (x.famille))) raison += enFace.has(i) ? ` ; ligne de montant opposé trouvée (${enFace.get(i)}), candidate non prouvée` : ' ; aucune ligne de montant opposé lue dans les autres comptes suivis (relevés de ces comptes non jugés ici)';
     } else if (a.parTotal.has(i)) raison = x.famille === 4 ? PAR_TOTAL_CONTRAT : PAR_TOTAL;
@@ -272,7 +284,7 @@ function jugerAnnuels({ an, it, pris, statut, annuels }) {
     if (!es.length) continue;
     const lib = String(x.libelle);
     const nums = new Set([...lib.matchAll(new RegExp(MOTIF_CONTRAT_LIBELLE, 'g'))].filter((m) => reAn.test(lib.slice(/** @type {number} */ (m.index) + m[0].length))).map((m) => m[1] + m[2]));
-    if (!nums.size) continue; // sans n° de contrat : raison de la famille (lot 31e-2)
+    if (!nums.size) continue; // sans n° de contrat : raison de la famille (RAISONS[4] + recherche)
     const ds = es.flatMap((e) => /** @type {any[]} */ (e.docs || []).filter((d) => d.lecture && nums.has(d.lecture.contrat)).map((d) => ({ ...d, e })));
     if (ds.length > 1 || (!ds.length && nums.size > 1)) { raisons.set(i, 'prévoyance ou retraite : plusieurs n° de contrat imprimés ou plusieurs documents du contrat (aucun relié)'); continue; }
     if (!ds.length) { raisons.set(i, 'prévoyance ou retraite : n° de contrat imprimé, aucun relevé ni attestation du contrat lu et contrôlé pour l\'exercice (pièce à fournir : relevé annuel ou attestation de versements du contrat)'); continue; }
