@@ -69,7 +69,7 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const qp = new Set((biens || []).filter((b) => quotePart.includes(b.nomCourt) || quotePart.includes(b.nom) || quotePart.includes(b.id)).map((b) => b.id));
   /** @type {Map<string, any>} */ const lienDe = new Map((liens || []).filter((x) => x && x.piece).map((x) => [x.piece, x]));
   const lignesDe = (/** @type {string} */ c) => { const x = lienDe.get(c); return !x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : []; };
-  const gerantDe = (/** @type {string} */ c) => { const x = lienDe.get(c); return x && x.gerant && Array.isArray(x.gerant.faits) && x.gerant.faits.length ? x.gerant : null; };
+  const gerantDe = (/** @type {string} */ c) => { const x = lienDe.get(c); return x && x.gerant && Array.isArray(x.gerant.faits) && x.gerant.faits.length && x.gerant.part == null ? x.gerant : null; }; // lot 27 : part d'un appel commun = pas payée en entier
   const lmnp = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && p.type !== 'devis' && Number.isInteger(p.montant) && String(p.date || '').startsWith(`${an}-`));
   const charges = ex.filter((l) => /^6/.test(String(l.compte)));
   const acq = lignes.filter((l) => String(l.debut || '').startsWith(`${an}-`));

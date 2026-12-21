@@ -12,10 +12,19 @@
 //    lignes candidates du vendeur pour cette pièce, si leur somme = montant (acompte + solde), aucune candidate d'une autre pièce ;
 //  - jamais le montant seul, jamais une ligne pour deux pièces.
 // Le lien garde la clé de chaque fait (compte rendu, position) : la preuve se relit sans rouvrir le PDF.
-import { motsDuVendeur, net, TYPES_DEPENSE } from './joindre.js';
+// Lot 27 :
+//  - alias sourcé du vendeur (config/classement.json › libellesVendeurs, source écrite obligatoire) : expression entière du libellé ;
+//  - unicité de la règle « ligne » : aucune autre pièce candidate AU MÊME MONTANT (une ligne candidate d'autres montants reste sûre) ;
+//  - pièces d'un même fichier, même vendeur, payées ensemble : une seule ligne candidate à leur somme, pour ce seul fichier
+//    (règle « gerant-1:fichier ») ;
+//  - appel de fonds commun à plusieurs lots : part du lot géré IMPRIMÉE sur l'appel (« Total de charges - … (Lot n) : x € », jamais
+//    un pourcentage calculé) et mois de l'appel imprimé (« APPEL DE FONDS DU jj/mm/aaaa ») = mois écrit sur la ligne du gérant
+//    (« Appel de fonds Fev 25 »), même bien, ligne du gérant qui déclare le lot, une seule ligne et une seule pièce (règle
+//    « gerant-1:lot ») ; le lien garde la part payée et le reste (jamais « payée en entier »).
+import { motsDuVendeur, net, TYPES_DEPENSE, libellesVendeurs } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 
-export const VERSION_GERANTS = 'gerants-1';
+export const VERSION_GERANTS = 'gerants-2';
 // relecture du lot 26 : noms de métier, jamais seuls la preuve d'un vendeur (en plus des mots de métier du lot 23)
 export const METIERS = new Set(['peinture', 'peintre', 'plomberie', 'plombier', 'electricite', 'electricien', 'menage', 'nettoyage', 'chauffage', 'chauffagiste',
   'serrurerie', 'serrurier', 'entretien', 'depannage', 'cuisine', 'cuisines', 'menuiserie', 'menuisier', 'carrelage', 'carreleur', 'maconnerie', 'macon',
@@ -27,11 +36,34 @@ const cle = (/** @type {any} */ x) => net(x).replace(/ /g, '');
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => (Date.parse(a) - Date.parse(b)) / 864e5;
 const dateDe = (/** @type {any} */ l) => (/^\d{4}-\d\d-\d\d$/.test(String(l.date || '')) ? l.date : /^\d{4}-\d\d$/.test(String(l.periode || '')) ? `${l.periode}-01` : null);
 
+const MOIS = [['janvier', 1], ['fevrier', 2], ['avril', 4], ['juillet', 7], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['decembre', 12], ['janv', 1], ['jan', 1], ['fevr', 2], ['fev', 2], ['mars', 3], ['mar', 3], ['avr', 4], ['mai', 5], ['juin', 6], ['juil', 7],
+  ['aout', 8], ['sept', 9], ['sep', 9], ['oct', 10], ['nov', 11], ['dec', 12]];
+/** mois écrit sur une ligne de gérant « Appel de fonds Fev 25 » → « 2025-02 » ; illisible → null @param {any} libelle */
+export function moisDuLibelle(libelle) {
+  const m = /\bappel de fonds ([a-z]+) (?:20)?(\d\d)\b/.exec(net(libelle));
+  if (!m) return null;
+  const x = MOIS.find(([n]) => n === m[1]);
+  return x ? `20${m[2]}-${String(x[1]).padStart(2, '0')}` : null;
+}
 /**
- * @param {{ pieces: any[], liens: any[], gerants: { source: string, complet: boolean, lignes: any[] }[], biens?: any[], fenetre?: [number, number] }} e
+ * part d'un lot imprimée sur un appel de fonds commun à plusieurs lots et mois de l'appel ; un seul montant et un seul mois, sinon null
+ * @param {any} texte @param {string} lot @returns {{ montant: number, mois: string }|null}
+ */
+export function partDuLot(texte, lot) {
+  const t = String(texte || '');
+  if (!/^\d+$/.test(String(lot))) return null;
+  const ms = [...t.matchAll(new RegExp(`Total de charges\\s*-\\s*[^()\\n]{1,40}\\(Lot ${lot}\\)\\s*:\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})*,\\d\\d)\\s*€`, 'g'))];
+  const ds = new Set([...t.matchAll(/APPEL DE FONDS\s+DU\s+\d\d\/(\d\d)\/(\d{4})/g)].map((d) => `${d[2]}-${d[1]}`));
+  if (ms.length !== 1 || ds.size !== 1) return null;
+  return { montant: Number(ms[0][1].replace(/[^\d]/g, '')), mois: [...ds][0] };
+}
+
+/**
+ * @param {{ pieces: any[], liens: any[], gerants: { source: string, complet: boolean, lignes: any[] }[], biens?: any[], fenetre?: [number, number], alias?: any[], parts?: Map<string, { montant: number, mois: string, source?: string }> }} e
  * @returns {any[]} les liens reçus, ceux des pièces payées par un gérant complétés de { gerant: { source, faits }, regle, raison: null }
  */
-export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-31, 120] }) {
+export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-31, 120], alias = [], parts = new Map() }) {
+  const al = libellesVendeurs(alias);
   const nomsBiens = new Set((biens || []).flatMap((b) => [b.id, b.nom, b.nomCourt]).filter(Boolean).flatMap((n) => net(n).split(' ')));
   const lignes = (gerants || []).filter((g) => g && g.complet === true).flatMap((g) => (g.lignes || [])
     .filter((l) => l && l.controlee === true && l.classe === 'depense' && l.sens === 'debit' && Number.isInteger(l.montant) && l.fait && dateDe(l))
@@ -39,23 +71,62 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
   const lienDe = new Map((liens || []).map((x) => [x.piece, x]));
   const libres = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(String(p.type)) && (p.montant_verifie === true || p.montant_ocr === true) && Number.isInteger(p.montant) && p.montant > 0 && /^\d{4}-\d\d-\d\d$/.test(String(p.date || ''))
     && (p.bien || p.bien_du_dossier) && lienDe.has(p.cle) && !lienDe.get(p.cle).ligne);
+  const dansFenetre = (/** @type {any} */ l, /** @type {any} */ p) => jours(l.d, p.date) >= fenetre[0] && jours(l.d, p.date) <= fenetre[1];
   const cands = new Map(libres.map((p) => {
+    const tous = motsDuVendeur(String(p.vendeur || ''));
     const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]).filter((m) => motDistinctif(m, nomsBiens));
+    // lot 27 : expressions d'un alias sourcé dont tous les mots du vendeur sont dans celui de la pièce
+    const ex = al.filter((a) => { const v = motsDuVendeur(a.vendeur); return v.length > 0 && v.every((m) => tous.includes(m)); }).flatMap((a) => a.libelle);
     const b = cle(p.bien || p.bien_du_dossier);
-    const c = ms.length ? lignes.filter((l) => l.b === b && jours(l.d, p.date) >= fenetre[0] && jours(l.d, p.date) <= fenetre[1] && ms.some((m) => l.lib.includes(` ${m} `))) : [];
+    const c = ms.length || ex.length ? lignes.filter((l) => l.b === b && dansFenetre(l, p) && (ms.some((m) => l.lib.includes(` ${m} `)) || ex.some((e) => l.lib.includes(` ${e} `)))) : [];
     return [p.cle, c];
   }));
   const pris = new Map(); // fait → nombre de pièces candidates
   for (const c of cands.values()) for (const l of c) pris.set(l.fait, (pris.get(l.fait) || 0) + 1);
+  // lot 27 : fait → nombre de pièces candidates au même montant que la ligne
+  const prisAuMontant = new Map();
+  for (const p of libres) for (const l of /** @type {any[]} */ (cands.get(p.cle))) if (l.montant === p.montant) prisAuMontant.set(l.fait, (prisAuMontant.get(l.fait) || 0) + 1);
   const res = new Map();
+  const poser = (/** @type {any} */ p, /** @type {any[]} */ ls, /** @type {string} */ regle, /** @type {number|null} */ part = null) => res.set(p.cle, { gerant: { source: ls[0].source, faits: ls.map((l) => l.fait), ...(part != null ? { part, reste: p.montant - part } : {}) }, regle: p.montant_verifie === true ? regle : `${regle}+ocr`, raison: null });
   for (const p of libres) {
     const c = /** @type {any[]} */ (cands.get(p.cle));
     if (!c.length) continue;
     const exact = c.filter((l) => l.montant === p.montant);
-    let choisies = null, regle = null;
-    if (exact.length === 1 && pris.get(exact[0].fait) === 1) { choisies = exact; regle = 'gerant-1:ligne'; }
-    else if (!exact.length && c.length <= 4 && c.every((l) => pris.get(l.fait) === 1) && c.reduce((s, l) => s + l.montant, 0) === p.montant && new Set(c.map((l) => l.source)).size === 1) { choisies = c; regle = 'gerant-1:acomptes'; }
-    if (choisies) res.set(p.cle, { gerant: { source: choisies[0].source, faits: choisies.map((l) => l.fait) }, regle: p.montant_verifie === true ? regle : `${regle}+ocr`, raison: null });
+    if (exact.length === 1 && prisAuMontant.get(exact[0].fait) === 1) poser(p, exact, 'gerant-1:ligne');
+    else if (!exact.length && c.length <= 4 && c.every((l) => pris.get(l.fait) === 1) && c.reduce((s, l) => s + l.montant, 0) === p.montant && new Set(c.map((l) => l.source)).size === 1) poser(p, c, 'gerant-1:acomptes');
+  }
+  // lot 27 : une ligne déjà prise par une pièce ne sert plus à une autre règle
+  const utilisee = (/** @type {any} */ l) => [...res.values()].some((r) => r.gerant.faits.includes(l.fait));
+  // lot 27 : pièces d'un même fichier (2 au moins, même vendeur, même bien, aucune encore reliée) payées par une seule ligne à leur somme
+  /** @type {Map<string, any[]>} */ const parFichier = new Map();
+  for (const p of libres) if (p.fichier && !res.has(p.cle)) parFichier.set(p.fichier, [...(parFichier.get(p.fichier) || []), p]);
+  /** @type {{ ps: any[], ls: any[] }[]} */ const groupes = [];
+  const nbDuFichier = (/** @type {any} */ f) => (pieces || []).filter((x) => x && x.fichier === f).length;
+  for (const ps of parFichier.values()) {
+    if (ps.length < 2 || ps.length !== nbDuFichier(ps[0].fichier) || new Set(ps.map((p) => net(p.vendeur))).size !== 1 || new Set(ps.map((p) => cle(p.bien || p.bien_du_dossier))).size !== 1) continue;
+    const somme = ps.reduce((s, p) => s + p.montant, 0);
+    const communes = /** @type {any[]} */ (cands.get(ps[0].cle)).filter((l) => l.montant === somme && !utilisee(l) && ps.every((p) => /** @type {any[]} */ (cands.get(p.cle)).includes(l)));
+    groupes.push({ ps, ls: communes });
+  }
+  const parLigne = new Map();
+  for (const g of groupes) for (const l of g.ls) parLigne.set(l.fait, (parLigne.get(l.fait) || 0) + 1);
+  for (const g of groupes) {
+    if (g.ls.length !== 1 || parLigne.get(g.ls[0].fait) !== 1 || prisAuMontant.has(g.ls[0].fait)) continue;
+    for (const p of g.ps) poser(p, g.ls, 'gerant-1:fichier');
+  }
+  // lot 27 : part du lot imprimée sur l'appel commun, au mois de l'appel écrit sur la ligne
+  /** @type {Map<string, any[]>} */ const parLot = new Map();
+  for (const p of libres) {
+    const q = parts && parts.get(p.cle);
+    if (!q || res.has(p.cle) || p.type !== 'appel-fonds' || !Number.isInteger(q.montant) || q.montant <= 0 || q.montant > p.montant) continue;
+    const b = cle(p.bien || p.bien_du_dossier);
+    parLot.set(p.cle, lignes.filter((l) => !utilisee(l) && !prisAuMontant.has(l.fait) && (!q.source || l.source === q.source) && l.b === b && dansFenetre(l, p) && l.montant === q.montant && moisDuLibelle(l.libelle) === q.mois));
+  }
+  const prisLot = new Map();
+  for (const ls of parLot.values()) for (const l of ls) prisLot.set(l.fait, (prisLot.get(l.fait) || 0) + 1);
+  for (const p of libres) {
+    const ls = parLot.get(p.cle);
+    if (ls && ls.length === 1 && prisLot.get(ls[0].fait) === 1) poser(p, ls, 'gerant-1:lot', /** @type {any} */ (parts.get(p.cle)).montant);
   }
   return (liens || []).map((x) => (res.has(x.piece) ? { ...x, ...res.get(x.piece) } : x));
 }

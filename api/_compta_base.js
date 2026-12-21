@@ -29,11 +29,11 @@ import { controlerLecture } from './_compta_pieces_claude.js';
 import { montantsDuTexte, clePiece } from './_verite.js';
 import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
-import { joindre, signeIncoherent } from '../compta/preuves/joindre.js';
+import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
-import { relierGerants } from '../compta/preuves/gerants.js';
+import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
@@ -370,7 +370,7 @@ export async function piecesDeLAnnee(depot, an, domaine = null) {
   for (const k of manquent) { const g = lus.get(k); if (g) { const [, d, , id] = /^base-pieces:([^:]+):(\d+):(.*)$/.exec(k) || []; fichiers.set(k, { d, id, g, hors: false }); } }
   /** @type {any[]} */ const out = [];
   for (const { d, id, g, hors } of [...fichiers.values()].sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id))) {
-    for (const p of (Array.isArray(g.pieces) ? g.pieces : [])) out.push({ cle: `${id}#${p.rang}`, domaine: d, fichier: id, nom: g.nom, dossier: g.dossier, ...(hors ? { hors_index: true } : {}), ...p });
+    for (const p of (Array.isArray(g.pieces) ? g.pieces : [])) out.push({ cle: `${id}#${p.rang}`, domaine: d, fichier: id, nom: g.nom, dossier: g.dossier, ...(hors ? { hors_index: true } : {}), ...p, ...(SHA.test(String(g.empreinte || '').toLowerCase()) ? { empreinte_fichier: String(g.empreinte).toLowerCase() } : {}) });
   }
   return out;
 }
@@ -387,7 +387,8 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   const pieces = await piecesDeLAnnee(depot, an);
   // lot 26 : pièces sans paiement en banque payées par un gérant (comptes rendus contrôlés, source complète seulement)
   const g = await gerantsDe(depot, an);
-  const liens = relierGerants({ pieces, liens: joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS }), gerants: g, biens: BIENS_LMNP });
+  const parts = await partsDesLots(depot, pieces);
+  const liens = relierGerants({ pieces, liens: joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS }), gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts });
   await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])) });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
@@ -433,6 +434,23 @@ async function gerantsDe(depot, an) {
   for (const s of SOURCES_INTER.filter((/** @type {any} */ x) => x.faits && x.faits.bien)) {
     const r = await lignesGerant(s.id, an, faits);
     if (r.jeu) out.push({ source: s.id, jeu: r.jeu, complet: r.complet === true, lignes: r.lignes || [] });
+  }
+  return out;
+}
+/**
+ * lot 27 : part du lot géré imprimée sur chaque appel de fonds commun (config/intermediaires.json › source.lotCopro { bien, lot, source }),
+ * lue dans le texte gardé de la pièce (texte-piece:<empreinte>) ; jamais un pourcentage calculé. @param {any} depot @param {any[]} pieces
+ */
+export async function partsDesLots(depot, pieces, sources = SOURCES_INTER) {
+  /** @type {Map<string, { montant: number, mois: string, source: string }>} */ const out = new Map();
+  const lots = (sources || []).filter((/** @type {any} */ x) => x && x.lotCopro).map((/** @type {any} */ x) => ({ ...x.lotCopro, src: x.id })).filter((/** @type {any} */ x) => x && x.bien && /^\d+$/.test(String(x.lot)) && typeof x.source === 'string' && x.source.trim().length >= 20);
+  for (const p of pieces || []) {
+    const l = lots.find((/** @type {any} */ x) => net(x.bien) === net(p.bien || p.bien_du_dossier));
+    if (!l || p.type !== 'appel-fonds' || !p.empreinte_fichier) continue;
+    const t = await depot.etatLire(CLE_TEXTE + p.empreinte_fichier);
+    // relecture 1 : texte complet seulement (un texte coupé ne prouve ni « un seul montant » ni « un seul mois »)
+    const q = t && t.complet === true && typeof t.texte === 'string' ? partDuLot(t.texte, String(l.lot)) : null;
+    if (q) out.set(p.cle, { ...q, source: l.src });
   }
   return out;
 }
