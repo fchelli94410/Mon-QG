@@ -23,6 +23,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   releves: { comptes: { compte: string, releves: { au: string, nouveau: number }[] }[] } | null,
  *   suivants: { id: string, compte: string, date: string, montant: number, libelle: string }[],
  *   fiches: { id: string, type_doc: string | null, fournisseur: string | null, periode: string | null, date_piece: string | null, montant_centimes: number | null, source: string | null }[],
+ *   fac?: { factures: { numero: string, date: string, ttc: number, ht: number, taux: string, lignes: { libelle: string, ht: number, cloture: string | null }[] }[], a_prouver: string[] } | null,
  *   dat: { courus: { montant: number, du: string, au: string } | null } | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null }} e
  */
@@ -71,16 +72,25 @@ export function journalEntite(e) {
   if (C.fnp) {
     const alias = C.fnp.alias || {};
     const fournisseurDe = (/** @type {string | null} */ t) => { const u = String(t || '').toUpperCase(); const k = Object.keys(alias).find((a) => u.includes(a)); return k ? alias[k] : null; };
-    const factures = e.fiches.filter((f) => f.type_doc === C.fnp.type_doc && String(f.source).startsWith('contenu') && Number.isInteger(f.montant_centimes) && f.date_piece)
-      .map((f) => ({ id: f.id, fournisseur: fournisseurDe(f.fournisseur), date: /** @type {string} */ (f.date_piece), exercice: /^\d{4}$/.test(String(f.periode)) ? Number(f.periode) : null, montant: /** @type {number} */ (f.montant_centimes) }))
-      .filter((f) => f.date.startsWith(`${an}-`) || f.date.startsWith(`${an + 1}-`));
+    // factures lues par programme (jeu « fac-<e> », lignes avec date de clôture imprimée) : part T.T.C. de chaque exercice clos cité ;
+    // à défaut, fiches des pièces (remplies par IA) : écritures passées mais « à prouver »
+    const parProgramme = !!(e.fac && Array.isArray(e.fac.factures));
+    const ttc = (/** @type {number} */ ht, /** @type {string} */ taux) => Math.round(ht * (10000 + Math.round(Number(String(taux).replace(',', '.')) * 100)) / 10000);
+    const factures = parProgramme
+      ? /** @type {any[]} */ (e.fac.factures).flatMap((f) => [an - 1, an].map((y) => ({ y, l: f.lignes.filter((/** @type {any} */ x) => x.cloture === `${y}-12-31`) })).filter((x) => x.l.length)
+        .map(({ y, l }) => ({ id: `${f.numero}-${y}`, fournisseur: C.fnp.aux_factures || null, date: f.date, exercice: y, montant: l.reduce((t, /** @type {any} */ x) => t + ttc(x.ht, f.taux), 0) })))
+        .filter((f) => f.date.startsWith(`${an}-`) || f.date.startsWith(`${an + 1}-`))
+      : e.fiches.filter((f) => f.type_doc === C.fnp.type_doc && String(f.source).startsWith('contenu') && Number.isInteger(f.montant_centimes) && f.date_piece)
+        .map((f) => ({ id: f.id, fournisseur: fournisseurDe(f.fournisseur), date: /** @type {string} */ (f.date_piece), exercice: /^\d{4}$/.test(String(f.periode)) ? Number(f.periode) : null, montant: /** @type {number} */ (f.montant_centimes) }))
+        .filter((f) => f.date.startsWith(`${an}-`) || f.date.startsWith(`${an + 1}-`));
+    if (parProgramme && e.fac.a_prouver.length) statuts.push({ quoi: 'factures du fournisseur', statut: 'a-prouver', raison: e.fac.a_prouver.join(' ; '), comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] });
     const ouverture = e.fec.filter((f) => f.compte_fec === C.fnp.compte && f.date === `${an - 1}-12-31` && f.champs.credit)
       .map((f, i) => ({ id: `fec-408-${i + 1}`, fournisseur: fournisseurDe(f.champs.aux_num || f.libelle_imprime), exercice: an - 1, montant: f.champs.credit }));
     const r = regles408({ an, factures, ouverture, comptes: { charge: C.fnp.charge, fnp: C.fnp.compte, fournisseur: C.fnp.fournisseur } });
     // les fiches des pièces sont remplies par une IA (montant, exercice, fournisseur) : écritures passées, « à prouver » tant
     // qu'un lecteur par programme ne les a pas relus
-    od.push(...r.od.map((x) => ({ ...x, statut: 'a-prouver', raison: FICHE_IA })));
-    for (const s of r.statuts) statuts.push({ quoi: `408 ${s.cle}`, statut: 'a-prouver', raison: s.statut === 'prouve' ? FICHE_IA : s.raison, cas: s.cas, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] });
+    od.push(...(parProgramme ? r.od : r.od.map((x) => ({ ...x, statut: 'a-prouver', raison: FICHE_IA }))));
+    for (const s of r.statuts) statuts.push({ quoi: `408 ${s.cle}`, statut: parProgramme ? s.statut : 'a-prouver', raison: s.statut === 'prouve' && !parProgramme ? FICHE_IA : s.raison, cas: s.cas, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] });
   }
   // don : fiche du reçu lu ; paiement de banque (même montant) en N ou N+1
   if (C.don) {
@@ -154,7 +164,9 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
     const odProuve = !!k && !!k.od && j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith(k.od)).every((/** @type {any} */ x) => x.lignes.every((/** @type {any} */ y) => y.statut === 'prouve'));
     const kOk = !!k && (k.od ? odProuve && odSolde !== 0 && a.solde - c.solde === odSolde : true);
     const ap = a.statut === 'a-prouver' || aProuver.has(g) || a.appli.some((x) => aProuver.has(x.split('/')[0]));
-    const cause = egal ? null : kOk ? k.cause : ap ? 'a-prouver' : null;
+    // solde égal, mouvements différents (le cabinet extourne puis repasse, l'appli solde directement) : règle fixe « solde-egal »,
+    // seulement pour un compte prouvé ; la liasse ne reprend que les soldes
+    const cause = egal ? null : kOk ? k.cause : ap ? 'a-prouver' : a.solde === c.solde ? 'solde-egal' : null;
     lignes.push({ gl: g, appli: a.appli, appli_debit: a.debit, appli_credit: a.credit, appli_solde: a.solde, gl_debit: c.debit, gl_credit: c.credit, gl_solde: c.solde, egal, cause, article: !egal && kOk ? k.article || null : null, statut: ap ? 'a-prouver' : a.statut });
   }
   // résultat AVANT IS (produits − charges des classes 6 et 7, hors 695 et 699) : appli et grand livre (feuille de route 37)

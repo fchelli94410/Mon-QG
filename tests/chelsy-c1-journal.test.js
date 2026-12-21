@@ -153,3 +153,15 @@ test('C1-J-3 : ops du serveur : pièces en deux temps (lu une fois), journal ran
   assert.equal(j2.deja, true);
   assert.equal((await rangerJournalEntite(2029, 'INCONNUE', { faits, base: async () => [] })).ok, false);
 });
+
+test('37b-5 : 408 de clôture tiré d\'une facture lue par programme : « prouvé », ligne sans clôture exclue ; facture refusée = à prouver', () => {
+  const FAC = { factures: [{ numero: '00000009', date: '2030-03-01', taux: '20,00', ht: 8000, ttc: 9600, lignes: [{ libelle: 'Bilan', ht: 7500, cloture: '2029-12-31' }, { libelle: 'Registre', ht: 500, cloture: null }] }], a_prouver: [] }; // inventé
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
+  const s = r.statuts.find((x) => x.quoi === '408 FCAPEX|2029');
+  assert.equal(s && s.statut, 'prouve');
+  const fnp = r.journal.ecritures.find((e) => String(e.source).startsWith('fnp-') && e.lignes.some((y) => y.credit === 9000));
+  assert.ok(fnp, 'FNP = part T.T.C. des lignes de l\'exercice (75 € × 1,2), registre exclu');
+  assert.ok(fnp.lignes.every((y) => y.statut === 'prouve'));
+  const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { ...FAC, a_prouver: ['c.pdf : illisible'] } });
+  assert.ok(r2.statuts.some((x) => x.quoi === 'factures du fournisseur' && x.statut === 'a-prouver'));
+});

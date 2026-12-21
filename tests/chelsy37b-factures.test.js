@@ -1,0 +1,65 @@
+// Lot Chelsy-37b (21/12/2026) : factures d'honoraires du cabinet lues par programme (compta/faits/pieces-entite.js › lireFactureHonoraires),
+// jeu fac-<entité>, 408 de clôture « prouvé » quand la facture est lue ; règle fixe « solde-egal » de la comparaison au grand livre.
+// Textes inventés, même mise en page que pdftotext -layout : aucune donnée réelle dans le dépôt.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lireFactureHonoraires, faitsPiece, jeuPieces } from '../compta/faits/pieces-entite.js';
+import { comparer } from '../compta/faits/journal-entite.js';
+
+const fac = (/** @type {string} */ num, /** @type {string} */ date, /** @type {string[]} */ lignes, /** @type {string} */ base, /** @type {string} */ tva, /** @type {string} */ ttc) => [
+  `Facture N° ${num}                                              1 RUE INVENTEE`,
+  `Date : ${date}                                                 00000 VILLE`,
+  '',
+  '   Libellé                                                     Quantité        Prix     Montant H.T.',
+  '',
+  ...lignes,
+  '',
+  '        Base H.T.          Taux           Montant T.V.A.            Total H.T.                ' + base + ' €',
+  '          ' + base + '          20,00 %              ' + tva,
+  '                                                                   Total T.V.A.              ' + tva + ' €',
+  '                                                                   Total T.T.C.              ' + ttc + ' €'
+].join('\n');
+const A = fac('00000001', '10/03/2031', [
+  '   Honoraires pour l\'établissement de votre bilan',
+  '                                                                                         100,00', // inventé
+  '   clôturant au 31/12/2030',
+  '   Registre des titres                                                                    10,00' // inventé
+], '110,00', '22,00', '132,00'); // inventé
+const E = '0'.repeat(64);
+
+test('37b-1 : facture lue : lignes, clôture, contrôles Σ lignes = base, TVA, TTC', () => {
+  const r = lireFactureHonoraires(A);
+  assert.equal(r.numero, '00000001');
+  assert.equal(r.date, '2031-03-10');
+  assert.deepEqual([r.ht, r.tva, r.ttc], [11000, 2200, 13200]);
+  assert.deepEqual(r.lignes.map((l) => [l.ht, l.cloture]), [[10000, '2030-12-31'], [1000, null]]);
+  assert.deepEqual(r.refus, []);
+});
+
+test('37b-2 : facture refusée si un contrôle échoue (TTC faux, table illisible)', () => {
+  assert.ok(lireFactureHonoraires(A.replace('132,00 €', '133,00 €')).refus.length > 0); // inventé
+  assert.ok(lireFactureHonoraires(A.replace(/Libellé/, 'Rien')).refus.length > 0);
+  assert.ok(lireFactureHonoraires('texte sans facture').refus.length > 0);
+});
+
+test('37b-3 : jeu fac-<entité> : une facture par numéro, doublon et refus en « à prouver »', () => {
+  const m = new Date('2031-12-01T00:00:00Z');
+  const f1 = faitsPiece('fac', { texte: A, nom: 'a.pdf', id: 'A', empreinte: E });
+  const f2 = faitsPiece('fac', { texte: A, nom: 'a-copie.pdf', id: 'B', empreinte: '1'.repeat(64) });
+  const f3 = faitsPiece('fac', { texte: 'illisible', nom: 'c.pdf', id: 'C', empreinte: '2'.repeat(64) });
+  const j = jeuPieces('fac', 'TEST', 2031, [f1, f2, f3], m);
+  assert.match(j.jeu[0], /^jeu:fac-test:2031:/);
+  assert.equal(j.jeu[1].factures.length, 1);
+  assert.equal(j.jeu[1].factures[0].ttc, 13200);
+  assert.equal(j.jeu[1].a_prouver.length, 2);
+});
+
+test('37b-4 : comparaison : solde égal et mouvements différents sur un compte prouvé = « solde-egal » ; à prouver ou solde différent : non', () => {
+  const j = { balance: { 622600: { debit: 100, credit: 0, solde: 100, statut: 'prouve' }, 408100: { debit: 0, credit: 100, solde: -100, statut: 'a-prouver' }, 626000: { debit: 5, credit: 0, solde: 5, statut: 'prouve' } }, ecritures: [] };
+  const gl = { totaux: { 622600: { debit: 300, credit: 200, solde: 100 }, 408100: { debit: 200, credit: 300, solde: -100 }, 626000: { debit: 6, credit: 0, solde: 6 } } };
+  const l = Object.fromEntries(comparer(j, gl, {}).lignes.map((x) => [x.gl, x]));
+  assert.equal(l['622600'].egal, false);
+  assert.equal(l['622600'].cause, 'solde-egal');
+  assert.equal(l['408100'].cause, 'a-prouver');
+  assert.equal(l['626000'].cause, null);
+});
