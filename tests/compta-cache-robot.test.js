@@ -247,3 +247,41 @@ test('relecture 2 (MOYEN) : mêmes octets, extensions différentes = deux lectur
   assert.match(cleLecture('pj', h, 'eml'), /^pj:[0-9a-f]{64}$/);
   assert.equal(cleLecture('pdf', h), `pdf:${h}`); assert.equal(cleLecture('export', h, 'csv'), `export:${h}`);
 });
+
+// ---------- mesure du 21/12 (3e passage : 429 pièces retéléchargées à chaque passage, 7 appels en erreur) ----------
+// Une lecture de 400 clés de genre « lecture » (textes jusqu'à 200 000 caractères) dépasse la réponse permise par l'hébergeur :
+// l'appel échoue et TOUT le lot était pris pour absent. Le lot est maintenant redécoupé en deux jusqu'à une clé.
+test('precharger : un lot trop gros pour une réponse est redécoupé ; seules les clés vraiment illisibles restent absentes', async () => {
+  const base = new Map();
+  for (let i = 0; i < 60; i++) base.set(`pdf:${String(i).padStart(64, '0')}`, { v: 'v1', texte: 'x'.repeat(1000), relues: 0, nonLues: 0 });
+  let appels = 0;
+  const appel = async (/** @type {string} */ _q, /** @type {any} */ corps) => {
+    appels++;
+    if (corps.cles.length > 8) throw new Error('réponse trop lourde'); // limite simulée de l'hébergeur
+    if (corps.cles.includes(`pdf:${'7'.padStart(64, '0')}`)) return { ok: false }; // une clé en panne : seule elle reste absente
+    return { ok: true, valeurs: corps.cles.map((/** @type {string} */ c) => base.get(c) ?? null) };
+  };
+  const c = creerCache({ appel });
+  await c.precharger('lecture', [...base.keys()]);
+  const trouves = [...base.keys()].filter((k) => c.obtenir('lecture', k));
+  assert.equal(trouves.length, 59);
+  assert.equal(c.obtenir('lecture', `pdf:${'7'.padStart(64, '0')}`), null);
+  assert.equal(c.compte.erreurs, 1);
+  assert.ok(appels < 60 * 2, `appels ${appels}`);
+});
+
+test('vider : un lot refusé par l\'hébergeur est redécoupé ; seule l\'entrée en panne n\'est pas rangée', async () => {
+  const rangees = new Map();
+  const appel = async (/** @type {string} */ _q, /** @type {any} */ corps) => {
+    if (corps.entrees.length > 4) throw new Error('corps trop lourd');
+    if (corps.entrees.some((/** @type {any} */ e) => e.cle === 'k3')) return { ok: false };
+    for (const e of corps.entrees) rangees.set(e.cle, e.valeur);
+    return { ok: true, ecrites: corps.entrees.length, refusees: 0, secrets: 0 };
+  };
+  const c = creerCache({ appel });
+  for (let i = 0; i < 12; i++) c.noter('fichier', `k${i}`, { sha: SHA_A, modifie: '2025-01-01T00:00:00Z' });
+  await c.vider();
+  assert.equal(rangees.size, 11);
+  assert.equal(c.compte.ecrits, 11);
+  assert.equal(c.compte.erreurs, 1);
+});
