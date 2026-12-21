@@ -22,6 +22,25 @@
     "13": "Compteur « justes » : en base (base-liasse), historique pas encore suivi par ce tableau.",
     "14": "Restauration de sauvegarde jamais essayée ; production et robots pas encore lus par ce tableau.",
     "15": "Journal des choix comptables créé le 21/12 : aucun choix n'a encore le verdict « pro » d'un relecteur expert-comptable indépendant avec son rapport, et quatre n'ont pas de source officielle écrite. Les décisions déjà tranchées dans config/decisions-ecarts.json ne sont pas encore reportées dans ce journal.",
-    "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement."
-  }
+    "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement.",
+    "17": "Durée des robots mesurée par l'API GitHub seulement quand le tableau est généré avec GH_TOKEN ; le dernier passage réussi du robot Classement mesuré avant le lot « robot incrémental » durait bien plus que 10 min (journal du run 50777849203 : 85 min de travail)."
+  },
+  "_plafonds": "Métrique 17 (lot « robot incrémental », 21/12/2026) : plafond de durée du dernier passage réussi de chaque robot, en minutes (consigne du coordinateur : Classement ≤ 10 min). Plafonds des robots Journal de banque et Comptes intermédiaires posés à 10 min, à confirmer par le coordinateur.",
+  "plafondsRobots": [
+    {
+      "workflow": "compta-classement.yml",
+      "nom": "Classement (compta)",
+      "minutes": 10
+    },
+    {
+      "workflow": "compta-journal.yml",
+      "nom": "Journal de banque (compta)",
+      "minutes": 10
+    },
+    {
+      "workflow": "compta-intermediaires.yml",
+      "nom": "Comptes intermédiaires (compta)",
+      "minutes": 10
+    }
+  ]
 }

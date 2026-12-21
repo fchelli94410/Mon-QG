@@ -1,0 +1,288 @@
+// Lot « robot incrémental » (21/12/2026) : étape « pièces » du robot « Classement » (plan de reconstruction, étape 5), sortie de
+// compta/preuves/classement.mjs pour être testée sans réseau. Chaque ligne « pièce attendue » est cherchée dans les pièces
+// rangées des biens, puis dans les mails Outlook et leurs pièces jointes. Lu une fois = rangé en base (compta/preuves/cache-robot.js,
+// op cacherobot) : au passage suivant, une pièce à la même date de modification n'est pas retéléchargée, un contenu déjà lu
+// (même empreinte, même version de lecture) n'est pas relu, une fouille de fenêtre close n'est pas refaite.
+// Aucune coupure à l'horloge : le résultat ne dépend pas du temps ; le seul plafond est celui du job.
+// Journal PUBLIC : des comptes et des durées seulement (aucun montant, libellé, nom de fichier).
+import { fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, texteDExport, VERSION_RELIER } from './relier.js';
+import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
+import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
+import { cleFouille, clePJ, fouilleRangeable, ID_ONEDRIVE, sha256 } from './cache-robot.js';
+
+const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
+const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus)
+const ENVOI_MAX = 3.5e6; // corps d'un envoi piecesrobot (Vercel : 4,5 Mo au plus)
+const PJ_MAX_KO = 30 * 1024;
+const PARALLELE = 3; // téléchargements à la fois (mesuré : 3 sur Vercel gratuit, skill fabrication-appli)
+const PAQUET = 60; // pièces des biens par paquet : lues, rangées (piecesrobot) puis notées en mémoire, avant le paquet suivant
+const sansChiffre = (/** @type {any} */ m) => String(m || '').replace(/\d[\d .]*,\d\d/g, '…').replace(/\d{5,}/g, '…').slice(0, 160);
+const jourParis = (/** @type {number} */ t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(t));
+
+/** applique fn à chaque élément, n à la fois, résultats dans l'ordre @template T, R @param {T[]} xs @param {number} n @param {(x: T) => Promise<R>} fn */
+export async function enParallele(xs, n, fn) {
+  /** @type {R[]} */ const out = new Array(xs.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { for (let k = i++; k < xs.length; k = i++) out[k] = await fn(xs[k]); }));
+  return out;
+}
+
+/**
+ * @param {{ an: number, attendues: any[], inter: any, appel: (q: string, corps?: any) => Promise<any>, cache: ReturnType<typeof import('./cache-robot.js').creerCache>,
+ *   versions: { lecture: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
+ *   log?: (l: string) => void, horloge?: () => number, delais?: { liste?: number, part?: number, mails?: number, pj?: number } }} o
+ */
+export async function etapePieces({ an, attendues, inter, appel, cache, versions, lecteurs, log = (l) => console.log(l), horloge = Date.now, delais = {} }) {
+  const D = { liste: 180000, part: 60000, mails: 150000, pj: 90000, ...delais };
+  const course = (/** @type {Promise<any>} */ p, /** @type {number} */ ms, /** @type {any} */ sinon) => Promise.race([p, new Promise((ok) => { const t = setTimeout(() => ok(sinon), ms); t.unref?.(); })]).catch((e) => ({ ...sinon, erreur: sinon.erreur || e.message }));
+  const bilan = (/** @type {string} */ etape, /** @type {number} */ t0, /** @type {Record<string, number>} */ c) => log(`bilan ${etape} : ${Math.round((horloge() - t0) / 1000)} s, ${Object.entries(c).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  let t0 = horloge();
+  const lp = await course(appel(`op=piecesbiens&an=${an}`), D.liste, { ok: false, erreur: 'liste trop longue (3 min)' });
+  if (!lp.ok) { log(`pièces des biens : liste indisponible (${sansChiffre(lp.erreur)})`); return { lp, jp: null, r: null }; }
+  /** pièce d'un bien en parts de 3 Mo, vérifiée par l'empreinte de la pièce entière ; null si injoignable */
+  const telecharger = async (/** @type {any} */ x) => {
+    try {
+      /** @type {Buffer[]} */ const parts = [];
+      let empreinte = '', n = 1;
+      for (let i = 0; i < n; i++) {
+        const q = await course(appel(`op=piecebien&id=${encodeURIComponent(x.id)}&partie=${i}`), D.part, { ok: false });
+        if (!q.ok || typeof q.contenu !== 'string' || (empreinte && q.empreinte !== empreinte)) return null;
+        empreinte = String(q.empreinte); n = Number(q.parties) || 1;
+        parts.push(Buffer.from(q.contenu, 'base64'));
+      }
+      const o = Buffer.concat(parts);
+      return sha256(o) === empreinte ? { octets: o, sha: empreinte } : null;
+    } catch { return null; }
+  };
+  const lisible = (/** @type {any} */ x) => ID_ONEDRIVE.test(String(x.id || ''));
+  const cp = { listes: 0, enBase: 0, telecharges: 0, relus: 0, ocr: 0, injoignables: 0 };
+  /**
+   * Un fichier rangé : lecture en mémoire (même date de modification, même version) ou téléchargée puis lue.
+   * @param {any} x @param {'pdf'|'export'|'pj'} sorte @param {(o: Buffer) => any} lire
+   * @returns {Promise<null | { lec: any, sha: string, neuf: boolean, lectureNeuve: boolean }>}
+   */
+  const lireFichier = async (x, sorte, lire) => {
+    cp.listes++;
+    const f = lisible(x) ? cache.obtenir('fichier', x.id) : null;
+    if (f && x.modifie && f.modifie === x.modifie) {
+      const lec = cache.lecture(`${sorte}:${f.sha}`, versions.lecture);
+      if (lec) { cp.enBase++; return { lec, sha: f.sha, neuf: false, lectureNeuve: false }; }
+    }
+    const t = await telecharger(x);
+    if (!t) { cp.injoignables++; return null; }
+    cp.telecharges++;
+    await cache.precharger('lecture', [`${sorte}:${t.sha}`]);
+    let lec = cache.lecture(`${sorte}:${t.sha}`, versions.lecture);
+    const lectureNeuve = !lec;
+    if (!lec) {
+      try { lec = { v: versions.lecture, ...lire(t.octets) }; } catch { cp.injoignables++; return null; } // PDF abîmé : non lu
+      cp.relus++; if (lec.relues > 0) cp.ocr++;
+    }
+    return { lec, sha: t.sha, neuf: true, lectureNeuve };
+  };
+  /** lecture et correspondance id → contenu notées en mémoire (rangées au prochain vider) */
+  const noter = (/** @type {any} */ x, /** @type {string} */ sorte, /** @type {{ lec: any, sha: string, neuf: boolean, lectureNeuve: boolean }} */ l) => {
+    if (l.lectureNeuve) cache.noter('lecture', `${sorte}:${l.sha}`, l.lec);
+    if (l.neuf && x.modifie && lisible(x)) cache.noter('fichier', x.id, { sha: l.sha, modifie: x.modifie });
+  };
+  // seules les pièces dont la fenêtre du nom touche l'année jugée (et le 1er trimestre suivant) sont lues ; celles de l'année d'abord
+  const utiles = lp.pieces.filter((/** @type {any} */ x) => { const f = fenetreDuNom(x.nom); return f && f.fin >= `${an}-01-01` && f.debut <= `${an + 1}-03-31`; });
+  utiles.sort((/** @type {any} */ a, /** @type {any} */ b) => Number(fenetreDuNom(a.nom)?.debut > `${an}-12-31`) - Number(fenetreDuNom(b.nom)?.debut > `${an}-12-31`));
+  const horsNomATraiter = (lp.horsNom || []).filter((/** @type {any} */ x) => !horsAnneeFichier(x, an));
+  const horsNomAnnee = (lp.horsNom || []).length - horsNomATraiter.length;
+  await cache.precharger('fichier', [...utiles, ...horsNomATraiter].filter(lisible).map((x) => x.id));
+  await cache.precharger('lecture', [...utiles, ...horsNomATraiter].filter(lisible).map((x) => {
+    const f = cache.obtenir('fichier', x.id), s = /\.pdf$/i.test(x.nom) ? 'pdf' : /\.(csv|txt)$/i.test(x.nom) ? 'export' : 'pj';
+    return f && x.modifie && f.modifie === x.modifie ? `${s}:${f.sha}` : null;
+  }).filter((/** @type {string|null} */ c) => c !== null));
+  /** @type {any[]} */ const lues = [], horsNomLus = [];
+  let horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0;
+  /** @type {Record<string, number>} */ const causesHorsNom = {};
+  const rb = { envoyees: 0, rangees: 0, refusees: 0, textes: 0, sansDate: 0, erreurs: 0 };
+  const taches = [...utiles.map((x) => ({ x, horsNom: false })), ...horsNomATraiter.map((x) => ({ x, horsNom: true }))];
+  for (let p = 0; p < taches.length; p += PAQUET) {
+    const paquet = taches.slice(p, p + PAQUET);
+    const res = await enParallele(paquet, PARALLELE, async ({ x, horsNom }) => {
+      const sorte = !horsNom || /\.pdf$/i.test(x.nom) ? 'pdf' : /\.(csv|txt)$/i.test(x.nom) ? 'export' : 'pj';
+      const lire = sorte === 'pdf' ? lecteurs.pdf : sorte === 'export' ? (/** @type {Buffer} */ o) => ({ texte: texteDExport(o) }) : (/** @type {Buffer} */ o) => {
+        const lu = lecteurs.pj(o, extDe(x.nom));
+        return { textes: lu.textes, complet: lu.complet, causes: lu.causes };
+      };
+      return { x, horsNom, sorte, l: await lireFichier(x, sorte, lire) };
+    });
+    /** @type {any[]} */ const aRanger = [];
+    for (const { x, horsNom, sorte, l } of res) {
+      if (!l) continue;
+      if (sorte === 'pj') {
+        const lu = { textes: l.lec.textes, complet: l.lec.complet, causes: l.lec.causes };
+        horsNomLus.push({ dossier: x.dossier, nom: x.nom, id: x.id, lu });
+        if (!lu.complet) { horsNomIllisibles++; for (const c of new Set(lu.causes)) causesHorsNom[c] = (causesHorsNom[c] || 0) + 1; }
+        noter(x, sorte, l);
+        continue;
+      }
+      if (sorte === 'export') {
+        noter(x, sorte, l);
+        if (l.lec.texte === null) { horsNomIllisibles++; continue; } // export dans un encodage non lu
+        horsNomLus.push({ dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte: l.lec.texte, pdf: false });
+        continue;
+      }
+      // PDF : pages sans vrai texte relues par OCR ; une page restée sans texte rend la pièce « non lue en entier »
+      const y = { dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte: l.lec.texte, ocr: l.lec.relues > 0 || l.lec.nonLues > 0, complet: !l.lec.nonLues, pdf: true };
+      if (l.lec.relues) ocr++;
+      if (l.lec.nonLues) { if (l.lec.relues) ocrPartiels++; else sansVraiTexte++; }
+      (horsNom ? horsNomLus : lues).push(y);
+      // lot 14 : PDF lu (téléchargé) rangé comme une lecture (op piecesrobot) ; noté en mémoire seulement une fois rangé
+      if (l.neuf) aRanger.push({ y, sha: l.sha, x, l }); else noter(x, sorte, l);
+    }
+    const r = await rangerLues(aRanger.map((a) => ({ ...a.y, sha256: a.sha })), appel);
+    for (const k of Object.keys(rb)) rb[/** @type {keyof typeof rb} */ (k)] += r.compte[/** @type {keyof typeof rb} */ (k)];
+    for (const a of aRanger) if (r.rangees.has(a.y.id) || !a.y.modifie) noter(a.x, 'pdf', a.l);
+    await cache.vider();
+  }
+  log(`pièces lues rangées en base (lot 14) : ${rb.envoyees} envoyées, ${rb.rangees} rangées, ${rb.refusees} refusées, ${rb.textes} textes gardés, ${rb.sansDate} sans date de modification, ${rb.erreurs} envoi(s) en erreur`);
+  bilan('pièces des biens', t0, { listées: cp.listes, 'déjà en base': cp.enBase, téléchargées: cp.telecharges, relues: cp.relus, OCR: cp.ocr, injoignables: cp.injoignables });
+  const injoignables = cp.injoignables;
+  const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements);
+  const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
+  const regleDe = new Map(attendues.map((x) => [x.id, x.regle]));
+  /** @type {Record<string, number[]>} */ const parRegle = {};
+  for (const x of attendues) parRegle[x.regle] = parRegle[x.regle] || [0, 0];
+  for (const x of attendues) parRegle[x.regle][1]++;
+  for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
+  log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
+
+  // fouille des mails Outlook des lignes sans pièce rangée : 2 lignes par appel, 3 appels à la fois ; une fouille rangée (fenêtre
+  // close, sans cause passagère, même version des requêtes) n'est pas refaite
+  t0 = horloge();
+  /** @type {Map<string, { complet: boolean, avecMontant: number }>} */ const mails = new Map();
+  /** @type {Map<string, any>} */ const bruts = new Map();
+  const aFouiller = r.sansPiece.map((/** @type {any} */ x) => attendues.find((a) => a.id === x.ligne)).filter(Boolean);
+  const cleDe = new Map(aFouiller.map((a) => [a.id, cleFouille(a)]));
+  await cache.precharger('fouille', [...cleDe.values()]);
+  /** @type {any[]} */ const aFaire = [];
+  for (const a of aFouiller) {
+    const v = cache.obtenir('fouille', /** @type {string} */ (cleDe.get(a.id)));
+    if (v && v.v === versions.fouille) { const { v: _v, le: _le, au: _au, ...x } = v; bruts.set(String(a.id), structuredClone({ id: String(a.id), ...x })); } else aFaire.push(a);
+  }
+  const fouillesEnBase = aFouiller.length - aFaire.length;
+  const paquets = [];
+  for (let i = 0; i < aFaire.length; i += 2) paquets.push(aFaire.slice(i, i + 2));
+  let erreursMails = 0, fouillesRangees = 0;
+  /** @type {Record<string, number>} */ const causesMails = {}, causesNonFinies = {};
+  /** @type {any[][]} */ const aRejouer = [];
+  const parId = new Map(aFouiller.map((a) => [String(a.id), a]));
+  // un appel en erreur est rejoué une fois, ligne par ligne, après les autres (délai, coupure, 504)
+  const ouvrier = async (/** @type {any[][]} */ file, /** @type {boolean} */ dernier) => {
+    for (let p = file.shift(); p; p = file.shift()) {
+      const q = await course(appel('op=mailspieces', { lignes: p.map((/** @type {any} */ a) => ({ id: a.id, date: a.date, montant: a.montant, libelle: a.libelle })) }), D.mails, { ok: false, erreur: 'délai du robot' });
+      if (!q.ok || !Array.isArray(q.resultats)) {
+        if (dernier) { erreursMails++; const c = sansChiffre(String(q.erreur || 'réponse illisible')).slice(0, 60); causesMails[c] = (causesMails[c] || 0) + 1; } else for (const a of p) aRejouer.push([a]);
+        continue;
+      }
+      const aujourdhui = jourParis(horloge());
+      for (const x of q.resultats) {
+        bruts.set(String(x.id), x);
+        const a = parId.get(String(x.id));
+        if (!a) continue;
+        const au = requetesMails(a).au;
+        if (fouilleRangeable(x, au, aujourdhui)) { const { id: _id, ...reste } = structuredClone(x); cache.noter('fouille', /** @type {string} */ (cleDe.get(a.id)), { v: versions.fouille, le: new Date(horloge()).toISOString(), au, ...reste }); fouillesRangees++; }
+      }
+    }
+  };
+  await Promise.all([ouvrier(paquets, false), ouvrier(paquets, false), ouvrier(paquets, false)]);
+  await Promise.all([ouvrier(aRejouer, true), ouvrier(aRejouer, true), ouvrier(aRejouer, true)]);
+  await cache.vider();
+  bilan('fouille des mails', t0, { lignes: aFouiller.length, 'déjà en base': fouillesEnBase, fouillées: aFaire.length, rangées: fouillesRangees, 'appels en erreur': erreursMails });
+
+  // pièces jointes des mails : PDF et scans (OCR), images (OCR), tableurs, documents, zip, mails joints ; une pièce lue une fois
+  // (même contenu, même version de lecture) n'est jamais relue
+  t0 = horloge();
+  const cj = { listees: 0, enBase: 0, telechargees: 0, relues: 0 };
+  const tous = [...bruts.values()].filter((x) => x.completSiLues === true && Array.isArray(x.aLire)).flatMap((x) => x.aLire);
+  await cache.precharger('pj', tous.map(clePJ));
+  await cache.precharger('lecture', tous.map((a) => cache.obtenir('pj', clePJ(a))).filter(Boolean).map((m) => `pj:${m.sha}`));
+  /** pièce jointe d'un mail, réunie depuis ses parts et vérifiée par son empreinte : { octets } ou { erreur } (mots fixes) */
+  const telechargerPJ = async (/** @type {any} */ a) => {
+    if (!(a.ko < PJ_MAX_KO)) return { erreur: 'pièce jointe trop lourde' };
+    /** @type {Buffer[]} */ const parts = [];
+    let empreinte = '', n = 1;
+    for (let i = 0; i < n; i++) {
+      const q = await course(appel(`op=mailpj&m=${encodeURIComponent(a.m)}&pj=${encodeURIComponent(a.pj)}&partie=${i}`), D.pj, { ok: false, erreur: 'délai du robot' });
+      if (!q.ok || typeof q.contenu !== 'string') return { erreur: q.erreur === 'pièce jointe trop lourde' ? q.erreur : `pièce jointe injoignable (${((x) => (x ? x[1] || x[2] : ''))(/(?:Outlook|HTTP) ([1-5]\d\d)\b|\(([1-5]\d\d)\)/.exec(String(q.erreur || ''))) || (/délai|time|abort/i.test(String(q.erreur || '')) ? 'délai' : 'autre')})` };
+      if (empreinte && q.empreinte !== empreinte) return { erreur: 'pièce jointe injoignable' };
+      empreinte = String(q.empreinte); n = Number(q.parties) || 1;
+      parts.push(Buffer.from(q.contenu, 'base64'));
+    }
+    const o = Buffer.concat(parts);
+    return sha256(o) === empreinte ? { octets: o, sha: empreinte } : { erreur: 'pièce jointe injoignable' };
+  };
+  let notees = 0;
+  const montantDe = new Map(attendues.map((a) => [a.id, Math.abs(a.montant)]));
+  const cachePJ = await jugerPiecesJointes([...bruts.values()], montantDe, async (a) => {
+    cj.listees++;
+    const k = clePJ(a), m = cache.obtenir('pj', k);
+    const deja = m ? cache.lecture(`pj:${m.sha}`, versions.lecture) : null;
+    if (deja) { cj.enBase++; return { textes: deja.textes, complet: deja.complet, causes: deja.causes }; }
+    const t = await telechargerPJ(a);
+    if (!t.octets) return { textes: [], complet: false, causes: [String(t.erreur)] }; // passagère : jamais rangée
+    cj.telechargees++;
+    await cache.precharger('lecture', [`pj:${t.sha}`]);
+    let lec = cache.lecture(`pj:${t.sha}`, versions.lecture);
+    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', `pj:${t.sha}`, lec); cj.relues++; }
+    if (!m) cache.noter('pj', k, { sha: t.sha });
+    if (++notees % 50 === 0) await cache.vider(); // un passage coupé garde ce qu'il a lu
+    return { textes: lec.textes, complet: lec.complet, causes: lec.causes };
+  }, () => false, new Map(), montantsDuMail);
+  await cache.vider();
+  bilan('pièces jointes des mails', t0, { listées: cj.listees, 'déjà en base': cj.enBase, téléchargées: cj.telechargees, relues: cj.relues });
+  const pjLues = [...cachePJ.values()];
+  /** @type {Record<string, number>} */ const causesPJ = {};
+  for (const lu of pjLues) for (const c of new Set(lu.causes)) causesPJ[c] = (causesPJ[c] || 0) + 1;
+  for (const x of bruts.values()) {
+    mails.set(String(x.id), { complet: x.complet === true, avecMontant: Number(x.avecMontant) || 0 });
+    if (x.complet !== true && !(Number(x.avecMontant) > 0)) for (const c of Object.keys(x.causes || { 'cause non dite': 1 })) causesNonFinies[sansChiffre(c).slice(0, 50)] = (causesNonFinies[sansChiffre(c).slice(0, 50)] || 0) + 1;
+  }
+  const mailsAvec = [...mails.values()].filter((m) => m.avecMontant > 0).length, mailsNonFinis = [...mails.values()].filter((m) => !m.avecMontant && !m.complet).length;
+  // « sans pièce » seulement si toutes les pièces rangées ont été lues (règle 2) ; plus de « faute de temps » : 0 par construction
+  const horsTemps = 0;
+  const nomsSansFenetre = lp.pieces.filter((/** @type {any} */ x) => !fenetreDuNom(x.nom)).length;
+  const dossiersComplets = !nomsSansFenetre && lp.dossiersEnErreur === 0 && Array.isArray(lp.horsNom) && !horsNomIllisibles && lp.dossiersNonLus === 0 && !horsTemps && !injoignables && !sansVraiTexte && !ocrPartiels;
+  // montant d'une ligne sans pièce écrit dans un fichier au nom non daté : jamais « sans pièce »
+  const montantsHorsNom = horsNomLus.filter((x) => !x.lu).map((x) => (x.pdf ? montantsDuTexte(x.texte) : montantsDExport(x.texte)));
+  const presents = new Set(r.sansPiece.map((/** @type {any} */ x) => x.ligne).filter((/** @type {string} */ id) => { const a = attendues.find((y) => y.id === id); return a && (montantsHorsNom.some((m) => m.has(Math.abs(a.montant))) || horsNomLus.some((y) => y.lu && porteMontant(y.lu, Math.abs(a.montant), montantsDuMail))); }));
+  const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets, presents });
+  /** @type {Record<string, number>} */ const raisons = {};
+  for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1;
+  const liste = (/** @type {Record<string, number>} */ o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ');
+  log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide), ${ocrPartiels} scan(s) lus en partie, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} non lus en entier${Object.keys(causesHorsNom).length ? ` : ${liste(causesHorsNom)}` : ''}) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${liste(causesPJ)})` : ''})`);
+  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
+  return { lp, jp, r, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
+}
+
+/**
+ * Lot 14 : PDF des biens lus ici rangés en base par l'op piecesrobot, en envois de moins de 3,5 Mo ; une lecture sans date de
+ * modification OneDrive n'est pas envoyée. Retourne les comptes et les ids rangés.
+ * @param {{ id: string, nom: string, modifie?: string, texte: string, sha256: string, ocr?: boolean, complet?: boolean }[]} xs
+ * @param {(q: string, corps?: any) => Promise<any>} appel
+ */
+export async function rangerLues(xs, appel) {
+  const compte = { envoyees: 0, rangees: 0, refusees: 0, textes: 0, sansDate: 0, erreurs: 0 };
+  /** @type {Set<string>} */ const rangees = new Set();
+  /** @type {any[][]} */ const lots = [[]];
+  let taille = 0;
+  for (const x of xs) {
+    if (!x.modifie) { compte.sansDate++; continue; }
+    const l = { id: x.id, nom: x.nom, modifie: x.modifie, sha256: x.sha256, texte: String(x.texte || '').slice(0, TEXTE_MAX), ocr: !!x.ocr, complet: x.complet !== false };
+    const n = Buffer.byteLength(JSON.stringify(l));
+    if ((taille + n > ENVOI_MAX || lots[lots.length - 1].length >= LOT_FICHIERS) && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
+    lots[lots.length - 1].push(l); taille += n;
+  }
+  for (const lot of lots.filter((l) => l.length)) {
+    compte.envoyees += lot.length;
+    const r = await appel('op=piecesrobot', { fichiers: lot }).catch(() => null);
+    if (!r || typeof r.rangees !== 'number') { compte.erreurs++; continue; }
+    compte.rangees += r.rangees; compte.refusees += (Number(r.refusees) || 0) + (Number(r.non_relues) || 0); compte.textes += Number(r.textes_gardes) || 0;
+    if (r.ok) for (const l of lot) rangees.add(l.id);
+  }
+  return { compte, rangees };
+}

@@ -1,7 +1,7 @@
 // Tableau « travail pro » (demande de Franck du 21/12/2026 10 h 35 : preuve à tout moment que le projet est conduit comme par un
-// chef de projet et un développeur seniors). 16 métriques (14 du 21/12 10 h 35, 15 et 16 : rôle d'expert-comptable senior, 21/12 12 h 31), chacune verte, rouge ou non mesurée (= rouge), avec sa valeur et sa
+// chef de projet et un développeur seniors). 17 métriques (14 du 21/12 10 h 35, 15 et 16 : rôle d'expert-comptable senior, 21/12 12 h 31 ; 17 : durée des robots, lot « robot incrémental »), chacune verte, rouge ou non mesurée (= rouge), avec sa valeur et sa
 // source. Une métrique rouge doit avoir une raison écrite dans config/tableau-pro.json (test bloquant tests/tableau-pro.test.js).
-// Usage : node scripts/tableau-pro.mjs (écrit docs/TABLEAU-PRO.md).
+// Usage : node scripts/tableau-pro.mjs (écrit docs/TABLEAU-PRO.md). Métrique 17 mesurée seulement avec GH_TOKEN (API GitHub), sinon « non mesurée » = rouge.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -76,8 +76,47 @@ export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json'
   // une ligne sans date lisible compte comme une question
   return { depuis: j.depuis, comptables: j.questions.filter((q) => q.comptable !== false && (!/^\d{4}-\d\d-\d\d$/.test(q.date || '') || q.date >= j.depuis)).map((q) => `${q.date} ${q.sujet}`) };
 }
-/** les 16 métriques @returns {{ id: string, nom: string, vert: boolean, valeur: string, source: string }[]} */
-export function metriques() {
+/**
+ * Métrique 17 (lot « robot incrémental », 21/12/2026) : durée du dernier passage réussi de chaque robot ≤ son plafond écrit dans
+ * config/tableau-pro.json › plafondsRobots. Un robot non mesuré (pas de jeton, API en erreur, aucun passage réussi) rend la
+ * métrique rouge avec sa raison : jamais un faux vert.
+ * @param {{ workflow: string, nom: string, minutes: number }[]} plafonds @param {Map<string, { minutes: number, run: number } | { erreur: string }> | null} durees
+ */
+export function metrique17(plafonds, durees) {
+  const base = { id: '17', nom: 'Durée du dernier passage réussi de chaque robot ≤ son plafond', source: 'API GitHub actions/runs + config/tableau-pro.json › plafondsRobots' };
+  if (!Array.isArray(plafonds) || !plafonds.length) return { ...base, vert: false, valeur: 'non mesurée (aucun plafond écrit)' };
+  if (!durees) return { ...base, vert: false, valeur: `non mesurée (GH_TOKEN absent) ; plafonds : ${plafonds.map((p) => `${p.nom} ≤ ${p.minutes} min`).join(', ')}` };
+  const parts = plafonds.map((p) => {
+    const d = durees.get(p.workflow);
+    if (!d || 'erreur' in d) return { ok: false, t: `${p.nom} non mesurée (${d && 'erreur' in d ? d.erreur : 'aucune mesure'})` };
+    return { ok: d.minutes <= p.minutes, t: `${p.nom} ${d.minutes} min / ${p.minutes} (run ${d.run})` };
+  });
+  return { ...base, vert: parts.every((x) => x.ok), valeur: parts.map((x) => x.t).join(' ; ') };
+}
+/**
+ * Durée (minutes, arrondie au-dessus) du dernier passage réussi de chaque workflow sur main, lue par l'API GitHub.
+ * @param {{ workflow: string }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
+ */
+export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch }) {
+  /** @type {Map<string, { minutes: number, run: number } | { erreur: string }>} */ const out = new Map();
+  for (const p of plafonds) {
+    try {
+      const r = await f(`https://api.github.com/repos/${depot}/actions/workflows/${encodeURIComponent(p.workflow)}/runs?status=success&branch=main&per_page=1`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' } });
+      if (!r.ok) { out.set(p.workflow, { erreur: `API GitHub ${r.status}` }); continue; }
+      const run = ((await r.json()).workflow_runs || [])[0];
+      const debut = Date.parse(run && (run.run_started_at || run.created_at)), fin = Date.parse(run && run.updated_at);
+      out.set(p.workflow, run && Number.isFinite(debut) && Number.isFinite(fin) && fin >= debut ? { minutes: Math.ceil((fin - debut) / 60000), run: Number(run.id) } : { erreur: 'aucun passage réussi' });
+    } catch { out.set(p.workflow, { erreur: 'API GitHub injoignable' }); }
+  }
+  return out;
+}
+/** dépôt « propriétaire/nom » : GITHUB_REPOSITORY, sinon l'adresse du dépôt git ; null si illisible */
+function depotGit() {
+  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
+  try { const u = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); return (/github\.com[/:]([^/]+\/[^/.\s]+)/.exec(u) || [])[1] || null; } catch { return null; }
+}
+/** les 17 métriques ; durees = mesures de la métrique 17 (null : non mesurée) @param {{ durees?: Map<string, any> | null }} [o] @returns {{ id: string, nom: string, vert: boolean, valeur: string, source: string }[]} */
+export function metriques({ durees = null } = {}) {
   const t = fs.existsSync(path.join(RACINE, FEUILLE)) ? fs.readFileSync(path.join(RACINE, FEUILLE), 'utf8') : '';
   const as = actions(t);
   // actions ✅ : finies avec leur preuve, gelées (jamais réécrites) ; la mesure porte sur les actions ouvertes
@@ -104,7 +143,8 @@ export function metriques() {
     nm('13', 'Compteur « justes » non régressif', 'base (liasse)'),
     nm('14', 'Production sans erreur, robots verts, restauration < 7 jours', 'Vercel, GitHub Actions, sauvegarde'),
     { id: '15', nom: 'Chaque choix comptable : règle, source officielle et verdict « pro » d’un expert-comptable indépendant', vert: dc.choix.length > 0 && !dc.sansSource.length && !dc.sansVerdict.length, valeur: `${dc.choix.length} choix ; sans source : ${dc.sansSource.length}${dc.sansSource.length ? ` (${dc.sansSource.join(', ')})` : ''} ; sans verdict « pro » : ${dc.sansVerdict.length}`, source: 'config/decisions-compta.json' },
-    { id: '16', nom: '0 question comptable posée à l’utilisateur', vert: qf.comptables.length === 0, valeur: `${qf.comptables.length} depuis le ${qf.depuis}${qf.comptables.length ? ` (${qf.comptables.join(' ; ')})` : ''}`, source: 'config/questions-utilisateur.json' }
+    { id: '16', nom: '0 question comptable posée à l’utilisateur', vert: qf.comptables.length === 0, valeur: `${qf.comptables.length} depuis le ${qf.depuis}${qf.comptables.length ? ` (${qf.comptables.join(' ; ')})` : ''}`, source: 'config/questions-utilisateur.json' },
+    metrique17(CONFIG().plafondsRobots, durees)
   ];
 }
 /** texte du tableau @param {ReturnType<typeof metriques>} ms @param {Record<string, string>} raisons */
@@ -117,6 +157,9 @@ export function tableau(ms, raisons) {
 export const CONFIG = () => JSON.parse(fs.readFileSync(path.join(RACINE, 'config/tableau-pro.json'), 'utf8'));
 export const RAISONS = () => CONFIG().raisons || {};
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  fs.writeFileSync(path.join(RACINE, 'docs/TABLEAU-PRO.md'), tableau(metriques(), RAISONS()));
-  console.log(tableau(metriques(), RAISONS()));
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '', depot = depotGit();
+  const durees = token && depot ? await dureesRobots(CONFIG().plafondsRobots || [], { token, depot }) : null;
+  const t = tableau(metriques({ durees }), RAISONS());
+  fs.writeFileSync(path.join(RACINE, 'docs/TABLEAU-PRO.md'), t);
+  console.log(t);
 }
