@@ -122,11 +122,11 @@ test('C2-2a1-8 : 2033-D I-A : ligne fin = début + dotations − reprises et col
   assert.equal(faux.cases['2033-D|626'].etat, 'illisible');
 });
 
-test('C2-2a1-9 : 304 cases des lots 2a1, 2a2-x1, x2 et y, chacune avec un état ; tolérance d\'arrondi ⌈termes non nuls / 2⌉', () => {
+test('C2-2a1-9 : 330 cases des lots 2a1, 2a2-x1, x2, y et z1, chacune avec un état ; tolérance d\'arrondi ⌈termes non nuls / 2⌉', () => {
   const r = jugeLiasseA1(['DGFiP N° 2033-A-SD 2026', 'autre page'].join('\f'));
-  const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || c.formulaire === '2033-C' || c.formulaire === '2033-D').length;
-  assert.equal(attendu, 304);
-  assert.equal(Object.keys(r.cases).length, 304);
+  const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || c.formulaire === '2033-C' || c.formulaire === '2033-D' || (c.formulaire === '2033-E' && ['Effectifs', 'Valeur ajoutée'].includes(c.cadre))).length;
+  assert.equal(attendu, 330);
+  assert.equal(Object.keys(r.cases).length, 330);
   assert.ok(Object.values(r.cases).every((x) => ['imprime', 'vide-ancre', 'illisible'].includes(x.etat) && (x.etat !== 'illisible' || x.raison)));
   assert.equal(tolerance([0, 0]), 0);
   assert.equal(tolerance([3, 0, 4]), 1);

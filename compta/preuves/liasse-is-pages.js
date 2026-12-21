@@ -1,5 +1,5 @@
 // Lot C2-2a1 (21/12/2026, sous-plan C2-2a1 relu « pro », hors dépôt) : juge de la liasse IS des
-// sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A) ; lot C2-2a2-x1 (sous-plan relu « pro ») : 2033-C cadre III ; lot C2-2a2-x2 : 2033-D cadres I-B et I-C ; lot C2-2a2-y : 2033-D cadres II, III, IV, lu sur le texte « pdftotext -layout » de la plaquette déposée.
+// sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A) ; lot C2-2a2-x1 (sous-plan relu « pro ») : 2033-C cadre III ; lot C2-2a2-x2 : 2033-D cadres I-B et I-C ; lot C2-2a2-y : 2033-D cadres II, III, IV ; lots C2-2a2-z1a/z1b : nombre sans séparateur jamais ignoré, 2033-E effectifs et valeur ajoutée, lu sur le texte « pdftotext -layout » de la plaquette déposée.
 // Le juge ne prouve rien : il sert seulement à comparer. Fonctions pures, sans IA ni réseau. Les lecteurs LMNP de liasse-pages.js et
 // liasse.js sont réutilisés SANS modification ; l'actif de la 2033-A est relu par colonnes ici (lireLignesCodes y range le net dans la
 // colonne des amortissements quand ceux-ci sont vides).
@@ -10,11 +10,11 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a2y';
+export const VERSION_JUGE_IS = 'juge-is-a2z1';
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
   '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles',
-    'II - Déficits reportables', 'III - Divers', 'IV - Travailleurs indépendants'] });
+    'II - Déficits reportables', 'III - Divers', 'IV - Travailleurs indépendants'], '2033-E': ['Effectifs', 'Valeur ajoutée'] });
 /** cases de la 2033-B absentes de CODES_2033B (cases « dont » et exonérations) : lues par code isolé ; vides jamais à 0 tant que la
  * formule de leur total (342, « dont » de 350) n'est pas confirmée sur la notice 2033-NOT-SD */
 export const B_EN_PLUS = ['986', '989', '138', '991', '992', '993', '987', '127', '181', '655', '641', '643', '645', '647', '648', '649', '990'];
@@ -33,6 +33,8 @@ const colle = (/** @type {string} */ t, /** @type {string} */ code) => {
 };
 /** libellé qui finit par un chiffre mais contient une lettre, suivi du code (« … col. 2 312 ») */
 const libelleCode = (/** @type {string} */ t, /** @type {string} */ k) => t.endsWith(` ${k}`) && /[A-Za-zÀ-ÿ]/.test(t.slice(0, -k.length - 1)) && !MONTANT.test(t.slice(0, -k.length - 1));
+/** champ « en forme de nombre » (chiffres, espaces, points, virgules, parenthèses, tirets) avec un chiffre, renvoi « (n) » exclu */
+const formeNombre = (/** @type {string} */ t) => /^[\d\s.,()-]+$/.test(t) && /\d/.test(t) && !/^\(\d\)$/.test(t);
 export const tolerance = (/** @type {number[]} */ termes) => Math.ceil(termes.filter((x) => x).length / 2);
 const somme = (/** @type {Record<string, number>} */ o, /** @type {string[]} */ ks) => ks.reduce((t, k) => t + (o[k] || 0), 0);
 
@@ -41,7 +43,7 @@ export function pageDe(/** @type {string} */ texte, /** @type {RegExp} */ entete
   const p = String(texte || '').split('\f').filter((x) => entete.test(x));
   return p.length === 1 ? p[0] : null;
 }
-export const ENTETES = /** @type {Record<string, RegExp>} */ ({ '2033-A': /2033-A-SD/, '2033-B': /2033-B-SD/, '2033-C': /N° 2033-C\s*\d{4}/, '2033-D': /N° 2033-D\s*\d{4}/ });
+export const ENTETES = /** @type {Record<string, RegExp>} */ ({ '2033-A': /2033-A-SD/, '2033-B': /2033-B-SD/, '2033-C': /N° 2033-C\s*\d{4}/, '2033-D': /N° 2033-D\s*\d{4}/, '2033-E': /DGFiP N° 2033-E\s*\d{4}/ });
 
 /**
  * 2033-A actif par colonnes : en-têtes « Brut », « Amortissements… », « Net » (N puis N-1) lus sur la page. Pour chaque rangée
@@ -119,7 +121,9 @@ export function lireCodesIsoles(texte, codes, arrets = []) {
     /** @type {number[]} */ const vus = [];
     for (const c of /** @type {any[]} */ (ou[0])) {
       if (stop.some((x) => estCode(c.t, x) || colle(c.t, x) !== null)) { const v = stop.map((x) => colle(c.t, x)).find((x) => x !== null); if (v !== undefined && v !== null) vus.push(v); break; }
+      if (/^\(\d\)$/.test(c.t)) continue; // appel de renvoi « (2) » : jamais un montant (lot z1a)
       if (MONTANT.test(c.t)) vus.push(valeur(c.t));
+      else if (formeNombre(c.t)) vus.push(NaN, NaN); // « 1234 », « 1.234 » : nombre non lisible, jamais ignoré (lot z1a)
     }
     if (vus.length > 1) illisibles.push(k); else cases[k] = vus.length ? vus[0] : 0;
   }
@@ -417,6 +421,67 @@ export function lireCadresII_IV(page) {
 /** contrôle « a ≤ b » ou « a et b pas tous deux non nuls », sans tolérance ; case manquante = faux */
 const inegal = (/** @type {Record<string, number>} */ lus, /** @type {string} */ nom, /** @type {string[]} */ ks, /** @type {(a: number, b: number) => boolean} */ f) => ({ nom, ok: ks.every((k) => k in lus) && f(lus[ks[0]], lus[ks[1]]), cases: ks });
 
+/** 2033-E (lot C2-2a2-z1b) : cadres Effectifs (nombres) et Valeur ajoutée (montants) */
+export const CODES_2033E_NOMBRES = ['376', '657', '651', '861'];
+export const CODES_2033E_MONTANTS = ['108', '118', '119', '106', '115', '143', '113', '111', '153', '144', '121', '145', '125', '146', '133', '148', '128', '135', '150', '152', '137', '117'];
+
+/**
+ * 2033-E effectifs et valeur ajoutée : zone de « DECLARATION DES EFFECTIFS » (exclue) à la ligne de 117 (incluse). Code = champ égal au
+ * code, ou « libellé à lettre + code » (« TOTAL 1 106 ») ; un autre champ MONTANT (« 3 125 ») n'est jamais un code (pas de montant collé
+ * ici). Un code par ligne. Valeur = champs à droite du code. Nombre : /^\d+(,\d+)?$/. Orphelin (champ en forme de nombre ou « X » hors
+ * code, à gauche du code ou sur une ligne sans code) : cases lues 0 illisibles. Vrai montant égal à un code : code doublé, illisible.
+ * @param {string} page
+ */
+export function lireCadreE(page) {
+  const codes = [...CODES_2033E_NOMBRES, ...CODES_2033E_MONTANTS];
+  const lignes = String(page || '').split('\n').map(champsDe);
+  const estCodeE = (/** @type {string} */ t, /** @type {string} */ k) => t === k || (t.endsWith(` ${k}`) && /[A-Za-zÀ-ÿ]/.test(t.slice(0, -k.length - 1)));
+  const codeDe = (/** @type {string} */ t) => codes.find((k) => estCodeE(t, k));
+  const ancres = lignes.map((ch, n) => (ch.some((c) => c.t === 'DECLARATION DES EFFECTIFS') ? n : -1)).filter((n) => n >= 0);
+  const l117 = lignes.map((ch, n) => (ch.some((c) => estCodeE(c.t, '117')) ? n : -1)).filter((n) => n >= 0);
+  if (ancres.length !== 1 || l117.length !== 1 || l117[0] <= ancres[0]) return { cases: {}, illisibles: codes, raison: 'ancre « DECLARATION DES EFFECTIFS » ou code 117 absent, en double ou mal placé' };
+  const zone = lignes.slice(ancres[0] + 1, l117[0] + 1);
+  /** @type {Record<string, { n: number, i: number }[]>} */ const ou = Object.fromEntries(codes.map((k) => [k, []]));
+  /** @type {Set<string>} */ const ill = new Set();
+  let orphelin = false;
+  zone.forEach((ch, n) => {
+    const ici = ch.map((c, i) => ({ k: codeDe(c.t), i })).filter((x) => x.k);
+    if (ici.length > 1) ici.forEach((x) => ill.add(/** @type {string} */ (x.k)));
+    ici.forEach((x) => ou[/** @type {string} */ (x.k)].push({ n, i: x.i }));
+    const premier = ici.length ? ici[0].i : ch.length;
+    if (ch.some((c, i) => i < premier && !codeDe(c.t) && (formeNombre(c.t) || c.t === 'X'))) orphelin = true;
+  });
+  /** @type {Record<string, number>} */ const cases = {};
+  for (const k of codes) {
+    if (ou[k].length !== 1 || ill.has(k)) { ill.add(k); continue; }
+    const champs = zone[ou[k][0].n].slice(ou[k][0].i + 1).map((c) => c.t);
+    const nombre = CODES_2033E_NOMBRES.includes(k);
+    if (!champs.length) cases[k] = 0;
+    else if (champs.length === 1 && (nombre ? /^\d+(,\d+)?$/.test(champs[0]) : MONTANT.test(champs[0]))) cases[k] = nombre ? Number(champs[0].replace(',', '.')) : valeur(champs[0]);
+    else ill.add(k);
+  }
+  if (orphelin) for (const k of codes) if (cases[k] === 0) ill.add(k);
+  for (const k of ill) delete cases[k];
+  return { cases, illisibles: [...ill], raison: orphelin ? 'montant orphelin dans la zone' : null };
+}
+
+/** @param {string|null} page */
+export function juge2033E(page) {
+  const att = attendusDe('2033-E');
+  if (!page) return { cases: etats('2033-E', att, {}, att, []), controles: [], erreur: 'page 2033-E introuvable ou en double' };
+  const r = lireCadreE(page), lus = r.cases;
+  const ctl = [
+    controle(lus, '106 = 108 + 118 + 119', '106', plus(['108', '118', '119'])),
+    controle(lus, '144 = Σ autres produits', '144', plus(['115', '143', '113', '111', '153'])),
+    controle(lus, '152 = Σ charges', '152', plus(['121', '145', '125', '146', '133', '148', '128', '135', '150'])),
+    // libellé imprimé « TOTAL 1 + TOTAL 2 - TOTAL 3 »
+    controle(lus, '137 = 106 + 144 − 152', '137', [['106', 1], ['144', 1], ['152', -1]]),
+    inegal(lus, '657 ≤ 376 (dont)', ['657', '376'], (a, b) => a <= b), inegal(lus, '651 ≤ 376 (dont)', ['651', '376'], (a, b) => a <= b)];
+  // 117 vide alors que la valeur ajoutée 137 est positive : rien ne dit pourquoi (statut mono / multi-établissements non lu)
+  const interdits = lus['137'] > 0 ? ['117'] : [];
+  return { cases: etats('2033-E', att, lus, r.illisibles, ctl, interdits, '117 vide alors que la valeur ajoutée 137 est positive : à vérifier'), controles: ctl, erreur: r.raison ? `2033-E : ${r.raison}` : undefined };
+}
+
 /** contrôle « total = Σ » avec deux variantes (avec ou sans la 1re rangée) : l'une égale suffit ; 1re rangée non lue = variante courte seule */
 function controleDeux(/** @type {Record<string, number>} */ lus, /** @type {string} */ nom, /** @type {string} */ total, /** @type {string} */ premier, /** @type {string[]} */ reste) {
   const court = controle(lus, nom, total, plus(reste));
@@ -451,11 +516,11 @@ export function juge2033D(page, autres = {}) {
 }
 
 /**
- * Juge des 304 cases des lots C2-2a1, C2-2a2-x1, x2 et y sur le texte de la plaquette (pages séparées par \f).
+ * Juge des 330 cases des lots C2-2a1, C2-2a2-x1, x2, y et z1 sur le texte de la plaquette (pages séparées par \f).
  * @param {string} texte
  */
 export function jugeLiasseA1(texte) {
-  const parts = /** @type {[string, (p: string|null) => any][]} */ ([['2033-A', juge2033A], ['2033-B', juge2033B], ['2033-C', juge2033C], ['2033-D', juge2033D]]);
+  const parts = /** @type {[string, (p: string|null) => any][]} */ ([['2033-A', juge2033A], ['2033-B', juge2033B], ['2033-C', juge2033C], ['2033-D', juge2033D], ['2033-E', juge2033E]]);
   /** @type {Record<string, any>} */ const cases = {};
   /** @type {any[]} */ const controles = [];
   /** @type {string[]} */ const erreurs = [];
