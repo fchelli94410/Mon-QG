@@ -10,31 +10,41 @@ import { fileURLToPath } from 'node:url';
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
 const ETAT = /^(\d+)\. (✅|🔶|🔁|⬜)/;
+const FINI = /Fini quand[^:]*: ?\S/, FIN_OUVERTE = /Fini quand[^:]*:\s*$/, DATE = /Prévu ?: ?\d\d\/\d\d|prévu le \d\d\/\d\d/i;
 
 /** actions de la feuille : numéro, état, a « Fini quand », a une date (jj/mm) dans l'intitulé ou ses lignes @param {string} t */
 export function actions(t) {
   const out = [];
+  let attente = false; // « Fini quand … : » en fin de ligne : le critère est dans la sous-ligne suivante
   for (const l of String(t).split('\n')) {
     const m = ETAT.exec(l);
-    if (m) out.push({ n: Number(m[1]), etat: m[2], texte: l, fini: /Fini quand/.test(l), date: /\b\d\d\/\d\d\b/.test(l) });
-    else if (out.length && /^\s+- .*Fini quand/.test(l)) { const a = out[out.length - 1]; a.fini = true; a.texte += `\n${l}`; if (/\b\d\d\/\d\d\b/.test(l)) a.date = true; }
+    if (m) { out.push({ n: Number(m[1]), etat: m[2], texte: l, fini: FINI.test(l), date: DATE.test(l) }); attente = FIN_OUVERTE.test(l); }
+    else if (out.length && /^\s+\S/.test(l)) {
+      const a = out[out.length - 1];
+      if (/Fini quand/.test(l)) { a.fini = a.fini || FINI.test(l); attente = FIN_OUVERTE.test(l); } else if (attente) { a.fini = true; attente = false; }
+      a.texte += `\n${l}`; if (DATE.test(l)) a.date = true;
+    } else if (!/^\s*$/.test(l)) attente = false;
   }
   return out;
 }
-/** actions ✅ dont le texte a changé après avoir été cochées, d'après l'historique git du fichier ; null si pas d'historique */
+/** actions ✅ dont le texte a changé après avoir été cochées, ou numéro d'action en double, d'après l'historique git du fichier ;
+ * null si pas d'historique ou si une version est illisible (non mesuré, jamais « 0 » par défaut) */
 export function rouvertes(git = (/** @type {string[]} */ a) => execFileSync('git', a, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) {
   let shas;
   try { shas = git(['log', '--format=%H', '--reverse', '--', FEUILLE]).split('\n').filter(Boolean); } catch { return null; }
   if (!shas.length) return null;
   const gel = new Map(), res = new Set();
   for (const s of shas) {
-    let t; try { t = git(['show', `${s}:${FEUILLE}`]); } catch { continue; }
-    const vus = new Map(actions(t).map((a) => [a.n, a]));
+    let t; try { t = git(['show', `${s}:${FEUILLE}`]); } catch { return null; }
+    const as = actions(t), vus = new Map(as.map((a) => [a.n, a]));
+    for (const n of doublons(as)) res.add(n);
     for (const [n, txt] of gel) if (!vus.has(n) || vus.get(n).texte !== txt) res.add(n);
     for (const a of vus.values()) if (a.etat === '✅' && !gel.has(a.n)) gel.set(a.n, a.texte);
   }
   return [...res].sort((a, b) => a - b);
 }
+/** numéros d'action présents plusieurs fois @param {{ n: number }[]} as */
+export function doublons(as) { const vu = new Set(), d = new Set(); for (const a of as) (vu.has(a.n) ? d : vu).add(a.n); return [...d]; }
 /** fiches de lot : toutes « pro », 0 grave */
 export function fiches(dir = path.join(RACINE, 'docs/lots')) {
   const fs_ = fs.readdirSync(dir).filter((f) => /^LOT-[A-Za-z0-9-]+\.json$/.test(f));
@@ -47,13 +57,14 @@ export function metriques() {
   const as = actions(t);
   // actions ✅ : finies avec leur preuve, gelées (jamais réécrites) ; la mesure porte sur les actions ouvertes
   const ouvertes = as.filter((a) => a.etat !== '✅');
-  const sansFini = ouvertes.filter((a) => !a.fini).map((a) => a.n), sansDate = ouvertes.filter((a) => !a.date).map((a) => a.n);
+  const exemptes = new Set(CONFIG().finiesSansFiniQuand || []);
+  const sansFini = as.filter((a) => !a.fini && !(a.etat === '✅' && exemptes.has(a.n))).map((a) => a.n), sansDate = ouvertes.filter((a) => !a.date).map((a) => a.n), dbl = doublons(as);
   const relu = /^Relecture ?: pro \(\d\d\/\d\d\/\d{4}, [^)]+\)/m.test(t);
   const rv = rouvertes();
   const f = fiches();
   const nm = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ source) => ({ id, nom, vert: false, valeur: 'non mesuré', source });
   return [
-    { id: '1', nom: 'Actions ouvertes avec « fini quand », état et date prévue', vert: as.length > 0 && !sansFini.length && !sansDate.length, valeur: `${as.length} actions dont ${ouvertes.length} ouvertes ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; sans date : ${sansDate.length}`, source: FEUILLE },
+    { id: '1', nom: 'Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques', vert: as.length > 0 && !sansFini.length && !sansDate.length && !dbl.length, valeur: `${as.length} actions dont ${ouvertes.length} ouvertes ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; ouvertes sans date prévue : ${sansDate.length}${sansDate.length ? ` (${sansDate.join(', ')})` : ''} ; numéros en double : ${dbl.length}`, source: FEUILLE },
     { id: '2', nom: 'Plan relu « pro » (ligne « Relecture : pro (date, relecteur) »)', vert: relu, valeur: relu ? 'oui' : 'non', source: FEUILLE },
     { id: '3', nom: '0 action ✅ rouverte', vert: Array.isArray(rv) && rv.length === 0, valeur: rv === null ? 'non mesuré (pas d’historique git)' : `${rv.length}${rv.length ? ` (${rv.join(', ')})` : ''}`, source: `historique git de ${FEUILLE}` },
     nm('4', 'Écart durée prévue / réelle ≤ 30 %', 'journal des actions (à créer)'),
@@ -76,7 +87,8 @@ export function tableau(ms, raisons) {
     '| N° | Métrique | État | Valeur | Source | Raison si rouge |', '|---|---|---|---|---|---|',
     ...ms.map((m) => `| ${m.id} | ${m.nom} | ${m.vert ? 'vert' : 'rouge'} | ${m.valeur} | ${m.source} | ${m.vert ? '' : raisons[m.id] || '**SANS RAISON**'} |`), ''].join('\n');
 }
-export const RAISONS = () => JSON.parse(fs.readFileSync(path.join(RACINE, 'config/tableau-pro.json'), 'utf8')).raisons || {};
+export const CONFIG = () => JSON.parse(fs.readFileSync(path.join(RACINE, 'config/tableau-pro.json'), 'utf8'));
+export const RAISONS = () => CONFIG().raisons || {};
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   fs.writeFileSync(path.join(RACINE, 'docs/TABLEAU-PRO.md'), tableau(metriques(), RAISONS()));
   console.log(tableau(metriques(), RAISONS()));

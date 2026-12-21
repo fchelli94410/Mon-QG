@@ -1,9 +1,17 @@
 {
   "_note": "Raisons écrites des métriques rouges du tableau « travail pro » (scripts/tableau-pro.mjs, demande de Franck du 21/12/2026 10 h 35). Une métrique rouge sans raison fait échouer la recette (tests/tableau-pro.test.js). Texte seulement, aucun montant.",
+  "_finies": "Actions ✅ cochées avant la règle « fini quand » (21/12/2026), avec leur preuve dans l'intitulé ; gelées, donc jamais complétées (une action ✅ ne change plus). Liste fermée : toute autre action sans « fini quand » fait échouer la recette.",
+  "finiesSansFiniQuand": [
+    2,
+    3,
+    5,
+    6,
+    7,
+    8,
+    17
+  ],
   "raisons": {
     "1": "Les blocs B, C, D (fils FCI, Chelsy, perso) n'ont pas encore leurs dates « Prévu » ; demandé par la relecture du 21/12.",
-    "2": "Rouge seulement si la ligne « Relecture : pro (date, relecteur) » manque dans la feuille de route ; relecture pro du 21/12 pour les blocs A, E, F.",
-    "3": "Mesuré par l'historique git de la feuille du dépôt (ajoutée le 21/12) ; rouge seulement tant que le fichier n'a pas encore d'historique.",
     "4": "Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route.",
     "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",
     "6": "Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme.",
