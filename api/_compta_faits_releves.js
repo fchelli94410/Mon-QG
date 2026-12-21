@@ -12,6 +12,7 @@
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsReleve, jeuReleves, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
+import { facturesControlees } from './_compta_faits_documents.js';
 import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
@@ -126,9 +127,10 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   if (docs.some((x) => !journal.has(x.doc.split(':')[1]))) return { ok: false, erreur: 'relevé absent du journal de banque : classement non calculé' };
   const lignes = docs.flatMap((x) => { const sha = x.doc.split(':')[1]; return /** @type {any} */ (journal.get(sha)).lignes.map((/** @type {any} */ l) => ({ id: `${x.compte}|${sha}|${l.rang}`, compte: x.compte, date: l.date_op, montant: l.montant, libelle: l.libelle })); });
   const autres = await (d.autres || lignesAutresComptes)(an, entite);
-  const { jeu, fin, juge } = jeuBanqueEntite(entite, an, { lignes, autres, releves: rel.cle }, d.maintenant || new Date());
+  const docs2 = await facturesControlees(an, entite, faits); // lot FCI-31b-1 : relevés de factures contrôlés (famille 2)
+  const { jeu, fin, juge } = jeuBanqueEntite(entite, an, { lignes, autres, releves: rel.cle, ...docs2 }, d.maintenant || new Date());
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
-  return { ok: true, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, ecrites };
+  return { ok: true, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.length, ecrites };
 }
 
 /** lignes de l'exercice des comptes suivis d'AUTRES entités (jambes en face des familles 6/10/11) */
