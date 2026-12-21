@@ -39,6 +39,9 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   if (!pieces.size) erreurs.push('aucune pièce du journal d\'inventaire lue');
   const ouverture = `${an}-01-01`;
   let desequilibrees = 0;
+  // relecture code 1 : sortie indépendante de l'ordre des faits relus (1er passage = ordre du texte, ensuite ordre des clés)
+  const ordre = (/** @type {Ecriture} */ x) => `${x.compte}|${String(x.debit).padStart(15, '0')}|${String(x.credit).padStart(15, '0')}|${x.libelle}`;
+  for (const [k, l] of pieces) pieces.set(k, [...l].sort((a, b) => ordre(a).localeCompare(ordre(b))));
   const sortie = [...pieces.values()].sort((a, b) => `${a[0].date}${a[0].piece}`.localeCompare(`${b[0].date}${b[0].piece}`)).map((lignes) => {
     const { journal, piece, date } = lignes[0];
     const deb = lignes.reduce((s, l) => s + l.debit, 0), cre = lignes.reduce((s, l) => s + l.credit, 0);

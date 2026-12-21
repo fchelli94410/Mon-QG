@@ -76,3 +76,21 @@ test('B21-6 : robot : inventaire absent, en erreur ou avec une pièce sans statu
   assert.equal(v.ecarts, 0);
   assert.ok(v.logs.some((l) => /3 pièces du journal d'inventaire, 0 prouvées, 3 à prouver \(dont 1 hors rubrique, 1 d'ouverture\)/.test(l)));
 });
+
+test('B21-7 (relecture code 1) : rangerInventaireEntite : même jeu quel que soit l\'ordre des faits (2e passage = 0 écriture), CHELSY sans réglage = null', async () => {
+  const { rangerInventaireEntite } = await import('../api/_compta_faits_inventaire.js');
+  const C = createRequire(import.meta.url)('../config/classement-entites.json');
+  const j = C.entites.FCI.inventaire.journal, [c1, c2] = C.entites.FCI.inventaire.rubriques[0].comptes.concat(['999998']);
+  const f = (pos, compte, debit, credit) => [`k${pos}`, { reference: compte, date: '2030-12-31', libelle_imprime: 'L', champs: { etiquette: 'ecriture', piece: 'P1', journal: j, debit, credit } }];
+  const faitsA = [f(2, c1, 10, 0), f(10, c2, 0, 4), f(100, c2, 0, 6)]; // inventé
+  const faitsB = [...faitsA].reverse();
+  /** @type {Map<string, any>} */ const base = new Map();
+  let actif = null;
+  const faits = { jeuActif: async () => actif, ajouter: async (x) => { for (const [k, v] of x) { base.set(k, v); if (!/fin/.test(k)) actif = { cle: k }; } return { ecrites: x.length }; } };
+  const gl = { totaux: { [c1]: {}, [c2]: {} }, ecritures: { a_prouver: [] } };
+  const r1 = await rangerInventaireEntite(2030, 'FCI', { faits, lus: [{ faits: faitsA }], gl });
+  assert.equal(r1.ok, true); assert.ok(r1.ecrites > 0);
+  const r2 = await rangerInventaireEntite(2030, 'FCI', { faits, lus: [{ faits: faitsB }], gl });
+  assert.equal(r2.ecrites, 0);
+  assert.equal(await rangerInventaireEntite(2030, 'CHELSY', { faits, lus: [{ faits: faitsA }], gl }), null);
+});

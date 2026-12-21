@@ -83,6 +83,6 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   const ecrites = paires.length ? (await faits.ajouter(paires)).ecrites : 0;
   // lot FCI-B2-1a-1 : inventaire de l'entité (si réglé) recalculé depuis les écritures en faits, à chaque passage, « déjà rangé » compris
   /** @type {any} */ let inventaire = null;
-  if (sorte === 'gl') { try { inventaire = await rangerInventaireEntite(an, E, { faits, lus, gl: jeu[1], maintenant: d.maintenant }); } catch (e) { inventaire = { ok: false, erreurs: [`inventaire : ${/** @type {Error} */ (e).message}`] }; } }
+  if (sorte === 'gl') { try { inventaire = await rangerInventaireEntite(an, E, { faits, lus, gl: jeu[1], maintenant: d.maintenant }); } catch { inventaire = { ok: false, erreurs: ['inventaire : erreur du serveur'] }; } }
   return { ok: true, deja: !!deja, pieces: trouves.length, lus: nouveaux.size, faits: lus.reduce((s, x) => s + x.faits.length, 0), aProuver: jeu[1].a_prouver.length, ...(sorte === 'gl' ? { comptes: Object.keys(jeu[1].totaux || {}).length, ecritures: jeu[1].ecritures ? jeu[1].ecritures.lues : 0, ecrituresAProuver: jeu[1].ecritures ? jeu[1].ecritures.a_prouver.length : 0 } : {}), ...(inventaire ? { inventaire } : {}), ecrites, ms: Date.now() - t0 };
 }
