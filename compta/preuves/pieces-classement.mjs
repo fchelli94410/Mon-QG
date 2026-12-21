@@ -9,6 +9,10 @@ import { fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsD
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
 import { causesNonRangement, cleFouille, cleLecture, clePJ, ID_ONEDRIVE, sha256 } from './cache-robot.js';
+import { readFileSync } from 'node:fs';
+
+// lot A-3b-2 : règles de lien et liste fermée des raisons « à prouver » du juge des lignes « pièce »
+export const JUGE_PIECES = JSON.parse(readFileSync(new URL('../../config/pieces-juge.json', import.meta.url), 'utf8'));
 
 const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
 const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus)
@@ -97,7 +101,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     return f && x.modifie && f.modifie === x.modifie ? cleLecture(s, f.sha, extDe(x.nom)) : null;
   }).filter((/** @type {string|null} */ c) => c !== null));
   /** @type {any[]} */ const lues = [], horsNomLus = [];
-  let horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0, vierges = 0;
+  let horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0, vierges = 0, piecesBlanches = 0, sansOrientation = 0;
   /** @type {Record<string, number>} */ const causesHorsNom = {};
   const rb = { envoyees: 0, rangees: 0, refusees: 0, textes: 0, sansDate: 0, erreurs: 0 };
   const taches = [...utiles.map((x) => ({ x, horsNom: false })), ...horsNomATraiter.map((x) => ({ x, horsNom: true }))];
@@ -130,7 +134,8 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
       // PDF : pages sans vrai texte relues par OCR ; une page restée sans texte rend la pièce « non lue en entier »
       const y = { dossier: x.dossier, nom: x.nom, id: x.id, modifie: x.modifie, texte: l.lec.texte, ocr: l.lec.relues > 0 || l.lec.nonLues > 0 || l.lec.vierges > 0, complet: !l.lec.nonLues, pdf: true };
       if (l.lec.relues) ocr++;
-      if (l.lec.vierges) vierges += l.lec.vierges; // lot A-3b-1 : pages blanches (rien à lire)
+      if (l.lec.vierges) { vierges += l.lec.vierges; piecesBlanches++; } // lot A-3b-1 : pages blanches ; lot A-3b-2 : jamais une preuve d'absence
+      if (l.lec.sansOrientation) sansOrientation += l.lec.sansOrientation; // lot A-3b-2 : détection d'orientation en échec
       if (l.lec.nonLues) { if (l.lec.relues) ocrPartiels++; else sansVraiTexte++; }
       (horsNom ? horsNomLus : lues).push(y);
       // lot 14 : PDF lu (téléchargé) rangé comme une lecture (op piecesrobot) ; noté en mémoire seulement une fois rangé
@@ -144,7 +149,8 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   log(`pièces lues rangées en base (lot 14) : ${rb.envoyees} envoyées, ${rb.rangees} rangées, ${rb.refusees} refusées, ${rb.textes} textes gardés, ${rb.sansDate} sans date de modification, ${rb.erreurs} envoi(s) en erreur`);
   bilan('pièces des biens', t0, { listées: cp.listes, 'déjà en base': cp.enBase, téléchargées: cp.telecharges, relues: cp.relus, OCR: cp.ocr, injoignables: cp.injoignables });
   const injoignables = cp.injoignables;
-  const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements);
+  // relier-5 : PDF rangés au nom non daté reliés seulement par leurs factures datées dans le texte
+  const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements, horsNomLus.filter((x) => x.pdf));
   const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
   const regleDe = new Map(attendues.map((x) => [x.id, x.regle]));
   /** @type {Record<string, number[]>} */ const parRegle = {};
@@ -269,11 +275,13 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   // montant d'une ligne sans pièce écrit dans un fichier au nom non daté : jamais « sans pièce »
   const montantsHorsNom = horsNomLus.filter((x) => !x.lu).map((x) => (x.pdf ? montantsDuTexte(x.texte) : montantsDExport(x.texte)));
   const presents = new Set(r.sansPiece.map((/** @type {any} */ x) => x.ligne).filter((/** @type {string} */ id) => { const a = attendues.find((y) => y.id === id); return a && (montantsHorsNom.some((m) => m.has(Math.abs(a.montant))) || horsNomLus.some((y) => y.lu && porteMontant(y.lu, Math.abs(a.montant), montantsDuMail))); }));
-  const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets, presents });
-  /** @type {Record<string, number>} */ const raisons = {};
-  for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1;
+  const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets, presents, pagesBlanches: piecesBlanches, juge: JUGE_PIECES });
+  /** @type {Record<string, number>} */ const raisons = {}, regles = {};
+  for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1; else if (x.regle) regles[x.regle] = (regles[x.regle] || 0) + 1;
   const liste = (/** @type {Record<string, number>} */ o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ');
-  log(`juge des lignes « pièce » (étape 5) : reliées ${jp.compte.reliee}, charge sans pièce après fouille des dossiers et des mails (prudence : non déductible) ${jp.compte.sansPiece}, à trancher ${jp.compte.aTrancher} (${Object.entries(raisons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'}) ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide), ${ocrPartiels} scan(s) lus en partie, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} non lus en entier${Object.keys(causesHorsNom).length ? ` : ${liste(causesHorsNom)}` : ''}) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${liste(causesPJ)})` : ''})`);
+  // lot A-3b-2 : 0 ligne classée hors règle, sinon erreur bloquante (ids seulement, jamais de montant ni de libellé)
+  if (!jp.horsRegle || jp.horsRegle.length) log(`::error::juge des pièces : ${jp.horsRegle ? jp.horsRegle.length : attendues.length} ligne(s) classée(s) hors règle (ni règle de lien écrite, ni raison de la liste fermée config/pieces-juge.json)`);
+  log(`juge des lignes « pièce » (étape 5, ${JUGE_PIECES.version}) : reliées ${jp.compte.reliee} (par règle : ${liste(regles) || 'aucune'}), à prouver ${jp.compte.aProuver} (par raison : ${liste(raisons) || 'aucune'} ; « aucune-piece » = prudence, non déductible) ; hors règle ${jp.horsRegle ? jp.horsRegle.length : '?'} ; OCR : ${piecesBlanches} pièce(s) à page blanche, ${sansOrientation} page(s) à orientation indisponible ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide), ${ocrPartiels} scan(s) lus en partie, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} non lus en entier${Object.keys(causesHorsNom).length ? ` : ${liste(causesHorsNom)}` : ''}) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${liste(causesPJ)})` : ''})`);
   log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   return { lp, jp, r, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
 }

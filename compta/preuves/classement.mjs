@@ -155,7 +155,9 @@ async function main() {
   const cache = creerCache({ appel: appli, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }) }); // lot A-3b-1 : lectures sans OCR gardées
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
-  await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
+  const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
+  // lot A-3b-2 : une ligne « pièce » ni reliée par une règle écrite, ni « à prouver » avec une raison de la liste fermée = bloquant
+  if (ep.jp && (!ep.jp.horsRegle || ep.jp.horsRegle.length)) { bloquants++; console.log(`ÉCART juge des pièces : ${ep.jp.horsRegle ? ep.jp.horsRegle.length : attendues.length} ligne(s) classée(s) hors règle`); }
   console.log(`mémoire du robot : ${cache.compte.lus} clés lues (${cache.compte.trouves} trouvées), ${cache.compte.ecrits} rangées (dont ${cache.compte.chiffrees} chiffrées : secret ou texte long), ${cache.compte.refuses} refusées, ${cache.compte.secrets} à secret, ${cache.compte.erreurs} appel(s) en erreur ; motifs de non-rangement : ${Object.entries(cache.compte.motifs).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun'}`);
   t0 = Date.now();
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }

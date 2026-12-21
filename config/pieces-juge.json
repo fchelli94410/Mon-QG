@@ -1,0 +1,106 @@
+{
+  "_source": "Lot A-3b-2 (21/12/2026, feuille de route LMNP action 15 ; plan de reconstruction, étape 5, règles 2 et 6). Juge des lignes « pièce » (compta/preuves/relier.js › jugerPieces) : chaque ligne est « reliee » par une règle de lien de la liste « regles », ou « aProuver » avec une raison de la liste FERMÉE « raisons ». Aucun autre état (plus de « à trancher »). Test bloquant : tests/compta-juge-pieces-a3b2.test.js (0 ligne classée hors règle) ; le robot « Classement » affiche toute ligne hors règle comme erreur bloquante. Interdits : lien par montant seul ; pièce au nom non daté reliée sans date lue dans son texte ; choix entre plusieurs pièces ; quote-part non prouvée. Dans le doute : à prouver.",
+  "version": "juge-pieces-1",
+  "regles": [
+    {
+      "id": "piece-nom-mot",
+      "texte": "pièce datée par son nom",
+      "faits": "montant exact de la ligne écrit dans le texte de la pièce ; mot entier du libellé de banque (4 lettres et plus, hors mots de banque, hors mots écrits dans plus d'un tiers des pièces) écrit dans la pièce ; date de la ligne dans la fenêtre du nom (« AAAA-MM » : du 1er du mois − 45 jours à la fin du mois + 62 jours ; « AAAA » : l'année et janvier suivant) ; une seule pièce possible, un seul bien, bien sans quote-part à prouver"
+    },
+    {
+      "id": "facture-datee-mot",
+      "texte": "facture datée dans le texte de la pièce",
+      "faits": "montant exact d'un « total à payer » (motif config/intermediaires.json › piecesBiens.paiements) ; date imprimée avant ce total, la ligne entre −15 et +30 jours ; mot entier du libellé de banque écrit dans la pièce ; part hors bien lue sur l'en-tête de la facture ; une seule pièce possible, un seul bien, bien sans quote-part à prouver"
+    },
+    {
+      "id": "somme-factures-mot",
+      "texte": "somme des factures d'une même référence de paiement",
+      "faits": "montant exact = somme des « total à payer » rattachés à une même référence de paiement imprimée ; ligne entre la 1re date − 15 jours et la dernière + 30 jours ; mot entier du libellé de banque écrit dans la pièce ; part hors bien lue sur chaque en-tête ; une seule pièce possible, un seul bien, bien sans quote-part à prouver"
+    },
+    {
+      "id": "facture-datee-nom-non-date",
+      "texte": "pièce au nom non daté reliée par ses factures datées dans le texte",
+      "faits": "pièce PDF rangée hors du motif des noms : seulement par une facture (ou une somme de factures d'une même référence) datée dans son texte, jamais par la fenêtre du nom ; montant exact ; date imprimée, la ligne entre −15 et +30 jours ; mot entier du libellé de banque écrit dans la pièce ; part hors bien lue ; une seule pièce possible, un seul bien, bien sans quote-part à prouver"
+    }
+  ],
+  "raisons": [
+    {
+      "id": "plusieurs-pieces",
+      "texte": "plusieurs pièces possibles (même bien)",
+      "manque": "la pièce de ce paiement : plusieurs pièces du bien portent le montant et un mot du libellé ; aucune n'est choisie",
+      "cherche": "pièces rangées des biens (LMNP<aa>/<bien> et dossiers du bien), texte lu, OCR compris"
+    },
+    {
+      "id": "plusieurs-biens",
+      "texte": "plusieurs pièces possibles (biens différents)",
+      "manque": "le bien de ce paiement : des pièces de plusieurs biens portent le montant et un mot du libellé",
+      "cherche": "pièces rangées des biens (LMNP<aa>/<bien> et dossiers du bien), texte lu, OCR compris"
+    },
+    {
+      "id": "montant-seul",
+      "texte": "montant seul, sans mot du libellé",
+      "manque": "un 2e fait lu : la pièce au montant ne porte aucun mot du libellé de banque (marchand, bénéficiaire) ; à ranger avec un nom de vendeur reconnu ou une pièce qui nomme le marchand",
+      "cherche": "pièces rangées des biens dans la fenêtre de date de leur nom ou de leurs factures datées"
+    },
+    {
+      "id": "part-hors-bien-non-lue",
+      "texte": "part hors bien non lue",
+      "manque": "l'en-tête de chaque facture du paiement (particulier ou société) : sans lui, la part du bien n'est pas lue",
+      "cherche": "factures datées dans le texte de la pièce (motifs piecesBiens.paiements), en-tête de la même page"
+    },
+    {
+      "id": "quote-part",
+      "texte": "quote-part du bien à prouver",
+      "manque": "la pièce qui prouve la part du bien en location (config/intermediaires.json › piecesBiens.quotePartAProuver)",
+      "cherche": "pièces rangées du bien ; aucune ne prouve la part"
+    },
+    {
+      "id": "nom-non-date",
+      "texte": "montant dans une pièce rangée au nom non daté",
+      "manque": "la date de la pièce : son nom n'est pas daté et aucune facture datée de son texte ne porte le montant avec un mot du libellé ; à renommer « AAAA-MM - … » si c'est la pièce",
+      "cherche": "fichiers rangés hors du motif des noms (PDF, exports, tableurs, documents, mails), texte lu"
+    },
+    {
+      "id": "pieces-non-toutes-lues",
+      "texte": "pièces rangées non toutes lues",
+      "manque": "la lecture complète des pièces rangées (scans sans texte, OCR partiel, formats non lus, sous-dossiers non lus, injoignables, noms à date impossible, dossier en erreur) : l'absence de pièce n'est pas prouvée",
+      "cherche": "pièces rangées des biens (LMNP<aa>/<bien> et dossiers du bien) ; journal du robot : causes comptées"
+    },
+    {
+      "id": "pages-blanches",
+      "texte": "page jugée blanche par l'OCR",
+      "manque": "une page blanche n'est pas une page lue : l'absence de pièce n'est pas prouvée tant qu'une pièce rangée a une page jugée blanche",
+      "cherche": "pièces rangées des biens, relues par OCR page par page"
+    },
+    {
+      "id": "mails-non-fouilles",
+      "texte": "fouille des mails non faite",
+      "manque": "la fouille des mails Outlook de la ligne (montant et mots du libellé, fenêtre de dates)",
+      "cherche": "pièces rangées des biens, lues en entier, sans le montant"
+    },
+    {
+      "id": "montant-dans-un-mail",
+      "texte": "montant trouvé dans un mail",
+      "manque": "la pièce à ranger dans le dossier du bien : le montant exact est écrit dans un mail ou sa pièce jointe",
+      "cherche": "pièces rangées des biens (rien) puis mails Outlook et leurs pièces jointes (montant trouvé)"
+    },
+    {
+      "id": "mails-non-finis",
+      "texte": "fouille des mails non finie",
+      "manque": "la fin de la fouille des mails (recherche coupée, pièce jointe non lue, lien en ligne, erreur Outlook)",
+      "cherche": "pièces rangées des biens (rien) puis mails Outlook, en partie"
+    },
+    {
+      "id": "aucune-piece",
+      "texte": "aucune pièce trouvée (prudence : non déductible)",
+      "manque": "la pièce du paiement : rien dans les pièces rangées lues en entier ni dans les mails fouillés en entier ; règle de prudence du plan (étape 5) : charge non déductible tant que la pièce manque",
+      "cherche": "pièces rangées des biens (toutes lues, aucune page blanche) et mails Outlook avec leurs pièces jointes (fouille finie)"
+    },
+    {
+      "id": "non-rapprochee",
+      "texte": "ligne non rapprochée",
+      "manque": "le passage de la ligne dans le rapprochement des pièces (absente de son résultat)",
+      "cherche": "rien : la ligne n'a pas été cherchée"
+    }
+  ]
+}

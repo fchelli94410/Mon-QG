@@ -14,7 +14,9 @@
 // relier-4 : la part d'un paiement dont les factures portent un en-tête « hors bien » (société, autre activité : motifs
 // `entetesHorsBien`) est lue facture par facture (règle du cabinet relevée sur 50 factures Amazon 2025, 49/50 : seules les
 // factures à l'en-tête du particulier sont en charge du bien).
-export const VERSION_RELIER = 'relier-4';
+// relier-5 (lot A-3b-2) : une pièce PDF rangée hors du motif des noms (« au nom non daté ») est reliée SEULEMENT par une facture
+// (ou une somme de factures d'une même référence) datée dans son texte, avec un mot entier du libellé, jamais par la fenêtre de son nom.
+export const VERSION_RELIER = 'relier-5';
 
 // mots de banque qui ne désignent pas le marchand
 const COMMUNS = new Set('prlv prelevement sepa virement carte facture factures echeance paiement reglement retrait remise cheque recu emis inst motif creancier initial libelle mandat page releve comptes compte date client clients particuliers france paris sarl europe frais euros'.split(' '));
@@ -137,12 +139,17 @@ export function paiementsDuTexte(texte, motifs) {
  * @param {{ id: string, date: string, montant: number, libelle: string }[]} lignes lignes « pièce attendue » (centimes signés, libellé de banque)
  * @param {{ dossier: string, nom: string, id: string, texte: string }[]} pieces pièces rangées avec leur texte
  * @param {{ total?: string, reference?: string }} [motifsPaiement] factures d'un même paiement (relier-3)
+ * @param {{ dossier: string, nom: string, id: string, texte: string }[]} [horsNom] PDF rangés au nom non daté (relier-5) : reliés
+ *   seulement par leurs factures datées dans le texte (jamais par la fenêtre du nom)
  */
-export function relierPieces(lignes, pieces, motifsPaiement) {
-  const lues = pieces.map((p) => ({ ...p, fenetre: fenetreDuNom(p.nom), montants: montantsDuTexte(p.texte), mots: motsDuTexte(p.texte), vide: !String(p.texte || '').trim(), paiements: paiementsDuTexte(p.texte, motifsPaiement) }));
+export function relierPieces(lignes, pieces, motifsPaiement, horsNom = []) {
+  const lire = (/** @type {any} */ p, /** @type {boolean} */ hn) => ({ ...p, fenetre: hn ? null : fenetreDuNom(p.nom), montants: montantsDuTexte(p.texte), mots: motsDuTexte(p.texte), vide: !String(p.texte || '').trim(), paiements: paiementsDuTexte(p.texte, motifsPaiement), ...(hn ? { horsNom: true } : {}) });
+  const datees = pieces.map((p) => lire(p, false));
+  const lues = [...datees, ...horsNom.map((p) => lire(p, true))];
+  // mots trop courants : comptés sur les pièces datées seules (résultat inchangé quand la liste au nom non daté est vide)
   /** @type {Record<string, number>} */ const freq = {};
-  for (const p of lues) for (const m of p.mots) freq[m] = (freq[m] || 0) + 1;
-  const tropCourant = (/** @type {string} */ m) => lues.length >= 3 && (freq[m] || 0) > lues.length * PART_MOT_TROP_COURANT;
+  for (const p of datees) for (const m of p.mots) freq[m] = (freq[m] || 0) + 1;
+  const tropCourant = (/** @type {string} */ m) => datees.length >= 3 && (freq[m] || 0) > datees.length * PART_MOT_TROP_COURANT;
   /** @type {any[]} */ const reliees = [], ambigues = [], sansPiece = [], candidats = [];
   for (const l of lignes) {
     const v = Math.abs(l.montant);
@@ -167,45 +174,62 @@ export function relierPieces(lignes, pieces, motifsPaiement) {
     else {
       const pp = cands.length === 1 ? parPaiement(cands[0]) : undefined;
       // part « hors bien » lue sur les en-têtes des factures du paiement (null : non lue)
-      reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : pp?.par) : null, hors: pp ? pp.hors : null });
+      reliees.push({ ligne: l.id, dossier: dossiers[0], piece: cands.length === 1 ? cands[0].id : null, plusieurs: cands.length > 1, par: cands.length === 1 ? (parNom(cands[0]) ? 'nom' : pp?.par) : null, hors: pp ? pp.hors : null, ...(cands.length === 1 && cands[0].horsNom ? { horsNom: true } : {}) });
     }
   }
-  return { reliees, ambigues, candidats, sansPiece, sansTexte: lues.filter((p) => p.vide).length, sansDate: lues.filter((p) => !p.fenetre).length, aPaiements: lues.filter((p) => p.paiements.length).length };
+  return { reliees, ambigues, candidats, sansPiece, sansTexte: datees.filter((p) => p.vide).length, sansDate: datees.filter((p) => !p.fenetre).length, aPaiements: datees.filter((p) => p.paiements.length).length, horsNomReliees: reliees.filter((x) => x.horsNom).length };
 }
 
 /**
- * Juge de l'étape 5 (plan, étape 5 : « débit sans pièce : règle de prudence écrite ») : un verdict par ligne « pièce ».
- *   reliee    : une pièce d'un seul bien ; part hors bien lue quand le lien vient des factures datées ; bien sans quote-part à prouver
- *   sansPiece : rien dans les pièces rangées des biens ET fouille des mails finie sans le montant → charge non déductible (prudence)
- *   aTrancher : tout le reste, avec sa raison (règle 2 : rien par défaut ; sans fouille des mails, jamais « sans pièce »)
+ * Juge de l'étape 5 (lot A-3b-2 : deux états seulement, ids de config/pieces-juge.json) : un verdict par ligne « pièce ».
+ *   reliee   + regle  : une seule pièce d'un seul bien, par une règle de lien écrite (regles) ; part hors bien lue quand le lien vient
+ *                       des factures datées ; bien sans quote-part à prouver
+ *   aProuver + raison : tout le reste, raison de la liste fermée (raisons) ; « aucune-piece » (prudence : non déductible) seulement si
+ *                       toutes les pièces rangées ont été lues, sans page jugée blanche, et la fouille des mails finie sans le montant
  * @param {{ id: string }[]} lignes @param {any} r résultat de relierPieces
- * dossiersComplets : vrai seulement si toutes les pièces rangées des biens ont été lues (aucune non lue faute de temps,
- * injoignable, scan sans texte, sans date dans le nom, dossier en erreur) ; sinon « sans pièce » est impossible.
- * presents : lignes dont le montant est écrit dans une pièce rangée au nom non daté (lue, mais jamais reliée : sans fenêtre de date)
- * @param {{ mails?: Map<string, { complet: boolean, avecMontant: number }>, quotePartAProuver?: string[], dossiersComplets?: boolean, presents?: Set<string> }} [o]
+ * dossiersComplets : vrai seulement si toutes les pièces rangées des biens ont été lues (aucune injoignable, scan sans texte, sans
+ * date dans le nom, dossier en erreur). pagesBlanches : pièces rangées à page jugée blanche par l'OCR (une page blanche n'est pas
+ * une page lue : absence non prouvée). presents : lignes dont le montant est écrit dans une pièce rangée au nom non daté.
+ * juge : config/pieces-juge.json (sinon horsRegle = null).
+ * @param {{ mails?: Map<string, { complet: boolean, avecMontant: number }>, quotePartAProuver?: string[], dossiersComplets?: boolean, presents?: Set<string>, pagesBlanches?: number, juge?: any }} [o]
  */
-export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiersComplets = false, presents = new Set() } = {}) {
-  /** @type {Map<string, { verdict: string, raison?: string }>} */ const v = new Map();
+export function jugerPieces(lignes, r, { mails, quotePartAProuver = [], dossiersComplets = false, presents = new Set(), pagesBlanches = 0, juge } = {}) {
+  /** @type {Map<string, { verdict: string, regle?: string, raison?: string, prudence?: string }>} */ const v = new Map();
+  const aProuver = (/** @type {string} */ raison) => ({ verdict: 'aProuver', raison });
   for (const x of r.reliees) {
-    const raison = x.plusieurs ? 'plusieurs pièces du même bien'
-      : (x.par === 'facture' || x.par === 'somme') && x.hors === null ? 'part hors bien non lue'
-        : quotePartAProuver.includes(x.dossier) ? 'quote-part du bien à prouver' : null;
-    v.set(x.ligne, raison ? { verdict: 'aTrancher', raison } : { verdict: 'reliee' });
+    const raison = x.plusieurs ? 'plusieurs-pieces'
+      : (x.par === 'facture' || x.par === 'somme') && x.hors === null ? 'part-hors-bien-non-lue'
+        : quotePartAProuver.includes(x.dossier) ? 'quote-part' : null;
+    const regle = x.horsNom ? 'facture-datee-nom-non-date' : x.par === 'nom' ? 'piece-nom-mot' : x.par === 'facture' ? 'facture-datee-mot' : x.par === 'somme' ? 'somme-factures-mot' : null;
+    v.set(x.ligne, raison ? aProuver(raison) : regle ? { verdict: 'reliee', regle } : aProuver('non-rapprochee'));
   }
-  for (const x of r.ambigues) v.set(x.ligne, { verdict: 'aTrancher', raison: 'pièces de plusieurs biens' });
-  for (const x of r.candidats) v.set(x.ligne, { verdict: 'aTrancher', raison: 'montant seul, sans mot du libellé' });
+  for (const x of r.ambigues) v.set(x.ligne, aProuver('plusieurs-biens'));
+  for (const x of r.candidats) v.set(x.ligne, aProuver('montant-seul'));
   for (const x of r.sansPiece) {
     const m = mails ? mails.get(x.ligne) : undefined;
-    v.set(x.ligne, presents.has(x.ligne) ? { verdict: 'aTrancher', raison: 'montant dans une pièce rangée au nom non daté' }
-      : !dossiersComplets ? { verdict: 'aTrancher', raison: 'pièces rangées non toutes lues' }
-      : !m ? { verdict: 'aTrancher', raison: 'fouille des mails non faite' }
-      : m.avecMontant > 0 ? { verdict: 'aTrancher', raison: 'montant trouvé dans un mail' }
-        : !m.complet ? { verdict: 'aTrancher', raison: 'fouille des mails non finie' } : { verdict: 'sansPiece' });
+    v.set(x.ligne, presents.has(x.ligne) ? aProuver('nom-non-date')
+      : !dossiersComplets ? aProuver('pieces-non-toutes-lues')
+        : pagesBlanches > 0 ? aProuver('pages-blanches')
+          : !m ? aProuver('mails-non-fouilles')
+            : m.avecMontant > 0 ? aProuver('montant-dans-un-mail')
+              : !m.complet ? aProuver('mails-non-finis') : { verdict: 'aProuver', raison: 'aucune-piece', prudence: 'non-deductible' });
   }
-  const verdicts = lignes.map((l) => ({ ligne: l.id, ...(v.get(l.id) || { verdict: 'aTrancher', raison: 'ligne non rapprochée' }) }));
-  /** @type {Record<string, number>} */ const compte = { reliee: 0, sansPiece: 0, aTrancher: 0 };
-  for (const x of verdicts) compte[x.verdict]++;
-  return { verdicts, compte };
+  const verdicts = lignes.map((l) => ({ ligne: l.id, ...(v.get(l.id) || aProuver('non-rapprochee')) }));
+  /** @type {Record<string, number>} */ const compte = { reliee: 0, aProuver: 0 };
+  for (const x of verdicts) compte[x.verdict] = (compte[x.verdict] || 0) + 1;
+  return { verdicts, compte, horsRegle: juge ? controlerJuge(verdicts, juge) : null };
+}
+
+/**
+ * Test bloquant « 0 ligne classée hors règle » (lot A-3b-2) : lignes dont le verdict n'est ni « reliee » avec une règle de la liste,
+ * ni « aProuver » avec une raison de la liste fermée. Sans liste lue : toutes (jamais « tout va bien » par défaut).
+ * @param {{ ligne: string, verdict: string, regle?: string, raison?: string }[]} verdicts @param {any} juge config/pieces-juge.json
+ */
+export function controlerJuge(verdicts, juge) {
+  const regles = new Set((Array.isArray(juge?.regles) ? juge.regles : []).map((/** @type {any} */ x) => x.id));
+  const raisons = new Set((Array.isArray(juge?.raisons) ? juge.raisons : []).map((/** @type {any} */ x) => x.id));
+  return verdicts.filter((x) => !(x.verdict === 'reliee' ? regles.has(String(x.regle)) && !x.raison : x.verdict === 'aProuver' && raisons.has(String(x.raison)) && !x.regle))
+    .map((x) => ({ ligne: x.ligne, verdict: x.verdict, ...(x.regle ? { regle: x.regle } : {}), ...(x.raison ? { raison: x.raison } : {}) }));
 }
 
 const lettresDe = (/** @type {string} */ t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length;
