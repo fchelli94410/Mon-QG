@@ -197,7 +197,8 @@ export function ordreTel(toutes, date, ordre = null) {
   const res = [...tri];
   autres.forEach((c, k) => { if (main(c)) res.splice(Math.min(k, res.length), 0, c); });
   const l = ordre || [], pos = (c) => l.indexOf(String(c.id)), la = new Set(res.map((c) => String(c.id)));
-  const avant = (c) => l.slice(0, Math.max(0, pos(c))).reverse().find((x) => la.has(x)), pose = rdv.filter((c) => pos(c) >= 0).sort((a, b) => pos(a) - pos(b));
+  const fixe = new Set(res.filter((c) => c.genre === 'echeance' && c.glissable === false).map((c) => String(c.id))); // GAR2 : elle remonte seule, elle n'entraîne pas un rendez-vous
+  const avant = (c) => { const q = l.slice(0, Math.max(0, pos(c))).reverse().filter((x) => la.has(x)); return q.find((x) => !fixe.has(x)) || q[0]; }, pose = rdv.filter((c) => pos(c) >= 0).sort((a, b) => pos(a) - pos(b));
   for (const c of pose.filter(avant).reverse()) res.splice(res.findIndex((k) => String(k.id) === avant(c)) + 1, 0, c);
   const tete = l[0] === '*' ? pose.filter((c) => !avant(c)) : [];
   for (const c of rdv.filter((x) => !tete.includes(x) && !avant(x))) { const k = tete.findIndex((x) => rdv.indexOf(x) > rdv.indexOf(c)); tete.splice(k < 0 ? tete.length : k, 0, c); }

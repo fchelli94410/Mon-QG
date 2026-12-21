@@ -177,7 +177,7 @@ export async function rdvAnnee(rdv, debut, fin) {
 const ORDRE_RDV = 'huit-ordre:';
 const garderOrdre = async (c, jour, l, rdv = false) => {
   if (!Array.isArray(l)) return;
-  const deja = rdv ? null : (await c.base.etats(ORDRE_RDV))[jour], ids = l.slice(0, 300).filter((x) => typeof x === 'string' && x && x !== '*').map((x) => x.slice(0, 400));
+  const deja = rdv ? null : Object.values(await c.base.etats(ORDRE_RDV + jour).catch(() => ({})))[0], ids = l.slice(0, 300).filter((x) => typeof x === 'string' && x && x !== '*').map((x) => x.slice(0, 400));
   await c.base.etatEcrire(ORDRE_RDV + jour, [...new Set([...(rdv || (Array.isArray(deja) && deja[0] === '*') ? ['*'] : []), ...ids])]);
 };
 

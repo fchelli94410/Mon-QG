@@ -454,6 +454,9 @@ test('C183, relecture : ordre gardé avec une échéance fixe, une carte partie,
   const T = (id, k) => ({ id, genre: 'tache', ordre: k == null ? null : code(k) }), R = (id) => ({ id, genre: 'rdv' }), E = { id: 'ECH', genre: 'echeance', ordre: null };
   const o = (cartes, l) => ordreTel(cartes, jour, l).map((x) => x.id);
   assert.deepEqual(o([R('e1'), E, T('T', 1), T('U', 2)], ['T', 'e1', 'ECH', 'U']), ['ECH', 'T', 'e1', 'U'], 'M1 : la tâche reste au-dessus du rendez-vous');
+  const F = { ...E, glissable: false };
+  assert.deepEqual(o([R('e0'), F, T('T0', 1)], ['T0', 'ECH', 'e0']), ['ECH', 'T0', 'e0'], 'M1 bis : rendez-vous déjà sous l’échéance, tâche posée tout en haut');
+  assert.deepEqual(o([R('e0'), F, T('T0', 1)], ['ECH', 'e0', 'T0']), ['ECH', 'e0', 'T0'], 'rendez-vous posé juste sous l’échéance');
   assert.deepEqual(o([R('e1'), T('N')], ['T1', 'e1']), ['e1', 'N'], 'M2 a : la carte partie ne compte plus');
   assert.deepEqual(o([R('e2'), T('N')], ['e1', 'e2', 'T']), ['e2', 'N'], 'M2 b : rendez-vous supprimé dans Outlook');
   assert.deepEqual(o([R('e1'), T('T2', 0), T('T1', 1)], ['T1', 'e1', 'T2']), ['T2', 'T1', 'e1'], 'M3 : « Monter » depuis la fiche');
