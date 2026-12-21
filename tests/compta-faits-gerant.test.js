@@ -11,6 +11,7 @@ const pad = (/** @type {string} */ g, /** @type {number} */ col, /** @type {stri
 const TEXTE = [
   '  Monsieur Exemple',
   'Mot de passe : SECRET123',
+  '  1, rue Fictive', '  00000 VILLE', '  Relevé de gérance',
   pad(pad(pad(' IMMEUBLE - 1, rue Fictive', 98, 'Détail'), 117, 'Recettes'), 134, 'Dépenses'),
   '  Lot fictif/1 Appartement',
   pad('  Loyer', 106, '620,00'),
@@ -181,4 +182,21 @@ test('lot 3d bis : nombre non lu compté illisible ; ligne « controlee » seule
   assert.ok(ok.lignes.filter((l) => l.sens === 'debit').every((l) => l.controlee));
   const faux = TEXTE.replace(pad('  Solde', 120, '803,00'), pad('  Solde', 120, '813,00'));
   assert.ok(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: faux, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].lignes.every((l) => !l.controlee));
+});
+
+// Lot base 3d ter (21/12/2026) : relecture 2 de 3d.
+test('lot 3d ter : étiquette suivie d\'un texte, au pluriel, entre parenthèses ou inconnue jusqu\'ici : 3 lignes suivantes masquées', () => {
+  for (const etiquette of ['Vos mots de passe :', 'Codes d\'accès :', 'Mot de passe (provisoire) :', 'Mot de passe : voir ci-dessous', 'Mot de passe :       Loyer 10,00', 'Pwd', 'Code confidentiel', '  Mot\n  de passe :']) {
+    const t = TEXTE.replace(pad('  Loyer', 106, '620,00'), `${etiquette}\n  ZZSECRET1\n  ZZSECRET2 Recettes Dépenses\n  ZZSECRET3\n` + pad('  Loyer', 106, '620,00'));
+    const s = JSON.stringify(faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits);
+    assert.ok(!/ZZSECRET/.test(s), etiquette);
+  }
+});
+
+test('lot 3d ter : montant sans séparateur de milliers lu ; signe imprimé (parenthèses, moins final) gardé', () => {
+  const t = TEXTE.replace(pad('              13/11/2025 SERRURIER - Remplct serrure', 140, '286,00'), pad('              13/11/2025 SERRURIER - Remplct serrure', 140, '1286,00'))
+    .replace(pad('  Loyer', 106, '620,00'), pad('  Loyer', 106, '620,00') + '\n' + pad('  Avoir', 105, '(12,00)') + '\n' + pad('  Avoir', 105, '13,00-'));
+  const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+  assert.ok(faits.some(([, v]) => v.montant === 128600));
+  assert.ok(faits.some(([, v]) => v.montant === -1200)); assert.ok(faits.some(([, v]) => v.montant === -1300));
 });
