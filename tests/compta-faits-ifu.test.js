@@ -38,9 +38,9 @@ const ifuUn = (/** @type {string} */ autre = '', tr = '17.50') => [
   '            IMPRIME FISCAL UNIQUE 2031',
   'N° SIRET au 31-12-2031      111 111 111 00011',
   'Revenus des actions et parts abattement de 40% si option barème     2DC',
+  'Revenus déjà soumis aux prélèvements sociaux avec CSG déductible si option pour le barème     2BH',
   `Intérêts et autres produits de placement à revenu fixe      voir notice      2TR     ${tr}`,
   'Prélèvement forfaitaire non libératoire déjà versé       2CK     3.60',
-  'Revenus déjà soumis aux prélèvements sociaux avec CSG déductible si option pour le barème     2BH',
   autre
 ].join('\n');
 /** IFU « récapitulatif d'intérêts » (banque deux) : gains 12,49 → 12 */
@@ -269,4 +269,17 @@ test('action 41b (relecture 4) : chaque ligne du lecteur exigée (même case sur
   const j = jeu([doc(ifuUn('', '12.00'), 'montants-preremplis', 'un').d], memeSiret);
   assert.ok(j.lignes.filter((/** @type {any} */ x) => x.case === '2TR').every((/** @type {any} */ x) => x.statut === 'à prouver'));
   assert.equal(j.complet, false);
+});
+
+test('action 41b (relecture 5) : montants en formats rares (€ collé, point des milliers, « EUR ») jamais perdus ; renvoi de note « (2) » sans effet', () => {
+  const vide = (/** @type {string} */ suite) => doc(['SIRET au 31/12/2031   333333333 00033', 'Autres crédits d\'impôt restituables 2CK versements effectués à/c du 2UU', suite].join('\n'), 'formulaire-2561', 'trois').f;
+  for (const v of ['12,49 €', '12,49 EUR', '1.234,56', '− 5', 'soit 12,49 € à reporter']) assert.ok(vide(v).aProuver.some((a) => a.cle === '2CK'), v);
+  assert.deepEqual(vide('(2) Les montants sont communiqués à titre informatif').aProuver, []);
+  for (const v of ['Autre contrat gains 2TR 1.234,56', 'Autre contrat 2TR 50,00€']) {
+    const f = doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f;
+    assert.ok(f.aProuver.some((a) => a.cle === '2TR'), v);
+  }
+  // un écart laisse le jeu incomplet (constat, hors « à prouver »)
+  const e = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(undefined, '12.50'), 'recap-interets', 'deux').d]);
+  assert.deepEqual(e.a_prouver, []); assert.equal(e.complet, false);
 });

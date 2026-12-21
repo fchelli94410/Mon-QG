@@ -100,8 +100,9 @@ export function faitsIfu(f) {
     pos += brute.length + 1;
     if (!t) continue;
     const vide = videAvant, avant = nombreAvant; videAvant = null; nombreAvant = null;
-    // relecture 41b (GRAVE) : case lue « vide » suivie d'une ligne qui n'est qu'un montant = montant passé à la ligne, jamais une case vide
-    const seulMontant = new RegExp(`^${V}$`).test(t.replace(/\s{2,}/g, ' '));
+    // relecture 5 (GRAVE) : ligne faite d'un montant, quel que soit son format (« 12,49 € », « 1.234,56 », « − 5 ») ; après une
+    // case lue « vide », c'est un montant passé à la ligne, jamais une case vide
+    const seulMontant = /^[-−+]?\s*\d[\d .,']*\s*(?:€|EUR|euros?)?$/i.test(t);
     if (vide && seulMontant) { orphelins.push({ case: vide.case, valeur: null, p, t }); continue; }
     if (seulMontant) { nombreAvant = { p, t }; continue; }
     // SIRET du payeur pour l'année imprimée (« N° SIRET au 31-12-AAAA  NNN NNN NNN NNNNN ») : 14 chiffres, blancs permis
@@ -109,6 +110,8 @@ export function faitsIfu(f) {
     if (s && (!f.an || Number(s[1]) === f.an)) { ajouter(p, { libelle_imprime: `SIRET au 31-12-${s[1]}`, reference: s[2].replace(/ /g, ''), periode_imprimee: s[1], champs: { rubrique: 'siret' } }); continue; }
     const t1 = t.replace(/\s{2,}/g, ' ');
     const l = lecteur && lecteur.find((x) => x.re.test(t1));
+    // relecture 5 (GRAVE) : après une case vide, toute ligne non lue qui porte un chiffre (hors codes et dates) est gardée illisible
+    if (!l && vide && /\d/.test(retirer(t1))) { orphelins.push({ case: vide.case, valeur: null, p, t: t1 }); continue; }
     if (l) {
       const m = /** @type {RegExpExecArray} */ (l.re.exec(t1));
       const libelle = (m[1] ? t1.slice(0, t1.lastIndexOf(m[1])) : t1).trim();
@@ -130,9 +133,12 @@ export function faitsIfu(f) {
     // le montant) ET un nombre est gardée ; seul le montant qui redit la valeur lue est accepté, le reste est illisible
     const o = /(?:^|\s)(?:2 ?)?(DC|TR|BH|CK)(?=\s|$)/.exec(t1);
     // nombres de la ligne, codes de case (« 2 UU », « 2DH ») et dates (« 27/09/2017 ») retirés ; « NEANT » compte pour 0
-    const sans = o ? t1.replace(/(?:^|\s)\d ?[A-Z]{2}(?=\s|$)/g, ' ').replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g, ' ') : '';
-    const n = o ? [...sans.matchAll(/(?:^|\s)(NEANT|-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?=\s|$)/g)].map((x) => x[1]) : [];
-    if (o && n.length) orphelins.push({ case: `2${o[1]}`, valeur: n.length === 1 ? centimes(n[0]) : null, p, t: t1 });
+    const sans = o ? retirer(t1) : '';
+    const re = /(?:^|\s)(NEANT|-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?=\s|$)/g;
+    const n = o ? [...sans.matchAll(re)].map((x) => x[1]) : [];
+    // relecture 5 (GRAVE) : tout chiffre restant compte ; un seul montant lu exactement donne sa valeur, sinon illisible (null)
+    const exact = n.length === 1 && !/\d/.test(sans.replace(re, ' '));
+    if (o && (n.length || /\d/.test(sans))) orphelins.push({ case: `2${o[1]}`, valeur: exact ? centimes(n[0]) : null, p, t: t1 });
   }
   // un montant imprimé hors des lignes du lecteur est accepté seulement s'il redit le montant lu (copie du formulaire) ;
   // sinon il est rangé illisible (à prouver) : jamais un montant de l'IFU oublié en silence
@@ -173,6 +179,8 @@ export function lectureIfu(/** @type {[string, any][]} */ faits) {
 }
 
 /** arrondi à l'euro le plus proche, 0,50 compte pour 1 (feuille de route, section D) ; sur la valeur absolue (prélèvement imprimé en négatif) */
+/** ligne sans codes de case (« 2 UU », « 2DH »), dates (« 27/09/2017 ») ni renvois de note (« (2) ») : ce qui reste de chiffres est un montant possible */
+const retirer = (/** @type {string} */ t) => t.replace(/(?:^|\s)\d ?[A-Z]{2}(?=[\s,.;:)]|$)/g, ' ').replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\(\d{1,2}\)/g, ' ');
 const trie = (/** @type {Record<string, number>} */ o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 export const euros = (/** @type {number} */ c) => Math.floor((Math.abs(c) + 50) / 100);
 
@@ -270,7 +278,9 @@ export function jeuIfu(an, e, maintenant) {
     payeurs: [...parPayeur.entries()].map(([s, i]) => ({ siret: s, cases: i.cases, vides: i.vides, docs: i.docs })),
     lignes, cases, a_prouver: aProuver,
     compteurs: { avis: e.docs.length, faits: e.docs.reduce((s, x) => s + x.faits.length, 0), champs_lus: lignes.length, attendus: lignes.length, attendus_lus: lignes.filter((x) => x.statut !== 'à prouver').length, controles_justes: lignes.filter((x) => x.statut === 'juste').length + cases.filter((x) => x.statut === 'juste').length, controles_faux: lignes.filter((x) => x.statut === 'écart').length + cases.filter((x) => x.statut === 'écart').length, ecarts_ancienne: 0, a_prouver: aProuver.length },
-    complet: aProuver.length === 0 && e.docs.length > 0
+    // un écart est un constat (montant de l'IFU ≠ déclaration), pas un doute : il reste hors des « à prouver », mais le jeu
+    // n'est complet que si tout est juste
+    complet: aProuver.length === 0 && e.docs.length > 0 && !lignes.some((x) => x.statut === 'écart') && !cases.some((x) => x.statut === 'écart')
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu('ifu', an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin('ifu', an, maintenant), { jeu: jeu[0], version_code: VERSION_IFU, docs: e.docs.length, a_prouver: aProuver.length }]);
