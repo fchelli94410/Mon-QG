@@ -60,7 +60,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
 ### A5. Liasse 2025 (234 cases + 2031) — départ mesuré : 27 justes
 57. ⬜ À-nouveaux LMNP au 01/01/2025 (après 73, avant 22). Prévu : 22/12.
    - Fini quand : chaque compte ouvert au 01/01 = clôture du bilan 2024 déposé (FEC 2024 ou liasse 2024) au centime, N/N, programme.
-22. 🔶 Lot 34 : case à 0 sans aucune écriture = juste (bilan 2024 déposé, PCG art. 112-2), après 57. Prévu : 22/12.
+22. ✅ Lot 34 : case à 0 sans aucune écriture = juste (bilan 2024 déposé, PCG art. 112-2), après 57. FINI le 21/12 : base-liasse:2025 après le robot Classement [montant] = 126 « prouvée » sur 234 (départ 27) ; vérifié contre le FEC et le bilan 2024 déposé, pas contre la banque.
    - Fini quand : règle écrite « case à 0 = juste si aucune écriture ni à-nouveau sur ses comptes ET case imprimée = 0 » ; compteur avant / après affiché par le programme (départ 27).
 23. ⬜ Acquisitions 2025 (case 028/182), par composants. Prévu : 24/12.
    - Fini quand : 12/12 = facture + paiement au centime, ou « à prouver » par achat ; chaque immobilisation a composant, durée et source ; terrain = valeur de l'acte × part lue dans l'acte, non amorti (test) ; égal au FEC ou écart avec cause.
