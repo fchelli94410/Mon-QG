@@ -18,7 +18,7 @@ const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */
 const REGLES = req('../../config/classement-entites.json');
 
-export const VERSION_BANQUE_ENTITE = 'banque-entite-3'; // lot FCI-31b-2 : familles 13 (total annuel imprimé) et 14 (historique des titres)
+export const VERSION_BANQUE_ENTITE = 'banque-entite-4'; // lot FCI-31b-2 : familles 13 (total annuel imprimé) et 14 (historique des titres) ; lot FCI-31c-1 : famille 1 (tableau d'amortissement)
 export const STATUTS = ['reliee', 'annulee', 'a-prouver'];
 export const COLONNES = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
 
@@ -174,7 +174,7 @@ export function jeuBanqueEntite(entite, an, e, maintenant) {
   const j = jugerBanqueEntite({ an, lignes: e.lignes, autres: e.autres || [], cfg, factures: e.factures || [], couverture: e.couverture || [], annuels: e.annuels || [] });
   const nom = nomJeuClassement(entite);
   const contenu = {
-    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé entier nommant un destinataire) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; famille 2 : n° de facture imprimé = n° d'un relevé de factures contrôlé, même sens, montant au centime, date à 5 jours au plus, une facture = une ligne ; famille 13 : groupe de lignes par entrée de relevé annuel contrôlé (DAT : désignation du contrat imprimée en mots entiers ; épargne : compte de l'entrée), Σ des lignes = total annuel imprimé au centime et, jours de souscription distincts, Σ des lignes du jour = intérêts du contrat, sinon tout le groupe à prouver ; reliée par total annuel (raison écrite, compteur à part) ; famille 14 : une opération de l'historique contrôlé = une ligne (même compte, même jour, même sens, montant au centime, une seule candidate des deux côtés) ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
+    regle: `classement des lignes de banque d'une entité : règles de config/classement-entites.json (première qui gagne) ; appariement au centime à ${VIREMENT_J} jours au plus par apparierVirements, une fois par famille dans l'ordre 9 (annulation, même compte, même objet imprimé entier nommant un destinataire) → 8 (deux comptes de l'entité) → 6/10/11 (jambe en face dans un autre compte suivi, notée seulement) ; famille 2 : n° de facture imprimé = n° d'un relevé de factures contrôlé, même sens, montant au centime, date à 5 jours au plus, une facture = une ligne ; famille 13 : groupe de lignes par entrée de relevé annuel contrôlé (DAT : désignation du contrat imprimée en mots entiers ; épargne : compte de l'entrée), Σ des lignes = total annuel imprimé au centime et, jours de souscription distincts, Σ des lignes du jour = intérêts du contrat, sinon tout le groupe à prouver ; reliée par total annuel (raison écrite, compteur à part) ; famille 14 : une opération de l'historique contrôlé = une ligne (même compte, même jour, même sens, montant au centime, une seule candidate des deux côtés) ; famille 1 : composante imprimée (capital, intérêts, commission) de la ligne = celle de l'échéance du tableau d'amortissement contrôlé datée du jour imprimé, au centime, n° imprimé finissant par les 4 chiffres du tableau, ligne de 0 à 5 jours après, une composante = une ligne ; statut fermé reliee / annulee / a-prouver + raison de la famille`,
     version_code: VERSION_BANQUE_ENTITE,
     entite, config_sha: empreinteConfig(cfg), releves: e.releves, documents: e.documents ?? null,
     colonnes: COLONNES, lignes: j.lignes.map((l) => COLONNES.map((c) => /** @type {any} */ (l)[c] ?? null)),
@@ -196,7 +196,8 @@ const typeTitres = (/** @type {string} */ l) => { const n = nette(l); return /^a
 
 /**
  * Lot FCI-31b-2 : familles 13 (intérêts, relevés annuels DAT et épargne : total annuel imprimé, Note 31b-2) et 14 (titres :
- * historique des opérations, une opération = une ligne). Une ligne dont le compte n'a aucune entrée de documents garde RAISONS[f].
+ * historique des opérations, une opération = une ligne) ; lot FCI-31c-1 : famille 1 (prêt : tableau d'amortissement, une composante = une ligne).
+ * Une ligne dont le compte n'a aucune entrée de documents garde RAISONS[f].
  * Marque reliee dans statut et pris ; rend les raisons « à prouver », les preuves, les lignes reliées par total et les documents sans ligne.
  * @param {{ an: number, it: any[], pris: Set<number>, statut: Map<number, string>, annuels: { id: string, lecteur: string, compte: string, familles: number[], doc: string | null, lecture: any }[] }} e
  */
@@ -267,5 +268,41 @@ function jugerAnnuels({ an, it, pris, statut, annuels }) {
     statut.set(i, 'reliee'); pris.add(i); preuves.set(i, `${c[0].cle} ${c[0].doc}`); reliees.add(c[0].cle);
   }
   for (const e of annuels.filter((x) => x.familles.includes(14) && x.doc && x.lecture)) for (const o of e.lecture.operations) if (!reliees.has(o.cle) && o.date.startsWith(`${an}-`)) sansLigne.push({ cle: o.cle, doc: /** @type {string} */ (e.doc), raison: 'opération de l\'historique sans ligne de banque reliée' });
+  // famille 1 (lot FCI-31c-1) : chaque composante imprimée sur la ligne (« Ech Prêt <n°> <jj/mm/aa> Capital | Intérêts | Com Gar Eta »)
+  // = la même composante de l'échéance du tableau datée du jour imprimé, au centime ; n° imprimé qui finit par les 4 chiffres gardés du
+  // tableau ; ligne datée du jour de l'échéance à VIREMENT_J jours après au plus ; une composante = une ligne. Les lignes hors exercice
+  // (it) consomment aussi leur composante (jamais un faux « sans ligne » à cheval) ; statut écrit pour l'exercice seulement.
+  /** @type {Map<number, { k: string, doc: string }>} */ const candP = new Map();
+  /** @type {Map<string, number>} */ const nbP = new Map();
+  const COMP = /** @type {Record<string, string>} */ ({ capital: 'capital', interets: 'interets', 'com gar eta': 'commission' });
+  for (const [i, x] of it.entries()) {
+    if (x.famille !== 1 || pris.has(i)) continue;
+    const es = entrees(1, x.compte);
+    if (!es.length) continue;
+    if (es.length > 1) { raisons.set(i, 'prêt : ligne dans deux groupes de documents (plusieurs tableaux sur ce compte)'); continue; }
+    const e = es[0];
+    if (!e.doc) { raisons.set(i, 'prêt : aucun tableau d\'amortissement lu et contrôlé pour l\'exercice (pièce à fournir : tableau d\'amortissement du prêt)'); continue; }
+    const m = /(?:^|\s)ech pret (\d+) (\d\d)\/(\d\d)\/(\d\d) (capital|interets|com gar eta)\b/.exec(nette(x.libelle));
+    if (!m) { raisons.set(i, 'prêt : référence, date d\'échéance ou composante non imprimées'); continue; }
+    if (!e.lecture.refFin || !m[1].endsWith(e.lecture.refFin)) { raisons.set(i, 'prêt : référence imprimée différente du tableau'); continue; }
+    const date = `20${m[4]}-${m[3]}-${m[2]}`, ech = /** @type {any[]} */ (e.lecture.echeances).find((y) => y.date === date);
+    if (!ech) { raisons.set(i, 'prêt : aucune échéance du tableau à la date imprimée'); continue; }
+    const j = (Date.parse(`${x.date}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 864e5;
+    if (j < 0 || j > VIREMENT_J) { raisons.set(i, `prêt : ligne datée avant l'échéance imprimée ou plus de ${VIREMENT_J} jours après`); continue; }
+    const comp = COMP[m[5]];
+    if (-x.montant !== ech[comp]) { raisons.set(i, 'prêt : montant différent du tableau'); continue; }
+    const k = `${ech.cle}:${comp}`;
+    candP.set(i, { k, doc: /** @type {string} */ (e.doc) }); nbP.set(k, (nbP.get(k) || 0) + 1);
+  }
+  /** @type {Set<string>} */ const utilisees = new Set();
+  for (const [i, c] of candP) {
+    utilisees.add(c.k);
+    if (/** @type {number} */ (nbP.get(c.k)) > 1) { raisons.set(i, 'prêt : composante d\'échéance imprimée sur plusieurs lignes'); continue; }
+    statut.set(i, 'reliee'); pris.add(i); preuves.set(i, `${c.k} ${c.doc}`);
+  }
+  for (const e of annuels.filter((x) => x.familles.includes(1) && x.doc && x.lecture)) for (const ech of e.lecture.echeances) {
+    if (!String(ech.date).startsWith(`${an}-`)) continue;
+    for (const comp of ['capital', 'interets', 'commission']) if (ech[comp] > 0 && !utilisees.has(`${ech.cle}:${comp}`)) sansLigne.push({ cle: `${ech.cle}:${comp}`, doc: /** @type {string} */ (e.doc), raison: 'échéance du tableau sans ligne de banque reliée' });
+  }
   return { raisons, preuves, parTotal, notes, sansLigne };
 }

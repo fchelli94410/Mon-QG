@@ -174,10 +174,10 @@ export default async function handler(req, res) {
     }
     if (op === 'pdf') {
       // lot FCI-31b-1 : &document=ENTITE = document suivi de l'entité (motif de config/classement-entites.json › documents), même compte ;
-      // lot FCI-31b-2 : &entree=<id> (défaut factures) = compte et motif de CETTE entrée
+      // lot FCI-31b-2 : &entree=<id> (défaut factures) = compte et motif de CETTE entrée ; lot FCI-31c-1 : et son dossier (sans année)
       const dc = u.get('document') ? (await import('./_compta_faits_documents.js')).entreeDe(String(u.get('document')), String(u.get('entree') || 'factures')) : null;
       if (u.get('document') && (!dc || dc.compte !== String(u.get('compte') || ''))) return send(res, 400, { ok: false, erreur: 'document non suivi' });
-      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null); // lot Chelsy-35 : copie d'un relevé
+      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, dc ? dc.dossier : null); // lot Chelsy-35 : copie d'un relevé
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
     }
     if (op === 'charger' && req.method === 'POST') {
