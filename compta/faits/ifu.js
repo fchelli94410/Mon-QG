@@ -97,14 +97,14 @@ export function faitsIfu(f) {
   /** @type {Set<any>} */ const vues = new Set(); // ligne du lecteur déjà lue (relecture 2, MOYEN : une ligne lue deux fois n'est jamais additionnée)
   /** @type {{ p: number, t: string } | null} */ let chiffreAvant = null; // ligne précédente non lue portant un chiffre (relecture 8)
   for (const ligne of texte.split('\n')) {
-    // relecture 8 (GRAVE) : espaces insécables (milliers « 1 299,00 ») ramenées à une espace simple, même longueur (places justes)
+    // relecture 8 (GRAVE) : espaces insécables (milliers « 1 299,00 », exemple) ramenées à une espace simple, même longueur (places justes) // inventé
     const brute = ligne.replace(/[\u00a0\u202f\u2007]/g, ' ');
     const marge = brute.length - brute.trimStart().length, t = brute.trim();
     const p = pos + marge; // place = début de la ligne imprimée (un fait par ligne au plus)
     pos += brute.length + 1;
     if (!t) continue;
     const vide = videAvant, avant = nombreAvant, code = codeAvant, chiffre = chiffreAvant; videAvant = null; nombreAvant = null; codeAvant = null; chiffreAvant = null;
-    // relecture 5 (GRAVE) : ligne faite d'un montant, quel que soit son format (« 12,49 € », « 1.234,56 », « − 5 ») ; après une
+    // relecture 5 (GRAVE) : ligne faite d'un montant, quel que soit son format (« 12,49 € », « 1.234,56 », « − 5 ») ; après une // inventé
     // case lue « vide », c'est un montant passé à la ligne, jamais une case vide
     // (une référence de 15 chiffres collés n'est pas un montant)
     const seulMontant = /^[-−+]?\s*(?:\d{1,9}|\d{1,3}(?:[ .']\d{3})+)(?:[.,]\d{1,2})?\s*(?:€|EUR|euros?)?$/i.test(t);
