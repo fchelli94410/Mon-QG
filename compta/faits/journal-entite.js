@@ -134,7 +134,7 @@ export function journalEntite(e) {
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: [C.sci.liste.find((/** @type {any} */ x) => x.id === s.sci).compte_courant, C.sci.produit, C.sci.charge] });
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
-  if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts);
+  if (C.notaire) notaire(C.notaire, lignes, e.not || null, statuts);
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : dernier relevé de chaque compte suivi arrêté au plus tard le 31/12
   /** @type {Record<string, { date: string, solde: number }>} */ const soldes = {};
@@ -157,17 +157,16 @@ export function journalEntite(e) {
  * Notaire : un débit de banque de la règle = la somme des crédits « Reçu de » (motif recu) d'une même date du relevé, de la date du
  * débit à delai_jours après ; un crédit de banque = un débit « restitution » de même montant du relevé, de delai_jours avant à la date
  * du crédit. Ligne reliée : statut « reliee », preuve = clés des faits. Somme gardée par le notaire (versements reliés − restitutions
- * reliées) : nulle = 467 soldé ; égale à la provision sur frais (crédits reliés au motif provision, datés de l'exercice) et dernier
- * relevé sans solde créditeur = charge (choix chelsy-notaire-provision) ; sinon « à prouver ». Toutes les lignes doivent être reliées. Modifie lignes (statut, preuve), od et statuts.
- * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts
+ * reliées) : nulle = 467 soldé (prouvé) ; sinon « à prouver ». Toutes les lignes doivent être reliées. Modifie lignes (statut, preuve) et statuts.
+ * @param {any} N @param {any[]} lignes @param {any} not @param {any[]} statuts
  */
-function notaire(N, lignes, not, an, od, statuts) {
+function notaire(N, lignes, not, statuts) {
   const comptes = [N.compte, N.charge];
   const nl = lignes.filter((l) => l.regle === N.regle);
   const rel = not && Array.isArray(not.releves) ? not.releves : [];
   if (not && not.a_prouver && not.a_prouver.length) statuts.push({ quoi: 'relevé du notaire', statut: 'a-prouver', raison: not.a_prouver.join(' ; '), comptes });
   if (!rel.length) { if (nl.length) statuts.push({ quoi: 'notaire', statut: 'a-prouver', raison: 'relevé de compte du notaire non lu', comptes }); return; }
-  const RR = new RegExp(N.recu, 'i'), RP = new RegExp(N.provision, 'i'), RS = new RegExp(N.restitution, 'i');
+  const RR = new RegExp(N.recu, 'i'), RS = new RegExp(N.restitution, 'i');
   /** @type {any[]} */ const toutes = rel.flatMap((/** @type {any} */ r) => r.lignes);
   /** @type {Set<string>} */ const prises = new Set();
   /** @type {any[]} */ const recus = [];
@@ -192,15 +191,8 @@ function notaire(N, lignes, not, an, od, statuts) {
   // gardé par le notaire = versements reliés − restitutions reliées (lignes du relevé) ; 0 = 467 soldé, rien à passer
   const garde = recus.reduce((t, x) => t + x.credit, 0) - toutes.filter((x) => prises.has(x.fait) && x.debit).reduce((t, x) => t + x.debit, 0);
   if (!garde) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
-  const prov = recus.filter((x) => RP.test(x.libelle) && x.date.startsWith(`${an}-`));
-  const dernier = rel[rel.length - 1], montant = prov.reduce((t, x) => t + x.credit, 0);
-  // charge seulement si ce que garde le notaire est exactement la provision sur frais, et qu'il ne détient plus rien (solde créditeur 0)
-  if (garde !== montant) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'somme gardée par le notaire différente de la provision sur frais imprimée', comptes }); return; }
-  if (dernier.solde_crediteur !== 0) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'solde créditeur au dernier relevé du notaire : provision non consommée', comptes }); return; }
-  const d = dernier.date <= `${an}-12-31` ? dernier.date : `${an}-12-31`;
-  od.push({ journal: 'OD', date: d, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
-    lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
-  statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
+  // lot 37e-1 (découpé après 2 relectures) : la charge de la somme gardée n'est pas encore passée ; elle reste « à prouver »
+  statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'somme gardée par le notaire : charge non encore passée (lot suivant)', comptes });
 }
 
 /**

@@ -140,16 +140,6 @@
       "relecteur": "",
       "rapport": "",
       "auteur": "fil Claude « Vérifier Chelsy 2025 »"
-    },
-    {
-      "id": "chelsy-notaire-provision",
-      "date": "2026-12-21",
-      "choix": "Provision sur frais versée au notaire pour un achat non réalisé et consommée (dernier relevé du notaire sans solde créditeur) : charge de l'exercice au compte de config od.notaire.charge (6354, comme le cabinet), contrepartie 467 ; provision non consommée = « à prouver »",
-      "source": "PCG (règlement ANC 2014-03) art. 213-8 : les frais d'acquisition ne s'ajoutent qu'au coût d'une immobilisation acquise ; achat non réalisé = aucune immobilisation, frais en charge",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
     }
   ]
 }

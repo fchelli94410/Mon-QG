@@ -64,23 +64,18 @@ const jeuNot = (/** @type {string} */ t) => jeuPieces('not', 'CHELSY', 2029, [fa
 const run = (/** @type {any[][]} */ l, /** @type {any} */ not) => journalEntite({ an: 2029, cfg: CFG, classement: CL(l), fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, not });
 const BANQUE = [ligne('b1', '2029-01-08', -105000), ligne('b2', '2029-03-02', 100000)]; // inventé
 
-test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; provision consommée = charge prouvée', () => {
+test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; somme gardée = « à prouver », aucune charge (lot 37e-1)', () => {
   const r = run(BANQUE, jeuNot(R0));
   const contre = r.journal.ecritures.filter((x) => x.origine !== 'od' && x.lignes.some((/** @type {any} */ y) => y.compte === N.compte));
   assert.equal(contre.length, 2);
   for (const e of contre) { const y = e.lignes.find((/** @type {any} */ z) => z.compte === N.compte); assert.equal(y.statut, 'reliee'); assert.match(String(y.preuve), /^fait:not:/); }
-  const od = r.journal.ecritures.find((x) => x.source === 'notaire-provision');
-  assert.deepEqual(od.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]), [[N.charge, 5000, 0, 'prouve'], [N.compte, 0, 5000, 'prouve']]);
-  assert.equal(r.journal.balance[N.compte].solde, 0);
-  assert.equal(r.journal.balance[N.compte].statut, 'prouve');
-  assert.equal(r.journal.balance[N.charge].statut, 'prouve');
-  assert.ok(r.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'prouve'));
+  assert.ok(!r.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.equal(r.journal.balance[N.compte].solde, 5000);
+  assert.equal(r.journal.balance[N.compte].statut, 'a-prouver');
+  assert.ok(r.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
 });
 
 test('37e-4 : provision non consommée (solde créditeur), ligne sans ligne du relevé, hors délai, relevé absent : « à prouver », aucune charge', () => {
-  const a = run(BANQUE, jeuNot(R1));
-  assert.ok(!a.journal.ecritures.some((x) => x.source === 'notaire-provision'));
-  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
   const b = run([...BANQUE, ligne('b3', '2029-06-01', -7000)], jeuNot(R0)); // inventé
   assert.ok(b.statuts.some((s) => s.quoi === 'notaire' && s.statut === 'a-prouver' && /b3/.test(s.raison)));
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
@@ -110,10 +105,10 @@ test('37e-5 : relevé par le serveur : faits acceptés par la base (lu une fois)
   assert.equal((await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m })).ok, true);
   const jj = (await faits.jeuActif('journal-chelsy', 2029)).valeur;
   assert.ok(jj.sources.not);
-  assert.ok(jj.ecritures.some((/** @type {any} */ x) => x.source === 'notaire-provision'));
+  assert.equal(jj.ecritures.flatMap((/** @type {any} */ x) => x.lignes).filter((/** @type {any} */ y) => y.compte === N.compte && y.statut === 'reliee').length, 2, 'lignes reliées au relevé lu');
 });
 
-test('37e-6 (relecture 1) : provision restituée = 467 soldé sans charge ; somme gardée sans provision imprimée = à prouver ; en-tête répété sauté', () => {
+test('37e-6 (relecture 1) : provision restituée = 467 soldé, prouvé ; somme gardée = à prouver ; en-tête répété sauté', () => {
   const rest = releve('20/03/2029', [
     lg('10/01/2029', `Reçu de ${ENT} DEPOT DE GARANTIE S/ACQ X`, '', '1 000,00'), // inventé
     lg('10/01/2029', `Reçu de ${ENT} PARTIE PROV S/FRAIS S/ACQ X`, '', '50,00'), // inventé
@@ -135,4 +130,8 @@ test('37e-6 (relecture 1) : provision restituée = 467 soldé sans charge ; somm
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
   assert.ok(b.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
   assert.equal(b.journal.balance[N.compte].statut, 'a-prouver');
+  // restitution imprimée mais absente de la banque : la ligne de banque reliée reste seule, la somme gardée reste « à prouver »
+  const c = run(BANQUE, jeuNot(rest));
+  assert.ok(!c.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.equal(c.journal.balance[N.compte].statut, 'a-prouver');
 });
