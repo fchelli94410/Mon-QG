@@ -1,0 +1,12 @@
+{
+  "lot": "9-1",
+  "objet": "étape 9 : op gardecompta (version, mesure, lecture seule, réservée à compta-garde.yml sur main) ; table des accès opAutorisee ; ops etat, journal, releves, pdf réservées aux robots",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA), agent aacc93d6a42e3860d",
+  "relecteur": "agent relecteur indépendant ac2264d3247e7310c",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e1647369d53c1e1bf523dd494377ce9769875ab0",
+  "relu": "597eaf6bebbc52143f583e827083128e9ec49587",
+  "rapport": "docs/lots/LOT-9-1-relecture.md",
+  "rapport_sha256": "5ee79817bbaae213d11f09b096553a948c765dccd5b936d642160ba9d5121cd1"
+}
