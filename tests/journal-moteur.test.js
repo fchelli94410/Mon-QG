@@ -66,11 +66,13 @@ test('JRN-3 : balance équilibrée, 512 = solde prouvé, 580 soldé, comptes « 
 test('JRN-4 : écriture ventilée à N jambes et écriture de pièce avec auxiliaire (M2, M10)', () => {
   const od = [{ journal: 'OD', date: '2030-12-31', piece: 'P1', lib: 'courus', source: 'od-1', lignes: [{ compte: '518800', debit: 300, credit: 0 }, { compte: '768000', debit: 0, credit: 300 }], statut: 'prouve' }];
   const pieces = [{ journal: 'AC', date: '2030-05-10', piece: 'F-1', lib: 'facture', source: 'p-1', lignes: [
-    { compte: '606000', debit: 1000, credit: 0 }, { compte: '445660', debit: 200, credit: 0 }, { compte: '401000', aux: 'F001', auxLib: 'Fournisseur un', debit: 0, credit: 1200 }], statut: 'prouve' }];
+    { compte: '606000', debit: 1000, credit: 0 }, { compte: '445660', debit: 200, credit: 0 }, { compte: '401000', aux: 'F001', auxLib: 'Fournisseur un', debit: 0, credit: 1200, lettrage: 'F-1', preuve: { fait: 'fait:x', doc: 'doc:y' } }], statut: 'prouve' }];
   const j = construireJournal({ an: 2030, cfg: CFG, lignes: [], ouvertures: [], od, pieces });
   const p = j.ecritures.find((e) => e.source === 'p-1');
   assert.equal(p.lignes.length, 3);
   assert.equal(p.lignes[2].aux, 'F001');
+  assert.equal(p.lignes[2].lettrage, 'F-1');
+  assert.deepEqual(p.lignes[2].preuve, { fait: 'fait:x', doc: 'doc:y' });
   assert.equal(j.balance['401000'].solde, -1200);
   assert.deepEqual(j.auxiliaires['401000'].F001, { lib: 'Fournisseur un', debit: 0, credit: 1200, solde: -1200 });
   assert.equal(j.controles.equilibre, true);

@@ -8,7 +8,8 @@
 //     ligne sans règle, ou règle sans compte unique (null) → compte d'attente 471 (PCG art. 944-47 : imputation incertaine) ;
 //   - ouvertures : à-nouveaux (compte, aux facultatif, débit, crédit), une écriture au 1er jour de l'exercice ;
 //   - od et pieces : écritures déjà calculées à N jambes (journal, date, pièce, libellé, source, lignes avec aux facultatif, statut) ;
-//     « pieces » = écritures nées d'une pièce (factures de vente ou d'achat à la date de facture, TVA comprise).
+//     « pieces » = écritures nées d'une pièce (factures de vente ou d'achat à la date de facture, TVA comprise) ;
+//     une jambe peut porter preuve (clés du fait et du document) et lettrage (ex. n° de facture : 401/411 lettré au règlement).
 // Sorties : écritures numérotées sans trou par journal (tri journal, date, source), balance, comptes auxiliaires, contrôles.
 // Une écriture déséquilibrée ou hors exercice n'est jamais écrite : elle est listée dans controles.refusees.
 import { createRequire } from 'node:module';
@@ -78,7 +79,7 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
   for (const [origine, liste] of /** @type {[string, any[]][]} */ ([['od', od], ['piece', pieces]])) {
     for (const x of liste) {
       brutes.push({ journal: x.journal, journalLib: x.journalLib || x.journal, date: x.date, piece: x.piece || x.source, pieceDate: x.pieceDate || null, lib: x.lib || '', source: x.source, origine,
-        lignes: (x.lignes || []).map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux || null, auxLib: y.auxLib || null, debit: y.debit || 0, credit: y.credit || 0, statut: y.statut || x.statut || 'a-prouver', raison: y.raison || x.raison || null })) });
+        lignes: (x.lignes || []).map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux || null, auxLib: y.auxLib || null, debit: y.debit || 0, credit: y.credit || 0, statut: y.statut || x.statut || 'a-prouver', raison: y.raison || x.raison || null, preuve: y.preuve || null, lettrage: y.lettrage || null })) });
     }
   }
   // garde : équilibre, centimes entiers, exercice
