@@ -11,7 +11,7 @@ import { texteDuPdf } from './charger.mjs';
 import { relireParOcr } from './relier.js';
 import { readFileSync } from 'node:fs';
 import { extraits, versionDe } from './cache-robot.js';
-import { jugerPage, lirePgm, motsTsv, pgm, rotationOsd, SEUILS_PAGE, texteDesMots, tourner } from './ocr-page.js';
+import { etatOsd, jugerPage, lirePgm, motsTsv, pgm, SEUILS_PAGE, texteDesMots, tourner } from './ocr-page.js';
 
 // Lot A-3b-1 (21/12/2026) : réglages comparés sur 6 vrais scans (16 pages ; mesures sans montant dans docs/PLAN-RECONSTRUCTION.md) :
 // 300 dpi en couleurs au lieu de 200 (plus de mots sûrs, plus de montants lus sur les tickets ; le gris en perdait), détection d'orientation (psm 0) puis
@@ -45,11 +45,11 @@ export function ocrPage(/** @type {Buffer} */ octets, /** @type {number} */ i) {
     if (!f) return vide;
     let image = lirePgm(readFileSync(join(d, f)));
     const osd = spawnSync('tesseract', [join(d, f), '-', '--psm', '0', '--dpi', String(OCR_DPI)], { encoding: 'utf8', timeout: 60000 });
-    const deg = rotationOsd(`${osd.stdout || ''}`);
+    const { deg, disponible } = etatOsd(osd); // lot A-3b-2 : orientation indisponible tracée (page lue sans rotation)
     if (deg) { image = tourner(image, deg); writeFileSync(join(d, 'r.ppm'), pgm(image)); }
     const tsv = execFileSync('tesseract', [join(d, deg ? 'r.ppm' : f), '-', '-l', OCR_LANGUE, '--psm', '3', '--dpi', String(OCR_DPI), 'tsv'], { timeout: 120000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
     const mots = motsTsv(tsv), j = jugerPage(image, mots);
-    return { texte: texteDesMots(mots), vierge: j.vierge, complete: j.complete };
+    return { texte: texteDesMots(mots), vierge: j.vierge, complete: j.complete, orientation: disponible };
   } catch { return vide; } finally { rmSync(d, { recursive: true, force: true }); }
 }
 
@@ -62,10 +62,11 @@ export function ocrImage(/** @type {Buffer} */ octets, /** @type {string} */ ext
   } catch { return ''; } finally { rmSync(d, { recursive: true, force: true }); }
 }
 
-/** PDF lu en entier : pdftotext, puis OCR des pages sans vrai texte (OCR_PAGES_MAX au plus) : { texte, relues, nonLues, vierges } */
+/** PDF lu en entier : pdftotext, puis OCR des pages sans vrai texte (OCR_PAGES_MAX au plus) : { texte, relues, nonLues, vierges, sansOrientation } */
 export function lirePdf(/** @type {Buffer} */ octets) {
-  const r = relireParOcr(texteDuPdf(octets), pagesDuPdf(octets), (i) => ocrPage(octets, i), OCR_PAGES_MAX);
-  return { texte: r.texte, relues: r.relues, nonLues: r.nonLues, vierges: r.vierges };
+  let sansOrientation = 0; // lot A-3b-2 : pages relues par OCR dont la détection d'orientation a échoué
+  const r = relireParOcr(texteDuPdf(octets), pagesDuPdf(octets), (i) => { const o = ocrPage(octets, i); if (o.orientation === false) sansOrientation++; return o; }, OCR_PAGES_MAX);
+  return { texte: r.texte, relues: r.relues, nonLues: r.nonLues, vierges: r.vierges, sansOrientation };
 }
 
 /** texte d'un PDF joint à un mail (compta/preuves/pj.js › lirePieceJointe) ; complet = toutes les pages lues */
@@ -128,13 +129,21 @@ export function versionLecture({ outils = true } = {}) {
   const ici = (/** @type {string} */ f) => new URL(f, import.meta.url);
   return versionDe({
     fichiers: [ici('./lecture.mjs'), ici('./ocr-page.js'), ici('./pj.js'), ici('../../api/_zip.js')],
-    textes: [REGLAGES, texteDuPdf.toString(), extraits(readFileSync(ici('./relier.js'), 'utf8'), ['lettresDe', 'relireParOcr', 'texteDExport']), ...(outils ? [outil('pdftotext', ['-v']), outil('pdftoppm', ['-v']), outil('tesseract', ['--version']), outil('xls2csv', ['-V']), outil('msgconvert', ['--help'])] : [])]
+    textes: [REGLAGES, texteDuPdf.toString(), extraits(readFileSync(ici('./relier.js'), 'utf8'), ['lettresDe', 'relireParOcr', 'texteDExport']), ...(outils ? [outil('pdftotext', ['-v']), outil('pdftoppm', ['-v']), outil('tesseract', ['--version']), ...OUTILS_BUREAU.map(([c, a]) => outil(c, a))] : [])]
   });
 }
-/** Lot A-3b-1 : version « texte » (lecteurs sans OCR : pj.js, zip, pdftotext, texteDExport) ; une lecture sans OCR de même version texte est gardée */
+// outils des lecteurs .xls, .doc, .msg (catdoc, libemail-outlook-message-perl) et leur option de version
+const OUTILS_BUREAU = /** @type {[string, string[]][]} */ ([['xls2csv', ['-V']], ['catdoc', ['-V']], ['msgconvert', ['--help']]]);
+/**
+ * Lot A-3b-1 : version « texte » (lecteurs sans OCR : pj.js, zip, pdftotext, texteDExport) ; une lecture sans OCR de même version texte
+ * est gardée. Lot A-3b-2 (MOYEN 1 du lot A-3b-1) : + lecteurs lireXls, lireDoc, lireMsg, texteXls, parFichier et versions de
+ * 'xls2csv', 'catdoc', 'msgconvert' : une correction de ces lecteurs fait relire.
+ */
 export function versionTexte({ outils = true } = {}) {
   const ici = (/** @type {string} */ f) => new URL(f, import.meta.url);
-  return versionDe({ fichiers: [ici('./pj.js'), ici('../../api/_zip.js')], textes: [texteDuPdf.toString(), extraits(readFileSync(ici('./relier.js'), 'utf8'), ['texteDExport']), ...(outils ? [outil('pdftotext', ['-v'])] : [])] });
+  return versionDe({ fichiers: [ici('./pj.js'), ici('../../api/_zip.js')], textes: [texteDuPdf.toString(), extraits(readFileSync(ici('./relier.js'), 'utf8'), ['texteDExport']),
+    lireXls.toString(), lireDoc.toString(), lireMsg.toString(), texteXls.toString(), parFichier.toString(), JSON.stringify(OUTILS_BUREAU),
+    ...(outils ? [outil('pdftotext', ['-v']), ...OUTILS_BUREAU.map(([c, a]) => outil(c, a))] : [])] });
 }
 /** version des requêtes de la fouille des mails (serveur : api/_compta_mails.js ; mots et montants lus par relier.js) */
 export function versionFouille() {

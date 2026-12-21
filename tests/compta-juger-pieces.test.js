@@ -1,7 +1,7 @@
 // Étape 5 du plan de reconstruction, juge des lignes « pièce » : chaque ligne reçoit un verdict écrit.
 //   reliée     : une pièce d'un seul bien, part hors bien lue quand elle vient des factures, bien sans quote-part à prouver ;
-//   sans pièce : rien dans les dossiers des biens ET fouille des mails finie sans le montant → prudence « non déductible » ;
-//   à trancher : tout le reste, avec sa raison (jamais deviné).
+//   à prouver « aucune-piece » : rien dans les dossiers des biens ET fouille des mails finie sans le montant → prudence « non déductible » ;
+//   à prouver : tout le reste, avec sa raison de la liste fermée (lot A-3b-2, config/pieces-juge.json ; jamais deviné).
 // Et la fouille des mails : un mail dont le texte ou une pièce jointe porte le montant exact empêche « sans pièce ».
 // Données fictives (dépôt public, règle 11).
 import test from 'node:test';
@@ -24,39 +24,39 @@ const r = {
   sansPiece: [{ ligne: 'h' }, { ligne: 'i' }, { ligne: 'j' }],
 };
 
-test('verdict de chaque ligne « pièce » : reliée, sans pièce après fouille, à trancher avec sa raison', () => {
+test('verdict de chaque ligne « pièce » : reliée par sa règle, ou à prouver avec sa raison (aucune pièce après fouille compris)', () => {
   const mails = new Map([['h', { complet: true, avecMontant: 0 }], ['i', { complet: true, avecMontant: 1 }], ['j', { complet: false, avecMontant: 0 }]]);
   const v = jugerPieces(lignes, r, { mails, quotePartAProuver: ['Saint-Maurice'], dossiersComplets: true });
   const de = (id) => v.verdicts.find((x) => x.ligne === id);
-  assert.equal(de('a').verdict, 'reliee');
-  assert.equal(de('b').verdict, 'reliee');
-  assert.deepEqual([de('c').verdict, de('c').raison], ['aTrancher', 'part hors bien non lue']);
-  assert.deepEqual([de('d').verdict, de('d').raison], ['aTrancher', 'plusieurs pièces du même bien']);
-  assert.deepEqual([de('e').verdict, de('e').raison], ['aTrancher', 'quote-part du bien à prouver']);
-  assert.deepEqual([de('f').verdict, de('f').raison], ['aTrancher', 'pièces de plusieurs biens']);
-  assert.deepEqual([de('g').verdict, de('g').raison], ['aTrancher', 'montant seul, sans mot du libellé']);
-  assert.equal(de('h').verdict, 'sansPiece');
-  assert.deepEqual([de('i').verdict, de('i').raison], ['aTrancher', 'montant trouvé dans un mail']);
-  assert.deepEqual([de('j').verdict, de('j').raison], ['aTrancher', 'fouille des mails non finie']);
-  assert.deepEqual(v.compte, { reliee: 2, sansPiece: 1, aTrancher: 7 });
+  assert.deepEqual([de('a').verdict, de('a').regle], ['reliee', 'piece-nom-mot']);
+  assert.deepEqual([de('b').verdict, de('b').regle], ['reliee', 'facture-datee-mot']);
+  assert.deepEqual([de('c').verdict, de('c').raison], ['aProuver', 'part-hors-bien-non-lue']);
+  assert.deepEqual([de('d').verdict, de('d').raison], ['aProuver', 'plusieurs-pieces']);
+  assert.deepEqual([de('e').verdict, de('e').raison], ['aProuver', 'quote-part']);
+  assert.deepEqual([de('f').verdict, de('f').raison], ['aProuver', 'plusieurs-biens']);
+  assert.deepEqual([de('g').verdict, de('g').raison], ['aProuver', 'montant-seul']);
+  assert.deepEqual([de('h').verdict, de('h').raison, de('h').prudence], ['aProuver', 'aucune-piece', 'non-deductible']);
+  assert.deepEqual([de('i').verdict, de('i').raison], ['aProuver', 'montant-dans-un-mail']);
+  assert.deepEqual([de('j').verdict, de('j').raison], ['aProuver', 'mails-non-finis']);
+  assert.deepEqual(v.compte, { reliee: 2, aProuver: 8 });
 });
 
-test('règle 2 : pièces rangées non toutes lues (scan, temps, dossier en erreur) = jamais « sans pièce »', () => {
+test('règle 2 : pièces rangées non toutes lues (scan, temps, dossier en erreur) = jamais « aucune pièce »', () => {
   const mails = new Map([['h', { complet: true, avecMontant: 0 }]]);
   const v = jugerPieces(lignes, r, { mails, dossiersComplets: false });
-  assert.equal(v.compte.sansPiece, 0);
-  assert.equal(v.verdicts.find((x) => x.ligne === 'h').raison, 'pièces rangées non toutes lues');
+  assert.ok(!v.verdicts.some((x) => x.raison === 'aucune-piece'));
+  assert.equal(v.verdicts.find((x) => x.ligne === 'h').raison, 'pieces-non-toutes-lues');
 });
 
-test('règle 2 : sans fouille des mails, aucune ligne ne passe en « sans pièce »', () => {
+test('règle 2 : sans fouille des mails, aucune ligne ne passe en « aucune pièce »', () => {
   const v = jugerPieces(lignes, r, { dossiersComplets: true });
-  assert.equal(v.compte.sansPiece, 0);
-  assert.equal(v.verdicts.find((x) => x.ligne === 'h').raison, 'fouille des mails non faite');
+  assert.ok(!v.verdicts.some((x) => x.raison === 'aucune-piece'));
+  assert.equal(v.verdicts.find((x) => x.ligne === 'h').raison, 'mails-non-fouilles');
 });
 
-test('une ligne absente du résultat du rapprochement est « à trancher », jamais perdue', () => {
+test('une ligne absente du résultat du rapprochement est « à prouver », jamais perdue', () => {
   const v = jugerPieces([{ id: 'z' }], { reliees: [], ambigues: [], candidats: [], sansPiece: [] }, {});
-  assert.deepEqual(v.verdicts, [{ ligne: 'z', verdict: 'aTrancher', raison: 'ligne non rapprochée' }]);
+  assert.deepEqual(v.verdicts, [{ ligne: 'z', verdict: 'aProuver', raison: 'non-rapprochee' }]);
 });
 
 test('recherches Outlook d\'une ligne : mots du libellé et montant écrit à la française, dans la fenêtre de dates', () => {
@@ -180,10 +180,10 @@ test('fichier au nom non daté : hors de l\'année seulement par une date de pi�
   assert.equal(horsAnneeFichier({ nom: '2026-08-06 - RE 144 MAL LECLERC.msg', lmnp: 2026 }, 2025), true);
 });
 
-test('montant d\'une ligne sans pièce écrit dans une pièce au nom non daté : à trancher, jamais « sans pièce »', () => {
+test('montant d\'une ligne sans pièce écrit dans une pièce au nom non daté : à prouver, jamais « aucune pièce »', () => {
   const mails = new Map([['h', { complet: true, avecMontant: 0 }]]);
   const v = jugerPieces(lignes, r, { mails, dossiersComplets: true, presents: new Set(['h']) });
-  assert.deepEqual(v.verdicts.find((x) => x.ligne === 'h'), { ligne: 'h', verdict: 'aTrancher', raison: 'montant dans une pièce rangée au nom non daté' });
+  assert.deepEqual(v.verdicts.find((x) => x.ligne === 'h'), { ligne: 'h', verdict: 'aProuver', raison: 'nom-non-date' });
 });
 
 test('exports csv/txt : UTF-16 marqué lu, octets nuls sans marque = non lu ; montants entiers ou à 1 décimale lus', () => {
