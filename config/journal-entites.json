@@ -110,7 +110,7 @@
           "charge": "635400",
           "regle": "chelsy-notaire",
           "recu": "^Reçu de STE CHELSY INVEST\\b",
-          "provision": "\\bPROV\\b",
+          "provision": "\\bPROV(?:ISION)?\\b",
           "restitution": "\\bRESTITUTION\\b",
           "delai_jours": 15
         }

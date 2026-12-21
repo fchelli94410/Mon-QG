@@ -64,17 +64,14 @@ const jeuNot = (/** @type {string} */ t) => jeuPieces('not', 'CHELSY', 2029, [fa
 const run = (/** @type {any[][]} */ l, /** @type {any} */ not) => journalEntite({ an: 2029, cfg: CFG, classement: CL(l), fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, not });
 const BANQUE = [ligne('b1', '2029-01-08', -105000), ligne('b2', '2029-03-02', 100000)]; // inventé
 
-test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; provision consommée = charge prouvée (37e-2)', () => {
+test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; conditions de la charge remplies (37e-2a)', () => {
   const r = run(BANQUE, jeuNot(R0));
   const contre = r.journal.ecritures.filter((x) => x.origine !== 'od' && x.lignes.some((/** @type {any} */ y) => y.compte === N.compte));
   assert.equal(contre.length, 2);
   for (const e of contre) { const y = e.lignes.find((/** @type {any} */ z) => z.compte === N.compte); assert.equal(y.statut, 'reliee'); assert.match(String(y.preuve), /^fait:not:/); }
-  const od = r.journal.ecritures.find((x) => x.source === 'notaire-provision');
-  assert.deepEqual(od.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]), [[N.charge, 5000, 0, 'prouve'], [N.compte, 0, 5000, 'prouve']]);
-  assert.equal(od.date, '2029-03-20');
-  assert.equal(r.journal.balance[N.compte].solde, 0);
-  assert.equal(r.journal.balance[N.compte].statut, 'prouve');
-  assert.equal(r.journal.balance[N.charge].statut, 'prouve');
+  // lot 37e-2a : conditions remplies, charge pas encore écrite
+  assert.ok(!r.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.ok(r.statuts.some((s) => s.quoi === 'provision du notaire' && /conditions remplies/.test(s.raison)));
 });
 
 test('37e-4 : provision non consommée (solde créditeur), ligne sans ligne du relevé, hors délai, relevé absent : « à prouver », aucune charge', () => {
@@ -169,4 +166,12 @@ test('37e-8 (relecture 3) : relevé ancien à solde nul + relevé de N+1 portant
   const b = run(BANQUE, jeuNot(rendu));
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
   assert.ok(b.statuts.some((s) => s.quoi === 'provision du notaire' && /visant la provision/.test(s.raison)));
+});
+
+test('37e-9 (relecture 4) : relevé refusé à côté d\'un relevé lu, provision rendue au libellé « PROVISION » : conditions non remplies', () => {
+  const lus = [faitsPiece('not', { texte: R0, nom: 'a', id: 'a', empreinte: '1'.repeat(64) }), faitsPiece('not', { texte: R1.replace('1 030,00', '1 031,00').replace(', le 20/03/2029', ', le 20/06/2029'), nom: 'b', id: 'b', empreinte: '2'.repeat(64) })]; // inventé
+  const a = run(BANQUE, jeuPieces('not', 'CHELSY', 2029, lus, new Date('2030-01-01T00:00:00Z')).jeu[1]);
+  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && /refusé/.test(s.raison)));
+  const rendu = R0.replace(lg('15/01/2029', 'VRT FRAIS DE FORMALITE', '50,00', ''), lg('15/01/2029', 'REMBT PROVISION', '50,00', '')); // inventé
+  assert.ok(run(BANQUE, jeuNot(rendu)).statuts.some((s) => s.quoi === 'provision du notaire' && /visant la provision/.test(s.raison)));
 });
