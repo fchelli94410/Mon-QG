@@ -56,9 +56,9 @@ test('repli : chaque ligne listée avec sa raison, ligne du journal sans classem
 });
 
 test('repli : compteur affiché dans le journal du robot « Classement »', () => {
-  const c = { ecrites: 1, lignes: 4, a_prouver: 2, sans_classement: 1, pieces_attendues: 1, repli_lignes: 4, repli_depenses_non_deduites: 3, repli_recettes_comptees: 1, complet: false };
+  const c = { ecrites: 1, lignes: 4, a_prouver: 2, sans_classement: 1, pieces_attendues: 1, repli_lignes: 4, repli_depenses_non_deduites: 3, repli_recettes_comptees: 1, repli_a_verifier: 0, complet: false };
   const m = messageJeu({ ok: true, classement: c }, (s) => s);
-  assert.match(/** @type {any} */ (m).texte, /4 ligne\(s\) en repli prudent \(3 dépense\(s\) non déduite\(s\), 1 recette\(s\) comptée\(s\)\)/);
+  assert.match(/** @type {any} */ (m).texte, /4 ligne\(s\) en repli prudent \(3 dépense\(s\) non déduite\(s\), 1 recette\(s\) comptée\(s\), 0 envoi\(s\) à vérifier/);
 });
 
 test('repli : sens et montant lus sur le journal de banque, jamais sur l\'envoi du robot (relecture A-0, G2)', () => {
@@ -88,4 +88,18 @@ test('repli : « #0 » et « #1 » envoyés pour la même ligne du journal = une
   assert.deepEqual(j.repli.map((/** @type {any} */ x) => [x.ligne, x.montant]), [['BQ1|e8|1', -2500]]);
   assert.equal(j.compteurs.repli_depenses_centimes, -2500);
   assert.equal(j.compteurs.repli_depenses_non_deduites, 1);
+});
+
+test('repli : id sans numéro de part ou part en double dans le groupe = toute la ligne une fois en repli, aucune part classée (relecture A-0 G-1, M-1)', () => {
+  const journal = [{ compte: 'BQ1', releve: 'e7', rang: 1, date: '2025-07-02', montant: 3000, libelle: 'VIR RECU FICTIF' }, // inventé
+    { compte: 'BQ1', releve: 'e7', rang: 2, date: '2025-07-03', montant: 3000, libelle: 'VIR RECU FICTIF' }]; // inventé
+  const k = { compte: 'BQ1', libelle: 'VIR RECU FICTIF', regle: null, type: null, pcg: null, bien: null };
+  const lignes = [{ ...k, id: 'BQ1|e7|1', date: '2025-07-02', montant: 1000 }, { ...k, id: 'BQ1|e7|1#1', date: '2025-07-02', montant: 2000 }, // inventé
+    { ...k, id: 'BQ1|e7|2#1', date: '2025-07-03', montant: 1000 }, { ...k, id: 'BQ1|e7|2#1', date: '2025-07-03', montant: 1000 }, { ...k, id: 'BQ1|e7|2#2', date: '2025-07-03', montant: 1000 }]; // inventé
+  const cfg = { version: 'essai', regles: [{ id: 'r-vir', sens: 'credit', libelle: '^VIR RECU', categorie: { type: 'perso', raison: 'essai' }, source: 'essai' }] };
+  const envoi = lignes.map((l) => ({ ...l, regle: 'r-vir', type: 'perso' }));
+  const j = jeuClassement(2025, { lignes: envoi, journal, cfg, sources: [] }, new Date('2025-12-20T10:00:00.000Z')).jeu[1];
+  assert.ok(j.lignes.every((/** @type {any} */ l) => l.statut !== 'classee'));
+  assert.deepEqual(j.repli.map((/** @type {any} */ x) => [x.ligne, x.montant]), [['BQ1|e7|1', 3000], ['BQ1|e7|2', 3000]]);
+  assert.equal(j.compteurs.repli_recettes_centimes, 6000);
 });

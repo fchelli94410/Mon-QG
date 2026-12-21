@@ -74,6 +74,18 @@ export function jeuClassement(an, e, maintenant) {
   /** @type {{ ligne: string, montant: number, repli: string, raison: string }[]} */ const repli = [];
   /** @type {{ ligne: string, raison: string }[]} */ const aVerifier = [];
   const basesRepli = new Set();
+  // Jugé UNE fois par ligne du journal (relectures A-0 G-A, G-1) : envoi juste = un seul « #0 » égal à la ligne, OU des parts toutes
+  // numérotées ≥ 1, sans double, de somme = la ligne ; sinon toutes les lignes envoyées sont à prouver et la ligne entre une fois en repli
+  /** @type {Map<string, boolean>} */ const juste = new Map();
+  const envoiJuste = (/** @type {string} */ base, /** @type {any} */ j) => {
+    if (juste.has(base)) return /** @type {boolean} */ (juste.get(base));
+    const g = /** @type {any[]} */ (parLigne.get(base)), ids = g.map((x) => String(x.id));
+    const ok = new Set(ids).size === ids.length && (g.length === 1 && /#0$/.test(ids[0])
+      ? g[0].montant === j.montant && g[0].date === j.date && g[0].libelle === commeRobot(j.libelle) && g[0].compte === j.compte
+      : ids.every((i) => /#[1-9]\d*$/.test(i)) && g.reduce((t, x) => t + x.montant, 0) === j.montant && g.every((x) => x.date === j.date && x.compte === j.compte));
+    juste.set(base, ok);
+    return ok;
+  };
   const lignes = [];
   for (const l of [...e.lignes].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
     /** @type {string[]} */ const raisons = [];
@@ -88,14 +100,9 @@ export function jeuClassement(an, e, maintenant) {
     let journalOk = false;
     if (!part) raisons.push('id sans numéro de part');
     else if (!j) raisons.push('ligne absente du journal de banque de l\'exercice');
-    else if (part[1] === '0') {
-      // seule ligne envoyée pour cette ligne du journal (relecture A-0 G-A : « #0 » + « #1 » = la même ligne comptée deux fois)
-      journalOk = /** @type {any[]} */ (parLigne.get(base)).length === 1 && l.montant === j.montant && l.date === j.date && l.libelle === commeRobot(j.libelle) && l.compte === j.compte;
-      if (!journalOk) raisons.push('ligne différente du journal de banque (montant, date ou libellé), ou envoyée plusieurs fois');
-    } else {
-      const parts = /** @type {any[]} */ (parLigne.get(base));
-      journalOk = !parts.some((x) => /#0$/.test(String(x.id))) && parts.reduce((s, x) => s + x.montant, 0) === j.montant && parts.every((x) => x.date === j.date && x.compte === j.compte);
-      if (!journalOk) raisons.push('somme des parts différente de la ligne du journal de banque (règle 1), ou date différente');
+    else {
+      journalOk = envoiJuste(base, j);
+      if (!journalOk) raisons.push('envoi différent de la ligne du journal de banque : montant, date ou libellé, somme des parts (règle 1), id en double ou sans numéro de part');
     }
     const statut = raisons.length ? 'a-prouver' : r.type === 'piece' ? 'piece-attendue' : 'classee';
     if (raisons.length) aProuver.push({ ligne: l.id, raison: raisons.join(' ; ') });
@@ -148,5 +155,5 @@ export function messageJeu(bb, sansChiffre) {
   if (!bb || !bb.ok) return null;
   if (bb.erreur_jeu || !bb.classement) return { ecart: true, texte: sansChiffre(`ÉCART jeu « classement » non rangé (${bb.erreur_jeu || 'réponse sans jeu'})`) };
   const c = bb.classement;
-  return { ecart: false, texte: `jeu « classement » : ${c.ecrites} clé(s) écrite(s)${c.deja ? ' (inchangé)' : ''}, ${c.lignes} lignes, ${c.a_prouver} à prouver, ${c.sans_classement} ligne(s) du journal sans classement, ${c.pieces_attendues ?? '?'} pièce(s) attendue(s), ${c.repli_lignes ?? '?'} ligne(s) en repli prudent (${c.repli_depenses_non_deduites ?? '?'} dépense(s) non déduite(s), ${c.repli_recettes_comptees ?? '?'} recette(s) comptée(s))${c.complet === true ? ', complet' : ' : incomplet (étape 4 non tenue tant que les pièces attendues ne sont pas tranchées)'}` };
+  return { ecart: false, texte: `jeu « classement » : ${c.ecrites} clé(s) écrite(s)${c.deja ? ' (inchangé)' : ''}, ${c.lignes} lignes, ${c.a_prouver} à prouver, ${c.sans_classement} ligne(s) du journal sans classement, ${c.pieces_attendues ?? '?'} pièce(s) attendue(s), ${c.repli_lignes ?? '?'} ligne(s) en repli prudent (${c.repli_depenses_non_deduites ?? '?'} dépense(s) non déduite(s), ${c.repli_recettes_comptees ?? '?'} recette(s) comptée(s), ${c.repli_a_verifier ?? '?'} envoi(s) à vérifier hors journal ou en double)${c.complet === true ? ', complet' : ' : incomplet (étape 4 non tenue tant que les pièces attendues ne sont pas tranchées)'}` };
 }

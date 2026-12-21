@@ -46,8 +46,9 @@ CLES=$(P -tAc "select cle from qg_etat where cle ~ '^base-liasse:[0-9]{4}$' orde
 [ -n "$CLES" ] || echo "compteurs : aucune clé base-liasse dans la sauvegarde, cases prouvées non comparées"
 for C in $CLES; do
   B=$(P -tAc "select (select count(*) from jsonb_array_elements(valeur->'cases') x where x->>'statut' = 'prouvee') || ' sur ' || jsonb_array_length(valeur->'cases') from qg_etat where cle = '$C' and jsonb_typeof(valeur->'cases') = 'array'")
-  S=$(jq -r --arg c "$C" 'select(.cle == $c) | .valeur.cases | select(type == "array") | "\([.[] | select(.statut == "prouvee")] | length) sur \(length)"' "$DOS/qg_etat.jsonl")
-  if [ "$B" = "$S" ]; then echo "compteurs restaurés : $C prouvées $B : identiques à la sauvegarde"
+  S=$(jq -r --arg c "$C" 'select(.cle == $c) | (.valeur | objects | .cases) | arrays | "\([.[] | select(.statut == "prouvee")] | length) sur \(length)"' "$DOS/qg_etat.jsonl")
+  if [ -z "$B" ] || [ -z "$S" ]; then echo "compteurs : $C sans liste de cases lisible : ÉCART"; ok=0
+  elif [ "$B" = "$S" ]; then echo "compteurs restaurés : $C prouvées $B : identiques à la sauvegarde"
   else echo "compteurs : $C prouvées $B dans la base, $S dans la sauvegarde : ÉCART"; ok=0; fi
 done
 [ "$ok" = 1 ] && echo "RESTAURATION OK" || { echo "RESTAURATION RATÉE"; exit 1; }
