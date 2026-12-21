@@ -1,0 +1,12 @@
+{
+  "lot": "35",
+  "objet": "pièces des gérants : mois écrit en toutes lettres ou au 1er, part « Total du lot », règle période imprimée (action 13)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant affcd3defadd1a5a5 (après 3 relectures « non » corrigées)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3d028336fc299af21b554485418fc49892021052",
+  "relu": "9bea79893eec62eeb8758310f5ac5ba68a036cdb",
+  "rapport": "docs/lots/LOT-35-relecture.md",
+  "rapport_sha256": "092caf043adaa73fdd9d33295535f8cc626a8edddfe2448435c5d30329b22a5a"
+}
