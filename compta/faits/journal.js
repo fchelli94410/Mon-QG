@@ -5,6 +5,7 @@
 //   - lignes : lignes du jeu « classement-<entité> » (id, compte suivi, date, montant signé en centimes, règle, statut, raison) ;
 //     une ligne de l'exercice = UNE écriture dans le journal de son compte : compte bancaire ↔ compte de SA règle (config) ;
 //     le statut (reliee / a-prouver + raison) est porté par la jambe de contrepartie ; la jambe bancaire est prouvée par le relevé ;
+//     aux, auxLib, preuve, lettrage de la ligne (facultatifs) passent sur la jambe de contrepartie (règlement d'une facture lettré) ;
 //     ligne sans règle, ou règle sans compte unique (null) → compte d'attente 471 (PCG art. 944-47 : imputation incertaine) ;
 //   - ouvertures : à-nouveaux (compte, aux facultatif, débit, crédit), une écriture au 1er jour de l'exercice ;
 //   - od et pieces : écritures déjà calculées à N jambes (journal, date, pièce, libellé, source, lignes avec aux facultatif, statut) ;
@@ -73,7 +74,7 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
     brutes.push({ journal: jr.code, journalLib: jr.lib || jr.code, date: l.date, piece: l.id, lib: String(l.libelle || '').slice(0, 200), source: l.id, origine: 'banque',
       lignes: [
         { compte: banque, aux: null, auxLib: null, debit: entre ? m : 0, credit: entre ? 0 : m, statut: 'prouve', raison: null },
-        { compte: contre, aux: null, auxLib: null, debit: entre ? 0 : m, credit: entre ? m : 0, statut, raison: statut === 'reliee' ? null : (l.raison || 'à prouver') }
+        { compte: contre, aux: l.aux || null, auxLib: l.auxLib || null, debit: entre ? 0 : m, credit: entre ? m : 0, statut, raison: statut === 'reliee' ? null : (l.raison || 'à prouver'), preuve: l.preuve || null, lettrage: l.lettrage || null }
       ] });
   }
   for (const [origine, liste] of /** @type {[string, any[]][]} */ ([['od', od], ['piece', pieces]])) {

@@ -76,6 +76,8 @@ test('JRN-4 : écriture ventilée à N jambes et écriture de pièce avec auxili
   assert.equal(j.balance['401000'].solde, -1200);
   assert.deepEqual(j.auxiliaires['401000'].F001, { lib: 'Fournisseur un', debit: 0, credit: 1200, solde: -1200 });
   assert.equal(j.controles.equilibre, true);
+  const r = construireJournal({ an: 2030, cfg: CFG, lignes: [{ ...L('r1', 'banque-a', '2030-06-01', -1200, 'frais'), aux: 'F001', lettrage: 'F-1' }], ouvertures: [] });
+  assert.deepEqual([r.ecritures[0].lignes[1].aux, r.ecritures[0].lignes[1].lettrage], ['F001', 'F-1']);
 });
 
 test('JRN-5 : écriture déséquilibrée ou date hors exercice = refusée et listée, jamais écrite', () => {
