@@ -141,7 +141,9 @@ export function journalEntite(e) {
   /** @type {Record<string, { date: string, solde: number }>} */ const soldes = {};
   for (const c of (e.releves && e.releves.comptes) || []) {
     if (!(cfg.comptes || {})[c.compte]) continue;
-    if (Number.isInteger(c.solde_31_12)) { soldes[c.compte] = { date: `${an}-12-31`, solde: c.solde_31_12 }; continue; }
+    // prouvé = entier ET aucun point « à prouver » ouvert sur ce compte dans le jeu des relevés (même règle que chercher_base, table soldes)
+    const ouvert = ((e.releves && e.releves.a_prouver) || []).some((/** @type {any} */ x) => x.compte === c.compte);
+    if (Number.isInteger(c.solde_31_12) && !ouvert) { soldes[c.compte] = { date: `${an}-12-31`, solde: c.solde_31_12 }; continue; }
     const r = c.releves.filter((x) => x.au <= `${an}-12-31`).sort((a, b) => a.au.localeCompare(b.au)).slice(-1)[0];
     if (r) soldes[c.compte] = { date: r.au, solde: r.nouveau };
   }
