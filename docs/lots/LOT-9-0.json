@@ -1,0 +1,12 @@
+{
+  "lot": "9-0",
+  "objet": "étape 9 : la recette refuse tout nouveau montant décimal en clair (lignes ajoutées, tout fichier) ; dossier de données lisible en partie signalé",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA), agents aa496dbea2c222a00 et af1f1b327d15dc3bd",
+  "relecteur": "agents relecteurs indépendants a2ad6c83ae97fa5cc (non) et adba1b83c5e198ff1 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "59b5c320f0697e532d3fc404f32dd6274edf727e",
+  "relu": "084ae0b0981d816a105f8e9f8fe4f54770ec9ac0",
+  "rapport": "docs/lots/LOT-9-0-relecture.md",
+  "rapport_sha256": "62b07f45a0d3b69cd06c174637598a93cb6d50f62915289d7ced27e96dfee38b"
+}
