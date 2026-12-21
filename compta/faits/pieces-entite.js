@@ -116,7 +116,7 @@ export function lireFactureHonoraires(texte) {
     }
     for (const x of tous) {
       if (x.montants.length !== 1) { refus.push('ligne de facture sans montant unique'); continue; }
-      const lib = x.texte.join(' ').replace(/\s+/g, ' '), c = /clôturant au\s+(\d\d\/\d\d\/\d{4})/i.exec(lib);
+      const lib = x.texte.join(' ').replace(/\s+/g, ' '), c = /cl[ôo]turant au\s+(\d\d\/\d\d\/\d{4})/i.exec(lib);
       lignes.push({ libelle: lib, ht: x.montants[0], cloture: c ? isoPoints(c[1]) : null });
     }
   } else refus.push('tableau des lignes de facture non lu');
@@ -182,6 +182,7 @@ export function jeuPieces(sorte, entite, an, lus, maintenant) {
       if (factures.some((x) => x.numero === v.reference)) { aProuver.push(`facture ${v.reference} rangée deux fois`); continue; }
       factures.push({ numero: v.reference, date: v.date, ttc: v.montant, ht: v.champs.ht, taux: v.champs.taux, lignes: v.champs.lignes, fait: k });
     }
+    if (!factures.length) aProuver.push('aucune facture lue dans le dossier rangé');
     contenu = { regle: 'factures d\'honoraires lues (n°, date, lignes avec date de clôture imprimée, totaux contrôlés : Σ lignes = H.T., base × taux = TVA, H.T. + TVA = T.T.C.)', version_code: version, docs: lus.map((x) => x.doc[0]), factures, a_prouver: aProuver };
   } else {
     const tous = lus.flatMap((x) => x.faits.map(([k, v]) => ({ cle: k, ...v.champs, montant: v.montant })));

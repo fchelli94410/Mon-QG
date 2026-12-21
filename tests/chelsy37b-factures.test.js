@@ -15,7 +15,7 @@ const fac = (/** @type {string} */ num, /** @type {string} */ date, /** @type {s
   ...lignes,
   '',
   '        Base H.T.          Taux           Montant T.V.A.            Total H.T.                ' + base + ' €',
-  '          ' + base + '          20,00 %              ' + tva,
+  '          ' + base + '          20,00 %              ' + tva, // inventé
   '                                                                   Total T.V.A.              ' + tva + ' €',
   '                                                                   Total T.T.C.              ' + ttc + ' €'
 ].join('\n');
@@ -40,6 +40,12 @@ test('37b-2 : facture refusée si un contrôle échoue (TTC faux, table illisibl
   assert.ok(lireFactureHonoraires(A.replace('132,00 €', '133,00 €')).refus.length > 0); // inventé
   assert.ok(lireFactureHonoraires(A.replace(/Libellé/, 'Rien')).refus.length > 0);
   assert.ok(lireFactureHonoraires('texte sans facture').refus.length > 0);
+  // Σ lignes ≠ total H.T. ; TVA ≠ base × taux ; ligne à deux montants
+  assert.ok(lireFactureHonoraires(A.replace('   Registre des titres                                                                    10,00', '   Registre des titres                                                                    11,00')).refus.length > 0); // inventé
+  assert.ok(lireFactureHonoraires(A.replace(/22,00/g, '23,00').replace('132,00 €', '133,00 €')).refus.length > 0); // inventé
+  assert.ok(lireFactureHonoraires(A.replace('   clôturant au 31/12/2030', '   clôturant au 31/12/2030          5,00     5,00')).refus.length > 0); // inventé
+  // « cloturant » sans accent (sortie OCR) lu aussi
+  assert.equal(lireFactureHonoraires(A.replace('clôturant', 'cloturant')).lignes[0].cloture, '2030-12-31');
 });
 
 test('37b-3 : jeu fac-<entité> : une facture par numéro, doublon et refus en « à prouver »', () => {
@@ -52,6 +58,7 @@ test('37b-3 : jeu fac-<entité> : une facture par numéro, doublon et refus en �
   assert.equal(j.jeu[1].factures.length, 1);
   assert.equal(j.jeu[1].factures[0].ttc, 13200);
   assert.equal(j.jeu[1].a_prouver.length, 2);
+  assert.deepEqual(jeuPieces('fac', 'TEST', 2031, [], m).jeu[1].a_prouver, ['aucune facture lue dans le dossier rangé']);
 });
 
 test('37b-4 : comparaison : solde égal et mouvements différents sur un compte prouvé = « solde-egal » ; à prouver ou solde différent : non', () => {
@@ -62,4 +69,7 @@ test('37b-4 : comparaison : solde égal et mouvements différents sur un compte 
   assert.equal(l['622600'].cause, 'solde-egal');
   assert.equal(l['408100'].cause, 'a-prouver');
   assert.equal(l['626000'].cause, null);
+  // compte absent de l'appli (flux manquant) à solde nul : jamais « solde-egal »
+  const l2 = comparer(j, { totaux: { ...gl.totaux, 471000: { debit: 50, credit: 50, solde: 0 } } }, {}).lignes.find((x) => x.gl === '471000');
+  assert.equal(l2.cause, null);
 });

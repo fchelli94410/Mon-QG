@@ -165,3 +165,18 @@ test('37b-5 : 408 de clôture tiré d\'une facture lue par programme : « prouv�
   const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { ...FAC, a_prouver: ['c.pdf : illisible'] } });
   assert.ok(r2.statuts.some((x) => x.quoi === 'factures du fournisseur' && x.statut === 'a-prouver'));
 });
+
+test('37b-6 : facture de N pour N-1 avec une ligne sans clôture : 408 soldé par la part de N-1, reste en charge de N, 401 crédité du T.T.C. entier', () => {
+  const FAC = { factures: [{ numero: '00000010', date: '2029-03-01', taux: '20,00', ht: 1000, ttc: 1200, lignes: [{ libelle: 'Bilan', ht: 700, cloture: '2028-12-31' }, { libelle: 'Registre', ht: 300, cloture: null }] }, // inventé
+    { numero: '00000011', date: '2029-06-01', taux: '20,00', ht: 100, ttc: 120, lignes: [{ libelle: 'Forfait', ht: 100, cloture: null }] }], a_prouver: [] }; // inventé
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
+  const od = r.journal.ecritures.filter((e) => /^(408-|fac-)/.test(String(e.source)));
+  const credit401 = od.flatMap((e) => e.lignes).filter((y) => y.compte === '401000').reduce((t, y) => t + y.credit, 0);
+  assert.equal(credit401, 1200 + 120, '401 crédité du T.T.C. imprimé de chaque facture de N');
+  const s408 = od.find((e) => String(e.source).startsWith('408-'));
+  assert.deepEqual(s408.lignes.map((y) => [y.compte, y.debit, y.credit]), [['408100', 800, 0], ['622600', 40, 0], ['401000', 0, 840]]);
+  assert.ok(od.every((e) => e.lignes.every((y) => y.statut === 'prouve')));
+  // clôture d'un autre exercice : facture écartée avec trace « à prouver »
+  const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { factures: [{ ...FAC.factures[0], lignes: [{ libelle: 'Bilan', ht: 1000, cloture: '2026-12-31' }] }], a_prouver: [] } });
+  assert.ok(r2.statuts.some((x) => x.quoi === 'facture 00000010' && x.statut === 'a-prouver'));
+});

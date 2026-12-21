@@ -75,14 +75,30 @@ export function journalEntite(e) {
     // factures lues par programme (jeu « fac-<e> », lignes avec date de clôture imprimée) : part T.T.C. de chaque exercice clos cité ;
     // à défaut, fiches des pièces (remplies par IA) : écritures passées mais « à prouver »
     const parProgramme = !!(e.fac && Array.isArray(e.fac.factures));
-    const ttc = (/** @type {number} */ ht, /** @type {string} */ taux) => Math.round(ht * (10000 + Math.round(Number(String(taux).replace(',', '.')) * 100)) / 10000);
-    const factures = parProgramme
-      ? /** @type {any[]} */ (e.fac.factures).flatMap((f) => [an - 1, an].map((y) => ({ y, l: f.lignes.filter((/** @type {any} */ x) => x.cloture === `${y}-12-31`) })).filter((x) => x.l.length)
-        .map(({ y, l }) => ({ id: `${f.numero}-${y}`, fournisseur: C.fnp.aux_factures || null, date: f.date, exercice: y, montant: l.reduce((t, /** @type {any} */ x) => t + ttc(x.ht, f.taux), 0) })))
-        .filter((f) => f.date.startsWith(`${an}-`) || f.date.startsWith(`${an + 1}-`))
-      : e.fiches.filter((f) => f.type_doc === C.fnp.type_doc && String(f.source).startsWith('contenu') && Number.isInteger(f.montant_centimes) && f.date_piece)
+    /** @type {any[]} */ const odFac = [];
+    /** @type {any[]} */ let factures;
+    if (parProgramme) {
+      // une facture lue = son T.T.C. imprimé, réparti par exercice clos cité (« clôturant au ») au prorata du H.T. ; le reste de la
+      // facture (lignes sans clôture, ex. registre) est une charge de l'année de la facture : 401 toujours crédité du T.T.C. entier
+      factures = [];
+      for (const f of /** @type {any[]} */ (e.fac.factures)) {
+        const fAn = Number(String(f.date).slice(0, 4));
+        if (fAn !== an && fAn !== an + 1) continue;
+        const cible = fAn === an + 1 ? an : an - 1; // facture de N+1 : clôture de N (cas 1) ; facture de N : clôture de N-1 (cas 2)
+        const autres = f.lignes.filter((/** @type {any} */ x) => x.cloture && x.cloture !== `${cible}-12-31` && x.cloture !== `${fAn}-12-31`);
+        if (autres.length) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: `ligne(s) d'une clôture hors règles : ${autres.map((/** @type {any} */ x) => x.cloture).join(', ')}`, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
+        const htCible = f.lignes.filter((/** @type {any} */ x) => x.cloture === `${cible}-12-31`).reduce((t, /** @type {any} */ x) => t + x.ht, 0);
+        const part = !htCible ? 0 : htCible === f.ht ? f.ttc : Math.round((htCible * f.ttc) / f.ht), reste = f.ttc - part;
+        if (part) factures.push({ id: `${f.numero}-${cible}`, fournisseur: C.fnp.aux_factures || null, date: f.date, exercice: cible, montant: part });
+        if (reste && fAn === an) odFac.push({ journal: 'AC', date: f.date, piece: f.numero, lib: 'Facture de l\'exercice', source: `fac-${f.numero}`, statut: 'prouve',
+          lignes: [{ compte: C.fnp.charge, debit: reste, credit: 0 }, { compte: C.fnp.fournisseur, aux: C.fnp.aux_factures || null, debit: 0, credit: reste, lettrage: f.numero }] });
+      }
+    } else {
+      factures = e.fiches.filter((f) => f.type_doc === C.fnp.type_doc && String(f.source).startsWith('contenu') && Number.isInteger(f.montant_centimes) && f.date_piece)
         .map((f) => ({ id: f.id, fournisseur: fournisseurDe(f.fournisseur), date: /** @type {string} */ (f.date_piece), exercice: /^\d{4}$/.test(String(f.periode)) ? Number(f.periode) : null, montant: /** @type {number} */ (f.montant_centimes) }))
         .filter((f) => f.date.startsWith(`${an}-`) || f.date.startsWith(`${an + 1}-`));
+    }
+    od.push(...odFac);
     if (parProgramme && e.fac.a_prouver.length) statuts.push({ quoi: 'factures du fournisseur', statut: 'a-prouver', raison: e.fac.a_prouver.join(' ; '), comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] });
     const ouverture = e.fec.filter((f) => f.compte_fec === C.fnp.compte && f.date === `${an - 1}-12-31` && f.champs.credit)
       .map((f, i) => ({ id: `fec-408-${i + 1}`, fournisseur: fournisseurDe(f.champs.aux_num || f.libelle_imprime), exercice: an - 1, montant: f.champs.credit }));
@@ -166,7 +182,8 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
     const ap = a.statut === 'a-prouver' || aProuver.has(g) || a.appli.some((x) => aProuver.has(x.split('/')[0]));
     // solde égal, mouvements différents (le cabinet extourne puis repasse, l'appli solde directement) : règle fixe « solde-egal »,
     // seulement pour un compte prouvé ; la liasse ne reprend que les soldes
-    const cause = egal ? null : kOk ? k.cause : ap ? 'a-prouver' : a.solde === c.solde ? 'solde-egal' : null;
+    const deuxCotes = a.appli.length > 0 && !!gl.totaux[g]; // un compte absent d'un côté n'est jamais « solde-egal » (flux manquant)
+    const cause = egal ? null : kOk ? k.cause : ap ? 'a-prouver' : deuxCotes && a.solde === c.solde ? 'solde-egal' : null;
     lignes.push({ gl: g, appli: a.appli, appli_debit: a.debit, appli_credit: a.credit, appli_solde: a.solde, gl_debit: c.debit, gl_credit: c.credit, gl_solde: c.solde, egal, cause, article: !egal && kOk ? k.article || null : null, statut: ap ? 'a-prouver' : a.statut });
   }
   // résultat AVANT IS (produits − charges des classes 6 et 7, hors 695 et 699) : appli et grand livre (feuille de route 37)
