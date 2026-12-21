@@ -61,7 +61,8 @@ export const motsDuVendeur = (v) => [...new Set(net(v).split(' ').filter((m) => 
 const jour = (/** @type {string} */ d) => Date.parse(`${String(d).slice(0, 10)}T12:00:00Z`) / 864e5;
 const dateOk = (/** @type {any} */ d) => /^\d{4}-\d\d-\d\d$/.test(String(d || '')) && Number.isFinite(jour(d));
 /** un mot au début d'un mot du libellé */
-const vendeurDans = (/** @type {string[]} */ mots, /** @type {any} */ libelle) => { const l = ` ${net(libelle)}`; return mots.some((m) => l.includes(` ${m}`)); };
+// lot 21 (relecture 1, MOYEN) : un mot qui finit par un chiffre (« sdc 144 ») est cherché en mot entier (jamais « sdc 1447 »)
+const vendeurDans = (/** @type {string[]} */ mots, /** @type {any} */ libelle) => { const l = ` ${net(libelle)} `; return mots.some((m) => l.includes(/[0-9]$/.test(m) ? ` ${m} ` : ` ${m}`)); };
 const dateLigne = (/** @type {any} */ l) => l.date_achat || l.date;
 const dansFenetre = (/** @type {any} */ l, /** @type {string} */ debut, /** @type {string} */ fin, apres = APRES_J) => { const j = jour(dateLigne(l)); return j >= jour(debut) - AVANT_J && j <= jour(fin) + apres; };
 const parDate = (/** @type {any} */ a, /** @type {any} */ b, /** @type {(x: any) => string} */ d) => jour(d(a)) - jour(d(b)) || String(a.id ?? a.cle).localeCompare(String(b.id ?? b.cle));
@@ -104,7 +105,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   const pg = paiementsGroupes(groupes);
   // lot 19 : mots du libellé de banque d'un vendeur écrit autrement que son nom (config/classement.json › libellesVendeurs)
   const al = libellesVendeurs(alias);
-  // lot 21 : vendeur de l'alias en plusieurs mots (« etc gestion ») : tous ses mots parmi ceux du vendeur de la pièce
+  // lot 21 : vendeur de l'alias en plusieurs mots (« gerant essai ») : tous ses mots parmi ceux du vendeur de la pièce
   const avec = (/** @type {string[]} */ mots) => [...mots, ...al.filter((a) => mots.includes(a.vendeur)
     || (motsDuVendeur(a.vendeur).length > 0 && motsDuVendeur(a.vendeur).every((m) => mots.includes(m)))).flatMap((a) => a.libelle)];
   // relecture 1 (MINEUR) : un vendeur écrit avec son libellé de banque (« Electricité de France ») rejoint le groupe de son nom (« EDF »)
@@ -128,8 +129,12 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   for (const p of utiles) {
     if (!estContrat(p)) continue;
     const ref = new RegExp(`(?:^| )${net(p.ref_contrat)}(?: |$)`);
+    // relecture 1 (MOYEN) : référence de moins de 8 caractères = vendeur (ou son alias) aussi dans le libellé ; période de 366 jours au plus
+    const court = net(p.ref_contrat).length < 8, motsV = avec(motsCles(p.vendeur));
+    if (jour(p.periode_au) - jour(p.periode_du) > 366) { sans(p, `contrat ${p.ref_contrat} : période de plus de 366 jours`); continue; }
     parContrat.set(p, ls.filter((l) => { const j = jour(dateLigne(l));
-      return p.mensualites.includes(-l.montant) && j >= jour(p.periode_du) - AVANT_J && j <= jour(p.periode_au) && ref.test(net(l.libelle)); }));
+      return p.mensualites.includes(-l.montant) && j >= jour(p.periode_du) - AVANT_J && j <= jour(p.periode_au) && ref.test(net(l.libelle))
+        && (!court || vendeurDans(motsV, l.libelle)); }));
   }
   /** @type {Map<string, number>} */ const parLigneContrat = new Map();
   for (const c of parContrat.values()) for (const l of c) parLigneContrat.set(l.id, (parLigneContrat.get(l.id) || 0) + 1);

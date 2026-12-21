@@ -99,3 +99,23 @@ test('dates imprimées sur 2 chiffres d’année, jour sur 1 chiffre', () => {
   assert.equal(dateDansTexte('2025-11-05', '15/11/2025'), false);
   assert.equal(dateDansTexte('2025-11-05', '5/11/25'), false);
 });
+
+test('relecture 1 : référence courte sans le vendeur, période trop longue, alias numérique en mot entier, bornes', () => {
+  // référence de 5 chiffres dans le libellé d'un autre vendeur : aucun lien
+  assert.equal(joindre([C('c', { ref_contrat: '48213' })], [L('x', '2025-06-10', -1586, 'PRLV SEPA FREE MOBILE FACTURE 48213')])[0].ligne, null);
+  assert.equal(joindre([C('c', { ref_contrat: '48213' })], [L('x', '2025-06-10', -1586, 'PRLV ASSUREUR ESSAI 48213')])[0].ligne, 'x');
+  // période de plus de 366 jours : refusée
+  assert.match(joindre([C('c', { periode_du: '2020-01-01' })], [L('juin', '2025-06-10', -1586, lib('06'))])[0].raison, /366 jours/);
+  // fenêtre : −10 jours avant le début compris, −11 non, fin comprise
+  const b = joindre([C('c')], [L('a', '2025-05-29', -1586, lib('a')), L('b', '2025-05-28', -1586, lib('b')), L('z', '2026-06-07', -1586, lib('z')), L('y', '2026-06-08', -1586, lib('y'))])[0];
+  assert.deepEqual(b.lignes, ['a', 'z']);
+  // pièce OCR : règle contrat+ocr, toutes les lignes
+  const o = joindre([C('c', { montant_verifie: false, montant_ocr: true })], [L('juin', '2025-06-10', -1586, lib('06')), L('juil', '2025-07-14', -1588, lib('07'))])[0];
+  assert.deepEqual([o.regle, o.lignes], ['contrat+ocr', ['juin', 'juil']]);
+  // alias « sdc 12 » : jamais « sdc 123 »
+  const alias = [{ vendeur: 'Gérant Essai', libelle: ['sdc 12'], source: 'appel de fonds « Titulaire : SDC 12 RUE ESSAI »' }];
+  assert.equal(joindre([{ cle: 'p', type: 'appel-fonds', vendeur: 'GERANT ESSAI', date: '2025-01-02', montant: 149414, montant_verifie: true }], [L('l', '2025-01-15', -149414, 'Prlv Sdc 123 R. Du Port')], { alias })[0].ligne, null);
+  // date dans une référence : refusée
+  assert.equal(dateDansTexte('2025-08-24', 'N° FA-24-08-25-0012'), false);
+  assert.equal(dateDansTexte('2025-08-24', 'v 24.08.25.3'), false);
+});

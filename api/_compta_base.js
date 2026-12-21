@@ -68,7 +68,7 @@ export function dateDansTexte(iso, texte) {
   // lot 21 : tickets OCR « 24-08-25 », « 30/09/25 », « 30.09.25 » (jour et mois sur 2 chiffres, même séparateur) ; « 5/11/2025 »
   // (jour ou mois sur 1 chiffre, année sur 4 chiffres) ; jamais un chiffre collé
   const d2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  const num = new RegExp(`(?<![0-9])(?:${d2(j)}([/.-])${d2(m)}\\1(?:${a}|${String(a).slice(2)})|0?${j}([/.-])0?${m}\\2(?:${a}))(?![0-9])`);
+  const num = new RegExp(`(?<![0-9]|[0-9][/.-])(?:${d2(j)}([/.-])${d2(m)}\\1(?:${a}|${String(a).slice(2)})|0?${j}([/.-])0?${m}\\2(?:${a}))(?![/.-]?[0-9])`);
   if (num.test(texte)) return true;
   const noms = MOIS[m - 1];
   if (!noms) return false;
@@ -189,7 +189,8 @@ export function contratControle(p, texte) {
   if (!/^[A-Za-z0-9]{5,40}$/.test(ref) || !/[0-9]/.test(ref)) return SANS_CONTRAT;
   if (!new RegExp(`(?<![A-Za-z0-9])${ref}(?![A-Za-z0-9])`, 'i').test(texte)) return SANS_CONTRAT;
   const du = p.periode_du, au = p.periode_au;
-  if (!dateIso(du) || !dateIso(au) || du >= au || !dateDansTexte(du, texte) || !dateDansTexte(au, texte)) return SANS_CONTRAT;
+  // relecture 1 (MOYEN) : période de 366 jours au plus (jamais une date d'effet du contrat prise pour son début)
+  if (!dateIso(du) || !dateIso(au) || du >= au || (Date.parse(au) - Date.parse(du)) / 864e5 > 366 || !dateDansTexte(du, texte) || !dateDansTexte(au, texte)) return SANS_CONTRAT;
   if (!Array.isArray(p.mensualites) || !p.mensualites.length || p.mensualites.length > 12) return SANS_CONTRAT;
   const ms = p.mensualites.map(montantEnCentimes), lus = montantsDuTexte(texte);
   if (!ms.every((m) => m != null && m > 0 && lus.includes(m))) return SANS_CONTRAT;
@@ -435,7 +436,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
     const parPiece = new Map((liens && Array.isArray(liens.liens) ? liens.liens : []).map((/** @type {any} */ x) => [x.piece, x]));
     lignes = pieces.filter((p) => filtre(p, [p.vendeur, p.remarque, p.numero, p.nom], p.date)).map((p) => {
       const l = parPiece.get(p.cle);
-      return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
+      return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && Array.isArray(l.lignes) ? { lignes_banque: l.lignes } : {}), ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
     });
   } else if (table === 'banque') {
     const [b, vs, li] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`), depot.etatLire(`base-liens:${an}`)]);
