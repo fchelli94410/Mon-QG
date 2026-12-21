@@ -1,0 +1,136 @@
+// Lot C2-2b1b (22/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c2-2b1b.md v2 relu « pro », règles R1-R7 de plan-c2.md) :
+// cases de la liasse IS d'une entité calculées depuis la balance du journal de l'appli (jeu « journal-<e> », moteur C1) et comparées à
+// la plaquette du cabinet (jeu « liasse-<e> », lot 2a4 : « à comparer », jamais une preuve). Avant IS : les cases qui lisent
+// l'écriture d'IS sont toujours « a-prouver » (lot C2-3). Fonction pure, sans IA ni réseau, aucune donnée propre à une société.
+// Montants : api/_liasse_is.js › centimesIS (même calcul que liasseIS), arrondis par compta/preuves/liasse.js › arrondiEuro.
+// Statuts R1, liste FERMÉE : juste, a-prouver, ecart, erreur-cabinet (jamais produit ici), illisible. Juge : champ séparé.
+import { createRequire } from 'node:module';
+import { centimesIS, classer } from '../../api/_liasse_is.js';
+import { arrondiEuro } from '../preuves/liasse.js';
+import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
+
+const req = createRequire(import.meta.url);
+const DEP = req('../../config/liasse-dependances.json');
+
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-1';
+export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
+/** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
+const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
+const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
+const RAISON_JUGE = 'accusé de dépôt de la liasse non lu : la plaquette du cabinet reste un juge « à vérifier »';
+const GARDER = { bilan: (/** @type {string} */ n) => /^[1-5]/.test(n), resultat: (/** @type {string} */ n) => /^[67]/.test(n) };
+
+/** cases où les règles PEUVENT classer un compte (solde de +1 puis −1 centime ; même fonction classer, aucun 2e moteur) */
+function casesPossibles(/** @type {string} */ num, /** @type {any} */ regles) {
+  const ids = new Set();
+  for (const s of [1, -1]) {
+    const comptes = { [num]: { lib: '', debit: s > 0 ? 1 : 0, credit: s < 0 ? 1 : 0 } };
+    for (const [groupe, form, garder] of /** @type {const} */ ([['bilan', '2033-A', GARDER.bilan], ['dont', '2033-A', GARDER.bilan], ['resultat', '2033-B', GARDER.resultat], ['dontResultat', '2033-B', (/** @type {string} */ n) => /^6/.test(n)]])) {
+      for (const k of Object.keys(classer(comptes, regles[groupe] || [], garder).centimes)) ids.add(idCase(form, k));
+    }
+  }
+  return ids;
+}
+
+/** raison d'une case hors du périmètre calculé (jamais un 0 déduit) */
+function raisonHors(/** @type {{ formulaire: string, cadre: string }} */ c) {
+  if (c.formulaire === '2033-A' || (c.formulaire === '2033-B' && c.cadre.startsWith('A'))) return 'aucune règle de compte pour cette case (config/liasse_is.json) : valeur non calculée';
+  if (c.formulaire === '2033-B') return 'résultat fiscal : corrections fiscales (lot 2b3) et IS (lot C2-3)';
+  if (c.formulaire === '2033-C' || c.formulaire === '2033-D') return 'immobilisations, amortissements, provisions, déficits : lot suivant';
+  if (c.formulaire === '2033-E') return 'case sans compte (R6) : effectifs, valeur ajoutée, CVAE à lire sur pièce';
+  return 'IS et récapitulation de la 2065 : lot C2-3';
+}
+
+/**
+ * @param {{ an: number, cfg: { comptes?: Record<string, string>, comptes_a_prouver?: Record<string, string>, alternatives?: Record<string, string[]> },
+ *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[] }[],
+ *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
+ *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any }} e
+ */
+export function casesEntite({ an, cfg, journal, liasse, regles }) {
+  const balance = (journal && journal.balance) || {};
+  /** @type {string[]} */ const global = [];
+  /** @type {Map<string, string[]>} */ const raisons = new Map();
+  const marquer = (/** @type {string} */ id, /** @type {string} */ r) => { const l = raisons.get(id) || []; if (!l.includes(r)) l.push(r); raisons.set(id, l); };
+  const contaminer = (/** @type {string} */ num, /** @type {string} */ r) => { for (const id of casesPossibles(num, regles)) marquer(id, r); };
+
+  // montants (centimes) par la source unique
+  /** @type {Record<string, { lib: string, debit: number, credit: number }>} */ const comptes = {};
+  for (const [n, x] of Object.entries(balance)) comptes[n] = { lib: '', debit: x.debit, credit: x.credit };
+  const c = centimesIS(comptes, regles);
+  // contributeurs d'une case (comptes de solde non nul classés dedans) : une case sans contributeur prouvée vaut 0 (R1 : aucune écriture
+  // ni à-nouveau sur ses préfixes), sinon null
+  /** @type {Map<string, number>} */ const contributeurs = new Map();
+  for (const [groupe, form] of /** @type {const} */ ([['bilan', '2033-A'], ['dont', '2033-A'], ['resultat', '2033-B'], ['dontResultat', '2033-B']])) {
+    for (const [k, l] of Object.entries(c.details[groupe] || {})) contributeurs.set(idCase(form, k), (contributeurs.get(idCase(form, k)) || 0) + /** @type {any[]} */ (l).length);
+  }
+
+  // causes globales (toutes les cases calculées à prouver)
+  if (!journal) global.push('journal de l\'exercice absent');
+  else {
+    for (const s of journal.statuts || []) if (s.statut !== 'prouve' && !(Array.isArray(s.comptes) && s.comptes.length)) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (aucun compte cité)`);
+    if (!journal.controles || !journal.controles.ok) global.push('contrôles du journal faux (équilibre, lignes de banque, soldes, refus)');
+    const soldes = (journal.controles && journal.controles.soldes_banque) || [];
+    for (const id of Object.keys(cfg.comptes || {})) if (!soldes.some((s) => s.compte === id && s.date === `${an}-12-31` && s.egal)) global.push(`compte de banque ${id} : solde du journal au 31/12 non égal au relevé ou absent`);
+    const lignes = (journal.controles && journal.controles.a_prouver) || [];
+    for (const [n, x] of Object.entries(balance)) {
+      if (n.startsWith('47') && (x.solde !== 0 || x.statut !== 'prouve' || lignes.some((y) => y.compte === n))) global.push(`compte d'attente ${n} : nature inconnue`);
+      if (!/^[1-7]/.test(n)) global.push(`compte ${n} hors des classes 1 à 7 : aucune case`);
+    }
+  }
+  const td = Object.values(balance).reduce((t, x) => t + x.debit, 0), tc = Object.values(balance).reduce((t, x) => t + x.credit, 0);
+  const actifPassif = c.A['110'] - c.A['112'] - c.A['180'];
+  const controles = { equilibre: td === tc, tous_classes: !c.nonClasses.bilan.length && !c.nonClasses.resultat.length, actif_passif: actifPassif === 0 };
+  if (!controles.equilibre) global.push('balance déséquilibrée');
+  if (!controles.tous_classes) global.push('compte sans case (config/liasse_is.json)');
+  if (!controles.actif_passif) global.push('110 − 112 − 180 non nul avant IS');
+
+  // causes par case
+  if (journal) {
+    const lignes = (journal.controles && journal.controles.a_prouver) || [];
+    for (const [n, x] of Object.entries(balance)) if (x.statut !== 'prouve' || lignes.some((y) => y.compte === n)) contaminer(n, `compte ${n} à prouver`);
+    for (const s of journal.statuts || []) if (s.statut !== 'prouve') for (const n of s.comptes || []) contaminer(n, `${s.quoi} : ${s.raison || 'à prouver'}`);
+  }
+  for (const [n, r] of Object.entries(cfg.comptes_a_prouver || {})) {
+    const alt = (cfg.alternatives || {})[n];
+    if (!alt || !alt.length) { global.push(`compte ${n} : classement incertain sans alternative en config (${r})`); continue; }
+    for (const x of [n, ...alt]) contaminer(x, `compte ${n} : ${r}`);
+  }
+  for (const id of ATTEND_IS) marquer(id, RAISON_IS);
+  // dépendances : un total qui lit une case à prouver est à prouver (jusqu'à stabilité)
+  for (let change = true; change;) {
+    change = false;
+    for (const [id, d] of Object.entries(TOTAUX)) {
+      const sources = [...(d.plus || []), ...(d.moins || [])].filter((x) => raisons.has(x));
+      if (d.comptes) for (const p of d.comptes) for (const [n, x] of Object.entries(balance)) if (n.startsWith(p) && x.statut !== 'prouve') sources.push(`compte ${n}`);
+      for (const s of sources) { const r = `dépend de ${s} à prouver`; if (!(raisons.get(id) || []).includes(r)) { marquer(id, r); change = true; } }
+    }
+  }
+
+  const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
+  for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));
+  for (const g of ['resultat', 'dontResultat']) for (const r of regles[g] || []) calcule.add(idCase('2033-B', r.case));
+  const valeur = (/** @type {string} */ id) => { const [f, k] = id.split('|'); const v = f === '2033-A' ? (k in c.A ? c.A[k] : c.dontA[k]) : (k in c.B ? c.B[k] : c.dontB[k]); return v || 0; };
+
+  /** @type {Record<string, any>} */ const cases = {};
+  for (const lc of LIASSE_CASES.cases) {
+    const id = idCase(lc.formulaire, lc.case);
+    const p = liasse && liasse.cases ? liasse.cases[id] : null;
+    const lisible = !!p && (p.etat === 'imprime' || p.etat === 'vide-ancre') && Number.isInteger(p.centimes) && /** @type {number} */ (p.centimes) % 100 === 0;
+    const imprime = lisible ? /** @type {number} */ (p && p.centimes) / 100 : null;
+    const base = { imprime, juge: 'a-verifier', raison_juge: RAISON_JUGE, cause: null };
+    if (!calcule.has(id) || !['2033-A', '2033-B'].includes(lc.formulaire) || (lc.formulaire === '2033-B' && !lc.cadre.startsWith('A'))) {
+      cases[id] = { ...base, appli: null, statut: 'a-prouver', raison: raisonHors(lc) }; continue;
+    }
+    const r = [...global, ...(raisons.get(id) || [])];
+    const contribue = (contributeurs.get(id) || 0) > 0 || id in TOTAUX;
+    const appli = r.length && !contribue ? null : arrondiEuro(valeur(id));
+    if (r.length) { cases[id] = { ...base, appli, statut: 'a-prouver', raison: r.join(' ; ') }; continue; }
+    if (!lisible) { cases[id] = { ...base, appli, statut: 'illisible', raison: liasse ? `case de la plaquette ${p ? p.etat : 'absente'} : non comparée` : 'plaquette de l\'exercice absente' }; continue; }
+    if (appli === imprime) cases[id] = { ...base, appli, statut: 'juste', raison: null };
+    else cases[id] = { ...base, appli, statut: 'ecart', raison: `appli ${appli} €, plaquette ${imprime} € : écart sans cause écrite` };
+  }
+  const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
+  const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
+  return { version: VERSION_LIASSE_ENTITE, controles, causes_globales: [...new Set(global)], cases, compteur, a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+}

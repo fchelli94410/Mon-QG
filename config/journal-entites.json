@@ -42,6 +42,10 @@
         "518000": "518800",
         "401": "401000"
       },
+      "alternatives": {
+        "512200": ["508000"],
+        "455001": ["267000"]
+      },
       "comptes_a_prouver": {
         "512200": "dépôt à terme : sous-compte 512 si retrait anticipé possible, 508 sinon ; convention du DAT non rangée",
         "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée"
