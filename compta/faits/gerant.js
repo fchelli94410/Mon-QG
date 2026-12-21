@@ -31,7 +31,11 @@ const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|R
 // montant imprimé : « 1 247.93 », « 4 368,42 », « 7.61 » ; jamais un pourcentage
 const MONTANT = /(?<![\d.,])-?(\d{1,3}(?:[ \u00a0.]\d{3})*[.,]\d{2})(?![\d.,])(?!\s*%)/g;
 // étiquettes d'identifiant (espaces insécables compris) ; lot 3d : sans « : », « - », « MDP »
-const SECRET = /mot[\s\u00a0]+de[\s\u00a0]+passe|\bmdp\b|code[\s\u00a0]+d.acc[eè]s|identifiant|password|\blogin\b/i;
+const SECRET = /mot[\s\u00a0-]*de[\s\u00a0-]*passe|\bmdp\b|code[\s\u00a0]+(?:d.)?acc[eè]s|identifiant|password|\bpass\s*:|\blogin\b/gi;
+// étiquette coupée sur deux lignes (« Mot de » puis « passe : »)
+const SECRET_DEBUT = /mot[\s\u00a0-]*de[\s\u00a0-]*$/i, SECRET_SUITE = /^[\s\u00a0]*passe\b/i;
+// nombre que MONTANT ne lit pas (« 1.234,567 », « 620 € ») : compté illisible, jamais jeté en silence
+const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])/g;
 const CACHER_APRES = 2; // étiquette sans valeur sur sa ligne : les 2 lignes non vides suivantes ne sont jamais gardées (comptées)
 const ECART_COLONNE = 8; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne
 const AMBIGU = 2; // deux titres de colonne à 2 signes ou moins d'écart du même montant : colonne ambiguë (même au-delà de 8 : prudence)
@@ -50,14 +54,20 @@ export function faitsGerant(f) {
   const texteSha = sha(texte);
   /** @type {[string, any][]} */ const faits = [];
   /** @type {{ titre: string, fin: number }[] | null} */ let colonnes = null; // titres de colonnes vus et fin de chaque titre
-  let debut = 0, cacher = 0;
+  let debut = 0, cacher = 0, avant = '';
   // ligne jamais gardée : seul le nombre de montants qu'elle portait est rangé (compté hors colonne par le jeu)
   const masquer = (/** @type {number} */ pos, /** @type {string} */ ligne) => { const n = [...ligne.matchAll(MONTANT)].length; if (n && colonnes) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { champs: { nombres_masques: n }, texte_sha: texteSha }]); };
   for (const ligne of texte.split('\n')) {
     const pos = debut; debut += ligne.length + 1;
     // étiquette d'identifiant : sa ligne n'est jamais gardée ; sans valeur après l'étiquette, la valeur est sur les lignes suivantes
-    const s = SECRET.exec(ligne);
-    if (s) { cacher = ligne.slice(s.index + s[0].length).replace(/[\s\u00a0:=\-–]/g, '') ? 0 : CACHER_APRES; masquer(pos, ligne); continue; }
+    // lot 3d bis : la valeur est cherchée après la DERNIÈRE étiquette de la ligne (« Identifiant : x   Mot de passe : »)
+    const etiquettes = [...ligne.matchAll(SECRET)];
+    const coupee = SECRET_SUITE.test(ligne) && SECRET_DEBUT.test(avant);
+    if (ligne.trim()) avant = ligne;
+    if (etiquettes.length || coupee) {
+      const s = etiquettes.length ? etiquettes[etiquettes.length - 1] : /** @type {RegExpExecArray} */ (SECRET_SUITE.exec(ligne));
+      cacher = ligne.slice(/** @type {number} */ (s.index) + s[0].length).replace(/[\s\u00a0:=\-–]/g, '') ? 0 : CACHER_APRES; masquer(pos, ligne); continue;
+    }
     const titres = [...ligne.matchAll(TITRES)];
     // une ligne d'en-tête de colonnes n'est jamais une valeur d'identifiant : elle arrête le masquage
     if (cacher && titres.length >= 2) cacher = 0;
@@ -66,6 +76,9 @@ export function faitsGerant(f) {
     if (titres.length >= 2) { const m = new Map((colonnes || []).map((c) => [c.titre, c.fin])); for (const t of titres) m.set(t[0], /** @type {number} */ (t.index) + t[0].length); colonnes = [...m].map(([titre, fin]) => ({ titre, fin })); }
     if (!colonnes || !ligne.trim()) continue;
     const dans = [], hors = [];
+    // nombres que MONTANT ne lit pas, hors en-tête : faits « illisible » (comptés hors_colonne par le jeu)
+    const lus = [...ligne.matchAll(MONTANT)].map((m) => [/** @type {number} */ (m.index), /** @type {number} */ (m.index) + m[0].length]);
+    for (const x of ligne.matchAll(SUSPECT)) { const a = /** @type {number} */ (x.index), b = a + x[0].length; if (titres.length < 2 && !lus.some(([u, v]) => u < b && a < v)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + a, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { illisible: 1 }, texte_sha: texteSha }]); }
     for (const m of ligne.matchAll(MONTANT)) {
       const fin = /** @type {number} */ (m.index) + m[0].length;
       const proches = [...colonnes].sort((a, b) => Math.abs(a.fin - fin) - Math.abs(b.fin - fin));
@@ -80,7 +93,8 @@ export function faitsGerant(f) {
     const d = DATE.exec(ligne.trim());
     const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null;
     if (!dans.length) {
-      if (/[A-Za-zÀ-ÿ]/.test(ligne)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { titre: 1 }, texte_sha: texteSha }]);
+      // lot 3d bis : le titre est rangé à la position de FIN de ligne (jamais celle d'un montant de la ligne, qui commence avant)
+      if (/[A-Za-zÀ-ÿ]/.test(ligne)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + ligne.length, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { titre: 1 }, texte_sha: texteSha }]);
       continue;
     }
     // libellé = la ligne sans ses montants de colonne
@@ -131,6 +145,8 @@ export function jeuGerant(an, docs, source, maintenant) {
     /** @type {string | null} */ let classe = null;
     // contrôle par les soldes imprimés : crédits − débits lus depuis le solde précédent = solde imprimé (signe = sa colonne)
     let bloc = 0, soldes = 0, apres = 0;
+    const nAvant = aProuver.length;
+    /** @type {any[]} */ const duDoc = [];
     const parPosition = [...d.faits].sort(([a], [b]) => Number(/:o(\d+):/.exec(a)?.[1]) - Number(/:o(\d+):/.exec(b)?.[1]));
     for (const [cle, v] of parPosition) {
       // lot 3d : montants hors colonne, illisibles ou sur une ligne masquée (identifiant) : comptés, le jeu n'est plus « complet »
@@ -147,8 +163,9 @@ export function jeuGerant(an, docs, source, maintenant) {
       const sensPossibles = [...new Set(candidats.map((t) => sensDe.get(t)).filter((x) => x && (!permis || permis.includes(x))))];
       const sens = sensPossibles.length === 1 ? sensPossibles[0] : null;
       if (!sens) { sansSens++; continue; }
-      lignes.push({ fait: cle, bien: r.bien, periode, date: v.date || null, classe: c, sens, libelle: v.libelle_imprime, montant: v.montant });
-      if (sens !== 'credit' && sens !== 'debit') continue;
+      lignes.push({ fait: cle, bien: r.bien, periode, date: v.date || null, classe: c, sens, libelle: v.libelle_imprime, montant: v.montant, controlee: false });
+      if (sens !== 'credit' && sens !== 'debit') continue; // « detail », « memoire » : aucun solde imprimé ne les contrôle
+      duDoc.push(lignes[lignes.length - 1]);
       const signe = sens === 'credit' ? v.montant : -v.montant;
       if (c === 'solde') {
         if (bloc !== signe) aProuver.push({ doc: d.doc, periode, raison: 'solde imprimé différent des lignes lues', ecart: bloc - signe });
@@ -157,12 +174,14 @@ export function jeuGerant(an, docs, source, maintenant) {
     }
     if (!soldes) aProuver.push({ doc: d.doc, periode, raison: 'aucun solde imprimé reconnu (contrôle impossible)' });
     else if (apres) aProuver.push({ doc: d.doc, periode, raison: 'montants après le dernier solde imprimé (non contrôlés)' });
+    // contrôlée = débit ou crédit d'un compte rendu dont chaque solde imprimé égale les lignes lues
+    if (aProuver.length === nAvant) for (const l of duDoc) l.controlee = true;
   }
   if (r.frequence === 'mensuelle') for (let m = 1; m <= 12; m++) { const p = `${an}-${String(m).padStart(2, '0')}`; if (!mois.has(p)) aProuver.push({ doc: null, periode: p, raison: 'mois absent (aucun compte rendu lu dans les dossiers de l\'exercice, de l\'année précédente et suivante)' }); }
   /** @type {Record<string, Record<string, number>>} */ const totaux = {};
   for (const l of lignes) { const t = totaux[l.classe] || (totaux[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
   const contenu = {
-    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne)',
+    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne) ; ligne « controlee » = débit ou crédit d\'un compte rendu dont les soldes imprimés égalent les lignes lues',
     version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null })),
     lignes, totaux, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, exclus, hors_exercice: horsExercice
   };

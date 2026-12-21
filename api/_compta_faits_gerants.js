@@ -84,7 +84,7 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
   const r = await faits.ajouter([...paires]);
   const j = jeu[1];
   return { ok: true, deja: false, fichiers: fichiers.length, lus: aLire.length, relus: ranges.length, lignes: j.lignes.length, aProuver: j.a_prouver.length,
-    horsSection: j.hors_section, sansSens: j.sans_sens, horsExercice: j.hors_exercice, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
+    horsSection: j.hors_section, sansSens: j.sans_sens, horsColonne: j.hors_colonne, horsExercice: j.hors_exercice, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
 }
 
 /** Lignes du jeu actif d'une source de gérant (lecture seule, aucun calcul) : pour le juge de l'étape 6 et chercher_base */
