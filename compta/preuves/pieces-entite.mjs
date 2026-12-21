@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Robot « Journal de banque », étape « pièces et journal d'une entité » (lot C1, 21/12/2026, plan chelsy/plan-c1.md v3). Sans IA.
+//   node compta/preuves/pieces-entite.mjs --an=2025 --entite=CHELSY
+// 1. FEC de N-1 de l'entité en faits (op=fecfaits&entite, ouverture) ;
+// 2. grand livre du cabinet et relevé annuel du DAT en faits (op=piecesentite, même échange que les avis : l'appli renvoie les PDF
+//    non rangés, le robot renvoie leur texte, pdftotext -layout ou OCR si scanné) ;
+// 3. journal en partie double de l'exercice et comparaison au grand livre (op=journalentite).
+// Journal PUBLIC : comptes seulement, aucun montant ni nom. Code 1 si l'appli refuse ou si un contrôle du journal est faux.
+import crypto from 'node:crypto';
+import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
+import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
+import { createRequire } from 'node:module';
+
+const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json');
+
+export const SORTES = ['gl', 'dat'];
+
+/** @param {number} an @param {string} entite @param {string} sorte @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] @param {(o: Buffer) => string} [ocr] */
+export async function rangerPieces(an, entite, sorte, appel = appli, log = console.log, lire = texteDuPdf, ocr = texteOcrColonnes) {
+  const q = `op=piecesentite&an=${an}&entite=${entite}&sorte=${sorte}`;
+  let r = await appel(q, {});
+  for (let tour = 0; tour < 10 && r.ok && r.aLire && r.aLire.length; tour++) {
+    const pieces = [];
+    for (const x of r.aLire) {
+      const octets = Buffer.from(String(x.pdf), 'base64');
+      if (crypto.createHash('sha256').update(octets).digest('hex') !== x.empreinte) { log(`::error::${sorte} : empreinte du PDF reçu différente`); return 1; }
+      let texte = lire(octets), origine = 'texte';
+      if (estScan(texte)) { texte = ocr(octets); origine = 'ocr'; }
+      pieces.push({ id: x.id, empreinte: x.empreinte, texte, ...(origine === 'ocr' ? { origine } : {}) });
+    }
+    const avant = new Set(r.aLire.map((/** @type {{ id: string }} */ x) => x.id));
+    r = await appel(q, { pieces });
+    if (r.ok && r.aLire && r.aLire.some((/** @type {{ id: string }} */ x) => avant.has(x.id))) { log(`::error::${sorte} ${an} : texte envoyé mais pièce toujours à lire`); return 1; }
+  }
+  if (!r.ok) { log(`::error::${sorte} ${entite} ${an} : ${sansChiffre(r.erreur)}`); return 1; }
+  if (r.aLire && r.aLire.length) { log(`::error::${sorte} ${an} : pièces encore à lire après 10 lots`); return 1; }
+  log(`${sorte} ${entite} ${an} : ${r.pieces} pièce(s), ${r.faits} faits, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  return 0;
+}
+
+/** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] */
+export async function journalEntite(an, entite, appel = appli, log = console.log) {
+  const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
+  if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
+  log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
+  let c = 0;
+  for (const s of SORTES) c = Math.max(c, await rangerPieces(an, entite, s, appel, log));
+  const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
+  if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
+  log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
+  return Math.max(c, j.controlesOk ? 0 : 1);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
+  const entite = String((process.argv.find((a) => a.startsWith('--entite=')) || '').slice(9)).toUpperCase();
+  if (!Number.isInteger(an) || !/^[A-Z][A-Z0-9]{1,19}$/.test(entite)) { console.log('::error::--an=AAAA et --entite=E obligatoires'); process.exit(1); }
+  if (!(JOURNAL.fec || {})[entite]) { console.log(`journal ${entite} : aucune configuration (config/journal-entites.json), étape sautée`); process.exit(0); }
+  journalEntite(an, entite).then((c) => process.exit(c)).catch((e) => { console.log(`::error::pièces et journal : ${sansChiffre(e.message)}`); process.exit(1); });
+}

@@ -52,3 +52,96 @@ test('C1-FEC-3 : choix du FEC d\'une entité = sous-dossier d\'archive le plus r
   assert.equal(await choisirFecEntite('jeton', 2027, 'CHELSY', { dossiers, lister }), null);
   await assert.rejects(() => choisirFecEntite('jeton', 2029, 'INCONNUE', { dossiers, lister }), /sans source de FEC/);
 });
+
+// ---- journal d'une entité (compta/faits/journal-entite.js) et ops du serveur (données inventées) ----
+import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalDe } from '../compta/faits/journal.js';
+import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
+import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
+import { cleJeu, cleFin } from '../api/_faits.js';
+
+const CFG = journalDe('CHELSY');
+const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
+const ligneCl = (id, compte, date, montant, libelle, regle, statut = 'a-prouver') => [id, compte, date, montant, libelle, regle, null, null, statut, statut === 'reliee' ? null : 'r', null];
+const CL = { colonnes: COL, compteurs: { lignes: 5 }, lignes: [
+  ligneCl('a1', 'chelsy-ca-courant', '2029-02-10', -10000, '10.02 Virement Web X | Lyr Msel', 'chelsy-loyer-bureau'),
+  ligneCl('a2', 'chelsy-ca-courant', '2029-03-01', -50000, '01.03 Virement Web Chelsy Invest', 'chelsy-interne', 'reliee'),
+  ligneCl('a3', 'chelsy-ca-excedent', '2029-03-01', 50000, '01.03 Virement De Chelsy Invest', 'chelsy-interne', 'reliee'),
+  ligneCl('a4', 'chelsy-ca-courant', '2029-04-05', -1200, '05.04 Virement Web Capex Facture', 'chelsy-fournisseurs'),
+  ligneCl('a5', 'chelsy-ca-excedent', '2029-05-01', 300, '01.05 Intérêts Du Trimestre 1', 'chelsy-interets')] };
+const fecL = (compte, date, debit, credit, aux = null, lib = 'x') => ({ compte_fec: compte, date, libelle_imprime: lib, journal_fec: 'AN', champs: { debit, credit, aux_num: aux, aux_lib: null } });
+const FEC1 = [fecL('512000', '2028-01-01', 100000, 0), fecL('512100', '2028-01-01', 20000, 0), fecL('503000', '2028-01-01', 30000, 0), fecL('518000', '2028-12-31', 500, 0),
+  fecL('401', '2028-11-08', 0, 1200, 'FCAPEX'), fecL('408100', '2028-12-31', 0, 800, null, 'FNP CAPEX BILAN'), fecL('101300', '2028-01-01', 0, 148100), fecL('622600', '2028-12-31', 800, 0), fecL('768000', '2028-12-31', 0, 1200)].map((x) => x);
+const RL = { comptes: [{ compte: 'chelsy-ca-courant', releves: [{ au: '2029-12-31', nouveau: 100000 - 10000 - 50000 - 1200 }] }, { compte: 'chelsy-ca-excedent', releves: [{ au: '2029-11-30', nouveau: 70300 }] }, { compte: 'chelsy-ca-dat', releves: [{ au: '2029-12-31', nouveau: 30000 }] }] };
+const SUIV = [{ id: 's1', compte: 'chelsy-ca-courant', date: '2030-01-12', montant: -40000, libelle: '12.01 Chèque 1' }, { id: 's2', compte: 'chelsy-ca-excedent', date: '2030-02-05', montant: 9200, libelle: '01.02 Intérêts Du Trimestre 1' }];
+const FICHES = [{ id: 'recu', type_doc: 'comptes|recudon', fournisseur: null, periode: '2029', date_piece: '2029-12-20', montant_centimes: 40000, source: 'contenu' },
+  { id: 'fac', type_doc: 'fideliance', fournisseur: 'FIDELIANCE TEST', periode: '2029', date_piece: '2030-03-01', montant_centimes: 9000, source: 'contenu' }];
+const DATJ = { courus: { montant: 700, du: '2029-11-24', au: '2029-12-31' } };
+
+test('C1-J-1 : journal Chelsy sur données inventées : N/N, équilibre, soldes, OD lues, statuts', () => {
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const j = r.journal;
+  assert.deepEqual(j.controles.lignes_banque, { attendu: 5, recues: 5, ecritures: 5 });
+  assert.equal(j.controles.equilibre, true);
+  assert.ok(j.controles.soldes_banque.every((s) => s.egal), JSON.stringify(j.controles.soldes_banque));
+  assert.equal(j.controles.ok, true);
+  const src = (s) => j.ecritures.find((e) => String(e.source).startsWith(s));
+  assert.deepEqual(src('extourne-').lignes.map((l) => [l.compte, l.debit, l.credit]), [['768000', 500, 0], ['518800', 0, 500]]);
+  assert.equal(src('courus-dat').lignes[0].debit, 700);
+  assert.equal(src('courus-n1-').lignes[0].debit, 6100); // 92 € payés pour nov.-janv. : 61/92 en 2029
+  assert.deepEqual(src('don-').lignes.map((l) => [l.compte, l.aux || null, l.debit, l.credit]), [['623800', null, 40000, 0], ['401000', 'FDON', 0, 40000]]);
+  assert.equal(src('fnp-').lignes[1].aux, 'FCAPEX');
+  assert.equal(j.ecritures.find((e) => e.source === 'a4').lignes[1].aux, 'FCAPEX', 'auxiliaire tiré du libellé (alias)');
+  assert.equal(j.balance['512200'].statut, 'a-prouver', 'DAT : classement selon convention non rangée');
+  assert.equal(j.balance['401000'] && j.auxiliaires['401000'].FCAPEX.solde, 0, 'facture de N-1 réglée en banque');
+  const q = r.statuts.filter((s) => s.quoi.startsWith('quote-part'));
+  assert.ok(q.length === 3 && q.every((s) => s.statut === 'a-prouver'));
+  assert.ok(r.statuts.some((s) => s.quoi.startsWith('408') && s.statut === 'a-prouver'), '408 d\'ouverture non soldé par une facture');
+  assert.equal(r.comparaison.absent, true);
+});
+
+test('C1-J-2 : comparaison au grand livre : égal, explique (montant des OD citées seulement), à prouver, sans cause', () => {
+  const base = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null }).journal;
+  const t = Object.fromEntries(Object.entries(base.balance).map(([c, b]) => [({ 613200: '613000', 627800: '627500', 518800: '518000', 512200: '503000', 401000: '40' })[c] || c, { debit: b.debit, credit: b.credit, solde: b.solde }]));
+  // le cabinet n'a pas couru les intérêts payés en N+1 (518 et 768), et a une charge de plus sur un compte prouvé (512100 faux)
+  const odN1 = 6100;
+  t['518000'] = { debit: t['518000'].debit - odN1, credit: t['518000'].credit, solde: t['518000'].solde - odN1 };
+  t['512100'] = { ...t['512100'], debit: t['512100'].debit + 1, solde: t['512100'].solde + 1 };
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: { totaux: t, a_prouver: [] } });
+  const l = Object.fromEntries(r.comparaison.lignes.map((x) => [x.gl, x]));
+  assert.equal(l['101300'].egal, true);
+  assert.equal(l['518000'].cause, 'explique');
+  assert.equal(l['512100'].cause, null, 'écart sur un compte prouvé = sans cause');
+  assert.equal(r.comparaison.sansCause, 1);
+  // l'explication ne couvre pas un autre montant
+  t['518000'] = { ...t['518000'], solde: t['518000'].solde + 1, debit: t['518000'].debit + 1 };
+  const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: { totaux: t, a_prouver: [] } });
+  assert.equal(r2.comparaison.lignes.find((x) => x.gl === '518000').cause, null);
+  assert.equal(typeof r.comparaison.resultat_avant_is.appli, 'number');
+});
+
+test('C1-J-3 : ops du serveur : pièces en deux temps (lu une fois), journal rangé en jeu journal-chelsy', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const GLT = ['Compte 101300                 CAPITAL', '      Total                                    1 485,00     -1 485,00'].join('\n');
+  const pdf = Buffer.from('%PDF gl');
+  const sha = (await import('node:crypto')).createHash('sha256').update(pdf).digest('hex');
+  const d = { faits, lister: async () => [{ nom: '2029 - Grand livre - X.pdf', id: 'G1' }], telecharger: async () => pdf, maintenant: new Date('2026-01-01T00:00:00Z') };
+  const r1 = await rangerPiecesEntite('j', 2029, 'CHELSY', 'gl', {}, d);
+  assert.equal(r1.aLire.length, 1);
+  const r2 = await rangerPiecesEntite('j', 2029, 'CHELSY', 'gl', { pieces: [{ id: 'G1', empreinte: sha, texte: GLT }] }, d);
+  assert.equal(r2.ok, true); assert.equal(r2.faits, 1);
+  const r3 = await rangerPiecesEntite('j', 2029, 'CHELSY', 'gl', {}, d);
+  assert.equal(r3.deja, true); assert.equal(r3.aLire, undefined);
+  assert.equal((await rangerPiecesEntite('j', 2029, 'CHELSY', 'gl', { pieces: [{ id: 'AUTRE', empreinte: sha, texte: '' }] }, d)).ok, false);
+  // journal : jeux posés à la main (classement, relevés) ; FEC absent = à-nouveaux « à prouver »
+  const m = new Date('2026-01-01T00:00:00Z');
+  const kc = cleJeu('classement-chelsy', 2029, CL), kr = cleJeu('releves-chelsy', 2029, RL);
+  await faits.ajouter([[kc, CL], [cleFin('classement-chelsy', 2029, m), { jeu: kc }], [kr, RL], [cleFin('releves-chelsy', 2029, m), { jeu: kr }]]);
+  const j = await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m });
+  assert.equal(j.ok, true); assert.equal(j.lignesBanque, 5); assert.equal(j.lignesAttendues, 5);
+  assert.ok(await faits.jeuActif('journal-chelsy', 2029));
+  assert.equal(j.controlesOk, false, 'grand livre comparé : écarts sans cause (aucun à-nouveau) ou soldes faux');
+  const j2 = await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m });
+  assert.equal(j2.deja, true);
+  assert.equal((await rangerJournalEntite(2029, 'INCONNUE', { faits, base: async () => [] })).ok, false);
+});

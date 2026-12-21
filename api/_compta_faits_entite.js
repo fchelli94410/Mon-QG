@@ -1,0 +1,81 @@
+// Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : pièces d'une entité (grand livre
+// du cabinet, relevé annuel de DAT) rangées en faits (compta/faits/pieces-entite.js), sur demande du robot « Journal de banque »
+// (POST /api/compta?op=piecesentite&entite=E&an=AAAA&sorte=gl|dat, compta/preuves/pieces-entite.mjs). Même échange en deux temps
+// que les avis (api/_compta_faits_avis.js) : le serveur choisit les fichiers (config/journal-entites.json › pieces.<E>.<sorte>),
+// renvoie les PDF non encore rangés ; le robot renvoie leur texte ; le serveur re-télécharge, refait l'empreinte, range.
+// Lu une fois : un PDF déjà rangé (même empreinte, même version du lecteur) n'est ni relu ni réécrit.
+// Réponses en comptes seulement (journal public du robot) : aucun montant, aucun nom de fichier.
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
+import { faitsPiece, jeuPieces, VERSIONS } from '../compta/faits/pieces-entite.js';
+import { enfants } from './_compta_journal.js';
+import { telechargerItem } from './_compta_intermediaires.js';
+
+const req = createRequire(import.meta.url);
+/** @type {{ pieces?: Record<string, { racine: string } & Record<string, any>> }} */
+const JOURNAL = req('../config/journal-entites.json');
+const SHA = /^[0-9a-f]{64}$/;
+export const MAX_TEXTE = 400000;
+const MAX_ENVOI = 2_500_000;
+
+/** dossier et motif d'une sorte de pièce d'une entité pour l'exercice (null si absents) */
+export function reglagesPiece(/** @type {string} */ entite, /** @type {number} */ an, /** @type {string} */ sorte, cfg = JOURNAL) {
+  const e = cfg.pieces && cfg.pieces[entite], p = e && e[sorte];
+  if (!e || !p || !Object.hasOwn(VERSIONS, sorte)) return null;
+  const sub = (/** @type {string} */ s) => String(s).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an));
+  return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: new RegExp(sub(p.motif)) };
+}
+
+/**
+ * @param {string} at @param {number} an @param {string} entite @param {string} sorte
+ * @param {{ pieces?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, reglages?: { dossier: string, motif: RegExp } | null }} [d]
+ */
+export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = {}) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const E = String(entite || '').toUpperCase();
+  if (!/^[A-Z][A-Z0-9]{1,19}$/.test(E)) return { ok: false, erreur: 'entité illisible' };
+  if (!Object.hasOwn(VERSIONS, sorte)) return { ok: false, erreur: 'sorte de pièce inconnue' };
+  const r = d.reglages === undefined ? reglagesPiece(E, an, sorte) : d.reglages;
+  if (!r) return { ok: false, erreur: 'réglages de la pièce absents (config/journal-entites.json › pieces)' };
+  const t0 = Date.now();
+  const faits = d.faits || creerFaits(stockageQgEtat());
+  const version = VERSIONS[/** @type {'gl' | 'dat'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
+  const trouves = (await (d.lister || enfants)(at, r.dossier)).filter((x) => r.motif.test(x.nom)).sort((a, b) => a.nom.localeCompare(b.nom));
+  const envoyes = Array.isArray(corps.pieces) ? corps.pieces : [];
+  for (const e of envoyes) if (!e || !trouves.some((x) => x.id === e.id) || !SHA.test(String(e.empreinte)) || typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'pièce illisible dans l\'envoi (id hors du dossier, empreinte ou texte) : rien écrit' };
+  const tele = d.telecharger || telechargerItem;
+  const pdfs = await Promise.all(trouves.map(async (x) => { const o = await tele(at, x.id); return { ...x, octets: o, empreinte: crypto.createHash('sha256').update(o).digest('hex') }; }));
+  const cle = (/** @type {string} */ s) => cleDoc(s, version);
+  const [existants, actif] = await Promise.all([faits.lire(pdfs.map((p) => cle(p.empreinte))), faits.jeuActif(mot, an)]);
+  const aLire = pdfs.filter((x) => !existants.has(cle(x.empreinte)));
+  /** @type {Map<string, { doc: [string, any], faits: [string, any][], refus: any[] }>} */ const nouveaux = new Map();
+  for (const x of aLire) {
+    const e = envoyes.find((y) => y.id === x.id);
+    if (!e) continue;
+    if (e.empreinte !== x.empreinte) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
+    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte' }));
+  }
+  const reste = aLire.filter((x) => !nouveaux.has(x.empreinte));
+  if (reste.length) {
+    let taille = 0;
+    const lot = reste.filter((x, i) => (taille += x.octets.length) <= MAX_ENVOI || i === 0);
+    const ecrites = nouveaux.size ? (await faits.ajouter([...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]))).ecrites : 0;
+    return { ok: true, deja: false, pieces: trouves.length, lus: nouveaux.size, ecrites, aLire: lot.map((x) => ({ id: x.id, empreinte: x.empreinte, pdf: x.octets.toString('base64') })), ms: Date.now() - t0 };
+  }
+  const lus = [];
+  for (const x of pdfs) {
+    const n = nouveaux.get(x.empreinte);
+    if (n) { lus.push(n); continue; }
+    const dv = existants.get(cle(x.empreinte));
+    const l = (await faits.faitsDuDoc(sorte, cle(x.empreinte))).filter(([, y]) => y.texte_sha === dv.texte_sha);
+    // les refus du grand livre ne sont pas des faits : relus du jeu actif s'il porte ce document
+    lus.push({ doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
+  }
+  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat'} */ (sorte), E, an, lus, d.maintenant || new Date());
+  const deja = !nouveaux.size && actif && actif.cle === jeu[0];
+  const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(deja ? [] : actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
+  const ecrites = paires.length ? (await faits.ajouter(paires)).ecrites : 0;
+  return { ok: true, deja: !!deja, pieces: trouves.length, lus: nouveaux.size, faits: lus.reduce((s, x) => s + x.faits.length, 0), aProuver: jeu[1].a_prouver.length, ecrites, ms: Date.now() - t0 };
+}

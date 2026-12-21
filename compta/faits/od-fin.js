@@ -50,10 +50,11 @@ export function partExercice(v, an) {
  *   comptes: { charge: string, fnp: string, fournisseur: string } }} e
  *   factures : montant TTC lu ; exercice = exercice cité dans le texte imprimé (null si aucun) ;
  *   ouverture : lignes de 408 du FEC de N-1 (montant crédit), fournisseur reconnu (auxiliaire ou alias en config) ou null
- * @returns {{ od: any[], statuts: { cle: string, cas: string, statut: 'prouve' | 'a-prouver', raison: string | null, factures: string[], fnp: string[], ecart: number }[] }}
+ * @returns {{ od: any[], statuts: { cle: string, cas: string, statut: string, raison: string | null, factures: string[], fnp: string[], ecart: number }[] }}
  */
 export function regles408({ an, factures, ouverture, comptes }) {
-  const od = [], statuts = [];
+  /** @type {any[]} */ const od = [];
+  /** @type {{ cle: string, cas: string, statut: string, raison: string | null, factures: string[], fnp: string[], ecart: number }[]} */ const statuts = [];
   const D = (/** @type {string} */ c, /** @type {number} */ m, /** @type {any} */ x = {}) => ({ compte: c, debit: m > 0 ? m : 0, credit: m < 0 ? -m : 0, ...x });
   // ouverture sans fournisseur reconnu : « à prouver », hors clé
   for (const o of ouverture.filter((x) => !x.fournisseur)) statuts.push({ cle: `?|${o.exercice}`, cas: '408 sans fournisseur', statut: 'a-prouver', raison: '408 d\'ouverture sans fournisseur reconnu', factures: [], fnp: [o.id], ecart: 0 });
@@ -88,7 +89,7 @@ export function regles408({ an, factures, ouverture, comptes }) {
 /**
  * Don à un organisme : charge de l'exercice du versement attesté par le reçu (BOI-BIC-RICI-20-30-20 § 10), dette au compte fixé
  * en config tant que la banque ne l'a pas débité. null sans reçu lu.
- * @param {{ an: number, recu: { id: string, date: string, montant: number } | null, comptes: { charge: string, dette: string }, debite?: string | null }} e
+ * @param {{ an: number, recu: { id: string, date: string, montant: number } | null, comptes: { charge: string, dette: string, aux?: string | null }, debite?: string | null }} e
  *   debite : date de la ligne de banque du paiement si elle est dans l'exercice (alors le 512 est déjà la contrepartie : aucune OD)
  */
 export function don({ an, recu, comptes, debite = null }) {
@@ -96,7 +97,7 @@ export function don({ an, recu, comptes, debite = null }) {
   if (!recu.date.startsWith(`${an}-`)) return { od: [], statut: 'a-prouver', raison: 'reçu daté d\'un autre exercice' };
   if (debite && debite.startsWith(`${an}-`)) return { od: [], statut: 'prouve', raison: null };
   return { od: [{ journal: 'OD', date: recu.date, piece: recu.id, lib: 'Don (reçu fiscal)', source: `don-${recu.id}`, statut: 'prouve',
-    lignes: [{ compte: comptes.charge, debit: recu.montant, credit: 0 }, { compte: comptes.dette, debit: 0, credit: recu.montant, lettrage: recu.id }] }], statut: 'prouve', raison: null };
+    lignes: [{ compte: comptes.charge, debit: recu.montant, credit: 0 }, { compte: comptes.dette, ...(comptes.aux ? { aux: comptes.aux } : {}), debit: 0, credit: recu.montant, lettrage: recu.id }] }], statut: 'prouve', raison: null };
 }
 
 /**
