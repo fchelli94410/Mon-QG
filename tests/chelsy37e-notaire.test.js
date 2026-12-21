@@ -112,3 +112,27 @@ test('37e-5 : relevé par le serveur : faits acceptés par la base (lu une fois)
   assert.ok(jj.sources.not);
   assert.ok(jj.ecritures.some((/** @type {any} */ x) => x.source === 'notaire-provision'));
 });
+
+test('37e-6 (relecture 1) : provision restituée = 467 soldé sans charge ; somme gardée sans provision imprimée = à prouver ; en-tête répété sauté', () => {
+  const rest = releve('20/03/2029', [
+    lg('10/01/2029', `Reçu de ${ENT} DEPOT DE GARANTIE S/ACQ X`, '', '1 000,00'), // inventé
+    lg('10/01/2029', `Reçu de ${ENT} PARTIE PROV S/FRAIS S/ACQ X`, '', '50,00'), // inventé
+    lg('01/03/2029', 'N/VRT RESTITUTION DEPOT DE GARANTIE', '1 000,00', ''), // inventé
+    TETE,
+    lg('01/03/2029', 'N/VRT RESTITUTION PROVISION', '50,00', '') // inventé
+  ], '1 050,00', '1 050,00', '0,00', '0,00'); // inventé
+  assert.deepEqual(lireReleveNotaire(rest).refus, []);
+  const a = run([...BANQUE, ligne('b3', '2029-03-02', 5000)], jeuNot(rest)); // inventé
+  assert.ok(!a.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.equal(a.journal.balance[N.compte].solde, 0);
+  assert.equal(a.journal.balance[N.compte].statut, 'prouve');
+  const frais = releve('20/03/2029', [
+    lg('10/01/2029', `Reçu de ${ENT} DEPOT S/ACQ X`, '', '1 050,00'), // inventé
+    lg('15/01/2029', 'FRAIS', '50,00', ''), // inventé
+    lg('01/03/2029', 'N/VRT RESTITUTION DEPOT', '1 000,00', '') // inventé
+  ], '1 050,00', '1 050,00', '0,00', '0,00'); // inventé
+  const b = run(BANQUE, jeuNot(frais));
+  assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  assert.ok(b.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
+  assert.equal(b.journal.balance[N.compte].statut, 'a-prouver');
+});

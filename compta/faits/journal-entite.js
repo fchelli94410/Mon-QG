@@ -156,9 +156,9 @@ export function journalEntite(e) {
 /**
  * Notaire : un débit de banque de la règle = la somme des crédits « Reçu de » (motif recu) d'une même date du relevé, de la date du
  * débit à delai_jours après ; un crédit de banque = un débit « restitution » de même montant du relevé, de delai_jours avant à la date
- * du crédit. Ligne reliée : statut « reliee », preuve = clés des faits. Provision sur frais (crédits reliés au motif provision, datés
- * de l'exercice) : charge (choix chelsy-notaire-provision) seulement si toutes les lignes sont reliées et que le dernier relevé n'a
- * aucun solde créditeur (provision consommée) ; sinon « à prouver ». Modifie lignes (statut, preuve), od et statuts.
+ * du crédit. Ligne reliée : statut « reliee », preuve = clés des faits. Somme gardée par le notaire (versements reliés − restitutions
+ * reliées) : nulle = 467 soldé ; égale à la provision sur frais (crédits reliés au motif provision, datés de l'exercice) et dernier
+ * relevé sans solde créditeur = charge (choix chelsy-notaire-provision) ; sinon « à prouver ». Toutes les lignes doivent être reliées. Modifie lignes (statut, preuve), od et statuts.
  * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts
  */
 function notaire(N, lignes, not, an, od, statuts) {
@@ -188,9 +188,14 @@ function notaire(N, lignes, not, an, od, statuts) {
     l.statut = 'reliee'; l.preuve = xs.map((x) => x.fait).join(' ');
   }
   if (libres.length) { statuts.push({ quoi: 'notaire', statut: 'a-prouver', raison: `ligne(s) de banque sans ligne du relevé du notaire : ${libres.join(', ')}`, comptes }); return; }
+  if (!nl.length) return;
+  // gardé par le notaire = versements reliés − restitutions reliées (lignes du relevé) ; 0 = 467 soldé, rien à passer
+  const garde = recus.reduce((t, x) => t + x.credit, 0) - toutes.filter((x) => prises.has(x.fait) && x.debit).reduce((t, x) => t + x.debit, 0);
+  if (!garde) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
   const prov = recus.filter((x) => RP.test(x.libelle) && x.date.startsWith(`${an}-`));
-  if (!prov.length) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
   const dernier = rel[rel.length - 1], montant = prov.reduce((t, x) => t + x.credit, 0);
+  // charge seulement si ce que garde le notaire est exactement la provision sur frais, et qu'il ne détient plus rien (solde créditeur 0)
+  if (garde !== montant) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'somme gardée par le notaire différente de la provision sur frais imprimée', comptes }); return; }
   if (dernier.solde_crediteur !== 0) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'solde créditeur au dernier relevé du notaire : provision non consommée', comptes }); return; }
   const d = dernier.date <= `${an}-12-31` ? dernier.date : `${an}-12-31`;
   od.push({ journal: 'OD', date: d, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',

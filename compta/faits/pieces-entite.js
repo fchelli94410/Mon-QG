@@ -156,6 +156,7 @@ export function lireReleveNotaire(texte) {
     const fD = L[iTete].search(/D[ée]bits/), milieu = (L[iTete].search(/D[ée]bits/) + 6 + L[iTete].search(/Cr[ée]dits/) + 7) / 2;
     /** @type {any} */ let cour = null;
     for (const l of L.slice(iTete + 1, iTot)) {
+      if (/\bDate\b.*D[ée]bits\s+Cr[ée]dits\s*$/.test(l)) continue; // en-tête répété à un saut de page
       const d = /^(\d\d\/\d\d\/\d{4})\s+(.*)$/.exec(l);
       const m = new RegExp(String.raw`(?:^|\s)(${MT})\s*$`).exec(l), fin = m ? m.index + m[0].trimEnd().length : -1;
       const montant = m && fin > fD ? centimes(m[1]) : null;
