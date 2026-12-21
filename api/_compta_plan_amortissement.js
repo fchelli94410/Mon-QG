@@ -20,11 +20,19 @@ export function prorata(debut, an) {
   return ((30 - j + 1) + (12 - mo) * 30) / 360;
 }
 
-/** Dotation théorique d'une ligne pour l'année `an` (centimes) avant plafonnement au reste : annuité × prorata. */
+/** Annuité d'une ligne (centimes), arrondie au centime AVANT le prorata (règle du cabinet, lot 25 : redonne toutes les dotations
+ * de son tableau au centime ; arrondir après le prorata en manquait 2 d'un centime). @param {any} l */
+export function annuite(l) {
+  const v = cts(l.valeur);
+  return v == null || !(l.duree > 0) ? null : Math.round(v / l.duree);
+}
+
+/** Dotation théorique d'une ligne pour l'année `an` (centimes) avant plafonnement au reste : annuité × prorata. Seule fonction
+ * de calcul d'une dotation (juge de fin d'année et plan des années suivantes). */
 export function dotationTheorique(l, an) {
-  const v = cts(l.valeur), p = prorata(l.debut, an);
-  if (v == null || !(l.duree > 0) || p == null) return null;
-  return Math.round((v / l.duree) * p);
+  const a = annuite(l), p = prorata(l.debut, an);
+  if (a == null || p == null) return null;
+  return Math.round(a * p);
 }
 
 /**
@@ -41,7 +49,7 @@ export function planLigne(l, anTableau) {
   while (cumul < v && an < anTableau + 200) {
     an += 1;
     const p = prorata(l.debut, an); if (!p) continue;
-    const d = Math.min(Math.round((v / l.duree) * p), v - cumul);
+    const d = Math.min(/** @type {number} */ (dotationTheorique(l, an)), v - cumul);
     cumul += d; annees.push({ an, dotation: d, cumul, vnc: v - cumul });
   }
   const derniere = annees.filter((x) => x.dotation > 0).pop();
@@ -62,7 +70,7 @@ export function planBien(I, bienId, biens = []) {
     const p = planLigne(l, anT);
     if (!p.ok) { erreurs.push(/** @type {string} */ (p.raison)); continue; }
     composants.push({ numero: l.numero, compte: l.compte, nature: l.nature, designation: l.designation, debut: l.debut, valeur: cts(l.valeur), duree: l.duree,
-      amortFin: cts(l.amortFin), annuite: Math.round(/** @type {number} */ (cts(l.valeur)) / l.duree), finAmortissement: p.fin, finiAvant: !!p.finiAvant, annees: p.annees });
+      amortFin: cts(l.amortFin), annuite: annuite(l), finAmortissement: p.fin, finiAvant: !!p.finiAvant, annees: p.annees });
   }
   const parAn = new Map();
   for (const c of composants) for (const a of c.annees) {
