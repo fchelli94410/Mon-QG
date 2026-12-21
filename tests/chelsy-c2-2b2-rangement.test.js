@@ -167,3 +167,19 @@ test('C2-2b2-7 (relecture code) : chaque compteur de la réponse et de la ligne 
   assert.equal(await journalEntite(AN, 'CHELSY', err, () => {}, JCFG), 1);
   assert.ok(!vus.some((q) => q.startsWith('op=liasseentite')));
 });
+
+test('C2-2b2-8 (relecture code 2) : erreur d\'une autre pièce = liasse appelée et code 1 ; erreur de la liasse en « ::error:: » sans chiffre ; plaquette à 1 document sans cases = non lue', async () => {
+  for (const s of ['gl', 'dat', 'fac', 'not']) {
+    /** @type {string[]} */ const vus = [];
+    const err = async (/** @type {string} */ q) => (new RegExp(`sorte=${s}$`).test(q) ? { ok: false, erreur: 'x' } : appel(vus)(q));
+    assert.equal(await journalEntite(AN, 'CHELSY', err, () => {}, JCFG), 1, s);
+    assert.ok(vus.some((q) => q.startsWith('op=liasseentite')), s);
+  }
+  /** @type {string[]} */ const log = [];
+  assert.equal(await journalEntite(AN, 'CHELSY', appel([], { liasse: { ok: false, erreur: 'case lue 1 234,56 et 123456' } }), (m) => log.push(m), JCFG), 1); // inventé
+  const l = log.find((m) => m.includes('liasse appli'));
+  assert.ok(l && l.startsWith('::error::liasse appli CHELSY'), l); assert.ok(!/234,56|123456/.test(l), l); // inventé
+  const vide = plaquette(1); vide.cases = {};
+  const r = await run(await base({ j: journal(AN), l: vide }));
+  assert.equal(r.plaquette, false); assert.equal(r.justes, 0);
+});
