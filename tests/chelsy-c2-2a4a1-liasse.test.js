@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { faitsPiece, jeuPieces, VERSIONS } from '../compta/faits/pieces-entite.js';
-import { VERSION_JUGE_IS, CODES_2033E_NOMBRES, CODES_2033E_MONTANTS } from '../compta/preuves/liasse-is-pages.js';
+import { VERSION_JUGE_IS, CODES_2033E_NOMBRES, CODES_2033E_MONTANTS, jugeLiasseA1 } from '../compta/preuves/liasse-is-pages.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 import { page2033A, page2033B, V, NET, VB } from './chelsy-c2-pages.js';
@@ -47,9 +47,9 @@ test('C2-2a4a1-2 : un rangement par type, aucune valeur pour une case illisible'
   assert.deepEqual(fait(r, '2033-A|010')[1].montant, 0);
   assert.equal(fait(r, '2033-E|376')[1].champs.nombre, '2,5');
   assert.equal(fait(r, '2033-E|376')[1].montant, undefined);
-  assert.equal(fait(r, '2033-E|024')[1].champs.date_imprimee, 20250101);
+  assert.equal(fait(r, '2033-E|024')[1].champs.date, 20250101);
   assert.equal(fait(r, '2033-E|024')[1].montant, undefined);
-  assert.equal(fait(r, '2033-E|186')[1].champs.date_imprimee, undefined);
+  assert.equal(fait(r, '2033-E|186')[1].champs.date, undefined);
   const coche = fait(r, '2033-E|020')[1];
   assert.equal(coche.champs.etat, 'illisible');
   assert.ok(!('coche' in coche.champs) && coche.montant === undefined);
@@ -93,7 +93,7 @@ test('C2-2a4a1-5 : jeu : compte des états ; a_prouver pour pages absentes, tota
   assert.equal(j.cases['2033-E|376'].nombre, '2,5');
   assert.equal(j.cases['2033-E|024'].date, 20250101);
   assert.ok(j.a_prouver.includes('formulaire 2065 : page introuvable ou en double dans la plaquette'));
-  assert.ok(!j.a_prouver.some((/** @type {string} */ x) => /total/.test(x)), j.a_prouver.join(' ; '));
+  assert.ok(!j.a_prouver.some((/** @type {string} */ x) => /non lus? sur/.test(x)), j.a_prouver.join(' ; '));
   assert.ok(jeu([]).a_prouver.includes('plaquette de l\'exercice absente'));
   assert.ok(jeu([r, r]).a_prouver.some((/** @type {string} */ x) => /deux plaquettes/.test(x)));
   const rien = jeu([fp('texte sans plaquette')]);
@@ -130,9 +130,37 @@ test('C2-2a4a1-7 : montant à plus de deux décimales = illisible sans valeur', 
 const FICHIERS_JUGE = ['compta/preuves/liasse-is-pages.js', 'compta/preuves/liasse-pages.js', 'compta/preuves/liasse.js', 'compta/faits/liasse-cases.js', 'config/liasse-cases.json'];
 const EMPREINTES = /** @type {Record<string, string>} */ ({
   'juge-is-a3a': 'e873468a1e7de01e87efb664480cc7100b8a3badb53c2e573970c5b6b6f62f15',
+  'juge-is-a3b': 'f1a24787a0abad066978a07ecb9d297dd4fe4d6b859a79351e8622b447ed09fa',
 });
 test('C2-2a4a1-8 : tout changement du juge, de ses imports directs ou de la liste change VERSION_JUGE_IS', () => {
   const h = createHash('sha256');
   for (const f of FICHIERS_JUGE) h.update(readFileSync(new URL(`../${f}`, import.meta.url)));
   assert.equal(EMPREINTES[VERSION_JUGE_IS], h.digest('hex'), 'juge changé : nouvelle VERSION_JUGE_IS et nouvelle ligne dans la table');
+});
+
+test('C2-2a4a1-9 : résumé : comptes exacts d\'un contrôle faux, texte_sha ; résumé absent = incomplet et null', () => {
+  const t = plaquette({ A: page2033A(V, { net: { ...NET, '110': 1500 } }) }); // inventé
+  const j = jugeLiasseA1(t), faux = j.controles.filter((c) => !c.ok).length;
+  assert.ok(faux > 0);
+  const r = fp(t), res = r.faits.at(-1)?.[1];
+  assert.equal(res.champs.controles_faux, faux);
+  assert.equal(res.champs.nb_erreurs, j.erreurs.length);
+  assert.equal(res.texte_sha, createHash('sha256').update(t).digest('hex'));
+  const jj = jeu([r]);
+  assert.equal(jj.controles_faux, faux);
+  assert.equal(jj.nb_erreurs, j.erreurs.length);
+  const sans = jeu([{ ...r, faits: r.faits.slice(0, -1) }]);
+  assert.ok(sans.a_prouver.includes('faits de la plaquette incomplets'));
+  assert.equal(sans.controles_faux, null);
+  assert.equal(sans.nb_erreurs, null);
+  assert.equal(jeu([]).controles_faux, null);
+});
+
+test('C2-2a4a1-10 : 264 et 312 imprimés, 310 illisible = aucun a_prouver de totaux', () => {
+  const r = fp(plaquette());
+  const faits = r.faits.map(([k, v]) => (v.reference === '2033-B|310' ? [k, { ...v, montant: undefined, champs: { etat: 'illisible', raison: 'x' } }] : [k, v]));
+  const j = jeu([{ ...r, faits }]);
+  assert.equal(j.cases['2033-B|310'].etat, 'illisible');
+  assert.equal(j.cases['2033-B|312'].etat, 'imprime');
+  assert.ok(!j.a_prouver.some((/** @type {string} */ x) => /non lus? sur/.test(x)), j.a_prouver.join(' ; '));
 });

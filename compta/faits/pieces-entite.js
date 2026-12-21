@@ -315,7 +315,7 @@ function faitsLiasse(p, version, ts) {
       if (Number.isFinite(cts) && Math.abs(cts - Math.round(cts)) < 1e-6) v.montant = Math.round(cts);
       else { champs.etat = 'illisible'; champs.raison = 'montant à plus de deux décimales'; }
     } else if (lu && type === 'nombre') champs.nombre = String(x.valeur).replace('.', ',');
-    else if (lu && type === 'date' && x.etat === 'imprime') champs.date_imprimee = x.valeur;
+    else if (lu && type === 'date' && x.etat === 'imprime') champs.date = x.valeur;
     else if (lu && type === 'coche' && x.etat === 'vide-ancre') champs.coche = 0;
     faits.push([cleFait({ type: 'liasse', sha: p.empreinte, position, version }), { ...v, champs, texte_sha: ts }]);
   });
@@ -330,7 +330,7 @@ function jeuLiasse(lus, version, aProuver) {
   const base = { regle: 'plaquette IS du cabinet lue par le juge (cases imprimées, vides ancrées ou illisibles ; valeurs « lu-cabinet », à comparer)', version_code: version, docs: lus.map((x) => x.doc[0]) };
   if (lus.length !== 1) {
     aProuver.push(lus.length ? 'deux plaquettes rangées : laquelle fait foi n\'est pas sourcé' : 'plaquette de l\'exercice absente');
-    return { ...base, juge: null, cases: {}, compte: { imprime: 0, 'vide-ancre': 0, illisible: 0 }, controles_faux: 0, nb_erreurs: 0, a_prouver: aProuver };
+    return { ...base, juge: null, cases: {}, compte: { imprime: 0, 'vide-ancre': 0, illisible: 0 }, controles_faux: null, nb_erreurs: null, a_prouver: aProuver };
   }
   const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1));
   /** @type {Record<string, any>} */ const cases = {};
@@ -344,14 +344,14 @@ function jeuLiasse(lus, version, aProuver) {
     compte[/** @type {'imprime'} */ (e)] = (compte[/** @type {'imprime'} */ (e)] || 0) + 1;
     cases[f.reference] = { type: c.type || 'montant', etat: e, raison: f.champs.raison, fait: k,
       ...(f.montant !== undefined ? { centimes: f.montant } : {}), ...(f.champs.nombre !== undefined ? { nombre: f.champs.nombre } : {}),
-      ...(f.champs.date_imprimee !== undefined ? { date: f.champs.date_imprimee } : {}), ...(f.champs.coche !== undefined ? { coche: f.champs.coche } : {}) };
+      ...(f.champs.date !== undefined ? { date: f.champs.date } : {}), ...(f.champs.coche !== undefined ? { coche: f.champs.coche } : {}) };
   }
-  if (Object.keys(cases).length !== LIASSE_CASES.cases.length) aProuver.push('faits de la plaquette incomplets');
+  if (Object.keys(cases).length !== LIASSE_CASES.cases.length || !resume) aProuver.push('faits de la plaquette incomplets');
   for (const f of String(resume && resume.pages_absentes || '').split(',').filter(Boolean)) aProuver.push(`formulaire ${f} : page introuvable ou en double dans la plaquette`);
   if (!compte.imprime) aProuver.push('aucune valeur imprimée lue : plaquette non reconnue');
   for (const [f, groupes, raison] of TOTAUX_LIASSE) {
     const ok = /** @type {string[][]} */ (groupes).every((g) => g.some((k) => cases[`${f}|${k}`] && cases[`${f}|${k}`].etat === 'imprime'));
     if (!ok) aProuver.push(/** @type {string} */ (raison));
   }
-  return { ...base, juge: resume ? resume.juge : null, cases, compte, controles_faux: resume ? resume.controles_faux : 0, nb_erreurs: resume ? resume.nb_erreurs : 0, a_prouver: aProuver };
+  return { ...base, juge: resume ? resume.juge : null, cases, compte, controles_faux: resume ? resume.controles_faux : null, nb_erreurs: resume ? resume.nb_erreurs : null, a_prouver: aProuver };
 }
