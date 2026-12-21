@@ -15,6 +15,7 @@
 //   POST ?op=fecfaits&an=AAAA         FEC de l'année rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
+//   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
 //                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes?,
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'facturefaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -116,6 +117,7 @@ export default async function handler(req, res) {
     if (op === 'plateformefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_plateformes.js')).rangerPlateforme(at, Number(u.get('an')), String(u.get('source') || '')));
     // lot base 3b : comptes rendus d'un gérant en faits (texte envoyé par le robot) ; comptes seulement
     if (op === 'gerantfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_gerants.js')).rangerGerant(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
+    if (op === 'facturefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).rangerFacture(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
     if (op === 'piece') {
       const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''));
       return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });

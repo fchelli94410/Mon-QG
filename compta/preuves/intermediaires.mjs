@@ -59,10 +59,12 @@ async function main() {
     if (!fa.ok) { bloquants++; console.log(`::error::${id} en faits : ${sansChiffre(fa.erreur)}`); }
     else console.log(`${id} en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, ${fa.horsExercice} hors exercice, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
   }
-  // lot base 3b : comptes rendus des gérants en faits ; le serveur dit quels fichiers lire (jamais deux fois), le robot envoie
-  // leur texte « -layout » et l'empreinte des octets (le serveur n'a pas pdftotext)
-  for (const s of cfg.sources.filter((/** @type {any} */ x) => x.faits && x.faits.type === 'gerant')) {
-    const q = `op=gerantfaits&source=${encodeURIComponent(s.id)}&an=${AN}`;
+  // lot base 3b : comptes rendus des gérants en faits ; lot base 3g : factures (Cleerz, Booking, conciergerie) aussi ; le serveur
+  // dit quels fichiers lire (jamais deux fois), le robot envoie leur texte « -layout » et l'empreinte des octets (le serveur n'a
+  // pas pdftotext)
+  for (const s of cfg.sources.filter((/** @type {any} */ x) => x.faits && (x.faits.type === 'gerant' || x.faits.type === 'facture'))) {
+    const facture = s.faits.type === 'facture';
+    const q = `op=${facture ? 'facturefaits' : 'gerantfaits'}&source=${encodeURIComponent(s.id)}&an=${AN}`;
     let g = await appli(q, {});
     if (g.ok && !g.deja && g.aLire.length) {
       /** @type {any[]} */ const fichiers = [];
@@ -70,13 +72,16 @@ async function main() {
         const p = await appli(`op=piece&source=${encodeURIComponent(s.id)}&id=${encodeURIComponent(f.id)}`);
         const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
         const octetsSha = octets ? crypto.createHash('sha256').update(octets).digest('hex') : null;
-        if (!octets || octetsSha !== p.empreinte) { g = { ok: false, erreur: 'compte rendu injoignable ou empreinte fausse' }; break; }
+        if (!octets || octetsSha !== p.empreinte) { g = { ok: false, erreur: `${facture ? 'facture' : 'compte rendu'} injoignable ou empreinte fausse` }; break; }
         fichiers.push({ id: f.id, nom: f.nom, modifie: f.modifie, octetsSha, texte: texteDuPdf(octets) });
       }
       if (g.ok) g = await appli(q, { fichiers });
     }
     if (!g.ok) { bloquants++; console.log(`::error::${s.id} en faits : ${sansChiffre(g.erreur)}`); continue; }
-    console.log(`${s.id} en faits : ${g.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${g.fichiers} fichier(s)${g.deja ? '' : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)`}, ${g.lignes} lignes, ${g.ecrites} clés écrites, ${g.ms} ms`);
+    // journal public : comptes seulement (aucun montant, aucun nom)
+    const detail = g.deja ? '' : facture ? `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsExercice} hors exercice, totaux = FEC ${g.totauxEgauxFec}/${g.totaux}${g.fecAbsent ? ' (FEC absent)' : ''}`
+      : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens, ${g.horsColonne} hors colonne ou illisible, ${g.mentions} mention(s)`;
+    console.log(`${s.id} en faits : ${g.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${g.fichiers} fichier(s)${detail}, ${g.lignes} lignes, ${g.ecrites} clés écrites, ${g.ms} ms`);
   }
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {

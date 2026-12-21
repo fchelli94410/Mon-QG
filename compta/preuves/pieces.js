@@ -233,7 +233,7 @@ const MOIS_LONGS = { janvier: 1, février: 2, fevrier: 2, mars: 3, avril: 4, mai
 /** « 2 août 2025 » → AAAA-MM-JJ ; null si illisible */
 export const dateLongue = (/** @type {string} */ s) => { const m = /^(\d{1,2})\s+([a-zéû]+)\s+(\d{4})$/i.exec(String(s).trim()); const mo = m && /** @type {Record<string, number>} */ (MOIS_LONGS)[m[2].toLowerCase()]; return m && mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; };
 /** « 12/03/2026 » au format américain de l'export Airbnb (mois/jour/année) → AAAA-MM-JJ */
-const dateUs = (/** @type {string} */ s) => {
+export const dateUs = (/** @type {string} */ s) => {
   const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(String(s).trim());
   if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31) return null; // mois > 12 = export en jour/mois : illisible, jamais inversé
   return `${m[3]}-${m[1]}-${m[2]}`;

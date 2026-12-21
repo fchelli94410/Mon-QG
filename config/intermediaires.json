@@ -93,6 +93,8 @@
       "dossier": "Courbevoie",
       "motif": "^\\d{4}-\\d\\d(-\\d\\d)? - Cleerz - Facture .*\\.pdf$",
       "lecteur": "cleerz-facture",
+      "faits": { "type": "facture", "lecteur": "cleerz", "bien": "courbevoie", "annee": "nom", "frequence": "mensuelle" },
+      "_faits": "Lot base 3g (21/12/2026) : factures rangées en faits (compta/faits/factures.js) ; exercice = période AAAA-MM du nom du fichier (comme le juge de l'étape 3) ; une facture par mois (mois absent ou en double = à prouver).",
       "banque": {
         "sens": "debit",
         "libelle": "cleerz|super ?bnb",
@@ -328,6 +330,8 @@
       "dossier": "Saint-Maurice",
       "motif": "^\\d{4}-\\d\\d - Booking - Facture commission - .*\\.pdf$",
       "lecteur": "booking-facture",
+      "faits": { "type": "facture", "lecteur": "booking", "annee": "periode" },
+      "_faits": "Lot base 3g (21/12/2026) : factures rangées en faits ; exercice = mois du début de la période imprimée (départs des séjours, BOI-BIC-BASE-20-10) ; bien = identifiant de l'hébergement imprimé sur la facture → proprietes (inconnu = à prouver).",
       "_sourceProprietes": "Lot 16 (20/12/2026) : n° d'établissement Booking imprimé dans le libellé du virement (« ID.<n°> ») → bien du versement (compta/preuves/classement.js › bienDuLibelle). Arles : config/lmnp.json (colonne City des relevés Booking, noté le 08/12) et étape 3 conciergerie-arles-2025.md (3 versements CA prouvés Arles) ; Saint-Maurice : étape 3 rapport-etape-3.md (extranet Booking du bien).",
       "proprietes": {
         "6526564": "saint-maurice",
@@ -369,6 +373,8 @@
       "dossier": "Arles",
       "motif": "^\\d{4} - Conciergerie arlésienne - Facture annuelle - .*\\.pdf$",
       "lecteur": "conciergerie-arles-facture",
+      "faits": { "type": "facture", "lecteur": "conciergerie", "bien": "arles", "annee": "date" },
+      "_faits": "Lot base 3g (21/12/2026) : facture annuelle rangée en faits ; exercice = mois de la date imprimée (« VILLE LE jj/mm/aaaa »), comme le juge de l'étape 3.",
       "banque": {
         "sens": "debit",
         "libelle": "concierg",
@@ -465,6 +471,10 @@
       "motif": "^Airbnb - Montant payé - toutes dates \\(export \\d{4}-\\d\\d-\\d\\d\\)\\.csv$",
       "export": true,
       "lecteur": "airbnb-montant-paye",
+      "faits": { "type": "plateforme", "lecteur": "airbnb" },
+      "annee": "fin",
+      "devise": "EUR",
+      "_annee": "Lot base 3g (21/12/2026) : une ligne Airbnb compte dans l'exercice de la date de fin du séjour (BOI-BIC-BASE-20-10, comme le juge de l'étape 3) ; export cumulé : seul le plus récent compte.",
       "annonces": {
         "saint-maurice": "Porte De Paris",
         "courbevoie": "La Défense"

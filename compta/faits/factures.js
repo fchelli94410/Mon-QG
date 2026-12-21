@@ -1,0 +1,154 @@
+// Lot base 3g (21/12/2026, plan de la base v4) : factures PDF des intermédiaires de l'étape 3 (Cleerz, Booking, conciergerie)
+// rangées en FAITS (api/_faits.js). Comme les comptes rendus des gérants (compta/faits/gerant.js) : le robot « Comptes
+// intermédiaires » extrait le texte « pdftotext -layout » et l'envoie avec l'empreinte des octets (le serveur n'a pas pdftotext).
+// Un fait = UNE valeur imprimée trouvée par le motif de son étiquette (mêmes motifs que les lecteurs de l'étape 3,
+// compta/preuves/pieces.js, prouvés sur les pièces 2025) : position = début de la valeur dans le texte reçu, libellé = l'étiquette
+// imprimée devant elle (masquerTexte), empreinte du texte jointe. Rien d'autre du texte n'est gardé : ni nom, ni adresse, ni e-mail.
+// Le jeu (un par source et par exercice) porte ce que le robot CALCULE à partir des règles de config/intermediaires.json
+// (source.faits) : exercice (annee : « nom » = période AAAA-MM du nom du fichier, « periode » = mois du début de la période
+// imprimée, « date » = mois de la date imprimée), bien (config, ou identifiant d'hébergement imprimé → source.proprietes),
+// totaux par valeur lue, comparaison aux faits « fec » du jeu actif (comptes et libellé de la config). Une valeur absente, en
+// double ou illisible, un bien inconnu, un mois absent ou en double = « à prouver » avec sa raison, hors des totaux.
+// Fonctions pures.
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
+import { masquerTexte } from '../../api/_secret.js';
+import { montant, dateFr, periodeDuNom } from '../preuves/pieces.js';
+
+const req = createRequire(import.meta.url);
+const LECTEURS = req('../../config/lecteurs.json');
+const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x).digest('hex');
+const MT = String.raw`(\d{1,3}(?:[ \u00a0.]\d{3})+[.,]\d{2}|\d+[.,]\d{2})\s*€`;
+const iso = (/** @type {string} */ s) => { const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(s); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+const dateReelle = (/** @type {string | null} */ d) => { const t = d ? Date.parse(`${d}T00:00:00Z`) : NaN; return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d ? d : null; };
+
+/**
+ * @typedef {{ cle: string, re: RegExp, groupes: number[], lire: 'montant' | 'dateFr' | 'iso' | 'texte', champ?: 'reference' | 'periode_imprimee', tous?: boolean }} Etiquette
+ * @typedef {{ version: string, etiquettes: Etiquette[], montants: string[], revenu: string, libelle_revenu: string, bienPar?: 'hebergement' }} Lecteur
+ */
+/** @type {Record<string, Lecteur>} lecteurs par nom (config/intermediaires.json › sources[].faits.lecteur) */
+export const LECTEURS_FACTURES = {
+  // facture mensuelle de conciergerie Cleerz (deux mises en page en 2025 : date sur la ligne de l'étiquette ou plus bas)
+  cleerz: { version: LECTEURS.cleerz, montants: ['ttc', 'commission', 'encaisse'], revenu: 'encaisse', libelle_revenu: 'chiffre d\'affaires (total encaissé sur les plateformes) imprimé sur la facture Cleerz ; exercice = période du nom du fichier', etiquettes: [
+    { cle: 'date', re: /Date d.émission[^\n]*?(\d{1,2}\s+[a-zéû]+\.?\s+\d{4})|Date d.émission\s*\n(?:[^\n]*\n){0,2}?\s{20,}(\d{1,2}\s+[a-zéû]+\.?\s+\d{4})/id, groupes: [1, 2], lire: 'dateFr' },
+    { cle: 'ttc', re: new RegExp(String.raw`Total TTC\s+` + MT, 'gd'), groupes: [1], lire: 'montant', tous: true },
+    { cle: 'commission', re: /Prestations de conciergerie[^\n]*?(\d{1,3}(?:[ \u00a0.]\d{3})+,\d{2}|\d+,\d{2})\s*€\s*$/md, groupes: [1], lire: 'montant' },
+    { cle: 'encaisse', re: new RegExp(String.raw`(?:Chiffre d'affaire|Total encaissé sur les plateformes\s*:)\s*` + MT, 'id'), groupes: [1], lire: 'montant' }
+  ] },
+  // facture mensuelle de commission Booking.com (une par hébergement ; identifiant de l'hébergement imprimé)
+  booking: { version: LECTEURS.booking, montants: ['ventes', 'commission'], revenu: 'ventes', libelle_revenu: 'ventes de nuitées imprimées sur la facture de commission Booking ; exercice = mois du début de la période imprimée (départs)', bienPar: 'hebergement', etiquettes: [
+    { cle: 'hebergement', re: /Identifiant de l.hébergement\s*:\s*(\d+)/d, groupes: [1], lire: 'texte', champ: 'reference' },
+    { cle: 'periode', re: /Période\s*:\s*(\d\d\/\d\d\/\d{4}\s*-\s*\d\d\/\d\d\/\d{4})/d, groupes: [1], lire: 'texte', champ: 'periode_imprimee' },
+    { cle: 'date', re: /^\s*Date\s*:\s*(\d\d\/\d\d\/\d{4})\s*$/md, groupes: [1], lire: 'iso' },
+    { cle: 'ventes', re: /Réservations\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s+EUR/d, groupes: [1], lire: 'montant' },
+    { cle: 'commission', re: /Montant total dû\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' }
+  ] },
+  // facture annuelle de la conciergerie (ligne « VILLE LE jj/mm/aaaa », total TTC payable, montant perçu sur l'année)
+  conciergerie: { version: LECTEURS.conciergerie, montants: ['ttc', 'percu'], revenu: 'percu', libelle_revenu: 'montant total perçu sur l\'année imprimé sur la facture de la conciergerie ; exercice = mois de la date imprimée', etiquettes: [
+    { cle: 'date', re: /^\s*[A-ZÉÈ' -]+ LE (\d\d\/\d\d\/\d{4})\s*$/md, groupes: [1], lire: 'iso' },
+    { cle: 'ttc', re: /TOTAL TTC\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' },
+    { cle: 'percu', re: /montant total perçu sur l.année\s*:\s*(\d{1,3}(?:[ \u00a0.]\d{3})*,\d{2}|\d+,\d{2})\s*€/id, groupes: [1], lire: 'montant' }
+  ] }
+};
+export const lecteurFacture = (/** @type {string} */ nom) => (Object.hasOwn(LECTEURS_FACTURES, String(nom)) ? LECTEURS_FACTURES[nom] : null);
+
+/**
+ * Faits d'une facture : une valeur imprimée par étiquette trouvée (toutes, pour une étiquette « tous »). Texte vide (scan sans
+ * texte) : document rangé sans fait (le jeu le met « à prouver »).
+ * @param {string} nomLecteur @param {{ texte: string, octetsSha: string, nom: string, id: string, modifie?: string | null }} f
+ */
+export function faitsFacture(nomLecteur, f) {
+  const L = lecteurFacture(nomLecteur);
+  if (!L) throw new Error('facture : lecteur inconnu');
+  if (!/^[0-9a-f]{64}$/.test(String(f.octetsSha))) throw new Error('facture : empreinte du PDF invalide');
+  const texte = String(f.texte || ''), texteSha = sha(texte);
+  /** @type {[string, any][]} */ const faits = [];
+  for (const e of L.etiquettes) {
+    const trouves = e.tous ? [...texte.matchAll(e.re)] : [e.re.exec(texte)].filter((x) => x !== null);
+    for (const m of /** @type {RegExpExecArray[]} */ (trouves)) {
+      const g = e.groupes.find((i) => m[i] !== undefined);
+      if (g === undefined || !m.indices || !m.indices[g]) continue;
+      const debut = m.indices[g][0], brut = m[g];
+      // étiquette = le début de la 1re ligne du motif, jusqu'au premier écart de colonne (2 espaces ou plus) : jamais le texte
+      // d'une autre colonne ni d'une autre ligne (adresse, nom imprimés à côté ou entre l'étiquette et la valeur)
+      const etiquette = masquerTexte(texte.slice(/** @type {number} */ (m.index), debut).split('\n')[0].trim().split(/\s{2,}|\t/)[0]).texte;
+      /** @type {any} */ const v = { libelle_imprime: etiquette, champs: { etiquette: e.cle }, texte_sha: texteSha };
+      if (e.lire === 'montant') { const x = montant(brut); if (x == null || !Number.isInteger(x)) v.champs.illisible = 1; else v.montant = x; }
+      else if (e.lire === 'dateFr' || e.lire === 'iso') { const d = dateReelle(e.lire === 'iso' ? iso(brut) : dateFr(brut)); if (d) v.date = d; else v.champs.illisible = 1; }
+      else v[e.champ || 'reference'] = brut.replace(/\s+/g, ' ').trim();
+      faits.push([cleFait({ type: nomLecteur, sha: f.octetsSha, position: debut, version: L.version }), v]);
+    }
+  }
+  const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, L.version), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: null, origine: 'texte', version_code: L.version, texte_sha: texteSha }]);
+  return { doc, faits };
+}
+
+/**
+ * Jeu d'une source de factures pour l'exercice.
+ * @param {number} an @param {{ doc: string, id: string, modifie: string | null, nom: string, texte_sha?: string | null, faits: [string, any][] }[]} docs
+ * @param {any} source config/intermediaires.json › sources[i] (faits : type « facture », lecteur, annee, bien, frequence ;
+ *   proprietes ; fec) @param {{ fec: [string, any][] | null, jeuFec: string | null }} fec @param {Date} maintenant
+ */
+export function jeuFacture(an, docs, source, fec, maintenant) {
+  const r = source.faits || {};
+  const L = lecteurFacture(r.lecteur);
+  if (!L) throw new Error(`${source.id} : lecteur de facture absent de la configuration`);
+  if (!['nom', 'periode', 'date'].includes(r.annee)) throw new Error(`${source.id} : règle d'année absente de la configuration (annee = nom, periode ou date)`);
+  if (L.bienPar !== 'hebergement' && !r.bien) throw new Error(`${source.id} : bien absent de la configuration`);
+  for (const k of Object.keys(source.fec?.totaux || {})) if (!L.montants.includes(k)) throw new Error(`${source.id} : total de comparaison inconnu dans la configuration (${k})`);
+  const tries = [...docs].sort((a, b) => a.nom.localeCompare(b.nom) || a.doc.localeCompare(b.doc));
+  const vus = new Set(), lignes = [], aProuver = [];
+  /** @type {Map<string, string>} */ const mois = new Map();
+  let horsExercice = 0;
+  for (const d of tries) {
+    if (vus.has(d.doc)) continue; // même PDF sous deux noms : une seule fois
+    vus.add(d.doc);
+    /** @type {Map<string, [string, any][]>} */ const par = new Map();
+    for (const x of d.faits) { const k = x[1].champs && x[1].champs.etiquette; par.set(k, [...(par.get(k) || []), x]); }
+    if (!d.faits.length) { aProuver.push({ doc: d.doc, periode: null, raison: 'aucune valeur lue (texte vide ou mise en page inconnue)' }); continue; }
+    const un = (/** @type {string} */ k) => { const l = par.get(k) || []; return l.length === 1 && !l[0][1].champs.illisible ? l[0][1] : null; };
+    let periode = null;
+    if (r.annee === 'nom') periode = periodeDuNom(d.nom);
+    else if (r.annee === 'date') periode = un('date') ? String(un('date').date).slice(0, 7) : null;
+    else { const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(String(un('periode')?.periode_imprimee || '')); periode = m && +m[2] >= 1 && +m[2] <= 12 ? `${m[3]}-${m[2]}` : null; }
+    if (!periode || !/^\d{4}-(0[1-9]|1[0-2])$/.test(periode)) { aProuver.push({ doc: d.doc, periode: null, raison: `période absente ou illisible (règle « ${r.annee} »)` }); continue; }
+    if (!periode.startsWith(`${an}-`)) { horsExercice++; continue; }
+    if (r.frequence === 'mensuelle') {
+      if (mois.has(periode)) { aProuver.push({ doc: d.doc, periode, raison: 'deux factures pour le même mois (doublon ou rectificatif à trancher), la 2e non comptée' }); continue; }
+      mois.set(periode, d.doc);
+    }
+    const manque = L.etiquettes.map((e) => { const l = par.get(e.cle) || []; return l.length === 0 ? `${e.cle} absent` : l.length > 1 ? `${e.cle} imprimé ${l.length} fois` : l[0][1].champs.illisible ? `${e.cle} illisible` : null; }).filter(Boolean);
+    if (manque.length) { aProuver.push({ doc: d.doc, periode, raison: `lecture incomplète (${manque.join(', ')})` }); continue; }
+    let bien = r.bien;
+    if (L.bienPar === 'hebergement') {
+      const ref = String(un('hebergement').reference);
+      bien = Object.hasOwn(source.proprietes || {}, ref) ? source.proprietes[ref] : null;
+      if (!bien) { aProuver.push({ doc: d.doc, periode, raison: 'identifiant d\'hébergement inconnu de la configuration (proprietes)' }); continue; }
+    }
+    /** @type {Record<string, number>} */ const montants = Object.fromEntries(L.montants.map((k) => [k, /** @type {number} */ (un(k).montant)]));
+    lignes.push({ doc: d.doc, faits: d.faits.map(([k]) => k).sort(), bien, periode, date: un('date').date, montants, montant: montants[L.revenu] });
+  }
+  if (r.frequence === 'mensuelle') for (let m = 1; m <= 12; m++) { const p = `${an}-${String(m).padStart(2, '0')}`; if (!mois.has(p)) aProuver.push({ doc: null, periode: p, raison: 'mois absent (aucune facture lue dans le dossier de l\'exercice)' }); }
+  /** @type {Record<string, number>} */ const totaux = Object.fromEntries(L.montants.map((k) => [k, lignes.reduce((s, l) => s + l.montants[k], 0)]));
+  /** @type {Record<string, { lu: number, fec: number | null, ecart: number | null }>} */ const comparaison = {};
+  for (const [k, g] of Object.entries(/** @type {Record<string, any>} */ (source.fec?.totaux || {}))) {
+    let total = null;
+    if (fec.fec) {
+      const re = new RegExp(g.libelle ?? source.fec.libelle ?? '', 'i');
+      total = 0;
+      for (const [, v] of fec.fec) if (g.comptes.includes(v.compte_fec) && re.test(v.libelle_imprime || '')) total += g.sens === 'credit' ? v.champs.credit - v.champs.debit : v.champs.debit - v.champs.credit;
+    }
+    comparaison[k] = { lu: totaux[k], fec: total, ecart: total === null ? null : totaux[k] - total };
+  }
+  const biens = L.bienPar === 'hebergement' ? [...new Set(Object.values(source.proprietes || {}).map(String))].sort() : [String(r.bien)];
+  const contenu = {
+    regle: `facture ${r.lecteur} : une valeur imprimée par étiquette (motifs des lecteurs de l'étape 3) ; exercice = règle « ${r.annee} » de la config ; bien = ${L.bienPar === 'hebergement' ? 'identifiant d\'hébergement imprimé → proprietes de la config' : 'config'} ; même PDF compté une fois ; valeur absente, en double ou illisible, bien inconnu${r.frequence === 'mensuelle' ? ', mois absent ou en double' : ''} = à prouver, hors des totaux ; totaux comparés aux faits « fec » du jeu actif (comptes et libellé de la config)`,
+    version_code: L.version, source: source.id, revenu: L.revenu, libelle_revenu: L.libelle_revenu,
+    config: { faits: r, proprietes: source.proprietes ?? null, fec: source.fec ?? null }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null, faits: d.faits.length })), jeu_fec: fec.jeuFec,
+    lignes, totaux, comparaison, a_prouver: aProuver, hors_exercice: horsExercice, biens
+  };
+  const jeu = /** @type {[string, any]} */ ([cleJeu(source.id, an, contenu), contenu]);
+  const fin = /** @type {[string, any]} */ ([cleFin(source.id, an, maintenant), { jeu: jeu[0], version_code: L.version, lignes: lignes.length }]);
+  return { jeu, fin };
+}
