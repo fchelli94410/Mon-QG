@@ -376,7 +376,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   const relu = await depot.etatLire(`base-banque:${an}`);
   if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
   /** @type {any} */ let r;
-  try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}` }; }
+  try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}` }; }
   return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts };
 }
 
@@ -414,8 +414,11 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
       return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
     });
   } else if (table === 'banque') {
-    const [b, vs] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`)]);
-    const pv = new Map((vs && Array.isArray(vs.verdicts) ? vs.verdicts : []).map((/** @type {any} */ x) => [x.ligne, x]));
+    const [b, vs, li] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`), depot.etatLire(`base-liens:${an}`)]);
+    // relecture 1 (MOYEN) : verdicts rendus seulement s'ils ont été calculés avec CES lignes et CES liens (même maj)
+    const frais = !!(vs && Array.isArray(vs.verdicts) && b && li && vs.maj === b.maj && vs.maj === li.maj);
+    if (!frais) enPlus.note_verdicts = vs ? 'verdicts à vérifier : calculés avant les dernières lignes ou les derniers liens (robot « Classement » à relancer)' : 'verdicts pas encore calculés (robot « Classement »)';
+    const pv = new Map((frais ? vs.verdicts : []).map((/** @type {any} */ x) => [x.ligne, x]));
     lignes = (b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => { const x = pv.get(l.id);
       return x ? { ...l, verdict: x.verdict, raison: x.raison, pieces: x.pieces } : l; })
       .filter((/** @type {any} */ l) => filtre(l, [l.libelle], l.date) && (!a.verdict || l.verdict === a.verdict));

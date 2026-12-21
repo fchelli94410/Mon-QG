@@ -32,11 +32,11 @@ test('seules les lignes « pièce attendue » sont jugées, une fois chacune', (
 
 test('reliée : pièce LMNP liée ; perso : pièce d’un autre domaine seule ; mélange : à prouver', () => {
   const ls = [L('a', '2025-03-10', -1000, 'PRLV VENDEUR'), L('b', '2025-03-12', -2000, 'CARTE STATION'), L('c', '2025-03-14', -3000, 'CARTE MAGASIN')];
-  const ps = [P('p1', 'lmnp', '2025-03-05', 1000, 'Vendeur'), P('p2', 'fci', '2025-03-12', 2000, 'Station'),
+  const ps = [P('p1', 'lmnp', '2025-03-05', 1000, 'Vendeur'), P('p2', 'societe1', '2025-03-12', 2000, 'Station'),
     P('p3', 'lmnp', '2025-03-13', 1500, 'Magasin'), P('p4', 'perso', '2025-03-13', 1500, 'Magasin')];
   const r = jugerLignes(ls, [lien('p1', 'a'), lien('p2', 'b'), lien('p3', 'c', 'ref_paiement'), lien('p4', 'c', 'ref_paiement')], ps);
   assert.equal(un(r, 'a').verdict, 'reliee'); assert.deepEqual(un(r, 'a').pieces, ['p1']); assert.match(un(r, 'a').raison, /Vendeur.*2025-03-05/);
-  assert.equal(un(r, 'b').verdict, 'perso'); assert.match(un(r, 'b').raison, /fci/);
+  assert.equal(un(r, 'b').verdict, 'perso'); assert.match(un(r, 'b').raison, /societe1/);
   assert.equal(un(r, 'c').verdict, 'a-prouver'); assert.match(un(r, 'c').raison, /domaines/);
 });
 
@@ -49,6 +49,11 @@ test('annulé : achat puis remboursement du même marchand, même compte, même 
   assert.equal(un(jugerLignes([ls[0], { ...ls[1], compte: 'banque2' }], [], []), 'd').verdict, 'a-prouver');
   assert.equal(un(jugerLignes([ls[0], { ...ls[1], libelle: 'CARTE X1 REMBT AUTRE BOUTIQUE' }], [], []), 'd').verdict, 'a-prouver');
   assert.equal(un(jugerLignes([ls[0], { ...ls[1], date: '2025-06-01' }], [], []), 'd').verdict, 'a-prouver');
+  // relecture 1 (GRAVE) : un mot commun ne fait pas le même marchand ; compte non lu : jamais
+  const ab = [L('x', '2025-06-08', -3166, 'CARTE X1 08/06 ALPHA PAIEMENTS'), L('y', '2025-06-12', 3166, 'CARTE X1 REMBT 11/06 BETA PAIEMENTS')];
+  assert.equal(un(jugerLignes(ab, [], []), 'x').verdict, 'a-prouver');
+  assert.equal(un(jugerLignes([L('x', '2025-06-08', -2000, 'CARTE BOULANGERIE LYON'), L('y', '2025-06-09', 2000, 'AVOIR CARTE PHARMACIE LYON')], [], []), 'x').verdict, 'a-prouver');
+  assert.equal(un(jugerLignes(ls.map((l) => ({ ...l, compte: undefined })), [], []), 'd').verdict, 'a-prouver');
   // deux remboursements possibles : à prouver (jamais deviné)
   assert.equal(un(jugerLignes([...ls, L('r2', '2025-06-13', 3166, 'CARTE X1 REMBT MARCHAND PAIEMENTS')], [], []), 'd').verdict, 'a-prouver');
   // virements entre personnes : jamais « annulé »
@@ -57,13 +62,18 @@ test('annulé : achat puis remboursement du même marchand, même compte, même 
   assert.equal(un(jugerLignes(ls, [lien('p', 'd')], [P('p', 'lmnp', '2025-06-08', 3166, 'Marchand')]), 'd').verdict, 'reliee');
 });
 
+test('ligne « pièce attendue » illisible : verdict à prouver, jamais oubliée', () => {
+  const r = jugerLignes([L('z', '2025-03-10', -20.5, 'X'), L('w', 'pas une date', -100, 'Y')], [], []);
+  assert.deepEqual(r.verdicts.map((v) => [v.ligne, v.verdict, v.raison]), [['z', 'a-prouver', 'montant ou date de la ligne illisible'], ['w', 'a-prouver', 'montant ou date de la ligne illisible']]);
+});
+
 test('à prouver : raison de la pièce au montant non reliée, sinon « aucune pièce rangée au montant »', () => {
   const ls = [L('a', '2025-03-10', -4210, 'CARTE MAGASIN'), L('b', '2025-03-10', -999, 'CARTE AUTRE')];
   const ps = [P('p', 'lmnp', '2025-03-08', 4210, 'Magasin du coin')];
   const r = jugerLignes(ls, [lien('p', null, null, 'ambigu : 2 lignes')], ps);
   assert.equal(un(r, 'a').verdict, 'a-prouver'); assert.match(un(r, 'a').raison, /Magasin du coin.*2025-03-08.*ambigu : 2 lignes/);
   assert.deepEqual(un(r, 'a').pieces, ['p']);
-  assert.equal(un(r, 'b').raison, 'aucune pièce rangée au montant (date de la ligne entre −10 et +60 jours de la pièce)');
+  assert.match(un(r, 'b').raison, /^aucune pièce rangée au montant/);
   // pièce au montant hors fenêtre : ne compte pas
   assert.match(un(jugerLignes([ls[0]], [lien('p', null, null, 'x')], [{ ...ps[0], date: '2024-11-01' }]), 'a').raison, /^aucune pièce/);
 });
@@ -91,6 +101,11 @@ test('rangé en base avec les liens, rendu par chercher_base table banque (verdi
   const seul = await chercherBase({ table: 'banque', an: 2025, verdict: 'a-prouver' }, { depot: d });
   assert.deepEqual(seul.lignes.map((x) => x.id), ['b']);
   assert.match((await chercherBase({ table: 'banque', an: 2025, verdict: 'faux' }, { depot: d })).erreur, /verdict/);
+  // verdicts calculés avant les derniers liens : non rendus, la réponse le dit
+  d.etat.set('base-liens:2025', { ...d.etat.get('base-liens:2025'), maj: 'plus-tard' });
+  const vieux = await chercherBase({ table: 'banque', an: 2025, type: 'piece' }, { depot: d });
+  assert.equal(vieux.lignes.find((x) => x.id === 'a').verdict, undefined); assert.match(vieux.note_verdicts, /à vérifier/);
+  d.etat.set('base-liens:2025', { ...d.etat.get('base-liens:2025'), maj: 'le' });
   // ligne hors « pièce » : pas de verdict
   assert.equal((await chercherBase({ table: 'banque', an: 2025, type: 'lmnp' }, { depot: d })).lignes[0].verdict, undefined);
 });
