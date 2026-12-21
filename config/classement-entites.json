@@ -303,7 +303,10 @@
         "arrondi": null,
         "deposees": {
           "2025": "déposée introuvable : CA3 de l’exercice cherchées dans OneDrive et les mails le 21/12/2026, impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
-        }
+        },
+        "motifPaiement": "TVA1-(\\d\\d)(\\d{4})-3310CA3",
+        "motifPaiementSource": "référence imprimée par la DGFIP sur le prélèvement de TVA : « TVA1- », mois et année de dépôt (MMAAAA), formulaire « 3310CA3 » (forme lue sur la CA3 du 1er trimestre 2024 : config/fci.json › tva.periodiciteLue)",
+        "odCabinet": "OD « TVA sur frais » et « régul » du cabinet : grand livre non lu (action 78a)"
       },
       "comptesHorsSuivi": [
         {
