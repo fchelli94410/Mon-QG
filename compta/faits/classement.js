@@ -71,10 +71,14 @@ export function jeuClassement(an, e, maintenant) {
   for (const l of e.lignes) { const b = String(l.id).replace(/#\d+$/, ''); parLigne.set(b, [...(parLigne.get(b) || []), l]); }
   const vus = new Set();
   /** @type {{ ligne: string, raison: string }[]} */ const aProuver = [];
+  /** @type {{ ligne: string, montant: number, repli: string, raison: string }[]} */ const repli = [];
+  /** @type {{ ligne: string, raison: string }[]} */ const aVerifier = [];
+  const basesRepli = new Set();
   const lignes = [];
   for (const l of [...e.lignes].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
     /** @type {string[]} */ const raisons = [];
-    if (vus.has(l.id)) raisons.push('id en double dans l\'envoi');
+    const double = vus.has(l.id);
+    if (double) raisons.push('id en double dans l\'envoi');
     vus.add(l.id);
     const r = classementDesRegles({ compte: l.compte, montant: l.montant, libelle: l.libelle }, e.cfg, e.sources);
     if (!r.regle) raisons.push(r.raison);
@@ -94,20 +98,30 @@ export function jeuClassement(an, e, maintenant) {
     }
     const statut = raisons.length ? 'a-prouver' : r.type === 'piece' ? 'piece-attendue' : 'classee';
     if (raisons.length) aProuver.push({ ligne: l.id, raison: raisons.join(' ; ') });
+    // Repli (action 16) : sens et montant LUS sur le journal de banque, jamais sur l'envoi du robot (relecture A-0, G2) : ligne égale
+    // au journal (ou part d'une carte dont la somme = la ligne) → son montant ; sinon la ligne du journal, une fois par ligne ; id en
+    // double ou absent du journal de l'exercice → ni dépense ni recette, listé « à vérifier » (hors centimes).
+    let rp = null;
+    if (statut !== 'classee') {
+      const raison = statut === 'piece-attendue' ? 'pièce attendue, pas encore reliée' : raisons.join(' ; ');
+      if (double || !j) aVerifier.push({ ligne: l.id, raison: double ? 'id en double dans l\'envoi : déjà compté une fois' : 'absente du journal de banque de l\'exercice : ni dépense ni recette' });
+      else if (journalOk) { rp = sensRepli(l.montant); repli.push({ ligne: l.id, montant: l.montant, repli: rp, raison }); }
+      else {
+        rp = sensRepli(j.montant);
+        if (!basesRepli.has(base)) { basesRepli.add(base); repli.push({ ligne: base, montant: j.montant, repli: rp, raison: raison + ' (montant lu sur le journal de banque)' }); }
+      }
+    }
     lignes.push({ id: l.id, compte: l.compte, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, regle: r.regle, type: r.type, pcg: r.pcg, bien: r.bien, statut,
-      raison: raisons.length ? raisons.join(' ; ') : r.raison, journal_ok: journalOk, repli: statut === 'classee' ? null : sensRepli(l.montant) });
+      raison: raisons.length ? raisons.join(' ; ') : r.raison, journal_ok: journalOk, repli: rp });
   }
   const sansClassement = [...journal.keys()].filter((k) => !parLigne.has(k)).sort();
-  const repli = [
-    ...lignes.filter((l) => l.repli).map((l) => ({ ligne: l.id, montant: l.montant, repli: l.repli, raison: l.statut === 'piece-attendue' ? 'pièce attendue, pas encore reliée' : String(l.raison) })),
-    ...sansClassement.map((k) => { const m = /** @type {any} */ (journal.get(k)).montant; return { ligne: k, montant: m, repli: sensRepli(m), raison: 'ligne du journal de banque sans classement' }; })
-  ];
+  for (const k of sansClassement) { const m = /** @type {any} */ (journal.get(k)).montant; repli.push({ ligne: k, montant: m, repli: sensRepli(m), raison: 'ligne du journal de banque sans classement' }); }
   const somme = (/** @type {string} */ sens) => repli.filter((x) => x.repli === sens).reduce((t, x) => t + x.montant, 0);
   /** @type {Record<string, number>} */ const parType = {};
   for (const l of lignes) { const t = l.type || 'non_classee'; parType[t] = (parType[t] || 0) + 1; }
   const compteurs = { lignes: lignes.length, journal: journal.size, a_prouver: aProuver.length, sans_classement: sansClassement.length, pieces_attendues: parType.piece || 0,
     repli_lignes: repli.length, repli_depenses_non_deduites: repli.filter((x) => x.repli === 'depense-non-deduite').length, repli_recettes_comptees: repli.filter((x) => x.repli === 'recette-comptee').length,
-    repli_depenses_centimes: somme('depense-non-deduite'), repli_recettes_centimes: somme('recette-comptee') };
+    repli_depenses_centimes: somme('depense-non-deduite'), repli_recettes_centimes: somme('recette-comptee'), repli_a_verifier: aVerifier.length };
   const classementComplet = aProuver.length === 0 && sansClassement.length === 0;
   const uniques = (/** @type {any[]} */ xs) => [...new Set(xs.filter((x) => x != null && x !== '').map(String))].sort();
   const cats = (e.cfg.regles || []).map((/** @type {any} */ r) => r.categorie || {});
@@ -115,7 +129,7 @@ export function jeuClassement(an, e, maintenant) {
     regle: 'classement : chaque ligne de banque de l\'exercice (ou part d\'une carte ventilée) reçoit la catégorie de la PREMIÈRE règle de config/classement.json qui convient (compte suivi, sens, motif du libellé ; compta/preuves/classement.js › classer), bien du n° de propriété imprimé (config/intermediaires.json › proprietes) ; sans règle ou exception = à prouver ; ligne = journal de banque (compta_lignes) au centime, parts d\'une carte = la ligne ; ligne du journal sans classement = compteur bloquant',
     version_code: VERSION_JEU_CLASSEMENT, regle_version: VERSION_CLASSEMENT, config_version: e.cfg.version ?? null,
     config_sha: empreinteConfig(e.cfg), proprietes_sha: empreinteConfig(e.sources.map((s) => ({ id: s.id, proprietes: s.proprietes || null }))),
-    colonnes: COLONNES, lignes, par_type: parType, a_prouver: aProuver, regle_repli: REGLE_REPLI, repli, lignes_sans_classement: sansClassement, compteurs,
+    colonnes: COLONNES, lignes, par_type: parType, a_prouver: aProuver, regle_repli: REGLE_REPLI, repli, repli_a_verifier: aVerifier, lignes_sans_classement: sansClassement, compteurs,
     themes: uniques(cats.map((/** @type {any} */ k) => k.compte)),
     biens: uniques([...cats.map((/** @type {any} */ k) => k.bien), ...e.sources.flatMap((s) => Object.values(s.proprietes || {}))]),
     classement_complet: classementComplet, complet: classementComplet && compteurs.pieces_attendues === 0

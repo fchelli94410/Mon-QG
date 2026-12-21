@@ -7,7 +7,9 @@
 set -euo pipefail
 DOS="${1:?dossier de la sauvegarde}"
 ICI="$(cd "$(dirname "$0")/.." && pwd)"
-P() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
+# VERBOSITY terse (21/12/2026, relecture A-0 F2) : une erreur ne recopie jamais la ligne refusée (« Failing row contains ») dans le
+# journal public du robot
+P() { psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=terse "$@"; }
 P -c "set client_min_messages = warning" -f "$ICI/docs/schema-coeur.sql" >/dev/null
 # 21/12/2026 (action 73) : journal de banque compta. Rôles anon / authenticated de Supabase créés s'ils manquent (base vide du robot),
 # car le schéma leur retire tout accès.
@@ -36,7 +38,13 @@ SQL
   else echo "$T : sauvegarde $1 lignes, base $2, colonnes inconnues $3, lignes différentes $4 : ÉCHEC"; ok=0; fi
 done
 # compteurs relus dans la base restaurée (même règle que l'appli : case juste = statut « prouvee »), à comparer à la production
+# et comparés aux mêmes compteurs lus dans le fichier de la sauvegarde (relecture A-0 M2) : un écart = échec
 for C in $(P -tAc "select cle from qg_etat where cle ~ '^base-liasse:[0-9]{4}$' order by cle"); do
-  echo "compteurs restaurés : $C prouvées $(P -tAc "select (select count(*) from jsonb_array_elements(valeur->'cases') x where x->>'statut' = 'prouvee') || ' sur ' || jsonb_array_length(valeur->'cases') from qg_etat where cle = '$C' and jsonb_typeof(valeur->'cases') = 'array'") ; relevés $(P -tAc "select count(*) from compta_releves") ; lignes $(P -tAc "select count(*) from compta_lignes")"
+  B=$(P -tAc "select (select count(*) from jsonb_array_elements(valeur->'cases') x where x->>'statut' = 'prouvee') || ' sur ' || jsonb_array_length(valeur->'cases') from qg_etat where cle = '$C' and jsonb_typeof(valeur->'cases') = 'array'")
+  S=$(jq -r --arg c "$C" 'select(.cle == $c) | .valeur.cases | select(type == "array") | "\([.[] | select(.statut == "prouvee")] | length) sur \(length)"' "$DOS/qg_etat.jsonl")
+  RB="$(P -tAc "select count(*) from compta_releves") ; lignes $(P -tAc "select count(*) from compta_lignes")"
+  RS="$(grep -c . "$DOS/compta_releves.jsonl" || true) ; lignes $(grep -c . "$DOS/compta_lignes.jsonl" || true)"
+  if [ "$B" = "$S" ] && [ "$RB" = "$RS" ]; then echo "compteurs restaurés : $C prouvées $B ; relevés $RB : identiques à la sauvegarde"
+  else echo "compteurs : $C prouvées $B dans la base, $S dans la sauvegarde ; relevés $RB / $RS : ÉCART"; ok=0; fi
 done
 [ "$ok" = 1 ] && echo "RESTAURATION OK" || { echo "RESTAURATION RATÉE"; exit 1; }

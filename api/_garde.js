@@ -12,7 +12,7 @@ import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relectur
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces', 'compta_releves', 'compta_lignes']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 // Journal de banque : copie EXACTE (un libellé masqué = une ligne de banque fausse à la restauration) ; un secret probable y est
 // seulement compté et décrit (« cases », sans valeur), comme ailleurs ; l'artefact de la sauvegarde est chiffré (verrouiller.sh).
-const COPIE_EXACTE = new Set(['compta_releves', 'compta_lignes']);
+export const COPIE_EXACTE = new Set(['compta_releves', 'compta_lignes']);
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
 import { nomSecret, sansSecrets, masquerObjet, masquerTexte, secretsProbables, MASQUE } from './_secret.js'; // sansSecrets : gardé pour les appelants

@@ -277,3 +277,19 @@ test('3e relecture du 07/12 : tâche de garde en échec ou cœur inactif = erreu
   assert.match(g, /poserQuestionsBoite\(etats, an, \{ poser: gardee\(avant, 'question de la boîte'/);
   assert.match(g, /rienEnTropNuit\(an, \{ at, avant \}\)/); assert.match(g, /demandesSeules\(etats, quand, an === y - 1, avant\)/); assert.match(g, /questionsBoiteNuit\(\[etat\], an, avantEcriture\(finA\), etat\.fiches\)/);
 });
+
+test('action 73 (relecture A-0 G1, M1) : libellé de banque à forme de secret non bloquant dans le journal compta, bloquant ailleurs ; lignes sans relevé écartées', async () => {
+  const { mkdtempSync, writeFileSync: ecrire } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { spawnSync } = await import('node:child_process');
+  const ligne = JSON.stringify({ id: 1, libelle: 'FRAIS CODE SECRET REEDITION' }) + '\n'; // inventé
+  const d1 = mkdtempSync(tmpdir() + '/sv-');
+  ecrire(d1 + '/compta_lignes.jsonl', ligne);
+  const r1 = spawnSync(process.execPath, ['scripts/verifier-secrets.mjs', d1], { encoding: 'utf8' });
+  assert.equal(r1.status, 0, r1.stderr); assert.match(r1.stdout, /copie exacte, non bloquant/);
+  const d2 = mkdtempSync(tmpdir() + '/sv-');
+  ecrire(d2 + '/qg_taches.jsonl', ligne);
+  assert.equal(spawnSync(process.execPath, ['scripts/verifier-secrets.mjs', d2], { encoding: 'utf8' }).status, 1);
+  const s = readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
+  assert.match(s, /select\(\$s\[\.releve \+ "\|" \+ \.version_lecteur\]\)' sauvegarde\/compta_lignes\.jsonl/);
+});

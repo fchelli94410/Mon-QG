@@ -60,3 +60,22 @@ test('repli : compteur affiché dans le journal du robot « Classement »', () =
   const m = messageJeu({ ok: true, classement: c }, (s) => s);
   assert.match(/** @type {any} */ (m).texte, /4 ligne\(s\) en repli prudent \(3 dépense\(s\) non déduite\(s\), 1 recette\(s\) comptée\(s\)\)/);
 });
+
+test('repli : sens et montant lus sur le journal de banque, jamais sur l\'envoi du robot (relecture A-0, G2)', () => {
+  const journal = [{ compte: 'BQ1', releve: 'e9', rang: 1, date: '2025-05-02', montant: 4200, libelle: 'VIR RECU FICTIF' }, // inventé
+    { compte: 'BQ1', releve: 'e9', rang: 2, date: '2025-05-03', montant: -6000, libelle: 'CB CARTE FICTIVE' }]; // inventé
+  const lignes = [
+    { id: 'BQ1|e9|1#0', compte: 'BQ1', date: '2025-05-02', montant: -4200, libelle: 'VIR RECU FICTIF', regle: null, type: null, pcg: null, bien: null }, // inventé : signe faux
+    { id: 'BQ1|e9|2#1', compte: 'BQ1', date: '2025-05-03', montant: -1000, libelle: 'CB CARTE FICTIVE', regle: null, type: null, pcg: null, bien: null }, // inventé : parts ≠ ligne
+    { id: 'BQ1|e9|2#2', compte: 'BQ1', date: '2025-05-03', montant: -2000, libelle: 'CB CARTE FICTIVE', regle: null, type: null, pcg: null, bien: null }, // inventé
+    { id: 'BQ1|e9|9#0', compte: 'BQ1', date: '2025-05-04', montant: 99900, libelle: 'ABSENTE', regle: null, type: null, pcg: null, bien: null }, // inventé
+    { id: 'BQ1|e9|9#0', compte: 'BQ1', date: '2025-05-04', montant: 99900, libelle: 'ABSENTE', regle: null, type: null, pcg: null, bien: null } // inventé
+  ];
+  const j = jeuClassement(2025, { lignes, journal, cfg: CFG, sources: [] }, new Date('2025-12-20T10:00:00.000Z')).jeu[1];
+  assert.deepEqual(j.repli.map((/** @type {any} */ x) => [x.ligne, x.montant, x.repli]), [
+    ['BQ1|e9|1', 4200, 'recette-comptee'], ['BQ1|e9|2', -6000, 'depense-non-deduite']]);
+  assert.equal(j.compteurs.repli_recettes_centimes, 4200);
+  assert.equal(j.compteurs.repli_depenses_centimes, -6000);
+  assert.equal(j.compteurs.repli_a_verifier, 2);
+  assert.deepEqual(j.repli_a_verifier.map((/** @type {any} */ x) => x.ligne), ['BQ1|e9|9#0', 'BQ1|e9|9#0']);
+});
