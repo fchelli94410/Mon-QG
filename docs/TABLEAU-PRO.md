@@ -1,10 +1,10 @@
 # Tableau « travail pro »
 
-Généré par scripts/tableau-pro.mjs. Vert : 3 sur 16.
+Généré par scripts/tableau-pro.mjs. Vert : 4 sur 16.
 
 | N° | Métrique | État | Valeur | Source | Raison si rouge |
 |---|---|---|---|---|---|
-| 1 | Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques | rouge | 76 actions dont 63 ouvertes ; sans « fini quand » : 0 ; ouvertes sans date prévue : 12 (30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41) ; numéros en double : 0 ; sans état : 0 | docs/FEUILLE-DE-ROUTE.md | Les blocs B, C, D (fils FCI, Chelsy, perso) n'ont pas encore leurs dates « Prévu » ; demandé par la relecture du 21/12. |
+| 1 | Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques | vert | 76 actions dont 60 ouvertes ; sans « fini quand » : 0 ; ouvertes sans date prévue : 0 ; numéros en double : 0 ; sans état : 0 | docs/FEUILLE-DE-ROUTE.md |  |
 | 2 | Plan relu « pro » (ligne « Relecture : pro (date, relecteur) ») | vert | oui | docs/FEUILLE-DE-ROUTE.md |  |
 | 3 | 0 action ✅ rouverte | vert | 0 | historique git de docs/FEUILLE-DE-ROUTE.md |  |
 | 4 | Écart durée prévue / réelle ≤ 30 % | rouge | non mesuré | journal des actions (à créer) | Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route. |
