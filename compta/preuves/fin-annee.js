@@ -74,12 +74,12 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const motsDes = (/** @type {any} */ l) => motsDuVendeur(l.designation).filter((m) => m.length >= 4 && distinctif(m));
   // charge au même montant, mot distinctif de la désignation, sans contre-écriture (crédit du même montant au même compte)
   const dblDe = (/** @type {any} */ l) => { const v = cts(l.valeur), ms = motsDes(l);
-    return charges.filter((c) => c.debit - c.credit === v && ms.some((m) => ` ${net(c.libelle)} `.includes(` ${m} `))
+    return charges.filter((c) => c.debit - c.credit === v && (!ms.length || ms.some((m) => ` ${net(c.libelle)} `.includes(` ${m} `)))
       && !charges.some((r) => r.compte === c.compte && r.credit - r.debit === v)); };
   const candsDe = (/** @type {any} */ l) => { const v = cts(l.valeur), des = ` ${net(l.designation)} `;
     return lmnp.filter((p) => {
       if (p.montant !== v || jours(p.date, l.debut) > fenetreJours) return false;
-      if (p.bien && net(p.bien).replace(/ /g, '') !== net(l.bien).replace(/ /g, '')) return false; // pièce d'un autre bien
+      if (!p.bien || net(p.bien).replace(/ /g, '') !== net(l.bien).replace(/ /g, '')) return false; // bien non lu ou autre bien : jamais deviné
       const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]);
       return ms.length > 0 && ms.some(distinctif) && ms.every((m) => des.includes(` ${m} `));
     }); };

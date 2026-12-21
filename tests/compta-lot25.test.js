@@ -38,7 +38,7 @@ const fec = [
 ];
 const pieces = [
   { cle: 'p1', domaine: 'lmnp', type: 'facture', vendeur: 'Zorglub et fils', date: '2025-07-29', montant: 30001, montant_verifie: true, bien: 'b1' },
-  { cle: 'p2', domaine: 'lmnp', type: 'facture', vendeur: 'Bidule SA', date: '2025-01-26', montant: 9999, montant_verifie: true },
+  { cle: 'p2', domaine: 'lmnp', type: 'facture', vendeur: 'Bidule SA', date: '2025-01-26', montant: 9999, montant_verifie: true, bien: 'b2' },
   { cle: 'p3', domaine: 'lmnp', type: 'facture', vendeur: 'Autre', date: '2025-01-26', montant: 9999 },
 ];
 const liens = [{ piece: 'p1', ligne: 'L1' }];
@@ -170,4 +170,12 @@ test('lot 25 : double passage possible avec 2 écritures ou une écriture partag
   const l3 = { ...I.lignes[2], numero: 'A3b', bien: 'b1' };
   const part = finAnnee({ ...base, immos: { ...I, lignes: [...I.lignes, l3] } });
   for (const n of ['A3', 'A3b']) { const x = part.acquisitions.find((y) => y.numero === n); assert.equal(x.statut, 'a-prouver'); assert.match(x.cause, /double passage/); }
+});
+
+test('lot 25 : pièce sans bien lu jamais prise ; désignation sans mot distinctif : toute charge au même montant bloque', () => {
+  const r = finAnnee({ ...base, pieces: [{ ...pieces[0], bien: null }] });
+  assert.equal(r.acquisitions.find((x) => x.numero === 'A2').statut, 'a-prouver');
+  const l = { ...I.lignes[1], numero: 'A5', designation: 'Zag', bien: 'b1' };
+  const q = finAnnee({ ...base, immos: { ...I, lignes: [I.lignes[0], l] }, pieces: [{ ...pieces[0], vendeur: 'Zag' }], fec: [...fec, { cle: 'f8', journal: 'HA', date: '2025-07-29', compte: '606300', libelle: 'ACHAT', debit: 30001, credit: 0 }] });
+  assert.match(q.acquisitions.find((x) => x.numero === 'A5').cause, /double passage/);
 });
