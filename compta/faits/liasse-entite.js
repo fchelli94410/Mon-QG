@@ -89,7 +89,11 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
   // causes par case
   if (journal) {
     const lignes = (journal.controles && journal.controles.a_prouver) || [];
-    for (const [n, x] of Object.entries(balance)) if (x.statut !== 'prouve' || lignes.some((y) => y.compte === n)) contaminer(n, `compte ${n} à prouver`);
+    for (const [n, x] of Object.entries(balance)) {
+      if (x.statut === 'prouve' && !lignes.some((y) => y.compte === n)) continue;
+      if (!casesPossibles(n, regles).size) global.push(`compte ${n} à prouver sans case connue`);
+      contaminer(n, `compte ${n} à prouver`);
+    }
     for (const s of journal.statuts || []) {
       if (s.statut === 'prouve') continue;
       const avant = raisons.size;
@@ -104,19 +108,23 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
     for (const x of [n, ...alt]) contaminer(x, `compte ${n} : ${r}`);
   }
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
-  // dépendances : un total qui lit une case à prouver est à prouver (jusqu'à stabilité)
+  const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
+  for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));
+  for (const g of ['resultat', 'dontResultat']) for (const r of regles[g] || []) calcule.add(idCase('2033-B', r.case));
+  /** @type {Map<string, { formulaire: string, cadre: string }>} */ const parId = new Map(LIASSE_CASES.cases.map((x) => [idCase(x.formulaire, x.case), x]));
+  // case calculée = dans le périmètre 2033-A ou 2033-B cadre A ET classée par une règle, un compte ou un total ; toute autre case est
+  // « a-prouver » sans valeur (R6) et un total qui la lit l'est aussi (R2) : jamais lue pour 0
+  const estCalculee = (/** @type {string} */ id) => { const lc = parId.get(id); return !!lc && calcule.has(id) && (lc.formulaire === '2033-A' || (lc.formulaire === '2033-B' && lc.cadre.startsWith('A'))); };
+  // dépendances : un total qui lit une case à prouver ou non calculée est à prouver (jusqu'à stabilité)
   for (let change = true; change;) {
     change = false;
     for (const [id, d] of Object.entries(TOTAUX)) {
-      const sources = [...(d.plus || []), ...(d.moins || [])].filter((x) => raisons.has(x));
+      const sources = [...(d.plus || []), ...(d.moins || [])].filter((x) => raisons.has(x) || !estCalculee(x));
       if (d.comptes) for (const p of d.comptes) for (const [n, x] of Object.entries(balance)) if (n.startsWith(p) && x.statut !== 'prouve') sources.push(`compte ${n}`);
       for (const s of sources) { const r = `dépend de ${s} à prouver`; if (!(raisons.get(id) || []).includes(r)) { marquer(id, r); change = true; } }
     }
   }
 
-  const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
-  for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));
-  for (const g of ['resultat', 'dontResultat']) for (const r of regles[g] || []) calcule.add(idCase('2033-B', r.case));
   const valeur = (/** @type {string} */ id) => { const [f, k] = id.split('|'); const v = f === '2033-A' ? (k in c.A ? c.A[k] : c.dontA[k]) : (k in c.B ? c.B[k] : c.dontB[k]); return v || 0; };
 
   // valeur de l'appli : null pour une case à prouver dont rien n'est connu (journal absent, aucun compte, ou un total dont une
@@ -128,7 +136,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
     let v = /** @type {number | null} */ (arrondiEuro(valeur(id)));
     const aProuver = global.length > 0 || raisons.has(id);
     if (!journal) v = null;
-    else if (aProuver && id in TOTAUX) { const d = TOTAUX[id]; if ([...(d.plus || []), ...(d.moins || [])].some((x) => calcule.has(x) && appliDe(x) === null)) v = null; }
+    else if (aProuver && id in TOTAUX) { const d = TOTAUX[id]; if ([...(d.plus || []), ...(d.moins || [])].some((x) => !estCalculee(x) || appliDe(x) === null)) v = null; }
     else if (aProuver && !((contributeurs.get(id) || 0) > 0)) v = null;
     memo.set(id, v); return v;
   };
@@ -139,7 +147,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
     const lisible = !!p && (p.etat === 'imprime' || p.etat === 'vide-ancre') && Number.isInteger(p.centimes) && /** @type {number} */ (p.centimes) % 100 === 0;
     const imprime = lisible ? /** @type {number} */ (p && p.centimes) / 100 : null;
     const base = { imprime, juge: 'a-verifier', raison_juge: RAISON_JUGE, cause: null };
-    if (!calcule.has(id) || !['2033-A', '2033-B'].includes(lc.formulaire) || (lc.formulaire === '2033-B' && !lc.cadre.startsWith('A'))) {
+    if (!estCalculee(id)) {
       cases[id] = { ...base, appli: null, statut: 'a-prouver', raison: raisonHors(lc) }; continue;
     }
     const r = [...global, ...(raisons.get(id) || [])];

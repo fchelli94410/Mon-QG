@@ -177,3 +177,15 @@ test('C2-2b1b-11 (relecture code, GRAVE) : jamais un 0 par défaut sur un total 
   assert.equal(alt.cases['2033-A|044'].statut, 'a-prouver');
   assert.equal(run().cases['2033-A|044'].appli, 0); // total prouvé sans compte : 0 lu, pas par défaut
 });
+
+test('C2-2b1b-12 (relecture code 2) : total qui lit une case sans règle = à prouver sans valeur ; demi-euro négatif arrondi loin de zéro ; compte à prouver sans case', () => {
+  const r = run();
+  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094']) if (r.cases[id]) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); }
+  for (const id of ['2033-A|098', '2033-A|112']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); assert.match(r.cases[id].raison, /dépend de/); }
+  // charge 1 200,50 contre produit 900 : résultat −300,50 → −301 (Math.round donnerait −300)
+  const neg = run(journal({ balance: { '613200': b(120050, 0), '512000': b(190000, 120050) } }), plaquette({ ...BON, '2033-B|270': -301 }));
+  assert.equal(neg.cases['2033-B|270'].appli, -301); // inventé
+  assert.equal(neg.cases['2033-B|270'].statut, 'juste');
+  const r2 = run(journal({ balance: { '109000': b(1000, 1000, 'a-prouver') } }));
+  assert.ok(r2.causes_globales.some((/** @type {string} */ x) => /109000.*sans case/.test(x)));
+});
