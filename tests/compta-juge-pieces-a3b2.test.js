@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { jugerPieces, controlerJuge, relierPieces, VERSION_RELIER } from '../compta/preuves/relier.js';
+import { ecartsJugePieces, etapePieces } from '../compta/preuves/pieces-classement.mjs';
 import { VERSIONS_SANS_OCR_EGALES, versionTexte } from '../compta/preuves/lecture.mjs';
 import { etatOsd } from '../compta/preuves/ocr-page.js';
 
@@ -16,7 +17,7 @@ const JUGE = JSON.parse(readFileSync(new URL('../config/pieces-juge.json', impor
 const MOTIFS = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).piecesBiens.paiements;
 
 // toutes les branches du juge, sur des lignes inventées
-const lignes = 'abcdefghijklmnop'.split('').map((id) => ({ id }));
+const lignes = 'abcdefghijklmnopqrs'.split('').map((id) => ({ id }));
 const r = {
   reliees: [
     { ligne: 'a', dossier: 'Arles', piece: 'p1', plusieurs: false, par: 'nom', hors: null },
@@ -30,6 +31,8 @@ const r = {
   ambigues: [{ ligne: 'f', dossiers: ['Arles', 'Courbevoie'] }],
   candidats: [{ ligne: 'g', dossiers: ['Arles'] }],
   sansPiece: [{ ligne: 'h' }, { ligne: 'i' }, { ligne: 'j' }, { ligne: 'm' }, { ligne: 'n' }, { ligne: 'o' }],
+  // relier-6 : lignes refusées par la règle « facture-datee-nom-non-date » (raison écrite par relierPieces)
+  aProuver: [{ ligne: 'q', dossier: 'Arles', raison: 'recueil-non-decoupe' }, { ligne: 'r', dossier: 'Arles', raison: 'dates-facture-hors-fenetre' }, { ligne: 's', dossier: 'Arles', raison: 'piece-plusieurs-lignes' }],
 };
 const mails = new Map([['h', { complet: true, avecMontant: 0 }], ['i', { complet: true, avecMontant: 1 }], ['j', { complet: false, avecMontant: 0 }], ['n', { complet: true, avecMontant: 0 }]]);
 const de = (v, id) => v.verdicts.find((x) => x.ligne === id);
@@ -41,8 +44,6 @@ test('liste fermée : chaque règle et chaque raison a son id, son texte ; chaqu
   for (const x of JUGE.raisons) for (const k of ['id', 'texte', 'manque', 'cherche']) assert.ok(typeof x[k] === 'string' && x[k].length >= 3, `${x.id} ${k}`);
   const ids = [...JUGE.regles, ...JUGE.raisons].map((x) => x.id);
   assert.equal(new Set(ids).size, ids.length, 'ids uniques');
-  // aucune règle par montant seul (règle 2)
-  for (const x of JUGE.regles) assert.match(x.faits, /mot entier du libellé/, `${x.id} : un 2e fait lu en plus du montant`);
 });
 
 test('deux états seulement : reliee (règle écrite) ou aProuver (raison de la liste fermée) ; « aTrancher » disparu', () => {
@@ -65,7 +66,10 @@ test('deux états seulement : reliee (règle écrite) ou aProuver (raison de la 
   assert.deepEqual([de(v, 'm').verdict, de(v, 'm').raison], ['aProuver', 'nom-non-date']);
   assert.deepEqual([de(v, 'o').verdict, de(v, 'o').raison], ['aProuver', 'mails-non-fouilles']);
   assert.deepEqual([de(v, 'p').verdict, de(v, 'p').raison], ['aProuver', 'non-rapprochee']);
-  assert.deepEqual(v.compte, { reliee: 4, aProuver: 12 });
+  assert.deepEqual([de(v, 'q').verdict, de(v, 'q').raison], ['aProuver', 'recueil-non-decoupe']);
+  assert.deepEqual([de(v, 'r').verdict, de(v, 'r').raison], ['aProuver', 'dates-facture-hors-fenetre']);
+  assert.deepEqual([de(v, 's').verdict, de(v, 's').raison], ['aProuver', 'piece-plusieurs-lignes']);
+  assert.deepEqual(v.compte, { reliee: 4, aProuver: 15 });
   assert.ok(!JSON.stringify(v).includes('aTrancher'));
 });
 
@@ -86,6 +90,8 @@ test('chaque id produit par le juge est dans la liste fermée, et chaque id de l
     { mails, dossiersComplets: false },
     { mails, dossiersComplets: true, pagesBlanches: 1 },
   ]) for (const x of jugerPieces(lignes, r, { ...o, juge: JUGE }).verdicts) vus.add(x.regle || x.raison);
+  // liste des pièces indisponible (r null) : toutes les lignes « à prouver », raison de la liste fermée
+  for (const x of jugerPieces(lignes, null, { juge: JUGE }).verdicts) vus.add(x.regle || x.raison);
   assert.deepEqual([...vus].sort(), [...JUGE.regles, ...JUGE.raisons].map((x) => x.id).sort());
 });
 
@@ -109,7 +115,7 @@ const l = (id, date, montant, libelle = 'PRLV SEPA FOURNISSEUR X') => ({ id, dat
 const facture = (date, ref, total, nom = 'Fournisseur') => `${nom}\nDate ${date}\nRéférence de paiement ${ref}\nTotal à payer ${total} €\n`;
 
 test(`règle « facture-datee-nom-non-date » (${VERSION_RELIER}) : pièce au nom non daté reliée seulement par une facture datée dans son texte + mot entier du libellé`, () => {
-  assert.equal(VERSION_RELIER, 'relier-5');
+  assert.equal(VERSION_RELIER, 'relier-6');
   const horsNom = [p('Arles', 'Factures fournisseur.pdf', facture('10.03.2025', 'ABC123456', '45,95'))]; // inventé
   const r1 = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, horsNom); // inventé
   assert.equal(r1.reliees.length, 1);
@@ -153,11 +159,88 @@ test('FAIBLE du lot A-3b-1 : détection d\'orientation (psm 0) en échec = « in
   assert.match(src, /orientation indisponible/);
 });
 
-test('robot « Classement » : lignes hors règle = erreur bloquante affichée (::error::), aucun « à trancher » dans le journal', () => {
-  const pc = readFileSync(new URL('../compta/preuves/pieces-classement.mjs', import.meta.url), 'utf8');
+// ——— corrections de la relecture du lot A-3b-2 (relier-6) ———
+
+test('aucun lien par montant seul (comportement) : montant exact sans mot du libellé → « à prouver », raison montant-seul, pour chaque règle', () => {
+  const ligne = [l('a', '2025-03-20', -4595, 'CB AUTREMARCHAND')]; // inventé
+  for (const [datees, horsNom] of [
+    [[p('Arles', '2025-03 - Fournisseur.pdf', 'Fournisseur 45,95')], []], // pièce datée par son nom ; inventé
+    [[p('Arles', '2025 - Factures.pdf', facture('10.03.2025', 'ABC123456', '45,95'))], []], // facture datée ; inventé
+    [[p('Arles', '2025 - Factures.pdf', facture('10.03.2025', 'ABC123456', '20,00') + facture('12.03.2025', 'ABC123456', '25,95'))], []], // somme ; inventé
+    [[], [p('Arles', 'Factures fournisseur.pdf', facture('10.03.2025', 'ABC123456', '45,95'))]], // nom non daté ; inventé
+  ]) {
+    const rr = relierPieces(ligne, datees, MOTIFS, horsNom);
+    const v = jugerPieces(ligne, rr, { juge: JUGE });
+    assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison, v.verdicts[0].regle], ['aProuver', 'montant-seul', undefined], JSON.stringify(rr));
+    assert.deepEqual(v.horsRegle, []);
+  }
+});
+
+test('nom non daté (2a) : un PDF qui réunit plusieurs factures (recueil non découpé) → « à prouver », raison recueil-non-decoupe', () => {
+  // le mot du libellé est dans une AUTRE facture du recueil que celle qui porte le montant : jamais relié
+  const recueil = facture('10.03.2025', 'AAA111111', '45,95', 'Autre') + facture('11.03.2025', 'BBB222222', '12,00', 'Fournisseur'); // inventé
+  const rr = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, [p('Arles', 'Recueil.pdf', recueil)]); // inventé
+  assert.equal(rr.reliees.length, 0);
+  const v = jugerPieces([{ id: 'a' }], rr, { juge: JUGE });
+  assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison], ['aProuver', 'recueil-non-decoupe']);
+  assert.deepEqual(v.horsRegle, []);
+});
+
+test('nom non daté (2b) : plusieurs dates lues dans la facture, pas toutes dans −15/+30 jours → « à prouver », raison dates-facture-hors-fenetre', () => {
+  // date d'échéance (ou d'impression) lue après la date de facture : la date retenue n'est pas sûre
+  const t = 'Fournisseur\nDate 10.03.2025\nRéférence de paiement ABC123456\nÉchéance 30.06.2025\nTotal à payer 45,95 €\n'; // inventé
+  const rr = relierPieces([l('a', '2025-07-10', -4595)], [], MOTIFS, [p('Arles', 'Facture.pdf', t)]); // inventé
+  assert.equal(rr.reliees.length, 0);
+  const v = jugerPieces([{ id: 'a' }], rr, { juge: JUGE });
+  assert.deepEqual([v.verdicts[0].verdict, v.verdicts[0].raison], ['aProuver', 'dates-facture-hors-fenetre']);
+  // plusieurs dates distinctes, toutes dans la fenêtre de la ligne : reliée
+  const t2 = 'Fournisseur\nCommande 08.03.2025\nDate 10.03.2025\nRéférence de paiement ABC123456\nTotal à payer 45,95 €\n'; // inventé
+  const r2 = relierPieces([l('a', '2025-03-20', -4595)], [], MOTIFS, [p('Arles', 'Facture.pdf', t2)]); // inventé
+  assert.deepEqual([r2.reliees.length, r2.reliees[0]?.horsNom], [1, true]);
+});
+
+test('nom non daté (2c) : le filtre « mot trop courant » compte TOUTES les pièces (datées et au nom non daté)', () => {
+  // « dupont » écrit dans 3 pièces au nom non daté sur 4 lues : mot trop courant, pas un indice
+  const autres = [1, 2].map((i) => p('Arles', `Note ${i}.pdf`, 'Dupont divers')); // inventé
+  const cible = p('Arles', 'Facture.pdf', facture('10.03.2025', 'ABC123456', '45,95', 'Dupont')); // inventé
+  const datee = p('Arles', '2025-01 - Eau.pdf', 'Eau 10,00'); // inventé
+  const rr = relierPieces([l('a', '2025-03-20', -4595, 'VIR DUPONT')], [datee], MOTIFS, [cible, ...autres]); // inventé
+  assert.deepEqual([rr.reliees.length, rr.candidats.length], [0, 1]);
+});
+
+test('nom non daté (2e) : plusieurs lignes de banque reliées à la même pièce par cette règle → toutes « à prouver », raison piece-plusieurs-lignes', () => {
+  const piece = [p('Arles', 'Facture.pdf', facture('10.03.2025', 'ABC123456', '45,95'))]; // inventé
+  const ls = [l('a', '2025-03-20', -4595), l('b', '2025-03-25', -4595)]; // inventé
+  const rr = relierPieces(ls, [], MOTIFS, piece);
+  assert.equal(rr.reliees.length, 0);
+  const v = jugerPieces(ls.map((x) => ({ id: x.id })), rr, { juge: JUGE });
+  assert.deepEqual(v.verdicts.map((x) => [x.verdict, x.raison]), [['aProuver', 'piece-plusieurs-lignes'], ['aProuver', 'piece-plusieurs-lignes']]);
+  assert.deepEqual(v.horsRegle, []);
+});
+
+test('liste des pièces indisponible (MOYEN 1) : chaque ligne « à prouver » (liste-pieces-indisponible), ::error:: au journal et écart bloquant du robot', async () => {
+  const journal = /** @type {string[]} */ ([]);
+  const attendues = [{ id: 'x#1', date: '2025-03-20', montant: -4595, libelle: 'PRLV FOURNISSEUR', regle: 'r' }]; // inventé
+  const ep = await etapePieces({ an: 2025, attendues, inter: { piecesBiens: {} }, appel: async () => ({ ok: false, erreur: 'panne' }), cache: /** @type {any} */ ({}), versions: { lecture: 'v', fouille: 'f' }, lecteurs: /** @type {any} */ ({}), log: (x) => journal.push(x) });
+  assert.ok(ep.jp, 'le juge rend un état pour chaque ligne');
+  assert.deepEqual(ep.jp.verdicts.map((x) => [x.verdict, x.raison]), [['aProuver', 'liste-pieces-indisponible']]);
+  assert.ok(journal.some((x) => x.startsWith('::error::') && /liste des pièces des biens indisponible/.test(x)), journal.join('\n'));
+  const e = ecartsJugePieces(ep, attendues.length);
+  assert.equal(e.length, 1);
+  assert.match(e[0], /liste des pièces des biens indisponible/);
+});
+
+test('robot « Classement » : écart bloquant du juge calculé par ecartsJugePieces (exécuté), 0 écart seulement si 0 ligne hors règle', () => {
+  const ok = { lp: { ok: true }, jp: { horsRegle: [] } };
+  assert.deepEqual(ecartsJugePieces(ok, 3), []);
+  assert.match(ecartsJugePieces({ lp: { ok: true }, jp: { horsRegle: [{ ligne: 'a' }, { ligne: 'b' }] } }, 3)[0], /2 ligne\(s\) classée\(s\) hors règle/);
+  // juge sans liste fermée lue (horsRegle null) ou juge absent : toutes les lignes hors règle
+  assert.match(ecartsJugePieces({ lp: { ok: true }, jp: { horsRegle: null } }, 3)[0], /3 ligne\(s\) classée\(s\) hors règle/);
+  assert.match(ecartsJugePieces({ lp: { ok: true }, jp: null }, 3)[0], /3 ligne\(s\) classée\(s\) hors règle/);
+  assert.match(ecartsJugePieces(null, 3)[0], /3 ligne\(s\) classée\(s\) hors règle/);
+  // le robot compte chaque écart rendu (script à réseau : seul l'appel est vérifié dans le source)
   const cl = readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8');
-  assert.match(pc, /::error::juge des pièces/);
-  assert.match(cl, /horsRegle/);
-  assert.ok(!/aTrancher|à trancher/.test(pc));
+  assert.match(cl, /for \(const m of ecartsJugePieces\(ep, attendues\.length\)\) \{ bloquants\+\+;/);
+  assert.ok(!/aTrancher|à trancher/.test(readFileSync(new URL('../compta/preuves/pieces-classement.mjs', import.meta.url), 'utf8')));
   assert.ok(!/aTrancher/.test(readFileSync(new URL('../compta/preuves/relier.js', import.meta.url), 'utf8')));
 });

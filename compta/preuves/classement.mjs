@@ -20,7 +20,7 @@ import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { lirePieceJointe } from './pj.js';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
-import { etapePieces } from './pieces-classement.mjs';
+import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
@@ -156,8 +156,9 @@ async function main() {
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
   const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
-  // lot A-3b-2 : une ligne « pièce » ni reliée par une règle écrite, ni « à prouver » avec une raison de la liste fermée = bloquant
-  if (ep.jp && (!ep.jp.horsRegle || ep.jp.horsRegle.length)) { bloquants++; console.log(`ÉCART juge des pièces : ${ep.jp.horsRegle ? ep.jp.horsRegle.length : attendues.length} ligne(s) classée(s) hors règle`); }
+  // lot A-3b-2 : une ligne « pièce » ni reliée par une règle écrite, ni « à prouver » avec une raison de la liste fermée = bloquant ;
+  // liste des pièces indisponible = bloquant aussi (relecture, MOYEN 1)
+  for (const m of ecartsJugePieces(ep, attendues.length)) { bloquants++; console.log(`ÉCART juge des pièces : ${m}`); }
   console.log(`mémoire du robot : ${cache.compte.lus} clés lues (${cache.compte.trouves} trouvées), ${cache.compte.ecrits} rangées (dont ${cache.compte.chiffrees} chiffrées : secret ou texte long), ${cache.compte.refuses} refusées, ${cache.compte.secrets} à secret, ${cache.compte.erreurs} appel(s) en erreur ; motifs de non-rangement : ${Object.entries(cache.compte.motifs).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun'}`);
   t0 = Date.now();
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }

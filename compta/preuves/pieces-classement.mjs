@@ -43,7 +43,13 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   const bilan = (/** @type {string} */ etape, /** @type {number} */ t0, /** @type {Record<string, number>} */ c) => log(`bilan ${etape} : ${Math.round((horloge() - t0) / 1000)} s, ${Object.entries(c).map(([k, n]) => `${k} ${n}`).join(', ')}`);
   let t0 = horloge();
   const lp = await course(appel(`op=piecesbiens&an=${an}`), D.liste, { ok: false, erreur: 'liste trop longue (3 min)' });
-  if (!lp.ok) { log(`pièces des biens : liste indisponible (${sansChiffre(lp.erreur)})`); return { lp, jp: null, r: null }; }
+  if (!lp.ok) {
+    // relecture du lot A-3b-2 (MOYEN 1) : sans liste, chaque ligne « à prouver » (liste-pieces-indisponible) et écart bloquant
+    log(`pièces des biens : liste indisponible (${sansChiffre(lp.erreur)})`);
+    const jp = jugerPieces(attendues, null, { juge: JUGE_PIECES });
+    for (const m of ecartsJugePieces({ lp, jp }, attendues.length)) log(`::error::juge des pièces : ${m}`);
+    return { lp, jp, r: null };
+  }
   /** pièce d'un bien en parts de 3 Mo, vérifiée par l'empreinte de la pièce entière ; null si injoignable */
   const telecharger = async (/** @type {any} */ x) => {
     try {
@@ -149,7 +155,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   log(`pièces lues rangées en base (lot 14) : ${rb.envoyees} envoyées, ${rb.rangees} rangées, ${rb.refusees} refusées, ${rb.textes} textes gardés, ${rb.sansDate} sans date de modification, ${rb.erreurs} envoi(s) en erreur`);
   bilan('pièces des biens', t0, { listées: cp.listes, 'déjà en base': cp.enBase, téléchargées: cp.telecharges, relues: cp.relus, OCR: cp.ocr, injoignables: cp.injoignables });
   const injoignables = cp.injoignables;
-  // relier-5 : PDF rangés au nom non daté reliés seulement par leurs factures datées dans le texte
+  // relier-5/6 : PDF rangés au nom non daté reliés seulement par leurs factures datées dans le texte
   const r = relierPieces(attendues, lues, inter.piecesBiens?.paiements, horsNomLus.filter((x) => x.pdf));
   const parDossier = Object.entries(r.reliees.reduce((/** @type {Record<string, number>} */ a, x) => ({ ...a, [x.dossier]: (a[x.dossier] || 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(', ');
   const regleDe = new Map(attendues.map((x) => [x.id, x.regle]));
@@ -280,10 +286,24 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1; else if (x.regle) regles[x.regle] = (regles[x.regle] || 0) + 1;
   const liste = (/** @type {Record<string, number>} */ o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ');
   // lot A-3b-2 : 0 ligne classée hors règle, sinon erreur bloquante (ids seulement, jamais de montant ni de libellé)
-  if (!jp.horsRegle || jp.horsRegle.length) log(`::error::juge des pièces : ${jp.horsRegle ? jp.horsRegle.length : attendues.length} ligne(s) classée(s) hors règle (ni règle de lien écrite, ni raison de la liste fermée config/pieces-juge.json)`);
+  for (const m of ecartsJugePieces({ lp, jp }, attendues.length)) log(`::error::juge des pièces : ${m}`);
   log(`juge des lignes « pièce » (étape 5, ${JUGE_PIECES.version}) : reliées ${jp.compte.reliee} (par règle : ${liste(regles) || 'aucune'}), à prouver ${jp.compte.aProuver} (par raison : ${liste(raisons) || 'aucune'} ; « aucune-piece » = prudence, non déductible) ; hors règle ${jp.horsRegle ? jp.horsRegle.length : '?'} ; OCR : ${piecesBlanches} pièce(s) à page blanche, ${sansOrientation} page(s) à orientation indisponible ; pièces rangées toutes lues : ${dossiersComplets ? 'oui' : `non (${horsNomIllisibles} fichier(s) au nom non daté dans un format non lu, ${nomsSansFenetre} à date de nom impossible, ${lp.dossiersNonLus ?? '?'} sous-dossier(s) non lus, ${sansVraiTexte} sans vrai texte (OCR vide), ${ocrPartiels} scan(s) lus en partie, ${injoignables} injoignables, ${lp.dossiersEnErreur ?? '?'} dossier(s) en erreur)`} ; fichiers au nom non daté : ${(lp.horsNom || []).length} (${horsNomAnnee} hors de l'année par leur nom, ${horsNomLus.length} lus, ${horsNomIllisibles} non lus en entier${Object.keys(causesHorsNom).length ? ` : ${liste(causesHorsNom)}` : ''}) ; mails fouillés pour ${mails.size}/${aFouiller.length} ligne(s) sans pièce rangée (montant trouvé ${mailsAvec}, fouille non finie ${mailsNonFinis}${mailsNonFinis ? ` (lignes par cause : ${Object.entries(causesNonFinies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; ${erreursMails} appel(s) en erreur après reprise${erreursMails ? ` : ${Object.entries(causesMails).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''} ; pièces jointes lues par le robot : ${pjLues.length}, en entier ${pjLues.filter((x) => x.complet).length}${Object.keys(causesPJ).length ? ` (non lues en entier, par cause : ${liste(causesPJ)})` : ''})`);
-  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
+  log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, refusées par la règle au nom non daté ${r.aProuver.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   return { lp, jp, r, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
+}
+
+/**
+ * Écarts bloquants du juge des pièces (lot A-3b-2), comptés par le robot « Classement » (mots fixes, aucun montant ni libellé) :
+ * liste des pièces indisponible (aucune ligne jugée sur pièces), ou lignes classées hors règle (ni règle de lien écrite, ni raison
+ * de la liste fermée config/pieces-juge.json). Sans juge rendu, ou sans liste fermée lue : toutes les lignes hors règle.
+ * @param {any} ep résultat d'etapePieces @param {number} n nombre de lignes « pièce » @returns {string[]}
+ */
+export function ecartsJugePieces(ep, n) {
+  /** @type {string[]} */ const e = [];
+  if (ep?.lp && !ep.lp.ok) e.push(`liste des pièces des biens indisponible : ${n} ligne(s) « pièce » à prouver sans recherche`);
+  const h = ep?.jp?.horsRegle;
+  if (!Array.isArray(h) || h.length) e.push(`${Array.isArray(h) ? h.length : n} ligne(s) classée(s) hors règle (ni règle de lien écrite, ni raison de la liste fermée config/pieces-juge.json)`);
+  return e;
 }
 
 /**
