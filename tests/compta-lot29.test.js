@@ -126,7 +126,7 @@ test('2033-A, 2033-C, 2033-D, 39 C : valeurs du FEC, statuts, contrôles lus, ac
   assert.equal(sansPrec.cases.find((/** @type {any} */ x) => x.case === '39C-B').statut, 'a-prouver');
 });
 
-test('2033-A : contrôles lus (180 = 110 − 112, disponibilités sans compte de banque, 195 > 156)', () => {
+test('2033-A : contrôles lus (180 = 110 − 112, disponibilités sans compte de banque, 195 > 176)', () => {
   const b = B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 0, deduire: 0 } });
   const run = (/** @type {string} */ page) => liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': page }, prec39c: null, accuseOk: true }).cases;
   const c = (/** @type {any[]} */ cs, /** @type {string} */ k) => cs.find((x) => x.case === k);
@@ -208,6 +208,12 @@ test('relecture 2 : tests bloquants des liens 2033-C, du contrôle 195 ≤ 176, 
   const cz = (/** @type {any} */ x) => x.causes.map((/** @type {any} */ y) => y.cause).join();
   assert.doesNotMatch(cz(c(cs('1 000'), '496')), /496 lue ≠/);
   assert.match(cz(c(cs('1 050'), '496')), /496 lue ≠ case 044 lue/, '496 se compare à 044, jamais à 110');
+  // 576 se compare à 048 (Total I amortissements), jamais à 112 (actif circulant déprécié : 112 ≠ 048)
+  const pageA2 = ['DGFiP N° 2033-A-SD', '  Total I (5)   044   1 000 048   400', '  Total général   110   1 050 112   450'].join('\n');
+  const c576 = (/** @type {string} */ v) => c(liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, prec39c: null, accuseOk: true,
+    pages: { '2033-A': pageA2, '2033-C': ['DGFiP N° 2033-C', `  Constructions 520   ${v} 522   524   526   ${v}`, `  TOTAL 570   ${v} 572   574   576   ${v}`].join('\n') } }).cases, '576');
+  assert.doesNotMatch(cz(c576('400')), /576 lue ≠/);
+  assert.match(cz(c576('450')), /576 lue ≠ case 048 lue/);
   // 195 : entre 156 et 176 = rien ; au-dessus de 176 = contrôle
   assert.notEqual(c(run({ plusUnAn: '345' }, {}), '195').statut, 'controle-different');
   assert.equal(c(run({ plusUnAn: '351' }, {}), '195').statut, 'controle-different');
