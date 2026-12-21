@@ -134,3 +134,36 @@ test('C2-2b2-6 : accès réservé au robot du journal, route POST vers rangerLia
   const acces = readFileSync(new URL('../api/_compta_acces.js', import.meta.url), 'utf8');
   assert.match(acces, /liasseentite: JOURNAL/);
 });
+
+test('C2-2b2-7 (relecture code) : chaque compteur de la réponse et de la ligne du robot vient du bon champ ; plaquette à 2 documents même remplie = non lue ; année < 2000 refusée', async () => {
+  // journal avec un statut sans compte (cause globale), plaquette avec une case illisible et un écart
+  const j = { ...journal(AN), statuts: [{ quoi: 'courus', statut: 'a-prouver', raison: 'x' }] };
+  const l = plaquette(1); l.cases['2033-A|010'] = { etat: 'illisible', raison: 'x' };
+  const faits = await base({ j: journal(AN), l });
+  const r = await run(faits);
+  const c = (await faits.jeuActif('liasse-appli-chelsy', AN)).valeur;
+  assert.ok(r.illisibles > 0 && r.illisibles === c.compteur.par_statut.illisible);
+  assert.equal(r.causes_globales, 0);
+  const f2 = await base({ j, l });
+  const r2 = await run(f2);
+  const c2 = (await f2.jeuActif('liasse-appli-chelsy', AN)).valeur;
+  assert.ok(r2.causes_globales > 0); assert.equal(r2.causes_globales, c2.causes_globales.length);
+  assert.equal(r2.sans_cause, c2.compteur.sans_cause);
+  // deux documents avec cases remplies : non lue
+  const deux = plaquette(1); deux.docs = [...deux.docs, `doc:${'b'.repeat(64)}:v`];
+  const r3 = await run(await base({ j: journal(AN), l: deux }));
+  assert.equal(r3.plaquette, false); assert.equal(r3.justes, 0);
+  await assert.rejects(() => rangerLiasseEntite(1999, 'CHELSY', { faits }));
+  // ligne du robot : champs différents et non nuls, oui/non croisés
+  for (const [jr, pl] of [[true, false], [false, true]]) {
+    /** @type {string[]} */ const log = [];
+    const rep = { ok: true, deja: true, total: 9, justes: 1, a_prouver: 2, ecarts: 3, illisibles: 4, sans_cause: 5, causes_globales: 6, journal: jr, plaquette: pl, ecrites: 0 };
+    assert.equal(await journalEntite(AN, 'CHELSY', appel([], { liasse: rep }), (m) => log.push(m), JCFG), 0);
+    assert.ok(log.includes(`liasse appli CHELSY ${AN} : 1 justes sur 9, 2 à prouver, 3 écart(s) (5 sans cause), 4 illisible(s), 6 cause(s) globale(s), journal ${jr ? 'oui' : 'non'}, plaquette ${pl ? 'oui' : 'non'} (inchangé)`), log.join('\n'));
+  }
+  // plaquette en erreur à ce passage : liasse appli non appelée, code 1
+  /** @type {string[]} */ const vus = [];
+  const err = async (/** @type {string} */ q) => (/sorte=liasse/.test(q) ? { ok: false, erreur: 'PDF trop gros' } : appel(vus)(q));
+  assert.equal(await journalEntite(AN, 'CHELSY', err, () => {}, JCFG), 1);
+  assert.ok(!vus.some((q) => q.startsWith('op=liasseentite')));
+});
