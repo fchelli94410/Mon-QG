@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-S31",
+  "objet": "contrôle des soldes de banque du journal d'entité au 31/12 par le solde prouvé du jeu des relevés (demande du coordinateur, action 38)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant aad27f50ee5935a6e",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e325769c0376bd7eef8b8ae9ca14a1777c71fa60",
+  "relu": "5b252007f35cec29d0f4f8fd1d96f8774bd13d17",
+  "rapport": "docs/lots/LOT-chelsyC2-S31-relecture.md",
+  "rapport_sha256": "77a94ef6b52ccb8ab86815f6a042d84e8779d9db85e1470ec57676b9ec125e5a"
+}

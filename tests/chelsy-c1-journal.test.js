@@ -226,3 +226,25 @@ test('37c-2 : avoir sans clôture : de N = charge diminuée (sens inversé), de 
   assert.ok(!r2.statuts.some((x) => x.quoi === 'facture 00000020'));
   assert.ok(run(av('2030-01-10', '2029-12-31')).statuts.some((x) => x.quoi === 'facture 00000020' && x.statut === 'a-prouver'));
 });
+
+test('C2-S31 : solde au 31/12 prouvé par le jeu des relevés (règle 7) = contrôle daté du 31/12 ; sans lui, dernier relevé arrêté avant', () => {
+  const avec = { comptes: RL.comptes.map((c) => (c.compte === 'chelsy-ca-excedent' ? { ...c, solde_31_12: 70300 } : c)) };
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: avec, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const exc = r.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent');
+  assert.deepEqual([exc.date, exc.attendu, exc.egal], ['2029-12-31', 70300, true]);
+  const faux = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: { comptes: RL.comptes.map((c) => (c.compte === 'chelsy-ca-excedent' ? { ...c, solde_31_12: 70301 } : c)) }, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const e2 = faux.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent');
+  assert.deepEqual([e2.date, e2.egal], ['2029-12-31', false]);
+  const sans = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  assert.equal(sans.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent').date, '2029-11-30');
+});
+
+test('C2-S31-2 (relecture) : solde au 31/12 entier mais point à prouver ouvert sur le compte, ou null = repli daté du dernier relevé', () => {
+  const comptes = RL.comptes.map((c) => (c.compte === 'chelsy-ca-excedent' ? { ...c, solde_31_12: 70300 } : c));
+  const ouvert = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: { comptes, a_prouver: [{ compte: 'chelsy-ca-excedent', doc: null, raison: 'relevé en double' }] }, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  assert.equal(ouvert.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent').date, '2029-11-30');
+  const autre = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: { comptes, a_prouver: [{ compte: 'chelsy-ca-courant', doc: null, raison: 'x' }] }, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  assert.equal(autre.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent').date, '2029-12-31');
+  const nul = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: { comptes: RL.comptes.map((c) => (c.compte === 'chelsy-ca-excedent' ? { ...c, solde_31_12: null } : c)) }, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  assert.equal(nul.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent').date, '2029-11-30');
+});
