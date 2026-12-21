@@ -240,3 +240,14 @@ test('action 41b (relecture 2) : payeur douteux (copies divergentes, IFU illisib
   const colonnes = doc(ifuUn('', '17   500'), 'montants-preremplis', 'un').f;
   assert.ok(colonnes.aProuver.some((a) => /plusieurs colonnes/.test(a.raison)));
 });
+
+test('action 41b (relecture 3) : déclaration douteuse (ligne illisible, total différent des payeurs) : case et payeurs absents à prouver, jamais complet', () => {
+  const docs = [doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d, doc(ifuDeux('333333333 00033', '0.40'), 'recap-interets', 'trois').d];
+  const coupe = lectureDeclaration(faitsDeclaration({ texte: DECL.replace(`${DEUX} - BANQUE DEUX : 12 euros`, `${DEUX} - BANQUE DEUX AU NOM\nTRES LONG : 12 euros`), octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
+  const j = jeu(docs, coupe);
+  assert.equal(j.complet, false);
+  assert.equal(j.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
+  assert.equal(j.lignes.find((/** @type {any} */ x) => x.siret === TROIS && x.case === '2TR').statut, 'à prouver', 'payeur « absent » peut-être la ligne illisible');
+  const total = lectureDeclaration(faitsDeclaration({ texte: DECL.replace('Total : 30 euros', 'Total : 31 euros'), octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
+  assert.equal(jeu(docs, total).cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
+});

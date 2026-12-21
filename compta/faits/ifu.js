@@ -46,6 +46,8 @@ export const LECTEURS = {
     { case: '2DC', re: L('Revenus des actions et parts \\(crédit d\'impôt inclus\\)\\.{3,}\\s*DC') },
     { case: '2TR', re: L('Produits de placement à revenu fixe \\.{3,}\\s*TR') },
     { case: '2BH', re: L('Revenus déjà soumis aux prélèvements sociaux\\.{3,}\\s*BH') },
+    // deux lignes distinctes imprimées chacune avec le renvoi « CK » : la notice de la 2042 fait de 2CK la somme des crédits
+    // à reporter (prélèvement forfaitaire et autres crédits restituables) ; ce ne sont pas un détail et son total
     { case: '2CK', re: L('Crédits d\'impôt restituables \\.{3,}\\s*CK') },
     { case: '2CK', re: L('Crédits d\'impôt prélèvement restituable \\.{3,}\\s*CK') }
   ],
@@ -213,7 +215,10 @@ export function jeuIfu(an, e, maintenant) {
   const admin = (e.juge && e.juge.admin) || {};
   // relecture 41b (GRAVE) : sans déclaration rangée, rien n'est jugé (aucun contrôle compté juste contre rien)
   const casesJugees = e.juge ? CASES_IFU : [];
-  const siretsDecl = new Set(Object.values(admin).flatMap((a) => a.payeurs.map((p) => p.siret)));
+  // relecture 3 (GRAVE) : une case dont la déclaration n'est pas sûre (une ligne illisible quelconque de la déclaration, ou total
+  // imprimé des informations de l'administration absent ou différent de la somme des payeurs lus) n'est jamais jugée juste
+  const declDouteuse = declIllisibles.size > 0;
+  const doute = (/** @type {string} */ k) => declDouteuse || (admin[k] ? admin[k].total === null || admin[k].payeurs.reduce((x, p) => x + p.montant, 0) !== admin[k].total : false);
   for (const k of casesJugees) {
     const decl = admin[k] ? admin[k].payeurs : [];
     for (const p of decl) {
@@ -228,6 +233,8 @@ export function jeuIfu(an, e, maintenant) {
     // IFU d'un payeur que la déclaration ne porte pas pour cette case : un montant non nul = oubli (écart)
     for (const [s, i] of parPayeur) {
       if (decl.some((p) => p.siret === s)) continue;
+      // relecture 3 (MOYEN) : déclaration douteuse sur cette case : un payeur « absent » est peut-être la ligne illisible
+      if (doute(k) && (i.cases[k] !== undefined || i.vides.includes(k))) { lignes.push({ case: k, siret: s, ifu: i.cases[k] ?? null, declaration: null, statut: 'à prouver', raison: 'déclaration douteuse sur cette case (ligne illisible ou total différent des payeurs)' }); continue; }
       if (i.douteux) { lignes.push({ case: k, siret: s, ifu: null, declaration: null, statut: 'à prouver', raison: 'IFU du payeur illisible ou en copies différentes' }); continue; }
       const v = i.cases[k];
       // relecture 41b (GRAVE) : une case que la mise en page de l'IFU n'imprime pas ne donne aucune ligne (ni juste ni écart) ;
@@ -246,9 +253,9 @@ export function jeuIfu(an, e, maintenant) {
   for (const k of casesJugees) {
     const l = lignes.filter((x) => x.case === k);
     const caseDecl = e.juge && Number.isInteger(e.juge.cases[k]) ? e.juge.cases[k] : null;
-    if (!l.length && caseDecl === null && !inconnu && !declIllisibles.has(k)) continue;
+    if (!l.length && caseDecl === null && !inconnu && !doute(k)) continue;
     if (inconnu) { cases.push({ case: k, statut: 'à prouver', raison: 'un IFU sans SIRET lu : payeur inconnu' }); continue; }
-    if (declIllisibles.has(k)) { cases.push({ case: k, statut: 'à prouver', raison: 'ligne illisible de la déclaration sur cette case' }); continue; }
+    if (doute(k)) { cases.push({ case: k, statut: 'à prouver', raison: 'déclaration douteuse sur cette case (ligne illisible ou total différent des payeurs)' }); continue; }
     if (l.some((x) => x.statut === 'à prouver')) { cases.push({ case: k, statut: 'à prouver', raison: 'un payeur au moins sans montant d\'IFU' }); continue; }
     const somme = l.reduce((s, x) => s + (x.ifu === null ? 0 : euros(x.ifu) * 100), 0);
     cases.push(somme === (caseDecl ?? 0) ? { case: k, statut: 'juste' } : { case: k, statut: 'écart', raison: 'somme des IFU arrondis différente de la case déclarée' });
