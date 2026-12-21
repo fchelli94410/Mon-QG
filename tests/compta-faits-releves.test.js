@@ -268,3 +268,11 @@ test('lot base 4a : chercher_base table « soldes » : solde au 31/12 par compte
   assert.equal(cb2.somme_centimes, 0, 'solde à prouver jamais compté');
   assert.match(cb2.incomplet, /fin d'année non couverte/);
 });
+
+test('lot base 4a (relecture, MOYEN 1) : solde calculé mais point à prouver ouvert sur le compte = « à prouver », jamais « prouvé »', async () => {
+  const valeur = { complet: false, compteurs: {}, a_prouver: [{ compte: 'ca-fictif', doc: 'doc:x', raison: 'faits ≠ journal de banque' }],
+    comptes: [{ compte: 'ca-fictif', banque: 'CA', solde_31_12: 4200, solde_ouverture: 100, releves: [1] }, { compte: 'lcl-fictif', banque: 'LCL', solde_31_12: 900, solde_ouverture: 0, releves: [1] }] };
+  const faux = /** @type {any} */ ({ jeuActif: async () => ({ cle: 'jeu:releves:2025:x', valeur }) });
+  const r = await lignesSoldes(2025, faux);
+  assert.deepEqual(r.lignes.map((/** @type {any} */ l) => [l.compte, l.statut, l.montant_verifie]), [['ca-fictif', 'a-prouver', false], ['lcl-fictif', 'prouve', true]]);
+});

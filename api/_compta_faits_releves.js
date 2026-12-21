@@ -107,8 +107,12 @@ export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat())) {
   const actif = await faits.jeuActif('releves', an);
   if (!actif) return { jeu: null, complet: false, compteurs: null, a_prouver: [], lignes: [] };
   const j = actif.valeur;
-  const lignes = j.comptes.map((/** @type {any} */ c) => ({ compte: c.compte, banque: c.banque, montant: c.solde_31_12, montant_verifie: c.solde_31_12 !== null,
-    statut: c.solde_31_12 === null ? 'a-prouver' : 'prouve', solde_ouverture: c.solde_ouverture, releves: c.releves.length,
-    raisons: j.a_prouver.filter((/** @type {any} */ x) => x.compte === c.compte).map((/** @type {any} */ x) => x.raison) }));
+  // relecture lot 4a (MOYEN 1) : « prouvé » seulement si le solde est calculé ET qu'aucun point à prouver de ce compte ne reste ouvert
+  const lignes = j.comptes.map((/** @type {any} */ c) => {
+    const raisons = j.a_prouver.filter((/** @type {any} */ x) => x.compte === c.compte).map((/** @type {any} */ x) => x.raison);
+    const prouve = c.solde_31_12 !== null && !raisons.length;
+    return { compte: c.compte, banque: c.banque, montant: c.solde_31_12, montant_verifie: prouve,
+      statut: prouve ? 'prouve' : 'a-prouver', solde_ouverture: c.solde_ouverture, releves: c.releves.length, raisons };
+  });
   return { jeu: actif.cle, complet: j.complet, compteurs: j.compteurs, a_prouver: j.a_prouver, lignes };
 }
