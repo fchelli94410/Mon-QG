@@ -195,3 +195,26 @@ test('relecture 1 : chercher_base périmée si l\'accusé ou la plaquette de l\'
   const s = readFileSync('api/_compta_base.js', 'utf8');
   assert.match(s, /l\.prec_sha \|\| null\) !== \(jp \? jp\.sha256/); assert.match(s, /l\.accuse_sha \|\| null\) !== \(ja \? ja\.sha256/);
 });
+
+test('relecture 2 : tests bloquants des liens 2033-C, du contrôle 195 ≤ 176, de H N-1 = B N et du motif de l\'accusé', () => {
+  const b = B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 0, deduire: 0 } });
+  const base = { brut: '1 000', amort: '400', net: '600', capital: '300', resultat: '(50)', total1: '250', emprunts: '340', fourn: '10', total3: '350', total: '600' };
+  const run = (/** @type {any} */ o, /** @type {any} */ pages, prec = null, accuseOk = true) => liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': page2033A({ ...base, ...o }), ...pages }, prec39c: prec, accuseOk }).cases;
+  const c = (/** @type {any[]} */ cs, /** @type {string} */ k) => cs.find((x) => x.case === k);
+  // actif circulant de 50 : 110 = 1 050 ≠ 044 = 1 000 ; 2033-C : 496 = 1 000 = 044 (juste), puis 496 = 1 050 = 110 (faux)
+  const pageA = page2033A({ ...base, dispo: '50' }).replace(/(Total II\s+)096   098/, '$1096   50 098').replace(/110   1 000 112/, '110   1 050 112').replace(/(Total général \(I \+ II\)\s+110   1 050 112   400)   600/, '$1   650');
+  const pageC = (/** @type {string} */ v) => ['DGFiP N° 2033-C', `  Constructions 430   ${v} 432   434   436   ${v}`, `  TOTAL 490   ${v} 492   494   496   ${v}`, '  Constructions 520   400 522   524   526   400', '  TOTAL 570   400 572   574   576   400'].join('\n');
+  const cs = (/** @type {string} */ v) => liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': pageA, '2033-C': pageC(v) }, prec39c: null, accuseOk: false }).cases;
+  const cz = (/** @type {any} */ x) => x.causes.map((/** @type {any} */ y) => y.cause).join();
+  assert.doesNotMatch(cz(c(cs('1 000'), '496')), /496 lue ≠/);
+  assert.match(cz(c(cs('1 050'), '496')), /496 lue ≠ case 044 lue/, '496 se compare à 044, jamais à 110');
+  // 195 : entre 156 et 176 = rien ; au-dessus de 176 = contrôle
+  assert.notEqual(c(run({ plusUnAn: '345' }, {}), '195').statut, 'controle-different');
+  assert.equal(c(run({ plusUnAn: '351' }, {}), '195').statut, 'controle-different');
+  // H de l'an dernier ≠ B lu cette année : contrôle (sans accusé, la correspondance ne masque rien)
+  const b39 = c(run({}, { '39C': page39C({ B: '31', D: '31', G: '30', H: '1' }) }, page39C({ B: '30', D: '30', H: '30' }), false), '39C-B');
+  assert.match(b39.causes.map((/** @type {any} */ x) => x.cause).join(), /ligne B lue ≠ ligne H/);
+  assert.ok(b39.causes.length >= 2);
+  // motif de l'accusé cherché après la date du nom
+  assert.equal(choisirAccuse(['2025-06-01 - ar lmnp 2024.pdf'], { motif: ['ar lmnp', '2025'] }).nom, null);
+});

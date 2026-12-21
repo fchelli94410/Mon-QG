@@ -3,8 +3,9 @@
 // Fonctions pures, sans IA ni réseau : lecture des pages de la liasse déposée (texte « pdftotext -layout » envoyé par le robot, empreinte
 // contrôlée par le serveur) et de l'accusé de dépôt EDI-TDFC. Aucune valeur n'est déduite : une case non lue est « illisible ».
 //  - lireLignesCodes : formulaire en lignes de codes (2033-A actif, 2033-C, 2033-D) : sur une ligne, chaque code est suivi de sa
-//    valeur ; « 312 130 432 » = valeur 312 130 puis le code 432 quand 432 est le code attendu suivant et n'est imprimé nulle part
-//    ailleurs sur la ligne ; code suivi du code suivant = 0 ; champ qui n'est ni un nombre ni un code = « illisible » ;
+//    valeur ; « 312 130 432 » = valeur 312 130 puis le code 432 quand 432 est le code attendu suivant ; chaque code de la rangée
+//    imprimé une seule fois sur toute la page (sinon deux lectures possibles : rangée « illisible ») ; code suivi du code suivant = 0 ;
+//    champ qui n'est ni un nombre ni un code = « illisible » ;
 //  - lireColonnes : passif 2033-A (colonnes N et N-1 par le bord droit lu sur la page, comme le lot 28) ;
 //  - lireRenvois : renvois du bas de la 2033-A (une seule colonne : premier nombre après le code) ;
 //  - lire39C : état de suivi 39 C, lignes A à H, nombre de la colonne « Total » (dernier nombre de la ligne) ;
