@@ -7,9 +7,9 @@
 //  2. sinon écriture = pièce du domaine LMNP au même montant (signé : dépense positive, avoir négatif) datée du jour de
 //     l'écriture ou de sa date de pièce (le FEC du cabinet est daté à la facture), chaque pièce une fois : égal si la pièce est
 //     reliée à une ligne de banque (base-liens), sinon écart « a-prouver » (pièce sans paiement relié) ;
-//  2 bis (lot 23). sinon pièce LMNP de l'exercice au même montant, datée à au plus cfg.fenetreJours jours, dont un mot
-//     du nom du vendeur imprimé (avant une parenthèse, formes juridiques retirées) est dans le libellé de l'écriture en mot
-//     entier, dont au moins un distinctif (ni mot de métier, ni nom d'un bien de la config), seule candidate dans les deux sens (aucune autre écriture restante ne l'a pour candidate) (le cabinet date
+//  2 bis (lot 23). sinon pièce LMNP de l'exercice au même montant, datée à au plus cfg.fenetreJours jours, dont tous les
+//     mots du nom du vendeur imprimé (avant une parenthèse, formes juridiques retirées, nombres compris) sont dans le libellé
+//     de l'écriture en mots entiers, dont au moins un distinctif (ni mot de métier, ni nom d'un bien de la config), seule candidate dans les deux sens (aucune autre écriture restante ne l'a pour candidate) (le cabinet date
 //     souvent autrement que la pièce : trimestre de syndic, taxe foncière, assurance au 31/12) ; jamais le montant seul ;
 //  3. sinon écart « a-prouver » : écriture du cabinet sans ligne de banque ni pièce ;
 //  4. ligne de banque classée sur un compte sans écriture du cabinet : écart « a-prouver » ;
@@ -29,7 +29,7 @@ export const VERSION_ECARTS = 'ecarts-2';
 // mots de métier : jamais seuls la preuve du vendeur d'une écriture (lot 23)
 const MOTS_METIER = new Set(['gestion', 'immobilier', 'immobiliere', 'immo', 'syndic', 'copropriete', 'copro', 'assurance', 'assurances', 'finances', 'publiques',
   'publique', 'impots', 'impot', 'direction', 'generale', 'general', 'sip', 'tresor', 'cabinet', 'agence', 'location', 'locative', 'conseil', 'travaux',
-  'entreprise', 'individuelle', 'renovation', 'batiment', 'mutuelle', 'banque', 'credit']);
+  'entreprise', 'individuelle', 'renovation', 'batiment', 'mutuelle', 'banque', 'credit', 'sdc', 'syndicat', 'coproprietaires', 'asl', 'residence']);
 export const STATUTS_ECARTS = ['a-prouver', 'autre-etape'];
 
 const euros = (/** @type {number} */ c) => `${c < 0 ? '-' : ''}${(Math.abs(c) / 100).toFixed(2).replace('.', ',')} €`;
@@ -100,14 +100,15 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
     }
     parCompte.push({ compte: c, fec: e.reduce((t, x) => t + x.montant, 0), banque: b.reduce((t, x) => t + x.montant, 0), egal });
   }
-  // 2 bis (lot 23) : montant + mot du vendeur imprimé dans le libellé de l'écriture, dates à au plus la fenêtre, candidat unique
+  // 2 bis (lot 23) : montant + tous les mots du vendeur imprimé dans le libellé de l'écriture, dates à au plus la fenêtre, candidat unique
   const fen = cfg.fenetreJours || 120, jr = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
   // relecture lot 23 (MOYEN) : un nom de bien ou un mot de métier ne désigne pas le vendeur
   const pasVendeur = new Set([...MOTS_METIER, ...(biens || []).flatMap((b) => [b && b.id, b && b.nom, b && b.nomCourt]).flatMap((x) => net(x).split(' ')).filter(Boolean)]);
   // relecture 2 lot 23 (GRAVE) : TOUS les mots du nom du vendeur (avant une parenthèse, formes juridiques retirées) sont dans
   // le libellé en mots entiers, et au moins un n'est ni un mot de métier ni le nom d'un bien (« SDC LES PINS » ≠ « APPEL SDC »)
   const motDans = (/** @type {any} */ pc, /** @type {any} */ lib) => {
-    const t = ` ${net(lib)} `, ms = motsDuVendeur(String(pc.vendeur || '').split('(')[0]);
+    // relecture 3 : les nombres du nom (« SDC 144 ») sont exigés aussi
+    const nom = String(pc.vendeur || '').split('(')[0], t = ` ${net(lib)} `, ms = [...motsDuVendeur(nom), ...net(nom).split(' ').filter((m) => /[0-9]/.test(m))];
     return ms.length && ms.every((m) => t.includes(` ${m} `)) ? (ms.find((m) => !pasVendeur.has(m)) || null) : null; };
   // relecture lot 23 (GRAVE) : pièce de l'exercice seulement (une pièce d'un autre exercice a été payée pour lui)
   const cands = (/** @type {any} */ l) => lmnp.filter((q) => !prises.has(q.cle) && aDe(q.date) && q.montant === l.montant && Math.abs(jr(String(q.date)) - jr(l.date)) <= fen && motDans(q, l.libelle));

@@ -258,3 +258,14 @@ test('relecture 2 lot 23 : tous les mots du vendeur, dont un distinctif (sigle d
     pieces: [P('b', '2025-01-22', 19900, { vendeur: 'Boulanger SA (Boulanger VAD)' })], liens: [lien('b', 'L')], cfg, an: 2025 });
   assert.equal(r2.comptes[0].egal, 19900);
 });
+
+test('relecture 3 lot 23 : sigle de syndic et numéro exigés', () => {
+  const lien = { piece: 's', ligne: 'L', regle: 'unique', raison: null }, lignes = [B('L', '2025-01-10', -30000, null, 'piece')];
+  for (const [v, lib] of [['SDC 144', 'APPEL FONDS SDC 200 T2'], ['SDC', 'APPEL FONDS SDC T2'], ['Syndic SDC 144', 'APPEL SYNDIC SDC 999']]) {
+    const r = ecartsFec({ fec: [F(1, '2025-06-30', '614000', 30000, 0, lib)], lignes, pieces: [P('s', '2025-01-09', 30000, { vendeur: v })], liens: [lien], cfg, an: 2025 });
+    assert.equal(r.comptes[0].egal, 0, v);
+  }
+  const r2 = ecartsFec({ fec: [F(1, '2025-06-30', '614000', 30000, 0, 'APPEL SDC 144 T2')], lignes, pieces: [P('s', '2025-01-09', 30000, { vendeur: 'SDC 144' })], liens: [lien], cfg, an: 2025 });
+  // même syndic, numéro compris : rapproché
+  assert.equal(r2.comptes[0].egal, 30000);
+});
