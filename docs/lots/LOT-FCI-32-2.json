@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-32-2",
+  "objet": "case paiement des CA3, débits 3310CA3 non attribués sans périodicité lue, déductible à prouver sans les OD du cabinet",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a1f0488d2485f658f (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "99eb768fcab77299e25aa0f6c9c49bee09b1d962",
+  "relu": "3fefef003868b4b9293e141096c7b74dc3079866",
+  "rapport": "docs/lots/LOT-FCI-32-2-relecture.md",
+  "rapport_sha256": "39d46e6110299576b8d90d1605e91b1610ea2d0ccc57cf885862e8658c6d20fd"
+}
