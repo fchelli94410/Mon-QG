@@ -1,0 +1,12 @@
+{
+  "lot": "37c",
+  "objet": "journal des questions renommé, aucun prénom dans le code (IND1, T13)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant a0dce7ecd38cd08a5",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2152627d5e8fc0ee0e0bc53752931637ba2d68fa",
+  "relu": "2cb739ad28d359d9bdc920cf0836961b60215a60",
+  "rapport": "docs/lots/LOT-37c-relecture.md",
+  "rapport_sha256": "18439eb407f3c62019171ecb9114bef34aad6a0a34b3f9102acd45ac74b9a17a"
+}
