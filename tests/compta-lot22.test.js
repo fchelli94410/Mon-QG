@@ -23,7 +23,7 @@ const P = (cle, date, montant, extra = {}) => ({ cle, domaine: 'lmnp', type: 'fa
 const cfg = { fenetreJours: 366, journauxHorsJuge: ['AN'], comptesExclus: { '661100': 'intérêts jugés avec leur prêt' } };
 const un = (r, cle) => r.ecarts.find((e) => e.cle === cle);
 
-test('version', () => assert.equal(VERSION_ECARTS, 'ecarts-3'));
+test('version', () => assert.equal(VERSION_ECARTS, 'ecarts-4'));
 
 test('banque = FEC au centime : aucun écart ; ligne sans écriture et écriture sans ligne : a-prouver', () => {
   const r = ecartsFec({ fec: [F(1, '2025-03-01', '616100', 5000, 0), F(2, '2025-04-01', '616100', 7000, 0)], lignes: [B('b1', '2025-03-03', -5000, '616100'), B('b2', '2025-05-02', -900, '616100')], pieces: [], liens: [], cfg, an: 2025 });
@@ -92,7 +92,7 @@ test('base : écarts rangés avec les liens et rendus par chercher_base table ec
   const r = await rangerBanque({ an: 2025, lignes: [B('b1', '2025-03-03', -5000, '616100')] }, { depot: d, porte: async () => {}, maintenant: () => '2025-12-20T10:00:00.000Z' });
   assert.equal(r.ok, true, JSON.stringify(r));
   const e = d.etat.get('base-ecarts:2025');
-  assert.equal(e.version, 'ecarts-3');
+  assert.equal(e.version, 'ecarts-4');
   assert.equal(e.ecarts.length, 1);
   const c = await chercherBase({ table: 'ecarts', an: 2025, theme: '616100' }, { depot: d });
   assert.equal(c.nombre, 1);

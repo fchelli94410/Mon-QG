@@ -263,7 +263,7 @@ test('basebanque : lignes rangées, liens calculés et rangés ; réponse en com
 
 test('op basebanque : réservée au robot « Classement » (même garde que mailpj)', () => {
   const route = readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8');
-  assert.match(route, /'mailpj', 'basebanque', 'piecesrobot'\]\.includes\(String\(op\)\)/);
+  assert.match(route, /'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'\]\.includes\(String\(op\)\)/);
   assert.match(route, /op === 'basebanque'[\s\S]{0,300}compta-classement\\\.yml@refs\\\/heads\\\/main/);
   const robot = readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8');
   assert.match(robot, /appli\('op=basebanque'/);
@@ -357,7 +357,7 @@ test('outils MCP : noter_pieces (écriture non destructrice), chercher_base (lec
   assert.deepEqual(n.inputSchema.properties.pieces.items.properties.type.enum, TYPES_PIECE);
   assert.equal(n.inputSchema.properties.pieces.maxItems, 60);
   assert.equal(c.annotations.readOnlyHint, true);
-  assert.deepEqual(c.inputSchema.properties.table.enum, ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin']);
+  assert.deepEqual(c.inputSchema.properties.table.enum, ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'liasse']);
 });
 
 // ---------- relecture du 20/12 (lot 13 bis) ----------

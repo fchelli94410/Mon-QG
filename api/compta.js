@@ -12,6 +12,7 @@
 //   GET  ?op=piecesbiens&an=AAAA       pièces des biens (étape 5, config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1>
 //   GET  ?op=piecebien&id=ITEM[&partie=N] une pièce d'un bien (base64, parts de 3 Mo, 30 Mo au plus) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
+//   POST ?op=liassejuge&an=AAAA       lot 28 : liasse déposée (juge) servie au robot « Classement », page 2033-B rangée en base
 //   POST ?op=fecfaits&an=AAAA         FEC de l'année rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
@@ -59,7 +60,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'facturefaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'facturefaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -111,6 +112,11 @@ export default async function handler(req, res) {
       try { return send(res, 200, { nom: p.nom, ...decouper(p.octets, Number(u.get('partie') || 0)) }); } catch { return send(res, 400, { ok: false, erreur: 'part inexistante' }); }
     }
     if (op === 'fec') return send(res, 200, await im.telechargerFec(at, Number(u.get('an'))));
+    // lot 28 : liasse déposée (juge) : PDF servi au robot « Classement », page 2033-B (-layout) rangée en base
+    if (op === 'liassejuge' && req.method === 'POST') {
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
+      return send(res, 200, await (await import('./_compta_liasse_juge.js')).rangerJugeLiasse(at, Number(u.get('an')), await corps(req)));
+    }
     // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement
     if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an'))));
     // lot base 3 : exports d'une plateforme de l'exercice rangés en faits, jeu comparé au FEC ; comptes seulement
