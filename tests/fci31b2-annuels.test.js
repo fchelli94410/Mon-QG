@@ -24,12 +24,13 @@ const bloc = (souscrit, cap, nets, bruts) => `                DAT PROF REVENU 9
                             Intérêts bruts                                              ${bruts}
                 Intérêts courus non échus du 20.12.2025 au 31.12.2025 (1)                 1,00
 `; // inventé
+const TOT = '3 000,00', V0 = '2 000,00', DEB = '-1 000,00'; // inventé
 const dat = ({ blocs = [['05.03.2024', '1 000,00', '30,00', '30,00'], ['17.04.2024', '2 000,00', '60,00', '60,00']], synth = null } = {}) => `                                                       Relevé DAT
                 SITUATION AU 31.12.2025
                 SYNTHÈSE DE VOTRE CONTRAT
                 Désignation                                     émission        échéance      souscrit       valorisé
 ${(synth || blocs).map((b) => `                DAT PROF REVENU 9                              ${b[0]}      ${b[0].slice(0, 6)}2030          ${b[1]}       ${b[1]}`).join('\n')}
-                                                                                         TOTAL       3 000,00
+                                                                                         TOTAL       ${TOT}
                 DÉTAIL DE VOS PRODUITS
 ${blocs.map((b) => bloc(...b)).join('')}`; // inventé
 
@@ -48,7 +49,8 @@ test('FCI31b2-1 : relevé DAT lu par bloc, contrôles de la synthèse, aucun n°
 });
 
 // ---------- relevé annuel épargne professionnelle ----------
-const epargne = ({ fin = '1 030,00', deux = false, cr = '+30,00' } = {}) => `                                     RELEVE ANNUEL
+const epargne = ({ fin = '1 030,00', deux = false, cr = '+30,00' } = {}) => // inventé
+ `                                     RELEVE ANNUEL
                                      EPARGNE PROFESSIONNELLE
                  COMPTE EXCEDENT PROFESSIONNEL
                  n° 11111111111                         01.01.2020       ${fin}
@@ -58,9 +60,9 @@ const epargne = ({ fin = '1 030,00', deux = false, cr = '+30,00' } = {}) => `   
                  Souscrit le 01.01.2020
                  VALORISATION EN CAPITAL DE VOTRE COMPTE EXCEDENT
 
-                 PROFESSIONNEL AU 31.12.2024                                      2 000,00
+                 PROFESSIONNEL AU 31.12.2024                                      ${V0}
                  Total des mouvements créditeurs de l'année                ${cr}
-                 Total des mouvements débiteurs de l'année                 -1 000,00
+                 Total des mouvements débiteurs de l'année                 ${DEB}
                  VALORISATION EN CAPITAL DE VOTRE COMPTE EXCEDENT
 
                  PROFESSIONNEL AU 31.12.2025                                      ${fin}
