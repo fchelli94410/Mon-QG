@@ -94,16 +94,18 @@ export function metrique17(plafonds, durees) {
   return { ...base, vert: parts.every((x) => x.ok), valeur: parts.map((x) => x.t).join(' ; ') };
 }
 /**
- * Durée (minutes, arrondie au-dessus) du dernier passage réussi de chaque workflow sur main, lue par l'API GitHub.
+ * Durée (minutes, arrondie au-dessus) du dernier passage terminé (annulés écartés ; échoué = erreur) de chaque workflow sur main, lue par l'API GitHub.
  * @param {{ workflow: string }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
  */
 export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch }) {
   /** @type {Map<string, { minutes: number, run: number } | { erreur: string }>} */ const out = new Map();
   for (const p of plafonds) {
     try {
-      const r = await f(`https://api.github.com/repos/${depot}/actions/workflows/${encodeURIComponent(p.workflow)}/runs?status=success&branch=main&per_page=1`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' } });
+      // relecture 2 (MOYEN) : dernier passage TERMINÉ (annulés écartés) ; échoué ou coupé = rouge, jamais un ancien passage court
+      const r = await f(`https://api.github.com/repos/${depot}/actions/workflows/${encodeURIComponent(p.workflow)}/runs?status=completed&branch=main&per_page=10`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' } });
       if (!r.ok) { out.set(p.workflow, { erreur: `API GitHub ${r.status}` }); continue; }
-      const run = ((await r.json()).workflow_runs || [])[0];
+      const run = ((await r.json()).workflow_runs || []).find((/** @type {any} */ x) => !['cancelled', 'skipped'].includes(x.conclusion));
+      if (run && run.conclusion !== 'success') { out.set(p.workflow, { erreur: `dernier passage terminé en « ${String(run.conclusion).replace(/[^a-z_]/g, '')} » (run ${Number(run.id)})` }); continue; }
       const debut = Date.parse(run && (run.run_started_at || run.created_at)), fin = Date.parse(run && run.updated_at);
       out.set(p.workflow, run && Number.isFinite(debut) && Number.isFinite(fin) && fin >= debut ? { minutes: Math.ceil((fin - debut) / 60000), run: Number(run.id) } : { erreur: 'aucun passage réussi' });
     } catch { out.set(p.workflow, { erreur: 'API GitHub injoignable' }); }

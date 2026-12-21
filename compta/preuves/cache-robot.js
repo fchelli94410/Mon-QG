@@ -46,12 +46,16 @@ export function extraits(source, noms) {
 
 /** clé d'une fouille : la ligne entière (id, date, montant, libellé) @param {{ id: string, date: string, montant: number, libelle: string }} l */
 export const cleFouille = (l) => sha256(JSON.stringify([String(l.id), l.date, l.montant, l.libelle]));
+/** relecture 2 (MOYEN) : clé d'une lecture ; pour une pièce jointe, le lecteur dépend de l'extension : elle entre dans la clé
+ * @param {string} sorte @param {string} sha @param {string} [ext] */
+export const cleLecture = (sorte, sha, ext = '') => (sorte === 'pj' ? `pj:${sha256(`${String(ext).toLowerCase()}|${sha}`)}` : `${sorte}:${sha}`);
 /** clé d'une pièce jointe @param {{ m: string, pj: string }} a */
 export const clePJ = (a) => sha256(`${a.m}|${a.pj}`);
 
 // causes d'une fouille non finie qui ne changent pas d'un passage à l'autre (mots fixes de api/_compta_mails.js) ; toute autre
 // (temps, erreur Outlook, délai, pièces jointes injoignables) est passagère : la fouille n'est pas rangée, elle sera refaite
-const CAUSES_STABLES = new Set(['recherche coupée', 'mail joint ou lien en ligne']);
+// relecture 2 (GRAVE) : « recherche coupée » sort aussi d'une coupure par le temps côté serveur (api/_compta_mails.js) : passagère
+const CAUSES_STABLES = new Set(['mail joint ou lien en ligne']);
 /**
  * Une fouille se range-t-elle ? Fenêtre de dates close le jour de la fouille (aucun mail ne peut plus y arriver) et aucune cause passagère.
  * @param {any} x résultat du serveur @param {string} au dernier jour de la fenêtre @param {string} aujourdhui jour de la fouille (Paris)

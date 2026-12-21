@@ -20,17 +20,19 @@ test('métrique 17 : verte seulement si chaque robot est mesuré sous son plafon
   assert.equal(metrique17(undefined, null).id, '17');
 });
 
-test('métrique 17 : durée lue dans l’API GitHub (dernier passage réussi sur main), erreurs dites', async () => {
+test('métrique 17 : durée lue dans l’API GitHub (dernier passage terminé sur main, annulés écartés), erreurs dites', async () => {
   /** @type {string[]} */ const vues = [];
   const f = /** @type {any} */ (async (/** @type {string} */ url) => {
     vues.push(url);
     if (url.includes('compta-journal.yml')) return { ok: false, status: 404 };
-    return { ok: true, json: async () => ({ workflow_runs: [{ id: 77, run_started_at: '2026-12-21T06:40:00Z', updated_at: '2026-12-21T06:44:30Z' }] }) };
+    return { ok: true, json: async () => ({ workflow_runs: [{ id: 78, conclusion: 'cancelled' }, { id: 77, conclusion: 'success', run_started_at: '2026-12-21T06:40:00Z', updated_at: '2026-12-21T06:44:30Z' }] }) };
   });
   const d = await dureesRobots(P, { token: ['jeton', 'invente'].join('-'), depot: 'proprietaire/depot', fetch: f });
   assert.deepEqual(d.get('compta-classement.yml'), { minutes: 5, run: 77 });
   assert.deepEqual(d.get('compta-journal.yml'), { erreur: 'API GitHub 404' });
-  assert.match(vues[0], /\/repos\/proprietaire\/depot\/actions\/workflows\/compta-classement\.yml\/runs\?status=success&branch=main&per_page=1$/);
+  assert.match(vues[0], /\/repos\/proprietaire\/depot\/actions\/workflows\/compta-classement\.yml\/runs\?status=completed&branch=main&per_page=10$/);
+  const echec = await dureesRobots(P.slice(0, 1), { token: 't', depot: 'a/b', fetch: /** @type {any} */ (async () => ({ ok: true, json: async () => ({ workflow_runs: [{ id: 9, conclusion: 'failure' }, { id: 8, conclusion: 'success', run_started_at: '2026-12-21T06:40:00Z', updated_at: '2026-12-21T06:41:00Z' }] }) })) });
+  assert.match(String(/** @type {any} */ (echec.get('compta-classement.yml')).erreur), /failure.*run 9/, 'passage échoué plus récent = rouge, jamais l’ancien passage court');
   const vide = await dureesRobots(P.slice(0, 1), { token: 't', depot: 'a/b', fetch: /** @type {any} */ (async () => ({ ok: true, json: async () => ({ workflow_runs: [] }) })) });
   assert.deepEqual(vide.get('compta-classement.yml'), { erreur: 'aucun passage réussi' });
   const panne = await dureesRobots(P.slice(0, 1), { token: 't', depot: 'a/b', fetch: /** @type {any} */ (async () => { throw new Error('réseau'); }) });

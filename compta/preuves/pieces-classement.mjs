@@ -8,7 +8,7 @@
 import { fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, texteDExport, VERSION_RELIER } from './relier.js';
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
-import { cleFouille, clePJ, fouilleRangeable, ID_ONEDRIVE, sha256 } from './cache-robot.js';
+import { cleFouille, cleLecture, clePJ, fouilleRangeable, ID_ONEDRIVE, sha256 } from './cache-robot.js';
 
 const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
 const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus)
@@ -65,14 +65,14 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     cp.listes++;
     const f = lisible(x) ? cache.obtenir('fichier', x.id) : null;
     if (f && x.modifie && f.modifie === x.modifie) {
-      const lec = cache.lecture(`${sorte}:${f.sha}`, versions.lecture);
+      const lec = cache.lecture(cleLecture(sorte, f.sha, extDe(x.nom)), versions.lecture);
       if (lec) { cp.enBase++; return { lec, sha: f.sha, neuf: false, lectureNeuve: false }; }
     }
     const t = await telecharger(x);
     if (!t) { cp.injoignables++; return null; }
     cp.telecharges++;
-    await cache.precharger('lecture', [`${sorte}:${t.sha}`]);
-    let lec = cache.lecture(`${sorte}:${t.sha}`, versions.lecture);
+    await cache.precharger('lecture', [cleLecture(sorte, t.sha, extDe(x.nom))]);
+    let lec = cache.lecture(cleLecture(sorte, t.sha, extDe(x.nom)), versions.lecture);
     const lectureNeuve = !lec;
     if (!lec) {
       try { lec = { v: versions.lecture, ...lire(t.octets) }; } catch { cp.injoignables++; return null; } // PDF abîmé : non lu
@@ -82,7 +82,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   };
   /** lecture et correspondance id → contenu notées en mémoire (rangées au prochain vider) */
   const noter = (/** @type {any} */ x, /** @type {string} */ sorte, /** @type {{ lec: any, sha: string, neuf: boolean, lectureNeuve: boolean }} */ l) => {
-    if (l.lectureNeuve) cache.noter('lecture', `${sorte}:${l.sha}`, l.lec);
+    if (l.lectureNeuve) cache.noter('lecture', cleLecture(sorte, l.sha, extDe(x.nom)), l.lec);
     if (l.neuf && x.modifie && lisible(x)) cache.noter('fichier', x.id, { sha: l.sha, modifie: x.modifie });
   };
   // seules les pièces dont la fenêtre du nom touche l'année jugée (et le 1er trimestre suivant) sont lues ; celles de l'année d'abord
@@ -93,7 +93,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   await cache.precharger('fichier', [...utiles, ...horsNomATraiter].filter(lisible).map((x) => x.id));
   await cache.precharger('lecture', [...utiles, ...horsNomATraiter].filter(lisible).map((x) => {
     const f = cache.obtenir('fichier', x.id), s = /\.pdf$/i.test(x.nom) ? 'pdf' : /\.(csv|txt)$/i.test(x.nom) ? 'export' : 'pj';
-    return f && x.modifie && f.modifie === x.modifie ? `${s}:${f.sha}` : null;
+    return f && x.modifie && f.modifie === x.modifie ? cleLecture(s, f.sha, extDe(x.nom)) : null;
   }).filter((/** @type {string|null} */ c) => c !== null));
   /** @type {any[]} */ const lues = [], horsNomLus = [];
   let horsNomIllisibles = 0, ocrPartiels = 0, sansVraiTexte = 0, ocr = 0;
@@ -200,7 +200,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   const cj = { listees: 0, enBase: 0, telechargees: 0, relues: 0 };
   const tous = [...bruts.values()].filter((x) => x.completSiLues === true && Array.isArray(x.aLire)).flatMap((x) => x.aLire);
   await cache.precharger('pj', tous.map(clePJ));
-  await cache.precharger('lecture', tous.map((a) => cache.obtenir('pj', clePJ(a))).filter(Boolean).map((m) => `pj:${m.sha}`));
+  await cache.precharger('lecture', tous.map((a) => { const m = cache.obtenir('pj', clePJ(a)); return m ? cleLecture('pj', m.sha, String(a.ext || '')) : null; }).filter((/** @type {string|null} */ c) => c !== null));
   /** pièce jointe d'un mail, réunie depuis ses parts et vérifiée par son empreinte : { octets } ou { erreur } (mots fixes) */
   const telechargerPJ = async (/** @type {any} */ a) => {
     if (!(a.ko < PJ_MAX_KO)) return { erreur: 'pièce jointe trop lourde' };
@@ -221,14 +221,14 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   const cachePJ = await jugerPiecesJointes([...bruts.values()], montantDe, async (a) => {
     cj.listees++;
     const k = clePJ(a), m = cache.obtenir('pj', k);
-    const deja = m ? cache.lecture(`pj:${m.sha}`, versions.lecture) : null;
+    const deja = m ? cache.lecture(cleLecture('pj', m.sha, String(a.ext || '')), versions.lecture) : null;
     if (deja) { cj.enBase++; return { textes: deja.textes, complet: deja.complet, causes: deja.causes }; }
     const t = await telechargerPJ(a);
     if (!t.octets) return { textes: [], complet: false, causes: [String(t.erreur)] }; // passagère : jamais rangée
     cj.telechargees++;
-    await cache.precharger('lecture', [`pj:${t.sha}`]);
-    let lec = cache.lecture(`pj:${t.sha}`, versions.lecture);
-    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', `pj:${t.sha}`, lec); cj.relues++; }
+    await cache.precharger('lecture', [cleLecture('pj', t.sha, String(a.ext || ''))]);
+    let lec = cache.lecture(cleLecture('pj', t.sha, String(a.ext || '')), versions.lecture);
+    if (!lec) { const lu = lecteurs.pj(t.octets, String(a.ext || '')); lec = { v: versions.lecture, textes: lu.textes, complet: lu.complet, causes: lu.causes }; cache.noter('lecture', cleLecture('pj', t.sha, String(a.ext || '')), lec); cj.relues++; }
     if (!m) cache.noter('pj', k, { sha: t.sha });
     if (++notees % 50 === 0) await cache.vider(); // un passage coupé garde ce qu'il a lu
     return { textes: lec.textes, complet: lec.complet, causes: lec.causes };
