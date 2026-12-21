@@ -172,9 +172,14 @@ export async function rdvAnnee(rdv, debut, fin) {
   return { agenda: 'ok', evenements: r.flatMap((x) => x.evenements || []).filter((e) => { const k = e.id || `${e.debut}|${e.titre}`; return vus.has(k) ? false : !!vus.add(k); }) };
 }
 
-/** C183 : l'ordre complet d'un jour, rendez-vous compris (ids), quand Franck l'a changé à la main ; Outlook n'est jamais modifié. */
+/** C183 : l'ordre complet d'un jour, rendez-vous compris (ids), quand Franck l'a changé à la main ; Outlook n'est jamais modifié.
+ *  « * » en tête = il a déplacé un rendez-vous ce jour-là : les rendez-vous restés en haut gardent son ordre, sinon ils se rangent par heure. */
 const ORDRE_RDV = 'huit-ordre:';
-const garderOrdre = async (c, jour, l) => { if (Array.isArray(l)) await c.base.etatEcrire(ORDRE_RDV + jour, [...new Set(l.slice(0, 300).map((x) => String(x).slice(0, 400)))]); };
+const garderOrdre = async (c, jour, l, rdv = false) => {
+  if (!Array.isArray(l)) return;
+  const deja = rdv ? null : (await c.base.etats(ORDRE_RDV))[jour], ids = l.slice(0, 300).filter((x) => typeof x === 'string' && x && x !== '*').map((x) => x.slice(0, 400));
+  await c.base.etatEcrire(ORDRE_RDV + jour, [...new Set([...(rdv || (Array.isArray(deja) && deja[0] === '*') ? ['*'] : []), ...ids])]);
+};
 
 /** C166 : une carte cochée puis archivée reste faite ; elle sort seulement des 8 jours (repère du jour dans qg_etat, aucun statut changé). */
 const RANGEE = 'huit-range:';
@@ -257,9 +262,11 @@ export async function agirHuit(c, a, auj) {
   const id = String(a.id || '');
   if (a.action === 'glisser' && a.rdv === true) { // C183 : la place seulement, jamais l'heure ni le jour (Outlook)
     const jour = String(a.jour || '');
-    if (!JOUR_OK.test(jour) || jour < auj || !Array.isArray(a.ordre) || !a.ordre.map(String).includes(id)) return { ok: false, message: 'Déplacement refusé' };
+    const jours8 = Array.from({ length: NB_JOURS }, (_, i) => ajouterJours(auj, i));
+    if (!id || !jours8.includes(jour) || !Array.isArray(a.ordre) || !a.ordre.includes(id)) return { ok: false, message: 'Déplacement refusé' };
+    if (await c.base.un('qg_taches', 'id', id).catch(() => null) || await c.base.un('qg_relances', 'id', id).catch(() => null)) return { ok: false, message: 'Ce n’est pas un rendez-vous' };
     if (Array.isArray(a.ids)) await placerTout(c, [...new Set(a.ids.slice(0, 300).map(String))], jour, auj);
-    await garderOrdre(c, jour, a.ordre);
+    await garderOrdre(c, jour, a.ordre, true);
     return { ok: true, message: '' };
   }
   const t = id ? await c.base.un('qg_taches', 'id', id).catch(() => null) : null;

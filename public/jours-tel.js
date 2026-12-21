@@ -186,7 +186,8 @@ function ouvrirRdv(cal) { const l = appareil(uaNavigateur()) === 'iphone' ? lien
  *  une carte placée à la main ce jour-là (glissée) garde sa place.
  *  C146 (utilisateur, 15/12 : « tu le mets par défaut en fin de liste ») : les cartes cochées à la fin.
  *  C183 (utilisateur, 21/12 : « prévu qu'elle se place en haut mais je dois pouvoir modifier si je veux ») : ordre = les ids du jour tels qu'il
- *  les a rangés ; un rendez-vous qui y suit une autre carte reste juste avant la carte ouverte suivante ; sinon il est en tête. */
+ *  les a rangés ; un rendez-vous suit la dernière carte encore ouverte qui y est avant lui ; aucune : en tête, par heure (« * » = il a
+ *  lui-même déplacé un rendez-vous : en tête, son ordre à lui). */
 export function ordreTel(toutes, date, ordre = null) {
   const fin = toutes.filter((c) => c.faite && c.genre !== 'rdv'), cartes = toutes.filter((c) => !fin.includes(c));
   const jn = Number(String(date).replace(/-/g, '')), main = (c) => c.ordre != null && Math.floor(Number(c.ordre) / 1000) === jn;
@@ -195,13 +196,12 @@ export function ordreTel(toutes, date, ordre = null) {
   const tri = [...auto].sort((a, b) => ((a.retard > 0) - (b.retard > 0)) || ((a.retard || 0) - (b.retard || 0)) || (rang.get(a) - rang.get(b)));
   const res = [...tri];
   autres.forEach((c, k) => { if (main(c)) res.splice(Math.min(k, res.length), 0, c); });
-  const l = ordre || [], pos = (c) => l.indexOf(String(c.id)), estRdv = new Set(rdv.map((c) => String(c.id)));
-  const pose = rdv.filter((c) => pos(c) >= 0).sort((a, b) => pos(a) - pos(b)), bas = pose.filter((c) => l.slice(0, pos(c)).some((x) => !estRdv.has(x)));
-  for (const c of [...bas].reverse()) {
-    const apres = l.slice(pos(c) + 1).map((x) => res.findIndex((k) => String(k.id) === x)).find((k) => k >= 0);
-    res.splice(apres ?? res.length, 0, c);
-  }
-  return [...rdv.filter((c) => !pose.includes(c)), ...pose.filter((c) => !bas.includes(c)), ...res, ...fin];
+  const l = ordre || [], pos = (c) => l.indexOf(String(c.id)), la = new Set(res.map((c) => String(c.id)));
+  const avant = (c) => l.slice(0, Math.max(0, pos(c))).reverse().find((x) => la.has(x)), pose = rdv.filter((c) => pos(c) >= 0).sort((a, b) => pos(a) - pos(b));
+  for (const c of pose.filter(avant).reverse()) res.splice(res.findIndex((k) => String(k.id) === avant(c)) + 1, 0, c);
+  const tete = l[0] === '*' ? pose.filter((c) => !avant(c)) : [];
+  for (const c of rdv.filter((x) => !tete.includes(x) && !avant(x))) { const k = tete.findIndex((x) => rdv.indexOf(x) > rdv.indexOf(c)); tete.splice(k < 0 ? tete.length : k, 0, c); }
+  return [...tete, ...res, ...fin];
 }
 /** C146 : à l'écran, la carte cochée descend en fin de liste après un instant ; décochée, elle revient où elle était. */
 export function rangerFaite(li, faite, apres) {
@@ -510,8 +510,8 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden && finGeste) finGeste('cacher'); });
   window.addEventListener('pagehide', () => { if (finGeste) finGeste('cacher'); });
 }
-/** ECR25, C156 (utilisateur, 15/12 : « oui je veux ») : une tâche et une relance s'archivent ; une échéance se règle (GAR2). */
 const idDe = (y) => y.dataset.id || y.dataset.rdvid || ''; // C183
+/** ECR25, C156 (utilisateur, 15/12 : « oui je veux ») : une tâche et une relance s'archivent ; une échéance se règle (GAR2). */
 export const archivable = (genre) => genre === 'tache' || genre === 'relance';
 /** C131 : le doigt est-il sur la zone « Archiver » (seulement pour une carte qui s'archive) ? */
 function surPoubelle(x, y) {

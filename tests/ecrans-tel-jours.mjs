@@ -233,7 +233,7 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await pg.waitForTimeout(200); await toucher('touchEnd', []); await pg.waitForTimeout(600);
       verifier(!(await pg.locator('.jt-fantome, .jt-carte.trou').count()) && monde.journal.length === n0 && JSON.stringify(await ordreDe(0)) === JSON.stringify(av), `${L} G1 : appli mise en arrière-plan pendant le glisser = carte remise, rien d'écrit`);
     }
-    // C183 : un rendez-vous se prend à l'appui long et descend sous une tâche de son jour ; « Annuler » le remet en tête ; aucun Calendrier ouvert
+    // C183 : un rendez-vous se prend à l'appui long et descend sous une tâche de son jour ; sa place reste après rechargement ; remonté à la main
     {
       await recharge(); const D = `.jt-jour[data-date="${demain}"]`, tousD = () => pg.locator(`${D} .jt-liste > .jt-carte`).evaluateAll((l) => l.map((x) => x.dataset.id || x.dataset.rdvid));
       const av = await tousD(), r1 = await centre(`${D} .jt-carte[data-rdvid="e1"]`), t2 = await boite(`${D} .jt-liste > .jt-carte:nth-child(2)`);
