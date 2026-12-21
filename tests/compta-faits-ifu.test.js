@@ -188,7 +188,7 @@ test('action 41b (relecture) : ne rien lire n\'est jamais une preuve (case du le
   const js = jeu([...base, sans.d]);
   assert.equal(js.complet, false); assert.ok(js.lignes.filter((/** @type {any} */ x) => x.siret === TROIS).every((/** @type {any} */ x) => x.statut === 'à prouver'));
   // montant passé à la ligne sous une case lue « vide »
-  const ligne = doc(ifuUn().replace('si option barème     2DC', 'si option barème     2DC\n          1 234.56'), 'montants-preremplis', 'un');
+  const ligne = doc(ifuUn().replace('si option barème     2DC', 'si option barème     2DC\n          1 234.56'), 'montants-preremplis', 'un'); // inventé
   assert.ok(ligne.f.aProuver.some((a) => a.cle === '2DC'));
   assert.equal(jeu([ligne.d, base[1]]).complet, false);
   // les positions des faits ajoutés après le texte restent uniques
@@ -235,7 +235,7 @@ test('action 41b (relecture 2) : payeur douteux (copies divergentes, IFU illisib
   const repete = doc(ifuUn() + '\n' + ifuUn().split('\n').slice(2).join('\n'), 'montants-preremplis', 'un').f;
   assert.ok(repete.aProuver.some((a) => /imprimée deux fois/.test(a.raison)));
   assert.equal(lectureIfu(repete.faits).cases['2TR'], 1750, 'jamais additionné');
-  const dessus = doc(ifuUn().replace('Revenus des actions', '      1 234.00\nRevenus des actions'), 'montants-preremplis', 'un').f;
+  const dessus = doc(ifuUn().replace('Revenus des actions', '      1 234.00\nRevenus des actions'), 'montants-preremplis', 'un').f; // inventé
   assert.ok(dessus.aProuver.some((a) => a.cle === '2DC'));
   const colonnes = doc(ifuUn('', '17   500'), 'montants-preremplis', 'un').f;
   assert.ok(colonnes.aProuver.some((a) => /plusieurs colonnes/.test(a.raison)));
@@ -273,9 +273,9 @@ test('action 41b (relecture 4) : chaque ligne du lecteur exigée (même case sur
 
 test('action 41b (relecture 5) : montants en formats rares (€ collé, point des milliers, « EUR ») jamais perdus ; renvoi de note « (2) » sans effet', () => {
   const vide = (/** @type {string} */ suite) => doc(['SIRET au 31/12/2031   333333333 00033', 'Autres crédits d\'impôt restituables 2CK versements effectués à/c du 2UU', suite].join('\n'), 'formulaire-2561', 'trois').f;
-  for (const v of ['12,49 €', '12,49 EUR', '1.234,56', '− 5', 'soit 12,49 € à reporter']) assert.ok(vide(v).aProuver.some((a) => a.cle === '2CK'), v);
+  for (const v of ['12,49 €', '12,49 EUR', '1.234,56', '− 5', 'soit 12,49 € à reporter']) assert.ok(vide(v).aProuver.some((a) => a.cle === '2CK'), v); // inventé
   assert.deepEqual(vide('(2) Les montants sont communiqués à titre informatif').aProuver, []);
-  for (const v of ['Autre contrat gains 2TR 1.234,56', 'Autre contrat 2TR 50,00€']) {
+  for (const v of ['Autre contrat gains 2TR 1.234,56', 'Autre contrat 2TR 50,00€']) { // inventé
     const f = doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f;
     assert.ok(f.aProuver.some((a) => a.cle === '2TR'), v);
   }
@@ -309,7 +309,7 @@ test('action 41b (relecture 8) : espace insécable des milliers, tableau codes/m
     const f = doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f;
     assert.ok(f.aProuver.length > 0, v);
   }
-  const vide = doc(ifuUn().replace('Revenus des actions et parts', '   1\u00a0234,00\nRevenus des actions et parts'), 'montants-preremplis', 'un').f;
+  const vide = doc(ifuUn().replace('Revenus des actions et parts', '   1\u00a0234,00\nRevenus des actions et parts'), 'montants-preremplis', 'un').f; // inventé
   assert.ok(vide.aProuver.length > 0, 'montant à espace insécable au-dessus d\'une case');
   for (const v of ['Les renvois 2AB, 2CA, 2CK, 2DH et 8VL\ncorrespondent aux lignes de la déclaration n° 2042 ou 2042 C.', 'prélèvement (TR) avec CI\nMontant net payé 0', 'N°SIRET au 31-12- 2030 22222222200022 8VL\ncorrespondent aux lignes de la déclaration CK']) {
     assert.deepEqual(doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f.aProuver, [], v);
