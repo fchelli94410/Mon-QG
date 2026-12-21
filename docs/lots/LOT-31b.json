@@ -1,0 +1,13 @@
+{
+  "lot": "31b",
+  "objet": "Couverture Abritel du jeu « nuits » : écart mesuré sur les arrivées récentes seulement, plus petit écart mesuré",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k), agent a1434ffc3177b548c",
+  "relecteur": "agent relecteur indépendant aa8342ff8a048b0b0 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "70a63d9ea903c69894fc6aeb5c4731643f55642d",
+  "relu": "e9c085b35443963f0a290f6f89cf42a1977ad564",
+  "rapport": "docs/lots/LOT-31b-relecture.md",
+  "rapport_sha256": "020df86eb16cc839424a04570e51a7ba71cab2ea983f97eb9063c8419a5b7faf",
+  "tests": "tests/compta-lot31-nuits.test.js ; npm test complet sur e9c085b3 : 5 218, 0 échec"
+}
