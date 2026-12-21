@@ -11,8 +11,13 @@ import { createRequire } from 'node:module';
 import { jugerReleve, VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 const req = createRequire(import.meta.url);
-/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null }[] }} */
+/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null, entites: string[], racine?: string, numeros?: boolean }[] }} */
 export const SUIVIS = req('../config/comptes-suivis.json');
+// lot FCI-30 : chaque compte suivi sert une ou plusieurs entités (config entites) ; sans entité dite = LMNP (robots et jeu d'avant)
+export const ENTITES = [...new Set(SUIVIS.comptes.flatMap((c) => c.entites || []))];
+export const comptesDe = (/** @type {string} */ entite = 'LMNP') => SUIVIS.comptes.filter((c) => (c.entites || []).includes(entite));
+/** dossier des relevés d'un compte : sa racine (lot FCI-30 : comptes d'une société rangés ailleurs) ou celle des banques */
+const dossierDe = (/** @type {{ racine?: string, dossier: string }} */ c) => `${c.racine || SUIVIS.racine}/${c.dossier}`;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent).join('/');
 
@@ -34,20 +39,22 @@ export async function enfants(/** @type {string} */ at, /** @type {string} */ do
 }
 
 /**
- * Relevés de chaque compte suivi dans les dossiers <an> et <an+1>.
+ * Relevés de chaque compte suivi de l'entité dans les dossiers <an> et <an+1>.
  * @param {string} at jeton OneDrive
  * @param {number} an
+ * @param {string} [entite] LMNP par défaut (lot FCI-30)
  */
-export async function listerReleves(at, an) {
+export async function listerReleves(at, an, entite = 'LMNP') {
+  if (!ENTITES.includes(entite)) return { ok: false, erreur: 'entité sans compte suivi' };
   const comptes = [];
-  for (const c of SUIVIS.comptes) {
+  for (const c of comptesDe(entite)) {
     const re = new RegExp(c.motif);
-    const base = `${SUIVIS.racine}/${c.dossier}`;
+    const base = dossierDe(c);
     const [a, s] = await Promise.all([enfants(at, `${base}/${an}`), enfants(at, `${base}/${an + 1}`)]);
     const garder = (/** @type {{nom:string,id:string}[]} */ l) => l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
     comptes.push({ id: c.id, banque: c.banque, annee: garder(a), suivante: garder(s) });
   }
-  return { ok: true, an, comptes };
+  return { ok: true, an, entite, comptes };
 }
 
 /** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
@@ -58,7 +65,7 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
-  if (!parent.startsWith(`${SUIVIS.racine}/${c.dossier}/`) || !new RegExp(c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
+  if (!parent.startsWith(`${dossierDe(c)}/`) || !new RegExp(c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu du relevé)`);
   const octets = Buffer.from(await r.arrayBuffer());

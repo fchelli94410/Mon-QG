@@ -22,7 +22,8 @@
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
-//   POST ?op=relevefaits&an=AAAA     valeurs imprimées des relevés en faits (lot base 4a) : { releves: [{ compte, id, nom, empreinte }] } = relevés à lire ;
+//   POST ?op=avisfaits&an=AAAA       avis d'impôt de l'exercice en faits (action 39) : {} puis { avis: [{ id, empreinte, texte }] } ;
+//   POST ?op=relevefaits&an=AAAA[&entite=FCI]     valeurs imprimées des relevés en faits (lot base 4a) : { releves: [{ compte, id, nom, empreinte }] } = relevés à lire ;
 //                                      puis les mêmes avec { texte } pour ceux demandés (lots de 10) ; jeu « releves » : comptes seulement
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
 //   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
@@ -78,7 +79,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -120,7 +121,7 @@ export default async function handler(req, res) {
     }
     const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
     if (!at) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible' });
-    if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an'))));
+    if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an')), String(u.get('entite') || 'LMNP'))); // lot FCI-30 : entité des comptes suivis
     if (op === 'pieces') return send(res, 200, await im.listerPieces(at, Number(u.get('an'))));
     if (op === 'piecesbiens') return send(res, 200, await im.listerPiecesBiens(at, Number(u.get('an'))));
     if (op === 'piecebien') {
@@ -148,7 +149,9 @@ export default async function handler(req, res) {
     if (op === 'gerantfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_gerants.js')).rangerGerant(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
     if (op === 'facturefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).rangerFacture(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
     // lot base 4a : valeurs imprimées des relevés en faits (texte envoyé par le robot « Journal de banque ») ; comptes seulement
-    if (op === 'relevefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_releves.js')).rangerReleves(at, Number(u.get('an')), await corps(req)));
+    if (op === 'relevefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_releves.js')).rangerReleves(at, Number(u.get('an')), await corps(req), {}, String(u.get('entite') || 'LMNP')));
+    // action 39 (21/12/2026) : avis d'impôt de l'exercice en faits (texte envoyé par le robot « Journal de banque ») ; comptes seulement
+    if (op === 'avisfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_avis.js')).rangerAvis(at, Number(u.get('an')), await corps(req)));
     if (op === 'piece') {
       const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''));
       return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });

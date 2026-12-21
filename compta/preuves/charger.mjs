@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Robot « Journal de banque » (plan de reconstruction, étapes 1, 2A, 2B ; règles 5 bis, 9, 11). Sans IA.
-//   node compta/preuves/charger.mjs --an=2025 [--charger]
+//   node compta/preuves/charger.mjs --an=2025 [--charger] [--entite=FCI]   (lot FCI-30 : comptes suivis de l'entité, LMNP par défaut)
 // Pour chaque compte suivi : télécharge chaque relevé de l'année depuis OneDrive (par l'appli, /api/compta), calcule son
 // empreinte SHA-256, le lit (pdftotext -layout + compta/preuves/releves.js), le juge (soldes et totaux imprimés au centime,
 // enchaînement, couverture du 01/01 au 31/12), puis :
@@ -13,9 +13,12 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
+import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
+const ENTITE = typeof args.entite === 'string' && /^[A-Za-z]{2,20}$/.test(args.entite) ? args.entite : 'LMNP';
+const ENT = ENTITE === 'LMNP' ? '' : `&entite=${ENTITE}`;
 const BASE = process.env.MONQG_URL || 'https://mon-qg.vercel.app';
 
 async function jeton() {
@@ -25,7 +28,7 @@ async function jeton() {
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|fecfaits|plateformefaits|gerantfaits|relevefaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14)
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|fecfaits|plateformefaits|gerantfaits|relevefaits|avisfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14)
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;
@@ -54,12 +57,13 @@ export function texteDuPdf(/** @type {Buffer} */ octets) {
  * Lot base 4a : valeurs imprimées des relevés lus rangées en faits (op relevefaits, api/_compta_faits_releves.js). 1er appel sans
  * texte : le serveur dit quels relevés ne sont pas encore rangés ; leur texte part ensuite par lots de 10. Erreur = 1 écart
  * (journal : comptes seulement, aucun montant). Retourne le nombre d'écarts (0 ou 1).
- * @param {number} an @param {{ compte: string, id: string, nom: string, empreinte: string }[]} envoi
- * @param {Map<string, string>} textes texte « -layout » par empreinte @param {typeof appli} [appel] @param {(m: string) => void} [log]
+ * @param {number} an @param {{ compte: string, id: string, nom: string, empreinte: string, origine?: 'texte'|'ocr' }[]} envoi
+ * @param {Map<string, string>} textes texte « -layout » (ou OCR en colonnes) par empreinte @param {typeof appli} [appel] @param {(m: string) => void} [log]
+ * @param {string} [ent] « &entite=XXX » (lot FCI-30), vide = LMNP
  */
-export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log = console.log) {
-  const q = `op=relevefaits&an=${an}`;
-  const meta = envoi.map(({ compte, id, nom, empreinte }) => ({ compte, id, nom, empreinte }));
+export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log = console.log, ent = '') {
+  const q = `op=relevefaits&an=${an}${ent}`;
+  const meta = envoi.map(({ compte, id, nom, empreinte, origine }) => ({ compte, id, nom, empreinte, ...(origine === 'ocr' ? { origine } : {}) }));
   try {
     let r = await appel(q, { releves: meta }), lus = 0, avant = '';
     while (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
@@ -107,9 +111,9 @@ export function doublonsEntreReleves(/** @type {{ empreinte: string, ops: any[] 
 
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
-  const liste = await appli(`op=releves&an=${AN}`);
+  const liste = await appli(`op=releves&an=${AN}${ENT}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
-  let ecarts = 0, total = 0, charges = 0, ops = 0;
+  let ecarts = 0, total = 0, charges = 0, ops = 0, scans = 0;
   // lot base 4a : textes lus (jamais envoyés avec op=charger) et relevés à ranger en faits
   /** @type {Map<string, string>} */ const textes = new Map();
   /** @type {{ compte: string, id: string, nom: string, empreinte: string }[]} */ const envoi = [];
@@ -122,10 +126,14 @@ async function main() {
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
       if (empreinte !== p.empreinte) { lus.set(f.nom, { erreur: 'PDF changé pendant le téléchargement' }); return lus.get(f.nom); }
-      const texte = texteDuPdf(octets);
+      // lot FCI-30 : PDF sans texte (scan) = OCR en colonnes (compta/preuves/ocr-colonnes.js), jugé comme les autres
+      let texte = texteDuPdf(octets), origine = 'texte';
+      if (estScan(texte)) {
+        try { texte = texteOcrColonnes(octets); origine = 'ocr'; scans++; } catch (e) { lus.set(f.nom, { erreur: `scan illisible par l'OCR (${sansChiffre(/** @type {Error} */ (e).message)})` }); return lus.get(f.nom); }
+      }
       textes.set(empreinte, texte);
       const r = lireReleve(texte, c.banque);
-      const x = { ...r, empreinte, version_lecteur: VERSION_LECTEUR, id: f.id, compte: c.id, fichier: p.fichier };
+      const x = { ...r, empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, compte: c.id, fichier: p.fichier };
       lus.set(f.nom, x); return x;
     };
     for (const f of c.annee) await lire(f);
@@ -134,7 +142,7 @@ async function main() {
     for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || couvreFinAnnee(x.au, AN)) break; }
     const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null);
     const lectures = noms.map((n) => lus.get(n));
-    for (const n of noms) { const l = lus.get(n); if (l && !l.erreur && !envoi.some((x) => x.empreinte === l.empreinte)) envoi.push({ compte: c.id, id: l.id, nom: n, empreinte: l.empreinte }); }
+    for (const n of noms) { const l = lus.get(n); if (l && !l.erreur && !envoi.some((x) => x.empreinte === l.empreinte)) envoi.push({ compte: c.id, id: l.id, nom: n, empreinte: l.empreinte, origine: l.origine }); }
     const tries = [...lectures].filter((l) => !l.erreur).sort((a, b) => String(a.au).localeCompare(String(b.au)));
     const rangDe = (/** @type {any} */ l) => tries.indexOf(l) + 1;
     let okCompte = 0;
@@ -145,7 +153,7 @@ async function main() {
       if (!j.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : ${j.ecarts.join(' ; ')}`); continue; }
       ops += l.ops.length;
       if (args.charger) {
-        const r = await appli('op=charger', { compte: c.id, id: l.id, lecture: { ...l, id: undefined } });
+        const r = await appli('op=charger', { compte: c.id, id: l.id, lecture: { ...l, id: undefined, origine: undefined, numero: undefined } });
         if (!r.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : chargement refusé (${sansChiffre((r.refus || [r.erreur]).join(' ; '))})`); continue; }
         if (!r.deja) charges++;
       }
@@ -168,11 +176,11 @@ async function main() {
     if (!s31.ok) { ecarts++; console.log(`ÉCART ${c.id} : ${s31.ecart}`); }
     console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés${s31.ok ? ', solde au 31/12 prouvé' : ''}`);
   }
-  if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes);
+  if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
   const etat = await appli('op=etat');
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;
-  console.log(`${AN} : ${total} relevés lus, ${ops} opérations${args.charger ? `, ${charges} relevé(s) ajouté(s)` : ''} ; ${ecarts ? `${ecarts} ÉCART(S)` : 'OK'}`);
+  console.log(`${AN} ${ENTITE} : ${total} relevés lus dont ${scans} scan(s) lu(s) par OCR, ${ops} opérations${args.charger ? `, ${charges} relevé(s) ajouté(s)` : ''} ; ${ecarts ? `${ecarts} ÉCART(S)` : 'OK'}`);
   process.exit(ecarts ? 1 : 0);
 }
 
