@@ -54,9 +54,10 @@ export function statutsCases41(an, e) {
       const pris = lignes.filter((x) => net(x.libelle).includes(anPas));
       if (!pris.length) { ap(k, 'aucun prélèvement à la source de l\'exercice lu en banque'); continue; }
       const somme = -pris.reduce((s, x) => s + x.montant, 0);
-      const air = surAvis(avisL, 'acomptes_ir'), aps = surAvis(avisL, 'acomptes_psol');
-      if (air === null || aps === null) { ap(k, 'acomptes illisibles ou absents de l\'avis de l\'exercice'); continue; }
-      const sienAvis = k === '8HW' ? Math.abs(air) : Math.abs(aps);
+      // 8HX = acomptes de prélèvements sociaux = colonnes CSG-CRDS + PSOL de l'avis (constat du run 50812891522 : PSOL seul ≠ 8HX)
+      const air = surAvis(avisL, 'acomptes_ir'), acs = surAvis(avisL, 'acomptes_csg_crds'), aps = surAvis(avisL, 'acomptes_psol');
+      if (air === null || acs === null || aps === null) { ap(k, 'acomptes illisibles ou absents de l\'avis de l\'exercice'); continue; }
+      const sienAvis = k === '8HW' ? Math.abs(air) : Math.abs(acs) + Math.abs(aps);
       const preuves = { banque: pris.map((x) => x.id), banque_total: somme, avis: sienAvis };
       if (somme !== hw + hx) { cases.push({ case: k, statut: 'écart', raison: 'prélèvements à la source lus en banque ≠ 8HW + 8HX', preuves }); continue; }
       if (sienAvis !== v) { cases.push({ case: k, statut: 'écart', raison: 'acompte imprimé sur l\'avis ≠ case déclarée', preuves }); continue; }
