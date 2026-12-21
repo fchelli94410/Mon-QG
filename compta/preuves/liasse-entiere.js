@@ -4,7 +4,7 @@
 //  - valeurs du cabinet : api/_liasse_is.js › liasseIS sur les comptes du FEC (règles config/liasse_is.json : bilan, immobilisations,
 //    provisions), totaux arrondis comme la liasse ;
 //  - statuts (ordre du lot 28, le pire gagne) : 2033-A « a-prouver » (à-nouveaux de l'an dernier pas reconstruits depuis la banque) ;
-//    2033-C et 2033-D « lu-cabinet » ; 39 C : B = H de l'état 39 C de l'an dernier lu sur la plaquette N-1 (« lu-cabinet » au mieux),
+//    2033-C et 2033-D « lu-cabinet » ; lot 34 : case à 0 qu'aucune ligne du FEC ne touche = « prouvee » (PCG art. 112-2) ; 39 C : B = H de l'état 39 C de l'an dernier lu sur la plaquette N-1 (« lu-cabinet » au mieux),
 //    C et G = 2033-B (statuts de 318 et 350), D = B + C, H = D − G ;
 //  - contrôles lus sur le juge (totaux, bilan équilibré, début + augmentations − diminutions = fin, liens entre formulaires) :
 //    échec = « illisible » sur le total, ou « controle-different » quand deux formulaires lus se contredisent ;
@@ -102,11 +102,15 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   for (const x of regles.bilan || []) (prefA[x.case] || (prefA[x.case] = [])).push(...x.p);
   // relecture lot 34 : le résultat (136) n'est jamais « sans écriture » (il vient des comptes 6 et 7) ; passif : colonne N-1 lue à 0 ;
   // un compte de bilan (classes 1 à 5) sans case au FEC empêche toute preuve à 0 sur la 2033-A (actif ou passif non classé)
-  const sansCase = (r.erreurs || []).some((/** @type {string} */ e) => /^compte [1-5]/.test(String(e)));
+  // relecture 3 : calculé ici (pas sur le texte des erreurs de liasseIS) et même pour un compte soldé à 0 dans l'exercice
+  const prefBilan = (regles.bilan || []).flatMap((/** @type {any} */ x) => x.p.map(String));
+  const touches = Object.keys(comptesFec).filter((n) => comptesFec[n].lignes || comptesFec[n].debit || comptesFec[n].credit);
+  const sansCase = touches.some((n) => /^[1-5]/.test(n) && !prefBilan.some((q) => n.startsWith(q)));
   // relecture 2 : aucune preuve « sans écriture » si le FEC n'a aucune ligne de l'exercice (source manquante ou exercice décalé),
   // si une ligne de l'exercice n'est pas en centimes entiers (ignorée par comptesDuFec), ou si un compte de bilan est sans case
   const lignesAn = (fec || []).filter((l) => l && String(l.date || '').startsWith(`${an}-`));
-  const preuveOk = !sansCase && lignesAn.length > 0 && lignesAn.every((l) => Number.isInteger(l.debit) && Number.isInteger(l.credit));
+  // relecture 3 : une ligne du FEC hors de l'année civile (exercice décalé) = exercice non lu en entier, aucune preuve
+  const preuveOk = !sansCase && lignesAn.length > 0 && lignesAn.length === (fec || []).length && lignesAn.every((l) => Number.isInteger(l.debit) && Number.isInteger(l.credit));
   // actif : la rangée lue ne doit porter aucun montant non nul après ses deux codes (colonnes net N et N-1 du bilan déposé)
   const actifVide = (/** @type {string} */ k) => { const rg = RANGEES_ACTIF.find((x) => x.includes(k)); return !rg || !(jA.suites[rg[0]] || []).some((x) => x !== 0); };
   const n1Zero = (/** @type {string} */ k) => !CODES_PASSIF.includes(k) || (!jP.illisibles.includes(k) && ((jP.n1 || {})[k] ?? 0) === 0); // N-1 vide = 0, comme la colonne N
@@ -146,7 +150,8 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   /** @type {Set<string>} */ const videsC = new Set();
   const rangsC = (regles.immobilisations || []).map((/** @type {any} */ x) => ({ codes: [...x.brut, ...(x.amort || [])], vide: sansEcriture(comptesFec, [...x.p, ...(x.pa || [])]) }));
   for (const x of rangsC) if (x.vide) x.codes.forEach((k) => videsC.add(k));
-  if (rangsC.length && rangsC.every((x) => x.vide)) for (let i = 0; i < 4; i++) { videsC.add(String(490 + 2 * i)); videsC.add(String(570 + 2 * i)); }
+  // relecture 3 : totaux seulement si AUCUN compte d'immobilisation ou d'amortissement (20 à 28) n'est touché (216, 2816… sans rangée)
+  if (rangsC.length && rangsC.every((x) => x.vide) && !touches.some((n) => /^2[0-8]/.test(n))) for (let i = 0; i < 4; i++) { videsC.add(String(490 + 2 * i)); videsC.add(String(570 + 2 * i)); }
   for (const [k, cab] of Object.entries(C)) {
     const vide = preuveOk && cab === 0 && videsC.has(k);
     const st = [vide ? 'prouvee' : 'lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
@@ -160,7 +165,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   /** @type {Set<string>} */ const videsD = new Set();
   const rangsD = (regles.provisions || []).map((/** @type {any} */ x) => ({ codes: x.cases, vide: sansEcriture(comptesFec, x.p) }));
   for (const x of rangsD) if (x.vide) x.codes.forEach((/** @type {string} */ k) => videsD.add(k));
-  if (rangsD.length && rangsD.every((x) => x.vide)) ['680', '682', '684', '686'].forEach((k) => videsD.add(k));
+  if (rangsD.length && rangsD.every((x) => x.vide) && !touches.some((n) => /^(14|15|29|39|49|59)/.test(n))) ['680', '682', '684', '686'].forEach((k) => videsD.add(k));
   for (const k of RANGEES_2033D.flat()) {
     const cab = r.d[k] ?? 0, vide = preuveOk && cab === 0 && videsD.has(k);
     ajouter('2033-D', k, cab, jD, [vide ? 'prouvee' : 'lu-cabinet'], [vide ? SANS_ECRITURE : { cause: 'provisions du FEC (comptes 14, 15, 29, 39, 49, 59) ; déficits reportables : régime IR, hors liasse (2042 C PRO)' }]);

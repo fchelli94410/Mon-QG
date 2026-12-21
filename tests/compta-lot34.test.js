@@ -111,3 +111,22 @@ test('relecture 2 : 2033-C et 2033-D lues à 0 avec accusé : rangée sans écri
   assert.ok(['430', '490'].every((k) => C(k).statut !== 'prouvee'), 'rangée 213 touchée et total');
   assert.equal(D('600').juge, 0); assert.equal(D('600').statut, 'prouvee');
 });
+
+test('relecture 3 : compte sans rangée 2033-C (216, 2816) ou compte de bilan sans case soldé à 0 (25) = pas de preuve', async () => {
+  const { RANGEES_2033C, RANGEES_2033D } = await import('../compta/preuves/liasse-pages.js');
+  const page = (/** @type {string[][]} */ rg) => rg.map((q) => `     ${q.join('      ')}`).join('\n');
+  const pages = { '2033-A': A1, '2033-C': page(RANGEES_2033C), '2033-D': page(RANGEES_2033D) };
+  const go = (/** @type {any[]} */ plus) => liasseEntiere({ an: 2030, fec: [...FEC, ...plus], journauxOuverture: ['AN'], regles: CFG, b, pages, prec39c: null, accuseOk: true }).cases;
+  const C = (/** @type {any[]} */ r, /** @type {string} */ k) => r.find((x) => x.formulaire === '2033-C' && x.case === k);
+  assert.equal(C(go([]), '400').statut, 'prouvee', 'témoin');
+  for (const k of ['490', '496', '570', '576']) {
+    assert.notEqual(C(go([E('216000', 100000, 0), E('108000', 0, 100000)]), k).statut, 'prouvee', `216 ${k}`);
+    assert.notEqual(C(go([E('281600', 0, 5000), E('681100', 5000, 0)]), k).statut, 'prouvee', `2816 ${k}`);
+  }
+  const r25 = go([E('251000', 1000, 0), E('251000', 0, 1000)]);
+  assert.ok(!r25.some((x) => x.statut === 'prouvee' && /112-2/.test(x.causes[0].cause)), '25 soldé');
+});
+
+test('relecture 3 : une ligne du FEC hors de l’année civile (exercice décalé) = aucune preuve « sans écriture »', () => {
+  assert.ok(!run([...FEC, E('623000', 100, 0, 'OD', '2029-12-31')]).some((x) => x.statut === 'prouvee' && /112-2/.test(x.causes[0].cause)));
+});
