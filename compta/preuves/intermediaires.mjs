@@ -13,13 +13,9 @@
 
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { LECTEURS, VERSION_PIECES } from './pieces.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
-const req = createRequire(import.meta.url);
-/** versions des lecteurs qui rangent des faits (lot base 3 : une plateforme par clé, hors « fec ») */
-const LECTEURS_FAITS = req('../../config/lecteurs.json');
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -58,10 +54,29 @@ async function main() {
   if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
   else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
   // lot base 3 : exports des plateformes qui ont un lecteur en faits (config/lecteurs.json), après le FEC (ils s'en servent)
-  for (const id of Object.keys(LECTEURS_FAITS).filter((k) => k !== 'fec' && !k.startsWith('_'))) {
+  for (const id of cfg.sources.filter((/** @type {any} */ s) => s.faits && s.faits.type === 'plateforme').map((/** @type {any} */ s) => s.id)) {
     const fa = await appli(`op=plateformefaits&source=${encodeURIComponent(id)}&an=${AN}`, {});
     if (!fa.ok) { bloquants++; console.log(`::error::${id} en faits : ${sansChiffre(fa.erreur)}`); }
     else console.log(`${id} en faits : ${fa.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fa.fichiers} fichier(s), ${fa.lignes} lignes${fa.deja ? '' : `, ${fa.doublons} doublon(s), ${fa.aProuver} à prouver, ${fa.horsExercice} hors exercice, totaux = FEC ${fa.totauxEgauxFec}/${fa.totaux}${fa.fecAbsent ? ' (FEC absent)' : ''}`}, ${fa.ecrites} clés écrites, ${fa.ms} ms`);
+  }
+  // lot base 3b : comptes rendus des gérants en faits ; le serveur dit quels fichiers lire (jamais deux fois), le robot envoie
+  // leur texte « -layout » et l'empreinte des octets (le serveur n'a pas pdftotext)
+  for (const s of cfg.sources.filter((/** @type {any} */ x) => x.faits && x.faits.type === 'gerant')) {
+    const q = `op=gerantfaits&source=${encodeURIComponent(s.id)}&an=${AN}`;
+    let g = await appli(q, {});
+    if (g.ok && !g.deja && g.aLire.length) {
+      /** @type {any[]} */ const fichiers = [];
+      for (const f of g.aLire) {
+        const p = await appli(`op=piece&source=${encodeURIComponent(s.id)}&id=${encodeURIComponent(f.id)}`);
+        const octets = p.ok ? Buffer.from(p.contenu, 'base64') : null;
+        const octetsSha = octets ? crypto.createHash('sha256').update(octets).digest('hex') : null;
+        if (!octets || octetsSha !== p.empreinte) { g = { ok: false, erreur: 'compte rendu injoignable ou empreinte fausse' }; break; }
+        fichiers.push({ id: f.id, nom: f.nom, modifie: f.modifie, octetsSha, texte: texteDuPdf(octets) });
+      }
+      if (g.ok) g = await appli(q, { fichiers });
+    }
+    if (!g.ok) { bloquants++; console.log(`::error::${s.id} en faits : ${sansChiffre(g.erreur)}`); continue; }
+    console.log(`${s.id} en faits : ${g.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${g.fichiers} fichier(s)${g.deja ? '' : `, ${g.lus} lu(s), ${g.relus} déjà en base, ${g.aProuver} à prouver, ${g.horsSection} hors section, ${g.sansSens} sans sens`}, ${g.lignes} lignes, ${g.ecrites} clés écrites, ${g.ms} ms`);
   }
   /** @type {Record<string, { cle: string }[]>} */ const vus = {};
   for (const s of cfg.sources) {

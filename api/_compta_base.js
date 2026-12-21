@@ -437,7 +437,11 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     // réservation ; un mot non reconnu = erreur dite, jamais « 0 € » en silence
     const mots = q.split(/\s+/).filter((w) => w && w !== plateforme && w !== String(an));
     const reste = mots.join(' ');
-    const parBien = !!reste && r.lignes.concat(r.a_prouver).some((/** @type {any} */ x) => memeBien(x.bien, reste));
+    // biens connus = ceux de la config gardée dans le jeu (un bien sans ligne dans l'exercice reste reconnu)
+    const biens = [...new Set([...Object.values((r.config && r.config.proprietes) || {}), ...r.lignes.map((/** @type {any} */ x) => x.bien)])];
+    if (r.jeu && a.bien && !biens.some((b) => memeBien(b, a.bien))) return { erreur: `bien inconnu pour cette plateforme : ${a.bien} (biens : ${biens.join(', ')})` };
+    if (a.mois && !String(a.mois).startsWith(`${an}-`)) return { erreur: `mois ${a.mois} hors de l'exercice ${an}` };
+    const parBien = !!reste && biens.some((b) => memeBien(b, reste));
     const parResa = !parBien && mots.length > 0 && mots.every((w) => r.lignes.some((/** @type {any} */ x) => String(x.reservation || '').toLowerCase() === w));
     if (r.jeu && mots.length && !parBien && !parResa) return { erreur: `mot non reconnu dans q (ni bien, ni n° de réservation) : ${reste}` };
     const ignores = ['domaine', 'type', 'theme'].filter((k) => /** @type {any} */ (a)[k]);

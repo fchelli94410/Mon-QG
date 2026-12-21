@@ -1,0 +1,74 @@
+// Lot base 3b (21/12/2026) : comptes rendus des gérants rangés en faits (compta/faits/gerant.js) par api/_faits.js, sur demande
+// du robot « Comptes intermédiaires » (POST /api/compta?op=gerantfaits&source=ID&an=AAAA). Le serveur n'a pas pdftotext : le
+// robot envoie le texte « -layout » de chaque PDF demandé, avec l'empreinte des octets. Lu une fois :
+//   1er appel (corps vide) : si le jeu actif porte les mêmes fichiers (id + date de modification OneDrive), la même version de
+//   lecteur et les mêmes règles de config, rien n'est fait ; sinon la réponse liste les fichiers à lire (ceux qu'aucun jeu
+//   n'a encore rangés) ; s'il n'y en a aucun (règles changées), le jeu est refait tout de suite depuis les faits rangés ;
+//   2e appel ({ fichiers }) : faits des fichiers envoyés + faits déjà rangés des autres → nouveau jeu et sa fin.
+// Réponses en comptes seulement (journal public des robots).
+import { creerFaits, stockageQgEtat } from './_faits.js';
+import { faitsGerant, jeuGerant, VERSION_GERANT } from '../compta/faits/gerant.js';
+import { INTERMEDIAIRES, listerPieces } from './_compta_intermediaires.js';
+
+const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+export const MAX_TEXTE = 400000; // texte d'un compte rendu : quelques Ko ; au-delà, refusé (jamais coupé)
+
+/**
+ * @param {string} at @param {number} an @param {string} id @param {{ fichiers?: { id: string, nom: string, modifie?: string, octetsSha: string, texte: string }[] }} corps
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof listerPieces, source?: any, maintenant?: Date }} [d]
+ */
+export async function rangerGerant(at, an, id, corps = {}, d = {}) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const t0 = Date.now();
+  const source = d.source || INTERMEDIAIRES.sources.find((/** @type {any} */ s) => s.id === id);
+  if (!source || !source.faits || source.faits.type !== 'gerant') return { ok: false, erreur: 'source sans lecteur de compte rendu en faits' };
+  const faits = d.faits || creerFaits(stockageQgEtat());
+  const liste = await (d.lister || listerPieces)(at, an);
+  const s0 = /** @type {any} */ ((liste.sources || []).find((/** @type {any} */ s) => s.id === id) || {});
+  const vus = new Set();
+  const fichiers = /** @type {{ id: string, nom: string, modifie?: string }[]} */ ([...(s0.annee || []), ...(s0.precedente || [])]).filter((f) => !vus.has(f.id) && vus.add(f.id));
+  if (!(s0.annee || []).length) return { ok: false, erreur: 'aucun compte rendu de l\'exercice dans OneDrive' };
+  const regles = { faits: source.faits };
+  const actif = await faits.jeuActif(id, an);
+  const v = actif && actif.valeur;
+  const memeFichier = (/** @type {any} */ f, /** @type {any} */ x) => x.id === f.id && !!f.modifie && x.modifie === f.modifie;
+  if (v && v.version_code === VERSION_GERANT && canon(v.config) === canon(regles) && v.docs.length === fichiers.length && fichiers.every((f) => v.docs.some((/** @type {any} */ x) => memeFichier(f, x)))) {
+    return { ok: true, deja: true, fichiers: fichiers.length, lignes: v.lignes.length, aLire: [], ecrites: 0, ms: Date.now() - t0 };
+  }
+  // fichiers déjà rangés par le jeu actif (même id, même date de modification, même version) : leurs faits sont relus en base
+  const ranges = v && v.version_code === VERSION_GERANT ? fichiers.filter((f) => v.docs.some((/** @type {any} */ x) => memeFichier(f, x))) : [];
+  const aLire = fichiers.filter((f) => !ranges.includes(f));
+  const envoyes = Array.isArray(corps.fichiers) ? corps.fichiers : null;
+  if (aLire.length && !envoyes) return { ok: true, deja: false, aLire: aLire.map((f) => ({ id: f.id, nom: f.nom, modifie: f.modifie || null })), ecrites: 0, ms: Date.now() - t0 };
+  /** @type {Map<string, any>} */ const paires = new Map();
+  const docs = [];
+  for (const f of aLire) {
+    const e = /** @type {any[]} */ (envoyes).find((x) => x && x.id === f.id);
+    if (!e) return { ok: false, erreur: 'un fichier à lire manque dans l\'envoi : rien écrit' };
+    if ((e.modifie || null) !== (f.modifie || null)) return { ok: false, erreur: 'fichier modifié entre la liste et l\'envoi : rien écrit' };
+    if (typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'texte d\'un compte rendu absent ou trop long : rien écrit' };
+    const { doc, faits: l } = faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie });
+    if (!paires.has(doc[0]) && !(await faits.lire([doc[0]])).has(doc[0])) paires.set(doc[0], doc[1]);
+    for (const [k, x] of l) paires.set(k, x);
+    docs.push({ doc: doc[0], id: f.id, modifie: f.modifie || null, nom: f.nom, faits: l });
+  }
+  for (const f of ranges) {
+    const x = v.docs.find((/** @type {any} */ y) => memeFichier(f, y));
+    docs.push({ doc: x.doc, id: f.id, modifie: f.modifie || null, nom: f.nom, faits: await faits.faitsDuDoc('gerant', x.doc) });
+  }
+  const { jeu, fin } = jeuGerant(an, docs, { ...source, faits: source.faits }, d.maintenant || new Date());
+  paires.set(jeu[0], jeu[1]);
+  if (!(actif && actif.cle === jeu[0])) paires.set(fin[0], fin[1]);
+  const r = await faits.ajouter([...paires]);
+  const j = jeu[1];
+  return { ok: true, deja: false, fichiers: fichiers.length, lus: aLire.length, relus: ranges.length, lignes: j.lignes.length, aProuver: j.a_prouver.length,
+    horsSection: j.hors_section, sansSens: j.sans_sens, horsExercice: j.hors_exercice, aLire: [], ecrites: r.ecrites, ms: Date.now() - t0 };
+}
+
+/** Lignes du jeu actif d'une source de gérant (lecture seule, aucun calcul) : pour le juge de l'étape 6 et chercher_base */
+export async function lignesGerant(/** @type {string} */ id, /** @type {number} */ an, faits = creerFaits(stockageQgEtat())) {
+  const actif = await faits.jeuActif(id, an);
+  if (!actif) return { lignes: [], jeu: null, totaux: null, a_prouver: [], complet: false };
+  const v = actif.valeur;
+  return { lignes: v.lignes, jeu: actif.cle, totaux: v.totaux, a_prouver: v.a_prouver, complet: v.a_prouver.length === 0 && v.hors_section === 0 && v.sans_sens === 0 };
+}
