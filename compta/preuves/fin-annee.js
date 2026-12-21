@@ -17,6 +17,7 @@
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { motsDuVendeur, net } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
+import { motDistinctif } from './gerants.js';
 
 export const VERSION_FIN = 'fin-1';
 const REGLE_DOUBLON = 'un achat immobilisé ne se déduit que par ses dotations (CGI art. 39, 1, 2° ; PCG, règlement ANC n° 2014-03 : une immobilisation n’est pas une charge de l’exercice)';
@@ -84,9 +85,9 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
       // bien lu sur la pièce, sinon bien du dossier où elle est rangée (lu, jamais deviné) ; autre bien ou aucun : non
       const bp = p.bien || p.bien_du_dossier;
       if (!bp || net(bp).replace(/ /g, '') !== net(l.bien).replace(/ /g, '')) return false;
-      // lot 26 : un mot distinctif du vendeur (4 lettres au moins) dans la désignation suffit (le cabinet écrit « Lemaire plaque »
-      // pour « Lemaire Peinture & Rénovation ») ; même montant, même bien, fenêtre et unicité dans les deux sens restent exigés
-      const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]).filter((m) => m.length >= 4 && distinctif(m));
+      // lot 26 : un mot distinctif du vendeur (4 lettres au moins, ni nom de métier) dans la désignation suffit (le cabinet écrit
+      // « Dupont plaque » pour « Dupont Peinture ») ; même montant, même bien, fenêtre et unicité dans les deux sens restent exigés
+      const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]).filter((m) => motDistinctif(m, nomsBiens));
       return ms.some((m) => des.includes(` ${m} `));
     }); };
   const dbls = new Map(acq.map((l) => [l.numero, dblDe(l)])), cands = new Map(acq.map((l) => [l.numero, candsDe(l)]));
