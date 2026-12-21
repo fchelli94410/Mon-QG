@@ -1,0 +1,183 @@
+{
+  "_source": "Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : configuration du moteur commun du journal (compta/faits/journal.js) par entité. journaux : code et libellé du journal de chaque compte bancaire suivi ; comptes : numéro du compte de chaque compte suivi ; contreparties : compte de chaque règle de classement (config/classement-entites.json), null = pas de compte unique → compte d'attente ; attente : 471 (PCG art. 944-47, imputation incertaine, seulement pour une ligne sans règle) ; virement_interne : 580 ; ouverture : journal des à-nouveaux. Aucune donnée réelle (montant, numéro de compte bancaire, nom) ici.",
+  "entites": {
+    "CHELSY": {
+      "journaux": {
+        "chelsy-ca-courant": {
+          "code": "BQ1",
+          "lib": "Banque compte courant"
+        },
+        "chelsy-ca-excedent": {
+          "code": "BQ2",
+          "lib": "Banque compte excédent"
+        },
+        "chelsy-ca-dat": {
+          "code": "BQ3",
+          "lib": "Banque dépôt à terme"
+        }
+      },
+      "comptes": {
+        "chelsy-ca-courant": "512000",
+        "chelsy-ca-excedent": "512100",
+        "chelsy-ca-dat": "512200"
+      },
+      "contreparties": {
+        "chelsy-interne": "580000",
+        "chelsy-loyer-bureau": "613200",
+        "chelsy-frais-banque": "627800",
+        "chelsy-impots": "444000",
+        "chelsy-interets": "768000",
+        "chelsy-notaire": "467000",
+        "chelsy-avances": "455001",
+        "chelsy-fournisseurs": "401000"
+      },
+      "attente": "471000",
+      "virement_interne": "580000",
+      "ouverture": {
+        "code": "AN",
+        "lib": "A-nouveaux"
+      },
+      "reprise": {
+        "503000": "512200",
+        "518000": "518800",
+        "401": "401000"
+      },
+      "comptes_a_prouver": {
+        "512200": "dépôt à terme : sous-compte 512 si retrait anticipé possible, 508 sinon ; convention du DAT non rangée",
+        "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée"
+      },
+      "od": {
+        "produit_interets": "768000",
+        "extourne": [
+          "518800"
+        ],
+        "courus_dat": "518800",
+        "courus_compte": "518800",
+        "interets_suivants": {
+          "compte": "chelsy-ca-excedent",
+          "libelle": "^\\d\\d\\.\\d\\d int[ée]r[êe]ts du trimestre\\b"
+        },
+        "fnp": {
+          "compte": "408100",
+          "charge": "622600",
+          "fournisseur": "401000",
+          "type_doc": "fideliance",
+          "alias": {
+            "CAPEX": "FCAPEX",
+            "FIDELIANCE": "FCAPEX"
+          }
+        },
+        "don": {
+          "type_doc": "comptes|recudon",
+          "charge": "623800",
+          "dette": "401000",
+          "aux": "FDON",
+          "libelle": "ch[eè]que"
+        },
+        "sci": {
+          "produit": "761000",
+          "charge": "655000",
+          "liste": [
+            {
+              "id": "sci-1",
+              "compte_courant": "455000"
+            },
+            {
+              "id": "sci-2",
+              "compte_courant": "455001"
+            },
+            {
+              "id": "sci-3",
+              "compte_courant": "455002"
+            }
+          ]
+        },
+        "a_prouver": [
+          {
+            "quoi": "affectation du résultat de N-1",
+            "raison": "PV d'AG approuvant les comptes de N-1 non rangé",
+            "comptes": [
+              "106800",
+              "119000",
+              "120000"
+            ]
+          },
+          {
+            "quoi": "notaire : aller-retour d'un achat annulé",
+            "raison": "acte, décompte ou reçu du notaire non rangé (467 des deux jambes, charge seulement sur pièce)",
+            "comptes": [
+              "467000",
+              "635400"
+            ]
+          }
+        ]
+      },
+      "correspondance": {
+        "613200": "613000",
+        "627800": "627500",
+        "518800": "518000",
+        "512200": "503000",
+        "401000": "40",
+        "655000": "661000"
+      },
+      "causes": {
+        "518000": {
+          "cause": "explique",
+          "article": "BOI-BIC-BASE-20-10 § 140 (produits à recevoir rattachés à l'exercice) : part de l'exercice des intérêts du compte rémunéré payés en N+1, non courue par le cabinet",
+          "od": "courus-n1-"
+        },
+        "768000": {
+          "cause": "explique",
+          "article": "même cause que 518000 (contrepartie produit)",
+          "od": "courus-n1-"
+        },
+        "444000": {
+          "cause": "renvoye-c2",
+          "article": "IS et réduction d'impôt : lot C2 (action 38)"
+        },
+        "695000": {
+          "cause": "renvoye-c2",
+          "article": "IS : lot C2 (action 38)"
+        },
+        "699500": {
+          "cause": "renvoye-c2",
+          "article": "réduction d'impôt mécénat : lot C2 (action 38)"
+        }
+      },
+      "comparer_aux": [
+        "401000"
+      ],
+      "aux_libelle": {
+        "regles": [
+          "chelsy-fournisseurs"
+        ],
+        "alias": {
+          "CAPEX": "FCAPEX"
+        }
+      }
+    }
+  },
+  "_fec": "Lot C1 : FEC d'une entité (année N-1 = ouverture), trouvé dans racine/dossier, sous-dossier le plus récent dont le nom suit sous_dossier, fichier dont le nom suit motif ({an} = exercice). Aucun SIREN : \\d{9}.",
+  "fec": {
+    "CHELSY": {
+      "racine": "02 - Activités Professionnelles/22.Chelsy Invest",
+      "dossier": "223 - Bilans et impôts",
+      "sous_dossier": "^\\d{4}-\\d\\d - Archive comptable FEC\\b",
+      "motif": "^\\d{9}FEC{an}1231\\.txt$"
+    }
+  },
+  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1).",
+  "pieces": {
+    "CHELSY": {
+      "racine": "02 - Activités Professionnelles/22.Chelsy Invest",
+      "gl": {
+        "dossier": "223 - Bilans et impôts",
+        "motif": "^{an} - Grand livre - .+\\.pdf$"
+      },
+      "dat": {
+        "dossier": "222 - Banque",
+        "motif": "^{an1}-01-\\d\\d - Relevé DAT \\d+ - .+\\.pdf$"
+      }
+    }
+  }
+}

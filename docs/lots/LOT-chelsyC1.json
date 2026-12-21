@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC1",
+  "objet": "journal en partie double d'une entité (moteur commun, FEC d'entité, à-nouveaux, OD de fin d'exercice, grand livre et DAT en faits, comparaison au grand livre), Chelsy 2025 (feuille de route actions 79a et 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agents relecteurs indépendants a721e092e52ecd368 et a2876fece51b1ac8b (relecture 1 « non » a7c0ba5f14ff3931a corrigée)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d9b6800c0b45486c0bcd58febb80b5bbafda126e",
+  "relu": "5e978bd433a28171fa2818ded80bb7b7b9afebd6",
+  "rapport": "docs/lots/LOT-chelsyC1-relecture.md",
+  "rapport_sha256": "36ef16d49eeab2569892e685b3040ffc71cbb4b5cd2c8542d04f54b87cf629bc"
+}

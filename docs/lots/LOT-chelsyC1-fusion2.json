@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC1-fusion2",
+  "objet": "2e fusion de origin/main dans le lot C1 : conflit de la liste des ops réservées du test de garde résolu en réunissant les deux côtés",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a7523f67c28a747b4",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0fa875084c6295ae223d887d0bf34079848b712f",
+  "relu": "f4cff81b08fd00fdc5aa65c12a8858aaeaea4855",
+  "rapport": "docs/lots/LOT-chelsyC1-fusion2-relecture.md",
+  "rapport_sha256": "088c3de80aa631fc207d8188fb4d29e2005cf76cc7299fcc1d486ab253ceaca7"
+}

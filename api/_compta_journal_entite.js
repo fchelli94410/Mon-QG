@@ -1,0 +1,61 @@
+// Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : journal en partie double d'une
+// entité pour l'exercice (compta/faits/journal-entite.js) rangé en jeu « journal-<e> », sur demande du robot « Journal de banque »
+// (POST /api/compta?op=journalentite&entite=E&an=AAAA, compta/preuves/pieces-entite.mjs). Lit la base seulement (jeux de
+// classement, relevés, FEC de N-1, grand livre et DAT, fiches des pièces de l'entité, lignes de banque du 1er trimestre de N+1) ;
+// aucun document relu. Réponse en comptes seulement (journal public du robot) : aucun montant ni nom.
+import { createRequire } from 'node:module';
+import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
+import { rest, comptesDe } from './_compta_journal.js';
+import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
+import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
+
+const req = createRequire(import.meta.url);
+/** @type {{ pieces?: Record<string, { racine: string }> }} */
+const JOURNAL = req('../config/journal-entites.json');
+
+/**
+ * @param {number} an @param {string} entite
+ * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date }} [d]
+ */
+export async function rangerJournalEntite(an, entite, d = {}) {
+  if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  const E = String(entite || '').toUpperCase();
+  if (!/^[A-Z][A-Z0-9]{1,19}$/.test(E)) return { ok: false, erreur: 'entité illisible' };
+  const cfg = journalDe(E);
+  if (!cfg) return { ok: false, erreur: 'entité sans configuration du journal' };
+  const t0 = Date.now();
+  const faits = d.faits || creerFaits(stockageQgEtat());
+  const base = d.base || rest;
+  const e = E.toLowerCase();
+  const [cl, rl, fe, gl, dat] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an)]);
+  const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
+  // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
+  const v = encodeURIComponent(VERSION_LECTEUR), comptes = comptesDe(E).map((c) => c.id);
+  const suivants = comptes.length ? ((await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptes.join(',')})&date_op=gte.${an + 1}-01-01&date_op=lte.${an + 1}-03-31&select=id,compte,date_op,montant,libelle&order=id&limit=1000`)) || [])
+    .map((/** @type {any} */ l) => ({ id: String(l.id), compte: l.compte, date: l.date_op, montant: Number(l.montant), libelle: l.libelle })) : [];
+  // fiches des pièces de l'entité (lues une fois, rangées dans qg_pieces) : sous la racine de l'entité en config
+  const racine = JOURNAL.pieces && JOURNAL.pieces[E] ? JOURNAL.pieces[E].racine : null;
+  const fiches = racine ? ((await base(`qg_pieces?dossier=like.${encodeURIComponent(racine)}*&select=id,type_doc,fournisseur,periode,date_piece,montant_centimes,source&limit=2000`)) || []) : [];
+  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, gl: gl && gl.valeur });
+  const j = r.journal, c = r.comparaison;
+  const contenu = {
+    regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
+    version_code: VERSION_JOURNAL, entite: E,
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, fiches: fiches.length, suivants: suivants.length },
+    ecritures: j.ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null })) })),
+    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
+  };
+  const mot = `journal-${e}`;
+  const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
+  const actif = await faits.jeuActif(mot, an);
+  const deja = !!actif && actif.cle === jeu[0];
+  const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
+  return {
+    ok: true, deja, ecritures: j.ecritures.length, lignesBanque: j.controles.lignes_banque.ecritures, lignesAttendues: j.controles.lignes_banque.attendu,
+    equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
+    refusees: j.controles.refusees.length, aProuver: j.controles.a_prouver.length, comptes: c.lignes.length, egaux: c.egaux, ecarts: c.ecarts, sansCause: c.sansCause,
+    // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
+    controlesOk: j.controles.ok && !c.absent && c.sansCause === 0 && j.controles.soldes_banque.length === Object.keys(cfg.comptes || {}).length, ecrites, ms: Date.now() - t0
+  };
+}

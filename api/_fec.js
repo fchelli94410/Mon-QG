@@ -121,7 +121,7 @@ export function genererFEC(ecritures, { an } = {}) {
     if (!Number.isInteger(d) || !Number.isInteger(c) || d !== c) { erreurs.push(`écriture ${e.num} : déséquilibrée (${d} / ${c} c)`); continue; }
     for (const l of e.lignes) {
       if (!/^\d{3,}$/.test(String(l.compte))) { erreurs.push(`écriture ${e.num} : compte illisible`); continue; }
-      L.push([e.journal, e.journalLib || e.journal, e.num, d8(e.date), l.compte, l.compteLib || '', '', '', e.piece || '', d8(e.pieceDate || e.date), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), '', '', d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
+      L.push([e.journal, e.journalLib || e.journal, e.num, d8(e.date), l.compte, l.compteLib || '', l.aux || '', l.aux ? (l.auxLib || '') : '', e.piece || '', d8(e.pieceDate || e.date), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), l.lettrage || '', '', d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
     }
   }
   return { texte: L.join('\n') + '\n', erreurs };
