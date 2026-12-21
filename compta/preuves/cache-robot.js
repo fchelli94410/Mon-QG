@@ -8,12 +8,20 @@
 // sansCache : rien n'est lu en base (passage complet de contrôle) ; ce qui est lu est quand même rangé.
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { gzipSync, gunzipSync } from 'node:zlib';
 
 /** id d'un fichier OneDrive accepté comme clé (api/_compta_cache_robot.js le reprend) */
 export const ID_ONEDRIVE = /^[A-Za-z0-9!._-]{1,200}$/;
 export const sha256 = (/** @type {string|Buffer} */ x) => crypto.createHash('sha256').update(x).digest('hex');
 // LOT_LIRE_TEXTES : 20 lectures × 200 000 caractères au plus ≈ 4 Mo, sous la réponse de 4,5 Mo de Vercel
 const LOT_LIRE = 400, LOT_LIRE_TEXTES = 20, LOT_ECRIRE = 150, ECRIRE_OCTETS = 3e6; // corps d'un appel sous les 4,5 Mo de Vercel
+// lot robot-cache-2 : une valeur de plus de 500 000 octets part compressée ({ cle, gz }) ; une valeur rangée chiffrée revient { gz }
+const GZ_OCTETS = 5e5;
+/** valeur rendue par le serveur : { gz } = JSON compressé (valeur rangée chiffrée, ouverte par le serveur) ; null si illisible */
+const deballer = (/** @type {any} */ v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length !== 1 || typeof v.gz !== 'string') return v ?? null;
+  try { return JSON.parse(gunzipSync(Buffer.from(v.gz, 'base64')).toString('utf8')); } catch { return null; }
+};
 
 /**
  * Version (16 hexadécimaux) d'un ensemble de sources : fichiers du dépôt (contenu entier) et textes libres (réglages, outils).
@@ -56,14 +64,25 @@ export const clePJ = (a) => sha256(`${a.m}|${a.pj}`);
 // causes d'une fouille non finie qui ne changent pas d'un passage à l'autre (mots fixes de api/_compta_mails.js) ; toute autre
 // (temps, erreur Outlook, délai, pièces jointes injoignables) est passagère : la fouille n'est pas rangée, elle sera refaite
 // relecture 2 (GRAVE) : « recherche coupée » sort aussi d'une coupure par le temps côté serveur (api/_compta_mails.js) : passagère
+// lot robot-cache-2 : le serveur qui répond « coupes: 'taille' » ne dit plus « recherche coupée » que pour trop de réponses (200,
+// ou recherche sans date qui n'atteint pas la fenêtre) ; une coupure par le temps y rend l'état de la fouille, repris par le robot.
+// « recherche coupée » est alors stable (fenêtre close) ; d'un serveur plus ancien, elle reste passagère.
 const CAUSES_STABLES = new Set(['mail joint ou lien en ligne']);
+/** causes qui empêchent de ranger une fouille (mots fixes) ; [] = rangeable
+ * @param {any} x résultat du serveur @param {string} au dernier jour de la fenêtre @param {string} aujourdhui jour de la fouille (Paris)
+ * @param {{ coupeeStable?: boolean }} [o] */
+export function causesNonRangement(x, au, aujourdhui, { coupeeStable = false } = {}) {
+  if (!x || typeof x !== 'object') return ['réponse illisible'];
+  const out = aujourdhui > au ? [] : ['fenêtre ouverte'];
+  for (const c of Object.keys(x.causes || {})) if (!CAUSES_STABLES.has(c) && !(coupeeStable && c === 'recherche coupée')) out.push(c);
+  return out;
+}
 /**
  * Une fouille se range-t-elle ? Fenêtre de dates close le jour de la fouille (aucun mail ne peut plus y arriver) et aucune cause passagère.
- * @param {any} x résultat du serveur @param {string} au dernier jour de la fenêtre @param {string} aujourdhui jour de la fouille (Paris)
+ * @param {any} x @param {string} au @param {string} aujourdhui @param {{ coupeeStable?: boolean }} [o]
  */
-export function fouilleRangeable(x, au, aujourdhui) {
-  if (!x || typeof x !== 'object' || !(aujourdhui > au)) return false;
-  return Object.keys(x.causes || {}).every((c) => CAUSES_STABLES.has(c));
+export function fouilleRangeable(x, au, aujourdhui, o = {}) {
+  return causesNonRangement(x, au, aujourdhui, o).length === 0;
 }
 
 /**
@@ -72,7 +91,7 @@ export function fouilleRangeable(x, au, aujourdhui) {
 export function creerCache({ appel, sansCache = false }) {
   /** @type {Record<string, Map<string, any>>} */ const memo = { fichier: new Map(), pj: new Map(), lecture: new Map(), fouille: new Map() };
   /** @type {Record<string, [string, any][]>} */ const attente = { fichier: [], pj: [], lecture: [], fouille: [] };
-  const compte = { lus: 0, trouves: 0, ecrits: 0, refuses: 0, secrets: 0, erreurs: 0 };
+  const compte = { lus: 0, trouves: 0, ecrits: 0, chiffrees: 0, refuses: 0, secrets: 0, erreurs: 0, motifs: /** @type {Record<string, number>} */ ({}) };
   return {
     compte,
     /** lit en base, par lots, les clés pas encore connues @param {string} genre @param {string[]} cles */
@@ -87,7 +106,7 @@ export function creerCache({ appel, sansCache = false }) {
           if (lot.length > 1) { const m = Math.ceil(lot.length / 2); await lireLot(lot.slice(0, m)); await lireLot(lot.slice(m)); return; }
           compte.erreurs++; memo[genre].set(lot[0], null); return;
         }
-        lot.forEach((c, k) => { memo[genre].set(c, r.valeurs[k] ?? null); compte.lus++; if (r.valeurs[k]) compte.trouves++; });
+        lot.forEach((c, k) => { const v = deballer(r.valeurs[k]); memo[genre].set(c, v); compte.lus++; if (v) compte.trouves++; });
       };
       const taille = genre === 'lecture' ? LOT_LIRE_TEXTES : LOT_LIRE;
       for (let i = 0; i < manquent.length; i += taille) await lireLot(manquent.slice(i, i + taille));
@@ -111,12 +130,14 @@ export function creerCache({ appel, sansCache = false }) {
         }
         // un lot en erreur est redécoupé en deux jusqu'à une entrée (même mesure que precharger)
         const ecrireLot = async (/** @type {[string, any][]} */ lot) => {
-          const r = await appel('op=cacherobot', { mode: 'ecrire', genre, entrees: lot.map(([cle, valeur]) => ({ cle, valeur })) }).catch(() => null);
+          const entrees = lot.map(([cle, valeur]) => { const j = JSON.stringify(valeur); return Buffer.byteLength(j) > GZ_OCTETS ? { cle, gz: gzipSync(Buffer.from(j, 'utf8')).toString('base64') } : { cle, valeur }; });
+          const r = await appel('op=cacherobot', { mode: 'ecrire', genre, entrees }).catch(() => null);
           if (!r || !r.ok) {
             if (lot.length > 1) { const m = Math.ceil(lot.length / 2); await ecrireLot(lot.slice(0, m)); await ecrireLot(lot.slice(m)); return; }
             compte.erreurs++; return;
           }
-          compte.ecrits += Number(r.ecrites) || 0; compte.refuses += Number(r.refusees) || 0; compte.secrets += Number(r.secrets) || 0;
+          compte.ecrits += Number(r.ecrites) || 0; compte.chiffrees += Number(r.chiffrees) || 0; compte.refuses += Number(r.refusees) || 0; compte.secrets += Number(r.secrets) || 0;
+          for (const [m, n] of Object.entries(r.motifs && typeof r.motifs === 'object' ? r.motifs : {})) compte.motifs[String(m).slice(0, 60)] = (compte.motifs[String(m).slice(0, 60)] || 0) + (Number(n) || 0);
         };
         for (const lot of lots.filter((l) => l.length)) await ecrireLot(lot);
       }

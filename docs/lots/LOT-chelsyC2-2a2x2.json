@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a2x2",
+  "objet": "juge de la liasse IS : 2033-D cadres I-B et I-C (19 cases), lecture par position (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a8a6ee8d33280be06 (relecture 2 : a5ae552992975e3e1)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "44deb96076ba9b0ac650fb4e2b75eedd6f32816c",
+  "relu": "12c6a9a7fc65b72507fe1a5c56840bc4778fc19f",
+  "rapport": "docs/lots/LOT-chelsyC2-2a2x2-relecture.md",
+  "rapport_sha256": "a394539e9f27d03e3e350aa6376c5ae1270120ecbcbb9e262e678f4ec68e4bc0"
+}

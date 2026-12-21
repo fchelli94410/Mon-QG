@@ -1,0 +1,12 @@
+{
+  "lot": "robot-cache-2b",
+  "objet": "test de la clé de la mémoire du robot sans valeur inventée écrite à côté du nom du secret (recette SEC2)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant adcb83e9d33586bbd",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "64c1fda26edd2c2e5864f834fbe7bfc87d2a018e",
+  "relu": "f68f3857b71119f8662ee9e5b6db26b993b69920",
+  "rapport": "docs/lots/LOT-robot-cache-2b-relecture.md",
+  "rapport_sha256": "30a96b3fe15ace722b2d02d1e238862dc5c8392eda1c69a7a4f330969d6f44f9"
+}
