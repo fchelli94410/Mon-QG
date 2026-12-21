@@ -1,8 +1,8 @@
 {
   "_note": "Raisons écrites des métriques rouges du tableau « travail pro » (scripts/tableau-pro.mjs, demande de Franck du 21/12/2026 10 h 35). Une métrique rouge sans raison fait échouer la recette (tests/tableau-pro.test.js). Texte seulement, aucun montant.",
   "raisons": {
-    "1": "Les actions n'ont pas encore de date prévue ; la feuille de route est en correction après la relecture « non » du 21/12.",
-    "2": "Relecture indépendante de la feuille de route du 21/12 : « non » (oublis : article 39 C, déficits, LMP/SSI, TVA, taxe de séjour, FEC A47, bloc 2026, inventaire) ; corrections en cours.",
+    "1": "Les blocs B, C, D (fils FCI, Chelsy, perso) n'ont pas encore leurs dates « Prévu » ; demandé par la relecture du 21/12.",
+    "2": "Rouge seulement si la ligne « Relecture : pro (date, relecteur) » manque dans la feuille de route ; relecture pro du 21/12 pour les blocs A, E, F.",
     "3": "Mesuré par l'historique git de la feuille du dépôt (ajoutée le 21/12) ; rouge seulement tant que le fichier n'a pas encore d'historique.",
     "4": "Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route.",
     "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",

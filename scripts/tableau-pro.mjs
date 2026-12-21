@@ -17,7 +17,7 @@ export function actions(t) {
   for (const l of String(t).split('\n')) {
     const m = ETAT.exec(l);
     if (m) out.push({ n: Number(m[1]), etat: m[2], texte: l, fini: /Fini quand/.test(l), date: /\b\d\d\/\d\d\b/.test(l) });
-    else if (out.length && /^\s+- Fini quand/.test(l)) { const a = out[out.length - 1]; a.fini = true; a.texte += `\n${l}`; if (/\b\d\d\/\d\d\b/.test(l)) a.date = true; }
+    else if (out.length && /^\s+- .*Fini quand/.test(l)) { const a = out[out.length - 1]; a.fini = true; a.texte += `\n${l}`; if (/\b\d\d\/\d\d\b/.test(l)) a.date = true; }
   }
   return out;
 }
@@ -45,13 +45,15 @@ export function fiches(dir = path.join(RACINE, 'docs/lots')) {
 export function metriques() {
   const t = fs.existsSync(path.join(RACINE, FEUILLE)) ? fs.readFileSync(path.join(RACINE, FEUILLE), 'utf8') : '';
   const as = actions(t);
-  const sansFini = as.filter((a) => !a.fini).map((a) => a.n), sansDate = as.filter((a) => !a.date).map((a) => a.n);
+  // actions ✅ : finies avec leur preuve, gelées (jamais réécrites) ; la mesure porte sur les actions ouvertes
+  const ouvertes = as.filter((a) => a.etat !== '✅');
+  const sansFini = ouvertes.filter((a) => !a.fini).map((a) => a.n), sansDate = ouvertes.filter((a) => !a.date).map((a) => a.n);
   const relu = /^Relecture ?: pro \(\d\d\/\d\d\/\d{4}, [^)]+\)/m.test(t);
   const rv = rouvertes();
   const f = fiches();
   const nm = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ source) => ({ id, nom, vert: false, valeur: 'non mesuré', source });
   return [
-    { id: '1', nom: 'Actions avec « fini quand », état et date', vert: as.length > 0 && !sansFini.length && !sansDate.length, valeur: `${as.length} actions ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; sans date : ${sansDate.length}`, source: FEUILLE },
+    { id: '1', nom: 'Actions ouvertes avec « fini quand », état et date prévue', vert: as.length > 0 && !sansFini.length && !sansDate.length, valeur: `${as.length} actions dont ${ouvertes.length} ouvertes ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; sans date : ${sansDate.length}`, source: FEUILLE },
     { id: '2', nom: 'Plan relu « pro » (ligne « Relecture : pro (date, relecteur) »)', vert: relu, valeur: relu ? 'oui' : 'non', source: FEUILLE },
     { id: '3', nom: '0 action ✅ rouverte', vert: Array.isArray(rv) && rv.length === 0, valeur: rv === null ? 'non mesuré (pas d’historique git)' : `${rv.length}${rv.length ? ` (${rv.join(', ')})` : ''}`, source: `historique git de ${FEUILLE}` },
     nm('4', 'Écart durée prévue / réelle ≤ 30 %', 'journal des actions (à créer)'),

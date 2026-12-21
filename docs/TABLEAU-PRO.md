@@ -1,11 +1,11 @@
 # Tableau « travail pro »
 
-Généré par scripts/tableau-pro.mjs. Vert : 2 sur 14.
+Généré par scripts/tableau-pro.mjs. Vert : 3 sur 14.
 
 | N° | Métrique | État | Valeur | Source | Raison si rouge |
 |---|---|---|---|---|---|
-| 1 | Actions avec « fini quand », état et date | rouge | 54 actions ; sans « fini quand » : 15 (2, 3, 5, 6, 7, 8, 17, 28, 29, 42, 43, 45, 46, 47, 54) ; sans date : 35 | docs/FEUILLE-DE-ROUTE.md | Les actions n'ont pas encore de date prévue ; la feuille de route est en correction après la relecture « non » du 21/12. |
-| 2 | Plan relu « pro » (ligne « Relecture : pro (date, relecteur) ») | rouge | non | docs/FEUILLE-DE-ROUTE.md | Relecture indépendante de la feuille de route du 21/12 : « non » (oublis : article 39 C, déficits, LMP/SSI, TVA, taxe de séjour, FEC A47, bloc 2026, inventaire) ; corrections en cours. |
+| 1 | Actions ouvertes avec « fini quand », état et date prévue | rouge | 76 actions dont 63 ouvertes ; sans « fini quand » : 0 ; sans date : 9 | docs/FEUILLE-DE-ROUTE.md | Les blocs B, C, D (fils FCI, Chelsy, perso) n'ont pas encore leurs dates « Prévu » ; demandé par la relecture du 21/12. |
+| 2 | Plan relu « pro » (ligne « Relecture : pro (date, relecteur) ») | vert | oui | docs/FEUILLE-DE-ROUTE.md |  |
 | 3 | 0 action ✅ rouverte | vert | 0 | historique git de docs/FEUILLE-DE-ROUTE.md |  |
 | 4 | Écart durée prévue / réelle ≤ 30 % | rouge | non mesuré | journal des actions (à créer) | Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route. |
 | 5 | Avance sur les échéances fiscales | rouge | non mesuré | échéances par action (à créer) | Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E). |

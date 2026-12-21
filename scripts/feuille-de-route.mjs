@@ -17,7 +17,7 @@ export function masquerMontants(t) {
 export function structure(t) {
   const ls = String(t).split('\n');
   const debut = ls.findIndex((l) => /^## /.test(l));
-  return [...ls.slice(0, debut < 0 ? 0 : debut), ...ls.slice(debut < 0 ? 0 : debut).filter((l) => /^#{1,4} |^\d+\. |^\s*- Fini quand|^Relecture ?:|^-{3,}$/.test(l))].join('\n');
+  return [...ls.slice(0, debut < 0 ? 0 : debut), ...ls.slice(debut < 0 ? 0 : debut).filter((l) => /^#{1,4} |^\d+\. |^\s*- .*Fini quand|^Relecture ?:|^-{3,}$/.test(l))].join('\n');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const src = process.argv[2];
