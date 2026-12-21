@@ -225,3 +225,19 @@ test('lot 3d quinquies : nombre non lu sur une ligne d\'en-tête compté ; « pa
     assert.ok(!/ZZV/.test(JSON.stringify(faitsGerant({ texte: x, octetsSha: SHA, ...f1 }).faits)), e);
   }
 });
+
+test('lot 3d sexies : espace fine ou apostrophe de milliers lue entière ; signes moins typographiques ; tiret isolé = illisible ; une décimale à point comptée ; totaux contrôlés', () => {
+  const remplacer = (/** @type {string} */ a, /** @type {string} */ b) => TEXTE.replace(pad('              13/11/2025 SERRURIER - Remplct serrure', 140, '286,00'), pad('              13/11/2025 SERRURIER - Remplct serrure', 140, a)).replace(pad('  Solde', 120, '803,00'), pad('  Solde', 120, b));
+  for (const [a, sol] of [['1\u202f286,00', '−197,00'], ['1’286,00', '–197,00']]) {
+    const { faits } = faitsGerant({ texte: remplacer(a, sol), octetsSha: SHA, ...f1 });
+    assert.ok(faits.some(([, v]) => v.montant === 128600), a);
+  }
+  for (const a of ['- 286,00', '286,00 -']) {
+    const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: remplacer(a, '803,00'), octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+    assert.ok(j.hors_colonne >= 1, a);
+  }
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE.replace(pad('  Loyer', 106, '620,00'), pad('  Loyer', 106, '620,00') + '\n' + pad('  Divers', 106, '12.5')), octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.ok(j.hors_colonne >= 1);
+  const ok = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.equal(ok.totaux_controles.recette.detail, undefined, 'la ligne « Détail » ne vaut pas preuve'); assert.equal(ok.totaux_controles.depense.debit, 31700);
+});

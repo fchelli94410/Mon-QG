@@ -11,7 +11,7 @@
 // (« 1.234,56 ») lus ; montant à égale distance de deux colonnes = colonne ambiguë (sans sens, jamais rangé au hasard) ;
 // contrôle de chaque document par ses SOLDES IMPRIMÉS (crédits − débits depuis le solde précédent = solde imprimé), mois
 // absents et mois en double « à prouver » (frequence « mensuelle » en config), période AAAA-MM réelle.
-// Lot base 3d (21/12/2026, relecture de 3c, 5 relectures) : étiquettes d'identifiant élargies ; toute étiquette masque sa
+// Lot base 3d (21/12/2026, relecture de 3c, plusieurs relectures) : étiquettes d'identifiant élargies ; toute étiquette masque sa
 // ligne et les 3 lignes non vides suivantes (en-tête compris, dont seules les positions de titres sont lues) ; montant hors
 // colonne (sauf base d'un %), nombre illisible (même sur une ligne d'en-tête), ligne masquée = compté
 // (hors_colonne), jamais jeté en silence ; 2e compte rendu d'un même mois non compté.
@@ -33,11 +33,11 @@ const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|R
 // lot 3d : « 1234,56 » lu aussi ; « 2025.12 » (4 chiffres, point, sans séparateur) n'est PAS lu comme montant : compté illisible
 const MONTANT = /(?<![\d.,])-?((?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d{1,3})[.,]\d{2}|\d{4,},\d{2})(?![\d.,])(?!\s*%)/g;
 // étiquettes d'identifiant (espaces insécables compris) ; lot 3d : sans « : », « - », « MDP »
-const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]|acc[eè]s[\s\u00a0]*:|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion)(?![A-Za-zÀ-ÿ0-9])`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
+const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]f?s?|acc[eéè]s|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion|passwd|codes?[\s\u00a0]+(?:du[\s\u00a0]+)?(?:portail|b[aâ]timent|alarme|bo[iî]te)|bo[iî]te[\s\u00a0]+[àa][\s\u00a0]+cl[ée]f?s?|usr|id|ssid|cadenas|key)(?![A-Za-zÀ-ÿ0-9])`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
 // étiquette coupée sur deux lignes (« Mot de » puis « passe : »)
 const SECRET_DEBUT = /mots?(?:[\s\u00a0-]*de)?[\s\u00a0-]*$/i, SECRET_SUITE = /^[\s\u00a0]*(?:de[\s\u00a0-]*)?passe\b/i;
 // nombre que MONTANT ne lit pas (« 1.234,567 », « 620 € ») : compté illisible, jamais jeté en silence
-const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])(?!\s*%)|(?<![\d.,\/])\d{4,}\.\d{2}(?![\d.,\/])|(?<![\d.,\/])\d[\d \u00a0.]*,\d(?![\d.,\/])(?!\s*%)/g; // faux « illisible » possibles (prudent : jamais un faux complet)
+const SUSPECT = /(?<![\d.,\/])\d[\d .\u00a0]*(?:[.,]\d+)?(?:\s*€|[.,]\d{3,})(?![\d\/])(?!\s*%)|(?<![\d.,\/])\d{4,}\.\d{2}(?![\d.,\/])|(?<![\d.,\/])\d[\d \u00a0.]*,\d(?![\d.,\/])(?!\s*%)|(?<![\d.,\/])\d[\d \u00a0]*\.\d(?![\d.,\/])(?!\s*%)|\d[ \u00a0]+[.,]\d|(?<![\d.,\/])\d+,-+/g; // faux « illisible » possibles (prudent : jamais un faux complet)
 const CACHER_APRES = 3; // après toute étiquette d'identifiant, les 3 lignes non vides suivantes ne sont jamais gardées (montants comptés)
 const ECART_COLONNE = 8; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne
 const AMBIGU = 2; // deux titres de colonne à 2 signes ou moins d'écart du même montant : colonne ambiguë (même au-delà de 8 : prudence)
@@ -47,6 +47,9 @@ const BASE_APRES = /^\s*[x×*]\s*\d+(?:[.,]\d+)?\s*%/;
 const BASE_AVANT = /%\s*sur\s*$/;
 const DATE = /^(\d\d)\/(\d\d)\/(\d{4})\b/;
 // signe imprimé : « -12,00 », « (12,00) » ou « 12,00- » (lot 3d ter)
+// signe douteux : un tiret isolé par des espaces juste avant ou juste après le montant (« - 50,00 », « 50,00 - ») : séparateur
+// de libellé ou signe moins ? jamais tranché : le montant est compté illisible
+const signeDouteux = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => { const a = /** @type {number} */ (m.index), b = a + m[0].length; return !m[0].startsWith('-') && (/(^|\s)-\s+$/.test(ligne.slice(0, a)) || /^\s+-(\s|$)/.test(ligne.slice(b))); };
 const negatif = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => { const a = /** @type {number} */ (m.index), b = a + m[0].length; return m[0].startsWith('-') || /^-/.test(ligne.slice(b)) || (/\(\s*$/.test(ligne.slice(0, a)) && /^\s*\)/.test(ligne.slice(b))); };
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;
 
@@ -62,7 +65,10 @@ export function faitsGerant(f) {
   // ligne jamais gardée : seul le nombre de montants qu'elle portait est rangé (compté hors colonne par le jeu)
   // lot 3d quater : une ligne masquée avec des lettres (titre de section possible) est comptée aussi : le jeu n'est plus « complet »
   const masquer = (/** @type {number} */ pos, /** @type {string} */ ligne) => { const n = [...ligne.matchAll(MONTANT)].length + [...ligne.matchAll(SUSPECT)].length; const lettres = /[A-Za-zÀ-ÿ]/.test(ligne) ? 1 : 0; if ((n || lettres) && colonnes) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos, version: VERSION_GERANT }), { champs: { nombres_masques: n, lignes_masquees: lettres }, texte_sha: texteSha }]); };
-  for (const ligne of texte.split('\n')) {
+  // lot 3d : espaces fines et apostrophes de milliers = espace ; signes moins typographiques = « - » (même longueur : les
+  // positions restent celles du texte reçu)
+  const lu = texte.replace(/[\u202f\u2009\u2007\u200a]/g, ' ').replace(/(?<=\d)['’](?=\d{3}(?!\d))/g, ' ').replace(/[\u2212\u2013\u2011\u2010]/g, '-');
+  for (const ligne of lu.split('\n')) {
     const pos = debut; debut += ligne.length + 1;
     // étiquette d'identifiant (lot 3d ter) : sa ligne et les CACHER_APRES lignes non vides suivantes ne sont jamais gardées
     const etiquettes = [...ligne.matchAll(SECRET)];
@@ -79,7 +85,7 @@ export function faitsGerant(f) {
     if (cacher && ligne.trim()) { cacher--; masquer(pos, ligne); continue; }
     if (!colonnes || !ligne.trim()) continue;
     const dans = [], hors = [];
-    // nombres que MONTANT ne lit pas, hors en-tête : faits « illisible » (comptés hors_colonne par le jeu)
+    // nombres que MONTANT ne lit pas (toute ligne, en-tête compris) : faits « illisible » (comptés hors_colonne par le jeu)
     const lus = [...ligne.matchAll(MONTANT)].map((m) => [/** @type {number} */ (m.index), /** @type {number} */ (m.index) + m[0].length]);
     for (const x of ligne.matchAll(SUSPECT)) { const a = /** @type {number} */ (x.index), b = a + x[0].length; if (!lus.some(([u, v]) => u < b && a < v)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + a, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { illisible: 1 }, texte_sha: texteSha }]); }
     for (const m of ligne.matchAll(MONTANT)) {
@@ -92,7 +98,7 @@ export function faitsGerant(f) {
       else if (!BASE_APRES.test(ligne.slice(fin)) && !BASE_AVANT.test(ligne.slice(0, m.index))) hors.push(m);
     }
     // lot 3d : montant imprimé hors de toute colonne (ou sur une ligne d'en-tête) = fait « hors_colonne », compté par le jeu
-    for (const m of hors) { const v = montant(m[1]); const neg = negatif(ligne, m); faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(ligne), ...(v != null && Number.isInteger(v) ? { montant: neg ? -v : v } : {}), champs: { hors_colonne: 1 }, texte_sha: texteSha }]); }
+    for (const m of hors) { const v = signeDouteux(ligne, m) ? null : montant(m[1]); const neg = negatif(ligne, m); faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(ligne), ...(v != null && Number.isInteger(v) ? { montant: neg ? -v : v } : {}), champs: { hors_colonne: 1 }, texte_sha: texteSha }]); }
     const d = DATE.exec(ligne.trim());
     const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null;
     if (!dans.length) {
@@ -104,8 +110,8 @@ export function faitsGerant(f) {
     let libelle = ligne;
     for (const { m } of [...dans].reverse()) libelle = libelle.slice(0, m.index) + libelle.slice(/** @type {number} */ (m.index) + m[0].length);
     for (const { m, c, ambigus } of dans) {
-      const v = montant(m[1]);
-      // lot 3d : nombre illisible (« 1.234.56 ») = fait « illisible » compté, le document n'est plus refusé en entier
+      const v = signeDouteux(ligne, m) ? null : montant(m[1]);
+      // lot 3d : nombre illisible ou signe douteux (« 1.234.56 ») = fait « illisible » compté, le document n'est plus refusé en entier
       if (v == null || !Number.isInteger(v)) { faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(libelle), champs: { illisible: 1 }, texte_sha: texteSha }]); continue; }
       faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), {
         libelle_imprime: propre(libelle), montant: negatif(ligne, m) ? -v : v, ...(date ? { date } : {}), champs: ambigus.length > 1 ? { colonnes_ambigues: ambigus.join('|') } : { colonne: c.titre }, texte_sha: texteSha
@@ -183,10 +189,13 @@ export function jeuGerant(an, docs, source, maintenant) {
   if (r.frequence === 'mensuelle') for (let m = 1; m <= 12; m++) { const p = `${an}-${String(m).padStart(2, '0')}`; if (!mois.has(p)) aProuver.push({ doc: null, periode: p, raison: 'mois absent (aucun compte rendu lu dans les dossiers de l\'exercice, de l\'année précédente et suivante)' }); }
   /** @type {Record<string, Record<string, number>>} */ const totaux = {};
   for (const l of lignes) { const t = totaux[l.classe] || (totaux[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
+  // totaux des seules lignes contrôlées par un solde imprimé (les seuls qui valent preuve)
+  /** @type {Record<string, Record<string, number>>} */ const totauxControles = {};
+  for (const l of lignes) if (l.controlee) { const t = totauxControles[l.classe] || (totauxControles[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
   const contenu = {
     regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne) ; ligne « controlee » = débit ou crédit d\'un compte rendu dont les soldes imprimés égalent les lignes lues',
     version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null })),
-    lignes, totaux, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, exclus, hors_exercice: horsExercice
+    lignes, totaux, totaux_controles: totauxControles, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, exclus, hors_exercice: horsExercice
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(source.id, an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin(source.id, an, maintenant), { jeu: jeu[0], version_code: VERSION_GERANT, lignes: lignes.length }]);
