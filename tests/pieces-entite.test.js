@@ -17,16 +17,17 @@ const GL = [
   'Compte 580000                 VIREMENTS',
   tot('', '450,00', '450,00'), // inventé : crédit 450 et solde 450 imprimés = incohérent, refusé
   'Compte 581000                 VIREMENTS',
-  tot('1 000,00', '1 000,00', ''), // inventé : débit = crédit sans solde imprimé, jamais « crédit 0 » supposé : refusé
+  // ci-dessous : débit = crédit sans solde imprimé, jamais « crédit 0 » supposé : refusé
+  tot('1 000,00', '1 000,00', ''), // inventé
   'Compte 512000                 BANQUE',
   tot('900,00', '800,00', '999,00'), // inventé
   tot('2 300,00', '3 900,00', '-1 600,00', 'Total des Mouvements') // inventé
 ].join('\n');
 const DAT = [
-  'VALORISATION EN CAPITAL DE VOTRE DAT AU 31.12.2030 10 000,00',
-  'Intérêts nets versés du 01.01.2030 au 31.12.2030 400,00',
-  'Intérêts bruts 400,00',
-  'Intérêts courus non échus du 24.11.2030 au 31.12.2030 (1) 41,10',
+  'VALORISATION EN CAPITAL DE VOTRE DAT AU 31.12.2030 10 000,00',  // inventé
+  'Intérêts nets versés du 01.01.2030 au 31.12.2030 400,00', // inventé
+  'Intérêts bruts 400,00', // inventé
+  'Intérêts courus non échus du 24.11.2030 au 31.12.2030 (1) 41,10', // inventé
   'Taux en vigueur à la date du relevé 4,0000 % (2)'
 ].join('\n');
 const E = '0'.repeat(64);

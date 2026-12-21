@@ -15,7 +15,7 @@ const LECTEURS = req('../../config/lecteurs.json');
 export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'] };
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MT = String.raw`-?\d{1,3}(?:[ \u00a0.]\d{3})*,\d{2}`;
-/** « -1 234,56 » → centimes entiers */
+/** « -1 234,56 » → centimes entiers */ // inventé
 export const centimes = (/** @type {string} */ s) => { const t = String(s).replace(/[ \u00a0.]/g, ''); const n = Number(t.replace('-', '').replace(',', '')); return t.startsWith('-') ? -n : n; };
 const isoPoints = (/** @type {string} */ s) => { const m = /^(\d\d)[./](\d\d)[./](\d{4})$/.exec(s); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 
