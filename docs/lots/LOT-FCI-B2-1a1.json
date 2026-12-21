@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-1a1",
+  "objet": "écritures d'inventaire du cabinet (action 32 bis, cadre) : chaque pièce du journal d'inventaire avec son statut",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a8d033d62ff3265a4 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b34276dcb910042d67e8ce5995b5b4cf62b75965",
+  "relu": "3e74b0237dec863841c9cc2005d0f776a8f52c54",
+  "rapport": "docs/lots/LOT-FCI-B2-1a1-relecture.md",
+  "rapport_sha256": "d39bfb3ef4e9022f6804420a90270ff37849bfa5c9351a94f8d60754b5a0a866"
+}
