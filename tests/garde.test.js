@@ -292,4 +292,12 @@ test('action 73 (relecture A-0 G1, M1) : libellé de banque à forme de secret n
   assert.equal(spawnSync(process.execPath, ['scripts/verifier-secrets.mjs', d2], { encoding: 'utf8' }).status, 1);
   const s = readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
   assert.match(s, /select\(\$s\[\.releve \+ "\|" \+ \.version_lecteur\]\)' sauvegarde\/compta_lignes\.jsonl/);
+  // le filtre du robot, lancé pour de vrai (relecture A-0 F-C) : ligne sans son relevé (autre empreinte ou autre version) écartée
+  const filtre = /** @type {RegExpMatchArray} */ (s.match(/jq -c --slurpfile r sauvegarde\/compta_releves\.jsonl '([^']+)'/))[1];
+  const d3 = mkdtempSync(tmpdir() + '/sv-');
+  ecrire(d3 + '/r.jsonl', JSON.stringify({ empreinte: 'a', version_lecteur: 'v' }) + '\n');
+  ecrire(d3 + '/l.jsonl', [{ id: 1, releve: 'a', version_lecteur: 'v' }, { id: 2, releve: 'b', version_lecteur: 'v' }, { id: 3, releve: 'a', version_lecteur: 'w' }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const r3 = spawnSync('jq', ['-c', '--slurpfile', 'r', d3 + '/r.jsonl', filtre, d3 + '/l.jsonl'], { encoding: 'utf8' });
+  assert.equal(r3.status, 0, r3.stderr);
+  assert.deepEqual(r3.stdout.trim().split('\n').map((x) => JSON.parse(x).id), [1]);
 });

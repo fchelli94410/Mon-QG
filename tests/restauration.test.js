@@ -81,7 +81,8 @@ test('sauvegarde restaurée dans une base vide : mêmes lignes, mêmes valeurs, 
   // action 73 : journal de banque restauré (relevé puis lignes), compteurs compta relus dans la base restaurée
   assert.match(r.stdout, /compta_releves : 1 lignes restaurées, identiques : ok/);
   assert.match(r.stdout, /compta_lignes : 1 lignes restaurées, identiques : ok/);
-  assert.match(r.stdout, /compteurs restaurés : base-liasse:2025 prouvées 2 sur 3 ; relevés 1 ; lignes 1 : identiques à la sauvegarde/);
+  assert.match(r.stdout, /compteurs restaurés : relevés 1 ; lignes 1 : identiques à la sauvegarde/);
+  assert.match(r.stdout, /compteurs restaurés : base-liasse:2025 prouvées 2 sur 3 : identiques à la sauvegarde/);
   psql(db, `insert into compta_lignes (releve, version_lecteur, version_code, compte, rang, date_op, montant, libelle, page) values ('${'a'.repeat(64)}', 'releves-x', 'abc', 'compte-fictif', 2, '2025-01-16', -5, 'x', 1)`); // inventé
 });
 

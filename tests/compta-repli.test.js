@@ -79,3 +79,13 @@ test('repli : sens et montant lus sur le journal de banque, jamais sur l\'envoi 
   assert.equal(j.compteurs.repli_a_verifier, 2);
   assert.deepEqual(j.repli_a_verifier.map((/** @type {any} */ x) => x.ligne), ['BQ1|e9|9#0', 'BQ1|e9|9#0']);
 });
+
+test('repli : « #0 » et « #1 » envoyés pour la même ligne du journal = une seule entrée, montant du journal, jamais classée en même temps (relecture A-0 G-A)', () => {
+  const journal = [{ compte: 'BQ1', releve: 'e8', rang: 1, date: '2025-06-02', montant: -2500, libelle: 'PRLV EAU FICTIVE' }]; // inventé
+  const l0 = { id: 'BQ1|e8|1#0', compte: 'BQ1', date: '2025-06-02', montant: -2500, libelle: 'PRLV EAU FICTIVE', regle: 'r-eau', type: 'lmnp', pcg: '606100', bien: 'biena' }; // inventé
+  const j = jeuClassement(2025, { lignes: [l0, { ...l0, id: 'BQ1|e8|1#1' }], journal, cfg: CFG, sources: [] }, new Date('2025-12-20T10:00:00.000Z')).jeu[1];
+  assert.ok(j.lignes.every((/** @type {any} */ l) => l.statut !== 'classee'));
+  assert.deepEqual(j.repli.map((/** @type {any} */ x) => [x.ligne, x.montant]), [['BQ1|e8|1', -2500]]);
+  assert.equal(j.compteurs.repli_depenses_centimes, -2500);
+  assert.equal(j.compteurs.repli_depenses_non_deduites, 1);
+});

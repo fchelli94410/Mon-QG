@@ -38,13 +38,16 @@ SQL
   else echo "$T : sauvegarde $1 lignes, base $2, colonnes inconnues $3, lignes différentes $4 : ÉCHEC"; ok=0; fi
 done
 # compteurs relus dans la base restaurée (même règle que l'appli : case juste = statut « prouvee »), à comparer à la production
-# et comparés aux mêmes compteurs lus dans le fichier de la sauvegarde (relecture A-0 M2) : un écart = échec
-for C in $(P -tAc "select cle from qg_etat where cle ~ '^base-liasse:[0-9]{4}$' order by cle"); do
+# et comparés aux mêmes compteurs lus dans le fichier de la sauvegarde (relecture A-0 M2, M-B) : un écart = échec
+RB="$(P -tAc "select count(*) from compta_releves") ; lignes $(P -tAc "select count(*) from compta_lignes")"
+RS="$(grep -c . "$DOS/compta_releves.jsonl" || true) ; lignes $(grep -c . "$DOS/compta_lignes.jsonl" || true)"
+if [ "$RB" = "$RS" ]; then echo "compteurs restaurés : relevés $RB : identiques à la sauvegarde"; else echo "compteurs : relevés $RB dans la base, $RS dans la sauvegarde : ÉCART"; ok=0; fi
+CLES=$(P -tAc "select cle from qg_etat where cle ~ '^base-liasse:[0-9]{4}$' order by cle")
+[ -n "$CLES" ] || echo "compteurs : aucune clé base-liasse dans la sauvegarde, cases prouvées non comparées"
+for C in $CLES; do
   B=$(P -tAc "select (select count(*) from jsonb_array_elements(valeur->'cases') x where x->>'statut' = 'prouvee') || ' sur ' || jsonb_array_length(valeur->'cases') from qg_etat where cle = '$C' and jsonb_typeof(valeur->'cases') = 'array'")
   S=$(jq -r --arg c "$C" 'select(.cle == $c) | .valeur.cases | select(type == "array") | "\([.[] | select(.statut == "prouvee")] | length) sur \(length)"' "$DOS/qg_etat.jsonl")
-  RB="$(P -tAc "select count(*) from compta_releves") ; lignes $(P -tAc "select count(*) from compta_lignes")"
-  RS="$(grep -c . "$DOS/compta_releves.jsonl" || true) ; lignes $(grep -c . "$DOS/compta_lignes.jsonl" || true)"
-  if [ "$B" = "$S" ] && [ "$RB" = "$RS" ]; then echo "compteurs restaurés : $C prouvées $B ; relevés $RB : identiques à la sauvegarde"
-  else echo "compteurs : $C prouvées $B dans la base, $S dans la sauvegarde ; relevés $RB / $RS : ÉCART"; ok=0; fi
+  if [ "$B" = "$S" ]; then echo "compteurs restaurés : $C prouvées $B : identiques à la sauvegarde"
+  else echo "compteurs : $C prouvées $B dans la base, $S dans la sauvegarde : ÉCART"; ok=0; fi
 done
 [ "$ok" = 1 ] && echo "RESTAURATION OK" || { echo "RESTAURATION RATÉE"; exit 1; }

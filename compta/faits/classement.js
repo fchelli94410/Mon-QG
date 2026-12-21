@@ -89,8 +89,9 @@ export function jeuClassement(an, e, maintenant) {
     if (!part) raisons.push('id sans numéro de part');
     else if (!j) raisons.push('ligne absente du journal de banque de l\'exercice');
     else if (part[1] === '0') {
-      journalOk = l.montant === j.montant && l.date === j.date && l.libelle === commeRobot(j.libelle) && l.compte === j.compte;
-      if (!journalOk) raisons.push('ligne différente du journal de banque (montant, date ou libellé)');
+      // seule ligne envoyée pour cette ligne du journal (relecture A-0 G-A : « #0 » + « #1 » = la même ligne comptée deux fois)
+      journalOk = /** @type {any[]} */ (parLigne.get(base)).length === 1 && l.montant === j.montant && l.date === j.date && l.libelle === commeRobot(j.libelle) && l.compte === j.compte;
+      if (!journalOk) raisons.push('ligne différente du journal de banque (montant, date ou libellé), ou envoyée plusieurs fois');
     } else {
       const parts = /** @type {any[]} */ (parLigne.get(base));
       journalOk = !parts.some((x) => /#0$/.test(String(x.id))) && parts.reduce((s, x) => s + x.montant, 0) === j.montant && parts.every((x) => x.date === j.date && x.compte === j.compte);

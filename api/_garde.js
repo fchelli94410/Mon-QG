@@ -84,12 +84,14 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
   }
   // C120 : tout reste masqué comme avant (masquees_toutes) ; seules les cases au secret probable comptent pour l'alerte (masquees)
   // et sont décrites dans « cases » : { table, id, champ, motif }, sans la valeur, pour savoir quoi retirer de la base
-  let toutes = 0;
+  let toutes = 0, exacts = 0;
   /** @type {{ table: string, id: string, champ: string, motif: string }[]} */
   const cases = [];
   const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => {
-    const m = COPIE_EXACTE.has(table) ? l : masquerObjet(l);
-    const n = COPIE_EXACTE.has(table) ? casesSecretes(l).length : casesMasquees(l, m);
+    // copie exacte (journal de banque, ajout seul) : rien n'est masqué ni « à retirer » (relecture A-0 M-A), seulement compté à part
+    if (COPIE_EXACTE.has(table)) { exacts += casesSecretes(l).length; return l; }
+    const m = masquerObjet(l);
+    const n = casesMasquees(l, m);
     toutes += n;
     if (!n) return m; // rien de masqué : rien à compter (relecture évitée)
     const id = sansMasque(l[cleDe(table)]);
@@ -101,7 +103,7 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
     const b = base !== undefined ? base : lire === lireSupabase ? await baseProd().catch(() => null) : null;
     await noterCases(cases, b, undefined, raz).catch((e) => console.warn('sauvegarde cases', e && e.message));
   }
-  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : total, masquees: cases.length, masquees_toutes: toutes, cases, fin: !pleine };
+  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : total, masquees: cases.length, masquees_toutes: toutes, cases, ...(COPIE_EXACTE.has(table) ? { secrets_copie_exacte: exacts } : {}), fin: !pleine };
 }
 /** Total recompté (fin de lecture : lignes lues < total du début mais ≥ total de la fin = accepté, raison écrite). @param {string} table */
 export async function compteTable(table, lire = lireSupabase) {
