@@ -27,12 +27,12 @@ test('L19 : tableau du cabinet recopié, source et totaux au centime', () => {
   for (const t of I.terrains) assert.ok(biens.has(t.bien), `terrain ${t.bien}`);
 });
 
-test('L19 : la règle (360 jours, jour de début compris) redonne chaque dotation du cabinet', () => {
+test('L19 + lot 25 : la règle (annuité arrondie au centime, puis 360 jours, jour de début compris) redonne chaque dotation du cabinet AU CENTIME', () => {
   const an = Number(I.au.slice(0, 4));
   const ecarts = [];
   for (const l of I.lignes) {
     const lu = c(l.dotation), calc = Math.min(dotationTheorique(l, an), c(l.valeur) - c(l.amortDebut));
-    if (Math.abs(lu - calc) > 1) ecarts.push(`${l.numero} lu ${lu} calc ${calc}`);
+    if (lu !== calc) ecarts.push(`${l.numero} lu ${lu} calc ${calc}`);
   }
   assert.deepEqual(ecarts, []);
 });

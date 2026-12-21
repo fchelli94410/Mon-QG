@@ -27,7 +27,7 @@ import { motsDuVendeur, net } from './joindre.js';
 
 export const VERSION_ECARTS = 'ecarts-3';
 // mots de métier : jamais seuls la preuve du vendeur d'une écriture (lot 23)
-const MOTS_METIER = new Set(['gestion', 'immobilier', 'immobiliere', 'immo', 'syndic', 'copropriete', 'copro', 'assurance', 'assurances', 'finances', 'publiques',
+export const MOTS_METIER = new Set(['gestion', 'immobilier', 'immobiliere', 'immo', 'syndic', 'copropriete', 'copro', 'assurance', 'assurances', 'finances', 'publiques',
   'publique', 'impots', 'impot', 'direction', 'generale', 'general', 'sip', 'tresor', 'cabinet', 'agence', 'location', 'locative', 'conseil', 'travaux',
   'entreprise', 'individuelle', 'renovation', 'batiment', 'mutuelle', 'banque', 'credit', 'sdc', 'syndicat', 'coproprietaires', 'asl', 'residence']);
 export const STATUTS_ECARTS = ['explique', 'a-corriger', 'a-prouver', 'autre-etape'];

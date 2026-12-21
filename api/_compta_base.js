@@ -16,6 +16,8 @@
 //   base-ecarts:<an>                  lot 22 (étape 7) : écarts avec le FEC du cabinet (compta/preuves/ecarts.js), écrits avec les
 //                                     liens : { maj, banque_maj, fec_jeu, version, compte, comptes, ecarts: [{ cle, sens, compte,
 //                                     date, montant, libelle, piece?, statut, cause }] }
+//   base-fin:<an>                     lot 25 (fin d'année) : dotations recalculées ligne par ligne contre le tableau du cabinet, FEC
+//                                     6811/28, acquisitions de l'exercice (compta/preuves/fin-annee.js), écrit avec les écarts
 // Lot 13 bis (relecture du 20/12) : rien par défaut (devise non lue = null, bien = celui noté par la lecture, bien du dossier gardé
 // à part), date de la pièce écrite dans son texte, signe tenu par le type, tout texte gardé passe par le masquage des secrets
 // (api/_secret.js), pièce hors index retrouvée par la liste des clés, toute écriture derrière porteEcriture.
@@ -30,8 +32,10 @@ import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent } from '../compta/preuves/joindre.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
+import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 
 /** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
 const req = createRequire(import.meta.url);
@@ -45,12 +49,17 @@ const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
 const BIENS_LMNP = req('../config/lmnp.json').biens || [];
 // lot 24 : décisions d'expert sur les écarts (règle + source)
 const DECISIONS_ECARTS = req('../config/decisions-ecarts.json').decisions || [];
+// lot 25 : tableau des amortissements du cabinet (lu ligne à ligne), journaux d'à-nouveaux, biens à quote-part non prouvée
+const IMMOS_LMNP = req('../config/lmnp.json').immobilisations || null;
+const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
+const EMPREINTE_IMMOS = createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).digest('hex');
+const QUOTE_PART_A_PROUVER = (req('../config/intermediaires.json').piecesBiens || {}).quotePartAProuver || [];
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js)
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -385,7 +394,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
   // lot 22 : écarts avec le FEC du cabinet (faits « fec », jeu actif) recalculés avec les liens ; FEC absent ou illisible :
   // aucun écart écrit (les anciens restent, marqués périmés par leurs dates), la raison est rendue
-  let ecarts = null, erreurEcarts = null;
+  let ecarts = null, erreurEcarts = null, fin = null, erreurFin = null;
   try {
     const fec = await lignesFec(depot, an);
     if (!fec) erreurEcarts = 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)';
@@ -395,9 +404,17 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       const re = await depot.etatLire(`base-ecarts:${an}`);
       if (!re || !Array.isArray(re.ecarts) || re.ecarts.length !== e.ecarts.length) throw new Error('écarts non relus après écriture');
       ecarts = e.compte;
+      // lot 25 : fin d'année, seulement pour l'exercice du tableau du cabinet
+      if (IMMOS_LMNP && String(IMMOS_LMNP.au || '').startsWith(`${an}-`)) try {
+        const f = finAnnee({ an, immos: IMMOS_LMNP, fec: fec.lignes, pieces, liens, biens: BIENS_LMNP, journauxOuverture: JOURNAUX_OUVERTURE, quotePart: QUOTE_PART_A_PROUVER });
+        await depot.etatEcrire(`base-fin:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, immos_sha: EMPREINTE_IMMOS, ...f });
+        const rf = await depot.etatLire(`base-fin:${an}`);
+        if (!rf || !Array.isArray(rf.dotations) || rf.dotations.length !== f.dotations.length) throw new Error('fin d\'année non relue après écriture');
+        fin = f.compte;
+      } catch (x) { erreurFin = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
     }
   } catch (x) { erreurEcarts = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
-  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}) };
+  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}) };
   });
 }
 
@@ -446,7 +463,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
   /** @type {any} */ let r;
   try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}` }; }
-  return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}) };
+  return { ok: true, an, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}) };
 }
 
 /** contient tous les mots de q @param {string} q @param {any[]} champs */
@@ -537,6 +554,17 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       montant_est: 'écart signé comme le FEC : débit − crédit (charge positive, produit négatif)' });
     const ignores = ['domaine', 'type', 'bien', 'verdict'].filter((k) => /** @type {any} */ (a)[k]);
     if (ignores.length) enPlus.filtres_ignores = ignores;
+  } else if (table === 'fin') {
+    // lot 25 : fin d'année (base-fin), rendue seulement si elle suit la banque, les liens et le FEC en base
+    const [f, b, li] = await Promise.all([depot.etatLire(`base-fin:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`)]);
+    const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
+    if (!f || !Array.isArray(f.dotations) || f.version !== VERSION_FIN) return { table, an, erreur: 'fin d\'année pas encore calculée pour cet exercice (tableau du cabinet de l\'exercice et FEC rangé requis)', ms: Date.now() - t0 };
+    if (!b || !li || f.banque_maj !== b.maj || f.maj !== li.maj || !jeuFec || f.fec_jeu !== jeuFec.cle || f.immos_sha !== EMPREINTE_IMMOS) return { table, an, erreur: 'fin d\'année à vérifier : calculée avant les dernières lignes, liens, FEC ou tableau des amortissements (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
+    lignes = f.acquisitions.filter((/** @type {any} */ x) => (!q || contient(q, [x.designation, x.cause, x.compte])) && (!a.statut || x.statut === a.statut) && (!a.bien || memeBien(x.bien, a.bien)))
+      .map((/** @type {any} */ x) => ({ ...x, montant: x.valeur, montant_verifie: x.statut === 'prouvee' }));
+    Object.assign(enPlus, { compte_fin: f.compte, totaux: f.totaux, sous_totaux_differents: f.sousTotaux.filter((/** @type {any} */ x) => !x.egal),
+      dotations_differentes: f.dotations.filter((/** @type {any} */ x) => !x.egal), hors_lot: f.hors_lot, fec_jeu: f.fec_jeu, maj: f.maj,
+      montant_est: 'valeur d\'entrée de l\'acquisition de l\'exercice (centimes) ; dotations en centimes' });
   } else {
     const [liens, b, pieces] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-banque:${an}`), piecesDeLAnnee(depot, an, domaine)]);
     const lg = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l])), pc = new Map(pieces.map((p) => [p.cle, p]));

@@ -1,0 +1,14 @@
+{
+  "lot": "25",
+  "objet": "Fin d'année LMNP : dotations recalculées ligne par ligne contre le tableau du cabinet, FEC 6811/28, acquisitions de l'exercice (fin-1, base-fin, chercher_base table fin)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants afc6926b06f2a7a54, a1a9f88029a14d00b, a804e06900706cc05 (non), aa27e8e82fccd9729, abcacfca27a326e7a, ac840cd916b458259, a58aadab696cb5852 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1c6cfe735c8fafba198e2da19e4e6d95cf612a6f",
+  "relu": "87936a6464d1853ba7cb7efb8b3701ae31741b45",
+  "rapport": "docs/lots/LOT-25-relecture.md",
+  "rapport_sha256": "82377f63fe5a055d921c11fcf8a4fea16944c0f6bde6be7a764db6ac877fb220",
+  "tests": "tests/compta-lot25.test.js, plan-amortissement-l19 (au centime), compta-base, compta-lot22 ; npm test complet sur 87936a6",
+  "restes": "MOYEN : empreinte de base-fin limitée au tableau des amortissements."
+}
