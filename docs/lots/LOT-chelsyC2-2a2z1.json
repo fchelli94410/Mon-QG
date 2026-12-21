@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a2z1",
+  "objet": "juge de la liasse IS : 2033-E effectifs et valeur ajoutée (26 cases), nombre sans séparateur jamais ignoré, types de case (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a33c714a153576dec",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "da38948df76bd12a42a6efd4db297659f6849e4c",
+  "relu": "eeb5b968007d4b9891e4715341f476d1e7971739",
+  "rapport": "docs/lots/LOT-chelsyC2-2a2z1-relecture.md",
+  "rapport_sha256": "dbb028d5eaaef136e3ebc69bd1198f66051017c72ba5102ff33fbaf5f4a5820a"
+}

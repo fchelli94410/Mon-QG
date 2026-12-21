@@ -15,7 +15,7 @@ const et = (/** @type {any} */ j, /** @type {string} */ k) => j.cases[`2033-D|${
 const TOUS = [...CODES_2033D_II, ...CODES_2033D_III, ...CODES_2033D_IV];
 
 test('C2-2a2-y-1 : vides ancrées (19 cases) ; en-tête de page « … DIVERS » et « Déficits reportables » non pris pour des ancres ; version', () => {
-  assert.equal(VERSION_JUGE_IS, 'juge-is-a2y');
+  assert.match(VERSION_JUGE_IS, /^juge-is-a2/);
   const r = lireCadresII_IV(page());
   assert.equal(r.raison, null);
   assert.deepEqual(lireCadresII_IV(page(CADRES_II_IV_VIDES.replace(' Déficits imputés', ' Report des déficits DIVERS\n Déficits imputés'))).illisibles, []);
