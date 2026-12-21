@@ -225,12 +225,12 @@
         },
         {
           "id": "chelsy-notaire",
-          "libelle": "\\bnotaires?\\b|\\bddfip\\b",
+          "libelle": "\\bnotaires?\\b|^(?:\\d\\d\\.\\d\\d )?virement web ddfip\\b",
           "famille": 16,
           "categorie": {
             "type": "piece"
           },
-          "source": "Relevés CA 2025 Chelsy : virement à la « Ddfip Vaucluse » (22/01) et restitution de dépôt de garantie par un office notarial (07/03) : aller-retour d’un achat annulé (section C action 36)."
+          "source": "Relevés CA 2025 Chelsy : virement web à une « Ddfip <département> » et restitution de dépôt de garantie par un office notarial : aller-retour d'un achat annulé (section C action 36). Motif « ddfip » limité au virement web en tête de libellé : un prélèvement d'impôt n'entre jamais ici."
         },
         {
           "id": "chelsy-avances",

@@ -1,6 +1,6 @@
 // Lot Chelsy-36 (21/12/2026, feuille de route action 36) : règles de classement des lignes de banque de l'entité CHELSY
 // (config/classement-entites.json › entites.CHELSY), sur le moteur commun du lot FCI-31a (compta/faits/banque-entite.js).
-// Test bloquant « 0 ligne classée hors règle » : chaque forme de libellé des relevés CA Chelsy a SA règle, une seule.
+// Test bloquant « 0 ligne classée hors règle » : chaque forme de libellé des relevés CA Chelsy tombe sur la règle attendue (la première qui gagne).
 // Données inventées (noms, montants, numéros) : aucune donnée réelle dans le dépôt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,6 +51,7 @@ test('CHELSY36-2 (bloquant) : 0 ligne classée hors règle, chaque forme de libe
   // le nom de la société après un autre tiers ne fait pas un virement interne ; un loyer n'est jamais un crédit
   assert.equal(classer({ compte: C, montant: 10, libelle: '10.01 Virement Ag Mr Jean Dupont | Dupont Sg Loyer Ci' }, CFG).regle, null);
   assert.equal(classer({ compte: C, montant: -10, libelle: '02.02 Virement Web Alpha Chelsy Invest' }, CFG).regle, null);
+  assert.equal(classer({ compte: C, montant: -10, libelle: '15.05 Prlv Ddfip Alpha Impot' }, CFG).regle, null, 'prélèvement DDFIP : jamais notaire');
 });
 
 test('CHELSY36-3 : virement interne relié par la ligne inverse de l\'autre compte Chelsy ; le reste « à prouver » avec sa raison', () => {
