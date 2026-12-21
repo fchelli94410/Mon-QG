@@ -43,6 +43,8 @@ const CFG_CLASSEMENT = req('../config/classement.json');
 const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
 // lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
 const BIENS_LMNP = req('../config/lmnp.json').biens || [];
+// lot 24 : décisions d'expert sur les écarts (règle + source)
+const DECISIONS_ECARTS = req('../config/decisions-ecarts.json').decisions || [];
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
 export const MAX_PIECES = 60;
@@ -388,7 +390,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
     const fec = await lignesFec(depot, an);
     if (!fec) erreurEcarts = 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)';
     else {
-      const e = ecartsFec({ fec: fec.lignes, lignes, pieces, liens, cfg: CFG_CLASSEMENT, an, sources: SOURCES_INTER, biens: BIENS_LMNP });
+      const e = ecartsFec({ fec: fec.lignes, lignes, pieces, liens, cfg: CFG_CLASSEMENT, an, sources: SOURCES_INTER, biens: BIENS_LMNP, decisions: DECISIONS_ECARTS });
       await depot.etatEcrire(`base-ecarts:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ...e });
       const re = await depot.etatLire(`base-ecarts:${an}`);
       if (!re || !Array.isArray(re.ecarts) || re.ecarts.length !== e.ecarts.length) throw new Error('écarts non relus après écriture');

@@ -1,0 +1,206 @@
+{
+  "_source": "Lot 24 (21/12/2026, étape 7) : décisions d'expert-comptable sur les écarts FEC 2025 qui relèvent d'un jugement et non d'une pièce manquante, demandées par le coordinateur du projet le 21/12/2026 ; chaque décision ne vaut que si TOUS ses écarts existent au centime près (sinon rien n'est changé). Règle + source écrites dans la cause de chaque écart.",
+  "decisions": [
+    {
+      "id": "tf-arles-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "même taxe foncière 2025 que l'avis payé (même montant au centime) : seule la date d'écriture diffère, charge de l'exercice 2025",
+      "source": "CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et § 40 (impôt déductible au titre de l'exercice de sa mise en recouvrement)",
+      "ecarts": [
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o81142:fec-v1",
+          "montant": 90300
+        },
+        {
+          "cle": "01FRNT2NK72GOHK6DWBRFJDTKI2XZK7A6X#1",
+          "montant": 90300
+        }
+      ]
+    },
+    {
+      "id": "tf-courbevoie-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "même taxe foncière 2025 que l'avis payé (même montant au centime ; avis émis par le SIP de Suresnes) : seule la date d'écriture diffère, charge de l'exercice 2025",
+      "source": "CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et § 40 (impôt déductible au titre de l'exercice de sa mise en recouvrement)",
+      "ecarts": [
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o81274:fec-v1",
+          "montant": 47000
+        },
+        {
+          "cle": "01FRNT2NP4L7WRKTETKFHKT3LW3JV7UVLJ#1",
+          "montant": 47000
+        }
+      ]
+    },
+    {
+      "id": "tf-le-havre-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "même taxe foncière 2025 que l'avis payé (même montant au centime) : seule la date d'écriture diffère, charge de l'exercice 2025",
+      "source": "CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et § 40 (impôt déductible au titre de l'exercice de sa mise en recouvrement)",
+      "ecarts": [
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o81411:fec-v1",
+          "montant": 72800
+        },
+        {
+          "cle": "01FRNT2NNUNKX2JFB4PVAJIFXEPLRCD5RB#1",
+          "montant": 72800
+        }
+      ]
+    },
+    {
+      "id": "pno-le-havre-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "même prime annuelle que l'avis de renouvellement (période 08/06/2025-07/06/2026, payée par mensualités) : charge répétitive et stable d'un contrat reconduit au même terme, rattachée à l'exercice de son échéance comme le cabinet (à défaut de cette tolérance, seule la part 2026 irait en charge constatée d'avance, compte 486 : écart de date, pas de montant)",
+      "source": "CGI art. 302 septies A ter A ; BOI-BIC-CHG-10-30-20 § 10 et § 20 ; PCG compte 486",
+      "ecarts": [
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o58096:fec-v1",
+          "montant": 19054
+        },
+        {
+          "cle": "01FRNT2NLBZ3SVLHP4GNB3A7KZWHYU3W3G#1",
+          "montant": 19054
+        }
+      ]
+    },
+    {
+      "id": "multi-impact-arles-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "oubli du cabinet : assurance emprunteur du prêt Crédit Agricole d'Arles (certificat d'adhésion Multi Impact 4915V2 = offre ND6397, prouvé à l'étape 5), 4 prélèvements 2025 en banque au centime : charge LMNP 2025 au 616110 à ajouter aux comptes du cabinet",
+      "source": "CGI art. 39, 1, 1° (frais généraux engagés dans l'intérêt de l'exploitation) ; PCG compte 616",
+      "ecarts": [
+        {
+          "cle": "CA|535031309a0f5f19e189c49ae52e312dd639546e41a7523e2c731c0e689ba9cf|36#0",
+          "montant": 4595
+        },
+        {
+          "cle": "CA|26092633ffdf4539f595fa120306269e6156bff0d6b1da63e053f3e4d644480c|29#0",
+          "montant": 4595
+        },
+        {
+          "cle": "CA|050c70856229a61de54acc014bdcb8ecd03e4aab57873728e7bbc98db2de2a78|23#0",
+          "montant": 4595
+        },
+        {
+          "cle": "CA|c73306ee04c47b71e4cf61ba55d6dd0ccf1d2de8dfa5d92b2256139eb040d42a|25#0",
+          "montant": 4595
+        }
+      ]
+    },
+    {
+      "id": "axa-immeuble-arles-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "oubli du cabinet : cotisation 2025 de l'assurance de l'immeuble du bien d'Arles (contrat AXA 21652210804, période 01/01-31/12/2025), payée (pièce + banque au centime) : charge LMNP 2025 au 616 à ajouter aux comptes du cabinet",
+      "source": "CGI art. 39, 1, 1° ; PCG compte 616",
+      "ecarts": [
+        {
+          "cle": "01FRNT2NOTTG6QJ5LDZRHYDQVMXYVKS5MK#1",
+          "montant": 60184
+        }
+      ]
+    },
+    {
+      "id": "eau-arles-echeances-2025",
+      "an": 2025,
+      "statut": "explique",
+      "regle": "échéances mensuelles de l'échéancier d'eau (ACCM/SAUR) : acomptes versés sur la facture, pas une charge ; la charge est la facture d'eau (compte 606100), l'acompte est soldé par elle",
+      "source": "PCG compte 4091 (avances et acomptes versés) et compte 6061",
+      "ecarts": [
+        {
+          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#2",
+          "montant": 2250
+        },
+        {
+          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#3",
+          "montant": 2250
+        },
+        {
+          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#4",
+          "montant": 2250
+        },
+        {
+          "cle": "01FRNT2NJQ56NR22XWD5E3J2T33PR64SOW#5",
+          "montant": 2250
+        },
+        {
+          "cle": "01FRNT2NORPMGK3OFXL5ELKHKTPSEALDM7#2",
+          "montant": 2175
+        },
+        {
+          "cle": "01FRNT2NORPMGK3OFXL5ELKHKTPSEALDM7#3",
+          "montant": 900
+        }
+      ]
+    },
+    {
+      "id": "quote-part-saint-maurice-2025",
+      "an": 2025,
+      "statut": "a-prouver",
+      "chacun": true,
+      "regle": "QUESTION POUR FRANCK : quote-part professionnelle de Saint-Maurice (33 % et 120/365 retenus par le cabinet) ; aucune pièce ne la prouve (étape 5, quote-part-saint-maurice-2025.md)",
+      "source": "CGI art. 39, 1 (seule la part affectée à la location est déductible)",
+      "ecarts": [
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o88390:fec-v1",
+          "montant": -454863
+        },
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o88711:fec-v1",
+          "montant": -50407
+        },
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o98936:fec-v1",
+          "montant": 11511
+        },
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o99246:fec-v1",
+          "montant": 23360
+        },
+        {
+          "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o84476:fec-v1",
+          "montant": 60100
+        },
+        {
+          "cle": "01FRNT2NIBOKKVCF2HDBCLOAR6NG3XX3DX#1",
+          "montant": 6098
+        },
+        {
+          "cle": "01FRNT2NJFK47EV7K34REIBNOZ6WDRPG43#1",
+          "montant": 6098
+        },
+        {
+          "cle": "01FRNT2NLJFYE5VZGXVFHYDHKMJV5Z3WIO#1",
+          "montant": 6098
+        },
+        {
+          "cle": "01FRNT2NN5FPXGBJYOXFE2O2IWW3YRAI7L#1",
+          "montant": 6098
+        },
+        {
+          "cle": "01FRNT2NNKK5ZYRLIDEJE373BCNUIN4UUW#1",
+          "montant": 6098
+        },
+        {
+          "cle": "01FRNT2NOMRWFE5AEDWVHYRAS44ENFKU45#1",
+          "montant": 6325
+        },
+        {
+          "cle": "01FRNT2NPI63EGIAXPFVGKWHELGBDATJOS#1",
+          "montant": 34887
+        },
+        {
+          "cle": "01FRNT2NNDJWAKWKKMDFG25NGA342EJFTJ#1",
+          "montant": 182200
+        }
+      ]
+    }
+  ]
+}
