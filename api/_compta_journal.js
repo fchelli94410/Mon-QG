@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { jugerReleve, VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 const req = createRequire(import.meta.url);
-/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null, entites: string[], racine?: string, numeros?: boolean }[] }} */
+/** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null, entites: string[], racine?: string, numeros?: boolean, annees?: boolean, copies?: string }[] }} */
 export const SUIVIS = req('../config/comptes-suivis.json');
 // lot FCI-30 : chaque compte suivi sert une ou plusieurs entités (config entites) ; sans entité dite = LMNP (robots et jeu d'avant)
 export const ENTITES = [...new Set(SUIVIS.comptes.flatMap((c) => c.entites || []))];
@@ -50,22 +50,35 @@ export async function listerReleves(at, an, entite = 'LMNP') {
   for (const c of comptesDe(entite)) {
     const re = new RegExp(c.motif);
     const base = dossierDe(c);
-    const [a, s] = await Promise.all([enfants(at, `${base}/${an}`), enfants(at, `${base}/${an + 1}`)]);
     const garder = (/** @type {{nom:string,id:string}[]} */ l) => l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
-    comptes.push({ id: c.id, banque: c.banque, annee: garder(a), suivante: garder(s) });
+    // lot Chelsy-35 : compte sans sous-dossier d'année (config annees: false) : un seul dossier, l'année est celle de la date
+    // en tête du nom de fichier (« AAAA-MM-JJ - … », date de fin du relevé) ; un nom sans cette date n'est d'aucune année
+    // lot Chelsy-35 : copies (config copies : autre nom du même relevé, scan) listées à part, jamais lues comme relevés : le robot
+    // prouve que chacune est un doublon d'un relevé lu (même PDF, ou même lecture) ou la dit « à prouver »
+    const copies = (/** @type {{nom:string,id:string}[]} */ l) => (c.copies ? { copies: l.filter((x) => new RegExp(String(c.copies)).test(x.nom) && !re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom)) } : {});
+    if (c.annees === false) {
+      const tous = await enfants(at, base);
+      const de = (/** @type {number} */ a) => tous.filter((x) => new RegExp(`^${a}(-| - )`).test(String(x.nom)));
+      comptes.push({ id: c.id, banque: c.banque, annee: garder(de(an)), suivante: garder(de(an + 1)), ...copies(de(an)) });
+      continue;
+    }
+    const [a, s] = await Promise.all([enfants(at, `${base}/${an}`), enfants(at, `${base}/${an + 1}`)]);
+    comptes.push({ id: c.id, banque: c.banque, annee: garder(a), suivante: garder(s), ...copies(a) });
   }
   return { ok: true, an, entite, comptes };
 }
 
 /** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
-export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId) {
+export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false) {
   const c = compteSuivi(compteId);
+  // lot Chelsy-35 : une copie (config copies) se télécharge seulement à la demande explicite (op=pdf&copie=1), jamais pour charger
+  if (copie && !(c && c.copies)) throw new Error('compte sans copies suivies');
   if (!c) throw new Error('compte non suivi');
   const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference`, { headers: { Authorization: `Bearer ${at}` } });
   if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
-  if (!parent.startsWith(`${dossierDe(c)}/`) || !new RegExp(c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
+  if (!(parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c))) || !new RegExp(copie ? String(c.copies) : c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu du relevé)`);
   const octets = Buffer.from(await r.arrayBuffer());

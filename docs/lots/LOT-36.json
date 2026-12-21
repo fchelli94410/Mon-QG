@@ -1,0 +1,12 @@
+{
+  "lot": "36",
+  "objet": "tableau « travail pro » (14 métriques) et feuille de route dans le dépôt sans montants, test bloquant",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant a699bc11e1be84c45 (2e relecture ; 1re a75c70e0f6d7894a0 « non »)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "087b003b8c12013bb9ed01e5ddd806c1567df327",
+  "relu": "72e6913364e461e580ce4eae2c9f890547f0c51e",
+  "rapport": "docs/lots/LOT-36-relecture.md",
+  "rapport_sha256": "6c0fb54944838a230b6a5be443eacce301594cb606b8aded4fddb4598c5ce2e7"
+}
