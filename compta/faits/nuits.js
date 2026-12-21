@@ -12,7 +12,7 @@
 // « incomplet » avec la pièce à fournir. Fonctions pures.
 import { createRequire } from 'node:module';
 import { cleJeu, cleFin } from '../../api/_faits.js';
-import { compterBien, ecartJours, finDuMois, jourSuivant } from '../../api/_lmnp_nuits.js';
+import { compterBien, ecartJours, finDuMois, jourSuivant, MOYENNE_DUREE } from '../../api/_lmnp_nuits.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { dateLongue } from '../preuves/pieces.js';
 import { lignesUniques } from './abritel.js';
@@ -28,6 +28,26 @@ export const parPosition = (faits) => [...faits].sort(([a], [b]) => position(a) 
 const dateReelle = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 const fr = (/** @type {string} */ d) => d.split('-').reverse().join('/');
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => { let x = d; for (let i = 0; i < n; i++) x = jourSuivant(x); return x; };
+/** d décalé de n jours (n négatif permis) @param {string} d @param {number} n */
+const decale = (d, n) => { const [a, m, j] = d.split('-').map(Number); return new Date(Date.UTC(a, m - 1, j + n)).toISOString().slice(0, 10); };
+
+/** lot 31b : seuil de la mesure de l'écart Abritel, lu en config (nuits.ecart_annees_avant), jamais en dur @param {any} s */
+function anneesAvantDe(s) {
+  const n = s && s.nuits && s.nuits.ecart_annees_avant;
+  if (!Number.isInteger(n) || n < 0) throw new Error('Abritel : seuil de la mesure de l\'écart absent de la configuration (nuits.ecart_annees_avant : nombre d\'années avant l\'exercice dont les arrivées sont mesurées)');
+  return /** @type {number} */ (n);
+}
+
+/**
+ * lot 31b : 1er mois dont aucun séjour (30 nuits au plus) n'a pu être payé avant le 1er janvier, vu le plus petit écart
+ * arrivée → paiement mesuré (négatif = paiement avant l'arrivée) : le séjour qui touche le mois M est arrivé au plus tôt le
+ * 1er de M − MOYENNE_DUREE et payé au plus tôt ce jour + min(0, écart min). Écart min ≥ 0 : février (comme au lot 31).
+ * @param {number} an @param {number | null} ecartMin
+ */
+export function moisSansPaiementAvant(an, ecartMin) {
+  for (let m = 1; m <= 12; m++) if (decale(`${an}-${String(m).padStart(2, '0')}-01`, Math.min(0, ecartMin ?? 0) - MOYENNE_DUREE) >= `${an}-01-01`) return m;
+  return 13;
+}
 
 /** statuts en liste fermée : { <libellé imprimé> : ok | annulee } @param {any} s @param {string} quoi */
 function statutsDe(s, quoi) {
@@ -66,20 +86,27 @@ function sejoursDe(groupes, plateforme, statuts, an) {
  * @param {number} an @param {{ doc: string, modifie: string | null, faits: [string, any][] }[]} exports @param {any} source config abritel
  */
 export function sejoursAbritelFaits(an, exports, source) {
-  const statuts = statutsDe(source, 'Abritel');
+  const statuts = statutsDe(source, 'Abritel'), depuis = an - anneesAvantDe(source);
   const { uniques } = lignesUniques(exports.map((e) => ({ ...e, faits: parPosition(e.faits) })));
   /** @type {Map<string, any[]>} */ const groupes = new Map();
   /** @type {{ fait: string, bien: string | null, raison: string }[]} */ const aProuver = [];
   /** @type {Record<string, string>} */ const premier = {};
-  let ecart = /** @type {number | null} */ (null), paiementMax = /** @type {string | null} */ (null), precedente = false;
+  let ecart = /** @type {number | null} */ (null), ecartMin = /** @type {number | null} */ (null), paiementMax = /** @type {string | null} */ (null), precedente = false, regularisations = 0;
   for (const { cle, v } of uniques) {
     const c = v.champs || {};
     const arrivee = c.arrivee ? dateLongue(c.arrivee) : null, depart = c.depart ? dateLongue(c.depart) : null;
     const bien = Object.hasOwn(source.proprietes || {}, String(c.propriete)) ? source.proprietes[String(c.propriete)] : null;
-    // couverture : lignes POSITIVES datées seulement (un remboursement tardif n'élargit pas l'écart)
+    // lot 31b : ligne de régularisation = arrivée avant le seuil de la config (séjour ancien payé dans l'année) : hors de la mesure
+    const ancienne = dateReelle(arrivee) && Number(/** @type {string} */ (arrivee).slice(0, 4)) < depuis;
+    if (ancienne) regularisations++;
+    // couverture : lignes POSITIVES datées seulement (un remboursement tardif n'élargit pas l'écart) ; écart mesuré sur les
+    // arrivées de l'exercice et des années d'avant permises par la config (plus grand ET plus petit, jamais ramené à 0)
     if (dateReelle(v.date) && Number.isInteger(c.paiement) && c.paiement > 0) {
       if (!paiementMax || v.date > paiementMax) paiementMax = v.date;
-      if (dateReelle(arrivee)) { const e = ecartJours(/** @type {string} */ (arrivee), v.date); ecart = ecart === null ? e : Math.max(ecart, e); }
+      if (dateReelle(arrivee) && !ancienne && Number(/** @type {string} */ (arrivee).slice(0, 4)) <= an) {
+        const e = ecartJours(/** @type {string} */ (arrivee), v.date);
+        ecart = ecart === null ? e : Math.max(ecart, e); ecartMin = ecartMin === null ? e : Math.min(ecartMin, e);
+      }
       if (v.date.startsWith(`${an - 1}-`)) precedente = true;
       if (bien && v.date.startsWith(`${an}-`) && (!premier[bien] || v.date < premier[bien])) premier[bien] = v.date;
     }
@@ -88,7 +115,7 @@ export function sejoursAbritelFaits(an, exports, source) {
     if (!v.reference) { aProuver.push({ fait: cle, bien, raison: 'Abritel : n° de réservation absent' }); continue; }
     const g = groupes.get(v.reference) || []; g.push({ cle, bien, arrivee, depart, statut: c.statut, nuitees: c.nuitees }); groupes.set(v.reference, g);
   }
-  return { sejours: sejoursDe(groupes, 'abritel', statuts, an), aProuver, couverture: { ecart, paiementMax, precedente, premier } };
+  return { sejours: sejoursDe(groupes, 'abritel', statuts, an), aProuver, couverture: { ecart, ecartMin, paiementMax, precedente, premier, regularisations, anneesAvant: an - depuis } };
 }
 
 /**
@@ -153,10 +180,13 @@ export function jeuNuits(an, entrees, config, maintenant) {
       const debutProuve = totaux.length > 0 && totaux.every(([, x]) => x && x.ecart === 0);
       const cv = ab ? ab.couverture : null;
       const p = cv && cleBien && cv.premier[cleBien] ? Number(cv.premier[cleBien].slice(5, 7)) : 13;
-      const moisDebut = debutProuve ? (cv && cv.precedente ? 1 : 2) : Math.max(2, p);
+      // lot 31b : plus petit écart négatif (paiement avant l'arrivée) = les mois qu'un paiement de l'an d'avant peut toucher
+      // restent incomplets, sauf si l'export de l'année d'avant est lu
+      const ecartMin = cv ? cv.ecartMin : null, mAvant = moisSansPaiementAvant(an, ecartMin), avance = typeof ecartMin === 'number' && ecartMin < 0;
+      const moisDebut = debutProuve ? (cv && cv.precedente ? 1 : mAvant) : Math.max(mAvant, p);
       const erreur = !ab ? 'export Abritel « Revenus » de l\'exercice rangé en faits (robot « Comptes intermédiaires »)' : !cleBien ? 'n° de propriété Abritel du bien absent de config/intermediaires.json' : cv && cv.ecart === null ? 'écart arrivée → paiement Abritel non mesurable (aucune ligne positive datée) : à prouver' : null;
       sources.push({ type: 'abritel', nom: 'export Abritel « Revenus » (faits)', erreur: !!erreur, ecart: cv ? cv.ecart : null, paiementMax: cv ? cv.paiementMax : null, moisDebut,
-        aFournir: (/** @type {number} */ mois) => erreur || (mois < moisDebut ? (debutProuve ? 'export Abritel « Revenus » de l\'année précédente (séjours arrivés en décembre)' : 'début de l\'export Abritel non prouvé (totaux différents du FEC ou non comparés) : export Abritel de l\'année précédente, ou totaux égaux au FEC')
+        aFournir: (/** @type {number} */ mois) => erreur || (mois < moisDebut ? (debutProuve ? `export Abritel « Revenus » de l'année précédente (${avance ? `paiements jusqu'à ${-Number(ecartMin)} jours avant l'arrivée mesurés` : 'séjours arrivés en décembre'})` : 'début de l\'export Abritel non prouvé (totaux différents du FEC ou non comparés) : export Abritel de l\'année précédente, ou totaux égaux au FEC')
           : `export Abritel avec un paiement daté après le ${fr(plus(finDuMois(an, mois), Math.max(0, /** @type {number} */ (cv && cv.ecart))))}`) });
     }
     // ---- Airbnb ----
@@ -177,11 +207,11 @@ export function jeuNuits(an, entrees, config, maintenant) {
     biens.push({ bien: b.id, nom: b.nom, plateformes, ...r });
   }
   const contenu = JSON.parse(JSON.stringify({
-    regle: 'nuits par bien et par mois depuis les faits des jeux actifs « abritel » et « airbnb » (aucun CSV relu) ; comptage api/_lmnp_nuits.js › compterBien (arrivée incluse, départ exclu, annulée = 0, plus de 30 nuits = moyenne durée hors des 120, même nuit deux fois = rouge) ; une réservation = un n° (lignes différentes = douteuse) ; statuts en liste fermée (config nuits.statuts) ; Abritel : exports dédoublonnés comme le jeu « abritel », mois couvert si un paiement positif est daté après la fin du mois + le plus grand écart arrivée → paiement mesuré sur les lignes positives, début prouvé par l\'export de l\'an d\'avant (janvier) ou des totaux égaux au FEC (sinon janvier et les mois avant le 1er paiement incomplets) ; Airbnb : export le plus récent, date lue dans son nom, marge mesurée (écart arrivée → date de la ligne + 1), types non séjour exclus ; plateforme listée sans fait et contrats = incomplet avec la pièce à fournir',
+    regle: 'nuits par bien et par mois depuis les faits des jeux actifs « abritel » et « airbnb » (aucun CSV relu) ; comptage api/_lmnp_nuits.js › compterBien (arrivée incluse, départ exclu, annulée = 0, plus de 30 nuits = moyenne durée hors des 120, même nuit deux fois = rouge) ; une réservation = un n° (lignes différentes = douteuse) ; statuts en liste fermée (config nuits.statuts) ; Abritel : exports dédoublonnés comme le jeu « abritel », mois couvert si un paiement positif est daté après la fin du mois + le plus grand écart arrivée → paiement mesuré sur les lignes positives dont l\'arrivée tombe dans l\'exercice ou les années d\'avant permises par la config (nuits.ecart_annees_avant ; lignes plus anciennes = régularisations, comptées à part), début prouvé par l\'export de l\'an d\'avant (janvier) ou des totaux égaux au FEC (sinon janvier et les mois avant le 1er paiement incomplets), plus petit écart négatif (paiement avant l\'arrivée) = mois touchables par un paiement de l\'an d\'avant incomplets sans l\'export de l\'an d\'avant ; Airbnb : export le plus récent, date lue dans son nom, marge mesurée depuis l\'arrivée (écart arrivée → date de la ligne + 1), types non séjour exclus ; plateforme listée sans fait et contrats = incomplet avec la pièce à fournir',
     version_code: VERSION_NUITS,
     entrees: { abritel: entrees.abritel ? entrees.abritel.jeux : [], airbnb: entrees.airbnb ? entrees.airbnb.jeu : null },
     config,
-    couverture: { abritel: ab ? { ecart: ab.couverture.ecart, paiement_max: ab.couverture.paiementMax, precedente: ab.couverture.precedente } : null, airbnb: ai ? { export_le: ai.exportLe, marge: ai.marge } : null },
+    couverture: { abritel: ab ? { ecart: ab.couverture.ecart, ecart_min: ab.couverture.ecartMin, paiement_max: ab.couverture.paiementMax, precedente: ab.couverture.precedente, regularisations: ab.couverture.regularisations, annees_avant: ab.couverture.anneesAvant } : null, airbnb: ai ? { export_le: ai.exportLe, marge: ai.marge } : null },
     biens, a_prouver: aProuver
   }));
   const jeu = /** @type {[string, any]} */ ([cleJeu('nuits', an, contenu), contenu]);

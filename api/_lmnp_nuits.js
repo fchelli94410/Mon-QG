@@ -8,7 +8,7 @@
 // la même nuit dans le même bien, ou plus de nuits que de jours dans le mois = rouge. Dates gardées en texte AAAA-MM-JJ.
 // Ce qui est propre à Franck (fichiers, annonces, établissements) est dans config/lmnp.json (« nuits »), jamais dans ce code.
 
-const MOYENNE_DUREE = 30; // plus de 30 nuits = moyenne durée (cahier L17)
+export const MOYENNE_DUREE = 30; // plus de 30 nuits = moyenne durée (cahier L17)
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -141,8 +141,9 @@ export function moisCouvert(source, an, mois) {
   // lot 31 : une marge mesurée de 0 jour est respectée (« ?? », jamais remplacée par 2) ; sans marge mesurée, le jeu « nuits » met erreur
   if (source.type === 'airbnb') return !!source.exportLe && !source.erreur && plus(fin, source.marge ?? 2) <= source.exportLe;
   // lot 31 (jeu « nuits », faits Abritel) : couvert si l'export porte un paiement positif daté APRÈS la fin du mois + l'écart
-  // arrivée → paiement le plus grand mesuré sur les lignes positives (jamais une marge supposée ; paiement avant l'arrivée = 0),
-  // et si le début de l'année est prouvé pour ce mois (moisDebut : export de l'an d'avant lu, ou totaux égaux au FEC)
+  // arrivée → paiement le plus grand mesuré sur les lignes positives (jamais une marge supposée ; un plus grand écart négatif
+  // est pris pour 0, ce qui est plus prudent), et si le début de l'année est prouvé pour ce mois (moisDebut : export de l'an
+  // d'avant lu, ou totaux égaux au FEC ; lot 31b : un plus petit écart négatif recule moisDebut, calculé par le jeu « nuits »)
   if (source.type === 'abritel') return !source.erreur && Number.isInteger(source.ecart) && !!source.paiementMax && Number.isInteger(source.moisDebut) && mois >= source.moisDebut && plus(fin, Math.max(0, source.ecart)) < source.paiementMax;
   if (source.type === 'booking') {
     if (!source.frequence || source.frequence === 'inconnue') return false;

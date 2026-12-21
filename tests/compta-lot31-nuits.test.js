@@ -26,7 +26,7 @@ const TETE_AB = '"N° de propriété";"N° du logement";"Adresse";"N° de réser
 const lAb = (x) => `"${x.prop || '900001'}";"1";"1 rue Fictive";"${x.resa}";"Prénomfictif";"Nomfictif";"${x.statut || 'Réservée'}";"${longue(x.arr)}";"${longue(x.dep)}";"${x.nuits ?? ''}";"${x.paye ? longue(x.paye) : ''}";"${x.net || '100.00'}";"0.00";"${x.net || '100.00'}";"0.00";"0.00";"EUR"`;
 const csvAb = (/** @type {string[]} */ lignes) => [TETE_AB, ...lignes].join('\r\n') + '\r\n';
 const exportAb = (/** @type {string[]} */ lignes, id = 'AB1', modifie = '2032-01-20T10:00:00Z') => { const r = faitsAbritel({ octets: Buffer.from(csvAb(lignes)), nom: `${AN} - Abritel Revenus .csv`, id, modifie }); return { doc: r.doc[0], id, modifie, faits: r.faits }; };
-const SOURCE_AB = { id: 'abritel', annee: 'paiement', devise: 'EUR', proprietes: { 900001: 'bien-a', 900002: 'bien-b' }, nuits: { statuts: { 'Réservée': 'ok', 'Annulée': 'annulee' } } };
+const SOURCE_AB = { id: 'abritel', annee: 'paiement', devise: 'EUR', proprietes: { 900001: 'bien-a', 900002: 'bien-b' }, nuits: { statuts: { 'Réservée': 'ok', 'Annulée': 'annulee' }, ecart_annees_avant: 1 } };
 const COMP_OK = { 'brut:bien-a': { export: 1, fec: 1, ecart: 0 }, 'frais:bien-a': { export: 0, fec: 0, ecart: 0 } };
 
 // ---------- Airbnb : export « Montant payé » fictif ----------
@@ -238,4 +238,53 @@ test('lot 31 : branchements — robot après les plateformes, route réservée a
   for (const f of ['api/_compta_base.js', 'api/_compta_faits_nuits.js', 'api/_lmnp_nuits.js', 'api/_meme_bien.js']) assert.ok(lire(f).split('\n').length <= 700, f);
   assert.doesNotMatch(lire('api/_compta_base.js'), /const memeBien =/, 'memeBien déplacé dans un module commun');
   for (const f of ['compta/faits/nuits.js', 'api/_compta_faits_nuits.js']) assert.doesNotMatch(lire(f), /readFileSync|\.csv['"]|lireCSV/, `${f} : aucun CSV relu, seulement les faits`);
+});
+
+// ---------- Lot 31b (21/12/2026) : régularisations anciennes hors de la mesure ; plus petit écart (paiement avant l'arrivée) ----------
+test('lot 31b : config — seuil de la mesure de l\'écart écrit en config avec sa raison ; « Annulée » dit supposé ; absent = erreur', () => {
+  const ab = JSON.parse(lire('config/intermediaires.json')).sources.find((/** @type {any} */ s) => s.id === 'abritel');
+  assert.ok(Number.isInteger(ab.nuits.ecart_annees_avant) && ab.nuits.ecart_annees_avant >= 0, 'nuits.ecart_annees_avant : entier écrit en config');
+  assert.match(String(ab.nuits._ecart_annees_avant), /régularisation/, 'raison du seuil écrite');
+  assert.match(String(ab._nuits), /Annulée[^.]*supposé/, 'source du libellé « Annulée » exacte : supposé, à voir sur un vrai export');
+  assert.throws(() => sejoursAbritelFaits(AN, [exportAb(BASE_AB)], { ...SOURCE_AB, nuits: { statuts: SOURCE_AB.nuits.statuts } }), /ecart_annees_avant/);
+  assert.match(lire('docs/PLAN-RECONSTRUCTION.md'), /marge Airbnb mesurée depuis l'arrivée/);
+  assert.match(lire('docs/PLAN-RECONSTRUCTION.md'), /Lot 31b/);
+});
+
+test('lot 31b : lignes de régularisation (arrivée avant l\'année d\'avant) hors de la mesure, comptées dans la couverture ; mois couverts', () => {
+  const e = exportAb([...BASE_AB,
+    lAb({ resa: 'HA-R1', arr: '2026-05-01', dep: '2026-05-03', nuits: '2', paye: '2031-06-15', net: '40.00' }),
+    lAb({ resa: 'HA-R2', arr: '2025-08-01', dep: '2025-08-04', nuits: '3', paye: '2031-07-01', net: '-25.00' })]);
+  const r = sejoursAbritelFaits(AN, [e], SOURCE_AB);
+  assert.equal(r.couverture.ecart, 1, 'la régularisation de 2026 payée en 2031 n\'entre pas dans l\'écart');
+  assert.equal(r.couverture.regularisations, 2, 'nombre de lignes de régularisation rendu');
+  const c = calcul({ ab: [e] }), b = bienDe(c);
+  assert.equal(c.couverture.abritel.regularisations, 2);
+  assert.ok(b.mois.every((/** @type {any} */ m) => !m.incomplet), 'aucun mois incomplet à cause des régularisations');
+  assert.ok(!JSON.stringify(b.aFournir).match(/20(3[3-9]|4\d)/), 'aucune date lointaine dans aFournir');
+  // une arrivée de l'année d'avant reste mesurée
+  const r2 = sejoursAbritelFaits(AN, [exportAb([...BASE_AB, lAb({ resa: 'HA-L', arr: '2030-11-01', dep: '2030-11-03', nuits: '2', paye: '2031-01-15' })])], SOURCE_AB);
+  assert.equal(r2.couverture.ecart, 75, 'arrivée de l\'année d\'avant : mesurée');
+  assert.equal(r2.couverture.regularisations, 0);
+  // seuil lu en config : 0 = seulement l'exercice jugé
+  const r3 = sejoursAbritelFaits(AN, [exportAb([...BASE_AB, lAb({ resa: 'HA-L', arr: '2030-11-01', dep: '2030-11-03', nuits: '2', paye: '2031-01-15' })])], { ...SOURCE_AB, nuits: { ...SOURCE_AB.nuits, ecart_annees_avant: 0 } });
+  assert.equal(r3.couverture.ecart, 1); assert.equal(r3.couverture.regularisations, 2, 'HA-P (2030) et HA-L hors de la mesure');
+});
+
+test('lot 31b : plus petit écart mesuré — paiement avant l\'arrivée : mois touchables par un paiement de l\'an d\'avant incomplets, sauf export de l\'an d\'avant lu', () => {
+  const avance = lAb({ resa: 'HA-N', arr: '2031-03-20', dep: '2031-03-22', nuits: '2', paye: '2031-03-10' });
+  const r = sejoursAbritelFaits(AN, [exportAb([...BASE_AB.slice(1), avance])], SOURCE_AB);
+  assert.equal(r.couverture.ecartMin, -10, 'plus petit écart mesuré, jamais ramené à 0');
+  assert.equal(r.couverture.ecart, 1);
+  let b = bienDe(calcul({ ab: [exportAb([...BASE_AB.slice(1), avance])] }));
+  assert.deepEqual(b.mois.slice(0, 3).map((/** @type {any} */ m) => m.incomplet), [true, true, false], 'février : un séjour arrivé dès le 02/01 a pu être payé fin décembre');
+  assert.ok(b.mois[1].aFournir.some((/** @type {string} */ x) => /année précédente/.test(x) && /avant l'arrivée/.test(x)));
+  b = bienDe(calcul({ ab: [exportAb([...BASE_AB, avance])] }));
+  assert.equal(b.mois[0].incomplet, false, 'export de l\'an d\'avant lu : janvier et février couverts');
+  assert.equal(b.mois[1].incomplet, false);
+  const c = calcul({ ab: [exportAb([...BASE_AB, avance])] });
+  assert.equal(c.couverture.abritel.ecart_min, -10);
+  // écart minimal positif : rien ne change (février couvert sans l'export de l'an d'avant)
+  b = bienDe(calcul({ ab: [exportAb(BASE_AB.slice(1))] }));
+  assert.equal(b.mois[1].incomplet, false);
 });

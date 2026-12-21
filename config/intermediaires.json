@@ -462,8 +462,12 @@
       "faits": {
         "type": "plateforme"
       },
-      "nuits": { "statuts": { "Réservée": "ok", "Annulée": "annulee" } },
-      "_nuits": "Lot 31 (21/12/2026) : statuts des réservations en liste FERMÉE pour le jeu « nuits » (libellés de la colonne « Statut de réservation » de l'export Revenus, ceux déjà lus par api/_compta_releve_abritel.js) ; tout autre libellé = nuits à vérifier, jamais comptées."
+      "nuits": {
+        "statuts": { "Réservée": "ok", "Annulée": "annulee" },
+        "ecart_annees_avant": 1,
+        "_ecart_annees_avant": "Lot 31b (21/12/2026) : l'écart arrivée → paiement ne se mesure que sur les lignes dont l'arrivée tombe dans l'exercice jugé ou dans les N années d'avant (N = 1). Raison : l'export Revenus de l'année porte des lignes de régularisation (séjours d'il y a plusieurs années payés dans l'année, montants positifs ou négatifs) ; mesurées, elles donnaient un écart d'environ 1 600 jours et tous les mois « incomplets ». Leur nombre est rendu dans la couverture (regularisations)."
+      },
+      "_nuits": "Lot 31 (21/12/2026), corrigé au lot 31b : statuts des réservations en liste FERMÉE pour le jeu « nuits » (colonne « Statut de réservation » de l'export Revenus). « Réservée » est vu sur l'export réel 2025 lu le 21/12/2026 (seul libellé présent) ; « Annulée » est supposé (non vu sur un vrai export) et doit être vu sur un vrai export avant d'être tenu pour sûr. Tout autre libellé = nuits à vérifier, jamais comptées."
     },
     {
       "id": "airbnb",
