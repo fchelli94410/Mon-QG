@@ -105,7 +105,7 @@ test('FCI31b2-3 : historique des titres : en-tête, signe imprimé, table fermé
 });
 
 test('FCI31b2-4 : entrées de documents : FCI en liste, objet seul = « factures », entité sans documents ; motifs', () => {
-  assert.deepEqual(entreesDe('FCI').map((e) => e.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge', 'frais', 'ventes']); // lot FCI-31c-1 : + tableau du prêt ; lot FCI-31c-2a : + notes de frais ; lot FCI-31d-1 : + ventes
+  assert.deepEqual(entreesDe('FCI').map((e) => e.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge', 'frais', 'ventes', 'assureur']); // lot FCI-31c-1 : + tableau du prêt ; lot FCI-31c-2a : + notes de frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur
   assert.equal(documentsDe('FCI').compte, 'fci-ca-courant');
   assert.deepEqual(entreesDe('LMNP'), []);
   assert.equal(nomJeuDocuments('FCI'), 'documents-fci'); assert.equal(nomJeuDocuments('FCI', 'dat'), 'documents-fci-dat');
@@ -165,7 +165,7 @@ test('FCI31b2-6 : historique des titres : 1re opération en mars couvre l\'anné
 
 test('FCI31b2-7 : op=documents : une entrée par config, fichiers de chacune', async () => {
   const r = await listerEntrees('at', 2025, 'FCI', async (_, an, e, id) => ({ ok: true, compte: entreeDe(e, id).compte, fichiers: [{ id: `f-${id}`, nom: 'x' }] }));
-  assert.deepEqual(r.entrees.map((e) => [e.id, e.compte]), [['factures', 'fci-ca-courant'], ['dat', 'fci-ca-courant'], ['epargne', 'fci-ca-excedent'], ['titres', 'fci-ca-titres'], ['pret-pge', 'fci-ca-courant'], ['frais', 'fci-ca-courant'], ['ventes', 'fci-ca-courant']]); // lot FCI-31c-1 ; lot FCI-31c-2a : + frais ; lot FCI-31d-1 : + ventes
+  assert.deepEqual(r.entrees.map((e) => [e.id, e.compte]), [['factures', 'fci-ca-courant'], ['dat', 'fci-ca-courant'], ['epargne', 'fci-ca-excedent'], ['titres', 'fci-ca-titres'], ['pret-pge', 'fci-ca-courant'], ['frais', 'fci-ca-courant'], ['ventes', 'fci-ca-courant'], ['assureur', 'fci-ca-courant']]); // lot FCI-31c-1 ; lot FCI-31c-2a : + frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur
   assert.equal((await listerEntrees('at', 2025, 'LMNP')).erreur, 'entité sans documents suivis');
 });
 
@@ -235,7 +235,7 @@ test('FCI31b2-11 : clés des jeux de documents dans le classement (un jeu change
   const a = e('jeu:d1'), b = e('jeu:d2');
   assert.notEqual(a.jeu[0], b.jeu[0]);
   assert.equal(a.jeu[1].compteurs.reliee_par_total, 4);
-  assert.equal(a.jeu[1].version_code, 'banque-entite-6'); // lot FCI-31c-1 : famille 1 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
+  assert.equal(a.jeu[1].version_code, 'banque-entite-7'); // lot FCI-31c-1 : famille 1 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
 });
 
 test('FCI31b2-12 : MOYEN 31a-1 (groupe ambigu pris) et 31a-2 (annulation au début des relevés lus)', () => {

@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a4b",
+  "objet": "branchement de la sorte liasse : réglage CHELSY, plafond 3 Mo par PDF, robot Journal de banque (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant aa0886588c41b1fdc",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e9abfa496614743eab45e3ac63f745020ff6b232",
+  "relu": "e61e348594f410af827f892747d3e5d5c24ce72a",
+  "rapport": "docs/lots/LOT-chelsyC2-2a4b-relecture.md",
+  "rapport_sha256": "29e3460d7d37a423dfa25a4ff7a57edb8b49d5c25b3135c1a4863e33001375f8"
+}

@@ -26,6 +26,7 @@ import { compteSuivi, enfants, sousDossiers, telechargerReleve, SUIVIS } from '.
 import { faitsReleveFactures, lectureFactures, VERSION_FACTURES } from '../compta/faits/releve-factures.js';
 import { faitsReleveDat, lectureDat, VERSION_DAT } from '../compta/faits/releve-dat.js';
 import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/faits/releve-epargne-pro.js';
+import { faitsReleveAssureur, lectureAssureur, VERSION_ASSUREUR } from '../compta/faits/releve-assureur.js';
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
@@ -53,7 +54,7 @@ export const documentsDe = (/** @type {string} */ entite) => entreeDe(entite, 'f
  * Lecteurs par entrée : version, type de fait, lecture du texte, lecture tirée des faits, contrôles de nom, champs gardés dans le jeu.
  * @type {Record<string, { version: string, type: string, faits: (f: any) => { doc: [string, any], faits: [string, any][], aProuver: string[] }, lecture: (l: [string, any][]) => any,
  *   nom: (nom: string, lu: any) => string[], plus: (lu: any) => Record<string, any>, annee: (lu: any, an: number) => string | null, couvre: (lu: any, an: number) => boolean,
- *   ensemble?: (lus: { x: any, lu: any }[], an: number) => { copies: string[], manquants: string[] } }>}
+ *   ensemble?: (lus: { x: any, lu: any }[], an: number) => { copies: string[], manquants: string[] }, cle?: (lu: any) => string | null }>}
  */
 export const LECTEURS = {
   'releve-factures-ca': { version: VERSION_FACTURES, type: 'releve-factures', faits: faitsReleveFactures, lecture: lectureFactures,
@@ -78,7 +79,10 @@ export const LECTEURS = {
     plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false },
   // lot FCI-31d-1 : facture émise (vente) ; contrôles d'ensemble de l'exercice (copie, n° en double, doublon, séquence)
   'facture-emise': { version: VERSION_FACTURE_EMISE, type: 'facture-emise', faits: faitsFactureEmise, lecture: lectureFactureEmise, nom: nomFactureEmise,
-    plus: (lu) => ({ numero: lu.numero, date: lu.date }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble }
+    plus: (lu) => ({ numero: lu.numero, date: lu.date }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble },
+  // lot FCI-31e-1 : relevé ou attestation d'un contrat d'assurance ; plusieurs contrats dans une entrée : unicité par (année, contrat)
+  'releve-assureur': { version: VERSION_ASSUREUR, type: 'releve-assureur', faits: faitsReleveAssureur, lecture: lectureAssureur, nom: () => [], plus: () => ({}),
+    annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.contrat }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];
@@ -203,14 +207,15 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     const cl = /** @type {string[]} */ (controles.get(k));
     // contrôles refaits à chaque passage (sans relire) : nom du fichier (factures : « AAAA-MM » = mois de la période imprimée)
     /** @type {any} */ const x = { doc: k, id: e.id, nom: f.nom, modifie: f.modifie || null, texte_sha: dv.texte_sha || null, du: lu.du, au: lu.au, ...L.plus(lu), controles_lecture: cl, a_prouver: [...cl, ...L.nom(f.nom, lu)] };
-    if (annuelle) { x.annee = L.annee(lu, an); x.couvre = x.annee === String(an) && L.couvre(lu, an); }
+    if (annuelle) { x.annee = L.annee(lu, an); x.couvre = x.annee === String(an) && L.couvre(lu, an); if (L.cle) x.cle = L.cle(lu); }
     docs.push(x); lectures.push({ x, lu });
   }
   // lot FCI-31d-1 : contrôles d'ensemble du lecteur (factures émises : copie, n° en double, doublon possible, séquence)
   const ensemble = L.ensemble ? L.ensemble(lectures, an) : null;
   if (annuelle) {
     // lot FCI-31b-2 : deux documents de la même entrée pour la même année = les deux « en double » (aucun ne prouve)
-    for (const x of docs) if (x.annee && docs.some((y) => y !== x && y.annee === x.annee)) x.a_prouver.push('document en double pour la même année');
+    // lot FCI-31e-1 : lecteur à clé (contrat) : en double = même année ET même clé ; clé illisible = jamais « en double » (déjà à prouver)
+    for (const x of docs) if (x.annee && docs.some((y) => y !== x && y.annee === x.annee && (!L.cle || (x.cle && y.cle === x.cle)))) x.a_prouver.push('document en double pour la même année');
   } else {
     // deux documents sur des périodes qui se chevauchent : aucun des deux ne prouve (mois en double)
     for (const x of docs) if (x.du && x.au && docs.some((y) => y !== x && y.du && y.au && y.du <= /** @type {string} */ (x.au) && /** @type {string} */ (x.du) <= y.au)) x.a_prouver.push('période en double avec un autre document');
@@ -273,11 +278,11 @@ export async function annuelsControles(an, entite, faits) {
   for (const e of entreesDe(entite).filter((x) => PAR_EXERCICE.includes(x.couverture) && LECTEURS[x.lecteur])) {
     const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
     const ok = actif && actif.valeur.version_code === L.version ? /** @type {any[]} */ (actif.valeur.docs).filter((x) => !x.a_prouver.length && x.annee === String(an)) : [];
+    const lire = async (/** @type {any} */ x) => L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+    // lot FCI-31e-1 : lecteur à clé (un document par contrat) : liste « docs » de tous les documents contrôlés de l'exercice
+    if (L.cle) { out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc: null, lecture: null, docs: await Promise.all(ok.map(async (x) => ({ doc: x.doc, lecture: await lire(x) }))) }); continue; }
     let lecture = null, doc = null;
-    if (ok.length === 1) {
-      doc = ok[0].doc;
-      lecture = L.lecture((await faits.faitsDuDoc(L.type, doc)).filter(([, y]) => y.texte_sha === ok[0].texte_sha));
-    }
+    if (ok.length === 1) { doc = ok[0].doc; lecture = await lire(ok[0]); }
     out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc, lecture });
   }
   return out;

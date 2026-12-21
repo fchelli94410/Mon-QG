@@ -35,7 +35,7 @@ const CODES = Object.keys(FRAGMENTS_2065_C);
 const AUTRES = CODES.filter((k) => k !== 'C1-deficit');
 
 test('C2-2a3a-1 : cadre vide = 23 vides ancrées ; 23 cases = liste commune ; version', () => {
-  assert.equal(VERSION_JUGE_IS, 'juge-is-a3a');
+  assert.match(VERSION_JUGE_IS, /^juge-is-a3[ab]$/);
   assert.deepEqual(CODES.sort(), LIASSE_CASES.cases.filter((c) => c.formulaire === '2065').map((c) => c.case).sort());
   const r = lireCadre2065(page());
   assert.deepEqual(r.illisibles, []);

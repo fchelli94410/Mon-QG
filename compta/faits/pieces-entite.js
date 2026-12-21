@@ -11,10 +11,12 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
+import { jugeLiasseA1, pageDe, ENTETES } from '../preuves/liasse-is-pages.js';
+import { LIASSE_CASES } from './liasse-cases.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
-export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'] };
+export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'], liasse: LECTEURS['liasse-entite'] };
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MT = String.raw`-?\d{1,3}(?:[ \u00a0.]\d{3})*,\d{2}`;
 /** « -1 234,56 » → centimes entiers */ // inventé
@@ -182,7 +184,7 @@ export function lireReleveNotaire(texte) {
 }
 
 /**
- * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string }} p
+ * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string }} p
  */
 export function faitsPiece(sorte, p) {
   const version = VERSIONS[sorte];
@@ -210,6 +212,7 @@ export function faitsPiece(sorte, p) {
     f.lignes.forEach((l, i) => faits.push([k(i + 1), { reference: f.numero, date: f.date, libelle_imprime: l.libelle, montant: l.ht, champs: { au_imprime: l.cloture }, texte_sha: ts }]));
     return { doc: docDe(p, version, ts), faits, refus: [] };
   }
+  if (sorte === 'liasse') return { doc: docDe(p, version, ts), faits: faitsLiasse(p, version, ts), refus: [] };
   if (sorte === 'not') {
     const r = lireReleveNotaire(p.texte);
     const k = (/** @type {number} */ i) => cleFait({ type: 'not', sha: p.empreinte, position: i, version });
@@ -228,7 +231,7 @@ const docDe = (/** @type {any} */ p, /** @type {string} */ version, /** @type {s
  * Jeu « <sorte>-<entité> » de l'exercice. gl : totaux par compte ; dat : courus au 31/12 de l'exercice et intérêts versés dans
  * l'exercice. Valeur absente ou en double = « à prouver ».
  * fac : factures lues sans refus (n°, date, T.T.C., taux, lignes) ; une facture refusée ou un n° en double = « à prouver ».
- * @param {'gl' | 'dat' | 'fac' | 'not'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant
+ * @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant
  */
 export function jeuPieces(sorte, entite, an, lus, maintenant) {
   const mot = `${sorte}-${String(entite).toLowerCase()}`, version = VERSIONS[sorte];
@@ -258,6 +261,8 @@ export function jeuPieces(sorte, entite, an, lus, maintenant) {
     }
     if (!factures.length) aProuver.push('aucune facture lue dans le dossier rangé');
     contenu = { regle: 'factures d\'honoraires lues (n°, date, lignes avec date de clôture imprimée, totaux contrôlés : Σ lignes = H.T., base × taux = TVA, H.T. + TVA = T.T.C.)', version_code: version, docs: lus.map((x) => x.doc[0]), factures, a_prouver: aProuver };
+  } else if (sorte === 'liasse') {
+    contenu = jeuLiasse(lus, version, aProuver);
   } else if (sorte === 'not') {
     /** @type {any[]} */ const releves = [];
     const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1));
@@ -284,4 +289,69 @@ export function jeuPieces(sorte, entite, an, lus, maintenant) {
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin(mot, an, maintenant), { jeu: jeu[0], version_code: version, a_prouver: aProuver.length }]);
   return { jeu, fin };
+}
+
+// Lot C2-2a4a1 (21/12/2026, plan chelsy/plan-c2-2a4a1.md v2 relu « pro ») : plaquette IS du cabinet lue par le juge
+// (compta/preuves/liasse-is-pages.js › jugeLiasseA1) et rangée en faits, une case par fait, valeur rangée SELON LE TYPE de la case et
+// seulement si elle est lue (imprime ou vide-ancre). Le juge ne prouve rien : ces valeurs sont « lu-cabinet », à comparer.
+// Version du lecteur = « <VERSION_JUGE_IS>.<version de config/liasse-cases.json> » : tout changement du juge, de ses imports directs
+// (liasse-pages.js, liasse.js, compta/faits/liasse-cases.js) ou de cette mise en forme change VERSION_JUGE_IS (test d'empreintes).
+const POSITION_RESUME_LIASSE = 9999;
+/** totaux qui doivent être lus (choix prudent : au pire un a_prouver de trop, jamais une valeur) */
+const TOTAUX_LIASSE = [['2033-A', [['110'], ['180']], 'total du bilan non lu sur 2033-A'], ['2033-B', [['264'], ['310', '312']], 'totaux du compte de résultat non lus sur 2033-B']];
+
+/** @param {{ texte: string, empreinte: string }} p @param {string} version @param {string} ts */
+function faitsLiasse(p, version, ts) {
+  const j = jugeLiasseA1(p.texte);
+  /** @type {[string, any][]} */ const faits = [];
+  LIASSE_CASES.cases.forEach((c, position) => {
+    const id = `${c.formulaire}|${c.case}`, x = j.cases[id] || { valeur: null, etat: 'illisible', raison: 'case non jugée' };
+    const type = c.type || 'montant';
+    /** @type {Record<string, any>} */ const champs = { etat: x.etat, raison: x.raison };
+    /** @type {Record<string, any>} */ const v = { reference: id };
+    const lu = x.etat === 'imprime' || x.etat === 'vide-ancre';
+    if (lu && type === 'montant') {
+      const cts = x.valeur * 100;
+      if (Number.isFinite(cts) && Math.abs(cts - Math.round(cts)) < 1e-6) v.montant = Math.round(cts);
+      else { champs.etat = 'illisible'; champs.raison = 'montant à plus de deux décimales'; }
+    } else if (lu && type === 'nombre') champs.nombre = String(x.valeur).replace('.', ',');
+    else if (lu && type === 'date' && x.etat === 'imprime') champs.date = x.valeur;
+    else if (lu && type === 'coche' && x.etat === 'vide-ancre') champs.coche = 0;
+    faits.push([cleFait({ type: 'liasse', sha: p.empreinte, position, version }), { ...v, champs, texte_sha: ts }]);
+  });
+  const absentes = Object.keys(ENTETES).filter((f) => !pageDe(p.texte, ENTETES[f]));
+  faits.push([cleFait({ type: 'liasse', sha: p.empreinte, position: POSITION_RESUME_LIASSE, version }),
+    { champs: { juge: j.version, controles_faux: j.controles.filter((/** @type {any} */ c) => !c.ok).length, nb_erreurs: j.erreurs.length, pages_absentes: absentes.join(',') }, texte_sha: ts }]);
+  return faits;
+}
+
+/** @param {{ doc: [string, any], faits: [string, any][] }[]} lus @param {string} version @param {string[]} aProuver */
+function jeuLiasse(lus, version, aProuver) {
+  const base = { regle: 'plaquette IS du cabinet lue par le juge (cases imprimées, vides ancrées ou illisibles ; valeurs « lu-cabinet », à comparer)', version_code: version, docs: lus.map((x) => x.doc[0]) };
+  if (lus.length !== 1) {
+    aProuver.push(lus.length ? 'deux plaquettes rangées : laquelle fait foi n\'est pas sourcé' : 'plaquette de l\'exercice absente');
+    return { ...base, juge: null, cases: {}, compte: { imprime: 0, 'vide-ancre': 0, illisible: 0 }, controles_faux: null, nb_erreurs: null, a_prouver: aProuver };
+  }
+  const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1));
+  /** @type {Record<string, any>} */ const cases = {};
+  const compte = { imprime: 0, 'vide-ancre': 0, illisible: 0 };
+  let resume = null;
+  for (const [k, f] of lus[0].faits) {
+    if (pos(k) === POSITION_RESUME_LIASSE) { resume = f.champs; continue; }
+    const c = LIASSE_CASES.cases[pos(k)];
+    if (!c || `${c.formulaire}|${c.case}` !== f.reference) continue;
+    const e = f.champs.etat;
+    compte[/** @type {'imprime'} */ (e)] = (compte[/** @type {'imprime'} */ (e)] || 0) + 1;
+    cases[f.reference] = { type: c.type || 'montant', etat: e, raison: f.champs.raison, fait: k,
+      ...(f.montant !== undefined ? { centimes: f.montant } : {}), ...(f.champs.nombre !== undefined ? { nombre: f.champs.nombre } : {}),
+      ...(f.champs.date !== undefined ? { date: f.champs.date } : {}), ...(f.champs.coche !== undefined ? { coche: f.champs.coche } : {}) };
+  }
+  if (Object.keys(cases).length !== LIASSE_CASES.cases.length || !resume) aProuver.push('faits de la plaquette incomplets');
+  for (const f of String(resume && resume.pages_absentes || '').split(',').filter(Boolean)) aProuver.push(`formulaire ${f} : page introuvable ou en double dans la plaquette`);
+  if (!compte.imprime) aProuver.push('aucune valeur imprimée lue : plaquette non reconnue');
+  for (const [f, groupes, raison] of TOTAUX_LIASSE) {
+    const ok = /** @type {string[][]} */ (groupes).every((g) => g.some((k) => cases[`${f}|${k}`] && cases[`${f}|${k}`].etat === 'imprime'));
+    if (!ok) aProuver.push(/** @type {string} */ (raison));
+  }
+  return { ...base, juge: resume ? resume.juge : null, cases, compte, controles_faux: resume ? resume.controles_faux : null, nb_erreurs: resume ? resume.nb_erreurs : null, a_prouver: aProuver };
 }

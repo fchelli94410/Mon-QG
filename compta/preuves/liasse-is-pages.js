@@ -10,7 +10,7 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a3a';
+export const VERSION_JUGE_IS = 'juge-is-a3b';
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
   '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles',
@@ -224,7 +224,7 @@ export function juge2033B(page) {
   }
   // contrôles de lireCases2033B : une case de total illisible rend la page fausse pour les vides (R4)
   const TOTAUX = ['232', '264', '270', '310', '352', '354'];
-  const ctl = TOTAUX.map((k) => ({ nom: `total ${k}`, ok: !b.illisibles.includes(k) && k in b.cases, cases: [k] }));
+  const ctl = TOTAUX.map((k) => ({ nom: `total ${k}`, ok: !/** @type {string[]} */ (b.illisibles).includes(k) && k in b.cases, cases: [k] }));
   // une case lue 0 dont la ligne porte un montant non attribué (case « dont » à mi-ligne, à gauche de la colonne N) : illisible
   const tousB = LIASSE_CASES.cases.filter((c) => c.formulaire === '2033-B').map((c) => c.case);
   for (const k of tousB) {
