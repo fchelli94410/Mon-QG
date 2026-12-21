@@ -22,6 +22,7 @@ const jourApres = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:0
 
 /** fichiers du motif dans les dossiers AAAA-1, AAAA, AAAA+1 du compte suivi @param {string} at @param {number} an @param {string} entite */
 export async function listerDocuments(at, an, entite) {
+  if (!Number.isInteger(an) || an < 2000) return { ok: false, erreur: 'année illisible' };
   const cfg = documentsDe(entite), c = cfg && compteSuivi(cfg.compte);
   if (!cfg || !c) return { ok: false, erreur: 'entité sans documents suivis' };
   const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`;
@@ -59,16 +60,27 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '') {
   const t0 = Date.now(), faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuDocuments(entite);
   const envoyes = Array.isArray(corps.documents) ? corps.documents : [];
   for (const e of envoyes) if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !SHA.test(String(e.empreinte))) return { ok: false, erreur: 'document illisible dans l\'envoi (id, empreinte) : rien écrit' };
-  if (new Set(envoyes.map((e) => e.empreinte)).size !== envoyes.length || new Set(envoyes.map((e) => e.id)).size !== envoyes.length) return { ok: false, erreur: 'même document deux fois dans l\'envoi : rien écrit' };
+  if (new Set(envoyes.map((e) => e.id)).size !== envoyes.length) return { ok: false, erreur: 'même fichier deux fois dans l\'envoi : rien écrit' };
   const liste = await (d.lister || listerDocuments)(at, an, entite);
   if (!liste || !liste.ok) return { ok: false, erreur: 'liste des documents illisible' };
   const fichiers = /** @type {any[]} */ (liste.fichiers || []);
   /** @type {Map<string, any>} */ const parId = new Map(fichiers.map((/** @type {any} */ f) => [f.id, f]));
   for (const e of envoyes) if (!parId.has(e.id)) return { ok: false, erreur: 'document hors des dossiers suivis : rien écrit' };
   const manquants = fichiers.filter((/** @type {any} */ f) => !envoyes.some((e) => e.id === f.id)).map((/** @type {any} */ f) => ({ id: f.id, nom: f.nom }));
+  // même PDF sous deux noms (même empreinte) : un seul document, les autres fichiers notés « doublons » (jamais lus deux fois)
+  const tries = [...envoyes].sort((x, y) => String(parId.get(x.id).nom).localeCompare(String(parId.get(y.id).nom)));
+  /** @type {Map<string, any>} */ const uniques = new Map();
+  for (const e of tries) if (!uniques.has(e.empreinte) || typeof e.texte === 'string') uniques.set(e.empreinte, uniques.has(e.empreinte) ? { ...e, id: uniques.get(e.empreinte).id } : e);
+  const doublons = tries.filter((e) => uniques.get(e.empreinte).id !== e.id).map((e) => ({ id: e.id, nom: parId.get(e.id).nom }));
+  const docsEnvoyes = [...uniques.values()];
   const cle = (/** @type {string} */ s) => cleDoc(s, VERSION_FACTURES);
-  const [existants, actif] = await Promise.all([faits.lire(envoyes.map((e) => cle(e.empreinte))), faits.jeuActif(nom, an)]);
-  const aLire = envoyes.filter((e) => !existants.has(cle(e.empreinte)));
+  // contrôles de lecture : rangés dans le jeu « documents-<entité> » du passage qui a lu le document ; ce passage a pu être celui
+  // d'une autre année (dossiers AAAA-1 à AAAA+1) : on les reprend des jeux an-1, an, an+1 de même version. Jamais rangés (coupure
+  // entre écritures) = document redemandé (seul cas de relecture : doc et faits réécrits à l'identique, donc sans écriture)
+  const [existants, actif, ...autour] = await Promise.all([faits.lire(docsEnvoyes.map((e) => cle(e.empreinte))), faits.jeuActif(nom, an), faits.jeuActif(nom, an - 1), faits.jeuActif(nom, an + 1)]);
+  /** @type {Map<string, string[]>} */ const controles = new Map();
+  for (const j of [...autour, actif]) for (const x of /** @type {any[]} */ ((j && j.valeur && j.valeur.version_code === VERSION_FACTURES && j.valeur.docs) || [])) if (Array.isArray(x.controles_lecture)) controles.set(x.doc, x.controles_lecture);
+  const aLire = docsEnvoyes.filter((e) => !existants.has(cle(e.empreinte)) || !controles.has(cle(e.empreinte)));
   const avecTexte = aLire.filter((e) => typeof e.texte === 'string');
   if (aLire.length && avecTexte.length !== aLire.length) {
     if (avecTexte.length) return { ok: false, erreur: 'textes partiels : tous les documents demandés sont envoyés ensemble : rien écrit' };
@@ -77,10 +89,6 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '') {
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
   const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
-  // contrôles de lecture : faits au 1er passage, repris du jeu actif ensuite (un document jamais relu)
-  /** @type {Map<string, string[]>} */ const controles = new Map();
-  const avant = /** @type {any[]} */ ((actif && actif.valeur && actif.valeur.version_code === VERSION_FACTURES && actif.valeur.docs) || []);
-  for (const x of avant) controles.set(x.doc, x.a_prouver);
   /** @type {[string, any][]} */ const nouveaux = [];
   /** @type {Map<string, [string, any][]>} */ const faitsDe = new Map();
   for (const e of avecTexte) {
@@ -89,19 +97,23 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '') {
     nouveaux.push(r.doc, ...r.faits); controles.set(r.doc[0], r.aProuver); faitsDe.set(r.doc[0], r.faits);
   }
   const docs = [];
-  for (const e of [...envoyes].sort((a, b) => String(parId.get(a.id).nom).localeCompare(String(parId.get(b.id).nom)))) {
+  for (const e of docsEnvoyes) {
     const k = cle(e.empreinte), f = parId.get(e.id);
     const dv = faitsDe.has(k) ? /** @type {any} */ (nouveaux.find(([c]) => c === k))[1] : existants.get(k);
     const l = faitsDe.get(k) || (await faits.faitsDuDoc('releve-factures', k)).filter(([, y]) => y.texte_sha === dv.texte_sha);
     const lu = lectureFactures(l);
-    const ap = controles.has(k) ? /** @type {string[]} */ (controles.get(k)) : ['contrôles de lecture absents du jeu (document rangé sans jeu)'];
-    docs.push({ doc: k, id: e.id, nom: f.nom, modifie: f.modifie || null, texte_sha: dv.texte_sha || null, du: lu.du, au: lu.au, factures: lu.factures.map((x) => x.cle), a_prouver: ap });
+    const cl = /** @type {string[]} */ (controles.get(k));
+    // contrôles refaits à chaque passage (sans relire) : nom du fichier « AAAA-MM » = mois de la période imprimée
+    const nomOk = lu.du && String(f.nom).startsWith(`${lu.du.slice(0, 7)} `);
+    docs.push({ doc: k, id: e.id, nom: f.nom, modifie: f.modifie || null, texte_sha: dv.texte_sha || null, du: lu.du, au: lu.au, factures: lu.factures.map((x) => x.cle), controles_lecture: cl, a_prouver: [...cl, ...(nomOk ? [] : ['nom du fichier différent de la période imprimée'])] });
   }
+  // deux documents sur des périodes qui se chevauchent : aucun des deux ne prouve (mois en double)
+  for (const x of docs) if (x.du && x.au && docs.some((y) => y !== x && y.du && y.au && y.du <= /** @type {string} */ (x.au) && /** @type {string} */ (x.du) <= y.au)) x.a_prouver.push('période en double avec un autre document');
   const ok = docs.filter((x) => !x.a_prouver.length);
   const { periodes, trous } = couvertureExercice(an, ok);
   const contenu = {
     regle: 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus et contrôlés, exercice couvert sans trou',
-    version_code: VERSION_FACTURES, entite, motif: cfg.motif, docs, manquants, couverture: periodes, trous,
+    version_code: VERSION_FACTURES, entite, motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous,
     complet: !manquants.length && ok.length === docs.length && !trous.length
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
@@ -111,7 +123,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '') {
   const ecrites = nouveaux.length || neuf ? (await faits.ajouter([...nouveaux, ...(neuf ? [jeu, fin] : [])])).ecrites : 0;
   let classement;
   try { classement = await (d.classement || rangerClassementEntite)(an, entite, { faits, maintenant: d.maintenant }); } catch (x) { classement = { ok: false, erreur: String(/** @type {any} */ (x).message || x).slice(0, 200) }; }
-  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
+  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
 }
 
 /** factures et couverture des documents CONTRÔLÉS du jeu actif (pour le classement) @param {number} an @param {string} entite @param {any} faits */

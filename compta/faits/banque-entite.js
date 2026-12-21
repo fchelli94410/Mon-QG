@@ -129,7 +129,8 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
     if (!f.date || ecart(f.date, x.date) > VIREMENT_J) { ici('date de la facture à plus de 5 jours de la ligne'); continue; }
     f2.set(i, { preuve: `${f.cle} ${f.doc}` }); statut.set(i, 'reliee'); pris.add(i); utilisees.add(f.cle);
   }
-  const sansLigne = factures.filter((f) => !utilisees.has(f.cle)).map((f) => ({ cle: f.cle, doc: f.doc, raison: 'facture imprimée sans ligne de banque reliée' }));
+  const sansLigne = factures.filter((f) => !utilisees.has(f.cle) && String(f.date).startsWith(`${an}-`)) // factures de l'exercice seulement (dossiers AAAA±1 lus pour le n°)
+   .map((f) => ({ cle: f.cle, doc: f.doc, raison: 'facture imprimée sans ligne de banque reliée' }));
   const out = [];
   for (const [i, x] of it.entries()) {
     if (!x.annee) continue;

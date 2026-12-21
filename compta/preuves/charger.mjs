@@ -82,7 +82,7 @@ export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log =
 /**
  * Lot FCI-31b-1 : documents suivis de l'entité (relevés de factures des frais bancaires) rangés en faits (op documentsfaits,
  * api/_compta_faits_documents.js). Le serveur liste les fichiers ; seuls ceux qu'il demande (jamais rangés) sont téléchargés, lus
- * (pdftotext -layout) et envoyés ensemble. Erreur = 1 écart (journal en comptes seulement). Retourne 0 ou 1.
+ * (pdftotext -layout ; un scan donne « format non lu », document à prouver) et envoyés ensemble. Erreur = 1 écart (journal en comptes seulement). Retourne 0 ou 1.
  * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log]
  * @param {(octets: Buffer) => string} [texteDe]
  */
@@ -92,7 +92,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
     if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
     const q = `op=documentsfaits&an=${an}&entite=${entite}`;
     /** @type {{ id: string, empreinte: string, texte?: string }[]} */ const meta = [];
-    /** @type {Map<string, string>} */ const textes = new Map();
+    /** @type {Map<string, Buffer>} */ const octetsDe = new Map();
     const compte = l.compte;
     let erreurs = 0;
     for (const f of l.fichiers) {
@@ -101,11 +101,15 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
       if (empreinte !== p.empreinte) { erreurs++; continue; }
-      meta.push({ id: f.id, empreinte }); textes.set(empreinte, texteDe(octets));
+      meta.push({ id: f.id, empreinte }); octetsDe.set(empreinte, octets);
     }
     if (erreurs) log(`ÉCART documents : ${erreurs} fichier(s) injoignable(s) ou changé(s) pendant le téléchargement (comptés manquants)`);
     let r = await appel(q, { documents: meta });
-    if (r.ok && Array.isArray(r.aLire) && r.aLire.length) r = await appel(q, { documents: meta.map((m) => (r.aLire.includes(m.empreinte) ? { ...m, texte: textes.get(m.empreinte) } : m)) });
+    // texte extrait seulement pour les documents que le serveur demande (jamais rangés) : un document n'est lu qu'une fois
+    if (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
+      const demandes = new Set(r.aLire);
+      r = await appel(q, { documents: meta.map((m) => (demandes.has(m.empreinte) ? { ...m, texte: texteDe(/** @type {Buffer} */ (octetsDe.get(m.empreinte))) } : m)) });
+    }
     if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); return 1; }
     const c = r.classement || {};
     log(`documents : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.complet ? ', complet' : ''} ; classement : ${c.ok ? `${c.reliees} reliée(s), ${c.aProuver} à prouver, ${c.facturesSansLigne} facture(s) sans ligne` : sansChiffre(c.erreur)}`);

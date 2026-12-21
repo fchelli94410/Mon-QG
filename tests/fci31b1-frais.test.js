@@ -150,3 +150,59 @@ test('FCI31b1-9 : un document qui échoue à un contrôle ne prouve rien', async
   assert.deepEqual((await facturesControlees(2025, 'FCI', faits)).factures, []);
   assert.equal((await rangerDocuments('at', 2025, {}, d, 'LMNP')).erreur, 'entité sans documents suivis');
 });
+
+test('FCI31b1-10 (relecture 1, G1) : document lu au passage d\'une autre année : contrôles repris ; doc sans jeu : redemandé', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const t = mois('04', '0000000000401', '0000000000402');
+  const fichiers = [{ id: 'i1', nom: '2025-04 - Frais' }];
+  const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async () => ({ empreinte: sha(t) }), classement: async () => ({ ok: true }) };
+  const env = [{ id: 'i1', empreinte: sha(t) }];
+  assert.equal((await rangerDocuments('at', 2026, { documents: [{ ...env[0], texte: t }] }, d, 'FCI')).aProuver, 0);
+  const r = await rangerDocuments('at', 2025, { documents: env }, d, 'FCI');
+  assert.deepEqual(r.aLire, []); assert.equal(r.aProuver, 0, 'contrôles repris du jeu 2026');
+  assert.equal((await facturesControlees(2025, 'FCI', faits)).factures.length, 2);
+  // coupure : doc et faits écrits, aucun jeu → le serveur redemande le texte ; relecture sans nouvelle écriture de faits
+  const f2 = creerFaits(stockageMemoire());
+  const { doc, faits: fs } = faitsReleveFactures({ texte: t, octetsSha: sha(t), nom: '2025-04 - Frais', id: 'i1' });
+  await f2.ajouter([doc, ...fs]);
+  const d2 = { ...d, faits: f2 };
+  assert.deepEqual((await rangerDocuments('at', 2025, { documents: env }, d2, 'FCI')).aLire, [sha(t)]);
+  const r2 = await rangerDocuments('at', 2025, { documents: [{ ...env[0], texte: t }] }, d2, 'FCI');
+  assert.equal(r2.aProuver, 0); assert.equal(r2.ecrites, 2, 'jeu + fin seulement');
+});
+
+test('FCI31b1-11 (relecture 1, M3/F3) : nom ≠ période, période en double, même PDF sous deux noms', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const t = mois('04', '0000000000401', '0000000000402'), u = mois('04', '0000000000411', '0000000000412');
+  const fichiers = [{ id: 'a', nom: '2025-05 - Frais' }, { id: 'b', nom: '2025-04 - Frais' }, { id: 'c', nom: '2025-04 - Frais (copie)' }];
+  const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (_, id) => ({ empreinte: id === 'a' ? sha(t) : sha(u) }), classement: async () => ({ ok: true }) };
+  const r = await rangerDocuments('at', 2025, { documents: [{ id: 'a', empreinte: sha(t), texte: t }, { id: 'b', empreinte: sha(u), texte: u }, { id: 'c', empreinte: sha(u), texte: u }] }, d, 'FCI');
+  assert.equal(r.ok, true); assert.equal(r.doublons, 1); assert.equal(r.documents, 2); assert.equal(r.aProuver, 2);
+  const j = (await faits.jeuActif('documents-fci', 2025)).valeur;
+  assert.ok(j.docs.find((x) => x.id === 'a').a_prouver.some((m) => /nom du fichier/.test(m)));
+  assert.ok(j.docs.every((x) => x.a_prouver.some((m) => /période en double/.test(m))));
+});
+
+test('FCI31b1-12 (relecture 1, M1) : 2e passage du robot : 0 texte extrait', async () => {
+  const { rangerFaitsDocuments } = await import('../compta/preuves/charger.mjs');
+  const pdf = Buffer.from('pdf inventé');
+  const passage = async (dejaRange) => {
+    let lus = 0;
+    const appel = async (q, corps) => {
+      if (q.startsWith('op=documents&')) return { ok: true, compte: 'fci-ca-courant', fichiers: [{ id: 'i', nom: 'n' }] };
+      if (q.startsWith('op=pdf')) return { ok: true, empreinte: e, pdf: pdf.toString('base64') };
+      const fini = { ok: true, aLire: [], documents: 1, lus: 0, aProuver: 0, trous: 0, manquants: 0, complet: true, classement: { ok: true } };
+      return dejaRange || corps.documents[0].texte ? fini : { ok: true, aLire: [e] };
+    };
+    const ecarts = await rangerFaitsDocuments(2025, 'FCI', appel, () => {}, () => { lus++; return 'x'; });
+    return { ecarts, lus };
+  };
+  const e = createHash('sha256').update(pdf).digest('hex');
+  assert.deepEqual(await passage(false), { ecarts: 0, lus: 1 });
+  assert.deepEqual(await passage(true), { ecarts: 0, lus: 0 });
+});
+
+test('FCI31b1-13 (relecture 1, M2) : factures sans ligne = celles de l\'exercice seulement', () => {
+  const j = juge([], [F('fait:1', N1, 500, '2024-12-03'), F('fait:2', N2, 500, '2025-01-03'), F('fait:3', N3, 500, '2026-01-03')]);
+  assert.deepEqual(j.sansLigne.map((x) => x.cle), ['fait:2']);
+});
