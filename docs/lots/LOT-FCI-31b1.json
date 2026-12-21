@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31b1",
+  "objet": "relevés de factures des frais bancaires d'une entité en faits (op documents / documentsfaits, jeu documents-<entité>) ; famille 2 du classement reliée par n° de facture imprimé, colonne preuve, factures sans ligne",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant ae65968465e792084",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3ffad7bad24052c06dd2637d13e7d2dff013e220",
+  "relu": "5677dbd4e9fd38e2f50d1c48722a80a92228f907",
+  "rapport": "docs/lots/LOT-FCI-31b1-relecture.md",
+  "rapport_sha256": "a40c480a5fff8654477aa31c0f6a4a0db2d8a84ee20848ccbc343e962b216b70"
+}
