@@ -80,6 +80,66 @@
       "relecteur": "",
       "rapport": "",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+    },
+    {
+      "id": "chelsy-courus-imprimes",
+      "date": "2026-12-21",
+      "choix": "Intérêts courus d'un dépôt à terme au 31/12 : montant imprimé par la banque, rattaché à l'exercice (produit à recevoir), extourné au 1er jour de l'exercice suivant",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
+      "id": "chelsy-courus-prorata",
+      "date": "2026-12-21",
+      "choix": "Intérêts d'un compte rémunéré payés après la clôture pour une période imprimée : part de l'exercice au prorata des jours de la période, en produit à recevoir",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
+      "id": "chelsy-fnp-408",
+      "date": "2026-12-21",
+      "choix": "Facture d'un fournisseur reçue après la clôture pour une prestation de l'exercice : charge à payer en compte 408, soldée à la réception de la facture",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
+      "id": "chelsy-don-charge",
+      "date": "2026-12-21",
+      "choix": "Don payé par chèque débité après la clôture, reçu daté de l'exercice : charge de l'exercice, dette envers le bénéficiaire au 31/12",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
+      "id": "chelsy-dat-classement",
+      "date": "2026-12-21",
+      "choix": "Dépôt à terme : classement en disponibilités ou en valeurs mobilières de placement selon sa convention (à prouver tant que la convention n'est pas rangée)",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
+      "id": "chelsy-sci-compte",
+      "date": "2026-12-21",
+      "choix": "Compte courant d'une SCI dont la société est associée : classement 455 ou 267 selon la nature de l'avance (à prouver tant que la convention n'est pas rangée)",
+      "source": "",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
     }
   ]
 }
