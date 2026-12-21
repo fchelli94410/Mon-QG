@@ -22,7 +22,7 @@ import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
 import { controleInterets } from './prets-interets.js';
 
-export const VERSION_LIASSE = 'liasse-2';
+export const VERSION_LIASSE = 'liasse-3'; // relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
 export const HORS_LOT_LIASSE = [

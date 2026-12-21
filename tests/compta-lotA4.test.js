@@ -96,34 +96,44 @@ test('intérêts de l’exercice : colonne intérêts + différés courus au 31/
 const FEC = [
   { cle: 'f1', journal: 'OD', ecriture: '1', date: '2031-01-31', compte: '661100', libelle: 'Intérêts des emprunts AAA_X', debit: 4700, credit: 0 }, // inventé
   { cle: 'f2', journal: 'OD', ecriture: '1', date: '2031-01-31', compte: '661100', libelle: 'Intérêts des emprunts BBB', debit: 2400, credit: 0 }, // inventé
-  { cle: 'f3', journal: 'OD', ecriture: '1', date: '2031-01-31', compte: '164100', libelle: 'Emprunts échus - Capital AAA_X', debit: 100, credit: 0 },
-  { cle: 'f4', journal: 'OD', ecriture: '1', date: '2031-01-31', compte: '164120', libelle: 'Emprunts échus - Capital BBB', debit: 100, credit: 0 },
+  { cle: 'f3', journal: 'OD', ecriture: '1', date: '2031-01-31', compte: '164100', libelle: 'Emprunts échus - Capital AAA_X', debit: 100, credit: 0 }, // inventé
+  { cle: 'f4', journal: 'OD', ecriture: '1', date: '2031-01-31', compte: '164120', libelle: 'Emprunts échus - Capital BBB', debit: 100, credit: 0 }, // inventé
   { cle: 'f5', journal: 'OD', ecriture: '2', date: '2031-12-31', compte: '661100', libelle: 'INTERETS SUR EMPRUNT C', debit: 1000, credit: 0 }, // inventé
   { cle: 'f6', journal: 'OD', ecriture: '2', date: '2031-12-31', compte: '164130', libelle: 'INTERETS SUR EMPRUNT C', debit: 0, credit: 1000 }, // inventé
-  { cle: 'f7', journal: 'OD', ecriture: '3', date: '2031-12-31', compte: '661100', libelle: 'INTERETS EMPRUNT VILLE D', debit: 300, credit: 0 },
-  { cle: 'f8', journal: 'OD', ecriture: '3', date: '2031-12-31', compte: '108000', libelle: 'INTERETS EMPRUNT VILLE D', debit: 0, credit: 300 },
-  { cle: 'f9', journal: 'OD', ecriture: '4', date: '2031-12-31', compte: '661100', libelle: 'Intérêts divers', debit: 50, credit: 0 },
-  { cle: 'f10', journal: 'OD', ecriture: '5', date: '2030-12-31', compte: '661100', libelle: 'Intérêts des emprunts AAA_X', debit: 70, credit: 0 },
+  { cle: 'f7', journal: 'OD', ecriture: '3', date: '2031-12-31', compte: '661100', libelle: 'INTERETS EMPRUNT VILLE D', debit: 300, credit: 0 }, // inventé
+  { cle: 'f8', journal: 'OD', ecriture: '3', date: '2031-12-31', compte: '108000', libelle: 'INTERETS EMPRUNT VILLE D', debit: 0, credit: 300 }, // inventé
+  { cle: 'f9', journal: 'OD', ecriture: '4', date: '2031-12-31', compte: '661100', libelle: 'Intérêts divers', debit: 50, credit: 0 }, // inventé
+  { cle: 'f10', journal: 'OD', ecriture: '5', date: '2030-12-31', compte: '661100', libelle: 'Intérêts des emprunts AAA_X', debit: 70, credit: 0 }, // inventé
 ];
-const PRETS = [{ id: 'p-a', comptes: ['164100'] }, { id: 'p-b', comptes: ['164120'] }, { id: 'p-c', comptes: ['164130'] }, { id: 'p-d', comptes: [], libelleFec: 'VILLE D' }];
+const PRETS = [{ id: 'p-a', comptes: ['164100'], refFec: 'AAA_X' }, { id: 'p-b', comptes: ['164120'], refFec: 'BBB' }, { id: 'p-c', comptes: ['164130'], refFec: 'EMPRUNT C$' }, { id: 'p-d', comptes: [], refFec: 'VILLE D' }];
 const TABLEAUX = [
   { pret: 'p-a', lecteur: 'ca', item: 'ia' },
-  { pret: 'p-b', lecteur: 'lcl', item: 'ib', cause_interets: 'le cabinet a ignoré les différés courus', source: 'tableau fictif' },
-  { pret: 'p-c-1', pretDe: 'p-c', lecteur: 'lcl', item: 'ic1', quotePart: 'q-c', periode: { au: '2031-10-31' } },
-  { pret: 'p-c-2', pretDe: 'p-c', lecteur: 'lcl-num', item: 'ic2', quotePart: 'q-c', periode: { du: '2031-11-01' } },
+  { pret: 'p-b', lecteur: 'lcl', item: 'ib', cause_interets: 'le cabinet a ignoré les différés courus', source: 'tableau fictif', sens_interets: 'tableau>fec' },
+  { pret: 'p-c-1', pretDe: 'p-c', lecteur: 'lcl', item: 'ic1', quotePart: 'q-c', periode: { au: '2031-11-07' } },
+  { pret: 'p-c-2', pretDe: 'p-c', lecteur: 'lcl-num', item: 'ic2', quotePart: 'q-c', periode: { du: '2031-11-08' } },
   { pret: 'p-d', lecteur: null, raison: 'tableau couvrant l’exercice non rangé' },
 ];
 const LUS = { 'p-a': { fichier: 'ia', texte: TEXTE_CA, sha256: 'a' }, 'p-b': { fichier: 'ib', texte: TEXTE_LCL, sha256: 'b' }, 'p-c-1': { fichier: 'ic1', texte: TEXTE_LCL, sha256: 'c' }, 'p-c-2': { fichier: 'ic2', texte: TEXTE_NUM, sha256: 'd' } };
 const QP = { 'q-c': { taux: 0.5, source: 'pièce fictive' } };
 const E = { an: 2031, prets: PRETS, tableaux: TABLEAUX, lus: LUS, quotesParts: QP, fec: FEC };
 
-test('attribution des écritures 661 : seul prêt de l’écriture, mot du libellé propre à un prêt, motif écrit en config, sinon non attribuée', () => {
+test('relecture M2 : écriture 661 attribuée par la seule référence du prêt écrite en config (refFec), jamais par un mot quelconque', () => {
   const a = attribuerInterets(FEC.filter((x) => x.date.startsWith('2031')), PRETS);
   assert.deepEqual(Object.fromEntries(a.parCle), { f1: 'p-a', f2: 'p-b', f5: 'p-c', f7: 'p-d' });
   assert.deepEqual(a.nonAttribuees, ['f9']);
   // deux prêts dans l'écriture et un libellé commun à tous : non attribuée (jamais devinée)
   const b = attribuerInterets([{ ...FEC[0], libelle: 'Intérêts des emprunts' }, FEC[2], FEC[3]], PRETS);
   assert.deepEqual(b.nonAttribuees, ['f1']);
+  // seul prêt de l'écriture mais libellé sans sa référence : non attribuée (plus d'attribution par l'écriture seule)
+  assert.deepEqual(attribuerInterets([{ ...FEC[4], libelle: 'INTERETS' }, FEC[5]], PRETS).nonAttribuees, ['f5']);
+  // un mot commun (nom de banque) ne suffit plus : seule la référence écrite compte
+  assert.deepEqual(attribuerInterets([{ ...FEC[0], libelle: 'Intérêts des emprunts Capital' }, FEC[2], FEC[3]], PRETS).nonAttribuees, ['f1']);
+  // deux références dans le libellé : non attribuée
+  assert.deepEqual(attribuerInterets([{ ...FEC[0], libelle: 'Intérêts AAA_X BBB' }, FEC[2], FEC[3]], PRETS).nonAttribuees, ['f1']);
+  // référence d'un prêt alors que l'écriture porte le 164 d'un autre prêt seulement : contradiction, non attribuée
+  assert.deepEqual(attribuerInterets([{ ...FEC[1], ecriture: '9' }, { ...FEC[2], ecriture: '9' }], PRETS).nonAttribuees, ['f2']);
+  // prêt sans référence en config : jamais attribué
+  assert.deepEqual(attribuerInterets([FEC[0], FEC[2]], [{ id: 'p-a', comptes: ['164100'] }]).nonAttribuees, ['f1']);
 });
 
 test('contrôle des intérêts par prêt : prouvee, a-corriger (cause + source), quote-part appliquée, a-prouver avec la raison', () => {
@@ -131,7 +141,7 @@ test('contrôle des intérêts par prêt : prouvee, a-corriger (cause + source),
   const p = Object.fromEntries(r.prets.map((/** @type {any} */ x) => [x.pret, x]));
   assert.equal(p['p-a'].statut, 'prouvee'); assert.equal(p['p-a'].tableau, 4700); assert.equal(p['p-a'].fec, 4700); assert.deepEqual(p['p-a'].ecritures, ['f1']); // inventé
   assert.equal(p['p-b'].statut, 'a-corriger'); assert.equal(p['p-b'].ecart, 100); assert.equal(p['p-b'].source, 'tableau fictif'); // inventé
-  // p-c : 9,00 (1er tableau jusqu'au 31/10) + 0 (nouveau prêt) × 50 % = 4,50, arrondi une fois sur le total
+  // p-c : 9,00 (1er tableau jusqu'au 07/11) + 0 (nouveau prêt) × 50 % = 4,50, arrondi une fois sur le total
   assert.equal(p['p-c'].tableau, 450); assert.equal(p['p-c'].fec, 1000); assert.equal(p['p-c'].statut, 'a-prouver'); assert.equal(p['p-c'].docs.length, 2); // inventé
   assert.equal(p['p-d'].statut, 'a-prouver'); assert.match(p['p-d'].cause, /non rangé/); assert.equal(p['p-d'].fec, 300); // inventé
   assert.deepEqual(r.non_attribuees, ['f9']);
@@ -186,6 +196,19 @@ test('config 2025 : quote-part du prêt de Montévrain prouvée avec sa source, 
   for (const id of ['arles-ca', 'le-havre-lcl']) { const t = lia.prets.find((/** @type {any} */ x) => x.pret === id); assert.ok(t.cause_interets && t.source, id); }
   const sm = lia.prets.find((/** @type {any} */ x) => x.pret === 'saint-maurice-bred');
   assert.ok(sm && sm.lecteur === null && /à prouver/.test(sm.raison));
-  assert.ok(cl.prets.find((/** @type {any} */ x) => x.id === 'saint-maurice-bred').libelleFec);
+  assert.match(sm.raison, /attestation d’intérêts 2025 de la banque/, 'relecture M6 : pièce à fournir nommée');
+  // relecture M2 : chaque prêt porte sa référence propre au FEC (sans numéro complet : dépôt public)
+  for (const p of cl.prets) { assert.ok(typeof p.refFec === 'string' && p.refFec, p.id); assert.doesNotMatch(p.refFec, /\d{4,}/, p.id); }
+  // relecture M1 : causes d'intérêts d'Arles et du Havre = décalage dû à la pause, de quelques euros ; sens écrit pour chaque cause
+  for (const id of ['arles-ca', 'le-havre-lcl']) {
+    const t = lia.prets.find((/** @type {any} */ x) => x.pret === id);
+    assert.match(t.cause_interets, /décal/); assert.match(t.cause_interets, /quelques euros/); assert.doesNotMatch(t.cause_interets, /manquent/);
+  }
+  for (const t of lia.prets) {
+    if (t.cause_interets) assert.match(String(t.sens_interets), /^tableau[<>]fec$/, t.pret);
+    if (t.cause_ecart) assert.match(String(t.sens_ecart), /^tableau[<>]fec$/, t.pret);
+  }
+  // relecture F2 : la source de la règle CACI ne contredit pas sa raison (aucune lettre ne nomme le prêt)
+  assert.doesNotMatch(cl.regles.find((/** @type {any} */ x) => x.id === 'assur-pret-caci').source, /lettre annuelle dit le prêt/);
   for (const id of ['assur-pret-caci', 'assur-pret-caae']) assert.match(cl.regles.find((/** @type {any} */ x) => x.id === id).categorie.raison, /à prouver/);
 });

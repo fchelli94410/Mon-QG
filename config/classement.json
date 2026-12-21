@@ -76,41 +76,46 @@
    "bien": "arles",
    "comptes": [
     "164100"
-   ]
+   ],
+   "refFec": "ARLES_CA"
   },
   {
    "id": "courbevoie-ca-1",
    "bien": "courbevoie",
    "comptes": [
     "164120"
-   ]
+   ],
+   "refFec": "\\b\\d{5}19\\b|COURBEVOIE 19\\b"
   },
   {
    "id": "courbevoie-ca-2",
    "bien": "courbevoie",
    "comptes": [
     "164121"
-   ]
+   ],
+   "refFec": "\\d{5}20_COURBEVOIE|\\bN \\d{5}20\\b"
   },
   {
    "id": "le-havre-lcl",
    "bien": "le-havre",
    "comptes": [
     "164110"
-   ]
+   ],
+   "refFec": "LE_HAVRE_LCL"
   },
   {
    "id": "montevrain-lcl",
    "bien": "montevrain",
    "comptes": [
     "164130"
-   ]
+   ],
+   "refFec": "\\bLCL_[A-Z0-9]+\\b"
   },
   {
    "id": "saint-maurice-bred",
    "bien": "saint-maurice",
    "comptes": [],
-   "libelleFec": "ST MAURICE"
+   "refFec": "ST MAURICE"
   }
  ],
  "quotesParts": {
@@ -582,7 +587,7 @@
     "type": "piece",
     "raison": "assurance emprunteur CACI : à prouver, aucun certificat rangé ne nomme le prêt couvert (les 2 lettres annuelles rangées ne disent ni montant ni prêt ; ordre du 21/12/2026 : aucune nouvelle recherche pour 2025)"
    },
-   "source": "Assurance emprunteur LCL : la lettre annuelle dit le prêt."
+   "source": "Assurance emprunteur LCL : charge du prêt qu'elle couvre ; pièce attendue : certificat d'adhésion qui nomme le prêt (les lettres annuelles rangées ne le disent pas)."
   },
   {
    "id": "assur-hab-lcl",
