@@ -442,14 +442,15 @@ async function gerantsDe(depot, an) {
  * lue dans le texte gardé de la pièce (texte-piece:<empreinte>) ; jamais un pourcentage calculé. @param {any} depot @param {any[]} pieces
  */
 async function partsDesLots(depot, pieces) {
-  /** @type {Map<string, { montant: number, mois: string }>} */ const out = new Map();
-  const lots = SOURCES_INTER.map((/** @type {any} */ x) => x && x.lotCopro).filter((/** @type {any} */ x) => x && x.bien && /^\d+$/.test(String(x.lot)) && typeof x.source === 'string' && x.source.trim().length >= 20);
+  /** @type {Map<string, { montant: number, mois: string, source: string }>} */ const out = new Map();
+  const lots = SOURCES_INTER.filter((/** @type {any} */ x) => x && x.lotCopro).map((/** @type {any} */ x) => ({ ...x.lotCopro, src: x.id })).filter((/** @type {any} */ x) => x && x.bien && /^\d+$/.test(String(x.lot)) && typeof x.source === 'string' && x.source.trim().length >= 20);
   for (const p of pieces || []) {
     const l = lots.find((/** @type {any} */ x) => net(x.bien) === net(p.bien || p.bien_du_dossier));
     if (!l || p.type !== 'appel-fonds' || !p.empreinte_fichier) continue;
     const t = await depot.etatLire(CLE_TEXTE + p.empreinte_fichier);
-    const q = t && typeof t.texte === 'string' ? partDuLot(t.texte, String(l.lot)) : null;
-    if (q) out.set(p.cle, q);
+    // relecture 1 : texte complet seulement (un texte coupé ne prouve ni « un seul montant » ni « un seul mois »)
+    const q = t && t.complet === true && typeof t.texte === 'string' ? partDuLot(t.texte, String(l.lot)) : null;
+    if (q) out.set(p.cle, { ...q, source: l.src });
   }
   return out;
 }

@@ -59,11 +59,11 @@ test('lot 27 : part du lot imprimée sur l’appel et mois de l’appel lus dans
 });
 
 test('lot 27 : appel commun à plusieurs lots : la part du lot du gérant, au mois écrit sur la ligne, est reliée', () => {
-  const p = P('p1', 26577, { vendeur: 'Copro Exemple', date: '2025-02-15' });
-  const parts = new Map([['p1', { montant: 7348, mois: '2025-03' }]]);
-  const l = (f, mois, m = 7348) => L(f, m, { libelle: `Appel de fonds ${mois} 25`, periode: '2025-03' });
+  const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15' });
+  const parts = new Map([['p1', { montant: 4321, mois: '2025-03' }]]);
+  const l = (f, mois, m = 4321) => L(f, m, { libelle: `Appel de fonds ${mois} 25`, periode: '2025-03' });
   const ok = relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars'), l('f2', 'Fev')]), parts });
-  assert.deepEqual(ok[0].gerant, { source: 'g1', faits: ['f1'] }); assert.equal(ok[0].regle, 'gerant-1:lot');
+  assert.deepEqual(ok[0].gerant, { source: 'g1', faits: ['f1'], part: 4321, reste: 99887 - 4321 }); assert.equal(ok[0].regle, 'gerant-1:lot');
   // mois différent : jamais, même au bon montant
   assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f2', 'Fev')]), parts })[0].gerant, undefined);
   // montant ≠ part : jamais
@@ -71,15 +71,15 @@ test('lot 27 : appel commun à plusieurs lots : la part du lot du gérant, au mo
   // sans part lue : jamais (pas de pourcentage calculé)
   assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars')]) })[0].gerant, undefined);
   // deux pièces du même mois : aucune
-  const p2 = P('p2', 26577, { vendeur: 'Copro Exemple', date: '2025-02-16' });
-  const deux = relierGerants({ pieces: [p, p2], liens: [lien('p1'), lien('p2')], gerants: G([l('f1', 'Mars')]), parts: new Map([...parts, ['p2', { montant: 7348, mois: '2025-03' }]]) });
+  const p2 = P('p2', 99887, { vendeur: 'Copro Exemple', date: '2025-02-16' });
+  const deux = relierGerants({ pieces: [p, p2], liens: [lien('p1'), lien('p2')], gerants: G([l('f1', 'Mars')]), parts: new Map([...parts, ['p2', { montant: 4321, mois: '2025-03' }]]) });
   assert.ok(deux.every((x) => x.gerant === undefined));
 });
 
 test('lot 27 : une ligne déjà prise par une pièce ne sert pas une 2e fois (règle du lot)', () => {
-  const a = P('a', 7348, { date: '2025-02-15' });
-  const p = P('p1', 26577, { vendeur: 'Copro Exemple', date: '2025-02-15' });
-  const r = relierGerants({ pieces: [a, p], liens: [lien('a'), lien('p1')], gerants: G([L('f1', 7348, { libelle: 'QUUX AB - Appel de fonds Mars 25', periode: '2025-03' })]), alias: ALIAS, parts: new Map([['p1', { montant: 7348, mois: '2025-03' }]]) });
+  const a = P('a', 4321, { date: '2025-02-15' });
+  const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15' });
+  const r = relierGerants({ pieces: [a, p], liens: [lien('a'), lien('p1')], gerants: G([L('f1', 4321, { libelle: 'QUUX AB - Appel de fonds Mars 25', periode: '2025-03' })]), alias: ALIAS, parts: new Map([['p1', { montant: 4321, mois: '2025-03' }]]) });
   assert.equal(r[0].regle, 'gerant-1:ligne'); assert.equal(r[1].gerant, undefined);
 });
 
@@ -102,5 +102,31 @@ test('lot 27 : branché au recalcul des liens : part du lot lue dans le texte ga
     { depot: d, porte: async () => {}, maintenant: () => '2025-12-20T10:00:00.000Z' });
   assert.equal(r.ok, true, JSON.stringify(r));
   const x = d.etat.get('base-liens:2025').liens.find((l) => l.piece === 'F9#1');
-  assert.deepEqual(x.gerant, { source: src.id, faits: ['fait:y'] }); assert.equal(x.regle, 'gerant-1:lot');
+  assert.deepEqual(x.gerant, { source: src.id, faits: ['fait:y'], part: 4321, reste: 9999 - 4321 }); assert.equal(x.regle, 'gerant-1:lot');
+});
+
+test('lot 27 (relecture 1) : ligne ambiguë pour deux pièces au même montant : jamais donnée à un appel commun ; texte coupé : aucune part ; mois en toutes lettres', () => {
+  const a = P('a', 4321, { date: '2025-02-15' }), b = P('b', 4321, { date: '2025-02-16' });
+  const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15' });
+  const r = relierGerants({ pieces: [a, b, p], liens: [lien('a'), lien('b'), lien('p1')], gerants: G([L('f1', 4321, { libelle: 'QUUX AB - Appel de fonds Mars 25', periode: '2025-03' })]), alias: ALIAS, parts: new Map([['p1', { montant: 4321, mois: '2025-03' }]]) });
+  assert.ok(r.every((x) => x.gerant === undefined));
+  assert.equal(moisDuLibelle('Appel de fonds septembre 2025'), '2025-09');
+  // ligne d'un autre gérant que celui qui déclare le lot : jamais
+  const autre = relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([L('f1', 4321, { libelle: 'Appel de fonds Mars 25', periode: '2025-03' })]), parts: new Map([['p1', { montant: 4321, mois: '2025-03', source: 'g2' }]]) });
+  assert.equal(autre[0].gerant, undefined);
+});
+
+test('lot 27 (relecture 1) : règle du fichier seulement si toutes ses pièces sont sans paiement', () => {
+  const ps = [P('x#1', 30000, { fichier: 'x' }), P('x#2', 11111, { fichier: 'x' }), P('x#3', 500, { fichier: 'x' })];
+  const r = relierGerants({ pieces: ps, liens: [lien('x#1'), lien('x#2'), { piece: 'x#3', ligne: 'B1', regle: 'unique', raison: null }], gerants: G([L('f1', 41111)]), alias: ALIAS });
+  assert.ok(r.every((x) => x.gerant === undefined));
+});
+
+test('lot 27 (relecture 1) : fin d’année : part d’un appel commun jamais « payée en entier »', async () => {
+  const { finAnnee } = await import('../compta/preuves/fin-annee.js');
+  const immos = { au: '2025-12-31', total: { dotation: 0 }, sousTotaux: {}, terrains: [], lignes: [
+    { numero: 'A1', compte: '218999', bien: 'b1', nature: 'mobilier', debut: '2025-02-15', designation: 'Copro Exemple', valeur: 998.87, duree: 5, amortDebut: 0, dotation: 0, amortFin: 0 }] };
+  const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15', type: 'facture' });
+  const r = finAnnee({ an: 2025, immos, fec: [], pieces: [p], liens: [{ piece: 'p1', ligne: null, gerant: { source: 'g1', faits: ['f1'], part: 4321, reste: 95566 } }], biens: [] });
+  assert.notEqual(r.acquisitions[0].statut, 'prouvee');
 });
