@@ -25,7 +25,7 @@ async function jeton() {
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|fecfaits|plateformefaits|gerantfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14)
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|fecfaits|plateformefaits|gerantfaits|relevefaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14)
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;
@@ -48,6 +48,31 @@ export const sansChiffre = (/** @type {any} */ m) => String(m || '').replace(/\d
 /** texte « pdftotext -layout » d'un PDF (octets) */
 export function texteDuPdf(/** @type {Buffer} */ octets) {
   return execFileSync('pdftotext', ['-layout', '-', '-'], { input: octets, maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
+}
+
+/**
+ * Lot base 4a : valeurs imprimées des relevés lus rangées en faits (op relevefaits, api/_compta_faits_releves.js). 1er appel sans
+ * texte : le serveur dit quels relevés ne sont pas encore rangés ; leur texte part ensuite par lots de 10. Erreur = 1 écart
+ * (journal : comptes seulement, aucun montant). Retourne le nombre d'écarts (0 ou 1).
+ * @param {number} an @param {{ compte: string, id: string, nom: string, empreinte: string }[]} envoi
+ * @param {Map<string, string>} textes texte « -layout » par empreinte @param {typeof appli} [appel] @param {(m: string) => void} [log]
+ */
+export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log = console.log) {
+  const q = `op=relevefaits&an=${an}`;
+  const meta = envoi.map(({ compte, id, nom, empreinte }) => ({ compte, id, nom, empreinte }));
+  try {
+    let r = await appel(q, { releves: meta }), lus = 0, avant = '';
+    while (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
+      const lot = r.aLire.slice(0, 10);
+      if (lot.join() === avant || lot.some((/** @type {string} */ s) => !textes.has(s))) { r = { ok: false, erreur: 'relevé demandé sans texte lu, ou toujours demandé après envoi' }; break; }
+      avant = lot.join();
+      r = await appel(q, { releves: meta.map((m) => (lot.includes(m.empreinte) ? { ...m, texte: textes.get(m.empreinte) } : m)) });
+      lus += lot.length;
+    }
+    if (!r.ok) { log(`ÉCART faits des relevés : ${sansChiffre(r.erreur)}`); return 1; }
+    log(`faits des relevés : ${meta.length} relevé(s), ${lus} lu(s) une fois, ${r.ecrites ?? 0} clé(s) écrite(s)${r.deja ? ' (déjà rangés)' : ''} ; jeu : ${r.aProuver ?? '?'} à prouver, ${r.docsSansFait ?? '?'} relevé(s) sans fait${r.complet ? ', complet' : ''}`);
+    return 0;
+  } catch (e) { log(`ÉCART faits des relevés : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
 }
 
 /**
@@ -85,6 +110,9 @@ async function main() {
   const liste = await appli(`op=releves&an=${AN}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
   let ecarts = 0, total = 0, charges = 0, ops = 0;
+  // lot base 4a : textes lus (jamais envoyés avec op=charger) et relevés à ranger en faits
+  /** @type {Map<string, string>} */ const textes = new Map();
+  /** @type {{ compte: string, id: string, nom: string, empreinte: string }[]} */ const envoi = [];
   for (const c of liste.comptes) {
     /** @type {Map<string, any>} */ const lus = new Map();
     const lire = async (/** @type {{nom:string,id:string}} */ f) => {
@@ -94,7 +122,9 @@ async function main() {
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
       if (empreinte !== p.empreinte) { lus.set(f.nom, { erreur: 'PDF changé pendant le téléchargement' }); return lus.get(f.nom); }
-      const r = lireReleve(texteDuPdf(octets), c.banque);
+      const texte = texteDuPdf(octets);
+      textes.set(empreinte, texte);
+      const r = lireReleve(texte, c.banque);
       const x = { ...r, empreinte, version_lecteur: VERSION_LECTEUR, id: f.id, compte: c.id, fichier: p.fichier };
       lus.set(f.nom, x); return x;
     };
@@ -104,6 +134,7 @@ async function main() {
     for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || couvreFinAnnee(x.au, AN)) break; }
     const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null);
     const lectures = noms.map((n) => lus.get(n));
+    for (const n of noms) { const l = lus.get(n); if (l && !l.erreur && !envoi.some((x) => x.empreinte === l.empreinte)) envoi.push({ compte: c.id, id: l.id, nom: n, empreinte: l.empreinte }); }
     const tries = [...lectures].filter((l) => !l.erreur).sort((a, b) => String(a.au).localeCompare(String(b.au)));
     const rangDe = (/** @type {any} */ l) => tries.indexOf(l) + 1;
     let okCompte = 0;
@@ -137,6 +168,7 @@ async function main() {
     if (!s31.ok) { ecarts++; console.log(`ÉCART ${c.id} : ${s31.ecart}`); }
     console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés${s31.ok ? ', solde au 31/12 prouvé' : ''}`);
   }
+  if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes);
   const etat = await appli('op=etat');
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;

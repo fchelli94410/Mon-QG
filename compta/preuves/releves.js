@@ -40,7 +40,7 @@ function enTete(/** @type {string} */ l) {
 const signeColonne = (/** @type {number} */ fin, /** @type {{D:number,C:number}} */ h) => (Math.abs(fin - h.D) < Math.abs(fin - h.C) ? -1 : 1);
 
 /** dates jj.mm sans année → année d'après la fin du relevé (une date après la fin = année précédente) */
-function avecAnnee(/** @type {string} */ jjmm, /** @type {string|null} */ finIso) {
+export function avecAnnee(/** @type {string} */ jjmm, /** @type {string|null} */ finIso) {
   if (!finIso) return null;
   const [j, m] = jjmm.split(/[./]/).map(Number);
   const [af, mf, jf] = finIso.split('-').map(Number);
@@ -50,6 +50,8 @@ function avecAnnee(/** @type {string} */ jjmm, /** @type {string|null} */ finIso
 const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const isoFr = (/** @type {string} */ d) => { const [j, m, a] = d.split(/[./]/); return `${a}-${m}-${j}`; };
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** @typedef {(cle: string, position: number, imprime: string, plus: Record<string, any>) => void} Trace */
 
 const EXCLU = /ANCIEN SOLDE|SOLDE EN EUROS|SOLDE INTERMEDIAIRE|TOTAUX|Solde pr[ée]c[ée]dent|Nouveau solde|Total des|Ancien solde|Sous totaux|frais de gestion d[ée]bit|R[ée]capitulatif|^\s*Total\b/i;
 
@@ -84,29 +86,34 @@ function operationsColonnes(/** @type {string[]} */ lignes, /** @type {string} *
 }
 
 /** soldes et totaux imprimés, LCL / BRED / CA */
-function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque) {
+function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque, /** @type {Trace} */ trace = () => {}) {
   /** @type {Record<string, any>} */ const r = {};
   /** @type {{D:number,C:number}|null} */ let h = null;
   const col = (/** @type {RegExpExecArray} */ m, /** @type {number} */ g) => { if (!h) return NaN; /* sans en-tête lu : signe illisible, jamais 0 */ const i = m.index + m[0].lastIndexOf(m[g]); return signeColonne(i + m[g].length, h); };
+  // lot base 4a : position (dans le texte entier) de chaque valeur imprimée trouvée, pour les faits ; sans effet sur la lecture
+  const debuts = []; let o = 0; for (const l of lignes) { debuts.push(o); o += l.length + 1; }
+  let n = -1;
+  const t = (/** @type {string} */ cle, /** @type {RegExpExecArray} */ m, /** @type {number} */ g, /** @type {Record<string, any>} */ plus = {}) => { const ind = /** @type {any} */ (m).indices; if (ind && ind[g]) trace(cle, debuts[n] + ind[g][0], m[g], plus); };
   for (const l of lignes) {
+    n++;
     if (banque === 'BRED' && /poste annexe/.test(l)) { r.annexeIgnoree = true; break; }
     const hh = enTete(l); if (hh) h = hh;
     let m;
     if (banque === 'LCL') {
-      if ((m = new RegExp(String.raw`ANCIEN SOLDE\s+` + AM).exec(l)) && r.ancien === undefined) r.ancien = col(m, 1) * centimes(m[1]);
-      if ((m = new RegExp(String.raw`TOTAUX\s+` + AM + String.raw`\s+` + AM).exec(l))) { r.totD = centimes(m[1]); r.totC = centimes(m[2]); r.totInclutAncien = true; }
-      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+SOLDE EN EUROS\s+` + AM).exec(l))) r.nouveau = col(m, 2) * centimes(m[2]);
-      if ((m = /du (\d\d\.\d\d\.\d{4}) au (\d\d\.\d\d\.\d{4})/.exec(l)) && !r.du) { r.du = isoFr(m[1]); r.au = isoFr(m[2]); }
+      if ((m = new RegExp(String.raw`ANCIEN SOLDE\s+` + AM, 'd').exec(l))) { t('ancien', m, 1); if (r.ancien === undefined) r.ancien = col(m, 1) * centimes(m[1]); }
+      if ((m = new RegExp(String.raw`TOTAUX\s+` + AM + String.raw`\s+` + AM, 'd').exec(l))) { t('total_debit', m, 1); t('total_credit', m, 2); r.totD = centimes(m[1]); r.totC = centimes(m[2]); r.totInclutAncien = true; }
+      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+SOLDE EN EUROS\s+` + AM, 'd').exec(l))) { t('nouveau', m, 2); r.nouveau = col(m, 2) * centimes(m[2]); }
+      if ((m = /du (\d\d\.\d\d\.\d{4}) au (\d\d\.\d\d\.\d{4})/d.exec(l))) { t('debut', m, 1); t('fin', m, 2); if (!r.du) { r.du = isoFr(m[1]); r.au = isoFr(m[2]); } }
     } else if (banque === 'BRED') {
-      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+Solde pr[ée]c[ée]dent\s+` + AM).exec(l))) { r.ancien = col(m, 2) * centimes(m[2]); r.debutJjmm = m[1]; }
-      if ((m = new RegExp(String.raw`Total des mouvements\s+` + AM + String.raw`\s+` + AM).exec(l))) { r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
-      else if ((m = new RegExp(String.raw`Total des mouvements\s+` + AM + String.raw`\s*$`).exec(l))) { const s = col(m, 1); r.totD = s < 0 ? centimes(m[1]) : 0; r.totC = s > 0 ? centimes(m[1]) : 0; }
-      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+Nouveau solde\s+` + AM).exec(l))) { r.nouveau = col(m, 2) * centimes(m[2]); r.finJjmm = m[1]; }
-      if (!r.dateReleve && lignes.indexOf(l) < 6 && (m = new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS.join('|')})\s+(20\d\d)\b`).exec(l))) r.dateReleve = `${m[3]}-${String(MOIS.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+Solde pr[ée]c[ée]dent\s+` + AM, 'd').exec(l))) { t('ancien', m, 2); t('debut', m, 1); r.ancien = col(m, 2) * centimes(m[2]); r.debutJjmm = m[1]; }
+      if ((m = new RegExp(String.raw`Total des mouvements\s+` + AM + String.raw`\s+` + AM, 'd').exec(l))) { t('total_debit', m, 1); t('total_credit', m, 2); r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
+      else if ((m = new RegExp(String.raw`Total des mouvements\s+` + AM + String.raw`\s*$`, 'd').exec(l))) { const s = col(m, 1); t(s < 0 ? 'total_debit' : s > 0 ? 'total_credit' : 'total_illisible', m, 1, { seul: 1 }); r.totD = s < 0 ? centimes(m[1]) : 0; r.totC = s > 0 ? centimes(m[1]) : 0; }
+      if ((m = new RegExp(String.raw`^\s*(\d\d\.\d\d)\s+Nouveau solde\s+` + AM, 'd').exec(l))) { t('nouveau', m, 2); t('fin', m, 1); r.nouveau = col(m, 2) * centimes(m[2]); r.finJjmm = m[1]; }
+      if (!r.dateReleve && lignes.indexOf(l) < 6 && (m = new RegExp(String.raw`\b(\d{1,2})(?:er)?\s+(${MOIS.join('|')})\s+(20\d\d)\b`, 'd').exec(l))) { r.dateReleve = `${m[3]}-${String(MOIS.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`; const ind = /** @type {any} */ (m).indices; trace('date_releve', debuts[n] + ind[0][0], m[0], { date: r.dateReleve }); }
     } else {
-      if ((m = new RegExp(String.raw`Ancien solde (cr[ée]diteur|d[ée]biteur) au\s+(\d\d\.\d\d\.\d{4})\s+` + AM).exec(l))) { r.ancien = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.du = isoFr(m[2]); }
-      if ((m = new RegExp(String.raw`Total des op[ée]rations\s+` + AM + String.raw`\s+` + AM).exec(l))) { r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
-      if ((m = new RegExp(String.raw`Nouveau solde (cr[ée]diteur|d[ée]biteur) au (\d\d\.\d\d\.\d{4})\s+` + AM).exec(l))) { r.nouveau = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.au = isoFr(m[2]); }
+      if ((m = new RegExp(String.raw`Ancien solde (cr[ée]diteur|d[ée]biteur) au\s+(\d\d\.\d\d\.\d{4})\s+` + AM, 'd').exec(l))) { t('ancien', m, 3); t('debut', m, 2); r.ancien = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.du = isoFr(m[2]); }
+      if ((m = new RegExp(String.raw`Total des op[ée]rations\s+` + AM + String.raw`\s+` + AM, 'd').exec(l))) { t('total_debit', m, 1); t('total_credit', m, 2); r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
+      if ((m = new RegExp(String.raw`Nouveau solde (cr[ée]diteur|d[ée]biteur) au (\d\d\.\d\d\.\d{4})\s+` + AM, 'd').exec(l))) { t('nouveau', m, 3); t('fin', m, 2); r.nouveau = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.au = isoFr(m[2]); }
     }
   }
   if (banque === 'BRED' && r.finJjmm && r.dateReleve) r.au = avecAnnee(r.finJjmm, r.dateReleve);
@@ -115,13 +122,19 @@ function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ ba
   return r;
 }
 
-function lireSG(/** @type {string} */ texte) {
+/** lot base 4a : toutes les places du motif dans le texte entier (le lecteur prend la première), groupes donnés → clés de faits */
+const tracerTout = (/** @type {Trace} */ trace, /** @type {string} */ texte, /** @type {RegExp} */ re, /** @type {[string, number][]} */ cles) => {
+  for (const m of texte.matchAll(new RegExp(re.source, 'gd'))) for (const [cle, g] of cles) { const ind = /** @type {any} */ (m).indices; if (ind && ind[g]) trace(cle, ind[g][0], m[g], {}); }
+};
+
+function lireSG(/** @type {string} */ texte, /** @type {Trace} */ trace = () => {}) {
   const lignes = texte.split('\n');
   /** @type {Record<string, any>} */ const r = {};
-  const p = new RegExp(String.raw`SOLDE PR.C.DENT AU (\S+)\s+([+-]?)\s*` + AM_POINT).exec(texte);
-  const tot = new RegExp(String.raw`TOTAUX DES MOUVEMENTS\s+` + AM_POINT + String.raw`\s+` + AM_POINT).exec(texte);
-  const nv = new RegExp(String.raw`NOUVEAU SOLDE AU (\S+)\s+([+-])\s*` + AM_POINT).exec(texte);
-  const per = /du (\d\d\/\d\d\/\d{4}) au (\d\d\/\d\d\/\d{4})/.exec(texte);
+  const reP = new RegExp(String.raw`SOLDE PR.C.DENT AU (\S+)\s+([+-]?)\s*` + AM_POINT), reT = new RegExp(String.raw`TOTAUX DES MOUVEMENTS\s+` + AM_POINT + String.raw`\s+` + AM_POINT);
+  const reN = new RegExp(String.raw`NOUVEAU SOLDE AU (\S+)\s+([+-])\s*` + AM_POINT), reD = /du (\d\d\/\d\d\/\d{4}) au (\d\d\/\d\d\/\d{4})/;
+  const p = reP.exec(texte), tot = reT.exec(texte), nv = reN.exec(texte), per = reD.exec(texte);
+  tracerTout(trace, texte, reP, [['ancien', 3]]); tracerTout(trace, texte, reT, [['total_debit', 1], ['total_credit', 2]]);
+  tracerTout(trace, texte, reN, [['nouveau', 3]]); tracerTout(trace, texte, reD, [['debut', 1], ['fin', 2]]);
   if (per) { r.du = isoFr(per[1]); r.au = isoFr(per[2]); }
   if (p) {
     const ligne = lignes.find((l) => /SOLDE PR.C.DENT AU/.test(l)) || '';
@@ -156,12 +169,14 @@ function lireSG(/** @type {string} */ texte) {
   return r;
 }
 
-function lireN26(/** @type {string} */ texte) {
+function lireN26(/** @type {string} */ texte, /** @type {Trace} */ trace = () => {}) {
   /** @type {Record<string, any>} */ const r = {};
-  const v = (/** @type {string} */ k) => { const m = new RegExp(k + String.raw`\s+([+-]?)` + AM_POINT + '€').exec(texte); return m ? (m[1] === '-' ? -1 : 1) * centimes(m[2]) : undefined; };
-  r.ancien = v('Ancien solde'); const s = v('Transactions sortantes'); const e = v('Transactions entrantes'); r.nouveau = v('Votre nouveau solde');
+  const v = (/** @type {string} */ k, /** @type {string} */ cle) => { const re = new RegExp(k + String.raw`\s+([+-]?)` + AM_POINT + '€'); tracerTout(trace, texte, re, [[cle, 2]]); const m = re.exec(texte); return m ? (m[1] === '-' ? -1 : 1) * centimes(m[2]) : undefined; };
+  r.ancien = v('Ancien solde', 'ancien'); const s = v('Transactions sortantes', 'total_debit'); const e = v('Transactions entrantes', 'total_credit'); r.nouveau = v('Votre nouveau solde', 'nouveau');
   if (s !== undefined) r.totD = -s; if (e !== undefined) r.totC = e;
-  const per = /(\d\d\.\d\d\.\d{4}) jusqu'au (\d\d\.\d\d\.\d{4})/.exec(texte);
+  const reD = /(\d\d\.\d\d\.\d{4}) jusqu'au (\d\d\.\d\d\.\d{4})/;
+  tracerTout(trace, texte, reD, [['debut', 1], ['fin', 2]]);
+  const per = reD.exec(texte);
   if (per) { r.du = isoFr(per[1]); r.au = isoFr(per[2]); }
   const i = texte.indexOf('Ancien solde'); const t = i > 0 ? texte.slice(0, i) : texte; // compte principal, avant le récapitulatif
   r.ops = [...t.matchAll(new RegExp(String.raw`^(\S.*?)\s{2,}(\d\d\.\d\d\.\d{4})\s+([+-]?)` + AM_POINT + '€', 'gm'))]
@@ -171,16 +186,20 @@ function lireN26(/** @type {string} */ texte) {
 
 /**
  * Lit un relevé : soldes, totaux imprimés, période, opérations (date ISO, montant en centimes, libellé, rang).
+ * Lot base 4a : `trace(cle, position, imprime, plus)` (facultatif, sans effet sur la lecture) reçoit CHAQUE place du texte où un
+ * motif de solde, de total ou de période est trouvé (clés ancien, nouveau, total_debit, total_credit, debut, fin, date_releve) :
+ * compta/faits/releves.js en fait des faits imprimés.
  * @param {string} texte sortie de « pdftotext -layout »
  * @param {'LCL'|'BRED'|'CA'|'SG'|'N26'} banque
+ * @param {Trace} [trace]
  */
-export function lireReleve(texte, banque) {
+export function lireReleve(texte, banque, trace) {
   /** @type {Record<string, any>} */ let r;
-  if (banque === 'SG') r = lireSG(texte);
-  else if (banque === 'N26') r = lireN26(texte);
+  if (banque === 'SG') r = lireSG(texte, trace);
+  else if (banque === 'N26') r = lireN26(texte, trace);
   else {
     const lignes = texte.split('\n');
-    r = soldesColonnes(lignes, banque);
+    r = soldesColonnes(lignes, banque, trace);
     r.ops = operationsColonnes(lignes, banque).map((o) => ({ date: avecAnnee(o.jjmm, r.au || null), montant: o.montant, libelle: o.libelle, page: o.page }));
   }
   r.banque = banque;
@@ -239,16 +258,20 @@ export function jugerChaine(releves) {
  * change pas. Une ligne de suite (sans date en tête) n'est jamais ajoutée au libellé : les sauts de page passent entre deux
  * achats.
  * @param {string} texte texte « pdftotext -layout »
- * @returns {{ carte: string, preleveLe: string|null, preleve: number|null, ops: { date: string|null, montant: number, libelle: string, page: number }[] }[]}
+ * @param {{ positions?: boolean }} [o] lot base 4a : positions = place dans le texte entier de chaque achat (date imprimée
+ *   `position`, montant `positionMontant`, jour imprimé `jour`) et du montant prélevé (`position`, `positionDate`, `libelle`)
+ * @returns {{ carte: string, preleveLe: string|null, preleve: number|null, position?: number, positionDate?: number, libelle?: string, ops: { date: string|null, montant: number, libelle: string, page: number, jour?: string, position?: number, positionMontant?: number }[] }[]}
  */
-export function lireCartesDifferees(texte) {
+export function lireCartesDifferees(texte, { positions = false } = {}) {
   const lignes = texte.split('\n');
-  /** @type {ReturnType<typeof lireCartesDifferees>} */ const blocs = [];
+  /** @type {any[]} */ const blocs = [];
   /** @type {any} */ let bloc = null;
   /** @type {{D:number,C:number}|null} */ let h = null;
-  /** @type {{jjmm:string, montant:number, libelle:string, page:number}[]} */ let brut = [];
+  /** @type {{jjmm:string, montant:number, libelle:string, page:number, pos?: number, posMontant?: number}[]} */ let brut = [];
   let page = 1;
+  let debut = 0, prochain = 0; // lot base 4a : début de la ligne dans le texte entier (positions des faits, option « positions »)
   for (const l of lignes) {
+    debut = prochain; prochain += l.length + 1;
     page += (l.match(/\f/g) || []).length;
     const carte = /\bn° (\d{4,6}x{4,}\d{2})\b/.exec(l);
     if (carte) {
@@ -256,11 +279,12 @@ export function lireCartesDifferees(texte) {
       h = null; continue;
     }
     if (!bloc) continue;
-    const fin = new RegExp(String.raw`Montant (pr[ée]lev[ée]|cr[ée]dit[ée]) au (\d\d\.\d\d\.\d{4})\s+` + AM).exec(l);
+    const fin = new RegExp(String.raw`Montant (pr[ée]lev[ée]|cr[ée]dit[ée]) au (\d\d\.\d\d\.\d{4})\s+` + AM, 'd').exec(l);
     if (fin) {
       // « prélevé » : achats > remboursements, débit du compte ; « crédité » : remboursements > achats, crédit du compte
       bloc.preleveLe = isoFr(fin[2]); bloc.preleve = (/^pr/.test(fin[1]) ? -1 : 1) * centimes(fin[3]);
-      bloc.ops = brut.map((o) => ({ date: avecAnnee(o.jjmm, bloc.preleveLe), montant: o.montant, libelle: o.libelle, page: o.page }));
+      if (positions) { const ind = /** @type {any} */ (fin).indices; bloc.position = debut + ind[3][0]; bloc.positionDate = debut + ind[2][0]; bloc.libelle = espaces(l.slice(ind[0][0], ind[2][0])); }
+      bloc.ops = brut.map((o) => ({ date: avecAnnee(o.jjmm, bloc.preleveLe), montant: o.montant, libelle: o.libelle, page: o.page, ...(positions ? { jour: o.jjmm, position: o.pos, positionMontant: o.posMontant } : {}) }));
       bloc = null; h = null; continue;
     }
     const hh = enTete(l); if (hh) { h = hh; continue; }
@@ -270,7 +294,7 @@ export function lireCartesDifferees(texte) {
     const ams = [...l.matchAll(new RegExp(AM, 'g'))].filter((a) => { const f = (a.index ?? 0) + a[0].length; return Math.min(Math.abs(f - hc.D), Math.abs(f - hc.C)) <= 16; });
     if (m && ams.length === 1) {
       const a = ams[0]; const f = (a.index ?? 0) + a[0].length;
-      brut.push({ jjmm: m[1], montant: signeColonne(f, hc) * centimes(a[1]), libelle: espaces(l.slice(m[0].length, a.index)), page });
+      brut.push({ jjmm: m[1], montant: signeColonne(f, hc) * centimes(a[1]), libelle: espaces(l.slice(m[0].length, a.index)), page, pos: debut + m[0].indexOf(m[1]), posMontant: debut + (a.index ?? 0) });
     }
   }
   return blocs;

@@ -1,0 +1,12 @@
+{
+  "lot": "base4a",
+  "objet": "soldes imprimés des relevés et achats de carte à débit différé en faits, jeu « releves », table soldes de chercher_base",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA), agent ac1c65fa4326a2ca0",
+  "relecteur": "agents relecteurs indépendants a6dc8c64d6c20b742 et a8edd2393294d9094",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "fec000598144f511737d4b0539fa606def0feed6",
+  "relu": "03899dcf989a55e15fe7405c8eaef881540fa7ef",
+  "rapport": "docs/lots/LOT-base4a-relecture.md",
+  "rapport_sha256": "6f7fb2e2aaf47b695d555876354c6605f31b8aafcd258dadd90169ec1e541706"
+}

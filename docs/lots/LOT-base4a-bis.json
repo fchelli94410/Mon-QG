@@ -1,0 +1,12 @@
+{
+  "lot": "base4a-bis",
+  "objet": "relevés N26 : bloc « Espaces vue d’ensemble » d'un sous-compte jamais pris pour le compte, lecteur releves-faits-v2",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a5276a4cd1befc12d",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "fd83cb90ffdb29760cc6a4ca2e389aa8b38820da",
+  "relu": "bea7fd3ab6068fbf7a7440044d9c3b4738f8405c",
+  "rapport": "docs/lots/LOT-base4a-bis-relecture.md",
+  "rapport_sha256": "3d657fe661e9ab5172a7133ee6c9f6657713bc2a0a88e7bbfac3e614544234de"
+}
