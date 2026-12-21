@@ -26,9 +26,14 @@
 //  lot 19 : « prelevement » : date de prélèvement (et montant prélevé s'il diffère) imprimés sur la pièce et retrouvés dans son texte ;
 //     ligne du vendeur à ce montant passée entre −2 et +4 jours de cette date, candidate d'aucune autre pièce ; libellé de banque
 //     d'un vendeur écrit autrement que son nom : config/classement.json › libellesVendeurs (règles a, b, b bis et prélèvement) ;
+//  lot 21 : « contrat » : avis d'échéance qui imprime sa référence de contrat, sa période et ses mensualités (contrôlées sur le
+//     texte par api/_compta_base.js) : relié à TOUTES les lignes datées de la période (−10 jours avant son début compris) dont
+//     le libellé porte la référence en mot entier, au montant (opposé) d'une mensualité, prises par aucune autre pièce ; une
+//     ligne visée par deux contrats n'est reliée à aucun. Résultat : ligne = la 1re, lignes = toutes. Alias de libellé : source
+//     obligatoire (config) ; vendeur de plusieurs mots = tous ses mots dans le vendeur de la pièce ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
-export const VERSION_JOINDRE = 'joindre-5';
+export const VERSION_JOINDRE = 'joindre-6';
 /** lot 19 : ligne passée entre −2 et +4 jours de la date de prélèvement imprimée sur la pièce */
 export const PRELEVE_AVANT_J = 2;
 export const PRELEVE_APRES_J = 4;
@@ -69,11 +74,13 @@ export function signeIncoherent(p) {
 }
 
 /**
- * lot 19 : libellés de banque des vendeurs (config/classement.json › libellesVendeurs) contrôlés : [{ vendeur, libelle: string[] }]
+ * lot 19 : libellés de banque des vendeurs (config/classement.json › libellesVendeurs) contrôlés : [{ vendeur, libelle: string[] }] ;
+ * lot 21 : entrée sans source (pièce ou libellé où l'écriture est lue, 20 caractères au moins) ignorée
  * @param {any} cfg @returns {{ vendeur: string, libelle: string[] }[]}
  */
 export function libellesVendeurs(cfg) {
-  return (Array.isArray(cfg) ? cfg : []).filter((x) => x && typeof x.vendeur === 'string' && net(x.vendeur) && Array.isArray(x.libelle))
+  return (Array.isArray(cfg) ? cfg : []).filter((x) => x && typeof x.vendeur === 'string' && net(x.vendeur) && Array.isArray(x.libelle)
+    && typeof x.source === 'string' && x.source.trim().length >= 20)
     .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) })).filter((x) => x.libelle.length);
 }
 
@@ -90,19 +97,21 @@ export function paiementsGroupes(cfg) {
  * @param {{ cle: string, type?: any, vendeur?: any, date?: any, montant?: any, ref_paiement?: any, montant_verifie?: any }[]} pieces
  * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string }[]} lignes
  * @param {{ groupes?: any, alias?: any }} [o] groupes = config/classement.json › paiementsGroupes (sans config : règle c non appliquée) ; alias = › libellesVendeurs (lot 19)
- * @returns {{ piece: string, ligne: string|null, regle: string|null, raison: string|null }[]} un résultat par pièce, dans l'ordre reçu
+ * @returns {{ piece: string, ligne: string|null, lignes?: string[], regle: string|null, raison: string|null }[]} un résultat par pièce, dans l'ordre reçu
  */
 export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   const ls = (lignes || []).filter((l) => l && Number.isInteger(l.montant) && dateOk(dateLigne(l)));
   const pg = paiementsGroupes(groupes);
   // lot 19 : mots du libellé de banque d'un vendeur écrit autrement que son nom (config/classement.json › libellesVendeurs)
   const al = libellesVendeurs(alias);
-  const avec = (/** @type {string[]} */ mots) => [...mots, ...al.filter((a) => mots.includes(a.vendeur)).flatMap((a) => a.libelle)];
+  // lot 21 : vendeur de l'alias en plusieurs mots (« etc gestion ») : tous ses mots parmi ceux du vendeur de la pièce
+  const avec = (/** @type {string[]} */ mots) => [...mots, ...al.filter((a) => mots.includes(a.vendeur)
+    || (motsDuVendeur(a.vendeur).length > 0 && motsDuVendeur(a.vendeur).every((m) => mots.includes(m)))).flatMap((a) => a.libelle)];
   // relecture 1 (MINEUR) : un vendeur écrit avec son libellé de banque (« Electricité de France ») rejoint le groupe de son nom (« EDF »)
   const motsCles = (/** @type {any} */ v) => { const n = ` ${net(v)} `, a = al.find((x) => x.libelle.some((l) => n.includes(` ${l} `)));
     return a ? [a.vendeur] : motsDuVendeur(v); };
   const prises = new Set();
-  /** @type {Map<string, { piece: string, ligne: string|null, regle: string|null, raison: string|null }>} */ const res = new Map();
+  /** @type {Map<string, { piece: string, ligne: string|null, lignes?: string[], regle: string|null, raison: string|null }>} */ const res = new Map();
   const sans = (/** @type {any} */ p, /** @type {string} */ raison) => res.set(p.cle, { piece: p.cle, ligne: null, regle: null, raison });
   // pièces écartées de tout lien
   /** @type {any[]} */ const utiles = [];
@@ -112,9 +121,28 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
     else if (signeIncoherent(p)) sans(p, /** @type {string} */ (signeIncoherent(p)));
     else utiles.push(p);
   }
+  // lot 21 : contrats à échéances mensuelles (référence, période et mensualités contrôlées sur le texte de la pièce)
+  const estContrat = (/** @type {any} */ p) => typeof p.ref_contrat === 'string' && p.ref_contrat.length >= 5 && dateOk(p.periode_du) && dateOk(p.periode_au)
+    && Array.isArray(p.mensualites) && p.mensualites.length > 0 && p.mensualites.every((m) => Number.isInteger(m) && m > 0);
+  /** @type {Map<any, any[]>} */ const parContrat = new Map();
+  for (const p of utiles) {
+    if (!estContrat(p)) continue;
+    const ref = new RegExp(`(?:^| )${net(p.ref_contrat)}(?: |$)`);
+    parContrat.set(p, ls.filter((l) => { const j = jour(dateLigne(l));
+      return p.mensualites.includes(-l.montant) && j >= jour(p.periode_du) - AVANT_J && j <= jour(p.periode_au) && ref.test(net(l.libelle)); }));
+  }
+  /** @type {Map<string, number>} */ const parLigneContrat = new Map();
+  for (const c of parContrat.values()) for (const l of c) parLigneContrat.set(l.id, (parLigneContrat.get(l.id) || 0) + 1);
+  for (const [p, c] of parContrat) {
+    if (c.some((l) => (parLigneContrat.get(l.id) || 0) > 1)) { sans(p, `ambigu : contrat ${p.ref_contrat} : une ligne visée par plusieurs contrats`); continue; }
+    if (!c.length) { sans(p, `contrat ${p.ref_contrat} : aucune ligne portant la référence au montant d’une mensualité dans la période ${p.periode_du} → ${p.periode_au}`); continue; }
+    const tri = [...c].sort((a, b) => parDate(a, b, dateLigne));
+    for (const l of tri) prises.add(l.id);
+    res.set(p.cle, { piece: p.cle, ligne: tri[0].id, lignes: tri.map((l) => l.id), regle: suffixe(p, 'contrat'), raison: null });
+  }
   // c. références de paiement : somme des pièces du groupe → une seule ligne du vendeur configuré
   /** @type {Map<string, any[]>} */ const refs = new Map();
-  for (const p of utiles) if (String(p.ref_paiement || '').trim()) { const k = net(p.ref_paiement); refs.set(k, [...(refs.get(k) || []), p]); }
+  for (const p of utiles) if (!res.has(p.cle) && String(p.ref_paiement || '').trim()) { const k = net(p.ref_paiement); refs.set(k, [...(refs.get(k) || []), p]); }
   // c bis (relecture lot 17, GRAVE) : nombre de pièces d'une référence compté sur TOUTES les pièces reçues (OCR seul compris)
   /** @type {Map<string, number>} */ const nbRef = new Map();
   for (const p of pieces) if (String(p.ref_paiement || '').trim()) { const k = net(p.ref_paiement); nbRef.set(k, (nbRef.get(k) || 0) + 1); }
