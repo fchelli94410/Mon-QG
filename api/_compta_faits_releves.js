@@ -10,7 +10,7 @@
 // Lu une fois : un relevé déjà rangé n'est ni relu ni réécrit. Un relevé de l'exercice (dossier AAAA) non envoyé = « à prouver ».
 // Réponses en comptes seulement (journal public du robot).
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
-import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES } from '../compta/faits/releves.js';
+import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_RELEVES } from '../compta/faits/releves.js';
 import { comptesDe, ENTITES, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
@@ -86,11 +86,13 @@ export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP')
   const config = { comptes: [...comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(/** @type {any} */ (c).numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) };
   const v = actif && actif.valeur;
   const docsVus = envoyes.map((e) => ({ doc: cle(e.empreinte), compte: e.compte, id: e.id, modifie: /** @type {any} */ (fichiers.get(e.empreinte)).modifie })).sort((a, b) => a.doc.localeCompare(b.doc));
-  if (!aLire.length && v && v.version_code === VERSION_RELEVES && canon(v.config) === canon(config) && canon(v.manquants) === canon(manquants.map((m) => ({ compte: m.compte, id: m.id })))
+  if (!aLire.length && v && v.version_code === VERSION_RELEVES && v.regles_jeu === REGLES_JEU_RELEVES && canon(v.config) === canon(config) && canon(v.manquants) === canon(manquants.map((m) => ({ compte: m.compte, id: m.id })))
     && canon([...v.docs].map((/** @type {any} */ x) => ({ doc: x.doc, compte: x.compte, id: x.id, modifie: x.modifie })).sort((a, b) => a.doc.localeCompare(b.doc))) === canon(docsVus) && v.docs.every((/** @type {any} */ x) => x.journal)) {
     // jeu complet = chaque relevé a toutes ses lignes et l'en-tête en base est le même : aucune ligne ne peut s'ajouter sur un
     // relevé connu (chargerReleve n'ajoute que des rangs manquants) ; le journal n'est relu que si le jeu n'est pas complet
-    const h = v.complet ? { ecrites: 0 } : await historiqueJournal(an, envoyes.map((e) => e.empreinte), faits, nom, d.journal || journalDesReleves, d.maintenant || new Date());
+    // relecture 1 (GRAVE) : historique absent (année rangée avant le lot 38, ou écriture échouée) = écrit, même si le jeu est complet
+    const sansHisto = !(await faits.jeuActif(nom.replace(/^releves/, 'journal-banque'), an).catch(() => null));
+    const h = v.complet && !sansHisto ? { ecrites: 0 } : await historiqueJournal(an, envoyes.map((e) => e.empreinte), faits, nom, d.journal || journalDesReleves, d.maintenant || new Date());
     return { ok: true, deja: true, releves: envoyes.length, aLire: [], aProuver: v.a_prouver.length, docsSansFait: v.docs_sans_fait, complet: v.complet, ecrites: h.ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0 };
   }
   // tout est contrôlé AVANT la moindre écriture : texte, banque, empreinte du PDF re-téléchargé

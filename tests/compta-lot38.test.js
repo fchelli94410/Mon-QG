@@ -89,7 +89,8 @@ test('lot 38 : journal de banque — lignes ajoutées sur un relevé connu compt
   const j = jeuJournalBanque(2025, journalDe([['a', 3, 3], ['c', 4, 4]]), actif, new Date('2026-01-03T00:00:00Z'));
   const f = /** @type {[string, any]} */ (j.fin)[1];
   assert.deepEqual([f.releves_connus, f.lignes_ajoutees_connus, f.releves_nouveaux, f.lignes_nouveaux, f.precedent], [1, 1, 1, 4, actif.cle]);
-  assert.equal(j.jeu[1].compteurs.releves_incomplets, 0);
+  assert.equal(j.jeu[1].compteurs.releves_incomplets, 0); assert.equal(j.jeu[1].compteurs.lignes_en_trop, 0);
+  assert.equal(jeuJournalBanque(2025, journalDe([['a', 2, 3]]), null, new Date('2026-01-03T00:00:00Z')).jeu[1].compteurs.lignes_en_trop, 1);
 });
 
 test('lot 38 : journal de banque — A→B→A écrit 3 fins (le retour à A est un changement)', async () => {

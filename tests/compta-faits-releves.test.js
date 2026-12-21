@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { faitsReleve, jeuReleves, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { rangerReleves, lignesSoldes } from '../api/_compta_faits_releves.js';
-import { creerFaits, stockageMemoire, PREFIXES_FAITS } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, PREFIXES_FAITS, cleJeu, cleFin } from '../api/_faits.js';
 import { lireReleve } from '../compta/preuves/releves.js';
 import { rangerFaitsReleves } from '../compta/preuves/charger.mjs';
 
@@ -294,4 +294,28 @@ test('lot base 4a bis : N26, le bloc « Espaces vue d’ensemble » d\'un sous-c
   assert.deepEqual(m, { ancien: 123450, nouveau: 223475, total_debit: 100000, total_credit: 200025 });
   assert.ok(r.faits.every(([k]) => Number(/:o(\d+):/.exec(k)?.[1]) < texte.indexOf('Espaces vue')), 'aucune position dans le bloc de l\'Espace');
   assert.equal(VERSION_RELEVES, 'releves-faits-v2', 'lecteur changé : chaque relevé est relu une fois');
+});
+
+test('lot 38, relecture 1 (GRAVE) : jeu rangé avant les nouvelles règles = refait sans relire un relevé ; historique absent = écrit au passage suivant', async () => {
+  const faits = creerFaits(stockageMemoire());
+  await passage(faits, { R1, R2 });
+  const actif = await faits.jeuActif('releves', 2025);
+  const ancien = JSON.parse(JSON.stringify(actif.valeur)); delete ancien.regles_jeu;
+  for (const c of ancien.comptes) { delete c.doublons; delete c.mois_couverts; delete c.mois_attendus; }
+  const cj = cleJeu('releves', 2025, ancien);
+  await faits.ajouter([[cj, ancien], [cleFin('releves', 2025, new Date('2026-01-10T01:00:00Z')), { jeu: cj }]]);
+  const { r1, r2 } = await passage(faits, { R1, R2 }, { maintenant: new Date('2026-01-10T02:00:00Z') });
+  assert.equal(r2, null, 'aucun relevé relu');
+  assert.equal(r1.deja, false); assert.ok(r1.ecrites >= 1, 'fin écrite (le jeu aux nouvelles règles peut déjà exister : A→B→A)');
+  const neuf = (await faits.jeuActif('releves', 2025)).valeur;
+  assert.equal(neuf.regles_jeu, 'jeu-releves-2'); assert.equal(neuf.compteurs.doublons, 0);
+  // historique absent (écriture échouée au 1er passage) : écrit dès le passage suivant, même avec un jeu complet
+  const base = creerFaits(stockageMemoire());
+  const casse = { ...base, ajouter: async (/** @type {[string, any][]} */ p) => { if (p.some(([k]) => k.includes('journal-banque'))) throw new Error('base 500'); return base.ajouter(p); } };
+  const a = await passage(casse, { R1, R2 });
+  assert.match(String(a.r2.erreur_historique), /base 500/);
+  assert.equal(await base.jeuActif('journal-banque', 2025), null);
+  const b = await passage(base, { R1, R2 }, { maintenant: new Date('2026-01-10T03:00:00Z') });
+  assert.equal(b.r1.deja, true); assert.equal(b.r1.ecrites, 2);
+  assert.ok(await base.jeuActif('journal-banque', 2025));
 });

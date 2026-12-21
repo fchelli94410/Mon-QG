@@ -23,6 +23,8 @@ import { soldeFinAnnee } from '../preuves/comptes.js';
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
 export const VERSION_RELEVES = LECTEURS.releves;
+// lot 38 : version des RÈGLES du jeu (doublons, mois couverts) ; changée = jeu refait sans relire un seul relevé (les docs gardent VERSION_RELEVES)
+export const REGLES_JEU_RELEVES = 'jeu-releves-2';
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const iso = (/** @type {string} */ d) => { const m = /^(\d\d)[./](\d\d)[./](\d{4})$/.exec(String(d)); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const MONTANTS = ['ancien', 'nouveau', 'total_debit', 'total_credit'];
@@ -227,7 +229,7 @@ export function jeuReleves(an, e, maintenant, nom = 'releves') {
   const nbFaits = tries.reduce((s, d) => s + d.faits.length, 0);
   const contenu = {
     regle: 'relevés : faits imprimés (soldes, totaux, période, achats et prélèvement de carte) ; année des dates « jj.mm » par la règle du lecteur releves-2 ; LCL : TOTAUX imprimés avec l\'ancien solde ; BRED : un seul total imprimé = l\'autre côté vide ; ancien + crédits − débits = nouveau ; faits = journal de banque ; soldes et périodes enchaînés (jugerChaine) ; 01/01 → 31/12 couverts ; solde au 31/12 = règle 7 (soldeFinAnnee, deux calculs au centime) ; somme des achats de carte = montant prélevé et ligne du relevé (jugerCartesDifferees) ; tout manque = à prouver',
-    version_code: VERSION_RELEVES,
+    version_code: VERSION_RELEVES, regles_jeu: REGLES_JEU_RELEVES,
     config: { comptes: [...e.comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(c.numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) },
     docs: tries.map((d) => ({ doc: d.doc, compte: d.compte, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha, faits: d.faits.length, journal: e.journal.has(d.doc.split(':')[1]) })),
     manquants: e.manquants.map((m) => ({ compte: m.compte, id: m.id })),
@@ -245,7 +247,7 @@ export function jeuReleves(an, e, maintenant, nom = 'releves') {
  * Lot 38 (métrique 11c) : historique du journal de banque de l'exercice, en ajout seul. Le jeu ne garde que l'état (par relevé :
  * compte, opérations imprimées, lignes en base ; aucun montant) ; même état = même clé = rien d'écrit. La fin, écrite seulement
  * quand le jeu actif diffère, compte depuis le jeu actif précédent : relevés déjà connus, lignes ajoutées sur ces relevés
- * (réimport ou reprise d'un chargement coupé), relevés nouveaux et leurs lignes. Fonction pure.
+ * (reprise d'un chargement coupé ; un vrai doublon se voit dans compteurs.lignes_en_trop), relevés nouveaux et leurs lignes. Fonction pure.
  * @param {number} an
  * @param {Map<string, { releve: any, lignes: any[] }>} journal en-têtes et lignes, par empreinte du relevé
  * @param {{ cle: string, valeur: any } | null} actif jeu actif précédent (même nom, même exercice)
@@ -258,7 +260,9 @@ export function jeuJournalBanque(an, journal, actif, maintenant, nom = 'journal-
   const contenu = {
     regle: 'journal de banque de l\'exercice : par relevé (empreinte du PDF), opérations imprimées et lignes en base (compta_lignes, version du lecteur) ; aucune ligne ajoutée sur un relevé déjà connu = aucun réimport',
     version_code: VERSION_RELEVES, releves,
-    compteurs: { releves: releves.length, lignes: releves.reduce((s, r) => s + r.lignes, 0), lignes_attendues: releves.reduce((s, r) => s + r.operations, 0), releves_incomplets: releves.filter((r) => r.lignes !== r.operations).length }
+    compteurs: { releves: releves.length, lignes: releves.reduce((s, r) => s + r.lignes, 0), lignes_attendues: releves.reduce((s, r) => s + r.operations, 0), releves_incomplets: releves.filter((r) => r.lignes !== r.operations).length,
+      // relecture 1 (MOYEN) : lignes au-delà des opérations imprimées = vrai doublon de chargement (une reprise ne dépasse jamais)
+      lignes_en_trop: releves.reduce((s, r) => s + Math.max(0, r.lignes - r.operations), 0) }
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
   if (actif && actif.cle === jeu[0]) return { jeu, fin: null };
