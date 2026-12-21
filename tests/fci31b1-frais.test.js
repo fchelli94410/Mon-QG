@@ -190,12 +190,12 @@ test('FCI31b1-12 (relecture 1, M1) : 2e passage du robot : 0 texte extrait', asy
   const passage = async (dejaRange) => {
     let lus = 0;
     const appel = async (q, corps) => {
-      if (q.startsWith('op=documents&')) return { ok: true, compte: 'fci-ca-courant', fichiers: [{ id: 'i', nom: 'n' }] };
+      if (q.startsWith('op=documents&')) return { ok: true, entrees: [{ id: 'factures', compte: 'fci-ca-courant', fichiers: [{ id: 'i', nom: 'n' }] }] };
       if (q.startsWith('op=pdf')) return { ok: true, empreinte: e, pdf: pdf.toString('base64') };
       const fini = { ok: true, aLire: [], documents: 1, lus: 0, aProuver: 0, trous: 0, manquants: 0, complet: true, classement: { ok: true } };
       return dejaRange || corps.documents[0].texte ? fini : { ok: true, aLire: [e] };
     };
-    const ecarts = await rangerFaitsDocuments(2025, 'FCI', appel, () => {}, () => { lus++; return 'x'; });
+    const ecarts = await rangerFaitsDocuments(2025, 'FCI', appel, () => {}, () => { lus++; return 'texte lu'; }, () => { lus++; return 'texte lu'; });
     return { ecarts, lus };
   };
   const e = createHash('sha256').update(pdf).digest('hex');
@@ -231,6 +231,20 @@ test('FCI31b1-15 (lot 31b1-bis) : TOTAL après un saut de page ; « * » d\'auto
   const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (_, id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }) };
   const r = await rangerDocuments('at', 2025, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI');
   assert.equal(r.aProuver, 1); assert.equal(r.trous, 0); assert.equal(r.complet, true);
+});
+
+test('FCI31b2-14 (lot FCI-31b-2, demande du fil Chelsy) : relevé de période illisible : touche l\'exercice, sauf nom « AAAA-MM » d\'une autre année', async () => {
+  const an = releve({ du: '01.01.2025', au: '31.12.2025' }), t = 'format inconnu sans période';
+  const pour = async (nom) => {
+    const textes = { a: an, b: t }, fichiers = [{ id: 'a', nom: '2025-01 - Frais' }, { id: 'b', nom }];
+    const faits = creerFaits(stockageMemoire());
+    const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (_, id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }) };
+    return rangerDocuments('at', 2025, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI');
+  };
+  const r1 = await pour('2025-07 - Frais'), r2 = await pour('2026-07 - Frais'), r3 = await pour('Frais sans date');
+  assert.equal(r1.aProuver, 1); assert.equal(r1.trous, 0); assert.equal(r1.complet, false);
+  assert.equal(r2.aProuver, 1); assert.equal(r2.complet, true);
+  assert.equal(r3.complet, false, 'nom sans « AAAA-MM » : touche l\'exercice');
 });
 
 test('FCI31b1-16 (lot Chelsy-37a) : n° imprimé « /facture N° » en minuscule (commission de mouvement CA) relié comme « Facture N° »', () => {

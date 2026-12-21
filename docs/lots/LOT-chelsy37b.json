@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy37b",
+  "objet": "factures d'honoraires du cabinet de Chelsy lues par programme (jeu fac-<entité>), 408 de clôture prouvé, règle de comparaison « solde-egal » (feuille de route action 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant aab0b21a4d2954768",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ac50af8de81c353fdbd88c1bb27ad50fcf0e0908",
+  "relu": "24a853eec97c5508f33f59c5d226ef82f0d5417f",
+  "rapport": "docs/lots/LOT-chelsy37b-relecture.md",
+  "rapport_sha256": "73179e04dcf1204179ddd4917df1527266eefdc6103f4025ed231881504ceafa"
+}

@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31b2-fusion",
+  "objet": "fusion de origin/main (lot Chelsy-37a) dans FCI-31b-2 : conflits résolus en gardant les deux côtés",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant af9e7feed3db11d59",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7afd91d15f47b3273ca29300370e6cb21810ba5d",
+  "relu": "06783990d82aa56327fa80cf7f68d074f4a13f9c",
+  "rapport": "docs/lots/LOT-FCI-31b2-fusion-relecture.md",
+  "rapport_sha256": "336a4a85c9c07e1254d063357eefe6edde56e7ca5f95071013eed253740a74cb"
+}

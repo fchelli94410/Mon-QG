@@ -62,6 +62,7 @@
           "charge": "622600",
           "fournisseur": "401000",
           "type_doc": "fideliance",
+          "aux_factures": "FCAPEX",
           "alias": {
             "CAPEX": "FCAPEX",
             "FIDELIANCE": "FCAPEX"
@@ -166,7 +167,7 @@
       "motif": "^\\d{9}FEC{an}1231\\.txt$"
     }
   },
-  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1).",
+  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1, fac = factures d'honoraires du fournisseur datées de N ou N+1 : lot Chelsy-37b) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1).",
   "pieces": {
     "CHELSY": {
       "racine": "02 - Activités Professionnelles/22.Chelsy Invest",
@@ -177,6 +178,10 @@
       "dat": {
         "dossier": "222 - Banque",
         "motif": "^{an1}-01-\\d\\d - Relevé DAT \\d+ - .+\\.pdf$"
+      },
+      "fac": {
+        "dossier": "224 - Factures et frais",
+        "motif": "^({an}|{an1})-\\d\\d-\\d\\d - (Facture Fideliance \\d{8}\\b|Fideliance - Facture \\d{8}\\b).*\\.pdf$"
       }
     }
   }

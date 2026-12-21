@@ -36,7 +36,10 @@ export async function jugerCases41(an, d = {}) {
   const faits = d.faits || creerFaits(stockageQgEtat());
   const [decl, ifu, avis, avisAvant, f2044, actif, banque] = await Promise.all([faits.jeuActif('declaration', an), faits.jeuActif('ifu', an), faits.jeuActif('avis', an), faits.jeuActif('avis', an - 1), faits.jeuActif('f2044', an), faits.jeuActif('cases41', an), (d.banque || lignesBanqueAn)(an)]);
   const val = (/** @type {any} */ j) => (j && j.valeur) || null;
-  const { jeu, fin } = jeuCases41(an, { decl: val(decl), ifu: val(ifu), avis: val(avis), avisAvant: val(avisAvant), f2044: val(f2044), banque, regles, connues }, d.maintenant || new Date());
+  // action 41c3 : comptes détenus hors de France, années de détention lues (config/perso.json, liste fermée avec sa source)
+  const ce = p.comptesEtranger;
+  const etranger = ce && Array.isArray(ce.comptes) && Array.isArray(ce.etablies) ? { etablies: ce.etablies.map(String), comptes: ce.comptes.map((/** @type {any} */ x) => ({ id: String(x.id), motif: String(x.motif), annees: (x.annees || []).map(String) })) } : null;
+  const { jeu, fin } = jeuCases41(an, { decl: val(decl), ifu: val(ifu), avis: val(avis), avisAvant: val(avisAvant), f2044: val(f2044), etranger, banque, regles, connues }, d.maintenant || new Date());
   const c = jeu[1].compteurs, deja = !!(actif && actif.cle === jeu[0]);
   const ecrites = deja ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
   return { ok: true, deja, cases: c.cases, justes: c.justes, ecarts: c.ecarts, aProuver: c.a_prouver, complet: jeu[1].complet, ecrites, ms: Date.now() - t0 };

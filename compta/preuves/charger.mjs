@@ -83,40 +83,53 @@ export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log =
 const requetePdf = (/** @type {string} */ compte, /** @type {string} */ id, suite = '') => `op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(id)}${suite}`;
 
 /**
- * Lot FCI-31b-1 : documents suivis de l'entité (relevés de factures des frais bancaires) rangés en faits (op documentsfaits,
- * api/_compta_faits_documents.js). Le serveur liste les fichiers ; seuls ceux qu'il demande (jamais rangés) sont téléchargés, lus
- * (pdftotext -layout ; un scan donne « format non lu », document à prouver) et envoyés ensemble. Erreur = 1 écart (journal en comptes seulement). Retourne 0 ou 1.
+ * Lot FCI-31b-1 : documents suivis de l'entité rangés en faits (op documentsfaits, api/_compta_faits_documents.js). Lot FCI-31b-2 :
+ * une boucle sur les ENTRÉES rendues par op=documents (relevés de factures, relevé annuel DAT, épargne, historique CSV des titres) ;
+ * le classement est rangé une seule fois, à la dernière entrée (&classer=non avant). Le serveur liste les fichiers ; seuls ceux qu'il
+ * demande (jamais rangés) sont lus et envoyés ensemble : PDF = pdftotext -layout, scan = OCR en colonnes (origine « ocr »), CSV =
+ * texte UTF-8. Erreur = 1 écart (journal en nombres seulement, aucun montant). Retourne 0 ou 1.
  * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log]
- * @param {(octets: Buffer) => string} [texteDe]
+ * @param {(octets: Buffer) => string} [texteDe] @param {(octets: Buffer) => string} [ocr]
  */
-export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf) {
+export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes) {
   try {
     const l = await appel(`op=documents&an=${an}&entite=${entite}`);
     if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
-    const q = `op=documentsfaits&an=${an}&entite=${entite}`;
-    /** @type {{ id: string, empreinte: string, texte?: string }[]} */ const meta = [];
-    /** @type {Map<string, Buffer>} */ const octetsDe = new Map();
-    const compte = l.compte;
-    let erreurs = 0;
-    for (const f of l.fichiers) {
-      const p = await appel(requetePdf(compte, f.id, `&document=${entite}`));
-      if (!p.ok) { erreurs++; continue; }
-      const octets = Buffer.from(p.pdf, 'base64');
-      const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
-      if (empreinte !== p.empreinte) { erreurs++; continue; }
-      meta.push({ id: f.id, empreinte }); octetsDe.set(empreinte, octets);
+    let ecarts = 0;
+    const entrees = /** @type {{ id: string, compte: string, fichiers: { id: string, nom: string }[] }[]} */ (l.entrees || []);
+    for (const [n, e] of entrees.entries()) {
+      const derniere = n === entrees.length - 1;
+      const q = `op=documentsfaits&an=${an}&entite=${entite}&entree=${encodeURIComponent(e.id)}${derniere ? '' : '&classer=non'}`;
+      /** @type {{ id: string, empreinte: string, texte?: string, origine?: string }[]} */ const meta = [];
+      /** @type {Map<string, { octets: Buffer, nom: string }>} */ const octetsDe = new Map();
+      let erreurs = 0;
+      for (const f of e.fichiers) {
+        const p = await appel(requetePdf(e.compte, f.id, `&document=${entite}&entree=${encodeURIComponent(e.id)}`));
+        if (!p.ok) { erreurs++; continue; }
+        const octets = Buffer.from(p.pdf, 'base64');
+        const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
+        if (empreinte !== p.empreinte) { erreurs++; continue; }
+        meta.push({ id: f.id, empreinte }); octetsDe.set(empreinte, { octets, nom: f.nom });
+      }
+      if (erreurs) log(`ÉCART documents ${e.id} : ${erreurs} fichier(s) injoignable(s) ou changé(s) pendant le téléchargement (comptés manquants)`);
+      let r = await appel(q, { documents: meta });
+      // texte extrait seulement pour les documents que le serveur demande (jamais rangés) : un document n'est lu qu'une fois
+      if (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
+        const demandes = new Set(r.aLire);
+        r = await appel(q, { documents: meta.map((m) => {
+          if (!demandes.has(m.empreinte)) return m;
+          const { octets, nom } = /** @type {{ octets: Buffer, nom: string }} */ (octetsDe.get(m.empreinte));
+          if (/\.csv$/i.test(nom)) return { ...m, texte: octets.toString('utf8') };
+          const t = texteDe(octets);
+          return estScan(t) ? { ...m, texte: ocr(octets), origine: 'ocr' } : { ...m, texte: t };
+        }) });
+      }
+      if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
+      const c = r.classement || {};
+      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.complet ? ', complet' : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
+      if (erreurs || !r.complet) ecarts = 1;
     }
-    if (erreurs) log(`ÉCART documents : ${erreurs} fichier(s) injoignable(s) ou changé(s) pendant le téléchargement (comptés manquants)`);
-    let r = await appel(q, { documents: meta });
-    // texte extrait seulement pour les documents que le serveur demande (jamais rangés) : un document n'est lu qu'une fois
-    if (r.ok && Array.isArray(r.aLire) && r.aLire.length) {
-      const demandes = new Set(r.aLire);
-      r = await appel(q, { documents: meta.map((m) => (demandes.has(m.empreinte) ? { ...m, texte: texteDe(/** @type {Buffer} */ (octetsDe.get(m.empreinte))) } : m)) });
-    }
-    if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); return 1; }
-    const c = r.classement || {};
-    log(`documents : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.complet ? ', complet' : ''} ; classement : ${c.ok ? `${c.reliees} reliée(s), ${c.aProuver} à prouver, ${c.facturesSansLigne} facture(s) sans ligne` : sansChiffre(c.erreur)}`);
-    return erreurs || !r.complet ? 1 : 0;
+    return ecarts;
   } catch (e) { log(`ÉCART documents : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
 }
 
