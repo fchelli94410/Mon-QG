@@ -9,6 +9,7 @@
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { faitsGerant, jeuGerant, VERSION_GERANT } from '../compta/faits/gerant.js';
 import { INTERMEDIAIRES, listerPieces } from './_compta_intermediaires.js';
+import { periodeDuNom } from '../compta/preuves/pieces.js';
 
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 export const MAX_TEXTE = 400000; // texte d'un compte rendu : quelques Ko ; au-delà, refusé (jamais coupé)
@@ -23,15 +24,25 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
   const source = d.source || INTERMEDIAIRES.sources.find((/** @type {any} */ s) => s.id === id);
   if (!source || !source.faits || source.faits.type !== 'gerant') return { ok: false, erreur: 'source sans lecteur de compte rendu en faits' };
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const liste = await (d.lister || listerPieces)(at, an);
-  const s0 = /** @type {any} */ ((liste.sources || []).find((/** @type {any} */ s) => s.id === id) || {});
+  // lot 3c : dossiers de l'exercice, de l'année précédente et de la suivante (un compte rendu de décembre est souvent rangé
+  // l'année d'après) ; gardés : les fichiers dont la période du nom est dans l'exercice, plus ceux du dossier de l'exercice
+  // sans période lisible (« à prouver » dans le jeu). Les autres ne sont jamais lus.
+  const lister = d.lister || listerPieces;
+  const [l0, l1] = await Promise.all([lister(at, an), lister(at, an + 1)]);
+  const de = (/** @type {any} */ l) => /** @type {any} */ ((l.sources || []).find((/** @type {any} */ s) => s.id === id) || {});
+  const s0 = de(l0), s1 = de(l1);
   const vus = new Set();
-  const fichiers = /** @type {{ id: string, nom: string, modifie?: string }[]} */ ([...(s0.annee || []), ...(s0.precedente || [])]).filter((f) => !vus.has(f.id) && vus.add(f.id));
-  if (!(s0.annee || []).length) return { ok: false, erreur: 'aucun compte rendu de l\'exercice dans OneDrive' };
+  const dansExercice = (/** @type {{ nom: string }} */ f) => (periodeDuNom(f.nom) || '').startsWith(`${an}-`);
+  const fichiers = /** @type {{ id: string, nom: string, modifie?: string }[]} */ ([
+    ...(s0.annee || []).filter((/** @type {any} */ f) => dansExercice(f) || !periodeDuNom(f.nom)),
+    ...(s0.precedente || []).filter(dansExercice), ...(s1.annee || []).filter(dansExercice)
+  ]).filter((f) => !vus.has(f.id) && vus.add(f.id));
+  if (!fichiers.length) return { ok: false, erreur: 'aucun compte rendu de l\'exercice dans OneDrive' };
   const regles = { faits: source.faits };
   const actif = await faits.jeuActif(id, an);
   const v = actif && actif.valeur;
-  const memeFichier = (/** @type {any} */ f, /** @type {any} */ x) => x.id === f.id && !!f.modifie && x.modifie === f.modifie;
+  // même fichier = même id, même date de modification, et texte connu (lot 3c : les faits relus sont ceux de CE texte)
+  const memeFichier = (/** @type {any} */ f, /** @type {any} */ x) => x.id === f.id && !!f.modifie && x.modifie === f.modifie && !!x.texte_sha;
   if (v && v.version_code === VERSION_GERANT && canon(v.config) === canon(regles) && v.docs.length === fichiers.length && fichiers.every((f) => v.docs.some((/** @type {any} */ x) => memeFichier(f, x)))) {
     return { ok: true, deja: true, fichiers: fichiers.length, lignes: v.lignes.length, aLire: [], ecrites: 0, ms: Date.now() - t0 };
   }
@@ -50,11 +61,13 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
     const { doc, faits: l } = faitsGerant({ texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie });
     if (!paires.has(doc[0]) && !(await faits.lire([doc[0]])).has(doc[0])) paires.set(doc[0], doc[1]);
     for (const [k, x] of l) paires.set(k, x);
-    docs.push({ doc: doc[0], id: f.id, modifie: f.modifie || null, nom: f.nom, faits: l });
+    docs.push({ doc: doc[0], id: f.id, modifie: f.modifie || null, nom: f.nom, texte_sha: doc[1].texte_sha, faits: l });
   }
   for (const f of ranges) {
     const x = v.docs.find((/** @type {any} */ y) => memeFichier(f, y));
-    docs.push({ doc: x.doc, id: f.id, modifie: f.modifie || null, nom: f.nom, faits: await faits.faitsDuDoc('gerant', x.doc) });
+    const l = (await faits.faitsDuDoc('gerant', x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha);
+    if (!l.length) return { ok: false, erreur: 'faits rangés introuvables pour un compte rendu déjà lu : rien écrit' };
+    docs.push({ doc: x.doc, id: f.id, modifie: f.modifie || null, nom: f.nom, texte_sha: x.texte_sha, faits: l });
   }
   const { jeu, fin } = jeuGerant(an, docs, { ...source, faits: source.faits }, d.maintenant || new Date());
   paires.set(jeu[0], jeu[1]);

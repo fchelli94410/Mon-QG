@@ -64,6 +64,60 @@ test('lot 3b : rangerGerant = liste à lire, rangement, 2e passage 0 lecture ; r
   const e = await rangerGerant('jeton', 2025, 'gerant-x', {}, { ...d, source: src2, maintenant: new Date('2026-12-01T00:02:00Z') });
   assert.equal(e.lus, 0); assert.equal(e.relus, 1); assert.equal(e.ecrites, 2, 'jeu + fin seulement');
   const v = await lignesGerant('gerant-x', 2025, faits);
-  assert.ok(!v.lignes.some((l) => l.classe === 'solde')); assert.equal(v.complet, true);
+  assert.ok(!v.lignes.some((l) => l.classe === 'solde')); assert.equal(v.complet, false, 'solde écarté = contrôle impossible (lot 3c)'); assert.match(v.a_prouver[0].raison, /aucun solde/);
   assert.match((await rangerGerant('jeton', 2025, 'inconnue', {}, { ...d, source: undefined })).erreur, /source sans lecteur/);
+});
+
+// Lot base 3c (21/12/2026) : relecture 3b (M1 à M4 et faibles).
+test('lot 3c : mot de passe sur la ligne suivant son étiquette jamais gardé ; milliers à point lus', () => {
+  const t = TEXTE.replace('Mot de passe : SECRET123', 'Mot de passe :\n   ZZSECRET99').replace(pad('              05/11/2025 acompte du propriétaire', 121, '500,00'), pad('              05/11/2025 acompte du propriétaire', 121, '1.500,00'));
+  const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+  assert.ok(!JSON.stringify(faits).includes('ZZSECRET99'));
+  assert.ok(faits.some(([, v]) => v.montant === 150000));
+});
+
+test('lot 3c : solde imprimé = crédits − débits lus, sinon à prouver avec l\'écart ; sans solde = à prouver', () => {
+  const ok = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.deepEqual(ok.a_prouver, []);
+  const faux = TEXTE.replace(pad('  Solde', 120, '803,00'), pad('  Solde', 120, '813,00'));
+  const j = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits: faitsGerant({ texte: faux, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.equal(j.a_prouver.length, 1); assert.match(j.a_prouver[0].raison, /solde imprimé différent/); assert.equal(j.a_prouver[0].ecart, -1000);
+  const sans = TEXTE.replace(pad('  Solde', 120, '803,00'), '');
+  const k = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits: faitsGerant({ texte: sans, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.match(k.a_prouver[0].raison, /aucun solde imprimé/);
+});
+
+test('lot 3c : colonne ambiguë tranchée seulement par la section (config), sinon sans sens', () => {
+  const t = [pad(pad(pad('  En-tête', 40, 'DEBIT'), 52, 'CREDIT'), 53, ''), pad(pad('  ', 50, 'Appelé'), 51, 'Réglé'), 'Votre compte', pad('  Versement', 51, '10,00'), pad('  Solde', 51, '10,00'), ''].join('\n');
+  const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+  assert.ok(faits.some(([, v]) => v.champs.colonnes_ambigues));
+  const src = { id: 'g', faits: { type: 'gerant', bien: 'b', annee: 'periode', sections: { compte: '^Votre compte$' }, cloture: '^Solde$', colonnes: [['DEBIT', 'debit'], ['CREDIT', 'credit'], ['Appelé', 'memoire'], ['Réglé', 'memoire']] } };
+  const sans = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits }], src, new Date()).jeu[1];
+  assert.equal(sans.lignes.length, 0); assert.ok(sans.sans_sens >= 2);
+  const avec = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits }], { ...src, faits: { ...src.faits, sens_par_section: { compte: ['credit', 'debit'], solde: ['credit', 'debit'] } } }, new Date()).jeu[1];
+  assert.deepEqual(avec.totaux, { compte: { credit: 1000 }, solde: { credit: 1000 } }); assert.deepEqual(avec.a_prouver, []);
+});
+
+test('lot 3c : mois absents et mois en double à prouver (frequence mensuelle) ; période 2025-13 refusée', () => {
+  const { faits } = faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 });
+  const src = { ...SOURCE, faits: { ...SOURCE.faits, frequence: 'mensuelle' } };
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }, { doc: 'doc:b', ...f1, nom: '2025-11 - bis.pdf', faits }], src, new Date()).jeu[1];
+  assert.equal(j.a_prouver.filter((a) => /mois absent/.test(a.raison)).length, 11);
+  assert.equal(j.a_prouver.filter((a) => /même mois/.test(a.raison)).length, 1);
+  assert.match(jeuGerant(2025, [{ doc: 'doc:a', ...f1, nom: '2025-13 - x.pdf', faits }], SOURCE, new Date()).jeu[1].a_prouver[0].raison, /illisible/);
+});
+
+test('lot 3c : décembre rangé l\'année suivante lu ; fichier de l\'an passé hors exercice jamais lu ; jeu sans empreinte de texte = relu', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const dec = { id: 'G12', nom: '2025-12 - Gérant - Relevé.pdf', modifie: '2026-12-02T00:00:00Z' };
+  const vieux = { id: 'G0', nom: '2024-12 - Gérant - Relevé.pdf', modifie: '2025-01-02T00:00:00Z' };
+  const lister = async (/** @type {string} */ _at, /** @type {number} */ an) => (an === 2025 ? { ok: true, sources: [{ id: 'gerant-x', annee: [f1], precedente: [vieux] }] } : { ok: true, sources: [{ id: 'gerant-x', annee: [dec], precedente: [] }] });
+  const d = { faits, source: SOURCE, lister, maintenant: new Date('2026-12-01T00:00:00Z') };
+  const a = await rangerGerant('jeton', 2025, 'gerant-x', {}, d);
+  assert.deepEqual(a.aLire.map((x) => x.id).sort(), ['G1', 'G12']);
+  const b = await rangerGerant('jeton', 2025, 'gerant-x', { fichiers: [{ ...f1, octetsSha: SHA, texte: TEXTE }, { ...dec, octetsSha: 'c'.repeat(64), texte: TEXTE }] }, d);
+  assert.equal(b.ok, true); assert.equal(b.lus, 2);
+  const actif = await faits.jeuActif('gerant-x', 2025);
+  assert.ok(actif.valeur.docs.every((/** @type {any} */ x) => /^[0-9a-f]{64}$/.test(x.texte_sha)));
+  assert.equal((await rangerGerant('jeton', 2025, 'gerant-x', {}, { ...d, maintenant: new Date('2026-12-01T00:01:00Z') })).deja, true);
 });

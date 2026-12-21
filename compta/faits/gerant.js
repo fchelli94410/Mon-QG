@@ -7,6 +7,10 @@
 // Les lignes d'identifiants (mot de passe, code d'accès) ne sont JAMAIS gardées ; tout libellé passe par masquerTexte.
 // Le jeu (un par source et par exercice) porte ce que le robot CALCULE à partir des règles de config/intermediaires.json
 // (source.faits) : exercice = période du nom de fichier, classe de chaque montant (section, solde, exclu), sens (colonne).
+// Lot base 3c (21/12/2026) : mot de passe imprimé à la ligne suivant son étiquette jamais gardé ; milliers à point
+// (« 1.234,56 ») lus ; montant à égale distance de deux colonnes = colonne ambiguë (sans sens, jamais rangé au hasard) ;
+// contrôle de chaque document par ses SOLDES IMPRIMÉS (crédits − débits depuis le solde précédent = solde imprimé), mois
+// absents et mois en double « à prouver » (frequence « mensuelle » en config), période AAAA-MM réelle.
 // Fonctions pures.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -22,9 +26,11 @@ const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x)
 // titres de colonnes imprimés reconnus (vocabulaire des comptes rendus, pas des valeurs de l'utilisateur)
 const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|Recettes|Dépenses/g;
 // montant imprimé : « 1 247.93 », « 4 368,42 », « 7.61 » ; jamais un pourcentage
-const MONTANT = /(?<![\d.,])-?(\d{1,3}(?:[ \u00a0]\d{3})*[.,]\d{2})(?![\d.,])(?!\s*%)/g;
+const MONTANT = /(?<![\d.,])-?(\d{1,3}(?:[ \u00a0.]\d{3})*[.,]\d{2})(?![\d.,])(?!\s*%)/g;
 const SECRET = /mot de passe|code d'acc[eè]s|identifiant|password/i;
-const ECART_COLONNE = 8; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne (ex. base d'un %)
+const ECART_COLONNE = 8;
+const AMBIGU = 2; // deux titres de colonne à 2 signes ou moins d'écart du même montant : colonne ambiguë
+const PERIODE = /^\d{4}-(0[1-9]|1[0-2])$/; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne (ex. base d'un %)
 const DATE = /^(\d\d)\/(\d\d)\/(\d{4})\b/;
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;
 
@@ -36,18 +42,24 @@ export function faitsGerant(f) {
   const texteSha = sha(texte);
   /** @type {[string, any][]} */ const faits = [];
   /** @type {{ titre: string, fin: number }[] | null} */ let colonnes = null; // titres de colonnes vus et fin de chaque titre
-  let debut = 0;
+  let debut = 0, cacher = false;
   for (const ligne of texte.split('\n')) {
     const pos = debut; debut += ligne.length + 1;
+    // étiquette d'identifiant seule (« Mot de passe : » en fin de ligne) : la valeur est sur la ligne suivante, jamais gardée
+    if (SECRET.test(ligne)) { cacher = /:\s*$/.test(ligne); continue; }
+    if (cacher && ligne.trim()) { cacher = false; continue; }
     const titres = [...ligne.matchAll(TITRES)];
     // en-têtes cumulés sur le document (un en-tête « pour mémoire » ne remplace pas « DEBIT CREDIT ») ; même titre = dernier vu
     if (titres.length >= 2) { const m = new Map((colonnes || []).map((c) => [c.titre, c.fin])); for (const t of titres) m.set(t[0], /** @type {number} */ (t.index) + t[0].length); colonnes = [...m].map(([titre, fin]) => ({ titre, fin })); }
-    if (!colonnes || !ligne.trim() || SECRET.test(ligne)) continue;
+    if (!colonnes || !ligne.trim()) continue;
     const dans = [];
     for (const m of ligne.matchAll(MONTANT)) {
       const fin = /** @type {number} */ (m.index) + m[0].length;
-      const c = colonnes.reduce((a, b) => (Math.abs(b.fin - fin) < Math.abs(a.fin - fin) ? b : a));
-      if (Math.abs(c.fin - fin) <= ECART_COLONNE && titres.length < 2) dans.push({ m, c });
+      const proches = [...colonnes].sort((a, b) => Math.abs(a.fin - fin) - Math.abs(b.fin - fin));
+      const c = proches[0];
+      // titres à égale distance (2 signes ou moins d'écart) : tous gardés, le jeu tranche par la section (config) ou n'en retient aucun
+      const ambigus = proches.filter((x) => Math.abs(x.fin - fin) - Math.abs(c.fin - fin) <= AMBIGU).map((x) => x.titre);
+      if (Math.abs(c.fin - fin) <= ECART_COLONNE && titres.length < 2) dans.push({ m, c, ambigus });
     }
     const d = DATE.exec(ligne.trim());
     const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null;
@@ -58,11 +70,11 @@ export function faitsGerant(f) {
     // libellé = la ligne sans ses montants de colonne
     let libelle = ligne;
     for (const { m } of [...dans].reverse()) libelle = libelle.slice(0, m.index) + libelle.slice(/** @type {number} */ (m.index) + m[0].length);
-    for (const { m, c } of dans) {
+    for (const { m, c, ambigus } of dans) {
       const v = montant(m[1]);
       if (v == null || !Number.isInteger(v)) throw new Error('compte rendu : montant illisible');
       faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), {
-        libelle_imprime: propre(libelle), montant: m[0].startsWith('-') ? -v : v, ...(date ? { date } : {}), champs: { colonne: c.titre }, texte_sha: texteSha
+        libelle_imprime: propre(libelle), montant: m[0].startsWith('-') ? -v : v, ...(date ? { date } : {}), champs: ambigus.length > 1 ? { colonnes_ambigues: ambigus.join('|') } : { colonne: c.titre }, texte_sha: texteSha
       }]);
     }
   }
@@ -76,7 +88,7 @@ export function faitsGerant(f) {
  * AAAA-MM du nom de fichier), sections (classe → motif du titre imprimé), cloture et ignorer (motifs du libellé d'un montant :
  * classe « solde » ou montant écarté), colonnes ([titre imprimé, sens] ; tableau : le jeu refuse une clé « debit » en texte). Rien n'est deviné : un montant hors de toute section ou sous une colonne sans sens est compté
  * à part (hors_section, sans_sens), un document sans période lisible est « à prouver ».
- * @param {number} an @param {{ doc: string, id: string, modifie: string | null, nom: string, faits: [string, any][] }[]} docs
+ * @param {number} an @param {{ doc: string, id: string, modifie: string | null, nom: string, texte_sha?: string | null, faits: [string, any][] }[]} docs
  * @param {any} source config/intermediaires.json › sources[i] @param {Date} maintenant
  */
 export function jeuGerant(an, docs, source, maintenant) {
@@ -89,29 +101,48 @@ export function jeuGerant(an, docs, source, maintenant) {
   let horsSection = 0, sansSens = 0, exclus = 0, horsExercice = 0;
   const tries = [...docs].sort((a, b) => a.nom.localeCompare(b.nom) || a.doc.localeCompare(b.doc));
   const vus = new Set();
+  /** @type {Map<string, string>} */ const mois = new Map(); // période → 1er document lu
   for (const d of tries) {
     if (vus.has(d.doc)) continue; // même PDF rangé sous deux noms : une seule fois
     vus.add(d.doc);
     const periode = periodeDuNom(d.nom);
-    if (!periode) { aProuver.push({ doc: d.doc, raison: 'période absente du nom du fichier' }); continue; }
+    if (!periode || !PERIODE.test(periode)) { aProuver.push({ doc: d.doc, raison: 'période AAAA-MM absente ou illisible dans le nom du fichier' }); continue; }
     if (!periode.startsWith(`${an}-`)) { horsExercice++; continue; }
+    if (mois.has(periode)) aProuver.push({ doc: d.doc, periode, raison: 'deux comptes rendus pour le même mois (doublon ou rectificatif à trancher)' });
+    else mois.set(periode, d.doc);
     /** @type {string | null} */ let classe = null;
+    // contrôle par les soldes imprimés : crédits − débits lus depuis le solde précédent = solde imprimé (signe = sa colonne)
+    let bloc = 0, soldes = 0, apres = 0;
     const parPosition = [...d.faits].sort(([a], [b]) => Number(/:o(\d+):/.exec(a)?.[1]) - Number(/:o(\d+):/.exec(b)?.[1]));
     for (const [cle, v] of parPosition) {
       if (v.champs && v.champs.titre) { const s = sections.find(([, x]) => /** @type {RegExp} */ (x).test(v.libelle_imprime)); if (s) classe = /** @type {string} */ (s[0]); continue; }
       if (r.ignorer && re(r.ignorer).test(v.libelle_imprime)) { exclus++; continue; }
-      const c = r.cloture && re(r.cloture).test(v.libelle_imprime) ? 'solde' : classe;
+      const c = r.ouverture && re(r.ouverture).test(v.libelle_imprime) ? 'report' : r.cloture && re(r.cloture).test(v.libelle_imprime) ? 'solde' : classe;
       if (!c) { horsSection++; continue; }
-      const sens = sensDe.get(v.champs.colonne) || null;
+      // sens = celui de la colonne imprimée ; colonne ambiguë : seulement si un seul sens est permis dans la section (config
+      // sens_par_section), sinon aucun (compté sans_sens, jamais choisi au hasard)
+      const candidats = v.champs.colonne ? [v.champs.colonne] : String(v.champs.colonnes_ambigues || '').split('|');
+      const permis = r.sens_par_section && r.sens_par_section[c];
+      const sensPossibles = [...new Set(candidats.map((t) => sensDe.get(t)).filter((x) => x && (!permis || permis.includes(x))))];
+      const sens = sensPossibles.length === 1 ? sensPossibles[0] : null;
       if (!sens) { sansSens++; continue; }
       lignes.push({ fait: cle, bien: r.bien, periode, date: v.date || null, classe: c, sens, libelle: v.libelle_imprime, montant: v.montant });
+      if (sens !== 'credit' && sens !== 'debit') continue;
+      const signe = sens === 'credit' ? v.montant : -v.montant;
+      if (c === 'solde') {
+        if (bloc !== signe) aProuver.push({ doc: d.doc, periode, raison: 'solde imprimé différent des lignes lues', ecart: bloc - signe });
+        bloc = 0; soldes++; apres = 0;
+      } else { bloc += signe; apres++; }
     }
+    if (!soldes) aProuver.push({ doc: d.doc, periode, raison: 'aucun solde imprimé reconnu (contrôle impossible)' });
+    else if (apres) aProuver.push({ doc: d.doc, periode, raison: 'montants après le dernier solde imprimé (non contrôlés)' });
   }
+  if (r.frequence === 'mensuelle') for (let m = 1; m <= 12; m++) { const p = `${an}-${String(m).padStart(2, '0')}`; if (!mois.has(p)) aProuver.push({ doc: null, periode: p, raison: 'mois absent (aucun compte rendu lu dans les dossiers de l\'exercice, de l\'année précédente et suivante)' }); }
   /** @type {Record<string, Record<string, number>>} */ const totaux = {};
   for (const l of lignes) { const t = totaux[l.classe] || (totaux[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
   const contenu = {
-    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois',
-    version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie })),
+    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver',
+    version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null })),
     lignes, totaux, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, exclus, hors_exercice: horsExercice
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(source.id, an, contenu), contenu]);

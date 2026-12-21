@@ -180,6 +180,14 @@
           "depense": "^Dépenses$"
         },
         "cloture": "^Soit à votre (crédit|débit)",
+        "frequence": "mensuelle",
+        "sens_par_section": {
+          "memoire": ["memoire"],
+          "compte": ["debit", "credit"],
+          "recette": ["debit", "credit"],
+          "depense": ["debit", "credit"],
+          "solde": ["debit", "credit"]
+        },
         "ignorer": "^(Total|Sous-total)\\b",
         "colonnes": [
           [
@@ -228,6 +236,7 @@
           "lots": "^Etat récapitulatif de vos comptes"
         },
         "cloture": "Soit à vous devoir",
+        "frequence": "mensuelle",
         "ignorer": "^(Total|Sous-total)\\b",
         "colonnes": [
           [
@@ -290,7 +299,9 @@
           "depense": "^Dépenses de l'immeuble$",
           "compte": "^RECAPITULATIF DU COMPTE"
         },
+        "ouverture": "^Solde précédent\\b",
         "cloture": "^Solde\\b",
+        "frequence": "mensuelle",
         "ignorer": "^Total\\s+(immeuble|du compte)\\b",
         "colonnes": [
           [

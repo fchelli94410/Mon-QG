@@ -2,5 +2,5 @@
   "_source": "Lot base 2 (21/12/2026, plan de la base v4 § 7) : version de chaque lecteur qui range des faits (api/_faits.js). Changer la version = nouveaux faits à côté des anciens (ajout seul), jamais un remplacement.",
   "fec": "fec-v1",
   "abritel": "abritel-v1",
-  "gerant": "gerant-v1"
+  "gerant": "gerant-v2"
 }
