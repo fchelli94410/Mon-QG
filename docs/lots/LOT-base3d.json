@@ -1,0 +1,13 @@
+{
+  "lot": "base3d",
+  "objet": "comptes rendus des gérants : identifiants masqués (étiquettes larges, 3 lignes suivantes), montants hors colonne, illisibles ou masqués comptés, entourage du montant vérifié, séparateurs et signes typographiques, lignes contrôlées et totaux_controles, même PDF relu = faits repris, lecteur gerant-v3",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant abe0925f3a2daf423",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "19c411797062eb90b8961592bf2140c9fa7a602f",
+  "relu": "67062dbeb706404910644a24e352bec0409155b7",
+  "rapport": "docs/lots/LOT-base3d-relecture.md",
+  "rapport_sha256": "95b1d905196aeae70d10e399e31d6ef110ba0bfa70eeefe9b8711f8c9dcdbc92",
+  "restes": "MOYEN : valeurs de la fixture et exemple « 620 € » encore calqués sur un vrai compte rendu (déjà dans la base), à inventer au prochain lot."
+}
