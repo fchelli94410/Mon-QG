@@ -73,5 +73,5 @@ export async function lignesPlateforme(/** @type {string} */ plateforme, /** @ty
   if (!actif) return { lignes: [], jeu: null, comparaison: null, a_prouver: [], complet: false };
   const v = actif.valeur;
   // complet seulement si aucune ligne de l'exercice n'est restée « à prouver » (propriété inconnue, montants incohérents, sans date…)
-  return { lignes: v.lignes, jeu: actif.cle, comparaison: v.comparaison, a_prouver: v.a_prouver, hors_exercice: v.hors_exercice, complet: v.a_prouver.length === 0 };
+  return { lignes: v.lignes, jeu: actif.cle, comparaison: v.comparaison, a_prouver: v.a_prouver, hors_exercice: v.hors_exercice, config: v.config, complet: v.a_prouver.length === 0 };
 }

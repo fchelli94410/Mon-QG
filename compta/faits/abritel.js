@@ -68,6 +68,7 @@ export function faitsAbritel(f) {
  */
 export function jeuAbritel(an, exports, source, fec, maintenant) {
   if (source.annee !== 'paiement') throw new Error('Abritel : règle d\'année absente de la configuration (annee = « paiement »)');
+  if (!source.devise) throw new Error('Abritel : devise attendue absente de la configuration');
   const recents = [...exports].sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')) || a.doc.localeCompare(b.doc));
   // doublons seulement ENTRE exports (exports cumulés) : dans un même export, deux lignes identiques sont deux paiements ;
   // pour chaque clé, on garde le plus grand nombre d'occurrences vu dans un même document (le plus récent d'abord)
@@ -78,14 +79,16 @@ export function jeuAbritel(an, exports, source, fec, maintenant) {
     /** @type {Map<string, number>} */ const local = new Map();
     for (const [cle, v] of e.faits) {
       if (v.date != null && !String(v.date).startsWith(`${an}-`)) { horsExercice++; continue; }
+      // sans date : seulement depuis les exports de l'année, jamais compté via l'export de l'an d'avant (relecture lot 3, MOYEN 1)
+      if (v.date == null && e.courant === false) continue;
       const k = `${v.reference}|${v.date}|${v.champs.paiement}`;
       const n = (local.get(k) || 0) + 1; local.set(k, n);
       if (n <= (pris.get(k) || 0)) { doublons.push(cle); continue; }
-      if (v.date == null) { if (e.courant !== false) aProuver.push({ fait: cle, raison: 'date de paiement absente (pas encore payé ?)' }); continue; }
+      if (v.date == null) { aProuver.push({ fait: cle, raison: 'date de paiement absente (pas encore payé ?)' }); continue; }
       const bien = Object.hasOwn(source.proprietes || {}, String(v.champs.propriete)) ? source.proprietes[v.champs.propriete] : null;
       if (!bien) { aProuver.push({ fait: cle, raison: 'propriété inconnue de la configuration' }); continue; }
       if (!v.reference) { aProuver.push({ fait: cle, raison: 'n° de réservation absent' }); continue; }
-      if (v.devise !== (source.devise || 'EUR')) { aProuver.push({ fait: cle, raison: 'devise différente de celle de la configuration' }); continue; }
+      if (v.devise !== source.devise) { aProuver.push({ fait: cle, raison: 'devise différente de celle de la configuration' }); continue; }
       if (v.champs.brut - v.champs.deductions !== v.champs.paiement) { aProuver.push({ fait: cle, raison: 'brut − déductions ≠ paiement' }); continue; }
       lignes.push({ doc: e.doc, fait: cle, bien, mois: v.date.slice(0, 7), date: v.date, reservation: v.reference, brut: v.champs.brut, frais: v.champs.deductions, paiement: v.champs.paiement });
     }

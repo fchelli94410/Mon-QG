@@ -11,7 +11,7 @@ import { creerFaits, stockageMemoire } from '../api/_faits.js';
 const TETE = '"N° de propriété";"N° du logement";"Adresse";"N° de réservation";"Traveler First Name";"Traveler Last Name";"Statut de réservation";"Arrivée";"Départ";"Nuitées";"Date de paiement";"Montant brut de la réservation";"Déductions";"Montant du paiement";"Lodging Tax Owner Remits";"Impôts retenus";"Devise de paiement"';
 const l = (prop, resa, paye, brut, ded, net) => `"${prop}";"9";"1 rue Fictive";"${resa}";"Prénomfictif";"Nomfictif";"Réservée";"1 mars 2025";"3 mars 2025";"2";"${paye}";"${brut}";"${ded}";"${net}";"0.00";"0.00";"EUR"`;
 const CSV = [TETE, l('111', 'HA-A', '2 août 2025', '300.00', '30.00', '270.00'), l('111', 'HA-B', '2 août 2025', '-100.00', '0.00', '-100.00'), l('222', 'HA-C', '5 mars 2025', '200.00', '20.00', '180.00'), l('111', 'HA-D', '3 janvier 2026', '50.00', '5.00', '45.00')].join('\r\n') + '\r\n';
-const SOURCE = { id: 'abritel', annee: 'paiement', proprietes: { 111: 'a', 222: 'b' }, fec: { libelle: 'abritel', totaux: { 'brut:a': { comptes: ['706100'], sens: 'credit' }, 'frais:a': { comptes: ['622620'], sens: 'debit', libelle: 'a abritel' } } } };
+const SOURCE = { id: 'abritel', annee: 'paiement', devise: 'EUR', proprietes: { 111: 'a', 222: 'b' }, fec: { libelle: 'abritel', totaux: { 'brut:a': { comptes: ['706100'], sens: 'credit' }, 'frais:a': { comptes: ['622620'], sens: 'debit', libelle: 'a abritel' } } } };
 const f1 = { id: 'F1', nom: '2025 - Abritel Revenus .csv', modifie: '2026-10-21T17:29:08Z' };
 
 test('lot base 3 : CSV avec position de chaque ligne (guillemets, séparateur dans un champ)', () => {
@@ -146,4 +146,22 @@ test('relecture 2 : q « abritel a 2025 » (année ignorée), bien en plusieurs 
   assert.deepEqual((await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel', type: 't' }, { depot, faits })).filtres_ignores, ['type']);
   const r2 = await rangerAbritel('jeton', 2025, { ...d, source: { ...src, devise: 'USD' }, maintenant: new Date('2026-12-01T00:01:00Z') });
   assert.equal(r2.deja, false, 'devise changée dans la config = jeu refait'); assert.equal(r2.lignes, 0);
+});
+
+test('lot 3b : bien ou mois inconnu = erreur claire, jamais 0 € ; bien de la config sans ligne reconnu', async () => {
+  const { chercherBase } = await import('../api/_compta_base.js');
+  const faits = creerFaits(stockageMemoire());
+  const src = { ...SOURCE, proprietes: { 111: 'a', 222: 'b', 333: 'c' } };
+  await rangerAbritel('jeton', 2025, { faits, source: src, lister: async () => ({ ok: true, sources: [{ id: 'abritel', annee: [f1] }] }), telecharger: async () => Buffer.from(CSV), maintenant: new Date('2026-12-01T00:00:00Z') });
+  const depot = /** @type {any} */ ({});
+  assert.match((await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel', bien: 'zz' }, { depot, faits })).erreur, /bien inconnu/);
+  assert.match((await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel', mois: '2024-08' }, { depot, faits })).erreur, /hors de l'exercice/);
+  const c = await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel c' }, { depot, faits });
+  assert.equal(c.erreur, undefined); assert.equal(c.lignes.length, 0);
+});
+
+test('lot 3b : ligne sans date vue dans l\'export de l\'an d\'avant modifié plus tard reste « à prouver »', () => {
+  const sansDate = faitsAbritel({ octets: Buffer.from(CSV.replace('"5 mars 2025"', '""')), ...f1 });
+  const { jeu } = jeuAbritel(2025, [{ doc: sansDate.doc[0], id: 'V', modifie: '2026-12-01T00:00:00Z', faits: sansDate.faits, courant: false }, { doc: sansDate.doc[0], ...f1, faits: sansDate.faits, courant: true }], SOURCE, { fec: null, jeuFec: null }, new Date('2026-12-01T00:00:00Z'));
+  assert.equal(jeu[1].a_prouver.filter((x) => /date de paiement absente/.test(x.raison)).length, 1);
 });

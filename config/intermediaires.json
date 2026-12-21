@@ -168,6 +168,49 @@
             "sens": "debit"
           }
         }
+      },
+      "faits": {
+        "type": "gerant",
+        "bien": "montevrain",
+        "annee": "periode",
+        "sections": {
+          "memoire": "^Pour mémoire$",
+          "compte": "^Votre compte$",
+          "recette": "^Recettes$",
+          "depense": "^Dépenses$"
+        },
+        "cloture": "^Soit à votre (crédit|débit)",
+        "frequence": "mensuelle",
+        "sens_par_section": {
+          "memoire": ["memoire"],
+          "compte": ["debit", "credit"],
+          "recette": ["debit", "credit"],
+          "depense": ["debit", "credit"],
+          "solde": ["debit", "credit"]
+        },
+        "ignorer": "^(Total|Sous-total)\\b",
+        "colonnes": [
+          [
+            "DEBIT",
+            "debit"
+          ],
+          [
+            "CREDIT",
+            "credit"
+          ],
+          [
+            "Appelé",
+            "memoire"
+          ],
+          [
+            "A reverser",
+            "memoire"
+          ],
+          [
+            "Réglé",
+            "memoire"
+          ]
+        ]
       }
     },
     {
@@ -184,6 +227,27 @@
         "avantJours": 0,
         "apresJours": 15,
         "toutRelier": true
+      },
+      "faits": {
+        "type": "gerant",
+        "bien": "montevrain",
+        "annee": "periode",
+        "sections": {
+          "lots": "^Etat récapitulatif de vos comptes"
+        },
+        "cloture": "Soit à vous devoir",
+        "frequence": "mensuelle",
+        "ignorer": "^(Total|Sous-total)\\b",
+        "colonnes": [
+          [
+            "DEBIT",
+            "debit"
+          ],
+          [
+            "CREDIT",
+            "credit"
+          ]
+        ]
       }
     },
     {
@@ -225,6 +289,34 @@
             "sens": "debit"
           }
         }
+      },
+      "faits": {
+        "type": "gerant",
+        "bien": "le-havre",
+        "annee": "periode",
+        "sections": {
+          "recette": "^Lot ",
+          "depense": "^Dépenses de l'immeuble$",
+          "compte": "^RECAPITULATIF DU COMPTE"
+        },
+        "ouverture": "^Solde précédent\\b",
+        "cloture": "^Solde\\b",
+        "frequence": "mensuelle",
+        "ignorer": "^Total\\s+(immeuble|du compte)\\b",
+        "colonnes": [
+          [
+            "Détail",
+            "detail"
+          ],
+          [
+            "Recettes",
+            "credit"
+          ],
+          [
+            "Dépenses",
+            "debit"
+          ]
+        ]
       }
     },
     {
@@ -357,7 +449,11 @@
         "frais:courbevoie": "idem brut:courbevoie"
       },
       "annee": "paiement",
-      "_annee": "Lot base 3 (plan v4 § 7.8) : une ligne Abritel compte dans l'exercice de sa date de paiement (comme le cabinet en 2025), pas de son séjour"
+      "devise": "EUR",
+      "_annee": "Lot base 3 (plan v4 § 7.8) : une ligne Abritel compte dans l'exercice de sa date de paiement (comme le cabinet en 2025), pas de son séjour",
+      "faits": {
+        "type": "plateforme"
+      }
     },
     {
       "id": "airbnb",
