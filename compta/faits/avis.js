@@ -50,11 +50,16 @@ export const CHAMPS = [
   { cle: 'rembourse_le', re: /Vous serez remboursé par virement le/, sorte: 'date' },
   { cle: 'reste_a_payer', re: /^TOTAL DE VOTRE IMPOSITION NETTE RESTANT A PAYER/, sorte: 'montant' },
   { cle: 'rfr', re: /^Revenu fiscal de référence \d+\.{3,}/, sorte: 'montant' },
+  // action 41c : « Pour information » de l'avis de l'an passé : CSG déductible des revenus du patrimoine pour l'année suivante
+  // (case 6DE de la déclaration de cette année-là) ; l'année imprimée est gardée (liste par année), jamais supposée
+  { cle: 'csg_deductible_suivante', re: /^pour l'imposition des revenus perçus en (\d{4})\.{3,}/, sorte: 'liste', bloc: { debut: [/^Montant de CSG déductible sur revenus du patrimoine\b/], fin: /^/ } },
   { cle: 'deficits_lmnp_a_reporter', re: /^déficits provenant de l'année (\d{4})\.{3,}/, sorte: 'liste', bloc: { debut: [/^Déficits des locations meublées non professionnelles non$/], fin: /^(Déficits |Informations |$)/ } },
   { cle: 'taux_moyen', re: /^Taux moyen d'imposition\.{3,}/, sorte: 'taux' },
   { cle: 'tmi', re: /^Taux marginal d'imposition\.{3,}/, sorte: 'taux' },
   { cle: 'plafond_per', re: /^Plafond pour les cotisations versées en \d{4}\.{3,}/, sorte: 'montant' }
 ];
+/** champs « liste » : une valeur par année imprimée */
+const LISTES = CHAMPS.filter((c) => c.sorte === 'liste').map((c) => c.cle);
 /** toujours imprimés sur un avis d'impôt sur le revenu : leur absence = lecture ratée (à prouver) */
 export const TOUJOURS = ['revenu_imposable', 'rfr', 'impot_net', 'taux_moyen', 'tmi'];
 
@@ -150,13 +155,13 @@ export function faitsAvis(f) {
 
 /** valeurs de l'avis tirées de ses faits (montants en centimes, taux en centièmes, date ISO, déficits par année d'origine) */
 export function lectureAvis(/** @type {[string, any][]} */ faits) {
-  /** @type {Record<string, any>} */ const r = { deficits_lmnp_a_reporter: {}, fois: {}, illisibles: [] };
+  /** @type {Record<string, any>} */ const r = { ...Object.fromEntries(LISTES.map((k) => [k, {}])), fois: {}, illisibles: [] };
   for (const [, v] of faits) {
     const k = v.champs && v.champs.etiquette; if (!k) continue;
     if (v.champs.illisible) { r.illisibles.push({ cle: k, ...(v.periode_imprimee ? { origine: v.periode_imprimee } : {}), raison: v.champs.raison }); continue; }
-    if (k === 'deficits_lmnp_a_reporter') r.fois[`${k} ${v.periode_imprimee}`] = v.champs.fois || 1;
+    if (LISTES.includes(k)) r.fois[`${k} ${v.periode_imprimee}`] = v.champs.fois || 1;
     r.fois[k] = Math.max(r.fois[k] || 0, v.champs.fois || 1);
-    if (k === 'deficits_lmnp_a_reporter') r[k][v.periode_imprimee] = v.montant;
+    if (LISTES.includes(k)) r[k][v.periode_imprimee] = v.montant;
     else r[k] = v.date ?? (v.champs.taux !== undefined ? v.champs.taux : v.montant);
   }
   return r;
@@ -209,7 +214,7 @@ export function jeuAvis(an, e, maintenant) {
   const d = e.docs.length === 1 ? e.docs[0] : null;
   const r = d ? lectureAvis(d.faits) : null;
   // lus : chaque ligne rangée ; un déficit à reporter compte par année d'origine (« deficits_lmnp_a_reporter 2020 »)
-  const lus = r ? [...Object.keys(r).filter((k) => !['fois', 'illisibles', 'deficits_lmnp_a_reporter'].includes(k)), ...Object.keys(r.deficits_lmnp_a_reporter).map((y) => `deficits_lmnp_a_reporter ${y}`)] : [];
+  const lus = r ? [...Object.keys(r).filter((k) => !['fois', 'illisibles', ...LISTES].includes(k)), ...LISTES.flatMap((l) => Object.keys(r[l]).map((y) => `${l} ${y}`))] : [];
   if (r) for (const x of r.illisibles) aProuver.push({ doc: d && d.doc, raison: x.raison });
   // liste fermée des champs exigés pour l'exercice (config, « fini quand ») : chacun lu, et imprimé UNE seule fois
   const attendus = [...new Set([...TOUJOURS, ...(e.attendus || [])])].sort();

@@ -17,6 +17,7 @@ export const ACCES_COMPTA = Object.freeze({
   lignes: TROIS, pieces: TROIS, piece: TROIS, piecesbiens: TROIS, piecebien: TROIS, empreintes: TROIS, fec: TROIS,
   fecfaits: TROIS, plateformefaits: TROIS, gerantfaits: TROIS, facturefaits: TROIS, relevefaits: TROIS,
   piecesentite: JOURNAL, journalentite: JOURNAL, // lot C1 (21/12/2026) : pièces et journal d'une entité, robot « Journal de banque »
+  documentsfaits: JOURNAL, documents: JOURNAL, // lot FCI-31b-1 : relevés de factures d'une entité en faits (liste + rangement), robot « Journal de banque »
   avisfaits: JOURNAL, // action 39 (21/12/2026) : avis d'impôt de l'exercice en faits, robot « Journal de banque » (compta/preuves/avis.mjs)
   mailspieces: CLASSEMENT, mailpj: CLASSEMENT, basebanque: CLASSEMENT, piecesrobot: CLASSEMENT, liassejuge: CLASSEMENT,
   nuitsfaits: INTERMEDIAIRES,

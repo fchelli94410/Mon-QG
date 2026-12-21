@@ -1,0 +1,12 @@
+{
+  "lot": "perso41c1",
+  "objet": "action 41c (1re partie) : statut de chaque case de l'action 41 imprimée sur la déclaration déposée (IFU, 8HW/8HX, avance, 6DE), jeu « cases41 »",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agents relecteurs indépendants a306667c0a82a4024 (non, corrigé) et aaf50a48ac264bc2f (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d9b6800c0b45486c0bcd58febb80b5bbafda126e",
+  "relu": "9d4e91843ffa34ed8e54410a6ba9593d01e67665",
+  "rapport": "docs/lots/LOT-perso41c1-relecture.md",
+  "rapport_sha256": "0247e2a1b4a30536c01a1e5450dbf042340efe2da9ff2b9afe7d20526ce37937"
+}

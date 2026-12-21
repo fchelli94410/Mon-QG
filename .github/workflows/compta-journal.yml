@@ -46,7 +46,7 @@ jobs:
           AN: ${{ inputs.an }}
           ENTITE: ${{ inputs.entite }}
         run: node compta/preuves/pieces-entite.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" --entite="$ENTITE"
-      - name: Avis d'impôt, déclaration déposée et IFU des banques en faits (actions 39, 41a et 41b)
+      - name: Avis d'impôt, déclaration déposée, IFU des banques et cases de l'action 41 en faits (actions 39, 41a, 41b et 41c)
         if: always()
         env:
           AN: ${{ inputs.an }}
