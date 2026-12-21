@@ -893,7 +893,7 @@
   },
   "a": {
    "cases": {
-    "110": 90,
+    "110": 80,
     "112": 0,
     "120": 100,
     "124": 0,
@@ -938,15 +938,15 @@
     "094": 0,
     "080": 0,
     "082": 0,
-    "084": 90,
+    "084": 80,
     "086": 0,
     "044": 0,
     "048": 0,
-    "096": 90,
+    "096": 80,
     "098": 0
    },
    "net": {
-    "110": 90,
+    "110": 80,
     "010": 0,
     "014": 0,
     "028": 0,
@@ -958,9 +958,9 @@
     "072": 0,
     "092": 0,
     "080": 0,
-    "084": 90,
+    "084": 80,
     "044": 0,
-    "096": 90
+    "096": 80
    },
    "details": {
     "120": [
@@ -974,7 +974,7 @@
      {
       "num": "512000",
       "lib": "Banque",
-      "montant": 9000
+      "montant": 8000
      }
     ]
    }
@@ -1167,7 +1167,7 @@
    {
     "nom": "Actif net = passif (110 − 112 = 180)",
     "ok": false,
-    "detail": "écart -10.00 € : compte sans case ou FEC déséquilibré"
+    "detail": "écart -20.00 € : compte sans case ou FEC déséquilibré"
    },
    {
     "nom": "Résultat du bilan = résultat du compte de résultat (136 = 310)",
@@ -1181,8 +1181,8 @@
    },
    {
     "nom": "Tous les comptes ont une case",
-    "ok": true,
-    "detail": "0 compte(s) sans case"
+    "ok": false,
+    "detail": "2 compte(s) sans case"
    },
    {
     "nom": "Pertes reportées (2033-D) : 982 − 983 + 860 = 870",
@@ -1224,7 +1224,10 @@
     "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels."
    }
   ],
-  "erreurs": [],
+  "erreurs": [
+   "compte 109999 « Compte de bilan inconnu » (solde 10.00 €) : aucune case prévue dans config/liasse_is.json",
+   "compte 649999 « Compte de charge inconnu » (solde 10.00 €) : aucune case prévue dans config/liasse_is.json"
+  ],
   "aVerifier": [
    "492",
    "494",

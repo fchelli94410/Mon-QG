@@ -20,7 +20,8 @@ export const CAS = {
   ],
   nonClasse: [
     { num: '101300', lib: 'Capital', ouverture: -100, solde: -100 },
-    { num: '512000', lib: 'Banque', ouverture: 100, solde: 90 },
-    { num: '900000', lib: 'Compte inconnu', ouverture: 0, solde: 10 },
+    { num: '512000', lib: 'Banque', ouverture: 100, solde: 80 },
+    { num: '109999', lib: 'Compte de bilan inconnu', ouverture: 0, solde: 10 },
+    { num: '649999', lib: 'Compte de charge inconnu', ouverture: 0, solde: 10 },
   ],
 };

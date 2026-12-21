@@ -29,6 +29,16 @@ test('C2-2b1a-2 : centimesIS : 136 = comptes 12 + 310, 243 dans details, 110 −
   assert.deepEqual(p.nonClasses, { bilan: [], resultat: [] });
 });
 
+test('C2-2b1a-4 : comptes sans case : rendus par centimesIS (bilan, résultat) et erreurs de liasseIS dans l\'ordre', () => {
+  const c = centimesIS(balanceVersComptes(CAS.nonClasse).comptes, LIASSE_IS);
+  assert.deepEqual(c.nonClasses.bilan.map((x) => x.num), ['109999']);
+  assert.deepEqual(c.nonClasses.resultat.map((x) => x.num), ['649999']);
+  const l = liasseIS(balanceVersComptes(CAS.nonClasse));
+  assert.equal(l.erreurs.length, 2);
+  assert.match(l.erreurs[0], /109999/); assert.match(l.erreurs[1], /649999/);
+  assert.equal(l.controles.find((/** @type {any} */ x) => x.nom === 'Tous les comptes ont une case').ok, false);
+});
+
 test('C2-2b1a-3 : un compte à solde nul n\'entre pas dans details (2b1b lit la balance pour les statuts)', () => {
   const c = centimesIS(balanceVersComptes([...CAS.benefice, { num: '401100', lib: 'Fournisseur soldé', ouverture: 0, solde: 0 }]).comptes, LIASSE_IS);
   assert.ok(!Object.values(c.details.bilan).flat().some((x) => x.num === '401100'));

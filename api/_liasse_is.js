@@ -102,7 +102,7 @@ export function balanceVersComptes(lignes) {
 
 const LIGNES_ACTIF = [['010', '012'], ['014', '016'], ['028', '030'], ['040', '042'], ['050', '052'], ['060', '062'], ['064', '066'], ['068', '070'], ['072', '074'], ['092', '094'], ['080', '082'], ['084', '086']];
 /**
- * Lot C2-2b1a : montants des cases en CENTIMES (aucun arrondi), source unique pour liasseIS et compta/faits/liasse-entite.js :
+ * Lot C2-2b1a : montants des cases en CENTIMES (aucun arrondi), source unique pour liasseIS et pour le module de liasse d'une entité (lot 2b1b) :
  * comptes classés (bilan classes 1-5, résultat 6-7, « dont ») et totaux des 2033-A et 2033-B cadre A, 136 = comptes 12 + 310.
  * Un compte à solde nul n'entre dans aucun détail (classer). → { A, B, dontA, dontB, bilan (comptes classés du bilan, avant 136),
  * details: { bilan, resultat, dont, dontResultat }, nonClasses: { bilan, resultat } }
@@ -149,12 +149,11 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   for (const [k, v] of Object.entries(dontB)) B[k] = euros(v);
 
   // 2033-A : bilan (colonne 1 brut, 2 amortissements, 3 net ; passif en net)
-  const lignesActif = LIGNES_ACTIF;
   const PASSIF = ['120', '124', '126', '130', '132', '134', '136', '137', '140', '154', '156', '164', '166', '172', '173', '175', '174'];
   const A = {};
-  for (const [b, a] of [...lignesActif, ['044', '048'], ['096', '098'], ['110', '112']]) { A[b] = euros(Ac[b] || 0); A[a] = euros(Ac[a] || 0); }
+  for (const [b, a] of [...LIGNES_ACTIF, ['044', '048'], ['096', '098'], ['110', '112']]) { A[b] = euros(Ac[b] || 0); A[a] = euros(Ac[a] || 0); }
   for (const k of [...PASSIF, '142', '176', '180']) A[k] = euros(Ac[k] || 0);
-  const net = Object.fromEntries([...lignesActif, ['044', '048'], ['096', '098'], ['110', '112']].map(([b, a]) => [b, euros((Ac[b] || 0) - (Ac[a] || 0))]));
+  const net = Object.fromEntries([...LIGNES_ACTIF, ['044', '048'], ['096', '098'], ['110', '112']].map(([b, a]) => [b, euros((Ac[b] || 0) - (Ac[a] || 0))]));
   for (const [k, v] of Object.entries(dont.centimes)) A[k] = euros(v);
 
   // 2033-C : immobilisations
