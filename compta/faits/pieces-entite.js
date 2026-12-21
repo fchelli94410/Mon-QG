@@ -120,10 +120,11 @@ export function lireFactureHonoraires(texte) {
       const nd = (lib.match(/\d\d\/\d\d\/\d{4}/g) || []).length;
       if (nd > 1) refus.push('ligne de facture avec plusieurs dates');
       if (nd === 1 && !c) refus.push('ligne de facture datée sans « clôturant au »');
-      if (x.montants[0] <= 0) refus.push('ligne de facture à montant nul ou négatif');
+      if (x.montants[0] === 0) refus.push('ligne de facture à montant nul');
       lignes.push({ libelle: lib, ht: x.montants[0], cloture: c ? isoPoints(c[1]) : null });
     }
   } else refus.push('tableau des lignes de facture non lu');
+  if (lignes.some((l) => l.ht > 0) && lignes.some((l) => l.ht < 0)) refus.push('lignes de facture de signes différents (remise ou avoir mêlé)');
   if (!num) refus.push('n° de facture non imprimé');
   if (!dt) refus.push('date de facture non imprimée');
   if (ht === null || tva === null || ttc === null || !base) refus.push('totaux de la facture non lus');

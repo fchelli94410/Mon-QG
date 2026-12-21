@@ -84,7 +84,10 @@ export function journalEntite(e) {
       for (const f of /** @type {any[]} */ (e.fac.factures)) {
         const fAn = Number(String(f.date).slice(0, 4));
         if (fAn !== an && fAn !== an + 1) continue;
-        if (!(f.ht > 0) || f.lignes.some((/** @type {any} */ x) => !(x.ht > 0))) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: 'montant H.T. nul ou négatif', comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
+        // avoir (toutes les lignes négatives) : accepté s'il ne cite aucune clôture (le 408 n'est jamais diminué par un avoir) ;
+        // H.T. nul, signes mêlés ou avoir citant une clôture : « à prouver »
+        const avoir = f.ht < 0 && f.lignes.every((/** @type {any} */ x) => x.ht < 0);
+        if (!(f.ht > 0 && f.lignes.every((/** @type {any} */ x) => x.ht > 0)) && !(avoir && f.lignes.every((/** @type {any} */ x) => !x.cloture))) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: avoir ? 'avoir citant une clôture' : 'montant H.T. nul ou lignes de signes différents', comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
         const cible = fAn === an + 1 ? an : an - 1; // facture de N+1 : clôture de N (cas 1) ; facture de N : clôture de N-1 (cas 2)
         const autres = f.lignes.filter((/** @type {any} */ x) => x.cloture && x.cloture !== `${cible}-12-31` && x.cloture !== `${fAn}-12-31`);
         if (autres.length) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: `ligne(s) d'une clôture hors règles : ${autres.map((/** @type {any} */ x) => x.cloture).join(', ')}`, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
@@ -92,7 +95,7 @@ export function journalEntite(e) {
         const part = !htCible ? 0 : htCible === f.ht ? f.ttc : Math.round((htCible * f.ttc) / f.ht), reste = f.ttc - part;
         if (part) factures.push({ id: `${f.numero}-${cible}`, fournisseur: C.fnp.aux_factures || null, date: f.date, exercice: cible, montant: part });
         if (reste && fAn === an) odFac.push({ journal: 'AC', date: f.date, piece: f.numero, lib: 'Facture de l\'exercice', source: `fac-${f.numero}`, statut: 'prouve',
-          lignes: [{ compte: C.fnp.charge, debit: reste, credit: 0 }, { compte: C.fnp.fournisseur, aux: C.fnp.aux_factures || null, debit: 0, credit: reste, lettrage: f.numero }] });
+          lignes: [{ compte: C.fnp.charge, debit: Math.max(reste, 0), credit: Math.max(-reste, 0) }, { compte: C.fnp.fournisseur, aux: C.fnp.aux_factures || null, debit: Math.max(-reste, 0), credit: Math.max(reste, 0), lettrage: f.numero }] }); // avoir : sens inversé
       }
     } else {
       factures = e.fiches.filter((f) => f.type_doc === C.fnp.type_doc && String(f.source).startsWith('contenu') && Number.isInteger(f.montant_centimes) && f.date_piece)

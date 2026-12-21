@@ -79,3 +79,12 @@ test('37b-4 : comparaison : solde égal et mouvements différents sur un compte 
   const la = comparer(ja, { totaux: { FX: { debit: 20, credit: 20, solde: 0 } } }, { comparer_aux: ['401000'] }).lignes.find((x) => x.gl === 'FX');
   assert.equal(la.cause, 'a-prouver');
 });
+
+test('37c-1 : avoir (toutes les lignes négatives) lu ; signes mêlés refusés', () => {
+  const AV = fac('00000002', '17/12/2031', ['   Avoir sur forfait de décembre                                                        -30,00'], '-30,00', '-6,00', '-36,00'); // inventé
+  const r = lireFactureHonoraires(AV);
+  assert.deepEqual(r.refus, []);
+  assert.deepEqual([r.ht, r.ttc, r.lignes[0].cloture], [-3000, -3600, null]);
+  const M = fac('00000003', '17/12/2031', ['   Forfait                                                                               40,00', '   Remise                                                                               -10,00'], '30,00', '6,00', '36,00'); // inventé
+  assert.ok(lireFactureHonoraires(M).refus.some((x) => /signes/.test(x)));
+});

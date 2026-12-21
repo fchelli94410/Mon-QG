@@ -214,3 +214,15 @@ test('37b-7 : facture par le serveur : faits rangés en base (lu une fois), jeu 
   assert.ok(JSON.stringify(jj).includes('fnp-00000012-2029'), 'FNP tirée de la facture lue');
   assert.ok(JSON.stringify(jj).includes('factures du fournisseur'), 'facture refusée = à prouver');
 });
+
+test('37c-2 : avoir sans clôture : de N = charge diminuée (sens inversé), de N+1 = sans effet ni « à prouver » ; avoir citant une clôture = à prouver', () => {
+  const av = (date, cloture = null) => ({ factures: [{ numero: '00000020', date, taux: '20,00', ht: -3000, ttc: -3600, lignes: [{ libelle: 'Avoir', ht: -3000, cloture }] }], a_prouver: [] }); // inventé
+  const run = (fac) => journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac });
+  const r1 = run(av('2029-12-17'));
+  const o = r1.journal.ecritures.find((e) => e.source === 'fac-00000020');
+  assert.deepEqual(o.lignes.map((y) => [y.compte, y.debit, y.credit]), [['622600', 0, 3600], ['401000', 3600, 0]]);
+  const r2 = run(av('2030-01-10'));
+  assert.ok(!r2.journal.ecritures.some((e) => e.source === 'fac-00000020'));
+  assert.ok(!r2.statuts.some((x) => x.quoi === 'facture 00000020'));
+  assert.ok(run(av('2030-01-10', '2029-12-31')).statuts.some((x) => x.quoi === 'facture 00000020' && x.statut === 'a-prouver'));
+});
