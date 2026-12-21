@@ -24,7 +24,7 @@ function page({ v = /** @type {Record<string, number>} */ ({}), ancre = 'Valeur 
 const etat = (/** @type {any} */ j, /** @type {string} */ k) => j.cases[`2033-C|${k}`].etat;
 
 test('C2-2a2-x1-1 : cadre III vide ancré : 17 cases à 0, aucune faute ; version du juge', () => {
-  assert.match(VERSION_JUGE_IS, /^juge-is-a2x/);
+  assert.match(VERSION_JUGE_IS, /^juge-is-a2/);
   const r = lireCadreIII(page());
   assert.equal(r.raison, null);
   assert.deepEqual(r.illisibles, []);
