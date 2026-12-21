@@ -31,7 +31,8 @@ const passage = async (reponses) => {
 };
 
 test('B20-2 : un grand livre rangé = vert, journal sans montant ; zéro ou deux = rouge ; refus serveur = rouge', async () => {
-  const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0 };
+  const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0, // lot B2-1a-1 : FCI a un réglage d'inventaire
+    inventaire: { ok: true, erreurs: [], compteurs: { pieces: 1, lignes: 2, prouvees: 0, aProuver: 1, sansStatut: 0, horsRubrique: 0, ouverture: 0 } } };
   let r = await passage([ok]);
   assert.equal(r.ecarts, 0);
   assert.ok(r.appels.every((q) => /op=piecesentite&an=2025&entite=FCI&sorte=gl/.test(q)));

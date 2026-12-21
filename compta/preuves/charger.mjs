@@ -136,6 +136,13 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   // relecture code 1 (GRAVE) : un texte sans compte ni écriture lus (scan mal lu, format changé) ne laisse jamais le robot vert
   if (!dernier.comptes || !dernier.ecritures) { log(`ÉCART grand livre ${entite} ${an} : ${dernier.comptes || 0} compte(s), ${dernier.ecritures || 0} écriture(s) lus`); return 1; }
   log(`grand livre ${entite} ${an} : ${dernier.comptes} comptes, ${dernier.ecritures} écritures lues, ${dernier.ecrituresAProuver || 0} à prouver`);
+  // lot FCI-B2-1a-1 : inventaire (action 32 bis) attendu si l'entité a son réglage ; absent, en erreur ou avec une pièce sans statut = rouge
+  const C = createRequire(import.meta.url)('../../config/classement-entites.json');
+  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return 0;
+  const inv = dernier.inventaire;
+  if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
+  const k = inv.compteurs;
+  log(`inventaire ${entite} ${an} : ${k.pieces} pièces du journal d'inventaire, ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture), 0 sans statut`);
   return 0;
 }
 
