@@ -1,0 +1,12 @@
+{
+  "lot": "base3e",
+  "objet": "comptes rendus des gérants : étiquettes Alarme et Sésame masquées, compteur hors colonne au journal du robot, exemples de test inventés, lecteur gerant-v4",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant aa09cb83ed0ab5199",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6478ac52f3bb3fe3881601e2952a29ed31143385",
+  "relu": "dfd30a82c57809e56e61fd839b37404d39cc4b0f",
+  "rapport": "docs/lots/LOT-base3e-relecture.md",
+  "rapport_sha256": "f2050644401c6f35d02517ae121fc137b7402ca7b949f0fda2a5613c50418b08"
+}
