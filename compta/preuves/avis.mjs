@@ -12,8 +12,8 @@ import crypto from 'node:crypto';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 
-const NOMS = /** @type {Record<string, string>} */ ({ avis: 'Avis d\'impôt', declaration: 'Déclaration déposée', ifu: 'IFU des banques' });
-export const SORTES = ['avis', 'declaration', 'ifu'];
+const NOMS = /** @type {Record<string, string>} */ ({ avis: 'Avis d\'impôt', declaration: 'Déclaration déposée', ifu: 'IFU des banques', f2044: 'Déclaration 2044 déposée' });
+export const SORTES = ['avis', 'declaration', 'ifu', 'f2044'];
 
 /** @param {number} an @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] @param {string} [sorte] @param {(o: Buffer) => string} [ocr] */
 export async function rangerAvis(an, appel = appli, log = console.log, lire = texteDuPdf, sorte = 'avis', ocr = texteOcrColonnes) {
@@ -37,8 +37,8 @@ export async function rangerAvis(an, appel = appli, log = console.log, lire = te
   if (r.ok && r.aLire && r.aLire.length) { log(`::error::${NOMS[sorte] || sorte} ${an} : papiers encore à lire après 10 lots`); return 1; }
   if (!r.ok) { log(`::error::${NOMS[sorte] || sorte} ${an} : ${sansChiffre(r.erreur)}`); return 1; }
   log(`${NOMS[sorte] || sorte} ${an} : ${r.avis} document(s), ${r.champsLus} champs lus (exigés ${r.attendusLus}/${r.attendus}), contrôles internes ${r.controlesJustes} justes / ${r.controlesFaux} faux, ${r.ecartsAncienne} écarts avec l'ancienne saisie, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
-  // IFU : les écarts et « à prouver » sont des constats du jeu (pièce absente, IFU muet), pas une panne du robot
-  if (sorte === 'ifu') return 0;
+  // IFU et 2044 : les écarts et « à prouver » sont des constats du jeu (pièce absente, IFU muet), pas une panne du robot
+  if (sorte === 'ifu' || sorte === 'f2044') return 0;
   return r.controlesFaux || r.aProuver || r.attendusLus !== r.attendus ? 1 : 0;
 }
 
