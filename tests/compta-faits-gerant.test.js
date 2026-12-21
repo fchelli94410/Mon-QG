@@ -265,3 +265,11 @@ test('lot 3d octies : chiffre juste avant le montant (milliers coupés par des e
     assert.ok(!/4821|ZZSUITE/.test(JSON.stringify(faitsGerant({ texte: x, octetsSha: SHA, ...f1 }).faits)), e);
   }
 });
+
+test('lot 3d nonies : chiffre puis séparateur puis espaces avant le montant = illisible', () => {
+  const l = pad('              13/11/2025 SERRURIER - Remplct serrure', 140, '286,00');
+  for (const forme of ['1.  286,00', '1,  286,00', '1\'  286,00']) {
+    const { faits } = faitsGerant({ texte: TEXTE.replace(l, pad('              13/11/2025 SERRURIER - Remplct serrure', 140, forme)), octetsSha: SHA, ...f1 });
+    assert.ok(!faits.some(([, v]) => Math.abs(v.montant) === 28600), forme);
+  }
+});

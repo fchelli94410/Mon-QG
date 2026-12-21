@@ -33,7 +33,7 @@ const TITRES = /DEBIT|CREDIT|Débit|Crédit|Appelé|A reverser|Réglé|Détail|R
 // lot 3d : « 1234,56 » lu aussi ; « 2025.12 » (4 chiffres, point, sans séparateur) n'est PAS lu comme montant : compté illisible
 const MONTANT = /(?<![\d.,])-?((?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d{1,3})[.,]\d{2}|\d{4,},\d{2})(?![\d.,])(?!\s*%)/g;
 // étiquettes d'identifiant (espaces insécables compris) ; lot 3d : sans « : », « - », « MDP »
-const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]f?s?|acc[eéè]s|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion|passwd|codes?[\s\u00a0]+(?:du[\s\u00a0]+)?(?:portail|b[aâ]timent|alarme|bo[iî]te)|bo[iî]te[\s\u00a0]+[àa][\s\u00a0]+cl[ée]f?s?|usr|id|ssid|cadenas|key|badge|combinaison|keybox|r[ée]seau)(?![A-Za-zÀ-ÿ0-9])|(?<![A-Za-zÀ-ÿ0-9])codes?(?:[\s\u00a0]+[^\s\d:]+){0,4}[\s\u00a0]*(?::|\d)`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
+const SECRET = new RegExp(String.raw`(?<![A-Za-zÀ-ÿ0-9])(?:mots?[\s\u00a0-]*(?:de|2)[\s\u00a0-]*passe|m\.?d\.?p|pwd|pswd|pw|codes?[\s\u00a0]+(?:d.)?(?:acc[eè]s|entr[ée]e)|codes?[\s\u00a0]+(?:de[\s\u00a0]+connexion|confidentiel|personnel|secret|client|pin|porte|wifi|wi-fi|immeuble)|code[\s\u00a0]*:|pin|digicode|interphone|identifiants?|password|passcode|passphrase|passe?|secret|login|utilisateurs?|user(?:name)?|wifi|wi-fi|cl[ée]f?s?|acc[eéè]s|e-?mail[\s\u00a0]+de[\s\u00a0]+connexion|passwd|codes?[\s\u00a0]+(?:du[\s\u00a0]+)?(?:portail|b[aâ]timent|alarme|bo[iî]te)|bo[iî]te[\s\u00a0]+[àa][\s\u00a0]+cl[ée]f?s?|usr|id|ssid|cadenas|key|badge|combinaison|keybox|r[ée]seau)(?![A-Za-zÀ-ÿ0-9])|(?<![A-Za-zÀ-ÿ0-9])codes?(?:[\s\u00a0]+[^\s\d:]+){0,6}[\s\u00a0]*(?::|\d)`, 'gi'); // bornes de mot avec lettres accentuées (« passé » n'est pas « passe »)
 // étiquette coupée sur deux lignes (« Mot de » puis « passe : »)
 const SECRET_DEBUT = /mots?(?:[\s\u00a0-]*de)?[\s\u00a0-]*$/i, SECRET_SUITE = /^[\s\u00a0]*(?:de[\s\u00a0-]*)?passe\b/i;
 // nombre que MONTANT ne lit pas (« 1.234,567 », « 620 € ») : compté illisible, jamais jeté en silence
@@ -58,7 +58,7 @@ const signeDouteux = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} 
   const g = gauche.replace(/^ *€/, ''); // « € » de l'unité du montant précédent sur la même ligne
   // libellé ponctué puis au moins 2 espaces (écart de colonne) : la ponctuation est celle du libellé, sauf « - ( : = » collés
   // chiffre à moins de 4 espaces avant le montant : milliers coupés possibles (« 1  234,56 ») = jamais lu
-  const chiffreAvant = /\d {0,3}$/.test(ligne.slice(0, a));
+  const chiffreAvant = /\d[^A-Za-zÀ-ÿ0-9 ]? {0,3}$/.test(ligne.slice(0, a)); // « 1  234 », « 1.  234 », « 1'  234 »
   const gaucheOk = !chiffreAvant && (/^ *$/.test(g) || (/^ *\($/.test(g) && /^\)/.test(droite)) || (/ {2,}$/.test(g) && !/[-(=:]/.test(g) && /^[\x20-\x7e€«»°]*$/.test(g)));
   const droiteOk = /^ *(€ *)?$/.test(droite) || (!m[0].startsWith('-') && /^-( |$)/.test(droite)) || (/\($/.test(g) && /^\)( |$)/.test(droite));
   const suffixe = /^ *(?:€ *)?(?:d[ée]b|cr[ée]d|(?:DB|DR|CR|DT|CT|D|C)(?![A-Za-zÀ-ÿ0-9]))/i.test(ligne.slice(b));
