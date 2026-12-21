@@ -1,4 +1,4 @@
-// Lot C2-2a1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c2-2a1.md relu « pro ») : juge de la liasse IS des
+// Lot C2-2a1 (21/12/2026, sous-plan C2-2a1 relu « pro », hors dépôt) : juge de la liasse IS des
 // sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A), lu sur le texte « pdftotext -layout » de la plaquette déposée.
 // Le juge ne prouve rien : il sert seulement à comparer. Fonctions pures, sans IA ni réseau. Les lecteurs LMNP de liasse-pages.js et
 // liasse.js sont réutilisés SANS modification ; l'actif de la 2033-A est relu par colonnes ici (lireLignesCodes y range le net dans la
@@ -39,7 +39,7 @@ export const ENTETES = /** @type {Record<string, RegExp>} */ ({ '2033-A': /2033-
  * 2033-A actif par colonnes : en-têtes « Brut », « Amortissements… », « Net » (N puis N-1) lus sur la page. Pour chaque rangée
  * (code brut, code amort) : montants classés par position ; net N et N-1 rangés à part (contrôle seulement).
  * @param {string} texte
- * @returns {{ cases: Record<string, number>, net: Record<string, number>, illisibles: string[], erreur?: string }}
+ * @returns {{ cases: Record<string, number>, net: Record<string, number>, illisibles: string[], orphelins?: number, erreur?: string }}
  */
 export function lireActif(texte) {
   const brut = String(texte || '').split('\n');
@@ -83,8 +83,14 @@ export function lireActif(texte) {
     cases[b] = vb[0] || 0; cases[a] = va[0] || 0;
     if (vn.length) net[b] = vn[0];
   }
+  // montant à gauche de la colonne Net sur une ligne du bloc actif sans code d'actif : non attribuable, page fausse
+  // (bloc : de la première ligne portant un code d'actif à l'en-tête du passif ; la ligne des numéros de colonnes est avant)
+  const aCode = (/** @type {any[]} */ ch) => ch.some((c) => codes.some((k) => estCode(c.t, k) || colle(c.t, k) !== null));
+  const debut = lignes.findIndex((ch, n) => n > h && aCode(ch));
+  const fin = brut.findIndex((l, n) => n > h && /Exercice N/.test(l));
+  const orphelins = debut < 0 ? 0 : lignes.slice(debut, fin < 0 ? lignes.length : fin).filter((ch) => !aCode(ch) && ch.some((c) => MONTANT.test(c.t) && !/^\(\d\)$/.test(c.t) && c.d < xN)).length; // « (2) » = appel de renvoi
   for (const k of ill) delete cases[k];
-  return { cases, net, illisibles: [...ill].sort() };
+  return { cases, net, illisibles: [...ill].sort(), orphelins };
 }
 
 /**
@@ -111,6 +117,24 @@ export function lireCodesIsoles(texte, codes, arrets = []) {
     if (vus.length > 1) illisibles.push(k); else cases[k] = vus.length ? vus[0] : 0;
   }
   return { cases, illisibles };
+}
+
+/**
+ * Montants imprimés après un code sur sa ligne, jusqu'au code suivant de `arrets` : null si le code n'est pas trouvé une seule fois.
+ * @param {string} texte @param {string} code @param {string[]} arrets
+ */
+export function montantsApres(texte, code, arrets) {
+  const lignes = String(texte || '').split('\n').map(champsDe);
+  const ou = lignes.flatMap((ch) => ch.map((c, i) => (estCode(c.t, code) ? ch.slice(i + 1) : null)).filter((x) => x));
+  if (ou.length !== 1) return null;
+  /** @type {number[]} */ const vus = [];
+  for (const c of /** @type {any[]} */ (ou[0])) {
+    const v = arrets.map((x) => colle(c.t, x)).find((x) => x !== null);
+    if (v !== undefined && v !== null) { vus.push(v); break; }
+    if (arrets.some((x) => estCode(c.t, x))) break;
+    if (MONTANT.test(c.t)) vus.push(valeur(c.t));
+  }
+  return vus;
 }
 
 /** un contrôle : total lu = somme lue, à la tolérance d'arrondi ; cases manquantes = contrôle impossible (faux) */
@@ -161,6 +185,7 @@ export function juge2033A(page) {
     controle(lus, '142', '142', plus(['120', '124', '126', '130', '132', '134', '136', '137', '140'])), controle(lus, '176', '176', plus(['156', '164', '166', '172', '173', '175', '174'])),
     controle(lus, '180', '180', plus(['142', '154', '176'])), controle(lus, 'actif net = passif', '180', [['110', 1], ['112', -1]]),
     // net N lu sur la ligne du code brut = brut − amortissements (le net imprimé sans code sur une autre ligne n'est pas attribué)
+    { nom: 'aucun montant d’actif hors ligne de code', ok: !ac.orphelins, cases: [] },
     ...Object.entries(ac.net).map(([b, n]) => { const a = /** @type {string[]} */ (RANGEES_ACTIF.find((r) => r[0] === b))[1]; const ok = b in lus && a in lus && Math.abs(n - (lus[b] - lus[a])) <= tolerance([lus[b], lus[a]]); return { nom: `net ${b}`, ok, cases: [b, a] }; })
   ];
   return { cases: etats('2033-A', att, lus, ill, ctl), controles: ctl, erreur: ac.erreur || pa.erreur };
@@ -182,11 +207,18 @@ export function juge2033B(page) {
   // contrôles de lireCases2033B : une case de total illisible rend la page fausse pour les vides (R4)
   const TOTAUX = ['232', '264', '270', '310', '352', '354'];
   const ctl = TOTAUX.map((k) => ({ nom: `total ${k}`, ok: !b.illisibles.includes(k) && k in b.cases, cases: [k] }));
+  // une case lue 0 dont la ligne porte un montant non attribué (case « dont » à mi-ligne, à gauche de la colonne N) : illisible
+  const tousB = LIASSE_CASES.cases.filter((c) => c.formulaire === '2033-B').map((c) => c.case);
+  for (const k of tousB) {
+    if (lus[k] !== 0) continue;
+    const m = montantsApres(page, k, tousB.filter((x) => x !== k));
+    if (m && m.some((x) => x !== 0)) ill.push(k);
+  }
   const r310 = lus['310'];
   ctl.push({ nom: '312 = bénéfice de 310', ok: '312' in lus && r310 !== undefined && lus['312'] === Math.max(0, r310), cases: ['312', '310'] },
     { nom: '314 = perte de 310', ok: '314' in lus && r310 !== undefined && lus['314'] === Math.max(0, -r310), cases: ['314', '310'] });
   if (b.erreur) ctl.push({ nom: b.erreur, ok: false, cases: [] });
-  return { cases: etats('2033-B', att, lus, ill, ctl, B_EN_PLUS, 'case vide : formule de son total (342, « dont » de 350) non confirmée sur la notice 2033-NOT-SD'), controles: ctl, erreur: b.erreur };
+  return { cases: etats('2033-B', att, lus, ill, ctl, [...B_EN_PLUS, '342'], 'case vide : formule du total 342 et des « dont » de 350 non confirmée sur la notice 2033-NOT-SD'), controles: ctl, erreur: b.erreur };
 }
 
 /** contrôles en ligne (fin = début + augmentations − diminutions) et en colonne (total = Σ lignes) d'un tableau de rangées de 4 */

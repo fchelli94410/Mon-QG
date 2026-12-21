@@ -2,8 +2,9 @@
 // Pages inventées qui reprennent la mise en page réelle (net imprimé sans code, montant collé au code suivant, codes empilés).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lireActif, lireCodesIsoles, juge2033A, juge2033B, juge2033D, jugeLiasseA1, tolerance, pageDe, ENTETES, B_EN_PLUS } from '../compta/preuves/liasse-is-pages.js';
-import { RANGEES_ACTIF, CODES_PASSIF, RANGEES_2033D } from '../compta/preuves/liasse-pages.js';
+import { lireActif, lireCodesIsoles, montantsApres, juge2033A, juge2033B, juge2033C, juge2033D, jugeLiasseA1, tolerance, pageDe, ENTETES, B_EN_PLUS } from '../compta/preuves/liasse-is-pages.js';
+import { RANGEES_ACTIF, CODES_PASSIF, RANGEES_2033C, RANGEES_2033D } from '../compta/preuves/liasse-pages.js';
+import { CODES_2033B, CODES_COL2 } from '../compta/preuves/liasse.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
 
 const fr = (/** @type {number} */ n) => (n < 0 ? `(${fr(-n)})` : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '));
@@ -87,8 +88,8 @@ test('C2-2a1-5 : 131 suivi de « ) 132 » : 131 vide, 132 lu à part', () => {
 });
 
 test('C2-2a1-6 : code isolé : montant collé au code suivant, libellé finissant par un chiffre, deux montants', () => {
-  const t = 'Reporter le bénéfice comptable col. 1, le déficit comptable col. 2 312          4 349 314'; // inventé
-  assert.deepEqual(lireCodesIsoles(t, ['312', '314'], ['316']).cases, { '312': 4349, '314': 0 }); // inventé
+  const t = 'Reporter le bénéfice comptable col. 1, le déficit comptable col. 2 312          5 678 314'; // inventé
+  assert.deepEqual(lireCodesIsoles(t, ['312', '314'], ['316']).cases, { '312': 5678, '314': 0 }); // inventé
   assert.deepEqual(lireCodesIsoles('Zone   986   12   34   989', ['986'], ['989']).illisibles, ['986']); // inventé
   assert.deepEqual(lireCodesIsoles('Zone (44 sexies)   986          989', ['986'], ['989']).cases, { '986': 0 });
   assert.deepEqual(lireCodesIsoles('986 ici   986   puis   986', ['986']).illisibles, ['986']);
@@ -129,4 +130,60 @@ test('C2-2a1-9 : 249 cases du lot, chacune avec un état ; tolérance d\'arrondi
   assert.equal(tolerance([3, 0, 4]), 1);
   assert.equal(tolerance([1, 2, 3]), 2);
   assert.equal(pageDe('2033-A-SD\fx\f2033-A-SD', ENTETES['2033-A']), null); // deux pages = deux lectures possibles
+});
+
+test('C2-2a1-10 : 2033-A : code absent = illisible ; écart d\'arrondi d\'1 € sur un total de 2 termes toléré ; montant hors ligne de code = page fausse', () => {
+  const sans = page2033A(V, { net: NET }).replace(/^.*\b028\b.*$/m, '   ligne effacée');
+  assert.equal(juge2033A(sans).cases['2033-A|028'].etat, 'illisible');
+  const arrondi = juge2033A(page2033A({ ...V, '110': 2001, '180': 2001, '142': 1601 }, { net: { ...NET, '110': 2001 } })); // inventé
+  assert.deepEqual(arrondi.controles.filter((c) => !c.ok).map((c) => c.nom), []);
+  const orphelin = page2033A(V, { net: NET }).replace(/^(.*\b084\b.*)$/m, `$1\n${' '.repeat(110)}777`); // inventé
+  const j = juge2033A(orphelin);
+  assert.ok(j.controles.some((c) => !c.ok && /hors ligne de code/.test(c.nom)));
+  assert.equal(j.cases['2033-A|012'].etat, 'illisible');
+});
+
+/** page 2033-B inventée au format de lireCases2033B : codes à gauche, montants alignés sur le bord droit de la colonne N */
+function page2033B(/** @type {Record<string, number>} */ v, /** @type {Record<string, string>} */ lignesEnPlus = {}) {
+  const L = ['DGFiP N° 2033-B-SD2026', `${' '.repeat(120)}Exercice N clos le${' '.repeat(20)}Exercice N-1 clos le`];
+  for (const k of [...CODES_2033B].filter((x) => !['239', '302'].includes(x))) {
+    if (k in lignesEnPlus) { L.push(lignesEnPlus[k]); continue; }
+    if (CODES_COL2.has(k)) { L.push(droite(`   Poste de résultat${' '.repeat(101)}${k}`, v[k] ? fr(v[k]) : '', 135)); continue; }
+    L.push(droite(`   Poste de résultat ${'x'.repeat(3)}`.padEnd(100) + k, v[k] ? fr(v[k]) : '', 150));
+  }
+  for (const k of B_EN_PLUS) L.push(`   Exonération ou déduction        ${k}`);
+  return L.join('\n');
+}
+// résultat inventé : produits 1 000, charges 400, résultat 600, réintégration 100 : bénéfice fiscal 700
+const VB = { '218': 1000, '232': 1000, '242': 400, '264': 400, '270': 600, '310': 600, '312': 600, '330': 100, '352': 700, '370': 700 }; // inventé
+
+test('C2-2a1-11 : 2033-B : imprimées, vides ancrées, 312/314 relus, « dont » vides et 342 jamais à 0, montant à mi-ligne d\'une case « dont » = illisible', () => {
+  const j = juge2033B(page2033B(VB));
+  assert.deepEqual(j.controles.filter((c) => !c.ok).map((c) => c.nom), []);
+  assert.equal(j.cases['2033-B|218'].valeur, 1000); // inventé
+  assert.equal(j.cases['2033-B|312'].valeur, 600); // inventé
+  assert.equal(j.cases['2033-B|234'].etat, 'vide-ancre');
+  for (const k of [...B_EN_PLUS, '342']) assert.equal(j.cases[`2033-B|${k}`].etat, 'illisible', k);
+  const mi = juge2033B(page2033B(VB, { '380': '   Cotisations sociales ( dont cotisations personnelles  380   1 234   ) 252' })); // inventé
+  assert.equal(mi.cases['2033-B|380'].etat, 'illisible');
+  assert.deepEqual(montantsApres('dont 380   1 234   ) 252', '380', ['252']), [1234]); // inventé
+  const faux = juge2033B(page2033B({ ...VB, '232': 900 })); // inventé
+  assert.equal(faux.cases['2033-B|234'].etat, 'illisible');
+});
+
+/** page 2033-C inventée (rangées de 4 codes, montants entre les codes) */
+function page2033C(/** @type {Record<string, number>} */ v) {
+  return ['DGFiP N° 2033-C2026', ...RANGEES_2033C.map((r) => '   Ligne d\'immobilisation   ' + r.map((c) => (v[c] ? `${c}   ${fr(v[c])}` : c)).join('          '))].join('\n');
+}
+
+test('C2-2a1-12 : 2033-C I-II : imprimées, vides ancrées, ligne ou colonne fausse = vides illisibles', () => {
+  // montants qui ne ressemblent à aucun code de la page (un montant égal à un code rend sa rangée illisible)
+  const ok = { '480': 311, '482': 205, '486': 516 + 1, '490': 311, '492': 205, '496': 517 }; // inventé
+  const j = juge2033C(page2033C(ok));
+  assert.deepEqual(j.controles.filter((c) => !c.ok).map((c) => c.nom), []);
+  assert.equal(j.cases['2033-C|486'].valeur, 517); // inventé
+  assert.equal(j.cases['2033-C|400'].etat, 'vide-ancre');
+  const f = juge2033C(page2033C({ ...ok, '496': 529 })); // inventé
+  assert.equal(f.cases['2033-C|400'].etat, 'illisible');
+  assert.equal(f.cases['2033-C|496'].etat, 'illisible');
 });
