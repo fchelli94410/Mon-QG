@@ -140,3 +140,9 @@ test('relecture 3 : un avoir (montant négatif) ne prouve jamais des débits par
   const t = 'contrat 1234567890 du 08/06/2025 au 07/06/2026 15,86';
   assert.equal(contratControle({ type: 'avoir', montant: '-15,86', ref_contrat: '1234567890', periode_du: '2025-06-08', periode_au: '2026-06-07', mensualites: ['15,86'] }, t).ref_contrat, null);
 });
+
+test('relecture 5 : deux lignes dans le même mois du calendrier → ambigu', () => {
+  const r = joindre([C('c')], [L('a', '2025-06-10', -1586, lib('a')), L('c', '2025-06-20', -1586, lib('c')), L('d', '2025-07-10', -1588, lib('d'))])[0];
+  assert.equal(r.ligne, null);
+  assert.match(r.raison, /même mois/);
+});
