@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31e1",
+  "objet": "famille 4 : contrats d'assurance (retraite, prévoyance) reliés par total annuel imprimé du contrat, lecteur releve-assureur, banque-entite-7",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant adff34b9d9888013b (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "39fdc814f01ae66793eafcbc655016041efafa99",
+  "relu": "b77c8486823f9baa6a266600f6b4fffe58bd6fab",
+  "rapport": "docs/lots/LOT-FCI-31e1-relecture.md",
+  "rapport_sha256": "fa5f0f69e585315ca8846c9feea268216168de39fc51fc0ba6e024d9e3e200de"
+}
