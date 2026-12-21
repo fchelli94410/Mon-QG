@@ -1,0 +1,12 @@
+{
+  "lot": "base3f",
+  "objet": "comptes rendus des gérants : mention imprimée (solde du compte du locataire) reconnue à sa place et comptée à part, base de pourcentage jamais illisible, lecteur gerant-v5",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a50809b0131cfd4fb",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "27a61dc654ac5bc63eb3031759cb86c82ac14399",
+  "relu": "c3c17e1e6127fcacc5ae5e7f13865984ba76244f",
+  "rapport": "docs/lots/LOT-base3f-relecture.md",
+  "rapport_sha256": "9a3a9217d1fb7e49a3578fab89e15a9429e04fad8eb6693f55e99f0589ac1085"
+}
