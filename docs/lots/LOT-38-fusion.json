@@ -1,0 +1,12 @@
+{
+  "lot": "38-fusion",
+  "objet": "fusion de origin/main (lot FCI-31b-1) dans le lot 38 : conflits résolus en réunissant les deux côtés",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant a4948cbf50041c7b4",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1a48c9d3591c377d90efdaa026b5e5f32aee539f",
+  "relu": "36cdc2bd128da12d115f52797ef987c167851fdb",
+  "rapport": "docs/lots/LOT-38-fusion-relecture.md",
+  "rapport_sha256": "80100b1c0be63814db9221a88dd591b1456f1d2dbd87559619a0f223324d0e7a"
+}
