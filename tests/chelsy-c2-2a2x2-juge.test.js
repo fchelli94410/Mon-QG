@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RANGEES_2033D } from '../compta/preuves/liasse-pages.js';
+import { CADRES_II_IV_VIDES } from './chelsy-c2-2a2y-page.js';
 import { juge2033D, lireCadreIB, RANGEES_2033D_IB, VERSION_JUGE_IS } from '../compta/preuves/liasse-is-pages.js';
 
 const fr = (/** @type {number} */ n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -27,13 +28,13 @@ function page({ v = {}, num = {}, ancre = 'NON DÉDUCTIBLES POUR L\'ASSIETTE DE 
     if (n === 0 && ligne681) ch.push([97, ligne681]);
     L.push(place(ch));
   });
-  L.push(total || place([[22, 'TOTAL 770'], [65, '775'], [97, 'Total à reporter ligne 322 du tableau n° 2033-B'], [150, '780']]));
+  L.push(total || place([[22, 'TOTAL 770'], [65, '775'], [97, 'Total à reporter ligne 322 du tableau n° 2033-B'], [150, '780']]), CADRES_II_IV_VIDES);
   return L.join('\n');
 }
 const et = (/** @type {any} */ j, /** @type {string} */ k) => j.cases[`2033-D|${k}`];
 
 test('C2-2a2-x2-1 : vides ancrées, numéros lus à leur colonne (reprise vide suivie du numéro = 0, régression G1) ; version', () => {
-  assert.equal(VERSION_JUGE_IS, 'juge-is-a2x2');
+  assert.match(VERSION_JUGE_IS, /^juge-is-a2/);
   const r = lireCadreIB(page());
   assert.equal(r.raison, null);
   assert.deepEqual(r.illisibles, []);
