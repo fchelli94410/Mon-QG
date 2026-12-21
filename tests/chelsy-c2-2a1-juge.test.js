@@ -120,11 +120,11 @@ test('C2-2a1-8 : 2033-D I-A : ligne fin = début + dotations − reprises et col
   assert.equal(faux.cases['2033-D|626'].etat, 'illisible');
 });
 
-test('C2-2a1-9 : 249 cases du lot, chacune avec un état ; tolérance d\'arrondi ⌈termes non nuls / 2⌉', () => {
+test('C2-2a1-9 : 266 cases des lots 2a1 et 2a2-x1, chacune avec un état ; tolérance d\'arrondi ⌈termes non nuls / 2⌉', () => {
   const r = jugeLiasseA1(['DGFiP N° 2033-A-SD 2026', 'autre page'].join('\f'));
-  const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || (c.formulaire === '2033-C' && /^I/.test(c.cadre) && !/^III/.test(c.cadre)) || (c.formulaire === '2033-D' && c.cadre.startsWith('I-A'))).length;
-  assert.equal(attendu, 249);
-  assert.equal(Object.keys(r.cases).length, 249);
+  const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || c.formulaire === '2033-C' || (c.formulaire === '2033-D' && c.cadre.startsWith('I-A'))).length;
+  assert.equal(attendu, 266);
+  assert.equal(Object.keys(r.cases).length, 266);
   assert.ok(Object.values(r.cases).every((x) => ['imprime', 'vide-ancre', 'illisible'].includes(x.etat) && (x.etat !== 'illisible' || x.raison)));
   assert.equal(tolerance([0, 0]), 0);
   assert.equal(tolerance([3, 0, 4]), 1);
@@ -171,9 +171,15 @@ test('C2-2a1-11 : 2033-B : imprimées, vides ancrées, 312/314 relus, « dont »
   assert.equal(faux.cases['2033-B|234'].etat, 'illisible');
 });
 
+/** cadre III vide, même mise en page que la plaquette (ancre, en-têtes, détail 1 à 10, trois lignes de codes) */
+const CADRE_III_VIDE = ['   Valeur d\'actif *       Amortissements *        Valeur résiduelle', '                 Court terme *          Long terme',
+  `${' '.repeat(50)}1          2          3          19 %          0%`, ...Array.from({ length: 10 }, (_, i) => `   ${i + 1}`),
+  'TO TAL 578          580          582          584          586          581          587          589',
+  '   Plus-values taxables à 19 %          (1) 579          Régularisations 590          583          594          595',
+  '                    TOTAL          596          585          597          599'].join('\n');
 /** page 2033-C inventée (rangées de 4 codes, montants entre les codes) */
 function page2033C(/** @type {Record<string, number>} */ v) {
-  return ['DGFiP N° 2033-C2026', ...RANGEES_2033C.map((r) => '   Ligne d\'immobilisation   ' + r.map((c) => (v[c] ? `${c}   ${fr(v[c])}` : c)).join('          '))].join('\n');
+  return ['DGFiP N° 2033-C2026', ...RANGEES_2033C.map((r) => '   Ligne d\'immobilisation   ' + r.map((c) => (v[c] ? `${c}   ${fr(v[c])}` : c)).join('          ')), CADRE_III_VIDE].join('\n');
 }
 
 test('C2-2a1-12 : 2033-C I-II : imprimées, vides ancrées, ligne ou colonne fausse = vides illisibles', () => {
@@ -186,4 +192,28 @@ test('C2-2a1-12 : 2033-C I-II : imprimées, vides ancrées, ligne ou colonne fau
   const f = juge2033C(page2033C({ ...ok, '496': 529 })); // inventé
   assert.equal(f.cases['2033-C|400'].etat, 'illisible');
   assert.equal(f.cases['2033-C|496'].etat, 'illisible');
+});
+
+// Lot C2-2a2-x1 : tests qui cassent si un contrôle de 2a1 est retiré (mutants survivants de la relecture de 2a1)
+test('C2-2a1-13 : contrôles net N et actif net = passif : chacun seul faux est détecté', () => {
+  const net = juge2033A(page2033A(V, { net: { ...NET, '040': 480 } })); // inventé
+  assert.deepEqual(net.controles.filter((c) => !c.ok).map((c) => c.nom), ['net 040']);
+  const pass = juge2033A(page2033A({ ...V, '166': 500, '176': 500, '180': 2100 }, { net: NET })); // inventé
+  assert.deepEqual(pass.controles.filter((c) => !c.ok).map((c) => c.nom), ['actif net = passif']);
+});
+
+test('C2-2a1-14 : 2033-B : 312 différent du bénéfice de 310 = contrôle faux seul', () => {
+  const j = juge2033B(page2033B({ ...VB, '312': 500 })); // inventé
+  assert.deepEqual(j.controles.filter((c) => !c.ok).map((c) => c.nom), ['312 = bénéfice de 310']);
+});
+
+test('C2-2a1-15 : 2033-C I : contrôle de ligne seul faux, puis contrôle de colonne seul faux', () => {
+  const ok = { '480': 311, '482': 205, '486': 516 + 1, '490': 311, '492': 205, '496': 517 }; // inventé
+  // ligne 480 fausse, colonnes justes : 486 et 496 changés ensemble
+  const ligne = juge2033C(page2033C({ ...ok, '486': 523, '496': 523, '494': 0 })); // inventé
+  assert.ok(ligne.controles.some((c) => c.nom === 'ligne 480' && !c.ok));
+  assert.ok(!ligne.controles.some((c) => /^colonne/.test(c.nom) && !c.ok));
+  // colonne 490 fausse, lignes justes : un 2e poste imprimé sans que le total suive
+  const col = juge2033C(page2033C({ ...ok, '400': 211, '406': 211 })); // inventé
+  assert.deepEqual(col.controles.filter((c) => !c.ok).map((c) => c.nom).sort(), ['colonne 490', 'colonne 496']);
 });

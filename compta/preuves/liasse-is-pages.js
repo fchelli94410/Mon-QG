@@ -1,5 +1,5 @@
 // Lot C2-2a1 (21/12/2026, sous-plan C2-2a1 relu « pro », hors dépôt) : juge de la liasse IS des
-// sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A), lu sur le texte « pdftotext -layout » de la plaquette déposée.
+// sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A) ; lot C2-2a2-x1 (sous-plan relu « pro ») : 2033-C cadre III, lu sur le texte « pdftotext -layout » de la plaquette déposée.
 // Le juge ne prouve rien : il sert seulement à comparer. Fonctions pures, sans IA ni réseau. Les lecteurs LMNP de liasse-pages.js et
 // liasse.js sont réutilisés SANS modification ; l'actif de la 2033-A est relu par colonnes ici (lireLignesCodes y range le net dans la
 // colonne des amortissements quand ceux-ci sont vides).
@@ -10,10 +10,10 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a1';
+export const VERSION_JUGE_IS = 'juge-is-a2x1';
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
-  '2033-C': ['I - Immobilisations', 'II - Amortissements'], '2033-D': ['I-A - Provisions'] });
+  '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions'] });
 /** cases de la 2033-B absentes de CODES_2033B (cases « dont » et exonérations) : lues par code isolé ; vides jamais à 0 tant que la
  * formule de leur total (342, « dont » de 350) n'est pas confirmée sur la notice 2033-NOT-SD */
 export const B_EN_PLUS = ['986', '989', '138', '991', '992', '993', '987', '127', '181', '655', '641', '643', '645', '647', '648', '649', '990'];
@@ -23,8 +23,15 @@ const RANGEE_601 = ['601', '603', '605', '607'];
 const champsDe = (/** @type {string} */ l) => [...l.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ t: m[0], d: /** @type {number} */ (m.index), f: /** @type {number} */ (m.index) + m[0].length }));
 /** le champ est le code (seul, ou précédé d'un libellé qui ne finit pas par un chiffre) */
 const estCode = (/** @type {string} */ t, /** @type {string} */ code) => t === code || (t.endsWith(` ${code}`) && /[^\d\s]\s*$/.test(t.slice(0, -code.length - 1)));
-/** montant collé devant le code (« 734 042 ») : montant, sinon null */
-const colle = (/** @type {string} */ t, /** @type {string} */ code) => (t.endsWith(` ${code}`) && MONTANT.test(t.slice(0, -code.length - 1)) ? valeur(t.slice(0, -code.length - 1)) : null);
+/** montant collé devant le code (« 1 234 042 », « 1 234 ) 042 ») : préfixe ENTIER montant, sinon null ; un appel de renvoi « (2) »
+ * n'est jamais un montant */
+const colle = (/** @type {string} */ t, /** @type {string} */ code) => {
+  if (!t.endsWith(` ${code}`)) return null;
+  const p = t.slice(0, -code.length - 1).trim().replace(/\s+\)$/, ')');
+  return !/^\(\d\)$/.test(p) && MONTANT.test(p) ? valeur(p) : null;
+};
+/** libellé qui finit par un chiffre mais contient une lettre, suivi du code (« … col. 2 312 ») */
+const libelleCode = (/** @type {string} */ t, /** @type {string} */ k) => t.endsWith(` ${k}`) && /[A-Za-zÀ-ÿ]/.test(t.slice(0, -k.length - 1)) && !MONTANT.test(t.slice(0, -k.length - 1));
 export const tolerance = (/** @type {number[]} */ termes) => Math.ceil(termes.filter((x) => x).length / 2);
 const somme = (/** @type {Record<string, number>} */ o, /** @type {string[]} */ ks) => ks.reduce((t, k) => t + (o[k] || 0), 0);
 
@@ -104,10 +111,9 @@ export function lireCodesIsoles(texte, codes, arrets = []) {
   /** @type {Record<string, number>} */ const cases = {};
   /** @type {string[]} */ const illisibles = [];
   for (const k of codes) {
-    // code imprimé seul ou collé derrière un montant (« 4 349 314 » : 4 349 appartient au code d'avant, 314 est ce code)
+    // code imprimé seul ou collé derrière un montant (« 1 234 314 » : 1 234 appartient au code d'avant, 314 est ce code)
     // (ou libellé qui finit par un chiffre mais contient une lettre : « … col. 2 312 »)
-    const libelle = (/** @type {string} */ t) => t.endsWith(` ${k}`) && /[A-Za-zÀ-ÿ]/.test(t.slice(0, -k.length - 1)) && !MONTANT.test(t.slice(0, -k.length - 1));
-    const ou = lignes.flatMap((ch) => ch.map((c, i) => (estCode(c.t, k) || libelle(c.t) || colle(c.t, k) !== null ? ch.slice(i + 1) : null)).filter((x) => x));
+    const ou = lignes.flatMap((ch) => ch.map((c, i) => (estCode(c.t, k) || libelleCode(c.t, k) || colle(c.t, k) !== null ? ch.slice(i + 1) : null)).filter((x) => x));
     if (ou.length !== 1) { illisibles.push(k); continue; }
     /** @type {number[]} */ const vus = [];
     for (const c of /** @type {any[]} */ (ou[0])) {
@@ -125,7 +131,7 @@ export function lireCodesIsoles(texte, codes, arrets = []) {
  */
 export function montantsApres(texte, code, arrets) {
   const lignes = String(texte || '').split('\n').map(champsDe);
-  const ou = lignes.flatMap((ch) => ch.map((c, i) => (estCode(c.t, code) ? ch.slice(i + 1) : null)).filter((x) => x));
+  const ou = lignes.flatMap((ch) => ch.map((c, i) => (estCode(c.t, code) || libelleCode(c.t, code) ? ch.slice(i + 1) : null)).filter((x) => x));
   if (ou.length !== 1) return null;
   /** @type {number[]} */ const vus = [];
   for (const c of /** @type {any[]} */ (ou[0])) {
@@ -196,7 +202,7 @@ export function juge2033B(page) {
   const att = attendusDe('2033-B');
   if (!page) return { cases: etats('2033-B', att, {}, att, []), controles: [], erreur: 'page 2033-B introuvable ou en double' };
   const b = lireCases2033B(page), en = lireCodesIsoles(page, B_EN_PLUS, ['342', '350', '346', '344', '345']);
-  // 312 et 314 : « 312  4 349 314 » (montant de 312 collé au code 314) n'est pas lu par lireCases2033B : relu par code isolé
+  // 312 et 314 : « 312  1 234 314 » (montant de 312 collé au code 314) n'est pas lu par lireCases2033B : relu par code isolé
   const rb = lireCodesIsoles(page, ['312', '314'], ['316']);
   const lus = { ...b.cases, ...en.cases };
   /** @type {string[]} */ let ill = [...b.illisibles, ...en.illisibles];
@@ -228,15 +234,60 @@ function controlesTableau(/** @type {Record<string, number>} */ lus, /** @type {
   return ctl;
 }
 
+/** 2033-C cadre III : trois lignes imprimées (TO TAL 578, plus-values taxables / régularisations, TOTAL) */
+export const RANGEES_2033C_III = [['578', '580', '582', '584', '586', '581', '587', '589'], ['579', '590', '583', '594', '595'], ['596', '585', '597', '599']];
+const LIBELLES_ENTETE_III = ['Court terme *', 'Court terme', 'Long terme'];
+
+/**
+ * 2033-C cadre III (sous-plan C2-2a2-x1) : ancre « Valeur d'actif » unique avant la ligne de 578 ; lignes d'en-tête (chiffres seuls,
+ * champs en « % », libellés fixes) ; lignes de détail numérotées 1 à 10 sans autre chiffre ; aucun montant hors d'une ligne de code
+ * entre la ligne de 578 et celle de 596. Sinon les cases vides du cadre sont illisibles (jamais 0).
+ * @param {string} page
+ */
+export function lireCadreIII(page) {
+  const codes = RANGEES_2033C_III.flat();
+  const lignes = String(page || '').split('\n').map(champsDe);
+  const aCode = (/** @type {any[]} */ ch, /** @type {string} */ k) => ch.some((c) => estCode(c.t, k) || colle(c.t, k) !== null);
+  const ancres = lignes.map((ch, n) => (ch.some((c) => /Valeur d['’]actif/.test(c.t)) ? n : -1)).filter((n) => n >= 0);
+  const l578 = lignes.findIndex((ch) => aCode(ch, '578')), l596 = lignes.findIndex((ch) => aCode(ch, '596'));
+  if (ancres.length !== 1 || l578 <= ancres[0] || l596 < l578) return { cases: {}, illisibles: codes, raison: 'ancre « Valeur d’actif » absente, en double ou après la ligne 578' };
+  const r = lireLignesCodes(page, RANGEES_2033C_III);
+  /** @type {string[]} */ const fautes = [];
+  // en-tête puis détail 1 à 10 entre l'ancre et la ligne de 578
+  const bloc = lignes.slice(ancres[0] + 1, l578).filter((ch) => ch.length);
+  const i1 = bloc.findIndex((ch) => ch[0].d < 20 && ch[0].t === '1');
+  if (i1 < 0) fautes.push('ligne de détail 1 absente');
+  for (const ch of bloc.slice(0, i1 < 0 ? bloc.length : i1)) {
+    if (!ch.every((c) => /^\d$/.test(c.t) || /%$/.test(c.t) || LIBELLES_ENTETE_III.includes(c.t))) fautes.push('en-tête inconnu');
+  }
+  /** @type {string[]} */ const nums = [];
+  for (const ch of i1 < 0 ? [] : bloc.slice(i1)) {
+    if (ch[0].d < 20 && /^(?:[1-9]|10)$/.test(ch[0].t)) nums.push(ch[0].t); else if (/\d/.test(ch[0].t)) fautes.push('chiffre sur une ligne de détail');
+    if (ch.slice(1).some((c) => /\d/.test(c.t))) fautes.push('chiffre sur une ligne de détail');
+  }
+  if (i1 >= 0 && nums.join(',') !== '1,2,3,4,5,6,7,8,9,10') fautes.push('lignes de détail 1 à 10 absentes ou dans le désordre');
+  // montant hors d'une ligne de code : à gauche du premier code, ou sur une ligne sans code
+  for (const ch of lignes.slice(l578, l596 + 1)) {
+    const premier = ch.findIndex((c) => codes.some((k) => estCode(c.t, k) || colle(c.t, k) !== null));
+    if (ch.some((c, i) => MONTANT.test(c.t) && !/^\(\d\)$/.test(c.t) && (premier < 0 || i < premier))) fautes.push('montant hors d’une ligne de code');
+  }
+  const ill = new Set(r.illisibles);
+  if (fautes.length) for (const k of codes) if (!(k in r.cases) || r.cases[k] === 0) ill.add(k);
+  return { cases: r.cases, illisibles: [...ill], raison: fautes.length ? [...new Set(fautes)].join(', ') : null };
+}
+
 /** @param {string|null} page */
 export function juge2033C(page) {
   const att = attendusDe('2033-C');
   if (!page) return { cases: etats('2033-C', att, {}, att, []), controles: [], erreur: 'page 2033-C introuvable ou en double' };
-  const r = lireLignesCodes(page, RANGEES_2033C);
+  const r = lireLignesCodes(page, RANGEES_2033C), iii = lireCadreIII(page);
+  const lus = { ...r.cases, ...iii.cases };
   const immo = RANGEES_2033C.filter((x) => Number(x[0]) >= 400 && Number(x[0]) < 490), amort = RANGEES_2033C.filter((x) => Number(x[0]) >= 495 && Number(x[0]) < 570);
-  const ctl = [...controlesTableau(r.cases, immo, ['490', '492', '494', '496']), ...controlesTableau(r.cases, amort, ['570', '572', '574', '576']),
-    controle(r.cases, 'ligne 490', '496', [['490', 1], ['492', 1], ['494', -1]]), controle(r.cases, 'ligne 570', '576', [['570', 1], ['572', 1], ['574', -1]])];
-  return { cases: etats('2033-C', att, r.cases, r.illisibles, ctl), controles: ctl };
+  const ctl = [...controlesTableau(lus, immo, ['490', '492', '494', '496']), ...controlesTableau(lus, amort, ['570', '572', '574', '576']),
+    controle(lus, 'ligne 490', '496', [['490', 1], ['492', 1], ['494', -1]]), controle(lus, 'ligne 570', '576', [['570', 1], ['572', 1], ['574', -1]]),
+    // seule formule du cadre III tirée des libellés imprimés : valeur résiduelle = valeur d'actif − amortissements
+    controle(lus, '582 = 578 − 580', '582', [['578', 1], ['580', -1]])];
+  return { cases: etats('2033-C', att, lus, [...r.illisibles, ...iii.illisibles], ctl), controles: ctl, erreur: iii.raison ? `cadre III : ${iii.raison}` : undefined };
 }
 
 /** @param {string|null} page */
@@ -251,7 +302,7 @@ export function juge2033D(page) {
 }
 
 /**
- * Juge des 249 cases de ce lot sur le texte de la plaquette (pages séparées par \f).
+ * Juge des 266 cases des lots C2-2a1 et C2-2a2-x1 sur le texte de la plaquette (pages séparées par \f).
  * @param {string} texte
  */
 export function jugeLiasseA1(texte) {
