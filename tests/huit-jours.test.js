@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
 import * as api from '../api/_coeur/api.js';
-import { colonnes, nombres, NB_JOURS } from '../api/_coeur/huitJours.js';
+import { colonnes, nombres, vueHuit, NB_JOURS } from '../api/_coeur/huitJours.js';
 import { estimerRegle, avecRangs } from '../api/_coeur/estimations.js';
 import { ordreListe } from '../api/_coeur/regles.js';
 import { jourParis, ajouterJours } from '../api/_coeur/dates.js';
@@ -428,4 +428,45 @@ test('ECR3, ECR12, ECR13 : les études d’écran (ordinateur et téléphone) ci
     for (const m of ['J\'attends', 'Dossiers', 'Idées', 'WCAG', 'HIG']) assert.ok(t.replaceAll('’', '\'').includes(m), f + ' : ' + m);
   }
   assert.match(readFileSync(new URL('../docs/DECISIONS-AGENDA.md', import.meta.url), 'utf8'), /\| C123 \|[^\n]*cette délégation remplace « maquette validée par Franck avant le code » d'ECR12/);
+});
+
+test('C183 (ECR37) : les rendez-vous en tête par défaut ; une tâche posée au-dessus ou un rendez-vous descendu garde sa place ; jamais de changement de jour', async () => {
+  const { ordreTel } = await import('../public/jours-tel.js');
+  const base = baseMemoire({ qg_taches: ['A', 'B'].map((id) => ({ id, statut: 'ouverte', titre: 'Tâche inventée ' + id, date: J(1), cree_le: '2026-12-01T00:00:00Z' })), qg_relances: [], qg_historique: [] });
+  const c = coeur({ base, qui: 'test' });
+  const evenements = [['e1', '13:00'], ['e2', '16:45']].map(([id, h]) => ({ id, titre: 'Rendez-vous inventé ' + id, debut: `${J(1)}T${h}`, fin: `${J(1)}T18:00`, journee: false }));
+  const lire = async () => {
+    const d = await avecRangs(base, { taches: await base.lire('qg_taches'), relances: [] });
+    const v = await vueHuit(c, d, AUJ, { rdv: async () => ({ agenda: 'ok', evenements }), sources: async () => ({ manque: [], alertes: [] }), q: {} });
+    const j = v.jours[1]; return ordreTel(j.cartes, j.date, j.ordre_rdv).map((x) => x.id);
+  };
+  assert.deepEqual(await lire(), ['e1', 'e2', 'A', 'B']);
+  await api.agir({ action: 'glisser', id: 'B', jour: J(1), ids: ['B', 'A'], ordre: ['B', 'e1', 'e2', 'A'] }, c);
+  assert.deepEqual(await lire(), ['B', 'e1', 'e2', 'A'], 'tâche au-dessus des rendez-vous');
+  await api.agir({ action: 'glisser', rdv: true, id: 'e1', jour: J(1), ids: ['B', 'A'], ordre: ['e2', 'B', 'A', 'e1'] }, c);
+  assert.deepEqual(await lire(), ['e2', 'B', 'A', 'e1'], 'rendez-vous descendu en bas');
+  assert.equal((await api.agir({ action: 'glisser', rdv: true, id: 'e1', jour: J(2), ids: [], ordre: ['x'] }, c)).ok, false);
+});
+
+test('C183, relecture : ordre gardé avec une échéance fixe, une carte partie, un rendez-vous supprimé, une heure changée ; envois refusés', async () => {
+  const { ordreTel } = await import('../public/jours-tel.js');
+  const jour = J(1), code = (k) => Number(jour.replace(/-/g, '')) * 1000 + k;
+  const T = (id, k) => ({ id, genre: 'tache', ordre: k == null ? null : code(k) }), R = (id) => ({ id, genre: 'rdv' }), E = { id: 'ECH', genre: 'echeance', ordre: null };
+  const o = (cartes, l) => ordreTel(cartes, jour, l).map((x) => x.id);
+  assert.deepEqual(o([R('e1'), E, T('T', 1), T('U', 2)], ['T', 'e1', 'ECH', 'U']), ['ECH', 'T', 'e1', 'U'], 'M1 : la tâche reste au-dessus du rendez-vous');
+  const F = { ...E, glissable: false };
+  assert.deepEqual(o([R('e0'), F, T('T0', 1)], ['T0', 'ECH', 'e0']), ['ECH', 'T0', 'e0'], 'M1 bis : rendez-vous déjà sous l’échéance, tâche posée tout en haut');
+  assert.deepEqual(o([R('e0'), F, T('T0', 1)], ['ECH', 'e0', 'T0']), ['ECH', 'e0', 'T0'], 'rendez-vous posé juste sous l’échéance');
+  assert.deepEqual(o([R('e1'), T('N')], ['T1', 'e1']), ['e1', 'N'], 'M2 a : la carte partie ne compte plus');
+  assert.deepEqual(o([R('e2'), T('N')], ['e1', 'e2', 'T']), ['e2', 'N'], 'M2 b : rendez-vous supprimé dans Outlook');
+  assert.deepEqual(o([R('e1'), T('T2', 0), T('T1', 1)], ['T1', 'e1', 'T2']), ['T2', 'T1', 'e1'], 'M3 : « Monter » depuis la fiche');
+  assert.deepEqual(o([R('e2'), R('e1'), T('T', 0)], ['e1', 'e2', 'T']), ['e2', 'e1', 'T'], 'M4 : e1 repoussé dans Outlook passe après e2');
+  assert.deepEqual(o([R('e2'), R('e3'), R('e1'), T('T', 0)], ['*', 'e1', 'e2', 'T']), ['e3', 'e1', 'e2', 'T'], 'ordre des rendez-vous choisi à la main, un nouveau à son heure');
+  assert.deepEqual(o([R('e1'), R('e2'), T('A', 0), T('B', 1)], ['A', 'e1', 'e2', 'B']), ['A', 'e1', 'e2', 'B']);
+  const base = baseMemoire({ qg_taches: [{ id: 'A', statut: 'ouverte', titre: 'Tâche inventée', date: J(1), cree_le: '2026-12-01T00:00:00Z' }], qg_relances: [], qg_historique: [] }), c = coeur({ base, qui: 'test' });
+  const rdv = (x) => api.agir({ action: 'glisser', rdv: true, id: 'e1', jour: J(1), ids: ['A'], ordre: ['A', 'e1'], ...x }, c);
+  for (const x of [{ jour: '2026-99-99' }, { jour: J(9) }, { ordre: [{}] }, { id: 'A' }, { id: '' }]) assert.equal((await rdv(x)).ok, false, JSON.stringify(x));
+  assert.equal((await rdv({})).ok, true);
+  await api.agir({ action: 'glisser', id: 'A', jour: J(1), ids: ['A'], ordre: ['e1', 'A', {}, '*'] }, c);
+  assert.deepEqual((await base.etats('huit-ordre:'))[J(1)], ['*', 'e1', 'A'], 'textes seulement ; le choix fait sur les rendez-vous reste');
 });

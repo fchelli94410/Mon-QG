@@ -451,7 +451,8 @@ test('fraîcheur (A-5a-1b, relecture 2) : liasse relue en jsonb (clés réordonn
   assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: undefined } }, { ...e, finLmnp: panne })).raison, 'perimee', 'panne, sans empreinte rangée');
   assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: undefined }, { ...e, finLmnp: sig })).raison, 'perimee', 'liasse rangée sans fin_lmnp');
   assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: undefined } }, { ...e, finLmnp: sig })).raison, 'perimee', 'fin_lmnp sans empreinte (version d\'avant)');
-  assert.deepEqual(liasseAJour({ ...l, fin_lmnp: { erreur: 'x' } }, { ...e, finLmnp: sig }), { ok: true }, 'erreur rangée : rien de prouvé affiché');
+  // lot A-5a-1c1 : erreur rangée sans empreinte = périmée (avant : à jour même si ses sources changeaient)
+  assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { erreur: 'x' } }, { ...e, finLmnp: sig })).raison, 'perimee', 'erreur rangée sans empreinte');
   // une source changée DANS la valeur rangée (empreinte d'un autre état) = périmée
   assert.equal(/** @type {any} */ (liasseAJour({ ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: autres[0] } }, { ...e, finLmnp: sig })).raison, 'perimee');
   // jamais JSON.stringify d'un objet relu de jsonb pour la fraîcheur de fin_lmnp

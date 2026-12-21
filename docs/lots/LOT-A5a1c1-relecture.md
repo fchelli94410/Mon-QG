@@ -1,0 +1,6 @@
+Verdict : pro
+
+Lot A-5a-1c1 (fin d'année LMNP, suite des lots A-5a-1a et A-5a-1b) : fraîcheur et pannes de fin_lmnp. compta/preuves/fin-lmnp.js : finLmnpBase ne lève plus, quelle que soit la valeur lancée (texteErreur couvre null, undefined, objet sans prototype, toString ou message qui lève, message vide) ; en panne il range l'erreur avec l'empreinte canonique de ses sources. api/_compta_liasse_suivi.js : liasseAJour compare l'empreinte même quand fin_lmnp est en erreur (source changée = périmée). Découpé du lot A-5a-1c (2e relecture « non » sur les parties cessions et à-nouveaux, reprises aux lots A-5a-1c2 et A-5a-1c3).
+Relu en lecture seule par l'agent indépendant a39906e1a7daa9569 (Sonnet). Base e953ec39456f628b4f0fb2197675c1e49511e766, relu cc6f5d0f368bb6f0ac34d84c19bc75b8dacb213c.
+0 GRAVE, 0 MOYEN. FAIBLE : le repli de api/_compta_base.js range une erreur sans empreinte (chemin non atteint, finLmnpBase ne lève plus) ; une valeur BigInt injectée hors jsonb ferait lever l'empreinte (théorique) ; une panne durable de lecture laisse la liasse « à vérifier » (prudent) ; commentaire à renommer.
+Tests du lot 68/68 ; npm test complet (sur la série découpée) 5 652 réussis, 0 échec ; contrôle des montants 0 erreur.

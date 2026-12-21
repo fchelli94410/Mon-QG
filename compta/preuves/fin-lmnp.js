@@ -9,6 +9,9 @@
 // récursif) rangée avec le résultat (fin_lmnp.sources_sha) et recomparée par api/_compta_liasse_suivi.js › liasseAJour à
 // l'empreinte recalculée à la lecture (signatureFinLmnp) : une chaîne, que jsonb ne réordonne pas ; jamais JSON.stringify d'un objet
 // relu de qg_etat (Postgres réordonne les clés jsonb). Une source changée ou une panne de lecture rend la liasse « à vérifier ».
+// Lot A-5a-1c1 (MOYEN de la relecture du lot A-5a-1b ; FAIBLE de la relecture 1 du lot A-5a-1c) : finLmnpBase ne lève jamais : un
+// calcul en panne range { erreur (jamais vide), erreurs, sources, sources_sha }, et la fraîcheur compare l'empreinte même en erreur.
+// Tout objet lancé (null, undefined, Object.create(null), toString ou message qui lève) devient un texte (texteErreur), jamais une exception.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
@@ -24,6 +27,15 @@ const canonique = (v) => (Array.isArray(v) ? `[${v.map(canonique).join(',')}]` :
   ? `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonique(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
 /** empreinte canonique : indépendante de l'ordre des clés (valeur écrite ou relue de jsonb) @param {any} v */
 export const empreinteCanonique = (v) => sha(canonique(v));
+/** texte d'un objet lancé, sans jamais lever (Object.create(null), toString ou message piégé) ; vide ou illisible = défaut
+ * @param {any} x @param {string} defaut */
+export function texteErreur(x, defaut) {
+  try {
+    const m = x !== null && (typeof x === 'object' || typeof x === 'function') ? x.message : undefined;
+    const t = String(m || x);
+    return typeof t === 'string' && t.length ? t : defaut;
+  } catch { return defaut; }
+}
 const EMPREINTE_CFG = empreinteCanonique([CFG, req('../../config/liasse_is.json')]);
 
 /** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, precA: string | null }} e */
@@ -68,12 +80,17 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
         if (Number.isInteger(a.valeur.lignes) && fs.length === a.valeur.lignes) fecPrec = fs.map((/** @type {[string, any]} */ [, v]) => v);
         else erreurs.push('FEC de l\'an dernier : nombre de faits différent des lignes du jeu, non pris pour juge');
       }
-    } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${String(/** @type {any} */ (x).message || x).slice(0, 80)})`); }
+    } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${texteErreur(x, 'sans message').slice(0, 80)})`); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
   }
-  const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
-  const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
-  const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, cfg })]));
-  const src = sources({ fecPrecJeu, nuitsJeu, precA });
-  return { ouverture, cessions, part_privee, erreurs, sources: src, sources_sha: empreinteCanonique(src) };
+  const src = sources({ fecPrecJeu, nuitsJeu, precA }), sources_sha = empreinteCanonique(src);
+  try {
+    const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
+    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
+    const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, cfg })]));
+    return { ouverture, cessions, part_privee, erreurs, sources: src, sources_sha };
+  } catch (x) {
+    // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
+    return { erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160), erreurs, sources: src, sources_sha };
+  }
 }

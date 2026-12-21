@@ -244,7 +244,7 @@ téléphone avant (ECR12, C95)**.
   Annuler » 4 s ; le nombre du jour compte toutes les cartes non archivées, faites comprises (ECR24).
 - **Glisser (ECR23)** : souris = on tire ; doigt = appui long immobile 450 ms puis on tire (un balayage fait défiler). La
   carte se soulève et penche, une place vide la suit. Même jour = nouvelle place (TAC12) ; autre jour = nouvelle date
-  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous (son heure se change dans Outlook, C95) et une échéance due ou en retard (GAR2 : elle reste en tête) ne se glissent pas (ECR37) ; une échéance future se glisse comme les autres cartes. Glisser ne fusionne jamais deux cartes (ECR36).
+  (TAC11). Doublé dans la fiche par Monter, Descendre, « Déplacer à… ». Un rendez-vous (son heure se change dans Outlook, C95) et une échéance due ou en retard (GAR2 : elle reste en tête) ne se glissent pas (ECR37 ; C183, 21/12 : un rendez-vous change de place dans son jour) ; une échéance future se glisse comme les autres cartes. Glisser ne fusionne jamais deux cartes (ECR36).
 - **Archiver (ECR25)** : pendant le glisser, bande par-dessus le haut du tableau, une seule zone « Déposer ici pour
   archiver » (« Corbeille » retirée, C95 ; rien n'est supprimé) ; aussi « Archiver » dans la fiche ; « Annuler » 4 s.
 - **Ajouter sur place (ECR26)** : « + Ajouter une carte » ouvre une saisie dans la colonne ; Entrée ajoute à la date de la

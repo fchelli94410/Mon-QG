@@ -1,0 +1,12 @@
+{
+  "lot": "A5a1c1",
+  "objet": "fin d'année LMNP : fin_lmnp ne lève jamais et sa fraîcheur est comparée même en erreur",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a06a35c65a6f4398e, a5bdd8e2f71935ec0, ae7e21673bb3a8a0d",
+  "relecteur": "agent relecteur indépendant a39906e1a7daa9569",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e953ec39456f628b4f0fb2197675c1e49511e766",
+  "relu": "cc6f5d0f368bb6f0ac34d84c19bc75b8dacb213c",
+  "rapport": "docs/lots/LOT-A5a1c1-relecture.md",
+  "rapport_sha256": "43a9813861e9d0b5f22aad8e4029083026bc76b29a1174e14f958389329f7dc0"
+}

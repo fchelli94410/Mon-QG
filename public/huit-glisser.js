@@ -1,7 +1,7 @@
 // Mon QG — DC09 (TAC11, TAC12, ECR25, ECR37) : glisser une carte des 8 jours, à la souris ou au doigt (maquette validée).
 // Souris : la carte part après 6 px ; doigt : après 450 ms d'appui (sinon la planche défile). Une carte fantôme légèrement
 // penchée suit le pointeur ; une place vide montre où elle tombera. Lâcher sur une colonne = deposer(carte, colonne) ;
-// lâcher sur la bande du bas = archiver(id). Rendez-vous et échéance due ne bougent pas (data-glisse="0").
+// lâcher sur la bande du bas = archiver(id). Une échéance due ne bouge pas (data-glisse="0") ; un rendez-vous change de place dans son jour seulement (C183).
 import { carteSous, ecarter, sobre, COURBE } from './glisse-doux.js?v=1'; // C165
 const SEUIL = 6, APPUI = 450;
 const BORD = 70, VITE = 18; // défilement seul : à 70 px du bord, de plus en plus vite, 18 px par image au plus
@@ -62,6 +62,7 @@ export function brancherGlisser(racine, { deposer, archiver }) {
     g.fantome = g.li.cloneNode(true); g.fantome.className += ' h8-fantome'; g.fantome.style.width = r.width + 'px';
     document.body.appendChild(g.fantome);
     g.place = document.createElement('li'); g.place.className = 'h8-place'; g.place.style.height = r.height + 'px';
+    g.rdv = g.li.dataset.genre === 'rdv' ? g.li.closest('.h8-col') : null; // C183 : son jour se change dans Outlook
     g.li.after(g.place); g.li.hidden = true;
     g.planche = p; if (p) { g.x0 = p.scrollLeft; p.style.scrollSnapType = 'none'; } // le calage du navigateur ne tire pas la planche pendant le geste
     document.body.classList.add('h8-glisse');
@@ -82,12 +83,12 @@ export function brancherGlisser(racine, { deposer, archiver }) {
     const x = g.cx, y = g.cy, dans = (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     g.bouge = false;
     g.fantome.style.transform = `translate3d(${x - g.dx}px, ${y - g.dy}px, 0) rotate(2.5deg)`;
-    const arch = document.getElementById('h8-archive'), dessus = !!arch && dans(arch.getBoundingClientRect());
+    const arch = document.getElementById('h8-archive'), dessus = !!arch && !g.rdv && dans(arch.getBoundingClientRect());
     if (arch) arch.classList.toggle('dessus', dessus);
     if (dessus || g.seule || !g.planche || !dans(g.planche.getBoundingClientRect())) return;
     const col = [...g.planche.querySelectorAll('.h8-col')].find((c) => { const r = c.getBoundingClientRect(); return x >= r.left && x <= r.right; }); // toute la hauteur : une colonne courte reçoit aussi
-    if (!col) return;
-    const liste = col.querySelector('.h8-cartes'), apres = carteSous([...liste.querySelectorAll(':scope > .h8-carte:not([hidden]):not([data-genre="rdv"])')], y); // jamais au-dessus d'un rendez-vous (ils restent en tête)
+    if (!col || (g.rdv && col !== g.rdv)) return;
+    const liste = col.querySelector('.h8-cartes'), apres = carteSous([...liste.querySelectorAll(':scope > .h8-carte:not([hidden])')], y); // C183 : au-dessus d'un rendez-vous aussi
     if (g.place.parentElement === liste && suivante(g.place) === apres) return; // déjà là : rien à refaire
     ecarter([g.place.parentElement, liste], () => { if (apres) liste.insertBefore(g.place, apres); else liste.appendChild(g.place); });
   }

@@ -144,6 +144,20 @@ for (const vue of [{ width: 1903, height: 1000 }, { width: 1269, height: 900 }])
     await pg.click('#t-annuler'); await pg.waitForTimeout(900);
     verifier(await pg.locator(`${c1}.faite`).count() === 1, `${L} C166 : « Annuler » la remet, cochée`);
   }
+  // C183 : un rendez-vous est en tête, mais une tâche se pose au-dessus de lui et lui-même descend ; l'ordre reste après relecture ; jamais dans un autre jour
+  {
+    const colD = `.h8-col[data-jour="${demain}"]`, ordreD = () => pg.locator(`${colD} .h8-carte`).evaluateAll((l) => l.map((x) => x.dataset.id));
+    const tirer = async (id, vers) => { const q = await pg.locator(`${colD} .h8-carte[data-id="${id}"]`).boundingBox(); await pg.mouse.move(q.x + 60, q.y + 12); await pg.mouse.down(); await pg.mouse.move(q.x + 70, q.y + 24, { steps: 4 }); await pg.mouse.move(vers.x, vers.y, { steps: 12 }); await pg.waitForTimeout(200); await pg.mouse.up(); await pg.waitForTimeout(900); };
+    const o0 = await ordreD(), r0 = await pg.locator(`${colD} .h8-carte[data-genre="rdv"]`).boundingBox();
+    await tirer('t4', { x: r0.x + 60, y: r0.y + 3 }); const o1 = await ordreD();
+    verifier(o0[0] === 'e1' && o1[0] === 't4' && o1[1] === 'e1', `${L} C183 : une tâche se pose au-dessus d'un rendez-vous (${o0} -> ${o1})`);
+    await pg.reload(); await pg.waitForSelector(`${colD} .h8-carte`); await pg.waitForTimeout(500);
+    verifier((await ordreD())[0] === 't4', `${L} C183 : l'ordre est gardé après avoir rouvert la page`);
+    const h = await pg.locator(`${colD} .h8-carte[data-id="t4"]`).boundingBox(); await tirer('e1', { x: h.x + 60, y: h.y + 3 });
+    verifier((await ordreD())[0] === 'e1' && monde.journal.at(-1).rdv === true, `${L} C183 : un rendez-vous change de place dans son jour`);
+    const ailleurs = await pg.locator(`.h8-col[data-jour="${ajouterJours(auj, 2)}"]`).boundingBox(); if (ailleurs) await tirer('e1', { x: ailleurs.x + 40, y: ailleurs.y + 80 });
+    verifier((await ordreD()).includes('e1'), `${L} C183 : un rendez-vous ne change pas de jour`);
+  }
   // TAC11 : glisser t4 (demain) vers J+2
   const cible = ajouterJours(auj, 2);
   await pg.locator(`.h8-col[data-jour="${cible}"]`).scrollIntoViewIfNeeded(); await pg.waitForTimeout(400);
