@@ -232,3 +232,10 @@ test('FCI31b1-15 (lot 31b1-bis) : TOTAL après un saut de page ; « * » d\'auto
   const r = await rangerDocuments('at', 2025, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI');
   assert.equal(r.aProuver, 1); assert.equal(r.trous, 0); assert.equal(r.complet, true);
 });
+
+test('FCI31b1-16 (lot Chelsy-37a) : n° imprimé « /facture N° » en minuscule (commission de mouvement CA) relié comme « Facture N° »', () => {
+  const j = juge([B('b1', '2025-11-04', -500, `04.11 Cotis Offre Pro | ¨ | /facture N°${N1}`)], [F('fait:1', N1, 500, '2025-11-03')]);
+  assert.equal(j.lignes[0].statut, 'reliee');
+  const k = juge([B('b1', '2025-11-04', -500, `04.11 Cotis Offre Pro | /facture N°${N1} Facture N°${N2}`)], [F('fait:1', N1, 500, '2025-11-03')]);
+  assert.match(k.lignes[0].raison, /plusieurs n°/);
+});
