@@ -2,7 +2,7 @@
 // Robot « Journal de banque », étape « pièces et journal d'une entité » (lot C1, 21/12/2026, plan chelsy/plan-c1.md v3). Sans IA.
 //   node compta/preuves/pieces-entite.mjs --an=2025 --entite=CHELSY
 // 1. FEC de N-1 de l'entité en faits (op=fecfaits&entite, ouverture) ;
-// 2. grand livre du cabinet et relevé annuel du DAT en faits (op=piecesentite, même échange que les avis : l'appli renvoie les PDF
+// 2. grand livre du cabinet, relevé annuel du DAT, factures, relevé du notaire et plaquette IS (liasse, lot C2-2a4b) en faits (op=piecesentite, même échange que les avis : l'appli renvoie les PDF
 //    non rangés, le robot renvoie leur texte, pdftotext -layout ou OCR si scanné) ;
 // 3. journal en partie double de l'exercice et comparaison au grand livre (op=journalentite).
 // Journal PUBLIC : comptes seulement, aucun montant ni nom. Code 1 si l'appli refuse ou si un contrôle du journal est faux.
@@ -13,7 +13,9 @@ import { createRequire } from 'node:module';
 
 const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json');
 
-export const SORTES = ['gl', 'dat', 'fac', 'not'];
+export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse'];
+/** sortes facultatives : sans réglage pour l'entité, sautées avec une ligne de journal (lot C2-2a4b) ; les autres sans réglage = erreur */
+const FACULTATIVES = ['liasse'];
 
 /** @param {number} an @param {string} entite @param {string} sorte @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] @param {(o: Buffer) => string} [ocr] */
 export async function rangerPieces(an, entite, sorte, appel = appli, log = console.log, lire = texteDuPdf, ocr = texteOcrColonnes) {
@@ -38,13 +40,16 @@ export async function rangerPieces(an, entite, sorte, appel = appli, log = conso
   return 0;
 }
 
-/** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] */
-export async function journalEntite(an, entite, appel = appli, log = console.log) {
+/** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {any} [cfg] */
+export async function journalEntite(an, entite, appel = appli, log = console.log, cfg = JOURNAL) {
   const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
   if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
   log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
   let c = 0;
-  for (const s of SORTES) c = Math.max(c, await rangerPieces(an, entite, s, appel, log));
+  for (const s of SORTES) {
+    if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
+    c = Math.max(c, await rangerPieces(an, entite, s, appel, log));
+  }
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
