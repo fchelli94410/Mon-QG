@@ -1,0 +1,12 @@
+{
+  "lot": "A5a1b",
+  "objet": "fin d'année LMNP : branchement en base de fin_lmnp et fraîcheur par empreinte canonique",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a2384679abe48a96e, aa939f3c6662915d4, af028bdac7b874960, ae94bb3be667faae1",
+  "relecteur": "agent relecteur indépendant a770d1b6abcc0ba90",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a5ba568b77806e79c4737bcd60dd008eb8ddb5cb",
+  "relu": "abc7bc51490c30cc8d41a606334c607f79830c19",
+  "rapport": "docs/lots/LOT-A5a1b-relecture.md",
+  "rapport_sha256": "553208073ce961dadb9dbbaf6aff2848a85d45d6a76c5b6967e776ade294efda"
+}

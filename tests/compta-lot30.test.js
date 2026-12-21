@@ -154,7 +154,7 @@ test('relecture G2 : liasse en base périmée si les tableaux changent (signatur
   const b = readFileSync('api/_compta_base.js', 'utf8');
   assert.match(b, /prets_sig: jr \? jr\.sig \|\| null : null/);
   assert.match(readFileSync('api/_compta_liasse_suivi.js', 'utf8'), /\(l\.prets_sig \|\| null\) !== \(jr \? jr\.sig \|\| null : null\)/); // lot 38 : fraîcheur partagée
-  assert.match(b, /liasseAJour\(l, \{ version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr \}\)/);
+  assert.match(b, /liasseAJour\(l, \{ version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr(, finLmnp)? \}\)/); // lot A-5a-1 : + sources de fin_lmnp
   assert.match(b, /etatLire\(`base-juge-prets:\$\{an\}`\)\]\);\n\s+const \{ acc/);
 });
 

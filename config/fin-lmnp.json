@@ -1,0 +1,82 @@
+{
+  "_source": "Lot A-5a-1 (21/12/2026, feuille de route LMNP 2025, actions 57, 58 et 25 ; docs/PLAN-RECONSTRUCTION.md, étape 6). Règles et LISTES FERMÉES des raisons de compta/preuves/a-nouveaux.js (ouverture), compta/preuves/cessions.js (cessions et sorties d'actifs) et compta/preuves/part-privee.js (part privée d'un bien à usage mixte). Aucun montant, nom, numéro de compte bancaire ni adresse ici (dépôt public) ; les données réelles sont lues dans la base par le serveur.",
+  "ouverture": {
+    "version": "ouverture-3",
+    "regle": "à-nouveaux de l'exercice (lignes des journaux d'ouverture du FEC, config/liasse_is.json › journauxOuverture) = clôture du bilan de l'an dernier déposé (PCG art. 112-2 : bilan d'ouverture = bilan de clôture avant répartition) : compte par compte au centime sur le FEC de l'an dernier (compta/faits/journal.js › aNouveauxDuFec), sinon case par case à l'euro sur la page 2033-A de la plaquette de l'an dernier (colonne N, lecteurs compta/preuves/liasse-pages.js ; comptes groupés par api/_liasse_is.js › classer avec les règles config/liasse_is.json › bilan) ; jamais une valeur supposée",
+    "raisons": {
+      "fec-exercice-absent": "FEC de l'exercice pas encore rangé en faits (robot « Comptes intermédiaires ») : aucune ouverture lue",
+      "aucun-a-nouveau": "FEC de l'exercice sans aucune ligne d'un journal d'ouverture : ouverture non lue",
+      "a-nouveau-date": "ligne d'ouverture datée d'un autre jour que le 1er jour de l'exercice",
+      "a-nouveau-classe-6-7": "à-nouveau sur un compte de charge ou de produit (classes 6 et 7) : un bilan d'ouverture n'en porte aucun",
+      "bilan-precedent-non-lu": "ni FEC de l'an dernier rangé en faits, ni page 2033-A de la plaquette de l'an dernier rangée (robot « Classement », config/liasses-deposees.json › precedente)",
+      "case-illisible": "case du bilan de l'an dernier illisible sur la page 2033-A rangée",
+      "compte-sans-case": "compte d'ouverture qu'aucune règle de config/liasse_is.json › bilan ne range dans une case",
+      "centime-non-prouvable": "bilan de l'an dernier lu sur la liasse (montants en euros) : compte égal à l'euro par sa case seulement, le centime demande le FEC de l'an dernier",
+      "ecart-montant": "montant d'ouverture différent de la clôture de l'an dernier (écart listé)",
+      "absent-ouverture": "compte ou case de la clôture de l'an dernier sans à-nouveau dans l'exercice",
+      "absent-cloture": "compte ouvert dans l'exercice absent de la clôture de l'an dernier",
+      "aucun-solde-juge": "aucun compte ni aucune case jugé : tous les soldes d'ouverture et de clôture de l'an dernier sont nuls, rien n'est prouvé",
+      "plusieurs-comptes-par-case": "plusieurs comptes d'ouverture rangés dans la même case du bilan de l'an dernier : la case est jugée à l'euro, pas chaque compte (des comptes qui se compensent passeraient), le compte demande le FEC de l'an dernier",
+      "tiers-non-compares": "compte à tiers (n° auxiliaire) dans le FEC de l'an dernier, mais le FEC de l'exercice reçu sans ses tiers : comparé au compte seulement (des tiers qui se compensent passeraient), jamais égal",
+      "fec-precedent-illisible": "FEC de l'an dernier rangé en faits mais illisible par le moteur commun (compta/faits/journal.js › aNouveauxDuFec : compte illisible ou hors classes 1 à 7) : non pris pour juge"
+    },
+    "cases_hors_ouverture": {
+      "totaux": ["044", "048", "096", "098", "110", "112", "142", "176", "180"],
+      "source": "lignes de total du formulaire 2033-A-SD (n° 15948*08, notice 2033-NOT-SD ; source citée dans config/liasse_is.json › source) : actif 044/048 « Total I », 096/098 « Total II », 110/112 « Total général » ; passif 142 « Total I », 176 « Total III », 180 « Total général ». Les cases « dont » sont lues dans config/liasse_is.json › dont. Un total se recalcule, il ne s'ouvre pas"
+    }
+  },
+  "cessions": {
+    "version": "cessions-3",
+    "regle": "aucune cession si : 0 crédit de banque de l'exercice au libellé de notaire ou de vente sans règle de classement autorisée (cessions.classement_credit) ou en attente de pièce, 0 écriture du FEC de l'exercice hors à-nouveaux sur un compte de sortie (675, 775) ni au crédit d'un compte d'immobilisation brute ; toute sortie demande son acte (PCG art. 214-19 et 221-1 ; CGI art. 39 duodecies et 151 septies) ; renvoi 184 et diminutions de la 2033-C de la liasse déposée lus en comparaison seulement",
+    "motifs_credit": ["\\bnotari", "\\bnotair", "\\bnot\\.? ?(?:me|maitre)\\b", "\\betudes?\\b", "\\bscp\\b", "\\bme\\.? +[a-z]{2,}", "\\bmaitre\\b", "\\bmtre\\b", "\\bventes?\\b", "\\bvtes?\\b", "\\bcessions?\\b", "\\bprix\\b", "\\bsequestres?\\b", "\\bacquereurs?\\b", "\\bmutations?\\b"],
+    "motifs_credit_source": "relecture 1 du lot A-5a-1a (21/12/2026, GRAVE) : les motifs étroits laissaient passer « VIR ETUDE NOTARIALE », « VIR SCP », « VIR NOTARIAT », « VIR ME … PRIX », « VIR VENTES », « VIR CESSIONS », « VIR VTE ». Radicaux au plus prudent, testés sur le libellé en minuscules sans accents (é = e) : notari, notair, étude, SCP, « ME » + nom, maître, vente(s), vte, cession(s), prix (de vente), séquestre, acquéreur, mutation. Un faux positif ne fait que demander un classement autorisé ; un oubli ferait passer une cession",
+    "seuil_credit_non_classe": {
+      "centimes": 0,
+      "source": "relecture 1 du lot A-5a-1a (21/12/2026, GRAVE) : un prix de cession peut arriver sous un libellé qu'aucun motif ne voit ; tout crédit de banque de l'exercice SANS règle de classement (ou en attente de sa pièce) au-dessus de ce seuil compte « non classé ». Aucun texte ni aucune pièce lue ne fixe un montant plancher de prix de cession : seuil le plus prudent, 0 centime (tout crédit non classé). Le relever demande sa source écrite ici"
+    },
+    "comptes_sortie": ["675", "775"],
+    "comptes_immobilisation": ["20", "21", "22", "23", "26", "27"],
+    "codes_diminutions": ["404", "414", "424", "434", "444", "454", "464", "474", "484", "494"],
+    "code_cedees": "184",
+    "actes": {},
+    "classement_credit": {
+      "types": [],
+      "regles": [],
+      "source": "relecture 1 du lot A-5a-1 (21/12/2026) : une règle large (perso, interne, intermédiaire, lmnp…) ne prouve pas qu'un crédit de notaire ou de vente n'est pas un prix de cession ; seuls les types ou identifiants de règle listés ici classent un tel crédit, chacun ajouté avec la pièce lue qui le justifie. Liste vide = tout crédit de notaire ou de vente est « non classé » (bloquant)"
+    },
+    "raisons": {
+      "fec-exercice-absent": "FEC de l'exercice pas encore rangé en faits : aucune preuve d'absence de cession",
+      "banque-absente": "lignes de banque classées de l'exercice absentes (robot « Classement ») : aucune preuve d'absence de cession",
+      "credit-non-classe": "crédit de notaire ou de vente sans règle de classement autorisée (config/fin-lmnp.json › cessions.classement_credit), ou crédit sans règle au-dessus du seuil (cessions.seuil_credit_non_classe), ou dont la catégorie attend sa pièce",
+      "fec-ligne-non-datee": "ligne de FEC non datée (date absente ou illisible, format AAAA-MM-JJ attendu) : impossible de dire si elle est de l'exercice, aucune preuve d'absence de cession",
+      "banque-ligne-non-datee": "crédit de banque non daté (date absente ou illisible, format AAAA-MM-JJ attendu) : impossible de dire s'il est de l'exercice, aucune preuve d'absence de cession",
+      "acte-absent": "sortie d'actif sans acte déclaré pour l'exercice (config/fin-lmnp.json › cessions.actes)",
+      "acte-non-lu": "acte déclaré pour l'exercice mais pas encore lu par programme (lecteur à coder avec la 1re pièce réelle)",
+      "diminution-lue-sans-sortie": "la liasse déposée imprime une cession ou une diminution d'immobilisation alors qu'aucune sortie n'est trouvée"
+    }
+  },
+  "part_privee": {
+    "version": "part-privee-2",
+    "regle": "part privée d'un bien à usage mixte : jamais une clé déduite ; clé « à prouver » tant que les nuits de toutes les plateformes du bien ne sont pas complètes (jeu « nuits »), que la surface louée de l'exercice n'est pas prouvée et que la règle de clé n'est pas écrite avec sa source (BOI-BIC-CHAMP-40-20 § 59 : charges de la période d'usage privé extournées) ; taux du cabinet lus dans les libellés du FEC, affichés en comparaison seulement (« lu-cabinet »)",
+    "biens": {
+      "saint-maurice": {
+        "bien_nuits": "saintmaurice",
+        "motif_fec": "\\bST\\.? ?MAURICE\\b|\\bSAINT[- ]MAURICE\\b",
+        "surface": { "prouvee": false, "raison": "surface louée de l'exercice non prouvée : fournir la pièce en vigueur pendant l'exercice qui fixe la surface louée (bail, mandat ou acte), à chercher dans le dossier du bien (chercher_document)" },
+        "regle_cle": null
+      }
+    },
+    "motifs_taux": {
+      "motifs": ["(?<![\\d.,])(?<taux>0[.,]\\d{1,4})(?![\\d.,%])", "(?<![\\d.,/])(?<taux>\\d{1,3}/36[56])(?!\\d)", "\\b(?:qp|q\\.p\\.|quote[- ]part|prorata|part privee|part pro|usage prive)\\s*:?\\s*(?<taux>\\d{1,3}(?:[.,]\\d{1,2})? ?%)"],
+      "source": "relecture 1 du lot A-5a-1a (21/12/2026, FAIBLE) : « NN % » seul n'est pas un taux du cabinet (TVA 20 %, 5,5 %). Formes lues, sur le libellé en minuscules sans accents : quote-part décimale (0,33 ou 0.33), jours sur l'année (120/365, 120/366), pourcentage seulement derrière un mot de quote-part (QP, quote-part, prorata, part privée, part pro, usage privé). Groupe nommé « taux » = valeur lue. Forme non listée = non lue (rien n'est deviné) : à compléter avec sa source quand un libellé réel du cabinet en montre une autre"
+    },
+    "raisons": {
+      "nuits-non-rangees": "jeu « nuits » de l'exercice absent, ou bien absent du jeu (robot « Comptes intermédiaires »)",
+      "nuits-incompletes": "nuits de l'exercice incomplètes : au moins une plateforme du bien sans source pour un mois (pièce à fournir listée)",
+      "nuits-a-verifier": "nuits de l'exercice à vérifier (chevauchement, mois trop plein, réservation douteuse)",
+      "surface-non-prouvee": "surface louée de l'exercice non prouvée par une pièce",
+      "regle-cle-non-ecrite": "règle de calcul de la clé non écrite avec sa source officielle (à coder dans un lot avec son test)",
+      "regle-cle-non-codee": "règle de clé écrite en config mais pas encore codée : aucune clé calculée"
+    }
+  }
+}
