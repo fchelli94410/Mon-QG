@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy37e2b",
+  "objet": "charge de la provision consommée du notaire écrite quand les conditions du lot 37e-2a tiennent (feuille de route action 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a5e5d2cd6c7a23aa8",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "64890a59a68faa882c8d2910d7eea4cb89f07b36",
+  "relu": "f8acd0f284c4e533600ff52d5a66de91d7ffff48",
+  "rapport": "docs/lots/LOT-chelsy37e2b-relecture.md",
+  "rapport_sha256": "8703dca110eb281fe43ef7f53a3dfb0c81d8a923055b23265ccefc9ed8d2f388"
+}
