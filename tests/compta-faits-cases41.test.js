@@ -30,7 +30,7 @@ const BANQUE = [
 const base = () => ({
   decl: decl({ '2TR': 3000, '4BA': 100000, '6DE': 40000, '8HW': 50000, '8HX': 15000, '8UU': 'X', avance: 20000 }),
   ifu: { cases: [{ case: '2TR', statut: 'juste' }] },
-  avis: avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 20000 }),
+  avis: avis({ acomptes_ir: -50000, acomptes_csg_crds: -12000, acomptes_psol: -3000, avance: 20000 }),
   avisAvant: avant({ [AN]: 40000 }),
   banque: BANQUE, regles: REGLES, connues: CONNUES
 });
@@ -53,10 +53,10 @@ test('41c : banque ≠ 8HW + 8HX = écart ; acompte de l\'avis ≠ case = écart
   const e = base(); e.banque = BANQUE.filter((x) => x.id !== 'c|r|2');
   const r = statutsCases41(AN, e);
   assert.equal(statut(r, '8HW').statut, 'écart'); assert.equal(statut(r, '8HX').statut, 'écart');
-  const e2 = base(); e2.avis = avis({ acomptes_ir: -44000, acomptes_psol: -16000, avance: 20000 });
+  const e2 = base(); e2.avis = avis({ acomptes_ir: -44000, acomptes_csg_crds: -13000, acomptes_psol: -3000, avance: 20000 });
   const r2 = statutsCases41(AN, e2);
   assert.equal(statut(r2, '8HW').statut, 'écart'); assert.equal(statut(r2, '8HX').statut, 'écart');
-  const e3 = base(); e3.avis = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 21000 });
+  const e3 = base(); e3.avis = avis({ acomptes_ir: -50000, acomptes_csg_crds: -12000, acomptes_psol: -3000, avance: 21000 });
   assert.equal(statut(statutsCases41(AN, e3), 'avance').statut, 'écart');
   const e4 = base(); e4.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
   assert.equal(statut(statutsCases41(AN, e4), 'avance').statut, 'écart');
@@ -80,7 +80,7 @@ test('41c : source absente ou douteuse = à prouver (jamais juste contre rien)',
   assert.equal(statut(sans({ avisAvant: ill }), '6DE').statut, 'à prouver');
   assert.equal(statut(sans({ avisAvant: avant({ [AN]: 41000 }) }), '6DE').statut, 'écart');
   // acompte lu deux fois sur l'avis
-  const a2 = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 20000 }); a2.lecture.fois.acomptes_ir = 2;
+  const a2 = avis({ acomptes_ir: -50000, acomptes_csg_crds: -12000, acomptes_psol: -3000, avance: 20000 }); a2.lecture.fois.acomptes_ir = 2;
   assert.equal(statut(sans({ avis: a2 }), '8HW').statut, 'à prouver');
   // case de la déclaration illisible ou imprimée deux fois ; 8HX illisible rend 8HW à prouver
   const d = base().decl; d.lecture.fois['6DE'] = 2;
@@ -96,11 +96,16 @@ test('41c : statut IFU repris du jeu « ifu » (écart compris) ; avance 0 sans 
   const e = base(); e.ifu = { cases: [{ case: '2TR', statut: 'écart', raison: 'somme différente' }] };
   const r = statutsCases41(AN, e);
   assert.equal(statut(r, '2TR').statut, 'écart'); assert.match(statut(r, '2TR').raison, /^IFU : /);
-  const e2 = base(); e2.decl.lecture.cases.avance = 0; e2.avis = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 0 }); e2.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
+  const e2 = base(); e2.decl.lecture.cases.avance = 0; e2.avis = avis({ acomptes_ir: -50000, acomptes_csg_crds: -12000, acomptes_psol: -3000, avance: 0 }); e2.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
   assert.equal(statut(statutsCases41(AN, e2), 'avance').statut, 'juste');
   // relecture 41c (GRAVE) : sans crédit lu et case à 0, une avance imprimée sur l'avis reste un écart
   const e4 = base(); e4.decl.lecture.cases.avance = 0; e4.banque = BANQUE.filter((x) => x.id !== 'c|r|5');
   assert.equal(statut(statutsCases41(AN, e4), 'avance').statut, 'écart');
+  // 8HX = CSG-CRDS + PSOL de l'avis (PSOL seul ≠ 8HX : écart si on l'oubliait) ; une colonne absente = à prouver
+  const e6 = base(); e6.avis = avis({ acomptes_ir: -50000, acomptes_psol: -15000, avance: 20000 });
+  assert.equal(statut(statutsCases41(AN, e6), '8HX').statut, 'à prouver');
+  const e7 = base(); e7.avis = avis({ acomptes_ir: -50000, acomptes_csg_crds: 0, acomptes_psol: -15000, avance: 20000 });
+  assert.equal(statut(statutsCases41(AN, e7), '8HX').statut, 'juste');
   // 8HX imprimée deux fois : 8HW non prouvée non plus
   const e5 = base(); e5.decl.lecture.fois['8HX'] = 2;
   assert.equal(statut(statutsCases41(AN, e5), '8HW').statut, 'à prouver');
