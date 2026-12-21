@@ -1,5 +1,5 @@
 {
-  "_source": "Lot base 2 (21/12/2026, plan de la base v4 § 7) : version de chaque lecteur qui range des faits (api/_faits.js). Changer la version = nouveaux faits à côté des anciens (ajout seul), jamais un remplacement. Lot base 4a : « releves » = valeurs imprimées des relevés de banque (soldes, totaux, période, carte à débit différé), lues par compta/preuves/releves.js (releves-2). Lot FCI-31b-1 : « relevefactures » = relevé de factures (frais bancaires) du Crédit Agricole, compta/faits/releve-factures.js.",
+  "_source": "Lot base 2 (21/12/2026, plan de la base v4 § 7) : version de chaque lecteur qui range des faits (api/_faits.js). Changer la version = nouveaux faits à côté des anciens (ajout seul), jamais un remplacement. Lot base 4a : « releves » = valeurs imprimées des relevés de banque (soldes, totaux, période, carte à débit différé), lues par compta/preuves/releves.js (releves-2). Lot FCI-31b-1 : « relevefactures » = relevé de factures (frais bancaires) du Crédit Agricole, compta/faits/releve-factures.js ; v2 (21/12) : TOTAL du détail lu après un saut de page.",
   "fec": "fec-v1",
   "abritel": "abritel-v1",
   "gerant": "gerant-v5",
@@ -12,5 +12,5 @@
   "avis": "avis-v2",
   "declaration": "declaration-v1",
   "ifu": "ifu-v1",
-  "relevefactures": "releve-factures-ca-v1"
+  "relevefactures": "releve-factures-ca-v2"
 }
