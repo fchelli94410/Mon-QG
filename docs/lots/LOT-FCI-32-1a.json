@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-32-1a",
+  "objet": "cases de TVA par trimestre (jeu tva-<entité>) depuis le classement, statut maximum a-comparer, sans paiement",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant aac4d8689f8d0b9d2 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c9cfdb50ae0ff0255d8e779d2f2daf4afbbabefb",
+  "relu": "2b9f6dd67050b251c116673924095e206d89f169",
+  "rapport": "docs/lots/LOT-FCI-32-1a-relecture.md",
+  "rapport_sha256": "e11bd7717945830dbed12a4f5f2bef205d80d7d66e741cb56500b487bb0bfbe7"
+}
