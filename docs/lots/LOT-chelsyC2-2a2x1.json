@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a2x1",
+  "objet": "juge de la liasse IS : 2033-C cadre III (17 cases), montant collé au code, tests des mutants de 2a1 (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a280b5f999161a9c3 (relecture 2 : a16c952bcaeee9e32)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "37d4bb91fc90289bd01ccb9cc40c7a7af78ecd0e",
+  "relu": "ba06efc38b14ecabfeb82e380d749e1dbd377d41",
+  "rapport": "docs/lots/LOT-chelsyC2-2a2x1-relecture.md",
+  "rapport_sha256": "98aa6045d4859637f20f9902a695d7c4be40e4f0eee96aa56a22dbe896484b58"
+}
