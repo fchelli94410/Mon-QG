@@ -250,3 +250,15 @@ test('action 39 (relecture 4) : un signe collé aux points de conduite garde sa 
   const [k] = /** @type {[string, any]} */ (r.faits.find(([, v]) => v.champs.etiquette === 'solde_ir'));
   assert.equal(t.slice(Number(/:o(\d+):/.exec(k)?.[1])).match(/^\d+/)?.[0], '290');
 });
+
+test('action 39 (relecture 5) : tout tiret ou parenthèse inconnus, colonne manquante, date collée à d\'autres chiffres = illisible', () => {
+  for (const csg of ['\u00ad        30', '\u2010        30', '\u2011        30', '\u2012        30', '\u2015        30', '\ufe63        30', '\uff0d        30', '\u2043        30', '( 30 )']) {
+    const r = faitsAvis({ texte: avisFictif({ csg }), octetsSha: S, nom: 'a', id: 'i' });
+    assert.ok(r.aProuver.some((a) => a.cle === 'csg_deductible'), JSON.stringify(csg));
+  }
+  const une = faitsAvis({ texte: avisFictif().replace('compte bancaire :        -   12      -    8', 'compte bancaire :                    -    8'), octetsSha: S, nom: 'a', id: 'i' });
+  assert.ok(une.aProuver.some((a) => a.cle === 'acomptes_csg_crds') && une.aProuver.some((a) => a.cle === 'acomptes_psol'));
+  assert.ok(!une.faits.some(([, v]) => /acomptes_(csg_crds|psol)/.test(v.champs.etiquette) && 'montant' in v));
+  const date = faitsAvis({ texte: avisFictif().replace('le 24/07/2032', 'le 124/07/20321'), octetsSha: S, nom: 'a', id: 'i' });
+  assert.equal(lectureAvis(date.faits).rembourse_le, undefined);
+});

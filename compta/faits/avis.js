@@ -19,9 +19,9 @@ const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('
 
 /**
  * Libellés imprimés de l'avis d'impôt sur le revenu. sorte : montant (euros entiers), date, taux (« 5,46% »), liste (une
- * ligne par année d'origine). prendre : rang du nombre lu après le libellé (défaut : le dernier). bloc : la ligne n'est
+ * ligne par année d'origine). prendre : rang du nombre lu après le libellé (défaut : le dernier) ; colonnes : nombre exact de valeurs exigé sur la ligne (sinon illisible, jamais une colonne devinée). bloc : la ligne n'est
  * cherchée qu'entre ces deux libellés (même libellé imprimé ailleurs pour autre chose).
- * @type {{ cle: string, re: RegExp, sorte: 'montant'|'date'|'taux'|'liste', prendre?: number, bloc?: { debut: RegExp[], fin: RegExp } }[]}
+ * @type {{ cle: string, re: RegExp, sorte: 'montant'|'date'|'taux'|'liste', prendre?: number, colonnes?: number, bloc?: { debut: RegExp[], fin: RegExp } }[]}
  */
 export const CHAMPS = [
   { cle: 'gerants', re: /^Revenus des associés et gérants\.{3,}/, sorte: 'montant' },
@@ -38,11 +38,11 @@ export const CHAMPS = [
   { cle: 'csg_deductible', re: /^CSG déductible\.{3,}/, sorte: 'montant' },
   { cle: 'revenu_imposable', re: /^Revenu imposable\.{3,}/, sorte: 'montant' },
   { cle: 'rcm_forfaitaire', re: /^Revenus au taux forfaitaire\.{3,}.*Montant/, sorte: 'montant' },
-  { cle: 'credit_2ck', re: /^sur revenus de capitaux mobiliers\.{3,}/, sorte: 'montant', prendre: 1 },
+  { cle: 'credit_2ck', re: /^sur revenus de capitaux mobiliers\.{3,}/, sorte: 'montant', prendre: 1, colonnes: 3 },
   { cle: 'impot_net', re: /^Total de l'impôt sur le revenu net\.{3,}/, sorte: 'montant' },
   { cle: 'acomptes_ir', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^IMPOT SUR LE REVENU$/], fin: /^PRELEVEMENTS SOCIAUX$/ } },
-  { cle: 'acomptes_csg_crds', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', prendre: 0, bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/], fin: /^(Solde des prélèvements sociaux|COMPTE TENU|-{10,})/ } },
-  { cle: 'acomptes_psol', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', prendre: 1, bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/], fin: /^(Solde des prélèvements sociaux|COMPTE TENU|-{10,})/ } },
+  { cle: 'acomptes_csg_crds', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', prendre: 0, colonnes: 2, bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/], fin: /^(Solde des prélèvements sociaux|COMPTE TENU|-{10,})/ } },
+  { cle: 'acomptes_psol', re: /^Acomptes prélevés en \d{4} sur votre compte bancaire :/, sorte: 'montant', prendre: 1, colonnes: 2, bloc: { debut: [/^CALCUL DU SOLDE DE VOTRE IMPOT/, /^PRELEVEMENTS SOCIAUX$/], fin: /^(Solde des prélèvements sociaux|COMPTE TENU|-{10,})/ } },
   { cle: 'avance', re: /^Avance perçue sur les réductions et crédits d'impôt :/, sorte: 'montant' },
   { cle: 'solde_ir', re: /^Solde d'impôt sur les revenus \d{4} :/, sorte: 'montant' },
   { cle: 'solde_ps', re: /^Solde des prélèvements sociaux \d{4} \d+:/, sorte: 'montant' },
@@ -111,16 +111,16 @@ export function faitsAvis(f) {
     /** @type {{ valeur: string, pos: number, brut: string, origine: string | null, libelle: string }[]} */ const trouves = [];
     for (const l of lignes.slice(debut, fin)) {
       const m = c.re.exec(l.t); if (!m) continue;
-      if (c.sorte === 'date') { const d = /(\d\d)\/(\d\d)\/(\d{4})/.exec(l.t.slice(m.index + m[0].length)); if (d) trouves.push({ valeur: `${d[3]}-${d[2]}-${d[1]}`, pos: l.pos + m.index + m[0].length + /** @type {number} */ (d.index), brut: d[0], origine: null, libelle: libelleDe(l.t, m) }); continue; }
+      if (c.sorte === 'date') { const d = /(?<!\d)(\d\d)\/(\d\d)\/(\d{4})(?!\d)/.exec(l.t.slice(m.index + m[0].length)); if (d) trouves.push({ valeur: `${d[3]}-${d[2]}-${d[1]}`, pos: l.pos + m.index + m[0].length + /** @type {number} */ (d.index), brut: d[0], origine: null, libelle: libelleDe(l.t, m) }); continue; }
       // points de conduite remplacés par des espaces à longueur égale (places gardées) : « :.......-  290 » garde son signe
       const reste = l.t.slice(m.index + m[0].length).replace(/\.{2,}/g, (x) => ' '.repeat(x.length));
       // « 13 461 » (milliers séparés par UNE espace) serait lu « 461 » : refusé, jamais deviné
       if (/\d\s\d{3}(?!\d)/.test(reste.replace(/\s{2,}/g, '  '))) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : nombre imprimé avec un blanc entre les milliers (illisible sans deviner)`); continue; }
       const ns = nombresApres(reste, l.pos + m.index + m[0].length);
-      // relecture 3 : ce qui reste après le libellé et les nombres reconnus ne porte ni chiffre ni signe (« − 100 », « 100 - »,
+      // relecture 3 : ce qui reste après le libellé et les nombres reconnus n'est fait que de lettres, blancs, « % € : ' » (liste blanche, relecture 5) (« − 100 », « 100 - »,
       // « 1.234 » seraient lus faux) ; sinon illisible, jamais un signe ou un nombre deviné
       const residu = reste.replace(/(?:^|\s)(?:[-+=]\s+)?\d+(?:,\d+)?%?(?=\s|$)/g, ' ').replace(/(?:^|\s)\d+:(?=\s|$)/g, ' ');
-      if (/[\d\-+=\u2212\u2013\u2014]/.test(residu)) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : chiffre ou signe non reconnu après le libellé (illisible sans deviner)`); continue; }
+      if (/[^\p{L}\s%€:'’]/u.test(residu) || (c.colonnes !== undefined && ns.length !== c.colonnes)) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : caractère non reconnu ou nombre de colonnes inattendu après le libellé (illisible sans deviner)`); continue; }
       const n = c.prendre === undefined ? ns[ns.length - 1] : ns[c.prendre];
       if (!n) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : libellé imprimé sans nombre lisible`); continue; }
       trouves.push({ valeur: c.sorte === 'taux' ? String(taux(n.brut)) : String(euros(n.brut)), pos: n.pos, brut: n.brut, origine: c.sorte === 'liste' ? m[1] : null, libelle: libelleDe(l.t, m) });
