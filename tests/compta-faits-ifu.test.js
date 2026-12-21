@@ -33,13 +33,14 @@ const DECL = [
 ].join('\n');
 const juge = lectureDeclaration(faitsDeclaration({ texte: DECL, octetsSha: sha('decl'), nom: 'd', id: 'd' }).faits);
 
-/** IFU « montants pré-remplis » (banque un) : 2TR 17,50 → 18 ; 2CK 3,60 → 4 ; 2DC imprimée sans montant */
+/** IFU « montants pré-remplis » (banque un) : 2TR 17,50 → 18 ; 2CK 3,60 → 4 ; 2DC et 2BH imprimées sans montant */
 const ifuUn = (/** @type {string} */ autre = '', tr = '17.50') => [
   '            IMPRIME FISCAL UNIQUE 2031',
   'N° SIRET au 31-12-2031      111 111 111 00011',
   'Revenus des actions et parts abattement de 40% si option barème     2DC',
   `Intérêts et autres produits de placement à revenu fixe      voir notice      2TR     ${tr}`,
   'Prélèvement forfaitaire non libératoire déjà versé       2CK     3.60',
+  'Revenus déjà soumis aux prélèvements sociaux avec CSG déductible si option pour le barème     2BH',
   autre
 ].join('\n');
 /** IFU « récapitulatif d'intérêts » (banque deux) : gains 12,49 → 12 */
@@ -60,7 +61,7 @@ test('action 41b : montants lus tels quels (centimes, SIRET avec blancs, case sa
   const { f } = doc(t, 'montants-preremplis', 'un');
   assert.deepEqual(f.aProuver, []);
   const l = lectureIfu(f.faits);
-  assert.deepEqual(l, { sirets: [UN], cases: { '2TR': 1750, '2CK': 360 }, vides: ['2DC'], illisibles: [] });
+  assert.deepEqual(l, { sirets: [UN], cases: { '2TR': 1750, '2CK': 360 }, vides: ['2DC', '2BH'], illisibles: [] });
   for (const [k, v] of f.faits) {
     assert.match(k, new RegExp(`^fait:ifu:${sha('pdf un')}:o\\d+:${VERSION_IFU}$`));
     assert.equal(v.texte_sha, sha(t));
@@ -77,7 +78,7 @@ test('action 41b : montants lus tels quels (centimes, SIRET avec blancs, case sa
 test('action 41b : par case et par payeur, IFU arrondi = déclaration ; somme des payeurs = case ; tout juste = complet', () => {
   const j = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
   assert.deepEqual(j.lignes.filter((/** @type {any} */ x) => x.declaration !== null).map((/** @type {any} */ x) => [x.case, x.siret, x.statut]), [['2TR', UN, 'juste'], ['2TR', DEUX, 'juste'], ['2CK', UN, 'juste']]);
-  assert.deepEqual(j.cases.map((/** @type {any} */ x) => [x.case, x.statut]), [['2DC', 'juste'], ['2TR', 'juste'], ['2CK', 'juste']]);
+  assert.deepEqual(j.cases.map((/** @type {any} */ x) => [x.case, x.statut]), [['2DC', 'juste'], ['2TR', 'juste'], ['2BH', 'juste'], ['2CK', 'juste']]);
   assert.equal(j.compteurs.controles_faux, 0); assert.deepEqual(j.a_prouver, []); assert.equal(j.complet, true);
   // 12,50 arrondi à 13 ≠ 12 : écart, jamais juste
   const e = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(undefined, '12.50'), 'recap-interets', 'deux').d]);
@@ -91,7 +92,8 @@ test('action 41b : payeur sans IFU, IFU muet sur la case, déclaration pas rang�
   assert.ok(sans.a_prouver.some((/** @type {any} */ a) => /2TR payeur 222222222 : payeur de la déclaration sans IFU rangé/.test(a.raison)));
   assert.equal(sans.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
   const muet = jeu([doc(ifuUn().replace(/^.*2CK.*$/m, ''), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d]);
-  assert.ok(muet.a_prouver.some((/** @type {any} */ a) => /n'imprime pas de montant en 2CK/.test(a.raison)));
+  assert.ok(muet.a_prouver.some((/** @type {any} */ a) => /2CK illisible sur l'IFU/.test(a.raison)), 'ligne attendue absente = IFU illisible');
+  assert.equal(muet.complet, false);
   const sansJuge = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d], null);
   assert.ok(sansJuge.a_prouver.some((/** @type {any} */ a) => /déclaration déposée pas encore rangée/.test(a.raison)));
   const sansLecteur = doc(ifuUn(), 'lecteur-inconnu', 'un').f;
@@ -110,7 +112,7 @@ test('action 41b : IFU d\'un payeur absent de la déclaration : non nul = écart
 });
 
 test('action 41b : montant imprimé hors des lignes du lecteur = illisible (à prouver), sauf s\'il redit le montant lu ; doublon divergent = à prouver', () => {
-  const redit = doc(ifuUn('Report formulaire 2561     2CK     3.60'), 'montants-preremplis', 'un').f;
+  const redit = doc(ifuUn('Report du formulaire     2CK     3.60'), 'montants-preremplis', 'un').f;
   assert.deepEqual(redit.aProuver, []);
   const autre = doc(ifuUn('Autre ligne      2TR     99.00'), 'montants-preremplis', 'un').f;
   assert.ok(autre.aProuver.some((a) => a.cle === '2TR'));
@@ -170,4 +172,50 @@ test('action 41b : réglages (dossier de l\'exercice, lecteur par nom de fichier
   assert.equal(await robot(2031, async () => ({ ok: false, erreur: 'refus' }), () => {}, () => '', 'ifu'), 1);
   const src = readFileSync(new URL('../compta/faits/ifu.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /\d{5,}/, 'aucun montant ni identifiant dans le code');
+});
+
+test('action 41b (relecture) : ne rien lire n\'est jamais une preuve (case du lecteur introuvable, sans lecteur, montant à la ligne, code seul)', () => {
+  const base = [doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d];
+  // libellé déformé : la ligne attendue n'est pas reconnue ; le montant porté avec le code seul est gardé illisible
+  const deforme = doc(ifuDeux('333333333 00033').replace('gains', 'Gains percus'), 'recap-interets', 'trois');
+  assert.ok(deforme.f.aProuver.some((a) => /2TR : ligne attendue par le lecteur introuvable/.test(a.raison)));
+  assert.ok(deforme.f.aProuver.some((a) => /hors des lignes connues/.test(a.raison)), 'montant avant le code « TR » gardé');
+  const j = jeu([...base, deforme.d]);
+  assert.equal(j.complet, false);
+  assert.ok(!j.lignes.some((/** @type {any} */ x) => x.siret === TROIS && x.statut === 'juste'), 'IFU illisible : aucune ligne juste');
+  const sans = doc(ifuDeux('333333333 00033', '9.50'), 'lecteur-inconnu', 'trois');
+  assert.deepEqual(lectureIfu(sans.f.faits).illisibles.includes('lecteur'), true);
+  const js = jeu([...base, sans.d]);
+  assert.equal(js.complet, false); assert.ok(!js.lignes.some((/** @type {any} */ x) => x.siret === TROIS));
+  // montant passé à la ligne sous une case lue « vide »
+  const ligne = doc(ifuUn().replace('si option barème     2DC', 'si option barème     2DC\n          1 234.56'), 'montants-preremplis', 'un');
+  assert.ok(ligne.f.aProuver.some((a) => a.cle === '2DC'));
+  assert.equal(jeu([ligne.d, base[1]]).complet, false);
+  // les positions des faits ajoutés après le texte restent uniques
+  assert.equal(new Set(sans.f.faits.map(([k]) => k)).size, sans.f.faits.length);
+});
+
+test('action 41b (relecture) : sans déclaration, aucun contrôle juste ; montant négatif hors 2CK = à prouver ; copies dans un autre ordre = un payeur', () => {
+  const docs = [doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(), 'recap-interets', 'deux').d];
+  const sans = jeu(docs, null);
+  assert.equal(sans.compteurs.controles_justes, 0); assert.equal(sans.compteurs.controles_faux, 0); assert.equal(sans.complet, false);
+  const neg = jeu([docs[0], doc(ifuDeux(undefined, '-12.00'), 'recap-interets', 'deux').d]);
+  assert.equal(neg.lignes.find((/** @type {any} */ x) => x.siret === DEUX && x.case === '2TR').statut, 'à prouver');
+  const inverse = ifuUn().split('\n'); [inverse[3], inverse[4]] = [inverse[4], inverse[3]];
+  const copies = jeu([...docs, doc(inverse.join('\n'), 'montants-preremplis', 'copie').d]);
+  assert.equal(copies.complet, true);
+});
+
+test('action 41b (relecture) : PDF envoyés par lots bornés, le robot redemande jusqu\'à tout lire', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const gros = Buffer.alloc(2_000_000, 1), petit = Buffer.from('pdf id-2');
+  const octets = /** @type {Record<string, Buffer>} */ ({ 'id-1': gros, 'id-2': petit, 'id-3': Buffer.alloc(1_000_000, 2) });
+  const d = { faits, maintenant: new Date('2026-01-01T00:00:00Z'), sorte: 'ifu', reglages: { dossier: 'ifu', motif: /\.pdf$/, ancienne: null, lecteur: () => 'recap-interets' },
+    lister: async () => ['id-1', 'id-2', 'id-3'].map((id) => ({ nom: `${id}.pdf`, id })),
+    telecharger: async (/** @type {string} */ at, /** @type {string} */ id) => ({ nom: 'n', octets: octets[id], empreinte: sha(octets[id].toString('latin1')) }) };
+  const r1 = await rangerAvis('at', 2031, {}, d);
+  assert.deepEqual(r1.aLire.map((/** @type {any} */ x) => x.id), ['id-1', 'id-2'], '2,5 Mo au plus par réponse');
+  let tours = 0;
+  const code = await robot(2031, async (q, corps) => { tours++; return rangerAvis('at', 2031, corps, d); }, () => {}, () => 'texte', 'ifu');
+  assert.equal(code, 0); assert.equal(tours, 3);
 });

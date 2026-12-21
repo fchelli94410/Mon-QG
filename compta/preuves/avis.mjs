@@ -7,7 +7,7 @@
 // Action 41b : puis les IFU des banques (sorte=ifu, jeu « ifu ») ; un PDF scanné est lu par l'OCR en colonnes (origine « ocr »).
 // Pour les IFU, écarts et « à prouver » sont des constats du jeu : code 1 seulement si l'appli refuse.
 // Journal PUBLIC : comptes seulement (champs lus, contrôles justes ou faux, écarts, à prouver), aucun montant ni nom.
-// Code de sortie 1 si l'appli refuse, si un contrôle interne de l'avis est faux ou s'il reste un point à prouver.
+// Code de sortie 1 si l'appli refuse, si un contrôle interne de l'avis ou de la déclaration est faux ou s'il y reste un point à prouver.
 import crypto from 'node:crypto';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
@@ -19,7 +19,8 @@ export const SORTES = ['avis', 'declaration', 'ifu'];
 export async function rangerAvis(an, appel = appli, log = console.log, lire = texteDuPdf, sorte = 'avis', ocr = texteOcrColonnes) {
   const q = `op=avisfaits&an=${an}${sorte === 'avis' ? '' : `&sorte=${sorte}`}`;
   let r = await appel(q, {});
-  if (r.ok && r.aLire && r.aLire.length) {
+  // relecture 41b : l'appli envoie les PDF par lots bornés ; le robot lit et renvoie chaque lot (10 tours au plus)
+  for (let tour = 0; tour < 10 && r.ok && r.aLire && r.aLire.length; tour++) {
     const avis = [];
     for (const x of r.aLire) {
       const octets = Buffer.from(String(x.pdf), 'base64');
@@ -29,9 +30,11 @@ export async function rangerAvis(an, appel = appli, log = console.log, lire = te
       if (estScan(texte)) { texte = ocr(octets); origine = 'ocr'; }
       avis.push({ id: x.id, empreinte: x.empreinte, texte, ...(origine === 'ocr' ? { origine } : {}) });
     }
+    const avant = new Set(r.aLire.map((/** @type {{ id: string }} */ x) => x.id));
     r = await appel(q, { avis });
-    if (r.ok && r.aLire && r.aLire.length) { log(`::error::${NOMS[sorte] || sorte} ${an} : texte envoyé mais papier toujours à lire`); return 1; }
+    if (r.ok && r.aLire && r.aLire.some((/** @type {{ id: string }} */ x) => avant.has(x.id))) { log(`::error::${NOMS[sorte] || sorte} ${an} : texte envoyé mais papier toujours à lire`); return 1; }
   }
+  if (r.ok && r.aLire && r.aLire.length) { log(`::error::${NOMS[sorte] || sorte} ${an} : papiers encore à lire après 10 lots`); return 1; }
   if (!r.ok) { log(`::error::${NOMS[sorte] || sorte} ${an} : ${sansChiffre(r.erreur)}`); return 1; }
   log(`${NOMS[sorte] || sorte} ${an} : ${r.avis} document(s), ${r.champsLus} champs lus (exigés ${r.attendusLus}/${r.attendus}), contrôles internes ${r.controlesJustes} justes / ${r.controlesFaux} faux, ${r.ecartsAncienne} écarts avec l'ancienne saisie, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
   // IFU : les écarts et « à prouver » sont des constats du jeu (pièce absente, IFU muet), pas une panne du robot

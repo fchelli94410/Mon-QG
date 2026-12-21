@@ -57,6 +57,9 @@ export async function telechargerAvis(/** @type {string} */ at, /** @type {strin
   return { nom: meta.name, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
 }
 
+/** octets de PDF au plus par réponse (le base64 ajoute un tiers : reste sous 4 Mo) */
+const MAX_ENVOI = 2_500_000;
+
 /**
  * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
  * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[], connues?: string[], lecteur?: (nom: string) => string | null } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
@@ -93,7 +96,10 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (reste.length) {
     let ecrites = 0;
     if (nouveaux.size) ecrites = (await faits.ajouter([...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]))).ecrites;
-    return { ok: true, deja: false, avis: trouves.length, lus: nouveaux.size, ecrites, aLire: reste.map((x) => ({ id: x.id, nom: x.nom, empreinte: x.empreinte, pdf: x.octets.toString('base64') })), ms: Date.now() - t0 };
+    // relecture 41b (MOYEN) : réponse bornée (limite de taille des réponses de l'hébergeur) ; le robot redemande le reste
+    let taille = 0;
+    const lot = reste.filter((x, i) => (taille += x.octets.length) <= MAX_ENVOI || i === 0);
+    return { ok: true, deja: false, avis: trouves.length, lus: nouveaux.size, ecrites, aLire: lot.map((x) => ({ id: x.id, nom: x.nom, empreinte: x.empreinte, pdf: x.octets.toString('base64') })), ms: Date.now() - t0 };
   }
   const docs = [];
   for (const [i, x] of trouves.entries()) {
