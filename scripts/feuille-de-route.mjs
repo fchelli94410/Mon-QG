@@ -31,7 +31,7 @@ export function structure(t) {
     // sous-ligne de critère seulement : une sous-ligne « Fait / Notes / Preuve / Méthode… : » arrête la copie
     if (suite && /^\s+- (?:Faits?|Notes?|Preuves?|Méthode|Détail|État|Résultat|Mesures?|Source|Remarques?)\b/i.test(l)) { suite = false; return false; }
     if (/^\s+\S/.test(l) && suite) return true;
-    suite = /Fini quand[^:]*:\s*$/.test(l.replace(/(Fini quand[^:]*:)\s*Prévu ?:.*$/i, '$1'));
+    suite = /Fini quand.*:\s*$/.test(l.replace(/(Fini quand[^:]*:)\s*Prévu ?:.*$/i, '$1'));
     return /^#{1,4} |^\d+\. |^\s*- .*Fini quand|^Relecture ?:|^-{3,}$/.test(l);
   };
   return [...ls.slice(0, debut < 0 ? 0 : debut), ...ls.slice(debut < 0 ? 0 : debut).filter(garder)].join('\n');

@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31b1-bis",
+  "objet": "relevés de factures : TOTAL après un saut de page (lecteur v2), « * » sans exonération imprimée à prouver, complet limité aux documents de l'exercice",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant acacf9c6b968a1e57",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f3a15decd651d7b5883e0ffffe7f22fd2d96e2b1",
+  "relu": "8cc072bc1f4fe877e4098f958706cb3defd3a39d",
+  "rapport": "docs/lots/LOT-FCI-31b1-bis-relecture.md",
+  "rapport_sha256": "0b6530bbab01589691158b0c72c86947e4fb3a5236ab6341995ab6b2ff659e65"
+}

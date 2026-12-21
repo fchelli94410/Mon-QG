@@ -10,7 +10,7 @@
 // Lu une fois : un relevé déjà rangé n'est ni relu ni réécrit. Un relevé de l'exercice (dossier AAAA) non envoyé = « à prouver ».
 // Réponses en comptes seulement (journal public du robot).
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
-import { faitsReleve, jeuReleves, VERSION_RELEVES } from '../compta/faits/releves.js';
+import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_RELEVES } from '../compta/faits/releves.js';
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
 import { facturesControlees } from './_compta_faits_documents.js';
 import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
@@ -36,6 +36,21 @@ export async function journalDesReleves(/** @type {string[]} */ shas, base = res
     }
   }
   return m;
+}
+
+/**
+ * Lot 38 (métrique 11c) : historique du journal de banque des relevés de l'exercice (jeu « journal-banque[-entité] » + fin quand
+ * le jeu actif diffère). Écrit APRÈS le jeu des relevés, avec sa propre erreur : un échec ici ne change jamais la réponse du rangement.
+ * @param {number} an @param {string[]} shas @param {ReturnType<typeof creerFaits>} faits @param {string} nom
+ * @param {(shas: string[]) => Promise<Map<string, any>>} lireJournal @param {Date} maintenant @param {Map<string, any>} [journal] déjà lu
+ */
+export async function historiqueJournal(an, shas, faits, nom, lireJournal, maintenant, journal) {
+  try {
+    const jn = nom.replace(/^releves/, 'journal-banque');
+    const [j, actif] = await Promise.all([journal || lireJournal(shas), faits.jeuActif(jn, an)]);
+    const h = jeuJournalBanque(an, j, actif, maintenant, jn);
+    return { ecrites: h.fin ? (await faits.ajouter([h.jeu, h.fin])).ecrites : 0 };
+  } catch (e) { return { ecrites: 0, erreur_historique: String(/** @type {Error} */ (e).message).replace(/\d{5,}/g, '…').slice(0, 160) }; }
 }
 
 /**
@@ -73,9 +88,14 @@ export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP')
   const config = { comptes: [...comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(/** @type {any} */ (c).numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) };
   const v = actif && actif.valeur;
   const docsVus = envoyes.map((e) => ({ doc: cle(e.empreinte), compte: e.compte, id: e.id, modifie: /** @type {any} */ (fichiers.get(e.empreinte)).modifie })).sort((a, b) => a.doc.localeCompare(b.doc));
-  if (!aLire.length && v && v.version_code === VERSION_RELEVES && canon(v.config) === canon(config) && canon(v.manquants) === canon(manquants.map((m) => ({ compte: m.compte, id: m.id })))
+  if (!aLire.length && v && v.version_code === VERSION_RELEVES && v.regles_jeu === REGLES_JEU_RELEVES && canon(v.config) === canon(config) && canon(v.manquants) === canon(manquants.map((m) => ({ compte: m.compte, id: m.id })))
     && canon([...v.docs].map((/** @type {any} */ x) => ({ doc: x.doc, compte: x.compte, id: x.id, modifie: x.modifie })).sort((a, b) => a.doc.localeCompare(b.doc))) === canon(docsVus) && v.docs.every((/** @type {any} */ x) => x.journal)) {
-    return { ok: true, deja: true, releves: envoyes.length, aLire: [], aProuver: v.a_prouver.length, docsSansFait: v.docs_sans_fait, complet: v.complet, ecrites: 0, ms: Date.now() - t0, ...(await classementApres(an, entite, faits, d)) };
+    // jeu complet = chaque relevé a toutes ses lignes et l'en-tête en base est le même : aucune ligne ne peut s'ajouter sur un
+    // relevé connu (chargerReleve n'ajoute que des rangs manquants) ; le journal n'est relu que si le jeu n'est pas complet
+    // relecture 1 (GRAVE) : historique absent (année rangée avant le lot 38, ou écriture échouée) = écrit, même si le jeu est complet
+    const sansHisto = !(await faits.jeuActif(nom.replace(/^releves/, 'journal-banque'), an).catch(() => null));
+    const h = v.complet && !sansHisto ? { ecrites: 0 } : await historiqueJournal(an, envoyes.map((e) => e.empreinte), faits, nom, d.journal || journalDesReleves, d.maintenant || new Date());
+    return { ok: true, deja: true, releves: envoyes.length, aLire: [], aProuver: v.a_prouver.length, docsSansFait: v.docs_sans_fait, complet: v.complet, ecrites: h.ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0, ...(await classementApres(an, entite, faits, d)) };
   }
   // tout est contrôlé AVANT la moindre écriture : texte, banque, empreinte du PDF re-téléchargé
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE) return { ok: false, erreur: 'texte d\'un relevé trop long : rien écrit' };
@@ -101,8 +121,10 @@ export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP')
   const journal = await (d.journal || journalDesReleves)(envoyes.map((e) => e.empreinte));
   const { jeu, fin } = jeuReleves(an, { comptes: config.comptes, docs, journal, manquants }, d.maintenant || new Date(), nom);
   ecrites += (await faits.ajouter(actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])).ecrites;
+  const h = await historiqueJournal(an, envoyes.map((e) => e.empreinte), faits, nom, d.journal || journalDesReleves, d.maintenant || new Date(), journal);
+  ecrites += h.ecrites;
   const j = jeu[1];
-  return { ok: true, deja: false, releves: envoyes.length, lus: nouveaux.size, aLire: [], aProuver: j.a_prouver.length, docsSansFait: j.docs_sans_fait, complet: j.complet, ecrites, ms: Date.now() - t0, ...(await classementApres(an, entite, faits, d)) };
+  return { ok: true, deja: false, releves: envoyes.length, lus: nouveaux.size, aLire: [], aProuver: j.a_prouver.length, docsSansFait: j.docs_sans_fait, complet: j.complet, ecrites, ...(h.erreur_historique ? { erreur_historique: h.erreur_historique } : {}), ms: Date.now() - t0, ...(await classementApres(an, entite, faits, d)) };
 }
 
 /** lot FCI-31a : après les relevés d'une entité qui a des règles, son jeu « classement-<entité> » (jamais LMNP, jamais en test injecté) */
