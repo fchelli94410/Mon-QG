@@ -1,0 +1,12 @@
+{
+  "lot": "37",
+  "objet": "tableau pro : métriques 15 (choix comptable, source, verdict d'expert-comptable) et 16 (0 question comptable à Franck), métrique 1 recalculée",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant ac4f47566b654c824 (6 relectures, dont 4 « non »)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6f720c509b60808c2dfaabccbf9e2d904c3b8e75",
+  "relu": "d51bd757b6bc367c8cef539b4a30d72a52e22a93",
+  "rapport": "docs/lots/LOT-37-relecture.md",
+  "rapport_sha256": "e408eed7f1e2ea0df06ad1e0d4e656bb1b596b568f2b5728f0cfcee9ea6905e2"
+}
