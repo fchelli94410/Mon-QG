@@ -1,0 +1,13 @@
+{
+  "lot": "29",
+  "objet": "Liasse entière (2033-A, 2033-C, 2033-D, état 39 C, corrections fiscales ; liasse-2) jugée sur les pages de la liasse déposée et l'accusé de dépôt lus par le robot Classement",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a0e003412457cc1b8 (non), a5560dd4b93f580fa (non), a883c3294ca124e68 (non), a5d1860ad8bc5001e (pro), a20553b7d4ca818dc (pro, dernier commit)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "08905d6772ff868c154ce194e412a651c4d6ea22",
+  "relu": "0130e85e3306240f8199fa86b8bafa4730978d0f",
+  "rapport": "docs/lots/LOT-29-relecture.md",
+  "rapport_sha256": "d4d46567eef7abca9572c79231e1c95397ffecde68929a7ceaa66f7f15709653",
+  "tests": "tests/compta-lot29.test.js ; npm test complet sur a15489ce : 5 023, 0 échec"
+}

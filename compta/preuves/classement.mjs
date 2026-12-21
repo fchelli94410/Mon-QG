@@ -170,17 +170,33 @@ async function main() {
   // lot 16 : versement de plateforme → bien lu sur le n° de propriété du libellé (Abritel, Booking) ; Airbnb n'en imprime aucun ;
   // lot base 4b relecture 1 (F1) : bien lu sur le libellé SANS pied, comme le serveur (compta/faits/classement.js › ligneEnBase)
   const enBase = j.classees.map((/** @type {any} */ u) => ligneEnBase(u, inter.sources));
-  // lot 28 : liasse déposée (juge de la liasse calculée depuis le journal) : page 2033-B lue « -layout », rangée avant le calcul
-  // en base (basebanque recalcule la liasse) ; rien relu si l'empreinte n'a pas changé ; jamais bloquant
-  try {
-    let lj = await appli(`op=liassejuge&an=${AN}`, {});
-    if (lj.ok && !lj.deja && !lj.absent) {
-      const octets = Buffer.from(lj.contenu, 'base64'), sha = crypto.createHash('sha256').update(octets).digest('hex');
-      const page = sha === lj.empreinte ? texteDuPdf(octets).split('\f').find((p) => /2033-B-SD/.test(p)) : null;
-      lj = page ? await appli(`op=liassejuge&an=${AN}`, { octetsSha: sha, page }) : { ok: false, erreur: sha === lj.empreinte ? 'page 2033-B absente de la plaquette' : 'empreinte fausse' };
-    }
-    console.log(lj.ok ? `liasse déposée : ${lj.absent ? 'aucune déclarée' : lj.deja ? 'déjà rangée, rien relu' : `page 2033-B rangée (plaquettes plus récentes : ${lj.plus_recentes})`}` : `liasse déposée : non rangée (${sansChiffre(lj.erreur)})`);
-  } catch (e) { console.log(`liasse déposée : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
+  // lot 28-29 : liasse déposée (juge de la liasse calculée depuis le journal) : pages de la plaquette jugée (2033-A à D, 39 C,
+  // annexes), état 39 C de la plaquette de l'an dernier et accusé de dépôt, lus « -layout » et rangés avant le calcul en base
+  // (basebanque recalcule la liasse) ; rien relu si l'empreinte n'a pas changé ; jamais bloquant
+  const REPERES = /** @type {Record<string, RegExp[]>} */ ({ '2033-A': [/2033-A-SD/], '2033-B': [/2033-B-SD/], '2033-C': [/DGFiP N° 2033-C/], '2033-D': [/DGFiP N° 2033-D/],
+    '39C': [/39 C/, /suivi/i], reintegrer: [/Divers à réintégrer/, /Totalisation/], deduire: [/Divers à déduire/, /Totalisation/] });
+  const pageDe = (/** @type {string[]} */ pp, /** @type {string} */ k) => pp.find((p) => REPERES[k].every((re) => re.test(p))) || null;
+  for (const doc of ['plaquette', 'precedente', 'accuse']) {
+    try {
+      let lj = await appli(`op=liassejuge&an=${AN}&doc=${doc}`, {});
+      if (lj.ok && !lj.deja && !lj.absent) {
+        const octets = Buffer.from(lj.contenu, 'base64'), sha = crypto.createHash('sha256').update(octets).digest('hex');
+        if (sha !== lj.empreinte) lj = { ok: false, erreur: 'empreinte fausse' };
+        else {
+          const texte = texteDuPdf(octets), pp = texte.split('\f');
+          /** @type {any} */ let corps = null;
+          if (doc === 'accuse') corps = { octetsSha: sha, texte: texte.slice(0, 60000) };
+          else if (doc === 'precedente') { const page = pageDe(pp, '39C'); corps = page ? { octetsSha: sha, page } : null; }
+          else {
+            const page = pageDe(pp, '2033-B');
+            corps = page ? { octetsSha: sha, page, pages: Object.fromEntries(Object.keys(REPERES).map((k) => [k, pageDe(pp, k)]).filter(([, v]) => v)) } : null;
+          }
+          lj = corps ? await appli(`op=liassejuge&an=${AN}&doc=${doc}`, corps) : { ok: false, erreur: 'page attendue absente du document' };
+        }
+      }
+      console.log(lj.ok ? `liasse déposée (${doc}) : ${lj.absent ? 'aucune déclarée ou introuvable' : lj.deja ? 'déjà rangée, rien relu' : `rangée${lj.pages ? ` (${lj.pages} pages)` : ''}`}` : `liasse déposée (${doc}) : non rangée (${sansChiffre(lj.erreur)})`);
+    } catch (e) { console.log(`liasse déposée (${doc}) : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
+  }
   const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)

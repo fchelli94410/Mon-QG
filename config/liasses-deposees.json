@@ -1,12 +1,21 @@
 {
-  "_source": "Lot 28 (21/12/2026) : liasse déposée qui sert de juge à la liasse calculée depuis le journal (docs/PLAN-RECONSTRUCTION.md, étape 6). Seul le chemin du document est écrit ici : les cases sont lues par le robot « Classement » sur la page 2033-B (pdftotext -layout), jamais recopiées (dépôt public). « accuse » : accusé de dépôt de cette version, lu ; null = dépôt à vérifier. « dossier » et « motif » : une plaquette plus récente du même exercice dans ce dossier rend le juge « à vérifier ».",
+  "_source": "Lot 28 (21/12/2026) : liasse déposée qui sert de juge à la liasse calculée depuis le journal (docs/PLAN-RECONSTRUCTION.md, étape 6). Seul le chemin du document est écrit ici : les cases sont lues par le robot « Classement » sur la page 2033-B (pdftotext -layout), jamais recopiées (dépôt public). « accuse_cherche » (lot 29) : dossier de l'accusé de dépôt EDI-TDFC et mots de son nom (le plus récent du dossier est lu par le robot ; aucun nom de personne ni numéro ici) ; sans accusé lu au contenu exigé, le juge reste « à vérifier ». « precedente » (lot 29) : plaquette de l'an dernier, dont l'état 39 C (ligne H) donne le stock d'amortissements non déduits au début. « dossier » et « motif » : une plaquette plus récente du même exercice dans ce dossier rend le juge « à vérifier ».",
   "lmnp": {
     "2025": {
       "fichier": "03 - Finances personnelles/31 - Impôts/2026-12-02 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
       "version": "plaquette corrigée par le cabinet, datée du 02/12/2026 (remplace celle du 25/11/2026)",
-      "accuse": null,
       "dossier": "03 - Finances personnelles/31 - Impôts",
-      "motif": "plaquette du 01 01 2025 au 31 12 2025"
+      "motif": "plaquette du 01 01 2025 au 31 12 2025",
+      "accuse_cherche": {
+        "dossier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables",
+        "motif": [
+          "ar lmnp",
+          "2025"
+        ]
+      },
+      "precedente": {
+        "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf"
+      }
     }
   }
 }

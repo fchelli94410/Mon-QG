@@ -35,19 +35,62 @@ async function nomsDuDossier(/** @type {string} */ at, /** @type {string} */ dos
   return out;
 }
 
+// pages de la plaquette jugée rangées en base (lot 29) : repère exigé dans le texte de chaque page
+export const PAGES_JUGE = /** @type {Record<string, RegExp[]>} */ ({
+  '2033-A': [/2033-A-SD/], '2033-B': [/2033-B-SD/], '2033-C': [/DGFiP N° 2033-C/], '2033-D': [/DGFiP N° 2033-D/],
+  '39C': [/39 C/, /suivi/i], reintegrer: [/Divers à réintégrer/, /Totalisation/], deduire: [/Divers à déduire/, /Totalisation/],
+});
+const pageOk = (/** @type {string} */ k, /** @type {any} */ t) => typeof t === 'string' && t.length <= 60000 && (PAGES_JUGE[k] || []).every((re) => re.test(t));
+/** mots du motif tous présents dans le nom (sans casse) */
+const motifDans = (/** @type {string} */ nom, /** @type {string[]} */ mots) => mots.every((m) => nom.toLowerCase().includes(String(m).toLowerCase()));
+/** accusé de dépôt de l'exercice : le plus récent (date AAAA-MM-JJ du nom) des fichiers du dossier dont le nom porte tous les mots du motif */
+export function choisirAccuse(/** @type {string[]} */ noms, /** @type {any} */ c) {
+  const ok = noms.filter((n) => /^\d{4}-\d\d-\d\d/.test(n) && /\.pdf$/i.test(n) && motifDans(n.slice(10), c.motif || [])).sort();
+  return { nom: ok.length ? ok[ok.length - 1] : null, candidats: ok.length };
+}
+
 /**
- * Sans corps : rend le PDF à lire (ou « deja » si la page de cette empreinte est rangée). Avec { octetsSha, page } : range.
- * @param {string} at @param {number} an @param {any} corps @param {any} [depot]
+ * doc = « plaquette » (défaut) : sans corps, rend le PDF à lire (ou « deja » si ses pages sont rangées pour cette empreinte) ;
+ * avec { octetsSha, page, pages } : range la page 2033-B et les pages du lot 29 (PAGES_JUGE).
+ * doc = « precedente » : plaquette de l'an dernier ; { octetsSha, page } = page 39 C (base-juge-liasse-prec:<an>).
+ * doc = « accuse » : accusé de dépôt cherché dans son dossier (motif) ; { octetsSha, texte } (base-juge-accuse:<an>).
+ * @param {string} at @param {number} an @param {any} corps @param {any} [depot] @param {string} [doc]
  */
-export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase()) {
+export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), doc = 'plaquette') {
   const cfg = LIASSES_DEPOSEES[String(an)];
   if (!cfg) return { ok: true, absent: true, raison: 'aucune liasse déposée déclarée pour cet exercice (config/liasses-deposees.json)' };
+  const vide = !corps || (!corps.page && !corps.texte);
+  if (doc === 'precedente' || doc === 'accuse') {
+    const cle = doc === 'accuse' ? `base-juge-accuse:${an}` : `base-juge-liasse-prec:${an}`;
+    let fichier = doc === 'precedente' ? (cfg.precedente && cfg.precedente.fichier) || null : null;
+    if (doc === 'accuse') {
+      const c = cfg.accuse_cherche;
+      if (!c || !c.dossier) return { ok: true, absent: true, raison: 'aucun dossier d’accusé déclaré' };
+      const ch = choisirAccuse(await nomsDuDossier(at, c.dossier), c);
+      if (!ch.nom) { await depot.etatEcrire(cle, { raison: 'aucun accusé de dépôt de l’exercice dans son dossier', le: new Date().toISOString() }); return { ok: true, absent: true, raison: 'accusé introuvable' }; }
+      fichier = `${c.dossier}/${ch.nom}`;
+    }
+    if (!fichier) return { ok: true, absent: true, raison: 'aucune plaquette de l’an dernier déclarée' };
+    const octets = await octetsDe(at, fichier);
+    if (!octets) return { ok: false, erreur: 'document introuvable dans OneDrive' };
+    const sha = crypto.createHash('sha256').update(octets).digest('hex'), deja = await depot.etatLire(cle);
+    if (vide) return deja && deja.sha256 === sha ? { ok: true, deja: true } : { ok: true, deja: false, nom: fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
+    if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
+    const v = doc === 'accuse'
+      ? (typeof corps.texte === 'string' && corps.texte.length <= 60000 && /Synth[eè]se de la d[eé]claration/i.test(corps.texte) ? { fichier, sha256: sha, texte: corps.texte, le: new Date().toISOString() } : null)
+      : (pageOk('39C', corps.page) ? { fichier, sha256: sha, page: corps.page, le: new Date().toISOString() } : null);
+    if (!v) return { ok: false, erreur: doc === 'accuse' ? 'texte de l’accusé absent ou trop long' : 'page 39 C absente ou trop longue' };
+    await depot.etatEcrire(cle, v);
+    const relu = await depot.etatLire(cle);
+    if (!relu || relu.sha256 !== sha) throw new Error('document non relu après écriture');
+    return { ok: true, rangee: true };
+  }
   const octets = await octetsDe(at, cfg.fichier);
   if (!octets) return { ok: false, erreur: 'plaquette déposée introuvable dans OneDrive' };
   const sha = crypto.createHash('sha256').update(octets).digest('hex');
   const cle = `base-juge-liasse:${an}`, deja = await depot.etatLire(cle);
-  if (!corps || !corps.page) {
-    if (deja && deja.sha256 === sha) {
+  if (vide) {
+    if (deja && deja.sha256 === sha && deja.pages) {
       // relecture lot 28 : une plaquette plus récente ajoutée après le rangement est vue à chaque passage
       const recentes = cfg.dossier ? plusRecentes(await nomsDuDossier(at, cfg.dossier), cfg) : [];
       if (JSON.stringify(recentes) !== JSON.stringify(deja.plus_recentes || [])) await depot.etatEcrire(cle, { ...deja, plus_recentes: recentes });
@@ -57,11 +100,15 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase()) {
   }
   if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
   const page = String(corps.page);
-  if (!/2033-B-SD/.test(page) || page.length > 60000) return { ok: false, erreur: 'page 2033-B absente ou trop longue' };
+  if (!pageOk('2033-B', page)) return { ok: false, erreur: 'page 2033-B absente ou trop longue' };
+  /** @type {Record<string, string>} */ const pages = { '2033-B': page };
+  const recues = corps.pages && typeof corps.pages === 'object' ? corps.pages : {};
+  // une page absente ou sans son repère n'est pas rangée : ses cases seront « illisible »
+  for (const k of Object.keys(PAGES_JUGE)) if (k !== '2033-B' && pageOk(k, recues[k])) pages[k] = recues[k];
   const recentes = cfg.dossier ? plusRecentes(await nomsDuDossier(at, cfg.dossier), cfg) : [];
-  const v = { fichier: cfg.fichier, version: cfg.version || null, sha256: sha, accuse: cfg.accuse || null, plus_recentes: recentes, page, le: new Date().toISOString() };
+  const v = { fichier: cfg.fichier, version: cfg.version || null, sha256: sha, plus_recentes: recentes, page, pages, le: new Date().toISOString() };
   await depot.etatEcrire(cle, v);
   const relu = await depot.etatLire(cle);
   if (!relu || relu.sha256 !== sha) throw new Error('juge non relu après écriture');
-  return { ok: true, rangee: true, plus_recentes: recentes.length };
+  return { ok: true, rangee: true, plus_recentes: recentes.length, pages: Object.keys(pages).length };
 }

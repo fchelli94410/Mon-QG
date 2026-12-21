@@ -30,7 +30,7 @@ const BASE = [
 ];
 
 test('version et ordre des statuts (le pire d\'abord)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-1');
+  assert.equal(VERSION_LIASSE, 'liasse-2');
   assert.deepEqual(ORDRE_STATUTS.slice(-1), ['prouvee']);
   assert.ok(ORDRE_STATUTS.indexOf('a-prouver') < ORDRE_STATUTS.indexOf('lu-cabinet') && ORDRE_STATUTS.indexOf('lu-cabinet') < ORDRE_STATUTS.indexOf('a-corriger'));
   assert.ok(HORS_LOT_LIASSE.some((x) => /2033-A/.test(x)) && HORS_LOT_LIASSE.some((x) => /39 C/.test(x)));
@@ -98,7 +98,8 @@ test('case prouvée : banque reliée à sa pièce, pièce reliée, source sans �
   assert.equal(cas(r, '232').statut, 'prouvee'); assert.equal(cas(r, '264').statut, 'lu-cabinet', 'le total hérite du pire');
   assert.equal(cas(r, '310').cabinet, -500); assert.equal(cas(r, '318').cabinet, 500, 'CGI 39 C II : dotation non déductible = 700 − 200');
   assert.equal(cas(r, '314').cabinet, 500); assert.equal(cas(r, '318').statut, 'lu-cabinet');
-  assert.equal(cas(r, '352').statut, 'hors-lot'); assert.equal(cas(r, '350').statut, 'hors-lot');
+  // lot 29 : corrections fiscales calculées ; sans régime lu sur un accusé, 360 reste à prouver
+  assert.equal(cas(r, '350').cabinet, 0); assert.match(cas(r, '360').causes[0].cause, /non lu/);
   assert.match(r.juge.depot, /accusé de dépôt lu/);
   const sans = base({ juge: { ...JUGE, accuse: null } });
   assert.equal(cas(sans, '242').statut, 'juge-a-verifier'); assert.match(sans.juge.depot, /à vérifier/);
@@ -123,11 +124,11 @@ test('source de l\'étape 3 sans jeu complet égal au FEC : à prouver avec la r
   assert.equal(cas(base({ sources: {} }), '218').statut, 'a-prouver');
 });
 
-test('318 hors lot si le résultat avant amortissements dépasse la dotation (stock 39 C de l\'an dernier nécessaire)', () => {
+test('318 à prouver si le résultat avant amortissements dépasse la dotation sans stock 39 C de l\'an dernier lu (lot 29)', () => {
   const fec = FEC.map((l) => (l.cle === 'v' ? E('v', '706000', 0, 300000) : l));
   const ec = { ...ECARTS, ecarts: ECARTS.ecarts.map((x) => (x.cle === 'v' ? { ...x, montant: -300000 } : x)) };
   const r = base({ fec, ecarts: ec });
-  assert.equal(cas(r, '318').statut, 'hors-lot');
+  assert.ok(['a-prouver', 'correspondance-a-verifier'].includes(cas(r, '318').statut)); assert.match(cas(r, '318').causes[0].cause, /39 C N-1/);
 });
 
 test('rapprochement sans ligne ni pièce gardée (reste d\'egal non nul) : à prouver', () => {
@@ -178,6 +179,7 @@ test('plaquette plus récente du même exercice dans le dossier : juge-a-verifie
 
 import { chercherBase, rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
+import { accuseFictif } from './aide-liasse.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { rangerJugeLiasse, plusRecentes } from '../api/_compta_liasse_juge.js';
 import { ecartsFec } from '../compta/preuves/ecarts.js';
@@ -225,7 +227,9 @@ test('câblage : robot → base-liasse → chercher_base table liasse (périmée
   const jeu = cleJeu('fec', an, jeuV);
   await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: sha }],
     [f1, v], [jeu, jeuV], [cleFin('fec', an, new Date(`${an}-12-31T10:00:00Z`)), { jeu, version_code: 'fec-1', lignes: 1 }]]);
-  d.etat.set(`base-juge-liasse:${an}`, { fichier: 'x.pdf', sha256: 'f'.repeat(64), accuse: 'fictif', plus_recentes: [], page: PAGE(BASE) });
+  d.etat.set(`base-juge-liasse:${an}`, { fichier: `x/${an + 1}-12-02 - plaquette.pdf`, sha256: 'f'.repeat(64), plus_recentes: [], page: PAGE(BASE) });
+  // lot 29 : accusé de dépôt fictif lu (date de dépôt = date du nom de la plaquette)
+  d.etat.set(`base-juge-accuse:${an}`, { fichier: 'x/ar.pdf', sha256: 'a'.repeat(64), texte: accuseFictif(an, `02/12/${an + 1}`) });
   const r = await rangerBanque({ an, lignes: [{ id: 'b1', compte: 'banque1', date: `${an}-03-04`, montant: -5000, libelle: 'ACHAT', regle: 'r', type: 'lmnp', pcg: '606000' }] },
     { depot: d, porte: async () => {}, maintenant: () => `${an}-12-20T10:00:00.000Z` });
   assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.erreur_liasse, undefined);
