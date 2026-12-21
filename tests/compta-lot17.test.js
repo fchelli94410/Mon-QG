@@ -7,7 +7,7 @@ import { joindre, VERSION_JOINDRE } from '../compta/preuves/joindre.js';
 const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montant, libelle, regle: 'r', type: 'piece' });
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
 
-test('version des liens changée (joindre-4)', () => assert.equal(VERSION_JOINDRE, 'joindre-4'));
+test('version des liens changée (joindre-5)', () => assert.equal(VERSION_JOINDRE, 'joindre-5'));
 
 test('ref_paiement d’UNE seule pièce, vendeur non configuré : règles ordinaires (unique), plus de refus « config »', () => {
   const r = joindre([P('tf', '2025-08-31', 168600, 'Direction Générale des Finances Publiques', { type: 'avis-impot', ref_paiement: 'AVIS-1' })],

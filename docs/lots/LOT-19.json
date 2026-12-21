@@ -1,0 +1,14 @@
+{
+  "lot": "19",
+  "objet": "Étape 5 : libellés de vendeur (EDF) et règle « prélèvement imprimé » (joindre-5)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a849f002384b7a40b (non), a3e05f62f2ed0e6e6 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "31daf9c3b934a10bf49a6a00cf5a30153b35929c",
+  "relu": "62da5d879e1a001de469dd3bb171feb54dcf8e06",
+  "rapport": "docs/lots/LOT-19-relecture.md",
+  "rapport_sha256": "5f00357ad358332e4103416a6f86fcea57658428254c751d0f22007d70bf6342",
+  "tests": "tests/compta-lot19.test.js + lots 17-18 + compta-base 127/127 ; npm test complet sur 62da5d8",
+  "restes": "MOYEN : pièce prélevée après la fin des relevés bloque son groupe (perte de liens). MINEUR : « très haut débit », dates en lettres, montants ≥ 1 000 €, alias à plusieurs mots."
+}
