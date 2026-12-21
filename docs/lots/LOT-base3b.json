@@ -1,0 +1,13 @@
+{
+  "lot": "base3b",
+  "objet": "comptes rendus des gérants en faits (op gerantfaits), chercher_base : bien ou mois inconnu = erreur claire, devise Abritel en config",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a93a821e05664f5e2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b020d28edc5cca13a83f751bc3a101a78429fb9f",
+  "relu": "09ce707bbf06338d41cc07cee0112be2cd88e966",
+  "rapport": "docs/lots/LOT-base3b-relecture.md",
+  "rapport_sha256": "51b15484620108dee0f448c7323ce9b8007566b89e86606d3be15f8f64c0e946",
+  "restes": "MOYEN (lot 3c) : contrôle par les totaux imprimés, faits relus filtrés par texte_sha, mois manquants, mot de passe ligne suivante."
+}
