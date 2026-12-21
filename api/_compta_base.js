@@ -601,7 +601,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     // lot base 4a : solde au 31/12 de chaque compte suivi, lu dans le jeu actif « releves » (faits imprimés des relevés), aucun calcul ici
     const fx = faits || faitsDe(depot);
     if (!fx) return { table, an, erreur: 'base des faits pas branchée', ms: Date.now() - t0 };
-    const r = await (await import('./_compta_faits_releves.js')).lignesSoldes(an, fx), ignores = ['domaine', 'type', 'theme', 'bien', 'mois', 'verdict', 'statut'].filter((k) => /** @type {any} */ (a)[k]);
+    const r = await (await import('./_compta_faits_releves.js')).lignesSoldes(an, fx, a.domaine && a.domaine !== 'lmnp' ? (a.domaine === 'perso' ? 'perso' : String(a.domaine).toUpperCase()) : 'LMNP'), ignores = ['type', 'theme', 'bien', 'mois', 'verdict', 'statut'].filter((k) => /** @type {any} */ (a)[k]);
     lignes = r.lignes.filter((/** @type {any} */ x) => !q || contient(q, [x.compte, x.banque])); if (ignores.length) enPlus.filtres_ignores = ignores;
     Object.assign(enPlus, { jeu: r.jeu, complet: r.complet, compteurs: r.compteurs, a_prouver: r.a_prouver, montant_est: 'solde au 31/12 du compte (centimes, règle 7 : relevé qui contient le 31/12 − mouvements datés après, recoupé au centime) ; statut a-prouver = hors de la somme, même si un solde est calculé (raisons de la ligne)',
       ...(r.jeu ? (r.complet ? {} : { incomplet: `${r.a_prouver.length} à prouver (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison)))].slice(0, 8).join(' ; ')})` }) : { note: 'aucun passage complet du robot « Journal de banque » pour cet exercice (faits des relevés)' }) });

@@ -15,6 +15,9 @@ on:
         description: 'ajouter les relevés jugés justes qui manquent en base (oui / non)'
         required: true
         default: 'non'
+      entite:
+        description: 'entité des comptes suivis (config/comptes-suivis.json › entites ; vide = celle des appartements)'
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -30,9 +33,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
+      - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 # lot FCI-30 : OCR des relevés scannés
       - name: Juger (et charger si demandé)
         env:
           AN: ${{ inputs.an }}
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
-        run: node compta/preuves/charger.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" $CHARGER
+          ENTITE: ${{ inputs.entite }}
+        run: node compta/preuves/charger.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" ${ENTITE:+--entite="$ENTITE"} $CHARGER
