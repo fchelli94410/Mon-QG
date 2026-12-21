@@ -71,7 +71,7 @@ export const LECTEURS = {
     couvre: (lu, an) => lu.echeances.some((/** @type {any} */ e) => String(e.date).startsWith(`${an}-`)) },
   // lot FCI-31c-2a : mois du nom « AAAA-MM - … » = mois imprimé (en-tête de la note, ou mois des trajets)
   'note-frais': { version: VERSION_NOTE_FRAIS, type: 'note-frais', faits: faitsNoteFrais, lecture: lectureNoteFrais,
-    nom: (nom, lu) => (lu.mois && String(nom).startsWith(`${lu.mois} `) ? [] : ['mois du nom du fichier différent du mois imprimé']),
+    nom: (nom, lu) => ((lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : []).some((m) => String(nom).startsWith(`${m} `)) ? [] : ['mois du nom du fichier différent du mois imprimé']), // 31c-2a bis : note de deux mois = l'un des deux
     plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
@@ -133,6 +133,9 @@ export function couvertureExercice(an, ok) {
  *   classement?: (an: number, entite: string, d: any) => Promise<any>, maintenant?: Date, sansClassement?: boolean }} [d]
  * @param {string} [entite]
  */
+/** lot 31c-2a bis : nombre de documents par raison « à prouver » (phrases fixes, sans nom ni montant : journal du robot) @param {any[]} docs */
+const raisonsDe = (docs) => { /** @type {Record<string, number>} */ const r = {}; for (const x of docs) for (const m of new Set(/** @type {string[]} */ (x.a_prouver))) r[m] = (r[m] || 0) + 1; return r; };
+
 export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', entree = 'factures') {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   if (!entreesDe(entite).length) return { ok: false, erreur: 'entité sans documents suivis' };
@@ -233,7 +236,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const ecrites = nouveaux.length || neuf ? (await faits.ajouter([...nouveaux, ...(neuf ? [jeu, fin] : [])])).ecrites : 0;
   let classement = null;
   if (!d.sansClassement) try { classement = await (d.classement || rangerClassementEntite)(an, entite, { faits, maintenant: d.maintenant }); } catch (x) { classement = { ok: false, erreur: String(/** @type {any} */ (x).message || x).slice(0, 200) }; }
-  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
+  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, raisons: raisonsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
 }
 
 /** factures et couverture des documents CONTRÔLÉS du jeu actif (pour le classement) @param {number} an @param {string} entite @param {any} faits */

@@ -19,14 +19,16 @@ import { cleDoc, cleFait } from '../../api/_faits.js';
 const req = createRequire(import.meta.url);
 export const VERSION_NOTE_FRAIS = req('../../config/lecteurs.json').notefrais;
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
-const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const sansAccent = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const dateVraie = (/** @type {string} */ d) => { if (!/^\d{4}-\d\d-\d\d$/.test(d)) return false; const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
 
 /** cellules « REF=valeur » d'un texte de tableur → lignes { n, cells: Map(colonne → valeur) } */
 function lignesTableur(/** @type {string} */ texte) {
   const rows = [];
+  let feuille = 0;
   for (const l of texte.split('\n')) {
+    // lot 31c-2a bis : chaque ligne garde sa feuille (les lignes d'une autre feuille ne se mêlent jamais au relevé)
+    if (l.startsWith('#feuille ')) { feuille++; continue; }
     if (l.startsWith('#')) continue;
     /** @type {Map<string, string>} */ const cells = new Map();
     let n = null;
@@ -35,7 +37,7 @@ function lignesTableur(/** @type {string} */ texte) {
       if (!m) continue;
       n = Number(m[2]); cells.set(m[1], m[3].trim());
     }
-    if (n !== null) rows.push({ n, cells });
+    if (n !== null) rows.push({ n, feuille, cells });
   }
   return rows;
 }
@@ -51,14 +53,23 @@ const centimesTableur = (/** @type {string} */ v) => {
   const n = Number(v) * 100, c = Math.round(n);
   return Math.abs(n - c) < 1e-6 ? c : null;
 };
+/** nombre de tableur → millièmes exacts (valeur en cache d'une formule km × taux), sinon null */
+const milliemesTableur = (/** @type {string} */ v) => {
+  if (!/^-?\d+(\.\d+)?(E-?\d+)?$/i.test(v)) return null;
+  const n = Number(v) * 1000, c = Math.round(n);
+  return Math.abs(n - c) < 1e-6 ? c : null;
+};
 
 /** @param {string} texte */
 function lireReleveKm(texte) {
   /** @type {string[]} */ const aProuver = [];
   const d1904 = /^#date1904=1$/m.test(texte) ? 1 : 0;
-  const rows = lignesTableur(texte);
+  const tous = lignesTableur(texte);
   const vals = (/** @type {any} */ r) => [...r.cells.entries()];
-  const ent = rows.findIndex((r) => { const v = [...r.cells.values()]; return v.includes('Date') && v.includes('Kms') && v.some((x) => /^TOTAL$/.test(x)); });
+  const entT = tous.findIndex((r) => { const v = [...r.cells.values()]; return v.includes('Date') && v.includes('Kms') && v.some((x) => /^TOTAL$/.test(x)); });
+  // lot 31c-2a bis : seules les lignes de la feuille de l'en-tête sont lues (une feuille « clients » avec une colonne « Kms » n'est pas un relevé)
+  const rows = entT < 0 ? [] : tous.filter((r) => r.feuille === tous[entT].feuille);
+  const ent = entT < 0 ? -1 : rows.indexOf(tous[entT]);
   if (ent < 0) return { forme: 'releve-km', aProuver: ['en-tête « Date / Kms / TOTAL » non lu'], total: null, taux: null, kmTotal: 0, trajets: [], mois: null, pos: 0 };
   const colDate = /** @type {string} */ (vals(rows[ent]).find(([, v]) => v === 'Date')[0]);
   const colKm = /** @type {string} */ (vals(rows[ent]).find(([, v]) => v === 'Kms')[0]);
@@ -76,11 +87,14 @@ function lireReleveKm(texte) {
   }
   // total : ligne sous l'en-tête qui porte « TOTAL » (hors en-tête) → valeur de la colonne TOTAL
   const lTot = rows.filter((r, k) => k > ent && vals(r).some(([c, v]) => /^TOTAL$/.test(v) && c !== colTotal));
-  /** @type {number | null} */ let total = null;
+  /** @type {number | null} */ let total = null, totalMillieme = null;
   if (lTot.length !== 1) aProuver.push('ligne « TOTAL » non lue une seule fois');
   else {
-    total = centimesTableur(String(lTot[0].cells.get(colTotal) || ''));
-    if (total === null) aProuver.push('total imprimé illisible ou pas au centime');
+    // lot 31c-2a bis : la cellule garde km × taux en millièmes (ex. 751 km × 0,595 = x,845) ; le tableur l'imprime au centime
+    // (format monétaire, arrondi au plus proche, demi vers le haut) : total = cet arrondi, millièmes gardés en champ
+    totalMillieme = milliemesTableur(String(lTot[0].cells.get(colTotal) || ''));
+    if (totalMillieme === null || totalMillieme < 0) { totalMillieme = null; aProuver.push('total imprimé illisible (plus de 3 décimales)'); }
+    else total = Math.floor((totalMillieme + 5) / 10);
   }
   /** @type {{ date: string, km: number, pos: number }[]} */ const trajets = [];
   for (const r of rows.slice(ent + 1)) {
@@ -94,11 +108,27 @@ function lireReleveKm(texte) {
   if (!trajets.length) aProuver.push('aucun trajet lu');
   if (new Set(trajets.map((t) => t.date.slice(0, 7))).size > 1) aProuver.push('trajets de plusieurs mois dans un même relevé');
   const kmTotal = trajets.reduce((s, t) => s + t.km, 0);
-  if (taux !== null && total !== null && (kmTotal * taux % 10 !== 0 || kmTotal * taux / 10 !== total)) aProuver.push('total imprimé différent de km × taux');
-  return { forme: 'releve-km', aProuver, total, taux, kmTotal, trajets, mois: trajets.length ? trajets[0].date.slice(0, 7) : null, pos: rows[ent].n };
+  if (taux !== null && totalMillieme !== null && kmTotal * taux !== totalMillieme) aProuver.push('total imprimé différent de km × taux');
+  return { forme: 'releve-km', aProuver, total, totalMillieme, taux, kmTotal, trajets, mois: trajets.length ? trajets[0].date.slice(0, 7) : null, pos: rows[ent].n };
 }
 
 const DATE_T = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/;
+// lot 31c-2a bis (en-têtes vus sur les vraies notes) : « Frais [mot] mm/aaaa », « Frais [mot] <mois> <aa|aaaa> », mois abrégé
+// (« DEC 25 »), deux mois (« juin juillet 25 », « juin-juillet 2025 »), mot « Déplacement(s) » au lieu de « Frais »
+const MOIS_T = '(janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)\\.?';
+const MOIS_COURT = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
+const numMois = (/** @type {string} */ m) => { const x = m.replace(/\.$/, ''); return MOIS_COURT.findIndex((c) => x.startsWith(c)) + 1; };
+const ENTETE = new RegExp(`\\b(?:frais|deplacements?)\\s+(?:(?!${MOIS_T.replace('(', '(?:')}\\s)[a-z]{2,12}\\s+)?(?:(\\d{2})\\/(\\d{4})|${MOIS_T}(?:(?:\\s*(?:-|et|&)\\s*|\\s+)${MOIS_T})?[ \\t\\u00a0]+(\\d{4}|\\d{2})(?![\\/\\d]))\\b`, 'g');
+/** mois imprimés d'un en-tête trouvé (« AAAA-MM », un ou deux) @param {RegExpMatchArray} m */
+const moisEntete = (m) => {
+  if (m[1]) return [`${m[2]}-${m[1]}`];
+  const an = m[5].length === 2 ? `20${m[5]}` : m[5];
+  const a = numMois(/** @type {string} */ (m[3])), b = m[4] ? numMois(m[4]) : a;
+  if (a < 1 || b < a) return [];
+  return Array.from({ length: b - a + 1 }, (_, k) => `${an}-${String(a + k).padStart(2, '0')}`);
+};
+/** en-têtes lus dans un texte sans accents @param {string} plat */
+export const entetesNote = (plat) => [...plat.matchAll(ENTETE)].map((m) => ({ m, mois: moisEntete(m) }));
 const MONTANT_T = /^(\d{1,5})(?:([.,])(\d{0,2}))?€?$/;
 
 /** @param {string} texte */
@@ -106,28 +136,38 @@ function lireNote(texte) {
   /** @type {string[]} */ const aProuver = [];
   const t = String(texte).replace(/\f/g, '\n');
   const plat = sansAccent(t);
-  const ent = [...plat.matchAll(new RegExp(`\\bfrais\\s+(?:[a-z]{2,12}\\s+)?(?:(\\d{2})\\/(\\d{4})|(${MOIS.join('|')})\\s+(\\d{4}))\\b`, 'g'))];
-  const moisDe = (/** @type {RegExpMatchArray} */ m) => (m[1] ? `${m[2]}-${m[1]}` : `${m[4]}-${String(MOIS.indexOf(/** @type {string} */ (m[3])) + 1).padStart(2, '0')}`);
-  const moisLus = [...new Set(ent.map(moisDe))];
-  if (moisLus.length !== 1) return { forme: 'note', aProuver: ['en-tête « Frais <mois> <année> » non lu une seule fois'], total: null, lignes: [], mois: null, entete: null, double: ent.length > 1, pos: 0 };
-  const mois = moisLus[0], debut = /** @type {number} */ (ent[0].index) + ent[0][0].length;
+  const lus = entetesNote(plat).filter((e) => e.mois.length);
+  const ent = lus.map((e) => e.m);
+  const moisLus = [...new Set(lus.map((e) => e.mois.join(',')))];
+  if (moisLus.length !== 1) return { forme: 'note', aProuver: ['en-tête « Frais <mois> <année> » non lu une seule fois'], total: null, lignes: [], mois: null, moisImprimes: [], entete: null, double: ent.length > 1, pos: 0 };
+  const moisImprimes = lus[0].mois, mois = moisImprimes[0], dernierMois = moisImprimes[moisImprimes.length - 1];
+  const debut = /** @type {number} */ (ent[0].index) + ent[0][0].length;
   const entete = t.slice(/** @type {number} */ (ent[0].index), debut).replace(/\s+/g, ' ').trim();
   let corrections = 0;
   // « 6 .10 » → « 6.10 » (montant corrigé)
-  const corps = t.slice(debut).replace(/(\d)[ \t]+([.,]\d{1,2})(?!\d)/g, (m, a, b) => { corrections++; return `${a}${b}\u0001`; });
+  // lot 31c-2a bis : espace insécable (U+00A0, U+202F) compris (vu sur une vraie note .docx)
+  const corps = t.slice(debut).replace(/(\d)[ \t\u00a0\u202f]+([.,]\d{1,2})(?!\d)/g, (m, a, b) => { corrections++; return `${a}${b}\u0001`; });
   const tokens = corps.split(/\s+/).filter(Boolean);
-  /** @type {{ date: string | null, hors?: boolean, mots: string[], montants: { c: number, corrige: boolean }[], pos: number }[]} */ const segs = [];
+  /** @type {{ date: string | null, jour?: string | null, hors?: boolean, mots: string[], montants: { c: number, corrige: boolean }[], pos: number }[]} */ const segs = [];
   let avant = false, pos = debut;
-  for (const tk of tokens) {
+  /** @type {string | null} */ let virement = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
     pos++;
     const marque = tk.includes('\u0001'), x = tk.replace(/\u0001/g, '');
+    // lot 31c-2a bis : « Virement le jj/mm[/aa] » = date du remboursement imprimée, pas une dépense (gardée en texte)
+    if (sansAccent(x) === 'virement' && sansAccent(tokens[i + 1] || '') === 'le' && DATE_T.test(tokens[i + 2] || '')) { virement = tokens[i + 2]; i += 2; pos += 2; continue; }
     const dm = DATE_T.exec(x);
     if (dm) {
-      // relecture 1 (MOYEN 1) : année absente = celle de l'en-tête SEULEMENT pour une ligne du mois imprimé ; une date après le mois
-      // imprimé, ou sans année hors de ce mois, n'est pas devinée (ligne « hors période imprimée », document à prouver)
-      const an = dm[3] ? (dm[3].length === 2 ? `20${dm[3]}` : dm[3]) : mois.slice(0, 4);
-      const d = `${an}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`;
-      const hors = dateVraie(d) && ((!dm[3] && d.slice(0, 7) !== mois) || d.slice(0, 7) > mois);
+      // relecture 1 (MOYEN 1) : année absente = celle de l'en-tête SEULEMENT pour une ligne d'un mois imprimé ; une date après les mois
+      // imprimés est « hors période imprimée » (document à prouver). Lot 31c-2a bis : une date sans année hors des mois imprimés n'est
+      // pas devinée : la ligne est gardée SANS date (jour et mois imprimés gardés en texte), jamais une année supposée.
+      const jm = `${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`;
+      const sansAn = !dm[3] && !moisImprimes.some((mo) => mo.slice(5) === jm.slice(0, 2));
+      const an = dm[3] ? (dm[3].length === 2 ? `20${dm[3]}` : dm[3]) : (moisImprimes.find((mo) => mo.slice(5) === jm.slice(0, 2)) || mois).slice(0, 4);
+      const d = `${an}-${jm}`;
+      if (sansAn) { segs.push({ date: null, jour: dateVraie(`${mois.slice(0, 4)}-${jm}`) ? x : null, mots: [], montants: [], pos }); continue; }
+      const hors = dateVraie(d) && d.slice(0, 7) > dernierMois;
       segs.push({ date: dateVraie(d) && !hors ? d : null, hors, mots: [], montants: [], pos });
       continue;
     }
@@ -149,15 +189,20 @@ function lireNote(texte) {
   const dernier = segs[segs.length - 1];
   if (dernier && dernier.montants.length === 2) total = /** @type {{ c: number }} */ (dernier.montants.pop()).c;
   else aProuver.push('total imprimé non lu (dernier montant de la note)');
-  /** @type {{ date: string, montant: number, libelle: string, corrige: boolean, pos: number }[]} */ const lignes = [];
+  /** @type {{ date: string | null, jour?: string, montant: number, libelle: string, corrige: boolean, pos: number }[]} */ const lignes = [];
   for (const s of segs) {
-    if (!s.date) { aProuver.push(/** @type {any} */ (s).hors ? 'date d\'une ligne hors de la période imprimée (après le mois, ou sans année hors du mois)' : 'date d\'une ligne illisible'); continue; }
+    if (!s.date && s.jour) {
+      if (s.montants.length !== 1) { aProuver.push(s.montants.length ? 'ligne avec plusieurs montants' : 'ligne sans montant'); continue; }
+      lignes.push({ date: null, jour: s.jour, montant: s.montants[0].c, libelle: s.mots.join(' ').slice(0, 120), corrige: s.montants[0].corrige, pos: s.pos });
+      continue;
+    }
+    if (!s.date) { aProuver.push(/** @type {any} */ (s).hors ? 'date d\'une ligne après la période imprimée' : 'date d\'une ligne illisible'); continue; }
     if (s.montants.length !== 1) { aProuver.push(s.montants.length ? 'ligne avec plusieurs montants' : 'ligne sans montant'); continue; }
     lignes.push({ date: s.date, montant: s.montants[0].c, libelle: s.mots.join(' ').slice(0, 120), corrige: s.montants[0].corrige, pos: s.pos });
   }
   const somme = lignes.reduce((a, l) => a + l.montant, 0);
   if (total !== null && lignes.length === segs.length && somme !== total) aProuver.push(lignes.some((l) => l.corrige) || corrections ? 'montant corrigé non confirmé : somme des lignes différente du total imprimé' : 'somme des lignes différente du total imprimé');
-  return { forme: 'note', aProuver, total, lignes, mois, entete, pos: debut };
+  return { forme: 'note', aProuver, total, lignes, mois, moisImprimes, entete, virement, pos: debut };
 }
 
 /** lecture d'un texte : relevé de km (texte de tableur) ou note de frais @param {string} texte */
@@ -179,11 +224,11 @@ export function faitsNoteFrais(f) {
   /** @type {[string, any][]} */ const faits = [];
   const cle = (/** @type {number} */ p) => cleFait({ type: 'note-frais', sha: f.octetsSha, position: p, version: VERSION_NOTE_FRAIS });
   if (lu.forme === 'releve-km') {
-    faits.push([cle(lu.pos), { ...(lu.total !== null ? { montant: lu.total } : {}), texte_sha: texteSha, champs: { etiquette: 'releve-km', taux_millieme: lu.taux, km_total: lu.kmTotal } }]);
+    faits.push([cle(lu.pos), { ...(lu.total !== null ? { montant: lu.total } : {}), texte_sha: texteSha, champs: { etiquette: 'releve-km', taux_millieme: lu.taux, km_total: lu.kmTotal, ...(lu.totalMillieme !== null && lu.totalMillieme !== undefined ? { total_millieme: lu.totalMillieme } : {}) } }]);
     for (const x of lu.trajets) faits.push([cle(x.pos), { date: x.date, texte_sha: texteSha, champs: { etiquette: 'trajet', km: x.km } }]);
   } else if (lu.forme === 'note' && lu.entete) {
-    faits.push([cle(lu.pos), { ...(lu.total !== null ? { montant: lu.total } : {}), periode_imprimee: lu.entete, texte_sha: texteSha, champs: { etiquette: 'note' } }]);
-    for (const x of lu.lignes) faits.push([cle(x.pos), { date: x.date, montant: x.montant, libelle_imprime: x.libelle, texte_sha: texteSha, champs: { etiquette: 'depense', corrige: x.corrige ? 1 : 0 } }]);
+    faits.push([cle(lu.pos), { ...(lu.total !== null ? { montant: lu.total } : {}), periode_imprimee: lu.entete, texte_sha: texteSha, champs: { etiquette: 'note', ...(lu.virement ? { virement_imprime: lu.virement } : {}) } }]);
+    for (const x of lu.lignes) faits.push([cle(x.pos), { ...(x.date ? { date: x.date } : {}), montant: x.montant, libelle_imprime: x.libelle, texte_sha: texteSha, champs: { etiquette: 'depense', corrige: x.corrige ? 1 : 0, ...(x.date ? {} : { jour_imprime: x.jour }) } }]);
   }
   const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_NOTE_FRAIS), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length + 1, origine: f.origine === 'ocr' ? 'ocr' : 'texte', version_code: VERSION_NOTE_FRAIS, texte_sha: texteSha }]);
   const aProuver = [...new Set(lu.aProuver), ...(f.origine === 'ocr' ? ['texte OCR : note non prouvée (pièce à fournir : fichier texte)'] : [])];
@@ -202,11 +247,10 @@ export function lectureNoteFrais(faits) {
     return { forme: 'releve-km', du: null, au: null, mois: trajets.length ? trajets[0].date.slice(0, 7) : null, total: km[1].montant ?? null, taux: km[1].champs.taux_millieme, km: km[1].champs.km_total, lignes: trajets };
   }
   if (note) {
-    const p = sansAccent(String(note[1].periode_imprimee || ''));
-    const m = /(\d{2})\/(\d{4})/.exec(p) || null, w = new RegExp(`(${MOIS.join('|')})\\s+(\\d{4})`).exec(p);
-    const mois = m ? `${m[2]}-${m[1]}` : w ? `${w[2]}-${String(MOIS.indexOf(w[1]) + 1).padStart(2, '0')}` : null;
-    const lignes = faits.filter(([, v]) => v.champs && v.champs.etiquette === 'depense').map(([cle, v]) => ({ cle, date: v.date, montant: v.montant, libelle: v.libelle_imprime, corrige: v.champs.corrige === 1 })).sort((a, b) => a.date.localeCompare(b.date));
-    return { forme: 'note', du: null, au: null, mois, total: note[1].montant ?? null, lignes };
+    const e = entetesNote(sansAccent(String(note[1].periode_imprimee || ''))).find((x) => x.mois.length);
+    const moisImprimes = e ? e.mois : [];
+    const lignes = faits.filter(([, v]) => v.champs && v.champs.etiquette === 'depense').map(([cle, v]) => ({ cle, date: v.date ?? null, jour: v.champs.jour_imprime ?? null, montant: v.montant, libelle: v.libelle_imprime, corrige: v.champs.corrige === 1 })).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.cle.localeCompare(b.cle));
+    return { forme: 'note', du: null, au: null, mois: moisImprimes[0] || null, moisImprimes, total: note[1].montant ?? null, lignes };
   }
   return { forme: null, du: null, au: null, mois: null, total: null, lignes: [] };
 }
