@@ -176,6 +176,14 @@ export function creerFaits(stockage) {
     },
     lire: (cles) => stockage.lire(cles),
     tranche,
+    // faits d'un document (clé doc:<sha>:<version>) lus par la même version de lecteur, en [clé, valeur]
+    async faitsDuDoc(type, cleDocument, { max = PLAFOND } = {}) {
+      const m = /^doc:([^:]+):([^:]+)$/.exec(String(cleDocument));
+      if (!m || !MOT.test(String(type)) || !SHA.test(m[1]) || !VERSION.test(m[2])) throw new Error('faitsDuDoc : type ou clé de document invalide');
+      const [, sha, version] = m;
+      const l = await tranche(`fait:${type}:${sha}:`, { max });
+      return l.filter((x) => x.cle.endsWith(`:${version}`)).map((x) => /** @type {[string, any]} */ ([x.cle, x.valeur]));
+    },
     // jeu actif = celui de la fin la plus récente ; un passage sans fin n'est jamais lu
     async jeuActif(robot, exercice) {
       verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuActif : robot et exercice invalides');

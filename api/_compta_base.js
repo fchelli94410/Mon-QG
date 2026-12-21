@@ -38,7 +38,7 @@ export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds'
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens'];
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -415,9 +415,9 @@ const memeBien = (/** @type {any} */ x, /** @type {any} */ y) => x != null && sa
  * Outil chercher_base (lecture seule) : lignes filtrées d'une table, leur nombre, la somme des montants et le temps de calcul.
  * Lot 20 : table banque, chaque ligne « pièce attendue » porte son verdict et sa raison (base-verdicts) ; filtre verdict.
  * @param {{ table?: string, an?: any, domaine?: string, q?: string, bien?: string, mois?: string, type?: string, theme?: string, verdict?: string, max?: any }} a
- * @param {{ depot?: any }} [o]
+ * @param {{ depot?: any, faits?: any }} [o]
  */
-export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
+export async function chercherBase(a = {}, { depot = depotSupabase(), faits = undefined } = {}) {
   const t0 = Date.now();
   const table = String(a.table || 'pieces'), an = Number(a.an);
   if (!TABLES.includes(table)) return { erreur: `table inconnue : ${TABLES.join(', ')}` };
@@ -452,6 +452,28 @@ export async function chercherBase(a = {}, { depot = depotSupabase() } = {}) {
     if (frais) { /** @type {Record<string, number>} */ const cv = Object.fromEntries(VERDICTS.map((v) => [v, 0])); for (const l of lignes) if (l.verdict) cv[l.verdict]++; enPlus.compte_verdicts = cv; }
     if (domaine) enPlus.note = 'domaine non appliqué : le journal de banque est rangé par compte (filtrer par type ou bien)';
     if (b && b.maj) enPlus.maj = b.maj;
+  } else if (table === 'plateformes') {
+    // lot base 3 : vue à plat du jeu actif (faits rangés en ajout seul), aucun calcul ici ; q = nom de la plateforme
+    const { lignesPlateforme, LECTEURS_PLATEFORMES } = await import('./_compta_faits_plateformes.js');
+    const connues = Object.keys(LECTEURS_PLATEFORMES);
+    const plateforme = connues.find((x) => q.split(/\s+/).includes(x));
+    if (!plateforme) return { erreur: `plateforme à donner dans q (${connues.join(', ')})` };
+    const r = await lignesPlateforme(plateforme, an, faits);
+    // autres mots de q : l'année de l'exercice (ignorée), le bien (« abritel arles », « abritel saint maurice ») ou un n° de
+    // réservation ; un mot non reconnu = erreur dite, jamais « 0 € » en silence
+    const mots = q.split(/\s+/).filter((w) => w && w !== plateforme && w !== String(an));
+    const reste = mots.join(' ');
+    const parBien = !!reste && r.lignes.concat(r.a_prouver).some((/** @type {any} */ x) => memeBien(x.bien, reste));
+    const parResa = !parBien && mots.length > 0 && mots.every((w) => r.lignes.some((/** @type {any} */ x) => String(x.reservation || '').toLowerCase() === w));
+    if (r.jeu && mots.length && !parBien && !parResa) return { erreur: `mot non reconnu dans q (ni bien, ni n° de réservation) : ${reste}` };
+    const ignores = ['domaine', 'type', 'theme'].filter((k) => /** @type {any} */ (a)[k]);
+    if (ignores.length) enPlus.filtres_ignores = ignores;
+    const sansQ = (/** @type {any} */ x) => (!parBien || memeBien(x.bien, reste)) && (!parResa || mots.includes(String(x.reservation || '').toLowerCase()))
+      && (!a.bien || memeBien(x.bien, a.bien)) && (!a.mois || String(x.date || '').startsWith(String(a.mois)));
+    lignes = r.lignes.filter(sansQ).map((/** @type {any} */ l) => ({ ...l, montant: l.brut, montant_verifie: true }));
+    Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,
+      complet: r.complet, ...(r.jeu && !r.complet ? { incomplet: `${r.a_prouver.length} ligne(s) de l'exercice à prouver, hors de la somme` } : {}),
+      ...(r.jeu ? {} : { note: 'aucun passage complet du robot « Comptes intermédiaires » pour cet exercice' }) });
   } else {
     const [liens, b, pieces] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-banque:${an}`), piecesDeLAnnee(depot, an, domaine)]);
     const lg = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l])), pc = new Map(pieces.map((p) => [p.cle, p]));

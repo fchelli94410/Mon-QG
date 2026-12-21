@@ -25,7 +25,7 @@ async function jeton() {
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|fecfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14)
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|fecfaits|plateformefaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14)
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;

@@ -41,7 +41,7 @@
     },
     "api/mcp.js": {
       "maxDuration": 60,
-      "includeFiles": "node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**"
+      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,config/lecteurs.json,config/intermediaires.json}"
     }
   },
   "rewrites": [

@@ -231,7 +231,7 @@ export function lireCsv(/** @type {string} */ texte, sep = ',') {
 
 const MOIS_LONGS = { janvier: 1, février: 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, août: 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, décembre: 12, decembre: 12 };
 /** « 2 août 2025 » → AAAA-MM-JJ ; null si illisible */
-const dateLongue = (/** @type {string} */ s) => { const m = /^(\d{1,2})\s+([a-zéû]+)\s+(\d{4})$/i.exec(String(s).trim()); const mo = m && /** @type {Record<string, number>} */ (MOIS_LONGS)[m[2].toLowerCase()]; return m && mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; };
+export const dateLongue = (/** @type {string} */ s) => { const m = /^(\d{1,2})\s+([a-zéû]+)\s+(\d{4})$/i.exec(String(s).trim()); const mo = m && /** @type {Record<string, number>} */ (MOIS_LONGS)[m[2].toLowerCase()]; return m && mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; };
 /** « 12/03/2026 » au format américain de l'export Airbnb (mois/jour/année) → AAAA-MM-JJ */
 const dateUs = (/** @type {string} */ s) => {
   const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(String(s).trim());
