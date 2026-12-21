@@ -518,7 +518,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   const relu = await depot.etatLire(`base-banque:${an}`);
   if (!relu || !Array.isArray(relu.lignes) || relu.lignes.length !== lignes.length) return { ok: false, erreur: 'base non relue après écriture' };
   // lot base 4b : jeu « classement » rangé par api/_faits.js, en bloc, après base-banque ; ne lève jamais (erreur_jeu rendue)
-  const jc = await (await import('./_compta_faits_classement.js')).rangerClassement(an, lignes, { faits: faitsDe(depot), ...(depot.journalBanque ? { journal: depot.journalBanque } : {}) });
+  const jc = await import('./_compta_faits_classement.js').then((m) => m.rangerClassement(an, lignes, { faits: faitsDe(depot), ...(depot.journalBanque ? { journal: depot.journalBanque } : {}) })).catch((e) => ({ erreur_jeu: String((e && e.message) || e).slice(0, 120) }));
   /** @type {any} */ let r;
   try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}`, ...jc }; }
   return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}) };
@@ -658,7 +658,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
   }
   // pièce au montant non vérifié sur son texte (scan sans texte) : somme à part, et chaque ligne le dit
   const nonVerif = (/** @type {any} */ x) => table !== 'banque' && x.montant_verifie !== true;
-  if (table !== 'banque') lignes = lignes.map((x) => (nonVerif(x) && Number.isInteger(x.montant) ? { ...x, verification: NON_VERIFIE } : x));
+  if (table !== 'banque') lignes = lignes.map((x) => (nonVerif(x) && Number.isInteger(x.montant) ? { ...x, verification: x.verification || NON_VERIFIE } : x));
   const somme = lignes.reduce((s, x) => s + (Number.isInteger(x.montant) && !nonVerif(x) ? x.montant : 0), 0);
   const sommeNV = lignes.reduce((s, x) => s + (Number.isInteger(x.montant) && nonVerif(x) ? x.montant : 0), 0);
   return { table, an, ...(domaine ? { domaine } : {}), nombre: lignes.length, somme: euros(somme), somme_centimes: somme,

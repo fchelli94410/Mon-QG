@@ -9,15 +9,19 @@
 //     robot ≠ règles (le jeu garde celui des règles), ligne ≠ journal de banque (montant, libellé, date ; parts d'une carte dont
 //     la somme ≠ la ligne), ligne envoyée absente du journal de l'exercice, id en double ;
 //   compteur bloquant (§ 7.7) : ligne du journal de banque de l'exercice (compta_lignes) sans aucun classement ;
-//   complet = 0 à prouver et 0 ligne sans classement. Les lignes « pièce attendue » (type piece) sont classées par leur règle,
-//   comptées à part (pieces_attendues) : leur catégorie se lit sur la pièce (étape 5), jugée ailleurs (verdicts).
+//   classement_complet = 0 à prouver et 0 ligne sans classement (règles appliquées sans reste) ;
+//   statut « piece-attendue » (jamais « classee ») : ligne de type piece, sa catégorie se lit sur la pièce (étape 5, ligne NON
+//   finie : étape 4 non tenue tant qu'elle n'est pas tranchée) ; comptée dans pieces_attendues ;
+//   complet = classement_complet ET 0 pièce attendue (relecture 1, G1).
+// themes / biens : comptes du plan et biens que portent les règles de la config (et les n° de propriété) : un filtre de
+// chercher_base hors de ces listes est une erreur dite, jamais 0 ligne en silence (relecture 1, M2).
 // Vue à plat (§ 7.5) : « lignes » est déjà un tableau à colonnes fixes (colonnes), trié par id ; une clé « table » à part n'est
 // pas une forme permise par api/_faits.js. Fonctions pures : aucune lecture réseau ici (api/_compta_faits_classement.js).
 import { createHash } from 'node:crypto';
 import { cleJeu, cleFin } from '../../api/_faits.js';
 import { classer, bienDuLibelle, sansPied, VERSION_CLASSEMENT } from '../preuves/classement.js';
 
-export const VERSION_JEU_CLASSEMENT = 'classement-jeu-1';
+export const VERSION_JEU_CLASSEMENT = 'classement-jeu-2'; // relecture 1 : statut piece-attendue, classement_complet, themes, biens
 export const COLONNES = ['id', 'compte', 'date', 'date_achat', 'montant', 'regle', 'type', 'pcg', 'bien', 'statut', 'raison', 'journal_ok'];
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 /** empreinte SHA-256 du JSON canonique (clés triées) */
@@ -25,6 +29,18 @@ export const empreinteConfig = (/** @type {any} */ v) => createHash('sha256').up
 /** libellé tel que le robot l'envoie (compta/preuves/classement.mjs › enBase) */
 const commeRobot = (/** @type {string} */ l) => sansPied(String(l).normalize('NFC')).slice(0, 500);
 const cleLigne = (/** @type {any} */ l) => `${l.compte}|${l.releve}|${l.rang}`;
+const bienDe = (/** @type {any} */ k, /** @type {string} */ libelle, /** @type {any[]} */ sources) => k.bien || (k.type === 'intermediaire' ? bienDuLibelle(libelle, sources.find((s) => s.id === k.source)) : null) || null;
+
+/**
+ * Ligne envoyée par le robot « Classement » à basebanque (compta/preuves/classement.mjs) : libellé sans pied ni en-tête de page,
+ * et bien lu sur CE libellé, comme le serveur (classementDesRegles) : un n° imprimé dans le pied ne donne jamais un bien.
+ * @param {any} u unité classée (compta/preuves/classement.js › jugerClassement › classees) @param {any[]} sources
+ */
+export function ligneEnBase(u, sources) {
+  const libelle = sansPied(u.libelle).slice(0, 500), k = u.categorie || {};
+  return { id: `${u.id}#${u.part}`, compte: String(u.compte), date: u.date, ...(u.dateAchat ? { date_achat: u.dateAchat } : {}), montant: u.montant,
+    libelle, regle: u.regle || null, type: k.type || null, pcg: k.compte || null, bien: u.categorie ? bienDe(k, libelle, sources) : null };
+}
 
 /**
  * Classement d'une ligne par les règles (même calcul que le robot) : { regle, type, pcg, bien, raison, exception }.
@@ -34,7 +50,7 @@ export function classementDesRegles(l, cfg, sources) {
   const c = classer(l, cfg);
   if (!c.regle || !c.categorie) return { regle: null, type: null, pcg: null, bien: null, raison: c.raison || 'aucune règle écrite', exception: false };
   const k = c.categorie;
-  const bien = k.bien || (k.type === 'intermediaire' ? bienDuLibelle(l.libelle, sources.find((s) => s.id === k.source)) : null) || null;
+  const bien = bienDe(k, l.libelle, sources);
   return { regle: c.regle, type: k.type, pcg: k.compte || null, bien, raison: typeof k.raison === 'string' ? k.raison : null, exception: !!k.exception };
 }
 
@@ -72,7 +88,7 @@ export function jeuClassement(an, e, maintenant) {
       journalOk = !parts.some((x) => /#0$/.test(String(x.id))) && parts.reduce((s, x) => s + x.montant, 0) === j.montant && parts.every((x) => x.date === j.date && x.compte === j.compte);
       if (!journalOk) raisons.push('somme des parts différente de la ligne du journal de banque (règle 1), ou date différente');
     }
-    const statut = raisons.length ? 'a-prouver' : 'classee';
+    const statut = raisons.length ? 'a-prouver' : r.type === 'piece' ? 'piece-attendue' : 'classee';
     if (raisons.length) aProuver.push({ ligne: l.id, raison: raisons.join(' ; ') });
     lignes.push({ id: l.id, compte: l.compte, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, regle: r.regle, type: r.type, pcg: r.pcg, bien: r.bien, statut,
       raison: raisons.length ? raisons.join(' ; ') : r.raison, journal_ok: journalOk });
@@ -81,12 +97,17 @@ export function jeuClassement(an, e, maintenant) {
   /** @type {Record<string, number>} */ const parType = {};
   for (const l of lignes) { const t = l.type || 'non_classee'; parType[t] = (parType[t] || 0) + 1; }
   const compteurs = { lignes: lignes.length, journal: journal.size, a_prouver: aProuver.length, sans_classement: sansClassement.length, pieces_attendues: parType.piece || 0 };
+  const classementComplet = aProuver.length === 0 && sansClassement.length === 0;
+  const uniques = (/** @type {any[]} */ xs) => [...new Set(xs.filter((x) => x != null && x !== '').map(String))].sort();
+  const cats = (e.cfg.regles || []).map((/** @type {any} */ r) => r.categorie || {});
   const contenu = {
     regle: 'classement : chaque ligne de banque de l\'exercice (ou part d\'une carte ventilée) reçoit la catégorie de la PREMIÈRE règle de config/classement.json qui convient (compte suivi, sens, motif du libellé ; compta/preuves/classement.js › classer), bien du n° de propriété imprimé (config/intermediaires.json › proprietes) ; sans règle ou exception = à prouver ; ligne = journal de banque (compta_lignes) au centime, parts d\'une carte = la ligne ; ligne du journal sans classement = compteur bloquant',
     version_code: VERSION_JEU_CLASSEMENT, regle_version: VERSION_CLASSEMENT, config_version: e.cfg.version ?? null,
     config_sha: empreinteConfig(e.cfg), proprietes_sha: empreinteConfig(e.sources.map((s) => ({ id: s.id, proprietes: s.proprietes || null }))),
     colonnes: COLONNES, lignes, par_type: parType, a_prouver: aProuver, lignes_sans_classement: sansClassement, compteurs,
-    complet: aProuver.length === 0 && sansClassement.length === 0
+    themes: uniques(cats.map((/** @type {any} */ k) => k.compte)),
+    biens: uniques([...cats.map((/** @type {any} */ k) => k.bien), ...e.sources.flatMap((s) => Object.values(s.proprietes || {}))]),
+    classement_complet: classementComplet, complet: classementComplet && compteurs.pieces_attendues === 0
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu('classement', an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin('classement', an, maintenant), { jeu: jeu[0], version_code: VERSION_JEU_CLASSEMENT, ...compteurs }]);
@@ -101,5 +122,5 @@ export function messageJeu(bb, sansChiffre) {
   if (!bb || !bb.ok) return null;
   if (bb.erreur_jeu || !bb.classement) return { ecart: true, texte: sansChiffre(`ÉCART jeu « classement » non rangé (${bb.erreur_jeu || 'réponse sans jeu'})`) };
   const c = bb.classement;
-  return { ecart: false, texte: `jeu « classement » : ${c.ecrites} clé(s) écrite(s)${c.deja ? ' (inchangé)' : ''}, ${c.lignes} lignes, ${c.a_prouver} à prouver, ${c.sans_classement} ligne(s) du journal sans classement${c.complet ? ', complet' : ''}` };
+  return { ecart: false, texte: `jeu « classement » : ${c.ecrites} clé(s) écrite(s)${c.deja ? ' (inchangé)' : ''}, ${c.lignes} lignes, ${c.a_prouver} à prouver, ${c.sans_classement} ligne(s) du journal sans classement, ${c.pieces_attendues ?? '?'} pièce(s) attendue(s)${c.complet === true ? ', complet' : ' : incomplet (étape 4 non tenue tant que les pièces attendues ne sont pas tranchées)'}` };
 }

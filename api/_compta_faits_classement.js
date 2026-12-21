@@ -5,9 +5,12 @@
 // identique (même jeu que le jeu actif) n'écrit RIEN ; une fin seulement si le jeu change. Ne lève jamais : une erreur est
 // rendue dans erreur_jeu (le robot l'affiche comme ÉCART, sans chiffre), base-banque reste rangé.
 // chercher_base, table « classement » : lignes du jeu actif (aucun calcul ici), filtrables par type, bien, mois, q, theme (compte).
+// Relecture 1 (21/12/2026) : montant vérifié = ligne classée par une règle ET égale au journal (jamais à prouver ni pièce
+// attendue : la somme ne porte que les lignes classées) ; filtre inconnu (type, theme, bien, mois hors exercice) = erreur dite ;
+// jeu rangé par une ancienne version du code = erreur (relancer le robot), jamais lu comme sûr.
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
-import { jeuClassement } from '../compta/faits/classement.js';
+import { jeuClassement, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../config/classement.json');
@@ -26,7 +29,7 @@ export async function rangerClassement(an, lignes, d = {}) {
     const [actif, journal] = /** @type {[any, any]} */ (await Promise.all([faits.jeuActif('classement', an), lire(an)]));
     if (!journal || !journal.ok || !Array.isArray(journal.lignes)) return { erreur_jeu: `journal de banque illisible${journal && journal.erreur ? ` (${journal.erreur})` : ''}` };
     const { jeu, fin } = jeuClassement(an, { lignes, journal: journal.lignes, cfg: d.cfg || CFG, sources: d.sources || SOURCES }, d.maintenant || new Date());
-    const c = jeu[1].compteurs, resume = { lignes: c.lignes, a_prouver: c.a_prouver, sans_classement: c.sans_classement, pieces_attendues: c.pieces_attendues, complet: jeu[1].complet };
+    const c = jeu[1].compteurs, resume = { lignes: c.lignes, a_prouver: c.a_prouver, sans_classement: c.sans_classement, pieces_attendues: c.pieces_attendues, classement_complet: jeu[1].classement_complet, complet: jeu[1].complet };
     if (actif && actif.cle === jeu[0]) return { classement: { deja: true, ecrites: 0, ...resume } };
     const r = await faits.ajouter([jeu, fin]);
     return { classement: { deja: false, ecrites: r.ecrites, ...resume } };
@@ -47,13 +50,21 @@ export async function chercherClassement(an, a, q, faits, depot) {
   const enPlus = /** @type {Record<string, any>} */ ({ ...(ignores.length ? { filtres_ignores: ignores } : {}) });
   if (!actif) return { lignes: [], enPlus: { ...enPlus, jeu: null, complet: false, note: 'aucun passage du robot « Classement » n\'a rangé de jeu pour cet exercice' } };
   const j = actif.valeur, lib = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l.libelle]));
-  const lignes = j.lignes.map((/** @type {any} */ l) => ({ ...l, libelle: lib.get(l.id) ?? null, montant_verifie: l.journal_ok === true }))
+  if (j.version_code !== VERSION_JEU_CLASSEMENT) return { erreur: `jeu « classement » rangé par une ancienne version du code (${j.version_code}, attendu ${VERSION_JEU_CLASSEMENT}) : relancer le robot « Classement »` };
+  const types = [...new Set([...Object.keys(j.par_type || {}), 'non_classee'])].sort();
+  if (a.type && !types.includes(String(a.type))) return { erreur: `type inconnu : ${a.type} (types : ${types.join(', ')})` };
+  if (a.theme && !j.themes.includes(String(a.theme)) && !j.lignes.some((/** @type {any} */ l) => l.pcg === String(a.theme))) return { erreur: `theme inconnu : ${a.theme} n'est le compte du plan d'aucune règle de config/classement.json (comptes : ${j.themes.join(', ')})` };
+  const biens = [...new Set([...j.biens, ...j.lignes.map((/** @type {any} */ l) => l.bien).filter(Boolean)])];
+  if (a.bien && !biens.some((x) => memeBien(x, a.bien))) return { erreur: `bien inconnu : ${a.bien} (biens : ${biens.join(', ')})` };
+  if (a.mois && !String(a.mois).startsWith(`${an}-`)) return { erreur: `mois ${a.mois} hors de l'exercice ${an}` };
+  const raisonNonVerifie = (/** @type {any} */ l) => (l.statut === 'piece-attendue' ? 'pièce attendue : catégorie à lire sur la pièce (étape 5), hors somme' : l.statut === 'a-prouver' ? 'à prouver, hors somme' : 'ligne différente du journal de banque, hors somme');
+  const lignes = j.lignes.map((/** @type {any} */ l) => { const v = l.journal_ok === true && l.statut === 'classee'; return { ...l, libelle: lib.get(l.id) ?? null, montant_verifie: v, ...(v ? {} : { verification: raisonNonVerifie(l) }) }; })
     .filter((/** @type {any} */ l) => (!a.type || l.type === a.type || (a.type === 'non_classee' && !l.type)) && (!a.bien || memeBien(l.bien, a.bien)) && (!a.theme || l.pcg === a.theme)
       && (!a.mois || String(l.date).startsWith(String(a.mois))) && (!q || q.split(/\s+/).filter(Boolean).every((m) => simple([l.libelle, l.regle, l.type, l.pcg, l.bien, l.compte].join(' ')).includes(m))))
     .sort((/** @type {any} */ x, /** @type {any} */ y) => String(x.date).localeCompare(String(y.date)) || String(x.id).localeCompare(String(y.id)));
-  Object.assign(enPlus, { jeu: actif.cle, complet: j.complet, compteurs: j.compteurs, par_type: j.par_type, regle_version: j.regle_version, config_sha: j.config_sha, colonnes: j.colonnes,
+  Object.assign(enPlus, { jeu: actif.cle, complet: j.complet, classement_complet: j.classement_complet, compteurs: j.compteurs, par_type: j.par_type, regle_version: j.regle_version, config_sha: j.config_sha, colonnes: j.colonnes,
     a_prouver: j.a_prouver.slice(0, 50), lignes_sans_classement: j.lignes_sans_classement.slice(0, 50),
-    montant_est: 'montant signé de la ligne de banque (centimes, débit < 0) ; montant_verifie = ligne égale au journal de banque ; libellé joint depuis base-banque',
-    ...(j.complet ? {} : { incomplet: `${j.compteurs.a_prouver} à prouver, ${j.compteurs.sans_classement} ligne(s) du journal sans classement` }) });
+    montant_est: 'montant signé de la ligne de banque (centimes, débit < 0) ; somme = lignes classées par une règle ET égales au journal de banque seulement (montant_verifie) ; lignes à prouver et pièces attendues dans somme_non_verifiee ; libellé joint depuis base-banque',
+    ...(j.complet ? {} : { incomplet: `${j.compteurs.a_prouver} à prouver, ${j.compteurs.sans_classement} ligne(s) du journal sans classement, ${j.compteurs.pieces_attendues} ligne(s) « pièce attendue » (catégorie à lire sur la pièce, étape 5 : étape 4 non tenue tant qu'elles ne sont pas tranchées)` }) });
   return { lignes, enPlus };
 }

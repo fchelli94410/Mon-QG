@@ -8,9 +8,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { jeuClassement, empreinteConfig, messageJeu, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
+import { jeuClassement, empreinteConfig, messageJeu, ligneEnBase, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
 import { rangerClassement, chercherClassement } from '../api/_compta_faits_classement.js';
-import { creerFaits, stockageMemoire, PREFIXES_FAITS } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, PREFIXES_FAITS, cleJeu, cleFin } from '../api/_faits.js';
 import { VERSION_CLASSEMENT } from '../compta/preuves/classement.js';
 import { rangerBanque, chercherBase } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
@@ -214,4 +214,100 @@ test('robot « Classement » : erreur du jeu affichée comme ÉCART, sans chiffr
 test('outil chercher_base : table « classement » dans l\'enum ; api/_compta_base.js ≤ 700 lignes', async () => {
   assert.ok(lire('api/_outils_notes.js').includes("'soldes', 'classement']"));
   assert.ok(lire('api/_compta_base.js').split('\n').length <= 700);
+});
+
+// ——— Relecture 1 (21/12/2026) : tests écrits AVANT les corrections, données inventées ———
+const CFG_P = { ...CFG, regles: [...CFG.regles, { id: 'r-quinc', sens: 'debit', libelle: '^CB QUINCAILLERIE', categorie: { type: 'piece', raison: 'catégorie lue sur la pièce' }, source: 'essai' }] };
+const JOURNAL_P = [...JOURNAL, { compte: 'BQ1', releve: 'e1', rang: 6, date: '2025-05-02', montant: -4200, libelle: 'CB QUINCAILLERIE FICTIVE' }];
+const ROBOT_P = [...ROBOT, { id: 'BQ1|e1|6#0', compte: 'BQ1', date: '2025-05-02', montant: -4200, libelle: 'CB QUINCAILLERIE FICTIVE', regle: 'r-quinc', type: 'piece', pcg: null, bien: null }];
+
+test('G1 : ligne « pièce attendue » jamais « classee » ; jeu complet seulement sans pièce attendue (classement_complet à part)', () => {
+  const j = calcul(ROBOT_P, JOURNAL_P, CFG_P).jeu[1];
+  const p = j.lignes.find((/** @type {any} */ l) => l.id === 'BQ1|e1|6#0');
+  assert.equal(p.statut, 'piece-attendue');
+  assert.equal(p.type, 'piece');
+  assert.equal(j.compteurs.pieces_attendues, 1);
+  assert.equal(j.compteurs.a_prouver, 0);
+  assert.equal(j.classement_complet, true);
+  assert.equal(j.complet, false);
+  // sans pièce attendue : complet
+  const k = calcul(ROBOT).jeu[1];
+  assert.deepEqual([k.classement_complet, k.complet], [true, true]);
+});
+
+test('G1 : robot « Classement » ne dit « complet » que si le jeu est complet ; pièces attendues citées', () => {
+  const pas = messageJeu({ ok: true, classement: { ecrites: 2, deja: false, lignes: 4, a_prouver: 0, sans_classement: 0, pieces_attendues: 1, classement_complet: true, complet: false } }, (x) => x);
+  assert.doesNotMatch(pas.texte, /, complet/);
+  assert.match(pas.texte, /1 pièce\(s\) attendue\(s\)/);
+  assert.match(pas.texte, /incomplet/);
+  const oui = messageJeu({ ok: true, classement: { ecrites: 0, deja: true, lignes: 3, a_prouver: 0, sans_classement: 0, pieces_attendues: 0, classement_complet: true, complet: true } }, (x) => x);
+  assert.match(oui.texte, /, complet$/);
+});
+
+test('G1 + M1 : chercher_base « classement » : incomplet cite les pièces attendues ; somme des seules lignes classées', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const d = depotAvec(faits, async () => ({ ok: true, lignes: JOURNAL_P }));
+  await rangerBanque({ an: AN, lignes: ROBOT_P }, o(d));
+  // ligne à prouver en plus : montant différent du journal
+  const envoi = [...ROBOT_P.slice(0, 1), { ...ROBOT_P[1], montant: -2600 }, ...ROBOT_P.slice(2)];
+  await rangerClassement(AN, envoi, opts(faits, { cfg: CFG_P, journal: async () => ({ ok: true, lignes: JOURNAL_P }), maintenant: new Date(Date.now() + 1000) }));
+  const r = await chercherBase({ table: 'classement', an: AN }, { depot: d, faits });
+  assert.equal(r.complet, false);
+  assert.equal(r.classement_complet, false);
+  assert.match(r.incomplet, /1 ligne\(s\) « pièce attendue »/);
+  const v = Object.fromEntries(r.lignes.map((/** @type {any} */ l) => [l.id, l.montant_verifie]));
+  assert.deepEqual(v, { 'BQ1|e1|1#0': true, 'BQ1|e1|2#0': false, 'BQ1|e1|3#0': true, 'BQ1|e1|6#0': false });
+  assert.equal(r.somme_centimes, 15000 - 1200);
+  assert.equal(r.somme_non_verifiee_centimes, -2600 - 4200);
+  assert.match(r.montant_est, /classée/);
+  // la ligne pièce attendue ne porte pas « non vérifié sur le texte » (texte d'une pièce) mais sa vraie raison
+  assert.doesNotMatch(String(r.lignes.find((/** @type {any} */ l) => l.id === 'BQ1|e1|6#0').verification), /sur le texte/);
+});
+
+test('M2 : filtre inconnu = erreur claire, jamais 0 ligne / 0 € en silence', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const d = depotAvec(faits);
+  await rangerBanque({ an: AN, lignes: ROBOT }, o(d));
+  await rangerClassement(AN, ROBOT, opts(faits, { maintenant: new Date(Date.now() + 1000) }));
+  const c = (/** @type {any} */ a) => chercherBase({ table: 'classement', an: AN, ...a }, { depot: d, faits });
+  assert.match((await c({ type: 'lmpn' })).erreur, /type inconnu/);
+  assert.match((await c({ theme: '999999' })).erreur, /theme inconnu/);
+  assert.match((await c({ bien: 'bienz' })).erreur, /bien inconnu/);
+  assert.match((await c({ mois: '2024-03' })).erreur, /hors de l'exercice/);
+  // filtres connus : réponse normale, même à 0 ligne (type non_classee permis, theme d'une règle sans ligne)
+  assert.equal((await c({ type: 'non_classee' })).nombre, 0);
+  assert.equal((await c({ theme: '615000' })).nombre, 0);
+  assert.equal((await c({ theme: '606100' })).nombre, 1);
+  assert.equal((await c({ bien: 'biena' })).nombre, 1);
+});
+
+test('jeu d\'une ancienne version du code : jamais lu comme sûr (relancer le robot)', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const d = depotAvec(faits);
+  const { jeu } = calcul(ROBOT);
+  const vieux = { ...jeu[1], version_code: 'classement-jeu-1' };
+  const cle = cleJeu('classement', AN, vieux);
+  await faits.ajouter([[cle, vieux], [cleFin('classement', AN, MAINTENANT), { jeu: cle }]]);
+  const r = await chercherClassement(AN, {}, '', faits, d);
+  assert.match(String(r.erreur), /ancienne version/);
+});
+
+test('F1 : le robot calcule le bien sur le libellé sans pied, comme le serveur', () => {
+  const sources = [{ id: 'plat', proprietes: { 4321: 'bienb', 9876: 'bienc' } }];
+  const u = { id: 'BQ1|e1|1', part: 0, compte: 'BQ1', date: '2025-02-03', montant: 15000, libelle: 'VIR PLATEFORME 4321 SEJOUR | Page 1 / 2 | 9876 RUE FICTIVE', regle: 'r-loyer', categorie: { type: 'intermediaire', source: 'plat' } };
+  const l = ligneEnBase(u, sources);
+  assert.equal(l.libelle, 'VIR PLATEFORME 4321 SEJOUR');
+  assert.equal(l.bien, 'bienb');
+  assert.equal(l.id, 'BQ1|e1|1#0');
+  assert.match(lire('compta/preuves/classement.mjs'), /ligneEnBase\(/);
+});
+
+test('F2 : rangerBanque ne lève jamais à cause du jeu (base des faits qui lève à la lecture)', async () => {
+  const d = Object.assign(depotMemoire([]), { journalBanque: async () => ({ ok: true, lignes: JOURNAL }) });
+  Object.defineProperty(d, 'faits', { get() { throw new Error('faits cassés'); } });
+  // la base des faits est relue ailleurs (liens, verdicts) : seul compte ici que le jeu rende erreur_jeu sans lever
+  let r;
+  try { r = await rangerBanque({ an: AN, lignes: ROBOT }, o(d)); } catch (e) { assert.fail(`levé : ${/** @type {any} */ (e).message}`); }
+  assert.match(String(r.erreur_jeu), /faits cassés/);
+  assert.equal(d.etat.get('base-banque:2025').lignes.length, 3);
 });

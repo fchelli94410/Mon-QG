@@ -17,8 +17,8 @@ import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
-import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites, bienDuLibelle } from './classement.js';
-import { messageJeu } from '../faits/classement.js';
+import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
+import { messageJeu, ligneEnBase } from '../faits/classement.js';
 import { VERSION_RELIER, fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, relireParOcr, texteDExport } from './relier.js';
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail } from '../../api/_compta_mails.js';
@@ -167,10 +167,9 @@ async function main() {
   console.log(`lignes dont la catégorie attend sa pièce (étape 5, non finies) : ${j.parType.piece || 0}`);
   // lot 13 : lignes classées de l'année rangées en base (qg_etat base-banque) et liens aux pièces notées (base-liens) ; mesure,
   // jamais bloquant ; journal : des comptes seulement
-  const enBase = j.classees.map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, compte: String(u.compte), date: u.date, ...(u.dateAchat ? { date_achat: u.dateAchat } : {}), montant: u.montant,
-    libelle: sansPied(u.libelle).slice(0, 500), regle: u.regle || null, type: u.categorie?.type || null, pcg: u.categorie?.compte || null,
-    // lot 16 : versement de plateforme → bien lu sur le n° de propriété du libellé (Abritel, Booking) ; Airbnb n'en imprime aucun
-    bien: u.categorie?.bien || (u.categorie?.type === 'intermediaire' ? bienDuLibelle(u.libelle, inter.sources.find((/** @type {any} */ s) => s.id === u.categorie.source)) : null) || null }));
+  // lot 16 : versement de plateforme → bien lu sur le n° de propriété du libellé (Abritel, Booking) ; Airbnb n'en imprime aucun ;
+  // lot base 4b relecture 1 (F1) : bien lu sur le libellé SANS pied, comme le serveur (compta/faits/classement.js › ligneEnBase)
+  const enBase = j.classees.map((/** @type {any} */ u) => ligneEnBase(u, inter.sources));
   // lot 28 : liasse déposée (juge de la liasse calculée depuis le journal) : page 2033-B lue « -layout », rangée avant le calcul
   // en base (basebanque recalcule la liasse) ; rien relu si l'empreinte n'a pas changé ; jamais bloquant
   try {
