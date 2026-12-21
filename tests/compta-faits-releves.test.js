@@ -276,3 +276,18 @@ test('lot base 4a (relecture, MOYEN 1) : solde calculé mais point à prouver ou
   const r = await lignesSoldes(2025, faux);
   assert.deepEqual(r.lignes.map((/** @type {any} */ l) => [l.compte, l.statut, l.montant_verifie]), [['ca-fictif', 'a-prouver', false], ['lcl-fictif', 'prouve', true]]);
 });
+
+test('lot base 4a bis : N26, le bloc « Espaces vue d’ensemble » d\'un sous-compte n\'est jamais pris pour le compte (données inventées)', () => {
+  const texte = ['Vue d’ensemble N° 01/2099', '01.01.2099 jusqu\'au 31.01.2099', 'Description',
+    'Ancien solde                                           +1.234,50€', 'Transactions sortantes                                 -1.000,00€',
+    'Transactions entrantes                                 +2.000,25€', 'Votre nouveau solde                                    +2.234,75€', '',
+    'Espaces vue d’ensemble N° 01/2099', 'Espace: VACANCES', '01.01.2099 jusqu\'au 31.01.2099', 'Description',
+    'Ancien solde                                               7,00€', 'Transactions sortantes                                     0,00€',
+    'Transactions entrantes                                     0,00€', 'Votre nouveau solde                                        7,00€', ''].join('\n');
+  const r = faitsReleve({ texte, banque: 'N26', octetsSha: 'a'.repeat(64), nom: 'n26.pdf', id: 'X' });
+  assert.deepEqual(r.aProuver, []);
+  const m = Object.fromEntries(r.faits.filter(([, v]) => v.montant !== undefined).map(([, v]) => [v.champs.etiquette, v.montant]));
+  assert.deepEqual(m, { ancien: 123450, nouveau: 223475, total_debit: 100000, total_credit: 200025 });
+  assert.ok(r.faits.every(([k]) => Number(/:o(\d+):/.exec(k)?.[1]) < texte.indexOf('Espaces vue')), 'aucune position dans le bloc de l\'Espace');
+  assert.equal(VERSION_RELEVES, 'releves-faits-v2', 'lecteur changé : chaque relevé est relu une fois');
+});

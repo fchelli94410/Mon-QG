@@ -45,7 +45,11 @@ export function faitsReleve(f) {
   if (!['LCL', 'BRED', 'CA', 'SG', 'N26'].includes(f.banque)) throw new Error('relevé : banque inconnue');
   const texte = String(f.texte || ''), texteSha = sha(texte);
   /** @type {Map<string, { pos: number, brut: string, plus: Record<string, any> }[]>} */ const places = new Map();
-  const lu = lireReleve(texte, f.banque, (cle, pos, brut, plus) => places.set(cle, [...(places.get(cle) || []), { pos, brut, plus }]));
+  // N26 (lot 4a bis, vrai relevé de janvier) : un sous-compte « Espace » imprime son propre bloc « Espaces vue d’ensemble » (ancien,
+  // sorties, entrées, nouveau) après celui du compte : une valeur placée dans ce bloc n'est pas celle du compte (l'étape 2 lit la 1re)
+  const espaces = f.banque === 'N26' ? [...texte.matchAll(/(Espaces )?[Vv]ue d[’']ensemble/g)].map((m) => ({ pos: m.index ?? 0, espace: !!m[1] })) : [];
+  const dansEspace = (/** @type {number} */ pos) => { const t = espaces.filter((x) => x.pos <= pos).pop(); return !!(t && t.espace); };
+  const lu = lireReleve(texte, f.banque, (cle, pos, brut, plus) => { if (!dansEspace(pos)) places.set(cle, [...(places.get(cle) || []), { pos, brut, plus }]); });
   /** @type {[string, any][]} */ const faits = [];
   /** @type {{ cle: string, raison: string }[]} */ const aProuver = [];
   const fait = (/** @type {string} */ type, /** @type {number} */ pos, /** @type {Record<string, any>} */ v) => faits.push([cleFait({ type, sha: f.octetsSha, position: pos, version: VERSION_RELEVES }), { libelle_imprime: etiquetteAvant(texte, pos), ...v, texte_sha: texteSha }]);
