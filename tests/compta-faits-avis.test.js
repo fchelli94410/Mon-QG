@@ -227,3 +227,17 @@ test('action 39 (relecture 2) : ligne de revenus inconnue, année de déficit il
   const sansCsg = jeu(avisFictif().replace(/^CSG déductible.*$/m, ''));
   assert.equal(sansCsg.complet, false); assert.ok(sansCsg.a_prouver.some((/** @type {any} */ a) => /CSG/.test(a.raison)));
 });
+
+test('action 39 (relecture 3) : signe typographique, signe après le nombre, point de milliers = illisible ; deux champs d\'une ligne illisible = un fait', async () => {
+  for (const csg of ['\u2212        30', '\u2013        30', '30 -', '1.030']) {
+    const r = faitsAvis({ texte: avisFictif({ csg }), octetsSha: S, nom: 'a', id: 'i' });
+    assert.ok(r.aProuver.some((a) => a.cle === 'csg_deductible'), csg);
+    assert.ok(!r.faits.some(([, v]) => v.champs.etiquette === 'csg_deductible' && 'montant' in v), csg);
+  }
+  const t = avisFictif().replace('compte bancaire :        -   12      -    8', 'compte bancaire :        - 1 200      -    8');
+  const r = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
+  assert.ok(r.aProuver.some((a) => a.cle === 'acomptes_csg_crds') && r.aProuver.some((a) => a.cle === 'acomptes_psol'));
+  assert.equal(new Set(r.faits.map(([k]) => k)).size, r.faits.length, 'aucune clé en double : l\'avis se range quand même');
+  const faits = creerFaits(stockageMemoire());
+  await assert.doesNotReject(() => faits.ajouter([r.doc, ...r.faits]));
+});

@@ -87,6 +87,9 @@ export function faitsAvis(f) {
   // redit « à prouver » à chaque calcul, sans relire l'avis (relecture 2 : un à prouver de lecture ne se perd jamais)
   const illisible = (/** @type {string} */ cle, /** @type {string} */ nom, /** @type {number} */ p, /** @type {string} */ libelle, /** @type {string | null} */ origine, /** @type {string} */ raison) => {
     aProuver.push({ cle: nom, raison });
+    // deux champs de la même ligne (ex. acomptes CSG-CRDS et PSOL) illisibles à la même place : un seul fait, les deux à prouver
+    const k = cleFait({ type: 'avis', sha: f.octetsSha, position: p, version: VERSION_AVIS });
+    if (faits.some(([x]) => x === k)) return;
     faits.push([cleFait({ type: 'avis', sha: f.octetsSha, position: p, version: VERSION_AVIS }), { libelle_imprime: libelle, ...(origine ? { periode_imprimee: origine } : {}), champs: { etiquette: cle, illisible: 1, raison }, texte_sha: texteSha }]);
   };
   // bloc des revenus (du 1er « Détail des revenus » à « Revenu imposable ») : toute ligne chiffrée dont le libellé n'est pas connu
@@ -113,6 +116,10 @@ export function faitsAvis(f) {
       // « 13 461 » (milliers séparés par UNE espace) serait lu « 461 » : refusé, jamais deviné
       if (/\d\s\d{3}(?!\d)/.test(reste.replace(/\s{2,}/g, '  '))) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : nombre imprimé avec un blanc entre les milliers (illisible sans deviner)`); continue; }
       const ns = nombresApres(reste, l.pos + m.index + m[0].length);
+      // relecture 3 : ce qui reste après le libellé et les nombres reconnus ne porte ni chiffre ni signe (« − 100 », « 100 - »,
+      // « 1.234 » seraient lus faux) ; sinon illisible, jamais un signe ou un nombre deviné
+      const residu = reste.replace(/\.{2,}/g, ' ').replace(/(?:^|\s)(?:[-+=]\s+)?\d+(?:,\d+)?%?(?=\s|$)/g, ' ').replace(/(?:^|\s)\d+:(?=\s|$)/g, ' ');
+      if (/[\d\-+=\u2212\u2013\u2014]/.test(residu)) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : chiffre ou signe non reconnu après le libellé (illisible sans deviner)`); continue; }
       const n = c.prendre === undefined ? ns[ns.length - 1] : ns[c.prendre];
       if (!n) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : libellé imprimé sans nombre lisible`); continue; }
       trouves.push({ valeur: c.sorte === 'taux' ? String(taux(n.brut)) : String(euros(n.brut)), pos: n.pos, brut: n.brut, origine: c.sorte === 'liste' ? m[1] : null, libelle: libelleDe(l.t, m) });
