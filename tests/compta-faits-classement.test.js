@@ -64,7 +64,7 @@ test('jeu complet sur lignes fictives : règle, type, compte, bien par ligne ; v
   assert.deepEqual(j.a_prouver, []);
   assert.deepEqual(j.lignes_sans_classement, []);
   assert.equal(j.complet, true);
-  assert.deepEqual(j.compteurs, { lignes: 3, journal: 3, a_prouver: 0, sans_classement: 0, pieces_attendues: 0 });
+  assert.deepEqual(j.compteurs, { lignes: 3, journal: 3, a_prouver: 0, sans_classement: 0, pieces_attendues: 0, repli_lignes: 0, repli_depenses_non_deduites: 0, repli_recettes_comptees: 0, repli_depenses_centimes: 0, repli_recettes_centimes: 0, repli_a_verifier: 0 });
   assert.equal(fin[1].jeu, jeu[0]);
   assert.match(fin[0], /^fin:classement:2025:/);
   // aucune date de passage dans le jeu : même entrée = même clé

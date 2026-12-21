@@ -8,7 +8,11 @@
 //    technique (TAC2). Relecture G3 (08/12/2026) : la panne reste une tâche visible tant que l'écran MES4 n'existe pas.
 import { DEMANDES, SOCIETES_TENUES } from './_config.js';
 import { dernierRecoursDe } from './_papiers_demandes.js'; // 07/12 (2e relecture F-e)
-export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
+// 21/12/2026 (action 73 du plan) : + journal de banque compta (relevés AVANT lignes : clé étrangère), en ajout seul, copié tel quel
+export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces', 'compta_releves', 'compta_lignes']; // 05/12 : + fiches des pièces (choix de Franck dedans)
+// Journal de banque : copie EXACTE (un libellé masqué = une ligne de banque fausse à la restauration) ; un secret probable y est
+// seulement compté et décrit (« cases », sans valeur), comme ailleurs ; l'artefact de la sauvegarde est chiffré (verrouiller.sh).
+export const COPIE_EXACTE = new Set(['compta_releves', 'compta_lignes']);
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
 import { nomSecret, sansSecrets, masquerObjet, masquerTexte, secretsProbables, MASQUE } from './_secret.js'; // sansSecrets : gardé pour les appelants
@@ -22,7 +26,7 @@ export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(Stri
 // Décision de Franck (2e relecture) : masquerObjet aussi ici (un mot de passe n'a pas sa place dans la base ; le texte masqué
 // est perdu à la restauration, c'est accepté) ; « masquees » = cases de texte masquées dans la page (le robot les compte par
 // table, les écrit dans restauration.txt et fait une tâche « secret trouvé dans <table>, à retirer »).
-export const cleDe = (/** @type {string} */ table) => (table === 'qg_etat' ? 'cle' : 'id');
+export const cleDe = (/** @type {string} */ table) => (table === 'qg_etat' ? 'cle' : table === 'compta_releves' ? 'empreinte' : 'id');
 /** Nombre de textes changés par le masquage (avant → après), noms de champs secrets non comptés. @param {any} a @param {any} b @returns {number} */
 export function casesMasquees(a, b, profondeur = 0) {
   if (typeof a === 'string') return a !== b ? 1 : 0;
@@ -69,13 +73,23 @@ async function baseProd() {
 /** @param {string} table @param {string} [apres] @param {Function} [lire] @param {any} [base] base où garder les cases (production : le cœur ; tests : fournie) */
 export async function pageSauvegarde(table, apres = '', lire = lireSupabase, base = undefined) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
-  const lignes = await lire(table, 0, PAGE, '*', String(apres || ''));
+  let lignes = await lire(table, 0, PAGE, '*', String(apres || ''));
+  const pleine = lignes.length >= PAGE, total = /** @type {any} */ (lignes).total ?? null;
+  // compta_releves : clé (empreinte, version_lecteur), lue par empreinte > dernier : une page pleine ne finit jamais au milieu d'une
+  // empreinte (le groupe de la fin est relu en entier à la page suivante), sinon des versions seraient sautées
+  if (table === 'compta_releves' && pleine) {
+    const der = lignes[lignes.length - 1].empreinte;
+    lignes = lignes.filter((/** @type {any} */ l) => l.empreinte !== der);
+    if (!lignes.length) throw new Error('compta_releves : page entière de la même empreinte, sauvegarde impossible sans perte');
+  }
   // C120 : tout reste masqué comme avant (masquees_toutes) ; seules les cases au secret probable comptent pour l'alerte (masquees)
   // et sont décrites dans « cases » : { table, id, champ, motif }, sans la valeur, pour savoir quoi retirer de la base
-  let toutes = 0;
+  let toutes = 0, exacts = 0;
   /** @type {{ table: string, id: string, champ: string, motif: string }[]} */
   const cases = [];
   const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => {
+    // copie exacte (journal de banque, ajout seul) : rien n'est masqué ni « à retirer » (relecture A-0 M-A), seulement compté à part
+    if (COPIE_EXACTE.has(table)) { exacts += casesSecretes(l).length; return l; }
     const m = masquerObjet(l);
     const n = casesMasquees(l, m);
     toutes += n;
@@ -89,7 +103,7 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
     const b = base !== undefined ? base : lire === lireSupabase ? await baseProd().catch(() => null) : null;
     await noterCases(cases, b, undefined, raz).catch((e) => console.warn('sauvegarde cases', e && e.message));
   }
-  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, masquees: cases.length, masquees_toutes: toutes, cases, fin: lignes.length < PAGE };
+  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : total, masquees: cases.length, masquees_toutes: toutes, cases, ...(COPIE_EXACTE.has(table) ? { secrets_copie_exacte: exacts } : {}), fin: !pleine };
 }
 /** Total recompté (fin de lecture : lignes lues < total du début mais ≥ total de la fin = accepté, raison écrite). @param {string} table */
 export async function compteTable(table, lire = lireSupabase) {
@@ -176,7 +190,7 @@ async function lireSupabase(table, debut, nombre, select = '*', apres = undefine
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !cle) throw new Error('base pas branchée');
-  const ordre = table === 'qg_etat' ? 'cle' : 'id';
+  const ordre = cleDe(table);
   const parCle = apres !== undefined;
   const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${ordre}.asc${parCle ? `${apres ? `&${ordre}=gt.${encodeURIComponent(String(apres))}` : ''}&limit=${nombre}` : ''}`, {
     // 08/12 (n° 14, export de nuit : 500 deux fois de suite sur la page 1207 de qg_memoire, essai 48016481084) : le total n'est

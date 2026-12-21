@@ -24,6 +24,18 @@ test('sauvegarde : pages de 1 000 lignes jusqu’à la fin ; table inconnue refu
   for (const t of ['qg_taches', 'qg_relances', 'qg_questions', 'qg_historique']) assert.ok(TABLES_SAUVEGARDE.includes(t));
 });
 
+test('action 73 : journal de banque compta sauvegardé (relevés avant lignes) ; page des relevés jamais coupée au milieu d’une empreinte', async () => {
+  assert.ok(TABLES_SAUVEGARDE.indexOf('compta_releves') >= 0 && TABLES_SAUVEGARDE.indexOf('compta_releves') < TABLES_SAUVEGARDE.indexOf('compta_lignes'));
+  const e = (/** @type {number} */ i) => String(i).padStart(64, '0');
+  // page pleine dont les 2 dernières lignes ont la même empreinte (deux versions de lecteur) : ce groupe est relu à la page suivante
+  const page = Array.from({ length: PAGE }, (_, i) => ({ empreinte: e(i < PAGE - 2 ? i : PAGE - 2), version_lecteur: 'v' + i }));
+  const r = await pageSauvegarde('compta_releves', '', async () => Object.assign(page, { total: PAGE + 5 }), null);
+  assert.equal(r.lignes.length, PAGE - 2); assert.equal(r.dernier, e(PAGE - 3)); assert.equal(r.fin, false);
+  const fin = await pageSauvegarde('compta_releves', e(3), async () => [{ empreinte: e(4), version_lecteur: 'v' }], null);
+  assert.equal(fin.fin, true); assert.equal(fin.dernier, e(4));
+  await assert.rejects(pageSauvegarde('compta_releves', '', async () => Array.from({ length: PAGE }, (_, i) => ({ empreinte: e(1), version_lecteur: 'v' + i })), null), /même empreinte/);
+});
+
 test('alerte robot : une tâche claire, une seule par robot et par jour', () => {
   const a = texteAlerte({ robot: 'Tri des mails', lien: 'https://github.com/x/actions/runs/1', quand: '2026-12-04' });
   assert.match(a.titre, /Tri des mails.*réparer par Claude/);
@@ -34,6 +46,10 @@ test('alerte robot : une tâche claire, une seule par robot et par jour', () => 
 test('robots de garde présents : sauvegarde chaque nuit, surveillance des robots et de la mise en ligne', () => {
   const s = readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
   assert.match(s, /cron:/); assert.match(s, /retention-days: 90/);
+  // action 73 : le robot lit exactement les tables de la liste du code, dans le même ordre ; la restauration aussi
+  assert.equal(s.match(/for T in (qg_taches[^;]*); do/)[1], TABLES_SAUVEGARDE.join(' '));
+  const r = readFileSync(new URL('../scripts/restaurer-sauvegarde.sh', import.meta.url), 'utf8');
+  assert.equal(r.match(/TABLES="([^"]*)"/)[1], TABLES_SAUVEGARDE.join(' '));
   const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
   assert.match(v, /conclusion == 'failure'/); assert.match(v, /deployment_status/);
   // chaque robot planifié est surveillé
@@ -260,4 +276,28 @@ test('3e relecture du 07/12 : tâche de garde en échec ou cœur inactif = erreu
   assert.deepEqual(appels, ['a']); assert.equal(gardee(() => {}, 'x', null), null);
   assert.match(g, /poserQuestionsBoite\(etats, an, \{ poser: gardee\(avant, 'question de la boîte'/);
   assert.match(g, /rienEnTropNuit\(an, \{ at, avant \}\)/); assert.match(g, /demandesSeules\(etats, quand, an === y - 1, avant\)/); assert.match(g, /questionsBoiteNuit\(\[etat\], an, avantEcriture\(finA\), etat\.fiches\)/);
+});
+
+test('action 73 (relecture A-0 G1, M1) : libellé de banque à forme de secret non bloquant dans le journal compta, bloquant ailleurs ; lignes sans relevé écartées', async () => {
+  const { mkdtempSync, writeFileSync: ecrire } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { spawnSync } = await import('node:child_process');
+  const ligne = JSON.stringify({ id: 1, libelle: 'FRAIS CODE SECRET REEDITION' }) + '\n'; // inventé
+  const d1 = mkdtempSync(tmpdir() + '/sv-');
+  ecrire(d1 + '/compta_lignes.jsonl', ligne);
+  const r1 = spawnSync(process.execPath, ['scripts/verifier-secrets.mjs', d1], { encoding: 'utf8' });
+  assert.equal(r1.status, 0, r1.stderr); assert.match(r1.stdout, /copie exacte, non bloquant/);
+  const d2 = mkdtempSync(tmpdir() + '/sv-');
+  ecrire(d2 + '/qg_taches.jsonl', ligne);
+  assert.equal(spawnSync(process.execPath, ['scripts/verifier-secrets.mjs', d2], { encoding: 'utf8' }).status, 1);
+  const s = readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
+  assert.match(s, /select\(\$s\[\.releve \+ "\|" \+ \.version_lecteur\]\)' sauvegarde\/compta_lignes\.jsonl/);
+  // le filtre du robot, lancé pour de vrai (relecture A-0 F-C) : ligne sans son relevé (autre empreinte ou autre version) écartée
+  const filtre = /** @type {RegExpMatchArray} */ (s.match(/jq -c --slurpfile r sauvegarde\/compta_releves\.jsonl '([^']+)'/))[1];
+  const d3 = mkdtempSync(tmpdir() + '/sv-');
+  ecrire(d3 + '/r.jsonl', JSON.stringify({ empreinte: 'a', version_lecteur: 'v' }) + '\n');
+  ecrire(d3 + '/l.jsonl', [{ id: 1, releve: 'a', version_lecteur: 'v' }, { id: 2, releve: 'b', version_lecteur: 'v' }, { id: 3, releve: 'a', version_lecteur: 'w' }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const r3 = spawnSync('jq', ['-c', '--slurpfile', 'r', d3 + '/r.jsonl', filtre, d3 + '/l.jsonl'], { encoding: 'utf8' });
+  assert.equal(r3.status, 0, r3.stderr);
+  assert.deepEqual(r3.stdout.trim().split('\n').map((x) => JSON.parse(x).id), [1]);
 });
