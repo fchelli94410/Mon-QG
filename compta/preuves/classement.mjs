@@ -16,6 +16,7 @@ import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
 import { messageJeu, ligneEnBase } from '../faits/classement.js';
+import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { lirePieceJointe } from './pj.js';
 import { lirePdf, lirePdfJoint, ocrImage, versionFouille, versionLecture } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
@@ -139,6 +140,11 @@ async function main() {
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)
   if (mj) { if (mj.ecart) bloquants++; console.log(mj.texte); }
+  // lot A-3a : taxe de séjour et TVA (jeu « taxe-tva ») depuis les jeux qu'on vient de ranger ; 706 ou 445 en écart = bloquant
+  const tt = await appli(`op=taxefaits&an=${AN}`, {}).catch((e) => ({ ok: false, erreur: e.message }));
+  const mt = messageTaxeTva(tt, sansChiffre);
+  if (mt.ecart) bloquants++;
+  console.log(mt.texte);
   bilan('base', t0, {});
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));

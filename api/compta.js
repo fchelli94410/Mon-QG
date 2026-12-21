@@ -19,6 +19,7 @@
 //                                      lot 30 : &doc=pret&pret=ID (tableau d'amortissement d'un prêt, texte rangé dans base-juge-prets)
 //   POST ?op=fecfaits&an=AAAA[&entite=E] FEC de l'année (d'une entité : jeu « fec-<e> ») rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
+//   POST ?op=taxefaits&an=AAAA  lot A-3a : jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA, 706 et 445) : comptes seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
@@ -158,6 +159,8 @@ export default async function handler(req, res) {
     if (op === 'plateformefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_plateformes.js')).rangerPlateforme(at, Number(u.get('an')), String(u.get('source') || '')));
     // lot 31 : nuits par bien et par mois depuis les jeux « abritel » et « airbnb » (faits), après eux ; réservé au robot « Comptes intermédiaires » ; comptes seulement
     if (op === 'nuitsfaits' && req.method === 'POST') return /\/\.github\/workflows\/compta-intermediaires\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || '')) ? send(res, 200, await (await import('./_compta_faits_nuits.js')).rangerNuits(Number(u.get('an')))) : send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
+    // lot A-3a : taxe de séjour et TVA depuis les jeux déjà rangés (faits), après basebanque ; réservé au robot « Classement » ; comptes seulement
+    if (op === 'taxefaits' && req.method === 'POST') return /\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || '')) ? send(res, 200, await (await import('./_compta_faits_taxe.js')).rangerTaxeTva(Number(u.get('an')))) : send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
     // lot base 3b : comptes rendus d'un gérant en faits (texte envoyé par le robot) ; comptes seulement
     if (op === 'gerantfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_gerants.js')).rangerGerant(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
     if (op === 'facturefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_factures.js')).rangerFacture(at, Number(u.get('an')), String(u.get('source') || ''), await corps(req)));
