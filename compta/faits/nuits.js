@@ -124,7 +124,7 @@ export function sejoursAirbnbFaits(an, exp, source) {
 }
 
 /** plateformes d'un bien, lues telles quelles dans config/lmnp.json › biens[].nuits @param {any} n */
-const plateformesDe = (n) => [...(n.abritel === true ? ['abritel'] : []), ...['airbnb', 'booking', 'conciergerie'].filter((k) => Array.isArray(n[k]) && n[k].length), ...(Array.isArray(n.manque) ? n.manque.map(String) : [])];
+export const plateformesDe = (/** @type {any} */ n) => [...(n.abritel === true ? ['abritel'] : []), ...['airbnb', 'booking', 'conciergerie'].filter((k) => Array.isArray(n[k]) && n[k].length), ...(Array.isArray(n.manque) ? n.manque.map(String) : [])];
 
 /**
  * Jeu « nuits » de l'exercice.

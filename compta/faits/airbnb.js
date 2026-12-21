@@ -29,6 +29,11 @@ const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x)
 
 const COLONNES = { date: 'Date', type: 'Type', code: 'Code de confirmation', statut: 'Statut de la réservation', debut: 'Date de début', fin: 'Date de fin', nuits: 'Nuits', annonce: 'Logement', devise: 'Devise', verse: 'Versé', frais: 'Frais de service', brut: 'Revenus bruts' };
 export const PAYOUT = 'Payout';
+// Lot A-3a (21/12/2026, action 55) : colonnes FACULTATIVES gardées telles qu'imprimées (version airbnb-v2) : taxes de séjour
+// (« Taxes reversées par Airbnb », ou « Taxes de séjour » d'une autre forme de l'export) et « Montant » (ce qui revient à
+// l'utilisateur pour la ligne). Colonne absente = champ absent ; case vide = null ; colonnes_taxe = taxes présentes dans l'en-tête.
+// Illisible = null + « taxe_illisible » (relecture du 21/12), jamais « illisible » : brut, frais, nuits et jeu identiques à v1.
+export const TAXES_AIRBNB = { taxes_reversees: 'Taxes reversées par Airbnb', taxes_sejour: 'Taxes de séjour' };
 /** Lot 31 : bien de l'annonce = le seul motif de config (annonces : bien → motif) reconnu dans le titre imprimé, sinon null ;
  * même règle pour le jeu « airbnb » et le jeu « nuits » @param {Record<string, string>} annonces @param {string | null} titre */
 export const bienDeAnnonce = (annonces, titre) => { const b = Object.entries(annonces || {}).filter(([, re]) => new RegExp(re, 'i').test(String(titre || ''))).map(([x]) => x); return b.length === 1 ? b[0] : null; };
@@ -42,6 +47,8 @@ export function faitsAirbnb(f) {
   const i = Object.fromEntries(Object.entries(COLONNES).map(([k, n]) => [k, tete.indexOf(n)]));
   const manque = Object.entries(i).filter(([, x]) => x < 0).map(([k]) => COLONNES[/** @type {keyof typeof COLONNES} */ (k)]);
   if (manque.length) throw new Error(`Airbnb : colonnes absentes (${manque.join(', ')})`);
+  const iMontant = tete.indexOf('Montant');
+  const taxes = Object.entries(TAXES_AIRBNB).map(([k, n]) => /** @type {[string, number]} */ ([k, tete.indexOf(n)])).filter(([, j]) => j >= 0).sort(([a], [b]) => (a < b ? -1 : 1));
   /** @type {[string, any][]} */ const faits = [];
   for (const { pos, cells: c } of lignes) {
     if (c.length !== tete.length) throw new Error('Airbnb : ligne coupée ou décalée (nombre de colonnes différent de l\'en-tête)');
@@ -55,7 +62,16 @@ export function faitsAirbnb(f) {
     /** @type {any} */ const champs = { type: type || null, statut: txt('statut') || null, debut: date('debut'), fin: date('fin'), nuits: txt('nuits') || null, date_imprimee: txt('date') || null };
     const d = date('date');
     if (type === PAYOUT) champs.verse = cts('verse');
-    else { champs.revenus_bruts = cts('brut'); champs.frais_service = cts('frais'); }
+    else {
+      champs.revenus_bruts = cts('brut'); champs.frais_service = cts('frais');
+      // colonne facultative : vide = null ; illisible = null + « taxe_illisible » (jamais 0 ; la ligne reste lue)
+      /** @type {string[]} */ const taxeIll = [];
+      const opt = (/** @type {number} */ j, /** @type {string} */ k) => { const t = String(c[j] ?? '').trim(); if (!t) return null; const x = montant(t); if (x == null || !Number.isInteger(x)) { taxeIll.push(k); return null; } return x; };
+      if (iMontant >= 0) champs.montant_ligne = opt(iMontant, 'montant_ligne');
+      for (const [k, j] of taxes) champs[k] = opt(j, k);
+      champs.colonnes_taxe = taxes.map(([k]) => k).join(',');
+      if (taxeIll.length) champs.taxe_illisible = taxeIll.join(',');
+    }
     if (illisibles.length) champs.illisible = illisibles.join(',');
     /** @type {any} */ const v = { date: d, devise: txt('devise') || null, champs, texte_sha: texteSha };
     if (type === PAYOUT) v.montant = champs.verse;
