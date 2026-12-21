@@ -176,3 +176,28 @@ test('lot 27 (relecture 2) : part lue seulement sur un texte complet, d’un app
   d.etat.set(`texte-piece:${emp}`, { texte, complet: false });
   assert.equal((await partsDesLots(d, [p], src)).size, 0, 'texte coupé');
 });
+
+test('lot 27 (relecture 3) : une ligne ne sert qu’une fois entre règles ; plusieurs lignes possibles : aucune ; alias seulement si tout son vendeur est là', () => {
+  const ps = [P('x#1', 30000, { fichier: 'x' }), P('x#2', 11111, { fichier: 'x' })];
+  const lot = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-04-08' });
+  const parts = new Map([['p1', { montant: 41111, mois: '2025-04' }]]);
+  const ligneAvril = (f = 'f1') => L(f, 41111, { libelle: 'QUUX AB - Appel de fonds Avr 25' });
+  // ligne prise par la règle du fichier : jamais aussi par la règle du lot
+  const a = relierGerants({ pieces: [...ps, lot], liens: [...ps, lot].map((p) => lien(p.cle)), gerants: G([ligneAvril()]), alias: ALIAS, parts });
+  assert.equal(a[0].regle, 'gerant-1:fichier'); assert.equal(a[2].gerant, undefined);
+  // (une ligne prise par « ligne » ou « acomptes » n'est jamais candidate seule d'un fichier : prisAuMontant et pris === 1 ; la garde
+  // « déjà prise » de la règle du fichier est une défense en plus)
+  // une pièce du fichier hors de la fenêtre de la ligne : jamais
+  const loin = [P('x#1', 30000, { fichier: 'x' }), P('x#2', 11111, { fichier: 'x', date: '2024-10-01' })];
+  assert.ok(relierGerants({ pieces: loin, liens: loin.map((p) => lien(p.cle)), gerants: G([ligneAvril()]), alias: ALIAS }).every((x) => x.gerant === undefined));
+  // deux lignes à la somme du fichier : aucune
+  assert.ok(relierGerants({ pieces: ps, liens: ps.map((p) => lien(p.cle)), gerants: G([ligneAvril('f1'), ligneAvril('f2')]), alias: ALIAS }).every((x) => x.gerant === undefined));
+  // deux lignes au mois et à la part du lot : aucune
+  const deux = relierGerants({ pieces: [lot], liens: [lien('p1')], gerants: G([L('f1', 41111, { libelle: 'Appel de fonds Avr 25' }), L('f2', 41111, { libelle: 'Appel de fonds Avr 25' })]), parts });
+  assert.equal(deux[0].gerant, undefined);
+  // alias « zorglub gestion » : un vendeur qui n'a que « gestion » n'est pas relié
+  assert.equal(relierGerants({ pieces: [P('p9', 12345, { vendeur: 'Gestion Dupont' })], liens: [lien('p9')], gerants: G([L('f1', 12345)]), alias: ALIAS })[0].gerant, undefined);
+  // deux vendeurs (tous deux candidats par l'alias) dans le même fichier : jamais
+  const mix = [P('z#1', 30000, { fichier: 'z' }), P('z#2', 11111, { fichier: 'z', vendeur: 'Zorglub Gestion SARL' })];
+  assert.ok(relierGerants({ pieces: mix, liens: mix.map((p) => lien(p.cle)), gerants: G([ligneAvril()]), alias: ALIAS }).every((x) => x.gerant === undefined));
+});
