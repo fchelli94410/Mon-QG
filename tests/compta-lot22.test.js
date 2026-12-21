@@ -23,7 +23,7 @@ const P = (cle, date, montant, extra = {}) => ({ cle, domaine: 'lmnp', type: 'fa
 const cfg = { fenetreJours: 366, journauxHorsJuge: ['AN'], comptesExclus: { '661100': 'intérêts jugés avec leur prêt' } };
 const un = (r, cle) => r.ecarts.find((e) => e.cle === cle);
 
-test('version', () => assert.equal(VERSION_ECARTS, 'ecarts-1'));
+test('version', () => assert.equal(VERSION_ECARTS, 'ecarts-2'));
 
 test('banque = FEC au centime : aucun écart ; ligne sans écriture et écriture sans ligne : a-prouver', () => {
   const r = ecartsFec({ fec: [F(1, '2025-03-01', '616100', 5000, 0), F(2, '2025-04-01', '616100', 7000, 0)], lignes: [B('b1', '2025-03-03', -5000, '616100'), B('b2', '2025-05-02', -900, '616100')], pieces: [], liens: [], cfg, an: 2025 });
@@ -92,7 +92,7 @@ test('base : écarts rangés avec les liens et rendus par chercher_base table ec
   const r = await rangerBanque({ an: 2025, lignes: [B('b1', '2025-03-03', -5000, '616100')] }, { depot: d, porte: async () => {}, maintenant: () => '2025-12-20T10:00:00.000Z' });
   assert.equal(r.ok, true, JSON.stringify(r));
   const e = d.etat.get('base-ecarts:2025');
-  assert.equal(e.version, 'ecarts-1');
+  assert.equal(e.version, 'ecarts-2');
   assert.equal(e.ecarts.length, 1);
   const c = await chercherBase({ table: 'ecarts', an: 2025, theme: '616100' }, { depot: d });
   assert.equal(c.nombre, 1);
@@ -204,4 +204,25 @@ test('relecture 5 : la part déjà égale sur le même compte est citée et reti
   assert.match(r.ecarts[0].cause, /f2 au compte 615000.*f1 au compte 606300/);
   const c = r.comptes.find((x) => x.compte === '606300');
   assert.equal(c.banque - c.egal, r.ecarts[0].montant);
+});
+
+test('lot 23 : écriture ↔ pièce par montant + vendeur imprimé dans le libellé, à une autre date ; pièces des sources de l’étape 3', () => {
+  const pieces = [P('t1', '2025-01-07', 149414, { vendeur: 'ETC GESTION' }), P('x1', '2025-02-01', 5000, { vendeur: 'Autre Vendeur' })];
+  const liens = [{ piece: 't1', ligne: 'L', regle: 'unique', raison: null }, { piece: 'x1', ligne: 'M', regle: 'unique', raison: null }];
+  const lignes = [B('L', '2025-01-08', -149414, null, 'piece'), B('M', '2025-02-02', -5000, null, 'piece')];
+  const fec = [F(1, '2025-01-15', '614000', 149414, 0, 'ETC GESTION 1T2025'), F(2, '2025-03-01', '606300', 5000, 0, 'ACHAT DIVERS')];
+  const r = ecartsFec({ fec, lignes, pieces, liens, cfg, an: 2025 });
+  // ETC : rapprochée (vendeur dans le libellé) ; « Autre Vendeur » : montant seul → jamais rapprochée
+  assert.deepEqual(r.ecarts.map((x) => [x.sens, x.cle]).sort(), [['fec', 'f2'], ['piece', 'x1']]);
+  assert.equal(r.comptes.find((x) => x.compte === '614000').egal, 149414);
+  // deux pièces candidates (même vendeur, même montant) : rien n'est rapproché
+  const r2 = ecartsFec({ fec: [fec[0]], lignes: [lignes[0], B('L2', '2025-04-08', -149414, null, 'piece')], pieces: [pieces[0], P('t2', '2025-04-07', 149414, { vendeur: 'ETC GESTION' })], liens: [liens[0], { piece: 't2', ligne: 'L2', regle: 'unique', raison: null }], cfg, an: 2025 });
+  assert.equal(r2.ecarts.filter((x) => x.sens === 'fec').length, 1);
+  // hors fenêtre : rien
+  const r3 = ecartsFec({ fec: [fec[0]], lignes, pieces, liens, cfg: { ...cfg, fenetreJours: 5 }, an: 2025 });
+  assert.equal(r3.comptes.find((x) => x.compte === '614000').egal, 0);
+  // pièce d'une source de l'étape 3 (vendeur reconnu par le libellé FEC de la source) : autre-etape
+  const sources = [{ id: 'src1', fec: { libelle: 'conciergerie', totaux: { t: { comptes: ['622620'] } } } }];
+  const r4 = ecartsFec({ fec: [], lignes: [B('N', '2025-03-02', -9000, null, 'piece')], pieces: [P('c1', '2025-03-01', 9000, { vendeur: 'CONCIERGERIE PARIS' })], liens: [{ piece: 'c1', ligne: 'N', regle: 'unique', raison: null }], cfg, an: 2025, sources });
+  assert.deepEqual(r4.ecarts.map((x) => [x.cle, x.statut]), [['c1', 'autre-etape']]);
 });

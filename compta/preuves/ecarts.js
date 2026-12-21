@@ -7,19 +7,24 @@
 //  2. sinon écriture = pièce du domaine LMNP au même montant (signé : dépense positive, avoir négatif) datée du jour de
 //     l'écriture ou de sa date de pièce (le FEC du cabinet est daté à la facture), chaque pièce une fois : égal si la pièce est
 //     reliée à une ligne de banque (base-liens), sinon écart « a-prouver » (pièce sans paiement relié) ;
+//  2 bis (lot 23). sinon pièce LMNP au même montant, datée à au plus cfg.fenetreJours jours, dont un mot du vendeur imprimé
+//     (4 lettres ou plus, mot entier) est dans le libellé de l'écriture, seule candidate dans les deux sens (le cabinet date
+//     souvent autrement que la pièce : trimestre de syndic, taxe foncière, assurance au 31/12) ; jamais le montant seul ;
 //  3. sinon écart « a-prouver » : écriture du cabinet sans ligne de banque ni pièce ;
 //  4. ligne de banque classée sur un compte sans écriture du cabinet : écart « a-prouver » ;
 //  5. écriture d'un compte exclu par la config (raison écrite), prise par une source de l'étape 3 (config/intermediaires.json,
 //     comptes et libellé du FEC de la source) ou des comptes 28 et 68 (amortissements, dotations : étape 6) : statut
 //     « autre-etape » avec sa cause ; ce n'est PAS une preuve (relecture 2) : le chiffre est jugé par son étape ;
-//  6. pièce LMNP reliée à un débit et prise par aucune écriture : écart « a-prouver » (le cabinet ne l'a pas passée), sauf si
+//  6. pièce LMNP reliée à un débit et prise par aucune écriture : écart « a-prouver » (le cabinet ne l'a pas passée) ; pièce
+//     d'une source de l'étape 3 (vendeur reconnu par le libellé FEC de la source) : « autre-etape » (lot 23) ; sauf si
 //     son paiement est une ligne classée (rapprochée, ou déjà en écart « banque » : un paiement = un seul écart, relecture 2).
 // Une ligne rapprochée directement d'une écriture ne sert jamais une autre écriture ; un paiement groupé (une ligne reliée à
 // plusieurs pièces par joindre) sert chacune de ses pièces (relecture 2).
 // Aucune écriture n'est rapprochée par le montant seul d'une pièce d'une autre date ni d'un autre domaine (rien n'est deviné).
 import { apparier, apparierGroupes } from './classement.js';
+import { motsDuVendeur, net } from './joindre.js';
 
-export const VERSION_ECARTS = 'ecarts-1';
+export const VERSION_ECARTS = 'ecarts-2';
 export const STATUTS_ECARTS = ['a-prouver', 'autre-etape'];
 
 const euros = (/** @type {number} */ c) => `${c < 0 ? '-' : ''}${(Math.abs(c) / 100).toFixed(2).replace('.', ',')} €`;
@@ -63,6 +68,7 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
   /** @type {Set<string>} */ const lignesPrises = new Set();
   /** @type {Map<string, any>} */ const parPiece = new Map();
   const parCompte = [];
+  /** @type {{ l: any, c: string }[]} */ const restes = [];
   // étape 1 pour TOUS les comptes d'abord (relecture 1, GRAVE : une ligne rapprochée d'une écriture n'est jamais reprise par une pièce)
   const parC = comptes.map((c) => {
     const e = juges.filter((l) => l.compte === c), b = ban.filter((l) => l.pcg === c).map((l) => ({ ...l, montant: -l.montant }));
@@ -85,9 +91,31 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
             : `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}` });
         continue;
       }
-      ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, statut: 'a-prouver', cause: 'écriture du cabinet sans ligne de banque ni pièce LMNP au même montant (pièce datée du jour de l\'écriture)' });
+      restes.push({ l, c });
     }
     parCompte.push({ compte: c, fec: e.reduce((t, x) => t + x.montant, 0), banque: b.reduce((t, x) => t + x.montant, 0), egal });
+  }
+  // 2 bis (lot 23) : montant + mot du vendeur imprimé dans le libellé de l'écriture, dates à au plus la fenêtre, candidat unique
+  const fen = cfg.fenetreJours || 120, jr = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
+  const motDans = (/** @type {any} */ pc, /** @type {any} */ lib) => { const t = ` ${net(lib)} `; return motsDuVendeur(pc.vendeur).filter((m) => m.length >= 4).find((m) => t.includes(` ${m} `)) || null; };
+  const cands = (/** @type {any} */ l) => lmnp.filter((q) => !prises.has(q.cle) && q.montant === l.montant && Math.abs(jr(String(q.date)) - jr(l.date)) <= fen && motDans(q, l.libelle));
+  const choix = new Map();
+  for (const r of restes) { const k = cands(r.l); if (k.length === 1) choix.set(r, k[0]); }
+  for (const r of restes) {
+    const { l, c } = r, pc = choix.get(r);
+    // la pièce doit être la candidate d'une seule écriture (sinon rien n'est rapproché : rien n'est deviné)
+    if (pc && [...choix.values()].filter((q) => q === pc).length === 1) {
+      prises.add(pc.cle);
+      const ls = lignesDe(pc), mot = motDans(pc, l.libelle);
+      if (ls.length && !ls.some((id) => lignesPrises.has(id))) {
+        for (const id of ls) parPiece.set(id, [...(parPiece.get(id) || []), { ecriture: l.cle, compte: c, piece: pc }]);
+        /** @type {any} */ (parCompte.find((x) => x.compte === c)).egal += l.montant; continue;
+      }
+      ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, piece: pc.cle, statut: 'a-prouver',
+        cause: `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}, « ${mot} » dans le libellé) ${ls.length ? ': son paiement est déjà rapproché d’une autre écriture du cabinet (écriture en double ?)' : `sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}`}` });
+      continue;
+    }
+    ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, statut: 'a-prouver', cause: 'écriture du cabinet sans ligne de banque ni pièce LMNP au même montant (pièce du jour de l\'écriture, ou dont le vendeur est dans le libellé)' });
   }
   // lignes classées sans écriture : après toutes les pièces (relecture 2 : une ligne prise par la pièce d'une écriture d'un autre
   // compte est un écart de classement, pas une ligne absente du FEC)
@@ -115,7 +143,9 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [] })
     // relecture 1 (MOYEN) : pièce dont le paiement est une ligne déjà rapprochée d'une écriture : elle est au FEC
     const ls = lignesDe(pc);
     if (prises.has(pc.cle) || !aDe(pc.date) || !ls.length || ls.some((id) => lignesPrises.has(id) || enEcart.has(id))) continue;
-    ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC ${an} (aucune écriture au même montant datée du jour de la pièce)` });
+    const src = filtres.find((f) => f.re.source !== '(?:)' && f.re.test(String(pc.vendeur || '')));
+    if (src) { ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'autre-etape', cause: `étape 3 : pièce de la source ${src.id} (jugée sur son relevé ou son compte rendu)` }); continue; }
+    ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC ${an} (aucune écriture au même montant, du jour de la pièce ou au vendeur dans son libellé)` });
   }
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(STATUTS_ECARTS.map((s) => [s, 0]));
   for (const x of ecarts) compte[x.statut]++;
