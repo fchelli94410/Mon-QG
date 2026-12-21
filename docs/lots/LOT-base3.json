@@ -1,0 +1,13 @@
+{
+  "lot": "base3",
+  "objet": "exports Abritel en faits (année = date de paiement), jeu comparé au FEC, op générique plateformefaits, chercher_base table plateformes",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant ae03775d7976ca41b",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "609e76c7ac333d627e28259b9fcdcf5932c82066",
+  "relu": "a828d062dd8a39c1187ec0f16663051087cbca64",
+  "rapport": "docs/lots/LOT-base3-relecture.md",
+  "rapport_sha256": "2d6a614af52f64d4ae7dc9679ea60b481602a6aed88bdd9d6ff4129b58fa2634",
+  "restes": "MOYEN : sans date vu d'abord dans l'export de l'an d'avant ; bien ou mois inconnu hors q = 0 € complet ; bien de config sans ligne refusé. FAIBLE : devise par défaut dans le code, compteur hors exercice, incomplet global."
+}
