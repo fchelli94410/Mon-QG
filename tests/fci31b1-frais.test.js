@@ -40,7 +40,7 @@ test('FCI31b1-1 : relevé de factures lu, contrôlé, rangé en faits (n° de co
   const l = lectureFactures(faits);
   assert.deepEqual([l.du, l.au, l.total, l.totalPeriode, l.prelevees], ['2025-11-01', '2025-11-30', 1700, 1700, 1700]);
   assert.deepEqual(l.factures.map((f) => [f.reference, f.montant, f.date, f.avoir]), [[N1, 500, '2025-11-03', false], [N2, 1200, '2025-11-13', false]]);
-  assert.equal(enCentimes('-1 234,56'), -123456);
+  assert.equal(enCentimes('-1 234,56'), -123456); // inventé
 });
 
 test('FCI31b1-2 : contrôles fermés → à prouver', () => {

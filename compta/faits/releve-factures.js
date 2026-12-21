@@ -21,7 +21,7 @@ const LECTEURS = req('../../config/lecteurs.json');
 export const VERSION_FACTURES = LECTEURS.relevefactures;
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MONTANT = /^-?\d{1,3}(?:[ .]\d{3})*,\d\d$/;
-/** « -1 234,56 » → centimes entiers signés */
+/** « -1 234,56 » → centimes entiers signés */ // inventé
 export const enCentimes = (/** @type {string} */ s) => { const n = String(s).replace(/[ .]/g, '').replace(',', ''); return Number(n); };
 /** montants d'une fin de ligne (colonnes séparées par 2 espaces ou plus) ; « * » gardé à part */
 const jetons = (/** @type {string} */ s) => s.trim().split(/\s{2,}|\s+(?=\*)|(?<=\*)\s+/).map((x) => x.trim()).filter(Boolean);
