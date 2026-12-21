@@ -36,3 +36,19 @@ test('robot-vert-2 : vraies erreurs = rouge', async () => {
   assert.ok(c.logs.some((l) => /^ÉCART classement/.test(l)));
   assert.equal((await passage({ fini: { manquants: 1, complet: false } })).ecarts, 1, 'fichier listé non rangé');
 });
+
+test('robot-vert-3 (relecture 1) : fichier non lu par panne (outil absent, illisible) = rouge ; format non lu = vert', async () => {
+  const { rangerFaitsDocuments } = await import('../compta/preuves/charger.mjs');
+  const run = async (nom, texteDe) => {
+    const appel = async (q, corps) => {
+      if (q.startsWith('op=documents&')) return { ok: true, entrees: [{ id: 'frais', compte: 'fci-ca-courant', fichiers: [{ id: 'i', nom }] }] };
+      if (q.startsWith('op=pdf')) return { ok: true, empreinte: e, pdf: pdf.toString('base64') };
+      if (!corps.documents[0].texte && !corps.documents[0].nonLu) return { ok: true, aLire: [e] };
+      return { ok: true, aLire: [], documents: 0, lus: 0, aProuver: 0, trous: 0, manquants: 0, nonLus: 1, complet: false, classement: { ok: true } };
+    };
+    return rangerFaitsDocuments(2025, 'FCI', appel, () => {}, texteDe, () => '');
+  };
+  assert.equal(await run('n.pdf', () => { throw Object.assign(new Error('x'), { code: 'ENOENT' }); }), 1, 'outil absent');
+  assert.equal(await run('n.pdf', () => { throw new Error('casse'); }), 1, 'fichier illisible');
+  assert.equal(await run('n.bin', () => 'texte'), 0, 'format non lu');
+});
