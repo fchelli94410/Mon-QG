@@ -179,3 +179,9 @@ test('lot 25 : pièce sans bien lu jamais prise ; désignation sans mot distinct
   const q = finAnnee({ ...base, immos: { ...I, lignes: [I.lignes[0], l] }, pieces: [{ ...pieces[0], vendeur: 'Zag' }], fec: [...fec, { cle: 'f8', journal: 'HA', date: '2025-07-29', compte: '606300', libelle: 'ACHAT', debit: 30001, credit: 0 }] });
   assert.match(q.acquisitions.find((x) => x.numero === 'A5').cause, /double passage/);
 });
+
+test('lot 25 : une contre-écriture n’efface qu’une charge du même montant', () => {
+  const r = finAnnee({ ...base, fec: [...fec, { cle: 'f9', journal: 'HA', date: '2025-03-11', compte: '614000', libelle: 'PLOUC PLAQUE', debit: 20000, credit: 0 },
+    { cle: 'f10', journal: 'OD', date: '2025-12-31', compte: '614000', libelle: 'REPRISE', debit: 0, credit: 20000 }] });
+  assert.match(r.acquisitions.find((x) => x.numero === 'A3').cause, /double passage/);
+});

@@ -73,9 +73,10 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const acq = lignes.filter((l) => String(l.debut || '').startsWith(`${an}-`));
   const motsDes = (/** @type {any} */ l) => motsDuVendeur(l.designation).filter((m) => m.length >= 4 && distinctif(m));
   // charge au même montant, mot distinctif de la désignation, sans contre-écriture (crédit du même montant au même compte)
+  const nb = (/** @type {string} */ compte, /** @type {(r: any) => boolean} */ f) => charges.filter((r) => r.compte === compte && f(r)).length;
   const dblDe = (/** @type {any} */ l) => { const v = cts(l.valeur), ms = motsDes(l);
     return charges.filter((c) => c.debit - c.credit === v && (!ms.length || ms.some((m) => ` ${net(c.libelle)} `.includes(` ${m} `)))
-      && !charges.some((r) => r.compte === c.compte && r.credit - r.debit === v)); };
+      && nb(c.compte, (r) => r.debit - r.credit === v) > nb(c.compte, (r) => r.credit - r.debit === v)); }; // contre-écritures appariées une à une
   const candsDe = (/** @type {any} */ l) => { const v = cts(l.valeur), des = ` ${net(l.designation)} `;
     return lmnp.filter((p) => {
       if (p.montant !== v || jours(p.date, l.debut) > fenetreJours) return false;
