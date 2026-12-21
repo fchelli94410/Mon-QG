@@ -1,0 +1,12 @@
+{
+  "lot": "38",
+  "objet": "métriques en base (relevés, journal de banque, liasse) et robot Classement incrémental (métrique 17)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), robot incrémental codé par son agent a4cd781d38d90649c",
+  "relecteur": "agent relecteur indépendant ab2d829ec39047e57",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "844d6112be4700e804d22d9829dd89cdd2e53756",
+  "relu": "02c1d34eb87e29af33b2fe26a53d8c21cbea2fb1",
+  "rapport": "docs/lots/LOT-38-relecture.md",
+  "rapport_sha256": "9c070eb858b7c240eed14cbf8e52d903eb75955928d28176e7ec57346d862342"
+}
