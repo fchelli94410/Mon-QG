@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a1",
+  "objet": "juge de la liasse IS lu sur la plaquette : 249 cases 2033-A (actif par colonnes), 2033-B, 2033-C I-II, 2033-D I-A, règle R4 (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant ad8b90bce58c25e0a",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2d38a8aa25561fcb4ec5b89f9d2ff732ba069723",
+  "relu": "d37cfd208cb2974d42965192915de3cfcf2841f6",
+  "rapport": "docs/lots/LOT-chelsyC2-2a1-relecture.md",
+  "rapport_sha256": "d0ee66b10dfb9ced559bba54f5d5b72f08e515d711f0cf0110aeaf29aff96943"
+}

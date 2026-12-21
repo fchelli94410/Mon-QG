@@ -75,7 +75,7 @@ test('FCI31c2a-2 : relevé de km : contrôles (total, km non entier, taux, plusi
   ko({ km2: '7.5' }, /non entier/);
   ko({ taux: '0.5005' }, /taux/);
   ko({ date2: '45700' }, /plusieurs mois/);
-  ko({ total: '8.555' }, /total imprimé illisible/);
+  ko({ total: '8.5555' }, /total imprimé illisible/); // inventé (lot 31c-2a bis : 3 décimales lues, 4 illisibles)
   assert.ok(lireNoteFrais('#date1904=0\nA1=x').aProuver.some((m) => /forme non reconnue/.test(m)));
 });
 
@@ -113,10 +113,12 @@ test('FCI31c2a-5 : note : lignes illisibles, total absent, en-tête absent ou do
   ko('FRAIS FCI 01/2025 5.00\n15/01 Repas 1.00 1.00', /hors d'une ligne/); // inventé
   ko('FRAIS FCI 01/2025 Frais FCI 02/2025\n15/01 Repas 1.00 1.00', /en-tête/); // inventé
   ko('Déplacements de mars\n15/03 Paris', /forme non reconnue/);
+  ko('Frais de mars\n15/03 Repas 1.00 1.00', /forme non reconnue/); // inventé (31c-2a bis : « 15/03 » n'est jamais une année)
   ko('', /texte vide/);
   // relecture 1 (MOYEN 1) : date sans année hors du mois imprimé, ou après le mois : jamais devinée
-  ko('FRAIS FCI 12/2025\n02/01 Repas 1.00\n03/12 Taxi 2.00 3.00', /hors de la période imprimée/); // inventé
-  ko('Frais mars 2025\n01/04/25 Repas 1.00\n03/03 Taxi 2.00 3.00', /hors de la période imprimée/); // inventé
+  // lot 31c-2a bis : date sans année hors du mois imprimé = ligne gardée SANS date (jamais une année supposée)
+  assert.deepEqual(lireNoteFrais('FRAIS FCI 12/2025\n02/01 Repas 1.00\n03/12 Taxi 2.00 3.00').lignes.map((l) => [l.date, l.jour]), [[null, '02/01'], ['2025-12-03', undefined]]); // inventé
+  ko('Frais mars 2025\n01/04/25 Repas 1.00\n03/03 Taxi 2.00 3.00', /après la période imprimée/); // inventé
   assert.deepEqual(lireNoteFrais('Frais octobre 2025\n13/09/25 Fourniture 1.00\n03/10 Taxi 2.00 3.00').aProuver, []); // inventé : dépense du mois précédent datée avec son année
   // OCR : jamais une preuve
   assert.ok(faitsNoteFrais({ texte: NOTE_DOC, octetsSha: sha('n'), nom: 'n', id: 'i', origine: 'ocr' }).aProuver.some((m) => /OCR/.test(m)));
@@ -204,6 +206,14 @@ test('FCI31c2a-8 : jeu documents-fci-frais : lus, non lus avec raison, hors moti
   const s4 = serveur(textes, [{ id: 'n', nom: '2025-02 - Note de frais février 2025 - FCI.doc' }]);
   const r4 = await rangerDocuments('at', 2025, { documents: [env.documents[1]] }, s4.d, 'FCI', 'frais');
   assert.equal(r4.aProuver, 1); assert.equal(r4.complet, false);
+  // lot 31c-2a bis : raisons comptées par phrase fixe (journal du robot, sans nom ni montant) ; note de deux mois nommée par l'un des deux
+  assert.deepEqual(r4.raisons, { 'mois du nom du fichier différent du mois imprimé': 1 });
+  const deux = 'Frais FCI JUIN juillet 25\n05/06 Repas 1.00\n18/07 Taxi 2.00 3.00'; // inventé
+  for (const nom of ['2025-06 - Note de frais juin et juillet 2025 - FCI.doc', '2025-07 - Note de frais juin-juillet 2025 - FCI.doc']) {
+    const s5 = serveur({ ...textes, d: deux }, [{ id: 'd', nom }]);
+    const r5 = await rangerDocuments('at', 2025, { documents: [{ id: 'd', empreinte: sha(deux), texte: deux }] }, s5.d, 'FCI', 'frais');
+    assert.equal(r5.aProuver, 0, JSON.stringify(r5.raisons)); assert.deepEqual(r5.raisons, {});
+  }
   // raison hors liste, ou texte + nonLu : refusé
   for (const bad of [{ id: 'x', empreinte: sha(textes.x), nonLu: 'autre' }, { id: 'x', empreinte: sha(textes.x), nonLu: 'outil absent', texte: 't' }]) {
     assert.equal((await rangerDocuments('at', 2025, { documents: [bad] }, serveur(textes, fichiers).d, 'FCI', 'frais')).ok, false);
@@ -253,4 +263,75 @@ test('FCI31c2a-11 : aucune valeur propre à l\'utilisateur dans le code des lect
     assert.ok(!/\b20\d\d\b/.test(src.replace(/\/\/.*$/gm, '')), `${f} : aucune année fixe`);
     assert.ok(!/FCI|Chelli|franck/i.test(src.replace(/\/\/.*$/gm, '')), `${f} : aucun nom`);
   }
+});
+
+// ---------- lot 31c-2a bis : formes vues sur les vraies notes et relevés 2025 (valeurs inventées) ----------
+const kmDeuxFeuilles = (total) => zip({
+  '[Content_Types].xml': '<Types/>',
+  'xl/workbook.xml': '<workbook><sheets><sheet name="FRAIS" sheetId="1" r:id="rId1"/><sheet name="CLIENTS" sheetId="2" r:id="rId2"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+  'xl/sharedStrings.xml': `<sst>${[...SS, 'Repas', 'Transport'].map((x) => `<si><t>${x}</t></si>`).join('')}</sst>`,
+  'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${[
+    row(15, [c('D15', 0, true), c('E15', 1, true), c('F15', 2, true), c('L15', 3, true)]),
+    row(16, [c('D16', '45658'), c('E16', '10'), c('L16', '5.95')]),
+    row(18, [c('D18', '45660'), c('E18', '7'), c('L18', '4.165')]),
+    row(49, [c('H49', 4, true), c('I49', '0.595')]),
+    row(50, [c('K50', 3, true), c('L50', total)])
+  ].join('')}</sheetData></worksheet>`,
+  // feuille « clients » : colonnes Kms / Description / … / Transport (D) / Repas (E) : jamais lue comme des trajets
+  'xl/worksheets/sheet2.xml': `<worksheet><sheetData>${[
+    row(1, [c('A1', 1, true), c('B1', 2, true), c('D1', 8, true), c('E1', 7, true)]),
+    row(16, [c('A16', '50'), c('B16', 5, true)]),
+    row(60, [c('A60', '44'), c('B60', 6, true), c('E60', 7, true)])
+  ].join('')}</sheetData></worksheet>`
+}); // inventé
+
+test('FCI31c2a-bis-1 : relevé de km : seule la feuille de l\'en-tête est lue ; total au millième imprimé arrondi au centime', () => {
+  const lu = lireNoteFrais(texteTableur(kmDeuxFeuilles('10.115'))); // inventé : 17 km × 0,595
+  assert.deepEqual(lu.aProuver, []);
+  assert.equal(lu.total, 1012); assert.equal(lu.totalMillieme, 10115); assert.equal(lu.kmTotal, 17); // inventé
+  assert.deepEqual(lu.trajets.map((t) => [t.date, t.km]), [['2025-01-01', 10], ['2025-01-03', 7]]);
+  const f = faitsNoteFrais({ texte: texteTableur(kmDeuxFeuilles('10.115')), octetsSha: sha('k2'), nom: 'n', id: 'i' }); // inventé
+  const k = f.faits.find(([, v]) => v.champs.etiquette === 'releve-km')[1];
+  assert.equal(k.montant, 1012); assert.equal(k.champs.total_millieme, 10115); // inventé
+  assert.ok(lireNoteFrais(texteTableur(kmDeuxFeuilles('10.116'))).aProuver.some((m) => /km × taux/.test(m))); // inventé
+  assert.ok(lireNoteFrais(texteTableur(kmDeuxFeuilles('10.1155'))).aProuver.some((m) => /total imprimé illisible/.test(m))); // inventé
+  assert.ok(lireNoteFrais(texteTableur(kmDeuxFeuilles('10.114999999999998'))).aProuver.length === 0); // inventé : bruit de virgule flottante du tableur
+});
+
+test('FCI31c2a-bis-2 : en-têtes : année sur 2 chiffres, mois abrégé, deux mois, « Déplacement » ; « Virement le » n\'est pas une dépense', () => {
+  const a = lireNoteFrais('FRAIS FCI mars 25\nVirement le 31/03\n06/03 Repas 2.10\n07/03 Taxi 1.00 3.10'); // inventé
+  assert.deepEqual(a.aProuver, []); assert.equal(a.mois, '2025-03'); assert.equal(a.virement, '31/03');
+  assert.deepEqual(a.lignes.map((l) => [l.date, l.montant]), [['2025-03-06', 210], ['2025-03-07', 100]]); // inventé
+  const f = faitsNoteFrais({ texte: 'FRAIS FCI mars 25\nVirement le 31/03\n06/03 Repas 2.10\n07/03 Taxi 1.00 3.10', octetsSha: sha('v'), nom: 'n', id: 'i' }); // inventé
+  assert.equal(f.faits.find(([, v]) => v.champs.etiquette === 'note')[1].champs.virement_imprime, '31/03');
+  assert.equal(lireNoteFrais('FRAIS FCI DEC 25\n02/12 Repas 1.00 1.00').mois, '2025-12'); // inventé
+  assert.equal(lireNoteFrais('Frais fevr. 2025\n02/02 Repas 1.00 1.00').mois, '2025-02'); // inventé
+  const d = lireNoteFrais('Frais FCI JUIN juillet 25\n05/06 Repas 1.00\n18/07 Taxi 2.00 3.00'); // inventé
+  assert.deepEqual(d.aProuver, []); assert.deepEqual(d.moisImprimes, ['2025-06', '2025-07']);
+  assert.deepEqual(d.lignes.map((l) => l.date), ['2025-06-05', '2025-07-18']);
+  assert.deepEqual(lireNoteFrais('Note de frais juin-juillet 2025\n05/06 Repas 1.00 1.00').moisImprimes, ['2025-06', '2025-07']); // inventé
+  assert.equal(lireNoteFrais('Déplacement mai  2025\n12/05 Repas 1.00 1.00').mois, '2025-05'); // inventé
+  assert.ok(lireNoteFrais('Frais FCI JUIN juillet 25\n02/08/25 Taxi 2.00 2.00').aProuver.some((m) => /après la période imprimée/.test(m))); // inventé
+  assert.ok(lireNoteFrais('Frais juillet juin 2025\n02/07 Taxi 2.00 2.00').aProuver.some((m) => /forme non reconnue/.test(m))); // inventé : mois à l'envers
+  const l = lectureNoteFrais(faitsNoteFrais({ texte: 'Frais FCI JUIN juillet 25\n05/06 Repas 1.00\n18/07 Taxi 2.00 3.00', octetsSha: sha('d2'), nom: 'n', id: 'i' }).faits); // inventé
+  assert.deepEqual(l.moisImprimes, ['2025-06', '2025-07']); assert.equal(l.mois, '2025-06');
+});
+
+test('FCI31c2a-bis-3 : espace insécable dans « 6 .10 » ; date sans année hors des mois imprimés gardée sans date, jamais supposée', () => {
+  const t = texteDocx(docx(['Frais octobre 2025 (virement)', '05/10/25', 'Transport', '6\u00a0.10', '30/10/25', 'Péage', '2.90', '9.00 €'])); // inventé
+  const lu = lireNoteFrais(t);
+  assert.deepEqual(lu.aProuver, []); assert.deepEqual(lu.lignes.map((l) => [l.montant, l.corrige]), [[610, true], [290, false]]); // inventé
+  const n = 'FRAIS FCI DEC 25\n03/09 Fourniture 1.00\n02/12 Repas 2.00\nTotal 3.00'; // inventé
+  const k = lireNoteFrais(n);
+  assert.deepEqual(k.aProuver, []);
+  assert.deepEqual(k.lignes.map((x) => [x.date, x.jour, x.montant]), [[null, '03/09', 100], ['2025-12-02', undefined, 200]]); // inventé
+  const f = faitsNoteFrais({ texte: n, octetsSha: sha('j'), nom: 'n', id: 'i' });
+  const dep = f.faits.filter(([, v]) => v.champs.etiquette === 'depense').map(([, v]) => v);
+  assert.equal('date' in dep[0], false); assert.equal(dep[0].champs.jour_imprime, '03/09');
+  const st = stockageMemoire(); const fa = creerFaits(st);
+  assert.doesNotThrow(() => fa.verifierFait ? fa.verifierFait(dep[0]) : null);
+  const l = lectureNoteFrais(f.faits);
+  assert.deepEqual(l.lignes.map((x) => [x.date, x.jour]), [[null, '03/09'], ['2025-12-02', null]]);
+  assert.ok(lireNoteFrais('FRAIS FCI DEC 25\n31/02 Fourniture 1.00 1.00').aProuver.some((m) => /illisible/.test(m))); // inventé : jour impossible
 });

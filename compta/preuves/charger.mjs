@@ -151,7 +151,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       }
       if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
       const c = r.classement || {};
-      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif` : ''}${r.complet ? ', complet' : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
+      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif` : ''}${r.complet ? ', complet' : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
       if (erreurs || !r.complet) ecarts = 1;
     }
     return ecarts;
