@@ -12,7 +12,7 @@
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsReleve, jeuReleves, jeuJournalBanque, VERSION_RELEVES, REGLES_JEU_RELEVES } from '../compta/faits/releves.js';
 import { comptesDe, ENTITES, SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
-import { facturesControlees, annuelsControles, fraisControles, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
+import { facturesControlees, annuelsControles, fraisControles, ventesControlees, entreesDe, nomJeuDocuments } from './_compta_faits_documents.js';
 import { jeuBanqueEntite, reglesDe, nomJeuClassement, STATUTS } from '../compta/faits/banque-entite.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
@@ -152,12 +152,13 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   const docs2 = await facturesControlees(an, entite, faits); // lot FCI-31b-1 : relevés de factures contrôlés (famille 2)
   const annuels = await annuelsControles(an, entite, faits); // lot FCI-31b-2 : relevés annuels et historique des titres contrôlés (familles 13, 14)
   const frais = await fraisControles(an, entite, faits); // lot FCI-31c-2b-1 : notes de frais et relevés de km (famille 7)
+  const ventes = await ventesControlees(an, entite, faits); // lot FCI-31d-2 : factures émises (famille 12)
   // clés des jeux de documents lus, par entrée (une nouvelle clé d'un seul jeu change la clé du classement) ; null sans entrée
   const entrees = entreesDe(entite);
   const documents = entrees.length ? Object.fromEntries(await Promise.all(entrees.map(async (x) => [x.id, x.id === 'factures' ? docs2.documents : (annuels.find((a) => a.id === x.id) || { jeu: (await faits.jeuActif(nomJeuDocuments(entite, x.id), an))?.cle ?? null }).jeu]))) : null;
-  const { jeu, fin, juge } = jeuBanqueEntite(entite, an, { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais }, d.maintenant || new Date());
+  const { jeu, fin, juge } = jeuBanqueEntite(entite, an, { lignes, autres, releves: rel.cle, ...docs2, documents, annuels, frais, ventes }, d.maintenant || new Date());
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
-  return { ok: true, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sansLigne: juge.sansLigne.length, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ecrites };
+  return { ok: true, jeu: nom, lignes: juge.total, aProuver: juge.parStatut['a-prouver'].lignes, reliees: juge.parStatut.reliee.lignes, annulees: juge.parStatut.annulee.lignes, sansRegle: juge.sansRegle, facturesSansLigne: juge.sansLigne.filter((x) => /^facture/.test(x.raison)).length, sansLigne: juge.sansLigne.length, relieesParTotal: juge.parTotal, notesReliees: juge.notesReliees, ventesReliees: juge.ventesReliees, ecrites };
 }
 
 /** lignes de l'exercice des comptes suivis d'AUTRES entités (jambes en face des familles 6/10/11) */
