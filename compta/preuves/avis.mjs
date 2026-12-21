@@ -42,9 +42,22 @@ export async function rangerAvis(an, appel = appli, log = console.log, lire = te
   return r.controlesFaux || r.aProuver || r.attendusLus !== r.attendus ? 1 : 0;
 }
 
+/** action 41c : statut de chaque case de l'action 41 (jeu « cases41 ») ; « à prouver » et écarts sont des constats : code 1 si l'appli refuse */
+export async function jugerCases41(/** @type {number} */ an, appel = appli, log = console.log) {
+  const r = await appel(`op=avisfaits&an=${an}&sorte=cases41`, {});
+  if (!r.ok) { log(`::error::Cases de l'action 41 ${an} : ${sansChiffre(r.erreur)}`); return 1; }
+  log(`Cases de l'action 41 ${an} : ${r.cases} case(s), ${r.justes} justes, ${r.ecarts} écarts, ${r.aProuver} à prouver${r.deja ? ' (inchangé)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  return 0;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
   if (!Number.isInteger(an)) { console.log('::error::--an=AAAA obligatoire'); process.exit(1); }
   // action 39 puis action 41a : chaque papier est tenté même si le précédent échoue ; code 1 si l'un échoue
-  (async () => { let c = 0; for (const sorte of SORTES) c = Math.max(c, await rangerAvis(an, appli, console.log, texteDuPdf, sorte)); return c; })().then((c) => process.exit(c)).catch((e) => { console.log(`::error::papiers fiscaux : ${sansChiffre(e.message)}`); process.exit(1); });
+  // action 41c : l'avis de l'an passé (6DE) est rangé aussi, sans bloquer (constat dans le jeu « cases41 »), puis les cases
+  (async () => {
+    let c = 0; for (const sorte of SORTES) c = Math.max(c, await rangerAvis(an, appli, console.log, texteDuPdf, sorte));
+    await rangerAvis(an - 1, appli, console.log, texteDuPdf, 'avis');
+    return Math.max(c, await jugerCases41(an));
+  })().then((c) => process.exit(c)).catch((e) => { console.log(`::error::papiers fiscaux : ${sansChiffre(e.message)}`); process.exit(1); });
 }

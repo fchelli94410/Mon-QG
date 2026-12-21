@@ -1,0 +1,108 @@
+// Action 41c (21/12/2026, feuille de route refaire-zero, section D) : statut de chaque case de l'action 41 imprimée sur la
+// déclaration déposée de l'exercice. Aucune lecture de document ici : seulement des jeux déjà rangés (déclaration, IFU, avis
+// de l'exercice et de l'an passé) et les lignes du journal de banque. Chaque case est « juste » (preuves égales), « écart »
+// (preuves lues et différentes) ou « à prouver » (preuve absente, douteuse ou pas encore codée, avec la raison).
+//   2DC 2TR 2BH 2CK : statut de la case dans le jeu « ifu » (action 41b).
+//   8HW 8HX : somme des prélèvements à la source de l'exercice lus en banque (motif config/perso.json) = 8HW + 8HX, et
+//     acomptes imprimés sur l'avis de l'exercice = 8HW et 8HX.
+//   avance : crédits « avance » lus en banque l'année qui suit l'exercice (avance de janvier N+1, imputée sur l'impôt des
+//     revenus N, relecture 41c GRAVE) = case avance = avance imprimée sur l'avis de l'exercice.
+//   6DE : « CSG déductible … pour l'imposition des revenus perçus en <exercice> » imprimée sur l'avis de l'an passé = 6DE.
+// Montants en centimes entiers.
+import { cleJeu, cleFin } from '../../api/_faits.js';
+
+export const VERSION_CASES41 = 'cases41-v1';
+const IFU = ['2DC', '2TR', '2BH', '2CK'];
+
+/** libellé de banque comparable, sans blanc ni « | » (ligne coupée par le relevé, sur un blanc ou au milieu d'un mot) :
+ * « REVENUS 202 | 5 » et « REVENUS | 2025 » donnent tous deux « REVENUS2025 » ; le motif est réduit de la même façon */
+const net = (/** @type {string} */ l) => String(l || '').replace(/[\s|]+/g, '').toUpperCase();
+
+/**
+ * @param {number} an
+ * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
+ *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[] }} e
+ *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice et de l'année suivante, tous les comptes suivis (null = non lues)
+ */
+export function statutsCases41(an, e) {
+  /** @type {{ case: string, statut: string, raison?: string, preuves?: Record<string, any> }[]} */ const cases = [];
+  const l = e.decl && e.decl.lecture;
+  if (!l) return { cases, raison: 'déclaration déposée pas encore rangée (jeu « declaration ») : rien à juger' };
+  const imprimees = Object.keys(l.cases).filter((k) => e.connues.includes(k)).sort();
+  const illisibles = new Set((l.illisibles || []).map((/** @type {any} */ x) => x.cle));
+  const ap = (/** @type {string} */ k, /** @type {string} */ raison) => cases.push({ case: k, statut: 'à prouver', raison });
+  const avisL = e.avis && e.avis.lecture, avantL = e.avisAvant && e.avisAvant.lecture;
+  // valeur d'un avis lue une seule fois et sans ligne illisible du même nom
+  const surAvis = (/** @type {any} */ r, /** @type {string} */ k) => (r && Number.isInteger(r[k]) && r.fois[k] === 1 && !r.illisibles.some((/** @type {any} */ x) => x.cle === k) ? r[k] : null);
+  const banque = (/** @type {RegExp} */ re, /** @type {(m: number) => boolean} */ sens, /** @type {number} */ annee) => (e.banque ? e.banque.filter((x) => x.date >= `${annee}-01-01` && x.date <= `${annee}-12-31` && sens(x.montant) && re.test(net(x.libelle))) : null);
+  const motif = (/** @type {string} */ m) => new RegExp(net(m), 'i');
+  const pas = motif(e.regles.pas.motif), anPas = net(e.regles.pas.annee.replaceAll('{an}', String(an)));
+  for (const k of imprimees) {
+    const v = l.cases[k];
+    if (illisibles.has(k) || l.fois[k] !== 1) { ap(k, 'case illisible ou imprimée plusieurs fois sur la déclaration'); continue; }
+    if (IFU.includes(k)) {
+      const c = e.ifu && Array.isArray(e.ifu.cases) ? e.ifu.cases.find((/** @type {any} */ x) => x.case === k) : null;
+      if (!c) { ap(k, 'aucun statut de cette case dans le jeu « ifu »'); continue; }
+      cases.push({ case: k, statut: c.statut, ...(c.raison ? { raison: `IFU : ${c.raison}` } : {}) });
+      continue;
+    }
+    if (k === '8HW' || k === '8HX') {
+      const hw = l.cases['8HW'], hx = l.cases['8HX'];
+      if (!Number.isInteger(hw) || !Number.isInteger(hx) || illisibles.has('8HW') || illisibles.has('8HX') || l.fois['8HW'] !== 1 || l.fois['8HX'] !== 1) { ap(k, '8HW et 8HX se prouvent ensemble : l\'une manque ou est illisible'); continue; }
+      const lignes = banque(pas, (m) => m < 0, an);
+      if (!lignes) { ap(k, 'journal de banque de l\'exercice non lu'); continue; }
+      const pris = lignes.filter((x) => net(x.libelle).includes(anPas));
+      if (!pris.length) { ap(k, 'aucun prélèvement à la source de l\'exercice lu en banque'); continue; }
+      const somme = -pris.reduce((s, x) => s + x.montant, 0);
+      const air = surAvis(avisL, 'acomptes_ir'), aps = surAvis(avisL, 'acomptes_psol');
+      if (air === null || aps === null) { ap(k, 'acomptes illisibles ou absents de l\'avis de l\'exercice'); continue; }
+      const sienAvis = k === '8HW' ? Math.abs(air) : Math.abs(aps);
+      const preuves = { banque: pris.map((x) => x.id), banque_total: somme, avis: sienAvis };
+      if (somme !== hw + hx) { cases.push({ case: k, statut: 'écart', raison: 'prélèvements à la source lus en banque ≠ 8HW + 8HX', preuves }); continue; }
+      if (sienAvis !== v) { cases.push({ case: k, statut: 'écart', raison: 'acompte imprimé sur l\'avis ≠ case déclarée', preuves }); continue; }
+      cases.push({ case: k, statut: 'juste', preuves });
+      continue;
+    }
+    if (k === 'avance') {
+      const lignes = banque(motif(e.regles.avance.motif), (m) => m > 0, an + 1);
+      if (!lignes) { ap(k, 'journal de banque de l\'année qui suit l\'exercice non lu'); continue; }
+      const somme = lignes.reduce((s, x) => s + x.montant, 0);
+      const av = surAvis(avisL, 'avance');
+      if (av === null) { ap(k, 'avance illisible ou absente de l\'avis de l\'exercice'); continue; }
+      const preuves = { banque: lignes.map((x) => x.id), banque_total: somme, avis: av };
+      // relecture 41c (GRAVE) : banque, case et avis toujours comparés, même sans crédit lu (somme 0)
+      cases.push(somme === v && av === v ? { case: k, statut: 'juste', preuves } : { case: k, statut: 'écart', raison: 'crédits d\'avance en banque, avis et case déclarée différents', preuves });
+      continue;
+    }
+    if (k === '6DE') {
+      if (!avantL) { ap(k, `avis de l'an passé (revenus ${an - 1}) pas encore rangé`); continue; }
+      const lu = avantL.csg_deductible_suivante && avantL.csg_deductible_suivante[String(an)];
+      const douteux = avantL.illisibles.some((/** @type {any} */ x) => x.cle === 'csg_deductible_suivante') || avantL.fois[`csg_deductible_suivante ${an}`] !== 1;
+      if (!Number.isInteger(lu) || douteux) { ap(k, `CSG déductible pour les revenus ${an} absente ou illisible sur l'avis de l'an passé`); continue; }
+      cases.push(lu === v ? { case: k, statut: 'juste', preuves: { avis_avant: lu } } : { case: k, statut: 'écart', raison: 'CSG déductible de l\'avis de l\'an passé ≠ 6DE', preuves: { avis_avant: lu } });
+      continue;
+    }
+    ap(k, 'preuve de cette case pas encore codée (action 41c, lots suivants)');
+  }
+  return { cases, raison: null };
+}
+
+/**
+ * Jeu « cases41 » de l'exercice. Fini quand : chaque case de l'action 41 imprimée a un statut ; complet = toutes « juste ».
+ * @param {number} an @param {Parameters<typeof statutsCases41>[1]} e @param {Date} maintenant
+ */
+export function jeuCases41(an, e, maintenant) {
+  const { cases, raison } = statutsCases41(an, e);
+  const n = (/** @type {string} */ s) => cases.filter((x) => x.statut === s).length;
+  const contenu = {
+    regle: 'action 41 : chaque case imprimée sur la déclaration déposée a un statut ; IFU = jeu « ifu » ; 8HW/8HX = prélèvements à la source de l\'exercice en banque et acomptes de l\'avis ; avance = crédits en banque et avis ; 6DE = avis de l\'an passé ; sinon à prouver avec la raison',
+    version_code: VERSION_CASES41,
+    sources: { declaration: !!(e.decl && e.decl.lecture), ifu: !!e.ifu, avis: !!e.avis, avis_avant: !!e.avisAvant, banque: e.banque ? e.banque.length : null },
+    cases, a_prouver: raison ? [{ raison }] : cases.filter((x) => x.statut === 'à prouver').map((x) => ({ case: x.case, raison: x.raison })),
+    compteurs: { cases: cases.length, justes: n('juste'), ecarts: n('écart'), a_prouver: raison ? 1 : n('à prouver') },
+    complet: !raison && cases.length > 0 && cases.every((x) => x.statut === 'juste')
+  };
+  const jeu = /** @type {[string, any]} */ ([cleJeu('cases41', an, contenu), contenu]);
+  const fin = /** @type {[string, any]} */ ([cleFin('cases41', an, maintenant), { jeu: jeu[0], version_code: VERSION_CASES41, cases: cases.length, a_prouver: contenu.compteurs.a_prouver }]);
+  return { jeu, fin };
+}
