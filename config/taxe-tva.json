@@ -80,16 +80,16 @@
     "comptes": "^445",
     "biens": {
       "lehavre": {
-        "statut": "exonere",
+        "statut": "a-prouver",
         "prestations": {},
-        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4) ; bail géré par l'agence (config/lmnp.json › gestion).",
-        "motif": "location meublée en bail longue durée gérée par une agence (config/lmnp.json › micro.source : « bail meublé longue durée », gestion : agence, longue durée) : hébergement loué à un locataire en bail, sans offre de prestations para-hôtelières à une clientèle de passage."
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "raison": "bail meublé longue durée géré par une agence : le bail lui-même n'est pas lu sur pièce (seule config/lmnp.json le dit) ; exonération à prouver par le bail ou les comptes rendus de l'agence."
       },
       "montevrain": {
-        "statut": "exonere",
+        "statut": "a-prouver",
         "prestations": {},
-        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4) ; bail géré par l'agence (config/lmnp.json › gestion).",
-        "motif": "location meublée en bail longue durée gérée par une agence (config/lmnp.json › micro.source : « bail meublé longue durée », gestion : agence, longue durée) : hébergement loué à un locataire en bail, sans offre de prestations para-hôtelières à une clientèle de passage."
+        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "raison": "bail meublé longue durée géré par une agence : le bail lui-même n'est pas lu sur pièce (seule config/lmnp.json le dit) ; exonération à prouver par le bail ou les comptes rendus de l'agence."
       },
       "saintmaurice": {
         "statut": "a-prouver",
