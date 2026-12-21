@@ -26,7 +26,7 @@ const decrit = (/** @type {any} */ p) => `${p.vendeur} du ${p.date} (${euros(p.m
 
 /**
  * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string, type?: string|null }[]} lignes
- * @param {{ piece: string, ligne: string|null, regle?: string|null, raison?: string|null }[]} liens
+ * @param {{ piece: string, ligne: string|null, lignes?: string[], regle?: string|null, raison?: string|null }[]} liens
  * @param {{ cle: string, domaine?: string, vendeur?: any, date?: any, montant?: any, type?: any }[]} pieces
  * @returns {{ version: string, compte: Record<string, number>, verdicts: { ligne: string, verdict: string, raison: string, pieces: string[] }[] }}
  */
@@ -35,7 +35,8 @@ export function jugerLignes(lignes, liens, pieces) {
   const ls = (lignes || []).filter(lisible);
   const pc = new Map((pieces || []).map((p) => [p.cle, p]));
   /** @type {Map<string, any[]>} */ const versLigne = new Map();
-  for (const x of liens || []) if (x && x.ligne && pc.has(x.piece)) versLigne.set(x.ligne, [...(versLigne.get(x.ligne) || []), pc.get(x.piece)]);
+  // lot 21 : un contrat relié à plusieurs lignes (lignes) compte pour chacune
+  for (const x of liens || []) if (x && x.ligne && pc.has(x.piece)) for (const id of new Set(Array.isArray(x.lignes) && x.lignes.length ? x.lignes : [x.ligne])) versLigne.set(id, [...(versLigne.get(id) || []), pc.get(x.piece)]);
   const raisonLien = new Map((liens || []).filter((x) => x && !x.ligne).map((x) => [x.piece, x.raison || 'non reliée']));
   // achat ↔ remboursement : contreparties possibles d'une ligne (même compte, montant opposé, marchand commun, crédit 0 à 10 jours après)
   const contreparties = (/** @type {any} */ l) => (!l.compte || !marchand(l) ? [] : ls.filter((m) => m !== l && m.compte === l.compte && m.montant === -l.montant && !versLigne.has(m.id) && !virement(m)

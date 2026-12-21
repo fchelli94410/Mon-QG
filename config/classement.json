@@ -7,7 +7,15 @@
    "vendeur": "edf",
    "libelle": [
     "electricite de france"
-   ]
+   ],
+   "source": "Lot 19 (21/12/2026) : prélèvements du relevé CA 2025 libellés « Prlv Electricité De France » pour les factures EDF (EDF = Électricité de France, émetteur des factures)."
+  },
+  {
+   "vendeur": "etc gestion",
+   "libelle": [
+    "sdc 144"
+   ],
+   "source": "Lot 21 (21/12/2026) : appel de fonds ETC Gestion du 1er trimestre 2025 (LMNP 2025, Saint-Maurice) : « Titulaire: SDC 144 MARECHAL LECLERC », « Montant prélevé le 15/01/2025 1 494,14 » ; prélèvement CA du 15/01/2025 libellé « Prlv Sdc 144 R. Du Mal Leclerc » au même montant."
   }
  ],
  "paiementsGroupes": [

@@ -4,7 +4,8 @@
 //   base-pieces:<domaine>:<an>:<id>   pièces lues dans UN fichier OneDrive par Claude (outil noter_pieces) : { fichier, nom, dossier,
 //                                     lu_le, empreinte, pieces: [{ rang, type, vendeur, numero, date, montant (centimes signés),
 //                                     devise, bien, theme, page, ref_paiement, remarque, preuve, montant_verifie,
-//                                     montant_ocr (lot 18 : montant et date retrouvés dans le texte OCR gardé) }] }
+//                                     montant_ocr (lot 18 : montant et date retrouvés dans le texte OCR gardé),
+//                                     preleve_le, montant_preleve (lot 19), ref_contrat, periode_du, periode_au, mensualites (lot 21) }] }
 //   base-pieces-index:<domaine>:<an>  { ids, nb: { id: nombre de pièces }, maj } (paire : rien n'est perdu)
 //   texte-piece:<sha256>              texte complet extrait par lire_piece_jointe (MAX_TEXTE caractères au plus, tronque dit)
 //   base-banque:<an>                  lignes classées du robot « Classement » (op basebanque de api/compta.js)
@@ -64,6 +65,11 @@ const sansAccent = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0
 export function dateDansTexte(iso, texte) {
   if (datesImprimees(iso).some((x) => texte.includes(x))) return true;
   const [a, m, j] = iso.split('-').map(Number);
+  // lot 21 : tickets OCR « 24-08-25 », « 30/09/25 », « 30.09.25 » (jour et mois sur 2 chiffres, même séparateur) ; « 5/11/2025 »
+  // (jour ou mois sur 1 chiffre, année sur 4 chiffres) ; jamais un chiffre collé
+  const d2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  const num = new RegExp(`(?<![0-9A-Za-z]|[0-9A-Za-z][/.-])(?:${d2(j)}([/.-])${d2(m)}\\1(?:${a}|${String(a).slice(2)})|0?${j}([/.-])0?${m}\\2(?:${a}))(?![/.-]?[0-9])`);
+  if (num.test(texte)) return true;
   const noms = MOIS[m - 1];
   if (!noms) return false;
   const t = sansAccent(texte), mo = `(?:${noms.join('|')})\\.?`, jj = j === 1 ? '(?:0?1|1er)' : `0?${j}`;
@@ -168,8 +174,28 @@ function pieceControlee(p, rang, { biens, bienDossier, lue, texte, texteReel }) 
     if (mp == null && (p.montant_preleve == null || p.montant_preleve === '')) { if (prelevementDansTexte(dp, null, texte)) preleveLe = dp; }
     else if (mp != null && mp > 0 && montantsDuTexte(texte).includes(mp) && prelevementDansTexte(dp, mp, texte)) { preleveLe = dp; montantPreleve = mp; }
   }
+  // lot 21 : contrat à échéances (avis d'échéance d'assurance…) : référence du contrat, période et mensualités gardées
+  // seulement si TOUTES sont écrites dans le texte gardé (référence en mot entier, dates, montants) ; sinon toutes null
+  const contrat = contratControle(p, texte);
   return { piece: { rang, type: String(p.type), vendeur, numero: texteCourt(p.numero, 60), date, montant, devise, bien, bien_du_dossier: bienDossier || null, theme: texteCourt(p.theme, 60),
-    page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie, montant_ocr: ocr, preleve_le: preleveLe, montant_preleve: montantPreleve } };
+    page, ref_paiement: texteCourt(p.ref_paiement, 80), remarque: texteCourt(p.remarque, 300), preuve, montant_verifie: verifie, montant_ocr: ocr, preleve_le: preleveLe, montant_preleve: montantPreleve, ...contrat } };
+}
+const SANS_CONTRAT = { ref_contrat: null, periode_du: null, periode_au: null, mensualites: null };
+const dateIso = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+/** lot 21 : { ref_contrat, periode_du, periode_au, mensualites } contrôlés sur le texte gardé, sinon tous null @param {any} p @param {string|null} texte */
+export function contratControle(p, texte) {
+  // relecture 3 (MOYEN) : jamais sur un avoir (une pièce créditrice ne prouve pas des débits)
+  if (!texte || p.ref_contrat == null || p.ref_contrat === '' || p.type === 'avoir' || String(p.montant ?? '').trim().startsWith('-')) return SANS_CONTRAT;
+  const ref = String(p.ref_contrat).trim();
+  if (!/^[A-Za-z0-9]{5,40}$/.test(ref) || !/[0-9]/.test(ref)) return SANS_CONTRAT;
+  if (!new RegExp(`(?<![A-Za-z0-9])${ref}(?![A-Za-z0-9])`, 'i').test(texte)) return SANS_CONTRAT;
+  const du = p.periode_du, au = p.periode_au;
+  // relecture 1 (MOYEN) : période de 366 jours au plus (jamais une date d'effet du contrat prise pour son début)
+  if (!dateIso(du) || !dateIso(au) || du >= au || (Date.parse(au) - Date.parse(du)) / 864e5 > 366 || !dateDansTexte(du, texte) || !dateDansTexte(au, texte)) return SANS_CONTRAT;
+  if (!Array.isArray(p.mensualites) || !p.mensualites.length || p.mensualites.length > 12) return SANS_CONTRAT;
+  const ms = p.mensualites.map(montantEnCentimes), lus = montantsDuTexte(texte);
+  if (!ms.every((m) => m != null && m > 0 && lus.includes(m))) return SANS_CONTRAT;
+  return { ref_contrat: ref, periode_du: du, periode_au: au, mensualites: [...new Set(/** @type {number[]} */ (ms))] };
 }
 
 /** date de modification ACTUELLE d'un fichier relue dans OneDrive par le serveur (jamais celle de l'appelant) @param {string} id */
@@ -411,7 +437,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     const parPiece = new Map((liens && Array.isArray(liens.liens) ? liens.liens : []).map((/** @type {any} */ x) => [x.piece, x]));
     lignes = pieces.filter((p) => filtre(p, [p.vendeur, p.remarque, p.numero, p.nom], p.date)).map((p) => {
       const l = parPiece.get(p.cle);
-      return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
+      return { ...p, reliee: !!(l && l.ligne), ligne_banque: (l && l.ligne) || null, ...(l && Array.isArray(l.lignes) ? { lignes_banque: l.lignes } : {}), ...(l && l.ligne ? { regle_lien: l.regle } : { raison: l ? l.raison : 'liens pas encore calculés (robot « Classement »)' }) };
     });
   } else if (table === 'banque') {
     const [b, vs, li] = await Promise.all([depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-verdicts:${an}`), depot.etatLire(`base-liens:${an}`)]);

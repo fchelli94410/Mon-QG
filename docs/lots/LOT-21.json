@@ -1,0 +1,14 @@
+{
+  "lot": "21",
+  "objet": "Étape 6 : règle contrat à échéances mensuelles, alias de libellé sourcé (ETC Gestion), dates OCR sur 2 chiffres (joindre-6)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a89716bdefde5a20d, a91ce564244708713, afb8c69540e634e10, a1ce5135eb0944d2c, a3b71b0286d32e434 (non), a7c3d9d32a1e2d141 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "73edf5278f3c8e76f4c2cc4321525db35c7db026",
+  "relu": "edd341462f8a04d68f7cb19ad25bc486c2f91660",
+  "rapport": "docs/lots/LOT-21-relecture.md",
+  "rapport_sha256": "afa39de8d847109626fd1f21106044f5ceb13f851df953b41b9cd55f1d95e1d0",
+  "tests": "tests/compta-lot21.test.js + lots 16-20, base, classement : 116/116 ; npm test complet sur edd3414",
+  "restes": "MINEUR : date après « Réf. »/« n° » ; « SDC 144/7 » ; contrat voisin sans référence ; affichage table liens et raison reliee ; référence avec tiret."
+}

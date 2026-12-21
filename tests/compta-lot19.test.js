@@ -12,9 +12,9 @@ import { clePiece } from '../api/_verite.js';
 
 const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montant, libelle, regle: 'r', type: 'piece' });
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
-const alias = [{ vendeur: 'fournisseur', libelle: ['societe de fourniture'] }];
+const alias = [{ vendeur: 'fournisseur', libelle: ['societe de fourniture'], source: 'relevé fictif « PRLV SOCIETE DE FOURNITURE » (lot 21 : source obligatoire)' }];
 
-test('version des liens : joindre-5', () => assert.equal(VERSION_JOINDRE, 'joindre-5'));
+test('version des liens : joindre-6', () => assert.equal(VERSION_JOINDRE, 'joindre-6'));
 
 test('config : libellesVendeurs lus (forme { vendeur, libelle[] })', () => {
   assert.ok(Array.isArray(LIBELLES_VENDEURS) && LIBELLES_VENDEURS.length >= 1);
@@ -95,7 +95,7 @@ test('relecture 1 lot 19 : une pièce écartée (OCR non retrouvé) du vendeur a
 });
 
 test('relecture 1 lot 19 : « EDF » et « Electricité de France » forment un seul vendeur (alias)', () => {
-  const a = [{ vendeur: 'edf', libelle: ['electricite de france'] }];
+  const a = [{ vendeur: 'edf', libelle: ['electricite de france'], source: 'relevé fictif « PRLV ELECTRICITE DE FRANCE » (lot 21 : source obligatoire)' }];
   const r = joindre([P('x', '2025-03-01', 5000, 'EDF'), P('y', '2025-04-01', 5000, 'Electricité de France')],
     [L('l1', '2025-03-05', -5000, 'PRLV ELECTRICITE DE FRANCE'), L('l2', '2025-04-05', -5000, 'PRLV ELECTRICITE DE FRANCE')], { alias: a });
   assert.deepEqual(r.map((x) => [x.ligne, x.regle]), [['l1', 'abonnement'], ['l2', 'abonnement']]);
