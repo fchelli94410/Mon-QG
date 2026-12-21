@@ -134,13 +134,7 @@ export function jugerClassement({ unites: us, fec, cfg, an, prisParSource = () =
     const toutes = us.map((u) => ({ ...u, ...classer(u, cfg) })).filter((u) => u.categorie?.type === 'interne');
     const it = toutes.map((u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, compte: u.compte, libelle: u.libelle, annee: String(u.date).startsWith(`${an}`) }));
     const pris = new Set();
-    const jours = (/** @type {string} */ x, /** @type {string} */ y) => Math.abs(Date.parse(`${x}T12:00:00Z`) - Date.parse(`${y}T12:00:00Z`)) / 864e5;
-    for (const [i, x] of it.entries()) {
-      if (pris.has(i) || x.montant >= 0 || !x.annee) continue;
-      let best = -1, d = Infinity;
-      it.forEach((y, k) => { if (!pris.has(k) && k !== i && (y.compte !== x.compte || /annul|rejet/i.test(`${x.libelle} ${y.libelle}`)) && y.montant === -x.montant && jours(x.date, y.date) <= 5 && jours(x.date, y.date) < d) { best = k; d = jours(x.date, y.date); } });
-      if (best >= 0) { pris.add(i); pris.add(best); }
-    }
+    apparierVirements(it, { predicat: (x, y) => y.compte !== x.compte || /annul|rejet/i.test(`${x.libelle} ${y.libelle}`), depart: 'debits', ordre: 'glouton', pris });
     const seuls = it.filter((x, i) => x.annee && !pris.has(i));
     parCompte.push({ compte: 'interne', fec: 0, banque: 0, ecritures: 0, lignes: it.filter((x) => x.annee).length, fecSeul: [], banqueSeule: seuls, groupes: 0, annulees: 0 });
   }
@@ -149,6 +143,43 @@ export function jugerClassement({ unites: us, fec, cfg, an, prisParSource = () =
     .filter((c) => !comptes.includes(c) && !(cfg.prets || []).some((p) => (p.comptes || []).includes(c)) && !(cfg.comptesExclus || {})[c]).sort();
   const exceptions = classees.filter((u) => u.categorie?.exception).length;
   return { unites: classees.length, aClasser, parType, parRegle, parCompte, horsJuge, exceptions, partExceptions: classees.length ? exceptions / classees.length : 0, classees };
+}
+
+/** écart en jours calendaires entre deux dates AAAA-MM-JJ */
+const ecartJours = (/** @type {string} */ x, /** @type {string} */ y) => Math.abs(Date.parse(`${x}T12:00:00Z`) - Date.parse(`${y}T12:00:00Z`)) / 864e5;
+/** fenêtre d'appariement de deux jambes d'un virement (jours calendaires) : celle de l'étape 4 (virements internes) */
+export const VIREMENT_J = 5;
+
+/**
+ * Lot FCI-31a : LA fonction qui apparie deux lignes de banque de montants opposés au centime, à VIREMENT_J jours au plus
+ * (virements internes de l'étape 4, annulations et lignes en face d'une entité). Chaque ligne est prise une seule fois ; les
+ * lignes déjà dans « pris » (famille précédente) ne sont plus candidates.
+ *   ordre « glouton » (étape 4, inchangé) : chaque débit de l'exercice, dans l'ordre reçu, prend la candidate la plus proche (depart ignoré) ;
+ *   ordre « paires » : toutes les paires possibles triées par écart de jours, puis date, puis id, prises dans cet ordre
+ *     (aucune jambe volée par une ligne lue plus tôt) ; depart « tous » : débits ET crédits de l'exercice.
+ * @param {{ id?: string, date: string, montant: number, compte: string, libelle: string, annee: boolean }[]} it
+ * @param {{ predicat: (x: any, y: any) => boolean, depart?: 'debits' | 'tous', ordre?: 'glouton' | 'paires', pris?: Set<number> }} o
+ * @returns {[number, number][]} paires d'indices (x = la ligne de départ)
+ */
+export function apparierVirements(it, { predicat, depart = 'debits', ordre = 'glouton', pris = new Set() }) {
+  /** @type {[number, number][]} */ const out = [];
+  const part = (/** @type {any} */ x) => x.annee && (depart === 'tous' || x.montant < 0);
+  const ok = (/** @type {number} */ i, /** @type {number} */ k) => k !== i && !pris.has(k) && it[k].montant === -it[i].montant && predicat(it[i], it[k]) && ecartJours(it[i].date, it[k].date) <= VIREMENT_J;
+  if (ordre === 'glouton') {
+    for (const [i, x] of it.entries()) {
+      if (pris.has(i) || x.montant >= 0 || !x.annee) continue;
+      let best = -1, d = Infinity;
+      it.forEach((y, k) => { if (ok(i, k) && ecartJours(x.date, y.date) < d) { best = k; d = ecartJours(x.date, y.date); } });
+      if (best >= 0) { pris.add(i); pris.add(best); out.push([i, best]); }
+    }
+    return out;
+  }
+  /** @type {[number, number, number][]} */ const c = [];
+  it.forEach((x, i) => { if (part(x) && !pris.has(i)) it.forEach((_, k) => { if (ok(i, k) && !(part(it[k]) && k < i && ok(k, i))) c.push([ecartJours(x.date, it[k].date), i, k]); }); });
+  const cle = (/** @type {number} */ i) => `${it[i].date}|${String(i).padStart(9, '0')}`; // ordre reçu (rang du relevé), jamais l'id en texte (« 10 » < « 9 »)
+  c.sort((a, b) => a[0] - b[0] || cle(Math.min(a[1], a[2])).localeCompare(cle(Math.min(b[1], b[2]))) || cle(a[1]).localeCompare(cle(b[1])) || cle(a[2]).localeCompare(cle(b[2])));
+  for (const [, i, k] of c) if (!pris.has(i) && !pris.has(k)) { pris.add(i); pris.add(k); out.push([i, k]); }
+  return out;
 }
 
 /**

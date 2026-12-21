@@ -1,0 +1,170 @@
+{
+  "_source": "Lot FCI-31a (21/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-action-31.md, relu « pro ») : règles de classement des lignes de banque d'une ENTITÉ autre que LMNP, au format de config/classement.json (LA fonction classer de compta/preuves/classement.js, première règle qui gagne, catégories TYPES). Fichier à part pour que l'empreinte de config/classement.json (jeu « classement » LMNP) ne change pas. « famille » = famille de preuve du plan (1 prêt, 2 frais bancaires, 3 Urssaf, 4 prévoyance/retraite, 5 impôts, 6 loyer du bureau, 7 notes de frais, 8 virement entre comptes de l'entité, 9 annulation, 10 avances entre sociétés, 11 virement au compte personnel du gérant, 12 ventes, 13 intérêts, 14 titres, 15 fournisseurs et chèques). Les libellés CA commencent par la date de valeur « jj.mm » : un motif ancré l'admet devant. Motifs sans nom de personne, sans montant, date ni numéro (REFERENCE règle 25). config/fci.json › releves.regles (règles d'avant le 18/12) n'est PAS lu ici.",
+  "version": 1,
+  "entites": {
+    "FCI": {
+      "comptes": [
+        "fci-ca-courant",
+        "fci-ca-excedent",
+        "fci-ca-titres"
+      ],
+      "prets": [
+        {
+          "id": "fci-pret-ca",
+          "source": "Échéances « Ech Prêt … Capital / Intérêts / Com Gar Eta » du relevé du compte courant ; tableau d'amortissement lu au lot 31b."
+        }
+      ],
+      "regles": [
+        {
+          "id": "fci-annulation",
+          "sens": "credit",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?annul\\b",
+          "famille": 9,
+          "categorie": {
+            "type": "interne"
+          },
+          "source": "Relevés CA 2025 : « Annul. Vir Inst vers … » au crédit, le jour du virement instantané rejeté (même compte, même montant)."
+        },
+        {
+          "id": "fci-loyer-bureau",
+          "sens": "debit",
+          "libelle": "loyer fci|\\blyr msel",
+          "famille": 6,
+          "categorie": {
+            "type": "societe"
+          },
+          "source": "Relevés CA 2025 : virements mensuels au gérant libellés « Loyer Fci » (janvier-juin) puis « Lyr Msel… Fci » (juillet-décembre) ; loyers du bureau de Saint-Maurice, section A action 8 (24/24)."
+        },
+        {
+          "id": "fci-pret",
+          "sens": "debit",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?ech pr[eê]t\\b",
+          "famille": 1,
+          "categorie": {
+            "type": "pret",
+            "pret": "fci-pret-ca"
+          },
+          "source": "Relevés CA 2025 : « Ech Prêt <n°> <date> Capital | Intérêts | Com Gar Eta » le 4 de chaque mois."
+        },
+        {
+          "id": "fci-interne",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?(?:virement (?:web |de |apport )?(?:s\\.?a[.-]?r\\.?l\\.? )?fci\\b|(?:virement )?vir inst vers fci\\b)",
+          "famille": 8,
+          "categorie": {
+            "type": "interne"
+          },
+          "source": "Relevés CA 2025 : virements entre le compte courant et le compte excédent de la société (« Virement Web S.a.r.l. Fci », « Virement De S.a.r.l. Fci », « Virement Fci … clôture du compte »). Motif ancré en tête du libellé : le nom de la société imprimé plus loin (détail d'un prélèvement, pied de page) ne fait jamais un virement interne."
+        },
+        {
+          "id": "fci-frais-banque",
+          "libelle": "cotis offre|frais virement|commission d.intervention|^(?:\\d\\d\\.\\d\\d )?ristourne|com ann tenue|frais annuels",
+          "famille": 2,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : cotisation mensuelle d'offre, frais de virement permanent, commissions d'intervention et ristourne, tenue de dossier, frais annuels, chacun avec « Facture N°… » ; e-relevés de factures mensuels CA (215 - Banque)."
+        },
+        {
+          "id": "fci-urssaf",
+          "sens": "debit",
+          "libelle": "\\burssaf\\b",
+          "famille": 3,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : « Prlv URSSAF D'ile De France » mensuel."
+        },
+        {
+          "id": "fci-prevoyance",
+          "libelle": "la mondiale|axa france",
+          "famille": 4,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : prélèvements La Mondiale (retraite supplémentaire et autres contrats), AXA France Vie et AXA France Coll ; crédits AXA et trop-perçu La Mondiale."
+        },
+        {
+          "id": "fci-impots",
+          "sens": "debit",
+          "libelle": "\\bdgfip\\b|direction g[ée]n[ée]rale des finances",
+          "famille": 5,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : « Prlv B2B Dgfip TVA… » trimestriel et « Prlv Direction Générale Des Finances … Impôt Cfe »."
+        },
+        {
+          "id": "fci-notes-frais",
+          "sens": "debit",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?virement web .*\\b(frais|km)\\b",
+          "famille": 7,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : virements au gérant libellés « frais <mois> », « frais km <mois> », « frais deplacement / restauration <mois> »."
+        },
+        {
+          "id": "fci-avances",
+          "libelle": "\\bapport\\b|remb ?c+ ?asso|rembcompteasso|rembccassocies|solde dette|vir inst vers (boost invest|freeriders|sleeping paris)\\s*(\\||$)|virasso",
+          "famille": 10,
+          "categorie": {
+            "type": "societe"
+          },
+          "source": "Relevés CA 2025 : apports en compte courant à d'autres sociétés (« apport compte courant »), remboursements reçus (« rembcompteasso », « rembccassocies »), solde de dette, virements instantanés sans objet vers d'autres sociétés."
+        },
+        {
+          "id": "fci-gerant-perso",
+          "sens": "debit",
+          "libelle": "vir inst vers [a-z ]+ (sg|gs)\\b|^(?:\\d\\d\\.\\d\\d )?virement web [a-z ]+ (sg|gs)\\b",
+          "famille": 11,
+          "categorie": {
+            "type": "perso"
+          },
+          "source": "Relevés CA 2025 : virements instantanés vers le compte personnel du gérant à la Société Générale (« … Sg », « … Gs »)."
+        },
+        {
+          "id": "fci-interets",
+          "sens": "credit",
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?int[ée]r[êe]ts (dat|de l.ann[ée]e)",
+          "famille": 13,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : « Intérêts Dat Prof Revenu » (compte courant) et « Intérêts De L'année » (compte excédent)."
+        },
+        {
+          "id": "fci-titres",
+          "comptes": [
+            "fci-ca-titres"
+          ],
+          "libelle": "^(?:\\d\\d\\.\\d\\d )?(vente|achat|coupons?) ",
+          "famille": 14,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 du compte espèces titres : achats, ventes et coupons de titres."
+        },
+        {
+          "id": "fci-ventes",
+          "sens": "credit",
+          "libelle": "\\bfact\\b|fact ?\\d|facture|prestation|apporteur d.affaire",
+          "famille": 12,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : encaissements de clients (« Virement Fact Numero … », « Fact … Fci », « prestation … », « frais apporteur d'affaire »)."
+        },
+        {
+          "id": "fci-fournisseurs",
+          "sens": "debit",
+          "libelle": "portify|vir inst vers capex\\b|courtage|facture|\\bfc\\d|^(?:\\d\\d\\.\\d\\d )?ch[eè]que\\b",
+          "famille": 15,
+          "categorie": {
+            "type": "piece"
+          },
+          "source": "Relevés CA 2025 : virements à des fournisseurs (« portify », « courtage », « facture … ») et chèque émis. « Capex » = cabinet comptable (fournisseur lu dans les pièces), pas une société liée."
+        }
+      ]
+    }
+  }
+}

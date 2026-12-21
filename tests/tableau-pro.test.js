@@ -2,12 +2,12 @@
 // la feuille de route du dépôt : chaque action a un état et un « fini quand » ; une action ✅ ne change plus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat } from '../scripts/tableau-pro.mjs';
+import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat, decisionsCompta, questionsUtilisateur } from '../scripts/tableau-pro.mjs';
 import { masquerMontants, structure, resteMontant } from '../scripts/feuille-de-route.mjs';
 
-test('tableau pro : 14 métriques, chaque rouge a sa raison écrite', () => {
+test('tableau pro : 16 métriques, chaque rouge a sa raison écrite', () => {
   const ms = metriques(), r = RAISONS();
-  assert.equal(ms.length, 14);
+  assert.equal(ms.length, 16);
   for (const m of ms) {
     if (!m.vert) assert.ok(typeof r[m.id] === 'string' && r[m.id].trim().length >= 20, `métrique ${m.id} rouge sans raison`);
     else assert.equal(r[m.id], undefined, `métrique ${m.id} verte : sa raison de rouge doit être retirée de config/tableau-pro.json`);
@@ -28,6 +28,9 @@ test('feuille de route du dépôt : chaque action a un état, un « fini quand �
   assert.deepEqual(sansEtat(require_('docs/FEUILLE-DE-ROUTE.md')), [], 'action sans état');
   assert.deepEqual(sansEtat('1. ⬜ a\n2. ❌ b\n3. c'), ['2. ❌ b', '3. c']);
   assert.equal(actions('1. ⬜ x\n   - Fini quand :   ')[0].fini, false, '« Fini quand » vide refusé');
+  assert.equal(actions('1. ⬜ x. Fini quand (tables) : Prévu : 22/12 (estimation)')[0].fini, false, '« Prévu » seul après « Fini quand » : pas un critère');
+  assert.equal(actions('1. ⬜ x. Fini quand (tables) : Prévu : 22/12\n   - critère')[0].fini, true);
+  assert.equal(structure('## A\n1. ⬜ x. Fini quand : Prévu : 22/12\n   - critère'), '## A\n1. ⬜ x. Fini quand : Prévu : 22/12\n   - critère');
   assert.equal(actions('1. ⬜ x (prévu le 22/12)\n   - Fini quand : y')[0].date, true);
   assert.equal(actions('1. ⬜ x lot du 22/12\n   - Fini quand : y')[0].date, false, 'une date quelconque n’est pas une date prévue');
 });
@@ -56,3 +59,20 @@ test('feuille de route : copie sans montants (exemples inventés)', () => {
 
 import fs from 'node:fs';
 function require_(/** @type {string} */ f) { return fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); }
+
+test('métriques 15 et 16 : choix comptable sans source ou sans verdict, question comptable à l’utilisateur (exemples inventés)', () => {
+  const lire = (/** @type {string} */ r) => (r === 'r.md' ? 'Verdict : pro\nChoix a : pro (expert-comptable, r1)\nChoix c : pro (expert-comptable, r1)\nChoix d : pro (expert-comptable, r1)\nChoix e : pro (expert-comptable, r1)\n' : r === 'non.md' ? 'Verdict : non\nChoix a : pro (expert-comptable, r1)\n' : '');
+  const ok = { auteur: 'a1', relecteur: 'r1', verdict: 'pro', rapport: 'r.md' };
+  const d = decisionsCompta({ choix: [{ ...ok, id: 'a', source: 'CGI art. 1' }, { ...ok, id: 'a', source: 'idée' }, { ...ok, id: 'a', source: 'PCG' },
+    { ...ok, id: 'c', source: 'PCG art. 1', relecteur: '' }, { ...ok, id: 'd', source: 'PCG art. 1', auteur: '' }, { ...ok, id: 'e', source: 'PCG art. 1', auteur: 'r1' },
+    { ...ok, id: 'a', source: 'PCG art. 1', rapport: 'non.md' }, { ...ok, id: 'cite-seulement', source: 'PCG art. 1' }, { ...ok, id: 'a', source: 'PCG art. 1', relecteur: 'r2' }] }, lire);
+  assert.deepEqual(d.sansSource, ['a', 'a'], 'source sans numéro d’article refusée');
+  assert.deepEqual(d.sansVerdict, ['c', 'd', 'e', 'a', 'cite-seulement', 'a'], 'sans auteur, relecteur = auteur, rapport « non », choix seulement cité, autre relecteur : refusé');
+  assert.deepEqual(questionsUtilisateur({ depuis: '2026-12-21', questions: [{ sujet: 'x', comptable: true }] }).comptables.length, 1, 'question sans date : comptée');
+  assert.deepEqual(questionsUtilisateur({ questions: [] }).comptables, ['journal illisible'], 'date « depuis » absente : jamais vert');
+  assert.deepEqual(questionsUtilisateur({ depuis: '2026-12-21' }).comptables, ['journal illisible'], 'liste absente : jamais vert');
+  const ids = decisionsCompta().choix.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length, 'identifiants de choix uniques');
+  assert.deepEqual(questionsUtilisateur({ depuis: '2026-12-21', questions: [{ date: '2026-12-20', sujet: 'x', comptable: true }, { date: '2026-12-22', sujet: 'y', comptable: true }, { date: '2026-12-22', sujet: 'z', comptable: false }] }).comptables, ['2026-12-22 y']);
+  for (const c of decisionsCompta().choix) assert.ok(c.id && c.choix && 'source' in c && 'verdict' in c && 'relecteur' in c && 'rapport' in c && String(c.auteur || '').trim(), `choix ${c.id} incomplet`);
+});

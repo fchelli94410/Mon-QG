@@ -1,5 +1,5 @@
 // Tableau « travail pro » (demande de Franck du 21/12/2026 10 h 35 : preuve à tout moment que le projet est conduit comme par un
-// chef de projet et un développeur seniors). 14 métriques, chacune verte, rouge ou non mesurée (= rouge), avec sa valeur et sa
+// chef de projet et un développeur seniors). 16 métriques (14 du 21/12 10 h 35, 15 et 16 : rôle d'expert-comptable senior, 21/12 12 h 31), chacune verte, rouge ou non mesurée (= rouge), avec sa valeur et sa
 // source. Une métrique rouge doit avoir une raison écrite dans config/tableau-pro.json (test bloquant tests/tableau-pro.test.js).
 // Usage : node scripts/tableau-pro.mjs (écrit docs/TABLEAU-PRO.md).
 import fs from 'node:fs';
@@ -11,7 +11,9 @@ import { masquerMontants } from './feuille-de-route.mjs';
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
 const ETAT = /^(\d+)\. (✅|🔶|🔁|⬜)/;
-const FINI = /Fini quand[^:]*: ?\S/, FIN_OUVERTE = /Fini quand[^:]*:\s*$/, DATE = /Prévu ?: ?\d\d\/\d\d|prévu le \d\d\/\d\d/i;
+// un « Prévu : … » placé après « Fini quand … : » n'est pas un critère : retiré avant le test
+const sansPrevu = (/** @type {string} */ l) => l.replace(/(Fini quand[^:]*:)\s*Prévu ?:.*$/i, '$1');
+const FINI = { test: (/** @type {string} */ l) => /Fini quand[^:]*: ?\S/.test(sansPrevu(l)) }, FIN_OUVERTE = { test: (/** @type {string} */ l) => /Fini quand[^:]*:\s*$/.test(sansPrevu(l)) }, DATE = /Prévu ?: ?\d\d\/\d\d|prévu le \d\d\/\d\d/i;
 
 /** actions de la feuille : numéro, état, a « Fini quand », a une date (jj/mm) dans l'intitulé ou ses lignes @param {string} t */
 export function actions(t) {
@@ -54,7 +56,27 @@ export function fiches(dir = path.join(RACINE, 'docs/lots')) {
   const mauvaises = fs_.filter((f) => { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); return j.verdict !== 'pro' || j.graves !== 0; });
   return { n: fs_.length, mauvaises };
 }
-/** les 14 métriques @returns {{ id: string, nom: string, vert: boolean, valeur: string, source: string }[]} */
+const lireConfig = (/** @type {string} */ f) => JSON.parse(fs.readFileSync(path.join(RACINE, 'config', f), 'utf8'));
+const SOURCE_OFFICIELLE = /\b(?:PCG|CGI|LPF|Code de commerce)\b[^;]*\d|\bBOI-[A-Z]+-[A-Z]/;
+const lireRapport = (/** @type {string} */ r) => { if (!r || r.includes('..') || path.isAbsolute(r)) return ''; try { return fs.readFileSync(path.join(RACINE, r), 'utf8'); } catch { return ''; } };
+/** rapport du dépôt commençant par « Verdict : pro » avec la ligne « Choix <id> : pro (expert-comptable, <relecteur>) » */
+const rapportPro = (/** @type {any} */ c, lire = lireRapport) => {
+  const t = lire(String(c.rapport || '')), esc = (/** @type {string} */ x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return /^Verdict : pro\b/.test(t) && new RegExp(`^Choix ${esc(c.id)} : pro \\(expert-comptable, ${esc(String(c.relecteur))}\\)`, 'm').test(t);
+};
+/** journal des choix comptables : sans source officielle, sans verdict « pro » d'un relecteur nommé */
+export function decisionsCompta(j = lireConfig('decisions-compta.json'), lire = lireRapport) {
+  const choix = j.choix || [];
+  return { choix, sansSource: choix.filter((c) => !SOURCE_OFFICIELLE.test(c.source || '')).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.auteur || '').trim() || c.relecteur === c.auteur || !rapportPro(c, lire)).map((c) => c.id) };
+}
+/** questions comptables posées à l’utilisateur depuis la date du journal */
+export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json')) {
+  // journal abîmé (date ou liste absente) : compté comme une question, jamais vert par défaut
+  if (!/^\d{4}-\d\d-\d\d$/.test(j.depuis || '') || !Array.isArray(j.questions)) return { depuis: j.depuis, comptables: ['journal illisible'] };
+  // une ligne sans date lisible compte comme une question
+  return { depuis: j.depuis, comptables: j.questions.filter((q) => q.comptable !== false && (!/^\d{4}-\d\d-\d\d$/.test(q.date || '') || q.date >= j.depuis)).map((q) => `${q.date} ${q.sujet}`) };
+}
+/** les 16 métriques @returns {{ id: string, nom: string, vert: boolean, valeur: string, source: string }[]} */
 export function metriques() {
   const t = fs.existsSync(path.join(RACINE, FEUILLE)) ? fs.readFileSync(path.join(RACINE, FEUILLE), 'utf8') : '';
   const as = actions(t);
@@ -64,7 +86,7 @@ export function metriques() {
   const sansFini = as.filter((a) => !a.fini && !(a.etat === '✅' && exemptes.has(a.n))).map((a) => a.n), sansDate = ouvertes.filter((a) => !a.date).map((a) => a.n), dbl = doublons(as), se = sansEtat(t);
   const relu = /^Relecture ?: pro \(\d\d\/\d\d\/\d{4}, [^)]+\)/m.test(t);
   const rv = rouvertes();
-  const f = fiches();
+  const f = fiches(), dc = decisionsCompta(), qf = questionsUtilisateur();
   const nm = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ source) => ({ id, nom, vert: false, valeur: 'non mesuré', source });
   return [
     { id: '1', nom: 'Actions avec « fini quand » et état, ouvertes avec date prévue, numéros uniques', vert: as.length > 0 && !sansFini.length && !sansDate.length && !dbl.length && !se.length, valeur: `${as.length} actions dont ${ouvertes.length} ouvertes ; sans « fini quand » : ${sansFini.length}${sansFini.length ? ` (${sansFini.join(', ')})` : ''} ; ouvertes sans date prévue : ${sansDate.length}${sansDate.length ? ` (${sansDate.join(', ')})` : ''} ; numéros en double : ${dbl.length} ; sans état : ${se.length}`, source: FEUILLE },
@@ -80,7 +102,9 @@ export function metriques() {
     nm('11', 'Débit = crédit, 0 doublon, réimport = 0 ligne', 'base (journal)'),
     nm('12', 'Lignes de banque avec pièce ou « à prouver »', 'base (liens)'),
     nm('13', 'Compteur « justes » non régressif', 'base (liasse)'),
-    nm('14', 'Production sans erreur, robots verts, restauration < 7 jours', 'Vercel, GitHub Actions, sauvegarde')
+    nm('14', 'Production sans erreur, robots verts, restauration < 7 jours', 'Vercel, GitHub Actions, sauvegarde'),
+    { id: '15', nom: 'Chaque choix comptable : règle, source officielle et verdict « pro » d’un expert-comptable indépendant', vert: dc.choix.length > 0 && !dc.sansSource.length && !dc.sansVerdict.length, valeur: `${dc.choix.length} choix ; sans source : ${dc.sansSource.length}${dc.sansSource.length ? ` (${dc.sansSource.join(', ')})` : ''} ; sans verdict « pro » : ${dc.sansVerdict.length}`, source: 'config/decisions-compta.json' },
+    { id: '16', nom: '0 question comptable posée à l’utilisateur', vert: qf.comptables.length === 0, valeur: `${qf.comptables.length} depuis le ${qf.depuis}${qf.comptables.length ? ` (${qf.comptables.join(' ; ')})` : ''}`, source: 'config/questions-utilisateur.json' }
   ];
 }
 /** texte du tableau @param {ReturnType<typeof metriques>} ms @param {Record<string, string>} raisons */
