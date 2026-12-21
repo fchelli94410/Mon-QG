@@ -1,0 +1,12 @@
+{
+  "lot": "base4a-taille",
+  "objet": "api/_compta_base.js ramené à 700 lignes (ligne vide retirée) après la fusion du lot 28",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a1bb5e237e7697b54",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ebd110fc076d1828d1c0991abfa4f8b5bf1a90b2",
+  "relu": "f07181cabd22fe8a35848bb6ee7c53b5edb9bf3a",
+  "rapport": "docs/lots/LOT-base4a-taille-relecture.md",
+  "rapport_sha256": "48d9aef679f193ea6618dfdf49b4ff294bd50794ea344774f7163ad24a8d82d8"
+}
