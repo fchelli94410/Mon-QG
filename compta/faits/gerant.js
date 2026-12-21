@@ -65,6 +65,13 @@ const signeDouteux = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} 
   return !gaucheOk || !droiteOk || suffixe;
 };
 const negatif = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => { const a = /** @type {number} */ (m.index), b = a + m[0].length; return m[0].startsWith('-') || /^-/.test(ligne.slice(b)) || (/\(\s*$/.test(ligne.slice(0, a)) && /^\s*\)/.test(ligne.slice(b))); };
+// lot 3f : texte imprimé autour d'un montant hors colonne (espaces réduites, 60 signes avant, 20 après) et place du montant dans
+// ce texte : une règle « mention » de la config ne reconnaît que CE montant, à CETTE place (jamais un autre de même valeur)
+const entourage = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => {
+  const avant = ligne.slice(0, /** @type {number} */ (m.index) + m[0].indexOf(m[1])).replace(/\s+/g, ' ').slice(-60);
+  const apres = ligne.slice(/** @type {number} */ (m.index) + m[0].indexOf(m[1]) + m[1].length).replace(/\s+/g, ' ').slice(0, 20);
+  return { entourage: avant + m[1] + apres, debut_valeur: avant.length, fin_valeur: avant.length + m[1].length };
+};
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;
 
 /** @param {{ texte: string, octetsSha: string, nom: string, id: string, modifie?: string | null }} f */
@@ -112,7 +119,7 @@ export function faitsGerant(f) {
       else if (!BASE_APRES.test(ligne.slice(fin)) && !BASE_AVANT.test(ligne.slice(0, m.index))) hors.push(m);
     }
     // lot 3d : montant imprimé hors de toute colonne (ou sur une ligne d'en-tête) = fait « hors_colonne », compté par le jeu
-    for (const m of hors) { const v = signeDouteux(ligne, m) ? null : montant(m[1]); const neg = negatif(ligne, m); faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(ligne), ...(v != null && Number.isInteger(v) ? { montant: neg ? -v : v } : {}), champs: { hors_colonne: 1, valeur_imprimee: m[1] }, texte_sha: texteSha }]); }
+    for (const m of hors) { const v = signeDouteux(ligne, m) ? null : montant(m[1]); const neg = negatif(ligne, m); faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(ligne), ...(v != null && Number.isInteger(v) ? { montant: neg ? -v : v } : {}), champs: { hors_colonne: 1, ...entourage(ligne, m) }, texte_sha: texteSha }]); }
     const d = DATE.exec(ligne.trim());
     const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null;
     if (!dans.length) {
@@ -173,9 +180,9 @@ export function jeuGerant(an, docs, source, maintenant) {
     const parPosition = [...d.faits].sort(([a], [b]) => Number(/:o(\d+):/.exec(a)?.[1]) - Number(/:o(\d+):/.exec(b)?.[1]));
     for (const [cle, v] of parPosition) {
       // lot 3d : montants hors colonne, illisibles ou sur une ligne masquée (identifiant) : comptés, le jeu n'est plus « complet »
-      // lot 3f : montant hors colonne dont la valeur est celle d'une mention imprimée du libellé (motif config « mention », ex. solde
-      // du compte d'un locataire) : compté à part (mentions), jamais une ligne ni un mouvement du propriétaire
-      if (v.champs && v.champs.hors_colonne && r.mention && typeof v.champs.valeur_imprimee === 'string' && [...v.libelle_imprime.matchAll(re(r.mention, 'g'))].some((x) => x[1] === v.champs.valeur_imprimee)) { mentions++; continue; }
+      // lot 3f : montant hors colonne qui est, à sa place imprimée, le groupe 1 d'une mention (motif config « mention », ex. solde
+      // du compte d'un locataire) : compté à part (mentions), jamais une ligne ni un mouvement ; tout autre montant reste hors_colonne
+      if (v.champs && v.champs.hors_colonne && r.mention && typeof v.champs.entourage === 'string' && [...v.champs.entourage.matchAll(re(r.mention, 'gd'))].some((x) => x.indices && x.indices[1] && x.indices[1][0] === v.champs.debut_valeur && x.indices[1][1] === v.champs.fin_valeur)) { mentions++; continue; }
       if (v.champs && (v.champs.hors_colonne || v.champs.illisible)) { horsColonne++; continue; }
       if (v.champs && (v.champs.nombres_masques !== undefined || v.champs.lignes_masquees !== undefined)) { horsColonne += (v.champs.nombres_masques || 0) + (v.champs.lignes_masquees || 0); continue; }
       if (v.champs && v.champs.titre) { const s = sections.find(([, x]) => /** @type {RegExp} */ (x).test(v.libelle_imprime)); if (s) classe = /** @type {string} */ (s[0]); continue; }
@@ -210,7 +217,7 @@ export function jeuGerant(an, docs, source, maintenant) {
   /** @type {Record<string, Record<string, number>>} */ const totauxControles = {};
   for (const l of lignes) if (l.controlee) { const t = totauxControles[l.classe] || (totauxControles[l.classe] = {}); t[l.sens] = (t[l.sens] || 0) + l.montant; }
   const contenu = {
-    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne) ; ligne « controlee » = débit ou crédit d\'un compte rendu dont les soldes imprimés égalent les lignes lues',
+    regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne), sauf le montant qui est, à sa place imprimée, le groupe 1 du motif « mention » de la config (compté mentions, jamais une ligne) ; ligne « controlee » = débit ou crédit d\'un compte rendu dont les soldes imprimés égalent les lignes lues',
     version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null })),
     lignes, totaux, totaux_controles: totauxControles, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, mentions, exclus, hors_exercice: horsExercice
   };

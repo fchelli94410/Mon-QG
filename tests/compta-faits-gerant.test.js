@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { faitsGerant, jeuGerant } from '../compta/faits/gerant.js';
 import { rangerGerant, lignesGerant } from '../api/_compta_faits_gerants.js';
-import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, valeurFait } from '../api/_faits.js';
 
 const pad = (/** @type {string} */ g, /** @type {number} */ col, /** @type {string} */ v) => g.padEnd(col - v.length) + v;
 const TEXTE = [
@@ -302,3 +302,22 @@ test('lot 3f : montant d\'une mention imprimée (config « mention », ex. solde
   const deux = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t2, octetsSha: SHA, ...f1 }).faits }], { ...SOURCE, faits: { ...SOURCE.faits, mention: '\\(Solde (?:créditeur|débiteur) : (\\d{1,3}(?:[ \\u00a0.]\\d{3})*,\\d{2})\\)' } }, new Date()).jeu[1];
   assert.equal(deux.hors_colonne, 1); assert.equal(deux.mentions, 1);
 });
+
+test('lot 3f : un montant de même valeur que la mention, imprimé ailleurs sur la ligne, reste hors colonne (jamais un faux complet)', () => {
+  const MENTION = '\\(Solde (?:créditeur|débiteur) : (\\d{1,3}(?:[ \\u00a0.]\\d{3})*,\\d{2})\\)';
+  const src = { ...SOURCE, faits: { ...SOURCE.faits, mention: MENTION } };
+  for (const ligne of ['  DUPONT Exemple (Solde débiteur : 64,50)  64,50', '  64,50  versé DUPONT Exemple (Solde créditeur : 64,50)']) {
+    const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n' + ligne);
+    const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }], src, new Date()).jeu[1];
+    assert.equal(j.mentions, 1, ligne); assert.equal(j.hors_colonne, 1, ligne);
+  }
+});
+
+test('lot 3f : les champs de place du montant passent les gardes des faits (rangement réel)', async () => {
+  const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n  DUPONT Exemple (Solde débiteur : 1 234,56) entré le 01/01/2020');
+  const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+  const f = faits.find(([, v]) => v.champs && v.champs.hors_colonne);
+  assert.ok(f && typeof f[1].champs.entourage === 'string' && Number.isInteger(f[1].champs.debut_valeur));
+  assert.doesNotThrow(() => valeurFait(f[1]));
+});
+
