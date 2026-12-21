@@ -70,8 +70,11 @@ export async function listerReleves(at, an, entite = 'LMNP') {
 
 /** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
 // lot FCI-31b-1 : motif = autre document suivi du même dossier (config/classement-entites.json › documents), au lieu du motif des relevés
-export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null) {
+export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | null} */ dossier = null) {
   const c = compteSuivi(compteId);
+  // lot FCI-31c-1 : dossier d'une entrée de documents (config, relatif à la racine du compte) : le fichier doit être DANS ce dossier
+  // exactement (ni sous-dossier, ni dossier des relevés) ; chemin relatif simple seulement
+  if (dossier !== null && (typeof dossier !== 'string' || !dossier || dossier.startsWith('/') || dossier.split('/').some((x) => !x || x === '..' || x === '.'))) throw new Error('dossier de documents invalide');
   // lot Chelsy-35 : une copie (config copies) se télécharge seulement à la demande explicite (op=pdf&copie=1), jamais pour charger
   if (copie && !(c && c.copies)) throw new Error('compte sans copies suivies');
   if (!c) throw new Error('compte non suivi');
@@ -79,7 +82,8 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
-  if (!(parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c))) || !new RegExp(copie ? String(c.copies) : motif || c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
+  const dansDossier = dossier !== null ? parent === `${c.racine || SUIVIS.racine}/${dossier}` : (parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c)));
+  if (!dansDossier || !new RegExp(copie ? String(c.copies) : motif || c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu du relevé)`);
   const octets = Buffer.from(await r.arrayBuffer());

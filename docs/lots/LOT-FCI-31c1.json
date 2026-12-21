@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31c1",
+  "objet": "tableau d'amortissement du prêt de FCI en faits (entrée de documents « contrat », dossier sans année) ; famille 1 du classement FCI reliée par composante d'échéance",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a35e5a32e9af6107e (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "668b1427c57ee1ca11ae787280552a29edba7349",
+  "relu": "a69dfc81424e1f83534b9b05e87b418bfc1b4a33",
+  "rapport": "docs/lots/LOT-FCI-31c1-relecture.md",
+  "rapport_sha256": "397ecc8ee6ee95eaaa764e7cb9c4df19153860f77a433ee1f2ac14aa57db9baa"
+}
