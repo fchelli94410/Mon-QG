@@ -42,7 +42,7 @@ const CACHER_APRES = 3; // après toute étiquette d'identifiant, les 3 lignes n
 const ECART_COLONNE = 8; // un montant à plus de 8 signes de tout titre de colonne n'est pas dans une colonne
 const AMBIGU = 2; // deux titres de colonne à 2 signes ou moins d'écart du même montant : colonne ambiguë (même au-delà de 8 : prudence)
 const PERIODE = /^\d{4}-(0[1-9]|1[0-2])$/;
-// base d'un pourcentage imprimée hors colonne (« 723,87 x 5% », « 5.50 % sur 691.47 ») : pas un montant du compte
+// base d'un pourcentage imprimée hors colonne (« 100,00 x 4% », « 4.00 % sur 100.00 ») : pas un montant du compte
 const BASE_APRES = /^\s*[x×*]\s*\d+(?:[.,]\d+)?\s*%/;
 const BASE_AVANT = /%\s*sur\s*$/;
 const DATE = /^(\d\d)\/(\d\d)\/(\d{4})\b/;
