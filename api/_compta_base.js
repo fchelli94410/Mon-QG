@@ -381,9 +381,16 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     const plateforme = connues.find((x) => q.split(/\s+/).includes(x));
     if (!plateforme) return { erreur: `plateforme à donner dans q (${connues.join(', ')})` };
     const r = await lignesPlateforme(plateforme, an, faits);
-    // autres mots de q : bien (« abritel arles ») ou n° de réservation
-    const mots = q.split(/\s+/).filter((w) => w && w !== plateforme);
-    const sansQ = (/** @type {any} */ x) => mots.every((w) => memeBien(x.bien, w) || String(x.reservation || '').toLowerCase() === w)
+    // autres mots de q : l'année de l'exercice (ignorée), le bien (« abritel arles », « abritel saint maurice ») ou un n° de
+    // réservation ; un mot non reconnu = erreur dite, jamais « 0 € » en silence
+    const mots = q.split(/\s+/).filter((w) => w && w !== plateforme && w !== String(an));
+    const reste = mots.join(' ');
+    const parBien = !!reste && r.lignes.concat(r.a_prouver).some((/** @type {any} */ x) => memeBien(x.bien, reste));
+    const parResa = !parBien && mots.length > 0 && mots.every((w) => r.lignes.some((/** @type {any} */ x) => String(x.reservation || '').toLowerCase() === w));
+    if (r.jeu && mots.length && !parBien && !parResa) return { erreur: `mot non reconnu dans q (ni bien, ni n° de réservation) : ${reste}` };
+    const ignores = ['domaine', 'type', 'theme'].filter((k) => /** @type {any} */ (a)[k]);
+    if (ignores.length) enPlus.filtres_ignores = ignores;
+    const sansQ = (/** @type {any} */ x) => (!parBien || memeBien(x.bien, reste)) && (!parResa || mots.includes(String(x.reservation || '').toLowerCase()))
       && (!a.bien || memeBien(x.bien, a.bien)) && (!a.mois || String(x.date || '').startsWith(String(a.mois)));
     lignes = r.lignes.filter(sansQ).map((/** @type {any} */ l) => ({ ...l, montant: l.brut, montant_verifie: true }));
     Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,

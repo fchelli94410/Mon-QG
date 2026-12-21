@@ -130,3 +130,20 @@ test('relecture 1 : changement des règles de config = jeu refait, règles gard�
   const r3 = await rangerAbritel('jeton', 2025, { ...d, source: SOURCE, maintenant: new Date('2026-12-01T00:06:00Z') });
   assert.equal(r3.deja, true);
 });
+
+test('relecture 2 : q « abritel a 2025 » (année ignorée), bien en plusieurs mots, mot inconnu = erreur ; remboursement du même export ; devise gardée', async () => {
+  const { chercherBase } = await import('../api/_compta_base.js');
+  const faits = creerFaits(stockageMemoire());
+  const src = { ...SOURCE, proprietes: { 111: 'saint-x', 222: 'b' }, fec: { libelle: 'abritel', totaux: {} } };
+  const csv = CSV + l('111', 'HA-A', '2 août 2025', '-50.00', '0.00', '-50.00') + '\n';
+  const d = { faits, source: src, lister: async () => ({ ok: true, sources: [{ id: 'abritel', annee: [f1] }] }), telecharger: async () => Buffer.from(csv), maintenant: new Date('2026-12-01T00:00:00Z') };
+  const r = await rangerAbritel('jeton', 2025, d);
+  assert.equal(r.aProuver, 0, 'paiement et remboursement d\'un même export : pas un conflit entre exports');
+  const depot = /** @type {any} */ ({});
+  const x = await chercherBase({ table: 'plateformes', an: 2025, q: 'Abritel Saint X 2025' }, { depot, faits });
+  assert.equal(x.lignes.length, 3); assert.equal(x.lignes.reduce((s, y) => s + y.montant, 0), 15000); assert.equal(x.complet, true);
+  assert.match((await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel zzz' }, { depot, faits })).erreur, /non reconnu/);
+  assert.deepEqual((await chercherBase({ table: 'plateformes', an: 2025, q: 'abritel', type: 't' }, { depot, faits })).filtres_ignores, ['type']);
+  const r2 = await rangerAbritel('jeton', 2025, { ...d, source: { ...src, devise: 'USD' }, maintenant: new Date('2026-12-01T00:01:00Z') });
+  assert.equal(r2.deja, false, 'devise changée dans la config = jeu refait'); assert.equal(r2.lignes, 0);
+});

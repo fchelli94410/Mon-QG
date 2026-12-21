@@ -18,7 +18,7 @@ export async function faitsFecActifs(/** @type {ReturnType<typeof creerFaits>} *
 /** lecteurs de plateformes rangés en faits : id de source (config/intermediaires.json) → lecteur */
 export const LECTEURS_PLATEFORMES = { abritel: { faits: faitsAbritel, jeu: jeuAbritel, version: VERSION_ABRITEL } };
 /** règles de config dont dépend le jeu (gardées dans le jeu : il se refait depuis son seul contenu) */
-const reglesDe = (/** @type {any} */ s) => ({ annee: s.annee ?? null, proprietes: s.proprietes ?? null, fec: s.fec ?? null });
+const reglesDe = (/** @type {any} */ s) => ({ annee: s.annee ?? null, proprietes: s.proprietes ?? null, fec: s.fec ?? null, devise: s.devise ?? null });
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
 /**
