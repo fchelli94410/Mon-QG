@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b1a",
+  "objet": "centimesIS : source unique des centimes des cases IS, liasseIS inchangée (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a555f38d41602c6cc",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c920c7a300aae15f1469f028d31b7a971d287ab7",
+  "relu": "129694659c06f8c28272332932599d51e1e0cd3b",
+  "rapport": "docs/lots/LOT-chelsyC2-2b1a-relecture.md",
+  "rapport_sha256": "cc898501d5e4619e886469cad454ee621c925dc7e707ec8a6e02c9bd8b9b7e84"
+}

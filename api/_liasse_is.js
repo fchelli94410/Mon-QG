@@ -100,6 +100,37 @@ export function balanceVersComptes(lignes) {
   return { comptes, erreurs, equilibre: { debit, credit, ok: debit === credit }, annee: null, depuisBalance: true };
 }
 
+const LIGNES_ACTIF = [['010', '012'], ['014', '016'], ['028', '030'], ['040', '042'], ['050', '052'], ['060', '062'], ['064', '066'], ['068', '070'], ['072', '074'], ['092', '094'], ['080', '082'], ['084', '086']];
+/**
+ * Lot C2-2b1a : montants des cases en CENTIMES (aucun arrondi), source unique pour liasseIS et pour le module de liasse d'une entité (lot 2b1b) :
+ * comptes classés (bilan classes 1-5, résultat 6-7, « dont ») et totaux des 2033-A et 2033-B cadre A, 136 = comptes 12 + 310.
+ * Un compte à solde nul n'entre dans aucun détail (classer). → { A, B, dontA, dontB, bilan (comptes classés du bilan, avant 136),
+ * details: { bilan, resultat, dont, dontResultat }, nonClasses: { bilan, resultat } }
+ * @param {Record<string, any>} comptes @param {any} regles
+ */
+export function centimesIS(comptes, regles) {
+  const bil = classer(comptes, regles.bilan, (n) => /^[1-5]/.test(n));
+  const res = classer(comptes, regles.resultat, (n) => /^[67]/.test(n));
+  const dont = classer(comptes, regles.dont, (n) => /^[1-5]/.test(n));
+  const dontR = classer(comptes, regles.dontResultat || [], (n) => /^6/.test(n));
+  // 2033-B : compte de résultat. Totaux = total exact en centimes (arrondi par l'appelant).
+  /** @type {Record<string, number>} */ const Bc = { ...res.centimes };
+  const PROD = ['210', '214', '218', '222', '224', '226', '230'], CHEX = ['234', '236', '238', '240', '242', '244', '250', '252', '254', '256', '262'];
+  Bc['232'] = somme(Bc, PROD); Bc['264'] = somme(Bc, CHEX); Bc['270'] = Bc['232'] - Bc['264'];
+  Bc['310'] = Bc['232'] + somme(Bc, ['280', '290']) - Bc['264'] - somme(Bc, ['294', '300', '306']);
+  // 2033-A : bilan
+  /** @type {Record<string, number>} */ const Ac = { ...bil.centimes };
+  Ac['136'] = (Ac['136'] || 0) + Bc['310']; // résultat de l'exercice : comptes 12 + produits − charges
+  Ac['044'] = somme(Ac, ['010', '014', '028', '040']); Ac['048'] = somme(Ac, ['012', '016', '030', '042']);
+  Ac['096'] = somme(Ac, ['050', '060', '064', '068', '072', '092', '080', '084']); Ac['098'] = somme(Ac, ['052', '062', '066', '070', '074', '094', '082', '086']);
+  Ac['110'] = Ac['044'] + Ac['096']; Ac['112'] = Ac['048'] + Ac['098'];
+  Ac['142'] = somme(Ac, ['120', '124', '126', '130', '132', '134', '136', '137', '140']);
+  Ac['176'] = somme(Ac, ['156', '164', '166', '172', '173', '175', '174']);
+  Ac['180'] = Ac['142'] + (Ac['154'] || 0) + Ac['176'];
+  return { A: Ac, B: Bc, dontA: dont.centimes, dontB: dontR.centimes, bilan: bil.centimes,
+    details: { bilan: bil.details, resultat: res.details, dont: dont.details, dontResultat: dontR.details }, nonClasses: { bilan: bil.nonClasses, resultat: res.nonClasses } };
+}
+
 /**
  * @param {any} fec résultat de parseFEC (ou de balanceVersComptes) (comptes avec à-nouveaux)
  * @param {{ fiscal?: any, societe?: any, regles?: any }} [opts]
@@ -109,37 +140,20 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   if (!fec || !fec.comptes) return { erreurs: ['FEC absent ou illisible'] };
   const comptes = fec.comptes;
   for (const e of fec.erreurs || []) erreurs.push(e);
-  // Bilan : classes 1 à 5 ; résultat : classes 6 et 7
-  const bil = classer(comptes, regles.bilan, (n) => /^[1-5]/.test(n));
-  const res = classer(comptes, regles.resultat, (n) => /^[67]/.test(n));
-  const dont = classer(comptes, regles.dont, (n) => /^[1-5]/.test(n));
-  const dontR = classer(comptes, regles.dontResultat || [], (n) => /^6/.test(n));
-  for (const x of [...bil.nonClasses, ...res.nonClasses]) erreurs.push(`compte ${x.num} « ${x.lib} » (solde ${(x.solde / 100).toFixed(2)} €) : aucune case prévue dans config/liasse_is.json`);
-
-  // 2033-B : compte de résultat. Totaux = total exact en centimes arrondi (comme la liasse déposée par le cabinet).
-  const Bc = { ...res.centimes };
+  const { A: Ac, B: Bc, dontA, dontB, bilan, details, nonClasses } = centimesIS(comptes, regles);
+  for (const x of [...nonClasses.bilan, ...nonClasses.resultat]) erreurs.push(`compte ${x.num} « ${x.lib} » (solde ${(x.solde / 100).toFixed(2)} €) : aucune case prévue dans config/liasse_is.json`);
+  const bil = { centimes: bilan, details: details.bilan, nonClasses: nonClasses.bilan }, res = { details: details.resultat, nonClasses: nonClasses.resultat }, dont = { centimes: dontA, details: details.dont };
   const PROD = ['210', '214', '218', '222', '224', '226', '230'], CHEX = ['234', '236', '238', '240', '242', '244', '250', '252', '254', '256', '262'];
-  Bc['232'] = somme(Bc, PROD); Bc['264'] = somme(Bc, CHEX); Bc['270'] = Bc['232'] - Bc['264'];
-  Bc['310'] = Bc['232'] + somme(Bc, ['280', '290']) - Bc['264'] - somme(Bc, ['294', '300', '306']);
   const B = {};
   for (const k of [...PROD, '232', ...CHEX, '264', '270', '280', '290', '294', '300', '306', '310']) B[k] = euros(Bc[k] || 0);
-  for (const [k, v] of Object.entries(dontR.centimes)) B[k] = euros(v);
+  for (const [k, v] of Object.entries(dontB)) B[k] = euros(v);
 
   // 2033-A : bilan (colonne 1 brut, 2 amortissements, 3 net ; passif en net)
-  const Ac = { ...bil.centimes };
-  Ac['136'] = (Ac['136'] || 0) + Bc['310']; // résultat de l'exercice : comptes 12 + produits − charges
-  const lignesActif = [['010', '012'], ['014', '016'], ['028', '030'], ['040', '042'], ['050', '052'], ['060', '062'], ['064', '066'], ['068', '070'], ['072', '074'], ['092', '094'], ['080', '082'], ['084', '086']];
-  Ac['044'] = somme(Ac, ['010', '014', '028', '040']); Ac['048'] = somme(Ac, ['012', '016', '030', '042']);
-  Ac['096'] = somme(Ac, ['050', '060', '064', '068', '072', '092', '080', '084']); Ac['098'] = somme(Ac, ['052', '062', '066', '070', '074', '094', '082', '086']);
-  Ac['110'] = Ac['044'] + Ac['096']; Ac['112'] = Ac['048'] + Ac['098'];
   const PASSIF = ['120', '124', '126', '130', '132', '134', '136', '137', '140', '154', '156', '164', '166', '172', '173', '175', '174'];
-  Ac['142'] = somme(Ac, ['120', '124', '126', '130', '132', '134', '136', '137', '140']);
-  Ac['176'] = somme(Ac, ['156', '164', '166', '172', '173', '175', '174']);
-  Ac['180'] = Ac['142'] + (Ac['154'] || 0) + Ac['176'];
   const A = {};
-  for (const [b, a] of [...lignesActif, ['044', '048'], ['096', '098'], ['110', '112']]) { A[b] = euros(Ac[b] || 0); A[a] = euros(Ac[a] || 0); }
+  for (const [b, a] of [...LIGNES_ACTIF, ['044', '048'], ['096', '098'], ['110', '112']]) { A[b] = euros(Ac[b] || 0); A[a] = euros(Ac[a] || 0); }
   for (const k of [...PASSIF, '142', '176', '180']) A[k] = euros(Ac[k] || 0);
-  const net = Object.fromEntries([...lignesActif, ['044', '048'], ['096', '098'], ['110', '112']].map(([b, a]) => [b, euros((Ac[b] || 0) - (Ac[a] || 0))]));
+  const net = Object.fromEntries([...LIGNES_ACTIF, ['044', '048'], ['096', '098'], ['110', '112']].map(([b, a]) => [b, euros((Ac[b] || 0) - (Ac[a] || 0))]));
   for (const [k, v] of Object.entries(dont.centimes)) A[k] = euros(v);
 
   // 2033-C : immobilisations
