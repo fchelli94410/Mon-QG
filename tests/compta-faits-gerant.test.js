@@ -253,3 +253,15 @@ test('lot 3d septies : tout entourage non reconnu du montant (espaces spéciales
   const b = TEXTE.replace(pad('  Loyer', 106, '620,00'), pad('  Loyer', 106, '620,00') + '\nBadge : 4821\n  ZZB\n');
   assert.ok(!/4821|ZZB/.test(JSON.stringify(faitsGerant({ texte: b, octetsSha: SHA, ...f1 }).faits)));
 });
+
+test('lot 3d octies : chiffre juste avant le montant (milliers coupés par des espaces) = illisible ; « code … chiffres » masqué ; suffixe DEB', () => {
+  const l = pad('              13/11/2025 SERRURIER - Remplct serrure', 140, '286,00');
+  for (const forme of ['1  286,00', '1 1 286,00', '286,00 DEB', '286,00 débiteur', '-.  286,00']) {
+    const { faits } = faitsGerant({ texte: TEXTE.replace(l, pad('              13/11/2025 SERRURIER - Remplct serrure', 140, forme)), octetsSha: SHA, ...f1 });
+    assert.ok(!faits.some(([, v]) => Math.abs(v.montant) === 28600 || v.montant === 128600), forme);
+  }
+  for (const e of ['Code 4821', 'Code garage 4821', 'Code du garage : 4821', 'Code de la porte :\n  ZZ4821X']) {
+    const x = TEXTE.replace(pad('  Loyer', 106, '620,00'), `${e}\n  ZZSUITE\n` + pad('  Loyer', 106, '620,00'));
+    assert.ok(!/4821|ZZSUITE/.test(JSON.stringify(faitsGerant({ texte: x, octetsSha: SHA, ...f1 }).faits)), e);
+  }
+});
