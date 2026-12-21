@@ -1,0 +1,13 @@
+{
+  "lot": "27",
+  "objet": "Pièces payées par un gérant (gerants-2) : alias sourcé du vendeur, pièces d'un même fichier, part du lot imprimée sur l'appel commun au mois de la ligne",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a37f4c110841fb27c (non), a03ebfb9253f6f7eb (non), ac5e39e17b1fa3969 (non), a5ac8b87fc30e45e8 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "fb46855d25ba6b16a64c9c1e03c0037981896b6a",
+  "relu": "6c616c2b9621f930830f942e9ce60c1e39d1e9c1",
+  "rapport": "docs/lots/LOT-27-relecture.md",
+  "rapport_sha256": "68e5610d3517d069c61729cb51ce8cd7c36b4ad7d399f4096180700985d1e09d",
+  "tests": "tests/compta-lot27.test.js, compta-lot26, compta-lot25 ; npm test complet sur 6c616c2"
+}
