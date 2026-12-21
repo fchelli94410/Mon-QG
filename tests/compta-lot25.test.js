@@ -5,7 +5,7 @@
 //     FEC de l'exercice et = crédit 28 de l'exercice (journaux d'à-nouveaux exclus, 6812 et reprises hors 6811) ;
 //  2. acquisitions de l'exercice : prouvée = pièce LMNP de même montant dont le vendeur (mots entiers, un distinctif) est dans la
 //     désignation, seule candidate, reliée à un paiement ; sinon « a-prouver » avec la raison ; bien à quote-part non prouvée :
-//     « a-prouver » (question pour l'exploitant) ; même achat aussi en charge (classe 6) au FEC : « a-corriger » ;
+//     « a-prouver » (question pour l'exploitant) ; même achat aussi en charge (classe 6) au FEC : « a-prouver » (double passage) ;
 //  3. hors du lot, écrit : registre par pièce des années d'avant, seuil et durées sourcés, inventaire, charges à payer, part
 //     perso, liasse calculée depuis le journal (sources de l'étape 3 pas toutes en base).
 import { test } from 'node:test';
@@ -37,8 +37,8 @@ const fec = [
   { cle: 'f4', journal: 'HA', date: '2025-03-10', compte: '614000', libelle: 'PLOUC PLAQUE CUISSON', debit: 20000, credit: 0 },
 ];
 const pieces = [
-  { cle: 'p1', domaine: 'lmnp', type: 'facture', vendeur: 'Zorglub et fils', date: '2025-07-29', montant: 30001 },
-  { cle: 'p2', domaine: 'lmnp', type: 'facture', vendeur: 'Bidule SA', date: '2025-01-26', montant: 9999 },
+  { cle: 'p1', domaine: 'lmnp', type: 'facture', vendeur: 'Zorglub et fils', date: '2025-07-29', montant: 30001, montant_verifie: true, bien: 'b1' },
+  { cle: 'p2', domaine: 'lmnp', type: 'facture', vendeur: 'Bidule SA', date: '2025-01-26', montant: 9999, montant_verifie: true },
   { cle: 'p3', domaine: 'lmnp', type: 'facture', vendeur: 'Autre', date: '2025-01-26', montant: 9999 },
 ];
 const liens = [{ piece: 'p1', ligne: 'L1' }];
@@ -130,6 +130,10 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   assert.equal(c.compte_fin.egales, IMMOS.lignes.length);
   assert.ok(Array.isArray(c.hors_lot) && c.hors_lot.length >= 4);
   assert.ok((await chercherBase({ table: 'fin', an: an - 1 }, { depot: d })).erreur);
+  // tableau des amortissements changé sans recalcul : périmé
+  d.etat.set(`base-fin:${an}`, { ...f, immos_sha: 'autre' });
+  assert.match((await chercherBase({ table: 'fin', an }, { depot: d })).erreur, /tableau des amortissements/);
+  d.etat.set(`base-fin:${an}`, f);
   // nouvelle ligne de banque sans recalcul : périmé
   d.etat.set(`base-banque:${an}`, { ...d.etat.get(`base-banque:${an}`), maj: 'autre' });
   assert.match((await chercherBase({ table: 'fin', an }, { depot: d })).erreur, /à vérifier/);
@@ -145,4 +149,12 @@ test('lot 25 : compte sans sous-total imprimé signalé', () => {
   const r = finAnnee({ ...base, immos: { ...I, sousTotaux: { 213000: I.sousTotaux['213000'] } } });
   const s = r.sousTotaux.find((x) => x.compte === '218400');
   assert.equal(s.egal, false); assert.match(s.cause, /aucun sous-total/);
+});
+
+test('lot 25 : pièce d’un autre bien ou au montant non vérifié : jamais prouvée', () => {
+  const autre = finAnnee({ ...base, pieces: [{ ...pieces[0], bien: 'b2' }] });
+  assert.equal(autre.acquisitions.find((x) => x.numero === 'A2').statut, 'a-prouver');
+  const scan = finAnnee({ ...base, pieces: [{ ...pieces[0], montant_verifie: false }] });
+  const a2 = scan.acquisitions.find((x) => x.numero === 'A2');
+  assert.equal(a2.statut, 'a-prouver'); assert.match(a2.cause, /non vérifié/);
 });

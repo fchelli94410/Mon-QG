@@ -79,6 +79,7 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const candsDe = (/** @type {any} */ l) => { const v = cts(l.valeur), des = ` ${net(l.designation)} `;
     return lmnp.filter((p) => {
       if (p.montant !== v || jours(p.date, l.debut) > fenetreJours) return false;
+      if (p.bien && net(p.bien).replace(/ /g, '') !== net(l.bien).replace(/ /g, '')) return false; // pièce d'un autre bien
       const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]);
       return ms.length > 0 && ms.some(distinctif) && ms.every((m) => des.includes(` ${m} `));
     }); };
@@ -94,6 +95,7 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
     if (cs.length > 1) return { ...a, statut: 'a-prouver', cause: `${cs.length} pièces possibles : aucune choisie` };
     if (!cs.length) return { ...a, statut: 'a-prouver', cause: 'aucune pièce rangée au même montant dont le vendeur est dans la désignation' };
     if (usages(cands, cs[0].cle) > 1) return { ...a, statut: 'a-prouver', cause: 'pièce candidate de plusieurs acquisitions : aucune choisie' };
+    if (cs[0].montant_verifie !== true) return { ...a, statut: 'a-prouver', piece: cs[0].cle, cause: 'montant de la pièce non vérifié sur son texte' };
     const ls = lignesDe(cs[0].cle);
     if (!ls.length) return { ...a, statut: 'a-prouver', piece: cs[0].cle, cause: 'pièce trouvée, sans paiement relié' };
     return { ...a, statut: 'prouvee', piece: cs[0].cle, lignes: ls };

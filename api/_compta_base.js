@@ -35,6 +35,7 @@ import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 
 /** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
 const req = createRequire(import.meta.url);
@@ -51,6 +52,7 @@ const DECISIONS_ECARTS = req('../config/decisions-ecarts.json').decisions || [];
 // lot 25 : tableau des amortissements du cabinet (lu ligne à ligne), journaux d'à-nouveaux, biens à quote-part non prouvée
 const IMMOS_LMNP = req('../config/lmnp.json').immobilisations || null;
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
+const EMPREINTE_IMMOS = createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).digest('hex');
 const QUOTE_PART_A_PROUVER = (req('../config/intermediaires.json').piecesBiens || {}).quotePartAProuver || [];
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
@@ -405,7 +407,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       // lot 25 : fin d'année, seulement pour l'exercice du tableau du cabinet
       if (IMMOS_LMNP && String(IMMOS_LMNP.au || '').startsWith(`${an}-`)) try {
         const f = finAnnee({ an, immos: IMMOS_LMNP, fec: fec.lignes, pieces, liens, biens: BIENS_LMNP, journauxOuverture: JOURNAUX_OUVERTURE, quotePart: QUOTE_PART_A_PROUVER });
-        await depot.etatEcrire(`base-fin:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ...f });
+        await depot.etatEcrire(`base-fin:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, immos_sha: EMPREINTE_IMMOS, ...f });
         const rf = await depot.etatLire(`base-fin:${an}`);
         if (!rf || !Array.isArray(rf.dotations) || rf.dotations.length !== f.dotations.length) throw new Error('fin d\'année non relue après écriture');
         fin = f.compte;
@@ -557,7 +559,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     const [f, b, li] = await Promise.all([depot.etatLire(`base-fin:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`)]);
     const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
     if (!f || !Array.isArray(f.dotations) || f.version !== VERSION_FIN) return { table, an, erreur: 'fin d\'année pas encore calculée pour cet exercice (tableau du cabinet de l\'exercice et FEC rangé requis)', ms: Date.now() - t0 };
-    if (!b || !li || f.banque_maj !== b.maj || f.maj !== li.maj || (jeuFec && f.fec_jeu !== jeuFec.cle)) return { table, an, erreur: 'fin d\'année à vérifier : calculée avant les dernières lignes, liens ou FEC (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
+    if (!b || !li || f.banque_maj !== b.maj || f.maj !== li.maj || (jeuFec && f.fec_jeu !== jeuFec.cle) || f.immos_sha !== EMPREINTE_IMMOS) return { table, an, erreur: 'fin d\'année à vérifier : calculée avant les dernières lignes, liens, FEC ou tableau des amortissements (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
     lignes = f.acquisitions.filter((/** @type {any} */ x) => (!q || contient(q, [x.designation, x.cause, x.compte])) && (!a.statut || x.statut === a.statut) && (!a.bien || memeBien(x.bien, a.bien)))
       .map((/** @type {any} */ x) => ({ ...x, montant: x.valeur, montant_verifie: x.statut === 'prouvee' }));
     Object.assign(enPlus, { compte_fin: f.compte, totaux: f.totaux, sous_totaux_differents: f.sousTotaux.filter((/** @type {any} */ x) => !x.egal),
