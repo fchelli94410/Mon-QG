@@ -1,0 +1,13 @@
+{
+  "lot": "26",
+  "objet": "Pièces LMNP payées par un gérant (comptes rendus contrôlés) reliées dans base-liens ; fin d'année : acquisition payée par le gérant prouvée (gerants-1)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants ad7314bacd9daf66f (non), ab60f857b1c5a03c1 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b4bdaaef2646a221907840c029beec797c8debd2",
+  "relu": "4bc567b6689e4733c17889c2755b2e4789415deb",
+  "rapport": "docs/lots/LOT-26-relecture.md",
+  "rapport_sha256": "01cfb55ff0c9802d33d04eb8ffcc1b7c1da949f9b39b3455d21e714640f3f48e",
+  "tests": "tests/compta-lot26.test.js, compta-lot25, compta-base, compta-lot22 ; npm test complet sur 4bc567b"
+}
