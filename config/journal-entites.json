@@ -188,6 +188,10 @@
       "not": {
         "dossier": "221 - Juridique",
         "motif": "^({an}|{an1})-\\d\\d-\\d\\d - Relevé de compte notaire\\b.*\\.pdf$"
+      },
+      "liasse": {
+        "dossier": "223 - Bilans et impôts",
+        "motif": "^{an} - Bilan - .+\\.pdf$"
       }
     }
   }
