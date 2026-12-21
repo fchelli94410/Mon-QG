@@ -4,11 +4,12 @@
     {
       "id": "tva-exigibilite-services",
       "date": "2026-12-21",
-      "choix": "TVA collectée d'une société qui vend des services : due à l'encaissement, sauf option pour les débits (déclarée au service des impôts, mention « d'après les débits » sur les factures)",
+      "choix": "TVA collectée d'une société qui vend des services : due à l'encaissement, sauf option pour les débits",
       "source": "CGI art. 269-2-c",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "a-nouveaux-bilan-cloture",
@@ -17,7 +18,8 @@
       "source": "PCG art. 112-2",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "correction-erreur-comptable",
@@ -26,16 +28,18 @@
       "source": "PCG art. 122-5",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "correction-erreur-fiscale",
       "date": "2026-12-21",
-      "choix": "Erreur d'un exercice non prescrit : corrigée par déclaration rectificative de cet exercice ; bilan d'ouverture du premier exercice non prescrit intangible",
-      "source": "CGI art. 38-4 bis ; BOI-BIC-BASE-40-20-10",
+      "choix": "Régime réel avec bilan : bilan d'ouverture du premier exercice non prescrit intangible ; une erreur d'un exercice non prescrit se corrige par rectification de l'administration ou réclamation de l'entreprise",
+      "source": "CGI art. 38-4 bis ; BOI-BIC-BASE-40-20-10 ; LPF R*196-1",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "usage-prive-partiel",
@@ -44,7 +48,8 @@
       "source": "",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "repli-prudent",
@@ -53,7 +58,8 @@
       "source": "",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "part-pret-prix-acte",
@@ -62,7 +68,8 @@
       "source": "",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
       "id": "part-charges-tantiemes",
@@ -71,7 +78,8 @@
       "source": "",
       "verdict": "",
       "relecteur": "",
-      "rapport": ""
+      "rapport": "",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }

@@ -58,12 +58,18 @@ import fs from 'node:fs';
 function require_(/** @type {string} */ f) { return fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); }
 
 test('métriques 15 et 16 : choix comptable sans source ou sans verdict, question comptable à Franck (exemples inventés)', () => {
-  const d = decisionsCompta({ choix: [{ id: 'a', source: 'CGI art. 1', verdict: 'pro', relecteur: 'r1', rapport: 'docs/x.md' }, { id: 'b', source: 'idée', verdict: 'pro', relecteur: 'r1', rapport: 'docs/x.md' }, { id: 'c', source: 'PCG art. 1', verdict: 'pro', relecteur: '' }, { id: 'd', source: 'PCG art. 1', verdict: 'pro', relecteur: 'r1' }, { id: 'e', source: 'PCG art. 1', verdict: 'pro', relecteur: 'r1', auteur: 'r1', rapport: 'docs/x.md' }] });
-  assert.deepEqual([d.sansSource, d.sansVerdict], [['b'], ['c', 'd', 'e']]);
+  // rapport réel du dépôt : docs/lots/LOT-36-relecture.md commence par « Verdict : pro » et contient « tableau »
+  const ok = { auteur: 'a1', relecteur: 'r1', verdict: 'pro', rapport: 'docs/lots/LOT-36-relecture.md' };
+  const d = decisionsCompta({ choix: [{ ...ok, id: 'tableau', source: 'CGI art. 1' }, { ...ok, id: 'tableau', source: 'idée' }, { ...ok, id: 'tableau', source: 'PCG' },
+    { ...ok, id: 'c', source: 'PCG art. 1', relecteur: '' }, { ...ok, id: 'd', source: 'PCG art. 1', auteur: '' }, { ...ok, id: 'e', source: 'PCG art. 1', auteur: 'r1' },
+    { ...ok, id: 'f', source: 'BOI-BIC-BASE-40', rapport: 'n_importe' }, { ...ok, id: 'absent-du-rapport', source: 'PCG art. 1' }] });
+  assert.deepEqual(d.sansSource, ['tableau', 'tableau'], 'source sans numéro d’article refusée');
+  assert.deepEqual(d.sansVerdict, ['c', 'd', 'e', 'f', 'absent-du-rapport'], 'verdict sans auteur, relecteur = auteur, rapport absent ou ne nommant pas le choix : refusé');
+  assert.deepEqual(questionsFranck({ depuis: '2026-12-21', questions: [{ sujet: 'x', comptable: true }] }).comptables.length, 1, 'question sans date : comptée');
   assert.deepEqual(questionsFranck({ questions: [] }).comptables, ['journal illisible'], 'date « depuis » absente : jamais vert');
   assert.deepEqual(questionsFranck({ depuis: '2026-12-21' }).comptables, ['journal illisible'], 'liste absente : jamais vert');
   const ids = decisionsCompta().choix.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length, 'identifiants de choix uniques');
   assert.deepEqual(questionsFranck({ depuis: '2026-12-21', questions: [{ date: '2026-12-20', sujet: 'x', comptable: true }, { date: '2026-12-22', sujet: 'y', comptable: true }, { date: '2026-12-22', sujet: 'z', comptable: false }] }).comptables, ['2026-12-22 y']);
-  for (const c of decisionsCompta().choix) assert.ok(c.id && c.choix && 'source' in c && 'verdict' in c && 'relecteur' in c && 'rapport' in c, `choix ${c.id} incomplet`);
+  for (const c of decisionsCompta().choix) assert.ok(c.id && c.choix && 'source' in c && 'verdict' in c && 'relecteur' in c && 'rapport' in c && String(c.auteur || '').trim(), `choix ${c.id} incomplet`);
 });
