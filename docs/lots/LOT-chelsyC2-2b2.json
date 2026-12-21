@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b2",
+  "objet": "op liasseentite, jeu liasse-appli-<e>, ligne du robot (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant abf478244118848e6",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "668d5119dc174b3af2ca2d913f66142649867f5f",
+  "relu": "766db55e168ad7a7ab476527cfc85c24a7ade068",
+  "rapport": "docs/lots/LOT-chelsyC2-2b2-relecture.md",
+  "rapport_sha256": "5217324194d372e484f9a58a5ff231188d38f64add5687495c7bd766317a164e"
+}
