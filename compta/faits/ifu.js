@@ -208,7 +208,8 @@ const CODE_JUGE = new RegExp(`(?:(?<![0-9])2 ?|(?<![\\p{L}0-9]))(DC|TR|BH|CK)${F
 const AMBIGU = new RegExp(`(?<![0-9])2 (?:DC|TR|BH|CK)${FIN}`, 'iu');
 const retirer = (/** @type {string} */ t) => t.replace(new RegExp(`(?<![0-9])2 ?(?:DC|TR|BH|CK)${FIN}`, 'giu'), ' ').replace(new RegExp(`(?<![\\p{L}0-9])\\d ?(?!(?:DC|TR|BH|CK)${FIN})[A-Z]{2}${FIN}`, 'gu'), ' ').replace(/\d{1,2}[/.-]\d{1,2}[/.-] ?\d{2,4}/g, ' ').replace(/\(\d{1,2}\)/g, ' ')
   // relecture 8 : numéros d'imprimé (« n° 2042 », « 2042C », « 2042 C »), SIRET et références de 13 chiffres ou plus, zéros
-  .replace(/n°\s*\d{4}\b/gi, ' ').replace(/\b(?:2042|2044|2047|2086|2561)\s?[A-Z]+\b/g, ' ').replace(/\b\d{3} ?\d{3} ?\d{3} ?\d{5}\b|\d{13,}/g, ' ')
+  .replace(/(?:n°|ou|déclaration|formulaire)\s*(?:2042|2044|2047|2086|2561)(?:\s?(?:C|K|RICI|IOM|PRO|SD|bis|ter))?(?![\p{L}0-9])/giu, ' ')
+  .replace(/\b(?:2042|2044|2047|2086|2561)(?:C|K|RICI|IOM|PRO|SD)(?![\p{L}0-9])/gu, ' ').replace(/\b\d{3} ?\d{3} ?\d{3} ?\d{5}\b|\d{13,}/g, ' ')
   .replace(/(?<![\d.,])0(?:[.,]0{1,2})?(?![\d.,])/g, ' ');
 const MONTANT = /(?:^|\s)(NEANT|-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?=\s|$)/g;
 /**

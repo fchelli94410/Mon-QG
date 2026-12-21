@@ -315,3 +315,9 @@ test('action 41b (relecture 8) : espace insécable des milliers, tableau codes/m
     assert.deepEqual(doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f.aProuver, [], v);
   }
 });
+
+test('action 41b (relecture 9) : un montant égal à un numéro d\'imprimé n\'est jamais effacé', () => {
+  for (const v of ['Intérêts du livret     2047   TR', 'Intérêts  2042 EUR    2TR', 'Intérêts  2TR    2086 EUR']) {
+    assert.ok(doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f.aProuver.some((a) => a.cle === '2TR'), v);
+  }
+});
