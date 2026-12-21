@@ -29,7 +29,7 @@ import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/f
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
-import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
+import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
 import { rangerClassementEntite } from './_compta_faits_releves.js';
@@ -302,6 +302,28 @@ export async function fraisControles(an, entite, faits) {
       }
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
       out.push({ cle: x.doc, forme: lu.forme, mois: lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [], total: lu.total, aProuver: false });
+    }
+  }
+  return out;
+}
+
+/**
+ * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
+ * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null } ; copie identique comptée une fois ;
+ * « ordre » (séquence non chronologique) reste au jeu sans bloquer le lien (plan 31d v2, raisons de séquence non bloquantes).
+ * @param {number} an @param {string} entite @param {any} faits
+ */
+export async function ventesControlees(an, entite, faits) {
+  const out = [];
+  for (const e of entreesDe(entite).filter((x) => x.lecteur === 'facture-emise')) {
+    const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+    if (!actif || actif.valeur.version_code !== L.version) continue;
+    for (const x of /** @type {any[]} */ (actif.valeur.docs)) {
+      if (x.copie) continue;
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+      if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
+      const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
+      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, aProuver: bloquantes[0] || null });
     }
   }
   return out;

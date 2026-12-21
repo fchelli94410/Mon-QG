@@ -1140,7 +1140,7 @@
   ]
  },
  "ventes": {
-  "note": "G5 (audit expert-comptable du 15/12/2026) : factures émises lues dans ces dossiers ({an} = année ; année et an d'avant pour les créances d'ouverture) ; chaque facture lue au centime (HT + TVA = TTC, taux légal) passe compteClient au débit, compteProduit (HT) et le compte de TVA collectée de son taux (tva › comptes › collectee) au crédit ; chaque encaissement du relevé sur compteClient est lettré sur la facture la plus ancienne du même client qui le couvre, sinon « à prouver » (api/_compta_tva_ventes.js). Dossier vu le 15/12/2026 avec chercher_document (« 2026-01-25 - Facture 268 - FCI.pdf »).",
+  "note": "G5 (audit expert-comptable du 15/12/2026) : factures émises lues dans ces dossiers ({an} = année ; année et an d'avant pour les créances d'ouverture) ; chaque facture lue au centime (HT + TVA = TTC, taux légal) passe compteClient au débit, compteProduit (HT) et le compte de TVA collectée de son taux (tva › comptes › collectee) au crédit ; chaque encaissement du relevé sur compteClient est lettré sur la SEULE facture du même client dont le reste dû est égal au centime ; aucune ou plusieurs = « à prouver » (lot FCI-31d-3, 21/12/2026 : plus de lettrage par ancienneté) (api/_compta_tva_ventes.js). Dossier vu le 15/12/2026 avec chercher_document (« 2026-01-25 - Facture 268 - FCI.pdf »).",
   "dossiers": ["02 - Activités Professionnelles/21.FCI/213 - Factures clients/FACTURE CLIENT {an}"],
   "compteClient": "411",
   "compteProduit": "706000",

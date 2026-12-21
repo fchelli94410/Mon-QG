@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31d2",
+  "objet": "famille 12 : encaissement ↔ facture émise (n° imprimé + client, puis reste dû de la seule facture du client reliée par son n°), banque-entite-6",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a4f1e05a6f955ba6b (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f08dc2e09823c0650017160cb33f83471e8cded3",
+  "relu": "9db2e60cbf1f6a7eabe79e3e1888ff0c2e4e9a41",
+  "rapport": "docs/lots/LOT-FCI-31d2-relecture.md",
+  "rapport_sha256": "295c811259b325e51f9d68f79007a913cd2bd91566c1260c3bac43a7cd19ac5e"
+}

@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31d3",
+  "objet": "lettrage des ventes sans ancienneté : une seule facture possible au même reste dû, sinon à prouver",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a3fb0926d58ea46c8 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "bc4e98bd274f53d61a37020ae015dff2fbaebeac",
+  "relu": "f08dc2e09823c0650017160cb33f83471e8cded3",
+  "rapport": "docs/lots/LOT-FCI-31d3-relecture.md",
+  "rapport_sha256": "d1089958f085bc71148a03e18810d4507055c2e504a77961def5e78b89dcc7da"
+}
