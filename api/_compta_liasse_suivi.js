@@ -15,7 +15,8 @@ export const idCase = (/** @type {any} */ x) => `${x.formulaire}|${x.case}`;
  * @param {{ version: string, b: any, li: any, jeuFec: { cle: string } | null, jg: any, jp: any, ja: any, jr: any, finLmnp?: string | null }} e
  *   finLmnp : empreinte canonique actuelle des sources de fin_lmnp (compta/preuves/fin-lmnp.js › signatureFinLmnp, lot A-5a-1b),
  *   chaîne comparée à celle rangée (fin_lmnp.sources_sha), jamais un objet relu de jsonb ; différente, absente ou panne de lecture
- *   (null) = périmée ; fin_lmnp rangé en erreur n'affiche rien de prouvé
+ *   (null) = périmée ; fin_lmnp rangé en erreur n'affiche rien de prouvé, et son empreinte est comparée aussi (lot A-5a-1c : en erreur,
+ *   une source changée = périmée ; le texte de l'erreur, même vide, ne compte pas)
  * @returns {{ ok: true } | { ok: false, raison: 'absente' | 'perimee' }}
  */
 export function liasseAJour(l, { version, b, li, jeuFec, jg, jp, ja, jr, finLmnp }) {
@@ -23,7 +24,7 @@ export function liasseAJour(l, { version, b, li, jeuFec, jg, jp, ja, jr, finLmnp
   if (!b || !li || l.banque_maj !== b.maj || l.maj !== li.maj || !jeuFec || l.fec_jeu !== jeuFec.cle || (l.juge_sha || null) !== (jg ? jg.sha256 : null)
     || JSON.stringify(l.juge ? l.juge.plus_recentes : []) !== JSON.stringify(jg ? jg.plus_recentes || [] : [])
     || (l.prec_sha || null) !== (jp ? jp.sha256 : null) || (l.accuse_sha || null) !== (ja ? ja.sha256 || null : null) || (l.prets_sig || null) !== (jr ? jr.sig || null : null)
-    || (finLmnp !== undefined && !(l.fin_lmnp && l.fin_lmnp.erreur) && (typeof finLmnp !== 'string' || !l.fin_lmnp || l.fin_lmnp.sources_sha !== finLmnp))) return { ok: false, raison: 'perimee' };
+    || (finLmnp !== undefined && (typeof finLmnp !== 'string' || !l.fin_lmnp || l.fin_lmnp.sources_sha !== finLmnp))) return { ok: false, raison: 'perimee' };
   return { ok: true };
 }
 
