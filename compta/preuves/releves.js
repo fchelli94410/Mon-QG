@@ -126,6 +126,35 @@ function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ ba
   return r;
 }
 
+/** lot Chelsy-35 : relevé annuel d'un dépôt à terme (CA) : capital valorisé au 31/12 de l'an passé puis de l'année */
+const RE_DAT = new RegExp(String.raw`VALORISATION EN CAPITAL DE VOTRE DAT AU\s+(\d\d\.\d\d\.\d{4})\s+` + AM, 'd');
+
+/**
+ * Lot Chelsy-35 (21/12/2026) : relevé annuel d'un dépôt à terme du Crédit Agricole (« RELEVÉ ANNUEL DÉPÔT À TERME »). Il n'imprime
+ * ni total ni solde « ancien / nouveau » : il imprime le capital « VALORISATION EN CAPITAL DE VOTRE DAT AU jj.mm.aaaa » deux fois
+ * (fin de l'an passé, fin de l'année). Lu comme un relevé de la période entre ces deux dates : ancien = 1re valorisation,
+ * nouveau = 2de, aucune opération. Règle fixe : un mouvement de capital s'imprime ENTRE les deux valorisations (colonne
+ * « Mouvements ») ; une ligne chiffrée à cet endroit = mouvement non lu → totaux illisibles (le juge refuse, jamais un 0 supposé).
+ * Sans ligne chiffrée entre les deux, totaux à 0 marqués « position » (rien d'imprimé à lire, le juge refait ancien = nouveau).
+ * Les intérêts imprimés après (versés sur un autre compte, courus non échus) ne sont pas des mouvements du capital : non lus ici.
+ * @param {string} texte @param {Trace} [trace]
+ */
+function lireDAT(texte, trace = () => {}) {
+  /** @type {Record<string, any>} */ const r = { ops: [] };
+  const vus = [...texte.matchAll(new RegExp(RE_DAT.source, 'gd'))];
+  // une même valorisation peut être imprimée sur plusieurs pages : on garde chaque date une fois (la 1re place)
+  /** @type {RegExpMatchArray[]} */ const parDate = [];
+  for (const m of vus) if (!parDate.some((x) => x[1] === m[1])) parDate.push(m);
+  for (const m of vus) { const ind = /** @type {any} */ (m).indices; const i = parDate.findIndex((x) => x[1] === m[1]); const cle = i === 0 ? ['ancien', 'debut'] : i === 1 ? ['nouveau', 'fin'] : null; if (cle && ind) { trace(cle[0], ind[2][0], m[2], { position: 1 }); trace(cle[1], ind[1][0], m[1], { position: 1 }); } }
+  if (parDate.length !== 2) return r; // une seule ou plus de deux dates : rien de sûr, le juge dit « illisible »
+  const [a, n] = parDate;
+  r.ancien = centimes(a[2]); r.nouveau = centimes(n[2]); r.du = isoFr(a[1]); r.au = isoFr(n[1]);
+  const entre = texte.slice(/** @type {number} */ (a.index) + a[0].length, /** @type {number} */ (n.index));
+  const mouvement = entre.split('\n').some((l) => new RegExp(AM).test(l) && !RE_DAT.test(l));
+  if (mouvement) { r.totD = NaN; r.totC = NaN; } else { r.totD = 0; r.totC = 0; r.position = true; }
+  return r;
+}
+
 /** lot base 4a : toutes les places du motif dans le texte entier (le lecteur prend la première), groupes donnés → clés de faits */
 const tracerTout = (/** @type {Trace} */ trace, /** @type {string} */ texte, /** @type {RegExp} */ re, /** @type {[string, number][]} */ cles) => {
   for (const m of texte.matchAll(new RegExp(re.source, 'gd'))) for (const [cle, g] of cles) { const ind = /** @type {any} */ (m).indices; if (ind && ind[g]) trace(cle, ind[g][0], m[g], {}); }
@@ -199,7 +228,8 @@ function lireN26(/** @type {string} */ texte, /** @type {Trace} */ trace = () =>
  */
 export function lireReleve(texte, banque, trace) {
   /** @type {Record<string, any>} */ let r;
-  if (banque === 'SG') r = lireSG(texte, trace);
+  if (banque === 'CA' && RE_DAT.test(texte)) r = lireDAT(texte, trace);
+  else if (banque === 'SG') r = lireSG(texte, trace);
   else if (banque === 'N26') r = lireN26(texte, trace);
   else {
     const lignes = texte.split('\n');

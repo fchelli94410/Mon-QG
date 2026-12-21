@@ -157,7 +157,7 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });
     }
     if (op === 'pdf') {
-      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''));
+      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1'); // lot Chelsy-35 : copie d'un relevé
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
     }
     if (op === 'charger' && req.method === 'POST') {

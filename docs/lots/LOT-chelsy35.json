@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy35",
+  "objet": "relevés de Chelsy Invest dans le journal de banque : dossier sans année, relevé annuel du DAT, copies jugées doublons (feuille de route, action 35)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant add2ce9e23533d415",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ae28a42fd2fcabca06ec2fbf361261ccac9d2151",
+  "relu": "43e2f070fcb7b4c6391158e76a9572e22e6f494f",
+  "rapport": "docs/lots/LOT-chelsy35-relecture.md",
+  "rapport_sha256": "882c84b7f5473d6bb71f0b0b37aa6eaac31d361d70ddcafb685fa43a82abba79"
+}

@@ -54,7 +54,10 @@ export function faitsReleve(f) {
   /** @type {{ cle: string, raison: string }[]} */ const aProuver = [];
   const fait = (/** @type {string} */ type, /** @type {number} */ pos, /** @type {Record<string, any>} */ v) => faits.push([cleFait({ type, sha: f.octetsSha, position: pos, version: VERSION_RELEVES }), { libelle_imprime: etiquetteAvant(texte, pos), ...v, texte_sha: texteSha }]);
   // BRED, un seul « Total des mouvements » imprimé : l'autre côté n'est pas imprimé (le jeu le dit, jamais un fait à 0)
-  const seul = [...(places.get('total_debit') || []), ...(places.get('total_credit') || [])].some((x) => x.plus.seul);
+  // lot Chelsy-35 : relevé annuel de dépôt à terme (lecteur : « position ») : aucun total imprimé, aucun mouvement (le lecteur
+  // refuse s'il en voit un) ; ses deux totaux ne sont pas des faits, le jeu les prend à 0 sur ce seul marqueur
+  const position = (places.get('ancien') || []).some((x) => x.plus.position) && lu.position === true;
+  const seul = position || [...(places.get('total_debit') || []), ...(places.get('total_credit') || [])].some((x) => x.plus.seul);
   for (const cle of attendues(f.banque)) {
     const l = places.get(cle) || [];
     if (!l.length) { if (!(seul && cle.startsWith('total_'))) aProuver.push({ cle, raison: `${cle} introuvable dans le texte` }); continue; }
@@ -65,7 +68,7 @@ export function faitsReleve(f) {
     if (MONTANTS.includes(cle)) {
       const v = lu[LECTURE[cle]];
       if (!Number.isInteger(v) || Math.abs(v) !== centimes(x.brut)) { aProuver.push({ cle, raison: `${cle} illisible (signe ou colonne) ou différent de la lecture de l'étape 2` }); continue; }
-      fait('releve', x.pos, { montant: v, champs: { etiquette: cle, ...(x.plus.seul ? { seul: 1 } : {}) } });
+      fait('releve', x.pos, { montant: v, champs: { etiquette: cle, ...(x.plus.seul ? { seul: 1 } : {}), ...(position ? { position: 1 } : {}) } });
     } else if (cle === 'date_releve') fait('releve', x.pos, { date: x.plus.date, periode_imprimee: x.brut, champs: { etiquette: cle } });
     else {
       const d = iso(x.brut);
@@ -95,9 +98,11 @@ export function faitsReleve(f) {
 function lectureDesFaits(faits, banque) {
   /** @type {Record<string, any>} */ const par = {};
   for (const [, v] of faits) if (v.champs && !String(v.champs.etiquette).match(/^(achat|preleve|numero)$/)) par[v.champs.etiquette] = v;
-  const manque = attendues(banque).filter((c) => !par[c] && !(c.startsWith('total_') && Object.values(par).some((v) => v.champs.seul)));
+  const position = !!(par.ancien && par.ancien.champs.position && par.nouveau && par.nouveau.champs.position); // lot Chelsy-35 (DAT)
+  const manque = attendues(banque).filter((c) => !par[c] && !(c.startsWith('total_') && (position || Object.values(par).some((v) => v.champs.seul))));
   /** @type {Record<string, any>} */ const r = { ancien: par.ancien?.montant ?? null, nouveau: par.nouveau?.montant ?? null, totD: par.total_debit?.montant ?? null, totC: par.total_credit?.montant ?? null };
   if (Object.values(par).some((v) => v.champs.seul)) { if (r.totD === null && par.total_credit) r.totD = 0; if (r.totC === null && par.total_debit) r.totC = 0; }
+  if (position) { if (r.totD === null) r.totD = 0; if (r.totC === null) r.totC = 0; }
   if (banque === 'BRED') {
     r.au = par.fin && par.date_releve ? avecAnnee(String(par.fin.periode_imprimee), String(par.date_releve.date)) : null;
     r.du = par.debut && r.au ? avecAnnee(String(par.debut.periode_imprimee), r.au) : null;
