@@ -272,3 +272,27 @@ export async function annuelsControles(an, entite, faits) {
   }
   return out;
 }
+
+/**
+ * Lot FCI-31c-2b-1 : documents du jeu actif de chaque entrée « note-frais » (couverture « aucune ») de l'entité, même version de
+ * lecteur : contrôlés { cle, forme, mois imprimés, total imprimé } ; à prouver { cle, forme et mois lus dans le NOM « AAAA-MM - … »
+ * (« Frais km » = relevé de km, sinon note), aProuver } (pour la raison « document du mois à prouver »).
+ * @param {number} an @param {string} entite @param {any} faits
+ */
+export async function fraisControles(an, entite, faits) {
+  const out = [];
+  for (const e of entreesDe(entite).filter((x) => x.couverture === 'aucune' && x.lecteur === 'note-frais')) {
+    const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+    if (!actif || actif.valeur.version_code !== L.version) continue;
+    for (const x of /** @type {any[]} */ (actif.valeur.docs)) {
+      if (x.a_prouver.length) {
+        const m = /^(\d{4}-\d\d) /.exec(String(x.nom || ''));
+        out.push({ cle: x.doc, forme: /\bfrais km\b/i.test(String(x.nom)) ? 'releve-km' : 'note', mois: m ? [m[1]] : [], total: null, aProuver: true });
+        continue;
+      }
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+      out.push({ cle: x.doc, forme: lu.forme, mois: lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [], total: lu.total, aProuver: false });
+    }
+  }
+  return out;
+}
