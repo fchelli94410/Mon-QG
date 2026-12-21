@@ -6,8 +6,8 @@
 //     imprimé ; Σ = débit net des comptes 6811 du FEC de l'exercice et = crédit net des comptes 28 de l'exercice (journaux
 //     d'à-nouveaux exclus ; 6812, 687 et reprises ne sont pas des 6811). Chaque différence est nommée, jamais recopiée ;
 //  2. acquisitions de l'exercice (début d'amortissement dans l'année) : « prouvee » = pièce LMNP de l'exercice au même montant,
-//     tous les mots de son vendeur (mots entiers, un distinctif : ni mot de métier ni nom de bien) dans la désignation, seule
-//     candidate, reliée à un paiement (base-liens) ; pièce sans paiement relié, aucune pièce ou plusieurs : « a-prouver » avec la
+//     un mot distinctif de son vendeur (4 lettres au moins, ni mot de métier ni nom de bien, mot entier) dans la désignation, du même bien (lu sur la pièce, sinon dossier de rangement), seule
+//     candidate, reliée à un paiement (base-liens : ligne de banque, ou lot 26 lignes contrôlées du compte rendu d'un gérant) ; pièce sans paiement relié, aucune pièce ou plusieurs : « a-prouver » avec la
 //     raison ; bien dont la quote-part n'est pas prouvée (config/intermediaires.json › piecesBiens.quotePartAProuver) :
 //     « a-prouver » ; même montant passé aussi en charge (classe 6) au FEC, sans contre-écriture au même compte, avec un mot
 //     distinctif (4 lettres au moins) de la désignation, seule écriture et seule ligne dans les deux sens : « a-prouver » avec la
@@ -17,6 +17,7 @@
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { motsDuVendeur, net } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
+import { motDistinctif } from './gerants.js';
 
 export const VERSION_FIN = 'fin-1';
 const REGLE_DOUBLON = 'un achat immobilisé ne se déduit que par ses dotations (CGI art. 39, 1, 2° ; PCG, règlement ANC n° 2014-03 : une immobilisation n’est pas une charge de l’exercice)';
@@ -68,6 +69,7 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const qp = new Set((biens || []).filter((b) => quotePart.includes(b.nomCourt) || quotePart.includes(b.nom) || quotePart.includes(b.id)).map((b) => b.id));
   /** @type {Map<string, any>} */ const lienDe = new Map((liens || []).filter((x) => x && x.piece).map((x) => [x.piece, x]));
   const lignesDe = (/** @type {string} */ c) => { const x = lienDe.get(c); return !x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : []; };
+  const gerantDe = (/** @type {string} */ c) => { const x = lienDe.get(c); return x && x.gerant && Array.isArray(x.gerant.faits) && x.gerant.faits.length ? x.gerant : null; };
   const lmnp = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && p.type !== 'devis' && Number.isInteger(p.montant) && String(p.date || '').startsWith(`${an}-`));
   const charges = ex.filter((l) => /^6/.test(String(l.compte)));
   const acq = lignes.filter((l) => String(l.debut || '').startsWith(`${an}-`));
@@ -80,9 +82,13 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const candsDe = (/** @type {any} */ l) => { const v = cts(l.valeur), des = ` ${net(l.designation)} `;
     return lmnp.filter((p) => {
       if (p.montant !== v || jours(p.date, l.debut) > fenetreJours) return false;
-      if (!p.bien || net(p.bien).replace(/ /g, '') !== net(l.bien).replace(/ /g, '')) return false; // bien non lu ou autre bien : jamais deviné
-      const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]);
-      return ms.length > 0 && ms.some(distinctif) && ms.every((m) => des.includes(` ${m} `));
+      // bien lu sur la pièce, sinon bien du dossier où elle est rangée (lu, jamais deviné) ; autre bien ou aucun : non
+      const bp = p.bien || p.bien_du_dossier;
+      if (!bp || net(bp).replace(/ /g, '') !== net(l.bien).replace(/ /g, '')) return false;
+      // lot 26 : un mot distinctif du vendeur (4 lettres au moins, ni nom de métier) dans la désignation suffit (le cabinet écrit
+      // « Dupont plaque » pour « Dupont Peinture ») ; même montant, même bien, fenêtre et unicité dans les deux sens restent exigés
+      const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]).filter((m) => motDistinctif(m, nomsBiens));
+      return ms.some((m) => des.includes(` ${m} `));
     }); };
   const dbls = new Map(acq.map((l) => [l.numero, dblDe(l)])), cands = new Map(acq.map((l) => [l.numero, candsDe(l)]));
   const usages = (/** @type {Map<string, any[]>} */ m, /** @type {string} */ cle) => [...m.values()].filter((xs) => xs.some((x) => x.cle === cle)).length;
@@ -98,7 +104,8 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
     if (!cs.length) return { ...a, statut: 'a-prouver', cause: 'aucune pièce rangée au même montant dont le vendeur est dans la désignation' };
     if (usages(cands, cs[0].cle) > 1) return { ...a, statut: 'a-prouver', cause: 'pièce candidate de plusieurs acquisitions : aucune choisie' };
     if (cs[0].montant_verifie !== true) return { ...a, statut: 'a-prouver', piece: cs[0].cle, cause: 'montant de la pièce non vérifié sur son texte' };
-    const ls = lignesDe(cs[0].cle);
+    const ls = lignesDe(cs[0].cle), g = gerantDe(cs[0].cle);
+    if (!ls.length && g) return { ...a, statut: 'prouvee', piece: cs[0].cle, gerant: g };
     if (!ls.length) return { ...a, statut: 'a-prouver', piece: cs[0].cle, cause: 'pièce trouvée, sans paiement relié' };
     return { ...a, statut: 'prouvee', piece: cs[0].cle, lignes: ls };
   });

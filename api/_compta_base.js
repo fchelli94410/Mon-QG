@@ -33,6 +33,8 @@ import { joindre, signeIncoherent } from '../compta/preuves/joindre.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
+import { relierGerants } from '../compta/preuves/gerants.js';
+import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -383,8 +385,10 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   if (!lignes) { const b = await depot.etatLire(`base-banque:${an}`); lignes = b && Array.isArray(b.lignes) ? b.lignes : null; banqueMaj = b ? b.maj : null; }
   if (!lignes) return null;
   const pieces = await piecesDeLAnnee(depot, an);
-  const liens = joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS });
-  await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens });
+  // lot 26 : pièces sans paiement en banque payées par un gérant (comptes rendus contrôlés, source complète seulement)
+  const g = await gerantsDe(depot, an);
+  const liens = relierGerants({ pieces, liens: joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS }), gerants: g, biens: BIENS_LMNP });
+  await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])) });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
   // lot 20 : verdict de chaque ligne « pièce attendue », recalculé avec les liens (jamais l'un sans l'autre)
@@ -420,6 +424,18 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
 
 /** lot 22 : faits de la base (dépôt en mémoire des tests sans faits : jamais la vraie base) @param {any} depot */
 const faitsDe = (depot) => depot.faits || (!(depot.etat instanceof Map) && process.env.SUPABASE_URL ? creerFaits(stockageQgEtat()) : null);
+/** lot 26 : lignes des comptes rendus de gérant (sources de config/intermediaires.json avec faits.bien), jeu actif ; aucune
+ * base de faits : [] @param {any} depot @param {number} an */
+async function gerantsDe(depot, an) {
+  const faits = faitsDe(depot);
+  if (!faits) return [];
+  const out = [];
+  for (const s of SOURCES_INTER.filter((/** @type {any} */ x) => x.faits && x.faits.bien)) {
+    const r = await lignesGerant(s.id, an, faits);
+    if (r.jeu) out.push({ source: s.id, jeu: r.jeu, complet: r.complet === true, lignes: r.lignes || [] });
+  }
+  return out;
+}
 /**
  * lot 22 : lignes du FEC de l'exercice lues dans les faits « fec » du jeu actif (api/_faits.js), jamais dans un rapport ;
  * null si aucun jeu actif. Faits : depot.faits (tests) sinon la base Mon QG.
