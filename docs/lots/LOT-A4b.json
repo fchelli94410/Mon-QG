@@ -1,0 +1,12 @@
+{
+  "lot": "A4b",
+  "objet": "prêts : attestation d'intérêts BRED Saint-Maurice lue, écart Montévrain à prouver, échéances en double refusées",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), codé par son agent a9fbf690be92e02fb",
+  "relecteur": "agent relecteur indépendant a5d7f9d6d49da62a9",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "340b43c4c5f84e1cd439f3d9d953976ee6399185",
+  "relu": "8369ed3fa433872f74b81154fcd1bbb000d89e83",
+  "rapport": "docs/lots/LOT-A4b-relecture.md",
+  "rapport_sha256": "62d4535ad3c616d5f090504e67c12e4955cebd7ef80c60ae2c22fe5beb469aa8"
+}

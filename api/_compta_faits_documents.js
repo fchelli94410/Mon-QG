@@ -12,12 +12,16 @@
 // et « documents-<e>-<id> » (relevé annuel DAT, épargne professionnelle, historique des titres : LECTEURS ci-dessous). Couverture
 // annuelle : un document lu et contrôlé de l'année (année = celle du « au ») qui couvre du 01/01 au 31/12 ; deux documents de la
 // même année = « en double ». Paramètre &entree=<id> (défaut factures) ; &classer=non : classement remis à la dernière entrée.
+// Lot FCI-31c-1 (plan plan-31c1.md « pro ») : couverture « contrat » (tableau d'amortissement : un document pour plusieurs exercices),
+// traitée comme annuelle avec année = exercice si une échéance du tableau y tombe ; exercice sans échéance = rien d'attendu (aucun
+// trou) ; « dossier » d'une entrée = un seul dossier relatif à la racine du compte, sans sous-dossier d'année (liste et téléchargement).
 import { creerFaits, stockageQgEtat, cleDoc, cleJeu, cleFin } from './_faits.js';
-import { compteSuivi, enfants, telechargerReleve } from './_compta_journal.js';
+import { compteSuivi, enfants, telechargerReleve, SUIVIS } from './_compta_journal.js';
 import { faitsReleveFactures, lectureFactures, VERSION_FACTURES } from '../compta/faits/releve-factures.js';
 import { faitsReleveDat, lectureDat, VERSION_DAT } from '../compta/faits/releve-dat.js';
 import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/faits/releve-epargne-pro.js';
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
+import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { rangerClassementEntite } from './_compta_faits_releves.js';
 
@@ -39,7 +43,7 @@ export const documentsDe = (/** @type {string} */ entite) => entreeDe(entite, 'f
 /**
  * Lecteurs par entrée : version, type de fait, lecture du texte, lecture tirée des faits, contrôles de nom, champs gardés dans le jeu.
  * @type {Record<string, { version: string, type: string, faits: (f: any) => { doc: [string, any], faits: [string, any][], aProuver: string[] }, lecture: (l: [string, any][]) => any,
- *   nom: (nom: string, lu: any) => string[], plus: (lu: any) => Record<string, any>, annee: (lu: any) => string | null, couvre: (lu: any, an: number) => boolean }>}
+ *   nom: (nom: string, lu: any) => string[], plus: (lu: any) => Record<string, any>, annee: (lu: any, an: number) => string | null, couvre: (lu: any, an: number) => boolean }>}
  */
 export const LECTEURS = {
   'releve-factures-ca': { version: VERSION_FACTURES, type: 'releve-factures', faits: faitsReleveFactures, lecture: lectureFactures,
@@ -53,8 +57,14 @@ export const LECTEURS = {
   'historique-titres-ca': { version: VERSION_TITRES, type: 'historique-titres', faits: faitsHistoriqueTitres, lecture: lectureTitres,
     nom: (nom, lu) => [...(/\(lu le [^)]*\)/.test(String(nom)) ? ['historique changé : la banque a changé une ligne (fichier « (lu le …) » rangé à côté)'] : []), ...(lu.du && !String(nom).startsWith(`${lu.du.slice(0, 4)} - `) ? ['nom du fichier différent de l\'année des opérations'] : [])],
     plus: (lu) => ({ lu_le: lu.luLe }), annee: (lu) => (lu.du && lu.au && lu.du.slice(0, 4) === lu.au.slice(0, 4) ? lu.du.slice(0, 4) : null),
-    couvre: (lu, an) => !!lu.du && lu.du.slice(0, 4) === String(an) && lu.au.slice(0, 4) === String(an) && !!lu.luLe && lu.luLe > `${an}-12-31` }
+    couvre: (lu, an) => !!lu.du && lu.du.slice(0, 4) === String(an) && lu.au.slice(0, 4) === String(an) && !!lu.luLe && lu.luLe > `${an}-12-31` },
+  'tableau-pret-ca': { version: VERSION_TABLEAU, type: 'tableau-pret', faits: faitsTableauPret, lecture: lectureTableau, nom: () => [],
+    plus: (lu) => ({ echeances: lu.echeances.length }),
+    annee: (lu, an) => (lu.echeances.some((/** @type {any} */ e) => String(e.date).startsWith(`${an}-`)) ? String(an) : null),
+    couvre: (lu, an) => lu.echeances.some((/** @type {any} */ e) => String(e.date).startsWith(`${an}-`)) }
 };
+/** couvertures traitées document par exercice (annuelle : relevé annuel ; contrat : tableau qui couvre plusieurs exercices) */
+const PAR_EXERCICE = ['annuelle', 'contrat'];
 const jourApres = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
 
 /** fichiers du motif d'une entrée dans les dossiers AAAA-1, AAAA, AAAA+1 de son compte suivi @param {string} at @param {number} an @param {string} entite */
@@ -65,7 +75,9 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
   if (!cfg || !c || !LECTEURS[cfg.lecteur]) return { ok: false, erreur: 'entrée de documents inconnue' };
   const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`;
   // compte sans sous-dossier d'année (config annees: false, lot Chelsy-35) : un seul dossier, l'année est celle du nom (AAAA en tête)
-  const l = c.annees === false
+  const l = cfg.dossier
+    ? await enfants(at, `${c.racine || SUIVIS.racine}/${cfg.dossier}`)
+    : c.annees === false
     ? (await enfants(at, base)).filter((x) => { const y = Number(String(x.nom).slice(0, 4)); return y >= an - 1 && y <= an + 1; })
     : (await Promise.all([an - 1, an, an + 1].map((a) => enfants(at, `${base}/${a}`)))).flat();
   return { ok: true, an, entite, entree: cfg.id, compte: cfg.compte, fichiers: l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom)) };
@@ -108,7 +120,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   if (!entreesDe(entite).length) return { ok: false, erreur: 'entité sans documents suivis' };
   const cfg = entreeDe(entite, entree), L = cfg && LECTEURS[cfg.lecteur];
   if (!cfg || !L) return { ok: false, erreur: 'entrée de documents inconnue' };
-  const annuelle = cfg.couverture === 'annuelle';
+  const annuelle = PAR_EXERCICE.includes(cfg.couverture), contrat = cfg.couverture === 'contrat';
   const t0 = Date.now(), faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuDocuments(entite, cfg.id);
   const envoyes = Array.isArray(corps.documents) ? corps.documents : [];
   for (const e of envoyes) if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !SHA.test(String(e.empreinte))) return { ok: false, erreur: 'document illisible dans l\'envoi (id, empreinte) : rien écrit' };
@@ -140,7 +152,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
   }
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
-  const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif)))(at, e.id)));
+  const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, cfg.dossier)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
   /** @type {[string, any][]} */ const nouveaux = [];
   /** @type {Map<string, [string, any][]>} */ const faitsDe = new Map();
@@ -158,7 +170,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     const cl = /** @type {string[]} */ (controles.get(k));
     // contrôles refaits à chaque passage (sans relire) : nom du fichier (factures : « AAAA-MM » = mois de la période imprimée)
     /** @type {any} */ const x = { doc: k, id: e.id, nom: f.nom, modifie: f.modifie || null, texte_sha: dv.texte_sha || null, du: lu.du, au: lu.au, ...L.plus(lu), controles_lecture: cl, a_prouver: [...cl, ...L.nom(f.nom, lu)] };
-    if (annuelle) { x.annee = L.annee(lu); x.couvre = x.annee === String(an) && L.couvre(lu, an); }
+    if (annuelle) { x.annee = L.annee(lu, an); x.couvre = x.annee === String(an) && L.couvre(lu, an); }
     docs.push(x);
   }
   if (annuelle) {
@@ -169,14 +181,16 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     for (const x of docs) if (x.du && x.au && docs.some((y) => y !== x && y.du && y.au && y.du <= /** @type {string} */ (x.au) && /** @type {string} */ (x.du) <= y.au)) x.a_prouver.push('période en double avec un autre document');
   }
   const ok = docs.filter((x) => !x.a_prouver.length);
-  const { periodes, trous } = annuelle ? { periodes: ok.filter((x) => x.couvre).map((x) => ({ du: x.du, au: x.au })), trous: ok.some((x) => x.couvre) ? [] : [{ du: `${an}-01-01`, au: `${an}-12-31` }] } : couvertureExercice(an, ok);
+  const { periodes, trous } = annuelle ? { periodes: ok.filter((x) => x.couvre).map((x) => ({ du: x.du, au: x.au })), trous: ok.some((x) => x.couvre) || (contrat && !docs.some((x) => x.annee === String(an))) ? [] : [{ du: `${an}-01-01`, au: `${an}-12-31` }] } : couvertureExercice(an, ok);
   // période illisible (inversée ou sur deux années) d'un document mensuel = touche l'exercice (MOYEN 31b-1 bis)
   const illisible = (/** @type {any} */ x) => !x.du || !x.au || x.du > x.au || (!annuelle && x.du.slice(0, 4) !== x.au.slice(0, 4));
   // mensuel : période illisible mais nom « AAAA-MM » d'une autre année que l'exercice = ne touche pas l'exercice (demande du fil Chelsy, 21/12)
   const autreAnnee = (/** @type {any} */ x) => !annuelle && /^\d{4}-\d\d /.test(String(x.nom)) && String(x.nom).slice(0, 4) !== String(an);
   const touche = (/** @type {any} */ x) => (illisible(x) && !autreAnnee(x)) || (!illisible(x) && (annuelle ? x.annee === String(an) : x.du <= `${an}-12-31` && x.au >= `${an}-01-01`));
   const contenu = {
-    regle: annuelle
+    regle: contrat
+      ? 'documents de contrat de l\'entité (tableau d\'amortissement) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = exercice si une échéance du document y tombe ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, et un document contrôlé couvre l\'exercice s\'il a une échéance (exercice sans échéance : rien d\'attendu)'
+      : annuelle
       ? 'documents annuels de banque de l\'entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = celle du « au » ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, un document contrôlé couvre l\'exercice du 01/01 au 31/12'
       : 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus, ceux qui touchent l\'exercice (ou de période illisible) contrôlés, exercice couvert sans trou',
     version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous,
@@ -214,7 +228,7 @@ export async function facturesControlees(an, entite, faits) {
  */
 export async function annuelsControles(an, entite, faits) {
   const out = [];
-  for (const e of entreesDe(entite).filter((x) => x.couverture === 'annuelle' && LECTEURS[x.lecteur])) {
+  for (const e of entreesDe(entite).filter((x) => PAR_EXERCICE.includes(x.couverture) && LECTEURS[x.lecteur])) {
     const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
     const ok = actif && actif.valeur.version_code === L.version ? /** @type {any[]} */ (actif.valeur.docs).filter((x) => !x.a_prouver.length && x.annee === String(an)) : [];
     let lecture = null, doc = null;

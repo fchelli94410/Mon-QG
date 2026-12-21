@@ -11,7 +11,7 @@
       "prets": [
         {
           "id": "fci-pret-ca",
-          "source": "Échéances « Ech Prêt … Capital / Intérêts / Com Gar Eta » du relevé du compte courant. Lot FCI-31b-2 (21/12/2026) : recherche faite (chercher_document, 215 - Banque 2024-2026, 212 - Contrats, archives) : contrat 2020 et attestations seulement, AUCUN tableau d'amortissement ni attestation de l'exercice : aucun document de prêt configuré, lignes à prouver."
+          "source": "Échéances « Ech Prêt … Capital / Intérêts / Com Gar Eta » du relevé du compte courant. Lot FCI-31c-1 (21/12/2026) : tableau d'amortissement trouvé (annexe de l'avenant du prêt, pièce jointe d'un mail de la banque), rangé dans 212 - Contrats ; lu en faits par l'entrée de documents « pret-pge » (compta/faits/tableau-pret.js) ; chaque composante d'échéance reliée à sa ligne au centime."
         }
       ],
       "regles": [
@@ -209,6 +209,18 @@
           ],
           "couverture": "annuelle",
           "_source": "Lot FCI-31b-2 : historique annuel des opérations du compte-titres recopié par le robot du PC (pc/titres-cragr.mjs, D282, lecture seule), rangé dans 215 - Banque/AAAA ; lu en faits (compta/faits/historique-titres.js) ; une opération = une ligne du compte espèces titres. Un fichier « (lu le …) » = la banque a changé une ligne : historique à prouver."
+        },
+        {
+          "id": "pret-pge",
+          "lecteur": "tableau-pret-ca",
+          "compte": "fci-ca-courant",
+          "dossier": "212 - Contrats",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - Avenant PGE CA avec tableau d'amortissement - FCI\\.pdf$",
+          "familles": [
+            1
+          ],
+          "couverture": "contrat",
+          "_source": "Lot FCI-31c-1 : tableau d'amortissement du prêt garanti par l'État (annexe de l'avenant), rangé dans le dossier des contrats de la société (dossier relatif à la racine du compte, sans sous-dossier d'année) ; couvre chaque exercice où il a une échéance ; lu en faits (compta/faits/tableau-pret.js)."
         }
       ]
     },

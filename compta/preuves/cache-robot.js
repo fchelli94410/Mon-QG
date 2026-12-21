@@ -12,7 +12,8 @@ import { readFileSync } from 'node:fs';
 /** id d'un fichier OneDrive accepté comme clé (api/_compta_cache_robot.js le reprend) */
 export const ID_ONEDRIVE = /^[A-Za-z0-9!._-]{1,200}$/;
 export const sha256 = (/** @type {string|Buffer} */ x) => crypto.createHash('sha256').update(x).digest('hex');
-const LOT_LIRE = 400, LOT_ECRIRE = 150, ECRIRE_OCTETS = 3e6; // corps d'un appel sous les 4,5 Mo de Vercel
+// LOT_LIRE_TEXTES : 20 lectures × 200 000 caractères au plus ≈ 4 Mo, sous la réponse de 4,5 Mo de Vercel
+const LOT_LIRE = 400, LOT_LIRE_TEXTES = 20, LOT_ECRIRE = 150, ECRIRE_OCTETS = 3e6; // corps d'un appel sous les 4,5 Mo de Vercel
 
 /**
  * Version (16 hexadécimaux) d'un ensemble de sources : fichiers du dépôt (contenu entier) et textes libres (réglages, outils).
@@ -78,12 +79,18 @@ export function creerCache({ appel, sansCache = false }) {
     async precharger(genre, cles) {
       const manquent = [...new Set(cles)].filter((c) => !memo[genre].has(c));
       if (sansCache) { for (const c of manquent) memo[genre].set(c, null); return; }
-      for (let i = 0; i < manquent.length; i += LOT_LIRE) {
-        const lot = manquent.slice(i, i + LOT_LIRE);
+      // mesure du 21/12 : 400 lectures (textes jusqu'à 200 000 caractères) dépassent la réponse permise par l'hébergeur ; un lot en
+      // erreur est redécoupé en deux jusqu'à une clé (seule une clé seule en erreur reste absente, relue au passage)
+      const lireLot = async (/** @type {string[]} */ lot) => {
         const r = await appel('op=cacherobot', { mode: 'lire', genre, cles: lot }).catch(() => null);
-        if (!r || !r.ok || !Array.isArray(r.valeurs) || r.valeurs.length !== lot.length) { compte.erreurs++; for (const c of lot) memo[genre].set(c, null); continue; }
+        if (!r || !r.ok || !Array.isArray(r.valeurs) || r.valeurs.length !== lot.length) {
+          if (lot.length > 1) { const m = Math.ceil(lot.length / 2); await lireLot(lot.slice(0, m)); await lireLot(lot.slice(m)); return; }
+          compte.erreurs++; memo[genre].set(lot[0], null); return;
+        }
         lot.forEach((c, k) => { memo[genre].set(c, r.valeurs[k] ?? null); compte.lus++; if (r.valeurs[k]) compte.trouves++; });
-      }
+      };
+      const taille = genre === 'lecture' ? LOT_LIRE_TEXTES : LOT_LIRE;
+      for (let i = 0; i < manquent.length; i += taille) await lireLot(manquent.slice(i, i + taille));
     },
     /** valeur rangée (ou notée pendant ce passage) ; null si absente @param {string} genre @param {string} cle */
     obtenir(genre, cle) { return memo[genre].get(cle) ?? null; },
@@ -102,11 +109,16 @@ export function creerCache({ appel, sansCache = false }) {
           if ((taille + n > ECRIRE_OCTETS || lots[lots.length - 1].length >= LOT_ECRIRE) && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
           lots[lots.length - 1].push(p); taille += n;
         }
-        for (const lot of lots.filter((l) => l.length)) {
+        // un lot en erreur est redécoupé en deux jusqu'à une entrée (même mesure que precharger)
+        const ecrireLot = async (/** @type {[string, any][]} */ lot) => {
           const r = await appel('op=cacherobot', { mode: 'ecrire', genre, entrees: lot.map(([cle, valeur]) => ({ cle, valeur })) }).catch(() => null);
-          if (!r || !r.ok) { compte.erreurs++; continue; }
+          if (!r || !r.ok) {
+            if (lot.length > 1) { const m = Math.ceil(lot.length / 2); await ecrireLot(lot.slice(0, m)); await ecrireLot(lot.slice(m)); return; }
+            compte.erreurs++; return;
+          }
           compte.ecrits += Number(r.ecrites) || 0; compte.refuses += Number(r.refusees) || 0; compte.secrets += Number(r.secrets) || 0;
-        }
+        };
+        for (const lot of lots.filter((l) => l.length)) await ecrireLot(lot);
       }
     }
   };

@@ -11,12 +11,15 @@ const ca = (/** @type {string} */ d, /** @type {string} */ m, /** @type {string}
 const lcl = (/** @type {string} */ d, /** @type {string[]} */ c, debut = 'ECH') => `${debut} ${d}   ${c.map((x) => x.padStart(12)).join('    ')}`;
 const num = (/** @type {string} */ n, /** @type {string} */ d, /** @type {string[]} */ c) => `${n}  ${d}   ${c.map((x) => x.padStart(12)).join('    ')}`;
 
+// lot A-4b (MOYEN 2) : 1re échéance retenue contrôlée : une échéance de l'an d'avant ouvre chaque tableau
 const TCA = [
+  ca('05/12/2029', '110,00', '100,00', '10,00', '1 100,00'), // inventé
   ca('05/11/2030', '110,00', '100,00', '10,00', '1 000,00'), // inventé
   ca('05/12/2030', '110,00', '100,00', '10,00', '900,00'), // inventé
   ca('05/01/2031', '110,00', '100,00', '10,00', '800,00'), // inventé
 ].join('\n');
 const TLCL = [
+  lcl('13/12/2029', ['90,00', '10,00', '0,00', '0,00', '100,00', '590,00', '0,00', '590,00']), // inventé
   lcl('13/11/2030', ['90,00', '10,00', '0,00', '0,00', '100,00', '500,00', '0,00', '500,00']), // inventé
   lcl('13/12/2030', ['90,00', '10,00', '0,00', '0,00', '100,00', '410,00', '0,00', '410,00']), // inventé
   lcl('13/01/2031', ['90,00', '10,00', '0,00', '0,00', '100,00', '320,00', '0,00', '320,00']), // inventé
@@ -94,7 +97,8 @@ test('F4 : tableau qui commence dans l’exercice avec des différés en 1re lig
   const t = [lcl('13/11/2030', ['0,00', '0,00', '0,00', '0,00', '0,00', '500,00', '8,00', '508,00']), lcl('13/12/2030', ['90,00', '10,00', '0,00', '0,00', '100,00', '410,00', '8,00', '418,00']), // inventé
     lcl('13/01/2031', ['90,00', '10,00', '0,00', '0,00', '100,00', '320,00', '0,00', '320,00'])].join('\n'); // inventé
   assert.match(/** @type {any} */ (interetsTableau(t, 'lcl', 2030)).raison, /différés.*début|début.*différés/);
-  assert.equal(interetsTableau(t, 'lcl', 2030, { du: '2030-11-13' }).ok, true, 'période déclarée : les différés d’avant sont ceux du tableau précédent');
+  // lot A-4b (MOYEN 2) : période déclarée, mais 1re échéance du tableau sans restant contrôlé : illisible (plus acceptée sans contrôle)
+  assert.match(/** @type {any} */ (interetsTableau(t, 'lcl', 2030, { du: '2030-11-13' })).raison, /1re échéance/);
   assert.equal(interetsTableau(TLCL, 'lcl', 2030).ok, true, 'aucun différé en 1re ligne : lisible');
 });
 
@@ -146,7 +150,7 @@ test('M4 : nouveau prêt : date de départ imprimée lue, période « du » = le
 });
 
 test('M3 : version de la liasse changée (base-liasse refaite au prochain passage)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-3');
+  assert.equal(VERSION_LIASSE, 'liasse-4'); // lot A-4b
 });
 
 // ligne CA placée par colonnes : chaque montant finit à la position donnée (alignement à droite de pdftotext -layout)
@@ -170,7 +174,10 @@ test('CA : colonnes situées sur la page quand l’enchaînement ne tranche pas 
     [0, 1000, 0, 100000], [10000, 1000, 0, 90000], [0, 0, 900, 90900], [0, 0, 1800, 91800], [0, 1800, 900, 90900], [9100, 1900, 0, 80900], [80000, 900, 0, 900], [900, 100, 0, 0]]); // inventé
   // charge de l'exercice = Σ colonne intérêts (différés remboursés compris) + différés dus au 31/12 − dus au début :
   // 10 + 10 + 9 + 9 + 9 (différé à nouveau) + 10 + 9 + 1 = 67,00
-  assert.equal(/** @type {any} */ (interetsTableau(t, 'ca', 2030)).interets, 6700); // inventé
+  // lot A-4b (MOYEN 2) : la 1re échéance retenue doit être contrôlée : une échéance de l'an d'avant (même restant) ouvre le tableau
+  const avant = place('ECHEANCE', '05/12/2029', [['110,00', 70], ['100,00', 80], ['10,00', 90], ['1 000,00', 163]]); // inventé
+  assert.match(/** @type {any} */ (interetsTableau(t, 'ca', 2030)).raison, /1re échéance/);
+  assert.equal(/** @type {any} */ (interetsTableau(`${avant}\n${t}`, 'ca', 2030)).interets, 6700); // inventé
   // montant d'une colonne qui n'est ni le capital ni les intérêts des échéances complètes : illisible
   const ailleurs = t.replace(place('ECHEANCE', '05/05/2030', [['18,00', 70], ['18,00', 90], ['9,00', 125], ['909,00', 163]]), place('ECHEANCE', '05/05/2030', [['18,00', 70], ['18,00', 100], ['9,00', 125], ['909,00', 163]])); // inventé
   assert.match(/** @type {any} */ (lireEcheances(ailleurs, 'ca')).raison, /colonne du montant non située/);

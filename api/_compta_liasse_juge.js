@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { depotSupabase } from './_pieces.js';
+import { LECTEURS_ATTESTATION } from '../compta/preuves/prets-interets.js';
 
 const req = createRequire(import.meta.url);
 export const LIASSES_DEPOSEES = req('../config/liasses-deposees.json').lmnp || {};
@@ -24,8 +25,8 @@ async function octetsItem(/** @type {string} */ at, /** @type {string} */ id) {
   if (!r.ok) throw new Error(`OneDrive ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
-/** lot 30 : signature des tableaux rangés (prêt, document et empreinte) : change dès qu'un tableau change @param {Record<string, any>} docs */
-export const signaturePrets = (docs) => crypto.createHash('sha256').update(Object.keys(docs).sort().map((k) => `${k}:${docs[k].fichier}:${docs[k].sha256}`).join('|')).digest('hex');
+/** lot 30 : signature des tableaux rangés (prêt, document, empreinte ; lot A-4b : version de lecture d'une attestation) : change dès qu'un tableau change @param {Record<string, any>} docs */
+export const signaturePrets = (docs) => crypto.createHash('sha256').update(Object.keys(docs).sort().map((k) => `${k}:${docs[k].fichier}:${docs[k].sha256}${docs[k].lecture ? `:${docs[k].lecture}` : ''}`).join('|')).digest('hex');
 /** noms des plaquettes du même exercice plus récentes (date AAAA-MM-JJ du nom) que celle du juge */
 export function plusRecentes(/** @type {string[]} */ noms, /** @type {any} */ cfg) {
   const nomJuge = String(cfg.fichier).split('/').pop() || '', dateJuge = nomJuge.slice(0, 10), motif = String(cfg.motif || '').toLowerCase();
@@ -77,10 +78,15 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
     const octets = t.fichier ? await octetsDe(at, t.fichier) : await octetsItem(at, String(t.item));
     if (!octets) return { ok: false, erreur: 'tableau introuvable dans OneDrive' };
     const sha = crypto.createHash('sha256').update(octets).digest('hex'), cle = `base-juge-prets:${an}`, tous = (await depot.etatLire(cle)) || { docs: {} };
-    if (vide) return tous.docs && tous.docs[pret] && tous.docs[pret].sha256 === sha && tous.docs[pret].fichier === ref ? { ok: true, deja: true } : { ok: true, deja: false, nom: String(ref).split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
+    // lot A-4b : attestation d'intérêts : texte lu par le lecteur du robot (OCR compris), rangé avec sa version de lecture (relu si
+    // elle change) et le compte des pages OCR ; un texte vide est gardé (scan illisible : statut « illisible » avec la raison)
+    const attestation = LECTEURS_ATTESTATION.includes(t.lecteur), lecture = (corps && corps.lecture) || null, d0 = tous.docs && tous.docs[pret];
+    if (vide && !(attestation && corps && typeof corps.texte === 'string')) return d0 && d0.sha256 === sha && d0.fichier === ref && (d0.lecture || null) === lecture ? { ok: true, deja: true } : { ok: true, deja: false, nom: String(ref).split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
     if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
-    if (typeof corps.texte !== 'string' || !corps.texte.length || corps.texte.length > 200000) return { ok: false, erreur: 'texte du tableau absent ou trop long' };
-    const docs = { ...(tous.docs || {}), [pret]: { fichier: ref, sha256: sha, texte: corps.texte, le: new Date().toISOString() } };
+    if (typeof corps.texte !== 'string' || (!attestation && !corps.texte.length) || corps.texte.length > 200000) return { ok: false, erreur: 'texte du tableau absent ou trop long' };
+    const ocr = corps.ocr;
+    if (attestation && (typeof lecture !== 'string' || !ocr || !Number.isInteger(ocr.relues) || !Number.isInteger(ocr.nonLues))) return { ok: false, erreur: 'attestation sans version de lecture ni compte des pages OCR' };
+    const docs = { ...(tous.docs || {}), [pret]: { fichier: ref, sha256: sha, texte: corps.texte, ...(attestation ? { lecture, ocr: { relues: ocr.relues, nonLues: ocr.nonLues } } : {}), le: new Date().toISOString() } };
     // signature : change dès qu'un tableau change (la liasse calculée avant devient « à vérifier »)
     const sig = signaturePrets(docs);
     await depot.etatEcrire(cle, { docs, sig });
