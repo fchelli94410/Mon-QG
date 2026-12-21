@@ -34,8 +34,7 @@ import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
 import { liasse2033B, VERSION_LIASSE, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
-import { liasseEntiere } from '../compta/preuves/liasse-entiere.js';
-import { lireAccuse, lireAnnexe, lire39C } from '../compta/preuves/liasse-pages.js';
+import { liasseEntiere, lectureDuJuge, fusionnerLiasse } from '../compta/preuves/liasse-entiere.js';
 import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -428,14 +427,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       // lot 28 : liasse 2033-B depuis le journal (écarts, verdicts, sources), jugée sur la liasse déposée lue par le robot
       try {
         const [jg, jp, ja] = await Promise.all([depot.etatLire(`base-juge-liasse:${an}`), depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`)]);
-        // lot 29 : accusé de dépôt lu (date de dépôt = date du nom de la plaquette jugée), état 39 C de l'an dernier, annexes du juge
-        const nomJuge = jg ? String(jg.fichier || '').split('/').pop() || '' : '', dj = nomJuge.match(/^(\d{4})-(\d\d)-(\d\d)/);
-        const acc = ja && typeof ja.texte === 'string' ? { ...lireAccuse(ja.texte, an, dj ? `${dj[3]}/${dj[2]}/${dj[1]}` : null), fichier: ja.fichier, sha256: ja.sha256 }
-          : { ok: false, causes: [ja && ja.raison ? String(ja.raison) : 'accusé de dépôt pas encore lu par le robot'] };
-        const pages = jg && jg.pages && typeof jg.pages === 'object' ? jg.pages : null;
-        const p39 = jp && typeof jp.page === 'string' ? lire39C(jp.page) : null;
-        const fiscalLu = { ard: p39 && 'H' in p39.cases ? p39.cases.H : null, regime: acc.ok ? /** @type {any} */ (acc).regime : null,
-          reintegrer: pages ? lireAnnexe(pages.reintegrer || '', /Divers à réintégrer/).total : null, deduire: pages ? lireAnnexe(pages.deduire || '', /Divers à déduire/).total : null };
+        const { acc, pages, fiscalLu } = lectureDuJuge({ an, jg, jp, ja }); // lot 29 : accusé lu, 39 C de l'an dernier, annexes du juge
         // sources de l'étape 3 : prouvée seulement si son jeu actif est complet (aucune ligne à prouver) et égal au FEC (chaque total)
         /** @type {Record<string, { prouvee: boolean, raison: string }>} */ const etatSources = {};
         const fx = faitsDe(depot);
@@ -451,9 +443,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu });
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [] });
-        const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, (l.compte[s] || 0) + ((ent.compte || {})[s] || 0)]));
-        Object.assign(l, { cases: [...l.cases, ...ent.cases], compte, compte_2033b: l.compte, pages_illisibles: ent.lus || null, ...(ent.erreurs ? { erreurs_liasse: ent.erreurs } : {}),
-          accuse: { ok: acc.ok, ...(acc.ok ? { depot: /** @type {any} */ (acc).depot, regime: /** @type {any} */ (acc).regime, anomalies: /** @type {any} */ (acc).anomalies } : {}), causes: acc.causes || [], fichier: /** @type {any} */ (acc).fichier || null } });
+        fusionnerLiasse(l, ent, acc);
         await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, ...l });
         const rl = await depot.etatLire(`base-liasse:${an}`);
         if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');

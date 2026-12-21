@@ -11,7 +11,7 @@
 //  - juge : « illisible » si non lu, « juge-a-verifier » sans accusé de dépôt lu, sinon « correspondance-a-verifier » si différent.
 import { liasseIS } from '../../api/_liasse_is.js';
 import { ORDRE_STATUTS } from './liasse.js';
-import { lireLignesCodes, lireColonnes, lireRenvois, lire39C, RANGEES_ACTIF, RANGEES_2033C, RANGEES_2033D, CODES_PASSIF, CODES_RENVOIS, LIGNES_39C } from './liasse-pages.js';
+import { lireLignesCodes, lireColonnes, lireRenvois, lire39C, lireAccuse, lireAnnexe, RANGEES_ACTIF, RANGEES_2033C, RANGEES_2033D, CODES_PASSIF, CODES_RENVOIS, LIGNES_39C } from './liasse-pages.js';
 
 const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includes(s)) || 'prouvee';
 
@@ -137,4 +137,27 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, 0]));
   for (const x of out) compte[x.statut]++;
   return { cases: out, compte, lus: { '2033-A': [...jA.illisibles, ...jP.illisibles, ...jR.illisibles], '2033-C': jC.illisibles, '2033-D': jD.illisibles, '39C': j39.illisibles, '39C-N-1': j39p ? j39p.illisibles : null } };
+}
+
+/**
+ * Documents du juge rangés en base (base-juge-liasse, base-juge-liasse-prec, base-juge-accuse) → accusé lu (date de dépôt = date du
+ * nom de la plaquette jugée), pages du juge, entrées fiscales lues (stock 39 C de l'an dernier, régime, annexes).
+ * @param {{ an: number, jg: any, jp: any, ja: any }} e
+ */
+export function lectureDuJuge({ an, jg, jp, ja }) {
+  const nomJuge = jg ? String(jg.fichier || '').split('/').pop() || '' : '', dj = nomJuge.match(/^(\d{4})-(\d\d)-(\d\d)/);
+  /** @type {any} */ const acc = ja && typeof ja.texte === 'string' ? { ...lireAccuse(ja.texte, an, dj ? `${dj[3]}/${dj[2]}/${dj[1]}` : null), fichier: ja.fichier, sha256: ja.sha256 }
+    : { ok: false, causes: [ja && ja.raison ? String(ja.raison) : 'accusé de dépôt pas encore lu par le robot'] };
+  const pages = jg && jg.pages && typeof jg.pages === 'object' ? jg.pages : null;
+  const p39 = jp && typeof jp.page === 'string' ? lire39C(jp.page) : null;
+  const fiscalLu = { ard: p39 && 'H' in p39.cases ? p39.cases.H : null, regime: acc.ok ? acc.regime : null,
+    reintegrer: pages ? lireAnnexe(pages.reintegrer || '', /Divers à réintégrer/).total : null, deduire: pages ? lireAnnexe(pages.deduire || '', /Divers à déduire/).total : null };
+  return { acc, pages, fiscalLu };
+}
+
+/** 2033-B (liasse2033B) + reste de la liasse (liasseEntiere) + accusé, dans l'objet de la 2033-B @param {any} l @param {any} ent @param {any} acc */
+export function fusionnerLiasse(l, ent, acc) {
+  const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, (l.compte[s] || 0) + ((ent.compte || {})[s] || 0)]));
+  return Object.assign(l, { cases: [...l.cases, ...ent.cases], compte, compte_2033b: l.compte, pages_illisibles: ent.lus || null, ...(ent.erreurs ? { erreurs_liasse: ent.erreurs } : {}),
+    accuse: { ok: acc.ok, ...(acc.ok ? { depot: acc.depot, regime: acc.regime, anomalies: acc.anomalies } : {}), causes: acc.causes || [], fichier: acc.fichier || null } });
 }
