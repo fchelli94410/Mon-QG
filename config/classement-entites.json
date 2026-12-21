@@ -164,13 +164,7 @@
           },
           "source": "Relevés CA 2025 : virements à des fournisseurs (« portify », « courtage », « facture … ») et chèque émis. « Capex » = cabinet comptable (fournisseur lu dans les pièces), pas une société liée."
         }
-      ],
-      "motsNonTiers": [
-        "fci",
-        "sarl",
-        "s.a.r.l"
-      ],
-      "_motsNonTiers": "Mots qui ne désignent jamais le tiers d'une annulation (nom et forme de la société elle-même) : jamais « mot commun » de la famille 9."
+      ]
     }
   }
 }

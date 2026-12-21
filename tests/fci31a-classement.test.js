@@ -163,3 +163,18 @@ test('FCI31a-10 (relecture 2) : tiers différent en ligne de suite ou objet gén
   for (const id of ['c|1|1', 'c|1|2', 'c|1|3', 'c|1|4']) assert.equal(s[id], 'a-prouver', id);
   assert.equal(s['c|1|5'], 'annulee'); assert.equal(s['c|1|6'], 'annulee');
 });
+
+test('FCI31a-11 (relecture 3) : un seul mot commun ne fait jamais une annulation ; même objet entier (lignes de suite et références comprises) oui', () => {
+  const paires = [
+    ['21.07 Vir Inst vers Alpha Holding', '22.07 Annul. Vir Inst vers Beta Holding', false],
+    ['21.07 Vir Inst vers Alpha Invest', '22.07 Annul. Vir Inst vers Boost Invest', false],
+    ['21.07 Virement Web frais janvier', '22.07 Annul. Virement Web frais mars', false],
+    ['21.07 Vir Inst vers Dupont Jean', '22.07 Annul. Vir Inst vers Martin Jean', false],
+    ['21.07 Vir Inst vers Alpha | 0001', '22.07 Annul. Vir Inst vers Alpha | 0002', false],
+    ['21.07 Virement Web | Alpha', '22.07 Annul. Virement Web | Alpha | ¨', true]
+  ];
+  for (const [d, c, attendu] of paires) {
+    const j = jugerBanqueEntite({ an: 2025, cfg: CFG, lignes: [L('a', 'fci-ca-courant', '2025-07-21', -100, d), L('b', 'fci-ca-courant', '2025-07-22', 100, c)] });
+    assert.equal(j.lignes.every((l) => l.statut === 'annulee'), attendu, `${d} / ${c}`);
+  }
+});
