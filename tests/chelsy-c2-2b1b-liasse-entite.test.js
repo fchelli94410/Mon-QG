@@ -182,7 +182,7 @@ test('C2-2b1b-12 (relecture code 2) : total qui lit une case sans règle = à pr
   const r = run();
   for (const id of ['2033-A|066', '2033-A|086', '2033-A|094']) if (r.cases[id]) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); }
   for (const id of ['2033-A|098', '2033-A|112']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); assert.match(r.cases[id].raison, /dépend de/); }
-  // charge 1 200,50 contre produit 900 : résultat −300,50 → −301 (Math.round donnerait −300)
+  // charge 1 200,50 contre produit 900 : résultat −300,50 → −301 (Math.round donnerait −300) // inventé
   const neg = run(journal({ balance: { '613200': b(120050, 0), '512000': b(190000, 120050) } }), plaquette({ ...BON, '2033-B|270': -301 }));
   assert.equal(neg.cases['2033-B|270'].appli, -301); // inventé
   assert.equal(neg.cases['2033-B|270'].statut, 'juste');
