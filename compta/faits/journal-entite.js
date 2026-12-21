@@ -84,6 +84,7 @@ export function journalEntite(e) {
       for (const f of /** @type {any[]} */ (e.fac.factures)) {
         const fAn = Number(String(f.date).slice(0, 4));
         if (fAn !== an && fAn !== an + 1) continue;
+        if (!(f.ht > 0) || f.lignes.some((/** @type {any} */ x) => !(x.ht > 0))) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: 'montant H.T. nul ou négatif', comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
         const cible = fAn === an + 1 ? an : an - 1; // facture de N+1 : clôture de N (cas 1) ; facture de N : clôture de N-1 (cas 2)
         const autres = f.lignes.filter((/** @type {any} */ x) => x.cloture && x.cloture !== `${cible}-12-31` && x.cloture !== `${fAn}-12-31`);
         if (autres.length) { statuts.push({ quoi: `facture ${f.numero}`, statut: 'a-prouver', raison: `ligne(s) d'une clôture hors règles : ${autres.map((/** @type {any} */ x) => x.cloture).join(', ')}`, comptes: [C.fnp.compte, C.fnp.charge, C.fnp.fournisseur] }); continue; }
@@ -166,6 +167,7 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
     if (!(cfg.comparer_aux || []).includes(c)) continue; // auxiliaires du grand livre : comptes de tiers listés en config seulement
     const g = (cfg.aux_gl || {})[a] || a;
     const x = m.get(g) || { gl: g, appli: /** @type {string[]} */ ([]), debit: 0, credit: 0, solde: 0, statut: 'prouve' };
+    if (!j.balance[c] || j.balance[c].statut !== 'prouve') x.statut = 'a-prouver'; // auxiliaire : statut du compte parent
     x.appli.push(`${c}/${a}`); x.debit += /** @type {any} */ (v).debit; x.credit += /** @type {any} */ (v).credit; x.solde += /** @type {any} */ (v).solde;
     m.set(g, x);
   }

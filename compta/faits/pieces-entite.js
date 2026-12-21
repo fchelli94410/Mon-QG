@@ -117,6 +117,8 @@ export function lireFactureHonoraires(texte) {
     for (const x of tous) {
       if (x.montants.length !== 1) { refus.push('ligne de facture sans montant unique'); continue; }
       const lib = x.texte.join(' ').replace(/\s+/g, ' '), c = /cl[ôo]turant au\s+(\d\d\/\d\d\/\d{4})/i.exec(lib);
+      if ((lib.match(/\d\d\/\d\d\/\d{4}/g) || []).length > 1) refus.push('ligne de facture avec plusieurs dates');
+      if (x.montants[0] <= 0) refus.push('ligne de facture à montant nul ou négatif');
       lignes.push({ libelle: lib, ht: x.montants[0], cloture: c ? isoPoints(c[1]) : null });
     }
   } else refus.push('tableau des lignes de facture non lu');

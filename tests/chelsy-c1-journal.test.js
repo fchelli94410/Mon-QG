@@ -179,4 +179,8 @@ test('37b-6 : facture de N pour N-1 avec une ligne sans clôture : 408 soldé pa
   // clôture d'un autre exercice : facture écartée avec trace « à prouver »
   const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { factures: [{ ...FAC.factures[0], lignes: [{ libelle: 'Bilan', ht: 1000, cloture: '2026-12-31' }] }], a_prouver: [] } });
   assert.ok(r2.statuts.some((x) => x.quoi === 'facture 00000010' && x.statut === 'a-prouver'));
+  // ligne négative (remise) : facture écartée, « à prouver », aucune écriture à montant négatif
+  const r3 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { factures: [{ ...FAC.factures[0], lignes: [{ libelle: 'Bilan', ht: 1100, cloture: '2028-12-31' }, { libelle: 'Remise', ht: -100, cloture: null }] }], a_prouver: [] } });
+  assert.ok(r3.statuts.some((x) => x.quoi === 'facture 00000010' && x.statut === 'a-prouver'));
+  assert.ok(r3.journal.ecritures.every((e) => e.lignes.every((y) => y.debit >= 0 && y.credit >= 0)));
 });

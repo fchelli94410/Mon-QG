@@ -44,6 +44,8 @@ test('37b-2 : facture refusée si un contrôle échoue (TTC faux, table illisibl
   assert.ok(lireFactureHonoraires(A.replace('   Registre des titres                                                                    10,00', '   Registre des titres                                                                    11,00')).refus.length > 0); // inventé
   assert.ok(lireFactureHonoraires(A.replace(/22,00/g, '23,00').replace('132,00 €', '133,00 €')).refus.length > 0); // inventé
   assert.ok(lireFactureHonoraires(A.replace('   clôturant au 31/12/2030', '   clôturant au 31/12/2030          5,00     5,00')).refus.length > 0); // inventé
+  // deux dates sur une ligne : refusée
+  assert.ok(lireFactureHonoraires(A.replace('clôturant au 31/12/2030', 'clôturant au 31/12/2030 et au 31/12/2029')).refus.length > 0);
   // « cloturant » sans accent (sortie OCR) lu aussi
   assert.equal(lireFactureHonoraires(A.replace('clôturant', 'cloturant')).lignes[0].cloture, '2030-12-31');
 });
@@ -72,4 +74,8 @@ test('37b-4 : comparaison : solde égal et mouvements différents sur un compte 
   // compte absent de l'appli (flux manquant) à solde nul : jamais « solde-egal »
   const l2 = comparer(j, { totaux: { ...gl.totaux, 471000: { debit: 50, credit: 50, solde: 0 } } }, {}).lignes.find((x) => x.gl === '471000');
   assert.equal(l2.cause, null);
+  // auxiliaire comparé : statut du compte parent (401 à prouver = auxiliaire à prouver, jamais « solde-egal »)
+  const ja = { balance: { 401000: { debit: 10, credit: 10, solde: 0, statut: 'a-prouver' } }, auxiliaires: { 401000: { FX: { debit: 10, credit: 10, solde: 0 } } }, ecritures: [] };
+  const la = comparer(ja, { totaux: { FX: { debit: 20, credit: 20, solde: 0 } } }, { comparer_aux: ['401000'] }).lignes.find((x) => x.gl === 'FX');
+  assert.equal(la.cause, 'a-prouver');
 });
