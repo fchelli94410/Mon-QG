@@ -1,0 +1,12 @@
+{
+  "lot": "robot-cache",
+  "objet": "mémoire du robot Classement : lots trop lourds redécoupés (429 pièces relues à chaque passage)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant acc47059570e25463",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "275473ad957c886053b9235888172820aa217f70",
+  "relu": "9c9877f98f205903c763600d13d716af9dce49bd",
+  "rapport": "docs/lots/LOT-robot-cache-relecture.md",
+  "rapport_sha256": "da788323b502b9acdb82424301cb5b1155267e36fb299f9fa0b95fd3d12f2454"
+}
