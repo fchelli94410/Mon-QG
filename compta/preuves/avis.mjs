@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+// Robot « Journal de banque », étape « avis d'impôt » (action 39, 21/12/2026, feuille de route refaire-zero section D). Sans IA.
+//   node compta/preuves/avis.mjs --an=2025
+// Demande à l'appli l'avis d'impôt de l'exercice (op=avisfaits) ; si l'appli ne l'a pas encore rangé, elle renvoie le PDF ;
+// le robot le lit (pdftotext -layout) et renvoie le texte ; l'appli refait l'empreinte, range les faits et le jeu « avis ».
+// Journal PUBLIC : comptes seulement (champs lus, contrôles justes ou faux, écarts, à prouver), aucun montant ni nom.
+// Code de sortie 1 si l'appli refuse, si un contrôle interne de l'avis est faux ou s'il reste un point à prouver.
+import crypto from 'node:crypto';
+import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
+
+/** @param {number} an @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] */
+export async function rangerAvis(an, appel = appli, log = console.log, lire = texteDuPdf) {
+  const q = `op=avisfaits&an=${an}`;
+  let r = await appel(q, {});
+  if (r.ok && r.aLire && r.aLire.length) {
+    const avis = [];
+    for (const x of r.aLire) {
+      const octets = Buffer.from(String(x.pdf), 'base64');
+      if (crypto.createHash('sha256').update(octets).digest('hex') !== x.empreinte) { log('::error::avis : empreinte du PDF reçu différente'); return 1; }
+      avis.push({ id: x.id, empreinte: x.empreinte, texte: lire(octets) });
+    }
+    r = await appel(q, { avis });
+  }
+  if (!r.ok) { log(`::error::avis d'impôt ${an} : ${sansChiffre(r.erreur)}`); return 1; }
+  log(`Avis d'impôt ${an} : ${r.avis} avis, ${r.champsLus} champs lus, contrôles internes ${r.controlesJustes} justes / ${r.controlesFaux} faux, ${r.ecartsAncienne} écarts avec l'ancienne saisie, ${r.aProuver} à prouver${r.deja ? ' (déjà rangé, rien relu)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  return r.controlesFaux || r.aProuver ? 1 : 0;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
+  if (!Number.isInteger(an)) { console.log('::error::--an=AAAA obligatoire'); process.exit(1); }
+  rangerAvis(an).then((c) => process.exit(c)).catch((e) => { console.log(`::error::avis d'impôt : ${sansChiffre(e.message)}`); process.exit(1); });
+}
