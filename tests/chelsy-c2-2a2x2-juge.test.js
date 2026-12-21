@@ -96,3 +96,13 @@ test('C2-2a2-x2-6 : 770 ≠ Σ (les deux variantes) = contrôle faux ; variante 
   assert.ok(juge2033D(page(), { b322: null }).controles.some((c) => c.nom === '780 = 322 de la 2033-B' && !c.ok));
   assert.ok(!juge2033D(page()).controles.some((c) => c.nom === '780 = 322 de la 2033-B'));
 });
+
+test('C2-2a2-x2-7 : 770 = Σ avec 681 seulement (variante longue) = juste ; code de dotation en double ou code de reprise absent = rangée illisible', () => {
+  const tot = place([[22, 'TOTAL 770'], [40, '350'], [65, '775'], [97, 'Total à reporter ligne 322 du tableau n° 2033-B'], [150, '780']]); // inventé
+  const p = page({ v: { '681': 50, '710': 300 }, total: tot }).replace(/^(\s+Ligne de provision\s+)600\s+602/m, '$1600          602   350'); // inventé
+  assert.ok(juge2033D(p).controles.some((c) => c.nom === '770 = Σ dotations' && c.ok));
+  const double = page().replace(/^(.*\b720\b.*)$/m, '$1\n   Autre   720');
+  assert.ok(lireCadreIB(double).illisibles.includes('720'));
+  const sansRep = page().replace(/\b735\b/, '   ');
+  assert.ok(lireCadreIB(sansRep).illisibles.includes('730'));
+});

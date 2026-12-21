@@ -222,3 +222,12 @@ test('C2-2a1-15 : 2033-C I : contrôle de ligne seul faux, puis contrôle de col
   const col = juge2033C(page2033C({ ...ok, '400': 211, '406': 211 })); // inventé
   assert.deepEqual(col.controles.filter((c) => !c.ok).map((c) => c.nom).sort(), ['colonne 490', 'colonne 496']);
 });
+
+test('C2-2a2-x2-int : jugeLiasseA1 passe la case 322 de la 2033-B au contrôle 780 de la 2033-D', () => {
+  const b = page2033B(VB);
+  const ok = jugeLiasseA1([b, page2033D({})].join('\f'));
+  assert.ok(ok.controles.some((c) => c.formulaire === '2033-D' && c.nom === '780 = 322 de la 2033-B' && c.ok));
+  const d780 = page2033D({}).replace(/780$/m, '780       45'); // inventé
+  assert.ok(jugeLiasseA1([b, d780].join('\f')).controles.some((c) => c.nom === '780 = 322 de la 2033-B' && !c.ok));
+  assert.ok(jugeLiasseA1(page2033D({})).controles.some((c) => c.nom === '780 = 322 de la 2033-B' && !c.ok)); // 2033-B absente : 322 non lue
+});
