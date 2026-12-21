@@ -133,7 +133,10 @@ export function partiesMime(octets, profondeur = 0) {
 /**
  * Lit une pièce jointe : { textes: [{ texte, export }], complet, causes }. export = tableur ou texte exporté (montants entiers lus aussi).
  * outils.pdf(octets) → { texte, complet, ocr } (pdftotext, OCR des pages sans texte ; ocr = au moins une page relue par OCR) ; outils.image(octets, ext) → texte OCR.
- * @param {Buffer} octets @param {string} ext @param {{ pdf: (o: Buffer) => { texte: string, complet: boolean, ocr?: boolean }, image: (o: Buffer, ext: string) => string }} outils
+ * Lot A-3b-1 : outils.xls (tableur .xls → texte), outils.doc (.doc → texte), outils.msg (.msg → mail MIME) : outils gratuits donnés par
+ * l'appelant (lecture.mjs : xls2csv, catdoc, msgconvert) ; outil absent = « format non lu », outil en échec = « abîmée ou protégée ».
+ * @param {Buffer} octets @param {string} ext @param {{ pdf: (o: Buffer) => { texte: string, complet: boolean, ocr?: boolean }, image: (o: Buffer, ext: string) => string,
+ *   xls?: (o: Buffer) => string, doc?: (o: Buffer) => string, msg?: (o: Buffer) => Buffer }} outils
  * @returns {{ textes: { texte: string, export: boolean }[], complet: boolean, causes: string[] }}
  */
 export function lirePieceJointe(octets, ext, outils, profondeur = 0) {
@@ -157,7 +160,11 @@ export function lirePieceJointe(octets, ext, outils, profondeur = 0) {
       if (t === null) non('texte dans un encodage non lu'); else r.textes.push({ texte: t, export: true });
     } else if (e === 'htm' || e === 'html') r.textes.push({ texte: texteHtml(octets.toString('utf8')), export: false });
     else if (BUREAU.has(e)) r.textes.push({ texte: texteBureau(octets), export: true });
-    else if (e === 'zip' || e === 'eml') {
+    else if (e === 'xls' && outils.xls) r.textes.push({ texte: outils.xls(octets), export: true });
+    else if (e === 'doc' && outils.doc) r.textes.push({ texte: outils.doc(octets), export: false });
+    else if (e === 'msg' && outils.msg) {
+      if (profondeur >= PROFONDEUR_MAX) non('pièces emboîtées trop profondément'); else ajouter(lirePieceJointe(outils.msg(octets), 'eml', outils, profondeur + 1));
+    } else if (e === 'zip' || e === 'eml') {
       if (profondeur >= PROFONDEUR_MAX) non('pièces emboîtées trop profondément');
       else if (e === 'zip') for (const f of lireZip(octets)) ajouter(lirePieceJointe(f.donnees, extDe(f.nom), outils, profondeur + 1));
       else {

@@ -86,9 +86,11 @@ export function fouilleRangeable(x, au, aujourdhui, o = {}) {
 }
 
 /**
- * @param {{ appel: (q: string, corps?: any) => Promise<any>, sansCache?: boolean }} o
+ * reemploi (lot A-3b-1) : une lecture rangée d'une autre version est rendue si reemploi(lecture) est vrai (lecture.mjs › reemploiLecture :
+ * lecture complète sans OCR, que le changement de l'OCR ne change pas) ; sans reemploi, seule la même version est rendue.
+ * @param {{ appel: (q: string, corps?: any) => Promise<any>, sansCache?: boolean, reemploi?: (x: any) => boolean }} o
  */
-export function creerCache({ appel, sansCache = false }) {
+export function creerCache({ appel, sansCache = false, reemploi = () => false }) {
   /** @type {Record<string, Map<string, any>>} */ const memo = { fichier: new Map(), pj: new Map(), lecture: new Map(), fouille: new Map() };
   /** @type {Record<string, [string, any][]>} */ const attente = { fichier: [], pj: [], lecture: [], fouille: [] };
   const compte = { lus: 0, trouves: 0, ecrits: 0, chiffrees: 0, refuses: 0, secrets: 0, erreurs: 0, motifs: /** @type {Record<string, number>} */ ({}) };
@@ -114,7 +116,7 @@ export function creerCache({ appel, sansCache = false }) {
     /** valeur rangée (ou notée pendant ce passage) ; null si absente @param {string} genre @param {string} cle */
     obtenir(genre, cle) { return memo[genre].get(cle) ?? null; },
     /** lecture rangée de la bonne version ; null sinon @param {string} cle @param {string} v */
-    lecture(cle, v) { const x = memo.lecture.get(cle); return x && x.v === v ? x : null; },
+    lecture(cle, v) { const x = memo.lecture.get(cle); return x && (x.v === v || reemploi(x)) ? x : null; },
     /** note une valeur à ranger (écrite au prochain vider) @param {string} genre @param {string} cle @param {any} valeur */
     noter(genre, cle, valeur) { memo[genre].set(cle, valeur); attente[genre].push([cle, valeur]); },
     /** écrit en base tout ce qui a été noté (lots sous 3 Mo) ; une erreur n'arrête rien : la valeur sera relue au passage suivant */

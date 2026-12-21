@@ -18,7 +18,7 @@ import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement,
 import { messageJeu, ligneEnBase } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { lirePieceJointe } from './pj.js';
-import { lirePdf, lirePdfJoint, ocrImage, versionFouille, versionLecture } from './lecture.mjs';
+import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
 import { etapePieces } from './pieces-classement.mjs';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
@@ -121,7 +121,7 @@ async function main() {
       console.log(lj.ok ? `liasse déposée (${doc}) : ${lj.absent ? 'aucune déclarée ou introuvable' : lj.deja ? 'déjà rangée, rien relu' : `rangée${lj.pages ? ` (${lj.pages} pages)` : ''}`}` : `liasse déposée (${doc}) : non rangée (${sansChiffre(lj.erreur)})`);
     } catch (e) { console.log(`liasse déposée (${doc}) : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
   }
-  const versions = { lecture: versionLecture(), fouille: versionFouille() };
+  const versions = { lecture: versionLecture(), texte: versionTexte(), fouille: versionFouille() };
   // lot 30 : tableaux d'amortissement des prêts déclarés (case 156) : texte -layout envoyé avec l'empreinte des octets
   const cfgLiasse = (JSON.parse(readFileSync(new URL('config/liasses-deposees.json', RACINE), 'utf8')).lmnp || {})[String(AN)] || {};
   for (const t of (cfgLiasse.prets || []).filter((/** @type {any} */ x) => x && (x.fichier || x.item))) {
@@ -152,9 +152,9 @@ async function main() {
   bilan('base', t0, {});
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));
-  const cache = creerCache({ appel: appli, sansCache: SANS_CACHE });
+  const cache = creerCache({ appel: appli, sansCache: SANS_CACHE, reemploi: reemploiLecture({ texte: versions.texte }) }); // lot A-3b-1 : lectures sans OCR gardées
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
-  const outilsPJ = { pdf: lirePdfJoint, image: ocrImage };
+  const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
   await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
   console.log(`mémoire du robot : ${cache.compte.lus} clés lues (${cache.compte.trouves} trouvées), ${cache.compte.ecrits} rangées (dont ${cache.compte.chiffrees} chiffrées : secret ou texte long), ${cache.compte.refuses} refusées, ${cache.compte.secrets} à secret, ${cache.compte.erreurs} appel(s) en erreur ; motifs de non-rangement : ${Object.entries(cache.compte.motifs).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun'}`);
   t0 = Date.now();
