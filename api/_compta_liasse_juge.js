@@ -62,7 +62,8 @@ export function choisirAccuse(/** @type {string[]} */ noms, /** @type {any} */ c
 /**
  * doc = « plaquette » (défaut) : sans corps, rend le PDF à lire (ou « deja » si ses pages sont rangées pour cette empreinte) ;
  * avec { octetsSha, page, pages } : range la page 2033-B et les pages du lot 29 (PAGES_JUGE).
- * doc = « precedente » : plaquette de l'an dernier ; { octetsSha, page } = page 39 C (base-juge-liasse-prec:<an>).
+ * doc = « precedente » : plaquette de l'an dernier ; { octetsSha, page, pages } = page 39 C et (lot A-5a-1) page 2033-A, bilan de
+ * l'an dernier déposé, juge des à-nouveaux (base-juge-liasse-prec:<an> › page, page_2033a ; page sans son repère = null).
  * doc = « accuse » : accusé de dépôt cherché dans son dossier (motif) ; { octetsSha, texte } (base-juge-accuse:<an>).
  * @param {string} at @param {number} an @param {any} corps @param {any} [depot] @param {string} [doc]
  */
@@ -108,11 +109,12 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
     const octets = await octetsDe(at, fichier);
     if (!octets) return { ok: false, erreur: 'document introuvable dans OneDrive' };
     const sha = crypto.createHash('sha256').update(octets).digest('hex'), deja = await depot.etatLire(cle);
-    if (vide) return deja && deja.sha256 === sha ? { ok: true, deja: true } : { ok: true, deja: false, nom: fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
+    // lot A-5a-1 : plaquette de l'an dernier rangée sans sa page 2033-A (version d'avant) = relue une fois
+    if (vide) return deja && deja.sha256 === sha && (doc === 'accuse' || 'page_2033a' in deja) ? { ok: true, deja: true } : { ok: true, deja: false, nom: fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
     if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
     const v = doc === 'accuse'
       ? (typeof corps.texte === 'string' && corps.texte.length <= 60000 && /Synth[eè]se de la d[eé]claration/i.test(corps.texte) ? { fichier, sha256: sha, texte: corps.texte, le: new Date().toISOString() } : null)
-      : (pageOk('39C', corps.page) ? { fichier, sha256: sha, page: corps.page, le: new Date().toISOString() } : null);
+      : (pageOk('39C', corps.page) ? { fichier, sha256: sha, page: corps.page, page_2033a: corps.pages && pageOk('2033-A', corps.pages['2033-A']) ? corps.pages['2033-A'] : null, le: new Date().toISOString() } : null);
     if (!v) return { ok: false, erreur: doc === 'accuse' ? 'texte de l’accusé absent ou trop long' : 'page 39 C absente ou trop longue' };
     await depot.etatEcrire(cle, v);
     const relu = await depot.etatLire(cle);

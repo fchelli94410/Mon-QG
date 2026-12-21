@@ -110,7 +110,8 @@ async function main() {
           const texte = texteDuPdf(octets), pp = texte.split('\f');
           /** @type {any} */ let corps = null;
           if (doc === 'accuse') corps = { octetsSha: sha, texte: texte.slice(0, 60000) };
-          else if (doc === 'precedente') { const page = pageDe(pp, '39C'); corps = page ? { octetsSha: sha, page } : null; }
+          // lot A-5a-1 : + page 2033-A de la plaquette de l'an dernier (bilan déposé, juge des à-nouveaux)
+          else if (doc === 'precedente') { const page = pageDe(pp, '39C'), a = pageDe(pp, '2033-A'); corps = page ? { octetsSha: sha, page, pages: a ? { '2033-A': a } : {} } : null; }
           else {
             const page = pageDe(pp, '2033-B');
             corps = page ? { octetsSha: sha, page, pages: Object.fromEntries(Object.keys(REPERES).map((k) => [k, pageDe(pp, k)]).filter(([, v]) => v)) } : null;

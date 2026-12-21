@@ -431,7 +431,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu, prets: pretsPourLiasse(an, jr) });
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });
-        fusionnerLiasse(l, ent, acc);
+        fusionnerLiasse(l, ent, acc); l.fin_lmnp = await (await import('../compta/preuves/fin-lmnp.js')).finLmnpBase({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, precA: jp ? jp.page_2033a || null : null, pages, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan }).catch((/** @type {any} */ x) => ({ erreur: String((x && x.message) || x).slice(0, 160) })); // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée)
         await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, prets_sig: jr ? jr.sig || null : null, ...l });
         const rl = await depot.etatLire(`base-liasse:${an}`);
         if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');
@@ -641,12 +641,12 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     // lot 28 : liasse 2033-B depuis le journal (base-liasse), rendue seulement si elle suit la banque, les liens et le FEC en base
     const [l, b, li, jg, jp, ja, jr] = await Promise.all([depot.etatLire(`base-liasse:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-juge-liasse:${an}`),
       depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`), depot.etatLire(`base-juge-prets:${an}`)]);
-    const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
-    const fr = liasseAJour(l, { version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr }); // lot 38 : même règle que les mesures
+    const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null, finLmnp = await (await import('../compta/preuves/fin-lmnp.js')).signatureFinLmnp({ fx, an, precA: jp ? jp.page_2033a || null : null }); // lot A-5a-1
+    const fr = liasseAJour(l, { version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr, finLmnp }); // lot 38 : même règle que les mesures ; A-5a-1 : sources de fin_lmnp
     if (!fr.ok) return { table, an, erreur: fr.raison === 'absente' ? 'liasse pas encore calculée pour cet exercice (FEC rangé et robot « Classement » requis)' : 'liasse à vérifier : calculée avant les dernières lignes, les derniers liens, le dernier FEC ou la dernière liasse déposée (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
     lignes = l.cases.filter((/** @type {any} */ x) => (!a.statut || x.statut === a.statut) && (!a.theme || x.case === a.theme || x.formulaire === a.theme))
       .map((/** @type {any} */ x) => { const { prouve_centimes: pc, ...y } = x; const ok = x.statut === 'prouvee' && Number.isInteger(pc); return { ...y, montant: ok ? pc : null, montant_verifie: ok }; });
-    Object.assign(enPlus, { compte_liasse: l.compte, ordre_statuts: ORDRE_STATUTS, juge: l.juge, accuse: l.accuse || null, pages_illisibles: l.pages_illisibles || null, hors_lot: l.hors_lot, non_classes: l.non_classes, fec_jeu: l.fec_jeu, maj: l.maj,
+    Object.assign(enPlus, { compte_liasse: l.compte, ordre_statuts: ORDRE_STATUTS, juge: l.juge, accuse: l.accuse || null, pages_illisibles: l.pages_illisibles || null, hors_lot: l.hors_lot, non_classes: l.non_classes, fec_jeu: l.fec_jeu, maj: l.maj, fin_lmnp: l.fin_lmnp || null, // lot A-5a-1 : ouverture, cessions, part privée
       montant_est: 'case prouvée seulement (centimes) ; « cabinet » = case du FEC du cabinet arrondie à l\'euro, « juge » = case lue sur la liasse déposée (euros)' });
   } else {
     const [liens, b, pieces] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-banque:${an}`), piecesDeLAnnee(depot, an, domaine)]);
