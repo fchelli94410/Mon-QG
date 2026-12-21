@@ -29,6 +29,9 @@ export const CHAMPS = [
   { cle: 'salaires_nets', re: /^Salaires, pensions, rentes nets\.{3,}/, sorte: 'montant' },
   { cle: 'deficits_lmnp_declares', re: /^professionnelles antérieurs déclarés par le foyer\.{2,}/, sorte: 'montant' },
   { cle: 'deficits_lmnp_imputes', re: /^professionnelles antérieurs imputés en \d{4}\.{3,}/, sorte: 'montant' },
+  { cle: 'deficits_bic_declares', re: /^professionnels antérieurs déclarés par le foyer\.{2,}/, sorte: 'montant' },
+  { cle: 'deficits_bic_imputes', re: /^professionnels antérieurs imputés en \d{4}\.{3,}/, sorte: 'montant' },
+  { cle: 'bic_np_imposables', re: /^BIC non pro\. imposables du foyer, hors quotient/, sorte: 'montant' },
   { cle: 'lmnp_imposables', re: /^Revenus des locations meublées non pro\. imposables du foyer/, sorte: 'montant' },
   { cle: 'fonciers_nets', re: /^Revenus fonciers nets\.{3,}/, sorte: 'montant' },
   { cle: 'brut_global', re: /^Revenu brut global\.{3,}/, sorte: 'montant' },
@@ -77,9 +80,21 @@ export function faitsAvis(f) {
   // lignes avec leur position dans le texte reçu ; le libellé est cherché sur la ligne débarrassée de sa marge
   /** @type {{ t: string, pos: number }[]} */ const lignes = [];
   let pos = 0;
-  for (const l of texte.split('\n')) { const marge = l.length - l.trimStart().length; lignes.push({ t: l.trim().replace(/\f/g, ''), pos: pos + marge }); pos += l.length + 1; }
+  for (const l of texte.split('\n')) { const marge = l.length - l.trimStart().length; lignes.push({ t: l.trim(), pos: pos + marge }); pos += l.length + 1; }
   /** @type {[string, any][]} */ const faits = [];
   /** @type {{ cle: string, raison: string }[]} */ const aProuver = [];
+  // un libellé repéré dont la valeur ne se lit pas sûrement est rangé quand même (fait « illisible », sans montant) : le jeu le
+  // redit « à prouver » à chaque calcul, sans relire l'avis (relecture 2 : un à prouver de lecture ne se perd jamais)
+  const illisible = (/** @type {string} */ cle, /** @type {string} */ nom, /** @type {number} */ p, /** @type {string} */ libelle, /** @type {string | null} */ origine, /** @type {string} */ raison) => {
+    aProuver.push({ cle: nom, raison });
+    faits.push([cleFait({ type: 'avis', sha: f.octetsSha, position: p, version: VERSION_AVIS }), { libelle_imprime: libelle, ...(origine ? { periode_imprimee: origine } : {}), champs: { etiquette: cle, illisible: 1, raison }, texte_sha: texteSha }]);
+  };
+  // bloc des revenus (du 1er « Détail des revenus » à « Revenu imposable ») : toute ligne chiffrée dont le libellé n'est pas connu
+  // est rangée illisible (la somme du bloc ne peut plus être vérifiée sans elle)
+  const dr = lignes.findIndex((l) => /^Détail des revenus/.test(l.t)), ri = lignes.findIndex((l) => /^Revenu imposable\.{3,}/.test(l.t));
+  if (dr >= 0 && ri > dr) for (const l of lignes.slice(dr + 1, ri)) {
+    if (/(^|\s)[-+]?\s*\d+$/.test(l.t) && !CHAMPS.some((c) => c.re.test(l.t))) illisible('ligne_inconnue', 'ligne_inconnue', l.pos, l.t.replace(/\.{2,}.*$|\s{2,}.*$/, '').slice(0, 80), null, 'ligne chiffrée du bloc des revenus au libellé inconnu : somme du bloc non vérifiable');
+  }
   for (const c of CHAMPS) {
     let debut = 0, fin = lignes.length;
     if (c.bloc) {
@@ -96,10 +111,10 @@ export function faitsAvis(f) {
       if (c.sorte === 'date') { const d = /(\d\d)\/(\d\d)\/(\d{4})/.exec(l.t.slice(m.index + m[0].length)); if (d) trouves.push({ valeur: `${d[3]}-${d[2]}-${d[1]}`, pos: l.pos + m.index + m[0].length + /** @type {number} */ (d.index), brut: d[0], origine: null, libelle: libelleDe(l.t, m) }); continue; }
       const reste = l.t.slice(m.index + m[0].length);
       // « 13 461 » (milliers séparés par UNE espace) serait lu « 461 » : refusé, jamais deviné
-      if (/\d \d{3}(?!\d)/.test(reste.replace(/\s{2,}/g, '  '))) { aProuver.push({ cle: c.cle, raison: `${c.cle} : nombre imprimé avec une espace entre les milliers (illisible sans deviner)` }); continue; }
+      if (/\d\s\d{3}(?!\d)/.test(reste.replace(/\s{2,}/g, '  '))) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : nombre imprimé avec un blanc entre les milliers (illisible sans deviner)`); continue; }
       const ns = nombresApres(reste, l.pos + m.index + m[0].length);
       const n = c.prendre === undefined ? ns[ns.length - 1] : ns[c.prendre];
-      if (!n) { aProuver.push({ cle: c.cle, raison: `${c.cle} : libellé imprimé sans nombre lisible` }); continue; }
+      if (!n) { illisible(c.cle, c.sorte === 'liste' ? `${c.cle} ${m[1]}` : c.cle, l.pos + m.index, libelleDe(l.t, m), c.sorte === 'liste' ? m[1] : null, `${c.cle} : libellé imprimé sans nombre lisible`); continue; }
       trouves.push({ valeur: c.sorte === 'taux' ? String(taux(n.brut)) : String(euros(n.brut)), pos: n.pos, brut: n.brut, origine: c.sorte === 'liste' ? m[1] : null, libelle: libelleDe(l.t, m) });
     }
     if (!trouves.length) continue;
@@ -108,9 +123,9 @@ export function faitsAvis(f) {
     for (const t of trouves) groupes.set(t.origine, [...(groupes.get(t.origine) || []), t]);
     for (const [origine, g] of groupes) {
       const nom = origine ? `${c.cle} ${origine}` : c.cle;
-      if (new Set(g.map((/** @type {any} */ x) => x.valeur)).size > 1) { aProuver.push({ cle: nom, raison: `${nom} imprimé plusieurs fois avec des valeurs différentes (rien pour trancher)` }); continue; }
       const x = g[0];
-      if (x.valeur === 'null') { aProuver.push({ cle: nom, raison: `${nom} : nombre illisible` }); continue; }
+      if (new Set(g.map((/** @type {any} */ y) => y.valeur)).size > 1) { illisible(c.cle, nom, x.pos, x.libelle, origine, `${nom} imprimé plusieurs fois avec des valeurs différentes (rien pour trancher)`); continue; }
+      if (x.valeur === 'null') { illisible(c.cle, nom, x.pos, x.libelle, origine, `${nom} : nombre illisible`); continue; }
       /** @type {Record<string, any>} */ const v = { libelle_imprime: x.libelle, champs: { etiquette: c.cle, fois: g.length }, texte_sha: texteSha };
       if (c.sorte === 'date') v.date = x.valeur;
       else if (c.sorte === 'taux') v.champs.taux = Number(x.valeur);
@@ -119,7 +134,7 @@ export function faitsAvis(f) {
       faits.push([cleFait({ type: 'avis', sha: f.octetsSha, position: x.pos, version: VERSION_AVIS }), v]);
     }
   }
-  const lus = new Set(faits.map(([, v]) => v.champs.etiquette));
+  const lus = new Set(faits.filter(([, v]) => !v.champs.illisible).map(([, v]) => v.champs.etiquette));
   for (const k of TOUJOURS) if (!lus.has(k) && !aProuver.some((a) => a.cle === k)) aProuver.push({ cle: k, raison: `${k} introuvable : toujours imprimé sur un avis (lecture ratée ou autre document)` });
   const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_AVIS), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length + 1, origine: 'texte', version_code: VERSION_AVIS, texte_sha: texteSha }]);
   return { doc, faits, aProuver };
@@ -127,9 +142,11 @@ export function faitsAvis(f) {
 
 /** valeurs de l'avis tirées de ses faits (montants en centimes, taux en centièmes, date ISO, déficits par année d'origine) */
 export function lectureAvis(/** @type {[string, any][]} */ faits) {
-  /** @type {Record<string, any>} */ const r = { deficits_lmnp_a_reporter: {}, fois: {} };
+  /** @type {Record<string, any>} */ const r = { deficits_lmnp_a_reporter: {}, fois: {}, illisibles: [] };
   for (const [, v] of faits) {
     const k = v.champs && v.champs.etiquette; if (!k) continue;
+    if (v.champs.illisible) { r.illisibles.push({ cle: k, ...(v.periode_imprimee ? { origine: v.periode_imprimee } : {}), raison: v.champs.raison }); continue; }
+    if (k === 'deficits_lmnp_a_reporter') r.fois[`${k} ${v.periode_imprimee}`] = v.champs.fois || 1;
     r.fois[k] = Math.max(r.fois[k] || 0, v.champs.fois || 1);
     if (k === 'deficits_lmnp_a_reporter') r[k][v.periode_imprimee] = v.montant;
     else r[k] = v.date ?? (v.champs.taux !== undefined ? v.champs.taux : v.montant);
@@ -146,7 +163,7 @@ export function controlesAvis(r) {
   const a = (/** @type {string} */ k) => (Number.isInteger(r[k]) ? r[k] : null);
   /** @type {[string, (number|null)[], (number|null)][]} */ const regles = [
     ['revenus des gérants + déduction = salaires nets', [a('gerants'), a('deduction_10')], a('salaires_nets')],
-    ['salaires nets + meublé imposable + revenus fonciers nets = revenu brut global', [a('salaires_nets'), a('lmnp_imposables') ?? 0, a('fonciers_nets') ?? 0], a('brut_global')],
+    ['salaires nets + BIC non pro + meublé imposable + revenus fonciers nets = revenu brut global', [a('salaires_nets'), a('bic_np_imposables') ?? 0, a('lmnp_imposables') ?? 0, a('fonciers_nets') ?? 0], a('brut_global')],
     ['revenu brut global + CSG déductible = revenu imposable', [a('brut_global'), a('csg_deductible')], a('revenu_imposable')],
     ['impôt net + acomptes + avance = solde de l\'impôt', [a('impot_net'), a('acomptes_ir'), a('avance')], a('solde_ir')],
     ['solde de l\'impôt + solde des prélèvements sociaux = − remboursement', [a('solde_ir'), a('solde_ps')], a('rembourse') === null ? null : -(/** @type {number} */ (a('rembourse')))],
@@ -183,7 +200,9 @@ export function jeuAvis(an, e, maintenant) {
   if (e.docs.length > 1) aProuver.push({ doc: null, raison: 'plusieurs avis pour l\'exercice : rien pour trancher' });
   const d = e.docs.length === 1 ? e.docs[0] : null;
   const r = d ? lectureAvis(d.faits) : null;
-  const lus = r ? Object.keys(r).filter((k) => k !== 'fois' && (k !== 'deficits_lmnp_a_reporter' || Object.keys(r[k]).length)) : [];
+  // lus : chaque ligne rangée ; un déficit à reporter compte par année d'origine (« deficits_lmnp_a_reporter 2020 »)
+  const lus = r ? [...Object.keys(r).filter((k) => !['fois', 'illisibles', 'deficits_lmnp_a_reporter'].includes(k)), ...Object.keys(r.deficits_lmnp_a_reporter).map((y) => `deficits_lmnp_a_reporter ${y}`)] : [];
+  if (r) for (const x of r.illisibles) aProuver.push({ doc: d && d.doc, raison: x.raison });
   // liste fermée des champs exigés pour l'exercice (config, « fini quand ») : chacun lu, et imprimé UNE seule fois
   const attendus = [...new Set([...TOUJOURS, ...(e.attendus || [])])].sort();
   if (r) for (const k of attendus) {
@@ -191,7 +210,9 @@ export function jeuAvis(an, e, maintenant) {
     else if (r.fois[k] !== 1) aProuver.push({ doc: d && d.doc, raison: `${k} imprimé ${r.fois[k]} fois : exigé une seule fois` });
   }
   const controles = r ? controlesAvis(r) : [];
-  if (r && !controles.some((c) => c.regle.endsWith('= revenu imposable') && c.juste === true)) aProuver.push({ doc: d && d.doc, raison: 'contrôle du bloc des revenus (revenu brut global + CSG déductible = revenu imposable) non vérifiable' });
+  // bloc des revenus : les 3 égalités qui relient chaque ligne du bloc (gérants, déduction, salaires, meublé, foncier, brut global,
+  // CSG) au revenu imposable doivent être JUSTES ; une ligne du bloc au libellé inconnu est déjà « à prouver » (ligne_inconnue)
+  if (r) for (const c of controles.slice(0, 3)) if (c.juste === null) aProuver.push({ doc: d && d.doc, raison: `contrôle du bloc des revenus non vérifiable (ligne absente) : ${c.regle}` });
   for (const c of controles) if (c.juste === false) aProuver.push({ doc: d && d.doc, raison: `contrôle interne faux : ${c.regle}` });
   /** @type {{ cle: string, egal: boolean | null }[]} */ const comparaison = [];
   if (r && e.ancienne) for (const [k, f] of Object.entries(ANCIENNE)) if (k in e.ancienne) { const lu = f(r); comparaison.push({ cle: k, egal: lu === null ? null : String(lu) === String(e.ancienne[k]) }); }

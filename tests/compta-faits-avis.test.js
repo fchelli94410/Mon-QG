@@ -102,7 +102,7 @@ test('action 39 : contrôles internes = égalités entre lignes imprimées ; un 
 test('action 39 : même ligne imprimée deux fois avec deux valeurs = à prouver ; ligne toujours imprimée absente = à prouver', () => {
   const r = faitsAvis({ texte: avisFictif({ double: '51' }), octetsSha: S, nom: 'a', id: 'i' });
   assert.ok(r.aProuver.some((a) => a.cle === 'fonciers_nets'));
-  assert.ok(!r.faits.some(([, v]) => v.champs.etiquette === 'fonciers_nets'));
+  assert.ok(r.faits.some(([, v]) => v.champs.etiquette === 'fonciers_nets' && v.champs.illisible === 1 && !('montant' in v)), 'rangé illisible, sans montant');
   const sansRfr = faitsAvis({ texte: avisFictif().replace(/^Revenu fiscal.*$/m, ''), octetsSha: S, nom: 'a', id: 'i' });
   assert.ok(sansRfr.aProuver.some((a) => a.cle === 'rfr'));
 });
@@ -135,7 +135,7 @@ test('action 39 : rangerAvis lit une fois, refuse une empreinte différente, 2e 
   assert.equal(horsDossier.ok, false);
   const r2 = await rangerAvis('at', 2031, { avis: [{ id: 'id-avis', empreinte: S, texte: t }] }, d);
   assert.equal(r2.ok, true); assert.ok(r2.ecrites > 20); assert.equal(r2.controlesFaux, 0); assert.equal(r2.aProuver, 0); assert.equal(r2.complet, true);
-  assert.equal(r2.champsLus, 25, '27 libellés connus, 25 imprimés sur l\'avis fictif');
+  assert.equal(r2.champsLus, 26, '24 lignes simples + 2 années de déficits à reporter');
   const r3 = await rangerAvis('at', 2031, {}, d);
   assert.equal(r3.deja, true); assert.equal(r3.ecrites, 0); assert.equal(r3.aLire, undefined);
   assert.ok(telechargements >= 3);
@@ -182,7 +182,7 @@ test('action 39 (relecture) : liste fermée des champs exigés, chacun imprimé 
     const f = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
     return jeuAvis(2031, { docs: [{ doc: f.doc[0], id: 'i', nom: 'a', modifie: null, texte_sha: f.doc[1].texte_sha, faits: f.faits }], ancienne: { impot: 60, solde: 1 }, manquant: null, attendus }, new Date()).jeu[1];
   };
-  const ok = jeu(avisFictif(), ['avance', 'acomptes_ir', 'acomptes_csg_crds', 'acomptes_psol', 'plafond_per', 'deficits_lmnp_a_reporter']);
+  const ok = jeu(avisFictif(), ['avance', 'acomptes_ir', 'acomptes_csg_crds', 'acomptes_psol', 'plafond_per', 'deficits_lmnp_a_reporter 2028']);
   assert.equal(ok.complet, true); assert.equal(ok.compteurs.attendus_lus, ok.compteurs.attendus);
   assert.deepEqual(ok.non_comparees, ['solde'], 'clé de l\'ancienne saisie sans équivalent : dite, pas ignorée');
   const manque = jeu(avisFictif().replace(/^Avance perçue.*$/m, ''), ['avance']);
@@ -196,11 +196,34 @@ test('action 39 (relecture) : liste fermée des champs exigés, chacun imprimé 
 test('action 39 (relecture) : milliers séparés par une espace, signe collé, saut de page : jamais un nombre deviné, place juste', () => {
   const milliers = faitsAvis({ texte: avisFictif().replace(L('Revenu fiscal de référence 25', '990'), L('Revenu fiscal de référence 25', '13 461')), octetsSha: S, nom: 'a', id: 'i' });
   assert.ok(milliers.aProuver.some((a) => a.cle === 'rfr' && /milliers/.test(a.raison)));
-  assert.ok(!milliers.faits.some(([, v]) => v.champs.etiquette === 'rfr'));
+  assert.ok(!milliers.faits.some(([, v]) => v.champs.etiquette === 'rfr' && 'montant' in v));
   const colle = faitsAvis({ texte: avisFictif({ csg: '-30' }), octetsSha: S, nom: 'a', id: 'i' });
   assert.ok(colle.aProuver.some((a) => a.cle === 'csg_deductible'));
   const t = avisFictif().replace('PRELEVEMENTS SOCIAUX\nRevenus fonciers nets 45', '\fPRELEVEMENTS SOCIAUX\nRevenus fonciers nets 45');
   const p = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
   assert.equal(p.doc[1].pages, 2);
   for (const [k, v] of p.faits) if (Number.isInteger(v.montant)) assert.equal(t.slice(Number(/:o(\d+):/.exec(k)?.[1])).match(/^\d+/)?.[0], String(Math.abs(v.montant) / 100));
+});
+
+test('action 39 (relecture 2) : ligne de revenus inconnue, année de déficit illisible, espace insécable, contrôle sans ligne : à prouver', () => {
+  const jeu = (/** @type {string} */ t, /** @type {string[]} */ attendus = []) => {
+    const f = faitsAvis({ texte: t, octetsSha: S, nom: 'a', id: 'i' });
+    return jeuAvis(2031, { docs: [{ doc: f.doc[0], id: 'i', nom: 'a', modifie: null, texte_sha: f.doc[1].texte_sha, faits: f.faits }], ancienne: null, manquant: null, attendus }, new Date()).jeu[1];
+  };
+  // une ligne chiffrée inconnue dans le bloc des revenus : la somme du revenu brut global n'est plus prouvée
+  const inconnue = jeu(avisFictif().replace(L('Revenus fonciers nets', '50'), `${L('Revenus fonciers nets', '50')}\n${L('Pensions alimentaires reçues', '7')}`));
+  assert.equal(inconnue.complet, false); assert.ok(inconnue.a_prouver.some((/** @type {any} */ a) => /libellé inconnu/.test(a.raison)));
+  // ligne BIC non professionnelle connue : lue et comptée dans la somme du bloc
+  const bic = faitsAvis({ texte: avisFictif().replace(L('Revenus fonciers nets', '50'), `${L('BIC non pro. imposables du foyer, hors quotient', '0')}\n${L('Revenus fonciers nets', '50')}`), octetsSha: S, nom: 'a', id: 'i' });
+  assert.deepEqual(bic.aProuver, []); assert.equal(lectureAvis(bic.faits).bic_np_imposables, 0);
+  // une année de déficit illisible, l'autre lue : l'année illisible n'est jamais comptée comme lue
+  const an = jeu(avisFictif().replace(L('déficits provenant de l\'année 2029', '200'), L('déficits provenant de l\'année 2029', '1 200')), ['deficits_lmnp_a_reporter 2028', 'deficits_lmnp_a_reporter 2029']);
+  assert.equal(an.complet, false); assert.equal(an.compteurs.attendus - an.compteurs.attendus_lus, 1, 'seule 2029 manque');
+  assert.ok(an.a_prouver.some((/** @type {any} */ a) => /deficits_lmnp_a_reporter 2029/.test(a.raison)));
+  // milliers séparés par une espace insécable : illisible, jamais un nombre deviné
+  const nbsp = faitsAvis({ texte: avisFictif().replace(L('Revenu fiscal de référence 25', '990'), L('Revenu fiscal de référence 25', '13\u00a0461')), octetsSha: S, nom: 'a', id: 'i' });
+  assert.ok(nbsp.aProuver.some((a) => a.cle === 'rfr'));
+  // une ligne d'un contrôle du bloc des revenus absente : contrôle sans réponse = à prouver, jamais complet
+  const sansCsg = jeu(avisFictif().replace(/^CSG déductible.*$/m, ''));
+  assert.equal(sansCsg.complet, false); assert.ok(sansCsg.a_prouver.some((/** @type {any} */ a) => /CSG/.test(a.raison)));
 });
