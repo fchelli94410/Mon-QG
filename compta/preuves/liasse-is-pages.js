@@ -10,11 +10,11 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a2z1';
+export const VERSION_JUGE_IS = 'juge-is-a2z2a';
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
   '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles',
-    'II - Déficits reportables', 'III - Divers', 'IV - Travailleurs indépendants'], '2033-E': ['Effectifs', 'Valeur ajoutée'] });
+    'II - Déficits reportables', 'III - Divers', 'IV - Travailleurs indépendants'], '2033-E': ['Effectifs', 'Valeur ajoutée', 'CVAE mono-établissement'] });
 /** cases de la 2033-B absentes de CODES_2033B (cases « dont » et exonérations) : lues par code isolé ; vides jamais à 0 tant que la
  * formule de leur total (342, « dont » de 350) n'est pas confirmée sur la notice 2033-NOT-SD */
 export const B_EN_PLUS = ['986', '989', '138', '991', '992', '993', '987', '127', '181', '655', '641', '643', '645', '647', '648', '649', '990'];
@@ -159,17 +159,23 @@ const plus = (/** @type {string[]} */ ks) => ks.map((k) => /** @type {[string, n
 
 /**
  * Applique R4 à une page : vides → 0 si tous les contrôles tiennent, sinon « illisible » ; imprimées d'un contrôle faux → illisible.
- * @param {string} formulaire @param {string[]} attendus @param {Record<string, number>} lus @param {string[]} illisibles
+ * Case date (lot C2-2a2-z2a) : lue null = vide ancrée de valeur null (jamais 0, jamais « imprime »), illisible si un contrôle est faux.
+ * @param {string} formulaire @param {string[]} attendus @param {Record<string, number|null>} lus @param {string[]} illisibles
  * @param {{ nom: string, ok: boolean, cases: string[] }[]} controles @param {string[]} [videsInterdits] vides jamais à 0 (raison donnée)
- * @param {string} [raisonInterdits]
+ * @param {string} [raisonInterdits] @param {Set<string>} [dates] codes de type date
  */
-function etats(formulaire, attendus, lus, illisibles, controles, videsInterdits = [], raisonInterdits = '') {
+function etats(formulaire, attendus, lus, illisibles, controles, videsInterdits = [], raisonInterdits = '', dates = new Set()) {
   const faux = controles.filter((c) => !c.ok);
   const dansFaux = new Set(faux.flatMap((c) => c.cases));
   /** @type {Record<string, { valeur: number|null, etat: string, raison: string|null }>} */ const out = {};
   for (const k of attendus) {
     if (illisibles.includes(k) || !(k in lus)) { out[k] = { valeur: null, etat: 'illisible', raison: 'code absent, imprimé deux fois ou montants ambigus sur la page' }; continue; }
     const v = lus[k];
+    if (v === null) {
+      if (!dates.has(k)) { out[k] = { valeur: null, etat: 'illisible', raison: 'valeur absente' }; continue; }
+      out[k] = faux.length ? { valeur: null, etat: 'illisible', raison: `case vide sur une page dont un contrôle est faux (${faux.map((c) => c.nom).join(', ')})` } : { valeur: null, etat: 'vide-ancre', raison: null };
+      continue;
+    }
     if (v !== 0 && dansFaux.has(k)) { out[k] = { valeur: null, etat: 'illisible', raison: `contrôle faux : ${faux.filter((c) => c.cases.includes(k)).map((c) => c.nom).join(', ')}` }; continue; }
     if (v !== 0) { out[k] = { valeur: v, etat: 'imprime', raison: null }; continue; }
     if (videsInterdits.includes(k)) { out[k] = { valeur: null, etat: 'illisible', raison: raisonInterdits }; continue; }
@@ -423,6 +429,8 @@ const inegal = (/** @type {Record<string, number>} */ lus, /** @type {string} */
 
 /** 2033-E (lot C2-2a2-z1b) : cadres Effectifs (nombres) et Valeur ajoutée (montants) */
 export const CODES_2033E_NOMBRES = ['376', '657', '651', '861'];
+/** code de la 2033-E : champ égal au code, ou « libellé à lettre + code » */
+const estCodeE = (/** @type {string} */ t, /** @type {string} */ k) => t === k || (t.endsWith(` ${k}`) && /[A-Za-zÀ-ÿ]/.test(t.slice(0, -k.length - 1)));
 export const CODES_2033E_MONTANTS = ['108', '118', '119', '106', '115', '143', '113', '111', '153', '144', '121', '145', '125', '146', '133', '148', '128', '135', '150', '152', '137', '117'];
 
 /**
@@ -435,11 +443,10 @@ export const CODES_2033E_MONTANTS = ['108', '118', '119', '106', '115', '143', '
 export function lireCadreE(page) {
   const codes = [...CODES_2033E_NOMBRES, ...CODES_2033E_MONTANTS];
   const lignes = String(page || '').split('\n').map(champsDe);
-  const estCodeE = (/** @type {string} */ t, /** @type {string} */ k) => t === k || (t.endsWith(` ${k}`) && /[A-Za-zÀ-ÿ]/.test(t.slice(0, -k.length - 1)));
   const codeDe = (/** @type {string} */ t) => codes.find((k) => estCodeE(t, k));
   const ancres = lignes.map((ch, n) => (ch.some((c) => c.t === 'DECLARATION DES EFFECTIFS') ? n : -1)).filter((n) => n >= 0);
   const l117 = lignes.map((ch, n) => (ch.some((c) => estCodeE(c.t, '117')) ? n : -1)).filter((n) => n >= 0);
-  if (ancres.length !== 1 || l117.length !== 1 || l117[0] <= ancres[0]) return { cases: {}, illisibles: codes, raison: 'ancre « DECLARATION DES EFFECTIFS » ou code 117 absent, en double ou mal placé' };
+  if (ancres.length !== 1 || l117.length !== 1 || l117[0] <= ancres[0]) return { cases: {}, illisibles: codes, ligne117: null, raison: 'ancre « DECLARATION DES EFFECTIFS » ou code 117 absent, en double ou mal placé' };
   const zone = lignes.slice(ancres[0] + 1, l117[0] + 1);
   /** @type {Record<string, { n: number, i: number }[]>} */ const ou = Object.fromEntries(codes.map((k) => [k, []]));
   /** @type {Set<string>} */ const ill = new Set();
@@ -462,24 +469,87 @@ export function lireCadreE(page) {
   }
   if (orphelin) for (const k of codes) if (cases[k] === 0) ill.add(k);
   for (const k of ill) delete cases[k];
-  return { cases, illisibles: [...ill], raison: orphelin ? 'montant orphelin dans la zone' : null };
+  return { cases, illisibles: [...ill], ligne117: l117[0], raison: orphelin ? 'montant orphelin dans la zone' : null };
+}
+
+export const CODES_2033E_CVAE = ['020', '022', '023', '026', '024', '160', '186'];
+/** type de chaque case du cadre CVAE, lu dans la liste commune (absent = montant) */
+const typeCvae = (/** @type {string} */ k) => LIASSE_CASES.cases.find((c) => c.formulaire === '2033-E' && c.case === k)?.type || 'montant';
+/** date JJ/MM/AAAA réelle → AAAAMMJJ ; autre forme → null (seul format sourcé : en-têtes « au JJ/MM/AAAA » de la plaquette) */
+function dateLue(/** @type {string} */ t) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);
+  if (!m) return null;
+  const [j, mo, an] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(an, mo - 1, j));
+  return d.getUTCFullYear() === an && d.getUTCMonth() === mo - 1 && d.getUTCDate() === j ? an * 10000 + mo * 100 + j : null;
+}
+
+/**
+ * 2033-E cadre CVAE mono-établissement (lot C2-2a2-z2a) : zone = lignes après la ligne de 117 (exclue, donnée par lireCadreE) jusqu'à la
+ * ligne de 186 (incluse). Un code par ligne, sauf la paire 024 / 160 (024 lit entre 024 et 160, 160 à droite). Valeur à droite du code
+ * (CHOIX non sourcé : la plaquette 2025 n'imprime rien dans ce cadre ; repli prudent : orphelin). Coche : aucun champ = 0, tout champ =
+ * illisible (aucune source ne dit quelle marque vaut « cochée »). Date : aucun champ = null ; JJ/MM/AAAA réelle → AAAAMMJJ ; sinon illisible.
+ * Orphelin (forme de nombre, de date ou « X », à gauche du code ou sur une ligne sans code) : cases lues 0 ou null illisibles.
+ * @param {string} page @param {number|null} ligne117 index de la ligne de 117 (lireCadreE)
+ */
+export function lireCadreCvae(page, ligne117) {
+  const codes = CODES_2033E_CVAE;
+  const tout = { cases: {}, illisibles: [...codes] };
+  if (ligne117 === null || ligne117 === undefined) return { ...tout, raison: 'ligne 117 introuvable' };
+  const lignes = String(page || '').split('\n').map(champsDe);
+  const l186 = lignes.map((ch, n) => (n > ligne117 && ch.some((c) => estCodeE(c.t, '186')) ? n : -1)).filter((n) => n >= 0);
+  if (l186.length !== 1) return { ...tout, raison: 'code 186 absent ou en double après 117' };
+  const zone = lignes.slice(ligne117 + 1, l186[0] + 1);
+  const codeDe = (/** @type {string} */ t) => codes.find((k) => estCodeE(t, k));
+  const enFormeValeur = (/** @type {string} */ t) => formeNombre(t) || (/^[\d/]+$/.test(t) && /\d/.test(t)) || t === 'X';
+  /** @type {Record<string, { n: number, i: number }[]>} */ const ou = Object.fromEntries(codes.map((k) => [k, []]));
+  /** @type {Set<string>} */ const ill = new Set();
+  let orphelin = false;
+  zone.forEach((ch, n) => {
+    const ici = ch.map((c, i) => ({ k: codeDe(c.t), i })).filter((x) => x.k);
+    const paire = ici.length === 2 && ici[0].k === '024' && ici[1].k === '160';
+    if (ici.length > 1 && !paire) ici.forEach((x) => ill.add(/** @type {string} */ (x.k)));
+    ici.forEach((x) => ou[/** @type {string} */ (x.k)].push({ n, i: x.i }));
+    const premier = ici.length ? ici[0].i : ch.length;
+    if (ch.some((c, i) => i < premier && !codeDe(c.t) && enFormeValeur(c.t))) orphelin = true;
+  });
+  /** @type {Record<string, number|null>} */ const cases = {};
+  for (const k of codes) {
+    if (ou[k].length !== 1 || ill.has(k)) { ill.add(k); continue; }
+    const { n, i } = ou[k][0];
+    const fin = k === '024' && ou['160'].length === 1 && ou['160'][0].n === n ? ou['160'][0].i : zone[n].length;
+    const champs = zone[n].slice(i + 1, fin).map((c) => c.t);
+    const type = typeCvae(k);
+    if (!champs.length) { cases[k] = type === 'date' ? null : 0; continue; }
+    if (champs.length !== 1 || type === 'coche') { ill.add(k); continue; }
+    const t = champs[0];
+    const val = type === 'date' ? dateLue(t) : type === 'nombre' ? (/^\d+(,\d+)?$/.test(t) ? Number(t.replace(',', '.')) : null) : MONTANT.test(t) ? valeur(t) : null;
+    if (val === null) ill.add(k); else cases[k] = val;
+  }
+  if (orphelin) for (const k of codes) if (cases[k] === 0 || cases[k] === null) ill.add(k);
+  for (const k of ill) delete cases[k];
+  return { cases, illisibles: [...ill], raison: orphelin ? 'valeur orpheline dans le cadre CVAE' : null };
 }
 
 /** @param {string|null} page */
 export function juge2033E(page) {
   const att = attendusDe('2033-E');
   if (!page) return { cases: etats('2033-E', att, {}, att, []), controles: [], erreur: 'page 2033-E introuvable ou en double' };
-  const r = lireCadreE(page), lus = r.cases;
+  const r = lireCadreE(page), cv = lireCadreCvae(page, r.ligne117);
+  /** @type {Record<string, number|null>} */ const lus = { ...r.cases, ...cv.cases };
+  const z1 = /** @type {Record<string, number>} */ (r.cases);
   const ctl = [
-    controle(lus, '106 = 108 + 118 + 119', '106', plus(['108', '118', '119'])),
-    controle(lus, '144 = Σ autres produits', '144', plus(['115', '143', '113', '111', '153'])),
-    controle(lus, '152 = Σ charges', '152', plus(['121', '145', '125', '146', '133', '148', '128', '135', '150'])),
+    controle(z1, '106 = 108 + 118 + 119', '106', plus(['108', '118', '119'])),
+    controle(z1, '144 = Σ autres produits', '144', plus(['115', '143', '113', '111', '153'])),
+    controle(z1, '152 = Σ charges', '152', plus(['121', '145', '125', '146', '133', '148', '128', '135', '150'])),
     // libellé imprimé « TOTAL 1 + TOTAL 2 - TOTAL 3 »
-    controle(lus, '137 = 106 + 144 − 152', '137', [['106', 1], ['144', 1], ['152', -1]]),
-    inegal(lus, '657 ≤ 376 (dont)', ['657', '376'], (a, b) => a <= b), inegal(lus, '651 ≤ 376 (dont)', ['651', '376'], (a, b) => a <= b)];
+    controle(z1, '137 = 106 + 144 − 152', '137', [['106', 1], ['144', 1], ['152', -1]]),
+    inegal(z1, '657 ≤ 376 (dont)', ['657', '376'], (a, b) => a <= b), inegal(z1, '651 ≤ 376 (dont)', ['651', '376'], (a, b) => a <= b)];
   // 117 vide alors que la valeur ajoutée 137 est positive : rien ne dit pourquoi (statut mono / multi-établissements non lu)
-  const interdits = lus['137'] > 0 ? ['117'] : [];
-  return { cases: etats('2033-E', att, lus, r.illisibles, ctl, interdits, '117 vide alors que la valeur ajoutée 137 est positive : à vérifier'), controles: ctl, erreur: r.raison ? `2033-E : ${r.raison}` : undefined };
+  const interdits = z1['137'] > 0 ? ['117'] : [];
+  const dates = new Set(CODES_2033E_CVAE.filter((k) => typeCvae(k) === 'date'));
+  const erreurs = [r.raison, cv.raison].filter(Boolean);
+  return { cases: etats('2033-E', att, lus, [...r.illisibles, ...cv.illisibles], ctl, interdits, '117 vide alors que la valeur ajoutée 137 est positive : à vérifier', dates), controles: ctl, erreur: erreurs.length ? `2033-E : ${erreurs.join(' ; ')}` : undefined };
 }
 
 /** contrôle « total = Σ » avec deux variantes (avec ou sans la 1re rangée) : l'une égale suffit ; 1re rangée non lue = variante courte seule */
