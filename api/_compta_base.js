@@ -61,7 +61,7 @@ export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds'
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js)
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'soldes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves »)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -577,6 +577,17 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     Object.assign(enPlus, { plateforme, jeu: r.jeu, montant_est: r.libelle_revenu || 'revenu brut de la plateforme (exercice = date de paiement)', comparaison_fec: r.comparaison, a_prouver: r.a_prouver,
       complet: r.complet, ...(r.jeu && !r.complet ? { incomplet: `${r.a_prouver.length} à prouver, hors de la somme (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison || 'raison non dite')))].join(' ; ')})` } : {}),
       ...(r.jeu ? {} : { note: 'aucun passage complet du robot « Comptes intermédiaires » pour cet exercice' }) });
+  } else if (table === 'soldes') {
+    // lot base 4a : solde au 31/12 de chaque compte suivi, lu dans le jeu actif « releves » (faits imprimés des relevés), aucun calcul ici
+    const { lignesSoldes } = await import('./_compta_faits_releves.js');
+    const fx = faits || faitsDe(depot);
+    if (!fx) return { table, an, erreur: 'base des faits pas branchée', ms: Date.now() - t0 };
+    const r = await lignesSoldes(an, fx);
+    lignes = r.lignes.filter((/** @type {any} */ x) => !q || contient(q, [x.compte, x.banque]));
+    const ignores = ['domaine', 'type', 'theme', 'bien', 'mois', 'verdict', 'statut'].filter((k) => /** @type {any} */ (a)[k]);
+    if (ignores.length) enPlus.filtres_ignores = ignores;
+    Object.assign(enPlus, { jeu: r.jeu, complet: r.complet, compteurs: r.compteurs, a_prouver: r.a_prouver, montant_est: 'solde au 31/12 du compte (centimes, règle 7 : relevé qui contient le 31/12 − mouvements datés après, recoupé au centime) ; null = à prouver',
+      ...(r.jeu ? (r.complet ? {} : { incomplet: `${r.a_prouver.length} à prouver (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison)))].slice(0, 8).join(' ; ')})` }) : { note: 'aucun passage complet du robot « Journal de banque » pour cet exercice (faits des relevés)' }) });
   } else if (table === 'ecarts') {
     // lot 22 : écarts avec le FEC du cabinet (base-ecarts), rendus seulement s'ils suivent la banque et les liens en base
     const [e, b, li] = await Promise.all([depot.etatLire(`base-ecarts:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`)]);

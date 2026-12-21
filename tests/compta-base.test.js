@@ -357,7 +357,7 @@ test('outils MCP : noter_pieces (écriture non destructrice), chercher_base (lec
   assert.deepEqual(n.inputSchema.properties.pieces.items.properties.type.enum, TYPES_PIECE);
   assert.equal(n.inputSchema.properties.pieces.maxItems, 60);
   assert.equal(c.annotations.readOnlyHint, true);
-  assert.deepEqual(c.inputSchema.properties.table.enum, ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin']);
+  assert.deepEqual(c.inputSchema.properties.table.enum, ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'soldes']);
 });
 
 // ---------- relecture du 20/12 (lot 13 bis) ----------
