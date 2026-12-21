@@ -19,7 +19,7 @@ export const VERSION_TABLEAU = req('../../config/lecteurs.json').tableaupret;
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const M = '\\d{1,3}(?:[ \\u00a0]\\d{3})*(?:,\\d\\d)?';
 const D = '\\d\\d/\\d\\d/\\d{4}';
-/** montant imprimé en centimes (« 1 000,00 » ou « 0 ») */
+/** montant imprimé en centimes (avec virgule et deux décimales, ou entier sans virgule comme « 0 ») */
 const centimes = (/** @type {string} */ s) => { const n = String(s).replace(/[ \u00a0]/g, ''); return n.includes(',') ? Number(n.replace(',', '')) : Number(n) * 100; };
 const iso = (/** @type {string} */ d) => { const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(d); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 /** nombre de mois de du à au compris (dates ISO) */
