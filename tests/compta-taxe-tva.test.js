@@ -41,7 +41,7 @@ const CONFIG = { biens: BIENS, taxe: TAXE, tva: TVA, versions: { airbnb: VERSION
 const TETE_AI = 'Date,Arrivée au plus tard le,Type,Code de confirmation,Statut de la réservation,Date de réservation,Date de début,Date de fin,Nuits,Voyageur,Numéro à contacter,Adultes,Enfants,Bébés,Logement,Détails,Code de référence,Devise,Montant,Versé,Frais de service,Frais de Versement sur carte bancaire,Frais de ménage,Frais pour les animaux,Revenus bruts,Taxes reversées par Airbnb,Année des revenus';
 /** ligne de réservation : montant = ce qui revient à l'utilisateur */
 const resa = (/** @type {string} */ code, /** @type {string} */ logement, /** @type {string} */ brut, /** @type {string} */ frais, /** @type {string} */ montant, /** @type {string} */ taxe) =>
-  `06/01/2025,,Réservation,${code},Ancien voyageur,05/01/2025,05/28/2025,05/30/2025,2,Prénomfictif Nomfictif,+33 6 00 00 00 00,2,0,0,${logement},,,EUR,${montant},,${frais},,,,${brut},${taxe},2025`;
+  `06/01/2025,,Réservation,${code},Ancien voyageur,05/01/2025,05/28/2025,05/30/2025,2,Prénomfictif Nomfictif,+33 6 00 00 00 00,2,0,0,${logement},,,EUR,${montant},,${frais},,,,${brut},${taxe},2025`; // inventé
 const csvAi = (/** @type {string[]} */ lignes, tete = TETE_AI) => '\uFEFF' + [tete, ...lignes].join('\r\n') + '\r\n';
 const FA = { id: 'A1', nom: 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', modifie: '2026-12-08T10:00:00Z' };
 
@@ -82,7 +82,7 @@ test('lecteurs : colonnes de taxe gardées telles qu\'imprimées (vide = null), 
   assert.deepEqual([ab[0][1].champs.lodging_tax_remits, ab[0][1].champs.impots_retenus, ab[0][1].champs.colonnes_taxe], [300, 0, 'impots_retenus,lodging_tax_remits']);
   const abSans = faitsAbritel({ octets: Buffer.from(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '', '').replace(';"";""', '')], TETE_AB.replace(';"Lodging Tax Owner Remits";"Impôts retenus"', ''))), id: 'B', nom: 'x.csv' }).faits; // inventé
   assert.equal(abSans[0][1].champs.colonnes_taxe, '');
-  assert.throws(() => faitsAbritel({ octets: Buffer.from(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '3,x', '0.00')])), id: 'B', nom: 'x.csv' }), /taxe illisible/);
+  assert.throws(() => faitsAbritel({ octets: Buffer.from(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '3,x', '0.00')])), id: 'B', nom: 'x.csv' }), /taxe illisible/); // inventé
 });
 
 test('action 55 : chaque réservation imprime une taxe reversée par Airbnb et Revenus bruts − frais = Montant → « plateforme », 0 taxe dans le 706', () => {
