@@ -48,7 +48,7 @@ test('lot 35 : part du lot lue dans le tableau « Total du lot » et mois « du 
   assert.equal(partDuLot(`${TABLEAU([['7', '12,34']], 'mars')}\nappel de fonds du 01 avril 2025`, '7'), null, 'mois en minuscules : vu');
   assert.equal(partDuLot(`${TABLEAU([['7', '12,34']], 'mars')}\nAppel de fonds du 15 avril 2025`, '7'), null, 'autre jour : illisible');
   // en-tête avant le tableau titré : ignoré ; sans titre, un numéro d'en-tête rend le 1er bloc illisible
-  const entete = '12 Rue Exemple\nAppel de fonds du 01 mars 2025\nDétails de vos charges provisionnelles :\n  7   Provision\n   8 108,00 €  7 / 10000  1,00 €\n  Total du lot   1,00 €\n';
+  const entete = '12 Rue Exemple\nAppel de fonds du 01 mars 2025\nDétails de vos charges provisionnelles :\n  7   Provision\n   8 108,00 €  7 / 10000  1,00 €\n  Total du lot   1,00 €\n'; // inventé
   assert.deepEqual(partDuLot(entete, '7'), { montant: 100, mois: '2025-03' });
   assert.equal(partDuLot(entete.replace('Détails de vos charges provisionnelles :\n', ''), '7'), null);
 });
