@@ -106,8 +106,8 @@ test('relecture 1 : référence courte sans le vendeur, période trop longue, al
   assert.equal(joindre([C('c', { ref_contrat: '48213' })], [L('x', '2025-06-10', -1586, 'PRLV ASSUREUR ESSAI 48213')])[0].ligne, 'x');
   // période de plus de 366 jours : refusée
   assert.match(joindre([C('c', { periode_du: '2020-01-01' })], [L('juin', '2025-06-10', -1586, lib('06'))])[0].raison, /366 jours/);
-  // fenêtre : −10 jours avant le début compris, −11 non, fin comprise
-  const b = joindre([C('c')], [L('a', '2025-05-29', -1586, lib('a')), L('b', '2025-05-28', -1586, lib('b')), L('z', '2026-06-07', -1586, lib('z')), L('y', '2026-06-08', -1586, lib('y'))])[0];
+  // fenêtre (relecture 4) : seulement dans la période imprimée, début et fin compris ; la veille du début jamais
+  const b = joindre([C('c')], [L('a', '2025-06-08', -1586, lib('a')), L('b', '2025-06-07', -1586, lib('b')), L('z', '2026-06-07', -1586, lib('z')), L('y', '2026-06-08', -1586, lib('y'))])[0];
   assert.deepEqual(b.lignes, ['a', 'z']);
   // pièce OCR : règle contrat+ocr, toutes les lignes
   const o = joindre([C('c', { montant_verifie: false, montant_ocr: true })], [L('juin', '2025-06-10', -1586, lib('06')), L('juil', '2025-07-14', -1588, lib('07'))])[0];

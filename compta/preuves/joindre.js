@@ -27,7 +27,7 @@
 //     ligne du vendeur à ce montant passée entre −2 et +4 jours de cette date, candidate d'aucune autre pièce ; libellé de banque
 //     d'un vendeur écrit autrement que son nom : config/classement.json › libellesVendeurs (règles a, b, b bis et prélèvement) ;
 //  lot 21 : « contrat » : avis d'échéance qui imprime sa référence de contrat, sa période et ses mensualités (contrôlées sur le
-//     texte par api/_compta_base.js) : relié à TOUTES les lignes datées de la période (−10 jours avant son début compris) dont
+//     texte par api/_compta_base.js) : relié à TOUTES les lignes datées DANS la période imprimée (relecture 4 : aucune marge avant son début) dont
 //     le libellé porte la référence en mot entier, au montant (opposé) d'une mensualité, prises par aucune autre pièce ; une
 //     ligne visée par deux contrats n'est reliée à aucun. Résultat : ligne = la 1re, lignes = toutes. Alias de libellé : source
 //     obligatoire (config) ; vendeur de plusieurs mots = tous ses mots dans le vendeur de la pièce ;
@@ -134,7 +134,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
     const court = net(p.ref_contrat).length < 8, motsV = avec(motsCles(p.vendeur));
     if (jour(p.periode_au) - jour(p.periode_du) > 366) { sans(p, `contrat ${p.ref_contrat} : période de plus de 366 jours`); continue; }
     parContrat.set(p, ls.filter((l) => { const j = jour(dateLigne(l));
-      return p.mensualites.includes(-l.montant) && j >= jour(p.periode_du) - AVANT_J && j <= jour(p.periode_au) && ref.test(net(l.libelle))
+      return p.mensualites.includes(-l.montant) && j >= jour(p.periode_du) && j <= jour(p.periode_au) && ref.test(net(l.libelle))
         && (!court || vendeurDans(motsV, l.libelle)); }));
   }
   /** @type {Map<string, number>} */ const parLigneContrat = new Map();
