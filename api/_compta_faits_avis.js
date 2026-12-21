@@ -1,6 +1,8 @@
 // Action 39 (21/12/2026, feuille de route refaire-zero, section D) : avis d'impôt sur le revenu de l'exercice rangé en faits
 // (compta/faits/avis.js) par api/_faits.js, sur demande du robot « Journal de banque » (POST /api/compta?op=avisfaits&an=AAAA,
 // compta/preuves/avis.mjs). Le serveur n'a pas pdftotext : même échange en deux temps que les relevés.
+// Action 41a : même échange pour la déclaration déposée de l'exercice (&sorte=declaration, compta/faits/declaration.js) :
+// chaque « sorte » de papier fiscal a ses réglages (config/perso.json papiersFiscaux.<sorte>), son lecteur et son jeu.
 //   corps {} : le serveur cherche l'avis de l'exercice (config/perso.json › papiersFiscaux.avis : dossier + motif du nom) ;
 //     déjà rangé et jeu actif identique → rien lu, rien écrit ; sinon réponse { aLire: [{ id, nom, empreinte, pdf }] } (base64) ;
 //   corps { avis: [{ id, empreinte, texte }] } : le serveur re-télécharge chaque PDF, refait son empreinte (différente = rien
@@ -11,6 +13,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
+import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
 import { enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
@@ -18,13 +21,20 @@ export const MAX_TEXTE = 200000; // avis : quelques dizaines de Ko ; au-delà, r
 const SHA = /^[0-9a-f]{64}$/;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 
-/** réglages : dossier et motif de l'avis de l'exercice, ancienne saisie (comparaison seulement) */
-export function reglagesAvis(an, perso = req('../config/perso.json')) {
-  const p = perso.papiersFiscaux && perso.papiersFiscaux.avis;
-  if (!p || !perso.papiersFiscaux.racine) return null;
+/** sortes de papiers fiscaux : lecteur (faits), jeu, version, ancienne saisie de config/perso.json annee<AAAA> (comparaison) */
+const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, any], faits: [string, any][] }, jeu: (an: number, e: any, m: Date) => { jeu: [string, any], fin: [string, any] }, version: string, ancienne: (a: any) => any }>} */ ({
+  avis: { faits: faitsAvis, jeu: jeuAvis, version: VERSION_AVIS, ancienne: (a) => a.avis || null },
+  declaration: { faits: faitsDeclaration, jeu: jeuDeclaration, version: VERSION_DECLARATION, ancienne: (a) => (a.cases2042 && a.cases2042.cases) || null }
+});
+
+/** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */
+export function reglagesAvis(an, perso = req('../config/perso.json'), sorte = 'avis') {
+  const p = perso.papiersFiscaux && perso.papiersFiscaux[sorte];
+  if (!p || !perso.papiersFiscaux.racine || !SORTES[sorte]) return null;
   const motif = new RegExp(String(p.motif).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an)));
   const a = perso[`annee${an}`];
-  return { dossier: `${perso.papiersFiscaux.racine}/${p.dossier}`, motif, ancienne: (a && a.avis) || null, attendus: (p.attendus && p.attendus[String(an)]) || [] };
+  const connues = p.actions ? Object.entries(p.actions).filter(([k]) => !k.startsWith('_')).flatMap(([, v]) => v) : [];
+  return { dossier: `${perso.papiersFiscaux.racine}/${p.dossier}`, motif, ancienne: (a && SORTES[sorte].ancienne(a)) || null, attendus: (p.attendus && p.attendus[String(an)]) || [], connues };
 }
 
 /** télécharge un fichier par son id OneDrive, seulement s'il est dans le dossier de l'avis et suit son motif */
@@ -33,7 +43,7 @@ export async function telechargerAvis(/** @type {string} */ at, /** @type {strin
   if (!m.ok) throw new Error(`OneDrive ${m.status} (avis)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String((meta.parentReference && meta.parentReference.path) || '')).replace(/^\/drive\/root:\/?/, '');
-  if (parent !== r.dossier || !r.motif.test(meta.name)) throw new Error('fichier hors du dossier des avis');
+  if (parent !== r.dossier || !r.motif.test(meta.name)) throw new Error('fichier hors du dossier des papiers fiscaux');
   const c = await fetch(`${GRAPH}/items/${encodeURIComponent(id)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!c.ok) throw new Error(`OneDrive ${c.status} (contenu de l'avis)`);
   const octets = Buffer.from(await c.arrayBuffer());
@@ -42,14 +52,16 @@ export async function telechargerAvis(/** @type {string} */ at, /** @type {strin
 
 /**
  * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[] } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
- *   telecharger?: typeof telechargerAvis, maintenant?: Date }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[], connues?: string[] } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
+ *   telecharger?: typeof telechargerAvis, maintenant?: Date, sorte?: string }} [d]
  */
 export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
-  const r = d.reglages === undefined ? reglagesAvis(an) : d.reglages;
-  if (!r) return { ok: false, erreur: 'réglages papiersFiscaux.avis absents (config/perso.json)' };
+  const sorte = d.sorte || 'avis', S = SORTES[sorte];
+  if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
+  const r = d.reglages === undefined ? reglagesAvis(an, undefined, sorte) : d.reglages;
+  if (!r) return { ok: false, erreur: `réglages papiersFiscaux.${sorte} absents (config/perso.json)` };
   const faits = d.faits || creerFaits(stockageQgEtat());
   const tele = d.telecharger || telechargerAvis;
   // le serveur dit quel fichier est l'avis de l'exercice, jamais le robot
@@ -59,15 +71,15 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   for (const e of envoyes) if (e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'texte de l\'avis trop long : rien écrit' };
   // empreinte de chaque avis trouvé (téléchargé ici : un seul fichier par exercice d'ordinaire)
   const pdfs = await Promise.all(trouves.map((x) => tele(at, x.id, r)));
-  const cle = (/** @type {string} */ s) => cleDoc(s, VERSION_AVIS);
-  const [existants, actif] = await Promise.all([faits.lire(pdfs.map((p) => cle(p.empreinte))), faits.jeuActif('avis', an)]);
+  const cle = (/** @type {string} */ s) => cleDoc(s, S.version);
+  const [existants, actif] = await Promise.all([faits.lire(pdfs.map((p) => cle(p.empreinte))), faits.jeuActif(sorte, an)]);
   const aLire = trouves.map((x, i) => ({ ...x, empreinte: pdfs[i].empreinte, octets: pdfs[i].octets })).filter((x) => !existants.has(cle(x.empreinte)));
   /** @type {Map<string, { doc: [string, any], faits: [string, any][] }>} */ const nouveaux = new Map();
   for (const x of aLire) {
     const e = envoyes.find((y) => y.id === x.id);
     if (!e) continue;
     if (e.empreinte !== x.empreinte) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
-    const f = faitsAvis({ texte: e.texte, octetsSha: x.empreinte, nom: x.nom, id: x.id, modifie: x.modifie || null });
+    const f = S.faits({ texte: e.texte, octetsSha: x.empreinte, nom: x.nom, id: x.id, modifie: x.modifie || null });
     nouveaux.set(x.empreinte, { doc: f.doc, faits: f.faits });
   }
   const reste = aLire.filter((x) => !nouveaux.has(x.empreinte));
@@ -80,11 +92,11 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   for (const [i, x] of trouves.entries()) {
     const s = pdfs[i].empreinte, n = nouveaux.get(s);
     const dv = n ? n.doc[1] : existants.get(cle(s));
-    const l = n ? n.faits : (await faits.faitsDuDoc('avis', cle(s))).filter(([, y]) => y.texte_sha === dv.texte_sha);
+    const l = n ? n.faits : (await faits.faitsDuDoc(sorte, cle(s))).filter(([, y]) => y.texte_sha === dv.texte_sha);
     docs.push({ doc: cle(s), id: x.id, nom: x.nom, modifie: x.modifie || null, texte_sha: dv.texte_sha || null, faits: l });
   }
-  const manquant = trouves.length ? null : 'avis de l\'exercice introuvable dans le dossier des avis (documents rangés)';
-  const { jeu, fin } = jeuAvis(an, { docs, ancienne: r.ancienne, manquant, attendus: r.attendus || [] }, d.maintenant || new Date());
+  const manquant = trouves.length ? null : `${sorte} de l'exercice introuvable dans son dossier (documents rangés)`;
+  const { jeu, fin } = S.jeu(an, { docs, ancienne: r.ancienne, manquant, attendus: r.attendus || [], connues: r.connues || [] }, d.maintenant || new Date());
   const v = actif && actif.valeur;
   if (!nouveaux.size && v && actif.cle === jeu[0]) return { ok: true, deja: true, avis: trouves.length, champsLus: v.compteurs.champs_lus, attendus: v.compteurs.attendus, attendusLus: v.compteurs.attendus_lus, controlesJustes: v.compteurs.controles_justes, controlesFaux: v.compteurs.controles_faux, ecartsAncienne: v.compteurs.ecarts_ancienne, aProuver: v.a_prouver.length, complet: v.complet, ecrites: 0, ms: Date.now() - t0 };
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
