@@ -3,30 +3,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { lireCapitalRestant, controlePrets, LECTEURS_PRETS } from '../compta/preuves/prets-bilan.js';
+import { lireCapitalRestant, controlePrets, LECTEURS, lireEcheances } from '../compta/preuves/prets-bilan.js';
 import { liasseEntiere } from '../compta/preuves/liasse-entiere.js';
 import { rangerJugeLiasse, pretsPourLiasse, signaturePrets } from '../api/_compta_liasse_juge.js';
 import { depotMemoire } from '../api/_pieces.js';
 
 const ca = (/** @type {string} */ type, /** @type {string} */ d, /** @type {string} */ reste) => `${type.padEnd(33)}${d}       1,0000        100,00    90,00                        10,00                                           ${reste}`;
 const lcl = (/** @type {string} */ d, /** @type {string} */ reste, cols = 8, diff = '0,00', total = reste) => `ECH ${d}  ${['90,00', '10,00', '0,00', '0,00', '100,00', reste, diff, total, '1,00'].slice(0, cols).map((x) => x.padStart(12)).join('  ')}`;
-const TCA = ['Caractéristiques du prêt', ca('ECHEANCE', '05/11/2030', '1 200,00'), 'PAUSE                            05/12/2030     TEMPORAIRE', ca('ECHEANCE DIFFEREE', '05/12/2030', '1 210,00'), ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n');
+// relecture A-4 (M5) : échéance différée au format réel (un seul montant, le différé), lue par le lecteur commun des cases 156 et 294
+const caDiff = (/** @type {string} */ d, /** @type {string} */ x, /** @type {string} */ reste) => `${'ECHEANCE DIFFEREE'.padEnd(33)}${d}       1,0000                                ${x}                           ${reste}`;
+const TCA = ['Caractéristiques du prêt', ca('ECHEANCE', '05/11/2030', '1 200,00'), 'PAUSE                            05/12/2030     TEMPORAIRE', caDiff('05/12/2030', '10,00', '1 210,00'), ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n'); // inventé
 
 test('tableau Crédit Agricole : dernière échéance de l\'exercice, échéance différée comprise, ligne de pause ignorée', () => {
-  assert.deepEqual(lireCapitalRestant(TCA, 'ca', 2030), { ok: true, crd: 121000, differes: 0, date: '2030-12-05' });
-  assert.equal(LECTEURS_PRETS.ca('PAUSE   05/12/2030   TEMPORAIRE'), null);
+  // relecture A-4 (M5) : intérêts différés dus lus par le lecteur commun (au CA, ajoutés au restant imprimé)
+  assert.deepEqual(lireCapitalRestant(TCA, 'ca', 2030), { ok: true, crd: 121000, differes: 1000, date: '2030-12-05' });
+  assert.equal(lireEcheances(TCA, 'ca').ok, true, 'ligne de pause : information');
 });
 
 test('tableau LCL : 8 colonnes, capital restant = 6e montant, intérêts différés = 7e ; autre nombre de colonnes = rien lu', () => {
   const t = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67'), lcl('13/01/2031', '2 255,67')].join('\n');
   assert.deepEqual(lireCapitalRestant(t, 'lcl', 2030), { ok: true, crd: 234567, differes: 0, date: '2030-12-13' });
-  assert.deepEqual(LECTEURS_PRETS.lcl(lcl('13/12/2030', '2 345,67', 7)), { illisible: true, date: '2030-12-13' });
-  assert.deepEqual(LECTEURS_PRETS.lcl(lcl('13/12/2030', '2 345,67', 9)), { illisible: true, date: '2030-12-13' });
+  assert.match(/** @type {any} */ (lireEcheances([lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 7)].join('\n'), 'lcl')).raison, /2030-12-13.*illisibles/); // inventé
+  assert.match(/** @type {any} */ (lireEcheances([lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 9)].join('\n'), 'lcl')).raison, /2030-12-13.*illisibles/); // inventé
   assert.equal(lireCapitalRestant(lcl('13/12/2030', '1,00', 7), 'lcl', 2030).ok, false);
   // relecture G3 : intérêts différés (report d'échéances) : capital restant (6e) ≠ total restant (8e)
-  const d = [lcl('13/11/2030', '2 345,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n');
+  const d = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n'); // inventé
   assert.deepEqual(lireCapitalRestant(d, 'lcl', 2030), { ok: true, crd: 234567, differes: 7951, date: '2030-12-13' });
-  assert.equal(LECTEURS_PRETS.lcl('PAUSE 13/12/2030'), null, 'ligne qui n\'est pas une échéance : ignorée');
+  assert.equal(lireEcheances(t + '\nPAUSE 13/12/2030', 'lcl').ok, true, 'ligne datée sans montants : ignorée');
 });
 
 test('relecture G1 : une échéance aux montants illisibles rend le tableau illisible, jamais sautée', () => {
@@ -34,7 +37,6 @@ test('relecture G1 : une échéance aux montants illisibles rend le tableau illi
   const t = [ca('ECHEANCE', '05/11/2030', '1 300,00'), colle, ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n');
   const r = /** @type {any} */ (lireCapitalRestant(t, 'ca', 2030));
   assert.equal(r.ok, false); assert.match(r.raison, /05.*illisibles|2030-12-05/);
-  assert.deepEqual(LECTEURS_PRETS.ca(colle), { illisible: true, date: '2030-12-05' });
   const lclMal = [lcl('13/10/2030', '9,90'), lcl('13/11/2030', '9,00'), lcl('13/12/2030', '8,00', 7), lcl('13/01/2031', '7,00')].join('\n');
   assert.equal(lireCapitalRestant(lclMal, 'lcl', 2030).ok, false);
 });
@@ -43,7 +45,7 @@ test('tableau illisible : arrêté avant le 31/12, hors ordre, date impossible, 
   const raison = (/** @type {string} */ t, l = 'ca') => /** @type {any} */ (lireCapitalRestant(t, l, 2030)).raison;
   assert.match(raison(ca('ECHEANCE', '05/11/2030', '1 200,00')), /arrêté avant/);
   assert.deepEqual(lireCapitalRestant([ca('ECHEANCE', '05/10/2030', '90,00'), ca('ECHEANCE', '05/11/2030', '0,00')].join('\n'), 'ca', 2030), { ok: true, crd: 0, differes: 0, date: '2030-11-05' });
-  assert.match(raison([ca('ECHEANCE', '05/12/2030', '9,00'), ca('ECHEANCE', '05/11/2030', '10,00'), ca('ECHEANCE', '05/01/2031', '8,00')].join('\n')), /ordre/);
+  assert.match(raison([ca('ECHEANCE', '05/12/2030', '1 200,00'), ca('ECHEANCE', '05/11/2030', '1 110,00'), ca('ECHEANCE', '05/01/2031', '1 020,00')].join('\n')), /ordre/); // inventé
   assert.match(raison([ca('ECHEANCE', '31/02/2030', '9,00'), ca('ECHEANCE', '05/01/2031', '8,00')].join('\n')), /impossible/);
   assert.match(raison('rien'), /aucune échéance/);
   assert.match(raison(ca('ECHEANCE', '05/01/2031', '8,00')), /aucune échéance de l’exercice/);
@@ -51,7 +53,7 @@ test('tableau illisible : arrêté avant le 31/12, hors ordre, date impossible, 
   assert.match(raison([ca('ECHEANCE', '05/11/2030', '1 300,00'), ca('ECHEANCE', '05/12/2030', '1 250,00'), ca('ECHEANCE', '05/01/2031', '1 160,00')].join('\n')), /non enchaîné/);
   assert.match(raison([ca('ECHEANCE', '05/12/2030', '1 300,00'), ca('ECHEANCE', '05/01/2031', '1 210,00')].join('\n')), /non contrôlable/);
   assert.match(raison([ca('ECHEANCE', '05/11/2030', '1 300,00'), ca('ECHEANCE  DIFFEREE', '05/12/2030', '1 310,00'), ca('ECHEANCE', '05/01/2031', '1 210,00')].join('\n')), /non reconnue/);
-  assert.equal(lireCapitalRestant([ca('ECHEANCE DE', '05/11/2029', '1 300,00'), TCA].join('\n'), 'ca', 2030).ok, true, 'ligne d\'une autre année non reconnue : ignorée');
+  assert.equal(lireCapitalRestant([ca('ECHEANCE DE', '05/11/2029', '1 300,00'), TCA].join('\n'), 'ca', 2030).ok, false, 'relecture A-4 (G1) : ligne d\'une autre année lue et contrôlée, jamais sautée'); // inventé
   // frais en fin de ligne sans restant imprimé : enchaînement faux
   const sansReste = ca('ECHEANCE', '05/12/2030', '10,00');
   assert.equal(lireCapitalRestant([ca('ECHEANCE', '05/11/2030', '1 300,00'), sansReste, ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n'), 'ca', 2030).ok, false);
@@ -59,7 +61,7 @@ test('tableau illisible : arrêté avant le 31/12, hors ordre, date impossible, 
 });
 
 const PRETS = [{ id: 'p1', comptes: ['164001'] }, { id: 'p2', comptes: ['164002'] }, { id: 'p3', comptes: ['164003'] }, { id: 'p4', comptes: [] }, { id: 'p5', comptes: ['164005'] }, { id: 'p6', comptes: ['164006'] }, { id: 'p7', comptes: ['164007'] }];
-const TABLEAUX = [{ pret: 'p1', lecteur: 'ca', fichier: 'f1' }, { pret: 'p2', lecteur: 'ca', fichier: 'f2', cause_ecart: 'pause ignorée', source: 'accord de pause' }, { pret: 'p3', lecteur: 'ca', fichier: 'f3' },
+const TABLEAUX = [{ pret: 'p1', lecteur: 'ca', fichier: 'f1' }, { pret: 'p2', lecteur: 'ca', fichier: 'f2', cause_ecart: 'pause ignorée', source: 'accord de pause', sens_ecart: 'tableau>fec' }, { pret: 'p3', lecteur: 'ca', fichier: 'f3' },
   { pret: 'p5', lecteur: 'ca', quotePart: 'q', item: 'i5' }, { pret: 'p6', lecteur: 'ca', fichier: 'f6', cause_ecart: 'sans source' }, { pret: 'p7', lecteur: 'ca', fichier: 'f7' }];
 const LUS = { p1: { texte: TCA, sha256: 's1', fichier: 'f1' }, p2: { texte: TCA, fichier: 'f2' }, p3: { texte: TCA, fichier: 'f3' }, p5: { texte: TCA, fichier: 'i5' }, p6: { texte: TCA, fichier: 'f6' }, p7: { texte: 'rien', fichier: 'f7' }};
 
@@ -74,7 +76,7 @@ test('contrôle par prêt : égal = prouvée, écart avec cause et source = à c
   assert.equal(s.p6.statut, 'a-prouver', 'cause sans source = écart non expliqué');
   assert.equal(s.p7.statut, 'illisible');
   // intérêts différés lus à part, jamais ajoutés au restant
-  const dif = [lcl('13/11/2030', '2 345,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n');
+  const dif = [lcl('13/11/2030', '2 435,67'), lcl('13/12/2030', '2 345,67', 8, '79,51', '2 425,18'), lcl('13/01/2031', '2 255,67')].join('\n'); // inventé
   const rd = controlePrets({ an: 2030, prets: [PRETS[0]], tableaux: [{ pret: 'p1', lecteur: 'lcl', fichier: 'f1' }], lus: { p1: { texte: dif, fichier: 'f1' } }, soldes: { 164001: 234567 }, quotesParts: {} })[0];
   assert.equal(rd.statut, 'prouvee'); assert.equal(rd.differes, 7951);
   const q = controlePrets({ an: 2030, prets: [PRETS[4]], tableaux: TABLEAUX, lus: LUS, soldes: { 164005: 60500 }, quotesParts: { q: { taux: 0.5 } } });
@@ -138,10 +140,11 @@ test('config : chaque tableau déclaré nomme un prêt du classement, un lecteur
   const req = createRequire(import.meta.url);
   const prets = req('../config/classement.json').prets.map((/** @type {any} */ p) => p.id);
   for (const t of req('../config/liasses-deposees.json').lmnp['2025'].prets) {
-    assert.ok(prets.includes(t.pret), t.pret);
-    if (t.fichier || t.item) assert.ok(Object.hasOwn(LECTEURS_PRETS, t.lecteur), t.pret);
+    assert.ok(prets.includes(t.pretDe || t.pret), t.pret); // lot A-4 : document successif d'un prêt (pretDe)
+    if (t.fichier || t.item) assert.ok(LECTEURS.includes(t.lecteur), t.pret);
     assert.ok(!t.fichier || !/\d{5,}/.test(t.fichier), 'aucun numéro de contrat ni montant dans un chemin (dépôt public)');
     if (t.cause_ecart) { assert.ok(t.source, t.pret); assert.doesNotMatch(t.cause_ecart + t.source, /\d+,\d\d/, 'aucun montant (dépôt public)'); }
+    if (t.cause_interets) { assert.ok(t.source, t.pret); assert.doesNotMatch(t.cause_interets + t.source, /\d+,\d\d/, 'aucun montant (dépôt public)'); }
   }
 });
 

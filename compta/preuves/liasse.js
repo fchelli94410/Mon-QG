@@ -20,8 +20,9 @@
 //     ne peut pas créer ou augmenter un déficit) = dotation − part déductible (api/_lmnp_calculs.js › fiscalite) ; 352/354.
 import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
+import { controleInterets } from './prets-interets.js';
 
-export const VERSION_LIASSE = 'liasse-2';
+export const VERSION_LIASSE = 'liasse-3'; // relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
 export const HORS_LOT_LIASSE = [
@@ -107,12 +108,14 @@ const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includ
  * @param {{ an: number, fec: any[], ecarts: any, verdicts: { ligne: string, verdict: string }[], lignes: any[], pieces: any[], acceptes: { source: string, statut: string }[],
  *   juge: { texte: string, fichier: string, sha256: string, accuse?: string|null, plus_recentes?: string[] } | null, biensQuotePart?: string[], journauxOuverture?: string[], regles: any[],
  *   sources?: Record<string, { prouvee: boolean, raison: string }>,
- *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null }} e
+ *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null,
+ *   prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
+ * prets (lot A-4) : entrées du contrôle des intérêts par prêt (api/_compta_liasse_juge.js › pretsPourLiasse) ; absent = 661 à prouver
  * fiscal (lot 29) : ard = stock d'amortissements non déduits au début (ligne H de l'état 39 C de l'an dernier, lu sur la plaquette
  * N-1, euros) ; regime = régime d'imposition lu sur l'accusé de dépôt ; reintegrer / deduire = totalisations lues sur les annexes
  * « Divers à réintégrer / à déduire » du juge (null = non lues).
  */
-export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, acceptes, juge, biensQuotePart = [], journauxOuverture = [], regles, sources = {}, fiscal: fis = null }) {
+export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, acceptes, juge, biensQuotePart = [], journauxOuverture = [], regles, sources = {}, fiscal: fis = null, prets = null }) {
   const aDe = (/** @type {string} */ d) => String(d || '').startsWith(`${an}-`), ouv = new Set(journauxOuverture);
   // comptes du FEC de l'exercice (à-nouveaux exclus), au format de classer
   /** @type {Record<string, { debit: number, credit: number, lib: string }>} */ const comptes = {};
@@ -128,6 +131,9 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
   const qp = new Set(biensQuotePart);
   const sourcesAProuver = new Set((acceptes || []).filter((x) => x && x.statut === 'a-prouver').map((x) => x.source));
   const parCompte = new Map(((ecarts && ecarts.comptes) || []).map((/** @type {any} */ x) => [x.compte, x]));
+  // lot A-4 : intérêts d'emprunt (661) jugés avec leur prêt : tableau d'amortissement contre les écritures attribuées au prêt
+  const interets = prets ? controleInterets({ an, ...prets, fec }) : null;
+  const pretDe = new Map(interets ? interets.prets.flatMap((/** @type {any} */ x) => x.ecritures.map((/** @type {string} */ c) => [c, x])) : []);
   /** @type {Map<string, { statuts: string[], causes: any[], nonProuve: number }>} */ const preuve = new Map();
   const ajout = (/** @type {string} */ c, /** @type {string} */ statut, /** @type {any} */ cause, /** @type {number} */ montant) => {
     const p = preuve.get(c) || { statuts: [], causes: [], nonProuve: 0 }; preuve.set(c, p);
@@ -156,7 +162,9 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
     for (const x of ((ecarts && ecarts.ecarts) || []).filter((/** @type {any} */ y) => y.compte === c && y.sens === 'fec')) {
       couvert += x.montant;
       const cause = { ecriture: x.cle, libelle: x.libelle, cause: x.cause };
-      if (x.statut === 'autre-etape') {
+      const pr = x.statut === 'autre-etape' ? pretDe.get(x.cle) : null;
+      if (pr) ajout(c, pr.statut, { ...cause, pret: pr.pret, cause: `prêt ${pr.pret} : ${pr.cause}` }, pr.statut === 'prouvee' ? 0 : x.montant);
+      else if (x.statut === 'autre-etape') {
         if (/^(28|68)/.test(c)) ajout(c, 'lu-cabinet', cause, x.montant);
         // source de l'étape 3 : jeu actif complet et égal au FEC de ses comptes (sources), sans écart « a-prouver » inscrit ; chaque
         // écriture du FEC est prise par une seule source (ecarts.js › source) : deux sources d'un même bien ne s'additionnent jamais
@@ -234,7 +242,8 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
     else if (juge && ((juge.plus_recentes || []).length || !juge.accuse)) s.push('juge-a-verifier');
     else if (j !== cab) s.push('correspondance-a-verifier');
     const statut = pire(s), c = causes[k] || [];
-    return { formulaire: '2033-B', case: k, cabinet: cab, juge: j, prouve_centimes: P[k] ?? 0, fec_centimes: C[k] ?? 0, statut, causes: c.slice(0, 30), nb_causes: c.length };
+    const det = k === '294' ? { tableau_centimes: interets ? interets.tableau_centimes : null, prets: interets ? interets.prets : [] } : {};
+    return { formulaire: '2033-B', case: k, cabinet: cab, juge: j, prouve_centimes: P[k] ?? 0, fec_centimes: C[k] ?? 0, statut, causes: c.slice(0, 30), nb_causes: c.length, ...det };
   });
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, 0]));
   for (const x of cases) compte[x.statut]++;

@@ -429,7 +429,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
         const etatSources = await etatDesSources(faitsDe(depot), SOURCES_INTER, an); // sources de l'étape 3 (liasse-entiere.js)
         const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ECARTS_ACCEPTES,
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
-          biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu });
+          biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu, prets: pretsPourLiasse(an, jr) });
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });
         fusionnerLiasse(l, ent, acc);
         await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, prets_sig: jr ? jr.sig || null : null, ...l });
@@ -487,7 +487,7 @@ async function lignesFec(depot, an) {
   if (!actif || !actif.valeur || !actif.valeur.doc) return null;
   const fs = await faits.faitsDuDoc('fec', actif.valeur.doc, { max: 50000 });
   if (Number.isInteger(actif.valeur.lignes) && fs.length !== actif.valeur.lignes) throw new Error(`FEC : ${fs.length} faits lus pour ${actif.valeur.lignes} lignes du jeu`);
-  return { jeu: actif.cle, lignes: fs.map(([cle, v]) => ({ cle, journal: v.journal_fec, date: v.date, compte: v.compte_fec, libelle: v.libelle_imprime, debit: v.champs.debit, credit: v.champs.credit, piece_date: v.champs.piece_date })) };
+  return { jeu: actif.cle, lignes: fs.map(([cle, v]) => ({ cle, journal: v.journal_fec, date: v.date, compte: v.compte_fec, libelle: v.libelle_imprime, debit: v.champs.debit, credit: v.champs.credit, piece_date: v.champs.piece_date, ecriture: v.champs.ecriture_num ?? null })) };
 }
 
 /** une ligne envoyée par le robot, contrôlée @param {any} l */

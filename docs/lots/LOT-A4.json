@@ -1,0 +1,12 @@
+{
+  "lot": "A4",
+  "objet": "prêts LMNP 2025 : intérêts et capital lus sur les tableaux d'amortissement, cases 156 et 294 (actions 18 à 21)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), codé par ses agents af2df303466c95184 et aaeb79f23dfd310e9",
+  "relecteur": "agent relecteur indépendant a1cdb64e8c496e369",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "da263faa7b028dfb87397306ac20564e793aebc0",
+  "relu": "141b1c0dd73efb6de2c5e386797abe5cd785b7a0",
+  "rapport": "docs/lots/LOT-A4-relecture.md",
+  "rapport_sha256": "8dee8c6d640eef6efca8a9aa67fd1ae6459a3a8a05b2618ca31d812e0361568e"
+}

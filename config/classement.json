@@ -76,40 +76,46 @@
    "bien": "arles",
    "comptes": [
     "164100"
-   ]
+   ],
+   "refFec": "ARLES_CA"
   },
   {
    "id": "courbevoie-ca-1",
    "bien": "courbevoie",
    "comptes": [
     "164120"
-   ]
+   ],
+   "refFec": "\\b\\d{5}19\\b|COURBEVOIE 19\\b"
   },
   {
    "id": "courbevoie-ca-2",
    "bien": "courbevoie",
    "comptes": [
     "164121"
-   ]
+   ],
+   "refFec": "\\d{5}20_COURBEVOIE|\\bN \\d{5}20\\b"
   },
   {
    "id": "le-havre-lcl",
    "bien": "le-havre",
    "comptes": [
     "164110"
-   ]
+   ],
+   "refFec": "LE_HAVRE_LCL"
   },
   {
    "id": "montevrain-lcl",
    "bien": "montevrain",
    "comptes": [
     "164130"
-   ]
+   ],
+   "refFec": "\\bLCL_[A-Z0-9]+\\b"
   },
   {
    "id": "saint-maurice-bred",
    "bien": "saint-maurice",
-   "comptes": []
+   "comptes": [],
+   "refFec": "ST MAURICE"
   }
  ],
  "quotesParts": {
@@ -122,6 +128,10 @@
    "taux": null,
    "source": null,
    "raison": "part du studio LMNP dans les appels de charges de Montévrain : à lire sur l'appel de fonds par lot (tantièmes du lot)"
+  },
+  "montevrain-pret": {
+   "taux": 0.2794,
+   "source": "attestation de vente VEFA (prix par lot) : prix du lot 76 (studio) / prix total des lots de l'acte, arrondi à 27,94 % ; même taux que le cabinet, vérifié au centime sur l'assurance de prêt 2025 (étape 5, prets-2025.md, commit 9e8ce73c du 20/12/2026)"
   }
  },
  "regles": [
@@ -538,7 +548,7 @@
    "libelle": "Assu\\. Caae Pr[êe]t",
    "categorie": {
     "type": "piece",
-    "raison": "assurance emprunteur CAAE : prêt couvert lu sur le certificat d'adhésion"
+    "raison": "assurance emprunteur CAAE : à prouver, aucun certificat d'adhésion rangé ne nomme le prêt couvert (documents rangés lus le 20/12/2026 ; ordre du 21/12/2026 : aucune nouvelle recherche pour 2025)"
    },
    "source": "Assurance emprunteur : charge du prêt qu'elle couvre (pièce : certificat)."
   },
@@ -575,9 +585,9 @@
    "libelle": "CACI NON LIFE",
    "categorie": {
     "type": "piece",
-    "raison": "assurance emprunteur CACI : prêt couvert lu sur la lettre annuelle"
+    "raison": "assurance emprunteur CACI : à prouver, aucun certificat rangé ne nomme le prêt couvert (les 2 lettres annuelles rangées ne disent ni montant ni prêt ; ordre du 21/12/2026 : aucune nouvelle recherche pour 2025)"
    },
-   "source": "Assurance emprunteur LCL : la lettre annuelle dit le prêt."
+   "source": "Assurance emprunteur LCL : charge du prêt qu'elle couvre ; pièce attendue : certificat d'adhésion qui nomme le prêt (les lettres annuelles rangées ne le disent pas)."
   },
   {
    "id": "assur-hab-lcl",

@@ -23,7 +23,10 @@
           "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : la pause d'une échéance (juillet) accordée par la banque est ignorée, le capital remboursé au FEC est trop haut",
           "source": "accord de pause du 11/06/2025 et tableau d'amortissement édité le 26/10/2026 (étape 5, prets-2025.md)",
           "item": "01FRNT2NOYIMJ6NT6NOVEKYC2BVCDBXFQJ",
-          "document": "tableau d'amortissement CA d'Arles édité le 26/10/2026 (dossier « 115-Arles - André Benoît/1 - Achat, prêt et gros travaux »)"
+          "document": "tableau d'amortissement CA d'Arles édité le 26/10/2026 (dossier « 115-Arles - André Benoît/1 - Achat, prêt et gros travaux »)",
+          "cause_interets": "le cabinet a passé 12 échéances pleines en 2025 d'après le tableau d'origine (pause de juillet ignorée) : sur le tableau après pause les intérêts sont décalés (ceux de juillet différés puis payés avec l'échéance d'août, échéances suivantes sur un restant dû plus haut) ; écart de quelques euros, intérêts du FEC trop bas",
+          "sens_interets": "tableau>fec",
+          "sens_ecart": "tableau>fec"
         },
         {
           "pret": "le-havre-lcl",
@@ -31,7 +34,10 @@
           "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : le report de deux échéances (juin et juillet) accordé par la banque est ignoré, le capital remboursé au FEC est trop haut",
           "source": "tableau après report d'échéance du 12/06/2025 et tableau édité le 03/11/2026 (étape 5, prets-2025.md)",
           "item": "01FRNT2NLMHYPDV6AC7FDIMJTX44HFH6PW",
-          "document": "tableau d'amortissement LCL du Havre édité le 03/11/2026 (dossier « 111-Le Havre - Raspail/1 - Achat, prêt et gros travaux »)"
+          "document": "tableau d'amortissement LCL du Havre édité le 03/11/2026 (dossier « 111-Le Havre - Raspail/1 - Achat, prêt et gros travaux »)",
+          "cause_interets": "le cabinet a passé 12 échéances pleines en 2025 d'après le tableau d'origine (report de juin et juillet ignoré) : sur le tableau après report les intérêts sont décalés (intérêts des échéances reportées différés puis payés à partir d'août, échéances suivantes sur un restant dû plus haut) ; écart de quelques euros, intérêts du FEC trop bas",
+          "sens_interets": "tableau>fec",
+          "sens_ecart": "tableau>fec"
         },
         {
           "pret": "courbevoie-ca-1",
@@ -46,9 +52,46 @@
           "document": "tableau d'amortissement CA de Courbevoie (2e prêt) édité le 26/10/2026 (même dossier)"
         },
         {
-          "pret": "montevrain-lcl",
+          "pret": "montevrain-lcl-2022",
+          "pretDe": "montevrain-lcl",
+          "lecteur": "lcl",
+          "quotePart": "montevrain-pret",
+          "periode": {
+            "au": "2025-06-30"
+          },
+          "item": "01FRNT2NKFUY753VE3QZBYCW2XIU26QDT4",
+          "cause_interets": "base d'intérêts du cabinet sans source : ses écritures 661 ne sont pas les intérêts des tableaux 2025 de la banque × part du studio (même taux que le cabinet, vérifié sur l'assurance)",
+          "source": "tableaux LCL du 07/07/2022 (janv.-juin), du report du 12/06/2025 (juil.-nov.) et du nouveau prêt du 18/12/2025 (départ le 07/11/2025) ; étape 5, prets-2025.md",
+          "document": "tableau d'amortissement LCL du 07/07/2022 (studio + F2), échéances jusqu'au report de juin 2025 (dossier « 114-Montévrain/5 - Commun studio + F2/1 - Achat et prêt »)",
+          "sens_interets": "tableau<fec"
+        },
+        {
+          "pret": "montevrain-lcl-report",
+          "pretDe": "montevrain-lcl",
+          "lecteur": "lcl",
+          "quotePart": "montevrain-pret",
+          "periode": {
+            "du": "2025-07-01",
+            "au": "2025-11-07"
+          },
+          "fichier": "01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/1 - Achat et prêt/2025-06-12 - Tableau amortissement prêt LCL (studio + F2) - report échéance - Montévrain.pdf",
+          "document": "tableau LCL après report d'échéance du 12/06/2025 (même dossier) ; mise en page pas encore vue : illisible si elle n'est pas celle des tableaux LCL « ECH »"
+        },
+        {
+          "pret": "montevrain-lcl-nouveau",
+          "pretDe": "montevrain-lcl",
+          "lecteur": "lcl-num",
+          "quotePart": "montevrain-pret",
+          "periode": {
+            "du": "2025-11-08"
+          },
+          "item": "01FRNT2NMIJUOCRTK4BZCZYWDPP5DS7KLH",
+          "document": "tableau du nouveau prêt LCL édité le 18/12/2025 (date de départ imprimée, contrôlée : période à partir du lendemain ; franchise de 12 mois ; même dossier)"
+        },
+        {
+          "pret": "saint-maurice-bred",
           "lecteur": null,
-          "quotePart": "montevrain-pret"
+          "raison": "à prouver : pièce à fournir : l’attestation d’intérêts 2025 de la banque (BRED), à relire (celle du 19/11/2026 citée au débrief du 25/11 n'est pas relue) ; aucun tableau d'amortissement BRED couvrant 2025 rangé (rectificatif de 2016 dépassé, rectificatif du 09/01/2026 à partir de décembre 2026) et les relevés BRED ne donnent que l'échéance totale, sans les intérêts ; échéance de décembre impayée au 31/12 (dette) ; part privée à prouver (action 25)"
         }
       ]
     }
