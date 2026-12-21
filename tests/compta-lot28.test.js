@@ -51,11 +51,19 @@ test('lecture : colonne N seule, parenthèses = négatif, code de 2e colonne, ca
 });
 
 test('lecture : deux nombres en colonne N pour une case = illisible ; total lu ≠ somme des cases = illisible', () => {
-  const deux = BASE.map((l) => (/ 242/.test(l) ? `${pad('      Autres charges externes 242', 60)}${'5'.padStart(8)}${'600'.padStart(10)}${'500'.padStart(22)}` : l));
+  const deux = BASE.map((l) => (/ 242/.test(l) ? L('      Autres charges externes 242', '5 600 1', '500') : l));
   assert.ok(lireCases2033B(PAGE(deux)).illisibles.includes('242'));
   const faux = BASE.map((l) => (/ 264/.test(l) ? L('      Total des charges (II) 264', '1 500', '1 190') : l));
   const r = lireCases2033B(PAGE(faux));
   assert.ok(r.illisibles.includes('264')); assert.equal(r.cases['264'], undefined);
+});
+
+test('lecture : nombre égal à un code de 2e colonne au bord de la colonne N = montant ; grand nombre qui déborde à gauche de l\'en-tête N = lu', () => {
+  const r = lireCases2033B(PAGE(BASE.map((l) => (/ 244/.test(l) ? L('      Impôts, taxes 244', '350', '90') : / 254/.test(l) ? L('      Dotations aux amortissements 254', '450', '600') : l))));
+  assert.equal(r.cases['244'], 350); assert.equal(r.cases['254'], 450); assert.deepEqual(r.illisibles, []);
+  const g = BASE.map((l) => (/ 218/.test(l) ? `${pad('      Production vendue services 218', 60)}${'1 000 000 000 000'.padStart(18)}${'900'.padStart(22)}` : l));
+  const lu = lireCases2033B(PAGE(g));
+  assert.equal(lu.cases['218'], 1000000000000);
 });
 
 test('lecture : page sans 2033-B ou sans en-têtes N / N-1 = erreur, aucune case', () => {
@@ -77,9 +85,9 @@ const ECARTS = {
     { cle: 'd', sens: 'fec', compte: '681100', montant: 70000, statut: 'autre-etape', cause: 'dotation' },
   ],
 };
-const JUGE = { texte: PAGE(BASE), fichier: 'x.pdf', sha256: 'f'.repeat(64) };
+const JUGE = { texte: PAGE(BASE), fichier: 'x.pdf', sha256: 'f'.repeat(64), accuse: 'accusé fictif' };
 const base = (/** @type {any} */ o = {}) => liasse2033B({ an: 2025, fec: FEC, ecarts: ECARTS, verdicts: [{ ligne: 'b1', verdict: 'reliee' }, { ligne: 'b2', verdict: 'reliee' }],
-  lignes: [{ id: 'b1', bien: 'b' }, { id: 'b2', bien: 'b' }], pieces: [{ cle: 'p1', bien: 'b' }], acceptes: [], juge: JUGE, journauxOuverture: ['AN'], regles: REGLES, ...o });
+  lignes: [{ id: 'b1', bien: 'b' }, { id: 'b2', bien: 'b' }], pieces: [{ cle: 'p1', bien: 'b' }], acceptes: [], juge: JUGE, journauxOuverture: ['AN'], regles: REGLES, sources: { src: { prouvee: true, raison: '' } }, ...o });
 const cas = (/** @type {any} */ r, /** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
 
 test('case prouvée : banque reliée à sa pièce, pièce reliée, source sans écart à prouver ; à-nouveaux exclus', () => {
@@ -89,8 +97,11 @@ test('case prouvée : banque reliée à sa pièce, pièce reliée, source sans �
   assert.equal(cas(r, '254').statut, 'lu-cabinet', 'dotations : tableau du cabinet, pas prouvé par pièces');
   assert.equal(cas(r, '232').statut, 'prouvee'); assert.equal(cas(r, '264').statut, 'lu-cabinet', 'le total hérite du pire');
   assert.equal(cas(r, '310').cabinet, -500); assert.equal(cas(r, '318').cabinet, 500, 'CGI 39 C II : dotation non déductible = 700 − 200');
-  assert.equal(cas(r, '314').cabinet, 500); assert.equal(cas(r, '352').cabinet, 0);
-  assert.equal(r.juge.depot, 'à vérifier : aucun accusé de dépôt de cette version lu');
+  assert.equal(cas(r, '314').cabinet, 500); assert.equal(cas(r, '318').statut, 'lu-cabinet');
+  assert.equal(cas(r, '352').statut, 'hors-lot'); assert.equal(cas(r, '350').statut, 'hors-lot');
+  assert.match(r.juge.depot, /accusé de dépôt lu/);
+  const sans = base({ juge: { ...JUGE, accuse: null } });
+  assert.equal(cas(sans, '242').statut, 'juge-a-verifier'); assert.match(sans.juge.depot, /à vérifier/);
 });
 
 test('ligne de banque rapprochée sans pièce reliée = a-prouver, montant hors du prouvé', () => {
@@ -104,6 +115,29 @@ test('source de l\'étape 3 avec un écart « a-prouver » inscrit : ses écritu
   const r = base({ acceptes: [{ source: 'src', statut: 'a-prouver' }, { source: 'autre', statut: 'accepte' }] });
   assert.equal(cas(r, '218').statut, 'a-prouver'); assert.equal(cas(r, '218').prouve_centimes, 0);
   assert.equal(cas(r, '310').statut, 'a-prouver');
+});
+
+test('source de l\'étape 3 sans jeu complet égal au FEC : à prouver avec la raison', () => {
+  const r = base({ sources: { src: { prouvee: false, raison: 'jeu incomplet' } } });
+  assert.equal(cas(r, '218').statut, 'a-prouver'); assert.match(cas(r, '218').causes[0].cause, /jeu incomplet/);
+  assert.equal(cas(base({ sources: {} }), '218').statut, 'a-prouver');
+});
+
+test('318 hors lot si le résultat avant amortissements dépasse la dotation (stock 39 C de l\'an dernier nécessaire)', () => {
+  const fec = FEC.map((l) => (l.cle === 'v' ? E('v', '706000', 0, 300000) : l));
+  const ec = { ...ECARTS, ecarts: ECARTS.ecarts.map((x) => (x.cle === 'v' ? { ...x, montant: -300000 } : x)) };
+  const r = base({ fec, ecarts: ec });
+  assert.equal(cas(r, '318').statut, 'hors-lot');
+});
+
+test('rapprochement sans ligne ni pièce gardée (reste d\'egal non nul) : à prouver', () => {
+  const ec = { ...ECARTS, comptes: ECARTS.comptes.map((c) => (c.compte === '606000' ? { ...c, rapprochees: [{ ligne: 'b1', montant: 50000 }] } : c)) };
+  assert.equal(cas(base({ ecarts: ec }), '242').statut, 'a-prouver');
+});
+
+test('compte du FEC non classé : totaux en correspondance-a-verifier', () => {
+  const r = base({ fec: [...FEC, E('z', '609999', 100, 0)], regles: REGLES.map((x) => ({ ...x, p: x.p.filter((y) => !'609999'.startsWith(y)) })) });
+  assert.deepEqual(r.non_classes, ['609999']); assert.equal(cas(r, '264').statut, 'correspondance-a-verifier');
 });
 
 test('quote-part non prouvée : banque ou pièce du bien = a-prouver', () => {
@@ -172,6 +206,11 @@ test('juge : empreinte renvoyée par le robot fausse = refusé ; page rangée si
     assert.equal((await rangerJugeLiasse('jeton', 2025, { octetsSha: sha, page: 'DGFiP N° 2033-B-SD' }, d)).rangee, true);
     assert.equal(d.etat.get('base-juge-liasse:2025').sha256, sha);
     assert.equal((await rangerJugeLiasse('jeton', 2025, {}, d)).deja, true);
+    // plaquette plus récente ajoutée après le rangement : vue au passage suivant, sans relire le PDF
+    const nom = String(createRequire(import.meta.url)('../config/liasses-deposees.json').lmnp['2025'].motif);
+    globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ u) => (u.includes(':/children') ? { ok: true, json: async () => ({ value: [{ name: `2099-01-01 - ${nom}.pdf` }] }) } : { ok: true, status: 200, arrayBuffer: async () => octets }));
+    assert.equal((await rangerJugeLiasse('jeton', 2025, {}, d)).plus_recentes, 1);
+    assert.equal(d.etat.get('base-juge-liasse:2025').plus_recentes.length, 1);
     assert.equal((await rangerJugeLiasse('jeton', 1999, {}, d)).absent, true);
   } finally { globalThis.fetch = avant; }
 });
@@ -186,7 +225,7 @@ test('câblage : robot → base-liasse → chercher_base table liasse (périmée
   const jeu = cleJeu('fec', an, jeuV);
   await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: sha }],
     [f1, v], [jeu, jeuV], [cleFin('fec', an, new Date(`${an}-12-31T10:00:00Z`)), { jeu, version_code: 'fec-1', lignes: 1 }]]);
-  d.etat.set(`base-juge-liasse:${an}`, { fichier: 'x.pdf', sha256: 'f'.repeat(64), accuse: null, plus_recentes: [], page: PAGE(BASE) });
+  d.etat.set(`base-juge-liasse:${an}`, { fichier: 'x.pdf', sha256: 'f'.repeat(64), accuse: 'fictif', plus_recentes: [], page: PAGE(BASE) });
   const r = await rangerBanque({ an, lignes: [{ id: 'b1', compte: 'banque1', date: `${an}-03-04`, montant: -5000, libelle: 'ACHAT', regle: 'r', type: 'lmnp', pcg: '606000' }] },
     { depot: d, porte: async () => {}, maintenant: () => `${an}-12-20T10:00:00.000Z` });
   assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.erreur_liasse, undefined);
@@ -198,6 +237,10 @@ test('câblage : robot → base-liasse → chercher_base table liasse (périmée
   assert.equal(c.nombre, l.cases.length); assert.ok(c.hors_lot.length >= 4);
   assert.ok(c.lignes.every((/** @type {any} */ x) => x.statut === 'prouvee' || x.montant === null), 'aucun montant non prouvé rendu');
   assert.equal((await chercherBase({ table: 'liasse', an, statut: 'a-prouver' }, { depot: d })).lignes.every((/** @type {any} */ x) => x.statut === 'a-prouver'), true);
+  assert.ok(c.lignes.every((/** @type {any} */ x) => !('prouve_centimes' in x)), 'montant prouvé rendu seulement pour une case prouvée');
+  const jg = d.etat.get(`base-juge-liasse:${an}`); d.etat.set(`base-juge-liasse:${an}`, { ...jg, sha256: 'e'.repeat(64) });
+  assert.match((await chercherBase({ table: 'liasse', an }, { depot: d })).erreur, /liasse déposée/);
+  d.etat.set(`base-juge-liasse:${an}`, jg);
   const b = d.etat.get(`base-banque:${an}`); d.etat.set(`base-banque:${an}`, { ...b, maj: 'autre' });
   assert.match((await chercherBase({ table: 'liasse', an }, { depot: d })).erreur, /à vérifier/);
 });

@@ -47,7 +47,12 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase()) {
   const sha = crypto.createHash('sha256').update(octets).digest('hex');
   const cle = `base-juge-liasse:${an}`, deja = await depot.etatLire(cle);
   if (!corps || !corps.page) {
-    if (deja && deja.sha256 === sha) return { ok: true, deja: true };
+    if (deja && deja.sha256 === sha) {
+      // relecture lot 28 : une plaquette plus récente ajoutée après le rangement est vue à chaque passage
+      const recentes = cfg.dossier ? plusRecentes(await nomsDuDossier(at, cfg.dossier), cfg) : [];
+      if (JSON.stringify(recentes) !== JSON.stringify(deja.plus_recentes || [])) await depot.etatEcrire(cle, { ...deja, plus_recentes: recentes });
+      return { ok: true, deja: true, plus_recentes: recentes.length };
+    }
     return { ok: true, deja: false, nom: cfg.fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
   }
   if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
