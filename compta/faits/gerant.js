@@ -101,7 +101,7 @@ export function faitsGerant(f) {
     const dans = [], hors = [];
     // nombres que MONTANT ne lit pas (toute ligne, en-tête compris) : faits « illisible » (comptés hors_colonne par le jeu)
     const lus = [...ligne.matchAll(MONTANT)].map((m) => [/** @type {number} */ (m.index), /** @type {number} */ (m.index) + m[0].length]);
-    for (const x of ligne.matchAll(SUSPECT)) { const a = /** @type {number} */ (x.index), b = a + x[0].length; if (!lus.some(([u, v]) => u < b && a < v)) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + a, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { illisible: 1 }, texte_sha: texteSha }]); }
+    for (const x of ligne.matchAll(SUSPECT)) { const a = /** @type {number} */ (x.index), b = a + x[0].length; if (!lus.some(([u, v]) => u < b && a < v) && !BASE_APRES.test(ligne.slice(b))) faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + a, version: VERSION_GERANT }), { libelle_imprime: propre(ligne), champs: { illisible: 1 }, texte_sha: texteSha }]); }
     for (const m of ligne.matchAll(MONTANT)) {
       const fin = /** @type {number} */ (m.index) + m[0].length;
       const proches = [...colonnes].sort((a, b) => Math.abs(a.fin - fin) - Math.abs(b.fin - fin));
@@ -112,7 +112,7 @@ export function faitsGerant(f) {
       else if (!BASE_APRES.test(ligne.slice(fin)) && !BASE_AVANT.test(ligne.slice(0, m.index))) hors.push(m);
     }
     // lot 3d : montant imprimé hors de toute colonne (ou sur une ligne d'en-tête) = fait « hors_colonne », compté par le jeu
-    for (const m of hors) { const v = signeDouteux(ligne, m) ? null : montant(m[1]); const neg = negatif(ligne, m); faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(ligne), ...(v != null && Number.isInteger(v) ? { montant: neg ? -v : v } : {}), champs: { hors_colonne: 1 }, texte_sha: texteSha }]); }
+    for (const m of hors) { const v = signeDouteux(ligne, m) ? null : montant(m[1]); const neg = negatif(ligne, m); faits.push([cleFait({ type: 'gerant', sha: f.octetsSha, position: pos + /** @type {number} */ (m.index), version: VERSION_GERANT }), { libelle_imprime: propre(ligne), ...(v != null && Number.isInteger(v) ? { montant: neg ? -v : v } : {}), champs: { hors_colonne: 1, valeur_imprimee: m[1] }, texte_sha: texteSha }]); }
     const d = DATE.exec(ligne.trim());
     const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null;
     if (!dans.length) {
@@ -148,11 +148,11 @@ export function faitsGerant(f) {
 export function jeuGerant(an, docs, source, maintenant) {
   const r = source.faits || {};
   if (r.annee !== 'periode' || !r.bien || !r.sections || !Array.isArray(r.colonnes)) throw new Error(`${source.id} : règles des faits absentes de la configuration (annee, bien, sections, colonnes)`);
-  const re = (/** @type {string} */ x) => new RegExp(x, 'i');
+  const re = (/** @type {string} */ x, f = '') => new RegExp(x, 'i' + f);
   const sensDe = new Map(/** @type {[string, string][]} */ (r.colonnes));
   const sections = Object.entries(/** @type {Record<string, string>} */ (r.sections)).map(([k, v]) => [k, re(v)]);
   const lignes = [], aProuver = [];
-  let horsSection = 0, sansSens = 0, exclus = 0, horsExercice = 0, horsColonne = 0;
+  let horsSection = 0, sansSens = 0, exclus = 0, horsExercice = 0, horsColonne = 0, mentions = 0;
   const tries = [...docs].sort((a, b) => a.nom.localeCompare(b.nom) || a.doc.localeCompare(b.doc));
   const vus = new Set();
   /** @type {Map<string, string>} */ const mois = new Map(); // période → 1er document lu
@@ -173,6 +173,9 @@ export function jeuGerant(an, docs, source, maintenant) {
     const parPosition = [...d.faits].sort(([a], [b]) => Number(/:o(\d+):/.exec(a)?.[1]) - Number(/:o(\d+):/.exec(b)?.[1]));
     for (const [cle, v] of parPosition) {
       // lot 3d : montants hors colonne, illisibles ou sur une ligne masquée (identifiant) : comptés, le jeu n'est plus « complet »
+      // lot 3f : montant hors colonne dont la valeur est celle d'une mention imprimée du libellé (motif config « mention », ex. solde
+      // du compte d'un locataire) : compté à part (mentions), jamais une ligne ni un mouvement du propriétaire
+      if (v.champs && v.champs.hors_colonne && r.mention && typeof v.champs.valeur_imprimee === 'string' && [...v.libelle_imprime.matchAll(re(r.mention, 'g'))].some((x) => x[1] === v.champs.valeur_imprimee)) { mentions++; continue; }
       if (v.champs && (v.champs.hors_colonne || v.champs.illisible)) { horsColonne++; continue; }
       if (v.champs && (v.champs.nombres_masques !== undefined || v.champs.lignes_masquees !== undefined)) { horsColonne += (v.champs.nombres_masques || 0) + (v.champs.lignes_masquees || 0); continue; }
       if (v.champs && v.champs.titre) { const s = sections.find(([, x]) => /** @type {RegExp} */ (x).test(v.libelle_imprime)); if (s) classe = /** @type {string} */ (s[0]); continue; }
@@ -209,7 +212,7 @@ export function jeuGerant(an, docs, source, maintenant) {
   const contenu = {
     regle: 'compte rendu de gérant : exercice = période AAAA-MM du nom du fichier ; classe = dernier titre imprimé qui correspond à une section de la config (ou « report » / « solde » / exclu selon le libellé) ; sens = titre de la colonne imprimée (config) ; un même PDF compté une fois ; chaque solde imprimé = crédits − débits lus depuis le précédent, sinon à prouver ; mois absent ou en double = à prouver ; montant hors colonne, illisible ou masqué = compté (hors_colonne) ; ligne « controlee » = débit ou crédit d\'un compte rendu dont les soldes imprimés égalent les lignes lues',
     version_code: VERSION_GERANT, source: source.id, config: { faits: r }, docs: tries.map((d) => ({ doc: d.doc, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha || null })),
-    lignes, totaux, totaux_controles: totauxControles, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, exclus, hors_exercice: horsExercice
+    lignes, totaux, totaux_controles: totauxControles, a_prouver: aProuver, hors_section: horsSection, sans_sens: sansSens, hors_colonne: horsColonne, mentions, exclus, hors_exercice: horsExercice
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(source.id, an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin(source.id, an, maintenant), { jeu: jeu[0], version_code: VERSION_GERANT, lignes: lignes.length }]);

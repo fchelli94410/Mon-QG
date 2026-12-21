@@ -282,3 +282,23 @@ test('lot 3e : étiquettes « Alarme » et « Sésame » masquées comme les aut
     assert.ok(faits.some(([, x]) => x.champs && x.champs.nombres_masques === 1), etiquette);
   }
 });
+
+test('lot 3f : base d\'un pourcentage à une décimale (« 640,5 x 4% ») jamais comptée illisible', () => {
+  const t = TEXTE.replace('Honoraires (640,00 x 4%)', 'Honoraires (640,5 x 4%) ');
+  const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+  assert.equal(j.hors_colonne, 0);
+});
+
+test('lot 3f : montant d\'une mention imprimée (config « mention », ex. solde du compte d\'un locataire) compté à part, jamais une ligne', () => {
+  const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n  DUPONT Exemple (Solde débiteur : 1 234,56) entré le 01/01/2020');
+  const docs = [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }];
+  const sans = jeuGerant(2025, docs, SOURCE, new Date()).jeu[1];
+  assert.equal(sans.hors_colonne, 1, 'sans règle de mention : compté hors colonne (jeu non complet)');
+  const avec = jeuGerant(2025, docs, { ...SOURCE, faits: { ...SOURCE.faits, mention: '\\(Solde (?:créditeur|débiteur) : (\\d{1,3}(?:[ \\u00a0.]\\d{3})*,\\d{2})\\)' } }, new Date()).jeu[1];
+  assert.equal(avec.hors_colonne, 0); assert.equal(avec.mentions, 1);
+  assert.deepEqual(avec.totaux, sans.totaux, 'aucune ligne ni total changé');
+  // un autre montant hors colonne de la même ligne reste compté
+  const t2 = t.replace('entré le 01/01/2020', 'entré le 01/01/2020   99,00');
+  const deux = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t2, octetsSha: SHA, ...f1 }).faits }], { ...SOURCE, faits: { ...SOURCE.faits, mention: '\\(Solde (?:créditeur|débiteur) : (\\d{1,3}(?:[ \\u00a0.]\\d{3})*,\\d{2})\\)' } }, new Date()).jeu[1];
+  assert.equal(deux.hors_colonne, 1); assert.equal(deux.mentions, 1);
+});
