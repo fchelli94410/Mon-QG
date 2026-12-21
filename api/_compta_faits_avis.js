@@ -63,11 +63,13 @@ const MAX_ENVOI = 2_500_000;
 /**
  * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
  * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[], connues?: string[], lecteur?: (nom: string) => string | null } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
- *   telecharger?: typeof telechargerAvis, maintenant?: Date, sorte?: string }} [d]
+ *   telecharger?: typeof telechargerAvis, maintenant?: Date, sorte?: string, banque?: (an: number) => Promise<any[]> }} [d]
  */
 export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
+  // action 41c : statut des cases de l'action 41 (aucun document : jeux rangés + journal de banque)
+  if (d.sorte === 'cases41') return (await import('./_compta_faits_cases41.js')).jugerCases41(an, /** @type {any} */ (d));
   const sorte = d.sorte || 'avis', S = Object.hasOwn(SORTES, sorte) ? SORTES[sorte] : null;
   if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
   const r = d.reglages === undefined ? reglagesAvis(an, undefined, sorte) : d.reglages;
