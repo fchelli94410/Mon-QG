@@ -1,0 +1,14 @@
+{
+  "lot": "20",
+  "objet": "Étape 6 : verdict de chaque ligne de banque « pièce attendue » rangé en base (verdicts-1)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a77f5c664362b598e (non), a1bd60d365bf01470 (non), a1275eda772f4e040 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "67fdd5137394a84758c259124b72cdee1239ab9c",
+  "relu": "49da75ecd230c6cd8655d2630d4a567ea2eb3a2a",
+  "rapport": "docs/lots/LOT-20-relecture.md",
+  "rapport_sha256": "5d9c0d6b3cf5e80f5ec0955b13a03fa5be967fc3796313cc825667b144301bd5",
+  "tests": "tests/compta-lot20.test.js + compta-base 52/52 ; npm test complet sur 49da75e",
+  "restes": "MINEUR : raison « aucune pièce rangée au montant » trop affirmative si la pièce est reliée ailleurs ; filtre verdict sur verdicts pas à jour ; base-banque sans maj ; commentaire en dur."
+}
