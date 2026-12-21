@@ -20,31 +20,45 @@ const FICHE = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/;
 
 // Lot 9.0 (méthode étape 9, M9 b et M-4) : aucun NOUVEAU montant décimal en clair (dépôt public). Toute ligne AJOUTÉE par la
 // branche (git diff <principale>...HEAD) dans tout fichier, docs/*.md compris, qui porte un montant d'au moins 4 chiffres avant
-// la virgule est refusée. Exceptions : tests/donnees-inventees/, ligne marquée « inventé », fichiers .enc et binaires. Un retrait
-// n'est jamais bloqué. Le message ne donne que fichier:ligne (journal public), jamais la valeur.
-// Limite dite : un montant en centimes entiers (forme du code, api/_faits.js) ou de moins de 4 chiffres n'est pas vu ; la
-// relecture de chaque lot reste le contrôle de ces cas.
-export const MOTIF_MONTANT = /\d[\d \u00a0\u202f.]*\d{3}[,.]\d{2}\b/;
-const SANS_MONTANT = (f) => /^tests\/donnees-inventees\//.test(f) || /\.enc$/.test(f);
+// la virgule est refusée. Un retrait n'est jamais bloqué. Le message ne donne que fichier:ligne (journal public), jamais la valeur.
+// Exceptions (liste fermée) : tests/donnees-inventees/ ; ligne qui FINIT par le marqueur « // inventé », « # inventé »,
+// « /* inventé */ » ou « <!-- inventé --> » (« non inventé », « réinventé », « inventé » dans la phrase : contrôlés) ; .enc sous
+// tests/donnees/ ; binaires par leur extension (BINAIRES ci-dessous, contenu non lu). Tout autre fichier est lu en texte
+// (--text --no-textconv : un .gitattributes « -diff » ou « binary » ne cache rien) ; une ligne ajoutée avec un octet nul
+// (UTF-16, binaire au nom de texte) est refusée : convertir en UTF-8 (choix : refuser plutôt que décoder, rien d'illisible ne passe).
+// Limite dite (non vu ; la relecture de chaque lot reste le contrôle de ces cas) : montant de moins de 4 chiffres avant la
+// virgule ; euros entiers ; centimes entiers (forme du code, api/_faits.js) ; nombre JSON à 0 ou 1 décimale (JSON.stringify
+// retire le zéro final) ; séparateurs autres qu'espace, U+00A0, U+202F, U+2009, U+2007, point (apostrophe : non vue) ou virgule
+// des milliers au format anglais ; montant coupé en plusieurs chaînes ; contenu des binaires de la liste ; IP ou version à
+// 4 parties de forme « x.123.45.67 » peuvent donner une fausse alerte (marquer ou reformuler).
+// Avant chaque git push (la recette bloque après publication des branches, dépôt public) :
+//   git fetch origin main && node scripts/controle-lot.mjs --montants
+export const MOTIF_MONTANT = /\d[\d \u00a0\u202f\u2009\u2007.]*\d{3}[,.]\d{2}\b|\d{1,3}(?:,\d{3})+\.\d{2}\b/;
+const MARQUE_INVENTE = /(?:\/\/|#|\/\*|<!--)[ \t]*inventée?s?[ \t]*(?:\*\/|-->)?\s*$/;
+const BINAIRES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'bmp', 'tif', 'tiff', 'heic', 'pdf', 'zip', 'gz', '7z', 'xlsx', 'xlsm', 'xls', 'docx', 'doc', 'odt', 'ods', 'woff', 'woff2', 'ttf', 'otf', 'eot', 'mp3', 'mp4', 'mov', 'wav'];
+const SANS_MONTANT = (f) => /^tests\/donnees-inventees\//.test(f) || /^tests\/donnees\/.*\.enc$/.test(f);
 function montantsAjoutes(git, principale) {
   /** @type {string[]} */ const trouves = [];
+  /** @type {Set<string>} */ const nuls = new Set();
   let fichier = null, n = 0, entete = false;
-  for (const l of git('diff', '-M', '--no-color', '--no-ext-diff', '--unified=0', `${principale}...HEAD`).split('\n')) {
+  const exclus = BINAIRES.map((e) => `:(exclude,icase,glob)**/*.${e}`);
+  for (const l of git('diff', '-M', '--text', '--no-textconv', '--no-color', '--no-ext-diff', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', '--unified=0', `${principale}...HEAD`, '--', '.', ...exclus).split('\n')) {
     if (l.startsWith('diff --git ')) { fichier = null; entete = true; continue; }
-    // en-tête du fichier (jusqu'au 1er @@) : « +++ b/<chemin> » ; un fichier binaire n'en a pas (ignoré)
+    // en-tête du fichier (jusqu'au 1er @@) : « +++ b/<chemin> »
     if (entete && l.startsWith('+++ ')) { fichier = l === '+++ /dev/null' ? null : l.slice(4).replace(/\t$/, '').replace(/^"(.*)"$/, '$1').replace(/^b\//, ''); continue; }
     const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
     if (h) { n = Number(h[1]); entete = false; continue; }
     if (entete || !fichier || !l.startsWith('+')) continue;
     const t = l.slice(1).normalize('NFC');
-    if (!SANS_MONTANT(fichier) && !/inventé/i.test(t) && MOTIF_MONTANT.test(t)) trouves.push(`${fichier}:${n}`);
+    if (t.includes('\0')) { if (!nuls.has(fichier)) { nuls.add(fichier); trouves.push({ m: `${fichier}:${n}`, nul: true }); } }
+    else if (!SANS_MONTANT(fichier) && !MARQUE_INVENTE.test(t) && MOTIF_MONTANT.test(t)) trouves.push({ m: `${fichier}:${n}` });
     n++;
   }
   return trouves;
 }
 
-/** @param {{ cwd?: string, principale?: string }} [o] */
-export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' } = {}) {
+/** @param {{ cwd?: string, principale?: string, montantsSeuls?: boolean }} [o] */
+export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', montantsSeuls = false } = {}) {
   const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const ok = (...a) => { try { git(...a); return true; } catch { return false; } };
   const lignes = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -69,7 +83,11 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
     return arbre ? lignes(git('diff', '--no-renames', '--name-only', arbre, c)) : ['(fusion illisible)'];
   };
   const fichiersDe = (c) => { const p = parents(c); return p.length > 1 ? ecartFusion(c, p) : lignes(git('diff-tree', '--root', '--no-renames', '--no-commit-id', '--name-only', '-r', c)); };
-  for (const m of montantsAjoutes(git, principale)) erreurs.push(`montant décimal ajouté en clair : ${m} (dépôt public ; données inventées : tests/donnees-inventees/ ou ligne marquée « inventé »)`);
+  for (const { m, nul } of montantsAjoutes(git, principale)) {
+    erreurs.push(nul ? `texte illisible ajouté (octet nul : UTF-16 ou binaire) : ${m} (à convertir en UTF-8 pour être contrôlé)`
+      : `montant décimal ajouté en clair : ${m} (dépôt public ; données inventées : tests/donnees-inventees/ ou ligne finie par « // inventé », « # inventé », « <!-- inventé --> »)`);
+  }
+  if (montantsSeuls) return { erreurs, lots: [], commitsCode: 0 };
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
   if (!code.length) return { erreurs, lots: [], commitsCode: 0 };
@@ -108,7 +126,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main' }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const t0 = Date.now();
-  const r = controlerLot();
+  const r = controlerLot({ montantsSeuls: process.argv.includes('--montants') });
   for (const e of r.erreurs) console.log(`::error::Liste pro : ${e}`);
   console.log(`Contrôle des lots : ${r.commitsCode} commit(s) de code, ${r.lots.length} fiche(s), ${r.erreurs.length} erreur(s), ${Date.now() - t0} ms.`);
   process.exit(r.erreurs.length ? 1 : 0);

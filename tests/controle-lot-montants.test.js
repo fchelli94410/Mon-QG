@@ -4,7 +4,8 @@
 // Tous les montants ci-dessous sont inventés et construits par morceaux (aucun montant entier écrit dans ce fichier).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,10 @@ const M = {
   insecable: '12\u00a0' + '345,67',
   fine: '12\u202f' + '345,67',
   points: '1.23' + '4,56',
+  finePonct: '12\u2009' + '345,67',
+  chiffre: '12\u2007' + '345,67',
+  anglais: '1,23' + '4.56',
+  anglaisLong: '12,345,6' + '78.90',
 };
 
 function depot(initial = {}) {
@@ -31,7 +36,7 @@ function depot(initial = {}) {
   return { d, g, commit };
 }
 const erreurs = async (r) => (await charger()).controlerLot({ cwd: r.d }).erreurs;
-const montants = (e) => e.filter((x) => /montant/.test(x));
+const montants = (e) => e.filter((x) => /montant|octet nul|UTF-16/.test(x));
 
 test('montant ajouté dans un .js : rouge, fichier et ligne seulement, jamais la valeur', async () => {
   for (const v of Object.values(M)) {
@@ -54,10 +59,29 @@ test('ligne retirée qui portait un montant : vert', async () => {
   assert.deepEqual(montants(await erreurs(r)), []);
 });
 
-test('ligne marquée « inventé » et fichier sous tests/donnees-inventees/ : vert', async () => {
+test('ligne marquée « inventé » (commentaire en fin de ligne) et fichier sous tests/donnees-inventees/ : vert', async () => {
   const r = depot();
-  r.commit({ 'docs/note.md': `exemple inventé : ${M.espace}\nExemple Inventée ${M.fine}\n`, 'tests/donnees-inventees/releve.json': `{ "solde": "${M.colle}" }\n` });
+  r.commit({
+    'docs/note.md': `exemple : ${M.espace} <!-- inventé -->\n`,
+    'api/c.js': `const a = '${M.colle}'; // inventé\nconst b = '${M.fine}'; /* inventée */\n`,
+    'scripts/d.py': `x = "${M.points}"  # inventé\n`,
+    'tests/donnees-inventees/releve.json': `{ "solde": "${M.colle}" }\n`,
+  });
   assert.deepEqual(montants(await erreurs(r)), []);
+});
+
+test('M1 : « inventé » non explicite (négation, mot dans la phrase, réinventé, guillemets) : rouge', async () => {
+  const lignes = [
+    `montant réel, non inventé : ${M.espace}`,
+    `jamais inventé ${M.colle}`,
+    `rien inventé ${M.colle}`,
+    `exemple inventé : ${M.espace}`,
+    `le calcul réinventé ${M.colle} // réinventé`,
+    `const t = '${M.colle} // inventé';`,
+    `${M.colle} // jamais inventé`,
+  ];
+  const r = depot(); r.commit({ 'docs/n.md': lignes.join('\n') + '\n' });
+  assert.equal(montants(await erreurs(r)).length, lignes.length);
 });
 
 test('SHA, sha256, dates, heures, versions, IP, durées : aucune fausse alerte (fiche de lot normale)', async () => {
@@ -70,10 +94,77 @@ test('SHA, sha256, dates, heures, versions, IP, durées : aucune fausse alerte (
   assert.deepEqual(montants(await erreurs(r)), []);
 });
 
-test('fichier .enc et fichier binaire : ignorés', async () => {
+test('fichier .enc sous tests/donnees/ et binaire de la liste fermée (png, pdf) : ignorés', async () => {
   const r = depot();
-  r.commit({ 'tests/donnees/x.txt.enc': `${M.espace}\n`, 'public/img.png': Buffer.concat([Buffer.from([0, 1, 2, 0]), Buffer.from(M.espace)]) });
+  const bin = Buffer.concat([Buffer.from([0, 1, 2, 0]), Buffer.from(`\n${M.espace}\n`)]);
+  r.commit({ 'tests/donnees/x.txt.enc': `${M.espace}\n`, 'public/img.PNG': bin, 'docs/a.pdf': bin });
   assert.deepEqual(montants(await erreurs(r)), []);
+});
+
+test('F3 : fichier .enc hors de tests/donnees/ : contrôlé', async () => {
+  const r = depot(); r.commit({ 'config/x.enc': `${M.espace}\n` });
+  assert.match(montants(await erreurs(r)).join('\n'), /config\/x\.enc:1\b/);
+});
+
+test('G1 a et b : .gitattributes du lot (-diff, binary) ne cache pas un montant', async () => {
+  for (const attr of ['*.json -diff', '*.json binary', '* -text -diff']) {
+    const r = depot();
+    r.commit({ '.gitattributes': `${attr}\n` });
+    r.commit({ 'config/x.json': `{\n  "v": "${M.colle}"\n}\n` });
+    assert.match(montants(await erreurs(r)).join('\n'), /config\/x\.json:2\b/, attr);
+  }
+});
+
+test('G1 c : export CSV en UTF-16 (avec ou sans marque d’ordre) : refusé, fichier et ligne, sans valeur', async () => {
+  for (const [nom, txt] of [['le.csv', `\ufeffdate;montant\r\n01/01;${M.espace}\r\n`], ['be.csv', `\ufeffdate;montant\n01/01;${M.colle}\n`], ['sans.csv', `date;montant\n01/01;${M.colle}\n`]]) {
+    const r = depot();
+    const octets = nom === 'be.csv' ? Buffer.from(txt, 'utf16le').swap16() : Buffer.from(txt, 'utf16le');
+    r.commit({ [`docs/${nom}`]: octets });
+    const e = (await erreurs(r)).join('\n');
+    assert.ok(e.includes(`docs/${nom}:1 `) && /octet nul : UTF-16/.test(e), nom);
+    assert.ok(!/\d{3}[,.]\d{2}/.test(e), 'jamais la valeur');
+  }
+});
+
+test('G1 d : texte avec un octet nul : refusé (fichier et ligne)', async () => {
+  const r = depot(); r.commit({ 'docs/n.txt': Buffer.concat([Buffer.from('a\n'), Buffer.from([0]), Buffer.from(` total ${M.colle}\n`)]) });
+  assert.match((await erreurs(r)).join('\n'), /octet nul.*docs\/n\.txt:2\b/);
+});
+
+test('M2 : espace fine U+2009, espace chiffre U+2007 et format anglais (virgule des milliers) : vus', async () => {
+  for (const v of [M.finePonct, M.chiffre, M.anglais, M.anglaisLong]) {
+    const r = depot(); r.commit({ 'api/b.js': `const x = '${v}';\n` });
+    assert.match(montants(await erreurs(r)).join('\n'), /api\/b\.js:1\b/, JSON.stringify(v));
+  }
+});
+
+test('F6 : diff.noprefix ou diff.mnemonicPrefix dans la configuration locale : chemin bien lu', async () => {
+  for (const [k, v] of [['diff.noprefix', 'true'], ['diff.mnemonicPrefix', 'true']]) {
+    const r = depot(); r.g('config', k, v); r.commit({ 'b/c.js': `const x = '${M.colle}';\n` });
+    assert.match(montants(await erreurs(r)).join('\n'), /: b\/c\.js:1\b/, k);
+  }
+});
+
+test('F4 : main retire une ligne à montant après la séparation de la branche : vert (diff à trois points)', async () => {
+  const r = depot({ 'docs/vieux.md': `a\n${M.espace}\nb\n` });
+  r.g('checkout', '-q', '-b', 'branche');
+  r.commit({ 'docs/b.md': 'texte\n' });
+  r.g('checkout', '-q', 'main');
+  r.commit({ 'docs/vieux.md': 'a\nb\n' });
+  r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'branche');
+  assert.deepEqual(montants(await erreurs(r)), []);
+});
+
+test('M3 : commande locale avant push (--montants) : ne contrôle que les montants', async () => {
+  const r = depot(); r.commit({ 'api/b.js': `const x = '${M.colle}';\n` });
+  const script = fileURLToPath(new URL('../scripts/controle-lot.mjs', import.meta.url));
+  const p = spawnSync(process.execPath, [script, '--montants'], { cwd: r.d, encoding: 'utf8' });
+  assert.equal(p.status, 1);
+  assert.match(p.stdout, /api\/b\.js:1\b/);
+  assert.ok(!/LOT-<n>\.json/.test(p.stdout), 'pas de contrôle de fiche avec --montants');
+  const v = depot(); v.commit({ 'api/b.js': 'const x = 1;\n' });
+  assert.equal(spawnSync(process.execPath, [script, '--montants'], { cwd: v.d, encoding: 'utf8' }).status, 0);
 });
 
 test('fusion de main qui apporte un montant : ce montant ne compte pas pour la branche', async () => {
