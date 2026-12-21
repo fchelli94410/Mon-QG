@@ -34,7 +34,7 @@ import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
 import { liasse2033B, VERSION_LIASSE, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
-import { liasseEntiere, lectureDuJuge, fusionnerLiasse } from '../compta/preuves/liasse-entiere.js';
+import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js';
 import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -427,17 +427,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       try {
         const [jg, jp, ja] = await Promise.all([depot.etatLire(`base-juge-liasse:${an}`), depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`)]);
         const { acc, pages, fiscalLu } = lectureDuJuge({ an, jg, jp, ja }); // lot 29 : accusé lu, 39 C de l'an dernier, annexes du juge
-        // sources de l'étape 3 : prouvée seulement si son jeu actif est complet (aucune ligne à prouver) et égal au FEC (chaque total)
-        /** @type {Record<string, { prouvee: boolean, raison: string }>} */ const etatSources = {};
-        const fx = faitsDe(depot);
-        for (const src of SOURCES_INTER) {
-          const ja = fx ? await fx.jeuActif(src.id, an).catch(() => null) : null, jv = ja && ja.valeur;
-          const comp = jv && jv.comparaison && typeof jv.comparaison === 'object' ? Object.values(jv.comparaison) : [];
-          etatSources[src.id] = !jv ? { prouvee: false, raison: 'aucun jeu actif en faits pour cet exercice' }
-            : !Array.isArray(jv.a_prouver) || jv.a_prouver.length ? { prouvee: false, raison: 'jeu incomplet (lignes à prouver)' }
-              : !comp.length || comp.some((/** @type {any} */ x) => !x || x.ecart !== 0) ? { prouvee: false, raison: 'jeu non égal au FEC de ses comptes (ou sans comparaison)' }
-                : { prouvee: true, raison: 'jeu complet, égal au FEC' };
-        }
+        const etatSources = await etatDesSources(faitsDe(depot), SOURCES_INTER, an); // sources de l'étape 3 (liasse-entiere.js)
         const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ECARTS_ACCEPTES,
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu });

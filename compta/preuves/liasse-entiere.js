@@ -161,3 +161,21 @@ export function fusionnerLiasse(l, ent, acc) {
   return Object.assign(l, { cases: [...l.cases, ...ent.cases], compte, compte_2033b: l.compte, pages_illisibles: ent.lus || null, ...(ent.erreurs ? { erreurs_liasse: ent.erreurs } : {}),
     accuse: { ok: acc.ok, ...(acc.ok ? { depot: acc.depot, regime: acc.regime, anomalies: acc.anomalies } : {}), causes: acc.causes || [], fichier: acc.fichier || null } });
 }
+
+/**
+ * Sources de l'étape 3 (lot 28) : prouvée seulement si son jeu actif en faits est complet (aucune ligne à prouver) et égal au FEC
+ * (chaque total). @param {any} fx faits (api/_faits.js) ou null @param {any[]} sources @param {number} an
+ * @returns {Promise<Record<string, { prouvee: boolean, raison: string }>>}
+ */
+export async function etatDesSources(fx, sources, an) {
+  /** @type {Record<string, { prouvee: boolean, raison: string }>} */ const etat = {};
+  for (const src of sources) {
+    const ja = fx ? await fx.jeuActif(src.id, an).catch(() => null) : null, jv = ja && ja.valeur;
+    const comp = jv && jv.comparaison && typeof jv.comparaison === 'object' ? Object.values(jv.comparaison) : [];
+    etat[src.id] = !jv ? { prouvee: false, raison: 'aucun jeu actif en faits pour cet exercice' }
+      : !Array.isArray(jv.a_prouver) || jv.a_prouver.length ? { prouvee: false, raison: 'jeu incomplet (lignes à prouver)' }
+        : !comp.length || comp.some((/** @type {any} */ x) => !x || x.ecart !== 0) ? { prouvee: false, raison: 'jeu non égal au FEC de ses comptes (ou sans comparaison)' }
+          : { prouvee: true, raison: 'jeu complet, égal au FEC' };
+  }
+  return etat;
+}
