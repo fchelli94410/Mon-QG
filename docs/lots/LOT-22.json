@@ -1,0 +1,14 @@
+{
+  "lot": "22",
+  "objet": "Étape 7 : écarts au centime entre le FEC du cabinet et nos lignes classées, compte par compte, rangés en base (ecarts-1, chercher_base table ecarts)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a802ad447d67f233d (non), a5d9c6b05826474da, ae7736e330dc417ba, ab0b974d644f27d96, ad9cacf9b0c93173e, a19bf1b4817e8bd7a (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2a374ab92f3a00905b60556b1141d0885034620f",
+  "relu": "242cc2070076819c7061181291f5d083838aed79",
+  "rapport": "docs/lots/LOT-22-relecture.md",
+  "rapport_sha256": "5aa6b401f13bd24f85d8bf198d6139dca4d6bc5f6faaf1f8fd44ae41e3dc3c72",
+  "tests": "tests/compta-lot22.test.js + compta-base et tests touchés : 500/500 ; npm test complet sur 242cc20 : 5 021 tests, 4 880 réussis, 0 échec",
+  "restes": "MOYEN : pièce payée en plusieurs lignes partagées (montant d'écart). MINEUR : classement rangé sur un seul compte ; cause « double » ; fenêtre des groupes étape 4 ; coût de lecture du FEC."
+}

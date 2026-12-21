@@ -249,7 +249,9 @@ test('basebanque : lignes rangées, liens calculés et rangés ; réponse en com
     { type: 'facture', vendeur: 'Amazon EU', date: '2025-04-02', montant: '19,99', ref_paiement: 'REF-A', preuve: 'Facture 1 Total à payer 19,99' },
     { type: 'facture', vendeur: 'Amazon EU', date: '2025-04-03', montant: '30,01', ref_paiement: 'REF-A', preuve: 'Facture 2 Total à payer 30,01' }] }, o(d));
   const r = await rangerBanque({ an: 2025, lignes: lignesRobot }, { ...o(d), maintenant: () => 'x' });
-  assert.deepEqual({ ...r, verdicts: undefined }, { ok: true, an: 2025, lignes: 3, pieces: 3, reliees: 3, sans_lien: 0, verdicts: undefined });
+  assert.deepEqual({ ...r, verdicts: undefined, ecarts: undefined, erreur_ecarts: undefined }, { ok: true, an: 2025, lignes: 3, pieces: 3, reliees: 3, sans_lien: 0, verdicts: undefined, ecarts: undefined, erreur_ecarts: undefined });
+  // lot 22 : sans FEC rangé en faits, aucun écart et la raison est dite (sans montant)
+  assert.deepEqual([r.ecarts, r.erreur_ecarts], [null, 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)']);
   assert.deepEqual(r.verdicts, { reliee: 2, perso: 0, annule: 0, 'a-prouver': 0 });
   assert.equal(d.etat.get('base-banque:2025').lignes.length, 3);
   const liens = d.etat.get('base-liens:2025').liens;
@@ -355,7 +357,7 @@ test('outils MCP : noter_pieces (écriture non destructrice), chercher_base (lec
   assert.deepEqual(n.inputSchema.properties.pieces.items.properties.type.enum, TYPES_PIECE);
   assert.equal(n.inputSchema.properties.pieces.maxItems, 60);
   assert.equal(c.annotations.readOnlyHint, true);
-  assert.deepEqual(c.inputSchema.properties.table.enum, ['pieces', 'banque', 'liens', 'plateformes']);
+  assert.deepEqual(c.inputSchema.properties.table.enum, ['pieces', 'banque', 'liens', 'plateformes', 'ecarts']);
 });
 
 // ---------- relecture du 20/12 (lot 13 bis) ----------

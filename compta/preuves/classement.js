@@ -34,7 +34,7 @@ export function controlerConfig(cfg) {
     if (!TYPES.includes(c.type)) d.push(`${r.id} : type de catégorie inconnu`);
     if (c.type === 'lmnp' && !/^\d{3,6}$/.test(String(c.compte))) d.push(`${r.id} : compte du plan comptable absent`);
     if (c.type === 'pret' && !(cfg.prets || []).some((p) => p.id === c.pret)) d.push(`${r.id} : prêt inconnu`);
-    if (c.quotePart && !(cfg.quotesParts || {})[c.quotePart]) d.push(`${r.id} : quote-part inconnue`);
+    if (c.quotePart && !(/** @type {any} */ (cfg).quotesParts || {})[c.quotePart]) d.push(`${r.id} : quote-part inconnue`);
     if (/(^|[^\d])20[2-3]\d([^\d]|$)/.test(String(r.libelle))) d.push(`${r.id} : année dans le motif (une règle sert toutes les années)`);
     if (c.exception && !c.piece) d.push(`${r.id} : exception sans pièce (règle 3)`);
     if (!r.source) d.push(`${r.id} : source de la règle absente`);
