@@ -1,0 +1,12 @@
+{
+  "lot": "avis39",
+  "objet": "action 39 : avis d'impôt sur le revenu lu une fois et rangé en faits (jeu « avis »)",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agents relecteurs indépendants a2463bc4e1f326b2f et a2c14478876607786",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3d028336fc299af21b554485418fc49892021052",
+  "relu": "2d560258a6c7fbc0ff6bf25030cd1a4d678289aa",
+  "rapport": "docs/lots/LOT-avis39-relecture.md",
+  "rapport_sha256": "eefc2f109b0fd5990f0a0ebb251fae4e7a1274a25691d7fb00bdeb7656848222"
+}

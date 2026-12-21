@@ -40,3 +40,8 @@ jobs:
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
           ENTITE: ${{ inputs.entite }}
         run: node compta/preuves/charger.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" ${ENTITE:+--entite="$ENTITE"} $CHARGER
+      - name: Avis d'impôt en faits (action 39)
+        if: always()
+        env:
+          AN: ${{ inputs.an }}
+        run: node compta/preuves/avis.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"
