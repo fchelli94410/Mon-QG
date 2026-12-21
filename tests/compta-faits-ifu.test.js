@@ -293,3 +293,12 @@ test('action 41b (relecture 6) : code collé à une ponctuation ou en minuscules
   const siret = doc(ifuDeux().replace('222222222 00022', '222222222 00022   2TR 40,00'), 'recap-interets', 'deux').f;
   assert.ok(siret.aProuver.some((a) => a.cle === '2TR'));
 });
+
+test('action 41b (relecture 7) : montant à la ligne près d\'un code non lu, bornes ni lettre ni chiffre ; accents et références longues sans effet', () => {
+  for (const v of ['Autres intérêts à reporter  2TR\n75,00', 'Autres intérêts à reporter  2TR\n75,00 €', '75,00\nAutres intérêts à reporter  2TR',
+    '[2TR] 75,00', 'Case 2TR=75,00', 'Revenus 2TR/2BH  75,00', 'Case2TR 75,00', '2TR_ 75,00']) {
+    const f = doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f;
+    assert.ok(f.aProuver.some((a) => a.cle === '2TR'), v);
+  }
+  for (const v of ['Vous allez très prochainement déclarer', 'prélèvement forfaitaire (TR) avec CI\n\n0000000378000031502772']) assert.deepEqual(doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f.aProuver, [], v);
+});
