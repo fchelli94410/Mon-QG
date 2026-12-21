@@ -1,0 +1,12 @@
+{
+  "lot": "34",
+  "objet": "liasse LMNP : case sans aucune écriture ni à-nouveau, à 0 au cabinet et lue à 0, prouvée (PCG art. 112-2)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant a3fc256e3e38c64f1 (après 6 relectures « non » corrigées)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "656fad798567a6b26710e94e11c286b1b03cce92",
+  "relu": "febfbd3423a77f8da5dae3569c23503e26646b3c",
+  "rapport": "docs/lots/LOT-34-relecture.md",
+  "rapport_sha256": "a966ae3b8c4c0fd406c45a6c306eaa90e52712df20269fed1bef0942cadd2b55"
+}
