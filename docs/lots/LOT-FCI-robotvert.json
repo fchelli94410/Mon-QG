@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-robotvert",
+  "objet": "robot Journal de banque : documents à prouver ou trous listés = passage vert ; rouge seulement pour une vraie erreur (dont panne de lecture)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a4021159b80a3ee1a (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3f063ff57d5c5fec21935732e98cd1f266ba800c",
+  "relu": "c90e1c7af8870bbc6696ff2e675aeed0c2a19cde",
+  "rapport": "docs/lots/LOT-FCI-robotvert-relecture.md",
+  "rapport_sha256": "94f8e899f163d2f2383825906ebf1460f1d990b4f1d98348d593aa439016aae2"
+}

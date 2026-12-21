@@ -136,11 +136,16 @@ export function journalEntite(e) {
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
   if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts);
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
-  // soldes prouvés : dernier relevé de chaque compte suivi arrêté au plus tard le 31/12
+  // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
+  // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
   /** @type {Record<string, { date: string, solde: number }>} */ const soldes = {};
   for (const c of (e.releves && e.releves.comptes) || []) {
+    if (!(cfg.comptes || {})[c.compte]) continue;
+    // prouvé = entier ET aucun point « à prouver » ouvert sur ce compte dans le jeu des relevés (même règle que chercher_base, table soldes)
+    const ouvert = ((e.releves && e.releves.a_prouver) || []).some((/** @type {any} */ x) => x.compte === c.compte);
+    if (Number.isInteger(c.solde_31_12) && !ouvert) { soldes[c.compte] = { date: `${an}-12-31`, solde: c.solde_31_12 }; continue; }
     const r = c.releves.filter((x) => x.au <= `${an}-12-31`).sort((a, b) => a.au.localeCompare(b.au)).slice(-1)[0];
-    if (r && (cfg.comptes || {})[c.compte]) soldes[c.compte] = { date: r.au, solde: r.nouveau };
+    if (r) soldes[c.compte] = { date: r.au, solde: r.nouveau };
   }
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)

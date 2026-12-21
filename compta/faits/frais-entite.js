@@ -13,7 +13,7 @@ export const RAISONS_FRAIS = {
   sansMois: 'note de frais : mois de la note non imprimé sur le virement',
   plusieurs: 'note de frais : plusieurs mois imprimés sur le virement',
   hors: 'note de frais : mois imprimé hors de l\'exercice (seul le dossier de l\'exercice est lu)',
-  note: 'note de frais du mois reliée au centime ; justificatifs des dépenses non reliés ligne à ligne (lot 31e)',
+  note: 'note de frais du mois reliée au centime ; justificatifs des dépenses non reliés ligne à ligne (pièce à fournir : justificatif de chaque dépense)',
   km: 'relevé de km du mois relié au centime ; puissance fiscale et trajets non prouvés (carte grise et relevé de compteur non reliés)',
   autre: ' ; autre document du mois à prouver',
   lecture: 'note de frais : document du mois à prouver (lecture)',

@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31e2",
+  "objet": "raisons finales des lignes à prouver : pièce à fournir, recherche faite notée en config par famille, aucun renvoi à un lot, banque-entite-8",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant abe35b6f66c9e960e (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "79b1e708a75ba79e3c54362088c530119f93e9bd",
+  "relu": "d4e120b7bef9f0aac24d21097a42ae7f4c3a7a36",
+  "rapport": "docs/lots/LOT-FCI-31e2-relecture.md",
+  "rapport_sha256": "3e02f88cf46da7a3ec98b591ee44e87ff8521cc046e8871b499812ce10f6dacf"
+}

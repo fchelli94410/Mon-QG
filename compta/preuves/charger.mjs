@@ -118,6 +118,8 @@ export function texteDocument(octets, nom, outils = {}) {
   }
 }
 
+/** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */
+const PANNES = ['outil absent', 'fichier illisible'];
 export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc) {
   try {
     const l = await appel(`op=documents&an=${an}&entite=${entite}`);
@@ -129,7 +131,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       const q = `op=documentsfaits&an=${an}&entite=${entite}&entree=${encodeURIComponent(e.id)}${derniere ? '' : '&classer=non'}`;
       /** @type {{ id: string, empreinte: string, texte?: string, origine?: string }[]} */ const meta = [];
       /** @type {Map<string, { octets: Buffer, nom: string }>} */ const octetsDe = new Map();
-      let erreurs = 0;
+      let erreurs = 0, pannes = 0;
       for (const f of e.fichiers) {
         const p = await appel(requetePdf(e.compte, f.id, `&document=${entite}&entree=${encodeURIComponent(e.id)}&an=${an}`));
         if (!p.ok) { erreurs++; continue; }
@@ -146,13 +148,23 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
         r = await appel(q, { documents: meta.map((m) => {
           if (!demandes.has(m.empreinte)) return m;
           const { octets, nom } = /** @type {{ octets: Buffer, nom: string }} */ (octetsDe.get(m.empreinte));
-          return { ...m, ...texteDocument(octets, nom, { pdf: texteDe, ocr, doc }) };
+          const t = texteDocument(octets, nom, { pdf: texteDe, ocr, doc });
+          if ('nonLu' in t && PANNES.includes(t.nonLu)) pannes++; // lot FCI-robot-vert (relecture 1) : panne du robot, pas une pièce à prouver
+          return { ...m, ...t };
         }) });
       }
       if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
       const c = r.classement || {};
       log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif` : ''}${r.complet ? ', complet' : ''}${r.raisons && Object.keys(r.raisons).length ? ` ; raisons : ${Object.entries(r.raisons).map(([m, n]) => `${sansChiffre(m)} ×${n}`).join(' | ')}` : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver dont ${c.notesReliees ?? 0} note(s) de frais reliée(s) à leur document, ${c.ventesReliees ?? 0} encaissement(s) relié(s) à une facture émise, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
-      if (erreurs || !r.complet) ecarts = 1;
+      // lot FCI-robot-vert : « à prouver » et trous listés ci-dessus = passage vert ; rouge seulement pour une vraie erreur (fichier
+      // injoignable ou changé, fichier listé non rangé, classement non calculé)
+      if (pannes) log(`ÉCART documents ${e.id} : ${pannes} fichier(s) non lu(s) par panne du robot (outil absent ou fichier illisible)`);
+      if (!r.complet && !erreurs && !pannes && !(r.manquants > 0)) log(`documents ${e.id} : incomplet : à prouver listé (pas une erreur du robot)`);
+      if (derniere && !c.ok) log(`ÉCART classement : ${sansChiffre(c.erreur || 'non calculé')}`);
+      // lot FCI-32-1 : cases de TVA par trimestre (statuts comptés, aucun montant au journal public)
+      if (derniere && c.ok && c.tva && !c.tva.ok) ecarts = 1; // TVA non calculée = vraie erreur (robot rouge)
+      if (derniere && c.ok && c.tva) log(c.tva.sansObjet ? `TVA : ${sansChiffre(c.tva.sansObjet)}` : c.tva.ok ? `TVA par trimestre : ${Object.entries(c.tva.parTrimestre || {}).map(([t, n]) => `${t} ${Object.entries(/** @type {any} */ (n)).map(([s, k]) => `${k} ${s}`).join(', ')}`).join(' ; ')}` : `TVA non calculée : ${sansChiffre(c.tva.erreur || '')}`);
+      if (erreurs || pannes || r.manquants > 0 || (derniere && !c.ok)) ecarts = 1;
     }
     return ecarts;
   } catch (e) { log(`ÉCART documents : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
