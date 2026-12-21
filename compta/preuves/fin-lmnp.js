@@ -65,9 +65,10 @@ function jugeCessions(pages) {
 
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
- *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any> }} e  biens : config/fin-lmnp.json › part_privee.biens
+ *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, banqueComplete?: boolean }} e  biens : config/fin-lmnp.json › part_privee.biens ;
+ *   banqueComplete : true seulement si le jeu « releves » de l'exercice est complet (lot A-5a-1c2 ; absent = non complète, prudent)
  */
-export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens }) {
+export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, banqueComplete = false }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null;
   /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null;
@@ -86,7 +87,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   const src = sources({ fecPrecJeu, nuitsJeu, precA }), sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
-    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
+    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
     const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, cfg })]));
     return { ouverture, cessions, part_privee, erreurs, sources: src, sources_sha };
   } catch (x) {
