@@ -1,0 +1,12 @@
+{
+  "lot": "base3h",
+  "objet": "restes MOYEN du lot 3g : Payout Airbnb illisible, doublon Booking par dates, types Airbnb en liste fermée, conciergerie par année imprimée (conciergerie-v2)",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA), agent a761a324f53bd0274",
+  "relecteur": "agent relecteur indépendant a3074c0a09e8d510c",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f961bd872d6b8bbd15c2df9bd04048045906ac04",
+  "relu": "165d7c0d177208a172f1b3864907dbe01b51b41e",
+  "rapport": "docs/lots/LOT-base3h-relecture.md",
+  "rapport_sha256": "97c6f84db38f0d2a50818557cf387c437b9a66c70e4fcc92f4c96db49065caa4"
+}
