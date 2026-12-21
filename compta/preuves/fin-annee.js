@@ -90,7 +90,8 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
     const a = { numero: l.numero, compte: l.compte, bien: l.bien, designation: l.designation, debut: l.debut, valeur: v };
     if (qp.has(l.bien)) return { ...a, statut: 'a-prouver', cause: 'quote-part du bien non prouvée par une pièce (question pour l’exploitant)' };
     const dbl = /** @type {any[]} */ (dbls.get(l.numero));
-    if (dbl.length === 1 && usages(dbls, dbl[0].cle) === 1) return { ...a, statut: 'a-prouver', ecriture: dbl[0].cle, cause: `possible double passage : aussi en charge au compte ${dbl[0].compte} (${dbl[0].date}, ${euros(/** @type {number} */ (v))}) sans contre-écriture ; si c’est le même achat : ${REGLE_DOUBLON} (à trancher par une décision écrite)` };
+    if (dbl.length > 1 || (dbl.length === 1 && usages(dbls, dbl[0].cle) > 1)) return { ...a, statut: 'a-prouver', cause: `possible double passage : ${dbl.length} écriture(s) de charge au même montant, partagée(s) entre acquisitions ou plusieurs (aucune choisie) ; ${REGLE_DOUBLON} (à trancher par une décision écrite)` };
+    if (dbl.length === 1) return { ...a, statut: 'a-prouver', ecriture: dbl[0].cle, cause: `possible double passage : aussi en charge au compte ${dbl[0].compte} (${dbl[0].date}, ${euros(/** @type {number} */ (v))}) sans contre-écriture ; si c’est le même achat : ${REGLE_DOUBLON} (à trancher par une décision écrite)` };
     const cs = /** @type {any[]} */ (cands.get(l.numero));
     if (cs.length > 1) return { ...a, statut: 'a-prouver', cause: `${cs.length} pièces possibles : aucune choisie` };
     if (!cs.length) return { ...a, statut: 'a-prouver', cause: 'aucune pièce rangée au même montant dont le vendeur est dans la désignation' };

@@ -134,6 +134,9 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   d.etat.set(`base-fin:${an}`, { ...f, immos_sha: 'autre' });
   assert.match((await chercherBase({ table: 'fin', an }, { depot: d })).erreur, /tableau des amortissements/);
   d.etat.set(`base-fin:${an}`, f);
+  // FEC sans jeu actif : périmé
+  const sansFaits = depotMemoire([]); for (const [k, x] of d.etat) sansFaits.etat.set(k, x);
+  assert.ok((await chercherBase({ table: 'fin', an }, { depot: sansFaits })).erreur);
   // nouvelle ligne de banque sans recalcul : périmé
   d.etat.set(`base-banque:${an}`, { ...d.etat.get(`base-banque:${an}`), maj: 'autre' });
   assert.match((await chercherBase({ table: 'fin', an }, { depot: d })).erreur, /à vérifier/);
@@ -157,4 +160,14 @@ test('lot 25 : pièce d’un autre bien ou au montant non vérifié : jamais pro
   const scan = finAnnee({ ...base, pieces: [{ ...pieces[0], montant_verifie: false }] });
   const a2 = scan.acquisitions.find((x) => x.numero === 'A2');
   assert.equal(a2.statut, 'a-prouver'); assert.match(a2.cause, /non vérifié/);
+});
+
+test('lot 25 : double passage possible avec 2 écritures ou une écriture partagée : jamais prouvée', () => {
+  const deux = finAnnee({ ...base, fec: [...fec, { cle: 'f6', journal: 'HA', date: '2025-07-29', compte: '606300', libelle: 'ZORGLUB', debit: 30001, credit: 0 },
+    { cle: 'f7', journal: 'HA', date: '2025-07-30', compte: '615000', libelle: 'ZORGLUB', debit: 30001, credit: 0 }] });
+  const a2 = deux.acquisitions.find((x) => x.numero === 'A2');
+  assert.equal(a2.statut, 'a-prouver'); assert.match(a2.cause, /2 écriture/);
+  const l3 = { ...I.lignes[2], numero: 'A3b', bien: 'b1' };
+  const part = finAnnee({ ...base, immos: { ...I, lignes: [...I.lignes, l3] } });
+  for (const n of ['A3', 'A3b']) { const x = part.acquisitions.find((y) => y.numero === n); assert.equal(x.statut, 'a-prouver'); assert.match(x.cause, /double passage/); }
 });

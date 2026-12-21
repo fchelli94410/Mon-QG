@@ -559,7 +559,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     const [f, b, li] = await Promise.all([depot.etatLire(`base-fin:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`)]);
     const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
     if (!f || !Array.isArray(f.dotations) || f.version !== VERSION_FIN) return { table, an, erreur: 'fin d\'année pas encore calculée pour cet exercice (tableau du cabinet de l\'exercice et FEC rangé requis)', ms: Date.now() - t0 };
-    if (!b || !li || f.banque_maj !== b.maj || f.maj !== li.maj || (jeuFec && f.fec_jeu !== jeuFec.cle) || f.immos_sha !== EMPREINTE_IMMOS) return { table, an, erreur: 'fin d\'année à vérifier : calculée avant les dernières lignes, liens, FEC ou tableau des amortissements (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
+    if (!b || !li || f.banque_maj !== b.maj || f.maj !== li.maj || !jeuFec || f.fec_jeu !== jeuFec.cle || f.immos_sha !== EMPREINTE_IMMOS) return { table, an, erreur: 'fin d\'année à vérifier : calculée avant les dernières lignes, liens, FEC ou tableau des amortissements (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
     lignes = f.acquisitions.filter((/** @type {any} */ x) => (!q || contient(q, [x.designation, x.cause, x.compte])) && (!a.statut || x.statut === a.statut) && (!a.bien || memeBien(x.bien, a.bien)))
       .map((/** @type {any} */ x) => ({ ...x, montant: x.valeur, montant_verifie: x.statut === 'prouvee' }));
     Object.assign(enPlus, { compte_fin: f.compte, totaux: f.totaux, sous_totaux_differents: f.sousTotaux.filter((/** @type {any} */ x) => !x.egal),
