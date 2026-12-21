@@ -541,8 +541,8 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
   if (domaine && !DOMAINES.includes(domaine)) return { erreur: `domaine inconnu : ${DOMAINES.join(', ')}` };
   if (a.mois && !/^\d{4}-\d\d$/.test(String(a.mois))) return { erreur: 'mois illisible (AAAA-MM)' };
   if (a.verdict && !VERDICTS.includes(String(a.verdict))) return { erreur: `verdict inconnu : ${VERDICTS.join(', ')}` };
-  const statutsPermis = a.table === 'liasse' ? ORDRE_STATUTS : STATUTS_ECARTS;
-  if (a.statut && !statutsPermis.includes(String(a.statut))) return { erreur: `statut inconnu : ${statutsPermis.join(', ')}` };
+  const statutsPermis = a.table === 'liasse' ? ORDRE_STATUTS : STATUTS_ECARTS, liasseEntite = table === 'liasse' && !!domaine && !['lmnp', 'perso'].includes(domaine); // lot C2-2b2b-1 : statuts R1 contrôlés par le renvoi
+  if (a.statut && !liasseEntite && !statutsPermis.includes(String(a.statut))) return { erreur: `statut inconnu : ${statutsPermis.join(', ')}` };
   const q = String(a.q || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const max = Math.min(2000, Math.max(1, Number(a.max) || 200));
   const filtre = (/** @type {any} */ x, /** @type {any[]} */ champs, /** @type {string|null} */ date) => (!q || contient(q, champs)) && (!a.bien || memeBien(x.bien, a.bien))
@@ -637,7 +637,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     Object.assign(enPlus, { compte_fin: f.compte, totaux: f.totaux, sous_totaux_differents: f.sousTotaux.filter((/** @type {any} */ x) => !x.egal),
       dotations_differentes: f.dotations.filter((/** @type {any} */ x) => !x.egal), hors_lot: f.hors_lot, fec_jeu: f.fec_jeu, maj: f.maj,
       montant_est: 'valeur d\'entrée de l\'acquisition de l\'exercice (centimes) ; dotations en centimes' });
-  } else if (table === 'liasse') {
+  } else if (liasseEntite) { const r = await (await import('./_compta_liasse_entite.js')).chercherLiasseEntite(an, String(domaine).toUpperCase(), a, q, faits || faitsDe(depot)); if (r.erreur) return { table, an, erreur: r.erreur, ms: Date.now() - t0 }; lignes = /** @type {any[]} */ (r.lignes); Object.assign(enPlus, r.enPlus); } else if (table === 'liasse') { // lot C2-2b2b-1 : liasse IS d'une entité (jeu liasse-appli-<e>)
     // lot 28 : liasse 2033-B depuis le journal (base-liasse), rendue seulement si elle suit la banque, les liens et le FEC en base
     const [l, b, li, jg, jp, ja, jr] = await Promise.all([depot.etatLire(`base-liasse:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-juge-liasse:${an}`),
       depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`), depot.etatLire(`base-juge-prets:${an}`)]);
@@ -665,7 +665,7 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     ...(table !== 'banque' ? { somme_non_verifiee: euros(sommeNV), somme_non_verifiee_centimes: sommeNV, nombre_non_verifie: lignes.filter((x) => Number.isInteger(x.montant) && nonVerif(x)).length } : {}),
     ...(table !== 'banque' && lignes.some((x) => x.hors_index) ? { hors_index: lignes.filter((x) => x.hors_index).length } : {}),
     montants: table === 'ecarts' ? 'centimes signés comme le FEC : débit − crédit (charge positive, produit négatif ; lignes de banque inversées)' : 'centimes signés (pièce : positif = dépense, négatif = avoir ; banque : négatif = débit) ; somme = montants vérifiés sur le texte de la pièce seulement',
-    ...enPlus, ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (somme et nombre sur toutes)` } : {}), lignes: lignes.slice(0, max), ms: Date.now() - t0 };
+    ...enPlus, ...(lignes.length > max ? { coupe: enPlus.coupe || `liste coupée à ${max} lignes (somme et nombre sur toutes)` } : {}), lignes: lignes.slice(0, max), ms: Date.now() - t0 };
 }
 
 /**
