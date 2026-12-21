@@ -11,11 +11,13 @@
 // Réponses en comptes seulement (journal public du robot).
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsReleve, jeuReleves, VERSION_RELEVES } from '../compta/faits/releves.js';
-import { SUIVIS, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
+import { comptesDe, ENTITES, listerReleves, telechargerReleve, rest } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 export const MAX_TEXTE = 400000; // texte d'un relevé : quelques dizaines de Ko ; au-delà, refusé (jamais coupé)
 const SHA = /^[0-9a-f]{64}$/;
+/** lot FCI-30 : jeu de l'entité (« releves » = LMNP, nom d'avant ; « releves-fci »… pour une autre) */
+export const nomJeu = (/** @type {string} */ entite = 'LMNP') => (entite === 'LMNP' ? 'releves' : `releves-${entite.toLowerCase()}`);
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
 /** en-têtes et lignes du journal de banque (version du lecteur de l'étape 2) des relevés donnés, par empreinte ; lecture seule */
@@ -35,21 +37,23 @@ export async function journalDesReleves(/** @type {string[]} */ shas, base = res
 }
 
 /**
- * @param {string} at @param {number} an @param {{ releves?: { compte: string, id: string, nom: string, empreinte: string, texte?: string }[] }} corps
+ * @param {string} at @param {number} an @param {{ releves?: { compte: string, id: string, nom: string, empreinte: string, texte?: string, origine?: 'texte'|'ocr' }[] }} corps
  * @param {{ faits?: ReturnType<typeof creerFaits>, comptes?: { id: string, banque: string, debut?: string | null, fin?: string | null }[], lister?: typeof listerReleves,
  *   telecharger?: (at: string, compte: string, id: string) => Promise<{ empreinte: string }>, journal?: (shas: string[]) => Promise<Map<string, any>>, maintenant?: Date }} [d]
+ * @param {string} [entite] lot FCI-30 : comptes suivis de cette entité, jeu à son nom (LMNP par défaut)
  */
-export async function rangerReleves(at, an, corps = {}, d = {}) {
+export async function rangerReleves(at, an, corps = {}, d = {}, entite = 'LMNP') {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
+  if (!d.comptes && !ENTITES.includes(entite)) return { ok: false, erreur: 'entité sans compte suivi' };
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const comptes = d.comptes || SUIVIS.comptes;
+  const comptes = d.comptes || comptesDe(entite), nom = nomJeu(entite);
   const envoyes = Array.isArray(corps.releves) ? corps.releves : [];
   if (!envoyes.length) return { ok: false, erreur: 'aucun relevé envoyé' };
-  for (const e of envoyes) if (!e || typeof e !== 'object' || !comptes.some((c) => c.id === e.compte) || typeof e.id !== 'string' || !SHA.test(String(e.empreinte))) return { ok: false, erreur: 'relevé illisible dans l\'envoi (compte suivi, id, empreinte) : rien écrit' };
+  for (const e of envoyes) if (!e || typeof e !== 'object' || !comptes.some((c) => c.id === e.compte) || typeof e.id !== 'string' || !SHA.test(String(e.empreinte)) || (e.origine !== undefined && !['texte', 'ocr'].includes(e.origine))) return { ok: false, erreur: 'relevé illisible dans l\'envoi (compte suivi, id, empreinte) : rien écrit' };
   if (new Set(envoyes.map((e) => e.empreinte)).size !== envoyes.length) return { ok: false, erreur: 'même relevé deux fois dans l\'envoi : rien écrit' };
   // le serveur dit quels fichiers sont des relevés de l'exercice (dossiers AAAA et AAAA+1 des comptes suivis), jamais le robot
-  const liste = await (d.lister || listerReleves)(at, an);
+  const liste = await (d.lister || listerReleves)(at, an, entite);
   if (!liste || !liste.ok) return { ok: false, erreur: 'liste des relevés illisible' };
   /** @type {Map<string, { nom: string, modifie: string | null }>} */ const fichiers = new Map();
   for (const e of envoyes) {
@@ -60,11 +64,11 @@ export async function rangerReleves(at, an, corps = {}, d = {}) {
   }
   const manquants = (liste.comptes || []).filter((/** @type {any} */ c) => comptes.some((x) => x.id === c.id)).flatMap((/** @type {any} */ c) => (c.annee || []).filter((/** @type {any} */ f) => !envoyes.some((e) => e.compte === c.id && e.id === f.id)).map((/** @type {any} */ f) => ({ compte: c.id, id: f.id, nom: f.nom })));
   const cle = (/** @type {string} */ s) => cleDoc(s, VERSION_RELEVES);
-  const [existants, actif] = await Promise.all([faits.lire(envoyes.map((e) => cle(e.empreinte))), faits.jeuActif('releves', an)]);
+  const [existants, actif] = await Promise.all([faits.lire(envoyes.map((e) => cle(e.empreinte))), faits.jeuActif(nom, an)]);
   const aLire = envoyes.filter((e) => !existants.has(cle(e.empreinte)));
   const avecTexte = aLire.filter((e) => typeof e.texte === 'string');
   if (aLire.length && !avecTexte.length) return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
-  const config = { comptes: [...comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null })).sort((a, b) => a.id.localeCompare(b.id)) };
+  const config = { comptes: [...comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(/** @type {any} */ (c).numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) };
   const v = actif && actif.valeur;
   const docsVus = envoyes.map((e) => ({ doc: cle(e.empreinte), compte: e.compte, id: e.id, modifie: /** @type {any} */ (fichiers.get(e.empreinte)).modifie })).sort((a, b) => a.doc.localeCompare(b.doc));
   if (!aLire.length && v && v.version_code === VERSION_RELEVES && canon(v.config) === canon(config) && canon(v.manquants) === canon(manquants.map((m) => ({ compte: m.compte, id: m.id })))
@@ -78,7 +82,7 @@ export async function rangerReleves(at, an, corps = {}, d = {}) {
   /** @type {Map<string, { doc: [string, any], faits: [string, any][] }>} */ const nouveaux = new Map();
   for (const e of avecTexte) {
     const c = /** @type {{ banque: any }} */ (comptes.find((x) => x.id === e.compte)), f = /** @type {{ nom: string, modifie: string | null }} */ (fichiers.get(e.empreinte));
-    const r = faitsReleve({ texte: /** @type {string} */ (e.texte), banque: c.banque, octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie });
+    const r = faitsReleve({ texte: /** @type {string} */ (e.texte), banque: c.banque, octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie, origine: e.origine === 'ocr' ? 'ocr' : 'texte' });
     nouveaux.set(e.empreinte, { doc: r.doc, faits: r.faits });
   }
   let ecrites = 0;
@@ -93,7 +97,7 @@ export async function rangerReleves(at, an, corps = {}, d = {}) {
     docs.push({ doc: cle(e.empreinte), compte: e.compte, id: e.id, nom: f.nom, modifie: f.modifie, texte_sha: dv.texte_sha || null, faits: l });
   }
   const journal = await (d.journal || journalDesReleves)(envoyes.map((e) => e.empreinte));
-  const { jeu, fin } = jeuReleves(an, { comptes: config.comptes, docs, journal, manquants }, d.maintenant || new Date());
+  const { jeu, fin } = jeuReleves(an, { comptes: config.comptes, docs, journal, manquants }, d.maintenant || new Date(), nom);
   ecrites += (await faits.ajouter(actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])).ecrites;
   const j = jeu[1];
   return { ok: true, deja: false, releves: envoyes.length, lus: nouveaux.size, aLire: [], aProuver: j.a_prouver.length, docsSansFait: j.docs_sans_fait, complet: j.complet, ecrites, ms: Date.now() - t0 };
@@ -101,10 +105,10 @@ export async function rangerReleves(at, an, corps = {}, d = {}) {
 
 /**
  * chercher_base, table « soldes » : solde au 31/12 de chaque compte suivi, lu dans le jeu actif « releves » (aucun calcul ici).
- * @param {number} an @param {ReturnType<typeof creerFaits>} [faits]
+ * @param {number} an @param {ReturnType<typeof creerFaits>} [faits] @param {string} [entite] lot FCI-30 (LMNP par défaut)
  */
-export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat())) {
-  const actif = await faits.jeuActif('releves', an);
+export async function lignesSoldes(an, faits = creerFaits(stockageQgEtat()), entite = 'LMNP') {
+  const actif = await faits.jeuActif(nomJeu(entite), an);
   if (!actif) return { jeu: null, complet: false, compteurs: null, a_prouver: [], lignes: [] };
   const j = actif.valeur;
   // relecture lot 4a (MOYEN 1) : « prouvé » seulement si le solde est calculé ET qu'aucun point à prouver de ce compte ne reste ouvert

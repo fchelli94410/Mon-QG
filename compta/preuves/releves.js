@@ -113,6 +113,10 @@ function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ ba
     } else {
       if ((m = new RegExp(String.raw`Ancien solde (cr[ée]diteur|d[ée]biteur) au\s+(\d\d\.\d\d\.\d{4})\s+` + AM, 'd').exec(l))) { t('ancien', m, 3); t('debut', m, 2); r.ancien = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.du = isoFr(m[2]); }
       if ((m = new RegExp(String.raw`Total des op[ée]rations\s+` + AM + String.raw`\s+` + AM, 'd').exec(l))) { t('total_debit', m, 1); t('total_credit', m, 2); r.totD = centimes(m[1]); r.totC = centimes(m[2]); }
+      // lot FCI-30 : numéro du relevé imprimé en tête de chaque page (« RELEVE DE COMPTES EN EUROS N° 001 ») ; le 1er lu
+      if ((m = /RELEVE DE COMPTES? EN EUROS N° ?(\d{1,4})\b/d.exec(l))) { t('numero', m, 1); if (r.numero === undefined) r.numero = Number(m[1]); }
+      // lot FCI-30 : un seul total imprimé (mois sans crédit ou sans débit) : sa colonne dit lequel, l'autre vaut 0 (comme BRED)
+      else if ((m = new RegExp(String.raw`Total des op[ée]rations\s+` + AM + String.raw`\s*$`, 'd').exec(l))) { const s = col(m, 1); t(s < 0 ? 'total_debit' : s > 0 ? 'total_credit' : 'total_illisible', m, 1, { seul: 1 }); r.totD = s < 0 ? centimes(m[1]) : s > 0 ? 0 : NaN; r.totC = s > 0 ? centimes(m[1]) : s < 0 ? 0 : NaN; }
       if ((m = new RegExp(String.raw`Nouveau solde (cr[ée]diteur|d[ée]biteur) au (\d\d\.\d\d\.\d{4})\s+` + AM, 'd').exec(l))) { t('nouveau', m, 3); t('fin', m, 2); r.nouveau = (m[1].startsWith('cr') ? 1 : -1) * centimes(m[3]); r.au = isoFr(m[2]); }
     }
   }

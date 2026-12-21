@@ -37,7 +37,7 @@ const etiquetteAvant = (/** @type {string} */ texte, /** @type {number} */ pos) 
 };
 
 /**
- * Faits d'un relevé. @param {{ texte: string, banque: 'LCL'|'BRED'|'CA'|'SG'|'N26', octetsSha: string, nom: string, id: string, modifie?: string | null }} f
+ * Faits d'un relevé. @param {{ texte: string, banque: 'LCL'|'BRED'|'CA'|'SG'|'N26', octetsSha: string, nom: string, id: string, modifie?: string | null, origine?: 'texte'|'ocr' }} f
  * @returns {{ doc: [string, any], faits: [string, any][], aProuver: { cle: string, raison: string }[] }}
  */
 export function faitsReleve(f) {
@@ -73,13 +73,17 @@ export function faitsReleve(f) {
       fait('releve', x.pos, { ...(d ? { date: d } : {}), periode_imprimee: x.brut, champs: { etiquette: cle } });
     }
   }
+  // lot FCI-30 : numéro du relevé (CA, imprimé en tête de chaque page) : fait seulement si toutes ses places disent le même
+  const numeros = places.get('numero') || [];
+  if (numeros.length && new Set(numeros.map((x) => Number(x.brut))).size === 1) fait('releve', numeros[0].pos, { reference: numeros[0].brut, champs: { etiquette: 'numero' } });
+  else if (numeros.length) aProuver.push({ cle: 'numero', raison: 'numéro du relevé imprimé plusieurs fois avec des valeurs différentes' });
   lireCartesDifferees(texte, { positions: true }).forEach((b, i) => {
     // achat : libellé imprimé de l'opération (lu par l'étape 4), jour imprimé « jj.mm » gardé tel quel (année : règle du jeu)
     for (const o of b.ops) fait('carte', /** @type {number} */ (o.position), { montant: o.montant, libelle_imprime: masquerTexte(o.libelle).texte, periode_imprimee: o.jour, champs: { etiquette: 'achat', bloc: i + 1, page: o.page, position_montant: o.positionMontant } });
     if (b.preleve !== null && Number.isInteger(b.position)) fait('carte', /** @type {number} */ (b.position), { date: b.preleveLe, montant: b.preleve, champs: { etiquette: 'preleve', bloc: i + 1 } });
     else aProuver.push({ cle: `carte ${i + 1}`, raison: `carte ${i + 1} : montant prélevé illisible` });
   });
-  const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_RELEVES), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length + 1, origine: 'texte', version_code: VERSION_RELEVES, texte_sha: texteSha }]);
+  const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_RELEVES), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length + 1, origine: f.origine === 'ocr' ? 'ocr' : 'texte', version_code: VERSION_RELEVES, texte_sha: texteSha }]);
   return { doc, faits, aProuver };
 }
 
@@ -90,7 +94,7 @@ export function faitsReleve(f) {
  */
 function lectureDesFaits(faits, banque) {
   /** @type {Record<string, any>} */ const par = {};
-  for (const [, v] of faits) if (v.champs && !String(v.champs.etiquette).match(/^(achat|preleve)$/)) par[v.champs.etiquette] = v;
+  for (const [, v] of faits) if (v.champs && !String(v.champs.etiquette).match(/^(achat|preleve|numero)$/)) par[v.champs.etiquette] = v;
   const manque = attendues(banque).filter((c) => !par[c] && !(c.startsWith('total_') && Object.values(par).some((v) => v.champs.seul)));
   /** @type {Record<string, any>} */ const r = { ancien: par.ancien?.montant ?? null, nouveau: par.nouveau?.montant ?? null, totD: par.total_debit?.montant ?? null, totC: par.total_credit?.montant ?? null };
   if (Object.values(par).some((v) => v.champs.seul)) { if (r.totD === null && par.total_credit) r.totD = 0; if (r.totC === null && par.total_debit) r.totC = 0; }
@@ -104,13 +108,14 @@ function lectureDesFaits(faits, banque) {
 /**
  * Jeu « releves » de l'exercice.
  * @param {number} an
- * @param {{ comptes: { id: string, banque: string, debut?: string | null, fin?: string | null }[],
+ * @param {{ comptes: { id: string, banque: string, debut?: string | null, fin?: string | null, numeros?: boolean }[],
  *   docs: { doc: string, compte: string, id: string, nom: string, modifie: string | null, texte_sha: string | null, faits: [string, any][] }[],
  *   journal: Map<string, { releve: any, lignes: { rang: number, date_op: string, montant: number, libelle: string }[] }>,
  *   manquants: { compte: string, id: string, nom: string }[] }} e
  * @param {Date} maintenant
+ * @param {string} [nom] nom du jeu (lot FCI-30 : « releves » = comptes de l'entité LMNP, « releves-fci »… pour une autre entité)
  */
-export function jeuReleves(an, e, maintenant) {
+export function jeuReleves(an, e, maintenant, nom = 'releves') {
   /** @type {{ compte: string, doc: string | null, raison: string }[]} */ const aProuver = [];
   const tries = [...e.docs].sort((a, b) => a.compte.localeCompare(b.compte) || a.nom.localeCompare(b.nom) || a.doc.localeCompare(b.doc));
   for (const m of e.manquants) aProuver.push({ compte: m.compte, doc: null, raison: `relevé de l'exercice non envoyé par le robot (${m.nom.replace(/\d{5,}/g, '…')})` });
@@ -138,7 +143,8 @@ export function jeuReleves(an, e, maintenant) {
       }
       const ops = j ? j.lignes.map((l) => ({ date: l.date_op, montant: Number(l.montant), libelle: l.libelle, rang: l.rang })) : null;
       releves.push({ doc: d.doc, du: r.du, au: r.au, ancien: r.ancien, nouveau: r.nouveau, total_debit: r.totD, total_credit: r.totC, equilibre, operations: ops ? ops.length : null });
-      if (complet) lectures.push({ doc: d.doc, du: r.du, au: r.au, ancien: r.ancien, nouveau: r.nouveau, ops: ops || [], journal: !!ops });
+      const fn = d.faits.find(([, v]) => v.champs && v.champs.etiquette === 'numero');
+      if (complet) lectures.push({ doc: d.doc, du: r.du, au: r.au, ancien: r.ancien, nouveau: r.nouveau, ops: ops || [], journal: !!ops, numero: fn ? Number(fn[1].reference) : null });
       // carte à débit différé : blocs rebâtis depuis les faits « carte »
       const parBloc = new Map();
       for (const [, v] of d.faits) if (v.champs && (v.champs.etiquette === 'achat' || v.champs.etiquette === 'preleve')) {
@@ -157,6 +163,15 @@ export function jeuReleves(an, e, maintenant) {
       }
     }
     const ordre = [...lectures].sort((a, b) => String(a.au).localeCompare(String(b.au)));
+    // lot FCI-30 : compte dont la banque numérote ses relevés (config numeros) : numéros consécutifs dans l'année (du relevé
+    // qui la termine), repartant à 1 l'année suivante ; numéro absent = continuité à prouver (la chaîne des soldes est jugée à part)
+    if (c.numeros) ordre.forEach((l, i) => {
+      if (!Number.isInteger(l.numero)) { aProuver.push({ compte: c.id, doc: l.doc, raison: 'numéro du relevé non imprimé ou illisible : continuité à prouver' }); return; }
+      const p = ordre[i - 1];
+      if (!p || !Number.isInteger(p.numero)) return;
+      const attendu = String(p.au).slice(0, 4) === String(l.au).slice(0, 4) ? /** @type {number} */ (p.numero) + 1 : 1;
+      if (l.numero !== attendu) aProuver.push({ compte: c.id, doc: l.doc, raison: `numéros de relevé non consécutifs (${p.numero} puis ${l.numero}) : relevé manquant à prouver` });
+    });
     const ch = jugerChaine(ordre);
     if (ch.ruptures.length) aProuver.push({ compte: c.id, doc: null, raison: `soldes non enchaînés (relevés ${ch.ruptures.join(', ')})` });
     if (ch.trous.length) aProuver.push({ compte: c.id, doc: null, raison: `période non continue, relevé manquant avant les relevés ${ch.trous.join(', ')}` });
@@ -179,14 +194,14 @@ export function jeuReleves(an, e, maintenant) {
   const contenu = {
     regle: 'relevés : faits imprimés (soldes, totaux, période, achats et prélèvement de carte) ; année des dates « jj.mm » par la règle du lecteur releves-2 ; LCL : TOTAUX imprimés avec l\'ancien solde ; BRED : un seul total imprimé = l\'autre côté vide ; ancien + crédits − débits = nouveau ; faits = journal de banque ; soldes et périodes enchaînés (jugerChaine) ; 01/01 → 31/12 couverts ; solde au 31/12 = règle 7 (soldeFinAnnee, deux calculs au centime) ; somme des achats de carte = montant prélevé et ligne du relevé (jugerCartesDifferees) ; tout manque = à prouver',
     version_code: VERSION_RELEVES,
-    config: { comptes: [...e.comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null })).sort((a, b) => a.id.localeCompare(b.id)) },
+    config: { comptes: [...e.comptes].map((c) => ({ id: c.id, banque: c.banque, debut: c.debut ?? null, fin: c.fin ?? null, ...(c.numeros ? { numeros: true } : {}) })).sort((a, b) => a.id.localeCompare(b.id)) },
     docs: tries.map((d) => ({ doc: d.doc, compte: d.compte, id: d.id, modifie: d.modifie, texte_sha: d.texte_sha, faits: d.faits.length, journal: e.journal.has(d.doc.split(':')[1]) })),
     manquants: e.manquants.map((m) => ({ compte: m.compte, id: m.id })),
     comptes, a_prouver: aProuver, docs_sans_fait: docsSansFait,
     compteurs: { releves: tries.length, faits: nbFaits, a_prouver: aProuver.length, docs_sans_fait: docsSansFait },
     complet: aProuver.length === 0 && docsSansFait === 0
   };
-  const jeu = /** @type {[string, any]} */ ([cleJeu('releves', an, contenu), contenu]);
-  const fin = /** @type {[string, any]} */ ([cleFin('releves', an, maintenant), { jeu: jeu[0], version_code: VERSION_RELEVES, releves: tries.length, a_prouver: aProuver.length, docs_sans_fait: docsSansFait }]);
+  const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
+  const fin = /** @type {[string, any]} */ ([cleFin(nom, an, maintenant), { jeu: jeu[0], version_code: VERSION_RELEVES, releves: tries.length, a_prouver: aProuver.length, docs_sans_fait: docsSansFait }]);
   return { jeu, fin };
 }

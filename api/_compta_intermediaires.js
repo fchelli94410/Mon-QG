@@ -6,7 +6,7 @@
 
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { enfants, rest, SUIVIS } from './_compta_journal.js';
+import { enfants, rest, SUIVIS, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 const req = createRequire(import.meta.url);
@@ -172,7 +172,8 @@ export async function lignesDuJournal(an, base = rest) {
   const v = encodeURIComponent(VERSION_LECTEUR);
   const out = [];
   for (let o = 0; ; o += 1000) {
-    const p = await base(`compta_lignes?version_lecteur=eq.${v}&date_op=gte.${an}-01-01&date_op=lte.${an + 1}-03-31&select=compte,releve,rang,date_op,montant,libelle&order=id&limit=1000&offset=${o}`) || [];
+    // lot FCI-30 : seulement les comptes de l'entité LMNP (les relevés d'une société, FCI…, vont au même journal de banque)
+    const p = await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptesDe('LMNP').map((c) => c.id).join(',')})&date_op=gte.${an}-01-01&date_op=lte.${an + 1}-03-31&select=compte,releve,rang,date_op,montant,libelle&order=id&limit=1000&offset=${o}`) || [];
     out.push(...p);
     if (p.length < 1000) break;
   }

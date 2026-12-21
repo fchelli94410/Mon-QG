@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-30",
+  "objet": "relevés FCI 2025 dans le journal de banque et en faits : entité par compte, racine propre, OCR des scans, numéros de relevé consécutifs ; LMNP inchangé",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant ab2607a0394fde012",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3d028336fc299af21b554485418fc49892021052",
+  "relu": "ae28a42fd2fcabca06ec2fbf361261ccac9d2151",
+  "rapport": "docs/lots/LOT-FCI-30-relecture.md",
+  "rapport_sha256": "9dd1c8ad7741f7c870036cf8a3636e78a4741000cd9ccc6f95edcf635186e9fc"
+}
