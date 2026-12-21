@@ -65,7 +65,8 @@ export const nomJeuClassement = (entite) => `classement-${String(entite).toLower
  * @param {{ an: number, lignes: { id: string, compte: string, date: string, montant: number, libelle: string }[],
  *   autres?: { id: string, compte: string, date: string, montant: number, libelle: string }[], cfg: { regles: any[] },
  *   factures?: { cle: string, doc: string, reference: string, montant: number, date: string | null, avoir: boolean }[],
- *   couverture?: { du: string, au: string }[] }} e
+ *   couverture?: { du: string, au: string }[], annuels?: any[] }} e
+ *   annuels : entrées annuelles et lecture de leur document contrôlé de l'exercice (lot FCI-31b-2, api/_compta_faits_documents.js annuelsControles)
  *   lignes : journal de banque des comptes de l'entité (dates hors exercice permises : jambes d'un virement à cheval) ;
  *   autres : lignes de l'exercice des AUTRES comptes suivis (jambes en face des familles 6/10/11, jamais une preuve) ;
  *   factures : factures et avoirs des relevés de factures CONTRÔLÉS (jeu documents-<entité>, lot FCI-31b-1) { cle, doc, reference, montant, date, avoir } ;

@@ -97,7 +97,7 @@ export function couvertureExercice(an, ok) {
 /**
  * @param {string} at @param {number} an @param {{ documents?: { id: string, empreinte: string, texte?: string }[] }} corps
  * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof listerDocuments, telecharger?: (at: string, id: string) => Promise<{ empreinte: string }>,
- *   classement?: (an: number, entite: string, d: any) => Promise<any>, maintenant?: Date }} [d]
+ *   classement?: (an: number, entite: string, d: any) => Promise<any>, maintenant?: Date, sansClassement?: boolean }} [d]
  * @param {string} [entite]
  */
 export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', entree = 'factures') {
