@@ -8,10 +8,14 @@
 //   (ceux qu'aucun jeu n'a encore rangés) ; s'il n'y en a aucun (règles ou FEC changés), le jeu est refait tout de suite depuis
 //   les faits rangés ;
 //   2e appel ({ fichiers }) : faits des fichiers envoyés + faits déjà rangés des autres → nouveau jeu et sa fin.
+// Fichier sans date de modification OneDrive (relecture du lot 3g) : le serveur télécharge ses octets et en prend l'empreinte ;
+// mêmes octets qu'une facture déjà rangée = faits repris, sans relecture du texte ; empreinte envoyée par le robot ≠ celle des
+// octets = rien écrit.
 // Fichiers lus : ceux du dossier de l'exercice (comme le juge de l'étape 3). Réponses en comptes seulement (journal public).
-import { creerFaits, stockageQgEtat } from './_faits.js';
+import { createHash } from 'node:crypto';
+import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsFacture, jeuFacture, lecteurFacture } from '../compta/faits/factures.js';
-import { INTERMEDIAIRES, listerPieces } from './_compta_intermediaires.js';
+import { INTERMEDIAIRES, listerPieces, telechargerItem } from './_compta_intermediaires.js';
 import { faitsFecActifs } from './_compta_faits_plateformes.js';
 
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
@@ -21,7 +25,7 @@ const reglesDe = (/** @type {any} */ s) => ({ faits: s.faits, proprietes: s.prop
 
 /**
  * @param {string} at @param {number} an @param {string} id @param {{ fichiers?: { id: string, nom: string, modifie?: string, octetsSha: string, texte: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof listerPieces, source?: any, maintenant?: Date }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof listerPieces, telecharger?: typeof telechargerItem, source?: any, maintenant?: Date }} [d]
  */
 export async function rangerFacture(at, an, id, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -38,7 +42,10 @@ export async function rangerFacture(at, an, id, corps = {}, d = {}) {
   const regles = reglesDe(source);
   const [actif, jeuFecActif] = await Promise.all([faits.jeuActif(id, an), faits.jeuActif('fec', an)]);
   const v = actif && actif.valeur;
-  const memeFichier = (/** @type {any} */ f, /** @type {any} */ x) => x.id === f.id && !!f.modifie && x.modifie === f.modifie && !!x.texte_sha;
+  /** @type {Map<string, string>} */ const shaSansDate = new Map();
+  for (const f of fichiers) if (!f.modifie) shaSansDate.set(f.id, createHash('sha256').update(await (d.telecharger || telechargerItem)(at, f.id)).digest('hex'));
+  const memeFichier = (/** @type {any} */ f, /** @type {any} */ x) => x.id === f.id && !!x.texte_sha
+    && (f.modifie ? x.modifie === f.modifie : !x.modifie && x.doc === cleDoc(/** @type {string} */ (shaSansDate.get(f.id)), L.version));
   const memeVersion = !!v && v.version_code === L.version;
   if (memeVersion && v.jeu_fec === (jeuFecActif ? jeuFecActif.cle : null) && canon(v.config) === canon(regles) && v.docs.length === fichiers.length && fichiers.every((f) => v.docs.some((/** @type {any} */ x) => memeFichier(f, x)))) {
     return { ok: true, deja: true, fichiers: fichiers.length, lignes: v.lignes.length, aLire: [], ecrites: 0, ms: Date.now() - t0 };
@@ -53,6 +60,7 @@ export async function rangerFacture(at, an, id, corps = {}, d = {}) {
     const e = /** @type {any[]} */ (envoyes).find((x) => x && x.id === f.id);
     if (!e) return { ok: false, erreur: 'une facture à lire manque dans l\'envoi : rien écrit' };
     if ((e.modifie || null) !== (f.modifie || null)) return { ok: false, erreur: 'fichier modifié entre la liste et l\'envoi : rien écrit' };
+    if (shaSansDate.has(f.id) && e.octetsSha !== shaSansDate.get(f.id)) return { ok: false, erreur: 'empreinte envoyée différente des octets du fichier (sans date de modification) : rien écrit' };
     if (typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'texte d\'une facture absent ou trop long : rien écrit' };
     const { doc, faits: l } = faitsFacture(source.faits.lecteur, { texte: e.texte, octetsSha: e.octetsSha, nom: f.nom, id: f.id, modifie: f.modifie });
     // mêmes octets déjà rangés avec un autre texte extrait : les faits rangés sont repris tels quels (jamais deux contenus

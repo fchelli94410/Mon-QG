@@ -331,7 +331,7 @@
       "motif": "^\\d{4}-\\d\\d - Booking - Facture commission - .*\\.pdf$",
       "lecteur": "booking-facture",
       "faits": { "type": "facture", "lecteur": "booking", "annee": "periode" },
-      "_faits": "Lot base 3g (21/12/2026) : factures rangées en faits ; exercice = mois du début de la période imprimée (départs des séjours, BOI-BIC-BASE-20-10) ; bien = identifiant de l'hébergement imprimé sur la facture → proprietes (inconnu = à prouver).",
+      "_faits": "Lot base 3g (21/12/2026) : factures rangées en faits ; exercice = mois du début de la période imprimée (départs des séjours, BOI-BIC-BASE-20-10) ; bien = identifiant de l'hébergement imprimé sur la facture → proprietes (inconnu = à prouver). Sans fréquence : aucune liste des mois attendus n'est lue (une facture par mois de départs), le jeu reste « à prouver » (complétude non prouvée) ; même hébergement et même période sur deux PDF = 2e à prouver.",
       "_sourceProprietes": "Lot 16 (20/12/2026) : n° d'établissement Booking imprimé dans le libellé du virement (« ID.<n°> ») → bien du versement (compta/preuves/classement.js › bienDuLibelle). Arles : config/lmnp.json (colonne City des relevés Booking, noté le 08/12) et étape 3 conciergerie-arles-2025.md (3 versements CA prouvés Arles) ; Saint-Maurice : étape 3 rapport-etape-3.md (extranet Booking du bien).",
       "proprietes": {
         "6526564": "saint-maurice",
@@ -373,8 +373,8 @@
       "dossier": "Arles",
       "motif": "^\\d{4} - Conciergerie arlésienne - Facture annuelle - .*\\.pdf$",
       "lecteur": "conciergerie-arles-facture",
-      "faits": { "type": "facture", "lecteur": "conciergerie", "bien": "arles", "annee": "date" },
-      "_faits": "Lot base 3g (21/12/2026) : facture annuelle rangée en faits ; exercice = mois de la date imprimée (« VILLE LE jj/mm/aaaa »), comme le juge de l'étape 3.",
+      "faits": { "type": "facture", "lecteur": "conciergerie", "bien": "arles", "annee": "date", "frequence": "annuelle" },
+      "_faits": "Lot base 3g (21/12/2026) : facture annuelle rangée en faits ; exercice = mois de la date imprimée (« VILLE LE jj/mm/aaaa »), comme le juge de l'étape 3. Fréquence « annuelle » (relecture du lot 3g) : exactement une facture datée de l'exercice attendue, sinon « à prouver » (jamais complet ni 0 €).",
       "banque": {
         "sens": "debit",
         "libelle": "concierg",
@@ -474,6 +474,10 @@
       "faits": { "type": "plateforme", "lecteur": "airbnb" },
       "annee": "fin",
       "devise": "EUR",
+      "date_export": "\\(export (\\d{4}-\\d\\d-\\d\\d)\\)",
+      "_date_export": "Relecture du lot 3g (21/12/2026) : date de l'export lue dans le nom du fichier (groupe 1 = AAAA-MM-JJ) ; export retenu daté au plus tard le 31/12 de l'exercice, ou date illisible = à prouver (séjours finis après l'export absents).",
+      "types_avec_frais": ["Réservation"],
+      "_types_avec_frais": "Relecture du lot 3g (21/12/2026) : types de ligne de l'export qui impriment les frais de service (vu sur l'export réel : les lignes de résolution les laissent vides). Une telle ligne sans frais = à prouver ; les autres types sans frais gardent une case vide (null), jamais 0.",
       "_annee": "Lot base 3g (21/12/2026) : une ligne Airbnb compte dans l'exercice de la date de fin du séjour (BOI-BIC-BASE-20-10, comme le juge de l'étape 3) ; export cumulé : seul le plus récent compte.",
       "annonces": {
         "saint-maurice": "Porte De Paris",

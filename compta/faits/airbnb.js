@@ -7,6 +7,10 @@
 // Le jeu « airbnb » de l'exercice porte ce que le robot CALCULE : bien (titre de l'annonce → motif de config annonces), exercice
 // (config annee = « fin » : date de fin du séjour, BOI-BIC-BASE-20-10, comme le juge de l'étape 3), totaux brut et frais par
 // bien, versements de l'exercice, comparaison aux faits « fec » du jeu actif. Export cumulé : seul le plus récent compte.
+// Relecture du lot 3g : la date de l'export retenu est lue dans son nom (motif « date_export » de la config, groupe 1 =
+// AAAA-MM-JJ) ; illisible, ou au plus tard le 31/12 de l'exercice (séjours finis après l'export absents) = « à prouver ».
+// Frais de service : case vide = null, jamais 0 ; un type de ligne qui les imprime (config « types_avec_frais ») sans frais =
+// « à prouver » ; les autres types (régularisations) sans frais comptent leur brut, sans frais.
 // Fonctions pures.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -59,12 +63,14 @@ export function faitsAirbnb(f) {
 
 /**
  * Jeu « airbnb » de l'exercice. Règles lues dans config : annonces (bien → motif du titre), annee (« fin »), devise, fec.totaux.
- * @param {number} an @param {{ doc: string, modifie: string | null, id: string, faits: [string, any][], courant?: boolean }[]} exports
+ * @param {number} an @param {{ doc: string, modifie: string | null, id: string, nom?: string, faits: [string, any][], courant?: boolean }[]} exports
  * @param {any} source config/intermediaires.json › sources[airbnb] @param {{ fec: [string, any][] | null, jeuFec: string | null }} fec
  * @param {Date} maintenant
  */
 export function jeuAirbnb(an, exports, source, fec, maintenant) {
   if (source.annee !== 'fin') throw new Error('Airbnb : règle d\'année absente de la configuration (annee = « fin »)');
+  if (!source.date_export) throw new Error('Airbnb : motif de la date de l\'export absent de la configuration (date_export)');
+  if (!Array.isArray(source.types_avec_frais) || !source.types_avec_frais.length) throw new Error('Airbnb : types de ligne qui impriment les frais de service absents de la configuration (types_avec_frais)');
   if (!source.devise) throw new Error('Airbnb : devise attendue absente de la configuration');
   const annonces = Object.entries(/** @type {Record<string, string>} */ (source.annonces || {}));
   if (!annonces.length) throw new Error('Airbnb : annonces absentes de la configuration');
@@ -74,6 +80,13 @@ export function jeuAirbnb(an, exports, source, fec, maintenant) {
   const e = recents[0];
   const lignes = [], versements = [], aProuver = [];
   let horsExercice = 0;
+  if (!e) aProuver.push({ fait: null, raison: 'aucun export de la source' });
+  else {
+    const m = new RegExp(source.date_export).exec(String(e.nom || ''));
+    const de = m && m[1] && dateReelle(m[1]) ? m[1] : null;
+    if (!de) aProuver.push({ fait: null, doc: e.doc, raison: 'date de l\'export illisible dans le nom (motif date_export de la configuration)' });
+    else if (de <= `${an}-12-31`) aProuver.push({ fait: null, doc: e.doc, raison: `export antérieur à la fin de l'exercice (export du ${de}) : séjours finis après lui absents` });
+  }
   const bienDe = (/** @type {string | null} */ t) => { const b = annonces.filter(([, re]) => new RegExp(re, 'i').test(String(t || ''))).map(([x]) => x); return b.length === 1 ? b[0] : null; };
   /** @type {{ cle: string, v: any, resas: number } | null} */ let payout = null;
   const fermer = () => { if (payout && String(payout.v.date || '').startsWith(`${an}-`)) { if (!payout.resas) aProuver.push({ fait: payout.cle, raison: 'versement sans réservation qui le suit dans l\'export' }); else if (payout.v.montant == null || payout.v.champs.illisible) aProuver.push({ fait: payout.cle, raison: 'versement illisible' }); else versements.push({ fait: payout.cle, date: payout.v.date, montant: payout.v.montant }); } payout = null; };
@@ -87,16 +100,17 @@ export function jeuAirbnb(an, exports, source, fec, maintenant) {
     if (!fin) { aProuver.push({ fait: cle, raison: v.champs.illisible ? `ligne illisible (${v.champs.illisible})` : 'date de fin du séjour absente' }); continue; }
     if (v.champs.illisible) { aProuver.push({ fait: cle, raison: `ligne illisible (${v.champs.illisible})` }); continue; }
     if (v.champs.revenus_bruts == null) { aProuver.push({ fait: cle, raison: 'revenus bruts absents' }); continue; }
+    if (v.champs.frais_service == null && source.types_avec_frais.includes(v.champs.type)) { aProuver.push({ fait: cle, raison: 'frais de service absents (type de ligne qui les imprime)' }); continue; }
     if (v.devise !== source.devise) { aProuver.push({ fait: cle, raison: 'devise différente de celle de la configuration' }); continue; }
     const bien = bienDe(v.libelle_imprime);
     if (!bien) { aProuver.push({ fait: cle, raison: 'annonce inconnue de la configuration (ou reconnue par plusieurs motifs)' }); continue; }
-    lignes.push({ fait: cle, bien, mois: fin.slice(0, 7), date: fin, reservation: v.reference, type: v.champs.type, brut: v.champs.revenus_bruts, frais: v.champs.frais_service ?? 0 });
+    lignes.push({ fait: cle, bien, mois: fin.slice(0, 7), date: fin, reservation: v.reference, type: v.champs.type, brut: v.champs.revenus_bruts, frais: v.champs.frais_service ?? null });
   }
   fermer();
   lignes.sort((a, b) => a.date.localeCompare(b.date) || a.fait.localeCompare(b.fait));
   versements.sort((a, b) => a.date.localeCompare(b.date) || a.fait.localeCompare(b.fait));
   /** @type {Record<string, { brut: number, frais: number, lignes: number }>} */ const parBien = {};
-  for (const l of lignes) { const t = parBien[l.bien] || (parBien[l.bien] = { brut: 0, frais: 0, lignes: 0 }); t.brut += l.brut; t.frais += l.frais; t.lignes++; }
+  for (const l of lignes) { const t = parBien[l.bien] || (parBien[l.bien] = { brut: 0, frais: 0, lignes: 0 }); t.brut += l.brut; if (l.frais != null) t.frais += l.frais; t.lignes++; }
   /** @type {Record<string, { export: number, fec: number | null, ecart: number | null }>} */ const comparaison = {};
   for (const [cleTotal, g] of Object.entries(/** @type {Record<string, any>} */ (source.fec?.totaux || {}))) {
     const [genre, bien] = cleTotal.split(':');
@@ -110,9 +124,9 @@ export function jeuAirbnb(an, exports, source, fec, maintenant) {
     comparaison[cleTotal] = { export: lu, fec: total, ecart: total === null ? null : lu - total };
   }
   const contenu = {
-    regle: 'ligne Airbnb (hors « Payout ») dans l\'exercice de sa date de fin de séjour ; bien = motif de config reconnu dans le titre de l\'annonce (un seul) ; brut = revenus bruts, frais = frais de service, par bien ; versement = ligne « Payout » de l\'exercice suivie d\'au moins une ligne ; export cumulé : le plus récent seul ; ligne illisible, sans date de fin, devise ou annonce inconnue = à prouver ; comparaison aux faits « fec » du jeu actif (comptes et libellé de config)',
+    regle: 'ligne Airbnb (hors « Payout ») dans l\'exercice de sa date de fin de séjour ; bien = motif de config reconnu dans le titre de l\'annonce (un seul) ; brut = revenus bruts, frais = frais de service imprimés (case vide = null, jamais 0 ; type de config types_avec_frais sans frais = à prouver), par bien ; versement = ligne « Payout » de l\'exercice suivie d\'au moins une ligne ; export cumulé : le plus récent seul, daté dans son nom (motif date_export) après le 31/12 de l\'exercice, sinon à prouver ; ligne illisible, sans date de fin, devise ou annonce inconnue = à prouver ; comparaison aux faits « fec » du jeu actif (comptes et libellé de config)',
     version_code: VERSION_AIRBNB, revenu: 'brut', libelle_revenu: 'revenus bruts de l\'export Airbnb ; exercice = date de fin du séjour',
-    config: { annee: source.annee ?? null, annonces: source.annonces ?? null, fec: source.fec ?? null, devise: source.devise ?? null }, docs: recents.map((x) => ({ doc: x.doc, id: x.id, modifie: x.modifie })), jeu_fec: fec.jeuFec,
+    config: { annee: source.annee ?? null, annonces: source.annonces ?? null, fec: source.fec ?? null, devise: source.devise ?? null, date_export: source.date_export ?? null, types_avec_frais: source.types_avec_frais ?? null }, docs: recents.map((x) => ({ doc: x.doc, id: x.id, nom: x.nom ?? null, modifie: x.modifie })), jeu_fec: fec.jeuFec,
     lignes, versements, par_bien: parBien, comparaison, hors_exercice: horsExercice, a_prouver: aProuver, exports_ignores: Math.max(0, recents.length - 1), biens: annonces.map(([b]) => b).sort(),
     docs_sans_fait: exports.filter((x) => !x.faits.length).length
   };

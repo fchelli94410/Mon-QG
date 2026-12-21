@@ -17,7 +17,7 @@ const resa = (/** @type {string} */ date, /** @type {string} */ code, /** @type 
 const CSV = '\uFEFF' + [TETE, payout('12/30/2025', '90.00'), resa('12/30/2025', 'HMAAA', '01/02/2026', 'Studio Fictif Centre', '100.00', '10,00'),
   payout('06/01/2025', '95.00'), resa('06/01/2025', 'HMBBB', '06/03/2025', 'Studio Fictif Centre', '105.00', '10.00'), resa('06/01/2025', 'HMCCC', '05/30/2025', 'Loft Fictif Gare', '55.00', '5.00'),
   payout('03/01/2025', '20.00'), resa('03/01/2025', 'HMDDD', '02/27/2025', 'Annonce Inconnue', '22.00', '2.00'), resa('03/01/2025', 'HMEEE', '02/28/2025', 'Loft Fictif Gare', '-3.00', '', 'Régularisation de la résolution')].join('\r\n') + '\r\n';
-const SOURCE = { id: 'airbnb', annee: 'fin', devise: 'EUR', annonces: { 'saint-x': 'Studio Fictif', loft: 'Loft Fictif' }, faits: { type: 'plateforme', lecteur: 'airbnb' },
+const SOURCE = { id: 'airbnb', annee: 'fin', devise: 'EUR', date_export: String.raw`\(export (\d{4}-\d\d-\d\d)\)`, types_avec_frais: ['Réservation'], annonces: { 'saint-x': 'Studio Fictif', loft: 'Loft Fictif' }, faits: { type: 'plateforme', lecteur: 'airbnb' },
   fec: { libelle: 'airbnb', totaux: { 'brut:saint-x': { comptes: ['706300'], sens: 'credit' }, 'frais:saint-x': { comptes: ['622620'], sens: 'debit' } } } };
 const f1 = { id: 'A1', nom: 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', modifie: '2026-12-08T10:00:00Z' };
 
@@ -65,12 +65,12 @@ test('lot base 3g : jeu = exercice de la date de fin, bien par annonce, totaux c
 });
 
 test('lot base 3g : versement sans réservation qui le suit = à prouver ; plusieurs exports : seul le plus récent compte', () => {
-  const seul = [TETE, payout('05/01/2025', '10.00'), payout('04/01/2025', '20.00'), resa('04/01/2025', 'HMZZZ', '03/30/2025', 'Loft Fictif Gare', '20.00', '')].join('\n') + '\n';
+  const seul = [TETE, payout('05/01/2025', '10.00'), payout('04/01/2025', '20.00'), resa('04/01/2025', 'HMZZZ', '03/30/2025', 'Loft Fictif Gare', '20.00', '1.00')].join('\n') + '\n';
   const a = faitsAirbnb({ octets: Buffer.from(seul), ...f1 });
   const j = jeuAirbnb(2025, [{ doc: a.doc[0], ...f1, faits: a.faits, courant: true }], SOURCE, { fec: null, jeuFec: null }, new Date()).jeu[1];
   assert.equal(j.a_prouver.length, 1); assert.match(j.a_prouver[0].raison, /versement sans réservation/);
   const b = faitsAirbnb({ octets: Buffer.from(CSV), id: 'A0', nom: 'ancien.csv', modifie: '2025-01-01T00:00:00Z' });
-  const j2 = jeuAirbnb(2025, [{ doc: b.doc[0], id: 'A0', modifie: '2025-01-01T00:00:00Z', faits: b.faits, courant: true }, { doc: a.doc[0], ...f1, faits: a.faits, courant: true }], SOURCE, { fec: null, jeuFec: null }, new Date()).jeu[1];
+  const j2 = jeuAirbnb(2025, [{ doc: b.doc[0], id: 'A0', nom: 'ancien.csv', modifie: '2025-01-01T00:00:00Z', faits: b.faits, courant: true }, { doc: a.doc[0], ...f1, faits: a.faits, courant: true }], SOURCE, { fec: null, jeuFec: null }, new Date()).jeu[1];
   assert.equal(j2.lignes.length, 1, 'export le plus récent seul'); assert.equal(j2.exports_ignores, 1);
 });
 
@@ -91,4 +91,42 @@ test('lot base 3g : rangerPlateforme(airbnb) range puis 2e passage = 0 télécha
   assert.match(r.montant_est, /fin du séjour/);
   const resaQ = await chercherBase({ table: 'plateformes', an: 2025, q: 'airbnb hmbbb' }, { depot, faits });
   assert.equal(resaQ.lignes.length, 1);
+});
+
+const jeuDe = (/** @type {string} */ csv, /** @type {any} */ meta, an = 2025, source = SOURCE) => { const a = faitsAirbnb({ octets: Buffer.from(csv), ...meta }); return jeuAirbnb(an, [{ doc: a.doc[0], ...meta, faits: a.faits, courant: true }], source, { fec: null, jeuFec: null }, new Date('2026-12-21T00:00:00Z')).jeu[1]; };
+
+test('G2 : export daté (nom, motif date_export de la config) au plus tard le 31/12 de l\'exercice = à prouver ; date illisible = à prouver', () => {
+  const raisons = (/** @type {any} */ j) => j.a_prouver.map((/** @type {any} */ x) => x.raison).join('\n');
+  // export du 08/12/2026 : exercice 2025 fini avant l'export, exercice 2026 non fini
+  assert.doesNotMatch(raisons(jeuDe(CSV, f1)), /export/);
+  assert.match(raisons(jeuDe(CSV, f1, 2026)), /export antérieur à la fin de l'exercice/);
+  const au31 = { ...f1, nom: 'Airbnb - Montant payé - toutes dates (export 2025-12-31).csv' };
+  assert.match(raisons(jeuDe(CSV, au31)), /export antérieur à la fin de l'exercice/);
+  assert.doesNotMatch(raisons(jeuDe(CSV, { ...f1, nom: 'Airbnb - Montant payé - toutes dates (export 2026-01-01).csv' })), /export/);
+  for (const nom of ['Airbnb - Montant payé.csv', 'Airbnb - Montant payé - toutes dates (export 2026-13-40).csv']) assert.match(raisons(jeuDe(CSV, { ...f1, nom })), /date de l'export illisible/);
+  // l'export retenu (le plus récent) est celui qui est contrôlé ; sans aucun export : à prouver
+  assert.match(raisons(jeuAirbnb(2025, [], SOURCE, { fec: null, jeuFec: null }, new Date()).jeu[1]), /aucun export/);
+  assert.throws(() => jeuAirbnb(2025, [], { ...SOURCE, date_export: undefined }, { fec: null, jeuFec: null }, new Date()), /date_export/);
+});
+
+test('F1 : frais de service vides = null, jamais 0 ; type de ligne qui imprime les frais (config) sans frais = à prouver', () => {
+  const j = jeuDe(CSV, f1);
+  const reg = j.lignes.find((/** @type {any} */ l) => l.type === 'Régularisation de la résolution');
+  assert.equal(reg.frais, null, 'case vide gardée vide');
+  assert.deepEqual(j.par_bien.loft, { brut: 5200, frais: 500, lignes: 2 });
+  const sansFrais = CSV.replace('"10.00",,10.00', '"",,10.00');
+  assert.notEqual(sansFrais, CSV);
+  const j2 = jeuDe(sansFrais, f1);
+  assert.ok(j2.a_prouver.some((/** @type {any} */ x) => /frais de service absents/.test(x.raison)));
+  assert.equal(j2.par_bien['saint-x'], undefined, 'ligne à prouver hors des totaux');
+  assert.throws(() => jeuAirbnb(2025, [], { ...SOURCE, types_avec_frais: undefined }, { fec: null, jeuFec: null }, new Date()), /types_avec_frais/);
+});
+
+test('G2/F1 : config Airbnb — motif de la date de l\'export et types de ligne qui impriment les frais', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = JSON.parse(readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')).sources.find((/** @type {any} */ x) => x.id === 'airbnb');
+  const m = new RegExp(s.date_export).exec('Airbnb - Montant payé - toutes dates (export 2026-12-08).csv');
+  assert.equal(m && m[1], '2026-12-08');
+  assert.ok(new RegExp(s.motif).test('Airbnb - Montant payé - toutes dates (export 2026-12-08).csv'));
+  assert.deepEqual(s.types_avec_frais, ['Réservation']);
 });

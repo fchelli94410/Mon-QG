@@ -18,7 +18,7 @@ export async function faitsFecActifs(/** @type {ReturnType<typeof creerFaits>} *
 
 /** règles de config dont dépend le jeu (gardées dans le jeu : il se refait depuis son seul contenu) */
 const reglesAbritel = (/** @type {any} */ s) => ({ annee: s.annee ?? null, proprietes: s.proprietes ?? null, fec: s.fec ?? null, devise: s.devise ?? null });
-const reglesAirbnb = (/** @type {any} */ s) => ({ annee: s.annee ?? null, annonces: s.annonces ?? null, fec: s.fec ?? null, devise: s.devise ?? null });
+const reglesAirbnb = (/** @type {any} */ s) => ({ annee: s.annee ?? null, annonces: s.annonces ?? null, fec: s.fec ?? null, devise: s.devise ?? null, date_export: s.date_export ?? null, types_avec_frais: s.types_avec_frais ?? null });
 /** lecteurs d'exports (CSV) rangés en faits : nom du lecteur (config/intermediaires.json › sources[].faits.lecteur, sinon l'id) → lecteur */
 export const LECTEURS_PLATEFORMES = {
   abritel: { faits: faitsAbritel, jeu: jeuAbritel, version: VERSION_ABRITEL, regles: reglesAbritel },
@@ -73,7 +73,7 @@ export async function rangerPlateforme(at, an, id, d = {}) {
     const { doc, faits: l } = lecteur.faits({ octets, nom: f.nom, id: f.id, modifie: f.modifie });
     if (!paires.has(doc[0]) && !(await faits.lire([doc[0]])).has(doc[0])) paires.set(doc[0], doc[1]);
     for (const [k, x] of l) paires.set(k, x);
-    exports.push({ doc: doc[0], id: f.id, modifie: f.modifie || null, faits: l, courant: (s0.annee || []).some((/** @type {any} */ x) => x.id === f.id) });
+    exports.push({ doc: doc[0], id: f.id, nom: f.nom, modifie: f.modifie || null, faits: l, courant: (s0.annee || []).some((/** @type {any} */ x) => x.id === f.id) });
   }
   if (exports.every((e) => !e.faits.length)) return { ok: false, erreur: 'exports sans aucune ligne : étape non tenue, rien écrit' };
   const fec = await faitsFecActifs(faits, an);
