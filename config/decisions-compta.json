@@ -1,0 +1,10 @@
+{
+  "_note": "Journal des choix comptables (métrique 15 du tableau « travail pro », 3e rôle demandé par Franck le 21/12/2026 : expert-comptable senior). Chaque choix : la règle appliquée, sa source officielle (PCG, BOFiP, CGI…) et le verdict d'un relecteur expert-comptable indépendant (« pro » avec son identifiant). Vide = « à écrire » / « à relire », jamais deviné. Texte seulement, aucun montant ni nom de personne.",
+  "choix": [
+    { "id": "tva-exigibilite-services", "date": "2026-12-21", "choix": "TVA collectée d'une société qui vend des services : due à l'encaissement, sauf option pour les débits prouvée par écrit", "source": "CGI art. 269-2-c", "verdict": "", "relecteur": "" },
+    { "id": "quote-part-prorata-temps", "date": "2026-12-21", "choix": "Bien loué une partie de l'année seulement : charges retenues au prorata du temps de location", "source": "BOI-BIC-CHAMP-40-20 § 59", "verdict": "", "relecteur": "" },
+    { "id": "a-nouveaux-bilan-depose", "date": "2026-12-21", "choix": "À-nouveaux de l'année N = bilan N-1 déposé, sans retouche ; une erreur passée se corrige dans l'année de sa découverte", "source": "PCG art. 112-2 ; CGI art. 38-4 bis", "verdict": "", "relecteur": "" },
+    { "id": "repli-prudent", "date": "2026-12-21", "choix": "Dépense sans pièce : non déduite ; recette vue en banque : comptée", "source": "", "verdict": "", "relecteur": "" },
+    { "id": "part-studio-tantiemes", "date": "2026-12-21", "choix": "Charges et prêt communs à plusieurs lots : part du lot loué = ses tantièmes sur le total imprimé de l'acte", "source": "", "verdict": "", "relecteur": "" }
+  ]
+}

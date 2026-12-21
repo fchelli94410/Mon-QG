@@ -21,6 +21,8 @@
     "11": "Débit = crédit et 0 doublon : contrôlés en base par les robots, pas encore lus par ce tableau.",
     "12": "Lignes de banque avec pièce ou « à prouver » : en base (base-liens), pas encore lues par ce tableau.",
     "13": "Compteur « justes » : en base (base-liasse), historique pas encore suivi par ce tableau.",
-    "14": "Restauration de sauvegarde jamais essayée ; production et robots pas encore lus par ce tableau."
+    "14": "Restauration de sauvegarde jamais essayée ; production et robots pas encore lus par ce tableau.",
+    "15": "Journal des choix comptables créé le 21/12 : aucun choix n'a encore le verdict « pro » d'un relecteur expert-comptable indépendant, et deux n'ont pas de source officielle écrite (repli prudent, part au tantième).",
+    "16": "Une question comptable a été posée à Franck le 21/12 (ménage Cleerz de juillet) : faute, la règle et la source devaient trancher."
   }
 }
