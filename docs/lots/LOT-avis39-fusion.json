@@ -1,0 +1,12 @@
+{
+  "lot": "avis39-fusion",
+  "objet": "fusion de origin/main (lot FCI-30) dans le lot avis39 : conflits résolus à la main en réunissant les deux côtés",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent relecteur indépendant a529d3234ce215392",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "06e7bec498bbb51b70d0b52154bf0111c096964f",
+  "relu": "dff17c50f7cb521a9f7829198cfc517841eca2f7",
+  "rapport": "docs/lots/LOT-avis39-fusion-relecture.md",
+  "rapport_sha256": "4a3ce88621fb7977fa26bca5e0f7bd37848564047134753f7f6b9d79ebe9177a"
+}
