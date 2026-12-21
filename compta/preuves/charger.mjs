@@ -109,6 +109,22 @@ export function doublonsEntreReleves(/** @type {{ empreinte: string, ops: any[] 
   return n;
 }
 
+/**
+ * Lot Chelsy-35 (règle fixe) : une copie (autre nom, autre PDF, scan lu par OCR) est un DOUBLON d'un relevé lu quand sa lecture
+ * passe le juge et dit la même chose : même période (début, fin), mêmes soldes et totaux imprimés, mêmes opérations (date et
+ * montant, libellé ignoré : un scan l'imprime autrement). Sinon : null (copie à prouver, jamais ajoutée en silence).
+ * @param {Record<string, any>} x lecture de la copie @param {Record<string, any>[]} lectures relevés lus et jugés justes
+ * @returns {Record<string, any>|null} le relevé dont la copie est le doublon
+ */
+export function copieDe(x, lectures) {
+  if (!x || x.erreur || !jugerReleve(/** @type {any} */ (x)).ok) return null;
+  const ops = (/** @type {any} */ l) => (l.ops || []).map((/** @type {any} */ o) => `${o.date}|${o.montant}`).sort().join(';');
+  return lectures.find((l) => l && !l.erreur && ['du', 'au', 'ancien', 'nouveau', 'totD', 'totC'].every((k) => l[k] === x[k] && l[k] !== undefined) && ops(l) === ops(x)) || null;
+}
+
+/** PDF d'un relevé suivi (ou, lot Chelsy-35, d'une copie : « copie=1 », jamais chargée) par l'appli */
+const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(`op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(id)}${copie ? '&copie=1' : ''}`);
+
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
   const liste = await appli(`op=releves&an=${AN}${ENT}`);
@@ -117,11 +133,12 @@ async function main() {
   // lot base 4a : textes lus (jamais envoyés avec op=charger) et relevés à ranger en faits
   /** @type {Map<string, string>} */ const textes = new Map();
   /** @type {{ compte: string, id: string, nom: string, empreinte: string }[]} */ const envoi = [];
+  /** @type {any[]} */ const justes = []; // lot Chelsy-35 : relevés lus et jugés justes, toutes les copies leur sont comparées
   for (const c of liste.comptes) {
     /** @type {Map<string, any>} */ const lus = new Map();
     const lire = async (/** @type {{nom:string,id:string}} */ f) => {
       if (lus.has(f.nom)) return lus.get(f.nom);
-      const p = await appli(`op=pdf&compte=${encodeURIComponent(c.id)}&id=${encodeURIComponent(f.id)}`);
+      const p = await pdfDe(c.id, f.id);
       if (!p.ok) { lus.set(f.nom, { erreur: `PDF injoignable (${sansChiffre(p.erreur)})` }); return lus.get(f.nom); }
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
@@ -151,6 +168,7 @@ async function main() {
       if (l.erreur) { ecarts++; console.log(`ÉCART ${c.id} : ${l.erreur}`); continue; }
       const j = jugerReleve(l);
       if (!j.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : ${j.ecarts.join(' ; ')}`); continue; }
+      justes.push(l);
       ops += l.ops.length;
       if (args.charger) {
         const r = await appli('op=charger', { compte: c.id, id: l.id, lecture: { ...l, id: undefined, origine: undefined, numero: undefined } });
@@ -175,6 +193,22 @@ async function main() {
     const s31 = partiel ? { ok: false, ecart: "compte ouvert ou fermé en cours d'année : solde au 31/12 pas encore codé (à prouver)" } : soldeFinAnnee(tries, AN);
     if (!s31.ok) { ecarts++; console.log(`ÉCART ${c.id} : ${s31.ecart}`); }
     console.log(`${c.id} : OK ${okCompte}/${lectures.length} relevés${s31.ok ? ', solde au 31/12 prouvé' : ''}`);
+  }
+  // lot Chelsy-35 : copies de l'année (config copies) : chacune doublon d'un relevé lu (même empreinte, ou copieDe), sinon écart
+  for (const c of liste.comptes) {
+    let exactes = 0, lectures = 0;
+    for (const f of c.copies || []) {
+      const p = await pdfDe(c.id, f.id, true);
+      if (!p.ok) { ecarts++; console.log(`ÉCART ${c.id} : copie injoignable (${sansChiffre(p.erreur)})`); continue; }
+      const octets = Buffer.from(p.pdf, 'base64');
+      const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
+      if (justes.some((l) => l.empreinte === empreinte)) { exactes++; continue; }
+      let texte = texteDuPdf(octets);
+      if (estScan(texte)) { try { texte = texteOcrColonnes(octets); scans++; } catch { texte = ''; } }
+      if (copieDe(lireReleve(texte, c.banque), justes)) lectures++;
+      else { ecarts++; console.log(`ÉCART ${c.id} : copie ${sansChiffre(f.nom)} différente de tout relevé lu (à prouver)`); }
+    }
+    if ((c.copies || []).length) console.log(`${c.id} : ${(c.copies || []).length} copie(s), ${exactes} même PDF qu'un relevé lu, ${lectures} même lecture qu'un relevé lu`);
   }
   if (envoi.length) ecarts += await rangerFaitsReleves(AN, envoi, textes, appli, console.log, ENT);
   const etat = await appli('op=etat');
