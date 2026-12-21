@@ -1,0 +1,13 @@
+{
+  "lot": "base3c",
+  "objet": "comptes rendus des gérants : contrôle par soldes imprimés, mois absents ou en double à prouver, dossiers an-1/an/an+1, colonne ambiguë par section, mot de passe ligne suivante, lecteur gerant-v2",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a2b748cad072424d9",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6a87582c9c01ed1fe4689817600d20d3c23b992b",
+  "relu": "5c30f751157d536e17681064fbce54daf4130259",
+  "rapport": "docs/lots/LOT-base3c-relecture.md",
+  "rapport_sha256": "6258a9dae757572fe898bf75226c4a8046b207f004d10b9567e4c0d94172e60e",
+  "restes": "MOYEN (lot 3d) : masquage mot de passe élargi, compteur des montants hors colonne dans complet, même PDF relu avec autre texte."
+}
