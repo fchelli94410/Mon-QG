@@ -33,6 +33,7 @@ import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
+import { liasse2033B, VERSION_LIASSE, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
 import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -56,12 +57,16 @@ const IMMOS_LMNP = req('../config/lmnp.json').immobilisations || null;
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
 const EMPREINTE_IMMOS = createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).digest('hex');
 const QUOTE_PART_A_PROUVER = (req('../config/intermediaires.json').piecesBiens || {}).quotePartAProuver || [];
+// lot 28 : règles comptes → cases du 2033-B (formulaire 2033-SD) et écarts inscrits des sources de l'étape 3
+const REGLES_RESULTAT = req('../config/liasse_is.json').resultat || [];
+const ECARTS_ACCEPTES = req('../compta/ecarts-acceptes.json').ecarts || [];
+const biensQuotePart = () => BIENS_LMNP.filter((/** @type {any} */ b) => QUOTE_PART_A_PROUVER.includes(b.nomCourt) || QUOTE_PART_A_PROUVER.includes(b.nom) || QUOTE_PART_A_PROUVER.includes(b.id)).map((/** @type {any} */ b) => b.id);
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
 export const MAX_PIECES = 60;
 export const MAX_TEXTE = 200000;
 export const CLE_TEXTE = 'texte-piece:';
-export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'soldes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves »)
+export const TABLES = ['pieces', 'banque', 'liens', 'plateformes', 'ecarts', 'fin', 'liasse', 'soldes']; // plateformes : lot base 3 (jeu actif des faits, api/_compta_faits_plateformes.js) ; soldes : lot base 4a (jeu « releves »)
 // corps d'une requête Vercel : 4,5 Mo au plus ; une ligne envoyée par le robot fait 450 octets au plus en pratique
 export const MAX_LIGNES_BANQUE = 10000;
 export const NON_VERIFIE = 'montant non vérifié sur le texte';
@@ -399,7 +404,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
   // lot 22 : écarts avec le FEC du cabinet (faits « fec », jeu actif) recalculés avec les liens ; FEC absent ou illisible :
   // aucun écart écrit (les anciens restent, marqués périmés par leurs dates), la raison est rendue
-  let ecarts = null, erreurEcarts = null, fin = null, erreurFin = null;
+  let ecarts = null, erreurEcarts = null, fin = null, erreurFin = null, liasse = null, erreurLiasse = null;
   try {
     const fec = await lignesFec(depot, an);
     if (!fec) erreurEcarts = 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)';
@@ -417,9 +422,31 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
         if (!rf || !Array.isArray(rf.dotations) || rf.dotations.length !== f.dotations.length) throw new Error('fin d\'année non relue après écriture');
         fin = f.compte;
       } catch (x) { erreurFin = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
+      // lot 28 : liasse 2033-B depuis le journal (écarts, verdicts, sources), jugée sur la liasse déposée lue par le robot
+      try {
+        const jg = await depot.etatLire(`base-juge-liasse:${an}`);
+        // sources de l'étape 3 : prouvée seulement si son jeu actif est complet (aucune ligne à prouver) et égal au FEC (chaque total)
+        /** @type {Record<string, { prouvee: boolean, raison: string }>} */ const etatSources = {};
+        const fx = faitsDe(depot);
+        for (const src of SOURCES_INTER) {
+          const ja = fx ? await fx.jeuActif(src.id, an).catch(() => null) : null, jv = ja && ja.valeur;
+          const comp = jv && jv.comparaison && typeof jv.comparaison === 'object' ? Object.values(jv.comparaison) : [];
+          etatSources[src.id] = !jv ? { prouvee: false, raison: 'aucun jeu actif en faits pour cet exercice' }
+            : !Array.isArray(jv.a_prouver) || jv.a_prouver.length ? { prouvee: false, raison: 'jeu incomplet (lignes à prouver)' }
+              : !comp.length || comp.some((/** @type {any} */ x) => !x || x.ecart !== 0) ? { prouvee: false, raison: 'jeu non égal au FEC de ses comptes (ou sans comparaison)' }
+                : { prouvee: true, raison: 'jeu complet, égal au FEC' };
+        }
+        const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ECARTS_ACCEPTES,
+          juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: jg.accuse, plus_recentes: jg.plus_recentes } : null,
+          biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources });
+        await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, ...l });
+        const rl = await depot.etatLire(`base-liasse:${an}`);
+        if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');
+        liasse = l.compte;
+      } catch (x) { erreurLiasse = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
     }
   } catch (x) { erreurEcarts = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
-  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}) };
+  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(liasse ? { liasse } : {}), ...(erreurLiasse ? { erreur_liasse: erreurLiasse } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}) };
   });
 }
 
@@ -520,7 +547,8 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
   if (domaine && !DOMAINES.includes(domaine)) return { erreur: `domaine inconnu : ${DOMAINES.join(', ')}` };
   if (a.mois && !/^\d{4}-\d\d$/.test(String(a.mois))) return { erreur: 'mois illisible (AAAA-MM)' };
   if (a.verdict && !VERDICTS.includes(String(a.verdict))) return { erreur: `verdict inconnu : ${VERDICTS.join(', ')}` };
-  if (a.statut && !STATUTS_ECARTS.includes(String(a.statut))) return { erreur: `statut inconnu : ${STATUTS_ECARTS.join(', ')}` };
+  const statutsPermis = a.table === 'liasse' ? ORDRE_STATUTS : STATUTS_ECARTS;
+  if (a.statut && !statutsPermis.includes(String(a.statut))) return { erreur: `statut inconnu : ${statutsPermis.join(', ')}` };
   const q = String(a.q || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const max = Math.min(2000, Math.max(1, Number(a.max) || 200));
   const filtre = (/** @type {any} */ x, /** @type {any[]} */ champs, /** @type {string|null} */ date) => (!q || contient(q, champs)) && (!a.bien || memeBien(x.bien, a.bien))
@@ -579,14 +607,11 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
       ...(r.jeu ? {} : { note: 'aucun passage complet du robot « Comptes intermédiaires » pour cet exercice' }) });
   } else if (table === 'soldes') {
     // lot base 4a : solde au 31/12 de chaque compte suivi, lu dans le jeu actif « releves » (faits imprimés des relevés), aucun calcul ici
-    const { lignesSoldes } = await import('./_compta_faits_releves.js');
     const fx = faits || faitsDe(depot);
     if (!fx) return { table, an, erreur: 'base des faits pas branchée', ms: Date.now() - t0 };
-    const r = await lignesSoldes(an, fx);
-    lignes = r.lignes.filter((/** @type {any} */ x) => !q || contient(q, [x.compte, x.banque]));
-    const ignores = ['domaine', 'type', 'theme', 'bien', 'mois', 'verdict', 'statut'].filter((k) => /** @type {any} */ (a)[k]);
-    if (ignores.length) enPlus.filtres_ignores = ignores;
-    Object.assign(enPlus, { jeu: r.jeu, complet: r.complet, compteurs: r.compteurs, a_prouver: r.a_prouver, montant_est: 'solde au 31/12 du compte (centimes, règle 7 : relevé qui contient le 31/12 − mouvements datés après, recoupé au centime) ; null = à prouver',
+    const r = await (await import('./_compta_faits_releves.js')).lignesSoldes(an, fx), ignores = ['domaine', 'type', 'theme', 'bien', 'mois', 'verdict', 'statut'].filter((k) => /** @type {any} */ (a)[k]);
+    lignes = r.lignes.filter((/** @type {any} */ x) => !q || contient(q, [x.compte, x.banque])); if (ignores.length) enPlus.filtres_ignores = ignores;
+    Object.assign(enPlus, { jeu: r.jeu, complet: r.complet, compteurs: r.compteurs, a_prouver: r.a_prouver, montant_est: 'solde au 31/12 du compte (centimes, règle 7 : relevé qui contient le 31/12 − mouvements datés après, recoupé au centime) ; statut a-prouver = hors de la somme, même si un solde est calculé (raisons de la ligne)',
       ...(r.jeu ? (r.complet ? {} : { incomplet: `${r.a_prouver.length} à prouver (raisons : ${[...new Set(r.a_prouver.map((/** @type {any} */ x) => String(x.raison)))].slice(0, 8).join(' ; ')})` }) : { note: 'aucun passage complet du robot « Journal de banque » pour cet exercice (faits des relevés)' }) });
   } else if (table === 'ecarts') {
     // lot 22 : écarts avec le FEC du cabinet (base-ecarts), rendus seulement s'ils suivent la banque et les liens en base
@@ -614,6 +639,16 @@ export async function chercherBase(a = {}, { depot = depotSupabase(), faits = un
     Object.assign(enPlus, { compte_fin: f.compte, totaux: f.totaux, sous_totaux_differents: f.sousTotaux.filter((/** @type {any} */ x) => !x.egal),
       dotations_differentes: f.dotations.filter((/** @type {any} */ x) => !x.egal), hors_lot: f.hors_lot, fec_jeu: f.fec_jeu, maj: f.maj,
       montant_est: 'valeur d\'entrée de l\'acquisition de l\'exercice (centimes) ; dotations en centimes' });
+  } else if (table === 'liasse') {
+    // lot 28 : liasse 2033-B depuis le journal (base-liasse), rendue seulement si elle suit la banque, les liens et le FEC en base
+    const [l, b, li, jg] = await Promise.all([depot.etatLire(`base-liasse:${an}`), depot.etatLire(`base-banque:${an}`), depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-juge-liasse:${an}`)]);
+    const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
+    if (!l || !Array.isArray(l.cases) || l.version !== VERSION_LIASSE) return { table, an, erreur: 'liasse pas encore calculée pour cet exercice (FEC rangé et robot « Classement » requis)', ms: Date.now() - t0 };
+    if (!b || !li || l.banque_maj !== b.maj || l.maj !== li.maj || !jeuFec || l.fec_jeu !== jeuFec.cle || (l.juge_sha || null) !== (jg ? jg.sha256 : null) || JSON.stringify(l.juge ? l.juge.plus_recentes : []) !== JSON.stringify(jg ? jg.plus_recentes || [] : [])) return { table, an, erreur: 'liasse à vérifier : calculée avant les dernières lignes, les derniers liens, le dernier FEC ou la dernière liasse déposée (noter_pieces ou robot « Classement » à relancer)', ms: Date.now() - t0 };
+    lignes = l.cases.filter((/** @type {any} */ x) => (!a.statut || x.statut === a.statut) && (!a.theme || x.case === a.theme))
+      .map((/** @type {any} */ x) => { const { prouve_centimes: pc, ...y } = x; return { ...y, montant: x.statut === 'prouvee' ? pc : null, montant_verifie: x.statut === 'prouvee' }; });
+    Object.assign(enPlus, { compte_liasse: l.compte, ordre_statuts: ORDRE_STATUTS, juge: l.juge, hors_lot: l.hors_lot, non_classes: l.non_classes, fec_jeu: l.fec_jeu, maj: l.maj,
+      montant_est: 'case prouvée seulement (centimes) ; « cabinet » = case du FEC du cabinet arrondie à l\'euro, « juge » = case lue sur la liasse déposée (euros)' });
   } else {
     const [liens, b, pieces] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(`base-banque:${an}`), piecesDeLAnnee(depot, an, domaine)]);
     const lg = new Map((b && Array.isArray(b.lignes) ? b.lignes : []).map((/** @type {any} */ l) => [l.id, l])), pc = new Map(pieces.map((p) => [p.cle, p]));

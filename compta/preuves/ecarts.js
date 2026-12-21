@@ -25,7 +25,7 @@
 import { apparier, apparierGroupes } from './classement.js';
 import { motsDuVendeur, net } from './joindre.js';
 
-export const VERSION_ECARTS = 'ecarts-3';
+export const VERSION_ECARTS = 'ecarts-4';
 // mots de métier : jamais seuls la preuve du vendeur d'une écriture (lot 23)
 export const MOTS_METIER = new Set(['gestion', 'immobilier', 'immobiliere', 'immo', 'syndic', 'copropriete', 'copro', 'assurance', 'assurances', 'finances', 'publiques',
   'publique', 'impots', 'impot', 'direction', 'generale', 'general', 'sip', 'tresor', 'cabinet', 'agence', 'location', 'locative', 'conseil', 'travaux',
@@ -58,7 +58,7 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
     // relecture 1 (MINEUR) : amortissements (28…) et dotations (68…) jugés à l'étape 6 avec le registre des immobilisations
     if (/^(28|68)/.test(String(l.compte))) { ecart({ cle: l.cle, sens: 'fec', compte: l.compte, date: l.date, montant: m, libelle: l.libelle || null, statut: 'autre-etape', cause: 'amortissement ou dotation : jugé à l’étape 6 (registre des immobilisations et tableau du cabinet)' }); continue; }
     const s = source(l);
-    if (s) { ecart({ cle: l.cle, sens: 'fec', compte: l.compte, date: l.date, montant: m, libelle: l.libelle || null, statut: 'autre-etape', cause: `étape 3 : source ${s.id} (versements et frais jugés sur son relevé ou son compte rendu)` }); continue; }
+    if (s) { ecart({ cle: l.cle, sens: 'fec', compte: l.compte, date: l.date, montant: m, libelle: l.libelle || null, statut: 'autre-etape', source: s.id, cause: `étape 3 : source ${s.id} (versements et frais jugés sur son relevé ou son compte rendu)` }); continue; }
     juges.push({ ...l, montant: m });
   }
   const ban = (lignes || []).filter((b) => b && b.type === 'lmnp' && b.pcg && aDe(b.date) && Number.isInteger(b.montant));
@@ -84,13 +84,14 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
   });
   for (const { c, e, b, p } of parC) {
     let egal = e.reduce((t, x) => t + x.montant, 0) - p.gauche.reduce((t, x) => t + x.montant, 0);
+    /** @type {{ piece: string, montant: number }[]} */ const piecesC = [];
     for (const l of p.gauche) {
       const dates = [l.date, isoDe(l.piece_date)].filter(Boolean);
       const pc = lmnp.find((q) => !prises.has(q.cle) && q.montant === l.montant && dates.includes(String(q.date)));
       if (pc) {
         prises.add(pc.cle);
         const ls = lignesDe(pc);
-        if (ls.length && !ls.some((id) => lignesPrises.has(id))) { for (const id of ls) parPiece.set(id, [...(parPiece.get(id) || []), { ecriture: l.cle, compte: c, piece: pc }]); egal += l.montant; continue; }
+        if (ls.length && !ls.some((id) => lignesPrises.has(id))) { for (const id of ls) parPiece.set(id, [...(parPiece.get(id) || []), { ecriture: l.cle, compte: c, piece: pc }]); egal += l.montant; piecesC.push({ piece: pc.cle, montant: l.montant }); continue; }
         ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, piece: pc.cle, statut: 'a-prouver',
           cause: ls.length ? `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) : son paiement est déjà rapproché d’une autre écriture du cabinet (écriture en double ?)`
             : `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}) sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}` });
@@ -98,7 +99,9 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
       }
       restes.push({ l, c });
     }
-    parCompte.push({ compte: c, fec: e.reduce((t, x) => t + x.montant, 0), banque: b.reduce((t, x) => t + x.montant, 0), egal });
+    // lot 28 (ecarts-4) : ce qui fait « egal » est gardé (liasse : une ligne de banque seule ne prouve rien sans sa pièce reliée)
+    const rapprochees = b.filter((l) => !p.droite.includes(l)).map((l) => ({ ligne: l.id, montant: l.montant }));
+    parCompte.push({ compte: c, fec: e.reduce((t, x) => t + x.montant, 0), banque: b.reduce((t, x) => t + x.montant, 0), egal, rapprochees, pieces: piecesC });
   }
   // 2 bis (lot 23) : montant + tous les mots du vendeur imprimé dans le libellé de l'écriture, dates à au plus la fenêtre, candidat unique
   const fen = cfg.fenetreJours || 120, jr = (/** @type {string} */ d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
@@ -121,7 +124,7 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
       const ls = lignesDe(pc), mot = motDans(pc, l.libelle);
       if (ls.length && !ls.some((id) => lignesPrises.has(id))) {
         for (const id of ls) parPiece.set(id, [...(parPiece.get(id) || []), { ecriture: l.cle, compte: c, piece: pc }]);
-        /** @type {any} */ (parCompte.find((x) => x.compte === c)).egal += l.montant; continue;
+        const pcC = /** @type {any} */ (parCompte.find((x) => x.compte === c)); pcC.egal += l.montant; pcC.pieces.push({ piece: pc.cle, montant: l.montant }); continue;
       }
       ecart({ cle: l.cle, sens: 'fec', compte: c, date: l.date, montant: l.montant, libelle: l.libelle || null, piece: pc.cle, statut: 'a-prouver',
         cause: `pièce ${pc.vendeur} du ${pc.date} (${euros(pc.montant)}, « ${mot} » dans le libellé) ${ls.length ? ': son paiement est déjà rapproché d’une autre écriture du cabinet (écriture en double ?)' : `sans paiement relié : ${(lienDe.get(pc.cle) || {}).raison || 'liens pas encore calculés'}`}` });

@@ -1,0 +1,13 @@
+{
+  "lot": "28",
+  "objet": "Liasse 2033-B depuis le journal (liasse-1, ecarts-4), jugée sur la page 2033-B de la liasse déposée lue par le robot Classement",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants ab376876311a113d6 (non), a5086c8c9ce8b411a (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6bb30e7e41d3a8fce66fb533cdc366ed786f0d72",
+  "relu": "75d60947572307515d23cc5c9933ff6292baa0c1",
+  "rapport": "docs/lots/LOT-28-relecture.md",
+  "rapport_sha256": "8b3e4b6e1ec982dd14832f842fa10b3739be157b68301dcba7cd895e0dd620e2",
+  "tests": "tests/compta-lot28.test.js ; npm test complet sur 75d60947 : 5 138, 0 échec"
+}

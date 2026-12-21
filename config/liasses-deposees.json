@@ -1,0 +1,12 @@
+{
+  "_source": "Lot 28 (21/12/2026) : liasse déposée qui sert de juge à la liasse calculée depuis le journal (docs/PLAN-RECONSTRUCTION.md, étape 6). Seul le chemin du document est écrit ici : les cases sont lues par le robot « Classement » sur la page 2033-B (pdftotext -layout), jamais recopiées (dépôt public). « accuse » : accusé de dépôt de cette version, lu ; null = dépôt à vérifier. « dossier » et « motif » : une plaquette plus récente du même exercice dans ce dossier rend le juge « à vérifier ».",
+  "lmnp": {
+    "2025": {
+      "fichier": "03 - Finances personnelles/31 - Impôts/2026-12-02 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
+      "version": "plaquette corrigée par le cabinet, datée du 02/12/2026 (remplace celle du 25/11/2026)",
+      "accuse": null,
+      "dossier": "03 - Finances personnelles/31 - Impôts",
+      "motif": "plaquette du 01 01 2025 au 31 12 2025"
+    }
+  }
+}
