@@ -20,9 +20,10 @@
         {
           "pret": "arles-ca",
           "lecteur": "ca",
-          "fichier": "01 - Immobilier/11.LMNP/115-Arles - André Benoît/1 - Achat, prêt et gros travaux/2026-10-26 - ARL Pret CA 1689190 - Tableau amortissement.pdf",
           "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : la pause d'une échéance (juillet) accordée par la banque est ignorée, le capital remboursé au FEC est trop haut",
-          "source": "accord de pause du 11/06/2025 et tableau d'amortissement édité le 26/10/2026 (étape 5, prets-2025.md)"
+          "source": "accord de pause du 11/06/2025 et tableau d'amortissement édité le 26/10/2026 (étape 5, prets-2025.md)",
+          "item": "01FRNT2NOYIMJ6NT6NOVEKYC2BVCDBXFQJ",
+          "document": "tableau d'amortissement CA d'Arles édité le 26/10/2026 (dossier « 115-Arles - André Benoît/1 - Achat, prêt et gros travaux »)"
         },
         {
           "pret": "le-havre-lcl",
@@ -30,26 +31,27 @@
           "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : le report de deux échéances (juin et juillet) accordé par la banque est ignoré, le capital remboursé au FEC est trop haut",
           "source": "tableau après report d'échéance du 12/06/2025 et tableau édité le 03/11/2026 (étape 5, prets-2025.md)",
           "item": "01FRNT2NLMHYPDV6AC7FDIMJTX44HFH6PW",
-          "document": "tableau d'amortissement LCL du Havre édité le 03/11/2026 (dossier « 111-Le Havre - Raspail/1 - Achat, prêt et gros travaux » ; nom du fichier non recopié : il porte un montant)"
+          "document": "tableau d'amortissement LCL du Havre édité le 03/11/2026 (dossier « 111-Le Havre - Raspail/1 - Achat, prêt et gros travaux »)"
         },
         {
           "pret": "courbevoie-ca-1",
           "lecteur": "ca",
-          "fichier": "01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2026-10-26 - CBV Pret CA 2512919 - Tableau amortissement.pdf"
+          "item": "01FRNT2NODK6SRJ7ZEJZD3JF7OTWOI5VPA",
+          "document": "tableau d'amortissement CA de Courbevoie (1er prêt) édité le 26/10/2026 (dossier « 112-Courbevoie/1 - Achat, prêt et gros travaux »)"
         },
         {
           "pret": "courbevoie-ca-2",
           "lecteur": "ca",
-          "fichier": "01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2026-10-26 - CBV Pret CA 2512920 - Tableau amortissement.pdf"
+          "item": "01FRNT2NKWVAJJR6Q5MJFLEBH6BCXW444G",
+          "document": "tableau d'amortissement CA de Courbevoie (2e prêt) édité le 26/10/2026 (même dossier)"
         },
         {
           "pret": "montevrain-lcl",
           "lecteur": null,
-          "quotePart": "montevrain-pret",
-          "fichier": null
+          "quotePart": "montevrain-pret"
         }
       ]
     }
   },
-  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau quand son nom porte un montant."
+  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit."
 }

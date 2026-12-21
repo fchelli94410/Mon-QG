@@ -14,20 +14,23 @@ const colonnes = (/** @type {string} */ l) => l.trim().split(/\s{2,}/);
  * lcl : « ECH jj/mm/aaaa amortissement intérêts assurance frais échéance capital-restant intérêts-différés total » (8 montants).
  * Une ligne qui commence comme une échéance (type et date reconnus) mais dont les montants ne se lisent pas rend
  * { illisible: true } : le tableau entier devient illisible (relecture lot 30, G1), jamais la ligne sautée.
- * @type {Record<string, (l: string) => { date: string, crd: number, differes: number } | { illisible: true, date: string } | null>}
+ * montants = autres montants imprimés sur la ligne (contrôle d'enchaînement du restant, relecture 2).
+ * @typedef {{ date: string, crd: number, differes: number, montants: number[] }} Echeance
+ * @type {Record<string, (l: string) => Echeance | { illisible: true, date: string } | null>}
  */
 export const LECTEURS_PRETS = {
   ca: (l) => {
     const m = /^\s*ECHEANCE(?: DIFFEREE)?\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
     if (!m) return null;
     const c = colonnes(l), der = c[c.length - 1];
-    return NB.test(der) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(der), differes: 0 } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
+    const autres = c.slice(2, -1).filter((x) => NB.test(x)).map(cent);
+    return NB.test(der) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(der), differes: 0, montants: autres } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
   },
   lcl: (l) => {
     const m = /^\s*ECH\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
     if (!m) return null;
     const c = colonnes(l).slice(1);
-    return c.length === 8 && c.every((x) => NB.test(x)) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(c[5]), differes: cent(c[6]) } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
+    return c.length === 8 && c.every((x) => NB.test(x)) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(c[5]), differes: cent(c[6]), montants: [c[0], c[6]].map(cent) } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
   },
 };
 const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
@@ -41,18 +44,29 @@ const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:
 export function lireCapitalRestant(texte, lecteur, an) {
   const lire = Object.hasOwn(LECTEURS_PRETS, lecteur) ? LECTEURS_PRETS[lecteur] : null;
   if (!lire) return { ok: false, raison: 'mise en page de tableau inconnue' };
+  const fin = `${an}-12-31`;
+  // relecture 2 (M2) : une ligne de l'exercice qui commence comme une échéance (« ECH… jj/mm/aaaa ») sans être reconnue = illisible
+  for (const l of String(texte || '').split('\n')) {
+    const m = /^\s*ECH[A-Z]*(?:\s+[A-Z]+)*\s+\d\d\/\d\d\/(\d{4})\b/.exec(l);
+    if (m && Number(m[1]) === an && lire(l) === null) return { ok: false, raison: 'ligne d’échéance de l’exercice non reconnue : tableau illisible' };
+  }
   const brutes = String(texte || '').split('\n').map(lire).filter((x) => x !== null);
   if (!brutes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
   const mal = brutes.find((x) => 'illisible' in x);
   if (mal) return { ok: false, raison: `échéance du ${mal.date} aux montants illisibles (colonnes non séparées) : tableau illisible` };
-  const lignes = /** @type {{ date: string, crd: number, differes: number }[]} */ (brutes);
+  const lignes = /** @type {Echeance[]} */ (brutes);
   if (lignes.some((x) => !dateReelle(x.date))) return { ok: false, raison: 'date d’échéance impossible sur le tableau' };
-  const fin = `${an}-12-31`;
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
   const avant = lignes.filter((x) => x.date <= fin), apres = lignes.filter((x) => x.date > fin);
   if (!avant.length) return { ok: false, raison: 'aucune échéance de l’exercice ou d’avant sur le tableau' };
   const der = avant[avant.length - 1];
   if (!apres.length && der.crd !== 0) return { ok: false, raison: 'tableau arrêté avant la fin de l’exercice (aucune échéance après le 31/12)' };
+  // relecture 2 (M1) : restant retenu contrôlé sur la ligne d'avant : il en diffère de 0 ou d'un montant imprimé sur sa ligne
+  // (capital amorti, intérêts différés ajoutés) ; sinon la colonne lue n'est pas le restant
+  const prec = avant[avant.length - 2];
+  if (!prec) return { ok: false, raison: 'aucune échéance avant celle retenue : restant non contrôlable' };
+  const delta = Math.abs(prec.crd - der.crd);
+  if (delta !== 0 && !der.montants.includes(delta)) return { ok: false, raison: `restant du ${der.date} non enchaîné à l’échéance d’avant : colonne lue douteuse` };
   return { ok: true, crd: der.crd, differes: der.differes, date: der.date };
 }
 
@@ -74,7 +88,7 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
     if (!t) return { ...base, statut: 'a-prouver', cause: 'tableau d’amortissement non déclaré (config/liasses-deposees.json › prets)' };
     if (t.quotePart) {
       const q = (quotesParts || {})[t.quotePart];
-      if (!q || typeof q.taux !== 'number') return { ...base, statut: 'a-prouver', cause: 'quote-part du bien dans le prêt non prouvée en base (config quotesParts)' };
+      if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { ...base, statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} absente ou sans taux entre 0 et 1)` };
     }
     const l = lus && lus[p.id];
     if (!l || typeof l.texte !== 'string') return { ...base, statut: 'illisible', cause: 'tableau pas encore lu par le robot « Classement »' };
