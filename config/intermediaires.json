@@ -129,7 +129,7 @@
     {
       "id": "baltard-montevrain",
       "intermediaire": "Immo Baltard (gérant)",
-      "lotCopro": { "bien": "montevrain", "lot": "76", "source": "Lot 27 (21/12/2026) : mandats Baltard 2021, studio = lot de copropriété 76 seul (etape-5/prets-2025.md) ; appels de fonds Citya/Matera : « Total de charges - Appartement (Lot 76) » imprimé = ligne « Appel de fonds <mois> » du compte rendu Baltard (février 2025 : 73,48 = 73,48)." },
+      "lotCopro": { "bien": "montevrain", "lot": "76", "source": "Lot 27 (21/12/2026) : mandats Baltard 2021, studio = lot de copropriété 76 seul (etape-5/prets-2025.md) ; appels de fonds Citya/Matera : « Total de charges - Appartement (Lot 76) » imprimé = ligne « Appel de fonds <mois> » du compte rendu Baltard (février 2025 : montants égaux au centime)." },
       "bien": "Montévrain (studio, lot 00433)",
       "compteIntermediaire": "467 Baltard",
       "dossier": "Montévrain",

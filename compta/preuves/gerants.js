@@ -118,7 +118,7 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
   /** @type {Map<string, any[]>} */ const parLot = new Map();
   for (const p of libres) {
     const q = parts && parts.get(p.cle);
-    if (!q || res.has(p.cle) || p.type !== 'appel-fonds' || !Number.isInteger(q.montant) || q.montant <= 0) continue;
+    if (!q || res.has(p.cle) || p.type !== 'appel-fonds' || !Number.isInteger(q.montant) || q.montant <= 0 || q.montant > p.montant) continue;
     const b = cle(p.bien || p.bien_du_dossier);
     parLot.set(p.cle, lignes.filter((l) => !utilisee(l) && !prisAuMontant.has(l.fait) && (!q.source || l.source === q.source) && l.b === b && dansFenetre(l, p) && l.montant === q.montant && moisDuLibelle(l.libelle) === q.mois));
   }

@@ -441,9 +441,9 @@ async function gerantsDe(depot, an) {
  * lot 27 : part du lot géré imprimée sur chaque appel de fonds commun (config/intermediaires.json › source.lotCopro { bien, lot, source }),
  * lue dans le texte gardé de la pièce (texte-piece:<empreinte>) ; jamais un pourcentage calculé. @param {any} depot @param {any[]} pieces
  */
-async function partsDesLots(depot, pieces) {
+export async function partsDesLots(depot, pieces, sources = SOURCES_INTER) {
   /** @type {Map<string, { montant: number, mois: string, source: string }>} */ const out = new Map();
-  const lots = SOURCES_INTER.filter((/** @type {any} */ x) => x && x.lotCopro).map((/** @type {any} */ x) => ({ ...x.lotCopro, src: x.id })).filter((/** @type {any} */ x) => x && x.bien && /^\d+$/.test(String(x.lot)) && typeof x.source === 'string' && x.source.trim().length >= 20);
+  const lots = (sources || []).filter((/** @type {any} */ x) => x && x.lotCopro).map((/** @type {any} */ x) => ({ ...x.lotCopro, src: x.id })).filter((/** @type {any} */ x) => x && x.bien && /^\d+$/.test(String(x.lot)) && typeof x.source === 'string' && x.source.trim().length >= 20);
   for (const p of pieces || []) {
     const l = lots.find((/** @type {any} */ x) => net(x.bien) === net(p.bien || p.bien_du_dossier));
     if (!l || p.type !== 'appel-fonds' || !p.empreinte_fichier) continue;

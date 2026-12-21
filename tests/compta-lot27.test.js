@@ -67,7 +67,7 @@ test('lot 27 : appel commun à plusieurs lots : la part du lot du gérant, au mo
   // mois différent : jamais, même au bon montant
   assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f2', 'Fev')]), parts })[0].gerant, undefined);
   // montant ≠ part : jamais
-  assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars', 7349)]), parts })[0].gerant, undefined);
+  assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars', 4399)]), parts })[0].gerant, undefined);
   // sans part lue : jamais (pas de pourcentage calculé)
   assert.equal(relierGerants({ pieces: [p], liens: [lien('p1')], gerants: G([l('f1', 'Mars')]) })[0].gerant, undefined);
   // deux pièces du même mois : aucune
@@ -129,4 +129,50 @@ test('lot 27 (relecture 1) : fin d’année : part d’un appel commun jamais «
   const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15', type: 'facture' });
   const r = finAnnee({ an: 2025, immos, fec: [], pieces: [p], liens: [{ piece: 'p1', ligne: null, gerant: { source: 'g1', faits: ['f1'], part: 4321, reste: 95566 } }], biens: [] });
   assert.notEqual(r.acquisitions[0].statut, 'prouvee');
+});
+
+test('lot 27 (relecture 2) : gardes de la règle du lot : autre bien, hors fenêtre, ligne déjà prise, part plus grande que la pièce', () => {
+  const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15' });
+  const parts = new Map([['p1', { montant: 4321, mois: '2025-03' }]]);
+  const l = (extra = {}) => L('f1', 4321, { libelle: 'Appel de fonds Mars 25', periode: '2025-03', ...extra });
+  const un = (ls, ps = [p], pa = parts) => relierGerants({ pieces: ps, liens: ps.map((x) => lien(x.cle)), gerants: G(ls), parts: pa, alias: ALIAS });
+  assert.equal(un([l()])[0].regle, 'gerant-1:lot');
+  assert.equal(un([l({ bien: 'b2' })])[0].gerant, undefined, 'autre bien');
+  assert.equal(un([l({ periode: '2025-12' })])[0].gerant, undefined, 'hors fenêtre');
+  const prise = P('a', 4321, { date: '2025-02-15' });
+  const r = un([l({ libelle: 'QUUX AB - Appel de fonds Mars 25' })], [prise, p]);
+  assert.equal(r[0].regle, 'gerant-1:ligne'); assert.equal(r[1].gerant, undefined, 'ligne déjà prise');
+  assert.equal(un([l()], [p], new Map([['p1', { montant: 4321, mois: '2025-03' }]]))[0].gerant.reste, 99887 - 4321);
+  assert.equal(un([L('f1', 100000, { libelle: 'Appel de fonds Mars 25', periode: '2025-03' })], [p], new Map([['p1', { montant: 100000, mois: '2025-03' }]]))[0].gerant, undefined, 'part > montant');
+  assert.equal(un([l()], [{ ...p, type: 'facture' }])[0].gerant, undefined, 'part seulement pour un appel de fonds');
+});
+
+test('lot 27 (relecture 2) : gardes de la règle du fichier : autre bien, ligne déjà prise, autre pièce au même montant', () => {
+  const ps = [P('x#1', 30000, { fichier: 'x' }), P('x#2', 11111, { fichier: 'x' })];
+  const un = (lignes, extra = []) => relierGerants({ pieces: [...ps, ...extra], liens: [...ps, ...extra].map((p) => lien(p.cle)), gerants: G(lignes), alias: ALIAS });
+  assert.equal(un([L('f1', 41111)])[0].regle, 'gerant-1:fichier');
+  const mix = [P('x#1', 30000, { fichier: 'x' }), P('x#2', 11111, { fichier: 'x', bien: 'b2' })];
+  assert.ok(relierGerants({ pieces: mix, liens: mix.map((p) => lien(p.cle)), gerants: G([L('f1', 41111)]), alias: ALIAS }).every((x) => x.gerant === undefined), 'autre bien');
+  // une pièce seule au montant de la ligne : la ligne lui revient, jamais au fichier
+  const r = un([L('f1', 41111)], [P('s', 41111, { date: '2025-04-20' })]);
+  assert.equal(r[2].regle, 'gerant-1:ligne'); assert.equal(r[0].gerant, undefined);
+  // deux pièces seules au montant (ambiguës) : la ligne n'est pas donnée au fichier
+  const d = un([L('f1', 41111)], [P('s', 41111, { date: '2025-04-20' }), P('t', 41111, { date: '2025-04-21' })]);
+  assert.ok(d.every((x) => x.gerant === undefined));
+});
+
+test('lot 27 (relecture 2) : part lue seulement sur un texte complet, d’un appel de fonds, avec lot déclaré et sourcé', async () => {
+  const { partsDesLots } = await import('../api/_compta_base.js');
+  const { depotMemoire } = await import('../api/_pieces.js');
+  const emp = 'b'.repeat(64), d = depotMemoire([]);
+  const src = [{ id: 'g1', lotCopro: { bien: 'b1', lot: '9', source: 'mandat de gestion du lot 9 (test fictif, source écrite)' } }];
+  const p = { cle: 'p1', type: 'appel-fonds', bien: 'b1', empreinte_fichier: emp };
+  const texte = 'APPEL DE FONDS DU 01/03/2025 Total de charges - Appartement (Lot 9) : 12,34 €';
+  d.etat.set(`texte-piece:${emp}`, { texte, complet: true });
+  assert.deepEqual((await partsDesLots(d, [p], src)).get('p1'), { montant: 1234, mois: '2025-03', source: 'g1' });
+  assert.equal((await partsDesLots(d, [{ ...p, type: 'facture' }], src)).size, 0, 'pas un appel de fonds');
+  assert.equal((await partsDesLots(d, [p], [{ id: 'g1', lotCopro: { bien: 'b1', lot: '9', source: 'court' } }])).size, 0, 'lot sans source écrite');
+  assert.equal((await partsDesLots(d, [{ ...p, bien: 'b2' }], src)).size, 0, 'autre bien');
+  d.etat.set(`texte-piece:${emp}`, { texte, complet: false });
+  assert.equal((await partsDesLots(d, [p], src)).size, 0, 'texte coupé');
 });
