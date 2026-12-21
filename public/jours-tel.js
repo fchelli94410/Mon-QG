@@ -50,7 +50,7 @@ const titreRdv = (c) => String(c.titre || '').replace(/^\d{1,2} h( \d{2})? · /,
 /** Une carte : tâche, relance, échéance, réponse prête (rond de 44 px) ou rendez-vous (heure en étiquette, ouvre Calendrier). */
 export function carteTel(c, jour) {
   if (c.genre === 'rdv') {
-    return `<li class="jt-carte g-rdv" data-sorte="rdv"><span class="jt-rond jt-cal" aria-hidden="true">${ic('agenda')}</span>`
+    return `<li class="jt-carte g-rdv" data-sorte="rdv" data-rdvid="${esc(c.id)}" data-genre="rdv" data-glisse="${c.glissable ? '1' : '0'}"><span class="jt-rond jt-cal" aria-hidden="true">${ic('agenda')}</span>`
       + `<button class="corps" data-rdv${c.calendrier ? ` data-cal="${esc(c.calendrier)}"` : ''} aria-label="${esc(`Rendez-vous : ${titreRdv(c)}, ${heureRdv(c)}. Ouvrir dans Calendrier`)}"><span class="t">${esc(titreRdv(c))}</span><span class="d"><span class="jt-et h">${esc(heureRdv(c))}</span><span class="jt-et rdv">Rendez-vous</span>${c.detail ? ` <span class="jt-det">${esc(c.detail)}</span>` : ''}</span></button></li>`;
   }
   const s = sousLigneTel(c);
@@ -184,8 +184,11 @@ function ouvrirRdv(cal) { const l = appareil(uaNavigateur()) === 'iphone' ? lien
 /** C136 (utilisateur, 14/12 : « par défaut… les rendez-vous en premier en haut, les plus récentes en haut et les choses en retard en bas ») :
  *  rendez-vous d'abord (par heure), puis ce qui n'est pas en retard, puis les retards du plus récent au plus ancien ;
  *  une carte placée à la main ce jour-là (glissée) garde sa place.
- *  C146 (utilisateur, 15/12 : « tu le mets par défaut en fin de liste ») : les cartes cochées à la fin. */
-export function ordreTel(toutes, date) {
+ *  C146 (utilisateur, 15/12 : « tu le mets par défaut en fin de liste ») : les cartes cochées à la fin.
+ *  C183 (utilisateur, 21/12 : « prévu qu'elle se place en haut mais je dois pouvoir modifier si je veux ») : ordre = les ids du jour tels qu'il
+ *  les a rangés ; un rendez-vous suit la dernière carte encore ouverte qui y est avant lui ; aucune : en tête, par heure (« * » = il a
+ *  lui-même déplacé un rendez-vous : en tête, son ordre à lui). */
+export function ordreTel(toutes, date, ordre = null) {
   const fin = toutes.filter((c) => c.faite && c.genre !== 'rdv'), cartes = toutes.filter((c) => !fin.includes(c));
   const jn = Number(String(date).replace(/-/g, '')), main = (c) => c.ordre != null && Math.floor(Number(c.ordre) / 1000) === jn;
   const rdv = cartes.filter((c) => c.genre === 'rdv'), autres = cartes.filter((c) => c.genre !== 'rdv');
@@ -193,7 +196,13 @@ export function ordreTel(toutes, date) {
   const tri = [...auto].sort((a, b) => ((a.retard > 0) - (b.retard > 0)) || ((a.retard || 0) - (b.retard || 0)) || (rang.get(a) - rang.get(b)));
   const res = [...tri];
   autres.forEach((c, k) => { if (main(c)) res.splice(Math.min(k, res.length), 0, c); });
-  return [...rdv, ...res, ...fin];
+  const l = ordre || [], pos = (c) => l.indexOf(String(c.id)), la = new Set(res.map((c) => String(c.id)));
+  const fixe = new Set(res.filter((c) => c.genre === 'echeance' && c.glissable === false).map((c) => String(c.id))); // GAR2 : elle remonte seule, elle n'entraîne pas un rendez-vous
+  const avant = (c) => { const q = l.slice(0, Math.max(0, pos(c))).reverse().filter((x) => la.has(x)); return q.find((x) => !fixe.has(x)) || q[0]; }, pose = rdv.filter((c) => pos(c) >= 0).sort((a, b) => pos(a) - pos(b));
+  for (const c of pose.filter(avant).reverse()) res.splice(res.findIndex((k) => String(k.id) === avant(c)) + 1, 0, c);
+  const tete = l[0] === '*' ? pose.filter((c) => !avant(c)) : [];
+  for (const c of rdv.filter((x) => !tete.includes(x) && !avant(x))) { const k = tete.findIndex((x) => rdv.indexOf(x) > rdv.indexOf(c)); tete.splice(k < 0 ? tete.length : k, 0, c); }
+  return [...tete, ...res, ...fin];
 }
 /** C146 : à l'écran, la carte cochée descend en fin de liste après un instant ; décochée, elle revient où elle était. */
 export function rangerFaite(li, faite, apres) {
@@ -209,7 +218,7 @@ export function rangerFaite(li, faite, apres) {
   }, 450);
 }
 export function pageJour(d, j, i) {
-  const n = nomsJour(j, i), cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date); // C137 : les mails sont dans Outlook, comptés dans le bandeau
+  const n = nomsJour(j, i), cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date, j.ordre_rdv); // C137 : les mails sont dans Outlook, comptés dans le bandeau
   const ouvertes = cartes.filter((c) => !c.faite).length, faites = cartes.filter((c) => c.faite && c.genre !== 'rdv').length;
   const alertes = []; // C137 (utilisateur, 14/12 : « le À savoir… ça sert à rien ») : les alertes des robots ne sont plus sur la page (Claude les règle)
   const menu = `<button role="menuitem" data-ajout>Ajouter une carte</button>${i > 0 ? '<button role="menuitem" data-aller="0">Revenir à aujourd’hui</button>' : ''}<button role="menuitem" data-actualiser-jours>Actualiser</button>`;
@@ -502,6 +511,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden && finGeste) finGeste('cacher'); });
   window.addEventListener('pagehide', () => { if (finGeste) finGeste('cacher'); });
 }
+const idDe = (y) => y.dataset.id || y.dataset.rdvid || ''; // C183
 /** ECR25, C156 (utilisateur, 15/12 : « oui je veux ») : une tâche et une relance s'archivent ; une échéance se règle (GAR2). */
 export const archivable = (genre) => genre === 'tache' || genre === 'relance';
 /** C131 : le doigt est-il sur la zone « Archiver » (seulement pour une carte qui s'archive) ? */
@@ -574,7 +584,7 @@ function brancherGlisser(racine) {
   }, true);
   const p = () => $('#jt-jours');
   const poser = (y) => { // le creux suit le doigt dans la liste du jour affiché
-    const liste = g.liste, autres = [...liste.children].filter((x) => x !== g.li && x.dataset.sorte !== 'rdv'); // C165 : jamais au-dessus d'un rendez-vous (ils restent en tête)
+    const liste = g.liste, autres = [...liste.children].filter((x) => x !== g.li); // C183 : au-dessus d'un rendez-vous aussi
     const avant = carteSous(autres, y);
     if (g.li.parentElement === liste && (avant ? g.li.nextElementSibling === avant : liste.lastElementChild === g.li)) return;
     ecarter([g.li.parentElement, liste], () => { if (avant) liste.insertBefore(g.li, avant); else liste.appendChild(g.li); }); // C133, C165 : les cartes des deux jours glissent
@@ -618,7 +628,7 @@ function brancherGlisser(racine) {
     const r = g.li.getBoundingClientRect();
     g.tenue = true; g.debut = performance.now(); g.l = r.width; g.h = r.height; g.dx = g.x0 - r.left; g.dy = g.y0 - r.top;
     const f = /** @type {HTMLElement} */ (g.li.cloneNode(true));
-    f.classList.add('jt-fantome'); f.removeAttribute('data-id'); f.setAttribute('aria-hidden', 'true');
+    f.classList.add('jt-fantome'); f.removeAttribute('data-id'); f.removeAttribute('data-rdvid'); f.setAttribute('aria-hidden', 'true');
     const k = r.width / (g.li.offsetWidth || r.width), w = r.width / k, h = r.height / k; // C165 : vue d'ensemble : la carte tenue garde sa petite taille
     f.style.width = `${w}px`; f.style.left = `${r.left + (r.width - w) / 2}px`; f.style.top = `${r.top + (r.height - h) / 2}px`;
     f._k = k; f._x0 = r.left; f._y0 = r.top; f.style.transform = `translate3d(0px, 0px, 0) scale(${k}) rotate(2.5deg)`;
@@ -630,7 +640,7 @@ function brancherGlisser(racine) {
   const changerSous = () => { // C133 : la carte passe dans le jour qui est sous le doigt (y compris le bord du jour voisin qui dépasse)
     if (!g || !g.tenue) return;
     const l = panneaux(p()), k = l.findIndex((x) => { const r = x.getBoundingClientRect(); return g.x >= r.left && g.x <= r.right; });
-    if (k < 0 || k === g.i) return;
+    if (k < 0 || k === g.i || g.li.dataset.rdvid) return; // C183 : un rendez-vous reste dans son jour (Outlook)
     g.i = k; g.liste = l[k].querySelector('.jt-liste'); poser(g.y);
   };
   const bouger = (e) => {
@@ -654,15 +664,16 @@ function brancherGlisser(racine) {
     if (!dedans || g.seule || type === 'touchcancel' || type === 'pointercancel') { finir(true, type !== 'touchcancel' && type !== 'pointercancel'); return; } // lâchée sur les onglets, les points ou hors de l'écran : rien n'est écrit
     const x = finir(false, true); if (!x) return;
     racine.dataset.vientDeGlisser = '1'; setTimeout(() => { delete racine.dataset.vientDeGlisser; }, 300);
-    const s = x.li.closest('.jt-jour'), jour = s.dataset.date, li = x.li, id = li.dataset.id;
+    const s = x.li.closest('.jt-jour'), jour = s.dataset.date, li = x.li, id = idDe(li), rdv = !!li.dataset.rdvid;
     const ids = [...s.querySelectorAll('.jt-liste > .jt-carte[data-id]')].map((y) => y.dataset.id); // sans les rendez-vous (TAC12)
-    if (jour === x.jour && [...li.parentElement.children].map((y) => y.dataset.id || '').join(',') === x.avant) return;
+    const ordre = [...li.parentElement.children].map(idDe).filter(Boolean), estRdv = new Set([...li.parentElement.querySelectorAll('[data-rdvid]')].map(idDe)), plus = rdv ? { rdv: true } : {}; // C183
+    if (jour === x.jour && ordre.join('\n') === x.avant.join('\n')) return;
     li.dataset.jour = jour; majNombres(s); majNombres(racine.querySelector(`.jt-jour[data-date="${x.jour}"]`));
-    const r = await o.action({ action: 'glisser', id, jour, ids }, null);
+    const r = await o.action({ action: 'glisser', id, jour, ids, ordre, ...plus }, null);
     if (!r || r.ok === false) { recharger(); return; }
     if (jour === x.jour) { // F1 : réordonner aussi s'annule (l'ordre d'avant est renvoyé tel quel)
-      const avant = x.avant.split(',').filter(Boolean);
-      o.toast('Ordre changé', async () => { await o.action({ action: 'glisser', id, jour, ids: avant }, 'Remis'); recharger(); });
+      const avant = x.avant.filter((y) => !estRdv.has(y));
+      o.toast('Ordre changé', async () => { await o.action({ action: 'glisser', id, jour, ids: avant, ordre: x.avant, ...plus }, 'Remis'); recharger(); });
       return;
     }
     o.toast(r.message || 'Déplacée', async () => { await o.action(li.dataset.genre === 'tache' ? { action: 'deplacer', id, date: r.avant } : { action: 'relance_reporter', id, date: r.avant || x.jour }, 'Remis'); recharger(); });
@@ -670,10 +681,10 @@ function brancherGlisser(racine) {
   };
   racine.addEventListener('pointerdown', (e) => {
     if (g) finir(true); // un geste resté en l'air ne bloque jamais le suivant
-    const li = e.target.closest('.jt-carte[data-id]');
-    if (!li || e.target.closest('button') || e.button > 0 || (li.dataset.glisse !== '1' && !li.classList.contains('faite'))) return;
+    const li = e.target.closest('.jt-carte[data-id], .jt-carte[data-rdvid]');
+    if (!li || e.target.closest('button:not([data-rdv])') || e.button > 0 || (li.dataset.glisse !== '1' && !li.classList.contains('faite'))) return;
     const s = li.closest('.jt-jour'), i = Number(s.dataset.i);
-    g = { li, seule: li.classList.contains('faite'), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, tenue: false, i, i0: i, liste: li.parentElement, origine: li.parentElement, suivant: li.nextElementSibling, jour: s.dataset.date, avant: [...li.parentElement.children].map((x) => x.dataset.id || '').join(',') };
+    g = { li, seule: li.classList.contains('faite'), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, tenue: false, i, i0: i, liste: li.parentElement, origine: li.parentElement, suivant: li.nextElementSibling, jour: s.dataset.date, avant: [...li.parentElement.children].map(idDe).filter(Boolean) };
     g.t = setTimeout(lever, TENIR_MS);
     finGeste = lacher; bougerGeste = bouger;
   });

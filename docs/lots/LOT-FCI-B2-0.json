@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-0",
+  "objet": "grand livre du cabinet avec ses écritures (gl-entite-v2), grand livre FCI rangé par le robot Journal de banque",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a66eb6c0fe548d6e0 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "cd1babefa90e2eb2aaff38fc74bbba931f3fdc23",
+  "relu": "c27ea3ad88193decfe72920f48d2fe5fe8710af0",
+  "rapport": "docs/lots/LOT-FCI-B2-0-relecture.md",
+  "rapport_sha256": "054467b448f3c3dd566c67f6c370bd5cfba812bc684f3f0326d9908f8774e8db"
+}

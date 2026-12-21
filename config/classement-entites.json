@@ -3,6 +3,141 @@
   "version": 1,
   "entites": {
     "FCI": {
+      "inventaire": {
+        "source": "Lot FCI-B2-1a-1 (22/12/2026, plan plan-B2-1.md v5 relu « pro ») : journal d'inventaire du cabinet = code « DK » lu au grand livre FCI 2025 (pièces de clôture et d'ouverture) ; comptes exacts constatés au grand livre ; règle sans source lue = « règle à sourcer » (source null).",
+        "journal": "DK",
+        "rubriques": [
+          {
+            "id": "interets-courus",
+            "objet": "intérêts courus à recevoir",
+            "comptes": [
+              "518000"
+            ],
+            "regle": "écriture d'inventaire du cabinet : intérêts courus à recevoir",
+            "source": null,
+            "piece": "relevé de DAT ou d'épargne imprimant les intérêts acquis au 31/12"
+          },
+          {
+            "id": "cca",
+            "objet": "charges constatées d'avance",
+            "comptes": [
+              "486000"
+            ],
+            "regle": "écriture d'inventaire du cabinet : charges constatées d'avance",
+            "source": null,
+            "piece": "facture ou appel de cotisation couvrant l'exercice suivant"
+          },
+          {
+            "id": "charges-a-payer",
+            "objet": "charges à payer (constat : compte porté par une pièce du journal d'inventaire)",
+            "comptes": [
+              "438600"
+            ],
+            "regle": "écriture d'inventaire du cabinet : charges à payer (constat : compte porté par une pièce du journal d'inventaire)",
+            "source": null,
+            "piece": "avis ou appel de l'organisme pour la période de l'exercice"
+          },
+          {
+            "id": "fnp",
+            "objet": "factures non parvenues",
+            "comptes": [
+              "408100",
+              "445860"
+            ],
+            "regle": "écriture d'inventaire du cabinet : factures non parvenues",
+            "source": null,
+            "piece": "facture reçue après la clôture pour une prestation de l'exercice"
+          },
+          {
+            "id": "avoirs-a-etablir",
+            "objet": "avoirs à établir",
+            "comptes": [
+              "419800",
+              "445870"
+            ],
+            "regle": "écriture d'inventaire du cabinet : avoirs à établir",
+            "source": null,
+            "piece": "avoir émis ou accord du client"
+          },
+          {
+            "id": "regul-tva",
+            "objet": "régularisation de TVA (OD du cabinet, voir action 32)",
+            "comptes": [
+              "445863"
+            ],
+            "regle": "écriture d'inventaire du cabinet : régularisation de TVA (OD du cabinet, voir action 32)",
+            "source": null,
+            "piece": "grand livre de TVA du cabinet rapproché des CA3"
+          },
+          {
+            "id": "creances-douteuses",
+            "objet": "créances douteuses et provision",
+            "comptes": [
+              "416000",
+              "491000",
+              "681740"
+            ],
+            "regle": "écriture d'inventaire du cabinet : créances douteuses et provision",
+            "source": null,
+            "piece": "comptes ou situation de la société débitrice à la clôture"
+          },
+          {
+            "id": "depreciation-titres",
+            "objet": "dépréciation des titres de participation",
+            "comptes": [
+              "296100",
+              "686650"
+            ],
+            "regle": "écriture d'inventaire du cabinet : dépréciation des titres de participation",
+            "source": null,
+            "piece": "comptes de la société détenue (valeur d'inventaire)"
+          },
+          {
+            "id": "amortissements",
+            "objet": "amortissements",
+            "comptes": [
+              "281810",
+              "281830",
+              "681120"
+            ],
+            "regle": "écriture d'inventaire du cabinet : amortissements",
+            "source": null,
+            "piece": "tableau d'amortissement des immobilisations"
+          },
+          {
+            "id": "interets-cc",
+            "objet": "intérêts de comptes courants",
+            "comptes": [
+              "455870",
+              "763800"
+            ],
+            "regle": "écriture d'inventaire du cabinet : intérêts de comptes courants",
+            "source": null,
+            "piece": "comptes annuels des sociétés liées (une pièce par société nommée au libellé de la ligne ; ligne sans nom : société non nommée au libellé)"
+          },
+          {
+            "id": "abandons-cc",
+            "objet": "abandons de comptes courants",
+            "comptes": [
+              "678800",
+              "778800"
+            ],
+            "regle": "écriture d'inventaire du cabinet : abandons de comptes courants",
+            "source": "CGI art. 39-13 (feuille de route, action 32 bis)",
+            "piece": "convention ou décision d'abandon et comptes de la société aidée"
+          },
+          {
+            "id": "lettrage",
+            "objet": "différences de lettrage",
+            "comptes": [
+              "758000"
+            ],
+            "regle": "écriture d'inventaire du cabinet : différences de lettrage",
+            "source": null,
+            "piece": "aucune pièce externe : écart de lettrage du cabinet à expliquer ligne à ligne"
+          }
+        ]
+      },
       "comptes": [
         "fci-ca-courant",
         "fci-ca-excedent",
@@ -303,7 +438,10 @@
         "arrondi": null,
         "deposees": {
           "2025": "déposée introuvable : CA3 de l’exercice cherchées dans OneDrive et les mails le 21/12/2026, impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
-        }
+        },
+        "motifPaiement": "TVA1-(\\d\\d)(\\d{4})-3310CA3",
+        "motifPaiementSource": "référence imprimée par la DGFIP sur le prélèvement de TVA : « TVA1- », mois et année de dépôt (MMAAAA), formulaire « 3310CA3 » (forme lue sur la CA3 du 1er trimestre 2024 : config/fci.json › tva.periodiciteLue)",
+        "odCabinet": "OD « TVA sur frais » et « régul » du cabinet : grand livre non lu (action 78a)"
       },
       "comptesHorsSuivi": [
         {

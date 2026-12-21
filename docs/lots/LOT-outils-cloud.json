@@ -1,0 +1,11 @@
+{
+  "lot": "outils-cloud",
+  "auteur": "agent organisation (C182)",
+  "relecteur": "agent relecteur indépendant (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a068ca7612e767eed6c5be470e1b1daab10a570c",
+  "relu": "b09443992e69c81719aa4b5ba8ce459e183b76b9",
+  "rapport": "docs/lots/LOT-outils-cloud-relecture.md",
+  "rapport_sha256": "59bfae35e062ee7b9e38ffbf8c1bb6614088f4655405fc6e9428e341e9f2954b"
+}

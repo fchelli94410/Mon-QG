@@ -1,0 +1,12 @@
+{
+  "lot": "cartes-ordre",
+  "objet": "ordre libre dans un jour des 8 jours, rendez-vous compris (C183, ECR37)",
+  "auteur": "agent organisation (C183)",
+  "relecteur": "agent relecteur indépendant (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "597c0433fe1648285e519903dbf56144e057d9e8",
+  "relu": "563e9c1b54cf5a9b89971b1beace1155ea164a4e",
+  "rapport": "docs/lots/LOT-cartes-ordre-relecture.md",
+  "rapport_sha256": "2514cbd031f99740634e756e1e64b8a20f82da7e8de4e3021008289866baa177"
+}

@@ -59,3 +59,8 @@
 - Avant d'ouvrir un site de Franck, par n'importe quel moyen (robot, script, Chrome, navigateur de l'appli) : chercher la pièce partout et écrire le résultat : `node pc/fouille.mjs --site=<id> --piece="…" --mots="a b|c d|e f" --index="réponse de chercher_document"` (OneDrive, PC, texte des PDF, relevés « Passages sites », mails).
 - Trouvé = la lire, pas d'ouverture. `pc/factures.mjs` refuse seul d'ouvrir sans cette fiche (moins de 24 h) ; tout autre script du PC appelle `exigerFouille(id)` (robots GitHub : `api/_agenda_collecte.js` › verrou, D288 ; bouton « Tester » réservé à Franck). Jamais `--par-franck` par Claude.
 - Un chemin suivi sur un site est écrit dans le robot (`pc/`) dans le même lot (D287) : rejoué sans IA, jamais refait à la main.
+
+## Carte du code : CodeGraph et graphify (ordre de Franck du 21/12/2026, docs/DECISIONS-AGENDA.md C182)
+- Dans le cloud (fil de projet compris), au début de tout travail sur le code : lancer `bash scripts/outils-cloud.sh` (environ une minute, gratuit ; relancer après de gros changements). Il installe les deux outils et fait la carte de tout le code, agenda et compta.
+- Ensuite, avant grep ou de lire des fichiers entiers : `codegraph explore "<noms ou question>"` (le code et qui l'appelle) ; `graphify query "<question>"` ou `graphify callers <nom>` (les liens entre fichiers).
+- Si le script échoue : dire lequel des deux manque et continuer avec grep. Jamais « installé » sans ses deux lignes « prêt ».

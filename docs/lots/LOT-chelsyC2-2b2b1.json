@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b2b1",
+  "objet": "chercher_base lit les cases de la liasse IS de l'appli d'une entité (jeu liasse-appli-<e>)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a595355bf940299cd",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a068ca7612e767eed6c5be470e1b1daab10a570c",
+  "relu": "619cf7ca89b30b98798d3ea0048d89ad258637c6",
+  "rapport": "docs/lots/LOT-chelsyC2-2b2b1-relecture.md",
+  "rapport_sha256": "0b10025e4f38fce846bd388f49fc1dca550b0adf2f437b91ddad53e0a5a7aaab"
+}
