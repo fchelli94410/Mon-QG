@@ -71,6 +71,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
     for (const s of journal.statuts || []) if (s.statut !== 'prouve' && !(Array.isArray(s.comptes) && s.comptes.length)) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (aucun compte cité)`);
     if (!journal.controles || !journal.controles.ok) global.push('contrôles du journal faux (équilibre, lignes de banque, soldes, refus)');
     const soldes = (journal.controles && journal.controles.soldes_banque) || [];
+    if (!Object.keys(cfg.comptes || {}).length) global.push('aucun compte de banque en réglage : soldes au 31/12 non contrôlés');
     for (const id of Object.keys(cfg.comptes || {})) if (!soldes.some((s) => s.compte === id && s.date === `${an}-12-31` && s.egal)) global.push(`compte de banque ${id} : solde du journal au 31/12 non égal au relevé ou absent`);
     const lignes = (journal.controles && journal.controles.a_prouver) || [];
     for (const [n, x] of Object.entries(balance)) {
@@ -89,7 +90,13 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
   if (journal) {
     const lignes = (journal.controles && journal.controles.a_prouver) || [];
     for (const [n, x] of Object.entries(balance)) if (x.statut !== 'prouve' || lignes.some((y) => y.compte === n)) contaminer(n, `compte ${n} à prouver`);
-    for (const s of journal.statuts || []) if (s.statut !== 'prouve') for (const n of s.comptes || []) contaminer(n, `${s.quoi} : ${s.raison || 'à prouver'}`);
+    for (const s of journal.statuts || []) {
+      if (s.statut === 'prouve') continue;
+      const avant = raisons.size;
+      for (const n of s.comptes || []) contaminer(n, `${s.quoi} : ${s.raison || 'à prouver'}`);
+      // un statut qui ne touche aucune case connue (comptes que nulle règle ne classe) ne doit pas disparaître sans bruit
+      if (s.comptes && s.comptes.length && !(s.comptes.some((n) => casesPossibles(n, regles).size)) && raisons.size === avant) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (comptes cités sans case)`);
+    }
   }
   for (const [n, r] of Object.entries(cfg.comptes_a_prouver || {})) {
     const alt = (cfg.alternatives || {})[n];
@@ -112,6 +119,19 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
   for (const g of ['resultat', 'dontResultat']) for (const r of regles[g] || []) calcule.add(idCase('2033-B', r.case));
   const valeur = (/** @type {string} */ id) => { const [f, k] = id.split('|'); const v = f === '2033-A' ? (k in c.A ? c.A[k] : c.dontA[k]) : (k in c.B ? c.B[k] : c.dontB[k]); return v || 0; };
 
+  // valeur de l'appli : null pour une case à prouver dont rien n'est connu (journal absent, aucun compte, ou un total dont une
+  // composante est null) ; jamais un 0 par défaut (R3)
+  /** @type {Map<string, number | null>} */ const memo = new Map();
+  const appliDe = (/** @type {string} */ id) => {
+    if (memo.has(id)) return /** @type {number | null} */ (memo.get(id));
+    memo.set(id, null);
+    let v = /** @type {number | null} */ (arrondiEuro(valeur(id)));
+    const aProuver = global.length > 0 || raisons.has(id);
+    if (!journal) v = null;
+    else if (aProuver && id in TOTAUX) { const d = TOTAUX[id]; if ([...(d.plus || []), ...(d.moins || [])].some((x) => calcule.has(x) && appliDe(x) === null)) v = null; }
+    else if (aProuver && !((contributeurs.get(id) || 0) > 0)) v = null;
+    memo.set(id, v); return v;
+  };
   /** @type {Record<string, any>} */ const cases = {};
   for (const lc of LIASSE_CASES.cases) {
     const id = idCase(lc.formulaire, lc.case);
@@ -123,8 +143,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles }) {
       cases[id] = { ...base, appli: null, statut: 'a-prouver', raison: raisonHors(lc) }; continue;
     }
     const r = [...global, ...(raisons.get(id) || [])];
-    const contribue = (contributeurs.get(id) || 0) > 0 || id in TOTAUX;
-    const appli = r.length && !contribue ? null : arrondiEuro(valeur(id));
+    const appli = appliDe(id);
     if (r.length) { cases[id] = { ...base, appli, statut: 'a-prouver', raison: r.join(' ; ') }; continue; }
     if (!lisible) { cases[id] = { ...base, appli, statut: 'illisible', raison: liasse ? `case de la plaquette ${p ? p.etat : 'absente'} : non comparée` : 'plaquette de l\'exercice absente' }; continue; }
     if (appli === imprime) cases[id] = { ...base, appli, statut: 'juste', raison: null };

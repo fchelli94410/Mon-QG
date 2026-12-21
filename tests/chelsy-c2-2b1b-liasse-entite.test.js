@@ -149,3 +149,31 @@ test('C2-2b1b-9 (relecture plan, FAIBLE) : réserves de la plaquette recopiées 
   assert.ok(Object.values(vide.cases).every((c) => c.statut === 'a-prouver'));
   assert.ok(vide.causes_globales.some((x) => /journal/.test(x)));
 });
+
+test('C2-2b1b-10 (relecture code) : chaque cause globale est écrite ; solde au 31/12 non égal ; liste des cases d\'IS fixée par le test', () => {
+  const cause = (/** @type {any} */ r, /** @type {RegExp} */ re) => assert.ok(r.causes_globales.some((/** @type {string} */ x) => re.test(x)), `${re} dans ${JSON.stringify(r.causes_globales)}`);
+  assert.deepEqual(run().causes_globales, []);
+  cause(run(journal({ controles: { soldes_banque: [{ compte: 'banque-x', date: `${AN}-12-31`, egal: false }] } })), /banque-x.*31\/12/);
+  cause(run(journal({ controles: { ok: false } })), /contrôles du journal faux/);
+  const deseq = run(journal({ balance: { '512000': b(190000, 29000) } }));
+  cause(deseq, /déséquilibrée/); cause(deseq, /110 − 112 − 180/);
+  cause(run(journal({ balance: { '649999': b(1000, 0), '512000': b(190000, 31000) } })), /compte sans case/);
+  cause(run(journal({ balance: { '890000': b(1000, 1000) } })), /hors des classes 1 à 7/);
+  cause(run(journal({ balance: { '471000': b(1000, 1000, 'a-prouver') } })), /attente 471000/);
+  cause(run(journal({ statuts: [{ quoi: 'courus', statut: 'a-prouver', raison: 'x' }] })), /courus.*aucun compte cité/);
+  cause(run(journal({ statuts: [{ quoi: 'hors', statut: 'a-prouver', raison: 'x', comptes: ['890000'] }] })), /hors.*comptes cités sans case/);
+  cause(run(journal(), plaquette(BON), { ...CFG, comptes: {} }), /aucun compte de banque/);
+  const IS = ['2033-B|306', '2033-B|310', '2033-A|136', '2033-A|142', '2033-A|180', '2033-A|072', '2033-A|096', '2033-A|110', '2033-A|172', '2033-A|176'];
+  const r = run();
+  for (const id of IS) assert.equal(r.cases[id].statut, 'a-prouver', id);
+});
+
+test('C2-2b1b-11 (relecture code, GRAVE) : jamais un 0 par défaut sur un total : journal absent ou composante inconnue = null', () => {
+  const vide = run(null);
+  for (const id of Object.keys(DEP.totaux)) if (vide.cases[id]) assert.equal(vide.cases[id].appli, null, id);
+  const alt = run(journal(), plaquette(BON), { ...CFG, comptes_a_prouver: { '455001': 'x' }, alternatives: { '455001': ['267000'] } });
+  assert.equal(alt.cases['2033-A|040'].appli, null);
+  assert.equal(alt.cases['2033-A|044'].appli, null);
+  assert.equal(alt.cases['2033-A|044'].statut, 'a-prouver');
+  assert.equal(run().cases['2033-A|044'].appli, 0); // total prouvé sans compte : 0 lu, pas par défaut
+});
