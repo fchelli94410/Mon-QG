@@ -28,6 +28,9 @@ test('feuille de route du dépôt : chaque action a un état, un « fini quand �
   assert.deepEqual(sansEtat(require_('docs/FEUILLE-DE-ROUTE.md')), [], 'action sans état');
   assert.deepEqual(sansEtat('1. ⬜ a\n2. ❌ b\n3. c'), ['2. ❌ b', '3. c']);
   assert.equal(actions('1. ⬜ x\n   - Fini quand :   ')[0].fini, false, '« Fini quand » vide refusé');
+  assert.equal(actions('1. ⬜ x. Fini quand (tables) : Prévu : 22/12 (estimation)')[0].fini, false, '« Prévu » seul après « Fini quand » : pas un critère');
+  assert.equal(actions('1. ⬜ x. Fini quand (tables) : Prévu : 22/12\n   - critère')[0].fini, true);
+  assert.equal(structure('## A\n1. ⬜ x. Fini quand : Prévu : 22/12\n   - critère'), '## A\n1. ⬜ x. Fini quand : Prévu : 22/12\n   - critère');
   assert.equal(actions('1. ⬜ x (prévu le 22/12)\n   - Fini quand : y')[0].date, true);
   assert.equal(actions('1. ⬜ x lot du 22/12\n   - Fini quand : y')[0].date, false, 'une date quelconque n’est pas une date prévue');
 });

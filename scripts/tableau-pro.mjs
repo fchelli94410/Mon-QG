@@ -11,7 +11,9 @@ import { masquerMontants } from './feuille-de-route.mjs';
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
 const ETAT = /^(\d+)\. (✅|🔶|🔁|⬜)/;
-const FINI = /Fini quand[^:]*: ?\S/, FIN_OUVERTE = /Fini quand[^:]*:\s*$/, DATE = /Prévu ?: ?\d\d\/\d\d|prévu le \d\d\/\d\d/i;
+// un « Prévu : … » placé après « Fini quand … : » n'est pas un critère : retiré avant le test
+const sansPrevu = (/** @type {string} */ l) => l.replace(/(Fini quand[^:]*:)\s*Prévu ?:.*$/i, '$1');
+const FINI = { test: (/** @type {string} */ l) => /Fini quand[^:]*: ?\S/.test(sansPrevu(l)) }, FIN_OUVERTE = { test: (/** @type {string} */ l) => /Fini quand[^:]*:\s*$/.test(sansPrevu(l)) }, DATE = /Prévu ?: ?\d\d\/\d\d|prévu le \d\d\/\d\d/i;
 
 /** actions de la feuille : numéro, état, a « Fini quand », a une date (jj/mm) dans l'intitulé ou ses lignes @param {string} t */
 export function actions(t) {
