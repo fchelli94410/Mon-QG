@@ -35,7 +35,9 @@
 //                                      rangées (qg_etat base-banque:<an>), liens aux pièces calculés (base-liens:<an>) ; réponse : comptes seulement
 //   POST ?op=piecesrobot               { fichiers: [{ id, nom, modifie, sha256, texte, ocr, complet? }] } (lot 14) : pièces des biens lues par le
 //                                      robot « Classement » rangées comme une lecture (piece_lue:<sha>, texte-piece:<sha>, piece-robot:<id>) ; comptes seulement
-// Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj (lues seulement par le robot, jamais imprimées).
+//   POST ?op=cacherobot                lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js, schéma fermé) :
+//                                      { mode: 'lire', genre, cles } → valeurs rangées ; { mode: 'ecrire', genre, entrees } → comptes seulement
+// Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
 /** @param {any} res @param {number} status @param {any} body */
@@ -95,6 +97,12 @@ export default async function handler(req, res) {
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
       const { rangerPiecesRobot } = await import('./_compta_pieces_robot.js'); // lot 14 : lectures du robot rangées ; réponse en comptes seulement
       return send(res, 200, await rangerPiecesRobot(await corps(req)));
+    }
+    if (op === 'cacherobot' && req.method === 'POST') {
+      // lot « robot incrémental » : ce que le robot a lu ou fouillé, rangé et relu en base ; aucun accès à OneDrive ni à Outlook
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
+      const { repondreCacheRobot } = await import('./_compta_cache_robot.js');
+      return send(res, 200, await repondreCacheRobot(await corps(req)));
     }
     const { jetonServeur } = await import('./_tri.js');
     if ((op === 'mailspieces' && req.method === 'POST') || op === 'mailpj') {

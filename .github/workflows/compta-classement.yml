@@ -11,15 +11,22 @@ on:
       an:
         description: 'année à juger (vide = année passée)'
         required: false
+      sans_cache:
+        description: 'passage complet de contrôle : ignorer la mémoire du robot et tout relire (oui / vide)'
+        required: false
 permissions:
   contents: read
   id-token: write
+# lot « robot incrémental » : un seul passage à la fois. Un lancement à la main arrête le passage en cours (rien n'est perdu :
+# ce qui est lu est rangé en base au fil de l'eau, op cacherobot, et le nouveau passage reprend là) au lieu d'attendre derrière
+# lui ; le passage de nuit, lui, attend (jamais une nuit qui coupe un lancement à la main).
 concurrency:
   group: compta-classement
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 jobs:
   classement:
     runs-on: ubuntu-24.04
+    # seul plafond de temps du robot (plus aucune coupure à l'horloge dans le code) ; un passage coupé reprend au suivant
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
@@ -32,4 +39,5 @@ jobs:
       - name: Classer et juger les lignes de banque
         env:
           AN: ${{ inputs.an }}
-        run: node compta/preuves/classement.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"
+          SANS_CACHE: ${{ inputs.sans_cache }}
+        run: node compta/preuves/classement.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" $([ "$SANS_CACHE" = oui ] && echo --sans-cache)

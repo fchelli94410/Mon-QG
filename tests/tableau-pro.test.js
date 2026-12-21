@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat, decisionsCompta, questionsUtilisateur } from '../scripts/tableau-pro.mjs';
 import { masquerMontants, structure, resteMontant } from '../scripts/feuille-de-route.mjs';
 
-test('tableau pro : 16 métriques, chaque rouge a sa raison écrite', () => {
+test('tableau pro : 17 métriques, chaque rouge a sa raison écrite', () => {
   const ms = metriques(), r = RAISONS();
-  assert.equal(ms.length, 16);
+  assert.equal(ms.length, 17);
   for (const m of ms) {
     if (!m.vert) assert.ok(typeof r[m.id] === 'string' && r[m.id].trim().length >= 20, `métrique ${m.id} rouge sans raison`);
     else assert.equal(r[m.id], undefined, `métrique ${m.id} verte : sa raison de rouge doit être retirée de config/tableau-pro.json`);
@@ -53,6 +53,8 @@ test('feuille de route : copie sans montants (exemples inventés)', () => {
   const m = (/** @type {string[]} */ a) => (a[0] === 'log' ? 'a\nb\n' : a[1].startsWith('a') ? '1. ✅ run 98765\n' : '1. ✅ run [montant]\n'); // inventé
   assert.deepEqual(rouvertes(m), [], 'changement du seul masquage : pas rouverte');
   assert.equal(structure('## A\n1. ⬜ x. Fini quand :\n   - critère\n   - Fait : détail privé\n   - autre'), '## A\n1. ⬜ x. Fini quand :\n   - critère');
+  // lot 38, relecture 1 (GRAVE) : « Fini quand : … texte … : » garde aussi la liste qui suit (action 78 coupée avant)
+  assert.equal(structure('## A\n78. ⬜ x\n   - Fini quand : points (c) à (f), avec un choix :\n   - (a) comptes\n   - (b) règle'), '## A\n78. ⬜ x\n   - Fini quand : points (c) à (f), avec un choix :\n   - (a) comptes\n   - (b) règle');
   const ill = (/** @type {string[]} */ a) => { if (a[0] === 'log') return 'a\n'; throw new Error('illisible'); };
   assert.equal(rouvertes(ill), null, 'version illisible : non mesuré');
 });
