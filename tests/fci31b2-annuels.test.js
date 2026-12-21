@@ -25,7 +25,8 @@ const bloc = (souscrit, cap, nets, bruts) => `                DAT PROF REVENU 9
                 Intérêts courus non échus du 20.12.2025 au 31.12.2025 (1)                 1,00
 `; // inventé
 const TOT = '3 000,00', V0 = '2 000,00', DEB = '-1 000,00'; // inventé
-const dat = ({ blocs = [['05.03.2024', '1 000,00', '30,00', '30,00'], ['17.04.2024', '2 000,00', '60,00', '60,00']], synth = null } = {}) => `                                                       Relevé DAT
+const BLOCS = [['05.03.2024', '1 000,00', '30,00', '30,00'], ['17.04.2024', '2 000,00', '60,00', '60,00']]; // inventé
+const dat = ({ blocs = BLOCS, synth = null } = {}) => `                                                       Relevé DAT
                 SITUATION AU 31.12.2025
                 SYNTHÈSE DE VOTRE CONTRAT
                 Désignation                                     émission        échéance      souscrit       valorisé
