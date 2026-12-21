@@ -233,6 +233,18 @@ for (const vue of [{ width: 390, height: 844 }, { width: 430, height: 932 }]) {
       await pg.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await pg.waitForTimeout(200); await toucher('touchEnd', []); await pg.waitForTimeout(600);
       verifier(!(await pg.locator('.jt-fantome, .jt-carte.trou').count()) && monde.journal.length === n0 && JSON.stringify(await ordreDe(0)) === JSON.stringify(av), `${L} G1 : appli mise en arrière-plan pendant le glisser = carte remise, rien d'écrit`);
     }
+    // C183 : un rendez-vous se prend à l'appui long et descend sous une tâche de son jour ; « Annuler » le remet en tête ; aucun Calendrier ouvert
+    {
+      await recharge(); const D = `.jt-jour[data-date="${demain}"]`, tousD = () => pg.locator(`${D} .jt-liste > .jt-carte`).evaluateAll((l) => l.map((x) => x.dataset.id || x.dataset.rdvid));
+      const av = await tousD(), r1 = await centre(`${D} .jt-carte[data-rdvid="e1"]`), t2 = await boite(`${D} .jt-liste > .jt-carte:nth-child(2)`);
+      await glisser(r1, Array.from({ length: 8 }, (_, k) => [r1[0], r1[1] + (t2.y + t2.height * 0.9 - r1[1]) * (k + 1) / 8]));
+      const ap = await tousD(), dern = monde.journal.filter((x) => x.action === 'glisser').pop() || {};
+      verifier(av[0] === 'e1' && ap.indexOf('e1') === 1 && dern.rdv === true && dern.jour === demain, `${L} C183 : rendez-vous descendu sous une tâche (${av.join(',')} -> ${ap.join(',')})`);
+      await recharge(); verifier((await tousD()).indexOf('e1') === 1, `${L} C183 : sa place est gardée après rechargement`);
+      const r2 = await centre(`${D} .jt-carte[data-rdvid="e1"]`), t1 = await boite(`${D} .jt-liste > .jt-carte:nth-child(1)`);
+      await glisser(r2, Array.from({ length: 8 }, (_, k) => [r2[0], r2[1] + (t1.y + 2 - r2[1]) * (k + 1) / 8]));
+      verifier((await tousD())[0] === 'e1', `${L} C183 : remonté en tête à la main (${(await tousD()).join(',')})`);
+    }
     // C141 : bouton ↙↗ = vue d'ensemble (2 jours entiers visibles), gardée au rechargement ; ↘↖ revient à un jour
     {
       await recharge(); await pg.locator('.a4.jt [data-zoom]').click(); await pg.waitForTimeout(400);

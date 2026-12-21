@@ -429,3 +429,21 @@ test('ECR3, ECR12, ECR13 : les études d’écran (ordinateur et téléphone) ci
   }
   assert.match(readFileSync(new URL('../docs/DECISIONS-AGENDA.md', import.meta.url), 'utf8'), /\| C123 \|[^\n]*cette délégation remplace « maquette validée par Franck avant le code » d'ECR12/);
 });
+
+test('C183 (ECR37) : les rendez-vous en tête par défaut ; une tâche posée au-dessus ou un rendez-vous descendu garde sa place ; jamais de changement de jour', async () => {
+  const { ordreTel } = await import('../public/jours-tel.js');
+  const base = baseMemoire({ qg_taches: ['A', 'B'].map((id) => ({ id, statut: 'ouverte', titre: 'Tâche inventée ' + id, date: J(1), cree_le: '2026-12-01T00:00:00Z' })), qg_relances: [], qg_historique: [] });
+  const c = coeur({ base, qui: 'test' });
+  const evenements = [['e1', '13:00'], ['e2', '16:45']].map(([id, h]) => ({ id, titre: 'Rendez-vous inventé ' + id, debut: `${J(1)}T${h}`, fin: `${J(1)}T18:00`, journee: false }));
+  const lire = async () => {
+    const d = await avecRangs(base, { taches: await base.lire('qg_taches'), relances: [] });
+    const v = await vueHuit(c, d, AUJ, { rdv: async () => ({ agenda: 'ok', evenements }), sources: async () => ({ manque: [], alertes: [] }), q: {} });
+    const j = v.jours[1]; return ordreTel(j.cartes, j.date, j.ordre_rdv).map((x) => x.id);
+  };
+  assert.deepEqual(await lire(), ['e1', 'e2', 'A', 'B']);
+  await api.agir({ action: 'glisser', id: 'B', jour: J(1), ids: ['B', 'A'], ordre: ['B', 'e1', 'e2', 'A'] }, c);
+  assert.deepEqual(await lire(), ['B', 'e1', 'e2', 'A'], 'tâche au-dessus des rendez-vous');
+  await api.agir({ action: 'glisser', rdv: true, id: 'e1', jour: J(1), ids: ['B', 'A'], ordre: ['e2', 'B', 'A', 'e1'] }, c);
+  assert.deepEqual(await lire(), ['e2', 'B', 'A', 'e1'], 'rendez-vous descendu en bas');
+  assert.equal((await api.agir({ action: 'glisser', rdv: true, id: 'e1', jour: J(2), ids: [], ordre: ['x'] }, c)).ok, false);
+});

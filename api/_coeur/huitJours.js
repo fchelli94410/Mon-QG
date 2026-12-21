@@ -6,7 +6,7 @@
 //     liste de ma_journee (retards et échéances de la veille compris, E3), jamais ailleurs ; cartes faites gardées à leur place
 //     (ECR24) ; archivées jamais ;
 //   - ordre : la règle unique trierListe (TAC8 : à la main, retard, date limite, puis TAC13), rendez-vous posés par heure dans
-//     la partie automatique ; une échéance due ou en retard ne se glisse pas (GAR2, ECR37), un rendez-vous non plus (C95) ;
+//     la partie automatique ; une échéance due ou en retard ne se glisse pas (GAR2, ECR37) ; un rendez-vous change de place dans son jour, jamais de jour (C183) ;
 //   - écritures (action « glisser », « archiver », « desarchiver ») : le cœur puis Notion par api/_cascade.js (miroir.js :
 //     modifierItem, changerRelance), jamais d'écriture directe dans Notion ; rien n'est jamais supprimé (ECR25) ;
 //   - une source qui manque donne null (« ? » à l'écran), jamais 0 (DON1, ECR21).
@@ -79,10 +79,10 @@ function avecRdv(lignes, rdvs, j) {
 /**
  * Les 8 colonnes, fonction pure (tests).
  * @param {{ taches: any[], relances: any[] }} d tâches et relances OUVERTES (avec rangs : estimations.js)
- * @param {{ faites?: any[] | null, fermees?: any[] | null, evenements?: any[], liens?: any, rdvTache?: Record<string, any> }} x
+ * @param {{ faites?: any[] | null, fermees?: any[] | null, evenements?: any[], liens?: any, rdvTache?: Record<string, any>, ordres?: Record<string, any> | null }} x
  * @param {string} auj jour de Paris
  */
-export function colonnes(d, { faites = [], fermees = [], evenements = [], liens = null, rdvTache = {} }, auj) {
+export function colonnes(d, { faites = [], fermees = [], evenements = [], liens = null, rdvTache = {}, ordres = null }, auj) {
   const avecRep = tachesAvecReponse(liens) || new Set();
   const ouvertes = new Set((d.taches || []).map((t) => t.id));
   const fin = ajouterJours(auj, NB_JOURS - 1);
@@ -115,13 +115,13 @@ export function colonnes(d, { faites = [], fermees = [], evenements = [], liens 
     const rdvs = (evenements || []).filter((e) => rdvTouche(e, j) && !rdvCaches.has(e.id)).map(formeRdv).sort((a, b) => (a.journee === b.journee ? String(a.debut || '').localeCompare(String(b.debut || '')) : a.journee ? -1 : 1));
     const cartes = avecRdv(triees, rdvs.map((e) => ({ ...e, genre: 'rdv' })), j).map((l) => (l.genre === 'rdv' ? carteRdv(l, j) : carteDe(l, j, auj, { faite: !!l.faite, reponse: avecRep.has(l.id) })));
     const cochables = cartes.filter((c) => c.genre !== 'rdv');
-    res.push({ date: j, nom: nomJour(j), long: dateLongue(j), quand: i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : null, cartes, n: cartes.length, faites: cochables.filter((c) => c.faite).length, cochables: cochables.length });
+    res.push({ date: j, nom: nomJour(j), long: dateLongue(j), quand: i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : null, cartes, n: cartes.length, faites: cochables.filter((c) => c.faite).length, cochables: cochables.length, ordre_rdv: (ordres && Array.isArray(ordres[j]) && ordres[j]) || null }); // C183
   }
   return res;
 }
 function carteRdv(e, j) {
   const titre = e.journee ? e.titre : `${hhmm(e.debut)} · ${e.titre}`;
-  return { id: e.id, genre: 'rdv', titre, detail: e.lieu || (e.journee ? 'toute la journée' : ''), heure: e.journee ? null : e.debut, faite: false, glissable: false, calendrier: e.calendrier || null, bureau: e.bureau || null, jour: j };
+  return { id: e.id, genre: 'rdv', titre, detail: e.lieu || (e.journee ? 'toute la journée' : ''), heure: e.journee ? null : e.debut, faite: false, glissable: true, calendrier: e.calendrier || null, bureau: e.bureau || null, jour: j };
 }
 
 /**
@@ -172,6 +172,10 @@ export async function rdvAnnee(rdv, debut, fin) {
   return { agenda: 'ok', evenements: r.flatMap((x) => x.evenements || []).filter((e) => { const k = e.id || `${e.debut}|${e.titre}`; return vus.has(k) ? false : !!vus.add(k); }) };
 }
 
+/** C183 : l'ordre complet d'un jour, rendez-vous compris (ids), quand Franck l'a changé à la main ; Outlook n'est jamais modifié. */
+const ORDRE_RDV = 'huit-ordre:';
+const garderOrdre = async (c, jour, l) => { if (Array.isArray(l)) await c.base.etatEcrire(ORDRE_RDV + jour, [...new Set(l.slice(0, 300).map((x) => String(x).slice(0, 400)))]); };
+
 /** C166 : une carte cochée puis archivée reste faite ; elle sort seulement des 8 jours (repère du jour dans qg_etat, aucun statut changé). */
 const RANGEE = 'huit-range:';
 const repere = (x, auj) => `${auj}|${x.fait_le || ''}`; // recochée plus tard : un autre repère, elle se voit de nouveau
@@ -190,13 +194,13 @@ export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = 
   /** @type {(nom: string, p: Promise<any>) => Promise<any>} */
   const et = (nom, p) => (ch ? ch.etape(nom, p) : p);
   const pD = et('donnees', Promise.resolve(dP));
-  const [d, rv, lusT, lusR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps, rangees] = await Promise.all([
+  const [d, rv, lusT, lusR, liens, rdvTache, s, dossiersN, faitSeul, lesIdees, preps, rangees, ordres] = await Promise.all([
     pD, et('agenda', rdvAnnee(rdv, debutAn, fin8 > finAn ? fin8 : finAn).catch(() => ({ evenements: [], agenda: 'erreur' }))),
     et('taches', lire(() => c.base.lire('qg_taches'))), et('relances', lire(() => c.base.lire('qg_relances').then(attentesVisibles))), lire(() => c.base.etats('brouillon:')), lire(() => c.base.etats('rdv-tache:')),
     et('sources', sources()), et('dossiers', lire(async () => (await import('./dossiersCoeur.js')).nombreEnCours(c.base, (await pD).taches))),
     et('fait_seul', lire(async () => (await import('./faitSeul.js')).faitsSeulsVue(c.base, auj))), et('idees', idees ? avant(lire(idees), 2500) : Promise.resolve(null)),
     et('preparations', avant(lire(async () => (await import('./rdvPreparation.js')).preparationsGardees(c.base)), 2500)), // AGE14 (C95), en même temps que le reste
-    lire(() => c.base.etats(RANGEE))
+    lire(() => c.base.etats(RANGEE)), lire(() => c.base.etats(ORDRE_RDV))
   ]);
   const sortie = (x, faite) => faite && !!rangees && rangees[x.id] === repere(x, auj); // C166
   const toutesT = lusT && lusT.filter((t) => !sortie(t, cochee(t, null))), toutesR = lusR && lusR.filter((r) => !sortie(r, cochee(null, r)));
@@ -204,7 +208,7 @@ export async function vueHuit(c, dP, auj, { rdv, sources, q, idees = null, ch = 
   const faites = toutesT ? toutesT.filter((t) => t.statut === 'faite') : null;
   const fermees = toutesR ? toutesR.filter((r) => r.statut !== 'ouverte') : null;
   if (toutesT) await (await import('./estimations.js')).avecRangs(c.base, { taches: faites || [] }); // cartes faites rangées comme avant
-  const jours = colonnes(d, { faites, fermees, evenements: rv.evenements, liens, rdvTache: rdvTache || {} }, auj);
+  const jours = colonnes(d, { faites, fermees, evenements: rv.evenements, liens, rdvTache: rdvTache || {}, ordres }, auj);
   // AGE14 (C95) : un rendez-vous avec d'autres invités dont Claude a gardé la préparation porte le lien « Préparé par Claude »
   if (preps) for (const j of jours) for (const k of j.cartes) if (k.genre === 'rdv' && preps[k.id]) k.prepare = true;
   const manque = [...(agendaOk ? [] : [{ source: 'D4', texte: 'Agenda pas lu : les rendez-vous ne sont pas affichés.' }]), ...s.manque,
@@ -244,12 +248,20 @@ async function placerTout(c, ids, jour, auj) {
  * Écritures des 8 jours (TAC11, TAC12, ECR25). Le cœur, puis Notion par miroir.js (api/_cascade.js).
  * - glisser { id, jour, ids? } : nouvelle date si le jour change (tâche : deplacerTache ; relance ou échéance future :
  *   reporterRelance), puis place à la main dans ce jour (ids = les cartes du jour dans l'ordre, sans les rendez-vous) ;
+ *   ordre? = toutes les cartes du jour, rendez-vous compris ; { rdv: true } = c'est un rendez-vous qui change de place (C183) ;
  * - archiver { id } : tâche Archivée (« effacée, pas faite »), relance close ; carte déjà cochée : elle reste faite et sort de l'écran (C166) ; desarchiver { id } : remise ouverte.
  * @param {any} c @param {any} a @param {string} auj
  */
 export async function agirHuit(c, a, auj) {
   const { copierTache, copierRelance } = await import('./miroir.js');
   const id = String(a.id || '');
+  if (a.action === 'glisser' && a.rdv === true) { // C183 : la place seulement, jamais l'heure ni le jour (Outlook)
+    const jour = String(a.jour || '');
+    if (!JOUR_OK.test(jour) || jour < auj || !Array.isArray(a.ordre) || !a.ordre.map(String).includes(id)) return { ok: false, message: 'Déplacement refusé' };
+    if (Array.isArray(a.ids)) await placerTout(c, [...new Set(a.ids.slice(0, 300).map(String))], jour, auj);
+    await garderOrdre(c, jour, a.ordre);
+    return { ok: true, message: '' };
+  }
   const t = id ? await c.base.un('qg_taches', 'id', id).catch(() => null) : null;
   const r = t ? null : id ? await c.base.un('qg_relances', 'id', id).catch(() => null) : null;
   if (!t && !r) return { ok: false, message: 'Cette carte n’existe plus' };
@@ -266,7 +278,7 @@ export async function agirHuit(c, a, auj) {
     if (change && t) { const x = await c.deplacerTache(id, jour); await copierTache(x && x.tache, 'deplacee'); }
     if (change && r) { const x = await c.reporterRelance(id, jour); await copierRelance(x && x.relance, 'reportee'); }
     const ids = Array.isArray(a.ids) ? [...new Set(a.ids.slice(0, 300).map(String))] : null;
-    if (ids && ids.includes(id)) await placerTout(c, ids, jour, auj); // relecture DC09 (3) : toutes les places du jour réécrites (0..n), ordre stable
+    if (ids && ids.includes(id)) { await placerTout(c, ids, jour, auj); await garderOrdre(c, jour, a.ordre); } // relecture DC09 (3) : toutes les places du jour réécrites (0..n), ordre stable ; C183
     else if (change && t && t.ordre != null) await c.ordonnerTache(id, null); // TAC14 : une ancienne place ne suit pas la carte
     return { ok: true, message: change ? `Déplacée à ${nomJour(jour)}` : '', avant: dateAvant || null };
   }

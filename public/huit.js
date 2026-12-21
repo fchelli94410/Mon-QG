@@ -8,9 +8,9 @@
 // fiche : public/huit-fiche.js ; écrire sur place : public/huit-ecrire.js.
 // Test : tests/huit-jours.test.js (rendus sans navigateur), tests/ecrans-8jours.mjs (navigateur).
 import { QUESTIONS_A_L_ECRAN, luLeTexte, bandeauPannes } from './accueil.js?v=17'; import { gardee, lireJours } from './jours-gardes.js?v=2'; // C130, C152
-import { brancherGlisser } from './huit-glisser.js?v=3'; import { accorderListe } from './glisse-doux.js?v=1'; // C165
+import { brancherGlisser } from './huit-glisser.js?v=4'; import { accorderListe } from './glisse-doux.js?v=1'; // C165
 import { ouvrirFiche8, fermerFiche8 } from './huit-fiche.js?v=9';
-import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=24'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
+import { ordreTel, rangerFaite, estMail, compteJour, bandeauTel, outilsListe } from './jours-tel.js?v=25'; import { ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 // C142 : mêmes règles que l'iPhone
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chiffre = (n) => (n == null ? '?' : String(n));
@@ -53,7 +53,7 @@ export const faitSur = (f, n) => `${f} fait${f > 1 ? 's' : ''} sur ${n}`;
 /** C142 (utilisateur, 14/12 : faire l'iPhone d'abord, puis « les mêmes choix » sur le PC) : rendez-vous en tête, puis à jour, retards
  *  en bas (ordreTel) ; mails hors des colonnes (comptés dans le bandeau) ; le compte « fait sur » recalculé sur ce qui est montré. */
 export function colonne(j) {
-  const cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date), coch = cartes.filter((c) => c.genre !== 'rdv');
+  const cartes = ordreTel((j.cartes || []).filter((c) => !estMail(c)), j.date, j.ordre_rdv), coch = cartes.filter((c) => c.genre !== 'rdv');
   j = { ...j, cartes, cochables: coch.length, faites: coch.filter((c) => c.faite).length };
   const titre = j.quand ? `${maj(j.quand)} <span>${esc(j.nom)}</span>` : maj(esc(j.nom));
   return `<section class="h8-col${j.quand === 'aujourd’hui' ? ' auj' : ''}" data-jour="${esc(j.date)}" aria-label="${esc(maj(j.long))}">`
@@ -326,7 +326,8 @@ function formAjout(col, avant = null) {
 // TAC11, TAC12 : glisser vers un autre jour (nouvelle date) ou dans le jour (place à la main) ; ids = l'ordre affiché
 async function deposer(li, col) {
   const ids = [...col.querySelectorAll('.h8-carte:not([data-genre="rdv"])')].map((x) => x.dataset.id);
-  const r = await o.action({ action: 'glisser', id: li.dataset.id, jour: col.dataset.jour, ids }, null);
+  const ordre = [...col.querySelectorAll('.h8-carte')].map((x) => x.dataset.id); // C183 : rendez-vous compris
+  const r = await o.action({ action: 'glisser', id: li.dataset.id, jour: col.dataset.jour, ids, ordre, ...(li.dataset.genre === 'rdv' ? { rdv: true } : {}) }, null);
   if (r && r.ok && r.message) o.toast(r.message);
   if (!r || r.ok === false) { chargerPlanche('jour'); return; }
   document.querySelectorAll('.h8-col').forEach(remettreEntres); majNombres(); if (r.message) chargerPlanche('jour', { calme: true });
