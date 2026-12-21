@@ -9,8 +9,10 @@
 //     tous les mots de son vendeur (mots entiers, un distinctif : ni mot de métier ni nom de bien) dans la désignation, seule
 //     candidate, reliée à un paiement (base-liens) ; pièce sans paiement relié, aucune pièce ou plusieurs : « a-prouver » avec la
 //     raison ; bien dont la quote-part n'est pas prouvée (config/intermediaires.json › piecesBiens.quotePartAProuver) :
-//     « a-prouver » ; même montant passé aussi en charge (classe 6) au FEC avec un mot distinctif de la désignation, seule
-//     écriture : « a-corriger » (un achat immobilisé ne se déduit que par ses dotations) ;
+//     « a-prouver » ; même montant passé aussi en charge (classe 6) au FEC, sans contre-écriture au même compte, avec un mot
+//     distinctif (4 lettres au moins) de la désignation, seule écriture et seule ligne dans les deux sens : « a-prouver » avec la
+//     cause « possible double passage » (relecture du lot : « a-corriger » seulement par une décision écrite, lot 24) ;
+//     une pièce ou une écriture candidate de plusieurs lignes d'acquisition n'en prouve aucune (seule candidate dans les deux sens).
 //  3. hors du lot, écrit dans le résultat (relecture de la méthode) : voir HORS_LOT.
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { motsDuVendeur, net } from './joindre.js';
@@ -45,10 +47,11 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
       ...(egal ? {} : { cause: recalcule == null ? 'ligne illisible (valeur, durée, début ou amortissements)' : `imprimé ${euros(/** @type {number} */ (imprime))}, recalcul ${euros(recalcule)} (annuité arrondie au centime × prorata 360 j, plafond = reste)` }) };
   });
   const somme = (/** @type {any[]} */ xs) => xs.reduce((s, x) => s + (x.recalcule || 0), 0);
-  const sousTotaux = Object.entries((immos && immos.sousTotaux) || {}).map(([compte, st]) => {
+  /** @type {any[]} */ const sousTotaux = Object.entries((immos && immos.sousTotaux) || {}).map(([compte, st]) => {
     const imprime = cts(/** @type {any} */ (st).dotation), recalcule = somme(dotations.filter((d) => d.compte === compte));
     return { compte, imprime, recalcule, egal: imprime === recalcule };
   });
+  for (const c of [...new Set(dotations.map((d) => d.compte))]) if (!sousTotaux.some((x) => x.compte === c)) sousTotaux.push({ compte: c, imprime: null, recalcule: somme(dotations.filter((d) => d.compte === c)), egal: false, cause: 'aucun sous-total imprimé pour ce compte' });
   const recalc = somme(dotations), aDe = (/** @type {any} */ l) => String(l.date || '').startsWith(`${an}-`) && !ouv.has(String(l.journal || ''));
   const ex = (fec || []).filter((l) => l && aDe(l) && Number.isInteger(l.debit) && Number.isInteger(l.credit));
   const f6811 = ex.filter((l) => String(l.compte).startsWith('6811')).reduce((s, l) => s + l.debit - l.credit, 0);
@@ -67,23 +70,33 @@ export function finAnnee({ an, immos, fec, pieces, liens, biens = [], journauxOu
   const lignesDe = (/** @type {string} */ c) => { const x = lienDe.get(c); return !x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : []; };
   const lmnp = (pieces || []).filter((p) => p && p.domaine === 'lmnp' && p.type !== 'devis' && Number.isInteger(p.montant) && String(p.date || '').startsWith(`${an}-`));
   const charges = ex.filter((l) => /^6/.test(String(l.compte)));
-  const acquisitions = lignes.filter((l) => String(l.debut || '').startsWith(`${an}-`)).map((l) => {
-    const v = cts(l.valeur), des = ` ${net(l.designation)} `;
-    const a = { numero: l.numero, compte: l.compte, bien: l.bien, designation: l.designation, debut: l.debut, valeur: v };
-    if (qp.has(l.bien)) return { ...a, statut: 'a-prouver', cause: 'quote-part du bien non prouvée par une pièce (question pour l’exploitant)' };
-    const motsDes = motsDuVendeur(l.designation).filter(distinctif);
-    const dbl = charges.filter((c) => c.debit - c.credit === v && motsDes.some((m) => ` ${net(c.libelle)} `.includes(` ${m} `)));
-    if (dbl.length === 1) return { ...a, statut: 'a-corriger', ecriture: dbl[0].cle, cause: `aussi passé en charge au compte ${dbl[0].compte} (${dbl[0].date}, ${euros(/** @type {number} */ (v))}) → ${REGLE_DOUBLON}` };
-    const cands = lmnp.filter((p) => {
+  const acq = lignes.filter((l) => String(l.debut || '').startsWith(`${an}-`));
+  const motsDes = (/** @type {any} */ l) => motsDuVendeur(l.designation).filter((m) => m.length >= 4 && distinctif(m));
+  // charge au même montant, mot distinctif de la désignation, sans contre-écriture (crédit du même montant au même compte)
+  const dblDe = (/** @type {any} */ l) => { const v = cts(l.valeur), ms = motsDes(l);
+    return charges.filter((c) => c.debit - c.credit === v && ms.some((m) => ` ${net(c.libelle)} `.includes(` ${m} `))
+      && !charges.some((r) => r.compte === c.compte && r.credit - r.debit === v)); };
+  const candsDe = (/** @type {any} */ l) => { const v = cts(l.valeur), des = ` ${net(l.designation)} `;
+    return lmnp.filter((p) => {
       if (p.montant !== v || jours(p.date, l.debut) > fenetreJours) return false;
       const ms = motsDuVendeur(String(p.vendeur || '').split('(')[0]);
       return ms.length > 0 && ms.some(distinctif) && ms.every((m) => des.includes(` ${m} `));
-    });
-    if (cands.length > 1) return { ...a, statut: 'a-prouver', cause: `${cands.length} pièces possibles : aucune choisie` };
-    if (!cands.length) return { ...a, statut: 'a-prouver', cause: 'aucune pièce rangée au même montant dont le vendeur est dans la désignation' };
-    const ls = lignesDe(cands[0].cle);
-    if (!ls.length) return { ...a, statut: 'a-prouver', piece: cands[0].cle, cause: 'pièce trouvée, sans paiement relié' };
-    return { ...a, statut: 'prouvee', piece: cands[0].cle, lignes: ls };
+    }); };
+  const dbls = new Map(acq.map((l) => [l.numero, dblDe(l)])), cands = new Map(acq.map((l) => [l.numero, candsDe(l)]));
+  const usages = (/** @type {Map<string, any[]>} */ m, /** @type {string} */ cle) => [...m.values()].filter((xs) => xs.some((x) => x.cle === cle)).length;
+  const acquisitions = acq.map((l) => {
+    const v = cts(l.valeur);
+    const a = { numero: l.numero, compte: l.compte, bien: l.bien, designation: l.designation, debut: l.debut, valeur: v };
+    if (qp.has(l.bien)) return { ...a, statut: 'a-prouver', cause: 'quote-part du bien non prouvée par une pièce (question pour l’exploitant)' };
+    const dbl = /** @type {any[]} */ (dbls.get(l.numero));
+    if (dbl.length === 1 && usages(dbls, dbl[0].cle) === 1) return { ...a, statut: 'a-prouver', ecriture: dbl[0].cle, cause: `possible double passage : aussi en charge au compte ${dbl[0].compte} (${dbl[0].date}, ${euros(/** @type {number} */ (v))}) sans contre-écriture ; si c’est le même achat : ${REGLE_DOUBLON} (à trancher par une décision écrite)` };
+    const cs = /** @type {any[]} */ (cands.get(l.numero));
+    if (cs.length > 1) return { ...a, statut: 'a-prouver', cause: `${cs.length} pièces possibles : aucune choisie` };
+    if (!cs.length) return { ...a, statut: 'a-prouver', cause: 'aucune pièce rangée au même montant dont le vendeur est dans la désignation' };
+    if (usages(cands, cs[0].cle) > 1) return { ...a, statut: 'a-prouver', cause: 'pièce candidate de plusieurs acquisitions : aucune choisie' };
+    const ls = lignesDe(cs[0].cle);
+    if (!ls.length) return { ...a, statut: 'a-prouver', piece: cs[0].cle, cause: 'pièce trouvée, sans paiement relié' };
+    return { ...a, statut: 'prouvee', piece: cs[0].cle, lignes: ls };
   });
   const n = (/** @type {string} */ s) => acquisitions.filter((x) => x.statut === s).length;
   return {

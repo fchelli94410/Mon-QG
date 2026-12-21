@@ -46,8 +46,9 @@ const biens = [{ id: 'b1', nomCourt: 'Bien un' }, { id: 'b2', nomCourt: 'Bien de
 const base = { an: 2025, immos: I, fec, pieces, liens, biens, journauxOuverture: ['AN'], quotePart: [] };
 
 test('lot 25 : annuité arrondie au centime avant le prorata (seule fonction, aussi pour le plan des années suivantes)', () => {
-  assert.equal(dotationTheorique({ valeur: 867.02, duree: 5, debut: '2025-07-29' }, 2025), 7321);
-  assert.equal(dotationTheorique({ valeur: 59.99, duree: 5, debut: '2025-01-26' }, 2025), 1117);
+  // valeurs fictives où arrondir après le prorata se tromperait d'un centime (1693 et 1866)
+  assert.equal(dotationTheorique({ valeur: 200.53, duree: 5, debut: '2025-07-29' }, 2025), 1694);
+  assert.equal(dotationTheorique({ valeur: 100.28, duree: 5, debut: '2025-01-26' }, 2025), 1867);
 });
 
 test('lot 25 : dotations ligne par ligne, sous-totaux, total, FEC 6811 et 28 de l’exercice', () => {
@@ -80,7 +81,11 @@ test('lot 25 : acquisitions de l’exercice : pièce + paiement, pièce sans pai
   const a = Object.fromEntries(r.acquisitions.map((x) => [x.numero, x]));
   assert.equal(a.A1, undefined, 'avant l’exercice : hors acquisitions');
   assert.equal(a.A2.statut, 'prouvee'); assert.equal(a.A2.piece, 'p1'); assert.deepEqual(a.A2.lignes, ['L1']);
-  assert.equal(a.A3.statut, 'a-corriger'); assert.match(a.A3.cause, /charge/); assert.equal(a.A3.ecriture, 'f4');
+  assert.equal(a.A3.statut, 'a-prouver'); assert.match(a.A3.cause, /double passage/); assert.equal(a.A3.ecriture, 'f4');
+  // contre-écriture (OD de reprise vers l'immobilisation) : pas de double passage
+  const od = finAnnee({ ...base, fec: [...fec, { cle: 'f5', journal: 'OD', date: '2025-12-31', compte: '614000', libelle: 'REPRISE', debit: 0, credit: 20000 }] });
+  assert.doesNotMatch(od.acquisitions.find((x) => x.numero === 'A3').cause, /double passage/);
+  assert.equal(r.compte.acquisitions.a_corriger, 0, 'a-corriger seulement par une décision écrite');
   assert.equal(a.A4.statut, 'a-prouver'); assert.match(a.A4.cause, /paiement/);
   const q = finAnnee({ ...base, quotePart: ['Bien un'] });
   const b = q.acquisitions.find((x) => x.numero === 'A2');
@@ -128,4 +133,16 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   // nouvelle ligne de banque sans recalcul : périmé
   d.etat.set(`base-banque:${an}`, { ...d.etat.get(`base-banque:${an}`), maj: 'autre' });
   assert.match((await chercherBase({ table: 'fin', an }, { depot: d })).erreur, /à vérifier/);
+});
+
+test('lot 25 : une pièce candidate de deux acquisitions identiques n’en prouve aucune', () => {
+  const l2 = { ...I.lignes[1], numero: 'A2b' };
+  const r = finAnnee({ ...base, immos: { ...I, lignes: [...I.lignes, l2] } });
+  for (const n of ['A2', 'A2b']) assert.equal(r.acquisitions.find((x) => x.numero === n).statut, 'a-prouver');
+});
+
+test('lot 25 : compte sans sous-total imprimé signalé', () => {
+  const r = finAnnee({ ...base, immos: { ...I, sousTotaux: { 213000: I.sousTotaux['213000'] } } });
+  const s = r.sousTotaux.find((x) => x.compte === '218400');
+  assert.equal(s.egal, false); assert.match(s.cause, /aucun sous-total/);
 });
