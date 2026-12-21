@@ -70,7 +70,11 @@ const negatif = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m)
 const entourage = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ m) => {
   const avant = ligne.slice(0, /** @type {number} */ (m.index) + m[0].indexOf(m[1])).replace(/\s+/g, ' ').slice(-60);
   const apres = ligne.slice(/** @type {number} */ (m.index) + m[0].indexOf(m[1]) + m[1].length).replace(/\s+/g, ' ').slice(0, 20);
-  return { entourage: avant + m[1] + apres, debut_valeur: avant.length, fin_valeur: avant.length + m[1].length };
+  const texte = avant + m[1] + apres;
+  // relecture 2 : un secret dans ce texte = rien gardé (le montant reste hors colonne, prudent ; la base est en ajout seul)
+  const masque = masquerTexte(texte);
+  if (masque.n || masque.texte !== texte) return {};
+  return { entourage: texte, debut_valeur: avant.length, fin_valeur: avant.length + m[1].length };
 };
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;
 

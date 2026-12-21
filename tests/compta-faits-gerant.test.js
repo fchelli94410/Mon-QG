@@ -306,7 +306,7 @@ test('lot 3f : montant d\'une mention imprimée (config « mention », ex. solde
 test('lot 3f : un montant de même valeur que la mention, imprimé ailleurs sur la ligne, reste hors colonne (jamais un faux complet)', () => {
   const MENTION = '\\(Solde (?:créditeur|débiteur) : (\\d{1,3}(?:[ \\u00a0.]\\d{3})*,\\d{2})\\)';
   const src = { ...SOURCE, faits: { ...SOURCE.faits, mention: MENTION } };
-  for (const ligne of ['  DUPONT Exemple (Solde débiteur : 64,50)  64,50', '  64,50  versé DUPONT Exemple (Solde créditeur : 64,50)']) {
+  for (const ligne of ['  DUPONT Exemple (Solde débiteur : 37,20)  37,20', '  37,20  versé DUPONT Exemple (Solde créditeur : 37,20)']) {
     const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n' + ligne);
     const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: t, octetsSha: SHA, ...f1 }).faits }], src, new Date()).jeu[1];
     assert.equal(j.mentions, 1, ligne); assert.equal(j.hors_colonne, 1, ligne);
@@ -321,3 +321,11 @@ test('lot 3f : les champs de place du montant passent les gardes des faits (rang
   assert.doesNotThrow(() => valeurFait(f[1]));
 });
 
+test('lot 3f (relecture 2) : un secret autour d\'un montant hors colonne = aucun entourage gardé (montant toujours hors colonne)', () => {
+  const jeton = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+  const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n  ref ' + jeton + ' 37,20 ok');
+  const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+  assert.ok(!JSON.stringify(faits).includes(jeton));
+  const f = faits.find(([, v]) => v.champs && v.champs.hors_colonne);
+  assert.ok(f); assert.equal(f[1].champs.entourage, undefined);
+});
