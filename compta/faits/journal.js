@@ -1,0 +1,157 @@
+// Lot C1, sous-lot 3 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro », feuille de route 79) :
+// moteur COMMUN du journal en partie double, pour toutes les entités (Chelsy C1, FCI 78a, LMNP 77). Interface figée : une
+// modification passe par le fil Chelsy (décision du coordinateur du 21/12). Fonctions pures, aucune lecture réseau.
+// Entrées :
+//   - lignes : lignes du jeu « classement-<entité> » (id, compte suivi, date, montant signé en centimes, règle, statut, raison) ;
+//     une ligne de l'exercice = UNE écriture dans le journal de son compte : compte bancaire ↔ compte de SA règle (config) ;
+//     le statut (reliee / a-prouver + raison) est porté par la jambe de contrepartie ; la jambe bancaire est prouvée par le relevé ;
+//     aux, auxLib, preuve, lettrage de la ligne (facultatifs) passent sur la jambe de contrepartie (règlement d'une facture lettré) ;
+//     ligne sans règle, ou règle sans compte unique (null) → compte d'attente 471 (PCG art. 944-47 : imputation incertaine) ;
+//   - ouvertures : à-nouveaux (compte, aux facultatif, débit, crédit), une écriture au 1er jour de l'exercice ;
+//   - od et pieces : écritures déjà calculées à N jambes (journal, date, pièce, libellé, source, lignes avec aux facultatif, statut) ;
+//     « pieces » = écritures nées d'une pièce (factures de vente ou d'achat à la date de facture, TVA comprise) ;
+//     une jambe peut porter preuve (clés du fait et du document) et lettrage (ex. n° de facture : 401/411 lettré au règlement).
+// Sorties : écritures numérotées sans trou par journal (tri journal, date, source), balance, comptes auxiliaires, contrôles.
+// Une écriture déséquilibrée ou hors exercice n'est jamais écrite : elle est listée dans controles.refusees.
+import { createRequire } from 'node:module';
+import { genererFEC } from '../../api/_fec.js';
+
+const req = createRequire(import.meta.url);
+/** @type {{ entites: Record<string, any> }} */
+const CONFIG = req('../../config/journal-entites.json');
+
+export const VERSION_JOURNAL = 'journal-1';
+const PROUVES = new Set(['prouve', 'reliee']);
+
+/** configuration d'une entité (null si absente) @param {string} entite */
+export const journalDe = (entite) => CONFIG.entites[entite] || null;
+
+/** erreurs de forme d'une configuration (liste vide = valide) @param {any} c */
+export function controlerConfigJournal(c) {
+  const err = [];
+  const num = (/** @type {any} */ x) => typeof x === 'string' && /^\d{6,}$/.test(x);
+  if (!c || typeof c !== 'object') return ['config absente'];
+  for (const k of ['attente', 'virement_interne']) if (!num(c[k])) err.push(`${k} : numéro de compte attendu`);
+  if (!c.ouverture || !/^[A-Z0-9]{2,6}$/.test(c.ouverture.code || '')) err.push('ouverture : code de journal attendu');
+  for (const [id, n] of Object.entries(c.comptes || {})) if (!num(n)) err.push(`comptes.${id} : numéro de compte attendu`);
+  for (const [id, j] of Object.entries(c.journaux || {})) if (!j || !/^[A-Z0-9]{2,6}$/.test(j.code || '')) err.push(`journaux.${id} : code attendu`);
+  for (const id of Object.keys(c.comptes || {})) if (!(c.journaux || {})[id]) err.push(`journaux.${id} : journal absent`);
+  for (const [id, n] of Object.entries(c.contreparties || {})) if (n !== null && !num(n)) err.push(`contreparties.${id} : numéro de compte ou null attendu`);
+  return err;
+}
+
+const somme = (/** @type {any[]} */ l, /** @type {'debit'|'credit'} */ k) => l.reduce((s, x) => s + (x[k] || 0), 0);
+
+/**
+ * @param {{ an: number, cfg: any, lignes?: any[], ouvertures?: any[], od?: any[], pieces?: any[],
+ *   soldes?: Record<string, { date: string, solde: number }>, attendu?: number }} e
+ *   soldes : solde prouvé de chaque compte suivi à une date d'arrêté (action 35) ; attendu : nombre de lignes de l'exercice
+ *   lu dans compteurs.lignes du jeu de classement (sinon le nombre de lignes reçues de l'exercice)
+ */
+export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = [], pieces = [], soldes = {}, attendu }) {
+  const dansAn = (/** @type {string} */ d) => String(d || '').startsWith(`${an}-`);
+  const refusees = [];
+  /** @type {any[]} */ const brutes = [];
+  // à-nouveaux
+  const ouv = ouvertures.filter((o) => o.debit || o.credit);
+  if (ouv.length) {
+    brutes.push({ journal: cfg.ouverture.code, journalLib: cfg.ouverture.lib || cfg.ouverture.code, date: `${an}-01-01`, piece: `AN${an}`, lib: 'À-nouveaux', source: `ouverture-${an}`, origine: 'ouverture',
+      lignes: ouv.map((o) => ({ compte: o.compte, aux: o.aux || null, auxLib: o.auxLib || null, debit: o.debit || 0, credit: o.credit || 0, statut: o.statut || 'prouve', raison: o.raison || null })) });
+  }
+  // lignes de banque
+  let n = 0;
+  for (const l of lignes) {
+    if (!dansAn(l.date)) continue;
+    n++;
+    const banque = (cfg.comptes || {})[l.compte], jr = (cfg.journaux || {})[l.compte];
+    if (!banque || !jr) throw new Error(`compte « ${l.compte} » sans numéro en config`);
+    let contre;
+    if (!l.regle) contre = cfg.attente;
+    else if (!Object.prototype.hasOwnProperty.call(cfg.contreparties || {}, l.regle)) throw new Error(`règle « ${l.regle} » sans contrepartie en config`);
+    else contre = cfg.contreparties[l.regle] || cfg.attente;
+    const m = Math.abs(l.montant), entre = l.montant > 0;
+    const statut = l.statut === 'reliee' || l.statut === 'annulee' ? 'reliee' : 'a-prouver';
+    brutes.push({ journal: jr.code, journalLib: jr.lib || jr.code, date: l.date, piece: l.id, lib: String(l.libelle || '').slice(0, 200), source: l.id, origine: 'banque',
+      lignes: [
+        { compte: banque, aux: null, auxLib: null, debit: entre ? m : 0, credit: entre ? 0 : m, statut: 'prouve', raison: null },
+        { compte: contre, aux: l.aux || null, auxLib: l.auxLib || null, debit: entre ? 0 : m, credit: entre ? m : 0, statut, raison: statut === 'reliee' ? null : (l.raison || 'à prouver'), preuve: l.preuve || null, lettrage: l.lettrage || null }
+      ] });
+  }
+  for (const [origine, liste] of /** @type {[string, any[]][]} */ ([['od', od], ['piece', pieces]])) {
+    for (const x of liste) {
+      brutes.push({ journal: x.journal, journalLib: x.journalLib || x.journal, date: x.date, piece: x.piece || x.source, pieceDate: x.pieceDate || null, lib: x.lib || '', source: x.source, origine,
+        lignes: (x.lignes || []).map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux || null, auxLib: y.auxLib || null, debit: y.debit || 0, credit: y.credit || 0, statut: y.statut || x.statut || 'a-prouver', raison: y.raison || x.raison || null, preuve: y.preuve || null, lettrage: y.lettrage || null })) });
+    }
+  }
+  // garde : équilibre, centimes entiers, exercice
+  const ecritures = brutes.filter((e) => {
+    const d = somme(e.lignes, 'debit'), c = somme(e.lignes, 'credit');
+    const ok = e.lignes.length >= 2 && Number.isInteger(d) && Number.isInteger(c) && d === c && e.lignes.every((/** @type {any} */ y) => /^\d{3,}$/.test(String(y.compte)));
+    if (!ok) { refusees.push({ source: e.source, raison: `écriture déséquilibrée ou compte illisible (${d} / ${c})` }); return false; }
+    if (!dansAn(e.date)) { refusees.push({ source: e.source, raison: 'date hors exercice' }); return false; }
+    return true;
+  });
+  // numérotation : à-nouveaux d'abord, puis journaux par code ; dans un journal, date puis source
+  const rang = (/** @type {any} */ e) => (e.origine === 'ouverture' ? 0 : 1);
+  ecritures.sort((a, b) => rang(a) - rang(b) || a.journal.localeCompare(b.journal) || a.date.localeCompare(b.date) || String(a.source).localeCompare(String(b.source)));
+  /** @type {Record<string, number>} */ const compteur = {};
+  for (const e of ecritures) { compteur[e.journal] = (compteur[e.journal] || 0) + 1; e.num = `${e.journal}-${String(compteur[e.journal]).padStart(6, '0')}`; }
+  // balance et auxiliaires
+  /** @type {Record<string, any>} */ const balance = {};
+  /** @type {Record<string, Record<string, any>>} */ const auxiliaires = {};
+  for (const e of ecritures) for (const y of e.lignes) {
+    const b = balance[y.compte] || (balance[y.compte] = { debit: 0, credit: 0, solde: 0, statut: 'prouve', a_prouver: 0 });
+    b.debit += y.debit; b.credit += y.credit; b.solde = b.debit - b.credit;
+    if (!PROUVES.has(y.statut)) { b.statut = 'a-prouver'; b.a_prouver++; }
+    if (y.aux) {
+      const t = (auxiliaires[y.compte] || (auxiliaires[y.compte] = {}));
+      const a = t[y.aux] || (t[y.aux] = { lib: y.auxLib || null, debit: 0, credit: 0, solde: 0 });
+      a.debit += y.debit; a.credit += y.credit; a.solde = a.debit - a.credit;
+    }
+  }
+  // contrôles
+  const td = Object.values(balance).reduce((s, b) => s + b.debit, 0), tc = Object.values(balance).reduce((s, b) => s + b.credit, 0);
+  const soldesBanque = Object.entries(soldes).map(([id, s]) => {
+    const numero = (cfg.comptes || {})[id];
+    const journal = ecritures.filter((e) => e.date <= s.date).reduce((t, e) => t + e.lignes.filter((/** @type {any} */ y) => y.compte === numero).reduce((u, /** @type {any} */ y) => u + y.debit - y.credit, 0), 0);
+    return { compte: id, num: numero, date: s.date, attendu: s.solde, journal, egal: journal === s.solde };
+  });
+  const vi = balance[cfg.virement_interne] ? balance[cfg.virement_interne].solde : 0;
+  const aProuver = ecritures.flatMap((e) => e.lignes.filter((/** @type {any} */ y) => !PROUVES.has(y.statut)).map((/** @type {any} */ y) => ({ num: e.num, source: e.source, compte: y.compte, montant: y.debit - y.credit, raison: y.raison })));
+  const nb = ecritures.filter((e) => e.origine === 'banque').length;
+  const lignesBanque = { attendu: attendu ?? n, recues: n, ecritures: nb };
+  const controles = {
+    equilibre: td === tc, total_debit: td, total_credit: tc, lignes_banque: lignesBanque, soldes_banque: soldesBanque,
+    virement_interne_solde: vi, a_prouver: aProuver, refusees,
+    ok: td === tc && lignesBanque.attendu === nb && soldesBanque.every((s) => s.egal) && vi === 0 && refusees.length === 0
+  };
+  return { version: VERSION_JOURNAL, an, ecritures, balance, auxiliaires, controles };
+}
+
+/** FEC de contrôle (non transmissible) par l'écrivain commun api/_fec.js @param {any[]} ecritures @param {{ an: number }} o */
+export function ecrituresVersFec(ecritures, { an }) {
+  return genererFEC(ecritures, { an });
+}
+
+/**
+ * À-nouveaux de l'exercice depuis les faits du FEC de N-1 (jeu « fec-<entité> » ; PCG art. 112-2 : bilan d'ouverture = bilan de
+ * clôture de N-1 avant répartition). Comptes de bilan (classes 1 à 5) : solde de N-1, par compte auxiliaire s'il y en a ;
+ * classes 6 et 7 : leur solde net va au compte de résultat de N-1 (120000 bénéfice, 129000 perte), en attente d'affectation.
+ * @param {{ compte_fec: string, champs: { debit: number, credit: number, aux_num?: string | null, aux_lib?: string | null } }[]} faits
+ */
+export function aNouveauxDuFec(faits) {
+  /** @type {Map<string, { compte: string, aux: string | null, auxLib: string | null, solde: number }>} */ const m = new Map();
+  let resultat = 0;
+  for (const f of faits) {
+    const c = String(f.compte_fec || ''), d = f.champs.debit || 0, k = f.champs.credit || 0;
+    if (!/^\d{3,}$/.test(c)) throw new Error('à-nouveaux : compte illisible');
+    if (/^[67]/.test(c)) { resultat += k - d; continue; }
+    if (!/^[1-5]/.test(c)) throw new Error('à-nouveaux : compte hors classes 1 à 7');
+    const aux = f.champs.aux_num || null, cle = `${c}|${aux || ''}`;
+    const x = m.get(cle) || { compte: c, aux, auxLib: f.champs.aux_lib || null, solde: 0 };
+    x.solde += d - k; m.set(cle, x);
+  }
+  const out = [...m.values()].filter((x) => x.solde !== 0).map((x) => ({ compte: x.compte, aux: x.aux, auxLib: x.auxLib, debit: x.solde > 0 ? x.solde : 0, credit: x.solde < 0 ? -x.solde : 0, statut: 'prouve' }));
+  if (resultat) out.push({ compte: resultat > 0 ? '120000' : '129000', aux: null, auxLib: null, debit: resultat < 0 ? -resultat : 0, credit: resultat > 0 ? resultat : 0, statut: 'prouve' });
+  return out.sort((a, b) => a.compte.localeCompare(b.compte) || String(a.aux || '').localeCompare(String(b.aux || '')));
+}

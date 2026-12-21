@@ -79,6 +79,7 @@ export function lireReleveFactures(texte) {
         if (j.length === 5 && m.length === 5) c = { ht: m[0], tva: m[3], taux: m[2], ttc: m[4], exonere: null };
         // « * » = exonération : TVA 0 seulement si la mention d'exonération est imprimée (relecture 2)
         else if (etoile && m.length === 3 && j.length === 4 && /\* Exonération TVA/.test(t)) c = { ht: m[0], tva: '0,00', taux: m[1], ttc: m[2], exonere: '*' };
+        if (!c && etoile && m.length === 3 && j.length === 4) { aProuver.push('TVA « * » sans mention d\'exonération imprimée (autre régime, par exemple auto-liquidation)'); continue; }
         if (!c) { aProuver.push('colonnes d\'une facture non lues'); continue; }
         ouverte = { jour: f[1], pos: pos + ligne.indexOf(f[1]), nature: f[2].trim(), nbre: Number(f[3]), ht: enCentimes(c.ht), tva: enCentimes(c.tva), taux: c.taux, ttc: enCentimes(c.ttc), exonere: c.exonere };
       } else if (ref) {
@@ -87,7 +88,8 @@ export function lireReleveFactures(texte) {
         ouverte = null;
       } else if (/^TOTAL\b/.test(l) && !/^TOTAL PERIODE/.test(l)) {
         let m = jetons(l.replace(/^TOTAL/, '')).filter((x) => MONTANT.test(x)), p = pos, lg = ligne;
-        for (let k = i + 1; !m.length && k < lignes.length && k <= i + 3; k++) { p += lignes[k - 1].length + 1; lg = lignes[k]; m = jetons(lg).filter((x) => MONTANT.test(x)); }
+        // montants sur une ligne suivante (8 au plus), après des lignes vides ou de chiffres seuls (code de page) ; une ligne de texte arrête
+        for (let k = i + 1; !m.length && k < lignes.length && k <= i + 8 && !/\p{L}/u.test(lignes[k]); k++) { p += lignes[k - 1].length + 1; lg = lignes[k]; m = jetons(lg).filter((x) => MONTANT.test(x)); if (m.length && jetons(lg).some((x) => !MONTANT.test(x))) m = []; }
         if (m.length) total = { montant: enCentimes(m[m.length - 1]), pos: p + lg.lastIndexOf(m[m.length - 1]) };
         break;
       }

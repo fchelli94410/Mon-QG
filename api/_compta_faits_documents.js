@@ -113,9 +113,10 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '') {
   const ok = docs.filter((x) => !x.a_prouver.length);
   const { periodes, trous } = couvertureExercice(an, ok);
   const contenu = {
-    regle: 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus et contrôlés, exercice couvert sans trou',
+    regle: 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus, ceux qui touchent l\'exercice (ou de période illisible) contrôlés, exercice couvert sans trou',
     version_code: VERSION_FACTURES, entite, motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous,
-    complet: !manquants.length && ok.length === docs.length && !trous.length
+    // un document des années voisines en échec ne prouve rien mais ne rend pas l'exercice incomplet (lot FCI-31b1-bis)
+    complet: !manquants.length && docs.filter((x) => !x.du || !x.au || (x.du <= `${an}-12-31` && x.au >= `${an}-01-01`)).every((x) => !x.a_prouver.length) && !trous.length
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin(nom, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_FACTURES, documents: docs.length, a_prouver: docs.length - ok.length }]);

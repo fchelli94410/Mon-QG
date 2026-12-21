@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC1-fusion",
+  "objet": "fusion de origin/main (lot FCI-31b-1) dans le lot C1 : conflits des ops du robot Journal de banque résolus en réunissant les deux côtés",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a3a4e1904771b28a8",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0288d0caa1c9edcfa0318d9f0da1a8cf5532a337",
+  "relu": "caa984c1fe5e17724d498540805682dbd9e4d48f",
+  "rapport": "docs/lots/LOT-chelsyC1-fusion-relecture.md",
+  "rapport_sha256": "7be155d750e8af981c488923517ae1f05869400ef2b57e99a3a3eee0a098f663"
+}
