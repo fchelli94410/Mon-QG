@@ -5,7 +5,7 @@
       "id": "tf-arles-2025",
       "an": 2025,
       "statut": "explique",
-      "regle": "même taxe foncière 2025 que l'avis payé (même montant au centime) : seule la date d'écriture diffère, charge de l'exercice 2025",
+      "regle": "écriture « TF ARLES 2025 » = même taxe foncière 2025 que l'avis payé (même montant au centime) : seule la date d'écriture diffère, charge de l'exercice 2025",
       "source": "CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et § 40 (impôt déductible au titre de l'exercice de sa mise en recouvrement)",
       "ecarts": [
         {
@@ -22,7 +22,7 @@
       "id": "tf-courbevoie-2025",
       "an": 2025,
       "statut": "explique",
-      "regle": "même taxe foncière 2025 que l'avis payé (même montant au centime ; avis émis par le SIP de Suresnes) : seule la date d'écriture diffère, charge de l'exercice 2025",
+      "regle": "écriture « TF COURBEVOIE 2025 » = même taxe foncière 2025 que l'avis payé (même montant au centime ; avis émis par le SIP de Suresnes) : seule la date d'écriture diffère, charge de l'exercice 2025",
       "source": "CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et § 40 (impôt déductible au titre de l'exercice de sa mise en recouvrement)",
       "ecarts": [
         {
@@ -39,7 +39,7 @@
       "id": "tf-le-havre-2025",
       "an": 2025,
       "statut": "explique",
-      "regle": "même taxe foncière 2025 que l'avis payé (même montant au centime) : seule la date d'écriture diffère, charge de l'exercice 2025",
+      "regle": "écriture « TF LE HAVRE 2025 » = même taxe foncière 2025 que l'avis payé (même montant au centime) : seule la date d'écriture diffère, charge de l'exercice 2025",
       "source": "CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et § 40 (impôt déductible au titre de l'exercice de sa mise en recouvrement)",
       "ecarts": [
         {
@@ -55,9 +55,9 @@
     {
       "id": "pno-le-havre-2025",
       "an": 2025,
-      "statut": "a-corriger",
-      "regle": "charge 2025 surévaluée par le cabinet : la pièce (montant lu par OCR, non vérifié sur le texte) est la prime du contrat 08/06/2025-07/06/2026, payée par mensualités ; le cabinet a passé la prime entière en 2025 ; seule la part de 2025 est une charge de 2025 (prorata, la part 2026 en charge constatée d'avance), plus la part 2025 du contrat précédent si elle est prouvée",
-      "source": "PCG (règlement ANC n° 2014-03) : principe d'indépendance des exercices et compte 486 (charges constatées d'avance) ; CGI art. 39, 1",
+      "statut": "a-prouver",
+      "regle": "à prouver avant tout jugement : la pièce est la prime du contrat 08/06/2025-07/06/2026 (15,86 + 11 × 15,88 = 190,54, mensualités reliées de juin à décembre) ; le contrat précédent a été prélevé de janvier à mai 2025 (14,59 par mois) sans pièce ; il faut l'avis 2024-2025, les écritures FEC de ce contrat et la charge constatée d'avance des comptes 2024 pour calculer la charge 2025 au prorata",
+      "source": "PCG (règlement ANC n° 2014-03) : principe d'indépendance des exercices et compte 486 ; CGI art. 39, 1",
       "ecarts": [
         {
           "cle": "fait:fec:49f81c176147f0ee787875fa52db97c84f12fdb0b8b2ec6895f60322c072d946:o58096:fec-v1",
@@ -67,13 +67,14 @@
           "cle": "01FRNT2NLBZ3SVLHP4GNB3A7KZWHYU3W3G#1",
           "montant": 19054
         }
-      ]
+      ],
+      "chacun": true
     },
     {
       "id": "multi-impact-arles-2025",
       "an": 2025,
       "statut": "a-corriger",
-      "regle": "oubli du cabinet (relevé à l'étape 5) : assurance emprunteur du prêt Crédit Agricole d'Arles (certificat d'adhésion Multi Impact 4915V2 = offre ND6397), 4 prélèvements 2025 en banque au centime, absente du 616110 du cabinet : à ajouter aux comptes 2025 (vérifier qu'elle n'est pas comptée avec les intérêts au 661100)",
+      "regle": "oubli du cabinet (relevé à l'étape 5) : assurance emprunteur du prêt Crédit Agricole d'Arles (certificat d'adhésion Multi Impact 4915V2 = offre ND6397), 4 prélèvements trimestriels 2025 en banque au centime ; absente du 616110 du cabinet (seul compte 616110 = Montévrain) et pas dans le 661100 (« Intérêts des emprunts ARLES_CA » = 12 intérêts mensuels décroissants, aucun montant trimestriel) : à ajouter aux comptes 2025",
       "source": "CGI art. 39, 1, 1° (frais généraux engagés dans l'intérêt de l'exploitation) ; PCG compte 616",
       "ecarts": [
         {
