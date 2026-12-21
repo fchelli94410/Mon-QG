@@ -2,7 +2,7 @@
 // la feuille de route du dépôt : chaque action a un état et un « fini quand » ; une action ✅ ne change plus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat, decisionsCompta, questionsFranck } from '../scripts/tableau-pro.mjs';
+import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat, decisionsCompta, questionsUtilisateur } from '../scripts/tableau-pro.mjs';
 import { masquerMontants, structure, resteMontant } from '../scripts/feuille-de-route.mjs';
 
 test('tableau pro : 16 métriques, chaque rouge a sa raison écrite', () => {
@@ -60,7 +60,7 @@ test('feuille de route : copie sans montants (exemples inventés)', () => {
 import fs from 'node:fs';
 function require_(/** @type {string} */ f) { return fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); }
 
-test('métriques 15 et 16 : choix comptable sans source ou sans verdict, question comptable à Franck (exemples inventés)', () => {
+test('métriques 15 et 16 : choix comptable sans source ou sans verdict, question comptable à l’utilisateur (exemples inventés)', () => {
   const lire = (/** @type {string} */ r) => (r === 'r.md' ? 'Verdict : pro\nChoix a : pro (expert-comptable, r1)\nChoix c : pro (expert-comptable, r1)\nChoix d : pro (expert-comptable, r1)\nChoix e : pro (expert-comptable, r1)\n' : r === 'non.md' ? 'Verdict : non\nChoix a : pro (expert-comptable, r1)\n' : '');
   const ok = { auteur: 'a1', relecteur: 'r1', verdict: 'pro', rapport: 'r.md' };
   const d = decisionsCompta({ choix: [{ ...ok, id: 'a', source: 'CGI art. 1' }, { ...ok, id: 'a', source: 'idée' }, { ...ok, id: 'a', source: 'PCG' },
@@ -68,11 +68,11 @@ test('métriques 15 et 16 : choix comptable sans source ou sans verdict, questio
     { ...ok, id: 'a', source: 'PCG art. 1', rapport: 'non.md' }, { ...ok, id: 'cite-seulement', source: 'PCG art. 1' }, { ...ok, id: 'a', source: 'PCG art. 1', relecteur: 'r2' }] }, lire);
   assert.deepEqual(d.sansSource, ['a', 'a'], 'source sans numéro d’article refusée');
   assert.deepEqual(d.sansVerdict, ['c', 'd', 'e', 'a', 'cite-seulement', 'a'], 'sans auteur, relecteur = auteur, rapport « non », choix seulement cité, autre relecteur : refusé');
-  assert.deepEqual(questionsFranck({ depuis: '2026-12-21', questions: [{ sujet: 'x', comptable: true }] }).comptables.length, 1, 'question sans date : comptée');
-  assert.deepEqual(questionsFranck({ questions: [] }).comptables, ['journal illisible'], 'date « depuis » absente : jamais vert');
-  assert.deepEqual(questionsFranck({ depuis: '2026-12-21' }).comptables, ['journal illisible'], 'liste absente : jamais vert');
+  assert.deepEqual(questionsUtilisateur({ depuis: '2026-12-21', questions: [{ sujet: 'x', comptable: true }] }).comptables.length, 1, 'question sans date : comptée');
+  assert.deepEqual(questionsUtilisateur({ questions: [] }).comptables, ['journal illisible'], 'date « depuis » absente : jamais vert');
+  assert.deepEqual(questionsUtilisateur({ depuis: '2026-12-21' }).comptables, ['journal illisible'], 'liste absente : jamais vert');
   const ids = decisionsCompta().choix.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length, 'identifiants de choix uniques');
-  assert.deepEqual(questionsFranck({ depuis: '2026-12-21', questions: [{ date: '2026-12-20', sujet: 'x', comptable: true }, { date: '2026-12-22', sujet: 'y', comptable: true }, { date: '2026-12-22', sujet: 'z', comptable: false }] }).comptables, ['2026-12-22 y']);
+  assert.deepEqual(questionsUtilisateur({ depuis: '2026-12-21', questions: [{ date: '2026-12-20', sujet: 'x', comptable: true }, { date: '2026-12-22', sujet: 'y', comptable: true }, { date: '2026-12-22', sujet: 'z', comptable: false }] }).comptables, ['2026-12-22 y']);
   for (const c of decisionsCompta().choix) assert.ok(c.id && c.choix && 'source' in c && 'verdict' in c && 'relecteur' in c && 'rapport' in c && String(c.auteur || '').trim(), `choix ${c.id} incomplet`);
 });
