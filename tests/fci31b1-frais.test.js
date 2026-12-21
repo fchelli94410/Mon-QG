@@ -232,3 +232,17 @@ test('FCI31b1-15 (lot 31b1-bis) : TOTAL après un saut de page ; « * » d\'auto
   const r = await rangerDocuments('at', 2025, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI');
   assert.equal(r.aProuver, 1); assert.equal(r.trous, 0); assert.equal(r.complet, true);
 });
+
+test('FCI31b2-14 (lot FCI-31b-2, demande du fil Chelsy) : relevé de période illisible : touche l\'exercice, sauf nom « AAAA-MM » d\'une autre année', async () => {
+  const an = releve({ du: '01.01.2025', au: '31.12.2025' }), t = 'format inconnu sans période';
+  const pour = async (nom) => {
+    const textes = { a: an, b: t }, fichiers = [{ id: 'a', nom: '2025-01 - Frais' }, { id: 'b', nom }];
+    const faits = creerFaits(stockageMemoire());
+    const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (_, id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }) };
+    return rangerDocuments('at', 2025, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI');
+  };
+  const r1 = await pour('2025-07 - Frais'), r2 = await pour('2026-07 - Frais'), r3 = await pour('Frais sans date');
+  assert.equal(r1.aProuver, 1); assert.equal(r1.trous, 0); assert.equal(r1.complet, false);
+  assert.equal(r2.aProuver, 1); assert.equal(r2.complet, true);
+  assert.equal(r3.complet, false, 'nom sans « AAAA-MM » : touche l\'exercice');
+});

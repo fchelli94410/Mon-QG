@@ -271,3 +271,4 @@ test('FCI31b2-13 : robot : boucle sur les entrées, CSV en UTF-8 sans pdftotext,
   assert.ok(df.filter((q) => q.includes('entree=dat')).every((q) => q.includes('classer=non')));
   assert.ok(df.filter((q) => q.includes('entree=titres')).every((q) => !q.includes('classer=non')));
 });
+

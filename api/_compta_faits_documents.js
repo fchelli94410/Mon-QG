@@ -169,7 +169,9 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const { periodes, trous } = annuelle ? { periodes: ok.filter((x) => x.couvre).map((x) => ({ du: x.du, au: x.au })), trous: ok.some((x) => x.couvre) ? [] : [{ du: `${an}-01-01`, au: `${an}-12-31` }] } : couvertureExercice(an, ok);
   // période illisible (inversée ou sur deux années) d'un document mensuel = touche l'exercice (MOYEN 31b-1 bis)
   const illisible = (/** @type {any} */ x) => !x.du || !x.au || x.du > x.au || (!annuelle && x.du.slice(0, 4) !== x.au.slice(0, 4));
-  const touche = (/** @type {any} */ x) => illisible(x) || (annuelle ? x.annee === String(an) : x.du <= `${an}-12-31` && x.au >= `${an}-01-01`);
+  // mensuel : période illisible mais nom « AAAA-MM » d'une autre année que l'exercice = ne touche pas l'exercice (demande du fil Chelsy, 21/12)
+  const autreAnnee = (/** @type {any} */ x) => !annuelle && /^\d{4}-\d\d /.test(String(x.nom)) && String(x.nom).slice(0, 4) !== String(an);
+  const touche = (/** @type {any} */ x) => (illisible(x) && !autreAnnee(x)) || (!illisible(x) && (annuelle ? x.annee === String(an) : x.du <= `${an}-12-31` && x.au >= `${an}-01-01`));
   const contenu = {
     regle: annuelle
       ? 'documents annuels de banque de l\'entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = celle du « au » ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, un document contrôlé couvre l\'exercice du 01/01 au 31/12'
