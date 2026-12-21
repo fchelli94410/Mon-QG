@@ -1,0 +1,13 @@
+{
+  "lot": "30",
+  "objet": "Case 156 (emprunts) de la 2033-A contrôlée sur le capital restant dû lu dans les tableaux d'amortissement, rangés par le robot Classement",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants (non, non) puis ac2de26b0a6f6c785 (pro, dernier commit)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "404b4d3079837b86ec55d0a57e2763a356d72abb",
+  "relu": "dc628a02930e5e9f29886f39e970b6418292f7e5",
+  "rapport": "docs/lots/LOT-30-relecture.md",
+  "rapport_sha256": "ba318a7bdf5b0ea63b3fb106ad1b4c1d0998bbc08fc9535298f3e36308887951",
+  "tests": "tests/compta-lot30.test.js ; npm test complet sur dc628a02 : 5 185, 0 échec"
+}
