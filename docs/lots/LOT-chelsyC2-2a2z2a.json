@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a2z2a",
+  "objet": "juge de la liasse IS : 2033-E cadre CVAE mono-établissement (7 cases), lecture sans contrôle propre, dates nulles jamais 0 (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a7cc39eb1a60e3986",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5c3a7b5f0f81d86354ccdcac556ee383b570691d",
+  "relu": "87084e5c29fc7d6c35fd0a745d300120c7df7d72",
+  "rapport": "docs/lots/LOT-chelsyC2-2a2z2a-relecture.md",
+  "rapport_sha256": "c9817fe6fe7bb9b341cfcaaf980d7fc2d8cd89ce6eeccd3ac3f1ec10cc84e79c"
+}

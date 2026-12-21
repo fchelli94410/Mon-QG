@@ -27,13 +27,13 @@ function page({ v = {}, avant = '', ancre = 'DECLARATION DES EFFECTIFS', sans117
 const et = (/** @type {any} */ j, /** @type {string} */ k) => j.cases[`2033-E|${k}`];
 
 test('C2-2a2-z1-1 : vides ancrées (26) ; en-tête, cadre CVAE et pied de page hors zone ; version', () => {
-  assert.equal(VERSION_JUGE_IS, 'juge-is-a2z1');
+  assert.match(VERSION_JUGE_IS, /^juge-is-a2z/);
   const r = lireCadreE(page());
   assert.equal(r.raison, null);
   assert.deepEqual(r.illisibles, []);
   const j = juge2033E(page());
   for (const k of [...CODES_2033E_NOMBRES, ...CODES_2033E_MONTANTS]) assert.equal(et(j, k).etat, 'vide-ancre', k);
-  assert.equal(Object.keys(j.cases).length, 26);
+  assert.equal([...CODES_2033E_NOMBRES, ...CODES_2033E_MONTANTS].filter((k) => et(j, k)).length, 26);
 });
 
 test('C2-2a2-z1-2 : totaux « TOTAL 1 106 » lus ; 137 négatif ; contrôles justes puis faux', () => {
@@ -88,7 +88,7 @@ test('C2-2a2-z1-6 : ancre absente ou casse différente, 117 absent, deux pages =
   const L = page().split('\n'), i117 = L.findIndex((l) => /\b117$/.test(l));
   const avantAncre = [L[0], L[i117], ...L.slice(1, i117), ...L.slice(i117 + 1)].join('\n');
   assert.equal(lireCadreE(avantAncre).illisibles.length, 26);
-  assert.equal(Object.values(juge2033E(null).cases).filter((c) => c.etat === 'illisible').length, 26);
+  assert.equal(Object.values(juge2033E(null).cases).filter((c) => c.etat === 'illisible').length, 33);
   const pos = juge2033E(page({ v: { '108': 1000, '106': 1000, '137': 1000 } })); // inventé
   assert.equal(et(pos, '117').etat, 'illisible');
   assert.match(et(pos, '117').raison, /à vérifier/);
