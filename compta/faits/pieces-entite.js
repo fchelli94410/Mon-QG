@@ -117,7 +117,9 @@ export function lireFactureHonoraires(texte) {
     for (const x of tous) {
       if (x.montants.length !== 1) { refus.push('ligne de facture sans montant unique'); continue; }
       const lib = x.texte.join(' ').replace(/\s+/g, ' '), c = /cl[ôo]turant au\s+(\d\d\/\d\d\/\d{4})/i.exec(lib);
-      if ((lib.match(/\d\d\/\d\d\/\d{4}/g) || []).length > 1) refus.push('ligne de facture avec plusieurs dates');
+      const nd = (lib.match(/\d\d\/\d\d\/\d{4}/g) || []).length;
+      if (nd > 1) refus.push('ligne de facture avec plusieurs dates');
+      if (nd === 1 && !c) refus.push('ligne de facture datée sans « clôturant au »');
       if (x.montants[0] <= 0) refus.push('ligne de facture à montant nul ou négatif');
       lignes.push({ libelle: lib, ht: x.montants[0], cloture: c ? isoPoints(c[1]) : null });
     }
@@ -149,9 +151,19 @@ export function faitsPiece(sorte, p) {
   }
   if (sorte === 'fac') {
     const f = lireFactureHonoraires(p.texte);
-    // une facture = un fait (position 0) : n°, date, totaux, taux et lignes lus ; refus gardés pour le jeu (jamais un chiffre réparé)
-    faits.push([cleFait({ type: 'fac', sha: p.empreinte, position: 0, version }), { reference: f.numero, date: f.date, montant: f.ttc, champs: { ht: f.ht, tva: f.tva, taux: f.taux, lignes: f.lignes, refus: f.refus }, texte_sha: ts }]);
-    return { doc: docDe(p, version, ts), faits, refus: f.refus.map((raison) => ({ raison })) };
+    const k = (/** @type {number} */ i) => cleFait({ type: 'fac', sha: p.empreinte, position: i, version });
+    const dateOk = (/** @type {string | null} */ d) => !!d && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+    if (f.refus.length || !dateOk(f.date)) {
+      // facture refusée : un seul fait (position 0) qui garde les raisons imprimées, jamais un chiffre réparé
+      const r = f.refus.length ? f.refus : ['date de facture impossible'];
+      faits.push([k(0), { reference: f.numero, date: null, champs: { refus: r.join(' ; ') }, texte_sha: ts }]);
+      return { doc: docDe(p, version, ts), faits, refus: r.map((raison) => ({ raison })) };
+    }
+    // facture lue : totaux en position 0, une ligne par fait (positions 1…n) avec sa date « clôturant au » imprimée (champ au_imprime :
+    // un nom de champ contenant « lot » est refusé par la base)
+    faits.push([k(0), { reference: f.numero, date: f.date, montant: f.ttc, champs: { ht: f.ht, tva: f.tva, taux: f.taux }, texte_sha: ts }]);
+    f.lignes.forEach((l, i) => faits.push([k(i + 1), { reference: f.numero, date: f.date, libelle_imprime: l.libelle, montant: l.ht, champs: { au_imprime: l.cloture }, texte_sha: ts }]));
+    return { doc: docDe(p, version, ts), faits, refus: [] };
   }
   for (const x of lireDatAnnuel(p.texte)) faits.push([cleFait({ type: 'dat', sha: p.empreinte, position: x.position, version }), { libelle_imprime: x.libelle, periode_imprimee: `${x.du}/${x.au}`, date: x.au, montant: x.montant, champs: { etiquette: x.etiquette, du: x.du, au: x.au }, texte_sha: ts }]);
   return { doc: docDe(p, version, ts), faits, refus: [] };
@@ -179,10 +191,16 @@ export function jeuPieces(sorte, entite, an, lus, maintenant) {
     contenu = { regle: 'totaux imprimés par compte du grand livre du cabinet (« Total »), solde = débit − crédit vérifié', version_code: version, docs: lus.map((x) => x.doc[0]), totaux, a_prouver: aProuver };
   } else if (sorte === 'fac') {
     /** @type {any[]} */ const factures = [];
-    for (const { doc, faits } of lus) for (const [k, v] of faits) {
-      if (v.champs.refus.length) { aProuver.push(`facture ${v.reference || doc[1].nom} : ${v.champs.refus.join(' ; ')}`); continue; }
+    for (const { doc, faits } of lus) {
+      const pos = (/** @type {string} */ k) => Number(k.split(':')[3].slice(1)); // clé fait:fac:<sha>:o<position>:<version>
+      const tete = faits.find(([k]) => pos(k) === 0);
+      if (!tete) { aProuver.push(`facture ${doc[1].nom} : aucun fait lu`); continue; }
+      const v = tete[1];
+      if (v.champs.refus) { aProuver.push(`facture ${v.reference || doc[1].nom} : ${v.champs.refus}`); continue; }
       if (factures.some((x) => x.numero === v.reference)) { aProuver.push(`facture ${v.reference} rangée deux fois`); continue; }
-      factures.push({ numero: v.reference, date: v.date, ttc: v.montant, ht: v.champs.ht, taux: v.champs.taux, lignes: v.champs.lignes, fait: k });
+      const lignes = faits.filter(([k]) => k !== tete[0]).sort(([a], [b]) => pos(a) - pos(b))
+        .map(([kl, l]) => ({ libelle: l.libelle_imprime, ht: l.montant, cloture: l.champs.au_imprime, fait: kl }));
+      factures.push({ numero: v.reference, date: v.date, ttc: v.montant, ht: v.champs.ht, taux: v.champs.taux, lignes, fait: tete[0] });
     }
     if (!factures.length) aProuver.push('aucune facture lue dans le dossier rangé');
     contenu = { regle: 'factures d\'honoraires lues (n°, date, lignes avec date de clôture imprimée, totaux contrôlés : Σ lignes = H.T., base × taux = TVA, H.T. + TVA = T.T.C.)', version_code: version, docs: lus.map((x) => x.doc[0]), factures, a_prouver: aProuver };

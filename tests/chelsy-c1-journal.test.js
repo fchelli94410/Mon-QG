@@ -184,3 +184,33 @@ test('37b-6 : facture de N pour N-1 avec une ligne sans clôture : 408 soldé pa
   assert.ok(r3.statuts.some((x) => x.quoi === 'facture 00000010' && x.statut === 'a-prouver'));
   assert.ok(r3.journal.ecritures.every((e) => e.lignes.every((y) => y.debit >= 0 && y.credit >= 0)));
 });
+
+test('37b-7 : facture par le serveur : faits rangés en base (lu une fois), jeu fac-chelsy recomposé, journal « prouvé » ; refusée = à prouver', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const fs = await import('node:fs');
+  const motif = JSON.parse(fs.readFileSync('config/journal-entites.json', 'utf8')).pieces.CHELSY.fac.motif;
+  const mot = /\(([A-Za-z ]+?) \\d\{8\}/.exec(motif)[1]; // libellé du motif en config (aucun nom dans le test)
+  const TXT = ['Facture N° 00000012', 'Date : 01/03/2030', '   Libellé            Quantité   Prix   Montant H.T.', '   Honoraires bilan clôturant au 31/12/2029     75,00', // inventé
+    '        Base H.T.    Taux   Montant T.V.A.   Total H.T.    75,00 €', '          75,00     20,00 %     15,00', '   Total T.V.A.   15,00 €', '   Total T.T.C.   90,00 €'].join('\n'); // inventé
+  const pdf = Buffer.from('%PDF fac'), pdf2 = Buffer.from('%PDF fac2');
+  const h = async (b) => (await import('node:crypto')).createHash('sha256').update(b).digest('hex');
+  const s1 = await h(pdf), s2 = await h(pdf2);
+  const d = { faits, lister: async () => [{ nom: `2030-03-01 - ${mot} 00000012.pdf`, id: 'F1' }, { nom: `2030-04-01 - ${mot} 00000013.pdf`, id: 'F2' }], telecharger: async (/** @type {string} */ _at, /** @type {string} */ id) => (id === 'F1' ? pdf : pdf2), maintenant: new Date('2026-01-01T00:00:00Z') };
+  const r1 = await rangerPiecesEntite('j', 2029, 'CHELSY', 'fac', {}, d);
+  assert.equal(r1.aLire.length, 2);
+  const r2 = await rangerPiecesEntite('j', 2029, 'CHELSY', 'fac', { pieces: [{ id: 'F1', empreinte: s1, texte: TXT }, { id: 'F2', empreinte: s2, texte: TXT.replace('90,00 €', '91,00 €') }] }, d); // inventé
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  const j = await faits.jeuActif('fac-chelsy', 2029);
+  assert.equal(j.valeur.factures.length, 1);
+  assert.deepEqual(j.valeur.factures[0].lignes.map((l) => [l.ht, l.cloture]), [[7500, '2029-12-31']]);
+  assert.equal(j.valeur.a_prouver.length, 1, 'facture au T.T.C. faux : à prouver');
+  assert.equal((await rangerPiecesEntite('j', 2029, 'CHELSY', 'fac', {}, d)).deja, true);
+  // le journal lit le jeu fac-chelsy : FNP de la facture lue, et le refus rend le 408 « à prouver »
+  const m = new Date('2026-01-01T00:00:00Z');
+  const kc = cleJeu('classement-chelsy', 2029, CL), kr = cleJeu('releves-chelsy', 2029, RL);
+  await faits.ajouter([[kc, CL], [cleFin('classement-chelsy', 2029, m), { jeu: kc }], [kr, RL], [cleFin('releves-chelsy', 2029, m), { jeu: kr }]]);
+  assert.equal((await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m })).ok, true);
+  const jj = (await faits.jeuActif('journal-chelsy', 2029)).valeur;
+  assert.ok(JSON.stringify(jj).includes('fnp-00000012-2029'), 'FNP tirée de la facture lue');
+  assert.ok(JSON.stringify(jj).includes('factures du fournisseur'), 'facture refusée = à prouver');
+});
