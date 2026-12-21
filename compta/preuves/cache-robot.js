@@ -1,0 +1,113 @@
+// Lot « robot incrémental » (21/12/2026) : mémoire du robot « Classement » rangée en base (op cacherobot de api/compta.js,
+// api/_compta_cache_robot.js). Lu une fois = rangé ; au passage suivant, seul ce qui manque, ou dont la version a changé, est
+// retéléchargé et relu. Sans IA, sans réseau propre : l'appel à l'appli est donné par l'appelant (tests : mémoire).
+//   fichier  id OneDrive → { sha, modifie }       (même date de modification = même contenu, rien à télécharger)
+//   pj       sha256(message|pièce) → { sha }       (pièce jointe reçue : ne change plus)
+//   lecture  <sorte>:<sha> → lecture du contenu   (version de lecture v : code des lecteurs + outils + réglages OCR)
+//   fouille  sha256(ligne) → résultat du serveur   (version des requêtes v ; rangée seulement fenêtre de dates close et sans cause passagère)
+// sansCache : rien n'est lu en base (passage complet de contrôle) ; ce qui est lu est quand même rangé.
+import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+/** id d'un fichier OneDrive accepté comme clé (api/_compta_cache_robot.js le reprend) */
+export const ID_ONEDRIVE = /^[A-Za-z0-9!._-]{1,200}$/;
+export const sha256 = (/** @type {string|Buffer} */ x) => crypto.createHash('sha256').update(x).digest('hex');
+const LOT_LIRE = 400, LOT_ECRIRE = 150, ECRIRE_OCTETS = 3e6; // corps d'un appel sous les 4,5 Mo de Vercel
+
+/**
+ * Version (16 hexadécimaux) d'un ensemble de sources : fichiers du dépôt (contenu entier) et textes libres (réglages, outils).
+ * Un octet changé dans un lecteur = nouvelle version = tout relu une fois.
+ * @param {{ fichiers?: (string|URL)[], textes?: string[] }} s
+ */
+export function versionDe({ fichiers = [], textes = [] }) {
+  const h = crypto.createHash('sha256');
+  for (const f of fichiers) h.update(readFileSync(f)).update('\0');
+  for (const t of textes) h.update(String(t)).update('\0');
+  return h.digest('hex').slice(0, 16);
+}
+
+/**
+ * Déclarations nommées d'un fichier source (fonction de haut niveau jusqu'à sa « } » de fin en colonne 0, ou constante d'une ligne),
+ * pour qu'une version ne dépende que du code qui lit, pas du reste du fichier. Un nom introuvable rend le fichier ENTIER (jamais
+ * une version qui oublie du code).
+ * @param {string} source @param {string[]} noms
+ */
+export function extraits(source, noms) {
+  const parts = [];
+  for (const n of noms) {
+    const f = new RegExp(`^(?:export )?(?:async )?function ${n}\\b[\\s\\S]*?^\\}`, 'm').exec(source);
+    const c = new RegExp(`^(?:export )?const ${n}\\b.*$`, 'm').exec(source);
+    const x = f || c;
+    if (!x) return source;
+    parts.push(x[0]);
+  }
+  return parts.join('\n');
+}
+
+/** clé d'une fouille : la ligne entière (id, date, montant, libellé) @param {{ id: string, date: string, montant: number, libelle: string }} l */
+export const cleFouille = (l) => sha256(JSON.stringify([String(l.id), l.date, l.montant, l.libelle]));
+/** relecture 2 (MOYEN) : clé d'une lecture ; pour une pièce jointe, le lecteur dépend de l'extension : elle entre dans la clé
+ * @param {string} sorte @param {string} sha @param {string} [ext] */
+export const cleLecture = (sorte, sha, ext = '') => (sorte === 'pj' ? `pj:${sha256(`${String(ext).toLowerCase()}|${sha}`)}` : `${sorte}:${sha}`);
+/** clé d'une pièce jointe @param {{ m: string, pj: string }} a */
+export const clePJ = (a) => sha256(`${a.m}|${a.pj}`);
+
+// causes d'une fouille non finie qui ne changent pas d'un passage à l'autre (mots fixes de api/_compta_mails.js) ; toute autre
+// (temps, erreur Outlook, délai, pièces jointes injoignables) est passagère : la fouille n'est pas rangée, elle sera refaite
+// relecture 2 (GRAVE) : « recherche coupée » sort aussi d'une coupure par le temps côté serveur (api/_compta_mails.js) : passagère
+const CAUSES_STABLES = new Set(['mail joint ou lien en ligne']);
+/**
+ * Une fouille se range-t-elle ? Fenêtre de dates close le jour de la fouille (aucun mail ne peut plus y arriver) et aucune cause passagère.
+ * @param {any} x résultat du serveur @param {string} au dernier jour de la fenêtre @param {string} aujourdhui jour de la fouille (Paris)
+ */
+export function fouilleRangeable(x, au, aujourdhui) {
+  if (!x || typeof x !== 'object' || !(aujourdhui > au)) return false;
+  return Object.keys(x.causes || {}).every((c) => CAUSES_STABLES.has(c));
+}
+
+/**
+ * @param {{ appel: (q: string, corps?: any) => Promise<any>, sansCache?: boolean }} o
+ */
+export function creerCache({ appel, sansCache = false }) {
+  /** @type {Record<string, Map<string, any>>} */ const memo = { fichier: new Map(), pj: new Map(), lecture: new Map(), fouille: new Map() };
+  /** @type {Record<string, [string, any][]>} */ const attente = { fichier: [], pj: [], lecture: [], fouille: [] };
+  const compte = { lus: 0, trouves: 0, ecrits: 0, refuses: 0, secrets: 0, erreurs: 0 };
+  return {
+    compte,
+    /** lit en base, par lots, les clés pas encore connues @param {string} genre @param {string[]} cles */
+    async precharger(genre, cles) {
+      const manquent = [...new Set(cles)].filter((c) => !memo[genre].has(c));
+      if (sansCache) { for (const c of manquent) memo[genre].set(c, null); return; }
+      for (let i = 0; i < manquent.length; i += LOT_LIRE) {
+        const lot = manquent.slice(i, i + LOT_LIRE);
+        const r = await appel('op=cacherobot', { mode: 'lire', genre, cles: lot }).catch(() => null);
+        if (!r || !r.ok || !Array.isArray(r.valeurs) || r.valeurs.length !== lot.length) { compte.erreurs++; for (const c of lot) memo[genre].set(c, null); continue; }
+        lot.forEach((c, k) => { memo[genre].set(c, r.valeurs[k] ?? null); compte.lus++; if (r.valeurs[k]) compte.trouves++; });
+      }
+    },
+    /** valeur rangée (ou notée pendant ce passage) ; null si absente @param {string} genre @param {string} cle */
+    obtenir(genre, cle) { return memo[genre].get(cle) ?? null; },
+    /** lecture rangée de la bonne version ; null sinon @param {string} cle @param {string} v */
+    lecture(cle, v) { const x = memo.lecture.get(cle); return x && x.v === v ? x : null; },
+    /** note une valeur à ranger (écrite au prochain vider) @param {string} genre @param {string} cle @param {any} valeur */
+    noter(genre, cle, valeur) { memo[genre].set(cle, valeur); attente[genre].push([cle, valeur]); },
+    /** écrit en base tout ce qui a été noté (lots sous 3 Mo) ; une erreur n'arrête rien : la valeur sera relue au passage suivant */
+    async vider() {
+      for (const genre of Object.keys(attente)) {
+        const tout = attente[genre].splice(0);
+        /** @type {[string, any][][]} */ const lots = [[]];
+        let taille = 0;
+        for (const p of tout) {
+          const n = Buffer.byteLength(JSON.stringify(p));
+          if ((taille + n > ECRIRE_OCTETS || lots[lots.length - 1].length >= LOT_ECRIRE) && lots[lots.length - 1].length) { lots.push([]); taille = 0; }
+          lots[lots.length - 1].push(p); taille += n;
+        }
+        for (const lot of lots.filter((l) => l.length)) {
+          const r = await appel('op=cacherobot', { mode: 'ecrire', genre, entrees: lot.map(([cle, valeur]) => ({ cle, valeur })) }).catch(() => null);
+          if (!r || !r.ok) { compte.erreurs++; continue; }
+          compte.ecrits += Number(r.ecrites) || 0; compte.refuses += Number(r.refusees) || 0; compte.secrets += Number(r.secrets) || 0;
+        }
+      }
+    }
+  };
+}

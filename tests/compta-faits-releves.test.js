@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { faitsReleve, jeuReleves, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { rangerReleves, lignesSoldes } from '../api/_compta_faits_releves.js';
-import { creerFaits, stockageMemoire, PREFIXES_FAITS } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, PREFIXES_FAITS, cleJeu, cleFin } from '../api/_faits.js';
 import { lireReleve } from '../compta/preuves/releves.js';
 import { rangerFaitsReleves } from '../compta/preuves/charger.mjs';
 
@@ -123,7 +123,7 @@ test('lot base 4a : relevé fictif équilibré, chaîne tenue, année couverte, 
   assert.equal(r2.complet, true, JSON.stringify(r2));
   const j = (await faits.jeuActif('releves', 2025)).valeur;
   assert.equal(j.complet, true);
-  assert.deepEqual(j.compteurs, { releves: 2, faits: j.compteurs.faits, a_prouver: 0, docs_sans_fait: 0 });
+  assert.deepEqual(j.compteurs, { releves: 2, faits: j.compteurs.faits, a_prouver: 0, docs_sans_fait: 0, doublons: 0, mois_couverts: 12, mois_attendus: 12 });
   const c = j.comptes.find((/** @type {any} */ x) => x.compte === 'ca-fictif');
   assert.equal(c.solde_31_12, 188000);
   assert.equal(c.solde_ouverture, 100000);
@@ -177,6 +177,10 @@ test('lot base 4a : lu une fois = rangé ; 2e passage = 0 lecture, 0 écriture, 
   const releves = ['R1', 'R2'].map((id) => ({ ...meta(id, `${id}.pdf`), texte: id === 'R1' ? R1 : R2, banque: 'CA' }));
   const r3 = await rangerReleves('at', 2025, { releves }, { faits, comptes: COMPTES, lister: liste([{ id: 'R1', nom: 'R1.pdf' }, { id: 'R2', nom: 'R2.pdf' }]), telecharger: async () => { throw new Error('jamais téléchargé'); }, journal: journalDe({ R1, R2 }), maintenant: new Date('2026-01-11T00:00:00Z') });
   assert.equal(r3.ecrites, 0);
+  // lot 38 : le 1er passage complet a écrit l'historique du journal de banque (un jeu, une fin), sans montant
+  const h = await faits.jeuActif('journal-banque', 2025);
+  assert.ok(h && h.valeur.compteurs.releves === 2 && h.valeur.compteurs.releves_incomplets === 0);
+  assert.equal((await faits.tranche('fin:journal-banque:2025:')).length, 1);
 });
 
 test('lot base 4a : relevé de l\'exercice non envoyé, relevé hors des dossiers, empreinte fausse : jamais un faux complet, rien écrit de faux', async () => {
@@ -290,4 +294,28 @@ test('lot base 4a bis : N26, le bloc « Espaces vue d’ensemble » d\'un sous-c
   assert.deepEqual(m, { ancien: 123450, nouveau: 223475, total_debit: 100000, total_credit: 200025 });
   assert.ok(r.faits.every(([k]) => Number(/:o(\d+):/.exec(k)?.[1]) < texte.indexOf('Espaces vue')), 'aucune position dans le bloc de l\'Espace');
   assert.equal(VERSION_RELEVES, 'releves-faits-v2', 'lecteur changé : chaque relevé est relu une fois');
+});
+
+test('lot 38, relecture 1 (GRAVE) : jeu rangé avant les nouvelles règles = refait sans relire un relevé ; historique absent = écrit au passage suivant', async () => {
+  const faits = creerFaits(stockageMemoire());
+  await passage(faits, { R1, R2 });
+  const actif = await faits.jeuActif('releves', 2025);
+  const ancien = JSON.parse(JSON.stringify(actif.valeur)); delete ancien.regles_jeu;
+  for (const c of ancien.comptes) { delete c.doublons; delete c.mois_couverts; delete c.mois_attendus; }
+  const cj = cleJeu('releves', 2025, ancien);
+  await faits.ajouter([[cj, ancien], [cleFin('releves', 2025, new Date('2026-01-10T01:00:00Z')), { jeu: cj }]]);
+  const { r1, r2 } = await passage(faits, { R1, R2 }, { maintenant: new Date('2026-01-10T02:00:00Z') });
+  assert.equal(r2, null, 'aucun relevé relu');
+  assert.equal(r1.deja, false); assert.ok(r1.ecrites >= 1, 'fin écrite (le jeu aux nouvelles règles peut déjà exister : A→B→A)');
+  const neuf = (await faits.jeuActif('releves', 2025)).valeur;
+  assert.equal(neuf.regles_jeu, 'jeu-releves-2'); assert.equal(neuf.compteurs.doublons, 0);
+  // historique absent (écriture échouée au 1er passage) : écrit dès le passage suivant, même avec un jeu complet
+  const base = creerFaits(stockageMemoire());
+  const casse = { ...base, ajouter: async (/** @type {[string, any][]} */ p) => { if (p.some(([k]) => k.includes('journal-banque'))) throw new Error('base 500'); return base.ajouter(p); } };
+  const a = await passage(casse, { R1, R2 });
+  assert.match(String(a.r2.erreur_historique), /base 500/);
+  assert.equal(await base.jeuActif('journal-banque', 2025), null);
+  const b = await passage(base, { R1, R2 }, { maintenant: new Date('2026-01-10T03:00:00Z') });
+  assert.equal(b.r1.deja, true); assert.equal(b.r1.ecrites, 2);
+  assert.ok(await base.jeuActif('journal-banque', 2025));
 });

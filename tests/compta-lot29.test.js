@@ -192,7 +192,7 @@ test('relecture 1 : liens 2033-C (496 = 044, 576 = 048, 572 = 254), 136 ≠ 310 
 
 test('relecture 1 : chercher_base périmée si l\'accusé ou la plaquette de l\'an dernier change', async () => {
   const { readFileSync } = await import('node:fs');
-  const s = readFileSync('api/_compta_base.js', 'utf8');
+  const s = readFileSync('api/_compta_base.js', 'utf8') + readFileSync('api/_compta_liasse_suivi.js', 'utf8'); // lot 38 : fraîcheur déplacée
   assert.match(s, /l\.prec_sha \|\| null\) !== \(jp \? jp\.sha256/); assert.match(s, /l\.accuse_sha \|\| null\) !== \(ja \? ja\.sha256/);
 });
 
