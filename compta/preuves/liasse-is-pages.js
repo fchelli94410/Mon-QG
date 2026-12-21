@@ -1,5 +1,5 @@
 // Lot C2-2a1 (21/12/2026, sous-plan C2-2a1 relu « pro », hors dépôt) : juge de la liasse IS des
-// sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A) ; lot C2-2a2-x1 (sous-plan relu « pro ») : 2033-C cadre III, lu sur le texte « pdftotext -layout » de la plaquette déposée.
+// sociétés (2033-A, 2033-B, 2033-C cadres I-II, 2033-D cadre I-A) ; lot C2-2a2-x1 (sous-plan relu « pro ») : 2033-C cadre III ; lot C2-2a2-x2 : 2033-D cadres I-B et I-C, lu sur le texte « pdftotext -layout » de la plaquette déposée.
 // Le juge ne prouve rien : il sert seulement à comparer. Fonctions pures, sans IA ni réseau. Les lecteurs LMNP de liasse-pages.js et
 // liasse.js sont réutilisés SANS modification ; l'actif de la 2033-A est relu par colonnes ici (lireLignesCodes y range le net dans la
 // colonne des amortissements quand ceux-ci sont vides).
@@ -10,10 +10,10 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a2x1';
+export const VERSION_JUGE_IS = 'juge-is-a2x2';
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
-  '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions'] });
+  '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles'] });
 /** cases de la 2033-B absentes de CODES_2033B (cases « dont » et exonérations) : lues par code isolé ; vides jamais à 0 tant que la
  * formule de leur total (342, « dont » de 350) n'est pas confirmée sur la notice 2033-NOT-SD */
 export const B_EN_PLUS = ['986', '989', '138', '991', '992', '993', '987', '127', '181', '655', '641', '643', '645', '647', '648', '649', '990'];
@@ -290,19 +290,88 @@ export function juge2033C(page) {
   return { cases: etats('2033-C', att, lus, [...r.illisibles, ...iii.illisibles], ctl), controles: ctl, erreur: iii.raison ? `cadre III : ${iii.raison}` : undefined };
 }
 
-/** @param {string|null} page */
-export function juge2033D(page) {
+/** 2033-D cadre I-B : rangées (dotation, reprise) et numéro de ligne du cadre C imprimé à droite (681 : aucun) */
+export const RANGEES_2033D_IB = [['681', '683'], ['700', '705'], ['710', '715'], ['720', '725'], ['730', '735'], ['740', '745'], ['750', '755'], ['760', '765']];
+
+/**
+ * 2033-D cadres I-B et I-C (sous-plan C2-2a2-x2) : lecture par position. Colonne C = x du champ « C » de la ligne « NON DÉDUCTIBLES » ;
+ * dotation entre les deux codes ; reprise après le code de reprise et avant la colonne C ; numéro attendu à la colonne C (± 3) ;
+ * 770, 775, 780 par code isolé ; 780 vide jamais 0 si une ligne du cadre C est remplie ou si la zone est indéfinie.
+ * @param {string} page
+ */
+export function lireCadreIB(page) {
+  const lignes = String(page || '').split('\n').map(champsDe);
+  const codes = RANGEES_2033D_IB.flat();
+  /** @type {Record<string, number>} */ const cases = {};
+  /** @type {Set<string>} */ const ill = new Set();
+  /** @type {string[]} */ const fautes = [];
+  const ancres = lignes.filter((ch) => ch.some((c) => /NON DÉDUCTIBLES/.test(c.t)));
+  const cs = ancres.length === 1 ? ancres[0].filter((c) => c.t === 'C') : [];
+  const xC = cs.length === 1 ? cs[0].d : null;
+  if (xC === null) fautes.push('colonne C introuvable (ligne « NON DÉDUCTIBLES » absente, en double ou sans champ « C » unique)');
+  /** @type {number[]} */ const lignesRangees = [];
+  RANGEES_2033D_IB.forEach(([dot, rep], n) => {
+    const ou = lignes.map((ch, i) => (ch.some((c) => estCode(c.t, dot)) ? i : -1)).filter((i) => i >= 0);
+    if (xC === null || ou.length !== 1) { ill.add(dot); ill.add(rep); lignesRangees.push(-1); return; }
+    lignesRangees.push(ou[0]);
+    const ch = lignes[ou[0]], iD = ch.findIndex((c) => estCode(c.t, dot)), iR = ch.findIndex((c, i) => i > iD && estCode(c.t, rep));
+    if (iR < 0) { ill.add(dot); ill.add(rep); return; }
+    const num = ch.filter((c) => Math.abs(c.d - xC) <= 3);
+    const numOk = n === 0 ? num.length === 0 : num.length === 1 && num[0].t === String(n);
+    if (!numOk) { ill.add(dot); ill.add(rep); return; }
+    const lire = (/** @type {any[]} */ zone, /** @type {string} */ k) => {
+      if (!zone.length) cases[k] = 0; else if (zone.length === 1 && MONTANT.test(zone[0].t)) cases[k] = valeur(zone[0].t); else ill.add(k);
+    };
+    lire(ch.slice(iD + 1, iR), dot);
+    lire(ch.slice(iR + 1).filter((c) => c.d < /** @type {number} */ (xC) - 3), rep);
+  });
+  // un code collé à un montant n'est pas reconnu par estCode : la rangée est déjà illisible (code introuvable)
+  const t = lireCodesIsoles(page, ['770', '775', '780'], ['775', '780']);
+  Object.assign(cases, t.cases);
+  for (const k of t.illisibles) ill.add(k);
+  // lignes 1 à 7 du cadre C remplies : chiffre à droite de la colonne C, de la rangée précédente (exclue) à la rangée n (incluse)
+  const indefini = xC === null || lignesRangees.some((i) => i < 0) || codes.some((k) => ill.has(k));
+  let remplie = false;
+  if (!indefini) {
+    for (let n = 1; n < RANGEES_2033D_IB.length; n++) {
+      for (const ch of lignes.slice(lignesRangees[n - 1] + 1, lignesRangees[n] + 1)) if (ch.some((c) => c.d > /** @type {number} */ (xC) + 3 && /\d/.test(c.t))) remplie = true;
+    }
+  }
+  if (cases['780'] === 0 && (indefini || remplie)) { delete cases['780']; ill.add('780'); fautes.push(indefini ? 'zone du cadre C indéfinie : 780 vide non lu' : 'ligne du cadre C remplie et 780 vide'); }
+  for (const k of codes) if (ill.has(k)) delete cases[k];
+  return { cases, illisibles: [...ill], raison: fautes.length ? fautes.join(', ') : null };
+}
+
+/** contrôle « total = Σ » avec deux variantes (avec ou sans la 1re rangée) : l'une égale suffit ; 1re rangée non lue = variante courte seule */
+function controleDeux(/** @type {Record<string, number>} */ lus, /** @type {string} */ nom, /** @type {string} */ total, /** @type {string} */ premier, /** @type {string[]} */ reste) {
+  const court = controle(lus, nom, total, plus(reste));
+  const long = premier in lus ? controle(lus, nom, total, plus([premier, ...reste])) : court;
+  return { nom, ok: court.ok || long.ok, cases: [total, premier, ...reste] };
+}
+
+/** @param {string|null} page @param {{ b322?: number|null }} [autres] valeur de la case 322 de la 2033-B (null = non lue) */
+export function juge2033D(page, autres = {}) {
   const att = attendusDe('2033-D');
   if (!page) return { cases: etats('2033-D', att, {}, att, []), controles: [], erreur: 'page 2033-D introuvable ou en double' };
-  const r = lireLignesCodes(page, [...RANGEES_2033D, RANGEE_601]);
+  const r = lireLignesCodes(page, [...RANGEES_2033D, RANGEE_601]), ib = lireCadreIB(page);
+  const lus = { ...r.cases, ...ib.cases };
   const lignesT = RANGEES_2033D.filter((x) => x[0] !== '680');
-  const ctl = [...controlesTableau(r.cases, lignesT, ['680', '682', '684', '686']), controle(r.cases, 'ligne 680', '686', [['680', 1], ['682', 1], ['684', -1]]),
-    controle(r.cases, 'ligne 601', '607', [['601', 1], ['603', 1], ['605', -1]])];
-  return { cases: etats('2033-D', att, r.cases, r.illisibles, ctl), controles: ctl };
+  const ctl = [...controlesTableau(lus, lignesT, ['680', '682', '684', '686']), controle(lus, 'ligne 680', '686', [['680', 1], ['682', 1], ['684', -1]]),
+    controle(lus, 'ligne 601', '607', [['601', 1], ['603', 1], ['605', -1]]),
+    controleDeux(lus, '770 = Σ dotations', '770', '681', ['700', '710', '720', '730', '740', '750', '760']),
+    controleDeux(lus, '775 = Σ reprises', '775', '683', ['705', '715', '725', '735', '745', '755', '765']),
+    // libellés « Amortissements dérogatoires », colonnes dotations / reprises de l'exercice (cadre I-A, ligne 600)
+    controle(lus, '770 = 602', '770', [['602', 1]]), controle(lus, '775 = 604', '775', [['604', 1]])];
+  if ('b322' in autres) {
+    const d = { ...lus, ...(autres.b322 === null || autres.b322 === undefined ? {} : { '2033-B|322': autres.b322 }) };
+    const c = controle(d, '780 = 322 de la 2033-B', '780', [['2033-B|322', 1]]);
+    ctl.push({ ...c, cases: ['780'] });
+  }
+  return { cases: etats('2033-D', att, lus, [...r.illisibles, ...ib.illisibles], ctl), controles: ctl, erreur: ib.raison ? `cadres I-B/I-C : ${ib.raison}` : undefined };
 }
 
 /**
- * Juge des 266 cases des lots C2-2a1 et C2-2a2-x1 sur le texte de la plaquette (pages séparées par \f).
+ * Juge des 285 cases des lots C2-2a1, C2-2a2-x1 et C2-2a2-x2 sur le texte de la plaquette (pages séparées par \f).
  * @param {string} texte
  */
 export function jugeLiasseA1(texte) {
@@ -310,8 +379,10 @@ export function jugeLiasseA1(texte) {
   /** @type {Record<string, any>} */ const cases = {};
   /** @type {any[]} */ const controles = [];
   /** @type {string[]} */ const erreurs = [];
+  /** @type {number|null} */ let b322 = null;
   for (const [f, fn] of parts) {
-    const r = fn(pageDe(texte, ENTETES[f]));
+    const r = f === '2033-D' ? juge2033D(pageDe(texte, ENTETES[f]), { b322 }) : fn(pageDe(texte, ENTETES[f]));
+    if (f === '2033-B') { const c = r.cases['2033-B|322']; b322 = c && c.valeur !== null ? c.valeur : null; }
     Object.assign(cases, r.cases);
     for (const c of r.controles) controles.push({ formulaire: f, ...c });
     if (r.erreur) erreurs.push(`${f} : ${r.erreur}`);

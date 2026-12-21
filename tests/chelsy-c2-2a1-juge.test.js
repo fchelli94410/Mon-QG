@@ -102,10 +102,15 @@ test('C2-2a1-7 : 2033-B : cases « dont » vides jamais à 0 (formule non confir
   for (const k of B_EN_PLUS) assert.ok(`2033-B|${k}` in j.cases, k);
 });
 
+/** cadres I-B et I-C vides, même mise en page que la plaquette (colonne C à x = 96, numéros 1 à 7 à x = 97) */
+const CADRE_IB_VIDE = [`${' '.repeat(96)}C               NON DÉDUCTIBLES POUR L'ASSIETTE DE L'IMPÔT`,
+  ...[['681', '683'], ['700', '705'], ['710', '715'], ['720', '725'], ['730', '735'], ['740', '745'], ['750', '755'], ['760', '765']].map(([a, b], n) => `   Poste ${a}`.padEnd(65) + b + (n ? `${' '.repeat(97 - 65 - b.length)}${n}` : '')),
+  `${' '.repeat(22)}TOTAL 770`.padEnd(65) + `775${' '.repeat(29)}Total à reporter ligne 322 du tableau n° 2033-B      780`].join('\n');
 /** page 2033-D inventée (rangées de 4 codes sur une ligne, montants entre les codes) */
 function page2033D(/** @type {Record<string, number>} */ v) {
   const L = ['DGFiP N° 2033-D 2026'];
   for (const r of [...RANGEES_2033D, ['601', '603', '605', '607']]) L.push('   Ligne de provision   ' + r.map((c) => (v[c] ? `${c}   ${fr(v[c])}` : c)).join('          '));
+  L.push(CADRE_IB_VIDE);
   return L.join('\n');
 }
 
@@ -120,11 +125,11 @@ test('C2-2a1-8 : 2033-D I-A : ligne fin = début + dotations − reprises et col
   assert.equal(faux.cases['2033-D|626'].etat, 'illisible');
 });
 
-test('C2-2a1-9 : 266 cases des lots 2a1 et 2a2-x1, chacune avec un état ; tolérance d\'arrondi ⌈termes non nuls / 2⌉', () => {
+test('C2-2a1-9 : 285 cases des lots 2a1, 2a2-x1 et 2a2-x2, chacune avec un état ; tolérance d\'arrondi ⌈termes non nuls / 2⌉', () => {
   const r = jugeLiasseA1(['DGFiP N° 2033-A-SD 2026', 'autre page'].join('\f'));
-  const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || c.formulaire === '2033-C' || (c.formulaire === '2033-D' && c.cadre.startsWith('I-A'))).length;
-  assert.equal(attendu, 266);
-  assert.equal(Object.keys(r.cases).length, 266);
+  const attendu = LIASSE_CASES.cases.filter((c) => ['2033-A', '2033-B'].includes(c.formulaire) || c.formulaire === '2033-C' || (c.formulaire === '2033-D' && /^I-[ABC]/.test(c.cadre))).length;
+  assert.equal(attendu, 285);
+  assert.equal(Object.keys(r.cases).length, 285);
   assert.ok(Object.values(r.cases).every((x) => ['imprime', 'vide-ancre', 'illisible'].includes(x.etat) && (x.etat !== 'illisible' || x.raison)));
   assert.equal(tolerance([0, 0]), 0);
   assert.equal(tolerance([3, 0, 4]), 1);
