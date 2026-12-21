@@ -113,6 +113,8 @@ export function journalEntite(e) {
   for (const [c, raison] of Object.entries(cfg.comptes_a_prouver || {})) if (j.balance[c]) { j.balance[c].statut = 'a-prouver'; j.balance[c].raison = raison; }
   // un statut « à prouver » rend ses comptes « à prouver » (même à solde nul ou absents du journal : comparaison)
   const aProuver = new Set(statuts.filter((s) => s.statut === 'a-prouver').flatMap((s) => s.comptes || []));
+  // un compte « à prouver » de l'appli l'est aussi sous son numéro du grand livre (table de correspondance de config)
+  for (const c of [...aProuver]) if ((cfg.correspondance || {})[c]) aProuver.add(cfg.correspondance[c]);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
   return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver) };
 }
