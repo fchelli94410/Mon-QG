@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31c2b1",
+  "objet": "famille 7 : virement de note de frais ↔ note ou relevé de km du mois imprimé, au centime, toujours à prouver ; FAIBLE 31c-2a",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agents relecteurs indépendants a3b08ad44e19ce340 puis afded074850dfcc09 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "32d5d25f15b2f5d01ee3566b30534098366ade3a",
+  "relu": "edee35f4a8bb40a2fb23be2cccd15003a3ca76d1",
+  "rapport": "docs/lots/LOT-FCI-31c2b1-relecture.md",
+  "rapport_sha256": "9d7c51fb5218f80b50c54100e615e5685c4520e9ef89512e11984b3e349b924d"
+}
