@@ -35,8 +35,11 @@ test('FCI32-1-2 : encaissement total dans T = collectée et base HT ; plafond «
 test('FCI32-1-3 : périodicité trimestrielle sourcée = « prouvée » possible', () => {
   const soc = { ...SOC, tva: { periodiciteLue: { 2025: { valeur: 'trimestrielle', source: 'inventé' } } } };
   const r = calculerCa3(base({ societe: soc, creditInitial: { valeur: 0, statut: 'prouvee', raisons: [], preuves: [] }, lignes: [L('a', '2025-07-10', 12000, 12, 'reliee', 'fa')] })); // inventé
-  assert.equal(T(r, 3).collectee.statut, 'prouvee');
+  assert.equal(T(r, 3).collectee.statut, 'a-comparer', 'lot 32-1a : option pour les débits non lue');
+  assert.ok(T(r, 3).collectee.raisons.includes(RAISONS_CA3.option));
+  assert.equal(T(r, 3).base_ht.statut, 'a-comparer');
   assert.equal(T(r, 3).nette_due.statut, 'a-comparer', 'arrondi non sourcé : jamais prouvée');
+  assert.equal(T(calculerCa3(base({ societe: soc, lignes: [L('d', '2025-02-03', -300, 2, 'reliee', 'k1 doc1')] })), 1).deductible.statut, 'prouvee', 'déductible : non concernée par l\'option'); // inventé
 });
 
 test('FCI32-1-4 : encaissement partiel ou sur deux trimestres = à prouver', () => {

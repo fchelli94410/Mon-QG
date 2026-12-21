@@ -31,7 +31,8 @@ export const RAISONS_CA3 = {
   arrondi: 'règle d\'arrondi des cases de la CA3 non sourcée',
   liasse: 'à comparer : liasse non lue (2033-D cases 374 et 378)',
   vide: 'aucune ligne prouvée dans le trimestre : zéro non prouvé par une pièce',
-  premier: 'fec.premierExercice absent de la config de la société'
+  premier: 'fec.premierExercice absent de la config de la société',
+  option: 'mention « option pour les débits » non lue sur les factures émises : exigibilité de chaque facture non contrôlée'
 };
 
 const rang = (/** @type {string} */ s) => STATUTS_CA3.indexOf(s);
@@ -99,7 +100,10 @@ export function calculerCa3(e) {
     }
     const ok = (/** @type {number} */ v, /** @type {string[]} */ p) => /** @type {Case} */ (p.length ? { valeur: v, statut: plafond, raisons: rPlafond, preuves: p }
       : { valeur: v, statut: pire([plafond, 'a-comparer']), raisons: [...rPlafond, RAISONS_CA3.vide], preuves: p });
-    const collectee = rc.length ? aProuver(rc) : ok(tc, pc), base_ht = rc.length ? aProuver(rc) : ok(ht, pc);
+    // lot FCI-32-1a (relecture 2) : la mention d'option pour les débits n'est pas encore lue sur les factures (lot 32-1b) :
+    // collectée et base HT au plus « a-comparer », raison écrite
+    const okC = (/** @type {number} */ v) => { const c = ok(v, pc); return { ...c, statut: pire([c.statut, 'a-comparer']), raisons: [...c.raisons, RAISONS_CA3.option] }; };
+    const collectee = rc.length ? aProuver(rc) : okC(tc), base_ht = rc.length ? aProuver(rc) : okC(ht);
     // déductible
     /** @type {string[]} */ const rd = [...communs];
     let td = 0; /** @type {string[]} */ const pd = [];

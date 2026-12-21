@@ -23,7 +23,6 @@ export async function rangerTvaEntite(an, entite, d) {
   const [cle, c] = d.classement;
   const lignes = /** @type {any[][]} */ (c.lignes).map((l) => Object.fromEntries(COLONNES.map((k, i) => [k, l[i]])));
   const r = calculerCa3({ an, lignes, ventes: d.ventes, factures: d.factures, societe, tvaCfg: cfg.tva, horsSuivi: cfg.comptesHorsSuivi || [], relevesComplet: true, // le classement n'est calculé que sur un jeu de relevés complet (api/_compta_faits_releves.js)
-   
     deposee: (cfg.tva.deposees || {})[String(an)] || null });
   if ('erreur' in r) return { ok: false, erreur: r.erreur };
   const nom = nomJeuTva(entite);
