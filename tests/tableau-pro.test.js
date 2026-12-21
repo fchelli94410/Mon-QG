@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { metriques, tableau, RAISONS, CONFIG, actions, rouvertes, doublons, sansEtat, decisionsCompta, questionsUtilisateur } from '../scripts/tableau-pro.mjs';
 import { masquerMontants, structure, resteMontant } from '../scripts/feuille-de-route.mjs';
 
-test('tableau pro : 16 métriques, chaque rouge a sa raison écrite', () => {
+test('tableau pro : 17 métriques, chaque rouge a sa raison écrite', () => {
   const ms = metriques(), r = RAISONS();
-  assert.equal(ms.length, 16);
+  assert.equal(ms.length, 17);
   for (const m of ms) {
     if (!m.vert) assert.ok(typeof r[m.id] === 'string' && r[m.id].trim().length >= 20, `métrique ${m.id} rouge sans raison`);
     else assert.equal(r[m.id], undefined, `métrique ${m.id} verte : sa raison de rouge doit être retirée de config/tableau-pro.json`);

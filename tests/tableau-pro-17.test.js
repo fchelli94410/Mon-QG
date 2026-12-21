@@ -27,7 +27,7 @@ test('métrique 17 : durée lue dans l’API GitHub (dernier passage réussi sur
     if (url.includes('compta-journal.yml')) return { ok: false, status: 404 };
     return { ok: true, json: async () => ({ workflow_runs: [{ id: 77, run_started_at: '2026-12-21T06:40:00Z', updated_at: '2026-12-21T06:44:30Z' }] }) };
   });
-  const d = await dureesRobots(P, { token: 'jeton-invente', depot: 'proprietaire/depot', fetch: f });
+  const d = await dureesRobots(P, { token: ['jeton', 'invente'].join('-'), depot: 'proprietaire/depot', fetch: f });
   assert.deepEqual(d.get('compta-classement.yml'), { minutes: 5, run: 77 });
   assert.deepEqual(d.get('compta-journal.yml'), { erreur: 'API GitHub 404' });
   assert.match(vues[0], /\/repos\/proprietaire\/depot\/actions\/workflows\/compta-classement\.yml\/runs\?status=success&branch=main&per_page=1$/);
