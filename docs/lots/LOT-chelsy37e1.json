@@ -1,0 +1,12 @@
+{
+  "lot": "chelsy37e1",
+  "objet": "relevé de compte du notaire lu par programme, lignes de banque de la règle notaire reliées (feuille de route action 37)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a7d6a17055eb030c8",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "668b1427c57ee1ca11ae787280552a29edba7349",
+  "relu": "c2960681615b520a44ef965f2f48a43ae9634e24",
+  "rapport": "docs/lots/LOT-chelsy37e1-relecture.md",
+  "rapport_sha256": "d54fab5ba9beff4e003b29437145c9b566ffd9b4242afdd35aba12993db2edf4"
+}

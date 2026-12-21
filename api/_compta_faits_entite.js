@@ -1,6 +1,6 @@
 // Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : pièces d'une entité (grand livre
 // du cabinet, relevé annuel de DAT) rangées en faits (compta/faits/pieces-entite.js), sur demande du robot « Journal de banque »
-// (POST /api/compta?op=piecesentite&entite=E&an=AAAA&sorte=gl|dat|fac, compta/preuves/pieces-entite.mjs). Même échange en deux temps
+// (POST /api/compta?op=piecesentite&entite=E&an=AAAA&sorte=gl|dat|fac|not, compta/preuves/pieces-entite.mjs). Même échange en deux temps
 // que les avis (api/_compta_faits_avis.js) : le serveur choisit les fichiers (config/journal-entites.json › pieces.<E>.<sorte>),
 // renvoie les PDF non encore rangés ; le robot renvoie leur texte ; le serveur re-télécharge, refait l'empreinte, range.
 // Lu une fois : un PDF déjà rangé (même empreinte, même version du lecteur) n'est ni relu ni réécrit.
@@ -41,7 +41,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   if (!r) return { ok: false, erreur: 'réglages de la pièce absents (config/journal-entites.json › pieces)' };
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const version = VERSIONS[/** @type {'gl' | 'dat' | 'fac'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
+  const version = VERSIONS[/** @type {'gl' | 'dat' | 'fac' | 'not'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
   const trouves = (await (d.lister || enfants)(at, r.dossier)).filter((x) => r.motif.test(x.nom)).sort((a, b) => a.nom.localeCompare(b.nom));
   const envoyes = Array.isArray(corps.pieces) ? corps.pieces : [];
   for (const e of envoyes) if (!e || !trouves.some((x) => x.id === e.id) || !SHA.test(String(e.empreinte)) || typeof e.texte !== 'string' || e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'pièce illisible dans l\'envoi (id hors du dossier, empreinte ou texte) : rien écrit' };
@@ -55,7 +55,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     const e = envoyes.find((y) => y.id === x.id);
     if (!e) continue;
     if (e.empreinte !== x.empreinte) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
-    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat' | 'fac'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte' }));
+    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat' | 'fac' | 'not'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte' }));
   }
   const reste = aLire.filter((x) => !nouveaux.has(x.empreinte));
   if (reste.length) {
@@ -73,7 +73,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     // les refus du grand livre ne sont pas des faits : relus du jeu actif s'il porte ce document
     lus.push({ doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
   }
-  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac'} */ (sorte), E, an, lus, d.maintenant || new Date());
+  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not'} */ (sorte), E, an, lus, d.maintenant || new Date());
   const deja = !nouveaux.size && actif && actif.cle === jeu[0];
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(deja ? [] : actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
   const ecrites = paires.length ? (await faits.ajouter(paires)).ecrites : 0;

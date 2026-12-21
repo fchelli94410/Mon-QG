@@ -1,0 +1,12 @@
+{
+  "lot": "A3a-fusion",
+  "objet": "fusion de origin/recette (lot Chelsy-37e) dans le lot A-3a : conflit config/lecteurs.json résolu en réunissant les deux côtés",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant aacbf869a29d795f3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a0058d3ffc98a534b601020478b2fe9622e38fc7",
+  "relu": "05c23d77d87ca8080674a047e384836c2aaa3e21",
+  "rapport": "docs/lots/LOT-A3a-fusion-relecture.md",
+  "rapport_sha256": "64f9ef16eccf5f945afd37d3eea7fce5669915ba3f37e98a7a2211a156be8770"
+}

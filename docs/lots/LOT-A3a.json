@@ -1,0 +1,12 @@
+{
+  "lot": "A3a",
+  "objet": "taxe de séjour par bien × plateforme (action 55) et statut TVA LMNP par bien (action 56), jeu « taxe-tva »",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), codé par ses agents a98b477d61907cad8 et a2615c3971ed7a415",
+  "relecteur": "agent relecteur indépendant a3c2862262e523c97",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c767323519f0565ac396abedb12190283421d948",
+  "relu": "4b41d491abd5f1984ab507a49b3244345f00fabe",
+  "rapport": "docs/lots/LOT-A3a-relecture.md",
+  "rapport_sha256": "89f85b779a325e2bfd36c5b5aeae8a4396e22a21d3e73a87ec442edf0eb7a5d7"
+}
