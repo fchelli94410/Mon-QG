@@ -161,3 +161,17 @@ test('aucune valeur propre à une personne dans le module (T13)', async () => {
   const src = readFileSync(new URL('../api/_compta_tva_ventes.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /franck|fci|chelsy|up my factory|2026/i);
 });
+
+// lot FCI-31d-3 (plan-31d.md v2.1) : plus de lettrage par ancienneté ; une seule facture possible, sinon « à prouver »
+test('lettrage : 3 factures du même client au même reste dû → aucun lettrage, « à prouver » (jamais la plus ancienne)', () => {
+  const f = (numero, date) => ({ numero, date, ht: 10000, tva: 2000, ttc: 12000, nom: `${date} - Facture ${numero}.pdf`, texte: `facture ${numero} client exemple sarl` }); // inventé
+  const enc = [{ date: '2026-06-30', libelle: 'Virement de Exemple Sarl', montant: 120, debit: '512001', credit: '411', payeur: 'exemple sarl' }]; // inventé
+  const r = ecrituresVentes({ factures: [f('901', '2026-01-10'), f('902', '2026-02-10'), f('903', '2026-03-10')], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG });
+  assert.equal(r.lettrage.length, 0);
+  assert.equal(r.aProuver.length, 1);
+  assert.match(r.aProuver[0].raison, /plusieurs factures/);
+  assert.equal(r.creances.length, 3);
+  // une seule facture possible (les autres postérieures à l'encaissement) : lettrée
+  const u = ecrituresVentes({ factures: [f('901', '2026-01-10'), f('902', '2026-08-10')], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG });
+  assert.deepEqual(u.lettrage.map((x) => x.facture), ['901']);
+});

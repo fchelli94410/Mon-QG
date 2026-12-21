@@ -1,6 +1,6 @@
 {
  "_source": "Liste COMMUNE des cases de la liasse IS au régime simplifié (feuille de route, actions 34 FCI et 38 Chelsy, lot C2). Codes et libellés recopiés des formulaires DGFiP 2026 (millésime des exercices clos en 2025) : 2033-A-SD, 2033-B-SD, 2033-C-SD, 2033-D-SD, 2033-E-SD (n° 15948*08) et 2065-SD cadre C (ses lignes n'ont pas de code imprimé : identifiant « C<n>-<nom> »). Une case = un code imprimé portant un montant ou un nombre ; les lignes libres sans code (détail du cadre III de la 2033-C, cadre I-C de la 2033-D, annexes « divers à réintégrer / à déduire ») sont calculées mais ne sont pas des cases. Hors liste : 2033-F et 2033-G (capital, filiales : comparées au Kbis, aux statuts et aux actes, pas des chiffres de la tenue), cadres A, B, D à F de la 2065 (identification, imputations, CES, contribution sur revenus locatifs). Aucune valeur propre à une société : seules les valeurs imprimées diffèrent. Écarts avec la liste de la feuille de route, relevés sur le formulaire 2026 : la case 863 n'existe pas sur la 2033-D 2026 (cadre II = 982, 982 bis, 982 ter, 983, 984, 860, 870) ; la 2033-D cadre III a aussi 399, 398, 397 ; la 2033-D cadre I compte aussi 601 à 607 (majorations de 30 %), le cadre I-B (681 à 775), I-C (780) et le cadre IV (690 à 693) ; la 2033-A a aussi 131 ; la 2033-B a aussi les cases « dont » et les déductions (986 à 990).",
- "version": "liasse-cases-2026-v1",
+ "version": "liasse-cases-2026-v4",
  "millesime": 2026,
  "minimum": 259,
  "cases": [
@@ -308,10 +308,10 @@
   {"formulaire": "2033-D", "cadre": "IV - Travailleurs indépendants", "case": "691", "libelle": "Sommes à déduire (revenu brut social)"},
   {"formulaire": "2033-D", "cadre": "IV - Travailleurs indépendants", "case": "692", "libelle": "Revenu brut social négatif"},
   {"formulaire": "2033-D", "cadre": "IV - Travailleurs indépendants", "case": "693", "libelle": "Revenu brut social positif"},
-  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "376", "libelle": "Effectifs moyens du personnel"},
-  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "657", "libelle": "dont apprentis"},
-  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "651", "libelle": "dont handicapés"},
-  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "861", "libelle": "Effectifs affectés à l'activité artisanale"},
+  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "376", "libelle": "Effectifs moyens du personnel", "type": "nombre"},
+  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "657", "libelle": "dont apprentis", "type": "nombre"},
+  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "651", "libelle": "dont handicapés", "type": "nombre"},
+  {"formulaire": "2033-E", "cadre": "Effectifs", "case": "861", "libelle": "Effectifs affectés à l'activité artisanale", "type": "nombre"},
   {"formulaire": "2033-E", "cadre": "Valeur ajoutée", "case": "108", "libelle": "Ventes de produits, prestations et marchandises"},
   {"formulaire": "2033-E", "cadre": "Valeur ajoutée", "case": "118", "libelle": "Redevances pour concessions, brevets, licences"},
   {"formulaire": "2033-E", "cadre": "Valeur ajoutée", "case": "119", "libelle": "Plus-values de cession rattachées à l'activité courante"},
@@ -334,13 +334,13 @@
   {"formulaire": "2033-E", "cadre": "Valeur ajoutée", "case": "152", "libelle": "Total 3 charges"},
   {"formulaire": "2033-E", "cadre": "Valeur ajoutée", "case": "137", "libelle": "Valeur ajoutée produite"},
   {"formulaire": "2033-E", "cadre": "Valeur ajoutée", "case": "117", "libelle": "Valeur ajoutée assujettie à la CVAE"},
-  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "020", "libelle": "Mono-établissement au sens de la CVAE"},
+  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "020", "libelle": "Mono-établissement au sens de la CVAE", "type": "coche"},
   {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "022", "libelle": "Chiffre d'affaires de référence CVAE"},
-  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "023", "libelle": "Effectifs au sens de la CVAE"},
+  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "023", "libelle": "Effectifs au sens de la CVAE", "type": "nombre"},
   {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "026", "libelle": "Chiffre d'affaires du groupe économique"},
-  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "024", "libelle": "Période de référence : début"},
-  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "160", "libelle": "Période de référence : fin"},
-  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "186", "libelle": "Date de cessation de l'activité soumise à la CVAE"},
+  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "024", "libelle": "Période de référence : début", "type": "date"},
+  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "160", "libelle": "Période de référence : fin", "type": "date"},
+  {"formulaire": "2033-E", "cadre": "CVAE mono-établissement", "case": "186", "libelle": "Date de cessation de l'activité soumise à la CVAE", "type": "date"},
   {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C1-normal", "libelle": "Bénéfice imposable au taux normal"},
   {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C1-15", "libelle": "Bénéfice imposable à 15 %"},
   {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C1-deficit", "libelle": "Déficit"},
@@ -363,6 +363,6 @@
   {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C3-autres", "libelle": "Autres dispositifs"},
   {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C3-siic-resultat", "libelle": "SIIC : bénéfice ou déficit exonéré"},
   {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C3-siic-pv", "libelle": "SIIC : plus-values exonérées relevant du taux de 15 %"},
-  {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C4-outremer", "libelle": "Option pour le crédit d'impôt outre-mer (art. 244 quater W)"}
+  {"formulaire": "2065", "cadre": "C - Récapitulation des éléments d'imposition", "case": "C4-outremer", "libelle": "Option pour le crédit d'impôt outre-mer (art. 244 quater W)", "type": "coche"}
  ]
 }

@@ -29,7 +29,9 @@ import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/f
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
+import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
+import { chiffresSociete } from './_config.js';
 import { rangerClassementEntite } from './_compta_faits_releves.js';
 
 const SHA = /^[0-9a-f]{64}$/;
@@ -50,7 +52,8 @@ export const documentsDe = (/** @type {string} */ entite) => entreeDe(entite, 'f
 /**
  * Lecteurs par entrée : version, type de fait, lecture du texte, lecture tirée des faits, contrôles de nom, champs gardés dans le jeu.
  * @type {Record<string, { version: string, type: string, faits: (f: any) => { doc: [string, any], faits: [string, any][], aProuver: string[] }, lecture: (l: [string, any][]) => any,
- *   nom: (nom: string, lu: any) => string[], plus: (lu: any) => Record<string, any>, annee: (lu: any, an: number) => string | null, couvre: (lu: any, an: number) => boolean }>}
+ *   nom: (nom: string, lu: any) => string[], plus: (lu: any) => Record<string, any>, annee: (lu: any, an: number) => string | null, couvre: (lu: any, an: number) => boolean,
+ *   ensemble?: (lus: { x: any, lu: any }[], an: number) => { copies: string[], manquants: string[] } }>}
  */
 export const LECTEURS = {
   'releve-factures-ca': { version: VERSION_FACTURES, type: 'releve-factures', faits: faitsReleveFactures, lecture: lectureFactures,
@@ -72,7 +75,10 @@ export const LECTEURS = {
   // lot FCI-31c-2a : mois du nom « AAAA-MM - … » = mois imprimé (en-tête de la note, ou mois des trajets)
   'note-frais': { version: VERSION_NOTE_FRAIS, type: 'note-frais', faits: faitsNoteFrais, lecture: lectureNoteFrais,
     nom: (nom, lu) => ((lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : []).some((m) => String(nom).startsWith(`${m} `)) ? [] : ['mois du nom du fichier différent du mois imprimé']), // 31c-2a bis : note de deux mois = l'un des deux
-    plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false }
+    plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false },
+  // lot FCI-31d-1 : facture émise (vente) ; contrôles d'ensemble de l'exercice (copie, n° en double, doublon, séquence)
+  'facture-emise': { version: VERSION_FACTURE_EMISE, type: 'facture-emise', faits: faitsFactureEmise, lecture: lectureFactureEmise, nom: nomFactureEmise,
+    plus: (lu) => ({ numero: lu.numero, date: lu.date }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];
@@ -155,7 +161,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const manquants = fichiers.filter((/** @type {any} */ f) => !envoyes.some((e) => e.id === f.id)).map((/** @type {any} */ f) => ({ id: f.id, nom: f.nom }));
   // lot FCI-31c-2a : fichiers que le robot n'a pas pu lire (jamais rangés, redemandés au passage suivant) et fichiers hors motif
   const nonLus = envoyes.filter((e) => /** @type {any} */ (e).nonLu !== undefined).map((e) => ({ id: e.id, nom: parId.get(e.id).nom, raison: `non lu : ${/** @type {any} */ (e).nonLu}` }));
-  const horsMotif = (/** @type {any[]} */ (liste.horsMotif || [])).map((f) => ({ id: f.id, nom: f.nom, raison: 'non lu : nom hors motif (justificatif, facture, ou note mal nommée ; lien ligne à ligne au lot 31e)' }));
+  const horsMotif = (/** @type {any[]} */ (liste.horsMotif || [])).map((f) => ({ id: f.id, nom: f.nom, raison: cfg.raisonHorsMotif || 'non lu : nom hors motif (justificatif, facture, ou note mal nommée ; lien ligne à ligne au lot 31e)' }));
   // même PDF sous deux noms (même empreinte) : un seul document, les autres fichiers notés « doublons » (jamais lus deux fois)
   const tries = envoyes.filter((e) => /** @type {any} */ (e).nonLu === undefined).sort((x, y) => String(parId.get(x.id).nom).localeCompare(String(parId.get(y.id).nom)));
   /** @type {Map<string, any>} */ const uniques = new Map();
@@ -177,16 +183,18 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
   }
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
+  // siren « societe » = celui de la fiche de la société (config/<entité>.json, source unique), jamais recopié
+  const cfgLu = cfg.siren === 'societe' ? { ...cfg, siren: chiffresSociete(String(entite).toLowerCase())?.siren || null } : cfg;
   const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, dossierEntree(cfg, an), !!cfg.sousDossiers)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
   /** @type {[string, any][]} */ const nouveaux = [];
   /** @type {Map<string, [string, any][]>} */ const faitsDe = new Map();
   for (const e of avecTexte) {
     const f = parId.get(e.id);
-    const r = L.faits({ texte: /** @type {string} */ (e.texte), octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie || null, origine: /** @type {any} */ (e).origine === 'ocr' ? 'ocr' : 'texte' });
+    const r = L.faits({ texte: /** @type {string} */ (e.texte), octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie || null, origine: /** @type {any} */ (e).origine === 'ocr' ? 'ocr' : 'texte', cfg: cfgLu });
     nouveaux.push(r.doc, ...r.faits); controles.set(r.doc[0], r.aProuver); faitsDe.set(r.doc[0], r.faits);
   }
-  const docs = [];
+  const docs = [], lectures = [];
   for (const e of docsEnvoyes) {
     const k = cle(e.empreinte), f = parId.get(e.id);
     const dv = faitsDe.has(k) ? /** @type {any} */ (nouveaux.find(([c]) => c === k))[1] : existants.get(k);
@@ -196,8 +204,10 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     // contrôles refaits à chaque passage (sans relire) : nom du fichier (factures : « AAAA-MM » = mois de la période imprimée)
     /** @type {any} */ const x = { doc: k, id: e.id, nom: f.nom, modifie: f.modifie || null, texte_sha: dv.texte_sha || null, du: lu.du, au: lu.au, ...L.plus(lu), controles_lecture: cl, a_prouver: [...cl, ...L.nom(f.nom, lu)] };
     if (annuelle) { x.annee = L.annee(lu, an); x.couvre = x.annee === String(an) && L.couvre(lu, an); }
-    docs.push(x);
+    docs.push(x); lectures.push({ x, lu });
   }
+  // lot FCI-31d-1 : contrôles d'ensemble du lecteur (factures émises : copie, n° en double, doublon possible, séquence)
+  const ensemble = L.ensemble ? L.ensemble(lectures, an) : null;
   if (annuelle) {
     // lot FCI-31b-2 : deux documents de la même entrée pour la même année = les deux « en double » (aucun ne prouve)
     for (const x of docs) if (x.annee && docs.some((y) => y !== x && y.annee === x.annee)) x.a_prouver.push('document en double pour la même année');
@@ -217,14 +227,14 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   // fichier listé vient du dossier de l'exercice, il le touche
   const touche = (/** @type {any} */ x) => aucune || (contrat && x.a_prouver.length && x.annee === null) || (illisible(x) && !autreAnnee(x)) || (!illisible(x) && (annuelle ? x.annee === String(an) : x.du <= `${an}-12-31` && x.au >= `${an}-01-01`));
   const contenu = {
-    regle: aucune
+    regle: cfg.regle ? String(cfg.regle) : aucune
       ? 'notes de frais et relevés de km de l\'entité (dossier de l\'exercice et ses sous-dossiers) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; aucune période attendue ; les autres fichiers du dossier sont listés non lus avec leur raison ; complet = tous les fichiers du motif lus et contrôlés'
       : contrat
       ? 'documents de contrat de l\'entité (tableau d\'amortissement) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = exercice si une échéance du document y tombe ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, et un document contrôlé couvre l\'exercice s\'il a une échéance (exercice sans échéance : rien d\'attendu)'
       : annuelle
       ? 'documents annuels de banque de l\'entité lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; année = celle du « au » ; deux documents de la même année : en double ; complet = tous les fichiers listés lus, ceux de l\'exercice (ou de période illisible) contrôlés, un document contrôlé couvre l\'exercice du 01/01 au 31/12'
       : 'documents de banque de l\'entité (relevés de factures) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; complet = tous les fichiers listés lus, ceux qui touchent l\'exercice (ou de période illisible) contrôlés, exercice couvert sans trou',
-    version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous,
+    version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous, ...(ensemble ? { copies: ensemble.copies, numeros_manquants: ensemble.manquants } : {}),
     ...(aucune || nonLus.length ? { non_lus: nonLus } : {}), ...(cfg.listerTout ? { hors_motif: horsMotif } : {}),
     // un document des années voisines en échec ne prouve rien mais ne rend pas l'exercice incomplet (lot FCI-31b1-bis)
     complet: !manquants.length && !nonLus.length && docs.filter(touche).every((x) => !x.a_prouver.length) && !trous.length
@@ -269,6 +279,52 @@ export async function annuelsControles(an, entite, faits) {
       lecture = L.lecture((await faits.faitsDuDoc(L.type, doc)).filter(([, y]) => y.texte_sha === ok[0].texte_sha));
     }
     out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc, lecture });
+  }
+  return out;
+}
+
+/**
+ * Lot FCI-31c-2b-1 : documents du jeu actif de chaque entrée « note-frais » (couverture « aucune ») de l'entité, même version de
+ * lecteur : contrôlés { cle, forme, mois imprimés, total imprimé } ; à prouver { cle, forme et mois lus dans le NOM « AAAA-MM - … »
+ * (« Frais km » = relevé de km, sinon note), aProuver } (pour la raison « document du mois à prouver »).
+ * @param {number} an @param {string} entite @param {any} faits
+ */
+export async function fraisControles(an, entite, faits) {
+  const out = [];
+  for (const e of entreesDe(entite).filter((x) => x.couverture === 'aucune' && x.lecteur === 'note-frais')) {
+    const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+    if (!actif || actif.valeur.version_code !== L.version) continue;
+    for (const x of /** @type {any[]} */ (actif.valeur.docs)) {
+      if (x.a_prouver.length) {
+        const m = /^(\d{4}-\d\d) /.exec(String(x.nom || ''));
+        out.push({ cle: x.doc, forme: /\bfrais km\b/i.test(String(x.nom)) ? 'releve-km' : 'note', mois: m ? [m[1]] : [], total: null, aProuver: true });
+        continue;
+      }
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+      out.push({ cle: x.doc, forme: lu.forme, mois: lu.moisImprimes && lu.moisImprimes.length ? lu.moisImprimes : lu.mois ? [lu.mois] : [], total: lu.total, aProuver: false });
+    }
+  }
+  return out;
+}
+
+/**
+ * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
+ * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null } ; copie identique comptée une fois ;
+ * « ordre » (séquence non chronologique) reste au jeu sans bloquer le lien (plan 31d v2, raisons de séquence non bloquantes).
+ * @param {number} an @param {string} entite @param {any} faits
+ */
+export async function ventesControlees(an, entite, faits) {
+  const out = [];
+  for (const e of entreesDe(entite).filter((x) => x.lecteur === 'facture-emise')) {
+    const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+    if (!actif || actif.valeur.version_code !== L.version) continue;
+    for (const x of /** @type {any[]} */ (actif.valeur.docs)) {
+      if (x.copie) continue;
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
+      if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
+      const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
+      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, aProuver: bloquantes[0] || null });
+    }
   }
   return out;
 }

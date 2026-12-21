@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31d1",
+  "objet": "factures émises (ventes) lues en faits, contrôles de lecture et d'ensemble ; jeu documents-fci-ventes",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agents relecteurs indépendants af3f268b9f75886cc puis a98d550bc34308a8d (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "fbf6153688764deb49662d6309ab3cd69775e587",
+  "relu": "0c89871d2b9544521d8fe9cf18244d14b636b54a",
+  "rapport": "docs/lots/LOT-FCI-31d1-relecture.md",
+  "rapport_sha256": "21148df50233fd6225890d357e91f6fdf26443d4509fa04ba872a7979296a331"
+}

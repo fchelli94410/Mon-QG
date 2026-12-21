@@ -128,7 +128,8 @@ export function lireFactureEmise({ nom, texte }) {
  * lettrages sur les factures d'avant.
  * Exigibilité de la TVA (cfg.exigibilite) : « encaissements » (prestations de services, CGI art. 269-2-c, régime légal sans
  * option) : TVA de la facture en attente (comptes.attente, PCG 4458), virée en 4457x quand la facture est encaissée ;
- * « debits » (option écrite) : 4457x dès la facture. Lettrage EXACT : un encaissement = le reste dû d'UNE facture au centime.
+ * « debits » (option écrite) : 4457x dès la facture. Lettrage EXACT : un encaissement = le reste dû d'UNE facture au centime,
+ * la seule possible (plusieurs factures du client au même reste dû = « à prouver », lot 31d-3).
  */
 export function ecrituresVentes({ factures = [], anterieures = [], encaissements = [], an, comptes, cfg, ouverture = null }) {
   const operations = [], aProuver = [], lettrage = [], ouvertes = [];
@@ -154,7 +155,10 @@ export function ecrituresVentes({ factures = [], anterieures = [], encaissements
   ouvertes.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   for (const e of [...encaissements].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
     const m = cts(e.montant), payeur = e.payeur || payeurDe(e.libelle);
-    const f = payeur && payeur.length >= 3 ? ouvertes.find((x) => x.restant === m && String(x.texte || '').includes(payeur) && String(x.date) <= String(e.date) && (!x.anterieure || (ouverture != null && surAnterieures + m <= ouverture))) : null;
+    // lot 31d-3 : une seule facture possible, sinon « à prouver » (plus jamais la plus ancienne de plusieurs au même reste dû)
+    const possibles = payeur && payeur.length >= 3 ? ouvertes.filter((x) => x.restant === m && String(x.texte || '').includes(payeur) && String(x.date) <= String(e.date) && (!x.anterieure || (ouverture != null && surAnterieures + m <= ouverture))) : [];
+    if (possibles.length > 1) { aProuver.push({ date: e.date, libelle: e.libelle, montant: e.montant, raison: `encaissement de « ${payeur} » : plusieurs factures émises de ce client ont ce reste dû au centime (${possibles.map((x) => x.numero).join(', ')}) : non lettré` }); continue; }
+    const f = possibles[0] || null;
     if (!f) { aProuver.push({ date: e.date, libelle: e.libelle, montant: e.montant, raison: payeur ? `encaissement de « ${payeur} » : aucune facture émise lue de ce client n’a ce reste dû au centime` : 'payeur non lu dans le libellé : encaissement non lettré' }); continue; }
     f.restant = 0; if (f.anterieure) surAnterieures += m;
     lettrage.push({ date: e.date, montant: e.montant, facture: f.numero, piece: f.nom, anterieure: f.anterieure });

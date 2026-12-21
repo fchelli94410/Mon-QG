@@ -7,12 +7,14 @@ const req = createRequire(import.meta.url);
 const BRUT = req('../../config/liasse-cases.json');
 
 export const FORMULAIRES_LIASSE_IS = ['2033-A', '2033-B', '2033-C', '2033-D', '2033-E', '2065'];
+/** types de valeur d'une case (absent = montant) : liste fermée (lot C2-2a2-z1) */
+export const TYPES_CASE = ['montant', 'nombre', 'date', 'coche'];
 /** identifiant d'une case : formulaire + code, jamais de montant */
 export const idCase = (/** @type {string} */ formulaire, /** @type {string} */ code) => `${formulaire}|${code}`;
 
 /**
  * Contrôle la liste (erreur claire, jamais une liste fausse en silence).
- * @param {{ version: string, minimum: number, cases: { formulaire: string, cadre: string, case: string, libelle: string }[] }} d
+ * @param {{ version: string, minimum: number, cases: { formulaire: string, cadre: string, case: string, libelle: string, type?: string }[] }} d
  */
 export function verifierListe(d) {
   if (!d || typeof d.version !== 'string' || !d.version) throw new Error('liasse-cases : version absente');
@@ -22,6 +24,7 @@ export function verifierListe(d) {
   for (const c of d.cases) {
     if (!c || !FORMULAIRES_LIASSE_IS.includes(c.formulaire)) throw new Error(`liasse-cases : formulaire inconnu (${c && c.formulaire})`);
     for (const k of /** @type {const} */ (['cadre', 'case', 'libelle'])) if (typeof c[k] !== 'string' || !c[k].trim()) throw new Error(`liasse-cases : ${k} vide (${c.formulaire})`);
+    if (c.type !== undefined && !TYPES_CASE.includes(c.type)) throw new Error(`liasse-cases : type inconnu (${c.formulaire}|${c.case} : ${c.type})`);
     const id = idCase(c.formulaire, c.case);
     if (vus.has(id)) throw new Error(`liasse-cases : case en double (${id})`);
     vus.add(id);
