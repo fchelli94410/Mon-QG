@@ -1,0 +1,12 @@
+{
+  "lot": "perso41a",
+  "objet": "action 41a : déclaration de revenus déposée lue une fois et rangée en faits (jeu « declaration »)",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agents relecteurs indépendants a0730d9ac4c9b7a96 et a24a2cbf716b25552",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "968c11a71867cb1cceb9e02dd7355bff883ece1b",
+  "relu": "7380629da75568b0284a7794536720700499ada1",
+  "rapport": "docs/lots/LOT-perso41a-relecture.md",
+  "rapport_sha256": "76624d80cc84d515115227a159c3000d236fc9d7fadae3476d0205ac438e35b7"
+}
