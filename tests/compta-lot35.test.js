@@ -42,7 +42,7 @@ test('lot 35 : part du lot lue dans le tableau « Total du lot » et mois « du 
   // relecture : une ligne d'un autre lot avec un autre mot, ou « Lot 8 … », rend le bloc illisible
   assert.equal(partDuLot('Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  8   Travaux ascenseur\n\n  Total du lot   3,00 €\n', '7'), null);
   assert.equal(partDuLot('Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  Lot 8   Provision\n\n  Total du lot   3,00 €\n', '7'), null);
-  for (const x of ['Lot 8 : Cave', '8 - Cave', '8. Cave', 'N° 8 Cave', 'Lot n°8 Cave', 'Lot 8 (Cave)', '8 (Cave)']) {
+  for (const x of ['Lot nº 8 Cave', 'Nº 8 Cave', 'Lot : 8 Cave', 'Cave (8)', 'Cave n°8', 'Box 8', 'Lot. 8', 'Lot-8', 'Lot 8 : Cave', '8 - Cave', '8. Cave', 'N° 8 Cave', 'Lot n°8 Cave', 'Lot 8 (Cave)', '8 (Cave)']) {
     assert.equal(partDuLot(`Appel de fonds du 01 mars 2025\n\n  7   Provision pour charges\n\n  ${x}\n\n  Total du lot   3,00 €\n`, '7'), null, x);
   }
   assert.equal(partDuLot(`${TABLEAU([['7', '12,34']], 'mars')}\nappel de fonds du 01 avril 2025`, '7'), null, 'mois en minuscules : vu');
@@ -59,6 +59,9 @@ test('lot 35 : période imprimée : une seule période distincte, sinon rien', (
   assert.equal(periodeImprimee('aucune période'), null);
   for (const sep of [' AU ', " jusqu'au ", ' - ', ' au\n', '  au  ']) assert.equal(periodeImprimee(`du 01/09/2025 au 30/11/2025 ; du 01/12/2025${sep}28/02/2026`), null, sep);
   assert.equal(periodeImprimee('du 01/09/25 au 30/11/25'), null, 'année sur 2 chiffres : illisible');
+  for (const x of ['01/09/2025 au 30/11/2025 et 01/12/2025 a 28/02/2026', 'Periode : 01.09.2025 au 30.11.2025 ; exercice du 01/01/2025 au 31/12/2025', 'du 1/09/2025 au 30/11/2025 et du 01-12-2025 au 28-02-2026']) assert.equal(periodeImprimee(x), null, x);
+  assert.equal(periodeImprimee('12/09/2025 - 01/09/2025 au 30/11/2025'), null, 'début après fin : illisible');
+  assert.equal(periodeImprimee('du 1/09/2025 au 30/11/2025'), '2025-09-01/2025-11-30');
 });
 
 test('lot 35 : même période sur la pièce et sur la ligne du gérant : départage deux appels de même montant', () => {
@@ -86,6 +89,9 @@ test('lot 35 : règle « période » refusée : montant différent, période dif
   // relecture : une autre pièce candidate au même montant SANS période lue n'est pas écartée : aucune
   const r = relierGerants({ pieces: ps, liens: ps.map((p) => lien(p.cle)), gerants: G([L('f1', 4321)]), alias: ALIAS, periodes: new Map([['b', '2025-09-01/2025-11-30']]) });
   assert.ok(r.every((x) => x.gerant === undefined), 'rivale sans période');
+  // relecture 3 : une période contraire ne rend jamais unique une autre ligne de même montant
+  const q3 = relierGerants({ pieces: [ps[0]], liens: [lien('a')], gerants: G([L('fq3', 4321, { libelle: '05/07/2025 QUUX AB - Appel de fonds - 01/07/2025 au 30/09/2025' }), L('fq4', 4321, { libelle: '05/10/2025 QUUX AB - Appel de fonds 4e trimestre' })]), alias: ALIAS, periodes: new Map([['a', '2025-01-01/2025-12-31']]) });
+  assert.equal(q3[0].gerant, undefined);
   // relecture 2 : règle « ligne » refusée quand les deux périodes sont lues et diffèrent
   const seule = relierGerants({ pieces: [ps[0]], liens: [lien('a')], gerants: G([L('f1', 4321)]), alias: ALIAS, periodes: new Map([['a', '2025-06-01/2025-08-31']]) });
   assert.equal(seule[0].gerant, undefined);

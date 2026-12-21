@@ -79,7 +79,8 @@ export function partDuLot(texte, lot) {
     // relecture lot 35 : toute ligne « n texte » ou « Lot n texte » du bloc compte (le 1er bloc commence au tableau s'il est titré)
     const bloc = i === 1 && blocs[0].includes('Détails de vos charges') ? blocs[0].slice(blocs[0].indexOf('Détails de vos charges')) : blocs[i - 1];
     // relecture 2 : tout « Lot n » du bloc, et tout numéro en tête de ligne qui n'est pas un montant (« 8 - Cave », « 8. Cave »)
-    const nums = [...bloc.matchAll(/^[ \t]*(?:N[°o]\s*)?(\d+)(?![\d,]|[ \t]*\d|\.\d)/gm), ...bloc.matchAll(/\bLot\s*(?:n\s*[°o]\s*)?(\d+)/gi)].map((x) => x[1]);
+    // relecture 3 : aussi « Lot nº 8 », « Lot : 8 », « Lot-8 », « Box 8 », « n°8 », « (8) » ; une ligne de tantièmes « 7 / 10000 » n'est pas un lot
+    const nums = [...bloc.matchAll(/^[ \t]*(?:N\s*[°ºo]\s*)?(\d+)(?![\d,]|[ \t]*\d|\.\d|[ \t]*\/)/gm), ...bloc.matchAll(/(?:\b(?:lots?|box|cave|parking)\b\s*[.:\-]?\s*(?:n\s*[°ºo]\s*)?|\bn\s*[°º]\s*|\()(\d+)\b(?![,.]\d)/gi)].map((x) => x[1]);
     if (m && nums.length && nums.every((n) => n === nums[0]) && nums[0] === String(lot)) ms.push(m[1]);
   }
   const ds = new Set([...t.matchAll(/APPEL DE FONDS\s+DU\s+\d\d\/(\d\d)\/(\d{4})/gi)].map((d) => `${d[2]}-${d[1]}`));
@@ -98,8 +99,13 @@ export function partDuLot(texte, lot) {
 export function periodeImprimee(texte) {
   // relecture 2 : toute écriture d'un intervalle de dates compte (« au », « AU », « jusqu'au », « - », « à », coupée par un retour) ;
   // une année sur 2 chiffres n'est pas lue : la période est illisible
-  const ps = new Set([...String(texte || '').matchAll(/\b(\d\d)\/(\d\d)\/(\d{2,4})\s*(?:au|jusqu.au|-|–|à)\s*(\d\d)\/(\d\d)\/(\d{2,4})\b/gi)]
-    .map((m) => (m[3].length === 4 && m[6].length === 4 ? `${m[3]}-${m[2]}-${m[1]}/${m[6]}-${m[5]}-${m[4]}` : 'illisible')));
+  // relecture 3 : dates « 1/09/2025 », « 01.09.2025 », « 01-09-2025 » et « a » sans accent comptent aussi ; début après fin : illisible
+  const ps = new Set([...String(texte || '').matchAll(/\b(\d{1,2})([/.-])(\d\d)\2(\d{2,4})\s*(?:au|jusqu.au|-|–|à|a)\s*(\d{1,2})([/.-])(\d\d)\6(\d{2,4})\b/gi)]
+    .map((m) => {
+      if (m[4].length !== 4 || m[8].length !== 4) return 'illisible';
+      const a = `${m[4]}-${m[3]}-${m[1].padStart(2, '0')}`, b = `${m[8]}-${m[7]}-${m[5].padStart(2, '0')}`;
+      return a <= b ? `${a}/${b}` : 'illisible';
+    }));
   return ps.size === 1 && !ps.has('illisible') ? [...ps][0] : null;
 }
 /**
@@ -137,9 +143,10 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     if (!c.length) continue;
     // relecture 2 du lot 35 : période imprimée sur la pièce et sur la ligne, différentes : jamais la même dépense
     const per = periodes && periodes.get(p.cle);
+    // relecture 3 : la période ne retire jamais une ligne pour en rendre une autre unique ; elle peut seulement refuser la ligne unique
     const ok = (/** @type {any} */ l) => !(per && periodeImprimee(l.libelle) && periodeImprimee(l.libelle) !== per);
-    const exact = c.filter((l) => l.montant === p.montant && ok(l));
-    if (exact.length === 1 && prisAuMontant.get(exact[0].fait) === 1) poser(p, exact, 'gerant-1:ligne');
+    const exact = c.filter((l) => l.montant === p.montant);
+    if (exact.length === 1 && prisAuMontant.get(exact[0].fait) === 1 && ok(exact[0])) poser(p, exact, 'gerant-1:ligne');
     else if (!exact.length && c.length <= 4 && c.every((l) => pris.get(l.fait) === 1 && ok(l)) && c.reduce((s, l) => s + l.montant, 0) === p.montant && new Set(c.map((l) => l.source)).size === 1) poser(p, c, 'gerant-1:acomptes');
   }
   // lot 27 : une ligne déjà prise par une pièce ne sert plus à une autre règle
