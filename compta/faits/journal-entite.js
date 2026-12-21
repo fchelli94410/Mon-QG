@@ -14,6 +14,7 @@ import { partExercice, regles408, don, quotesParts } from './od-fin.js';
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
 const veille = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() - n); return x.toISOString().slice(0, 10); };
 
 /**
@@ -24,6 +25,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   suivants: { id: string, compte: string, date: string, montant: number, libelle: string }[],
  *   fiches: { id: string, type_doc: string | null, fournisseur: string | null, periode: string | null, date_piece: string | null, montant_centimes: number | null, source: string | null }[],
  *   fac?: { factures: { numero: string, date: string, ttc: number, ht: number, taux: string, lignes: { libelle: string, ht: number, cloture: string | null }[] }[], a_prouver: string[] } | null,
+ *   not?: { releves: { date: string, solde_debiteur: number, solde_crediteur: number, lignes: { date: string, libelle: string, debit: number, credit: number, fait: string }[], fait: string }[], a_prouver: string[] } | null,
  *   dat: { courus: { montant: number, du: string, au: string } | null } | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null }} e
  */
@@ -131,6 +133,8 @@ export function journalEntite(e) {
     od.push(...r.od);
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: [C.sci.liste.find((/** @type {any} */ x) => x.id === s.sci).compte_courant, C.sci.produit, C.sci.charge] });
   }
+  // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
+  if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts);
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : dernier relevé de chaque compte suivi arrêté au plus tard le 31/12
   /** @type {Record<string, { date: string, solde: number }>} */ const soldes = {};
@@ -147,6 +151,51 @@ export function journalEntite(e) {
   for (const c of [...aProuver]) if ((cfg.correspondance || {})[c]) aProuver.add(cfg.correspondance[c]);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
   return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver) };
+}
+
+/**
+ * Notaire : un débit de banque de la règle = la somme des crédits « Reçu de » (motif recu) d'une même date du relevé, de la date du
+ * débit à delai_jours après ; un crédit de banque = un débit « restitution » de même montant du relevé, de delai_jours avant à la date
+ * du crédit. Ligne reliée : statut « reliee », preuve = clés des faits. Provision sur frais (crédits reliés au motif provision, datés
+ * de l'exercice) : charge (choix chelsy-notaire-provision) seulement si toutes les lignes sont reliées et que le dernier relevé n'a
+ * aucun solde créditeur (provision consommée) ; sinon « à prouver ». Modifie lignes (statut, preuve), od et statuts.
+ * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts
+ */
+function notaire(N, lignes, not, an, od, statuts) {
+  const comptes = [N.compte, N.charge];
+  const nl = lignes.filter((l) => l.regle === N.regle);
+  const rel = not && Array.isArray(not.releves) ? not.releves : [];
+  if (not && not.a_prouver && not.a_prouver.length) statuts.push({ quoi: 'relevé du notaire', statut: 'a-prouver', raison: not.a_prouver.join(' ; '), comptes });
+  if (!rel.length) { if (nl.length) statuts.push({ quoi: 'notaire', statut: 'a-prouver', raison: 'relevé de compte du notaire non lu', comptes }); return; }
+  const RR = new RegExp(N.recu, 'i'), RP = new RegExp(N.provision, 'i'), RS = new RegExp(N.restitution, 'i');
+  /** @type {any[]} */ const toutes = rel.flatMap((/** @type {any} */ r) => r.lignes);
+  /** @type {Set<string>} */ const prises = new Set();
+  /** @type {any[]} */ const recus = [];
+  /** @type {string[]} */ const libres = [];
+  for (const l of [...nl].sort((a, b) => a.date.localeCompare(b.date))) {
+    /** @type {any[]} */ let xs = [];
+    if (l.montant < 0) {
+      const ok = (/** @type {any} */ x) => x.credit > 0 && RR.test(x.libelle) && !prises.has(x.fait) && x.date >= l.date && x.date <= plusJours(l.date, N.delai_jours);
+      const d = [...new Set(toutes.filter(ok).map((x) => x.date))].sort().find((d) => toutes.filter((x) => ok(x) && x.date === d).reduce((t, x) => t + x.credit, 0) === -l.montant);
+      if (d) xs = toutes.filter((x) => ok(x) && x.date === d);
+    } else {
+      const x = toutes.find((x) => x.debit === l.montant && RS.test(x.libelle) && !prises.has(x.fait) && x.date <= l.date && x.date >= plusJours(l.date, -N.delai_jours));
+      if (x) xs = [x];
+    }
+    if (!xs.length) { libres.push(`${l.date} ${l.id}`); continue; }
+    for (const x of xs) prises.add(x.fait);
+    if (l.montant < 0) recus.push(...xs);
+    l.statut = 'reliee'; l.preuve = xs.map((x) => x.fait).join(' ');
+  }
+  if (libres.length) { statuts.push({ quoi: 'notaire', statut: 'a-prouver', raison: `ligne(s) de banque sans ligne du relevé du notaire : ${libres.join(', ')}`, comptes }); return; }
+  const prov = recus.filter((x) => RP.test(x.libelle) && x.date.startsWith(`${an}-`));
+  if (!prov.length) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
+  const dernier = rel[rel.length - 1], montant = prov.reduce((t, x) => t + x.credit, 0);
+  if (dernier.solde_crediteur !== 0) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison: 'solde créditeur au dernier relevé du notaire : provision non consommée', comptes }); return; }
+  const d = dernier.date <= `${an}-12-31` ? dernier.date : `${an}-12-31`;
+  od.push({ journal: 'OD', date: d, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
+    lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
+  statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
 }
 
 /**
