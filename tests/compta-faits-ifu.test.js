@@ -186,7 +186,7 @@ test('action 41b (relecture) : ne rien lire n\'est jamais une preuve (case du le
   const sans = doc(ifuDeux('333333333 00033', '9.50'), 'lecteur-inconnu', 'trois');
   assert.deepEqual(lectureIfu(sans.f.faits).illisibles.includes('lecteur'), true);
   const js = jeu([...base, sans.d]);
-  assert.equal(js.complet, false); assert.ok(!js.lignes.some((/** @type {any} */ x) => x.siret === TROIS));
+  assert.equal(js.complet, false); assert.ok(js.lignes.filter((/** @type {any} */ x) => x.siret === TROIS).every((/** @type {any} */ x) => x.statut === 'à prouver'));
   // montant passé à la ligne sous une case lue « vide »
   const ligne = doc(ifuUn().replace('si option barème     2DC', 'si option barème     2DC\n          1 234.56'), 'montants-preremplis', 'un');
   assert.ok(ligne.f.aProuver.some((a) => a.cle === '2DC'));
@@ -218,4 +218,25 @@ test('action 41b (relecture) : PDF envoyés par lots bornés, le robot redemande
   let tours = 0;
   const code = await robot(2031, async (q, corps) => { tours++; return rangerAvis('at', 2031, corps, d); }, () => {}, () => 'texte', 'ifu');
   assert.equal(code, 0); assert.equal(tours, 3);
+});
+
+test('action 41b (relecture 2) : payeur douteux (copies divergentes, IFU illisible hors déclaration), SIRET non lu, déclaration illisible, IFU répété, montant au-dessus ou en colonnes', () => {
+  const deux = doc(ifuDeux(), 'recap-interets', 'deux').d;
+  const div = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuUn('', '250.00'), 'montants-preremplis', 'copie').d, deux]);
+  assert.ok(div.lignes.filter((/** @type {any} */ x) => x.siret === UN).every((/** @type {any} */ x) => x.statut === 'à prouver'), 'jamais jugé sur la 1re copie');
+  assert.equal(div.compteurs.controles_justes, div.lignes.filter((/** @type {any} */ x) => x.statut === 'juste').length + div.cases.filter((/** @type {any} */ x) => x.statut === 'juste').length);
+  assert.equal(div.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
+  const ill = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, deux, doc(ifuDeux('333333333 00033').concat('\nAutre      2TR      500'), 'recap-interets', 'trois').d]);
+  assert.equal(ill.cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver', 'IFU écarté d\'un payeur hors déclaration : la case n\'est pas juste');
+  const sansSiret = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, deux, doc(ifuDeux().replace(/^SIRET.*$/m, ''), 'recap-interets', 'x').d]);
+  assert.ok(sansSiret.cases.every((/** @type {any} */ x) => x.statut === 'à prouver'));
+  const jugeIll = { ...juge, illisibles: [{ cle: '2TR', raison: '2TR : montant du payeur illisible' }] };
+  assert.equal(jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, deux], jugeIll).cases.find((/** @type {any} */ x) => x.case === '2TR').statut, 'à prouver');
+  const repete = doc(ifuUn() + '\n' + ifuUn().split('\n').slice(2).join('\n'), 'montants-preremplis', 'un').f;
+  assert.ok(repete.aProuver.some((a) => /imprimée deux fois/.test(a.raison)));
+  assert.equal(lectureIfu(repete.faits).cases['2TR'], 1750, 'jamais additionné');
+  const dessus = doc(ifuUn().replace('Revenus des actions', '      1 234.00\nRevenus des actions'), 'montants-preremplis', 'un').f;
+  assert.ok(dessus.aProuver.some((a) => a.cle === '2DC'));
+  const colonnes = doc(ifuUn('', '17   500'), 'montants-preremplis', 'un').f;
+  assert.ok(colonnes.aProuver.some((a) => /plusieurs colonnes/.test(a.raison)));
 });
