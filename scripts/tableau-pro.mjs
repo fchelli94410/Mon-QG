@@ -56,14 +56,16 @@ export function fiches(dir = path.join(RACINE, 'docs/lots')) {
 }
 const lireConfig = (/** @type {string} */ f) => JSON.parse(fs.readFileSync(path.join(RACINE, 'config', f), 'utf8'));
 const SOURCE_OFFICIELLE = /\b(?:PCG|CGI|LPF|Code de commerce)\b[^;]*\d|\bBOI-[A-Z]+-[A-Z]/;
-/** rapport de relecture présent dans le dépôt, commençant par « Verdict : pro » et nommant le choix */
-const rapportPro = (/** @type {string} */ r, /** @type {string} */ id) => {
-  try { const t = fs.readFileSync(path.join(RACINE, r), 'utf8'); return /^Verdict : pro\b/.test(t) && t.includes(id); } catch { return false; }
+const lireRapport = (/** @type {string} */ r) => { if (!r || r.includes('..') || path.isAbsolute(r)) return ''; try { return fs.readFileSync(path.join(RACINE, r), 'utf8'); } catch { return ''; } };
+/** rapport du dépôt commençant par « Verdict : pro » avec la ligne « Choix <id> : pro (expert-comptable, <relecteur>) » */
+const rapportPro = (/** @type {any} */ c, lire = lireRapport) => {
+  const t = lire(String(c.rapport || '')), esc = (/** @type {string} */ x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return /^Verdict : pro\b/.test(t) && new RegExp(`^Choix ${esc(c.id)} : pro \\(expert-comptable, ${esc(String(c.relecteur))}\\)`, 'm').test(t);
 };
 /** journal des choix comptables : sans source officielle, sans verdict « pro » d'un relecteur nommé */
-export function decisionsCompta(j = lireConfig('decisions-compta.json')) {
+export function decisionsCompta(j = lireConfig('decisions-compta.json'), lire = lireRapport) {
   const choix = j.choix || [];
-  return { choix, sansSource: choix.filter((c) => !SOURCE_OFFICIELLE.test(c.source || '')).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.auteur || '').trim() || c.relecteur === c.auteur || !rapportPro(String(c.rapport || ''), c.id)).map((c) => c.id) };
+  return { choix, sansSource: choix.filter((c) => !SOURCE_OFFICIELLE.test(c.source || '')).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.auteur || '').trim() || c.relecteur === c.auteur || !rapportPro(c, lire)).map((c) => c.id) };
 }
 /** questions comptables posées à Franck depuis la date du journal */
 export function questionsFranck(j = lireConfig('questions-franck.json')) {

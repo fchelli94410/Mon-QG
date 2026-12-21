@@ -58,13 +58,13 @@ import fs from 'node:fs';
 function require_(/** @type {string} */ f) { return fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); }
 
 test('métriques 15 et 16 : choix comptable sans source ou sans verdict, question comptable à Franck (exemples inventés)', () => {
-  // rapport réel du dépôt : docs/lots/LOT-36-relecture.md commence par « Verdict : pro » et contient « tableau »
-  const ok = { auteur: 'a1', relecteur: 'r1', verdict: 'pro', rapport: 'docs/lots/LOT-36-relecture.md' };
-  const d = decisionsCompta({ choix: [{ ...ok, id: 'tableau', source: 'CGI art. 1' }, { ...ok, id: 'tableau', source: 'idée' }, { ...ok, id: 'tableau', source: 'PCG' },
+  const lire = (/** @type {string} */ r) => (r === 'r.md' ? 'Verdict : pro\nChoix a : pro (expert-comptable, r1)\nChoix c : pro (expert-comptable, r1)\nChoix d : pro (expert-comptable, r1)\nChoix e : pro (expert-comptable, r1)\n' : r === 'non.md' ? 'Verdict : non\nChoix a : pro (expert-comptable, r1)\n' : '');
+  const ok = { auteur: 'a1', relecteur: 'r1', verdict: 'pro', rapport: 'r.md' };
+  const d = decisionsCompta({ choix: [{ ...ok, id: 'a', source: 'CGI art. 1' }, { ...ok, id: 'a', source: 'idée' }, { ...ok, id: 'a', source: 'PCG' },
     { ...ok, id: 'c', source: 'PCG art. 1', relecteur: '' }, { ...ok, id: 'd', source: 'PCG art. 1', auteur: '' }, { ...ok, id: 'e', source: 'PCG art. 1', auteur: 'r1' },
-    { ...ok, id: 'f', source: 'BOI-BIC-BASE-40', rapport: 'n_importe' }, { ...ok, id: 'absent-du-rapport', source: 'PCG art. 1' }] });
-  assert.deepEqual(d.sansSource, ['tableau', 'tableau'], 'source sans numéro d’article refusée');
-  assert.deepEqual(d.sansVerdict, ['c', 'd', 'e', 'f', 'absent-du-rapport'], 'verdict sans auteur, relecteur = auteur, rapport absent ou ne nommant pas le choix : refusé');
+    { ...ok, id: 'a', source: 'PCG art. 1', rapport: 'non.md' }, { ...ok, id: 'cite-seulement', source: 'PCG art. 1' }, { ...ok, id: 'a', source: 'PCG art. 1', relecteur: 'r2' }] }, lire);
+  assert.deepEqual(d.sansSource, ['a', 'a'], 'source sans numéro d’article refusée');
+  assert.deepEqual(d.sansVerdict, ['c', 'd', 'e', 'a', 'cite-seulement', 'a'], 'sans auteur, relecteur = auteur, rapport « non », choix seulement cité, autre relecteur : refusé');
   assert.deepEqual(questionsFranck({ depuis: '2026-12-21', questions: [{ sujet: 'x', comptable: true }] }).comptables.length, 1, 'question sans date : comptée');
   assert.deepEqual(questionsFranck({ questions: [] }).comptables, ['journal illisible'], 'date « depuis » absente : jamais vert');
   assert.deepEqual(questionsFranck({ depuis: '2026-12-21' }).comptables, ['journal illisible'], 'liste absente : jamais vert');
