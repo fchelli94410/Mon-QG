@@ -1,12 +1,17 @@
 {
   "_source": "Lot A-5a-1 (21/12/2026, feuille de route LMNP 2025, actions 57, 58 et 25 ; docs/PLAN-RECONSTRUCTION.md, étape 6). Règles et LISTES FERMÉES des raisons de compta/preuves/a-nouveaux.js (ouverture), compta/preuves/cessions.js (cessions et sorties d'actifs) et compta/preuves/part-privee.js (part privée d'un bien à usage mixte). Aucun montant, nom, numéro de compte bancaire ni adresse ici (dépôt public) ; les données réelles sont lues dans la base par le serveur.",
   "ouverture": {
-    "version": "ouverture-3",
+    "version": "ouverture-6",
     "regle": "à-nouveaux de l'exercice (lignes des journaux d'ouverture du FEC, config/liasse_is.json › journauxOuverture) = clôture du bilan de l'an dernier déposé (PCG art. 112-2 : bilan d'ouverture = bilan de clôture avant répartition) : compte par compte au centime sur le FEC de l'an dernier (compta/faits/journal.js › aNouveauxDuFec), sinon case par case à l'euro sur la page 2033-A de la plaquette de l'an dernier (colonne N, lecteurs compta/preuves/liasse-pages.js ; comptes groupés par api/_liasse_is.js › classer avec les règles config/liasse_is.json › bilan) ; jamais une valeur supposée",
     "raisons": {
       "fec-exercice-absent": "FEC de l'exercice pas encore rangé en faits (robot « Comptes intermédiaires ») : aucune ouverture lue",
       "aucun-a-nouveau": "FEC de l'exercice sans aucune ligne d'un journal d'ouverture : ouverture non lue",
-      "a-nouveau-date": "ligne d'ouverture datée d'un autre jour que le 1er jour de l'exercice",
+      "a-nouveau-date": "ligne d'ouverture datée d'un autre jour que le 1er jour de l'exercice (comptée dans l'ouverture, jamais écartée en silence ; lot A-5a-1c3) : le compte touché, et par la liasse ses cases possibles, passent « à prouver », hors des égalités (relecture du lot A-5a-1c3, MOYEN)",
+      "fec-ligne-non-datee": "ligne d'un journal d'ouverture sans date lisible (format AAAA-MM-JJ réel attendu) : comptée dans l'ouverture, jamais écartée en silence (lot A-5a-1c3) ; le compte touché, et par la liasse ses cases possibles, passent « à prouver », hors des égalités (relecture du lot A-5a-1c3, MOYEN)",
+      "compte-illisible": "ligne d'un journal d'ouverture (ou au journal illisible), ou fait du FEC de l'an dernier, dont le compte, espaces de bord retirés, est absent, vide, n'est pas fait que de chiffres, a moins de 3 chiffres ou est hors des classes 1 à 7 (lecture stricte compta/preuves/ligne-fec.js) : ni comptée ni ignorée ; le compte touché est inconnu, donc aucun compte ni aucune case ne reste égal, tous « à prouver » (2e relecture du lot A-5a-1c3, FAIBLE ; lot A-5a-1d3)",
+      "ligne-fec-illisible": "élément du FEC de l'exercice, ou du FEC de l'an dernier, qui n'est pas une ligne (null, texte, nombre) : impossible de dire quel compte il touche, jamais ignoré ; aucun compte ni aucune case ne reste égal, tous « à prouver » (lot A-5a-1d3)",
+      "journal-illisible": "ligne du FEC de l'exercice dont le code journal est null, absent, vide ou n'est pas un texte (compta/preuves/ligne-fec.js) : elle peut être une ligne d'ouverture, jamais écartée en silence ; son compte, et par la liasse toutes ses cases possibles, passent « à prouver », hors des égalités (2e relecture du lot A-5a-1c3, GRAVE ; lot A-5a-1d3)",
+      "montant-illisible": "débit ou crédit d'une ligne d'ouverture ou du FEC de l'an dernier qui n'est pas un entier de centimes (absent, NaN, texte) : jamais compté 0 en silence ; le compte touché passe « à prouver », jamais égal, et il est listé même de solde nul ou absent de l'ouverture ; par la liasse, toutes ses cases possibles (trouvées sans dépendre de son solde) et leurs comptes passent « à prouver » (lot A-5a-1c3, relectures 1 et 2 du lot A-5a-1c)",
       "a-nouveau-classe-6-7": "à-nouveau sur un compte de charge ou de produit (classes 6 et 7) : un bilan d'ouverture n'en porte aucun",
       "bilan-precedent-non-lu": "ni FEC de l'an dernier rangé en faits, ni page 2033-A de la plaquette de l'an dernier rangée (robot « Classement », config/liasses-deposees.json › precedente)",
       "case-illisible": "case du bilan de l'an dernier illisible sur la page 2033-A rangée",
@@ -18,7 +23,7 @@
       "aucun-solde-juge": "aucun compte ni aucune case jugé : tous les soldes d'ouverture et de clôture de l'an dernier sont nuls, rien n'est prouvé",
       "plusieurs-comptes-par-case": "plusieurs comptes d'ouverture rangés dans la même case du bilan de l'an dernier : la case est jugée à l'euro, pas chaque compte (des comptes qui se compensent passeraient), le compte demande le FEC de l'an dernier",
       "tiers-non-compares": "compte à tiers (n° auxiliaire) dans le FEC de l'an dernier, mais le FEC de l'exercice reçu sans ses tiers : comparé au compte seulement (des tiers qui se compensent passeraient), jamais égal",
-      "fec-precedent-illisible": "FEC de l'an dernier rangé en faits mais illisible par le moteur commun (compta/faits/journal.js › aNouveauxDuFec : compte illisible ou hors classes 1 à 7) : non pris pour juge"
+      "fec-precedent-illisible": "FEC de l'an dernier rangé en faits mais illisible (un fait sans compte lisible par compta/preuves/ligne-fec.js, ou refusé par le moteur commun compta/faits/journal.js › aNouveauxDuFec) : non pris pour juge"
     },
     "cases_hors_ouverture": {
       "totaux": ["044", "048", "096", "098", "110", "112", "142", "176", "180"],
