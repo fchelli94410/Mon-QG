@@ -220,7 +220,7 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
   causes['350'] = gC > 0 ? [{ cause: 'imputation des amortissements non déduits des exercices passés (G de l’état 39 C) : case de la 2033-B à confirmer sur l’annexe « Divers à déduire »' }] : [];
   for (const k of ['352', '354']) { st[k] = [s310, ...['316', '318', '322', '324', '330', '342', '350'].map((x) => pire(st[x]))]; causes[k] = []; }
   const reg = fis && fis.regime;
-  st['360'] = [reg === 'IR' ? 'prouvee' : 'a-prouver'];
+  st['360'] = [reg === 'IR' ? 'lu-cabinet' : 'a-prouver']; // régime déclaré par le cabinet, recopié sur l'accusé : jamais une preuve
   causes['360'] = [{ cause: reg === 'IR' ? 'régime IR lu sur l’accusé de dépôt : déficits antérieurs imputés hors liasse (CGI art. 156, I-1° ter)' : 'régime d’imposition non lu sur un accusé de dépôt' }];
   for (const k of ['370', '372']) { st[k] = [pire(st['352']), pire(st['354']), pire(st['360'])]; causes[k] = []; }
   // cases sans écriture tenue ici (exonérations, zones, plus-values à long terme, report) : rien n'est calculé, le juge doit être vide

@@ -22,12 +22,16 @@ test('lignes de codes : valeur collée au code suivant, code suivi du code suiva
 
 test('lignes de codes : négatif lu, valeur finissant par le code suivant imprimé plus loin = valeur entière, ambiguïtés = illisible', () => {
   assert.deepEqual(lireLignesCodes('  x   420   (1 422)   422   7', [['420', '422']]).cases, { 420: -1422, 422: 7 });
-  assert.deepEqual(lireLignesCodes('  x   420   1 422   422   7', [['420', '422']]).cases, { 420: 1422, 422: 7 }, 'découpage unique : 422 est imprimé plus loin');
+  assert.deepEqual(lireLignesCodes('  x   420   1 422   422   7', [['420', '422']]).illisibles, ['420', '422'], 'valeur finissant par le code suivant imprimé aussi plus loin : prudence, illisible');
   assert.deepEqual(lireLignesCodes('  x   420   422   422   424', [['420', '422', '424']]).illisibles, ['420', '422', '424'], '« 422 » valeur ou code : deux lectures');
   assert.deepEqual(lireLignesCodes('  x   420   12a4   422', [['420', '422']]).illisibles, ['420', '422'], 'champ ni nombre ni code');
   assert.deepEqual(lireLignesCodes('  x   420   5   6   422', [['420', '422']]).illisibles, ['420', '422'], 'deux nombres pour une case');
   assert.deepEqual(lireLignesCodes('  rien ici', [['420', '422']]).illisibles, ['420', '422'], 'code absent');
   assert.deepEqual(lireLignesCodes('  x   420   1\n  y   420   2', [['420', '422']]).illisibles, ['420', '422'], 'code imprimé deux fois');
+  // relecture 1 (G2) : un code de la rangée imprimé ailleurs sur la page = deux lectures possibles
+  assert.deepEqual(lireLignesCodes('  x   420   312 130 432\n  432   5', [['420', '432']]).illisibles, ['420', '432']);
+  assert.deepEqual(lireLignesCodes('  x   420   5   422   6\n  y  422  9', [['420', '422']]).illisibles, ['420', '422']);
+  assert.deepEqual(lireLignesCodes('  x   420   5   422   6\n  passif   1 420', [['420', '422']]).cases, { 420: 5, 422: 6 }, 'montant d\'une autre ligne finissant par les mêmes chiffres : ignoré');
 });
 
 const A1 = page2033A({ brut: '1 000', amort: '400', net: '600', capital: '300', resultat: '(50)', total1: '250', emprunts: '340', fourn: '10', total3: '350', total: '600', plusUnAn: '200', acquis: '100' });
@@ -96,6 +100,7 @@ test('corrections fiscales : IR → 360 = 0 ; IS ou régime absent → à prouve
   assert.deepEqual([r.etat39c.b, r.etat39c.c, r.etat39c.g], [300, 0, 100]);
   assert.match(cas(r, '360').causes[0].cause, /régime IR/);
   assert.match(cas(B({ fiscal: { ard: 30, regime: 'IS', reintegrer: 0, deduire: 0 } }), '360').causes[0].cause, /non lu/);
+  assert.match(cas(B({ fiscal: { ard: 30, regime: null, reintegrer: 0, deduire: 0 } }), '360').causes[0].cause, /non lu/, 'accusé lu sans régime');
   const sans = B({ fiscal: null });
   assert.equal(sans.etat39c.b, null); assert.equal(sans.etat39c.statut_b, 'a-prouver');
   assert.equal(cas(B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 5, deduire: 0 } }), '316').causes[0].cause.includes('non vide'), true);
@@ -161,4 +166,32 @@ test('liasse-pages et liasse-entiere : aucune lecture du registre, de l\'ancienn
     const s = readFileSync(f, 'utf8');
     assert.ok(!/_lmnp\.js|registre|_lmnp_liasse|prorata/i.test(s.replace(/^\/\/.*$/gm, '')), f);
   }
+});
+
+test('relecture 1 : l\'accusé ne fait monter aucun statut au-dessus de lu-cabinet (360 compris) ; il ne retire que juge-a-verifier', () => {
+  const PAGE_B = (/** @type {string[]} */ l) => ['DGFiP N° 2033-B-SD', `${''.padEnd(64)}Exercice N clos le     Exercice N-1 clos le`, ...l].join('\n');
+  const juge = { texte: PAGE_B([`${'  Déficits antérieurs 360'.padEnd(60)}${''.padStart(18)}`]), fichier: 'x', sha256: 'f'.repeat(64), accuse: 'lu' };
+  const r = B({ juge, fiscal: { ard: 0, regime: 'IR', reintegrer: 0, deduire: 0 } });
+  assert.equal(cas(r, '360').statut, 'lu-cabinet');
+  assert.ok(r.cases.every((/** @type {any} */ x) => x.statut !== 'prouvee' || !['360', '370', '372'].includes(x.case)));
+});
+
+test('relecture 1 : liens 2033-C (496 = 044, 576 = 048, 572 = 254), 136 ≠ 310 lus, H N-1 ≠ B N, E et F non calculées', () => {
+  const b = B({ fiscal: { ard: 30, regime: 'IR', reintegrer: 0, deduire: 0 } });
+  b.cases.find((/** @type {any} */ x) => x.case === '310').juge = 7;
+  const pageC = ['DGFiP N° 2033-C', '  TOTAL 490   900 492   100 494   496   1 000', '  TOTAL 570   572   400 574   576   400'].join('\n');
+  const r = liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1, '2033-C': pageC, '39C': page39C({ B: '31', D: '31', G: '30', H: '1' }) },
+    prec39c: page39C({ B: '30', D: '30', H: '30' }), accuseOk: true });
+  const c = (/** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
+  const causes = (/** @type {string} */ k) => c(k).causes.map((/** @type {any} */ x) => x.cause).join();
+  assert.doesNotMatch(causes('496'), /≠/, '496 lu = 044 lu'); assert.doesNotMatch(causes('576'), /≠/, '576 lu = 048 lu');
+  assert.match(causes('136'), /136.*310/);
+  assert.match(causes('39C-B'), /an dernier/); assert.equal(c('39C-B').statut, 'correspondance-a-verifier');
+  assert.equal(c('39C-E').cabinet, null); assert.equal(c('39C-F').cabinet, null);
+});
+
+test('relecture 1 : chercher_base périmée si l\'accusé ou la plaquette de l\'an dernier change', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync('api/_compta_base.js', 'utf8');
+  assert.match(s, /l\.prec_sha \|\| null\) !== \(jp \? jp\.sha256/); assert.match(s, /l\.accuse_sha \|\| null\) !== \(ja \? ja\.sha256/);
 });

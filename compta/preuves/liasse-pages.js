@@ -37,10 +37,15 @@ export function lireLignesCodes(texte, rangees) {
   /** @type {Record<string, number>} */ const cases = {};
   /** @type {Set<string>} */ const illisibles = new Set();
   /** @type {Record<string, number[]>} */ const suites = {};
+  // relecture lot 29 : chaque code attendu une seule fois sur toute la page ; une valeur collée n'est découpée que si le code
+  // suivant n'est imprimé nulle part ailleurs sur la page
+  // (collé : compté seulement sur la ligne de la rangée, un montant d'une autre ligne peut finir par les mêmes chiffres)
+  const fois = (/** @type {string} */ code, /** @type {number} */ n) => lignes.reduce((t, ch) => t + ch.filter((c) => estCode(c.t, code)).length, 0)
+    + lignes[n].filter((c) => !estCode(c.t, code) && c.t.endsWith(` ${code}`) && MONTANT.test(c.t.slice(0, -4))).length;
   const seulSurLigne = (/** @type {string} */ code) => lignes.some((ch) => { const i = ch.findIndex((c) => estCode(c.t, code)); return i >= 0 && !ch.slice(i + 1).some((c) => /\d/.test(c.t)); });
   for (const r of rangees) {
     const ou = lignes.flatMap((ch, n) => ch.map((c, i) => (estCode(c.t, r[0]) ? { n, i } : null)).filter((x) => x));
-    if (ou.length !== 1) { r.forEach((k) => illisibles.add(k)); continue; }
+    if (ou.length !== 1 || r.some((x) => fois(x, /** @type {any} */ (ou[0]).n) > 1)) { r.forEach((k) => illisibles.add(k)); continue; }
     const { n, i: i0 } = /** @type {{ n: number, i: number }} */ (ou[0]);
     const reste = lignes[n].slice(i0 + 1);
     /** @type {Record<string, number|null>} */ const lus = {};

@@ -45,7 +45,7 @@ const pageOk = (/** @type {string} */ k, /** @type {any} */ t) => typeof t === '
 const motifDans = (/** @type {string} */ nom, /** @type {string[]} */ mots) => mots.every((m) => nom.toLowerCase().includes(String(m).toLowerCase()));
 /** accusé de dépôt de l'exercice : le plus récent (date AAAA-MM-JJ du nom) des fichiers du dossier dont le nom porte tous les mots du motif */
 export function choisirAccuse(/** @type {string[]} */ noms, /** @type {any} */ c) {
-  const ok = noms.filter((n) => /^\d{4}-\d\d-\d\d/.test(n) && /\.pdf$/i.test(n) && motifDans(n, c.motif || [])).sort();
+  const ok = noms.filter((n) => /^\d{4}-\d\d-\d\d/.test(n) && /\.pdf$/i.test(n) && motifDans(n.slice(10), c.motif || [])).sort();
   return { nom: ok.length ? ok[ok.length - 1] : null, candidats: ok.length };
 }
 

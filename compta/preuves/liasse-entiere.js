@@ -88,7 +88,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   }
   for (const k of CODES_RENVOIS.filter((x) => x !== '182')) {
     const st = ['lu-cabinet'], cs = [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }];
-    if (k === '195' && k in jR.cases && '156' in pa && jR.cases[k] > pa['156']) { st.push('controle-different'); cs.push({ cause: 'dettes à plus d’un an (195) supérieures aux emprunts (156) lus sur le juge' }); }
+    if (k === '195' && k in jR.cases && '176' in pa && jR.cases[k] > pa['176']) { st.push('controle-different'); cs.push({ cause: 'dettes à plus d’un an (195) supérieures au total des dettes (176) lus sur le juge' }); }
     ajouter('2033-A', k, null, jR, st, cs);
   }
 
@@ -103,7 +103,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const tableau = { cause: 'tableau des immobilisations du cabinet (recalculé au lot 25) ; immobilisations d’avant l’exercice non prouvées par leurs pièces' };
   for (const [k, cab] of Object.entries(C)) {
     const st = ['lu-cabinet'], cs = [tableau];
-    const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['110', a['110']], 576: ['112', a['112']] })[k];
+    const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['044', a['044']], 576: ['048', a['048']] })[k];
     if (lien && k in c && lien[1] != null && c[k] !== lien[1]) { st.push('controle-different'); cs.push({ cause: `case ${k} lue ≠ case ${lien[0]} lue (${k === '572' ? '2033-B' : '2033-A'})` }); }
     ajouter('2033-C', k, cab, jC, st, cs);
   }
@@ -118,15 +118,17 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const bCab = e.b ?? null, cCab = e.c ?? 0, gCab = e.g ?? 0;
   const sB = bCab === null ? 'a-prouver' : e.statut_b || 'lu-cabinet';
   const cB = bCab === null ? [{ cause: 'ligne H de l’état 39 C de l’an dernier non lue (plaquette N-1)' }] : [{ cause: 'ligne H de l’état 39 C de l’an dernier lue sur la plaquette N-1' }];
-  if (bCab !== null && hPrec !== null && hPrec !== bCab) cB.push({ cause: 'stock reçu ≠ ligne H lue sur la plaquette N-1' });
+  // contrôle v2 point 8 : ligne H lue sur la plaquette N-1 = ligne B lue sur la plaquette N
+  const bLu = 'B' in j39.cases ? j39.cases.B : null, hDiff = hPrec !== null && bLu !== null && hPrec !== bLu;
+  if (hDiff) cB.push({ cause: 'ligne B lue ≠ ligne H lue sur la plaquette de l’an dernier' });
   const d = bCab === null ? null : bCab + cCab;
   const st39 = /** @type {Record<string, [number|null, string[], any[]]>} */ ({
     A: [null, ['lu-cabinet'], [{ cause: 'pourcentage de détention lu, non calculé' }]],
-    B: [bCab, [sB, ...(bCab !== null && hPrec !== null && hPrec !== bCab ? ['controle-different'] : [])], cB],
+    B: [bCab, [sB, ...(hDiff ? ['controle-different'] : [])], cB],
     C: [cCab, [e.statut_c || 'a-prouver'], [{ cause: 'amortissements non déduits de l’exercice = case 318 de la 2033-B' }]],
     D: [d, [sB, e.statut_c || 'a-prouver'], [{ cause: 'D = B + C' }]],
-    E: [0, ['lu-cabinet'], [{ cause: 'limite propre aux structures bailleresses (art. 39 C, II-2) : non calculée' }]],
-    F: [0, ['lu-cabinet'], [{ cause: 'limite propre aux structures bailleresses (art. 39 C, II-2) : non calculée' }]],
+    E: [null, ['lu-cabinet'], [{ cause: 'limite propre aux structures bailleresses (art. 39 C, II-2) : non calculée' }]],
+    F: [null, ['lu-cabinet'], [{ cause: 'limite propre aux structures bailleresses (art. 39 C, II-2) : non calculée' }]],
     G: [gCab, [e.statut_g || 'a-prouver', sB], [{ cause: 'imputation sur le résultat de l’exercice = case 350 de la 2033-B' }]],
     H: [d === null ? null : d - gCab, [sB, e.statut_c || 'a-prouver', e.statut_g || 'a-prouver'], [{ cause: 'H = D − G' }]],
   });
