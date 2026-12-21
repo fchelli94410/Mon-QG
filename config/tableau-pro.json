@@ -1,0 +1,18 @@
+{
+  "_note": "Raisons écrites des métriques rouges du tableau « travail pro » (scripts/tableau-pro.mjs, demande de Franck du 21/12/2026 10 h 35). Une métrique rouge sans raison fait échouer la recette (tests/tableau-pro.test.js). Texte seulement, aucun montant.",
+  "raisons": {
+    "1": "Les actions n'ont pas encore de date prévue ; la feuille de route est en correction après la relecture « non » du 21/12.",
+    "2": "Relecture indépendante de la feuille de route du 21/12 : « non » (oublis : article 39 C, déficits, LMP/SSI, TVA, taxe de séjour, FEC A47, bloc 2026, inventaire) ; corrections en cours.",
+    "3": "Mesuré par l'historique git de la feuille du dépôt (ajoutée le 21/12) ; rouge seulement tant que le fichier n'a pas encore d'historique.",
+    "4": "Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route.",
+    "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",
+    "6": "Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme.",
+    "7": "Contrôlé par chaque relecteur de lot, pas encore par programme.",
+    "8": "Tests : 0 échec vérifié par la recette ; tableau règle ↔ test pas encore construit.",
+    "10": "Rapprochement par compte et par mois : en base (robot « Journal de banque »), pas encore lu par ce tableau.",
+    "11": "Débit = crédit et 0 doublon : contrôlés en base par les robots, pas encore lus par ce tableau.",
+    "12": "Lignes de banque avec pièce ou « à prouver » : en base (base-liens), pas encore lues par ce tableau.",
+    "13": "Compteur « justes » : en base (base-liasse), historique pas encore suivi par ce tableau.",
+    "14": "Restauration de sauvegarde jamais essayée ; production et robots pas encore lus par ce tableau."
+  }
+}
