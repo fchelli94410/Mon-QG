@@ -90,7 +90,7 @@ export function faitsDeclaration(f) {
       if (!v || v.coche) { illisible(l.pos, `${eco[0]} ${raison}`, t, { rubrique: eco[0] }, `${eco[0]} : valeur illisible`); continue; }
       const libelle = t.slice(0, t.lastIndexOf(' : '));
       if (eco[2]) ajouter(l.pos, { libelle_imprime: libelle, tiers_imprime: raison, montant: v.montant, champs: { rubrique: eco[0] } });
-      else ajouter(l.pos, { libelle_imprime: libelle, tiers_imprime: raison, champs: { rubrique: eco[0], nombre: /** @type {number} */ (v.montant) / 100 } });
+      else { ajouter(l.pos, { libelle_imprime: libelle, tiers_imprime: raison, champs: { rubrique: eco[0], nombre: /** @type {number} */ (v.montant) / 100 } }); raison = null; } // relecture 41a : le bloc finit au nombre de transactions
       continue;
     }
     if ((m = COMPTE_ETRANGER.exec(t))) { compte = m[1]; continue; }
@@ -116,6 +116,8 @@ export function faitsDeclaration(f) {
       continue;
     }
     if (IGNOREES.some((re) => re.test(t))) continue;
+    // relecture 41a (MOYEN) : un code de case en tête de ligne sans « : valeur » (valeur passée à la ligne) n'est jamais ignoré
+    if ((m = /^(\d[A-Z]{2}|[A-Z]{4}) \S/.exec(t))) { illisible(l.pos, m[1], t, { case_imprimee: m[1] }, `${m[1]} : case imprimée sans « : valeur » sur sa ligne`); continue; }
     if (CHIFFREE.test(t)) illisible(l.pos, 'ligne_inconnue', t, { rubrique: 'ligne_inconnue' }, 'ligne chiffrée au libellé inconnu : rien pour la classer');
   }
   const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_DECLARATION), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: texte.split('\f').length, origine: 'texte', version_code: VERSION_DECLARATION, texte_sha: texteSha }]);
@@ -190,6 +192,8 @@ export function jeuDeclaration(an, e, maintenant) {
   }
   const controles = r ? controlesDeclaration(r) : [];
   for (const c of controles) if (c.juste === false) aProuver.push({ doc: d && d.doc, raison: `contrôle interne faux : ${c.regle}` });
+  // relecture 41a (MOYEN) : un contrôle sans réponse (total absent, case absente) n'est jamais compté juste
+  for (const c of controles) if (c.juste === null) aProuver.push({ doc: d && d.doc, raison: `contrôle interne non vérifiable (ligne absente) : ${c.regle}` });
   /** @type {{ cle: string, egal: boolean | null }[]} */ const comparaison = [];
   if (r && e.ancienne) for (const [k, x] of Object.entries(e.ancienne)) {
     const lu = r.cases[k];

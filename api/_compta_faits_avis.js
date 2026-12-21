@@ -30,7 +30,7 @@ const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, an
 /** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */
 export function reglagesAvis(an, perso = req('../config/perso.json'), sorte = 'avis') {
   const p = perso.papiersFiscaux && perso.papiersFiscaux[sorte];
-  if (!p || !perso.papiersFiscaux.racine || !SORTES[sorte]) return null;
+  if (!p || !perso.papiersFiscaux.racine || !Object.hasOwn(SORTES, sorte)) return null;
   const motif = new RegExp(String(p.motif).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an)));
   const a = perso[`annee${an}`];
   const connues = p.actions ? Object.entries(p.actions).filter(([k]) => !k.startsWith('_')).flatMap(([, v]) => v) : [];
@@ -58,7 +58,7 @@ export async function telechargerAvis(/** @type {string} */ at, /** @type {strin
 export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
-  const sorte = d.sorte || 'avis', S = SORTES[sorte];
+  const sorte = d.sorte || 'avis', S = Object.hasOwn(SORTES, sorte) ? SORTES[sorte] : null;
   if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
   const r = d.reglages === undefined ? reglagesAvis(an, undefined, sorte) : d.reglages;
   if (!r) return { ok: false, erreur: `réglages papiersFiscaux.${sorte} absents (config/perso.json)` };

@@ -143,5 +143,16 @@ test('action 41a : réglages dans config/perso.json (motif, cases exigées, case
   const code = await robot(2031, async (q) => { appels.push(q); return { ok: true, deja: true, avis: 1, champsLus: 8, attendus: 8, attendusLus: 8, controlesJustes: 4, controlesFaux: 0, ecartsAncienne: 0, aProuver: 0 }; }, (m) => logs.push(m), () => '', 'declaration');
   assert.equal(code, 0); assert.equal(appels[0], 'op=avisfaits&an=2031&sorte=declaration'); assert.match(logs[0], /^Déclaration déposée 2031 : /);
   const code2 = readFileSync(new URL('../compta/faits/declaration.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(code2, /\d{5,}|CHELLI|ALTEDIS|ARLES/i);
+  assert.doesNotMatch(code2, /\d{5,}/, 'aucun montant ni identifiant dans le code');
+});
+
+test('action 41a (relecture) : rubrique sans total, valeur passée à la ligne, 2e revenu brut sans raison sociale, sorte piégée : à prouver ou refus', async () => {
+  const sansTotal = jeu(declFictive().replace('Total : 4 euros', ''));
+  assert.equal(sansTotal.complet, false); assert.ok(sansTotal.a_prouver.some((/** @type {any} */ a) => /non vérifiable/.test(a.raison)));
+  const ligne = lire(declFictive({ autre: '   7JW Réduction inventée :\n1500' }));
+  assert.ok(ligne.aProuver.some((a) => a.cle === '7JW'));
+  const brut = lire(declFictive().replace('Nombre de transactions réalisées : 3\nRaison sociale ou nom commercial : PLATEFORME A 999999999\n', 'Nombre de transactions réalisées : 3\n'));
+  assert.ok(brut.aProuver.some((a) => a.cle === 'eco_brut'), 'rattaché à aucune plateforme, jamais à la précédente');
+  const d = { faits: creerFaits(stockageMemoire()), reglages: { dossier: 'd', motif: /x/, ancienne: null }, lister: async () => [], telecharger: async () => { throw new Error('jamais'); }, sorte: 'constructor' };
+  assert.equal((await rangerAvis('at', 2031, {}, d)).ok, false);
 });

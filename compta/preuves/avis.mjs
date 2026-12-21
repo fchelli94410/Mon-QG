@@ -34,5 +34,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
   if (!Number.isInteger(an)) { console.log('::error::--an=AAAA obligatoire'); process.exit(1); }
   // action 39 puis action 41a : chaque papier est tenté même si le précédent échoue ; code 1 si l'un échoue
-  (async () => { let c = 0; for (const sorte of ['avis', 'declaration']) c = Math.max(c, await rangerAvis(an, appli, console.log, texteDuPdf, sorte)); return c; })().then((c) => process.exit(c)).catch((e) => { console.log(`::error::avis d'impôt : ${sansChiffre(e.message)}`); process.exit(1); });
+  (async () => { let c = 0; for (const sorte of ['avis', 'declaration']) c = Math.max(c, await rangerAvis(an, appli, console.log, texteDuPdf, sorte)); return c; })().then((c) => process.exit(c)).catch((e) => { console.log(`::error::papiers fiscaux : ${sansChiffre(e.message)}`); process.exit(1); });
 }
