@@ -1,0 +1,12 @@
+{
+  "lot": "base4a-fusion",
+  "objet": "fusion de origin/main (lot 28 liasse) dans le lot base 4a : conflits résolus à la main en réunissant les deux côtés",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a9ed31e2f2087c31f",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e1743eff26005ddaad4f42c10f3a172c0cb0c0a2",
+  "relu": "991c1bde70c4af43ac353fdbb92ff8f9c0f8120e",
+  "rapport": "docs/lots/LOT-base4a-fusion-relecture.md",
+  "rapport_sha256": "d74d4cabc809bdb06506802cf63fc0085836bf741842881f72b0c0c5ea911293"
+}
