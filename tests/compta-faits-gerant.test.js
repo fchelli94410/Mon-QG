@@ -17,11 +17,11 @@ const TEXTE = [
   pad('  Loyer', 106, '640,00'),
   pad('  Total période', 121, '640,00'),
   '  Dépenses de l\'immeuble',
-  pad('              05/11/2025 acompte du propriétaire', 121, '500,00'),
-  pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '296,00'),
-  pad(pad('              30/11/2025 Honoraires (640,00 x 5%)', 63, ''), 140, '32,00'),
-  pad(pad('  Total      immeuble', 121, '1 140,00'), 139, '328,00'),
-  pad('  Solde', 120, '812,00'),
+  pad('              08/11/2025 avance du propriétaire', 121, '450,00'),
+  pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '296,00'),
+  pad(pad('              30/11/2025 Honoraires (640,00 x 4%)', 63, ''), 140, '25,60'),
+  pad(pad('  Total      immeuble', 121, '1 090,00'), 139, '321,60'),
+  pad('  Solde', 120, '768,40'),
   ''
 ].join('\n');
 const SOURCE = { id: 'gerant-x', faits: { type: 'gerant', bien: 'bien-x', annee: 'periode', sections: { recette: '^Lot ', depense: "^Dépenses de l'immeuble$" }, cloture: '^Solde\\b', ignorer: '^Total\\s+immeuble\\b', colonnes: [['Détail', 'detail'], ['Recettes', 'credit'], ['Dépenses', 'debit']] } };
@@ -32,7 +32,7 @@ test('lot 3b : un montant sous un titre de colonne = un fait (position, libellé
   const { doc, faits } = faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 });
   assert.ok(!JSON.stringify(faits).includes('SECRET123'));
   const serrure = faits.find(([, v]) => v.montant === 29600);
-  assert.ok(serrure); assert.equal(serrure[1].date, '2025-11-13'); assert.equal(serrure[1].champs.colonne, 'Dépenses');
+  assert.ok(serrure); assert.equal(serrure[1].date, '2025-11-17'); assert.equal(serrure[1].champs.colonne, 'Dépenses');
   assert.equal(TEXTE.slice(Number(/:o(\d+):/.exec(serrure[0])[1])).slice(0, 6), '296,00');
   assert.ok(!faits.some(([, v]) => v.montant === 64000 && v.champs.colonne === undefined), 'la base d\'un % n\'est pas un montant de colonne');
   assert.equal(doc[1].origine, 'texte');
@@ -44,7 +44,7 @@ test('lot 3b : jeu = classe par section imprimée, sens par colonne, exercice = 
   const { doc, faits } = faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 });
   const { jeu } = jeuGerant(2025, [{ doc: doc[0], ...f1, faits }], SOURCE, new Date('2026-12-01T00:00:00Z'));
   const j = jeu[1];
-  assert.deepEqual(j.totaux, { recette: { detail: 64000, credit: 64000 }, depense: { credit: 50000, debit: 32800 }, solde: { credit: 81200 } });
+  assert.deepEqual(j.totaux, { recette: { detail: 64000, credit: 64000 }, depense: { credit: 45000, debit: 32160 }, solde: { credit: 76840 } });
   assert.equal(j.lignes.find((l) => l.montant === 29600).bien, 'bien-x');
   assert.equal(jeuGerant(2026, [{ doc: doc[0], ...f1, faits }], SOURCE, new Date()).jeu[1].hors_exercice, 1);
   assert.equal(jeuGerant(2025, [{ doc: doc[0], ...f1, nom: 'sans période.pdf', faits }], SOURCE, new Date()).jeu[1].a_prouver.length, 1);
@@ -71,19 +71,19 @@ test('lot 3b : rangerGerant = liste à lire, rangement, 2e passage 0 lecture ; r
 
 // Lot base 3c (21/12/2026) : relecture 3b (M1 à M4 et faibles).
 test('lot 3c : mot de passe sur la ligne suivant son étiquette jamais gardé ; milliers à point lus', () => {
-  const t = TEXTE.replace('Mot de passe : SECRET123', 'Mot de passe :\n   ZZSECRET99').replace(pad('              05/11/2025 acompte du propriétaire', 121, '500,00'), pad('              05/11/2025 acompte du propriétaire', 121, '1.500,00'));
+  const t = TEXTE.replace('Mot de passe : SECRET123', 'Mot de passe :\n   ZZSECRET99').replace(pad('              08/11/2025 avance du propriétaire', 121, '450,00'), pad('              08/11/2025 avance du propriétaire', 121, '1.450,00'));
   const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
   assert.ok(!JSON.stringify(faits).includes('ZZSECRET99'));
-  assert.ok(faits.some(([, v]) => v.montant === 150000));
+  assert.ok(faits.some(([, v]) => v.montant === 145000));
 });
 
 test('lot 3c : solde imprimé = crédits − débits lus, sinon à prouver avec l\'écart ; sans solde = à prouver', () => {
   const ok = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
   assert.deepEqual(ok.a_prouver, []);
-  const faux = TEXTE.replace(pad('  Solde', 120, '812,00'), pad('  Solde', 120, '822,00'));
+  const faux = TEXTE.replace(pad('  Solde', 120, '768,40'), pad('  Solde', 120, '778,40'));
   const j = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits: faitsGerant({ texte: faux, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
   assert.equal(j.a_prouver.length, 1); assert.match(j.a_prouver[0].raison, /solde imprimé différent/); assert.equal(j.a_prouver[0].ecart, -1000);
-  const sans = TEXTE.replace(pad('  Solde', 120, '812,00'), '');
+  const sans = TEXTE.replace(pad('  Solde', 120, '768,40'), '');
   const k = jeuGerant(2025, [{ doc: 'doc:' + SHA + ':v', ...f1, faits: faitsGerant({ texte: sans, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
   assert.match(k.a_prouver[0].raison, /aucun solde imprimé/);
 });
@@ -141,13 +141,13 @@ test('lot 3d : montant hors colonne compté (base d\'un % exclue), nombre illisi
   const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
   const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1];
   assert.equal(j.hors_colonne, 2);
-  assert.equal(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].hors_colonne, 0, 'la base « 640,00 x 5% » n\'est pas comptée');
+  assert.equal(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].hors_colonne, 0, 'la base « 640,00 x 4% » n\'est pas comptée');
 });
 
 test('lot 3d : 2e compte rendu d\'un même mois non compté ; même PDF relu avec un autre texte = faits rangés repris', async () => {
   const { faits: l } = faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 });
   const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: l }, { doc: 'doc:b', ...f1, nom: '2025-11 - bis.pdf', faits: l }], SOURCE, new Date()).jeu[1];
-  assert.equal(j.totaux.solde.credit, 81200);
+  assert.equal(j.totaux.solde.credit, 76840);
   const faits = creerFaits(stockageMemoire());
   const d = { faits, source: SOURCE, lister: async () => ({ ok: true, sources: [{ id: 'gerant-x', annee: [f1], precedente: [] }] }), maintenant: new Date('2026-12-01T00:00:00Z') };
   assert.equal((await rangerGerant('jeton', 2025, 'gerant-x', { fichiers: [{ ...f1, octetsSha: SHA, texte: TEXTE }] }, d)).ok, true);
@@ -180,7 +180,7 @@ test('lot 3d bis : nombre non lu compté illisible ; ligne « controlee » seule
   const ok = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
   assert.ok(ok.lignes.filter((l) => l.sens === 'detail').every((l) => !l.controlee));
   assert.ok(ok.lignes.filter((l) => l.sens === 'debit').every((l) => l.controlee));
-  const faux = TEXTE.replace(pad('  Solde', 120, '812,00'), pad('  Solde', 120, '822,00'));
+  const faux = TEXTE.replace(pad('  Solde', 120, '768,40'), pad('  Solde', 120, '778,40'));
   assert.ok(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: faux, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1].lignes.every((l) => !l.controlee));
 });
 
@@ -194,7 +194,7 @@ test('lot 3d ter : étiquette suivie d\'un texte, au pluriel, entre parenthèses
 });
 
 test('lot 3d ter : montant sans séparateur de milliers lu ; signe imprimé (parenthèses, moins final) gardé', () => {
-  const t = TEXTE.replace(pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '296,00'), pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '1296,00'))
+  const t = TEXTE.replace(pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '296,00'), pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '1296,00'))
     .replace(pad('  Loyer', 106, '640,00'), pad('  Loyer', 106, '640,00') + '\n' + pad('  Avoir', 105, '(12,00)') + '\n' + pad('  Avoir', 105, '13,00-'));
   const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
   assert.ok(faits.some(([, v]) => v.montant === 129600));
@@ -227,25 +227,25 @@ test('lot 3d quinquies : nombre non lu sur une ligne d\'en-tête compté ; « pa
 });
 
 test('lot 3d sexies : espace fine ou apostrophe de milliers lue entière ; signes moins typographiques ; tiret isolé = illisible ; une décimale à point comptée ; totaux contrôlés', () => {
-  const remplacer = (/** @type {string} */ a, /** @type {string} */ b) => TEXTE.replace(pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '296,00'), pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, a)).replace(pad('  Solde', 120, '812,00'), pad('  Solde', 120, b));
+  const remplacer = (/** @type {string} */ a, /** @type {string} */ b) => TEXTE.replace(pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '296,00'), pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, a)).replace(pad('  Solde', 120, '768,40'), pad('  Solde', 120, b));
   for (const [a, sol] of [['1\u202f296,00', '−197,00'], ['1’296,00', '–197,00']]) {
     const { faits } = faitsGerant({ texte: remplacer(a, sol), octetsSha: SHA, ...f1 });
     assert.ok(faits.some(([, v]) => v.montant === 129600), a);
   }
   for (const a of ['- 296,00', '296,00 -']) {
-    const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: remplacer(a, '812,00'), octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
+    const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: remplacer(a, '768,40'), octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
     assert.ok(j.hors_colonne >= 1, a);
   }
   const j = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE.replace(pad('  Loyer', 106, '640,00'), pad('  Loyer', 106, '640,00') + '\n' + pad('  Divers', 106, '12.5')), octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
   assert.ok(j.hors_colonne >= 1);
   const ok = jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits: faitsGerant({ texte: TEXTE, octetsSha: SHA, ...f1 }).faits }], SOURCE, new Date()).jeu[1];
-  assert.equal(ok.totaux_controles.recette.detail, undefined, 'la ligne « Détail » ne vaut pas preuve'); assert.equal(ok.totaux_controles.depense.debit, 32800);
+  assert.equal(ok.totaux_controles.recette.detail, undefined, 'la ligne « Détail » ne vaut pas preuve'); assert.equal(ok.totaux_controles.depense.debit, 32160);
 });
 
 test('lot 3d septies : tout entourage non reconnu du montant (espaces spéciales, tabulation, tirets, « -€ », « €- », DB) = illisible, jamais lu', () => {
-  const ligneSerrure = pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '296,00');
+  const ligneSerrure = pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '296,00');
   for (const forme of ['1\u2003296,00', '1\t296,00', '1_296,00', '-€296,00', '296,00 €-', '296,00 DB', ':- 296,00', '\u2012296,00', '=- 296,00']) {
-    const t = TEXTE.replace(ligneSerrure, pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, forme));
+    const t = TEXTE.replace(ligneSerrure, pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, forme));
     const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
     assert.ok(!faits.some(([, v]) => v.montant === 29600 || v.montant === -29600 && !forme.includes('\u2012')), forme);
     assert.ok(jeuGerant(2025, [{ doc: 'doc:a', ...f1, faits }], SOURCE, new Date()).jeu[1].hors_colonne >= 1 || faits.some(([, v]) => v.montant === -29600), forme);
@@ -255,9 +255,9 @@ test('lot 3d septies : tout entourage non reconnu du montant (espaces spéciales
 });
 
 test('lot 3d octies : chiffre juste avant le montant (milliers coupés par des espaces) = illisible ; « code … chiffres » masqué ; suffixe DEB', () => {
-  const l = pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '296,00');
+  const l = pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '296,00');
   for (const forme of ['1  296,00', '1 1 296,00', '296,00 DEB', '296,00 débiteur', '-.  296,00']) {
-    const { faits } = faitsGerant({ texte: TEXTE.replace(l, pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, forme)), octetsSha: SHA, ...f1 });
+    const { faits } = faitsGerant({ texte: TEXTE.replace(l, pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, forme)), octetsSha: SHA, ...f1 });
     assert.ok(!faits.some(([, v]) => Math.abs(v.montant) === 29600 || v.montant === 129600), forme);
   }
   for (const e of ['Code 4821', 'Code garage 4821', 'Code du garage : 4821', 'Code de la porte :\n  ZZ4821X']) {
@@ -267,9 +267,18 @@ test('lot 3d octies : chiffre juste avant le montant (milliers coupés par des e
 });
 
 test('lot 3d nonies : chiffre puis séparateur puis espaces avant le montant = illisible', () => {
-  const l = pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, '296,00');
+  const l = pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, '296,00');
   for (const forme of ['1.  296,00', '1,  296,00', '1\'  296,00']) {
-    const { faits } = faitsGerant({ texte: TEXTE.replace(l, pad('              13/11/2025 SERRURIER - Remplacement verrou', 140, forme)), octetsSha: SHA, ...f1 });
+    const { faits } = faitsGerant({ texte: TEXTE.replace(l, pad('              17/11/2025 PLOMBIER - Remplacement joint', 140, forme)), octetsSha: SHA, ...f1 });
     assert.ok(!faits.some(([, v]) => Math.abs(v.montant) === 29600), forme);
+  }
+});
+
+test('lot 3e : étiquettes « Alarme » et « Sésame » masquées comme les autres identifiants', () => {
+  for (const [etiquette, v] of [['  Alarme :', '4711,25'], ['  Sésame :', '9876,50']]) {
+    const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n' + pad(etiquette, 106, v));
+    const { faits } = faitsGerant({ texte: t, octetsSha: SHA, ...f1 });
+    assert.ok(!JSON.stringify(faits).includes(v.slice(0, 4)), etiquette);
+    assert.ok(faits.some(([, x]) => x.champs && x.champs.nombres_masques === 1), etiquette);
   }
 });
