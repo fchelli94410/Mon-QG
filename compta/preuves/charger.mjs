@@ -79,6 +79,9 @@ export async function rangerFaitsReleves(an, envoi, textes, appel = appli, log =
   } catch (e) { log(`ÉCART faits des relevés : ${sansChiffre(/** @type {Error} */ (e).message)}`); return 1; }
 }
 
+/** requête du PDF d'un compte suivi (relevé, copie ou document suivi) */
+const requetePdf = (/** @type {string} */ compte, /** @type {string} */ id, suite = '') => `op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(id)}${suite}`;
+
 /**
  * Lot FCI-31b-1 : documents suivis de l'entité (relevés de factures des frais bancaires) rangés en faits (op documentsfaits,
  * api/_compta_faits_documents.js). Le serveur liste les fichiers ; seuls ceux qu'il demande (jamais rangés) sont téléchargés, lus
@@ -96,7 +99,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
     const compte = l.compte;
     let erreurs = 0;
     for (const f of l.fichiers) {
-      const p = await appel(`op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(f.id)}&document=${entite}`);
+      const p = await appel(requetePdf(compte, f.id, `&document=${entite}`));
       if (!p.ok) { erreurs++; continue; }
       const octets = Buffer.from(p.pdf, 'base64');
       const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
@@ -161,7 +164,7 @@ export function copieDe(x, lectures) {
 }
 
 /** PDF d'un relevé suivi (ou, lot Chelsy-35, d'une copie : « copie=1 », jamais chargée) par l'appli */
-const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(`op=pdf&compte=${encodeURIComponent(compte)}&id=${encodeURIComponent(id)}${copie ? '&copie=1' : ''}`);
+const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(requetePdf(compte, id, copie ? '&copie=1' : ''));
 
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
