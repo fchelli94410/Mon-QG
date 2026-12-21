@@ -184,7 +184,8 @@ const SANS_CONTRAT = { ref_contrat: null, periode_du: null, periode_au: null, me
 const dateIso = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
 /** lot 21 : { ref_contrat, periode_du, periode_au, mensualites } contrôlés sur le texte gardé, sinon tous null @param {any} p @param {string|null} texte */
 export function contratControle(p, texte) {
-  if (!texte || p.ref_contrat == null || p.ref_contrat === '') return SANS_CONTRAT;
+  // relecture 3 (MOYEN) : jamais sur un avoir (une pièce créditrice ne prouve pas des débits)
+  if (!texte || p.ref_contrat == null || p.ref_contrat === '' || p.type === 'avoir' || String(p.montant ?? '').trim().startsWith('-')) return SANS_CONTRAT;
   const ref = String(p.ref_contrat).trim();
   if (!/^[A-Za-z0-9]{5,40}$/.test(ref) || !/[0-9]/.test(ref)) return SANS_CONTRAT;
   if (!new RegExp(`(?<![A-Za-z0-9])${ref}(?![A-Za-z0-9])`, 'i').test(texte)) return SANS_CONTRAT;

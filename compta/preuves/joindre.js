@@ -123,7 +123,8 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
     else utiles.push(p);
   }
   // lot 21 : contrats à échéances mensuelles (référence, période et mensualités contrôlées sur le texte de la pièce)
-  const estContrat = (/** @type {any} */ p) => typeof p.ref_contrat === 'string' && p.ref_contrat.length >= 5 && dateOk(p.periode_du) && dateOk(p.periode_au)
+  // relecture 3 (MOYEN) : seule une pièce de dépense (montant positif, jamais un avoir) prouve des débits
+  const estContrat = (/** @type {any} */ p) => p.montant > 0 && p.type !== 'avoir' && typeof p.ref_contrat === 'string' && p.ref_contrat.length >= 5 && dateOk(p.periode_du) && dateOk(p.periode_au)
     && Array.isArray(p.mensualites) && p.mensualites.length > 0 && p.mensualites.every((m) => Number.isInteger(m) && m > 0);
   /** @type {Map<any, any[]>} */ const parContrat = new Map();
   for (const p of utiles) {
@@ -142,7 +143,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
     if (c.some((l) => (parLigneContrat.get(l.id) || 0) > 1)) { sans(p, `ambigu : contrat ${p.ref_contrat} : une ligne visée par plusieurs contrats`); continue; }
     if (!c.length) { sans(p, `contrat ${p.ref_contrat} : aucune ligne portant la référence au montant d’une mensualité dans la période ${p.periode_du} → ${p.periode_au}`); continue; }
     // relecture 2 (MOYEN) : l'avis ne prouve que ses échéances : lignes au plus une par mois de la période, somme au plus le montant de la pièce
-    const mois = Math.ceil((jour(p.periode_au) - jour(p.periode_du) + 1) / 30.44), somme = -c.reduce((t, l) => t + l.montant, 0);
+    const mois = Math.max(1, Math.round((jour(p.periode_au) - jour(p.periode_du) + 1) / 30.44)), somme = -c.reduce((t, l) => t + l.montant, 0);
     if (c.length > mois || somme > Math.abs(p.montant)) { sans(p, `ambigu : contrat ${p.ref_contrat} : ${c.length} ligne(s) pour ${mois} mois, somme au-delà du montant de la pièce ou trop de lignes`); continue; }
     const tri = [...c].sort((a, b) => parDate(a, b, dateLigne));
     for (const l of tri) prises.add(l.id);

@@ -133,3 +133,10 @@ test('relecture 2 : contratControle refuse une période de plus de 366 jours ou 
   assert.equal(contratControle({ ref_contrat: '1234567890', periode_du: '2026-06-07', periode_au: '2025-06-08', mensualites: ['15,86'] }, t).ref_contrat, null);
   assert.equal(contratControle({ ref_contrat: '1234567890', periode_du: '2025-06-08', periode_au: '2026-06-07', mensualites: ['15,86'] }, t).ref_contrat, '1234567890');
 });
+
+test('relecture 3 : un avoir (montant négatif) ne prouve jamais des débits par la règle contrat', () => {
+  const r = joindre([C('c', { type: 'avoir', montant: -5000 })], [L('juin', '2025-06-10', -1586, lib('06'))])[0];
+  assert.equal(r.ligne, null);
+  const t = 'contrat 1234567890 du 08/06/2025 au 07/06/2026 15,86';
+  assert.equal(contratControle({ type: 'avoir', montant: '-15,86', ref_contrat: '1234567890', periode_du: '2025-06-08', periode_au: '2026-06-07', mensualites: ['15,86'] }, t).ref_contrat, null);
+});
