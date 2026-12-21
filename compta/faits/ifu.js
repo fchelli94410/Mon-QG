@@ -107,7 +107,13 @@ export function faitsIfu(f) {
     if (seulMontant) { nombreAvant = { p, t }; continue; }
     // SIRET du payeur pour l'année imprimée (« N° SIRET au 31-12-AAAA  NNN NNN NNN NNNNN ») : 14 chiffres, blancs permis
     const s = /SIRET au 31[-/]12[-/] ?(\d{4})\s+(\d{3} ?\d{3} ?\d{3} ?\d{5})(?!\d)/i.exec(t);
-    if (s && (!f.an || Number(s[1]) === f.an)) { ajouter(p, { libelle_imprime: `SIRET au 31-12-${s[1]}`, reference: s[2].replace(/ /g, ''), periode_imprimee: s[1], champs: { rubrique: 'siret' } }); continue; }
+    if (s && (!f.an || Number(s[1]) === f.an)) {
+      ajouter(p, { libelle_imprime: `SIRET au 31-12-${s[1]}`, reference: s[2].replace(/ /g, ''), periode_imprimee: s[1], champs: { rubrique: 'siret' } });
+      // relecture 6 (FAIBLE) : le reste de la ligne du SIRET passe aussi par la garde
+      const g = garde(t.replace(s[0], ' ').replace(/\s{2,}/g, ' '));
+      if (g) orphelins.push({ ...g, valeur: null, p: p + 1, t });
+      continue;
+    }
     const t1 = t.replace(/\s{2,}/g, ' ');
     const l = lecteur && lecteur.find((x) => x.re.test(t1));
     // relecture 5 (GRAVE) : après une case vide, toute ligne non lue qui porte un chiffre (hors codes et dates) est gardée illisible
@@ -131,14 +137,8 @@ export function faitsIfu(f) {
     // garde : une case jugée suivie d'un nombre sur une ligne que le lecteur ne connaît pas (« 2CK  249 » du formulaire)
     // relecture 41b (GRAVE) : toute ligne non reconnue qui porte un code de case jugée (« 2TR » ou « TR » seul, avant ou après
     // le montant) ET un nombre est gardée ; seul le montant qui redit la valeur lue est accepté, le reste est illisible
-    const o = /(?:^|\s)(?:2 ?)?(DC|TR|BH|CK)(?=\s|$)/.exec(t1);
-    // nombres de la ligne, codes de case (« 2 UU », « 2DH ») et dates (« 27/09/2017 ») retirés ; « NEANT » compte pour 0
-    const sans = o ? retirer(t1) : '';
-    const re = /(?:^|\s)(NEANT|-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?=\s|$)/g;
-    const n = o ? [...sans.matchAll(re)].map((x) => x[1]) : [];
-    // relecture 5 (GRAVE) : tout chiffre restant compte ; un seul montant lu exactement donne sa valeur, sinon illisible (null)
-    const exact = n.length === 1 && !/\d/.test(sans.replace(re, ' '));
-    if (o && (n.length || /\d/.test(sans))) orphelins.push({ case: `2${o[1]}`, valeur: exact ? centimes(n[0]) : null, p, t: t1 });
+    const g = garde(t1);
+    if (g) orphelins.push({ ...g, p, t: t1 });
   }
   // un montant imprimé hors des lignes du lecteur est accepté seulement s'il redit le montant lu (copie du formulaire) ;
   // sinon il est rangé illisible (à prouver) : jamais un montant de l'IFU oublié en silence
@@ -180,7 +180,28 @@ export function lectureIfu(/** @type {[string, any][]} */ faits) {
 
 /** arrondi à l'euro le plus proche, 0,50 compte pour 1 (feuille de route, section D) ; sur la valeur absolue (prélèvement imprimé en négatif) */
 /** ligne sans codes de case (« 2 UU », « 2DH »), dates (« 27/09/2017 ») ni renvois de note (« (2) ») : ce qui reste de chiffres est un montant possible */
-const retirer = (/** @type {string} */ t) => t.replace(/(?:^|\s)\d ?[A-Z]{2}(?=[\s,.;:)]|$)/g, ' ').replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\(\d{1,2}\)/g, ' ');
+// relecture 6 : codes jugés seulement sous la forme « 2XX » / « 2 XX » (« 5 TR » = montant 5 puis code TR, jamais retiré) ;
+// les autres codes (« 2 UU », « 2DH ») sous toute forme
+const FIN = '(?=[\\s,.;:)]|$)';
+const CODE_JUGE = new RegExp(`(?:^|[\\s(,])(?:2 ?)?(DC|TR|BH|CK)${FIN}`, 'i');
+const retirer = (/** @type {string} */ t) => t.replace(new RegExp(`(?:^|[\\s(,])2 ?(?:DC|TR|BH|CK)${FIN}`, 'gi'), ' ').replace(new RegExp(`(?:^|[\\s(,])\\d ?(?!DC|TR|BH|CK)[A-Z]{2}${FIN}`, 'g'), ' ').replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\(\d{1,2}\)/g, ' ');
+const MONTANT = /(?:^|\s)(NEANT|-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?=\s|$)/g;
+/**
+ * Garde d'une ligne que le lecteur ne connaît pas : un code de case jugée (« 2TR », « (2TR) », « TR », minuscules de l'OCR)
+ * ET un chiffre restant (hors codes, dates, renvois de note) = montant possible ; valeur lue seulement si un seul montant exact.
+ * « 2 TR » espacé sans autre montant est ambigu (montant 2 ou code) : illisible.
+ * @returns {{ case: string, valeur: number | null } | null}
+ */
+function garde(/** @type {string} */ t1) {
+  const o = CODE_JUGE.exec(t1);
+  if (!o) return null;
+  const sans = retirer(t1);
+  const n = [...sans.matchAll(MONTANT)].map((x) => x[1]);
+  const ambigu = /(?:^|[\s(,])2 (?:DC|TR|BH|CK)(?=[\s,.;:)]|$)/i.test(t1) && !n.length;
+  if (!n.length && !/\d/.test(sans) && !ambigu) return null;
+  const exact = n.length === 1 && !/\d/.test(sans.replace(MONTANT, ' '));
+  return { case: `2${o[1].toUpperCase()}`, valeur: exact ? centimes(n[0]) : null };
+}
 const trie = (/** @type {Record<string, number>} */ o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
 export const euros = (/** @type {number} */ c) => Math.floor((Math.abs(c) + 50) / 100);
 

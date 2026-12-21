@@ -283,3 +283,13 @@ test('action 41b (relecture 5) : montants en formats rares (€ collé, point de
   const e = jeu([doc(ifuUn(), 'montants-preremplis', 'un').d, doc(ifuDeux(undefined, '12.50'), 'recap-interets', 'deux').d]);
   assert.deepEqual(e.a_prouver, []); assert.equal(e.complet, false);
 });
+
+test('action 41b (relecture 6) : code collé à une ponctuation ou en minuscules, « 5 TR », « 2 TR » ambigu, reste de la ligne du SIRET : jamais perdus', () => {
+  for (const v of ['Revenus à reporter (2TR) 99,00', 'case 2TR: 99,00', '2TR. 99,00', 'Intérêts perçus 5 TR', 'autre 2tr 99,00', 'Intérêts perçus 2 TR']) {
+    const f = doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f;
+    assert.ok(f.aProuver.some((a) => a.cle === '2TR'), v);
+  }
+  assert.deepEqual(doc(ifuDeux() + '\nAutres crédits 2 CK NEANT voir 2 UU', 'recap-interets', 'deux').f.aProuver, [], 'code espacé avec son montant : lu');
+  const siret = doc(ifuDeux().replace('222222222 00022', '222222222 00022   2TR 40,00'), 'recap-interets', 'deux').f;
+  assert.ok(siret.aProuver.some((a) => a.cle === '2TR'));
+});
