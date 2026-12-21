@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lireReleveAssureur, faitsReleveAssureur, lectureAssureur } from '../compta/faits/releve-assureur.js';
-import { jugerBanqueEntite, reglesDe, PAR_TOTAL_CONTRAT, RAISONS } from '../compta/faits/banque-entite.js';
+import { jugerBanqueEntite, reglesDe, PAR_TOTAL_CONTRAT, RAISONS, raisonFamille } from '../compta/faits/banque-entite.js';
 import { entreeDe, rangerDocuments, annuelsControles } from '../api/_compta_faits_documents.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 
@@ -115,9 +115,9 @@ test('FCI31e1-7 : famille 4 : une ligne de plus → tout le groupe à prouver ; 
   assert.match(juge(LIG, [ASS([])]).p1.raison, /aucun relevé ni attestation du contrat lu et contrôlé/);
   // n° imprimé suivi de chiffres qui ne sont pas l'année de l'exercice : pas du contrat
   const autre = [PR('q1', '2025-01-06', -2500, 'RA0000000000119999')]; // inventé
-  assert.equal(juge(autre, [ASS([D1])]).q1.raison, RAISONS[4]);
+  assert.equal(juge(autre, [ASS([D1])]).q1.raison, raisonFamille(4, CFG, 2025));
   // ligne sans n° de contrat (AXA) : raison de la famille inchangée (lot 31e-2)
-  assert.equal(juge([L('x', '2025-01-03', -100, '03.01 Prlv AXA France Vie SA')], [ASS([D1])]).x.raison, RAISONS[4]); // inventé
+  assert.equal(juge([L('x', '2025-01-03', -100, '03.01 Prlv AXA France Vie SA')], [ASS([D1])]).x.raison, raisonFamille(4, CFG, 2025)); // inventé
 });
 
 test('FCI31e1-8 : relecture 1 : autre référence « 2 lettres + 12 chiffres » sans document = ignorée ; milliers en espace fine', () => {

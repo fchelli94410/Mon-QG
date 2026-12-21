@@ -270,7 +270,14 @@
           "couverture": "annuelle",
           "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année)."
         }
-      ]
+      ],
+      "recherches": {
+        "2025": {
+          "3": "OneDrive, mails et base cherchés le 21/12/2026 : aucun appel, échéancier ni attestation Urssaf de l’exercice ; urssaf.fr non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)",
+          "4": "OneDrive (dossier de l’assureur et dossiers de la société), mails et base cherchés le 21/12/2026 : aucun appel ni attestation de l’assureur pour ces lignes",
+          "5": "déclarations CA3 déposées de l’exercice cherchées dans OneDrive et les mails le 21/12/2026 : introuvables ; avis CFE et IS : recherche non notée ; impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
+        }
+      }
     },
     "CHELSY": {
       "comptes": [
