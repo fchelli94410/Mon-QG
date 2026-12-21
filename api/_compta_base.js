@@ -36,7 +36,7 @@ import { finAnnee, VERSION_FIN } from '../compta/preuves/fin-annee.js';
 import { liasse2033B, VERSION_LIASSE, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
 import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
-import { relierGerants, partDuLot } from '../compta/preuves/gerants.js';
+import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js';
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { memeBien } from './_meme_bien.js'; // lot 31 : déplacé dans un module commun (aussi utilisé par le jeu « nuits »)
@@ -391,8 +391,8 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   const pieces = await piecesDeLAnnee(depot, an);
   // lot 26 : pièces sans paiement en banque payées par un gérant (comptes rendus contrôlés, source complète seulement)
   const g = await gerantsDe(depot, an);
-  const parts = await partsDesLots(depot, pieces);
-  const liens = relierGerants({ pieces, liens: joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS }), gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts });
+  const periodes = new Map(), parts = await partsDesLots(depot, pieces, SOURCES_INTER, periodes); // lot 35 : périodes imprimées des appels
+  const liens = relierGerants({ pieces, liens: joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS }), gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts, periodes });
   await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])) });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
@@ -460,15 +460,16 @@ async function gerantsDe(depot, an) {
  * lot 27 : part du lot géré imprimée sur chaque appel de fonds commun (config/intermediaires.json › source.lotCopro { bien, lot, source }),
  * lue dans le texte gardé de la pièce (texte-piece:<empreinte>) ; jamais un pourcentage calculé. @param {any} depot @param {any[]} pieces
  */
-export async function partsDesLots(depot, pieces, sources = SOURCES_INTER) {
+export async function partsDesLots(depot, pieces, sources = SOURCES_INTER, /** @type {Map<string, string>|null} */ periodes = null) {
   /** @type {Map<string, { montant: number, mois: string, source: string }>} */ const out = new Map();
   const lots = (sources || []).filter((/** @type {any} */ x) => x && x.lotCopro).map((/** @type {any} */ x) => ({ ...x.lotCopro, src: x.id })).filter((/** @type {any} */ x) => x && x.bien && /^\d+$/.test(String(x.lot)) && typeof x.source === 'string' && x.source.trim().length >= 20);
   for (const p of pieces || []) {
     const l = lots.find((/** @type {any} */ x) => net(x.bien) === net(p.bien || p.bien_du_dossier));
-    if (!l || p.type !== 'appel-fonds' || !p.empreinte_fichier) continue;
-    const t = await depot.etatLire(CLE_TEXTE + p.empreinte_fichier);
-    // relecture 1 : texte complet seulement (un texte coupé ne prouve ni « un seul montant » ni « un seul mois »)
-    const q = t && t.complet === true && typeof t.texte === 'string' ? partDuLot(t.texte, String(l.lot)) : null;
+    if ((!l && !periodes) || p.type !== 'appel-fonds' || !p.empreinte_fichier) continue;
+    const t = await depot.etatLire(CLE_TEXTE + p.empreinte_fichier), complet = t && t.complet === true && typeof t.texte === 'string';
+    // relecture 1 : texte complet seulement (un texte coupé ne prouve ni « un seul montant » ni « un seul mois », ni une seule période)
+    const per = periodes && complet ? periodeImprimee(t.texte) : null; if (per && periodes) periodes.set(p.cle, per);
+    const q = l && complet ? partDuLot(t.texte, String(l.lot)) : null;
     if (q) out.set(p.cle, { ...q, source: l.src });
   }
   return out;

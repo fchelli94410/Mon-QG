@@ -21,10 +21,14 @@
 //    un pourcentage calculé) et mois de l'appel imprimé (« APPEL DE FONDS DU jj/mm/aaaa ») = mois écrit sur la ligne du gérant
 //    (« Appel de fonds Fev 25 »), même bien, ligne du gérant qui déclare le lot, une seule ligne et une seule pièce (règle
 //    « gerant-1:lot ») ; le lien garde la part payée et le reste (jamais « payée en entier »).
+// Lot 35 (action 13 de la feuille de route) :
+//  - mois écrit sur la ligne du gérant aussi en « Appel de Fonds Juin 2025 » et « Appel de Fonds 01/07/2025 » ; un trimestre n'est pas un mois ;
+//  - part du lot aussi dans la présentation « tableau par lot … Total du lot x € » + « Appel de fonds du 01 <mois> aaaa » ;
+//  - règle « gerant-1:periode » : même période imprimée sur la pièce et sur la ligne du gérant, même montant, une ligne et une pièce.
 import { motsDuVendeur, net, TYPES_DEPENSE, libellesVendeurs } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 
-export const VERSION_GERANTS = 'gerants-2';
+export const VERSION_GERANTS = 'gerants-3';
 // relecture du lot 26 : noms de métier, jamais seuls la preuve d'un vendeur (en plus des mots de métier du lot 23)
 export const METIERS = new Set(['peinture', 'peintre', 'plomberie', 'plombier', 'electricite', 'electricien', 'menage', 'nettoyage', 'chauffage', 'chauffagiste',
   'serrurerie', 'serrurier', 'entretien', 'depannage', 'cuisine', 'cuisines', 'menuiserie', 'menuisier', 'carrelage', 'carreleur', 'maconnerie', 'macon',
@@ -36,33 +40,79 @@ const cle = (/** @type {any} */ x) => net(x).replace(/ /g, '');
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => (Date.parse(a) - Date.parse(b)) / 864e5;
 const dateDe = (/** @type {any} */ l) => (/^\d{4}-\d\d-\d\d$/.test(String(l.date || '')) ? l.date : /^\d{4}-\d\d$/.test(String(l.periode || '')) ? `${l.periode}-01` : null);
 
-const MOIS = [['janvier', 1], ['fevrier', 2], ['avril', 4], ['juillet', 7], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['decembre', 12], ['janv', 1], ['jan', 1], ['fevr', 2], ['fev', 2], ['mars', 3], ['mar', 3], ['avr', 4], ['mai', 5], ['juin', 6], ['juil', 7],
+const MOIS = [['janvier', 1], ['fevrier', 2], ['avril', 4], ['juillet', 7], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['decembre', 12], ['janv', 1], ['jan', 1], ['fevr', 2], ['fev', 2], ['mars', 3], ['mar', 3], ['avr', 4], ['mai', 5], ['juin', 6], ['juill', 7], ['juil', 7],
   ['aout', 8], ['sept', 9], ['sep', 9], ['oct', 10], ['nov', 11], ['dec', 12]];
-/** mois écrit sur une ligne de gérant « Appel de fonds Fev 25 » → « 2025-02 » ; illisible → null @param {any} libelle */
-export function moisDuLibelle(libelle) {
-  const m = /\bappel de fonds ([a-z]+) (?:20)?(\d\d)\b/.exec(net(libelle));
-  if (!m) return null;
-  const x = MOIS.find(([n]) => n === m[1]);
-  return x ? `20${m[2]}-${String(x[1]).padStart(2, '0')}` : null;
-}
 /**
- * part d'un lot imprimée sur un appel de fonds commun à plusieurs lots et mois de l'appel ; un seul montant et un seul mois, sinon null
+ * mois écrit sur une ligne de gérant → « aaaa-mm » ; illisible → null. Formes lues (lot 27, puis lot 35) : « Appel de fonds Fev 25 »,
+ * « Appel de Fonds Juin 2025 », « Appel de Fonds 01/07/2025 » (1er du mois seulement). Un trimestre (« 2ème Trim 25 ») n'est pas un
+ * mois : null (jamais deviné). @param {any} libelle
+ */
+export function moisDuLibelle(libelle) {
+  const t = net(libelle);
+  // relecture lot 35 : une période (« 01/09/2025 au 30/11/2025 ») n'est pas un mois ; deux mois sur la ligne : illisible
+  const d = /\bappel de fonds (?:du )?01 (\d\d) (20\d\d)\b(?! au\b)/.exec(t);
+  // relecture 2 : après le mois lu, un autre mois écrit ou une autre date (jj/mm) rend la ligne illisible
+  const autre = (/** @type {string} */ r) => MOIS.some(([n]) => new RegExp(`\\b${n}\\b`).test(r)) || /\b\d\d \d\d\b/.test(r);
+  if (d) return Number(d[1]) >= 1 && Number(d[1]) <= 12 && !autre(t.slice(d.index + d[0].length)) ? `${d[2]}-${d[1]}` : null;
+  const m = /\bappel de fonds ([a-z]+) (?:(20\d\d)|(\d\d))\b(?! au\b)/.exec(t);
+  if (!m || autre(t.slice(m.index + m[0].length))) return null;
+  const x = MOIS.find(([n]) => n === m[1]);
+  return x ? `${m[2] || `20${m[3]}`}-${String(x[1]).padStart(2, '0')}` : null;
+}
+const MOIS_LONGS = new Map([['janvier', 1], ['fevrier', 2], ['mars', 3], ['avril', 4], ['mai', 5], ['juin', 6], ['juillet', 7], ['aout', 8], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['decembre', 12]]);
+const MONTANT = '(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})*,\\d\\d)\\s*€';
+/**
+ * part d'un lot imprimée sur un appel de fonds commun à plusieurs lots et mois de l'appel ; un seul montant et un seul mois, sinon null.
+ * Deux présentations du syndic : « Total de charges - Appartement (Lot 76) : x € » + « APPEL DE FONDS DU 01/mm/aaaa » (lot 27) ;
+ * tableau par lot « 76  Provision … » terminé par « Total du lot x € » + « Appel de fonds du 01 <mois> aaaa » (lot 35 : le lot d'un
+ * total est le numéro en tête des lignes de son bloc, tous identiques, sinon le bloc est illisible).
  * @param {any} texte @param {string} lot @returns {{ montant: number, mois: string }|null}
  */
 export function partDuLot(texte, lot) {
   const t = String(texte || '');
   if (!/^\d+$/.test(String(lot))) return null;
-  const ms = [...t.matchAll(new RegExp(`Total de charges\\s*-\\s*[^()\\n]{1,40}\\(Lot ${lot}\\)\\s*:\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})*,\\d\\d)\\s*€`, 'g'))];
-  const ds = new Set([...t.matchAll(/APPEL DE FONDS\s+DU\s+\d\d\/(\d\d)\/(\d{4})/g)].map((d) => `${d[2]}-${d[1]}`));
-  if (ms.length !== 1 || ds.size !== 1) return null;
-  return { montant: Number(ms[0][1].replace(/[^\d]/g, '')), mois: [...ds][0] };
+  const ms = [...t.matchAll(new RegExp(`Total de charges\\s*-\\s*[^()\\n]{1,40}\\(Lot ${lot}\\)\\s*:\\s*${MONTANT}`, 'g'))].map((m) => m[1]);
+  // lot 35 : blocs « Total du lot »
+  const blocs = t.split(/Total du lot/);
+  for (let i = 1; i < blocs.length; i++) {
+    const m = new RegExp(`^[ \\t]*${MONTANT}`).exec(blocs[i]);
+    // relecture lot 35 : toute ligne « n texte » ou « Lot n texte » du bloc compte (le 1er bloc commence au tableau s'il est titré)
+    const bloc = i === 1 && blocs[0].includes('Détails de vos charges') ? blocs[0].slice(blocs[0].indexOf('Détails de vos charges')) : blocs[i - 1];
+    // relecture 2 : tout « Lot n » du bloc, et tout numéro en tête de ligne qui n'est pas un montant (« 8 - Cave », « 8. Cave »)
+    // relecture 3 : aussi « Lot nº 8 », « Lot : 8 », « Lot-8 », « Box 8 », « n°8 », « (8) » ; une ligne de tantièmes « 7 / 10000 » n'est pas un lot
+    const nums = [...bloc.matchAll(/^[ \t]*(?:N\s*[°ºo]\s*)?(\d+)(?![\d,]|[ \t]*\d|\.\d|[ \t]*\/)/gm), ...bloc.matchAll(/(?:\b(?:lots?|box|cave|parking)\b\s*[.:\-]?\s*(?:n\s*[°ºo]\s*)?|\bn\s*[°º]\s*|\()(\d+)\b(?![,.]\d)/gi)].map((x) => x[1]);
+    if (m && nums.length && nums.every((n) => n === nums[0]) && nums[0] === String(lot)) ms.push(m[1]);
+  }
+  const ds = new Set([...t.matchAll(/APPEL DE FONDS\s+DU\s+\d\d\/(\d\d)\/(\d{4})/gi)].map((d) => `${d[2]}-${d[1]}`));
+  // relecture 2 : sans tenir compte des majuscules ; un appel daté d'un autre jour que le 1er : illisible
+  for (const d of t.matchAll(/Appel de fonds\s+du\s+(\d\d)\s+([a-zéû]+)\s+(\d{4})/gi)) {
+    const n = d[1] === '01' ? MOIS_LONGS.get(net(d[2])) : null;
+    ds.add(n ? `${d[3]}-${String(n).padStart(2, '0')}` : 'illisible');
+  }
+  if (ms.length !== 1 || ds.size !== 1 || ds.has('illisible')) return null;
+  return { montant: Number(ms[0].replace(/[^\d]/g, '')), mois: [...ds][0] };
 }
-
 /**
- * @param {{ pieces: any[], liens: any[], gerants: { source: string, complet: boolean, lignes: any[] }[], biens?: any[], fenetre?: [number, number], alias?: any[], parts?: Map<string, { montant: number, mois: string, source?: string }> }} e
+ * lot 35 : période imprimée sur une pièce (« du 01/09/2025 au 30/11/2025 ») → « 2025-09-01/2025-11-30 » ; aucune ou plusieurs
+ * périodes différentes → null. @param {any} texte
+ */
+export function periodeImprimee(texte) {
+  // relecture 2 : toute écriture d'un intervalle de dates compte (« au », « AU », « jusqu'au », « - », « à », coupée par un retour) ;
+  // une année sur 2 chiffres n'est pas lue : la période est illisible
+  // relecture 3 : dates « 1/09/2025 », « 01.09.2025 », « 01-09-2025 » et « a » sans accent comptent aussi ; début après fin : illisible
+  const ps = new Set([...String(texte || '').matchAll(/\b(\d{1,2})([/.-])(\d\d)\2(\d{2,4})\s*(?:au|jusqu.au|-|–|à|a)\s*(\d{1,2})([/.-])(\d\d)\6(\d{2,4})\b/gi)]
+    .map((m) => {
+      if (m[4].length !== 4 || m[8].length !== 4) return 'illisible';
+      const a = `${m[4]}-${m[3]}-${m[1].padStart(2, '0')}`, b = `${m[8]}-${m[7]}-${m[5].padStart(2, '0')}`;
+      return a <= b ? `${a}/${b}` : 'illisible';
+    }));
+  return ps.size === 1 && !ps.has('illisible') ? [...ps][0] : null;
+}
+/**
+ * @param {{ pieces: any[], liens: any[], gerants: { source: string, complet: boolean, lignes: any[] }[], biens?: any[], fenetre?: [number, number], alias?: any[], parts?: Map<string, { montant: number, mois: string, source?: string }>, periodes?: Map<string, string> }} e
  * @returns {any[]} les liens reçus, ceux des pièces payées par un gérant complétés de { gerant: { source, faits }, regle, raison: null }
  */
-export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-31, 120], alias = [], parts = new Map() }) {
+export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-31, 120], alias = [], parts = new Map(), periodes = new Map() }) {
   const al = libellesVendeurs(alias);
   const nomsBiens = new Set((biens || []).flatMap((b) => [b.id, b.nom, b.nomCourt]).filter(Boolean).flatMap((n) => net(n).split(' ')));
   const lignes = (gerants || []).filter((g) => g && g.complet === true).flatMap((g) => (g.lignes || [])
@@ -91,12 +141,32 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
   for (const p of libres) {
     const c = /** @type {any[]} */ (cands.get(p.cle));
     if (!c.length) continue;
+    // relecture 2 du lot 35 : période imprimée sur la pièce et sur la ligne, différentes : jamais la même dépense
+    const per = periodes && periodes.get(p.cle);
+    // relecture 3 : la période ne retire jamais une ligne pour en rendre une autre unique ; elle peut seulement refuser la ligne unique
+    const ok = (/** @type {any} */ l) => !(per && periodeImprimee(l.libelle) && periodeImprimee(l.libelle) !== per);
     const exact = c.filter((l) => l.montant === p.montant);
-    if (exact.length === 1 && prisAuMontant.get(exact[0].fait) === 1) poser(p, exact, 'gerant-1:ligne');
-    else if (!exact.length && c.length <= 4 && c.every((l) => pris.get(l.fait) === 1) && c.reduce((s, l) => s + l.montant, 0) === p.montant && new Set(c.map((l) => l.source)).size === 1) poser(p, c, 'gerant-1:acomptes');
+    if (exact.length === 1 && prisAuMontant.get(exact[0].fait) === 1 && ok(exact[0])) poser(p, exact, 'gerant-1:ligne');
+    else if (!exact.length && c.length <= 4 && c.every((l) => pris.get(l.fait) === 1 && ok(l)) && c.reduce((s, l) => s + l.montant, 0) === p.montant && new Set(c.map((l) => l.source)).size === 1) poser(p, c, 'gerant-1:acomptes');
   }
   // lot 27 : une ligne déjà prise par une pièce ne sert plus à une autre règle
   const utilisee = (/** @type {any} */ l) => [...res.values()].some((r) => r.gerant.faits.includes(l.fait));
+  // lot 35 : même période imprimée sur la pièce (« du 01/09/2025 au 30/11/2025 ») et sur la ligne du gérant, au même montant ; une
+  // seule ligne et une seule pièce (départage deux appels de même montant que la règle « ligne » laisse)
+  /** @type {Map<string, any[]>} */ const parPeriode = new Map();
+  for (const p of libres) {
+    const per = periodes && periodes.get(p.cle);
+    if (!per || res.has(p.cle)) continue;
+    parPeriode.set(p.cle, /** @type {any[]} */ (cands.get(p.cle)).filter((l) => l.montant === p.montant && !utilisee(l) && periodeImprimee(l.libelle) === per));
+  }
+  const prisPeriode = new Map();
+  for (const ls of parPeriode.values()) for (const l of ls) prisPeriode.set(l.fait, (prisPeriode.get(l.fait) || 0) + 1);
+  for (const [k, ls] of parPeriode) {
+    const p = libres.find((x) => x.cle === k);
+    // relecture lot 35 : une autre pièce candidate de la ligne au même montant, sans période lue, n'est pas écartée : aucune
+    const rivale = ls.length === 1 && libres.some((x) => x.cle !== k && !res.has(x.cle) && x.montant === ls[0].montant && !(periodes && periodes.get(x.cle)) && /** @type {any[]} */ (cands.get(x.cle)).includes(ls[0]));
+    if (ls.length === 1 && prisPeriode.get(ls[0].fait) === 1 && !rivale) poser(p, ls, 'gerant-1:periode');
+  }
   // lot 27 : pièces d'un même fichier (2 au moins, même vendeur, même bien, aucune encore reliée) payées par une seule ligne à leur somme
   /** @type {Map<string, any[]>} */ const parFichier = new Map();
   for (const p of libres) if (p.fichier && !res.has(p.cle)) parFichier.set(p.fichier, [...(parFichier.get(p.fichier) || []), p]);
