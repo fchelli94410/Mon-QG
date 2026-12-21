@@ -17,6 +17,15 @@ async function octetsDe(/** @type {string} */ at, /** @type {string} */ fichier)
   if (!r.ok) throw new Error(`OneDrive ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
+/** octets d'un fichier OneDrive par son identifiant ; null si absent */
+async function octetsItem(/** @type {string} */ at, /** @type {string} */ id) {
+  const r = await fetch(`${GRAPH}/items/${encodeURIComponent(id)}/content`, { headers: { Authorization: `Bearer ${at}` } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`OneDrive ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+/** lot 30 : signature des tableaux rangés (prêt, document et empreinte) : change dès qu'un tableau change @param {Record<string, any>} docs */
+export const signaturePrets = (docs) => crypto.createHash('sha256').update(Object.keys(docs).sort().map((k) => `${k}:${docs[k].fichier}:${docs[k].sha256}`).join('|')).digest('hex');
 /** noms des plaquettes du même exercice plus récentes (date AAAA-MM-JJ du nom) que celle du juge */
 export function plusRecentes(/** @type {string[]} */ noms, /** @type {any} */ cfg) {
   const nomJuge = String(cfg.fichier).split('/').pop() || '', dateJuge = nomJuge.slice(0, 10), motif = String(cfg.motif || '').toLowerCase();
@@ -63,16 +72,17 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
   if (doc === 'pret') {
     // lot 30 : tableau d'amortissement d'un prêt (texte -layout) rangé dans base-juge-prets:<an> (un document par prêt)
     const t = (cfg.prets || []).find((/** @type {any} */ x) => x && x.pret === pret);
-    if (!t || !t.fichier) return { ok: true, absent: true, raison: 'tableau non déclaré pour ce prêt' };
-    const octets = await octetsDe(at, t.fichier);
+    const ref = t && (t.fichier || t.item); // item = identifiant OneDrive (nom de fichier qui porterait un montant : dépôt public)
+    if (!ref) return { ok: true, absent: true, raison: 'tableau non déclaré pour ce prêt' };
+    const octets = t.fichier ? await octetsDe(at, t.fichier) : await octetsItem(at, String(t.item));
     if (!octets) return { ok: false, erreur: 'tableau introuvable dans OneDrive' };
     const sha = crypto.createHash('sha256').update(octets).digest('hex'), cle = `base-juge-prets:${an}`, tous = (await depot.etatLire(cle)) || { docs: {} };
-    if (vide) return tous.docs && tous.docs[pret] && tous.docs[pret].sha256 === sha ? { ok: true, deja: true } : { ok: true, deja: false, nom: t.fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
+    if (vide) return tous.docs && tous.docs[pret] && tous.docs[pret].sha256 === sha && tous.docs[pret].fichier === ref ? { ok: true, deja: true } : { ok: true, deja: false, nom: String(ref).split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
     if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
     if (typeof corps.texte !== 'string' || !corps.texte.length || corps.texte.length > 200000) return { ok: false, erreur: 'texte du tableau absent ou trop long' };
-    const docs = { ...(tous.docs || {}), [pret]: { fichier: t.fichier, sha256: sha, texte: corps.texte, le: new Date().toISOString() } };
+    const docs = { ...(tous.docs || {}), [pret]: { fichier: ref, sha256: sha, texte: corps.texte, le: new Date().toISOString() } };
     // signature : change dès qu'un tableau change (la liasse calculée avant devient « à vérifier »)
-    const sig = crypto.createHash('sha256').update(Object.keys(docs).sort().map((k) => `${k}:${docs[k].sha256}`).join('|')).digest('hex');
+    const sig = signaturePrets(docs);
     await depot.etatEcrire(cle, { docs, sig });
     const relu = await depot.etatLire(cle);
     if (!relu || !relu.docs || !relu.docs[pret] || relu.docs[pret].sha256 !== sha) throw new Error('tableau non relu après écriture');

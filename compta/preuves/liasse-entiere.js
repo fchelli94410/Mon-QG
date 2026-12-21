@@ -86,7 +86,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
       // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
       const soldes = Object.fromEntries(Object.entries(comptesFec).map(([c, x]) => [c, x.credit - x.debit]));
       const ctl = prets ? controlePrets({ an, ...prets, soldes }) : [];
-      if (!ctl.length) cs.push({ cause: 'aucun prêt au classement (config/classement.json › prets) : case 156 non contrôlée' });
+      if (!ctl.length) cs.push({ cause: prets ? 'aucun prêt au classement (config/classement.json › prets) : case 156 non contrôlée' : 'prêts non fournis au contrôle : case 156 non contrôlée' });
       for (const x of ctl) { st.push(x.statut); cs.push(x); }
     }
     if (k === '084' && sansCompte51 && v(a, '084') !== 0) { st.push('controle-different'); cs.push({ cause: 'disponibilités lues alors que le FEC n’a aucun compte de banque (comptes bancaires mixtes)' }); }

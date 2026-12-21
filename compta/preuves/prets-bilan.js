@@ -12,20 +12,22 @@ const colonnes = (/** @type {string} */ l) => l.trim().split(/\s{2,}/);
  * Lecteurs par mise en page de banque : date de la ligne et capital restant dû imprimé.
  * ca : « ECHEANCE[ DIFFEREE] jj/mm/aaaa … restant » (dernier montant de la ligne ; « PAUSE » sans montant = ligne d'information) ;
  * lcl : « ECH jj/mm/aaaa amortissement intérêts assurance frais échéance capital-restant intérêts-différés total » (8 montants).
- * @type {Record<string, (l: string) => { date: string, crd: number, differes: number } | null>}
+ * Une ligne qui commence comme une échéance (type et date reconnus) mais dont les montants ne se lisent pas rend
+ * { illisible: true } : le tableau entier devient illisible (relecture lot 30, G1), jamais la ligne sautée.
+ * @type {Record<string, (l: string) => { date: string, crd: number, differes: number } | { illisible: true, date: string } | null>}
  */
 export const LECTEURS_PRETS = {
   ca: (l) => {
     const m = /^\s*ECHEANCE(?: DIFFEREE)?\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
     if (!m) return null;
     const c = colonnes(l), der = c[c.length - 1];
-    return NB.test(der) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(der), differes: 0 } : null;
+    return NB.test(der) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(der), differes: 0 } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
   },
   lcl: (l) => {
     const m = /^\s*ECH\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
     if (!m) return null;
     const c = colonnes(l).slice(1);
-    return c.length === 8 && c.every((x) => NB.test(x)) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(c[5]), differes: cent(c[6]) } : null;
+    return c.length === 8 && c.every((x) => NB.test(x)) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(c[5]), differes: cent(c[6]) } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
   },
 };
 const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
@@ -39,8 +41,11 @@ const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:
 export function lireCapitalRestant(texte, lecteur, an) {
   const lire = Object.hasOwn(LECTEURS_PRETS, lecteur) ? LECTEURS_PRETS[lecteur] : null;
   if (!lire) return { ok: false, raison: 'mise en page de tableau inconnue' };
-  const lignes = String(texte || '').split('\n').map(lire).filter((x) => x !== null);
-  if (!lignes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
+  const brutes = String(texte || '').split('\n').map(lire).filter((x) => x !== null);
+  if (!brutes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
+  const mal = brutes.find((x) => 'illisible' in x);
+  if (mal) return { ok: false, raison: `échéance du ${mal.date} aux montants illisibles (colonnes non séparées) : tableau illisible` };
+  const lignes = /** @type {{ date: string, crd: number, differes: number }[]} */ (brutes);
   if (lignes.some((x) => !dateReelle(x.date))) return { ok: false, raison: 'date d’échéance impossible sur le tableau' };
   const fin = `${an}-12-31`;
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
@@ -62,7 +67,7 @@ export function lireCapitalRestant(texte, lecteur, an) {
 export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts }) {
   return (prets || []).map((p) => {
     const comptes = Array.isArray(p.comptes) ? p.comptes : [];
-    const fec = comptes.length ? comptes.reduce((t, c) => t + (soldes[c] || 0), 0) : null;
+    const fec = comptes.length ? comptes.reduce((t, c) => t + (soldes[c] || 0), 0) : null; // compte absent du FEC = solde nul
     const base = { pret: p.id, comptes, fec };
     if (!comptes.length) return { ...base, statut: 'a-prouver', cause: 'prêt sans compte d’emprunt au FEC du cabinet (absent du bilan) : part du bien à prouver' };
     const t = (tableaux || []).find((x) => x && x.pret === p.id);
@@ -73,6 +78,7 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
     }
     const l = lus && lus[p.id];
     if (!l || typeof l.texte !== 'string') return { ...base, statut: 'illisible', cause: 'tableau pas encore lu par le robot « Classement »' };
+    if ((l.fichier || null) !== (t.fichier || t.item || null)) return { ...base, statut: 'illisible', cause: 'tableau rangé ≠ tableau déclaré (config changée) : à relire par le robot « Classement »' };
     const r = lireCapitalRestant(l.texte, t.lecteur, an);
     if (!r.ok) return { ...base, statut: 'illisible', cause: r.raison };
     const taux = t.quotePart ? quotesParts[t.quotePart].taux : 1;

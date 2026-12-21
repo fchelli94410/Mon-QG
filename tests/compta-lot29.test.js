@@ -115,7 +115,7 @@ test('2033-A, 2033-C, 2033-D, 39 C : valeurs du FEC, statuts, contrôles lus, ac
   assert.equal(c('028').cabinet, 1000); assert.equal(c('030').cabinet, 600); assert.equal(c('156').cabinet, 700);
   assert.equal(c('030').statut, 'correspondance-a-verifier', 'juge fictif 400, FEC 600'); assert.equal(c('028').statut, 'a-prouver'); assert.equal(c('120').cabinet, 200);
   assert.ok(r.cases.filter((/** @type {any} */ x) => x.formulaire === '2033-A' && !CODES_RENVOIS.includes(x.case) && !['correspondance-a-verifier', 'illisible', 'controle-different'].includes(x.statut)).every((/** @type {any} */ x) => x.statut === 'a-prouver'));
-  assert.match(c('156').causes.map((/** @type {any} */ x) => x.cause).join(), /aucun prêt au classement/);
+  assert.match(c('156').causes.map((/** @type {any} */ x) => x.cause).join(), /case 156 non contrôlée/);
   assert.equal(c('436').cabinet, 1000); assert.equal(c('436').statut, 'illisible', 'page 2033-C non lue');
   assert.equal(c('606').statut, 'illisible'); assert.equal(c('606').cabinet, 0);
   assert.deepEqual(['39C-B', '39C-C', '39C-D', '39C-G', '39C-H'].map((k) => c(k).cabinet), [30, 0, 30, 30, 0]);

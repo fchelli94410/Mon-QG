@@ -199,13 +199,14 @@ async function main() {
   }
   // lot 30 : tableaux d'amortissement des prêts déclarés (case 156) : texte -layout envoyé avec l'empreinte des octets
   const cfgLiasse = (JSON.parse(readFileSync(new URL('config/liasses-deposees.json', RACINE), 'utf8')).lmnp || {})[String(AN)] || {};
-  for (const t of (cfgLiasse.prets || []).filter((/** @type {any} */ x) => x && x.fichier)) {
+  for (const t of (cfgLiasse.prets || []).filter((/** @type {any} */ x) => x && (x.fichier || x.item))) {
     try {
       const q = `op=liassejuge&an=${AN}&doc=pret&pret=${encodeURIComponent(t.pret)}`;
       let lp = await appli(q, {});
       if (lp.ok && !lp.deja && !lp.absent) {
         const octets = Buffer.from(lp.contenu, 'base64'), sha = crypto.createHash('sha256').update(octets).digest('hex');
-        lp = sha !== lp.empreinte ? { ok: false, erreur: 'empreinte fausse' } : await appli(q, { octetsSha: sha, texte: texteDuPdf(octets).slice(0, 200000) });
+        const texte = sha === lp.empreinte ? texteDuPdf(octets) : '';
+        lp = sha !== lp.empreinte ? { ok: false, erreur: 'empreinte fausse' } : texte.length > 200000 ? { ok: false, erreur: 'texte du tableau trop long' } : await appli(q, { octetsSha: sha, texte });
       }
       console.log(lp.ok ? `tableau de prêt (${t.pret}) : ${lp.absent ? 'non déclaré' : lp.deja ? 'déjà rangé, rien relu' : 'rangé'}` : `tableau de prêt (${t.pret}) : non rangé (${sansChiffre(lp.erreur)})`);
     } catch (e) { console.log(`tableau de prêt (${t.pret}) : non rangé (${sansChiffre(/** @type {any} */ (e).message)})`); }

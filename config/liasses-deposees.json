@@ -27,9 +27,10 @@
         {
           "pret": "le-havre-lcl",
           "lecteur": "lcl",
-          "fichier": "01 - Immobilier/11.LMNP/111-Le Havre - Raspail/1 - Achat, prêt et gros travaux/2026-11 - LH Pret LCL 83700 - Tableau amortissement (édité le 03-11-2026).pdf",
           "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : le report de deux échéances (juin et juillet) accordé par la banque est ignoré, le capital remboursé au FEC est trop haut",
-          "source": "tableau après report d'échéance du 12/06/2025 et tableau édité le 03/11/2026 (étape 5, prets-2025.md)"
+          "source": "tableau après report d'échéance du 12/06/2025 et tableau édité le 03/11/2026 (étape 5, prets-2025.md)",
+          "item": "01FRNT2NLMHYPDV6AC7FDIMJTX44HFH6PW",
+          "document": "tableau d'amortissement LCL du Havre édité le 03/11/2026 (dossier « 111-Le Havre - Raspail/1 - Achat, prêt et gros travaux » ; nom du fichier non recopié : il porte un montant)"
         },
         {
           "pret": "courbevoie-ca-1",
@@ -50,5 +51,5 @@
       ]
     }
   },
-  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré."
+  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau quand son nom porte un montant."
 }
