@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 # lot FCI-30 : OCR des relevés scannés
+      - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
       - name: Juger (et charger si demandé)
         env:
           AN: ${{ inputs.an }}

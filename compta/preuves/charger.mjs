@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
+import { texteOffice } from '../faits/texte-office.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -91,7 +92,31 @@ const requetePdf = (/** @type {string} */ compte, /** @type {string} */ id, suit
  * @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log]
  * @param {(octets: Buffer) => string} [texteDe] @param {(octets: Buffer) => string} [ocr]
  */
-export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes) {
+/** lot FCI-31c-2a : texte d'un ancien document Word (.doc) par catdoc (paquet du robot, gratuit) */
+export const texteDuDoc = (/** @type {Buffer} */ octets) => execFileSync('catdoc', ['-w', '-d', 'utf-8'], { input: octets, maxBuffer: 16 * 1024 * 1024 }).toString('utf8');
+
+/**
+ * Lot FCI-31c-2a : texte d'un document selon son extension, ou { nonLu } (raison en liste fermée, api/_compta_faits_documents.js
+ * NON_LUS) : PDF = pdftotext puis OCR si scan ; CSV = texte ; docx/xlsx/xlsm = XML du zip (compta/faits/texte-office.js) ; doc =
+ * catdoc ; autre extension = « format non lu » ; outil absent (ENOENT) = « outil absent » ; échec de lecture = « fichier illisible ».
+ * Jamais un texte vide envoyé comme lu.
+ * @param {Buffer} octets @param {string} nom @param {{ pdf?: (o: Buffer) => string, ocr?: (o: Buffer) => string, doc?: (o: Buffer) => string }} [outils]
+ * @returns {{ texte: string, origine?: 'ocr' } | { nonLu: string }}
+ */
+export function texteDocument(octets, nom, outils = {}) {
+  const ext = ((/\.([a-z0-9]{1,5})$/i.exec(String(nom)) || ['', ''])[1]).toLowerCase();
+  try {
+    if (ext === 'csv') return { texte: octets.toString('utf8') };
+    if (ext === 'pdf') { const t = (outils.pdf || texteDuPdf)(octets); return estScan(t) ? { texte: (outils.ocr || texteOcrColonnes)(octets), origine: 'ocr' } : { texte: t }; }
+    if (ext === 'docx' || ext === 'xlsx' || ext === 'xlsm') return { texte: texteOffice(octets, ext) };
+    if (ext === 'doc') { const t = (outils.doc || texteDuDoc)(octets); return t.trim() ? { texte: t } : { nonLu: 'fichier illisible' }; }
+    return { nonLu: 'format non lu' };
+  } catch (e) {
+    return { nonLu: /** @type {any} */ (e).code === 'ENOENT' ? 'outil absent' : 'fichier illisible' };
+  }
+}
+
+export async function rangerFaitsDocuments(an, entite, appel = appli, log = console.log, texteDe = texteDuPdf, ocr = texteOcrColonnes, doc = texteDuDoc) {
   try {
     const l = await appel(`op=documents&an=${an}&entite=${entite}`);
     if (!l.ok) { log(l.erreur === 'entité sans documents suivis' ? 'documents : aucun suivi pour cette entité' : `ÉCART documents : ${sansChiffre(l.erreur)}`); return l.erreur === 'entité sans documents suivis' ? 0 : 1; }
@@ -104,7 +129,7 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
       /** @type {Map<string, { octets: Buffer, nom: string }>} */ const octetsDe = new Map();
       let erreurs = 0;
       for (const f of e.fichiers) {
-        const p = await appel(requetePdf(e.compte, f.id, `&document=${entite}&entree=${encodeURIComponent(e.id)}`));
+        const p = await appel(requetePdf(e.compte, f.id, `&document=${entite}&entree=${encodeURIComponent(e.id)}&an=${an}`));
         if (!p.ok) { erreurs++; continue; }
         const octets = Buffer.from(p.pdf, 'base64');
         const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
@@ -119,14 +144,12 @@ export async function rangerFaitsDocuments(an, entite, appel = appli, log = cons
         r = await appel(q, { documents: meta.map((m) => {
           if (!demandes.has(m.empreinte)) return m;
           const { octets, nom } = /** @type {{ octets: Buffer, nom: string }} */ (octetsDe.get(m.empreinte));
-          if (/\.csv$/i.test(nom)) return { ...m, texte: octets.toString('utf8') };
-          const t = texteDe(octets);
-          return estScan(t) ? { ...m, texte: ocr(octets), origine: 'ocr' } : { ...m, texte: t };
+          return { ...m, ...texteDocument(octets, nom, { pdf: texteDe, ocr, doc }) };
         }) });
       }
       if (!r.ok || (Array.isArray(r.aLire) && r.aLire.length)) { log(`ÉCART documents ${e.id} : ${sansChiffre(r.erreur || 'documents toujours demandés après envoi')}`); ecarts = 1; continue; }
       const c = r.classement || {};
-      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.complet ? ', complet' : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
+      log(`documents ${e.id} : ${r.documents} lu(s) en base, ${r.lus} lu(s) une fois, ${r.aProuver} à prouver, ${r.trous} trou(s), ${r.manquants} manquant(s)${r.nonLus ? `, ${r.nonLus} non lu(s)` : ''}${r.horsMotif ? `, ${r.horsMotif} hors motif` : ''}${r.complet ? ', complet' : ''}${derniere ? ` ; classement : ${c.ok ? `${c.reliees} reliée(s) dont ${c.relieesParTotal ?? 0} par total annuel, ${c.aProuver} à prouver, ${c.sansLigne ?? c.facturesSansLigne} document(s) sans ligne` : sansChiffre(c.erreur)}` : ''}`);
       if (erreurs || !r.complet) ecarts = 1;
     }
     return ecarts;

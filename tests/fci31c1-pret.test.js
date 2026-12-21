@@ -77,8 +77,8 @@ test('FCI31c1-3 : entrée pret-pge (dossier sans année, couverture contrat), au
   assert.ok(new RegExp(e.motif).test('2021-05-04 - Avenant PGE CA avec tableau d\'amortissement - FCI.pdf'));
   assert.ok(!new RegExp(e.motif).test('2021-05-04 - Contrat PGE CA - FCI.pdf'));
   assert.ok(!/\d{5,}/.test(JSON.stringify(e)));
-  assert.deepEqual(entreesDe('FCI').map((x) => x.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge']);
-  for (const x of entreesDe('FCI')) assert.ok(['mensuelle', 'annuelle', 'contrat'].includes(x.couverture));
+  assert.deepEqual(entreesDe('FCI').map((x) => x.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge', 'frais']); // lot FCI-31c-2a : + notes de frais
+  for (const x of entreesDe('FCI')) assert.ok(['mensuelle', 'annuelle', 'contrat', 'aucune'].includes(x.couverture));
   assert.equal(nomJeuDocuments('FCI', 'pret-pge'), 'documents-fci-pret-pge');
 });
 
@@ -155,9 +155,9 @@ test('FCI31c1-6 : dossier de l\'entrée : une seule liste, chemin exact ; télé
 
 test('FCI31c1-7 : op=pdf passe le dossier de l\'entrée', () => {
   const src = fs.readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("u.get('copie') === '1', dc ? dc.motif : null, dc ? dc.dossier : null);"));
+  assert.ok(src.includes("u.get('copie') === '1', dc ? dc.motif : null, dc && md ? md.dossierEntree(dc, anPdf) : null, !!(dc && dc.sousDossiers));")); // lot FCI-31c-2a : dossier {an}
   const d = fs.readFileSync(new URL('../api/_compta_faits_documents.js', import.meta.url), 'utf8');
-  assert.match(d, /telechargerReleve\(a, cfg\.compte, id, false, cfg\.motif, cfg\.dossier\)/);
+  assert.match(d, /telechargerReleve\(a, cfg\.compte, id, false, cfg\.motif, dossierEntree\(cfg, an\), !!cfg\.sousDossiers\)/); // lot FCI-31c-2a
 });
 
 // ---------- classement : famille 1 ----------
