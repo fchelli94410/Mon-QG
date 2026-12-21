@@ -25,21 +25,21 @@
 import { apparier, apparierGroupes } from './classement.js';
 import { motsDuVendeur, net } from './joindre.js';
 
-export const VERSION_ECARTS = 'ecarts-2';
+export const VERSION_ECARTS = 'ecarts-3';
 // mots de métier : jamais seuls la preuve du vendeur d'une écriture (lot 23)
 const MOTS_METIER = new Set(['gestion', 'immobilier', 'immobiliere', 'immo', 'syndic', 'copropriete', 'copro', 'assurance', 'assurances', 'finances', 'publiques',
   'publique', 'impots', 'impot', 'direction', 'generale', 'general', 'sip', 'tresor', 'cabinet', 'agence', 'location', 'locative', 'conseil', 'travaux',
   'entreprise', 'individuelle', 'renovation', 'batiment', 'mutuelle', 'banque', 'credit', 'sdc', 'syndicat', 'coproprietaires', 'asl', 'residence']);
-export const STATUTS_ECARTS = ['a-prouver', 'autre-etape'];
+export const STATUTS_ECARTS = ['explique', 'a-corriger', 'a-prouver', 'autre-etape'];
 
 const euros = (/** @type {number} */ c) => `${c < 0 ? '-' : ''}${(Math.abs(c) / 100).toFixed(2).replace('.', ',')} €`;
 const isoDe = (/** @type {any} */ d) => (/^\d{8}$/.test(String(d || '')) ? `${String(d).slice(0, 4)}-${String(d).slice(4, 6)}-${String(d).slice(6, 8)}` : (/^\d{4}-\d\d-\d\d$/.test(String(d || '')) ? String(d) : null));
 
 /**
  * @param {{ fec: { cle: string, journal?: string|null, date: string, compte: string, libelle?: string|null, debit: number, credit: number, piece_date?: string|null }[],
- *   lignes: any[], pieces: any[], liens: { piece: string, ligne: string|null, lignes?: string[] }[], cfg: any, an: number, sources?: any[], biens?: any[] }} e
+ *   lignes: any[], pieces: any[], liens: { piece: string, ligne: string|null, lignes?: string[] }[], cfg: any, an: number, sources?: any[], biens?: any[], decisions?: any[] }} e
  */
-export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], biens = [] }) {
+export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], biens = [], decisions = [] }) {
   const aDe = (/** @type {string} */ d) => String(d || '').startsWith(`${an}-`);
   const horsJuge = new Set(cfg.journauxHorsJuge || []), exclus = cfg.comptesExclus || {};
   const filtres = [];
@@ -158,6 +158,15 @@ export function ecartsFec({ fec, lignes, pieces, liens, cfg, an, sources = [], b
     const src = filtres.find((f) => f.re.source !== '(?:)' && f.re.test(String(pc.vendeur || '')));
     if (src) { ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'autre-etape', cause: `étape 3 : pièce de la source ${src.id} (jugée sur son relevé ou son compte rendu)` }); continue; }
     ecart({ cle: pc.cle, sens: 'piece', compte: null, date: pc.date, montant: pc.montant, libelle: pc.vendeur || null, piece: pc.cle, statut: 'a-prouver', cause: `pièce ${pc.vendeur} reliée à la banque, absente du FEC ${an} (aucune écriture au même montant, du jour de la pièce ou au vendeur dans son libellé)` });
+  }
+  // lot 24 : décisions d'expert (config/decisions-ecarts.json) : une décision ne vaut que si TOUS ses écarts « a-prouver » existent
+  // au centime (sauf « chacun » : écart par écart) ; règle et source écrites dans la cause ; jamais un écart créé ou retiré
+  for (const d of decisions || []) {
+    if (!d || d.an !== an || !STATUTS_ECARTS.includes(d.statut) || !d.regle || !d.source || !Array.isArray(d.ecarts) || !d.ecarts.length) continue;
+    const vus = d.ecarts.map((/** @type {any} */ x) => ecarts.find((e) => e.cle === x.cle && e.montant === x.montant && e.statut === 'a-prouver' && !e.decision));
+    // relecture lot 24 : « chacun » (écart par écart) seulement pour une question « a-prouver », jamais pour justifier
+    if ((!d.chacun || d.statut !== 'a-prouver') && vus.some((e) => !e)) continue;
+    for (const e of vus) if (e) Object.assign(e, { statut: d.statut, decision: d.id, cause: `${e.cause} → décision ${d.id} : ${d.regle} (source : ${d.source})` });
   }
   /** @type {Record<string, number>} */ const compte = Object.fromEntries(STATUTS_ECARTS.map((s) => [s, 0]));
   for (const x of ecarts) compte[x.statut]++;

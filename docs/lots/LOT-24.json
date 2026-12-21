@@ -1,0 +1,14 @@
+{
+  "lot": "24",
+  "objet": "Étape 7 : décisions d'expert-comptable sur les écarts FEC (explique, a-corriger, questions), règle + source par écart (ecarts-3, config/decisions-ecarts.json)",
+  "auteur": "fil Claude « Relier les pièces LMNP 2025 à la banque » (session_01VeurisxNyUUQDMC9j3SD3k)",
+  "relecteur": "agents relecteurs indépendants a0a59a2fc3bc9f702, a7562d9f3e7349fde (non), aceefb18c4a1fc6f5 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "99da680264a23fbe30f5086bca195cde63ca3b7b",
+  "relu": "89b95ca28b15d2c923b2096775261787e35bda4c",
+  "rapport": "docs/lots/LOT-24-relecture.md",
+  "rapport_sha256": "83ac9ad4ae76d31e90b72ad2066834969f9bbd0c94ab1f4d8962e4107619d15f",
+  "tests": "tests/compta-lot22.test.js (lots 22-24), config, valeurs-en-dur, cartographie ; npm test complet sur 89b95ca : 5 038 tests, 1 échec (cartographie : index du nouveau fichier de config) corrigé dans docs/INDEX-FICHIERS.md, test relancé à 0 échec",
+  "restes": "MINEUR : clé en double dans une décision non testée."
+}

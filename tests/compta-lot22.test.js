@@ -11,7 +11,7 @@
 // Rangé dans base-ecarts:<an> avec les liens, rendu par chercher_base table ecarts (filtres theme = compte, statut).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ecartsFec, VERSION_ECARTS } from '../compta/preuves/ecarts.js';
+import { ecartsFec, VERSION_ECARTS, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { noterPieces, chercherBase, rangerBanque, CLE_TEXTE } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { clePiece } from '../api/_verite.js';
@@ -23,7 +23,7 @@ const P = (cle, date, montant, extra = {}) => ({ cle, domaine: 'lmnp', type: 'fa
 const cfg = { fenetreJours: 366, journauxHorsJuge: ['AN'], comptesExclus: { '661100': 'intérêts jugés avec leur prêt' } };
 const un = (r, cle) => r.ecarts.find((e) => e.cle === cle);
 
-test('version', () => assert.equal(VERSION_ECARTS, 'ecarts-2'));
+test('version', () => assert.equal(VERSION_ECARTS, 'ecarts-3'));
 
 test('banque = FEC au centime : aucun écart ; ligne sans écriture et écriture sans ligne : a-prouver', () => {
   const r = ecartsFec({ fec: [F(1, '2025-03-01', '616100', 5000, 0), F(2, '2025-04-01', '616100', 7000, 0)], lignes: [B('b1', '2025-03-03', -5000, '616100'), B('b2', '2025-05-02', -900, '616100')], pieces: [], liens: [], cfg, an: 2025 });
@@ -74,7 +74,7 @@ test('compte exclu, journal hors juge, intermédiaire : expliqué avec la cause 
 test('produits : crédit du FEC = crédit de banque (signes) ; autre année ignorée', () => {
   const r = ecartsFec({ fec: [F(1, '2025-01-10', '706300', 0, 79900), F(2, '2024-12-10', '706300', 0, 79900)], lignes: [B('b1', '2025-01-10', 79900, '706300')], pieces: [], liens: [], cfg, an: 2025 });
   assert.equal(r.ecarts.length, 0);
-  assert.deepEqual(r.compte, { 'a-prouver': 0, 'autre-etape': 0 });
+  assert.deepEqual(r.compte, { explique: 0, 'a-corriger': 0, 'a-prouver': 0, 'autre-etape': 0 });
 });
 
 test('base : écarts rangés avec les liens et rendus par chercher_base table ecarts', async () => {
@@ -92,13 +92,13 @@ test('base : écarts rangés avec les liens et rendus par chercher_base table ec
   const r = await rangerBanque({ an: 2025, lignes: [B('b1', '2025-03-03', -5000, '616100')] }, { depot: d, porte: async () => {}, maintenant: () => '2025-12-20T10:00:00.000Z' });
   assert.equal(r.ok, true, JSON.stringify(r));
   const e = d.etat.get('base-ecarts:2025');
-  assert.equal(e.version, 'ecarts-2');
+  assert.equal(e.version, 'ecarts-3');
   assert.equal(e.ecarts.length, 1);
   const c = await chercherBase({ table: 'ecarts', an: 2025, theme: '616100' }, { depot: d });
   assert.equal(c.nombre, 1);
   assert.equal(c.lignes[0].cle, f2);
   assert.equal(c.somme_centimes, 7000);
-  assert.deepEqual(c.compte_ecarts, { 'a-prouver': 1, 'autre-etape': 0 });
+  assert.deepEqual(c.compte_ecarts, { explique: 0, 'a-corriger': 0, 'a-prouver': 1, 'autre-etape': 0 });
   assert.equal((await chercherBase({ table: 'ecarts', an: 2025, statut: 'autre-etape' }, { depot: d })).nombre, 0);
   assert.ok((await chercherBase({ table: 'ecarts', an: 2025, statut: 'faux' }, { depot: d })).erreur);
 });
@@ -268,4 +268,42 @@ test('relecture 3 lot 23 : sigle de syndic et numéro exigés', () => {
   const r2 = ecartsFec({ fec: [F(1, '2025-06-30', '614000', 30000, 0, 'APPEL SDC 144 T2')], lignes, pieces: [P('s', '2025-01-09', 30000, { vendeur: 'SDC 144' })], liens: [lien], cfg, an: 2025 });
   // même syndic, numéro compris : rapproché
   assert.equal(r2.comptes[0].egal, 30000);
+});
+
+test('lot 24 : décisions d’expert (règle + source), toutes ou rien, écart par écart si « chacun »', () => {
+  const base = { fec: [F(1, '2025-10-15', '635120', 90300, 0, 'TF VILLE 2025'), F(2, '2025-12-31', '614000', -5000, 0, 'REAFFECT')], lignes: [B('L', '2025-08-11', -90300, null, 'piece')],
+    pieces: [P('t', '2025-08-07', 90300, { vendeur: 'SIP AUTRE' })], liens: [{ piece: 't', ligne: 'L', regle: 'unique', raison: null }], cfg, an: 2025 };
+  const d1 = { id: 'tf', an: 2025, statut: 'explique', regle: 'même taxe', source: 'CGI art. 39', ecarts: [{ cle: 'f1', montant: 90300 }, { cle: 't', montant: 90300 }] };
+  const r = ecartsFec({ ...base, decisions: [d1] });
+  assert.deepEqual(r.ecarts.filter((x) => x.statut === 'explique').map((x) => x.cle).sort(), ['f1', 't']);
+  assert.match(r.ecarts.find((x) => x.cle === 'f1').cause, /décision tf : même taxe \(source : CGI art\. 39\)$/);
+  assert.equal(r.compte.explique, 2);
+  // un montant changé : la décision ne vaut plus pour aucun de ses écarts
+  const r2 = ecartsFec({ ...base, decisions: [{ ...d1, ecarts: [{ cle: 'f1', montant: 90300 }, { cle: 't', montant: 90301 }] }] });
+  assert.equal(r2.compte.explique, 0);
+  // sans source ou autre année : ignorée ; « chacun » : écart par écart
+  assert.equal(ecartsFec({ ...base, decisions: [{ ...d1, source: '' }] }).compte.explique, 0);
+  assert.equal(ecartsFec({ ...base, decisions: [{ ...d1, an: 2024 }] }).compte.explique, 0);
+  const q = { id: 'q', an: 2025, statut: 'a-prouver', chacun: true, regle: 'QUESTION', source: 'CGI', ecarts: [{ cle: 'f2', montant: -5000 }, { cle: 'absent', montant: 1 }] };
+  assert.match(ecartsFec({ ...base, decisions: [q] }).ecarts.find((x) => x.cle === 'f2').cause, /QUESTION/);
+});
+
+test('lot 24 : config/decisions-ecarts.json bien formée (règle, source, statut connu, montants entiers)', async () => {
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const c = req('../config/decisions-ecarts.json');
+  assert.ok(c._source && Array.isArray(c.decisions) && c.decisions.length);
+  for (const d of c.decisions) {
+    assert.ok(d.id && Number.isInteger(d.an) && STATUTS_ECARTS.includes(d.statut) && d.regle && d.source, d.id);
+    assert.ok(d.ecarts.length && d.ecarts.every((x) => typeof x.cle === 'string' && Number.isInteger(x.montant)), d.id);
+  }
+  assert.equal(new Set(c.decisions.map((d) => d.id)).size, c.decisions.length);
+});
+
+test('relecture lot 24 : « chacun » jamais pour expliquer ; statut a-corriger', () => {
+  const base = { fec: [F(1, '2025-12-31', '616100', 19054, 0, 'PNO')], lignes: [], pieces: [], liens: [], cfg, an: 2025 };
+  const d = { id: 'x', an: 2025, statut: 'explique', chacun: true, regle: 'r', source: 's', ecarts: [{ cle: 'f1', montant: 19054 }, { cle: 'absent', montant: 1 }] };
+  assert.equal(ecartsFec({ ...base, decisions: [d] }).compte.explique, 0);
+  const c = ecartsFec({ ...base, decisions: [{ ...d, chacun: false, statut: 'a-corriger', ecarts: [{ cle: 'f1', montant: 19054 }] }] });
+  assert.equal(c.compte['a-corriger'], 1);
 });
