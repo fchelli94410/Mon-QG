@@ -1,0 +1,85 @@
+// Lot 30 (21/12/2026, étape 6, case 156 de la 2033-A) : capital restant dû de chaque prêt à la fin de l'exercice, LU sur le
+// tableau d'amortissement de la banque (règle 6 du plan : jamais recalculé), comparé au solde de ses comptes 164 du FEC du cabinet.
+// Texte « pdftotext -layout » des tableaux rangé par le robot « Classement » (base-juge-prets:<an>, api/_compta_liasse_juge.js).
+// Fonctions pures.
+
+const NB = /^\d{1,3}(?:[ \u00a0]\d{3})*,\d{2}$/;
+const cent = (/** @type {string} */ s) => Math.round(Number(s.replace(/[ \u00a0]/g, '').replace(',', '.')) * 100);
+/** colonnes d'une ligne de tableau : séparées par 2 espaces ou plus (le séparateur de milliers est un espace seul) */
+const colonnes = (/** @type {string} */ l) => l.trim().split(/\s{2,}/);
+
+/**
+ * Lecteurs par mise en page de banque : date de la ligne et capital restant dû imprimé.
+ * ca : « ECHEANCE[ DIFFEREE] jj/mm/aaaa … restant » (dernier montant de la ligne ; « PAUSE » sans montant = ligne d'information) ;
+ * lcl : « ECH jj/mm/aaaa amortissement intérêts assurance frais échéance capital-restant intérêts-différés total » (8 montants).
+ * @type {Record<string, (l: string) => { date: string, crd: number, differes: number } | null>}
+ */
+export const LECTEURS_PRETS = {
+  ca: (l) => {
+    const m = /^\s*ECHEANCE(?: DIFFEREE)?\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
+    if (!m) return null;
+    const c = colonnes(l), der = c[c.length - 1];
+    return NB.test(der) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(der), differes: 0 } : null;
+  },
+  lcl: (l) => {
+    const m = /^\s*ECH\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
+    if (!m) return null;
+    const c = colonnes(l).slice(1);
+    return c.length === 8 && c.every((x) => NB.test(x)) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(c[5]), differes: cent(c[6]) } : null;
+  },
+};
+const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
+
+/**
+ * Capital restant dû au 31/12 de l'exercice : dernière échéance datée de l'exercice ou avant, à condition que le tableau
+ * continue après le 31/12 (sinon il peut s'arrêter avant la fin : illisible), ou que le restant soit nul (prêt soldé).
+ * @param {string} texte @param {string} lecteur @param {number} an
+ * @returns {{ ok: true, crd: number, differes: number, date: string } | { ok: false, raison: string }}
+ */
+export function lireCapitalRestant(texte, lecteur, an) {
+  const lire = Object.hasOwn(LECTEURS_PRETS, lecteur) ? LECTEURS_PRETS[lecteur] : null;
+  if (!lire) return { ok: false, raison: 'mise en page de tableau inconnue' };
+  const lignes = String(texte || '').split('\n').map(lire).filter((x) => x !== null);
+  if (!lignes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
+  if (lignes.some((x) => !dateReelle(x.date))) return { ok: false, raison: 'date d’échéance impossible sur le tableau' };
+  const fin = `${an}-12-31`;
+  for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
+  const avant = lignes.filter((x) => x.date <= fin), apres = lignes.filter((x) => x.date > fin);
+  if (!avant.length) return { ok: false, raison: 'aucune échéance de l’exercice ou d’avant sur le tableau' };
+  const der = avant[avant.length - 1];
+  if (!apres.length && der.crd !== 0) return { ok: false, raison: 'tableau arrêté avant la fin de l’exercice (aucune échéance après le 31/12)' };
+  return { ok: true, crd: der.crd, differes: der.differes, date: der.date };
+}
+
+/**
+ * Contrôle de la case 156 prêt par prêt. prets = config/classement.json › prets ({ id, comptes }) ; tableaux = config des tableaux
+ * de l'exercice (config/liasses-deposees.json › prets : { pret, lecteur, quotePart?, cause_ecart? }) ; lus = textes rangés
+ * ({ [pret]: { texte, sha256 } }) ; soldes = solde créditeur de chaque compte du FEC (centimes) ; quotesParts = config/classement.json.
+ * Statut par prêt : prouvee (restant lu = FEC au centime), a-corriger (écart expliqué par la cause écrite dans la config, avec sa
+ * source), a-prouver (écart sans cause, tableau non déclaré, quote-part non prouvée, prêt sans compte au FEC), illisible.
+ * @param {{ an: number, prets: any[], tableaux: any[], lus: Record<string, any>, soldes: Record<string, number>, quotesParts: Record<string, any> }} e
+ */
+export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts }) {
+  return (prets || []).map((p) => {
+    const comptes = Array.isArray(p.comptes) ? p.comptes : [];
+    const fec = comptes.length ? comptes.reduce((t, c) => t + (soldes[c] || 0), 0) : null;
+    const base = { pret: p.id, comptes, fec };
+    if (!comptes.length) return { ...base, statut: 'a-prouver', cause: 'prêt sans compte d’emprunt au FEC du cabinet (absent du bilan) : part du bien à prouver' };
+    const t = (tableaux || []).find((x) => x && x.pret === p.id);
+    if (!t) return { ...base, statut: 'a-prouver', cause: 'tableau d’amortissement non déclaré (config/liasses-deposees.json › prets)' };
+    if (t.quotePart) {
+      const q = (quotesParts || {})[t.quotePart];
+      if (!q || typeof q.taux !== 'number') return { ...base, statut: 'a-prouver', cause: 'quote-part du bien dans le prêt non prouvée en base (config quotesParts)' };
+    }
+    const l = lus && lus[p.id];
+    if (!l || typeof l.texte !== 'string') return { ...base, statut: 'illisible', cause: 'tableau pas encore lu par le robot « Classement »' };
+    const r = lireCapitalRestant(l.texte, t.lecteur, an);
+    if (!r.ok) return { ...base, statut: 'illisible', cause: r.raison };
+    const taux = t.quotePart ? quotesParts[t.quotePart].taux : 1;
+    const crd = Math.round(r.crd * taux), ecart = crd - (fec || 0);
+    const lu = { ...base, crd, date: r.date, differes: r.differes, ecart, sha256: l.sha256 || null };
+    if (ecart === 0) return { ...lu, statut: 'prouvee', cause: 'capital restant dû lu sur le tableau = solde du FEC au centime' };
+    if (t.cause_ecart && t.source) return { ...lu, statut: 'a-corriger', cause: String(t.cause_ecart), source: String(t.source) };
+    return { ...lu, statut: 'a-prouver', cause: 'capital restant dû lu sur le tableau ≠ solde du FEC, écart sans cause écrite' };
+  });
+}

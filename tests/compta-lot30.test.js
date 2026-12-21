@@ -1,0 +1,104 @@
+// Lot 30 (21/12/2026) : capital restant dû des prêts lu sur les tableaux d'amortissement, contrôle de la case 156 (2033-A).
+// Données fictives (aucun montant réel : dépôt public).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { lireCapitalRestant, controlePrets, LECTEURS_PRETS } from '../compta/preuves/prets-bilan.js';
+import { liasseEntiere } from '../compta/preuves/liasse-entiere.js';
+import { rangerJugeLiasse, pretsPourLiasse } from '../api/_compta_liasse_juge.js';
+import { depotMemoire } from '../api/_pieces.js';
+
+const ca = (/** @type {string} */ type, /** @type {string} */ d, /** @type {string} */ reste) => `${type.padEnd(33)}${d}       1,0000        100,00    90,00                        10,00                                           ${reste}`;
+const lcl = (/** @type {string} */ d, /** @type {string} */ reste, cols = 8) => `ECH ${d}  ${['90,00', '10,00', '0,00', '0,00', '100,00', reste, '0,00', reste].slice(0, cols).map((x) => x.padStart(12)).join('  ')}`;
+const TCA = ['Caractéristiques du prêt', ca('ECHEANCE', '05/11/2030', '1 200,00'), 'PAUSE                            05/12/2030     TEMPORAIRE', ca('ECHEANCE DIFFEREE', '05/12/2030', '1 210,00'), ca('ECHEANCE', '05/01/2031', '1 110,00')].join('\n');
+
+test('tableau Crédit Agricole : dernière échéance de l\'exercice, échéance différée comprise, ligne de pause ignorée', () => {
+  assert.deepEqual(lireCapitalRestant(TCA, 'ca', 2030), { ok: true, crd: 121000, differes: 0, date: '2030-12-05' });
+  assert.equal(LECTEURS_PRETS.ca('PAUSE   05/12/2030   TEMPORAIRE'), null);
+});
+
+test('tableau LCL : 8 colonnes, capital restant = 6e montant, intérêts différés = 7e ; autre nombre de colonnes = rien lu', () => {
+  const t = [lcl('13/12/2030', '2 345,67'), lcl('13/01/2031', '2 255,67')].join('\n');
+  assert.deepEqual(lireCapitalRestant(t, 'lcl', 2030), { ok: true, crd: 234567, differes: 0, date: '2030-12-13' });
+  assert.equal(LECTEURS_PRETS.lcl(lcl('13/12/2030', '2 345,67', 7)), null);
+  assert.equal(lireCapitalRestant(lcl('13/12/2030', '1,00', 7), 'lcl', 2030).ok, false);
+});
+
+test('tableau illisible : arrêté avant le 31/12, hors ordre, date impossible, aucune échéance, mise en page inconnue ; soldé = 0 lu', () => {
+  const raison = (/** @type {string} */ t, l = 'ca') => /** @type {any} */ (lireCapitalRestant(t, l, 2030)).raison;
+  assert.match(raison(ca('ECHEANCE', '05/11/2030', '1 200,00')), /arrêté avant/);
+  assert.deepEqual(lireCapitalRestant(ca('ECHEANCE', '05/11/2030', '0,00'), 'ca', 2030), { ok: true, crd: 0, differes: 0, date: '2030-11-05' });
+  assert.match(raison([ca('ECHEANCE', '05/12/2030', '9,00'), ca('ECHEANCE', '05/11/2030', '10,00'), ca('ECHEANCE', '05/01/2031', '8,00')].join('\n')), /ordre/);
+  assert.match(raison([ca('ECHEANCE', '31/02/2030', '9,00'), ca('ECHEANCE', '05/01/2031', '8,00')].join('\n')), /impossible/);
+  assert.match(raison('rien'), /aucune échéance/);
+  assert.match(raison(ca('ECHEANCE', '05/01/2031', '8,00')), /aucune échéance de l’exercice/);
+  assert.match(raison(TCA, 'autre'), /inconnue/);
+});
+
+const PRETS = [{ id: 'p1', comptes: ['164001'] }, { id: 'p2', comptes: ['164002'] }, { id: 'p3', comptes: ['164003'] }, { id: 'p4', comptes: [] }, { id: 'p5', comptes: ['164005'] }, { id: 'p6', comptes: ['164006'] }, { id: 'p7', comptes: ['164007'] }];
+const TABLEAUX = [{ pret: 'p1', lecteur: 'ca' }, { pret: 'p2', lecteur: 'ca', cause_ecart: 'pause ignorée', source: 'accord de pause' }, { pret: 'p3', lecteur: 'ca' },
+  { pret: 'p5', lecteur: 'ca', quotePart: 'q' }, { pret: 'p6', lecteur: 'ca', cause_ecart: 'sans source' }, { pret: 'p7', lecteur: 'ca' }];
+const LUS = { p1: { texte: TCA, sha256: 's1' }, p2: { texte: TCA }, p3: { texte: TCA }, p5: { texte: TCA }, p6: { texte: TCA }, p7: { texte: 'rien' } };
+
+test('contrôle par prêt : égal = prouvée, écart avec cause et source = à corriger, sinon à prouver ; non lu, sans compte, quote-part', () => {
+  const r = controlePrets({ an: 2030, prets: PRETS, tableaux: TABLEAUX, lus: LUS, soldes: { 164001: 121000, 164002: 120000, 164003: 120000, 164005: 1, 164006: 1 }, quotesParts: { q: { taux: null } } });
+  const s = Object.fromEntries(r.map((x) => [x.pret, x]));
+  assert.equal(s.p1.statut, 'prouvee'); assert.equal(s.p1.ecart, 0); assert.equal(s.p1.sha256, 's1');
+  assert.equal(s.p2.statut, 'a-corriger'); assert.equal(s.p2.ecart, 1000); assert.equal(s.p2.source, 'accord de pause');
+  assert.equal(s.p3.statut, 'a-prouver'); assert.match(s.p3.cause, /sans cause/);
+  assert.equal(s.p4.statut, 'a-prouver'); assert.match(s.p4.cause, /sans compte/);
+  assert.equal(s.p5.statut, 'a-prouver'); assert.match(s.p5.cause, /quote-part/);
+  assert.equal(s.p6.statut, 'a-prouver', 'cause sans source = écart non expliqué');
+  assert.equal(s.p7.statut, 'illisible');
+  const q = controlePrets({ an: 2030, prets: [PRETS[4]], tableaux: TABLEAUX, lus: LUS, soldes: { 164005: 60500 }, quotesParts: { q: { taux: 0.5 } } });
+  assert.equal(q[0].statut, 'prouvee', 'quote-part prouvée appliquée au restant lu'); assert.equal(q[0].crd, 60500);
+  const nonLu = controlePrets({ an: 2030, prets: [PRETS[0]], tableaux: TABLEAUX, lus: {}, soldes: {}, quotesParts: {} });
+  assert.equal(nonLu[0].statut, 'illisible');
+  assert.equal(controlePrets({ an: 2030, prets: [PRETS[0]], tableaux: [], lus: LUS, soldes: {}, quotesParts: {} })[0].statut, 'a-prouver', 'tableau non déclaré');
+});
+
+const E = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit, journal = 'OD', date = '2030-12-31') => ({ compte, debit, credit, journal, date, libelle_compte: compte });
+const FEC = [E('706000', 0, 100000), E('606000', 50000, 0), E('108000', 0, 50000), E('164001', 0, 121000, 'AN', '2030-01-01'), E('164002', 0, 120000, 'AN', '2030-01-01')];
+const CFG = createRequire(import.meta.url)('../config/liasse_is.json');
+
+test('case 156 : causes prêt par prêt dans la liasse ; le pire statut gagne', () => {
+  const b = { cases: [], etat39c: {} };
+  const c156 = (/** @type {any} */ prets) => liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: {}, prec39c: null, accuseOk: true, prets }).cases.find((/** @type {any} */ x) => x.case === '156');
+  const ok = c156({ prets: PRETS.slice(0, 1), tableaux: TABLEAUX, lus: LUS, quotesParts: {} });
+  assert.equal(ok.causes.find((/** @type {any} */ x) => x.pret === 'p1').statut, 'prouvee');
+  const deux = c156({ prets: PRETS.slice(0, 3), tableaux: TABLEAUX, lus: LUS, quotesParts: {} });
+  assert.deepEqual(deux.causes.filter((/** @type {any} */ x) => x.pret).map((/** @type {any} */ x) => x.statut), ['prouvee', 'a-corriger', 'a-prouver']);
+  assert.equal(c156({ prets: PRETS.slice(0, 1), tableaux: TABLEAUX, lus: {}, quotesParts: {} }).statut, 'illisible', 'tableau non lu');
+  assert.match(c156(null).causes.map((/** @type {any} */ x) => x.cause).join(), /aucun prêt au classement/);
+});
+
+test('robot : tableau d\'un prêt servi puis rangé (empreinte contrôlée) dans base-juge-prets, signature qui suit les tableaux', async () => {
+  const octets = Buffer.from('%PDF tableau'), sha = (await import('node:crypto')).createHash('sha256').update(octets).digest('hex');
+  const cfg = createRequire(import.meta.url)('../config/liasses-deposees.json').lmnp['2025'];
+  const t = cfg.prets.find((/** @type {any} */ x) => x.fichier);
+  const avant = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async () => ({ ok: true, status: 200, arrayBuffer: async () => octets }));
+  try {
+    const d = depotMemoire([]);
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'pret', t.pret)).empreinte, sha);
+    assert.equal((await rangerJugeLiasse('j', 2025, { octetsSha: 'autre', texte: 'x' }, d, 'pret', t.pret)).ok, false);
+    assert.equal((await rangerJugeLiasse('j', 2025, { octetsSha: sha, texte: 'x'.repeat(200001) }, d, 'pret', t.pret)).ok, false);
+    assert.equal((await rangerJugeLiasse('j', 2025, { octetsSha: sha, texte: TCA }, d, 'pret', t.pret)).rangee, true);
+    const v = d.etat.get('base-juge-prets:2025');
+    assert.equal(v.docs[t.pret].sha256, sha); assert.match(v.sig, /^[0-9a-f]{64}$/);
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'pret', t.pret)).deja, true);
+    assert.equal((await rangerJugeLiasse('j', 2025, {}, d, 'pret', 'inconnu')).absent, true);
+    assert.equal(pretsPourLiasse(2025, v).lus[t.pret].texte, TCA);
+    assert.ok(pretsPourLiasse(2025, v).prets.length > 0);
+  } finally { globalThis.fetch = avant; }
+});
+
+test('config : chaque tableau déclaré nomme un prêt du classement, un lecteur connu et, s\'il a une cause d\'écart, sa source', () => {
+  const req = createRequire(import.meta.url);
+  const prets = req('../config/classement.json').prets.map((/** @type {any} */ p) => p.id);
+  for (const t of req('../config/liasses-deposees.json').lmnp['2025'].prets) {
+    assert.ok(prets.includes(t.pret), t.pret);
+    if (t.fichier) assert.ok(Object.hasOwn(LECTEURS_PRETS, t.lecteur), t.pret);
+    if (t.cause_ecart) { assert.ok(t.source, t.pret); assert.doesNotMatch(t.cause_ecart + t.source, /\d+,\d\d/, 'aucun montant (dépôt public)'); }
+  }
+});

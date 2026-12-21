@@ -11,6 +11,7 @@
 //  - juge : « illisible » si non lu, « juge-a-verifier » sans accusé de dépôt lu, sinon « correspondance-a-verifier » si différent.
 import { liasseIS } from '../../api/_liasse_is.js';
 import { ORDRE_STATUTS } from './liasse.js';
+import { controlePrets } from './prets-bilan.js';
 import { lireLignesCodes, lireColonnes, lireRenvois, lire39C, lireAccuse, lireAnnexe, RANGEES_ACTIF, RANGEES_2033C, RANGEES_2033D, CODES_PASSIF, CODES_RENVOIS, LIGNES_39C } from './liasse-pages.js';
 
 const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includes(s)) || 'prouvee';
@@ -33,12 +34,13 @@ export function comptesDuFec(fec, an, journauxOuverture) {
 
 /**
  * @param {{ an: number, fec: any[], journauxOuverture: string[], regles: any, b: any,
- *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[] }} e
+ *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
  *   b = résultat de liasse2033B (cases et etat39c) ; pages = textes des pages du juge ('2033-A', '2033-C', '2033-D', '39C') ;
- *   prec39c = page 39 C de la plaquette de l'an dernier (null = non lue)
+ *   prec39c = page 39 C de la plaquette de l'an dernier (null = non lue) ; prets (lot 30) = config des prêts et tableaux lus (case 156)
  */
-export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, prec39c, accuseOk, plusRecentes = [] }) {
-  const r = /** @type {any} */ (liasseIS({ comptes: comptesDuFec(fec, an, journauxOuverture), erreurs: [] }, { regles }));
+export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, prec39c, accuseOk, plusRecentes = [], prets = null }) {
+  const comptesFec = comptesDuFec(fec, an, journauxOuverture);
+  const r = /** @type {any} */ (liasseIS({ comptes: comptesFec, erreurs: [] }, { regles }));
   if (!r.a || !r.c || !r.d) return { cases: [], compte: {}, lus: null, erreurs: (r.erreurs || ['liasse du FEC non calculée']).slice(0, 10) };
   const p = pages || {};
   const jA = lireLignesCodes(p['2033-A'] || '', RANGEES_ACTIF), jP = lireColonnes(p['2033-A'] || '', CODES_PASSIF), jR = lireRenvois(p['2033-A'] || '', CODES_RENVOIS);
@@ -80,7 +82,13 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     if (!/^\d{3}$/.test(k)) continue;
     const st = ['a-prouver'], cs = [aNouveaux];
     if (k === '136' && B['310']) { st.push(B['310'].statut); if (k in pa && B['310'].juge !== null && pa[k] !== B['310'].juge) { st.push('controle-different'); cs.push({ cause: 'résultat du bilan (136) ≠ résultat du compte de résultat (310) lus' }); } }
-    if (k === '156') cs.push({ cause: 'capital restant dû des tableaux de prêts pas rangé en base : contrôle de la case 156 au lot suivant (intérêts courus 1688 à part)' });
+    if (k === '156') {
+      // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
+      const soldes = Object.fromEntries(Object.entries(comptesFec).map(([c, x]) => [c, x.credit - x.debit]));
+      const ctl = prets ? controlePrets({ an, ...prets, soldes }) : [];
+      if (!ctl.length) cs.push({ cause: 'aucun prêt au classement (config/classement.json › prets) : case 156 non contrôlée' });
+      for (const x of ctl) { st.push(x.statut); cs.push(x); }
+    }
     if (k === '084' && sansCompte51 && v(a, '084') !== 0) { st.push('controle-different'); cs.push({ cause: 'disponibilités lues alors que le FEC n’a aucun compte de banque (comptes bancaires mixtes)' }); }
     if (k === '180' && Math.abs(v(A, '110') - v(A, '112') - v(A, '180')) > 1) { st.push('controle-different'); cs.push({ cause: 'bilan calculé déséquilibré (110 − 112 ≠ 180)' }); }
     const lu = CODES_PASSIF.includes(k) ? jP : k === '182' ? jR : jA;

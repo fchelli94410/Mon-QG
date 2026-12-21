@@ -56,10 +56,28 @@ export function choisirAccuse(/** @type {string[]} */ noms, /** @type {any} */ c
  * doc = « accuse » : accusé de dépôt cherché dans son dossier (motif) ; { octetsSha, texte } (base-juge-accuse:<an>).
  * @param {string} at @param {number} an @param {any} corps @param {any} [depot] @param {string} [doc]
  */
-export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), doc = 'plaquette') {
+export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), doc = 'plaquette', pret = '') {
   const cfg = LIASSES_DEPOSEES[String(an)];
   if (!cfg) return { ok: true, absent: true, raison: 'aucune liasse déposée déclarée pour cet exercice (config/liasses-deposees.json)' };
   const vide = !corps || (!corps.page && !corps.texte);
+  if (doc === 'pret') {
+    // lot 30 : tableau d'amortissement d'un prêt (texte -layout) rangé dans base-juge-prets:<an> (un document par prêt)
+    const t = (cfg.prets || []).find((/** @type {any} */ x) => x && x.pret === pret);
+    if (!t || !t.fichier) return { ok: true, absent: true, raison: 'tableau non déclaré pour ce prêt' };
+    const octets = await octetsDe(at, t.fichier);
+    if (!octets) return { ok: false, erreur: 'tableau introuvable dans OneDrive' };
+    const sha = crypto.createHash('sha256').update(octets).digest('hex'), cle = `base-juge-prets:${an}`, tous = (await depot.etatLire(cle)) || { docs: {} };
+    if (vide) return tous.docs && tous.docs[pret] && tous.docs[pret].sha256 === sha ? { ok: true, deja: true } : { ok: true, deja: false, nom: t.fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
+    if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
+    if (typeof corps.texte !== 'string' || !corps.texte.length || corps.texte.length > 200000) return { ok: false, erreur: 'texte du tableau absent ou trop long' };
+    const docs = { ...(tous.docs || {}), [pret]: { fichier: t.fichier, sha256: sha, texte: corps.texte, le: new Date().toISOString() } };
+    // signature : change dès qu'un tableau change (la liasse calculée avant devient « à vérifier »)
+    const sig = crypto.createHash('sha256').update(Object.keys(docs).sort().map((k) => `${k}:${docs[k].sha256}`).join('|')).digest('hex');
+    await depot.etatEcrire(cle, { docs, sig });
+    const relu = await depot.etatLire(cle);
+    if (!relu || !relu.docs || !relu.docs[pret] || relu.docs[pret].sha256 !== sha) throw new Error('tableau non relu après écriture');
+    return { ok: true, rangee: true };
+  }
   if (doc === 'precedente' || doc === 'accuse') {
     const cle = doc === 'accuse' ? `base-juge-accuse:${an}` : `base-juge-liasse-prec:${an}`;
     let fichier = doc === 'precedente' ? (cfg.precedente && cfg.precedente.fichier) || null : null;
@@ -112,3 +130,8 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
   if (!relu || relu.sha256 !== sha) throw new Error('juge non relu après écriture');
   return { ok: true, rangee: true, plus_recentes: recentes.length, pages: Object.keys(pages).length };
 }
+
+const CLASSEMENT = req('../config/classement.json');
+/** lot 30 : entrées du contrôle de la case 156 (compta/preuves/prets-bilan.js) : prêts du classement, tableaux déclarés, textes rangés */
+export const pretsPourLiasse = (/** @type {number} */ an, /** @type {any} */ jr) => ({ prets: CLASSEMENT.prets || [], tableaux: (LIASSES_DEPOSEES[String(an)] || {}).prets || [],
+  lus: jr && jr.docs && typeof jr.docs === 'object' ? jr.docs : {}, quotesParts: CLASSEMENT.quotesParts || {} });

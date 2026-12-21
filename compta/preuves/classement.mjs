@@ -197,6 +197,19 @@ async function main() {
       console.log(lj.ok ? `liasse déposée (${doc}) : ${lj.absent ? 'aucune déclarée ou introuvable' : lj.deja ? 'déjà rangée, rien relu' : `rangée${lj.pages ? ` (${lj.pages} pages)` : ''}`}` : `liasse déposée (${doc}) : non rangée (${sansChiffre(lj.erreur)})`);
     } catch (e) { console.log(`liasse déposée (${doc}) : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
   }
+  // lot 30 : tableaux d'amortissement des prêts déclarés (case 156) : texte -layout envoyé avec l'empreinte des octets
+  const cfgLiasse = (JSON.parse(readFileSync(new URL('config/liasses-deposees.json', RACINE), 'utf8')).lmnp || {})[String(AN)] || {};
+  for (const t of (cfgLiasse.prets || []).filter((/** @type {any} */ x) => x && x.fichier)) {
+    try {
+      const q = `op=liassejuge&an=${AN}&doc=pret&pret=${encodeURIComponent(t.pret)}`;
+      let lp = await appli(q, {});
+      if (lp.ok && !lp.deja && !lp.absent) {
+        const octets = Buffer.from(lp.contenu, 'base64'), sha = crypto.createHash('sha256').update(octets).digest('hex');
+        lp = sha !== lp.empreinte ? { ok: false, erreur: 'empreinte fausse' } : await appli(q, { octetsSha: sha, texte: texteDuPdf(octets).slice(0, 200000) });
+      }
+      console.log(lp.ok ? `tableau de prêt (${t.pret}) : ${lp.absent ? 'non déclaré' : lp.deja ? 'déjà rangé, rien relu' : 'rangé'}` : `tableau de prêt (${t.pret}) : non rangé (${sansChiffre(lp.erreur)})`);
+    } catch (e) { console.log(`tableau de prêt (${t.pret}) : non rangé (${sansChiffre(/** @type {any} */ (e).message)})`); }
+  }
   const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens

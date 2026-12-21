@@ -15,7 +15,40 @@
       },
       "precedente": {
         "fichier": "01 - Immobilier/99.Archives Immo/LMNPe/ancien lmnp/archiveLMNP/plaquette du 01 01 2024 au 31 12 2024.pdf"
-      }
+      },
+      "prets": [
+        {
+          "pret": "arles-ca",
+          "lecteur": "ca",
+          "fichier": "01 - Immobilier/11.LMNP/115-Arles - André Benoît/1 - Achat, prêt et gros travaux/2026-10-26 - ARL Pret CA 1689190 - Tableau amortissement.pdf",
+          "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : la pause d'une échéance (juillet) accordée par la banque est ignorée, le capital remboursé au FEC est trop haut",
+          "source": "accord de pause du 11/06/2025 et tableau d'amortissement édité le 26/10/2026 (étape 5, prets-2025.md)"
+        },
+        {
+          "pret": "le-havre-lcl",
+          "lecteur": "lcl",
+          "fichier": "01 - Immobilier/11.LMNP/111-Le Havre - Raspail/1 - Achat, prêt et gros travaux/2026-11 - LH Pret LCL 83700 - Tableau amortissement (édité le 03-11-2026).pdf",
+          "cause_ecart": "le cabinet a passé 12 échéances pleines en 2025 : le report de deux échéances (juin et juillet) accordé par la banque est ignoré, le capital remboursé au FEC est trop haut",
+          "source": "tableau après report d'échéance du 12/06/2025 et tableau édité le 03/11/2026 (étape 5, prets-2025.md)"
+        },
+        {
+          "pret": "courbevoie-ca-1",
+          "lecteur": "ca",
+          "fichier": "01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2026-10-26 - CBV Pret CA 2512919 - Tableau amortissement.pdf"
+        },
+        {
+          "pret": "courbevoie-ca-2",
+          "lecteur": "ca",
+          "fichier": "01 - Immobilier/11.LMNP/112-Courbevoie/1 - Achat, prêt et gros travaux/2026-10-26 - CBV Pret CA 2512920 - Tableau amortissement.pdf"
+        },
+        {
+          "pret": "montevrain-lcl",
+          "lecteur": null,
+          "quotePart": "montevrain-pret",
+          "fichier": null
+        }
+      ]
     }
-  }
+  },
+  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré."
 }
