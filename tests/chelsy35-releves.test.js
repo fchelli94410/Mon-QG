@@ -14,7 +14,7 @@ const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('
 const droite = (/** @type {string} */ g, /** @type {string} */ m, /** @type {number} */ fin = 130) => g.padEnd(fin - m.length) + m;
 
 /** relevé annuel fictif d'un dépôt à terme (format du Crédit Agricole), sur deux pages comme le vrai */
-function dat({ avant = '31.12.2024', apres = '31.12.2025', capitalAvant = '1 000,00', capital = '1 000,00', mouvement = false } = {}) {
+function dat({ avant = '31.12.2024', apres = '31.12.2025', capitalAvant = '1 000,00', capital = '1 000,00', mouvement = false } = {}) { // inventé
   const p1 = ['                    RELEVÉ ANNUEL DÉPÔT À TERME', `                    SITUATION AU ${apres}`, 'SYNTHÈSE DE VOTRE CONTRAT',
     droite('   DAT FICTIF        01.01.2020   01.01.2030', `${capital}     ${capital}`)].join('\n');
   const p2 = ['                    DÉTAIL DE VOS PRODUITS', droite('   Echéance au 01.01.2030', 'Mouvements              Solde'),
@@ -35,13 +35,13 @@ test('DAT : relevé annuel lu comme un relevé sans opération (ancien = valoris
 });
 
 test('DAT : ligne chiffrée entre les deux valorisations = mouvement non lu → totaux illisibles, juge refuse', () => {
-  const r = lireReleve(dat({ mouvement: true, capital: '1 500,00' }), 'CA');
+  const r = lireReleve(dat({ mouvement: true, capital: '1 500,00' }), 'CA'); // inventé
   assert.ok(Number.isNaN(r.totD)); assert.equal(r.position, undefined);
   assert.equal(jugerReleve(r).ok, false);
 });
 
 test('DAT : capital changé sans mouvement imprimé → juge refuse (ancien + 0 − 0 ≠ nouveau)', () => {
-  const r = lireReleve(dat({ capital: '1 500,00' }), 'CA');
+  const r = lireReleve(dat({ capital: '1 500,00' }), 'CA'); // inventé
   assert.equal(jugerReleve(r).ok, false);
   assert.ok(jugerReleve(r).ecarts.includes('soldes imprimés incohérents'));
 });
