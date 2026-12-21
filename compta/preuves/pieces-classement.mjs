@@ -8,13 +8,14 @@
 import { fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsDuTexte, relierPieces, texteDExport, VERSION_RELIER } from './relier.js';
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
-import { cleFouille, cleLecture, clePJ, fouilleRangeable, ID_ONEDRIVE, sha256 } from './cache-robot.js';
+import { causesNonRangement, cleFouille, cleLecture, clePJ, ID_ONEDRIVE, sha256 } from './cache-robot.js';
 
 const TEXTE_MAX = 200000; // texte gardé par le serveur (api/_compta_base.js › MAX_TEXTE)
 const LOT_FICHIERS = 400; // fichiers par envoi piecesrobot (serveur : 500 au plus)
 const ENVOI_MAX = 3.5e6; // corps d'un envoi piecesrobot (Vercel : 4,5 Mo au plus)
 const PJ_MAX_KO = 30 * 1024;
 const PARALLELE = 3; // téléchargements à la fois (mesuré : 3 sur Vercel gratuit, skill fabrication-appli)
+const SUITES_MAX = 6; // reprises d'une fouille coupée par le temps du serveur (lot robot-cache-2) ; au-delà : cause « temps », refaite au passage suivant
 const PAQUET = 60; // pièces des biens par paquet : lues, rangées (piecesrobot) puis notées en mémoire, avant le paquet suivant
 const sansChiffre = (/** @type {any} */ m) => String(m || '').replace(/\d[\d .]*,\d\d/g, '…').replace(/\d{5,}/g, '…').slice(0, 160);
 const jourParis = (/** @type {number} */ t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(t));
@@ -151,8 +152,9 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   for (const x of r.reliees) parRegle[String(regleDe.get(x.ligne))][0]++;
   log(`  reliées par règle : ${Object.entries(parRegle).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, t]]) => `${k} ${n}/${t}`).join(', ')}`);
 
-  // fouille des mails Outlook des lignes sans pièce rangée : 2 lignes par appel, 3 appels à la fois ; une fouille rangée (fenêtre
-  // close, sans cause passagère, même version des requêtes) n'est pas refaite
+  // fouille des mails Outlook des lignes sans pièce rangée : 1 ligne par appel (lot robot-cache-2 : 2 lignes partageaient les 40 s du
+  // serveur, la 2e finissait « temps »), 3 appels à la fois ; une fouille coupée par le temps est reprise où elle s'était arrêtée (état
+  // { suite } rendu par le serveur) ; une fouille rangée (fenêtre close, sans cause passagère, même version des requêtes) n'est pas refaite
   t0 = horloge();
   /** @type {Map<string, { complet: boolean, avecMontant: number }>} */ const mails = new Map();
   /** @type {Map<string, any>} */ const bruts = new Map();
@@ -165,34 +167,50 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
     if (v && v.v === versions.fouille) { const { v: _v, le: _le, au: _au, ...x } = v; bruts.set(String(a.id), structuredClone({ id: String(a.id), ...x })); } else aFaire.push(a);
   }
   const fouillesEnBase = aFouiller.length - aFaire.length;
-  const paquets = [];
-  for (let i = 0; i < aFaire.length; i += 2) paquets.push(aFaire.slice(i, i + 2));
-  let erreursMails = 0, fouillesRangees = 0;
-  /** @type {Record<string, number>} */ const causesMails = {}, causesNonFinies = {};
+  const paquets = aFaire.map((a) => [a]);
+  let erreursMails = 0, fouillesRangees = 0, reprises = 0;
+  /** @type {Record<string, number>} */ const causesMails = {}, causesNonFinies = {}, nonRangees = {};
   /** @type {any[][]} */ const aRejouer = [];
   const parId = new Map(aFouiller.map((a) => [String(a.id), a]));
+  /** @type {Map<string, any>} */ const etats = new Map();
+  /** @type {Map<string, number>} */ const suites = new Map();
   // un appel en erreur est rejoué une fois, ligne par ligne, après les autres (délai, coupure, 504)
   const ouvrier = async (/** @type {any[][]} */ file, /** @type {boolean} */ dernier) => {
     for (let p = file.shift(); p; p = file.shift()) {
-      const q = await course(appel('op=mailspieces', { lignes: p.map((/** @type {any} */ a) => ({ id: a.id, date: a.date, montant: a.montant, libelle: a.libelle })) }), D.mails, { ok: false, erreur: 'délai du robot' });
+      const q = await course(appel('op=mailspieces', { lignes: p.map((/** @type {any} */ a) => ({ id: a.id, date: a.date, montant: a.montant, libelle: a.libelle, ...(etats.has(String(a.id)) ? { etat: etats.get(String(a.id)) } : {}) })) }), D.mails, { ok: false, erreur: 'délai du robot' });
       if (!q.ok || !Array.isArray(q.resultats)) {
-        if (dernier) { erreursMails++; const c = sansChiffre(String(q.erreur || 'réponse illisible')).slice(0, 60); causesMails[c] = (causesMails[c] || 0) + 1; } else for (const a of p) aRejouer.push([a]);
+        if (dernier) {
+          erreursMails++; const c = sansChiffre(String(q.erreur || 'réponse illisible')).slice(0, 60); causesMails[c] = (causesMails[c] || 0) + 1;
+          nonRangees['appel en erreur'] = (nonRangees['appel en erreur'] || 0) + p.length;
+        } else for (const a of p) aRejouer.push([a]);
         continue;
       }
       const aujourdhui = jourParis(horloge());
-      for (const x of q.resultats) {
-        bruts.set(String(x.id), x);
+      for (const y of q.resultats) {
+        let x = y;
         const a = parId.get(String(x.id));
+        // fouille coupée par le temps du serveur : reprise avec son état (même résultat qu'une fouille d'un seul tenant)
+        if (a && x && x.suite && typeof x.suite === 'object') {
+          const n = (suites.get(String(a.id)) || 0) + 1;
+          suites.set(String(a.id), n);
+          if (n <= SUITES_MAX) { reprises++; etats.set(String(a.id), x.suite); file.push([a]); continue; }
+          x = { id: String(a.id), mails: 0, avecMontant: 0, complet: false, causes: { temps: 1 } }; // reprises épuisées : passagère
+        }
+        bruts.set(String(x.id), x);
         if (!a) continue;
         const au = requetesMails(a).au;
-        if (fouilleRangeable(x, au, aujourdhui)) { const { id: _id, ...reste } = structuredClone(x); cache.noter('fouille', /** @type {string} */ (cleDe.get(a.id)), { v: versions.fouille, le: new Date(horloge()).toISOString(), au, ...reste }); fouillesRangees++; }
+        const non = causesNonRangement(x, au, aujourdhui, { coupeeStable: q.coupes === 'taille' });
+        if (!non.length) { const { id: _id, ...reste } = structuredClone(x); cache.noter('fouille', /** @type {string} */ (cleDe.get(a.id)), { v: versions.fouille, le: new Date(horloge()).toISOString(), au, ...reste }); fouillesRangees++; }
+        for (const c of new Set(non)) nonRangees[c] = (nonRangees[c] || 0) + 1;
       }
     }
   };
   await Promise.all([ouvrier(paquets, false), ouvrier(paquets, false), ouvrier(paquets, false)]);
   await Promise.all([ouvrier(aRejouer, true), ouvrier(aRejouer, true), ouvrier(aRejouer, true)]);
   await cache.vider();
-  bilan('fouille des mails', t0, { lignes: aFouiller.length, 'déjà en base': fouillesEnBase, fouillées: aFaire.length, rangées: fouillesRangees, 'appels en erreur': erreursMails });
+  bilan('fouille des mails', t0, { lignes: aFouiller.length, 'déjà en base': fouillesEnBase, fouillées: aFaire.length, rangées: fouillesRangees, reprises, 'appels en erreur': erreursMails });
+  // lot robot-cache-2 : pourquoi une fouille n'est pas rangée (mots fixes, aucun contenu) ; chaque ligne compte une fois par cause
+  log(`fouilles non rangées par cause : ${Object.entries(nonRangees).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ') || 'aucune'}`);
 
   // pièces jointes des mails : PDF et scans (OCR), images (OCR), tableurs, documents, zip, mails joints ; une pièce lue une fois
   // (même contenu, même version de lecture) n'est jamais relue

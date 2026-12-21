@@ -39,8 +39,8 @@ test('op cacherobot : rangement puis lecture ; clé ou champ inconnu refusé ; v
 
 test('op cacherobot : un texte qui contient un secret n’est jamais rangé (relu au passage suivant)', async () => {
   const depot = depotMemoire();
-  const r = await repondreCacheRobot({ mode: 'ecrire', genre: 'lecture', entrees: [{ cle: `pdf:${SHA_A}`, valeur: { v: 'v1', texte: 'mot de passe : abcd1234 // inventé', relues: 0, nonLues: 0 } }] }, { depot, porte });
-  assert.deepEqual([r.ecrites, r.secrets], [0, 1]);
+  const r = await repondreCacheRobot({ mode: 'ecrire', genre: 'lecture', entrees: [{ cle: `pdf:${SHA_A}`, valeur: { v: 'v1', texte: 'mot de passe : abcd1234 // inventé', relues: 0, nonLues: 0 } }] }, { depot, porte, cle: null });
+  assert.deepEqual([r.ecrites, r.secrets], [0, 1]); // sans clé du serveur ; avec clé : rangé chiffré (tests/compta-cache-robot-2.test.js)
   assert.equal(depot.m.size, 0);
 });
 
@@ -67,7 +67,7 @@ test('fouille rangée seulement fenêtre close et sans cause passagère', () => 
   assert.equal(fouilleRangeable({ mails: 1, avecMontant: 0, complet: true }, '2025-03-20', '2025-03-21'), true);
   assert.equal(fouilleRangeable({ mails: 1, avecMontant: 0, complet: true }, '2025-03-20', '2025-03-20'), false, 'fenêtre encore ouverte : un mail peut arriver');
   assert.equal(fouilleRangeable({ complet: false, causes: { 'mail joint ou lien en ligne': 1 } }, '2025-03-20', '2026-01-01'), true);
-  assert.equal(fouilleRangeable({ complet: false, causes: { 'recherche coupée': 1 } }, '2025-03-20', '2026-01-01'), false, 'relecture 2 (GRAVE) : coupure du serveur par le temps = passagère');
+  assert.equal(fouilleRangeable({ complet: false, causes: { 'recherche coupée': 1 } }, '2025-03-20', '2026-01-01'), false, 'relecture 2 (GRAVE) : serveur sans « coupes: taille » (coupure par le temps confondue) = passagère ; lot robot-cache-2 : tests/compta-cache-robot-2.test.js');
   for (const c of ['temps', 'erreur Outlook (429)', 'pièces jointes injoignables', 'ligne illisible']) assert.equal(fouilleRangeable({ complet: false, causes: { [c]: 1 } }, '2025-03-20', '2026-01-01'), false, c);
 });
 

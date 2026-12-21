@@ -28,9 +28,9 @@
 //   POST ?op=relevefaits&an=AAAA[&entite=FCI]     valeurs imprimées des relevés en faits (lot base 4a) : { releves: [{ compte, id, nom, empreinte }] } = relevés à lire ;
 //                                      puis les mêmes avec { texte } pour ceux demandés (lots de 10) ; jeu « releves » : comptes seulement
 //   POST ?op=empreintes                { valeurs: [{ source, cle, valeur }] } → empreintes HMAC des écarts (clé gardée ici)
-//   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle }] } (5 au plus) → fouille des mails Outlook de chaque
+//   POST ?op=mailspieces               { lignes: [{ id, date, montant, libelle, etat? }] } (5 au plus) → fouille des mails Outlook de chaque
 //                                      ligne « sans pièce » (étape 5, api/_compta_mails.js) : { resultats: [{ id, mails, avecMontant, complet, causes?,
-//                                      aLire?, completSiLues? }] } ; aLire = pièces jointes à lire par le robot ({ m, pj, ext, ko, genre })
+//                                      aLire?, completSiLues?, suite? }], coupes: 'taille' } ; aLire = pièces jointes à lire par le robot ({ m, pj, ext, ko, genre }) ; suite = état d'une fouille coupée par le temps, renvoyé dans etat
 //   GET  ?op=mailpj&m=ID&pj=ID&partie=N une part (3 Mo) d'une pièce jointe d'un mail (base64) et l'empreinte de la pièce entière
 //   POST ?op=basebanque                { an, lignes: [{ id, compte, date, date_achat?, montant, libelle, regle, type, pcg, bien }] } : lignes classées
 //                                      rangées (qg_etat base-banque:<an>), liens aux pièces calculés (base-liens:<an>) ; réponse : comptes seulement
@@ -124,10 +124,12 @@ export default async function handler(req, res) {
         // entrée illisible (montant non entier en centimes, date) : fouille non faite, jamais « finie »
         if (!Number.isInteger(l.montant) || !l.montant || !/^\d{4}-\d\d-\d\d$/.test(String(l.date))) return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { 'ligne illisible': 1 } };
         try {
-          return { id: String(l.id), ...(await fouillerMails(am, { date: String(l.date), montant: Number(l.montant), libelle: String(l.libelle || '') }, { fin })) };
+          // lot robot-cache-2 : état d'une fouille coupée par le temps, rendu au robot et renvoyé ici (contrôlé par fouillerMails)
+          return { id: String(l.id), ...(await fouillerMails(am, { date: String(l.date), montant: Number(l.montant), libelle: String(l.libelle || '') }, { fin, etat: l.etat })) };
         } catch (e) { return { id: String(l.id), mails: 0, avecMontant: 0, complet: false, causes: { [causeErreur(e)]: 1 } }; }
       })());
-      return send(res, 200, { ok: true, resultats });
+      // coupes: 'taille' = « recherche coupée » ne dit plus que « trop de réponses » (une coupure par le temps rend { suite })
+      return send(res, 200, { ok: true, resultats, coupes: 'taille' });
     }
     const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
     if (!at) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible' });

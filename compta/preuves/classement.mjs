@@ -156,7 +156,7 @@ async function main() {
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage };
   await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
-  console.log(`mémoire du robot : ${cache.compte.lus} clés lues (${cache.compte.trouves} trouvées), ${cache.compte.ecrits} rangées, ${cache.compte.refuses} refusées, ${cache.compte.secrets} non rangées (secret), ${cache.compte.erreurs} appel(s) en erreur`);
+  console.log(`mémoire du robot : ${cache.compte.lus} clés lues (${cache.compte.trouves} trouvées), ${cache.compte.ecrits} rangées (dont ${cache.compte.chiffrees} chiffrées : secret ou texte long), ${cache.compte.refuses} refusées, ${cache.compte.secrets} à secret, ${cache.compte.erreurs} appel(s) en erreur ; motifs de non-rangement : ${Object.entries(cache.compte.motifs).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun'}`);
   t0 = Date.now();
   for (const c of j.horsJuge) { bloquants++; console.log(`ÉCART compte ${c} du FEC jugé nulle part (ajouter à comptesJuges ou comptesExclus avec sa raison)`); }
   console.log(`exceptions d'une ligne : ${j.exceptions} (${(j.partExceptions * 100).toFixed(1)} %)`);
