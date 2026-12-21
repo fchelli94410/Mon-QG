@@ -25,7 +25,7 @@ test('FCI31d2-1 : n° imprimé lu par motif fermé (libellés modèles des relev
     ['03.11 Virement fact 275 S.a.r.l. Beta | fact 275 | ¨ | fact fci', ['275']],
     ['02.09 Virement DELTA | E2EID-22556627 | Fci - frais apporteur d\'affaire -', []],
     ['12.07 Virement Facture Fci Rd S.a.r.l. Beta | Facture Fci Rd', []],
-    ['Virement Facture 3000,00 Beta', []],
+    ['Virement Facture 3000,00 Beta', []], // inventé
     ['Virement prestation FCI 2025 Beta', []],
     ['Virement ref 123 Beta', []],
     ['Virement Fact 101 et Fact 102 Beta', ['101', '102']]
