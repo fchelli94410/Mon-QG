@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31d2b",
+  "objet": "montant inventé d'un test marqué « // inventé »",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant ad5aacf3a72938635 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7ea56557298823048ea698fbeba1bbe4440bfadd",
+  "relu": "f2e6be219b7baa16de01653948026ddbf7dcb9a0",
+  "rapport": "docs/lots/LOT-FCI-31d2b-relecture.md",
+  "rapport_sha256": "ea3670aae8348ec571d723cecef172d548fc5838f7d12e756390aa94934ffcac"
+}
