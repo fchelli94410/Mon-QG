@@ -38,12 +38,22 @@ export function nomsDonnees(/** @type {string} */ dossier) {
 }
 
 /**
+ * Lot 9.0, F1 : un dossier (nom finissant par « / ») manque si aucun de ses fichiers n'est lisible ; lisible en partie = erreur
+ * dite (avant : jugé sur son seul premier fichier, un .enc manquant plus loin passait en silence)
+ * @param {string} dossier @param {(n: string) => Buffer|null} [lire]
+ */
+export function manqueDossier(dossier, lire = octetsDonnee) {
+  const noms = nomsDonnees(dossier), absents = noms.filter((n) => lire(dossier + n) === null);
+  if (absents.length && absents.length < noms.length) throw new Error(`D120 : ${dossier} lisible en partie : ${absents.length} fichier(s) sans copie ni .enc lisible (dont ${absents[0]})`);
+  return !noms.length || absents.length > 0;
+}
+
+/**
  * `test` de node:test, sauté avec la raison si un des fichiers (ou dossiers « x/ ») nommés est indisponible sur ce poste
  * @param {...string} noms
  */
 export function testDonnees(...noms) {
-  // un dossier (nom finissant par « / ») est disponible si son premier fichier l'est
-  const manque = noms.some((n) => octetsDonnee(n.endsWith('/') ? n + (nomsDonnees(n)[0] || '?') : n) === null);
+  const manque = noms.some((n) => (n.endsWith('/') ? manqueDossier(n) : octetsDonnee(n) === null));
   if (!manque) return test;
   const saute = /** @type {any} */ ((/** @type {string} */ nom, /** @type {any[]} */ ..._r) => test(nom, { skip: RAISON }, () => {}));
   return /** @type {typeof test} */ (saute);
