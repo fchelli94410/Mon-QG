@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b1b",
+  "objet": "casesEntite : statuts R1 des cases de la liasse IS depuis le journal de l'entité, comparées à la plaquette du cabinet ; sous-lot 2b1b-2 de corrections (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant a723d1464a2108776",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "53f6ab9dbac2d9c26da8c6aebbd4ed29019d070d",
+  "relu": "04fb1b92d837fe63cb31c8702ddd722759a3226e",
+  "rapport": "docs/lots/LOT-chelsyC2-2b1b-relecture.md",
+  "rapport_sha256": "59903799435bfd30f1bc4e95802e879130f46599986ba1b0a899d8fae1c72d96"
+}
