@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-31c1-fusion",
+  "objet": "fusion de origin/main (lots A-3a et Chelsy-37e) dans FCI-31c-1 : conflit de texte « _source » de config/lecteurs.json résolu en gardant les deux phrases",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a1ef207005043f6c1 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0a9565648cf5400171f151aa246e7c0940d6c74b",
+  "relu": "7d363bde998adbbeb95a942e754f294bd207a4c7",
+  "rapport": "docs/lots/LOT-FCI-31c1-fusion-relecture.md",
+  "rapport_sha256": "c91e345629bf6e10e1e20efefca10392d31132c9750e046fc1f8c82b4f7204a7"
+}
