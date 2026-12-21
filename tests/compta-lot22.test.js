@@ -246,3 +246,15 @@ test('relecture lot 23 : pièce d’un autre exercice, unicité dans les deux se
     liens: [{ piece: 't', ligne: 'L', regle: 'unique', raison: null }, { piece: 'g', ligne: 'M', regle: 'unique', raison: null }], cfg, an: 2025, biens });
   assert.deepEqual(r3.comptes.map((x) => x.egal), [0, 0]);
 });
+
+test('relecture 2 lot 23 : tous les mots du vendeur, dont un distinctif (sigle de métier, nom commun)', () => {
+  const lien = (cle, l) => ({ piece: cle, ligne: l, regle: 'unique', raison: null });
+  const r = ecartsFec({ fec: [F(1, '2025-06-30', '614000', 30000, 0, 'APPEL FONDS SDC T2'), F(2, '2025-05-01', '615200', 12000, 0, 'PLOMBERIE FUITE')],
+    lignes: [B('L', '2025-01-10', -30000, null, 'piece'), B('M', '2025-04-02', -12000, null, 'piece')],
+    pieces: [P('s', '2025-01-09', 30000, { vendeur: 'SDC LES PINS' }), P('p', '2025-04-01', 12000, { vendeur: 'PLOMBERIE MARTIN' })], liens: [lien('s', 'L'), lien('p', 'M')], cfg, an: 2025 });
+  assert.deepEqual(r.comptes.map((x) => x.egal), [0, 0]);
+  // vendeur entièrement dans le libellé, texte entre parenthèses ignoré : rapproché
+  const r2 = ecartsFec({ fec: [F(1, '2025-02-10', '218430', 19900, 0, 'BOULANGER ASPIRATEUR')], lignes: [B('L', '2025-01-23', -19900, null, 'piece')],
+    pieces: [P('b', '2025-01-22', 19900, { vendeur: 'Boulanger SA (Boulanger VAD)' })], liens: [lien('b', 'L')], cfg, an: 2025 });
+  assert.equal(r2.comptes[0].egal, 19900);
+});
