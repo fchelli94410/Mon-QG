@@ -39,7 +39,6 @@ import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-
 /** config/classement.json › paiementsGroupes : vendeurs dont plusieurs factures sont payées en une ligne (règle c de joindre) */
 const req = createRequire(import.meta.url);
 export const PAIEMENTS_GROUPES = req('../config/classement.json').paiementsGroupes || [];
