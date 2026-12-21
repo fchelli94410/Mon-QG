@@ -73,9 +73,10 @@ const entourage = (/** @type {string} */ ligne, /** @type {RegExpMatchArray} */ 
   const texte = avant + m[1] + apres;
   // relecture 2 : un secret dans ce texte = rien gardé (le montant reste hors colonne, prudent ; la base est en ajout seul)
   // relecture 3 : contrôle sur la LIGNE ENTIÈRE (un secret coupé par la fenêtre n'est plus reconnaissable), puis sur le texte gardé
-  const ligneSimple = ligne.replace(/\s+/g, ' ');
-  const surLigne = masquerTexte(ligneSimple), masque = masquerTexte(texte);
-  if (surLigne.n || surLigne.texte !== ligneSimple || masque.n || masque.texte !== texte) return {};
+  // relecture 4 : même forme que le libellé (« € » en espace) : l'entourage n'est gardé que si le libellé n'a rien masqué
+  const brut = ligne.replace(/€/g, ' ').replace(/\s+/g, ' ').trim(), garde = texte.replace(/€/g, ' ');
+  const masque = masquerTexte(garde);
+  if (propre(ligne) !== brut || masque.n || masque.texte !== garde) return {};
   return { entourage: texte, debut_valeur: avant.length, fin_valeur: avant.length + m[1].length };
 };
 const propre = (/** @type {string} */ t) => masquerTexte(t.replace(/€/g, ' ').replace(/\s+/g, ' ').trim()).texte;

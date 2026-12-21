@@ -336,7 +336,10 @@ test('lot 3f (relecture 3) : secret coupé par la fenêtre (début hors fenêtre
     '  ref Bearer ' + 'Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe' + ' ' + 'a'.repeat(25) + ' 37,20',
     '  ref ' + g + ' ' + 'b'.repeat(30) + ' 37,20',
     '  versement 37,20 ' + g,
-    '  carte 4111 1111 1111 1111 ' + 'c'.repeat(40) + ' 37,20'
+    '  carte 4111 1111 1111 1111 ' + 'c'.repeat(40) + ' 37,20',
+    '  code€12345678 versé 37,20',
+    '  carte 4111€1111€1111€1111 versé 37,20',
+    '  Bearer€Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe 37,20'
   ];
   for (const l of lignes) {
     const t = TEXTE.replace('  Lot fictif/1 Appartement', '  Lot fictif/1 Appartement\n' + l);
@@ -344,6 +347,6 @@ test('lot 3f (relecture 3) : secret coupé par la fenêtre (début hors fenêtre
     const h = faits.filter(([, v]) => v.champs && v.champs.hors_colonne);
     assert.ok(h.length, l);
     for (const [, v] of h) assert.equal(v.champs.entourage, undefined, l);
-    assert.ok(!/Zx9Yw8|I9j0K1l2|1111 1111/.test(JSON.stringify(faits)), l);
+    assert.ok(!/Zx9Yw8|I9j0K1l2|1111 1111|1111€1111|12345678/.test(JSON.stringify(faits)), l);
   }
 });
