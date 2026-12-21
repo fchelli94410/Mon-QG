@@ -226,3 +226,23 @@ test('lot 23 : écriture ↔ pièce par montant + vendeur imprimé dans le libel
   const r4 = ecartsFec({ fec: [], lignes: [B('N', '2025-03-02', -9000, null, 'piece')], pieces: [P('c1', '2025-03-01', 9000, { vendeur: 'CONCIERGERIE PARIS' })], liens: [{ piece: 'c1', ligne: 'N', regle: 'unique', raison: null }], cfg, an: 2025, sources });
   assert.deepEqual(r4.ecarts.map((x) => [x.cle, x.statut]), [['c1', 'autre-etape']]);
 });
+
+test('relecture lot 23 : pièce d’un autre exercice, unicité dans les deux sens, nom de bien ou mot de métier', () => {
+  // pièce N-1 payée en N-1 : jamais l'égale d'une écriture de N
+  const r = ecartsFec({ fec: [F(1, '2025-12-31', '616100', 45000, 0, 'ASSURANCE PNO ALLIANZ')], lignes: [B('L', '2024-12-20', -45000, null, 'piece')],
+    pieces: [P('a', '2024-12-30', 45000, { vendeur: 'ALLIANZ IARD' })], liens: [{ piece: 'a', ligne: 'L', regle: 'unique', raison: null }], cfg, an: 2025 });
+  assert.equal(r.comptes[0].egal, 0);
+  // A a deux candidates {p1, p2}, B n'a que p1 : rien n'est rapproché
+  const pieces = [P('p1', '2025-03-01', 5000, { vendeur: 'Zorglub' }), P('p2', '2025-05-01', 5000, { vendeur: 'Zorglub' })];
+  const liens = [{ piece: 'p1', ligne: 'L1', regle: 'unique', raison: null }, { piece: 'p2', ligne: 'L2', regle: 'unique', raison: null }];
+  const fec = [F(1, '2025-04-01', '606300', 5000, 0, 'ZORGLUB A'), F(2, '2025-01-15', '606300', 5000, 0, 'ZORGLUB B')];
+  const r2 = ecartsFec({ fec, lignes: [B('L1', '2025-03-02', -5000, null, 'piece'), B('L2', '2025-05-02', -5000, null, 'piece')], pieces, liens, cfg: { ...cfg, fenetreJours: 60 }, an: 2025 });
+  assert.equal(r2.comptes[0].egal, 0);
+  // nom du bien (config) ou mot de métier seul : jamais le vendeur
+  const biens = [{ id: 'ville1', nom: 'Villeneuve', nomCourt: 'Villeneuve' }];
+  const r3 = ecartsFec({ fec: [F(1, '2025-10-15', '635120', 90300, 0, 'TF VILLENEUVE 2025'), F(2, '2025-04-01', '614000', 7000, 0, 'HONORAIRES GESTION LOCATIVE')],
+    lignes: [B('L', '2025-08-11', -90300, null, 'piece'), B('M', '2025-03-02', -7000, null, 'piece')],
+    pieces: [P('t', '2025-08-07', 90300, { vendeur: 'SIP VILLENEUVE' }), P('g', '2025-03-01', 7000, { vendeur: 'ABC GESTION' })],
+    liens: [{ piece: 't', ligne: 'L', regle: 'unique', raison: null }, { piece: 'g', ligne: 'M', regle: 'unique', raison: null }], cfg, an: 2025, biens });
+  assert.deepEqual(r3.comptes.map((x) => x.egal), [0, 0]);
+});
