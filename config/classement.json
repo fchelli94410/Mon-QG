@@ -109,7 +109,8 @@
   {
    "id": "saint-maurice-bred",
    "bien": "saint-maurice",
-   "comptes": []
+   "comptes": [],
+   "libelleFec": "ST MAURICE"
   }
  ],
  "quotesParts": {
@@ -122,6 +123,10 @@
    "taux": null,
    "source": null,
    "raison": "part du studio LMNP dans les appels de charges de Montévrain : à lire sur l'appel de fonds par lot (tantièmes du lot)"
+  },
+  "montevrain-pret": {
+   "taux": 0.2794,
+   "source": "attestation de vente VEFA (prix par lot) : prix du lot 76 (studio) / prix total des lots de l'acte, arrondi à 27,94 % ; même taux que le cabinet, vérifié au centime sur l'assurance de prêt 2025 (étape 5, prets-2025.md, commit 9e8ce73c du 20/12/2026)"
   }
  },
  "regles": [
@@ -538,7 +543,7 @@
    "libelle": "Assu\\. Caae Pr[êe]t",
    "categorie": {
     "type": "piece",
-    "raison": "assurance emprunteur CAAE : prêt couvert lu sur le certificat d'adhésion"
+    "raison": "assurance emprunteur CAAE : à prouver, aucun certificat d'adhésion rangé ne nomme le prêt couvert (documents rangés lus le 20/12/2026 ; ordre du 21/12/2026 : aucune nouvelle recherche pour 2025)"
    },
    "source": "Assurance emprunteur : charge du prêt qu'elle couvre (pièce : certificat)."
   },
@@ -575,7 +580,7 @@
    "libelle": "CACI NON LIFE",
    "categorie": {
     "type": "piece",
-    "raison": "assurance emprunteur CACI : prêt couvert lu sur la lettre annuelle"
+    "raison": "assurance emprunteur CACI : à prouver, aucun certificat rangé ne nomme le prêt couvert (les 2 lettres annuelles rangées ne disent ni montant ni prêt ; ordre du 21/12/2026 : aucune nouvelle recherche pour 2025)"
    },
    "source": "Assurance emprunteur LCL : la lettre annuelle dit le prêt."
   },

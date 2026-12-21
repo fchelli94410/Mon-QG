@@ -3,10 +3,17 @@
 // Texte « pdftotext -layout » des tableaux rangé par le robot « Classement » (base-juge-prets:<an>, api/_compta_liasse_juge.js).
 // Fonctions pures.
 
-const NB = /^\d{1,3}(?:[ \u00a0]\d{3})*,\d{2}$/;
-const cent = (/** @type {string} */ s) => Math.round(Number(s.replace(/[ \u00a0]/g, '').replace(',', '.')) * 100);
+export const NB = /^\d{1,3}(?:[ \u00a0]\d{3})*,\d{2}$/;
+export const cent = (/** @type {string} */ s) => Math.round(Number(s.replace(/[ \u00a0]/g, '').replace(',', '.')) * 100);
 /** colonnes d'une ligne de tableau : séparées par 2 espaces ou plus (le séparateur de milliers est un espace seul) */
-const colonnes = (/** @type {string} */ l) => l.trim().split(/\s{2,}/);
+export const colonnes = (/** @type {string} */ l) => l.trim().split(/\s{2,}/);
+/** lot A-4 : montant débloqué imprimé en tête d'un tableau LCL (« MONTANT TOTAL DEBLOQUE : EUR … ») : restant d'avant la 1re échéance */
+export const montantDebloque = (/** @type {string} */ texte) => {
+  const m = /MONTANT TOTAL DEBLOQUE\s*:\s*EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\b/.exec(String(texte || ''));
+  return m ? cent(m[1]) : null;
+};
+/** lot A-4 : début d'une ligne d'échéance LCL numérotée (« 001 jj/mm/aaaa … », nouveau prêt sans colonne d'intérêts différés) */
+export const DEBUT_NUM = /^\s*(\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/;
 
 /**
  * Lecteurs par mise en page de banque : date de la ligne et capital restant dû imprimé.
@@ -32,7 +39,38 @@ export const LECTEURS_PRETS = {
     const c = colonnes(l).slice(1);
     return c.length === 8 && c.every((x) => NB.test(x)) ? { date: `${m[3]}-${m[2]}-${m[1]}`, crd: cent(c[5]), differes: cent(c[6]), montants: [c[0], c[6]].map(cent) } : { illisible: true, date: `${m[3]}-${m[2]}-${m[1]}` };
   },
+  // lot A-4 : « NNN jj/mm/aaaa amortissement intérêts assurance frais échéance capital-restant » (6 montants, sans différés)
+  'lcl-num': (l) => {
+    const m = DEBUT_NUM.exec(l);
+    if (!m) return null;
+    const c = colonnes(l.slice(m[0].length)), date = `${m[4]}-${m[3]}-${m[2]}`;
+    return c.length === 6 && c.every((x) => NB.test(x)) ? { date, crd: cent(c[5]), differes: 0, montants: [cent(c[0])] } : { illisible: true, date };
+  },
 };
+/**
+ * lot A-4 : tableaux déclarés d'un prêt (config/liasses-deposees.json › prets) : l'entrée du prêt lui-même (pret = id) ou ses
+ * documents successifs (pretDe = id, chacun avec sa période { du?, au? } : tableau remplacé en cours d'année par un report ou un
+ * nouveau prêt), dans l'ordre de la config.
+ * @param {any[]} tableaux @param {string} id
+ */
+export const tableauxDuPret = (tableaux, id) => (tableaux || []).filter((x) => x && (x.pret === id || x.pretDe === id));
+/** la période d'un tableau contient-elle la date ? (bornes absentes = ouvertes) @param {any} t @param {string} d */
+export const dansPeriode = (t, d) => { const p = (t && t.periode) || {}; return (!p.du || p.du <= d) && (!p.au || d <= p.au); };
+/**
+ * lot A-4 : contrôles communs aux cases 156 et 294 sur une entrée de tableau : quote-part prouvée, texte rangé = tableau déclaré.
+ * @returns {{ statut: string, cause: string } | null} null = entrée utilisable
+ */
+export function entreeInvalide(/** @type {any} */ t, /** @type {any} */ lus, /** @type {any} */ quotesParts) {
+  if (t.quotePart) {
+    const q = (quotesParts || {})[t.quotePart];
+    if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} absente ou sans taux entre 0 et 1)` };
+  }
+  if (!t.lecteur) return { statut: 'a-prouver', cause: String(t.raison || 'tableau d’amortissement sans mise en page déclarée') };
+  const l = lus && lus[t.pret];
+  if (!l || typeof l.texte !== 'string') return { statut: 'illisible', cause: `tableau ${t.pret} pas encore lu par le robot « Classement »` };
+  if ((l.fichier || null) !== (t.fichier || t.item || null)) return { statut: 'illisible', cause: `tableau ${t.pret} rangé ≠ tableau déclaré (config changée) : à relire par le robot « Classement »` };
+  return null;
+}
 const dateReelle = (/** @type {string} */ d) => { const t = Date.parse(`${d}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d; };
 
 /**
@@ -63,9 +101,10 @@ export function lireCapitalRestant(texte, lecteur, an) {
   if (!apres.length && der.crd !== 0) return { ok: false, raison: 'tableau arrêté avant la fin de l’exercice (aucune échéance après le 31/12)' };
   // relecture 2 (M1) : restant retenu contrôlé sur la ligne d'avant : il en diffère de 0 ou d'un montant imprimé sur sa ligne
   // (capital amorti, intérêts différés ajoutés) ; sinon la colonne lue n'est pas le restant
-  const prec = avant[avant.length - 2];
-  if (!prec) return { ok: false, raison: 'aucune échéance avant celle retenue : restant non contrôlable' };
-  const delta = Math.abs(prec.crd - der.crd);
+  // lot A-4 : 1re échéance d'un nouveau prêt : contrôlée sur le montant débloqué imprimé en tête du tableau
+  const prec = avant[avant.length - 2], deb = avant.length === 1 ? montantDebloque(texte) : null;
+  if (!prec && deb === null) return { ok: false, raison: 'aucune échéance avant celle retenue : restant non contrôlable' };
+  const delta = Math.abs((prec ? prec.crd : /** @type {number} */ (deb)) - der.crd);
   if (delta !== 0 && !der.montants.includes(delta)) return { ok: false, raison: `restant du ${der.date} non enchaîné à l’échéance d’avant : colonne lue douteuse` };
   return { ok: true, crd: der.crd, differes: der.differes, date: der.date };
 }
@@ -84,15 +123,12 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
     const fec = comptes.length ? comptes.reduce((t, c) => t + (soldes[c] || 0), 0) : null; // compte absent du FEC = solde nul
     const base = { pret: p.id, comptes, fec };
     if (!comptes.length) return { ...base, statut: 'a-prouver', cause: 'prêt sans compte d’emprunt au FEC du cabinet (absent du bilan) : part du bien à prouver' };
-    const t = (tableaux || []).find((x) => x && x.pret === p.id);
-    if (!t) return { ...base, statut: 'a-prouver', cause: 'tableau d’amortissement non déclaré (config/liasses-deposees.json › prets)' };
-    if (t.quotePart) {
-      const q = (quotesParts || {})[t.quotePart];
-      if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { ...base, statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} absente ou sans taux entre 0 et 1)` };
-    }
-    const l = lus && lus[p.id];
-    if (!l || typeof l.texte !== 'string') return { ...base, statut: 'illisible', cause: 'tableau pas encore lu par le robot « Classement »' };
-    if ((l.fichier || null) !== (t.fichier || t.item || null)) return { ...base, statut: 'illisible', cause: 'tableau rangé ≠ tableau déclaré (config changée) : à relire par le robot « Classement »' };
+    // lot A-4 : plusieurs tableaux successifs : celui dont la période contient le 31/12
+    const tous = tableauxDuPret(tableaux, p.id), t = tous.find((x) => dansPeriode(x, `${an}-12-31`));
+    if (!t) return { ...base, statut: 'a-prouver', cause: tous.length ? 'aucun tableau déclaré dont la période contient le 31/12' : 'tableau d’amortissement non déclaré (config/liasses-deposees.json › prets)' };
+    const inv = entreeInvalide(t, lus, quotesParts);
+    if (inv) return { ...base, ...inv };
+    const l = lus[t.pret];
     const r = lireCapitalRestant(l.texte, t.lecteur, an);
     if (!r.ok) return { ...base, statut: 'illisible', cause: r.raison };
     const taux = t.quotePart ? quotesParts[t.quotePart].taux : 1;
