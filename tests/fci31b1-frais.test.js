@@ -209,11 +209,26 @@ test('FCI31b1-13 (relecture 1, M2) : factures sans ligne = celles de l\'exercice
 });
 
 test('FCI31b1-14 (relecture 2) : « * » sans mention d\'exonération imprimée = colonnes non lues ; contrôles cherchés dans les jeux an-2 à an+2', async () => {
-  assert.ok(lireReleveFactures(releve().replace(/\* Exonération TVA[^\n]*/, '')).aProuver.some((r) => /colonnes/.test(r)));
+  assert.ok(lireReleveFactures(releve().replace(/\* Exonération TVA[^\n]*/, '')).aProuver.some((r) => /sans mention d'exonération/.test(r)));
   const faits = creerFaits(stockageMemoire());
   const t = mois('04', '0000000000401', '0000000000402');
   const d = { faits, lister: async () => ({ ok: true, fichiers: [{ id: 'i1', nom: '2025-04 - Frais' }] }), telecharger: async () => ({ empreinte: sha(t) }), classement: async () => ({ ok: true }) };
   await rangerDocuments('at', 2023, { documents: [{ id: 'i1', empreinte: sha(t), texte: t }] }, d, 'FCI');
   const r = await rangerDocuments('at', 2025, { documents: [{ id: 'i1', empreinte: sha(t) }] }, d, 'FCI');
   assert.deepEqual(r.aLire, []); assert.equal(r.aProuver, 0);
+});
+
+test('FCI31b1-15 (lot 31b1-bis) : TOTAL après un saut de page ; « * » d\'auto-liquidation à prouver ; document voisin en échec sans effet sur « complet »', async () => {
+  const saut = releve().replace(/( +TOTAL\n)/, '$10000 0001\n\n\n');
+  assert.deepEqual(lireReleveFactures(saut).aProuver, []);
+  assert.ok(lireReleveFactures(releve().replace(/( +TOTAL\n)/, '$1Texte\n')).aProuver.some((r) => /TOTAL du détail/.test(r)), 'une ligne de texte arrête la recherche');
+  const auto = releve().replace(/\* Exonération TVA[^\n]*/, '* Prestation soumise à un régime d\'auto-liquidation.');
+  assert.ok(lireReleveFactures(auto).aProuver.some((r) => /auto-liquidation/.test(r)));
+  const faits = creerFaits(stockageMemoire());
+  const textes = { a: mois('04', '0000000000401', '0000000000402').replace(/04\.2025/g, '04.2024').replace(/(\d\d\/04 )/g, '$1'), b: releve({ du: '01.01.2025', au: '31.12.2025', l1: `03/11 Offre compte pro                         1                     5,00                       0,00 *                        5,00\n       Facture N°${N1}` }) };
+  textes.a = textes.a.replace('Facture N°0000000000402', 'Facture N°0000000000402\n       Facture N°0000000000403'); // inventé : document 2024 en échec
+  const fichiers = [{ id: 'a', nom: '2024-04 - Frais' }, { id: 'b', nom: '2025-01 - Frais' }];
+  const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (_, id) => ({ empreinte: sha(textes[id]) }), classement: async () => ({ ok: true }) };
+  const r = await rangerDocuments('at', 2025, { documents: fichiers.map((f) => ({ id: f.id, empreinte: sha(textes[f.id]), texte: textes[f.id] })) }, d, 'FCI');
+  assert.equal(r.aProuver, 1); assert.equal(r.trous, 0); assert.equal(r.complet, true);
 });
