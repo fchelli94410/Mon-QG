@@ -95,19 +95,22 @@ export function faitsIfu(f) {
   /** @type {{ case: string, p: number, t: string } | null} */ let codeAvant = null; // code jugé sans montant hors lecteur (relecture 7)
   /** @type {{ p: number, t: string } | null} */ let nombreAvant = null; // ligne précédente faite d'un seul montant (relecture 2, MOYEN)
   /** @type {Set<any>} */ const vues = new Set(); // ligne du lecteur déjà lue (relecture 2, MOYEN : une ligne lue deux fois n'est jamais additionnée)
-  for (const brute of texte.split('\n')) {
+  /** @type {{ p: number, t: string } | null} */ let chiffreAvant = null; // ligne précédente non lue portant un chiffre (relecture 8)
+  for (const ligne of texte.split('\n')) {
+    // relecture 8 (GRAVE) : espaces insécables (milliers « 1 299,00 ») ramenées à une espace simple, même longueur (places justes)
+    const brute = ligne.replace(/[\u00a0\u202f\u2007]/g, ' ');
     const marge = brute.length - brute.trimStart().length, t = brute.trim();
     const p = pos + marge; // place = début de la ligne imprimée (un fait par ligne au plus)
     pos += brute.length + 1;
     if (!t) continue;
-    const vide = videAvant, avant = nombreAvant, code = codeAvant; videAvant = null; nombreAvant = null; codeAvant = null;
+    const vide = videAvant, avant = nombreAvant, code = codeAvant, chiffre = chiffreAvant; videAvant = null; nombreAvant = null; codeAvant = null; chiffreAvant = null;
     // relecture 5 (GRAVE) : ligne faite d'un montant, quel que soit son format (« 12,49 € », « 1.234,56 », « − 5 ») ; après une
     // case lue « vide », c'est un montant passé à la ligne, jamais une case vide
     // (une référence de 15 chiffres collés n'est pas un montant)
     const seulMontant = /^[-−+]?\s*(?:\d{1,9}|\d{1,3}(?:[ .']\d{3})+)(?:[.,]\d{1,2})?\s*(?:€|EUR|euros?)?$/i.test(t);
     if (code && seulMontant) { orphelins.push({ case: code.case, valeur: null, p, t }); continue; }
     if (vide && seulMontant) { orphelins.push({ case: vide.case, valeur: null, p, t }); continue; }
-    if (seulMontant) { nombreAvant = { p, t }; continue; }
+    if (seulMontant) { nombreAvant = { p, t }; chiffreAvant = { p, t }; continue; }
     // SIRET du payeur pour l'année imprimée (« N° SIRET au 31-12-AAAA  NNN NNN NNN NNNNN ») : 14 chiffres, blancs permis
     const s = /SIRET au 31[-/]12[-/] ?(\d{4})\s+(\d{3} ?\d{3} ?\d{3} ?\d{5})(?!\d)/i.exec(t);
     if (s && (!f.an || Number(s[1]) === f.an)) {
@@ -120,7 +123,9 @@ export function faitsIfu(f) {
     const t1 = t.replace(/\s{2,}/g, ' ');
     const l = lecteur && lecteur.find((x) => x.re.test(t1));
     // relecture 5 (GRAVE) : après une case vide, toute ligne non lue qui porte un chiffre (hors codes et dates) est gardée illisible
-    if (!l && vide && /\d/.test(retirer(t1))) { orphelins.push({ case: vide.case, valeur: null, p, t: t1 }); continue; }
+    // relecture 8 (GRAVE) : idem après un code jugé sans montant hors lecteur (tableau « codes en en-tête, montants dessous »)
+    const cv = vide || code;
+    if (!l && cv && /\d/.test(retirer(t1))) { orphelins.push({ case: cv.case, valeur: null, p, t: t1 }); continue; }
     if (l) {
       const m = /** @type {RegExpExecArray} */ (l.re.exec(t1));
       const libelle = (m[1] ? t1.slice(0, t1.lastIndexOf(m[1])) : t1).trim();
@@ -147,9 +152,12 @@ export function faitsIfu(f) {
     const o = CODE_JUGE.exec(t1);
     if (o) {
       const k = `2${o[1].toUpperCase()}`;
-      if (avant) orphelins.push({ case: k, valeur: null, p: avant.p, t: avant.t });
+      // relecture 8 (GRAVE) : toute ligne non lue juste au-dessus qui porte un chiffre (montants puis codes en dessous)
+      if (chiffre) orphelins.push({ case: k, valeur: null, p: chiffre.p, t: chiffre.t });
       codeAvant = { case: k, p, t: t1 };
+      continue;
     }
+    if (/\d/.test(retirer(t1))) chiffreAvant = { p, t: t1 };
   }
   // un montant imprimé hors des lignes du lecteur est accepté seulement s'il redit le montant lu (copie du formulaire) ;
   // sinon il est rangé illisible (à prouver) : jamais un montant de l'IFU oublié en silence
@@ -190,14 +198,18 @@ export function lectureIfu(/** @type {[string, any][]} */ faits) {
 }
 
 /** arrondi à l'euro le plus proche, 0,50 compte pour 1 (feuille de route, section D) ; sur la valeur absolue (prélèvement imprimé en négatif) */
-/** ligne sans codes de case (« 2 UU », « 2DH »), dates (« 27/09/2017 ») ni renvois de note (« (2) ») : ce qui reste de chiffres est un montant possible */
+/** ligne sans codes de case (« 2 UU », « 2DH »), dates (« 27/09/2017 »), renvois de note (« (2) »), numéros d'imprimé, SIRET,
+ * références longues ni zéros (un zéro ne cache aucun montant) : ce qui reste de chiffres est un montant possible */
 // relecture 6 : codes jugés seulement sous la forme « 2XX » / « 2 XX » (« 5 TR » = montant 5 puis code TR, jamais retiré) ;
 // les autres codes (« 2 UU », « 2DH ») sous toute forme
 // relecture 7 (MOYEN) : bornes = ni lettre ni chiffre (« [2TR] », « 2TR/2BH », « Case2TR », « =75 ») ; « 2 » collé à une lettre permis
 const FIN = '(?![\\p{L}0-9])';
 const CODE_JUGE = new RegExp(`(?:(?<![0-9])2 ?|(?<![\\p{L}0-9]))(DC|TR|BH|CK)${FIN}`, 'iu');
 const AMBIGU = new RegExp(`(?<![0-9])2 (?:DC|TR|BH|CK)${FIN}`, 'iu');
-const retirer = (/** @type {string} */ t) => t.replace(new RegExp(`(?<![0-9])2 ?(?:DC|TR|BH|CK)${FIN}`, 'giu'), ' ').replace(new RegExp(`(?<![\\p{L}0-9])\\d ?(?!(?:DC|TR|BH|CK)${FIN})[A-Z]{2}${FIN}`, 'gu'), ' ').replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\(\d{1,2}\)/g, ' ');
+const retirer = (/** @type {string} */ t) => t.replace(new RegExp(`(?<![0-9])2 ?(?:DC|TR|BH|CK)${FIN}`, 'giu'), ' ').replace(new RegExp(`(?<![\\p{L}0-9])\\d ?(?!(?:DC|TR|BH|CK)${FIN})[A-Z]{2}${FIN}`, 'gu'), ' ').replace(/\d{1,2}[/.-]\d{1,2}[/.-] ?\d{2,4}/g, ' ').replace(/\(\d{1,2}\)/g, ' ')
+  // relecture 8 : numéros d'imprimé (« n° 2042 », « 2042C », « 2042 C »), SIRET et références de 13 chiffres ou plus, zéros
+  .replace(/n°\s*\d{4}\b/gi, ' ').replace(/\b(?:2042|2044|2047|2086|2561)\s?[A-Z]+\b/g, ' ').replace(/\b\d{3} ?\d{3} ?\d{3} ?\d{5}\b|\d{13,}/g, ' ')
+  .replace(/(?<![\d.,])0(?:[.,]0{1,2})?(?![\d.,])/g, ' ');
 const MONTANT = /(?:^|\s)(NEANT|-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?=\s|$)/g;
 /**
  * Garde d'une ligne que le lecteur ne connaît pas : un code de case jugée (« 2TR », « (2TR) », « TR », minuscules de l'OCR)

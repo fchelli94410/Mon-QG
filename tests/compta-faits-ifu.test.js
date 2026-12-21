@@ -302,3 +302,16 @@ test('action 41b (relecture 7) : montant à la ligne près d\'un code non lu, bo
   }
   for (const v of ['Vous allez très prochainement déclarer', 'prélèvement forfaitaire (TR) avec CI\n\n0000000378000031502772']) assert.deepEqual(doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f.aProuver, [], v);
 });
+
+test('action 41b (relecture 8) : espace insécable des milliers, tableau codes/montants, montant au bout d\'un libellé ; textes d\'aide de l\'IFU sans effet', () => {
+  for (const v of ['Autres intérêts  2TR\n1\u202f299,00 €', 'Report déclaration  2DC  2TR  2BH  2CK\n10,00  99,00  0,00  3,00', '99,00  3,00\n2TR  2CK',
+    'Intérêts des comptes  2TR\nfiscalisés (hors livret A)   99,00', 'Intérêts  2TR\n99,00 (1)']) {
+    const f = doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f;
+    assert.ok(f.aProuver.length > 0, v);
+  }
+  const vide = doc(ifuUn().replace('Revenus des actions et parts', '   1\u00a0234,00\nRevenus des actions et parts'), 'montants-preremplis', 'un').f;
+  assert.ok(vide.aProuver.length > 0, 'montant à espace insécable au-dessus d\'une case');
+  for (const v of ['Les renvois 2AB, 2CA, 2CK, 2DH et 8VL\ncorrespondent aux lignes de la déclaration n° 2042 ou 2042 C.', 'prélèvement (TR) avec CI\nMontant net payé 0', 'N°SIRET au 31-12- 2030 22222222200022 8VL\ncorrespondent aux lignes de la déclaration CK']) {
+    assert.deepEqual(doc(ifuDeux() + `\n${v}`, 'recap-interets', 'deux').f.aProuver, [], v);
+  }
+});
