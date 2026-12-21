@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2a4a1",
+  "objet": "plaquette IS du cabinet rangée en faits par type (sorte liasse, fonctions pures, jeu liasse-<entité>) ; juge-is-a3b (feuille de route actions 38 et 79, lot C2)",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 » (session_01VeuripQM5CTGdbebjQ4TrA)",
+  "relecteur": "agent relecteur indépendant afe5b81bfd0f9c1bd",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "bac9b9f497e7e935672077af70c367b896178b61",
+  "relu": "9e810f33939a2f59e259e240ea759b087fd6f07c",
+  "rapport": "docs/lots/LOT-chelsyC2-2a4a1-relecture.md",
+  "rapport_sha256": "ebb600cb85fd7472bceaa5c10f513434f567505ff1de99ba026eb972870d896c"
+}
