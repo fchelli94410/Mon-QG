@@ -1,0 +1,12 @@
+{
+  "lot": "base4b-fusion",
+  "objet": "fusion de origin/main (lots 28-29 liasse) dans le lot base 4b : conflit de compta/preuves/classement.mjs résolu en réunissant les deux côtés",
+  "auteur": "fil Claude « Trouver pourquoi les chiffres sont toujours faux » (session_01Veurit3fycREJsbcmEdbcA)",
+  "relecteur": "agent relecteur indépendant a03c4e50345ccf498",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5d1e414dd6c1f7de755567544ccf35b606473396",
+  "relu": "a22765afa70f69083ad88ef835c80f8d50403f2a",
+  "rapport": "docs/lots/LOT-base4b-fusion-relecture.md",
+  "rapport_sha256": "e78ddd6a20e85fa5e68b275bc407617c31acb3256749ee34e936116f3329940c"
+}
