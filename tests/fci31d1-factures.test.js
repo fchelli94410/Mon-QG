@@ -6,9 +6,10 @@ import { createHash } from 'node:crypto';
 import { lireFactureEmise, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, controlesEnsemble, montantImprime, RAISONS_FACTURES as R } from '../compta/faits/facture-emise.js';
 import { entreeDe, rangerDocuments, LECTEURS } from '../api/_compta_faits_documents.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { chiffresSociete } from '../api/_config.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
-const E = entreeDe('FCI', 'ventes');
+const E0 = entreeDe('FCI', 'ventes'), E = { ...E0, siren: chiffresSociete('fci').siren }; // siren « societe » = fiche de la société
 const SIREN = String(E.siren).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
 const O = { siren: E.siren, taux: E.taux };
 
@@ -78,6 +79,24 @@ test('FCI31d1-4 : contrôles de lecture (raisons fermées)', () => {
   assert.equal(lireFactureEmise(ocr, O).numero, null);
 });
 
+test('FCI31d1-4b : relecture 1 : n° OCR douteux, avoir, montant tronqué, date hors calendrier, SIREN noyé, jamais devinés', () => {
+  for (const n of ['1O2', '102A', '102 103']) {
+    const lu = lireFactureEmise(modele2({ n }), O);
+    assert.equal(lu.numero, null, n); assert.ok(lu.aProuver.includes(R.numero), n);
+  }
+  assert.ok(lireFactureEmise(tableur({ ht: '-1 000.00 €', tva: '-200.00 €', ttc: '-1 200.00 €' }), O).aProuver.includes(R.avoir)); // inventé
+  assert.ok(lireFactureEmise(modele2({}).replace('FACTURE N°', 'AVOIR N°'), O).aProuver.includes(R.numero));
+  assert.ok(lireFactureEmise(modele2({}) + '\nAVOIR sur facture', O).aProuver.includes(R.avoir));
+  const tronque = lireFactureEmise(tableur({ ttc: '1.234 EUR' }), O);
+  assert.equal(tronque.ttc, null); assert.ok(tronque.aProuver.includes(R.montants));
+  assert.equal(lireFactureEmise(tableur({ ttc: '360,000 EUR' }), O).ttc, null);
+  for (const date of ['31/02/2025', '45/13/2025', '00/00/2025']) {
+    const lu = lireFactureEmise(tableur({ date }), O);
+    assert.equal(lu.date, null, date); assert.ok(lu.aProuver.includes(R.date), date);
+  }
+  assert.ok(lireFactureEmise(tableur({ siren: `Tel 99${E.siren}11` }), O).aProuver.includes(R.siren));
+});
+
 test('FCI31d1-5 : faits et lecture tirée des faits ; nom du fichier contrôlé, jamais source', () => {
   const t = tableur({}), r = faitsFactureEmise({ texte: t, octetsSha: sha(t), nom: '2025-03-12 - Facture 101 - FCI.pdf', id: 'a', cfg: E });
   assert.deepEqual(r.aProuver, []); assert.equal(r.faits.length, 1);
@@ -101,6 +120,8 @@ test('FCI31d1-6 : contrôles d\'ensemble : copie, n° en double, doublon possibl
     { x: { doc: 'f', a_prouver: [] }, lu: l({ numero: '99', date: '2025-06-01' }) }, // n° plus petit qu'une facture plus ancienne
     { x: { doc: 'g', a_prouver: [] }, lu: l({ numero: '50', date: '2024-12-30' }) }, // autre exercice
     { x: { doc: 'h', a_prouver: [] }, lu: l({ numero: '106', date: null }) }, // date ambiguë : isolée
+    { x: { doc: 'j', a_prouver: [] }, lu: l({ numero: '98', date: '2024-02-01', client: 'D' }) }, // même n° qu'en 2024 : pas « en double » en 2025
+    { x: { doc: 'k', a_prouver: [] }, lu: l({ numero: '98', date: '2025-01-05', client: 'E' }) },
     { x: { doc: 'i', a_prouver: [R.nom] }, lu: l({ numero: '10677', date: '2025-01-02', client: 'C' }) } // n° OCR douteux : hors séquence
   ];
   const r = controlesEnsemble(lus, 2025);
@@ -111,6 +132,7 @@ test('FCI31d1-6 : contrôles d\'ensemble : copie, n° en double, doublon possibl
   assert.deepEqual(ap.e, [R.doublon]);
   assert.deepEqual(ap.f, [R.ordre]);
   assert.deepEqual(ap.g, [R.autre]); assert.deepEqual(ap.h, [], 'date ambiguë : ni doublon ni double, le jumeau lisible n\'est pas déclassé');
+  assert.deepEqual(ap.k, []);
   assert.deepEqual(ap.i, [R.nom], 'n° douteux : ni ordre ni n° manquants');
   assert.deepEqual(r.manquants, ['100', '103', '104']);
 });

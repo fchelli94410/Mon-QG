@@ -31,6 +31,7 @@ import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/fai
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
 import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
+import { chiffresSociete } from './_config.js';
 import { rangerClassementEntite } from './_compta_faits_releves.js';
 
 const SHA = /^[0-9a-f]{64}$/;
@@ -182,13 +183,15 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
   }
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
+  // siren « societe » = celui de la fiche de la société (config/<entité>.json, source unique), jamais recopié
+  const cfgLu = cfg.siren === 'societe' ? { ...cfg, siren: chiffresSociete(String(entite).toLowerCase())?.siren || null } : cfg;
   const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, dossierEntree(cfg, an), !!cfg.sousDossiers)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
   /** @type {[string, any][]} */ const nouveaux = [];
   /** @type {Map<string, [string, any][]>} */ const faitsDe = new Map();
   for (const e of avecTexte) {
     const f = parId.get(e.id);
-    const r = L.faits({ texte: /** @type {string} */ (e.texte), octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie || null, origine: /** @type {any} */ (e).origine === 'ocr' ? 'ocr' : 'texte', cfg });
+    const r = L.faits({ texte: /** @type {string} */ (e.texte), octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie || null, origine: /** @type {any} */ (e).origine === 'ocr' ? 'ocr' : 'texte', cfg: cfgLu });
     nouveaux.push(r.doc, ...r.faits); controles.set(r.doc[0], r.aProuver); faitsDe.set(r.doc[0], r.faits);
   }
   const docs = [], lectures = [];

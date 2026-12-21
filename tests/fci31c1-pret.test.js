@@ -77,7 +77,7 @@ test('FCI31c1-3 : entrée pret-pge (dossier sans année, couverture contrat), au
   assert.ok(new RegExp(e.motif).test('2021-05-04 - Avenant PGE CA avec tableau d\'amortissement - FCI.pdf'));
   assert.ok(!new RegExp(e.motif).test('2021-05-04 - Contrat PGE CA - FCI.pdf'));
   assert.ok(!/\d{5,}/.test(JSON.stringify(e)));
-  assert.deepEqual(entreesDe('FCI').map((x) => x.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge', 'frais']); // lot FCI-31c-2a : + notes de frais
+  assert.deepEqual(entreesDe('FCI').map((x) => x.id), ['factures', 'dat', 'epargne', 'titres', 'pret-pge', 'frais', 'ventes']); // lot FCI-31c-2a : + notes de frais ; lot FCI-31d-1 : + ventes
   for (const x of entreesDe('FCI')) assert.ok(['mensuelle', 'annuelle', 'contrat', 'aucune'].includes(x.couverture));
   assert.equal(nomJeuDocuments('FCI', 'pret-pge'), 'documents-fci-pret-pge');
 });

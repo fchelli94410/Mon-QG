@@ -30,7 +30,7 @@ export const RAISONS_FACTURES = {
   montants: 'facture émise : Total HT, TVA ou TTC non lus',
   somme: 'facture émise : HT + TVA différent du TTC',
   taux: 'facture émise : TVA différente de HT × taux imprimé, ou taux non légal',
-  ocr: 'facture émise : lecture OCR (scan) ; montants contrôlés, n° et date lus une fois',
+  avoir: 'facture émise : avoir ou montant négatif imprimé (pas une facture de vente)',
   nom: 'facture émise : n° ou date du nom du fichier différents du texte',
   double: 'facture émise : n° en double (contenus différents)',
   doublon: 'facture émise : doublon possible (même client, date, référence et montants qu\'une autre facture de n° différent)',
@@ -46,14 +46,18 @@ export function montantImprime(s) {
   if (!m) return /^\d+$/.test(t) ? Number(t) * 100 : null;
   return Number(m[1].replace(/[.,]/g, '')) * 100 + Number(m[2]);
 }
-const MT = String.raw`\d{1,3}(?:[ \u00a0.,]?\d{3})*[.,]\d\d`;
+const MT = String.raw`(?<![\d.,])\d{1,3}(?:[ \u00a0.,]?\d{3})*[.,]\d\d(?!\d)`; // jamais un préfixe d'un nombre plus long
 /** montant imprimé juste après une étiquette sur la même ligne (une seule fois dans le texte), sinon null */
 function apres(/** @type {string[]} */ lignes, /** @type {RegExp} */ etiquette) {
   const vus = [];
   for (const l of lignes) { const i = l.search(etiquette); if (i < 0) continue; const m = new RegExp(`(${MT})\\s*(?:€|EUR)?`).exec(l.slice(i)); if (m) vus.push(montantImprime(m[1])); }
   return vus.length === 1 ? vus[0] : null;
 }
-const iso = (/** @type {string} */ d) => { const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(d); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+const iso = (/** @type {string} */ d) => {
+  const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(d); if (!m) return null;
+  const j = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]))); // date du calendrier, sinon non lue
+  return j.getUTCFullYear() === Number(m[3]) && j.getUTCMonth() === Number(m[2]) - 1 && j.getUTCDate() === Number(m[1]) ? `${m[3]}-${m[2]}-${m[1]}` : null;
+};
 const chiffres = (/** @type {string} */ s) => String(s || '').replace(/\D/g, '');
 
 /**
@@ -63,12 +67,14 @@ export function lireFactureEmise(texte, o = {}) {
   const t = String(texte || ''), lignes = t.split(/\r?\n/), aProuver = [];
   /** @type {{ numero: string | null, date: string | null, client: string | null, reference: string | null, ht: number | null, tva: number | null, ttc: number | null, taux: number | null, pos: number }} */
   const lu = { numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null, pos: 0 };
-  if (!o.siren || !chiffres(t).includes(chiffres(o.siren))) aProuver.push(RAISONS_FACTURES.siren);
+  // SIREN imprimé en un seul nombre (9 chiffres, groupés ou non), jamais pris dans une suite de chiffres plus longue
+  const sr = chiffres(o.siren || ''), sirenRe = sr.length === 9 ? new RegExp(String.raw`(?<!\d)${sr.slice(0, 3)}[ \u00a0]?${sr.slice(3, 6)}[ \u00a0]?${sr.slice(6)}(?!\d)`) : null;
+  if (!sirenRe || !sirenRe.test(t)) aProuver.push(RAISONS_FACTURES.siren);
   let dateBrute = null;
-  const nos = [...t.matchAll(/FACTURE\s+N[°o]\s*(\d{1,6})(?!\d)/gi)];
+  const nos = [...t.matchAll(/FACTURE\s+N[°o]\s*(\d+)(.*)/gi)]; // n° suivi d'une fin de mot et d'aucune autre valeur, sinon non lu
   if (nos.length) {
     // modèle « FACTURE N°n »
-    if (nos.length === 1) { lu.numero = nos[0][1]; lu.pos = /** @type {number} */ (nos[0].index); }
+    if (nos.length === 1 && nos[0][1].length <= 6 && /^(?![A-Za-z0-9])(?!\s+\d)/.test(nos[0][2])) { lu.numero = nos[0][1]; lu.pos = /** @type {number} */ (nos[0].index); }
     const ds = [...t.matchAll(/Date d.\s*[ée]mission\s*:?\s*(\S+)/gi)];
     if (ds.length === 1) dateBrute = ds[0][1];
     const rf = [...t.matchAll(/R[ée]f[ée]rence client\s*:?\s*(\S+)/gi)];
@@ -100,8 +106,10 @@ export function lireFactureEmise(texte, o = {}) {
     if (ib >= 0) { const v = lignes.slice(ib + 1).find((l) => l.trim()); const m = v && new RegExp(String.raw`^\s*${MT}\s*€?\s+(\d{1,2}[.,]\d\d)\s`).exec(v); if (m) lu.taux = Math.round(Number(m[1].replace(',', '.')) * 100); }
   }
   lu.ttc = apres(lignes, /Total\s+TTC/i);
+  // avoir : mot imprimé, ou signe moins devant un montant des lignes de totaux
+  if (/\bAVOIR\b/i.test(t) || lignes.some((l) => /Total|TVA|Montant/i.test(l) && /[-\u2212]\s?\d/.test(l))) aProuver.push(RAISONS_FACTURES.avoir);
   if (!lu.numero) aProuver.push(RAISONS_FACTURES.numero);
-  if (dateBrute && !iso(dateBrute) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateBrute)) aProuver.push(RAISONS_FACTURES.ambigue);
+  if (dateBrute && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateBrute) && !/^\d\d\/\d\d\//.test(dateBrute)) aProuver.push(RAISONS_FACTURES.ambigue);
   else if (!dateBrute || !iso(dateBrute)) aProuver.push(RAISONS_FACTURES.date);
   else lu.date = iso(dateBrute);
   if (!lu.client) aProuver.push(RAISONS_FACTURES.client);
@@ -162,9 +170,10 @@ export function controlesEnsemble(lus, an) {
   const sequence = comptes.filter(({ x }) => !douteux(x));
   for (const { x, lu } of comptes) {
     if (lu.date.slice(0, 4) !== String(an)) { x.a_prouver.push(RAISONS_FACTURES.autre); continue; }
-    if (comptes.some((o) => o.x !== x && o.lu.numero === lu.numero)) x.a_prouver.push(RAISONS_FACTURES.double);
+    const exercice = comptes.filter((o) => o.x !== x && o.lu.date.slice(0, 4) === String(an));
+    if (exercice.some((o) => o.lu.numero === lu.numero)) x.a_prouver.push(RAISONS_FACTURES.double);
     const reste = (/** @type {any} */ l) => [l.date, l.client, l.reference, l.ht, l.tva, l.ttc].join('|');
-    if (comptes.some((o) => o.x !== x && o.lu.numero !== lu.numero && reste(o.lu) === reste(lu))) x.a_prouver.push(RAISONS_FACTURES.doublon);
+    if (exercice.some((o) => o.lu.numero !== lu.numero && reste(o.lu) === reste(lu))) x.a_prouver.push(RAISONS_FACTURES.doublon);
     if (!douteux(x) && sequence.some((o) => o.x !== x && o.lu.date < lu.date && Number(o.lu.numero) > Number(lu.numero))) x.a_prouver.push(RAISONS_FACTURES.ordre);
   }
   for (const { x } of lisibles) if (copies.has(x.doc)) x.copie = true;
