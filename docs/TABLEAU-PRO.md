@@ -12,7 +12,7 @@ Généré par scripts/tableau-pro.mjs. Vert : 4 sur 16.
 | 6 | 0 question hors liste, 0 changement sans ordre écrit | rouge | non mesuré | journal du coordinateur | Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme. |
 | 7 | 0 chiffre sans lien vers sa preuve | rouge | non mesuré | rapports de relecture | Contrôlé par chaque relecteur de lot, pas encore par programme. |
 | 8 | Tests 0 échec et chaque règle compta testée | rouge | non mesuré | recette + tableau règle ↔ test (à créer) | Tests : 0 échec vérifié par la recette ; tableau règle ↔ test pas encore construit. |
-| 9 | Aucune mise en ligne sans « pro » | vert | 43 fiches de lot, 0 sans « pro » | docs/lots/*.json + scripts/controle-lot.mjs (recette) |  |
+| 9 | Aucune mise en ligne sans « pro » | vert | 44 fiches de lot, 0 sans « pro » | docs/lots/*.json + scripts/controle-lot.mjs (recette) |  |
 | 10 | Rapprochement bancaire à 0,00 par compte et par mois | rouge | non mesuré | base (soldes) | Rapprochement par compte et par mois : en base (robot « Journal de banque »), pas encore lu par ce tableau. |
 | 11 | Débit = crédit, 0 doublon, réimport = 0 ligne | rouge | non mesuré | base (journal) | Débit = crédit et 0 doublon : contrôlés en base par les robots, pas encore lus par ce tableau. |
 | 12 | Lignes de banque avec pièce ou « à prouver » | rouge | non mesuré | base (liens) | Lignes de banque avec pièce ou « à prouver » : en base (base-liens), pas encore lues par ce tableau. |
