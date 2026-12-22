@@ -386,10 +386,10 @@ test('calcul depuis la base : FEC de l\'an dernier, jeu « nuits » et pages du 
   assert.equal(r.ouverture.source, 'fec-precedent'); assert.equal(r.ouverture.statut, 'lu-cabinet'); // lot A-57
   // lot A-5a-1c2 (MOYEN de sa relecture) : sans indicateur de banque complète, jamais « aucune-cession »
   assert.equal(r.cessions.statut, 'a-prouver'); assert.deepEqual(r.cessions.raisons, ['fec-non-complet', 'banque-non-complete']); assert.equal(r.cessions.juge.lu, false);
-  // lot A-5a-1e : banqueComplete lu dans le jeu « releves » complet ; fecComplet jamais prouvé (aucun contrôle de complétude du FEC) :
+  // lot A-5a-1e : banqueComplete lu dans le jeu « releves » complet ; fecComplet non prouvé ici (lot A23a : aucune page de liasse) :
   // les cessions restent « à prouver » (fec-non-complet) même avec une banque complète
-  const fxRel = { ...fx, jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => (robot === 'releves' && an === AN ? { cle: 'jeu-rel', valeur: { complet: true } } : fx.jeuActif(robot, an)) };
-  const complete = await finLmnpBase({ fx: fxRel, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
+  const fxRel = { ...fx, jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => (robot === 'releves' && an === AN ? { cle: 'jeu-rel', valeur: { complet: true, comptes: [{ banque: 'X', solde_ouverture: 500, solde_31_12: 0 }] } } : fx.jeuActif(robot, an)) };
+  const complete = await finLmnpBase({ fx: fxRel, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES.map((l) => ({ ...l, compte: 'X' })), precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
   assert.equal(complete.cessions.statut, 'a-prouver'); assert.deepEqual(complete.cessions.raisons, ['fec-non-complet']);
   assert.equal(r.part_privee['bien-test'].cle, null); assert.ok(r.part_privee['bien-test'].raisons.includes('nuits-incompletes'));
   // sans FEC de l'an dernier : la page 2033-A de la plaquette de l'an dernier
