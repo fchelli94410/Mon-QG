@@ -64,6 +64,7 @@
 | `config/liasse-2031.json` | Lot A-5c (22/12) : imprimé vierge de la 2031 par exercice (lignes, trous, cases, types), sans donnée de l'utilisateur ; un modèle à refaire chaque année |
 | `tests/compta-lotA5c.test.js` | Lot A-5c (22/12) : tests des actions 60, 61 et 62 sur données inventées |
 | `tests/compta-lotA5c2.test.js` | Lot A-5c-2 (22/12) : cases de la 2031 branchées dans la liasse, fraîcheur du calcul (données inventées) |
+| `tests/compta-lotA5c3.test.js` | Lot A5c3 (22/12) : affiliation du loueur, deux cas de l'article CSS L611-1, 6° (passage ou loueur professionnel), règle et choix comptables sourcés (données inventées) |
 | `tests/compta-lotA27.test.js` | Action 27 (22/12) : tests de la case 195 (dettes à plus d'un an) sur tableaux inventés |
 | `compta/faits/releve-factures.js` | Lot FCI-31b-1 (21/12) : lecteur pur du « Relevé de factures » mensuel CA (frais bancaires) : période, n°, totaux et une facture ou un avoir par fait (n°, TTC signé, « jj/mm » imprimé, HT, TVA, taux) ; n° de compte jamais gardé ; contrôles fermés (colonnes, HT + TVA = TTC, Σ factures = TOTAL = TOTAL PERIODE = prélevées, jour dans la période) ; `lectureFactures` relit les faits |
 | `compta/faits/releves.js` | Lot base 4a (21/12) : faits d'un relevé (soldes, totaux, période, achats et prélèvement de la carte à débit différé, chacun à sa position, lus par compta/preuves/releves.js) ; valeur introuvable ou imprimée deux fois différemment = à prouver ; jeu « releves » : équilibre, accord avec le journal, chaîne, couverture, solde au 31/12 (règle 7), carte = prélèvement |
@@ -201,6 +202,7 @@
 | `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
 | `api/_marchands.js` | Point 3 (07/12) : clé du marchand d'un libellé de relevé, ligne mal lue, clés de décision (marchand, règle « sans facture » + empreinte), reprise des décisions de l'an passé, liste de ce qui reste à décider dans le pointage |
 | `api/_rib_cibles.js` | D395 : compte cible des changements de RIB calculé depuis le classement compta (règle tranchée ou décisions du pointage, puis cibleRib du compte), toujours sourcé |
+| `api/_robots_pc.js` | D479 : bilan de version des robots du PC lu chaque nuit, alerte « Robots du PC » si retard ou silence |
 | `api/_marchands_op.js` | Point 3 (07/12) : route /api/home?op=lmnp-marchands : GET ce qui reste à décider, POST « perso » par marchand ou « je valide » une règle, avec la session connectée seulement ; écrit « Pointage décisions.json » par la porte d'écriture |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
@@ -524,6 +526,8 @@
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV ; D478 : rapports de taxe de séjour (année finie et année en cours, ou --an) gardés tels que reçus ; lecture seule |
 | `pc/fouille.mjs` | D286 : fouille obligatoire avant d'ouvrir un site (fiche écrite, refus du robot sinon) |
+| `pc/depot-robots.mjs` | D479 : dossier réservé aux robots du PC : installation, mise à jour sur la version en ligne, retour à la version d'avant, bilan |
+| `pc/taches-robots.ps1` | D479 : passe les deux tâches Windows sur le dossier des robots (seulement avec -Appliquer) ou remet l'ancien réglage (-Retour) |
 | `pc/rib-cible.mjs` | D395 : le robot du PC refuse d'ouvrir le site d'un fournisseur dont la cible RIB n'a pas de source (exigerCible) |
 | `pc/site-airbnb.mjs` | D287 : versements Airbnb d'un profil co-hôte, export CSV rangé tel que reçu, lecture seule |
 | `pc/site-booking.mjs` | D477 : factures de commission, versements et relevé de réservations Booking, établissement par établissement, rangés tels que reçus, lecture seule |
@@ -570,6 +574,10 @@
 | `config/tri.json` | Rangement des mails (T13, 07/12) : règles de secours (expéditeurs → Immobilier, Sociétés, Pro et projets, Perso) quand le fichier des règles OneDrive est illisible, expéditeurs sans intérêt, mots des anciens dossiers Outlook à regrouper ; lu par api/_config.js (TRI), utilisé par api/_tri.js et api/_tri_boite.js |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
+| `config/annees-jugees.json` | 22/12 (lot C3-1) : exercice jugé chaque nuit par les trois robots compta (jamais tiré de la date du jour) et jour limite pour juger l'exercice suivant |
+| `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
+| `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
+| `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
 | `config/fci.json` | FCI : bilan 2025 et références |
@@ -741,3 +749,4 @@
 | `tests/d400-banque-reliee.test.js` | D400 : mouvements de banque hors trésorerie (cas Cleerz, écartés, prêt, crédits observés) |
 | `tests/d401-tableau-preuves.test.js` | D401 : tableau des preuves (synthèse, feuilles par bien, Excel relu) |
 | `tests/d403-debits-expliques.test.js` | D403 : débit de la location déjà expliqué (remboursé, cité par le registre, échéance de l'an passé) |
+| `tests/depot-robots.test.js` | D479 : mise à jour, version cassée refusée, retour en arrière, alerte de retard des robots du PC |

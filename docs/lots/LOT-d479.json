@@ -1,0 +1,12 @@
+{
+  "lot": "d479",
+  "objet": "dossier réservé aux robots du PC, tenu à la version en ligne, avec retour en arrière et alerte de retard",
+  "auteur": "Claude Opus (fil du PC, documents 2025)",
+  "relecteur": "agent indépendant (sonnet), relecture 3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "24ab76d2d15e93b0e570020afc6f0adfcc4dad2c",
+  "relu": "cf84399ba8fac4fbffb403ef6e1ecd40a7cebf55",
+  "rapport": "docs/lots/LOT-d479-relecture.md",
+  "rapport_sha256": "313205bba3f3e7617794fc2344b40b7c0c88651f1739d54c34acc32a706b17c8"
+}
