@@ -474,8 +474,8 @@ export function acquisitionsLmnp(e) {
   /** @type {any} */ let src;
   try { src = proprietes(e); } catch { return { version: VERSION_ACQUISITIONS, an: null, raisons: [R('entree-illisible')], acquisitions: [], comptes: [], compte: vide }; }
   const { an, fec: fecBrut, journauxOuverture: joBrut, lignes: lignesBrut = [], pieces: piecesBrut = [], liens: liensBrut = [], lignesGerant: gerantBrut = [],
-    biens: biensBrut = [], quotePart: qpBrut, actes: actesBrut, fecComplet = false, preuves, cfg = CFG } = src;
-  let { relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut } = src;
+    biens: biensBrut = [], quotePart: qpBrut, actes: actesBrut, preuves, cfg = CFG } = src;
+  let { fecComplet = false, relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut } = src;
   const base = { version: VERSION_ACQUISITIONS, an };
   if (types.isProxy(fecBrut)) return { ...base, raisons: [R('entree-illisible')], acquisitions: [], comptes: [], compte: vide };
   if (!Array.isArray(fecBrut)) return { ...base, raisons: [R('fec-absent')], acquisitions: [], comptes: [], compte: vide };
@@ -486,9 +486,9 @@ export function acquisitionsLmnp(e) {
   try { fec = elements(fecBrut); } catch { illisible = true; }
   const journauxOuverture = lire(joBrut, []), biens = lire(biensBrut, []), quotePart = qpBrut === undefined ? undefined : lire(qpBrut, [null]), actes = lire(actesBrut, []);
   const lignes = lire(lignesBrut, []), pieces = lire(piecesBrut, []), liens = lire(liensBrut, []), lignesGerant = lire(gerantBrut, []);
-  // M4 : preuves données = complétude et ouverture recalculées ici ; preuves ET entrées toutes faites = ambigu (entree-illisible)
+  // M4 et lot A23a : preuves données = complétude (FEC compris) et ouverture recalculées ici ; preuves ET entrées toutes faites = ambigu (entree-illisible)
   const ambigu = preuves !== undefined && [relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouvBrut].some((v) => v !== undefined);
-  if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut } = entreesDesPreuves(lire(preuves, null), { an, fec, journauxOuverture }));
+  if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut, fecComplet } = entreesDesPreuves(lire(preuves, null), { an, fec, journauxOuverture }));
   const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg, fecComplet, lire(ouvBrut, null));
   if (ambigu) F.raisons.push(R('entree-illisible'));
   if (illisible) F.raisons.push(R('entree-illisible'));

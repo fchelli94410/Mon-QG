@@ -8,7 +8,7 @@
 //    facture annuelle absente : posés par les lecteurs), compteurs du lecteur de gérant à 0, fréquence connue ; source dont le compte
 //    rendu imprime un solde reporté : chaînée de mois en mois (report du mois = un solde du mois d'avant, même sens et montant) ; fin =
 //    dernier jour du dernier mois chaîné ; plus petite fin ; aucune source = aucun compte rendu exigé (sans_gerant) ;
-//  - FEC : aucune preuve programmée (acquisitions.completude.fec.pourquoi) : rien ici.
+//  - FEC : compta/preuves/fec-complet.js (lot A23a) : rien ici.
 // Correction de la 1re relecture « non » (completude-2) : (M1) aucun bien n'est « sans gérant » par absence de source : chaque bien est
 // couvert par une déclaration positive (acquisitions.completude.comptes_rendus.biens : sources de ses comptes rendus, ou sans_gerant avec
 // sa source et sa date de lecture), sinon comptes rendus « à prouver » ; (M2) un jeu sans aucune ligne n'est jamais complet ;
