@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { cleJeu, cleFin } from '../../api/_faits.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { plateformesDe } from './nuits.js';
+import { PAYOUT } from './airbnb.js';
 import { depuisRapportTaxe, depuisVersements, entreeAutreProfil, sejoursDirects } from './taxe-releves.js';
 
 const req = createRequire(import.meta.url);
@@ -57,20 +58,23 @@ export function statutTva(e, tva, an) {
 
 /**
  * TVA autoliquidée admise (lot A-55-56) : règle de classement déclarée (tva.autoliquidation.regles), compte réservé, et montant égal au
- * centime au taux appliqué à la commission d'une facture rangée de l'intermédiaire étranger (CGI art. 283, 2) @param {any} l @param {any} tva @param {Record<string, any>} factures
+ * centime au taux appliqué à la commission d'une facture rangée de l'intermédiaire étranger (CGI art. 283, 2) ; une facture ne justifie
+ * qu'une ligne (prises) @param {any} l @param {any} tva @param {Record<string, any>} factures
  */
-function autoliquidee(l, tva, factures) {
+function autoliquidee(l, tva, factures, prises = new Set()) {
   const a = tva.autoliquidation, g = a && (a.regles || []).find((/** @type {any} */ x) => x.regle === l.regle);
   if (!g || !new RegExp(a.comptes).test(String(l.pcg)) || !factures[g.jeu] || !Number.isInteger(a.taux)) return false;
-  return factures[g.jeu].lignes.some((/** @type {any} */ f) => Number.isInteger(f.montants && f.montants[g.etiquette]) && Math.round(f.montants[g.etiquette] * a.taux / 100) === Math.abs(l.montant));
+  const f = factures[g.jeu].lignes.find((/** @type {any} */ x) => !prises.has(x) && Number.isInteger(x.montants && x.montants[g.etiquette]) && Math.round(x.montants[g.etiquette] * a.taux / 100) === Math.abs(l.montant));
+  if (f) prises.add(f);
+  return !!f;
 }
 
 /** lignes classées sur un compte de TVA (motif tva.comptes) dont le bien n'est pas assujetti prouvé, sauf TVA autoliquidée prouvée @param {any[]} lignes @param {any} tva @param {number} [an] @param {Record<string, any>} [factures] */
 export function controle445(lignes, tva, an, factures = {}) {
-  const re = new RegExp(tva.comptes);
+  const re = new RegExp(tva.comptes), prises = new Set();
   return (lignes || []).filter((l) => re.test(String(l.pcg ?? l.compte_pcg ?? ''))).filter((l) => {
     const k = l.bien ? cleBien(tva.biens, l.bien) : null;
-    return !(k && statutTva(tva.biens[k], tva, an).statut === 'assujetti') && !autoliquidee(l, tva, factures);
+    return !(k && statutTva(tva.biens[k], tva, an).statut === 'assujetti') && !autoliquidee(l, tva, factures, prises);
   }).map((l) => ({ id: l.id, pcg: l.pcg, bien: l.bien ?? null, raison: l.bien ? 'compte de TVA sur un bien non assujetti (CGI art. 261 D 4° ou 293 B, config/taxe-tva.json), sans autoliquidation prouvée' : 'compte de TVA sans bien, sans autoliquidation prouvée' }));
 }
 
@@ -94,6 +98,9 @@ function depuisExport(b, pl, cfg, e, ctx) {
   const r = /** @type {any} */ ({ bien: b.id, plateforme: pl, source: e ? e.jeu : null });
   const ap = (/** @type {string} */ raison) => Object.assign(r, { statut: 'a-prouver', raison });
   if (!e) return ap(`jeu « ${cfg.jeu} » absent : export ${pl} pas encore rangé en faits`);
+  // relecture A-55-56 : ligne de séjour que le jeu a mise « à prouver » (bien, dates ou montants douteux) = jamais oubliée ; un versement n'est pas un séjour
+  const doute = (e.a_prouver || []).filter((/** @type {any} */ x) => ((e.faits[x.fait] || {}).champs || {}).type !== PAYOUT);
+  if (doute.length) return ap(`${doute.length} ligne(s) à prouver dans le jeu « ${cfg.jeu} » : ${doute[0].raison}`);
   const toutes = e.lignes.filter((/** @type {any} */ l) => l.bien && memeBien(l.bien, b.id) && Number.isInteger(l.brut) && l.brut > 0);
   // lot A-55-56 : annulée (statut en liste fermée) sans taxe imprimée = aucune nuit passée, donc aucune taxe due ; l'indemnité reste un
   // revenu. Taxe non nulle ou illisible sur une annulée = comptée comme les autres (à prouver si la règle n'est pas vérifiée).

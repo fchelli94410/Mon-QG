@@ -41,7 +41,7 @@
           }
         },
         "releve": "taxe-abritel",
-        "_releve": "Lot A-55-56 : la preuve est le rapport officiel d'Abritel « taxe de séjour » : colonnes « Taxes perçues et versées par Abritel » et « Taxes perçues et versées par vous ». « champs » (export des revenus) reste sans rôle : ces deux colonnes ne servent plus à prouver."
+        "_releve": "Lot A-55-56 : la preuve est le rapport officiel d'Abritel « taxe de séjour » : colonnes « Taxes perçues et versées par Abritel » et « Taxes perçues et versées par vous ». « champs » (export des revenus) reste sans rôle : ces deux colonnes ne prouvent pas la taxe versée ; non nulles, elles créent un doute (« Impôts retenus » : 706 à prouver ; « Owner Remits » : séjour à prouver)."
       },
       "booking": {
         "type": "facture",

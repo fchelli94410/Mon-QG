@@ -81,10 +81,10 @@ export async function rangerTaxeTva(an, d = {}) {
     const a = actifs[id];
     if (!a) continue;
     const lignes = /** @type {any[]} */ (a.valeur.lignes || []);
-    const ks = [...new Set(lignes.map((l) => l.fait).filter(Boolean))];
+    const doutes = /** @type {any[]} */ (a.valeur.a_prouver || []), ks = [...new Set([...lignes, ...doutes].map((l) => l.fait).filter(Boolean))];
     /** @type {Record<string, any>} */ const fx = {};
     for (let i = 0; i < ks.length; i += PAQUET) for (const [k, x] of await faits.lire(ks.slice(i, i + PAQUET))) fx[k] = x;
-    entrees[id] = { jeu: a.cle, lignes, faits: fx };
+    entrees[id] = { jeu: a.cle, lignes, a_prouver: doutes, faits: fx };
   }
   for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
   // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
