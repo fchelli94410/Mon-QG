@@ -167,12 +167,13 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
  * de l'exercice (frais 0 et coupons compris) : contrôle inverse du journal (toute ligne de banque titres reliée à une opération lue).
  * Historique absent, à prouver ou incomplet : lu = false avec la raison.
  * @param {number} an @param {Titres | null} titres
- * @returns {{ lu: true, operations: { cle: string, date: string, frais: number }[], cles: string[] } | { lu: false, raison: string }}
+ * @returns {{ lu: true, operations: { cle: string, date: string, frais: number }[], cles: string[], autresFrais: number } | { lu: false, raison: string }}
  */
 function titresAppliDe(an, titres) {
   if (!titres || !titres.doc || titres.manquantes.length) return { lu: false, raison: titres && titres.manquantes.length ? titres.manquantes.join(' ; ') : 'historique du compte-titres de l\'exercice non lu' };
   const ops = titres.operations.filter((o) => typeof o.date === 'string' && o.date.startsWith(`${an}-`));
-  return { lu: true, cles: ops.map((o) => String(o.cle)), operations: ops.filter((o) => (o.type === 'ACHAT COMPTANT' || o.type === 'VENTE COMPTANT') && Number.isInteger(o.frais) && o.frais > 0).map((o) => ({ cle: String(o.cle), date: o.date, frais: o.frais })) };
+  const autres = ops.filter((o) => o.type !== 'ACHAT COMPTANT' && o.type !== 'VENTE COMPTANT' && o.frais !== 0).length; // frais d'une autre opération (coupon…) : non traités, à prouver
+  return { lu: true, cles: ops.map((o) => String(o.cle)), autresFrais: autres, operations: ops.filter((o) => (o.type === 'ACHAT COMPTANT' || o.type === 'VENTE COMPTANT') && Number.isInteger(o.frais) && o.frais > 0).map((o) => ({ cle: String(o.cle), date: o.date, frais: o.frais })) };
 }
 
 /**

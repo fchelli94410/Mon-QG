@@ -19,7 +19,7 @@ const inv = (titres, ecritures = pieceAchat, cfg = cfgInv) => inventaireEntite({
 
 test('78a-2b-1-1 : une écriture par opération de l\'exercice à frais > 0, même sans pièce du cabinet ; frais 0, coupon, hors exercice : rien', () => {
   const r = inv({ doc: 'doc:t', operations: OPS, manquantes: [] });
-  assert.deepEqual(r.titresAppli, { lu: true, cles: ['o1', 'o2', 'o3', 'o4'], operations: [{ cle: 'o1', date: '2030-05-02', frais: 10 }, { cle: 'o2', date: '2030-05-09', frais: 12 }] });
+  assert.deepEqual(r.titresAppli, { lu: true, cles: ['o1', 'o2', 'o3', 'o4'], autresFrais: 0, operations: [{ cle: 'o1', date: '2030-05-02', frais: 10 }, { cle: 'o2', date: '2030-05-09', frais: 12 }] });
   const p = r.pieces.find((x) => x.piece === 'A');
   assert.equal(p.statut, 'prouvee'); assert.equal(p.couverte, 'o1'); assert.equal(p.appli, undefined);
   assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-15');
@@ -72,6 +72,9 @@ test('78a-2b-1-5 : contrôle inverse : ligne de banque titres sans opération lu
   assert.equal(r.journal.balance[F].statut, 'a-prouver');
   const n = jr(BQ, jeu({ lu: false, raison: 'non lu (inventé)' }));
   assert.equal(tit(n).length, 0); assert.match(st(n).find((x) => x.quoi === 'frais sur titres').raison, /non lu/);
+  const c = jr(BQ, jeu({ ...TA, autresFrais: 1 }));
+  assert.match(st(c).find((x) => x.quoi === 'frais sur titres').raison, /autre qu'achat ou vente/);
+  assert.equal(inv({ doc: 'doc:t', operations: [...OPS, op('o6', '2030-07-01', 'PAIEMENT DE COUPON', 5, 1)], manquantes: [] }).titresAppli.autresFrais, 1);
   const a = jr(BQ, jeu(undefined));
   assert.match(st(a).find((x) => x.quoi === 'frais sur titres').raison, /absents/);
 });
@@ -88,10 +91,9 @@ test('78a-2b-1-6 : pièce du cabinet couverte : aucun statut si son opération e
 test('78a-2b-1-7 : correspondance inverse : un compte du grand livre à prouver marque chaque compte de l\'appli qui y correspond', () => {
   const pAP = { journal: 'OD', piece: 'Q', date: '2030-05-02', statut: 'a-prouver', raisons: ['pièce non lue (inventé)'], lignes: [{ compte: FC }] };
   const cfg = { ...CFG, correspondance: { [F]: FC, '627200': FC } };
-  const r = jr(BQ, jeu(TA, [pAP]), cfg);
+  const r = jr([...BQ, ligne('l7', '2030-08-01', -5, 'reliee', 'x', 'aut')], jeu(TA, [pAP]), { ...cfg, contreparties: { ...cfg.contreparties, aut: '627200' } });
   assert.equal(r.journal.balance[F].statut, 'a-prouver');
-  const fr = r.comparaison;
-  assert.ok(fr, 'comparaison rendue');
+  assert.equal(r.journal.balance['627200'].statut, 'a-prouver', 'le 2e compte de l\'appli vers le même compte du grand livre est marqué aussi');
 });
 
 test('78a-2b-1-8 : Chelsy sans option titres ; FCI réglé', () => {

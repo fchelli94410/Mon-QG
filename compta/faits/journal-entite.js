@@ -48,10 +48,11 @@ function titresDuJournal({ T, ta, lignes, cfg, od, statuts, journal }) {
   const contre = (/** @type {any} */ l) => (l.contre !== undefined && l.contre !== null ? String(l.contre) : l.regle && (cfg.contreparties || {})[l.regle] ? String(cfg.contreparties[l.regle]) : String(cfg.attente));
   const jetons = (/** @type {any} */ l) => String(l.preuve || '').split(' ').filter(Boolean);
   const reliees = lignes.filter((l) => l.statut === 'reliee' && contre(l) === String(T.compte));
-  for (const o of ta.operations) {
+  if (ta.autresFrais) statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: `${ta.autresFrais} opération(s) autre qu'achat ou vente avec frais imprimés : non traitées`, comptes });
+  for (const [i, o] of ta.operations.entries()) {
     const b = reliees.filter((l) => jetons(l).includes(String(o.cle)));
     const ok = b.length === 1;
-    od.push({ journal, date: o.date, piece: `TIT-${o.date}`, lib: 'Frais sur titres (historique du compte-titres)', source: `titres-${o.cle}`, statut: ok ? 'prouve' : 'a-prouver',
+    od.push({ journal, date: o.date, piece: `TIT-${o.date}-${i + 1}`, lib: 'Frais sur titres (historique du compte-titres)', source: `titres-${o.cle}`, statut: ok ? 'prouve' : 'a-prouver',
       lignes: [{ compte: String(T.frais), debit: o.frais, credit: 0, statut: ok ? 'prouve' : 'a-prouver', preuve: String(o.cle), ...(ok ? {} : { raison: 'opération sans une ligne de banque reliée au compte titres' }) },
         { compte: String(T.compte), debit: 0, credit: o.frais, statut: ok ? 'prouve' : 'a-prouver', preuve: String(o.cle), ...(ok ? {} : { raison: 'opération sans une ligne de banque reliée au compte titres' }) }] });
   }
