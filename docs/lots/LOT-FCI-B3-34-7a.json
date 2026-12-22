@@ -31,82 +31,82 @@
       {
         "cas": "plaquette N-1 de l'entité (exercice civil, bénéfice) et PV d'approbation signé citant le même résultat, deux lectures concordantes",
         "fait": true,
-        "preuve": "test 347a-1"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-1 (vert)"
       },
       {
         "cas": "même contrôle pour une autre entité (SAS à AG) sans code propre à l'entité",
         "fait": true,
-        "preuve": "test 347a-2"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-2 (vert)"
       },
       {
         "cas": "fichier remplacé : aucun fait ne porte l'empreinte actuelle, un fait porte l'ancienne",
         "fait": true,
-        "preuve": "test 347a-3"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-3 (vert)"
       },
       {
         "cas": "aucun fait pour l'entité, l'exercice et la sorte",
         "fait": true,
-        "preuve": "test 347a-4"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-4 (vert)"
       },
       {
         "cas": "deux lectures du même agent (nom normalisé) ou date de lecture future ou illisible",
         "fait": true,
-        "preuve": "test 347a-5 et 347a-20"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-5 et 347a-20 (vert)"
       },
       {
         "cas": "deux lectures qui diffèrent sur une valeur",
         "fait": true,
-        "preuve": "test 347a-6"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-6 (vert)"
       },
       {
         "cas": "résultat en perte",
         "fait": true,
-        "preuve": "test 347a-8"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-8 (vert)"
       },
       {
         "cas": "exercice décalé ou plaquette d'un autre exercice (N-2)",
         "fait": true,
-        "preuve": "test 347a-9"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-9 (vert)"
       },
       {
         "cas": "PV absent, non signé ou non lu par le jeu juridique",
         "fait": true,
-        "preuve": "test 347a-10"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-10 (vert)"
       },
       {
         "cas": "PV d'un autre exercice, décision autre qu'approbation, date de décision avant la clôture ou ≠ date lue du PV",
         "fait": true,
-        "preuve": "test 347a-11 et 347a-20"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-11 et 347a-20 (vert)"
       },
       {
         "cas": "dénominations différentes (autre société) ; différences de casse, accents, ponctuation S.A.R.L./SARL ou espaces seulement",
         "fait": true,
-        "preuve": "test 347a-12 et 347a-21"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-12 et 347a-21 (vert)"
       },
       {
         "cas": "total actif net ≠ 110 − 112, ≠ total passif ou ≠ 180 (y compris 1 € d'arrondi d'impression)",
         "fait": true,
-        "preuve": "test 347a-13"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-13 (vert)"
       },
       {
         "cas": "case 110, 112, 136 ou 180 non lue ; 112 vide ancrée",
         "fait": true,
-        "preuve": "test 347a-14"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-14 (vert)"
       },
       {
         "cas": "fait d'une autre entité, clé et valeur discordantes, valeur non objet, accord false",
         "fait": true,
-        "preuve": "test 347a-15 et 347a-22"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-15 et 347a-22 (vert)"
       },
       {
         "cas": "cases de la liasse N-1 venant d'un autre fichier que le fait plaquette",
         "fait": true,
-        "preuve": "test 347a-16"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-16 (vert)"
       },
       {
         "cas": "résultat ou exercice lus par le programme dans le PV différents du fait PV",
         "fait": true,
-        "preuve": "test 347a-17 et 347a-19"
+        "preuve": "tests/fci-b3-347a.test.js, 347a-17 et 347a-19 (vert)"
       }
     ],
     "pannes": {
