@@ -17,12 +17,13 @@ const FORMES_MORALES = 'SARL|SAS|SASU|SA|EURL|SCI|SNC|Soci[ée]t[ée]';
 const euros = (/** @type {string} */ s) => Number(String(s).replace(/[ \u00a0.]/g, '')) * 100;
 const N_EUROS = String.raw`(\d{1,3}(?:[ .]\d{3})*|\d+)`;
 
-/** phrases exigées, entières, chacune suivie d'une ponctuation (une réserve ajoutée après la phrase la fait échouer) */
+/** phrases exigées (texte net : minuscules sans accents), ENTIÈRES, ancrées sur leur numéro et sur ce qui les suit dans le modèle :
+ * une réserve ajoutée avant ou après (« , sauf … », « ; toutefois … ») les fait échouer (relecture 1 du code, GRAVE 1 et MOYEN 3) */
 export const PHRASES_ATTESTATION = {
-  libere: 'etait entierement libere',
-  inchange: 'sans aucun changement pendant tout l\'exercice',
-  pleine: 'etaient detenues en pleine propriete',
-  sans_mouvement: 'aucune cession, transmission, augmentation ni reduction de capital n\'est intervenue au cours de l\'exercice'
+  libere: /(?:^| )1\. le capital social, d'un montant de [\d .]+ euros divise en \d+ parts sociales de [\d .]+ euros chacune, etait entierement libere ; 2\. /,
+  inchange: /(?:^| )2\. les parts sociales etaient reparties comme suit, sans aucun changement pendant tout l'exercice : - /,
+  pleine: /(?:^| )3\. ces parts etaient detenues en pleine propriete ; 4\. /,
+  sans_mouvement: /(?:^| )4\. aucune cession, transmission, augmentation ni reduction de capital n'est intervenue au cours de l'exercice\. /
 };
 
 /**
@@ -71,6 +72,8 @@ export function lireAttestation(texte) {
     const mo = new RegExp(String.raw`^la ((?:${FORMES_MORALES})\b[^:;]*?) : (\d+) parts?, soit (\d{1,3}(?:,\d)?) % du capital, des droits de vote et des droits aux b[ée]n[ée]fices ?[;.]?$`, 'i').exec(e);
     const m = ph || mo;
     if (!m) { refus.push('entrée du bloc des associés non lue (civilité, forme, parts ou pourcentage)'); continue; }
+    // une seule personne par entrée : « Monsieur et Madame X » ou une seconde civilité dans le nom = refus (relecture 1 du code, FAIBLE 4)
+    if (ph && /(?:^|\s)(?:et|Monsieur|Madame|Mademoiselle|M\.|Mme)(?:\s|$)/i.test(m[1])) { refus.push('entrée du bloc des associés : plusieurs personnes dans une entrée'); continue; }
     const pct = Number(m[3].replace(',', '')) * (m[3].includes(',') ? 1 : 10);
     associes.push({ forme: ph ? 'physique' : 'morale', nom: m[1].trim(), parts: Number(m[2]), pct });
   }
@@ -79,10 +82,9 @@ export function lireAttestation(texte) {
   if (parts) for (const a of associes) if (Math.abs(a.pct - (a.parts * 1000) / parts) >= 1) refus.push('pourcentage d\'un associé différent de ses parts');
   const n = net(brut);
   /** @type {Record<string, boolean>} */ const phrases = {};
-  for (const [k, p] of Object.entries(PHRASES_ATTESTATION)) {
-    const re = new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[;.,:]`);
-    phrases[k] = re.test(n);
-    if (!phrases[k]) refus.push(`phrase exigée absente ou suivie d'une réserve : « ${p} »`);
+  for (const [k, re] of Object.entries(PHRASES_ATTESTATION)) {
+    phrases[k] = re.test(`${n} `);
+    if (!phrases[k]) refus.push(`phrase exigée absente, modifiée ou suivie d'une réserve (${k})`);
   }
   return { refus: [...new Set(refus)], siren, capital, parts, valeur, clos: clos === null ? null : Number(clos), periode: per.length === 1 && per[0][1] === per[0][2] ? Number(per[0][1]) : null, associes, phrases };
 }
@@ -123,5 +125,5 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
   if (aProuver.length) return { ...base, attestation: null, a_prouver: aProuver };
   /** @type {{ forme: string, nom: string, parts: number, pct: number }[]} */ const associes = [];
   for (let i = 1; i <= c.nb; i++) associes.push({ forme: c[`a${i}_forme`], nom: c[`a${i}_nom`], parts: c[`a${i}_parts`], pct: c[`a${i}_pct`] });
-  return { ...base, attestation: { capital: c.capital, parts: c.parts, valeur: c.valeur, associes, signee_le: s[0].date_vue, doc: doc[0], fait: f[0] }, a_prouver: aProuver };
+  return { ...base, attestation: { capital: c.capital, parts: c.parts, valeur: c.valeur, associes, signature_vue_le: s[0].date_vue, doc: doc[0], fait: f[0] }, a_prouver: aProuver };
 }

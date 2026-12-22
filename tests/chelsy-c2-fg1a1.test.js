@@ -63,10 +63,18 @@ test('FG1a1-2 : refus du lecteur', () => {
   refus({ civ: 'Maître' }, /entrée du bloc des associés non lue/);
   refus({ forme: 'Association' }, /entrée du bloc des associés non lue/);
   refus({ pc1: '97' }, /pourcentage d'un associé/);
-  refus({ libere: 'n\'était pas entièrement libéré' }, /etait entierement libere/);
-  refus({ pleine: 'nue-propriété' }, /pleine propriete/);
-  refus({ reserve: ' sauf une cession' }, /aucune cession/);
-  refus({ inchange: 'avec un changement' }, /sans aucun changement/);
+  refus({ libere: 'n\'était pas entièrement libéré' }, /\(libere\)/);
+  refus({ pleine: 'nue-propriété' }, /\(pleine\)/);
+  refus({ reserve: ' sauf une cession' }, /\(sans_mouvement\)/);
+  refus({ inchange: 'avec un changement' }, /\(inchange\)/);
+  // relecture 1 du code (GRAVE 1, MOYEN 3) : réserve après une virgule ou un point-virgule, phrase précédée d'une négation
+  refus({ libere: 'était entièrement libéré, à hauteur de la moitié seulement' }, /\(libere\)/);
+  refus({ libere: 'était entièrement libéré ; toutefois le solde reste à verser' }, /\(libere\)/);
+  refus({ reserve: ', sauf une augmentation de capital' }, /\(sans_mouvement\)/);
+  refus({ pleine: 'pleine propriété, sauf 50 parts démembrées' }, /\(pleine\)/);
+  refus({ inchange: 'sans aucun changement\n   pendant tout l\'exercice, hormis une cession en mars :\n  x' }, /\(inchange\)|introduction/);
+  assert.match(lireAttestation(texte().replace('1. le capital social', '1. il est inexact que le capital social')).refus.join(), /\(libere\)/);
+  refus({ civ: 'Monsieur et Madame' }, /plusieurs personnes/);
   refus({ du: '2022' }, /deux années différentes/);
   refus({ tiret: '*' }, /introduction du bloc des associés/);
   assert.match(lireAttestation('rien').refus.join(), /ATTESTATION/);
@@ -81,7 +89,7 @@ const piece = (/** @type {string} */ t, b = pdf) => faitsPiece('jur', { texte: t
 test('FG1a1-3 : jeu : lue si SIREN, exercice et signature vue concordent ; sinon à prouver, et attestation null', () => {
   const ok = jeuPieces('jur', 'EX', AN, [piece(texte())], M, [], { siren_entite: SIREN, signes: [SIG] }).jeu[1];
   assert.deepEqual(ok.a_prouver, []);
-  assert.equal(ok.attestation.parts, 100); assert.equal(ok.attestation.signee_le, '2024-02-01');
+  assert.equal(ok.attestation.parts, 100); assert.equal(ok.attestation.signature_vue_le, '2024-02-01'); assert.equal('signee_le' in ok.attestation, false);
   assert.deepEqual(ok.attestation.associes.map((/** @type {any} */ a) => [a.forme, a.parts, a.pct]), [['physique', 98, 980], ['morale', 2, 20]]);
   const ap = (/** @type {any} */ lus, /** @type {any} */ cfg, /** @type {RegExp} */ re, an = AN) => { const j = jeuPieces('jur', 'EX', an, lus, M, [], cfg).jeu[1]; assert.equal(j.attestation, null); assert.match(j.a_prouver.join(' | '), re); };
   ap([piece(texte())], { siren_entite: '999999999', signes: [SIG] }, /SIREN imprimé différent/);
