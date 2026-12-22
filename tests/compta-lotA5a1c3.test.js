@@ -88,7 +88,7 @@ test('C3 (GRAVE) : journal d\'ouverture mal écrit (« an », « AN  », « An �
 });
 
 test('C3 (GRAVE) : compte, élément ou montant illisible d\'une ligne d\'ouverture = raison, jamais ignoré ni « prouve »', () => {
-  for (const c of [' 512000', '512000 ']) {
+  for (const c of [' 218000', '218000 ']) {
     const r = aNouveauxLmnp({ ...base, fec: [fecL('AN', c, 500, 0), fecL('AN', '108000', 0, 500)], fecPrec: PREC }); // inventé
     assert.equal(r.statut, 'lu-cabinet', `« ${c} »`);
   }
@@ -115,7 +115,7 @@ test('C3 (MOYEN) : compte touché par une ligne sans date ou hors du 01/01 = « 
 });
 
 test('C3 : version relevée (relecture du lot A-5a-1c3)', () => {
-  assert.equal(CFG.ouverture.version, 'ouverture-7');
+  assert.equal(CFG.ouverture.version, 'ouverture-8'); // lot A-57
 });
 
 // 2e relecture du lot A-5a-1c3 (« non »), corrigée au lot A-5a-1d3.
@@ -137,7 +137,7 @@ test('D3 (GRAVE) : ligne au journal illisible (null, vide, objet…) = « journa
 });
 
 test('D3 (MOYEN) : faits du FEC de l\'an dernier lus par lireLigneFec : compte_fec trimé, comme la ligne de l\'exercice', () => {
-  const r = aNouveauxLmnp({ ...base, fec: OUV, fecPrec: [fait(' 512000 ', 500, 0), fait('108000 ', 0, 500)] }); // inventé
+  const r = aNouveauxLmnp({ ...base, fec: OUV, fecPrec: [fait(' 218000 ', 500, 0), fait('108000 ', 0, 500)] }); // inventé
   assert.equal(r.source, 'fec-precedent'); assert.equal(r.statut, 'lu-cabinet', JSON.stringify(r.raisons)); assert.equal(r.compteurs.egaux_centime, 2);
 });
 
