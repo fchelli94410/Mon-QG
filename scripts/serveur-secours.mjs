@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Mon QG sans Vercel (lot serveur-secours, 23/12/2026) : sert la même appli (public/, api/, réécritures et en-têtes de vercel.json).
 //   node scripts/serveur-secours.mjs            → http://localhost:3000, cet ordinateur seulement
-//   HOTE=0.0.0.0 PORT=… MONQG_URL=https://…     → chez un hébergeur, qui fournit le HTTPS (obligatoire : cookies « Secure »)
+//   HOTE=0.0.0.0 PORT=… MONQG_URL=https://… ENTETE_VISITEUR=…   → chez un hébergeur, qui fournit le HTTPS (obligatoire : cookies « Secure »)
+// ENTETE_VISITEUR = l'en-tête où CET hébergeur écrit lui-même l'adresse du visiteur (« x-forwarded-for » : la dernière de la liste) ;
+// à contrôler au branchement : un en-tête qu'un visiteur peut écrire rend les essais de mot de passe illimités. Absent = adresse de la prise.
+// En http://localhost, la connexion Microsoft et le connecteur ne marchent pas (MONQG_URL doit être en https) : lecture sur ce PC seulement.
 // Mêmes variables que l'appli (clés), données par l'hébergeur ou le système, jamais écrites ici.
 // Bascule : 1) Vercel arrêté ; 2) MONQG_URL posée ici ET dans les variables du dépôt GitHub (robots compta : Journal, Classement,
 // Comptes intermédiaires, Garde) ; 3) adresse <MONQG_URL>/api/auth/callback déclarée chez Microsoft. Une seule adresse active à la fois,
 // sinon chaque mail est trié deux fois (un abonnement Outlook par adresse). Restent sur l'adresse officielle, donc arrêtés avec elle :
-// horaires du tri, tri depuis l'écran, robots de tri, de surveillance et des fiches.
+// horaires du tri, tri depuis l'écran, page Siri et tous les autres robots (GitHub et PC).
 import http from 'node:http';
 import { readFileSync, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
@@ -37,9 +40,9 @@ async function corps(req) {
   for await (const c of req) { n += c.length; if (n > CORPS_MAX) throw new Refus(413); l.push(c); }
   const b = Buffer.concat(l), type = String(req.headers['content-type'] || '').toLowerCase();
   if (!b.length) return {};
-  if (/^application\/(?:[\w.-]+\+)?json\b/.test(type)) { try { return JSON.parse(b.toString('utf8')); } catch { throw new Refus(400); } }
+  if (/^application\/(?:[\w.-]+\+)?json\b/.test(type)) { try { return JSON.parse(b.toString('utf8')) || {}; } catch { throw new Refus(400); } }
   if (type.startsWith('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(b.toString('utf8')));
-  return type.startsWith('text/') ? b.toString('utf8') : b;
+  return !type || type.startsWith('text/') ? b.toString('utf8') : b;
 }
 
 /** @param {URLSearchParams} q */
@@ -50,9 +53,9 @@ function parametres(q) {
 }
 
 /**
- * @param {{ racine?: string, derriereHebergeur?: boolean, charger?: (route: string) => Promise<{ default: Function }>, journal?: (t: string) => void }} [o]
+ * @param {{ racine?: string, enteteVisiteur?: string, charger?: (route: string) => Promise<{ default: Function }>, journal?: (t: string) => void }} [o]
  */
-export function creerServeur({ racine = RACINE, derriereHebergeur = false, charger, journal = console.error } = {}) {
+export function creerServeur({ racine = RACINE, enteteVisiteur = '', charger, journal = console.error } = {}) {
   const reglages = JSON.parse(readFileSync(path.join(racine, 'vercel.json'), 'utf8'));
   const reecritures = reglages.rewrites.map((/** @type {any} */ r) => ({ re: motif(r.source), vers: new URL(r.destination, 'http://x') }));
   const entetes = reglages.headers.map((/** @type {any} */ h) => ({ re: motif(h.source), l: h.headers }));
@@ -86,10 +89,10 @@ export function creerServeur({ racine = RACINE, derriereHebergeur = false, charg
       let u, chemin;
       try { u = new URL(req.url || '/', 'http://x'); chemin = decodeURIComponent(u.pathname); } catch { throw new Refus(400); }
       for (const { re, l } of entetes) if (re.test(chemin)) for (const { key, value } of l) res.setHeader(key, value);
-      if (derriereHebergeur) res.setHeader('Strict-Transport-Security', 'max-age=63072000');
+      if (enteteVisiteur) res.setHeader('Strict-Transport-Security', 'max-age=63072000');
       // adresse du visiteur (limite des essais de mot de passe) : jamais celle qu'il écrit lui-même
-      const chaine = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
-      const ip = (derriereHebergeur && chaine.at(-1)) || req.socket.remoteAddress || '';
+      const chaine = String((enteteVisiteur && req.headers[enteteVisiteur.toLowerCase()]) || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const ip = chaine.at(-1) || req.socket.remoteAddress || '';
       req.headers['x-forwarded-for'] = ip; req.headers['x-real-ip'] = ip;
 
       const trouver = () => { const m = /^\/api\/([a-z/-]+)$/.exec(chemin); return m && ROUTES.includes(m[1]) ? m[1] : ''; };
@@ -116,6 +119,7 @@ export function creerServeur({ racine = RACINE, derriereHebergeur = false, charg
       const code = e instanceof Refus ? e.code : 500;
       // ni message ni adresse complète : ils peuvent contenir un code ou un nom
       if (code === 500) journal(`erreur ${route ? '/api/' + route : 'page'} : ${String((e && e.name) || 'inconnue').replace(/\W/g, '').slice(0, 40)}`);
+      if (res.writableEnded) return; // réponse déjà finie : la laisser partir
       if (res.headersSent) return void res.destroy();
       res.statusCode = code; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
       if (code === 413) res.setHeader('Connection', 'close');
@@ -128,10 +132,13 @@ export function creerServeur({ racine = RACINE, derriereHebergeur = false, charg
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.env.VERCEL ||= '1'; // seul signe lu par api/_porte.js : les écritures compta d'une période restent coupées, comme en ligne
+  process.env.TZ ||= 'UTC'; // comme Vercel
   const hote = process.env.HOTE || '127.0.0.1', port = Number(process.env.PORT || 3000);
   // un travail lancé après la réponse (waitUntil) qui échoue n'arrête pas l'appli
-  process.on('unhandledRejection', (/** @type {any} */ e) => console.error(`travail en arrière-plan raté : ${String((e && e.name) || 'inconnue').replace(/\W/g, '').slice(0, 40)}`));
-  const s = creerServeur({ derriereHebergeur: hote !== '127.0.0.1' && hote !== 'localhost' });
+  const nom = (/** @type {any} */ e) => String((e && e.name) || 'inconnue').replace(/\W/g, '').slice(0, 40);
+  process.on('unhandledRejection', (e) => console.error(`travail en arrière-plan raté : ${nom(e)}`));
+  process.on('uncaughtException', (e) => { console.error(`arrêt : ${nom(e)}`); process.exit(1); }); // sans détail ; l'hébergeur relance
+  const s = creerServeur({ enteteVisiteur: process.env.ENTETE_VISITEUR || '' });
   s.listen(port, hote, () => console.log(`Mon QG prêt : port ${/** @type {any} */ (s.address()).port}`));
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { s.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10e3).unref(); });
 }

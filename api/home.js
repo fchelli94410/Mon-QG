@@ -299,7 +299,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   if (op === 'siri-cle') {
     if (!guard(req, res)) return;
     const { cleSiri } = await import('./_coeur/siri.js');
-    return send(res, 200, { cle: cleSiri(), url: (await import('./_adresse.js')).adresse() + '/api/home?op=siri' });
+    return send(res, 200, { cle: cleSiri(), url: 'https://mon-qg.vercel.app/api/home?op=siri' });
   }
   if (op === 'notif') {
     const vt = new URL(req.url, 'http://x').searchParams.get('validationToken');

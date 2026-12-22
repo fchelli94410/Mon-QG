@@ -27,7 +27,7 @@ test('l’adresse suit MONQG_URL ; vide, fausse ou sans https = adresse officiel
   assert.equal(OFFICIELLE, 'https://mon-qg.vercel.app');
   for (const v of [undefined, '', '  ', 'nimporte', 'http://exemple.fr', 'javascript:alert(1)', 'https://a:b@exemple.fr']) assert.equal(adresse({ MONQG_URL: v }), OFFICIELLE, String(v));
   assert.equal(adresse({ MONQG_URL: ' https://exemple.fr/ ' }), 'https://exemple.fr');
-  for (const f of ['api/_ms.js', 'api/_oauth.js', 'api/_direct.js', 'api/home.js', 'api/_outlookpc.js', 'compta/preuves/charger.mjs', 'compta/garde/garde.mjs']) {
+  for (const f of ['api/_ms.js', 'api/_oauth.js', 'api/_direct.js', 'api/_outlookpc.js', 'compta/preuves/charger.mjs', 'compta/garde/garde.mjs']) {
     assert.doesNotMatch(readFileSync(racine + f, 'utf8'), /['"`]https:\/\/mon-qg\.vercel\.app/, `${f} : adresse écrite en dur`);
   }
 });
@@ -66,6 +66,7 @@ test('rien du dépôt ne sort hors de public et des routes', async () => {
     assert.equal((await demander(port, '/index.html', { method: 'POST' })).code, 405);
     const un = await demander(port, '/index.html'); assert.equal(un.code, 200); assert.match(String(un.h['content-type']), /text\/html/);
     const deux = await demander(port, '/index.html', { headers: { 'If-None-Match': un.h.etag } }); assert.equal(deux.code, 304); assert.equal(deux.t, '');
+    const tete = await demander(port, '/index.html', { method: 'HEAD' }); assert.equal(tete.code, 200); assert.equal(tete.t, ''); assert.equal(tete.h['content-length'], un.h['content-length']);
     assert.equal((await demander(port, '/sw.js')).h['cache-control'], 'no-cache');
   });
 });
@@ -77,6 +78,7 @@ test('corps : JSON, formulaire, texte, vide, illisible, trop gros', async () => 
     assert.deepEqual(await lu('application/json', '{"a":1}'), { a: 1 });
     assert.deepEqual(await lu('application/x-www-form-urlencoded', 'a=1&b=c%20d'), { a: '1', b: 'c d' });
     assert.equal(await lu('text/plain', 'bonjour'), 'bonjour');
+    assert.equal(await lu('', 'bonjour'), 'bonjour'); assert.deepEqual(await lu('application/json', 'null'), {}, 'null : jamais d’attente');
     assert.equal(await lu('application/octet-stream', 'x'), 'octets');
     for (const t of ['', 'application/json', 'text/plain']) assert.deepEqual(await lu(t, ''), {}, `vide ${t}`);
     assert.equal((await post('application/json', '{"a":')).code, 400);
@@ -87,7 +89,8 @@ test('corps : JSON, formulaire, texte, vide, illisible, trop gros', async () => 
 test('adresse du visiteur : jamais celle qu’il écrit', async () => {
   const ip = async (port) => JSON.parse((await demander(port, '/api/home', { headers: { 'X-Forwarded-For': '1.1.1.1, 9.9.9.9' } })).t).ip;
   await avec(echo, async (port) => assert.equal(await ip(port), '127.0.0.1'));
-  await avec(echo, async (port) => assert.equal(await ip(port), '9.9.9.9'), { derriereHebergeur: true });
+  await avec(echo, async (port) => assert.equal(await ip(port), '9.9.9.9'), { enteteVisiteur: 'X-Forwarded-For' });
+  await avec(echo, async (port) => assert.equal(await ip(port), '127.0.0.1', 'en-tête prévu absent : adresse de la prise, jamais x-forwarded-for'), { enteteVisiteur: 'cf-connecting-ip' });
 });
 
 test('fonction en erreur : 500 sans détail, ni à l’écran ni au journal ; le serveur continue', async () => {
@@ -98,6 +101,10 @@ test('fonction en erreur : 500 sans détail, ni à l’écran ni au journal ; le
   });
 });
 
+test('erreur après la fin d’une grosse réponse : la réponse part entière', async () => {
+  await avec((req, res) => { res.end('x'.repeat(8e6)); throw new Error('tard'); }, async (port) => assert.equal((await demander(port, '/api/home')).t.length, 8e6));
+});
+
 test('res.status, send et redirect comme sur Vercel', async () => {
   await avec((req, res) => (req.query.op === 'r' ? res.redirect(302, '/?a=1') : res.status(201).send('ok')), async (port) => {
     const r = await demander(port, '/api/auth/callback?op=r'); assert.equal(r.code, 302); assert.equal(r.h.location, '/?a=1');
@@ -106,7 +113,7 @@ test('res.status, send et redirect comme sur Vercel', async () => {
 });
 
 test('vraie appli, lancée seule sans aucune clé : écrans servis, accès fermés, adresse du réglage, écritures compta coupées', { timeout: 60e3 }, async () => {
-  const p = spawn(process.execPath, ['scripts/serveur-secours.mjs'], { cwd: racine, env: { PATH: process.env.PATH, HOTE: '0.0.0.0', PORT: '0', MONQG_URL: 'https://exemple.fr/' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  const p = spawn(process.execPath, ['scripts/serveur-secours.mjs'], { cwd: racine, env: { PATH: process.env.PATH, HOTE: '0.0.0.0', PORT: '0', ENTETE_VISITEUR: 'x-forwarded-for', MONQG_URL: 'https://exemple.fr/' }, stdio: ['ignore', 'pipe', 'ignore'] });
   try {
     const port = await new Promise((ok, non) => { p.stdout.on('data', (c) => { const m = /port (\d+)/.exec(String(c)); if (m) ok(Number(m[1])); }); p.on('exit', () => non(new Error('arrêté'))); });
     assert.equal((await demander(port, '/')).code, 200);
