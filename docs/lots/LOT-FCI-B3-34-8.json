@@ -72,5 +72,6 @@
     "tests": "npm test complet : 6 933 tests, 6 794 réussis, 0 échec au commit relu 5957c613 (journal local) ; tests ciblés 12/12",
     "retour_arriere": "retirer banque_cabinet de config/journal-entites.json rend le journal identique ; sinon git revert du lot avec sa fiche",
     "controle_en_ligne": "au passage « Journal de banque » FCI : jeu journal-fci 2025 avec 5 écritures BR « repris-cabinet », virement interne 580000 soldé, statut « banque reprise du cabinet » ; puis liasse FCI : cause « contrôles du journal faux » absente, 0 case juste de plus"
-  }
+  },
+  "regles_comptables": "aucune : aucune règle de calcul ni choix comptable ne change ; les mouvements repris du grand livre du cabinet ne sont jamais prouvés, gardent une cause globale de la liasse et n'entrent dans aucun compte de cases justes"
 }
