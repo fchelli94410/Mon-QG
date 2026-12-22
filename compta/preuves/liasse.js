@@ -26,7 +26,7 @@ export const VERSION_LIASSE = 'liasse-5'; // lot A-4c : capitalisation LCL, tabl
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
 export const HORS_LOT_LIASSE = [
-  '2031, 2031 bis, 2033-E, F, G et 2042 C PRO : pas des chiffres de la tenue (identification, valeur ajoutée, composition du capital, report sur la déclaration du foyer)',
+  '2033-E, F, G et 2042 C PRO : pas des chiffres de la tenue (identification, valeur ajoutée, composition du capital, report sur la déclaration du foyer)',
   'état 39 C par bien : absent des liasses déposées (un seul état pour l’ensemble)',
   'version d’origine de la liasse 2025 (déposée le 29/05/2026) : remplacée par la version du 02/12/2026, dont l’accusé de dépôt est lu',
   '2033-A : à-nouveaux de l’an dernier non reconstruits depuis la banque (chaque case « a-prouver ») ; capital restant dû des tableaux de prêts (contrôle 156) et part à plus d’un an (195) pas encore rangés en base',

@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-fg1b1",
+  "objet": "conditions PME du taux réduit d'IS : capital libéré et détention (attestation + statuts, journal)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ddd1e234a12123f6c122d1222a80c36f8842b89d",
+  "relu": "87c99ebb40e3e537f9114a2a3fa6a4706e439972",
+  "rapport": "docs/lots/LOT-chelsyC2-fg1b1-relecture.md",
+  "rapport_sha256": "e154dedecff810166197107a9e45cd0f6fbc7f92ed871530a644dd8f36d09afe"
+}
