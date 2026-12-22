@@ -1,0 +1,106 @@
+{
+  "lot": "vercel-nuit",
+  "objet": "La nuit, une construction Vercel toutes les deux heures au plus",
+  "auteur": "Claude Opus (fil Contrôler la sécurité des données)",
+  "relecteur": "agent indépendant aefd9dd984d60a810 (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8659e1ed0175962595e7942a3773b408cc5239d6",
+  "relu": "f1330dac491169e15e3d47385b361aa95b6f486e",
+  "rapport": "docs/lots/LOT-vercel-nuit-relecture.md",
+  "rapport_sha256": "5d404ef02395bab3d97e6c14ef5a596e8198360fc1fd2540cbd4bdb804e8db07",
+  "fin": {
+    "points": [
+      {
+        "demande": "De 23 h à 7 h (heure de Paris), une seule construction Vercel toutes les deux heures au plus ; le jour, une par heure comme avant",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… » (22 cas, heure d'hiver et d'été)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dernière construction à 23 h 30, un lot prêt à 0 h",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Dernière construction à 21 h 20, un lot prêt à 21 h 40",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Dernière construction à 22 h 30, un lot prêt à 22 h 40",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Dernière construction à 5 h 30, un lot prêt à 5 h 40",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Dernière construction à 6 h 30",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Dernière construction à 20 h, un lot prêt à 2 h",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Correctif de panne avec « Urgence: raison » à 3 h",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : urgence et refus sans attendre… »"
+      },
+      {
+        "cas": "Vercel a refusé la dernière construction, la nuit",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : urgence et refus sans attendre… »"
+      },
+      {
+        "cas": "Plusieurs lots arrivent pendant les deux heures",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : urgence et refus sans attendre… »"
+      },
+      {
+        "cas": "Robot GitHub à l'heure UTC, heure d'été ou d'hiver",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Attente de deux heures puis tests du lot regroupé et mise en ligne",
+        "fait": true,
+        "preuve": "recette.yml à 180 min ; test « réglages : … dans la limite de temps du robot »"
+      },
+      {
+        "cas": "Bornes du soir : dernière construction à 21 h 59, puis à 22 h 00",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Bornes du matin : dernière construction à 5 h 00 ; et dernière à 21 h 00 avec un lot prêt à 23 h 00",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      },
+      {
+        "cas": "Urgence reçue pendant une attente de nuit, ou refus de Vercel écrit pendant cette attente",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : urgence et refus sans attendre… »"
+      },
+      {
+        "cas": "Le journal d'un lot qui attend",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « nuit : une toutes les deux heures… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/cadence.test.js, test « nuit : urgence et refus sans attendre… »",
+      "service_sature": "tests/cadence.test.js, test « pannes : … GitHub muet »",
+      "donnee_absente": "tests/cadence.test.js, test « nuit : urgence et refus sans attendre… » (date dans le futur)"
+    },
+    "tests": "6 864 tests, 0 échec, 140 sautés ; eslint et tsc : 0 erreur (22/12/2026)",
+    "retour_arriere": "git revert du lot : une construction par heure, jour et nuit",
+    "controle_en_ligne": "Lecture de la liste des déploiements Vercel après une nuit : constructions espacées d'au moins deux heures de 23 h à 7 h, sauf urgence ou retour à 7 h"
+  }
+}

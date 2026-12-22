@@ -1,0 +1,97 @@
+{
+  "lot": "FCI-B3-34-4",
+  "demande": [
+    "un fichier « hors motif » est signalé et ignoré, il ne coupe plus les autres liens, avec ce cas réel en test"
+  ],
+  "existant": "api/_compta_faits_documents.js (listerDocuments listerTout, rangement des hors motif avec raisonHorsMotif, annuelsControles horsControle), api/_compta_faits_inventaire.js conventionsDe (horsControle > 0 : aucun lien par nom), config/classement-entites.json entrée conventions ; liste des cas /mnt/project-files/refaire-zero/fci/cas-B3-34-4.md v2",
+  "preuve_de_fin": "tests des cas ci-dessous verts (dont un bout en bout rangement puis annuelsControles), npm test 0 échec ; en ligne : non-régression seulement (soldes prouvés de l'inventaire inchangés), le cas réel n'est prouvé que par test",
+  "cas_reels": [
+    {
+      "cas": "fichier « AAAA-MM-JJ - Jugement … - <ENTITÉ>.pdf » rangé dans le dossier des rapports des conventions",
+      "attendu": "signalé autre: true avec sa raison, non compté dans horsControle, liens par nom gardés",
+      "piege": false
+    },
+    {
+      "cas": "rapport sans rang « AAAA-12-31 - Rapport special conventions - <ENTITÉ>.pdf »",
+      "attendu": "bloque (hors motif compté)",
+      "piege": true
+    },
+    {
+      "cas": "rapport daté hors du 31/12",
+      "attendu": "bloque",
+      "piege": true
+    },
+    {
+      "cas": "« Jugement AAAA.pdf » sans date en tête",
+      "attendu": "bloque",
+      "piege": true
+    },
+    {
+      "cas": "jugement nommé pour une autre entité",
+      "attendu": "bloque",
+      "piege": true
+    },
+    {
+      "cas": "type en minuscules ou au pluriel (« jugement … », « Jugements … »)",
+      "attendu": "bloque (liste stricte)",
+      "piege": true
+    },
+    {
+      "cas": "« … - Statuts et rapport special conventions - <ENTITÉ>.pdf » ou « … - Jugement - Rapport conventions - … »",
+      "attendu": "bloque : la garde du code refuse rapport/convention, toute casse et accents",
+      "piege": true
+    },
+    {
+      "cas": "extension .docx",
+      "attendu": "bloque",
+      "piege": true
+    },
+    {
+      "cas": "un fichier autre et un vrai hors motif ensemble",
+      "attendu": "bloque (horsControle = 1)",
+      "piege": true
+    },
+    {
+      "cas": "entrée sans autresPieces (factures, notes de frais)",
+      "attendu": "comportement inchangé",
+      "piege": true
+    },
+    {
+      "cas": "autresPieces vide, non chaîne ou regex invalide",
+      "attendu": "erreur « réglage illisible », rien écrit",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "liste OneDrive illisible : erreur, rien écrit (inchangé)",
+    "service_sature": "OneDrive saturé : erreur du robot documents, ancien jeu gardé (inchangé)",
+    "donnee_absente": "config sans autresPieces : tout hors motif bloque (comportement actuel) ; ancien jeu sans champ autre : compté hors motif"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a752a6862c6d8b2f4 (relecture 1 « non » : frontière du type, garde rapport/convention, compteurs) et a78bf07f2b25aa121 (relecture 2)",
+    "verdict": "pro",
+    "avis": "verrou conservé, liste fermée en config, garde rapport/convention dans le code ; MOYEN à suivre : reconduire autre et sa raison au rangement, test de bout en bout, fiche de fin claire sur la preuve en ligne ; FAIBLE : refuser la chaîne vide, tester majuscules et accents, risque résiduel d'un rapport nommé Kbis assumé et écrit"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "recul des soldes de ce soir réparé par déplacement du fichier ; robot 51157423407 : 7 soldes prouvés"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git log origin/main des 24 dernières heures : seuls les lots FCI de ce fil touchent ces fichiers"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "données inventées dans les tests ; config et code dans le dépôt"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un vrai rapport ignoré à tort : évité par la garde rapport/convention et la liste fermée ; tests des pièges"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "retirer autresPieces de la config puis repasser le robot documents et l'inventaire"
+    }
+  }
+}
