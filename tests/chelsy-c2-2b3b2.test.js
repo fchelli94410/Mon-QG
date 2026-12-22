@@ -45,7 +45,7 @@ test('C2-2b3b2-2 : sans montant (jamais 0) : aucune ligne, ligne null, négative
 });
 
 test('C2-2b3b2-3 : garde du journal : journal absent ou sur un autre jeu sci (même N-1 nul) → ligne journal, cases sans montant', () => {
-  const sci = { sci: [{ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 0, affectation_lue: true }], a_prouver: [] };
+  const sci = { sci: [{ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 0, affectation_lue: true, rf_associe: 100, raison_rf: null }], a_prouver: [] }; // rf_associe : ligne 28 en euros (lot rf28)
   const run = (/** @type {any} */ journal, /** @type {any} */ sciCle) => correctionsFiscales({ an: AN, cfg: CFG, journal, sci, sciCle }).lignes;
   for (const [j, k, re] of [[null, 'k', /absent/], [{ sources: { sci: 'x' }, ecritures: [], statuts: [] }, 'k', /autre jeu sci/], [{ ecritures: [], statuts: [] }, 'k', /autre jeu sci/]]) {
     const ls = run(j, k);
@@ -60,7 +60,7 @@ test('C2-2b3b2-3 : garde du journal : journal absent ou sur un autre jeu sci (m�
 
 test('C2-2b3b2-4 : serveur : chercher_base rend le montant de la case puis la marque périmée si le jeu sci change', async () => {
   const faits = creerFaits(stockageMemoire()), m = new Date('2026-01-02T00:00:00Z');
-  const sci = { sci: [{ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 0, affectation_lue: true }], a_prouver: [] };
+  const sci = { sci: [{ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 0, affectation_lue: true, rf_associe: 100, raison_rf: null }], a_prouver: [] }; // rf_associe : ligne 28 en euros (lot rf28)
   const ksci = cleJeu('sci-chelsy', AN, sci), jr = { ...JOURNAL, sources: { sci: ksci }, ecritures: [] }, kj = cleJeu('journal-chelsy', AN, jr);
   await faits.ajouter([[ksci, sci], [cleFin('sci-chelsy', AN, m), { jeu: ksci }], [kj, jr], [cleFin('journal-chelsy', AN, m), { jeu: kj }]]);
   assert.equal((await rangerLiasseEntite(AN, 'CHELSY', { faits, cfg: CFG, maintenant: new Date('2026-01-03T00:00:00Z') })).ok, true);

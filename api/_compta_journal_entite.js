@@ -102,12 +102,12 @@ export async function assureursDe(an, E, cfg, faits) {
 
 /**
  * Lot FCI-B3-33-1d-2 : écritures du grand livre du cabinet lues (faits « ecriture » de chaque document du jeu, texte en vigueur, refus
- * exclus), seulement si l'option ouverture.an_solde_nul est réglée ; sinon null (aucune lecture, journal inchangé).
+ * exclus), seulement si l'option ouverture.an_solde_nul ou banque_cabinet (lot FCI-B3-34-8) est réglée ; sinon null (aucune lecture, journal inchangé).
  * @param {any} cfg @param {any} glJeu @param {any} faits
  * @returns {Promise<{ compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null>}
  */
 export async function ecrituresGlDe(cfg, glJeu, faits) {
-  if (!cfg || !cfg.ouverture || cfg.ouverture.an_solde_nul !== true || !glJeu || !Array.isArray(glJeu.docs)) return null;
+  if (!cfg || !((cfg.ouverture && cfg.ouverture.an_solde_nul === true) || cfg.banque_cabinet) || !glJeu || !Array.isArray(glJeu.docs)) return null; // + lot FCI-B3-34-8
   /** @type {{ compte: string, journal: string | null, date: string | null, debit: number, credit: number }[]} */ const out = [];
   const docs = await faits.lire(glJeu.docs);
   for (const doc of glJeu.docs) {

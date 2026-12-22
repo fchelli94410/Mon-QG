@@ -6,6 +6,7 @@
 // (n° de contrat, nom, montant) est trouvé par memoire / chercher_document depuis le fixe, l'iPhone ou Claude.
 // Rien n'est jamais supprimé : un lot lu est seulement renommé « fait - … ».
 import { dossierProfil } from './_config.js';
+import { masquerAcces } from './_secret.js';
 
 export const DOSSIER_LOTS = `${dossierProfil('claude')}/Index documents/vers-qg`; // 07/12 (T13) : config/profil.json
 export const PREFIXE_FAIT = 'fait - ';
@@ -49,7 +50,8 @@ export function elementsDuLot(lot) {
  */
 export function ligneScan(ligne, el, jour) {
   const chemin = (el.dossier ? el.dossier + '/' : '') + el.nom;
-  return { id: ligne.id, source: 'document', texte: couper(chemin + '\n' + el.texte, TEXTE_MAX), meta: { ...(ligne.meta || {}), ocr: jour, ocr_texte: couper(el.texte, TEXTE_MAX) } };
+  const texte = masquerAcces(el.texte); // C17 : un relevé de gérant porte le code et le mot de passe de son portail
+  return { id: ligne.id, source: 'document', texte: couper(chemin + '\n' + texte, TEXTE_MAX), meta: { ...(ligne.meta || {}), ocr: jour, ocr_texte: couper(texte, TEXTE_MAX) } };
 }
 
 /**

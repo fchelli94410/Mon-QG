@@ -11,7 +11,9 @@ import { sourceOfficielle } from './controle-lot.mjs';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
-const ETAT = /^(\d+)\. (✅|🔶|🔁|⬜)/;
+// ❌ : action décochée (sa reprise est écrite dans config/tableau-pro.json) ; elle compte comme ouverte
+const ETAT = /^(\d+(?: (?:bis|ter|quater|quinquies|sexies))?)\. (✅|🔶|🔁|⬜|❌)/;
+const numero = (/** @type {string} */ n) => (/^\d+$/.test(n) ? Number(n) : n);
 // un « Prévu : … » placé après « Fini quand … : » n'est pas un critère : retiré avant le test
 const sansPrevu = (/** @type {string} */ l) => l.replace(/(Fini quand[^:]*:)\s*Prévu ?:.*$/i, '$1');
 const FINI = { test: (/** @type {string} */ l) => /Fini quand[^:]*: ?\S/.test(sansPrevu(l)) }, FIN_OUVERTE = { test: (/** @type {string} */ l) => /Fini quand[^:]*:\s*$/.test(sansPrevu(l)) }, DATE = /Prévu ?: ?\d\d\/\d\d|prévu le \d\d\/\d\d/i;
@@ -22,7 +24,7 @@ export function actions(t) {
   let attente = false; // « Fini quand … : » en fin de ligne : le critère est dans la sous-ligne suivante
   for (const l of String(t).split('\n')) {
     const m = ETAT.exec(l);
-    if (m) { out.push({ n: Number(m[1]), etat: m[2], texte: l, fini: FINI.test(l), date: DATE.test(l) }); attente = FIN_OUVERTE.test(l); }
+    if (m) { out.push({ n: numero(m[1]), etat: m[2], texte: l, fini: FINI.test(l), date: DATE.test(l) }); attente = FIN_OUVERTE.test(l); }
     else if (out.length && /^\s+\S/.test(l)) {
       const a = out[out.length - 1];
       if (/Fini quand/.test(l)) { a.fini = a.fini || FINI.test(l); attente = FIN_OUVERTE.test(l); } else if (attente) { a.fini = true; attente = false; }
@@ -32,8 +34,11 @@ export function actions(t) {
   return out;
 }
 /** actions ✅ dont le texte (masqué) a changé après avoir été cochées, d'après l'historique git du fichier ;
- * null si pas d'historique ou si une version est illisible (non mesuré, jamais « 0 » par défaut) */
-export function rouvertes(git = (/** @type {string[]} */ a) => execFileSync('git', a, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) {
+ * null si pas d'historique ou si une version est illisible (non mesuré, jamais « 0 » par défaut).
+ * reprises : changements écrits (numéro, date, raison), un seul changement accepté par ligne, puis le texte est gelé de nouveau
+ * @param {(a: string[]) => string} [git] @param {{ n: number | string, date: string, raison: string }[]} [reprises] */
+export function rouvertes(git = (/** @type {string[]} */ a) => execFileSync('git', a, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), reprises = CONFIG().reprises || []) {
+  const permis = reprises.filter((r) => /^\d\d\/\d\d\/\d{4}$/.test(r.date || '') && String(r.raison || '').trim().length >= 20).map((r) => String(r.n));
   let shas;
   try { shas = git(['log', '--format=%H', '--reverse', '--', FEUILLE]).split('\n').filter(Boolean); } catch { return null; }
   if (!shas.length) return null;
@@ -42,14 +47,17 @@ export function rouvertes(git = (/** @type {string[]} */ a) => execFileSync('git
     let t; try { t = git(['show', `${s}:${FEUILLE}`]); } catch { return null; }
     // textes comparés après masquage : un changement du masquage ne « rouvre » pas une action
     const vus = new Map(actions(masquerMontants(t)).map((a) => [a.n, a]));
-    for (const [n, txt] of gel) if (!vus.has(n) || vus.get(n).texte !== txt) res.add(n);
+    for (const [n, txt] of gel) if (!vus.has(n) || vus.get(n).texte !== txt) {
+      const i = vus.has(n) ? permis.indexOf(String(n)) : -1;
+      if (i < 0) res.add(n); else { permis.splice(i, 1); gel.delete(n); }
+    }
     for (const a of vus.values()) if (a.etat === '✅' && !gel.has(a.n)) gel.set(a.n, a.texte);
   }
-  return [...res].sort((a, b) => a - b);
+  return [...res].sort((a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true }));
 }
-/** lignes numérotées sans état reconnu (✅ 🔶 🔁 ⬜) @param {string} t */
-export function sansEtat(t) { return String(t).split('\n').filter((l) => /^\d+\. /.test(l) && !ETAT.test(l)).map((l) => l.slice(0, 40)); }
-/** numéros d'action présents plusieurs fois @param {{ n: number }[]} as */
+/** lignes numérotées sans état reconnu (✅ 🔶 🔁 ⬜ ❌) @param {string} t */
+export function sansEtat(t) { return String(t).split('\n').filter((l) => /^\d+(?: [a-z]+)?\. /.test(l) && !ETAT.test(l)).map((l) => l.slice(0, 40)); }
+/** numéros d'action présents plusieurs fois @param {{ n: number | string }[]} as */
 export function doublons(as) { const vu = new Set(), d = new Set(); for (const a of as) (vu.has(a.n) ? d : vu).add(a.n); return [...d]; }
 /** fiches de lot : toutes « pro », 0 grave */
 export function fiches(dir = path.join(RACINE, 'docs/lots')) {
