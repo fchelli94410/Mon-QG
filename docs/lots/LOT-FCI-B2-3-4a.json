@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-4a",
+  "objet": "relevé annuel des cessions de valeurs mobilières lu en faits (entrée « cessions »)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a063bebb0442e3801 (Sonnet), 2e relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b00add8fa18d45c10aa416a36f5db1aa8c6a0315",
+  "relu": "3af07e9d87cc8b56bf46574223ab1527450e7150",
+  "rapport": "docs/lots/LOT-FCI-B2-3-4a-relecture.md",
+  "rapport_sha256": "0db7a880e4a3d4261c3b497a9575ee10c1e3189a3c89aae760a92a7ee812722a"
+}
