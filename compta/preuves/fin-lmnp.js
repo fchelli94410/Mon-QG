@@ -43,13 +43,16 @@
 // Lot A23a (22/12/2026, actions 23 et 58) : FEC complet prouvé par programme (fec-complet.js : suite des numéros, écritures équilibrées,
 // ouverture prouvée, cases de la liasse du juge égales à l'euro) ; un seul résultat (entreesDesPreuves), repris par les acquisitions et
 // les cessions, rangé dans completude.fec. Lignes de banque reçues rapprochées du jeu « releves » (completude.js › banqueDuJeu : somme
-// des lignes de chaque compte = solde au 31/12 − solde d'ouverture) : une banque vide ou des seuls débits n'est jamais « complète ». Les pages du juge sont suivies par liasseAJour (juge_sha), la version entre dans les sources.
+// des lignes de chaque compte = solde au 31/12 − solde d'ouverture) : une banque vide ou partielle n'est jamais « complète ». Les pages du juge sont suivies par liasseAJour (juge_sha), la version entre dans les sources.
+// Lot A-26-impots (22/12/2026, action 26) : impôts et taxes depuis les avis (impots-taxes.js) rangés dans fin_lmnp.impots ; panne à part.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
 import { cessionsLmnp, VERSION_CESSIONS } from './cessions.js';
 import { partPriveeLmnp, VERSION_PART_PRIVEE } from './part-privee.js';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from './acquisitions.js';
+import { impotsTaxes, VERSION_IMPOTS } from './impots-taxes.js';
+import { dotationsSur, VERSION_DOTATIONS } from './dotations-jours.js';
 import { VERSION_COMPLETUDE, banqueDuJeu } from './completude.js';
 import { VERSION_FEC_COMPLET } from './fec-complet.js';
 import { entreesDesPreuves } from './acquisitions-preuves.js';
@@ -88,7 +91,7 @@ const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type 
 
 /** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
 function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_DOTATIONS], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
     page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
@@ -113,6 +116,10 @@ export function acquisitionsControlees(e, { calculer = acquisitionsLmnp, control
     if (!Array.isArray(m)) return { erreur: 'contrôle des acquisitions illisible', manquements: [] };
     return m.length ? { erreur: `contrôle bloquant des acquisitions : ${m.length} manquement(s)`, manquements: m.slice(0, 50).map((x) => String(x).slice(0, 160)) } : { ...r, controle: [] };
   } catch (x) { return { erreur: `acquisitions en panne : ${texteErreur(x, 'sans message').slice(0, 120)}` }; }
+}
+/** lot A-26-impots : case 244 depuis les avis ; une panne = { erreur }, les autres contrôles restent @param {any} e entrées d'impotsTaxes @returns {any} */
+export function impotsSur(e) {
+  try { return impotsTaxes(e); } catch (x) { return { erreur: `impôts en panne : ${texteErreur(x, 'sans message').slice(0, 120)}` }; }
 }
 /** message du robot « Classement » (ÉCART bloquant) : null seulement si les acquisitions sont calculées et contrôlées ; fin_lmnp absent
  * = message (correction G2 de la 1re relecture : jamais vert sans acquisitions) @param {any} f fin_lmnp rangé @returns {string | null} */
@@ -151,7 +158,7 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
  *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, pieces?: any[], liens?: any[], biensLmnp?: any[], quotePartLmnp?: string[],
- *   declarationsGerants?: Record<string, any>, plusRecentes?: any[], controler?: (r: any, e: any) => string[] }} e
+ *   declarationsGerants?: Record<string, any>, plusRecentes?: any[], impotsDe?: (e: any) => any, dotationsDe?: (e: any) => any, controler?: (r: any, e: any) => string[] }} e
  *   plusRecentes : liasses plus récentes connues du juge (base-juge-liasse › plus_recentes, lot A23a) ;
  *   declarationsGerants : déclarations par bien (défaut : config) ; controler : contrôle (tests : espion)
  *   biens : config/fin-lmnp.json › part_privee.biens ; banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) :
@@ -159,7 +166,7 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
  *   défaut (tests : biens inventés) ; faits des gérants et complétude jamais reçus de l'appelant
  */
 export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, pieces = [], liens = [], biensLmnp = BIENS_LMNP, quotePartLmnp = QUOTE_PART_A_PROUVER,
-  declarationsGerants = CR.biens, plusRecentes = [], controler = controlerAcquisitions }) {
+  declarationsGerants = CR.biens, plusRecentes = [], impotsDe = impotsSur, dotationsDe = dotationsSur, controler = controlerAcquisitions }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null, statut = null;
   /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, statutJeu = null, relevesJeu = null;
@@ -175,7 +182,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
         else erreurs.push('FEC de l\'an dernier : nombre de faits différent des lignes du jeu, non pris pour juge');
       }
     } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${texteErreur(x, 'sans message').slice(0, 80)})`); }
-    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true && banqueDuJeu(r.valeur, lignes, an); relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
+    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true && banqueDuJeu(r.valeur, lignes); relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
     // lot A25 : statut du loueur, dont dépend la méthode de la part privée
     try { const s = await fx.jeuActif(JEU_STATUT, an); statutJeu = s ? s.cle : null; statut = s && s.valeur ? s.valeur : null; } catch { statutJeu = 'non-lu'; erreurs.push('jeu du statut du loueur non lu'); }
@@ -199,7 +206,12 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const ac = ger.lignes ? acquisitionsControlees({ an, fec, journauxOuverture, lignes, pieces, liens, lignesGerant: ger.lignes, biens: biensLmnp, quotePart: quotePartLmnp, preuves },
       { controler }) : null;
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
-    return { ouverture, cessions, part_privee, acquisitions, completude, erreurs, sources: src, sources_sha };
+    const impots = impotsDe({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
+    if (impots.erreur) erreurs.push(impots.erreur);
+    // lot A28a (action 28) : dotations en jours réels, statut de chaque achat repris des acquisitions contrôlées ; panne à part
+    const dotations = dotationsDe({ an, immos: LMNP.immobilisations, acquisitions });
+    if (dotations.erreur) erreurs.push(dotations.erreur);
+    return { ouverture, cessions, part_privee, impots, acquisitions, dotations, completude, erreurs, sources: src, sources_sha };
   } catch (x) {
     // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
     return { erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160), erreurs, sources: src, sources_sha };

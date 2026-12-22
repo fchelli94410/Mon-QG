@@ -1,0 +1,117 @@
+{
+  "lot": "vercel-nuit",
+  "demande": [
+    "De 23 h à 7 h (heure de Paris), une seule construction Vercel toutes les deux heures au plus ; le jour, une par heure comme avant"
+  ],
+  "existant": "scripts/cadence.mjs (lot vercel-cadence) : borner() ajoute 60 min au dernier envoi, seul endroit qui fixe l'heure de départ ; recette.yml : 120 min de limite pour l'étape. Rien d'autre ne fixe la cadence (cherché dans scripts, .github, tests).",
+  "preuve_de_fin": "Tests écrits avant le code dans tests/cadence.test.js. En ligne : dans la liste des déploiements Vercel, deux constructions de nuit espacées d'au moins 2 h, sauf urgence ou retour à 7 h.",
+  "cas_reels": [
+    {
+      "cas": "Dernière construction à 23 h 30, un lot prêt à 0 h",
+      "attendu": "Part à 1 h 30",
+      "piege": false
+    },
+    {
+      "cas": "Dernière construction à 21 h 20, un lot prêt à 21 h 40",
+      "attendu": "Part à 22 h 20 : c'est encore le jour",
+      "piege": false
+    },
+    {
+      "cas": "Dernière construction à 22 h 30, un lot prêt à 22 h 40",
+      "attendu": "Part à 0 h 30 : une heure après, il fait déjà nuit",
+      "piege": true
+    },
+    {
+      "cas": "Dernière construction à 5 h 30, un lot prêt à 5 h 40",
+      "attendu": "Part à 7 h : la règle de nuit s'arrête à 7 h",
+      "piege": true
+    },
+    {
+      "cas": "Dernière construction à 6 h 30",
+      "attendu": "Part à 7 h 30 : jamais moins d'une heure, même au retour du jour",
+      "piege": true
+    },
+    {
+      "cas": "Dernière construction à 20 h, un lot prêt à 2 h",
+      "attendu": "Part tout de suite : plus de deux heures sont passées",
+      "piege": false
+    },
+    {
+      "cas": "Correctif de panne avec « Urgence: raison » à 3 h",
+      "attendu": "Part tout de suite, comme le jour",
+      "piege": false
+    },
+    {
+      "cas": "Vercel a refusé la dernière construction, la nuit",
+      "attendu": "Le lot part sans attendre, comme le jour",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs lots arrivent pendant les deux heures",
+      "attendu": "Regroupés 13 min avant l'heure, comme le jour",
+      "piege": false
+    },
+    {
+      "cas": "Robot GitHub à l'heure UTC, heure d'été ou d'hiver",
+      "attendu": "La nuit est comptée à l'heure de Paris dans les deux cas",
+      "piege": true
+    },
+    {
+      "cas": "Attente de deux heures puis tests du lot regroupé et mise en ligne",
+      "attendu": "La limite de temps de l'étape passe à 180 min (120 + 25 + 25, plus une marge)",
+      "piege": true
+    },
+    {
+      "cas": "Bornes du soir : dernière construction à 21 h 59, puis à 22 h 00",
+      "attendu": "Part à 22 h 59 ; puis à 0 h 00, car 23 h 00 est déjà la nuit",
+      "piege": true
+    },
+    {
+      "cas": "Bornes du matin : dernière construction à 5 h 00 ; et dernière à 21 h 00 avec un lot prêt à 23 h 00",
+      "attendu": "Part à 7 h 00 ; et part tout de suite, car plus d'une heure a passé et l'heure de départ (22 h) était de jour",
+      "piege": true
+    },
+    {
+      "cas": "Urgence reçue pendant une attente de nuit, ou refus de Vercel écrit pendant cette attente",
+      "attendu": "Part sans attendre (urgence : dès ses tests réussis)",
+      "piege": true
+    },
+    {
+      "cas": "Le journal d'un lot qui attend",
+      "attendu": "Dit la règle entière : par heure au plus, toutes les deux heures de 23 h à 7 h, avec l'heure de départ et la ligne « Urgence »",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste des envois illisible : date du dernier commit de main, même règle jour et nuit, avertissement au journal",
+    "service_sature": "GitHub muet pendant l'attente : le lot part à l'heure prévue, une heure au plus le jour, deux la nuit",
+    "donnee_absente": "Aucun envoi avec effet dans la liste : part tout de suite, comme avant ; date dans le futur : ramenée à maintenant, donc une heure au plus le jour, deux la nuit (plafond compté depuis le dernier envoi, jamais trois heures)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents indépendants a72e5bd484bc32da0 puis a479ec831e24eba9a (sonnet)",
+    "verdict": "pro",
+    "avis": "1er avis « non » : cinq ajouts demandés (bornes de 22 h et 5 h, dates futures, urgence et refus en pleine attente, texte du journal, plafond compté depuis le dernier envoi), tous écrits. 2e avis « pro » : attendus recalculés, tous exacts, aucun cas réel plausible manquant."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot vercel-cadence relu et en recette le 22/12 ; celui-ci part après lui ou avec lui"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "scripts/cadence.mjs et son test sont de ce fil ; recette.yml : une ligne, celle ajoutée par ce fil le 22/12"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Heure du dernier envoi déjà lue par vercel-cadence ; heure de Paris fournie par Node (Intl), déjà utilisée dans le script"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un correctif oublié sans « Urgence » attend deux heures la nuit : le journal rappelle la ligne à écrire. Attente bornée à 120 min dans une limite de 180."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : retour à une construction par heure, jour et nuit"
+    }
+  }
+}

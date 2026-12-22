@@ -33,52 +33,14 @@
     }
   },
   "cessions": {
-    "version": "cessions-8",
-    "regle": "aucune cession si : banque de l'exercice déclarée complète par l'appelant (jeu « releves » complet, sinon banque-non-complete), toute ligne du FEC lisible (lecture commune compta/preuves/ligne-fec.js : journal et compte trimés, compte de chiffres en classe 1 à 7, date réelle, montants entiers, lot A-5a-1c2), 0 crédit de banque de l'exercice au libellé de notaire ou de vente, ni aucun crédit au-dessus du seuil quel que soit son libellé, sans règle de classement autorisée (cessions.classement_credit) ou en attente de pièce, 0 montant illisible, 0 ligne du FEC de l'exercice datée hors exercice, 0 écriture du FEC de l'exercice (à-nouveaux compris et quelle que soit sa date, lots A-5a-1c et A-5a-1c2) sur un compte de sortie (cessions.comptes_sortie : 657, 667, 757, 767, règlement ANC n° 2022-06, texte du règlement non lu, source en config, et 675, 775) ni au crédit d'un compte d'immobilisation brute (269 et 279 exclus, texte du règlement non lu), 0 ligne sur un compte de créance sur cession (cessions.comptes_creance_cession : 462, 465, lot A-5a-1e), FEC de l'exercice déclaré complet par l'appelant (fecComplet, sinon fec-non-complet, lot A-5a-1e), 0 FEC vide ou sans ligne de l'exercice (fec-vide), 0 raison de la lecture stricte compta/preuves/ligne-fec.js (journal, compte, date, montant, élément illisibles ; lot A-5a-1d2) ; tout crédit dont l'origine est lue (cessions.origines, lot A58a) ne bloque plus, sauf libellé de notaire ou de vente ; toute sortie demande son acte (PCG art. 511-2, valeur nette des éléments cédés, détruits ou disparus en charge ; 512-1, prix de cession en produit ; 212-8, éléments récupérés après mise hors service ; CGI art. 39 duodecies et 151 septies) ; renvoi 184 et diminutions de la 2033-C de la liasse déposée lus en comparaison seulement",
-    "motifs_credit": ["\\bnotari", "\\bnotair", "\\bnot\\.? ?(?:me|maitre)\\b", "\\betudes?\\b", "\\bscp\\b", "\\bme\\.? +[a-z]{2,}", "\\bmaitre\\b", "\\bmtre\\b", "\\bventes?\\b", "\\bvtes?\\b", "\\bcessions?\\b", "\\bprix\\b", "\\bsequestres?\\b", "\\bacquereurs?\\b", "\\bmutations?\\b",
-      "\\br?achats?\\b",
-      "\\bacquisitions?\\b",
-      "\\bcompromis\\b",
-      "\\bvendue?s?\\b",
-      "\\bcedee?s?\\b"],
+    "version": "cessions-7",
+    "regle": "aucune cession si : banque de l'exercice déclarée complète par l'appelant (jeu « releves » complet, sinon banque-non-complete), toute ligne du FEC lisible (lecture commune compta/preuves/ligne-fec.js : journal et compte trimés, compte de chiffres en classe 1 à 7, date réelle, montants entiers, lot A-5a-1c2), 0 crédit de banque de l'exercice au libellé de notaire ou de vente, ni aucun crédit au-dessus du seuil quel que soit son libellé, sans règle de classement autorisée (cessions.classement_credit) ou en attente de pièce, 0 montant illisible, 0 ligne du FEC de l'exercice datée hors exercice, 0 écriture du FEC de l'exercice (à-nouveaux compris et quelle que soit sa date, lots A-5a-1c et A-5a-1c2) sur un compte de sortie (cessions.comptes_sortie : 657, 667, 757, 767, règlement ANC n° 2022-06, texte du règlement non lu, source en config, et 675, 775) ni au crédit d'un compte d'immobilisation brute (269 et 279 exclus, texte du règlement non lu), 0 ligne sur un compte de créance sur cession (cessions.comptes_creance_cession : 462, 465, lot A-5a-1e), FEC de l'exercice déclaré complet par l'appelant (fecComplet, sinon fec-non-complet, lot A-5a-1e), 0 FEC vide ou sans ligne de l'exercice (fec-vide), 0 raison de la lecture stricte compta/preuves/ligne-fec.js (journal, compte, date, montant, élément illisibles ; lot A-5a-1d2) ; toute sortie demande son acte (PCG art. 214-19 et 221-1 ; CGI art. 39 duodecies et 151 septies) ; renvoi 184 et diminutions de la 2033-C de la liasse déposée lus en comparaison seulement",
+    "motifs_credit": ["\\bnotari", "\\bnotair", "\\bnot\\.? ?(?:me|maitre)\\b", "\\betudes?\\b", "\\bscp\\b", "\\bme\\.? +[a-z]{2,}", "\\bmaitre\\b", "\\bmtre\\b", "\\bventes?\\b", "\\bvtes?\\b", "\\bcessions?\\b", "\\bprix\\b", "\\bsequestres?\\b", "\\bacquereurs?\\b", "\\bmutations?\\b"],
     "motifs_credit_source": "relecture 1 du lot A-5a-1a (21/12/2026, GRAVE) : les motifs étroits laissaient passer « VIR ETUDE NOTARIALE », « VIR SCP », « VIR NOTARIAT », « VIR ME … PRIX », « VIR VENTES », « VIR CESSIONS », « VIR VTE ». Radicaux au plus prudent, testés sur le libellé en minuscules sans accents (é = e) : notari, notair, étude, SCP, « ME » + nom, maître, vente(s), vte, cession(s), prix (de vente), séquestre, acquéreur, mutation. Un faux positif ne fait que demander un classement autorisé ; un oubli ferait passer une cession",
     "seuil_credit_non_classe": {
       "centimes": 0,
       "source": "relecture 1 du lot A-5a-1a (21/12/2026, GRAVE) : un prix de cession peut arriver sous un libellé qu'aucun motif ne voit ; tout crédit de banque de l'exercice SANS règle de classement (ou en attente de sa pièce) au-dessus de ce seuil compte « non classé » ; lot A-5a-1c (MOYEN de la relecture du lot A-5a-1a) : aussi un crédit déjà rangé par une règle large non listée dans cessions.classement_credit (« VIR M X » rangé perso). Aucun texte ni aucune pièce lue ne fixe un montant plancher de prix de cession : seuil le plus prudent, 0 centime (tout crédit non classé). Le relever demande sa source écrite ici"
     },
-    "origines": {
-      "source": "Lot A58a (22/12/2026) : règles de config/classement.json autorisées une par une, jamais par type, après lecture des libellés de l'exercice 2025. Le libellé (minuscules, sans accents) est découpé en payeur et champs de motif ou de référence, selon la forme imprimée par chaque banque : « payeur » se juge à la place du payeur seulement, « banque » sur le début d'une ligne écrite par la banque ou le marchand. Les règles dont seul le motif libre dit l'objet (loyers et frais versés par une société, gérants, Abritel par PayPal) ont été refusées deux fois en relecture : retirées, leurs crédits restent à prouver un par un. Hors liste exprès : chèques, particuliers, virements sans nom, intermédiaires de paiement (PayPal, Mangopay, Wise, Floa), comptes d'épargne ou de titres non suivis, assureur de dommages (une indemnité peut remplacer un bien détruit).",
-      "liste": {
-        "payeur-nomme": "le payeur imprimé est une plateforme, un assureur de personnes, une administration, une banque ou un fournisseur : pas un acquéreur",
-        "remboursement-achat": "versement d'un marchand déjà nommé par la règle : remboursement d'achat",
-        "remboursement-carte": "remboursement sur la carte (« CARTE X… REMBT ») : un achat annulé",
-        "virement-annule": "virement revenu sur le compte d'où il était parti",
-        "entre-comptes-suivis": "virement parti d'un autre compte suivi, au centime"
-      },
-      "interne": "interne",
-      "miroir_avance_j": 1,
-      "miroir_avance_source": "Un crédit ne précède pas son débit, sauf un jour de décalage entre les dates imprimées par deux banques.",
-      "annulation": "\\bannul|\\brejet",
-      "regles": [
-        {"regle": "airbnb", "origine": "payeur-nomme", "payeur": "^airbnb payments luxembourg s\\.?a\\.?$"},
-        {"regle": "booking", "origine": "payeur-nomme", "payeur": "^booking\\.com b\\.v\\.$"},
-        {"regle": "sante", "origine": "payeur-nomme", "payeur": "^(?:cpam \\d+|axa france vie(?: sa)?)$"},
-        {"regle": "ir", "origine": "payeur-nomme", "payeur": "^dgfip finances publiques(?: / d\\.g\\.f\\.i\\.p\\. \\d+ impot)?$"},
-        {"regle": "eau-arles", "origine": "payeur-nomme", "payeur": "^accm eau$"},
-        {"regle": "sncf-rmbt", "origine": "payeur-nomme", "payeur": "^sncf mobilites voyages rmbt$"},
-        {"regle": "assur-pret-kereis", "origine": "payeur-nomme", "payeur": "^kereis france$"},
-        {"regle": "epargne", "origine": "payeur-nomme", "payeur": "^sps betting france$"},
-        {"regle": "epargne", "origine": "payeur-nomme", "banque": "^\\d\\d\\.\\d\\d interets (?:dat|cl) "},
-        {"regle": "frais-banque", "origine": "payeur-nomme", "banque": "^remise fidelite |^\\d\\d\\.\\d\\d ristourne "},
-        {"regle": "pret-mtv", "origine": "payeur-nomme", "banque": "^rbt eche \\d+ a \\d+ "},
-        {"regle": "amazon", "origine": "remboursement-achat", "banque": "^amazon (?:payments|eu sarl)\\b"},
-        {"regle": "vie-rembt-carte", "origine": "remboursement-achat", "banque": "^(?:deliveroo|grabtaxi)$"},
-        {"regle": "amazon", "origine": "remboursement-carte", "banque": "^carte x\\d+ rembt (?!.*(?:wise|revolut|remitly|mangopay|leetchi|sumup|zettle|paypal|vinted|leboncoin|ebay|lydia|stripe))"},
-        {"regle": "vie-rembt-carte", "origine": "remboursement-carte", "banque": "^carte x\\d+ rembt (?!.*(?:wise|revolut|remitly|mangopay|leetchi|sumup|zettle|paypal|vinted|leboncoin|ebay|lydia|stripe))"},
-        {"regle": "transferts-tiers", "origine": "remboursement-carte", "banque": "^carte x\\d+ rembt (?!.*(?:wise|revolut|remitly|mangopay|leetchi|sumup|zettle|paypal|vinted|leboncoin|ebay|lydia|stripe))"}
-      ]
-    },
-    "conclusion": "aucune cession sur les comptes suivis ; restent à prouver, car la banque ne les montre pas : les sorties sans prix (élément remplacé, détruit ou jeté) et un prix versé sur un compte non suivi ou retenu par un prêteur",
     "comptes_sortie": ["657", "667", "675", "757", "767", "775"],
     "comptes_sortie_source": "règlement ANC n° 2022-06 ; texte du règlement non lu. 667 et 767 : plan de comptes PCG 2025 publié par ORCOM (https://www.orcom.fr/wp-content/uploads/2025/04/Plan_comptable_general_2025.pdf), lu par le relecteur du lot A-5a-1d2 (lot A-5a-1e, MOYEN de cette relecture) ; sources secondaires lues : KPMG Monaco newsletter 2025 n° 4, Légifiscal (réforme PCG, sortie des immobilisations). Lot A-5a-1d2 (2e relecture du lot A-5a-1c2, GRAVE) : pour les exercices ouverts à partir du 01/01/2025, les cessions d'immobilisations sont enregistrées en 757 (produits) et 657 (valeur comptable des éléments cédés), 767 / 667 pour les immobilisations financières ; 675 et 775 (ancien plan) gardés. Un faux positif ne fait que demander l'acte ; un oubli ferait passer une cession",
     "comptes_immobilisation": ["20", "21", "22", "23", "26", "27"],
@@ -101,8 +63,7 @@
     "raisons": {
       "fec-exercice-absent": "FEC de l'exercice pas encore rangé en faits : aucune preuve d'absence de cession",
       "banque-absente": "lignes de banque classées de l'exercice absentes (robot « Classement ») : aucune preuve d'absence de cession",
-      "compte-origine-non-suivi": "crédit classé virement interne sans débit égal dans un autre compte suivi : il vient d'un compte non suivi, son origine n'est pas lue (lot A58a)",
-      "credit-non-classe": "Lot A58a : sans origine lue (cessions.origines). crédit de notaire ou de vente, ou tout crédit de l'exercice au-dessus du seuil (cessions.seuil_credit_non_classe) quel que soit son libellé, sans règle de classement autorisée (config/fin-lmnp.json › cessions.classement_credit : une règle large perso, interne, intermédiaire ne suffit pas, lot A-5a-1c), ou dont la catégorie attend sa pièce",
+      "credit-non-classe": "crédit de notaire ou de vente, ou tout crédit de l'exercice au-dessus du seuil (cessions.seuil_credit_non_classe) quel que soit son libellé, sans règle de classement autorisée (config/fin-lmnp.json › cessions.classement_credit : une règle large perso, interne, intermédiaire ne suffit pas, lot A-5a-1c), ou dont la catégorie attend sa pièce",
       "montant-illisible": "montant d'un crédit de banque, ou débit ou crédit d'une ligne du FEC de l'exercice (quels que soient sa date et son journal, 2e relecture du lot A-5a-1c), qui n'est pas un entier de centimes (absent, NaN, texte) : aucune preuve d'absence de cession (lot A-5a-1c)",
       "ligne-hors-exercice": "ligne du FEC de l'exercice datée hors de l'exercice (autre année, quel que soit son journal) : jamais écartée ni filtrée par la date ; sorties et montants illisibles comptés, aucune preuve d'absence de cession (2e relecture du lot A-5a-1c, GRAVE)",
       "sortie-en-ouverture": "ligne d'un journal d'ouverture (quelle que soit sa date) sur un compte de sortie (cessions.comptes_sortie) ou au crédit d'une immobilisation brute : un bilan d'ouverture n'en porte aucune, sortie à prouver (lot A-5a-1c)",
@@ -112,7 +73,7 @@
       "compte-illisible": "ligne du FEC de l'exercice dont le compte, espaces ASCII de bord retirés (BOM et autres invisibles gardés, donc illisible : lot A-5a-1e), est absent, vide, n'est pas fait que de chiffres, a moins de 3 chiffres ou est hors des classes 1 à 7 (compta/preuves/ligne-fec.js) : elle pourrait être une sortie, aucune preuve d'absence de cession (relecture du lot A-5a-1c2, GRAVE)",
       "ligne-fec-illisible": "élément du FEC de l'exercice qui n'est pas une ligne lisible (null, texte, nombre ; lot A-5a-1e : Proxy, accesseur, champs contradictoires, aux_num qui n'est pas un texte ASCII lisible) : jamais ignoré, aucune preuve d'absence de cession (relecture du lot A-5a-1c2)",
       "banque-ligne-illisible": "élément des lignes de banque qui n'est pas une ligne (null, texte, nombre) : jamais ignoré, aucune preuve d'absence de cession (relecture du lot A-5a-1c2)",
-      "banque-non-complete": "complétude des relevés de banque de l'exercice non prouvée (indicateur banqueComplete absent : fin-lmnp.js ne le donne que si le jeu « releves » de l'exercice est complet et si, lot A23a, les lignes de banque de chaque compte ont pour somme la variation de son solde, completude.js › banqueDuJeu) : des lignes absentes ne prouvent pas l'absence de crédit (relecture du lot A-5a-1c2, MOYEN) ; limite : acquisitions.completude.releves.limite",
+      "banque-non-complete": "complétude des relevés de banque de l'exercice non prouvée (indicateur banqueComplete absent : fin-lmnp.js ne le donne que si le jeu « releves » de l'exercice est complet et si, lot A23a, les lignes de banque de chaque compte ont pour somme la variation de son solde, completude.js › banqueDuJeu) : des lignes absentes ne prouvent pas l'absence de crédit (relecture du lot A-5a-1c2, MOYEN)",
       "banque-ligne-non-datee": "crédit de banque non daté (date absente ou illisible, format AAAA-MM-JJ attendu) : impossible de dire s'il est de l'exercice, aucune preuve d'absence de cession",
       "acte-absent": "sortie d'actif sans acte déclaré pour l'exercice (config/fin-lmnp.json › cessions.actes)",
       "acte-non-lu": "acte déclaré pour l'exercice mais pas encore lu par programme (lecteur à coder avec la 1re pièce réelle)",
@@ -356,7 +317,7 @@
     "mots_generiques_regle": "mots jamais pris seuls pour apparier une écriture de clôture du cabinet à un élément de l'appli (communs à toutes les écritures d'un même compte) : en plus des mots de métier (compta/preuves/ecarts.js › MOTS_METIER) ; un élément sans mot distinctif n'est jamais apparié (jamais le montant seul) ; types de logement (studio, appartement, maison…) ajoutés au lot A-5a-2b2b ; pour le 418, mots de plateforme et mots communs aux noms de deux biens (ville, type) exclus aussi"
   },
   "acquisitions": {
-    "version": "acquisitions-18",
+    "version": "acquisitions-19",
     "regle": "Lot A-5a-2a1, action 23 (feuille de route LMNP 2025 : acquisitions de l'exercice, case 028/182, par composants) : inventaire (lot A-5a-2a1) puis preuve « facture + paiement au centime » (lot A-5a-2a2). Acquisition = ligne du FEC de l'exercice au débit (débit − crédit > 0) d'un compte d'immobilisation (comptes_immobilisation), HORS journaux d'ouverture (les à-nouveaux ne sont JAMAIS des acquisitions : piège de l'ancienne case 182), lue par compta/preuves/ligne-fec.js. Même règle que compta/preuves/cessions.js : aucune ligne lisible datée de l'exercice = fec-vide ; ligne datée hors exercice = ligne-hors-exercice, jamais filtrée en silence ; débit ou crédit négatif, ou somme hors des entiers sûrs = montant-hors-bornes. Journaux d'ouverture vides, absents ou illisibles : raison journaux-ouverture-inconnus, aucun compte égal ; journal d'ouverture déclaré absent du FEC alors qu'une autre ligne ressemble à un à-nouveau (ressemble_a_nouveau) : journal-ouverture-absent, aucun journal choisi. Toute raison globale est reprise sur chaque ligne listée. Ligne 20/21 au débit et au crédit non nuls (même égaux) : listée, ligne-debit-et-credit. Quote-part non fournie : quote-part-non-fournie (jamais une liste vide par défaut). Entrées lues une seule fois (copie figée) : accesseur ou Proxy = entree-illisible. Tout crédit d'un tel compte est listé « à prouver » (credit-immobilisation) ; tout débit dont l'écriture (clé journal|écriture, jamais le numéro seul) crédite un compte 20/21/23 est un transfert, et toute contrepartie 108 au crédit dans la même écriture est un apport : listés « à prouver ». « prouvee » seulement si : aucune raison de l'inventaire (FEC lisible, journaux d'ouverture connus, ni apport, ni transfert, ni double passage, quote-part prouvée, écriture numérotée) ; UNE facture rangée (types_facture) au même montant au centime, datée dans la fenêtre, TOUS les mots du nom de son vendeur, sigles courts compris (seules les formes juridiques retirées), dans le libellé dont un distinctif qui n'est jamais un nom de métier (vendeur_source, règle propre aux acquisitions), aucun avoir du même vendeur dans la fenêtre (avoir-vendeur), aucun remboursement en banque ni contre-passation au FEC du même montant (remboursement-possible, contre-passation-possible), candidate d'une seule acquisition, montant vérifié sur son texte ; bien = celui de la ligne du FEC (son libellé et, depuis le lot A-5a-6, les autres lignes de la même écriture), sinon celui de la facture retenue (jamais d'un devis ni d'un autre document) ; bien de la facture inconnu = bien-inconnu ; UN seul lien de paiement pour la facture ; payée au centime : lignes de banque reliées = débits LMNP hors 108 du même bien, datés dans paiement_fenetre_jours, somme signée = −montant, et aucune de ces lignes n'est dans liens (ou dans un acte) pour une autre pièce ; ou faits d'un gérant payés en entier (un lien qui porte des lignes ET un gérant = paiement-lien-ambigu), chacun contrôlé par le solde imprimé (controlee === true), dépense, débit, du même bien, daté dans paiement_fenetre_jours depuis la facture (paiement-gerant-non-controle, paiement-autre-bien, paiement-hors-fenetre), dont la somme = la somme des factures qui partagent ces faits, au centime ; deux lignes de banque de même id = banque-ligne-en-double. Bien : lu dans un libellé (celui de la ligne et, depuis le lot A-5a-6, ceux des autres lignes de la même écriture) seulement si ce libellé contient l'id, le nom complet ou le nom court du bien en mots entiers consécutifs, nom qui a au moins un mot distinctif (4 caractères ou plus depuis le lot A-5a-2a2b, une lettre, ni type de bien (types_bien), ni mot de métier de compta/preuves/ecarts.js › MOTS_METIER ni mot vide de compta/preuves/joindre.js › MOTS_VIDES), un seul bien (lot A-5a-2a1b : jamais un seul mot générique du nom ; libellé qui nomme plusieurs biens = bien-inconnu), sinon dans le champ bien de la facture retenue (jamais le bien du dossier), sinon bien-inconnu. FEC prouvé complet exigé (fecComplet === true, sinon fec-non-complet). Libellé non texte = ligne illisible. Ligne d'un journal non déclaré d'ouverture dont le code ou le libellé ressemble à un à-nouveau : ligne-ressemble-a-nouveau. Autre ligne 211 sans bien lu : terrain-ligne-sans-bien. Terrain (comptes_terrain) : jamais amorti ; valeur = valeur de l'acte × part du terrain, toutes deux lues dans l'acte par programme (actes), comparée à la SOMME des débits terrain du bien dans l'exercice (deux lignes 211 du même bien = une seule valeur d'acte), sinon « à prouver » ; terrain « prouvee » seulement avec ses lignes de paiement déclarées dans l'acte (terrain_paiement). Plus toute ligne de banque de l'exercice classée en 20/21 reliée à aucune acquisition prouvée (banque-non-reliee, rien n'en est déduit). Composant : UNE règle de config (compte du FEC puis motif du libellé) ; plusieurs = composant-plusieurs-regles ; durée : non écrite tant que sa source n'est pas lue (duree-source-non-lue) ; plan du terrain « à prouver » tant que la source du non-amortissement n'est pas lue (terrain-source-non-lue). Comparaison au FEC compte par compte : fec = somme des débits de l'exercice hors ouverture, appli = somme des acquisitions prouvées ; égal seulement si fec = appli au centime et aucune cause. Contrôle bloquant (controlerAcquisitions) : recalcule le résultat complet depuis les entrées (an, fec, journaux d'ouverture, biens, quote-part, actes, pièces, liens, lignes de banque, faits des gérants) et exige l'égalité stricte, puis les invariants (liste fermée, terrain non amorti, durée sourcée, « prouvee » sans raison, « à prouver » avec raison, clé unique) Lot A-5a-2a2b : groupe d'un fait de gérant partagé prouvé seulement si chaque pièce du groupe est une dépense LMNP (ni devis ni avoir) de montant > 0 vérifié du même bien (paiement-gerant-groupe-non-prouve) ; mot vide (MOTS_VIDES de joindre.js complétés par mots_vides_en_plus) jamais distinctif, tous les mots du vendeur restant exigés ; avoir au vendeur proche (mot distinctif commun) = avoir-vendeur, sans vendeur lisible = avoir-vendeur-inconnu, hors fenêtre mais dans l'exercice = avoir-hors-fenetre ; crédit FEC ou ligne de banque au crédit, de tout montant, au même compte ou au nom du vendeur = contre-passation-possible / remboursement-possible. Correction de la 1re relecture du lot A-5a-2a2b (acquisitions-9) : facture retenue datée hors de l'exercice de la ligne du FEC = facture-hors-exercice ; ligne de banque au crédit au nom du vendeur ou au même compte, de tout montant, datée dans l'exercice (ou dans la fenêtre) = remboursement-possible, montant entier en texte lu, autre montant illisible = remboursement-montant-illisible ; mot distinctif (vendeur ou bien) : 4 lettres au moins, ni mot vide (mots_vides_en_plus complété : déterminants et prépositions), ni type de bien (types_bien) ; double passage cherché aussi sur les mots du vendeur de la facture retenue, mots courts compris ; autre facture du même vendeur sans date lisible ou au montant non entier = facture-similaire-illisible ; avoir daté après le 31/12 dans la fenêtre comptée depuis le 31/12 = avoir-hors-fenetre ; accesseur qui lève sur l'objet d'entrée = entree-illisible ; somme du terrain par bien nette des crédits 211 du bien. Lot A-5a-2a2c (acquisitions-10, 2e relecture « non » du lot A-5a-2a2b) : UN principe, UNE fonction (creditLieAuVendeur) pour avoirs, remboursements en banque et crédits FEC : texte qui contient UN mot distinctif du vendeur de la facture retenue, ou son nom sans espaces dans le texte sans espaces, = lié au vendeur ; ligne de banque au crédit liée au vendeur, au même compte, au même montant ou classée 20/21 du même bien, datée dans l'exercice ou jusqu'à fenetre_jours après le 31/12 (comme l'avoir) = remboursement-possible ; crédit 20/21 du FEC de l'exercice lié au vendeur, au même compte, au même montant ou du même bien = contre-passation-possible ; lien dont ligne et lignes divergent, ou lignes non tableau = paiement-lien-illisible ; « œ » et « æ » lus « oe » et « ae » avant la découpe des mots (joindre.js inchangé). Correction de la 1re relecture « non » du lot A-5a-2a2c (acquisitions-11) : RÈGLE DE PRUDENCE GÉNÉRALE (mouvementsInverses, une seule fonction, remplace les cas épars) : un achat n'est « prouvee » que si AUCUN mouvement inverse n'est possiblement lié ; mouvement inverse = ligne de banque au crédit (montant illisible : remboursement-montant-illisible), fait de gérant au crédit ou de montant négatif, crédit FEC d'un compte 20/21 ou de charge, avoir (type avoir ou montant négatif, tout domaine), daté de la date de la facture retenue (sinon de l'achat) moins fenetre_jours jusqu'à fenetre_jours après le 31/12, ou non daté ; écarté seulement s'il porte un bien lu DIFFÉRENT de celui de l'achat (pour un crédit du FEC : bien lu sur son SEUL libellé, jamais sur les autres lignes de son écriture, lot A-5a-6) ET aucun mot distinctif du vendeur (4 lettres au moins, cherché en sous-chaîne dans le libellé net sans espaces, œ/æ lus oe/ae) ET hors de la racine 20/21 à 3 chiffres de l'achat ; un mouvement sans bien lu, ou du même bien, bloque toujours, sauf les loyers et recettes du même bien classés en produits (mouvements_inverses) sans mot du vendeur ; raison selon la source : remboursement-possible, remboursement-gerant-possible, contre-passation-possible, avoir-vendeur / avoir-hors-fenetre / avoir-vendeur-inconnu. Double passage charge + immobilisation : même recherche en sous-chaîne (mots de 4 lettres ou plus). Lot A-5a-2a2d (acquisitions-12, 2e relecture « non » du lot A-5a-2a2c) : exception des produits seulement pour un libellé non vide qui porte un motif de loyer (motifs_loyer : plateformes lues dans config/intermediaires.json, mots de location), montant différent de l'achat et de la facture, aucun mot d'annulation (mots_annulation) ; comptes produits 706 seulement ; ligne qui nomme le bien de l'achat jamais écartée ; faits de gérant des classes de totaux (classes_totaux_gerant : report, solde) jamais des mouvements ; vendeur tronqué (5 premières lettres d'un mot distinctif, en sous-chaîne) = lié ; fait de gérant positif hors débit et crédit au nom du vendeur = lié. Lot A-5a-2a2e (acquisitions-13, MOYEN et FAIBLE de la relecture du lot A-5a-2a2d ; même règle mouvementsInverses étendue, aucune fonction parallèle) : mots d'annulation complétés (remb, refund, restitution, trop percu, ristourne) et cherchés après normalisation en sous-chaîne dans le libellé net sans espaces ; motifs de loyer (mots de location, plateformes) en mots entiers ; plateforme = source de config/intermediaires.json au champ dédié plateforme: true ; ligne de banque reliée en paiement classée en charge (comptes_charge) = paiement-ligne-en-charge ; crédit FEC 758/775 (mouvements_inverses.comptes_credit_vendeur) au nom du vendeur = contre-passation-possible ; relevés bancaires et comptes rendus des gérants prouvés complets jusqu'au 31/12 + fenetre_jours (entrées relevesCompletsJusquau, comptesRendusCompletsJusquau), sinon releves-incomplets / comptes-rendus-incomplets, texte « … incomplets jusqu'au JJ/MM » rendu dans completude. Lot A-5a-4 (acquisitions-15) : (1) contrepartie 108 (contrepartie_exploitant) : quand le FEC de l'exercice n'a AUCUNE ligne d'un compte de banque (comptes_banque) et que la règle est active, une écriture dont le crédit 108 net égale les débits nets des comptes couverts (comptes_couverts : 21 seulement ; une écriture avec un compte 20 garde apport-exploitant) de la même écriture n'est pas un apport si le paiement est prouvé par des lignes de banque d'un compte suivi de l'entité (config/comptes-suivis.json), au centime, reliées à la facture (ou à l'acte), sans aucune raison de paiement ; sinon apport-paiement-a-prouver ; FEC avec un compte de banque, règle coupée ou contrepartie mixte = apport-exploitant ; (2) journal d'ouverture reconnu par son contenu (ouverture_prouvee) : ouverture de l'exercice (compta/preuves/a-nouveaux.js) du même exercice et de la même version, au statut permis, sans raison, sans écart ni point à prouver, aucun compte jugé par case (juges_par_case = 0) = aucun à-nouveau hors des journaux déclarés, plus de journal-ouverture-absent ; ligne qui ressemble à un à-nouveau sous la tolérance du statut = a-nouveau-sous-tolerance ; (3) complétude (completude) lue sur les preuves rangées par compta/preuves/completude.js, jamais reçue de l'appelant ; chaque bien déclaré dans completude.comptes_rendus.biens (sources de ses comptes rendus, ou sans_gerant avec source et date de lecture), jamais déduit d'une absence ; bien non déclaré = comptes rendus « à prouver » ; jeu de comptes rendus vide jamais complet ; FEC : aucune preuve programmée. Lot A-5a-5c (acquisitions-17) : seuls les mouvements de l'exercice sont lus (lignes de banque et faits des gérants de l'exercice) ; aucun mouvement de l'exercice suivant (extension des lots A-5a-5 / A-5a-5b retirée) ; relevés prouvés au plus tard jusqu'au 31/12 (completude), donc releves-incomplets reste posé (voulu). Lot A-5a-6 (acquisitions-18) : bien d'une ligne du FEC lu par UNE fonction (compta/preuves/acquisitions-biens.js › lecteurBienFec) : biens nommés par son libellé ET par les libellés des autres lignes de la même écriture (même journal et même numéro d'écriture), en mots entiers ; abréviations St/Ste lues Saint/Sainte des deux côtés (abreviations_noms), texte lu tel quel ET développé ; un seul bien nommé = ce bien ; aucun = sinon celui de la facture retenue ; plusieurs (lignes de l'écriture, libellé, ou facture retenue d'un autre bien) = bien-inconnu ; jamais par montant ni proximité. Correction de la 1re relecture : écriture récapitulative (ses lignes n'ont pas toutes la même date d'écriture, la même date de pièce et la même PieceRef) = aucun bien propagé, bien lu sur le libellé de la ligne seule ; pour ÉCARTER un mouvement inverse (crédit du FEC, contre-passation-possible), seul le bien lu sur SON PROPRE libellé compte (un crédit sans bien sur son libellé bloque toujours, même si une autre ligne de son écriture nomme un autre bien) ; l'écriture ne sert qu'à attribuer le bien de l'achat (terrain, candidates, crédits listés) ; vendeur collé cherché aussi dans le texte développé (St/Ste) ; double passage cherché aussi dans le libellé développé. Intitulé du compte (CompteLib) non lu : le lecteur fec-v1 ne le range pas.",
     "comptes_immobilisation": [
       "20",
@@ -440,11 +401,10 @@
       }
     },
     "completude": {
-      "version": "completude-6",
+      "version": "completude-5",
       "releves": {
         "fichier": "config/comptes-suivis.json",
         "entite": "LMNP",
-        "limite": "Les lignes de banque sont rapprochées des soldes de chaque compte (completude.js › banqueDuJeu). Ne se verraient pas : des lignes opposées absentes d'un même compte, dont la somme est nulle.",
         "regle": "Lot A-5a-4 (compta/preuves/completude.js › relevesJusquau) : jeu actif « releves » de l'exercice (lot base 4a : faits imprimés des relevés, chaîne des soldes et des périodes, couverture du 01/01 au 31/12, solde au 31/12) complet ; chaque compte suivi de l'entité ouvert pendant l'exercice y est chaîné (chaine, debut_couvert, fin_couverte), sa fin = date « au » du dernier relevé chaîné (relevé lu en entier, toutes ses opérations jusqu'à cette date au journal), exigée au plus tôt le 31/12 ; relevés complets jusqu'à la plus petite de ces fins. Jeu absent, non complet, compte manquant ou non chaîné, date illisible = null (à prouver). Lot A-5a-5c (completude-5) : date rendue PLAFONNÉE au 31/12 (les lignes de banque de l'exercice s'arrêtent au 31/12 et aucune ligne de l'exercice suivant n'est lue : une date plus loin serait « prouvée » sans ses mouvements lus ; avant ce lot, la date du dernier relevé, à cheval sur l'exercice suivant, était rendue sans lire janvier). Seuls les jeux de l'exercice sont lus : la complétude jusqu'au 31/12 + fenetre_jours n'est PAS prouvable aujourd'hui (aucune lecture de l'exercice suivant), donc releves-incomplets reste posé sur les acquisitions, voulu (prudence). L'extension par les jeux de l'exercice suivant (lots A-5a-5 et A-5a-5b) est retirée après trois relectures « non » (remboursement compris dans le prélèvement net d'une carte à débit différé de l'exercice suivant invisible ; carte à débit différé connue dans l'exercice, sans activité lue l'exercice suivant, extension acceptée à tort ; utilité quasi nulle, tout crédit de l'exercice suivant sans bien bloquant tous les achats). À faire en lot futur : une extension exigera de ventiler les cartes à débit différé de l'exercice ET de l'exercice suivant et de classer les lignes de l'exercice suivant (bien, compte) avant de les lire."
       },
       "comptes_rendus": {
@@ -487,7 +447,7 @@
         "version": "fec-complet-1",
         "regle": "Lot A23a (compta/preuves/fec-complet.js) : complet seulement si, sur le jeu « fec » rangé en entier, chaque ligne est lisible et datée de l'exercice, les numéros d'écriture vont de 1 à N sans trou (pour le fichier ou pour chaque journal, un numéro = un journal et une date), chaque écriture est équilibrée, l'ouverture est prouvée égale à la clôture de l'an dernier, et chaque case de la liasse lue par le juge (2033-A, 2033-B jusqu'au résultat, 2033-C) est égale à l'euro à la case calculée sur le FEC.",
         "source": "BOI-CF-IOR-60-40-20 du 07/06/2017, § 40, 50 et 100 (lu le 22/12/2026)",
-        "limite": "Preuve par la suite des numéros et par l'égalité à l'euro de chaque case de la liasse. Ne se verraient pas, seulement si ce sont les dernières écritures de la suite (du fichier ou d'un journal), ou si le fichier a été renuméroté : des écritures de quelques centimes perdues dans l'arrondi, des écritures qui s'annulent entre elles quel que soit leur montant, ou une écriture entre deux comptes de la même case (par exemple de 771 à 775). « Égal par case » ne prouve pas chaque compte. Le dépôt de la liasse est contrôlé à part, par son accusé.",
+        "limite": "Preuve par la suite des numéros et par l'égalité à l'euro de chaque case de la liasse. Ne se verraient pas, seulement si ce sont les dernières écritures du fichier : des écritures de quelques centimes perdues dans l'arrondi, des écritures qui s'annulent entre elles quel que soit leur montant, ou une écriture entre deux comptes de la même case (par exemple de 771 à 775). « Égal par case » ne prouve pas chaque compte. Le dépôt de la liasse est contrôlé à part, par son accusé.",
         "raisons": {
           "fec-absent": "exercice ou FEC absent, ou FEC sans ligne",
           "ligne-illisible": "ligne du FEC que la lecture stricte refuse (compta/preuves/ligne-fec.js)",
@@ -715,7 +675,56 @@
     "actes_source": "acte d'acquisition de chaque bien entré dans l'exercice, déclaré ici par exercice ({ \"<an>\": [ … ] }), chacun { bien, fichier (obligatoire), lu: true seulement quand un lecteur a lu par programme valeur_acte (centimes) et part_terrain ({ numerateur, denominateur }) dans l'acte, lignes (ids des lignes de banque qui paient l'acte) } ; aucun lecteur d'acte n'existe encore : liste vide, terrain « à prouver »",
     "terrain_arrondi": "terrain = valeur_acte × numérateur ÷ dénominateur, arrondi au centime le plus proche, demi-centime vers le haut (Math.round) ; comparé au FEC au centime (1 centime d'écart = terrain-ecart-acte)",
     "terrain_paiement": "le terrain est payé avec le bien, par l'acte : « prouvee » seulement si l'acte déclaré est lu ET porte ses lignes de paiement (lignes : ids de banque) qui sont des débits LMNP du même bien, datés dans la fenêtre depuis l'écriture, dont la somme signée = −valeur_acte au centime, aucune ligne servant à une autre pièce ou à un autre acte ; sinon terrain-paiement-absent ou la raison de paiement",
+    "paiement_prouve": {
+      "regle": "Lot A23b (action 23, 22/12/2026 ; compta/preuves/acquisitions-paiement.js) : le paiement de chaque achat du FEC est jugé à part de l'immobilisation, au centime. prouve-banque : une facture retenue au montant vérifié, un lien unique vers des débits d'un compte suivi de l'entité, relevés prouvés complets jusqu'au 31/12, aucun remboursement lié. prouve-gerant : faits contrôlés d'un gérant dont les comptes rendus sont prouvés complets jusqu'au 31/12 ; total séparé, jamais ajouté à la banque. Remboursement lié : crédit (banque, gérant, FEC 20/21, charge ou compte de crédit du vendeur) au montant exact de l'achat, de la facture ou d'une ligne de paiement, ou au nom complet du vendeur ou de son dirigeant (entre parenthèses), ou à un mot distinctif du vendeur sans dépasser l'achat, daté au plus tôt de sept jours avant la facture ou du premier paiement ; avoir au nom du vendeur ou à un de ses mots distinctifs. Un crédit plus grand que l'achat à un seul mot du vendeur n'est pas un remboursement : listé en réserve. Seul durcissement de l'achat : toute raison du paiement devient une raison de l'achat (hors terrain) ; aucun achat ne devient prouvé.",
+      "remboursement_avant_jours": 7,
+      "remboursement_avant_source": "Fiche docs/lancements/LOT-A23b.json (cas réel : de sept jours avant la facture, ou du premier paiement s'il est plus tôt, à fenetre_jours après le 31/12), relue avant le code ; crédit non daté : lu comme dans la période.",
+      "familles": {
+        "entree-illisible": "entrees",
+        "facture-absente": "facture",
+        "piece-non-facture": "facture",
+        "plusieurs-factures": "facture",
+        "facture-partagee": "facture",
+        "facture-hors-exercice": "facture",
+        "facture-similaire-illisible": "facture",
+        "montant-non-verifie": "facture",
+        "remboursement-lie": "remboursement",
+        "avoir-vendeur-inconnu": "remboursement",
+        "releves-incomplets": "completude",
+        "comptes-rendus-incomplets": "completude",
+        "paiement-absent": "paiement",
+        "plusieurs-liens-paiement": "paiement",
+        "paiement-different": "paiement",
+        "paiement-non-debit": "paiement",
+        "paiement-ligne-reutilisee": "paiement",
+        "paiement-autre-bien": "paiement",
+        "paiement-non-lmnp": "paiement",
+        "paiement-hors-fenetre": "paiement",
+        "paiement-gerant-non-lu": "paiement",
+        "paiement-gerant-different": "paiement",
+        "paiement-gerant-non-controle": "paiement",
+        "paiement-lien-illisible": "paiement",
+        "paiement-lien-ambigu": "paiement",
+        "banque-ligne-en-double": "paiement",
+        "paiement-gerant-groupe-non-prouve": "paiement",
+        "paiement-compte-non-suivi": "paiement",
+        "paiement-terrain-non-juge": "paiement"
+      },
+      "reserves": {
+        "bien-non-ecrit-en-banque": "ligne de banque du paiement sans bien écrit : le bien vient de la facture",
+        "comptes-rendus-du-bien-incomplets": "comptes rendus du gérant de ce bien non prouvés complets jusqu'au 31/12 : un remboursement passé par le gérant ne se verrait pas",
+        "avance-ou-retenue-non-tranchee": "payé par le gérant : avance de sa part ou retenue sur un versement, non tranché",
+        "credit-superieur-mot-du-vendeur": "crédits de banque plus grands que l'achat dont le libellé porte un mot du vendeur : pas un remboursement de cet achat, listés",
+        "credits-non-justifies": "crédits de banque après le paiement, au plus égaux à l'achat, dont la pièce manque encore (type « piece ») : nombre et total",
+        "ecritures-non-prouvees-completes": "FEC de l'exercice illisible ou non prouvé complet : un avoir comptabilisé pourrait ne pas se voir",
+        "credits-montant-illisible": "crédits (banque ou gérant) au montant illisible, sans nom du vendeur : nombre, sans montant",
+        "apres-le-31-12-non-prouve": "un remboursement après le 31/12 n'est pas exclu : les relevés sont prouvés jusqu'au 31/12"
+      }
+    },
     "raisons": {
+      "remboursement-lie": "crédit de banque, fait de gérant, crédit du FEC ou avoir lié à l'achat (acquisitions.paiement_prouve.regle) : l'achat a pu être remboursé, le paiement n'est pas prouvé",
+      "paiement-compte-non-suivi": "ligne de paiement d'un compte absent des comptes suivis de l'entité, ou sans compte : relevés non contrôlés",
+      "paiement-terrain-non-juge": "terrain : paiement non jugé ici (acte et paiement à prouver, acquisitions.terrain_paiement)",
       "fec-absent": "FEC de l'exercice pas encore rangé en faits : aucune acquisition comparée",
       "fec-vide": "aucune ligne lisible du FEC datée de l'exercice (FEC rangé vide, ou toutes ses lignes hors exercice) : aucune acquisition comparée, jamais égal",
       "fec-illisible": "au moins une ligne du FEC de l'exercice illisible (compta/preuves/ligne-fec.js : journal, compte, date ou montant) : elle peut être une acquisition, une contrepartie 108 ou une charge ; aucun compte égal, aucune acquisition prouvée",
@@ -780,6 +789,73 @@
       "avoir-hors-fenetre": "avoir du même vendeur daté hors de la fenêtre de l'achat et de la facture mais dans l'exercice : l'achat peut être annulé en tout ou partie, rien n'est déduit (lot A-5a-2a2b)",
       "apport-paiement-a-prouver": "lot A-5a-4 : contrepartie 108 (compte de l'exploitant) d'un FEC sans compte de banque, égale aux débits 20/21 de l'écriture : achat payé par l'exploitant, mais le paiement n'est pas prouvé par des lignes de banque d'un compte suivi de l'entité, au centime, reliées à la facture (ou à l'acte), sans raison de paiement (contrepartie_exploitant)",
       "a-nouveau-sous-tolerance": "lot A-5a-4 : ligne qui ressemble à un à-nouveau (ressemble_a_nouveau) hors des journaux d'ouverture, de valeur absolue inférieure à la tolérance du statut de l'ouverture prouvée (ouverture_prouvee.statuts) : l'égalité de l'ouverture ne l'exclut pas"
+    }
+  },
+  "impots_taxes": {
+    "version": "impots-1",
+    "regle": "Case 244 (impôts et taxes) depuis les avis : un avis de l'exercice (montant retrouvé dans son texte, OCR compris), relié à ses débits de l'exercice dont la somme est égale à l'avis au centime ; taxe foncière = avec son bien, cotisation foncière des entreprises (reconnue par la règle du débit) = en entier, montant = net à payer. Charge de l'exercice de mise en recouvrement (CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et 40) ; majoration et pénalité jamais déduites (CGI art. 39, 2). Tout le reste est listé à prouver avec une raison de la liste fermée ; la case n'est prouvée que si rien ne reste et si les relevés sont complets. Le FEC du cabinet sert seulement à comparer.",
+    "natures": {
+      "tf": "fonciere",
+      "cfe": "cfe",
+      "th": "habitation"
+    },
+    "comptes_fec": "^63",
+    "credits": {
+      "motif": "imp[ôo]t (tf|cfe|th)\\b|d[ée]gr[èe]?v|(remb|restit)\\S*.*(tax|fonci|\\b(tf|cfe|th)\\b)|taxes? (fonci|d.habit)",
+      "source": "mêmes mots que les règles tf, cfe et th de config/classement.json, plus dégrèvement (entier ou abrégé) et remboursement ou restitution d'une taxe"
+    },
+    "biens_a_part": {
+      "montevrain": {
+        "raison": "un seul avis pour plusieurs lots dont un seul est en location meublée : part du lot à prouver par la valeur locative de chaque local (espace « Biens immobiliers » du site des impôts)",
+        "part": null
+      }
+    },
+    "raisons": {
+      "avis-illisible": "montant ou date de l'avis illisible",
+      "avis-non-verifie": "montant de l'avis pas retrouvé dans son texte",
+      "autre-exercice": "avis d'une autre année que l'exercice : date de mise en recouvrement à lire",
+      "degrevement": "avis de dégrèvement : l'année visée décide du compte (année antérieure = produit, hors de la case)",
+      "sans-debit": "aucun débit de l'exercice relié à l'avis",
+      "montant-different": "la somme des débits reliés n'est pas égale à l'avis (acompte, majoration ou paiement partiel)",
+      "debit-partage": "un même débit est relié à plusieurs avis",
+      "nature-inconnue": "le débit relié n'est reconnu par aucune règle de taxe foncière, de cotisation foncière ou de taxe d'habitation",
+      "occupant-a-etablir": "taxe d'habitation : due par l'occupant, ou par le loueur pour un meublé gardé à sa disposition ; occupant au 1er janvier à établir (CGI art. 1407 et 1408)",
+      "bien-non-identifie": "avis foncier sans bien, ou bien absent de la liste des biens loués",
+      "part-non-prouvee": "part du bien en location meublée non prouvée",
+      "debit-sans-avis": "débit d'impôt sans avis relié",
+      "credit-impot": "crédit d'un impôt local sans traitement écrit : année visée à lire",
+      "avis-absent": "aucun avis foncier de l'exercice rangé pour ce bien",
+      "releves-incomplets": "relevés de banque de l'exercice non prouvés complets : un débit peut manquer",
+      "numero-en-conflit": "deux avis portent le même numéro avec un montant, une date, un bien ou un débit différent : aucun des deux n'est compté",
+      "avis-autre-domaine": "cotisation foncière reconnue en location meublée par son débit, mais son avis est rangé dans un autre domaine",
+      "aucun-avis": "aucun avis d'impôt rangé pour l'exercice"
+    }
+  },
+  "dotations": {
+    "version": "dotations-1",
+    "regle": "Lot A28a (action 28) : dotation de chaque immobilisation du tableau du cabinet recalculée en jours réels (choix lmnp-prorata-jours, config/decisions-compta.json), comparée à la dotation du cabinet (360 jours). Trois sommes jamais mélangées : prouvé (achat prouvé, mise en service déclarée avec sa source, durée sourcée), égal au cabinet (bien entré avant l'exercice, base à prouver), à prouver. Une ligne sans montant rend « à prouver » et le total absents.",
+    "mises_en_service": {},
+    "mises_en_service_note": "par exercice : [{ numero (ligne du tableau), date (AAAA-MM-JJ), source (pièce qui montre la mise en service) }] ; jamais déduite de la date de facture",
+    "causes": {
+      "jours": "jours réels au lieu de l'année de 360 jours du cabinet",
+      "mise-en-service": "date de mise en service prouvée différente de celle du tableau",
+      "inexplique": "le calcul en 360 jours ne redonne pas la dotation du cabinet : à expliquer"
+    },
+    "raisons": {
+      "tableau-absent": "tableau des amortissements absent ou sans ligne",
+      "tableau-autre-exercice": "tableau des amortissements d'un autre exercice",
+      "ligne-illisible": "valeur, durée, amortissements ou dotation du tableau illisibles ou incohérents",
+      "date-impossible": "date de début absente ou inexistante",
+      "debut-apres-exercice": "début après la fin de l'exercice",
+      "numero-absent-ou-double": "numéro de ligne absent ou porté par plusieurs lignes",
+      "acquisitions-absentes": "acquisitions de l'exercice non calculées ou sans contrôle passé",
+      "achat-non-relie": "aucun achat unique du grand livre au même compte, à la même date et au même montant",
+      "achat-non-prouve": "achat relié mais pas prouvé (action 23) : raisons reprises dans achat_raisons",
+      "mise-en-service-a-prouver": "aucune preuve unique de la date de mise en service (la date de facture n'en est pas une)",
+      "duree-non-sourcee": "durée d'amortissement sans source lue, ou différente de celle du tableau",
+      "ecart-inexplique": "écart avec le cabinet qui ne vient ni des jours ni de la mise en service",
+      "ligne-sans-achat": "ligne du tableau entrée dans l'exercice, sans achat au grand livre",
+      "achat-sans-ligne": "achat au grand livre sans ligne au tableau (terrain à part)"
     }
   }
 }

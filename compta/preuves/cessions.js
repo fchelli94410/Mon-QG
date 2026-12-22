@@ -23,17 +23,14 @@
 // cession (cessions.comptes_creance_cession : 462, 465, source en config) = « à prouver », raison « creance-sur-cession », même seule ;
 // complétude du FEC : « aucune-cession » exige aussi fecComplet === true, fourni par l'appelant seulement si le FEC de l'exercice
 // est prouvé complet (défaut false : « fec-non-complet » ; un FEC d'à-nouveaux seuls ne prouve rien).
-// Lot A58a (22/12/2026) : un crédit dont l'origine est lue (origine-credits.js, config cessions.origines) ne bloque plus sur le motif
-// « seuil » ; un libellé de notaire ou de vente bloque toujours. Sans origine : listé, raison « credit-non-classe » ou, pour un virement
-// interne sans débit égal, « compte-origine-non-suivi ». La conclusion dit « sur les comptes suivis » et ce que la banque ne montre pas.
 import { createRequire } from 'node:module';
 import { lireLigneFec, dateOk, codeJournal } from './ligne-fec.js';
-import { originesCredits, simple } from './origine-credits.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').cessions;
 export const VERSION_CESSIONS = CFG.version;
 const MOTIFS = /** @type {string[]} */ (CFG.motifs_credit).map((m) => new RegExp(m, 'i'));
+const simple = (/** @type {any} */ s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const commence = (/** @type {string} */ c, /** @type {string[]} */ l) => l.some((p) => c.startsWith(p));
 // immobilisation brute : classes de config moins les comptes à solde créditeur normal (269, 279 : versements restant à effectuer)
 const immo = (/** @type {string} */ c) => commence(c, CFG.comptes_immobilisation) && !commence(c, CFG.comptes_immobilisation_exclus.comptes);
@@ -69,15 +66,12 @@ export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], b
   if (bl.some((l) => l.montant > 0 && !dateOk(l.date))) raisons.add('banque-ligne-non-datee');
   if (bl.some((l) => !Number.isInteger(l.montant) && (!dateOk(l.date) || dansAn(l.date)))) raisons.add('montant-illisible');
   const sansRegle = (/** @type {any} */ l) => !l.regle || !l.type || l.type === 'piece';
-  const origines = originesCredits(bl, an);
   const credits = bl.filter((l) => dansAn(l.date) && l.montant > 0)
     .map((l) => ({ l, motif: MOTIFS.some((re) => re.test(simple(l.libelle))) ? 'libelle' : l.montant > seuil ? 'seuil' : null }))
     .filter((x) => x.motif)
     .map(({ l, motif }) => {
       const classe = !sansRegle(l) && (autorises.regles.includes(String(l.regle)) || autorises.types.includes(String(l.type)));
-      const origine = motif === 'seuil' ? origines.get(l) || null : null, ok = classe || !!origine;
-      return { id: l.id, date: l.date, regle: l.regle || null, type: l.type || null, pcg: l.pcg || null, motif, origine, statut: ok ? 'classe' : 'non-classe',
-        raison: ok ? null : motif === 'seuil' && l.regle === CFG.origines.interne ? 'compte-origine-non-suivi' : 'credit-non-classe' };
+      return { id: l.id, date: l.date, regle: l.regle || null, type: l.type || null, pcg: l.pcg || null, motif, statut: classe ? 'classe' : 'non-classe', raison: classe ? null : 'credit-non-classe' };
     });
   const sansActe = actes && actes.length ? 'acte-non-lu' : 'acte-absent';
   const num = (/** @type {any} */ v) => (Number.isInteger(v) ? v : 0); // illisible : déjà « montant-illisible »
@@ -96,6 +90,6 @@ export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], b
   if (imprimee && !sorties.length) raisons.add('diminution-lue-sans-sortie');
   const nonClasses = credits.filter((c) => c.statut === 'non-classe').length;
   const statut = !raisons.size && !nonClasses && !sorties.length ? 'aucune-cession' : 'a-prouver';
-  return { version: VERSION_CESSIONS, an, regle: CFG.regle, statut, conclusion: statut === 'aucune-cession' ? CFG.conclusion : null, raisons: [...raisons], credits, sorties, juge: jl,
+  return { version: VERSION_CESSIONS, an, regle: CFG.regle, statut, raisons: [...raisons], credits, sorties, juge: jl,
     compteurs: { credits_notaire_vente: credits.length, non_classes: nonClasses, sorties: sorties.length, actes: (actes || []).length } };
 }
