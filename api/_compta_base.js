@@ -42,7 +42,7 @@ import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '.
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js'; import { avecCodes, compterLiens } from '../compta/preuves/raisons.js'; // lot A-13
 import { lignesGerant } from './_compta_faits_gerants.js';
-import { creerFaits, stockageQgEtat } from './_faits.js';
+import { creerFaits, stockageQgEtat } from './_faits.js'; import { brancher2031 } from '../compta/faits/f2031.js';
 import { memeBien } from './_meme_bien.js'; // lot 31 : déplacé dans un module commun (aussi utilisé par le jeu « nuits »)
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -434,7 +434,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu, prets: pretsPourLiasse(an, jr) });
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });
-        fusionnerLiasse(l, ent, acc);
+        l.f2031_jeu = await brancher2031(faitsDe(depot), an, ent, { b: l.cases, accuse: acc, plusRecentes: jg ? jg.plus_recentes || [] : [], jugeSha: jg ? jg.sha256 : null }); fusionnerLiasse(l, ent, acc); // lot A-5c-2 : cases de la 2031 déposée
         // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée) ; A-5a-3 : acquisitions (action 23)
         const FL = await import('../compta/preuves/fin-lmnp.js'), pa = jp ? jp.page_2033a || null : null;
         l.fin_lmnp = await FL.finLmnpSur({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, pieces, liens, precA: pa, pages, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan });
