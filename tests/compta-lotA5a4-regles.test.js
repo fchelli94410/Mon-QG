@@ -30,7 +30,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 const raisons = (/** @type {any} */ r, /** @type {string} */ cle) => par(r, cle).raisons;
 
 test('A-5a-4 (1) : version et config sourcée de la contrepartie 108', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-15');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   const c = CFG.contrepartie_exploitant;
   assert.ok(c && c.actif === true, 'règle activée en config');
   assert.deepEqual(c.comptes_banque, ['512']);
@@ -131,7 +131,8 @@ const jeuR = (/** @type {any[]} */ comptes, /** @type {any} */ o = {}) => ({ com
 
 test('A-5a-4 (3) : relevés complets jusqu\'à la fin du dernier relevé chaîné, la plus petite des comptes suivis de l\'entité', () => {
   const ok = jeuR([cpt('cx', ['2025-06-30', '2026-01-05']), cpt('cy', ['2026-01-31', '2025-12-02'])]);
-  assert.equal(relevesJusquau(ok, AN, suivis).date, '2026-01-05');
+  // lot A-5a-5, gardé au lot A-5a-5c : plafonné au 31/12, aucun jeu N+1 lu (les lignes de banque classées de l'exercice s'arrêtent au 31/12)
+  assert.equal(relevesJusquau(ok, AN, suivis).date, '2025-12-31');
   const nuls = {
     'jeu absent': null, 'jeu non complet': jeuR(ok.comptes, { complet: false }), 'compte suivi absent du jeu': jeuR([ok.comptes[0]]),
     'compte non chaîné': jeuR([ok.comptes[0], cpt('cy', ['2026-01-31'], { chaine: false })]),
@@ -142,7 +143,7 @@ test('A-5a-4 (3) : relevés complets jusqu\'à la fin du dernier relevé chaîn�
   };
   for (const [nom, j] of Object.entries(nuls)) { const x = relevesJusquau(j, AN, suivis); assert.equal(x.date, null, nom); assert.ok(x.raison, nom); }
   // un compte d'une autre entité ou fermé avant l'exercice n'est pas exigé ; aucun compte suivi = rien de prouvé
-  assert.equal(relevesJusquau(jeuR([...ok.comptes]), AN, suivis).date, '2026-01-05');
+  assert.equal(relevesJusquau(jeuR([...ok.comptes]), AN, suivis).date, '2025-12-31');
   assert.equal(relevesJusquau(ok, AN, []).date, null);
 });
 
@@ -214,7 +215,8 @@ test('A-5a-4 : finLmnpBase lit les relevés et les comptes rendus dans les jeux 
   const base = { fx, an: AN, fec, lignes, pieces, liens, precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: biens, quotePartLmnp: [], declarationsGerants };
   const f = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...base, relevesCompletsJusquau: '2026-12-31', comptesRendusCompletsJusquau: '2026-12-31', sansGerant: true, ouverture: ouvPreuve() })));
   assert.ok(!f.acquisitions.erreur, f.acquisitions.erreur);
-  assert.equal(f.acquisitions.completude.releves, '2026-01-20', 'lu dans le jeu « releves », jamais l\'appelant');
+  // lot A-5a-5, gardé au lot A-5a-5c : plafonné au 31/12 (aucun jeu N+1 lu)
+  assert.equal(f.acquisitions.completude.releves, '2025-12-31', 'lu dans le jeu « releves », jamais l\'appelant');
   assert.equal(f.acquisitions.completude.comptes_rendus, `${AN}-12-31`);
   assert.ok(f.acquisitions.raisons.includes('releves-incomplets') && f.acquisitions.raisons.includes('comptes-rendus-incomplets'), 'avant le 31/12 + 60 j : toujours à prouver');
   assert.ok(f.acquisitions.raisons.includes('fec-non-complet'));

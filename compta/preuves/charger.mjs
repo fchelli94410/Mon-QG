@@ -129,8 +129,12 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   const J = createRequire(import.meta.url)('../../config/journal-entites.json');
   // lot FCI-B2-2-1 : fec.<E>.journal === false = FEC N-1 rangé ici (ouverture de l'inventaire), sans l'étape « pièces et journal »
   const fecSeul = !!(J.fec && J.fec[entite] && J.fec[entite].journal === false);
-  if (!(J.pieces && J.pieces[entite] && J.pieces[entite].gl) || (J.fec && J.fec[entite] && !fecSeul)) return 0;
-  if (fecSeul) {
+  // lot FCI-B3-78a-1b : une entité avec un réglage d'inventaire (classement-entites) garde ici le grand livre et le contrôle de
+  // l'inventaire, même avec l'étape « pièces et journal » (rangement idempotent : « déjà rangé, rien relu » au 2e passage)
+  const C0 = createRequire(import.meta.url)('../../config/classement-entites.json');
+  const inventaire = !!(C0.entites && C0.entites[entite] && C0.entites[entite].inventaire);
+  if (!(J.pieces && J.pieces[entite] && J.pieces[entite].gl) || (J.fec && J.fec[entite] && !fecSeul && !inventaire)) return 0;
+  if (fecSeul || (J.fec && J.fec[entite] && inventaire)) { // FEC N-1 rangé avant l'inventaire (ouverture), appel idempotent
     const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
     if (!f || !f.ok) { log(`ÉCART FEC ${entite} ${an - 1} : non rangé`); return 1; }
     log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);

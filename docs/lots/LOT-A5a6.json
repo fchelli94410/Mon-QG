@@ -1,0 +1,12 @@
+{
+  "lot": "A-5a-6",
+  "objet": "Bien de l'achat lu dans l'écriture du FEC, St/Ste, FEC de l'exercice précédent lu dans les archives (bloquant si ambigu), retrait de LISTE-100 figée",
+  "auteur": "agents a-auteur A-5a-6 (session principale)",
+  "relecteur": "a224a393d62a87577",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "76ad5581321151c9adb32d753e74d4ef80ab507b",
+  "relu": "30efc8b22ba05dd175bba538516466c78ba0d7c7",
+  "rapport": "docs/lots/LOT-A5a6-relecture.md",
+  "rapport_sha256": "23468f8557c782c96d07bfeb4cecef5396cb889a264aac05767631373aba73ec"
+}

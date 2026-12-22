@@ -29,7 +29,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const faits = d.faits || creerFaits(stockageQgEtat());
   const base = d.base || rest;
   const e = E.toLowerCase();
-  const [cl, rl, fe, gl, dat, fac, not, sci] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an)]);
+  const [cl, rl, fe, gl, dat, fac, not, sci, inv] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an)]);
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
   const v = encodeURIComponent(VERSION_LECTEUR), comptes = comptesDe(E).map((c) => c.id);
@@ -43,12 +43,12 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const ann = idAnnuel ? (await annuelsControles(an, E, faits)).find((x) => x.id === idAnnuel) || null : null;
   const it = ann && ann.lecture && ann.lecture.interets;
   const epargne = ann ? { doc: ann.doc, icne: it && Number.isInteger(it.icne) ? it.icne : null, icneAu: it ? it.icneAu : null } : null;
-  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur });
+  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
   const contenu = {
     regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
     version_code: VERSION_JOURNAL, entite: E,
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: inv ? inv.cle : null, fiches: fiches.length, suivants: suivants.length },
     ecritures: j.ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null })) })),
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
   };
@@ -62,6 +62,18 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
     refusees: j.controles.refusees.length, aProuver: j.controles.a_prouver.length, comptes: c.lignes.length, egaux: c.egaux, ecarts: c.ecarts, sansCause: c.sansCause,
     // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
-    controlesOk: j.controles.ok && !c.absent && c.sansCause === 0 && j.controles.soldes_banque.length === Object.keys(cfg.comptes || {}).length, ecrites, ms: Date.now() - t0
+    // lot FCI-B3-78a-1a : mode « a-comparer » (entité dont l'action 33 n'est pas faite) : écarts sans cause et virement interne non soldé
+    // (ses jambes sont « à prouver ») comptés mais non bloquants ; le reste des contrôles reste bloquant
+    controlesOk: controlesOk(j.controles, c, cfg), ecrites, ms: Date.now() - t0
   };
+}
+
+/**
+ * Lot FCI-B3-78a-1a : contrôles bloquants du journal d'une entité (robot rouge s'ils sont faux).
+ * @param {any} k contrôles du journal @param {any} c comparaison au grand livre @param {any} cfg
+ */
+export function controlesOk(k, c, cfg) {
+  const soldes = k.soldes_banque.length === Object.keys(cfg.comptes || {}).length;
+  if (cfg.comparaison !== 'a-comparer') return k.ok && !c.absent && c.sansCause === 0 && soldes;
+  return k.equilibre && k.lignes_banque.attendu === k.lignes_banque.ecritures && k.soldes_banque.every((/** @type {any} */ s) => s.egal) && k.refusees.length === 0 && !c.absent && soldes;
 }

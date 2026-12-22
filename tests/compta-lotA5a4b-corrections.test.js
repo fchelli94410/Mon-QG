@@ -28,7 +28,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 
 // ---------- G1 ----------
 test('G1 : source de l\'immobilisation payée par l\'exploitant citée exactement, règle limitée aux comptes couverts', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-15');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   const c = CFG.contrepartie_exploitant;
   const immo = c.sources.find((/** @type {any} */ s) => s.url === 'https://l-expert-comptable.com/plan-comptable/compte-108-compte-de-l-exploitant');
   assert.ok(immo && /2183/.test(immo.dit) && /108/.test(immo.dit) && /réglé personnellement/.test(immo.dit) && immo.lu_le === '2026-12-22', 'source de l\'immobilisation');
@@ -121,7 +121,7 @@ const sansCompletude = (() => { const { relevesCompletsJusquau: _a, comptesRendu
 
 test('M4 : acquisitions lues sur les preuves (complétude et ouverture recalculées), jamais reçues avec elles', () => {
   const r = acquisitionsLmnp({ ...sansCompletude, preuves: preuves('2026-03-05') });
-  assert.equal(r.completude.releves, '2026-03-05');
+  assert.equal(r.completude.releves, '2025-12-31', 'lots A-5a-5 et A-5a-5c : plafonné au 31/12 (aucun jeu N+1 lu)');
   assert.equal(r.completude.comptes_rendus, 'sans-gerant');
   assert.equal(r.journal_ouverture.prouve, false, 'ouverture recalculée par a-nouveaux.js (aucun juge : à prouver)');
   // preuves ET entrées toutes faites : ambigu, entree-illisible
@@ -133,8 +133,8 @@ test('M4 : le contrôle recalcule depuis les preuves, jamais depuis les entrées
   const r = acquisitionsLmnp(e);
   const o = { an: AN, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, pieces, lignes, liens, lignesGerant: [] };
   assert.deepEqual(controlerAcquisitions(r, { ...o, preuves: preuves('2026-03-05') }), []);
-  // preuves différentes de celles du calcul (relevés plus courts) : manquement
-  assert.ok(controlerAcquisitions(r, { ...o, preuves: preuves('2026-01-05') }).length > 0);
+  // preuves différentes de celles du calcul (relevés plus courts ; lots A-5a-5 et A-5a-5c : avant le 31/12, car au-delà tout est plafonné au 31/12) : manquement
+  assert.ok(controlerAcquisitions(r, { ...o, preuves: preuves('2025-12-30') }).length > 0);
   // entrées toutes faites qui contredisent les preuves : manquement
   assert.ok(controlerAcquisitions(r, { ...o, ...complets, preuves: preuves('2026-03-05') }).length > 0);
 });
@@ -147,7 +147,7 @@ test('M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque 
   // comptes rendus de janvier à décembre, report de chaque mois = solde du mois d'avant (sources à solde reporté) (inventé)
   const chaine = Array.from({ length: 12 }, (_, i) => `${AN}-${String(i + 1).padStart(2, '0')}`).flatMap((periode, i) => [
     { periode, classe: 'solde', sens: 'credit', montant: 5 }, ...(i ? [{ periode, classe: 'report', sens: 'credit', montant: 5 }] : [])]); // inventé
-  const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => { lus[robot] = (lus[robot] || 0) + 1;
+  const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => { lus[robot] = (lus[robot] || 0) + 1; // lot A-5a-5c : toutes les lectures comptées (aucun jeu N+1 lu)
     return an !== AN ? null : robot === 'releves' ? { cle: 'jr', valeur: jeuR('2026-01-20') }
       : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: { a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: chaine } } : null; },
   faitsDuDoc: async () => [] };
@@ -159,7 +159,7 @@ test('M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque 
   assert.equal(vus.length, 1);
   assert.ok(vus[0].preuves && typeof vus[0].preuves === 'object', 'preuves passées au contrôle');
   for (const k of ['relevesCompletsJusquau', 'comptesRendusCompletsJusquau', 'sansGerant', 'ouverture']) assert.equal(vus[0][k], undefined, k);
-  assert.equal(f.acquisitions.completude.releves, '2026-01-20');
+  assert.equal(f.acquisitions.completude.releves, '2025-12-31', 'lots A-5a-5 et A-5a-5c : plafonné au 31/12 (aucun jeu N+1 lu)');
   assert.equal(f.completude.comptes_rendus.date, `${AN}-12-31`);
   for (const s of G) assert.equal(lus[s.id], 1, `jeu ${s.id} lu ${lus[s.id]} fois`);
 });

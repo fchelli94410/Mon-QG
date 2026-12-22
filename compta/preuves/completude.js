@@ -2,7 +2,8 @@
 // les preuves déjà rangées, jamais reçue d'un appelant. Fonctions pures, sans réseau. Règles : config/fin-lmnp.json › acquisitions.completude.
 //  - relevés (relevesJusquau) : jeu actif « releves » de l'exercice (lot base 4a, compta/faits/releves.js : chaîne des soldes et des
 //    périodes, couverture du 01/01 au 31/12) complet ; chaque compte suivi de l'entité ouvert pendant l'exercice y est chaîné ; sa fin =
-//    date « au » du dernier relevé chaîné (au plus tôt le 31/12) ; relevés complets jusqu'à la plus petite de ces fins ;
+//    date « au » du dernier relevé chaîné (exigée au plus tôt le 31/12), PLAFONNÉE au 31/12 (lot A-5a-5c) ; relevés complets jusqu'à la
+//    plus petite de ces fins, donc au plus tard le 31/12 ;
 //  - comptes rendus (comptesRendusJusquau) : jeu actif de chaque source de gérant sans point « à prouver » (mois absent ou en double,
 //    facture annuelle absente : posés par les lecteurs), compteurs du lecteur de gérant à 0, fréquence connue ; source dont le compte
 //    rendu imprime un solde reporté : chaînée de mois en mois (report du mois = un solde du mois d'avant, même sens et montant) ; fin =
@@ -12,6 +13,10 @@
 // couvert par une déclaration positive (acquisitions.completude.comptes_rendus.biens : sources de ses comptes rendus, ou sans_gerant avec
 // sa source et sa date de lecture), sinon comptes rendus « à prouver » ; (M2) un jeu sans aucune ligne n'est jamais complet ;
 // (FAIBLE) comptesSuivisEntite = SEULE définition des comptes suivis d'une entité ouverts pendant l'exercice (reprise par acquisitions.js).
+// Lot A-5a-5c (completude-5) : seuls les jeux de l'exercice sont lus. Relevés plafonnés au 31/12 : les lignes de banque de l'exercice
+// s'arrêtent au 31/12 et aucune ligne de N+1 n'est lue, une date plus loin serait « prouvée » sans ses mouvements lus (la base rendait la
+// date du dernier relevé, à cheval sur N+1, sans lire janvier). Comptes rendus : fin au plus tard le 31/12 (mois de l'exercice seulement).
+// L'extension par les jeux de N+1 (lots A-5a-5 / A-5a-5b) est retirée : le 31/12 + fenetre_jours n'est donc pas prouvable aujourd'hui.
 // Rien n'est deviné : toute preuve absente ou illisible rend null avec sa raison.
 import { createRequire } from 'node:module';
 import { dateOk } from './ligne-fec.js';
@@ -34,7 +39,7 @@ const finDeMois = (an, m) => new Date(Date.UTC(an, m, 0)).toISOString().slice(0,
 
 /**
  * Relevés complets jusqu'à quelle date : plus petite fin de dernier relevé chaîné des comptes suivis de l'entité ouverts pendant
- * l'exercice ; null avec sa raison sinon.
+ * l'exercice, plafonnée au 31/12 (lot A-5a-5c) ; null avec sa raison sinon.
  * @param {any} jeu valeur du jeu actif « releves » de l'exercice @param {number} an @param {any[]} [suivis] comptes suivis (config), filtrés sur
  *   l'entité de la config (acquisitions.completude.releves.entite)
  * @returns {{ date: string | null, raison: string | null, par_compte: Record<string, string | null> }}
@@ -50,7 +55,8 @@ export function relevesJusquau(jeu, an, suivis = SUIVIS) {
     const aus = x.length === 1 && Array.isArray(x[0].releves) ? x[0].releves.map((/** @type {any} */ r) => (r ? r.au : null)) : [];
     const ok = x.length === 1 && x[0].chaine === true && x[0].debut_couvert === true && x[0].fin_couverte === true && aus.length > 0 && aus.every(dateOk);
     const fin = ok ? [...aus].sort().at(-1) : null;
-    par[c.id] = fin && fin >= `${an}-12-31` ? fin : null;
+    // lot A-5a-5c : fin exigée au plus tôt le 31/12, rendue plafonnée au 31/12 (aucune ligne de banque de N+1 lue)
+    par[c.id] = fin && fin >= `${an}-12-31` ? `${an}-12-31` : null;
   }
   const manque = Object.entries(par).filter(([, d]) => !d).map(([k]) => k);
   if (manque.length) return non(`compte(s) non chaîné(s) jusqu'au 31/12 dans le jeu : ${manque.join(', ')}`);

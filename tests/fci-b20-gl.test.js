@@ -11,7 +11,7 @@ const J = createRequire(import.meta.url)('../config/journal-entites.json');
 
 test('B20-1 : réglage FCI : grand livre seul, motif sans nom, exercice dans le nom ; CHELSY inchangé', () => {
   assert.deepEqual(Object.keys(J.pieces.FCI).sort(), ['gl', 'racine']);
-  assert.ok(J.fec.FCI.journal === false && !(J.entites || {}).FCI, 'lot B2-2-1 : FEC N-1 seul, aucune étape journal pour FCI');
+  assert.ok(J.fec.FCI.journal === undefined && J.entites.FCI, 'lot FCI-B3-78a-1b : FCI a son journal (étape « pièces et journal ») ; grand livre et inventaire gardés par charger.mjs');
   assert.ok(!('journal' in J.fec.CHELSY), 'CHELSY inchangé');
   const r = reglagesPiece('FCI', 2025, 'gl');
   assert.ok(r.dossier.endsWith('/217 - Bilans et impôts'));
@@ -59,7 +59,7 @@ test('B20-3 : entité sans réglage gl, ou avec étape « pièces et journal » 
   assert.equal(appels.length, 0);
 });
 
-test('B20-4 (lot B2-2-1) : FEC N-1 rangé avant le grand livre (journal: false) ; FEC non rangé = rouge', async () => {
+test('B20-4 (lot B2-2-1, B3-78a-1b) : FEC N-1 rangé avant le grand livre (entité avec inventaire) ; FEC non rangé = rouge', async () => {
   const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0,
     inventaire: { ok: true, erreurs: [], compteurs: { pieces: 1, lignes: 2, prouvees: 0, aProuver: 1, sansStatut: 0, horsRubrique: 0, ouverture: 1, ouvertureConformes: 1, aNouveaux: 2, aNouveauxConformes: 2, soldes: 1, soldesNonRetenus: 0, soldesSansStatut: 0 } } };
   let r = await passage([ok]);

@@ -39,11 +39,24 @@ export function controlerConfigJournal(c) {
   for (const [id, j] of Object.entries(c.journaux || {})) if (!j || !/^[A-Z0-9]{2,6}$/.test(j.code || '')) err.push(`journaux.${id} : code attendu`);
   for (const id of Object.keys(c.comptes || {})) if (!(c.journaux || {})[id]) err.push(`journaux.${id} : journal absent`);
   for (const [id, n] of Object.entries(c.contreparties || {})) if (n !== null && !num(n)) err.push(`contreparties.${id} : numéro de compte ou null attendu`);
-  if (c.compte_libelle !== undefined) { // lot C2-SCI-B
-    const t = c.compte_libelle;
-    if (!t || !Array.isArray(t.regles) || !t.regles.length || !t.regles.every((/** @type {any} */ r) => Object.hasOwn(c.contreparties || {}, r))) err.push('compte_libelle.regles : règles de contreparties attendues');
-    if (!t || !t.noms || !Object.keys(t.noms).length || !Object.entries(t.noms).every(([k, n]) => /^[A-Z0-9][A-Z0-9 ]{2,}$/.test(k) && num(n))) err.push('compte_libelle.noms : nom en majuscules → numéro de compte attendu');
+  if (c.compte_libelle !== undefined) { // lot C2-SCI-B ; lot FCI-B3-78a-1a : objet ou tableau d'objets, une règle dans un seul objet
+    const ts = Array.isArray(c.compte_libelle) ? c.compte_libelle : [c.compte_libelle];
+    if (!ts.length) err.push('compte_libelle : au moins un objet attendu');
+    for (const t of ts) {
+      if (!t || !Array.isArray(t.regles) || !t.regles.length || !t.regles.every((/** @type {any} */ r) => Object.hasOwn(c.contreparties || {}, r))) err.push('compte_libelle.regles : règles de contreparties attendues');
+      if (!t || !t.noms || !Object.keys(t.noms).length || !Object.entries(t.noms).every(([k, n]) => /^[A-Z0-9][A-Z0-9 ]{2,}$/.test(k) && num(n))) err.push('compte_libelle.noms : nom en majuscules → numéro de compte attendu');
+      if (t && t.verifier_gl !== undefined && typeof t.verifier_gl !== 'boolean') err.push('compte_libelle.verifier_gl : vrai ou faux attendu');
+    }
+    const rs = ts.flatMap((t) => (t && Array.isArray(t.regles) ? t.regles : []));
+    if (new Set(rs).size !== rs.length) err.push('compte_libelle : une règle dans plusieurs objets');
   }
+  // lot FCI-B3-78a-1a : options facultatives du journal d'une entité (absentes = comportement d'avant)
+  if (c.annulation !== undefined && !num(c.annulation)) err.push('annulation : numéro de compte attendu');
+  if (c.plan_comptes !== undefined && typeof c.plan_comptes !== 'boolean') err.push('plan_comptes : vrai ou faux attendu');
+  if (c.lignes_a_prouver !== undefined && !(c.lignes_a_prouver && typeof c.lignes_a_prouver === 'object' && Object.entries(c.lignes_a_prouver).every(([k, r]) => num(k) && typeof r === 'string' && r.length >= 10))) err.push('lignes_a_prouver : compte → raison attendus');
+  if (c.ouverture && c.ouverture.a_prouver !== undefined && !(typeof c.ouverture.a_prouver === 'string' && c.ouverture.a_prouver.length >= 10)) err.push('ouverture.a_prouver : raison attendue');
+  if (c.comparaison !== undefined && c.comparaison !== 'a-comparer') err.push('comparaison : « a-comparer » ou absent');
+  if (c.aux_libelle && c.aux_libelle.obligatoire !== undefined && typeof c.aux_libelle.obligatoire !== 'boolean') err.push('aux_libelle.obligatoire : vrai ou faux attendu');
   return err;
 }
 

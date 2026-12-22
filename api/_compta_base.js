@@ -495,7 +495,7 @@ async function lignesFec(depot, an) {
   if (!actif || !actif.valeur || !actif.valeur.doc) return null;
   const fs = await faits.faitsDuDoc('fec', actif.valeur.doc, { max: 50000 });
   if (Number.isInteger(actif.valeur.lignes) && fs.length !== actif.valeur.lignes) throw new Error(`FEC : ${fs.length} faits lus pour ${actif.valeur.lignes} lignes du jeu`);
-  return { jeu: actif.cle, lignes: fs.map(([cle, v]) => ({ cle, journal: v.journal_fec, date: v.date, compte: v.compte_fec, libelle: v.libelle_imprime, debit: v.champs.debit, credit: v.champs.credit, piece_date: v.champs.piece_date, ecriture: v.champs.ecriture_num ?? null })) };
+  return { jeu: actif.cle, lignes: fs.map(([cle, v]) => ({ cle, journal: v.journal_fec, date: v.date, compte: v.compte_fec, libelle: v.libelle_imprime, debit: v.champs.debit, credit: v.champs.credit, piece_date: v.champs.piece_date, piece_ref: v.reference ?? null, ecriture: v.champs.ecriture_num ?? null })) };
 }
 
 /** une ligne envoyée par le robot, contrôlée @param {any} l */
