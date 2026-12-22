@@ -76,28 +76,6 @@ test('lot 25 : une dotation imprimée différente du calcul est nommée, jamais 
   assert.match(a1.cause, /recalcul/);
 });
 
-test('lot 25 : acquisitions de l’exercice : pièce + paiement, pièce sans paiement, ambiguë, doublon charge, quote-part', () => {
-  const r = finAnnee({ ...base, quotePart: [] });
-  const a = Object.fromEntries(r.acquisitions.map((x) => [x.numero, x]));
-  assert.equal(a.A1, undefined, 'avant l’exercice : hors acquisitions');
-  assert.equal(a.A2.statut, 'prouvee'); assert.equal(a.A2.piece, 'p1'); assert.deepEqual(a.A2.lignes, ['L1']);
-  assert.equal(a.A3.statut, 'a-prouver'); assert.match(a.A3.cause, /double passage/); assert.equal(a.A3.ecriture, 'f4');
-  // contre-écriture (OD de reprise vers l'immobilisation) : pas de double passage
-  const od = finAnnee({ ...base, fec: [...fec, { cle: 'f5', journal: 'OD', date: '2025-12-31', compte: '614000', libelle: 'REPRISE', debit: 0, credit: 20000 }] });
-  assert.doesNotMatch(od.acquisitions.find((x) => x.numero === 'A3').cause, /double passage/);
-  assert.equal(r.compte.acquisitions.a_corriger, 0, 'a-corriger seulement par une décision écrite');
-  assert.equal(a.A4.statut, 'a-prouver'); assert.match(a.A4.cause, /paiement/);
-  const q = finAnnee({ ...base, quotePart: ['Bien un'] });
-  const b = q.acquisitions.find((x) => x.numero === 'A2');
-  assert.equal(b.statut, 'a-prouver'); assert.match(b.cause, /quote-part/);
-});
-
-test('lot 25 : montant seul jamais une preuve (vendeur absent de la désignation)', () => {
-  const r = finAnnee({ ...base, pieces: [{ cle: 'p9', domaine: 'lmnp', type: 'facture', vendeur: 'Inconnu', date: '2025-07-29', montant: 30001 }], liens: [{ piece: 'p9', ligne: 'L9' }] });
-  const a2 = r.acquisitions.find((x) => x.numero === 'A2');
-  assert.equal(a2.statut, 'a-prouver'); assert.equal(a2.piece, undefined);
-});
-
 test('lot 25 : ce qui reste hors du lot est écrit', () => {
   const r = finAnnee(base);
   assert.ok(r.hors_lot.length >= 4);
@@ -126,7 +104,9 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   const t = f.totaux.find((x) => x.nom === 'fec6811');
   assert.equal(t.fec, 100); assert.equal(t.egal, false);
   const c = await chercherBase({ table: 'fin', an }, { depot: d });
-  assert.equal(c.nombre, f.acquisitions.length);
+  // lot A-5a-3 (correction) : acquisitions retirées de base-fin ; rendues depuis fin_lmnp (compta/preuves/acquisitions.js)
+  assert.equal(f.acquisitions, undefined);
+  assert.equal(c.nombre, d.etat.get(`base-liasse:${an}`).fin_lmnp.acquisitions.acquisitions.length);
   assert.equal(c.compte_fin.egales, IMMOS.lignes.length);
   assert.ok(Array.isArray(c.hors_lot) && c.hors_lot.length >= 4);
   assert.ok((await chercherBase({ table: 'fin', an: an - 1 }, { depot: d })).erreur);
@@ -142,46 +122,15 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   assert.match((await chercherBase({ table: 'fin', an }, { depot: d })).erreur, /à vérifier/);
 });
 
-test('lot 25 : une pièce candidate de deux acquisitions identiques n’en prouve aucune', () => {
-  const l2 = { ...I.lignes[1], numero: 'A2b' };
-  const r = finAnnee({ ...base, immos: { ...I, lignes: [...I.lignes, l2] } });
-  for (const n of ['A2', 'A2b']) assert.equal(r.acquisitions.find((x) => x.numero === n).statut, 'a-prouver');
-});
-
 test('lot 25 : compte sans sous-total imprimé signalé', () => {
   const r = finAnnee({ ...base, immos: { ...I, sousTotaux: { 213000: I.sousTotaux['213000'] } } });
   const s = r.sousTotaux.find((x) => x.compte === '218400');
   assert.equal(s.egal, false); assert.match(s.cause, /aucun sous-total/);
 });
 
-test('lot 25 : pièce d’un autre bien ou au montant non vérifié : jamais prouvée', () => {
-  const autre = finAnnee({ ...base, pieces: [{ ...pieces[0], bien: 'b2' }] });
-  assert.equal(autre.acquisitions.find((x) => x.numero === 'A2').statut, 'a-prouver');
-  const scan = finAnnee({ ...base, pieces: [{ ...pieces[0], montant_verifie: false }] });
-  const a2 = scan.acquisitions.find((x) => x.numero === 'A2');
-  assert.equal(a2.statut, 'a-prouver'); assert.match(a2.cause, /non vérifié/);
-});
 
-test('lot 25 : double passage possible avec 2 écritures ou une écriture partagée : jamais prouvée', () => {
-  const deux = finAnnee({ ...base, fec: [...fec, { cle: 'f6', journal: 'HA', date: '2025-07-29', compte: '606300', libelle: 'ZORGLUB', debit: 30001, credit: 0 },
-    { cle: 'f7', journal: 'HA', date: '2025-07-30', compte: '615000', libelle: 'ZORGLUB', debit: 30001, credit: 0 }] });
-  const a2 = deux.acquisitions.find((x) => x.numero === 'A2');
-  assert.equal(a2.statut, 'a-prouver'); assert.match(a2.cause, /2 écriture/);
-  const l3 = { ...I.lignes[2], numero: 'A3b', bien: 'b1' };
-  const part = finAnnee({ ...base, immos: { ...I, lignes: [...I.lignes, l3] } });
-  for (const n of ['A3', 'A3b']) { const x = part.acquisitions.find((y) => y.numero === n); assert.equal(x.statut, 'a-prouver'); assert.match(x.cause, /double passage/); }
-});
-
-test('lot 25 : pièce sans bien lu jamais prise ; désignation sans mot distinctif : toute charge au même montant bloque', () => {
-  const r = finAnnee({ ...base, pieces: [{ ...pieces[0], bien: null }] });
-  assert.equal(r.acquisitions.find((x) => x.numero === 'A2').statut, 'a-prouver');
-  const l = { ...I.lignes[1], numero: 'A5', designation: 'Zag', bien: 'b1' };
-  const q = finAnnee({ ...base, immos: { ...I, lignes: [I.lignes[0], l] }, pieces: [{ ...pieces[0], vendeur: 'Zag' }], fec: [...fec, { cle: 'f8', journal: 'HA', date: '2025-07-29', compte: '606300', libelle: 'ACHAT', debit: 30001, credit: 0 }] });
-  assert.match(q.acquisitions.find((x) => x.numero === 'A5').cause, /double passage/);
-});
-
-test('lot 25 : une contre-écriture n’efface qu’une charge du même montant', () => {
-  const r = finAnnee({ ...base, fec: [...fec, { cle: 'f9', journal: 'HA', date: '2025-03-11', compte: '614000', libelle: 'PLOUC PLAQUE', debit: 20000, credit: 0 },
-    { cle: 'f10', journal: 'OD', date: '2025-12-31', compte: '614000', libelle: 'REPRISE', debit: 0, credit: 20000 }] });
-  assert.match(r.acquisitions.find((x) => x.numero === 'A3').cause, /double passage/);
+test('lot 25 (lot A-5a-3, correction) : acquisitions de l’exercice retirées de finAnnee : une seule source, compta/preuves/acquisitions.js', () => {
+  const r = finAnnee(base);
+  assert.equal(r.acquisitions, undefined); assert.equal(r.compte.acquisitions, undefined);
+  assert.doesNotMatch(JSON.stringify(r), /prouvee/);
 });

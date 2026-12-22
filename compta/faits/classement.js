@@ -157,3 +157,17 @@ export function messageJeu(bb, sansChiffre) {
   const c = bb.classement;
   return { ecart: false, texte: `jeu « classement » : ${c.ecrites} clé(s) écrite(s)${c.deja ? ' (inchangé)' : ''}, ${c.lignes} lignes, ${c.a_prouver} à prouver, ${c.sans_classement} ligne(s) du journal sans classement, ${c.pieces_attendues ?? '?'} pièce(s) attendue(s), ${c.repli_lignes ?? '?'} ligne(s) en repli prudent (${c.repli_depenses_non_deduites ?? '?'} dépense(s) non déduite(s), ${c.repli_recettes_comptees ?? '?'} recette(s) comptée(s), ${c.repli_a_verifier ?? '?'} envoi(s) à vérifier hors journal ou en double)${c.complet === true ? ', complet' : ' : incomplet (étape 4 non tenue tant que les pièces attendues ne sont pas tranchées)'}` };
 }
+
+/**
+ * Lot A-5a-3 (correction G2 de la 1re relecture « non ») : écarts bloquants de la réponse de l'op basebanque pour le robot « Classement ».
+ * Base non rangée (ok absent ou faux, réponse absente) = ÉCART ; acquisitions de l'exercice non calculées, non rangées ou non contrôlées
+ * (erreur_acquisitions, y compris quand l'étape des écarts ou de la liasse a échoué : FEC absent, exception, relecture ratée) = ÉCART.
+ * Textes sans chiffre (sansChiffre du robot). @param {any} bb @param {(m: any) => string} sansChiffre
+ * @returns {{ bloquants: number, textes: string[] }}
+ */
+export function ecartsBase(bb, sansChiffre) {
+  if (!bb || typeof bb !== 'object' || bb.ok !== true) return { bloquants: 1, textes: [sansChiffre(`ÉCART base non rangée (${(bb && bb.erreur) || 'réponse absente'})`)] };
+  /** @type {string[]} */ const textes = [];
+  if (bb.erreur_acquisitions) textes.push(sansChiffre(`ÉCART acquisitions : ${bb.erreur_acquisitions}`));
+  return { bloquants: textes.length, textes };
+}

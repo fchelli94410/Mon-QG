@@ -17,11 +17,25 @@
 // soldes au 31/12 (lignesSoldes) et que le classement (rangerClassementEntite) ; panne de lecture = non complète. Sa clé entre dans les
 // sources (fraîcheur). fecComplet = false toujours : aucun contrôle de complétude du FEC de l'exercice n'existe dans le code (le nombre
 // de faits égal aux lignes du jeu prouve seulement que le fichier reçu est rangé en entier) ; les cessions restent « à prouver ».
+// Lot A-5a-3 (22/12/2026, action 23) : acquisitions de l'exercice (acquisitions.js) branchées ici, comme les cessions : pièces, liens et
+// lignes de banque passés par le recalcul des liens (api/_compta_base.js) ; faits des gérants lus ici (jeux actifs des sources à
+// faits.bien, api/_compta_faits_gerants.js › lignesGerant, même lecture que les liens), jamais reçus de l'appelant ; complétude
+// (fecComplet, relevesCompletsJusquau, comptesRendusCompletsJusquau) jamais reçue : aucune preuve dans le code, donc absente et
+// « à prouver » (fec-non-complet, releves-incomplets, comptes-rendus-incomplets). Contrôle bloquant controlerAcquisitions (recalcul
+// depuis les mêmes entrées) : un manquement = rien de rangé (erreur + manquements), rendu au robot « Classement » (ÉCART bloquant).
+// Correction de la 1re relecture « non » (22/12/2026) : seule source des acquisitions (l'ancien bloc de fin-annee.js est retiré,
+// chercher_base « fin » lit ce résultat) ; fin_lmnp absent = erreurAcquisitions bloquante (jamais vert) ; quote-part partagée avec
+// api/_compta_base.js (config-lmnp.js, absente = quote-part-non-fournie) ; sources de gérant sans jeu actif dites (gerants_sans_jeu).
+// La régularisation (regularisation.js) n'est PAS branchée : séjours et échéances sans adaptateur, et aucune preuve que les pièces de
+// l'exercice suivant sont toutes rangées (un compte sans élément pourrait sortir « egal » sans preuve).
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
 import { cessionsLmnp, VERSION_CESSIONS } from './cessions.js';
 import { partPriveeLmnp, VERSION_PART_PRIVEE } from './part-privee.js';
+import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from './acquisitions.js';
+import { lignesGerant } from '../../api/_compta_faits_gerants.js';
+import { BIENS_LMNP, QUOTE_PART_A_PROUVER } from './config-lmnp.js';
 import { lireLignesCodes, lireRenvois, RANGEES_2033C, CODES_RENVOIS } from './liasse-pages.js';
 
 const req = createRequire(import.meta.url);
@@ -42,21 +56,55 @@ export function texteErreur(x, defaut) {
   } catch { return defaut; }
 }
 const JEU_RELEVES = 'releves'; // = api/_compta_faits_releves.js › nomJeu('LMNP') (test tests/compta-lotA5a1e.test.js)
-const EMPREINTE_CFG = empreinteCanonique([CFG, req('../../config/liasse_is.json')]);
+const INTER = req('../../config/intermediaires.json'), LMNP = req('../../config/lmnp.json');
+const EMPREINTE_CFG = empreinteCanonique([CFG, req('../../config/liasse_is.json'), INTER, LMNP]);
+// lot A-5a-3 : mêmes sources de gérants que les liens (api/_compta_base.js › gerantsDe) ; biens et quote-part à prouver de la config
+const GERANTS = /** @type {string[]} */ ((INTER.sources || []).filter((/** @type {any} */ s) => s.faits && s.faits.bien).map((/** @type {any} */ s) => s.id));
+// correction de la 1re relecture « non » (M1) : définition partagée (config-lmnp.js) ; absente = undefined (quote-part-non-fournie)
 
-/** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, relevesJeu: string | null, precA: string | null }} e */
-function sources({ fecPrecJeu, nuitsJeu, relevesJeu, precA }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, releves_jeu: relevesJeu,
-    page_2033a: typeof precA === 'string' ? sha(precA) : null };
+/** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
+function sources({ fecPrecJeu, nuitsJeu, relevesJeu, precA, gerants }) {
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, releves_jeu: relevesJeu,
+    page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
+}
+/** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence
+ * @param {any} fx @param {number} an @returns {Promise<{ jeux: Record<string, string | null>, lignes: any[] | null }>} */
+async function gerantsDe(fx, an) {
+  if (!fx) return { jeux: Object.fromEntries(GERANTS.map((g) => [g, null])), lignes: null };
+  const rs = await Promise.all(GERANTS.map((g) => lignesGerant(g, an, fx)));
+  return { jeux: Object.fromEntries(GERANTS.map((g, i) => [g, rs[i].jeu])), lignes: rs.every((r) => Array.isArray(r.lignes)) ? rs.flatMap((r) => r.lignes) : null };
+}
+
+/**
+ * lot A-5a-3 : acquisitions de l'exercice et contrôle bloquant (recalcul depuis les mêmes entrées) ; un manquement ou une panne = aucun
+ * résultat (erreur, manquements), jamais une exception @param {any} e entrées d'acquisitionsLmnp
+ * @param {{ calculer?: (e: any) => any, controler?: (r: any, e: any) => string[] }} [d] (tests : calcul falsifié)
+ */
+export function acquisitionsControlees(e, { calculer = acquisitionsLmnp, controler = controlerAcquisitions } = {}) {
+  try {
+    const r = calculer(e), m = controler(r, e);
+    if (!Array.isArray(m)) return { erreur: 'contrôle des acquisitions illisible', manquements: [] };
+    return m.length ? { erreur: `contrôle bloquant des acquisitions : ${m.length} manquement(s)`, manquements: m.slice(0, 50).map((x) => String(x).slice(0, 160)) } : { ...r, controle: [] };
+  } catch (x) { return { erreur: `acquisitions en panne : ${texteErreur(x, 'sans message').slice(0, 120)}` }; }
+}
+/** message du robot « Classement » (ÉCART bloquant) : null seulement si les acquisitions sont calculées et contrôlées ; fin_lmnp absent
+ * = message (correction G2 de la 1re relecture : jamais vert sans acquisitions) @param {any} f fin_lmnp rangé @returns {string | null} */
+export function erreurAcquisitions(f) {
+  if (f == null) return 'fin d\'année LMNP absente : acquisitions non calculées';
+  if (typeof f !== 'object' || f.erreur) return 'fin d\'année LMNP en panne : acquisitions non contrôlées';
+  const a = f.acquisitions;
+  if (!a || typeof a !== 'object') return 'acquisitions absentes de la fin d\'année LMNP';
+  if (a.erreur) return String(a.erreur).replace(/\d{3,}/g, 'n').slice(0, 160);
+  return Array.isArray(a.controle) && a.controle.length === 0 ? null : 'acquisitions sans contrôle passé';
 }
 
 /** empreinte actuelle des sources, relue dans la base au moment de l'affichage ; panne de lecture = null (toujours périmée)
  * @param {{ fx: any, an: number, precA: string | null }} e @returns {Promise<string | null>} */
 export async function signatureFinLmnp({ fx, an, precA }) {
-  if (!fx) return empreinteCanonique(sources({ fecPrecJeu: null, nuitsJeu: null, relevesJeu: null, precA }));
+  if (!fx) return empreinteCanonique(sources({ fecPrecJeu: null, nuitsJeu: null, relevesJeu: null, precA, gerants: (await gerantsDe(null, an)).jeux }));
   try {
-    const [a, n, r] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an), fx.jeuActif(JEU_RELEVES, an)]);
-    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, relevesJeu: r ? r.cle : null, precA }));
+    const [a, n, r, g] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an), fx.jeuActif(JEU_RELEVES, an), gerantsDe(fx, an)]);
+    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, relevesJeu: r ? r.cle : null, precA, gerants: g.jeux }));
   } catch { return null; }
 }
 
@@ -69,12 +117,18 @@ function jugeCessions(pages) {
   return { cedees: r.cases[code], diminutions: Object.fromEntries(dims.map((k) => [k, c.cases[k]])) };
 }
 
+/** appel du recalcul des liens (api/_compta_base.js) : finLmnpBase, toute exception devenue { erreur } (la liasse reste rangée)
+ * @param {any} e entrées de finLmnpBase */
+export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => ({ erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160) }));
+
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
- *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any> }} e  biens : config/fin-lmnp.json › part_privee.biens ;
- *   banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) : lus ici (jeu « releves ») ou false
+ *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, pieces?: any[], liens?: any[], biensLmnp?: any[], quotePartLmnp?: string[] }} e
+ *   biens : config/fin-lmnp.json › part_privee.biens ; banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) :
+ *   lus ici (jeu « releves ») ou false ; lot A-5a-3 : pieces et liens du recalcul des liens ; biensLmnp, quotePartLmnp : config par
+ *   défaut (tests : biens inventés) ; faits des gérants et complétude jamais reçus de l'appelant
  */
-export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens }) {
+export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, pieces = [], liens = [], biensLmnp = BIENS_LMNP, quotePartLmnp = QUOTE_PART_A_PROUVER }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null;
   /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, relevesJeu = null;
@@ -92,12 +146,20 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
   }
-  const src = sources({ fecPrecJeu, nuitsJeu, relevesJeu, precA }), sources_sha = empreinteCanonique(src);
+  // lot A-5a-3 : faits des gérants ; panne = jeux « non-lu » (empreinte différente de toute lecture réussie) et acquisitions non calculées
+  /** @type {{ jeux: Record<string, string | null>, lignes: any[] | null }} */ let ger;
+  try { ger = await gerantsDe(fx, an); } catch { ger = { jeux: Object.fromEntries(GERANTS.map((g) => [g, 'non-lu'])), lignes: null }; erreurs.push('faits des gérants non lus'); }
+  const src = sources({ fecPrecJeu, nuitsJeu, relevesJeu, precA, gerants: ger.jeux }), sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
     const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, fecComplet: false, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
     const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, cfg })]));
-    return { ouverture, cessions, part_privee, erreurs, sources: src, sources_sha };
+    // complétude absente (aucune preuve dans le code) : fec-non-complet, releves-incomplets, comptes-rendus-incomplets
+    // FAIBLE de la 1re relecture : source de gérant sans jeu actif dite (gerants_sans_jeu), jamais [] en silence
+    const sansJeu = GERANTS.filter((g) => ger.jeux[g] == null);
+    const ac = ger.lignes ? acquisitionsControlees({ an, fec, journauxOuverture, lignes, pieces, liens, lignesGerant: ger.lignes, biens: biensLmnp, quotePart: quotePartLmnp }) : null;
+    const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
+    return { ouverture, cessions, part_privee, acquisitions, erreurs, sources: src, sources_sha };
   } catch (x) {
     // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
     return { erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160), erreurs, sources: src, sources_sha };

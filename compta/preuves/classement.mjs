@@ -15,7 +15,7 @@ import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
-import { messageJeu, ligneEnBase } from '../faits/classement.js';
+import { messageJeu, ligneEnBase, ecartsBase } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { lirePieceJointe } from './pj.js';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
@@ -145,6 +145,9 @@ async function main() {
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)
   if (mj) { if (mj.ecart) bloquants++; console.log(mj.texte); }
+  // lot A-5a-3 : base non rangée, acquisitions de l'exercice non calculées ou non contrôlées (étapes écarts ou liasse en échec
+  // comprises) = ÉCART bloquant ; texte sans chiffre
+  const eb = ecartsBase(bb, sansChiffre); bloquants += eb.bloquants; for (const t of eb.textes) console.log(t);
   // lot A-3a : taxe de séjour et TVA (jeu « taxe-tva ») depuis les jeux qu'on vient de ranger ; 706 ou 445 en écart = bloquant
   const tt = await appli(`op=taxefaits&an=${AN}`, {}).catch((e) => ({ ok: false, erreur: e.message }));
   const mt = messageTaxeTva(tt, sansChiffre);
