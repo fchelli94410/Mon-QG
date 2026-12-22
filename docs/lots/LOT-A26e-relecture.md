@@ -1,0 +1,12 @@
+Verdict : pro
+
+Lot A26e (action 16) : le lecteur des relevés BRED lit le poste annexe (livret) ; une opération du poste principal appariée à UNE opération du livret (même référence après « Virement », même date, montant opposé, unique des deux côtés, nom du livret lu) reçoit « [poste annexe : <livret>] | » en tête du libellé, classée « interne » par la règle dédiée placée en premier ; le juge des virements internes ne lui cherche pas d'autre jambe. VERSION_LECTEUR releves-3.
+
+Base : abfd5b0e6cee6be6643dfbf5ddce0056fd964dca
+Relu : 0eb774fed7e9c68bda434e03a9e0e9e45f1c4e7b
+Fiche de lancement : 6c92d55b (avis avant code a3d0d0b2aa64deef1 « non », puis a1c7a642ac915988d « pro »).
+
+Relecture du code adf01154f907948a2 (6c92d55b..51e29875) : GRAVE aucun ; MOYEN : pied de page après « Solde précédent » pris pour le nom du livret, nom non oublié en fin de livret, en-tête répété sans nom réimprimé = mention perdue (prudent). FAIBLE : plusieurs livrets et sauts de page peu testés, règle sans « comptes », config/classement.json déjà au-delà de 700 lignes (configuration, hors critère code).
+Correctif b34da3b0 relu par a8c06a2a624ea0399 : les deux premiers MOYEN réglés, rien d'autre ne change ; 8 tests sur 8. GRAVE aucun.
+
+Vrai relevé BRED n° 7 (texte layout, non copié) : 3 opérations marquées (12/06 deux, 15/06 une), 9 inchangées, jugerReleve sans écart.
