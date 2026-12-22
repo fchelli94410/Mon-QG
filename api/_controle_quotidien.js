@@ -338,7 +338,7 @@ export async function rapportVeille({ lire, date }) {
 // null = absent (onglet, fichier) : le contrôle le dit (« contrôle impossible »).
 async function sourcesParDefaut({ an }) {
   if (!(await import('./_souvenirs.js')).memoireActive()) throw new Error('base pas branchée');
-  const at = await (await import('./_tri.js')).jetonServeur('Files.Read offline_access');
+  const at = await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
   if (!at) throw new Error('OneDrive indisponible');
   const L = await import('./_lmnp.js');
   // liste du dossier LMNP : bornée à part (trop lente = pièces non trouvées « non vérifiables », jamais tout le contrôle perdu)

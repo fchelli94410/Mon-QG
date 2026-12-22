@@ -7,6 +7,10 @@ name: Sauvegarde de la base
 # discussions comprises (secrets masqués), relu sur le disque, gardé 90 jours en artefact « export-complet-… ».
 # 05/12 (faille A14) : chaque nuit, la copie est restaurée dans une base vide et comparée ; restauration ratée = robot en échec.
 # 22/12 (panne du passage 44) : chaque lecture de Mon QG passe par scripts/lire-qg.sh (jeton et réponse redemandés, 6 essais) : une réponse ratée n'arrête plus tout. Signalements : pas répétés.
+# 22/12 (lot sauvegarde-directe, offre Vercel gratuite) : la base est lue par le relais Supabase (scripts/lire-base.mjs, jeton GitHub, lecture seule),
+# plus par l'appli Vercel ; mêmes pages, même masquage (api/_garde.js). Seuls « noter » et « signaler » (écritures) passent encore par l'appli :
+# en pause ou en panne, ils donnent un avertissement et la sauvegarde reste bonne. Retour à l'ancienne voie : choix « voie » au lancement à la main.
+# Export complet : le dimanche (heure de Paris) ou à la demande, plus chaque nuit (5 Go par mois gratuits chez Supabase).
 # 07/12 : ce robot ne fait plus que copie, restauration et artefacts. Les contrôles compta (contrôle du contrôle V8, bout en
 # bout, papiers, RIB, texte des fonctions) sont dans .github/workflows/controles-nuit.yml (rouges chaque nuit, ils rendaient
 # la sauvegarde rouge alors qu'elle marchait).
@@ -14,6 +18,20 @@ on:
   schedule:
     - cron: '41 1 * * *' # vers 2 h 41 / 3 h 41 (heure de Paris)
   workflow_dispatch:
+    inputs:
+      voie:
+        description: 'Lecture de la base'
+        type: choice
+        options: [relais, mon-qg]
+        default: relais
+      export:
+        description: 'Export complet aussi (sinon : le dimanche)'
+        type: boolean
+        default: false
+      comparer:
+        description: 'Relire les tables par les deux voies et comparer'
+        type: boolean
+        default: false
 permissions:
   id-token: write
   contents: read
@@ -25,6 +43,9 @@ jobs:
   sauvegarde:
     runs-on: ubuntu-latest
     timeout-minutes: 50 # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
+    env:
+      LIRE: ${{ inputs.voie == 'mon-qg' && 'bash scripts/lire-qg.sh' || 'node scripts/lire-base.mjs' }}
+      OCTETS: ${{ github.workspace }}/octets.txt
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -35,8 +56,15 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Jour de l'export complet (dimanche, heure de Paris)
+        id: jour
+        run: |
+          [ "$(TZ=Europe/Paris date -d "@${MAINTENANT:-$(date +%s)}" +%u)" = 7 ] && D=1 || D=0
+          echo "dimanche=$D" >> "$GITHUB_OUTPUT"
       - name: Copier les tables
         id: copie
+        env:
+          CASES: sauvegarde/cases.jsonl # où sont les textes à forme de secret (jamais la valeur) : seulement dans l'archive chiffrée
         run: |
           set -e
           mkdir -p sauvegarde
@@ -49,7 +77,7 @@ jobs:
             : > "sauvegarde/$T.jsonl"
             LUES=0; TOTAL=''; FINI=0; APRES=''; MASQ=0
             for P in $(seq 0 500); do
-              R=$(bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=sauvegarde --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
+              R=$($LIRE --data-urlencode op=garde --data-urlencode quoi=sauvegarde --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
               echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
               MASQ=$(( MASQ + $(echo "$R" | jq -r '.masquees // 0') ))
@@ -60,7 +88,7 @@ jobs:
             [ "$FINI" = 1 ] || { echo "$T : plus de 500 pages, sauvegarde incomplète"; exit 1; }
             [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, sauvegarde non vérifiable"; exit 1; }
             if [ "$LUES" -lt "$TOTAL" ]; then
-              FIN=$(bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=compte --data-urlencode "table=$T" | jq -r '.total // empty')
+              FIN=$($LIRE --data-urlencode op=garde --data-urlencode quoi=compte --data-urlencode "table=$T" | jq -r '.total // empty')
               [ -n "$FIN" ] && [ "$LUES" -ge "$FIN" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base (${FIN:-?} à la fin), sauvegarde incomplète"; exit 1; }
               echo "$T : $LUES lignes lues pour $TOTAL au début et $FIN à la fin : lignes retirées pendant la lecture, accepté" | tee -a sauvegarde/lecture.txt
             fi
@@ -80,11 +108,16 @@ jobs:
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
           if grep -qE '"(refresh_token|access_token|client_secret)" *: *"[^[]|eyJ[A-Za-z0-9_-]{20,}\.' $(ls sauvegarde/*.jsonl | grep -v '/compta_'); then echo 'secret trouvé : sauvegarde refusée'; exit 1; fi
           for T in qg_taches qg_historique; do echo "$T : du $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | head -1) au $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | tail -1)"; done
+      - name: Comparer les deux voies de lecture (à la demande)
+        if: inputs.comparer
+        continue-on-error: true # une ligne changée entre les deux lectures n'annule pas la sauvegarde
+        run: node scripts/comparer-voies.mjs sauvegarde
       - name: Schéma de la base (gardé avec la sauvegarde)
         run: |
-          bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=schema > sauvegarde/schema.json
+          $LIRE --data-urlencode op=garde --data-urlencode quoi=schema > sauvegarde/schema.json
           jq -c '.fonctions, .tables' sauvegarde/schema.json
       - name: Restaurer la sauvegarde dans une base vide et comparer (faille A14)
+        id: restauration
         env:
           PGHOST: localhost
           PGPORT: '5432'
@@ -101,18 +134,18 @@ jobs:
       - name: Noter la sauvegarde réussie (porte d'écriture compta, 26 h au plus ; SEC1)
         run: |
           set -o pipefail
-          bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=sauvegarde-faite | jq -c '{ok, quand}'
+          bash scripts/lire-qg.sh --budget 300 --data-urlencode op=garde --data-urlencode quoi=sauvegarde-faite | jq -ce 'select(.ok) | {ok, quand}' || echo "::warning::sauvegarde bonne mais pas notée dans l'appli (en pause ou en panne)"
       # texte des fonctions gardé avec la sauvegarde ; sa comparaison à docs/fonctions-memoire.sql est dans controles-nuit.yml
       - name: Texte des fonctions de la base (gardé avec la sauvegarde)
         if: always()
         run: |
-          bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=definitions > sauvegarde/fonctions.json
+          $LIRE --data-urlencode op=garde --data-urlencode quoi=definitions > sauvegarde/fonctions.json
       # 07/12 (relecture CON2) : mémoire et discussions lues par clé croissante dans export-brut/ (jamais gardé tel quel) ; export
       # écrit dans export-tmp/ et renommé export/ seulement après une relecture bonne (aucun secret, aucune ligne perdue) :
       # un export refusé n'est jamais envoyé.
       - name: Export complet lisible sans aucun service (CON2) - CSV, PDF par année et société, LISEZ-MOI, relu
         id: export
-        if: always() && steps.copie.outcome == 'success'
+        if: always() && steps.copie.outcome == 'success' && (steps.jour.outputs.dimanche == '1' || inputs.export)
         run: |
           set -e
           rm -rf export export-tmp export-brut; mkdir -p export-brut
@@ -121,7 +154,7 @@ jobs:
             LUES=0; TOTAL=''; FINI=0; APRES=''
             for P in $(seq 0 8000); do
               # 08/12 (n° 14) : une page en échec dit laquelle (table, n° de page, dernière clé lue) ; nouvelles tentatives (scripts/lire-qg.sh ; 500 vu deux fois le 08/12 à 08:23 UTC, cause non lue)
-              R=$(bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=export --data-urlencode "table=$T" --data-urlencode "apres=$APRES") \
+              R=$($LIRE --data-urlencode op=garde --data-urlencode quoi=export --data-urlencode "table=$T" --data-urlencode "apres=$APRES") \
                 || { echo "$T : page $P en échec après la clé « ${APRES:-début} » ($LUES lignes lues avant), export incomplet"; exit 1; }
               echo "$R" | jq -c '.lignes[]' >> "export-brut/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
@@ -132,7 +165,7 @@ jobs:
             [ "$FINI" = 1 ] || { echo "$T : plus de 8000 pages, export incomplet"; exit 1; }
             [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, export non vérifiable"; exit 1; }
             if [ "$LUES" -lt "$TOTAL" ]; then
-              FIN=$(bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=compte --data-urlencode "table=$T" | jq -r '.total // empty')
+              FIN=$($LIRE --data-urlencode op=garde --data-urlencode quoi=compte --data-urlencode "table=$T" | jq -r '.total // empty')
               [ -n "$FIN" ] && [ "$LUES" -ge "$FIN" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base (${FIN:-?} à la fin), export incomplet"; exit 1; }
               echo "$T : lignes retirées pendant la lecture ($TOTAL au début, $FIN à la fin), accepté"
             fi
@@ -172,3 +205,17 @@ jobs:
           name: sauvegarde-${{ github.run_id }}
           path: sauvegarde/
           retention-days: 90
+      # Étape 73 (lot juge-restaure) : juge des relevés bancaires rejoué sur la base restaurée. Après les envois : un écart vient de la
+      # vraie base, la copie est donc gardée et notée ; le robot devient rouge
+      - name: Rejouer le juge du journal de banque sur la base restaurée (étape 73)
+        if: always() && steps.restauration.outcome == 'success'
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: node scripts/juge-restaure.mjs
+      - name: Octets reçus de Supabase (5 Go par mois gratuits)
+        if: always()
+        run: |
+          touch "$OCTETS"; awk '{ n[$1 " " $2] += $NF; t += $NF } END { for (k in n) printf "%s : %.1f Mo\n", k, n[k] / 1e6; printf "total : %.1f Mo\n", t / 1e6 }' "$OCTETS"

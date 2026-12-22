@@ -1,0 +1,96 @@
+{
+  "lot": "alertes-3",
+  "objet": "Une alerte par société, année ou site ; fermeture à la main d'une alerte jamais rejouée",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agents indépendants a5481c7b0e5275334 et a05eaa9a7a2f1f440",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c12772eb17f60fd7132d7b2ca51a21dfde3aac44",
+  "relu": "e8493c734ee809dc58143a2c762643ab2e4bb37a",
+  "rapport": "docs/lots/LOT-alertes-3-relecture.md",
+  "rapport_sha256": "e74597a97d58c0c13895808b880d5bca0cb6f1a8ca53a042194270579d11968a",
+  "fin": {
+    "points": [
+      {
+        "demande": "C9 : une alerte ouverte par le passage d'une société (ou d'un site) ne doit plus être fermée par le passage réussi d'une autre société",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « une société réussie ne ferme pas l’alerte d’une autre » et tests/alerte-par-cible.test.js « un site raté reste signalé après le passage du jour »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Le Journal de banque échoue pour une société et une année, puis réussit pour une autre société",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « une société réussie ne ferme pas l’alerte d’une autre »"
+      },
+      {
+        "cas": "Le passage de nuit échoue, puis un lancement à la main réussit pour une société précise",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « l’alerte de la nuit n’est fermée que par un passage aux mêmes réglages »"
+      },
+      {
+        "cas": "Lancement à la main sans rien remplir (mêmes réglages que la nuit)",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « l’alerte de la nuit n’est fermée que par un passage aux mêmes réglages » : à la main sans rien remplir"
+      },
+      {
+        "cas": "Le chargement des relevés échoue (charger = oui), puis un simple contrôle réussit pour la même société",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « chargement, passage complet, essai et diagnostic ont leur nom »"
+      },
+      {
+        "cas": "Essai avec un jour simulé, ou diagnostic d'un compte, qui réussit après une vraie panne",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « chargement, passage complet, essai et diagnostic ont leur nom » : ni la date ni le compte demandés"
+      },
+      {
+        "cas": "Robots des sites : un seul site échoue à la main, puis le passage du jour (d'autres sites) réussit",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « un site raté reste signalé après le passage du jour »"
+      },
+      {
+        "cas": "Robot qui n'a pas de choix (Tri, Sauvegarde, Recette…), ou passage lancé par un envoi de code dont le titre est la phrase du commit",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « sans cible (autre robot, phrase d’un commit, titre vide) »"
+      },
+      {
+        "cas": "Alertes déjà ouvertes le jour de la mise en ligne, au nom du robot seul",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « le nom le plus long tient en 60 signes » : nom de nuit inchangé, donc même alerte qu’avant ; tests/alerte-par-cible.test.js « l’alerte de la nuit n’est fermée que par un passage aux mêmes réglages »"
+      },
+      {
+        "cas": "Titre avec des guillemets, des signes du shell ou très long",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « sans cible (autre robot, phrase d’un commit, titre vide) » : guillemets et signes du shell gardés, jamais exécutés"
+      },
+      {
+        "cas": "Passage complet du Classement (sans mémoire) raté, puis passage normal réussi",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « chargement, passage complet, essai et diagnostic ont leur nom » : « complet »"
+      },
+      {
+        "cas": "Le nom le plus long (société, année, chargement, essai)",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « le nom le plus long tient en 60 signes »"
+      },
+      {
+        "cas": "Société vide ou « LMNP » dans le Journal de banque",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « l’alerte de la nuit n’est fermée que par un passage aux mêmes réglages » : LMNP ou vide"
+      },
+      {
+        "cas": "GitHub met le titre du passage aussi dans workflow_run.name (vu sur la Mémoire)",
+        "fait": true,
+        "preuve": "tests/alerte-par-cible.test.js « le nom fixe du robot vient de workflow.name »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/alerte-par-cible.test.js « sans cible (autre robot, phrase d’un commit, titre vide) » : titre vide ou inattendu = nom du robot seul",
+      "service_sature": "tests/reprise-robots.test.js : appels de surveillance.yml repris par scripts/lire-qg.sh, copie ratée = appel direct",
+      "donnee_absente": "tests/alerte-par-cible.test.js « l’alerte de la nuit n’est fermée que par un passage aux mêmes réglages » : choix absents ou vides, rien d'ajouté au nom"
+    },
+    "tests": "Suite complète en 3 parties sur cb2fa6c8 : 0 échec ; après le complément, tous les tests qui lisent les robots : 0 échec ; eslint et tsc à 0 erreur",
+    "retour_arriere": "git revert du lot, après avoir fermé à la main les alertes au nom précis encore ouvertes",
+    "controle_en_ligne": "Lancer Comptes intermédiaires à la main avec une année : le passage doit porter « nom · année », et le journal de la surveillance écrire « robot : nom · année »"
+  }
+}
