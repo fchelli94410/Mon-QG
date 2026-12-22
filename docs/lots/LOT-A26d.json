@@ -1,0 +1,150 @@
+{
+  "lot": "A26d",
+  "objet": "Loyers du bureau (Chelsy) prouvés par le contrat de loyer rangé en faits ; quote-part seulement hors comptes de produit",
+  "auteur": "claude-fil-refaire-zero",
+  "relecteur": "af060b3af19376650",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "76a28c5574ccd2b0fa07df447ae01fa5aa89abe2",
+  "relu": "bbc2728caa849d2d9769ad63278cc76652441f7a",
+  "rapport": "docs/lots/LOT-A26d-relecture.md",
+  "rapport_sha256": "3cd6cb132f0e025fc7c49fa378cee73abbf308d66b97fa3b4b4b647a4224c166",
+  "regles_comptables": "aucune : aucune règle de comptabilisation ni de case ne change ; la preuve d'un produit encaissé n'exige plus la quote-part, qui ne répartit que les charges d'un local mixte (CGI art. 39-1 ; produits : CGI art. 38-1) ; règle 4 de REFERENCE.md appliquée telle quelle",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 26, case 218 (loyers) : les loyers du bureau payés au loueur par les deux sociétés (règles loyer-fci et loyer-chelsy de config/classement.json, 20 lignes de banque 2025, type lmnp, crédit) restent « à prouver » : aucune pièce LMNP n'est reliée. Règle 4 (consigne n° 11 de l'utilisateur) : document ET banque ; le document peut être un contrat ou une attestation.",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js ; prod : 12 lignes loyer-chelsy 2025 de 249 € (BRED puis SG), une par mois, libellé « chelsy invest » ; jeu documents-chelsy-loyer 2025 complet, 1 document, origine ocr"
+      },
+      {
+        "demande": "Une ligne lmnp de crédit classée par une règle liée dans la config à un contrat (lien explicite : règle → entité → entrée de documents de config/classement-entites.json ; lien absent ou inconnu = a-prouver) reçoit le verdict « reliee » quand le jeu actif « documents-<entité>-<entrée> » de l'exercice est complet (version du lecteur courante, aucun « à prouver », aucun manquant ni non lu) et qu'un seul contrat la couvre : montant de la ligne = loyer mensuel imprimé, date de la ligne à partir de la date d'effet (et avant la fin si imprimée), payeur du libellé = bénéficiaire imprimé. Le document est celui que l'entité a déjà rangé (même fait, jamais une 2e lecture). Une pièce déjà reliée à la ligne (liens) passe avant : son verdict reste.",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js (tests 2 à 10) ; compta/preuves/contrat-loyer.js ; api/_compta_contrats.js ; verdicts.js (verdicts-4)"
+      },
+      {
+        "demande": "Partie de cette demande : la société Chelsy, dont l'avenant de convention est déjà lu en faits (compta/faits/convention-loyer.js, lot C2-2c7). La société FCI suit dès qu'un fait de son attestation ou avenant existe (fil FCI interrogé) ; sans fait, ses lignes restent « à prouver » avec la raison « contrat de loyer non rangé en faits ».",
+        "fait": false,
+        "preuve": "config/classement.json : loyer-chelsy lié à CHELSY › loyer ; loyer-fci sans lien : ses 10 lignes restent à prouver, raison « aucune pièce rangée au montant » et non « contrat de loyer non rangé en faits » (MOYEN de la relecture)",
+        "raison": "La partie FCI n'est pas faite : aucun lecteur ne range l'attestation signée ni l'avenant FCI010121 en faits (fil FCI, 22/12) ; loyer-fci reste sans lien de contrat, ses 10 lignes restent à prouver avec la raison du chemin des pièces ; à faire dans un lot FCI avec le même type de fait."
+      },
+      {
+        "demande": "La liasse ne demande plus la quote-part du bien pour une ligne rapprochée d'un compte de PRODUIT (classe 7) : la quote-part répartit les CHARGES d'un local à usage mixte (CGI art. 39-1 : charges déduites si exposées pour l'exploitation) ; tous les produits de l'exploitation entrent dans le bénéfice (CGI art. 38-1 : « résultats d'ensemble des opérations de toute nature »). Le choix se fait par le compte 7xx, jamais par le sens crédit (un remboursement de charge garde la quote-part).",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js (dernier test : 706 sans cause de quote-part, 606 la garde) ; liasse.js (liasse-9), juge-is-a3j"
+      },
+      {
+        "demande": "Montant du contrat lu par OCR (scan) : la ligne prouvée porte montant_ocr = true (la liasse la laisse « à prouver », règle du lot A26c), sauf si l'empreinte du PDF figure dans une liste « montant_vu » de l'entrée de config, notée après lecture du montant à l'image avec sa date (même principe que « signes ») ; aucun montant écrit dans la config.",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js ; config/classement-entites.json CHELSY › loyer › montant_vu : loyer vu à l'image le 22/12/2026 par le fil Chelsy, égal à l'OCR"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Loyer mensuel de la société, montant = loyer imprimé, date après l'effet, payeur = bénéficiaire",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js"
+      },
+      {
+        "cas": "Même montant payé par l'autre société (payeur différent du bénéficiaire imprimé)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js"
+      },
+      {
+        "cas": "Ligne d'un montant différent du loyer (rattrapage de deux mois en un virement, frais en plus)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js"
+      },
+      {
+        "cas": "Ligne datée avant la date d'effet du contrat",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js"
+      },
+      {
+        "cas": "Deux contrats rangés pour la même société qui couvrent la date (avenant plus récent)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js (contratDuJeu : plusieurs contrats) ; en réel le rangement les marque « en double » → jeu incomplet"
+      },
+      {
+        "cas": "Contrat lu avec un « à prouver » (signature non vue, référence ou bénéficiaire différent)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : jeu incomplet → a-prouver avec la raison du jeu"
+      },
+      {
+        "cas": "Contrat absent des faits (FCI tant que son document n'est pas rangé)",
+        "fait": false,
+        "preuve": "lien de config absent pour loyer-fci : raison du chemin des pièces, pas celle de la fiche",
+        "raison": "La partie FCI n'est pas faite : aucun lecteur ne range l'attestation signée ni l'avenant FCI010121 en faits (fil FCI, 22/12) ; loyer-fci reste sans lien de contrat, ses 10 lignes restent à prouver avec la raison du chemin des pièces ; à faire dans un lot FCI avec le même type de fait."
+      },
+      {
+        "cas": "Ligne de recette rapprochée d'un bien à quote-part avec pièce reliée et montant vérifié",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js"
+      },
+      {
+        "cas": "Ligne de charge rapprochée d'un bien à quote-part",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js"
+      },
+      {
+        "cas": "Règle de classement sans déclaration « contrat » (autres loyers, plateformes)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : chemin des pièces inchangé"
+      },
+      {
+        "cas": "Deux lignes de crédit du même mois au loyer exact (doublon ou rattrapage)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : les deux a-prouver"
+      },
+      {
+        "cas": "Virement de loyer reçu puis rejeté (débit inverse, même montant, même payeur, dans les 31 jours)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : nom du payeur ou mot de rejet, 0 à 31 jours, même compte ; limite : rejet en N+1 non vu (écart)"
+      },
+      {
+        "cas": "Mois sans aucun virement",
+        "fait": true,
+        "preuve": "aucune ligne, aucun loyer inventé (rien à juger)"
+      },
+      {
+        "cas": "Avenant plus récent rangé, illisible ou non signé, qui touche l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : jeu incomplet → toutes à prouver"
+      },
+      {
+        "cas": "Faits d'une ancienne version du lecteur ou jeu d'un autre exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : jeu périmé"
+      },
+      {
+        "cas": "Contrat lu par OCR sans « montant_vu » pour son empreinte",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : montant_ocr true"
+      },
+      {
+        "cas": "Ligne déjà reliée à une pièce perso ou d'un autre domaine",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : perso gardé"
+      },
+      {
+        "cas": "Remboursement de charge au crédit d'un compte de charge d'un bien à quote-part",
+        "fait": true,
+        "preuve": "code : quote-part gardée hors classe 7 (liasse.js) ; pas de test dédié (FAIBLE de la relecture)"
+      },
+      {
+        "cas": "Loyer TTC imprimé, ligne de banque au même montant",
+        "fait": true,
+        "preuve": "tests/compta-lotA26d.test.js : égalité stricte"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA26d.test.js : loyer ou bénéficiaire illisible dans les faits → contrat non prouvé, lignes a-prouver",
+      "service_sature": "sans objet : une lecture de plus en base par règle liée (jeu actif + faits du document), aucun appel réseau nouveau",
+      "donnee_absente": "tests/compta-lotA26d.test.js : jeu absent, base des faits absente ou illisible (try/catch) → a-prouver avec la raison, jamais reliee"
+    },
+    "tests": "tests/compta-lotA26d.test.js (12 tests, rouges avant le code) ; npm test : seuls 1689, 1690, 1694 (pdfjs-dist absent en local) échouent ; eslint, tsc, mjs : 0",
+    "retour_arriere": "git revert du commit de code ; verdicts-3 et liasse-8 reviennent au passage suivant du robot Classement",
+    "controle_en_ligne": "après un passage du robot Classement an=2025 autorisé : base-verdicts:2025 : 12 lignes loyer-chelsy « reliee » (pièce = doc de l'avenant, montant_ocr false) ; base-liasse:2025 case 218 : plus de cause « verdict absent » pour ces 12 lignes ; loyer-fci toujours à prouver",
+    "ecarts": "MOYEN : loyer-fci sans lien (fait false, lot FCI) ; débit inverse cherché dans l'année seulement (rejet en janvier N+1 non vu). FAIBLE : raisons « jeu incomplet » moins précises ; pièces 7xx gardent la quote-part ; filtre doublé ; Avancement du plan à mettre à jour"
+  }
+}

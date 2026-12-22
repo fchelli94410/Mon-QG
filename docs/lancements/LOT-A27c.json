@@ -1,0 +1,133 @@
+{
+  "lot": "A27c",
+  "demande": [
+    "Action 27, case 195 : un prêt personnel que le bilan déposé de l'exercice ne porte pas compte pour 0, est nommé « hors bilan » avec le texte et la raison, et ne rend plus le total « partiel »",
+    "Action 27, case 195 : une part de bien fixée par l'acte de vente n'est plus dite « à trancher » quand le seul écart écrit est l'arrondi à l'euro du solde du cabinet (case 156)"
+  ],
+  "existant": "compta/preuves/prets-plus-un-an.js (dettesPlusUnAn, lots A27 et A27b) : six prêts, cinq lus au centime ; compta/preuves/liasse-entiere.js : total, écart, causes ; config/liasses-deposees.json (lmnp › exercice › prets, nature_ecart « arrondi », liste fermée NATURES_ECART de compta/preuves/prets-bilan.js) ; config/classement.json › quotesParts (fraction de l'acte) ; config/decisions-compta.json (choix et verdicts). Liste de cas plus large refusée deux fois avant le code, remplacée ici par une règle générale de refus",
+  "preuve_de_fin": "Tests écrits avant, rouges puis verts ; calcul refait hors dépôt sur les vraies données en lecture seule : total = somme des cinq tableaux au centime, dit complet, écart avec le cabinet en euros, case toujours « contrôle différent » ; en ligne après « Classement » : même résultat dans base-liasse:2025",
+  "cas_reels": [
+    {
+      "cas": "Exercice 2025 réel : prêt personnel de la résidence, absent du FEC et du bilan déposé, déclaré hors bilan pour cet exercice en config avec un choix comptable relu « pro »",
+      "attendu": "statut « hors-bilan », montant 0, raison et texte cités ; les cinq autres prouvés ; total = leur somme au centime, complet",
+      "piege": false
+    },
+    {
+      "cas": "Exercice 2025 réel : case déposée plus grande que le total des dettes déposé",
+      "attendu": "statut de la case « contrôle différent », écart en euros listé ; « hors-bilan » ne devient jamais le statut de la case",
+      "piege": true
+    },
+    {
+      "cas": "Même prêt, exercice sans déclaration (l'exercice suivant)",
+      "attendu": "« à prouver » comme avant : le choix vaut pour un exercice, jamais reconduit seul",
+      "piege": true
+    },
+    {
+      "cas": "RÈGLE GÉNÉRALE DE REFUS : au FEC de l'exercice (à-nouveaux compris), un compte 16, 17, 45 ou 467, quel que soit son solde, hors comptes des prêts connus et hors intérêts courus 1648 et 1688",
+      "attendu": "déclaration refusée, « à prouver », le compte est nommé : le prêt y est peut-être (disparu en cours d'année, soldé, en compte d'associé)",
+      "piege": true
+    },
+    {
+      "cas": "Prêt déclaré hors bilan qui a lui-même un compte d'emprunt au classement",
+      "attendu": "déclaration refusée : contradiction, « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Case 156 déposée non lue, ou différente de plus d'un euro de la somme des soldes créditeurs des prêts connus au FEC",
+      "attendu": "déclaration refusée, « à prouver » : le bilan déposé peut porter le prêt",
+      "piege": true
+    },
+    {
+      "cas": "FEC de l'exercice absent, vide, incomplet ou illisible",
+      "attendu": "déclaration refusée, total jamais complet",
+      "piege": true
+    },
+    {
+      "cas": "Choix comptable absent de decisions-compta.json, sans source ou avec un verdict autre que « pro »",
+      "attendu": "déclaration refusée, « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration mal formée : pas une liste, prêt inconnu, champ vide, même prêt déclaré deux fois",
+      "attendu": "jamais prise ; prêt « à prouver » ; aucune panne de la liasse",
+      "piege": true
+    },
+    {
+      "cas": "Tous les prêts déclarés hors bilan",
+      "attendu": "total non rendu : une case n'est jamais prouvée par des déclarations seules",
+      "piege": true
+    },
+    {
+      "cas": "Un prêt hors bilan et un autre prêt illisible ou sans tableau",
+      "attendu": "total partiel, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts du prêt hors bilan déjà en charge au FEC",
+      "attendu": "la raison du prêt dit que ses intérêts ne sont pas déductibles, à vérifier case 294 ; aucune case, aucune charge modifiée ; montant jamais écrit",
+      "piege": true
+    },
+    {
+      "cas": "Montévrain réel : part = fraction de l'acte (prix du lot sur prix des lots), raison_ecart de nature « arrondi » : solde du cabinet rond à l'euro",
+      "attendu": "montant au centime, statut « prouvée » : la réserve porte sur la case 156, pas sur la part",
+      "piege": true
+    },
+    {
+      "cas": "Raison d'écart sans nature, ou d'une autre nature que « arrondi »",
+      "attendu": "« à prouver » comme avant : la part peut être en cause",
+      "piege": true
+    },
+    {
+      "cas": "Raison d'écart « arrondi » avec une part écrite en ancien taux décimal (pas une fraction de l'acte)",
+      "attendu": "« à prouver » comme avant : le taux lui-même est arrondi",
+      "piege": true
+    },
+    {
+      "cas": "Montévrain : raison « arrondi » écrite, mais à la clôture l'écart tableau − FEC du prêt n'est pas nul et refusRaison (prets-bilan.js) la refuse : hors borne, sens contraire ou solde non rond (FEC ou liasse corrigés par le cabinet)",
+      "attendu": "part « à prouver », total partiel ; la nature seule ne suffit jamais. Écart nul : « prouvée »",
+      "piege": true
+    },
+    {
+      "cas": "Case déposée égale au total, avec un prêt hors bilan dans la liste",
+      "attendu": "« prouvée » : le statut « hors-bilan » est retiré du calcul du pire statut",
+      "piege": true
+    },
+    {
+      "cas": "Cases 156, 176 et 294",
+      "attendu": "inchangées par ce lot",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau d'un prêt illisible : « illisible », total vide (inchangé) ; page du bilan déposé illisible (156 non lue) : déclaration refusée",
+    "service_sature": "Sans objet : fonction pure ; la base muette arrête le robot en amont (inchangé)",
+    "donnee_absente": "Déclaration, choix, FEC ou case 156 absents : « à prouver », jamais 0"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a86b2e85607e55a5e puis a02de06b622933a6a",
+    "verdict": "pro",
+    "avis": "Première lecture : non, un cas manquait (raison « arrondi » refusée par le contrôle de la case 156), ajouté tel quel, et la règle du prêt hors bilan précisée (des intérêts sont passés en comptabilité). Deuxième lecture, autre agent : pro, aucun cas réaliste qui donne un chiffre faux ou un « prouvé » faux ; règle de refus et recoupement de la case 156 jugés suffisants"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A25, A27 et A27b en ligne ; avis d'un expert-comptable indépendant sur l'état réel en base donné avant le code (agent a1b2fa168f74addbf) : montant exact, total encore dit partiel"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "prets-plus-un-an.js, liasse-entiere.js, liasses-deposees.json et decisions-compta.json : aucun commit d'un autre fil en recette au départ du lot, à refusionner avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "BOI-BIC-BASE-10-10 § 190, BOI-BIC-CHG-50-20-10 § 40 et PCG art. 213-7 lus le 22/12/2026 ; FEC 2024 et 2025, bilan déposé et tableaux des prêts déjà rangés et relus en base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une dette de l'activité cachée : règle générale de refus (tout compte de dette financière inconnu, case 156 non recoupée) et déclaration par exercice"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Classement » ; aucune donnée effacée"
+    }
+  }
+}

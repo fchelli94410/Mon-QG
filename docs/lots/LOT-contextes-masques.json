@@ -1,0 +1,111 @@
+{
+  "lot": "contextes-masques",
+  "auteur": "fil « Contrôler la sécurité des données »",
+  "relecteur": "agent a6657ba0955d74154",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : le lot cache des mots de passe dans des textes gardés, aucune règle comptable ne change",
+  "base": "fbd310063e44681195acc7d6c9ba9e55d6c62c77",
+  "relu": "4d2cc3bd7c7c37e7fed3a0c19ec4d7270b04509a",
+  "rapport": "docs/lots/LOT-contextes-masques-relecture.md",
+  "rapport_sha256": "fe6957a594ef3ddb780148c8f6e9d17240101cfde020f4bb5863b95854076367",
+  "fin": {
+    "points": [
+      {
+        "demande": "Point C17 : une prochaine lecture d'une pièce ne recopie plus dans la base un mot de passe ou un code d'accès écrit dans son texte",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « relevé : code et mot de passe collés » ; formes en chiffres sans libellé clair notées au rapport"
+      },
+      {
+        "demande": "Même point C17, autres voies de recopie : index des documents (texte des scans, api/_scans.js › ligneScan) et place des lignes d'un scan (api/_compta_scans.js)",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « index des documents » et « place des lignes d'un scan »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Relevé de gérant : montant seul sur sa ligne, ligne suivante « …Code d'accès : <valeur>Mot de passe : <valeur> », collés, coupée à 80 signes",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « relevé : code et mot de passe collés »"
+      },
+      {
+        "cas": "Le libellé « Mot de passe » tombe hors de la fenêtre gardée, seule la valeur (ou sa fin) y est",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « libellé hors de la fenêtre gardée »"
+      },
+      {
+        "cas": "Mot de passe écrit AVANT un montant sur la même ligne, ou sur la ligne du dessus",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « secret avant le montant ou sur la ligne du dessus »"
+      },
+      {
+        "cas": "Pièce ordinaire sans secret (facture, déclaration de TVA, avis d'impôt)",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « pièce sans secret » et « codes de déclaration autour d'un montant » (puce)"
+      },
+      {
+        "cas": "Montant écrit après un mot qui ressemble à un secret (« code », « clé »)",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « codes de déclaration » (deux tests)"
+      },
+      {
+        "cas": "Déclaration de TVA prouvée par ses contextes (api/_tva_declarations.js)",
+        "fait": true,
+        "preuve": "tests de TVA et tests verite-3 à verite-9 inchangés et justes (suite complète, 0 échec)"
+      },
+      {
+        "cas": "Pièce déjà lue avant ce lot, relue par le robot des pièces (garde les anciens contextes)",
+        "fait": true,
+        "preuve": "api/_compta_pieces_robot.js inchangé ; relu par l'agent a6657ba0955d74154"
+      },
+      {
+        "cas": "Texte long de plusieurs centaines de pages",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « long texte »"
+      },
+      {
+        "cas": "Réponse de la lecture montrée à Claude et calculs faits pendant la lecture",
+        "fait": true,
+        "preuve": "api/_verite.js : sansInterne inchangé ; relu par l'agent a6657ba0955d74154"
+      },
+      {
+        "cas": "Mot de passe fait de chiffres (« Mot de passe : 482913 »), qui ressemble à un montant",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « mot de passe en chiffres » (deux tests)"
+      },
+      {
+        "cas": "Mot-clé collé au mot ou au chiffre précédent, sans autre mot-clé avant (« 482913Mot de passe : X »)",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « mot-clé collé au mot précédent »"
+      },
+      {
+        "cas": "Valeur à la ligne qui suit son libellé, ou après des espaces",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « valeur à la ligne qui suit » et « masque sur place »"
+      },
+      {
+        "cas": "Montant seul suivi de « € » dans une ligne masquée",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « « seul » et « suite » décidés sur le texte d'origine »"
+      },
+      {
+        "cas": "Place des lignes d'un scan : libellé sur une ligne, valeur sur la suivante",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « place des lignes d'un scan » et « deux libellés en colonne »"
+      },
+      {
+        "cas": "Nouveau relevé de gérant envoyé par le portable dans l'index des documents",
+        "fait": true,
+        "preuve": "tests/contextes-masques.test.js : « index des documents » et « champ code vide »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/contextes-masques.test.js : « texte vide, nul ou d'un autre type »",
+      "service_sature": "sans objet : calcul local, aucun service appelé",
+      "donnee_absente": "tests/contextes-masques.test.js : « texte vide, nul ou d'un autre type »"
+    },
+    "tests": "Suite complète le 22/12/2026 sur 4d2cc3bd : 6960 tests réussis, 0 échec (parties 0, 1, 2 et contrôles divers, sortie 0)",
+    "retour_arriere": "git revert du lot : les morceaux de texte sont de nouveau gardés tels quels, aucune donnée perdue",
+    "controle_en_ligne": "Après la mise en ligne et le prochain passage du robot Classement : recherche en base des formes « Code d'accès : » et « Mot de passe : » non masquées dans piece_lue et dans l'index des relevés de gérant, 0 attendu"
+  }
+}

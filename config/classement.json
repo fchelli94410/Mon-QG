@@ -229,6 +229,10 @@
   {
    "id": "loyer-chelsy",
    "sens": "credit",
+   "contrat": {
+    "entite": "CHELSY",
+    "entree": "loyer"
+   },
    "libelle": "chelsy invest.*(loyer|LYR)",
    "categorie": {
     "type": "lmnp",

@@ -1,0 +1,103 @@
+{
+  "lot": "e65-format",
+  "demande": [
+    "Ensuite, prends la partie de 65 qui ne dépend de personne : la liste des cases et le test, à brancher quand la liasse 2026 existera",
+    "Critère de l'action 65 : le format produit par l'appli contrôlé par un test (chaque case de la liste N présente)"
+  ],
+  "existant": "config/liasse-cases.json (360 cases IS, millesime 2026 = exercices clos en 2025) et compta/faits/liasse-cases.js (verifierListe, compterCases) ; compta/faits/liasse-entite.js › casesEntite produit une ligne par case de la liste (statut parmi STATUTS_R1) ; essai du 22/12 : casesEntite({ an: 2026, journal: null }) rend 360 lignes jugées contre la liste du millésime 2026, sans rien dire : la liste de l'exercice 2026 (millésime 2027) n'existe pas encore. liasseIS (api/_liasse_is.js) rend des cases par formulaire mais pas toute la liste (2033-E vide) : ce n'est pas le producteur de la liste. LMNP : config/liasse-2031.json = modèle d'imprimé 2025, pas une liste de cases (mesures-2026 : « aEcrire »). Cherché par grep « liasse-cases », « casesEntite ».",
+  "preuve_de_fin": "Nouveau module compta/faits/liasse-format.js (fonctions pures, aucun code existant modifié, une ligne d'index ajoutée) : listePourExercice(exercice) rend la liste seulement si son millésime = exercice + 1, sinon une erreur qui dit quelle liste manque ; controleFormat(produite, exercice) rend les cases absentes, sans statut et hors liste. Test bloquant tests/liasse-format.test.js : sortie réelle de casesEntite pour l'exercice 2025 = 0 absente ; exercice 2026 = erreur « millésime 2027 pas encore écrit » (le test changera le jour où la liste 2027 sera écrite) ; case retirée, statut vide ou inconnu, case en plus = refus nommé. Branchement dans le robot de la liasse : hors lot (fichiers du fil Chelsy), écrit en fin. npm test à 0 échec. Le test fige aussi N = 360 et le détail par formulaire (2033-A 58, B 79, C 93, D 74, E 33, 2065 23) car casesEntite boucle sur la liste (sinon test circulaire). « Format » = présence de chaque case avec un statut, pas le format de télétransmission. En fin, fait:false : LMNP, CA3, 2572, DAS2, 2561, 2777, 2042 (listes « aEcrire ») et le branchement dans le robot.",
+  "cas_reels": [
+    {
+      "cas": "Liasse de l'exercice 2025 de FCI ou Chelsy produite par casesEntite (360 lignes)",
+      "attendu": "contrôle juste : 0 absente, 0 sans statut, 0 hors liste",
+      "piege": false,
+      "probabilite": "certain (en ligne aujourd'hui)"
+    },
+    {
+      "cas": "Liasse de l'exercice 2026 demandée alors que seule la liste du millésime 2026 (exercices clos en 2025) existe",
+      "attendu": "erreur « liste des cases du millésime 2027 pas encore écrite (formulaires DGFiP de 2027) » ; jamais jugée contre la liste de l'an d'avant",
+      "piege": true,
+      "probabilite": "certain jusqu'à la parution des formulaires 2027"
+    },
+    {
+      "cas": "Un lot futur oublie une case dans le producteur (ex. une case de la 2033-E perdue)",
+      "attendu": "la case est nommée absente, le test échoue",
+      "piege": true,
+      "probabilite": "moyen (le producteur change souvent : 15 versions)"
+    },
+    {
+      "cas": "Case produite avec un statut vide ou hors liste fermée (juste, a-prouver, ecart, erreur-cabinet, illisible)",
+      "attendu": "nommée « sans statut »",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Case produite qui n'est pas dans la liste (code mal recopié)",
+      "attendu": "nommée « hors liste », jamais comptée",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Liste mal formée dans config (case en double, version absente)",
+      "attendu": "erreur claire de verifierListe, jamais une liste fausse en silence",
+      "piege": false,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "LMNP (2031 et 2033) : aucune liste de cases en config",
+      "attendu": "hors lot : reste « aEcrire » dans config/mesures-2026.json ; listePourExercice ne couvre que la liasse IS",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "aucun nom, montant ni numéro de compte : codes de cases et millésimes seulement",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Exercice 2024 ou plus ancien demandé",
+      "attendu": "« pas de liste pour le millésime 2025 » (jamais « pas encore écrite »)",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Exercice clos en cours d'année (cessation, clôture décalée)",
+      "attendu": "hors lot : la règle millésime = exercice + 1 vaut pour une clôture au 31/12 (ce que suppose casesEntite), écrit dans le module",
+      "piege": true,
+      "probabilite": "faible (FCI et Chelsy clôturent au 31/12)"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "liasse produite sans tableau « cases » ou de forme inattendue : erreur « liasse produite illisible », jamais « juste » ; exercice qui n'est pas un entier (ex. texte « 2025 ») : erreur « exercice illisible » ; liste sans millésime : erreur claire",
+    "service_sature": "sans objet : fonctions pures, aucun appel réseau ni base",
+    "donnee_absente": "liste du millésime de l'exercice absente : erreur qui nomme le millésime manquant ; journal absent : les cases restent présentes en « a-prouver » (comportement de casesEntite), le format est quand même contrôlé"
+  },
+  "avis_avant_code": {
+    "relecteur": "a22d98d5b251c7ca1 (agent sonnet indépendant)",
+    "verdict": "pro",
+    "avis": "Cas réels et pannes justes et suffisants pour la liasse IS, aucun GRAVE ; casesEntite vérifié (360 lignes en 2025 et 2026 sans rien dire). MOYEN : test circulaire (figer 360 et le détail par formulaire), critère rempli en partie (LMNP, CA3, 2572, DAS2, 2561, 2777, 2042 à écrire non faits), branchement à écrire fait:false. FAIBLE : exercice entier exigé, millésime absent, libellé pour 2024, clôture décalée, journal fictif dans le test. Tous repris dans cette fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot e65-mesures envoyé en recette (fbd3100) : mesures et liste des déclarations ; ce lot en est la suite et part de son commit"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers nouveaux seulement (compta/faits/liasse-format.js, tests/liasse-format.test.js, ligne d'index) ; liasse-entite.js et liasse-cases.js (fil Chelsy) lus, pas modifiés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Liste lue dans config/liasse-cases.json (millesime 2026, _source : exercices clos en 2025) ; producteur casesEntite essayé le 22/12 (360 lignes)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Aucun code existant changé : aucun effet sur l'écran ni les robots ; le seul risque est un test trop strict, relu avant le code"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code"
+    }
+  }
+}
