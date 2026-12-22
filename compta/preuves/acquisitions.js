@@ -69,6 +69,9 @@
 //    jamais le nom de la banque ; (M3) ouverture prouvée sans compte jugé par case (acquisitions-preuves.js › ouverturePrise) ;
 //    (M4) preuves : complétude et ouverture recalculées depuis les preuves (acquisitions-preuves.js › entreesDesPreuves) par le calcul
 //    et par le contrôle ; preuves ET dates (ou ouverture) toutes faites = entree-illisible.
+//  - lot A-5a-5c (acquisitions-17) : seuls les mouvements de l'exercice sont lus (lignes de banque et faits des gérants reçus) ; aucun
+//    mouvement de N+1 (extension des lots A-5a-5 / A-5a-5b retirée) ; relevés prouvés au plus tard jusqu'au 31/12 (completude.js), donc
+//    releves-incomplets reste posé tant que le 31/12 + fenetre_jours n'est pas prouvable (voulu, prudence).
 import { createRequire } from 'node:module';
 import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
@@ -83,7 +86,7 @@ export { figer };
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-15';
+export const VERSION_ACQUISITIONS = 'acquisitions-17';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);

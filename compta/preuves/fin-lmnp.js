@@ -29,7 +29,7 @@
 // La régularisation (regularisation.js) n'est PAS branchée : séjours et échéances sans adaptateur, et aucune preuve que les pièces de
 // l'exercice suivant sont toutes rangées (un compte sans élément pourrait sortir « egal » sans preuve).
 // Lot A-5a-4 (22/12/2026) : complétude lue ici sur les preuves rangées (compta/preuves/completude.js), jamais reçue de l'appelant :
-// relevés = jeu actif « releves » de l'exercice (fin du dernier relevé chaîné de chaque compte suivi, la plus petite) ; comptes rendus =
+// relevés = jeu actif « releves » de l'exercice (fin du dernier relevé chaîné de chaque compte suivi, la plus petite ; plafonnée au 31/12 au lot A-5a-5c) ; comptes rendus =
 // jeux actifs des sources de gérants (même jeu que leurs lignes, sinon non lu) ; aucune source = sansGerant ; FEC : toujours absent
 // (aucune preuve programmée, config acquisitions.completude.fec). L'ouverture calculée ici (a-nouveaux.js) est passée aux acquisitions
 // (journal d'ouverture reconnu par son contenu) ; tout est recalculé par le contrôle depuis les mêmes entrées.
@@ -38,6 +38,9 @@
 // et ouverture (acquisitions-preuves.js › entreesDesPreuves), jamais des dates reçues ; (M1) biens de l'entité = config/lmnp.json hors
 // types_exclus, déclarés un par un (acquisitions.completude.comptes_rendus.biens) ; (FAIBLE) chaque jeu de gérant lu une seule fois
 // (lignesGerant rend aussi la valeur du jeu).
+// Lot A-5a-5c (22/12/2026) : seuls les jeux de l'exercice sont lus (relevés, gérants) ; aucun jeu de l'exercice suivant ni journal de
+// banque de ses relevés (extension des lots A-5a-5 / A-5a-5b retirée) ; empreinte des sources sans clé de l'exercice suivant ; relevés
+// prouvés au plus tard jusqu'au 31/12 (completude.js).
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';

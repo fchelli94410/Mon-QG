@@ -1,0 +1,12 @@
+{
+  "lot": "A5a5c",
+  "objet": "acquisitions LMNP : complétude des relevés plafonnée au 31/12, extension N+1 abandonnée, diagnostic de la prudence",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a22c982ca6c7ad39a, a14644a336ed696cd, a7e2e2d39a6dbd86d",
+  "relecteur": "agent relecteur indépendant af274a33bb9021c72",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "66482ed9b53b8fa01f292419b6cd3356c793b983",
+  "relu": "b4a534a3f4c546e1126ca7dece3253ddcccefc09",
+  "rapport": "docs/lots/LOT-A5a5c-relecture.md",
+  "rapport_sha256": "9cc6067ec15eb527c91b8baa5e0c33ae8bd21ffccca015294c5193196acdde29"
+}
