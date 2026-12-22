@@ -340,7 +340,7 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
   (champ `manque`, comme ECR11).
 - **Écritures** : seulement par `api/_cascade.js` (règle DOMINOS) : nouvelle date d'une tâche par `modifierItem`, date
   de relance par `changerRelance`, Archivé par `modifierItem` ; jamais d'écriture directe dans Notion. Le geste montre
-  son résultat tout de suite ; la mémoire « en vol » (`public/etat.js`) garde le geste jusqu'à la réponse ; hors ligne,
+  son résultat tout de suite ; la mémoire « en vol » (`public/etat.js`, retiré le 22/12/2026 : aucune page ne le chargeait) garde le geste jusqu'à la réponse ; hors ligne,
   il part au retour du réseau (ECR20).
 - **Ordre (TAC12, TAC13)** : l'ordre à la main réutilise le champ `ordre` du cœur (`docs/schema-coeur.sql`,
   `ordonnerTache` dans `api/_coeur/index.js`). **Champs à ajouter** au cœur : `priorite` (haute, normale, basse) et

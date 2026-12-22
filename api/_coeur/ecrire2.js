@@ -214,7 +214,7 @@ export function attentesAVoir(ouvertes, baseOuvertes, drapeau) {
   });
 }
 
-// Branchement réel (GET /api/home?op=garde&quoi=migration-elements&mode=…, robot .github/workflows/migration-elements.yml) :
+// Branchement réel (GET /api/home?op=garde&quoi=migration-elements&mode=…, robot retiré le 22/12/2026, travail fini le 08/12) :
 // essai (rapport seul) | ecrire (un paquet par appel) | retour-essai (liste) | retour (étape 8). Notes Notion écrites par
 // api/_cascade.js changerRelance (jamais un PATCH direct), sans dominos ; une ligne vide en tête : chaque ligne commence par ☑ / ➜.
 // La porte des 26 h (api/_porte.js) est donnée par api/home.js. La colonne se voit sur une ligne lue (PostgREST rend toutes les colonnes).

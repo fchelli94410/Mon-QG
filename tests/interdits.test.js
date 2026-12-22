@@ -123,7 +123,6 @@ const EXT_CODE = /\.(m?js|cjs|ts|html?|svg|css|ya?ml|sh|json|py|bat|cmd|ps1|webm
 const SANS = new Set(['node_modules', '__pycache__', '.git']);
 const existe = (p) => { try { statSync(new URL(p, racine)); return true; } catch { return false; } };
 const arbre = (dir) => {
-  if (dir === 'public/vendor') return []; // bibliothèque tierce minifiée
   const u = new URL(dir, racine);
   if (!statSync(u).isDirectory()) return EXT_CODE.test(dir) ? [dir] : [];
   return readdirSync(u).filter((n) => !SANS.has(n)).flatMap((n) => arbre(`${dir}/${n}`));
