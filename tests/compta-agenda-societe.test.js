@@ -5,6 +5,8 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { calendrierDe } from '../api/_compta_etat.js';
+import { echeances } from '../api/_calendrier.js';
+import { FCI } from '../api/_config.js';
 
 const require = createRequire(import.meta.url);
 require('../public/compta-ui.js'); require('../public/compta-agenda.js');
@@ -15,10 +17,14 @@ const blocs = (h) => [...h.matchAll(/<div class="ag2-it[^"]*" data-tache="([^"]+
 // État de gestion réduit (forme etat_gestion) : papiers attendus sans date et lignes à justifier
 const D = { annee: 2026, controle: { le: '2026-12-17T03:00:00.000Z' }, manquants: [{ document: 'Factures du mois', periode: '2026-11', libelle: 'nov.', ou: 'factures' }], banque: { aJustifier: [{ date: '2026-11-02', montant: 12 }] }, a_verifier: [], a_classer: [] };
 
-async function ecran(auj) {
+// action 75 (22/12/2026) : 2027 est écrit dans la configuration ; calendrier d'une année dont le rythme de TVA n'est pas encore écrit
+const periodiciteLue = Object.fromEntries(Object.entries(FCI.tva.periodiciteLue).filter(([an]) => an !== '2027'));
+const non2027 = { echeances: (c, j, o) => echeances(c, j, { ...o, societes: { FCI: { ...FCI, tva: { ...FCI.tva, periodiciteLue } } } }) };
+
+async function ecran(auj, deps = {}) {
   mock.timers.enable({ apis: ['Date'], now: Date.parse(`${auj}T10:00:00Z`) });
   try {
-    const cal = await calendrierDe('fci', { auj });
+    const cal = await calendrierDe('fci', { auj, ...deps });
     const photo = { type: 'societeIS', an: 2026, agenda: 'ok', rdv: [], ...cal };
     return { cal, h: V.agenda(ENT, { ...D, _photo: photo }, ui) };
   } finally { mock.timers.reset(); }
@@ -50,8 +56,16 @@ test('F2 (D113) : Agenda société : échéances datées du calendrier, retards 
   assert.doesNotMatch(texte(h), /appartement|loyer|location meublée|plateforme de réservation/i);
 });
 
+test('action 75 : TVA 2027 au trimestre à l’écran : 4 CA3 datées, source de la loi citée, aucune « à confirmer »', async () => {
+  const { cal, h } = await ecran('2026-12-22');
+  const tva = cal.calendrier.filter((c) => /Déclarer la TVA/.test(c.quoi));
+  assert.deepEqual(tva.map((c) => [c.date, c.etat]), [['2027-01-15', 'proche'], ['2027-04-15', 'à venir'], ['2027-07-15', 'à venir'], ['2027-10-15', 'à venir']]);
+  assert.match(h, /<li>Déclarer la TVA du 1er trimestre \(CA3\) : (?:(?!<\/li>)[\s\S])*régime simplifié supprimé/);
+  assert.doesNotMatch(h, /Rythme 2027 à confirmer/);
+});
+
 test('F2 (D113) : TVA : CA3 du 4e trimestre 2026 ferme (régime 2026 cité), T1 à T3 2027 « à confirmer » ; aucun montant inventé', async () => {
-  const { cal, h } = await ecran('2026-12-17');
+  const { cal, h } = await ecran('2026-12-17', { calendrier: non2027 });
   const tva = cal.calendrier.filter((c) => /Déclarer la TVA/.test(c.quoi)); // D115 (F5) : titre en mots simples
   assert.equal(tva.filter((c) => /4e trimestre 2026/.test(c.quoi)).length, 1, 'une seule CA3 du 4e trimestre 2026');
   const t4 = tva.find((c) => /4e trimestre 2026/.test(c.quoi));
