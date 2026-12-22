@@ -37,11 +37,11 @@ export function lienPermis(lien) {
 const estOffice = (o) => ['504b0304', 'd0cf11e0'].includes(o.subarray(0, 4).toString('hex'));
 const sha256 = (/** @type {Buffer} */ o) => crypto.createHash('sha256').update(o).digest('hex');
 
-export const nouveauCompte = () => ({ direct: 0, octets: 0, appli: 0, sansEmpreinte: 0, office: 0, identiques: 0, differents: 0, /** @type {Record<string, number>} */ compares: {} });
+export const nouveauCompte = () => ({ direct: 0, octets: 0, appli: 0, sansEmpreinte: 0, office: 0, identiques: 0, differents: 0, nonCompares: 0, /** @type {Record<string, number>} */ compares: {} });
 /** bilan d'un passage, en nombres seulement @param {ReturnType<typeof nouveauCompte>} c */
 export function bilanFichiers(c) {
   return `fichiers pris sur OneDrive : ${c.direct} (${Math.round(c.octets / 1e5) / 10} Mo) ; servis par l'appli : ${c.appli} ; sans empreinte annoncée : ${c.sansEmpreinte} ; documents Office à empreinte différente, lus deux fois : ${c.office}`
-    + (c.identiques + c.differents ? ` ; deux voies comparées : ${c.identiques} identique(s), ${c.differents} différente(s)` : '');
+    + (c.identiques + c.differents + c.nonCompares ? ` ; deux voies comparées : ${c.identiques} identique(s), ${c.differents} différente(s), ${c.nonCompares} non comparée(s)` : '');
 }
 
 /**
@@ -113,7 +113,8 @@ export async function prendreFichier(q, d) {
       else if (!r.quickXor) d.compte.sansEmpreinte++;
       if ((d.comparer || 0) > (d.compte.compares[op] || 0)) {
         d.compte.compares[op] = (d.compte.compares[op] || 0) + 1;
-        const ancien = await ancienneVoie(q, cle, d.demander);
+        const ancien = await ancienneVoie(q, cle, (x) => d.demander(x, signal));
+        if (!ancien) { d.compte.nonCompares++; return echec('fichier OneDrive : ancienne voie injoignable, rien comparé'); }
         if (ancien !== empreinte) { d.compte.differents++; return { ok: false, erreur: 'fichier OneDrive : les deux voies diffèrent' }; }
         d.compte.identiques++;
       }

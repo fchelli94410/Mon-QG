@@ -140,13 +140,15 @@ test('mode comparaison : les n premiers fichiers de chaque opération repris par
   assert.match(bilanFichiers(b.compte), /pris sur OneDrive : 2 .*servis par l'appli : 0 .*1 identique\(s\), 0 différente/);
   b = banc([fiche(PDF), { ok: true, pdf: 'YXV0cmU=' }], [rep(PDF)], { comparer: 1 });
   assert.match((await prendreFichier('op=pdf&id=b', b.d)).erreur, /deux voies diffèrent/); assert.equal(b.compte.differents, 1);
+  b = banc([fiche(PDF), { ok: false, erreur: 'HTTP 504' }], [rep(PDF)], { comparer: 1 });
+  assert.match((await prendreFichier('op=pdf&id=b', b.d)).erreur, /rien comparé/); assert.deepEqual([b.compte.differents, b.compte.nonCompares], [0, 1]);
 });
 
 test('add-mask : seulement dans GitHub Actions, « % » échappé ; rien d’autre au journal', () => {
   const code = `import { prendreFichier, nouveauCompte, quickXorHash } from './compta/preuves/fichier-direct.js';
     const o = Buffer.from('abc');
     await prendreFichier('op=pdf&id=b', { compte: nouveauCompte(), demander: async () => ({ ok: true, lien: ${JSON.stringify(LIEN)}, taille: 3, quickXor: quickXorHash(o) }), fetch: async () => new Response(o) });`;
-  const lance = (/** @type {string} */ v) => spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: v } });
+  const lance = (/** @type {string} */ v) => spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', cwd: new URL('..', import.meta.url), env: { ...process.env, GITHUB_ACTIONS: v } });
   assert.equal(lance('true').stdout, `::add-mask::${LIEN.replace('%', '%25')}\n`);
   const r = lance(''); assert.equal(r.stdout, ''); assert.equal(r.status, 0);
 });
@@ -191,17 +193,19 @@ test('pièce d’un intermédiaire et pièce d’un bien : lien sans contenu ; h
   await avecGraph(g, () => assert.rejects(im.telechargerPiece('at', 'inconnue', 'x', true), /source inconnue/));
   const s = I.sources.find((/** @type {any} */ x) => x.dossier && x.motif);
   await avecGraph(g, () => assert.rejects(im.telechargerPiece('at', s.id, 'x', true), /hors des pièces/));
+  const nomPiece = 'Airbnb - Montant payé - toutes dates (export 2026-12-08).csv', a = I.sources.find((/** @type {any} */ x) => x.id === 'airbnb');
+  g = graph(`${I.racine}/LMNP26/${a.dossier}`, nomPiece);
+  const q = /** @type {any} */ (await avecGraph(g, () => im.telechargerPiece('at', 'airbnb', 'x', true)));
+  assert.deepEqual([q.nom, q.lien, q.quickXor], [nomPiece, LIEN, 'abc=']); assert.equal(g.appels.length, 1);
 });
 
 test('FEC : lien du fichier choisi, aucun contenu rendu ; absent = même erreur', async () => {
   const appels = /** @type {string[]} */ ([]);
   const f = (/** @type {any[]} */ liste) => ({ f: /** @type {any} */ (async (/** @type {string} */ url) => { appels.push(String(url)); return /children/.test(String(url)) ? rep(JSON.stringify({ value: liste })) : rep(JSON.stringify({ name: 'fec', size: 9, '@microsoft.graph.downloadUrl': LIEN })); }) });
-  const I = JSON.parse(fs.readFileSync(new URL('../config/intermediaires.json', import.meta.url), 'utf8')), re = new RegExp(I.fec.motif.replace('{an}', '2025'));
-  const nom = ['2026-01-02 - 123456789FEC20251231.txt', '2026-01-02 - FEC 2025.txt', '123456789FEC20251231.txt'].find((n) => re.test(n));
-  if (nom) {
-    const r = /** @type {any} */ (await avecGraph(f([{ name: nom, id: 'f1', file: {} }]), () => im.telechargerFec('at', 2025, true)));
-    assert.deepEqual([r.ok, r.nom, r.lien, r.contenu], [true, nom, LIEN, undefined]); assert.ok(!appels.some((a) => /content$/.test(a)));
-  }
+  const nom = '2026-01-02 - FEC 2025 LMNP - essai.txt';
+  const r = /** @type {any} */ (await avecGraph(f([{ name: nom, id: 'f1', file: {} }]), () => im.telechargerFec('at', 2025, true)));
+  assert.deepEqual([r.ok, r.nom, r.lien, r.taille, r.contenu], [true, nom, LIEN, 9, undefined]);
+  assert.equal(appels.filter((a) => /items\/f1$/.test(a)).length, 1); assert.ok(!appels.some((a) => /content$/.test(a)));
   assert.equal(/** @type {any} */ (await avecGraph(f([]), () => im.telechargerFec('at', 2025, true))).ok, false);
 });
 
