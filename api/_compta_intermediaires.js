@@ -10,7 +10,7 @@ import { enfants, rest, SUIVIS, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 
 const req = createRequire(import.meta.url);
-/** @type {{ racine: string, fec: { dossier: string, motif: string }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
+/** @type {{ racine: string, fec: { dossier: string, motif: string, archives?: { dossier: string, motif: string, source: string }[] }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
 export const INTERMEDIAIRES = req('../config/intermediaires.json');
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 
@@ -143,11 +143,21 @@ export async function telechargerPieceBien(/** @type {string} */ at, /** @type {
  * @param {string} at @param {number} an
  */
 /** FEC de l'exercice rangé dans OneDrive (le plus récent s'il y en a plusieurs), sans le télécharger ; null s'il est absent */
-export async function choisirFec(/** @type {string} */ at, /** @type {number} */ an) {
+/**
+ * FEC du cabinet de l'exercice an : dossier des échanges (fec.dossier, fec.motif), sinon (lot A-5a-6) les dossiers d'archive déclarés
+ * (fec.archives : dossier, motif, source), dans l'ordre ; le plus récent par nom du premier dossier qui en a un ; null si aucun.
+ * @param {string} at @param {number} an @param {{ lister?: typeof enfants }} [d]
+ */
+export async function choisirFec(at, an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
-  const re = new RegExp(INTERMEDIAIRES.fec.motif.replace('{an}', String(an)));
-  const l = (await enfants(at, `${INTERMEDIAIRES.racine}/${INTERMEDIAIRES.fec.dossier}`)).filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
-  return l.length ? l[l.length - 1] : null;
+  const lister = d.lister || enfants;
+  const lieux = [{ dossier: INTERMEDIAIRES.fec.dossier, motif: INTERMEDIAIRES.fec.motif }, ...(INTERMEDIAIRES.fec.archives || [])];
+  for (const x of lieux) {
+    const re = new RegExp(x.motif.replace('{an}', String(an)));
+    const l = (await lister(at, `${INTERMEDIAIRES.racine}/${x.dossier}`)).filter((f) => re.test(f.nom)).sort((f, g) => f.nom.localeCompare(g.nom));
+    if (l.length) return l[l.length - 1];
+  }
+  return null;
 }
 /** contenu d'un fichier OneDrive par son id (octets) */
 export async function telechargerItem(/** @type {string} */ at, /** @type {string} */ id) {

@@ -83,7 +83,7 @@ test('A-5a-2a2d (FAIBLE) : fait de gérant positif hors débit/crédit (absent, 
 test('A-5a-2a2d : config écrite (706 seulement, motifs de loyer lus des intermédiaires, mots d\'annulation) et lue, deux sens', () => {
   const MI = CFG.mouvements_inverses;
   // lot A-5a-2a2e : version suivante (acquisitions-13) et liste complétée (tests/compta-lotA5a2a2e-acquisitions.test.js)
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-17'); // lot A-5a-5c : version suivante (extension N+1 retirée)
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   assert.deepEqual(MI.produits_comptes, ['706']);
   for (const m of ['annul', 'avoir', 'extourne', 'rbt', 'regul', 'rejet', 'retour', 'rembours']) assert.ok(MI.mots_annulation.includes(m), m);
   assert.ok(Array.isArray(MI.motifs_loyer.mots) && MI.motifs_loyer.mots.length);

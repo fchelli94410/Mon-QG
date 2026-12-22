@@ -49,8 +49,8 @@ const gbSuivant = () => ({ ...jeuB(AN + 1, 3), lignes: [...jeuB(AN + 1, 3).ligne
 test('A-5a-5c : versions suivantes et config sans aucun bloc N+1', () => {
   assert.equal(VERSION_COMPLETUDE, 'completude-5');
   assert.equal(CFG.completude.version, 'completude-5');
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-17');
-  assert.equal(CFG.version, 'acquisitions-17');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6
+  assert.equal(CFG.version, 'acquisitions-18'); // lot A-5a-6
   assert.equal(CFG.completude.releves.suivant, undefined, 'bloc suivant des relevés retiré');
   assert.equal(CFG.completude.comptes_rendus.suivant, undefined, 'bloc suivant des comptes rendus retiré');
   assert.doesNotMatch(JSON.stringify(CFG.completude), /motif_ligne_carte|raisons_permises/);

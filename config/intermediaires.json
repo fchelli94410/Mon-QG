@@ -3,7 +3,14 @@
   "racine": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP",
   "fec": {
     "dossier": "Échanges comptables",
-    "motif": "^\\d{4}-\\d\\d-\\d\\d - FEC {an} LMNP - .*\\.txt$"
+    "motif": "^\\d{4}-\\d\\d-\\d\\d - FEC {an} LMNP - .*\\.txt$",
+    "archives": [
+      {
+        "dossier": "Documents comptables/archiveLMNP",
+        "motif": "^(\\d{4}-\\d\\d-\\d\\d - )?\\d{9}FEC{an}1231( - .*)?\\.txt$",
+        "source": "Lot A-5a-6 (22/12/2026) : FEC des exercices passés rangés par Franck dans <racine>/Documents comptables/archiveLMNP sous le nom normé du FEC (SIREN, « FEC », date de clôture AAAAMMJJ : LPF art. A47 A-1), préfixé de la date de rangement et suffixé de l'étiquette du rangement ; exercice civil (clôture au 31/12). Lu seulement si le dossier des échanges comptables n'a aucun FEC de l'année ; le plus récent par nom s'il y en a plusieurs. Le FEC 2024 y est (inventaire hors dépôt inventaire-a5a6.md : clôture 2024 = à-nouveaux du FEC 2025 au centime, vérifié le 22/12/2026)."
+      }
+    ]
   },
   "piecesBiens": {
     "_source": "Étape 5 (20/12/2026) : pièces des biens rangées par Franck dans <racine>/LMNP<aa>/<dossier> (année jugée et suivante), lues par le robot « Classement » pour relier chaque ligne « pièce attendue » (compta/preuves/relier.js : montant exact dans le texte, fenêtre de date du nom). autres : dossiers de chaque bien hors LMNP<aa> (factures, impôts, copropriété, achat et travaux ; sous-dossiers lus jusqu'à 3 niveaux), étiquetés du bien ; seules les pièces dont la date du nom touche l'année jugée sont téléchargées. Noms datés au mois, à l'année ou au jour (« AAAA-MM-JJ - … », relier-3 : ajoutés le 20/12/2026, le motif les refusait).",

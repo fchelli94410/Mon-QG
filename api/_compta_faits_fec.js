@@ -58,7 +58,7 @@ export async function rangerFec(at, an, d = {}) {
   if (ent && !/^[A-Z][A-Z0-9]{1,19}$/.test(ent)) throw new Error('entité illisible');
   const mot = ent ? `fec-${ent.toLowerCase()}` : 'fec', version = ent ? VERSION_FEC_ENTITE : VERSION_FEC;
   const f = await (d.choisir || (ent ? (/** @type {string} */ a, /** @type {number} */ n) => choisirFecEntite(a, n, ent) : choisirFec))(at, an);
-  if (!f) return { ok: false, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
+  if (!f) return { ok: false, absent: true, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
   const actif = await faits.jeuActif(mot, an);
   const v = actif && actif.valeur;
   if (v && v.version_code === version && v.fichier && v.fichier.id === f.id && f.modifie && v.fichier.modifie === f.modifie) {
@@ -68,6 +68,9 @@ export async function rangerFec(at, an, d = {}) {
   const { doc, faits: lignes } = faitsDuFec({ octets, nom: f.nom, id: f.id, modifie: f.modifie }, { version });
   // § 7.7 : document sans aucun fait = étape non tenue, rien n'est écrit (le robot le compte bloquant)
   if (!lignes.length) return { ok: false, erreur: 'FEC sans aucune ligne d\'écriture : étape non tenue, rien écrit' };
+  // lot A-5a-6 : FEC LMNP (dossier d'archive compris) : toute ligne datée hors de l'exercice demandé = rien écrit (jamais le FEC d'une
+  // autre année rangé sous cette année) ; exercice civil (config/intermediaires.json › fec.archives)
+  if (!ent && lignes.some(([, v]) => !String(v.date).startsWith(`${an}-`))) return { ok: false, erreur: 'FEC avec des lignes hors de l\'exercice demandé : rien écrit' };
   // FEC équilibré (total débit = total crédit) : sinon une colonne est mal lue, rien n'est écrit
   const sommes = lignes.reduce((t, [, v]) => [t[0] + v.champs.debit, t[1] + v.champs.credit], [0, 0]);
   if (sommes[0] !== sommes[1]) return { ok: false, erreur: 'FEC déséquilibré (total débit différent du total crédit) : rien écrit' };

@@ -53,6 +53,12 @@ async function main() {
   const ff = await appli(`op=fecfaits&an=${AN}`, {});
   if (!ff.ok) { bloquants++; console.log(`::error::FEC en faits : ${sansChiffre(ff.erreur)}`); }
   else console.log(`FEC en faits : ${ff.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${ff.lignes} lignes, ${ff.ecrites} clés écrites, ${ff.ms} ms`);
+  // lot A-5a-6 : FEC de l'exercice précédent, même lecteur et même config (année en paramètre), juge de l'ouverture (a-nouveaux.js) ;
+  // absent = avertissement (l'ouverture reste jugée sans lui, « à prouver ») ; toute autre erreur = bloquant
+  const fp = await appli(`op=fecfaits&an=${AN - 1}`, {});
+  if (!fp.ok && fp.absent) console.log(`::warning::FEC ${AN - 1} absent : ouverture ${AN} jugée sans lui`);
+  else if (!fp.ok) { bloquants++; console.log(`::error::FEC ${AN - 1} en faits : ${sansChiffre(fp.erreur)}`); }
+  else console.log(`FEC ${AN - 1} en faits : ${fp.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${fp.lignes} lignes, ${fp.ecrites} clés écrites, ${fp.ms} ms`);
   // lot base 3 : exports des plateformes qui ont un lecteur en faits (config/lecteurs.json), après le FEC (ils s'en servent)
   for (const id of cfg.sources.filter((/** @type {any} */ s) => s.faits && s.faits.type === 'plateforme').map((/** @type {any} */ s) => s.id)) {
     const fa = await appli(`op=plateformefaits&source=${encodeURIComponent(id)}&an=${AN}`, {});
