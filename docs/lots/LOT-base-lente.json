@@ -1,0 +1,12 @@
+{
+  "lot": "base-lente",
+  "objet": "liste des fichiers refaite par un seul serveur à la fois, index sur qg_etat (C186, GAR10)",
+  "auteur": "fil « Auditer ce qui est déjà fait »",
+  "relecteur": "agent relecteur indépendant (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "559460b00db1f4722ac481306f02dbb1bfd695f3",
+  "relu": "05ffc1d7b4f0a40d4074ad330c0a2aff478ebe2e",
+  "rapport": "docs/lots/LOT-base-lente-relecture.md",
+  "rapport_sha256": "17488e85086b238da2eb200002453e945657307c1e74a1efc7c701c264530d4e"
+}

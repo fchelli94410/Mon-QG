@@ -110,5 +110,5 @@ test('M3/M4 : textes de config : taux de Montévrain sans « même taux que le c
   const b = lia.prets.find((/** @type {any} */ x) => x.pret === 'saint-maurice-bred-2022');
   assert.ok(b.item && !b.fichier); assert.doesNotMatch(JSON.stringify(b), /Finances|Archives|contrat de pret|\/BRED\//);
   const m = lia.prets.find((/** @type {any} */ x) => x.pret === 'montevrain-lcl-nouveau');
-  assert.equal(m.sens_ecart, 'tableau>fec'); assert.equal(m.nature_ecart, 'arrondi');
+  assert.equal(m.sens_ecart, 'tableau<fec'); assert.equal(m.nature_ecart, 'arrondi'); // lot A-19b : part exacte, seul reste l'arrondi à l'euro du cabinet (FEC au-dessus)
 });
