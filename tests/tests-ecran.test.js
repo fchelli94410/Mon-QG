@@ -10,7 +10,7 @@ const P = ['play', 'wright'].join(''); // ce fichier parle du navigateur sans l'
 const FIN = (/** @type {Record<string, number>} */ o = {}) => Object.entries({ tests: 3, suites: 0, pass: 3, fail: 0, cancelled: 0, skipped: 0, todo: 0, ...o }).map(([k, v]) => `# ${k} ${v}`).join('\n');
 
 test('un fichier qui charge le navigateur est reconnu, quelle que soit la façon', () => {
-  for (const s of [`import { chromium } from '${P}';`, `createRequire(import.meta.url)('${P}').chromium`, `require("${P}")`, `await import('${P}-core')`, `createRequire(u).resolve('${P}')`, `import x from '@${P}/test'`]) assert.equal(ouvreNavigateur(s), true, s);
+  for (const s of [`import { chromium } from '${P}';`, `createRequire(import.meta.url)('${P}').chromium`, `require("${P}")`, `await import('${P}-core')`, `createRequire(u).resolve('${P}')`, `import x from '@${P}/test'`, `import('${P}/test')`, `const req = createRequire(u); req('${P}')`]) assert.equal(ouvreNavigateur(s), true, s);
   for (const s of [`// parle de ${P} et de Chromium`, `assert.ok(!racine.dependencies?.${P})`, `assert.match(b, /pc\\\\node_modules\\\\${P}/)`, '']) assert.equal(ouvreNavigateur(s), false, s);
 });
 
@@ -19,7 +19,7 @@ test('les fichiers d’écran du dépôt sont trouvés sans liste ; ni ce fichie
   for (const f of ['navigateur', 'ecrans-compta-tel', 'papiers-a-valider', 't6-ecran']) assert.ok(l.includes(`tests/${f}.test.js`), f);
   for (const f of ['tests-ecran', 'plan-tests']) assert.ok(!l.includes(`tests/${f}.test.js`), f);
   // tout test qui se saute sans navigateur est dans la liste : un oubli ne se verrait pas ailleurs
-  for (const f of readdirSync(new URL('.', import.meta.url)).filter((x) => x.endsWith('.test.js') && x !== 'tests-ecran.test.js')) if (/chromium\.launch\(/.test(lire(`tests/${f}`))) assert.ok(l.includes(`tests/${f}`), f);
+  for (const f of readdirSync(new URL('.', import.meta.url)).filter((x) => x.endsWith('.test.js') && x !== 'tests-ecran.test.js')) if (/chromium\.launch\(|(?:Chromium|Playwright) absent'/.test(lire(`tests/${f}`))) assert.ok(l.includes(`tests/${f}`), f);
 });
 
 test('résultat : tout réussi = vert ; sauté, échec, annulé, à faire, zéro test ou résultat coupé = rouge, avec les noms', () => {
@@ -29,6 +29,7 @@ test('résultat : tout réussi = vert ; sauté, échec, annulé, à faire, zéro
   assert.match(juger(`not ok 1 - parcours\n${FIN({ fail: 1, pass: 2 })}`, 1).join('\n'), /parcours/);
   for (const o of [{ cancelled: 1 }, { todo: 1 }, { tests: 0, pass: 0 }]) assert.ok(juger(FIN(o), 0).length, JSON.stringify(o));
   for (const s of ['', 'TAP version 13\nok 1 - a\n', FIN().replace('# skipped 0', '')]) assert.match(juger(s, 0).join('\n'), /illisible|coupé/, JSON.stringify(s));
+  assert.match(juger(`ok 1 - tests/vide.test.js\n${FIN()}`, 0).join('\n'), /vide\.test\.js/, 'fichier sans aucun test : node le compte réussi');
   assert.ok(juger(FIN(), 1).length, 'code de sortie en erreur malgré un résumé vert');
   assert.ok(juger(FIN(), null).length, 'arrêté par la limite de temps');
 });
@@ -49,7 +50,7 @@ test('installation : rien si le navigateur démarre déjà ; sinon 3 essais, pui
 test('version du navigateur = celle du PC, lue ; package.json de l’appli jamais changé ; aucune clé donnée aux écrans', () => {
   assert.equal(versionPlaywright(), JSON.parse(lire('pc/package-lock.json')).packages[`node_modules/${P}`].version);
   const s = lire('scripts/tests-ecran.mjs').replace(/^#!.*/, '');
-  assert.match(s, /--no-save/); assert.match(s, /--no-package-lock/);
+  assert.match(s, /'--no-save'/); assert.doesNotMatch(s, /'--no-package-lock'/, 'sans le verrou, les autres bibliothèques changeraient de version');
   assert.doesNotMatch(s, /sudo|--with-deps|\/opt\/|\/usr\//);
   assert.equal(environnement({ QG_CLE_DONNEES_TEST: 'x', GH_TOKEN: 'y', PATH: 'p' }).QG_CLE_DONNEES_TEST, undefined);
   assert.equal(environnement({ GH_TOKEN: 'y' }).GH_TOKEN, undefined);

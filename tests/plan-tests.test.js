@@ -44,7 +44,7 @@ test('D201 : aucun robot ne pousse en force sur recette ou main', () => {
 });
 
 // D201 (15/12/2026) : playwright dans le package.json de l'appli rendait les tests d'écran actifs sur la recette GitHub,
-// qui n'a pas de Chromium : tests bloqués jusqu'à la limite de 15 min, lot annulé deux fois. Le navigateur du robot du PC
+// qui n'avait pas de Chromium (depuis le 22/12 la tâche « ecrans » l'installe, scripts/tests-ecran.mjs) : tests bloqués jusqu'à la limite de 15 min, lot annulé deux fois. Le navigateur du robot du PC
 // vit dans pc/package.json (installé par pc/lancer-ranger.bat s'il manque).
 test('D201 : playwright seulement dans pc/package.json, jamais dans le package.json de l’appli', () => {
   const racine = JSON.parse(lire('package.json'));

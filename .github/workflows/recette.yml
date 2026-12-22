@@ -46,7 +46,7 @@ jobs:
   # attendre). Sautés = rouge. Aucune clé ici : données inventées, serveur local, lecture seule du dépôt.
   ecrans:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35 # 3 installations coupées à 6 min, puis 9 min de tests : le programme dit la raison avant la coupure
     permissions:
       contents: read
     steps:

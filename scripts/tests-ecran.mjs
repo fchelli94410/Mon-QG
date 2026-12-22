@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MINUTE = 60e3;
-const CHARGE = /(?:\bfrom|\brequire|\bimport|\bresolve|\))\s*\(?\s*['"`](?:playwright(?:-core)?|@playwright\/test|puppeteer(?:-core)?)['"`]/;
+const CHARGE = /(?:\b(?:from|import)\s*|[\w)]\s*\(\s*)['"`](?:playwright(?:-core|\/test)?|@playwright\/test|puppeteer(?:-core)?)['"`]/;
 
 /** Le texte d'un test charge-t-il un navigateur ? @param {string} t */
 export const ouvreNavigateur = (t) => CHARGE.test(t);
@@ -32,6 +32,9 @@ export function juger(tap, code) {
   if (Object.values(c).some(Number.isNaN)) return ['résultat illisible ou coupé : pas compté comme réussi'];
   const noms = (/** @type {RegExp} */ re) => [...tap.matchAll(re)].map((m) => `  - ${m[1].trim()}`), r = /** @type {string[]} */ ([]);
   if (!c.tests) r.push('aucun test d’écran lancé');
+  // node compte réussi un fichier qui ne contient aucun test (ou qui s'arrête avant) : son nom est alors celui du fichier
+  const vides = noms(/^\s*ok \d+ - (\S+\.test\.js)$/gm);
+  if (vides.length) r.push('fichier(s) sans aucun test lancé :', ...vides);
   if (c.fail) r.push(`${c.fail} test(s) d’écran en échec :`, ...noms(/^\s*not ok \d+ - (.*)$/gm));
   if (c.skipped) r.push(`${c.skipped} test(s) d’écran sauté(s) :`, ...noms(/^\s*ok \d+ - (.*?) # SKIP/gm));
   if (c.cancelled) r.push(`${c.cancelled} test(s) d’écran annulé(s)`);
@@ -67,7 +70,8 @@ async function principal() {
       const r = spawnSync(process.execPath, ['-e', "require('playwright').chromium.launch().then((b) => b.close()).catch((e) => { console.error(e.message); process.exit(1); })"], { cwd: RACINE, env, encoding: 'utf8', timeout: MINUTE, killSignal: 'SIGKILL' });
       return r.status === 0 ? '' : (r.stderr || '').split('\n').find((l) => /Error|Executable|Cannot|missing/i.test(l))?.trim() || 'pas de réponse en une minute';
     },
-    installer: () => lancer('npm', ['install', '--no-save', '--no-package-lock', '--no-audit', '--no-fund', `playwright@${versionPlaywright()}`]) && lancer('npx', ['playwright', 'install', '--only-shell', 'chromium']),
+    // --no-save : package.json et son verrou restent tels quels, et le verrou garde les versions des autres bibliothèques
+    installer: () => lancer('npm', ['install', '--no-save', '--no-audit', '--no-fund', `playwright@${versionPlaywright()}`]) && lancer('npx', ['playwright', 'install', '--only-shell', 'chromium']),
     pause: () => new Promise((ok) => { setTimeout(ok, 10e3); }), dire: (t) => console.log(t)
   });
   if (!pret) return 1;
