@@ -1,0 +1,20 @@
+{
+  "lot": "ecrans-bandeau",
+  "demande": [
+    "Les pages /comptes, /fci et /chelsy montrent d'anciens résultats sans le bandeau « Anciens chiffres, non prouvés » (public/comptes.html, public/societe.html) : mets le bandeau",
+    "/fci affiche une coche verte (public/societe.js:89) : retire la coche verte tant que ce n'est pas prouvé",
+    "étends le test qui ne contrôle que 4 pages",
+    "Ne touche à aucun calcul",
+    "coches vertes à traiter aussi dans public/liasse-is.js:42 et 49 (« Tous les contrôles passent », onglet Déclaration de /fci et /chelsy)",
+    "public/feuille.js:13 et 17 (« Signée » : regarde d'abord ce que ça veut dire, garde-la si c'est un fait prouvé)"
+  ],
+  "existant": "Bandeau déjà présent sur compta, lmnp, gestion et perso (id bandeau-reconstruction) et son test (tests/plan-reconstruction.test.js) : même bandeau réutilisé, test étendu",
+  "preuve_de_fin": "Test : toute page qui charge un script d'anciens chiffres porte le bandeau, et aucun texte de contrôle ne porte de coche verte ; captures de /comptes, /fci et /chelsy (onglets année close et déclaration) à 390 et 1440 px",
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Lot scans-2h en ligne le 22/12 à 19 h 54 (main 98e76a24)" },
+    "fichiers_libres": { "ok": true, "preuve": "Le coordinateur confirme que le fil FCI a retiré son début de travail ; aucun commit du jour sur ces fichiers dans les branches distantes" },
+    "donnees_acces": { "ok": true, "preuve": "Affichage seul ; rendu des pages essayé avec les moteurs locaux et des données inventées" },
+    "risques": { "ok": true, "preuve": "Fausse impression de preuve sur un autre écran (test général), bandeau caché ou débordant sur téléphone (captures), fait prouvé effacé à tort (signature, décision lue, dépôt constaté : gardés)" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot : seul l'affichage change, aucune donnée écrite" }
+  }
+}
