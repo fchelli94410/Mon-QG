@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a5a",
+  "objet": "Attestation de paiement de cotisation d'assureur lue ; famille 4 reliée par CONTRAT + n° d'adhésion",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents aaf24190b455218b8 et af598e5328e690427, a898e7ca6e69fe256 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e59ebea7fc89a6511d684275294800c02bba3591",
+  "relu": "e0996358e514469b7721aecd1814d7eaaa70ec78",
+  "rapport": "docs/lots/LOT-FCI-B3-78a5a-relecture.md",
+  "rapport_sha256": "2f1f9392c3a410f21abbeb2b42cda4b0cb42be033c69641676e5d6f5acc1e39c"
+}

@@ -102,7 +102,7 @@ test('FCI31c2b1-4 : aucune autre famille changée (avant = après) ; version et 
   const sans = jugerBanqueEntite({ an: 2025, lignes: autres, cfg: CFG }).lignes;
   const avec = jugerBanqueEntite({ an: 2025, lignes: [...autres, f7], cfg: CFG, frais: [NOTE('doc:n1', ['2025-01'], 1234)] }).lignes.filter((l) => l.id !== 'a'); // inventé
   assert.deepEqual(avec, sans);
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-9'); // lot C2-2c7 : famille 6 ; lot FCI-31d-2 : famille 12
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-10'); // lot C2-2c7 : famille 6 ; lot FCI-31d-2 : famille 12
   const { jeu } = jeuBanqueEntite('FCI', 2025, { lignes: [f7], releves: 'jeu:r', frais: [NOTE('doc:n1', ['2025-01'], 1234)] }, new Date('2026-12-21T12:00:00Z')); // inventé
   assert.equal(jeu[1].compteurs.notes_reliees, 1); assert.equal(jeu[1].compteurs.reliee, 0);
 });

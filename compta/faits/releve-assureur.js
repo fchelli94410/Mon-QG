@@ -31,6 +31,7 @@ export function lireReleveAssureur(texte) {
   const ra = [...t.matchAll(new RegExp(`TOTAL DES VERSEMENTS BRUTS\\**\\s+EFFECTU[ÉE]S EN\\s+(\\d{4})\\s+S.[ÉE]L[ÈE]VE [ÀA]\\s+(${M})\\s*€`, 'g'))];
   const per = [...t.matchAll(new RegExp(`p[ée]riode du 01\\/01\\/(\\d{4}) au 31\\/12\\/(\\d{4})`, 'g'))];
   const tb = [...t.matchAll(new RegExp(`^[ \\t]*TOTAL[ \\t]+(${M})[ \\t]+euros[ \\t]*$`, 'gm'))];
+  if (!ra.length && !per.length && /ATTESTATION DE PAIEMENT DE COTISATION/.test(t)) return lirePaiement(t);
   if (!numeros.size || (!ra.length && !per.length)) return { aProuver: ['format non lu (n° de contrat ou total des versements de l\'année absent)'], contrat: null, annee: null, total: null, versements: [] };
   if (numeros.size !== 1) aProuver.push('plusieurs n° de contrat imprimés');
   /** @type {{ montant: number, pos: number } | null} */ let total = null;
@@ -43,6 +44,39 @@ export function lireReleveAssureur(texte) {
   const versements = forme ? [...t.matchAll(re)].map((m) => ({ date: iso(m[1]), montant: cts(m[2]), pos: /** @type {number} */ (m.index) + m[0].lastIndexOf(m[2]) })) : [];
   if (forme && !versements.length) aProuver.push('aucun versement daté lu');
   if (versements.some((v) => !v.date || !annee || !v.date.startsWith(`${annee}-`))) aProuver.push('versement daté hors de l\'année imprimée');
+  if (total && versements.length && versements.reduce((s, v) => s + v.montant, 0) !== total.montant) aProuver.push('somme des versements différente du total imprimé');
+  return { aProuver: [...new Set(aProuver)], contrat: numeros.size === 1 ? [...numeros][0] : null, annee, total, versements };
+}
+
+/**
+ * Lot FCI-B3-78a5a : 3e forme, « ATTESTATION DE PAIEMENT DE COTISATION » (assureur santé, aucune forme v1 vue).
+ * n° d'adhésion = ligne non vide IMMÉDIATEMENT après la ligne « Adhésion », faite de 12 à 20 chiffres (borne basse : le libellé de banque colle d’autres chiffres après le n°) ; un seul n° distinct.
+ * total = ligne « Total de(s) cotisation(s) … : M € » lue une seule fois ; versements = lignes entières « jj/mm/aaaa M € »
+ * (la date imprimée est la date d'EFFET de la cotisation, pas celle du paiement) ; année = année commune de toutes ces dates.
+ * @param {string} t
+ */
+function lirePaiement(t) {
+  /** @type {string[]} */ const aProuver = [];
+  const lignes = t.split(/\r?\n/);
+  const numeros = new Set();
+  for (let i = 0; i < lignes.length; i++) {
+    if (!/^[ \t]*Adh[ée]sion[ \t]*$/.test(lignes[i])) continue;
+    let j = i + 1;
+    while (j < lignes.length && !lignes[j].trim()) j++;
+    const m = j < lignes.length ? /^[ \t]*(\d{12,20})[ \t]*$/.exec(lignes[j]) : null;
+    if (m) numeros.add(m[1]);
+  }
+  const tb = [...t.matchAll(new RegExp(`^[ \\t]*Total de\\(s\\) cotisation\\(s\\)[^:\\n]*:[ \\t]*(${M})[ \\t]*€[ \\t]*$`, 'gm'))];
+  if (!numeros.size || !tb.length) return { aProuver: ['format non lu (n° d\'adhésion ou total des cotisations absent)'], contrat: null, annee: null, total: null, versements: [] };
+  if (numeros.size !== 1) aProuver.push('plusieurs n° de contrat imprimés');
+  /** @type {{ montant: number, pos: number } | null} */ let total = null;
+  if (tb.length === 1) total = { montant: cts(tb[0][1]), pos: /** @type {number} */ (tb[0].index) + tb[0][0].lastIndexOf(tb[0][1]) };
+  else aProuver.push('total des versements non lu une seule fois');
+  const versements = [...t.matchAll(new RegExp(`^[ \\t]*(${D})[ \\t]+(${M})[ \\t]*€[ \\t]*$`, 'gm'))].map((m) => ({ date: iso(m[1]), montant: cts(m[2]), pos: /** @type {number} */ (m.index) + m[0].lastIndexOf(m[2]) }));
+  if (!versements.length) aProuver.push('aucun versement daté lu');
+  const annees = new Set(versements.map((v) => String(v.date || '').slice(0, 4)));
+  const annee = annees.size === 1 && versements.every((v) => v.date) ? [...annees][0] : null;
+  if (versements.length && !annee) aProuver.push('versements datés de plusieurs années');
   if (total && versements.length && versements.reduce((s, v) => s + v.montant, 0) !== total.montant) aProuver.push('somme des versements différente du total imprimé');
   return { aProuver: [...new Set(aProuver)], contrat: numeros.size === 1 ? [...numeros][0] : null, annee, total, versements };
 }
