@@ -4,7 +4,7 @@
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
 import { contexteInterets, preuveInterets, soldeInterets, interetsImprimes } from './interets-entite.js';
-export const VERSION_INVENTAIRE = 'inventaire-entite-13'; // lot FCI-B3-78a-2a-1 : écriture de l'appli (appli) des pièces ICNE prouvées
+export const VERSION_INVENTAIRE = 'inventaire-entite-14'; // lots FCI-B3-78a-2a-1/-2 : écriture de l'appli (appli) des pièces ICNE et intérêts CC prouvées
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -136,7 +136,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     return { journal, piece, date, rubriques: rubriques.map((r) => /** @type {Rubrique} */ (r).id), statut: preuve.ok ? 'prouvee' : 'a-prouver', raisons: preuve.ok ? [] : [...new Set([...raisons, ...preuve.raisons])], preuves: preuve.ok ? preuve.docs : [],
       ...(preuve.ok && preuve.notes && preuve.notes.length ? { notes: preuve.notes } : {}),
       ...(conformite && date === ouverture ? { fecN1: conformite.get(`${journal}|${piece}|${date}`) } : {}),
-      ...(preuve.ok ? appliDe(an, type, r0, icne) : {}),
+      ...(preuve.ok ? appliDe(an, type, r0, icne, /** @type {any} */ (preuve).faits) : {}),
       lignes: lignes.map((l) => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit, valeur: 'lu-cabinet' })) };
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
@@ -164,11 +164,18 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
  * ICNE (rubrique à preuve « icne », un seul compte en config) : une paire par ICNE imprimé au 31/12 des relevés contrôlés : débit compte
  * de la rubrique / crédit preuve.contrepartie, au 31/12 de l'exercice (date d'arrêté imprimée et contrôlée, icneAu ; PCG art. 112-3 :
  * produits acquis à la clôture). Autres rubriques : aucune écriture de l'appli (lots suivants).
- * @param {number} an @param {string | null} type @param {Rubrique} r0 @param {Icne | null} icne
+ * @param {number} an @param {string | null} type @param {Rubrique} r0 @param {Icne | null} icne @param {{ cle: string, montant: number }[]} [faits]
  * @returns {{ appli?: { date: string, lignes: { compte: string, debit: number, credit: number }[], preuves: string[] } }}
  */
-function appliDe(an, type, r0, icne) {
+function appliDe(an, type, r0, icne, faits) {
   const p = /** @type {any} */ (r0 && r0.preuve);
+  // lot FCI-B3-78a-2a-2 : intérêts de comptes courants : une paire par fait créditeur retenu par la preuve de CETTE pièce
+  // (rapport des conventions, montant imprimé) : débit preuve.compte (PCG 4558, intérêts courus des comptes courants d'associés) /
+  // crédit preuve.produit, au 31/12 de l'exercice (date d'inventaire, PCG art. 112-3 ; exercice = celui du rapport contrôlé)
+  if (p && p.type === 'interets-conventions' && type === 'interets-conventions') {
+    if (!Array.isArray(faits) || !faits.length || faits.some((f) => !Number.isInteger(f.montant) || f.montant <= 0 || !f.cle) || !p.compte || !p.produit) return {};
+    return { appli: { date: `${an}-12-31`, preuves: faits.map((f) => f.cle), lignes: faits.flatMap((f) => [{ compte: String(p.compte), debit: f.montant, credit: 0 }, { compte: String(p.produit), debit: 0, credit: f.montant }]) } };
+  }
   if (!p || p.type !== 'icne' || type !== 'icne' || !icne || !icne.valeurs.length || r0.comptes.length !== 1) return {};
   return { appli: { date: `${an}-12-31`, preuves: [...(icne.cles || icne.docs)], lignes: icne.valeurs.flatMap((v) => [{ compte: r0.comptes[0], debit: v, credit: 0 }, { compte: String(p.contrepartie), debit: 0, credit: v }]) } };
 }

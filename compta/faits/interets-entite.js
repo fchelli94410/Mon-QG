@@ -72,7 +72,7 @@ export function contexteInterets({ an, ecritures, journaux, journalAn, preuve, t
 
 /**
  * Preuve d'une pièce de la rubrique (plan v2.1). @param {{ lignes: any[], raisons: string[], permises: string[], ctx: any }} d
- * @returns {{ ok: boolean, raisons: string[], docs: string[], notes?: string[] }}
+ * @returns {{ ok: boolean, raisons: string[], docs: string[], notes?: string[], faits?: { cle: string, montant: number }[] }}
  */
 export function preuveInterets({ lignes, raisons, permises, ctx }) {
   const R = RAISONS_INTERETS_CC, non = (/** @type {string[]} */ x) => ({ ok: false, raisons: x, docs: [] });
@@ -90,7 +90,8 @@ export function preuveInterets({ lignes, raisons, permises, ctx }) {
   const notes = [NOTES_INTERETS_CC.N1];
   if (ctx.docs.some((/** @type {any} */ d, /** @type {number} */ i) => !ctx.visites.get(i) && ctx.pour(d).some((/** @type {any} */ x) => x.sens === 'crediteur'))) notes.push(R.S4);
   if (ctx.docs.some((/** @type {any} */ d) => ctx.pour(d).some((/** @type {any} */ x) => x.sens !== 'crediteur'))) notes.push(R.S5);
-  return { ok: true, raisons: [], docs: [...new Set(des.map(([i]) => ctx.docs[i].doc)), ...faits.map((f) => f[0].cle)], notes };
+  // lot FCI-B3-78a-2a-2 : faits retenus par CETTE pièce (un fait créditeur désigné par ligne), pour l'écriture de l'appli
+  return { ok: true, raisons: [], docs: [...new Set(des.map(([i]) => ctx.docs[i].doc)), ...faits.map((f) => f[0].cle)], notes, faits: faits.map((f) => ({ cle: String(f[0].cle), montant: f[0].montant })) };
 }
 
 /**

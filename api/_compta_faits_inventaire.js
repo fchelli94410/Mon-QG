@@ -65,9 +65,8 @@ function icneDe(an, inv, annuels) {
     if (!a || !a.doc || !a.lecture) { manquantes.push(`relevé « ${id} » de l'exercice non lu ou à prouver`); continue; }
     const lus = Array.isArray(a.lecture.contrats) ? a.lecture.contrats : a.lecture.interets ? [a.lecture.interets] : [];
     if (!lus.length || lus.some((/** @type {any} */ c) => !Number.isInteger(c.icne) || c.icneAu !== fin)) { manquantes.push(`relevé « ${id} » : ICNE au 31/12 non lu pour un contrat`); continue; }
-    for (const c of lus) if (c.icne) valeurs.push(c.icne);
+    for (const c of lus) if (c.icne) { valeurs.push(c.icne); cles.push(c.cle ? String(c.cle) : `${a.jeu}#${a.doc}`); } // lot 78a-2a-2 : clé du fait ICNE lu (MOYEN de 78a-2a-1)
     docs.push(a.doc);
-    cles.push(`${a.jeu}#${a.doc}`); // lot FCI-B3-78a-2a-1 : clé du fait lu (jeu des documents + document)
   }
   return { valeurs, docs, cles, manquantes };
 }

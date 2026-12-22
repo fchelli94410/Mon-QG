@@ -26,7 +26,7 @@ test('78a-2a-1-2 : un montant du cabinet modifié ne change jamais l\'écriture 
   const p = sur(inv(piece([300, 101]), [100, 300]));
   assert.equal(p.statut, 'a-prouver'); assert.equal(p.appli, undefined);
   const q = sur(inv([...piece([100]), e('511111', 'P', '2030-12-31', 0, 0)], [100]));
-  if (q.appli) assert.deepEqual(q.appli.lignes.map((l) => l.debit + l.credit), [100, 100]);
+  assert.equal(q.appli, undefined, 'pièce du cabinet hors forme : à prouver, aucune écriture de l\'appli'); assert.equal(q.statut, 'a-prouver');
 });
 
 test('78a-2a-1-3 : rubrique à 2 comptes, pièce à prouver, autre rubrique : aucune appli', () => {
@@ -34,7 +34,7 @@ test('78a-2a-1-3 : rubrique à 2 comptes, pièce à prouver, autre rubrique : au
   assert.equal(sur(inv(piece([100]), [100], deux)).appli, undefined);
   const r = inv([...piece([100]), e('222222', 'Q', '2030-12-31', 50, 0), e('766666', 'Q', '2030-12-31', 0, 50)], [100]);
   assert.equal(sur(r, 'Q').appli, undefined);
-  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-13');
+  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-14');
 });
 
 // journal : option od.inventaire
@@ -78,4 +78,41 @@ test('78a-2a-1-6 : extourne d\'ouverture : ses deux jambes à prouver quand ouve
   assert.equal(j.balance['768000'].solde, 120); assert.equal(j.balance['768000'].statut, 'a-prouver');
   const j0 = jr({ ...cfg, ouverture: { code: 'AN' } }, { fec }).journal;
   assert.ok(j0.ecritures.find((x) => String(x.source).startsWith('extourne-')).lignes.every((y) => y.statut === 'prouve'), 'sans option : comme avant');
+});
+
+// Lot FCI-B3-78a-2a-2 : intérêts de comptes courants : appli = faits créditeurs retenus par la preuve de CETTE pièce (jamais tous les faits)
+const I = '455870', P = '763800';
+const rubCC = { id: 'interets-cc', objet: 'o', comptes: [I, P], regle: 'x', source: 'S', piece: 'pi', preuve: { type: 'interets-conventions', compte: I, produit: P, prefixe: '^Int CC - ' } };
+const cfgCC = { journaux: ['DK', 'OD'], rubriques: [rubCC], soldes: { racines: ['455'], comptes: [], fouille: '', pieces: {}, preuve: { entree: 'conventions', racine: '455', titulaire: '^ENTITE$' }, interets: { compte: I } } };
+const eCC = (compte, piece, debit, credit, libelle = 'L') => ({ compte, piece, date: '2030-12-31', journal: 'DK', libelle, debit, credit });
+const pieceCC = (l, p = 'RICC') => [...l.map(([n, m]) => eCC(I, p, m, 0, `Int CC - ${n}`)), eCC(P, p, 0, l.reduce((s, [, m]) => s + m, 0), 'Décompte')];
+const fait = (cle, titulaire, montant, sens = 'crediteur') => ({ cle, titulaire, montant, sens, cleSolde: `s${cle}` });
+const rap = (doc, denomination, interets = [], interetsAProuver = []) => ({ doc, denomination, soldes: [{ cle: `k${doc}`, titulaire: 'ENTITE', sens: 'crediteur', montant: 50000 }], interets, interetsAProuver });
+const tot = (ec) => { const t = {}; for (const x of ec) { const s = (t[x.compte] = t[x.compte] || { debit: 0, credit: 0, solde: 0 }); s.debit += x.debit; s.credit += x.credit; s.solde += x.debit - x.credit; } return t; };
+const runCC = (ec, conv) => inventaireEntite({ an: 2030, ecritures: ec, refus: 0, comptesTotalLu: [...new Set(ec.map((x) => x.compte))], ecartsGl: 0, cfg: cfgCC, totauxGl: tot(ec), conventions: conv });
+
+test('78a-2a-2-1 : intérêts CC prouvés → appli = une paire par fait créditeur retenu (montant du fait, clé du fait), au 31/12', () => {
+  const conv = [rap('dA', 'ALPHA', [fait('iA', 'ENTITE', 1000), fait('iA2', 'AUTRE', 7)]), rap('dB', 'BETA', [fait('iB', 'ENTITE', 2000)])];
+  const p = runCC(pieceCC([['ALPHA', 1000], ['BETA', 2000]]), conv).pieces.find((x) => x.piece === 'RICC');
+  assert.equal(p.statut, 'prouvee');
+  assert.deepEqual(p.appli, { date: '2030-12-31', preuves: ['iA', 'iB'], lignes: [
+    { compte: I, debit: 1000, credit: 0 }, { compte: P, debit: 0, credit: 1000 }, { compte: I, debit: 2000, credit: 0 }, { compte: P, debit: 0, credit: 2000 }] });
+});
+
+test('78a-2a-2-2 : fait débiteur, fait sans ligne désignée (S4), deux pièces : jamais d\'appli sur un fait non retenu', () => {
+  const deb = runCC(pieceCC([['ALPHA', 1000]]), [rap('dA', 'ALPHA', [fait('iA', 'ENTITE', 1000, 'debiteur')])]).pieces.find((x) => x.piece === 'RICC');
+  assert.equal(deb.statut, 'a-prouver'); assert.equal(deb.appli, undefined);
+  const s4 = runCC(pieceCC([['ALPHA', 1000]]), [rap('dA', 'ALPHA', [fait('iA', 'ENTITE', 1000)]), rap('dC', 'GAMMA', [fait('iC', 'ENTITE', 300)])]).pieces.find((x) => x.piece === 'RICC');
+  assert.equal(s4.statut, 'prouvee'); assert.deepEqual(s4.appli.preuves, ['iA'], 'le fait GAMMA (sans ligne) n\'entre pas dans l\'écriture');
+  assert.equal(s4.appli.lignes.length, 2);
+  const conv = [rap('dA', 'ALPHA', [fait('iA', 'ENTITE', 1000)]), rap('dB', 'BETA', [fait('iB', 'ENTITE', 2000)])];
+  const r = runCC([...pieceCC([['ALPHA', 1000]], 'R1'), ...pieceCC([['BETA', 2000]], 'R2')], conv);
+  const a = r.pieces.filter((x) => x.appli).flatMap((x) => x.appli.preuves);
+  assert.equal(new Set(a).size, a.length, 'aucun fait repris deux fois');
+  for (const x of r.pieces.filter((y) => y.appli)) assert.equal(x.appli.preuves.length, 1);
+});
+
+test('78a-2a-2-3 : ICNE : preuves = clés des faits ICNE lus (cles), une par valeur', () => {
+  const p = sur(inventaireEntite({ an: 2030, ecritures: piece([100, 300]), refus: 0, comptesTotalLu: ['511111', '766666'], ecartsGl: 0, cfg: cfgInv, icne: { valeurs: [100, 300], docs: ['doc:a'], cles: ['f1', 'f2'], manquantes: [] } }));
+  assert.deepEqual(p.appli.preuves, ['f1', 'f2']);
 });
