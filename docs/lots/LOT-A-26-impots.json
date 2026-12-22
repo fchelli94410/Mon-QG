@@ -2,13 +2,13 @@
  "lot": "A-26-impots",
  "objet": "impôts et taxes de l'exercice calculés depuis les avis et leurs débits en banque (action 26, case 244)",
  "auteur": "fil Prouver les impôts LMNP 2025 (session_01VeuritAwHduAWmrMx4eo4u)",
- "relecteur": "agents a3ea05f7789a6c92a, a86ca5e207a8d6418 et a2696cdc2837c28f2 (fusion)",
+ "relecteur": "agents a3ea05f7789a6c92a, a86ca5e207a8d6418 a2696cdc2837c28f2 et a94f9fd4240ba43cc (fusions)",
  "verdict": "pro",
  "graves": 0,
  "base": "526857c9d9ecc6e0d8074c34c4bf809aadf64841",
- "relu": "020a557fded4fd0a87bead8bbb3019a179b4e558",
+ "relu": "c84da7d1048261a467322f8fe15be41f6d1d4077",
  "rapport": "docs/lots/LOT-A-26-impots-relecture.md",
- "rapport_sha256": "6d9cbd79d0c3d2c752e4d6e1d9ae278f1952744631da9d759cba243bdc628f82",
+ "rapport_sha256": "82669ca0e1cb1ea65f954f5310b92e747aa9a16a6eec91cfa27c3caf4097f79d",
  "fin": {
   "points": [
    {

@@ -1,7 +1,7 @@
 Verdict : pro
 
 - Base : 526857c9d9ecc6e0d8074c34c4bf809aadf64841
-- Relu : 020a557fded4fd0a87bead8bbb3019a179b4e558 (code du lot relu au commit 701333c0d813e88d56b53998dbb0ec4b5388e388, puis fusion relue)
+- Relu : c84da7d1048261a467322f8fe15be41f6d1d4077 (code du lot relu au commit 701333c0d813e88d56b53998dbb0ec4b5388e388, puis fusion relue)
 
 Deux relectures indépendantes (agents sonnet, lecture seule, 22/12/2026).
 
@@ -24,3 +24,7 @@ Essais : l'exercice clos rejoué avec les montants attendus donne un total prouv
 ## Fusion avec la branche de recette : « pro »
 - Relu après fusion : 020a557fded4fd0a87bead8bbb3019a179b4e558
 - Un seul conflit, réglé à la main dans `compta/preuves/fin-lmnp.js` (signature des sources : version des impôts d'un lot, jeu du statut d'un autre). Agent indépendant : rien de perdu des deux côtés, seul ce fichier diffère de la fusion automatique, 156 tests sur 156.
+
+## Seconde fusion et lecture de la config : « pro »
+- Commits relus : 3a413ec396ecfec66ba71b11600547c6bcd58b70 et c84da7d1048261a467322f8fe15be41f6d1d4077
+- Les tests complets avaient refusé la forme de lecture de la config (panne possible en ligne) : corrigée. Conflits de `fin-lmnp.js` et de l'index des fichiers : rien de perdu, « banque complète » du lot A23a calculée avant l'appel. FAIBLE : pas de test de bout en bout avec une banque partielle.
