@@ -29,6 +29,7 @@ import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/f
 import { faitsReleveAssureur, lectureAssureur, VERSION_ASSUREUR } from '../compta/faits/releve-assureur.js';
 import { faitsRapportConventions, lectureConventions, VERSION_CONVENTIONS } from '../compta/faits/rapport-conventions.js';
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
+import { faitsReleveCessions, lectureCessions, VERSION_CESSIONS } from '../compta/faits/releve-cessions.js';
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
 import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
@@ -70,6 +71,11 @@ export const LECTEURS = {
     nom: (nom, lu) => [...(/\(lu le [^)]*\)/.test(String(nom)) ? ['historique changé : la banque a changé une ligne (fichier « (lu le …) » rangé à côté)'] : []), ...(lu.du && !String(nom).startsWith(`${lu.du.slice(0, 4)} - `) ? ['nom du fichier différent de l\'année des opérations'] : [])],
     plus: (lu) => ({ lu_le: lu.luLe }), annee: (lu) => (lu.du && lu.au && lu.du.slice(0, 4) === lu.au.slice(0, 4) ? lu.du.slice(0, 4) : null),
     couvre: (lu, an) => !!lu.du && lu.du.slice(0, 4) === String(an) && lu.au.slice(0, 4) === String(an) && !!lu.luLe && lu.luLe > `${an}-12-31` },
+  // lot FCI-B2-3-4a : relevé annuel des cessions de valeurs mobilières ; nom « AAAA - … » = année de la période imprimée
+  'releve-cessions-ca': { version: VERSION_CESSIONS, type: 'releve-cessions', faits: faitsReleveCessions, lecture: lectureCessions,
+    nom: (nom, lu) => (lu.au && String(nom).startsWith(`${lu.au.slice(0, 4)} - `) ? [] : ['nom du fichier différent de l\'année imprimée']),
+    plus: (lu) => ({ cessions: lu.cessions.length }), annee: (lu) => (lu.au ? lu.au.slice(0, 4) : null),
+    couvre: (lu, an) => !!lu.du && !!lu.au && lu.du <= `${an}-01-01` && lu.au >= `${an}-12-31` },
   'tableau-pret-ca': { version: VERSION_TABLEAU, type: 'tableau-pret', faits: faitsTableauPret, lecture: lectureTableau, nom: () => [],
     plus: (lu) => ({ echeances: lu.echeances.length }),
     annee: (lu, an) => (lu.echeances.some((/** @type {any} */ e) => String(e.date).startsWith(`${an}-`)) ? String(an) : null),
