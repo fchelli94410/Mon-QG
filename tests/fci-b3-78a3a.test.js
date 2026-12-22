@@ -112,3 +112,35 @@ test('78a-3a-9 : ventesDuJeu : jeu absent, autre version, manques listés, copie
   const r2 = await ventesDuJeu(2029, 'FCI', /** @type {any} */ (faits({ valeur: { ...v, docs: [v.docs[0], { doc: 'd5', texte_sha: 't', a_prouver: [] }] } }, { d1: fait('101', '2029-01-31'), d5: fait('101', null) })));
   assert.match(String(r2.factures[0].aProuver), /n° en double/);
 });
+
+test('ventes-portee-1 : document sans date certaine mais d\'année certaine → comptes de son client seulement ; sinon tous les comptes', async () => {
+  const TOUS = ['411000', '445712', '445863', '706001', '706002'], AMB = 'facture émise : date ambiguë (jour et mois sans deux chiffres)';
+  const jeu = async (/** @type {Record<string, any>} */ docs) => ventesDuJeu(2029, 'FCI', /** @type {any} */ ({
+    jeuActif: async () => ({ valeur: { version_code: VERSION_FACTURE_EMISE, docs: Object.entries(docs).map(([doc, o]) => ({ doc, texte_sha: 't', a_prouver: o.ap ?? (o.date ? [] : [AMB]) })) } }),
+    faitsDuDoc: async (/** @type {string} */ _t, /** @type {string} */ d) => { const o = docs[d]; return [[`f:${d}`, { montant: 1200, ...(o.date ? { date: o.date } : {}), ...(o.client === null ? {} : { tiers_imprime: o.client || 'ALPHA SOFT' }), texte_sha: 't', champs: { etiquette: 'facture', ...(o.n ? { numero: o.n } : {}), ht: 1000, tva: 200, ...(o.imprimee ? { date_imprimee: o.imprimee } : {}) } }]]; } }));
+  const saine = { n: '101', date: '2029-01-31', client: 'BETA' };
+  const v = await jeu({ a: saine, b: { n: '102', imprimee: '2/3/2029' } });
+  assert.deepEqual(v.manques, []); assert.equal(v.sansNumeroDate, 0);
+  assert.deepEqual(v.factures.map((f) => [f.numero, f.date, f.annee, f.aProuver]), [['101', '2029-01-31', undefined, null], ['102', null, '2029', AMB]]);
+  const r = run(v);
+  assert.equal(ve(r).length, 1); assert.equal(ve(r)[0].piece, '101');
+  assert.deepEqual([...st(r, /date ambiguë/)[0].comptes].sort(), ['411000', '445712', '445863', '706001'], 'le compte de l\'autre client n\'est pas touché');
+  const c = r.journal.controles.ventes;
+  assert.deepEqual([c.documents, c.sans_numero_date, c.factures, c.exercice, c.ecrites, c.a_prouver], [2, 0, 2, 2, 1, 1]);
+  // sans raison dans le jeu : jamais null
+  assert.match(String((await jeu({ b: { n: '102', imprimee: '2/3/2029', ap: [] } })).factures[0].aProuver), /date de la facture non lue/);
+  assert.equal(ve(run({ lu: true, factures: [fac('102', { date: null, annee: '2029' })], manques: [] })).length, 0, 'jamais d\'écriture sans date');
+  // client absent, ou deux clients cités : tous les comptes
+  for (const client of [null, 'ALPHA SOFT ET BETA']) assert.deepEqual([...st(run(await jeu({ a: saine, b: { n: '102', imprimee: '2/3/2029', client } })), /date ambiguë/)[0].comptes].sort(), TOUS);
+  // date impossible, lue deux fois, autre année, ou n° non lu : manque du jeu, comme avant
+  for (const o of [{ n: '102', imprimee: '31/02/2029' }, { n: '102' }, { n: '102', imprimee: '2/3/2028' }, { imprimee: '2/3/2029' }]) {
+    const m = await jeu({ a: saine, b: o });
+    assert.equal(m.manques.length, 1); assert.equal(m.sansNumeroDate, 1); assert.equal(m.factures.length, 1);
+    assert.deepEqual([...st(run(m), /sans n° ou sans date/)[0].comptes].sort(), TOUS);
+  }
+  // version datée et version sans date du même n° : rien n'est écrit
+  const d = await jeu({ a: { ...saine, client: 'ALPHA SOFT' }, b: { n: '101', imprimee: '2/3/2029' } });
+  assert.match(String(d.factures[0].aProuver), /n° en double/); assert.equal(ve(run(d)).length, 0);
+  // aucun document daté : « aucune facture émise lue » sur tous les comptes
+  assert.deepEqual([...st(run(await jeu({ b: { n: '102', imprimee: '2/3/2029' } })), /aucune facture émise lue/)[0].comptes].sort(), TOUS);
+});

@@ -216,6 +216,34 @@ test('FCI31d1-6 : contrôles d\'ensemble : copie, n° en double, doublon possibl
   assert.deepEqual(r.manquants, ['100', '103', '104']);
 });
 
+test('ventes-portee-1 : n° porté par un document présent : pas manquant ; pièges : reste manquant', () => {
+  const l = (o) => ({ numero: '101', date: '2025-03-12', client: 'A', reference: 'R', ht: 100, tva: 20, ttc: 120, taux: 2000, dateImprimee: null, ...o }); // inventé
+  let k = 0;
+  const doc = (nom, o, ap = []) => ({ x: { doc: `d${k++}`, nom, a_prouver: [...ap] }, lu: l(o) });
+  const bords = () => [doc('2025 - Facture 101 - X.pdf', {}), doc('2025 - Facture 103 - X.pdf', { numero: '103', client: 'C', date: '2025-05-01' })];
+  const manquants = (...plus) => controlesEnsemble([...bords(), ...plus], 2025).manquants;
+  const sansDate = { numero: '102', date: null, dateImprimee: '2/3/2025' }, tordu = { numero: '10277', client: 'B', date: '2025-04-01' };
+  assert.deepEqual(manquants(), ['102']);
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', sansDate, [R.ambigue])), [], 'document sans date, nom d\'accord');
+  assert.deepEqual(manquants(doc('2025 - Facture 109 - X.pdf', sansDate, [R.ambigue, R.nom])), ['102'], 'nom différent');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...sansDate, dateImprimee: '2/3/2024' }, [R.ambigue])), ['102'], 'autre année');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...sansDate, dateImprimee: '31/02/2025' }, [R.date])), ['102'], 'date impossible');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...sansDate, dateImprimee: null }, [R.date])), ['102'], 'date lue deux fois');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', tordu, [R.nom])), [], 'n° déformé');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', tordu, [R.nom]), doc('2025 - Facture 102 - copie 2 - X.pdf', tordu, [R.nom])), [], 'copie identique : un seul document');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...tordu, numero: '150' }, [R.nom])), ['102'], 'autre facture dans ce fichier');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', tordu, [R.nom]), doc('2025 - Facture 102 - copie 2 - X.pdf', { numero: null }, [R.numero])), ['102'], 'deux fichiers, dont un sans n° lu');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', tordu, [R.nom]), doc('2025 - Facture 102 - copie 2 - X.pdf', { ...tordu, date: null }, [R.nom])), ['102'], 'deux fichiers, dont un sans date');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...tordu, numero: '10' }, [R.nom])), ['102'], 'n° lu plus court');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...tordu, date: null, dateImprimee: '2/3/2025' }, [R.nom])), ['102'], 'n° déformé et sans date');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', { ...tordu, date: '2024-04-01' }, [R.nom])), ['102'], 'date hors exercice');
+  assert.deepEqual(manquants(doc('2024 - Facture 102 - X.pdf', tordu, [R.nom])), ['102'], 'nom d\'une autre année');
+  assert.deepEqual(manquants(doc('2025 - Facture 102 - X.pdf', tordu, [R.nom]), doc('2025 - Facture 109 - X.pdf', { ...sansDate, dateImprimee: null }, [R.date, R.nom])), ['102'], 'ce n° est lu ailleurs, sans date');
+  // n° court : « 7 » lu « 75 » alors que la séquence va jusqu'à deux chiffres
+  const court = [doc('2025 - Facture 6 - X.pdf', { numero: '6' }), doc('2025 - Facture 10 - X.pdf', { numero: '10', client: 'C', date: '2025-05-01' }), doc('2025 - Facture 7 - X.pdf', { ...tordu, numero: '75' }, [R.nom])];
+  assert.deepEqual(controlesEnsemble(court, 2025).manquants, ['7', '8', '9']);
+});
+
 test('FCI31d1-7 : jeu documents-fci-ventes (rangerDocuments) : faits, raisons, copies, n° manquants, hors motif, 2e passage sans lecture', async () => {
   const t1 = tableur({}), t2 = tableur({}) + '\n', t3 = modele2({ n: '103' }), t4 = tableur({ n: '102', client: 'CLIENT GAMMA' });
   const textes = { a: t1, b: t2, c: t3, d: t4 };

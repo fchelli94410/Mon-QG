@@ -68,6 +68,9 @@ const lecturesDate = (d) => {
   const [a, b] = [m[1].padStart(2, '0'), m[2].padStart(2, '0')];
   return [...new Set([iso(`${a}/${b}/${m[3]}`), iso(`${b}/${a}/${m[3]}`)].filter((x) => x !== null))];
 };
+/** année certaine d'une date imprimée « a/b/aaaa » dont le jour et le mois restent douteux (lot ventes-portee-1) : au moins une lecture
+ * existe au calendrier ; sinon null @param {string | null} d */
+export const anneeImprimee = (d) => { const l = lecturesDate(d); return l && l.length ? String(d).slice(-4) : null; };
 /** la suite du n° est bien une référence, pas un morceau de n° coupé (lot ventes-lecture-1). Un seul mot :
  * tout, sauf un chiffre collé à des lettres (« 1REF ») ou un mot de moins de 4 signes qui commence par un chiffre. Plusieurs mots : le
  * premier a au moins deux lettres au début, 40 caractères au plus, ni montant ni €, et la date est en chiffres
@@ -181,9 +184,9 @@ export function faitsFactureEmise(f) {
 /** lecture tirée des faits (sans relire le fichier) @param {[string, any][]} faits */
 export function lectureFactureEmise(faits) {
   const f = faits.find(([, v]) => v.champs && v.champs.etiquette === 'facture');
-  if (!f) return { du: null, au: null, numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null, htBasDePage: null };
+  if (!f) return { du: null, au: null, numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null, htBasDePage: null, dateImprimee: null };
   const v = f[1], c = v.champs;
-  return { du: null, au: null, cle: f[0], numero: c.numero, date: v.date ?? null, client: v.tiers_imprime ?? null, reference: v.reference ?? null, ht: c.ht ?? null, tva: c.tva ?? null, ttc: v.montant ?? null, taux: c.taux_centiemes ?? null, htBasDePage: c.ht_bas_de_page ?? null };
+  return { du: null, au: null, cle: f[0], numero: c.numero, date: v.date ?? null, client: v.tiers_imprime ?? null, reference: v.reference ?? null, ht: c.ht ?? null, tva: c.tva ?? null, ttc: v.montant ?? null, taux: c.taux_centiemes ?? null, htBasDePage: c.ht_bas_de_page ?? null, dateImprimee: c.date_imprimee ?? null };
 }
 
 /** contrôle du nom (le nom n'est jamais une source) @param {string} nom @param {any} lu */
@@ -218,6 +221,19 @@ export function controlesEnsemble(lus, an) {
   for (const { x } of lisibles) if (copies.has(x.doc)) x.copie = true;
   const nums = [...new Set(sequence.filter(({ lu }) => lu.date.slice(0, 4) === String(an)).map(({ lu }) => Number(lu.numero)))].sort((a, b) => a - b);
   const manquants = [];
-  for (let i = 1; i < nums.length; i++) for (let k = nums[i - 1] + 1; k < nums[i]; k++) manquants.push(String(k));
+  // lot ventes-portee-1 : un n° de la séquence porté par un document présent n'est pas manquant ; ce document reste « à prouver » :
+  // (a) document sans date certaine, d'année certaine, dont le n° lu est celui du nom ; (b) n° déformé par le scan : un seul document non
+  // copie a ce n° dans son nom (même exercice), son n° lu commence par lui et est plus long que tous ceux de la séquence, sa date est lue
+  // dans l'exercice, et aucun document n'a ce n° lu
+  const presents = lus.filter(({ x }) => !copies.has(x.doc)).map(({ x, lu }) => ({ lu, nom: nomLu(x.nom) }));
+  const chiffresMax = Math.max(0, ...sequence.map(({ lu }) => String(lu.numero).length));
+  const porte = (/** @type {string} */ n) => {
+    if (presents.some(({ lu, nom }) => lu.numero === n && !lu.date && anneeImprimee(lu.dateImprimee) === String(an) && nom && nom.numero === n)) return true;
+    const memes = presents.filter(({ nom }) => nom && nom.numero === n);
+    if (memes.length !== 1 || presents.some(({ lu }) => lu.numero === n)) return false;
+    const { lu, nom } = memes[0], anNom = String((nom && (nom.date || nom.annee)) || '').slice(0, 4), numero = String(lu.numero || '');
+    return anNom === String(an) && String(lu.date || '').slice(0, 4) === String(an) && numero.startsWith(n) && numero.length > Math.max(n.length, chiffresMax);
+  };
+  for (let i = 1; i < nums.length; i++) for (let k = nums[i - 1] + 1; k < nums[i]; k++) if (!porte(String(k))) manquants.push(String(k));
   return { copies: [...copies], manquants };
 }
