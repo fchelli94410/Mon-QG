@@ -46,17 +46,24 @@
 //    distinctif (vendeur ou bien) : 4 lettres au moins, ni mot vide, ni type de bien (acquisitions.types_bien) ; double passage cherché
 //    aussi sur les mots du vendeur de la facture retenue (mots courts compris) ; autre pièce du même vendeur sans date lisible ou au
 //    montant non entier = facture-similaire-illisible ; avoir daté après le 31/12 dans la fenêtre comptée depuis le 31/12 =
-//    avoir-hors-fenetre ; accesseur sur l'objet d'entrée = entree-illisible ; somme du terrain nette des crédits 211 du bien.
+//    avoir-hors-fenetre ; accesseur sur l'objet d'entrée = entree-illisible ; somme du terrain nette des crédits 211 du bien ;
+//  - lot A-5a-2a2c (2e relecture « non » du lot A-5a-2a2b, découpé ; acquisitions-10) : UN principe, UNE fonction (creditLieAuVendeur)
+//    pour avoirs, remboursements en banque et crédits FEC : texte qui contient UN mot distinctif du vendeur de la facture, ou son nom
+//    sans espaces (« ZORGLUBRENO »), = lié ; crédit de banque ou FEC lié, au même compte, au même montant ou 20/21 du même bien, daté
+//    dans l'exercice ou jusqu'à la fenêtre après le 31/12 = remboursement-possible / contre-passation-possible ; lien dont ligne et
+//    lignes divergent (ou lignes non tableau) = paiement-lien-illisible ; « œ » et « æ » lus « oe » et « ae » avant la découpe des mots.
 import { createRequire } from 'node:module';
 import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
-import { net, MOTS_VIDES, TYPES_DEPENSE } from './joindre.js';
+import { net as netJoindre, MOTS_VIDES, TYPES_DEPENSE } from './joindre.js';
 import { MOTS_METIER, pasVendeurDe } from './ecarts.js';
 import { METIERS } from './gerants.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-9';
+export const VERSION_ACQUISITIONS = 'acquisitions-10';
+/** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
+const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
 /** raison de la liste fermée (repérée par le test config ↔ code) @param {string} x */
 const R = (x) => x;
 /** jours de a à b (signé) ; NaN si une date n'est pas AAAA-MM-JJ réelle @param {any} a @param {any} b */
@@ -174,8 +181,11 @@ export function lireFecAcquisitions(fec, journauxOuverture, an, cfg = CFG, fecCo
   return { raisons, ouvInconnus, debits, credits, nuls, transferts, apports, charges };
 }
 
-/** ids des lignes de paiement d'un lien (lignes, sinon ligne) @param {any} x @returns {string[]} */
-const idsDuLien = (x) => (!x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : []);
+/** ids des lignes de paiement d'un lien : lignes, plus ligne si elle n'y est pas (une ligne divergente compte aussi pour le partage)
+ * @param {any} x @returns {string[]} */
+const idsDuLien = (x) => { if (!x) return []; const ls = Array.isArray(x.lignes) ? x.lignes : []; return x.ligne && !ls.includes(x.ligne) ? [...ls, x.ligne] : ls; };
+/** lien illisible (lot A-5a-2a2c, FAIBLE, comme compta/preuves/regularisation.js) : lignes non tableau, ou ligne hors de lignes @param {any} x */
+const lienIllisible = (x) => !!x && ((x.lignes != null && !Array.isArray(x.lignes)) || (Array.isArray(x.lignes) && x.lignes.length > 0 && !!x.ligne && !x.lignes.includes(x.ligne)));
 /** gérant qui a payé en entier (aucune part), sinon null @param {any} x */
 const gerantDuLien = (x) => (x && x.gerant && Array.isArray(x.gerant.faits) && x.gerant.faits.length && x.gerant.part == null ? x.gerant : null);
 // relecture 1 du lot A-5a-2a2 (MOYEN) : seul le champ bien de la pièce est lu (le bien du dossier n'est jamais une source du bien)
@@ -204,6 +214,20 @@ const distinctifVendeur = (m, B, cfg) => { const sing = m.replace(/[sx]$/, ''), 
     && !cfg.suffixes_metier.some((/** @type {string} */ x) => sing.endsWith(x)); };
 /** mots distinctifs d'un vendeur (lot A-5a-2a2b : un avoir au nom plus long ou plus court partage un de ces mots) @param {any} v @param {any} B @param {any} cfg */
 const distinctifsVendeur = (v, B, cfg) => new Set(motsVendeur(v, cfg).filter((m) => distinctifVendeur(m, B, cfg)));
+/**
+ * Principe UNIQUE (lot A-5a-2a2c, GRAVE) pour avoirs, remboursements en banque et crédits FEC : un texte (vendeur d'un avoir, libellé
+ * d'une ligne de banque ou du FEC) est lié au vendeur de la facture s'il contient UN de ses mots distinctifs en mot entier, ou son nom
+ * sans espaces dans le texte sans espaces (« ZORGLUBRENO ») ; sans facture ni mot distinctif : jamais lié par le nom.
+ * @param {any} texte @param {any} facture @param {any} B @param {any} cfg
+ */
+export function creditLieAuVendeur(texte, facture, B, cfg = CFG) {
+  if (!facture) return false;
+  const dF = distinctifsVendeur(facture.vendeur, B, cfg);
+  if (!dF.size) return false;
+  const t = net(texte);
+  if ([...dF].some((m) => ` ${t} `.includes(` ${m} `))) return true;
+  return t.replace(/ /g, '').includes(motsVendeur(facture.vendeur, cfg).join(''));
+}
 /** mots d'un vendeur cherchés pour le double passage : mots courts compris, ni mot vide, ni mot de métier, ni nom d'un bien (MOYEN)
  * @param {any} v @param {any} B @param {any} cfg */
 const motsDoublePassage = (v, B, cfg) => { const metier = new Set(cfg.mots_metier);
@@ -293,40 +317,42 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
       return !!vendeurAcquisition(p.vendeur, l.libelle, B, cfg);
     }); };
   const estFacture = (/** @type {any} */ p) => cfg.types_facture.includes(p.type);
+  /** daté après le 31/12, dans la fenêtre comptée depuis le 31/12 (avoirs et remboursements, même portée) @param {any} d */
+  const apresCloture = (d) => String(d) > `${an}-12-31` && dansFenetre(`${an}-12-31`, d, cfg.fenetre_jours);
   /** relecture 1 (GRAVE) : avoir (type de types_avoir ou montant négatif, tout domaine), daté dans la fenêtre de l'achat ou de la facture,
    * ou non daté, ou (lot A-5a-2a2b, FAIBLE) daté hors fenêtre mais dans l'exercice ; rend les raisons : vendeur qui partage un mot
    * distinctif avec la facture ou nommé dans le libellé = avoir-vendeur ; vendeur sans mot distinctif = avoir-vendeur-inconnu (MOYEN)
    * @param {any} l @param {any} facture @returns {string[]} */
   const raisonsAvoirs = (l, facture) => {
-    const dF = distinctifsVendeur(facture.vendeur, B, cfg);
     /** @type {Set<string>} */ const r = new Set();
     for (const p of ps) {
       if (!(cfg.types_avoir.includes(p.type) || (typeof p.montant === 'number' && p.montant < 0))) continue;
       const dA = distinctifsVendeur(p.vendeur, B, cfg);
       const proche = !dateOk(p.date) || dansFenetre(p.date, l.date, cfg.fenetre_jours) || dansFenetre(p.date, facture.date, cfg.fenetre_jours);
       // correction de la 1re relecture du lot A-5a-2a2b (FAIBLE) : avoir daté après le 31/12, dans la fenêtre comptée depuis le 31/12
-      const apresCloture = String(p.date) > `${an}-12-31` && dansFenetre(`${an}-12-31`, p.date, cfg.fenetre_jours);
-      if (!proche && !String(p.date).startsWith(`${an}-`) && !apresCloture) continue;
+      if (!proche && !String(p.date).startsWith(`${an}-`) && !apresCloture(p.date)) continue;
       if (!dA.size) r.add(R('avoir-vendeur-inconnu'));
-      else if ([...dA].some((m) => dF.has(m)) || !!vendeurAcquisition(p.vendeur, l.libelle, B, cfg)) r.add(proche ? R('avoir-vendeur') : R('avoir-hors-fenetre'));
+      else if (creditLieAuVendeur(p.vendeur, facture, B, cfg) || !!vendeurAcquisition(p.vendeur, l.libelle, B, cfg)) r.add(proche ? R('avoir-vendeur') : R('avoir-hors-fenetre'));
     }
     return [...r];
   };
   /** ligne de banque au crédit, datée près de l'achat ou de la facture, ou non datée : du même montant (relecture 1, MOYEN), ou (lot
    * A-5a-2a2b, MOYEN) de tout montant au même compte ou au nom du vendeur de la facture ; correction de sa 1re relecture (GRAVE 2) :
    * celle-ci datée aussi n'importe où dans l'exercice (même portée que l'avoir et le crédit FEC), montant entier en texte lu, autre
-   * montant illisible = remboursement-montant-illisible @param {any} l @param {any} facture @returns {string[]} */
-  const remboursements = (l, facture) => {
+   * montant illisible = remboursement-montant-illisible @param {any} l @param {any} facture @param {string | null} bien @returns {string[]} */
+  const remboursements = (l, facture, bien) => {
     /** @type {Set<string>} */ const r = new Set();
     for (const b of lignes || []) {
       if (!b) continue;
-      const lie = b.pcg === l.compte || (!!facture && !!vendeurAcquisition(facture.vendeur, b.libelle, B, cfg));
-      const quand = !dateOk(b.date) || dansFenetre(b.date, l.date, cfg.fenetre_jours) || (facture && dansFenetre(b.date, facture.date, cfg.fenetre_jours))
-        || (lie && String(b.date).startsWith(`${an}-`));
-      if (!quand) continue;
       const m = montantLu(b.montant);
+      // lot A-5a-2a2c (GRAVE) : lié = même compte, même montant, nom du vendeur (principe unique) ou crédit 20/21 du même bien
+      const lie = b.pcg === l.compte || m === l.debit - l.credit || creditLieAuVendeur(b.libelle, facture, B, cfg)
+        || (!!bien && commence(b.pcg, cfg.comptes_immobilisation) && B.idDe(b.bien) === bien);
+      const quand = !dateOk(b.date) || dansFenetre(b.date, l.date, cfg.fenetre_jours) || (facture && dansFenetre(b.date, facture.date, cfg.fenetre_jours))
+        || (lie && (String(b.date).startsWith(`${an}-`) || apresCloture(b.date)));
+      if (!quand) continue;
       if (m == null) { if (lie) r.add(R('remboursement-montant-illisible')); }
-      else if (m > 0 && (m === l.debit - l.credit || lie)) r.add(R('remboursement-possible'));
+      else if (m > 0 && lie) r.add(R('remboursement-possible'));
     }
     return [...r];
   };
@@ -435,10 +461,12 @@ export function acquisitionsLmnp(e) {
       piece: /** @type {string | null} */ (null), paiement: /** @type {any} */ (null), statut: 'a-prouver', raisons };
     if (dbl.length) /** @type {any} */ (a).double_passage = dbl.length === 1 ? dbl[0].cle : null;
     // relecture 1 du lot A-5a-2a2 (MOYEN) : remboursement en banque au même montant, contre-passation au FEC (crédit 20/21 du même montant)
-    raisons.push(...P.remboursements(l, retenue));
+    raisons.push(...P.remboursements(l, retenue, bien));
     if (P.similairesIllisibles(l).length) raisons.push(R('facture-similaire-illisible'));
     // lot A-5a-2a2b (MOYEN) : crédit 20/21 partiel du même compte ou au nom du vendeur de la facture retenue
-    if (F.credits.some((/** @type {any} */ c) => c.credit - c.debit === v || c.compte === l.compte || (!!retenue && !!vendeurAcquisition(retenue.vendeur, c.libelle, B, cfg)))) raisons.push(R('contre-passation-possible'));
+    // lot A-5a-2a2c (GRAVE) : principe unique (creditLieAuVendeur) ou crédit 20/21 du même bien
+    if (F.credits.some((/** @type {any} */ c) => c.credit - c.debit === v || c.compte === l.compte || creditLieAuVendeur(c.libelle, retenue, B, cfg)
+      || (!!bien && B.duLibelle(c.libelle) === bien))) raisons.push(R('contre-passation-possible'));
     if (terrain) {
       const ac = actesDuBien(lesActes, bien, B);
       if (!ac.length) raisons.push(R('terrain-acte-absent'));
@@ -468,8 +496,10 @@ export function acquisitionsLmnp(e) {
       else if (!xs.length) raisons.push(R('paiement-absent'));
       else {
         const ids = idsDuLien(xs[0]), g = gerantDuLien(xs[0]);
+        // lot A-5a-2a2c (FAIBLE) : ligne et lignes qui divergent = lien illisible, jamais une des deux prise
+        if (lienIllisible(xs[0])) raisons.push(R('paiement-lien-illisible'));
         // relecture 1 du lot A-5a-2a2 (MOYEN) : un lien qui porte des lignes ET un gérant ne dit pas qui a payé
-        if (ids.length && xs[0].gerant) raisons.push(R('paiement-lien-ambigu'));
+        else if (ids.length && xs[0].gerant) raisons.push(R('paiement-lien-ambigu'));
         else if (ids.length) { a.paiement = { lignes: ids, gerant: null }; raisons.push(...P.raisonsBanque(ids, v, bien, retenue.date)); }
         else if (g) { a.paiement = { lignes: [], gerant: g.source, faits: g.faits }; raisons.push(...P.raisonsGerant(retenue.cle, bien, retenue.date)); }
         else raisons.push(R('paiement-absent'));
