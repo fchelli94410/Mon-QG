@@ -1,0 +1,101 @@
+{
+  "lot": "alertes-4",
+  "objet": "Robots arrêtés exprès : pas de fausse alerte, aucune vraie panne cachée",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agents indépendants a31cae5c49d6d615a et a0f0ff6098139313b",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d33bf720c525217245d1033d38c06b5f5e1da795",
+  "relu": "a4eb1fde861b413ebb8c66cf5a5dde218f7f36d7",
+  "rapport": "docs/lots/LOT-alertes-4-relecture.md",
+  "rapport_sha256": "d0029eb8e2a0c4c612d0d02a43c2cc673dc991ba195332b92bde806ab5df3434",
+  "fin": {
+    "points": [
+      {
+        "demande": "Vérifie que ces arrêts n'ouvrent pas de fausses alertes (11 robots suspendus exprès le 22/12)",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « tous suspendus, sans passage depuis 40 h » et tests/robots-suspendus.test.js « premier passage du matin (6 h 17) »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Les 10 robots de « departs » sont suspendus et pas partis depuis 40 h",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « tous suspendus, sans passage depuis 40 h »"
+      },
+      {
+        "cas": "Mémoire suspendue, dernier passage réussi il y a 9 h",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « premier passage du matin (6 h 17) »"
+      },
+      {
+        "cas": "La date de fin de la suspension est passée et le robot ne repart pas",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « date de fin passée »"
+      },
+      {
+        "cas": "Un robot PAS dans la liste (Sauvegarde) ne passe plus",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « robot hors de la liste »"
+      },
+      {
+        "cas": "Une alerte était déjà ouverte avant la mise en ligne de la suspension (Mémoire à 6 h 17, ou « ne part plus »)",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « alertes ouvertes avant la suspension »"
+      },
+      {
+        "cas": "Robot suspendu dont le dernier passage est en ÉCHEC",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « un vrai échec reste rouge »"
+      },
+      {
+        "cas": "Robot rallumé et reparti, encore dans la liste, puis arrêté de nouveau",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « rallumé : « suspendu » jusqu’au premier départ » et tests/robots-suspendus.test.js « rallumé, vu reparti, puis en panne »"
+      },
+      {
+        "cas": "Robot rallumé, pas encore reparti",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « rallumé : « suspendu » jusqu’au premier départ »"
+      },
+      {
+        "cas": "Tri suspendu : un seul passage interne par jour lit les robots (6 h 17)",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « tri suspendu : état des robots lisible 26 h »"
+      },
+      {
+        "cas": "Écran /compta « À jour au » pour un robot suspendu",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « écran /compta et mesure des fiches »"
+      },
+      {
+        "cas": "Tri suspendu, mais un tri interne de Vercel a raté",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « un vrai échec reste rouge » : tri interne raté"
+      },
+      {
+        "cas": "Mesure des fiches de plus de 36 h, robot des Fiches suspendu",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « écran /compta et mesure des fiches »"
+      },
+      {
+        "cas": "Liste absente, date de fin absente ou illisible",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « liste absente, sans raison, sans dates ou illisible »"
+      },
+      {
+        "cas": "Nom de fichier mal écrit dans la liste, ou date de fin à plus de 31 jours du début",
+        "fait": true,
+        "preuve": "tests/robots-suspendus.test.js « vraie liste : robots existants et programmés »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/robots-suspendus.test.js « GitHub illisible » : « inconnu », la suspension ne le cache pas",
+      "service_sature": "tests/departs-robots.test.js « arrêté depuis 31 h » : toujours un seul appel à GitHub pour tous",
+      "donnee_absente": "tests/robots-suspendus.test.js « liste absente, sans raison, sans dates ou illisible » : aucune suspension"
+    },
+    "tests": "Suite complète le 22/12 à 23 h 45 sur le même code fusionné avec recette : 7024 tests, 0 échec, 140 sautés, eslint et tsc à 0 erreur. Avant : suite complète sur 50fefacc : 1 échec (exemple de réglages sans la nouvelle clé), corrigé ; ensuite les 268 tests qui lisent ces fichiers : 0 échec ; eslint et tsc à 0 erreur ; la recette relance tout",
+    "retour_arriere": "vider la liste « suspendus » ou git revert du lot",
+    "controle_en_ligne": "Après le tri interne de 6 h 17 : robots:etat porte « suspendu » pour les robots de la liste, et aucune alerte « ne part plus » ni « Mémoire » n'est ouverte"
+  }
+}

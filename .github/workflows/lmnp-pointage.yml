@@ -1,6 +1,8 @@
 # Pointage bancaire LMNP : chaque débit des comptes des biens doit avoir un justificatif dans OneDrive.
 # Le 10 de chaque mois (relevés arrivés vers le 5), ou à la demande. Résultat affiché dans l'outil LMNP.
 name: Pointage bancaire LMNP
+# 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
+run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.dump && ' · diagnostic' || '' }}
 on:
   # 18/12/2026 : passage du 10 de chaque mois COUPÉ (étape 0 de docs/PLAN-RECONSTRUCTION.md, ordre de Franck) ; à la demande seulement.
   workflow_dispatch:
