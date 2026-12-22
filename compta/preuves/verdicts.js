@@ -11,11 +11,13 @@
 //  - « a-prouver » : sinon, avec la raison (pièce au montant non reliée et la raison du lien manqué, ou aucune pièce au montant).
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
 import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
+import { jugerParContrat } from './contrat-loyer.js';
 
 // verdicts-2 (lot A-16) : champs ajoutés pour le jeu « classement » : montant_ocr et biens (reliee), domaines (reliee, perso),
 // contrepartie (annule) ; un seul calcul : le classement lit ces champs, jamais les pièces
 // verdicts-3 (lot A26c) : les lignes classées « lmnp » sont jugées aussi (règle 4 : document ET banque)
-export const VERSION_VERDICTS = 'verdicts-3';
+// verdicts-4 (lot A26d) : une ligne sans pièce reliée, classée par une règle liée à un contrat, est jugée sur ce contrat
+export const VERSION_VERDICTS = 'verdicts-4';
 /** types de ligne jugés : pièce attendue, et charge ou recette classée LMNP par sa règle (lot A26c) */
 export const TYPES_JUGES = ['piece', 'lmnp'];
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
@@ -30,12 +32,13 @@ const euros = (/** @type {number} */ c) => `${(Math.abs(c) / 100).toFixed(2).rep
 const decrit = (/** @type {any} */ p) => `${p.vendeur} du ${p.date} (${euros(p.montant)})`;
 
 /**
- * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string, type?: string|null }[]} lignes
+ * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string, type?: string|null, regle?: string|null }[]} lignes
  * @param {{ piece: string, ligne: string|null, lignes?: string[], regle?: string|null, raison?: string|null }[]} liens
  * @param {{ cle: string, domaine?: string, vendeur?: any, date?: any, montant?: any, type?: any }[]} pieces
+ * @param {Record<string, any>} [contrats] lot A26d : règle → contrat de loyer (api/_compta_contrats.js)
  * @returns {{ version: string, compte: Record<string, number>, verdicts: { ligne: string, verdict: string, raison: string, pieces: string[] }[] }}
  */
-export function jugerLignes(lignes, liens, pieces) {
+export function jugerLignes(lignes, liens, pieces, contrats = {}) {
   const lisible = (/** @type {any} */ l) => l && Number.isInteger(l.montant) && !Number.isNaN(jour(l.date));
   const ls = (lignes || []).filter(lisible);
   const pc = new Map((pieces || []).map((p) => [p.cle, p]));
@@ -67,6 +70,8 @@ export function jugerLignes(lignes, liens, pieces) {
         return { ligne: l.id, verdict: 'annule', raison: `achat du ${d.date} remboursé le ${r.date} (${euros(l.montant)}, même marchand, même compte) : solde nul`, pieces: [], contrepartie: c[0].id };
       }
     }
+    // lot A26d : règle liée à un contrat (aucune pièce reliée) : le contrat seul juge, jamais le chemin des pièces
+    if (l.regle && contrats && Object.prototype.hasOwnProperty.call(contrats, l.regle)) return jugerParContrat(l, contrats[l.regle], ls);
     // pièces au montant (signe opposé) dont la fenêtre −10/+60 (+90 avis d'impôt) contient la ligne, non reliées
     const au = (pieces || []).filter((p) => Number.isInteger(p.montant) && p.montant === -l.montant && p.date && raisonLien.has(p.cle)
       && (() => { const j = jour(l.date_achat || l.date) - jour(String(p.date)); return j >= -AVANT_J && j <= apresDe(p); })());
