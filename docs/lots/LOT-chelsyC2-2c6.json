@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2c6",
+  "objet": "effectifs du 2033-E à zéro prouvé par l'absence de tout compte du personnel",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7d018f9e4fdcca98530330ea79b30a214c23335c",
+  "relu": "707263bc04a2f7666132648326236ffaa936d120",
+  "rapport": "docs/lots/LOT-chelsyC2-2c6-relecture.md",
+  "rapport_sha256": "e430f06dcd7a795e4628266639de1b17062c480f075925c38aaa93cd528dba08"
+}
