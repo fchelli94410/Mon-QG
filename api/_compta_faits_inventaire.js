@@ -7,6 +7,10 @@ import { inventaireEntite, VERSION_INVENTAIRE } from '../compta/faits/inventaire
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { empreinteConfig } from '../compta/faits/classement.js';
 import { annuelsControles } from './_compta_faits_documents.js';
+import { LIASSE_IS } from './_config.js';
+import { createRequire } from 'node:module';
+const req = createRequire(import.meta.url);
+const JOURNAL = req('../config/journal-entites.json');
 
 export const nomJeuInventaire = (/** @type {string} */ entite) => `inventaire-${String(entite).toLowerCase()}`;
 
@@ -33,18 +37,21 @@ export async function rangerInventaireEntite(an, entite, d) {
   const titres = titresDe(an, cfg.inventaire, annuels);
   const cessions = cessionsDe(an, cfg.inventaire, annuels);
   const fecN1 = await fecDe(an - 1, entite, d.faits);
+  // lot FCI-32ter-1 : plaquette N-1 du cabinet (jeu liasse-<entité> N-1) si le réglage pieces.<E>.liasse_precedente existe
+  const avecLiasse = !!(JOURNAL.pieces && JOURNAL.pieces[entite] && JOURNAL.pieces[entite].liasse_precedente);
+  const liasseN1 = avecLiasse ? await d.faits.jeuActif(`liasse-${String(entite).toLowerCase()}`, an - 1) : null;
   const r = inventaireEntite({ an, ecritures, refus, comptesTotalLu: Object.keys((d.gl && d.gl.totaux) || {}),
-    ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, titres, fecN1: fecN1 && fecN1.lignes, totauxGl: (d.gl && d.gl.totaux) || null, conventions, cessions });
+    ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, titres, fecN1: fecN1 && fecN1.lignes, ...(avecLiasse ? { liasseN1: liasseN1 ? liasseN1.valeur : null, reglesLiasse: LIASSE_IS } : {}), totauxGl: (d.gl && d.gl.totaux) || null, conventions, cessions });
   if (r.erreurs.length) return { ok: false, erreurs: r.erreurs, compteurs: r.compteurs };
   const nom = nomJeuInventaire(entite);
   const contenu = {
     regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2 puis v3 avec libellés des comptes) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée », ou erreur (jeu non rangé, robot rouge) si l\'entité compare ses à-nouveaux) ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice ; titres : une opération de l\'historique contrôlé du compte-titres de même date, type, frais et net par pièce d\'achat ou de vente, prix unitaire et compte de frais non validés, en notes) ; soldes de l\'exigence 32 quater (config inventaire.soldes) : total imprimé contrôlé par Σ des écritures ; compte courant prouvé par le rapport spécial des conventions contrôlé de la société liée (lien lu des deux côtés : mots du libellé du compte dans la dénomination du rapport, une seule phrase de solde au nom de l\'entité, créditeur = solde débiteur de l\'entité, au centime, REFERENCE règle 16), sinon à prouver avec l\'état de sa pièce ; produit de cession de titres (soldes.plusValue) prouvé par le relevé annuel des cessions contrôlé et l\'historique du compte-titres (cession = vente un pour un, coût = un achat de l\'exercice, solde = gains imprimés + frais des opérations cédées, compte titres soldé, pièces du compte titres prouvées) ; intérêts de comptes courants (rubrique à preuve interets-conventions, soldes.interets) prouvés par les intérêts imprimés pour l\'entité dans les rapports des conventions contrôlés (pièce du 31/12, une ligne par société nommée au libellé = intérêts imprimés au centime, aucune autre écriture des deux comptes, solde = Σ des intérêts imprimés, intérêts imprimés sans écriture : à vérifier) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
-    version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), ...(r.soldes ? { soldes: r.soldes } : {}), ...(r.titresAppli ? { titresAppli: r.titresAppli } : {}), ...(r.plusValueAppli ? { plusValueAppli: r.plusValueAppli } : {}), compteurs: r.compteurs,
+    version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, ...(avecLiasse ? { liasse_n1: liasseN1 ? liasseN1.cle : null } : {}), config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), ...(r.liasseN1 ? { liasse_n1_cases: r.liasseN1 } : {}), ...(r.soldes ? { soldes: r.soldes } : {}), ...(r.titresAppli ? { titresAppli: r.titresAppli } : {}), ...(r.plusValueAppli ? { plusValueAppli: r.plusValueAppli } : {}), compteurs: r.compteurs,
   };
   const actif = await d.faits.jeuActif(nom, an);
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
   const ecrites = actif && actif.cle === jeu[0] ? 0 : (await d.faits.ajouter([jeu, [cleFin(nom, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_INVENTAIRE, compteurs: r.compteurs }]])).ecrites;
-  return { ok: true, erreurs: [], compteurs: r.compteurs, ecrites };
+  return { ok: true, erreurs: [], compteurs: r.compteurs, ecrites, ...(r.liasseN1 ? { liasseN1: { lue: r.liasseN1.lue, raison: r.liasseN1.raison } } : {}) };
 }
 
 /**

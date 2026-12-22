@@ -23,8 +23,9 @@ const MAX_ENVOI = 2_500_000;
 export const MAX_PDF = 3_000_000;
 
 /** dossier et motif d'une sorte de pièce d'une entité pour l'exercice (null si absents) */
-export function reglagesPiece(/** @type {string} */ entite, /** @type {number} */ an, /** @type {string} */ sorte, cfg = JOURNAL) {
-  const e = cfg.pieces && cfg.pieces[entite], p = e && e[sorte];
+export function reglagesPiece(/** @type {string} */ entite, /** @type {number} */ an, /** @type {string} */ sorte, cfg = JOURNAL, cle = sorte) {
+  // lot FCI-32ter-1 : plaquette de l'exercice précédent (sorte « liasse », réglage pieces.<E>.liasse_precedente) ; même lecteur, même jeu
+  const e = cfg.pieces && cfg.pieces[entite], p = e && e[cle];
   if (!e || !p || !Object.hasOwn(VERSIONS, sorte)) return null;
   const sub = (/** @type {string} */ s) => String(s).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an));
   // lot C2-SCI-A : comptes annuels des SCI = un dossier par SCI, chemin complet depuis la racine du OneDrive (hors racine de l'entité)
@@ -42,14 +43,15 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
 /**
  * @param {string} at @param {number} an @param {string} entite @param {string} sorte
  * @param {{ pieces?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, precedente?: boolean, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
  */
 export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const E = String(entite || '').toUpperCase();
   if (!/^[A-Z][A-Z0-9]{1,19}$/.test(E)) return { ok: false, erreur: 'entité illisible' };
   if (!Object.hasOwn(VERSIONS, sorte)) return { ok: false, erreur: 'sorte de pièce inconnue' };
-  const r = d.reglages === undefined ? reglagesPiece(E, an, sorte) : d.reglages;
+  if (d.precedente && sorte !== 'liasse') return { ok: false, erreur: 'plaquette précédente : sorte liasse seulement' };
+  const r = d.reglages === undefined ? reglagesPiece(E, an, sorte, JOURNAL, d.precedente ? 'liasse_precedente' : sorte) : d.reglages;
   if (!r) return { ok: false, erreur: 'réglages de la pièce absents (config/journal-entites.json › pieces)' };
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
