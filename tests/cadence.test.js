@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { LUS_EN_LIGNE, aConstruire, attendre, sansEffet } from '../scripts/cadence.mjs';
@@ -134,13 +134,17 @@ test('Vercel : copie courte (10 commits) : la dernière version réussie est ré
 test('la liste « sans effet » ne contient rien de ce que l’appli lit ou importe', () => {
   for (const f of ['api/home.js', 'compta/x.js', 'config/x.json', 'public/index.html', 'pc/seance.mjs', 'robots/x.mjs', 'outils/x', 'vercel.json', 'package.json', 'package-lock.json', 'CLAUDE.md.js', 'xdocs/a.md', ...LUS_EN_LIGNE]) assert.equal(sansEffet(f), false, f);
   for (const f of ['docs/lots/LOT-1.json', 'tests/a.test.js', 'scripts/cadence.mjs', '.github/workflows/recette.yml', '.claude/x', 'CLAUDE.md']) assert.equal(sansEffet(f), true, f);
-  const lus = new Set();
-  const voir = (/** @type {string} */ d) => { for (const e of readdirSync(join(RACINE, d), { withFileTypes: true })) {
-    if (e.name === 'node_modules') continue;
-    if (e.isDirectory()) voir(`${d}/${e.name}`);
-    else if (/\.m?js$/.test(e.name)) for (const m of lire(`${d}/${e.name}`).matchAll(/(?:from |import\(|require\(|URL\(|join\([^)\n]*?|readFileSync\()\s*['"`](?:\.{1,2}\/)*((?:docs|tests|scripts|\.github|\.claude)\/[^'"`]+)['"`]/g)) lus.add(`${d}/${e.name} : ${m[1]}`);
-  } };
-  for (const d of ['api', 'compta', 'config', 'robots']) voir(d);
+  // tout api/, compta/ et config/, plus ce qu'ils importent ailleurs (robots/, pc/) ; un robot GitHub que l'appli n'importe pas n'est pas en ligne
+  const lus = new Set(), file = /** @type {string[]} */ ([]), faits = new Set();
+  const ranger = (/** @type {string} */ d) => { for (const e of readdirSync(join(RACINE, d), { withFileTypes: true })) { if (e.name === 'node_modules') continue; if (e.isDirectory()) ranger(`${d}/${e.name}`); else if (/\.m?js$/.test(e.name)) file.push(`${d}/${e.name}`); } };
+  for (const d of ['api', 'compta', 'config']) ranger(d);
+  for (let f = file.pop(); f; f = file.pop()) {
+    if (faits.has(f)) continue; faits.add(f);
+    const texte = lire(f);
+    for (const m of texte.matchAll(/(?:from |import\(|require\(|URL\(|join\([^)\n]*?|readFileSync\()\s*['"`](?:\.{1,2}\/)*((?:docs|tests|scripts|\.github|\.claude)\/[^'"`]+)['"`]/g)) lus.add(`${f} : ${m[1]}`);
+    for (const m of texte.matchAll(/(?:from |import )\s*['"](\.{1,2}\/[^'"]+\.m?js)['"]|import\(\s*['"](\.{1,2}\/[^'"]+\.m?js)['"]/g)) { const cible = join(dirname(f), m[1] || m[2]); if (existsSync(join(RACINE, cible))) file.push(cible); }
+  }
+  assert.ok([...faits].some((f) => f.startsWith('robots/')) && [...faits].some((f) => f.startsWith('pc/')), 'les imports hors de api/ sont suivis');
   const vus = [...lus].map((x) => x.split(' : ')[1]);
   assert.deepEqual([...lus].filter((x) => sansEffet(x.split(' : ')[1])), [], 'lu en ligne : à mettre dans LUS_EN_LIGNE');
   assert.ok(LUS_EN_LIGNE.every((f) => vus.includes(f)), 'la recherche voit bien les documents lus');
