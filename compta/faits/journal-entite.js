@@ -249,7 +249,7 @@ export function journalEntite(e) {
     }
   }
   // lot FCI-B3-78a-3a : écritures de ventes de l'appli depuis les factures émises lues (option ventes)
-  if (cfg.ventes) ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv });
+  if (cfg.ventes) ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !e.fec.length });
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
   // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
@@ -360,6 +360,9 @@ export function controlerVentes(cfg) {
   if (!V || typeof V !== 'object') return ['ventes : objet attendu'];
   if (!/^[A-Z0-9]{2,6}$/.test(String(V.journal || ''))) err.push('ventes.journal : code de journal attendu');
   for (const k of ['client', 'tva_attente', 'tva_collectee']) if (!num(V[k])) err.push(`ventes.${k} : numéro de compte attendu`);
+  if (!/^[A-Z0-9]{2,6}$/.test(String(V.journal_tva || ''))) err.push('ventes.journal_tva : code de journal attendu');
+  if (!Array.isArray(V.regles) || !V.regles.length) err.push('ventes.regles : au moins une règle attendue');
+  for (const r of Array.isArray(V.regles) ? V.regles : []) if (String((cfg.contreparties || {})[r]) !== String(V.client)) err.push(`ventes.regles.${r} : règle dont la contrepartie n'est pas ventes.client`);
   const codes = new Set(Object.values((cfg.aux_libelle && cfg.aux_libelle.alias) || {}));
   if (!V.produits || typeof V.produits !== 'object' || !Object.keys(V.produits).length) err.push('ventes.produits : au moins un client attendu');
   for (const [a, c] of Object.entries(V.produits || {})) {
@@ -378,37 +381,80 @@ const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de 
  * jambe 706 « à prouver ». Statut fixe sur la TVA collectée (virement de l'attente au lot 78a-3b). Modifie od et statuts.
  * À-nouveau sur un compte 418 (factures à établir de N-1, PCG) : statut sur ce compte et tous les 706 (produit peut-être déjà constaté
  * en N-1 : extourne non vérifiée ici, jamais déduite).
- * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[] }} o
+ * Lot FCI-B3-78a-3b : TVA de chaque facture écrite virée de l'attente à la TVA collectée à chaque encaissement relié (CGI art.
+ * 269-2-c), montant en cumul arrondi au centime ; statuts (a) ligne non reliée, (b) reliée sans VE, (c) à-nouveau d'attente ou FEC
+ * absent, (d) facture non soldée par des lignes reliées, (e) encaissé > TTC.
+ * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[], lignes?: any[], fecAbsent?: boolean }} o
  */
-function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [] }) {
+function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lignes = [], fecAbsent = false }) {
   const err = controlerVentes(cfg);
-  const V = cfg.ventes, P = V.produits || {}, tous = [String(V.client), ...Object.values(P).map(String), String(V.tva_attente)];
+  const V = cfg.ventes, P = V.produits || {}, tous = [String(V.client), ...Object.values(P).map(String), String(V.tva_attente), String(V.tva_collectee)];
   if (err.length) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `configuration des ventes invalide : ${err.join(' ; ')}`, comptes: tous }); return; }
   const fae = [...new Set(/** @type {any[]} */ (ouverture).map((x) => String(x.compte)).filter((c) => c.startsWith('418')))];
   if (fae.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures à établir d\'ouverture (418) : produit de N-1 peut-être facturé en N, extourne non vérifiée', comptes: [...fae, ...Object.values(P).map(String)] });
-  statuts.push({ quoi: 'TVA collectée', statut: 'a-prouver', raison: 'TVA collectée : exigible à l\'encaissement (CGI art. 269-2-c), virement de l\'attente à la date du crédit au lot 78a-3b', comptes: [String(V.tva_attente), String(V.tva_collectee)] });
-  if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); return; }
+  const tvaC = [String(V.tva_attente), String(V.tva_collectee)];
+  const tvaS = (/** @type {string} */ raison) => statuts.push({ quoi: 'TVA collectée', statut: 'a-prouver', raison, comptes: tvaC });
+  // (c) TVA en attente de N-1 (factures N-1 encaissées en N : non lues ici) ou à-nouveaux inconnus
+  if (fecAbsent) tvaS('TVA collectée : à-nouveaux inconnus (FEC de l\'exercice précédent absent), TVA en attente d\'ouverture non vérifiée');
+  else if (/** @type {any[]} */ (ouverture).some((x) => String(x.compte) === String(V.tva_attente))) tvaS('TVA collectée : TVA en attente à l\'ouverture (factures de N-1 encaissées en N) non virée par l\'appli');
+  // lignes d'encaissement des règles de ventes de l'exercice, après les déclassements (alias, plan de comptes), annulées exclues
+  const enc = /** @type {any[]} */ (lignes).filter((l) => !l.annulee && (V.regles || []).includes(l.regle) && String(l.date || '').slice(0, 4) === String(an));
+  if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); tvaEncaissee([]); return; }
   for (const m of ventes.manques || []) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `factures émises : ${m}`, comptes: tous });
   const alias = (cfg.aux_libelle && cfg.aux_libelle.alias) || {};
   const clients = Object.fromEntries(Object.entries(alias).filter(([, c]) => P[c] !== undefined));
   const fs = /** @type {any[]} */ (ventes.factures || []).filter((f) => String(f.date || '').slice(0, 4) === String(an));
   if (!fs.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
   const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  /** @type {any[]} */ const ecrites = [];
   for (const f of fs) {
     const noms = aliasTrouves(f.client, clients), codes = [...new Set(noms.map((x) => clients[x]))];
-    if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente)] : tous }); continue; }
+    if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
     if (codes.length !== 1) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: `vente : client non relié (${codes.length ? 'plusieurs clients' : 'aucun client'} de la configuration dans le client imprimé)`, comptes: tous }); continue; }
     if (![f.ttc, f.ht, f.tva].every(Number.isInteger) || f.ht + f.tva !== f.ttc) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: 'vente : montants de la facture non lus', comptes: tous }); continue; }
     const aux = codes[0], produit = String(P[aux]);
     const lib = gl && gl.totaux && gl.totaux[produit] ? majuscules(gl.totaux[produit].lib) : '';
     const libOk = noms.some((x) => clients[x] === aux && lib.includes(majuscules(x)));
     const preuve = `${f.cle} ; ${RAISON_RATTACHEMENT}`;
+    ecrites.push(f);
     od.push({ journal: V.journal, date: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',
       lignes: [
         { compte: String(V.client), aux, auxLib: noms.find((x) => clients[x] === aux), debit: f.ttc, credit: 0, statut: 'prouve', preuve, lettrage: f.numero },
         { compte: produit, debit: 0, credit: f.ht, statut: libOk ? 'prouve' : 'a-prouver', ...(libOk ? { preuve } : { raison: 'vente : nom du client absent du libellé du compte au grand livre du cabinet' }) },
         ...(f.tva ? [{ compte: String(V.tva_attente), debit: 0, credit: f.tva, statut: 'prouve', preuve }] : [])
       ] });
+  }
+  tvaEncaissee(ecrites);
+
+  /** @param {any[]} ecr factures écrites en VE */
+  function tvaEncaissee(ecr) {
+    const parCle = new Map(ecr.map((f) => [String(f.cle), f]));
+    /** @type {Map<string, any[]>} */ const parFacture = new Map();
+    let nonReliees = 0, sansVe = 0;
+    for (const l of enc) {
+      if (l.statut !== 'reliee') { nonReliees++; continue; }
+      const f = parCle.get(String(l.preuve || ''));
+      if (!f) { sansVe++; continue; }
+      const t = parFacture.get(f.cle) || []; t.push(l); parFacture.set(f.cle, t);
+    }
+    if (nonReliees) tvaS(`TVA collectée : ${nonReliees} encaissement(s) de vente non relié(s) à une facture : TVA non virée`);
+    if (sansVe) tvaS(`TVA collectée : ${sansVe} encaissement(s) relié(s) à une facture sans écriture de vente de l'appli : TVA non virée`);
+    for (const f of ecr) {
+      if (!f.tva) continue;
+      const ls = (parFacture.get(f.cle) || []).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
+      const total = ls.reduce((t, l) => t + Number(l.montant), 0);
+      if (total > f.ttc) { tvaS(`TVA collectée : facture ${f.numero} : encaissements reliés supérieurs au TTC, TVA non virée`); continue; }
+      let cumul = 0, vire = 0;
+      for (const l of ls) {
+        cumul += Number(l.montant);
+        // convention écrite : cumul arrondi au centime (moitié vers le haut), aucune source officielle propre au prorata d'un acompte
+        const m = Math.floor((cumul * f.tva) / f.ttc + 0.5) - vire;
+        vire += m;
+        if (m > 0) od.push({ journal: V.journal_tva, date: l.date, piece: f.numero, lib: `TVA exigible à l'encaissement, facture ${f.numero}`, source: `tva-enc-${f.numero}-${l.id}`, statut: 'prouve',
+          lignes: [{ compte: String(V.tva_attente), debit: m, credit: 0, statut: 'prouve', preuve: `${f.cle} ${l.id} ; prorata cumulé arrondi au centime` }, { compte: String(V.tva_collectee), debit: 0, credit: m, statut: 'prouve', preuve: `${f.cle} ${l.id} ; prorata cumulé arrondi au centime` }] });
+      }
+      if (total < f.ttc) tvaS(`TVA collectée : facture ${f.numero} non soldée par des lignes reliées (reste dû ${f.ttc - total} centimes) : créance au 31/12 ou paiement non relié, à prouver`);
+    }
   }
 }
 

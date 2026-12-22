@@ -84,38 +84,40 @@ const M = new Date('2024-03-01T00:00:00Z');
 const pdf = Buffer.from('%PDF attestation inventée'), pdf2 = Buffer.from('%PDF autre inventée');
 const sha = (/** @type {Buffer} */ b) => createHash('sha256').update(b).digest('hex');
 const SIG = { sha256: sha(pdf), date_vue: '2024-02-01', source: 'vue à l\'image (test inventé)' };
+// lot C2-FG1a-3 : la pièce est classée par son nom actuel (motifs passés au jeu)
+const MOTIFS = { attestation: /^2024-\d\d-\d\d - Attestation détention du capital 2023 - .+\.pdf$/, statuts: /^\d{4}-\d\d-\d\d - Statuts modifiés - .+\.pdf$/ };
 const piece = (/** @type {string} */ t, b = pdf) => faitsPiece('jur', { texte: t, nom: '2024-02-01 - Attestation détention du capital 2023 - Exemple.pdf', id: 'A', empreinte: sha(b) });
 
 test('FG1a1-3 : jeu : lue si SIREN, exercice et signature vue concordent ; sinon à prouver, et attestation null', () => {
-  const ok = jeuPieces('jur', 'EX', AN, [piece(texte())], M, [], { siren_entite: SIREN, signes: [SIG] }).jeu[1];
-  assert.deepEqual(ok.a_prouver, []);
+  const ok = jeuPieces('jur', 'EX', AN, [piece(texte())], M, [], { siren_entite: SIREN, signes: [SIG], motifs: MOTIFS }).jeu[1];
+  assert.deepEqual(ok.a_prouver.filter((/** @type {string} */ x) => !/^statuts/.test(x)), []); // lot C2-FG1a-3 : statuts jugés à part
   assert.equal(ok.attestation.parts, 100); assert.equal(ok.attestation.signature_vue_le, '2024-02-01'); assert.equal('signee_le' in ok.attestation, false);
   assert.deepEqual(ok.attestation.associes.map((/** @type {any} */ a) => [a.forme, a.parts, a.pct]), [['physique', 98, 980], ['morale', 2, 20]]);
   const ap = (/** @type {any} */ lus, /** @type {any} */ cfg, /** @type {RegExp} */ re, an = AN) => { const j = jeuPieces('jur', 'EX', an, lus, M, [], cfg).jeu[1]; assert.equal(j.attestation, null); assert.match(j.a_prouver.join(' | '), re); };
-  ap([piece(texte())], { siren_entite: '999999999', signes: [SIG] }, /SIREN imprimé différent/);
-  ap([piece(texte())], { siren_entite: SIREN, signes: [SIG] }, /autre exercice/, 2022);
-  ap([piece(texte())], { siren_entite: SIREN, signes: [] }, /signature non vue/);
-  ap([piece(texte())], { siren_entite: SIREN, signes: [{ ...SIG, date_vue: '2023-12-31' }] }, /signature non vue/);
-  ap([piece(texte())], { siren_entite: SIREN, signes: [{ ...SIG, date_vue: '2025-01-01' }] }, /signature non vue/);
-  ap([piece(texte())], { siren_entite: SIREN, signes: [{ ...SIG, source: ' ' }] }, /signature non vue/);
-  ap([piece(texte()), piece(texte(), pdf2)], { siren_entite: SIREN, signes: [SIG] }, /deux attestations ou plus/);
-  ap([], { siren_entite: SIREN, signes: [SIG] }, /non rangée/);
-  ap([piece(texte({ p1: '97' }))], { siren_entite: SIREN, signes: [SIG] }, /attestation : .*somme des parts/);
+  ap([piece(texte())], { siren_entite: '999999999', signes: [SIG], motifs: MOTIFS }, /SIREN imprimé différent/);
+  ap([piece(texte())], { siren_entite: SIREN, signes: [SIG], motifs: MOTIFS }, /autre exercice/, 2022);
+  ap([piece(texte())], { siren_entite: SIREN, signes: [], motifs: MOTIFS }, /signature non vue/);
+  ap([piece(texte())], { siren_entite: SIREN, signes: [{ ...SIG, date_vue: '2023-12-31' }], motifs: MOTIFS }, /signature non vue/);
+  ap([piece(texte())], { siren_entite: SIREN, signes: [{ ...SIG, date_vue: '2025-01-01' }], motifs: MOTIFS }, /signature non vue/);
+  ap([piece(texte())], { siren_entite: SIREN, signes: [{ ...SIG, source: ' ' }], motifs: MOTIFS }, /signature non vue/);
+  ap([piece(texte()), piece(texte(), pdf2)], { siren_entite: SIREN, signes: [SIG], motifs: MOTIFS }, /deux attestations ou plus/);
+  ap([], { siren_entite: SIREN, signes: [SIG], motifs: MOTIFS }, /non rangée/);
+  ap([piece(texte({ p1: '97' }))], { siren_entite: SIREN, signes: [SIG], motifs: MOTIFS }, /attestation : .*somme des parts/);
 });
 
 test('FG1a1-4 : serveur : fait rangé en base (texte_sha, champs plats) ; signature ajoutée ensuite = refus levé sans relire le PDF', async () => {
   const faits = creerFaits(stockageMemoire());
-  const reg = (/** @type {any[]} */ signes) => ({ dossier: 'R/221', motif: /^2024-\d\d-\d\d - Attestation détention du capital 2023 - .+\.pdf$/, jur: { siren_entite: SIREN, signes } });
+  const reg = (/** @type {any[]} */ signes) => ({ dossier: 'R/221', motif: MOTIFS.attestation, jur: { siren_entite: SIREN, signes, motifs: MOTIFS } });
   const fichiers = [{ nom: '2024-02-01 - Attestation détention du capital 2023 - Exemple.pdf', id: 'A' }, { nom: '2024-02-01 - Autre.pdf', id: 'B' }];
   const d = (/** @type {any[]} */ s, m = M) => ({ faits, reglages: reg(s), lister: async () => fichiers, telecharger: async () => pdf, maintenant: m });
   const r1 = await rangerPiecesEntite('j', AN, 'EX', 'jur', {}, d([]));
   assert.equal(r1.ok, true); assert.equal(r1.pieces, 1); assert.equal(r1.aLire.length, 1);
   const r2 = await rangerPiecesEntite('j', AN, 'EX', 'jur', { pieces: [{ id: 'A', empreinte: sha(pdf), texte: texte() }] }, d([]));
-  assert.equal(r2.ok, true); assert.equal(r2.lus, 1); assert.equal(r2.aProuver, 1);
+  assert.equal(r2.ok, true); assert.equal(r2.lus, 1); assert.equal(r2.aProuver, 2); // signature non vue + statuts non rangés (lot C2-FG1a-3)
   const j1 = await faits.jeuActif('jur-ex', AN);
   assert.equal(j1.valeur.attestation, null); assert.match(j1.valeur.a_prouver.join(), /signature non vue/);
   const r3 = await rangerPiecesEntite('j', AN, 'EX', 'jur', {}, d([SIG], new Date('2024-03-02T00:00:00Z')));
-  assert.equal(r3.ok, true); assert.equal(r3.lus, 0); assert.equal(r3.aProuver, 0);
+  assert.equal(r3.ok, true); assert.equal(r3.lus, 0); assert.equal(r3.aProuver, 1); // statuts non rangés seulement
   const j2 = await faits.jeuActif('jur-ex', AN);
   assert.equal(j2.valeur.attestation.capital, 1000000);
   // champs plats : textes ou entiers seulement
@@ -125,11 +127,11 @@ test('FG1a1-4 : serveur : fait rangé en base (texte_sha, champs plats) ; signat
 test('FG1a1-5 : réglages : branche « jur » explicite ; config CHELSY ; version du lecteur ; robot saute « jur » sans réglage', async () => {
   const cfg = JSON.parse(readFileSync(new URL('../config/journal-entites.json', import.meta.url), 'utf8'));
   const r = reglagesPiece('CHELSY', 2025, 'jur', cfg);
-  assert.ok(r && r.jur && r.motif instanceof RegExp && r.dossier);
-  assert.ok(r.motif.test('2026-12-22 - Attestation détention du capital 2025 - X.pdf'));
+  assert.ok(r && r.jur && r.motif && typeof r.motif.test === 'function' && r.dossier && r.jur.motifs.attestation instanceof RegExp && r.jur.motifs.statuts instanceof RegExp);
+  assert.ok(r.motif.test('2026-12-22 - Attestation détention du capital 2025 - X.pdf') && r.motif.test('2020-03-31 - Statuts modifiés - X.pdf'));
   assert.ok(!r.motif.test('2025-12-22 - Attestation détention du capital 2025 - X.pdf'));
   assert.equal(r.jur.signes.length, 1);
-  assert.equal(VERSIONS.jur, 'jur-entite-v1');
+  assert.equal(VERSIONS.jur, 'jur-entite-v2');
   /** @type {string[]} */ const logs = [];
   const appel = async (/** @type {string} */ q) => (q.startsWith('op=fecfaits') ? { ok: true, lignes: 0 } : q.startsWith('op=journalentite') ? { ok: true, controlesOk: true } : { ok: true, pieces: 0, faits: 0, aProuver: 0 });
   await journalEntite(AN, 'EX', appel, (m) => logs.push(m), { pieces: { EX: { racine: 'R', gl: {} } } });

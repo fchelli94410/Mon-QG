@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a3b",
+  "objet": "TVA des ventes virée de l'attente à la TVA collectée à l'encaissement relié",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents afa08aa236dbba8c0 et a8f2fc69241af2528 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d902ad6d44dbf705b8bb034cfb46fe976ef79cf7",
+  "relu": "72efee5fc7bd26df771d7294896689d93dee1998",
+  "rapport": "docs/lots/LOT-FCI-B3-78a3b-relecture.md",
+  "rapport_sha256": "ef38ea796d2060f4dec5a080825456587845a8cc309f8e41fcce559ed313541d"
+}

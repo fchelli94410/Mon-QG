@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-fg1a3",
+  "objet": "statuts de l'entité lus par programme ; pièce jur passée à tous les lecteurs et classée par son nom actuel (lecteur jur-entite-v2)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f56eca86d5eda306bf47c794a164cd3d5f12223d",
+  "relu": "15462ea7e671dd1148b73b7a4d03d6ed0d4ff8ad",
+  "rapport": "docs/lots/LOT-chelsyC2-fg1a3-relecture.md",
+  "rapport_sha256": "de11f72fbd6198a2b4701a9b92eebc94a98d69e5123f997bc2942013338d694c"
+}
