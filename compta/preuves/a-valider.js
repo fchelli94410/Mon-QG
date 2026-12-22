@@ -1,0 +1,77 @@
+// Écran « Papiers à valider » (feuille de route, action 14 ; écran validé par l'utilisateur le 22/12/2026). Fonctions pures, sans réseau.
+// Une pièce notée dont ni le montant ni la date n'ont été prouvés par un lecteur devient une ou deux questions : « le total ? », « la
+// date ? ». Une réponse est gardée à part (réponses de l'année) et posée PAR-DESSUS la pièce notée, jamais écrite dedans : l'annuler
+// suffit à revenir en arrière. La pièce validée suit alors les mêmes règles qu'une pièce retrouvée par un lecteur de scans
+// (montant_ocr) : montant_verifie reste faux et la banque reste le juge du paiement (compta/preuves/joindre.js).
+import { dates, datesDePiece, montants, totauxLus } from './lecture-scan.js';
+
+/** réponses d'une année : { reponses: { <clé de réponse>: { champs, montant?, date?, inconnu?, le } } } */
+export const CLE_REPONSES = 'reponses-scans:';
+/** valeurs proposées au plus pour une question */
+export const MAX_CHOIX = 3;
+/** pièces sans paiement propre : jamais une question */
+const SANS_QUESTION = new Set(['devis', 'contrat', 'tableau-pret']);
+const JOUR = /^\d{4}-\d\d-\d\d$/;
+/** @typedef {'montant' | 'date'} Champ */
+/** @typedef {{ champs: Champ[], montant?: number, date?: string, inconnu?: boolean, le: string }} Reponse champs = questions posées */
+
+/** clé d'une réponse : le contenu du fichier, la pièce, ce qui était noté (une pièce notée autrement est une autre question) @param {any} p */
+export const cleReponse = (p) => `${p.empreinte_fichier}:${p.rang}:${p.montant ?? ''}:${p.date ?? ''}`;
+/** toutes les questions de la pièce ont une réponse connue @param {Reponse | undefined | null} r */
+export const repondue = (r) => !!r && r.inconnu !== true && Array.isArray(r.champs) && r.champs.length > 0 && r.champs.every((c) => r[c] !== undefined);
+/** pièce encore sans preuve de lecture @param {any} p */
+export const enDoute = (p) => p.montant_verifie !== true && p.montant_ocr !== true && !!p.empreinte_fichier && !SANS_QUESTION.has(String(p.type));
+
+/** pièce avec la réponse de l'utilisateur posée dessus ; pas de réponse complète = la pièce telle quelle @param {any} p @param {Record<string, Reponse>} reponses */
+export function avecReponse(p, reponses) {
+  const r = enDoute(p) ? reponses[cleReponse(p)] : null;
+  if (!r || !repondue(r)) return p;
+  const signe = p.montant < 0 || p.type === 'avoir' ? -1 : 1;
+  return { ...p, montant: r.montant === undefined ? p.montant : signe * r.montant, date: r.date ?? p.date, montant_ocr: true, ocr_par: 'utilisateur', note: { montant: p.montant ?? null, date: p.date ?? null } };
+}
+
+/** lignes de la page notée, un tableau par lecteur ; vide si la page n'est pas sûre (lot de papiers sans page notée) @param {any} p @param {any} s texte-ocr @returns {{ page: number, zones: number, lecteurs: string[][] }} */
+function pageLue(p, s) {
+  const nb = s ? s.pages1.length : 0, page = Number.isInteger(p.page) && p.page >= 1 ? p.page : nb === 1 || !s ? 1 : 0;
+  if (!s || page < 1 || page > nb) return { page: page || 1, zones: 0, lecteurs: [] };
+  const zones = s.pages2[page - 1].split('\f');
+  return { page, zones: zones.length, lecteurs: [...zones, s.pages1[page - 1]].map((t) => t.split('\n')) };
+}
+
+/** place d'une valeur sur la page : d'abord une ligne qu'un lecteur prend pour un total ou une date de pièce @param {any[]} lignes @param {Champ} champ @param {any} valeur */
+function cadre(lignes, champ, valeur) {
+  const a = (/** @type {string} */ t) => (champ === 'montant' ? montants(t).includes(valeur) : dates(t).includes(valeur));
+  const sur = (/** @type {string} */ t) => (champ === 'montant' ? totauxLus([t]).has(valeur) : datesDePiece([t]).some((x) => x.date === valeur));
+  const l = lignes.find((x) => sur(x[0])) || lignes.find((x) => a(x[0]));
+  return l ? l.slice(1, 5) : null;
+}
+
+/**
+ * Questions d'une pièce en doute. Un champ noté qu'un lecteur retrouve n'est pas redemandé, sauf si la page porte plusieurs tickets.
+ * @param {any} p pièce notée (sans réponse posée dessus) @param {any} s texte-ocr:<sha> ou null @param {any} pl place-ocr:<sha> ou null
+ * @returns {{ page: number, deg: number, questions: { champ: Champ, choix: { valeur: any, cadre: number[] | null }[] }[] }}
+ */
+export function questionsDe(p, s, pl) {
+  const { page, zones, lecteurs } = pageLue(p, s), P = pl && Array.isArray(pl.pages) ? pl.pages.find((/** @type {any} */ x) => x.page === page) : null;
+  const tot = lecteurs.map((l) => [...totauxLus(l)]), dat = lecteurs.map((l) => datesDePiece(l));
+  const seul = zones === 1 && dat.every((ds) => new Set(ds.filter((x) => x.ticket).map((x) => x.date)).size <= 1);
+  const note = { montant: Number.isInteger(p.montant) && p.montant ? Math.abs(p.montant) : null, date: JOUR.test(String(p.date || '')) ? p.date : null };
+  const lus = { montant: tot, date: dat.map((ds) => [...new Set(ds.map((x) => x.date))]) };
+  const champs = /** @type {Champ[]} */ (['montant', 'date']);
+  // montant et date chacun retrouvés, mais pas par le même lecteur : le total est redemandé (sinon la pièce n'aurait aucune question)
+  const trouve = (/** @type {Champ} */ c) => seul && note[c] !== null && lus[c].some((l) => /** @type {any[]} */ (l).includes(note[c]));
+  const poser = champs.filter((c) => !trouve(c));
+  return { page, deg: P ? P.deg : 0, questions: (poser.length ? poser : [champs[0]]).map((champ) => {
+    /** @type {Map<any, number>} */ const voix = new Map();
+    for (const l of lus[champ]) for (const v of l) voix.set(v, (voix.get(v) || 0) + 1);
+    const vus = [...voix].sort((a, b) => b[1] - a[1]).map(([v]) => v).filter((v) => v !== note[champ]);
+    return { champ, choix: [...(note[champ] === null ? [] : [note[champ]]), ...vus].slice(0, MAX_CHOIX).map((valeur) => ({ valeur, cadre: P ? cadre(P.lignes, champ, valeur) : null })) };
+  }) };
+}
+
+/** valeur reçue acceptable : montant en centimes de 0,01 € à un million, date réelle, pas après aujourd'hui @param {Champ} champ @param {any} v @param {string} aujourdhui */
+export function valeurOk(champ, v, aujourdhui) {
+  if (champ === 'montant') return Number.isInteger(v) && v > 0 && v <= 100000000;
+  const d = JOUR.test(String(v)) ? new Date(`${v}T12:00:00Z`) : null;
+  return !!d && Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= '2000-01-01' && v <= aujourdhui;
+}

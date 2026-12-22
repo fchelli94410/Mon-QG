@@ -6,13 +6,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { dates, lignesDesMots, montants, pieceRetrouvee, ticketsDeLaPage } from '../compta/preuves/lecture-scan.js';
 import { etapeScans, motsLecteur2, pagesScannees, textesDesLecteurs } from '../compta/preuves/scans.mjs';
-import { CLE_SCAN, pieceDansLeScan, rejugerScans, repondreScans } from '../api/_compta_scans.js';
+import { CLE_PLACE, CLE_SCAN, pieceDansLeScan, rejugerScans, repondreScans } from '../api/_compta_scans.js';
 import { opAutorisee } from '../api/_compta_acces.js';
 import { depotMemoire } from '../api/_pieces.js';
 
 /** lignes de texte → mots placés (une boîte par mot), à partir de x @param {string[]} lignes */
 const place = (lignes, x = 0) => lignes.flatMap((l, i) => { let p = x; return l.split(' ').map((texte) => { const m = { texte, x0: p, x1: p + texte.length * 10, y0: i * 40, y1: i * 40 + 30 }; p = m.x1 + 10; return m; }); });
 const TICKET_A = ['MAGASIN ESSAI', 'vis 10,00', 'TOTAL TTC 12,00', 'HT 10,00 TVA 2,00', 'CARTE 12,00', '03/04/2025 10:22'];
+const VUE = { mots: place(TICKET_A), deg: 90, l: 400, h: 240 };
 const TICKET_B = ['BOUTIQUE TEST', 'colle 7,30', 'TOTAL 7,30', 'CB 7,30', 'le 09/06/2025 18:04'];
 
 test('montants et dates : formats français, heure collée à l’année, jamais un morceau de nombre', () => {
@@ -117,7 +118,7 @@ test('étape du robot : lu une fois, journal sans aucun montant, second lecteur 
   const d = depotMemoire([]), appel = async (/** @type {string} */ q, /** @type {any} */ c) => { assert.equal(q, 'op=scansrobot'); return repondreScans(c, o(d)); };
   /** @type {string[]} */ const journal = []; let lus = 0;
   const x = { an: 2025, scans: [scan, scan], appel, telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), version: V, pret: () => true,
-    lire: () => { lus++; return { reel: [''], scannees: [0], mots: [place(TICKET_A)] }; }, log: (/** @type {string} */ l) => { journal.push(l); } };
+    lire: () => { lus++; return { reel: [''], scannees: [0], vues: [VUE] }; }, log: (/** @type {string} */ l) => { journal.push(l); } };
   assert.deepEqual(await etapeScans(x), { erreur: null, lus: 1 });
   assert.deepEqual(await etapeScans(x), { erreur: null, lus: 0 });
   assert.equal(lus, 1);
@@ -132,11 +133,26 @@ test('étape du robot : lu une fois, journal sans aucun montant, second lecteur 
   assert.match(String((await etapeScans({ ...x, appel: async () => ({ ok: false }) })).erreur), /indisponible/);
 });
 
+test('étape du robot : place des lignes rangée pour un papier encore en doute, sans relire le scan lu à ce passage ; scan relu seulement si besoin', async () => {
+  const d = depotMemoire([]); let lus = 0; /** @type {string[]} */ const journal = [];
+  d.etat.set('base-pieces:lmnp:2025:F1', fiche([piece({ montant: 999 })])); d.etat.set('base-pieces-index:lmnp:2025', { ids: ['F1'], nb: { F1: 1 } });
+  const x = { an: 2025, scans: [scan], appel: async (/** @type {string} */ _q, /** @type {any} */ c) => repondreScans(c, o(d)), telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), version: V, pret: () => true,
+    lire: () => { lus++; return { reel: [''], scannees: [0], vues: [VUE] }; }, log: (/** @type {string} */ l) => { journal.push(l); } };
+  assert.deepEqual(await etapeScans(x), { erreur: null, lus: 1 });
+  assert.equal(lus, 1);
+  assert.equal(d.etat.get(CLE_PLACE + S1).pages[0].lignes.length, TICKET_A.length);
+  d.etat.delete(CLE_PLACE + S1);
+  assert.match(String((await etapeScans({ ...x, lire: () => { throw new Error('non'); } })).erreur), /1 scan\(s\) sans place/);
+  assert.deepEqual(await etapeScans(x), { erreur: null, lus: 0 });
+  assert.equal(lus, 2, 'scan lu par un ancien passage : relu une fois pour la place de ses lignes');
+  assert.match(journal[journal.length - 1], /1 scan\(s\) en doute, 1 placé/);
+});
+
 test('envoi trop lourd : pages de texte réel allégées, jamais les pages scannées ; aucune page = second lecteur non lancé', async () => {
   const d = depotMemoire([]); /** @type {any} */ let envoi = null;
   const gros = Array.from({ length: 90 }, () => 'é'.repeat(30000)), appel = async (/** @type {string} */ _q, /** @type {any} */ c) => { if (c.ranger) envoi = c; return repondreScans(c, o(d)); };
   const r = await etapeScans({ an: 2025, scans: [{ ...scan, texte: ['scan lu', ...gros].join('\f') }], appel, telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), version: V, pret: () => true,
-    lire: () => ({ reel: ['', ...gros], scannees: [0], mots: [place(TICKET_A)] }), log: () => {} });
+    lire: () => ({ reel: ['', ...gros], scannees: [0], vues: [VUE] }), log: () => {} });
   assert.deepEqual(r, { erreur: null, lus: 1 });
   assert.ok(Buffer.byteLength(JSON.stringify(envoi)) < 4_000_000);
   assert.deepEqual([envoi.ranger.pages1[0], envoi.ranger.pages1[1]], ['scan lu', '']);

@@ -1,0 +1,162 @@
+// Écran « Papiers à valider » (feuille de route, action 14) : questions, réponses gardées, image. Tout est inventé.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { avecReponse, cleReponse, CLE_REPONSES, enDoute, questionsDe, valeurOk } from '../compta/preuves/a-valider.js';
+import { imageDePage, imageDuPapier, listePapiers, compterPapiers, opPapiers, repondrePapier } from '../api/_compta_a_valider.js';
+import { piecesDeLAnnee, recalculerLiens } from '../api/_compta_base.js';
+import { CLE_PLACE, CLE_SCAN, rejugerScans, repondreScans } from '../api/_compta_scans.js';
+import { extraits, sha256 } from '../compta/preuves/cache-robot.js';
+import { placesDesLignes, VERSION_SCANS } from '../compta/preuves/scans.mjs';
+import { OCR_DPI } from '../compta/preuves/lecture.mjs';
+import { depotMemoire } from '../api/_pieces.js';
+
+const S1 = '1'.repeat(64), S2 = '2'.repeat(64), V = 'a'.repeat(16), LE = '2025-12-20T10:00:00.000Z';
+const piece = (/** @type {any} */ x = {}) => ({ rang: 1, type: 'ticket', vendeur: 'Magasin Essai', date: '2025-04-03', montant: 1200, page: 1, montant_verifie: false, montant_ocr: false, ...x });
+const scan = (/** @type {string} */ p1, /** @type {string} */ p2) => ({ v: V, pages1: [p1], pages2: [p2] });
+const D = 'le 03/04/2025 10:22', ID = { empreinte_fichier: S1 };
+const q = (/** @type {any} */ p, /** @type {any} */ s, /** @type {any} */ pl = null) => questionsDe({ ...ID, ...p }, s, pl).questions.map((x) => [x.champ, ...x.choix.map((c) => c.valeur)]);
+
+test('questions : seul ce qu’aucun lecteur ne retrouve est demandé ; valeur notée d’abord, trois choix au plus', () => {
+  assert.deepEqual(q(piece(), scan(`TOTAL 17,00\n${D}`, `TOTAL 17,00\n${D}`)), [['montant', 1200, 1700]], 'date retrouvée : pas redemandée');
+  assert.deepEqual(q(piece(), scan('TOTAL 12,00', 'rien')), [['date', '2025-04-03']], 'total retrouvé');
+  assert.deepEqual(q(piece(), scan('TOTAL 12,00', D)), [['montant', 1200]], 'chacun par un lecteur différent : le total est demandé');
+  assert.deepEqual(q(piece(), scan('TOTAL 13,00\nCB 14,00\nTOTAL TTC 15,00', D))[0], ['montant', 1200, 1300, 1400]);
+  assert.deepEqual(q(piece({ montant: null, date: null }), scan('TOTAL 13,00', 'TOTAL 14,00\nCB 13,00')), [['montant', 1300, 1400], ['date']], 'lue par deux lecteurs d’abord');
+  assert.deepEqual(q(piece({ montant: -1200 }), null), [['montant', 1200], ['date', '2025-04-03']], 'papier pas lu par le robot : les deux, en valeur positive');
+  assert.deepEqual(q(piece(), scan('', `TOTAL 12,00\n${D}\fTOTAL 9,00\nle 04/04/2025 11:00`)).map((x) => x[0]), ['montant', 'date'], 'deux tickets sur la page : rien n’est tenu pour lu');
+  assert.deepEqual(q(piece(), scan('', `TOTAL 12,00\n${D}\nTOTAL 9,00\nle 04/04/2025 11:00`)).map((x) => x[0]), ['montant', 'date'], 'deux tickets l’un sous l’autre');
+  assert.deepEqual(q(piece({ page: null }), { v: V, pages1: ['', ''], pages2: ['TOTAL 12,00', D] }), [['montant', 1200], ['date', '2025-04-03']], 'page inconnue dans un lot');
+});
+
+test('cadre : la ligne de total avant une autre ligne au même montant ; rotation de la page gardée', () => {
+  const pl = { pages: [{ page: 1, deg: 90, lignes: [['vis 12,00', 0.1, 0.1, 0.5, 0.12, 0], ['TOTAL 12,00', 0.1, 0.6, 0.5, 0.62, 0], ['Date 03/04/2025', 0.1, 0.8, 0.5, 0.82, 0]] }] };
+  const r = questionsDe({ ...ID, ...piece() }, scan('rien', 'TOTAL 17,00'), pl);
+  assert.equal(r.deg, 90);
+  assert.deepEqual(r.questions[0].choix, [{ valeur: 1200, cadre: [0.1, 0.6, 0.5, 0.62] }, { valeur: 1700, cadre: null }]);
+  assert.deepEqual(r.questions[1].choix[0].cadre, [0.1, 0.8, 0.5, 0.82]);
+});
+
+test('réponse posée sur la pièce : complète seulement, signe gardé, jamais montant_verifie, jamais une pièce déjà prouvée', () => {
+  const p = { ...ID, ...piece() }, k = cleReponse(p);
+  assert.deepEqual(avecReponse(p, { [k]: { champs: ['montant', 'date'], montant: 1700, le: LE } }), p, 'une réponse sur deux');
+  assert.equal(avecReponse(p, { [k]: { champs: ['montant'], inconnu: true, le: LE } }), p);
+  const v = avecReponse(p, { [k]: { champs: ['montant'], montant: 1700, le: LE } });
+  assert.deepEqual([v.montant, v.date, v.montant_ocr, v.montant_verifie, v.ocr_par, v.note], [1700, '2025-04-03', true, false, 'utilisateur', { montant: 1200, date: '2025-04-03' }]);
+  const a = { ...p, type: 'avoir', montant: -1200 };
+  assert.equal(avecReponse(a, { [cleReponse(a)]: { champs: ['montant'], montant: 1700, le: LE } }).montant, -1700);
+  const sur = { ...p, montant_verifie: true };
+  assert.equal(avecReponse(sur, { [k]: { champs: ['montant'], montant: 1700, le: LE } }), sur);
+  assert.deepEqual([enDoute(p), enDoute({ ...p, type: 'devis' }), enDoute({ ...p, montant_ocr: true }), enDoute(piece())], [true, false, false, false]);
+  for (const [c, x] of /** @type {[any, any][]} */ ([['montant', 0], ['montant', 12.5], ['montant', '1200'], ['date', '2025-02-30'], ['date', '2026-01-02'], ['date', 'hier']])) assert.equal(valeurOk(c, x, '2026-01-01'), false, String(x));
+  assert.ok(valeurOk('montant', 1, '2026-01-01') && valeurOk('date', '2026-01-01', '2026-01-01'));
+});
+
+const o = (/** @type {any} */ d) => ({ depot: d, porte: async () => ({ ok: true }), maintenant: () => LE, aujourdhui: '2025-12-20' });
+const depot = () => {
+  const d = depotMemoire([]);
+  d.etat.set('base-pieces-index:lmnp:2025', { ids: ['F1', 'F2'], nb: { F1: 2, F2: 1 }, maj: LE });
+  d.etat.set('base-pieces:lmnp:2025:F1', { fichier: 'F1', nom: 'ticket.pdf', dossier: null, empreinte: S1, pieces: [piece(), piece({ rang: 2, montant_verifie: true })] });
+  d.etat.set('base-pieces:lmnp:2025:F2', { fichier: 'F2', nom: 'photo.jpg', dossier: null, empreinte: S2, pieces: [piece({ vendeur: null, montant: 500 })] });
+  d.etat.set(CLE_SCAN + S1, scan(D, `TOTAL 17,00\n${D}`));
+  d.etat.set('base-banque:2025', { maj: LE, lignes: [{ id: 'L1', compte: 'C', date: '2025-04-05', montant: -1700, libelle: 'CARTE MAGASIN ESSAI', classe: 'piece' }, { id: 'L2', compte: 'C', date: '2025-04-05', montant: -500, libelle: 'AUTRE' }] });
+  return d;
+};
+
+test('parcours : liste, réponse, liens recalculés, annulation, « je ne sais pas » ; la fiche notée n’est jamais réécrite', async () => {
+  const d = depot(), fiches = JSON.stringify([d.etat.get('base-pieces:lmnp:2025:F1'), d.etat.get('base-pieces:lmnp:2025:F2')]);
+  const l = await listePapiers({ an: 2025 }, o(d));
+  assert.equal(l.papiers.length, 2, 'la pièce déjà prouvée n’est pas une question');
+  assert.deepEqual([l.papiers[0].nommees, l.papiers[1].nommees], [[0], []]);
+  assert.deepEqual(l.banque[0], ['2025-04-05', -1700, 'CARTE MAGASIN ESSAI']);
+  assert.deepEqual(await compterPapiers(2025, 'lmnp', d), { an: 2025, attente: 2, sans_reponse: 0 });
+  assert.equal((await compterPapiers(2025, 'perso', d)).attente, 0);
+  const lie = async () => { await recalculerLiens(d, 2025, LE).catch(() => null); return d.etat.get('base-liens:2025').liens.find((/** @type {any} */ x) => x.piece === 'F1#1'); };
+  assert.equal((await lie()).ligne, null);
+  const cle = l.papiers[0].cle;
+  assert.deepEqual(await repondrePapier({ an: 2025, cle, champ: 'montant', valeur: 1700 }, o(d)), { ok: true, complete: true });
+  const x = await lie();
+  assert.deepEqual([x.ligne, x.regle], ['L1', 'unique+ocr'], 'la banque reste le juge');
+  assert.equal((await listePapiers({ an: 2025 }, o(d))).papiers[0].reponse?.montant, 1700, 'jamais redemandée, mais on peut la rouvrir');
+  assert.equal((await compterPapiers(2025, null, d)).attente, 1);
+  assert.deepEqual(await repondrePapier({ an: 2025, cle, annuler: true }, o(d)), { ok: true, complete: false });
+  assert.equal((await lie()).ligne, null);
+  assert.equal((await piecesDeLAnnee(d, 2025))[0].montant, 1200);
+  assert.equal((await repondrePapier({ an: 2025, cle, inconnu: true }, o(d))).ok, true);
+  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 1 });
+  assert.equal((await lie()).ligne, null, 'hors des totaux');
+  assert.equal(JSON.stringify([d.etat.get('base-pieces:lmnp:2025:F1'), d.etat.get('base-pieces:lmnp:2025:F2')]), fiches);
+});
+
+test('deux questions : la pièce ne compte qu’avec les deux ; annuler l’une garde l’autre ; réponses illisibles refusées', async () => {
+  const d = depot(), cle = (await listePapiers({ an: 2025 }, o(d))).papiers[1].cle, r = (/** @type {any} */ b) => repondrePapier({ an: 2025, cle, ...b }, o(d));
+  assert.equal((await r({ champ: 'montant', valeur: 500 })).complete, false);
+  assert.equal((await r({ champ: 'date', valeur: '2025-04-02' })).complete, true);
+  assert.equal((await r({ champ: 'date', annuler: true })).complete, false);
+  assert.equal(d.etat.get(CLE_REPONSES + 2025).reponses[cle].montant, 500);
+  await r({ champ: 'montant', annuler: true });
+  assert.deepEqual(d.etat.get(CLE_REPONSES + 2025).reponses, {});
+  for (const b of [{ champ: 'montant', valeur: 0 }, { champ: 'date', valeur: '2026-04-02' }, { champ: 'autre', valeur: 1 }, {}]) assert.equal((await r(b)).ok, false, JSON.stringify(b));
+  assert.equal((await repondrePapier({ an: 2025, cle: 'x', inconnu: true }, o(d))).ok, false);
+  assert.equal((await repondrePapier({ an: 'x', cle }, o(d))).ok, false);
+  const bloque = { ...o(d), porte: async () => { throw new Error('sauvegarde trop vieille'); } };
+  await assert.rejects(repondrePapier({ an: 2025, cle, inconnu: true }, bloque), /sauvegarde/);
+  const muet = { ...d, etatEcrire: async () => {} };
+  assert.match(String((await repondrePapier({ an: 2025, cle, inconnu: true }, o(muet))).erreur), /non relue/);
+});
+
+test('robot : place des lignes demandée seulement pour un papier encore en doute, rangée masquée, une fois par version', async () => {
+  const d = depot();
+  assert.deepEqual((await rejugerScans(d, 2025)).aPlacer, [S1]);
+  const pages = placesDesLignes([0], [{ mots: [{ texte: 'Mot de passe : Zq8kLp3x', x0: 10, y0: 20, x1: 90, y1: 40 }], deg: 90, l: 100, h: 200 }]);
+  assert.deepEqual(pages, [{ page: 1, deg: 90, lignes: [['Mot de passe : Zq8kLp3x', 0.1, 0.1, 0.9, 0.2, 0]] }]);
+  assert.deepEqual(placesDesLignes([0], [{ mots: null, deg: 0, l: 1, h: 1 }]), [], 'page illisible');
+  assert.equal((await repondreScans({ v: V, placer: { sha256: S1, pages } }, o(d))).ok, true);
+  assert.ok(!JSON.stringify(d.etat.get(CLE_PLACE + S1)).includes('Zq8kLp3x'));
+  assert.deepEqual((await rejugerScans(d, 2025)).aPlacer, []);
+  for (const p of [[{ page: 0, deg: 0, lignes: [] }], [{ page: 1, deg: 45, lignes: [] }], [{ page: 1, deg: 0, lignes: [['a', 0, 0, 2, 1, 0]] }], [{ page: 1, deg: 0, lignes: [['a', 0, 0, 1, 1]] }], 'x']) assert.equal((await repondreScans({ v: V, placer: { sha256: S1, pages: p } }, o(d))).ok, false, JSON.stringify(p));
+});
+
+test('lecteur de scans changé sans nouvelle version : bloqué (les textes rangés ne correspondraient plus)', () => {
+  const lire = (/** @type {string} */ f) => readFileSync(new URL(`../compta/preuves/${f}`, import.meta.url), 'utf8');
+  const lecteur = sha256([lire('ocr2.py'), lire('ocr2-paquets.txt'), lire('ocr-page.js'), extraits(lire('lecture-scan.js'), ['lignesSituees', 'lignesDesMots', 'ticketsDeLaPage', 'LIGNE_TOTAL']),
+    extraits(lire('scans.mjs'), ['pagesScannees', 'motsLecteur2', 'textesDesLecteurs']), String(OCR_DPI)].join('\n')).slice(0, 16);
+  assert.deepEqual([VERSION_SCANS, lecteur], ['4c82701ec9d72515', '409fd8a736911b3a'], 'lecteur changé : mettre une nouvelle VERSION_SCANS (tous les scans seront relus une fois) et cette empreinte');
+});
+
+test('image : seulement un papier de la liste, jamais un papier protégé ; PDF rendu droit, photo telle quelle', async () => {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+  const c = createCanvas(300, 200), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 300, 200); x.fillStyle = '#f00'; x.fillRect(0, 0, 300, 20);
+  const png = c.toBuffer('image/png');
+  assert.deepEqual(await imageDePage(png, 'image/png', 1, 0), { type: 'image/png', octets: png });
+  const t = await imageDePage(png, 'image/tiff', 1, 90), im = await loadImage(t.octets);
+  assert.deepEqual([t.type, im.width, im.height], ['image/jpeg', 200, 300]);
+  const v = createCanvas(200, 300), y = v.getContext('2d'); y.drawImage(im, 0, 0);
+  const px = (/** @type {number} */ a, /** @type {number} */ b) => [...y.getImageData(a, b, 1, 1).data].slice(0, 2).map((n) => (n > 128 ? 1 : 0));
+  assert.deepEqual([px(195, 150), px(5, 150)], [[1, 0], [1, 1]], 'tournée dans le sens des aiguilles : le haut passe à droite');
+  // PDF d'une page : bandeau rouge en haut
+  const flux = '1 0 0 rg 0 180 300 20 re f', pdf = Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R>>endobj\n4 0 obj<</Length ${flux.length}>>stream\n${flux}\nendstream endobj\ntrailer<</Root 1 0 R>>`);
+  const r1 = await loadImage((await imageDePage(pdf, 'application/pdf', 1, 90)).octets);
+  assert.equal(Math.round((r1.height / r1.width) * 100), 150);
+  await assert.rejects(imageDePage(pdf, 'application/pdf', 2, 0), /absente/);
+  const d = depot(), papiers = (await listePapiers({ an: 2025 }, o(d))).papiers, appels = /** @type {string[]} */ ([]);
+  const f = async (/** @type {string} */ u) => { appels.push(u); return { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/png' }), arrayBuffer: async () => png }; };
+  assert.equal(/** @type {any} */ (await imageDuPapier('jeton', { an: 2025, cle: 'x' }, { depot: d, fetch: f })).statut, 404);
+  assert.equal(appels.length, 0);
+  assert.equal(/** @type {any} */ (await imageDuPapier('jeton', { an: 2025, cle: papiers[1].cle }, { depot: d, fetch: f })).type, 'image/png');
+  assert.match(appels[0], /items\/F2\/content$/);
+  d.lignes.set('F2', { id: 'F2', nom: 'x', erreur: 'quarantaine : papier' });
+  assert.equal(/** @type {any} */ (await imageDuPapier('jeton', { an: 2025, cle: papiers[1].cle }, { depot: d, fetch: f })).statut, 403);
+});
+
+test('routes : session exigée, réponse par la personne connectée seulement', async () => {
+  const d = depot();
+  const appel = async (/** @type {any} */ req, /** @type {any} */ x = {}) => { /** @type {any} */ let r; await opPapiers('papiers-a-valider', { url: '/api/home?op=papiers-a-valider&an=2025', method: 'GET', ...req }, {}, { send: (/** @type {any} */ _, /** @type {number} */ s, /** @type {any} */ c) => { r = [s, c]; }, guard: () => true, isLoggedIn: () => true, jetonServeur: async () => 'j', ...o(d), ...x }); return r; };
+  assert.equal((await appel({}))[1].papiers.length, 2);
+  assert.equal(await appel({}, { guard: () => false }), undefined);
+  assert.equal((await appel({ method: 'POST', body: {} }, { isLoggedIn: () => false }))[0], 401);
+  assert.equal((await appel({ method: 'POST', body: { an: 2025 } }))[0], 400);
+  assert.equal((await appel({ method: 'DELETE' }))[0], 405);
+  assert.equal((await appel({ url: '/api/home?op=papiers-a-valider&an=2025&domaine=zz' }))[0], 400);
+  assert.equal((await appel({ url: '/api/home?op=papiers-a-valider&an=2025&compte=1' }))[1].attente, 2);
+});

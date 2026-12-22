@@ -21,16 +21,19 @@ const HEURE = /(?<!\d)(?:[01]?\d|2[0-3])\s?[:h]\s?[0-5]\d(?!\d)/;
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const sansAccent = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** lignes d'un scan : mots de même hauteur, de gauche à droite @param {Mot[]} mots @returns {string[]} */
-export function lignesDesMots(mots) {
+/** lignes d'un scan et leur place : mots de même hauteur, de gauche à droite @param {Mot[]} mots @returns {Mot[]} */
+export function lignesSituees(mots) {
   /** @type {Mot[][]} */ const ls = [];
   for (const m of [...mots].sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1))) {
     const c = (m.y0 + m.y1) / 2;
     const l = ls.find((x) => x.some((n) => Math.abs((n.y0 + n.y1) / 2 - c) < Math.min(n.y1 - n.y0, m.y1 - m.y0) / 2));
     if (l) l.push(m); else ls.push([m]);
   }
-  return ls.map((l) => l.sort((a, b) => a.x0 - b.x0).map((m) => m.texte).join(' '));
+  return ls.map((l) => ({ texte: l.sort((a, b) => a.x0 - b.x0).map((m) => m.texte).join(' '), x0: Math.min(...l.map((m) => m.x0)), y0: Math.min(...l.map((m) => m.y0)),
+    x1: Math.max(...l.map((m) => m.x1)), y1: Math.max(...l.map((m) => m.y1)) }));
 }
+/** texte des lignes d'un scan @param {Mot[]} mots @returns {string[]} */
+export const lignesDesMots = (mots) => lignesSituees(mots).map((l) => l.texte);
 
 /**
  * Deux tickets côte à côte sur une même page : coupe au milieu du plus large couloir vertical sans aucun mot, entre 25 et 75 % de la
@@ -75,7 +78,7 @@ function datesSituees(t) {
 export const dates = (t) => t.split('\n').flatMap((l) => datesSituees(l).map((x) => x.date));
 
 /** montants des lignes de total d'une pièce, hors taxe et lignes écartées exclus @param {string[]} lignes */
-function totauxLus(lignes) {
+export function totauxLus(lignes) {
   const bonnes = lignes.filter((l) => !LIGNE_ECARTEE.test(l));
   const ht = new Set(lignes.filter((l) => LIGNE_HT.test(l) && !LIGNE_TTC.test(l)).flatMap(montants));
   // ligne « HT TVA TTC » : le plus grand montant est la somme des autres, lui seul est un total
@@ -84,7 +87,7 @@ function totauxLus(lignes) {
 }
 
 /** dates d'une pièce, sans celles d'une échéance, d'un prélèvement, d'une période, d'une livraison… (dites sur la ligne ou sur la ligne d'avant) @param {string[]} lignes */
-function datesDePiece(lignes) {
+export function datesDePiece(lignes) {
   // « le 03/05/2025 » ou « date : … » seuls ne disent pas de quoi : la ligne d'avant, sans date, peut annoncer une échéance
   const annoncee = (/** @type {number} */ i) => i > 0 && LIGNE_AUTRE_DATE.test(lignes[i - 1]) && !dates(lignes[i - 1]).length;
   return lignes.flatMap((l, i) => datesSituees(l).filter(({ avant }) => {

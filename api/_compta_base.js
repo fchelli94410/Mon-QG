@@ -31,6 +31,7 @@ import { montantsDuTexte, clePiece } from './_verite.js';
 import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
+import { CLE_REPONSES, avecReponse } from '../compta/preuves/a-valider.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
@@ -361,9 +362,10 @@ export async function noterPieces(a, { depot = depotSupabase(), etat, porte = po
  * Pièces rangées d'une année, tous domaines ou un seul : [{ cle, domaine, fichier, nom, dossier, hors_index?, ...pièce }].
  * Index lu, puis rattrapage par la liste des clés « base-pieces:<domaine>:<an>: » (etatPrefixe : dépôt Supabase et mémoire) :
  * une pièce écrite dont l'id manque à l'index est quand même rendue (hors_index: true).
- * @param {any} depot @param {number} an @param {string|null} [domaine]
+ * Réponses de l'utilisateur (écran « Papiers à valider ») posées dessus, sauf notees: true (pièces telles que notées).
+ * @param {any} depot @param {number} an @param {string|null} [domaine] @param {{ notees?: boolean }} [o]
  */
-export async function piecesDeLAnnee(depot, an, domaine = null) {
+export async function piecesDeLAnnee(depot, an, domaine = null, { notees = false } = {}) {
   const ds = domaine ? [domaine] : DOMAINES;
   const parListe = typeof depot.etatPrefixe === 'function';
   const [idx, listes] = await Promise.all([lireGroupe(depot, ds.map((d) => cleIndex(d, an))),
@@ -373,13 +375,14 @@ export async function piecesDeLAnnee(depot, an, domaine = null) {
   for (const d of ds) { const x = idx.get(cleIndex(d, an)); for (const id of (x && Array.isArray(x.ids) ? x.ids : [])) indexes.add(cleBase(d, an, String(id))); }
   if (listes) ds.forEach((d, i) => { for (const g of (Array.isArray(listes[i]) ? listes[i] : [])) if (g && g.fichier != null) { const k = cleBase(d, an, String(g.fichier)); fichiers.set(k, { d, id: String(g.fichier), g, hors: !indexes.has(k) }); } });
   const manquent = [...indexes].filter((k) => !fichiers.has(k));
+  const rep = notees ? null : await depot.etatLire(CLE_REPONSES + an), reponses = (rep && rep.reponses) || {};
   const lus = await lireGroupe(depot, manquent);
   for (const k of manquent) { const g = lus.get(k); if (g) { const [, d, , id] = /^base-pieces:([^:]+):(\d+):(.*)$/.exec(k) || []; fichiers.set(k, { d, id, g, hors: false }); } }
   /** @type {any[]} */ const out = [];
   for (const { d, id, g, hors } of [...fichiers.values()].sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id))) {
     for (const p of (Array.isArray(g.pieces) ? g.pieces : [])) out.push({ cle: `${id}#${p.rang}`, domaine: d, fichier: id, nom: g.nom, dossier: g.dossier, ...(hors ? { hors_index: true } : {}), ...p, ...(SHA.test(String(g.empreinte || '').toLowerCase()) ? { empreinte_fichier: String(g.empreinte).toLowerCase() } : {}) });
   }
-  return out;
+  return out.map((p) => avecReponse(p, reponses));
 }
 
 /**
