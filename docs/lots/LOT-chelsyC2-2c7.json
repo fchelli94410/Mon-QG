@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2c7",
+  "objet": "loyer du bureau (famille 6) relié par l'avenant de convention de loyer lu et contrôlé (lecteur convention-loyer-v1)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "070c87b2553b7c0d94429267ee4c36f46bc435a7",
+  "relu": "730233ce51af287914544874673f7bab221a6558",
+  "rapport": "docs/lots/LOT-chelsyC2-2c7-relecture.md",
+  "rapport_sha256": "e97e97f14c6eb1177c2ed916c3f387293fc3a113295382d9594ba0aed4f0502b"
+}
