@@ -1,0 +1,36 @@
+{
+  "lot": "A16",
+  "demande": [
+    "Action 16 : la liste du classement doit tenir compte des verdicts du juge (83 lignes sur 334 mal rangées : 67 dépenses reliées encore en pièce attendue, 5 annulées, 3 perso ; 8 recettes annulées encore comptées)"
+  ],
+  "existant": "Cherché dans le dépôt (origin/main 510a769f) : compta/faits/classement.js (jeu « classement », liste repli, classement-jeu-3, ne lit aucun verdict), compta/preuves/verdicts.js (juge des pièces, jugerLignes, verdicts reliee/perso/annule/a-prouver), api/_compta_base.js (rangerBanque range le jeu AVANT recalculerLiens qui écrit base-verdicts ; chercher_base table banque et son test de fraîcheur banque_maj/maj), api/_compta_faits_classement.js (rangerClassement, chercherClassement), compta/preuves/config-lmnp.js (biens à quote-part non prouvée). Réutilisés tels quels ; la logique nouvelle va dans compta/faits/ (api/_compta_base.js près de 700 lignes). Fiche de préparation refaire-zero/preparation/action-16.md lue en entier.",
+  "preuve_de_fin": "tests/compta-lotA16.test.js (12 tests de la fiche de préparation et ceux des décisions sur l'avis avant code) rouges avant le code puis verts ; npm test sans autre échec que les 3 connus hors lot ; après le passage du robot « Classement » qui suit la mise en ligne, chercher_base table classement 2025 rend les comptes par catégorie écrits dans refaire-zero/attendu-a16.md (236 dépenses non déduites, 40 à catégoriser sur pièce, 10 annulées, 3 hors LMNP, 3 perso, 42 recettes comptées, total 334 inchangé)",
+  "cas_reels": [
+    { "cas": "Dépense de type pièce reliée par le juge (verdict reliee) à des pièces LMNP au montant vérifié sur leur texte", "attendu": "statut piece-reliee, repli depense-a-categoriser (ni déduite ni rejetée : part à lire sur la pièce), sortie du compteur des dépenses non déduites", "piege": false },
+    { "cas": "Dépense reliée dont une pièce n'a qu'un montant lu par OCR (27 lignes en 2025)", "attendu": "reste depense-non-deduite, raison « montant vérifié sur OCR seulement »", "piege": true },
+    { "cas": "Achat et son remboursement au même montant, tous deux verdict annule et en pièce attendue", "attendu": "les deux lignes annulee (id de l'autre recopié), aucun repli, net nul", "piege": false },
+    { "cas": "Remboursement annule dont l'achat est classé perso par une règle (3 lignes en 2025)", "attendu": "statut perso, hors LMNP, jamais recette comptée", "piege": true },
+    { "cas": "Remboursement annule dont l'achat est classé en charge LMNP par une règle (0 en 2025, testé)", "attendu": "reste recette comptée avec la raison : jamais une charge déduite avec son remboursement ignoré", "piege": true },
+    { "cas": "Dépense dont la seule pièce reliée est d'une autre entité (verdict perso, 3 lignes en 2025)", "attendu": "statut hors-lmnp avec l'entité de la pièce, hors LMNP, jamais dépense non déduite", "piege": false },
+    { "cas": "Verdict absent, inconnu, en double, ou verdicts périmés (calculés sur une autre banque ou d'autres liens)", "attendu": "la ligne reste dans le repli prudent (non déduite ou comptée) avec la raison dite", "piege": true },
+    { "cas": "Crédit avec verdict reliee (avoir) ou perso, ligne à prouver par le classement avec un verdict reliee (0 en 2025, testés)", "attendu": "crédit jamais traité comme une dépense ; une ligne à prouver par le classement le reste, aucun verdict ne l'écrase", "piege": true },
+    { "cas": "noter_pieces ou les réponses aux pièces recalculent les verdicts sans refaire le jeu « classement »", "attendu": "chercher_base dit le jeu périmé (empreinte des verdicts différente) et aucune ligne n'est classée d'après lui", "piege": true }
+  ],
+  "pannes": {
+    "reponse_illisible": "base-verdicts illisible ou sans liste : le jeu est rangé sans verdict, toutes les lignes de type pièce restent en repli prudent avec la raison « verdicts absents » ; jamais présenté comme complet",
+    "service_sature": "recalcul des liens ou des verdicts en échec (base saturée) : rangerBanque range quand même le jeu sans verdict (repli prudent, raison dite) et rend l'erreur ; jamais un jeu bâti sur les verdicts du passage précédent",
+    "donnee_absente": "verdict absent pour une ligne, verdicts d'une autre banque ou d'autres liens, contrepartie d'une annulation introuvable : la ligne reste en repli prudent avec sa raison"
+  },
+  "avis_avant_code": {
+    "relecteur": "a39a7d96e7fac6c3b",
+    "verdict": "pro",
+    "avis": "Pro, avec MOYEN décidés avant le code : lignes reliées à pièce au montant lu par OCR seulement gardées en repli (raison « montant vérifié sur OCR seulement ») ; verdict perso hors LMNP, jamais dépense non déduite, achats perso et remboursements annulés sortent ensemble (236 non déduites attendues) ; crédit reliee ou perso jamais traité en dépense, statut à prouver du classement jamais écrasé par un verdict ; bug d'ordre confirmé dans rangerBanque : verdicts recalculés AVANT le jeu, le jeu garde l'empreinte des verdicts, à la lecture empreinte différente = jeu périmé, aucune ligne déduite d'après lui, test dédié ; FAIBLE : version classement-jeu-4, message de vérification pour chaque nouveau statut, sens de complet et pieces_attendues écrit et testé. Prudence : verdict inconnu, absent ou périmé ne rend jamais une ligne déduite."
+  },
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Lot 20 (juge des pièces, base-verdicts) et action 16 première partie (repli prudent, classement-jeu-3) en ligne sur main 510a769f ; ce lot part de main" },
+    "fichiers_libres": { "ok": true, "preuve": "Fichiers confiés à ce fil par le coordinateur : compta/faits/classement*, compta/preuves/verdicts.js (champs ajoutés), api/_compta_faits_classement.js, rangerBanque de api/_compta_base.js ; prêts à plus d'un an et acquisitions laissés aux autres fils" },
+    "donnees_acces": { "ok": true, "preuve": "Supabase qg_etat en lecture seule (jeu classement, base-verdicts, base-liens, base-banque 2025) lu par la préparation du 22/12 ; tests sur données inventées, aucun accès en écriture" },
+    "risques": { "ok": true, "preuve": "Ligne sortie du repli à tort (verdict périmé, inconnu, en double, OCR seul) : règle de prudence et un test par cas ; taxe de séjour lit lignes du jeu (règle, bien, montant inchangés) ; liasse lit base-verdicts directement, pas le jeu : aucun chiffre de liasse ne change" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot : le robot « Classement » range de nouveau un jeu classement-jeu-3 au passage suivant ; rien n'est supprimé dans la base" }
+  }
+}
