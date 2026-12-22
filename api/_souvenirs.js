@@ -120,6 +120,14 @@ export function motsForts(q) {
 }
 // 26/11 : lien qui ouvre le mail dans Outlook du PC (Outlook web reste dans « lien »)
 const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.meta.mail_id) || r.lien) : null);
+// C185 (22/12) : une recherche de document en lançait 4 d'un coup ; elles se ralentissaient, la base les coupait à 8 s et elles recommençaient.
+// Au plus DE_FRONT recherches à la fois par serveur, les autres attendent leur tour ; sans réponse à 20 s, la place est rendue.
+const DE_FRONT = 2, attendent = /** @type {(() => void)[]} */ ([]);
+let enCours = 0;
+async function rechercheBase(body) {
+  if (enCours >= DE_FRONT) await new Promise((ok) => attendent.push(() => ok(null))); else enCours++;
+  try { return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.timeout(20000) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
+}
 /** @param {any} question @param {{ sources?: string[], depuis?: string, jusqua?: string, limite?: number }} [opts] */ export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
   const n = Math.min(Math.max(Number(limite) || 15, 1), 50);
@@ -129,10 +137,10 @@ const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.me
     // 19/11 (« aucune mémoire quand j'ouvre Claude depuis une carte ») : avec 150 000 éléments, une phrase entière
     // (titre de carte, question du Coach) dépassait le temps permis par la base (erreur 57014) et Claude repartait de zéro.
     // En cas de dépassement, on recommence avec les 3, puis 2, puis 1 mots les plus parlants (les plus longs).
-    const essais = [q, ...motsForts(q)];
+    const essais = [q, ...motsForts(q)], debut = Date.now(); // C185 : plus de nouvel essai après 20 s (l'appelant perdrait toute sa réponse)
     for (let i = 0; i < essais.length; i++) {
-      try { rows = await sb('rpc/qg_chercher', { method: 'POST', body: { q: essais[i], sources: src, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: n } }); break; } catch (e) {
-        if (!tropLong(e) || i === essais.length - 1) throw e;
+      try { rows = await rechercheBase({ q: essais[i], sources: src, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: n }); break; } catch (e) {
+        if (!tropLong(e) || i === essais.length - 1 || Date.now() - debut > 20000) throw e;
       }
     }
   } else {
