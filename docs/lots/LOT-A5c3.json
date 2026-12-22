@@ -1,0 +1,86 @@
+{
+  "lot": "A5c3",
+  "objet": "Affiliation sociale du loueur : texte à jour, deux cas de l'article ; texte officiel de la case 195",
+  "auteur": "fil lot A-5c",
+  "relecteur": "agents afc6f71fe9adb53d8 et a10793ec1e9316f10",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "80540dbe08111a8515559746bdd399fef1dfb28a",
+  "relu": "0554e1f0e7d6f7b0980e5145ec8fe27a29cfd3da",
+  "rapport": "docs/lots/LOT-A5c3-relecture.md",
+  "rapport_sha256": "9c191a5b9bf9de39107fc473023663b6f8013045e7725491e4ac5eec282e9115",
+  "fin": {
+    "points": [
+      {
+        "demande": "Rouvrir le texte officiel à jour sur l'affiliation sociale du loueur en meublé, corriger la source, et l'année d'application si besoin",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js (règle et version citées) ; Légifrance LEGIARTI000042683852 relu par deux agents ; 2026 reste non jugé tant que la doctrine du 15/04/2026 n'est pas lue"
+      },
+      {
+        "demande": "Donner la définition officielle datée des dettes à plus d'un an (case 195) et l'avis d'un relecteur jouant l'expert-comptable",
+        "fait": true,
+        "preuve": "config/decisions-compta.json, choix lmnp-dettes-plus-un-an, avis « pro » de l'expert-comptable dans le rapport"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Exercice 2025 réel : recettes de clientèle de passage au-dessus du seuil et loueur professionnel",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « statutLoueur : conditions remplies nommées »"
+      },
+      {
+        "cas": "Recettes de passage au-dessus du seuil, loueur non professionnel",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « affiliation », cas passage et LMNP"
+      },
+      {
+        "cas": "Loueur professionnel dont les recettes de passage sont sous le seuil ou non lues (location longue)",
+        "fait": false,
+        "raison": "La règle est codée et testée seule, mais le calcul complet donne « à prouver » : le statut professionnel exige encore les recettes lues des plateformes"
+      },
+      {
+        "cas": "Recettes sous le seuil et loueur non professionnel",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, tests « affiliation » et « statutLoueur », réponse non"
+      },
+      {
+        "cas": "Recettes de passage sous le seuil mais statut du loueur « à prouver »",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « affiliation », cas passage écarté et statut à prouver"
+      },
+      {
+        "cas": "Recettes exactement égales au seuil",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « passage », recettes égales au seuil"
+      },
+      {
+        "cas": "Exercice 2026, règle pas encore relue pour cette année",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « règle » : exercice 2026 absent avec sa raison"
+      },
+      {
+        "cas": "Recettes de passage au-dessus du seuil et statut « à prouver »",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, tests « affiliation » et « panne »"
+      },
+      {
+        "cas": "Passage écarté seulement si plateformes ET case 218 sont sous le seuil ; une des deux absente ou au-dessus",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « passage », sources absentes ou au-dessus"
+      },
+      {
+        "cas": "Option pour le régime général, chambres d'hôtes, plusieurs loueurs du foyer, année de début ou de fin",
+        "fait": true,
+        "preuve": "Réserve écrite dans config/fiscalite.json › nonLu, testée"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA5c3.test.js, test « panne » : avis illisible = statut à prouver, affiliation jamais « non »",
+      "service_sature": "tests/compta-lotA5c3.test.js, test « panne » : base muette = erreur, rien d'écrit",
+      "donnee_absente": "tests/compta-lotA5c3.test.js, tests « passage » et « statutLoueur » : à prouver"
+    },
+    "tests": "Suite complète en trois parts sur 18c4df1f : 6 486 réussis, 0 échec ; tests touchés après correctif : 46 réussis, 0 échec",
+    "retour_arriere": "git revert du lot puis robot « Journal de banque » ; aucune donnée effacée",
+    "controle_en_ligne": "Après le robot « Journal de banque » : jeu statutbic en version 2, réponse 2025 inchangée, deux conditions nommées"
+  }
+}
