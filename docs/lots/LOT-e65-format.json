@@ -1,0 +1,101 @@
+{
+  "lot": "e65-format",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent indépendant ae73c183c74e894f9 (2e passage ; 1er afc9383be3a32f386 : pro, MOYEN corrigé)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "fbd310063e44681195acc7d6c9ba9e55d6c62c77",
+  "relu": "cb03f42b296cb02d351f3d9c3f89ea9457cd027f",
+  "rapport": "docs/lots/LOT-e65-format-relecture.md",
+  "rapport_sha256": "c541a19298f5f8b91f50c55ccdbcfa158f08403afb79d225b152ddb212b819d3",
+  "regles_comptables": "aucune : contrôle de présence des cases de la liasse (liste du millésime de l'exercice), aucun calcul ni montant changé ; règle de lecture : millésime des formulaires = exercice + 1 pour une clôture au 31/12 (en-tête de config/liasse-cases.json)",
+  "fin": {
+    "points": [
+      {
+        "demande": "la liste des cases et le test, à brancher quand la liasse 2026 existera",
+        "fait": true,
+        "preuve": "compta/faits/liasse-format.js (listePourExercice, controleFormat) ; tests/liasse-format.test.js, 7 tests bloquants"
+      },
+      {
+        "demande": "format produit par l'appli contrôlé par un test (chaque case de la liste N présente)",
+        "fait": true,
+        "preuve": "test « exercice 2025 » : sortie réelle de casesEntite, 360 cases sur 360 avec statut, avec et sans journal ; « format » = présence des cases avec un statut, pas le format de télétransmission"
+      },
+      {
+        "demande": "branchement dans le robot de la liasse (jeu liasse-appli)",
+        "fait": false,
+        "raison": "fichiers du fil Chelsy (api/_compta_liasse_entite.js) : un autre lot ; tant qu'il manque, le robot peut juger 2026 contre la liste 2026 sans le dire"
+      },
+      {
+        "demande": "listes de cases LMNP 2031/2033, CA3, 2572, DAS2, 2561, 2777, 2042",
+        "fait": false,
+        "raison": "« aEcrire » dans config/mesures-2026.json : hors de ce lot, qui couvre la liasse IS (2033-A à E, 2065 cadre C)"
+      },
+      {
+        "demande": "liste du millésime 2027 (exercice 2026)",
+        "fait": false,
+        "raison": "formulaires DGFiP 2027 pas encore publiés ; le test « exercice 2026 » échouera le jour où elle sera écrite, pour forcer sa mise à jour"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Liasse 2025 produite (360 lignes)",
+        "fait": true,
+        "preuve": "test exercice 2025 : ok, 0 absente, 0 sans statut, 0 hors liste"
+      },
+      {
+        "cas": "Exercice 2026 avec seulement la liste du millésime 2026",
+        "fait": true,
+        "preuve": "test : erreur « millésime 2027 pas encore écrite »"
+      },
+      {
+        "cas": "Case perdue par le producteur",
+        "fait": true,
+        "preuve": "tests : 2033-E|376 et 2033-C|578 retirées = absentes, ok faux"
+      },
+      {
+        "cas": "Statut vide ou hors liste fermée",
+        "fait": true,
+        "preuve": "tests : '' , undefined, 'probable' = sans statut"
+      },
+      {
+        "cas": "Case hors liste",
+        "fait": true,
+        "preuve": "tests : 2033-B|9999, 2065|C9-inconnu = hors liste"
+      },
+      {
+        "cas": "Liste mal formée",
+        "fait": true,
+        "preuve": "test : liste vide, case en double, sans cases = « liste des cases invalide » ; liste réelle contrôlée à l'import par verifierListe"
+      },
+      {
+        "cas": "LMNP sans liste",
+        "fait": false,
+        "raison": "hors lot, reste aEcrire"
+      },
+      {
+        "cas": "Dépôt public",
+        "fait": true,
+        "preuve": "code et tests sans nom, montant ni compte réel (journal fictif à comptes génériques) ; la fiche de lancement, figée, cite deux noms de sociétés déjà présents ailleurs dans le dépôt"
+      },
+      {
+        "cas": "Exercice 2024",
+        "fait": true,
+        "preuve": "test : « pas de liste pour le millésime 2025 »"
+      },
+      {
+        "cas": "Clôture en cours d'année",
+        "fait": false,
+        "raison": "hors lot, écrit en tête du module"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "test : null, {}, cases en tableau = « liasse produite illisible » ; exercice texte = « exercice illisible » ; liste sans millésime = erreur",
+      "service_sature": "sans objet : fonctions pures",
+      "donnee_absente": "test : liste du millésime absente = erreur nommée ; journal absent = cases présentes en a-prouver, format contrôlé"
+    },
+    "tests": "TZ=Europe/Paris npm test (lancé sur 19ad99f) : 7 086 tests, 6 946 bons, 0 échec, sortie 0 ; après cb03f42 (seuls liasse-format.js et son test changés) : liasse-format et cartographie relancés, 13 bons, 0 échec ; la recette relance tout",
+    "retour_arriere": "git revert des commits 19ad99f et cb03f42 (aucun code existant modifié)",
+    "controle_en_ligne": "rien à voir à l'écran : module non branché ; après la mise en ligne, relancer node --test tests/liasse-format.test.js sur main"
+  }
+}
