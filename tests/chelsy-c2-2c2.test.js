@@ -58,6 +58,9 @@ test('C2-2c2-3 : crédit sur une immobilisation (avec ou sans ligne du tableau),
 test('C2-2c2-4 : écritures absentes avec immobilisation au bilan ; titres 27 et produits 76 : C III à prouver ; I-B inchangé', () => {
   const c = run(journal([OUV], { sansEcritures: true }));
   prouve(c, CIII, false, 'sans écritures');
+  const alt = { ...CFG, comptes_a_prouver: { '455001': 'nature' }, alternatives: { '455001': ['267000'] } };
+  const j = journal([{ source: 'x', origine: 'banque', lignes: [L('512000', 100000, 0), L('101300', 0, 100000)] }, OD([L('512000', 1000, 0), L('455001', 0, 1000)])], { sansEcritures: true });
+  prouve(run(j, plaquette(), alt), CIII, false, 'sans écritures, alternative de classe 2');
   const t = run(journal([OUV, OD([L('271000', 10000, 0), L('512000', 0, 10000)]), OD([L('512000', 500, 0), L('764000', 0, 500)])]));
   prouve(t, CIII, false, '27 et 76'); prouve(t, DIB, true, '27 et 76');
 });

@@ -195,7 +195,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
       const alt = (cfg.alternatives || {})[l.compte] || [];
       if (l.credit > 0 && alt.some((x) => /^2/.test(x) && !/^2[89]/.test(x))) m(`compte ${l.compte} crédité dans l'année, classement possible en ${alt.join(' / ')} (config alternatives) : remboursement = sortie d'actif possible`);
     }
-    if (journal && !ecr.length && Object.keys(balance).some((n) => /^2/.test(n))) m('écritures du journal absentes : mouvements des immobilisations non vus');
+    if (journal && !ecr.length && [...connus].some((n) => /^2/.test(n) || ((cfg.alternatives || {})[n] || []).some((x) => /^2/.test(x)))) m('écritures du journal absentes : mouvements des immobilisations non vus');
     if ([...connus].some((n) => /^27/.test(n)) && [...connus].some((n) => /^76/.test(n))) m('titres immobilisés (27) et produits financiers (76) : distribution ou répartition de fonds (régularisations) possible');
   }
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
