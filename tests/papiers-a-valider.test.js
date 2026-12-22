@@ -145,7 +145,7 @@ const parcours = async (/** @type {number} */ l, /** @type {number} */ h) => {
     p.on('pageerror', (/** @type {Error} */ e) => erreurs.push(e.message));
     let n = 0;
     const voir = async (/** @type {string} */ nom) => { await p.waitForFunction(() => !document.querySelector('.photo') || !(/** @type {any} */ (document.querySelector('.feuille')).hidden)); pbs.push(...await verifierEcran(p, nom)); if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/${l}x${h}-${++n}-${nom}.png` }); };
-    const clic = async (/** @type {string} */ sel) => { await p.waitForTimeout(650); await p.click(sel); }, taper = async (/** @type {string} */ t) => { for (const x of t) { if (l < 1000) await p.click(`[data-t="${x}"]`); else await p.keyboard.press(x); } };
+    const clic = async (/** @type {string} */ sel) => { await p.waitForTimeout(650); await p.click(sel); }, taper = async (/** @type {string} */ t) => { if (l < 1000) await p.waitForTimeout(650); for (const x of t) { if (l < 1000) await p.click(`[data-t="${x}"]`); else await p.keyboard.press(x); } };
     const lire = () => p.innerText('#app');
     await p.goto(url); await p.waitForSelector('.v');
     assert.match(await lire(), /Le total est bien\s+48,90\s€ \?[\s\S]*À la banque/);
@@ -180,7 +180,7 @@ const parcours = async (/** @type {number} */ l, /** @type {number} */ h) => {
     etat.panne = 1;
     await clic('[data-a="valider"]');
     await p.waitForSelector('.erreur'); assert.match(await p.innerText('.erreur'), /Pas enregistré[\s\S]*serveur en panne/);
-    await p.click('.erreur button');
+    await p.dblclick('.erreur button'); // le second appui tombe sur le pavé ou « Je ne sais pas » : sans effet (relecture 2b-3)
     await p.waitForSelector('.saisie'); await voir('page-inconnue');
     assert.equal(await p.locator('.cadre').count(), 0);
     await clic('[aria-label="Page d’après"]'); await p.waitForFunction(() => /Page 2 \/ 2/.test(document.body.innerText));
@@ -267,5 +267,25 @@ test('écran : papier validé rouvert, « je ne sais pas », repris, annulé : l
     await clic('[data-a="liste"]'); await clic('.liste .o >> nth=1'); await pret();
     const t = await p.innerText('#app');
     assert.match(t, /Lu sur le papier : le 12 juin 2025/); assert.doesNotMatch(t, /lectures différentes/); assert.equal(await p.locator('.b.oui').count(), 0);
+  } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran : papier à deux questions repris après « je ne sais pas » : hors des totaux tant que tout n’est pas revu ; liste lisible si une question s’est ajoutée (relecture 2c)', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+  const x = await scene(), { papiers } = x, nav = await chromium.launch(), k = x.cadres;
+  const deux = [{ champ: 'montant', choix: [c(4890, k[4], 'TOTAL')] }, { champ: 'date', choix: [c('2025-06-12', k[1])] }];
+  papiers.splice(0, 4, papier({ cle: 'k7', questions: deux, reponse: { montant: 8500, date: '2025-06-13', inconnu: true, complete: false } }), papier({ cle: 'k8', questions: deux, reponse: { montant: 4890, complete: true } })); // inventé
+  try {
+    const p = await (await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); p.setDefaultTimeout(8000);
+    const clic = async (/** @type {string} */ sel) => { await p.waitForTimeout(650); await p.click(sel); await p.waitForTimeout(150); }, etat = () => papiers.find((y) => y.cle === 'k7').reponse;
+    const pret = () => p.waitForFunction(() => { const b = /** @type {any} */ (document.querySelector('[data-a="valider"]')); return b && !b.disabled; });
+    await p.goto(x.url); await p.waitForSelector('.fin'); await clic('[data-a="liste"]');
+    assert.match(await p.innerText('.liste'), /48,90/); assert.doesNotMatch(await p.innerText('.liste'), /NaN|undefined/);
+    await clic('[data-a="retour"]'); await clic('[data-a="sans"]'); await pret(); await clic('[data-a="valider"]');
+    assert.match(await p.innerText('#app'), /bonne date/);
+    assert.deepEqual(etat(), { montant: 8500, date: '2025-06-13', inconnu: true, complete: false }, 'la date en doute n’est pas revenue dans les totaux');
+    await clic('[data-a="inconnu"]'); await clic('[data-a="annuler"]');
+    assert.equal(etat().inconnu, true);
+    await pret(); await clic('.o >> nth=1'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await p.waitForTimeout(200);
+    assert.deepEqual(etat(), { montant: 8500, date: '2025-06-12', complete: true });
   } finally { await nav.close(); x.s.close(); }
 });

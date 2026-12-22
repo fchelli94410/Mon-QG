@@ -38,22 +38,22 @@
     while (attente.length) {
       try { await poster(attente[0]); attente.shift(); } catch (e) {
         const x = /** @type {any} */ (e);
-        await prevenir(x.refus ? 'Ce papier a changé entre-temps : la page va se recharger.' : String((x && x.message) || x), x.refus ? 'Continuer' : 'Réessayer');
+        await prevenir(attente[0].terminer ? 'Réponses gardées, lien avec la banque pas encore refait.' : 'Pas enregistré.', x.refus ? 'Ce papier a changé entre-temps : la page va se recharger.' : String((x && x.message) || x), x.refus ? 'Continuer' : 'Réessayer');
         if (x.refus) { attente.shift(); perime = true; }
       }
     }
     if (perime) location.reload();
   }
-  function prevenir(message, bouton) {
+  function prevenir(titre, message, bouton) {
     echec = true;
     return new Promise((ok) => {
       const d = document.createElement('div');
       d.className = 'erreur'; d.setAttribute('role', 'alert');
-      d.innerHTML = `<b>Pas enregistré.</b>${esc(message)}<button class="b">${bouton}</button>`;
+      d.innerHTML = `<b>${titre}</b>${esc(message)}<button class="b">${bouton}</button>`;
       document.body.append(d);
       const b = d.querySelector('button');
       b.focus();
-      b.addEventListener('click', () => { d.remove(); echec = false; ok(undefined); });
+      b.addEventListener('click', () => { d.remove(); echec = false; verrou = Date.now() + VERROU; ok(undefined); });
     });
   }
   /** liens papier ↔ banque recalculés une fois, après les réponses */
@@ -79,6 +79,8 @@
     S.dernier = { i: S.i, champ: q.champ, avant: p.reponse, inconnu: valeur === null, page: S.page, titre: valeur === null ? 'Papier sans réponse' : `${q.champ === 'montant' ? 'Total' : 'Date :'} ${R.texte(q.champ, valeur)} ${q.champ === 'montant' ? 'validé' : 'validée'}`, qui: nom(p) };
     p.reponse = r;
     envoyer(valeur === null ? { cle: p.cle, inconnu: true } : { cle: p.cle, champ: q.champ, valeur });
+    // papier repris après « je ne sais pas » : il reste hors des totaux tant que toutes ses questions n'ont pas été revues
+    if (valeur !== null && !r.complete && p.gardee && p.gardee.inconnu) envoyer({ cle: p.cle, inconnu: true });
     if (valeur === null || r.complete) { S.i++; S.page = 0; }
     ouvrir();
   }
@@ -157,7 +159,7 @@
       <h2 class="titre" tabindex="-1">${S.tous.length ? 'C’est terminé' : 'Aucun papier à valider'}</h2><p>${ok.length ? `${pl(ok.length, 'papier')} ${ok.length > 1 ? 'validés' : 'validé'}.` : ''}${sans.length ? ` ${sans.length} sans réponse : ${sans.length > 1 ? 'ils n’entrent' : 'il n’entre'} dans aucun total.` : ''}</p></div>
       <div class="bas">${annulerHtml()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${sans.length ? `<button class="b" data-a="sans">${sans.length > 1 ? `Voir les ${sans.length} papiers sans réponse` : 'Voir le papier sans réponse'}</button>` : ''}${ok.length ? '<button class="lien" data-a="liste">Un papier validé peut toujours être rouvert.</button>' : ''}</div>`;
   }
-  const ecranListe = () => `<div class="liste">${S.tous.map((p) => (p.reponse && p.reponse.complete ? `<button class="o" data-a="rouvrir" data-cle="${esc(p.cle)}"><div><span>${esc(nom(p))}</span><small>${esc(p.questions.map((q) => R.texte(q.champ, p.reponse[q.champ])).join(' · '))}</small></div><small>Rouvrir</small></button>` : '')).join('')}</div>`;
+  const ecranListe = () => `<div class="liste">${S.tous.map((p) => (p.reponse && p.reponse.complete ? `<button class="o" data-a="rouvrir" data-cle="${esc(p.cle)}"><div><span>${esc(nom(p))}</span><small>${esc(p.questions.filter((q) => p.reponse[q.champ] !== undefined).map((q) => R.texte(q.champ, p.reponse[q.champ])).join(' · '))}</small></div><small>Rouvrir</small></button>` : '')).join('')}</div>`;
 
   function dessiner(neuf = false) {
     const simple = S.ecran === 'fin' || S.ecran === 'liste', q = simple ? null : question(), e = simple ? null : valeurEnCours();
@@ -266,9 +268,9 @@
   }
   function faire(b) {
     const a = b.dataset.a;
-    // frappe au pavé : jamais retenue (elle n'enregistre rien)
-    if (a === 'touche') return taper(b.dataset.t);
     if (Date.now() < verrou || echec) return undefined;
+    // frappe au pavé : elle ne réarme pas le délai (chiffres tapés vite)
+    if (a === 'touche') return taper(b.dataset.t);
     if (a === 'retour') return reculer();
     if (a === 'image') return dessiner(true);
     if (a === 'quitter') return partir();
