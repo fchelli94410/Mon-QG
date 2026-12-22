@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-37f",
+  "objet": "cause de l'écart du résultat avant IS (somme exacte des écarts causés) et comparaison à la plaquette (2033-B 310 + 306)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7499203a523c4c9111671103dcb79c3d92ff1d00",
+  "relu": "4a0c652bf6e1b63a7cdc7a2393767c911a0e3676",
+  "rapport": "docs/lots/LOT-chelsyC2-37f-relecture.md",
+  "rapport_sha256": "78eab79db9475bd6b520e2cefd65958474b59f6292bf5ab0d7122c72f049b7cd"
+}
