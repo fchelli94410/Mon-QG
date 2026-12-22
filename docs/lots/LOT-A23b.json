@@ -1,0 +1,127 @@
+{
+  "lot": "A23b",
+  "objet": "Paiement de chaque achat LMNP jugé à part de l'immobilisation",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a5c15e943df2ae006 et a9cb8ef9e591f09fb",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ae97b22496350c47bfae4c3d7b44692548142bbc",
+  "relu": "6c4efa61d4d75c3a46ea60018046a97652401805",
+  "rapport": "docs/lots/LOT-A23b-relecture.md",
+  "rapport_sha256": "9920bb0f6a0348479938c2f266eddfa8a5cec109773cac25b3873d429ee8f2b2",
+  "regles_comptables": "aucune : le lot juge une preuve de paiement, il ne change ni montant, ni compte, ni durée",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 23 : pour chaque achat de l'exercice, dire à part si le paiement est prouvé au centime, sans attendre que l'immobilisation le soit",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, 21 tests ; vraies données : verdict_paiement sur les 13 achats du FEC"
+      },
+      {
+        "demande": "Action 23 : aucun achat ne devient « prouvée » par ce lot ; ce qui reste à prouver est rangé par famille, avec sa vraie cause. Seul durcissement : toute raison qui empêche de prouver le paiement est ajoutée aux raisons de l'achat (hors terrain) ; aucun achat ne devient « prouvée » par ce lot.",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « cohérence et contrôle bloquant » ; 20 000 tirages du relecteur : aucun achat « prouvée » de plus"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture de l'exercice au montant vérifié, seule retenue, reliée par un lien unique à un débit au centime d'un compte suivi, ligne de banque sans bien",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « paiement exact, ligne de banque sans bien »"
+      },
+      {
+        "cas": "Même achat, mais ligne de banque rangée sur un AUTRE bien que celui de la facture, ou sur un bien non reconnu, ou bien inconnu des deux côtés",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « autre bien, bien non reconnu, ou bien inconnu des deux côtés »"
+      },
+      {
+        "cas": "Débit au montant voisin (dix-huit centimes de moins) quelques jours avant",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « montant voisin jamais rapproché »"
+      },
+      {
+        "cas": "Crédit du montant exact de l'achat ou de la facture, en banque, chez un gérant ou au grand livre (compte 20/21 ou de charge), de sept jours avant la facture à soixante jours après le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « crédit au montant exact (banque, gérant, FEC) »"
+      },
+      {
+        "cas": "Crédit au nom complet du vendeur, ou au nom de son dirigeant écrit entre parenthèses, quel que soit son montant ; crédit à un mot distinctif du vendeur et d'un montant au plus égal à l'achat ; crédit du montant exact d'une seule des lignes de paiement ; rejet ou annulation au montant du virement",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « nom complet du vendeur, dirigeant entre parenthèses » et « achat payé avant la facture »"
+      },
+      {
+        "cas": "Crédit dont le libellé contient un bout de mot du vendeur (« renovation » pour « reno ») et d'un montant supérieur à l'achat",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « mot du vendeur dans un crédit plus grand que l'achat »"
+      },
+      {
+        "cas": "Autres crédits sans lien (loyers, virements entre ses comptes, remises de chèques)",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « crédits sans lien : comptés en réserve »"
+      },
+      {
+        "cas": "Relevés de banque prouvés complets jusqu'au 31/12 de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « relevés prouvés complets jusqu'au 31/12 exigés »"
+      },
+      {
+        "cas": "Achat payé par un gérant, relié et contrôlé, comptes rendus de CE gérant prouvés complets jusqu'au 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « payé par un gérant » et « comptes rendus lus source par source »"
+      },
+      {
+        "cas": "Facture hors exercice, montant non vérifié, plusieurs factures, facture partagée, pièce qui n'est pas une facture, plusieurs liens, lien illisible, ligne de banque réutilisée ou en double ; débit d'un compte non suivi, paiement hors fenêtre, ligne au compte de l'exploitant",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « raisons existantes du paiement gardées ; compte non suivi »"
+      },
+      {
+        "cas": "Ligne de banque du paiement classée en charge, ou facture qui mêle équipement et réparation",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « ligne classée en charge : paiement prouvé, immobilisation toujours à prouver »"
+      },
+      {
+        "cas": "Terrain, et entrée d'un bien personnel par le compte de l'exploitant sans facture",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « terrain et entrée par le compte de l'exploitant »"
+      },
+      {
+        "cas": "Le même débit prouve deux achats du grand livre",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « le même débit relié à deux achats du FEC »"
+      },
+      {
+        "cas": "Le débit déjà relié à un achat est aussi relisté comme ligne de banque classée en immobilisation",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « terrain et entrée par le compte de l'exploitant : à prouver ; crédit ou ligne de banque : aucun verdict »"
+      },
+      {
+        "cas": "Avoir au nom du vendeur ; avoir d'un autre vendeur nommé ; avoir sans vendeur lisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « avoir du même vendeur, d'un autre vendeur nommé, sans vendeur lisible » et « avoir et crédits au nom du vendeur collé »"
+      },
+      {
+        "cas": "Comptes rendus du gérant du bien incomplets, achat payé en banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « relevés prouvés complets jusqu'au 31/12 exigés… comptes rendus du bien en réserve »"
+      },
+      {
+        "cas": "Résultat attendu sur l'exercice réel, treize achats du grand livre",
+        "fait": true,
+        "preuve": "Mesuré hors ligne sur les vraies données, en lecture seule, sur 6c4efa61 : 1 prouvé en banque, 0 chez un gérant, 12 à prouver"
+      },
+      {
+        "cas": "Cohérence des deux verdicts",
+        "fait": true,
+        "preuve": "tests/compta-lotA23b.test.js, « cohérence et contrôle bloquant »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA23b.test.js, « entrée illisible = aucun paiement prouvé » et « montant illisible compté à part »",
+      "service_sature": "Sans objet : fonction pure, sans réseau ; panne du module rangée à part comme aujourd'hui",
+      "donnee_absente": "tests/compta-lotA23b.test.js, « achat sans facture ou sans lien »"
+    },
+    "tests": "TZ=Europe/Paris npm test sur 6c4efa61 : 6933 tests, 6793 réussis, 0 échec, 140 sautés",
+    "retour_arriere": "git revert du lot par la recette puis robot Classement : résultat recalculé en entier, aucune donnée source modifiée",
+    "controle_en_ligne": "Après la mise en ligne et le robot Classement : lire fin_lmnp.acquisitions.paiements dans base-liasse de l'exercice, sans rien modifier : 1 prouvé en banque, 0 chez un gérant, 12 à prouver, aucun achat « prouvée »"
+  }
+}

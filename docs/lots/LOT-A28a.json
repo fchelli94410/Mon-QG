@@ -1,0 +1,134 @@
+{
+  "lot": "A28a",
+  "objet": "Dotations LMNP en jours réels, écart avec le cabinet nommé",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a661ed32bec8e9180, a9331f9aadefc4c6c et a9cb8ef9e591f09fb",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "dbd6e240e2a03f3ab940b3be37ce9e63e20a7e07",
+  "relu": "ae97b22496350c47bfae4c3d7b44692548142bbc",
+  "rapport": "docs/lots/LOT-A28a-relecture.md",
+  "rapport_sha256": "842405c43cd17fcde7d41d023c2b4e818da6014142acf7559231035723a2375a",
+  "regles_comptables": [
+    "lmnp-prorata-jours"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 28 : dotation de chaque immobilisation recalculée en jours, égale au tableau du cabinet ou écart avec sa cause",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-15 : 93 lignes du vrai tableau recalculées, aucun écart sans cause"
+      },
+      {
+        "demande": "Action 28 : une dotation n'est jamais dite prouvée tant que l'achat (action 23), la mise en service et la durée ne le sont pas ; la raison est écrite ligne par ligne",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-4 à A28a-7 : raisons ligne par ligne ; prouvé = 0 aujourd'hui"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bien entré avant l'exercice, encore amorti toute l'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-2"
+      },
+      {
+        "cas": "Bien déjà amorti en entier avant l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-3"
+      },
+      {
+        "cas": "Bien dont la durée se termine dans l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-3"
+      },
+      {
+        "cas": "Bien entré dans l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-1, A28a-4 et A28a-6"
+      },
+      {
+        "cas": "Bien entré le 1er janvier de l'exercice, sans preuve de mise en service",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-5"
+      },
+      {
+        "cas": "Année bissextile, bien entré le 29 février ou le 31 décembre",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-1 et A28a-13"
+      },
+      {
+        "cas": "Achat de l'exercice pas encore prouvé (facture, paiement ou bien)",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-4"
+      },
+      {
+        "cas": "Achat prouvé mais date de mise en service seulement supposée d'après la facture, ou durée sans source lue",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-6"
+      },
+      {
+        "cas": "Rapprochement tableau et grand livre par compte + date + montant, unique des deux côtés ; deux achats identiques, ou plusieurs lignes du tableau pour une écriture",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-8"
+      },
+      {
+        "cas": "Ligne du tableau de l'exercice sans achat au grand livre, ou achat au grand livre sans ligne au tableau (terrain à part)",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-8"
+      },
+      {
+        "cas": "Terrain, jamais amorti au tableau du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-10 et A28a-11"
+      },
+      {
+        "cas": "Écart qui ne vient pas des jours (dotation du cabinet fausse)",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-9"
+      },
+      {
+        "cas": "Bien remplacé en cours d'année sans sortie écrite",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-11 (limite rangée avec le résultat)"
+      },
+      {
+        "cas": "Facture d'un autre exercice, ou montant de facture différent de la valeur immobilisée",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-4 (raisons de l’achat reprises) et A28a-8 (montant différent = non relié)"
+      },
+      {
+        "cas": "Trois sommes séparées : prouvé, égal au cabinet mais base à prouver, à prouver",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-2, A28a-4, A28a-6 et A28a-10"
+      },
+      {
+        "cas": "Deux lignes de même libellé dans un même bien, numéro de ligne en double, date impossible (30 février) ou début après l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-10 et A28a-11"
+      },
+      {
+        "cas": "Achat inventé entièrement prouvé : achat « prouvée » (action 23), mise en service déclarée avec sa source (config fin-lmnp.json › dotations.mises_en_service : numéro, date, source) à la même date, durée du plan de l'achat sourcée et égale à celle du tableau",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-6"
+      },
+      {
+        "cas": "Mise en service déclarée à une date différente de celle du tableau du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, A28a-7"
+      },
+      {
+        "cas": "Exercice suivant d'un bien entré en 2025",
+        "fait": false,
+        "raison": "hors de ce lot comme écrit dans la fiche : la dotation de l'exercice suivant sera codée avec 2026 ; la règle lmnp-prorata-jours dit déjà de repartir du cumul déposé"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA28a.test.js, A28a-10",
+      "service_sature": "tests/compta-lotA28a.test.js, A28a-14 et A28a-16 : panne rangée à part, le reste gardé",
+      "donnee_absente": "tests/compta-lotA28a.test.js, A28a-12"
+    },
+    "tests": "TZ=Europe/Paris npm test sur 6c4efa61 (ce lot et A23b fusionnés) : 6933 tests, 6793 réussis, 0 échec, 140 sautés",
+    "retour_arriere": "git revert du lot par la recette puis robot Classement : résultat recalculé en entier, aucune donnée source modifiée",
+    "controle_en_ligne": "Après la mise en ligne et le robot Classement : lire fin_lmnp.dotations dans base-liasse de l'exercice, sans rien modifier : 93 lignes, 0 écart inexpliqué, prouvé = 0, biens d'avant l'exercice égaux au cabinet"
+  }
+}
