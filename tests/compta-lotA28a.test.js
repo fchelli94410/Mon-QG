@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { dotationTheorique, prorata } from '../api/_compta_plan_amortissement.js';
+import { dotationTheorique } from '../api/_compta_plan_amortissement.js';
 import { dotationsJours, dotationsSur, VERSION_DOTATIONS } from '../compta/preuves/dotations-jours.js';
 import { finLmnpBase, signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
@@ -23,11 +23,10 @@ test('A28a-1 : une seule fonction ; jours réels, un seul arrondi ; base 360 inc
   const l = N({});
   assert.equal(dotationTheorique(l, 2025), 873);
   assert.equal(dotationTheorique(l, 2025, { joursReels: true }), 882); // 883 avec l'annuité arrondie d'abord
-  assert.equal(prorata('2025-01-01', 2025, { joursReels: true }), 1);
-  assert.equal(prorata('2024-12-31', 2024, { joursReels: true }), 1 / 366);
-  assert.equal(prorata('2024-02-29', 2024, { joursReels: true }), 307 / 366);
-  assert.equal(prorata('2026-01-01', 2025, { joursReels: true }), 0);
-  assert.equal(prorata('2025-02-30', 2025, { joursReels: true }), null);
+  const j = (/** @type {string} */ debut, /** @type {number} */ an) => dotationTheorique(L({ debut, valeur: 10000, duree: 5 }), an, { joursReels: true });
+  assert.equal(j('2025-01-01', 2025), 200000); assert.equal(j('2025-12-31', 2025), 548);
+  assert.equal(j('2028-12-31', 2028), 546); assert.equal(j('2028-02-29', 2028), 167760); // 168219 avec 365
+  assert.equal(j('2026-01-01', 2025), 0); assert.equal(j('2025-02-30', 2025), null);
   assert.equal(dotationTheorique(L({ debut: 'x' }), 2025, { joursReels: true }), null);
 });
 
@@ -75,6 +74,11 @@ test('A28a-7 : mise en service déclarée : date différente nommée ; sans sour
 test('A28a-8 : rapprochement compte + date + montant, unique des deux côtés', () => {
   const deux = d(I(N({}), N({ numero: 'N2' })), [A({}), A({ cle: 'f2' })], M);
   assert.ok(deux.lignes.every((x) => x.raisons.includes('achat-non-relie') && x.statut === 'a-prouver'));
+  // un seul côté en double : non relié aussi ; l'achat en trop est listé
+  const a2 = d(I(N({})), [A({}), A({ cle: 'f2' })], M); assert.ok(un(a2).raisons.includes('achat-non-relie'));
+  assert.deepEqual(a2.anomalies, [{ raison: 'achat-sans-ligne', cle: 'f2', compte: '218400' }]);
+  const l2 = d(I(N({}), N({ numero: 'N2' })), [A({})], [...M, { ...M[0], numero: 'N2' }]);
+  assert.ok(l2.lignes.every((x) => x.raisons.includes('achat-non-relie') && x.statut === 'a-prouver'));
   const r = d(I(N({})), [A({ montant: 10004 })], M);
   assert.ok(un(r).raisons.includes('achat-non-relie'));
   assert.deepEqual(r.anomalies.map((x) => x.raison).sort(), ['achat-sans-ligne', 'ligne-sans-achat']);
@@ -90,7 +94,7 @@ test('A28a-9 : écart qui ne vient pas des jours = inexpliqué, dans « à prouv
 });
 
 test('A28a-10 : ligne illisible, date impossible ou future, numéro en double : sans montant, total absent, jamais partiel', () => {
-  for (const [x, raison] of /** @type {[any, string][]} */ ([[{ valeur: 'x' }, 'ligne-illisible'], [{ valeur: -5 }, 'ligne-illisible'], [{ duree: 0 }, 'ligne-illisible'], [{ amortDebut: -1 }, 'ligne-illisible'],
+  for (const [x, raison] of /** @type {[any, string][]} */ ([[{ valeur: 'x' }, 'ligne-illisible'], [{ valeur: -5 }, 'ligne-illisible'], [{ duree: 0 }, 'ligne-illisible'], [{ debut: '2025-07-24' }, 'ligne-illisible'], [{ compte: '211000' }, 'ligne-illisible'], [{ amortDebut: -1 }, 'ligne-illisible'],
     [{ amortDebut: 1001 }, 'ligne-illisible'], [{ dotation: null }, 'ligne-illisible'], [{ debut: '2025-02-30' }, 'date-impossible'], [{ debut: null }, 'date-impossible'], [{ debut: '2026-01-01' }, 'debut-apres-exercice'], [{ numero: '' }, 'numero-absent-ou-double']])) {
     const r = d(I(L({ numero: 'Z' }), L(x)));
     assert.equal(r.lignes[1].dotation, null, raison); assert.deepEqual(r.lignes[1].raisons, [raison]);
@@ -108,7 +112,7 @@ test('A28a-11 : libellés identiques distingués par leur numéro ; terrains lis
 });
 
 test('A28a-12 : tableau absent ou d’un autre exercice ; acquisitions absentes, en erreur ou sans contrôle passé', () => {
-  for (const [i, raison] of /** @type {[any, string][]} */ ([[null, 'tableau-absent'], [{ au: '2024-12-31', lignes: [L({})] }, 'tableau-autre-exercice'], [{ au: '2025-12-31', lignes: [] }, 'tableau-absent']])) {
+  for (const [i, raison] of /** @type {[any, string][]} */ ([[null, 'tableau-absent'], [{ au: '2024-12-31', lignes: [L({})] }, 'tableau-autre-exercice'], [{ au: '2025-06-30', lignes: [L({})] }, 'tableau-autre-exercice'], [{ au: '2025-12-31', lignes: [] }, 'tableau-absent']])) {
     const r = d(i); assert.deepEqual(r.raisons, [raison]); assert.deepEqual(r.sommes, { prouve: null, egal_cabinet: null, a_prouver: null, total: null });
   }
   for (const ac of [null, { erreur: 'x' }, { acquisitions: [A({})] }, { acquisitions: [A({})], controle: ['manquement'] }]) {
@@ -117,9 +121,9 @@ test('A28a-12 : tableau absent ou d’un autre exercice ; acquisitions absentes,
   }
 });
 
-test('A28a-13 : fin de durée dans l’année bissextile suivante ; exercice 2028 = 366 jours', () => {
-  const i = { ...I(N({ debut: '2028-12-31', valeur: 366, duree: 1, dotation: 1.02 })), au: '2028-12-31' };
-  assert.equal(un(d(i, [], [], 2028)).dotation, 100);
+test('A28a-13 : exercice bissextile : 366 jours, 29 février et 31 décembre', () => {
+  const i = (/** @type {string} */ debut) => ({ ...I(N({ debut, valeur: 10000 })), au: '2028-12-31' });
+  assert.equal(un(d(i('2028-02-29'), [], [], 2028)).dotation, 167760); assert.equal(un(d(i('2028-12-31'), [], [], 2028)).dotation, 546);
 });
 
 test('A28a-14 : panne à part ; raisons et version de la config = celles du code', () => {

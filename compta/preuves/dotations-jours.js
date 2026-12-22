@@ -9,9 +9,11 @@ import { createRequire } from 'node:module';
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { dateOk } from './ligne-fec.js';
 
-const CFG = createRequire(import.meta.url)('../../config/fin-lmnp.json').dotations;
+const FIN = createRequire(import.meta.url)('../../config/fin-lmnp.json'), CFG = FIN.dotations;
+const TERRAINS = /** @type {string[]} */ (FIN.acquisitions.comptes_terrain);
 export const VERSION_DOTATIONS = 'dotations-1';
 const LIMITES = [
+  'prouvé = 0 tant qu’aucune durée n’a sa source lue (config acquisitions.composants_source) ni aucune mise en service sa pièce',
   'biens entrés avant l’exercice : valeur, durée et amortissements repris du tableau du cabinet, pas prouvés par leurs pièces',
   'sortie d’un bien remplacé ou cédé en cours d’exercice : non traitée ici (action 58), la dotation de l’ancien bien reste entière',
 ];
@@ -43,7 +45,9 @@ function illisible(l, an, nb) {
   const v = cts(l.valeur), a = cts(l.amortDebut), d = cts(l.dotation);
   if (v == null || a == null || d == null || v <= 0 || a < 0 || a > v || d < 0 || !Number.isFinite(l.duree) || l.duree <= 0) return R('ligne-illisible');
   if (!dateOk(l.debut)) return R('date-impossible');
-  return l.debut > `${an}-12-31` ? R('debut-apres-exercice') : null;
+  if (l.debut > `${an}-12-31`) return R('debut-apres-exercice');
+  // relecture (MOYEN) : bien entré dans l'exercice avec un cumul déjà amorti = incohérent ; terrain (211) jamais dans les biens amortis
+  return (l.debut >= `${an}-01-01` && a !== 0) || TERRAINS.some((c) => String(l.compte).startsWith(c)) ? R('ligne-illisible') : null;
 }
 
 /**
@@ -54,7 +58,7 @@ function illisible(l, an, nb) {
 export function dotationsJours({ an, immos, acquisitions, misesEnService = (CFG.mises_en_service || {})[String(an)] || [] }) {
   const base = { version: VERSION_DOTATIONS, an, limites: LIMITES };
   const brutes = immos && Array.isArray(immos.lignes) ? immos.lignes : [];
-  const refus = !brutes.length ? R('tableau-absent') : !String(immos.au || '').startsWith(`${an}-`) ? R('tableau-autre-exercice') : null;
+  const refus = !brutes.length ? R('tableau-absent') : immos.au !== `${an}-12-31` ? R('tableau-autre-exercice') : null;
   if (refus) return { ...base, raisons: [refus], lignes: [], terrains: [], anomalies: [], sommes: { prouve: null, egal_cabinet: null, a_prouver: null, total: null }, cabinet: null };
   // achats du grand livre : débits hors terrain ; clé compte + date + montant, unique des deux côtés
   const lus = acquisitions && !acquisitions.erreur && Array.isArray(acquisitions.acquisitions) && Array.isArray(acquisitions.controle) && !acquisitions.controle.length;
@@ -86,7 +90,8 @@ export function dotationsJours({ an, immos, acquisitions, misesEnService = (CFG.
   const entrees = brutes.filter((/** @type {any} */ l) => l && dateOk(l.debut) && l.debut.startsWith(`${an}-`));
   const anomalies = !lus ? [] : [
     ...entrees.filter((/** @type {any} */ l) => !achatsDe(l).length).map((/** @type {any} */ l) => ({ raison: R('ligne-sans-achat'), numero: l.numero ?? null, compte: l.compte })),
-    ...achats.filter((a) => !brutes.some((/** @type {any} */ l) => cleLigne(l) === cle(a.compte, a.date, a.montant))).map((a) => ({ raison: R('achat-sans-ligne'), cle: a.cle, compte: a.compte })),
+    ...achats.filter((a, i) => { const k = cle(a.compte, a.date, a.montant); // achat en trop compris : 2 achats identiques pour 1 ligne
+      return achats.slice(0, i + 1).filter((y) => cle(y.compte, y.date, y.montant) === k).length > brutes.filter((/** @type {any} */ l) => cleLigne(l) === k).length; }).map((a) => ({ raison: R('achat-sans-ligne'), cle: a.cle, compte: a.compte })),
   ];
   const de = (/** @type {string} */ s) => somme(lignes.filter((/** @type {any} */ x) => x.statut === s));
   return {

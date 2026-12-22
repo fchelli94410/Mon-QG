@@ -11,10 +11,8 @@ import { pdfDepuisLignes, euros } from './_export_pdf.js';
 const cts = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 100) : null);
 const DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
 
-/** Part de l'année `an` amortie pour un début au `debut` (AAAA-MM-JJ), jour de début compris : année de 360 jours (cabinet) par
- * défaut ; joursReels (lot A28a, règle lmnp-prorata-jours) : jours du calendrier / 365 ou 366. @param {any} debut @param {number} an @param {{ joursReels?: boolean }} [o] */
-export function prorata(debut, an, { joursReels = false } = {}) {
-  if (joursReels) { const j = joursAmortis(debut, an); return j && j.jours / j.annee; }
+/** Part de l'année `an` amortie pour un début au `debut` (AAAA-MM-JJ), année de 360 jours, jour de début compris. */
+export function prorata(debut, an) {
   const m = DATE.exec(String(debut || '')); if (!m) return null;
   const a = +m[1], mo = +m[2], j = Math.min(+m[3], 30);
   if (a < an) return 1;
@@ -22,7 +20,7 @@ export function prorata(debut, an, { joursReels = false } = {}) {
   return ((30 - j + 1) + (12 - mo) * 30) / 360;
 }
 
-/** jours réels amortis dans l'année `an` et jours de cette année ; null si la date n'existe pas @param {any} debut @param {number} an */
+/** lot A28a (règle lmnp-prorata-jours) : jours réels amortis dans l'année `an`, jour de début compris, et jours de cette année (365 ou 366) ; null si la date n'existe pas @param {any} debut @param {number} an */
 function joursAmortis(debut, an) {
   const t = DATE.test(String(debut || '')) ? Date.parse(`${debut}T00:00:00Z`) : NaN;
   if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== debut) return null;
