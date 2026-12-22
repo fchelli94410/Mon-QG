@@ -31,46 +31,66 @@ export function classer(comptes, regles, garder) {
 
 // Tableau 2033-C (immobilisations et amortissements) : début = à-nouveaux, augmentations = débits de l'année, diminutions = crédits.
 // Chaque règle donne les 4 codes de cases (début, augmentations, diminutions, fin) ; totaux 490-496 et 570-576.
-function immobilisations(comptes, regles) {
-  const cases = {}; const tot = { b: [0, 0, 0, 0], a: [0, 0, 0, 0] };
-  const pris = new Set(), mouvements = ['492', '494', '572', '574']; // cases augmentations / diminutions (dotations / reprises)
-  for (const r of regles) {
-    const b = [0, 0, 0, 0], a = [0, 0, 0, 0];
-    for (const [num, c] of Object.entries(comptes)) {
-      if (pris.has(num)) continue;
-      const o = c.ouverture || { debit: 0, credit: 0 };
-      if (commence(num, r.p) && !/^2[89]/.test(num)) {
-        pris.add(num);
-        b[0] += o.debit - o.credit; b[1] += c.debit - o.debit; b[2] += c.credit - o.credit; b[3] += c.debit - c.credit;
-      } else if (r.pa && commence(num, r.pa)) {
-        pris.add(num);
-        a[0] += o.credit - o.debit; a[1] += c.credit - o.credit; a[2] += c.debit - o.debit; a[3] += c.credit - c.debit;
-      }
-    }
-    mouvements.push(r.brut[1], r.brut[2], ...(r.amort ? [r.amort[1], r.amort[2]] : []));
-    b.forEach((v, i) => { cases[r.brut[i]] = euros(v); tot.b[i] += v; });
-    if (r.amort) a.forEach((v, i) => { cases[r.amort[i]] = euros(v); tot.a[i] += v; });
+// Lot C2-2c1 (22/12/2026) : calcul en centimes (centimesAnnexes, source unique, aussi pour liasse-entite) ; les euros arrondis de
+// liasseIS sont les mêmes qu'avant (euros(centimes) de la même boucle).
+/** ligne d'un compte dans le tableau 2033-C (même priorité que le calcul) @param {string} num @param {any[]} regles */
+export function ligneImmobilisation(num, regles) {
+  for (const [i, r] of (regles || []).entries()) {
+    if (commence(num, r.p) && !/^2[89]/.test(num)) return { i, type: 'brut', cases: r.brut };
+    if (r.pa && commence(num, r.pa)) return { i, type: 'amort', cases: /** @type {string[]} */ (r.amort) };
   }
-  tot.b.forEach((v, i) => { cases[String(490 + 2 * i)] = euros(v); });
-  tot.a.forEach((v, i) => { cases[String(570 + 2 * i)] = euros(v); });
-  return { cases, augmentations: euros(tot.b[1]), mouvements };
+  return null;
+}
+/** ligne d'un compte dans le cadre I-A de la 2033-D @param {string} num @param {any[]} regles */
+export function ligneProvision(num, regles) {
+  for (const [i, r] of (regles || []).entries()) if (commence(num, r.p)) return { i, type: 'provision', cases: /** @type {string[]} */ (r.cases) };
+  return null;
+}
+/**
+ * Centimes des cases 2033-C cadres I-II et 2033-D cadre I-A. Un compte d'immobilisation est pris par la 1re règle qui le reconnaît,
+ * un compte de provision aussi (boucles séparées, comme avant).
+ * @param {Record<string, any>} comptes @param {any} regles @returns {{ C: Record<string, number>, D: Record<string, number> }}
+ */
+export function centimesAnnexes(comptes, regles) {
+  /** @type {Record<string, number>} */ const C = {};
+  /** @type {Record<string, number>} */ const D = {};
+  const ri = regles.immobilisations || [], rp = regles.provisions || [];
+  const tb = [0, 0, 0, 0], ta = [0, 0, 0, 0], tp = [0, 0, 0, 0];
+  for (const r of ri) { r.brut.forEach((/** @type {string} */ k) => { C[k] = 0; }); if (r.amort) r.amort.forEach((/** @type {string} */ k) => { C[k] = 0; }); }
+  for (const r of rp) r.cases.forEach((/** @type {string} */ k) => { D[k] = 0; });
+  for (const [num, c] of Object.entries(comptes)) {
+    const o = c.ouverture || { debit: 0, credit: 0 };
+    const li = ligneImmobilisation(num, ri);
+    if (li) {
+      const v = li.type === 'brut' ? [o.debit - o.credit, c.debit - o.debit, c.credit - o.credit, c.debit - c.credit] : [o.credit - o.debit, c.credit - o.credit, c.debit - o.debit, c.credit - c.debit];
+      v.forEach((x, k) => { C[li.cases[k]] += x; (li.type === 'brut' ? tb : ta)[k] += x; });
+    }
+    const lp = ligneProvision(num, rp);
+    if (lp) {
+      const v = [o.credit - o.debit, c.credit - o.credit, c.debit - o.debit, c.credit - c.debit];
+      v.forEach((x, k) => { D[lp.cases[k]] += x; tp[k] += x; });
+    }
+  }
+  tb.forEach((v, i) => { C[String(490 + 2 * i)] = v; });
+  ta.forEach((v, i) => { C[String(570 + 2 * i)] = v; });
+  tp.forEach((v, i) => { D[String(680 + 2 * i)] = v; });
+  return { C, D };
+}
+
+function immobilisations(comptes, regles) {
+  const { C } = centimesAnnexes(comptes, { immobilisations: regles });
+  /** @type {Record<string, number>} */ const cases = {}; const mouvements = ['492', '494', '572', '574'];
+  for (const r of regles) mouvements.push(r.brut[1], r.brut[2], ...(r.amort ? [r.amort[1], r.amort[2]] : []));
+  for (const [k, v] of Object.entries(C)) cases[k] = euros(v);
+  return { cases, augmentations: euros(C['492']), mouvements };
 }
 
 // 2033-D cadre I (provisions) : même lecture que les amortissements (début, dotations, reprises, fin) ; totaux 680-686.
 function provisions(comptes, regles) {
-  const cases = {}, tot = [0, 0, 0, 0], pris = new Set(), mouvements = ['682', '684'];
-  for (const r of regles || []) {
-    mouvements.push(r.cases[1], r.cases[2]);
-    const v = [0, 0, 0, 0];
-    for (const [num, c] of Object.entries(comptes)) {
-      if (pris.has(num) || !commence(num, r.p)) continue;
-      pris.add(num);
-      const o = c.ouverture || { debit: 0, credit: 0 };
-      v[0] += o.credit - o.debit; v[1] += c.credit - o.credit; v[2] += c.debit - o.debit; v[3] += c.credit - c.debit;
-    }
-    v.forEach((x, i) => { cases[r.cases[i]] = euros(x); tot[i] += x; });
-  }
-  tot.forEach((x, i) => { cases[String(680 + 2 * i)] = euros(x); });
+  const { D } = centimesAnnexes(comptes, { provisions: regles || [] });
+  /** @type {Record<string, number>} */ const cases = {}; const mouvements = ['682', '684'];
+  for (const r of regles || []) mouvements.push(r.cases[1], r.cases[2]);
+  for (const [k, v] of Object.entries(D)) cases[k] = euros(v);
   return { cases, mouvements };
 }
 
