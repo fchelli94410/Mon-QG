@@ -121,7 +121,7 @@ const sansCompletude = (() => { const { relevesCompletsJusquau: _a, comptesRendu
 
 test('M4 : acquisitions lues sur les preuves (complétude et ouverture recalculées), jamais reçues avec elles', () => {
   const r = acquisitionsLmnp({ ...sansCompletude, preuves: preuves('2026-03-05') });
-  assert.equal(r.completude.releves, '2026-03-05');
+  assert.equal(r.completude.releves, '2025-12-31', 'lot A-5a-5 : sans jeu N+1, plafonné au 31/12');
   assert.equal(r.completude.comptes_rendus, 'sans-gerant');
   assert.equal(r.journal_ouverture.prouve, false, 'ouverture recalculée par a-nouveaux.js (aucun juge : à prouver)');
   // preuves ET entrées toutes faites : ambigu, entree-illisible
@@ -147,7 +147,7 @@ test('M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque 
   // comptes rendus de janvier à décembre, report de chaque mois = solde du mois d'avant (sources à solde reporté) (inventé)
   const chaine = Array.from({ length: 12 }, (_, i) => `${AN}-${String(i + 1).padStart(2, '0')}`).flatMap((periode, i) => [
     { periode, classe: 'solde', sens: 'credit', montant: 5 }, ...(i ? [{ periode, classe: 'report', sens: 'credit', montant: 5 }] : [])]); // inventé
-  const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => { lus[robot] = (lus[robot] || 0) + 1;
+  const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => { if (an === AN) lus[robot] = (lus[robot] || 0) + 1; // lot A-5a-5 : lectures de l'exercice (N+1 lu à part)
     return an !== AN ? null : robot === 'releves' ? { cle: 'jr', valeur: jeuR('2026-01-20') }
       : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: { a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: chaine } } : null; },
   faitsDuDoc: async () => [] };
@@ -159,7 +159,7 @@ test('M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque 
   assert.equal(vus.length, 1);
   assert.ok(vus[0].preuves && typeof vus[0].preuves === 'object', 'preuves passées au contrôle');
   for (const k of ['relevesCompletsJusquau', 'comptesRendusCompletsJusquau', 'sansGerant', 'ouverture']) assert.equal(vus[0][k], undefined, k);
-  assert.equal(f.acquisitions.completude.releves, '2026-01-20');
+  assert.equal(f.acquisitions.completude.releves, '2025-12-31', 'lot A-5a-5 : sans jeu N+1, plafonné au 31/12');
   assert.equal(f.completude.comptes_rendus.date, `${AN}-12-31`);
   for (const s of G) assert.equal(lus[s.id], 1, `jeu ${s.id} lu ${lus[s.id]} fois`);
 });
