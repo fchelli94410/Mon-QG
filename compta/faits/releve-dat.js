@@ -83,12 +83,15 @@ export function faitsReleveDat(f) {
 
 /**
  * Lecture tirée des faits (sans relire le PDF). @param {[string, any][]} faits
- * @returns {{ du: string | null, au: string | null, contrats: { cle: string, designation: string, souscrit: string | null, nets: number, bruts: number, du: string | null, au: string | null }[] }}
+ * @returns {{ du: string | null, au: string | null, contrats: { cle: string, designation: string, souscrit: string | null, nets: number, bruts: number, du: string | null, au: string | null, icne: number | null, icneAu: string | null }[] }}
  */
 export function lectureDat(faits) {
   const contrats = faits.filter(([, v]) => v.champs && v.champs.etiquette === 'contrat').map(([cle, v]) => {
     const m = /^du (\S+) au (\S+)$/.exec(String(v.periode_imprimee));
-    return { cle, designation: String(v.libelle_imprime), souscrit: iso(String(v.champs.souscrit)), nets: v.montant, bruts: v.champs.bruts, du: m ? iso(m[1]) : null, au: m ? iso(m[2]) : null };
+    // lot FCI-B2-1b-1 : intérêts courus non échus imprimés (déjà dans les faits) et date de fin de leur période, pour l'inventaire
+    const ic = /^(\S+) au (\S+)$/.exec(String(v.champs.icne_du || ''));
+    return { cle, designation: String(v.libelle_imprime), souscrit: iso(String(v.champs.souscrit)), nets: v.montant, bruts: v.champs.bruts, du: m ? iso(m[1]) : null, au: m ? iso(m[2]) : null,
+      icne: Number.isInteger(v.champs.icne) ? v.champs.icne : null, icneAu: ic ? iso(ic[2]) : null };
   });
   const dus = contrats.map((c) => c.du).filter(Boolean).sort(), aus = contrats.map((c) => c.au).filter(Boolean).sort();
   return { du: dus[0] || null, au: aus[aus.length - 1] || null, contrats };

@@ -12,6 +12,11 @@
 // Lot A-5a-1c1 (MOYEN de la relecture du lot A-5a-1b ; FAIBLE de la relecture 1 du lot A-5a-1c) : finLmnpBase ne lève jamais : un
 // calcul en panne range { erreur (jamais vide), erreurs, sources, sources_sha }, et la fraîcheur compare l'empreinte même en erreur.
 // Tout objet lancé (null, undefined, Object.create(null), toString ou message qui lève) devient un texte (texteErreur), jamais une exception.
+// Lot A-5a-1e (22/12/2026, FAIBLE de la relecture du lot A-5a-1d2) : banqueComplete lu ici, jamais donné par l'appelant : jeu actif
+// « releves » de l'exercice (api/_compta_faits_releves.js › nomJeu('LMNP')) complet (valeur.complet === true), même critère que les
+// soldes au 31/12 (lignesSoldes) et que le classement (rangerClassementEntite) ; panne de lecture = non complète. Sa clé entre dans les
+// sources (fraîcheur). fecComplet = false toujours : aucun contrôle de complétude du FEC de l'exercice n'existe dans le code (le nombre
+// de faits égal aux lignes du jeu prouve seulement que le fichier reçu est rangé en entier) ; les cessions restent « à prouver ».
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
@@ -36,21 +41,22 @@ export function texteErreur(x, defaut) {
     return typeof t === 'string' && t.length ? t : defaut;
   } catch { return defaut; }
 }
+const JEU_RELEVES = 'releves'; // = api/_compta_faits_releves.js › nomJeu('LMNP') (test tests/compta-lotA5a1e.test.js)
 const EMPREINTE_CFG = empreinteCanonique([CFG, req('../../config/liasse_is.json')]);
 
-/** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, precA: string | null }} e */
-function sources({ fecPrecJeu, nuitsJeu, precA }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu,
+/** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, relevesJeu: string | null, precA: string | null }} e */
+function sources({ fecPrecJeu, nuitsJeu, relevesJeu, precA }) {
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, releves_jeu: relevesJeu,
     page_2033a: typeof precA === 'string' ? sha(precA) : null };
 }
 
 /** empreinte actuelle des sources, relue dans la base au moment de l'affichage ; panne de lecture = null (toujours périmée)
  * @param {{ fx: any, an: number, precA: string | null }} e @returns {Promise<string | null>} */
 export async function signatureFinLmnp({ fx, an, precA }) {
-  if (!fx) return empreinteCanonique(sources({ fecPrecJeu: null, nuitsJeu: null, precA }));
+  if (!fx) return empreinteCanonique(sources({ fecPrecJeu: null, nuitsJeu: null, relevesJeu: null, precA }));
   try {
-    const [a, n] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an)]);
-    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, precA }));
+    const [a, n, r] = await Promise.all([fx.jeuActif('fec', an - 1), fx.jeuActif('nuits', an), fx.jeuActif(JEU_RELEVES, an)]);
+    return empreinteCanonique(sources({ fecPrecJeu: a ? a.cle : null, nuitsJeu: n ? n.cle : null, relevesJeu: r ? r.cle : null, precA }));
   } catch { return null; }
 }
 
@@ -65,13 +71,14 @@ function jugeCessions(pages) {
 
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
- *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, banqueComplete?: boolean }} e  biens : config/fin-lmnp.json › part_privee.biens ;
- *   banqueComplete : true seulement si le jeu « releves » de l'exercice est complet (lot A-5a-1c2 ; absent = non complète, prudent)
+ *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any> }} e  biens : config/fin-lmnp.json › part_privee.biens ;
+ *   banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) : lus ici (jeu « releves ») ou false
  */
-export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, banqueComplete = false }) {
+export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null;
-  /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null;
+  /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, relevesJeu = null;
+  let banqueComplete = false;
   if (fx) {
     try {
       const a = await fx.jeuActif('fec', an - 1);
@@ -82,12 +89,13 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
         else erreurs.push('FEC de l\'an dernier : nombre de faits différent des lignes du jeu, non pris pour juge');
       }
     } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${texteErreur(x, 'sans message').slice(0, 80)})`); }
+    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
   }
-  const src = sources({ fecPrecJeu, nuitsJeu, precA }), sources_sha = empreinteCanonique(src);
+  const src = sources({ fecPrecJeu, nuitsJeu, relevesJeu, precA }), sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
-    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
+    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, fecComplet: false, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
     const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, cfg })]));
     return { ouverture, cessions, part_privee, erreurs, sources: src, sources_sha };
   } catch (x) {

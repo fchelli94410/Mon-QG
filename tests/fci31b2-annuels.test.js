@@ -75,7 +75,7 @@ test('FCI31b2-2 : relevé d\'épargne : période des valorisations, équilibre, 
   assert.deepEqual(lireReleveEpargne(epargne()).aProuver, []);
   const f = faitsReleveEpargne({ texte: epargne(), octetsSha: sha('e'), nom: 'n', id: 'i' });
   assert.ok(f.faits.every(([k, v]) => !JSON.stringify([k, v]).includes('11111111111')), 'aucun fait ne porte un n° de compte');
-  assert.deepEqual(lectureEpargne(f.faits), { du: '2024-12-31', au: '2025-12-31', interets: { cle: f.faits.find(([, v]) => v.champs.etiquette === 'interets')[0], montant: 3000 } }); // inventé
+  assert.deepEqual(lectureEpargne(f.faits), { du: '2024-12-31', au: '2025-12-31', interets: { cle: f.faits.find(([, v]) => v.champs.etiquette === 'interets')[0], montant: 3000, icne: 200, icneAu: '2025-12-31' } }); // inventé (icne : lot B2-1b-1)
   assert.ok(lireReleveEpargne(epargne({ fin: '1 031,00' })).aProuver.some((m) => /valorisation de début/.test(m))); // inventé
   assert.ok(lireReleveEpargne(epargne({ deux: true })).aProuver.some((m) => /plusieurs comptes/.test(m)));
 });
