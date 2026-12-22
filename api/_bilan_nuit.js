@@ -76,7 +76,7 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
   const depuis = new Date(maintenant - 30 * J).toISOString().slice(0, 10);
   const defauts = demandes.filter((d) => d.classe === 'défaut' && String(d.quand || '') >= depuis);
   return [
-    { id: 'arrivee', titre: 'Ligne d’arrivée', vert: a100, texte: !toutes ? 'lecture en cours ou incomplète' : a100 ? 'papiers des 4 déclarations tous reçus' : [lues.filter((a) => (a.pct ?? 0) < 100).map((a) => `${a.nom} ${a.pct} %`).join(', '), vieuxManques ? `${vieuxManques} papier${vieuxManques > 1 ? 's' : ''} en manque depuis plus de 30 j` : ''].filter(Boolean).join(' ; ') },
+    { id: 'arrivee', titre: 'Ligne d’arrivée', vert: a100, texte: !toutes ? `pas lu en entier : ${arrivee.filter((a) => a.pct === null).map((a) => a.nom).join(', ')}` : a100 ? 'papiers des 4 déclarations tous reçus' : [lues.some((a) => (a.pct ?? 0) < 100) ? `pas au complet : ${lues.filter((a) => (a.pct ?? 0) < 100).map((a) => a.nom).join(', ')}` : '', vieuxManques ? `${vieuxManques} papier${vieuxManques > 1 ? 's' : ''} en manque depuis plus de 30 j` : ''].filter(Boolean).join(' ; ') },
     { id: 'nuits', titre: `${NUITS_VISEES} nuits sans alerte`, vert: n >= NUITS_VISEES, texte: compteur ? `${n} / ${NUITS_VISEES}${compteur.derniere ? ` · dernière alerte le ${compteur.derniere.split('-').reverse().join('/')} : ${compteur.derniereCause}` : ''}` : 'compteur pas encore lancé' },
     { id: 'demandes', titre: `${PRENOM} seulement H1-H4`, vert: !defauts.length, texte: defauts.length ? `${defauts.length} demande${defauts.length > 1 ? 's' : ''} « défaut » en 30 j (${[...new Set(defauts.map((d) => d.cause))].join(', ')})` : '0 demande « défaut » en 30 j' }
   ];
@@ -149,7 +149,7 @@ async function archivesNuit({ lit, ecrit, archivesImpots, delaiArchivesMs, date 
   if (!attendus.length) return [];
   let minuterie;
   const delai = new Promise((_, non) => { minuterie = setTimeout(() => non(new Error(`délai de ${Math.round(delaiArchivesMs / 1000)} s dépassé`)), delaiArchivesMs); });
-  const chercher = archivesImpots || (async () => { const at = await (await import('./_tri.js')).jetonServeur('Files.Read offline_access'); if (!at) throw new Error('OneDrive indisponible'); return ar.fichiersImpots(at); });
+  const chercher = archivesImpots || (async () => { const at = await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access'); if (!at) throw new Error('OneDrive indisponible'); return ar.fichiersImpots(at); });
   const r = await Promise.race([Promise.resolve().then(chercher), delai]).then((f) => ({ fichiers: f, erreur: null }), (e) => ({ fichiers: null, erreur: e.message || 'erreur inconnue' })).finally(() => clearTimeout(minuterie));
   if (r.fichiers) { const nouveaux = ar.presentsArchives(attendus, r.fichiers); if (nouveaux.length) await ecrit('archives-ir:trouves', [...trouves, ...nouveaux.map((x) => ({ revenus: x.revenus, nature: x.nature }))]).catch(() => {}); }
   return ar.signauxArchivesNuit({ ...r, aujourdhui: date, trouves });

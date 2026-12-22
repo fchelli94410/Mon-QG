@@ -1,0 +1,109 @@
+{
+  "lot": "ventes-lecture-1",
+  "demande": [
+    "Une date de facture sans deux chiffres est lue quand une seule lecture existe au calendrier",
+    "Une référence en plusieurs mots ne bloque plus la lecture du n° et de la date",
+    "Un Total HT contredit par tout le reste de la facture est remplacé par la Base HT imprimée, et le Total HT lu reste gardé et visible"
+  ],
+  "existant": "compta/faits/facture-emise.js (lecteur facture-emise-v1, modèle tableur), ses raisons, ses contrôles d'ensemble et tests/fci31d1-factures.test.js ; rien de neuf à côté",
+  "preuve_de_fin": "Tests des cas verts, suite à 0 échec ; en base après le robot : les factures concernées ont n°, date et montants, et les autres sont lues comme avant",
+  "cas_reels": [
+    {
+      "cas": "Date « mois/jour/année » dont le jour dépasse 12",
+      "attendu": "date lue : une seule lecture possible au calendrier",
+      "piege": false
+    },
+    {
+      "cas": "Date à un chiffre dont les deux lectures existent et diffèrent",
+      "attendu": "reste « ambiguë », aucune date",
+      "piege": true
+    },
+    {
+      "cas": "Date à un chiffre où jour et mois sont égaux",
+      "attendu": "date lue : les deux lectures donnent le même jour",
+      "piege": false
+    },
+    {
+      "cas": "Date à deux chiffres au format américain, ou date impossible",
+      "attendu": "reste « non lue » : jamais retournée",
+      "piege": true
+    },
+    {
+      "cas": "Référence de deux mots, premier mot en lettres",
+      "attendu": "n°, date et référence lus",
+      "piege": false
+    },
+    {
+      "cas": "N° coupé par la lecture du scan, le reste collé ou non à la référence",
+      "attendu": "n° non lu, jamais un morceau de n°",
+      "piege": true
+    },
+    {
+      "cas": "Référence longue, avec un montant, ou date écrite en lettres sur la ligne des valeurs",
+      "attendu": "n° non lu",
+      "piege": true
+    },
+    {
+      "cas": "Total HT mal lu sur un scan, une seule ligne de prestation, tout le reste d'accord",
+      "attendu": "HT = Base HT imprimée, sans raison bloquante ; Total HT lu gardé à part",
+      "piege": false
+    },
+    {
+      "cas": "Total HT faux dans le papier lui-même, tout le reste d'accord",
+      "attendu": "même règle ; l'écart est visible dans le jeu du robot",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes de prestation, tableau à deux taux, ou en-tête imprimé deux fois, avec un total faux",
+      "attendu": "reste « HT + TVA différent du TTC »",
+      "piege": true
+    },
+    {
+      "cas": "Débours ou frais hors tableau : Base HT + TVA différent du TTC",
+      "attendu": "reste « HT + TVA différent du TTC »",
+      "piege": true
+    },
+    {
+      "cas": "TVA du tableau différente du Total TVA, ou TVA différente de base × taux",
+      "attendu": "reste « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Facture déjà bien lue (total juste, date à deux chiffres, référence d'un mot en lettres)",
+      "attendu": "mêmes valeurs qu'avant",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Montant, date ou n° illisible : valeur vide et raison de la liste fermée, comme aujourd'hui",
+    "service_sature": "Base saturée : le robot échoue sans rien écrire à moitié et repasse, comme aujourd'hui",
+    "donnee_absente": "Entre la mise en ligne et le passage du robot, ventes dites « non lues » : des cases en moins, jamais un faux chiffre"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agent Sonnet indépendant (expert-comptable et développeur, avis avant code)",
+    "verdict": "pro",
+    "avis": "Aucun point grave. À faire dans le code : premier caractère de la référence toujours une lettre ; les trois valeurs du tableau lues au début de la ligne, le Total étant à droite ; signaler sans bloquer un HT remplacé ; changer la version du lecteur."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots de lecture et d'écriture des ventes en ligne ; demande du coordinateur du 22/12 (factures émises)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches récentes regardées le 22/12 ; le fil FCI a écrit n'avoir aucun lot sur ces fichiers ; fil LMNP prévenu pour config/lecteurs.json"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Factures de l'exercice déjà dans le dossier suivi, lues hors dépôt pour l'essai ; tests avec des factures inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un HT remplacé à tort : cinq conditions imprimées exigées ensemble, une seule fausse = « à prouver » ; relecture d'environ 17 documents, une seule fois"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la version 1 du lecteur et ses faits sont toujours en base"
+    }
+  }
+}

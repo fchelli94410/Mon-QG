@@ -1,0 +1,171 @@
+{
+ "lot": "comptes-pas-fini",
+ "objet": "/comptes ne dit plus « presque fini » ni « Rien ne manque » à tort ; papiers de l'année d'avant ; autorisation OneDrive du contrôle de nuit",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a42fdef2fce7c51f3",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "77b49b2da1214bcf77000dc31c910d4cf8c710a5",
+ "relu": "452ad35fba83832ec5dd26beaf59e1cd5a842078",
+ "rapport": "docs/lots/LOT-comptes-pas-fini-relecture.md",
+ "rapport_sha256": "df4c63ca8a7d22a0c18c0ecf40e39b8058ce4180ef544606f06a606f74955363",
+ "fin": {
+  "points": [
+   {
+    "demande": "« lignes 2026 à 98-99 % sous “Anciens chiffres, non prouvés” (se lit “presque fini”) » : une déclaration pas prête ne montre plus de pourcentage ni de barre presque pleine",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js : « Pas prête », aucun pourcentage dans les lignes à aucun rendu"
+   },
+   {
+    "demande": "« pastille verte “Rien ne manque” sur perso, Chelsy, FCI et Sociétés alors qu'il reste des débits à justifier, 10 cases non vérifiées et 6 factures FCI sans débit sûr »",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « carte : verte seulement si la ligne est prête »"
+   },
+   {
+    "demande": "« pas de ligne d'arrivée 2025 et feu 1 “lecture en cours ou incomplète” » : montrer l'état des papiers de l'année d'avant et dire quelle lecture manque",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, tests « papiers de l’année d’avant » et « feu 1 »"
+   },
+   {
+    "demande": "« alerte “OneDrive indisponible” du 22/12, cause à chercher » : cause corrigée",
+    "fait": true,
+    "preuve": "Autorisation Files.Read jamais demandée à la connexion, remplacée par Files.Read.All ; test de toutes les autorisations ; à confirmer par le rapport de nuit après mise en ligne"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Tous les papiers reçus, feuille pas signée",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, tests de la ligne d’arrivée sur la vraie page (réponses inventées)"
+   },
+   {
+    "cas": "Des papiers manquent et des débits sont à justifier",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, tests de la ligne d’arrivée sur la vraie page (réponses inventées)"
+   },
+   {
+    "cas": "Tout est reçu, lu et signé",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, tests de la ligne d’arrivée sur la vraie page (réponses inventées)"
+   },
+   {
+    "cas": "Aucun papier dû pour l'instant",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, tests de la ligne d’arrivée sur la vraie page (réponses inventées)"
+   },
+   {
+    "cas": "Carte : aucun papier manquant, mais débits, cases non vérifiées ou factures en devise à voir",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « carte : verte seulement si la ligne est prête »"
+   },
+   {
+    "cas": "Carte : aucun papier manquant, un papier à vérifier",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « carte : verte seulement si la ligne est prête »"
+   },
+   {
+    "cas": "Carte d'une déclaration prête",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « carte : verte seulement si la ligne est prête »"
+   },
+   {
+    "cas": "Carte « Sociétés (contrôle) » : pas de ligne d'arrivée ni de signature ; tous les papiers dus reçus",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « carte : verte seulement si la ligne est prête »"
+   },
+   {
+    "cas": "Carte avec papiers manquants, ou lecture incomplète",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « lecture incomplète : ligne, carte, total, sites et jeu le disent »"
+   },
+   {
+    "cas": "Année d'avant : papiers manquants et débits à justifier dans une société",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   },
+   {
+    "cas": "Année d'avant : lecture incomplète d'une seule déclaration",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   },
+   {
+    "cas": "Feu 1 : tout est lu, des papiers manquent",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « feu 1 », et tests/bilan-nuit.test.js"
+   },
+   {
+    "cas": "Contrôle de nuit et recherche des archives d'impôts",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « autorisations OneDrive et Outlook » ; réponse réelle de Microsoft à confirmer en ligne"
+   },
+   {
+    "cas": "Carte : case à revérifier ou dépense manquante, compteur de la carte à zéro",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « case à revérifier, compteur à zéro »"
+   },
+   {
+    "cas": "Année d'avant marquée close par la réponse",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   },
+   {
+    "cas": "Année d'avant close mais lecture incomplète",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   },
+   {
+    "cas": "Carte avant la réponse des feux ou de la feuille",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « avant la réponse des feux ou de la feuille »"
+   },
+   {
+    "cas": "Année d'avant pas encore répondue",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   },
+   {
+    "cas": "Feu 1 : déclaration incomplète à cause de cases à vérifier",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « feu 1 », et tests/bilan-nuit.test.js"
+   },
+   {
+    "cas": "Arrivée gardée pour le bilan de nuit",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « feu 1 » : le pourcentage part toujours à op=feux ; relecture : feuxEcran inchangé sur ce point"
+   },
+   {
+    "cas": "Page ouverte le 1er janvier",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js : réponses sans papier dû (« aucun papier dû ») et titre du bloc d’avant calculé depuis l’année de la page ; horloge du 1er janvier pas simulée"
+   },
+   {
+    "cas": "Toucher une ligne du bloc de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   },
+   {
+    "cas": "Haut de page et bloc des sites : case à revérifier ou dépense manquante, compteur à zéro",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « case à revérifier, compteur à zéro »"
+   },
+   {
+    "cas": "Feu 1 : année d'avant entièrement reçue, papiers de l'année en cours en manque depuis plus de 30 jours",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « feu 1 », et tests/bilan-nuit.test.js"
+   },
+   {
+    "cas": "Année d'avant en erreur (serveur ou base coupée)",
+    "fait": true,
+    "preuve": "tests/comptes-tout-est-la.test.js, test « papiers de l’année d’avant »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/comptes-tout-est-la.test.js : réponse vide, bloc d’avant « réponse illisible »",
+   "service_sature": "tests/comptes-tout-est-la.test.js : « pas de réponse depuis 2 minutes », y compris dans le bloc d’avant ; lecture incomplète",
+   "donnee_absente": "tests/comptes-tout-est-la.test.js : signature ou feuille non lue, carte jamais verte"
+  },
+  "tests": "suite complète du 22/12/2026 sur 452ad35f : 0 échec (syntaxe, eslint, tsc, node --test)",
+  "retour_arriere": "git revert des deux commits de code du lot ; aucune donnée ni table changée",
+  "controle_en_ligne": "pas encore en ligne (mises en ligne suspendues le 22/12/2026) ; à faire : relire /comptes sur les vraies données et le rapport du contrôle de nuit suivant, sans « OneDrive indisponible »"
+ }
+}
