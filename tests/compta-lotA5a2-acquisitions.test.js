@@ -414,6 +414,8 @@ const p9 = { cle: 'p9', domaine: 'lmnp', type: 'facture', vendeur: 'KRONKO', dat
 const L9 = { id: 'L9', date: '2025-03-20', montant: -123456, pcg: '218420', type: 'lmnp', libelle: 'CB KRONKO', bien: 'by' }; // inventé
 const fec9 = [...fec, f9];
 /** passe la contrefaçon « prouvee » d'une acquisition au contrôle @param {any} r @param {string} cle @param {any} champs */
+/** fait de gérant lu et contrôlé (dépense, débit, bien by, daté) @param {string} fait @param {number} montant */
+const gf = (fait, montant) => ({ fait, montant, controlee: true, classe: 'depense', sens: 'debit', bien: 'by', date: '2025-03-20' });
 const forcer = (r, cle, champs) => { const x = structuredClone(r); Object.assign(par(x, cle), { statut: 'prouvee', raisons: [] }, champs); return x; };
 
 test('A-5a-2a2 (23) : facture + paiement au centime = prouvée ; contrôle conforme', () => {
@@ -504,22 +506,22 @@ test('A-5a-2a2 (M) : deux liens pour la même pièce = à prouver (jamais « le 
 
 test('A-5a-2a2 (M) : fait de gérant : payé en entier au centime ; partagé par deux factures seulement si la somme = le paiement', () => {
   const g = (/** @type {string[]} */ faits) => ({ ligne: null, gerant: { source: 'g', faits, part: undefined } });
-  const un = { ...b2, lignes: [], liens: [{ piece: 'p1', ...g(['k1']) }], lignesGerant: [{ fait: 'k1', montant: 123456 }] }; // inventé
+  const un = { ...b2, lignes: [], liens: [{ piece: 'p1', ...g(['k1']) }], lignesGerant: [gf('k1', 123456)] }; // inventé
   const a = par(acquisitionsLmnp(un), 'f1');
   assert.equal(a.statut, 'prouvee', a.raisons.join()); assert.equal(a.paiement.gerant, 'g');
   assert.deepEqual(c2(acquisitionsLmnp(un), { lignes: [], liens: un.liens, lignesGerant: un.lignesGerant }), []);
   assert.ok(par(acquisitionsLmnp({ ...un, lignesGerant: [] }), 'f1').raisons.includes('paiement-gerant-non-lu'));
-  assert.ok(par(acquisitionsLmnp({ ...un, lignesGerant: [{ fait: 'k1', montant: 1 }] }), 'f1').raisons.includes('paiement-gerant-different')); // inventé
+  assert.ok(par(acquisitionsLmnp({ ...un, lignesGerant: [gf('k1', 1)] }), 'f1').raisons.includes('paiement-gerant-different')); // inventé
   assert.ok(par(acquisitionsLmnp({ ...un, liens: [{ piece: 'p1', ligne: null, gerant: { source: 'g', faits: ['k1'], part: 100 } }] }), 'f1').raisons.includes('paiement-absent')); // inventé
   // même fait sur deux factures : somme des factures = paiement du gérant au centime
   const deux = { ...un, fec: fec9, pieces: [...pieces, p9], liens: [{ piece: 'p1', ...g(['k1']) }, { piece: 'p9', ...g(['k1']) }] };
-  const ok = acquisitionsLmnp({ ...deux, lignesGerant: [{ fait: 'k1', montant: 246912 }] }); // inventé
+  const ok = acquisitionsLmnp({ ...deux, lignesGerant: [gf('k1', 246912)] }); // inventé
   for (const k of ['f1', 'f9']) assert.equal(par(ok, k).statut, 'prouvee', `${k} ${par(ok, k).raisons}`);
-  assert.deepEqual(c2(ok, { fec: fec9, pieces: deux.pieces, lignes: [], liens: deux.liens, lignesGerant: [{ fait: 'k1', montant: 246912 }] }), []); // inventé
-  const ko = acquisitionsLmnp({ ...deux, lignesGerant: [{ fait: 'k1', montant: 123456 }] }); // inventé
+  assert.deepEqual(c2(ok, { fec: fec9, pieces: deux.pieces, lignes: [], liens: deux.liens, lignesGerant: [gf('k1', 246912)] }), []); // inventé
+  const ko = acquisitionsLmnp({ ...deux, lignesGerant: [gf('k1', 123456)] }); // inventé
   for (const k of ['f1', 'f9']) { assert.equal(par(ko, k).statut, 'a-prouver', k); assert.ok(par(ko, k).raisons.includes('paiement-gerant-different'), k); }
   const faux = forcer(ko, 'f1', { piece: 'p1', paiement: { lignes: [], gerant: 'g' } });
-  assert.ok(c2(faux, { fec: fec9, pieces: deux.pieces, lignes: [], liens: deux.liens, lignesGerant: [{ fait: 'k1', montant: 123456 }] }).some((x) => x.startsWith('f1'))); // inventé
+  assert.ok(c2(faux, { fec: fec9, pieces: deux.pieces, lignes: [], liens: deux.liens, lignesGerant: [gf('k1', 123456)] }).some((x) => x.startsWith('f1'))); // inventé
   // même fait aussi pris par une pièce qui n'est pas une acquisition : sa somme compte
   const tiers = { cle: 'pc', domaine: 'lmnp', type: 'facture', vendeur: 'TIERS', date: '2025-03-06', montant: 100, montant_verifie: true, bien: 'by' }; // inventé
   const t = acquisitionsLmnp({ ...un, pieces: [...pieces, tiers], liens: [...un.liens, { piece: 'pc', ...g(['k1']) }] });
@@ -582,4 +584,79 @@ test('A-5a-2a2 (FAIBLE) : tout montant de ce fichier de test porte la marque « 
   const nombres = (/** @type {string} */ l) => /\b\d{3,}\b/.test(l.replace(/'(?:[^'\\]|\\.)*'/g, "''").replace(/\/\/.*$/, '').replace(/\ban: \d{4}\b|\.an, \d{4}\b/g, ''));
   const sans = t.map((l, i) => [i + 1, l]).filter(([, l]) => nombres(String(l)) && !/\/\/ inventé(\s*$| :)/.test(String(l)));
   assert.deepEqual(sans, []);
+});
+
+// ---- Corrections de la 1re relecture du lot A-5a-2a2 (tests inventés, vus en échec avant le code) ----
+const unG = { ...b2, lignes: [], liens: [{ piece: 'p1', ligne: null, gerant: { source: 'g', faits: ['k1'] } }], lignesGerant: [gf('k1', 123456)] }; // inventé
+const cG = (/** @type {any} */ r, /** @type {any} */ o = {}) => c2(r, { lignes: [], liens: unG.liens, lignesGerant: unG.lignesGerant, ...o });
+
+test('A-5a-2a2 relecture (GRAVE 1) : paiement par gérant : fait contrôlé, dépense, débit, même bien, daté dans la fenêtre', () => {
+  const ok = acquisitionsLmnp(unG);
+  assert.equal(par(ok, 'f1').statut, 'prouvee', par(ok, 'f1').raisons.join());
+  assert.deepEqual(cG(ok), []);
+  const cas = [[{ controlee: false }, 'paiement-gerant-non-controle'], [{ controlee: undefined }, 'paiement-gerant-non-controle'],
+    [{ classe: 'recette' }, 'paiement-gerant-non-controle'], [{ sens: 'credit' }, 'paiement-gerant-non-controle'],
+    [{ bien: 'bx' }, 'paiement-autre-bien'], [{ bien: null }, 'paiement-autre-bien'],
+    [{ date: '2025-12-20' }, 'paiement-hors-fenetre'], [{ date: 'inconnue' }, 'paiement-hors-fenetre']];
+  for (const [champ, raison] of cas) {
+    const lg = [{ ...gf('k1', 123456), ...champ }]; // inventé
+    const a = par(acquisitionsLmnp({ ...unG, lignesGerant: lg }), 'f1');
+    assert.equal(a.statut, 'a-prouver', raison); assert.ok(a.raisons.includes(raison), `${JSON.stringify(champ)} ${a.raisons}`);
+    assert.ok(cG(ok, { lignesGerant: lg }).some((x) => x.startsWith('f1')), `contrôle ${raison}`);
+  }
+});
+
+test('A-5a-2a2 relecture (GRAVE 2) : vendeur : tous les mots, sigles courts compris ; un nom de métier n\'est jamais distinctif', () => {
+  const avec = (/** @type {string} */ vendeur, /** @type {string} */ libelle) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle } : l)) }), 'f1');
+  assert.equal(avec('ZORGLUB RENO SASU', 'ZORGLUB RENO VILLEQRS').statut, 'prouvee', 'forme juridique retirée');
+  assert.ok(avec('AB ZORGLUB RENO', 'ZORGLUB RENO VILLEQRS').raisons.includes('facture-absente'), 'sigle court absent du libellé');
+  assert.equal(avec('AB ZORGLUB RENO', 'AB ZORGLUB RENO VILLEQRS').statut, 'prouvee');
+  for (const v of ['PLOMBERIE SERVICES', 'MEUBLE STORE', 'TAPISSERIE VILLEQRS', 'CUISINES AB', 'LITERIES']) {
+    assert.ok(avec(v, `${v} VILLEQRS`).raisons.includes('facture-absente'), `${v} : aucun mot distinctif`);
+  }
+  // ecartsFec garde sa règle (fonction propre aux acquisitions)
+  assert.ok(!readFileSync(new URL('../compta/preuves/ecarts.js', import.meta.url), 'utf8').includes('formes_juridiques'));
+});
+
+test('A-5a-2a2 relecture (GRAVE 3) : avoir du même vendeur dans la fenêtre = à prouver', () => {
+  const av = { cle: 'pa', domaine: 'lmnp', type: 'avoir', vendeur: 'ZORGLUB RENO', date: '2025-03-20', montant: -10000, montant_verifie: true, bien: 'by' }; // inventé
+  const r = acquisitionsLmnp({ ...b2, pieces: [...pieces, av] });
+  assert.equal(par(r, 'f1').statut, 'a-prouver'); assert.ok(par(r, 'f1').raisons.includes('avoir-vendeur'));
+  assert.ok(c2(acquisitionsLmnp(b2), { pieces: [...pieces, av] }).some((x) => x.startsWith('f1')));
+  assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, type: 'facture' }] }), 'f1').raisons.includes('avoir-vendeur'), 'montant négatif');
+  assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, date: null }] }), 'f1').raisons.includes('avoir-vendeur'), 'date illisible');
+  assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, domaine: 'perso' }] }), 'f1').raisons.includes('avoir-vendeur'), 'tout domaine');
+  assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, date: '2025-11-30' }] }), 'f1').statut, 'prouvee', 'hors fenêtre');
+  assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'KRONKO' }] }), 'f1').statut, 'prouvee', 'autre vendeur');
+});
+
+test('A-5a-2a2 relecture (MOYEN) : libellé qui nomme deux biens ; remboursement ; contre-passation ; lien banque ET gérant ; bien_du_dossier', () => {
+  const deux = fec.map((l) => (l.cle === 'f1' ? { ...l, libelle: 'ZORGLUB RENO VILLEQRS BOURGXYZ' } : l));
+  const a = par(acquisitionsLmnp({ ...b2, fec: deux }), 'f1');
+  assert.equal(a.bien, null); assert.ok(a.raisons.includes('bien-inconnu'));
+  const rb = [...lignes, { id: 'LR', date: '2025-04-20', montant: 123456, pcg: '467000', type: 'lmnp', libelle: 'REMB', bien: 'by' }]; // inventé
+  assert.ok(par(acquisitionsLmnp({ ...b2, lignes: rb }), 'f1').raisons.includes('remboursement-possible'));
+  assert.ok(c2(acquisitionsLmnp(b2), { lignes: rb }).some((x) => x.startsWith('f1')));
+  const cp = [...fec, { cle: 'fcp', journal: 'OD', date: '2025-09-01', compte: '218400', libelle: 'ANNUL', debit: 0, credit: 123456, ecriture: 'ecp' }]; // inventé
+  assert.ok(par(acquisitionsLmnp({ ...b2, fec: cp }), 'f1').raisons.includes('contre-passation-possible'));
+  const amb = [{ piece: 'p1', ligne: 'L1', gerant: { source: 'g', faits: ['k1'] } }];
+  const x = par(acquisitionsLmnp({ ...b2, liens: amb, lignesGerant: [gf('k1', 123456)] }), 'f1'); // inventé
+  assert.equal(x.statut, 'a-prouver'); assert.ok(x.raisons.includes('paiement-lien-ambigu'));
+  const e = { ...b2, fec: [...fec, f9], lignes: [...lignes, L9], liens: [...liens, { piece: 'p9', ligne: 'L9' }] };
+  const d = par(acquisitionsLmnp({ ...e, pieces: [...pieces, { ...p9, bien: null, bien_du_dossier: 'by' }] }), 'f9');
+  assert.equal(d.bien, null); assert.ok(d.raisons.includes('bien-inconnu'), 'bien_du_dossier jamais lu');
+  assert.ok(!SRC.includes('bien_du_dossier'));
+});
+
+test('A-5a-2a2 relecture (FAIBLE) : entrées de même clé ; lignes de banque recalculées ; ligne de banque en double', () => {
+  const r = acquisitionsLmnp(b2);
+  assert.ok(c2(r, { pieces: [...pieces, pieces[1]] }).some((x) => x.includes('même clé')), 'pièce en double');
+  assert.ok(c2(r, { lignes: [...lignes, lignes[0]] }).some((x) => x.includes('même clé')), 'ligne en double');
+  assert.ok(cG(acquisitionsLmnp(unG), { lignesGerant: [gf('k1', 123456), gf('k1', 123456)] }).some((x) => x.includes('même clé')), 'fait en double'); // inventé
+  const lb = [...lignes, { id: 'L2', date: '2025-05-01', montant: -4242, pcg: '218400', type: 'lmnp', libelle: 'CB TRUCMUCHE' }]; // inventé
+  const rb = acquisitionsLmnp({ ...b2, lignes: lb });
+  const f = structuredClone(rb); par(f, 'L2').montant = 1; par(f, 'L2').raisons = ['banque-credit-immobilisation'];
+  assert.ok(c2(f, { lignes: lb }).some((x) => x.startsWith('L2')));
+  const dbl = par(acquisitionsLmnp({ ...b2, lignes: [lignes[0], { ...lignes[0] }] }), 'f1');
+  assert.equal(dbl.statut, 'a-prouver'); assert.ok(dbl.raisons.includes('banque-ligne-en-double'));
 });
