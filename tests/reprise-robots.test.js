@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { alerte } from '../api/_garde.js';
+import { alerte, retabli } from '../api/_garde.js';
 import { ouvertesTechniques } from '../api/_coeur/technique.js';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
@@ -168,6 +168,19 @@ test('alerte écrite nulle part = ok: false (le robot redemande) ; un des deux s
   c.base.etatEcrire = raté;
   const r = /** @type {any} */ (await alerte({ robot: 'R', lien: 'run/1' }, { k: c, noterJournal: raté })); assert.equal(r.ok, false); assert.match(r.message, /indisponible/);
   assert.equal((await alerte({ robot: 'R', lien: 'run/1' }, { k: c, noterJournal: async () => {} })).ok, true);
+});
+
+test('place de la base : fermée puis rouverte = de nouveau au Journal ; tant qu’elle dure = une fois', async () => {
+  const c = neuf(), j = /** @type {any[]} */ ([]);
+  const dire = (/** @type {string} */ quand) => alerte({ robot: 'Place', lien: 'https://doc', detail: 'x', continu: true }, { k: c, quand, noterJournal: async (/** @type {any} */ x) => { j.push(x); } });
+  await dire('2026-12-01'); await dire('2026-12-02'); assert.equal(j.length, 1);
+  await retabli({ robot: 'Place' }, { k: c }); await dire('2027-03-01'); assert.equal(j.length, 2);
+  assert.equal((await ouvertesTechniques(c.base)).length, 1);
+});
+test('tri vert sans preuve (« déjà en cours ») : la surveillance ne ferme pas son alerte à sa place', () => {
+  assert.match(yml('surveillance'), /\n  retabli:\n[^\n]*\n[^\n]*\n    if: [^\n]*conclusion == 'success' && github\.event\.workflow_run\.name != 'Tri des mails'\n/);
+  assert.match(yml('tri-mails'), /^name: Tri des mails$/m);
+  assert.match(yml('tri-mails'), /if: success\(\) && steps\.tri\.outputs\.reussi == '1'[\s\S]*quoi=retabli/, 'il la ferme lui-même');
 });
 
 test('place de la base : un raté passager est redemandé, sans ouvrir d’alerte', async () => {

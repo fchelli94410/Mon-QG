@@ -114,6 +114,9 @@ test('POST : même corps au second essai, jamais dans l’adresse ; autre chemin
   const r = await lancer({ options: ['--une-fois', '--poste', '-', '--chemin', '/qg?op=maint'], entree: corps, qg: [[401, ''], [200, OK]] });
   assert.deepEqual([r.code, r.vus.qg.length], [0, 2]);
   for (const v of r.vus.qg) { assert.deepEqual([v.methode, v.url], ['POST', '/qg?op=maint']); assert.ok(v.corps.startsWith(corps)); }
+  const j = await lancer({ options: ['--une-fois', '--poste', '-', '--chemin', '/qg?op=maint'], entree: corps, jeton: [[200, 'x'], [200, '{"value":"jeton-valable"}']], qg: [[200, OK]] });
+  assert.deepEqual([j.code, j.vus.qg.length], [0, 1]); assert.ok(j.vus.qg[0].corps.startsWith(corps), 'jeton illisible : corps gardé');
+  assert.equal((await lancer({ options: ['--une-fois', '--poste', '-', '--chemin', '/qg?op=maint'], entree: corps, qg: [[503, ''], [200, OK]] })).vus.qg.length, 1, 'parti : pas de second dépôt');
   const s = await lancer({ options: ['--sans-jeton', '--chemin', '/qg?passage=robot'], qg: [[200, OK]] });
   assert.deepEqual([s.code, s.vus.jeton.length, s.vus.qg[0].auth], [0, 0, undefined]);
 });

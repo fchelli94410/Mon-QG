@@ -115,7 +115,7 @@ export const modifierTechnique = (base, id, x) => sousVerrou(base, async () => {
 export const fermerTechnique = (base, choisir, maintenant = new Date().toISOString()) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   let n = 0;
-  for (const l of lignes) if (l.statut === 'ouverte' && choisir(l)) { l.statut = 'faite'; l.faite_le = maintenant; n++; }
+  for (const l of lignes) if (l.statut === 'ouverte' && choisir(l)) { l.statut = 'faite'; l.faite_le = maintenant; delete l.journal; n++; } // rouverte un jour : de nouveau écrite au Journal
   if (n) await ecrire(base, lignes);
   return n;
 });

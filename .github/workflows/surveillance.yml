@@ -62,7 +62,8 @@ jobs:
             curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
   retabli:
     # 04/12 : un passage réussi ferme l'alerte « en panne » de ce robot (sinon elle restait à l'accueil)
-    if: github.event.workflow_run.conclusion == 'success'
+    # 22/12 : le tri ferme lui-même la sienne, seulement après une vraie réponse (« déjà en cours » finit en vert sans rien prouver)
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name != 'Tri des mails'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

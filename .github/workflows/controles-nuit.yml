@@ -54,7 +54,7 @@ jobs:
     needs: deja
     if: ${{ needs.deja.outputs.passe != '1' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35 # pire cas compté par tests/reprise-robots.test.js
     steps:
       - uses: actions/checkout@v4
       - name: Contrôle du contrôle (V8), tirage du mois tracé, alerte du mois si pas bon

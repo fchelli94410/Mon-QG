@@ -17,17 +17,18 @@ export function octetsBase(texte) {
   return null;
 }
 
-async function lireMetriques() {
+/** @param {number} [essai] */
+async function lireMetriques(essai = 0) {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !cle) throw new Error('base pas branchée');
-  const r = await fetch(`${url}/customer/v1/privileged/metrics`, { headers: { Authorization: 'Basic ' + Buffer.from('service_role:' + cle).toString('base64') }, signal: AbortSignal.timeout(10000) });
+  const r = await fetch(`${url}/customer/v1/privileged/metrics`, { headers: { Authorization: 'Basic ' + Buffer.from('service_role:' + cle).toString('base64') }, signal: AbortSignal.timeout(essai ? 10000 : 20000) });
   if (!r.ok) throw new Error(`métriques ${r.status}`);
   return r.text();
 }
 
 /**
- * @param {{ lire?: () => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string, continu: boolean }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, pause?: number }} [o]
+ * @param {{ lire?: (essai?: number) => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string, continu: boolean }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, pause?: number }} [o]
  */
 export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, alerter, retablir, pause = 2000 } = {}) {
   const g = alerter && retablir ? null : await import('./_garde.js');
@@ -36,7 +37,7 @@ export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, al
   let octets = null, raison = 'métrique absente';
   for (let i = 0; i < 3 && octets === null; i++) { // un raté passager n'ouvre pas une alerte pour 24 h
     if (i) await new Promise((r) => { setTimeout(r, pause); });
-    try { octets = octetsBase(await lire()); raison = 'métrique absente'; } catch (e) { raison = String(/** @type {any} */ (e).message || e).slice(0, 40); }
+    try { octets = octetsBase(await lire(i)); raison = 'métrique absente'; } catch (e) { raison = String(/** @type {any} */ (e).message || e).slice(0, 40); }
   }
   if (octets === null) {
     await ouvrir({ robot: NOM_ALERTE, lien, detail: `taille illisible (${raison})`, continu: true });
