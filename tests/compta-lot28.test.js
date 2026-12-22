@@ -30,7 +30,7 @@ const BASE = [
 ];
 
 test('version et ordre des statuts (le pire d\'abord)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-5'); // lot A-4c (liasse-4 : lot A-4b)
+  assert.equal(VERSION_LIASSE, 'liasse-6'); // lot A-4c (liasse-4 : lot A-4b)
   assert.deepEqual(ORDRE_STATUTS.slice(-1), ['prouvee']);
   assert.ok(ORDRE_STATUTS.indexOf('a-prouver') < ORDRE_STATUTS.indexOf('lu-cabinet') && ORDRE_STATUTS.indexOf('lu-cabinet') < ORDRE_STATUTS.indexOf('a-corriger'));
   assert.ok(HORS_LOT_LIASSE.some((x) => /2033-A/.test(x)) && HORS_LOT_LIASSE.some((x) => /39 C/.test(x)));

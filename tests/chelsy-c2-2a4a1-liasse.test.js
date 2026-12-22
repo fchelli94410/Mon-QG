@@ -134,6 +134,7 @@ const EMPREINTES = /** @type {Record<string, string>} */ ({
   'juge-is-a3c': '7fdaffddc0db2a5e8246e77cda9eec589a888251d8a707c0a0194a82dcd13b50', // lot FCI-32ter-2 : code en colonne N-1 ignoré, codes empilés à brut collé
   'juge-is-a3d': '105f468c3c72a63084c8c86b2da9f06384455e98a9ae9b283e21efcf3c05f4f1', // lot A-4c : VERSION_LIASSE de liasse.js importé
   'juge-is-a3e': '1f6b54d9392598328885bb58128c58d1302e8c2bfc59399d4d1bd9e92714412d', // lot A-5c-2 : HORS_LOT_LIASSE de liasse.js importé (2031 lue)
+  'juge-is-a3f': '19b45001fb4dc4af3cef64f1cec3d367f753e36bae24e44c611d1f01671b82d0', // action 27 : VERSION_LIASSE de liasse.js importé
 });
 test('C2-2a4a1-8 : tout changement du juge, de ses imports directs ou de la liste change VERSION_JUGE_IS', () => {
   const h = createHash('sha256');
