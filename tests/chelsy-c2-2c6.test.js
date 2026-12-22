@@ -24,7 +24,7 @@ function plaquette() {
 const run = (/** @type {any} */ j) => casesEntite({ an: AN, cfg: CFG, journal: j, liasse: plaquette(), regles: LIASSE_IS }).cases;
 const EFF = ['2033-E|376', '2033-E|657', '2033-E|651', '2033-E|861'];
 
-test('C2-2c6-0 : version de la liasse changée', () => assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-13'));
+test('C2-2c6-0 : version de la liasse changée', () => assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-14'));
 
 test('C2-2c6-1 : aucun compte du personnel : les 4 cases d\'effectif justes à 0 ; 023 (CVAE) toujours à prouver', () => {
   const c = run(journal([OUV]));

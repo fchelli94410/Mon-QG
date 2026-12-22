@@ -7,12 +7,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { echeances } from '../api/_calendrier.js';
 import { SEUIL_ACOMPTES_IS, developper } from '../api/_agenda_societes.js';
-import { CALENDRIER, PERSO } from '../api/_config.js';
+import { CALENDRIER, PERSO, FCI } from '../api/_config.js';
 import { jugerNuit, bilanNuit } from '../api/_bilan_nuit.js';
 import { readFileSync } from 'node:fs';
 
 const ob = CALENDRIER.obligationsSocietes;
 const avec = (fci, chelsy = {}) => ({ FCI: fci, Chelsy: chelsy });
+// action 75 (22/12/2026) : 2027 est écrit dans config/fci.json ; ces tests gardent le cas d'une année pas encore écrite
+const sans2027 = { FCI: { ...FCI, tva: { ...FCI.tva, periodiciteLue: Object.fromEntries(Object.entries(FCI.tva.periodiciteLue).filter(([an]) => an !== '2027')) } } };
 const regle = (id) => CALENDRIER.echeances.filter((e) => e.id === id);
 
 /** Obligations (société × obligation) sans échéance datée ni ligne « sans objet » / « à confirmer » motivée. */
@@ -70,7 +72,7 @@ test('T12 : périodicité connue → dates de TVA (estimées) et plus d’alerte
   const t = echeances(cal, '2027-01-16', { societes: avec({ tva: { periodicite: 'trimestrielle' } }) });
   assert.deepEqual(t.echeances.map((e) => e.date), ['2027-01-15', '2027-04-15', '2027-07-15', '2027-10-15']);
   const a = echeances(cal, '2027-01-16', { societes: avec({ tva: { periodicite: 'annuelle' } }) });
-  assert.deepEqual(a.echeances.map((e) => e.date), ['2027-05-04', '2027-07-15', '2027-12-15']);
+  assert.deepEqual(a.echeances.map((e) => e.date), ['2027-04-15', '2027-05-04', '2027-07-15', '2027-10-15']); // action 75 : dernière CA12, puis CA3 au trimestre
 });
 
 test('T12 : acomptes d’IS : 15/03 sur l’IS 2025, 15/06 au 15/12 sur l’IS 2026 ; au plus 3 000 € = aucun ; inconnu = visible', () => {
@@ -147,7 +149,7 @@ test('T12 : chaque échéance (développée) a une source et dit si elle est con
     assert.equal(e.estimee, !e.confirmee, e.id);
   }
   for (const e of [...r.sansObjet, ...r.aConfirmer]) assert.ok(e.source, `${e.id} : source`);
-  for (const e of CALENDRIER.echeances.filter((x) => x.obligation)) assert.ok(ob.liste.includes(e.obligation), `${e.id} : obligation connue`);
+  for (const e of CALENDRIER.echeances.filter((x) => x.obligation)) assert.ok([...ob.liste, ...ob.horsSocietes].includes(e.obligation), `${e.id} : obligation connue`);
 });
 
 test('points 27 et 29 (07/12, relu le 08/12) : « TVA au trimestre » de Franck : 2026 ferme avec sa source ; 2027 « à confirmer », jamais ferme', () => {
@@ -162,13 +164,13 @@ test('points 27 et 29 (07/12, relu le 08/12) : « TVA au trimestre » de Franck 
   const d26 = developper({ ...regle('tva-fci-2027')[0], id: 'tva-fci-2026', annee: 2026 }, { aujourdhui: '2026-01-02', dateLiasse: () => '2026-05-15', jourOuvre: (x) => x });
   assert.ok(d26.lignes.slice(1).every((l) => /Franck, message du 07\/12\/2026.*TVA au trimestre/.test(l.sourcePeriodicite)));
   // 2027 : rien d'écrit pour l'année : dates du régime 2026 montrées « à confirmer », avec la raison, et alerte bloquante dès le 01/01/2027
-  const r = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08');
+  const r = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08', { societes: sans2027 });
   const t27 = r.echeances.filter((e) => e.obligation === 'tva');
   assert.deepEqual(t27.map((e) => e.date), ['2027-01-15', '2027-04-15', '2027-07-15', '2027-10-15']);
   // D113 (lot F2, 14/12/2026) : la CA3 du 4e trimestre 2026 (15/01/2027) relève du régime 2026 (lu) : ferme ; T1 à T3 2027 « à confirmer »
   assert.ok(t27.slice(1).every((e) => e.etat === 'à confirmer' && /en 2026 : trimestrielle.*à confirmer pour 2027/.test(e.aConfirmer)));
   assert.equal(t27[0].applicabilite, "s'applique");
-  const d27 = developper(regle('tva-fci-2027')[0], { aujourdhui: '2027-01-01', dateLiasse: () => '2027-05-15', jourOuvre: (x) => x });
+  const d27 = developper(regle('tva-fci-2027')[0], { aujourdhui: '2027-01-01', societes: sans2027, dateLiasse: () => '2027-05-15', jourOuvre: (x) => x });
   assert.equal(d27.alertes.length, 1); assert.equal(d27.alertes[0].bloquante, true);
   // aucune périodicité connue (ni l'année, ni l'année d'avant) : aucune date inventée
   const s = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-08', { societes: avec({ tva: { assujettie: true, periodicite: null, periodiciteLue: { 2024: { valeur: 'trimestrielle', source: 'x' } } } }) });
@@ -182,7 +184,7 @@ const tvaFci = (an) => ({ ...regle('tva-fci-2027')[0], id: `tva-fci-${an}`, anne
 const lue = (par) => avec({ tva: { assujettie: true, periodicite: null, periodiciteLue: Object.fromEntries(Object.entries(par).map(([an, v]) => [an, { valeur: v, source: `source ${an}` }])) } });
 
 test('D113 : CA3 du 4e trimestre 2026 au 15/01/2027 sur la périodicité 2026 lue (avec sa source) ; T1 à T3 2027 « à confirmer »', () => {
-  const r = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-14');
+  const r = echeances({ echeances: regle('tva-fci-2027') }, '2026-12-14', { societes: sans2027 });
   const t = r.echeances.filter((e) => e.obligation === 'tva');
   const t4 = t.filter((e) => /4e trimestre 2026/.test(e.quoi));
   assert.equal(t4.length, 1, 'la CA3 du 4e trimestre 2026 apparaît une seule fois');
@@ -192,7 +194,7 @@ test('D113 : CA3 du 4e trimestre 2026 au 15/01/2027 sur la périodicité 2026 lu
   assert.equal(t4[0].etat, 'à venir');
   assert.equal(t4[0].estimee, true, 'jour exact dans l’espace professionnel : date estimée');
   assert.ok(!t4[0].aConfirmer);
-  const d = developper(regle('tva-fci-2027')[0], { aujourdhui: '2026-12-14', dateLiasse: () => '2027-05-04', jourOuvre: (x) => x });
+  const d = developper(regle('tva-fci-2027')[0], { aujourdhui: '2026-12-14', societes: sans2027, dateLiasse: () => '2027-05-04', jourOuvre: (x) => x });
   const l4 = d.lignes.find((l) => l.id === 'tva-fci-t1-2027');
   assert.match(l4.sourcePeriodicite, /Franck, message du 07\/12\/2026.*TVA au trimestre/, 'source de la périodicité 2026');
   assert.equal(l4.anneePeriodicite, 2026);
@@ -225,9 +227,9 @@ test('D113 : régime de N-1 pour la déclaration de N-1 (mensuelle, trimestriell
   const at = dev({ 2026: 'annuelle', 2027: 'trimestrielle' });
   assert.deepEqual(at.lignes.map((l) => l.date), ['2027-05-04', '2027-04-15', '2027-07-15', '2027-10-15']);
   assert.match(at.lignes[0].quoi, /CA12 de 2026/); assert.ok(!at.lignes.some((l) => /4e trimestre/.test(l.quoi)));
-  // 2026 trimestrielle, 2027 annuelle : CA3 du 4e trimestre 2026, acomptes de juillet et décembre 2027, pas de CA12 de 2026
+  // 2026 trimestrielle, 2027 annuelle : CA3 du 4e trimestre 2026, puis CA3 au trimestre (régime simplifié supprimé, action 75), pas de CA12
   const ta = dev({ 2026: 'trimestrielle', 2027: 'annuelle' });
-  assert.deepEqual(ta.lignes.map((l) => l.date), ['2027-01-15', '2027-07-15', '2027-12-15']);
+  assert.deepEqual(ta.lignes.map((l) => l.date), ['2027-01-15', '2027-04-15', '2027-07-15', '2027-10-15']);
   assert.ok(!ta.lignes.some((l) => /CA12 de/.test(l.quoi)));
   // 2026 inconnue, 2027 lue : la déclaration de 2026 n'est jamais ferme (régime de 2026 non écrit) ; les lignes 2027 le sont
   const it = dev({ 2027: 'trimestrielle' });
@@ -242,6 +244,6 @@ test('D113 : mensuelle et annuelle fixes (tva.periodicite) inchangées', () => {
   assert.deepEqual(m.echeances.map((e) => e.id), Array.from({ length: 12 }, (_, i) => `tva-fci-${String(i + 1).padStart(2, '0')}-2027`));
   assert.match(m.echeances[0].quoi, /décembre 2026/);
   const a = echeances(cal, '2027-01-16', { societes: avec({ tva: { periodicite: 'annuelle' } }) });
-  assert.deepEqual(a.echeances.map((e) => [e.id, e.date]), [['tva-fci-ca12-2027', '2027-05-04'], ['tva-fci-acompte07-2027', '2027-07-15'], ['tva-fci-acompte12-2027', '2027-12-15']]);
+  assert.deepEqual(a.echeances.map((e) => [e.id, e.date]), [['tva-fci-t4-2027', '2027-04-15'], ['tva-fci-ca12-2027', '2027-05-04'], ['tva-fci-t7-2027', '2027-07-15'], ['tva-fci-t10-2027', '2027-10-15']]);
   assert.ok([...m.echeances, ...a.echeances].every((e) => e.applicabilite === "s'applique"));
 });

@@ -46,6 +46,8 @@ export function controlerConfigJournal(c) {
       if (!t || !Array.isArray(t.regles) || !t.regles.length || !t.regles.every((/** @type {any} */ r) => Object.hasOwn(c.contreparties || {}, r))) err.push('compte_libelle.regles : règles de contreparties attendues');
       if (!t || !t.noms || !Object.keys(t.noms).length || !Object.entries(t.noms).every(([k, n]) => /^[A-Z0-9][A-Z0-9 ]{2,}$/.test(k) && num(n))) err.push('compte_libelle.noms : nom en majuscules → numéro de compte attendu');
       if (t && t.verifier_gl !== undefined && typeof t.verifier_gl !== 'boolean') err.push('compte_libelle.verifier_gl : vrai ou faux attendu');
+      // lot FCI-B3-33-1c : compte selon le type de contrat imprimé sur la pièce d'assureur (clés fermées)
+      if (t && t.natures !== undefined && !(t.natures && typeof t.natures === 'object' && Object.keys(t.natures).length && Object.entries(t.natures).every(([k, n]) => ['retraite', 'prevoyance'].includes(k) && num(n)))) err.push('compte_libelle.natures : « retraite » / « prevoyance » → numéro de compte attendu');
     }
     const rs = ts.flatMap((t) => (t && Array.isArray(t.regles) ? t.regles : []));
     if (new Set(rs).size !== rs.length) err.push('compte_libelle : une règle dans plusieurs objets');
