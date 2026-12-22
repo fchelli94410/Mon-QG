@@ -13,7 +13,7 @@
 // impossible » : mêmes règles, gardées là-bas (pas doublées ici). Secrets écrits : api/_secret.js.
 
 import { enFile } from './_porte.js';
-import { libelleSecret, masquerSurPlace, reduirePoints } from './_secret.js'; // C17 : aucun mot de passe dans les contextes gardés
+import { nombreSecret, masquerSurPlace, reduirePoints } from './_secret.js'; // C17 : aucun mot de passe dans les contextes gardés
 import { PERSO, PRENOM } from './_config.js'; // libellés de config/perso.json dans le dictionnaire des libellés (6e relecture)
 export const STATUTS = /** @type {const} */ (['vérifié', 'à revérifier', 'non vérifiable', 'contrôle impossible', 'non vérifié', 'compte clos', 'aucun document attendu']);
 export const STATUT_DEFAUT = 'non vérifié';
@@ -248,8 +248,13 @@ function lireNombres(texte) {
   }
   return out.sort((a, b) => a.i - b.i);
 }
-/** Nombres lus, sans celui qui est un mot de passe : ni « € », ni centimes, juste après son libellé (C17). @param {string} s */
-const nombresGardes = (s) => lireNombres(s).filter((x) => EURO.test(s.slice(x.fin, x.fin + 12)) || /[.,]\d{1,2}$/.test(s.slice(x.i, x.fin)) || !libelleSecret(s.slice(Math.max(0, x.i - 60), x.i)));
+/** Nombres lus, sans ceux qui sont un mot de passe : ni « € », ni centimes (C17). @param {string} s */
+function nombresGardes(s) {
+  const ns = lireNombres(s);
+  if (!ns.length) return ns;
+  const secret = nombreSecret(s);
+  return ns.filter((x) => EURO.test(s.slice(x.fin, x.fin + 12)) || /[.,]\d{1,2}$/.test(s.slice(x.i, x.fin)) || !secret(x.i, x.fin));
+}
 /** Montants (centimes, sans signe, sans doublon) trouvés dans un texte (années, codes postaux, pourcentages écartés). @param {any} texte @returns {number[]} */
 export function montantsDuTexte(texte) {
   return [...new Set(nombresGardes(String(texte ?? '')).filter((x) => !x.faible).map((x) => x.c))].sort((a, b) => a - b);
@@ -263,7 +268,7 @@ export function montantsDuTexte(texte) {
 export function contextesDuTexte(texte) {
   const s = String(texte ?? ''), ns = nombresGardes(s);
   if (!ns.length) return [];
-  const sur = masquerSurPlace(s); // positions et règles lues sur le texte d'origine, morceaux gardés pris dans le texte masqué
+  const sur = masquerSurPlace(s, { codes: false }); // positions et règles lues sur le texte d'origine, morceaux gardés pris dans le texte masqué
   const net = (a, b) => reduirePoints(sur.slice(a, b).replace(/\s+/g, ' '));
   const borne = (deb, jusqua) => ns.reduce((b, p) => (!p.faible && p.fin <= jusqua && p.fin > b ? p.fin : b), deb);
   return ns.slice(0, 500).map((x) => {

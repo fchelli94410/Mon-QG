@@ -84,8 +84,12 @@ function luhn(d) {
 
 // C120 : noms des motifs comptés (ni « mot de passe », ni « secret », ni « : » : ils sont écrits dans lecture.txt et le Journal,
 // relus par les mêmes règles)
-// lot contextes-masques (22/12/2026) : texte de PDF où « Mot de passe : » est collé au mot précédent (majuscule et « : » exigés)
-const RE_COLLE = /(?<=[\p{L}\d])(?:Mots? de passe|Code d['’ ]acc[eè]s)\s*:\s*(?!•)(\S+)/gu;
+// lot contextes-masques (22/12/2026) : libellé collé au mot précédent dans un texte de PDF (« : » exigé), puis deux libellés l'un
+// sous l'autre et leurs deux valeurs dessous
+const L_ACCES = "codes?\\s+d['’ ]\\s*acc[eèé]s", L_PASSE = 'mots?\\s+de\\s+passe';
+const RE_COLLE = new RegExp(`(?<=[\\p{L}\\d])(?:${L_PASSE}|${L_ACCES})\\s*:\\s*(?!${L_PASSE}|${L_ACCES}|•)(\\S+)`, 'giu');
+const RE_COLONNES = new RegExp(`((?:${L_ACCES}|${L_PASSE})\\s*:\\s*(?:${L_ACCES}|${L_PASSE})\\s*:\\s*)(\\S+)(\\s+)(\\S+)`, 'gi');
+const CHIFFRE = 'code chiffré';
 const MOTIF_SEP = 'valeur après un séparateur';
 const MOTIF_UN_MOT = 'valeur après le mot-clé';
 
@@ -163,10 +167,12 @@ export function passagesSecrets(t) {
     const brut = String(t ?? '').slice(p.debut, p.fin), sepTete = /^[,/→]/.test(String(t ?? '').slice(apres, p.fin).trim()); // « ( » n'en est plus un
     out.push({ ...p, motif: sep || sepTete ? MOTIF_SEP : MOTIF_UN_MOT, probable: !!sep || sepTete || passageProbable(m[0], brut) });
   }
-  for (const m of String(t ?? '').matchAll(RE_COLLE)) out.push({ debut: Number(m.index) + m[0].length - m[1].length, fin: Number(m.index) + m[0].length, motif: MOTIF_SEP, probable: true });
+  const brutT = String(t ?? ''), passe = (/** @type {number} */ debut, /** @type {string} */ v) => out.push({ debut, fin: debut + v.length, motif: MOTIF_SEP, probable: true });
+  for (const m of brutT.matchAll(RE_COLLE)) passe(Number(m.index) + m[0].length - m[1].length, m[1]);
+  for (const m of brutT.matchAll(RE_COLONNES)) { const d = Number(m.index) + m[1].length; passe(d, m[2]); passe(d + m[2].length + m[3].length, m[4]); }
   for (const m of n.matchAll(RE_CODE)) {
     if (FORMULAIRES.has(m[1])) continue;
-    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin, motif: 'code chiffré', probable: true });
+    const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin, motif: CHIFFRE, probable: true });
   }
   // n° de carte : valide par Luhn ET dit comme tel (carte, CB, Visa, Mastercard juste avant) ou 16 chiffres groupés par 4 ;
   // jamais un numéro fiscal (13 chiffres) ni un n° de sécurité sociale
@@ -297,12 +303,12 @@ export function passagesFormes(s) {
   }
   return out;
 }
-/** Passages des formes de jeton et des règles de V3, réunis quand ils se chevauchent (rien n'est perdu). @param {any} t */
-export function passagesTout(t) {
+/** Passages des formes de jeton et des règles de V3, réunis quand ils se chevauchent (rien n'est perdu). @param {any} t @param {boolean} [codes] faux : sans les codes chiffrés */
+export function passagesTout(t, codes = true) {
   const s = String(t ?? '');
   /** @type {{ debut: number, fin: number, nom?: string }[]} */
   const out = [];
-  for (const x of [...passagesFormes(s), ...passagesSecrets(s)].sort((a, b) => a.debut - b.debut || b.fin - a.fin)) {
+  for (const x of [...passagesFormes(s), ...passagesSecrets(s).filter((x) => codes || x.motif !== CHIFFRE)].sort((a, b) => a.debut - b.debut || b.fin - a.fin)) {
     const d = out[out.length - 1];
     if (d && x.debut < d.fin) { if (x.fin > d.fin) d.fin = x.fin; } else out.push({ ...x });
   }
@@ -326,25 +332,33 @@ function unTour(t) {
   return { texte: out + s.slice(i), n };
 }
 
-/** Comme masquerTexte, mais chaque signe caché devient un point : longueur, espaces et retours à la ligne gardés, donc mêmes
- *  positions que le texte d'origine (contextes des montants, place des lignes d'un scan). @param {any} t */
-export function masquerSurPlace(t) {
+const POINT = '\uE000'; // signe réservé : les puces « • » d'origine ne sont jamais prises pour un masque
+/** Comme masquerTexte, mais chaque signe caché devient UN signe réservé : longueur, espaces et retours à la ligne gardés, donc mêmes
+ *  positions que le texte d'origine (contextes des montants, place des lignes d'un scan) ; `reduirePoints` rend ensuite « •••• ».
+ *  @param {any} t @param {{ codes?: boolean }} [o] codes faux : les codes chiffrés (« Code 1AJ 45 000 » d'une déclaration) restent lisibles */
+export function masquerSurPlace(t, { codes = true } = {}) {
   let s = String(t ?? '');
   for (let i = 0; i < TOURS; i++) {
     let out = '', k = 0;
-    for (const x of passagesTout(s)) { if (x.debut < k) continue; out += s.slice(k, x.debut) + s.slice(x.debut, x.fin).replace(/\S/g, '•'); k = x.fin; }
+    for (const x of passagesTout(s, codes)) { out += s.slice(k, x.debut) + s.slice(x.debut, x.fin).replace(/\S/g, POINT); k = x.fin; }
     out += s.slice(k);
     if (out === s) break;
     s = out;
   }
   return s;
 }
-/** Points d'un texte masqué sur place ramenés à « •••• ». @param {string} t */
-export const reduirePoints = (t) => t.replace(/•+(?: •+)*/g, MASQUE);
-/** Vrai si le texte s'arrête sur un libellé de mot de passe : le nombre qui suit est ce secret, pas un montant (« Mot de passe : 482913 »). @param {string} avant */
-export const libelleSecret = (avant) => /(?:mots?\s+de\s+passe|mdp|password|digicode|codes?\s+(?:d['’ ]\s*acc[eè]s|pin|secret))\s*[:=]?\s*$/i.test(avant);
+/** Signes réservés de `masquerSurPlace` → « •••• ». @param {string} t */
+export const reduirePoints = (t) => t.replace(/\uE000+(?: \uE000+)*/g, MASQUE);
+const LIBELLE_FIN = new RegExp(`(?:${L_PASSE}|mdp|password|digicode|${L_ACCES}|codes?\\s+(?:pin|secret))\\s*[:=]?\\s*$`, 'i');
+/** Nombre qui est lui-même un secret (« Mot de passe : 482913 », « PIN : 4829 ») : juste après son libellé, ou dans un passage secret
+ *  fait seulement de chiffres. Les codes chiffrés des déclarations n'en sont pas. @param {string} t @returns {(debut: number, fin: number) => boolean} */
+export function nombreSecret(t) {
+  const l = passagesSecrets(t).filter((x) => x.motif !== CHIFFRE && /^[\d\s.,-]+$/.test(t.slice(x.debut, x.fin)));
+  return (debut, fin) => LIBELLE_FIN.test(t.slice(Math.max(0, debut - 60), debut)) || l.some((x) => debut >= x.debut && fin <= x.fin);
+}
+const RE_ACCES = new RegExp(`((?:${L_PASSE}|${L_ACCES})\\s*:\\s*)(?!•|${L_PASSE}|${L_ACCES})(\\S+?)(?=${L_PASSE}\\s*:|\\s|$)`, 'gi');
 /** Accès écrits en toutes lettres (« Code d'accès : X », « Mot de passe : X ») : la valeur seule est cachée, le reste gardé tel quel. @param {any} t */
-export const masquerAcces = (t) => String(t ?? '').replace(/((?:mots?\s+de\s+passe|code\s+d['’ ]\s*acc[eè]s)\s*:\s*)(?!•)(\S+?)(?=mots?\s+de\s+passe\s*:|\s|$)/gi, `$1${MASQUE}`);
+export const masquerAcces = (t) => String(t ?? '').replace(RE_COLONNES, `$1${MASQUE}$3${MASQUE}`).replace(RE_ACCES, `$1${MASQUE}`);
 
 export const RETIRE = '[retiré]';
 // Champ secret par son NOM entier : mots séparés par _ - . : espace ou majuscule (« refreshToken » → refresh, token)
