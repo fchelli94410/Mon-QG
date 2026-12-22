@@ -5,7 +5,7 @@
 //      l'exercice (5NA déposée et « imputés » de l'avis, égales), les plus anciens d'abord ; périmés après dix ans.
 //      Chaque ligne porte sa source ; l'avis de l'exercice qui imprime autre chose est un écart dit, jamais un remplacement.
 //  61. Statut : test 1, recettes > seuil ; test 2, recettes > revenus d'activité nets du foyer. Deux mesures des recettes : le total
-//      déclaré par les plateformes à l'administration (minimum : les autres loyers s'y ajoutent) et la case 218 de la liasse. Un
+//      déclaré par les plateformes de location à l'administration et la case 218 de la liasse. Un
 //      test n'est tranché que si les deux mesures donnent la même réponse. Revenus d'activité : salaires nets de l'avis, seulement
 //      si l'avis prouve qu'il n'y a aucune autre catégorie (salaires nets + BIC non pro + meublé + fonciers = revenu brut global).
 //      Affiliation : recettes de plateformes (clientèle de passage) > seuil.
@@ -21,7 +21,7 @@ const lecture = (/** @type {any} */ j) => (j && j.valeur && j.valeur.lecture) ||
 /**
  * @typedef {{ cle: string, valeur: any } | null} Jeu
  * @typedef {{ avis: Jeu, avisAvant: Jeu, declaration: Jeu, liasse218: { centimes: number, statut: string, maj: string | null } | null,
- *   regle: { seuilRecettes: number, seuilAffiliation: number, ansReport: number }, cases: Record<string, number> }} Entrees
+ *   regle: { seuilRecettes: number, seuilAffiliation: number, ansReport: number, plateformes: string[] }, cases: Record<string, number> }} Entrees
  *   cases = case de la 2042 C PRO → année d'origine (api/_declaration_controles.js › casesDeficitsLMNP(an))
  */
 
@@ -68,7 +68,7 @@ export function deficitsLmnp(an, e) {
       const l = lignes.find((x) => x.origine === y), code = Object.keys(e.cases).find((k) => e.cases[k] === y) || null;
       const avis = Number.isInteger(suite[y]) ? suite[y] : 0, dec = depose(code);
       const calcule = l ? l.reste : 0;
-      if (calcule === null || (calcule === avis && l && l.ouverture === dec)) continue;
+      if (calcule === null || (calcule === avis && (l ? l.ouverture : 0) === dec)) continue;
       ecarts.push({ origine: y, calcule, avis, declaration: dec, raison: 'déposé pour l\'exercice différent de l\'avis de l\'an passé moins l\'imputation' });
     }
     if (ecarts.length) ap('la déclaration déposée rangée et l\'avis de l\'exercice ne reprennent pas les déficits de l\'an passé : déclaration corrective à ranger');
@@ -76,20 +76,24 @@ export function deficitsLmnp(an, e) {
   return { lignes, imputation, total, report: imputation === null ? null : lignes.reduce((s, l) => s + (l.report || 0), 0), ecarts, aProuver };
 }
 
-/** recettes brutes déclarées par les plateformes à l'administration (une ligne imprimée deux fois à l'identique = une seule)
- * @param {any} d lecture de la déclaration @returns {{ total: number, lignes: number, doubles: number } | null} */
-export function recettesPlateformes(d) {
+/** recettes brutes déclarées par les plateformes de location à l'administration (une ligne imprimée deux fois à l'identique = une
+ * seule ; une plateforme hors de la liste, vente ou service, n'est pas comptée)
+ * @param {any} d lecture de la déclaration @param {string[]} location noms des plateformes de location (config/fiscalite.json)
+ * @returns {{ total: number, lignes: number, doubles: number, autres: number } | null} */
+export function recettesPlateformes(d, location) {
   const t = d && Array.isArray(d.eco) ? d.eco : null;
   if (!t || !t.length || t.some((/** @type {any} */ x) => !x || !Number.isInteger(x.brut) || x.brut < 0)) return null;
-  const u = new Map(t.map((/** @type {any} */ x) => [JSON.stringify([x.raison, x.brut, x.commissions, x.transactions]), x.brut]));
-  return { total: [...u.values()].reduce((s, x) => s + x, 0), lignes: u.size, doubles: t.length - u.size };
+  const l = t.filter((/** @type {any} */ x) => location.some((n) => String(x.raison).toUpperCase().includes(n.toUpperCase())));
+  if (!l.length) return null;
+  const u = new Map(l.map((/** @type {any} */ x) => [JSON.stringify([x.raison, x.brut, x.commissions, x.transactions]), x.brut]));
+  return { total: [...u.values()].reduce((s, x) => s + x, 0), lignes: u.size, doubles: l.length - u.size, autres: t.length - l.length };
 }
 
 /** Action 61. @param {number} an @param {Entrees} e */
 export function statutLoueur(an, e) {
   const a = lecture(e.avis), d = lecture(e.declaration);
   /** @type {{ sujet: string, raison: string }[]} */ const aProuver = [];
-  const seuil = e.regle.seuilRecettes * 100, plateformes = recettesPlateformes(d), l218 = e.liasse218;
+  const seuil = e.regle.seuilRecettes * 100, plateformes = recettesPlateformes(d, e.regle.plateformes), l218 = e.liasse218;
   // revenus d'activité nets du foyer, complets
   const nets = lu(a, 'salaires_nets'), brutGlobal = lu(a, 'brut_global'), fonciers = lu(a, 'fonciers_nets') ?? 0, meuble = lu(a, 'lmnp_imposables') ?? 0, bic = lu(a, 'bic_np_imposables') ?? 0;
   const complets = nets !== null && brutGlobal !== null && nets + fonciers + meuble + bic === brutGlobal;
@@ -109,8 +113,8 @@ export function statutLoueur(an, e) {
     if (t === null && plateformes && l218 && b !== null) aProuver.push({ sujet: 'statut', raison: `${n} : les plateformes et la liasse ne donnent pas la même réponse` });
   }
   const statut = depasseSeuil === false || depasseActivite === false ? 'LMNP' : depasseSeuil && depasseActivite ? 'LMP' : 'à prouver';
-  // déposé : 5NA ou une case de déficit non professionnel imprimée = déclaré non professionnel
-  const depose = d && d.cases ? (['5NA', '5NY', '5NZ', ...Object.keys(e.cases)].some((k) => k in d.cases) ? 'LMNP' : 'à prouver') : 'à prouver';
+  // déposé : résultat de l'année en case non professionnelle (un ancien déficit reporté ne dit rien de l'année)
+  const depose = d && d.cases && ['5NA', '5NY', '5NZ'].some((k) => k in d.cases) ? 'LMNP' : 'à prouver';
   const sa = e.regle.seuilAffiliation * 100;
   const affiliation = plateformes && plateformes.total > sa ? 'oui' : plateformes && l218 && l218.centimes <= sa && plateformes.total <= sa ? 'non' : 'à prouver';
   if (affiliation === 'à prouver') aProuver.push({ sujet: 'affiliation', raison: 'recettes de clientèle de passage non établies par rapport au seuil' });
@@ -123,6 +127,7 @@ export function statutLoueur(an, e) {
 /** Jeu « statutbic » (actions 60 et 61). @param {number} an @param {Entrees} e @param {Date} maintenant */
 export function jeuStatutBic(an, e, maintenant) {
   const { aProuver: p60, ...deficits } = deficitsLmnp(an, e), { aProuver: p61, ...statut } = statutLoueur(an, e);
+  if (statut.statut === 'LMP' && deficits.imputation) p60.push({ sujet: 'déficits', raison: 'déficits non professionnels imputés pour une année professionnelle (BOI-BIC-CHAMP-40-20 § 250)' });
   const contenu = {
     regle: 'déficits non professionnels par année d\'origine (avis de l\'an passé moins imputation déposée, dix ans) ; statut du loueur : recettes sur le seuil et sur les revenus d\'activité nets du foyer, tranché si les plateformes et la liasse sont d\'accord ; affiliation : recettes de clientèle de passage sur le seuil',
     version_code: VERSION_STATUT, regle_fiscale: e.regle, deficits, statut,

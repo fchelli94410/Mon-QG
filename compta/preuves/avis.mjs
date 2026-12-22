@@ -20,6 +20,7 @@ export const SORTES = ['avis', 'declaration', 'ifu', 'f2044', 'f2031'];
 export async function rangerAvis(an, appel = appli, log = console.log, lire = texteDuPdf, sorte = 'avis', ocr = texteOcrColonnes) {
   const q = `op=avisfaits&an=${an}${sorte === 'avis' ? '' : `&sorte=${sorte}`}`;
   let r = await appel(q, {});
+  if (r.ok && r.absent) { log(`${NOMS[sorte] || sorte} ${an} : ${sansChiffre(r.raison)}`); return 0; }
   // relecture 41b : l'appli envoie les PDF par lots bornés ; le robot lit et renvoie chaque lot (10 tours au plus)
   for (let tour = 0; tour < 10 && r.ok && r.aLire && r.aLire.length; tour++) {
     const avis = [];
@@ -55,6 +56,7 @@ export async function jugerCases41(/** @type {number} */ an, appel = appli, log 
 export async function jugerStatut(/** @type {number} */ an, appel = appli, log = console.log) {
   const r = await appel(`op=avisfaits&an=${an}&sorte=statutbic`, {});
   if (!r.ok) { log(`::error::Déficits et statut du loueur ${an} : ${sansChiffre(r.erreur)}`); return 1; }
+  if (r.absent) { log(`Déficits et statut du loueur ${an} : ${sansChiffre(r.raison)}`); return 0; }
   log(`Déficits et statut du loueur ${an} : ${r.deficits} ligne(s) de déficit, ${r.sansSource} sans source, ${r.statutsVides} statut vide, ${r.ecarts} écarts avec le déposé, ${r.aProuver} à prouver${r.deja ? ' (inchangé)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
   return r.sansSource || r.statutsVides ? 1 : 0;
 }

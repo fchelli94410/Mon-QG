@@ -29,11 +29,11 @@ export function depuisLiasse(l) {
 export async function jugerStatut(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now(), regle = d.regle || req('../config/fiscalite.json').statutLoueurMeuble;
-  if (!regle || !(regle.seuilRecettes > 0) || !(regle.seuilAffiliation > 0) || !(regle.ansReport > 0)) return { ok: false, erreur: 'règle statutLoueurMeuble absente (config/fiscalite.json)' };
-  if (Array.isArray(regle.annees) && !regle.annees.includes(an)) return { ok: false, erreur: 'règle du statut du loueur pas relue pour cet exercice (config/fiscalite.json)' };
+  if (!regle || !(regle.seuilRecettes > 0) || !(regle.seuilAffiliation > 0) || !(regle.ansReport > 0) || !Array.isArray(regle.plateformes)) return { ok: false, erreur: 'règle statutLoueurMeuble absente (config/fiscalite.json)' };
+  if (Array.isArray(regle.annees) && !regle.annees.includes(an)) return { ok: true, absent: true, raison: 'règle du statut du loueur pas relue pour cet exercice (config/fiscalite.json)' };
   const faits = d.faits || creerFaits(stockageQgEtat());
   const [avis, avisAvant, declaration, actif, liasse218] = await Promise.all([faits.jeuActif('avis', an), faits.jeuActif('avis', an - 1), faits.jeuActif('declaration', an), faits.jeuActif('statutbic', an), (d.liasse || case218)(an)]);
-  const { jeu, fin } = jeuStatutBic(an, /** @type {any} */ ({ avis, avisAvant, declaration, liasse218, regle: { seuilRecettes: regle.seuilRecettes, seuilAffiliation: regle.seuilAffiliation, ansReport: regle.ansReport }, cases: d.cases || casesDeficitsLMNP(an) }), d.maintenant || new Date());
+  const { jeu, fin } = jeuStatutBic(an, /** @type {any} */ ({ avis, avisAvant, declaration, liasse218, regle: { seuilRecettes: regle.seuilRecettes, seuilAffiliation: regle.seuilAffiliation, ansReport: regle.ansReport, plateformes: regle.plateformes }, cases: d.cases || casesDeficitsLMNP(an) }), d.maintenant || new Date());
   const c = jeu[1].compteurs, deja = !!(actif && actif.cle === jeu[0]);
   const ecrites = deja ? 0 : (await faits.ajouter([jeu, fin])).ecrites;
   return { ok: true, deja, deficits: c.deficits, sansSource: c.sans_source, statutsVides: c.statuts_vides, ecarts: c.ecarts, aProuver: c.a_prouver, ecrites, ms: Date.now() - t0 };

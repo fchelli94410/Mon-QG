@@ -21,10 +21,11 @@
   "source": "CGI art. 155, IV, 2 : loueur professionnel si les recettes annuelles du foyer dépassent 23 000 € ET les autres revenus d'activité du foyer (traitements et salaires, gérants art. 62, BIC, BA, BNC). BOI-BIC-CHAMP-40-10 § 110 à 160 : recettes TTC de l'année civile ; revenus d'activité nets de chaque catégorie. CGI art. 156, I, 1° ter et BOI-BIC-CHAMP-40-20 § 240 à 260 : déficits non professionnels imputés dix ans, sur la location meublée non professionnelle seulement. Affiliation : CSS art. L611-1, 6° (clientèle de passage, recettes au-dessus du seuil) ; la feuille de route citait L613-1.",
   "verifieLe": "2026-12-22",
   "annees": [2025],
-  "controle": "bofip.impots.gouv.fr (documents 6218 et 6208, version du 05/02/2020 ; version du 15/04/2026 non lue), service-public.gouv.fr F34102, legifrance.gouv.fr (L611-1, version de 2018, seule lue)",
+  "controle": "bofip.impots.gouv.fr (40-10 version du 05/02/2020, celle du 15/04/2026 non lue ; 40-20 version du 19/08/2026), service-public.gouv.fr F34102, legifrance.gouv.fr (L611-1, version de 2018, seule lue)",
   "seuilRecettes": 23000,
   "seuilAffiliation": 23000,
-  "ansReport": 10
+  "ansReport": 10,
+  "plateformes": ["AIRBNB", "BOOKING", "VRBO", "ABRITEL", "HOMEAWAY"]
  },
  "casesDeficitsLMNP": {"source": "2042 C PRO des revenus 2025 (formulaire n° 11222*28, brochure IR 2026, impots.gouv), page « Revenus des locations meublées non professionnelles » : cases 5GA à 5GJ = déficits des 10 années précédentes, 5GA = 2015 … 5GJ = 2024", "premiere": "5GA", "derniere": "5GJ", "ecart": 10, "verifieLe": "2026-12-08", "annees": [2025], "controle": "notice 2042 C PRO 2026 lue (2 sources concordantes) et déclaration corrective du 30/11/2026 (5GE = déficit de 2019, 5GF = déficit de 2020), lue sur impots.gouv le 08/12/2026 ; à revérifier sur la 2042 C PRO des revenus 2026 (avril 2027)"},
  "microBIC": {"source": "CGI art. 50-0 (loi n° 2024-1039 du 19/11/2024, « loi Le Meur ») ; impots.gouv « Les régimes d'imposition » ; plafond revalorisé pour les revenus 2026", "verifieLe": "2026-12-13", "annees": [2025, 2026], "controle": "impots.gouv.fr/particulier/les-regimes-dimposition (15 000 € et 30 % non classé) ; foncia.com « LMNP 2026 » (77 700 € revenus 2025, 83 600 € revenus 2026)", "parAnnee": {"2025": {"plafond": 77700, "plafondNonClasse": 15000}, "2026": {"plafond": 83600, "plafondNonClasse": 15000}}, "abattement": {"longue": 0.5, "classe": 0.5, "nonClasse": 0.3}, "abattementMinimum": 305},

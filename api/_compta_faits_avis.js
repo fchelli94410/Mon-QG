@@ -16,7 +16,7 @@ import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
 import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
 import { faitsIfu, jeuIfu, VERSION_IFU } from '../compta/faits/ifu.js';
 import { faits2044, jeu2044, VERSION_2044 } from '../compta/faits/f2044.js';
-import { faits2031, jeu2031, VERSION_2031 } from '../compta/faits/f2031.js';
+import { faits2031, jeu2031, VERSION_2031, MODELES_2031 } from '../compta/faits/f2031.js';
 import { enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
@@ -85,6 +85,8 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (d.sorte === 'statutbic') return (await import('./_compta_faits_statut.js')).jugerStatut(an, /** @type {any} */ (d));
   const sorte = d.sorte || 'avis', S = Object.hasOwn(SORTES, sorte) ? SORTES[sorte] : null;
   if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
+  // 2031 : liasse pas encore déclarée ou imprimé de l'exercice pas encore réglé = rien rangé (une page rangée illisible ne serait plus relue)
+  if (sorte === 'f2031' && !MODELES_2031[String(an)]) return { ok: true, absent: true, raison: 'imprimé 2031 de cet exercice pas encore réglé (config/liasse-2031.json)' };
   const r = d.reglages === undefined ? reglagesAvis(an, undefined, sorte) : d.reglages;
   if (!r) return { ok: false, erreur: `réglages papiersFiscaux.${sorte} absents (config/perso.json)` };
   const faits = d.faits || creerFaits(stockageQgEtat());

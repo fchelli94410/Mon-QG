@@ -136,7 +136,7 @@ test('62 : rangée une fois (2e passage : rien écrit)', async () => {
 });
 
 // ---- 60 et 61 ----
-const REGLE = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10 };
+const REGLE = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1', 'P2'] };
 /** jeu d'un avis : chaque clé imprimée une fois @param {any} v @param {Record<string, number>} [report] */
 const avis = (v, report) => ({ cle: 'jeu:avis', valeur: { lecture: { ...v, ...(report ? { deficits_lmnp_a_reporter: report } : {}), illisibles: [], fois: Object.fromEntries([...Object.keys(v), ...Object.keys(report || {}).map((y) => `deficits_lmnp_a_reporter ${y}`)].map((k) => [k, 1])) } } });
 const decl = (/** @type {any} */ cases, /** @type {any[]} */ eco = []) => ({ cle: 'jeu:declaration', valeur: { lecture: { cases, eco, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [] } } });
@@ -199,8 +199,10 @@ test('61 : mesures en désaccord, autre revenu possible, source absente = « à 
 });
 
 test('61 : plateforme imprimée deux fois à l\'identique = comptée une fois ; ligne illisible = rien', () => {
-  assert.deepEqual(recettesPlateformes({ eco: [eco(100), eco(200, 'P2'), eco(100)] }), { total: 300, lignes: 2, doubles: 1 });
-  assert.equal(recettesPlateformes({ eco: [eco(100), { raison: 'x', brut: null }] }), null); assert.equal(recettesPlateformes({ eco: [] }), null);
+  assert.deepEqual(recettesPlateformes({ eco: [eco(100), eco(200, 'P2'), eco(100), eco(900, 'VENTE')] }, ['p1', 'P2']), { total: 300, lignes: 2, doubles: 1, autres: 1 });
+  // une plateforme de vente seule ne donne ni recettes de location ni affiliation
+  assert.equal(statutLoueur(AN, base({ declaration: decl({ '5NA': 0 }, [eco(3000000, 'VENTE')]) })).affiliation.reponse, 'à prouver');
+  assert.equal(recettesPlateformes({ eco: [eco(100), { raison: 'x', brut: null }] }, ['P1']), null); assert.equal(recettesPlateformes({ eco: [] }, ['P1']), null);
 });
 
 test('60 et 61 : jeu rangé une fois, 0 ligne sans source, 0 statut vide ; robot : comptes seulement', async () => {
@@ -214,9 +216,22 @@ test('60 et 61 : jeu rangé une fois, 0 ligne sans source, 0 statut vide ; robot
   /** @type {string[]} */ const log = [];
   assert.equal(await robot(AN, async () => r, (m) => log.push(m)), 0); assert.doesNotMatch(log.join(), /LMP|LMNP|professionnel/);
   assert.equal(await robot(AN, async () => ({ ok: false, erreur: 'x' }), () => {}), 1);
-  assert.equal((await jugerStatut(AN + 5, { ...d, regle: { ...REGLE, annees: [AN] } })).ok, false);
+  const futur = await jugerStatut(AN + 5, { ...d, regle: { ...REGLE, annees: [AN] } });
+  assert.equal(futur.absent, true); assert.equal(await robot(AN + 5, async () => futur, () => {}), 0);
   const vide = jeuStatutBic(AN, /** @type {any} */ ({ avis: null, avisAvant: null, declaration: null, liasse218: null, regle: REGLE, cases: {} }), LE).jeu[1];
   assert.equal(vide.compteurs.statuts_vides, 0); assert.equal(vide.statut.statut, 'à prouver');
+});
+
+test('60 et 61 : relecture : ancien déficit reporté ≠ année déposée en non professionnel ; imputation en année professionnelle signalée ; case à 0 sans ligne = pas d\'écart', () => {
+  const r = statutLoueur(AN, base({ declaration: decl({ '5GE': 100000 }, [eco(4000000)]) })); assert.equal(r.statut, 'LMP'); assert.equal(r.depose, 'à prouver'); assert.equal(r.ecart, false);
+  const e = base({ avis: avis({ deficits_lmnp_imputes: 100000, salaires_nets: 2000000, brut_global: 2000000 }, { 2020: 200000 }), declaration: decl({ '5NA': 100000, '5GE': 100000, '5GF': 200000 }, [eco(4000000)]) });
+  assert.ok(jeuStatutBic(AN, e, LE).jeu[1].a_prouver.some((/** @type {any} */ x) => /année professionnelle/.test(x.raison)));
+  assert.deepEqual(deficitsLmnp(AN, base({ declaration: decl({ '5NA': 0, '5GD': 0, '5GE': 100000, '5GF': 200000 }) })).ecarts, []);
+});
+
+test('62 : exercice dont l\'imprimé n\'est pas réglé : rien rangé, robot vert avec la raison', async () => {
+  const faits = creerFaits(stockageMemoire()), r = await rangerAvis('at', AN + 5, {}, { faits, sorte: 'f2031', reglages: null });
+  assert.equal(r.absent, true); assert.equal(await faits.jeuActif('f2031', AN + 5), null);
 });
 
 test('61 : recettes de la liasse lues en valeur absolue sur la 2033-B seulement', () => {
