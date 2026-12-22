@@ -62,7 +62,7 @@ jobs:
   mise-en-ligne:
     needs: [tests, ecrans]
     runs-on: ubuntu-latest
-    timeout-minutes: 150 # attente de l'heure (60) + tests et écrans du lot pris pendant l'attente (40) + mise en ligne, tests et écrans relancés (45)
+    timeout-minutes: 210 # attente (60, 120 la nuit) + tests et écrans du lot pris pendant l'attente (40) + mise en ligne, tests et écrans relancés (45)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,9 +71,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # 22/12/2026 : Vercel est payé à l'usage. Une construction par heure au plus : ce passage attend l'heure (écrite au journal), prend
+      # 22/12/2026 : Vercel est payé à l'usage. Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h : ce passage attend l'heure (écrite au journal), prend
       # les lots arrivés entre-temps s'ils passent les mêmes contrôles, puis publie. « Urgence: raison » dans un commit = sans attendre.
-      - name: Attendre l'heure de départ (une construction Vercel par heure au plus)
+      - name: Attendre l'heure de départ (une construction Vercel par heure au plus, deux heures la nuit)
         id: attente
         env:
           GH_TOKEN: ${{ github.token }}

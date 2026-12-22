@@ -2,7 +2,7 @@
 // 22/12/2026 (lot vercel-cadence) : Vercel est payé à l'usage ; 100 constructions en 21 h 30 le 22/12, une par lot.
 // --vercel  : réglage « Ignored Build Step » du projet (jamais dans vercel.json : il rallumerait le projet doublon).
 //             Code 0 = rien à construire, code 1 = construire. Le moindre doute construit.
-// --recette : étape de recette.yml, avant la mise en ligne : une construction par heure au plus.
+// --recette : étape de recette.yml, avant la mise en ligne : une construction par heure au plus, une toutes les deux heures de 23 h à 7 h.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +58,7 @@ export async function attendre(o) {
   const { fin: prevue, avant } = depart(o);
   if (prevue <= o.maintenant()) return 'publier';
   const heure = new Date(prevue).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
-  o.dire(`Une mise en ligne par heure au plus : ce lot part vers ${heure} (heure de Paris), avec les lots prêts d'ici là. Panne en ligne : écrire « Urgence: raison » dans un commit du correctif.`);
+  o.dire(`Une mise en ligne par heure au plus, une toutes les deux heures de 23 h à 7 h : ce lot part vers ${heure} (heure de Paris), avec les lots prêts d'ici là. Panne en ligne : écrire « Urgence: raison » dans un commit du correctif.`);
 
   /** @type {Set<string>} */ const vus = new Set([tete]);
   let groupe = false;
@@ -93,8 +93,15 @@ function depart(o) {
   o.dire('::warning::Heure du dernier envoi illisible : date du dernier commit en ligne utilisée.');
   return { fin: borner(o, o.dateMain()), avant: '' };
 }
-/** Jamais plus d'une heure d'attente, même avec une date fausse. @param {Parameters<typeof attendre>[0]} o @param {number} t */
-const borner = (o, t) => Math.min(t, o.maintenant()) + INTERVALLE;
+const heureParis = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
+const nuit = (/** @type {number} */ t) => { const h = Number(heureParis.format(t)); return h >= 23 || h < 7; };
+/** Une heure après t ; tant qu'il fait nuit (heure de Paris), jusqu'à deux. Une date fausse n'allonge jamais l'attente. @param {Parameters<typeof attendre>[0]} o @param {number} t */
+function borner(o, t) {
+  const base = Math.min(t, o.maintenant());
+  let fin = base + INTERVALLE;
+  while (nuit(fin) && fin < base + 2 * INTERVALLE) fin += MINUTE;
+  return fin;
+}
 
 /** Dernière mise en ligne refusée par Vercel. Une seule fois de suite, et jamais pour une limite atteinte. @param {Parameters<typeof attendre>[0]} o @param {string} main @param {string} avant */
 function refuse(o, main, avant) {
