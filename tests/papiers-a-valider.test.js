@@ -95,14 +95,16 @@ async function scene() {
     papier({ cle: 'k3', questions: [{ champ: 'date', choix: [c('2025-06-12', k[1])] }] }),
     papier({ cle: 'k4', vendeur: null, page: null, pages: 2, ratio: null, note: { montant: null, date: null }, questions: [{ champ: 'montant', choix: [] }, { champ: 'date', choix: [] }] }),
   ];
-  const posts = /** @type {any[]} */ ([]), etat = { panne: 0 };
+  const posts = /** @type {any[]} */ ([]), etat = { panne: 0, refus: 0, lent: 0, sansImage: false };
   const s = http.createServer(async (req, res) => {
     const u = new URL(String(req.url), 'http://x'), json = (/** @type {number} */ n, /** @type {any} */ j) => { res.writeHead(n, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
     try {
-      if (u.pathname === '/api/home' && u.searchParams.get('op') === 'papier-image') { res.writeHead(200, { 'Content-Type': 'image/png', 'X-Pages': u.searchParams.get('cle') === 'k4' ? '2' : '1' }); return res.end(t.image); }
+      if (u.pathname === '/api/home' && u.searchParams.get('op') === 'papier-image') { if (etat.sansImage) return json(503, { message: 'OneDrive ne répond pas, réessaie.' }); res.writeHead(200, { 'Content-Type': 'image/png', 'X-Pages': u.searchParams.get('cle') === 'k4' ? '2' : '1' }); return res.end(t.image); }
       if (u.pathname === '/api/home' && req.method === 'POST') {
         let b = ''; for await (const x of req) b += x;
         if (etat.panne) { etat.panne--; return json(500, { message: 'serveur en panne' }); }
+        if (etat.refus) { etat.refus--; return json(400, { ok: false, erreur: 'papier inconnu' }); }
+        if (etat.lent) await new Promise((ok) => setTimeout(ok, etat.lent));
         posts.push(JSON.parse(b)); return json(200, { ok: true });
       }
       if (u.pathname === '/api/home') return json(200, { an: 2025, papiers, banque: BANQUE });
@@ -111,7 +113,7 @@ async function scene() {
     } catch (e) { res.writeHead(404); return res.end(String(e)); }
   });
   await new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(null)));
-  return { s, posts, etat, url: `http://127.0.0.1:${/** @type {any} */ (s.address()).port}/papiers-a-valider?e=lmnp&an=2025` };
+  return { s, posts, etat, papiers, cadres: k, url: `http://127.0.0.1:${/** @type {any} */ (s.address()).port}/papiers-a-valider?e=lmnp&an=2025` };
 }
 /** rien ne sort de l'écran ni ne se recouvre ; le cadre bleu est visible en entier et hors du bouton de la loupe */
 const verifierEcran = (/** @type {any} */ p, /** @type {string} */ nom) => p.evaluate((/** @type {string} */ n) => {
@@ -188,4 +190,55 @@ const parcours = async (/** @type {number} */ l, /** @type {number} */ h) => {
 };
 test('écran : parcours complet sur téléphone, petit téléphone et ordinateur ; rien ne se recouvre, chaque réponse envoyée', { concurrency: 3, skip: !chromium && 'Chromium absent', timeout: 120000 }, async (t) => {
   await Promise.all([[390, 844], [390, 667], [1440, 900]].map(([l, h]) => t.test(`${l} × ${h}`, () => parcours(l, h))));
+});
+
+test('papier rouvert (relecture 2b) : réponse gardée montrée et déjà choisie ; seule la question sans réponse est redemandée', () => {
+  const q = [{ champ: 'montant', choix: [c(4890, [0, 0, 1, 1])] }, { champ: 'date', choix: [] }];
+  const p = R.rouvrir(papier({ questions: q, reponse: { montant: 8500, date: '2025-06-12', complete: true } }));
+  assert.equal(R.question(p).champ, 'montant');
+  assert.deepEqual(p.questions[0].choix.map((/** @type {any} */ x) => [x.valeur, x.intitule]), [[8500, 'ta réponse'], [4890, '']]);
+  assert.match(R.note(p, BANQUE, p.questions[0], 8500, true).gras, /^Lu sur le papier : 48,90/, 'la réponse gardée n’est pas une valeur lue');
+  assert.equal(R.connue(p, 'date'), '2025-06-12');
+  const r = R.rouvrir({ ...p, reponse: { montant: 4890, date: '2025-06-12', complete: true } });
+  assert.deepEqual(r.questions[0].choix.map((/** @type {any} */ x) => x.valeur), [4890], 'deuxième réouverture : l’ancienne réponse n’est plus proposée');
+  const s = R.rouvrir(papier({ questions: q, reponse: { montant: 8500, inconnu: true } }));
+  assert.deepEqual([R.question(s).champ, s.reponse], ['date', { montant: 8500 }]);
+});
+
+test('écran : papier rouvert, papier pas affiché, Entrée sans paiement, page quittée, réponse refusée', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+  const x = await scene(), { posts, etat, papiers } = x, nav = await chromium.launch(), k = x.cadres;
+  papiers.splice(0, 4, papier({ nommees: [], questions: [{ champ: 'montant', choix: [c(12000, k[5], 'NET A PAYER')] }] }), papier({ cle: 'k2', questions: [{ champ: 'montant', choix: [] }] }),
+    papier({ cle: 'k5', vendeur: 'Papier corrigé', questions: [{ champ: 'montant', choix: [c(4890, k[4], 'TOTAL')] }], reponse: { montant: 8500, complete: true } })); // inventé
+  try {
+    const p = await (await nav.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); p.setDefaultTimeout(8000);
+    const clic = async (/** @type {string} */ sel) => { await p.waitForTimeout(650); await p.click(sel); }, lire = () => p.innerText('#app'), recus = () => posts.splice(0).map(({ an: _, ...r }) => r);
+    etat.sansImage = true;
+    await p.goto(x.url); await p.waitForSelector('.etat .b');
+    assert.equal(await p.locator('[data-a="valider"]').isDisabled(), true, 'papier pas affiché : rien à valider');
+    await p.waitForTimeout(650); await p.keyboard.press('Enter');
+    etat.sansImage = false; await p.click('.etat .b'); await p.waitForSelector('.cadre');
+    await p.waitForTimeout(650); await p.keyboard.press('Enter');
+    assert.match(await lire(), /Le total est bien[\s\S]*Pas de paiement/, 'Entrée ne valide jamais une valeur sans paiement');
+    assert.deepEqual(recus(), []);
+    await clic('.b.oui'); await p.waitForSelector('.saisie');
+    assert.equal(await p.locator('[data-a="annuler"]').count(), 1, 'annulable même si la question suivante est une saisie');
+    await p.keyboard.press('4'); assert.equal(await p.locator('[data-a="annuler"]').count(), 0); await p.keyboard.press('Backspace');
+    // annuler puis partir aussitôt par le menu, serveur lent : tout est enregistré avant de partir
+    etat.lent = 400; await clic('[data-a="annuler"]'); await p.click('.menu a >> nth=2'); await p.waitForURL('**/compta?**'); etat.lent = 0;
+    assert.deepEqual(recus(), [{ cle: 'k1', champ: 'montant', valeur: 12000 }, { cle: 'k1', champ: 'montant', annuler: true }, { terminer: true }]);
+    // papier validé rouvert : sa réponse est montrée, choisie ; Entrée ne remet jamais la première lecture
+    papiers.splice(0, 2); await p.goto(x.url); await p.waitForSelector('.fin');
+    assert.match(await lire(), /1 papier validé\./);
+    await clic('[data-a="liste"]'); await clic('.liste .o'); await p.waitForSelector('.choix');
+    assert.match(await p.innerText('[aria-pressed="true"]'), /85,00\s€\s*Ta réponse/);
+    await p.waitForFunction(() => !(/** @type {any} */ (document.querySelector('[data-a="valider"]')).disabled));
+    await p.waitForTimeout(650); await p.keyboard.press('Enter'); assert.deepEqual(recus(), []);
+    await clic('.o >> nth=1'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await clic('[data-a="annuler"]'); await p.waitForSelector('.choix');
+    await p.waitForTimeout(200);
+    assert.deepEqual(recus(), [{ cle: 'k5', champ: 'montant', valeur: 4890 }, { terminer: true }, { cle: 'k5', champ: 'montant', valeur: 8500 }], 'annuler rend la réponse d’avant');
+    // réponse refusée pour de bon : la page se recharge au lieu de réessayer sans fin
+    etat.refus = 1; await clic('[data-a="inconnu"]'); await p.waitForSelector('.erreur'); assert.match(await p.innerText('.erreur'), /a changé entre-temps/);
+    await Promise.all([p.waitForNavigation(), p.click('.erreur button')]);
+    await p.waitForSelector('.fin');
+  } finally { await nav.close(); x.s.close(); }
 });

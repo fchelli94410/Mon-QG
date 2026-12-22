@@ -79,7 +79,7 @@ test('parcours : liste, réponse, liens recalculés, annulation, « je ne sais p
   assert.deepEqual([x.ligne, x.regle], ['L1', 'unique+ocr'], 'la banque reste le juge');
   assert.equal((await listePapiers({ an: 2025 }, o(d))).papiers[0].reponse?.montant, 1700, 'jamais redemandée, mais on peut la rouvrir');
   assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 0, valides: 1 });
-  assert.deepEqual(await repondrePapier({ an: 2025, cle, annuler: true }, o(d)), { ok: true, complete: false });
+  assert.deepEqual(await repondrePapier({ an: 2025, cle, champ: 'montant', annuler: true }, o(d)), { ok: true, complete: false });
   assert.equal((await lie()).ligne, null);
   assert.equal((await piecesDeLAnnee(d, 2025))[0].montant, 1200);
   assert.equal((await repondrePapier({ an: 2025, cle, inconnu: true }, o(d))).ok, true);
@@ -195,4 +195,13 @@ test('deux copies du même papier : une seule question ; champ illisible refusé
   assert.deepEqual(l.papiers[1].questions.map((x) => x.champ), ['montant', 'date']);
   d.etat.set(CLE_SCAN + S2, scan('', D));
   assert.equal((await repondrePapier({ an: 2025, cle, champ: 'date', valeur: '2025-04-03' }, o(d))).ok, true, 'la date était demandée à l’écran');
+});
+
+test('relecture 2b : « annuler » envoyé deux fois ne retire rien de plus ; page quittée = réponses écrites ensemble, dans l’ordre', async () => {
+  const d = depot(), cle = (await listePapiers({ an: 2025 }, o(d))).papiers[1].cle, r = (/** @type {any} */ b) => repondrePapier({ an: 2025, cle, ...b }, o(d)), gardee = () => d.etat.get(CLE_REPONSES + 2025).reponses[cle];
+  await r({ champ: 'montant', valeur: 500 }); await r({ inconnu: true }); await r({ annuler: true }); await r({ annuler: true });
+  assert.equal(gardee().montant, 500);
+  assert.equal((await repondrePapier({ an: 2025, suite: [{ cle, champ: 'montant', valeur: 500 }, { cle, champ: 'date', valeur: '2025-04-02' }, { cle, champ: 'montant', annuler: true }, { terminer: true }] }, o(d))).ok, true);
+  assert.deepEqual([gardee().montant, gardee().date], [undefined, '2025-04-02']);
+  assert.equal((await repondrePapier({ an: 2025, suite: [] }, o(d))).ok, false);
 });

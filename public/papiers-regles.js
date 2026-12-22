@@ -14,6 +14,7 @@
   /** valeur connue d'un champ : réponse, sinon seule valeur proposée ; champ sans question : valeur notée, prouvée par un lecteur */
   const connue = (p, champ) => {
     if (p.reponse && p.reponse[champ] !== undefined) return p.reponse[champ];
+    if (p.gardee && p.gardee[champ] !== undefined) return p.gardee[champ]; // papier rouvert : la réponse gardée
     const q = p.questions.find((x) => x.champ === champ);
     return q ? (q.choix.length === 1 ? q.choix[0].valeur : null) : p.note ? p.note[champ] : null;
   };
@@ -27,10 +28,11 @@
     return l ? { date: l.date, libelle: l.libelle, nomme: l.nomme } : null;
   }
 
+  const verbe = (p, x) => `La banque a ${p.avoir ? 'remboursé' : 'payé'} avant, le ${dateFr(x)}.`;
   /** ce que dit la banque d'un total : { ton: 'oui' | 'info' | 'alerte', gras, texte } */
   function noteMontant(p, banque, montant) {
     const x = paiement(p, banque, montant, connue(p, 'date'));
-    if (!x) return { ton: 'alerte', gras: `Pas de paiement de ${eur(montant)} à la banque.`, texte: 'Relis bien le papier.' };
+    if (!x) return { ton: 'alerte', gras: `Pas de ${p.avoir ? 'remboursement' : 'paiement'} de ${eur(montant)} à la banque.`, texte: 'Relis bien le papier.' };
     return { ton: x.nomme ? 'oui' : 'info', gras: '', texte: `À la banque : ${eur(montant)} le ${dateFr(x.date)}, «\u00a0${x.libelle}\u00a0».` };
   }
 
@@ -46,15 +48,27 @@
   const ou = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ou ${l[l.length - 1]}`);
   /** note sous une valeur choisie ou écrite ; `ecrite` = tapée à la main */
   function note(p, banque, q, valeur, ecrite) {
-    const lues = q.choix.map((c) => c.valeur), hors = ecrite && lues.length > 0 && !lues.includes(valeur);
+    const lues = q.choix.filter((c) => !c.toi).map((c) => c.valeur), hors = ecrite && lues.length > 0 && !lues.includes(valeur);
     const lu = hors ? `Lu sur le papier : ${ou(lues.map((v) => avecLe(q.champ, v)))}.` : '';
     if (q.champ === 'montant') {
       const n = noteMontant(p, banque, valeur);
       return hors ? { ton: 'alerte', gras: lu, texte: n.ton === 'alerte' ? n.gras : n.texte } : n;
     }
     const av = payeAvant(p, banque, valeur);
-    if (av || hors) return { ton: 'alerte', gras: lu || `La banque a payé avant, le ${dateFr(av)}.`, texte: av ? (lu ? `La banque a payé avant, le ${dateFr(av)}.` : 'Relis bien le papier.') : 'Relis bien le papier.' };
+    if (av || hors) return { ton: 'alerte', gras: lu || verbe(p, av), texte: av ? (lu ? verbe(p, av) : 'Relis bien le papier.') : 'Relis bien le papier.' };
     return { ton: 'info', gras: '', texte: 'La banque ne dit pas la date d’achat : regarde le papier.' };
+  }
+
+  /** papier rouvert : la réponse gardée est montrée en premier et déjà choisie ; ne rien toucher = ne rien changer */
+  function rouvrir(p) {
+    const g = p.reponse || {}, lues = p.lues || p.questions, tout = lues.every((q) => g[q.champ] !== undefined);
+    // « je ne sais pas » avec une partie des réponses : seule la question sans réponse est redemandée
+    const reponse = tout ? null : Object.fromEntries(lues.filter((q) => g[q.champ] !== undefined).map((q) => [q.champ, g[q.champ]]));
+    return { ...p, lues, gardee: g, reponse, depart: reponse, questions: lues.map((q) => {
+      if (g[q.champ] === undefined) return q;
+      const lu = q.choix.find((c) => c.valeur === g[q.champ]);
+      return { ...q, choix: [{ ...(lu || { valeur: g[q.champ], cadre: null, toi: true }), intitule: 'ta réponse' }, ...q.choix.filter((c) => c !== lu)] };
+    }) };
   }
 
   /** montant tapé (« 85 », « 85,00 ») → centimes ; incomplet ou nul → null */
@@ -95,5 +109,5 @@
     return { k, x: place(utile, image.l * k, ((x0 + x1) / 2) * image.l * k), y: place(haute, image.h * k, ((y0 + y1) / 2) * image.h * k) };
   }
 
-  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, cadrage };
+  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, cadrage };
 })(typeof window !== 'undefined' ? window : globalThis);

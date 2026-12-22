@@ -1,7 +1,7 @@
 // Écran « Papiers à valider » (feuille de route, action 14) : routes de /api/home, session connectée de l'utilisateur.
 //   GET  ?op=papiers-a-valider&an=&domaine=   → { papiers: [{ cle, vendeur, nom, note, page, deg, ratio, nommees, questions, reponse }],
 //        banque: [[date, centimes, libellé]] } ; nommees = rangs des lignes de banque dont le libellé nomme le vendeur du papier
-//   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, annuler: true } → réponse gardée, relue
+//   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, annuler: true[, champ] } → réponse gardée, relue ; { an, suite: [...] } = plusieurs à la suite
 //   POST ?op=papiers-a-valider { an, terminer: true } → liens pièce ↔ banque recalculés avec les réponses
 //   GET  ?op=papier-image&an=&cle=[&page=]     → image de la page notée du papier, ou de la page demandée ; X-Pages = nombre de pages
 //        (jamais un fichier hors de cette liste)
@@ -52,6 +52,12 @@ export async function compterPapiers(an, domaine, depot = depotSupabase()) {
 export async function repondrePapier(b, { depot = depotSupabase(), porte = porteEcriture, maintenant = () => new Date().toISOString(), aujourdhui = jourParis() } = {}) {
   const an = anOk(b && b.an);
   if (!an) return { ok: false, erreur: 'année illisible' };
+  // page quittée pendant un envoi : les réponses qui restent arrivent ensemble et sont écrites dans l'ordre
+  if (Array.isArray(b.suite)) {
+    /** @type {any} */ let r = { ok: b.suite.length > 0 && b.suite.length <= 200, erreur: 'suite illisible' };
+    for (const x of r.ok ? b.suite : []) r = await repondrePapier({ ...x, an, suite: undefined }, { depot, porte, maintenant, aujourdhui });
+    return r;
+  }
   if (b.terminer === true) {
     await porte();
     const l = await recalculerLiens(depot, an, maintenant());
@@ -69,8 +75,9 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
   return enFile(CLE_REPONSES + an, async () => {
     const reponses = { ...(await lireReponses(depot, an)) }, avant = reponses[p.cle];
     if (b.annuler === true) {
-      // annuler « je ne sais pas » rend les réponses d'avant ; annuler une question garde l'autre réponse du même papier
-      const r = avant && (b.champ || avant.inconnu) ? { ...avant, inconnu: undefined, ...(b.champ ? { [b.champ]: undefined } : {}) } : null;
+      // annuler « je ne sais pas » rend les réponses d'avant ; annuler une question garde l'autre réponse du même papier ; envoyé deux
+      // fois (réponse du serveur perdue), le résultat est le même
+      const r = avant ? { ...avant, inconnu: undefined, ...(b.champ ? { [b.champ]: undefined } : {}) } : null;
       if (r && champs.some((c) => r[c] !== undefined)) reponses[p.cle] = JSON.parse(JSON.stringify(r)); else delete reponses[p.cle];
     } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, ...(b.inconnu === true ? { inconnu: true } : { inconnu: undefined, [b.champ]: b.valeur }), le: maintenant() }));
     await depot.etatEcrire(CLE_REPONSES + an, { maj: maintenant(), reponses });
