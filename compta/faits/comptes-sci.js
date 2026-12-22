@@ -34,15 +34,36 @@ const ZONE = [
 ];
 
 /**
+ * Lot chelsyC2-isb (22/12/2026) : résultat fiscal de l'associé imprimé dans son bloc 2072-AN2 (ligne 28 « Résultat fiscal de
+ * l'associé », euros entiers signés), seulement si la ligne 4 « Catégorie fiscale du résultat » vaut exactement « Impôt sur les
+ * sociétés » (part déterminée selon les règles de l'IS, CGI art. 238 bis K-I). Une seule ligne 28 et une seule ligne 4 ; sinon null + raison.
+ * @param {string[]} bloc @returns {{ euros: number | null, raison: string | null }}
+ */
+export function rfAssocie(bloc) {
+  const b = bloc.map((l) => l.trim());
+  const cat = b.filter((l) => /^4\s+Catégorie fiscale du résultat\b/.test(l));
+  const l28 = b.filter((l) => /^28\s+Résultat fiscal de l'associé /.test(l));
+  if (cat.length !== 1) return { euros: null, raison: cat.length ? 'catégorie fiscale imprimée plusieurs fois' : 'catégorie fiscale du résultat non imprimée' };
+  if (!/^4\s+Catégorie fiscale du résultat\s+Impôt sur les sociétés$/.test(cat[0])) return { euros: null, raison: 'catégorie fiscale du résultat autre que l\'impôt sur les sociétés' };
+  if (l28.length !== 1) return { euros: null, raison: l28.length ? 'ligne 28 imprimée plusieurs fois' : 'ligne 28 (résultat fiscal de l\'associé) non imprimée' };
+  const m = /\)\s+(\(?-?\d{1,3}(?: \d{3})*\)?)$/.exec(l28[0]);
+  const v = m ? euros(m[1]) : null;
+  if (v === null) return { euros: null, raison: 'ligne 28 : montant illisible' };
+  return { euros: v, raison: null };
+}
+
+/**
  * @param {string} texte @param {{ an: number, siren_entite: string, siren_sci: string }} o
  * @returns {{ exercice: string | null, resultat_n: number | null, resultat_n1: number | null, ir: boolean, parts: number | null, parts_total: number | null,
- *   affectation_lue: boolean, raison_affectation: string | null, capitaux: { capitaux_n: number, capitaux_n1: number, capital_n: number, capital_n1: number, resultat_detail_n: number, resultat_detail_n1: number } | null, refus: string[] }}
+ *   affectation_lue: boolean, raison_affectation: string | null, capitaux: { capitaux_n: number, capitaux_n1: number, capital_n: number, capital_n1: number, resultat_detail_n: number, resultat_detail_n1: number } | null,
+ *   rf_associe: number | null, raison_rf: string | null, refus: string[] }}
  */
 export function lireComptesSci(texte, o) {
   const refus = [], L = String(texte).split(/\r?\n/), an = o.an;
   const out = { exercice: /** @type {string | null} */ (null), resultat_n: /** @type {number | null} */ (null), resultat_n1: /** @type {number | null} */ (null), ir: false,
     parts: /** @type {number | null} */ (null), parts_total: /** @type {number | null} */ (null), affectation_lue: false, raison_affectation: /** @type {string | null} */ (null),
-    capitaux: /** @type {{ capitaux_n: number, capitaux_n1: number, capital_n: number, capital_n1: number, resultat_detail_n: number, resultat_detail_n1: number } | null} */ (null), refus };
+    capitaux: /** @type {{ capitaux_n: number, capitaux_n1: number, capital_n: number, capital_n1: number, resultat_detail_n: number, resultat_detail_n1: number } | null} */ (null),
+    rf_associe: /** @type {number | null} */ (null), raison_rf: /** @type {string | null} */ ('bloc de l\'associé non lu'), refus };
   // exercice clos : toutes les occurrences identiques, = 31/12 de l'exercice
   const ex = [...String(texte).matchAll(/Exercice clos le\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
   if (!ex.length) refus.push('date de clôture non imprimée');
@@ -85,6 +106,7 @@ export function lireComptesSci(texte, o) {
   const siens = blocs.filter((b) => entete(b).some((l) => new RegExp(`^3\\s+N° SIREN\\s+${o.siren_entite}$`).test(l.trim())));
   if (siens.length !== 1) refus.push(siens.length ? 'plusieurs blocs d\'associé pour l\'entité' : 'entité absente des associés (2072-AN2)');
   else {
+    const rf = rfAssocie(siens[0]); out.rf_associe = rf.euros; out.raison_rf = rf.raison;
     const b = siens[0].map((l) => l.trim()), d = b.findIndex((l) => /^13\s+Date d'entrée/.test(l)), f = b.findIndex((l) => /^21\s+Nbr de parts détenus en usufruit/.test(l));
     if (d < 0 || f < d) refus.push('lignes 13 à 21 du bloc de l\'associé illisibles');
     else {
