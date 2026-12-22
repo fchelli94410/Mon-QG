@@ -8,8 +8,8 @@ import { journalDe } from '../compta/faits/journal.js';
 import { ventesDuJeu } from '../api/_compta_faits_documents.js';
 import { VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 
-const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
-const V = { journal: 'VE', client: '411000', tva_attente: '445863', tva_collectee: '445712', produits: { CALPHA: '706001', CBETA: '706002' } };
+const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
+const V = { journal: 'VE', journal_tva: 'OD', regles: ['ve'], client: '411000', tva_attente: '445863', tva_collectee: '445712', produits: { CALPHA: '706001', CBETA: '706002' } };
 const BASE = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { b: '512001' }, journaux: { b: { code: 'BQ1' } }, contreparties: { ve: '411000', fr: '401000' },
   aux_libelle: { regles: ['ve', 'fr'], obligatoire: true, alias: { 'ALPHA SOFT': 'CALPHA', BETA: 'CBETA', GAMMA: 'FGAMMA' } } };
 const CFG = { ...BASE, ventes: V };
@@ -20,7 +20,7 @@ const ve = (/** @type {any} */ r) => r.journal.ecritures.filter((/** @type {any}
 const st = (/** @type {any} */ r, /** @type {RegExp} */ re) => r.statuts.filter((/** @type {any} */ s) => re.test(String(s.raison)));
 
 test('78a-3a-1 : facture saine → écriture VE équilibrée (411 aux TTC / 706 HT / 445863 TVA), montants imprimés, prouvée ; encaissement relié solde le 411 aux', () => {
-  const lignes = [['b|H1|1', 'b', '2029-04-10', 1200, 'VIR ALPHA SOFT FACT 101', 've', null, null, 'reliee', null, null]];
+  const lignes = [['b|H1|1', 'b', '2029-04-10', 1200, 'VIR ALPHA SOFT FACT 101', 've', null, null, 'reliee', null, null, 'doc:101']];
   const r = run({ lu: true, factures: [fac('101')], manques: [] }, CFG, lignes);
   const [e] = ve(r);
   assert.equal(e.date, '2029-03-31'); assert.equal(e.piece, '101');
@@ -63,13 +63,13 @@ test('78a-3a-6 : jeu absent, manques du jeu, jeu sans facture de l\'exercice →
   assert.equal(st(a, /factures émises de l'exercice non lues/).length, 1);
   const m = run({ lu: true, factures: [fac('109')], manques: ['2 fichier(s) du dossier non envoyé(s) au rangement', 'n° manquants dans la séquence : 2'] });
   assert.equal(st(m, /non envoyé|n° manquants/).length, 2);
-  assert.deepEqual(st(m, /non envoyé/)[0].comptes.sort(), ['411000', '445863', '706001', '706002']);
+  assert.deepEqual(st(m, /non envoyé/)[0].comptes.sort(), ['411000', '445712', '445863', '706001', '706002']);
   assert.equal(st(run({ lu: true, factures: [], manques: [] }), /aucune facture émise lue pour l'exercice/).length, 1);
 });
 
-test('78a-3a-7 : statut fixe de la TVA collectée (cause de comparaison) ; option absente → aucune écriture VE ni statut', () => {
+test('78a-3a-7 : facture non encaissée → statut TVA (d) sur l\'attente et la TVA collectée ; option absente → aucune écriture VE ni statut', () => {
   const r = run({ lu: true, factures: [fac('110')], manques: [] });
-  const s = st(r, /exigible à l'encaissement/);
+  const s = st(r, /non soldée par des lignes reliées/);
   assert.equal(s.length, 1); assert.ok(s[0].comptes.includes('445863') && s[0].comptes.includes('445712'));
   const sans = run({ lu: true, factures: [fac('110')], manques: [] }, BASE);
   assert.equal(ve(sans).length, 0); assert.equal(st(sans, /vente|factures émises|TVA collectée/).length, 0);
