@@ -1,4 +1,4 @@
--- Texte complet de toutes les fonctions qg_* de la base (Supabase / Postgres), copié de la vraie base le 04/12/2026.
+-- Texte complet de toutes les fonctions qg_* de la base (Supabase / Postgres), copié de la vraie base le 04/12/2026 (qg_chercher : refait le 22/12/2026, C184).
 -- Chaque nuit, le robot de sauvegarde compare ce fichier au texte renvoyé par la base (fonction qg_definitions,
 -- scripts/comparer-fonctions.mjs) : la moindre différence = tâche « Robot en panne », avec le texte de la base à recopier ici.
 -- tests/schema.test.js vérifie aussi que les signatures restent celles de api/_schema.js. Pour recréer les fonctions : exécuter ce fichier
@@ -14,9 +14,46 @@ declare
   qn text := public.qg_immutable_unaccent(lower(coalesce(q,'')));
   tq_and tsquery;
   tq_or tsquery;
+  tq_niv tsquery;
+  mots text[];
+  ids text[] := '{}';
+  voulu int := greatest(1, least(limite, 50));
 begin
   tq_and := websearch_to_tsquery('french', qn);
   tq_or := to_tsquery('french', nullif(array_to_string(array(select quote_literal(w) || ':*' from regexp_split_to_table(regexp_replace(qn, '[^a-z0-9@._-]+', ' ', 'g'), '\s+') w where length(w) > 1), ' | '), ''));
+  -- C184 (22/12/2026) : classer un texte coûte cher ; un mot courant (« 2025 ») en faisait classer des milliers (7 à 20 s, coupé à 8 s).
+  -- Dès 2 mots : d'abord les éléments qui ont tous les mots (8 au plus, les plus longs), puis tous sauf un, etc., jusqu'à 2 mots.
+  -- Dès qu'il y en a assez, on ne classe que ceux-là (400 plus récents) et ceux dont le titre ressemble. Sinon : recherche complète.
+  mots := array(select w from (select distinct w from regexp_split_to_table(regexp_replace(qn, '[^a-z0-9@._-]+', ' ', 'g'), '\s+') w where length(w) > 1) z
+    where numnode(to_tsquery('french', quote_literal(w) || ':*')) > 0 order by length(w) desc, w limit 8);
+  for niv in reverse cardinality(mots)..2 loop
+    with recursive c(i, n, e) as (
+      select i, 1, quote_literal(mots[i]) || ':*' from generate_subscripts(mots, 1) i
+      union all
+      select j, c.n + 1, c.e || ' & ' || quote_literal(mots[j]) || ':*' from c join generate_subscripts(mots, 1) j on j > c.i where c.n < niv)
+    select to_tsquery('french', string_agg('(' || c.e || ')', ' | ')) into tq_niv from c where c.n = niv;
+    ids := array(select m.id from public.qg_memoire m where m.tsv @@ tq_niv and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 400);
+    exit when cardinality(ids) >= voulu;
+  end loop;
+  if cardinality(ids) >= voulu then
+    ids := ids || array(select m.id from public.qg_memoire m where qn <% public.qg_immutable_unaccent(lower(m.titre || ' ' || m.personnes)) and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 200);
+    ids := ids || array(select m.id from public.qg_memoire m where m.tsv @@ tq_and and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 200);
+    return query
+    with c as (
+      select m.*,
+        (case when m.tsv @@ tq_and then 2.0 else 0 end
+         + coalesce(ts_rank_cd(m.tsv, tq_or, 32), 0) * 4
+         + case when to_tsvector('french', public.qg_immutable_unaccent(lower(coalesce(m.titre, '')))) @@ tq_and then 1.5 else 0 end
+         + word_similarity(qn, public.qg_immutable_unaccent(lower(m.titre || ' ' || m.personnes)))
+         + case when m.quand > now() - interval '30 days' then 0.3 when m.quand > now() - interval '180 days' then 0.1 else 0 end)::real as s
+      from public.qg_memoire m where m.id = any(ids)
+    )
+    select c.id, c.source, c.titre, c.personnes, c.quand, c.lien,
+      ts_headline('french', left(c.texte, 4000), coalesce(tq_or, tq_and), 'MaxWords=40, MinWords=15, MaxFragments=2, StartSel=«, StopSel=»') as extrait,
+      c.meta, c.s
+    from c order by c.s desc, c.quand desc nulls last limit greatest(1, least(limite, 50));
+    return;
+  end if;
   return query
   with c as (
     select m.*,
