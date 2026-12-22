@@ -64,11 +64,14 @@
     {
       "id": "part-pret-prix-acte",
       "date": "2026-12-21",
-      "choix": "Prêt commun à plusieurs lots : part du lot loué = prix du lot / prix total des lots de l'acte",
-      "source": "",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
+      "choix": "Prêt commun à plusieurs lots achetés par le même acte : part du lot loué = prix du lot / prix total des lots de l'acte, en fraction exacte. Aucun texte lu ne fixe la répartition d'un prêt : le prêt suit le prix qu'il a payé, par analogie avec la ventilation du coût d'actifs acquis ensemble. Ne vaut pas si l'offre ou l'acte de prêt affecte un montant à chaque lot, ou finance autre chose que ces prix",
+      "source": "PCG (règlement ANC n° 2014-03) art. 213-7, par analogie",
+      "date_texte": "2014-06-05",
+      "passage": "« le coût d'entrée de chacun des actifs est ventilé à proportion de la valeur attribuable à chacun d'eux »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a02de06b622933a6a",
+      "rapport": "docs/lots/LOT-A27c-relecture.md",
       "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     },
     {
@@ -246,6 +249,19 @@
       "relecteur": "agent a4fda1aa2cf24659d",
       "rapport": "docs/lots/LOT-A28a-regle.md",
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
+      "id": "lmnp-pret-hors-bilan",
+      "date": "2026-12-22",
+      "choix": "Prêt contracté pour un usage privé, dont ni les comptes de dettes ni le bilan déposé de l'exercice ne portent le capital : tenu pour étranger à l'activité de cet exercice, donc 0 dans la case 195 ; ses intérêts ne sont pas une charge de l'activité. Le bilan déposé est la trace du choix de l'exploitant ; un oubli du cabinet n'est pas exclu. Vaut pour un seul exercice, déclaré en config, jamais reconduit seul. Refusé si un compte de dette financière inconnu existe au FEC ou si la case 156 déposée ne se recoupe pas avec les prêts connus. Limite : si la comptabilité porte néanmoins des intérêts de ce prêt, cette écriture contredit le choix ; elle est signalée comme écart du cabinet, jamais reprise",
+      "source": "BOI-BIC-BASE-10-10 § 190 (03/02/2016) ; BOI-BIC-CHG-50-20-10 § 40 (12/09/2012)",
+      "date_texte": "2016-02-03",
+      "passage": "« regarder l'opération comme étrangère à l'exploitation de son entreprise et ne point la retracer dans ses écritures comptables » ; « un emprunt ne figurant pas au bilan ne peut être retenu »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a02de06b622933a6a",
+      "rapport": "docs/lots/LOT-A27c-relecture.md",
+      "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
     }
   ]
 }
