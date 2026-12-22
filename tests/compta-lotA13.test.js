@@ -36,8 +36,9 @@ const EXEMPLES = [
   ['ambigu : 2 pièce(s) du vendeur au montant ; une ligne du vendeur au montant reste sans pièce hors de la période du groupe', 'ambigu-ligne-hors-periode'],
   ['ambigu : ligne candidate pour plusieurs vendeurs ou montants', 'ambigu-ligne-plusieurs-groupes'],
   ['aucune ligne au montant dans la fenêtre de dates', 'aucune-ligne-au-montant'],
-  ['document sans demande de paiement (devis, attestation ou tableau de prêt), aucune ligne à son montant ou à sa référence', 'document-sans-demande-de-paiement'], // lot A-15
-  ['aucune ligne au montant ; fenêtre de paiement au-delà de la dernière ligne lue de l’année', 'fenetre-au-dela-des-lignes'], // lot A-15
+  ['document sans demande de paiement (devis, attestation ou tableau de prêt)', 'document-sans-demande-de-paiement'], // lot A-15
+  ['fenêtre de paiement au-delà de la dernière ligne lue de l’année', 'fenetre-au-dela-des-lignes'], // lot A-15
+  ['commission retenue par la plateforme sur ses versements : aucun paiement séparé en banque', 'commission-retenue-sur-versements'], // lot A-15
   ['vendeur absent du libellé des lignes au montant', 'vendeur-absent-libelle'],
   ['lignes du vendeur au montant déjà prises par d’autres pièces', 'lignes-deja-prises'],
   ['ambigu : 2 pièce(s) du vendeur au montant pour 3 ligne(s) candidate(s) sur la période ; 2 ligne(s) dans la fenêtre −10/+35 jours de la pièce', 'ambigu-mensuel'],
@@ -60,8 +61,8 @@ test('A-13 : chaque texte de raison de joindre() a son code ; chaque code de la 
   assert.deepEqual([...new Set(EXEMPLES.map((x) => x[1]))].sort(), Object.keys(cfg.raisons).sort());
 });
 
-test('A-13 : joindre.js pose ses raisons en 20 endroits (19 + lot A-15) et gerants.js n’en pose aucune (nouvel endroit = nouveau code à ajouter ici)', () => {
-  assert.equal((src('compta/preuves/joindre.js').match(/sans\(p, /g) || []).length, 20);
+test('A-13 : joindre.js pose ses raisons en 19 endroits et gerants.js n’en pose aucune (nouvel endroit = nouveau code à ajouter ici)', () => {
+  assert.equal((src('compta/preuves/joindre.js').match(/sans\(p, /g) || []).length, 19);
   const r = [...src('compta/preuves/gerants.js').matchAll(/raison: ([^,}]+)/g)].map((m) => m[1].trim());
   assert.ok(r.length > 0 && r.every((x) => x === 'null'), r.join(' / '));
 });

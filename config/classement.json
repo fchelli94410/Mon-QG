@@ -37,8 +37,14 @@
    "proche": {
     "avant": 3,
     "apres": 2,
-    "source": "Lot A-15 (22/12/2026) : délai entre la date de la facture et le débit, mesuré sur les factures Amazon 2025 déjà reliées à une seule ligne possible : de 3 jours avant à 2 jours après. Sert seulement quand plusieurs lignes ont le même montant."
+    "source": "Lot A-15 (22/12/2026) : délai entre la date de la facture et le débit, mesuré le 22/12/2026 sur les 36 factures Amazon 2025 déjà reliées par la règle c (une seule ligne possible ; chercher_base, tables pieces et banque) : de 3 jours avant à 2 jours après. Sert seulement quand plusieurs lignes ont le même montant."
    }
+  }
+ ],
+ "retenuesVersements": [
+  {
+   "vendeur": "booking",
+   "source": "Lot A-15 (22/12/2026) : factures de commission Booking.com 2025 (LMNP 2025, Saint-Maurice) : période imprimée, commission déduite des versements de la plateforme (rapprochement versements et banque de l'action 10 de la feuille de route). Une facture de cette plateforme n'a pas de prélèvement séparé."
   }
  ],
  "journauxHorsJuge": [

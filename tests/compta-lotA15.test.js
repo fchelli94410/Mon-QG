@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { joindre, paiementsGroupes } from '../compta/preuves/joindre.js';
+import { joindre, paiementsGroupes, retenuesVersements } from '../compta/preuves/joindre.js';
 import { REGLES_LIENS, avecCodes } from '../compta/preuves/raisons.js';
 
 const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -37,12 +37,35 @@ test('A-15 proche : ligne proche aussi d’une autre pièce du vendeur au même 
   assert.equal(jouer([P('a', '2025-10-20', 1500), P('b', '2025-10-21', 1000, { ref_paiement: 'R2' }), P('c', '2025-10-21', 500, { ref_paiement: 'R2' })], ls).a, 'ambigu-ref-paiement');
 });
 
-test('A-15 proche : la ligne qui reste n’est jamais donnée par élimination à une autre pièce, avec ou sans référence', () => {
+test('A-15 proche : la ligne qui reste n’est jamais donnée par élimination à une autre référence', () => {
   const ls = [L('l1', '2025-10-21', -1500), L('l2', '2025-11-15', -1500)]; // inventé
-  for (const ref_paiement of ['R2', undefined]) for (const date of ['2025-10-24', '2025-10-15']) {
-    assert.deepEqual(jouer([P('a', '2025-10-20', 1500), P('b', date, 1500, { ref_paiement })], ls), { a: 'l1', b: ref_paiement ? 'ambigu-ref-paiement' : 'ambigu-nombre-lignes' }, `${ref_paiement} ${date}`);
-  }
+  assert.deepEqual(jouer([P('a', '2025-10-20', 1500), P('b', '2025-10-24', 1500)], ls), { a: 'l1', b: 'ambigu-ref-paiement' });
   assert.deepEqual(jouer([P('a', '2025-10-20', 1500), P('b', '2025-11-14', 1500)], ls), { a: 'l1', b: 'l2' });
+});
+
+const REEL = [{ ...GROUPES[0], proche: { ...GROUPES[0].proche, avant: 3 } }];
+test('A-15 relecture 1 (GRAVE) : référence dont une pièce est écartée : somme incomplète, jamais « proche »', () => {
+  const ls = [L('l1', '2025-10-21', -1500), L('l2', '2025-11-15', -1500), L('tot', '2025-10-21', -2200)]; // inventé
+  const r = jouer([P('a', '2025-10-20', 1500, { ref_paiement: 'C' }), P('b', '2025-10-20', 700, { ref_paiement: 'C', montant_verifie: false })], ls, REEL);
+  assert.deepEqual(r, { a: 'ambigu-ref-paiement', b: 'montant-non-verifie' });
+});
+
+test('A-15 relecture 1 : « proche » passe en dernier : aucun lien d’une autre règle perdu, date de prélèvement imprimée respectée', () => {
+  const s = { ref_paiement: undefined };
+  // b a sa ligne le lendemain (mensuel) : elle la garde, et a prend la sienne
+  assert.deepEqual(jouer([P('a', '2025-10-20', 1500), P('b', '2025-09-01', 1500, s)], [L('l2', '2025-09-02', -1500), L('l1', '2025-10-21', -1500), L('l3', '2025-11-15', -1500)], REEL), { a: 'l1', b: 'l2' });
+  // référence étalée sur un mois : la ligne doit être dans le délai de chaque pièce
+  assert.deepEqual(jouer([P('p0', '2025-10-05', 1000, { ref_paiement: 'R' }), P('p1', '2025-11-05', 500, { ref_paiement: 'R' }), P('p2', '2025-10-03', 1500, s)], [L('l0', '2025-12-18', -1500), L('l1', '2025-10-18', -1500)], REEL),
+    { p0: 'ambigu-ref-paiement', p1: 'ambigu-ref-paiement', p2: 'l1' });
+  assert.deepEqual(jouer([P('a', '2025-10-20', 1500), P('b', '2025-10-01', 1500, { ...s, preleve_le: '2025-10-21' })], [L('l1', '2025-10-21', -1500), L('l2', '2025-11-15', -1500)], REEL),
+    { a: 'ambigu-ref-paiement', b: 'ambigu-prelevement-ligne-partagee' });
+});
+
+test('A-15 relecture 1 : même date de départ, pièces dans un ordre ou l’autre : même résultat', () => {
+  const ps = [P('g', '2025-10-20', 1500), P('h1', '2025-10-20', 1000, { ref_paiement: 'H' }), P('h2', '2025-10-21', 500, { ref_paiement: 'H' })]; // inventé
+  const ls = [L('l1', '2025-10-21', -1500), L('l2', '2025-12-15', -1500)]; // inventé
+  assert.deepEqual(jouer(ps, ls, REEL), jouer([...ps].reverse(), [...ls].reverse(), REEL));
+  assert.equal(jouer(ps, ls, REEL).g, 'ambigu-ref-paiement');
 });
 
 test('A-15 proche : résultat identique dans l’autre ordre des pièces et des lignes', () => {
@@ -91,4 +114,25 @@ test('A-15 bloquant « 0 pièce hors règle » : règle de lien hors de la liste
   const code = new Set([...[...j.matchAll(/suffixe\(p, ([^\n]*?)\), raison: null/g)].flatMap((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1])), ...[...g.matchAll(/'(gerant-1:[a-z]+)'/g)].map((m) => m[1])]);
   assert.deepEqual([...code].sort(), Object.keys(REGLES_LIENS).sort());
   assert.equal((j.match(/raison: null \}/g) || []).length, (j.match(/suffixe\(p, [^\n]*?\), raison: null \}/g) || []).length, 'aucun lien posé sans passer par une règle nommée');
+});
+
+test('A-15 liste des cas : « carte bancaire » n’est pas une référence de paiement : chaque ticket suit ses propres règles', () => {
+  const s = { type: 'ticket', ref_paiement: 'carte bancaire' };
+  assert.deepEqual(jouer([P('a', '2025-05-02', 1500, s), P('b', '2025-05-03', 700, { ...s, vendeur: 'Autre Essai' })], [L('l1', '2025-05-03', -1500), L('z', '2025-12-31', -1, 'X')]), { a: 'l1', b: 'aucune-ligne-au-montant' });
+});
+
+test('A-15 liste des cas : facture de commission d’une plateforme qui la retient sur ses versements ; source obligatoire ; jamais un avoir', () => {
+  const p = P('a', '2025-05-02', 1500, { vendeur: 'Plateforme Essai', ref_paiement: undefined }), z = L('z', '2025-12-31', -1, 'X'); // inventé
+  const code = (retenues, x = p, ls = [z]) => avecCodes(joindre([x], ls, { retenues }))[0].raison_code;
+  const ok = [{ vendeur: 'plateforme', source: 'facture inventée : déduite des versements' }];
+  assert.equal(code(ok), 'commission-retenue-sur-versements');
+  assert.equal(code([{ vendeur: 'plateforme', source: 'court' }]), 'aucune-ligne-au-montant');
+  assert.equal(code(ok, { ...p, type: 'avoir', montant: -1500 }), 'aucune-ligne-au-montant');
+  assert.equal(joindre([p], [L('l1', '2025-05-03', -1500, 'PLATEFORME')], { retenues: ok })[0].ligne, 'l1');
+  assert.ok(retenuesVersements(cfg.retenuesVersements).includes('booking'));
+  assert.match(lire('api/_compta_base.js'), /retenues: CFG_CLASSEMENT\.retenuesVersements/);
+});
+
+test('A-15 liste des cas : référence de paiement sans ligne, fenêtre au-delà des lignes lues : dit aussi', () => {
+  assert.deepEqual(jouer([P('a', '2025-12-30', 1500), P('b', '2025-05-02', 1600)], [L('z', '2025-12-31', -1, 'X')]), { a: 'fenetre-au-dela-des-lignes', b: 'ref-paiement-aucune-ligne' });
 });

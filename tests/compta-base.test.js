@@ -151,7 +151,7 @@ test('joindre a : même montant, débit, fenêtre de dates, mot du vendeur = lie
 });
 
 test('joindre : jamais par le montant seul ; raisons dites', () => {
-  const ls = [L('l1', '2025-03-10', -4210, 'VIR UN AMI')];
+  const ls = [L('l1', '2025-03-10', -4210, 'VIR UN AMI'), L('z9', '2025-12-31', -1, 'X')];
   assert.equal(joindre([P('p1', '2025-03-04', 4210, 'Fournisseur Test')], ls)[0].ligne, null);
   assert.match(joindre([P('p1', '2025-03-04', 4210, 'Fournisseur Test')], ls)[0].raison, /vendeur absent/);
   assert.match(joindre([P('p1', '2025-03-04', 999, 'Fournisseur Test')], ls)[0].raison, /aucune ligne au montant/);
@@ -225,7 +225,7 @@ test('joindre c : pièces d’une même ref_paiement : somme reliée à une seul
   const autre = [P('b1', '2025-04-02', 1999, 'Boutique Test', { ref_paiement: 'REF-B' }), P('b2', '2025-04-03', 3001, 'Boutique Test', { ref_paiement: 'REF-B' })];
   assert.ok(joindre(autre, ls, { groupes: PAIEMENTS_GROUPES }).every((x) => x.ligne === null));
   // deux lignes possibles dans le délai du vendeur (lot A-15) : ambigu
-  assert.ok(joindre(ps, [ls[0], L('l3', '2025-04-04', -5000, 'CB AMAZON')], { groupes: PAIEMENTS_GROUPES }).every((x) => x.ligne === null && /ambigu/.test(x.raison)));
+  assert.ok(joindre(ps, [L('l1', '2025-04-03', -5000, 'CB AMZN MKTP FR'), L('l3', '2025-04-04', -5000, 'CB AMAZON')], { groupes: PAIEMENTS_GROUPES }).every((x) => x.ligne === null && /ambigu/.test(x.raison)));
 });
 
 test('config/classement.json › paiementsGroupes : lue par le code, vendeur et mots du libellé, source écrite', () => {
