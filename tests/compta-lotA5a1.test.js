@@ -473,8 +473,9 @@ test('fraîcheur (A-5a-1b, relecture 2) : liasse relue en jsonb (clés réordonn
   const b = readFileSync('api/_compta_fin_table.js', 'utf8'); // lot A-5a-3 : fraîcheur de la liasse sortie de api/_compta_base.js
   assert.match(b, /liasseAJour\(l, \{ version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr, finLmnp \}\)/);
   assert.match(b, /finLmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.signatureFinLmnp\(\{ fx, an, precA: jp \? jp\.page_2033a \|\| null : null \}\)/);
-  assert.match(b, /l\.fin_lmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.finLmnpBase\(/);
-  assert.ok(b.split('\n').length <= 700);
+  const cb = readFileSync('api/_compta_base.js', 'utf8'); // lot A-5a-3 : appel allégé (finLmnpSur = finLmnpBase sans exception)
+  assert.match(cb, /l\.fin_lmnp = await FL\.finLmnpSur\(/);
+  assert.ok(cb.split('\n').length <= 700);
 });
 
 // lot A-5a-1c3 (21/12/2026) : par la liasse de l'an dernier, un montant illisible ne laisse ni compte ni case égal (MOYEN de la
