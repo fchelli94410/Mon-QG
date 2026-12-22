@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { relierGerants } from '../compta/preuves/gerants.js';
-import { finAnnee } from '../compta/preuves/fin-annee.js';
+import { acquisitionsLmnp } from '../compta/preuves/acquisitions.js';
+import { unG } from './aide-acquisitions.js';
 
 const P = (cle, montant, extra = {}) => ({ cle, domaine: 'lmnp', type: 'facture', vendeur: 'Zorglub Peinture', date: '2025-04-08', montant, montant_verifie: true, bien: 'b1', ...extra });
 const L = (fait, montant, extra = {}) => ({ fait, bien: 'b1', periode: '2025-04', date: null, classe: 'depense', sens: 'debit', libelle: 'FACTURE ZORGLUB PLAQUE', montant, controlee: true, ...extra });
@@ -37,24 +38,6 @@ test('lot 26 : une ligne candidate de deux pièces n’en paie aucune', () => {
   assert.equal(r[0].gerant, undefined); assert.equal(r[1].gerant, undefined);
 });
 
-test('lot 26 : fin d’année : acquisition payée par le gérant = prouvée', () => {
-  const immos = { au: '2025-12-31', total: { dotation: 0 }, sousTotaux: {}, terrains: [], lignes: [
-    { numero: 'A1', compte: '218999', bien: 'b1', nature: 'mobilier', debut: '2025-04-08', designation: 'Zorglub plaque', valeur: 412.3, duree: 5, amortDebut: 0, dotation: 0, amortFin: 0 }] };
-  const liens = relierGerants({ pieces: [P('p1', 41230)], liens: [lien('p1')], gerants: G([L('f1', 41230)]) });
-  const r = finAnnee({ an: 2025, immos, fec: [], pieces: [P('p1', 41230)], liens, biens: [] });
-  const a = r.acquisitions[0];
-  assert.equal(a.statut, 'prouvee'); assert.deepEqual(a.gerant, { source: 'g1', faits: ['f1'] });
-});
-
-test('lot 26 : fin d’année : bien du dossier de rangement accepté, autre dossier refusé', () => {
-  const immos = { au: '2025-12-31', total: { dotation: 0 }, sousTotaux: {}, terrains: [], lignes: [
-    { numero: 'A1', compte: '218999', bien: 'b1', nature: 'mobilier', debut: '2025-04-08', designation: 'Zorglub plaque', valeur: 412.3, duree: 5, amortDebut: 0, dotation: 0, amortFin: 0 }] };
-  const ok = finAnnee({ an: 2025, immos, fec: [], pieces: [P('p1', 41230, { bien: null, bien_du_dossier: 'b1' })], liens: [{ piece: 'p1', ligne: 'B1' }], biens: [] });
-  assert.equal(ok.acquisitions[0].statut, 'prouvee');
-  const non = finAnnee({ an: 2025, immos, fec: [], pieces: [P('p1', 41230, { bien: null, bien_du_dossier: 'b2' })], liens: [{ piece: 'p1', ligne: 'B1' }], biens: [] });
-  assert.equal(non.acquisitions[0].statut, 'a-prouver');
-});
-
 test('lot 26 : branché au recalcul des liens (noter_pieces, robot) : jeu actif du gérant lu dans les faits', async () => {
   const { rangerBanque } = await import('../api/_compta_base.js');
   const { depotMemoire } = await import('../api/_pieces.js');
@@ -80,4 +63,10 @@ test('lot 26 : nom de métier jamais seul la preuve du vendeur ; montant non vé
   assert.equal(un({ type: 'avoir' }), undefined);
   const r = relierGerants({ pieces: [P('p1', 41230, { montant_verifie: false, montant_ocr: true })], liens: [lien('p1')], gerants: G([L('f1', 41230)]) });
   assert.equal(r[0].regle, 'gerant-1:ligne+ocr');
+});
+
+test('lot 26 (lot A-5a-3, correction) : acquisition payée par le gérant jugée par acquisitions.js seul ; bien du dossier jamais pris', () => {
+  assert.equal(acquisitionsLmnp(unG).acquisitions.find((x) => x.cle === 'f1').statut, 'prouvee');
+  const dossier = { ...unG, pieces: unG.pieces.map((p) => (p.cle === 'p1' ? { ...p, bien: null, bien_du_dossier: 'by' } : p)), fec: unG.fec.map((l) => (l.cle === 'f1' ? { ...l, libelle: 'ZORGLUB RENO' } : l)) };
+  assert.equal(acquisitionsLmnp(dossier).acquisitions.find((x) => x.cle === 'f1').statut, 'a-prouver');
 });

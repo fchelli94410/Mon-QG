@@ -122,15 +122,6 @@ test('lot 27 (relecture 1) : règle du fichier seulement si toutes ses pièces s
   assert.ok(r.every((x) => x.gerant === undefined));
 });
 
-test('lot 27 (relecture 1) : fin d’année : part d’un appel commun jamais « payée en entier »', async () => {
-  const { finAnnee } = await import('../compta/preuves/fin-annee.js');
-  const immos = { au: '2025-12-31', total: { dotation: 0 }, sousTotaux: {}, terrains: [], lignes: [
-    { numero: 'A1', compte: '218999', bien: 'b1', nature: 'mobilier', debut: '2025-02-15', designation: 'Copro Exemple', valeur: 998.87, duree: 5, amortDebut: 0, dotation: 0, amortFin: 0 }] };
-  const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15', type: 'facture' });
-  const r = finAnnee({ an: 2025, immos, fec: [], pieces: [p], liens: [{ piece: 'p1', ligne: null, gerant: { source: 'g1', faits: ['f1'], part: 4321, reste: 95566 } }], biens: [] });
-  assert.notEqual(r.acquisitions[0].statut, 'prouvee');
-});
-
 test('lot 27 (relecture 2) : gardes de la règle du lot : autre bien, hors fenêtre, ligne déjà prise, part plus grande que la pièce', () => {
   const p = P('p1', 99887, { vendeur: 'Copro Exemple', date: '2025-02-15' });
   const parts = new Map([['p1', { montant: 4321, mois: '2025-03' }]]);
@@ -200,4 +191,11 @@ test('lot 27 (relecture 3) : une ligne ne sert qu’une fois entre règles ; plu
   // deux vendeurs (tous deux candidats par l'alias) dans le même fichier : jamais
   const mix = [P('z#1', 30000, { fichier: 'z' }), P('z#2', 11111, { fichier: 'z', vendeur: 'Zorglub Gestion SARL' })];
   assert.ok(relierGerants({ pieces: mix, liens: mix.map((p) => lien(p.cle)), gerants: G([ligneAvril()]), alias: ALIAS }).every((x) => x.gerant === undefined));
+});
+
+test('lot 27 (lot A-5a-3, correction) : part d’un appel commun jamais « payée en entier » (acquisitions.js, seule source)', async () => {
+  const { acquisitionsLmnp } = await import('../compta/preuves/acquisitions.js');
+  const { unG } = await import('./aide-acquisitions.js');
+  const r = acquisitionsLmnp({ ...unG, liens: [{ piece: 'p1', ligne: null, gerant: { source: 'g', faits: ['k1'], part: 4321, reste: 1 } }] }); // inventé
+  assert.notEqual(r.acquisitions.find((x) => x.cle === 'f1').statut, 'prouvee');
 });

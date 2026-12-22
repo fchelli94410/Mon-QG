@@ -65,7 +65,7 @@ test('A5a3-3 : contrôle bloquant : un résultat différent du recalcul n\'est j
   assert.match(panne.erreur, /panne/); assert.equal(panne.acquisitions, undefined);
   // message au robot : texte sans chiffre de montant ; null seulement si les acquisitions sont calculées et contrôlées
   assert.equal(erreurAcquisitions({ acquisitions: ok }), null);
-  assert.equal(erreurAcquisitions(null), null, 'liasse non calculée : déjà dit ailleurs');
+  assert.ok(erreurAcquisitions(null), 'correction G2 : fin_lmnp absent = message bloquant');
   for (const f of [{ acquisitions: faux }, { acquisitions: panne }, { erreur: 'calcul en panne' }, {}, { acquisitions: { ...ok, controle: undefined } }]) {
     const t = erreurAcquisitions(f);
     assert.ok(typeof t === 'string' && t.length > 0, JSON.stringify(f).slice(0, 80));
@@ -100,14 +100,9 @@ test('A5a3-5 : fraîcheur : version des acquisitions et jeux actifs des gérants
   assert.equal(panne, null, 'panne de lecture = périmée');
 });
 
-test('A5a3-6 : branchement : pièces et liens passés par le recalcul des liens ; erreur rendue au robot « Classement », bloquante', () => {
+test('A5a3-6 : branchement : pièces et liens passés par le recalcul des liens (comportement : tests/compta-lotA5a3b-correction.test.js)', () => {
   const b = readFileSync('api/_compta_base.js', 'utf8');
-  assert.match(b, /\.finLmnpBase\(\{ fx: faitsDe\(depot\), an, fec: fec\.lignes, lignes, pieces, liens, precA:/);
-  assert.match(b, /acq = \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.erreurAcquisitions\(l\.fin_lmnp\)/);
-  assert.match(b, /\.\.\.\(acq \? \{ erreur_acquisitions: acq \} : \{\}\)/);
-  assert.match(b, /\.\.\.\(r\.erreur_acquisitions \? \{ erreur_acquisitions: r\.erreur_acquisitions \} : \{\}\)/);
+  assert.match(b, /fec: fec\.lignes, lignes, pieces, liens, precA:/);
   assert.ok(b.split('\n').length <= 700, 'api/_compta_base.js ≤ 700 lignes');
-  const c = readFileSync('compta/preuves/classement.mjs', 'utf8');
-  assert.match(c, /if \(bb\.erreur_acquisitions\) \{ bloquants\+\+; console\.log\(`ÉCART acquisitions : \$\{sansChiffre\(bb\.erreur_acquisitions\)\}`\); \}/);
   for (const f of ['compta/preuves/fin-lmnp.js', 'compta/preuves/classement.mjs']) assert.ok(readFileSync(f, 'utf8').split('\n').length <= 700, f);
 });
