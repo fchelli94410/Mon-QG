@@ -255,3 +255,40 @@ test('fiche de lancement et fin branchées dans la recette : un défaut de chacu
   for (const m of [/« existant »/, /avis_avant_code/, /fin : « tests »/]) assert.match(r.erreurs(), m);
   assert.deepEqual(defautsLancement(lancement(), 'fil A'), []); assert.deepEqual(defautsFin(fin(), lancement()), []);
 });
+
+// ——— Relecture du lot 24b (22/12)
+test('vraie fiche du dépôt : acceptée telle quelle (« attendu » court, « à remplir » au milieu d’une phrase)', () => {
+  const l = JSON.parse(readFileSync(new URL('../docs/lancements/LOT-lancement-24b.json', import.meta.url), 'utf8'));
+  assert.deepEqual(defautsLancement(l, 'un autre auteur'), []);
+});
+
+test('le refus nomme le cas fautif et dit pourquoi', () => {
+  assert.match(defautsLancement(lancement({ cas_reels: [CAS[0], { ...CAS[1], attendu: '' }] }), 'A').join('\n'), /cas 2 : « attendu » vide/);
+  assert.match(defautsLancement(lancement({ cas_reels: [CAS[0], { ...CAS[1], cas: 'court' }] }), 'A').join('\n'), /cas 2 : « cas » trop court/);
+});
+
+test('panne pas vérifiée : acceptée seulement avec sa raison', () => {
+  const p = (x) => defautsFin(fin({ pannes: { ...fin().pannes, service_sature: x } }), lancement()).join('\n');
+  assert.equal(p({ fait: false, raison: 'service de test fermé, reporté au lot 16' }), '');
+  assert.match(p({ fait: false }), /service_sature/); assert.match(p({ fait: true }), /service_sature/);
+});
+
+test('« sans objet » creux sous toutes ses formes : refusé ; avec une vraie raison : accepté', () => {
+  const p = (t) => defautsLancement(lancement({ pannes: { ...PANNES, donnee_absente: t } }), 'A').length;
+  for (const t of ['Sans  objet : non applicable', 'sans\u00a0objet : non', 'sans objet — non applicable', 'sans-objet : non rien', '« sans objet » : non']) assert.equal(p(t), 1, t);
+  assert.equal(p('sans objet — ce lot ne lit aucune donnée'), 0);
+});
+
+test('fiche de lot nulle, relecteur d’un mauvais type, doublon à la casse près : refusés sans plantage', () => {
+  const r = depot(); coder(r); r.commit('docs/lots/LOT-15.json', 'null');
+  assert.match(r.erreurs(), /LOT-15\.json : JSON illisible/);
+  for (const relecteur of [5, { a: 1 }, { toString: 1, valueOf: 1 }]) assert.match(defautsLancement(lancement({ avis_avant_code: { ...AVIS, relecteur } }), 'A').join('\n'), /avis_avant_code/);
+  assert.match(defautsLancement(lancement({ cas_reels: [CAS[0], { ...CAS[1], cas: CAS[0].cas.toUpperCase() }] }), 'A').join('\n'), /double/);
+});
+
+test('--fiche : la fiche se contrôle avant le code', () => {
+  const lancerCmd = (f) => { try { return { code: 0, t: execFileSync('node', ['scripts/controle-lot.mjs', '--fiche', f], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }) }; } catch (e) { return { code: e.status, t: e.stdout }; } };
+  assert.equal(lancerCmd('docs/lancements/LOT-lancement-24b.json').code, 0);
+  const m = lancerCmd(MODELE); assert.equal(m.code, 1); assert.match(m.t, /« demande »/);
+  assert.equal(lancerCmd('docs/lancements/LOT-inconnu.json').code, 1);
+});

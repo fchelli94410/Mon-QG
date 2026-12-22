@@ -70,11 +70,14 @@ const MODELE = 'docs/lancements/MODELE.json';
 const CONTROLES = ['etapes_avant', 'fichiers_libres', 'donnees_acces', 'risques', 'retour_arriere'];
 // Lot lancement-24b (22/12, Franck : « la vraie raison, pour qu'on la corrige ») : cas réels, pannes possibles, avis avant le code.
 const PANNES = ['reponse_illisible', 'service_sature', 'donnee_absente'];
-const rempli = (t) => typeof t === 'string' && t.trim().length >= 15 && !/à remplir/i.test(t.normalize('NFC'));
+// « à remplir » n'est le marqueur du modèle qu'en début de texte (relecture 24b : une phrase normale peut contenir ces mots)
+const ecrit = (t) => typeof t === 'string' && !!t.trim() && !/^à remplir/i.test(t.trim().normalize('NFC'));
+const rempli = (t) => ecrit(t) && t.trim().length >= 15;
 const listeDe = (x) => (Array.isArray(x) ? x : []);
-const texte = (t) => String(t ?? '').trim();
+const texte = (t) => (typeof t === 'string' ? t.trim() : '');
+const SANS_OBJET = /^[\s«"]*sans[\s-]+objet[\s:,.»"—–-]*/i;
 /** « sans objet » accepté pour une panne, mais seulement suivi d'une vraie raison. @param {any} t */
-const panneDite = (t) => rempli(t) && (!/^sans objet/i.test(t.trim()) || rempli(t.trim().replace(/^sans objet[\s:,.]*/i, '')));
+const panneDite = (t) => rempli(t) && (!SANS_OBJET.test(t) || rempli(t.replace(SANS_OBJET, '')));
 /** Défauts de la fiche de lancement. @param {any} l @param {any} auteur auteur du lot @returns {string[]} */
 export function defautsLancement(l, auteur) {
   if (!l || typeof l !== 'object' || Array.isArray(l)) return ['fiche illisible (objet JSON attendu)'];
@@ -82,9 +85,13 @@ export function defautsLancement(l, auteur) {
   if (!listeDe(l.demande).length || !listeDe(l.demande).every(rempli)) d.push('« demande » : liste des points demandés, un texte par point');
   for (const c of ['existant', 'preuve_de_fin']) if (!rempli(l[c])) d.push(`« ${c} » absent ou trop court`);
   const cas = listeDe(l.cas_reels);
-  if (cas.length < 2 || !cas.every((c) => rempli(c?.cas) && rempli(c.attendu))) d.push('« cas_reels » : au moins 2 cas, chacun avec « cas » et « attendu »');
+  if (cas.length < 2) d.push('« cas_reels » : au moins 2 cas, chacun avec « cas » et « attendu »');
+  cas.forEach((c, i) => {
+    if (!rempli(c?.cas)) d.push(`« cas_reels », cas ${i + 1} : « cas » trop court (15 caractères au moins)`);
+    if (!ecrit(c?.attendu)) d.push(`« cas_reels », cas ${i + 1} : « attendu » vide`);
+  });
   if (!cas.some((c) => c?.piege === true)) d.push('« cas_reels » : aucun cas piège (piege: true)');
-  if (new Set(cas.map((c) => texte(c?.cas))).size !== cas.length) d.push('« cas_reels » : cas en double');
+  if (new Set(cas.map((c) => texte(c?.cas).toLowerCase().replace(/\s+/g, ' '))).size !== cas.length) d.push('« cas_reels » : cas en double');
   for (const p of PANNES) if (!panneDite(l.pannes?.[p])) d.push(`panne « ${p} » : ce que fait le code, ou « sans objet : » et la raison`);
   const avis = l.avis_avant_code;
   if (avis?.verdict !== 'pro' || !texte(avis.relecteur) || texte(avis.relecteur).toLowerCase() === texte(auteur).toLowerCase() || !rempli(avis.avis)) d.push('« avis_avant_code » : relecteur différent de l’auteur, verdict « pro » et son avis sur les cas et les pannes, avant le code');
@@ -107,7 +114,10 @@ export function defautsFin(fin, lancement) {
   };
   comparer('point de la demande', listeDe(lancement?.demande).map(texte), listeDe(fin.points), 'demande');
   comparer('cas réel', listeDe(lancement?.cas_reels).map((c) => texte(c?.cas)), listeDe(fin.cas), 'cas');
-  for (const p of PANNES) if (!panneDite(fin.pannes?.[p])) d.push(`fin : preuve pour la panne « ${p} » absente, ou « sans objet : » sans raison`);
+  for (const p of PANNES) {
+    const x = fin.pannes?.[p];
+    if (!panneDite(x) && !(x?.fait === false && rempli(x.raison))) d.push(`fin : preuve pour la panne « ${p} » absente (texte ; « sans objet : » et la raison ; ou { "fait": false, "raison": … })`);
+  }
   for (const c of ['tests', 'retour_arriere', 'controle_en_ligne']) if (!rempli(fin[c])) d.push(`fin : « ${c} » absent ou trop court`);
   return d;
 }
@@ -154,7 +164,8 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   /** @type {{ base: string, relu: string, fiche: string, fin: any, auteur: any }[]} */ const relus = [];
   const lots = fiches.map((f) => {
     let l;
-    try { l = JSON.parse(readFileSync(join(cwd, f), 'utf8')); } catch (e) { erreurs.push(`${f} : JSON illisible`); return { fichier: f }; }
+    try { l = JSON.parse(readFileSync(join(cwd, f), 'utf8')); } catch { l = null; }
+    if (!l || typeof l !== 'object') { erreurs.push(`${f} : JSON illisible`); return { fichier: f }; }
     const dire = (m) => erreurs.push(`${f} : ${m}`);
     if (l.verdict !== 'pro') dire(`verdict « ${l.verdict} » (attendu « pro »)`);
     if (l.graves !== 0) dire(`GRAVE restants : ${l.graves} (attendu 0)`);
@@ -219,6 +230,15 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  // contrôle d'une fiche de lancement avant le premier code : node scripts/controle-lot.mjs --fiche docs/lancements/LOT-<n>.json
+  const i = process.argv.indexOf('--fiche');
+  if (i > 0) {
+    let l = null;
+    try { l = JSON.parse(readFileSync(process.argv[i + 1], 'utf8')); } catch { /* absente ou illisible : dit par defautsLancement */ }
+    const d = defautsLancement(l, '');
+    console.log(d.length ? d.join('\n') : 'Fiche de lancement complète : la commiter seule, puis coder.');
+    process.exit(d.length ? 1 : 0);
+  }
   const t0 = Date.now();
   const r = controlerLot({ montantsSeuls: process.argv.includes('--montants') });
   for (const e of r.erreurs) console.log(`::error::Liste pro : ${e}`);
