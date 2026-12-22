@@ -102,12 +102,12 @@ export const noterTechnique = (base, d, maintenant = new Date().toISOString()) =
   await ecrire(base, [...lignes, l]);
   return { action: 'cree', tache: l, technique: true };
 });
-/** @param {any} base @param {string} id @param {{ titre?: string, detail?: string }} x */
+/** @param {any} base @param {string} id @param {{ titre?: string, detail?: string, journal?: string }} x */
 export const modifierTechnique = (base, id, x) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   const l = lignes.find((y) => y.id === id);
   if (!l) return null;
-  Object.assign(l, x.titre ? { titre: x.titre } : {}, x.detail !== undefined ? { detail: x.detail } : {}, { maj_le: new Date().toISOString() });
+  Object.assign(l, x.titre ? { titre: x.titre } : {}, x.detail !== undefined ? { detail: x.detail } : {}, x.journal ? { journal: x.journal } : {}, { maj_le: new Date().toISOString() });
   await ecrire(base, lignes);
   return l;
 });
@@ -115,7 +115,7 @@ export const modifierTechnique = (base, id, x) => sousVerrou(base, async () => {
 export const fermerTechnique = (base, choisir, maintenant = new Date().toISOString()) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   let n = 0;
-  for (const l of lignes) if (l.statut === 'ouverte' && choisir(l)) { l.statut = 'faite'; l.faite_le = maintenant; n++; }
+  for (const l of lignes) if (l.statut === 'ouverte' && choisir(l)) { l.statut = 'faite'; l.faite_le = maintenant; delete l.journal; n++; } // rouverte un jour : de nouveau écrite au Journal
   if (n) await ecrire(base, lignes);
   return n;
 });
