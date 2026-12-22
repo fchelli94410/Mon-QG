@@ -1,0 +1,7 @@
+Verdict : pro
+
+Lot A-5a-1d2 (action 58, cessions 2025) : chaque ligne du FEC lue par lireLigneFec ; sorties en 657, 667, 757, 767 (règlement ANC n° 2022-06, exercices ouverts à partir du 01/01/2025 ; sources secondaires lues, texte du règlement non lu) et 675, 775, ou crédit d'immobilisation brute hors 269/279, jamais filtrées par date ; ligne hors exercice, FEC vide, ligne illisible = raisons de la liste fermée ; tout crédit de banque passe par la liste des règles autorisées (vide) ; « aucune-cession » exige une banque complète prouvée (banqueComplete), non branchée en production : les cessions restent « à prouver ».
+Relu « pro » en lecture seule par l'agent indépendant a7ff277cb1af54baa (Sonnet) sur d96473e1ba0435ee3a199915be36c3c9f728afe8..96d5aca538cb468c5cb7d2ad51f992698b1a5581. Le lot a été rejoué tel quel (cherry-pick sans conflit) sur la version corrigée du lot A-5a-1d1 : même patch-id ddf2d5e9a7add7177fb512d572c014e63ba28ceb pour 96d5aca5 et pour 06c8edd4.
+0 GRAVE. MOYEN reportés : source des comptes 667/767 à citer (plan de comptes 2025, ORCOM) ; une ligne 462 ou 465 seule (créance sur cession) doit donner « à prouver » ; la complétude du FEC n'est pas prouvée (un FEC d'à-nouveaux seuls suffit). FAIBLE : règle et libellés 269/279 sans mention « texte non lu » ; banqueComplete non transmis par la base.
+npm test complet 5 685 réussis, 0 échec ; contrôle des montants 0 erreur.
+Base c1984cff570e4957b59b907d46f2f40451d178ed, relu 06c8edd45b27299712d6ed1bdfe4d3ce13a4887e.

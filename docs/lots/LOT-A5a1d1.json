@@ -1,0 +1,12 @@
+{
+  "lot": "A5a1d1",
+  "objet": "fin d'année LMNP : lecture stricte d'une ligne du FEC (journal, compte, date, montants, champs contradictoires)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a318b26deb6a279a4, a9d9c507123beaabd, aa319cb42ef9196e4",
+  "relecteur": "agent relecteur indépendant a53801ca80bdc9a43",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "edf50d7ed36e7f0a18e924a3d7c993dc7f344037",
+  "relu": "c1984cff570e4957b59b907d46f2f40451d178ed",
+  "rapport": "docs/lots/LOT-A5a1d1-relecture.md",
+  "rapport_sha256": "fef3f7a060a86e5cf5c8bb2287534f88e47745bbb66165c302b2dfee5094baf2"
+}
