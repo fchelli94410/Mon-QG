@@ -61,7 +61,7 @@ test('effet double possible = « une fois » ; écritures rejouables = « écrit
   const tout = ROBOTS.map(yml).join('\n').split('\n').filter((l) => l.includes('lire-qg.sh') && !l.trim().startsWith('#'));
   const modes = (/** @type {RegExp} */ re) => { const l = tout.filter((x) => re.test(x)); assert.ok(l.length, String(re)); return [...new Set(l.map((x) => (/--(une-fois|ecrit)/.exec(x) || [])[1] || 'lecture'))].join(); };
   for (const re of [/quoi=bilan-nuit/, /op=memoire/, /op=attentes/, /op=a-toi/, /quoi=boite&societe/, /quoi=imap/, /quoi=cibler/, /quoi=signaler/, /tri-secours-depot/, /--poste - --chemin '\/api\/home\?op=maint'/, /api\/tri\?/]) assert.equal(modes(re), 'une-fois', String(re));
-  for (const re of [/quoi=controle-du-controle/, /quoi=rib/, /quoi=seance/, /quoi=mesures'/, /op=mesures-nuit/]) assert.equal(modes(re), 'ecrit', String(re));
+  for (const re of [/quoi=controle-du-controle/, /quoi=rib/, /quoi=seance/, /quoi=robots-pc/, /quoi=mesures'/, /op=mesures-nuit/]) assert.equal(modes(re), 'ecrit', String(re));
   for (const re of [/quoi=controle&partie/, /quoi=boite'/, /quoi=definitions/, /tri-secours-liste/, /op=maint&heures/]) assert.equal(modes(re), 'lecture', String(re));
 });
 
