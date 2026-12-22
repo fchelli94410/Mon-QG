@@ -348,7 +348,7 @@ test('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du
   const p25 = periodiciteTVA(FCI.tva, 2025, []);
   assert.equal(p25.valeur, null, '2024 ne vaut pas pour 2025');
   assert.match(p25.indice, /trimestrielle en 2024.*ne vaut pas pour 2025/); // relecture 08/12 : dernière année AVANT celle demandée
-  assert.equal(periodiciteTVA(FCI.tva, 2027, []).valeur, null, '2026 ne vaut pas pour 2027');
+  assert.equal(periodiciteTVA(FCI.tva, 2028, []).valeur, null, '2027 ne vaut pas pour 2028'); // action 75 : 2027 écrit, avec la loi pour source
   const sansFranck = { ...FCI.tva, periodiciteLue: { 2024: FCI.tva.periodiciteLue['2024'] } };
   const r = rapprocherTVA({ ...FCI, tva: sansFranck }, null, [], { an: 2026 });
   const per = r.aCollecter.find((x) => /périodicité/.test(x.quoi));
