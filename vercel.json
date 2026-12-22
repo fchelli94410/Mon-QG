@@ -42,6 +42,15 @@
     "api/mcp.js": {
       "maxDuration": 60,
       "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,config/lecteurs.json,config/intermediaires.json}"
+    },
+    "api/tri-horloge.js": {
+      "maxDuration": 300,
+      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,docs/{MATRICE-EXIGENCES,PROMPT-CADRAGE-COMPTA,DECISIONS}.md,pc/sites-factures.json,config/sites-depart.json,config/boites.json,node_modules/pdfjs-dist/standard_fonts/*}",
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "rewrites": [
@@ -194,20 +203,20 @@
       "destination": "/api/mcp?op=token"
     }
   ],
-  "crons": [
-    {
-      "path": "/api/tri",
-      "schedule": "17 5 * * *"
+  "schedules": {
+    "tri-matin": {
+      "schedule": "17 5 * * *",
+      "function": "api/tri-horloge"
     },
-    {
-      "path": "/api/tri?nuit=1",
-      "schedule": "47 22 * * *"
+    "tri-nuit": {
+      "schedule": "47 22 * * *",
+      "function": "api/tri-horloge"
     },
-    {
-      "path": "/api/tri?entretien=1",
-      "schedule": "17 23 * * *"
+    "tri-entretien": {
+      "schedule": "17 23 * * *",
+      "function": "api/tri-horloge"
     }
-  ],
+  },
   "git": {
     "deploymentEnabled": {
       "claude/**": false

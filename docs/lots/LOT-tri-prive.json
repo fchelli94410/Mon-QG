@@ -1,0 +1,81 @@
+{
+  "lot": "tri-prive",
+  "objet": "Le tri des mails exige une connexion (D7)",
+  "auteur": "Claude Opus (fil Contrôler la sécurité des données)",
+  "relecteur": "agents indépendants a8e1ec13eea6f184f puis aa2b9f49e293ecc6e (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7d48583a693f9a2b2a9287bfbb319ab2f08bbf50",
+  "relu": "9a05dedd1f751d80c7995a0b31a9aa68c1843844",
+  "rapport": "docs/lots/LOT-tri-prive-relecture.md",
+  "rapport_sha256": "9c51dd5b907263a85b76aa623b4ce27427c2b559a631ce48dd110b8a7d9d0dd3",
+  "fin": {
+    "points": [
+      {
+        "demande": "D7 (audit du 22/12) : le tri des mails ne se lance plus sans connexion",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, 401 sans session complète ni jeton GitHub signé"
+      },
+      {
+        "demande": "D7 : le rangement de nuit et l'entretien ne dépendent plus du nom de navigateur « vercel-cron », qui s'imite",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, « vercel-cron » sans effet ; horaires dans une fonction privée, contrôle de vercel.json"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "L'utilisateur connecté ouvre l'écran du jour",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, test « écran connecté : tri ordinaire… » : robots faux"
+      },
+      {
+        "cas": "Le robot GitHub tri-mails.yml passe avec son jeton signé",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, test « robot GitHub (jeton signé)… » et tests/reprise-robots.test.js : jeton envoyé"
+      },
+      {
+        "cas": "L'horloge Vercel lance le tri du matin, le rangement de nuit puis l'entretien",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, test « horaires : chacun lance son travail et lui seul »"
+      },
+      {
+        "cas": "Un inconnu appelle /api/tri, ?nuit=1 ou ?entretien=1 en se nommant vercel-cron",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, tests « sans connexion : 401 et rien n'est lancé » et « la vraie route refuse aussi »"
+      },
+      {
+        "cas": "Un utilisateur connecté ajoute ?nuit=1, ?entretien=1 ou ?passage=robot à la main",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, test « écran connecté : … n'ouvrent rien de plus »"
+      },
+      {
+        "cas": "La session en lecture seule du robot d'écran appelle /api/tri",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, test « la vraie route refuse aussi », avec un vrai cookie de lecture seule"
+      },
+      {
+        "cas": "Une version d'essai Vercel (branche recette) reçoit elle aussi les horaires, comme l'écrit la documentation",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, tests « horaires : … hors production … rien » et « fonction privée … »"
+      },
+      {
+        "cas": "Vercel livre deux fois le même horaire",
+        "fait": true,
+        "preuve": "garde existante : tests/c119-nuit-adresse.test.js, un seul rangement pour deux passages"
+      },
+      {
+        "cas": "L'horaire du matin part sans perdre la surveillance des robots ni la préparation des rendez-vous",
+        "fait": true,
+        "preuve": "tests/tri-prive.test.js, test « horaires : chacun lance… » : tri-matin = robots vrai, nuit faux"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/tri-prive.test.js, horaire inconnu ou absent = 400, rien lancé",
+      "service_sature": "tests/tri-prive.test.js, tri planté = 500 ; « Raté » noté : tests/orga-robots.test.js",
+      "donnee_absente": "tests/tri-prive.test.js, sans jeton = 401 ; environnement vide = rien lancé, dit au journal"
+    },
+    "tests": "npm test complet en 4 parties lancées ensemble ; résultat dans la PR et par la recette",
+    "retour_arriere": "git revert du lot : les 3 crons et l'ancienne route reviennent, aucune donnée changée",
+    "controle_en_ligne": "Lecture seule : déploiement « Ready » ; GET /api/tri-horloge = 404 ; /api/tri sans connexion = 401 ; passage du robot « Tri des mails » vert ; le lendemain, tri:nuit et la ligne « entretien de nuit » du journal Vercel"
+  }
+}
