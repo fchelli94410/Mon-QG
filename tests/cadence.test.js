@@ -67,6 +67,7 @@ test('urgence : sans attendre, aussi quand elle arrive pendant l’attente d’u
   const k = await jouer({ il_y_a: 0, recette: (m) => (m < 7 ? 'a1' : 'a2'), messages: { a2: u }, tests: { a2: false } });
   assert.deepEqual([k.min, k.tete, k.essais], [60, 'a1', ['a2']]);
   assert.equal((await jouer({ messages: { a1: 'Urgence:' } })).min, 40, 'sans raison : attend');
+  assert.equal((await jouer({ messages: { a1: 'x\n\nUrgence:\n\nCo-Authored-By: Claude <x@x>' } })).min, 40, 'la ligne suivante n’est pas une raison');
   assert.equal((await jouer({ messages: { a1: 'Revert "Lot x"' } })).min, 40, 'retour arrière sans la ligne : attend');
 });
 
@@ -81,6 +82,8 @@ test('refus de Vercel : sans attendre, même écrit plus tard ; pas deux fois de
 
 test('documents seulement : sans attendre, et ils ne remettent pas l’heure à zéro ; lot déjà publié : fini aussitôt', async () => {
   assert.equal((await jouer({ tete: 'a1-doc' })).min, 0);
+  const non = { state: 'failure', description: 'x' };
+  assert.equal((await jouer({ tete: 'a1-doc', statut: () => non })).min, 40, 'Vercel en échec : il construirait, donc un lot comme les autres');
   const e = (/** @type {string} */ after, /** @type {number} */ m) => ({ before: 'z', after, timestamp: new Date(T0 - m * MIN).toISOString() });
   assert.equal((await jouer({ envois: () => [e('a0-doc', 2), e('a0', 45)] })).min, 15);
   assert.deepEqual([(await jouer({ tete: 'a1', main: 'a2' })).r, (await jouer({ tete: 'a1', main: 'a2' })).min], ['deja', 0]);

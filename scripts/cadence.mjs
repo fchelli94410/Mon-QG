@@ -14,7 +14,7 @@ const SANS_EFFET = /^(?:(?:docs|tests|scripts|\.github|\.claude)\/|(?:CLAUDE|REA
 export const sansEffet = (f) => SANS_EFFET.test(f) && !LUS_EN_LIGNE.includes(f);
 
 const MINUTE = 60e3, INTERVALLE = 60 * MINUTE, AVANCE = 13 * MINUTE, PAUSE = MINUTE;
-const URGENCE = /^Urgence\s*:\s*(\S.{9,})$/m; // une raison, pas un mot
+const URGENCE = /^Urgence[ \t]*:[ \t]*(\S.{9,})$/m; // une raison sur la même ligne, pas un mot
 const LIMITE = /limit|quota|exceed/i;
 
 /** @param {string[]} args @param {number} [timeout] */
@@ -49,7 +49,8 @@ export async function attendre(o) {
   const main = o.main();
   let tete = o.tete();
   if (o.contient(tete, main)) { o.dire('Déjà en ligne avec un lot précédent : rien à publier.'); return 'deja'; }
-  if (!o.effet(main, tete)) { o.dire('Documents et tests seulement : envoyé tout de suite, Vercel ne construit rien.'); return 'publier'; }
+  // dernière construction refusée : Vercel compare à la dernière réussie et construirait, donc un lot comme les autres
+  if (!o.effet(main, tete) && !rate(o, main)) { o.dire('Documents et tests seulement : envoyé tout de suite, Vercel ne construit rien.'); return 'publier'; }
   const urgence = (/** @type {string} */ a, /** @type {string} */ b) => URGENCE.exec(o.messages(a, b))?.[1];
   const raison = urgence(main, tete);
   if (raison) { o.dire(`Urgence : mise en ligne sans attendre (${raison}).`); return 'publier'; }
@@ -97,8 +98,12 @@ const borner = (o, t) => Math.min(t, o.maintenant()) + INTERVALLE;
 
 /** Dernière mise en ligne refusée par Vercel. Une seule fois de suite, et jamais pour une limite atteinte. @param {Parameters<typeof attendre>[0]} o @param {string} main @param {string} avant */
 function refuse(o, main, avant) {
-  const rate = (/** @type {string} */ sha) => { const s = o.statut(sha); return s && /^(?:failure|error)$/.test(s.state) ? s : null; };
-  try { const s = rate(main); return Boolean(s && !LIMITE.test(s.description || '') && !(avant && rate(avant))); } catch { return false; }
+  const s = rate(o, main);
+  return Boolean(s && !LIMITE.test(s.description || '') && !(avant && rate(o, avant)));
+}
+/** Refus de Vercel sur ce commit ; illisible = pas de refus connu. @param {Parameters<typeof attendre>[0]} o @param {string} sha */
+function rate(o, sha) {
+  try { const s = o.statut(sha); return s && /^(?:failure|error)$/.test(s.state) ? s : null; } catch { return null; }
 }
 
 /** @returns {Parameters<typeof attendre>[0]} */
@@ -106,8 +111,12 @@ function outils() {
   const depot = process.env.GITHUB_REPOSITORY || '', projet = (depot.split('/')[1] || '').toLowerCase();
   const gh = (/** @type {string} */ u) => JSON.parse(execFileSync('gh', ['api', `repos/${depot}/${u}`], { encoding: 'utf8', timeout: 20e3, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }));
   const tete = () => git(['rev-parse', 'HEAD']);
-  const lire = (/** @type {string} */ b) => { git(['fetch', '-q', 'origin', b]); return git(['rev-parse', 'FETCH_HEAD']); };
-  const bash = (/** @type {string} */ c) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', c], { stdio: 'inherit' }).status === 0;
+  const lire = (/** @type {string} */ b) => {
+    for (let essai = 1; ; essai++) { try { git(['fetch', '-q', 'origin', b]); return git(['rev-parse', 'FETCH_HEAD']); } catch (e) { if (essai === 3) throw e; } }
+  };
+  // sans le jeton GitHub : le travail « tests » ne le donne pas non plus au code testé
+  const env = { ...process.env }; delete env.GH_TOKEN;
+  const bash = (/** @type {string} */ c) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', c], { stdio: 'inherit', env }).status === 0;
   return {
     tete, main: () => lire('main'), recette: () => lire('recette'),
     contient: (a, b) => { try { git(['merge-base', '--is-ancestor', a, b]); return true; } catch { return false; } },
