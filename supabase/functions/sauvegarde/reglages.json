@@ -1,0 +1,7 @@
+{
+  "destinataire": "mon-qg-sauvegarde",
+  "depot_id": "1427017796",
+  "branche": "refs/heads/main",
+  "robot": ".github/workflows/sauvegarde.yml",
+  "declencheurs": ["schedule", "workflow_dispatch"]
+}
