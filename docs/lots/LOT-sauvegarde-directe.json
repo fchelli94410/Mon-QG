@@ -1,0 +1,112 @@
+{
+  "lot": "sauvegarde-directe",
+  "objet": "Sauvegarde de nuit lue par un relais Supabase, sans passer par Vercel",
+  "auteur": "Claude Opus (fil Contrôler la sécurité des données)",
+  "relecteur": "agents indépendants a0b60a45be055e05f puis a9d3bf404d163ad49 (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "576dead0bf1b9a2d36aec0007be23a775967c3a1",
+  "relu": "1158ea15910939225103c12bf66eb11c951601aa",
+  "rapport": "docs/lots/LOT-sauvegarde-directe-relecture.md",
+  "rapport_sha256": "c090f2838c5de5d5ae56787f0e4bea5fdf7dd88cd84926b21c40ee45773b4e4f",
+  "regles_comptables": "aucune : le lot change le chemin de lecture de la sauvegarde, aucune règle ni aucun calcul",
+  "fin": {
+    "points": [
+      {
+        "demande": "Faire la sauvegarde de nuit de la base sans passer par Vercel, gratuitement (coordinateur, 22/12/2026 : « en premier la sauvegarde sortie de Vercel » ; but de l'utilisateur : ne rien payer pour l'hébergement)",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js ; la preuve sur la vraie base (passage lancé à la main, deux voies comparées) se fait juste après la mise en ligne, voir controle_en_ligne"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Nuit normale, du lundi au samedi",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « robot : lectures par le relais… export le dimanche de Paris »"
+      },
+      {
+        "cas": "Nuit du dimanche, avec l'export",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, même test : export seulement si dimanche ou case cochée"
+      },
+      {
+        "cas": "Lancement à la main",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, même test : condition inputs.export"
+      },
+      {
+        "cas": "Dimanche compté à l'heure de Paris : départ à 23 h 30 UTC le samedi, ou à 23 h 30 UTC le dimanche",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, même test : cinq instants lus par la vraie commande du robot"
+      },
+      {
+        "cas": "Même page lue par l'ancienne voie et par la nouvelle",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « mêmes pages que l'ancienne voie, jusqu'à la fin »"
+      },
+      {
+        "cas": "Jeton refusé : absent, mauvaise signature, expiré, pas encore valable ou sans nbf, autre destinataire (« mon-qg »), autre dépôt, autre branche, autre robot, autre déclencheur, algorithme autre que RS256",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « jeton : le bon passe ; chaque variante fausse est refusée » (25 variantes)"
+      },
+      {
+        "cas": "Table hors de la liste, paramètre inconnu, paramètre répété, valeur de quoi inconnue",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « demande : seulement quoi, table et apres »"
+      },
+      {
+        "cas": "Appel en POST, PUT ou DELETE",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, même test : POST, PUT, PATCH, DELETE, HEAD, OPTIONS refusés"
+      },
+      {
+        "cas": "Dernière clé lue avec &, virgule, accents, parenthèses, égal",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « base : une seule condition même avec & , accents ( ) = »"
+      },
+      {
+        "cas": "Table de plus de 1 000 lignes",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « mêmes pages… » : 2 300 lignes, lues = total"
+      },
+      {
+        "cas": "Relevés de banque : une empreinte à cheval sur deux pages",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « mêmes pages… » : 1 500 relevés, empreinte double en position 1 000"
+      },
+      {
+        "cas": "Lignes ajoutées ou retirées pendant la lecture",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, contrôle de sauvegarde.yml inchangé (recompte par quoi=compte), relu par les deux relecteurs"
+      },
+      {
+        "cas": "Ligne d'état dont le nom parle d'un jeton ; texte à forme de mot de passe",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, tests « secret : masqué dans la sortie… » et « mêmes pages… » (ligne de jeton retirée)"
+      },
+      {
+        "cas": "Appli Vercel en pause (503)",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « robot… » : étape « Noter » jouée avec l'appli en panne, « ok: false » et « ok: true »"
+      },
+      {
+        "cas": "Table vide aujourd'hui (dossiers, mails suivis)",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, tests « pannes… » (0 ligne non prévue = échec) et « mêmes pages… » (qg_dossiers vide)"
+      },
+      {
+        "cas": "Retour à l'ancienne voie",
+        "fait": true,
+        "preuve": "tests/sauvegarde-directe.test.js, test « robot… » : LIRE vaut lire-qg.sh si voie = mon-qg"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/sauvegarde-directe.test.js, test « pannes : saturé, coupé, illisible »",
+      "service_sature": "tests/sauvegarde-directe.test.js, tests « pannes… » (429, 546, 503) et « clés de GitHub muettes ou illisibles »",
+      "donnee_absente": "tests/sauvegarde-directe.test.js, test « donnée absente ou base en panne »"
+    },
+    "tests": "Suite complète le 22/12/2026 sur la branche fusionnée avec recette : 6942 tests, 6802 réussis, 0 échec, 140 sautés, plus les contrôles divers (sortie 0)",
+    "retour_arriere": "Choix « mon-qg » au lancement à la main, ou git revert du lot ; la fonction Supabase peut rester, elle n'écrit rien",
+    "controle_en_ligne": "Lancer sauvegarde.yml à la main avec « comparer » : passage vert, 10 tables identiques par les deux voies (écarts expliqués), restauration identique, octets reçus lus dans la dernière étape ; puis relire le passage de 2 h 41"
+  }
+}

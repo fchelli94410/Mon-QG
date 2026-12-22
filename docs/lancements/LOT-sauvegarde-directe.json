@@ -1,0 +1,122 @@
+{
+  "lot": "sauvegarde-directe",
+  "demande": [
+    "Faire la sauvegarde de nuit de la base sans passer par Vercel, gratuitement (coordinateur, 22/12/2026 : « en premier la sauvegarde sortie de Vercel » ; but de l'utilisateur : ne rien payer pour l'hébergement)"
+  ],
+  "existant": "Cherché dans api/_garde.js, scripts/lire-qg.sh, .github/workflows/sauvegarde.yml, api/_direct.js. Réutilisés sans les changer : pageSauvegarde, pageExport, compteTable, schemaEnLigne (masquage, pages, totaux), qui acceptent une lecture fournie de l'extérieur ; la reprise après un raté et le jeton GitHub signé ; restauration, comparaison, relecture des secrets et chiffrement. Aucune fonction Supabase n'existe encore.",
+  "preuve_de_fin": "Tests écrits avant le code. Après la mise en ligne : un passage lancé à la main lit les tables par les deux voies et trouve les mêmes nombres de lignes et les mêmes empreintes ; octets reçus mesurés ; restauration verte ; dans les journaux de Vercel, plus aucun appel quoi=sauvegarde ni quoi=export pendant le passage.",
+  "cas_reels": [
+    {
+      "cas": "Nuit normale, du lundi au samedi",
+      "attendu": "Tables du cœur lues par le relais Supabase, restaurées, comparées, chiffrées, envoyées ; pas d'export complet",
+      "piege": false
+    },
+    {
+      "cas": "Nuit du dimanche, avec l'export",
+      "attendu": "En plus, export complet (mémoire et discussions)",
+      "piege": false
+    },
+    {
+      "cas": "Lancement à la main",
+      "attendu": "Tables du cœur ; export complet seulement si la case est cochée",
+      "piege": false
+    },
+    {
+      "cas": "Dimanche compté à l'heure de Paris : départ à 23 h 30 UTC le samedi, ou à 23 h 30 UTC le dimanche",
+      "attendu": "Le premier est un dimanche à Paris (export), le second un lundi (pas d'export)",
+      "piege": true
+    },
+    {
+      "cas": "Même page lue par l'ancienne voie et par la nouvelle",
+      "attendu": "Même JSON, même empreinte, mêmes totaux",
+      "piege": true
+    },
+    {
+      "cas": "Jeton refusé : absent, mauvaise signature, expiré, pas encore valable ou sans nbf, autre destinataire (« mon-qg »), autre dépôt, autre branche, autre robot, autre déclencheur, algorithme autre que RS256",
+      "attendu": "401 sans détail, base jamais lue",
+      "piege": true
+    },
+    {
+      "cas": "Table hors de la liste, paramètre inconnu, paramètre répété, valeur de quoi inconnue",
+      "attendu": "400, base jamais lue",
+      "piege": true
+    },
+    {
+      "cas": "Appel en POST, PUT ou DELETE",
+      "attendu": "405, base jamais lue",
+      "piege": true
+    },
+    {
+      "cas": "Dernière clé lue avec &, virgule, accents, parenthèses, égal",
+      "attendu": "Transmise encodée, une seule condition dans la demande",
+      "piege": true
+    },
+    {
+      "cas": "Table de plus de 1 000 lignes",
+      "attendu": "Pages par clé croissante, aucune ligne en double ni perdue",
+      "piege": false
+    },
+    {
+      "cas": "Relevés de banque : une empreinte à cheval sur deux pages",
+      "attendu": "Relue en entier à la page suivante",
+      "piege": true
+    },
+    {
+      "cas": "Lignes ajoutées ou retirées pendant la lecture",
+      "attendu": "Total recompté à la fin ; moins de lignes que ce total = échec",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'état dont le nom parle d'un jeton ; texte à forme de mot de passe",
+      "attendu": "Retirée ou masquée avant d'être écrite sur le disque ; jamais dans le journal public",
+      "piege": true
+    },
+    {
+      "cas": "Appli Vercel en pause (503)",
+      "attendu": "Sauvegarde verte ; seuls « sauvegarde notée » et « signaler » donnent un avertissement",
+      "piege": true
+    },
+    {
+      "cas": "Table vide aujourd'hui (dossiers, mails suivis)",
+      "attendu": "Acceptée car écrite dans les réglages ; toute autre table à 0 ligne = échec",
+      "piege": true
+    },
+    {
+      "cas": "Retour à l'ancienne voie",
+      "attendu": "Choix « mon-qg » au lancement à la main, ou une ligne à changer dans le robot",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Page vide, coupée, ou pas en JSON : redemandée (6 essais), puis échec du robot ; rien n'est noté réussi ni envoyé. Le message ne cite jamais le contenu reçu.",
+    "service_sature": "429, 500 à 599 (dont 546, limite de calcul Supabase) et délai dépassé : redemandés en respectant l'attente demandée, nombre d'essais et temps bornés, puis échec. Clés publiques de GitHub muettes : 503, jamais accepté sans contrôle.",
+    "donnee_absente": "Total non compté, clé ou adresse de la base absente, table absente : erreur, jamais une liste vide. Table à 0 ligne non prévue dans les réglages : échec."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a9461b7e2dd997276 (sonnet)",
+    "verdict": "pro",
+    "avis": "Méthode v2 jugée « pro » le 22/12/2026 avec des conditions, reprises ici : données brutes en mémoire seulement et jamais dans un message ; jeton contrôlé en entier (clé, signature, émetteur, dates avec nbf obligatoire, destinataire propre, dépôt et son numéro, branche, robot exact, déclencheur) ; aucun paramètre libre transmis à la base ; réponse compressée et mesurée ; étapes qui écrivent dans l'appli en avertissement si elle est en pause ; détail des secrets seulement dans l'archive chiffrée ; mêmes nombres et mêmes empreintes prouvés une fois. Il a aussi donné la liste des cas et des pannes ci-dessus."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Méthode relue « pro » ; compte Vercel gratuit et mises en ligne rouvertes le 22/12/2026 ; main = recette = f73b7286"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "25 dernières branches regardées : aucune ne change sauvegarde.yml, api/_garde.js ou scripts/lire-qg.sh ; le fil des robots a confirmé qu'il n'y touche pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Projet Supabase actif, connecteur qui sait déposer une fonction ; adresse et clé fournies par Supabase à la fonction (doc « Environment variables ») : aucun secret à créer ni à voir"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Relais public : contrôle du jeton testé cas par cas, lecture seule, listes fixes. Données brutes dans un robot d'un dépôt public : mémoire seulement, messages sans contenu. Limite gratuite de 5 Go par mois : export complet une fois par semaine au lieu de chaque nuit, octets mesurés."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "L'ancienne voie reste en place : choix « mon-qg » au lancement, ou git revert du lot. Dernière sauvegarde bonne : passage 51145018128, gardée 90 jours. La fonction peut être coupée sans toucher la base."
+    }
+  }
+}
