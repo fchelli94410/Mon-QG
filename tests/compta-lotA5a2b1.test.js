@@ -13,6 +13,8 @@ import { construireJournal } from '../compta/faits/journal.js';
 const CFG = createRequire(import.meta.url)('../config/fin-lmnp.json').regularisation;
 // définition des comptes (PCG) non lue : tout élément est « à prouver » ; les cas nominaux injectent une config où elle serait lue
 const LU = { ...CFG, comptes_source_lue: true };
+// lot A-5a-2b2 : les cinq comptes sont traités ; le marquage « non traité » reste testé sur une config limitée à 418 et 1688
+const LU1 = { ...LU, comptes_traites: ['418', '1688'] };
 const fec = [
   { cle: 'a1', journal: 'OD', date: '2025-12-31', compte: '418100', libelle: 'PAR NUITEE BXVILLA', debit: 45600, credit: 0 }, // inventé
   { cle: 'a2', journal: 'OD', date: '2025-12-31', compte: '706000', libelle: 'PAR NUITEE BXVILLA', debit: 0, credit: 45600 }, // inventé
@@ -28,23 +30,22 @@ const echeances = [
 ];
 const fec0 = [{ cle: 'z1', journal: 'BQ', date: '2025-06-01', compte: '512000', libelle: 'X', debit: 1, credit: 0 }, { cle: 'z2', journal: 'BQ', date: '2025-06-01', compte: '706000', libelle: 'X', debit: 0, credit: 1 }]; // inventé
 // complétude des sources PROUVÉE (sinon jamais « egal ») : posée dans les cas nominaux, false par défaut
-const base = { an: 2025, fec, fecComplet: true, journauxOuverture: ['AN'], sejours, sejoursComplets: true, echeances, prets: ['pret-x'], echeancesCompletes: true, biens: [], quotePart: [], cfg: LU };
+const base = { an: 2025, fec, fecComplet: true, journauxOuverture: ['AN'], sejours, sejoursComplets: true, echeances, prets: ['pret-x'], echeancesCompletes: true, biens: [{ id: 'bxvilla' }], quotePart: [], cfg: LU };
 const cpt = (/** @type {any} */ r, /** @type {string} */ c) => r.comptes.find((/** @type {any} */ x) => x.compte === c);
 const rs = (/** @type {any} */ c) => c.causes.map((/** @type {any} */ x) => x.raison);
 const el = (/** @type {any} */ r, /** @type {string} */ c, /** @type {string} */ k) => cpt(r, c).elements.find((/** @type {any} */ e) => e.cle === k);
 const avecCause = (/** @type {any} */ c, /** @type {string} */ r, /** @type {any} */ x = {}) => c.causes.some((/** @type {any} */ y) => y.raison === r && Object.entries(x).every(([k, v]) => y[k] === v));
 
 test('A-5a-2b1 : version, cinq comptes, 401/408/486 non traités dans ce lot (jamais égaux, raison fermée)', () => {
-  const r = regularisationLmnp(base);
+  const r = regularisationLmnp({ ...base, cfg: LU1 });
   assert.equal(r.version, VERSION_REGULARISATION); assert.equal(r.version, CFG.version);
   assert.deepEqual(r.comptes.map((/** @type {any} */ x) => x.compte), ['401', '408', '418', '486', '1688']);
-  assert.deepEqual(CFG.comptes_traites, ['418', '1688']);
   for (const c of ['401', '408', '486']) {
     const x = cpt(r, c);
     assert.equal(x.statut, 'ecart'); assert.ok(rs(x).includes('non-traite-ce-lot')); assert.equal(x.elements.length, 0); assert.equal(x.appli, 0);
   }
   // même avec un FEC à 0 sur ces comptes : jamais « egal » 0
-  const vide = regularisationLmnp({ ...base, fec: fec0 });
+  const vide = regularisationLmnp({ ...base, fec: fec0, cfg: LU1 });
   for (const c of ['401', '408', '486']) assert.equal(cpt(vide, c).statut, 'ecart');
 });
 
@@ -219,7 +220,10 @@ test('A-5a-2b1 : TEST BLOQUANT : chaque compte = FEC au centime ou écart avec c
   assert.ok(casse((x) => { cpt(x, '418').elements[0].piece = null; }).length > 0, 'élément prouvé sans pièce');
   assert.ok(casse((x) => { cpt(x, '418').appli = 1; }).length > 0, 'appli recalculé depuis les éléments');
   assert.ok(casse((x) => { cpt(x, '418').elements[0].montant = -1; }).length > 0, 'élément négatif');
-  assert.ok(casse((x) => { const c = cpt(x, '401'); c.statut = 'egal'; c.causes = []; c.fec = 0; c.appli = 0; }).length > 0, 'compte non traité égal');
+  const r1 = regularisationLmnp({ ...base, cfg: LU1 }), x1 = structuredClone(r1), c1 = cpt(x1, '401');
+  c1.statut = 'egal'; c1.causes = []; c1.fec = 0; c1.appli = 0;
+  assert.deepEqual(controlerRegularisation(r1, { ...base, cfg: LU1 }), []);
+  assert.ok(controlerRegularisation(x1, { ...base, cfg: LU1 }).length > 0, 'compte non traité égal');
   assert.ok(casse((x) => { x.comptes = x.comptes.filter((/** @type {any} */ c) => c.compte !== '486'); }).length > 0, 'compte manquant');
 });
 
