@@ -5,11 +5,14 @@
 name: Journal de banque (compta)
 on:
   schedule:
-    - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année passée (lecture seule)
+    - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
   workflow_dispatch:
     inputs:
       an:
-        description: 'année à juger (vide = année passée)'
+        description: 'année à juger (vide = celle de config/annees-jugees.json)'
+        required: false
+      date:
+        description: 'essai seulement : jour simulé AAAA-MM-JJ (vide = aujourd’hui)'
         required: false
       charger:
         description: 'ajouter les relevés jugés justes qui manquent en base (oui / non)'
@@ -33,21 +36,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
+        id: annee
+        env:
+          AN: ${{ inputs.an }}
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" >> "$GITHUB_OUTPUT"
       - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
       - name: Juger (et charger si demandé)
         env:
-          AN: ${{ inputs.an }}
+          AN: ${{ steps.annee.outputs.an }}
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
           ENTITE: ${{ inputs.entite }}
-        run: node compta/preuves/charger.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" ${ENTITE:+--entite="$ENTITE"} $CHARGER
+        run: node compta/preuves/charger.mjs --an="$AN" ${ENTITE:+--entite="$ENTITE"} $CHARGER
       - name: Pièces et journal en partie double d'une entité (lot C1)
-        if: always() && inputs.entite != '' && inputs.entite != 'LMNP'
+        if: always() && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'
         env:
-          AN: ${{ inputs.an }}
+          AN: ${{ steps.annee.outputs.an }}
           ENTITE: ${{ inputs.entite }}
-        run: node compta/preuves/pieces-entite.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" --entite="$ENTITE"
+        run: node compta/preuves/pieces-entite.mjs --an="$AN" --entite="$ENTITE"
       - name: Avis d'impôt, déclaration déposée, IFU des banques et cases de l'action 41 en faits (actions 39, 41a, 41b et 41c)
+        if: always() && steps.annee.outputs.an != ''
+        env:
+          AN: ${{ steps.annee.outputs.an }}
+        run: node compta/preuves/avis.mjs --an="$AN"
+      - name: Exercice clos toujours pas jugé après son jour limite = rouge (lot C3-1)
         if: always()
         env:
-          AN: ${{ inputs.an }}
-        run: node compta/preuves/avis.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/annees.mjs --limite --date="$DATE"

@@ -1,0 +1,71 @@
+{
+  "lot": "A27b",
+  "objet": "Case 195 : part du bien en fraction exacte, attestation écartée des tableaux",
+  "auteur": "fil lot A-5c",
+  "relecteur": "agents aabcf0985969f7db2 et a36e34788a9af49cf",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "078bd6e612fd1b3b09ba78d7c5d39c8992f11502",
+  "relu": "c2f55bf869f0e1c34ad5347e203e835da6d0a52e",
+  "rapport": "docs/lots/LOT-A27b-relecture.md",
+  "rapport_sha256": "534f93665c1f32d8ebe033797e7be5105698494ba62401858136b151d8b121e5",
+  "fin": {
+    "points": [
+      {
+        "demande": "Case 195 (dettes à plus d'un an) : la part d'un bien écrite en fraction exacte (lot A-19b) est de nouveau comptée, au lieu d'un montant vide",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : part en fraction »"
+      },
+      {
+        "demande": "La part est calculée par la fonction unique du dépôt (quote-part.js), la même que les cases 156 et 294",
+        "fait": true,
+        "preuve": "compta/preuves/prets-plus-un-an.js importe partCentimes de quote-part.js ; égalité testée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Prêt dont une part seulement finance le bien, part écrite en fraction { num, den }, tableau de la banque lu",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : part en fraction »"
+      },
+      {
+        "cas": "Prêt financé en entier par le bien, sans quote-part",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : sans quote-part et ancien taux décimal »"
+      },
+      {
+        "cas": "Part encore écrite en taux décimal (ancienne écriture)",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : sans quote-part et ancien taux décimal »"
+      },
+      {
+        "cas": "Part vide ou refusée (bien dont la part n'est pas prouvée) : taux null, fraction non réduite ou plus grande que 1",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : part vide ou refusée »"
+      },
+      {
+        "cas": "Fraction prouvée mais écart encore expliqué sans pièce (raison_ecart)",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : fraction prouvée, écart sans pièce »"
+      },
+      {
+        "cas": "Résultat de la fraction tombant exactement sur un demi-centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : demi-centime exact »"
+      },
+      {
+        "cas": "Attestation d'intérêts déclarée pour le même prêt, sans période, avant le tableau en vigueur",
+        "fait": true,
+        "preuve": "tests/compta-lotA27b.test.js, test « 27b : attestation déclarée avant le tableau »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA27.test.js : tableau illisible = statut illisible, montant vide",
+      "service_sature": "Sans objet : fonction pure, aucune lecture de service",
+      "donnee_absente": "tests/compta-lotA27b.test.js, test « 27b : part vide ou refusée » et « attestation seule : à prouver »"
+    },
+    "tests": "Suite complète en trois parts sur c78ca8a9 : 6 547 réussis, 0 échec ; types et style : 0 erreur",
+    "retour_arriere": "git revert du lot puis robot « Classement » ; aucune donnée effacée",
+    "controle_en_ligne": "Après le robot « Classement » : base-liasse, case 195, le prêt à fraction a de nouveau un montant égal au calcul fait à la main hors dépôt"
+  }
+}

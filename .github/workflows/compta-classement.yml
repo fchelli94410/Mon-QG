@@ -9,7 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       an:
-        description: 'année à juger (vide = année passée)'
+        description: 'année à juger (vide = celle de config/annees-jugees.json)'
+        required: false
+      date:
+        description: 'essai seulement : jour simulé AAAA-MM-JJ (vide = aujourd’hui)'
         required: false
       sans_cache:
         description: 'passage complet de contrôle : ignorer la mémoire du robot et tout relire (oui / vide)'
@@ -33,6 +36,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
+        id: annee
+        env:
+          AN: ${{ inputs.an }}
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" >> "$GITHUB_OUTPUT"
       - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
       # OCR des scans (étape 5) : facultatif, son absence laisse seulement les scans sans texte
       - run: (sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-fra tesseract-ocr-osd catdoc libemail-outlook-message-perl >/dev/null && tesseract --version 2>&1 | head -1) || echo 'OCR indisponible'
@@ -43,6 +52,6 @@ jobs:
       - name: Classer et juger les lignes de banque
         env:
           OCR2_PYTHON: ${{ runner.temp }}/ocr2/bin/python
-          AN: ${{ inputs.an }}
+          AN: ${{ steps.annee.outputs.an }}
           SANS_CACHE: ${{ inputs.sans_cache }}
-        run: node compta/preuves/classement.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}" $([ "$SANS_CACHE" = oui ] && echo --sans-cache)
+        run: node compta/preuves/classement.mjs --an="$AN" $([ "$SANS_CACHE" = oui ] && echo --sans-cache)
