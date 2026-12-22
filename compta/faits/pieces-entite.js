@@ -260,7 +260,7 @@ export function faitsPiece(sorte, p) {
     if (!p.sci) throw new Error('SCI de la pièce non réglée');
     const r = lireComptesSci(p.texte, p.sci);
     faits.push([cleFait({ type: 'sci', sha: p.empreinte, position: 0, version }), { reference: p.sci.id, date: r.exercice, montant: r.resultat_n1,
-      champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
+      champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, ...(r.capitaux || {}), ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) };
   }
   if (sorte === 'not') {

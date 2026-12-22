@@ -43,11 +43,12 @@ function texte(o = {}) {
     '                                                  Détail du Passif',
     `                                                          01/01/2029       12       01/01/2028       ${o.mois || '12'}`,
     '                          Etat exprimé en euros           31/12/2029       mois     31/12/2028       mois     Variations       %',
-    `TOTAL I - Capitaux propres                                        ${v.tiN}     1,39         ${v.tiN1}    -1,52        22 124 188,10`, // inventé
-    ` Capital S ocial ou individuel                                     ${v.cap}     0,13            ${v.cap}     0,13`,
+    `TOTAL I - Capitaux propres                                        ${v.tiN}     7,77         ${v.tiN1}    -3,33        11 111,11`, // inventé
+    ` Capital S ocial ou individuel                                     ${v.cap}     0,13            ${o.capN1 || v.cap}     0,13`,
     `     CAPIT AL                                                      ${v.cap}     0,13            ${v.cap}     0,13`,
     ...(o.report ? ['     Report à nouveau                                              500     0,13              500     0,13'] : []),
-    ` Résultat de l'exercice                                            ${v.eN}     1,26         ${v.eN1}    -1,65        22 124 173,36`, // inventé
+    ...(o.autre ? ['     Subventions                                                   500     0,13              500     0,13'] : []),
+    ` Résultat de l'exercice                                            ${v.eN}     6,66         ${v.eN1}    -2,22        10 101,01`, // inventé
     'TOTAL II - Autres fonds propres',
     ...(o.is ? [] : [' Fraternité                                                        DECLARATION DES SOCIETES IMMOBILIERES NON SOUMISES A                                               2029']),
     `                                                             N° SIRET                 ${o.siret || S}                        00016`,
@@ -57,7 +58,8 @@ function texte(o = {}) {
     `               SOC22       Nombre total de parts dans la société à la clôture de l'exercice clos déclaré                     ${v.tot}`,
     assoc('333333333', 1),
     ...(o.absent ? [] : [assoc(E, 2, o.mouv || '')]),
-    ...(o.double ? [assoc(E, 3)] : [])
+    ...(o.double ? [assoc(E, 3)] : []),
+    ...(o.cite ? [`               22      Détenteur de l'usufruit                 N° SIREN ${E}`] : [])
   ].join('\n');
 }
 
@@ -69,8 +71,8 @@ test('C2-SCI-A-1 : comptes lus : résultats N et N-1 (perte entre parenthèses),
   assert.equal(r.ir, true); assert.equal(r.parts, 20); assert.equal(r.parts_total, 100);
   assert.equal(r.affectation_lue, true); assert.equal(r.raison_affectation, null);
   // bénéfice N-1
-  const b = lireComptesSci(texte({ n1: '3 703,49', eN1: '3 703', tiN1: '4 703' }), O); // inventé
-  assert.equal(b.resultat_n1, 370349); assert.equal(b.affectation_lue, true); // inventé
+  const b = lireComptesSci(texte({ n1: '4 321,49', eN1: '4 321', tiN1: '5 321' }), O); // inventé
+  assert.equal(b.resultat_n1, 432149); assert.equal(b.affectation_lue, true); // inventé
 });
 
 test('C2-SCI-A-2 : refus : clôture absente, autre exercice, deux clôtures différentes, colonnes non datées N/N-1, 12 mois absents', () => {
@@ -170,4 +172,35 @@ test('C2-SCI-A-10 : jeu : deux comptes pour une SCI = à prouver ; pièce refus�
   const j3 = jeuPieces('sci', 'CHELSY', AN, [a1], m, ['sci-z']).jeu[1];
   assert.match(j3.a_prouver.join(), /SCI non réglée/); assert.match(j3.a_prouver.join(), /sci-z : comptes annuels de l'exercice non rangés/);
   assert.throws(() => faitsPiece('sci', { texte: texte(), nom: 'x.pdf', id: 'x', empreinte: sha(pdfA) }), /SCI de la pièce non réglée/);
+});
+
+test('C2-SCI-A-11 (relecture 1) : SIREN de l\'entité lu seulement dans l\'en-tête du bloc ; cité plus bas = absente', () => {
+  const r = lireComptesSci(texte({ absent: true, cite: true }), O);
+  assert.match(r.refus.join(), /absente des associés/); assert.equal(r.parts, null);
+  assert.deepEqual(lireComptesSci(texte({ cite: true }), O).refus.filter((x) => /associé/.test(x)), []);
+});
+
+test('C2-SCI-A-12 (relecture 1) : affectation non lue : autre ligne, capital changé, TOTAL I N-1 incohérent, résultat N du détail ≠ centimes', () => {
+  const raison = (/** @type {any} */ o) => { const r = lireComptesSci(texte(o), O); assert.equal(r.affectation_lue, false, JSON.stringify(o)); return String(r.raison_affectation); };
+  assert.match(raison({ autre: true }), /autre ligne/);
+  assert.match(raison({ capN1: '900', tiN1: '(101)' }), /capital \+ résultat/);
+  assert.match(raison({ tiN1: '(2)' }), /capital \+ résultat/);
+  assert.match(raison({ eN: '9 998', tiN: '10 998' }), /différent du résultat en centimes/);
+  // valeurs imprimées gardées
+  const ok = lireComptesSci(texte(), O);
+  assert.deepEqual(ok.capitaux, { capitaux_n: 10999, capitaux_n1: -1, capital_n: 1000, capital_n1: 1000, resultat_detail_n: 9999, resultat_detail_n1: -1001 });
+});
+
+test('C2-SCI-A-13 (relecture 1) : parts illisibles ou collées à une colonne voisine = refus', () => {
+  assert.match(lireComptesSci(texte({ parts: '' }), O).refus.join(), /illisibles|entrée, sortie/);
+  assert.match(lireComptesSci(texte({ parts: '5    2' }), O).refus.join(), /illisibles|entrée, sortie/);
+  assert.match(lireComptesSci(texte({ parts: '0' }), O).refus.join(), /illisibles/);
+});
+
+test('C2-SCI-A-14 (relecture 1) : serveur sci : id envoyé hors des dossiers des SCI = rien écrit', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const d = { faits, reglages: REG, lister: async (/** @type {string} */ _at, /** @type {string} */ dos) => (dos === 'D/A' ? [{ nom: '2029 - Bilan - A.pdf', id: 'A1' }] : []), telecharger: async () => pdfA, maintenant: new Date('2026-01-02T00:00:00Z') };
+  const r = await rangerPiecesEntite('j', AN, 'CHELSY', 'sci', { pieces: [{ id: 'ZZ', empreinte: sha(pdfA), texte: texte() }] }, d);
+  assert.equal(r.ok, false); assert.match(String(r.erreur), /hors du dossier/);
+  assert.equal(await faits.jeuActif('sci-chelsy', AN), null);
 });

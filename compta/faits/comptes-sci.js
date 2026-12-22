@@ -8,7 +8,7 @@
 //   parts : SOC19 = SOC22, SOC20 / SOC21 vides ; un seul bloc 2072-AN2 au SIREN de l'entité, ligne 15 = parts détenues,
 //   lignes 13, 14, 17, 18, 20, 21 vides (aucune entrée, sortie, acquisition, cession, nue-propriété ni usufruit) ;
 //   affectation du résultat N-1 pendant N (« affectation_lue ») : détail du passif, bloc « TOTAL I - Capitaux propres » sans
-//   report à nouveau ni réserve, et TOTAL I − résultat = capital, en N comme en N-1 (euros imprimés), résultat N-1 imprimé en
+//   report à nouveau ni réserve, et TOTAL I − résultat = capital, en N comme en N-1 (euros imprimés, gardés dans le fait), résultat N-1 imprimé en
 //   euros = arrondi du résultat N-1 en centimes. Sinon affectation_lue = false avec la raison (jamais un « prouvé »).
 // Une valeur absente, illisible ou imprimée deux fois différemment = refus avec la raison, jamais devinée. Fonction pure,
 // aucune donnée réelle ici (SIREN et noms en config/journal-entites.json › pieces.<E>.sci).
@@ -27,7 +27,7 @@ const entier = (/** @type {string} */ s) => { const t = String(s).replace(/[\s\u
 /** lignes permises dans la zone 13 → 21 du bloc d'un associé (valeur permise seulement en 15 et pour le nominal) */
 const ZONE = [
   /^13\s+Date d'entrée$/, /^14\s+Date de sortie$/, /^Nombre de parts détenues en pleine$/,
-  /^15\s+propriété dans la société immobilière au titre\s+(\d[\d ]*)$/, /^de l'exercice clos$/, /^16\s+Montant nominal des parts au$/,
+  /^15\s+propriété dans la société immobilière au titre\s+(\d{1,3}(?: \d{3})*)$/, /^de l'exercice clos$/, /^16\s+Montant nominal des parts au$/,
   /^au titre de l'exercice clos\s+\d{1,3}(?: \d{3})*,\d{2}$/, /^17\s+Acquisition de parts de la société$/, /^immobilière au titre de l'exercice clos$/,
   /^Cession de parts de la société$/, /^18\s+immobilière au titre de l'exercice clos$/, /^19\s+Immeuble\(s\) dont l'associé$/,
   /^à la jouissance gratuite$/, /^20\s+Nbr de parts détenus en nue-propriété$/, /^21\s+Nbr de parts détenus en usufruit$/
@@ -36,12 +36,13 @@ const ZONE = [
 /**
  * @param {string} texte @param {{ an: number, siren_entite: string, siren_sci: string }} o
  * @returns {{ exercice: string | null, resultat_n: number | null, resultat_n1: number | null, ir: boolean, parts: number | null, parts_total: number | null,
- *   affectation_lue: boolean, raison_affectation: string | null, refus: string[] }}
+ *   affectation_lue: boolean, raison_affectation: string | null, capitaux: { capitaux_n: number, capitaux_n1: number, capital_n: number, capital_n1: number, resultat_detail_n: number, resultat_detail_n1: number } | null, refus: string[] }}
  */
 export function lireComptesSci(texte, o) {
   const refus = [], L = String(texte).split(/\r?\n/), an = o.an;
   const out = { exercice: /** @type {string | null} */ (null), resultat_n: /** @type {number | null} */ (null), resultat_n1: /** @type {number | null} */ (null), ir: false,
-    parts: /** @type {number | null} */ (null), parts_total: /** @type {number | null} */ (null), affectation_lue: false, raison_affectation: /** @type {string | null} */ (null), refus };
+    parts: /** @type {number | null} */ (null), parts_total: /** @type {number | null} */ (null), affectation_lue: false, raison_affectation: /** @type {string | null} */ (null),
+    capitaux: /** @type {{ capitaux_n: number, capitaux_n1: number, capital_n: number, capital_n1: number, resultat_detail_n: number, resultat_detail_n1: number } | null} */ (null), refus };
   // exercice clos : toutes les occurrences identiques, = 31/12 de l'exercice
   const ex = [...String(texte).matchAll(/Exercice clos le\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
   if (!ex.length) refus.push('date de clôture non imprimée');
@@ -70,7 +71,7 @@ export function lireComptesSci(texte, o) {
   else if (sirets.some((s) => s !== o.siren_sci)) refus.push('n° SIRET imprimé différent de la SCI attendue');
   // parts totales
   const soc = (/** @type {string} */ k) => L.filter((l) => new RegExp(`^\\s*${k}\\b`).test(l));
-  const tot = (/** @type {string} */ k) => { const v = soc(k).map((l) => { const m = /déclaré\s+(\d[\d ]*)\s*$/.exec(l); return m ? entier(m[1]) : null; }); return v.length === 1 ? v[0] : null; };
+  const tot = (/** @type {string} */ k) => { const v = soc(k).map((l) => { const m = /déclaré\s+(\d{1,3}(?: \d{3})*)\s*$/.exec(l); return m ? entier(m[1]) : null; }); return v.length === 1 ? v[0] : null; };
   const t19 = tot('SOC19'), t22 = tot('SOC22');
   const mouvTotal = ['SOC20', 'SOC21'].some((k) => { const v = soc(k); return v.length !== 1 || !/Nombre de parts en (plus|moins)\s*:\s*$/.test(v[0]); });
   if (t19 === null || t22 === null) refus.push('nombre total de parts (SOC19 / SOC22) illisible');
@@ -79,7 +80,9 @@ export function lireComptesSci(texte, o) {
   // bloc 2072-AN2 de l'entité
   const debuts = L.map((l, i) => (/ASSOCIE n°\s*\d+/.test(l) ? i : -1)).filter((i) => i >= 0);
   const blocs = debuts.map((d, k) => L.slice(d, k + 1 < debuts.length ? debuts[k + 1] : L.length));
-  const siens = blocs.filter((b) => b.some((l) => new RegExp(`N° SIREN\\s+${o.siren_entite}\\b`).test(l)));
+  // SIREN lu seulement dans l'en-tête du bloc (ligne 3, avant la ligne 13) : un SIREN cité plus bas (usufruitier…) ne compte pas
+  const entete = (/** @type {string[]} */ b) => { const f13 = b.findIndex((l) => /^\s*13\s+Date d'entrée/.test(l)); return f13 < 0 ? b : b.slice(0, f13); };
+  const siens = blocs.filter((b) => entete(b).some((l) => new RegExp(`^3\\s+N° SIREN\\s+${o.siren_entite}$`).test(l.trim())));
   if (siens.length !== 1) refus.push(siens.length ? 'plusieurs blocs d\'associé pour l\'entité' : 'entité absente des associés (2072-AN2)');
   else {
     const b = siens[0].map((l) => l.trim()), d = b.findIndex((l) => /^13\s+Date d'entrée/.test(l)), f = b.findIndex((l) => /^21\s+Nbr de parts détenus en usufruit/.test(l));
@@ -90,7 +93,7 @@ export function lireComptesSci(texte, o) {
         if (!l) continue;
         const z = ZONE.find((r) => r.test(l));
         if (!z) { ok = false; break; }
-        const m = /^15\s+.*?(\d[\d ]*)$/.exec(l);
+        const m = /^15\s+.*?\s(\d{1,3}(?: \d{3})*)$/.exec(l);
         if (z === ZONE[3] && m) parts = entier(m[1]);
       }
       if (!ok) refus.push('entrée, sortie, acquisition, cession ou démembrement de parts imprimé pour l\'entité');
@@ -119,6 +122,7 @@ export function lireComptesSci(texte, o) {
       else if (out.resultat_n === null || out.resultat_n1 === null || rN !== arrondiEuro(out.resultat_n) || rN1 !== arrondiEuro(out.resultat_n1)) raison('résultat du détail différent du résultat en centimes');
       else if (/** @type {number} */ (tN) - /** @type {number} */ (rN) !== kN || /** @type {number} */ (tN1) - /** @type {number} */ (rN1) !== kN1 || kN !== kN1) raison('capitaux propres ≠ capital + résultat');
       else out.affectation_lue = true;
+      if (![tN, tN1, kN, kN1, rN, rN1].some((x) => x === null)) out.capitaux = { capitaux_n: /** @type {number} */ (tN), capitaux_n1: /** @type {number} */ (tN1), capital_n: /** @type {number} */ (kN), capital_n1: /** @type {number} */ (kN1), resultat_detail_n: /** @type {number} */ (rN), resultat_detail_n1: /** @type {number} */ (rN1) };
     }
   }
   return out;
