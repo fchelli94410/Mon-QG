@@ -163,7 +163,7 @@ test('A5e-3 : montant illisible : ouverture (ou clôture de l\'an dernier) affic
 });
 
 // ---- 4. branchement : banqueComplete et fecComplet
-test('A5e-4 : finLmnpBase : banqueComplete = jeu « releves » de l\'exercice complet (même critère que les soldes au 31/12) ; fecComplet toujours false', async () => {
+test('A5e-4 : finLmnpBase : banqueComplete = jeu « releves » de l\'exercice complet (même critère que les soldes au 31/12) ; fecComplet jamais reçu', async () => {
   const { finLmnpBase, signatureFinLmnp } = await import('../compta/preuves/fin-lmnp.js');
   const { nomJeu } = await import('../api/_compta_faits_releves.js');
   assert.equal(nomJeu('LMNP'), 'releves');
@@ -173,7 +173,7 @@ test('A5e-4 : finLmnpBase : banqueComplete = jeu « releves » de l\'exercice co
     faitsDuDoc: async () => []
   });
   const base = { an: AN, fec: [...OUV, fecL('OD', '512000', 100, 0, `${AN}-03-01`), fecL('OD', '706000', 0, 100, `${AN}-03-01`)], lignes: [], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: REGLES.bilan, biens: {} }; // inventé
-  const complet = await finLmnpBase({ fx: fxDe({ cle: 'jeu-rel-a', valeur: { complet: true } }), ...base });
+  const complet = await finLmnpBase({ fx: fxDe({ cle: 'jeu-rel-a', valeur: { complet: true, comptes: [{ banque: 'X', solde_ouverture: 0, solde_31_12: 0 }] } }), ...base });
   assert.ok(!complet.cessions.raisons.includes('banque-non-complete')); assert.deepEqual(complet.cessions.raisons, ['fec-non-complet']);
   assert.equal(complet.cessions.statut, 'a-prouver');
   for (const rel of [null, { cle: 'jeu-rel-b', valeur: { complet: false } }, { cle: 'jeu-rel-c', valeur: { complet: 'true' } }, { cle: 'jeu-rel-d', valeur: null }]) {

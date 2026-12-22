@@ -25,6 +25,12 @@
   "tri-mails.yml": "",
   "memoire.yml": ""
  },
+ "departs": {
+  "_note": "robots programmés suivis : fichier du robot → { nom, depuis (AAAA-MM-JJ, facultatif) } ; plus aucun départ depuis 30 h = alerte"
+ },
+ "departs_exclus": {
+  "_note": "robots programmés non suivis ici : fichier du robot → la raison"
+ },
  "base": {
   "_note": "place permise dans la base (en Mo, selon l'offre choisie) et part (en %) à partir de laquelle l'alerte s'ouvre",
   "limite_mo": 500,

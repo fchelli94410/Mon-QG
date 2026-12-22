@@ -107,6 +107,11 @@
             }
           ]
         },
+        "is_bornes": {
+          "_source": "Lot chelsyC2-isb (22/12/2026) : borne haute du résultat fiscal (compta/faits/is-bornes.js). charges_admises = liste BLANCHE des comptes de charge déductibles de l'entité (loyer, honoraires, frais bancaires, droits d'enregistrement) ; tout autre compte 6 mouvementé (hors don et SCI) → borne nulle. titres_sci = comptes des titres des SCI de od.sci.liste (liste présumée complète : limite écrite) ; tout autre 26 mouvementé → borne nulle.",
+          "charges_admises": ["613200", "622600", "627800", "635400"],
+          "titres_sci": ["261000", "261001", "261002"]
+        },
         "affectation": {
           "_source": "Lot C2-AFF (22/12/2026) : affectation du résultat de N-1 lue sur le PV d'AG signé (jeu jur-<e> › pv_affectation), contrôlée contre les à-nouveaux. C. civ. art. 1856, 1852-1853 ; règlement ANC 2024-07 (PCG 2025) art. 1211-10 (compte 106 crédité lors de l'affectation décidée par les organes compétents) et art. 1141-1 (report à nouveau débiteur / créditeur). Libellés lus en minuscules sans accents.",
           "benefice": "120000",

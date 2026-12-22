@@ -117,7 +117,7 @@ test('D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la
     return { r, vus };
   };
   const mo = (/** @type {number} */ n) => async () => `pg_database_size_bytes ${n * 1024 * 1024}`;
-  assert.deepEqual(await essai(mo(614)), { r: { ok: true, mo: 614, limite_mo: 500, alerte: true }, vus: [['alerte', NOM_ALERTE, '614 Mo pris sur 500 permis']] });
+  assert.deepEqual(await essai(mo(614)), { r: { ok: true, mo: 614, limite_mo: 500, alerte: true, disque: null, lecture_seule: null }, vus: [['alerte', NOM_ALERTE, '614 Mo pris sur 500 permis']] });
   assert.equal((await essai(mo(400))).r.alerte, true);
   assert.deepEqual((await essai(mo(399))).vus, [['rétabli', NOM_ALERTE]]);
   const e = await essai(async () => { throw new Error('métriques 401'); });
@@ -126,6 +126,6 @@ test('D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la
 
 test('D1 : lue chaque soir avec les compteurs de la nuit ; une panne y est dite, sans casser les compteurs', () => {
   const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(lire('api/_mesures.js'), /tailleBase\(\)\.catch\(\(e\) => \(\{ ok: false, erreur:[^\n]*\n  return \{ ok: true, place,/);
+  assert.match(lire('api/_mesures.js'), /taille: async \(\) => \(await import\('\.\/_taille_base\.js'\)\)\.tailleBase\(\)[\s\S]*return \{ ok: true, place,/); // panne : tests/ecriture-base.test.js
   assert.match(lire('.github/workflows/memoire.yml'), /quoi=mesures[\s\S]*, place\}'[^\n]*\n[^\n]*\.place\.ok[^\n]*::warning::place prise par la base/);
 });
