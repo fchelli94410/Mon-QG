@@ -189,25 +189,46 @@ export function champsStatuts(r) {
 // N-1 et décide l'affectation du résultat. Seules les RÉSOLUTIONS comptent (le rapport de gestion qui précède et la feuille de
 // présence qui suit sont coupés). Tout montant des résolutions autre que le résultat, les lignes et le total = refus (une
 // distribution ou un prélèvement non lu ne passe jamais). Limites voulues : « affecter la totalité au report à nouveau » sans
-// lignes = refus ; un montant légitime d'une autre résolution (conventions) = refus.
+// lignes = refus ; un montant légitime d'une autre résolution (conventions) = refus. Lot C2-AFF2 (plan refaire-zero/chelsy/
+// plan-c2-aff2.md v2 « pro ») : 2e modèle « décisions de l'associé unique » (titres « … DÉCISION » numérotés sans trou, sans formule
+// d'adoption, euros entiers possibles, « en totalité ») réglé par entité (pieces.<E>.jur.modele_pv). Limites : extrait annexé après
+// la fin ignoré même divergent ; un versement écrit sans les mots listés dans une autre décision n'est pas vu.
 const MOIS = { JANVIER: 1, FEVRIER: 2, MARS: 3, AVRIL: 4, MAI: 5, JUIN: 6, JUILLET: 7, AOUT: 8, SEPTEMBRE: 9, OCTOBRE: 10, NOVEMBRE: 11, DECEMBRE: 12 };
 const sansAccents = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** montant imprimé « milliers séparés par des espaces, virgule, deux décimales » → centimes */
 const centimes = (/** @type {string} */ s) => { const [e, c] = s.replace(/[ .]/g, '').split(','); return Number(e) * 100 + Number(c); };
 const MT = String.raw`(\d{1,3}(?: \d{3})*,\d\d)`;
-const TITRE = /^(premiere|deuxieme|seconde|troisieme|quatrieme|cinquieme|sixieme|septieme|huitieme|neuvieme|dixieme|[a-z]+ieme) resolution$/;
+const MT_E = String.raw`(\d{1,3}(?: \d{3})*(?:,\d\d)?)`;
+const ORDINAUX = ['premiere', 'deuxieme', 'troisieme', 'quatrieme', 'cinquieme', 'sixieme', 'septieme', 'huitieme', 'neuvieme', 'dixieme'];
 const NEGATION = /aucun dividende n'a ete distribue au titre (?:des trois exercices precedents|de l'exercice precedent)/g;
+// mots de distribution ou de prélèvement : liste 1 (toute résolution du modèle 1 ; décision d'affectation du modèle 2)
+const MOTS_1 = /dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart\w*|\bacomptes?\b|mise en paiement|\battribu\w*|\bpartag\w*|\brembours\w*/;
+// liste 2 (autres décisions du modèle 2, où « versé » et « prélevé » sont légitimes : conventions, rémunération)
+const MOTS_2 = /dividende|distribu|en paiement|\bacomptes?\b|\breserves?\b|report a nouveau|benefice|\bboni\b|\brepart\w*|\bpartag\w*|\battribu\w*|\brembours\w*|\bprelev\w*[^.]{0,160}\bsur (?:la |les |le |l')?(?:prime|reserve|report|benefice|capital|compte|resultat)|\bprelev\w*(?: [^ .]+){0,6} sur\b|\bdecid\w*[^.]{0,200}\b(?:verser|payer|virer|allouer|accorder|restituer)\b|\bversements?\b|\b(?:sera|seront|serait|seraient) (?:verse|paye|vire|alloue|restitue)e?s?\b|prime d'emission|\brestitu\w*|\b(?:amorti\w*|redui\w*|reduction)\b (?:de |du |le )?capital/;
+// décision ou résolution non adoptée, reportée, annulée, différée… (« report à nouveau » n'est pas visé ; « reporté » sans accent
+// = « reporte » : « le solde est reporté » est refusé aussi, refus prudent voulu)
+const REJET = /rejet|refuse|\bnon (?:adoptee?|approuvee?)s?\b|pas (?:ete )?(?:adoptee?|approuvee?|prise)s?\b|ajourn|\breporte(?:e|es|s)?\b|\breport de (?:cette|la|ladite) decision|sursoi|surseoir|\bannulee?s?\b|\bretiree?s?\b|\bdifferee?s?\b|\brenvoyee?s?\b|\bcaduque?s?\b|decision\w*[^.]{0,60}\babandonnee?s?\b|\bsuspendue?s?\b|condition suspensive/;
+/** réglages des deux modèles de PV (lot C2-AFF2) */
+const MODELES = {
+  resolutions: { mot: 'resolution', fin: /^l'ordre du jour etant epuise\b/, finLib: '« L\'ordre du jour étant épuisé »', adoption: true, numeros: false, preambule: null,
+    resultat: String.raw`\bune? (benefice|perte) de ${MT} euros`, montant: MT },
+  decisions: { mot: 'decision', fin: /^de tout ce que dessus, il a ete etabli\b/, finLib: '« De tout ce que dessus »', adoption: false, numeros: true, preambule: ['associe unique', 'a pris les decisions suivantes'],
+    resultat: String.raw`\b(?:le|la) (benefice|perte) de l'exercice clos le 31 decembre \d{4} s'elevant a ${MT_E} euros`, montant: MT_E }
+};
 
 /**
- * @param {string} texte
- * @returns {{ refus: string[], siren: string | null, date_ag: string | null, clos: number | null, sens: 'benefice' | 'perte' | null,
- *   resultat: number | null, affectations: { libelle: string, montant: number }[], docusign: boolean }}
+ * PV d'AG ou de décisions de l'associé unique (lot C2-AFF, C2-AFF2) ; modele = « resolutions » ou « decisions ».
+ * @param {string} texte @param {'resolutions' | 'decisions'} modele
+ * @returns {{ refus: string[], modele: string, siren: string | null, date_ag: string | null, clos: number | null, sens: 'benefice' | 'perte' | null,
+ *   resultat: number | null, arrondi: 'euro' | 'centime' | null, affectations: { libelle: string, montant: number, integrale: boolean }[], docusign: boolean }}
  */
-export function lirePvAffectation(texte) {
+function lirePv(texte, modele) {
+  const M = MODELES[modele], titre = M.mot === 'resolution' ? 'résolution' : 'décision';
   /** @type {string[]} */ const refus = [];
   const brut = String(texte || '');
-  const out = { refus, siren: /** @type {string | null} */ (null), date_ag: /** @type {string | null} */ (null), clos: /** @type {number | null} */ (null),
-    sens: /** @type {'benefice' | 'perte' | null} */ (null), resultat: /** @type {number | null} */ (null), affectations: /** @type {{ libelle: string, montant: number }[]} */ ([]), docusign: false };
+  const out = { refus, modele, siren: /** @type {string | null} */ (null), date_ag: /** @type {string | null} */ (null), clos: /** @type {number | null} */ (null),
+    sens: /** @type {'benefice' | 'perte' | null} */ (null), resultat: /** @type {number | null} */ (null), arrondi: /** @type {'euro' | 'centime' | null} */ (null),
+    affectations: /** @type {{ libelle: string, montant: number, integrale: boolean }[]} */ ([]), docusign: false };
   const sirens = [...norm(brut).matchAll(/(?<!\d)(\d{3} ?\d{3} ?\d{3}) RCS\b/g)].map((m) => m[1].replace(/ /g, ''));
   if (!sirens.length) refus.push('SIREN non imprimé'); else if (new Set(sirens).size !== 1) refus.push('SIREN imprimé de façon différente'); else out.siren = sirens[0];
   // date de l'AG : titres EN MAJUSCULES du texte brut (« du 3 juillet 1978 » en minuscules n'est jamais lu)
@@ -217,60 +238,79 @@ export function lirePvAffectation(texte) {
   else if (new Set(ds).size !== 1) refus.push('date de l\'assemblée imprimée de façon différente');
   else if (!dateVraie(ds[0])) refus.push('date de l\'assemblée impossible');
   else out.date_ag = ds[0];
-  // lignes : Docusign et « Page N sur M » retirées ; fin coupée à « L'ordre du jour étant épuisé »
+  // lignes : Docusign et « Page N sur M » retirées ; fin coupée (ce qui suit : feuille de présence, extrait annexé, bilan, ignorés)
   const lignes = [];
   for (const l of brut.split(/\r?\n|\f/)) {
     if (/^\s*Docusign Envelope ID\b/i.test(l)) { out.docusign = true; continue; }
     if (/^\s*Page \d+ sur \d+\s*$/i.test(l)) continue;
     lignes.push(l);
   }
-  const fin = lignes.findIndex((l) => net(l).includes('l\'ordre du jour etant epuise'));
-  if (fin < 0) { refus.push('fin des résolutions non trouvée (« L\'ordre du jour étant épuisé »)'); return out; }
+  // fin = une ligne qui COMMENCE par la formule de clôture, une seule fois dans tout le texte (« compte tenu de tout ce que
+  // dessus » au milieu d'une décision ne coupe rien)
+  const fins = lignes.map((l, i) => (M.fin.test(net(l).trim()) ? i : -1)).filter((i) => i >= 0);
+  if (fins.length !== 1) { refus.push(`fin des ${titre}s non trouvée une seule fois (${M.finLib})`); return out; }
+  const fin = fins[0];
+  const TITRE = new RegExp(String.raw`^(${ORDINAUX.join('|')}|seconde|[a-z]+ieme) ${M.mot}$`);
+  const TITRE_DEBUT = new RegExp(String.raw`^(${ORDINAUX.join('|')}|seconde|[a-z]+ieme) ${M.mot}\b`);
   /** @type {string[][]} */ const blocs = [];
+  /** @type {number[]} */ const numeros = [];
   /** @type {string[]} */ const avant = [];
   for (const l of lignes.slice(0, fin)) {
     const t = l.trim(), n = net(t), maj = t === t.toUpperCase() && /[A-Z]/.test(sansAccents(t));
-    if (maj && TITRE.test(n)) { blocs.push([]); continue; }
-    if (maj && /resolution$/.test(n)) { refus.push(`titre de résolution non reconnu (« ${t} »)`); continue; }
+    const m = maj ? TITRE.exec(n) : null;
+    if (m) { blocs.push([]); numeros.push(m[1] === 'seconde' ? 2 : ORDINAUX.indexOf(m[1]) + 1); continue; }
+    if (maj && (new RegExp(`${M.mot}$`).test(n) || (blocs.length && new RegExp(String.raw`\b${M.mot}s?\b`).test(n)))) { refus.push(`titre de ${titre} non reconnu (« ${t} »)`); continue; }
+    // titre écrit en minuscules (« Quatrième décision ») : jamais absorbé par le bloc précédent
+    if (!maj && TITRE_DEBUT.test(n)) { refus.push(`titre de ${titre} non reconnu (« ${t} » en minuscules)`); continue; }
     if (blocs.length) blocs[blocs.length - 1].push(l); else avant.push(l);
   }
+  const na = net(avant.join('\n'));
   // une résolution votée avant le premier titre reconnu (« résolution préalable … ») = refus
-  if (/\badoptee?s?\b/.test(net(avant.join('\n')))) refus.push('résolution adoptée avant le premier titre reconnu');
-  if (!blocs.length) { refus.push('aucune résolution lue'); return out; }
+  if (/\badoptee?s?\b/.test(na)) refus.push(`${titre} adoptée avant le premier titre reconnu`);
+  // modèle « décisions » (sans formule d'adoption) : le préambule ne porte ni distribution ni rejet
+  if (M.numeros && (MOTS_2.test(na.replace(NEGATION, '')) || REJET.test(na))) refus.push('préambule : distribution, prélèvement ou rejet imprimé avant la première décision');
+  if (M.preambule && !M.preambule.every((x) => na.includes(x))) refus.push('modèle décisions de l\'associé unique non reconnu (préambule « Associé Unique … a pris les décisions suivantes » absent)');
+  if (!blocs.length) { refus.push(`aucune ${titre} lue`); return out; }
+  if (M.numeros && !(numeros.every((x) => x > 0) && new Set(numeros).size === numeros.length && Math.max(...numeros) === numeros.length)) refus.push(`numéros des ${titre}s en double, inconnus ou avec un trou`);
   const ns = blocs.map((b) => net(b.join('\n')));
+  const ia = ns.map((n, i) => (n.includes('decide d\'affecter') ? i : -1)).filter((i) => i >= 0);
   ns.forEach((n, i) => {
-    const k = (n.match(/resolution est adoptee/g) || []).length;
-    if (k !== 1) refus.push(`résolution ${i + 1} : ${k} formule(s) d'adoption`);
-    if (/rejet|n'est pas adoptee|pas adoptee/.test(n)) refus.push(`résolution ${i + 1} : rejet ou non-adoption imprimé`);
-    if (/dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart\w*|\bacomptes?\b|mise en paiement|\battribu\w*|\bpartag\w*|\brembours\w*/.test(n.replace(NEGATION, ''))) refus.push(`résolution ${i + 1} : distribution ou prélèvement imprimé`);
+    if (M.adoption) { const k = (n.match(/resolution est adoptee/g) || []).length; if (k !== 1) refus.push(`résolution ${i + 1} : ${k} formule(s) d'adoption`); }
+    if (REJET.test(n)) refus.push(`${titre} ${i + 1} : rejet ou non-adoption imprimé`);
+    const mots = !M.numeros || ia.includes(i) ? MOTS_1 : MOTS_2;
+    if (mots.test(n.replace(NEGATION, ''))) refus.push(`${titre} ${i + 1} : distribution ou prélèvement imprimé`);
   });
   // approbation : une seule résolution « approuve les comptes » + « exercice clos le 31 décembre AAAA »
   const ap = ns.filter((n) => n.includes('approuve les comptes') && /exercice clos le 31 decembre \d{4}/.test(n));
-  if (ap.length !== 1) refus.push('approbation des comptes non lue (aucune ou plusieurs résolutions)');
+  if (ap.length !== 1) refus.push(`approbation des comptes non lue (aucune ou plusieurs ${titre}s)`);
   else {
     const an = [...ap[0].matchAll(/exercice clos le 31 decembre (\d{4})/g)].map((m) => m[1]);
     if (new Set(an).size !== 1) refus.push('approbation des comptes : exercices clos différents'); else out.clos = Number(an[0]);
   }
   // affectation
-  const ia = ns.map((n, i) => (n.includes('decide d\'affecter') ? i : -1)).filter((i) => i >= 0);
   /** @type {Set<number>[]} */ const permis = ns.map(() => new Set());
-  if (ia.length !== 1) refus.push('affectation du résultat non lue (aucune ou plusieurs résolutions « décide d\'affecter »)');
+  if (ia.length !== 1) refus.push(`affectation du résultat non lue (aucune ou plusieurs ${titre}s « décide d'affecter »)`);
   else {
     const n = ns[ia[0]], P = permis[ia[0]];
     const cl = [...n.matchAll(/exercice clos le 31 decembre (\d{4})/g)].map((m) => Number(m[1]));
     if (!cl.length || cl.some((x) => x !== out.clos)) refus.push('affectation : exercice clos absent ou différent de l\'approbation');
-    const rs = [...n.matchAll(new RegExp(String.raw`\bune? (benefice|perte) de ${MT} euros`, 'g'))];
-    const ls = [...n.matchAll(new RegExp(String.raw`au compte ["«“] ?([^"«»“”]+?) ?["»”] ${MT} euros`, 'g'))];
-    const ts = [...n.matchAll(new RegExp(String.raw`\b(benefice|perte) de l'exercice ${MT} euros`, 'g'))];
-    if (rs.length !== 1) refus.push('affectation : résultat (« un bénéfice / une perte de … euros ») non lu une seule fois');
+    const rs = [...n.matchAll(new RegExp(M.resultat, 'g'))];
+    const ls = [...n.matchAll(new RegExp(String.raw`(en totalite )?au compte ["«“] ?([^"«»“”]+?) ?["»”] ${M.montant} euros`, 'g'))];
+    const ts = [...n.matchAll(new RegExp(String.raw`\b(benefice|perte) de l'exercice ${M.montant} euros`, 'g'))];
+    if (rs.length !== 1) refus.push('affectation : résultat (bénéfice ou perte) non lu une seule fois');
     if (!ls.length) refus.push('affectation : aucune ligne « Au compte « … » … euros »');
     if (ts.length !== 1) refus.push('affectation : total (« Bénéfice / Perte de l\'exercice … euros ») non lu une seule fois');
     if (rs.length === 1 && ls.length && ts.length === 1) {
-      const x = centimes(rs[0][2]), t = centimes(ts[0][2]), s = ls.reduce((a, m) => a + centimes(m[2]), 0);
+      const vals = [rs[0][2], ts[0][2], ...ls.map((m) => m[3])];
+      const avecC = vals.filter((v) => v.includes(',')).length;
+      if (avecC && avecC !== vals.length) refus.push('affectation : montants imprimés dans des formats différents (centimes et euros entiers)');
+      const c = (/** @type {string} */ v) => (v.includes(',') ? centimes(v) : Number(v.replace(/ /g, '')) * 100);
+      const x = c(rs[0][2]), t = c(ts[0][2]), s = ls.reduce((a, m) => a + c(m[3]), 0);
       if (rs[0][1] !== ts[0][1]) refus.push('affectation : sens du total différent du résultat');
       if (s !== t || t !== x) refus.push('affectation : somme des lignes, total et résultat différents');
-      out.sens = /** @type {'benefice' | 'perte'} */ (rs[0][1]); out.resultat = x;
-      out.affectations = ls.map((m) => ({ libelle: m[1].trim(), montant: centimes(m[2]) }));
+      out.sens = /** @type {'benefice' | 'perte'} */ (rs[0][1]); out.resultat = x; out.arrondi = avecC ? 'centime' : 'euro';
+      out.affectations = ls.map((m) => ({ libelle: m[2].trim(), montant: c(m[3]), integrale: !!m[1] }));
+      if (ls.some((m) => m[1]) && ls.length > 1) refus.push('affectation : « en totalité » avec plusieurs lignes');
       // positions permises = la devise (« euros ») des montants lus : résultat, lignes, total
       const dev = (/** @type {RegExpMatchArray} */ m) => /** @type {number} */ (m.index) + m[0].length - 'euros'.length;
       P.add(dev(rs[0])); P.add(dev(ts[0])); for (const m of ls) P.add(dev(m));
@@ -278,19 +318,26 @@ export function lirePvAffectation(texte) {
       if (!x) refus.push('affectation : résultat nul');
     }
   }
-  // toute autre mention d'une devise dans les résolutions (quelle que soit l'écriture du montant : chiffres, lettres, « € 3 000 »,
-  // « 3 KEUR ») = refus : liste blanche des seules positions lues
+  // toute autre mention d'une devise (quelle que soit l'écriture du montant : chiffres, lettres, « € 3 000 », « 3 KEUR ») = refus :
+  // liste blanche des seules positions lues ; modèle « décisions » : dans la décision d'affectation seulement (montants légitimes
+  // ailleurs : conventions, rémunération, abandons de compte courant)
   ns.forEach((n, i) => {
+    if (M.numeros && !ia.includes(i)) return;
     for (const m of n.matchAll(/(?<![a-z])(?:[km] ?)?(?:€|eur)\w*/g))
-      if (!permis[i].has(/** @type {number} */ (m.index))) refus.push(`résolution ${i + 1} : montant non lu dans les résolutions (« ${n.slice(Math.max(0, /** @type {number} */ (m.index) - 20), /** @type {number} */ (m.index) + m[0].length).trim()} » : distribution ou prélèvement possible)`);
+      if (!permis[i].has(/** @type {number} */ (m.index))) refus.push(`${titre} ${i + 1} : montant non lu (« ${n.slice(Math.max(0, /** @type {number} */ (m.index) - 20), /** @type {number} */ (m.index) + m[0].length).trim()} » : distribution ou prélèvement possible)`);
   });
   return out;
 }
 
-/** Champs PLATS du fait du PV. @param {ReturnType<typeof lirePvAffectation>} r */
+/** PV d'AG à résolutions (lot C2-AFF) @param {string} texte */
+export const lirePvAffectation = (texte) => lirePv(texte, 'resolutions');
+/** PV des décisions de l'associé unique (lot C2-AFF2) @param {string} texte */
+export const lirePvDecisions = (texte) => lirePv(texte, 'decisions');
+
+/** Champs PLATS du fait du PV. @param {ReturnType<typeof lirePv>} r */
 export function champsPv(r) {
-  /** @type {Record<string, string | number | null>} */ const c = { piece: 'pv', siren: r.siren, date_ag: r.date_ag, clos: r.clos, sens: r.sens, resultat: r.resultat, nb: r.affectations.length, docusign: r.docusign ? 'oui' : 'non' };
-  r.affectations.forEach((a, i) => Object.assign(c, { [`l${i + 1}_libelle`]: a.libelle, [`l${i + 1}_montant`]: a.montant }));
+  /** @type {Record<string, string | number | null>} */ const c = { piece: 'pv', modele: r.modele, siren: r.siren, date_ag: r.date_ag, clos: r.clos, sens: r.sens, resultat: r.resultat, arrondi: r.arrondi, nb: r.affectations.length, docusign: r.docusign ? 'oui' : 'non' };
+  r.affectations.forEach((a, i) => Object.assign(c, { [`l${i + 1}_libelle`]: a.libelle, [`l${i + 1}_montant`]: a.montant, [`l${i + 1}_integrale`]: a.integrale ? 'oui' : 'non' }));
   if (r.refus.length) c.refus = r.refus.join(' ; ');
   return c;
 }
@@ -299,7 +346,7 @@ export function champsPv(r) {
  * Jeu « jur-<e> » : chaque pièce classée par son nom ACTUEL (motifs de la config) ; attestation et statuts jugés séparément ;
  * contrôles qui dépendent de la config et de l'exercice refaits à chaque passage.
  * @param {{ doc: [string, any], faits: [string, any][], nom?: string }[]} lus @param {number} an
- * @param {{ siren_entite?: string, signes?: { sha256: string, date_vue: string, source: string }[], signes_pv?: { sha256: string, date_vue: string, source: string }[], motifs?: { attestation?: RegExp, statuts?: RegExp, pv?: RegExp } } | null | undefined} cfg
+ * @param {{ siren_entite?: string, signes?: { sha256: string, date_vue: string, source: string }[], signes_pv?: { sha256: string, date_vue: string, source: string }[], modele_pv?: string, motifs?: { attestation?: RegExp, statuts?: RegExp, pv?: RegExp } } | null | undefined} cfg
  * @param {string} version @param {Date} maintenant
  */
 export function jeuJur(lus, an, cfg, version, maintenant) {
@@ -378,9 +425,12 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     /** @type {string[]} */ const ap = [];
     const limite = new Date(maintenant).toISOString().slice(0, 10);
     /** @type {any[]} */ const bons = [];
+    // lot C2-AFF2 : modèle du PV réglé par entité ; inconnu = à prouver (aucun repli)
+    const modele = cfg && cfg.modele_pv !== undefined ? cfg.modele_pv : 'resolutions';
+    if (!['resolutions', 'decisions'].includes(modele)) ap.push(`PV : modèle de PV inconnu en config (« ${modele} »)`);
     for (const x of par.pv) {
       const d = (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '';
-      const f = x.faits.find(([, v]) => v.champs && v.champs.piece === 'pv'), c = f ? f[1].champs : null;
+      const f = x.faits.find(([, v]) => v.champs && v.champs.piece === 'pv' && v.champs.modele === modele), c = f ? f[1].champs : null;
       // un PV daté (nom) dans l'exercice, refusé ou sans exercice clos lu, bloque toujours (rectificatif possible)
       if (!(d >= `${an}-01-01` && d <= `${an}-12-31`) && !(c && c.clos === an - 1)) continue;
       /** @type {string[]} */ const r = [];
@@ -403,9 +453,9 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     if (!ap.length && !bons.length) ap.push('PV : PV approuvant les comptes de N-1 non rangé');
     if (!ap.length) {
       const [{ x, f, c }] = bons;
-      /** @type {{ libelle: string, montant: number }[]} */ const affectations = [];
-      for (let i = 1; i <= c.nb; i++) affectations.push({ libelle: c[`l${i}_libelle`], montant: c[`l${i}_montant`] });
-      pvAffectation = { date_ag: c.date_ag, clos: c.clos, sens: c.sens, resultat: c.resultat, affectations, doc: x.doc[0], fait: f[0] };
+      /** @type {{ libelle: string, montant: number, integrale: boolean }[]} */ const affectations = [];
+      for (let i = 1; i <= c.nb; i++) affectations.push({ libelle: c[`l${i}_libelle`], montant: c[`l${i}_montant`], integrale: c[`l${i}_integrale`] === 'oui' });
+      pvAffectation = { modele: c.modele, date_ag: c.date_ag, clos: c.clos, sens: c.sens, resultat: c.resultat, arrondi: c.arrondi, affectations, doc: x.doc[0], fait: f[0] };
       limites.push('PV : date de signature électronique non imprimée, non contrôlée');
     }
     aProuver.push(...ap);

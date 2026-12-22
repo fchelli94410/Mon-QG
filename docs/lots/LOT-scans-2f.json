@@ -1,0 +1,12 @@
+{
+  "lot": "scans-2f",
+  "objet": "Papiers à valider : saisie visible en entier sur les très petits écrans et le téléphone couché",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ef898fc8e1185e8b902b8758eb14682a4b491a1e",
+  "relu": "63c516af5c0499275bf08bc39e9236e07f44b90b",
+  "rapport": "docs/lots/LOT-scans-2f-relecture.md",
+  "rapport_sha256": "018d991f8683430e262252e1a5c8170f0944595eee6c20cd78a33db59c584c1c"
+}

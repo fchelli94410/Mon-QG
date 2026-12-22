@@ -24,9 +24,18 @@ export function affectationN1({ an, cfg, jur, ouverture }) {
   if (!Number.isInteger(pv.resultat) || pv.resultat <= 0) return nonProuve('résultat lu nul ou illisible');
   if (new Set(pv.affectations.map((/** @type {any} */ a) => a.libelle)).size !== pv.affectations.length) return nonProuve('libellé d\'affectation en double');
   const sol = (/** @type {string} */ c) => ouverture[String(c)] || 0;
-  const T = pv.resultat;
-  if (pv.sens === 'benefice' ? !(sol(cfg.benefice) === -T && sol(cfg.perte) === 0) : !(sol(cfg.perte) === T && sol(cfg.benefice) === 0))
+  // lot C2-AFF2 : PV en euros entiers (arrondi « euro ») : résultat d'ouverture arrondi à l'euro le plus proche (valeur absolue,
+  // demi-euro vers le haut) = résultat lu ; seule une ligne « en totalité » reçoit le résultat d'ouverture au centime ; plusieurs
+  // lignes ou une ligne sans « en totalité » = à prouver (répartition des centimes non imprimée). Choix déclaré : le PV imprime
+  // l'euro, la comptabilité le centime (PCG art. 1211-10 pour l'affectation).
+  const ouvRes = pv.sens === 'benefice' ? -sol(cfg.benefice) : sol(cfg.perte), autre = pv.sens === 'benefice' ? sol(cfg.perte) : sol(cfg.benefice);
+  const euro = pv.arrondi === 'euro';
+  if (autre !== 0 || ouvRes <= 0 || (euro ? Math.round(ouvRes / 100) * 100 !== pv.resultat : ouvRes !== pv.resultat))
     return nonProuve('résultat lu sur le PV différent du résultat d\'ouverture (à-nouveaux)');
+  if (euro && !(pv.affectations.length === 1 && pv.affectations[0].integrale === true))
+    return nonProuve('montants du PV en euros entiers : répartition des centimes non imprimée (seule une ligne « en totalité » est affectée)');
+  const T = ouvRes;
+  const montant = (/** @type {any} */ a) => (a.integrale === true && pv.affectations.length === 1 ? T : a.montant);
   /** @type {{ compte: string, debit: number, credit: number }[]} */ const lignes = [];
   // jambe dans le sens qui « affecte » : crédit pour un bénéfice, débit pour une perte ; jamais de jambe à zéro
   const jambe = (/** @type {string} */ c, /** @type {number} */ m) => { if (m) lignes.push(pv.sens === 'benefice' ? { compte: String(c), debit: 0, credit: m } : { compte: String(c), debit: m, credit: 0 }); };
@@ -36,12 +45,12 @@ export function affectationN1({ an, cfg, jur, ouverture }) {
       // bénéfice : apure d'abord le report débiteur d'ouverture, reste au report créditeur ; perte : l'inverse
       const [premier, second] = pv.sens === 'benefice' ? [cfg.report.debiteur, cfg.report.crediteur] : [cfg.report.crediteur, cfg.report.debiteur];
       const dispo = pv.sens === 'benefice' ? Math.max(sol(premier), 0) : Math.max(-sol(premier), 0);
-      jambe(premier, Math.min(a.montant, dispo)); jambe(second, a.montant - Math.min(a.montant, dispo));
+      const ma = montant(a); jambe(premier, Math.min(ma, dispo)); jambe(second, ma - Math.min(ma, dispo));
       continue;
     }
     const cs = cfg.comptes.filter((x) => new RegExp(x.libelle).test(a.libelle));
     if (cs.length !== 1) return nonProuve(`libellé d'affectation « ${a.libelle} » sans compte unique en config (od.affectation.comptes)`);
-    jambe(cs[0].compte, a.montant);
+    jambe(cs[0].compte, montant(a));
   }
   const d = lignes.reduce((t, x) => t + x.debit, 0), k = lignes.reduce((t, x) => t + x.credit, 0);
   if (d !== k) return nonProuve('écriture d\'affectation déséquilibrée');

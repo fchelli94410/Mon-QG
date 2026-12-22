@@ -83,7 +83,7 @@ test('AFF-1 : PV conforme (Docusign, « Page N sur M », rapport de gestion avan
   assert.deepEqual(r.refus, []);
   assert.equal(r.siren, SIREN); assert.equal(r.date_ag, '2024-06-12'); assert.equal(r.clos, 2023);
   assert.equal(r.sens, 'benefice'); assert.equal(r.resultat, 150000); // inventé
-  assert.deepEqual(r.affectations, [{ libelle: 'report a nouveau', montant: 120000 }, { libelle: 'autres reserves', montant: 30000 }]); // inventé
+  assert.deepEqual(r.affectations, [{ libelle: 'report a nouveau', montant: 120000, integrale: false }, { libelle: 'autres reserves', montant: 30000, integrale: false }]); // inventé
   assert.equal(r.docusign, true);
   const c = champsPv(r);
   assert.equal(c.piece, 'pv'); assert.equal(c.nb, 2); assert.equal(c.l1_libelle, 'report a nouveau'); assert.equal(c.l2_montant, 30000); assert.equal(c.docusign, 'oui');
@@ -166,7 +166,7 @@ test('AFF-5 : réglages : motif pv et signes_pv transmis ; serveur : renommage s
   let fichiers = [{ nom: NOM, id: 'S' }];
   const d = (/** @type {Date} */ m) => ({ faits, reglages: { dossier: 'R/J', motif: { test: (/** @type {string} */ n) => MOTIFS.pv.test(n) }, jur: CFG }, lister: async () => fichiers, telecharger: async () => P1, maintenant: m });
   const r1 = await rangerPiecesEntite('j', 2024, 'EX', 'jur', { pieces: [{ id: 'S', empreinte: sha(P1), texte: pv() }] }, d(M));
-  assert.equal(r1.ok, true); assert.equal(r1.faits, 3);
+  assert.equal(r1.ok, true); assert.equal(r1.faits, 4);
   assert.ok((await faits.jeuActif('jur-ex', 2024)).valeur.pv_affectation);
   fichiers = [{ nom: '2024-06-14 - PV AG approbation comptes 2023 - Ex.pdf', id: 'S' }];
   const r2 = await rangerPiecesEntite('j', 2024, 'EX', 'jur', {}, d(new Date('2024-09-02T00:00:00Z')));
