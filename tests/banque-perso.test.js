@@ -181,7 +181,7 @@ test('écran : la feuille perso affiche la ligne banque, PayPal et les comptes n
   const js = fs.readFileSync(new URL('../public/feuille.js', import.meta.url), 'utf8');
   assert.match(js, /f\.banque/);
   assert.match(js, /non repris/);
-  assert.match(js, /exemptee/);
+  assert.match(js, /b\.bloquant \? '✖' : 'ℹ'/); // jamais de coche verte, année exemptée ou non (lot ecrans-bandeau)
 });
 
 test('V3 (4e relecture) : les comptes écrits en objet sont acceptés (perso { compte, ouvert }, LMNP { dossier, compte, ouvert })', () => {

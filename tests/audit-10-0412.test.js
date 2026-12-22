@@ -115,3 +115,10 @@ test('bonus : accusés de réception illisibles → aucune attente du cœur ferm
   const src = fs.readFileSync(new URL('../api/_tri_envois.js', import.meta.url), 'utf8');
   assert.match(src, /if \(seules\.length && lus\) for \(const m of recus/);
 });
+
+test('lot ecrans-bandeau : contrôles sans écart → jamais une coche verte ni « à recopier », l’écran dit que ce n’est pas prouvé', () => {
+  const r = LI.liasseSociete(FCI, 2025, null), h = ecran({ ...r, erreurs: [], controles: r.controles.map((c) => ({ ...c, ok: true })) });
+  assert.match(h, /ne sont pas prouvés par la banque et les pièces : ne pas déclarer avec/);
+  assert.doesNotMatch(h, /✅|Tous les contrôles passent|à recopier/);
+  assert.match(ecran({ ...r, controles: [{ nom: 'essai', ok: false }] }), /❌ Un contrôle ne passe pas/);
+});
