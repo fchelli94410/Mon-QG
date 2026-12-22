@@ -1,0 +1,97 @@
+{
+  "lot": "ventes-tup-1",
+  "demande": [
+    "Une facture de vente au nom d'une société absorbée par un client connu est rattachée à ce client, au lieu de bloquer les comptes de tous les clients"
+  ],
+  "existant": "ventesDuJournal et controlerVentes (compta/faits/journal-entite.js), options des ventes de config/journal-entites.json ; pièces et conclusion dans la fiche de cas du projet (décision de dissolution, synthèse du guichet unique, mails du cabinet)",
+  "preuve_de_fin": "Tests des cas verts, suite à 0 échec ; en base après le robot : la facture au nom repris est écrite chez le client, et les comptes des autres clients ne sont plus « à prouver » à cause d'elle",
+  "cas_reels": [
+    {
+      "cas": "Facture de l'exercice au nom de la société absorbée",
+      "attendu": "écriture chez le client qui l'a absorbée ; produit « à prouver », car ce nom n'est pas dans le libellé du compte",
+      "piege": false
+    },
+    {
+      "cas": "Facture du même jour au nom du client lui-même",
+      "attendu": "même auxiliaire, même libellé d'auxiliaire",
+      "piege": false
+    },
+    {
+      "cas": "Facture d'avant la date écrite dans l'option",
+      "attendu": "client non relié : tous les comptes de vente « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Client imprimé qui cite le nom absorbé et le client lui-même",
+      "attendu": "un seul client : écriture faite",
+      "piege": false
+    },
+    {
+      "cas": "Client imprimé qui cite le nom absorbé et un autre client",
+      "attendu": "tous les comptes de vente « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Avoir ou facture douteuse au nom absorbé",
+      "attendu": "rien d'écrit ; seulement les comptes du client « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Facture au nom absorbé sans date certaine, année certaine",
+      "attendu": "rien d'écrit ; seulement les comptes du client « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque ou de fournisseur qui cite le nom absorbé",
+      "attendu": "inchangée : auxiliaire non lu, ligne « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Un seul virement pour deux factures, relevé absent",
+      "attendu": "les deux factures restent non soldées, TVA « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Option absente de la configuration",
+      "attendu": "résultat identique à aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Option mal écrite : code inconnu, date impossible, nom déjà dans la table commune",
+      "attendu": "configuration refusée, tous les comptes de vente « à prouver »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Client illisible sur la facture : tous les comptes de vente « à prouver », comme aujourd'hui",
+    "service_sature": "Base saturée : le robot échoue sans rien écrire à moitié et repasse, comme aujourd'hui",
+    "donnee_absente": "Jeu des ventes absent ou option absente : même résultat qu'aujourd'hui"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agents Sonnet indépendants (expert-comptable et développeur, deux avis avant code)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : un nom ajouté à la table commune aurait donné deux libellés au même auxiliaire et touché la banque et les fournisseurs. Deuxième avis « pro » sur l'option réservée aux ventes ; à faire : dire que la date est un périmètre choisi, pas la date d'effet de l'absorption ; tester une ligne de banque au nom absorbé."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots ventes-lecture-1 et ventes-portee-1 relus « pro » sur la même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil FCI prévenu : seule la partie « ventes » de la configuration et la fonction des ventes sont touchées, jamais l'ouverture"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Décision de dissolution, synthèse du guichet unique et mails lus le 22/12 ; tests avec des noms inventés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Rattacher à tort : option fermée, par nom et par date, contrôlée ; le produit reste « à prouver »"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot, ou retrait de l'option de la configuration"
+    }
+  }
+}
