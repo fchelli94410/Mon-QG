@@ -10,7 +10,7 @@
 // - Lecture de l'état plafonnée (LECTURE_MS ; au-delà : état vide, rien n'est écrit), gardée en mémoire de l'instance (CACHE_MS).
 // - Écriture par fusion sous verrou : l'état est relu juste avant d'écrire (relecture ratée = rien écrit) ; un modèle écarté
 //   ou une pause posés entre-temps par un autre appel ne sont jamais effacés. Après un succès, écriture en arrière-plan.
-// La compta (api/_secours.js › gemini) a sa propre liste et n'utilise pas ce fichier.
+// La compta (api/_secours.js › gemini) prend la même liste de modèles (22/12) mais n'écrit pas cet état.
 import { waitUntil } from '@vercel/functions';
 
 // Modèles gratuits vérifiés dans la documentation Google le 09/12/2026 (pages « Models » et « Pricing », tous « Stable »,

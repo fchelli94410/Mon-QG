@@ -14,7 +14,7 @@ const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montan
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
 const O = (cle, date, montant, vendeur, extra = {}) => P(cle, date, montant, vendeur, { montant_verifie: false, montant_ocr: true, ...extra });
 
-test('version joindre-6', () => assert.equal(VERSION_JOINDRE, 'joindre-6'));
+test('version joindre-7', () => assert.equal(VERSION_JOINDRE, 'joindre-7'));
 
 test('OCR retrouvé dans le texte : relié par la banque, règle « unique+ocr » ; OCR non retrouvé : jamais relié', () => {
   const ls = [L('l1', '2025-03-10', -4210, 'PRLV FOURNISSEUR TEST')];

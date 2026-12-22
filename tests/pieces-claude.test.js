@@ -35,6 +35,15 @@ test('pieces_a_lire : sans fiche, avec chemin et cases ; jamais locataire, forma
   assert.equal(r.fichiers[0].cases.length, 2);
 });
 
+test('pieces_a_lire : liste pas encore faite par le robot de nuit : faite à la demande, une fois ; jamais pour une année ou un outil illisible (22/12/2026)', async () => {
+  const d = depot(), faits = /** @type {any[]} */ ([]), faire = async (/** @type {string} */ dom, /** @type {number} */ an) => { faits.push([dom, an]); d.etat.set(`pieces-liste:${dom}:${an}`, { ...liste, fichiers: liste.fichiers.slice(0, 1) }); };
+  assert.deepEqual((await piecesALire({ domaine: 'chelsy', an: 2025 }, d, faire)).fichiers.map((/** @type {any} */ f) => f.id), ['F1']);
+  await piecesALire({ domaine: 'chelsy', an: 2025 }, d, faire);
+  assert.match(String((await piecesALire({ domaine: 'zzz', an: 2025 }, d, faire)).erreur), /outil inconnu/);
+  assert.match(String((await piecesALire({ domaine: 'chelsy', an: 1900 }, d, faire)).erreur), /pas encore faite/);
+  assert.deepEqual(faits, [['chelsy', 2025]]);
+});
+
 test('noter_fiche_lue : fiche écrite, relue, sûre à l’écran, trace gardée', async () => {
   const d = depot();
   const r = await noterFicheLue(ok, { depot: d, etat: etat(lue), ...sansPorte });

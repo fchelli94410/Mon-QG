@@ -19,10 +19,27 @@
     "ambigu-ligne-hors-periode": "ambigu : une ligne du vendeur au montant reste sans pièce hors de la période du groupe",
     "ambigu-ligne-plusieurs-groupes": "ambigu : ligne candidate pour plusieurs vendeurs ou montants",
     "aucune-ligne-au-montant": "aucune ligne au montant dans la fenêtre de dates",
+    "document-sans-demande-de-paiement": "devis, attestation ou tableau de prêt : le papier ne demande aucun paiement",
+    "fenetre-au-dela-des-lignes": "la fenêtre de paiement dépasse la dernière ligne lue de l'année",
+    "commission-retenue-sur-versements": "commission retenue par la plateforme sur ses versements : aucun paiement séparé en banque",
     "vendeur-absent-libelle": "vendeur absent du libellé des lignes au montant",
     "lignes-deja-prises": "lignes du vendeur au montant déjà prises par d'autres pièces",
     "ambigu-mensuel": "ambigu : pièces mensuelles, plusieurs lignes dans la fenêtre d'une pièce",
     "ambigu-nombre-lignes": "ambigu : nombre de pièces du vendeur au montant différent du nombre de lignes candidates",
     "ambigu-paire-hors-fenetre": "ambigu : une paire pièce ↔ ligne sort de la fenêtre de dates"
+  },
+  "_regles": "Lot A-15 (action 15 de la feuille de route, 22/12/2026) : liste FERMÉE des règles qui relient une pièce (« +ocr » : montant et date lus par OCR). Une règle hors de cette liste lève une erreur (compta/preuves/raisons.js › avecCodes) : 0 pièce classée hors règle.",
+  "regles": {
+    "contrat": "avis d'échéance : référence de contrat, période et mensualités imprimées",
+    "ref_paiement": "somme des pièces d'une même référence de paiement, une seule ligne du vendeur",
+    "prelevement": "date de prélèvement imprimée sur la pièce",
+    "unique": "une pièce, une ligne du vendeur au montant dans la fenêtre",
+    "abonnement": "autant de pièces que de lignes du vendeur au montant, dans l'ordre des dates",
+    "mensuel": "seule ligne du vendeur au montant dans la fenêtre mensuelle de la pièce",
+    "gerant-1:ligne": "une ligne du compte rendu du gérant au montant",
+    "gerant-1:acomptes": "acompte et solde au compte rendu du gérant",
+    "gerant-1:periode": "même période imprimée sur la pièce et au compte rendu du gérant",
+    "gerant-1:fichier": "pièces d'un même fichier payées ensemble par le gérant",
+    "gerant-1:lot": "part du lot imprimée sur l'appel de fonds et payée par le gérant"
   }
 }

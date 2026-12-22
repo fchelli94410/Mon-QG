@@ -1,0 +1,12 @@
+{
+  "lot": "robot-fiches",
+  "objet": "robot « Fiches des pièces » : une pièce refusée par l'IA est reprise dans le même passage ; modèles gratuits vérifiés",
+  "auteur": "Claude Opus (fil Réparer les deux robots en panne)",
+  "relecteur": "agent indépendant (sonnet), relecture 2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a81e7a56d9bab726ef2eb5b00fd83ad88fcf7a57",
+  "relu": "44f90cbf147d82ef1bdd3759479659027cb988ad",
+  "rapport": "docs/lots/LOT-robot-fiches-relecture.md",
+  "rapport_sha256": "7eb28d21e7e620fc469962c3878b46014e2fe9eec79b32c75dca4c05b63c7dab"
+}
