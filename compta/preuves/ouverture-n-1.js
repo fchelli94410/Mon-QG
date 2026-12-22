@@ -15,7 +15,7 @@
 //    la fin de l'an dernier est égale ou non lue, « controle-different » si elle diffère.
 import { lireLignesCodes, RANGEES_2033C } from './liasse-pages.js';
 
-export const SOURCE_OUVERTURE_N1 = 'ouverture : bilan de l’an dernier (PCG art. 112-2), dépôt non prouvé';
+export const SOURCE_OUVERTURE_N1 = 'repris du bilan de l’an dernier (PCG art. 112-2), dépôt non prouvé ; jamais une preuve';
 /** case « début » de chaque rangée de la 2033-C (totaux 490 et 570 compris) → case « fin » de la même rangée */
 export const FIN_DU_DEBUT = /** @type {Record<string, string>} */ (Object.fromEntries(RANGEES_2033C.map((q) => [q[0], q[3]])));
 export const DEBUTS_2033C = RANGEES_2033C.map((q) => q[0]);
