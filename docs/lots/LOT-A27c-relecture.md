@@ -2,11 +2,13 @@ Verdict : pro
 
 Lot A27c (action 27) : case 195, prêt privé absent du bilan déposé compté 0 (déclaré par exercice, règle générale de refus) et part fixée par l'acte de vente prouvée quand le seul écart écrit est l'arrondi à l'euro du cabinet.
 Base : 053985c7eae60b4e1649b9a908deb7a58834a1a2
-Relu : 96f52dcf54c74711c62bc5d7de55531e703f8557
+Relu : 21e32b08dc98c8b6a23aaa15e3bd3856e6ff2976
 
 Avant le code : état réel en base et critère de l'action jugés par un expert-comptable (agent a1b2fa168f74addbf) : montants exacts, total encore dit partiel. Liste de cas : non une fois (agent a86b2e85607e55a5e, un cas ajouté, règle précisée), puis pro (agent a02de06b622933a6a).
 
 Relecture du code (agent aeef44a4b7f0e4ddc, jusqu'à 96f52dcf54c74711c62bc5d7de55531e703f8557) : pro, 0 GRAVE, 0 MOYEN, 18 cas vérifiés un par un, aucune dette cachée trouvée en situation réaliste, cases 156, 176 et 294 inchangées.
+
+Complément : deux commentaires d'essai marqués « inventé », jusqu'à 21e32b08dc98c8b6a23aaa15e3bd3856e6ff2976, relu à part (agent a58d0d0116d34fb27) : pro, 0 GRAVE, 12 essais sur 12.
 
 FAIBLE gardés, dits : un compte de bilan sans case rend aussi le FEC « incomplet » (message approximatif, sens prudent) ; un découvert bancaire (51) n'entre pas dans la règle de refus ; la case 156 illisible n'est testée qu'à l'entrée de la fonction. Calcul sur les vrais textes des tableaux non rejoué par le relecteur du code : contrôle en ligne.
 

@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "053985c7eae60b4e1649b9a908deb7a58834a1a2",
-  "relu": "96f52dcf54c74711c62bc5d7de55531e703f8557",
+  "relu": "21e32b08dc98c8b6a23aaa15e3bd3856e6ff2976",
   "rapport": "docs/lots/LOT-A27c-relecture.md",
-  "rapport_sha256": "1ea284a2228172c6d240e545d909704380990d7c1691b548d5fba726426feddb",
+  "rapport_sha256": "c7b3737d176238d908fcb2473df7f24031044c2b775af6a8cf06225cef565aea",
   "regles_comptables": [
     "part-pret-prix-acte",
     "lmnp-pret-hors-bilan"
