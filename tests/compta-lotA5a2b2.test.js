@@ -16,7 +16,7 @@ const fec = [
   { cle: 'a3', journal: 'DK', date: '2025-12-31', compte: '408100', libelle: 'FNP ZORGLUB BILAN', debit: 0, credit: 12000 }, // inventé
   { cle: 'a4', journal: 'DK', date: '2025-12-31', compte: '622600', libelle: 'FNP ZORGLUB BILAN', debit: 12000, credit: 0 }, // inventé
 ];
-const F = { domaine: 'lmnp', type: 'facture', vendeur: 'TRUCMUCHE', montant_verifie: true };
+const F = { domaine: 'lmnp', type: 'facture', vendeur: 'TRUCMUCHE', montant_verifie: true, bien_du_dossier: 'bxvilla' };
 const pieces = [
   // service de l'exercice, facture parvenue et payée en janvier suivant : 408 prouvé
   { ...F, cle: 'p1', vendeur: 'ZORGLUB CONSEIL', date: '2026-01-15', periode_du: '2025-01-01', periode_au: '2025-12-31', montant: 12000 }, // inventé
@@ -25,7 +25,7 @@ const pieces = [
 ];
 const lignes = [{ id: 'B1', date: '2026-01-20', montant: -12000 }, { id: 'B2', date: '2025-12-12', montant: -36500 }]; // inventé
 const liens = [{ piece: 'p1', ligne: 'B1' }, { piece: 'p2', ligne: 'B2' }];
-const base = { an: 2025, fec, fecComplet: true, sejoursComplets: true, echeancesCompletes: true, journauxOuverture: ['AN'], pieces, lignes, liens, faitsGerant: [], immobilisations: [], sejours: [], echeances: [], prets: [], biens: [], quotePart: [], cfg: LU };
+const base = { an: 2025, fec, fecComplet: true, sejoursComplets: true, echeancesCompletes: true, journauxOuverture: ['AN'], pieces, piecesCompletes: true, lignes, liens, paiementsComplets: true, faitsGerant: [], immobilisations: [], sejours: [], echeances: [], prets: [], biens: [], quotePart: [], cfg: LU };
 const cpt = (/** @type {any} */ r, /** @type {string} */ c) => r.comptes.find((/** @type {any} */ x) => x.compte === c);
 const rs = (/** @type {any} */ c) => c.causes.map((/** @type {any} */ x) => x.raison);
 const el = (/** @type {any} */ r, /** @type {string} */ c, /** @type {string} */ k) => cpt(r, c).elements.find((/** @type {any} */ e) => e.cle === k);
@@ -95,7 +95,8 @@ test('G2 : paiement illisible, non daté ou ligne introuvable ≠ « rien payé 
   // payé lu après le 31/12, ou sans paiement : prévu, sans cause
   const fec0 = [{ cle: 'z1', journal: 'BQ', date: '2025-06-01', compte: '512000', libelle: 'X', debit: 1, credit: 0 }, { cle: 'z2', journal: 'BQ', date: '2025-06-01', compte: '706000', libelle: 'X', debit: 0, credit: 1 }]; // inventé
   assert.equal(cpt(avec([n1], [{ id: 'X9', date: '2026-02-03', montant: -100 }], [{ piece: 'n1', ligne: 'X9' }], { fec: fec0 }), '408').statut, 'egal'); // inventé
-  assert.equal(cpt(avec([n1], [], [], { fec: fec0 }), '408').statut, 'egal');
+  // sans paiement lu : jamais écartée en silence (relecture 1 du lot A-5a-2b2, MOYEN)
+  assert.ok(avecCause(cpt(avec([n1], [], [], { fec: fec0 }), '408'), 'paiement-illisible', { cle: 'n1' }));
   // 401 : ligne introuvable = élément à prouver (montant entier), jamais « payée »
   const d = { ...F, cle: 'd9', date: '2025-11-10', montant: 4000 }; // inventé
   const r = avec([d], [], [{ piece: 'd9', ligne: 'X8' }]);
@@ -229,4 +230,98 @@ test('A-5a-2b2 : écritures au moteur commun (équilibrées, aucune refusée) ; 
   for (const k of conf) assert.ok(code.has(k), `raison de la config jamais produite : ${k}`);
   for (const k of code) assert.ok(conf.has(k), `raison produite hors config : ${k}`);
   assert.ok(src.split('\n').length <= 700);
+});
+
+// ——— 1re relecture du lot A-5a-2b2 (« non ») : chaque point devient un test inventé, vu en échec avant le code ———
+const p401 = { ...F, cle: 'd1', vendeur: 'ZORGLUB', date: '2025-11-10', montant: 5000 }; // inventé
+
+test('2b2 relecture G1 : gérant : montant du fait lu (entier > 0), sinon paiement illisible avec cause', () => {
+  for (const montant of [undefined, null, 0, -5000, '50,00', 50.5]) { // inventé
+    const r = avec([p401], [], [{ piece: 'd1', ligne: null, gerant: G(['f1']) }], { faitsGerant: [{ fait: 'f1', date: '2025-11-20', montant }] });
+    const e = el(r, '401', 'd1');
+    assert.ok(e, String(montant)); assert.equal(e.statut, 'a-prouver'); assert.ok(e.raisons.includes('paiement-illisible'), String(montant));
+  }
+});
+
+test('2b2 relecture G2 : même ligne ou même fait répété dans un lien = cause, jamais compté deux fois', () => {
+  const b = avec([p401], [{ id: 'L1', date: '2025-11-20', montant: -2500 }], [{ piece: 'd1', lignes: ['L1', 'L1'] }]); // inventé
+  assert.ok(avecCause(cpt(b, '401'), 'paiement-repete', { cle: 'd1' })); assert.equal(el(b, '401', 'd1').statut, 'a-prouver');
+  const g = avec([p401], [], [{ piece: 'd1', ligne: null, gerant: G(['f1', 'f1']) }], { faitsGerant: [{ fait: 'f1', date: '2025-11-20', montant: 2500 }] }); // inventé
+  assert.ok(avecCause(cpt(g, '401'), 'paiement-repete', { cle: 'd1' })); assert.equal(el(g, '401', 'd1').statut, 'a-prouver');
+});
+
+test('2b2 relecture G3 : un fait du gérant ne paie qu\'une pièce, sauf règle gerant-1:fichier à la somme exacte', () => {
+  const p2 = { ...p401, cle: 'd2', montant: 3000 }; // inventé
+  const lk = (/** @type {string} */ regle) => [{ piece: 'd1', ligne: null, gerant: G(['f1']), regle }, { piece: 'd2', ligne: null, gerant: G(['f1']), regle }];
+  const fg = (/** @type {number} */ m) => ({ faitsGerant: [{ fait: 'f1', date: '2025-11-20', montant: m }] });
+  const autre = avec([p401, p2], [], lk('gerant-1:ligne'), fg(8000)); // inventé
+  for (const k of ['d1', 'd2']) assert.ok(avecCause(cpt(autre, '401'), 'fait-partage', { cle: k }), k);
+  const fichier = avec([p401, p2], [], lk('gerant-1:fichier'), fg(8000)); // inventé
+  assert.equal(cpt(fichier, '401').elements.length, 0); assert.ok(!rs(cpt(fichier, '401')).includes('fait-partage'));
+  const faux = avec([p401, p2], [], lk('gerant-1:fichier'), fg(7999)); // inventé
+  for (const k of ['d1', 'd2']) assert.ok(avecCause(cpt(faux, '401'), 'fait-partage', { cle: k }), k);
+});
+
+test('2b2 relecture G4 : 486 examiné aussi pour une pièce datée après le 31/12 payée dans l\'exercice', () => {
+  const av = { ...F, cle: 'v1', date: '2026-01-10', periode_du: '2026-01-01', periode_au: '2026-12-31', montant: 36500 }; // inventé
+  const r = avec([av], [{ id: 'V1', date: '2025-12-20', montant: -36500 }], [{ piece: 'v1', ligne: 'V1' }]); // inventé
+  const e = el(r, '486', 'v1');
+  assert.ok(e); assert.equal(e.montant, 36500); assert.equal(e.statut, 'a-prouver'); assert.ok(e.raisons.includes('paiement-avant-facture'));
+  // à cheval, payée en N : 408 pour la part de N, 486 pour la part après le 31/12
+  const ch = { ...av, cle: 'v2', periode_du: '2025-12-01', periode_au: '2026-01-30', montant: 6100 }; // inventé
+  const c = avec([ch], [{ id: 'V2', date: '2025-12-15', montant: -6100 }], [{ piece: 'v2', ligne: 'V2' }]); // inventé
+  assert.equal(el(c, '408', 'v2').montant, 3100); assert.equal(el(c, '486', 'v2').montant, 3000);
+  // sans période, payée en N : cause sur le 486
+  const sp = avec([{ ...av, cle: 'v3', periode_du: undefined, periode_au: undefined }], [{ id: 'V3', date: '2025-12-20', montant: -36500 }], [{ piece: 'v3', ligne: 'V3' }]); // inventé
+  assert.ok(avecCause(cpt(sp, '486'), 'periode-absente', { cle: 'v3' }));
+  // paiement non lu : le 486 est concerné aussi
+  assert.ok(avecCause(cpt(avec([av], [], [{ piece: 'v1', ligne: 'X0' }]), '486'), 'paiement-illisible', { cle: 'v1' }));
+});
+
+test('2b2 relecture G5 : liste des immobilisations absente = cause sur 401, 408 et 486, rien « prouve »', () => {
+  for (const v of [undefined, null]) {
+    const r = regularisationLmnp({ ...base, immobilisations: v });
+    for (const c of ['401', '408', '486']) assert.ok(avecCause(cpt(r, c), 'source-non-fournie', { champ: 'immobilisations' }), `${c} ${v}`);
+    for (const c of ['401', '408', '486']) assert.ok(cpt(r, c).elements.every((/** @type {any} */ x) => x.statut !== 'prouve'), c);
+  }
+});
+
+test('2b2 relecture MOYEN : gérant sans faits = paiement illisible ; complétude des pièces et des paiements', () => {
+  const n1 = { ...F, cle: 'n1', date: '2026-02-01', periode_du: '2026-02-01', periode_au: '2026-02-28', montant: 100 }; // inventé
+  assert.ok(avecCause(cpt(avec([n1], [], [{ piece: 'n1', ligne: null, gerant: G([]) }]), '408'), 'paiement-illisible', { cle: 'n1' }));
+  assert.ok(el(avec([p401], [], [{ piece: 'd1', ligne: null, gerant: G([]) }]), '401', 'd1').raisons.includes('paiement-illisible'));
+  for (const [k, r] of [['piecesCompletes', 'pieces-non-completes'], ['paiementsComplets', 'paiements-non-complets']]) {
+    const x = regularisationLmnp({ ...base, [k]: undefined });
+    for (const c of ['401', '408', '486']) { assert.ok(avecCause(cpt(x, c), r), `${c} ${k}`); assert.equal(cpt(x, c).statut, 'ecart'); }
+  }
+  // listes vides sans complétude : jamais égal
+  const v = regularisationLmnp({ ...base, pieces: [], lignes: [], liens: [], piecesCompletes: false });
+  assert.ok(['401', '408', '486'].every((c) => cpt(v, c).statut === 'ecart'));
+});
+
+test('2b2 relecture FAIBLE : deux liens d\'une pièce, deux lignes de même id, part arrondie à 0, montant non vérifié, getters', () => {
+  const dl = avec([p401], [{ id: 'L1', date: '2025-11-20', montant: -5000 }], [{ piece: 'd1', ligne: 'L1' }, { piece: 'd1', ligne: 'L1' }]); // inventé
+  assert.ok(avecCause(cpt(dl, '401'), 'lien-en-double', { cle: 'd1' }));
+  const dlg = avec([p401], [{ id: 'L1', date: '2025-11-20', montant: -5000 }, { id: 'L1', date: '2025-11-21', montant: -5000 }], [{ piece: 'd1', ligne: 'L1' }]); // inventé
+  assert.ok(avecCause(cpt(dlg, '401'), 'ligne-en-double', { id: 'L1' })); assert.ok(el(dlg, '401', 'd1').raisons.includes('paiement-illisible'));
+  const z = { ...F, cle: 'z1', date: '2026-01-10', periode_du: '2025-12-31', periode_au: '2026-12-31', montant: 100 }; // inventé
+  const rz = avec([z], [{ id: 'Z1', date: '2026-01-20', montant: -100 }], [{ piece: 'z1', ligne: 'Z1' }]); // inventé
+  assert.ok(avecCause(cpt(rz, '408'), 'part-nulle', { cle: 'z1' }));
+  const nv = avec([{ ...p401, montant_verifie: false }], [{ id: 'L1', date: '2025-11-20', montant: -5000 }], [{ piece: 'd1', ligne: 'L1' }]); // inventé
+  assert.ok(avecCause(cpt(nv, '401'), 'montant-non-verifie', { cle: 'd1' })); assert.equal(cpt(nv, '401').statut, 'ecart');
+  const gp = avec([{ ...p401, get montant() { throw new Error('x'); } }], [], []);
+  assert.ok(rs(cpt(gp, '401')).includes('piece-illisible'));
+  const gl = avec([p401], [{ id: 'L1', date: '2025-11-20', get montant() { throw new Error('x'); } }], [{ piece: 'd1', ligne: 'L1' }]);
+  assert.ok(el(gl, '401', 'd1').raisons.includes('paiement-illisible'));
+  assert.ok(avecCause(cpt(regularisationLmnp({ ...base, liens: new Proxy(liens, {}) }), '401'), 'entree-illisible', { champ: 'liens' }));
+  const gk = avec([p401], [], [{ piece: 'd1', ligne: null, gerant: { source: 'g', get faits() { throw new Error('x'); } } }]);
+  assert.ok(el(gk, '401', 'd1').raisons.includes('paiement-illisible'));
+});
+
+test('2b2 relecture (b) : contrôle recalculé sur les pièces', () => {
+  const r = regularisationLmnp(base);
+  assert.deepEqual(controlerRegularisation(r, base), []);
+  const x = structuredClone(r); el(x, '408', 'p1').ecriture = null;
+  assert.ok(controlerRegularisation(x, base).length > 0);
+  assert.ok(controlerRegularisation(r, { ...base, lignes: [] }).length > 0);
 });

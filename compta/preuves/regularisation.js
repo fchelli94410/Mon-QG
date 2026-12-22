@@ -7,9 +7,12 @@
 //  - 408 : pièce de dépense datée après le 31/12 (non parvenue) pour un service dont la période imprimée commence au plus tard le
 //    31/12 (à cheval : prorata), même payée par un gérant ; sans période : periode-absente, jamais la date de la pièce ;
 //  - 486 : pièce de dépense reçue dont la période imprimée court après le 31/12 ; sans période : periode-absente (486 possible) ;
-//  Paiement (lot A-5a-2b2) : lignes de banque reliées (débits seulement, somme signée, une ligne ne paie qu'une pièce) ou lignes du
-//  gérant, datées seulement par leur date LUE (faitsGerant : { fait, date, montant }) ; paiement illisible, non daté ou ligne
-//  introuvable = cause, jamais « rien payé au 31/12 » ; part d'un appel commun = paiement-gerant-partiel.
+//    aussi (relecture 1 du lot A-5a-2b2) pièce datée après le 31/12 payée dans l'exercice (avance) et part après le 31/12 d'une
+//    pièce à cheval payée dans l'exercice : toujours à prouver (paiement-avant-facture) ;
+//  Paiement : lignes de banque reliées (débits seulement, somme signée, une ligne ne paie qu'une pièce) ou lignes du gérant,
+//  datées par leur date LUE et au montant LU du fait (entier > 0) ; même ligne ou même fait répété : paiement-repete ; un fait ne
+//  paie qu'une pièce, sauf règle gerant-1:fichier (ligne = somme exacte des pièces) ; paiement illisible, non daté, ligne
+//  introuvable, lien du gérant sans faits, pièce datée après le 31/12 sans paiement lu = cause, jamais « rien payé au 31/12 ».
 //  - 418 : séjour fini dans l'exercice (date de fin lue), net lu > 0, non annulé, dont le versement lu tombe après le 31/12 ;
 //  - 1688 : intérêts lus de l'échéance qui couvre le 31/12 (du ≤ 31/12 < au), courus du début de l'échéance au 31/12 (prorata) ;
 //    tout prêt fourni (liste prets ou prêt d'une échéance) sans échéance qui couvre le 31/12 = cause par prêt, sauf capital
@@ -34,7 +37,7 @@ import { MOTS_METIER } from './ecarts.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_REGULARISATION = 'regularisation-6';
+export const VERSION_REGULARISATION = 'regularisation-7';
 const PROPRE = Object.prototype.hasOwnProperty;
 const own = (/** @type {any} */ o, /** @type {string} */ k) => !!o && PROPRE.call(o, k);
 /** raison de la liste fermée (jette si absente : jamais une raison hors config ; erreur de code, jamais d'entrée) @param {string} k */
@@ -43,7 +46,6 @@ const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
 const nom = (/** @type {any} */ x) => net(x).replace(/ /g, '');
 const cleOk = (/** @type {any} */ k) => typeof k === 'string' && k.trim() !== '';
 const ILLISIBLE = Symbol('illisible');
-const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 /** objet d'entrée recopié : propriétés propres de données, lues une fois ; Proxy, accesseur, tableau ou non-objet = null @param {any} o */
 function copie(o) {
@@ -96,54 +98,109 @@ const doublons = (xs, k = 'cle') => {
   return new Set([...n].filter(([, v]) => v > 1).map(([c]) => c));
 };
 
-/** paiement lu d'une pièce : { etat: aucun | paye | illisible | gerant-partiel | gerant-non-date, pb[], avant, apres, avantExercice }
- * @param {any} p @param {any} x lien @param {{ ligneDe: Map<string, any>, usage: Map<string, number>, gDe: Map<string, any> | null, fin: string, debut: string }} c */
-function paiementDe(p, x, { ligneDe, usage, gDe, fin, debut }) {
-  const ids = !x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : [];
-  const gx = x && objet(x.gerant) && Array.isArray(x.gerant.faits) && x.gerant.faits.length ? x.gerant : null;
+/** lien pièce ↔ paiement recopié (relecture 1 du lot A-5a-2b2, principe c) : { piece, ids, faits, gerant, part, regle, illisible }
+ * @param {any} brut */
+function lienLu(brut) {
+  const x = copie(brut);
+  if (!x || !cleOk(x.piece)) return null;
+  const n = { piece: x.piece, ids: /** @type {any[]} */ ([]), faits: /** @type {any[]} */ ([]), gerant: false, part: null, regle: typeof x.regle === 'string' ? x.regle : null, illisible: false };
+  if (x.lignes != null) { const l = liste(x.lignes); if (l.etat !== 'ok' || !l.v.every(cleOk)) n.illisible = true; else n.ids = l.v; }
+  if (!n.ids.length && x.ligne != null) { if (cleOk(x.ligne)) n.ids = [x.ligne]; else n.illisible = true; }
+  if (x.gerant != null) {
+    n.gerant = true;
+    const g = copie(x.gerant), f = g ? liste(g.faits) : { etat: 'illisible', v: [] };
+    // gérant sans faits lus : paiement illisible, jamais « aucun paiement »
+    if (!g || f.etat !== 'ok' || !f.v.length || !f.v.every(cleOk)) n.illisible = true; else { n.faits = f.v; n.part = g.part === undefined ? null : g.part; }
+  }
+  return n;
+}
+
+/** paiement lu d'une pièce : { etat: aucun | paye | bloque, pb[], avant, apres, avantExercice } ; bloque : pb[0] = sa raison
+ * @param {any} p @param {any} n lien lu @param {any} c contexte */
+function paiementDe(p, n, { ligneDe, usage, gDe, liensDuFait, montantDe, fin, debut }) {
+  const non = (/** @type {string} */ r) => ({ etat: 'bloque', pb: [r], avant: 0, apres: 0, avantExercice: false });
+  if (!n) return { etat: 'aucun', pb: [], avant: 0, apres: 0, avantExercice: false };
+  if (n.illisible) return non(R('paiement-illisible'));
+  if (new Set(n.ids).size !== n.ids.length || new Set(n.faits).size !== n.faits.length) return non(R('paiement-repete')); // jamais compté deux fois
+  if (n.ids.length && n.gerant) return non(R('paiement-different'));
   /** @type {string[]} */ const pb = [];
-  if (gx && ids.length) pb.push(R('paiement-different'));
-  if (ids.some((/** @type {string} */ i) => (usage.get(i) || 0) > 1)) pb.push(R('ligne-partagee'));
   /** @type {{ date: string, montant: number }[]} */ let pay = [];
-  if (ids.length) {
-    const ls = ids.map((/** @type {string} */ i) => ligneDe.get(i));
-    if (!ls.every((/** @type {any} */ l) => l && dateOk(l.date) && Number.isSafeInteger(l.montant))) return { etat: 'illisible', pb, avant: 0, apres: 0, avantExercice: false };
+  if (n.ids.length) {
+    const ls = n.ids.map((/** @type {string} */ i) => ligneDe.get(i));
+    if (!ls.every((/** @type {any} */ l) => l && dateOk(l.date) && Number.isSafeInteger(l.montant))) return non(R('paiement-illisible'));
+    if (n.ids.some((/** @type {string} */ i) => (usage.get(i) || 0) > 1)) pb.push(R('ligne-partagee'));
     if (ls.some((/** @type {any} */ l) => l.montant >= 0)) pb.push(R('paiement-non-debit'));
     pay = ls.map((/** @type {any} */ l) => ({ date: l.date, montant: -l.montant }));
-  } else if (gx) {
-    if (gx.part != null) return { etat: 'gerant-partiel', pb, avant: 0, apres: 0, avantExercice: false };
-    // date LUE sur la ligne du compte rendu (jamais le mois seul) ; montants lus, sinon tous du même côté du 31/12
-    const fs = gx.faits.map((/** @type {any} */ f) => (gDe ? gDe.get(f) : undefined));
-    if (!fs.every((/** @type {any} */ f) => objet(f) && dateOk(f.date))) return { etat: 'gerant-non-date', pb, avant: 0, apres: 0, avantExercice: false };
-    if (fs.every((/** @type {any} */ f) => Number.isSafeInteger(f.montant) && f.montant > 0)) pay = fs.map((/** @type {any} */ f) => ({ date: f.date, montant: f.montant }));
-    else if (fs.every((/** @type {any} */ f) => f.date <= fin) || fs.every((/** @type {any} */ f) => f.date > fin)) pay = [{ date: fs.map((/** @type {any} */ f) => f.date).sort()[0], montant: p.montant }];
-    else return { etat: 'gerant-non-date', pb, avant: 0, apres: 0, avantExercice: false };
-  } else return { etat: 'aucun', pb, avant: 0, apres: 0, avantExercice: false };
+  } else if (n.gerant) {
+    if (n.part != null) return non(R('paiement-gerant-partiel'));
+    const fs = n.faits.map((/** @type {string} */ f) => gDe.get(f));
+    // date LUE sur la ligne du compte rendu (jamais le mois seul) ; montant LU, entier de centimes > 0
+    if (!fs.every((/** @type {any} */ f) => f && dateOk(f.date))) return non(R('paiement-gerant-non-date'));
+    if (!fs.every((/** @type {any} */ f) => Number.isSafeInteger(f.montant) && f.montant > 0)) return non(R('paiement-illisible'));
+    for (const f of fs) {
+      const us = liensDuFait.get(f.fait) || [];
+      if (us.length === 1) { pay.push({ date: f.date, montant: f.montant }); continue; }
+      // un fait ne paie qu'une pièce, sauf règle gerant-1:fichier : un seul fait par lien, ligne = somme exacte des pièces
+      const ms = us.map((/** @type {any} */ u) => montantDe.get(u.piece));
+      const fichier = fs.length === 1 && us.every((/** @type {any} */ u) => /^gerant-1:fichier(\+ocr)?$/.test(String(u.regle)) && u.faits.length === 1)
+        && ms.every((/** @type {any} */ m) => Number.isSafeInteger(m) && m > 0) && ms.reduce((s, /** @type {number} */ m) => s + m, 0) === f.montant;
+      if (!fichier) return non(R('fait-partage'));
+      pay.push({ date: f.date, montant: p.montant });
+    }
+  }
   const avant = pay.filter((l) => l.date <= fin).reduce((t, l) => t + l.montant, 0), apres = pay.filter((l) => l.date > fin).reduce((t, l) => t + l.montant, 0);
-  if (!pb.length && Number.isSafeInteger(p.montant) && avant + apres > p.montant) pb.push(R('paiement-different'));
-  return { etat: 'paye', pb, avant, apres, avantExercice: pay.some((l) => l.date < debut) };
+  if (!pb.length && avant + apres > p.montant) pb.push(R('paiement-different'));
+  return { etat: pb.length ? 'bloque' : 'paye', pb, avant, apres, avantExercice: pay.some((l) => l.date < debut) };
 }
 
 /** 401, 408, 486 depuis les pièces rangées ; rend les clés des pièces sans effet (devis, attestation…) non reliées à un paiement
  * @param {any} e */
-function piecesRegul({ pieces, lignes, liens, faitsGerant, immobilisations, fin, debut, cfg, cause, elem, enQp, prorataLu, motsDe }) {
+function piecesRegul({ val, source, fin, debut, cfg, cause, elem, el, rsQp, prorataLu, motsDe }) {
+  const TOUS = ['401', '408', '486'];
   /** @type {string[]} */ const sansEffet = [];
-  if (!Array.isArray(immobilisations)) cause('401', R('source-non-fournie'));
-  if (!Array.isArray(pieces) || !Array.isArray(lignes) || !Array.isArray(liens)) { for (const c of ['401', '408', '486']) cause(c, R('source-non-fournie')); return sansEffet; }
-  const immo = new Set(Array.isArray(immobilisations) ? immobilisations : []);
-  /** @type {Map<string, any>} */ const lienDe = new Map(liens.filter((x) => objet(x) && x.piece).map((x) => [x.piece, x]));
-  /** @type {Map<string, any>} */ const ligneDe = new Map(lignes.filter((l) => objet(l) && l.id).map((l) => [l.id, l]));
-  const gDe = Array.isArray(faitsGerant) ? new Map(faitsGerant.filter((f) => objet(f) && f.fait).map((f) => [f.fait, f])) : null;
+  const lp = source(TOUS, 'pieces'), ll = source(TOUS, 'lignes'), lk = source(TOUS, 'liens'), lg = source(TOUS, 'faitsGerant'), li = source(TOUS, 'immobilisations');
+  if (lp.etat === 'ok' && val('piecesCompletes') !== true) for (const c of TOUS) cause(c, R('pieces-non-completes'));
+  if ([ll, lk, lg].every((l) => l.etat === 'ok') && val('paiementsComplets') !== true) for (const c of TOUS) cause(c, R('paiements-non-complets'));
+  if (lp.etat !== 'ok' || ll.etat !== 'ok' || lk.etat !== 'ok') return sansEffet;
+  const immoLue = li.etat === 'ok' && li.v.every(cleOk), immo = new Set(immoLue ? li.v : []);
+  if (li.etat === 'ok' && !immoLue) for (const c of TOUS) cause(c, R('entree-illisible'), { champ: 'immobilisations' });
+  /** table par clé : entrée illisible ou clé en double = cause, jamais une valeur prise au hasard @param {any[]} xs @param {string} k @param {string} champ */
+  const table = (xs, k, champ) => {
+    /** @type {Map<string, any>} */ const m = new Map(); const dbl = new Set();
+    for (const x of xs) {
+      if (!x || !cleOk(x[k])) { for (const c of TOUS) cause(c, R('entree-illisible'), { champ }); continue; }
+      if (m.has(x[k])) dbl.add(x[k]); m.set(x[k], x);
+    }
+    for (const d of dbl) { m.delete(d); for (const c of TOUS) cause(c, R('ligne-en-double'), { [k]: d }); }
+    return m;
+  };
+  const ligneDe = table(ll.v.map(copie), 'id', 'lignes'), gDe = table(lg.v.map(copie), 'fait', 'faitsGerant');
+  /** @type {Map<string, any>} */ const lienDe = new Map(); const liensDbl = new Set();
+  for (const b of lk.v) {
+    const n = lienLu(b);
+    if (!n) { for (const c of TOUS) cause(c, R('entree-illisible'), { champ: 'liens' }); continue; }
+    if (lienDe.has(n.piece)) liensDbl.add(n.piece);
+    lienDe.set(n.piece, n);
+  }
   /** @type {Map<string, number>} */ const usage = new Map();
-  for (const x of lienDe.values()) for (const i of new Set(!x ? [] : Array.isArray(x.lignes) && x.lignes.length ? x.lignes : x.ligne ? [x.ligne] : [])) usage.set(i, (usage.get(i) || 0) + 1);
-  const dbl = doublons(pieces);
-  const commeRaison = (/** @type {string} */ etat) => (etat === 'illisible' ? R('paiement-illisible') : etat === 'gerant-partiel' ? R('paiement-gerant-partiel') : R('paiement-gerant-non-date'));
-  for (const p of pieces) {
-    if (!objet(p) || !cleOk(p.cle) || typeof p.domaine !== 'string' || !p.domaine) { for (const c of ['401', '408', '486']) cause(c, R('piece-illisible'), { cle: objet(p) ? p.cle : undefined }); continue; }
+  /** @type {Map<string, any[]>} */ const liensDuFait = new Map();
+  for (const n of lienDe.values()) {
+    for (const i of new Set(n.ids)) usage.set(i, (usage.get(i) || 0) + 1);
+    for (const f of new Set(n.faits)) liensDuFait.set(f, [...(liensDuFait.get(f) || []), n]);
+  }
+  const ps = lp.v.map(copie);
+  /** @type {Map<string, any>} */ const montantDe = new Map(ps.filter((p) => p && cleOk(p.cle)).map((p) => [p.cle, p.montant]));
+  const dbl = doublons(ps);
+  const jours = (/** @type {string} */ a, /** @type {string} */ b) => jour(b) - jour(a) + 1;
+  const part = (/** @type {number} */ m, /** @type {string} */ a, /** @type {string} */ b, /** @type {string} */ du, /** @type {string} */ au) => Math.round(m * jours(a, b) / jours(du, au));
+  const lendemain = new Date(Date.parse(`${fin}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+  for (const p of ps) {
+    if (!p || !cleOk(p.cle) || typeof p.domaine !== 'string' || !p.domaine) { for (const c of TOUS) cause(c, R('piece-illisible'), { cle: p ? p.cle : undefined }); continue; }
     if (p.domaine !== 'lmnp') continue; // autre entité : hors champ prévu
-    const dOk = dateOk(p.date), ou = !dOk ? ['401', '408', '486'] : p.date <= fin ? ['401', '486'] : ['408'];
+    const dOk = dateOk(p.date), ou = !dOk ? TOUS : p.date <= fin ? ['401', '486'] : ['408', '486'];
     if (dbl.has(p.cle)) { for (const c of ou) cause(c, R('cle-en-double'), { cle: p.cle }); continue; }
-    const x = lienDe.get(p.cle), relie = !!x && ((Array.isArray(x.lignes) && x.lignes.length > 0) || !!x.ligne || objet(x.gerant));
+    if (liensDbl.has(p.cle)) { for (const c of ou) cause(c, R('lien-en-double'), { cle: p.cle }); continue; }
+    const n = lienDe.get(p.cle), relie = !!n && (n.ids.length > 0 || n.gerant || n.illisible);
     const effet = own(cfg.types_pieces, p.type) ? cfg.types_pieces[p.type] : null;
     if (effet === 'sans-effet' && !relie) { sansEffet.push(p.cle); continue; }
     if (effet !== 'depense') { for (const c of ou) cause(c, R('type-non-traite'), { cle: p.cle, type: p.type }); continue; }
@@ -151,20 +208,17 @@ function piecesRegul({ pieces, lignes, liens, faitsGerant, immobilisations, fin,
     if (!Number.isSafeInteger(p.montant) || p.montant <= 0) { for (const c of ou) cause(c, R('montant-illisible'), { cle: p.cle }); continue; }
     const aPer = p.periode_du != null || p.periode_au != null;
     const perOk = aPer && dateOk(p.periode_du) && dateOk(p.periode_au) && p.periode_du <= p.periode_au;
-    const pa = paiementDe(p, x, { ligneDe, usage, gDe, fin, debut });
-    const bloque = pa.etat !== 'aucun' && pa.etat !== 'paye';
-    /** @type {string[]} */ const pb = [...pa.pb, ...(bloque ? [commeRaison(pa.etat)] : [])];
-    /** @type {string[]} */ const commun = [];
+    const pa = paiementDe(p, n, { ligneDe, usage, gDe, liensDuFait, montantDe, fin, debut });
+    const paye = pa.etat === 'paye';
+    /** @type {string[]} */ const commun = [...rsQp(p.bien || p.bien_du_dossier)];
     if (p.montant_verifie !== true) commun.push(R('montant-non-verifie'));
-    if (enQp(p.bien || p.bien_du_dossier)) commun.push(R('quote-part-a-prouver'));
+    if (!immoLue) commun.push(R('source-non-fournie'));
     const base = { cle: p.cle, piece: p.cle, mots: motsDe([p.vendeur]), contrepartie: null };
-    const paye = pa.etat === 'paye' && !pb.length;
-    const jours = (/** @type {string} */ a, /** @type {string} */ b) => jour(b) - jour(a) + 1;
     if (p.date <= fin) {
       // 401 : dette au 31/12 d'une pièce reçue
       if (paye && pa.avant >= p.montant) { /* payée en entier au 31/12 */ }
       else if (immo.has(p.cle)) cause('401', R('facture-immobilisation'), { cle: p.cle, montant: p.montant });
-      else if (pb.length) elem('401', { ...base, montant: p.montant }, [...commun, ...pb]);
+      else if (pa.etat === 'bloque') elem('401', { ...base, montant: p.montant }, [...commun, ...pa.pb]);
       else if (pa.etat === 'aucun') elem('401', { ...base, montant: p.montant }, [...commun, R('pieces-sans-paiement')]);
       else if (!pa.avant && pa.apres === p.montant) elem('401', { ...base, montant: p.montant }, commun);
       else elem('401', { ...base, montant: p.montant - pa.avant }, [...commun, R('paiement-partiel')]);
@@ -173,30 +227,52 @@ function piecesRegul({ pieces, lignes, liens, faitsGerant, immobilisations, fin,
       else if (!perOk) cause('486', R('periode-illisible'), { cle: p.cle });
       else if (p.periode_au > fin) {
         const entier = p.periode_du > fin;
-        const m = entier ? p.montant : Math.round(p.montant * (jour(p.periode_au) - jour(fin)) / jours(p.periode_du, p.periode_au));
-        const rs = [...commun, ...pb];
+        const rs = [...commun, ...pa.pb];
         if (!entier && !prorataLu) rs.push(R('prorata-source-non-lue'));
         if (pa.etat === 'aucun') rs.push(R('pieces-sans-paiement'));
         else if (paye && pa.avant !== p.montant) rs.push(R('paiement-partiel'));
         if (pa.avantExercice) rs.push(R('paiement-avant-exercice'));
-        elem('486', { ...base, montant: m }, rs);
+        elem('486', { ...base, montant: entier ? p.montant : part(p.montant, lendemain, p.periode_au, p.periode_du, p.periode_au) }, rs);
       }
-      continue;
+    } else if (!paye) {
+      // pièce non parvenue au 31/12, paiement non lu (aucun lien, illisible, bloqué) : 408 et 486 concernés, jamais écartée
+      const pb = pa.etat === 'aucun' ? [R('paiement-illisible')] : pa.pb;
+      if (!aPer || !perOk) { for (const c of ['408', '486']) cause(c, aPer ? R('periode-illisible') : R('periode-absente'), { cle: p.cle, montant: p.montant }); }
+      else {
+        if (p.periode_du <= fin) {
+          if (immo.has(p.cle)) cause('408', R('facture-immobilisation'), { cle: p.cle, montant: p.montant });
+          else elem('408', { ...base, montant: p.periode_au <= fin ? p.montant : part(p.montant, p.periode_du, fin, p.periode_du, p.periode_au) }, [...commun, ...pb, ...(p.periode_au > fin && !prorataLu ? [R('prorata-source-non-lue')] : [])]);
+        } else cause('408', pb[0], { cle: p.cle });
+        if (p.periode_au > fin) cause('486', pb[0], { cle: p.cle });
+      }
+    } else {
+      // pièce non parvenue au 31/12, paiement LU : écartée sans cause seulement si rien n'est payé au 31/12 et la période est après
+      if (!aPer || !perOk) {
+        const r = aPer ? R('periode-illisible') : R('periode-absente');
+        cause('408', r, { cle: p.cle, montant: p.montant });
+        if (pa.avant) cause('486', r, { cle: p.cle, montant: p.montant }); // payée dans l'exercice : avance possible
+      } else {
+        if (p.periode_du <= fin) {
+          const rs = [...commun];
+          if (p.periode_au > fin && !prorataLu) rs.push(R('prorata-source-non-lue'));
+          if (pa.avant) rs.push(R('paiement-avant-facture'));
+          else if (pa.apres !== p.montant) rs.push(R('paiement-partiel'));
+          if (immo.has(p.cle)) cause('408', R('facture-immobilisation'), { cle: p.cle, montant: p.montant });
+          else elem('408', { ...base, montant: p.periode_au <= fin ? p.montant : part(p.montant, p.periode_du, fin, p.periode_du, p.periode_au) }, rs);
+        }
+        // 486 : part après le 31/12 d'une pièce payée dans l'exercice (avance), toujours à prouver
+        if (pa.avant && p.periode_au > fin) {
+          const entier = p.periode_du > fin;
+          const rs = [...commun, R('paiement-avant-facture')];
+          if (!entier && !prorataLu) rs.push(R('prorata-source-non-lue'));
+          if (pa.avant !== p.montant) rs.push(R('paiement-partiel'));
+          elem('486', { ...base, montant: entier ? p.montant : part(p.montant, lendemain, p.periode_au, p.periode_du, p.periode_au) }, rs);
+        }
+      }
     }
-    // 408 : pièce non parvenue au 31/12 ; hors champ sans cause seulement si le paiement est LU et rien n'est payé au 31/12
-    if (perOk && p.periode_du > fin && (pa.etat === 'aucun' || (paye && !pa.avant))) continue;
-    if (!aPer) { cause('408', R('periode-absente'), { cle: p.cle, montant: p.montant }); continue; }
-    if (!perOk) { cause('408', R('periode-illisible'), { cle: p.cle }); continue; }
-    if (p.periode_du > fin) { cause('408', pb[0] || R('paiement-avant-facture'), { cle: p.cle }); continue; }
-    if (immo.has(p.cle)) { cause('408', R('facture-immobilisation'), { cle: p.cle, montant: p.montant }); continue; }
-    const entier = p.periode_au <= fin;
-    const m = entier ? p.montant : Math.round(p.montant * jours(p.periode_du, fin) / jours(p.periode_du, p.periode_au));
-    const rs = [...commun, ...pb];
-    if (!entier && !prorataLu) rs.push(R('prorata-source-non-lue'));
-    if (pa.etat === 'aucun') rs.push(R('pieces-sans-paiement'));
-    else if (paye && pa.avant) rs.push(R('paiement-avant-facture'));
-    else if (paye && pa.apres !== p.montant) rs.push(R('paiement-partiel'));
-    elem('408', { ...base, montant: m }, rs);
+    // montant non vérifié sur le texte : cause même sans élément (jamais « egal » sur une pièce au montant non vérifié)
+    const ici = p.date <= fin ? '401' : '408';
+    if (p.montant_verifie !== true && !el[ici].some((/** @type {any} */ x) => x.cle === p.cle)) cause(ici, R('montant-non-verifie'), { cle: p.cle });
   }
   return sansEffet;
 }
@@ -281,9 +357,7 @@ export function regularisationLmnp(e) {
     el[c].push({ ...x, statut: rs.length ? 'a-prouver' : 'prouve', raisons: rs });
   };
 
-  const enQp = (/** @type {any} */ b) => cleOk(b) && (!qpLue || qp.has(nom(b)));
-  const sansEffet = piecesRegul({ pieces: val('pieces'), lignes: val('lignes'), liens: val('liens'), faitsGerant: val('faitsGerant'),
-    immobilisations: val('immobilisations'), fin, debut, cfg, cause, elem, enQp, prorataLu, motsDe });
+  const sansEffet = piecesRegul({ val, source, fin, debut, cfg, cause, elem, el, rsQp, prorataLu, motsDe });
 
   // 418 : séjours finis dans l'exercice, versés après le 31/12
   const ls = source(['418'], 'sejours');
