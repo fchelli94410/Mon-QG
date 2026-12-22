@@ -26,7 +26,9 @@ test('renvois : le skill fabrication-appli cite le plan, dont la tête renvoie �
 });
 
 test('conflit : la règle « ordre écrit le plus récent » est dite dans CLAUDE.md, la tête du plan et l’en-tête de la copie', () => {
-  for (const [f, t] of [['CLAUDE.md', lire('CLAUDE.md')], ['plan', lire('docs/PLAN-RECONSTRUCTION.md').split('\n## ')[0]], ['copie', lire('docs/REFERENCE.md').split('\n')[0]]]) assert.match(t, /ordre écrit le plus récent de Franck gagne/, f);
+  for (const [f, t] of [['CLAUDE.md', lire('CLAUDE.md')], ['plan', lire('docs/PLAN-RECONSTRUCTION.md').split('\n## ')[0]]]) assert.match(t, /ordre écrit le plus récent de Franck gagne/, f);
+  // en-tête écrit par le programme : même règle, sans prénom dans le code (tests/independance.test.js)
+  assert.match(lire('docs/REFERENCE.md').split('\n')[0], /en cas de conflit avec docs\/PLAN-RECONSTRUCTION\.md, l’ordre écrit le plus récent gagne/);
 });
 
 test('copies du dépôt : complètes, sans montant, sans compte rendu', () => {
