@@ -262,6 +262,19 @@
       "relecteur": "agent a02de06b622933a6a",
       "rapport": "docs/lots/LOT-A27c-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-limite-39c",
+      "date": "2026-12-23",
+      "choix": "Limite de déduction des amortissements d'une location meublée exploitée par une personne physique = loyers acquis − autres charges afférentes aux biens, hors dotations aux amortissements, sur l'ensemble des biens loués. Loyers = comptes 704 à 709 ; tout autre produit reste hors de la limite tant que sa nature n'est pas prouvée (une dépense du propriétaire mise par contrat à la charge du locataire majore le loyer, § 50). Un impôt sur les bénéfices passé en charge n'est pas une charge du bien : calcul refusé. Toute autre charge est retranchée, sauf les frais de comptabilité, liés à l'activité et non au bien (§ 70), quand leur compte a été lu ligne par ligne et déclaré pour l'exercice. La CFE, citée par aucun paragraphe lu, est retranchée par prudence. Dotation de l'exercice d'abord, puis amortissements reportés, dans la même limite ; le texte ne fixe aucune durée au report. Le résultat après amortissements est affiché tel quel, bénéfice ou déficit, avant tout autre retraitement fiscal. Non tranché : loyers à ventiler entre biens amortissables et non amortissables (§ 50). Non détecté par le programme : bien loué une partie de l'exercice (§ 1 : la limite ne vise que la fraction d'amortissement de la période de location). Déclaration déposée non modifiée : l'écart est dit.",
+      "source": "BOI-BIC-AMT-20-40-10-20 § 1, 40, 50, 60, 70, 80 et 100 (01/03/2017) ; BOI-BIC-AMT-20-40-10-30 § 10 (« en sus de l'annuité normale », limite commune) et § 70 (exemple d'où se déduit l'ordre) (12/09/2012)",
+      "date_texte": "2017-03-01",
+      "passage": "« les charges liées purement à l'activité de location mais non au bien » ; « à la condition que l'ensemble des amortissements déduits au titre d'un exercice déterminé demeurent dans la limite »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ab28a909ebb37353a",
+      "rapport": "docs/lots/LOT-A59-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     }
   ]
 }

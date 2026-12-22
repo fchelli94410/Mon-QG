@@ -533,6 +533,7 @@
   "compta/preuves/config-lmnp.js": "moteur",
   "compta/preuves/contrat-loyer.js": "moteur",
   "compta/preuves/dotations-jours.js": "moteur",
+  "compta/preuves/limite-39c.js": "moteur",
   "compta/preuves/ecarts.js": "moteur",
   "compta/preuves/fec-complet.js": "moteur",
   "compta/preuves/fichier-direct.js": "moteur",
