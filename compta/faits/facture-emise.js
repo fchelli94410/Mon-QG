@@ -68,6 +68,13 @@ const lecturesDate = (d) => {
   const [a, b] = [m[1].padStart(2, '0'), m[2].padStart(2, '0')];
   return [...new Set([iso(`${a}/${b}/${m[3]}`), iso(`${b}/${a}/${m[3]}`)].filter((x) => x !== null))];
 };
+/** la suite du n° est bien une référence, jamais un morceau de n° coupé par la lecture d'un scan (lot ventes-lecture-1). Un seul mot :
+ * tout, sauf un chiffre collé à des lettres (« 1REF ») ou un mot de moins de 4 signes qui commence par un chiffre. Plusieurs mots : le
+ * premier a au moins deux lettres au début, 40 caractères au plus, ni montant ni €, et la date est en chiffres
+ * @param {string} r @param {string} date */
+const referenceSure = (r, date) => (!r.includes(' ')
+  ? !/^\d+\.?\p{L}/u.test(r) && !(/^\d/.test(r) && r.length < 4)
+  : /^\p{L}{2}/u.test(r) && r.length <= 40 && !/€/.test(r) && !new RegExp(MT).test(r) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(date));
 /** Base HT imprimée, si toute la facture la confirme contre un Total HT qui ne tombe pas juste (lot ventes-lecture-1) : tableau de TVA
  * à une ligne, une seule ligne de prestation chiffrée, dont le montant = base ; base + TVA = TTC ; TVA du tableau = Total TVA ;
  * TVA = base × taux à 1 centime près. Une condition fausse = null @param {string[]} lignes @param {number} tva @param {number} ttc */
@@ -118,10 +125,9 @@ export function lireFactureEmise(texte, o = {}) {
     const ie = lignes.findIndex((l) => /\bDate\b.*Num[ée]ro de facture/i.test(l));
     if (ie >= 0 && lignes.slice(ie + 1).filter((l) => /\bDate\b.*Num[ée]ro de facture/i.test(l)).length === 0) {
       const v = lignes.slice(ie + 1).find((l) => l.trim());
-      // 3 valeurs (date, n°, référence) : sinon n° non lu. Référence : commence par une lettre (sinon morceau de n° possible) ; en
-      // plusieurs mots (lot ventes-lecture-1) : 40 caractères au plus, une espace entre les mots, ni montant ni €, date en chiffres
-      const m = v && /^\s*(\S+)\s+(\d{1,6})\s+(\p{L}\S*(?: \S+)*)\s*$/u.exec(v);
-      if (m && (!m[3].includes(' ') || (m[3].length <= 40 && !/€/.test(m[3]) && !new RegExp(MT).test(m[3]) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(m[1])))) { dateBrute = m[1]; lu.numero = m[2]; lu.reference = m[3]; lu.pos = t.indexOf(/** @type {string} */ (v)); }
+      // 3 valeurs (date, n°, référence) : sinon n° non lu
+      const m = v && /^\s*(\S+)\s+(\d{1,6})\s+(\S+(?: \S+)*)\s*$/.exec(v);
+      if (m && referenceSure(m[3], m[1])) { dateBrute = m[1]; lu.numero = m[2]; lu.reference = m[3]; lu.pos = t.indexOf(/** @type {string} */ (v)); }
       // client : 1re ligne en majuscules entre la ligne de l'émetteur (1re ligne non vide) et le titre « FACTURE »
       const i0 = lignes.findIndex((l) => l.trim()), it = lignes.findIndex((l) => /^\s*\|?\s*FACTURE\s*\|?\s*$/.test(l));
       const c = lignes.slice(i0 + 1, it > i0 ? it : ie).map((l) => l.trim()).find((l) => /[A-Z]{2}/.test(l) && l === l.toUpperCase() && !/\d{5}/.test(l));

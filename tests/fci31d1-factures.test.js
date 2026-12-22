@@ -125,7 +125,8 @@ test('ventes-lecture-1 : date lue autrement que jj/mm/aaaa : la date imprimée r
 test('ventes-lecture-1 : référence en plusieurs mots ; n° coupé, montant ou date en lettres jamais devinés', () => {
   const lu = lireFactureEmise(tableur({ ref: 'contrat REF0001' }), O);
   assert.deepEqual([lu.numero, lu.date, lu.reference, lu.aProuver], ['101', '2025-03-12', 'contrat REF0001', []]);
-  for (const p of [{ n: '10 1' }, { n: '10', ref: '1REF0001' }, { n: '10', ref: '1. REF0001' }, { n: '104 777' }, { ref: 'contrat 1 200.00 €' }, { ref: 'contrat 50 €' }, { ref: `contrat ${'x'.repeat(40)}` }, { ref: 'contrat     autre colonne' }, { date: 'Le 3 mars 2025' }, { date: 'mars 3', n: '2025' }]) { // inventé
+  for (const ref of ['45678', '2025-03', '2025/REF', '(REF1)', 'A']) { const u = lireFactureEmise(tableur({ ref }), O); assert.deepEqual([u.numero, u.reference, u.aProuver], ['101', ref, []], ref); } // lues comme en v1
+  for (const p of [{ n: '10', ref: 'l REF0001' }, { n: '10', ref: 'O REF0001' }, { n: '10', ref: '1' }, { n: '10 1' }, { n: '10', ref: '1REF0001' }, { n: '10', ref: '1. REF0001' }, { n: '104 777' }, { ref: 'contrat 1 200.00 €' }, { ref: 'contrat 50 €' }, { ref: `contrat ${'x'.repeat(40)}` }, { ref: 'contrat     autre colonne' }, { date: 'Le 3 mars 2025' }, { date: 'mars 3', n: '2025' }]) { // inventé
     const x = lireFactureEmise(tableur(p), O);
     assert.equal(x.numero, null, JSON.stringify(p)); assert.ok(x.aProuver.includes(R.numero), JSON.stringify(p));
   }
