@@ -1,5 +1,5 @@
 {
- "_note": "Inventaire de l'existant (feuille de route, action 67). Chaque ligne renvoie à une clé de « raisons », qui porte le statut : gardée = reste en service ; refaite = encore dans le dépôt, son travail est repris par l'action citée, puis elle est retirée ; abandonnée = retirée ou arrêtée, sinon écrite dans retraitEnAttente avec sa condition. liensACouper = un fichier gardé appelle encore, à la demande, un fichier promis au retrait : ce qu’il faut faire avant. dossiers = raison des fichiers neufs d’un dossier qui ne sert qu’à une chose (une ligne à leur nom gagne). Ailleurs, fichier, écran, robot ou outil nouveau = une ligne ici, sinon tests/inventaire.test.js bloque. « pc: » = tâche Windows, vue sur le PC le 22/12/2026.",
+ "_note": "Inventaire de l'existant (feuille de route, action 67). Chaque ligne renvoie à une clé de « raisons », qui porte le statut : gardée = reste en service ; refaite = encore dans le dépôt, son travail est repris par l'action citée, puis elle est retirée ; abandonnée = retirée ou arrêtée, sinon écrite dans retraitEnAttente avec sa condition. liensACouper = un fichier gardé appelle encore, à la demande, un fichier promis au retrait : ce qu’il faut faire avant. Fichier, écran, robot ou outil nouveau = une ligne ici, sinon tests/inventaire.test.js bloque. « pc: » = tâche Windows, vue sur le PC le 22/12/2026.",
  "raisons": {
   "organisation": {
    "statut": "gardée",
@@ -132,9 +132,6 @@
   "api/_outils_notes.js → api/_compta_chiffres.js": "Outil chiffres_compta du connecteur : lira les chiffres prouvés de la compta refaite (action 48).",
   "api/_outils_notes.js → api/_suivi_deduits.js": "Questions de l’ancien suivi dans l’outil etat_lmnp : à couper avec lui (action 51).",
   "api/_registre39c.js → api/_suivi_deduits.js": "Suivi des amortissements reportés de l’ancien registre : à couper avec les anciens contrôles (action 51)."
- },
- "dossiers": {
-  "compta/": "moteur"
  },
  "fichiers": {
   "api/_a_toi.js": "collecte",
@@ -507,6 +504,7 @@
   "compta/faits/releves-nuits.js": "moteur",
   "compta/faits/releves.js": "moteur",
   "compta/faits/statut-bic.js": "moteur",
+  "compta/faits/statut-recettes.js": "moteur",
   "compta/faits/tableau-pret.js": "moteur",
   "compta/faits/taxe-tva.js": "moteur",
   "compta/faits/texte-office.js": "moteur",
@@ -539,6 +537,7 @@
   "compta/preuves/fin-lmnp.js": "moteur",
   "compta/preuves/gerants.js": "moteur",
   "compta/preuves/impots-taxes.js": "moteur",
+  "compta/preuves/interets-courus.js": "moteur",
   "compta/preuves/intermediaires.js": "moteur",
   "compta/preuves/intermediaires.mjs": "moteur",
   "compta/preuves/joindre.js": "moteur",
@@ -568,6 +567,7 @@
   "compta/preuves/releves.js": "moteur",
   "compta/preuves/relier.js": "moteur",
   "compta/preuves/scans.mjs": "moteur",
+  "compta/preuves/sejours-a-recevoir.js": "moteur",
   "compta/preuves/verdicts.js": "moteur",
   "outils/lien-outlook-pc.bat": "outil-main",
   "pc/a-toi-qg.mjs": "robot-pc",

@@ -81,19 +81,10 @@ export function partSeul(yml) {
   return !declencheurs.length || declencheurs.some((d) => d !== 'workflow_dispatch');
 }
 
-/** Fichier neuf d'un dossier qui a sa raison (inv.dossiers) : il la prend, sauf ligne à son nom.
- * @param {any} inv @param {string[]} fichiers fichiers existants */
-export function completer(inv, fichiers) {
-  const regle = (/** @type {string} */ f) => Object.entries(inv.dossiers || {}).find(([d]) => d.endsWith('/') && f.startsWith(d));
-  const neufs = fichiers.filter((f) => !Object.hasOwn(inv.fichiers || {}, f)).flatMap((f) => { const r = regle(f); return r ? [[f, r[1]]] : []; });
-  return { ...inv, fichiers: { ...inv.fichiers, ...Object.fromEntries(neufs) } };
-}
-
 /** Toutes les fautes de l'inventaire (liste vide = bon).
  * @param {any} inv config/inventaire.json @param {Record<string, string[]>} reel existant()
  * @param {{ actions: Set<string>, outilsOfferts: string[], lire: (f: string) => string }} o */
 export function fautes(inv, reel, o) {
-  inv = completer(inv, reel.fichiers);
   /** @type {string[]} */ const f = [];
   const raisons = inv.raisons || {}, attente = inv.retraitEnAttente || {};
   for (const [cle, r] of Object.entries(raisons)) {

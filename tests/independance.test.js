@@ -50,7 +50,7 @@ const RACINE_EXCLUE = {
   'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
   'skills-a-installer': 'skills de Claude à installer (fichiers zip), pas le code de l’appli (arrivé avec main le 08/12)',
 };
-const SOUS_DOSSIERS_EXCLUS = { 'public/vendor': 'bibliothèque tierce minifiée', 'public/icons': 'images',
+const SOUS_DOSSIERS_EXCLUS = { 'public/icons': 'images',
   'public/reglages.js': 'copie des réglages écrite depuis config/ par scripts/reglages-client.mjs (vérifiée par tests/reglages-client.test.js)' };
 const EXTENSIONS_EXCLUES = /\.(png|jpe?g|gif|ico|webp|pdf|zip|woff2?|ttf|eot|mp3|mp4|xlsx|docx)$/i;
 // Compta : préfixes des règles du projet, puis chaque autre fichier exclu avec sa raison. MODULES_COMPTA : importés par au

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existant, fautes, partSeul, compter, charges, chargeInconnue, completer } from '../scripts/inventaire.mjs';
+import { existant, fautes, partSeul, compter, charges, chargeInconnue } from '../scripts/inventaire.mjs';
 import { TOOLS, TOOLS_CONNECTEUR } from '../api/mcp.js';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
@@ -172,17 +172,4 @@ test('« abandonnée » = vraiment retirée : plus rien en attente de retrait, e
   const finis = [...Object.entries(inv.fichiers), ...Object.entries(inv.robots)].filter(([, c]) => inv.raisons[/** @type {string} */ (c)].statut === 'abandonnée').map(([x]) => x);
   assert.ok(finis.length >= 5, 'garde contre un test vide');
   for (const x of finis) assert.ok(!reel.fichiers.includes(x) && !reel.robots.includes(x), `${x} : encore là`);
-});
-
-test('fichier neuf d’un dossier qui a sa raison : statut pris du dossier ; ligne à son nom d’abord ; ailleurs, toujours refusé', () => {
-  const i = /** @type {any} */ (base()); i.dossiers = { 'compta/': 'ok' };
-  const r = reelDe(); r.fichiers.push('compta/neuf.js');
-  assert.deepEqual(juger(i, r), []);
-  i.fichiers['compta/neuf.js'] = 're';
-  assert.equal(completer(i, r.fichiers).fichiers['compta/neuf.js'], 're');
-  r.fichiers.push('api/neuf.js');
-  assert.match(juger(i, r).join(), /« api\/neuf\.js » absent/);
-  i.dossiers = { 'compta/': 'inconnue' }; delete i.fichiers['compta/neuf.js'];
-  assert.match(juger(i, r).join(), /raison « inconnue » inconnue/);
-  assert.deepEqual(JSON.parse(lire('config/inventaire.json')).dossiers, { 'compta/': 'moteur' }, 'un dossier de plus se décide, il ne s’ajoute pas pour passer');
 });
