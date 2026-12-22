@@ -312,5 +312,5 @@ test('M14 : le journal GitHub de la synchro n’affiche plus la réponse entièr
   const y = fs.readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(y, /echo "\$i : \$R"/);
   assert.match(y, /COMPTEURS=/);
-  assert.match(y, /R=\$\(curl[^\n]*op=attentes/, 'la réponse des attentes est filtrée avant affichage');
+  assert.match(y, /R=\$\(bash scripts\/lire-qg\.sh[^\n]*op=attentes/, 'la réponse des attentes est filtrée avant affichage');
 });
