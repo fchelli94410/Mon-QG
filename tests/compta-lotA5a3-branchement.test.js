@@ -1,7 +1,7 @@
 // Lot A-5a-3 (22/12/2026) : branchement des acquisitions de l'exercice (action 23, compta/preuves/acquisitions.js) dans la fin
 // d'année LMNP (compta/preuves/fin-lmnp.js › finLmnpBase, rangée dans base-liasse:<an> › fin_lmnp), au même endroit que l'ouverture,
 // les cessions et la part privée. Rien n'est deviné : complétude du FEC, des relevés et des comptes rendus jamais reçue de l'appelant
-// (aucune preuve dans le code : absentes, donc « à prouver ») ; contrôle bloquant controlerAcquisitions (recalcul depuis les mêmes
+// (sans preuve ici : absentes, donc « à prouver ») ; contrôle bloquant controlerAcquisitions (recalcul depuis les mêmes
 // entrées) : un manquement = aucun résultat rangé, erreur rendue au robot « Classement » qui compte un ÉCART bloquant.
 // Données inventées (tests/aide-acquisitions.js) : aucun montant, nom ni compte réel (dépôt public).
 import test from 'node:test';
