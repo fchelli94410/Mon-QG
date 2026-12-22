@@ -38,3 +38,15 @@ export function controleFormat(produite, exercice, liste = LIASSE_CASES) {
   const ok = !absentes.length && !sansStatut.length && !horsListe.length;
   return { ok, erreur: null, total: ids.length, absentes, sans_statut: sansStatut, hors_liste: horsListe };
 }
+
+/**
+ * Lot e65-branche : résultat de controleFormat en une ligne courte, nombres avant toute liste (journal public coupé à 160 caractères).
+ * @param {{ ok?: boolean, erreur?: string | null, absentes?: string[], sans_statut?: string[], hors_liste?: string[] } | null | undefined} f
+ */
+export function texteFormat(f) {
+  if (!f || typeof f !== 'object') return 'contrôle de format illisible';
+  if (f.erreur) return String(f.erreur);
+  if (f.ok === true) return 'ok';
+  const n = (/** @type {any} */ x) => (Array.isArray(x) ? x.length : 0);
+  return `incomplet : ${n(f.absentes)} absente(s), ${n(f.sans_statut)} sans statut, ${n(f.hors_liste)} hors liste`;
+}
