@@ -129,8 +129,8 @@
               "778800"
             ],
             "regle": "écriture d'inventaire du cabinet : abandons de comptes courants",
-            "source": "CGI art. 39-13 (feuille de route, action 32 bis)",
-            "piece": "convention ou décision d'abandon et comptes de la société aidée"
+            "source": "CGI art. 39-13 (feuille de route, action 32 bis) ; remise de dette = contrat (C. civ. art. 1350) ; produit d'une reprise rattaché à l'exercice seulement si l'obligation existait à la clôture (C. com. art. L123-21) ; lot FCI-B3-raisons-1",
+            "piece": "accord de la société créancière daté au plus tard du dernier jour de l'exercice (convention ou lettre signée), procès-verbal de la société aidée avec sa signature vérifiée, et pour une reprise la clause de retour à meilleure fortune et sa réalisation ; un procès-verbal de l'année suivante qui « prend acte » ne suffit pas"
           },
           {
             "id": "lettrage",
@@ -152,8 +152,8 @@
               "445712"
             ],
             "regle": "écriture du cabinet : TVA passée en OD (régularisations et TVA sur frais)",
-            "source": null,
-            "piece": "CA3 déposée de la période ou facture portant la TVA"
+            "source": "CGI art. 271 II-1-a et 289 ; CGI annexe II art. 242 nonies A ; lot FCI-B3-raisons-1",
+            "piece": "CA3 déposée de la période ou facture portant la TVA, établie au nom de la société"
           },
           {
             "id": "frais-od",
@@ -166,8 +166,8 @@
               "658200"
             ],
             "regle": "écriture du cabinet : frais passés en OD",
-            "source": null,
-            "piece": "facture ou note de frais"
+            "source": "CGI art. 39-1 (charges justifiées) ; amendes non déductibles CGI art. 39-2 ; lot FCI-B3-raisons-1",
+            "piece": "ticket ou facture de chaque ligne, lu et référencé (établi au nom de la société si sa TVA est déduite), usage professionnel justifié, et le virement de remboursement ; la note seule est une déclaration, pas une pièce ; un virement global ne prouve pas chaque ligne"
           },
           {
             "id": "social-tns",
