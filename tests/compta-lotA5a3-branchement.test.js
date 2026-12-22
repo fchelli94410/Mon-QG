@@ -30,8 +30,10 @@ test('A5a3-1 : fin_lmnp porte les acquisitions = acquisitionsLmnp sur les mêmes
   const f = /** @type {any} */ (await finLmnpBase({ fx: fxDe(), ...base }));
   assert.ok(f.acquisitions, 'acquisitions rangées dans fin_lmnp');
   assert.ok(!f.acquisitions.erreur, String(f.acquisitions.erreur));
-  const { controle, ...r } = f.acquisitions;
+  const { controle, gerants_sans_jeu: sj, ...r } = f.acquisitions;
   assert.deepEqual(controle, [], 'contrôle bloquant passé');
+  // correction (FAIBLE) : sources de gérant sans jeu actif dites, jamais [] en silence
+  assert.deepEqual(sj, req('../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.bien && s.id !== SOURCE_GERANT).map((/** @type {any} */ s) => s.id));
   assert.deepEqual(r, direct());
   assert.equal(r.version, VERSION_ACQUISITIONS);
   for (const x of ['fec-non-complet', 'releves-incomplets', 'comptes-rendus-incomplets']) assert.ok(r.raisons.includes(x), x);
@@ -46,7 +48,7 @@ test('A5a3-2 : la complétude et les faits des gérants ne sont jamais reçus de
   const f = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ fx: fxDe(), ...base, fecComplet: true, relevesCompletsJusquau: `${AN + 1}-12-31`,
     comptesRendusCompletsJusquau: `${AN + 1}-12-31`, lignesGerant: [] })));
   for (const x of ['fec-non-complet', 'releves-incomplets', 'comptes-rendus-incomplets']) assert.ok(f.acquisitions.raisons.includes(x), x);
-  const { controle: _c, ...r } = f.acquisitions;
+  const { controle: _c, gerants_sans_jeu: _s, ...r } = f.acquisitions;
   assert.deepEqual(r, direct(), 'lignes des gérants lues dans le jeu actif, pas celles de l\'appelant');
 });
 
