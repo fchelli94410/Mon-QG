@@ -23,7 +23,7 @@ test('A24d : assurance annuelle payée en une fois : prorata en jours, un seul a
   assert.deepEqual([r.total, x.avance, x.jours, x.jours_apres, x.cle, x.paiement, x.statut, r.statut], [12000, 12000, 365, 120, 'a#1', 'La', 'a-prouver', 'a-prouver']);
   assert.deepEqual([r.fec, r.ecart, r.a_part.length], [0, 12000, 0]);
   assert.match(r.cause_ecart, /non passée par le cabinet, à prouver/); assert.match(r.cause_ecart, /effet d'ouverture.*ne pas porter au résultat/);
-  assert.equal(calcul([P('a', { montant: 10001 })]).total, 3288); // 10001 × 120/365 = 3287,99
+  assert.equal(calcul([P('a', { montant: 10001 })]).total, 3288); // 10001 × 120/365 = 3287,99 // inventé
   assert.equal(calcul([P('a', { montant_verifie: false })]).total, 12000); // débit entier égal au montant de la pièce
 });
 
