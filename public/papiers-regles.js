@@ -32,7 +32,12 @@
   /** ce que dit la banque d'un total : { ton: 'oui' | 'info' | 'alerte', gras, texte } */
   function noteMontant(p, banque, montant) {
     const x = paiement(p, banque, montant, connue(p, 'date'));
-    if (!x) return { ton: 'alerte', gras: `Pas de ${p.avoir ? 'remboursement' : 'paiement'} de ${eur(montant)} à la banque.`, texte: 'Relis bien le papier.' };
+    if (!x) {
+      // paiement peut-être passé après la dernière ligne lue : jusqu'où la banque est connue est dit
+      const date = connue(p, 'date'), fin = banque.reduce((m, l) => (l[0] > m ? l[0] : m), '');
+      if (!fin) return { ton: 'alerte', gras: 'Banque pas encore lue pour cette année.', texte: 'Relis bien le papier.' };
+      return { ton: 'alerte', gras: `Pas de ${p.avoir ? 'remboursement' : 'paiement'} de ${eur(montant)} à la banque${date && jour(date) + APRES_J > jour(fin) ? ` jusqu’au ${dateFr(fin)}` : ''}.`, texte: 'Relis bien le papier.' };
+    }
     return { ton: x.nomme ? 'oui' : 'info', gras: '', texte: `À la banque : ${eur(montant)} le ${dateFr(x.date)}, «\u00a0${x.libelle}\u00a0».` };
   }
 
@@ -54,6 +59,8 @@
       const n = noteMontant(p, banque, valeur);
       return hors ? { ton: 'alerte', gras: lu, texte: n.ton === 'alerte' ? n.gras : n.texte } : n;
     }
+    // chiffre de l'année mal imprimé ou mal lu : une date d'une autre année n'est jamais proposée sans le dire
+    if (p.an && !valeur.startsWith(`${p.an}-`)) return { ton: 'alerte', gras: `Cette date n’est pas de ${p.an}.`, texte: lu || 'Relis bien le papier.' };
     const av = payeAvant(p, banque, valeur);
     if (av || hors) return { ton: 'alerte', gras: lu || verbe(p, av), texte: av ? (lu ? verbe(p, av) : 'Relis bien le papier.') : 'Relis bien le papier.' };
     return { ton: 'info', gras: '', texte: 'La banque ne dit pas la date d’achat : regarde le papier.' };
@@ -111,17 +118,30 @@
 
   /**
    * Cadrage de la photo, sans ligne à encadrer : le texte prend toute la largeur, depuis le haut (page entière si couper ses marges ne le
-   * grossit pas d'un dixième). Sinon, la ligne encadrée est entière,
-   * lisible et au milieu. boite = place du papier, image = taille naturelle, cadre = parts de l'image ou null, ecrit = bords() de la page
+   * grossit pas d'un dixième). Sinon, la ligne encadrée est entière, lisible et au milieu ; aucun bord de texte n'est coupé si un quart
+   * d'agrandissement en moins suffit. boite = place du papier, image = taille naturelle, cadre = parts de l'image ou null, ecrit = bords()
+   * de la page. tout = tout le texte tient en largeur : pas de barre horizontale
    */
   function cadrage(boite, image, cadre, ecrit = [0, 1]) {
-    const base = boite.l / image.l;
-    if (!cadre) { const gain = Math.min(1.5, 1 / (ecrit[1] - ecrit[0])), k = gain < 1.1 ? base : base * gain, reste = image.l * k - boite.l; return { k, x: -Math.min(reste, Math.max(0, ((ecrit[0] + ecrit[1]) / 2) * image.l * k - boite.l / 2)), y: 0 }; }
+    const base = boite.l / image.l, texteL = (ecrit[1] - ecrit[0]) * image.l;
+    if (!cadre) { const gain = Math.min(1.5, 1 / (ecrit[1] - ecrit[0])), k = gain < 1.1 ? base : base * gain, reste = image.l * k - boite.l; return { k, x: -Math.min(reste, Math.max(0, ((ecrit[0] + ecrit[1]) / 2) * image.l * k - boite.l / 2)), y: 0, tout: true }; }
     const [x0, y0, x1, y1] = cadre, large = (x1 - x0) * image.l, haut = (y1 - y0) * image.h;
-    const k = Math.max(Math.min(base * 3, (boite.l * 0.92) / large, (boite.h * 0.5) / haut), Math.min(base, (boite.l * 0.92) / large));
+    let k = Math.max(Math.min(base * 3, (boite.l * 0.92) / large, (boite.h * 0.5) / haut), Math.min(base, (boite.l * 0.92) / large));
+    // un peu trop grand pour que tout le texte tienne : un peu moins agrandi, plutôt qu'un bord coupé
+    if (k * texteL > boite.l && k * texteL <= boite.l * 1.25) k = boite.l / texteL;
     const place = (dispo, taille, centre) => (taille <= dispo ? (dispo - taille) / 2 : Math.min(0, Math.max(dispo - taille, dispo / 2 - centre)));
-    return { k, x: place(boite.l, image.l * k, ((x0 + x1) / 2) * image.l * k), y: place(boite.h, image.h * k, ((y0 + y1) / 2) * image.h * k) };
+    const w = image.l * k, tout = k * texteL <= boite.l + 0.5, gauche = -ecrit[0] * w;
+    let x = place(boite.l, w, ((x0 + x1) / 2) * w);
+    // tout le texte tient : seules des marges sortent ; sinon le début des lignes reste visible tant que la ligne encadrée l'est aussi
+    if (w > boite.l) { if (tout) x = Math.min(0, boite.l - ecrit[1] * w, Math.max(boite.l - w, gauche, x)); else if (x < gauche && x1 * w + gauche <= boite.l) x = gauche; }
+    return { k, x, y: place(boite.h, image.h * k, ((y0 + y1) / 2) * image.h * k), tout };
   }
 
-  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, bords, cadrage };
+  /** ce qui dit de quel papier il s'agit, au-dessus de l'image. D'abord ce qui distingue deux tickets d'une page (numéro, sinon date) : jamais coupé sur un petit téléphone */
+  function legende(p) {
+    const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim(), d = p.note && p.note.date;
+    return [n ? `n°\u00a0${n}` : d ? `date à vérifier\u00a0: ${dateFr(d)}` : '', p.vendeur || p.nom || 'Papier', p.tickets === 2 ? 'un des deux tickets de la page' : ''].filter(Boolean);
+  }
+
+  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, bords, cadrage, legende };
 })(typeof window !== 'undefined' ? window : globalThis);

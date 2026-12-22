@@ -14,7 +14,7 @@ const L = (id, date, montant, libelle) => ({ id, compte: 'banque1', date, montan
 const P = (cle, date, montant, vendeur, extra = {}) => ({ cle, type: 'facture', vendeur, date, montant, montant_verifie: true, ...extra });
 const alias = [{ vendeur: 'fournisseur', libelle: ['societe de fourniture'], source: 'relevé fictif « PRLV SOCIETE DE FOURNITURE » (lot 21 : source obligatoire)' }];
 
-test('version des liens : joindre-6', () => assert.equal(VERSION_JOINDRE, 'joindre-6'));
+test('version des liens : joindre-7', () => assert.equal(VERSION_JOINDRE, 'joindre-7'));
 
 test('config : libellesVendeurs lus (forme { vendeur, libelle[] })', () => {
   assert.ok(Array.isArray(LIBELLES_VENDEURS) && LIBELLES_VENDEURS.length >= 1);

@@ -36,6 +36,12 @@
    "source": "Relecture du lot 13 (20/12/2026) : une commande Amazon payée en une fois regroupe plusieurs factures (référence de paiement commune) ; le libellé de banque écrit « AMAZON » ou « AMZN ». Sert seulement la règle c de compta/preuves/joindre.js."
   }
  ],
+ "retenuesVersements": [
+  {
+   "vendeur": "booking",
+   "source": "Lot A-15 (22/12/2026) : factures de commission Booking.com 2025 (LMNP 2025, Saint-Maurice) : période imprimée, commission déduite des versements de la plateforme (rapprochement versements et banque de l'action 10 de la feuille de route). Une facture de cette plateforme n'a pas de prélèvement séparé."
+  }
+ ],
  "journauxHorsJuge": [
   "AN",
   "DK"
