@@ -16,7 +16,7 @@ const O = { an: AN, siren_entite: E, siren_sci: S };
 
 /** plaquette inventée ; o modifie une partie */
 function texte(o = {}) {
-  const v = { n: '9 999,49', n1: '(1 000,51)', eN: '9 999', eN1: '(1 001)', tiN: '10 999', tiN1: '(1)', cap: '1 000', parts: '20', tot: '100', ...o };
+  const v = { n: '9 999,49', n1: '(1 000,51)', eN: '9 999', eN1: '(1 001)', tiN: '10 999', tiN1: '(1)', cap: '1 000', parts: '20', tot: '100', ...o }; // inventé
   const assoc = (/** @type {string} */ siren, /** @type {number} */ k, extra = '') => `                                                                                                    ASSOCIE n° ${k}
                 3      N° SIREN                                          ${siren}
                13      Date d'entrée${extra === '13' ? '                         01/02/2029' : ''}
@@ -43,11 +43,11 @@ function texte(o = {}) {
     '                                                  Détail du Passif',
     `                                                          01/01/2029       12       01/01/2028       ${o.mois || '12'}`,
     '                          Etat exprimé en euros           31/12/2029       mois     31/12/2028       mois     Variations       %',
-    `TOTAL I - Capitaux propres                                        ${v.tiN}     1,39         ${v.tiN1}    -1,52        22 124 188,10`,
+    `TOTAL I - Capitaux propres                                        ${v.tiN}     1,39         ${v.tiN1}    -1,52        22 124 188,10`, // inventé
     ` Capital S ocial ou individuel                                     ${v.cap}     0,13            ${v.cap}     0,13`,
     `     CAPIT AL                                                      ${v.cap}     0,13            ${v.cap}     0,13`,
     ...(o.report ? ['     Report à nouveau                                              500     0,13              500     0,13'] : []),
-    ` Résultat de l'exercice                                            ${v.eN}     1,26         ${v.eN1}    -1,65        22 124 173,36`,
+    ` Résultat de l'exercice                                            ${v.eN}     1,26         ${v.eN1}    -1,65        22 124 173,36`, // inventé
     'TOTAL II - Autres fonds propres',
     ...(o.is ? [] : [' Fraternité                                                        DECLARATION DES SOCIETES IMMOBILIERES NON SOUMISES A                                               2029']),
     `                                                             N° SIRET                 ${o.siret || S}                        00016`,
@@ -87,7 +87,7 @@ test('C2-SCI-A-3 : résultat en centimes imprimé deux fois : identique accepté
   const t = texte();
   const ligne = t.split('\n').find((l) => /exprimé en centimes/.test(l));
   assert.deepEqual(lireComptesSci(`${t}\n${ligne}`, O).refus, []);
-  assert.match(lireComptesSci(`${t}\n${ligne.replace('9 999,49', '9 999,48')}`, O).refus.join(), /deux fois différemment/);
+  assert.match(lireComptesSci(`${t}\n${ligne.replace('9 999,49', '9 999,48')}`, O).refus.join(), /deux fois différemment/); // inventé
 });
 
 test('C2-SCI-A-4 : régime : 2072 absente = ir faux (aucun refus) ; SIRET d\'une autre SCI refusé', () => {
