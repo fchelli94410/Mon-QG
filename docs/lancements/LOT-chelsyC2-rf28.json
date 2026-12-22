@@ -1,0 +1,34 @@
+{
+  "lot": "chelsyC2-rf28",
+  "demande": [
+    "Coordinateur 22/12 21 h 41 et 22 h 42 (Paris 23 h 42) : rattachement N/N-1 des quotes-parts de SCI ; prendre maintenant le lot 330/350 décrit à la fin de la fiche plan-rattachement-sci.md (relue « pro »).",
+    "Fiche de cas refaire-zero/chelsy/plan-rattachement-sci.md, lot (a) : ligne « sci-n » des corrections fiscales (2033-B 330 / 350) chiffrée sur la ligne 28 de la 2072 (résultat fiscal de l'associé, CGI art. 238 bis K-I), jamais sur le résultat comptable ; (b) : motif « PV de l'AG de l'année N sur les comptes N-1 non lu » porté dans les lignes « sci-n1 » ; (c) : rien à coder (date du 31/12 gardée)."
+  ],
+  "existant": "compta/faits/corrections-fiscales.js (lignes sci-n / sci-n1, lot C2-2b3a), compta/faits/comptes-sci.js › rfAssocie (ligne 28, lot chelsyC2-isb), pieces-entite.js:376 (ancien fait sans ligne 28), is-bornes.js:77-78 (même champ en euros), config/decisions-compta.json › chelsy-corrections-qp-sci ; lus le 22/12 au soir.",
+  "preuve_de_fin": "Tests du lot verts et npm test à 0 échec ; après mise en ligne et passage du robot « Journal de banque » Chelsy 2025 : en base, lignes sci-n de liasse-appli-chelsy égales à la ligne 28 de chaque 2072 × 100, lignes sci-n1 avec le motif du PV.",
+  "cas_reels": [
+    { "cas": "2072 lue en catégorie IS avec une ligne 28 positive", "attendu": "sci-n en 330, montant = ligne 28 × 100 centimes", "piege": false },
+    { "cas": "Ligne 28 négative", "attendu": "sci-n en 350, valeur absolue", "piege": false },
+    { "cas": "Ligne 28 imprimée à 0 €", "attendu": "ligne à 0 sans case", "piege": true },
+    { "cas": "Ligne 28 illisible, imprimée deux fois, catégorie IR, ou ancien fait sans ligne 28", "attendu": "ligne sans montant avec la raison lue (raison_rf), jamais de repli sur le résultat comptable", "piege": true },
+    { "cas": "Ligne 28 différente du résultat comptable × parts", "attendu": "la ligne 28 gagne ; la raison le dit", "piege": true },
+    { "cas": "Quote-part N-1 passée au journal en N", "attendu": "montant de l'OD inchangé (jamais la ligne 28), raison + « PV de l'AG <an> sur les comptes <an-1> de la SCI non lu »", "piege": true }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne 28 illisible dans la 2072 : rf_associe null, ligne sci-n sans montant avec raison_rf, cases 330 / 350 sans montant.",
+    "service_sature": "sans objet : fonction pure appelée par le robot sur des jeux déjà en base.",
+    "donnee_absente": "Jeu des SCI absent, SCI non lue ou fait d'une ancienne version : ligne sans montant avec la raison, jamais 0."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet indépendant (relectures 1 « non », 2 « pro » de plan-rattachement-sci.md, 22/12/2026 ~23 h 40)",
+    "verdict": "pro",
+    "avis": "rf_associe est en euros, déjà la part de l'associé : × 100 sans prorata ; null → raison_rf, jamais de repli sur resultat_n ; 0 → case null ; N-1 reste l'OD ; années du motif tirées de an (T13) ; réécrire RAISON_N et la décision chelsy-corrections-qp-sci ; monter la version de la liasse ; tests d'abord (null, négatif, zéro, écart avec le comptable, ancien fait)."
+  },
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Lecteur de la ligne 28 en production (lot chelsyC2-isb sur main f73b7286) ; corrections fiscales en production (C2-2b3a)." },
+    "fichiers_libres": { "ok": true, "preuve": "corrections-fiscales.js et liasse-entite.js : propres au fil Chelsy ; la version de liasse-entite.js est à 15 sur main (fil FCI prévenu qu'il partira de la dernière version)." },
+    "donnees_acces": { "ok": true, "preuve": "Plaquettes 2025 des 3 SCI déjà lues (jeu sci-chelsy, champ rf_associe depuis sci-entite-v2) ; aucune donnée nouvelle à lire." },
+    "risques": { "ok": true, "preuve": "Montant faux en 330 / 350 : tests sur chaque cas ; les cases restent « à prouver » (aucune ligne n'est prouvée) ; l'impôt établi ne dépend pas de ces lignes (is-bornes lit déjà la ligne 28)." },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot (avec sa fiche) puis relance du robot : les lignes sci-n reviennent au résultat comptable." }
+  }
+}

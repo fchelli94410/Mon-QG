@@ -14,6 +14,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 |---|---|---|
 | `docs/PLAN-RECONSTRUCTION.md` | SEULE référence compta depuis le 18/12/2026 (ordre de Franck) : règles, étapes 0 à 8, juges extérieurs, avancement | en vigueur (v2 du 18/12/2026) |
 | `docs/CADRAGE-COMPTA.md` | Note de cadrage de la compta (étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | validée le 05/12/2026, figée |
+| `docs/REFERENCE.md` | Règles compta revues par Franck le 22/12/2026, copie sans montants (`scripts/feuille-de-route.mjs`) ; en cas de conflit avec le plan, l'ordre écrit le plus récent de Franck gagne | en vigueur (22/12/2026) |
 | `docs/FEUILLE-DE-ROUTE.md` | Plan de travail compta (actions numérotées, « fini quand », état, date prévue), copie sans montants (`scripts/feuille-de-route.mjs`) | en vigueur (21/12/2026) |
 | `docs/TABLEAU-PRO.md` | Tableau « travail pro » : 17 métriques vertes ou rouges avec valeur, source et raison (`scripts/tableau-pro.mjs`) | en vigueur (21/12/2026), généré |
 | `docs/CAHIER-DES-CHARGES-COMPTA.md` | Cahier des charges de la compta (étape 2 sur 10) : 77 exigences numérotées et priorisées | remplacé le 18/12/2026 par `PLAN-RECONSTRUCTION.md` |

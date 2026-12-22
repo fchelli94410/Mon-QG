@@ -44,7 +44,7 @@ const txt = (/** @type {any} */ x) => x.causes.map((/** @type {any} */ c) => c.c
 test('AOUV-1 : statut « ouverture-n-1 » juste avant « prouvee » ; VERSION_LIASSE liasse-8', () => {
   assert.equal(ORDRE_STATUTS[ORDRE_STATUTS.length - 2], 'ouverture-n-1');
   assert.equal(ORDRE_STATUTS[ORDRE_STATUTS.length - 1], 'prouvee');
-  assert.equal(VERSION_LIASSE, 'liasse-8');
+  assert.equal(VERSION_LIASSE, 'liasse-9');
   assert.deepEqual(DEBUTS_2033C.slice(0, 3), ['400', '410', '420']); assert.ok(DEBUTS_2033C.includes('490') && DEBUTS_2033C.includes('570') && DEBUTS_2033C.includes('495'));
 });
 

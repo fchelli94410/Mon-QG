@@ -1,0 +1,167 @@
+{
+  "lot": "A5c4",
+  "objet": "Statut du loueur (action 61) : recettes lues chez les plateformes et les gérants, revenus d’activité recoupés avec la déclaration",
+  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+  "relecteur": "agents a09bacc4e7eb00774, a69f71ad7657d8433 et a8ad22b4cf2173bc1",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b10402b54b1e11cd6c32f479447ce267a62517af",
+  "relu": "537025a2628a969720de9c06c266c2586b734740",
+  "rapport": "docs/lots/LOT-A5c4-relecture.md",
+  "rapport_sha256": "53c4c186faa5c255baded14d59999f1e2b9634dbd61cb19a3eb0dd5aa824512f",
+  "regles_comptables": "aucune : les deux conditions de l’article 155, IV, 2 du CGI sont inchangées, seule la source des recettes change (confirmé par les deux relecteurs)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 61 : calculer le test des recettes depuis les recettes lues chez les plateformes et les gérants (bloc A2), plus jamais depuis le journal du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 » ; tests/compta-lotA5c4.test.js, test « par bien »"
+      },
+      {
+        "demande": "Action 61 : lire aussi les revenus d'activité sur la déclaration déposée et les recouper avec l'avis",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « revenus d’activité : salaires et gérance »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Exercice 2025 réel : plateformes déclarées et recettes A2 toutes deux au-dessus du seuil et des revenus d'activité",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « robot : jeux actifs lus et cités »"
+      },
+      {
+        "cas": "Même bien vendu par deux plateformes (Airbnb et Abritel à Courbevoie)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « par bien : les plateformes s’additionnent »"
+      },
+      {
+        "cas": "Même bien présent dans les exports ET dans la facture de la conciergerie (Courbevoie, Arles)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « par bien : les plateformes s’additionnent »"
+      },
+      {
+        "cas": "Bien en location longue par un gérant (Le Havre, Montévrain)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « gérant : crédits moins débits »"
+      },
+      {
+        "cas": "Second jeu du même gérant sans section de recettes (récapitulatif des virements de trois lots)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « sources : le récapitulatif des virements »"
+      },
+      {
+        "cas": "Honoraires ou retraits portés au débit de la section recette du gérant",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « gérant : crédits moins débits »"
+      },
+      {
+        "cas": "Export Booking dont la complétude n'est pas prouvée",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « par bien » : champ « minimum » du résultat ; tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 »"
+      },
+      {
+        "cas": "Un jeu A2 absent ou une ligne au montant illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « jeu absent ou illisible »"
+      },
+      {
+        "cas": "Recettes A2 au-dessus du seuil mais plateformes déclarées au-dessous (ou l'inverse)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 » (plateformes et recettes de part et d’autre du seuil)"
+      },
+      {
+        "cas": "Recettes A2 sous le seuil",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 »"
+      },
+      {
+        "cas": "Recettes exactement égales au seuil ou aux revenus d'activité",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 » (égalité)"
+      },
+      {
+        "cas": "Case 218 absente ou périmée alors que plateformes et A2 dépassent",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 » (218 absente)"
+      },
+      {
+        "cas": "Salaires et gérance déclarés (cases 1AJ à 1DJ, 1GB à 1JB), moins 10 %, égaux au net de l'avis à 1 € par déclarant",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « revenus d’activité : salaires et gérance »"
+      },
+      {
+        "cas": "Frais réels, déduction de 10 % plafonnée ou au minimum, autre pension ou revenu : déclaration et avis ne se recoupent pas",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « revenus d’activité non recoupés »"
+      },
+      {
+        "cas": "Case de salaire illisible ou imprimée deux fois sur la déclaration",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « revenus d’activité : salaires et gérance » (imprimée deux fois, illisible)"
+      },
+      {
+        "cas": "Bureaux loués à des sociétés, sans plateforme ni gérant",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « réserves écrites dans le jeu » : bureaux nommés dans la réserve"
+      },
+      {
+        "cas": "Dépôt de garantie ou caution dans la section recette d'un gérant, même caché dans le « Total période »",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « gérant : dépôt de garantie retiré »"
+      },
+      {
+        "cas": "Test des revenus d'activité avec A2 au plus égal à la borne",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « statut : LMP sans la case 218 » (égal aux revenus d’activité)"
+      },
+      {
+        "cas": "Affiliation : clientèle de passage",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « affiliation : « oui » »"
+      },
+      {
+        "cas": "Ligne Airbnb de résolution (indemnité, régularisation)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « Airbnb : indemnité positive »"
+      },
+      {
+        "cas": "Montant retenu dans chaque jeu",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « par bien » : ttc et commission à 9999 jamais comptés"
+      },
+      {
+        "cas": "Taxe de séjour collectée, peut-être comprise dans un montant de facture",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « réserves écrites dans le jeu »"
+      },
+      {
+        "cas": "Deux déclarants, ou salaire et gérance du même déclarant",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « revenus d’activité : salaires et gérance » ; tests/compta-lotA5c4.test.js, test « revenus d’activité non recoupés »"
+      },
+      {
+        "cas": "Année de début ou de fin d'activité (recettes ramenées à douze mois)",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c4.test.js, test « réserves écrites dans le jeu »"
+      },
+      {
+        "cas": "Exercice 2026, règle pas relue pour cette année",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, test « règle : version à jour citée … année non relue = rien de jugé »"
+      },
+      {
+        "cas": "Loyers encaissés d'avance, séjour à cheval sur deux années",
+        "fait": true,
+        "preuve": "aucun rattachement refait par ce module (compta/faits/statut-recettes.js lit les lignes du jeu de l’exercice), relu ; montant réel : contrôle en ligne"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA5c4.test.js, test « jeu absent ou illisible »",
+      "service_sature": "tests/compta-lotA5c4.test.js, test « robot : jeux actifs lus et cités ; base muette »",
+      "donnee_absente": "tests/compta-lotA5c4.test.js, test « jeu sans aucune source » ; tests/compta-lotA5c4.test.js, test « jeu absent ou illisible »"
+    },
+    "tests": "npm test sur le code fusionné avec recette : 2283 + 2390 + 2194 avant fusion, puis relancé en entier après la fusion : réussis, 0 échec ; types et règles d’écriture sans erreur",
+    "retour_arriere": "git revert du lot puis robot « Journal de banque » ; aucune donnée effacée",
+    "controle_en_ligne": "Après la mise en ligne et un passage de « Journal de banque » 2025 (robots rallumés) : lire jeu:statutbic:2025 (version statutbic-v3) et vérifier par bien les recettes retenues, les jeux cités, le statut, l’affiliation et 0 statut vide"
+  }
+}

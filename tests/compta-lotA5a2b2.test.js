@@ -34,7 +34,7 @@ const avec = (/** @type {any[]} */ ps, /** @type {any[]} */ ls, /** @type {any[]
 const G = (/** @type {string[]} */ faits, part = null) => ({ source: 'g', faits, part });
 
 test('A-5a-2b2 : les cinq comptes sont traités ; 408 égal au FEC au centime (mot du vendeur) ; 486 entier prouvé', () => {
-  assert.deepEqual(CFG.comptes_traites, ['401', '408', '418', '486', '1688']);
+  assert.deepEqual(CFG.comptes_traites, ['401', '408', '418', '486', '1648']);
   const r = regularisationLmnp(base);
   const c = cpt(r, '408');
   assert.equal(c.fec, 12000); assert.equal(c.appli, 12000); assert.equal(c.statut, 'egal');

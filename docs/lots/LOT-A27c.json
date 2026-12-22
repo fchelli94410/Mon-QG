@@ -1,0 +1,130 @@
+{
+  "lot": "A27c",
+  "objet": "Case 195 : prêt hors du bilan déposé et part fixée par l’acte (action 27)",
+  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+  "relecteur": "agent aeef44a4b7f0e4ddc",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "053985c7eae60b4e1649b9a908deb7a58834a1a2",
+  "relu": "21e32b08dc98c8b6a23aaa15e3bd3856e6ff2976",
+  "rapport": "docs/lots/LOT-A27c-relecture.md",
+  "rapport_sha256": "c7b3737d176238d908fcb2473df7f24031044c2b775af6a8cf06225cef565aea",
+  "regles_comptables": [
+    "part-pret-prix-acte",
+    "lmnp-pret-hors-bilan"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 27, case 195 : un prêt personnel que le bilan déposé de l'exercice ne porte pas compte pour 0, est nommé « hors bilan » avec le texte et la raison, et ne rend plus le total « partiel »",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : prêt déclaré hors bilan »"
+      },
+      {
+        "demande": "Action 27, case 195 : une part de bien fixée par l'acte de vente n'est plus dite « à trancher » quand le seul écart écrit est l'arrondi à l'euro du solde du cabinet (case 156)",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : part de l’acte »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Exercice 2025 réel : prêt personnel de la résidence, absent du FEC et du bilan déposé, déclaré hors bilan pour cet exercice en config avec un choix comptable relu « pro »",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : prêt déclaré hors bilan » ; tests/compta-lotA27c.test.js, test « 27c : config »"
+      },
+      {
+        "cas": "Exercice 2025 réel : case déposée plus grande que le total des dettes déposé",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : case 195 de la liasse »"
+      },
+      {
+        "cas": "Même prêt, exercice sans déclaration (l'exercice suivant)",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : exercice sans déclaration »"
+      },
+      {
+        "cas": "RÈGLE GÉNÉRALE DE REFUS : au FEC de l'exercice (à-nouveaux compris), un compte 16, 17, 45 ou 467, quel que soit son solde, hors comptes des prêts connus et hors intérêts courus 1648 et 1688",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : règle générale »"
+      },
+      {
+        "cas": "Prêt déclaré hors bilan qui a lui-même un compte d'emprunt au classement",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : contradictions et sources manquantes »"
+      },
+      {
+        "cas": "Case 156 déposée non lue, ou différente de plus d'un euro de la somme des soldes créditeurs des prêts connus au FEC",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : contradictions et sources manquantes »"
+      },
+      {
+        "cas": "FEC de l'exercice absent, vide, incomplet ou illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : contradictions et sources manquantes »"
+      },
+      {
+        "cas": "Choix comptable absent de decisions-compta.json, sans source ou avec un verdict autre que « pro »",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : choix comptable absent »"
+      },
+      {
+        "cas": "Déclaration mal formée : pas une liste, prêt inconnu, champ vide, même prêt déclaré deux fois",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : déclaration mal formée »"
+      },
+      {
+        "cas": "Tous les prêts déclarés hors bilan",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : tous les prêts hors bilan »"
+      },
+      {
+        "cas": "Un prêt hors bilan et un autre prêt illisible ou sans tableau",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : tous les prêts hors bilan »"
+      },
+      {
+        "cas": "Intérêts du prêt hors bilan déjà en charge au FEC",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : prêt déclaré hors bilan »"
+      },
+      {
+        "cas": "Montévrain réel : part = fraction de l'acte (prix du lot sur prix des lots), raison_ecart de nature « arrondi » : solde du cabinet rond à l'euro",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : part de l’acte »"
+      },
+      {
+        "cas": "Raison d'écart sans nature, ou d'une autre nature que « arrondi »",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : raison « arrondi » refusée »"
+      },
+      {
+        "cas": "Raison d'écart « arrondi » avec une part écrite en ancien taux décimal (pas une fraction de l'acte)",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : raison « arrondi » refusée »"
+      },
+      {
+        "cas": "Montévrain : raison « arrondi » écrite, mais à la clôture l'écart tableau − FEC du prêt n'est pas nul et refusRaison (prets-bilan.js) la refuse : hors borne, sens contraire ou solde non rond (FEC ou liasse corrigés par le cabinet)",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : raison « arrondi » refusée » ; écart nul : tests/compta-lotA27c.test.js, test « 27c : part de l’acte »"
+      },
+      {
+        "cas": "Case déposée égale au total, avec un prêt hors bilan dans la liste",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : case 195 de la liasse »"
+      },
+      {
+        "cas": "Cases 156, 176 et 294",
+        "fait": true,
+        "preuve": "tests/compta-lotA27c.test.js, test « 27c : les autres cases ne changent pas »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA27c.test.js, test « 27c : tous les prêts hors bilan » (tableau illisible) ; tests/compta-lotA27c.test.js, test « 27c : contradictions et sources manquantes » (156 non lue)",
+      "service_sature": "Sans objet : fonction pure ; la base muette arrête le robot en amont, code inchangé",
+      "donnee_absente": "tests/compta-lotA27c.test.js, test « 27c : contradictions et sources manquantes » ; tests/compta-lotA27c.test.js, test « 27c : choix comptable absent »"
+    },
+    "tests": "npm test complet : 7 009 réussis, 0 échec ; types et règles d’écriture sans erreur",
+    "retour_arriere": "git revert du lot puis robot « Classement » ; aucune donnée effacée",
+    "controle_en_ligne": "Après un passage de « Classement » 2025 : base-liasse:2025, case 195 : total lu complet, prêt de la résidence « hors-bilan », Montévrain « prouvee », écart en euros listé, statut « contrôle différent »"
+  }
+}
