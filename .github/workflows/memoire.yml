@@ -24,7 +24,7 @@ jobs:
   synchro:
     if: github.event.schedule != '7 21 * * *' # la ligne T6 ne relance pas la mémoire (déjà passée à 21 h par la 1re ligne)
     runs-on: ubuntu-latest
-    timeout-minutes: 10 # C116 : pire cas 3 × 85 s + 2 × 5 s, puis attentes, compteurs et alerte (85 s chacun), à toi (45 s) = 9 min 25 ; d'habitude 1 à 4 min
+    timeout-minutes: 11 # C116 : pire cas : base (40 s), 3 × 85 s + 2 × 5 s, puis attentes, compteurs et alerte (85 s chacun), à toi (45 s) = 10 min 05 ; d'habitude 1 à 4 min
     env:
       LIRE_PAUSE: 5 # secondes entre deux essais (scripts/lire-qg.sh)
     steps:
@@ -34,9 +34,19 @@ jobs:
         with:
           sparse-checkout: scripts
           persist-credentials: false
+      # 22/12 : base en lecture seule ou disque plein = tout de suite rouge, avec la raison ; avant, la mémoire restait verte
+      - name: La base accepte-t-elle les écritures ?
+        run: |
+          R=$(bash scripts/lire-qg.sh --raison --delai 20 --budget 40 --chemin '/api/home?op=base-ecriture') || true
+          REFUS=$(echo "$R" | jq -r '.refus // empty' 2>/dev/null || true)
+          case "$REFUS" in
+            25006) echo "::error::la base refuse d'écrire : LECTURE SEULE (25006), plus rien ne s'enregistre"; exit 1;;
+            53100) echo "::error::la base refuse d'écrire : DISQUE PLEIN (53100), plus rien ne s'enregistre"; exit 1;;
+          esac
+          if [ "$(echo "$R" | jq -r '.ok' 2>/dev/null || true)" = true ]; then echo "écriture : oui"; else echo "::warning::écriture dans la base : pas de réponse sûre, la mémoire continue"; fi
       - name: Mettre la mémoire à jour
         run: |
-          COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
+          COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, en_attente, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
           # 22/12 : un tour planté laisse son verrou, et « deja_en_cours » ensuite ne prouve rien : un tour raté sans vraie
           # synchro après lui = robot rouge et alerte (avant : une réponse illisible comptait comme « fini », en vert)
           RATE=0
@@ -64,13 +74,15 @@ jobs:
       # 08/12 (MES2, MES3 ; spec technique § 9) : au dernier passage du jour (21 h UTC), les 8 compteurs T1 à T8 (gardés 30 jours) ;
       # le premier jour du mois, le tirage de 10 relances fermées, écrit au journal. Seulement les compteurs dans le journal de GitHub.
       - name: Compteurs de la nuit et tirage du mois
+        if: ${{ !cancelled() }} # 22/12 : aussi quand la base refuse d'écrire : la place du disque est dite justement ce jour-là
         # relecture 08/12 : une erreur des mesures est notée (avertissement GitHub) sans faire échouer la mémoire
         continue-on-error: true
         run: |
           # passage de 21 h UTC, même lancé en retard par GitHub (avant minuit UTC) ; à la main : toujours
           if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "pas le dernier passage du jour"; exit 0; fi
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 85 --chemin '/api/home?op=garde&quoi=mesures') || echo "::warning::mesures de la nuit : $(echo "$R" | jq -r .erreur 2>/dev/null)"
-          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"], place}' 2>/dev/null || echo 'réponse illisible')"
+          [ "$(echo "$R" | jq -r '.ok' 2>/dev/null)" = true ] || echo "::warning::compteurs de la nuit : pas gardés"
+          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"], erreur, place}' 2>/dev/null || echo 'réponse illisible')"
           [ "$(echo "$R" | jq -r '.place.ok' 2>/dev/null)" = true ] || echo "::warning::place prise par la base : pas lue"
       # 07/12 : prévient elle-même (alerte ou alerte fermée) au lieu de déclencher la surveillance après chaque passage (1 job de moins par heure)
       - name: Prévenir l’utilisateur si la mémoire a échoué

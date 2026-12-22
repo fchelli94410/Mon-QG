@@ -70,6 +70,14 @@ test('texte des fonctions : identique malgré espaces de fin et « ; », écart 
   assert.match(ecartsFonctions({ qg_sujet: vu.qg_sujet }, sql).join(), /qg_chercher absente de la base/);
 });
 
+test('C186 : un mot rare est compté dans toute la mémoire (401 textes au plus), les filtres viennent après', () => {
+  const f = blocsFonctions(readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8')).qg_chercher;
+  // un filtre dans le comptage ferait relire tous les textes d'un mot courant ailleurs ; lignes entières : « and » changé en « or » ou filtre retiré = échec
+  assert.ok(f.includes("lot := array(select x.id from (select m.id from public.qg_memoire m where m.tsv @@ to_tsquery('french', quote_literal(mots[i]) || ':*') offset 0) x limit 401);"));
+  assert.ok(f.includes('if cardinality(lot) <= 400 then ids := ids || array(select m.id from public.qg_memoire m where m.id = any(lot) and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua)); end if;'));
+  assert.equal(f.split('ids := ids || lot;').length, 2, 'le lot non filtré n’est jamais ajouté (seule l’étape des niveaux, déjà filtrée, le fait)');
+});
+
 test('C184 : qg_chercher cherche d’abord les textes qui ont tous les mots, et garde la recherche complète', () => {
   const f = blocsFonctions(readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8')).qg_chercher;
   assert.match(f, /for niv in reverse cardinality\(mots\)\.\.2 loop/);

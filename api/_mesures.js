@@ -306,9 +306,19 @@ export async function mesuresServeur() {
   const { coeurActif } = await import('./_coeur/robots.js');
   if (!coeurActif()) return { ok: false, message: 'base pas branchée' };
   const base = (await import('./_coeur/base.js')).baseSupabase();
-  const m = await mesuresNuit({ base });
-  const t = /** @type {any} */ (await tirageDuMois({ base }).catch((e) => ({ fait: false, erreur: e.message })));
-  // 22/12 (état des lieux, D1) : place prise par la base, avec sa propre alerte ; une panne ici ne casse pas les compteurs, elle est dite
-  const place = await (await import('./_taille_base.js')).tailleBase().catch((e) => ({ ok: false, erreur: String(e.message).slice(0, 80) }));
+  return compteursEtPlace({ mesures: () => mesuresNuit({ base }), tirage: () => tirageDuMois({ base }), taille: async () => (await import('./_taille_base.js')).tailleBase() });
+}
+/**
+ * 22/12 (lot alertes-2) : la place (base, disque) est lue d'abord et rendue même si les compteurs ne peuvent pas s'écrire : base pleine
+ * ou en lecture seule, c'est ce jour-là qu'elle sert. Pannes dites par leur code : la réponse va au journal public de GitHub.
+ * @param {{ mesures: () => Promise<any>, tirage: () => Promise<any>, taille: () => Promise<any> }} o
+ */
+export async function compteursEtPlace({ mesures, tirage, taille }) {
+  const { codeRefus } = await import('./_ecriture_base.js');
+  const panne = (/** @type {unknown} */ e) => ({ ok: false, erreur: codeRefus(e) });
+  const place = await Promise.resolve().then(taille).catch(panne);
+  /** @type {any} */ let m;
+  try { m = await mesures(); } catch (e) { return { ok: false, place, erreur: `compteurs pas gardés (${codeRefus(e)})` }; }
+  const t = /** @type {any} */ (await Promise.resolve().then(tirage).catch((e) => ({ fait: false, erreur: codeRefus(e) })));
   return { ok: true, place, jour: m.jour, effaces: m.effaces.length, ratés: Object.entries(m.compteurs).filter(([, v]) => v && typeof v === 'object' && v.ok === false).map(([k]) => k), tirage: t.fait ? t.liste.length : t.raison || t.erreur };
 }

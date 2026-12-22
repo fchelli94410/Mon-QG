@@ -1,0 +1,136 @@
+{
+  "lot": "criteres-1",
+  "demande": [
+    "Franck, 22/12 20 h 35 : « fait ton outils pour les 133 la » (les 113 critères de la liste des trois rôles)",
+    "Compléter le contrôle déjà en ligne avec les critères qu'un programme peut juger ; ce lot : texte officiel, année d'application, avis d'un expert-comptable, test présent, test retiré",
+    "Les autres critères restent à la relecture indépendante, listés clairement, jamais affichés « contrôlés »",
+    "Quelques secondes au total",
+    "Lots déjà commencés exemptés ; aucun retard pour Chelsy, LMNP et FCI"
+  ],
+  "existant": "scripts/controle-lot.mjs (fiches, relecture, montants en clair) réutilisé ; config/decisions-compta.json et sa lecture dans scripts/tableau-pro.mjs (métrique 15, affichée sans bloquer) : mêmes règles de source et de rapport, champs passage et premiere_annee ajoutés ; liste des 113 dans les fichiers du projet",
+  "preuve_de_fin": "npm test à 0 échec ; un essai sur GitHub où un lot de calcul comptable sans texte officiel est refusé ; journal de la recette avec les trois groupes de critères et la durée en millisecondes",
+  "cas_reels": [
+    {
+      "cas": "Lot qui change un calcul comptable avec sa règle : texte officiel, passage cité, première année, avis pro d'un expert-comptable différent du relecteur du code",
+      "attendu": "accepté",
+      "piege": false
+    },
+    {
+      "cas": "Lot qui corrige un robot ou un écran compta sans changer de règle",
+      "attendu": "accepté avec « aucune : » et la raison ; refusé si rien n'est écrit",
+      "piege": true
+    },
+    {
+      "cas": "Lot d'agenda ou d'affichage, aucun fichier de calcul comptable touché",
+      "attendu": "aucune question sur les règles comptables",
+      "piege": true
+    },
+    {
+      "cas": "Même personne comme relecteur du code et expert-comptable, écrite avec une majuscule ou une espace en plus",
+      "attendu": "refusé",
+      "piege": true
+    },
+    {
+      "cas": "Texte ajouté ou changé dans config/decisions-compta.json mais pas cité dans la fiche du lot",
+      "attendu": "refusé, avec le nom de la règle",
+      "piege": true
+    },
+    {
+      "cas": "Lot commencé avant l'arrivée de ces critères, ou fiche de lancement déjà figée ce soir sans ces champs",
+      "attendu": "le lot commencé est exempté ; les champs nouveaux vont dans la fiche de fin, jamais dans la fiche de lancement déjà figée",
+      "piege": true
+    },
+    {
+      "cas": "Lot qui supprime un fichier de tests, retire un test ou en saute un nouveau",
+      "attendu": "refusé sans raison écrite qui cite le fichier ; accepté avec",
+      "piege": true
+    },
+    {
+      "cas": "Test renommé ou déplacé dans le même fichier, nombre de tests égal ou plus grand",
+      "attendu": "accepté sans rien écrire",
+      "piege": true
+    },
+    {
+      "cas": "Tests retirés par un autre fil, reçus en fusionnant main",
+      "attendu": "pas comptés contre ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Lot de code sans aucun test ajouté ni changé",
+      "attendu": "refusé sans raison écrite (sans_test)",
+      "piege": true
+    },
+    {
+      "cas": "Règle notée « à écrire » ou « à relire » dans le journal, pas encore appliquée par le code",
+      "attendu": "accepté si elle est nommée dans regles_en_attente avec sa raison ; refusé si elle est aussi citée comme appliquée",
+      "piege": true
+    },
+    {
+      "cas": "Relecteur du code écrit « agents X et Y », expert-comptable écrit « agent X » ; ou expert sans nom précis (« agent indépendant »)",
+      "attendu": "refusé : même identifiant des deux côtés, ou nom qui ne désigne personne",
+      "piege": true
+    },
+    {
+      "cas": "Texte, source ou année d'une règle changés après l'avis « pro », rapport inchangé",
+      "attendu": "refusé : le rapport ne recopie pas la règle actuelle",
+      "piege": true
+    },
+    {
+      "cas": "Source « C. com. R123-174 » ou « CGCT art. L2333-29 » ; source « PCG 2025 » sans article",
+      "attendu": "les deux premières acceptées, la troisième refusée",
+      "piege": true
+    },
+    {
+      "cas": "Tests ajoutés puis retirés dans le même lot (règle abandonnée après relecture)",
+      "attendu": "accepté sans rien écrire si le total du fichier n'a pas baissé depuis le début du lot",
+      "piege": true
+    },
+    {
+      "cas": "Règle comptable ou test retiré en résolvant un conflit de fusion",
+      "attendu": "compté contre ce lot : l'écart avec la fusion automatique est contrôlé",
+      "piege": true
+    },
+    {
+      "cas": "Lot qui efface ou modifie la liste des critères pour passer un critère au relecteur",
+      "attendu": "aucun contrôle désactivé : les exigences sont dans le programme pris sur main",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau fichier de calcul comptable créé sous un nom hors de la liste des chemins, écran de public/, ou test affaibli sans être retiré",
+      "attendu": "pas vu par le programme : limite écrite dans le journal, au relecteur",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "config/decisions-compta.json illisible ou liste des critères illisible : lot refusé avec le nom du fichier, jamais accepté en silence",
+    "service_sature": "sans objet : aucun service appelé, seulement le dépôt git local de la recette",
+    "donnee_absente": "Règle citée mais absente du journal, rapport de l'expert-comptable absent, passage ou année absents : refusé, chaque manque nommé"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a96f7a19b80348464",
+    "verdict": "pro",
+    "avis": "« Non » d'abord, 7 remarques : règles en attente, identifiants des relecteurs, règle changée après l'avis, chemins comptables, source trop étroite, bilan des tests par lot, marqueur de date. « Une fois les textes ci-dessous repris, pour moi c'est pro » : les 7 sont reprises dans cette fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots lancement-24 et 24b en ligne depuis 20 h 27 (main contient docs/lancements/MODELE.json)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Aucune branche récente ne change scripts/controle-lot.mjs ni config/decisions-compta.json hors de main (branches comparées le 22/12 à 20 h 40)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Dépôt seul ; aucune base, aucun secret, aucune donnée de Franck"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Bloquer à tort les fils compta : lots commencés exemptés, une ligne suffit quand aucune règle ne change, messages qui disent quoi écrire, essai du contrôle sur les vrais lots du jour avant la mise en ligne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la recette reprend le contrôle précédent, aucune donnée touchée"
+    }
+  }
+}
