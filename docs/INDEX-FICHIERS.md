@@ -454,6 +454,7 @@
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
 | `robots/pieces-lent.mjs` | Voie lente des fiches des pièces (07/12, point 1, COL2) : longs scans téléchargés par un lien OneDrive court, texte du PDF ou OCR des 3 premières pages sur la machine GitHub, texte renvoyé au serveur qui fait la fiche ; jamais un papier de locataire ; journal en compteurs |
+| `robots/qg.mjs` | Appel de Mon QG depuis un robot Node, par la reprise partagée `scripts/lire-qg.sh` (lot reprise-2, 22/12) : réponse JSON ou « ok: false » avec la raison ; corps envoyé par l'entrée standard, jamais au journal |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
 | `api/_lmnp_exploitant.js` | D386 (17/12) : flux de l'exploitant pour le bilan de la location meublée sans compte bancaire propre (disponibilités 0, apports, prélèvements, emprunts du FEC N-1) |
