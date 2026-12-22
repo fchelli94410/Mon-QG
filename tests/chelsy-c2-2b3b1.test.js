@@ -45,6 +45,9 @@ test('C2-2b3b1-2 : don null raisonné : journal absent, plusieurs reçus (sortie
   nul(J({ ecritures: [] }), /aucune OD de don/);
   nul(J({ ecritures: [odDon([L('623800', 1, 0), L('401000', 0, 1)]), odDon([L('623800', 1, 0), L('401000', 0, 1)])] }), /plusieurs écritures/);
   nul(J({ ecritures: [odDon([L('401000', 0, 5), L('512000', 5, 0)])] }), /débit unique/);
+  nul(J({ ecritures: [odDon([L('623800', 0, 5), L('401000', 5, 0)])] }), /débit unique/);
+  nul(J({ statuts: [{ quoi: 'don', statut: 'a-prouver', raison: 'r', cas: 'plusieurs-recus' }] }), /plusieurs reçus/);
+  nul(J({ statuts: [{ quoi: 'don', statut: 'a-prouver', raison: 'r' }, { quoi: 'don', statut: 'a-prouver', raison: 'r' }] }), /plusieurs reçus/);
   assert.deepEqual(run(J(), { ...CFG, od: {} }), []);
 });
 
@@ -82,4 +85,10 @@ test('C2-2b3b1-5 : serveur : entité avec don sans SCI = lignes rangées et rend
   await rangerLiasseEntite(AN, 'CHELSY', { faits: f2, cfg: { ...CFG, od: {} }, maintenant: new Date('2026-01-03T00:00:00Z') });
   const j2 = await f2.jeuActif('liasse-appli-chelsy', AN);
   assert.ok(j2 && !('corrections' in j2.valeur));
+  // entité sans SCI ni don mais avec un produit d'impôt au journal : lignes rangées
+  const f3 = creerFaits(stockageMemoire()), j3 = { ...jr, balance: { ...jr.balance, '699000': b(0, 50) } }, k3 = cleJeu('journal-chelsy', AN, j3);
+  await f3.ajouter([[k3, j3], [cleFin('journal-chelsy', AN, t), { jeu: k3 }]]);
+  await rangerLiasseEntite(AN, 'CHELSY', { faits: f3, cfg: { ...CFG, od: {} }, maintenant: new Date('2026-01-03T00:00:00Z') });
+  const g3 = await f3.jeuActif('liasse-appli-chelsy', AN);
+  assert.deepEqual(g3 && g3.valeur.corrections.map((/** @type {any} */ l) => l.motif), ['produit-impot']);
 });

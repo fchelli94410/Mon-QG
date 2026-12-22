@@ -161,7 +161,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     else cases[id] = { ...base, appli, statut: 'ecart', raison: `appli ${appli} €, plaquette ${imprime} € : écart sans cause écrite` };
   }
   // lot C2-2b3a : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver », sans
-  // montant tant que les lignes du lot 2b3b manquent ; raisons = causes globales + raisons des lignes de la case (ou sans case connue)
+  // montant jusqu'au lot 2b3b-2 ; raisons = causes globales + raisons des lignes de la case (ou sans case connue)
   if (corrections) {
     for (const [id, motifs] of Object.entries(CORR)) {
       const k = id.split('|')[1], x = cases[id];
