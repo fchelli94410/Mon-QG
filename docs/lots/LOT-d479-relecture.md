@@ -1,7 +1,7 @@
 Verdict : pro
 
-Lot d479 (dossier réservé aux robots du PC), relu de 24ab76d2d15e93b0e570020afc6f0adfcc4dad2c à 8d19917b20db2db944f17d4b0630423be2951913.
-Relecteur : agent indépendant (sonnet), en lecture seule, dans un dossier séparé. Deuxième relecture ; la première avait dit « non » (1 GRAVE, 7 MOYEN, 3 FAIBLE).
+Lot d479 (dossier réservé aux robots du PC), relu de 24ab76d2d15e93b0e570020afc6f0adfcc4dad2c à cf84399ba8fac4fbffb403ef6e1ecd40a7cebf55.
+Relecteur : agent indépendant (sonnet), en lecture seule, dans un dossier séparé. Trois relectures : la première avait dit « non » (1 GRAVE, 7 MOYEN, 3 FAIBLE) ; la deuxième, sur 8d19917b, « pro » ; la troisième, sur l'écart jusqu'à cf84399b, « pro ».
 
 Points de la première relecture, tous revus corrigés :
 1. GRAVE, coupure ou installation refusée dites « à jour » : rejoué, l'ancienne version revient, l'erreur reste dite, mise en service refusée.
@@ -16,9 +16,11 @@ Faibles (état après échec OneDrive, --hors-service sauté, imports tardifs) :
 
 GRAVE : aucun. MOYEN : aucun.
 FAIBLE, restants et connus :
-1. pc/depot-robots.mjs:159 : dossier installé avant ce lot (sans « tenue ») et version en ligne cassée au tout premier --maj : reste sur la version cassée ; l'erreur est dite et la mise en service refusée.
-2. pc/taches-robots.ps1:40 et :70 : si la remise en place des tâches ET --hors-service échouent ensemble, le message dit à tort que les tâches sont remises.
-3. tests/depot-robots.test.js, dernier test : échoue sur une copie aux fins de ligne Windows (CRLF) ; passe en LF, comme sur la recette.
-4. pc/depot-robots.mjs:80 : un verrou pris par le veilleur au même instant pourrait être effacé (fenêtre minuscule, lecture seulement).
+1. pc/depot-robots.mjs:150 : dossier installé avant ce lot (sans « tenue ») et version en ligne cassée au tout premier --maj : reste sur la version cassée ; l'erreur est dite et la mise en service refusée.
+2. pc/depot-robots.mjs:70 : un verrou pris par le veilleur au même instant pourrait être effacé (fenêtre minuscule, lecture seulement).
+3. pc/taches-robots.ps1:70 : si la remise en place des tâches échoue mais que --hors-service réussit, l'alerte est coupée alors qu'une tâche peut encore lancer le dossier des robots (lecture seulement ; l'erreur est affichée).
 
-Exécuté par le relecteur : tests du lot (17 sur 17 en LF), coupure, installation refusée, OneDrive absent, script des tâches avec commandes factices. Aucune tâche Windows modifiée. Suite complète non lancée par le relecteur.
+Troisième relecture : départ du contrôle X-2 / AG-X recalé sur 2785b7fa (home.js : une seule ligne changée, la branche quoi=robots-pc, derrière vientDeGithub) ; avec une ligne ajoutée à home.js les deux tests échouent encore ; message de taches-robots.ps1 juste dans les deux appels ; tests du lot 17 sur 17 en LF et en CRLF.
+La fiche avait oublié ce nouveau SHA relu (MOYEN) : mise à jour ici.
+
+Exécuté par le relecteur : tests du lot, coupure, installation refusée, OneDrive absent, script des tâches avec commandes factices, X-2 et AG-X. Aucune tâche Windows modifiée. Suite complète non lancée par le relecteur.
