@@ -577,7 +577,7 @@ test('Abritel : argent de l\'année d\'un séjour ancien : taxe remise, retenue 
   for (const o of [{ remis: '3.00' }, { retenus: '3.00' }, { remis: 'abc' }, { retenus: 'abc' }]) { // inventé
     assert.deepEqual(await lu({ e25: [rev(REV1), rev(O, o)] }), [1, 1], 'ligne du jeu'); // inventé
     assert.deepEqual(await lu({ e26: [rev(O, o)] }), [1, 1], 'ligne lue seulement dans l\'export d\'après'); // inventé
-    assert.deepEqual(await lu({ e25: [rev(REV1), rev(O, { ...o, devise: 'USD' })] }), [0, 1], 'ligne à prouver du jeu'); // inventé
+    assert.deepEqual(await lu({ e25: [rev(REV1), rev(O, { ...o, devise: 'USD' })] }), [1, 1], 'ligne à prouver du jeu'); // inventé
   }
   assert.deepEqual(await lu({ e25: [rev(REV1), rev(O)] }), [1, 0]); assert.deepEqual(await lu({ e26: [rev(O)] }), [1, 0], 'sans taxe : rien à dire'); // inventé
 });
@@ -611,4 +611,35 @@ test('Abritel : déduction non lue = la taxe pourrait y être ; taxe imprimée s
 test('pièce renommée (jour de l\'export lu dans le nom) à date de modification égale : jeu refait', () => {
   const p = { id: 'x', source: 's', sorte: 'a', modifie: 'm', version: 'v', doc: 'd', jour: '2026-01-02' }, f = { id: 'x', source: 's', sorte: 'a', modifie: 'm', version: 'v', nom: 'n', jour: '2026-01-02' };
   assert.ok(memesPieces([f], [p])); assert.ok(!memesPieces([{ ...f, jour: '2026-01-01' }], [p])); assert.ok(memesPieces([f], [{ ...p, jour: undefined }]));
+});
+
+test('Abritel : ligne du relevé qui contredit un séjour lu seulement au rapport, ou d\'un bien sans Abritel en config = dite', async () => {
+  const S2 = lab(['900', 'HA-2', '1 août 2025', '3 août 2025', 2, '6.00']), r = async (/** @type {any} */ o) => (await troisExports(o)).s[0].raison; // inventé
+  const Z = ['HA-2', '1 mars 2026', '3 mars 2026', '5 août 2025'];
+  for (const o of [{}, { devise: 'USD' }, { prop: '901' }]) assert.match(await r({ e25: [rev(REV1), rev(Z, o)], rap: [lab(R1), S2] }), /HA-2 \(autre propriété ou autres dates/, JSON.stringify(o));
+  const O = ['HA-O', '10 décembre 2024', '12 décembre 2024', '5 janvier 2025'], b2 = async (/** @type {any} */ o) => (await troisExports(o)).j.taxe_sejour.filter((/** @type {any} */ x) => x.bien === 'b2').map((/** @type {any} */ x) => x.raison).join('|');
+  assert.match(await b2({ e25: [rev(REV1), rev(O, { prop: '901', devise: 'USD' })] }), /absente de sa configuration/);
+  assert.match(await b2({ e26: [rev(O, { prop: '901' })] }), /absente de sa configuration/);
+  // au rapport, une part versée par la plateforme et une part par l'exploitant
+  const mixte = await troisExports({ e25: [rev(REV1), rev(O)], rap: [lab(R1), lab(['900', ...O.slice(0, 3), 2, '6.00'], { vous: '4.00' })] }); // inventé
+  assert.ok(mixte.j.a_prouver_706.some((/** @type {any} */ d) => /HA-O : .*non prouvée/.test(d.raison)));
+});
+
+test('Abritel, balayage : toute ligne qui touche l\'année par sa date de paiement ou son séjour est jugée ou dite (oracle écrit à part)', async () => {
+  const sejours = /** @type {Record<string, [string, string, number]>} */ ({ ancien: ['10 décembre 2024', '12 décembre 2024', 2], annee: ['1 mars 2025', '3 mars 2025', 2], cheval: ['30 décembre 2025', '2 janvier 2026', 3], suivant: ['1 février 2026', '3 février 2026', 2] });
+  const payes = { 2024: '20 décembre 2024', 2025: '15 juin 2025', 2026: '10 janvier 2026', vide: '' }, muets = [], bavards = [];
+  let n = 0;
+  for (const [quand, [a, d, nuits]] of Object.entries(sejours)) for (const [an, le] of Object.entries(payes)) for (const source of ['e24', 'e25', 'e26']) for (const o of [{}, { remis: '3.00' }, { retenus: '3.00' }, { statut: 'Annulée' }, { statut: 'Nouveau' }, { prop: '999' }, { devise: 'USD' }]) for (const rapport of ['bon', 'absent', 'vous', 'petit']) { // inventé
+    const X = ['HA-X', a, d], auRapport = { bon: [lab(['900', ...X, nuits, '6.00'])], absent: [], vous: [lab(['900', ...X, nuits, '0.00'], { vous: '6.00' })], petit: [lab(['900', ...X, nuits, '4.00'])] }[rapport]; // inventé
+    const e = { e24: [], e25: [rev(REV1)], e26: [] }; /** @type {any} */ (e)[source] = [.../** @type {any} */ (e)[source], rev([...X, le], o)];
+    const { j, s } = await troisExports({ ...e, rap: [lab(R1), .../** @type {string[]} */ (auRapport)] }); n++;
+    const dit = !/relevé fiscal annuel/.test(s[0].raison) || j.a_prouver_706.some((/** @type {any} */ x) => x.fait || /HA-X/.test(x.raison)) || j.taxe_sejour.some((/** @type {any} */ x) => x.bien === 'inconnu');
+    // rien à dire : hors de l'année par l'argent et par le séjour ; ou ligne propre et taxe du rapport hors du brut ; ou annulée sans taxe nulle part
+    const dehors = an !== '2025' && !['annee', 'cheval'].includes(quand), propre = !Object.keys(o).length && rapport === 'bon' && le, annulee = o.statut === 'Annulée' && rapport === 'absent';
+    const cas = [quand, an, source, JSON.stringify(o), rapport].join(' ');
+    if (!dit && !dehors && !propre && !annulee) muets.push(cas);
+    if (dit && (propre || (dehors && rapport === 'absent')) && source === `e${String(an).slice(2)}`) bavards.push(cas);
+  }
+  assert.equal(n, 4 * 4 * 3 * 7 * 4); // inventé
+  assert.deepEqual(muets, [], 'cas écartés sans le dire'); assert.deepEqual(bavards, [], 'cas propres mis en doute');
 });
