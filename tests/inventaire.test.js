@@ -2,9 +2,12 @@
 // un statut et une raison ; « abandonnée » = vraiment retiré ou arrêté, sinon écrit dans retraitEnAttente avec sa condition.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existant, fautes, partSeul, compter, charges } from '../scripts/inventaire.mjs';
+import { existant, fautes, partSeul, compter, charges, chargeInconnue } from '../scripts/inventaire.mjs';
 import { TOOLS, TOOLS_CONNECTEUR } from '../api/mcp.js';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
@@ -94,6 +97,63 @@ test('relecture du 22/12 : dossier ou extension inconnus, outil gardé retiré d
 test('un fichier gardé ne charge aucun fichier « refaite » ou « abandonnée » (il casserait à son retrait)', () => {
   const f = fautes(base(), reelDe(), { actions: new Set(['48']), outilsOfferts: ['lire'], lire: (x) => (x === 'api/a.js' ? "import {\n  z\n} from './b.js';\n" : '') });
   assert.match(f.join(), /« api\/b\.js » est « refaite » mais « api\/a\.js », gardé, le charge/);
-  assert.deepEqual(charges('api/d/a.js', "import '../b.js';\nexport { c } from './c.js';\nconst x = await import('./tard.js');\nimport fs from 'node:fs';\n"), ['api/b.js', 'api/d/c.js']);
-  assert.deepEqual(charges('public/a.html', '<link href="/a.css?v=2"><script type="module" src="b.js"></script>'), ['public/a.css', 'public/b.js']);
+  const js = "import '../b.js';\nexport { c } from './c.js';\nconst x = await import('./tard.js');\nimport fs from 'node:fs';\n";
+  assert.deepEqual(charges('api/d/a.js', js), { direct: ['api/b.js', 'api/d/c.js'], demande: ['api/d/tard.js'] });
+  assert.deepEqual(charges('public/a.html', '<link href="/a.css?v=2"><script type="module" src=\'b.js\'></script>').direct, ['public/a.css', 'public/b.js']);
+});
+
+test('plusieurs imports sur une ligne : tous lus (relecture 2 : _doublons.js, 2e import de la ligne, était dit « refaite »)', () => {
+  assert.deepEqual(charges('api/x.js', "import { a } from './a.js'; import { d } from './_doublons.js'; // note\n").direct, ['api/a.js', 'api/_doublons.js']);
+  assert.ok(charges('api/_lmnp.js', lire('api/_lmnp.js')).direct.includes('api/_doublons.js'));
+  assert.ok(charges('api/_gestion.js', lire('api/_gestion.js')).direct.includes('api/_doublons.js'));
+});
+
+test('chargement à la demande d’un fichier promis au retrait : une ligne liensACouper, sinon refusé ; ligne en trop refusée', () => {
+  const o = { actions: new Set(['48']), outilsOfferts: ['lire'], lire: (/** @type {string} */ x) => (x === 'api/a.js' ? "const b = await import('./b.js');\n" : '') };
+  const i = /** @type {any} */ (base());
+  assert.match(fautes(i, reelDe(), o).join(), /« api\/a\.js → api\/b\.js » : .* chargé à la demande/);
+  i.liensACouper = { 'api/a.js → api/b.js': 'court' };
+  assert.match(fautes(i, reelDe(), o).join(), /chargé à la demande/, 'raison trop courte');
+  i.liensACouper = { 'api/a.js → api/b.js': 'à couper avec les anciens écrans' };
+  assert.deepEqual(fautes(i, reelDe(), o), []);
+  assert.match(fautes(i, reelDe(), { ...o, lire: () => '' }).join(), /n'existe plus : enlever sa ligne/);
+  assert.match(fautes(i, reelDe(), { ...o, lire: (x) => (x === 'api/a.js' ? "import './b.js';\n" : '') }).join(), /gardé, le charge/, 'un lien direct ne s’excuse pas');
+});
+
+test('robot gardé qui lance un fichier promis au retrait : refusé (chemin entier, ou nom seul depuis son dossier)', () => {
+  assert.deepEqual(charges('.github/workflows/r.yml', 'run: |\n  # node robots/non.mjs\n  node robots/a.mjs && bash scripts/b.sh\n').direct, ['robots/a.mjs', 'scripts/b.sh']);
+  assert.ok(charges('.github/workflows/robot-ohm.yml', lire('.github/workflows/robot-ohm.yml')).direct.includes('robots/ohm.mjs'));
+  const i = base(); i.robots['.github/r.yml'] = 'ok'; i.fichiers['robots/v.mjs'] = 're';
+  const r = reelDe(); r.robots.push('.github/r.yml'); r.fichiers.push('robots/v.mjs');
+  assert.match(fautes(i, r, { actions: new Set(['48']), outilsOfferts: ['lire'], lire: (x) => (x === '.github/r.yml' ? 'on: push\n  working-directory: robots\n  run: node v.mjs\n' : '') }).join(), /« robots\/v\.mjs » est « refaite » mais « \.github\/r\.yml », gardé, le charge/);
+});
+
+test('chemin d’import calculé : refusé dans le code de l’appli, un chemin écrit en entier passe', () => {
+  assert.equal(chargeInconnue('api/a.js', 'await import(`./${nom}.js`);'), true);
+  assert.equal(chargeInconnue('api/a.js', 'await import(chemin);'), true);
+  assert.equal(chargeInconnue('api/a.js', "// import(x)\nawait import('./b.js'); await import(`./c.js`);"), false);
+});
+
+test('liste lue par git : fichier neuf vu, fichier ignoré et reste local à la racine laissés de côté, entrée inconnue suivie refusée', () => {
+  const d = mkdtempSync(path.join(tmpdir(), 'inventaire-'));
+  try {
+    const git = (/** @type {string[]} */ ...a) => execFileSync('git', a, { cwd: d, stdio: 'ignore' });
+    for (const x of ['api', 'public', 'lib', '.github/workflows']) mkdirSync(path.join(d, x), { recursive: true });
+    const poser = (/** @type {string} */ f, t = '') => writeFileSync(path.join(d, f), t);
+    git('init'); poser('.gitignore', 'api/ignore.js\n'); poser('vercel.json', JSON.stringify({ rewrites: [{ source: '/a', destination: '/a.html' }], schedules: { matin: {} } }));
+    poser('api/é.js'); poser('api/ote.js'); poser('public/a.html'); poser('lib/x.js'); poser('.github/workflows/r.yml');
+    git('add', '-A'); rmSync(path.join(d, 'api/ote.js'));
+    poser('api/neuf.js'); poser('api/ignore.js'); poser('brouillon.txt');
+    const r = existant(d, []);
+    assert.deepEqual(r.fichiers, ['api/neuf.js', 'api/é.js', 'public/a.html']);
+    assert.deepEqual(r.inconnus, ['lib']);
+    assert.deepEqual(r.robots, ['.github/workflows/r.yml', 'vercel:matin']);
+    assert.deepEqual(r.ecrans, ['/a', 'public/a.html']);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('statuts corrigés à la relecture 2 : gardés', () => {
+  const inv = JSON.parse(lire('config/inventaire.json')), statut = (/** @type {string} */ c) => inv.raisons[c].statut;
+  for (const f of ['api/_doublons.js', 'api/_collecte_audit.js', 'scripts/audit-collecte.mjs']) assert.equal(statut(inv.fichiers[f]), 'gardée', f);
+  assert.equal(statut(inv.robots['.github/workflows/bilan-nuit.yml']), 'gardée');
 });

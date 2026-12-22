@@ -1,50 +1,71 @@
 // Feuille de route, action 67 : inventaire de l'existant (fichiers de code, écrans, robots, outils du connecteur), chacun avec
 // son statut « gardée », « refaite » ou « abandonnée » et sa raison, dans config/inventaire.json. tests/inventaire.test.js bloque
-// tout élément absent ou sans statut. Lecture seule.
+// tout élément absent ou sans statut, et tout fichier gardé qui en charge un autre promis au retrait. Lecture seule.
 // Usage : node scripts/inventaire.mjs  → compte par statut, puis ce qui reste à retirer.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const DOSSIERS = ['api', 'compta', 'public', 'robots', 'pc', 'scripts', 'outils'];
+export const DOSSIERS = ['api', 'compta', 'public', 'robots', 'pc', 'scripts', 'outils', 'supabase'];
 export const FAMILLES = ['fichiers', 'ecrans', 'robots', 'outils'];
 export const STATUTS = ['gardée', 'refaite', 'abandonnée'];
-const CODE = /\.(js|mjs|cjs|html|css|sh|py|ps1|bat)$/;
+const CODE = /\.(js|mjs|cjs|html|css|sh|py|ps1|bat|ts)$/;
 /** fichiers des dossiers suivis qui ne sont pas du code (images, réglages, textes) */
-const PAS_CODE = /\.(json|txt|png|svg|webmanifest)$/;
+const PAS_CODE = /\.(json|txt|png|svg|webmanifest|toml)$/;
 /** reste de la racine, hors inventaire : tests, documents, réglages (aucun code de l'appli) ; une entrée nouvelle est une faute */
-export const RACINE_HORS = ['.claude', '.codegraph', '.git', '.github', '.gitignore', 'CLAUDE.md', 'README.md', 'config', 'docs', 'eslint.config.js', 'graphify-out',
-  'node_modules', 'package-lock.json', 'package.json', 'reports', 'research_notes', 'skills-a-installer', 'tests', 'tsconfig.json', 'vercel.json'];
+export const RACINE_HORS = ['.claude', '.github', '.gitignore', 'CLAUDE.md', 'README.md', 'config', 'docs', 'eslint.config.js', 'package-lock.json',
+  'package.json', 'reports', 'research_notes', 'skills-a-installer', 'tests', 'tsconfig.json', 'vercel.json'];
 
-/** @param {string} racine @param {string} dir @returns {string[]} */
-function lister(racine, dir) {
-  return fs.readdirSync(path.join(racine, dir), { withFileTypes: true }).flatMap((e) => {
-    if (e.name === 'node_modules') return [];
-    const p = `${dir}/${e.name}`;
-    return e.isDirectory() ? lister(racine, p) : [p];
-  });
+/** Fichiers du dépôt vus par git : ni les fichiers ignorés ni les restes d'un essai local ne comptent.
+ * @param {string} racine @param {boolean} nouveaux compter aussi les fichiers pas encore ajoutés @returns {string[]} */
+function lister(racine, nouveaux) {
+  return execFileSync('git', ['ls-files', '-z', '-c', ...(nouveaux ? ['-o', '--exclude-standard'] : [])], { cwd: racine, encoding: 'utf8', maxBuffer: 1 << 26 })
+    .split('\0').filter((f) => f && fs.existsSync(path.join(racine, f)));
 }
 
-/** Fichiers de code chargés à coup sûr par un fichier : import en tête (pas les import() à la demande), balises d'une page.
- * @param {string} f @param {string} texte @returns {string[]} */
+const SCRIPT = /\.(m?js|cjs|ts)$/, LANCEUR = /\.(ya?ml|sh|bat|ps1|py)$/;
+const uniques = (/** @type {string[]} */ l) => [...new Set(l)];
+
+/** Fichiers qu'un fichier charge : `direct` (il casse dès leur retrait) et `demande` (import() au moment de s'en servir).
+ * Lu dans le texte, tous les appels d'une ligne compris ; un chemin cité en commentaire peut compter en trop, jamais en moins.
+ * @param {string} f @param {string} texte @returns {{ direct: string[], demande: string[] }} */
 export function charges(f, texte) {
-  if (f.endsWith('.html')) return [...texte.matchAll(/(?:src|href)="\/?([\w./-]+\.(?:js|css))(?:\?[^"]*)?"/g)].map((m) => `public/${m[1]}`);
-  if (!/\.(m?js|cjs)$/.test(f)) return [];
-  return [...texte.matchAll(/^\s*(?:import|export)\b[^;'"]*?['"](\.[^'"?]+)/gm)].map((m) => path.posix.join(path.posix.dirname(f), m[1]));
+  const depuis = (/** @type {string} */ c) => path.posix.normalize(c.startsWith('/') ? `public${c}` : `${path.posix.dirname(f)}/${c}`);
+  const trouver = (/** @type {RegExp} */ re) => [...texte.matchAll(re)].map((m) => m[1]);
+  /** @type {string[]} */ const direct = [], /** @type {string[]} */ demande = [];
+  if (SCRIPT.test(f) || f.endsWith('.html')) {
+    direct.push(...trouver(/\b(?:from|import)\s*['"`](\.{0,2}\/[^'"`?]+)/g).map(depuis), ...trouver(/\breq(?:uire)?\(\s*['"`](\.{1,2}\/[^'"`?]+)/g).map(depuis));
+    demande.push(...trouver(/\bimport\(\s*(?:\/\*.*?\*\/\s*)?['"`](\.{0,2}\/[^'"`?]+)/g).map(depuis));
+  }
+  // page ou script d'écran : balise, script ajouté à la volée, travailleur
+  if (f.startsWith('public/')) direct.push(...trouver(/['"`]([\w./-]+\.(?:js|css))(?:\?[^'"`]*)?['"`]/g).map(depuis).filter((c) => !demande.includes(c)));
+  if (LANCEUR.test(f)) { // robot ou script : fichiers du dépôt qu'il lance (lignes de commentaire à part)
+    const lignes = texte.split('\n').filter((l) => !/^\s*(#|::|rem\b)/i.test(l)).join('\n').replaceAll('\\', '/');
+    direct.push(...[...lignes.matchAll(new RegExp(`(?:^|[\\s"'=:/])((?:${DOSSIERS.join('|')})/[\\w./-]+\\.(?:m?js|cjs|sh|py|ps1))`, 'gm'))].map((m) => m[1]));
+    // nom seul (« node ohm.mjs ») : à côté du lanceur, ou dans le dossier où il se place
+    const places = [path.posix.dirname(f), ...[...lignes.matchAll(/(?:working-directory:|\bcd)\s+["']?(?:\.\/)?([\w-]+(?:\/[\w-]+)*)/g)].map((m) => m[1])];
+    for (const m of lignes.matchAll(/(?:^|[\s"'%=])(?:%~dp0|\.\/)?([\w-]+\.(?:m?js|cjs|sh|py|ps1))\b/gm)) direct.push(...places.map((d) => `${d}/${m[1]}`));
+  }
+  return { direct: uniques(direct), demande: uniques(demande).filter((c) => !direct.includes(c)) };
 }
+
+/** Un import() dont le chemin est calculé ne se contrôle pas : refusé dans le code de l'appli. @param {string} f @param {string} texte */
+export const chargeInconnue = (f, texte) => SCRIPT.test(f) && !f.startsWith('scripts/')
+  && /\bimport\(\s*(?!\s*(?:\/\*.*?\*\/\s*)?(?:'|"|`[^`$]*`|\)))/.test(texte.replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, ''));
 
 /** Ce qui existe vraiment dans le dépôt. Les tâches Windows du PC (« pc:… ») ne se lisent pas d'ici : non comparées.
  * @param {string} racine @param {string[]} outils noms des outils définis pour le connecteur (retirés compris) */
 export function existant(racine, outils) {
   const vercel = JSON.parse(fs.readFileSync(path.join(racine, 'vercel.json'), 'utf8'));
-  const pages = fs.readdirSync(path.join(racine, 'public')).filter((f) => f.endsWith('.html')).map((f) => `public/${f}`);
   const adresses = vercel.rewrites.filter((/** @type {any} */ r) => /\.html$/.test(r.destination)).map((/** @type {any} */ r) => r.source);
-  const tous = DOSSIERS.flatMap((d) => lister(racine, d));
+  const suivis = lister(racine, false), dossier = (/** @type {string} */ f) => f.split('/')[0];
+  const tous = lister(racine, true).filter((f) => DOSSIERS.includes(dossier(f)) && f.includes('/'));
   return {
-    inconnus: [...fs.readdirSync(racine).filter((x) => !DOSSIERS.includes(x) && !RACINE_HORS.includes(x)), ...tous.filter((f) => !CODE.test(f) && !PAS_CODE.test(f))].sort(),
+    inconnus: [...uniques(suivis.map(dossier)).filter((x) => !DOSSIERS.includes(x) && !RACINE_HORS.includes(x)), ...tous.filter((f) => !CODE.test(f) && !PAS_CODE.test(f))].sort(),
     fichiers: tous.filter((f) => CODE.test(f)).sort(),
-    ecrans: [...pages, ...adresses].sort(),
-    robots: [...lister(racine, '.github/workflows'), ...vercel.crons.map((/** @type {any} */ c) => `vercel:${c.path}`)].sort(),
+    ecrans: [...tous.filter((f) => /^public\/[^/]+\.html$/.test(f)), ...adresses].sort(),
+    robots: [...suivis.filter((f) => f.startsWith('.github/workflows/')), ...(vercel.crons || []).map((/** @type {any} */ c) => `vercel:${c.path}`), ...Object.keys(vercel.schedules || {}).map((n) => `vercel:${n}`)].sort(),
     outils: [...outils].sort()
   };
 }
@@ -72,11 +93,20 @@ export function fautes(inv, reel, o) {
     if (r.statut === 'refaite' && !o.actions.has(String(r.action))) f.push(`raison « ${cle} » : « refaite » sans action de la feuille de route (${r.action})`);
   }
   for (const x of reel.inconnus || []) f.push(`« ${x} » : ni un dossier suivi, ni une entrée connue (DOSSIERS, RACINE_HORS ou extensions de scripts/inventaire.mjs)`);
-  const statut = (/** @type {string} */ x) => (raisons[(inv.fichiers || {})[x]] || {}).statut;
-  for (const x of reel.fichiers) {
+  const statut = (/** @type {string} */ x) => (raisons[(inv.fichiers || {})[x] || (inv.robots || {})[x]] || {}).statut;
+  const promis = (/** @type {string} */ c) => ['refaite', 'abandonnée'].includes(statut(c)), liens = inv.liensACouper || {}, liensVus = new Set();
+  for (const x of [...reel.fichiers, ...reel.robots.filter((r) => r.startsWith('.github/'))]) {
     if (statut(x) !== 'gardée') continue;
-    for (const c of charges(x, o.lire(x))) if (['refaite', 'abandonnée'].includes(statut(c))) f.push(`fichiers : « ${c} » est « ${statut(c)} » mais « ${x} », gardé, le charge`);
+    const texte = o.lire(x), { direct, demande } = charges(x, texte);
+    if (chargeInconnue(x, texte)) f.push(`fichiers : « ${x} » charge un fichier dont le nom est calculé : écrire le chemin en entier`);
+    for (const c of direct.filter(promis)) f.push(`fichiers : « ${c} » est « ${statut(c)} » mais « ${x} », gardé, le charge`);
+    for (const c of demande.filter(promis)) {
+      const l = `${x} → ${c}`;
+      liensVus.add(l);
+      if (String(liens[l] || '').trim().length < 15) f.push(`liensACouper : « ${l} » : « ${c} » est « ${statut(c)} » mais chargé à la demande par un fichier gardé : écrire ce qu'il faut faire avant son retrait`);
+    }
   }
+  for (const l of Object.keys(liens)) if (!liensVus.has(l)) f.push(`liensACouper : « ${l} » n'existe plus : enlever sa ligne`);
   for (const [x, cle] of Object.entries(inv.ecrans || {})) if (x.startsWith('public/') && (inv.fichiers || {})[x] !== cle) f.push(`ecrans : « ${x} » n'a pas la même raison que son fichier`);
   const vus = new Set();
   for (const fam of FAMILLES) {
