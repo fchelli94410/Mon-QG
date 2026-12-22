@@ -38,3 +38,12 @@ test('B26-3 : compte imprimé sans écriture listé ; sans config soldes : aucun
   r = inventaireEntite({ an: 2030, ecritures: [], refus: 0, comptesTotalLu: [], ecartsGl: 0, cfg: { journaux: ['OD'], rubriques: [] } });
   assert.equal(r.soldes, undefined); assert.equal(r.compteurs.soldes, undefined);
 });
+
+test('B26-6 (lot B2-3-2c) : état « lue », état inconnu ou absent jamais lu « introuvable », fouille sans date', () => {
+  assert.match(RAISONS_INVENTAIRE.soldePiece('lue', 'h', 'd'), /^pièce lue, solde non encore prouvé/);
+  for (const etat of ['trouve', undefined, '']) {
+    const r = RAISONS_INVENTAIRE.soldePiece(etat, 'p', 'd');
+    assert.ok(!/introuvable \(fouille/.test(r), String(etat)); assert.match(r, /non reconnu/);
+  }
+  assert.match(RAISONS_INVENTAIRE.soldePiece('introuvable', 'p', undefined), /fouille du date non notée/);
+});

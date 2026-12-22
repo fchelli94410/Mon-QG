@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-2c",
+  "objet": "état de pièce inconnu jamais « introuvable », texte du compte titres (MOYEN reportés)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent af146c6b4d5296b14 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "650abf752063694a017c45d9d2fea5a6e9c2e386",
+  "relu": "7a5d3eb161681d6b9012cba8dc846391f445de6c",
+  "rapport": "docs/lots/LOT-FCI-B2-3-2c-relecture.md",
+  "rapport_sha256": "95a8939b1505e1f8d41c9e9ff5b289adfbaad1a6d6f4e7053a4e7879aebcada3"
+}
