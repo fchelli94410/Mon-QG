@@ -38,7 +38,7 @@ test('C2-2c4-2 : assurance, charges sociales ou compte de l\'exploitant (et leur
 });
 
 test('C2-2c4-3 : stock, achat ou vente : 399 à prouver, cotisations justes', () => {
-  for (const n of ['370000', '601000', '607000', '707000', '700000']) {
+  for (const n of ['370000', '601000', '607000', '707000', '706000']) {
     const c = run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]));
     assert.equal(c['2033-D|399'].statut, 'a-prouver', n);
     for (const id of COTIS) assert.equal(c[id].statut, 'juste', `${n} ${id}`);
