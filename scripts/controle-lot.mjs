@@ -71,7 +71,7 @@ const CONTROLES = ['etapes_avant', 'fichiers_libres', 'donnees_acces', 'risques'
 // Lot lancement-24b (22/12, Franck : « la vraie raison, pour qu'on la corrige ») : cas réels, pannes possibles, avis avant le code.
 const PANNES = ['reponse_illisible', 'service_sature', 'donnee_absente'];
 // « à remplir » n'est le marqueur du modèle qu'en début de texte (relecture 24b : une phrase normale peut contenir ces mots)
-const ecrit = (t) => typeof t === 'string' && !!t.trim() && !/^[àa] remplir/i.test(t.trim().normalize('NFC'));
+const ecrit = (t) => typeof t === 'string' && !!t.trim() && !/^[\s«"“'’]*[àa] remplir/i.test(t.trim().normalize('NFC'));
 const rempli = (t) => ecrit(t) && t.trim().length >= 15;
 const listeDe = (x) => (Array.isArray(x) ? x : []);
 const texte = (t) => (typeof t === 'string' ? t.trim() : '');
@@ -224,13 +224,14 @@ export function defautsMethode({ fiche, enLigne, lot, touchees }) {
   }).map((id) => `règle « ${id} » : déjà en vigueur, changée ou retirée par ce lot. Écrire dans « changements_methode » { id, raison, effet } (effet : où il est chiffré, sans montant réel, dépôt public)`);
 }
 const DEPENDANCES = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+const VERSION_EXACTE = /^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/, VERSION_BORNEE = /^[~^]\d+(?:\.\d+){0,2}(?:-[\w.-]+)?$/;
 /** Bibliothèques d'un package.json : nom et version demandée. @param {any} p @returns {Map<string, string>} */
 const outilsDe = (p) => new Map(DEPENDANCES.flatMap((k) => Object.entries(p?.[k] || {}).map(([n, v]) => /** @type {[string, string]} */ ([n, String(v)]))));
 /**
  * 58 : bibliothèque ajoutée, avec sa raison d'être et une version fixée (exacte, ou « ^ » et « ~ » avec le package-lock.json voisin).
- * @param {{ fiche: any, fichier: string, lot: any, verrou: any, nouveaux: string[] }} o @returns {string[]}
+ * @param {{ fiche: any, fichier: string, lot: any, verrou: any, nouveaux: string[], changes?: string[] }} o @returns {string[]}
  */
-export function defautsOutils({ fiche, fichier, lot, verrou, nouveaux }) {
+export function defautsOutils({ fiche, fichier, lot, verrou, nouveaux, changes = [] }) {
   /** @type {string[]} */ const d = [];
   const versions = outilsDe(lot);
   for (const nom of nouveaux) {
@@ -238,14 +239,18 @@ export function defautsOutils({ fiche, fichier, lot, verrou, nouveaux }) {
     const manque = [['utilite', rempli], ['licence', ecrit], ['entretien', rempli]].filter(([k, bon]) => !(/** @type {any} */ (bon))(o?.[/** @type {string} */ (k)])).map(([k]) => k);
     if (manque.length) d.push(`${fichier} : bibliothèque ajoutée « ${nom} », à écrire dans « outils_ajoutes » { nom, utilite, licence, entretien } (manque : ${manque.join(', ')})`);
     const v = versions.get(nom) || '';
-    if (!/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(v) && !(/^[~^]\d+(?:\.\d+){0,2}(?:-[\w.-]+)?$/.test(v) && verrou?.packages?.[`node_modules/${nom}`]?.version)) d.push(`${fichier} : version de « ${nom} » pas fixée (« ${v} ») : version exacte, ou « ^ » avec package-lock.json à jour`);
+    // le verrou répond bien à cette demande (et pas une version amenée par une autre bibliothèque)
+    const verrouillee = VERSION_BORNEE.test(v) && verrou?.packages?.[`node_modules/${nom}`]?.version && outilsDe(verrou.packages['']).get(nom) === v;
+    if (!VERSION_EXACTE.test(v) && !verrouillee) d.push(`${fichier} : version de « ${nom} » pas fixée (« ${v} ») : version exacte, ou « ^ » avec package-lock.json à jour`);
   }
+  // bibliothèque déjà en ligne : seule la demande changée par ce lot est regardée (adresse git ou URL, « * », « latest »)
+  for (const nom of changes) if (!VERSION_EXACTE.test(versions.get(nom) || '') && !VERSION_BORNEE.test(versions.get(nom) || '')) d.push(`${fichier} : version de « ${nom} » pas fixée (« ${versions.get(nom)} »)`);
   return d;
 }
 /** Lignes de code d'un fichier de contrôles, sans commentaires ni lignes vides. @param {string} t */
 export const lignesUtiles = (t) => t.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, '').split('\n').filter((x) => x.trim() && !/^\s*\/\//.test(x)).length;
 /** Le texte nomme ce fichier (nom entier, pas la fin d'un autre nom). @param {any} t @param {string} f */
-const cite = (t, f) => rempli(t) && t.split(/[\s,;:()«»"'`]+/).some((x) => x.split('/').pop() === f.split('/').pop());
+const cite = (t, f) => rempli(t) && t.split(/[\s,;:()«»"'`]+/).some((x) => x.replace(/\.$/, '').split('/').pop() === f.split('/').pop());
 /** Les groupes de critères, pour le journal : ce qui est contrôlé ici, et ce qui ne l'est pas. @param {string|null} brut @returns {string[]} */
 export function groupesCriteres(brut) {
   let l = null;
@@ -257,7 +262,7 @@ export function groupesCriteres(brut) {
   return [
     dit('recette', 'Critères contrôlés à cette étape'),
     ...[...limites].map(([m, ids]) => `  limite ${ids.join(', ')} : ${m}`),
-    dit('tests', 'Critères contrôlés par npm test, à l’étape suivante'),
+    dit('tests', 'Critères contrôlés par npm test ou les tests d’écran, aux étapes suivantes'),
     dit('comptes', 'PAS contrôlés ici', ', portent sur les comptes eux-mêmes'),
     ...(de('bientôt').length ? [dit('bientôt', 'PAS contrôlés', ', pas encore codés')] : []),
     dit('relecteur', 'PAS contrôlés par un programme', ', au relecteur indépendant'),
@@ -380,34 +385,47 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   const societes = [...new Set([principale, 'HEAD'].flatMap((c) => { try { return Object.keys(JSON.parse(String(contenu(c, 'config/gestion.json'))).societes); } catch { return []; } }))].filter((x) => /^[\w-]+$/.test(x));
   const EST_TEST = /^tests\/.+\.(?:test\.js|mjs)$/, EST_PROGRAMME = /^(?!tests\/|docs\/).+\.(?:js|mjs|cjs|py|html|sh)$/;
   const lireJson = (c, f) => { try { return JSON.parse(String(contenu(c, f))); } catch { return null; } };
+  const lancesPar = (c) => String(lireJson(c, 'package.json')?.scripts?.test || '').match(/tests\/[\w.*-]+/g) || [];
   const nomsDe = (c, f) => outilsDe(c ? lireJson(c, f) : null);
   const reglesDe = (t) => { try { return new Map(JSON.parse(t).choix.filter((x) => x && typeof x === 'object').map((x) => [String(x.id), JSON.stringify(x)])); } catch { return new Map(); } };
   for (const r of relus) {
     if (avantCriteres.includes(r) || !taille.get(r)) continue;
     const dire = (m) => erreurs.push(`${r.fiche} : ${m}`);
-    const siens = commitsDe(r).filter((c) => possede(r, c)), touches = new Set(), regles = new Set(), bilan = new Map(), suite = !avantCriteres2.includes(r), outils = new Map();
+    const siens = commitsDe(r).filter((c) => possede(r, c)), touches = new Set(), regles = new Set(), bilan = new Map(), suite = !avantCriteres2.includes(r), outils = new Map(), methodes = new Set(), pages = new Set(), plusLances = new Set();
     let testAjoute = false;
     for (const c of siens) {
-      const p = parents(c), fusion = p.length > 1, b = fusion ? git('merge-base', p[0], p[1]) : null;
+      const p = parents(c), fusion = p.length > 1, b = fusion && ok('merge-base', p[0], p[1]) ? git('merge-base', p[0], p[1]) : null;
       for (const f of (parCommit.find((x) => x.c === c)?.f || [])) {
         touches.add(f);
+        if (/^public\/.+\.html?$/i.test(f) && blob(c, f) !== null && p.every((x) => blob(x, f) === null)) pages.add(f);
         if (EST_TEST.test(f)) {
-          const n = (x) => { const t = x ? contenu(x, f) : null; const k = compterTests(t || ''); return { ...k, fichier: t === null ? 0 : 1, lignes: suite && t && !k.tests && f.endsWith('.mjs') ? lignesUtiles(t) : 0 }; }, apres = n(c), avant1 = n(p[0]), avant2 = fusion ? n(p[1]) : null, socle = fusion ? n(b) : null;
+          const n = (x) => { const t = x ? contenu(x, f) : null; return { ...compterTests(t || ''), fichier: t === null ? 0 : 1, lignes: suite && t && f.endsWith('.mjs') ? lignesUtiles(t) : 0 }; }, apres = n(c), avant1 = n(p[0]), avant2 = fusion ? n(p[1]) : null, socle = fusion ? n(b) : null;
           const ecart = (k) => apres[k] - (avant2 && socle ? avant1[k] + avant2[k] - socle[k] : avant1[k]);
-          const t = bilan.get(f) || { tests: 0, sautes: 0, fichier: 0, lignes: 0 };
-          bilan.set(f, { tests: t.tests + ecart('tests'), sautes: t.sautes + ecart('sautes'), fichier: t.fichier + ecart('fichier'), lignes: t.lignes + ecart('lignes') });
+          const t = bilan.get(f) || { tests: 0, sautes: 0, fichier: 0, lignes: 0, sansTest: false };
+          bilan.set(f, { tests: t.tests + ecart('tests'), sautes: t.sautes + ecart('sautes'), fichier: t.fichier + ecart('fichier'), lignes: t.lignes + ecart('lignes'), sansTest: t.sansTest || !avant1.tests });
           if (!fusion && Number(git('diff-tree', '--root', '--no-commit-id', '--numstat', '-r', c, '--', f).split('\t')[0]) > 0) testAjoute = true;
         }
         if (suite && /(?:^|\/)package\.json$/.test(f)) {
-          const connus = [...p, b].map((x) => nomsDe(x, f));
-          outils.set(f, new Set([...(outils.get(f) || []), ...[...nomsDe(c, f).keys()].filter((n) => !connus.some((m) => m.has(n)))]));
+          // ce que ce commit ajoute ou change lui-même, comparé à ses parents
+          const connus = p.map((x) => nomsDe(x, f)), vus = outils.get(f) || new Set();
+          for (const [n, v] of nomsDe(c, f)) if (!connus.some((m) => m.get(n) === v)) vus.add(n);
+          outils.set(f, vus);
+          if (f === 'package.json') {
+            const ici = lancesPar(c), socle = b ? lancesPar(b) : [], chez = p.map(lancesPar);
+            // fusion : un fichier retiré par un seul des deux côtés est bien retiré, ce n'est pas elle qui l'enlève
+            for (const x of chez.flat()) if (!ici.includes(x) && (chez.every((l) => l.includes(x)) || !socle.includes(x))) plusLances.add(x);
+          }
         }
         if (f === JOURNAL) {
-          const apres = reglesDe(contenu(c, f)), un = reglesDe(p[0] ? contenu(p[0], f) : null), deux = fusion ? reglesDe(contenu(p[1], f)) : un, socle = fusion ? reglesDe(contenu(b, f)) : un;
+          const apres = reglesDe(contenu(c, f)), un = reglesDe(p[0] ? contenu(p[0], f) : null), deux = fusion ? reglesDe(contenu(p[1], f)) : un, socle = fusion ? reglesDe(b ? contenu(b, f) : null) : un;
           for (const id of new Set([...apres.keys(), ...un.keys(), ...deux.keys()])) {
             const [s, x, y] = [socle, un, deux].map((m) => m.get(id));
             const attendu = x === s ? y : (y === s || x === y) ? x : null;
-            if (apres.get(id) !== attendu) regles.add(id);
+            if (apres.get(id) === attendu) continue;
+            regles.add(id);
+            // méthode changée par ce commit-ci (et non par un autre lot de la même recette)
+            const versRegle = (t) => (t ? [JSON.parse(t)] : []);
+            if (suite && (attendu === null ? [x, y] : [attendu]).some((t) => defautsMethode({ fiche: null, enLigne: versRegle(t), lot: versRegle(apres.get(id)), touchees: [id] }).length)) methodes.add(id);
           }
         }
       }
@@ -424,27 +442,27 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
       for (const k of ['auteur', 'relecteur']) if (!ecrit(r.l[k])) dire(`« ${k} » à remplir`);
       if (touches.has(JOURNAL)) {
         const [enLigne, lot] = [principale, 'HEAD'].map((c) => (blob(c, JOURNAL) === null ? [] : lireJson(c, JOURNAL)?.choix));
-        if (!journalSain(lot)) { if (!calcul) dire(`${JOURNAL} illisible (ou règle sans identifiant, ou identifiant en double)`); }
-        else if (!Array.isArray(enLigne)) { if (!listeDe(r.l.changements_methode).some((x) => x?.id === 'journal' && rempli(x.raison) && rempli(x.effet))) dire(`${JOURNAL} illisible en ligne : règles changées pas contrôlables, le dire dans « changements_methode » avec id « journal »`); }
-        else for (const m of defautsMethode({ fiche: r.l, enLigne, lot, touchees: [...regles] })) dire(m);
+        // journal du lot illisible : déjà refusé par defautsRegles
+        if (journalSain(lot) && !Array.isArray(enLigne)) { if (!listeDe(r.l.changements_methode).some((x) => x?.id === 'journal' && rempli(x.raison) && rempli(x.effet))) dire(`${JOURNAL} illisible en ligne : règles changées pas contrôlables, le dire dans « changements_methode » avec id « journal »`); }
+        else if (journalSain(lot)) for (const m of defautsMethode({ fiche: r.l, enLigne, lot, touchees: [...regles].filter((id) => methodes.has(id)) })) dire(m);
       }
-      for (const f of touches) if (/^public\/.+\.html$/.test(f) && blob(principale, f) === null && blob('HEAD', f) !== null && !cite(r.l.maquettes, f)) dire(`${f} : écran ajouté, à écrire dans « maquettes » avec le nom du fichier : la maquette et l’accord de Franck, ou la raison de ne pas en avoir`);
+      for (const f of pages) if (blob(principale, f) === null && blob('HEAD', f) !== null && !cite(r.l.maquettes, f)) dire(`${f} : écran ajouté, à écrire dans « maquettes » avec le nom du fichier : la maquette et l’accord de Franck, ou la raison de ne pas en avoir`);
       for (const [f, noms] of outils) {
         if (blob('HEAD', f) === null) continue;
         const lot = lireJson('HEAD', f);
-        if (!lot) { dire(`${f} illisible : bibliothèques ajoutées pas contrôlables`); continue; }
+        if (!lot || Array.isArray(lot)) { dire(`${f} illisible : bibliothèques ajoutées pas contrôlables`); continue; }
         const ici = outilsDe(lot), enLigne = nomsDe(principale, f);
-        for (const m of defautsOutils({ fiche: r.l, fichier: f, lot, verrou: lireJson('HEAD', f.replace(/package\.json$/, 'package-lock.json')), nouveaux: [...noms].filter((n) => ici.has(n) && !enLigne.has(n)) })) dire(m);
+        for (const m of defautsOutils({ fiche: r.l, fichier: f, lot, verrou: lireJson('HEAD', f.replace(/package\.json$/, 'package-lock.json')), nouveaux: [...noms].filter((n) => ici.has(n) && !enLigne.has(n)), changes: [...noms].filter((n) => enLigne.has(n) && ici.has(n) && ici.get(n) !== enLigne.get(n)) })) dire(m);
       }
-      if (outils.has('package.json')) {
-        const lances = (c) => String(lireJson(c, 'package.json')?.scripts?.test || '').match(/tests\/[\w.*-]+/g) || [], ici = lances('HEAD');
-        for (const f of new Set(lances(principale))) if (!ici.includes(f) && !cite(r.l.tests_retires, f)) dire(`${f} : plus lancé par « npm test » : raison à écrire dans « tests_retires », avec le nom du fichier`);
+      if (plusLances.size) {
+        const ici = lancesPar('HEAD');
+        for (const f of new Set(lancesPar(principale))) if (plusLances.has(f) && !ici.includes(f) && !cite(r.l.tests_retires, f)) dire(`${f} : plus lancé par « npm test » : raison à écrire dans « tests_retires », avec le nom du fichier`);
       }
     }
     if ([...touches].some((f) => EST_PROGRAMME.test(f)) && !testAjoute && !rempli(r.l.sans_test)) dire('programme changé sans aucun test ajouté ni changé : ajouter un test, ou écrire la raison dans « sans_test »');
     for (const [f, t] of bilan) {
-      // fichier de contrôles sans « test( » : ses lignes de code comptent, sauf s'il est passé à de vrais tests
-      const lignes = t.tests <= 0 && t.lignes < 0;
+      // fichier de contrôles qui n'avait aucun « test( » : ses lignes de code comptent, même s'il en a reçu un depuis
+      const lignes = t.sansTest && t.lignes < 0;
       if (t.tests >= 0 && t.sautes <= 0 && t.fichier >= 0 && !lignes) continue;
       if (!cite(r.l.tests_retires, f)) dire(`${f} : ${t.fichier < 0 ? 'fichier de tests retiré' : t.tests < 0 ? `${-t.tests} test(s) retiré(s)` : t.sautes > 0 ? `${t.sautes} test(s) sauté(s) en plus` : `${-t.lignes} ligne(s) de contrôle en moins`} : raison à écrire dans « tests_retires », avec le nom du fichier (fichier renommé : le dire aussi)`);
     }

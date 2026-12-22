@@ -38,7 +38,7 @@ test('C23 : règle pas encore validée, complétée sans changer la méthode, ou
 });
 
 const outils = (dep, { champ = 'dependencies', verrou = null, dit = [] } = {}) => defautsOutils({ fiche: { outils_ajoutes: dit }, fichier: 'pc/package.json', lot: { [champ]: { lib: dep } }, verrou, nouveaux: ['lib'] }).join('\n');
-const VERROU = { packages: { 'node_modules/lib': { version: '1.2.3' } } };
+const VERROU = { packages: { '': { dependencies: { lib: '^1.2.3' } }, 'node_modules/lib': { version: '1.2.3' } } };
 const DIT = [{ nom: 'lib', utilite: 'lit les fichiers PDF scannés', licence: 'MIT', entretien: 'dernière version il y a un mois' }];
 
 test('58 : outil ajouté = utilité, licence, entretien écrits et version fixée', () => {
@@ -49,6 +49,7 @@ test('58 : outil ajouté = utilité, licence, entretien écrits et version fixé
   assert.match(outils('^1.2.3', { dit: DIT }), /version/);
   assert.match(outils('^1.2.3', { dit: DIT, verrou: { packages: {} } }), /version/);
   for (const v of ['*', 'latest', '', 'git+https://exemple.fr/lib.git', 'https://exemple.fr/lib.tgz', 'autre/lib']) assert.match(outils(v, { dit: DIT, verrou: VERROU }), /version/, v);
+  assert.match(outils('^9.0.0', { dit: DIT, verrou: VERROU }), /version/, 'verrou pas à jour');
   assert.match(outils('*', { champ: 'optionalDependencies', dit: DIT }), /version/);
 });
 
@@ -64,6 +65,7 @@ test('recette : écran ajouté sans maquette = refusé ; maquette d’un autre �
   assert.match(e, /public\/neuf\.html.*maquettes/); assert.doesNotMatch(e, /vieux\.html/);
   assert.match(r.finir(c, { maquettes: 'autre-neuf.html : oui de Franck le 22/12/2026' }), /public\/neuf\.html/);
   assert.equal(r.finir(c, { maquettes: 'neuf.html : oui de Franck le 22/12/2026, dans le fil Scans' }), '');
+  assert.equal(r.finir(c, { maquettes: 'oui de Franck le 22/12/2026 pour neuf.html.' }), '', 'point final collé au nom');
 });
 
 test('recette : méthode comptable changée = refusée sans raison ; journal illisible = refus nommé', () => {
@@ -84,6 +86,7 @@ test('recette : bibliothèque ajoutée = contrôlée ; déplacée, retirée ou m
   c = r.commit({ 'robots/package.json': paquet({ dependencies: { lib: '1.2.3' } }) });
   assert.match(r.finir(c), /robots\/package\.json.*« lib »/);
   assert.equal(r.finir(c, { outils_ajoutes: DIT }), '');
+  for (const illisible of ['[]\n', 'null\n']) assert.match(r.finir(r.commit({ 'robots/package.json': illisible }), { outils_ajoutes: DIT }), /robots\/package\.json illisible/, illisible);
   c = r.commit({ 'robots/package.json': '{"dependencies":\n' });
   assert.match(r.finir(c, { outils_ajoutes: DIT }), /robots\/package\.json illisible/);
 });
@@ -124,6 +127,7 @@ test('recette : fusion à plus de 2 parents = refusée même relue ; auteur ou r
   const q = nouveau();
   const c = q.commit({ 'api/a.js': '2\n', 'tests/a.test.js': TROIS });
   assert.match(q.finir(c, { relecteur: 'À REMPLIR' }), /relecteur/);
+  assert.match(q.finir(c, { relecteur: '« À REMPLIR »' }), /« relecteur » à remplir/);
   assert.match(q.finir(c, { auteur: 'A remplir : nom du fil' }), /auteur/);
 });
 
@@ -141,4 +145,64 @@ test('affichage : les 5 critères « bientôt » sont contrôlés, leurs limites
   for (const id of ['C23', '46', '58']) { assert.equal(de(id).controle, 'recette', id); assert.ok(de(id).limite, id); }
   for (const id of ['60', '71']) assert.equal(de(id).controle, 'tests', id);
   assert.equal(groupesCriteres(brut).some((g) => /pas encore codés/.test(g)), false, 'groupe vide pas affiché');
+});
+
+// ——— relecture de criteres-2 : lots groupés dans une même recette, main qui avance, contournements
+/** un lot d'un autre fil, encore en recette : ses changements sont dans l'historique d'avant la base de ce lot. */
+const apresUnAutre = (enLigne, autre) => {
+  const r = depot({ enLigne: { [MARQUE]: '{}\n', ...enLigne } });
+  const base = r.commit({ 'tests/autre.test.js': "test('z', f);\n", ...autre });
+  r.lancer();
+  // la fiche de l'autre lot n'est pas écrite ici : seules les erreurs de LOT-1 sont regardées
+  return { ...r, juger: (c, champs) => r.finir(c, { base, ...champs }).split('\n').filter((x) => x.startsWith('docs/lots/LOT-1.json')).join('\n') };
+};
+
+test('recette groupée : page, « npm test » et règle changés par un autre lot = rien demandé à celui-ci', () => {
+  let r = apresUnAutre({}, { 'public/n.html': '1\n' });
+  assert.equal(r.juger(r.commit({ 'public/n.html': '2\n', 'tests/a.test.js': TROIS })), '');
+  const avec = { 'tests/v.mjs': 'ok(1);\n', 'package.json': paquet({ scripts: { test: 'node tests/v.mjs' } }) };
+  r = apresUnAutre(avec, { 'package.json': paquet({ scripts: { test: 'node x.js' } }) });
+  assert.equal(r.juger(r.commit({ 'package.json': paquet({ description: 'texte', scripts: { test: 'node x.js' } }), 'tests/a.test.js': TROIS })), '');
+  const R2 = { ...R, choix: 'amortir en bloc' };
+  r = apresUnAutre({ [JOURNAL]: paquet({ choix: [R] }) }, { [JOURNAL]: paquet({ choix: [R2] }) });
+  const c = r.commit({ [JOURNAL]: paquet({ choix: [{ ...R2, passage: 'texte cité' }] }), 'tests/a.test.js': TROIS });
+  assert.doesNotMatch(r.juger(c), /changements_methode/);
+});
+
+test('recette : main a ajouté un fichier à « npm test » depuis le départ du lot = pas compté comme retiré', () => {
+  const r = nouveau({ 'package.json': paquet({ scripts: { test: 'node x.js' } }) });
+  const base = r.g('rev-parse', 'origin/main');
+  const c = r.commit({ 'package.json': paquet({ description: 'texte', scripts: { test: 'node x.js' } }), 'tests/a.test.js': TROIS });
+  r.g('checkout', '-q', '-b', 'autre', base);
+  const main = r.commit({ 'tests/v.mjs': 'ok(1);\n', 'package.json': paquet({ scripts: { test: 'node x.js && node tests/v.mjs' } }) });
+  r.g('checkout', '-q', 'main'); r.g('update-ref', 'refs/remotes/origin/main', main);
+  assert.equal(r.finir(c, { base }), '');
+});
+
+test('recette : tests/*.mjs vidé et remplacé par un seul test( ) = refusé sans raison ; converti sans perdre de lignes = rien', () => {
+  const r = nouveau({ 'tests/v.mjs': 'ok(1);\nok(2);\nok(3);\n' });
+  assert.match(r.finir(r.commit({ 'tests/v.mjs': "test('x', () => {});\n", 'tests/a.test.js': TROIS })), /tests\/v\.mjs.*tests_retires/);
+  assert.equal(r.finir(r.commit({ 'tests/v.mjs': "test('x', () => ok(1));\ntest('y', () => ok(2));\ntest('z', () => ok(3));\n" })), '');
+});
+
+test('recette : bibliothèque déjà en ligne passée à une adresse git = refusée', () => {
+  const r = nouveau({ 'package.json': paquet({ dependencies: { a: '^1.0.0' } }) });
+  const c = r.commit({ 'package.json': paquet({ dependencies: { a: 'git+https://exemple.fr/a.git' } }), 'tests/a.test.js': TROIS });
+  assert.match(r.finir(c), /package\.json : version de « a »/);
+});
+
+test('recette : journal illisible en ligne, réparé par le lot = refus nommé, puis accepté si c’est écrit', () => {
+  const r = nouveau({ [JOURNAL]: '{"choix":[\n' });
+  const c = r.commit({ [JOURNAL]: paquet({ choix: [] }), 'tests/a.test.js': TROIS });
+  const champs = { regles_comptables: 'aucune : fichier réparé seulement' };
+  assert.match(r.finir(c, champs), /illisible en ligne/);
+  assert.equal(r.finir(c, { ...champs, changements_methode: [{ id: 'journal', raison: 'accolade perdue remise', effet: 'aucun, mêmes règles qu’avant' }] }), '');
+});
+
+test('recette : fusion à 3 parents d’un lot commencé avant = pas refusée par ce contrôle', () => {
+  const r = depot(); r.lancer();
+  r.commit({ 'api/a.js': '2\n', 'tests/a.test.js': TROIS });
+  for (const b of ['b1', 'b2']) { r.g('checkout', '-q', '-b', b, 'origin/main'); r.commit({ [`docs/${b}.md`]: 'x\n' }); }
+  r.g('checkout', '-q', 'main'); r.g('merge', '-q', '--no-edit', 'b1', 'b2');
+  assert.equal(r.finir(r.g('rev-parse', 'HEAD')), '');
 });
