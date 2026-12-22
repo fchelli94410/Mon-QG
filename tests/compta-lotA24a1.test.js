@@ -67,7 +67,7 @@ test('A24a1 : part du bien : fraction exacte et un seul arrondi ; part non prouv
   const q = { q: { num: 1, den: 3 } };
   assert.deepEqual(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: q })), [867, 'a-prouver']); // 2600 / 3 = 866,67
   const r = calcul(mensuel('05'), { quotePart: 'q', courus_refus: 'tableau remplacé' }, { quotesParts: { q: { taux: null, raison: 'sans pièce' } } });
-  assert.deepEqual([...un(r), r.total_lu, r.complet], [null, 'a-prouver', 0, false]);
+  assert.deepEqual([...un(r), r.total_lu, r.complet], [null, 'a-prouver', null, false]);
   assert.match(r.prets[0].cause, /quote-part.*tableau remplacé/);
   assert.equal(un(calcul(mensuel('05'), { courus_refus: 'tableau remplacé' }))[0], null);
   assert.equal(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: { q: { taux: 0.5 } } }))[0], null);
@@ -115,4 +115,26 @@ test('A24a1 : 1648 jamais compté comme capital (case 195, anciens écrans)', ()
   const d = dettesPlusUnAn({ an: 2025, prets: [], tableaux: [], lus: {}, soldes: { 164800: 2600, 168800: 2600, 164900: 5 }, quotesParts: {} });
   assert.deepEqual(d.autres, ['164900']);
   assert.equal(empruntsFEC({ comptes: { 164100: { credit: 1000, debit: 0 }, 164800: { credit: 26, debit: 0 } } }), 1000);
+});
+
+test('A24a1 relecture : rien de lu = total et écart vides, jamais un faux « égal » ; total partiel = écart provisoire dit', () => {
+  const r = calcul('', {}, { lus: {} }); assert.deepEqual([r.total_lu, r.ecart, r.complet], [null, null, false]); assert.match(String(r.cause_ecart), /incomplet/);
+  const v = calcul('', {}, { prets: [], tableaux: [] }); assert.deepEqual([v.total_lu, v.ecart, v.complet], [null, null, false]);
+  const p = calcul(mensuel('05'), {}, { prets: [{ id: 'a', bien: 'bxvilla' }, { id: 'b', bien: 'bxstudio' }], fec: [...FEC, { cle: 'i', journal: 'OD', date: '2025-12-31', compte: '164800', libelle: 'ICNE', debit: 0, credit: 2600 }] }); // inventé
+  assert.equal(p.ecart, 0); assert.match(String(p.cause_ecart), /incomplet.*b/);
+  const f = calcul(mensuel('05'), {}, { fec: [...FEC, { cle: 'k', journal: 'OD', date: '2025-12-31', compte: '164800', libelle: 'ICNE', debit: 'x', credit: 0 }] });
+  assert.equal(f.ecart, null); assert.match(String(f.cause_ecart), /FEC/);
+});
+
+test('A24a1 relecture : franchise dont les intérêts sont capitalisés à la fin (en-tête imprimé), échéance à 0 : aucun montant', () => {
+  const t = ['MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 62,00', L('2025-12-05', 0, 0, 990000), L('2026-01-05', 0, 0, 990000), L('2026-02-05', 0, 0, 990000)].join('\n');
+  assert.deepEqual(un(calcul(t)), [null, 'a-prouver']);
+});
+
+test('A24a1 relecture : déblocage entre les deux échéances = aucun montant ; différés LCL encore dus = total incomplet', () => {
+  const ca = ['REALISATION 05/10/2025  1,0000  100 000,00  100 000,00', 'ECHEANCE  05/11/2025  1,0000  131,00  100,00  31,00  99 900,00', 'ECHEANCE  05/12/2025  1,0000  131,00  100,00  31,00  99 800,00',
+    'REALISATION 20/12/2025  1,0000  1 000,00  100 800,00', 'ECHEANCE  05/01/2026  1,0000  131,00  100,00  31,00  100 700,00'].join('\n');
+  const r = calcul(ca, { lecteur: 'ca' }); assert.deepEqual(un(r), [null, 'a-prouver']); assert.match(r.prets[0].cause, /déblocage/);
+  const d = calcul([L('2025-12-05', 0, 0, 990000, 2000), L('2026-01-05', 10000, 3100, 980000, 2000), L('2026-02-05', 10000, 3000, 970000, 2000)].join('\n'));
+  assert.equal(d.complet, false);
 });

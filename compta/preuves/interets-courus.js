@@ -4,7 +4,7 @@
 // contrôle viennent de regularisation.js, jamais refaits ici. Intérêts du mois = intérêts payés + (différés après − différés avant) +
 // montant capitalisé. Le prélèvement en banque n'est pas contrôlé dans ce lot : tout montant reste « à prouver ». Fonction pure.
 import { createRequire } from 'node:module';
-import { lireEcheances, tableauxDuPret, dansPeriode, entreeInvalide, dateDepart, LECTEURS_ATTESTATION } from './prets-bilan.js';
+import { lireEcheances, tableauxDuPret, dansPeriode, entreeInvalide, dateDepart, interetsCapitalises, LECTEURS_ATTESTATION } from './prets-bilan.js';
 import { regularisationLmnp, controlerRegularisation } from './regularisation.js';
 import { texteErreur } from './fin-lmnp.js';
 
@@ -38,6 +38,8 @@ function echeanceCouvrante({ an, p, tableaux, lus, quotesParts }) {
   if (sur < 27 || sur > 32) return sans('rythme mensuel des échéances rompu autour du 31/12 (pause ou report)');
   const variation = x.differes - (av ? av.differes : 0), interets = x.interets + variation + (x.capitalises || 0);
   if (interets < 0) return sans('intérêts du mois négatifs après les différés : tableau illisible', 'illisible');
+  // relecture : franchise à taux non nul dont les intérêts seront capitalisés (montant imprimé en tête) : un 0 imprimé n'est pas « rien »
+  if (interets === 0 && (interetsCapitalises(l.texte) || 0) > 0) return sans('échéance à 0 alors que le tableau annonce des intérêts de franchise capitalisés : intérêts courus non lus');
   /** @type {string[]} */ const raisons = ['paiement-echeance-non-controle'];
   // colonne « différés » à part du restant dû (LCL) : dette d'intérêts à ajouter ; comprise dans le restant (CA) : frais possibles
   const horsRestant = t.lecteur !== 'ca' && av && av.differes > 0 ? av.differes : 0;
@@ -48,7 +50,8 @@ function echeanceCouvrante({ an, p, tableaux, lus, quotesParts }) {
 
 /**
  * Intérêts courus au 31/12 de l'exercice, prêt par prêt, comparés au FEC. Mêmes entrées que controlePrets (prets-bilan.js).
- * total_lu : somme des montants calculés (tous « à prouver ») ; complet : false dès qu'un prêt n'a pas de montant (manquants).
+ * total_lu : somme des montants calculés (tous « à prouver »), null si rien n'est lu ; complet : false dès qu'un prêt n'a pas de montant
+ * (manquants) ; od : écritures de clôture seules, sans l'extourne d'ouverture (lot à venir) : jamais ajoutées au résultat telles quelles.
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> }} e
  */
 export function interetsCourus({ an, fec, journauxOuverture, prets, tableaux, lus, quotesParts }) {
@@ -74,10 +77,16 @@ export function interetsCourus({ an, fec, journauxOuverture, prets, tableaux, lu
     if (x.interets === 0 || x.jours === 0) return { ...base, ...lu, montant: 0, statut: horsRestantDu(x) ? 'a-prouver' : 'rien-a-courir', cause: horsRestantDu(x) ? CFG.raisons['interets-differes-dus'] : x.interets === 0 ? 'intérêts de l’échéance qui couvre le 31/12 imprimés à 0' : 'échéance le 31/12 : aucun jour couru' };
     return { ...base, ...lu, statut: 'a-prouver', cause: 'montant non calculé' };
   });
-  const total_lu = lignes.reduce((s, x) => s + (x.montant || 0), 0), manquants = lignes.filter((x) => x.montant === null).map((x) => x.pret);
-  return { version: VERSION_INTERETS_COURUS, an, compte: COMPTE, prets: lignes, total_lu, complet: lignes.length > 0 && !manquants.length, manquants, statut: 'a-prouver',
-    fec: c.fec, ecart: c.fec === null ? null : total_lu - c.fec, cause_ecart: c.fec === null ? 'FEC de l’exercice absent' : c.fec === total_lu ? null
-      : c.fec === 0 ? 'aucun intérêt couru au FEC du cabinet (comptes 1648 et 1688 vides au 31/12)' : 'intérêts courus du FEC différents du calcul sur les tableaux',
+  const calcules = lignes.filter((x) => x.montant !== null), manquants = lignes.filter((x) => x.montant === null).map((x) => x.pret);
+  // relecture : rien de lu = total vide, jamais 0 (sinon un FEC à 0 paraîtrait égal) ; différés LCL encore dus = total incomplet
+  const total_lu = calcules.length ? calcules.reduce((s, x) => s + /** @type {number} */ (x.montant), 0) : null;
+  const complet = calcules.length > 0 && !manquants.length && !lues.some(({ x }) => horsRestantDu(x));
+  const fecKo = ['fec-absent', 'fec-illisible', 'fec-vide', 'entree-illisible'].some((k) => r.raisons.includes(k)), fecLu = fecKo ? null : c.fec;
+  const ecart = total_lu === null || fecLu === null ? null : total_lu - fecLu;
+  const causes = [fecKo ? 'FEC de l’exercice absent, vide ou illisible : intérêts courus du cabinet non comparés' : ecart === null || ecart === 0 ? ''
+    : fecLu === 0 ? 'aucun intérêt couru au FEC du cabinet (comptes 1648 et 1688 vides au 31/12)' : 'intérêts courus du FEC différents du calcul sur les tableaux',
+  complet ? '' : `total incomplet, écart provisoire : ${manquants.length ? `prêts sans montant (${manquants.join(', ')})` : calcules.length ? 'intérêts différés encore dus à ajouter' : 'aucun prêt lu'}`].filter(Boolean);
+  return { version: VERSION_INTERETS_COURUS, an, compte: COMPTE, prets: lignes, total_lu, complet, manquants, statut: 'a-prouver', fec: fecLu, ecart, cause_ecart: causes.length ? causes.join(' ; ') : null,
     causes: c.causes, od: r.od.filter((/** @type {any} */ o) => o.source.startsWith(`regul-${COMPTE}-`)) };
 }
 const horsRestantDu = (/** @type {any} */ x) => !!x.differes_dus_pret_entier;
