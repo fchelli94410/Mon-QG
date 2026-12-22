@@ -1,0 +1,71 @@
+{
+  "lot": "scans-garder-1",
+  "objet": "Un texte de scan pas encore rangé n'est plus jamais abandonné",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agent Sonnet indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "245a27f205c1011de5a8f1b945c4d54f5f05ab66",
+  "relu": "27773bbdcb8153d03bd2302133f45afbc6572977",
+  "rapport": "docs/lots/LOT-scans-garder-1-relecture.md",
+  "rapport_sha256": "e23795ccffda3e5ea68f72d36d016624952f40c3919837372f6c0d59748bd8d1",
+  "fin": {
+    "points": [
+      {
+        "demande": "Un texte de scan sain n'est plus jamais abandonné après trois échecs ou 30 jours : il reste en attente",
+        "fait": true,
+        "preuve": "api/_scans.js › importerScans et garderReste ; quatre tests nouveaux, échec constaté sans la correction"
+      },
+      {
+        "demande": "Il se voit : nombre de textes remis en attente à ce passage affiché dans le journal du robot Mémoire (pas le total de tous les lots)",
+        "fait": true,
+        "preuve": ".github/workflows/memoire.yml affiche en_attente ; test « le journal du robot Mémoire montre les textes en attente »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Lot neuf, texte dont la recherche rate trois fois",
+        "fait": true,
+        "preuve": "tests/scans.test.js : C116 (F6), texte poison mis de côté au 3e échec"
+      },
+      {
+        "cas": "« Reste » relu le lendemain, avec un texte à trois échecs (déposé avant ou après cette correction)",
+        "fait": true,
+        "preuve": "tests/scans.test.js : scans-garder-1, texte à trois échecs rangé le lendemain"
+      },
+      {
+        "cas": "Dans un « reste », la recherche d'un texte rate encore",
+        "fait": true,
+        "preuve": "tests/scans.test.js : scans-garder-1, recherche ratée gardée pour demain, erreur dite"
+      },
+      {
+        "cas": "Même « reste » relu le même jour",
+        "fait": true,
+        "preuve": "tests/scans.test.js : même test, second passage du jour sans recherche"
+      },
+      {
+        "cas": "« Reste » de plus de 30 jours, fichier toujours inconnu de la base",
+        "fait": true,
+        "preuve": "tests/audit-chaine-2-0412.test.js : G2, relecture au-delà de 30 jours sans renommage"
+      },
+      {
+        "cas": "Fichier apparu dans la base après 40 jours",
+        "fait": true,
+        "preuve": "tests/audit-chaine-2-0412.test.js : G2, fichier arrivé en base ; aucune durée ne change plus ce chemin"
+      },
+      {
+        "cas": "« Reste » coupé par le temps",
+        "fait": true,
+        "preuve": "tests/scans.test.js : scans-garder-1, « reste » coupé par le temps"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/audit-chaine-2-0412.test.js : F4, lot pas en JSON gardé et dit",
+      "service_sature": "tests/scans.test.js : recherches ratées, aucun texte perdu, relu le lendemain",
+      "donnee_absente": "tests/audit-chaine-2-0412.test.js : G2, fichier absent gardé en attente"
+    },
+    "tests": "Suite complète en trois parts : 0 échec",
+    "retour_arriere": "git revert du lot : l'abandon à 30 jours revient ; aucune donnée effacée",
+    "controle_en_ligne": "Au prochain passage du robot Mémoire : pas d'erreur nouvelle, compteur en_attente présent si un « reste » a été relu ; lecture seule"
+  }
+}
