@@ -24,7 +24,7 @@ test('342a1-1 conversion en liquidation : procédure, date du titre (pas la lett
 });
 
 test('342a1-2 liquidation d\'emblée et dispositif « convertit … en liquidation judiciaire »', () => {
-  const a = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal ouvre une procédure de liquidation judiciaire à l\'égard de la SARL EXEMPLE, désigne le liquidateur.\n');
+  const a = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal ouvre une procédure de liquidation judiciaire à l\'égard de la SARL EXEMPLE,\nDésigne le liquidateur.\n');
   assert.deepEqual([a.refus, a.procedure], [[], 'liquidation']);
   const b = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal convertit la procédure de redressement judiciaire de la SARL EXEMPLE en liquidation judiciaire.\n');
   assert.deepEqual([b.refus, b.procedure], [[], 'liquidation']);
@@ -160,7 +160,7 @@ test('342a1-16 RCS d\'un autre intervenant après le débiteur sans RCS propre :
 
 test('342a1-17 dénomination suivie d\'autre chose qu\'une adresse (« SARL EXEMPLE 2 ») : refus ; virgule puis adresse : lu', () => {
   assert.equal(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE 2\nRCS VILLE : 552100554') + DISPO_LJ).siren_debiteur, null);
-  assert.equal(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE, 1 rue X\nVILLE\nRCS VILLE : 732829320') + DISPO_LJ).siren_debiteur, '732829320');
+  assert.equal(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE, 1 rue X\n75000 VILLE\nRCS VILLE : 732829320') + DISPO_LJ).siren_debiteur, '732829320');
 });
 
 test('342a1-18 tournures conditionnelles ou demandes : refus', () => {
@@ -175,4 +175,32 @@ test('342a1-19 même empreinte sous deux noms dont un à la mauvaise date : rais
   const j = jeuJur([a, a2], 2025, CFG, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
   assert.equal(j.procedures.lus.length, 0);
   assert.ok(j.procedures.a_prouver.some((x) => /2025-08-27.*date du nom/.test(x)));
+});
+
+// ---- relecture du code 3 (« non ») : listes blanches ; chaque cas trouvé devient un test
+test('342a1-20 tiers sans forme ni rôle écrit (banque, demandeur, intervenant, bailleur, contre) après un débiteur sans RCS : refus', () => {
+  for (const t of ['BNP PARIBAS', 'SOCIETE GENERALE', 'DEMANDEUR\nCAISSE EPARGNE', 'INTERVENANT\nMUTUELLE Y', 'ENTRE\nBAILLEUR Y', 'CONTRE']) {
+    const r = lireJugement(ENTETE('26 Août 2025', `SARL EXEMPLE 1 rue X\n${t}\nRCS VILLE : 552100554`) + DISPO_LJ);
+    assert.equal(r.siren_debiteur, null, t);
+  }
+  const fin = lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE 1 rue X 75000 VILLE\nBNP PARIBAS\nRCS VILLE : 552100554') + DISPO_LJ);
+  assert.equal(fin.siren_debiteur, null);
+});
+
+test('342a1-21 ligne d\'identification avec un autre intervenant après l\'adresse : refus', () => {
+  for (const l of ['SARL EXEMPLE 1 rue X représentée par la SAS AUTRE', 'SARL EXEMPLE 1 rue X, demandeur : BANQUE Y']) {
+    assert.equal(lireJugement(ENTETE('26 Août 2025', `${l}\nRCS VILLE : 552100554`) + DISPO_LJ).siren_debiteur, null, l);
+  }
+});
+
+test('342a1-22 conditionnels sur plusieurs lignes ou clauses : refus', () => {
+  for (const d of ['A défaut de paiement dans le mois,\nprononce la liquidation judiciaire de la SARL EXEMPLE.', 'Dit que, à défaut de paiement,\nLe tribunal prononce la liquidation judiciaire de la SARL EXEMPLE.',
+    'Dit qu\'à défaut de paiement le tribunal\nPrononce la liquidation judiciaire de la SARL EXEMPLE.', 'Infirme le jugement en ce qu\'il,\nprononce la liquidation judiciaire de la SARL EXEMPLE.', 'Rejette le plan ;\net prononce la liquidation judiciaire de la SARL EXEMPLE.']) {
+    assert.equal(lireJugement(ENTETE() + 'PAR CES MOTIFS\n' + d + '\n').procedure, null, d);
+  }
+});
+
+test('342a1-23 adresse sur plusieurs lignes (voie, code postal) : lu', () => {
+  const r = lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE\n1 rue de la Paix\n75000 VILLE\nRCS VILLE : 732829320') + DISPO_LJ);
+  assert.deepEqual([r.refus, r.siren_debiteur], [[], '732829320']);
 });
