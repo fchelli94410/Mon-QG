@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-5a",
+  "objet": "lecteur rapport-conventions v3 : intérêts des comptes courants d'associés lus en faits",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent aa1526375ebd5e508 (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2c3b22ad8199a4f9c626946fd7c8a6a33b959aa1",
+  "relu": "bf3f56b59c1aeb5b9adb742d5197c07e38b25e08",
+  "rapport": "docs/lots/LOT-FCI-B2-3-5a-relecture.md",
+  "rapport_sha256": "71b2389375bcd67f7528b2b1296e13e4f2a382afc4b8f88bbfb2f7d101b27739"
+}
