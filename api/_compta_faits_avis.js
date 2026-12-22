@@ -16,6 +16,7 @@ import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
 import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
 import { faitsIfu, jeuIfu, VERSION_IFU } from '../compta/faits/ifu.js';
 import { faits2044, jeu2044, VERSION_2044 } from '../compta/faits/f2044.js';
+import { faits2031, jeu2031, VERSION_2031, MODELES_2031 } from '../compta/faits/f2031.js';
 import { enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
@@ -30,13 +31,20 @@ const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, an
   // action 41b : IFU de chaque banque, jugés contre la déclaration déposée (jeu « declaration » : informations de l'administration)
   ifu: { faits: faitsIfu, jeu: jeuIfu, version: VERSION_IFU, ancienne: () => null },
   // action 41c2 : 2044 déposée (revenus fonciers), report de la ligne 420 en 4BA jugé dans le jeu « cases41 »
-  f2044: { faits: faits2044, jeu: jeu2044, version: VERSION_2044, ancienne: () => null }
+  f2044: { faits: faits2044, jeu: jeu2044, version: VERSION_2044, ancienne: () => null },
+  // lot A-5c (action 62) : 2031 déposée, trois pages de la plaquette jugée (config/liasses-deposees.json, une seule source du fichier)
+  f2031: { faits: faits2031, jeu: jeu2031, version: VERSION_2031, ancienne: () => null }
 });
 
 /** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */
-export function reglagesAvis(an, perso = req('../config/perso.json'), sorte = 'avis') {
+export function reglagesAvis(an, perso = req('../config/perso.json'), sorte = 'avis', liasses = req('../config/liasses-deposees.json')) {
   const p = perso.papiersFiscaux && perso.papiersFiscaux[sorte];
   if (!p || !perso.papiersFiscaux.racine || !Object.hasOwn(SORTES, sorte)) return null;
+  if (p.liasse_deposee) {
+    const f = (liasses[String(p.liasse_deposee)] || {})[String(an)], i = f && f.fichier ? String(f.fichier).lastIndexOf('/') : -1;
+    if (i < 1) return null;
+    return { dossier: f.fichier.slice(0, i), motif: new RegExp(`^${f.fichier.slice(i + 1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), ancienne: null, attendus: [], connues: [], lecteur: () => null };
+  }
   const motif = new RegExp(String(p.motif).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an)));
   const a = perso[`annee${an}`];
   const connues = p.actions ? Object.entries(p.actions).filter(([k]) => !k.startsWith('_')).flatMap(([, v]) => v) : [];
@@ -73,8 +81,12 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   const t0 = Date.now();
   // action 41c : statut des cases de l'action 41 (aucun document : jeux rangés + journal de banque)
   if (d.sorte === 'cases41') return (await import('./_compta_faits_cases41.js')).jugerCases41(an, /** @type {any} */ (d));
+  // lot A-5c (actions 60 et 61) : déficits et statut du loueur (aucun document : jeux rangés + case 218 de la liasse)
+  if (d.sorte === 'statutbic') return (await import('./_compta_faits_statut.js')).jugerStatut(an, /** @type {any} */ (d));
   const sorte = d.sorte || 'avis', S = Object.hasOwn(SORTES, sorte) ? SORTES[sorte] : null;
   if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
+  // 2031 : liasse pas encore déclarée ou imprimé de l'exercice pas encore réglé = rien rangé (une page rangée illisible ne serait plus relue)
+  if (sorte === 'f2031' && !MODELES_2031[String(an)]) return { ok: true, absent: true, raison: 'imprimé 2031 de cet exercice pas encore réglé (config/liasse-2031.json)' };
   const r = d.reglages === undefined ? reglagesAvis(an, undefined, sorte) : d.reglages;
   if (!r) return { ok: false, erreur: `réglages papiersFiscaux.${sorte} absents (config/perso.json)` };
   const faits = d.faits || creerFaits(stockageQgEtat());
