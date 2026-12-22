@@ -90,7 +90,8 @@ export async function rangerGerant(at, an, id, corps = {}, d = {}) {
 /** Lignes du jeu actif d'une source de gérant (lecture seule, aucun calcul) : pour le juge de l'étape 6 et chercher_base */
 export async function lignesGerant(/** @type {string} */ id, /** @type {number} */ an, faits = creerFaits(stockageQgEtat())) {
   const actif = await faits.jeuActif(id, an);
-  if (!actif) return { lignes: [], jeu: null, totaux: null, totaux_controles: null, a_prouver: [], complet: false };
+  if (!actif) return { valeur: null, lignes: [], jeu: null, totaux: null, totaux_controles: null, a_prouver: [], complet: false };
   const v = actif.valeur;
-  return { lignes: v.lignes, jeu: actif.cle, totaux: v.totaux, totaux_controles: v.totaux_controles || null, a_prouver: v.a_prouver, complet: v.a_prouver.length === 0 && v.hors_section === 0 && v.sans_sens === 0 && v.hors_colonne === 0 };
+  // lot A-5a-4 (correction de la 1re relecture, FAIBLE) : valeur du jeu rendue avec ses lignes (complétude), jamais relue à part
+  return { valeur: v, lignes: v.lignes, jeu: actif.cle, totaux: v.totaux, totaux_controles: v.totaux_controles || null, a_prouver: v.a_prouver, complet: v.a_prouver.length === 0 && v.hors_section === 0 && v.sans_sens === 0 && v.hors_colonne === 0 };
 }

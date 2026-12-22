@@ -144,9 +144,12 @@ test('M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque 
   const INTER = JSON.parse(lire('../config/intermediaires.json'));
   const G = INTER.sources.filter((/** @type {any} */ s) => s.faits && s.faits.bien);
   /** @type {Record<string, number>} */ const lus = {};
+  // comptes rendus de janvier à décembre, report de chaque mois = solde du mois d'avant (sources à solde reporté) (inventé)
+  const chaine = Array.from({ length: 12 }, (_, i) => `${AN}-${String(i + 1).padStart(2, '0')}`).flatMap((periode, i) => [
+    { periode, classe: 'solde', sens: 'credit', montant: 5 }, ...(i ? [{ periode, classe: 'report', sens: 'credit', montant: 5 }] : [])]); // inventé
   const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => { lus[robot] = (lus[robot] || 0) + 1;
     return an !== AN ? null : robot === 'releves' ? { cle: 'jr', valeur: jeuR('2026-01-20') }
-      : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: { a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: [{ periode: `${AN}-12`, classe: 'solde', sens: 'credit', montant: 5 }] } } : null; }, // inventé
+      : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: { a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: chaine } } : null; },
   faitsDuDoc: async () => [] };
   /** @type {any[]} */ const vus = [];
   const declarationsGerants = { bx: { sources: G.map((/** @type {any} */ s) => s.id) }, by: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } };
