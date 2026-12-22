@@ -155,7 +155,7 @@ test('FCI31c1-6 : dossier de l\'entrée : une seule liste, chemin exact ; télé
 
 test('FCI31c1-7 : op=pdf passe le dossier de l\'entrée', () => {
   const src = fs.readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("u.get('copie') === '1', dc ? dc.motif : null, dc && md ? md.dossierEntree(dc, anPdf) : null, !!(dc && dc.sousDossiers));")); // lot FCI-31c-2a : dossier {an}
+  assert.ok(src.includes("u.get('copie') === '1', dc ? dc.motif : null, dc && md ? md.dossierEntree(dc, anPdf) : null, !!(dc && dc.sousDossiers), lien);")); // lot FCI-31c-2a : dossier {an} ; lot onedrive-direct : lien
   const d = fs.readFileSync(new URL('../api/_compta_faits_documents.js', import.meta.url), 'utf8');
   assert.match(d, /telechargerReleve\(a, cfg\.compte, id, false, cfg\.motif, dossierEntree\(cfg, an\), !!cfg\.sousDossiers\)/); // lot FCI-31c-2a
 });

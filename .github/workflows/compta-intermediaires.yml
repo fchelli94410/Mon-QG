@@ -8,6 +8,9 @@ on:
     - cron: '10 6 * * *' # chaque nuit, après le journal de banque (5 h 40 UTC)
   workflow_dispatch:
     inputs:
+      comparer:
+        description: 'lot onedrive-direct : nombre de fichiers par opération pris aussi par l’ancienne voie, pour comparer (vide = 0)'
+        required: false
       an:
         description: 'année à juger (vide = celle de config/annees-jugees.json)'
         required: false
@@ -39,4 +42,6 @@ jobs:
       - name: Juger les comptes intermédiaires
         env:
           AN: ${{ steps.annee.outputs.an }}
+          VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
+          COMPARER_FICHIERS: ${{ inputs.comparer }}
         run: node compta/preuves/intermediaires.mjs --an="$AN"
