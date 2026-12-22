@@ -2,7 +2,7 @@
 // à disposition par une personne à l'entité), lu une fois et rangé en FAITS (api/_faits.js). Texte « pdftotext -layout » ou OCR
 // (scan) envoyé par le robot « Journal de banque ». Valeurs IMPRIMÉES seulement :
 //   « parties »  : référence de la convention (C + I ou 1 lu par l'OCR + 6 chiffres), bénéficiaire (« La Société « X » »),
-//                  prêteur (« Monsieur Prénom NOM, » avant « PRETEUR ») ;
+//                  prêteur (seule personne « Monsieur|Madame Prénom NOM, » imprimée avant le premier « PRETEUR ») ;
 //   « loyer »    : « loyer mensuel … fixé à N € » (montant entier ou à 2 décimales) ;
 //   « effet »    : « A partir du jj <mois en lettres> aaaa » (l'OCR lit parfois « A partie ») ;
 //   « signe »    : « Fait à …, le jj/mm/aa(aa) ».
@@ -28,7 +28,12 @@ export function lireConventionLoyer(texte, cfg = null, octetsSha = '') {
   const une = (/** @type {RegExp} */ re, /** @type {string} */ quoi) => { const m = [...t.matchAll(re)]; if (m.length !== 1) { aProuver.push(`${quoi} non lu une seule fois`); return null; } return m[0]; };
   const r = une(/(?<![A-Za-z0-9])C[I1l](\d{6})(?!\d)/g, 'référence de la convention');
   const b = une(/La Soci[ée]t[ée]\s+[«"]\s*([^»"\n]+?)\s*[»"]/g, 'bénéficiaire');
-  const p = /PRETEUR/.test(t) ? une(/Monsieur\s+([A-Za-zÀ-ÿ'-]+\s+[A-ZÀ-Ý'-]{2,})\s*,/g, 'prêteur') : (aProuver.push('prêteur non lu une seule fois'), null);
+  // prêteur : la seule personne « Monsieur|Madame Prénom NOM, » imprimée AVANT le premier « PRETEUR » (relecture 2c7, MOYEN 2)
+  const iP = t.search(/PRETEUR/);
+  const avant = iP < 0 ? [] : [...t.slice(0, iP).matchAll(/(?:Monsieur|Madame)\s+([A-Za-zÀ-ÿ'-]+(?:[ -][A-Za-zÀ-ÿ'-]+)*?\s+[A-ZÀ-Ý'-]{2,})\s*,/g)];
+  const personnes = iP < 0 ? 0 : (t.slice(0, iP).match(/\b(?:Monsieur|Madame)\b/g) || []).length;
+  const p = avant.length === 1 && personnes === 1 ? avant[0] : null;
+  if (!p) aProuver.push('prêteur non lu une seule fois');
   const l = une(/loyer mensuel[^\n€]*?fix[ée] [àa]\s+(\d{1,3}(?:[ \u00a0]\d{3})*(?:,\d\d)?)\s*€/g, 'loyer mensuel');
   const e = une(/A parti[re] du (\d{1,2}) ([a-zéèûô]+) (\d{4})/gi, 'date d\'effet');
   const s = une(/Fait [àa] [^\n,]+,\s*[Ll]e (\d\d)\/(\d\d)\/(\d\d(?:\d\d)?)\b/g, 'date de signature');
@@ -36,8 +41,14 @@ export function lireConventionLoyer(texte, cfg = null, octetsSha = '') {
   const mensuel = l ? (String(l[1]).includes(',') ? Number(String(l[1]).replace(/[ \u00a0,]/g, '')) : Number(String(l[1]).replace(/[ \u00a0]/g, '')) * 100) : null;
   const mi = e ? MOIS.indexOf(net(e[2])) : -1;
   if (e && mi < 0) aProuver.push('mois de la date d\'effet illisible');
-  const effet = e && mi >= 0 ? `${e[3]}-${String(mi + 1).padStart(2, '0')}-${String(e[1]).padStart(2, '0')}` : null;
-  const signe = s ? `${s[3].length === 2 ? `20${s[3]}` : s[3]}-${s[2]}-${s[1]}` : null;
+  const effetBrut = e && mi >= 0 ? `${e[3]}-${String(mi + 1).padStart(2, '0')}-${String(e[1]).padStart(2, '0')}` : null;
+  // jour impossible (« 31 avril », « 99 mars ») = illisible (relecture 2c7, FAIBLE)
+  const valide = (/** @type {string | null} */ d) => !!d && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+  if (effetBrut && !valide(effetBrut)) aProuver.push('date d\'effet impossible');
+  const effet = effetBrut && valide(effetBrut) ? effetBrut : null;
+  const signeBrut = s ? `${s[3].length === 2 ? `20${s[3]}` : s[3]}-${s[2]}-${s[1]}` : null;
+  if (signeBrut && !valide(signeBrut)) aProuver.push('date de signature impossible');
+  const signe = signeBrut && valide(signeBrut) ? signeBrut : null;
   if (cfg && reference && net(reference) !== net(String(cfg.reference || ''))) aProuver.push('référence différente de celle de l\'entrée');
   if (cfg && b && net(b[1]) !== net(String(cfg.beneficiaire || ''))) aProuver.push('bénéficiaire différent de l\'entité de l\'entrée');
   if (cfg && !(Array.isArray(cfg.signes) && cfg.signes.includes(String(octetsSha)))) aProuver.push('signature non vue pour ce PDF (empreinte absente de la config)');

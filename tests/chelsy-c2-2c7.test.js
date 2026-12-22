@@ -100,3 +100,34 @@ test('2c7-8 : config CHELSY : entrée « loyer » de famille 6, couverture contr
   assert.ok(e.reference && e.beneficiaire && Array.isArray(e.signes) && e.signes.every((/** @type {string} */ s) => /^[0-9a-f]{64}$/.test(s)));
   assert.ok(!new RegExp(e.motif).test('2015 - Avenant convention loyer X.doc'));
 });
+
+test('2c7-9 (relecture, MOYEN 1) : un loyer annulé (famille 9) ou d\'un groupe d\'annulation ambigu n\'est jamais rejugé « reliée »', () => {
+  const cfg = { regles: [{ id: 'annul-x', sens: 'credit', libelle: '^annul', famille: 9, categorie: { type: 'interne' } }, ...CFG.regles] };
+  const lig = [ligne('v', '2029-01-10', -32100, 'Virement Jean Dupont Loyer X'), ligne('a', '2029-01-12', 32100, 'Annul. Virement Jean Dupont Loyer X')];
+  const j = Object.fromEntries(jugerBanqueEntite({ an: 2029, lignes: lig, cfg, annuels: [ENTREE(LU)] }).lignes.map((l) => [l.id, l]));
+  assert.equal(j.a.statut, 'annulee'); assert.equal(j.v.statut, 'annulee');
+  const amb = [ligne('v1', '2029-01-10', -32100, 'Virement Jean Dupont Loyer X'), ligne('v2', '2029-01-11', -32100, 'Virement Jean Dupont Loyer X'), ligne('a1', '2029-01-12', 32100, 'Annul. Virement Jean Dupont Loyer X')];
+  const k = Object.fromEntries(jugerBanqueEntite({ an: 2029, lignes: amb, cfg, annuels: [ENTREE(LU)] }).lignes.map((l) => [l.id, l]));
+  for (const id of ['v1', 'v2']) assert.notEqual(k[id].statut, 'reliee', id);
+});
+
+test('2c7-10 (relecture, MOYEN 2) : prêteur = seule personne imprimée avant « PRETEUR » ; « Madame … représentée par Monsieur … » : à prouver', () => {
+  const t = TEXTE.replace('e Monsieur Jean DUPONT, 1 rue de la Paix, 75000 Paris', 'e Madame Anne-Marie DURAND, représentée par Monsieur Jean DUPONT, 1 rue de la Paix');
+  const r = lireConventionLoyer(t, CFGDOC, SHA);
+  assert.ok(r.aProuver.includes('prêteur non lu une seule fois')); assert.equal(r.preteur, null);
+  const m = lireConventionLoyer(TEXTE.replace('e Monsieur Jean DUPONT,', 'e Madame Anne-Marie DURAND,'), CFGDOC, SHA);
+  assert.deepEqual(m.aProuver, []); assert.equal(m.preteur, 'Anne-Marie DURAND');
+  assert.ok(lireConventionLoyer(TEXTE.replaceAll('PRETEUR', 'BAILLEUR'), CFGDOC, SHA).aProuver.includes('prêteur non lu une seule fois'));
+});
+
+test('2c7-11 (relecture, FAIBLE) : jour impossible de la date d\'effet ou de signature : à prouver, aucune date gardée', () => {
+  const r = lireConventionLoyer(TEXTE.replace('01 mars 2027', '31 avril 2027'), CFGDOC, SHA);
+  assert.ok(r.aProuver.includes('date d\'effet impossible')); assert.equal(r.effet, null);
+  const s = lireConventionLoyer(TEXTE.replace('15/02/28', '30/02/28'), CFGDOC, SHA);
+  assert.ok(s.aProuver.includes('date de signature impossible')); assert.equal(s.signe, null);
+});
+
+test('2c7-12 : le motif de l\'entrée CHELSY accepte le nom rangé (date - Avenant convention loyer REF - entité)', () => {
+  const e = req('../config/classement-entites.json').entites.CHELSY.documents.find((/** @type {any} */ x) => x.id === 'loyer');
+  assert.ok(new RegExp(e.motif).test(`2029-01-01 - Avenant convention loyer ${e.reference} - ${e.beneficiaire}.pdf`));
+});

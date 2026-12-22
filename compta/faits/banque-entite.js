@@ -60,9 +60,9 @@ export function raisonFamille(f, cfg, an) {
 const SANS_REGLE = 'aucune règle écrite ne couvre ce libellé (rien par défaut)';
 /** lot FCI-31b-2 (Note 31b-2 du plan action 31) : raison écrite d'une ligne reliée par le total annuel d'un relevé annuel */
 export const PAR_TOTAL = 'reliée par total annuel imprimé (versement non imprimé)';
-/** lot FCI-31e-1 : raison écrite d'une ligne de la famille 4 reliée par le total annuel imprimé du contrat (versements listés par l'assureur) */
 /** lot C2-2c7 : raison écrite d'une ligne de la famille 6 reliée par le loyer mensuel imprimé d'une convention contrôlée */
 export const PAR_CONVENTION = 'reliée par le loyer mensuel imprimé de la convention (une ligne par mois, prêteur imprimé sur la ligne)';
+/** lot FCI-31e-1 : raison écrite d'une ligne de la famille 4 reliée par le total annuel imprimé du contrat (versements listés par l'assureur) */
 export const PAR_TOTAL_CONTRAT = 'reliée par total annuel imprimé du contrat (versements listés par l\'assureur)';
 /** mots génériques : un objet fait seulement de ces mots ne nomme aucun destinataire */
 const VIDES = new Set(['annul', 'virement', 'vir', 'inst', 'vers', 'web', 'rejet', 'prlv', 'sepa', 'avis', 'fact', 'sas', 'sarl', 'eurl', 'sasu', 'sci', 'ste', 'societe', 'des', 'les', 'pour']);
@@ -166,7 +166,7 @@ export function jugerBanqueEntite({ an, lignes, autres = [], cfg, factures = [],
    .map((f) => ({ cle: f.cle, doc: f.doc, raison: 'facture imprimée sans ligne de banque reliée' }));
   const a = jugerAnnuels({ an, it, pris, statut, annuels });
   // lot C2-2c7 : famille 6 jugée même si une jambe en face a été notée (p6 la met dans « pris », jamais une preuve)
-  const f6 = jugerLoyers({ an, it, statut, annuels });
+  const f6 = jugerLoyers({ an, it, statut, annuels, exclus: new Set([...ambigu, ...avantDebut]) });
   sansLigne.push(...a.sansLigne);
   // lot FCI-31c-2b-1 : famille 7, statut toujours « à prouver » (raison et preuve écrites)
   const f7 = jugerFrais({ an, it, pris, net: nette, frais });
@@ -231,15 +231,16 @@ const typeTitres = (/** @type {string} */ l) => { const n = nette(l); return /^a
  * (entrée de documents de famille 6 sur le compte de la ligne, document unique) : montant = −loyer mensuel imprimé au centime, date
  * ≥ date d'effet imprimée, prêteur imprimé dans le libellé (mots entiers), une seule ligne de la famille 6 du compte dans le mois.
  * Sans entrée de documents sur le compte : RAISONS[6] (inchangée). Marque reliee dans statut.
- * @param {{ an: number, it: any[], statut: Map<number, string>, annuels: { compte: string, familles: number[], doc: string | null, lecture: any }[] }} e
+ * Une ligne déjà jugée (annulée, reliée) ou dans un groupe d'annulation ambigu n'est jamais rejugée (relecture 2c7, MOYEN 1).
+ * @param {{ an: number, it: any[], statut: Map<number, string>, annuels: { compte: string, familles: number[], doc: string | null, lecture: any }[], exclus: Set<number> }} e
  */
-function jugerLoyers({ an, it, statut, annuels }) {
+function jugerLoyers({ an, it, statut, annuels, exclus }) {
   /** @type {Map<number, string>} */ const raisons = new Map(), preuves = new Map();
   const reliees = new Set();
   /** @type {Map<string, number>} */ const parMois = new Map();
   for (const x of it) if (x.famille === 6 && x.annee) parMois.set(`${x.compte}|${String(x.date).slice(0, 7)}`, (parMois.get(`${x.compte}|${String(x.date).slice(0, 7)}`) || 0) + 1);
   for (const [i, x] of it.entries()) {
-    if (x.famille !== 6 || !x.annee) continue;
+    if (x.famille !== 6 || !x.annee || statut.has(i) || exclus.has(i)) continue;
     const es = annuels.filter((e) => e.familles.includes(6) && e.compte === x.compte);
     if (!es.length) continue;
     const ici = (/** @type {string} */ m) => raisons.set(i, `loyer du bureau : ${m}`);
