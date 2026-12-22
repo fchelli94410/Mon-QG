@@ -1,0 +1,215 @@
+{
+  "lot": "69-tableau-base",
+  "demande": [
+    "Action 69 de la feuille de route : métriques du tableau lues dans la base (rapprochement par compte et par mois, débit = crédit, doublons, lignes avec pièce ou « à prouver », compteur non régressif, robots, sauvegarde)",
+    "Fini quand : les métriques 10 à 14 sont mesurées par programme, plus aucune « non mesuré »",
+    "Fini quand : elles sont mises à jour par le robot de nuit",
+    "Lire d'abord ce qui existe et ne coder que ce qui manque (coordinateur, 22/12 23 h 42)"
+  ],
+  "existant": "compta/preuves/juge-restaure.js › rejouerJournal (relevés justes, chaîne, doublons, solde au 31/12, sur des lignes relues) ; jeux « journal-banque* » (lignes attendues, en trop), « journal-fci » et « journal-chelsy » (controles.equilibre), « classement-fci/-chelsy » (compteurs par statut), « liasse » et « liasse-appli-* » (cases justes, une fin par changement) ; base-banque et base-verdicts (statut de chaque ligne LMNP) ; api/_compta_liasse_suivi.js › nonRegression, écrite et testée mais appelée nulle part ; scripts/tableau-pro.mjs (métrique 17 lue dans l'API GitHub) ; robot « Sauvegarde de la base » (1 h 41 UTC, en marche) : il copie toute la base chaque nuit SANS passer par Vercel, la restaure dans une base vide, la compare, puis rejoue le juge des relevés (étape 73, faite ce soir) ; api/_departs_robots.js › suspendu (robots arrêtés exprès jusqu'au 05/01). Manquent : la lecture de cette base restaurée pour le tableau, les mesures GitHub de la métrique 14, leur affichage",
+  "methode": "Quatre façons comparées. 1) Mesurer dans la base restaurée par le robot de sauvegarde, juste après le juge de l'étape 73 : aucune requête de plus, ni Vercel (gratuit dépassé, onze robots suspendus) ni Supabase, et la restauration est prouvée par le fait même. 2) Le serveur mesure par l'op gardecompta : refusé, consomme Vercel. 3) Un robot pousse docs/TABLEAU-PRO.md sur main chaque nuit : refusé, main ne reçoit que la recette. 4) Ranger les mesures en base : refusé, une écriture sans besoin. Choix : 1. scripts/tableau-nuit.mjs lit la base restaurée (lecture seule, refuse toute base non locale comme scripts/juge-restaure.mjs) et écrit chaque nuit le tableau des métriques 10 à 14 dans le résumé du passage, plus une annotation GitHub lisible par programme (nombres et codes seulement). Le tableau à jour chaque nuit est ce résumé. docs/TABLEAU-PRO.md est une copie : node scripts/tableau-pro.mjs relit la dernière annotation, la garde dans docs/tableau-nuit.json avec sa date, et refait la copie au lot suivant ; elle porte le lien vers les passages du robot",
+  "definitions": {
+    "10": "par compte suivi et par année jugée : rejouerJournal existant, qui rend en plus ses relevés jugés ; un mois est rapproché quand chacun de ses jours est couvert par un relevé juste, enchaîné (solde et date) au précédent. Vert : tous les mois de tous les comptes attendus et 0 écart du juge",
+    "11": "par entité : 1) journal en partie double du jeu actif : tous ses contrôles justes (débit = crédit, 0 écriture refusée, écritures = lignes de banque attendues, donc jamais un journal vide, soldes de banque, virements internes soldés) ; 2) 0 relevé rangé deux fois (même période et même contenu sous deux empreintes = lignes doublées en base) et 0 opération lue dans deux relevés ; 3) réimport : jeu du robot « Journal de banque » avec 0 ligne en trop, 0 relevé incomplet, et autant de relevés et de lignes que la base aujourd'hui. Entité sans journal en partie double (LMNP) : dit, donc rouge ; un journal attendu à 0 ligne n'est jamais juste",
+    "12": "population = lignes de compta_lignes datées de l'année des comptes de l'entité ; chacune doit se retrouver dans le classement (une ligne de carte éclatée en achats = tous ses achats) et inversement. Statuts comptés : reliée, annulée, perso (verdict), à prouver. Montrés à part, hors total : virements internes et lignes perso du compte personnel, qui n'attendent pas de pièce. Une ligne de prêt ou de compte intermédiaire sans verdict de pièce est « sans statut » : son échéancier ou son compte rendu est contrôlé ailleurs, mais pas encore ligne par ligne. Vert : population égale, 0 sans statut, aucun jeu périmé ; le nombre « à prouver » est toujours affiché",
+    "13": "par entité : cases justes de tous les jeux antérieurs réunies (liasse : prouvees_* ; liasse-appli-* : cases au statut « juste »), comparées une par une au jeu actif par nonRegression ; une case perdue est une régression sauf baisse écrite et choix « pro ». Un seul jeu = « rien à comparer », pas vert. Vert : 0 régression, toutes les entités comparées, aucun jeu périmé ; LMNP : le jeu « liasse » doit aussi être celui de base-liasse d'aujourd'hui (contenuLiasse), sinon périmé",
+    "14": "production : l'adresse de l'appli répond (deux demandes : la page d'accueil et une petite adresse publique servie par le code, sans compte ni donnée) et le dernier commit de main que Vercel devait construire est en ligne (les « Canceled by Ignored Build Step » sont remontés) ; robots : pour chaque robot à horaire du dépôt, dernier passage terminé (annulés écartés) réussi ET pas plus vieux que son dernier horaire prévu, lu dans le fichier du robot ; robot arrêté dans GitHub hors de la liste « suspendus » = rouge ; suspendus exprès nommés à part ; restauration : celle de ce passage (étapes restauration et juge réussies), sinon le dernier passage terminé qui les a réussies, moins de 7 jours. Vert : tout, et aucun robot suspendu Passages lus sur main seulement",
+    "fraicheur": "un jeu dont une source citée (clé jeu:) n'est plus le jeu actif de ce robot, ou des tables base-* dont la date de banque diffère, est « périmé » : métriques 11, 12 et 13 non vertes, raison dite",
+    "age": "l'âge d'une mesure se juge à la date de relecture écrite dans docs/tableau-nuit.json, jamais à la date du jour : la recette ne devient pas rouge toute seule"
+  },
+  "preuve_de_fin": "tests rouges avant, verts après ; npm test à 0 échec ; après la mise en ligne, un passage réel du robot de sauvegarde dont le résumé montre les métriques 10 à 14 avec une valeur chacune, comparée à une requête faite à la main sur la base ; docs/TABLEAU-PRO.md sans « non mesuré » pour 10 à 14",
+  "cas_reels": [
+    {
+      "cas": "Année 2025, onze comptes suivis de trois entités, relevés mensuels qui commencent le 5, le 12 ou le 22 du mois",
+      "attendu": "un mois n'est compté que si tous ses jours sont couverts, à cheval sur deux relevés compris",
+      "piege": true
+    },
+    {
+      "cas": "Comptes d'épargne et de titres avec un relevé par trimestre ou par an",
+      "attendu": "les mois couverts par ce relevé sont comptés ; aucun faux trou",
+      "piege": true
+    },
+    {
+      "cas": "Un relevé manque au milieu de l'année ou un relevé n'est pas juste",
+      "attendu": "les mois touchés ne sont pas comptés, la métrique 10 est rouge et nomme le compte par son identifiant",
+      "piege": true
+    },
+    {
+      "cas": "Relevé rangé deux fois sous deux empreintes (même période, même contenu)",
+      "attendu": "le juge l'écarte pour ses soldes, mais ses lignes sont doublées en base : compté comme doublon, métrique 11 rouge",
+      "piege": true
+    },
+    {
+      "cas": "LMNP sans journal en partie double (action 77 pas faite)",
+      "attendu": "la métrique 11 le dit et reste rouge ; jamais verte sur deux entités seulement",
+      "piege": true
+    },
+    {
+      "cas": "Journal équilibré mais dont des lignes restent « à prouver »",
+      "attendu": "équilibre compté juste ; les « à prouver » se lisent dans la métrique 12, pas ici",
+      "piege": false
+    },
+    {
+      "cas": "Lignes FCI sans règle (2 aujourd'hui) comptées aussi dans « à prouver »",
+      "attendu": "non comptées deux fois ; une ligne « sans règle » qui porte le statut « à prouver » a un statut ; le nombre sans règle est affiché",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de banque LMNP absentes de base-verdicts (119 comptes intermédiaires, 86 virements internes, 715 perso, 59 prêts)",
+      "attendu": "internes et perso montrés à part ; prêts et comptes intermédiaires sans verdict = « sans statut », donc métrique 12 rouge ; jamais cachés dans « hors pièce »",
+      "piege": true
+    },
+    {
+      "cas": "base-verdicts calculé avant les dernières lignes de banque ou les derniers liens",
+      "attendu": "« périmé » : métrique 12 non verte, raison dite, jamais un ancien compte montré comme actuel",
+      "piege": true
+    },
+    {
+      "cas": "Compteur Chelsy qui monte de 48 à 202, puis une case perdue pendant qu'une autre est gagnée (même total)",
+      "attendu": "la case perdue est vue : comparaison case par case, pas sur le total",
+      "piege": true
+    },
+    {
+      "cas": "Case perdue puis retrouvée plus tard",
+      "attendu": "pas une régression aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Compteur FCI resté à 0 sur 360, compteur LMNP resté à 126 dont 99 cases à 0",
+      "attendu": "« pas de régression » n'est pas « c'est juste » : les compteurs sont affichés à côté, et la métrique dit seulement qu'aucune case n'est perdue",
+      "piege": true
+    },
+    {
+      "cas": "Robot dont le dernier passage est annulé, puis réussi avant",
+      "attendu": "annulé écarté, le passage terminé d'avant est lu",
+      "piege": true
+    },
+    {
+      "cas": "Robot « Contrôles de nuit » en échec ce soir",
+      "attendu": "métrique 14 rouge, le robot est nommé",
+      "piege": false
+    },
+    {
+      "cas": "Robot des taux, prévu seulement en janvier, jamais passé",
+      "attendu": "aucun horaire prévu n'est passé depuis la création du robot : « pas encore attendu », pas une panne ; après son horaire de janvier sans passage = rouge ; calculé depuis le fichier du robot, sans réglage en plus",
+      "piege": true
+    },
+    {
+      "cas": "Onze robots suspendus exprès dans GitHub jusqu'au 05/01 (réglage « suspendus »)",
+      "attendu": "nommés « suspendus exprès », ni en panne ni verts : la métrique 14 reste rouge avec cette raison ; après la date de fin, règle ordinaire",
+      "piege": true
+    },
+    {
+      "cas": "Sauvegarde réussie mais étape du juge sautée ou absente",
+      "attendu": "restauration non prouvée : la métrique cherche le dernier passage où les deux étapes sont réussies, et son âge",
+      "piege": true
+    },
+    {
+      "cas": "Dépôt public : le journal et le résumé du robot sont lisibles par tous",
+      "attendu": "nombres, identifiants de compte déjà publics et codes seulement ; jamais un montant, un libellé, une case avec sa valeur ; réponse contrôlée par un schéma fermé avant l'envoi et après la réception",
+      "piege": true
+    },
+    {
+      "cas": "Passage du 1er janvier : l'année change",
+      "attendu": "les années viennent de config/annees-jugees.json, jamais de la date du jour ; 2026 ajoutée = mesurée sans changer le code",
+      "piege": true
+    },
+    {
+      "cas": "docs/TABLEAU-PRO.md refait par un fil sans accès au journal du robot",
+      "attendu": "la dernière mesure n'est pas inventée : « mesure de la nuit non lue », et la raison dit où la lire ; avec accès, la date de la mesure est écrite",
+      "piege": true
+    },
+    {
+      "cas": "Mesure de la nuit vieille de plus de 2 jours",
+      "attendu": "à la relecture par tableau-pro : affichée avec sa date et rouge, jamais verte",
+      "piege": true
+    },
+    {
+      "cas": "Texte à forme de secret masqué dans la copie de la base avant sa restauration",
+      "attendu": "une valeur masquée dans un jeu compté : nombre d'états inchangé ; un jeu rendu illisible par le masque est dit « illisible », jamais compté 0",
+      "piege": true
+    },
+    {
+      "cas": "Le juge de l'étape 73 trouve un écart (robot rouge)",
+      "attendu": "le tableau est quand même mesuré et affiché ; la métrique 10 est rouge avec le même écart ; l'échec du robot reste",
+      "piege": true
+    },
+    {
+      "cas": "Restauration ratée cette nuit",
+      "attendu": "aucune mesure sur une base partielle : 10 à 13 « non lues, restauration ratée », 14 cherche la dernière restauration réussie et son âge",
+      "piege": true
+    },
+    {
+      "cas": "Un métrique rouge du tableau",
+      "attendu": "ne rend pas le robot de sauvegarde rouge ; seule une mesure impossible (panne) le fait, après la copie et ses envois",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement de carte du compte CA éclaté en achats : 306 lignes en base, 362 dans le classement",
+      "attendu": "population comparée par relevé et rang, pas par nombre de lignes : égale",
+      "piege": true
+    },
+    {
+      "cas": "Nouveaux relevés rangés pendant que les robots du classement sont suspendus",
+      "attendu": "lignes de banque absentes du classement comptées et dites ; métrique 12 non verte",
+      "piege": true
+    },
+    {
+      "cas": "Journal FCI équilibré mais virements internes pas soldés",
+      "attendu": "contrôles du journal pas tous justes : métrique 11 rouge, le contrôle est nommé, sans son montant",
+      "piege": true
+    },
+    {
+      "cas": "Commit de documents sur main : Vercel ne construit rien et rend « succès »",
+      "attendu": "on remonte au dernier commit construit ; s'il a échoué, rouge",
+      "piege": true
+    },
+    {
+      "cas": "Appli mise en pause par Vercel gratuit alors que le statut du commit est vert",
+      "attendu": "la demande à l'adresse le voit : production rouge",
+      "piege": true
+    },
+    {
+      "cas": "Robot quotidien arrêté depuis trois jours, dernier passage réussi",
+      "attendu": "rouge : pas passé depuis son dernier horaire prévu (6 h de retard admises)",
+      "piege": true
+    },
+    {
+      "cas": "Le passage en cours est lui-même « Sauvegarde de la base »",
+      "attendu": "non terminé, donc pas lu comme dernier passage ; ses propres étapes sont données par le robot",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu sans compteurs ou de forme inconnue dans la base restaurée : la métrique touchée est « illisible », rouge, les autres sont affichées, l'étape finit en échec (la copie est déjà gardée) ; ligne du journal illisible : docs/TABLEAU-PRO.md dit « mesure de la nuit non lue »",
+    "service_sature": "API GitHub en erreur, limitée ou trop lente : trois essais espacés, limite de temps par appel, puis « non lue » avec le code, métrique 14 rouge ; 10 à 13 ne dépendent d'aucun service ; aucune valeur d'avant n'est reprise",
+    "donnee_absente": "aucun relevé, aucun jeu ou aucune fin pour une entité ou une année : dit « absent : <nom> », métrique rouge ; jamais 0 présenté comme une mesure"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant ac6c9af85dc0e6a3b",
+    "verdict": "pro",
+    "avis": "2e avis, après un « non » traité (a6eb2b7d8b917c5aa : six graves : régression illisible pour deux entités, doublons toujours à 0, population des lignes, jeux périmés, robots arrêtés ou appli en pause vus verts, mise à jour de nuit mal dite). Six remarques mineures reprises dans les définitions : âge jugé à une date figée, adresse servie par le code, passages sur main seulement, jeu de la liasse comparé à base-liasse, 0 ligne attendue jamais juste, aucun message d'erreur d'origine au journal public"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "étape 73 (juge sur la base restaurée) en ligne et passée ce soir (passage 51192226134) ; action 77 pas nécessaire : son manque est affiché"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "lot 70 (tableau-pro, feuille de route) déjà dans la branche ; sauvegarde.yml et juge-restaure en ligne sur main ; branche recette relue le 23/12 à 0 h 20"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base lue en lecture seule le 22/12 : jeux, tables base-* et relevés présents pour les trois entités ; 1 335 lignes LMNP de 2025 égales au classement ; API GitHub lue avec gh"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "fuite dans un journal public : nombres et codes seulement, schéma fermé, aucun message d'origine ; robot de sauvegarde : l'étape vient après la copie et ses envois ; Vercel : deux petites demandes par nuit"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "un git revert du lot : aucune donnée en base, aucun réglage changé"
+    }
+  }
+}

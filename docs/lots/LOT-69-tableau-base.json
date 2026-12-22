@@ -1,0 +1,206 @@
+{
+  "lot": "69-tableau-base",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a6bf181a2cc545d3e, a5d831b92c7e6d036, a2784f68f9ffdf372 et a93cfc5af36f72c30",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mesures sur des chiffres déjà calculés, aucun calcul ni aucune règle comptable ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 69 de la feuille de route : métriques du tableau lues dans la base (rapprochement par compte et par mois, débit = crédit, doublons, lignes avec pièce ou « à prouver », compteur non régressif, robots, sauvegarde)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « base juste : 10 à 13 vertes, nombres écrits », tests 10 à 14 ; scripts/tableau-nuit.mjs"
+      },
+      {
+        "demande": "Fini quand : les métriques 10 à 14 sont mesurées par programme, plus aucune « non mesuré »",
+        "fait": false,
+        "raison": "code et tests faits ; il manque un passage réel du robot de sauvegarde après la mise en ligne : tant qu’il n’est pas lu, docs/TABLEAU-PRO.md dit « mesure de la nuit non lue »"
+      },
+      {
+        "demande": "Fini quand : elles sont mises à jour par le robot de nuit",
+        "fait": true,
+        "preuve": ".github/workflows/sauvegarde.yml, étape « Mesurer le tableau » ; tests/tableau-nuit.test.js : « robot : après le juge, toujours si non annulé ». Seul le résumé du passage est à jour chaque nuit ; docs/TABLEAU-PRO.md est une copie datée"
+      },
+      {
+        "demande": "Lire d'abord ce qui existe et ne coder que ce qui manque (coordinateur, 22/12 23 h 42)",
+        "fait": true,
+        "preuve": "champ « existant » de la fiche de lancement ; rejouerJournal, nonRegression, suspendu et contenuLiasse réutilisés, aucun 2e calcul"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Année 2025, onze comptes suivis de trois entités, relevés mensuels qui commencent le 5, le 12 ou le 22 du mois",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 10 : relevé manquant ou faux = seuls les mois touchés manquent ; relevé trimestriel accepté »"
+      },
+      {
+        "cas": "Comptes d'épargne et de titres avec un relevé par trimestre ou par an",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 10 : relevé manquant ou faux = seuls les mois touchés manquent ; relevé trimestriel accepté »"
+      },
+      {
+        "cas": "Un relevé manque au milieu de l'année ou un relevé n'est pas juste",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 10 : relevé manquant ou faux = seuls les mois touchés manquent ; relevé trimestriel accepté »"
+      },
+      {
+        "cas": "Relevé rangé deux fois sous deux empreintes (même période, même contenu)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 11 : relevé rangé sous deux empreintes, ligne lue deux fois… = rouge »"
+      },
+      {
+        "cas": "LMNP sans journal en partie double (action 77 pas faite)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 11 : entité sans journal en partie double : dit, rouge »"
+      },
+      {
+        "cas": "Journal équilibré mais dont des lignes restent « à prouver »",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 12 : ligne sans règle « à prouver » comptée une fois ; achat de carte éclaté = une seule ligne de banque »"
+      },
+      {
+        "cas": "Lignes FCI sans règle (2 aujourd'hui) comptées aussi dans « à prouver »",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 12 : ligne sans règle « à prouver » comptée une fois ; achat de carte éclaté = une seule ligne de banque »"
+      },
+      {
+        "cas": "Lignes de banque LMNP absentes de base-verdicts (119 comptes intermédiaires, 86 virements internes, 715 perso, 59 prêts)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 12 : ligne de banque hors du classement, sans verdict ou sans type = rouge »"
+      },
+      {
+        "cas": "base-verdicts calculé avant les dernières lignes de banque ou les derniers liens",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 12 : verdicts d’avant la dernière banque = périmé »"
+      },
+      {
+        "cas": "Compteur Chelsy qui monte de 48 à 202, puis une case perdue pendant qu'une autre est gagnée (même total)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 13 : case perdue vue même si le total reste égal ; perdue puis retrouvée = pas une régression »"
+      },
+      {
+        "cas": "Case perdue puis retrouvée plus tard",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 13 : case perdue vue même si le total reste égal ; perdue puis retrouvée = pas une régression »"
+      },
+      {
+        "cas": "Compteur FCI resté à 0 sur 360, compteur LMNP resté à 126 dont 99 cases à 0",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 13 : un seul jeu = rien à comparer ; … 0 juste reste affiché »"
+      },
+      {
+        "cas": "Robot dont le dernier passage est annulé, puis réussi avant",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « GitHub : annulé écarté, main seulement, commit de documents remonté, restauration cherchée dans les étapes »"
+      },
+      {
+        "cas": "Robot « Contrôles de nuit » en échec ce soir",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 14 : tout bon = verte ; chaque panne = rouge et nommée »"
+      },
+      {
+        "cas": "Robot des taux, prévu seulement en janvier, jamais passé",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 14 : robot de janvier jamais passé = pas encore attendu ; rouge après son horaire »"
+      },
+      {
+        "cas": "Onze robots suspendus exprès dans GitHub jusqu'au 05/01 (réglage « suspendus »)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 14 : suspendu exprès = nommé, pas vert ; après la date de fin, règle ordinaire »"
+      },
+      {
+        "cas": "Sauvegarde réussie mais étape du juge sautée ou absente",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « GitHub : annulé écarté, main seulement, commit de documents remonté, restauration cherchée dans les étapes »"
+      },
+      {
+        "cas": "Dépôt public : le journal et le résumé du robot sont lisibles par tous",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « sortie : schéma fermé, un texte inattendu ou un montant est refusé »"
+      },
+      {
+        "cas": "Passage du 1er janvier : l'année change",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 10 : aucun relevé, aucun compte ou aucune année = jamais vert » ; années lues dans config/annees-jugees.json"
+      },
+      {
+        "cas": "docs/TABLEAU-PRO.md refait par un fil sans accès au journal du robot",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « copie du tableau : mesure datée, trop vieille à la relecture = rouge, absente ou abîmée = « non lue » »"
+      },
+      {
+        "cas": "Mesure de la nuit vieille de plus de 2 jours",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « copie du tableau : mesure datée, trop vieille à la relecture = rouge, absente ou abîmée = « non lue » »"
+      },
+      {
+        "cas": "Texte à forme de secret masqué dans la copie de la base avant sa restauration",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « empreinte en partie masquée dans la copie : reconnue si une seule convient » et « jeu absent ou de forme inconnue = absent ou illisible »"
+      },
+      {
+        "cas": "Le juge de l'étape 73 trouve un écart (robot rouge)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « robot : après le juge, toujours si non annulé, base locale, droits de lecture seulement »"
+      },
+      {
+        "cas": "Restauration ratée cette nuit",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « programme entier : … base absente ou distante = code 1 »"
+      },
+      {
+        "cas": "Un métrique rouge du tableau",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « robot : après le juge, toujours si non annulé, base locale, droits de lecture seulement »"
+      },
+      {
+        "cas": "Prélèvement de carte du compte CA éclaté en achats : 306 lignes en base, 362 dans le classement",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 12 : ligne sans règle « à prouver » comptée une fois ; achat de carte éclaté = une seule ligne de banque »"
+      },
+      {
+        "cas": "Nouveaux relevés rangés pendant que les robots du classement sont suspendus",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 12 : ligne de banque hors du classement, sans verdict ou sans type = rouge »"
+      },
+      {
+        "cas": "Journal FCI équilibré mais virements internes pas soldés",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 11 : journal non équilibré, vide, virements non soldés, écriture refusée = rouge, sans montant »"
+      },
+      {
+        "cas": "Commit de documents sur main : Vercel ne construit rien et rend « succès »",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « GitHub : annulé écarté, main seulement, commit de documents remonté, restauration cherchée dans les étapes »"
+      },
+      {
+        "cas": "Appli mise en pause par Vercel gratuit alors que le statut du commit est vert",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 14 : tout bon = verte ; chaque panne = rouge et nommée »"
+      },
+      {
+        "cas": "Robot quotidien arrêté depuis trois jours, dernier passage réussi",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « 14 : tout bon = verte ; chaque panne = rouge et nommée »"
+      },
+      {
+        "cas": "Le passage en cours est lui-même « Sauvegarde de la base »",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js : « GitHub : annulé écarté, main seulement, commit de documents remonté, restauration cherchée dans les étapes »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests « jeu absent ou de forme inconnue » et « copie du tableau … abîmée = « non lue » »",
+      "service_sature": "test « GitHub saturé : trois essais puis « non lu » avec le code, jamais une exception ni une vieille valeur »",
+      "donnee_absente": "tests « 10 : aucun relevé… = jamais vert », « jeu absent » et « base absente ou distante = code 1 »"
+    },
+    "tests": "npm test complet le 22/12 : 7 164 tests, 7 023 réussis, 140 sautés (tests d'écran, lancés à part par la recette), 1 échec (garde-fou des faits, compta-faits.test.js) corrigé dans 9381039f ; après correction : ce fichier et les tests du lot relancés, 67 sur 67 ; les 7 programmes de fin de npm test (relances à pointage) réussis ; eslint et tsc propres. La suite entière est relancée par la recette",
+    "retour_arriere": "git revert du lot : aucune donnée en base, aucun réglage changé",
+    "controle_en_ligne": "lire le résumé du premier passage du robot « Sauvegarde de la base » après la mise en ligne : une valeur pour 10 à 14, comparée à une requête faite à la main en lecture seule"
+  },
+  "base": "f779327e3fdb6fdf8b338b3cee6d2a0cb529667f",
+  "relu": "43e22af57223798c48dfa7d00445791e4713d25a",
+  "rapport": "docs/lots/LOT-69-tableau-base-relecture.md",
+  "rapport_sha256": "0cc01c912f9eaa2d41290cb406611e7d88a6b6d3a8a9e2a4b68c7e3cbe19bfb6"
+}
