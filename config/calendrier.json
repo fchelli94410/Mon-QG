@@ -263,7 +263,7 @@
       "condition": "un occupant ou un usage a changé entre le 02/01/2026 et le 01/01/2027, ou logement jamais déclaré",
       "source": "CGI art. 1418 (avant le 1er juillet, soit le 30 juin 2027 au plus tard) et 1770 terdecies (150 € par local) ; impots.gouv.fr/particulier/la-declaration-doccupation ; notice du formulaire 1208-OD-SD (location saisonnière : case à cocher, sans nom d'occupant)",
       "fait": null,
-      "titreEcran": "Déclarer qui occupe chaque logement changé en 2026 ou jamais déclaré",
+      "titreEcran": "Déclarer qui occupe chaque logement dont l’usage a changé en 2026, ou jamais déclaré",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
@@ -751,6 +751,10 @@
     2026,
     2027
   ],
+  "finRegimeSimplifieTVA": {
+    "annee": 2027,
+    "source": "régime simplifié supprimé au 01/01/2027, CA3 au trimestre d’office jusqu’à 1 000 000 € de chiffre d’affaires (loi de finances pour 2025, art. 38 ; impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027)"
+  },
   "obligationsSocietes": {
     "note": "06/12/2026 (T12, Agenda 2) : obligations de FCI et de Chelsy suivies à partir de 2027. Chaque obligation de chaque société a au moins une échéance (champ « obligation ») : datée, ou « sans objet » / « à confirmer » avec sa raison (tests/agenda-societes.test.js). « applicabilite » : « s'applique » (par défaut), « sans objet » ou « à confirmer », avec « condition » et « raison ». Règles calculées : « tva » et « acomptesIS » (api/_agenda_societes.js).",
     "societes": [
@@ -1022,7 +1026,7 @@
       },
       "taxeSejour": {
         "faitPar": "pasAuto",
-        "raison": "à déclarer par la conciergerie du bien ; aucun robot ne contrôle le site de la commune"
+        "raison": "à déclarer par la conciergerie du bien (pas confirmé) ; aucun robot ne contrôle le site de la commune"
       },
       "occupation": {
         "faitPar": "toi",

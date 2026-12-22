@@ -7,7 +7,7 @@
 //                     (connu après la liasse de mai) ; dus seulement au-delà de 3 000 € ; IS N-1 inconnu = ligne « à confirmer »
 //                     datée du 15/06, visible ; IS N-2 inconnu = alerte.
 // Les règles fixes (liasse, solde d'IS) restent dans api/_calendrier.js ; les dates fixes sont dans config/calendrier.json.
-import { SOCIETES_TENUES, chiffresSociete } from './_config.js';
+import { CALENDRIER, SOCIETES_TENUES, chiffresSociete } from './_config.js';
 import { periodiciteTVA } from './_tva_declarations.js';
 
 /** Sociétés par nom de déclarant (champ « qui » / « societe » de config/calendrier.json). */
@@ -17,11 +17,11 @@ export const SEUIL_ACOMPTES_IS = 3000;
 /** Règles calculées ici (les autres le sont par api/_calendrier.js). */
 export const REGLES_SOCIETES = new Set(['tva', 'acomptesIS']);
 
-/** Action 75 : première année sans régime simplifié de TVA (loi de finances pour 2025, art. 38) : dernière CA12 sur les opérations de l'année d'avant. */
-export const FIN_REGIME_SIMPLIFIE = 2027;
-const SOURCE_FIN_SIMPLIFIE = 'régime simplifié supprimé au 01/01/2027, CA3 au trimestre d’office jusqu’à 1 000 000 € de chiffre d’affaires (impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027)';
-/** Périodicité qui vaut pour l'année : une périodicité « annuelle » devient trimestrielle à partir de 2027. @param {{ valeur: string|null, source: string|null }} p @param {number} an */
-const regimeDe = (p, an) => (p.valeur === 'annuelle' && an >= FIN_REGIME_SIMPLIFIE ? { ...p, valeur: 'trimestrielle', source: `${p.source} ; ${SOURCE_FIN_SIMPLIFIE}` } : p);
+/** Action 75 : première année sans régime simplifié de TVA et sa source (config/calendrier.json › finRegimeSimplifieTVA) ; dernière CA12 sur les opérations de l'année d'avant. */
+const FIN_SIMPLIFIE = CALENDRIER.finRegimeSimplifieTVA;
+const sansSimplifie = (/** @type {number} */ an) => Boolean(FIN_SIMPLIFIE) && an >= FIN_SIMPLIFIE.annee;
+/** Périodicité qui vaut pour l'année : une périodicité « annuelle » devient trimestrielle dès la fin du régime simplifié. @param {{ valeur: string|null, source: string|null }} p @param {number} an */
+const regimeDe = (p, an) => (p.valeur === 'annuelle' && sansSimplifie(an) ? { ...p, valeur: 'trimestrielle', source: `${p.source} ; ${FIN_SIMPLIFIE.source}` } : p);
 
 /** D115 (F5) : rythme de TVA en mots simples pour l'écran. @type {Record<string, string>} */
 const RYTHME = /** @type {Record<string, string>} */ ({ mensuelle: 'chaque mois', trimestrielle: 'chaque trimestre', annuelle: 'une fois par an' });
@@ -69,7 +69,7 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
     const per = cfg.tva ? regimeDe(periodiciteTVA(cfg.tva, N), N) : { valeur: null, source: null };
     const avant = cfg.tva ? regimeDe(periodiciteTVA(cfg.tva, N - 1), N - 1) : { valeur: null, source: null };
     const limite = `${e.annee}-01-01`; // les CA3 de l'année N commencent au 15/02 (mensuelle) ou au 15/04 : alerte dès le 01/01 (la déclaration du 15/01 suit N-1, D113)
-    const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (${N >= FIN_REGIME_SIMPLIFIE ? 'mensuelle ou trimestrielle' : 'mensuelle, trimestrielle ou annuelle'})`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
+    const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (${sansSimplifie(N) ? 'mensuelle ou trimestrielle' : 'mensuelle, trimestrielle ou annuelle'})`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
     const ferme = (/** @type {any[]} */ l, /** @type {any} */ p, /** @type {number} */ an) => l.map((x) => ({ ...x, sourcePeriodicite: p.source, anneePeriodicite: an }));
     // déclaration des opérations de N-1 : régime de N-1 s'il est lu ; sinon montrée sur le régime de N, « à confirmer », avec une alerte
     /** @type {any[]} */ let lAvant = [];
