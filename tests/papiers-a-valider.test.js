@@ -70,6 +70,24 @@ test('photo : la ligne encadrée est toujours entière dans la partie visible', 
   }
 });
 
+test('photo : aucun bord coupé quand le texte peut tenir  ; barre seulement si du texte dépasse (22/12/2026)', () => {
+  const vu = (/** @type {any} */ g, /** @type {number} */ l, /** @type {any} */ im, /** @type {number[]} */ e) => g.x + e[0] * im.l * g.k >= -0.5 && g.x + e[1] * im.l * g.k <= l + 0.5;
+  // papier 1 : facture presque pleine page, ligne encadrée large
+  for (const l of [375, 458, 657]) { const im = { l: 1400, h: 1980 }, e = [0.02, 0.985], g = R.cadrage({ l, h: 640 }, im, [0.08, 0.6, 0.92, 0.63], e); assert.ok(g.tout && vu(g, l, im, e), JSON.stringify([l, g])); }
+  assert.equal(R.cadrage({ l: 375, h: 300 }, { l: 1400, h: 1980 }, [0.1, 0.5, 0.3, 0.52], [0.02, 0.98]).tout, false, 'petite ligne agrandie : le reste se fait défiler');
+});
+
+test('légende : quel ticket, quel vendeur, quel numéro ; date d’une autre année et fin de la banque lue : dites', () => {
+  assert.deepEqual(R.legende(papier({ tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['n°\u00a012-345', 'Magasin Essai', 'un des deux tickets de la page']);
+  assert.deepEqual(R.legende(papier()), ['date à vérifier\u00a0: 12 juin 2025', 'Magasin Essai']);
+  assert.deepEqual(R.legende(papier({ tickets: 2, vendeur: null, note: {} })), ['ticket.pdf', 'un des deux tickets de la page']);
+  const q = { champ: 'date', choix: [c('2020-06-12')] };
+  assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2020-06-12', false).gras, 'Cette date n’est pas de 2025.');
+  assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2025-06-12', false).ton, 'info');
+  assert.equal(R.noteMontant(papier({ note: { montant: null, date: '2025-12-23' } }), BANQUE, 700).gras, 'Pas de paiement de 7,00\u00a0€ à la banque jusqu’au 30 décembre 2025.'); // inventé
+  assert.match(R.noteMontant(papier(), [], 700).gras, /Banque pas encore lue/);
+});
+
 test('photo sans ligne encadrée : le texte prend toute la largeur, les marges blanches non ; fond gris ou page vide = toute la page', () => {
   const l = 100, h = 50, page = (/** @type {number} */ fond, /** @type {number[]} */ noir) => { const d = new Uint8ClampedArray(4 * l * h).fill(fond); for (let y = 10; y < 20; y++) for (let x = noir[0]; x < noir[1]; x++) d.fill(20, 4 * (y * l + x), 4 * (y * l + x) + 3); return d; };
   const e = R.bords(page(255, [12, 88]), l, h);
@@ -78,7 +96,7 @@ test('photo sans ligne encadrée : le texte prend toute la largeur, les marges b
   const g = R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, e);
   assert.ok(Math.abs(g.k - 0.5) < 0.001 && Math.abs(g.x + 50) < 0.5 && g.y === 0, JSON.stringify(g));
   assert.equal(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.45, 0.5]).k, 0.6000000000000001, 'jamais plus de 1,5 fois');
-  assert.deepEqual(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.05, 0.98]), { k: 0.4, x: -0, y: 0 }, 'marges étroites : page entière, rien de coupé');
+  assert.deepEqual(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.05, 0.98]), { k: 0.4, x: -0, y: 0, tout: true }, 'marges étroites : page entière, rien de coupé');
   const pale = page(255, [30, 88]); pale.fill(243, 4 * (30 * l + 5), 4 * (30 * l + 5) + 3);
   assert.ok(R.bords(pale, l, h)[0] <= 0.05, 'un logo très pâle n’est jamais coupé');
 });
@@ -395,5 +413,37 @@ test('écran : papier à deux questions repris après « je ne sais pas » : hor
     assert.equal(etat().inconnu, true);
     await pret(); await clic('.o >> nth=1'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await p.waitForTimeout(200);
     assert.deepEqual(etat(), { montant: 8500, date: '2025-06-12', complete: true });
+  } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran : page à deux tickets : le numéro du papier demandé est vraiment visible, partout, jusqu’au plus petit téléphone et en grand ; reçu de don : date du versement', { skip: !chromium && 'Chromium absent', timeout: 120000 }, async () => {
+  const x = await scene(), nav = await chromium.launch();
+  // seulement les lettres qu'on voit : innerText rend aussi le texte coupé
+  const vu = (/** @type {any} */ p, /** @type {string} */ sel) => p.evaluate((/** @type {string} */ q) => {
+    const e = /** @type {Element} */ (document.querySelector(q)), b = e.getBoundingClientRect(), bas = b.bottom - parseFloat(getComputedStyle(e).paddingBottom) + 1, w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let t = '', n; while ((n = w.nextNode())) for (let i = 0; i < /** @type {any} */ (n).length; i++) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1); const c = g.getBoundingClientRect(); if (c.width && c.bottom <= bas && c.right <= b.right && c.top >= 0) t += /** @type {any} */ (n).data[i]; }
+    return t;
+  }, sel);
+  try {
+    x.papiers.splice(0, x.papiers.length, papier({ cle: 'd1', vendeur: 'Station Essai du Grand Pont', numero: '0456-118-5550456', tickets: 2, questions: [{ champ: 'montant', choix: [c(1200), c(900)] }] }), papier({ cle: 'd2', theme: 'dons 2025', note: { montant: null, date: null }, questions: [{ champ: 'date', choix: [] }] })); // inventé
+    for (const [l, h] of [[390, 844], [390, 740], [390, 664], [360, 640], [375, 548], [320, 568], [320, 480], [844, 390], [667, 375], [816, 704], [1440, 900]]) {
+      const tel = l < 700 || h < 500, p = await (await nav.newContext({ viewport: { width: l, height: h }, isMobile: tel, hasTouch: tel })).newPage(); p.setDefaultTimeout(8000);
+      await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden])');
+      assert.match(await vu(p, '.legende'), /^n°.0456-118-5550456/, `${l}x${h}`);
+      if (h > 740) assert.match(await vu(p, '.legende'), /Station Essai du ?Grand Pont · un des deux ?tickets ?de ?la ?page$/);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}.png` });
+      await p.waitForTimeout(700); await p.click('[data-a="grand"]'); await p.waitForSelector('.plein .legende');
+      assert.match(await vu(p, '.plein .legende'), /^n°.0456-118-5550456/, `en grand ${l}x${h}`);
+      // aucune ligne tranchée : ce qui suit la dernière ligne montrée ne dépasse pas dans la marge du bas
+      if (h > 480) assert.match(await vu(p, '.plein .legende'), /page$/, `en grand, légende entière ${l}x${h}`);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}-grand.png` });
+      await p.click('.plein .b'); await p.waitForTimeout(700); await p.click('[data-a="ecrire"]'); await p.waitForSelector('.saisie');
+      // fenêtre de 320 × 480 : pas la place pendant la saisie, le numéro reste écrit à l'étape d'avant et en grand
+      if (l !== 320 || h !== 480) assert.match(await vu(p, '.legende'), /^n°.0456-118-5550456/, `en saisie ${l}x${h}`);
+      await p.waitForTimeout(700); await p.click('.rv'); await p.waitForTimeout(700); await p.click('[data-a="inconnu"]'); await p.waitForSelector('.jma');
+      if (l !== 320 || h !== 480) assert.match(await vu(p, '.legende'), /^Date du versement/, `${l}x${h}`);
+      x.papiers.forEach((y) => { y.reponse = null; });
+      await p.close();
+    }
   } finally { await nav.close(); x.s.close(); }
 });
