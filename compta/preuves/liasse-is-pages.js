@@ -10,7 +10,7 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a3g'; // a3g : lot A-19b (liasse.js importé changé : VERSION_LIASSE liasse-7), lecture IS inchangée ; a3f : action 27 (liasse.js importé changé : VERSION_LIASSE), lecture IS inchangée ; a3d : lot A-4c (liasse.js importé changé : VERSION_LIASSE), lecture IS inchangée
+export const VERSION_JUGE_IS = 'juge-is-a3h'; // a3h : lot AOUV (liasse.js importé changé : VERSION_LIASSE liasse-8, statut ouverture-n-1), lecture IS inchangée ; a3g : lot A-19b (liasse.js importé changé : VERSION_LIASSE liasse-7), lecture IS inchangée ; a3f : action 27 (liasse.js importé changé : VERSION_LIASSE), lecture IS inchangée ; a3d : lot A-4c (liasse.js importé changé : VERSION_LIASSE), lecture IS inchangée
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
   '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles',
