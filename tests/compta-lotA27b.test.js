@@ -6,14 +6,14 @@ import { dettesPlusUnAn } from '../compta/preuves/prets-plus-un-an.js';
 import { partCentimes } from '../compta/preuves/quote-part.js';
 
 const n = (/** @type {number} */ c) => (c / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, ' ');
-/** tableau LCL mensuel du 13/10/2030 au 13/02/2032, 100,00 amortis par mois ; restant au 13/12/2031 = départ − 1 500,00 @param {number} crd0 */
+/** tableau LCL mensuel du 13/10/2030 au 13/02/2032, amorti constant ; au 13/12/2031, quinze échéances amorties @param {number} crd0 */
 const tableau = (crd0) => Array.from({ length: 17 }, (_, m) => `ECH 13/${String((9 + m) % 12 + 1).padStart(2, '0')}/${2030 + Math.floor((9 + m) / 12)}   ${[10000, 1000, 0, 0, 11000, crd0 - 10000 * (m + 1), 0, crd0 - 10000 * (m + 1)].map(n).join('     ')}`).join('\n');
 const T = { pret: 'a', lecteur: 'lcl', fichier: 'f' }, lu = (/** @type {number} */ crd0) => ({ a: { texte: tableau(crd0), fichier: 'f', sha256: 's' } });
 const D = (/** @type {any} */ part, /** @type {any} */ plus = {}, crd0 = 5000000) => dettesPlusUnAn({ an: 2030, prets: [{ id: 'a', comptes: ['164001'] }], tableaux: [{ ...T, ...(part === undefined ? {} : { quotePart: 'q' }), ...plus }], lus: lu(crd0), quotesParts: { q: part }, soldes: { 164001: 1 } });
 
 test('27b : part en fraction : restant dû × num / den au centime, par la fonction unique', () => {
   const r = D({ num: 2, den: 7 });
-  assert.deepEqual([r.prets[0].montant, r.prets[0].statut, r.total, r.total_lu], [1385714, 'prouvee', 1385714, 1385714]); // 4 850 000 × 2/7 = 1 385 714,29
+  assert.deepEqual([r.prets[0].montant, r.prets[0].statut, r.total, r.total_lu], [1385714, 'prouvee', 1385714, 1385714]); // restant × 2/7, arrondi au centime
   assert.equal(r.prets[0].montant, partCentimes(4850000, { num: 2, den: 7 }));
 });
 
