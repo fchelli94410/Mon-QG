@@ -89,3 +89,13 @@ test('A-57 : config : « lu-cabinet » remplace « prouve » dans les statuts ac
   const src = readFileSync('compta/preuves/a-nouveaux.js', 'utf8').replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!/'prouve'|'egal-centime'/.test(src), 'aucun statut « prouve » ni « egal-centime » produit par le FEC du cabinet');
 });
+
+// écrit APRÈS le code (branche liasse seule de la trésorerie, couverte en plus) : vu vert seulement
+test('A-57 : liasse seule : compte de classe 5 dans une case égale = « à prouver » (tresorerie-sans-banque), jamais « egal-euro »', () => {
+  const fec = [...AN_OK.filter((l) => l.compte !== '108000'), fecL('AN', '512000', 700, 0), fecL('AN', '108000', 0, 30700)]; // inventé
+  const page = complet(page2033A({ brut: '1 000', amort: '400', net: '600', capital: '307', resultat: '(50)', total1: '257', emprunts: '350', fourn: '', total3: '350', total: '607', dispo: '7' })); // inventé
+  const r = aNouveauxLmnp({ ...base, fec, fecPrec: null, pagePrec: page });
+  const t = r.comptes.find((/** @type {any} */ x) => x.compte === '512000');
+  assert.deepEqual([t.statut, t.raison, t.case], ['a-prouver', 'tresorerie-sans-banque', '084'], JSON.stringify(r.cases));
+  assert.notEqual(r.statut, 'egal-euro');
+});
