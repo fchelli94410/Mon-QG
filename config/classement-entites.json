@@ -4,8 +4,7 @@
   "entites": {
     "FCI": {
       "inventaire": {
-        "source": "Lot FCI-B2-1a-1 (22/12/2026, plan plan-B2-1.md v5 relu « pro ») : journal d'inventaire du cabinet = code « DK » lu au grand livre FCI 2025 (pièces de clôture et d'ouverture) ; comptes exacts constatés au grand livre ; règle sans source lue = « règle à sourcer » (source null).",
-        "journal": "DK",
+        "source": "Lot FCI-B2-1a-1 (22/12/2026, plan plan-B2-1.md v5 relu « pro ») : journal d'inventaire du cabinet = code « DK » lu au grand livre FCI 2025 (pièces de clôture et d'ouverture) ; comptes exacts constatés au grand livre ; règle sans source lue = « règle à sourcer » (source null). Lot FCI-B2-1a-2 (22/12/2026, plan plan-B2-1.md B2-1a-2 v2 relu « pro ») : journal des OD du cabinet ajouté (« OD », lu au grand livre FCI 2025 : 33 pièces) ; nouvelles rubriques en comptes exacts ; « action » = autre action ouverte de la feuille qui traite aussi le compte (raison ajoutée, statut inchangé) ; 768000 = contrepartie des intérêts courus (dans la même pièce que 518000, sans rubrique). Les rubriques valent pour tous les journaux listés : une pièce DK sur 445712 ou 637180/646100 prend aussi « tva-od » ou « social-tns ».",
         "rubriques": [
           {
             "id": "interets-courus",
@@ -135,7 +134,104 @@
             "regle": "écriture d'inventaire du cabinet : différences de lettrage",
             "source": null,
             "piece": "aucune pièce externe : écart de lettrage du cabinet à expliquer ligne à ligne"
+          },
+          {
+            "id": "tva-od",
+            "objet": "TVA passée en OD (régularisations et TVA sur frais)",
+            "comptes": [
+              "445510",
+              "445660",
+              "445670",
+              "445712"
+            ],
+            "regle": "écriture du cabinet : TVA passée en OD (régularisations et TVA sur frais)",
+            "source": null,
+            "piece": "CA3 déposée de la période ou facture portant la TVA"
+          },
+          {
+            "id": "frais-od",
+            "objet": "frais passés en OD",
+            "comptes": [
+              "606300",
+              "625200",
+              "625700",
+              "626000",
+              "658200"
+            ],
+            "regle": "écriture du cabinet : frais passés en OD",
+            "source": null,
+            "piece": "facture ou note de frais"
+          },
+          {
+            "id": "social-tns",
+            "objet": "charges sociales du dirigeant passées en OD",
+            "comptes": [
+              "631300",
+              "637180",
+              "644000",
+              "646100"
+            ],
+            "regle": "écriture du cabinet : charges sociales du dirigeant passées en OD",
+            "source": null,
+            "piece": "appel ou attestation de l'Urssaf ou de la caisse"
+          },
+          {
+            "id": "cotisations-facultatives",
+            "objet": "cotisations facultatives du dirigeant (réintégration)",
+            "comptes": [
+              "646220"
+            ],
+            "regle": "écriture du cabinet : cotisations facultatives du dirigeant (réintégration)",
+            "source": null,
+            "piece": "attestation de l'assureur ; règle de réintégration"
+          },
+          {
+            "id": "titres",
+            "objet": "opérations sur titres de placement",
+            "comptes": [
+              "503128",
+              "627501",
+              "767300"
+            ],
+            "regle": "écriture du cabinet : opérations sur titres de placement",
+            "source": null,
+            "piece": "avis d'opéré ou historique du compte titres",
+            "action": "32 quater"
+          },
+          {
+            "id": "comptes-courants",
+            "objet": "comptes courants d'associés et intérêts",
+            "comptes": [
+              "455001",
+              "455003",
+              "455004",
+              "455005",
+              "455006",
+              "455007",
+              "661000",
+              "761000"
+            ],
+            "regle": "écriture du cabinet : comptes courants d'associés et intérêts",
+            "source": null,
+            "piece": "convention et comptes de la société liée ; pour une pièce passée par le compte fournisseur divers, en plus la facture ou la note de frais",
+            "action": "32 quater"
+          },
+          {
+            "id": "affectation",
+            "objet": "affectation du résultat",
+            "comptes": [
+              "106800",
+              "120000"
+            ],
+            "regle": "écriture du cabinet : affectation du résultat",
+            "source": null,
+            "piece": "décision d'affectation du résultat",
+            "action": "32 ter"
           }
+        ],
+        "journaux": [
+          "DK",
+          "OD"
         ]
       },
       "comptes": [
