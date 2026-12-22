@@ -1,0 +1,12 @@
+{
+  "lot": "perso8uu",
+  "objet": "action 41 : écart 8UU faux pour un compte à IBAN FR (N26) corrigé ; pays de l'IBAN lu par exercice",
+  "auteur": "fil Claude « Vérifier ma déclaration perso 2025 » (session_01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent relecteur indépendant a845a13c84f724303 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4863c2369bd73c87a686baa1b98e9433ca7d5a28",
+  "relu": "448f0f9d3c1190c17ecc19c3c69cdb2e314367ee",
+  "rapport": "docs/lots/LOT-perso8uu-relecture.md",
+  "rapport_sha256": "f7f245a348a51f5bf1c5acfbda39a8c132df3d96384c5d85360193be89b9b238"
+}
