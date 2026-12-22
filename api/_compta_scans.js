@@ -8,14 +8,13 @@
 import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { masquerTexte } from './_secret.js';
-import { montantsDuTexte } from './_verite.js';
-import { dateDansTexte, ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
-import { dates, montants } from '../compta/preuves/lecture-scan.js';
+import { ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
+import { pieceRetrouvee } from '../compta/preuves/lecture-scan.js';
 
 export const CLE_SCAN = 'texte-ocr:';
 export const MAX_DEMANDES = 500;
 const SHA = /^[0-9a-f]{64}$/, VERSION = /^[0-9a-f]{16}$/, JOUR = /^\d{4}-\d\d-\d\d$/;
-const MAX_PAGES = 500, MAX_PAGE = 60000;
+const MAX_PAGES = 2000, MAX_PAGE = 60000;
 const RAISONS = ['total-non-prouve', 'total-desaccord', 'date-incertaine', 'date-desaccord', 'plusieurs-totaux'];
 const entierOuNul = (/** @type {any} */ x) => x === null || Number.isSafeInteger(x);
 
@@ -29,17 +28,21 @@ const lectureOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha25
     && Array.isArray(p.raisons) && p.raisons.every((/** @type {any} */ r) => RAISONS.includes(r)) && p.sur === !p.raisons.length);
 
 /**
- * Montant ET date d'une pièce notée retrouvés chez l'un des deux lecteurs ; page imprimée connue : cherchés sur cette page seulement
- * (un lot de tickets porte les montants de tous). La pièce a déjà été lue une fois (noter_pieces) : ceci est une lecture de plus.
- * @param {{ montant?: any, date?: any, page?: any }} p @param {{ pages1: string[], pages2: string[] }} s
+ * Pièce notée (lue une première fois par noter_pieces) retrouvée par l'un des lecteurs du scan : montant sur une ligne de total ET date de
+ * pièce, chez le MÊME lecteur, sur la page notée (page inconnue : seulement si le PDF n'a qu'une page, ou est sûrement une seule pièce). Deux tickets
+ * sur une page : chez le lecteur 2, dans le même ticket ; le lecteur 1 ne les sépare pas, il n'est pas consulté. Rend le lecteur, ou null.
+ * Ce n'est pas la règle « sûr » d'une lecture sans personne (compta/preuves/lecture-scan.js › lirePiece) : ici une lecture existe déjà.
+ * @param {{ montant?: any, date?: any, page?: any }} p @param {{ pages1: string[], pages2: string[], pieces?: any[] }} s @returns {1 | 2 | null}
  */
 export function pieceDansLeScan(p, s) {
-  if (!Number.isInteger(p.montant) || !p.montant || !JOUR.test(String(p.date || ''))) return false;
-  const n = Number.isInteger(p.page) ? p.page : null;
-  if (n !== null && !(n >= 1 && n <= s.pages1.length)) return false;
-  const textes = n !== null ? [s.pages1[n - 1], s.pages2[n - 1]] : [s.pages1.join('\n'), s.pages2.join('\n')];
-  const m = Math.abs(p.montant), d = String(p.date);
-  return textes.some((t) => montants(t).includes(m) || montantsDuTexte(t).includes(m)) && textes.some((t) => dates(t).includes(d) || dateDansTexte(d, t));
+  if (!Number.isInteger(p.montant) || !p.montant || !JOUR.test(String(p.date || ''))) return null;
+  const nb = s.pages1.length, n = Number.isInteger(p.page) ? p.page : nb === 1 ? 1 : null, seule = Array.isArray(s.pieces) && s.pieces.length === 1 && s.pieces[0].sur === true;
+  if (n === null ? !seule : !(n >= 1 && n <= nb)) return null;
+  const m = Math.abs(p.montant), d = String(p.date), trouve = (/** @type {string} */ t) => pieceRetrouvee(t.split('\n'), m, d);
+  // un document d'une seule pièce porte souvent son total et sa date sur deux pages
+  const zones = seule ? [s.pages2.map((t, i) => t || s.pages1[i]).join('\n').replaceAll('\f', '\n')] : s.pages2[/** @type {number} */ (n) - 1].split('\f');
+  if (zones.some(trouve)) return 2;
+  return (seule || zones.length === 1) && trouve(seule ? s.pages1.join('\n') : s.pages1[/** @type {number} */ (n) - 1]) ? 1 : null;
 }
 
 /** pièces de l'année notées sans preuve sur leur ancien texte : rejugées sur les scans relus ; nombre de pièces changées @param {any} depot @param {number} an */
@@ -65,9 +68,10 @@ export async function rejugerScans(depot, an) {
     if (!g || String(g.empreinte || '').toLowerCase() !== sha || !Array.isArray(g.pieces)) continue;
     const s = scans.get(CLE_SCAN + sha);
     aEcrire.push([cle, { ...g, pieces: g.pieces.map((/** @type {any} */ p) => {
-      if (!rangs.includes(p.rang) || p.montant_verifie === true || !pieceDansLeScan(p, s)) return p;
+      const par = rangs.includes(p.rang) && p.montant_verifie !== true ? pieceDansLeScan(p, s) : null;
+      if (!par) return p;
       prouvees++;
-      return { ...p, montant_ocr: true, ocr_par: `deux-lecteurs:${s.v}` };
+      return { ...p, montant_ocr: true, ocr_par: `lecteur-${par}:${s.v}` };
     }) }]);
   }
   if (aEcrire.length) await ecrireGroupe(depot, aEcrire);
