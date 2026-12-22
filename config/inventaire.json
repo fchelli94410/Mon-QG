@@ -103,9 +103,9 @@
    "statut": "abandonnée",
    "raison": "Travail d’une seule fois, terminé le 08/12/2026 (dernier passage réussi ce jour-là) : retiré du dépôt le 22/12/2026."
   },
-  "robot-jamais": {
+  "robot-ancien-lmnp": {
    "statut": "abandonnée",
-   "raison": "Jamais lancé (0 passage chez GitHub), bâti sur l’ancien outil de location meublée : retiré du dépôt le 22/12/2026."
+   "raison": "Lancé à la main avant le 13/12/2026 (6 passages, effacés ce jour-là, D120), aucun passage visible chez GitHub depuis ; bâti sur l’ancien outil de location meublée, arrêt demandé par le plan : retiré du dépôt le 22/12/2026."
   },
   "outil-retire": {
    "statut": "abandonnée",
@@ -812,7 +812,7 @@
   ".github/workflows/compta-journal.yml": "robot-compta",
   ".github/workflows/controles-nuit.yml": "robot-service",
   ".github/workflows/ecran.yml": "robot-main",
-  ".github/workflows/lmnp-point.yml": "robot-jamais",
+  ".github/workflows/lmnp-point.yml": "robot-ancien-lmnp",
   ".github/workflows/lmnp-pointage.yml": "robot-coupe",
   ".github/workflows/maintenance.yml": "robot-service",
   ".github/workflows/memoire.yml": "robot-service",
