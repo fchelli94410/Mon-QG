@@ -88,6 +88,8 @@ test('FG1a3-2 : refus du lecteur', () => {
   refus({ usu: ' en nue pro-\npriété' }, /démembrement/);
   refus({ usu: ' démembrées' }, /démembrement/);
   for (const u of [' indivisaires', ' co-indivisaires', ' indivisément', ' en indivi-\nsion']) refus({ usu: u }, /démembrement ou indivision/);
+  for (const u of [' en quasi-usufruit', ' co-usufruitiers', ' non-démembrées']) refus({ usu: u }, /démembrement ou indivision/);
+  assert.deepEqual(lireStatuts(statuts({ civ: 'Madame', p2: '55' }).replace('cinquante-cinq parts sociales', 'cinquante-cinq parts sociales indivisibles')).refus, []);
   assert.deepEqual(lireStatuts(statuts({ civ: 'Madame', p2: '55' }).replace('cinquante-cinq parts sociales', 'devenus propriétaires de cinquante-cinq parts sociales')).refus, []);
   assert.deepEqual(lireStatuts(statuts({ civ: 'Madame', p2: '55' }).replace('cinquante-cinq parts sociales', 'entrepreneur individuel, cinquante-cinq parts sociales')).refus, []);
   refus({ civ: 'Madame', p2: '55 parts sociales avec Monsieur Paul MARTIN, ci 55' }, /plusieurs personnes/);

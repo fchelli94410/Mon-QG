@@ -146,7 +146,7 @@ export function lireStatuts(texte) {
       const tot = /: (\d+) parts? sociales?\.?$/i.exec(norm(lignes[fin]));
       if (!tot) refus.push('total des parts non lu'); else total = Number(tot[1]);
       const bloc = lignes.slice(deb[0] + 1, fin).filter((l) => !/Docusign Envelope ID/i.test(l) && !/^\s*Page \d+ sur \d+\s*$/i.test(l));
-      if (/(?:^|[^a-z])(?:usufruit|nu(?:e|s|es)? ?propri|demembr)|indivi(?!du)/.test(net(bloc.join('\n')).replace(/- ?/g, ''))) refus.push('démembrement ou indivision (usufruit, nue-propriété, indivision) dans le bloc d\'attribution');
+      if (/usufruit|demembr|(?:^|[^a-z])nu(?:e|s|es)? ?propri|indivi(?!du|sibl)/.test(net(bloc.join('\n')).replace(/- ?/g, ''))) refus.push('démembrement ou indivision (usufruit, nue-propriété, indivision) dans le bloc d\'attribution');
       /** @type {string[]} */ const entrees = [];
       for (const l of bloc) {
         if (/^\s*à\s/i.test(l)) entrees.push(l.trim());
