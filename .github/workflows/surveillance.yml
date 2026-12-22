@@ -91,11 +91,12 @@ jobs:
           done
           echo "mise en ligne Vercel : $ETAT"
           ok=1
-          verifier() { c=$(curl -s -o /tmp/r -w '%{http_code}' --max-time 30 "https://mon-qg.vercel.app$1"); echo "$1 → $c"; echo "$c" | grep -Eq "^($2)$" || ok=0; }
+          # 22/12 : appli muette (curl en erreur) = raté à réessayer, puis alerte ; avant, bash -e arrêtait tout ici, sans prévenir
+          verifier() { rm -f /tmp/r; c=$(curl -s -o /tmp/r -w '%{http_code}' --max-time 30 "https://mon-qg.vercel.app$1") || c=000; echo "$1 → $c"; echo "$c" | grep -Eq "^($2)$" || ok=0; }
           for essai in 1 2 3; do
             [ "$ETAT" = success ] || { ok=0; echo "::error::la nouvelle version n'est pas en ligne (Vercel : $ETAT)"; break; }
             ok=1
-            verifier / 200; grep -q 'Mon QG' /tmp/r || ok=0
+            verifier / 200; grep -qs 'Mon QG' /tmp/r || ok=0
             verifier /jour.js 200; verifier /jour.css 200; verifier /manifest.webmanifest 200
             verifier '/api/home?op=lmnp' '200|401|403'   # la fonction répond (pas d'erreur 500 ni de coupure)
             verifier '/api/mcp' '200|401|405|406'

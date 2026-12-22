@@ -7,6 +7,10 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { alerte, retabli } from '../api/_garde.js';
+import { ouvertesTechniques, pannesEcran } from '../api/_coeur/technique.js';
+import { coeur } from '../api/_coeur/index.js';
+import { baseMemoire } from '../api/_coeur/base.js';
 import { octetsBase, tailleBase, NOM_ALERTE } from '../api/_taille_base.js';
 
 const y = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
@@ -75,6 +79,27 @@ test('C1 : Vercel en échec, jamais fini ou illisible = rouge et alerte, sans di
 test('C1 : en ligne mais un contrôle raté = rouge et alerte', () => {
   const r = jouer(LIGNE, { gh: 'echo success', curl: BON.replace('"ok":true,"controles":[]', '"ok":false,"rates":["écran jour"]') });
   assert.equal(r.code, 1); assert.match(r.texte, /écran jour/); assert.match(r.curl, /quoi=alerte/);
+});
+
+test('C1 : appli muette (curl en erreur) = 3 essais, rouge et alerte ; un seul raté = réessayé, puis bon', () => {
+  const muet = (/** @type {string} */ quand) => BON.replace("*-w*) echo 'Mon QG'", `*-w*) ${quand} && { echo -n 000; exit 28; }; echo 'Mon QG'`);
+  const r = jouer(LIGNE, { gh: 'echo success', curl: muet('true') });
+  assert.equal(r.code, 1, r.texte); assert.match(r.curl, /quoi=alerte/); assert.equal((r.curl.match(/-w /g) || []).length, 18, '6 vérifications × 3 essais');
+  const u = jouer(LIGNE, { gh: 'echo success', curl: muet('[ "$N" = 2 ]') });
+  assert.equal(u.code, 0, u.texte); assert.match(u.curl, /quoi=retabli/); assert.doesNotMatch(u.curl, /quoi=alerte/);
+});
+
+test('D1 : la place qui déborde plusieurs jours = une seule ligne, au chiffre du jour, avec sa date de départ ; puis fermée', async () => {
+  const c = coeur({ qui: 'garde', base: baseMemoire(), aujourdhui: () => '2026-12-22' }), journal = /** @type {any[]} */ ([]);
+  const jour = (/** @type {string} */ quand, /** @type {number} */ n) => alerte({ robot: NOM_ALERTE, detail: `${n} Mo`, continu: true }, { k: c, quand, noterJournal: async (/** @type {any} */ x) => { journal.push(x); } });
+  await jour('2026-12-22', 614); await jour('2026-12-23', 620);
+  const p = await ouvertesTechniques(c.base);
+  assert.deepEqual([p.length, p[0].date, p[0].detail, journal.length], [1, '2026-12-22', '620 Mo', 1]);
+  assert.doesNotMatch(p[0].titre + p[0].detail, /répare/i, 'ce n’est pas un robot à réparer');
+  assert.deepEqual((await pannesEcran(c.base)).map((x) => x.robot), [NOM_ALERTE], 'visible à l’écran');
+  assert.equal((await retabli({ robot: NOM_ALERTE }, { k: c })).fermees, 1); assert.deepEqual(await pannesEcran(c.base), []);
+  await jour('2027-01-05', 420);
+  assert.deepEqual((await pannesEcran(c.base)).map((x) => x.depuis), ['2027-01-05'], 'rouverte : date du nouveau départ');
 });
 
 test('D1 : taille lue dans les métriques (toutes les bases) ; absente ou illisible = null', () => {

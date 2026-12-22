@@ -27,7 +27,7 @@ async function lireMetriques() {
 }
 
 /**
- * @param {{ lire?: () => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any> }} [o]
+ * @param {{ lire?: () => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string, continu: boolean }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any> }} [o]
  */
 export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, alerter, retablir } = {}) {
   const g = alerter && retablir ? null : await import('./_garde.js');
@@ -36,11 +36,11 @@ export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, al
   let octets = null, raison = 'métrique absente';
   try { octets = octetsBase(await lire()); } catch (e) { raison = String(/** @type {any} */ (e).message || e).slice(0, 40); }
   if (octets === null) {
-    await ouvrir({ robot: NOM_ALERTE, lien, detail: `taille illisible (${raison})` });
+    await ouvrir({ robot: NOM_ALERTE, lien, detail: `taille illisible (${raison})`, continu: true });
     return { ok: false, mo: null, limite_mo: limite, alerte: true, erreur: raison };
   }
   const mo = Math.round(octets / 1024 / 1024), haut = mo >= limite * reglages.alerte_pct / 100;
-  if (haut) await ouvrir({ robot: NOM_ALERTE, lien, detail: `${mo} Mo pris sur ${limite} permis` });
+  if (haut) await ouvrir({ robot: NOM_ALERTE, lien, detail: `${mo} Mo pris sur ${limite} permis`, continu: true });
   else await fermer({ robot: NOM_ALERTE });
   return { ok: true, mo, limite_mo: limite, alerte: haut };
 }
