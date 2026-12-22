@@ -1,0 +1,12 @@
+{
+  "lot": "A5a2a2d",
+  "objet": "acquisitions LMNP 2025 : preuve facture + paiement au centime, mouvements inverses bloquants, non branché",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a4abc4076068bce78, a8cabe041ca68c4b3, a0dbc7fadecb1439e, a1a422ea10f0287a4, a0d974fe3a2bef212, ada5f94760609833a, a21b7f124630c888b",
+  "relecteur": "agent relecteur indépendant a73251d8ed69fbe70",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4ce894910cfcc30d9e56e955b39da58b660cf0ac",
+  "relu": "e287384c1c5265255a1f3369937434a9d555527a",
+  "rapport": "docs/lots/LOT-A5a2a2d-relecture.md",
+  "rapport_sha256": "4fa76cc21b058a11646c4ceeb6c4bdbbec50af7b5184ac3c72cdff1e5a35abb1"
+}
