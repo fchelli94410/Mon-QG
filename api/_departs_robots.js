@@ -24,8 +24,8 @@ export async function lireDeparts({ gh, suivis = DEPARTS, maintenant = Date.now(
   if (!Object.keys(suivis).length) return [];
   const lu = await Promise.resolve().then(() => gh('/actions/runs?event=schedule&per_page=100')).catch(() => null);
   const runs = lu && Array.isArray(lu.workflow_runs) ? lu.workflow_runs.map((/** @type {any} */ r) => ({ path: String((r && r.path) || '').split('@')[0], t: Date.parse(r && r.created_at) })).filter((/** @type {any} */ r) => r.path && Number.isFinite(r.t)) : null;
-  // la liste remonte-t-elle assez loin pour dire « plus parti » ? (moins de 100 départs = tout l'historique que GitHub garde)
-  const couvre = !!runs && runs.length > 0 && (lu.workflow_runs.length < 100 || maintenant - Math.min(...runs.map((/** @type {any} */ r) => r.t)) > DEPART_MAX_MS);
+  // la liste remonte-t-elle assez loin pour dire « plus parti » ? (ou GitHub dit-il que c'est tout ce qu'il a ?)
+  const couvre = !!runs && runs.length > 0 && (Number(lu.total_count) <= lu.workflow_runs.length || maintenant - Math.min(...runs.map((/** @type {any} */ r) => r.t)) > DEPART_MAX_MS);
   return Object.entries(suivis).map(([fichier, s]) => {
     const base = { id: ID + fichier, nom: nomDepart(s.nom) };
     if (!runs || !runs.length) return { ...base, etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
@@ -44,6 +44,7 @@ export async function lireDeparts({ gh, suivis = DEPARTS, maintenant = Date.now(
  * @param {{ base: any, departs: { nom: string, etat: string, detail?: string }[], alerter: (o: any) => Promise<any>, retablir: (o: { robot: string }) => Promise<any> }} o
  */
 export async function suivreDeparts({ base, departs, alerter, retablir }) {
+  if (!departs.length) return; // réglages illisibles ou vides : ne rien fermer
   const ouvertes = (await (await import('./_coeur/technique.js')).pannesEcran(base)).map((p) => p.robot).filter((r) => r.endsWith(FIN));
   const sur = (/** @type {() => Promise<any>} */ f) => Promise.resolve().then(f).catch((e) => { console.warn('départs des robots', e && e.message); });
   for (const nom of ouvertes) {

@@ -2,11 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { DEPARTS, DEPART_MAX_MS, lireDeparts, nomDepart } from '../api/_departs_robots.js';
+import { DEPARTS, DEPART_MAX_MS, lireDeparts, nomDepart, suivreDeparts } from '../api/_departs_robots.js';
 import { surveillerRobots, lectureRobots, ROBOTS_RETIRES } from '../api/_orga_robots.js';
 import { alerte, retabli } from '../api/_garde.js';
 import { ouvertesTechniques } from '../api/_coeur/technique.js';
 import { baseMemoire } from '../api/_coeur/base.js';
+import { coeur } from '../api/_coeur/index.js';
+import { avertissementSources } from '../api/_coeur/api.js';
 
 const T0 = Date.parse('2026-12-22T20:00:00Z'), H = 3600e3;
 const REGLAGES = JSON.parse(readFileSync('config/organisation.json', 'utf8'));
@@ -90,7 +92,7 @@ test('C5 : 29 h = rien ; GitHub muet = dit une seule fois ; liste trop courte = 
 });
 
 test('C5 : un autre fichier au nom voisin ne compte pas ; « path » suivi de la branche est compris', async () => {
-  const lire = async (path) => (await lireDeparts({ gh: async () => ({ workflow_runs: [{ path, created_at: new Date(T0 - H).toISOString() }] }), suivis: { 'pieces.yml': { nom: 'Pièces' } }, maintenant: T0 }))[0].etat;
+  const lire = async (path) => (await lireDeparts({ gh: async () => ({ total_count: 1, workflow_runs: [{ path, created_at: new Date(T0 - H).toISOString() }] }), suivis: { 'pieces.yml': { nom: 'Pièces' } }, maintenant: T0 }))[0].etat;
   assert.equal(await lire(WF + 'pieces.yml'), 'ok'); assert.equal(await lire(WF + 'pieces.yml@refs/heads/main'), 'ok');
   assert.equal(await lire(WF + 'autres-pieces.yml'), 'rouge');
 });
@@ -118,6 +120,23 @@ test('C5 : tout arrêté d’un coup = 3 alertes par passage, tous rouges à l�
   assert.equal((await ouvertesTechniques(base)).length, noms.length);
 });
 
-test('C5 : le tri des mails qui ne part plus est dit avec « J’attends »', () => {
-  assert.match(readFileSync('api/_coeur/api.js', 'utf8'), /'tri-mails\.yml'\]\.filter\(\(f\) => D\.DEPARTS\[f\]\)\.map\(\(f\) => D\.nomDepart/);
+test('C5 : réponse partielle de GitHub (moins de 100 départs sur beaucoup) = inconnu, pas une fausse alerte ; réglages vides = rien de fermé', async () => {
+  const gh = async () => ({ total_count: 400, workflow_runs: [{ path: WF + 'memoire.yml', created_at: new Date(T0 - H).toISOString() }] });
+  assert.equal((await lireDeparts({ gh, suivis: { 'pieces.yml': { nom: 'Pièces' } }, maintenant: T0 }))[0].etat, 'inconnu');
+  const base = baseMemoire(), vus = [];
+  await alerte({ robot: PIECES }, { k: { base }, quand: '2026-12-22', noterJournal: async () => {} });
+  await suivreDeparts({ base, departs: [], alerter: async () => {}, retablir: async (o) => { vus.push(o); } });
+  assert.deepEqual(vus, []);
+});
+
+test('C5 : le tri des mails qui ne part plus est alerté le premier et dit avec « J’attends » ; un autre robot non', async () => {
+  assert.equal(Object.keys(DEPARTS)[0], 'tri-mails.yml');
+  const dit = async (/** @type {string} */ f) => {
+    const base = baseMemoire(), quand = new Date().toISOString();
+    base.kv.set('tri:dernier', { quand, statut: 'OK', ok_le: quand });
+    base.kv.set('robots:etat', { quand, robots: [{ id: 'depart:' + f, nom: nomDepart(DEPARTS[f].nom), etat: 'rouge', quand }] });
+    return avertissementSources('attente', coeur({ qui: 'test', base }));
+  };
+  assert.match(String(await dit('tri-mails.yml')), /Tri des mails : ne part plus/);
+  assert.equal(await dit('pieces.yml'), null);
 });
