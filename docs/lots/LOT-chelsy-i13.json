@@ -1,0 +1,72 @@
+{
+  "lot": "chelsy-i13",
+  "objet": "intérêts du compte excédent reliés par le total imprimé du relevé annuel d'épargne",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "031c98434b8b39b19d5b62f3d6c2d4e7a8f5f7b1",
+  "relu": "4ab3ea03a7bbd2ebae55e5c66b1a7ba44f97b5fa",
+  "rapport": "docs/lots/LOT-chelsy-i13-relecture.md",
+  "rapport_sha256": "df68d06fd068523717eeacb389661e738fe414dc6befe4ac7ff60ab661b5bf21",
+  "regles_comptables": "aucune : règle commune de la famille 13 inchangée, seul le réglage de l'entité change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 22/12 22 h 42 : après le lot 330/350, ce qui ferme l'étape 79 (journal Chelsy 2025) ; même niveau de preuve, une relecture par lot.",
+        "fait": true,
+        "preuve": "lot de l'étape 79 (b′) : 4 lignes à prouver de moins attendues ; contrôle en ligne après le robot"
+      },
+      {
+        "demande": "Étape 79 (b′) : lignes d'intérêts du compte excédent professionnel « à prouver : versement non relié » alors que le relevé annuel épargne 2025 est lu et contrôlé (lot C2-2c5) : les relier par le total annuel imprimé (famille 13, règle commune déjà utilisée par FCI), sans code nouveau.",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-i13.test.js : i13-1 (config), i13-2 (reliées par total annuel)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Somme des lignes d'intérêts du compte excédent égale aux intérêts imprimés du relevé annuel",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-i13.test.js : i13-2"
+      },
+      {
+        "cas": "Somme différente d'un centime",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-i13.test.js : i13-3 (un centime d'écart)"
+      },
+      {
+        "cas": "Relevé annuel de l'exercice absent ou non contrôlé",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-i13.test.js : i13-3 (doc absent)"
+      },
+      {
+        "cas": "Intérêts du dépôt à terme versés sur le compte courant",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-i13.test.js : i13-4 (intérêts du DAT inchangés)"
+      },
+      {
+        "cas": "Écriture des intérêts courus de l'épargne au 31/12 (ICNE et extourne) déjà tirée du même relevé",
+        "fait": true,
+        "preuve": "tests/chelsy-c2-2c5.test.js (écriture ICNE inchangée, 7 006 / 0) ; relecture : aucune nouvelle écriture"
+      },
+      {
+        "cas": "Deux relevés annuels d'épargne contrôlés pour le même exercice",
+        "fait": true,
+        "preuve": "code existant (api/_compta_faits_documents.js:325, doc null) ; test générique tests/fci31b2-annuels.test.js"
+      },
+      {
+        "cas": "Ligne d'intérêts datée hors de l'exercice, ou intérêts imprimés sans aucune ligne",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-i13.test.js : i13-4 (hors exercice, sans ligne)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "code existant : relevé non contrôlé → lignes à prouver ; node --test tests/chelsy-i13.test.js : i13-3",
+      "service_sature": "sans objet : réglage seulement",
+      "donnee_absente": "node --test tests/chelsy-i13.test.js : i13-3 (doc absent → raison du relevé manquant)"
+    },
+    "tests": "npm test : 7 006 réussis, 0 échec (23/12/2026, HEAD 4ab3ea03)",
+    "retour_arriere": "git revert du lot puis robot Journal de banque CHELSY 2025",
+    "controle_en_ligne": "Après le robot compta-journal entité CHELSY an 2025 : en base, jeu classement-chelsy 2025, 4 lignes famille 13 du compte excédent en « reliee » par total annuel ; jeu journal-chelsy 2025 : 4 lignes à prouver de moins ; sans rien modifier."
+  }
+}
