@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a3a",
+  "objet": "Écritures de ventes de l'appli depuis les factures émises lues",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents ac8f9b8e8fa19284e et ad6b08e8d1207ca70 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8d717cb8bdc3cd045b6aa7060a6f887ae05d70f6",
+  "relu": "bff64ef6ba2c9250ac9f52458b5cd16169174719",
+  "rapport": "docs/lots/LOT-FCI-B3-78a3a-relecture.md",
+  "rapport_sha256": "78752bc2dee4e7b6c717df5bbfed3f60d38385e5d4f3f971f35de4c85781bf90"
+}
