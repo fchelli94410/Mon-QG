@@ -257,6 +257,15 @@
         "dossier": "223 - Bilans et impôts",
         "motif": "^{an} - Bilan - .+\\.pdf$"
       },
+      "jur": {
+        "_source": "Lot C2-FG1a-1 (22/12/2026) : attestation de détention du capital 2025 signée par le gérant le 22/12/2026 (date et signature = images en page 2, vues à l'image ; PJ du mail de l'utilisateur rangée dans 221 - Juridique). CGI art. 219, I-b ; BOI-IS-LIQ-20-10 § 230.",
+        "siren_entite": "535049019",
+        "dossier": "221 - Juridique",
+        "attestation": "^{an1}-\\d\\d-\\d\\d - Attestation détention du capital {an} - .+\\.pdf$",
+        "signes": [
+          { "sha256": "45b72dc8dfee187a915b787afcb698eba292dd7f6e68953ba06fbbbf6fc65ab5", "date_vue": "2026-12-22", "source": "PDF vu à l'image le 22/12/2026 : date « 22/12/2026 » et signature manuscrite du gérant en page 2" }
+        ]
+      },
       "sci": {
         "siren_entite": "535049019",
         "liste": [
