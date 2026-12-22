@@ -42,7 +42,7 @@ test('page à deux tickets : dite, jamais attribuée à une moitié ; numéro no
   const r = questionsDe({ ...ID, ...piece() }, scan('', `TOTAL 12,00\n${D}\fTOTAL 9,00\nle 04/04/2025 11:00`), pl);
   assert.deepEqual([r.tickets, r.questions[0].choix.map((x) => x.valeur)], [2, [1200, 900]]);
   assert.equal(questionsDe({ ...ID, ...piece() }, scan('', 'TOTAL 9,00'), null).tickets, 1);
-  const num = (/** @type {any} */ n, /** @type {any} */ s = scan('Facture N° 555-044444-2025', 'TVA 20 % 14:45 12000,50 45 rue Z12345')) => numeroSur(piece({ numero: n }), s);
+  const num = (/** @type {any} */ n, /** @type {any} */ s = scan('Facture N° 555-044444-2025', 'TVA 20 % 14:45 12000,50 45 rue Z12345')) => numeroSur(piece({ numero: n }), s); // inventé
   assert.deepEqual([num('555-044444-2025'), num('AB-1234 (1 chiffre masqué)', scan('', 'ref ab-1234')), num('555-066666', null)], ['555-044444-2025', 'AB-1234', '555-066666']);
   // un autre papier, un morceau de numéro, une heure, un taux, un montant, une rue
   for (const n of ['555-066666-2025', '044444-202', '555-044444', '044444-2025', '14:45', '20', '45', '12000', '12345', '', null]) assert.equal(num(n), null, String(n));
