@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-3';
+export const VERSION_INVENTAIRE = 'inventaire-entite-4';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -15,6 +15,9 @@ export const RAISONS_INVENTAIRE = {
   // lot B2-1b-1 : preuve des intérêts courus par les ICNE imprimés des relevés annuels déjà rangés
   icneEcart: 'ICNE imprimés des relevés ≠ écritures du cabinet (nombre ou valeurs)',
   icneForme: 'pièce de clôture des intérêts courus : lignes hors compte de la rubrique ou de sa contrepartie, ou sens inattendu',
+  // lot B2-2-1 (action 32 ter) : extourne d'ouverture comparée aux écritures du 31/12 N-1 du FEC du cabinet (conformité, jamais une preuve)
+  ouvertureConforme: 'pièce d\'ouverture : extourne conforme au FEC de l\'exercice précédent (écriture d\'origine du cabinet ; sa pièce reste à prouver, action 32 bis)',
+  ouvertureSansOrigine: 'pièce d\'ouverture : aucune écriture du 31/12 de l\'exercice précédent au FEC qui l\'annule (à prouver, action 32 ter)',
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
 };
 
@@ -22,10 +25,11 @@ export const RAISONS_INVENTAIRE = {
  * @typedef {{ compte: string, date: string | null, piece: string | null, journal: string | null, libelle: string, debit: number, credit: number }} Ecriture
  * @typedef {{ id: string, objet: string, comptes: string[], regle: string, source: string | null, piece: string, action?: string, preuve?: { type: string, entrees: string[], contrepartie: string } }} Rubrique
  * @typedef {{ valeurs: number[], docs: string[], manquantes: string[] }} Icne
- * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null,
+ * @typedef {{ cle: string, compte: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
+ * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, fecN1?: LigneFec[] | null,
  *   cfg: { journaux: string[], rubriques: Rubrique[] } }} d
  */
-export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null }) {
+export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, fecN1 = null }) {
   /** @type {string[]} */ const erreurs = [];
   if (refus) erreurs.push(`${refus} écriture(s) du grand livre refusée(s) par le lecteur`);
   if (ecartsGl) erreurs.push(`${ecartsGl} compte(s) du grand livre : Σ des écritures ≠ total imprimé`);
@@ -51,6 +55,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   if (vides) erreurs.push(`${vides} journal(aux) du cabinet sans pièce lue`);
   const ouverture = `${an}-01-01`;
   let desequilibrees = 0;
+  const conformite = fecN1 ? conformiteN1(an, pieces, ouverture, fecN1, journaux) : null;
   // relecture code 1 : sortie indépendante de l'ordre des faits relus (1er passage = ordre du texte, ensuite ordre des clés)
   const ordre = (/** @type {Ecriture} */ x) => `${x.compte}|${String(x.debit).padStart(15, '0')}|${String(x.credit).padStart(15, '0')}|${x.libelle}`;
   for (const [k, l] of pieces) pieces.set(k, [...l].sort((a, b) => ordre(a).localeCompare(ordre(b))));
@@ -62,7 +67,10 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     /** @type {string[]} */ const raisons = [];
     if (!rubriques.length) raisons.push(RAISONS_INVENTAIRE.horsRubrique);
     else {
-      if (date === ouverture) raisons.push(RAISONS_INVENTAIRE.ouverture);
+      if (date === ouverture) {
+        const c = conformite && conformite.get(`${journal}|${piece}|${date}`);
+        raisons.push(!conformite ? RAISONS_INVENTAIRE.ouverture : c && c.conforme ? RAISONS_INVENTAIRE.ouvertureConforme : RAISONS_INVENTAIRE.ouvertureSansOrigine);
+      }
       for (const r of rubriques) {
         raisons.push(RAISONS_INVENTAIRE.pieceNonLue(/** @type {Rubrique} */ (r).piece));
         if (!/** @type {Rubrique} */ (r).source) raisons.push(RAISONS_INVENTAIRE.aSourcer);
@@ -73,6 +81,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     }
     const preuve = preuveIcne({ an, date, lignes, rubriques: /** @type {Rubrique[]} */ (rubriques), raisons, ecritures, icne, ouverture });
     return { journal, piece, date, rubriques: rubriques.map((r) => /** @type {Rubrique} */ (r).id), statut: preuve.ok ? 'prouvee' : 'a-prouver', raisons: preuve.ok ? [] : [...new Set([...raisons, ...preuve.raisons])], preuves: preuve.ok ? preuve.docs : [],
+      ...(conformite && date === ouverture ? { fecN1: conformite.get(`${journal}|${piece}|${date}`) } : {}),
       lignes: lignes.map((l) => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit, valeur: 'lu-cabinet' })) };
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
@@ -80,6 +89,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
     prouvees: sortie.filter((p) => p.statut === 'prouvee').length, aProuver: sortie.filter((p) => p.statut === 'a-prouver').length, sansStatut: sortie.filter((p) => !p.statut).length,
     horsRubrique: sortie.filter((p) => !p.rubriques.length).length, ouverture: sortie.filter((p) => p.rubriques.length && p.date === ouverture).length,
+    ouvertureConformes: sortie.filter((p) => p.rubriques.length && p.date === ouverture && p.fecN1 && p.fecN1.conforme).length,
   };
   return { pieces: sortie, compteurs, erreurs };
 }
@@ -109,4 +119,32 @@ function preuveIcne({ an, date, lignes, rubriques, raisons, ecritures, icne, ouv
   if (exercice.length !== debits.length) return non([RAISONS_INVENTAIRE.icnePlusieurs]);
   if (tri(debits) !== tri(credits) || tri(debits) !== tri(icne.valeurs)) return non([RAISONS_INVENTAIRE.icneEcart]);
   return { ok: true, raisons: [], docs: icne.docs };
+}
+
+/**
+ * Lot FCI-B2-2-1 (plan plan-B2-2.md v2 relu « pro ») : conformité de chaque pièce d'ouverture au FEC N-1 du cabinet. S = écritures
+ * entières (journal + EcritureNum) du 31/12 N-1, journal listé, dont toutes les lignes sont sur des comptes de la pièce ; conforme si S
+ * non vide, Σ par compte de la pièce = − Σ de S, et chaque écriture de S ne sert qu'à une seule pièce. Contrôle par ensemble fermé
+ * d'écritures entières (somme par compte, une extourne pouvant regrouper plusieurs écritures) ; jamais une preuve de l'écriture d'origine.
+ * @param {number} an @param {Map<string, Ecriture[]>} pieces @param {string} ouverture @param {LigneFec[]} fec @param {string[]} journaux
+ * @returns {Map<string, { conforme: boolean, ecritures: string[] }>}
+ */
+function conformiteN1(an, pieces, ouverture, fec, journaux) {
+  /** @type {Map<string, LigneFec[]>} */ const ecr = new Map();
+  for (const f of fec) if (f.date === `${an - 1}-12-31` && journaux.includes(f.journal)) ecr.set(f.ecriture, [...(ecr.get(f.ecriture) || []), f]);
+  /** @type {Map<string, { conforme: boolean, ecritures: string[] }>} */ const out = new Map();
+  /** @type {Map<string, number>} */ const usage = new Map();
+  for (const [k, lignes] of pieces) {
+    if (lignes[0].date !== ouverture) continue;
+    const comptes = new Set(lignes.map((l) => l.compte));
+    const S = [...ecr.entries()].filter(([, ls]) => ls.every((f) => comptes.has(f.compte))).map(([e]) => e).sort();
+    /** @type {Record<string, number>} */ const sp = {}, sf = {};
+    for (const l of lignes) sp[l.compte] = (sp[l.compte] || 0) + l.debit - l.credit;
+    for (const e of S) for (const f of /** @type {LigneFec[]} */ (ecr.get(e))) sf[f.compte] = (sf[f.compte] || 0) + f.solde;
+    const conforme = S.length > 0 && [...comptes].every((c) => sp[c] === -(sf[c] || 0));
+    if (conforme) for (const e of S) usage.set(e, (usage.get(e) || 0) + 1);
+    out.set(k, { conforme, ecritures: conforme ? S : [] });
+  }
+  for (const [k, v] of out) if (v.conforme && v.ecritures.some((e) => /** @type {number} */ (usage.get(e)) > 1)) out.set(k, { conforme: false, ecritures: [] });
+  return out;
 }

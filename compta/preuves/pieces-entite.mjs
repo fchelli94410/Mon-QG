@@ -71,6 +71,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
   const entite = String((process.argv.find((a) => a.startsWith('--entite=')) || '').slice(9)).toUpperCase();
   if (!Number.isInteger(an) || !/^[A-Z][A-Z0-9]{1,19}$/.test(entite)) { console.log('::error::--an=AAAA et --entite=E obligatoires'); process.exit(1); }
-  if (!(JOURNAL.fec || {})[entite]) { console.log(`journal ${entite} : aucune configuration (config/journal-entites.json), étape sautée`); process.exit(0); }
+  // lot FCI-B2-2-1 : journal: false = FEC N-1 seulement (rangé par le robot « Journal de banque »), étape sautée
+  if (!(JOURNAL.fec || {})[entite] || JOURNAL.fec[entite].journal === false) { console.log(`journal ${entite} : aucune configuration (config/journal-entites.json), étape sautée`); process.exit(0); }
   journalEntite(an, entite).then((c) => process.exit(c)).catch((e) => { console.log(`::error::pièces et journal : ${sansChiffre(e.message)}`); process.exit(1); });
 }
