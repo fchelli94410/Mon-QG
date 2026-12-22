@@ -2,13 +2,13 @@
   "lot": "ecrans-recette",
   "objet": "Les tests qui ouvrent un vrai navigateur tournent en recette et bloquent la mise en ligne ; un test sauté = refus",
   "auteur": "fil règle chef de projet (session_01VeuripiyjiQYZvZN5c6aom)",
-  "relecteur": "agent a05c3c2de1b4795e0 (après agent ae957072c0a904db3)",
+  "relecteur": "agent a05c3c2de1b4795e0 (après agent ae957072c0a904db3 ; fusion relue par agent a1c797d283eb692ee)",
   "verdict": "pro",
   "graves": 0,
   "base": "a4e03efa9ac88f1b5ffb02cbd34aff766c573902",
-  "relu": "92841d6e3124cd11c8079fb23f2456e26a27eb36",
+  "relu": "1ed47197731305ab2a90ccfabd413720fecca322",
   "rapport": "docs/lots/LOT-ecrans-recette-relecture.md",
-  "rapport_sha256": "eff760198b09cab78e97ebafdf9b4fd500d83f132f50e1958d389738a3461299",
+  "rapport_sha256": "8f6c6ed7dbf3f722006ecdf3f479103eebe402995228b59f0d90a06b32d81fe2",
   "fin": {
     "points": [
       {
@@ -94,7 +94,7 @@
       "service_sature": "tests/tests-ecran.test.js : 3 essais puis refus avec la raison ; simulé aussi par la 1re relecture avec un faux npm",
       "donnee_absente": "tests/tests-ecran.test.js : zéro test ou fichier vide = rouge ; aucun fichier trouvé = rouge (1re relecture)"
     },
-    "tests": "npm test complet relancé par la recette avant mise en ligne ; ici tests touchés : 36 sur 36, écrans 33 sur 33",
+    "tests": "npm test : 6 762 réussis, 0 échec (22/12, 22 h 26) ; écrans : 33 réussis, 0 sauté",
     "retour_arriere": "git revert du lot : la recette redevient comme avant, aucune donnée touchée",
     "controle_en_ligne": "Lire le journal du premier passage de recette avec la tâche ecrans : 0 sauté, durée"
   }
