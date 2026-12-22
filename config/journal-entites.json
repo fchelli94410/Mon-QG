@@ -57,6 +57,9 @@
         "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-quotes-parts-sci sans verdict d'expert-comptable"
       },
       "od": {
+        "is": {
+          "compte": "444000"
+        },
         "produit_interets": "768000",
         "extourne": [
           "518800"

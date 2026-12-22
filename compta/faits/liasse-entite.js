@@ -12,12 +12,15 @@ import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-5'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-6'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
 const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
 const CORR = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
+// lot C2-3a2 : taux de la réduction mécénat (BOI-BIC-RICI-20-30-20 § 1) et plafond fixe des versements (CGI art. 238 bis, 1 ;
+// BOI-BIC-RICI-20-30-20 § 10), en centimes : seulement pour dire une cause POSSIBLE d'écart, jamais pour calculer un montant.
+const TAUX_MECENAT_PCT = 60, PLAFOND_FIXE_MECENAT = 2000000;
 const DIVERS = { '330': 'autres réintégrations diverses non recherchées', '350': 'autres déductions diverses non recherchées ; un produit d\'intégration fiscale (698) n\'est pas vu' };
 const RAISON_JUGE = 'accusé de dépôt de la liasse non lu : la plaquette du cabinet reste un juge « à vérifier »';
 const GARDER = { bilan: (/** @type {string} */ n) => /^[1-5]/.test(n), resultat: (/** @type {string} */ n) => /^[67]/.test(n) };
@@ -44,8 +47,8 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string }} */ c) {
 }
 
 /**
- * @param {{ an: number, cfg: { comptes?: Record<string, string>, comptes_a_prouver?: Record<string, string>, alternatives?: Record<string, string[]> },
- *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[] }[],
+ * @param {{ an: number, cfg: { comptes?: Record<string, string>, comptes_a_prouver?: Record<string, string>, alternatives?: Record<string, string[]>, od?: { is?: { compte?: string } } },
+ *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string, a_prouver?: number }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[] }[],
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] } }} e
@@ -173,12 +176,30 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
       const nonChiffree = dela.some((l) => !Number.isInteger(l.centimes) || /** @type {number} */ (l.centimes) < 0);
       const pas = !dela.length ? 'aucune ligne pour la case' : nonChiffree ? 'ligne sans montant ou montant négatif' : inconnues.length ? 'ligne de case inconnue' : hors.length ? 'motif non permis' : null;
       const appli = pas ? null : arrondiEuro(dela.reduce((s, l) => s + /** @type {number} */ (l.centimes), 0));
-      const cmp = appli === null ? `montant de la case : ${pas}` : `somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro) ; ${DIVERS[/** @type {'330' | '350'} */ (k)] || 'autres lignes diverses non recherchées'} ; ${x.imprime === null ? 'plaquette non comparée' : x.imprime === appli ? 'égal à la plaquette (à comparer, ne prouve rien)' : `appli ${appli} €, plaquette ${x.imprime} € : écart (à comparer)`}`;
+      const dons = corrections.lignes.filter((l) => l.motif === 'don' && Number.isInteger(l.centimes) && /** @type {number} */ (l.centimes) > 0);
+      const D = dons.length === 1 ? /** @type {number} */ (dons[0].centimes) : null;
+      const possible = k === '350' && appli !== null && x.imprime !== null && x.imprime > appli && D !== null && D <= PLAFOND_FIXE_MECENAT && (D * TAUX_MECENAT_PCT) % 100 === 0 && x.imprime - appli === arrondiEuro(D * TAUX_MECENAT_PCT / 100);
+      const ecartTxt = possible ? `appli ${appli} €, plaquette ${x.imprime} € : écart égal, à l'euro, à ${TAUX_MECENAT_PCT} % du don (taux de la réduction mécénat, BOI-BIC-RICI-20-30-20 § 1 et 10) : cause possible, non prouvée (écriture du cabinet non lue ; plafond seulement contrôlé sous le seuil fixe, reports de versements antérieurs et reçus non lus non vus) ; vérification à l'euro (double arrondi), pas au centime` : `appli ${appli} €, plaquette ${x.imprime} € : écart (à comparer)`;
+      const cmp = appli === null ? `montant de la case : ${pas}` : `somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro) ; ${DIVERS[/** @type {'330' | '350'} */ (k)] || 'autres lignes diverses non recherchées'} ; ${x.imprime === null ? 'plaquette non comparée' : x.imprime === appli ? 'égal à la plaquette (à comparer, ne prouve rien)' : ecartTxt}`;
       const r = [...global, ...ls.map((l) => `${l.motif}${l.sci ? ` ${l.sci}` : ''} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), cmp];
       cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }
   }
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
-  return { version: VERSION_LIASSE_ENTITE, controles, causes_globales: [...new Set(global)], cases, compteur, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+  const impot = statutImpot(cases, cfg, journal);
+  return { version: VERSION_LIASSE_ENTITE, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+}
+
+/**
+ * Lot C2-3a2 : statut de l'IS : jamais calculé ici (C2-3b) ; compte d'IS lu sur la balance du journal (numéro en config od.is.compte).
+ * @param {Record<string, { statut: string }>} cases @param {any} cfg @param {any} journal
+ */
+export function statutImpot(cases, cfg, journal) {
+  const juste = (/** @type {string} */ id) => !!cases[id] && cases[id].statut === 'juste';
+  const n444 = cfg && cfg.od && cfg.od.is && cfg.od.is.compte ? String(cfg.od.is.compte) : null, b4 = n444 && journal && journal.balance ? journal.balance[n444] : null;
+  const compte444 = !n444 ? { compte: null, centimes: null, statut: null, raison: 'compte d\'IS non réglé en config' } : !journal ? { compte: n444, centimes: null, statut: null, raison: 'journal absent' }
+    : !b4 ? { compte: n444, centimes: null, statut: null, raison: 'compte absent du journal' }
+    : { compte: n444, centimes: b4.debit - b4.credit, statut: b4.statut, raison: b4.statut === 'prouve' ? null : `${b4.a_prouver || 0} ligne(s) à prouver au compte` };
+  return { centimes: null, statut: 'a-prouver', raison: juste('2033-B|352') && juste('2033-B|354') ? 'calcul de l\'IS : lot C2-3b (conditions PME lues en C2-F/G)' : 'résultat fiscal à prouver (2033-B 352 / 354) : aucun IS calculé, aucune écriture 695 / 444 (plan C2-3)', compte_444: compte444 };
 }
