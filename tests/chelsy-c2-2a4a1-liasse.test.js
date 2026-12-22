@@ -133,7 +133,7 @@ const EMPREINTES = /** @type {Record<string, string>} */ ({
   'juge-is-a3b': 'f1a24787a0abad066978a07ecb9d297dd4fe4d6b859a79351e8622b447ed09fa',
   'juge-is-a3c': '7fdaffddc0db2a5e8246e77cda9eec589a888251d8a707c0a0194a82dcd13b50', // lot FCI-32ter-2 : code en colonne N-1 ignoré, codes empilés à brut collé
   'juge-is-a3d': '105f468c3c72a63084c8c86b2da9f06384455e98a9ae9b283e21efcf3c05f4f1', // lot A-4c : VERSION_LIASSE de liasse.js importé
-  'juge-is-a3e': '24fe18a86172175ab19073467ca04ca7dda875b816d50eee035dc867f182d57b', // lot A-19b : VERSION_LIASSE de liasse.js importé (part en fraction, attestation LCL en contrôle)
+  // remplacée par a3g (a3e pris sur main par le lot A-5c-2) : 'juge-is-a3e': '24fe18a86172175ab19073467ca04ca7dda875b816d50eee035dc867f182d57b', // lot A-19b : VERSION_LIASSE de liasse.js importé (part en fraction, attestation LCL en contrôle)
   'juge-is-a3e': '1f6b54d9392598328885bb58128c58d1302e8c2bfc59399d4d1bd9e92714412d', // lot A-5c-2 : HORS_LOT_LIASSE de liasse.js importé (2031 lue)
   'juge-is-a3f': '19b45001fb4dc4af3cef64f1cec3d367f753e36bae24e44c611d1f01671b82d0', // action 27 : VERSION_LIASSE de liasse.js importé
   'juge-is-a3g': '8d6fd3324ed1e4f63a4f0573932b6698ebb3a8463260347db8c2eed30ff16b4a', // lot A-19b : VERSION_LIASSE liasse-7 de liasse.js importé (part en fraction, attestation LCL en contrôle)

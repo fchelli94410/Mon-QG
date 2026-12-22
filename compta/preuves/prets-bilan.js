@@ -29,6 +29,9 @@ const montantPretBred = (/** @type {string} */ texte) => {
 const MONTANT_ECHEANCE_BRED = /Montant de l['’]échéance\s*:\s*(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s*EUR/;
 /** mises en page de tableaux connues (config/liasses-deposees.json › prets › lecteur) */
 export const LECTEURS = ['ca', 'lcl', 'lcl-num', 'bred'];
+/** lot A-4b : documents de prêt qui ne sont pas des tableaux : attestation annuelle des intérêts de la banque (total du prêt) ;
+ * relecture A-19b : jamais lue comme tableau du restant dû (case 156) */
+export const LECTEURS_ATTESTATION = ['attestation-interets'];
 /** relecture A-4 (G1) : ligne datée « jj/mm/aaaa » portant au moins 2 montants « n,nn » : une échéance possible, jamais sautée */
 const ligneDatee = (/** @type {string} */ l) => /\d\d\/\d\d\/\d{4}/.test(l) && (l.match(/\d,\d\d(?!\d)/g) || []).length >= 2;
 const iso = (/** @type {RegExpExecArray} */ m, /** @type {number} */ j) => `${m[j + 2]}-${m[j + 1]}-${m[j]}`;
@@ -71,7 +74,7 @@ function situer(lignes, i, fin) {
   }
   return null;
 }
-/** @typedef {{ date: string, capital: number, interets: number, differes: number, crd: number, capitalises?: number, total?: number }} Ligne */
+/** @typedef {{ date: string, capital: number, interets: number, differes: number, crd: number, capitalises?: number, total?: number, assurance?: number, frais?: number }} Ligne */
 /**
  * Lot A-4, relecture M5 : SEUL lecteur des tableaux d'amortissement, pour la case 156 (restant dû) comme pour la case 294 (intérêts).
  * Lignes d'échéance contrôlées une à une (échéance = somme des colonnes, restant enchaîné) ; une ligne datée portant au moins
@@ -168,7 +171,7 @@ export function lireEcheances(texte, lecteur) {
       if (v[6] !== prec - v[0]) return ko(d, lignes.length ? 'restant ≠ précédent − capital amorti' : 'premier restant ≠ montant du prêt − capital amorti');
       if (charges !== null && v[7] !== charges - v[1]) return ko(d, 'charges restantes ≠ précédentes − franchise amortie');
       charges = v[7];
-      echeance({ date: d, capital: v[0], interets: v[3], differes: 0, crd: v[6], total: montantEch }); continue;
+      echeance({ date: d, capital: v[0], interets: v[3], differes: 0, crd: v[6], total: montantEch, assurance: v[4], frais: v[1] + v[5] }); continue;
     }
     const m = lecteur === 'lcl' ? /^\s*(ECH|DBL|\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l) : DEBUT_NUM.exec(l);
     if (!m) { if (ligneDatee(l)) return { ok: false, raison: 'ligne datée avec montants non reconnue : tableau illisible' }; continue; }
@@ -189,11 +192,11 @@ export function lireEcheances(texte, lecteur) {
     const dus0 = lignes.length ? lignes[lignes.length - 1].differes : 0;
     if (lecteur === 'lcl' && prec !== null && !capVue && capImprime !== null && capImprime > 0 && v[0] === 0 && v[1] === 0 && v[3] === 0
       && differes === 0 && v[5] - prec === capImprime && dus0 > 0 && dus0 <= capImprime) {
-      capVue = true; echeance({ date: d, capital: 0, interets: 0, differes: 0, crd: v[5], capitalises: capImprime, total: v[4] }); continue;
+      capVue = true; echeance({ date: d, capital: 0, interets: 0, differes: 0, crd: v[5], capitalises: capImprime, total: v[4], assurance: v[2], frais: v[3] }); continue;
     }
     if (prec !== null && v[5] !== prec - v[0]) return ko(d, lignes.length ? 'restant ≠ précédent − amortissement' : 'premier restant ≠ montant débloqué − amortissement');
     if (prec === null && lecteur === 'lcl-num') return ko(d, 'montant débloqué non lu en tête du tableau');
-    echeance({ date: d, capital: v[0], interets: v[1], differes, crd: v[5], total: v[4] }); // lot A-19b : montant de l'échéance imprimé (contrôle banque)
+    echeance({ date: d, capital: v[0], interets: v[1], differes, crd: v[5], total: v[4], assurance: v[2], frais: v[3] }); // lot A-19b : montant de l'échéance, assurance et frais imprimés (contrôle banque)
   }
   if (!lignes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
@@ -316,7 +319,7 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
     const base = { pret: p.id, comptes, fec };
     if (!comptes.length) return { ...base, statut: 'a-prouver', cause: 'prêt sans compte d’emprunt au FEC du cabinet (absent du bilan) : part du bien à prouver' };
     // lot A-4 : plusieurs tableaux successifs : celui dont la période contient le 31/12
-    const tous = tableauxDuPret(tableaux, p.id), t = tous.find((x) => dansPeriode(x, `${an}-12-31`));
+    const tous = tableauxDuPret(tableaux, p.id).filter((x) => !LECTEURS_ATTESTATION.includes(x.lecteur)), t = tous.find((x) => dansPeriode(x, `${an}-12-31`));
     if (!t) return { ...base, statut: 'a-prouver', cause: tous.length ? 'aucun tableau déclaré dont la période contient le 31/12' : 'tableau d’amortissement non déclaré (config/liasses-deposees.json › prets)' };
     const inv = entreeInvalide(t, lus, quotesParts);
     if (inv) return { ...base, ...inv };

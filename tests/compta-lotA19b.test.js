@@ -53,9 +53,9 @@ const FEC = [{ cle: 'f1', journal: 'OD', ecriture: '9', date: '2031-12-31', comp
 const REGLES = [{ id: 'pret-m', libelle: 'ECH.*XM7|RBT.*XM7', categorie: { type: 'pret', pret: 'p-m' } }, { id: 'autre', libelle: 'x', categorie: { type: 'perso' } }];
 const B = (/** @type {string} */ id, /** @type {string} */ date, /** @type {number} */ montant, regle = 'pret-m') => ({ id, compte: 'L', date, montant, libelle: `ECH XM7 ${id}`, regle, type: 'pret' });
 const BANQUE = [
-  B('b1', '2031-01-07', -10500), B('b2', '2031-02-07', -10300), // assurance débitée plus basse que celle du tableau // inventé
+  B('b1', '2031-01-07', -10500), B('b2', '2031-02-07', -10500), // relecture : débit = montant imprimé (assurance lue) // inventé
   B('b3', '2031-03-07', -500), B('b4', '2031-04-07', -11500), // inventé
-  B('b5', '2031-05-07', -11500), B('b6', '2031-05-19', 11500), // débitée puis rendue // inventé
+  B('b5', '2031-05-07', -11500), { ...B('b6', '2031-05-19', 11500), libelle: 'RBT ECHE 07052031 A 07052031 XM7' }, // débitée puis rendue // inventé
   B('b7', '2031-06-07', -11500, 'autre'), // autre règle : ignorée // inventé
 ];
 const E = (/** @type {any} */ x = {}) => ({ an: 2031, prets: [{ id: 'p-m', comptes: ['164990'], refFec: 'XM7' }], tableaux: TABLEAUX, lus: LUS(7000), quotesParts: { q: Q }, fec: FEC, banque: BANQUE, regles: REGLES, ...x }); // inventé

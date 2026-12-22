@@ -70,7 +70,7 @@ test('lecture CA : montant ≠ capital + intérêts, restant non enchaîné ou b
 test('lecture LCL et LCL numérotée : contrôles montant = somme, total = restant + différés, restant enchaîné', () => {
   const r = /** @type {any} */ (lireEcheances(TEXTE_LCL, 'lcl'));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.lignes[3], { date: '2031-12-13', capital: 0, interets: 0, differes: 1600, crd: 40900, total: 0 }); // inventé (lot A-19b : montant de l'échéance imprimé gardé)
+  assert.deepEqual(r.lignes[3], { date: '2031-12-13', capital: 0, interets: 0, differes: 1600, crd: 40900, total: 0, assurance: 0, frais: 0 }); // inventé (lot A-19b : montant de l'échéance, assurance et frais imprimés gardés)
   const faux = TEXTE_LCL.replace('425,00', '426,00'); // inventé
   assert.match(/** @type {any} */ (lireEcheances(faux, 'lcl')).raison, /total/);
   const n = /** @type {any} */ (lireEcheances(TEXTE_NUM, 'lcl-num'));
