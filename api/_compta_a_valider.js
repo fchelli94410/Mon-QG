@@ -15,20 +15,23 @@ import { estLocataire } from './_locataires.js';
 import { lireGroupe, LIBELLES_VENDEURS, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
 import { CLE_PLACE, CLE_SCAN } from './_compta_scans.js';
 import { motsDeBanque, vendeurDans } from '../compta/preuves/joindre.js';
-import { CLE_REPONSES, cleReponse, enDoute, questionsDe, repondue, valeurOk } from '../compta/preuves/a-valider.js';
+import { CLE_REPONSES, cleReponse, enDoute, questionsDe, repondue, sansPreuve, valeurOk } from '../compta/preuves/a-valider.js';
 
 const LARGEUR = 1400, ENVOI_MAX = 4_000_000; // octets : l'hébergeur refuse une réponse au-delà de 4,5 Mo
 const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const anOk = (/** @type {any} */ a) => (/^20\d\d$/.test(String(a)) ? Number(a) : null);
 
-/** pièces en doute de l'année, sans les réponses, avec leur clé de réponse ; deux copies du même papier = une question @param {any} depot @param {number} an @param {string | null} [domaine] */
-const enQuestion = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(enDoute).map((p) => ({ ...p, cle: cleReponse(p) })).filter((p, i, l) => l.findIndex((x) => x.cle === p.cle) === i);
+/** pièces sans preuve de l'année, sans les réponses, avec leur clé de réponse ; deux copies du même papier = une question @param {any} depot @param {number} an @param {string | null} [domaine] */
+const lesSansPreuve = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(sansPreuve).map((p) => ({ ...p, cle: cleReponse(p) })).filter((p, i, l) => l.findIndex((x) => x.cle === p.cle) === i);
 const lireReponses = async (/** @type {any} */ depot, /** @type {number} */ an) => { const x = await depot.etatLire(CLE_REPONSES + an); return x && x.reponses && typeof x.reponses === 'object' ? x.reponses : {}; };
+
+/** papiers de l'écran : ceux en doute, et tout papier déjà répondu (relecture 2g : une réponse reste visible et peut être rouverte) @param {any[]} pieces @param {any} reponses */
+const enQuestion = (pieces, reponses) => pieces.filter((p) => enDoute(p) || reponses[p.cle]);
 
 /** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any }} [o] */
 export async function listePapiers({ an, domaine = null }, { depot = depotSupabase() } = {}) {
-  const [pieces, reponses, b] = await Promise.all([enQuestion(depot, an, domaine), lireReponses(depot, an), depot.etatLire(`base-banque:${an}`)]);
-  const shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
+  const [notees, reponses, b] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an), depot.etatLire(`base-banque:${an}`)]);
+  const pieces = enQuestion(notees, reponses), shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
   /** @type {Map<string, any>} */ const lus = new Map();
   // par petits groupes : chaque valeur porte deux textes entiers
   for (let i = 0; i < shas.length; i += 20) for (const [k, v] of await lireGroupe(depot, shas.slice(i, i + 20).flatMap((s) => [CLE_SCAN + s, CLE_PLACE + s]))) lus.set(k, v);
@@ -44,7 +47,7 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
 
 /** nombre de papiers qui attendent une réponse @param {number} an @param {string | null} domaine @param {any} [depot] */
 export async function compterPapiers(an, domaine, depot = depotSupabase()) {
-  const [pieces, reponses] = await Promise.all([enQuestion(depot, an, domaine), lireReponses(depot, an)]);
+  const [notees, reponses] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an)]), pieces = enQuestion(notees, reponses);
   const valides = pieces.filter((p) => repondue(reponses[p.cle])).length, sans = pieces.filter((p) => (reponses[p.cle] || {}).inconnu).length;
   return { an, attente: pieces.length - valides - sans, sans_reponse: sans, valides };
 }
@@ -64,14 +67,14 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
     const l = await recalculerLiens(depot, an, maintenant());
     return { ok: true, reliees: l ? l.reliees : null };
   }
-  const p = (await enQuestion(depot, an)).find((x) => x.cle === b.cle);
+  const p = (await lesSansPreuve(depot, an)).find((x) => x.cle === b.cle);
   if (!p) return { ok: false, erreur: 'papier inconnu' };
   const s = (await lireGroupe(depot, [CLE_SCAN + p.empreinte_fichier])).get(CLE_SCAN + p.empreinte_fichier) || null;
   if (b.champ !== undefined && b.champ !== 'montant' && b.champ !== 'date') return { ok: false, erreur: 'réponse illisible' };
   // la question affichée est gardée même si le robot a lu le papier entre-temps
   const poses = [...(((await lireReponses(depot, an))[p.cle] || {}).champs || []), ...(b.champ ? [b.champ] : [])], champs = questionsDe(p, s, null, poses).questions.map((q) => q.champ);
   // une valeur peut arriver avec « inconnu » : papier repris, hors des totaux tant que tout n'est pas revu (une seule écriture)
-  const ferme = b.annuler === true || (b.inconnu === true && b.valeur === undefined);
+  const ferme = b.annuler === true || (b.inconnu === true && b.valeur === undefined && b.sans_montant === undefined);
   const sansMontant = b.sans_montant === true && b.champ === 'montant' && b.valeur === undefined && champs.includes('montant');
   if (!ferme && !sansMontant && !(champs.includes(b.champ) && valeurOk(b.champ, b.valeur, aujourdhui))) return { ok: false, erreur: 'réponse illisible' };
   await porte();
@@ -127,7 +130,7 @@ export async function imageDePage(octets, type, page, deg) {
 
 /** image d'un papier de la liste @param {string} at @param {{ an: number, cle: string, page?: number }} q @param {{ depot?: any, fetch?: any }} [o] */
 export async function imageDuPapier(at, { an, cle, page: demandee = 0 }, { depot = depotSupabase(), fetch: f = fetch } = {}) {
-  const p = (await enQuestion(depot, an)).find((x) => x.cle === cle);
+  const p = (await lesSansPreuve(depot, an)).find((x) => x.cle === cle);
   if (!p || !/^[A-Za-z0-9!_-]{1,80}$/.test(p.fichier)) return { erreur: 'papier inconnu', statut: 404 };
   const fiche = (await depot.lire([p.fichier])).get(p.fichier);
   if (fiche && (estLocataire(fiche) || /^quarantaine/.test(String(fiche.erreur || '')))) return { erreur: 'papier protégé', statut: 403 };

@@ -63,6 +63,7 @@
   function aller(ecran) { S.ecran = ecran; nouveau = true; verrou = Date.now() + VERROU; dessiner(); const t = /** @type {any} */ (app.querySelector('.titre')); if (t) t.focus({ preventScroll: true }); }
   /** valeur déjà choisie à l'ouverture d'une question : la réponse gardée d'un papier rouvert, sinon rien */
   const depart = () => { const g = (papier().gardee || {})[question().champ]; return g === undefined ? null : g; };
+  const sansGarde = (q) => q.champ === 'montant' && !!(papier().gardee || {}).sans_montant;
   /** écran d'une question : « Oui » seulement pour une seule valeur lue ; deux lectures différentes = les choix, rien de coché */
   function ouvrir() {
     S.montant = ''; S.date = { j: '', m: '', a: '' }; S.sur = 'j';
@@ -70,6 +71,8 @@
     const q = question();
     if (!q) { S.i++; S.page = 0; return ouvrir(); }
     S.choisi = depart();
+    // papier rouvert, « pas de montant » gardé : c'est lui qui est montré, jamais un montant lu
+    if (sansGarde(q)) { S.direct = true; return aller('ecrire'); }
     S.direct = q.choix.length !== 1 || S.choisi !== null;
     aller(S.choisi !== null ? 'choix' : q.choix.length === 1 ? 'oui' : q.choix.length ? 'choix' : 'ecrire');
   }
@@ -158,7 +161,7 @@
     const champ = m ? `<div class="saisie" role="status" aria-label="Total">${esc(S.montant)}<i></i>€</div>` : `<div class="jma">${cases.map(([k, t]) => `<button data-a="case" data-k="${k}" aria-pressed="${S.sur === k}">${t}<b>${esc(S.date[k])}</b></button>`).join('')}</div>`;
     const touches = ['1', '2', '3', '4', '5', '6', '7', '8', '9', m ? ',' : '', '0', 'effacer'];
     return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Écris le total du papier' : 'Écris la date du papier'}</h2>${champ}${e.note ? noteHtml(e.note) : e.erreur ? noteHtml({ ton: 'alerte', gras: e.erreur, texte: '' }) : S.dernier && !S.montant && !S.date.j ? annulerHtml() : ''}</div>
-      <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}">${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${m && !S.montant ? `<button class="b" data-a="aucun"${vus.has(papier().cle) ? '' : ' disabled'}>Pas de montant sur ce papier</button>` : boutonValider(q, e)}</div></div>
+      <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}">${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${m && !S.montant ? `<button class="b" data-a="aucun"${vus.has(papier().cle) ? '' : ' disabled'}>${sansGarde(q) ? 'Ta réponse : pas de montant' : 'Pas de montant sur ce papier'}</button>` : boutonValider(q, e)}</div></div>
       <div class="pave">${touches.map((t) => (t ? `<button data-a="touche" data-t="${t}"${t === 'effacer' ? ` aria-label="Effacer">${svg(IC.effacer, 26)}` : `>${t}`}</button>` : '<span class="v"></span>')).join('')}</div>`;
   }
   function ecranFin() {

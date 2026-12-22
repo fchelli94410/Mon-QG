@@ -104,7 +104,7 @@ async function ticket(/** @type {string[]} */ lignes) {
 function gardee(/** @type {any} */ p, /** @type {any} */ x) {
   const { complete: _, inconnu: __, ...r } = p.reponse || {};
   if (x.champ === 'montant') delete r.sans_montant;
-  if (x.sans_montant) { delete r.montant; return { ...r, sans_montant: true, complete: true }; }
+  if (x.sans_montant) { delete r.montant; return { ...r, sans_montant: true, ...(x.inconnu ? { inconnu: true } : {}), complete: !x.inconnu }; }
   if (x.annuler) delete r[x.champ]; else if (x.valeur !== undefined) r[x.champ] = x.valeur;
   if (!x.inconnu && !Object.keys(r).length) return null;
   return { ...r, ...(x.inconnu ? { inconnu: true } : {}), complete: !x.inconnu && p.questions.every((/** @type {any} */ q) => r[q.champ] !== undefined) };
@@ -311,7 +311,8 @@ test('écran : « pas de montant sur ce papier » : un clic, date pas demandée 
     assert.deepEqual(recus(), [sans('k4'), { cle: 'k4', champ: 'montant', annuler: true }, sans('k4'), sans('k5'), { terminer: true }]);
     // rouvert : répondre un montant puis annuler rend « pas de montant »
     await clic('[data-a="liste"]'); assert.match(await p.innerText('.liste'), /Pas de montant sur ce papier/);
-    await clic('.liste .o >> nth=1'); await p.waitForSelector('.b.oui'); await clic('.b.oui'); await p.waitForSelector('.fin'); await clic('[data-a="annuler"]'); await p.waitForSelector('.b.oui'); await p.waitForTimeout(200);
+    await clic('.liste .o >> nth=1'); await p.waitForSelector('.saisie'); assert.match(await p.innerText(AUCUN), /Ta réponse : pas de montant/, 'la réponse gardée est montrée, pas la lecture (relecture 2g)');
+    await clic('.rv'); await clic('.o >> nth=0'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await clic('[data-a="annuler"]'); await p.waitForSelector('.saisie'); await p.waitForTimeout(200);
     assert.deepEqual(recus().filter((y) => !y.terminer), [{ cle: 'k5', champ: 'montant', valeur: 4890 }, sans('k5')]);
     assert.deepEqual(papiers[1].reponse, { sans_montant: true, complete: true });
   } finally { await nav.close(); x.s.close(); }

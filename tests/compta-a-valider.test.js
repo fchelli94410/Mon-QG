@@ -120,7 +120,26 @@ test('« pas de montant sur ce papier » : une seule réponse, papier fini, sans
   assert.deepEqual([gardees()[cle].montant, gardees()[cle].sans_montant], [undefined, true]);
   await r({ champ: 'montant', annuler: true });
   assert.deepEqual(gardees(), {});
+  // « je ne sais pas » gardé avec « pas de montant » : rendu entier par une annulation, sans le montant retiré (relecture 2g)
+  await r({ champ: 'montant', valeur: 500, inconnu: true }); await r({ champ: 'montant', sans_montant: true, inconnu: true });
+  assert.deepEqual([gardees()[cle].montant, gardees()[cle].sans_montant, gardees()[cle].inconnu], [undefined, true, true]);
+  await r({ annuler: true }); assert.deepEqual([gardees()[cle].sans_montant, gardees()[cle].inconnu], [true, undefined], 'annuler « je ne sais pas » garde « pas de montant »');
+  await r({ champ: 'montant', valeur: 500 });
+  const muet = { ...d, etatEcrire: async (/** @type {any} */ c, /** @type {any} */ v) => { const x = structuredClone(v); delete x.reponses[cle].sans_montant; return d.etatEcrire(c, x); } };
+  assert.match(String((await repondrePapier({ an: 2025, cle, champ: 'montant', sans_montant: true }, o(muet))).erreur), /non relue/);
   for (const b of [{ champ: 'date', sans_montant: true }, { sans_montant: true }, { champ: 'montant', sans_montant: 'oui' }]) assert.equal((await r(b)).ok, false, JSON.stringify(b));
+});
+
+test('lettre d’assurance sans montant : pas demandée, mais une réponse déjà donnée reste appliquée, comptée et rouvrable (relecture 2g)', async () => {
+  const d = depot(); d.etat.get('base-pieces:lmnp:2025:F2').pieces = [piece({ type: 'assurance', montant: null })];
+  assert.deepEqual([(await listePapiers({ an: 2025 }, o(d))).papiers.length, (await compterPapiers(2025, null, d)).attente], [1, 1]);
+  const cle = cleReponse((await piecesDeLAnnee(d, 2025, null, { notees: true })).find((x) => x.fichier === 'F2'));
+  d.etat.set(CLE_REPONSES + 2025, { maj: LE, reponses: { [cle]: { champs: ['montant'], montant: 31200, le: LE } } });
+  assert.equal((await piecesDeLAnnee(d, 2025)).find((x) => x.fichier === 'F2').montant, 31200);
+  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 0, valides: 1 });
+  assert.equal((await listePapiers({ an: 2025 }, o(d))).papiers[1].reponse?.montant, 31200);
+  assert.equal((await repondrePapier({ an: 2025, cle, champ: 'montant', annuler: true }, o(d))).ok, true);
+  assert.equal((await repondrePapier({ an: 2025, cle, champ: 'montant', valeur: 31300 }, o(d))).ok, true, 'annulé puis répondu : accepté');
 });
 
 test('image sur un serveur sans aucune police : le texte d’un PDF qui n’apporte pas ses polices se dessine (22/12/2026, lettre affichée blanche)', async () => {
@@ -151,6 +170,8 @@ test('polices : chaque fichier demandé existe et part en ligne avec api/home.js
   assert.equal(JSON.parse(readFileSync(new URL('../node_modules/pdfjs-dist/package.json', import.meta.url), 'utf8')).version, (await getResolvedPDFJS()).version);
   const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.match(v.functions['api/home.js'].includeFiles, /[{,]node_modules\/pdfjs-dist\/standard_fonts\/\*[,}]/);
+  for (const [f, x] of Object.entries(v.functions)) assert.ok(String(/** @type {any} */ (x).includeFiles || '').length <= 256, `${f} : l'hébergeur refuse plus de 256 caractères`);
+  assert.match(readFileSync(new URL('../api/_compta_a_valider.js', import.meta.url), 'utf8'), /standardFontDataUrl: POLICES, useSystemFonts: false/, 'en ligne, unpdf ne trouve pas seul ces polices');
   const la = readdirSync(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
   for (const f of ['LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf', 'LiberationSans-Italic.ttf', 'LiberationSans-BoldItalic.ttf', 'FoxitSerif.pfb', 'FoxitFixed.pfb', 'FoxitSymbol.pfb', 'FoxitDingbats.pfb']) assert.ok(la.includes(f), f);
 });
