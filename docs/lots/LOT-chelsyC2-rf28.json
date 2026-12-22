@@ -12,24 +12,19 @@
   "fin": {
     "points": [
       {
-        "demande": "Lot (a) : ligne sci-n chiffrée sur la ligne 28 de la 2072, jamais sur le résultat comptable",
+        "demande": "Coordinateur 22/12 21 h 41 et 22 h 42 (Paris 23 h 42) : rattachement N/N-1 des quotes-parts de SCI ; prendre maintenant le lot 330/350 décrit à la fin de la fiche plan-rattachement-sci.md (relue « pro »).",
         "fait": true,
-        "preuve": "node --test tests/chelsy-c2-rf28.test.js : tests rf28-1, rf28-2, rf28-3"
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : tests rf28-1 à rf28-4 (ligne 28 en 330/350 ; motif du PV dans les lignes sci-n1 chiffrées ; lignes sans montant sans motif, FAIBLE reporté)"
       },
       {
-        "demande": "Lot (b) : motif « PV de l'AG an sur les comptes an-1 » dans les lignes sci-n1",
+        "demande": "Fiche de cas refaire-zero/chelsy/plan-rattachement-sci.md, lot (a) : ligne « sci-n » des corrections fiscales (2033-B 330 / 350) chiffrée sur la ligne 28 de la 2072 (résultat fiscal de l'associé, CGI art. 238 bis K-I), jamais sur le résultat comptable ; (b) : motif « PV de l'AG de l'année N sur les comptes N-1 non lu » porté dans les lignes « sci-n1 » ; (c) : rien à coder (date du 31/12 gardée).",
         "fait": true,
-        "preuve": "node --test tests/chelsy-c2-rf28.test.js : test rf28-4 (lignes chiffrées ; lignes sans montant sans motif, FAIBLE reporté)"
-      },
-      {
-        "demande": "Lot (c) : rien à coder, date du 31/12 gardée",
-        "fait": true,
-        "preuve": "od-fin.js non modifié (git diff base..relu)"
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-1 à rf28-3 (lot a), rf28-4 (lot b) ; lot c : od-fin.js non modifié (git diff base..relu)"
       }
     ],
     "cas": [
       {
-        "cas": "Ligne 28 positive",
+        "cas": "2072 lue en catégorie IS avec une ligne 28 positive",
         "fait": true,
         "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-1"
       },
@@ -39,24 +34,24 @@
         "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-2"
       },
       {
-        "cas": "Ligne 28 à 0",
+        "cas": "Ligne 28 imprimée à 0 €",
         "fait": true,
         "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-2"
       },
       {
-        "cas": "Ligne 28 illisible, doublée, IR, ancien fait",
+        "cas": "Ligne 28 illisible, imprimée deux fois, catégorie IR, ou ancien fait sans ligne 28",
         "fait": true,
         "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-3 (raison_rf reprise ; lecture elle-même testée par chelsy-c2-isb-bornes test 4)"
       },
       {
-        "cas": "Ligne 28 différente du comptable × parts",
+        "cas": "Ligne 28 différente du résultat comptable × parts",
         "fait": true,
-        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-1 (21300 au lieu de 10000)"
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-1 (ligne 28 gagne sur comptable × parts)"
       },
       {
-        "cas": "Quote-part N-1",
+        "cas": "Quote-part N-1 passée au journal en N",
         "fait": true,
-        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-4 (montant de l'OD inchangé)"
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-4 (montant de l'OD inchangé, motif du PV)"
       }
     ],
     "pannes": {
@@ -67,5 +62,16 @@
     "tests": "npm test : 6 786 réussis, 0 échec (22/12/2026, HEAD 3c425984)",
     "retour_arriere": "git revert du lot puis robot compta-journal CHELSY 2025",
     "controle_en_ligne": "Après le robot compta-journal entité CHELSY an 2025 : en base, jeu liasse-appli-chelsy 2025 version liasse-entite-16, lignes sci-n = ligne 28 de chaque 2072 × 100, lignes sci-n1 avec le motif du PV ; sans rien modifier."
-  }
+  },
+  "regles_comptables": "aucune : les deux règles changées restent sans verdict d'un expert-comptable indépendant ; elles sont notées en attente",
+  "regles_en_attente": [
+    {
+      "id": "chelsy-corrections-qp-sci",
+      "raison": "texte changé (montant N = ligne 28 de la 2072) ; verdict d'un expert-comptable indépendant non encore rendu, cases toujours « à prouver »"
+    },
+    {
+      "id": "chelsy-quotes-parts-sci",
+      "raison": "choix du rattachement à prouver (PV d'affectation non rangé) ; verdict d'un expert-comptable indépendant non encore rendu"
+    }
+  ]
 }
