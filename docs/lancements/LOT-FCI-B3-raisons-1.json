@@ -1,0 +1,63 @@
+{
+  "lot": "FCI-B3-raisons-1",
+  "demande": [
+    "Abandons de comptes courants : ne pas coder de lecteur, écrire seulement la raison « à prouver » exacte (accord du créancier daté de l'exercice non lu, signature non vérifiée, clause de retour non lue), sur avis du relecteur.",
+    "Frais passés en OD (note de frais) : ne pas coder de lecteur, écrire la pièce exacte attendue ligne par ligne (ticket ou facture au nom de la société, usage professionnel, virement), sur avis du relecteur."
+  ],
+  "existant": "Rubriques d'inventaire de config/classement-entites.json (entites.FCI.inventaire : abandons-cc, frais-od, tva-od), texte « piece » repris dans la raison « pièce non lue » par compta/faits/inventaire-entite.js (RAISONS_INVENTAIRE.pieceNonLue). Cherché par lecture du code et de la config le 23/12.",
+  "preuve_de_fin": "Test bloquant : les trois rubriques portent les textes exigés (accord daté, signature, clause de retour ; ticket au nom de la société, usage professionnel, virement ; facture au nom de la société pour la TVA) et aucune n'a de preuve programmée ; npm test à 0 échec ; au robot : raison des pièces 2512-OD et 2510-OD avec ces textes.",
+  "cas_reels": [
+    {
+      "cas": "Pièce d'inventaire d'abandon de compte courant à la clôture, PV de la société aidée de l'année suivante qui « prend acte ».",
+      "attendu": "Pièce à prouver, raison : accord du créancier daté de l'exercice non lu, signature du PV non vérifiée.",
+      "piege": false
+    },
+    {
+      "cas": "Reprise d'abandon décidée par la société aidée l'année suivante, inscrite en produit de l'exercice.",
+      "attendu": "Pièce à prouver, raison avec la clause de retour à meilleure fortune non lue.",
+      "piege": true
+    },
+    {
+      "cas": "Note de frais mensuelle passée en OD, tickets en scan, un seul virement pour le total.",
+      "attendu": "Pièce à prouver, raison : ticket de chaque ligne, usage professionnel et virement.",
+      "piege": false
+    },
+    {
+      "cas": "Facture d'abonnement établie au nom d'une autre société, TVA passée en OD par le cabinet.",
+      "attendu": "Raison de la rubrique TVA : facture au nom de la société exigée ; jamais prouvée.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Sans objet : textes de config seulement, aucune lecture de document ajoutée.",
+    "service_sature": "Sans objet : aucun appel de service ajouté.",
+    "donnee_absente": "Pièce absente : statut « à prouver » existant, raison plus précise ; rien n'est prouvé par ce lot."
+  },
+  "avis_avant_code": {
+    "relecteur": "agents Sonnet ac3d4e2d082be2082 (abandons) et a58700e6dac04e624 (frais)",
+    "verdict": "pro",
+    "avis": "Pro à condition de ne coder aucun lecteur, de n'écrire aucun montant lu ni case juste, de garder les lignes à prouver avec les raisons exactes (accord du créancier daté non lu, signature non vérifiée, clause de retour non lue ; ticket lu et référencé, usage professionnel ; facture au nom de la société pour la TVA)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Rubriques d'inventaire FCI en production (lots B2-1a-1, B2-1a-2) ; listes de cas relues le 23/12."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Seul config/classement-entites.json change, entrées FCI de l'inventaire ; aucun autre fil sur ces rubriques."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée nouvelle : textes de raison seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque : casser un test qui lit ces textes. Évité : npm test complet avant la recette."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot avec sa fiche ; textes précédents rétablis."
+    }
+  }
+}

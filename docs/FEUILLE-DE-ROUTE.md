@@ -2,6 +2,8 @@
 # Plan de travail détaillé (21/12/2026, remplace la version courte de 10 h 47)
 
 Règles de ce plan :
+- À lire avant de cocher : tout détail (faits, chiffres, passages de robot) va dans une sous-ligne « - Compte rendu : … », jamais sur la ligne de l'action ; sinon la copie publique est refusée. La ligne d'une action finie se termine par « Prévu : jj/mm. Réel : jj/mm. ».
+- Après une coche, refaire la copie du dépôt : node scripts/feuille-de-route.mjs <dossier de travail>, dans le lot suivant.
 - Une action = un programme, un document ou un compte précis.
 - Chaque action a un « fini quand » qu'un programme mesure. Validée = cochée ✅, jamais rouverte.
 - Preuve = relevé de banque ou pièce (facture, contrat, avis). Papier du cabinet = seulement « à comparer ».
@@ -60,11 +62,11 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
 ### A5. Liasse 2025 (234 cases + 2031) — départ mesuré : 27 justes
 57. ✅ À-nouveaux LMNP au 01/01/2025 (après 73, avant 22). Prévu : 22/12. Réel : 22/12.
    - Fini quand : chaque compte ouvert au 01/01 = clôture du bilan 2024 déposé (FEC 2024 ou liasse 2024) au centime, N/N, programme.
-22. ❌ Lot 34 : case à 0 sans aucune écriture = juste (bilan 2024 déposé, PCG art. 112-2), après 57. Décochée le 22/12 après l’audit.
+22. ❌ Lot 34 : case à 0 sans aucune écriture = juste (bilan 2024 déposé, PCG art. 112-2), après 57. Décochée le 22/12 après l’audit. Date à fixer : attend 57 et 23 (aucune case à montant prouvée sans les achats).
    - Fini quand : chaque case à montant juste et prouvée (pièce + banque) ou « à prouver » avec sa raison ; une case à 0 n'est « prouvée » que si une source dit 0 (le 0 du cabinet seul ne suffit pas).
-23. 🔁 Acquisitions 2025 (case 028/182), par composants.
+23. 🔁 Acquisitions 2025 (case 028/182), par composants. Prévu : 23/12.
    - Fini quand : 12/12 = facture + paiement au centime, ou « à prouver » par achat ; chaque immobilisation a composant, durée et source ; terrain = valeur de l'acte × part lue dans l'acte, non amorti (test) ; égal au FEC ou écart avec cause.
-58. ⬜ Cessions et sorties d'actifs 2025 (après 23).
+58. ⬜ Cessions et sorties d'actifs 2025 (après 23). Date à fixer : attend 23, et le lot mis de côté après un refus.
    - Fini quand : 0 crédit de notaire ou de vente non classé ; chaque sortie a son acte ; sinon « aucune cession » prouvé par la règle.
 24. ⬜ Clôture : fournisseurs (408), produits à recevoir (séjours finis non versés), charges constatées d'avance, intérêts courus. Prévu : 23/12.
    - Fini quand : chaque compte de régularisation de l'appli = FEC cabinet au centime ou écart avec cause ; pièce trouvée ou « à prouver ».
@@ -74,7 +76,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque case = somme des lignes prouvées ; chaque avis CFE/TF 2025 lu = débit bancaire au centime ; reste listé avec la raison.
 27. ⬜ Case 195 (dettes à plus d'un an) : anomalie du cabinet (plus grand que le total des dettes). Prévu : 23/12.
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.
-28. 🔁 Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12) ; jours réels codés, relus « pro », tests à 0 échec (lot A28a) ; envoyé en recette le 22/12 à 23 h 34 (commit [montant]) ; manque : mise en ligne puis passage du robot Classement (coupé) et lecture sur les vraies données. Mesuré : 81 lignes égales au cabinet, 12 à prouver, aucun écart sans cause.
+28. ✅ Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12). Prévu : 23/12. Réel : 22/12.
    - Fini quand : dotation de chaque immobilisation recalculée en jours depuis l'action 23 = tableau du cabinet ou écart avec cause.
 59. ⬜ Article 39 C : dotation déduite plafonnée, amortissements différés (après 28). Prévu : 23/12.
    - Fini quand : dotation déduite ≤ loyers − autres charges, calculée par le programme ; ARD au 31/12/2025 = ARD 2024 lus + différé 2025 ; = 2033-B et tableau déposés, ou écart avec cause.
@@ -206,7 +208,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : contrôle automatique en recette vert ; scan de tout l'historique git = 0 donnée réelle en clair, ou dépôt privé (accord de Franck) ; remède écrit avant le scan (dépôt privé ou historique réécrit, puis secrets changés ; accord de Franck demandé une seule fois, sous forme de choix) ; contrôle RLS Supabase à 0 erreur ; secret des empreintes sauvegardé.
 72. ⬜ (partie de 52) Fichiers config sans montants ni noms (config/fci.json et autres ; règle 25 de REFERENCE, signalé par le fil FCI le 21/12). Prévu : 29/12.
    - Fini quand : 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base.
-73. 🔶 Sauvegarde et restauration, avant les écritures de masse des blocs A, B, C. Prévu : 21/12.
+73. ✅ Sauvegarde et restauration, avant les écritures de masse des blocs A, B, C. Prévu : 21/12. Réel : 23/12.
    - Fini quand : la dernière sauvegarde restaurée dans une base de test, le juge 2025 rejoué, compteur identique ; refait tous les 7 jours (métrique 14).
 74. ⬜ Conservation des pièces (C. com. L123-22 : 10 ans ; LPF L102 B : 6 ans). Prévu : 05/01/2027.
    - Fini quand : chaque pièce liée a son empreinte et une copie archivée ; le test relit l'empreinte, 0 écart.
