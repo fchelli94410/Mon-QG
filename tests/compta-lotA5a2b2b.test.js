@@ -83,13 +83,13 @@ test('FAIBLE : bien non vide inconnu de la liste des biens = à prouver (pièce,
   const x = { cle: 'e1', pret: 'px', ref: 'REFZ', bien: 'inconnu', du: '2025-12-05', au: '2026-01-05', interets: 3100 }; // inventé
   const t = regularisationLmnp({ ...base, sejours: [s], echeances: [x], prets: ['px'] });
   assert.ok(el(t, '418', 's1').raisons.includes('bien-inconnu'));
-  assert.ok(el(t, '1688', 'e1').raisons.includes('bien-inconnu'));
+  assert.ok(el(t, '1648', 'e1').raisons.includes('bien-inconnu'));
   // bien connu par son nom : pas de cause
   const u = regularisationLmnp({ ...base, biens: [{ id: 'bxvilla', nom: 'Villa Test' }], sejours: [{ ...s, bien: 'Villa Test' }] });
   assert.ok(!el(u, '418', 's1').raisons.includes('bien-inconnu'));
   // entrée de quotePart sans bien correspondant : cause sur chaque compte
   const q = regularisationLmnp({ ...base, quotePart: ['Bien Fantome'] });
-  for (const c of ['401', '408', '418', '486', '1688']) assert.ok(rs(cpt(q, c)).includes('quote-part-bien-inconnu'), c);
+  for (const c of ['401', '408', '418', '486', '1648']) assert.ok(rs(cpt(q, c)).includes('quote-part-bien-inconnu'), c);
 });
 
 test('FAIBLE : lien dont `ligne` et `lignes` divergent = paiement illisible', () => {
@@ -120,8 +120,8 @@ test('2b1 MOYEN : tableau de prêt contradictoire (crd 0 puis échéance qui cou
     { cle: 'e1', pret: 'px', ref: 'REFZ', bien: 'bxvilla', du: '2025-12-05', au: '2026-01-05', interets: 3100 }, // inventé
   ];
   const r = regularisationLmnp({ ...base, echeances: es, prets: ['px'] });
-  assert.ok(avecCause(cpt(r, '1688'), 'tableau-pret-contradictoire', { pret: 'px' }));
-  assert.equal(el(r, '1688', 'e1'), undefined);
+  assert.ok(avecCause(cpt(r, '1648'), 'tableau-pret-contradictoire', { pret: 'px' }));
+  assert.equal(el(r, '1648', 'e1'), undefined);
 });
 
 test('2b1 MOYEN : 418 : mots non distinctifs (studio, plateforme, mot commun à deux biens) jamais pris pour apparier', () => {
