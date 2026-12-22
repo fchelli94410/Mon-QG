@@ -13,6 +13,8 @@ import { construireJournal, aNouveauxDuFec } from './journal.js';
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
 import { affectationN1 } from './affectation.js';
+import { VERSION_ASSUREUR } from './releve-assureur.js';
+const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
 const veille = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
@@ -32,6 +34,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   epargne?: { doc: string | null, icne: number | null, icneAu: string | null } | null,
  *   sci?: { sci: any[], a_prouver: string[] } | null,
  *   jur?: { pv_affectation: any, a_prouver?: string[] } | null,
+ *   assureurs?: Record<string, string> | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
  *   inventaire?: { version_code: string, pieces: any[] } | null }} e
  */
@@ -109,10 +112,15 @@ export function journalEntite(e) {
     // nom entier : bord du libellé ou caractère ni lettre ni chiffre avant et après (« LES 3 MOULINS » ne vaut pas « LES 3 M »)
     // lot FCI-B3-78a-1b : libellé en majuscules SANS accents (les clés de config n'en ont pas : « INTERETS » lit « Intérêts »)
     const u = majuscules(l.libelle), ks = Object.keys(T.noms).filter((x) => motEntier(x).test(u));
-    const cs = [...new Set(ks.map((x) => T.noms[x]))];
+    // lot FCI-B3-33-1c : ligne reliée à UN seul document d'assureur de la version en vigueur (jetons exacts de la preuve) dont le type
+    // de contrat imprimé est lu (e.assureurs : doc → type) → compte de ce type (option natures) ; réuni aux comptes trouvés par nom
+    const docs = T.natures && l.statut === 'reliee' ? [...new Set(String(l.preuve || '').split(/[\s|]+/).filter((x) => DOC_ASSUREUR.test(x)))] : [];
+    const nat = docs.length === 1 && e.assureurs ? e.assureurs[docs[0]] : undefined;
+    const parNature = nat && T.natures && T.natures[nat] ? [String(T.natures[nat])] : [];
+    const cs = [...new Set([...ks.map((x) => T.noms[x]), ...parNature])];
     if (cs.length === 1) {
       l.contre = cs[0];
-      if (T.verifier_gl === true) {
+      if (T.verifier_gl === true && ks.length) { // lot FCI-B3-33-1c : un compte trouvé par le type seul n'a pas de nom à vérifier
         const lib = e.gl && e.gl.totaux && e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]] ? majuscules(/** @type {any} */ (e.gl.totaux[(cfg.correspondance || {})[cs[0]] || cs[0]]).lib) : '';
         if (!ks.some((x) => T.noms[x] === cs[0] && motEntier(x).test(lib))) aProuverLigne(l, 'nom du tiers absent du libellé du compte au grand livre du cabinet');
       }
