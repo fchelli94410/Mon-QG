@@ -13,7 +13,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-12'; // 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-13'; // 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
@@ -284,7 +284,27 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
   const impot = statutImpot(cases, cfg, journal);
-  return { version: VERSION_LIASSE_ENTITE, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+  const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
+  return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+}
+
+/**
+ * Lot C2-37f (feuille de route, action 37) : résultat AVANT IS de l'appli (journal, classes 6 et 7 hors 695 et 699) comparé à celui de
+ * la plaquette = 2033-B 310 (bénéfice ou perte) + 306 (impôt sur les bénéfices), cases imprimées en euros ; la plaquette est « à
+ * comparer », jamais une preuve. Cause de l'écart : la même que celle du grand livre (comparaison du journal) seulement si la plaquette
+ * vaut le résultat avant IS du grand livre arrondi à l'euro ; sinon aucune cause.
+ * @param {Record<string, { imprime?: number | null }>} cases @param {any} journal
+ */
+export function resultatAvantIsPlaquette(cases, journal) {
+  const r = journal && journal.comparaison && journal.comparaison.resultat_avant_is;
+  const p310 = cases['2033-B|310'] ? cases['2033-B|310'].imprime : null, p306 = cases['2033-B|306'] ? cases['2033-B|306'].imprime : null;
+  const plaquette = Number.isInteger(p310) && Number.isInteger(p306) ? /** @type {number} */ (p310) + /** @type {number} */ (p306) : null;
+  if (!r || !Number.isInteger(r.appli) || !Number.isInteger(r.gl)) return { appli: null, plaquette, gl: null, egal: null, cause: null, raison: 'résultat avant IS du journal absent' };
+  const appli = arrondiEuro(r.appli), gl = arrondiEuro(r.gl);
+  if (plaquette === null) return { appli, plaquette, gl, egal: null, cause: null, raison: 'cases 2033-B 310 ou 306 de la plaquette non lues' };
+  const egal = appli === plaquette;
+  const cause = egal ? null : plaquette === gl && r.cause ? r.cause : null;
+  return { appli, plaquette, gl, egal, cause, raison: egal ? null : cause ? `écart égal à celui du grand livre (plaquette = grand livre arrondi à l'euro) : ${(r.ecarts_comptes || []).map((/** @type {any} */ x) => `${x.compte} ${x.cause}`).join(', ')}` : 'écart sans cause (plaquette différente du grand livre, ou écart du grand livre sans cause)' };
 }
 
 /**
