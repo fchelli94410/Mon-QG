@@ -59,5 +59,5 @@
  },
  "tests": "suite complète du 22/12/2026 sur 8b62ad5d : 7078 réussis, 0 échec, 140 sautés en local (syntaxe, eslint, tsc, node --test)",
  "retour_arriere": "git revert de la fusion du lot ; aucune donnée ni table changée",
- "controle_en_ligne": "pas encore en ligne ; à faire : l'accueil et /comptes s'ouvrent, aucun robot retiré ne manque à la surveillance"
+ "controle_en_ligne": "Vu en ligne le 23/12/2026 à 1 h (main c5eea46d, Vercel mon-qg réussi à 0 h 57) : l'accueil et /comptes s'ouvrent sur les vraies données ; la surveillance signale 2 robots en panne (Contrôles de nuit, Place de la base), aucun n'est un robot retiré par ce lot ; config/fraicheur.json ne cite aucun robot retiré."
 }
