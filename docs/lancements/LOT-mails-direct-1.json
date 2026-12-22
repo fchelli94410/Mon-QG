@@ -1,0 +1,201 @@
+{
+ "lot": "mails-direct-1",
+ "demande": [
+  "Les recherches de l'appli dans les mails (outil « memoire », fiches, rendez-vous, guichet, fermeture des attentes) lisent Outlook en direct, et non plus la copie de la base",
+  "La corbeille d'Outlook est cherchée aussi",
+  "Les liens mail ↔ dossier déjà posés restent affichés et utilisables",
+  "Rien n'est effacé, ni dans Outlook ni dans la base ; la copie des nouveaux mails continue dans ce lot",
+  "Une réponse incomplète ou en panne n'est jamais prise pour « aucun mail » par un appelant (fermeture, guichet, rendez-vous, outil memoire)"
+ ],
+ "existant": "Cherché dans api/, robots/, scripts/, docs/*.sql le 22/12/2026 : toutes les recherches passent par chercher() et elementComplet() (api/_souvenirs.js) ; ligneMail() met déjà un mail Outlook à la forme de la copie, jetonServeur() donne l'accès, motsForts() choisit les mots, idFixe() rend l'identifiant qui ne change pas. searchMails (api/_ms.js) et chercher (api/_compta_mails.js) lisent déjà Outlook en direct, sans la corbeille ni la forme attendue. Lecteurs gardés pour le lot suivant, avant l'arrêt de la copie : _mails_envoyes.js, tachesOuvertes, qg_sujet, relierRecents.",
+ "preuve_de_fin": "Tests sur réponses Outlook simulées : chaque cas ci-dessous. Puis en ligne, en lecture seule : l'outil memoire rend un mail reçu, un mail envoyé et un mail de la corbeille avec lien_pc et dossier ; temps en millisecondes lu dans la réponse sur au moins 10 recherches, comparé au 1,4 s de la copie. Comparaison copie et direct sur les attentes ouvertes, sans aucune écriture : mêmes preuves, ou l'écart expliqué.",
+ "cas_reels": [
+  {
+   "cas": "Nom d'une personne ou d'une société, sans date",
+   "attendu": "mails reçus et envoyés, boîte et corbeille ; dans les 100 mails lus (Outlook trie par date d'envoi), ceux qui ont les mots dans le titre ou les personnes d'abord, puis les plus récents ; au plus la limite demandée",
+   "piege": true
+  },
+  {
+   "cas": "Mail récent déjà mis à la corbeille",
+   "attendu": "trouvé par la deuxième recherche (dossier Éléments supprimés), infos.supprime vrai",
+   "piege": true
+  },
+  {
+   "cas": "Même mail rendu par les deux recherches",
+   "attendu": "une seule ligne : dédoublonné par identifiant fixe, demandé dans l'en-tête de chaque appel ; Outlook peut déjà inclure la corbeille dans la première recherche, la seconde est une sûreté",
+   "piege": true
+  },
+  {
+   "cas": "Mail lié à un dossier dans la base",
+   "attendu": "infos.fiche_id rendu, lu dans la base par identifiants exacts ; lecture ratée : le mail est rendu, avec « liens non lus » dans l'avertissement",
+   "piege": false
+  },
+  {
+   "cas": "Mail lié sous son ancien identifiant (avant l'identifiant fixe)",
+   "attendu": "non relié par devinette ; le lien reste dans la base, et le nombre de ces liens est compté au lot de contrôle avant tout effacement",
+   "piege": true
+  },
+  {
+   "cas": "Question avec guillemets, deux-points, parenthèses, AND, OR, NOT, étoile ou « from: »",
+   "attendu": "signes retirés et mots en minuscules : jamais lus comme une commande ; seuls les opérateurs écrits par le code sont en majuscules",
+   "piege": true
+  },
+  {
+   "cas": "Question faite seulement de signes ou de mots d'une lettre",
+   "attendu": "aucun appel à Outlook, résultat vide et sans panne, comme la base",
+   "piege": true
+  },
+  {
+   "cas": "Mot avec accents, apostrophe, trait d'union, adresse mail ou numéro de facture (l'échéance, Saint-Maurice, a.b@c.fr, F-2025-12)",
+   "attendu": "les morceaux sont tous demandés ; une adresse reste entière et est cherchée aussi dans les participants",
+   "piege": true
+  },
+  {
+   "cas": "Phrase longue (titre de carte) sans mail qui a tous les mots",
+   "attendu": "nouvel essai avec les 3, puis 2, puis 1 mots les plus parlants, arrêt dès qu'un essai trouve ; au plus 4 essais et 12 secondes, attente en file comprise ; avertissement « recherche élargie » quand il ne reste que 1 mot",
+   "piege": true
+  },
+  {
+   "cas": "Mot très courant : Outlook rend beaucoup de mails triés par date",
+   "attendu": "100 mails lus au plus par dossier ; au-delà, avertissement « liste coupée, préciser », jamais présentée comme complète ; complet = faux dès qu'une liste est coupée (100 lus avec une suite, ou plus de résultats que la limite), même sans panne ; test : 100 reçus récents et 1 envoyé plus ancien → envoyes = null, aucune tâche, aucune fermeture",
+   "piege": true
+  },
+  {
+   "cas": "Période donnée (depuis, jusqua), y compris « jusqu'au jour J »",
+   "attendu": "filtre dans la recherche (received, ou sent pour les envoyés), élargi d'un jour, puis dates relues ici sur la même date que la copie (envoi pour un envoyé, réception sinon) ; journée J entière gardée",
+   "piege": true
+  },
+  {
+   "cas": "Filtre de date refusé par Outlook (erreur 400) OU liste vide avec le filtre",
+   "attendu": "même recherche sans date, dates relues ici ; « rien » seulement si cet essai est lu jusqu'au début de la période ou jusqu'à la fin des résultats, sinon « liste coupée »",
+   "piege": true
+  },
+  {
+   "cas": "Sans question, seulement une source mail et une période",
+   "attendu": "mails les plus récents de la période, par liste triée et non par recherche",
+   "piege": false
+  },
+  {
+   "cas": "Source « envoyés » seule : mail envoyé par l'utilisateur rangé dans Archive",
+   "attendu": "compté envoyé (expéditeur = l'utilisateur), comme dans la copie",
+   "piege": true
+  },
+  {
+   "cas": "Publicité dans Courrier indésirable",
+   "attendu": "exclue par défaut, rendue seulement si la source mail_pub est demandée",
+   "piege": true
+  },
+  {
+   "cas": "Brouillon non envoyé",
+   "attendu": "jamais rendu",
+   "piege": true
+  },
+  {
+   "cas": "Recherche mélangée (mails, fiches, documents)",
+   "attendu": "les mails viennent d'Outlook, le reste de la base ; les deux listes sont alternées selon leur ordre propre, pour qu'aucune ne chasse l'autre, limite de 8 comprise (test)",
+   "piege": true
+  },
+  {
+   "cas": "Recherche sur documents, fiches ou discussions seulement",
+   "attendu": "aucun appel à Outlook, comportement inchangé",
+   "piege": false
+  },
+  {
+   "cas": "Lire un mail en entier par son identifiant, y compris un ancien identifiant ou un mail déplacé",
+   "attendu": "texte lu dans Outlook ; 404 sur un identifiant fixe : copie rendue avec « absent d'Outlook » ; 404 sur un ancien identifiant : mail recherché par objet et minute de la copie ; non retrouvé avec certitude : copie rendue avec « non retrouvé, peut-être déplacé », jamais « absent » ; 429, 503, délai ou jeton absent : copie avec avertissement ; pas de copie : « mail non vérifié, Outlook injoignable », jamais introuvable ; introuvable seulement après un 404 sur identifiant fixe et sans copie",
+   "piege": true
+  },
+  {
+   "cas": "Mail à deux adresses identiques et heure de Paris à cheval sur minuit",
+   "attendu": "même format de date (heure universelle) que la copie : les appelants comparent les heures sans changement",
+   "piege": true
+  },
+  {
+   "cas": "Nom seulement dans « À » ou « Cc », ou mot seulement dans le nom d'une pièce jointe",
+   "attendu": "chaque mot est demandé par (mot* OR participants:mot* OR attachment:mot*), les mots reliés par un AND écrit ; jamais deux participants: côte à côte sans AND",
+   "piege": true
+  },
+  {
+   "cas": "Pluriel demandé, singulier dans le mail (factures, facture), l'étoile n'étant admise qu'en fin de mot",
+   "attendu": "mot de 5 lettres ou plus fini par s ou x : cherché sans cette lettre, avec l'étoile",
+   "piege": true
+  },
+  {
+   "cas": "Fermeture des attentes quand Outlook est en panne, coupé ou lu à moitié",
+   "attendu": "chercher() garde sa forme (tableau) ; chercherAvecEtat() rend { resultats, complet, avertissement } ; preuvesDe l'utilise et met envoyes à null si complet est faux : aucune tâche « à envoyer », aucune fermeture fondée sur une absence ; envoyes = null si UNE SEULE des recherches de mails de l'attente (envoyés, reçus par nom, reçus par élément) est incomplète, en erreur ou non lancée faute de budget ; test : envoyés complets, reçus en panne",
+   "piege": true
+  },
+  {
+   "cas": "Guichet des questions et préparation de rendez-vous avec une réponse incomplète",
+   "attendu": "guichet : rien trouvé et incomplet = panne de vérification, pas « aucun mail », la question n'est pas jugée ; rendez-vous : « mails non vérifiés » noté ; outil memoire : avertissement rendu, et la consigne ne dit plus « rien avec ces mots » ; rendez-vous incomplet : note dans le bloc de préparation, retenté au passage suivant, ne remplace jamais un bloc plus complet",
+   "piege": true
+  },
+  {
+   "cas": "Réponse reçue dont la preuve est une pièce jointe ou une phrase au milieu du mail",
+   "attendu": "pour les mails gardés après tri (au plus la limite), texte et noms des pièces jointes lus par identifiant, extrait pris autour des mots dans 3 500 caractères ; infos garde mail_id, conv, dossier, supprime et pieces_jointes ; lecture ratée = incomplet",
+   "piege": true
+  },
+  {
+   "cas": "Mail trouvé en direct, pas encore dans la copie, puis lié à un dossier",
+   "attendu": "la ligne est créée si elle manque, sinon « non relié » est rendu ; jamais relie: true sans ligne modifiée ; identifiant passé par idFixe avant de créer la ligne ; « non relié » lève une erreur, pour que la question ne reste pas « répondue » sans lien",
+   "piege": true
+  },
+  {
+   "cas": "Homonyme : la recherche élargie à un mot trouve le mail d'une autre personne (mailDeLaPersonne)",
+   "attendu": "un résultat élargi n'est gardé que si la personne demandée est bien dans ses personnes",
+   "piege": true
+  },
+  {
+   "cas": "Mail dans un sous-dossier profond, absent de la liste des dossiers",
+   "attendu": "rendu, avec « dossier inconnu » ; jamais compté comme rangé par la fermeture",
+   "piege": true
+  },
+  {
+   "cas": "Demande déjà traitée par plusieurs recherches de suite (fermeture : 12 au plus)",
+   "attendu": "échéance transmise par l'appelant ; dépassée = incomplet, jamais une réponse vide",
+   "piege": true
+  },
+  {
+   "cas": "Attente dont les mails sont lus incomplètement",
+   "attendu": "marquée « essayée » (tour de rôle gardé), jamais « vérifiée » : aucun brouillon de relance, pas ajoutée à faites ; test",
+   "piege": true
+  },
+  {
+   "cas": "Mail tout juste arrivé, pas encore visible dans la recherche Outlook",
+   "attendu": "complété par la copie, encore tenue à jour dans ce lot, sans doublon (même identifiant fixe, ou mêmes objet et minute)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse Outlook sans liste « value », ou JSON coupé : erreur, jamais prise pour « aucun mail ». La recherche retombe sur la copie de la base, complet = faux, et l'avertissement le dit. Une des deux recherches (boîte ou corbeille) illisible : l'autre est rendue, complet = faux, avec « corbeille non lue » ou « boîte non lue ».",
+  "service_sature": "Au plus 2 appels Outlook à la fois par serveur (la limite de 4 vaut pour toute l'appli et la boîte : un 429 reste possible), 8 secondes par appel. 429 ou 503 : attente demandée si elle est de 2 secondes au plus, un seul nouvel essai, sinon retour à la copie, complet = faux, avec l'avertissement. Copie saturée elle aussi : erreur rendue à l'appelant.",
+  "donnee_absente": "Connexion Outlook à refaire ou jeton absent : copie, complet = faux, avec « Outlook à reconnecter ». Liste des dossiers absente de la base : elle est relue dans Outlook ; si elle manque encore, un mail est classé par son expéditeur, la publicité n'est pas devinée et l'avertissement le dit."
+ },
+ "avis_avant_code": {
+  "relecteur": "a6b4c7ded5a491ffe",
+  "verdict": "pro",
+  "avis": "Premier avis (a6919fa09de9d63e6) : non, 6 manques graves, tous ajoutés. Second avis : non pour 4 manques (liste coupée = incomplet, reçus incomplets, attente essayée et non vérifiée, lecture par identifiant en panne), avec ces mots : « Avec G1 à G4 ajoutés tels quels, mon avis passe à pro ». Les quatre textes sont recopiés tels quels dans les cas, et les 6 remarques légères sont reprises."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Action 67 finie et relue, en attente de mise en ligne ; étude mails-outlook du 22/12 finie ; oui de l'utilisateur sur l'ordre des 4 étapes, transmis le 22/12 à 22 h 28 UTC."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveau module api/_mails_direct.js et son test ; branchements dans api/_souvenirs.js, _outils_notes.js, _fermeture.js, _coeur/guichetProd.js, _coeur/guichet.js, _coeur/rdvPreparation.js. Branches distantes comparées à main le 22/12 à 23 h 54 UTC : seul _fermeture.js y change, par un commentaire du lot inventaire-67 du même auteur, déjà en recette ; ce lot part de cette version."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture des mails déjà accordée et utilisée en ligne par jetonServeur() ; aucun nouveau secret, aucune table ni colonne ajoutée."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lecture seule : seulement des GET vers Outlook, plus le POST de conversion d'identifiant, sans effet sur la boîte (test). Lenteur : appels limités en nombre et en temps ; une seule recherche par nom sert les reçus et les envoyés d'une attente ; part d'attentes incomplètes mesurée en ligne. Une réponse fausse par vide est évitée par complet et l'avertissement."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Réglage unique QG_MAILS_DIRECT=non : tout relit la copie, encore tenue à jour dans ce lot, avec complet = vrai (comportement d'aujourd'hui) ; ou git revert du lot. Aucune donnée effacée."
+  }
+ }
+}
