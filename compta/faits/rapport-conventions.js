@@ -1,4 +1,4 @@
-// Lot FCI-B2-3-3a-2 (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B2-3-3.md v2, relu « pro ») : rapport spécial sur les
+// Lot FCI-B2-3-3a-2 puis -4 et -6 (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B2-3-3.md v2, relu « pro ») : rapport spécial sur les
 // conventions réglementées d'une société liée (rapport du président ou de la gérance, seul ou dans le document d'AG), lu une fois et
 // rangé en FAITS (api/_faits.js). Valeurs IMPRIMÉES, rien de déduit :
 //   « denomination » : EN-TÊTE seulement = 1re ligne non vide (hors « Docusign Envelope ID »), suivie d'une ligne de forme juridique
@@ -19,10 +19,12 @@ const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('
 export const FORMES = /^(soci[ée]t[ée] civile immobili[èe]re|soci[ée]t[ée] civile|soci[ée]t[ée] par actions simplifi[ée]e(?: unipersonnelle)?|soci[ée]t[ée] [àa] responsabilit[ée] limit[ée]e(?: unipersonnelle)?|entreprise unipersonnelle [àa] responsabilit[ée] limit[ée]e|soci[ée]t[ée] anonyme)$/i;
 const M = '\\d{1,3}(?:[\\u0020\\u00a0\\u202f]\\d{3})*,\\d\\d';
 const F = '(?:soci[ée]t[ée]|SARLU|SARL|EURL|SASU|SAS|SCI|SC)';
-/** phrase ENTIÈRE (de son début à son point) : « [- ][Avec la <forme> <nom>, associée|actionnaire ]La <forme> <titulaire> est titulaire d'un
- * compte courant d'associé [non rémunéré | rémunéré au taux de X%], présentant un solde créditeur|débiteur [de] <M> euros au 31 décembre AAAA. »
- * (relectures 1 et 2 du lot, GRAVE : jamais une recherche dans le texte, toujours la phrase complète) */
-const PHRASE = new RegExp(`^(?:- )?(?:Avec la ${F} ([^,;.]{1,80}), (?:associ[ée]e?|actionnaire) )?La ${F} ([^,;.]{1,80}?) est titulaire d['’]un compte courant d['’]associ[ée](?: non r[ée]mun[ée]r[ée]| r[ée]mun[ée]r[ée] au taux de \\d{1,2}(?:,\\d{1,3})? ?%)?, pr[ée]sentant un solde (cr[ée]diteur|d[ée]biteur) (?:de )?(MONTANT) euros au 31 d[ée]cembre (\\d{4})\\.$`
+/** phrase ENTIÈRE (de son début à son point) : « [- ][Avec <associé>, associé(e)|actionnaire ]<associé> est titulaire d'un compte courant
+ * d'associé [non rémunéré | rémunéré au taux de X%], présentant un solde créditeur|débiteur [de] <M> euros[ au 31 décembre AAAA]. » ;
+ * <associé> = « La <forme> <nom> » ou « Monsieur|Madame <nom> » (lot B2-3-3a-6 : associé personne physique ; phrase sans date = lue, sans
+ * solde retenu). Relectures du lot B2-3-3a-2, GRAVE : jamais une recherche dans le texte, toujours la phrase complète. */
+const NOM = '[^,;.]{1,80}';
+const PHRASE = new RegExp(`^(?:- )?(?:Avec (?:la ${F} (?<s1>${NOM})|(?<p1>(?:Monsieur|Madame) ${NOM})), (?:associ[ée]e?|actionnaire) )?(?:La ${F} (?<s>${NOM}?)|(?<p>(?:Monsieur|Madame) ${NOM}?)) est titulaire d['’]un compte courant d['’]associ[ée](?: non r[ée]mun[ée]r[ée]| r[ée]mun[ée]r[ée] au taux de \\d{1,2}(?:,\\d{1,3})? ?%)?, pr[ée]sentant un solde (?<sens>cr[ée]diteur|d[ée]biteur) (?:de )?(?<m>MONTANT) euros(?: au 31 d[ée]cembre (?<an>\\d{4}))?\\.$`
   // blanc entre deux mots = espace OU saut de ligne (phrase coupée sur deux lignes) ; dans le montant : espace seulement (relecture 2 du
   // lot B2-3-3a-2, GRAVE : un numéro de page entre « de » et le montant ne devient jamais un groupe de milliers)
   .replace(/ /g, '\\s').replace('MONTANT', M));
@@ -45,22 +47,28 @@ export function lireRapportConventions(texte) {
   // seul « \n » ; mentions de signature électronique retirées ; découpé en phrases (« . » ou « ; » suivi d'un blanc, « : » suivi d'une puce)
   const plat = t.replace(/Docusign Envelope ID: \S+/gi, ' ').replace(/[^\S\r\n\f\u00a0\u202f]*[\r\n\f]\s*/g, '\n').replace(/[^\S\n\u00a0\u202f]+/g, ' ');
   /** @type {{ titulaire: string, sens: string, montant: number, annee: string, pos: number }[]} */ const soldes = [];
-  let horsFormat = 0, at = 0;
+  /** @type {string[]} */ const titulaires = [];
+  let horsFormat = 0, sansDate = 0, at = 0;
   for (const ph of plat.split(/(?<=[.;])\s|(?<=:)\s(?=-\s)/)) {
     const p = at; at += ph.length + 1;
     if (!SUJET.test(ph.replace(/\s+/g, ' '))) continue;
-    const m = PHRASE.exec(ph.trim());
-    const nom = (/** @type {string} */ x) => x.replace(/\s+/g, ' ').trim();
-    if (!m || (m[1] !== undefined && nom(m[1]) !== nom(m[2]))) { horsFormat++; continue; }
-    soldes.push({ titulaire: nom(m[2]), sens: /^cr/i.test(m[3]) ? 'crediteur' : 'debiteur', montant: cts(m[4]), annee: m[5], pos: p });
+    const m = PHRASE.exec(ph.trim()), g = m && /** @type {Record<string, string | undefined>} */ (m.groups);
+    const nom = (/** @type {string | undefined} */ x) => String(x || '').replace(/\s+/g, ' ').trim();
+    if (!m || !g) { horsFormat++; continue; }
+    const tit = nom(g.s || g.p), avec = g.s1 !== undefined || g.p1 !== undefined ? nom(g.s1 || g.p1) : null;
+    // « Avec X » doit nommer le même associé, de la même façon (société ↔ société, personne ↔ personne)
+    if (avec !== null && (avec !== tit || (g.s1 === undefined) !== (g.s === undefined))) { horsFormat++; continue; }
+    titulaires.push(tit.toUpperCase());
+    if (!g.an) { sansDate++; continue; }
+    soldes.push({ titulaire: tit, sens: /^cr/i.test(String(g.sens)) ? 'crediteur' : 'debiteur', montant: cts(String(g.m)), annee: g.an, pos: p });
   }
-  if (new Set(soldes.map((s) => s.titulaire.toUpperCase())).size !== soldes.length) aProuver.push('plusieurs phrases de solde pour un même titulaire');
+  if (new Set(titulaires).size !== titulaires.length) aProuver.push('plusieurs phrases de solde pour un même titulaire');
   if (!soldes.length) aProuver.push('format non lu (aucune phrase de solde de compte courant d\'associé)');
   if (horsFormat) aProuver.push('phrase de compte courant non lue en entier (hors format : solde, sens, date ou titulaire)');
   if (soldes.some((s) => !Number.isInteger(s.montant))) aProuver.push('montant de solde illisible');
   const annees = new Set(soldes.map((s) => s.annee));
   if (annees.size > 1) aProuver.push('soldes datés de plusieurs années');
-  return { aProuver: [...new Set(aProuver)], denomination, soldes: soldes.filter((s) => Number.isInteger(s.montant)), annee: annees.size === 1 ? [...annees][0] : null };
+  return { aProuver: [...new Set(aProuver)], denomination, sansDate, soldes: soldes.filter((s) => Number.isInteger(s.montant)), annee: annees.size === 1 ? [...annees][0] : null };
 }
 
 /**

@@ -27,12 +27,12 @@ test('B28-1 : dénomination (ligne avant la forme juridique), phrases complètes
   assert.equal(lu.denomination, 'ALPHA BETA'); assert.equal(lu.annee, '2030'); assert.equal(lu.soldes.length, 2);
 });
 
-test('B28-2 : sans forme juridique, sans phrase, deux années, phrase incomplète (sans date) → à prouver', () => {
+test('B28-2 : sans forme juridique, sans phrase, deux années → à prouver ; phrase sans date (lot B2-3-3a-6) = lue sans solde', () => {
   assert.ok(lireRapportConventions('ALPHA\nRAPPORT').aProuver.length >= 2);
   const deux = RAPPORT.replace('au 31 décembre 2030.', 'au 31 décembre 2029.');
   assert.ok(lireRapportConventions(deux).aProuver.includes('soldes datés de plusieurs années'));
   const sansDate = RAPPORT.replace('créditeur de 1 234,56 euros au 31 décembre 2030.', 'créditeur de 1 234,56 euros.'); // inventé
-  assert.equal(lireRapportConventions(sansDate).soldes.length, 1); assert.ok(lireRapportConventions(sansDate).aProuver.some((r) => /non lue en entier/.test(r)));
+  const sd = lireRapportConventions(sansDate); assert.equal(sd.soldes.length, 1); assert.equal(sd.sansDate, 1); assert.deepEqual(sd.aProuver, []);
 });
 
 test('B28-8 (relecture 1, GRAVE) : une phrase de l\'entité hors format ne prend jamais le solde de la phrase suivante → document à prouver', () => {
@@ -81,4 +81,22 @@ test('B28-12 (relecture 1 du lot découpé) : montant coupé par un saut de page
   assert.ok(lireRapportConventions(`${tete}${ph('345,00')} ${ph('346,00')}`).aProuver.includes('plusieurs phrases de solde pour un même titulaire')); // inventé
   for (const autre of ['Ce compte-courant a été porté à 800,00 euros.', 'Le solde de ce compte s’élève désormais à 800,00 euros.']) // inventé
     assert.ok(lireRapportConventions(`${tete}${ph('345,00')} ${autre}`).aProuver.some((r) => /non lue en entier/.test(r)), autre); // inventé
+});
+
+test('B29-1 (lot B2-3-3a-6) : associé personne physique lu (titulaire « Monsieur … »), « Avec » de l\'autre nature ou d\'un autre nom → à prouver', () => {
+  const tete = 'ALPHA\nSociété civile\nau capital de 1 000 euros\nConventions de l\'exercice.\n';
+  const fin = 'est titulaire d’un compte courant d’associé non rémunéré, présentant un solde créditeur de 100,00 euros au 31 décembre 2030.'; // inventé
+  const l = lireRapportConventions(`${tete}- Avec Monsieur Jean ZETA, associé\nMonsieur Jean ZETA ${fin} - Avec la SARLU ENTITE, associée\nLa SARLU ENTITE ${fin}`);
+  assert.deepEqual(l.aProuver, []); assert.deepEqual(l.soldes.map((x) => x.titulaire), ['Monsieur Jean ZETA', 'ENTITE']);
+  for (const avec of ['- Avec la société Jean ZETA, associée\nMonsieur Jean ZETA', '- Avec Monsieur ENTITE, associé\nLa SARLU ENTITE', '- Avec Madame Anne ZETA, associée\nMonsieur Jean ZETA'])
+    assert.ok(lireRapportConventions(`${tete}${avec} ${fin}`).aProuver.some((r) => /non lue en entier/.test(r)), avec);
+});
+
+test('B29-2 (lot B2-3-3a-6) : phrase complète sans date d\'un autre associé = lue sans solde, sans bloquer les autres ; même titulaire daté et non daté = à prouver', () => {
+  const tete = 'ALPHA\nSociété civile\nau capital de 1 000 euros\nConventions de l\'exercice.\n';
+  const ph = (n, date) => `La société ${n} est titulaire d’un compte courant d’associé, présentant un solde créditeur de 100,00 euros${date ? ' au 31 décembre 2030' : ''}.`; // inventé
+  const l = lireRapportConventions(`${tete}${ph('ZETA', false)} ${ph('ENTITE', true)}`);
+  assert.deepEqual(l.aProuver, []); assert.equal(l.sansDate, 1); assert.deepEqual(l.soldes.map((x) => x.titulaire), ['ENTITE']);
+  assert.ok(lireRapportConventions(`${tete}${ph('ENTITE', false)} ${ph('ENTITE', true)}`).aProuver.includes('plusieurs phrases de solde pour un même titulaire'));
+  assert.ok(lireRapportConventions(`${tete}${ph('ENTITE', false)}`).aProuver.some((r) => /aucune phrase/.test(r)));
 });
