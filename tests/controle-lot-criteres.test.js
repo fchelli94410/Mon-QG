@@ -21,7 +21,7 @@ const juger = ({ fiche = {}, regle = {}, rapport = RAPPORT, touchees = [], calcu
 }).join('\n');
 
 test('source officielle : un article ou un BOI complet, pas un titre seul', () => {
-  for (const s of ['CGI art. 269-2-c', 'PCG art. 112-2', 'C. com. R123-174', 'CGCT art. L2333-29', 'LPF art. L169, L190, R*196-1', 'Code de la sécurité sociale art. L611-1', 'BOI-BIC-BASE-20-10 § 140', 'Code de commerce L123-22', 'article 39 du CGI', 'art. 269-2-c du CGI', 'articles L. 123-12 à L. 123-14 du code de commerce', 'loi n° 2008-776 du 4 août 2008 art. 7', 'décret n° 83-1020 article 3', 'BOI-BAREME-000001', 'CGI 39']) assert.equal(sourceOfficielle(s), true, s);
+  for (const s of ['CGI art. 269-2-c', 'PCG art. 112-2', 'C. com. R123-174', 'CGCT art. L2333-29', 'LPF art. L169, L190, R*196-1', 'Code de la sécurité sociale art. L611-1', 'BOI-BIC-BASE-20-10 § 140', 'Code de commerce L123-22', 'article 39 du CGI', 'art. 269-2-c du CGI', 'articles L. 123-12 à L. 123-14 du code de commerce', 'loi n° 2008-776 du 4 août 2008 art. 7', 'décret n° 83-1020 article 3', 'BOI-BAREME-000001', 'CGI 39', 'Article 39 du CGI', 'CGI, Art. 39', 'CGI art.\u00a039', 'BOI-LETTRE-000242', 'loi n° 89-462 article 22']) assert.equal(sourceOfficielle(s), true, s);
   for (const s of ['', null, 'PCG 2025', 'BOFiP', 'BOI-BIC', 'comme le cabinet', 'règlement ANC 2014-03', 'site impots.gouv.fr', 'le code du fichier art. 12', 'code postal L75', 'PCG version A 2025', 'CGI ; art. 39 du contrat']) assert.equal(sourceOfficielle(s), false, String(s));
 });
 
@@ -62,7 +62,8 @@ test('l’expert-comptable n’est ni l’auteur ni le relecteur du code', () =>
   assert.match(juger({ fiche: { relecteur: ' AGENT  aaaaaaaaaaaaa1111' } }), /relecteur du code/);
   assert.match(juger({ fiche: { auteur: 'agent aaaaaaaaaaaaa1111' } }), /auteur/);
   assert.match(juger({ fiche: { relecteur: 'agent AAAAAAAAAAAAA1111 bis' } }), /relecteur du code/);
-  for (const nom of ['agent indépendant', 'agent expert-comptable', 'relecteur expert-comptable', 'expert-comptable senior', 'sous-agent', 'un autre agent', 'agent expert-comptable indépendant']) assert.match(juger({ regle: { relecteur: nom }, rapport: RAPPORT.replaceAll('agent aaaaaaaaaaaaa1111', nom) }), /nom précis/, nom);
+  assert.match(juger({ regle: { relecteur: 'fil A, expert-comptable' } }), /est l’auteur/);
+  for (const nom of ['agent indépendant', 'agent expert-comptable', 'relecteur expert-comptable', 'expert-comptable senior', 'sous-agent', 'un autre agent', 'agent expert-comptable indépendant', 'expert-comptable du projet', 'agent expert fiscal', 'agent n°2']) assert.match(juger({ regle: { relecteur: nom }, rapport: RAPPORT.replaceAll('agent aaaaaaaaaaaaa1111', nom) }), /nom précis/, nom);
 });
 
 test('règle changée après l’avis : refusée, le rapport doit recopier la règle actuelle', () => {
@@ -188,6 +189,24 @@ test('recette : tests retirés sur main par un autre fil et reçus par fusion = 
   const b2 = q.g('rev-parse', 'origin/main');
   q.g('update-ref', 'refs/remotes/origin/main', m2);
   assert.match(q.finir(c, { base: b2 }), /tests\/a\.test\.js/);
+});
+
+test('recette : règle de main perdue ou remise à l’ancienne version en réglant un conflit = refusée', () => {
+  const regle = (v) => `{"choix":[{"id":"tva","choix":"${v}"}]}\n`;
+  for (const [avant, enLigne, lot, garde] of [['{"choix":[]}\n', regle('v1'), '{"choix":[ ]}\n', '{"choix":[ ]}\n'], [regle('v1'), regle('v2'), regle('v3'), regle('v1')]]) {
+    const r = depot();
+    r.g('update-ref', 'refs/remotes/origin/main', r.commit({ [JOURNAL]: avant, 'compta/faits/journal.js': '0\n' }));
+    r.lancer();
+    const base = r.g('rev-parse', 'origin/main');
+    r.commit({ [JOURNAL]: lot, 'tests/a.test.js': `${DEUX}test('c', f);\n` });
+    r.g('checkout', '-q', '-b', 'autre', base);
+    const main = r.commit({ [JOURNAL]: enLigne });
+    r.g('checkout', '-q', 'main');
+    assert.throws(() => r.g('merge', '-q', '--no-edit', 'autre'));
+    const c = r.commit({ [JOURNAL]: garde }, 'conflit réglé');
+    r.g('update-ref', 'refs/remotes/origin/main', main);
+    assert.match(r.finir(c, { base, ...AUCUNE }), /règle « tva »/);
+  }
 });
 
 test('recette : fichier de tests supprimé = refusé, même sans test compté dedans ; le nom d’un autre fichier ne suffit pas', () => {

@@ -3,7 +3,7 @@
   "criteres": [
     {"id": "C1", "role": "expert-comptable", "tache": "Citer le texte officiel qui justifie la règle", "controle": "recette", "limite": "la source, le passage et la date sont écrits ; que le texte dise bien cela, et que « aucune règle changée » soit vrai : au relecteur ; calcul écrit dans un écran (public/) ou un fichier hors de la liste du programme : pas vu"},
     {"id": "C2", "role": "expert-comptable", "tache": "Dire à partir de quelle année la règle s'applique", "controle": "recette"},
-    {"id": "C3", "role": "expert-comptable", "tache": "Faire juger la règle par un relecteur qui joue l'expert-comptable, différent de l'auteur et du relecteur du code", "controle": "recette", "limite": "l'avis existe et vient d'une autre personne ; sa qualité est au relecteur"},
+    {"id": "C3", "role": "expert-comptable", "tache": "Faire juger la règle par un relecteur qui joue l'expert-comptable, différent de l'auteur et du relecteur du code", "controle": "recette", "limite": "l'avis est écrit sous un autre nom que l'auteur et le relecteur du code ; que ce soit vraiment une autre personne, et sa qualité : au relecteur"},
     {"id": "C4", "role": "expert-comptable", "tache": "Connaître la société ou l'activité", "controle": "relecteur"},
     {"id": "C5", "role": "expert-comptable", "tache": "Relier chaque écriture à sa pièce", "controle": "comptes"},
     {"id": "C6", "role": "expert-comptable", "tache": "Prouver chaque montant par la pièce et par le paiement en banque", "controle": "comptes"},
@@ -102,7 +102,7 @@
     {"id": "62", "role": "développeur", "tache": "Essayer de casser", "controle": "relecteur"},
     {"id": "63", "role": "développeur", "tache": "Tester la sécurité", "controle": "relecteur"},
     {"id": "64", "role": "développeur", "tache": "Relancer tous les tests", "controle": "tests"},
-    {"id": "65", "role": "développeur", "tache": "Ne pas adoucir un test", "controle": "recette", "limite": "test ou fichier de tests retiré, test sauté ; test affaibli sans être retiré, ou sauté sous condition : au relecteur"},
+    {"id": "65", "role": "développeur", "tache": "Ne pas adoucir un test", "controle": "recette", "limite": "test ou fichier de tests retiré, test sauté ; PAS vu, au relecteur : test affaibli sans être retiré, contrôle enlevé dans un tests/*.mjs (sans « test( »), saut sous condition ou écrit autrement que skip: true, test mis en commentaire en fin de ligne"},
     {"id": "66", "role": "développeur", "tache": "Sauvegarder et restaurer", "controle": "comptes"},
     {"id": "68", "role": "développeur", "tache": "Préparer le retour en arrière", "controle": "recette", "limite": "la case est remplie ; que ce soit vrai et complet : au relecteur"},
     {"id": "69", "role": "développeur", "tache": "Même chemin de mise en ligne", "controle": "tests"},

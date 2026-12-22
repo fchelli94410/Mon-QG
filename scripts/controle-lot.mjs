@@ -132,10 +132,10 @@ export function defautsFin(fin, lancement) {
 const CRITERES = 'docs/lancements/CRITERES.json';
 const JOURNAL = 'config/decisions-compta.json';
 const TEXTE = /\b(?:PCG|CGI|LPF|CIBS|CGCT|CSS|ANC)\b|\bC\. ?(?:com|civ)\.|\bcode (?:de commerce|civil|général des impôts|des impositions sur les biens et services|de la sécurité sociale|général des collectivités territoriales|monétaire et financier|du travail|du tourisme|de l['’]urbanisme|de la construction et de l['’]habitation)|\blivre des procédures fiscales|\bplan comptable général|\b(?:loi|décret|ordonnance|règlement) n° ?\d|\barrêté du \d/i;
-const ARTICLE = /\bart(?:s?\.|icles?\b|s?\b) ?(?:[LRDA]\b)?[LRDA]?\.? ?\*?\d|\b[LRD]\.? ?\*?(?:\d{3}|\d+-\d)|(?<![\d-])\d{3}-\d|\bCGI,? \d{1,3}\b/;
-const BOI = /\bBOI-(?:BAREME|(?:[A-Z]+-){2,}\d+)-?\d*/;
+const ARTICLE = /\bart(?:s?\.|icles?\b|s?\b) ?(?:[LRDA]\b)?[LRDA]?\.? ?\*?\d|\b[LRD]\.? ?\*?(?:\d{3}|\d+-\d)|(?<![\d-])\d{3}-\d|\bCGI,? \d{1,3}\b/i;
+const BOI = /\bBOI-(?:BAREME|LETTRE|ANNX|(?:[A-Z]+-){2,}\d+)-?\d*/;
 /** Référence officielle précise : un texte nommé et son article, dans n'importe quel ordre, ou un BOI complet (même règle dans scripts/tableau-pro.mjs). @param {any} s */
-export const sourceOfficielle = (s) => typeof s === 'string' && s.split(';').some((x) => (TEXTE.test(x) && ARTICLE.test(x)) || BOI.test(x));
+export const sourceOfficielle = (s) => typeof s === 'string' && s.replace(/[\u00a0\u202f]/g, ' ').split(';').some((x) => (TEXTE.test(x) && ARTICLE.test(x)) || BOI.test(x));
 // fichiers qui portent un calcul ou une règle comptable (liste relue le 22/12) ; transport, accès, cache et lecture des mails exclus
 const CALCUL = [
   /^compta\/(?:faits|preuves)\/.+\.m?js$/, /^compta\/ecarts-acceptes\.json$/, /^robots\/(?:pointage_regles|virements_internes)\.mjs$/,
@@ -159,10 +159,11 @@ export function compterTests(t) {
 }
 const serre = (t) => String(t ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 const identifiants = (t) => serre(t).toLowerCase().match(/\ba[0-9a-f]{12,}\b|\bsession_\w+/g) || [];
-const memePersonne = (a, b) => !!serre(a) && (serre(a).toLowerCase() === serre(b).toLowerCase() || identifiants(a).some((x) => identifiants(b).includes(x)));
 // un nom fait seulement de mots généraux (« agent expert-comptable indépendant ») ne désigne personne
-const GENERAL = /^(?:un|une|le|la|l|d|de|du|des|et|autre|sous|agents?|relect(?:eur|rice)s?|experts?|comptables?|independante?s?|separe?e?s?|seniors?|pro|different|differente|code|claude|ia|externe|second|seconde|deuxieme|\d)$/;
-const anonyme = (t) => !serre(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean).some((m) => !GENERAL.test(m));
+const GENERAL = /^(?:un|une|le|la|l|d|de|du|des|et|autre|sous|agents?|relect(?:eur|rice)s?|experts?|comptables?|independante?s?|separe?e?s?|seniors?|pro|different|differente|code|claude|ia|externe|second|seconde|deuxieme|projet|fiscal|fiscale|n|numero|\d+)$/;
+const motsPropres = (t) => serre(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9_]+/).filter((m) => m && !GENERAL.test(m));
+const anonyme = (t) => !motsPropres(t).length;
+const memePersonne = (a, b) => (!anonyme(a) && motsPropres(a).join(' ') === motsPropres(b).join(' ')) || identifiants(a).some((x) => identifiants(b).includes(x));
 const jourReel = (j) => { const d = new Date(`${j}T00:00:00Z`); return /^\d{4}-\d\d-\d\d$/.test(String(j ?? '')) && !Number.isNaN(+d) && d.toISOString().startsWith(j) && +d <= Date.now() + 366 * 864e5; };
 /** Journal des règles utilisable : chaque entrée a un identifiant, sans double. @param {any} l */
 const journalSain = (l) => Array.isArray(l) && l.every((x) => x && typeof x === 'object' && serre(x.id)) && new Set(l.map((x) => String(x.id))).size === l.length;
@@ -189,7 +190,7 @@ export function defautsRegles({ fiche, choix, lire, calcul, touchees }) {
     const c = choix.find((x) => x?.id === id);
     if (!c) { dire(`absente de ${JOURNAL}`); continue; }
     if (!rempli(c.choix)) dire('« choix » absent ou trop court');
-    if (!sourceOfficielle(c.source)) dire('« source » : référence officielle précise attendue (article de loi ou de règlement, ou BOI complet)');
+    if (!sourceOfficielle(c.source)) dire('« source » : référence officielle précise attendue, par ex. « CGI art. 39 », « loi n° 89-462 art. 22 » ou « BOI-BIC-BASE-20-10 »');
     if (!jourReel(c.date_texte)) dire('« date_texte » : date de la version du texte lue, AAAA-MM-JJ');
     if (!rempli(c.passage)) dire('« passage » : phrase du texte officiel qui justifie la règle');
     if (!/^(?:19|20)\d\d$/.test(String(c.premiere_annee ?? ''))) dire('« premiere_annee » : première année où la règle s’applique');
@@ -334,7 +335,8 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   }
   // lot criteres-1 : bilan du lot entier, commit par commit ; une fusion est comparée à ce que la fusion automatique devait donner
   const contenu = (c, f) => { try { return execFileSync('git', ['show', `${c}:${f}`], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
-  const societes = (() => { try { return Object.keys(JSON.parse(String(contenu('HEAD', 'config/gestion.json'))).societes).filter((x) => /^[\w-]+$/.test(x)); } catch { return []; } })();
+  // sociétés de la version en ligne ET du lot : en retirer une des réglages ne sort pas son calcul du contrôle
+  const societes = [...new Set([principale, 'HEAD'].flatMap((c) => { try { return Object.keys(JSON.parse(String(contenu(c, 'config/gestion.json'))).societes); } catch { return []; } }))].filter((x) => /^[\w-]+$/.test(x));
   const EST_TEST = /^tests\/.+\.(?:test\.js|mjs)$/, EST_PROGRAMME = /^(?!tests\/|docs\/).+\.(?:js|mjs|cjs|py|html|sh)$/;
   const reglesDe = (t) => { try { return new Map(JSON.parse(t).choix.filter((x) => x && typeof x === 'object').map((x) => [String(x.id), JSON.stringify(x)])); } catch { return new Map(); } };
   for (const r of relus) {
@@ -363,8 +365,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
         }
       }
     }
-    // règle ajoutée puis retirée, ou remise comme avant, dans le même lot : rien n'a changé
-    const debut = reglesDe(contenu(r.base, JOURNAL)), fin = reglesDe(contenu('HEAD', JOURNAL));
+    // règle ajoutée puis retirée dans le même lot : rien ne change en ligne (comparée à la version en ligne, pas à la base du lot :
+    // une règle de main perdue ou remise à l'ancienne version par une fusion reste comptée)
+    const debut = reglesDe(contenu(principale, JOURNAL)), fin = reglesDe(contenu('HEAD', JOURNAL));
     for (const id of [...regles]) if (debut.get(id) === fin.get(id)) regles.delete(id);
     let choix = null;
     const calcul = [...touches].some((f) => estCalculComptable(f, societes));
