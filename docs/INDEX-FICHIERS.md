@@ -502,12 +502,14 @@
 | `pc/fouille.mjs` | D286 : fouille obligatoire avant d'ouvrir un site (fiche écrite, refus du robot sinon) |
 | `pc/rib-cible.mjs` | D395 : le robot du PC refuse d'ouvrir le site d'un fournisseur dont la cible RIB n'a pas de source (exigerCible) |
 | `pc/site-airbnb.mjs` | D287 : versements Airbnb d'un profil co-hôte, export CSV rangé tel que reçu, lecture seule |
+| `pc/site-booking.mjs` | D476 : factures de commission, versements et relevé de réservations Booking, établissement par établissement, rangés tels que reçus, lecture seule |
 | `pc/banque-bunq.mjs` | D287 : relevés bunq des mois finis, après la validation de Franck, lecture seule |
 | `pc/a-toi-qg.mjs` | D228 : demande du robot du PC vers « À toi de faire », signée avec la clé du PC, appelée par pc/factures.mjs |
 | `tests/a-toi-pc.test.js` | D228 : causes permises, jamais deux fois, tout champ signé, panne sans effet sur le robot |
 | `pc/site-impots.mjs` | D227 : impots.gouv particulier en lecture seule : connexion directe avec le coffre, verrou réseau, récapitulatif des paiements |
 | `tests/site-impots.test.js` | D227 : FranceConnect, paiement, modification et envoi coupés ; code demandé = arrêt ; numéro fiscal jamais écrit |
 | `tests/site-abritel.test.js` | D217 : chaque réservation rattachée à son versement, impression et CSV jamais cliqués |
+| `tests/site-booking.test.js` | D476 : chemin Booking rejoué sur une fausse page, seulement le bon établissement, arrêt si un code est demandé |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-qg.mjs` | Envoi signé d'un passage de site du PC à Mon QG (V8, 07/12) : identifiant et mode vraiment vus (connexion seule réussie ou identifiant écrit sur le profil), jamais la fiche ; sans clé ou clé refusée = « contrôle impossible » au journal et au bilan |
 | `pc/cle-pc.mjs` | Crée une fois la clé du PC (V8, 07/12) : clé privée Ed25519 dans le coffre de Windows « MonQG:clepc », jamais affichée ; clé publique affichée et copiée pour la variable Vercel `QG_PC_CLE` |
