@@ -2,13 +2,13 @@
   "lot": "A5c4",
   "objet": "Statut du loueur (action 61) : recettes lues chez les plateformes et les gérants, revenus d’activité recoupés avec la déclaration",
   "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
-  "relecteur": "agents a09bacc4e7eb00774 et a69f71ad7657d8433",
+  "relecteur": "agents a09bacc4e7eb00774, a69f71ad7657d8433 et a8ad22b4cf2173bc1",
   "verdict": "pro",
   "graves": 0,
   "base": "b10402b54b1e11cd6c32f479447ce267a62517af",
-  "relu": "790ae1d1bc475aea1700860ac7f37f4c156e62e6",
+  "relu": "537025a2628a969720de9c06c266c2586b734740",
   "rapport": "docs/lots/LOT-A5c4-relecture.md",
-  "rapport_sha256": "f2025edccb9fef12384094d801f148dcd05776133fe60a1925fd636c0d2736da",
+  "rapport_sha256": "53c4c186faa5c255baded14d59999f1e2b9634dbd61cb19a3eb0dd5aa824512f",
   "regles_comptables": "aucune : les deux conditions de l’article 155, IV, 2 du CGI sont inchangées, seule la source des recettes change (confirmé par les deux relecteurs)",
   "fin": {
     "points": [
@@ -160,7 +160,7 @@
       "service_sature": "tests/compta-lotA5c4.test.js, test « robot : jeux actifs lus et cités ; base muette »",
       "donnee_absente": "tests/compta-lotA5c4.test.js, test « jeu sans aucune source » ; tests/compta-lotA5c4.test.js, test « jeu absent ou illisible »"
     },
-    "tests": "npm test sur le code fusionné avec recette : 2283 + 2390 + 2194 réussis, 0 échec ; types et règles d’écriture sans erreur",
+    "tests": "npm test sur le code fusionné avec recette : 2283 + 2390 + 2194 avant fusion, puis relancé en entier après la fusion : réussis, 0 échec ; types et règles d’écriture sans erreur",
     "retour_arriere": "git revert du lot puis robot « Journal de banque » ; aucune donnée effacée",
     "controle_en_ligne": "Après la mise en ligne et un passage de « Journal de banque » 2025 (robots rallumés) : lire jeu:statutbic:2025 (version statutbic-v3) et vérifier par bien les recettes retenues, les jeux cités, le statut, l’affiliation et 0 statut vide"
   }
