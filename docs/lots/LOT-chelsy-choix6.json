@@ -63,23 +63,14 @@
         "preuve": "expert-comptable Sonnet E6, relecteur Sonnet C6, auteur Claude Opus : contrôlé par controle-lot"
       }
     ],
-    "pannes": [
-      {
-        "panne": "reponse_illisible",
-        "fait": true,
-        "preuve": "version 2025 du CGI non ouverte : version 10/07/2026 lue et dite (date_texte), même règle au BOFiP 2021"
-      },
-      {
-        "panne": "service_sature",
-        "fait": true,
-        "preuve": "sans objet (config seulement)"
-      },
-      {
-        "panne": "donnee_absente",
-        "fait": true,
-        "preuve": "pièces manquantes : choix rédigés « à prouver » (DAT, notaire, SCI)"
-      }
-    ],
-    "remarques": "MOYEN reporté : compte de charge du notaire « prouve » au journal (journal-entite.js:448-450) alors que le choix le dit à prouver sans décompte : lot suivant. Version d’un texte postérieure à 2025 dite (don)."
+    "pannes": {
+      "reponse_illisible": "version 2025 du CGI art. 238 bis non ouverte par l'expert : version du 10/07/2026 lue et dite (date_texte), même règle au BOFiP de 2021 ; aucun texte deviné",
+      "service_sature": "sans objet : fichier de config seulement, aucun appel en ligne",
+      "donnee_absente": "pièces manquantes (convention du dépôt à terme, décompte du notaire, PV d'AG des SCI) : choix rédigés « à prouver » ; chelsy-quotes-parts-sci en attente"
+    },
+    "remarques": "MOYEN reporté : compte de charge du notaire « prouve » au journal (journal-entite.js:448-450) alors que le choix le dit à prouver sans décompte : lot suivant. Version d’un texte postérieure à 2025 dite (don).",
+    "tests": "npm test (23/12/2026, HEAD 6fa6cb2d) : 7 222 tests, 7 081 réussis, 1 échec hors lot (tests/inventaire.test.js : 3 fichiers d'autres lots, corrigé sur recette par cef9b043) ; après fusion d'origin/recette : inventaire, tableau-pro, controle-lot-criteres 47/47",
+    "retour_arriere": "git revert du commit 6fa6cb2d : les 5 choix reviennent sans verdict ; aucun chiffre ni statut à refaire",
+    "controle_en_ligne": "Après mise en ligne, sans rien modifier : docs/TABLEAU-PRO.md régénéré par le passage suivant, métrique 15 : 5 choix Chelsy de plus avec source et verdict ; chelsy-quotes-parts-sci toujours sans verdict ; jeux journal-chelsy et liasse-appli-chelsy 2025 inchangés (même nombre de lignes à prouver)"
   }
 }
