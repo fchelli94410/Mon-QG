@@ -1,0 +1,61 @@
+{
+  "lot": "chelsyC2-isb",
+  "objet": "impôt nul établi par borne haute du résultat fiscal (2072 ligne 28, garde fermée, texte obligatoire)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "de1711c1771fff8751e234f637f096733a2c0fbc",
+  "relu": "ca17799968955a2f657f67a7803a725dd3ed1c05",
+  "rapport": "docs/lots/LOT-chelsyC2-isb-relecture.md",
+  "rapport_sha256": "b89fc3b9897455439a40415036de1dc3cd54e94360b1b571b519a355bbe64908",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 22/12 19 h 42 : calculer l'impôt 2025 dans chaque hypothèse encore ouverte ; si l'impôt est 0 € dans toutes, l'impôt 0 est établi même si le résultat fiscal exact reste « à prouver ».",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 1 (déficit → établi, borne positive → pas établi) et test 2 (13 gardes → null) ; borne = résultat avant IS − quotes-parts comptables + ligne 28 des 2072 + don."
+      },
+      {
+        "demande": "Coordinateur 22/12 19 h 45 : l'écran doit dire « impôt 0 € établi, résultat fiscal exact à prouver (résultat du cabinet, résultat de l’appli) », jamais seulement « 0 ».",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 5 (texte « impôt 0 € établi, résultat fiscal exact à prouver (cabinet, appli) », jamais 0 sans texte) ; vérification en base après le robot : voir controle_en_ligne."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Entité en déficit, statuts non prouvés limités au don et aux quotes-parts de SCI, 2072 de chaque SCI lue en catégorie IS",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 1 et test 3 (lignes à prouver admises)."
+      },
+      {
+        "cas": "Une charge autre que don ou SCI à prouver, ou un compte de charge hors liste blanche mouvementé",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 2 (charge à prouver, charge hors liste blanche, 698)."
+      },
+      {
+        "cas": "2072 d'une SCI en catégorie IR ou ligne 28 imprimée deux fois",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 2 (2072 non lue) et test 4 (catégorie IR, ligne 28 doublée)."
+      },
+      {
+        "cas": "Journal calculé sur un autre jeu de SCI, ou 761 venant d'une écriture qui n'est pas une quote-part",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 2 (autre jeu sci, 761 hors quote-part)."
+      },
+      {
+        "cas": "Borne haute positive (bénéfice possible)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-isb-bornes.test.js : test 1 (borne positive → etabli false) et test 5 (borne null → à prouver)."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "node --test tests/chelsy-c2-isb-bornes.test.js : test 4 (ligne 28 absente, doublée ou à virgule → null) et test 2 (2072 non lue → borne null).",
+      "service_sature": "sans objet : fonction pure sur des jeux déjà en base, appelée par le robot existant.",
+      "donnee_absente": "node --test tests/chelsy-c2-isb-bornes.test.js : test 2 (journal absent, grand livre absent, réglage absent → null, raison écrite)."
+    },
+    "tests": "TZ=Europe/Paris npm test : 6626 tests, 0 échec (22/12/2026) ; npx tsc sans erreur.",
+    "retour_arriere": "git revert du lot (avec sa fiche) puis robot « Journal de banque » : l'impôt revient à « à prouver ».",
+    "controle_en_ligne": "Après le robot compta-journal entité CHELSY an 2025 : en base, jeu liasse-appli-chelsy 2025 version liasse-entite-15, impot.statut « etabli », centimes 0, texte complet ; jeu sci relu en sci-entite-v2 avec rf_associe des 3 SCI ; sans rien modifier."
+  }
+}
