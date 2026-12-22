@@ -575,6 +575,10 @@
 | `config/tri.json` | Rangement des mails (T13, 07/12) : règles de secours (expéditeurs → Immobilier, Sociétés, Pro et projets, Perso) quand le fichier des règles OneDrive est illisible, expéditeurs sans intérêt, mots des anciens dossiers Outlook à regrouper ; lu par api/_config.js (TRI), utilisé par api/_tri.js et api/_tri_boite.js |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
+| `config/annees-jugees.json` | 22/12 (lot C3-1) : exercice jugé chaque nuit par les trois robots compta (jamais tiré de la date du jour) et jour limite pour juger l'exercice suivant |
+| `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
+| `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
+| `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
 | `config/fci.json` | FCI : bilan 2025 et références |

@@ -1,0 +1,38 @@
+{
+  "lot": "C3-1",
+  "auteur": "Claude (fil calendrier, passage à 2026)",
+  "relecteur": "agent indépendant (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5a17272b61e39dec64e66030bf530796281b756f",
+  "relu": "34deb6d742fb55cfd8e993185b93e83aea8eaca9",
+  "rapport": "docs/lots/LOT-C3-1-relecture.md",
+  "rapport_sha256": "0964a2f77edfff6f61bbefd680f405c9022e5b95297aac6c84377b95b8e98706",
+  "fin": [
+    {
+      "demande": "2025 reste jugé chaque nuit",
+      "fait": true,
+      "preuve": "config/annees-jugees.json ; tests/compta-annees.test.js : même année le 31/12 et le 01/01"
+    },
+    {
+      "demande": "chaque écart accepté porte son année",
+      "fait": true,
+      "preuve": "41 écarts sur 41 portent « an », empreintes inchangées (contrôle du relecteur)"
+    },
+    {
+      "demande": "Prouve-le par un essai avec la date du 01/01/2027, sans attendre ce jour",
+      "fait": false,
+      "raison": "essai local fait (date 2027-01-01 : an=2025) ; essai des trois robots en production juste après la mise en ligne, le robot n'existe que sur main"
+    },
+    {
+      "demande": "Garde ton lot petit, et fais passer 2025 toujours jugé en premier",
+      "fait": true,
+      "preuve": "un module, une config, aucun calcul touché ; 2026 laissé au lot C3-2"
+    },
+    {
+      "demande": "2026 est jugé par la banque et les pièces sans exiger de FEC (lot suivant, C3-2)",
+      "fait": false,
+      "raison": "lot suivant C3-2, prévu dans la méthode ; d'ici là le journal dit « 2026 non jugé »"
+    }
+  ]
+}

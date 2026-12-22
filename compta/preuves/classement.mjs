@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { lireCartesDifferees, jugerCartesDifferees } from './releves.js';
+import { ecartsDeLAnnee } from './annees.js';
 import { lireFec, priseParSource } from './intermediaires.js';
 import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
@@ -41,7 +42,7 @@ async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
   const cfg = JSON.parse(readFileSync(new URL('config/classement.json', RACINE), 'utf8'));
   const inter = JSON.parse(readFileSync(new URL('config/intermediaires.json', RACINE), 'utf8'));
-  const inscrits = (JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || []).filter((/** @type {any} */ e) => e.source === 'classement');
+  const inscrits = ecartsDeLAnnee(JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || [], AN).filter((/** @type {any} */ e) => e.source === 'classement');
   let bloquants = 0;
   const defauts = controlerConfig(cfg);
   for (const d of defauts) { bloquants++; console.log(`ÉCART règles : ${d}`); }
