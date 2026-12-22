@@ -12,6 +12,7 @@ import { parPosition } from '../faits/nuits.js';
 import { lignesUniques } from '../faits/abritel.js';
 import { PAYOUT } from '../faits/airbnb.js';
 import { jourSuivant } from '../../api/_lmnp_nuits.js';
+import { cleDoc } from '../../api/_faits.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
@@ -37,9 +38,11 @@ function sejoursDuJeu(nuits) {
  * @returns {Promise<Record<string, [string, any][][]>>} */
 export async function lireFaitsSejours(fx, nuits) {
   /** @type {Record<string, [string, any][][]>} */ const out = {};
-  const cles = nuits ? sejoursDuJeu(nuits).flatMap((s) => s.sources || []) : [];
+  /** @type {any[]} */ let cles = [];
+  // jeu mal formé : aucun document à lire ; l'erreur est dite par le calcul (sejoursARecevoirSur), pas prise pour une base en panne
+  try { cles = nuits ? sejoursDuJeu(nuits).flatMap((s) => s.sources || []) : []; } catch { return out; }
   for (const type of LUES) {
-    const docs = new Set(cles.map((/** @type {any} */ c) => new RegExp(`^fait:${type}:([^:]+):[^:]+:([^:]+)$`).exec(String(c))).filter(Boolean).map((/** @type {any} */ m) => `doc:${m[1]}:${m[2]}`));
+    const docs = new Set(cles.map((/** @type {any} */ c) => new RegExp(`^fait:${type}:([^:]+):[^:]+:([^:]+)$`).exec(String(c))).filter(Boolean).map((/** @type {any} */ m) => cleDoc(m[1], m[2])));
     out[type] = await Promise.all([...docs].map((d) => fx.faitsDuDoc(type, d, { max: 50000 })));
   }
   return out;

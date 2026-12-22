@@ -138,6 +138,7 @@ test('A24b : faits lus dans les seuls documents des séjours du jeu actif, une f
   await lireFaitsSejours(fx, nuits([bien('bx', [S('H1', '2025-12-30', '2026-01-01'), S('H2', '2025-12-01', '2025-12-03')]), bien('by', [S('3', '2025-12-01', '2025-12-03', 'booking')])]));
   assert.deepEqual(vus, [`airbnb doc:${SHA}:airbnb-v2`]);
   assert.deepEqual(await lireFaitsSejours(fx, null), { airbnb: [], abritel: [] });
+  assert.deepEqual(await lireFaitsSejours(fx, { biens: [{}] }), {}); // jeu mal formé : dit par le calcul, pas une base en panne
 });
 
 test('A24b : regularisation : à cheval sans jour d’arrivée = séjour non lu, jamais ignoré', () => {

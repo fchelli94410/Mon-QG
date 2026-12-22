@@ -220,6 +220,19 @@
       "relecteur": "agent a59a3c03e019e3018",
       "rapport": "docs/lots/LOT-A24a1-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-sejours-a-cheval",
+      "date": "2026-12-22",
+      "choix": "Loyer d'un séjour de location meublée : produit acquis au fur et à mesure des nuits passées, quelle que soit la date de versement par la plateforme. Au 31/12, séjour versé après cette date : créance au compte 418 = net dû par la plateforme × nuits passées au 31/12 / nuits du séjour (arrivée incluse, départ exclu), arrondi une fois ; produit = brut × même fraction, arrondi une fois ; commission en charge = produit − créance. Séjour versé avant le 31/12 avec des nuits après : produit constaté d'avance (487), signalé et non chiffré dans ce lot : tant qu'il n'est pas retiré, le produit de l'exercice peut être surévalué. Le partage par nuits est un choix de méthode : aucun texte lu n'impose la nuit comme unité. Le passage cité ne vise que les produits : partager la commission au même prorata est aussi un choix de méthode. Limites : versement de l'exercice suivant pas contrôlé en banque (montant « à prouver ») ; l'ouverture (31/12 précédent) n'est pas traitée : des nuits de l'année précédente encaissées dans l'exercice peuvent rester comptées dans son produit",
+      "source": "CGI art. 38, 2 bis ; BOI-BIC-BASE-20-10, § 140 (prestations continues et prestations discontinues à échéances successives) ; PCG (règlement ANC n° 2014-03) art. 1121-1 : comptes 418 et 487",
+      "date_texte": "2012-12-04",
+      "passage": "Les produits correspondants doivent être pris en compte au fur et à mesure de l'exécution de ces prestations.",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a4a574e920257e6b4",
+      "rapport": "docs/lots/LOT-A24b-relecture.md",
+      "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
     }
   ]
 }
