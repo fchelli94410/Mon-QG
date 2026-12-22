@@ -182,7 +182,7 @@
     },
     {
       "id": "taxe-sejour-arles-2026",
-      "quoi": "Taxe de séjour d'Arles, {mois} : déclarée par la conciergerie, à contrôler sur le site de la ville",
+      "quoi": "Taxe de séjour d'Arles, {mois} : à déclarer par la conciergerie (pas confirmé), à contrôler sur le site de la ville",
       "qui": [
         "LMNP"
       ],
@@ -194,7 +194,7 @@
         12
       ],
       "confirmee": true,
-      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (déclarer et payer chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; déclarée par la conciergerie (dit par l'utilisateur le 19/11/2026, confirmation de la conciergerie pas reçue ; la ville relance pourtant) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
+      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (déclarer et payer chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; c'est la conciergerie qui déclare (dit par l'utilisateur le 19/11/2026, confirmation de la conciergerie pas reçue ; la ville relance pourtant) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
       "faits": {},
       "fait": null,
       "titreEcran": "Taxe de séjour d'Arles, {mois} : vérifier que la conciergerie l'a déclarée",
@@ -205,7 +205,7 @@
     },
     {
       "id": "taxe-sejour-arles-2027",
-      "quoi": "Taxe de séjour d'Arles, {mois} : déclarée par la conciergerie, à contrôler sur le site de la ville",
+      "quoi": "Taxe de séjour d'Arles, {mois} : à déclarer par la conciergerie (pas confirmé), à contrôler sur le site de la ville",
       "qui": [
         "LMNP"
       ],
@@ -214,7 +214,7 @@
       "annee": 2027,
       "jour": 10,
       "confirmee": true,
-      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (déclarer et payer chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; déclarée par la conciergerie (dit par l'utilisateur le 19/11/2026, confirmation de la conciergerie pas reçue ; la ville relance pourtant) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
+      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (déclarer et payer chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; c'est la conciergerie qui déclare (dit par l'utilisateur le 19/11/2026, confirmation de la conciergerie pas reçue ; la ville relance pourtant) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
       "faits": {},
       "fait": null,
       "titreEcran": "Taxe de séjour d'Arles, {mois} : vérifier que la conciergerie l'a déclarée",
@@ -253,7 +253,7 @@
     },
     {
       "id": "occupation-2027",
-      "quoi": "Déclarer sur impots.gouv qui occupe chaque logement (« Gérer mes biens immobiliers »)",
+      "quoi": "Déclarer sur impots.gouv qui occupe chaque logement dont l’occupant ou l’usage a changé en 2026, ou jamais déclaré (« Gérer mes biens immobiliers »)",
       "qui": [
         "LMNP"
       ],
@@ -263,7 +263,7 @@
       "condition": "un occupant ou un usage a changé entre le 02/01/2026 et le 01/01/2027, ou logement jamais déclaré",
       "source": "CGI art. 1418 (avant le 1er juillet, soit le 30 juin 2027 au plus tard) et 1770 terdecies (150 € par local) ; impots.gouv.fr/particulier/la-declaration-doccupation ; notice du formulaire 1208-OD-SD (location saisonnière : case à cocher, sans nom d'occupant)",
       "fait": null,
-      "titreEcran": "Déclarer qui occupe chaque logement dont l’occupant ou l’usage a changé en 2026",
+      "titreEcran": "Déclarer qui occupe chaque logement changé en 2026 ou jamais déclaré",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
@@ -1022,7 +1022,7 @@
       },
       "taxeSejour": {
         "faitPar": "pasAuto",
-        "raison": "déclarée par la conciergerie du bien ; aucun robot ne contrôle le site de la commune"
+        "raison": "à déclarer par la conciergerie du bien ; aucun robot ne contrôle le site de la commune"
       },
       "occupation": {
         "faitPar": "toi",
