@@ -161,6 +161,11 @@
         "alias": {
           "CAPEX": "FCAPEX"
         }
+      },
+      "_compte_libelle": "Lot C2-SCI-B (22/12/2026) : contrepartie d'un remboursement de compte courant par une SCI = compte courant de CETTE SCI, choisi par son nom imprimé dans le libellé du relevé (« Virement SCI <nom> | rembcc… »). Comptes 455000 / 455001 / 455002 = comptes courants par SCI du grand livre 2025 du cabinet et du FEC 2024 (à-nouveaux). Aucun nom ou plusieurs = 471000, à prouver. La règle de classement (config/classement-entites.json › chelsy-avances) reste inchangée.",
+      "compte_libelle": {
+        "regles": ["chelsy-avances"],
+        "noms": { "LES TROIS M": "455000", "LES 3 M": "455000", "LE TRIDENT": "455001", "FREERIDERS": "455002" }
       }
     }
   },

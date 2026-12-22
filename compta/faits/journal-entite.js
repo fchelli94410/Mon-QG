@@ -40,6 +40,14 @@ export function journalEntite(e) {
   // compte auxiliaire d'une ligne de banque : nom de tiers imprimé dans le libellé (table d'alias fermée en config), règles listées
   const A = cfg.aux_libelle || null;
   if (A) for (const l of lignes) if ((A.regles || []).includes(l.regle)) { const u = String(l.libelle || '').toUpperCase(); const k = Object.keys(A.alias || {}).find((x) => u.includes(x)); if (k) l.aux = A.alias[k]; }
+  // lot C2-SCI-B : compte de contrepartie d'une ligne choisi par le nom de tiers imprimé dans le libellé (table fermée en config,
+  // compte_libelle) ; un seul nom trouvé = son compte ; aucun ou plusieurs = compte d'attente, « à prouver » avec la raison
+  const T = cfg.compte_libelle || null;
+  if (T) for (const l of lignes) if ((T.regles || []).includes(l.regle)) {
+    const u = String(l.libelle || '').toUpperCase().replace(/\s+/g, ' '), ks = Object.keys(T.noms).filter((x) => u.includes(x));
+    if (ks.length === 1) l.contre = T.noms[ks[0]];
+    else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = ks.length ? `plusieurs noms de tiers dans le libellé (${ks.join(', ')})` : 'aucun nom de tiers connu dans le libellé (config compte_libelle)'; }
+  }
   // à-nouveaux : clôture du FEC de N-1, comptes repris (config, avec raison)
   const reprise = cfg.reprise || {};
   const ouv = aNouveauxDuFec(e.fec).map((o) => ({ ...o, compte: reprise[o.compte] || o.compte }));
