@@ -14,20 +14,17 @@ const CFG = req('../config/fin-lmnp.json').cessions, REGLES = req('../config/cla
 const AN = 2025;
 let n = 0;
 const lg = (/** @type {string} */ regle, /** @type {string} */ libelle, /** @type {any} */ o = {}) => ({ id: `x${++n}`, compte: 'A', date: `${AN}-05-10`, montant: 12300, libelle, regle, type: 'perso', pcg: null, bien: null, ...o }); // inventé
+/** titulaire tel que la règle interne le nomme (config/classement.json), jamais écrit ici */
+const TITULAIRE = /DE: \((M\\?\.[^|)]+)/.exec(REGLES.find((/** @type {any} */ r) => r.id === 'interne').libelle)?.[1].replace(/\\s\+/g, ' ').replace(/\\/g, '') || '';
 const FEC = [{ cle: 'f1', journal: 'AN', date: `${AN}-01-01`, compte: '218400', libelle: 'INVENTE', debit: 100, credit: 0 }, { cle: 'f2', journal: 'AN', date: `${AN}-01-01`, compte: '108000', libelle: 'INVENTE', debit: 0, credit: 100 }]; // inventé
 const ces = (/** @type {any[]} */ lignes) => cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes, fec: FEC, journauxOuverture: ['AN'], actes: [] });
 const origine = (/** @type {any} */ l, /** @type {any[]} */ autres = []) => originesCredits([l, ...autres], AN).get(l) || null;
 
-const NOMME = 'payeur-nomme', MOTIF = 'motif-imprime', ACHAT = 'remboursement-achat', CARTE = 'remboursement-carte';
+const NOMME = 'payeur-nomme', ACHAT = 'remboursement-achat', CARTE = 'remboursement-carte';
 /** par règle : libellés bons et libellés refusés (payeur seulement dans le motif, mot en trop) @type {[string, string, string[], string[]][]} */
 const CAS = [
-  ['airbnb', NOMME, ['10.05 VIREMENT AIRBNB PAYMENTS LUXEMBOURG SA | ¨ | G-INVENTE', 'VIR RECU 1S | N° ADEME : INV | DE: AIRBNB PAYMENTS LUXEMBOURG S.A. | MOTIF: AIRBNB'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: VIREMENT AIRBNB PAYMENTS', '10.05 VIREMENT M ACHETEUR | VIREMENT AIRBNB PAYMENTS']],
+  ['airbnb', NOMME, ['10.05 VIREMENT AIRBNB PAYMENTS LUXEMBOURG SA | ¨ | G-INVENTE', 'VIR RECU 1S | N° ADEME : INV | DE: AIRBNB PAYMENTS LUXEMBOURG S.A. | MOTIF: AIRBNB'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: VIREMENT AIRBNB PAYMENTS', '10.05 VIREMENT M ACHETEUR | VIREMENT AIRBNB PAYMENTS', 'VIR RECU 1S | DE: AIRBNB PAYMENTS LUXEMBOURG S.A. | DE: M ACHETEUR']],
   ['booking', NOMME, ['VIR RECU 1S | DE: BOOKING.COM B.V. | MOTIF: NO.INVENTE'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: VIREMENT BOOKING.COM', 'VIR RECU 1S | DE: M ACHETEUR | REF: DE: BOOKING.COM B.V.']],
-  ['abritel', NOMME, ['VIR RECU 1S | DE: PAYPAL (EUROPE) SARL ET CIE SCA | DE: VRBO HOLDINGS INC | MOTIF: ABRITEL,1,VILLE', 'VIREMENT SEPA RECU 1 | PAYPAL (EUROPE) SARL ET CIE SCA | ABRITEL,1,VILLE | 12'], ['VIR RECU 1S | DE: PAYPAL (EUROPE) SARL ET CIE SCA | MOTIF: STUDIO', 'VIR RECU 1S | DE: M ACHETEUR | MOTIF: PAYPAL (EUROPE) ABRITEL,1,VILLE']],
-  ['baltard', NOMME, ['VIREMENT IMMO - BALTARD 10.05.25 | LIBELLE:CRG DU 01/05/2025 | REF.CLIENT:X', 'VIR RECU 1S | DE: IMMO - BALTARD | MOTIF: CRG du 01/05/2025 | REF: CRG-du-01/05/2025'], ['VIREMENT M ACHETEUR 10.05.25 | LIBELLE:CRG DU 01/05/2025 BALTARD', 'VIREMENT M ACHETEUR 10.05.25 | LIBELLE:CRG DU 01/05/2025', 'VIREMENT IMMO - BALTARD 10.05.25 | LIBELLE:SOLDE STUDIO']],
-  ['poulet-credit', NOMME, ['VIREMENT CABINET M.POULET 10.05.25 | LIBELLE:ACOMPTE | REF.CLIENT:X', 'VIREMENT CABINET M.POULET 10.05.25 | LIBELLE:REGLEMENT'], ['VIREMENT CABINET M.POULET 10.05.25 | LIBELLE:REGLEMENT APPARTEMENT', 'VIREMENT M ACHETEUR 10.05.25 | LIBELLE:ACOMPTE CABINET M.POULET', 'VIREMENT M ACHETEUR 10.05.25 | LIBELLE:ACOMPTE']],
-  ['loyer-fci', NOMME, ['VIR RECU 1S | DE: S.A.R.L. FCI | MOTIF: S.A.R.L. FCI | REF: LYR INVENTE', 'VIREMENT SEPA RECU 1 | S.A.R.L. FCI | BAIL SG LOYER FCI | AGRIFRPP882'], ['VIR RECU 1S | DE: S.A.R.L. FCI | REF: STUDIO MOINS DU LOYER', 'VIR RECU 1S | DE: S.A.R.L. FCI | MOTIF: STUDIO | REF: LYR INVENTE', 'VIR RECU 1S | DE: M ACHETEUR | MOTIF: S.A.R.L. FCI | REF: LYR INVENTE']],
-  ['loyer-chelsy', NOMME, ['VIR RECU 1S | DE: CHELSY INVEST | MOTIF: CHELSY INVEST | REF: LYR INVENTE'], ['VIR RECU 1S | DE: CHELSY INVEST | MOTIF: STUDIO | REF: LYR INVENTE', 'VIR RECU 1S | DE: M ACHETEUR | REF: LYR INVENTE']],
   ['sante', NOMME, ['10.05 VIREMENT CPAM 99 | 123', '10.05 VIREMENT AXA FRANCE VIE | FRAIS'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: VIREMENT CPAM 99', '10.05 VIREMENT AXA FRANCE IARD']],
   ['ir', NOMME, ['VIR RECU 1S | DE: DGFIP FINANCES PUBLIQUES | MOTIF: AVANCE CREDIMPOT'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: DE: DGFIP AVANCE CREDIMPOT']],
   ['eau-arles', NOMME, ['VIR RECU 1S | DE: ACCM EAU | MOTIF: REMBOURSEMENT'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: REMBOURSEMENT ACCM EAU PRORATA']],
@@ -40,10 +37,7 @@ const CAS = [
   ['amazon', CARTE, ['CARTE X1 REMBT 01/05 AMAZON EU SARL'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: CARTE X1 REMBT 01/05 AMAZON']],
   ['vie-rembt-carte', ACHAT, ['DELIVEROO'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: DELIVEROO']],
   ['vie-rembt-carte', CARTE, ['CARTE X1234 REMBT 01/05 MAGASIN INVENTE | COMMERCE ELECTRONIQUE'], ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: CARTE X1 REMBT']],
-  ['transferts-tiers', CARTE, ['CARTE X1 REMBT 01/05 HEBERGEUR INVENTE'], ['CARTE X1 REMBT 01/05 WISE | COMMERCE', 'CARTE X1 REMBT 01/05 ZETTLE_INVENTE', 'VIR RECU 1S | DE: MANGOPAY | MOTIF: VINTED']],
-  // société : frais ou rémunération imprimés, payeur = la société ; « I FRAIS » est une mention de frais bancaires, pas un motif
-  ['societe', MOTIF, ['VIR RECU 1S | DE: S.A.R.L. FCI | MOTIF: FRAIS KM MAI 25 | REF: FKM0525', 'VIR RECU 1S | DE: ALTEDIS | MOTIF: R MUN RATION G RANCE', 'VIR INST RE 1 | DE: S.A.R.L. FCI | REF: FRAIS AOUT 2025', 'VIR RECU 1S | DE: ALTEDIS | MOTIF: SALAIRE JUIN 2025', 'VIR RECU 1S | DE: ALTEDIS | MOTIF: ESSENCE', '10.05 VIREMENT FRAIS MAI 25 FCI | FRAIS MAI 25'],
-    ['VIR RECU 1S | DE: M ACHETEUR | MOTIF: FRAIS KILOMETRIQUE', 'VIR RECU 1S | DE: S.A.R.L. FCI | REF: FRAIS ET STUDIO', 'VIR RECU 1S | DE: ALTEDIS | MOTIF: TRANSPORT ET MEUBLES', 'VIR INST RE 1 | DE: S.A.R.L. FCI | DATE: 21/10/2025 11:27', 'VIREMENT SEPA RECU 1 | ALTEDIS | AGRIFRPP | I FRAIS', 'VIR RECU 1S | DE: ALTEDIS | MOTIF: SOLDE', '10.05 VIREMENT M ACHETEUR | FRAIS MAI 25 FCI']],
+  ['transferts-tiers', CARTE, ['CARTE X1 REMBT 01/05 HEBERGEUR INVENTE'], ['CARTE X1 REMBT 01/05 WISE | COMMERCE', 'CARTE X1 REMBT 01/05 VINTED', 'CARTE X1 REMBT 01/05 ZETTLE_INVENTE', 'VIR RECU 1S | DE: MANGOPAY | MOTIF: VINTED']],
 ];
 
 test('A58a-1 : chaque règle autorisée : payeur reconnu à sa place = origine lue ; dans le texte libre ou avec un mot en trop = sans origine', () => {
@@ -59,18 +53,19 @@ test('A58a-2 : « aucune cession sur les comptes suivis » seulement si chaque c
   assert.equal(r.compteurs.non_classes, 0); assert.equal(r.statut, 'aucune-cession');
   for (const m of [/aucune cession sur les comptes suivis/, /sorties sans prix/, /non suivi/, /prêteur/]) assert.match(String(r.conclusion), m);
   assert.equal(ces([...ls, lg('proches', 'REMISE CHEQUE 1')]).conclusion, null);
-  for (const [regle, t] of [['epargne-virement', '10.05 VIREMENT INVENTE SA'], ['proches', 'REMISE CHEQUE 123 | DE 1 CHQ'], ['proches', '10.05 VIREMENT VIR INST DE INVENTE'], ['carte-a-piece', 'VIREMENT 1234567'], ['paypal-compte', 'VIR INST RE 1 | DE: PAYPAL | MOTIF: INSTANT TRANSFER'], ['regle-inventee', 'VIR RECU 1S | DE: BOOKING.COM B.V.']]) {
+  for (const [regle, t] of [['epargne-virement', '10.05 VIREMENT INVENTE SA'], ['proches', 'REMISE CHEQUE 123 | DE 1 CHQ'], ['proches', '10.05 VIREMENT VIR INST DE INVENTE'], ['carte-a-piece', 'VIREMENT 1234567'], ['paypal-compte', 'VIR INST RE 1 | DE: PAYPAL | MOTIF: INSTANT TRANSFER'], ['societe', 'VIR RECU 1S | DE: SOCIETE INVENTEE | MOTIF: FRAIS ET STUDIO'], ['loyer-fci', 'VIR RECU 1S | DE: SOCIETE INVENTEE | REF: STUDIO MOINS LOYER'], ['baltard', 'VIREMENT GERANT INVENTE 10.05.25 | LIBELLE:CRG'], ['poulet-credit', 'VIREMENT GERANT INVENTE 10.05.25 | LIBELLE:ACOMPTE'], ['abritel', 'VIR RECU 1S | DE: PAYPAL (EUROPE) | MOTIF: ABRITEL,1'],
+    ['regle-inventee', 'VIR RECU 1S | DE: BOOKING.COM B.V.']]) {
     const l = lg(regle, t); assert.equal(origine(l), null, t);
     const c = ces([l]).credits[0]; assert.deepEqual([c.statut, c.raison, c.origine], ['non-classe', 'credit-non-classe', null], t);
   }
 });
 
 test('A58a-3 : libellé avec pied de page de relevé : lu comme dans classement.js', () => {
-  assert.equal(origine(lg('sante', '10.05 VIREMENT CPAM 99 | Page 1 / 3 texte')), NOMME);
+  assert.equal(origine(lg('vie-rembt-carte', 'DELIVEROO | Page 1 / 3 texte')), ACHAT);
 });
 
 test('A58a-5 : virement entre comptes suivis : débit égal, autre compte, règle interne des deux côtés, délai existant, une seule fois', () => {
-  const c = lg('interne', 'VIR RECU 1S | DE: M INVENTE', { type: 'interne', compte: 'B' });
+  const c = lg('interne', `VIR RECU 1S | DE: ${TITULAIRE}`, { type: 'interne', compte: 'B' });
   const d = (/** @type {any} */ o = {}) => lg('interne', 'VIR INVENTE', { type: 'interne', compte: 'A', montant: -12300, date: `${AN}-05-08`, ...o }); // inventé
   assert.equal(origine(c, [d()]), 'entre-comptes-suivis');
   for (const [nom, o] of /** @type {[string, any][]} */ ([['même compte', { compte: 'B' }], ['montant', { montant: -12301 }], ['règle', { regle: 'proches', type: 'piece' }], ['délai', { date: `${AN}-05-${String(10 - VIREMENT_J - 1).padStart(2, '0')}` }]])) assert.equal(origine(c, [d(o)]), null, nom);
@@ -80,7 +75,7 @@ test('A58a-5 : virement entre comptes suivis : débit égal, autre compte, règl
 });
 
 test('A58a-5b : miroir : le crédit au plus tôt un jour avant le débit ; ligne annulée jamais miroir ; exercice voisin jamais compté ; paires les plus proches', () => {
-  const c = (/** @type {any} */ o = {}) => lg('interne', 'VIR RECU 1S | DE: M INVENTE', { type: 'interne', compte: 'B', ...o }), d = (/** @type {any} */ o = {}) => lg('interne', 'VIR INVENTE', { type: 'interne', compte: 'A', montant: -12300, ...o }); // inventé
+  const c = (/** @type {any} */ o = {}) => lg('interne', `VIR RECU 1S | DE: ${TITULAIRE}`, { type: 'interne', compte: 'B', ...o }), d = (/** @type {any} */ o = {}) => lg('interne', 'VIR INVENTE', { type: 'interne', compte: 'A', montant: -12300, ...o }); // inventé
   assert.equal(CFG.origines.miroir_avance_j, 1);
   assert.equal(origine(c(), [d({ date: `${AN}-05-11` })]), 'entre-comptes-suivis'); assert.equal(origine(c(), [d({ date: `${AN}-05-12` })]), null);
   assert.equal(origine(c(), [d({ libelle: 'REJET VIR' })]), null); assert.equal(origine(c({ libelle: 'ANNUL. VIR' }), [d()]), null);
@@ -88,9 +83,12 @@ test('A58a-5b : miroir : le crédit au plus tôt un jour avant le débit ; ligne
   // un seul débit, une annulation et un miroir possibles : l'annulation le prend, l'autre crédit reste sans origine
   const a = c({ compte: 'A', libelle: 'ANNUL. VIR INST' }), b = c(), m = originesCredits([b, a, d({ date: `${AN}-05-09` })], AN);
   assert.deepEqual([m.get(a), m.get(b)], ['virement-annule', undefined]);
-  // débit lu en premier mais plus loin : il ne vole pas le crédit du débit du même jour
-  const c1 = c({ date: `${AN}-05-10` }), c2 = c({ date: `${AN}-05-06` }), p = originesCredits([d({ date: `${AN}-05-07` }), d({ date: `${AN}-05-10` }), c1, c2], AN);
-  assert.equal(p.size, 2);
+  // paires les plus proches d'abord : le crédit du 12 reste seul (un appariement « glouton » prendrait les deux)
+  const c1 = c(), c2 = c({ date: `${AN}-05-12` }), p = originesCredits([d({ date: `${AN}-05-06` }), d(), c1, c2], AN);
+  assert.deepEqual([p.get(c1), p.get(c2)], ['entre-comptes-suivis', undefined]);
+  // payeur à sa place : un autre que le titulaire, même s'il l'écrit dans son motif, n'est pas un miroir
+  assert.ok(TITULAIRE.length > 5); assert.equal(origine(c({ libelle: `VIR RECU 1S | DE: M ACHETEUR | MOTIF: STUDIO ${TITULAIRE}` }), [d()]), null);
+  for (const t of [`VIREMENT SEPA RECU 1 | ${TITULAIRE} | X`, `VIREMENT INSTANTANE RECU 1C2 | ${TITULAIRE} | X`, `VIREMENT ${TITULAIRE} 10.05.25 | LIBELLE:X`, TITULAIRE]) assert.equal(origine(c({ libelle: t }), [d()]), 'entre-comptes-suivis', t);
 });
 
 test('A58a-6 : virement annulé ou rejeté : libellé et débit égal sorti avant du même compte', () => {
@@ -103,7 +101,7 @@ test('A58a-6 : virement annulé ou rejeté : libellé et débit égal sorti avan
 
 test('A58a-7 : libellé de notaire ou de vente : toujours bloquant, même avec une origine ou un miroir', () => {
   const c = lg('interne', 'VIR PRIX DE VENTE APPARTEMENT', { type: 'interne', compte: 'B' }), d = lg('interne', 'VIR X', { type: 'interne', montant: -12300 }); // inventé
-  for (const ls of [[c, d], [lg('sante', '10.05 VIREMENT CPAM 99 | CESSION')], [lg('airbnb', '10.05 VIREMENT AIRBNB PAYMENTS NOTAIRE')], [lg('sante', '10.05 VIREMENT CPAM 99 | RACHAT MEUBLES')], [lg('sante', '10.05 VIREMENT CPAM 99 | COMPROMIS')], [lg('sante', '10.05 VIREMENT CPAM 99 | ACQUISITION')]]) {
+  for (const ls of [[c, d], [lg('sante', '10.05 VIREMENT CPAM 99 | CESSION')], [lg('airbnb', '10.05 VIREMENT AIRBNB PAYMENTS NOTAIRE')], [lg('sante', '10.05 VIREMENT CPAM 99 | RACHAT MEUBLES')], [lg('sante', '10.05 VIREMENT CPAM 99 | COMPROMIS')], [lg('sante', '10.05 VIREMENT CPAM 99 | ACQUISITION')], [lg('sante', '10.05 VIREMENT CPAM 99 | VENDU')], [lg('sante', '10.05 VIREMENT CPAM 99 | CÉDÉ')]]) {
     const r = ces(ls); assert.equal(r.compteurs.non_classes, 1); assert.equal(r.credits[0].motif, 'libelle'); assert.equal(r.statut, 'a-prouver');
   }
 });

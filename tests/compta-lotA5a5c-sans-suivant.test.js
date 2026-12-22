@@ -47,8 +47,8 @@ const couvB = { biens: ['bx'], declarations: { bx: { sources: ['gb'] } } };
 const gbSuivant = () => ({ ...jeuB(AN + 1, 3), lignes: [...jeuB(AN + 1, 3).lignes, { fait: 'gx', periode: '2026-02', classe: 'depense', sens: 'credit', montant: 50, libelle: 'AVOIR', date: '2026-02-12', bien: 'bx' }] }); // inventé
 
 test('A-5a-5c : versions suivantes et config sans aucun bloc N+1', () => {
-  assert.equal(VERSION_COMPLETUDE, 'completude-5');
-  assert.equal(CFG.completude.version, 'completude-5');
+  assert.equal(VERSION_COMPLETUDE, 'completude-6');
+  assert.equal(CFG.completude.version, 'completude-6');
   assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6
   assert.equal(CFG.version, 'acquisitions-18'); // lot A-5a-6
   assert.equal(CFG.completude.releves.suivant, undefined, 'bloc suivant des relevés retiré');
