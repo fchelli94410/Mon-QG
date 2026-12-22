@@ -123,6 +123,32 @@ export function quotesParts({ an, sci, comptes }) {
 const arrondiSym = (/** @type {number} */ x) => Math.sign(x) * Math.round(Math.abs(x));
 
 /**
+ * Lot C2-2b3a : ligne d'une SCI dans le jeu « sci-<e> » (gardes communes au journal et aux corrections fiscales) : jeu présent, une
+ * seule ligne de la SCI (sinon la raison du jeu), exercice clos le 31/12/N, régime IR (2072 imprimée).
+ * @param {{ sci: any[], a_prouver: string[] } | null} jeu @param {string} id @param {number} an @returns {{ x?: any, raison?: string }}
+ */
+export function ligneSci(jeu, id, an) {
+  if (!jeu) return { raison: 'comptes annuels des SCI non rangés (jeu sci)' };
+  const r = jeu.sci.filter((x) => x.id === id), ap = jeu.a_prouver.filter((x) => String(x).startsWith(`SCI ${id} :`));
+  if (r.length !== 1) return { raison: ap.length ? ap.join(' ; ') : 'comptes annuels de la SCI non lus' };
+  const x = r[0];
+  if (x.exercice !== `${an}-12-31`) return { raison: 'comptes de la SCI d\'un autre exercice' };
+  if (x.ir !== true) return { raison: 'SCI sans déclaration 2072 imprimée (régime IR non prouvé)' };
+  return { x };
+}
+
+/**
+ * Lot C2-2b3a : quote-part de l'entité dans un résultat de la SCI (champ « resultat_n » ou « resultat_n1 » d'une ligne du jeu) :
+ * résultat × parts / total, demi-centime éloigné de zéro ; montant ou raison (seul calcul de la quote-part, journal et liasse).
+ * @param {any} x @param {'resultat_n' | 'resultat_n1'} champ @returns {{ centimes?: number, raison?: string }}
+ */
+export function quotePartSci(x, champ) {
+  const r = x[champ];
+  if (!Number.isInteger(r) || !Number.isInteger(x.parts) || !Number.isInteger(x.parts_total) || x.parts <= 0 || x.parts > x.parts_total) return { raison: `résultat ${champ === 'resultat_n' ? 'N' : 'N-1'} ou parts de la SCI illisibles` };
+  return { centimes: arrondiSym((r * x.parts) / x.parts_total) };
+}
+
+/**
  * Lot C2-SCI-C (22/12/2026) : quotes-parts des SCI à l'IR depuis leurs comptes annuels lus par programme (jeu « sci-<e> »,
  * compta/faits/comptes-sci.js). Résultat de N-1 de la SCI × parts de l'entité / parts totales, passé dans l'exercice N où il est
  * attribué ; écriture seulement si les comptes de N sont lus (exercice clos le 31/12/N), régime IR (2072), parts sans mouvement
@@ -138,17 +164,13 @@ const arrondiSym = (/** @type {number} */ x) => Math.sign(x) * Math.round(Math.a
 export function quotesPartsLues({ an, comptes, sci, jeu }) {
   const od = [], statuts = [];
   for (const s of sci) {
-    const r = jeu ? jeu.sci.filter((x) => x.id === s.id) : [];
-    const ap = jeu ? jeu.a_prouver.filter((x) => String(x).startsWith(`SCI ${s.id} :`)) : [];
     const pas = (/** @type {string} */ raison) => statuts.push({ sci: s.id, statut: 'a-prouver', raison });
-    if (!jeu) { pas('comptes annuels des SCI non rangés (jeu sci)'); continue; }
-    if (r.length !== 1) { pas(ap.length ? ap.join(' ; ') : 'comptes annuels de la SCI non lus'); continue; }
-    const x = r[0];
-    if (x.exercice !== `${an}-12-31`) { pas('comptes de la SCI d\'un autre exercice'); continue; }
-    if (x.ir !== true) { pas('SCI sans déclaration 2072 imprimée (régime IR non prouvé)'); continue; }
-    if (!Number.isInteger(x.resultat_n1) || !Number.isInteger(x.parts) || !Number.isInteger(x.parts_total) || x.parts <= 0 || x.parts > x.parts_total) { pas('résultat N-1 ou parts de la SCI illisibles'); continue; }
+    const g = ligneSci(jeu, s.id, an);
+    if (!g.x) { pas(/** @type {string} */ (g.raison)); continue; }
+    const x = g.x, q = quotePartSci(x, 'resultat_n1');
+    if (q.centimes === undefined) { pas(/** @type {string} */ (q.raison)); continue; }
     if (x.affectation_lue !== true) { pas(`affectation du résultat N-1 non lue : ${x.raison_affectation || 'raison absente'}`); continue; }
-    const qp = arrondiSym((x.resultat_n1 * x.parts) / x.parts_total);
+    const qp = q.centimes;
     const raison = 'montant lu dans les comptes de la SCI ; exercice de rattachement (N ou N-1) à prouver : statuts et décision d\'affectation non lus';
     if (qp) od.push({ journal: 'OD', date: `${an}-12-31`, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (comptes lus)', source: `qp-${s.id}`, statut: 'a-prouver', raison,
       lignes: qp > 0 ? [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null }, { compte: comptes.produit, debit: 0, credit: qp }] : [{ compte: comptes.charge, debit: -qp, credit: 0 }, { compte: s.compte_courant, debit: 0, credit: -qp, preuve: x.fait || null }] });

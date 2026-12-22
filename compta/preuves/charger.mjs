@@ -127,7 +127,14 @@ export function texteDocument(octets, nom, outils = {}) {
  */
 export async function rangerGrandLivre(an, entite, appel = appli, log = console.log) {
   const J = createRequire(import.meta.url)('../../config/journal-entites.json');
-  if (!(J.pieces && J.pieces[entite] && J.pieces[entite].gl) || (J.fec && J.fec[entite])) return 0;
+  // lot FCI-B2-2-1 : fec.<E>.journal === false = FEC N-1 rangé ici (ouverture de l'inventaire), sans l'étape « pièces et journal »
+  const fecSeul = !!(J.fec && J.fec[entite] && J.fec[entite].journal === false);
+  if (!(J.pieces && J.pieces[entite] && J.pieces[entite].gl) || (J.fec && J.fec[entite] && !fecSeul)) return 0;
+  if (fecSeul) {
+    const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
+    if (!f || !f.ok) { log(`ÉCART FEC ${entite} ${an - 1} : non rangé`); return 1; }
+    log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
+  }
   const { rangerPieces } = await import('./pieces-entite.mjs');
   /** @type {any} */ let dernier = null;
   const c = await rangerPieces(an, entite, 'gl', async (q, corps) => (dernier = await appel(q, corps)), log);
@@ -142,7 +149,12 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   const inv = dernier.inventaire;
   if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
   const k = inv.compteurs;
-  log(`inventaire ${entite} ${an} : ${k.pieces} pièces du cabinet (${Object.entries(k).filter(([n]) => n.startsWith('journal_')).map(([n, v]) => `${n.slice(8)} ${v}`).join(', ')}), ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture), 0 sans statut`);
+  log(`inventaire ${entite} ${an} : ${k.pieces} pièces du cabinet (${Object.entries(k).filter(([n]) => n.startsWith('journal_')).map(([n, v]) => `${n.slice(8)} ${v}`).join(', ')}), ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture${k.ouvertureConformes !== undefined ? ` dont ${k.ouvertureConformes} conformes au FEC ${an - 1}` : ''}), 0 sans statut`);
+  // lot FCI-B2-2-2 : à-nouveaux attendus si le réglage d'inventaire les demande ; compteurs absents = rouge
+  if (C.entites[entite].inventaire.aNouveaux) {
+    if (k.aNouveaux === undefined) { log(`ÉCART à-nouveaux ${entite} ${an} : non comparés`); return 1; }
+    log(`à-nouveaux ${entite} ${an} : ${k.aNouveaux} comptes, ${k.aNouveauxConformes} conformes au FEC ${an - 1}, ${k.aNouveaux - k.aNouveauxConformes} avec écart ou raison ; tous à prouver`);
+  }
   return 0;
 }
 

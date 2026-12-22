@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b3b1",
+  "objet": "Lignes du don (330), de la réduction mécénat et des produits d'impôt (350), cases à prouver sans montant",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "07d445681fd50b11206285ce92664cc8b0956a7d",
+  "relu": "aaee441d8cf9c1dad51258590751b84a43c2c640",
+  "rapport": "docs/lots/LOT-chelsyC2-2b3b1-relecture.md",
+  "rapport_sha256": "6bee416e1d159e7a95cc47bbee60b470b056f9788e8b9ebfc5286debbd2b3708"
+}
