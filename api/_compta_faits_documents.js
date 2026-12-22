@@ -109,9 +109,20 @@ export const dossierEntree = (/** @type {any} */ cfg, /** @type {number} */ an) 
 const interetsDe = (/** @type {any[]} */ docs) => (docs.some((x) => Number.isInteger(x.interets))
   ? { interets: docs.reduce((t, x) => t + (x.interets || 0), 0), interetsAProuver: docs.reduce((t, x) => t + (x.interets_a_prouver || 0), 0) } : {});
 
+/** lot FCI-B3-34-4 : raison d'un fichier hors motif d'un type de la liste fermée autresPieces */
+const RAISON_AUTRE = 'autre pièce rangée ici (type lu dans le nom, contenu non lu) : signalée, ne coupe pas les liens';
+
 /** couvertures traitées document par exercice (annuelle : relevé annuel ; contrat : tableau qui couvre plusieurs exercices) */
 const PAR_EXERCICE = ['annuelle', 'contrat'];
 const jourApres = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
+
+/** lot FCI-B3-34-4 : expression « autresPieces » d'une entrée : null si absente, false si illisible (vide, non chaîne, invalide)
+ * @param {{ autresPieces?: unknown }} cfg @returns {RegExp | null | false} */
+export function autresDe(cfg) {
+  if (cfg.autresPieces === undefined) return null;
+  if (typeof cfg.autresPieces !== 'string' || !cfg.autresPieces.trim()) return false;
+  try { return new RegExp(cfg.autresPieces); } catch { return false; }
+}
 
 /** fichiers du motif d'une entrée dans les dossiers AAAA-1, AAAA, AAAA+1 de son compte suivi @param {string} at @param {number} an @param {string} entite
  * @returns {Promise<{ ok: boolean, erreur?: string, an?: number, entite?: string, entree?: string, compte?: string, fichiers?: { id: string, nom: string, modifie?: string }[], horsMotif?: { id: string, nom: string }[] }>} */
@@ -120,6 +131,11 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
   const cfg = entreeDe(entite, entree), c = cfg && compteSuivi(cfg.compte);
   if (!entreesDe(entite).length) return { ok: false, erreur: 'entité sans documents suivis' };
   if (!cfg || !c || !LECTEURS[cfg.lecteur]) return { ok: false, erreur: 'entrée de documents inconnue' };
+  // lot FCI-B3-34-4 : autres pièces nommées d'un type de la liste fermée (config autresPieces) : signalées « autre », ne coupent pas
+  // les liens ; garde du code : un nom qui dit « rapport » ou « convention » n'est jamais « autre » (un rapport mal nommé bloque)
+  const autres = autresDe(cfg);
+  if (autres === false) return { ok: false, erreur: 'réglage illisible : autresPieces (expression non vide attendue)' };
+  const estAutre = (/** @type {string} */ nom) => !!autres && autres.test(nom) && !/rapport|convention/.test(String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`, dossier = `${c.racine || SUIVIS.racine}/${dossierEntree(cfg, an)}`;
   // compte sans sous-dossier d'année (config annees: false, lot Chelsy-35) : un seul dossier, l'année est celle du nom (AAAA en tête)
   const l = cfg.dossier
@@ -129,7 +145,7 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
     : (await Promise.all([an - 1, an, an + 1].map((a) => enfants(at, `${base}/${a}`)))).flat();
   const tri = (/** @type {any} */ x, /** @type {any} */ y) => x.nom.localeCompare(y.nom) || String(x.id).localeCompare(String(y.id));
   return { ok: true, an, entite, entree: cfg.id, compte: cfg.compte, fichiers: l.filter((x) => re.test(x.nom)).sort(tri),
-    ...(cfg.listerTout ? { horsMotif: l.filter((x) => !re.test(x.nom)).map((x) => ({ id: x.id, nom: x.nom })).sort(tri) } : {}) };
+    ...(cfg.listerTout ? { horsMotif: l.filter((x) => !re.test(x.nom)).map((x) => ({ id: x.id, nom: x.nom, ...(estAutre(x.nom) ? { autre: true } : {}) })).sort(tri) } : {}) };
 }
 
 /** op=documents : toutes les entrées de l'entité et leurs fichiers @param {string} at @param {number} an @param {string} entite */
@@ -179,14 +195,14 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   for (const e of envoyes) if (/** @type {any} */ (e).nonLu !== undefined && (!NON_LUS.includes(/** @type {any} */ (e).nonLu) || typeof e.texte === 'string')) return { ok: false, erreur: 'raison de non-lecture hors liste : rien écrit' };
   if (new Set(envoyes.map((e) => e.id)).size !== envoyes.length) return { ok: false, erreur: 'même fichier deux fois dans l\'envoi : rien écrit' };
   const liste = await (d.lister || listerDocuments)(at, an, entite, cfg.id);
-  if (!liste || !liste.ok) return { ok: false, erreur: 'liste des documents illisible' };
+  if (!liste || !liste.ok) return { ok: false, erreur: liste && /^réglage illisible/.test(String(liste.erreur)) ? liste.erreur : 'liste des documents illisible' };
   const fichiers = /** @type {any[]} */ (liste.fichiers || []);
   /** @type {Map<string, any>} */ const parId = new Map(fichiers.map((/** @type {any} */ f) => [f.id, f]));
   for (const e of envoyes) if (!parId.has(e.id)) return { ok: false, erreur: 'document hors des dossiers suivis : rien écrit' };
   const manquants = fichiers.filter((/** @type {any} */ f) => !envoyes.some((e) => e.id === f.id)).map((/** @type {any} */ f) => ({ id: f.id, nom: f.nom }));
   // lot FCI-31c-2a : fichiers que le robot n'a pas pu lire (jamais rangés, redemandés au passage suivant) et fichiers hors motif
   const nonLus = envoyes.filter((e) => /** @type {any} */ (e).nonLu !== undefined).map((e) => ({ id: e.id, nom: parId.get(e.id).nom, raison: `non lu : ${/** @type {any} */ (e).nonLu}` }));
-  const horsMotif = (/** @type {any[]} */ (liste.horsMotif || [])).map((f) => ({ id: f.id, nom: f.nom, raison: cfg.raisonHorsMotif || 'non lu : nom hors motif (justificatif, facture, ou note mal nommée ; pièce non reliée ligne à ligne à la banque)' }));
+  const horsMotif = (/** @type {any[]} */ (liste.horsMotif || [])).map((f) => f.autre === true ? { id: f.id, nom: f.nom, autre: true, raison: RAISON_AUTRE } : ({ id: f.id, nom: f.nom, raison: cfg.raisonHorsMotif || 'non lu : nom hors motif (justificatif, facture, ou note mal nommée ; pièce non reliée ligne à ligne à la banque)' }));
   // même PDF sous deux noms (même empreinte) : un seul document, les autres fichiers notés « doublons » (jamais lus deux fois)
   const tries = envoyes.filter((e) => /** @type {any} */ (e).nonLu === undefined).sort((x, y) => String(parId.get(x.id).nom).localeCompare(String(parId.get(y.id).nom)));
   /** @type {Map<string, any>} */ const uniques = new Map();
@@ -272,7 +288,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const ecrites = nouveaux.length || neuf ? (await faits.ajouter([...nouveaux, ...(neuf ? [jeu, fin] : [])])).ecrites : 0;
   let classement = null;
   if (!d.sansClassement) try { classement = await (d.classement || rangerClassementEntite)(an, entite, { faits, maintenant: d.maintenant }); } catch (x) { classement = { ok: false, erreur: String(/** @type {any} */ (x).message || x).slice(0, 200) }; }
-  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
+  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, autres: horsMotif.filter((x) => x.autre === true).length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
 }
 
 /** factures et couverture des documents CONTRÔLÉS du jeu actif (pour le classement) @param {number} an @param {string} entite @param {any} faits */
@@ -304,7 +320,7 @@ export async function annuelsControles(an, entite, faits) {
     // lot FCI-B2-3-3a-5 : « horsControle » = documents du jeu actif écartés (à prouver, autre année) + fichiers manquants, non lus (scan,
     // illisible) ou hors motif (listerTout) :
     // un lien par nom ne se fait pas quand un document de l'entrée n'a pas été contrôlé (il aurait pu être le bon)
-    if (L.cle) { out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc: null, lecture: null, docs: await Promise.all(ok.map(async (x) => ({ doc: x.doc, lecture: await lire(x) }))), horsControle: actif && actif.valeur.version_code === L.version ? actif.valeur.docs.length - ok.length + (actif.valeur.manquants || []).length + (actif.valeur.non_lus || []).length + (actif.valeur.hors_motif || []).length : 0 }); continue; }
+    if (L.cle) { out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc: null, lecture: null, docs: await Promise.all(ok.map(async (x) => ({ doc: x.doc, lecture: await lire(x) }))), horsControle: actif && actif.valeur.version_code === L.version ? actif.valeur.docs.length - ok.length + (actif.valeur.manquants || []).length + (actif.valeur.non_lus || []).length + (actif.valeur.hors_motif || []).filter((/** @type {any} */ x) => x.autre !== true).length : 0 }); continue; }
     let lecture = null, doc = null;
     if (ok.length === 1) { doc = ok[0].doc; lecture = await lire(ok[0]); }
     out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc, lecture });
