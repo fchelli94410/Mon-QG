@@ -1,5 +1,5 @@
 {
-  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « lien » = bouton de l'Agenda de /compta (texte et adresse https), D109. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3).",
+  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » « mensuelle » : un dépôt par mois au « jour » dit, « {mois} » = mois déclaré, « faits » = mois déjà déposés (action 75). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « lien » = bouton de l'Agenda de /compta (texte et adresse https), D109. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3).",
   "echeances": [
     {
       "id": "cfe-2026",
@@ -65,8 +65,8 @@
       ],
       "regle": "liasse",
       "annee": 2027,
-      "confirmee": false,
-      "source": "CGI art. 175 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
+      "confirmee": true,
+      "source": "CGI art. 175 : 2e jour ouvré après le 1er mai, soit le 4 mai 2027, + 15 jours calendaires pour le dépôt en ligne, soit le 19 mai 2027 (impots.gouv.fr/professionnel/calendrier-fiscal/2027-05, publié, lu le 22/12/2026)",
       "fait": null,
       "obligation": "liasse"
     },
@@ -78,8 +78,8 @@
       ],
       "regle": "liasse",
       "annee": 2027,
-      "confirmee": false,
-      "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
+      "confirmee": true,
+      "source": "CGI art. 223 : 2e jour ouvré après le 1er mai, soit le 4 mai 2027, + 15 jours calendaires pour le dépôt en ligne, soit le 19 mai 2027 (impots.gouv.fr/professionnel/calendrier-fiscal/2027-05, publié, lu le 22/12/2026)",
       "fait": null,
       "obligation": "liasse",
       "titreEcran": "Déclarer en ligne les comptes 2026 (liasse 2065 et 2033)"
@@ -92,8 +92,8 @@
       ],
       "regle": "liasse",
       "annee": 2027,
-      "confirmee": false,
-      "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
+      "confirmee": true,
+      "source": "CGI art. 223 : 2e jour ouvré après le 1er mai, soit le 4 mai 2027, + 15 jours calendaires pour le dépôt en ligne, soit le 19 mai 2027 (impots.gouv.fr/professionnel/calendrier-fiscal/2027-05, publié, lu le 22/12/2026)",
       "fait": null,
       "obligation": "liasse",
       "titreEcran": "Déclarer en ligne les comptes 2026 (liasse 2065 et 2033)"
@@ -107,8 +107,8 @@
       ],
       "regle": "soldeIS",
       "annee": 2027,
-      "confirmee": false,
-      "source": "CGI art. 1668, 2 : solde d'IS le 15 du 4e mois après la clôture, porté au 15 mai pour un exercice clos le 31/12, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte) ; impots.gouv.fr/pro-150526-societes-soumises-lis (2026 : 15 mai)",
+      "confirmee": true,
+      "source": "CGI art. 1668, 2 : solde d'IS le 15 du 4e mois après la clôture, porté au 15 mai pour un exercice clos le 31/12, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte) ; impots.gouv.fr/pro-150526-societes-soumises-lis (2026 : 15 mai) ; date du 18 mai 2027 publiée (impots.gouv.fr/professionnel/calendrier-fiscal/2027-05, lu le 22/12/2026)",
       "fait": null,
       "obligation": "soldeIS",
       "titreEcran": "Envoyer le solde de l'impôt sur les sociétés (2572), même s'il est de 0 €",
@@ -140,7 +140,10 @@
       "fait": null,
       "titreEcran": "Déclarer en ligne les revenus 2026",
       "noteEcran": "Formulaires 2042, 2044, 3916 et DRI",
-      "lien": { "texte": "Ouvrir impots.gouv", "url": "https://www.impots.gouv.fr/accueil" }
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr/accueil"
+      }
     },
     {
       "id": "avis-ir-2026",
@@ -154,7 +157,10 @@
       "fait": null,
       "titreEcran": "Lire l’avis d’impôt sur les revenus 2026",
       "noteEcran": "Mis en ligne entre fin juillet et début septembre 2027 dans ton espace impots.gouv",
-      "lien": { "texte": "Ouvrir impots.gouv", "url": "https://www.impots.gouv.fr/accueil" }
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr/accueil"
+      }
     },
     {
       "id": "solde-ir-2026",
@@ -169,11 +175,104 @@
       "fait": null,
       "titreEcran": "Solde de l’impôt 2026 prélevé, s’il y en a un sur l’avis",
       "noteEcran": "Prélevé sur ton compte : 1 fois si 300 € ou moins, sinon en 4 fois jusqu’en décembre",
-      "lien": { "texte": "Ouvrir impots.gouv", "url": "https://www.impots.gouv.fr/accueil" }
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr/accueil"
+      }
+    },
+    {
+      "id": "taxe-sejour-arles-2026",
+      "quoi": "Déclarer la taxe de séjour d'Arles : {mois}",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "taxeSejour",
+      "regle": "mensuelle",
+      "annee": 2026,
+      "jour": 10,
+      "mois": [
+        12
+      ],
+      "confirmee": true,
+      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (dépôt chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
+      "faits": {},
+      "fait": null,
+      "titreEcran": "Déclarer les nuits d'Arles : {mois} (taxe de séjour)",
+      "lien": {
+        "texte": "Ouvrir la taxe de séjour d’Arles",
+        "url": "https://taxe-sejour.arles.fr"
+      }
+    },
+    {
+      "id": "taxe-sejour-arles-2027",
+      "quoi": "Déclarer la taxe de séjour d'Arles : {mois}",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "taxeSejour",
+      "regle": "mensuelle",
+      "annee": 2027,
+      "jour": 10,
+      "confirmee": true,
+      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (dépôt chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
+      "faits": {},
+      "fait": null,
+      "titreEcran": "Déclarer les nuits d'Arles : {mois} (taxe de séjour)",
+      "lien": {
+        "texte": "Ouvrir la taxe de séjour d’Arles",
+        "url": "https://taxe-sejour.arles.fr"
+      }
+    },
+    {
+      "id": "taxe-sejour-courbevoie-2027",
+      "quoi": "Déclarer la taxe de séjour de Courbevoie",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "taxeSejour",
+      "applicabilite": "à confirmer",
+      "condition": "la commune demande une déclaration au loueur, en plus de celle des plateformes",
+      "raison": "aucune date de dépôt trouvée pour un loueur de Courbevoie (taxesejour.impots.gouv.fr ne montre pas la délibération, recherche du 22/12/2026) : aucune date inventée ; les plateformes collectent et reversent la taxe des loueurs non professionnels",
+      "confirmee": false,
+      "source": "CGCT art. L2333-34 (dates fixées par la délibération de la commune ; plateformes au II) ; collectivites-locales.gouv.fr/taxe-de-sejour",
+      "fait": null
+    },
+    {
+      "id": "taxe-sejour-saint-maurice-2027",
+      "quoi": "Déclarer la taxe de séjour de Saint-Maurice",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "taxeSejour",
+      "applicabilite": "à confirmer",
+      "condition": "la commune demande une déclaration au loueur, en plus de celle des plateformes",
+      "raison": "aucune date de dépôt trouvée pour un loueur de Saint-Maurice (commune absente de la liste du portail pemb.taxesejour.fr, recherche du 22/12/2026) : aucune date inventée ; les plateformes collectent et reversent la taxe des loueurs non professionnels",
+      "confirmee": false,
+      "source": "CGCT art. L2333-34 (dates fixées par la délibération de la commune ; plateformes au II) ; collectivites-locales.gouv.fr/taxe-de-sejour",
+      "fait": null
+    },
+    {
+      "id": "occupation-2027",
+      "quoi": "Déclarer sur impots.gouv qui occupe chaque logement (« Gérer mes biens immobiliers »)",
+      "qui": [
+        "LMNP"
+      ],
+      "obligation": "occupation",
+      "date": "2027-06-30",
+      "confirmee": true,
+      "condition": "un occupant ou un usage a changé entre le 02/01/2026 et le 01/01/2027, ou logement jamais déclaré",
+      "source": "CGI art. 1418 (avant le 1er juillet, soit le 30 juin 2027 au plus tard) et 1770 terdecies (150 € par local) ; impots.gouv.fr/particulier/la-declaration-doccupation (location saisonnière : cocher la case, sans nom d'occupant)",
+      "fait": null,
+      "titreEcran": "Déclarer qui occupe chaque logement",
+      "noteEcran": "Seulement les logements dont l’occupant ou l’usage a changé en 2026",
+      "lien": {
+        "texte": "Ouvrir impots.gouv",
+        "url": "https://www.impots.gouv.fr"
+      }
     },
     {
       "id": "tva-fci-2027",
-      "quoi": "TVA de FCI (CA3 ou CA12 selon la périodicité)",
+      "quoi": "TVA de FCI (CA3 selon la périodicité)",
       "qui": [
         "FCI"
       ],
@@ -183,7 +282,7 @@
       "societe": "FCI",
       "annee": 2027,
       "confirmee": false,
-      "source": "CGI art. 287 ; impots.gouv.fr/professionnel/tva : réel normal = CA3 chaque mois (trimestrielle si TVA < 4 000 €/an) ; simplifié = CA12 au 2e jour ouvré après le 1er mai et acomptes de juillet (55 %) et décembre (40 %) ; jour exact (15 au 24 du mois) dans l'espace professionnel : l'outil vise le 15",
+      "source": "CGI art. 287 ; à partir du 01/01/2027, régime simplifié supprimé : CA3 au trimestre jusqu'à 1 000 000 € de chiffre d'affaires l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option (impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027 ; entreprendre.service-public.gouv.fr/actualites/A19171) ; jour exact (entre le 15 et le 26 du mois) dans l'espace professionnel : l'outil vise le 15",
       "fait": null,
       "lien": {
         "texte": "Ouvrir impots.gouv",
@@ -610,11 +709,49 @@
       "confirmee": false,
       "source": "CGI art. 289 bis ; impots.gouv.fr/facturation-electronique-et-plateformes-agreees (entreprises assujetties)",
       "fait": null
+    },
+    {
+      "id": "ereporting-fci-2027",
+      "quoi": "e-reporting de FCI : paiements reçus en {mois}, transmis par la plateforme agréée",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "eReporting",
+      "regle": "mensuelle",
+      "annee": 2027,
+      "jour": 10,
+      "mois": [
+        10,
+        11,
+        12
+      ],
+      "confirmee": false,
+      "condition": "un paiement de client reçu dans le mois (prestations de services, TVA due à l’encaissement)",
+      "source": "impots.gouv.fr/e-reporting-tableau-des-frequences-et-delais-de-transmission (réel normal au trimestre : paiements transmis chaque mois, avant le 10 du mois suivant) ; CGI art. 290 et 290 A ; BOI-TVA-DECLA-20-30-60 (PME et micro-entreprises : à partir du 01/09/2027)",
+      "faits": {},
+      "fait": null,
+      "titreEcran": "e-reporting : paiements des clients reçus en {mois}",
+      "noteEcran": "Envoyé par la plateforme agréée de la société ; à contrôler"
+    },
+    {
+      "id": "ereporting-chelsy-2027",
+      "quoi": "e-reporting de Chelsy",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "eReporting",
+      "applicabilite": "à confirmer",
+      "condition": "Chelsy assujettie à la TVA",
+      "raison": "l’e-reporting vise les assujettis à la TVA ; Chelsy est traitée non assujettie (à confirmer au SIE) : rien à dater tant que ce n’est pas infirmé",
+      "confirmee": false,
+      "source": "CGI art. 290 et 290 A ; config/chelsy.json › tva",
+      "fait": null
     }
   ],
   "delaiEnLignePublie": [
     2025,
-    2026
+    2026,
+    2027
   ],
   "obligationsSocietes": {
     "note": "06/12/2026 (T12, Agenda 2) : obligations de FCI et de Chelsy suivies à partir de 2027. Chaque obligation de chaque société a au moins une échéance (champ « obligation ») : datée, ou « sans objet » / « à confirmer » avec sa raison (tests/agenda-societes.test.js). « applicabilite » : « s'applique » (par défaut), « sans objet » ou « à confirmer », avec « condition » et « raison ». Règles calculées : « tva » et « acomptesIS » (api/_agenda_societes.js).",
@@ -636,8 +773,10 @@
       "greffe",
       "urssaf",
       "revenusGerant",
-      "facturationElectronique"
-    ]
+      "facturationElectronique",
+      "eReporting"
+    ],
+    "horsSocietes": ["taxeSejour", "occupation"]
   },
   "quiFait": {
     "note": "D63 (09/12/2026, demande de Franck validée : « il y a des choses indiquées que c'est par défaut à toi de faire et je le fais, ou je le fais avec toi si tu n'y arrives pas ») : qui fait chaque tâche de l'onglet Agenda de /compta. faitPar : « appli » = un chemin automatique existe vraiment (fichier de code dans preuve) ; « avecToi » = l'essai automatique n'a pas abouti (raison) ; « toi » = seulement signer, payer ou taper un code (geste) ; « pasAuto » = aucun chemin automatique. « prepare » = ce que l'appli prépare avant ton geste. Une tâche ou une échéance sans règle ici = « à vérifier ». Échéances : règle par id (« <clé>-AAAA ») d'abord, puis par obligation. Lu par api/_compta_etat.js › calendrierDe seulement ; les autres lecteurs du calendrier l'ignorent.",
@@ -668,9 +807,9 @@
             "preuve": "robots/ohm.mjs"
           },
           "pc": {
-           "faitPar": "avecToi",
-           "raison": "pas trouvé par le robot du PC (séance sur les sites, pc/passage-sites.bat)",
-           "preuve": "pc/factures.mjs"
+            "faitPar": "avecToi",
+            "raison": "pas trouvé par le robot du PC (séance sur les sites, pc/passage-sites.bat)",
+            "preuve": "pc/factures.mjs"
           },
           "robot": {
             "faitPar": "avecToi",
@@ -882,7 +1021,170 @@
       "facturationElectronique": {
         "faitPar": "toi",
         "geste": "choisir la plateforme agréée et signer son contrat"
+      },
+      "taxeSejour": {
+        "faitPar": "pasAuto",
+        "raison": "aucun robot ne dépose cette déclaration sur le site de la commune"
+      },
+      "occupation": {
+        "faitPar": "toi",
+        "geste": "déclarer l’occupant ou l’usage de chaque logement sur impots.gouv et valider"
+      },
+      "eReporting": {
+        "faitPar": "pasAuto",
+        "raison": "transmis par la plateforme agréée, pas par l’appli"
       }
     }
+  },
+  "declarations": {
+    "note": "Action 75 (22/12/2026) : chaque déclaration produite ou suivie par l'appli et ses échéances (ids ci-dessus). « preuve » = fichier qui la prépare ; absente = pas encore préparée par l'appli. Une nouvelle déclaration s'ajoute ici avec son échéance sourcée (test bloquant : tests/calendrier-obligations-2027.test.js).",
+    "liste": [
+      {
+        "formulaire": "2031",
+        "echeances": [
+          "liasse-lmnp-2026"
+        ],
+        "preuve": "api/_lmnp_liasse.js"
+      },
+      {
+        "formulaire": "2033",
+        "echeances": [
+          "liasse-lmnp-2026",
+          "liasse-fci-2026",
+          "liasse-chelsy-2026"
+        ],
+        "preuve": "api/_liasse_is.js"
+      },
+      {
+        "formulaire": "2065",
+        "echeances": [
+          "liasse-fci-2026",
+          "liasse-chelsy-2026"
+        ],
+        "preuve": "api/_liasse_is.js"
+      },
+      {
+        "formulaire": "2572",
+        "echeances": [
+          "solde-is-2026"
+        ],
+        "preuve": "api/_liasse_is.js"
+      },
+      {
+        "formulaire": "2571",
+        "echeances": [
+          "acomptes-is-fci-2027",
+          "acomptes-is-chelsy-2027"
+        ]
+      },
+      {
+        "formulaire": "CA3",
+        "echeances": [
+          "tva-fci-2027"
+        ]
+      },
+      {
+        "formulaire": "e-reporting",
+        "echeances": [
+          "ereporting-fci-2027",
+          "ereporting-chelsy-2027"
+        ]
+      },
+      {
+        "formulaire": "DAS2",
+        "echeances": [
+          "das2-fci-2026",
+          "das2-chelsy-2026"
+        ]
+      },
+      {
+        "formulaire": "2777",
+        "echeances": [
+          "2777-fci-2027",
+          "2777-chelsy-2027"
+        ]
+      },
+      {
+        "formulaire": "2561",
+        "echeances": [
+          "ifu-fci-2026",
+          "ifu-chelsy-2026"
+        ]
+      },
+      {
+        "formulaire": "AG",
+        "echeances": [
+          "approbation-fci-2026",
+          "approbation-chelsy-2026"
+        ],
+        "preuve": "api/_comptes_annuels.js"
+      },
+      {
+        "formulaire": "greffe",
+        "echeances": [
+          "greffe-fci-2026",
+          "greffe-chelsy-2026"
+        ],
+        "preuve": "api/_comptes_annuels.js"
+      },
+      {
+        "formulaire": "CFE",
+        "echeances": [
+          "cfe-2027",
+          "cfe-fci-2027",
+          "cfe-chelsy-2027"
+        ]
+      },
+      {
+        "formulaire": "taxe de séjour",
+        "echeances": [
+          "taxe-sejour-arles-2027",
+          "taxe-sejour-courbevoie-2027",
+          "taxe-sejour-saint-maurice-2027"
+        ]
+      },
+      {
+        "formulaire": "occupation",
+        "echeances": [
+          "occupation-2027"
+        ]
+      },
+      {
+        "formulaire": "2042",
+        "echeances": [
+          "revenus-2026"
+        ],
+        "preuve": "api/_avant_depot.js"
+      },
+      {
+        "formulaire": "2042 C PRO",
+        "echeances": [
+          "2042cpro-lmnp-2026"
+        ],
+        "preuve": "api/_lmnp_liasse.js"
+      },
+      {
+        "formulaire": "2044",
+        "echeances": [
+          "revenus-2026"
+        ],
+        "preuve": "api/_foncier.js"
+      },
+      {
+        "formulaire": "DRI",
+        "echeances": [
+          "revenus-2026",
+          "revenus-gerant-fci-2026"
+        ],
+        "preuve": "api/_dri3916.js"
+      },
+      {
+        "formulaire": "3916",
+        "echeances": [
+          "revenus-2026"
+        ],
+        "preuve": "api/_dri3916.js"
+      }
+    ]
   }
 }

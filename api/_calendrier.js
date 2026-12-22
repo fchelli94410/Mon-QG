@@ -60,6 +60,23 @@ export function jourOuvre(jour) {
   return iso(new Date(t));
 }
 
+// Action 75 (22/12/2026) : obligation due chaque mois au même jour (« regle » : « mensuelle »). « {mois} » dans « quoi » et « titreEcran »
+// est remplacé par le mois déclaré (le mois précédent). « mois » limite les mois de dépôt ; « faits » = { mois: date du dépôt }.
+// Règle mal écrite (jour, mois ou année) : l'échéance ressort sans date (contrôle « sansDate »), jamais une date inventée.
+const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+/** @param {any} e échéance de config/calendrier.json (regle « mensuelle ») @returns {any[]} */
+export function lignesMensuelles(e) {
+  const mois = e.mois === undefined ? NOMS_MOIS.map((_, i) => i + 1) : e.mois;
+  const entier = (/** @type {any} */ v, /** @type {number} */ min, /** @type {number} */ max) => Number.isInteger(v) && v >= min && v <= max;
+  if (!entier(e.annee, 2000, 2100) || !entier(e.jour, 1, 28) || !Array.isArray(mois) || !mois.length || !mois.every((m) => entier(m, 1, 12))) return [{ ...e, date: undefined }];
+  const debut = String(e.id).replace(new RegExp(`-${e.annee}$`), '');
+  return mois.map((/** @type {number} */ m) => {
+    const mm = String(m).padStart(2, '0'), periode = `${NOMS_MOIS[(m + 10) % 12]} ${m === 1 ? e.annee - 1 : e.annee}`;
+    const texte = (/** @type {string} */ t) => String(t).replaceAll('{mois}', periode);
+    return { ...e, id: `${debut}-${mm}-${e.annee}`, quoi: texte(e.quoi), ...(e.titreEcran ? { titreEcran: texte(e.titreEcran) } : {}), date: `${e.annee}-${mm}-${String(e.jour).padStart(2, '0')}`, fait: (e.faits || {})[m] || null };
+  });
+}
+
 // 06/12 (T12, Agenda 2) : « applicabilite » d'une échéance conditionnelle : « s'applique » (par défaut), « sans objet » ou
 // « à confirmer » ; les deux dernières portent leur « condition » et leur « raison » et peuvent n'avoir aucune date.
 const MOTIVEE = new Set(['sans objet', 'à confirmer']);
@@ -83,6 +100,7 @@ export function echeances(cal, aujourdhui, { perso, proche = 30, societes, donne
       alertes.push(...r.alertes);
       return r.lignes;
     }
+    if (e.regle === 'mensuelle') return lignesMensuelles(e);
     return [{ ...applicabiliteRecalculee(e, donnees, jourOuvre), ...(e.regle === 'liasse' ? { date: dateLiasse(e.annee) } : e.regle === 'soldeIS' ? { date: dateSoldeIS(e.annee) } : {}) }]; // 07/12 (T12, DC24) : « sans objet » recalculé sur les données de l'année
   });
   for (const [k, y] of Object.entries(perso || {})) {

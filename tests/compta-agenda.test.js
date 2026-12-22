@@ -236,7 +236,9 @@ test('D109 (M3) : bouton « Ouvrir impots.gouv » lu dans le calendrier, nouvel 
   const r = await calendrierDe('lmnp', { config: { CALENDRIER: CAL, PERSO: {}, SOCIETES_TENUES: [], PRENOM: 'X' }, auj: '2026-01-02' });
   const c = r.calendrier.find((x) => /^Payer la CFE 2026/.test(x.quoi));
   assert.deepEqual(c.lien, { texte: 'Ouvrir impots.gouv', url: 'https://www.impots.gouv.fr' });
-  assert.ok(r.calendrier.filter((x) => !/CFE/.test(x.quoi)).every((x) => !x.lien), 'les autres échéances : pas de lien');
+  const liens = new Set(CAL.echeances.filter((e) => (e.qui || []).includes('LMNP') && e.lien).map((e) => e.lien.url)); // action 75 : taxe de séjour et occupation ont aussi leur bouton
+  assert.ok(r.calendrier.filter((x) => /liasse/.test(x.quoi)).every((x) => !x.lien), 'une échéance sans lien dans la configuration : pas de lien');
+  assert.ok(r.calendrier.filter((x) => x.lien).every((x) => liens.has(x.lien.url)), 'aucun lien qui ne vienne pas de la configuration');
   const h = agenda({ id: 'lmnp' }, { annee: 2026, _photo: { calendrier: [c, { date: '2099-01-01', quoi: 'Autre' }] } }, ui);
   const carte = (t) => h.split('class="ag2-it').find((x) => x.includes(t)) || '';
   assert.match(carte('Payer la CFE'), /<a class="pill ag2-lien" href="https:\/\/www\.impots\.gouv\.fr" target="_blank" rel="noopener">Ouvrir impots\.gouv<\/a>/);
