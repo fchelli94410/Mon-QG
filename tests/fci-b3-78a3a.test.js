@@ -106,6 +106,7 @@ test('78a-3a-9 : ventesDuJeu : jeu absent, autre version, manques listés, copie
   assert.equal(r.lu, true);
   assert.deepEqual(r.factures.map((f) => [f.numero, f.aProuver]), [['101', null], ['100', null]], 'copie écartée ; « ordre » non bloquant');
   assert.equal(r.manques.length, 5);
+  assert.deepEqual([r.copies, r.sansNumeroDate], [1, 1], 'lot 78a-3c : copies et documents sans date comptés');
   assert.match(r.manques.join('|'), /sans n° ou sans date lue \(facture émise : date ambiguë/);
   // version sans date d'un n° qui a une autre version datée : la version datée est bloquée (« n° en double »)
   const r2 = await ventesDuJeu(2029, 'FCI', /** @type {any} */ (faits({ valeur: { ...v, docs: [v.docs[0], { doc: 'd5', texte_sha: 't', a_prouver: [] }] } }, { d1: fait('101', '2029-01-31'), d5: fait('101', null) })));

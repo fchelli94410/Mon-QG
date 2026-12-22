@@ -61,6 +61,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   return {
     ok: true, deja, ecritures: j.ecritures.length, lignesBanque: j.controles.lignes_banque.ecritures, lignesAttendues: j.controles.lignes_banque.attendu,
     equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
+    ...(j.controles.ventes ? { ventes: j.controles.ventes } : {}),
     ...(j.controles.arretes ? { arretes: { total: j.controles.arretes.total, controles: j.controles.arretes.controles, egaux: j.controles.arretes.egaux, nonControles: j.controles.arretes.non_controles.length } } : {}),
     refusees: j.controles.refusees.length, aProuver: j.controles.a_prouver.length, comptes: c.lignes.length, egaux: c.egaux, ecarts: c.ecarts, sansCause: c.sansCause,
     // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
