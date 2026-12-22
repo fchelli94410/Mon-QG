@@ -188,7 +188,7 @@
       "virement_interne": "580000",
       "annulation": "580000",
       "_annulation": "Virement rejeté et son annulation (statut « annulee » du classement, même compte, montants opposés au centime) : passés par le compte de transit 580000 (Plan de comptes du PCG : 58 virements internes), soldé à 0 ; le cabinet ne passe pas ces deux lignes.",
-      "ouverture": { "code": "AN", "lib": "A-nouveaux", "a_prouver": "à-nouveau = solde de clôture du FEC de l'exercice précédent ; décision d'affectation et liasse de l'exercice précédent non lues (action 32 ter)" },
+      "ouverture": { "code": "AN", "lib": "A-nouveaux", "an_solde_nul": true, "a_prouver": "à-nouveau = solde de clôture du FEC de l'exercice précédent ; décision d'affectation et liasse de l'exercice précédent non lues (action 32 ter)" },
       "plan_comptes": true,
       "comparaison": "a-comparer",
       "lignes_a_prouver": {
