@@ -204,9 +204,10 @@ const NEGATION = /aucun dividende n'a ete distribue au titre (?:des trois exerci
 // mots de distribution ou de prélèvement : liste 1 (toute résolution du modèle 1 ; décision d'affectation du modèle 2)
 const MOTS_1 = /dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart\w*|\bacomptes?\b|mise en paiement|\battribu\w*|\bpartag\w*|\brembours\w*/;
 // liste 2 (autres décisions du modèle 2, où « versé » et « prélevé » sont légitimes : conventions, rémunération)
-const MOTS_2 = /dividende|distribu|en paiement|\bacomptes?\b|\breserves?\b|report a nouveau|benefice|\bboni\b|\brepart\w*|\bpartag\w*|\battribu\w*|\brembours\w*|\bprelev\w*(?: [^ .]+){0,6} sur\b|decide[^.]{0,40}\b(?:verser|payer|virer|allouer|accorder)\b|reduction (?:de |du )capital/;
-// décision ou résolution non adoptée, reportée, annulée (« report à nouveau » n'est pas visé : « reporte » exige le « e »)
-const REJET = /rejet|refuse|\bnon adoptee?s?\b|pas (?:ete )?adoptee?s?\b|ajourn|\breporte(?:e|es|s)?\b|sursoi|surseoir|\bannulee?s?\b|\bretiree?s?\b/;
+const MOTS_2 = /dividende|distribu|en paiement|\bacomptes?\b|\breserves?\b|report a nouveau|benefice|\bboni\b|\brepart\w*|\bpartag\w*|\battribu\w*|\brembours\w*|\bprelev\w*[^.]{0,160}\bsur (?:la |les |le |l')?(?:prime|reserve|report|benefice|capital|compte|resultat)|\bdecide\b[^.]{0,200}\b(?:verser|payer|virer|allouer|accorder|restituer)\b|\bversements?\b|\b(?:sera|seront|serait|seraient) (?:verse|paye|vire|alloue|restitue)e?s?\b|prime d'emission|\brestitu\w*|\b(?:amorti\w*|redui\w*|reduction)\b (?:de |du |le )?capital/;
+// décision ou résolution non adoptée, reportée, annulée, différée… (« report à nouveau » n'est pas visé ; « reporté » sans accent
+// = « reporte » : « le solde est reporté » est refusé aussi, refus prudent voulu)
+const REJET = /rejet|refuse|\bnon (?:adoptee?|approuvee?)s?\b|pas (?:ete )?(?:adoptee?|approuvee?|prise?)s?\b|ajourn|\breporte(?:e|es|s)?\b|\breport de (?:cette|la|ladite) decision|sursoi|surseoir|\bannulee?s?\b|\bretiree?s?\b|\bdifferee?s?\b|\brenvoyee?s?\b|\bcaduque?s?\b|decision\w*[^.]{0,60}\babandonnee?s?\b|\bsuspendue?s?\b|condition suspensive/;
 /** réglages des deux modèles de PV (lot C2-AFF2) */
 const MODELES = {
   resolutions: { mot: 'resolution', fin: /^l'ordre du jour etant epuise\b/, finLib: '« L\'ordre du jour étant épuisé »', adoption: true, numeros: false, preambule: null,
@@ -250,6 +251,7 @@ function lirePv(texte, modele) {
   if (fins.length !== 1) { refus.push(`fin des ${titre}s non trouvée une seule fois (${M.finLib})`); return out; }
   const fin = fins[0];
   const TITRE = new RegExp(String.raw`^(${ORDINAUX.join('|')}|seconde|[a-z]+ieme) ${M.mot}$`);
+  const TITRE_DEBUT = new RegExp(String.raw`^(${ORDINAUX.join('|')}|seconde|[a-z]+ieme) ${M.mot}\b`);
   /** @type {string[][]} */ const blocs = [];
   /** @type {number[]} */ const numeros = [];
   /** @type {string[]} */ const avant = [];
@@ -259,7 +261,7 @@ function lirePv(texte, modele) {
     if (m) { blocs.push([]); numeros.push(m[1] === 'seconde' ? 2 : ORDINAUX.indexOf(m[1]) + 1); continue; }
     if (maj && (new RegExp(`${M.mot}$`).test(n) || (blocs.length && new RegExp(String.raw`\b${M.mot}s?\b`).test(n)))) { refus.push(`titre de ${titre} non reconnu (« ${t} »)`); continue; }
     // titre écrit en minuscules (« Quatrième décision ») : jamais absorbé par le bloc précédent
-    if (!maj && TITRE.test(n)) { refus.push(`titre de ${titre} non reconnu (« ${t} » en minuscules)`); continue; }
+    if (!maj && TITRE_DEBUT.test(n)) { refus.push(`titre de ${titre} non reconnu (« ${t} » en minuscules)`); continue; }
     if (blocs.length) blocs[blocs.length - 1].push(l); else avant.push(l);
   }
   const na = net(avant.join('\n'));
@@ -424,7 +426,7 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     const limite = new Date(maintenant).toISOString().slice(0, 10);
     /** @type {any[]} */ const bons = [];
     // lot C2-AFF2 : modèle du PV réglé par entité ; inconnu = à prouver (aucun repli)
-    const modele = (cfg && cfg.modele_pv) || 'resolutions';
+    const modele = cfg && cfg.modele_pv !== undefined ? cfg.modele_pv : 'resolutions';
     if (!['resolutions', 'decisions'].includes(modele)) ap.push(`PV : modèle de PV inconnu en config (« ${modele} »)`);
     for (const x of par.pv) {
       const d = (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '';

@@ -87,12 +87,13 @@ test('AFF2-3 : jeu : modèle choisi par la config ; modèle inconnu = à prouver
   const sha = (/** @type {Buffer} */ b) => createHash('sha256').update(b).digest('hex'), P = Buffer.from('%PDF pv décisions inventé');
   const nom = '2024-06-15 - PV décisions associé unique approbation comptes 2023 - Ex.pdf';
   const lu = { ...faitsPiece('jur', { texte: pv(), nom, id: nom, empreinte: sha(P) }), nom };
-  const cfg = (/** @type {any} */ m) => ({ siren_entite: '222333444', signes: [], signes_pv: [{ sha256: sha(P), date_vue: '2024-07-01', source: 'vue (inventé)' }], motifs: { pv: /^\d{4}-\d\d-\d\d - PV .*approbation comptes \d{4}\b.*\.pdf$/ }, ...(m ? { modele_pv: m } : {}) });
+  const cfg = (/** @type {any} */ m) => ({ siren_entite: '222333444', signes: [], signes_pv: [{ sha256: sha(P), date_vue: '2024-07-01', source: 'vue (inventé)' }], motifs: { pv: /^\d{4}-\d\d-\d\d - PV .*approbation comptes \d{4}\b.*\.pdf$/ }, ...(m !== undefined ? { modele_pv: m } : {}) });
   const j = (/** @type {any} */ m) => jeuPieces('jur', 'EX', 2024, [lu], new Date('2024-09-01T00:00:00Z'), [], cfg(m)).jeu[1];
   const ok = j('decisions');
   assert.ok(ok.pv_affectation); assert.equal(ok.pv_affectation.arrondi, 'euro'); assert.equal(ok.pv_affectation.affectations[0].integrale, true);
   assert.equal(j(undefined).pv_affectation, null); // modèle par défaut « résolutions » : ce PV est refusé
   const x = j('autre'); assert.equal(x.pv_affectation, null); assert.match(x.a_prouver.join(), /modèle de PV inconnu/);
+  assert.match(j('').a_prouver.join(), /modèle de PV inconnu/); // relecture 2 : modèle vide, aucun repli
   const r = /** @type {any} */ (reglagesPiece('EX', 2024, 'jur', { pieces: { EX: { racine: 'R', jur: { dossier: 'J', siren_entite: '1', pv: '^x$', modele_pv: 'decisions' } } } }));
   assert.equal(r.jur.modele_pv, 'decisions');
 });
@@ -140,4 +141,15 @@ test('AFF2-5 : relecture 1 (GRAVE, MOYEN) : fin au milieu, préambule, non-adopt
 test('AFF2-6 : relecture 1 (FAIBLE) : modele_pv qui n\'est pas un texte = transmis tel quel, donc modèle inconnu (aucun repli)', () => {
   const r = /** @type {any} */ (reglagesPiece('EX', 2024, 'jur', { pieces: { EX: { racine: 'R', jur: { dossier: 'J', siren_entite: '1', pv: '^x$', modele_pv: 2 } } } }));
   assert.equal(r.jur.modele_pv, '2');
+  const s = /** @type {any} */ (reglagesPiece('EX', 2024, 'jur', { pieces: { EX: { racine: 'R', jur: { dossier: 'J', siren_entite: '1', pv: '^x$', modele_pv: ['decisions'] } } } }));
+  assert.equal(s.jur.modele_pv, '["decisions"]');
+});
+
+test('AFF2-7 : relecture 2 (MOYEN, FAIBLE) : variantes de sortie d\'argent et de non-adoption, titre en minuscules suivi de « : » : refusés', () => {
+  const ref = (/** @type {string} */ t, /** @type {RegExp} */ re) => assert.match(lirePvDecisions(t).refus.join(' ; '), re);
+  for (const x of ['Il décide de prélever la somme totale de 4 000 euros sur la prime d\'émission.', 'Il décide le versement d\'une somme de 4 000 euros à son profit.', 'Une somme de 4 000 euros lui sera versée.', 'Il décide, après en avoir délibéré et sur proposition de la gérance et après lecture du rapport, de verser 4 000 euros.', 'Il décide de restituer les apports.', 'Il décide d\'amortir le capital.', 'Il décide de réduire le capital de 4 000 euros.']) // inventé
+    ref(pv({ dans4: `            ${x}\n` }), /distribution ou prélèvement/);
+  for (const x of ['Cette décision n\'est pas approuvée.', 'Cette décision n\'est pas prise.', 'Elle est différée.', 'Elle est renvoyée à une date ultérieure.', 'Elle est devenue caduque.', 'La décision est abandonnée.', 'Elle est suspendue.', 'Sous condition suspensive.', 'Le report de cette décision est acté.'])
+    ref(pv({ dans2: `            ${x}\n` }), /rejet/);
+  ref(pv({ autre: '            Cinquième décision : pouvoirs.\n' }), /minuscules/);
 });
