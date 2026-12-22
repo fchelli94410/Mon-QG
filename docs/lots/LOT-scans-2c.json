@@ -1,0 +1,12 @@
+{
+  "lot": "scans-2c",
+  "objet": "rouvrir un papier déjà répondu",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ba294d029fc6358a33981dc7e0a68b7895c17e6e",
+  "relu": "9d1819c5942edadac28a70e4a6ab690172ffdce0",
+  "rapport": "docs/lots/LOT-scans-2c-relecture.md",
+  "rapport_sha256": "0c3c5e528767d590d1907e5b69e720c8873f95ec678026a60536ae4e3dc12900"
+}
