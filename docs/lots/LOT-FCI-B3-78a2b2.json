@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a2b2",
+  "objet": "plus-value de cession des titres construite par l'appli depuis les paires cession-vente-achat lues (un seul achat candidat), prouvée par les lignes de banque reliées ; pièce du cabinet couverte si égale",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent af91d110646a62dd7 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6f7ce201ccbf107c3fafdd8781036bd77b49a331",
+  "relu": "3eadd72a1cbe300af0ac52daaef4c8b6e8800035",
+  "rapport": "docs/lots/LOT-FCI-B3-78a2b2-relecture.md",
+  "rapport_sha256": "a5d153000569ebb2bde00be2204e012ecdc7b1a180b38ad8a21b7ecb6a010181"
+}
