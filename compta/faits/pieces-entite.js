@@ -301,7 +301,7 @@ export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = []) {
         parCompte.set(v.reference, x); continue;
       }
       if (totaux[v.reference]) aProuver.push(`compte ${v.reference} imprimé deux fois`);
-      totaux[v.reference] = { debit: v.champs.debit, credit: v.champs.credit, solde: v.champs.solde, ...(typeof v.champs.lib === 'string' ? { lib: v.champs.lib } : {}) };
+      totaux[v.reference] = { debit: v.champs.debit, credit: v.champs.credit, solde: v.champs.solde, ...(typeof v.champs.lib === 'string' && v.champs.lib ? { lib: v.champs.lib } : {}) };
     }
     for (const { refus } of lus) for (const r of refus) aProuver.push(r.raison);
     if (!lus.length) aProuver.push('grand livre de l\'exercice absent');

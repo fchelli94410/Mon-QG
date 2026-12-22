@@ -33,7 +33,7 @@ const GL = [
   total('', '40,00', '-40,00') // inventé : total ≠ Σ écritures
 ].join('\n');
 
-test('GL2-1 : version v2 ; totaux et refus identiques à la lecture des totaux seule', () => {
+test('GL2-1 : version v3 (lot FCI-B2-3-3a-1 ; v2 = écritures) ; totaux et refus identiques à la lecture des totaux seule', () => {
   assert.equal(VERSIONS.gl, 'gl-entite-v3'); // lot FCI-B2-3-3a-1 : libellé du compte en plus
   const t = lireGrandLivre(GL);
   const f = faitsPiece('gl', { texte: GL, nom: 'gl.pdf', id: 'G', empreinte: 'a'.repeat(64) });
