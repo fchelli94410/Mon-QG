@@ -7,7 +7,7 @@
 // connue sous le nom du fichier : raisonEmpreinte de _verite.js) ; un montant contredit par le texte du PDF est refusé ;
 // un champ non lu = null ; une lecture peu sûre garde une confiance basse (l'écran la montre « à vérifier »).
 // Jamais : un papier de locataire (SEC2), une fiche classée à la main par l'utilisateur, un fichier hors de la liste suivie.
-import { depotSupabase, ficheDepuisIA, dateDePiece, SEUIL_CONFIANCE, LISIBLE, TABLE } from './_pieces.js';
+import { depotSupabase, ficheDepuisIA, dateDePiece, SEUIL_CONFIANCE, LISIBLE, TABLE, fichiersSuivis } from './_pieces.js';
 import { lignePiece } from './_compta_pieces.js';
 import { DOMAINES } from './_pieces_taux.js';
 import { estLocataire } from './_locataires.js';
@@ -26,14 +26,22 @@ export async function listeSuivie(domaine, an, depot) {
   return { v };
 }
 
+/** liste des fichiers suivis faite à la demande (sans IA) quand le robot de nuit ne l'a pas encore faite : outil ou année pas encore suivis @param {string} domaine @param {number} an @param {any} depot */
+async function faireListe(domaine, an, depot) {
+  const at = await (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access');
+  if (!at) throw new Error('OneDrive ne répond pas : liste des fichiers pas faite, réessaie');
+  await fichiersSuivis(at, { domaine, an, depot });
+}
+
 /**
  * Pièces à lire (outil pieces_a_lire, lecture seule) : fichiers lisibles sans fiche ou « à vérifier » de l'écran /pieces.
  * Chaque fichier vient avec son chemin OneDrive (pour lire_piece_jointe) et les cases possibles de son bien.
- * @param {{ domaine?: string, an?: any, etat?: string, depuis?: number }} a @param {any} [depot]
+ * @param {{ domaine?: string, an?: any, etat?: string, depuis?: number }} a @param {any} [depot] @param {typeof faireListe} [faire]
  */
-export async function piecesALire(a = {}, depot = depotSupabase()) {
+export async function piecesALire(a = {}, depot = depotSupabase(), faire = faireListe) {
   const domaine = String(a.domaine || 'lmnp'), an = anDe(a.an);
-  const l = await listeSuivie(domaine, an, depot);
+  let l = await listeSuivie(domaine, an, depot);
+  if (l.erreur && DOMAINES.includes(domaine) && Number.isInteger(an) && an >= 2015 && an <= 2100) { await faire(domaine, an, depot); l = await listeSuivie(domaine, an, depot); }
   if (l.erreur) return { erreur: l.erreur };
   const v = l.v, vus = new Set();
   const lisibles = v.fichiers.filter((f) => f && f.id && LISIBLE.test(String(f.nom || '')) && !vus.has(f.id) && vus.add(f.id));

@@ -22,14 +22,14 @@ import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
 import { controleInterets } from './prets-interets.js';
 
-export const VERSION_LIASSE = 'liasse-6'; // lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
+export const VERSION_LIASSE = 'liasse-7'; // lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-6 = action 27 : case 195 lue sur les tableaux de prêt ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
 export const HORS_LOT_LIASSE = [
-  '2031, 2031 bis, 2033-E, F, G et 2042 C PRO : pas des chiffres de la tenue (identification, valeur ajoutée, composition du capital, report sur la déclaration du foyer)',
+  '2033-E, F, G et 2042 C PRO : pas des chiffres de la tenue (identification, valeur ajoutée, composition du capital, report sur la déclaration du foyer)',
   'état 39 C par bien : absent des liasses déposées (un seul état pour l’ensemble)',
   'version d’origine de la liasse 2025 (déposée le 29/05/2026) : remplacée par la version du 02/12/2026, dont l’accusé de dépôt est lu',
-  '2033-A : à-nouveaux de l’an dernier non reconstruits depuis la banque (chaque case « a-prouver ») ; capital restant dû des tableaux de prêts (contrôle 156) et part à plus d’un an (195) pas encore rangés en base',
+  '2033-A : à-nouveaux de l’an dernier non reconstruits depuis la banque (chaque case « a-prouver »)',
   '2033-C : immobilisations d’avant l’exercice non prouvées par leurs pièces (tableau du cabinet recalculé au lot 25 : « lu-cabinet »)',
   'seuil d’immobilisation et durées sourcés, inventaire, charges à payer ; quote-part Saint-Maurice (question à Franck)',
 ];

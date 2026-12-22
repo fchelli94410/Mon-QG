@@ -191,26 +191,27 @@ const NON_PRO = /^(7a|7b|I-(cotisations|autres|total)-(benefice|deficit))$/;
  *  - résultat (lignes 1, 3, 4) : report de la 2033-B (370 / 372) ; le statut suit celui de la case reportée ;
  *  - BIC non professionnels (7a, 7b, cadre I) : 0 si le résultat est 0, sinon dépend du statut du loueur (action 61) : à prouver ;
  *  - régime : accusé de dépôt ; exercice : année civile ; tout le reste : lu sur la liasse déposée, sans autre preuve (« lu-cabinet »).
- * @param {{ an: number, jeu: any, b: any[], accuse: { ok: boolean }, plusRecentes: string[], jugeSha: string | null }} e
- *   jeu = valeur du jeu « f2031 » (null = pas encore lu) ; b = cases de la 2033-B ; jugeSha = empreinte de la plaquette jugée
+ * @param {{ an: number, jeu: any, b: any[], accuse: { ok: boolean }, plusRecentes: string[], jugeSha: string | null, panne?: boolean }} e
+ *   panne = lecture du jeu en échec ; jeu = valeur du jeu « f2031 » (null = pas encore lu) ; b = cases de la 2033-B ; jugeSha = empreinte de la plaquette jugée
  */
-export function casesF2031({ an, jeu, b, accuse, plusRecentes, jugeSha }) {
+export function casesF2031({ an, jeu, b, accuse, plusRecentes, jugeSha, panne }) {
   const doc = jeu && Array.isArray(jeu.docs) && jeu.docs.length === 1 ? String(jeu.docs[0].doc) : '';
   // la 2031 lue doit venir de la plaquette jugée elle-même (même empreinte), sinon rien n'est comparé
   const meme = !!jugeSha && String(doc).split(':')[1] === jugeSha;
   const cases = meme && Array.isArray(jeu.cases) ? /** @type {CaseLue[]} */ (jeu.cases) : lire2031('', an).cases;
-  const raison = meme ? null : jeu ? '2031 lue sur une autre plaquette que la liasse jugée' : '2031 déposée pas encore lue (robot « Journal de banque »)';
+  const raison = meme ? null : panne ? 'lecture de la 2031 en base en panne : relancer le robot « Classement »' : jeu ? '2031 lue sur une autre plaquette que la liasse jugée' : '2031 déposée pas encore lue (robot « Journal de banque »)';
   const B = new Map((b || []).map((x) => [x.case, x]));
   return cases.map((c) => {
     const st = [], causes = [];
     /** @type {number | string | null} */ let calcule = null;
+    /** @type {number | null} */ let prouve = null; // montant prouvé au journal de la case reportée (null = aucune écriture ou non prouvé)
     const ref = REPORTS[c.case] ? B.get(REPORTS[c.case]) : null;
     if (REPORTS[c.case]) {
-      if (ref && Number.isInteger(ref.cabinet)) { calcule = ref.cabinet; st.push(ref.statut); causes.push({ cause: `report de la case ${REPORTS[c.case]} de la 2033-B` }); }
+      if (ref && Number.isInteger(ref.cabinet)) { calcule = ref.cabinet; prouve = Number.isInteger(ref.prouve_centimes) ? ref.prouve_centimes : null; st.push(ref.statut); causes.push({ cause: `report de la case ${REPORTS[c.case]} de la 2033-B` }); }
       else { st.push('a-prouver'); causes.push({ cause: `case ${REPORTS[c.case]} de la 2033-B non calculée` }); }
     } else if (NON_PRO.test(c.case)) {
       const x = B.get('370'), y = B.get('372');
-      if (x && y && x.cabinet === 0 && y.cabinet === 0) { calcule = 0; st.push(x.statut, y.statut); causes.push({ cause: 'résultat fiscal nul (370 et 372 de la 2033-B) : rien à reporter, que le loueur soit professionnel ou non' }); }
+      if (x && y && x.cabinet === 0 && y.cabinet === 0) { calcule = 0; prouve = x.prouve_centimes === 0 && y.prouve_centimes === 0 ? 0 : null; st.push(x.statut, y.statut); causes.push({ cause: 'résultat fiscal nul (370 et 372 de la 2033-B) : rien à reporter, que le loueur soit professionnel ou non' }); }
       else { st.push('a-prouver'); causes.push({ cause: 'report selon le statut du loueur (CGI art. 155, IV ; jeu « statutbic »)' }); }
     } else if (c.type === 'date') { calcule = c.case === 'exercice-ouvert' ? `0101${an}` : `3112${an}`; st.push('lu-cabinet'); causes.push({ cause: 'année civile' }); }
     else { st.push('lu-cabinet'); causes.push({ cause: 'lu sur la liasse déposée ; aucune autre preuve dans l\'appli' }); }
@@ -218,7 +219,7 @@ export function casesF2031({ an, jeu, b, accuse, plusRecentes, jugeSha }) {
     if (raison || c.illisible) { st.push('illisible'); causes.push({ cause: raison || c.illisible }); }
     else if (!accuse.ok || plusRecentes.length) st.push('juge-a-verifier');
     else if (calcule !== null && calcule !== juge) st.push('correspondance-a-verifier');
-    return { formulaire: c.formulaire, case: c.case, libelle: c.libelle, cabinet: calcule, juge, statut: pire(st), causes, nb_causes: causes.length };
+    return { formulaire: c.formulaire, case: c.case, libelle: c.libelle, cabinet: calcule, prouve_centimes: prouve, juge, statut: pire(st), causes, nb_causes: causes.length };
   });
 }
 
@@ -237,7 +238,8 @@ export function ajouter2031(ent, e) {
  * @param {any} fx faits (api/_faits.js) ou null @param {number} an @param {any} ent @param {Omit<Parameters<typeof casesF2031>[0], 'an' | 'jeu'>} e
  */
 export async function brancher2031(fx, an, ent, e) {
-  const j = fx ? await fx.jeuActif('f2031', an).catch(() => null) : null;
-  ajouter2031(ent, { ...e, an, jeu: j ? j.valeur : null });
+  let panne = false;
+  const j = fx ? await fx.jeuActif('f2031', an).catch(() => { panne = true; return null; }) : null;
+  ajouter2031(ent, { ...e, an, jeu: j ? j.valeur : null, panne });
   return j ? j.cle : null;
 }
