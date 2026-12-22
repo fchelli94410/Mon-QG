@@ -6,6 +6,8 @@
 //     une ligne de l'exercice = UNE écriture dans le journal de son compte : compte bancaire ↔ compte de SA règle (config) ;
 //     le statut (reliee / a-prouver + raison) est porté par la jambe de contrepartie ; la jambe bancaire est prouvée par le relevé ;
 //     aux, auxLib, preuve, lettrage de la ligne (facultatifs) passent sur la jambe de contrepartie (règlement d'une facture lettré) ;
+//     contre (facultatif, lot C2-SCI-B) : compte de contrepartie choisi par l'appelant pour cette ligne (nom imprimé dans le libellé),
+//     à la place du compte de la règle ; un numéro de compte, sinon la ligne est refusée ;
 //     ligne sans règle, ou règle sans compte unique (null) → compte d'attente 471 (PCG art. 944-47 : imputation incertaine) ;
 //   - ouvertures : à-nouveaux (compte, aux facultatif, débit, crédit), une écriture au 1er jour de l'exercice ;
 //   - od et pieces : écritures déjà calculées à N jambes (journal, date, pièce, libellé, source, lignes avec aux facultatif, statut) ;
@@ -37,6 +39,11 @@ export function controlerConfigJournal(c) {
   for (const [id, j] of Object.entries(c.journaux || {})) if (!j || !/^[A-Z0-9]{2,6}$/.test(j.code || '')) err.push(`journaux.${id} : code attendu`);
   for (const id of Object.keys(c.comptes || {})) if (!(c.journaux || {})[id]) err.push(`journaux.${id} : journal absent`);
   for (const [id, n] of Object.entries(c.contreparties || {})) if (n !== null && !num(n)) err.push(`contreparties.${id} : numéro de compte ou null attendu`);
+  if (c.compte_libelle !== undefined) { // lot C2-SCI-B
+    const t = c.compte_libelle;
+    if (!t || !Array.isArray(t.regles) || !t.regles.length || !t.regles.every((/** @type {any} */ r) => Object.hasOwn(c.contreparties || {}, r))) err.push('compte_libelle.regles : règles de contreparties attendues');
+    if (!t || !t.noms || !Object.keys(t.noms).length || !Object.entries(t.noms).every(([k, n]) => /^[A-Z0-9][A-Z0-9 ]{2,}$/.test(k) && num(n))) err.push('compte_libelle.noms : nom en majuscules → numéro de compte attendu');
+  }
   return err;
 }
 
@@ -69,6 +76,7 @@ export function construireJournal({ an, cfg, lignes = [], ouvertures = [], od = 
     if (!l.regle) contre = cfg.attente;
     else if (!Object.prototype.hasOwnProperty.call(cfg.contreparties || {}, l.regle)) throw new Error(`règle « ${l.regle} » sans contrepartie en config`);
     else contre = cfg.contreparties[l.regle] || cfg.attente;
+    if (l.contre !== undefined && l.contre !== null) { if (!/^\d{6,}$/.test(String(l.contre))) throw new Error(`ligne « ${l.id} » : compte de contrepartie illisible`); contre = String(l.contre); }
     const m = Math.abs(l.montant), entre = l.montant > 0;
     const statut = l.statut === 'reliee' || l.statut === 'annulee' ? 'reliee' : 'a-prouver';
     brutes.push({ journal: jr.code, journalLib: jr.lib || jr.code, date: l.date, piece: l.id, lib: String(l.libelle || '').slice(0, 200), source: l.id, origine: 'banque',

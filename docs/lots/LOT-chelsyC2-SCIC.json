@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-SCIC",
+  "objet": "Quotes-parts des SCI au journal depuis les comptes annuels lus (jeu sci-<e>), à prouver tant que le rattachement n'est pas tranché",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet (relectures 1 et 2)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d2b8bdc6dda228ae2ecad2e227148e503ee4b43c",
+  "relu": "4ebfe69243797c8b49ca5404cb0657b96e8965bc",
+  "rapport": "docs/lots/LOT-chelsyC2-SCIC-relecture.md",
+  "rapport_sha256": "e2404ba6e10790047bbb8e479946bc5dae10221619a41eafffa632bcb041062a"
+}

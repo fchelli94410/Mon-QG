@@ -62,7 +62,7 @@ function appelSimule(/** @type {string[]} */ vus) {
 }
 
 test('C2-2a4b-4 : robot : liasse dans les sortes ; sans réglage = sautée (code 0), autre sorte sans réglage = erreur', async () => {
-  assert.deepEqual(SORTES, ['gl', 'dat', 'fac', 'not', 'liasse']);
+  assert.deepEqual(SORTES, ['gl', 'dat', 'fac', 'not', 'liasse', 'sci']); // sci : lot C2-SCI-A
   /** @type {string[]} */ const vus = [], log = [];
   assert.equal(await journalEntite(2029, 'CHELSY', appelSimule(vus), (m) => log.push(m), CFG), 0);
   assert.ok(vus.includes('op=piecesentite&an=2029&entite=CHELSY&sorte=liasse'));

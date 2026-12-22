@@ -44,11 +44,17 @@
       },
       "alternatives": {
         "512200": ["508000"],
-        "455001": ["267000"]
+        "455001": ["267000"],
+        "455000": ["267000"],
+        "455002": ["267000"],
+        "655000": ["661000"]
       },
       "comptes_a_prouver": {
         "512200": "dépôt à terme : sous-compte 512 si retrait anticipé possible, 508 sinon ; convention du DAT non rangée",
-        "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée"
+        "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée",
+        "455000": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
+        "455002": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
+        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-quotes-parts-sci sans verdict d'expert-comptable"
       },
       "od": {
         "produit_interets": "768000",
@@ -161,6 +167,11 @@
         "alias": {
           "CAPEX": "FCAPEX"
         }
+      },
+      "_compte_libelle": "Lot C2-SCI-B (22/12/2026) : contrepartie d'un remboursement de compte courant par une SCI = compte courant de CETTE SCI, choisi par son nom imprimé dans le libellé du relevé (« Virement SCI <nom> | rembcc… »). Comptes 455000 / 455001 / 455002 = comptes courants par SCI du grand livre 2025 du cabinet et du FEC 2024 (à-nouveaux). Aucun nom ou plusieurs = 471000, à prouver. La règle de classement (config/classement-entites.json › chelsy-avances) reste inchangée.",
+      "compte_libelle": {
+        "regles": ["chelsy-avances"],
+        "noms": { "LES TROIS M": "455000", "LES 3 M": "455000", "LE TRIDENT": "455001", "FREERIDERS": "455002" }
       }
     }
   },
@@ -173,7 +184,7 @@
       "motif": "^\\d{9}FEC{an}1231\\.txt$"
     }
   },
-  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1, fac = factures d'honoraires du fournisseur datées de N ou N+1 : lot Chelsy-37b) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1). Lot Chelsy-37e : « not » = relevé de compte du notaire (dossier juridique). Lot FCI-B2-0 (22/12/2026, accord du coordinateur) : FCI = grand livre seul (dossier 217, nom « <date de dépôt> - Grand livre comptable - … (GD LIVRE <an> …).pdf »), rangé par le robot « Journal de banque » de l'entité tant que fec.FCI est absent (compta/preuves/charger.mjs › rangerGrandLivre).",
+  "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1, fac = factures d'honoraires du fournisseur datées de N ou N+1 : lot Chelsy-37b) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1). Lot Chelsy-37e : « not » = relevé de compte du notaire (dossier juridique). Lot FCI-B2-0 (22/12/2026, accord du coordinateur) : FCI = grand livre seul (dossier 217, nom « <date de dépôt> - Grand livre comptable - … (GD LIVRE <an> …).pdf »), rangé par le robot « Journal de banque » de l'entité tant que fec.FCI est absent (compta/preuves/charger.mjs › rangerGrandLivre). Lot C2-SCI-A (22/12/2026) : « sci » = comptes annuels de l'exercice de chaque SCI dont l'entité est associée (id = celui de od.sci.liste, SIREN de la SCI comparé au SIRET imprimé, chemin complet depuis la racine du OneDrive) ; siren_entite = config/chelsy.json › identite.siren (test).",
   "pieces": {
     "FCI": {
       "racine": "02 - Activités Professionnelles/21.FCI",
@@ -203,6 +214,14 @@
       "liasse": {
         "dossier": "223 - Bilans et impôts",
         "motif": "^{an} - Bilan - .+\\.pdf$"
+      },
+      "sci": {
+        "siren_entite": "535049019",
+        "liste": [
+          { "id": "sci-1", "siren": "533577706", "chemin": "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif", "motif": "^{an} - Bilan - Les3M\\.pdf$" },
+          { "id": "sci-2", "siren": "504931528", "chemin": "01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif", "motif": "^{an} - Plaquette Fideliance - LeTrident\\.pdf$" },
+          { "id": "sci-3", "siren": "532430808", "chemin": "01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif", "motif": "^{an} - Bilan - Freeriders\\.pdf$" }
+        ]
       }
     }
   }
