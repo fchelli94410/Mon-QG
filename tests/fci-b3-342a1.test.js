@@ -149,3 +149,30 @@ test('342a1-15 pas de faux refus : dépens « n\'y avoir lieu », « sauvegarde 
   const b = lireJugement(ENTETE() + 'PAR CES MOTIFS\nOuvre une procédure de liquidation judiciaire simplifiée à l\' égard de la SARL EXEMPLE\nNomme le liquidateur.\n');
   assert.deepEqual([b.refus, b.procedure, b.siren_debiteur], [[], 'liquidation', '732829320']);
 });
+
+// ---- relecture du code 2 (« non ») : chaque erreur trouvée devient un test
+test('342a1-16 RCS d\'un autre intervenant après le débiteur sans RCS propre : refus', () => {
+  for (const tiers of ['REQUERANT\nBANQUE Y SA\nRCS VILLE : 552100554', 'CREANCIER POURSUIVANT\nURSSAF\nRCS VILLE : 552100554', 'Représentée par sa présidente la SAS AUTRE\nRCS VILLE : 552100554']) {
+    const r = lireJugement(ENTETE('26 Août 2025', `SARL EXEMPLE 1 rue X\n${tiers}`) + DISPO_LJ);
+    assert.equal(r.siren_debiteur, null, tiers); assert.match(r.refus.join(), /SIREN du débiteur/, tiers);
+  }
+});
+
+test('342a1-17 dénomination suivie d\'autre chose qu\'une adresse (« SARL EXEMPLE 2 ») : refus ; virgule puis adresse : lu', () => {
+  assert.equal(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE 2\nRCS VILLE : 552100554') + DISPO_LJ).siren_debiteur, null);
+  assert.equal(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE, 1 rue X\nVILLE\nRCS VILLE : 732829320') + DISPO_LJ).siren_debiteur, '732829320');
+});
+
+test('342a1-18 tournures conditionnelles ou demandes : refus', () => {
+  for (const d of ['Dit que faute de règlement, le tribunal statuera et prononce la liquidation judiciaire de la SARL EXEMPLE.', 'Dit mal fondée la demande visant à ce que\nLe tribunal prononce la liquidation judiciaire de la SARL EXEMPLE.']) {
+    const r = lireJugement(ENTETE() + 'PAR CES MOTIFS\n' + d + '\n');
+    assert.equal(r.procedure, null, d);
+  }
+});
+
+test('342a1-19 même empreinte sous deux noms dont un à la mauvaise date : raison pour ce nom', () => {
+  const a = docJ(SHA('a'), '2025-08-26 - Jugement liquidation - X.pdf'), a2 = docJ(SHA('a'), '2025-08-27 - Jugement liquidation copie - X.pdf');
+  const j = jeuJur([a, a2], 2025, CFG, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
+  assert.equal(j.procedures.lus.length, 0);
+  assert.ok(j.procedures.a_prouver.some((x) => /2025-08-27.*date du nom/.test(x)));
+});

@@ -342,6 +342,12 @@ export function champsPv(r) {
   return c;
 }
 
+/** Lot FCI-B3-34-2a1 (relecture 2) : après la dénomination, seule une adresse (numéro + voie) est admise. */
+const ADRESSE = /^,? +\d+(?: ?(?:bis|ter))?,? (?:rue|av|avenue|bd|boulevard|place|pl|chemin|allee|route|rte|quai|impasse|cours|square|parvis|voie|zi|za|zac|lieu-dit)\b/;
+/** Ligne de suite d'adresse : majuscules, chiffres, ponctuation simple, sans forme de société ni rôle d'un autre intervenant. @param {string} l */
+const SUITE_ADRESSE = (l) => l.length <= 40 && /^[0-9A-ZÀ-Ý' .,-]+$/.test(l) && !/\b(SA|SAS|SASU|SARL|EURL|SCI|SNC|SELARL|SCP|SELAS|GIE)\b/.test(l)
+  && !/requerant|creancier|represent|banque|urssaf|presid|presence|mandataire|administrat|liquidat|juge|tribunal|greffe|avocat|tresor|impots|debiteur/.test(net(l));
+
 /** Clé de Luhn d'un SIREN (9 chiffres). @param {string} s */
 const luhn = (s) => /^\d{9}$/.test(s) && [...s].reverse().reduce((t, c, i) => { let d = Number(c) * (i % 2 ? 2 : 1); if (d > 9) d -= 9; return t + d; }, 0) % 10 === 0;
 
@@ -374,11 +380,17 @@ export function lireJugement(texte, maintenant = new Date()) {
   if (k < 0) refus.push('dispositif « PAR CES MOTIFS » absent : procédure non lue');
   else {
     // clauses du dispositif : lignes recollées puis coupées aux virgules et points-virgules de fin de décision
-    const clauses = lignes.slice(k + 1).join('\n').split(/[;,]\s*\n|\.\s*\n|\n(?=[A-ZÉÈ][a-zéèêàâç]+ )/).map((c) => net(c).replace(/\s+/g, ' ').trim()).filter((c) => c.length);
+    // relecture 2 : une ligne sans ponctuation finale continue sur la suivante, sauf si celle-ci ouvre une décision (verbe du dispositif)
+    /** @type {string[]} */ const brut = [];
+    for (const l of lignes.slice(k + 1)) {
+      const nouvelle = !brut.length || /[.,;:]$/.test(brut[brut.length - 1]) || /^(Nomme|Maintient|Fixe|Dit|Ordonne|Met|Constate|D[ée]signe|Prononce|Ouvre|Convertit|Rejette|Refuse|Infirme|Rappelle|D[ée]boute|Renvoie|Sursoit|Annule|Le tribunal,?$)/.test(l);
+      if (nouvelle) brut.push(l); else brut[brut.length - 1] += ` ${l}`;
+    }
+    const clauses = brut.join('\n').split(/[;,]\s*\n|\.\s*\n|\n/).map((c) => net(c).replace(/\s+/g, ' ').trim()).filter((c) => c.length);
     const vise = clauses.filter((c) => /(liquidation|redressement) judiciaire|procedure de sauvegarde|insuffisance d'actif/.test(c) && !/^(vu|dit que les depens|fixe a|nomme|maintient|met fin a la mission)/.test(c));
     /** @type {{ p: 'liquidation' | 'redressement', nom: string }[]} */ const trouves = [];
     for (const c of vise) {
-      if (/\b(rejette|deboute|refuse|infirme|rappelle|annule|sursoit|renvoie|tendant|qui prononce|qui ouvre)\b|pas lieu|n'y a |n'y avoir/.test(c)) { refus.push('dispositif : décision sur la procédure non affirmative (rejet, renvoi, rappel ou infirmation)'); continue; }
+      if (/\b(rejette|deboute|refuse|infirme|rappelle|annule|sursoit|renvoie|tendant|qui prononce|qui ouvre|dit que|statuera|faute de|demande|visant|mal fonde)\b|pas lieu|n'y a |n'y avoir/.test(c)) { refus.push('dispositif : décision sur la procédure non affirmative (rejet, renvoi, rappel ou infirmation)'); continue; }
       if (/procedure de sauvegarde/.test(c)) { refus.push('procédure de sauvegarde : non lue par ce lecteur'); continue; }
       if (/insuffisance d'actif/.test(c)) { refus.push('clôture pour insuffisance d\'actif : non lue par ce lecteur'); continue; }
       const de = '(?:de la |de l\'|du |de )';
@@ -404,9 +416,15 @@ export function lireJugement(texte, maintenant = new Date()) {
       const id = d >= 0 ? net(lignes[d + 1] || '') : '';
       const reste = id.startsWith(nom) ? id.slice(nom.length) : null;
       if (d < 0) refus.push('SIREN du débiteur non lu (ligne « DEBITEUR » absente)');
-      else if (reste === null || !(reste === '' || /^ +\d/.test(reste))) refus.push('SIREN du débiteur non lu (identification du débiteur différente de la dénomination du dispositif)');
+      else if (reste === null || !(reste === '' || ADRESSE.test(reste))) refus.push('SIREN du débiteur non lu (identification du débiteur différente de la dénomination du dispositif, ou suivie d\'autre chose qu\'une adresse)');
       else {
-        const ss = [...new Set(lignes.slice(d + 2, d + 5).filter((l) => /^RCS\b/.test(l)).flatMap((l) => [...l.matchAll(/:\s*(\d{9}|\d{3} \d{3} \d{3})(?!\d)/g)].map((m) => m[1].replace(/ /g, ''))))];
+        // relecture 2 : RCS pris sur la PREMIÈRE ligne « RCS … » après l'identification, les lignes entre les deux devant être une
+        // suite d'adresse (majuscules, chiffres, sans forme de société ni rôle) ; tout autre intervenant arrête la lecture
+        /** @type {string[]} */ let ss = [];
+        for (let i = d + 2; i < Math.min(lignes.length, d + 6); i++) {
+          if (/^RCS\b/.test(lignes[i])) { ss = [...new Set([...lignes[i].matchAll(/:\s*(\d{9}|\d{3} \d{3} \d{3})(?!\d)/g)].map((m) => m[1].replace(/ /g, '')))]; if (/^RCS\b/.test(lignes[i + 1] || '')) ss = ['deux lignes RCS']; break; }
+          if (!SUITE_ADRESSE(lignes[i])) break;
+        }
         if (ss.length !== 1 || !luhn(ss[0])) refus.push('SIREN du débiteur non lu (absent, double ou clé fausse)');
         else siren = ss[0];
       }
