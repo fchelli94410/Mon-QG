@@ -486,7 +486,7 @@ export function acquisitionsLmnp(e) {
   try { fec = elements(fecBrut); } catch { illisible = true; }
   const journauxOuverture = lire(joBrut, []), biens = lire(biensBrut, []), quotePart = qpBrut === undefined ? undefined : lire(qpBrut, [null]), actes = lire(actesBrut, []);
   const lignes = lire(lignesBrut, []), pieces = lire(piecesBrut, []), liens = lire(liensBrut, []), lignesGerant = lire(gerantBrut, []);
-  // M4 et lot A23a : preuves données = complétude (FEC compris) et ouverture recalculées ici ; preuves ET entrées toutes faites = ambigu (entree-illisible)
+  // M4 et lot A23a : preuves données = complétude (FEC compris : fecComplet reçu ignoré) et ouverture recalculées ici ; preuves ET entrées toutes faites = ambigu (entree-illisible)
   const ambigu = preuves !== undefined && [relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouvBrut].some((v) => v !== undefined);
   if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut, fecComplet } = entreesDesPreuves(lire(preuves, null), { an, fec, journauxOuverture }));
   const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg, fecComplet, lire(ouvBrut, null));

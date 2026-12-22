@@ -436,8 +436,8 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });
         l.f2031_jeu = await brancher2031(faitsDe(depot), an, ent, { b: l.cases, accuse: acc, plusRecentes: jg ? jg.plus_recentes || [] : [], jugeSha: jg ? jg.sha256 : null }); fusionnerLiasse(l, ent, acc); // lot A-5c-2 : cases de la 2031 déposée
         // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée) ; A-5a-3 : acquisitions (action 23)
-        const FL = await import('../compta/preuves/fin-lmnp.js'), pa = jp ? jp.page_2033a || null : null;
-        l.fin_lmnp = await FL.finLmnpSur({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, pieces, liens, precA: pa, pages, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan });
+        const FL = await import('../compta/preuves/fin-lmnp.js'), pa = jp ? jp.page_2033a || null : null, plusRecentes = jg ? jg.plus_recentes || [] : [];
+        l.fin_lmnp = await FL.finLmnpSur({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, pieces, liens, precA: pa, pages, plusRecentes, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan });
         await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, prets_sig: jr ? jr.sig || null : null, ...l });
         const rl = await depot.etatLire(`base-liasse:${an}`);
         if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');

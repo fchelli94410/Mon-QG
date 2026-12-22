@@ -32,7 +32,7 @@ export function ouverturePrise(o, an, cfg) {
  * Entrées des acquisitions recalculées depuis les preuves. Jamais d'exception : preuves illisibles = tout « à prouver ».
  * @param {any} p { releves: valeur du jeu « releves », gerants: { id: valeur du jeu }, sources: sources de gérant (config), biens: ids des
  *   biens de l'entité, declarations: déclarations par bien, ouverture: { reglesBilan, fecPrec, pagePrec },
- *   fec: { pages: pages du juge de l'exercice, regles: config/liasse_is.json }, suivis?: comptes suivis (tests) }
+ *   fec: { pages: pages du juge de l'exercice, regles: config/liasse_is.json, plusRecentes: liasses plus récentes connues }, suivis?: comptes suivis (tests) }
  * @param {{ an: number, fec: any[] | null, journauxOuverture: any }} e
  * @returns {{ relevesCompletsJusquau: string | null, comptesRendusCompletsJusquau: string | null, sansGerant: boolean, ouverture: any, fecComplet: boolean, completude: any }}
  */
@@ -44,7 +44,8 @@ export function entreesDesPreuves(p, { an, fec, journauxOuverture }) {
   let ouverture = null;
   try { ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan: Array.isArray(o.reglesBilan) ? o.reglesBilan : [], fecPrec: o.fecPrec ?? null, pagePrec: o.pagePrec ?? null }); }
   catch { ouverture = null; }
-  const f = q.fec && typeof q.fec === 'object' ? q.fec : {};
-  const fc = fecComplet({ an, fec, journauxOuverture, ouvertureProuvee: ouverturePrise(ouverture, an, CFG_ALL.acquisitions).prouve, pages: f.pages ?? null, regles: f.regles ?? null });
+  /** @type {any} */ let f = {};
+  try { f = q.fec && typeof q.fec === 'object' ? { pages: q.fec.pages, regles: q.fec.regles, plusRecentes: q.fec.plusRecentes } : {}; } catch { f = {}; } // illisible : non complet
+  const fc = fecComplet({ an, fec, journauxOuverture, ouvertureProuvee: ouverturePrise(ouverture, an, CFG_ALL.acquisitions).prouve, pages: f.pages ?? null, regles: f.regles ?? null, plusRecentes: f.plusRecentes });
   return { relevesCompletsJusquau: rel.date, comptesRendusCompletsJusquau: cr.date, sansGerant: cr.sans_gerant === true, ouverture, fecComplet: fc.complet, completude: { releves: rel, comptes_rendus: cr, fec: fc } };
 }

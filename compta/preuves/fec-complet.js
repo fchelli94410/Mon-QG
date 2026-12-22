@@ -9,7 +9,8 @@
 //  4. ouverture prouvée égale à la clôture de l'an dernier (acquisitions-preuves.js › ouverturePrise) ;
 //  5. chaque case de la liasse lue par le juge (2033-A, 2033-B jusqu'au résultat, 2033-C) égale à l'euro à la même case calculée sur le
 //     FEC (api/_liasse_is.js, seul calcul des cases) : c'est elle qui voit les dernières écritures ou un journal entier manquants.
-//     Case imprimée vide = 0 (lecteurs du juge) ; case illisible ou page absente = non lue, jamais égale.
+//     Case imprimée vide = 0 (lecteurs du juge) ; case illisible ou page absente = non lue, jamais égale. Une liasse plus récente
+//     connue de l'appli (juge plus_recentes) = « liasse-plus-recente » : l'ancienne ne juge plus rien (même règle que liasse.js).
 // Une date qui recule dans un journal est comptée, sans bloquer (une saisie tardive ne retire aucune écriture).
 // Limite (config completude.fec.limite), rangée avec le résultat : « égal par case » ne dit rien d'un compte seul.
 // Jamais d'exception : panne ou entrée hostile = non complet (« controle-en-panne »). Raisons = liste fermée de la config.
@@ -20,7 +21,8 @@ import { lireLignesCodes, lireColonnes, RANGEES_ACTIF, RANGEES_2033C, CODES_PASS
 import { lireCases2033B, arrondiEuro, PRODUITS, CHARGES } from './liasse.js';
 import { centimesIS, centimesAnnexes } from '../../api/_liasse_is.js';
 
-const CFG = createRequire(import.meta.url)('../../config/fin-lmnp.json').acquisitions.completude.fec;
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/fin-lmnp.json').acquisitions.completude.fec;
 export const VERSION_FEC_COMPLET = /** @type {string} */ (CFG.version);
 const NUMERO = /^[1-9]\d*$/;
 // 169 = « dont » (ni un solde de classe 1 à 5 à part, ni une case du total) ; 495 à 499 = renvois de la 2033-C sans compte
@@ -29,6 +31,15 @@ const CODES_B = [...PRODUITS, '232', ...CHARGES, '264', '270', '280', '290', '29
 
 /** numéros d'une suite : de 1 à N sans trou @param {Set<number>} s */
 const sansTrou = (s) => s.size > 0 && Math.max(...s) === s.size;
+
+const MAX_MANQUANTS = 50;
+/** premiers numéros absents d'une suite de 1 à son plus grand numéro @param {Set<number>} s @param {string} prefixe @returns {string[]} */
+function manquants(s, prefixe) {
+  /** @type {string[]} */ const out = [];
+  let attendu = 1;
+  for (const n of [...s].sort((a, b) => a - b)) { for (; attendu < n && out.length < MAX_MANQUANTS; attendu++) out.push(`${prefixe}${attendu}`); attendu = n + 1; }
+  return out;
+}
 
 /** suite des numéros (contrôle 2), équilibre (3) et dates @param {any[]} lignes lignes lues, dans l'ordre du fichier @param {Set<string>} raisons */
 function ecritures(lignes, raisons) {
@@ -45,14 +56,18 @@ function ecritures(lignes, raisons) {
   /** @type {Map<string, Set<number>>} */ const journaux = new Map();
   for (const e of es) journaux.set(e.journal, (journaux.get(e.journal) || new Set()).add(e.n));
   const parFichier = !deuxJournaux && sansTrou(tous), parJournal = es.length > 0 && [...journaux.values()].every(sansTrou);
-  if (es.length && !parFichier && !parJournal) raisons.add(deuxJournaux && sansTrou(tous) ? 'numero-en-double' : 'numero-manquant');
+  // ni l'une ni l'autre suite : un numéro commun à deux journaux est un doublon de la suite unique ; un numéro absent partout manque
+  const suivie = parFichier || parJournal;
+  if (!suivie && deuxJournaux) raisons.add('numero-en-double');
+  if (!suivie && es.length && !sansTrou(tous)) raisons.add('numero-manquant');
+  const absents = suivie ? [] : deuxJournaux ? [...journaux].flatMap(([j, s]) => manquants(s, `${j} `)).slice(0, MAX_MANQUANTS) : manquants(tous, '');
   if (es.some((e) => e.dates.size > 1)) raisons.add('numero-en-double');
   let recule = 0;
   for (const j of journaux.keys()) {
     const ds = es.filter((e) => e.journal === j).sort((a, b) => a.n - b.n).map((e) => [...e.dates].sort()[0]);
     recule += ds.filter((d, i) => i > 0 && d < ds[i - 1]).length;
   }
-  return { nombre: es.length, recule, numerotation: parFichier ? 'fichier' : parJournal ? 'journal' : null };
+  return { nombre: es.length, recule, absents, numerotation: parFichier ? 'fichier' : parJournal ? 'journal' : null };
 }
 
 /** cases de la liasse lue comparées à l'euro à celles du FEC (contrôle 5) @param {any[]} lignes @param {number} an @param {string[]} jo @param {any} pages @param {any} regles @param {Set<string>} raisons */
@@ -77,16 +92,16 @@ function cloture(lignes, an, jo, pages, regles, raisons) {
 }
 
 /**
- * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], ouvertureProuvee: boolean, pages: Record<string, string> | null, regles: any }} e
+ * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], ouvertureProuvee: boolean, pages: Record<string, string> | null, regles: any, plusRecentes?: any[] }} e
  *   lignes du FEC de l'exercice (jeu rangé en entier, contrôlé par api/_compta_base.js › lignesFec) ; pages du juge de l'exercice ;
- *   regles : config/liasse_is.json
- * @returns {{ version: string, complet: boolean, raisons: string[], numerotation: string | null, compte: Record<string, number>, ecarts: any[], non_lues: any[], limite: string }}
+ *   regles : config/liasse_is.json ; plusRecentes : liasses plus récentes connues (juge plus_recentes)
+ * @returns {{ version: string, complet: boolean, raisons: string[], numerotation: string | null, compte: Record<string, number>, numeros_manquants: string[], ecarts: any[], non_lues: any[], limite: string }}
  */
 export function fecComplet(e) {
   /** @type {Set<string>} */ const raisons = new Set();
-  let ec = { nombre: 0, recule: 0, numerotation: /** @type {string | null} */ (null) }, cl = { comparees: 0, ecarts: /** @type {any[]} */ ([]), nonLues: /** @type {any[]} */ ([]) }, nb = 0;
+  let ec = { nombre: 0, recule: 0, absents: /** @type {string[]} */ ([]), numerotation: /** @type {string | null} */ (null) }, cl = { comparees: 0, ecarts: /** @type {any[]} */ ([]), nonLues: /** @type {any[]} */ ([]) }, nb = 0;
   try {
-    const { an, fec, journauxOuverture, ouvertureProuvee, pages, regles } = e;
+    const { an, fec, journauxOuverture, ouvertureProuvee, pages, regles, plusRecentes = [] } = e;
     if (!Number.isSafeInteger(an) || !Array.isArray(fec) || !fec.length) raisons.add('fec-absent');
     else {
       nb = fec.length;
@@ -94,10 +109,11 @@ export function fecComplet(e) {
       if (lignes.length !== lues.length) raisons.add('ligne-illisible');
       if (lignes.some((l) => !l.date.startsWith(`${an}-`))) raisons.add('ligne-hors-exercice');
       if (ouvertureProuvee !== true) raisons.add('ouverture-non-prouvee');
+      if (!Array.isArray(plusRecentes) || plusRecentes.length) raisons.add('liasse-plus-recente');
       ec = ecritures(lignes, raisons);
       cl = cloture(lignes, an, journauxOuverture, pages, regles, raisons);
     }
   } catch { raisons.add('controle-en-panne'); }
   return { version: VERSION_FEC_COMPLET, complet: raisons.size === 0, raisons: [...raisons].sort(), numerotation: ec.numerotation,
-    compte: { lignes: nb, ecritures: ec.nombre, dates_en_arriere: ec.recule, cases_comparees: cl.comparees }, ecarts: cl.ecarts, non_lues: cl.nonLues, limite: CFG.limite };
+    compte: { lignes: nb, ecritures: ec.nombre, dates_en_arriere: ec.recule, cases_comparees: cl.comparees }, numeros_manquants: ec.absents, ecarts: cl.ecarts, non_lues: cl.nonLues, limite: CFG.limite };
 }

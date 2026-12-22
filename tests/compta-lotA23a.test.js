@@ -58,11 +58,17 @@ test('A23a-1 : FEC suivi, équilibré, ouverture prouvée, liasse égale par cas
 });
 
 test('A23a-2 : suite des numéros : trou, départ à 2, numéro à deux dates ou deux journaux, numéro illisible', () => {
-  non({ fec: sauf(3) }, 'numero-manquant');
+  assert.deepEqual(non({ fec: sauf(3) }, 'numero-manquant').numeros_manquants, ['3']);
+  assert.deepEqual(voir().numeros_manquants, []);
   non({ fec: FEC.map((x) => ({ ...x, ecriture: String(Number(x.ecriture) + 1) })) }, 'numero-manquant');
   non({ fec: FEC.map((x) => (x.compte === '681120' ? { ...x, date: `${AN}-12-30` } : x)) }, 'numero-en-double');
   // deux écritures équilibrées sous le même n° 4, dans deux journaux, aucun trou dans la suite du fichier
   non({ fec: [...FEC, l(AN, 'OD', 4, '05-01', '614000', 100, 0), l(AN, 'OD', 4, '05-01', '108000', 0, 100)] }, 'numero-en-double');
+  // numéro commun à deux journaux et trou ailleurs : les deux raisons
+  const r = non({ fec: [...sauf(3), l(AN, 'OD', 4, '05-01', '614000', 100, 0), l(AN, 'OD', 4, '05-01', '108000', 0, 100)] }, 'numero-en-double', 'numero-manquant');
+  assert.ok(r.numeros_manquants.includes('AC 1'));
+  // très grand numéro : liste bornée, jamais une boucle sans fin
+  assert.equal(non({ fec: FEC.map((x) => (x.ecriture === '5' ? { ...x, ecriture: '9007199254740991' } : x)) }, 'numero-manquant').numeros_manquants.length, 50);
   for (const n of [null, undefined, '', '03', '3a', ' 3', '3.0', '0', '-3', 3.5, '99999999999999999999']) non({ fec: FEC.map((x) => (x.ecriture === '3' ? { ...x, ecriture: n } : x)) }, 'numero-illisible');
 });
 
@@ -80,6 +86,16 @@ test('A23a-4 : dernière écriture absente (aucun trou) = refusée par la liasse
   assert.deepEqual([...new Set(r.ecarts.map((/** @type {any} */ e) => e.formulaire))].sort(), ['2033-A', '2033-B', '2033-C']);
   // un seul formulaire différent suffit
   for (const [f, k] of [['2033-A', '156'], ['2033-B', '242'], ['2033-C', '492']]) assert.deepEqual(non({ pages: pagesDe(FEC, AN, { [f]: { [k]: 7777 } }) }, 'cloture-differente').ecarts.map((/** @type {any} */ e) => e.case), [k]);
+  // égalité à l'euro, sans tolérance ; actif, passif, résultat, tableau des immobilisations
+  for (const [f, k, v] of /** @type {[string, string, number][]} */ ([['2033-A', '030', 2050], ['2033-A', '028', 10612], ['2033-B', '242', 700], ['2033-C', '492', 612]])) {
+    assert.equal(voir({ pages: pagesDe(FEC, AN, { [f]: { [k]: v } }) }).complet, true, `${k} : valeur du FEC`);
+    for (const d of [1, -1]) non({ pages: pagesDe(FEC, AN, { [f]: { [k]: v + d } }) }, 'cloture-differente');
+  }
+  // dernière écriture entre deux immobilisations (même case de l'actif) : vue par la 2033-C seule
+  const plus = [...FEC, l(AN, 'OD', 6, '12-31', '213500', 200000, 0), l(AN, 'OD', 6, '12-31', '218400', 0, 200000)];
+  assert.deepEqual([...new Set(non({ pages: pagesDe(plus, AN) }, 'cloture-differente').ecarts.map((/** @type {any} */ e) => e.formulaire))], ['2033-C']);
+  // liasse plus récente connue : l'ancienne ne juge plus
+  non({ plusRecentes: ['plaquette inventée'] }, 'liasse-plus-recente'); non({ plusRecentes: 'x' }, 'liasse-plus-recente');
 });
 
 test('A23a-5 : écriture déséquilibrée refusée même si le fichier est équilibré', () => {
@@ -90,6 +106,7 @@ test('A23a-5 : écriture déséquilibrée refusée même si le fichier est équi
 
 test('A23a-6 : ouverture non prouvée, ligne illisible ou hors exercice, FEC vide ou absent', () => {
   non({ ouverture: null }, 'ouverture-non-prouvee');
+  for (const v of [1, 'true', null]) assert.ok(voir({ ouvertureProuvee: v }).raisons.includes('ouverture-non-prouvee'), 'seul true compte');
   non({ ouverture: { ...OUV, compteurs: { ...OUV.compteurs, juges_par_case: 1 } } }, 'ouverture-non-prouvee');
   non({ fec: [...FEC, null] }, 'ligne-illisible');
   non({ fec: FEC.map((x) => (x.compte === '614000' ? { ...x, debit: 700.5 } : x)) }, 'ligne-illisible');
@@ -107,6 +124,8 @@ test('A23a-7 : liasse : page absente ou case illisible = non lue, jamais égale 
 
 test('A23a-8 : compte sans case, règles absentes ou entrée hostile : non complet, jamais une exception', () => {
   non({ regles: { ...REGLES, resultat: REGLES.resultat.filter((/** @type {any} */ x) => !x.p.some((/** @type {string} */ p) => '614000'.startsWith(p))) } }, 'compte-sans-case');
+  const f = [...FEC, l(AN, 'OD', 6, '12-31', '218400', 100, 0), l(AN, 'OD', 6, '12-31', '389900', 0, 100)];
+  assert.ok(non({ fec: f, regles: { ...REGLES, bilan: REGLES.bilan.filter((/** @type {any} */ x) => !x.p.some((/** @type {string} */ p) => '389900'.startsWith(p))) } }, 'compte-sans-case'), 'compte de bilan sans case');
   non({ regles: null }, 'controle-en-panne');
   non({ fec: new Proxy([], { get() { throw new Error('piège'); } }) }, 'controle-en-panne');
   assert.equal(fecComplet(/** @type {any} */ (null)).complet, false);
@@ -134,6 +153,10 @@ test('A23a-10 : entreesDesPreuves calcule fecComplet depuis les preuves (ouvertu
   // le contrôle recalcule : autres pages = manquement ; preuve absente = non complet
   assert.ok(controlerAcquisitions(r, { ...a, preuves: preuves({ fec: { pages: null, regles: REGLES } }) }).length > 0);
   assert.ok(acquisitionsLmnp({ ...a, preuves: preuves({ fec: undefined }) }).raisons.includes('fec-non-complet'));
+  // ouverture recalculée non prouvée (aucun FEC de l'an dernier) : non complet ; accesseur piégé : non complet, jamais une exception
+  const o = entreesDesPreuves(preuves({ ouverture: { reglesBilan: REGLES.bilan, fecPrec: null, pagePrec: null } }), { an: AN, fec: FEC, journauxOuverture: JO });
+  assert.equal(o.fecComplet, false); assert.deepEqual(o.completude.fec.raisons, ['ouverture-non-prouvee']);
+  assert.equal(entreesDesPreuves(preuves({ fec: { get pages() { throw new Error('piège'); } } }), { an: AN, fec: FEC, journauxOuverture: JO }).fecComplet, false);
   // « complet » donné par l'appelant avec des preuves qui ne le prouvent pas : jamais repris
   assert.ok(acquisitionsLmnp({ ...a, fecComplet: true, preuves: preuves({ fec: undefined }) }).raisons.includes('fec-non-complet'));
 });
@@ -146,9 +169,26 @@ test('A23a-11 : finLmnpBase : même résultat pour les acquisitions et les cessi
   assert.equal(f.completude.fec.complet, true, JSON.stringify(f.completude.fec));
   assert.ok(!f.acquisitions.raisons.includes('fec-non-complet')); assert.ok(!f.cessions.raisons.includes('fec-non-complet'));
   assert.ok(f.sources.versions.includes(VERSION_FEC_COMPLET));
+  const h = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...e, plusRecentes: ['plaquette inventée'] })));
+  assert.deepEqual(h.completude.fec.raisons, ['liasse-plus-recente']);
   const g = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...e, pages: null, fecComplet: true })));
   assert.equal(g.completude.fec.complet, false);
   assert.ok(g.acquisitions.raisons.includes('fec-non-complet')); assert.ok(g.cessions.raisons.includes('fec-non-complet'));
+});
+
+test('A23a-13 : banque vide, partielle ou des seuls débits : jamais « complète », donc jamais « aucune cession »', async () => {
+  const { finLmnpBase } = await import('../compta/preuves/fin-lmnp.js');
+  const { banqueDuJeu } = await import('../compta/preuves/completude.js');
+  const jeu = { complet: true, comptes: [{ compte: 'x-courant', banque: 'X', solde_ouverture: 1000, solde_31_12: 900 }] }; // inventé
+  const debit = { id: 'd', compte: 'X', date: `${AN}-02-01`, montant: -600, libelle: 'INVENTE' }, credit = { id: 'c', compte: 'X', date: `${AN}-03-01`, montant: 500, libelle: 'INVENTE' };
+  assert.equal(banqueDuJeu(jeu, [debit, credit]), true);
+  for (const ls of [[], [debit], [credit], null, [debit, { ...credit, compte: 'Y' }], [debit, credit, null], [debit, { ...credit, montant: '500' }]]) assert.equal(banqueDuJeu(jeu, ls), false, JSON.stringify(ls));
+  for (const v of [null, {}, { comptes: [] }, { comptes: [{ ...jeu.comptes[0], solde_31_12: null }] }, { comptes: [jeu.comptes[0], jeu.comptes[0]] }]) assert.equal(banqueDuJeu(v, [debit, credit]), false);
+  const fx = { jeuActif: async (/** @type {string} */ r, /** @type {number} */ an) => (r === 'fec' && an === AN - 1 ? { cle: 'jp', valeur: { doc: 'dp', lignes: PREC.length } } : r === 'releves' ? { cle: 'jr', valeur: jeu } : null), faitsDuDoc: async () => PREC.map((v) => [v.cle, v]) };
+  const e = { fx, an: AN, fec: FEC, pieces: [], liens: [], precA: preuves().ouverture.pagePrec, pages: PAGES, journauxOuverture: JO, reglesBilan: REGLES.bilan, biens: {}, biensLmnp: [], quotePartLmnp: [], declarationsGerants: {} };
+  const f = async (/** @type {any[]} */ lignes) => /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...e, lignes }))).cessions;
+  for (const ls of [[], [debit]]) { const c = await f(ls); assert.equal(c.statut, 'a-prouver'); assert.deepEqual(c.raisons, ['banque-non-complete']); }
+  assert.deepEqual((await f([debit, credit])).raisons, []);
 });
 
 test('A23a-12 : aucun calcul de case dans le module (une seule source) et aucun montant rendu', () => {

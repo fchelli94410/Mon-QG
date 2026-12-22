@@ -120,3 +120,21 @@ export function comptesRendusJusquau(jeux, sources, an, couverture) {
   if (sans.length) return non(`source(s) sans compte rendu chaîné prouvé (ou absente de la config) : ${sans.join(', ')}`, par);
   return { date: /** @type {string} */ (Object.values(par).sort()[0]), sans_gerant: false, raison: null, par_source: par, par_bien: parBien };
 }
+
+/**
+ * Lot A23a (MOYEN 1 de sa relecture) : les lignes de banque reçues sont celles des relevés du jeu : pour chaque compte du jeu, somme des
+ * lignes (centimes) = solde au 31/12 − solde d'ouverture ; aucune ligne d'un compte hors du jeu. Une banque vide, partielle ou des seuls
+ * débits n'est donc jamais « complète ». Ne se verrait pas : des lignes absentes d'un même compte dont la somme est nulle.
+ * @param {any} valeur valeur du jeu « releves » @param {any} lignes lignes de banque classées de l'exercice ({ compte: banque, montant })
+ */
+export function banqueDuJeu(valeur, lignes) {
+  const cs = valeur && Array.isArray(valeur.comptes) ? valeur.comptes : [];
+  if (!cs.length || !Array.isArray(lignes)) return false;
+  /** @type {Map<string, number>} */ const sommes = new Map(), noms = cs.map((/** @type {any} */ c) => c && c.banque);
+  if (noms.some((/** @type {any} */ b) => typeof b !== 'string' || !b) || new Set(noms).size !== noms.length) return false;
+  for (const l of lignes) {
+    if (!l || !noms.includes(l.compte) || !Number.isSafeInteger(l.montant)) return false;
+    sommes.set(l.compte, (sommes.get(l.compte) || 0) + l.montant);
+  }
+  return cs.every((/** @type {any} */ c) => Number.isSafeInteger(c.solde_31_12) && Number.isSafeInteger(c.solde_ouverture) && (sommes.get(c.banque) || 0) === c.solde_31_12 - c.solde_ouverture);
+}
