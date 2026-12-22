@@ -1,6 +1,6 @@
 // Lot A-5a-2b1, action 24 (feuille de route LMNP 2025 : clôture ; le lot A-5a-2b, refusé par sa 2e relecture, est découpé en
 // A-5a-2b1 et A-5a-2b2, règle des 2 relectures au plus). Tests écrits AVANT le code (compta/preuves/regularisation.js).
-// Données inventées (dépôt public). Ce lot : 418 (séjours finis non versés) et 1688 (intérêts courus) + comparaison au FEC +
+// Données inventées (dépôt public). Ce lot : 418 (séjours finis non versés) et 1648 (intérêts courus) + comparaison au FEC +
 // contrôle bloquant ; 401, 408 et 486 marqués « non traités dans ce lot » (jamais égaux). Règle : tout séjour ou échéance fourni
 // qui n'entre dans aucun cas prévu = cause, jamais « egal » 0 en silence.
 import { test } from 'node:test';
@@ -13,8 +13,8 @@ import { construireJournal } from '../compta/faits/journal.js';
 const CFG = createRequire(import.meta.url)('../config/fin-lmnp.json').regularisation;
 // définition des comptes (PCG) non lue : tout élément est « à prouver » ; les cas nominaux injectent une config où elle serait lue
 const LU = { ...CFG, comptes_source_lue: true };
-// lot A-5a-2b2 : les cinq comptes sont traités ; le marquage « non traité » reste testé sur une config limitée à 418 et 1688
-const LU1 = { ...LU, comptes_traites: ['418', '1688'] };
+// lot A-5a-2b2 : les cinq comptes sont traités ; le marquage « non traité » reste testé sur une config limitée à 418 et 1648
+const LU1 = { ...LU, comptes_traites: ['418', '1648'] };
 const fec = [
   { cle: 'a1', journal: 'OD', date: '2025-12-31', compte: '418100', libelle: 'PAR NUITEE BXVILLA', debit: 45600, credit: 0 }, // inventé
   { cle: 'a2', journal: 'OD', date: '2025-12-31', compte: '706000', libelle: 'PAR NUITEE BXVILLA', debit: 0, credit: 45600 }, // inventé
@@ -39,7 +39,7 @@ const avecCause = (/** @type {any} */ c, /** @type {string} */ r, /** @type {any
 test('A-5a-2b1 : version, cinq comptes, 401/408/486 non traités dans ce lot (jamais égaux, raison fermée)', () => {
   const r = regularisationLmnp({ ...base, cfg: LU1 });
   assert.equal(r.version, VERSION_REGULARISATION); assert.equal(r.version, CFG.version);
-  assert.deepEqual(r.comptes.map((/** @type {any} */ x) => x.compte), ['401', '408', '418', '486', '1688']);
+  assert.deepEqual(r.comptes.map((/** @type {any} */ x) => x.compte), ['401', '408', '418', '486', '1648']);
   for (const c of ['401', '408', '486']) {
     const x = cpt(r, c);
     assert.equal(x.statut, 'ecart'); assert.ok(rs(x).includes('non-traite-ce-lot')); assert.equal(x.elements.length, 0); assert.equal(x.appli, 0);
@@ -60,7 +60,8 @@ test('A-5a-2b1 : définition des comptes non lue (config réelle) : tout éléme
   assert.equal(CFG.comptes_source_lue, false);
   const e = el(r, '418', 's1');
   assert.equal(e.statut, 'a-prouver'); assert.ok(e.raisons.includes('definition-source-non-lue'));
-  assert.ok(r.comptes.every((/** @type {any} */ c) => c.appli === 0 && c.statut === 'ecart'));
+  // lot A24a1 : définition du 1648 lue dans le plan de comptes officiel (config › comptes.1648.source_lue), les autres pas encore
+  assert.ok(r.comptes.every((/** @type {any} */ c) => (c.compte === '1648' || c.appli === 0) && c.statut === 'ecart'));
 });
 
 test('A-5a-2b1 : 418 jamais apparié par le montant seul', () => {
@@ -109,8 +110,8 @@ test('A-5a-2b1 : deux séjours ou deux échéances de même clé : à prouver (c
   const r = regularisationLmnp({ ...base, sejours: [sejours[0], { ...sejours[0], net: 100 }] }); // inventé
   assert.ok(avecCause(cpt(r, '418'), 'cle-en-double', { cle: 's1' })); assert.equal(cpt(r, '418').elements.length, 0);
   const e = regularisationLmnp({ ...base, echeances: [echeances[0], echeances[1], { ...echeances[1], interets: 1 }] });
-  assert.ok(avecCause(cpt(e, '1688'), 'cle-en-double', { cle: 'e1' })); assert.equal(cpt(e, '1688').elements.length, 0);
-  assert.ok(avecCause(cpt(e, '1688'), 'echeance-31-12-absente', { pret: 'pret-x' }));
+  assert.ok(avecCause(cpt(e, '1648'), 'cle-en-double', { cle: 'e1' })); assert.equal(cpt(e, '1648').elements.length, 0);
+  assert.ok(avecCause(cpt(e, '1648'), 'echeance-31-12-absente', { pret: 'pret-x' }));
 });
 
 test('A-5a-2b1 : bien en quote-part non prouvée : 418 à prouver', () => {
@@ -118,18 +119,19 @@ test('A-5a-2b1 : bien en quote-part non prouvée : 418 à prouver', () => {
   assert.ok(el(s, '418', 's1').raisons.includes('quote-part-a-prouver'));
 });
 
-test('A-5a-2b1 : 1688 = intérêts lus de l\'échéance qui couvre le 31/12, courus au prorata (à prouver)', () => {
-  const c = cpt(regularisationLmnp(base), '1688');
+test('A-5a-2b1 : 1648 = intérêts lus de l\'échéance qui couvre le 31/12, courus au prorata (à prouver)', () => {
+  const nonLu = { ...LU, comptes: { ...LU.comptes, 1648: { ...LU.comptes['1648'], prorata_lu: false } } };
+  const c = cpt(regularisationLmnp({ ...base, cfg: nonLu }), '1648');
   // 26 jours (06/12 → 31/12) sur 31 (06/12 → 05/01) : 3100 × 26 / 31 = 2600
   assert.equal(c.elements.length, 1);
   assert.equal(c.elements[0].montant, 2600); assert.equal(c.elements[0].statut, 'a-prouver'); assert.ok(c.elements[0].raisons.includes('prorata-source-non-lue'));
   assert.equal(c.statut, 'ecart');
   const r = regularisationLmnp({ ...base, echeances: [{ ...echeances[1], interets: '31' }] });
-  assert.ok(avecCause(cpt(r, '1688'), 'echeance-illisible', { cle: 'e1' }));
+  assert.ok(avecCause(cpt(r, '1648'), 'echeance-illisible', { cle: 'e1' }));
 });
 
-test('A-5a-2b1 : 1688 : prêt fourni sans échéance qui couvre le 31/12 = cause par prêt, jamais « egal » 0', () => {
-  const t = (/** @type {any} */ o) => cpt(regularisationLmnp({ ...base, fec: fec0, cfg: { ...LU, prorata: { ...LU.prorata, lue: true } }, ...o }), '1688');
+test('A-5a-2b1 : 1648 : prêt fourni sans échéance qui couvre le 31/12 = cause par prêt, jamais « egal » 0', () => {
+  const t = (/** @type {any} */ o) => cpt(regularisationLmnp({ ...base, fec: fec0, cfg: { ...LU, prorata: { ...LU.prorata, lue: true } }, ...o }), '1648');
   // tableau tronqué au 05/12 (échéance suivante absente)
   const tr = t({ echeances: [echeances[0]] });
   assert.equal(tr.statut, 'ecart'); assert.ok(avecCause(tr, 'echeance-31-12-absente', { pret: 'pret-x' }));
@@ -158,14 +160,14 @@ test('A-5a-2b1 : 1688 : prêt fourni sans échéance qui couvre le 31/12 = cause
 test('A-5a-2b1 : sources omises (undefined ET null) : source-non-fournie, jamais 0 deviné', () => {
   for (const v of [undefined, null]) {
     assert.ok(rs(cpt(regularisationLmnp({ ...base, sejours: v }), '418')).includes('source-non-fournie'));
-    assert.ok(rs(cpt(regularisationLmnp({ ...base, echeances: v }), '1688')).includes('source-non-fournie'));
-    assert.ok(rs(cpt(regularisationLmnp({ ...base, prets: v }), '1688')).includes('source-non-fournie'));
+    assert.ok(rs(cpt(regularisationLmnp({ ...base, echeances: v }), '1648')).includes('source-non-fournie'));
+    assert.ok(rs(cpt(regularisationLmnp({ ...base, prets: v }), '1648')).includes('source-non-fournie'));
     const q = regularisationLmnp({ ...base, quotePart: v });
     assert.ok(q.comptes.every((/** @type {any} */ c) => c.statut !== 'egal'));
   }
   const { sejours: _s, echeances: _e, prets: _p, ...sans } = base;
   const o = regularisationLmnp(/** @type {any} */ (sans));
-  for (const c of ['418', '1688']) assert.ok(rs(cpt(o, c)).includes('source-non-fournie'), c);
+  for (const c of ['418', '1648']) assert.ok(rs(cpt(o, c)).includes('source-non-fournie'), c);
 });
 
 test('A-5a-2b1 : FEC absent, vide ou illisible, journaux d\'ouverture absents : raison, jamais « egal »', () => {
@@ -203,7 +205,7 @@ test('A-5a-2b1 : écritures produites passées par le moteur commun du journal (
   const j = construireJournal({ an: 2025, cfg, od: r.od });
   assert.equal(j.controles.refusees.length, 0); assert.equal(j.controles.equilibre, true);
   assert.equal(j.balance['418100'].solde, 45600);
-  assert.equal(j.balance['168800'].solde, -2600);
+  assert.equal(j.balance['164800'].solde, -2600);
   // aucun 2e moteur de journal
   const src = readFileSync(new URL('../compta/preuves/regularisation.js', import.meta.url), 'utf8');
   assert.ok(!/numero|balance\s*\[|genererFEC/.test(src));
@@ -213,8 +215,8 @@ test('A-5a-2b1 : TEST BLOQUANT : chaque compte = FEC au centime ou écart avec c
   const r = regularisationLmnp(base);
   assert.deepEqual(controlerRegularisation(r, base), []);
   const casse = (/** @type {(x: any) => void} */ f) => { const x = structuredClone(r); f(x); return controlerRegularisation(x, base); };
-  assert.ok(casse((x) => { cpt(x, '1688').statut = 'egal'; }).length > 0);
-  assert.ok(casse((x) => { cpt(x, '1688').causes = []; }).length > 0);
+  assert.ok(casse((x) => { cpt(x, '1648').statut = 'egal'; }).length > 0);
+  assert.ok(casse((x) => { cpt(x, '1648').causes = []; }).length > 0);
   assert.ok(casse((x) => { cpt(x, '418').causes.push({ raison: 'inventee' }); }).length > 0);
   assert.ok(casse((x) => { cpt(x, '418').causes.push({ raison: 'constructor' }); }).length > 0, 'nom hérité d\'Object jamais pris pour une raison');
   assert.ok(casse((x) => { cpt(x, '418').elements[0].piece = null; }).length > 0, 'élément prouvé sans pièce');
@@ -246,7 +248,7 @@ const PL = { ...LU, prorata: { ...LU.prorata, lue: true } };
 test('2b1 relecture G1 : quote-part absente ou null, séjour ou échéance sans bien : élément à prouver, ligne od comprise', () => {
   for (const quotePart of [undefined, null]) {
     const r = regularisationLmnp({ ...base, quotePart, cfg: PL });
-    for (const [c, k] of [['418', 's1'], ['1688', 'e1']]) {
+    for (const [c, k] of [['418', 's1'], ['1648', 'e1']]) {
       const e = el(r, c, k);
       assert.equal(e.statut, 'a-prouver', `${c} ${quotePart}`); assert.ok(e.raisons.includes('quote-part-a-prouver'));
       const o = odDe(r, `regul-${c}-${k}`);
@@ -256,23 +258,23 @@ test('2b1 relecture G1 : quote-part absente ou null, séjour ou échéance sans 
   const sb = regularisationLmnp({ ...base, sejours: [{ ...sejours[0], bien: undefined }] });
   assert.equal(el(sb, '418', 's1').statut, 'a-prouver'); assert.ok(el(sb, '418', 's1').raisons.includes('bien-non-lu'));
   const eb = regularisationLmnp({ ...base, cfg: PL, echeances: [echeances[0], { ...echeances[1], bien: '' }] });
-  assert.ok(el(eb, '1688', 'e1').raisons.includes('bien-non-lu'));
-  // quote-part appliquée au 1688 : bien du prêt en quote-part non prouvée = à prouver
+  assert.ok(el(eb, '1648', 'e1').raisons.includes('bien-non-lu'));
+  // quote-part appliquée au 1648 : bien du prêt en quote-part non prouvée = à prouver
   const qp = regularisationLmnp({ ...base, cfg: PL, quotePart: ['bxvilla'] });
-  assert.ok(el(qp, '1688', 'e1').raisons.includes('quote-part-a-prouver'));
+  assert.ok(el(qp, '1648', 'e1').raisons.includes('quote-part-a-prouver'));
   assert.ok(el(qp, '418', 's1').raisons.includes('quote-part-a-prouver'));
 });
 
 test('2b1 relecture G2 : entrée de prêt illisible (12, null, \'\', objet sans échéances) = cause par prêt', () => {
   const r = regularisationLmnp({ ...base, cfg: PL, prets: /** @type {any} */ (['pret-x', 12, null, '', { id: 'pret-y' }]) });
-  const c = cpt(r, '1688');
+  const c = cpt(r, '1648');
   assert.equal(c.causes.filter((/** @type {any} */ x) => x.raison === 'pret-illisible').length, 4); assert.equal(c.statut, 'ecart');
   for (const rang of [1, 2, 3, 4]) assert.ok(avecCause(c, 'pret-illisible', { rang }), String(rang));
-  assert.ok(avecCause(cpt(regularisationLmnp({ ...base, prets: /** @type {any} */ ('pret-x') }), '1688'), 'entree-illisible', { champ: 'prets' }));
+  assert.ok(avecCause(cpt(regularisationLmnp({ ...base, prets: /** @type {any} */ ('pret-x') }), '1648'), 'entree-illisible', { champ: 'prets' }));
 });
 
 test('2b1 relecture G3 : « remboursé » seulement si la DERNIÈRE échéance connue a un capital restant dû lu à 0', () => {
-  const t = (/** @type {any[]} */ es) => cpt(regularisationLmnp({ ...base, fec: fec0, cfg: PL, echeances: es }), '1688');
+  const t = (/** @type {any[]} */ es) => cpt(regularisationLmnp({ ...base, fec: fec0, cfg: PL, echeances: es }), '1648');
   const e0 = { ...echeances[0], crd: 0 };
   // une échéance plus tardive (sans crd à 0) après celle à 0 : jamais remboursé
   assert.ok(avecCause(t([e0, { ...echeances[0], cle: 'e5', du: '2025-12-05', au: '2025-12-20', crd: 500 }]), 'echeance-31-12-absente', { pret: 'pret-x' }));
@@ -285,8 +287,11 @@ test('2b1 relecture G3 : « remboursé » seulement si la DERNIÈRE échéance c
 });
 
 test('2b1 relecture G4 : prorata arrondi à 0 = cause (part-nulle), jamais un élément jeté en silence', () => {
-  for (const e of [{ ...echeances[1], du: '2025-12-31', au: '2026-01-31' }, { ...echeances[1], du: '2025-12-30', au: '2026-02-28', interets: 1 }]) { // inventé
-    const c = cpt(regularisationLmnp({ ...base, fec: fec0, cfg: PL, echeances: [echeances[0], e] }), '1688');
+  // lot A24a1 : échéance tombée le 31/12 (aucun jour couru) = rien à passer, sans cause ; un arrondi à 0 reste une cause
+  const nul = cpt(regularisationLmnp({ ...base, fec: fec0, cfg: PL, echeances: [echeances[0], { ...echeances[1], du: '2025-12-31', au: '2026-01-31' }] }), '1648'); // inventé
+  assert.equal(nul.elements.length, 0); assert.ok(!rs(nul).includes('part-nulle'));
+  for (const e of [{ ...echeances[1], du: '2025-12-30', au: '2026-02-28', interets: 1 }]) { // inventé
+    const c = cpt(regularisationLmnp({ ...base, fec: fec0, cfg: PL, echeances: [echeances[0], e] }), '1648');
     assert.equal(c.statut, 'ecart'); assert.ok(avecCause(c, 'part-nulle', { cle: 'e1' }), JSON.stringify(e)); assert.equal(c.elements.length, 0);
   }
 });
@@ -300,23 +305,23 @@ test('2b1 relecture G5 : FEC sans ligne de l\'exercice = fec-vide ; ligne hors e
 
 test('2b1 relecture G6 : listes vides sans complétude prouvée (false par défaut) : jamais « egal »', () => {
   const r = regularisationLmnp({ ...base, fec: fec0, sejours: [], echeances: [], prets: [], sejoursComplets: undefined, echeancesCompletes: undefined });
-  assert.ok(avecCause(cpt(r, '418'), 'sejours-non-complets')); assert.ok(avecCause(cpt(r, '1688'), 'echeances-non-completes'));
-  assert.ok(['418', '1688'].every((c) => cpt(r, c).statut === 'ecart'));
+  assert.ok(avecCause(cpt(r, '418'), 'sejours-non-complets')); assert.ok(avecCause(cpt(r, '1648'), 'echeances-non-completes'));
+  assert.ok(['418', '1648'].every((c) => cpt(r, c).statut === 'ecart'));
   const { fecComplet: _f, ...sansF } = base;
   const f = regularisationLmnp(sansF);
   assert.ok(f.raisons.includes('fec-non-complet')); assert.ok(f.comptes.every((/** @type {any} */ c) => c.statut !== 'egal'));
   // complétude prouvée et listes vides : égal (FEC sans ligne sur ces comptes)
   const ok = regularisationLmnp({ ...base, fec: fec0, sejours: [], echeances: [], prets: [] });
-  assert.equal(cpt(ok, '418').statut, 'egal'); assert.equal(cpt(ok, '1688').statut, 'egal');
+  assert.equal(cpt(ok, '418').statut, 'egal'); assert.equal(cpt(ok, '1648').statut, 'egal');
 });
 
 test('2b1 relecture MOYEN : appariement sans mot générique (pret, interets, icne, sejour…) ; ambigu = cause', () => {
   const ecr = [
-    { cle: 'i1', journal: 'OD', date: '2025-12-31', compte: '168800', libelle: 'ICNE PRET INTERETS', debit: 0, credit: 2600 }, // inventé
+    { cle: 'i1', journal: 'OD', date: '2025-12-31', compte: '164800', libelle: 'ICNE PRET INTERETS', debit: 0, credit: 2600 }, // inventé
     { cle: 'i2', journal: 'OD', date: '2025-12-31', compte: '661100', libelle: 'ICNE PRET INTERETS', debit: 2600, credit: 0 }, // inventé
   ];
   const r = regularisationLmnp({ ...base, cfg: PL, fec: [...fec, ...ecr], echeances: echeances.map((e) => ({ ...e, ref: 'PRET INTERETS' })) });
-  const c = cpt(r, '1688');
+  const c = cpt(r, '1648');
   assert.equal(c.elements[0].ecriture, null); assert.ok(rs(c).includes('ecriture-cabinet-sans-piece'));
   for (const m of ['pret', 'emprunt', 'interets', 'icne', 'sejour']) assert.ok(CFG.mots_generiques.includes(m), m);
   // deux séjours au même montant et même bien, une seule écriture : jamais apparié au hasard
@@ -330,7 +335,7 @@ test('2b1 relecture MOYEN : le contrôle bloquant RECALCULE le résultat depuis 
   const casse = (/** @type {(x: any) => void} */ f) => { const x = structuredClone(r); f(x); return controlerRegularisation(x, base); };
   assert.ok(casse((x) => { cpt(x, '418').elements[0].ecriture = 'zz'; }).length > 0, 'écriture');
   assert.ok(casse((x) => { cpt(x, '418').fec = 1; cpt(x, '418').appli = 1; cpt(x, '418').elements[0].montant = 1; }).length > 0, 'totaux cohérents mais faux');
-  assert.ok(casse((x) => { cpt(x, '1688').causes.pop(); }).length > 0, 'cause retirée');
+  assert.ok(casse((x) => { cpt(x, '1648').causes.pop(); }).length > 0, 'cause retirée');
   assert.ok(casse((x) => { x.od[0].lignes[0].debit += 1; x.od[0].lignes[1].credit += 1; }).length > 0, 'od');
   assert.ok(casse((x) => { x.raisons.push('fec-vide'); }).length > 0, 'raison ajoutée');
   assert.ok(controlerRegularisation(r, /** @type {any} */ (undefined)).length > 0, 'sans entrées : jamais conforme');
@@ -343,11 +348,11 @@ test('2b1 relecture (c) : champ d\'entrée lu une fois ; getter qui lève = entr
   assert.ok(avecCause(cpt(r, '418'), 'sejour-non-lu'));
   let n = 0; const compte = { ...echeances[1], get interets() { n += 1; return 3100; } };
   const e = regularisationLmnp({ ...base, echeances: [echeances[0], compte] });
-  assert.ok(avecCause(cpt(e, '1688'), 'echeance-illisible')); assert.ok(n <= 1);
+  assert.ok(avecCause(cpt(e, '1648'), 'echeance-illisible')); assert.ok(n <= 1);
   const haut = { ...base, get sejours() { throw new Error('x'); } };
   assert.ok(avecCause(cpt(regularisationLmnp(haut), '418'), 'entree-illisible', { champ: 'sejours' }));
   const px = new Proxy([...echeances], {});
-  assert.ok(avecCause(cpt(regularisationLmnp({ ...base, echeances: px }), '1688'), 'entree-illisible', { champ: 'echeances' }));
+  assert.ok(avecCause(cpt(regularisationLmnp({ ...base, echeances: px }), '1648'), 'entree-illisible', { champ: 'echeances' }));
   const rv = Proxy.revocable({}, {}); rv.revoke();
   assert.ok(regularisationLmnp(/** @type {any} */ (rv.proxy)).raisons.includes('exercice-illisible'));
   assert.ok(regularisationLmnp({ ...base, fec: new Proxy(fec, {}) }).raisons.includes('fec-illisible'));

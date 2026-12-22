@@ -51,9 +51,9 @@ export function dettesPlusUnAn({ an, prets, tableaux, lus, soldes, quotesParts }
     if (t.quotePart && t.raison_ecart) return { ...lu, statut: 'a-prouver', cause: 'capital restant dû lu après la dernière échéance de l’exercice suivant ; part du bien encore à trancher (même réserve que la case 156)' };
     return { ...lu, statut: 'prouvee', cause: 'capital restant dû lu sur le tableau de la banque après la dernière échéance de l’exercice suivant' };
   });
-  // autres emprunts et comptes d'associés créditeurs : échéance non lue ; 1688 (intérêts courus) : dus à la prochaine échéance
+  // autres emprunts et comptes d'associés créditeurs : échéance non lue ; 1648 et 1688 (intérêts courus) : dus à la prochaine échéance
   const connus = new Set((prets || []).flatMap((p) => (Array.isArray(p.comptes) ? p.comptes.map(String) : [])));
-  const autres = Object.keys(soldes || {}).filter((c) => /^(16|17|45)/.test(c) && !/^1688/.test(c) && !connus.has(c) && soldes[c] > 0).sort();
+  const autres = Object.keys(soldes || {}).filter((c) => /^(16|17|45)/.test(c) && !/^16[48]8/.test(c) && !connus.has(c) && soldes[c] > 0).sort();
   const total_lu = lignes.reduce((s, x) => s + (x.montant || 0), 0);
   const complet = lignes.length > 0 && !autres.length && lignes.every((x) => x.statut === 'prouvee');
   return { prets: lignes, autres, total: complet ? total_lu : null, total_lu };
