@@ -381,7 +381,11 @@ export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, i
     lues.push(...fiches);
   }
   const erreurs = lues.filter((x) => x.erreur).map((x) => ({ nom: x.nom, erreur: x.erreur }));
-  return { suivis: lisibles.length, aJour: lisibles.length - afaire.length, lues: lues.length, erreurs, restants: afaire.length - lues.length, fin: afaire.length === lues.length, empreintes };
+  // 22/12/2026 (passages 76 et 77) : pièces que l'IA vient de refuser, encore sans fiche, y compris celles trop récentes (moins de
+  // 60 s) pour être relues dans ce lot : « fin » les oubliait, le robot s'arrêtait et le taux restait sous 100 % toute la journée
+  const derniere = new Map([...connues, ...lues.map((x) => /** @type {[string, any]} */ ([x.id, x]))]);
+  const aReprendre = lisibles.filter((f) => { const x = derniere.get(f.id); return x && x.source !== 'franck' && /^ia indisponible(?! \(lecture lente)/.test(String(x.erreur || '')); }).length;
+  return { aReprendre, suivis: lisibles.length, aJour: lisibles.length - afaire.length, lues: lues.length, erreurs, restants: afaire.length - lues.length, fin: afaire.length === lues.length, empreintes };
 }
 
 // ---------- Sources des fichiers suivis (une par domaine) ----------
