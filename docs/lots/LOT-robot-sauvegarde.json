@@ -1,0 +1,12 @@
+{
+  "lot": "robot-sauvegarde",
+  "objet": "robot « Sauvegarde de la base » : chaque lecture redemandée (scripts/lire-qg.sh), réponse coupée ou illisible jamais gardée",
+  "auteur": "Claude Opus (fil Réparer les deux robots en panne)",
+  "relecteur": "agent indépendant (sonnet), relecture 3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5eab37977772953e7cf4a4e787e7f65845b1efeb",
+  "relu": "2ca461aaaf07dad919e60fbc425af1004335c6b0",
+  "rapport": "docs/lots/LOT-robot-sauvegarde-relecture.md",
+  "rapport_sha256": "fe16eabbd250b906557c88d7d0c04032aca0d1fba98c96fa2d06e5bb16d125b9"
+}

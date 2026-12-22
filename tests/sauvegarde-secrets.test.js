@@ -90,7 +90,7 @@ test('sauvegarde 3 : total recompté à la fin ; lues < total du début mais ≥
   assert.deepEqual(await compteTable('qg_pieces', async (t, d, n, select, apres) => { assert.deepEqual([n, select, apres], [1, 'id', '']); return Object.assign([{ id: 'x' }], { total: 41 }); }), { table: 'qg_pieces', total: 41 });
   await assert.rejects(compteTable('qg_secrets', async () => []), /table inconnue/);
   const y = yml();
-  assert.match(y, /quoi=compte&table=\$T/);
+  assert.match(y, /quoi=compte --data-urlencode "table=\$T"/);
   assert.match(y, /\[ -n "\$FIN" \] && \[ "\$LUES" -ge "\$FIN" \] \|\| \{ echo "\$T : \$LUES lignes lues pour \$TOTAL dans la base \(\$\{FIN:-\?\} à la fin\), sauvegarde incomplète"; exit 1; \}/);
   assert.match(y, /lignes retirées pendant la lecture, accepté" \| tee -a sauvegarde\/lecture\.txt/);
   assert.match(readFileSync(join(RACINE, 'api/home.js'), 'utf8'), /u\.get\('quoi'\) === 'compte' \? await g\.compteTable/);

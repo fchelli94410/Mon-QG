@@ -84,7 +84,7 @@ jobs:
           DOMAINE: ${{ matrix.domaine }}
           AN: ${{ inputs.an }}
         run: |
-          COMPTEURS='{suivis, aJour, lues, restants, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), raisons_ia: ([.erreurs[]?.erreur | select(test("^ia indisponible \\(")) | sub("^ia indisponible \\("; "") | sub("\\)$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
+          COMPTEURS='{suivis, aJour, lues, restants, aReprendre, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), raisons_ia: ([.erreurs[]?.erreur | select(test("^ia indisponible \\(")) | sub("^ia indisponible \\("; "") | sub("\\)$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
           # 06/12 (COL2) : jusqu'au 30/06, l'année précédente aussi (le taux de fiches la mesure avec l'année en cours)
           ANS="$AN"
           if [ -z "$AN" ]; then Y=$(TZ=Europe/Paris date +%Y); ANS="$Y"; [ "$(TZ=Europe/Paris date +%m%d)" -le 630 ] && ANS="$((Y-1)) $Y"; fi
@@ -97,18 +97,29 @@ jobs:
           # public : les minutes GitHub des robots standard y sont gratuites (docs.github.com, « billing for GitHub Actions »), attendre
           # ne coûte rien. Désormais : lot où l'IA refuse la moitié ou plus = pause de 2 min puis on reprend ; 3 lots de suite ainsi, ou
           # 40 refus dans le passage, = arrêt sans rouge (la suite au passage suivant) ; les 40 minutes par outil restent la borne.
+          # 22/12 (passages 76 et 77, une pièce FCI sans fiche) : pile finie mais pièce refusée par l'IA (saturée, 503) = on attend et on la
+          # reprend, 6 fois au plus (de 90 s à 6 min 30 d'attente, 24 min en tout), au lieu d'attendre le passage du lendemain. Toujours
+          # refusée = arrêt avec un avertissement ; le contrôle du taux, inchangé, reste rouge.
           IA_TOT=0; STOP_IA=0; MAUVAIS=0
           for A in $ANS; do
           [ "$STOP_IA" = 1 ] && break
-          VIDE=0
+          VIDE=0; REPRISES=0
           for i in $(seq 1 200); do
             [ "$(date +%s)" -ge "$FIN" ] && { echo "$A : 40 minutes écoulées : la suite au prochain tour"; break; }
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$A" || echo '{}')
             echo "$A $i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
-            [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && break
             N_IA=$(echo "$R" | jq -r '[.erreurs[]? | select(.erreur | test("^ia indisponible"))] | length' 2>/dev/null || echo 0)
             IA_TOT=$((IA_TOT + ${N_IA:-0}))
+            if [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ]; then
+              REFUS=$(echo "$R" | jq -r '.aReprendre // 0' 2>/dev/null || echo 0)
+              [ "$REFUS" -gt 0 ] || break
+              REPRISES=$((REPRISES+1))
+              [ "$IA_TOT" -lt 40 ] || { echo "::warning::$DOMAINE $A : l'IA refuse ($IA_TOT refus dans ce passage) : arrêt, la suite au passage suivant"; STOP_IA=1; break; }
+              [ "$REPRISES" -le 6 ] || { echo "::warning::$DOMAINE $A : $REFUS pièce(s) toujours refusée(s) par l'IA après 6 reprises : la suite au passage suivant"; break; }
+              echo "$DOMAINE $A : $REFUS pièce(s) refusée(s) par l'IA : reprise $REPRISES sur 6 après une pause"
+              sleep $((30 + 60 * REPRISES)); continue
+            fi
             LUES=$(echo "$R" | jq -r '.lues // 0' 2>/dev/null || echo 0)
             if [ "${N_IA:-0}" -gt 0 ] && [ $(( ${N_IA:-0} * 2 )) -ge "${LUES:-0}" ]; then MAUVAIS=$((MAUVAIS+1)); else MAUVAIS=0; fi
             if [ "$MAUVAIS" -ge 3 ] || [ "$IA_TOT" -ge 40 ]; then

@@ -151,7 +151,7 @@ test('joindre a : même montant, débit, fenêtre de dates, mot du vendeur = lie
 });
 
 test('joindre : jamais par le montant seul ; raisons dites', () => {
-  const ls = [L('l1', '2025-03-10', -4210, 'VIR UN AMI')];
+  const ls = [L('l1', '2025-03-10', -4210, 'VIR UN AMI'), L('z9', '2025-12-31', -1, 'X')];
   assert.equal(joindre([P('p1', '2025-03-04', 4210, 'Fournisseur Test')], ls)[0].ligne, null);
   assert.match(joindre([P('p1', '2025-03-04', 4210, 'Fournisseur Test')], ls)[0].raison, /vendeur absent/);
   assert.match(joindre([P('p1', '2025-03-04', 999, 'Fournisseur Test')], ls)[0].raison, /aucune ligne au montant/);
