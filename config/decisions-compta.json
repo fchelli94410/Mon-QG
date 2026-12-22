@@ -233,6 +233,19 @@
       "relecteur": "agent a4a574e920257e6b4",
       "rapport": "docs/lots/LOT-A24b-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-prorata-jours",
+      "date": "2026-12-22",
+      "choix": "Première annuité linéaire d'un bien mis en service en cours d'exercice : valeur / durée × jours réels de la mise en service au 31/12 / jours de l'année, un seul arrondi au centime. Texte : départ à la mise en service, temps compté en jours. Lecture retenue, non écrite dans le texte : jour de mise en service compris, diviseur 365 ou 366. Dernière dotation = reste à amortir (jamais plus que la valeur). Année de 360 jours : comparaison seulement. Biens entrés dès 2025 ; cumuls déposés gardés, y compris pour l'année qui suit l'entrée ; déclarations déposées non modifiées. Cession en cours d'année : hors de cette règle.",
+      "source": "BOI-BIC-AMT-20-10 § 120 et 240 ; PCG art. 214-12 (date de départ seulement)",
+      "date_texte": "2012-09-12",
+      "passage": "« la première annuité d'amortissement doit, pour l'assiette de l'impôt être réduite au prorata temporis » ; « le temps couru s'apprécie en nombre de jours »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a4fda1aa2cf24659d",
+      "rapport": "docs/lots/LOT-A28a-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     }
   ]
 }
