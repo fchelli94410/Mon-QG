@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
+import { sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { bookingDemande, prendreBooking } from './site-booking.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
 import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
@@ -51,7 +51,7 @@ const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pag
 const PASSAGE = process.argv.includes('--passage');
 const { frais: FRAIS, fraisSeuls: FRAIS_SEULS, sauf: SAUF } = optionsPassage(process.argv, PASSAGE); // D198 (pc/seance.mjs)
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
-const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
+const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null; const BOOKING = bookingDemande(process.argv); // D477
 
 const CONF = JSON.parse(fs.readFileSync(path.join(ICI, 'sites-factures.json'), 'utf8'));
 const PB = validerConfig(CONF);
@@ -601,7 +601,7 @@ async function passerLesSites() {
       const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
       let r = { resultat: 'page', mode: 'page des documents inconnue', pasEssaye: true }; // D293 : rien tenté tant que pas remplacé
       // D196 : documents reçus par mail (ex. factures Booking, PDF joint) : pas de connexion au site pour télécharger
-      if (!PASSAGE && s.parMail) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
+      if (!PASSAGE && s.parMail && !(BOOKING && s.id === 'booking')) { b.connexion = 'par mail'; b.mode = 'documents pris dans les mails (collecte des mails de Mon QG)'; b.etat = 'par mail'; log(`[${s.id}] ${b.mode} : site non ouvert`); await page.close().catch(() => {}); continue; }
       if (url || frais || s.clavierVirtuel || s.telephone) { // D200 : site à pavé (LCL) sans page des documents connue : connexion seule, prouvée sur la page
         // D94 : site à pavé : la session ouverte peut être celle d'un autre espace de la même banque, jamais réutilisée (l'appareil reste reconnu)
         if (!frais && !s.clavierVirtuel && (await estConnecte(page, url || s.connexion, s))) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
@@ -619,7 +619,7 @@ async function passerLesSites() {
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat }; if (demandes[s.id]) await prevenir(r.resultat, { depuis: demandes[s.id].depuis });
       if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
       if (!pasEssaye(r)) noterVisite(s.id); log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, airbnb: prendreCohote, bunq: prendreBunq, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
+      const prendre = { n26: prendreN26, bred: prendreBred, sg: prendreSg, lcl: prendreLcl, abritel: prendreAbritel, booking: BOOKING ? prendreBooking : null, airbnb: prendreCohote, bunq: prendreBunq, impotspart: prendreImpots }[s.id]; // D209, D215, D217, D220 : prise propre à la banque
       if (PASSAGE) {
         const connecte = ['seul', 'deja'].includes(r.resultat);
         const lu = await releve(page, s, b.connexion, b.mode, connecte);
@@ -637,9 +637,9 @@ async function passerLesSites() {
       }
       // D94 : espaces d'une même banque sur la même page : rien n'est téléchargé tant que le bon espace n'est pas prouvé (jamais les relevés d'un compte sous un autre)
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { if (!s.titulaire && !prendre) b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; if (b.erreur) log(`[${s.id}] ${b.erreur}`); }
-      else if (['seul', 'deja'].includes(r.resultat) && !s.telephone) await telecharger(page, s, b, fin);
+      else if (['seul', 'deja'].includes(r.resultat) && !s.telephone && s.id !== 'booking') await telecharger(page, s, b, fin);
       // D209 : Crédit Agricole, au téléchargement comme au passage (une seule connexion par jour) : titulaire prouvé sur chaque document, liste fixe, 25 min au plus
-      const prise = { log, pris, jour: JOUR, sortie: SORTIE, liste: CONF.listeBanque, prive: reglesPrivees(), onedrive: racineOneDrive(), garder: () => garderPris() };
+      const prise = { log, pris, jour: JOUR, an: (process.argv.find((a) => a.startsWith('--an=')) || '').slice(5), sortie: SORTIE, liste: CONF.listeBanque, prive: reglesPrivees(), onedrive: racineOneDrive(), garder: () => garderPris() };
       if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, prise);
       if (['seul', 'deja'].includes(r.resultat) && prendre) await prendre(page, s, b, Date.now() + 10 * 60000, prise);
     } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); } finally { if (s.lectureSeule) await ctx.clearCookies({ domain: /impots\.gouv\.fr$/i }).catch(() => {}); if (ctxFrais) await ctxFrais.close().catch(() => {}); } // fenêtre neuve oubliée : rien n'est gardé de ce passage

@@ -337,6 +337,38 @@ export async function fraisControles(an, entite, faits) {
 }
 
 /**
+ * Lot FCI-B3-78a-3a : factures émises de l'exercice pour le journal des ventes, avec TOUT ce qui manque (jamais d'omission
+ * silencieuse) : jeu absent ou d'une autre version (lu: false) ; fichiers listés non envoyés, non lus, hors motif ; n° manquants dans
+ * la séquence (entre le premier et le dernier n° lus seulement) ; document sans n° ou sans date lue. Copies écartées.
+ * @param {number} an @param {string} entite @param {any} faits
+ * @returns {Promise<{ lu: boolean, factures: { cle: string, numero: string, date: string, client: string | null, ttc: number | null, ht: number | null, tva: number | null, aProuver: string | null }[], manques: string[] }>}
+ */
+export async function ventesDuJeu(an, entite, faits) {
+  /** @type {any[]} */ const factures = []; /** @type {string[]} */ const manques = []; /** @type {Set<string>} */ const sansDate = new Set();
+  const es = entreesDe(entite).filter((x) => x.lecteur === 'facture-emise');
+  if (!es.length) return { lu: false, factures, manques };
+  for (const e of es) {
+    const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
+    if (!actif || !actif.valeur || actif.valeur.version_code !== L.version) return { lu: false, factures: [], manques: [] };
+    const v = actif.valeur;
+    if ((v.manquants || []).length) manques.push(`${v.manquants.length} fichier(s) du dossier non envoyé(s) au rangement`);
+    if ((v.non_lus || []).length) manques.push(`${v.non_lus.length} fichier(s) du dossier non lu(s)`);
+    if ((v.hors_motif || []).length) manques.push(`${v.hors_motif.length} fichier(s) du dossier hors motif de nom`);
+    if ((v.numeros_manquants || []).length) manques.push(`n° manquants dans la séquence : ${v.numeros_manquants.length}`);
+    for (const x of /** @type {any[]} */ (v.docs || [])) {
+      if (x.copie) continue;
+      const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter((/** @type {any} */ [, y]) => y.texte_sha === x.texte_sha));
+      if (!lu.numero || !lu.date) { if (lu.numero) sansDate.add(String(lu.numero)); manques.push(`facture émise sans n° ou sans date lue (${(x.a_prouver || [])[0] || 'pièce non lue'})`); continue; }
+      const bloquantes = /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre);
+      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null });
+    }
+  }
+  // une version d'un n° sans date lue n'entre pas dans le contrôle « n° en double » du lecteur : les autres versions de ce n° sont bloquées
+  for (const f of factures) if (sansDate.has(String(f.numero)) && !f.aProuver) f.aProuver = RAISONS_FACTURES.double;
+  return { lu: true, factures, manques };
+}
+
+/**
  * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
  * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null } ; copie identique comptée une fois ;
  * « ordre » (séquence non chronologique) reste au jeu sans bloquer le lien (plan 31d v2, raisons de séquence non bloquantes).

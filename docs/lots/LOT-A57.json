@@ -1,0 +1,12 @@
+{
+  "lot": "A-57",
+  "objet": "À-nouveaux LMNP au 01/01/2025 : ouverture lu-cabinet (jamais prouvée sur le seul FEC du cabinet), comparaison à la 2033-A N-1, trésorerie à prouver sans banque",
+  "auteur": "ae3df0c5df79efd33",
+  "relecteur": "a9f0cd44b0aece74d",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "80e97ce90f70478684be6c696edc32d61b041ee2",
+  "relu": "8e2339f50df84c665581e5833ed2b2a369e1a2ab",
+  "rapport": "docs/lots/LOT-A57-relecture.md",
+  "rapport_sha256": "2439073c94fad0ec2e052fde1c82c4f2de0356595c6bf0bc533ee95f2c70c344"
+}
