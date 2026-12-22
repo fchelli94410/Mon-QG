@@ -8,9 +8,10 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jouer, yml } from './aide-robots.js';
+import { journalT6, mesurerT6 } from '../robots/t6.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname, T = 'TEMOINPRIVE';
-const FAITS = ['bilan-nuit', 'controles-nuit', 'surveillance', 'tri-mails'];
+const FAITS = ['bilan-nuit', 'controles-nuit', 'memoire', 'surveillance', 'tri-mails'];
 /** @param {string} filtre @param {any} entree */
 const publier = (filtre, entree) => {
   const r = spawnSync('bash', ['scripts/public.sh', filtre], { cwd: RACINE, encoding: 'utf8', input: typeof entree === 'string' ? entree : JSON.stringify(entree) });
@@ -91,7 +92,7 @@ test('chaque étape de ces robots, jouée avec un mot témoin partout : il ne so
     // les contrôles ne finissent jamais en vert sur « ok: false » ou une réponse illisible
     if (!quoi.startsWith('ok sans') && quoi !== 'ok' && f === 'controles-nuit' && !/Texte des fonctions|Contrôle du contrôle/.test(nom)) assert.ok(r.code, `${f} › ${nom} › ${quoi} : vert à tort`);
   }
-  assert.ok(n >= 120, `${n} essais`);
+  assert.ok(n >= 200, `${n} essais`);
 });
 
 test('rouge ou vert de chaque étape sur « ok: false », 500 et liste : comme avant le lot', () => {
@@ -110,6 +111,8 @@ test('public.jq absent ou cassé : le contrôle raté reste rouge, et l’alerte
   for (const sans of [['public.jq'], ['public.sh'], ['public.jq', 'public.sh']]) {
     const rate = /** @type {[number, number, string][]} */ ([[200, 0, reponse(false)]]);
     const c = jouer('controles-nuit', 'Contrôle de bout en bout', { reponses: rate, sans }); assert.equal(c.code, 1); assert.match(c.texte, /::error::contrôle raté/); assert.ok(!c.texte.includes(T));
+    for (const reponses of [rate, /** @type {[number, number, string][]} */ ([[500, 0, JSON.stringify({ message: T })]])]) { const m = jouer('memoire', 'Mettre la mémoire', { reponses, sans }); assert.equal(m.code, 1); assert.ok(!m.texte.includes(T)); }
+    assert.equal(jouer('memoire', 'Mettre la mémoire', { reponses: [[200, 0, '{"ok":true}']], sans: ['public.jq'] }).code, 0, 'affichage raté : la mémoire réussie reste verte');
     const s = verifier(rate, sans); assert.equal(s.code, 1); assert.match(s.vus[s.vus.length - 1], /quoi=alerte/, s.texte); assert.ok(!s.texte.includes(T));
   }
 });
@@ -166,6 +169,48 @@ test('comparaison des fonctions de la base : réponse « ok: false » ou fonctio
   const bon = Object.fromEntries([...sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\([\s\S]*?\$function\$[\s\S]*?\$function\$;?/g)].map((m) => [m[1], m[0]]));
   assert.equal(lancer(bon).status, 0);
   const r = lancer({ ...bon, qg_chercher: T, [T]: T }); assert.equal(r.status, 1); assert.match(r.stdout, /fonction qg_chercher : texte différent/); assert.match(r.stdout, /1 fonction\(s\) de la base absente\(s\)/);
+});
+
+test('mémoire : chaque nombre du journal est vrai (vraie forme de chaque réponse), aucun texte privé', () => {
+  const de = (/** @type {string} */ nom, /** @type {any} */ rep) => { const x = jouer('memoire', nom, { reponses: [[200, 0, JSON.stringify(rep)]] }); assert.ok(!x.texte.includes(T), x.texte); assert.equal(x.code, 0, x.texte); return x.texte; };
+  const lu = (/** @type {string} */ texte) => JSON.parse(texte.slice(texte.indexOf(' : {') + 3).split('\n')[0]);
+  assert.deepEqual(lu(de('Mettre la mémoire', { ok: true, suite: false, notion: 4, documents: 7, mails: 12, relies: 3, duree_s: 31, scans: { lots: 2, textes: 5, erreur: T }, mails_erreur: T, [`${T}_erreur`]: T, refus_exemple: T })),
+    { ok: true, suite: false, deja_en_cours: null, duree_s: 31, notion: 4, documents: 7, mails: 12, relies: 3, lignes_refusees: null, scans: { lots: 2, textes: 5 }, erreur_scans: true, erreurs: 2, dans: ['mails_erreur'] });
+  const A = 'Fermer les attentes', att = (/** @type {any} */ brouillons) => lu(de(A, { documents: T, vues: 9, fermees: [T, T], cochees: [], taches: [{ titre: T }], questions: [T, T, T], manque: [T], ...(brouillons ? { brouillons } : {}) }));
+  assert.deepEqual(att({ prepares: [], echecs: [], questions: [] }), { documents: 'texte privé', vues: 9, fermees: 2, cochees: 0, taches: 1, questions: 3, manque: 1, brouillons: { prepares: 0, echecs: 0, questions: 0 }, brouillons_en_panne: false });
+  const cinq = att({ prepares: [T, T, T, T, T], echecs: [{ objet: T }], questions: [] }); assert.deepEqual([cinq.brouillons, cinq.brouillons_en_panne], [{ prepares: 5, echecs: 1, questions: 0 }, false]);
+  const panne = att({ erreur: T }); assert.deepEqual([panne.brouillons, panne.brouillons_en_panne], [{}, true]);
+  const outlook = att({ prepares: [], echecs: [T, T], questions: [], message: T }); assert.deepEqual([outlook.brouillons.echecs, outlook.brouillons_en_panne], [2, true]);
+  const sans = att(null); assert.deepEqual([sans.brouillons, sans.brouillons_en_panne], [null, false]);
+  assert.deepEqual(lu(de('Alertes « À toi', { ok: true, immediates: 2, groupee: true, relances: 0, message: T })), { ok: true, immediates: 2, groupee: true, relances: 0 });
+});
+
+test('compteurs de la nuit : tirage normal, fait ou en panne ne se confondent pas ; codes du serveur = phrase fixe ; place vide = vide, jamais 0', () => {
+  const C = 'Compteurs de la nuit', de = (/** @type {any} */ rep) => { const x = jouer('memoire', C, { reponses: [[200, 0, JSON.stringify(rep)]] }); assert.ok(!x.texte.includes(T), x.texte); assert.equal(x.code, 0); return { texte: x.texte, v: JSON.parse(x.texte.slice(x.texte.indexOf('mesures : ') + 10).split('\n')[0]) }; };
+  const plein = { ok: true, jour: '2026-12-22', effaces: 0, ratés: ['T4', T], place: { ok: true, mo: 614, alerte: true, lecture_seule: true, disque: [{ point: '/' + T, libre_mo: 300, total_mo: 900 }] } };
+  const cause = 'cause non affichée ici';
+  for (const [tirage, dit] of [['tirage du mois déjà fait', 'tirage du mois déjà fait'], [10, 10], ['25006', "tirage en panne : la base refuse d'écrire"], ['53100', "tirage en panne : la base refuse d'écrire"], ['503', 'tirage en panne : service indisponible'], ['délai dépassé', 'tirage en panne : trop lent'], ['pas de réponse', `tirage en panne : ${cause}`], ['base pas branchée', `tirage en panne : ${cause}`], [T, `tirage en panne : ${cause}`]]) assert.equal(de({ ...plein, tirage }).v.tirage, dit);
+  const p = de({ ...plein, tirage: 3 }); assert.deepEqual([p.v.jour, p.v.effaces, p.v.rates], ['2026-12-22', 0, ['T4']]); assert.deepEqual(p.v.place, { ok: true, mo: 614, alerte: true, lecture_seule: true, disques: [{ libre_mo: 300, total_mo: 900 }] }); assert.doesNotMatch(p.texte, /pas lue|pas gardés/);
+  const vide = de({ ok: false, erreur: 'compteurs pas gardés (25006)', place: { ok: false, erreur: T, mo: null, lecture_seule: null, disque: null } });
+  assert.deepEqual([vide.v.erreur, vide.v.place], ["la base refuse d'écrire", { ok: false, mo: null, lecture_seule: null, disques: null, erreur: cause }]); assert.match(vide.texte, /::warning::compteurs de la nuit : pas gardés/); assert.match(vide.texte, /::warning::place prise par la base : pas lue/);
+});
+
+test('mémoire, rouge ou vert : tour raté puis « déjà en cours » = rouge ; tableau puis bon = vert ; les autres étapes restent vertes', () => {
+  const M = 'Mettre la mémoire', deja = /** @type {[number, number, string]} */ ([200, 0, '{"ok":true,"deja_en_cours":true}']), bon = /** @type {[number, number, string]} */ ([200, 0, '{"ok":true}']), tableau = /** @type {[number, number, string]} */ ([200, 0, JSON.stringify([T])]);
+  const code = (/** @type {[number, number, string][]} */ reponses) => { const r = jouer('memoire', M, { reponses }); assert.ok(!r.texte.includes(T), r.texte); return r.code; };
+  assert.deepEqual([code([[500, 0, T], deja]), code([[200, 0, `{"ok":false,"message":"${T}"}`], deja]), code([tableau, deja]), code([tableau]), code([tableau, bon]), code([bon]), code([deja])], [1, 1, 1, 1, 0, 0, 0]);
+  for (const nom of ['La base accepte', 'Fermer les attentes', 'Alertes « À toi', 'Compteurs de la nuit', 'Noter T6']) for (const reponses of /** @type {[number, number, string][][]} */ ([[[200, 0, reponse(false)]], [[500, 0, reponse(false)]], [tableau]])) assert.equal(jouer('memoire', nom, { reponses }).code, 0, nom);
+  for (const c of ['25006', '53100']) assert.equal(jouer('memoire', 'La base accepte', { reponses: [[200, 0, `{"ok":false,"refus":"${c}"}`]] }).code, 1);
+  const t = jouer('memoire', 'Noter T6', { reponses: [[200, 0, `{"ok":true,"jour":"2026-12-22","T6":null,"raison":"non mesuré : ${T}"}`]] }); assert.match(t.texte, /"T6":null.*"raison":"cause non affichée ici"/); assert.ok(!t.texte.includes(T));
+});
+
+test('T6 : au journal, jour et nombres ; vue illisible ou navigateur tombé = « pas mesuré », le message part seulement vers l’appli', async () => {
+  const r = await mesurerT6({ lireVue: async () => { throw new Error(`Unexpected token, "${T}" is not valid JSON`); } });
+  assert.ok(r.erreur.includes(T), 'fichier envoyé à l’appli inchangé'); assert.doesNotMatch(journalT6(r), new RegExp(T)); assert.match(journalT6(r), /^pas mesuré/);
+  const p = { taches: 5, cachees: 0, coupees: 1, titres_replies: 2 };
+  assert.equal(journalT6({ jour: '2026-12-22', par_taille: { 100: p, 150: p, 200: { ...p, taches: T } } }), '2026-12-22 ; 100 % : 5 tâches, 0 cachées, 1 coupées, 2 titres repliés ; 150 % : 5 tâches, 0 cachées, 1 coupées, 2 titres repliés ; 200 % : ? tâches, 0 cachées, 1 coupées, 2 titres repliés');
+  assert.doesNotMatch(journalT6({ jour: T }), new RegExp(T));
+  const s = readFileSync(RACINE + 'robots/t6.mjs', 'utf8'); assert.deepEqual(s.match(/console\.\w+\([^\n]*/g), ["console.log('::add-mask::' + v);", "console.log('T6 : ' + journalT6(r));"]);
 });
 
 test('nom d’appel dit par lire-qg.sh : adresse et arguments exacts, jamais un mot pris dans un message envoyé', () => {
