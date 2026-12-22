@@ -154,7 +154,7 @@
     {
       "id": "chelsy-don-reintegre",
       "date": "2026-12-22",
-      "choix": "Don à un organisme (charge du compte de don de config od.don, montant de l'OD du journal reliée au reçu) réintégré en 330 (2033-B) ; réduction mécénat jamais déduite tant qu'elle n'est pas calculée ni comptabilisée (ligne 350 sans montant, lot C2-3) ; organisme éligible et parrainage à vérifier sur le reçu lu par programme",
+      "choix": "Don à un organisme (charge du compte de don de config od.don, montant de l'OD du journal reliée au reçu) réintégré en 330 (2033-B) ; réduction mécénat : rien à déduire en 350 tant qu'aucune réduction n'est trouvée en 695 / 699 au journal (ligne 350 à 0 lue sur la balance, lot C2-3a1) ; imputation ou report à déterminer quand le résultat fiscal sera prouvé ; organisme éligible et parrainage à vérifier sur le reçu lu par programme",
       "source": "CGI art. 238 bis, 8 : les versements effectués au titre de cet article ne sont pas déductibles pour la détermination du bénéfice imposable",
       "verdict": "",
       "relecteur": "",
