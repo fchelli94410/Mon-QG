@@ -2,7 +2,7 @@
 // chaque case de la liste du bon millésime est présente avec un statut (pas le format de télétransmission).
 // Millésime des formulaires DGFiP = année de dépôt = exercice + 1 pour une clôture au 31/12 (ce que suppose casesEntite) ;
 // un exercice clos en cours d'année n'est pas couvert. Fonctions pures, aucune valeur propre à une société.
-import { LIASSE_CASES, idCase } from './liasse-cases.js';
+import { LIASSE_CASES, idCase, verifierListe } from './liasse-cases.js';
 import { STATUTS_R1 } from './liasse-entite.js';
 
 /**
@@ -13,6 +13,7 @@ import { STATUTS_R1 } from './liasse-entite.js';
 export function listePourExercice(exercice, liste = LIASSE_CASES) {
   if (!Number.isInteger(exercice)) return { erreur: `exercice illisible (${JSON.stringify(exercice)}) : un nombre entier attendu` };
   if (!liste || !Number.isInteger(liste.millesime)) return { erreur: 'liste des cases sans millésime (config/liasse-cases.json)' };
+  if (liste !== LIASSE_CASES) { try { verifierListe(/** @type {any} */ (liste)); } catch (e) { return { erreur: `liste des cases invalide : ${/** @type {Error} */ (e).message}` }; } }
   const voulu = exercice + 1;
   if (liste.millesime === voulu) return { liste };
   if (voulu > liste.millesime) return { erreur: `liste des cases du millésime ${voulu} pas encore écrite (formulaires DGFiP de ${voulu}) : seule celle du millésime ${liste.millesime} existe` };

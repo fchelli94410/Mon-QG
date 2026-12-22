@@ -46,9 +46,19 @@ test('case retirée, statut vide ou inconnu, case en plus : refus nommé', () =>
   assert.deepEqual(r.hors_liste, ['2033-B|9999']);
 });
 
+test('un seul défaut suffit à refuser (absente, sans statut, hors liste, chacun seul)', () => {
+  const defauts = [(/** @type {any} */ p) => { delete p.cases['2033-C|578']; }, (/** @type {any} */ p) => { p.cases['2033-D|601'] = { ...p.cases['2033-D|601'], statut: undefined }; }, (/** @type {any} */ p) => { p.cases['2065|C9-inconnu'] = { statut: 'juste' }; }];
+  for (const d of defauts) { const p = produire(2025); d(p); assert.equal(controleFormat(p, 2025).ok, false); }
+});
+
+test('liste passée en paramètre revérifiée : vide, double, sans cases = erreur', () => {
+  const base = { ...LIASSE_CASES };
+  for (const l of [{ ...base, cases: [] }, { ...base, cases: [...base.cases, base.cases[0]] }, { version: 'x', minimum: 1, millesime: 2026 }]) assert.match(String(controleFormat(produire(2025), 2025, l).erreur), /liste des cases invalide/);
+});
+
 test('pannes : exercice illisible, liasse illisible, liste sans millésime', () => {
   assert.match(String(controleFormat(produire(2025), /** @type {any} */ ('2025')).erreur), /exercice illisible/);
   for (const x of [null, {}, { cases: [] }]) assert.match(String(controleFormat(x, 2025).erreur), /liasse produite illisible/);
   const { millesime: _m, ...sans } = LIASSE_CASES;
-  assert.match(String(controleFormat(produire(2025), 2025, sans).erreur), /sans millésime/);
+  assert.match(String(controleFormat(produire(2025), 2025, sans).erreur), /sans millésime|invalide/);
 });
