@@ -41,7 +41,7 @@ export function controlerConfigJournal(c) {
   for (const [id, n] of Object.entries(c.contreparties || {})) if (n !== null && !num(n)) err.push(`contreparties.${id} : numéro de compte ou null attendu`);
   if (c.compte_libelle !== undefined) { // lot C2-SCI-B
     const t = c.compte_libelle;
-    if (!t || !Array.isArray(t.regles) || !t.regles.every((/** @type {any} */ r) => Object.hasOwn(c.contreparties || {}, r))) err.push('compte_libelle.regles : règles de contreparties attendues');
+    if (!t || !Array.isArray(t.regles) || !t.regles.length || !t.regles.every((/** @type {any} */ r) => Object.hasOwn(c.contreparties || {}, r))) err.push('compte_libelle.regles : règles de contreparties attendues');
     if (!t || !t.noms || !Object.keys(t.noms).length || !Object.entries(t.noms).every(([k, n]) => /^[A-Z0-9][A-Z0-9 ]{2,}$/.test(k) && num(n))) err.push('compte_libelle.noms : nom en majuscules → numéro de compte attendu');
   }
   return err;

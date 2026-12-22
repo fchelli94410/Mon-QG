@@ -44,9 +44,11 @@ export function journalEntite(e) {
   // compte_libelle) ; un seul nom trouvé = son compte ; aucun ou plusieurs = compte d'attente, « à prouver » avec la raison
   const T = cfg.compte_libelle || null;
   if (T) for (const l of lignes) if ((T.regles || []).includes(l.regle)) {
-    const u = String(l.libelle || '').toUpperCase().replace(/\s+/g, ' '), ks = Object.keys(T.noms).filter((x) => u.includes(x));
-    if (ks.length === 1) l.contre = T.noms[ks[0]];
-    else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = ks.length ? `plusieurs noms de tiers dans le libellé (${ks.join(', ')})` : 'aucun nom de tiers connu dans le libellé (config compte_libelle)'; }
+    // nom entier : bord du libellé ou caractère ni lettre ni chiffre avant et après (« LES 3 MOULINS » ne vaut pas « LES 3 M »)
+    const u = String(l.libelle || '').toUpperCase().replace(/\s+/g, ' '), ks = Object.keys(T.noms).filter((x) => new RegExp(`(^|[^\\p{L}\\p{N}])${x}($|[^\\p{L}\\p{N}])`, 'u').test(u));
+    const cs = [...new Set(ks.map((x) => T.noms[x]))];
+    if (cs.length === 1) l.contre = cs[0];
+    else { l.contre = cfg.attente; l.statut = 'a-prouver'; l.raison = cs.length ? `plusieurs tiers dans le libellé (${ks.join(', ')})` : 'aucun nom de tiers connu dans le libellé (config compte_libelle)'; }
   }
   // à-nouveaux : clôture du FEC de N-1, comptes repris (config, avec raison)
   const reprise = cfg.reprise || {};
