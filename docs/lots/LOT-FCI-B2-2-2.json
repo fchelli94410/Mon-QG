@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-2-2",
+  "objet": "à-nouveaux comparés au bilan de clôture du FEC N-1 (conformité, action 32 ter)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a2795e11fa1646cd3 (Sonnet), 2e relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "90b47adb4840c3ba703df92e5cc1a2611da128ac",
+  "relu": "b73c3bc91e8ab97106b59973a3f275db97b94726",
+  "rapport": "docs/lots/LOT-FCI-B2-2-2-relecture.md",
+  "rapport_sha256": "f27675bc510b36be13a31b0158d1d06fca1dab3d4e74fdf094f89d30ab120a0c"
+}

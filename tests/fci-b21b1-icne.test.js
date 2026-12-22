@@ -79,8 +79,8 @@ const epa = (icneV) => ({ montant: 5, texte_sha: 't', champs: { etiquette: 'inte
 const serveur = (dat, ep, nDocs = 1) => {
   /** @type {any} */ let actif = null;
   const jeu = (v) => ({ cle: 'j', valeur: { version_code: v, docs: Array.from({ length: nDocs }, (_, i) => ({ doc: `doc:${v}:${i}`, a_prouver: [], annee: '2030', texte_sha: 't' })) } });
-  return { jeuActif: async (nom) => (nom === 'documents-fci-dat' ? jeu(VERSION_DAT) : nom === 'documents-fci-epargne' ? jeu(VERSION_EPARGNE) : /^inventaire-/.test(nom) ? actif : null),
-    faitsDuDoc: async (type) => (type === 'releve-dat' ? dat.map((v, i) => [`f${i}`, v]) : type === 'releve-epargne' ? [['e', ep]] : []),
+  return { jeuActif: async (nom) => (nom === 'fec-fci' ? { cle: 'jeu:fec0', valeur: { doc: `doc:${'b'.repeat(64)}:v`, lignes: 2 } } : nom === 'documents-fci-dat' ? jeu(VERSION_DAT) : nom === 'documents-fci-epargne' ? jeu(VERSION_EPARGNE) : /^inventaire-/.test(nom) ? actif : null),
+    faitsDuDoc: async (type) => (type === 'fec' ? [['fait:fec:x:1:v', { journal_fec: 'OD', date: '2029-12-31', compte_fec: '606000', champs: { ecriture_num: '1', debit: 1, credit: 0 } }], ['fait:fec:x:2:v', { journal_fec: 'OD', date: '2029-12-31', compte_fec: '706000', champs: { ecriture_num: '1', debit: 0, credit: 1 } }]] : type === 'releve-dat' ? dat.map((v, i) => [`f${i}`, v]) : type === 'releve-epargne' ? [['e', ep]] : []),
     ajouter: async (x) => { for (const [k] of x) if (!/fin/.test(k)) actif = { cle: k }; return { ecrites: x.length }; },
     get actif() { return actif; } };
 };

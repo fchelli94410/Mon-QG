@@ -68,7 +68,7 @@ const passage = async (inventaire, entite = 'FCI') => {
 };
 
 test('B21-6 : robot : inventaire absent, en erreur ou avec une pièce sans statut = rouge ; sinon vert et compteurs au journal', async () => {
-  const k = { pieces: 3, journal_DK: 2, journal_OD: 1, lignes: 8, prouvees: 0, aProuver: 3, sansStatut: 0, horsRubrique: 1, ouverture: 1 };
+  const k = { pieces: 3, journal_DK: 2, journal_OD: 1, lignes: 8, prouvees: 0, aProuver: 3, sansStatut: 0, horsRubrique: 1, ouverture: 1, aNouveaux: 0, aNouveauxConformes: 0 };
   assert.equal((await passage(undefined)).ecarts, 1);
   assert.equal((await passage({ ok: false, erreurs: ['aucune pièce du journal d\'inventaire lue'] })).ecarts, 1);
   assert.equal((await passage({ ok: true, erreurs: [], compteurs: { ...k, sansStatut: 1 } })).ecarts, 1);
@@ -86,7 +86,7 @@ test('B21-7 (relecture code 1) : rangerInventaireEntite : même jeu quel que soi
   const faitsB = [...faitsA].reverse();
   /** @type {Map<string, any>} */ const base = new Map();
   let actif = null;
-  const faits = { jeuActif: async (nom) => (/^inventaire-/.test(nom) ? actif : null), faitsDuDoc: async () => [], ajouter: async (x) => { for (const [k, v] of x) { base.set(k, v); if (!/fin/.test(k)) actif = { cle: k }; } return { ecrites: x.length }; } };
+  const faits = { jeuActif: async (nom) => (nom === 'fec-fci' ? { cle: 'jeu:fec0', valeur: { doc: `doc:${'b'.repeat(64)}:v`, lignes: 2 } } : /^inventaire-/.test(nom) ? actif : null), faitsDuDoc: async (t) => (t === 'fec' ? [['fait:fec:x:1:v', { journal_fec: 'OD', date: '2029-12-31', compte_fec: '606000', champs: { ecriture_num: '1', debit: 1, credit: 0 } }], ['fait:fec:x:2:v', { journal_fec: 'OD', date: '2029-12-31', compte_fec: '706000', champs: { ecriture_num: '1', debit: 0, credit: 1 } }]] : []), ajouter: async (x) => { for (const [k, v] of x) { base.set(k, v); if (!/fin/.test(k)) actif = { cle: k }; } return { ecrites: x.length }; } };
   const gl = { totaux: { [c1]: {}, [c2]: {} }, ecritures: { a_prouver: [] } };
   const r1 = await rangerInventaireEntite(2030, 'FCI', { faits, lus: [{ faits: faitsA }], gl });
   assert.equal(r1.ok, true); assert.ok(r1.ecrites > 0);
@@ -118,7 +118,7 @@ test('B21-9 (relecture code B2-1a-2) : avec le réglage FCI, une pièce du 1er j
   const inv = C.entites.FCI.inventaire;
   const rOd = inv.rubriques.find((r) => r.id === 'tva-od'), rDk = inv.rubriques.find((r) => r.id === 'regul-tva');
   const [j1, j2] = inv.journaux;
-  const r = inventaireEntite({ an: 2030, refus: 0, comptesTotalLu: [rOd.comptes[0], rDk.comptes[0]], ecartsGl: 0, cfg: inv, ecritures: [
+  const r = inventaireEntite({ an: 2030, refus: 0, comptesTotalLu: [rOd.comptes[0], rDk.comptes[0]], ecartsGl: 0, cfg: inv, fecN1: [], ecritures: [
     e(rOd.comptes[0], 'A', '2030-12-31', 3, 0, j1), e(rDk.comptes[0], 'A', '2030-12-31', 0, 3, j1),
     e(rOd.comptes[0], 'B', '2030-12-31', 1, 0, j2), e('999999', 'B', '2030-12-31', 0, 1, j2)] }); // inventé
   assert.deepEqual(r.erreurs, []);

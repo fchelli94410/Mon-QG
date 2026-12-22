@@ -150,6 +150,11 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
   const k = inv.compteurs;
   log(`inventaire ${entite} ${an} : ${k.pieces} pièces du cabinet (${Object.entries(k).filter(([n]) => n.startsWith('journal_')).map(([n, v]) => `${n.slice(8)} ${v}`).join(', ')}), ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture${k.ouvertureConformes !== undefined ? ` dont ${k.ouvertureConformes} conformes au FEC ${an - 1}` : ''}), 0 sans statut`);
+  // lot FCI-B2-2-2 : à-nouveaux attendus si le réglage d'inventaire les demande ; compteurs absents = rouge
+  if (C.entites[entite].inventaire.aNouveaux) {
+    if (k.aNouveaux === undefined) { log(`ÉCART à-nouveaux ${entite} ${an} : non comparés`); return 1; }
+    log(`à-nouveaux ${entite} ${an} : ${k.aNouveaux} comptes, ${k.aNouveauxConformes} conformes au FEC ${an - 1}, ${k.aNouveaux - k.aNouveauxConformes} avec écart ou raison ; tous à prouver`);
+  }
   return 0;
 }
 
