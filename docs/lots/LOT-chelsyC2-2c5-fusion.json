@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2c5-fusion",
+  "objet": "fusion de origin/main (lot FCI-B3-78a-2a-1) dans le lot C2-2c5 : épargne et inventaire réunis dans le journal d'entité",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ad653c43365e14bbf9790cdfa743e0d2801aa0be",
+  "relu": "824e93ec28d4529a3ce4f04e67495868da4fb2e1",
+  "rapport": "docs/lots/LOT-chelsyC2-2c5-fusion-relecture.md",
+  "rapport_sha256": "2a4ad853276735e844ef7a6b72b36794e01803186bd2e2e1929a6697b269b3f5"
+}
