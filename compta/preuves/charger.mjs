@@ -158,7 +158,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   // lot FCI-B2-3-2 : statut de chaque solde de l'exigence 32 quater si le réglage le demande ; compteurs absents ou solde sans statut = rouge
   if (C.entites[entite].inventaire.soldes) {
     if (!k.soldes || k.soldesSansStatut) { log(`ÉCART soldes ${entite} ${an} : ${!k.soldes ? 'aucun compte calculé' : `${k.soldesSansStatut} sans statut`}`); return 1; }
-    log(`soldes ${entite} ${an} : ${k.soldes} comptes (comptes courants, participations, titres), ${k.soldesNonRetenus} sans solde retenu, 0 sans statut ; tous à prouver`);
+    log(`soldes ${entite} ${an} : ${k.soldes} comptes (comptes courants, participations, titres), ${k.soldesProuves || 0} prouvés, ${k.soldesNonRetenus} sans solde retenu, 0 sans statut`);
   }
   return 0;
 }

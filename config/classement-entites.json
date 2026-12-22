@@ -254,6 +254,11 @@
             "767300"
           ],
           "fouille": "22/12/2026",
+          "preuve": {
+            "entree": "conventions",
+            "racine": "455",
+            "titulaire": "^FCI$"
+          },
           "pieces": {
             "261001": {
               "etat": "introuvable",
