@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2c2",
+  "objet": "2033-C cadre III et 2033-D cadre I-B prouvés à zéro par l'absence d'opération",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ec0e79fdd45ca512bb422b635e52f6f296054f63",
+  "relu": "d96c71d52e720f8cbf1a11c6957efe627c8d8d78",
+  "rapport": "docs/lots/LOT-chelsyC2-2c2-relecture.md",
+  "rapport_sha256": "ebba01bd9eba4738a62d40e1b1d6a7c3acf8ef088708eef7134510f52ff45153"
+}
