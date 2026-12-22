@@ -12,34 +12,34 @@
   "fin": {
     "points": [
       {
-        "demande": "Abandons de comptes courants : pas de lecteur, raison « à prouver » exacte (accord daté, signature, clause de retour).",
+        "demande": "Abandons de comptes courants : ne pas coder de lecteur, écrire seulement la raison « à prouver » exacte (accord du créancier daté de l'exercice non lu, signature non vérifiée, clause de retour non lue), sur avis du relecteur.",
         "fait": true,
         "preuve": "config abandons-cc piece et source ; test raisons1-1"
       },
       {
-        "demande": "Frais en OD : pas de lecteur, pièce exacte ligne par ligne (ticket ou facture au nom de la société, usage professionnel, virement).",
+        "demande": "Frais passés en OD (note de frais) : ne pas coder de lecteur, écrire la pièce exacte attendue ligne par ligne (ticket ou facture au nom de la société, usage professionnel, virement), sur avis du relecteur.",
         "fait": true,
         "preuve": "config frais-od et tva-od ; test raisons1-2"
       }
     ],
     "cas": [
       {
-        "cas": "Pièce d'abandon à la clôture, PV de l'année suivante qui prend acte.",
+        "cas": "Pièce d'inventaire d'abandon de compte courant à la clôture, PV de la société aidée de l'année suivante qui « prend acte ».",
         "fait": true,
         "preuve": "texte « ne suffit pas » dans la pièce attendue ; test raisons1-1"
       },
       {
-        "cas": "Reprise d'abandon inscrite en produit de l'exercice.",
+        "cas": "Reprise d'abandon décidée par la société aidée l'année suivante, inscrite en produit de l'exercice.",
         "fait": true,
         "preuve": "clause de retour à meilleure fortune exigée ; test raisons1-1"
       },
       {
-        "cas": "Note de frais en OD, tickets en scan, un seul virement.",
+        "cas": "Note de frais mensuelle passée en OD, tickets en scan, un seul virement pour le total.",
         "fait": true,
         "preuve": "ticket de chaque ligne, usage professionnel, virement ; test raisons1-2"
       },
       {
-        "cas": "Facture au nom d'une autre société, TVA passée en OD.",
+        "cas": "Facture d'abonnement établie au nom d'une autre société, TVA passée en OD par le cabinet.",
         "fait": true,
         "preuve": "tva-od exige une facture établie au nom de la société, aucune preuve programmée ; test raisons1-2"
       }
