@@ -781,5 +781,32 @@
       "avis-autre-domaine": "cotisation foncière reconnue en location meublée par son débit, mais son avis est rangé dans un autre domaine",
       "aucun-avis": "aucun avis d'impôt rangé pour l'exercice"
     }
+  },
+  "dotations": {
+    "version": "dotations-1",
+    "regle": "Lot A28a (action 28) : dotation de chaque immobilisation du tableau du cabinet recalculée en jours réels (choix lmnp-prorata-jours, config/decisions-compta.json), comparée à la dotation du cabinet (360 jours). Trois sommes jamais mélangées : prouvé (achat prouvé, mise en service déclarée avec sa source, durée sourcée), égal au cabinet (bien entré avant l'exercice, base à prouver), à prouver. Une ligne sans montant rend « à prouver » et le total absents.",
+    "mises_en_service": {},
+    "mises_en_service_note": "par exercice : [{ numero (ligne du tableau), date (AAAA-MM-JJ), source (pièce qui montre la mise en service) }] ; jamais déduite de la date de facture",
+    "causes": {
+      "jours": "jours réels au lieu de l'année de 360 jours du cabinet",
+      "mise-en-service": "date de mise en service prouvée différente de celle du tableau",
+      "inexplique": "le calcul en 360 jours ne redonne pas la dotation du cabinet : à expliquer"
+    },
+    "raisons": {
+      "tableau-absent": "tableau des amortissements absent ou sans ligne",
+      "tableau-autre-exercice": "tableau des amortissements d'un autre exercice",
+      "ligne-illisible": "valeur, durée, amortissements ou dotation du tableau illisibles ou incohérents",
+      "date-impossible": "date de début absente ou inexistante",
+      "debut-apres-exercice": "début après la fin de l'exercice",
+      "numero-absent-ou-double": "numéro de ligne absent ou porté par plusieurs lignes",
+      "acquisitions-absentes": "acquisitions de l'exercice non calculées ou sans contrôle passé",
+      "achat-non-relie": "aucun achat unique du grand livre au même compte, à la même date et au même montant",
+      "achat-non-prouve": "achat relié mais pas prouvé (action 23) : raisons reprises dans achat_raisons",
+      "mise-en-service-a-prouver": "aucune preuve unique de la date de mise en service (la date de facture n'en est pas une)",
+      "duree-non-sourcee": "durée d'amortissement sans source lue, ou différente de celle du tableau",
+      "ecart-inexplique": "écart avec le cabinet qui ne vient ni des jours ni de la mise en service",
+      "ligne-sans-achat": "ligne du tableau entrée dans l'exercice, sans achat au grand livre",
+      "achat-sans-ligne": "achat au grand livre sans ligne au tableau (terrain à part)"
+    }
   }
 }

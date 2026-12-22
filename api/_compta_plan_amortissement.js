@@ -11,13 +11,23 @@ import { pdfDepuisLignes, euros } from './_export_pdf.js';
 const cts = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 100) : null);
 const DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
 
-/** Part de l'année `an` amortie pour un début au `debut` (AAAA-MM-JJ), année de 360 jours, jour de début compris. */
-export function prorata(debut, an) {
+/** Part de l'année `an` amortie pour un début au `debut` (AAAA-MM-JJ), jour de début compris : année de 360 jours (cabinet) par
+ * défaut ; joursReels (lot A28a, règle lmnp-prorata-jours) : jours du calendrier / 365 ou 366. @param {any} debut @param {number} an @param {{ joursReels?: boolean }} [o] */
+export function prorata(debut, an, { joursReels = false } = {}) {
+  if (joursReels) { const j = joursAmortis(debut, an); return j && j.jours / j.annee; }
   const m = DATE.exec(String(debut || '')); if (!m) return null;
   const a = +m[1], mo = +m[2], j = Math.min(+m[3], 30);
   if (a < an) return 1;
   if (a > an) return 0;
   return ((30 - j + 1) + (12 - mo) * 30) / 360;
+}
+
+/** jours réels amortis dans l'année `an` et jours de cette année ; null si la date n'existe pas @param {any} debut @param {number} an */
+function joursAmortis(debut, an) {
+  const t = DATE.test(String(debut || '')) ? Date.parse(`${debut}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== debut) return null;
+  const annee = (Date.UTC(an + 1, 0, 1) - Date.UTC(an, 0, 1)) / 864e5;
+  return { jours: Math.max(0, Math.min(annee, (Date.UTC(an + 1, 0, 1) - t) / 864e5)), annee };
 }
 
 /** Annuité d'une ligne (centimes), arrondie au centime AVANT le prorata (règle du cabinet, lot 25 : redonne toutes les dotations
@@ -28,8 +38,13 @@ export function annuite(l) {
 }
 
 /** Dotation théorique d'une ligne pour l'année `an` (centimes) avant plafonnement au reste : annuité × prorata. Seule fonction
- * de calcul d'une dotation (juge de fin d'année et plan des années suivantes). */
-export function dotationTheorique(l, an) {
+ * de calcul d'une dotation (juge de fin d'année et plan des années suivantes). joursReels (lot A28a) : valeur × jours réels /
+ * (jours de l'année × durée), un seul arrondi au centime. @param {any} l @param {number} an @param {{ joursReels?: boolean }} [o] */
+export function dotationTheorique(l, an, { joursReels = false } = {}) {
+  if (joursReels) {
+    const v = cts(l.valeur), j = joursAmortis(l.debut, an);
+    return v == null || !(l.duree > 0) || !j ? null : Math.round((v * j.jours) / (j.annee * l.duree));
+  }
   const a = annuite(l), p = prorata(l.debut, an);
   if (a == null || p == null) return null;
   return Math.round(a * p);
