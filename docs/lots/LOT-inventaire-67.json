@@ -2,13 +2,13 @@
  "lot": "inventaire-67",
  "objet": "Inventaire de l'existant : statut et raison de chaque fichier de code, écran, robot et outil ; 5 vieux éléments retirés",
  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
- "relecteur": "a47b18c5c7de62eec",
+ "relecteur": "ad17833b8e4403de8",
  "verdict": "pro",
  "graves": 0,
  "base": "11792fc3f3501efba535b5c2e21ca2473dfc7efa",
- "relu": "706b93daba6b8b4d979583fdab888233de48dc37",
+ "relu": "8b62ad5d1b46614e1ea5a0f2e32f72d15c47db1a",
  "rapport": "docs/lots/LOT-inventaire-67-relecture.md",
- "rapport_sha256": "b1f2683661c915b36dcb30cc036e57262421dc49a596fbc6f4cfd5758c25d332",
+ "rapport_sha256": "37add9c1d5c159cc910bc52598cdd86628fd810b76e3f3d4687dc65d38d187fc",
  "regles_comptables": "aucune : inventaire de fichiers et retrait de code mort, aucun calcul comptable changé",
  "tests_retires": "tests/regles.test.js : 4 tests de la mémoire « en vol » retirés avec public/etat.js, qu'aucune page ne chargeait ; tests/journaux-publics.test.js : contrôle de lmnp-point.yml retiré avec ce robot ; tests/independance.test.js et tests/interdits.test.js : exception du dossier public/vendor retirée, contrôle plus strict",
  "fin": {
@@ -57,7 +57,7 @@
    "donnee_absente": "tests/inventaire.test.js : élément absent, ligne absente ou raison absente font échouer le test"
   }
  },
- "tests": "suite complète du 22/12/2026 sur 706b93da : 7028 réussis, 0 échec, 140 sautés en local (syntaxe, eslint, tsc, node --test)",
+ "tests": "suite complète du 22/12/2026 sur 8b62ad5d : 7078 réussis, 0 échec, 140 sautés en local (syntaxe, eslint, tsc, node --test)",
  "retour_arriere": "git revert de la fusion du lot ; aucune donnée ni table changée",
  "controle_en_ligne": "pas encore en ligne ; à faire : l'accueil et /comptes s'ouvrent, aucun robot retiré ne manque à la surveillance"
 }

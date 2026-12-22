@@ -32,7 +32,7 @@ import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
 import { CLE_REPONSES, avecReponse } from '../compta/preuves/a-valider.js';
-import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
+import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js'; import { contratsDesRegles } from './_compta_contrats.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
 import { BIENS_LMNP as BIENS_CFG, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js'; // lot A-5a-3 (M1) : définition partagée
@@ -401,7 +401,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
   // lot 20 : verdict de chaque ligne « pièce attendue », recalculé avec les liens (jamais l'un sans l'autre)
-  const v = jugerLignes(lignes, liens, pieces);
+  const v = jugerLignes(lignes, liens, pieces, await contratsDesRegles(an, faitsDe(depot))); // lot A26d : loyers prouvés par leur contrat
   await depot.etatEcrire(`base-verdicts:${an}`, { maj: le, banque_maj: banqueMaj, ...v });
   const rv = await depot.etatLire(`base-verdicts:${an}`);
   if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
