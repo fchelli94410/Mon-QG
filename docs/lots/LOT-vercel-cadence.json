@@ -2,13 +2,13 @@
   "lot": "vercel-cadence",
   "objet": "Une construction Vercel par heure au plus, aucune pour les documents et les tests",
   "auteur": "Claude Opus (fil Contrôler la sécurité des données)",
-  "relecteur": "agents indépendants a087f404f082f4062 puis a9a21d2259b82a273 (sonnet)",
+  "relecteur": "agents indépendants a087f404f082f4062 puis a9a21d2259b82a273, et af32daa55d01e6ea1 pour le test final (sonnet)",
   "verdict": "pro",
   "graves": 0,
   "base": "7c73d55e77313258806d9f3454449b11cbf54aa0",
-  "relu": "a96c0db09e76a1a27435152b3c66d3ad4d84574b",
+  "relu": "bceed9f40e91673a5d35b17df5f3634dbd936843",
   "rapport": "docs/lots/LOT-vercel-cadence-relecture.md",
-  "rapport_sha256": "0adc6db408f27888ccc378afc850744ea4cf5cd7652c2e0dce60aef1657ca75b",
+  "rapport_sha256": "6184f212ba069f3492d16d73864b9b47d064781d6e2935f7cb63ccdb0e384f58",
   "fin": {
     "points": [
       {
@@ -164,7 +164,7 @@
       "service_sature": "tests/cadence.test.js, test « pannes : … GitHub muet… » : son propre lot part à l'heure",
       "donnee_absente": "tests/cadence.test.js, test « Vercel : … doute = 1 (construit) » et « copie courte… sinon construit »"
     },
-    "tests": "npm test complet en 4 parties lancées ensemble : 6 762 tests, 0 échec, 140 sautés ; eslint et tsc 0 erreur",
+    "tests": "npm test complet en 4 parties lancées ensemble : 6 820 tests, 0 échec, 140 sautés ; eslint et tsc 0 erreur",
     "retour_arriere": "git revert du lot, puis vider le réglage « Ignored Build Step » du projet ; aucune donnée touchée",
     "controle_en_ligne": "Déploiement de main « Ready » ; réglage posé sur mon-qg seul ; deux constructions espacées d'au moins 60 min ; un envoi de documents marqué « Canceled by Ignored Build Step » ; minutes de construction du lendemain"
   }
