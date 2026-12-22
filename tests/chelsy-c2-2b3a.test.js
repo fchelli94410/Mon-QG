@@ -55,10 +55,10 @@ test('C2-2b3a-3 : null raisonné : SCI non IR, non lue, jeu absent, journal sur 
 const b = (/** @type {number} */ debit, /** @type {number} */ credit) => ({ debit, credit, solde: debit - credit, statut: 'prouve' });
 const JOURNAL = { balance: { '101300': b(0, 100000), '512000': b(100000, 0) }, statuts: [], controles: { ok: true, a_prouver: [], soldes_banque: [{ compte: 'banque-x', num: '512000', date: `${AN}-12-31`, egal: true }] } };
 
-test('C2-2b3a-4 : cases 330 / 350 : toujours à prouver, sans montant, raisons des lignes + lot 2b3b ; sans corrections = inchangé', () => {
+test('C2-2b3a-4 : cases 330 / 350 : toujours à prouver, raisons des lignes, montant = somme (2b3b-2) ; sans corrections = inchangé', () => {
   const corr = { lignes: run() };
   const r = casesEntite({ an: AN, cfg: CFG, journal: JOURNAL, liasse: null, regles: LIASSE_IS, corrections: corr });
-  for (const id of ['2033-B|330', '2033-B|350']) { const c = r.cases[id]; assert.equal(c.statut, 'a-prouver'); assert.equal(c.appli, null); assert.match(c.raison, /lot 2b3b/); }
+  for (const [id, v] of [['2033-B|330', 200], ['2033-B|350', 250]]) { const c = r.cases[id]; assert.equal(c.statut, 'a-prouver'); assert.equal(c.appli, v, id); assert.match(c.raison, /somme des lignes connues.*plaquette non comparée/); } // 2b3b-2 : lignes toutes chiffrées
   assert.match(r.cases['2033-B|330'].raison, /sci-n a :/); assert.doesNotMatch(r.cases['2033-B|330'].raison, /sci-n b :/);
   assert.deepEqual(r.corrections, corr.lignes);
   const s = casesEntite({ an: AN, cfg: CFG, journal: JOURNAL, liasse: null, regles: LIASSE_IS });

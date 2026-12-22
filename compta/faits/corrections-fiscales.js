@@ -10,6 +10,8 @@
 //     (350, null tant que la réduction n'est ni calculée ni comptabilisée : lot C2-3), « produit-impot » (350, null par compte 695… /
 //     699… créditeur, nature non lue). Limites : un 695 resté débiteur après compensation et un produit d'intégration fiscale (698)
 //     ne sont pas vus ; un second reçu non lu sur son contenu est écarté par le journal (ligne don partielle possible).
+//   lot C2-2b3b-2 : ligne « journal » (case et montant null) si l'entité a des SCI ou un don et que le journal est absent ou calculé
+//     sur un autre jeu sci : les cases 330 et 350 restent alors sans montant.
 // Une ligne sans montant n'est jamais lue pour 0 ; aucune ligne n'est « prouvée » (raisons ci-dessous).
 import { ligneSci, quotePartSci } from './od-fin.js';
 
@@ -25,6 +27,10 @@ const RAISON_DON = 'charge réintégrée : versement susceptible d\'ouvrir la r�
 export function correctionsFiscales({ an, cfg, journal, sci, sciCle }) {
   /** @type {Ligne[]} */ const lignes = [];
   const S = cfg && cfg.od && cfg.od.sci;
+  if (S || (cfg && cfg.od && cfg.od.don)) {
+    if (!journal) lignes.push({ motif: 'journal', case: null, centimes: null, raison: 'journal de l\'exercice absent' });
+    else if (S && ((journal.sources && journal.sources.sci) || null) !== (sciCle || null)) lignes.push({ motif: 'journal', case: null, centimes: null, raison: 'journal calculé sur un autre jeu sci : relancer le robot' });
+  }
   for (const s of S ? S.liste : []) {
     const g = ligneSci(sci, s.id, an);
     // N

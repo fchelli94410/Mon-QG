@@ -141,7 +141,7 @@
     }
   },
   "corrections": {
-    "_source": "Lot C2-2b3a (22/12/2026) : cases de la 2033-B nourries par des lignes de corrections fiscales (compta/faits/corrections-fiscales.js) et motifs permis par case ; ces cases restent sans montant jusqu'au lot 2b3b-2 (montant = somme des lignes quand aucune n'est nulle). Lot 2b3b-1 : don (330), réduction mécénat et produit d'impôt (350).",
+    "_source": "Lot C2-2b3a (22/12/2026) : cases de la 2033-B nourries par des lignes de corrections fiscales (compta/faits/corrections-fiscales.js) et motifs permis par case ; lot 2b3b-2 : montant de la case = somme des lignes de la case, arrondie une fois, seulement si toutes sont chiffrées, sans ligne de case inconnue ni motif non permis ; statut toujours à prouver. Lot 2b3b-1 : don (330), réduction mécénat et produit d'impôt (350).",
     "2033-B|330": ["sci-n", "sci-n1", "don"],
     "2033-B|350": ["sci-n", "sci-n1", "reduction-mecenat", "produit-impot"]
   },

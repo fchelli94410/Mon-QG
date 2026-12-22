@@ -65,7 +65,7 @@ test('C2-2b3b1-4 : cases : ligne don null ne vide que 330 (raison), 350 garde se
   const r = casesEntite({ an: AN, cfg: CFG, journal: JOURNAL, liasse: null, regles: LIASSE_IS, corrections: { lignes: [{ motif: 'don', case: '330', centimes: null, raison: 'X1' }, { motif: 'autre', case: '350', centimes: 5, raison: 'X2' }] } });
   assert.match(r.cases['2033-B|330'].raison, /don : X1/); assert.doesNotMatch(r.cases['2033-B|350'].raison, /X1/);
   assert.match(r.cases['2033-B|350'].raison, /motif autre non permis/);
-  for (const id of ['2033-B|330', '2033-B|350']) { assert.equal(r.cases[id].appli, null); assert.equal(r.cases[id].statut, 'a-prouver'); assert.match(r.cases[id].raison, /lot 2b3b-2/); }
+  for (const id of ['2033-B|330', '2033-B|350']) { assert.equal(r.cases[id].appli, null); assert.equal(r.cases[id].statut, 'a-prouver'); assert.match(r.cases[id].raison, /montant de la case : /); }
   const g = casesEntite({ an: AN, cfg: CFG, journal: { ...JOURNAL, controles: { ...JOURNAL.controles, ok: false } }, liasse: null, regles: LIASSE_IS, corrections: { lignes: [] } });
   assert.match(g.cases['2033-B|330'].raison, /contrôles du journal faux/);
 });

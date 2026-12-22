@@ -12,13 +12,13 @@ import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-3'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-4'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
 const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
 const CORR = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
-const RAISON_2B3B = 'montant de la case : lot 2b3b-2';
+const DIVERS = { '330': 'autres réintégrations diverses non recherchées', '350': 'autres déductions diverses non recherchées ; un 695 resté débiteur après compensation ou un 698 ne sont pas vus' };
 const RAISON_JUGE = 'accusé de dépôt de la liasse non lu : la plaquette du cabinet reste un juge « à vérifier »';
 const GARDER = { bilan: (/** @type {string} */ n) => /^[1-5]/.test(n), resultat: (/** @type {string} */ n) => /^[67]/.test(n) };
 
@@ -160,16 +160,22 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     if (appli === imprime) cases[id] = { ...base, appli, statut: 'juste', raison: null };
     else cases[id] = { ...base, appli, statut: 'ecart', raison: `appli ${appli} €, plaquette ${imprime} € : écart sans cause écrite` };
   }
-  // lot C2-2b3a : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver », sans
-  // montant jusqu'au lot 2b3b-2 ; raisons = causes globales + raisons des lignes de la case (ou sans case connue)
+  // lots C2-2b3a / 2b3b-2 : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver » ;
+  // montant = somme des lignes de la case arrondie une fois, seulement si toutes sont chiffrées (entiers ≥ 0), aucune ligne de case
+  // inconnue, aucun motif non permis ; sinon null (jamais 0). Raisons = causes globales + lignes + résultat ; plaquette = comparaison.
   if (corrections) {
     for (const [id, motifs] of Object.entries(CORR)) {
       const k = id.split('|')[1], x = cases[id];
       if (!x) continue;
       const ls = corrections.lignes.filter((l) => l.case === k || (l.case === null && l.centimes === null));
       const hors = corrections.lignes.filter((l) => l.case === k && !motifs.includes(l.motif));
-      const r = [...global, ...ls.map((l) => `${l.motif}${l.sci ? ` ${l.sci}` : ''} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), RAISON_2B3B];
-      cases[id] = { ...x, appli: null, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
+      const dela = corrections.lignes.filter((l) => l.case === k), inconnues = ls.filter((l) => l.case === null);
+      const nonChiffree = dela.some((l) => !Number.isInteger(l.centimes) || /** @type {number} */ (l.centimes) < 0);
+      const pas = !dela.length ? 'aucune ligne pour la case' : nonChiffree ? 'ligne sans montant ou montant négatif' : inconnues.length ? 'ligne de case inconnue' : hors.length ? 'motif non permis' : null;
+      const appli = pas ? null : arrondiEuro(dela.reduce((s, l) => s + /** @type {number} */ (l.centimes), 0));
+      const cmp = appli === null ? `montant de la case : ${pas}` : `somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro) ; ${DIVERS[/** @type {'330' | '350'} */ (k)] || 'autres lignes diverses non recherchées'} ; ${x.imprime === null ? 'plaquette non comparée' : x.imprime === appli ? 'égal à la plaquette (à comparer, ne prouve rien)' : `appli ${appli} €, plaquette ${x.imprime} € : écart (à comparer)`}`;
+      const r = [...global, ...ls.map((l) => `${l.motif}${l.sci ? ` ${l.sci}` : ''} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), cmp];
+      cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }
   }
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
