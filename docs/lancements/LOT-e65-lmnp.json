@@ -1,0 +1,91 @@
+{
+  "lot": "e65-lmnp",
+  "demande": [
+    "Enchaîne tout de suite sur ce qui manque pour la finir : la liste des cases LMNP, puis TVA, puis le branchement au robot (sans rallumer un robot suspendu : le fil sécurité donne le feu vert). Même méthode : cas listés et relus avant le code.",
+    "Ce lot : la liste des cases LMNP (2031 et 2033) dans config/mesures-2026.json, recomptée par le test bloquant ; TVA et branchement dans des lots suivants"
+  ],
+  "existant": "config/mesures-2026.json : LMNP 2031 et 2033 en « aEcrire ». tests/mesures-2026.test.js : n'admet que config/liasse-cases.json et seulement pour les sociétés à l'IS. config/liasse-cases.json : 2033-A à E du millésime 2026 (exercices clos en 2025, CERFA n° 15948*08). config/liasse-2031.json (fil LMNP A-5c, lu seulement) : modèle « 2025 » de l'imprimé 2031, 2031 bis et sa suite, {case} = contenu d'une case, {=an} = exercice, {*…} = lignes libres. Fiche FOCUS impots.gouv du 22/10/2026 (déjà citée en config) : « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » avec les mêmes annexes 2033 A à G au régime simplifié. Cherché par grep « liasse-2031 », « aEcrire ».",
+  "preuve_de_fin": "config/mesures-2026.json : LMNP 2033 = fichier config/liasse-cases.json, formulaires 2033-A à E, nombre recompté, statut (millésime 2026 = exercice 2025, liste de l'exercice 2026 à vérifier à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste comme pour l'IS) ; LMNP 2031 = fichier config/liasse-2031.json, modèle 2025, formulaires exacts 2031, 2031-BIS, 2031-BIS-SUITE, nombre = tableau « cases » du modèle (96 : 68 + 5 + 23, identification et coches comprises, chaque colonne une case, comme f2031.js) et empreinte des codes triés, recomptés par le test ; statut : cadre E (sociétés de personnes) imprimé mais sans objet pour un loueur individuel. Test bloquant : 2065 réservée aux sociétés IS, 2031 au LMNP ; modèle absent, plus récent que celui cité, page sans cases, code en double, {code} des lignes absent de « cases » ou case absente des lignes = échec nommé ; nombre ou empreinte faux = échec. Aucun fichier du fil LMNP modifié. npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "LMNP 2033 : même imprimé 2033-A à E que la liasse IS (CERFA 15948*08, annexes 2033 A à G des deux services BIC/RSI et IS/RSI)",
+      "attendu": "liste = config/liasse-cases.json pour 2033-A à E, 337 cases recomptées ; statut qui dit que les lignes propres à l'IS sont imprimées mais sans objet",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "LMNP 2031 : cases du tableau « cases » du modèle « 2025 » de config/liasse-2031.json (2031 68, 2031-BIS 5, suite 23)",
+      "attendu": "formulaires exacts, nombre 96 et empreinte des codes recomptés par le test (c'est la liste que sort f2031.js)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Exercice 2026 : les deux listes sont celles des imprimés de l'exercice 2025",
+      "attendu": "statut « liste de l'exercice 2025 ; celle de 2026 à vérifier à la parution des formulaires 2027 », comme pour FCI et Chelsy",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Liste IS mise par erreur pour la 2065 du LMNP, ou modèle 2031 pour une société",
+      "attendu": "échec nommé : 2065 réservée aux sociétés à l'IS, 2031 au LMNP",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Le fil LMNP change le modèle 2031 : case ajoutée, retirée, renommée ou remplacée à nombre égal",
+      "attendu": "nombre ou empreinte des codes différents : échec nommé, à recopier",
+      "piege": true,
+      "probabilite": "moyen (modèle tout neuf, action 62 en cours)"
+    },
+    {
+      "cas": "Modèle « 2025 » absent du fichier 2031",
+      "attendu": "échec nommé « modèle absent »",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Le fil LMNP ajoute le modèle « 2026 » alors que l'entrée cite « 2025 »",
+      "attendu": "échec nommé « modèle plus récent que celui cité »",
+      "piege": true,
+      "probabilite": "certain en 2027"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "aucun nom, montant ni numéro de compte : codes de cases et nombres seulement",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "fichier illisible (JSON), page sans « cases » ou vide, code en double, {code} des lignes absent de « cases » ou case absente des lignes : le test échoue en nommant le fichier et la page",
+    "service_sature": "sans objet : aucun appel réseau",
+    "donnee_absente": "modèle de l'exercice absent : échec nommé ; tant qu'il manque, l'entrée doit rester « aEcrire »"
+  },
+  "avis_avant_code": {
+    "relecteur": "a564e89d51da8c948 (agent sonnet indépendant, 2e passage ; 1er a3f5787f7e6308920 : non, corrigé)",
+    "verdict": "pro",
+    "avis": "GRAVE du 1er avis levé : tableau « cases » du modèle 2025 = 68 + 5 + 23 = 96 codes sans doublon, concordant dans les deux sens avec les {…} des lignes, liste que sort f2031.js ; 2033-A à E = 337. MOYEN repris (modèle plus récent, empreinte, pannes précisées, formulaires exacts). Cas et pannes réalistes et suffisants. MOYEN à régler en codant : l'empreinte ne doit pas contenir 5 chiffres de suite (test anti-fuite). FAIBLE : section 8 (8-resultat-is) réservée aux sociétés de personnes, à citer sans objet."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots e65-mesures et e65-format en recette (ec9530a) ; ce lot part de ce commit"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/mesures-2026.json et tests/mesures-2026.test.js : fichiers de ce fil ; config/liasse-2031.json lu, pas modifié"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Listes lues dans config/liasse-cases.json et config/liasse-2031.json ; fiche FOCUS impots.gouv déjà citée dans config/mesures-2026.json"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Config et test seulement : aucun effet sur l'écran ni les robots"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code"
+    }
+  }
+}
