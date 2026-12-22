@@ -2,25 +2,46 @@
 // statut TVA de chaque bien, tests bloquants « 0 taxe de séjour dans le 706 » et « 0 compte 445 en LMNP sauf bien assujetti
 // prouvé ») rangé en faits par le robot « Classement » APRÈS l'op basebanque (POST /api/compta?op=taxefaits&an=AAAA).
 // Entrées : jeux ACTIFS « airbnb », « abritel », des factures configurées, « classement » et « fec », et les faits des lignes des
-// exports (lus en base, jamais téléchargés) ; calcul dans compta/faits/taxe-tva.js (fonction pure). Lu une fois : si le jeu actif
+// exports (lus en base, jamais téléchargés). Lot A-55-56 (22/12/2026) : + relevés de taxe des plateformes (config/taxe-tva.json › pieces),
+// listés dans OneDrive à chaque passage et lus une fois (api/_compta_pieces_nuits.js), et pièces du jeu « nuits ». Panne = rien d'écrit. Calcul dans compta/faits/taxe-tva.js (fonction pure). Lu une fois : si le jeu actif
 // « taxe-tva » a été calculé sur les mêmes jeux, la même config et la même version, rien n'est lu ni écrit.
 // Réponse en comptes seulement (journal public des robots, aucun montant).
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { jeuTaxeTva, VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
+import { faitsTaxeAbritel, faitsVersementsBooking, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
+import { faitsAirbnb, VERSION_AIRBNB } from '../compta/faits/airbnb.js';
+import { listerPiecesNuits, lirePiecesNuits, memesPieces, typeDe } from './_compta_pieces_nuits.js';
 
 const req = createRequire(import.meta.url);
 const LMNP = req('../config/lmnp.json');
 const TAXE_TVA = req('../config/taxe-tva.json');
 const LECTEURS = req('../config/lecteurs.json');
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const INTER = req('../config/intermediaires.json');
 const PAQUET = 100;
 
+/** sorte de pièce (config/taxe-tva.json › pieces.sources) → type de fait, version et lecteur */
+const SORTES = /** @type {Record<string, { type: string, version: string, lire: (f: any) => any }>} */ ({
+  'taxe-abritel': { type: 'taxe-abritel', version: VERSION_TAXE_ABRITEL, lire: faitsTaxeAbritel },
+  'versements-booking': { type: 'versement-booking', version: VERSION_VERSEMENT_BOOKING, lire: faitsVersementsBooking },
+  'airbnb-autre-profil': { type: 'airbnb', version: VERSION_AIRBNB, lire: faitsAirbnb }
+});
+/** lecteur donné à api/_compta_pieces_nuits.js ; garde le bien du dossier et la date écrite dans le nom (motif « jour », groupe 1) */
+export const LECTEUR_TAXE = {
+  sortes: Object.keys(SORTES), typeDe: (/** @type {string} */ s) => SORTES[s].type, versionDe: (/** @type {string} */ s) => SORTES[s].version, lire: (/** @type {any} */ f, /** @type {any} */ fichier) => SORTES[f.sorte].lire(fichier),
+  garder: (/** @type {any} */ s, /** @type {string} */ nom) => ({ ...(s.bien ? { bien: s.bien } : {}), ...(s.jour ? { jour: (new RegExp(s.jour).exec(nom) || [])[1] || null } : {}) })
+};
+
 /** règles lues dans la config (gardées dans le jeu : il se refait depuis son seul contenu) */
-export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS) {
+export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS, inter = INTER) {
+  const src = (/** @type {string} */ id) => (inter.sources || []).find((/** @type {any} */ s) => s.id === id) || {}, ab = src('abritel'), pn = inter.piecesNuits || {};
   return {
-    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.type === 'bien').map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, ...(b.nuits ? { nuits: Object.fromEntries(['abritel', 'airbnb', 'booking', 'conciergerie', 'manque'].filter((k) => b.nuits[k] !== undefined).map((k) => [k, b.nuits[k]])) } : {}) })),
-    taxe: cfg.taxeSejour, tva: cfg.tva, versions: { airbnb: lecteurs.airbnb, abritel: lecteurs.abritel }
+    biens: (lmnp.biens || []).filter((/** @type {any} */ b) => b.type === 'bien').map((/** @type {any} */ b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id, ...(b.nuits ? { nuits: Object.fromEntries(['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'].filter((k) => b.nuits[k] !== undefined).map((k) => [k, b.nuits[k]])) } : {}) })),
+    taxe: cfg.taxeSejour, tva: cfg.tva, versions: { airbnb: lecteurs.airbnb, abritel: lecteurs.abritel },
+    // règles déjà écrites pour les nuits et les exports, réutilisées telles quelles
+    lecture: { devise: ab.devise ?? null, proprietes: ab.proprietes ?? {}, statutsAbritel: (ab.nuits && ab.nuits.statuts) || {}, statutsBooking: pn.statuts || {}, codes_postaux: pn.codes_postaux || {}, typesAirbnb: src('airbnb').types || {} },
+    pieces: cfg.pieces ? { sources: cfg.pieces.sources } : null
   };
 }
 
@@ -29,14 +50,15 @@ export function comptes(c) {
   const compte = (/** @type {string} */ s) => c.taxe_sejour.filter((/** @type {any} */ x) => x.statut === s).length;
   const tva = (/** @type {string} */ s) => c.tva.filter((/** @type {any} */ x) => x.statut === s).length;
   return { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length,
-    tvaBiens: c.tva.length, tvaAssujettis: tva('assujetti'), tvaAProuver: tva('a-prouver'), tvaManquants: c.tva_manquants.length, comptes445: c.comptes_445.length, fec445: c.fec_445 };
+    tvaBiens: c.tva.length, tvaAssujettis: tva('assujetti'), tvaFranchise: tva('franchise'), tvaAutres: (c.tva_autres || []).filter((/** @type {any} */ x) => x.statut === 'a-prouver').length, tvaAProuver: tva('a-prouver'), tvaManquants: c.tva_manquants.length, comptes445: c.comptes_445.length, fec445: c.fec_445 };
 }
 
-/** jeux de factures nommés par la config (booking, conciergerie…) @param {any} taxe */
-const jeuxFactures = (taxe) => [...new Set(Object.values(taxe.plateformes).filter((/** @type {any} */ p) => p.type === 'facture').flatMap((/** @type {any} */ p) => [...(p.jeux || []), ...Object.values(p.parBien || {}).flat()]))].map(String).sort();
+/** jeux de factures nommés par la config (booking, conciergerie, total perçu, autoliquidation) @param {any} taxe @param {any} tva */
+const jeuxFactures = (taxe, tva) => [...new Set([...(taxe.autresProfils || []).map((/** @type {any} */ x) => x.total.jeu), ...((tva.autoliquidation && tva.autoliquidation.regles) || []).map((/** @type {any} */ x) => x.jeu), ...Object.values(taxe.plateformes).filter((/** @type {any} */ p) => p.type === 'facture').flatMap((/** @type {any} */ p) => [...(p.jeux || []), ...Object.values(p.parBien || {}).flat()])])].map(String).sort();
 
 /**
- * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, config?: ReturnType<typeof configTaxeTva>, maintenant?: Date }} [d]
+ * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, config?: ReturnType<typeof configTaxeTva>, maintenant?: Date, at?: string, lister?: any, telecharger?: any }} [d]
+ *   at : jeton OneDrive, obligatoire dès que la config a des pièces
  */
 export async function rangerTaxeTva(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -44,11 +66,14 @@ export async function rangerTaxeTva(an, d = {}) {
   const faits = d.faits || creerFaits(stockageQgEtat());
   const config = d.config || configTaxeTva();
   const exportsCfg = Object.values(config.taxe.plateformes).filter((/** @type {any} */ p) => p.type === 'export').map((/** @type {any} */ p) => String(p.jeu));
-  const ids = [...new Set([...exportsCfg, ...jeuxFactures(config.taxe), 'classement', 'fec', 'taxe-tva'])];
+  const ids = [...new Set([...exportsCfg, ...jeuxFactures(config.taxe, config.tva), 'classement', 'fec', 'nuits', 'taxe-tva'])];
   const actifs = Object.fromEntries(await Promise.all(ids.map(async (id) => /** @type {[string, any]} */ ([id, await faits.jeuActif(id, an)]))));
   const cles = Object.fromEntries(ids.filter((id) => id !== 'taxe-tva').map((id) => [id, actifs[id] ? actifs[id].cle : null]));
-  const v = actifs['taxe-tva'] && actifs['taxe-tva'].valeur;
-  if (v && v.version_code === VERSION_TAXE_TVA && canon(v.config) === canon(JSON.parse(JSON.stringify(config))) && canon(v.cles_jeux) === canon(cles)) {
+  if (config.pieces && !d.at) throw new Error('taxe de séjour : jeton OneDrive absent, relevés des plateformes non listés');
+  const dp = { ...d, piecesNuits: config.pieces, lecteur: LECTEUR_TAXE }, at = String(d.at);
+  const liste = config.pieces ? await listerPiecesNuits(at, an, dp) : [];
+  const v = actifs['taxe-tva'] && actifs['taxe-tva'].valeur, avant = (v && v.entrees && v.entrees.pieces) || [];
+  if (v && v.version_code === VERSION_TAXE_TVA && canon(v.config) === canon(JSON.parse(JSON.stringify(config))) && canon(v.cles_jeux) === canon(cles) && memesPieces(liste, avant)) {
     return { ...comptes(v), deja: true, ecrites: 0, ms: Date.now() - t0 }; // comptes relus dans le jeu rangé (ligne du journal complète)
   }
   /** @type {any} */ const entrees = { factures: {}, cles };
@@ -61,7 +86,15 @@ export async function rangerTaxeTva(an, d = {}) {
     for (let i = 0; i < ks.length; i += PAQUET) for (const [k, x] of await faits.lire(ks.slice(i, i + PAQUET))) fx[k] = x;
     entrees[id] = { jeu: a.cle, lignes, faits: fx };
   }
-  for (const id of jeuxFactures(config.taxe)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
+  for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
+  // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
+  if (actifs.nuits) {
+    const pieces = [];
+    for (const p of (actifs.nuits.valeur.entrees && actifs.nuits.valeur.entrees.pieces) || []) pieces.push({ ...p, faits: p.doc ? await faits.faitsDuDoc(typeDe(p.sorte), p.doc) : [] });
+    entrees.nuits = { jeu: actifs.nuits.cle, pieces };
+  }
+  const lues = await lirePiecesNuits(at, liste, avant, faits, dp);
+  entrees.pieces = lues.pieces;
   if (actifs.classement) entrees.classement = { jeu: actifs.classement.cle, lignes: actifs.classement.valeur.lignes || [] };
   if (actifs.fec) {
     const fec = await faits.faitsDuDoc('fec', actifs.fec.valeur.doc, { max: 200000 });
@@ -70,6 +103,6 @@ export async function rangerTaxeTva(an, d = {}) {
   const { jeu, fin } = jeuTaxeTva(an, entrees, config, d.maintenant || new Date());
   const base = comptes(jeu[1]);
   if (actifs['taxe-tva'] && actifs['taxe-tva'].cle === jeu[0]) return { ...base, deja: true, ecrites: 0, ms: Date.now() - t0 };
-  const r = await faits.ajouter([jeu, fin]);
+  const r = await faits.ajouter([...lues.paires, jeu, fin]);
   return { ...base, deja: false, ecrites: r.ecrites, ms: Date.now() - t0 };
 }

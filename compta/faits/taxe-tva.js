@@ -6,17 +6,22 @@
 //   taxe reversée par la plateforme), « utilisateur » (taxe à reverser lue + Σ reversements en banque égale au centime), sinon
 //   « a-prouver » avec la raison. Test bloquant « 0 taxe de séjour dans le 706 » : taxe_dans_706 (taxe lue dans un montant qui va
 //   au 706, ou ligne de banque de reversement classée au 706) ; présence non lue = a_prouver_706 (jamais 0 deviné).
+//   Lot A-55-56 (22/12/2026) : Abritel, Booking et l'autre profil Airbnb jugés séjour par séjour sur les relevés de la plateforme
+//   (compta/faits/taxe-releves.js) ; réservation Airbnb annulée sans taxe = pas un séjour.
 // 56 — TVA : statut de chaque bien écrit en config avec sa source, contrôlé contre ses pièces (assujetti seulement si « seuil »
 //   prestations para-hôtelières sur 4 ont une pièce, CGI art. 261 D 4° b) ; test bloquant « 0 compte 445 en LMNP sauf bien
-//   assujetti prouvé » sur les lignes du classement. Fonctions pures ; montants en centimes entiers.
+//   assujetti prouvé » sur les lignes du classement. Lot A-55-56 : statut « franchise » (CGI art. 293 B) seulement si les deux seuils
+//   (année et année précédente) et l'absence d'option ont une pièce, sinon « a-prouver » ; seule la TVA autoliquidée est admise au 445.
+// Fonctions pures ; montants en centimes entiers.
 import { createRequire } from 'node:module';
 import { cleJeu, cleFin } from '../../api/_faits.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { plateformesDe } from './nuits.js';
+import { depuisRapportTaxe, depuisVersements, entreeAutreProfil, sejoursDirects } from './taxe-releves.js';
 
 const req = createRequire(import.meta.url);
 export const VERSION_TAXE_TVA = req('../../config/lecteurs.json')['taxe-tva'];
-const STATUTS_TVA = ['exonere', 'assujetti', 'a-prouver'];
+const STATUTS_TVA = ['exonere', 'assujetti', 'franchise', 'a-prouver'];
 const ecrit = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
 const RAISON_ROLE = 'rôle de la colonne non défini par une pièce de la plateforme';
 const versionDe = (/** @type {string} */ cle) => String(cle).split(':').pop();
@@ -27,14 +32,22 @@ const cleBien = (/** @type {Record<string, any>} */ o, /** @type {string} */ id)
  * « seuil » prestations prouvées par une pièce (chemin), jamais « exonere » ni « a-prouver » quand elles le sont. Relecture du
  * 21/12 : « exonere » seulement avec un « motif » écrit (pourquoi aucune prestation para-hôtelière, lu sur pièce) ; sinon
  * « a-prouver » avec sa « raison » (statut écrit : non bloquant pour le robot, jamais « sans statut »).
- * @param {any} e entrée de config/taxe-tva.json › tva.biens @param {any} tva config/taxe-tva.json › tva
+ * Lot A-55-56 : « franchise » (aucune TVA sur les nuitées, que les prestations soient fournies ou non) = conditions de l'année toutes
+ * prouvées par une pièce (tva.franchise.annees) ; sinon « a-prouver », vise = franchise, avec les conditions qui manquent.
+ * @param {any} e entrée de config/taxe-tva.json › tva.biens @param {any} tva config/taxe-tva.json › tva @param {number} [an] exercice (franchise)
  */
-export function statutTva(e, tva) {
+export function statutTva(e, tva, an) {
   if (!e || !STATUTS_TVA.includes(e.statut)) throw new Error(`TVA : statut absent ou inconnu (${STATUTS_TVA.join(' ou ')})`);
   if (typeof e.source !== 'string' || !e.source.trim()) throw new Error('TVA : statut sans source écrite');
   const connues = tva.prestations || [];
   for (const k of Object.keys(e.prestations || {})) if (!connues.includes(k)) throw new Error(`TVA : prestation inconnue « ${k} » (${connues.join(', ')})`);
   const prouvees = Object.values(e.prestations || {}).filter((p) => p && typeof p.piece === 'string' && p.piece.trim()).length;
+  if (e.statut === 'franchise') {
+    const fr = tva.franchise || {}, conditions = Object.entries(fr.conditions || {}), a = (fr.annees || {})[String(an)] || {};
+    if (!/293 B/.test(e.source) || !conditions.length) throw new Error('TVA : « franchise » sans l\'article 293 B dans sa source, ou conditions absentes de la configuration');
+    const manque = conditions.filter(([k]) => !ecrit(a[k] && a[k].piece)).map(([k, quoi]) => `${quoi}${ecrit(a[k] && a[k].raison) ? ` (${a[k].raison})` : ''}`);
+    return manque.length ? { statut: 'a-prouver', vise: 'franchise', prouvees, source: e.source, raison: `franchise en base ${an ?? ''} à prouver : ${manque.join(' ; ')}${ecrit(e.raison) ? `. ${e.raison}` : ''}` } : { statut: 'franchise', prouvees, source: e.source };
+  }
   const assujetti = prouvees >= tva.seuil;
   if ((e.statut === 'assujetti') !== assujetti) throw new Error(`TVA : statut « ${e.statut} » écrit en config, mais ${prouvees}/${connues.length} prestations prouvées par une pièce (seuil ${tva.seuil}) : ${assujetti ? 'assujetti' : 'exonere ou a-prouver'}`);
   if (e.statut === 'exonere' && !ecrit(e.motif)) throw new Error('TVA : « exonere » sans motif écrit (pourquoi aucune prestation para-hôtelière, lu sur pièce) : mettre « a-prouver » avec sa raison');
@@ -42,13 +55,23 @@ export function statutTva(e, tva) {
   return { statut: e.statut, prouvees, source: e.source, ...(e.statut === 'a-prouver' ? { raison: e.raison } : {}), ...(e.statut === 'exonere' ? { motif: e.motif } : {}) };
 }
 
-/** lignes classées sur un compte de TVA (motif tva.comptes) dont le bien n'est pas assujetti prouvé @param {any[]} lignes @param {any} tva */
-export function controle445(lignes, tva) {
+/**
+ * TVA autoliquidée admise (lot A-55-56) : règle de classement déclarée (tva.autoliquidation.regles), compte réservé, et montant égal au
+ * centime au taux appliqué à la commission d'une facture rangée de l'intermédiaire étranger (CGI art. 283, 2) @param {any} l @param {any} tva @param {Record<string, any>} factures
+ */
+function autoliquidee(l, tva, factures) {
+  const a = tva.autoliquidation, g = a && (a.regles || []).find((/** @type {any} */ x) => x.regle === l.regle);
+  if (!g || !new RegExp(a.comptes).test(String(l.pcg)) || !factures[g.jeu] || !Number.isInteger(a.taux)) return false;
+  return factures[g.jeu].lignes.some((/** @type {any} */ f) => Number.isInteger(f.montants && f.montants[g.etiquette]) && Math.round(f.montants[g.etiquette] * a.taux / 100) === Math.abs(l.montant));
+}
+
+/** lignes classées sur un compte de TVA (motif tva.comptes) dont le bien n'est pas assujetti prouvé, sauf TVA autoliquidée prouvée @param {any[]} lignes @param {any} tva @param {number} [an] @param {Record<string, any>} [factures] */
+export function controle445(lignes, tva, an, factures = {}) {
   const re = new RegExp(tva.comptes);
   return (lignes || []).filter((l) => re.test(String(l.pcg ?? l.compte_pcg ?? ''))).filter((l) => {
     const k = l.bien ? cleBien(tva.biens, l.bien) : null;
-    return !(k && statutTva(tva.biens[k], tva).statut === 'assujetti');
-  }).map((l) => ({ id: l.id, pcg: l.pcg, bien: l.bien ?? null, raison: l.bien ? 'compte de TVA sur un bien non assujetti (CGI art. 261 D 4°, config/taxe-tva.json)' : 'compte de TVA sans bien' }));
+    return !(k && statutTva(tva.biens[k], tva, an).statut === 'assujetti') && !autoliquidee(l, tva, factures);
+  }).map((l) => ({ id: l.id, pcg: l.pcg, bien: l.bien ?? null, raison: l.bien ? 'compte de TVA sur un bien non assujetti (CGI art. 261 D 4° ou 293 B, config/taxe-tva.json), sans autoliquidation prouvée' : 'compte de TVA sans bien, sans autoliquidation prouvée' }));
 }
 
 /** règles de classement qui mettraient une taxe de séjour au 706 (motif du libellé, ou règle de reversement) @param {any} classement config/classement.json @param {any} taxe config taxeSejour */
@@ -71,7 +94,12 @@ function depuisExport(b, pl, cfg, e, ctx) {
   const r = /** @type {any} */ ({ bien: b.id, plateforme: pl, source: e ? e.jeu : null });
   const ap = (/** @type {string} */ raison) => Object.assign(r, { statut: 'a-prouver', raison });
   if (!e) return ap(`jeu « ${cfg.jeu} » absent : export ${pl} pas encore rangé en faits`);
-  const resas = e.lignes.filter((/** @type {any} */ l) => l.bien && memeBien(l.bien, b.id) && Number.isInteger(l.brut) && l.brut > 0);
+  const toutes = e.lignes.filter((/** @type {any} */ l) => l.bien && memeBien(l.bien, b.id) && Number.isInteger(l.brut) && l.brut > 0);
+  // lot A-55-56 : annulée (statut en liste fermée) sans taxe imprimée = aucune nuit passée, donc aucune taxe due ; l'indemnité reste un
+  // revenu. Taxe non nulle ou illisible sur une annulée = comptée comme les autres (à prouver si la règle n'est pas vérifiée).
+  const sansNuit = (/** @type {any} */ l) => { const c = (e.faits[l.fait] || {}).champs || {}; return (cfg.annulees || []).includes(c.statut) && !c.taxe_illisible && ecrit(c.colonnes_taxe) && String(c.colonnes_taxe).split(',').every((k) => c[k] === 0 || c[k] === null); };
+  const resas = toutes.filter((/** @type {any} */ l) => !sansNuit(l));
+  if (resas.length < toutes.length) r.annulees = toutes.length - resas.length;
   r.reservations = resas.length;
   if (!resas.length) return ap(`aucune réservation ${pl} de l'exercice pour ce bien dans le jeu « ${cfg.jeu} »`);
   const vs = resas.map((/** @type {any} */ l) => ({ l, v: e.faits[l.fait] }));
@@ -150,42 +178,52 @@ function depuisFactures(b, pl, cfg, ctx) {
 /**
  * Jeu « taxe-tva » de l'exercice.
  * @param {number} an
- * @param {{ airbnb?: any, abritel?: any, factures?: Record<string, any>, classement?: any, fec?: { jeu: string, comptes445: number } | null, cles?: Record<string, string | null> }} entrees
+ * @param {{ airbnb?: any, abritel?: any, factures?: Record<string, any>, pieces?: any[], nuits?: { jeu: string, pieces: any[] } | null, classement?: any, fec?: { jeu: string, comptes445: number } | null, cles?: Record<string, string | null> }} entrees
+ *   pieces = relevés de taxe lus (api/_compta_faits_taxe.js › LECTEUR_TAXE) ; nuits = pièces du jeu « nuits » (réservations, relevés fiscaux annuels)
  *   cles = clé du jeu actif (ou null) de chaque jeu lu, gardée pour savoir si une entrée a changé
- * @param {{ biens: any[], taxe: any, tva: any, versions: Record<string, string> }} config @param {Date} maintenant
+ * @param {{ biens: any[], taxe: any, tva: any, versions: Record<string, string>, lecture?: any }} config @param {Date} maintenant
  */
 export function jeuTaxeTva(an, entrees, config, maintenant) {
   const { taxe, tva } = config;
   const classement = entrees.classement || null;
   /** @type {any[]} */ const dans706 = [], aProuver706 = [];
   const ctx = {
+    an, exports: entrees, pieces: entrees.pieces || [], nuits: (entrees.nuits && entrees.nuits.pieces) || [], lecture: config.lecture || {},
     versions: config.versions, factures: entrees.factures || {}, classement, regles: (taxe.reversement && taxe.reversement.regles) || [],
     dans706: (/** @type {string} */ bien, /** @type {string} */ plateforme, /** @type {number} */ m, /** @type {string} */ raison) => { const x = dans706.find((d) => d.bien === bien && d.plateforme === plateforme && d.raison === raison); if (x) x.montant += m; else dans706.push({ bien, plateforme, montant: m, raison }); },
-    aProuver706: (/** @type {string} */ bien, /** @type {string} */ plateforme, /** @type {string} */ fait, /** @type {string} */ raison) => aProuver706.push({ bien, plateforme, fait, raison })
+    aProuver706: (/** @type {string} */ bien, /** @type {string} */ plateforme, /** @type {string | null} */ fait, /** @type {string} */ raison) => aProuver706.push({ bien, plateforme, fait, raison })
   };
   const taxeSejour = [], sansPlateforme = [];
   for (const b of config.biens) {
     if (!b.nuits) { sansPlateforme.push(b.id); continue; }
     for (const pl of plateformesDe(b.nuits)) {
-      const cfg = taxe.plateformes[pl];
-      if (!cfg) taxeSejour.push({ bien: b.id, plateforme: pl, statut: 'a-prouver', raison: `${taxe.manque} (${pl})`, source: null });
+      const cfg = taxe.plateformes[pl], autre = (taxe.autresProfils || []).find((/** @type {any} */ x) => x.nom === pl && memeBien(x.bien, b.id));
+      if (autre) {
+        const { entree, raison } = entreeAutreProfil(b, autre, ctx);
+        taxeSejour.push(entree ? depuisExport(b, pl, { ...taxe.plateformes[autre.regle], jeu: autre.releve }, entree, ctx) : { bien: b.id, plateforme: pl, statut: 'a-prouver', raison, source: autre.releve });
+      } else if (cfg && cfg.releve) taxeSejour.push((cfg.type === 'export' ? depuisRapportTaxe : depuisVersements)(b, pl, cfg, ctx));
+      else if (!cfg) taxeSejour.push({ bien: b.id, plateforme: pl, statut: 'a-prouver', raison: `${taxe.manque} (${pl})`, source: null });
       else if (cfg.type === 'export') taxeSejour.push(depuisExport(b, pl, cfg, /** @type {any} */ (entrees)[cfg.jeu] || null, ctx));
       else taxeSejour.push(depuisFactures(b, pl, cfg, ctx));
     }
+    const directs = sejoursDirects(b, ctx);
+    if (directs) taxeSejour.push(directs);
   }
   // lignes de banque de reversement classées au 706 : toujours un écart (jamais un loyer)
   if (classement) for (const l of classement.lignes) if (ctx.regles.includes(l.regle) && /^706/.test(String(l.pcg || ''))) dans706.push({ bien: l.bien ?? null, plateforme: null, montant: Math.abs(l.montant), ligne: l.id, raison: `ligne de banque classée au 706 par la règle de reversement « ${l.regle} »` });
   // TVA : chaque statut écrit contrôlé contre ses pièces ; bien LMNP sans statut = listé
-  const tvaBiens = Object.keys(tva.biens).map((k) => ({ bien: k, ...statutTva(tva.biens[k], tva) })); // « a-prouver » = statut écrit
+  const tvaBiens = Object.keys(tva.biens).map((k) => ({ bien: k, ...statutTva(tva.biens[k], tva, an) })); // « a-prouver » = statut écrit
   const tvaManquants = config.biens.filter((b) => !cleBien(tva.biens, b.id)).map((b) => b.id);
-  const comptes445 = classement ? controle445(classement.lignes, tva) : [];
+  // recettes qui ne sont pas une location meublée d'habitation (bureaux) : statut à part, toujours écrit
+  const tvaAutres = (tva.autres || []).map((/** @type {any} */ x) => ({ id: x.id, ...statutTva(x, tva, an) }));
+  const comptes445 = classement ? controle445(classement.lignes, tva, an, ctx.factures) : [];
   const contenu = JSON.parse(JSON.stringify({
-    regle: 'taxe de séjour (action 55) par bien × plateforme de config/lmnp.json › biens[].nuits : « plateforme » si chaque réservation de l\'exercice imprime une taxe reversée par la plateforme (colonne de rôle « plateforme », config/taxe-tva.json), « utilisateur » si la taxe à reverser lue = Σ des reversements en banque (règles de reversement) au centime, sinon « a-prouver » avec la raison ; taxe_dans_706 = taxe lue dans un montant qui va au 706 ou ligne de reversement classée au 706 (écart bloquant) ; a_prouver_706 = présence dans le brut non lue. TVA (action 56) : statut écrit en config contrôlé contre ses pièces (assujetti si seuil prestations para-hôtelières sur 4 prouvées par une pièce, CGI art. 261 D 4° b ; sinon exonéré avec un motif lu, ou a-prouver avec sa raison) ; rôle d\'une colonne de taxe : « plateforme » seulement si brut − frais = Montant imprimé sur la ligne ou pièce de la plateforme, sinon inconnu (à prouver) ; taxe illisible = à prouver ; comptes_445 = lignes classées sur un compte de TVA d\'un bien non assujetti prouvé (écart bloquant)',
+    regle: 'taxe de séjour (action 55) par bien × plateforme de config/lmnp.json › biens[].nuits : « plateforme » si chaque réservation de l\'exercice imprime une taxe reversée par la plateforme (colonne de rôle « plateforme », config/taxe-tva.json), « utilisateur » si la taxe à reverser lue = Σ des reversements en banque (règles de reversement) au centime, sinon « a-prouver » avec la raison ; taxe_dans_706 = taxe lue dans un montant qui va au 706 ou ligne de reversement classée au 706 (écart bloquant) ; a_prouver_706 = présence dans le brut non lue. Lot A-55-56 : relevés de la plateforme jugés séjour par séjour (compta/faits/taxe-releves.js) ; franchise en base (CGI art. 293 B) seulement si toutes ses conditions ont une pièce ; TVA autoliquidée prouvée par facture admise au 445. TVA (action 56) : statut écrit en config contrôlé contre ses pièces (assujetti si seuil prestations para-hôtelières sur 4 prouvées par une pièce, CGI art. 261 D 4° b ; sinon exonéré avec un motif lu, ou a-prouver avec sa raison) ; rôle d\'une colonne de taxe : « plateforme » seulement si brut − frais = Montant imprimé sur la ligne ou pièce de la plateforme, sinon inconnu (à prouver) ; taxe illisible = à prouver ; comptes_445 = lignes classées sur un compte de TVA d\'un bien non assujetti prouvé (écart bloquant)',
     version_code: VERSION_TAXE_TVA,
-    entrees: { airbnb: entrees.airbnb ? entrees.airbnb.jeu : null, abritel: entrees.abritel ? entrees.abritel.jeu : null, factures: Object.fromEntries(Object.entries(entrees.factures || {}).map(([k, v]) => [k, v.jeu])), classement: classement ? classement.jeu : null, fec: entrees.fec ? entrees.fec.jeu : null },
+    entrees: { airbnb: entrees.airbnb ? entrees.airbnb.jeu : null, abritel: entrees.abritel ? entrees.abritel.jeu : null, factures: Object.fromEntries(Object.entries(entrees.factures || {}).map(([k, v]) => [k, v.jeu])), classement: classement ? classement.jeu : null, fec: entrees.fec ? entrees.fec.jeu : null, nuits: entrees.nuits ? entrees.nuits.jeu : null, pieces: (entrees.pieces || []).map(({ faits, ...p }) => p) },
     cles_jeux: entrees.cles || null,
     config, taxe_sejour: taxeSejour, taxe_dans_706: dans706, a_prouver_706: aProuver706, sans_plateforme: sansPlateforme,
-    tva: tvaBiens, tva_manquants: tvaManquants, comptes_445: comptes445, fec_445: entrees.fec ? entrees.fec.comptes445 : null
+    tva: tvaBiens, tva_autres: tvaAutres, tva_manquants: tvaManquants, comptes_445: comptes445, fec_445: entrees.fec ? entrees.fec.comptes445 : null
   }));
   const jeu = /** @type {[string, any]} */ ([cleJeu('taxe-tva', an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin('taxe-tva', an, maintenant), { jeu: jeu[0], version_code: VERSION_TAXE_TVA, biens: config.biens.length }]);
@@ -202,6 +240,6 @@ export function messageTaxeTva(r, sansChiffre) {
   if (!r || !r.ok) return { ecart: true, texte: `ÉCART taxe de séjour et TVA : non rangé (${sansChiffre(String((r && r.erreur) || 'réponse vide'))})` };
   if (r.deja && r.couples === undefined) return { ecart: false, texte: 'taxe de séjour et TVA : déjà rangé, rien relu' };
   const ecarts = [r.dans706 ? `${r.dans706} taxe(s) de séjour dans le 706` : '', r.comptes445 ? `${r.comptes445} ligne(s) au compte 445 d'un bien non assujetti prouvé` : '', r.tvaManquants ? `${r.tvaManquants} bien(s) sans statut TVA` : ''].filter(Boolean);
-  const texte = `taxe de séjour : ${r.couples} bien × plateforme (${r.plateforme} plateforme, ${r.utilisateur} utilisateur, ${r.aProuver} à prouver), 706 à prouver ${r.aProuver706} ; TVA : ${r.tvaBiens} bien(s), ${r.tvaAssujettis} assujetti(s), ${r.tvaAProuver ?? 0} à prouver ; FEC comptes 445 : ${r.fec445 ?? 'non lu'} ligne(s) (compté, non bloquant)`;
+  const texte = `taxe de séjour : ${r.couples} bien × plateforme (${r.plateforme} plateforme, ${r.utilisateur} utilisateur, ${r.aProuver} à prouver), 706 à prouver ${r.aProuver706} ; TVA : ${r.tvaBiens} bien(s), ${r.tvaAssujettis} assujetti(s), ${r.tvaFranchise ?? 0} en franchise, ${r.tvaAProuver ?? 0} à prouver, ${r.tvaAutres ?? 0} autre(s) recette(s) à prouver ; FEC comptes 445 : ${r.fec445 ?? 'non lu'} ligne(s) (compté, non bloquant)`;
   return ecarts.length ? { ecart: true, texte: `ÉCART ${ecarts.join(' ; ')} — ${texte}` } : { ecart: false, texte };
 }

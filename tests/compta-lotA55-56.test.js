@@ -1,0 +1,271 @@
+// Lot A-55-56 (22/12/2026, actions 55 et 56) : taxe de séjour jugée séjour par séjour sur les relevés des plateformes, franchise en base
+// et TVA autoliquidée. Données INVENTÉES (dépôt public) : biens « b1 », « b2 », n° et montants fictifs. Cas de docs/lancements/LOT-A-55-56.json.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { faitsTaxeAbritel, faitsVersementsBooking, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
+import { DIRECTS } from '../compta/faits/taxe-releves.js';
+import { jeuTaxeTva, statutTva, controle445, messageTaxeTva } from '../compta/faits/taxe-tva.js';
+import { faitsAirbnb } from '../compta/faits/airbnb.js';
+import { rangerTaxeTva, configTaxeTva, comptes, LECTEUR_TAXE } from '../api/_compta_faits_taxe.js';
+import { avecAnnee } from '../api/_compta_pieces_nuits.js';
+import { creerFaits, stockageMemoire } from '../api/_faits.js';
+
+const json = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
+const AN = 2025, MAINTENANT = new Date('2026-12-22T00:00:00Z');
+const VRAIE = json('config/taxe-tva.json');
+const F = (/** @type {string} */ texte, id = 'F1') => ({ octets: Buffer.from(texte), nom: `${id}.csv`, id, modifie: '2026-12-01T00:00:00Z' });
+
+// ---------- relevés inventés ----------
+const PE = 'Taxes perçues et versées par Abritel | ', PV = 'Taxes perçues et versées par vous | ';
+const COL_AB = ['N° de propriété', 'N° de réservation', "Date d'arrivée", 'Date de départ', 'Nombre de nuits', 'Nom de la juridiction', 'Niveau de juridiction', 'Type de taxe', `${PE}Taxes envoyées à Abritel`, `${PE}Devise`, `${PE}Taxes versées par Abritel`, `${PE}Devise locale`,
+  `${PV}Taxes qui vous sont envoyées`, `${PV}Devise`, `${PV}Taxes versées par vous*`, `${PV}Devise locale`];
+const q = (/** @type {any[]} */ l, sep = ';') => l.map((x) => `"${x}"`).join(sep);
+/** ligne du rapport : [propriété, n°, arrivée, départ, nuits, taxe], options */
+const lab = (/** @type {any[]} */ [p, n, a, d, nu, t], o = /** @type {any} */ ({})) => q([p, n, a, d, nu, o.lieu || 'Ville', 'CITY', 'Taxe', o.envoyee || t, o.devise || 'EUR', t, 'EUR', o.vous || '0.00', 'EUR', o.vous || '0.00', 'EUR']);
+const rapport = (/** @type {string[]} */ l, tete = COL_AB) => '\uFEFF' + [q(tete), ...l, '"* note du rapport"'].join('\r\n') + '\r\n';
+const R1 = ['900', 'HA-1', '6 janvier 2025', '9 janvier 2025', 3, '6.00'], R2 = ['900', 'HA-2', '1 août 2025', '3 août 2025', 2, '4.00']; // inventé
+const COL_BK = ['Type', 'Numéro de réservation', 'Arrivée', 'Checkout', 'Nom du client', 'Prestataire de paiement', 'Statut de la réservation', 'Devise', 'Taxe de séjour', 'Statut du paiement', 'Montant', 'Commission', 'Frais de service de paiement', 'Net', 'Date du paiement', 'Identifiant du paiement'];
+/** ligne de versement : Montant 110, taxe −10, commission −15, frais −1, net 84 (inventé) */
+const lbk = (/** @type {string} */ n, /** @type {string} */ a, /** @type {string} */ d, o = /** @type {any} */ ({})) => q([o.type || 'Réservation', n, a, d, 'Nomfictif', 'Booking', o.statut || 'ok', 'EUR', o.taxe || '-10.00', 'by_booking', '110.00', '-15.00', '-1.00', o.net || '84.00', o.le || '8 août 2025', o.id || `V${n}`], ',');
+const versements = (/** @type {string[]} */ l, tete = COL_BK) => [q(tete, ','), ...l].join('\n') + '\n';
+
+test('lecteurs : valeurs imprimées en centimes, note « * » écartée, mois abrégés, aucun nom de voyageur gardé', () => {
+  const a = faitsTaxeAbritel(F(rapport([lab(R1)])));
+  assert.equal(a.faits.length, 1);
+  assert.ok(a.faits[0][0].startsWith('fait:taxe-abritel:') && a.faits[0][0].endsWith(VERSION_TAXE_ABRITEL));
+  const c = a.faits[0][1].champs;
+  assert.deepEqual([a.faits[0][1].reference, c.propriete, c.arrivee, c.depart, c.nuits, c.envoyee, c.versee, c.vous_envoyee, c.vous_versee], ['HA-1', '900', '2025-01-06', '2025-01-09', 3, 600, 600, 0, 0]); // inventé
+  const b = faitsVersementsBooking(F(versements([lbk('11', '31 déc. 2024', '2 janv. 2025', { le: '3 févr. 2025' }), lbk('12', '30 juil. 2025', '1 août 2025')])));
+  assert.deepEqual(b.faits.map(([, v]) => [v.reference, v.champs.arrivee, v.champs.depart, v.date, v.montant, v.champs.taxe, v.champs.net]), [['11', '2024-12-31', '2025-01-02', '2025-02-03', 11000, -1000, 8400], ['12', '2025-07-30', '2025-08-01', '2025-08-08', 11000, -1000, 8400]]); // inventé
+  assert.ok(b.faits[0][0].endsWith(VERSION_VERSEMENT_BOOKING));
+  assert.ok(!JSON.stringify([a, b]).includes('Nomfictif'));
+});
+
+test('lecteurs : colonne absente ou en double, ligne coupée, date impossible, montant ou nuits illisibles, n° vide = fichier entier refusé', () => {
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(R1)], COL_AB.map((x) => (x === 'Nombre de nuits' ? 'Nuits' : x))))), /colonnes absentes.*Nombre de nuits/);
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(R1)], COL_AB.map((x) => (x === 'Type de taxe' ? 'Nombre de nuits' : x))))), /en double/);
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(R1).split(';').slice(0, 9).join(';')]))), /coupée/);
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(['900', 'HA-1', '31 février 2025', '2 mars 2025', 2, '1.00'])]))), /arrivée illisible/);
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(['900', 'HA-1', '1 mars 2025', '2 mars 2025', 1, 'abc'])]))), /taxe illisible/);
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(['900', 'HA-1', '1 mars 2025', '2 mars 2025', '', '1.00'])]))), /nuits illisibles/);
+  assert.throws(() => faitsTaxeAbritel(F(rapport([lab(['900', '', '1 mars 2025', '2 mars 2025', 1, '1.00'])]))), /vide/);
+  assert.throws(() => faitsVersementsBooking(F(versements([lbk('1', '1 foo. 2025', '2 août 2025')]))), /arrivée illisible/);
+  assert.throws(() => faitsVersementsBooking(F(versements([lbk('1', '1 août 2025', '2 août 2025', { taxe: 'x' })]))), /taxe illisible/);
+});
+
+// ---------- configuration inventée ----------
+const CONFIG = {
+  biens: [{ id: 'b1', nuits: { abritel: true, booking: ['111'] } }],
+  taxe: { plateformes: { airbnb: { type: 'export', jeu: 'airbnb', lecteur: 'airbnb', annulees: ['Annulée par le voyageur'], champs: { taxes_reversees: { role: 'plateforme', dansBrut: 'controle' } } }, abritel: { type: 'export', jeu: 'abritel', releve: 'taxe-abritel', champs: {} },
+    booking: { type: 'facture', jeux: [], releve: 'versements-booking', attendu: { type: 'Réservation', statut: 'ok', statut_paiement: 'by_booking' }, delaiBanque: 7 } },
+  autresProfils: [{ bien: 'b2', nom: 'autres plateformes', releve: 'airbnb-autre-profil', regle: 'airbnb', annonce: '^Annonce Deux', total: { jeu: 'concierge', etiquette: 'percu' } }], manque: 'aucune source' },
+  tva: { seuil: 3, prestations: [], comptes: '^445', biens: { b1: { statut: 'a-prouver', source: 's', raison: 'r' }, b2: { statut: 'a-prouver', source: 's', raison: 'r' } } },
+  versions: {}, lecture: { devise: 'EUR', proprietes: { 900: 'b1', 901: 'b2' }, statutsAbritel: { 'Réservée': 'ok', 'Annulée': 'annulee' }, statutsBooking: { OK: 'ok', CANCELLED: 'annulee' }, codes_postaux: { '00001': 'b1' }, typesAirbnb: { 'Réservation': { frais: true } } }
+};
+const piece = (/** @type {string} */ sorte, /** @type {any} */ lu, bien = 'b1', plus = {}) => ({ sorte, bien, doc: lu.doc[0], illisible: null, faits: lu.faits, ...plus });
+const annuel = (/** @type {string} */ plateforme, /** @type {string} */ reference, /** @type {number} */ nuits, /** @type {number} */ sejours) => ({ sorte: 'annuel', plateforme, doc: `doc:${plateforme}`, illisible: null, faits: [['k', { reference, periode_imprimee: null, champs: { nuits, sejours, plateforme } }]] });
+const sejours = (/** @type {any[][]} */ l) => ({ sorte: 'sejours', plateforme: 'booking', doc: 'doc:s', illisible: null, faits: l.map(([ref, arrivee, depart, nuits, statut = 'OK', etablissement = '111'], i) => [`s${i}`, { reference: ref, champs: { arrivee, depart, nuits, statut, etablissement } }]) });
+/** jeu « abritel » : [n°, arrivée, départ, statut, remises] ; brut 100, déductions 10, payé 90 (inventé) */
+const jeuAb = (/** @type {any[][]} */ l) => ({ jeu: 'jeu:abritel', lignes: l.map(([reservation], i) => ({ fait: `a${i}`, bien: 'b1', brut: 10000, frais: 1000, reservation })), faits: Object.fromEntries(l.map(([, arrivee, depart, statut = 'Réservée', remis = 0, paye = 9000], i) => [`a${i}`, { montant: paye, champs: { arrivee, depart, statut, lodging_tax_remits: remis } }])) });
+const J1 = ['HA-1', '6 janvier 2025', '9 janvier 2025'], J2 = ['HA-2', '1 août 2025', '3 août 2025'];
+const juger = (/** @type {any} */ entrees, bien = 'b1', pl = 'abritel', config = CONFIG) => { const j = jeuTaxeTva(AN, entrees, /** @type {any} */ (config), MAINTENANT).jeu[1]; return { s: j.taxe_sejour.find((/** @type {any} */ x) => x.bien === bien && x.plateforme === pl), j }; };
+const abri = (/** @type {string[]} */ lignes, /** @type {any[][]} */ payes, n = [5, 2], plus = /** @type {any[]} */ ([])) => juger({ pieces: [piece('taxe-abritel', faitsTaxeAbritel(F(rapport(lignes)))), ...plus], abritel: jeuAb(payes), nuits: { jeu: 'n', pieces: [annuel('abritel', '00001', n[0], n[1])] } });
+
+test('Abritel : chaque séjour au rapport officiel, versé par Abritel, rien par l\'exploitant = plateforme ; même rapport dans trois dossiers = compté une fois', () => {
+  const lu = faitsTaxeAbritel(F(rapport([lab(R1), lab(R2)])));
+  const { s, j } = abri([lab(R1), lab(R2)], [J1, J2], [5, 2], [piece('taxe-abritel', lu), piece('taxe-abritel', lu, 'b2')]);
+  assert.equal(s.statut, 'plateforme', s.raison);
+  assert.deepEqual([s.reservations, s.nuits, s.taxe_plateforme, s.taxe_utilisateur], [2, 5, 1000, 0]); // inventé
+  assert.equal(j.a_prouver_706.length, 0); assert.equal(j.taxe_dans_706.length, 0);
+});
+
+test('Abritel : séjour à cheval lu au rapport de l\'année d\'avant, séjour de fin d\'année pas encore payé, régularisation d\'un séjour ancien', () => {
+  const avant = faitsTaxeAbritel(F(rapport([lab(['900', 'HA-0', '30 décembre 2024', '2 janvier 2025', 3, '6.00'])]), 'F0')); // inventé
+  const fin = ['900', 'HA-9', '31 décembre 2025', '2 janvier 2026', 2, '4.00']; // inventé
+  const { s } = abri([lab(R1), lab(fin)], [J1, ['HA-ancien', '1 mars 2021', '2 mars 2021']], [5, 2], [piece('taxe-abritel', avant)]);
+  assert.equal(s.statut, 'plateforme', s.raison);
+  assert.deepEqual([s.reservations, s.hors_annee], [3, 1]);
+  // séjour à cheval payé, sans le rapport de l'année d'avant : jamais oublié
+  assert.match(abri([lab(R1)], [J1, ['HA-0', '30 décembre 2024', '2 janvier 2025']], [3, 1]).s.raison, /HA-0 \(absente du rapport/);
+});
+
+test('Abritel : à prouver — absente du rapport, propriété inconnue, taxe à reverser par l\'exploitant, taxe nulle, dates différentes, ligne en double, statut inconnu', () => {
+  const cas = /** @type {[any, RegExp][]} */ ([
+    [abri([lab(R1)], [J1, J2]), /HA-2 \(absente du rapport/],
+    [abri([lab(R1), lab(['999', 'HA-2', '1 août 2025', '3 août 2025', 2, '4.00'])], [J1]), /propriété inconnue/],
+    [abri([lab(R1), lab(R2, { vous: '4.00' })], [J1, J2]), /à reverser par l'exploitant/],
+    [abri([lab(R1), lab(['900', 'HA-2', '1 août 2025', '3 août 2025', 2, '0.00'])], [J1, J2]), /absente, nulle ou différente/],
+    [abri([lab(R1), lab(R2, { envoyee: '5.00' })], [J1, J2]), /absente, nulle ou différente/],
+    [abri([lab(R1), lab(R2, { devise: 'USD' })], [J1, J2]), /absente, nulle ou différente/],
+    [abri([lab(R1), lab(R2)], [J1, ['HA-2', '1 août 2025', '4 août 2025']]), /dates différentes/],
+    [abri([lab(R1), lab(R2), lab(R2)], [J1, J2]), /en double/],
+    [abri([lab(R1), lab(R2), lab(['900', 'HA-2', '1 août 2025', '3 août 2025', 2, '5.00'])], [J1, J2]), /en double ou différentes/],
+    [abri([lab(R1), lab(R2)], [J1, [...J2, 'Nouveau']]), /statut inconnu/],
+    [abri([lab(R1), lab(R2)], [J1, [...J2, 'Annulée']]), /annulée, mais taxée/],
+    [abri([lab(R1), lab(R2)], [J1, [...J2, 'Réservée', 300]]), /remise à l'exploitant/],
+    [abri([lab(R1), lab(R2)], [J1, J2], [9, 2]), /plus que ceux jugés/],
+    [abri([lab(R1), lab(R2)], [J1, J2], [5, 3]), /plus que ceux jugés/]
+  ]);
+  for (const [{ s }, re] of cas) { assert.equal(s.statut, 'a-prouver', String(re)); assert.match(s.raison, re); }
+  // deux juridictions pour une réservation : permis, additionnées
+  const deux = abri([lab(R1), lab(R2), lab(R2, { lieu: 'Région' })], [J1, J2]).s;
+  assert.deepEqual([deux.statut, deux.taxe_plateforme], ['plateforme', 1400]); // inventé
+});
+
+test('Abritel : pièce ou jeu absent, pièce illisible, relevé fiscal absent = à prouver avec le nom de la pièce ; brut − déductions ≠ payé = 706 à prouver', () => {
+  assert.match(juger({}).s.raison, /rapport de taxe de séjour abritel des arrivées 2025 absent/);
+  assert.match(juger({ pieces: [{ sorte: 'taxe-abritel', doc: null, illisible: 'colonnes absentes', faits: [] }], abritel: jeuAb([J1]) }).s.raison, /illisible : colonnes absentes/);
+  const seul = [piece('taxe-abritel', faitsTaxeAbritel(F(rapport([lab(R1)]))))];
+  assert.match(juger({ pieces: seul }).s.raison, /jeu « abritel » absent/);
+  assert.match(juger({ pieces: seul, abritel: jeuAb([J1]) }).s.raison, /relevé fiscal annuel 2025 absent/);
+  // rapport de l'année d'avant seul : celui de l'année manque
+  assert.match(juger({ pieces: [piece('taxe-abritel', faitsTaxeAbritel(F(rapport([lab(['900', 'HA-0', '30 décembre 2024', '2 janvier 2025', 3, '6.00'])]))))], abritel: jeuAb([]) }).s.raison, /des arrivées 2025 absent/);
+  assert.equal(abri([lab(R1)], [[...J1, 'Réservée', 0, 8999]], [3, 1]).j.a_prouver_706.length, 1); // inventé
+});
+
+// ---------- Booking ----------
+const S1 = ['11', '2025-08-01', '2025-08-03', 2], S2 = ['12', '2025-08-05', '2025-08-06', 1], S0 = ['10', '2024-12-31', '2025-01-02', 2];
+const V1 = lbk('11', '1 août 2025', '3 août 2025'), V2 = lbk('12', '5 août 2025', '6 août 2025'), V0 = lbk('10', '31 déc. 2024', '2 janv. 2025', { le: '9 janv. 2025' });
+const book = (/** @type {any[][]} */ s, /** @type {string[]} */ v, n = [3, 2], /** @type {any} */ plus = {}) => juger({ pieces: v.length ? [piece('versements-booking', faitsVersementsBooking(F(versements(v))))] : [], nuits: { jeu: 'n', pieces: [sejours(s), annuel('booking', '111', n[0], n[1])] }, ...plus }, 'b1', 'booking');
+
+test('Booking : chaque séjour OK a sa ligne de versement, taxe retenue, net égal au centime = plateforme ; annulée comptée à part', () => {
+  const { s } = book([S1, S2, ['13', '2025-09-01', '2025-09-02', 1, 'CANCELLED']], [V1, V2]);
+  assert.equal(s.statut, 'plateforme', s.raison);
+  assert.deepEqual([s.reservations, s.annulees, s.nuits, s.taxe_plateforme], [2, 1, 3, 2000]); // inventé
+});
+
+test('Booking : séjour à cheval absent du relevé fiscal = plateforme si un SEUL ensemble donne les nuits et le nombre', () => {
+  const { s } = book([S0, S1, S2], [V0, V1, V2]);
+  assert.equal(s.statut, 'plateforme', s.raison); assert.deepEqual(s.hors_releve_fiscal, ['10']);
+  assert.equal(book([S0, S1, S2], [V0, V1, V2], [5, 3]).s.statut, 'plateforme');
+  // nuits sans le séjour à cheval mais nombre avec lui : aucun ensemble commun
+  for (const n of [[3, 3], [5, 2], [2, 1]]) assert.match(book([S0, S1, S2], [V0, V1, V2], n).s.raison, /relevé fiscal annuel : /);
+});
+
+test('Booking : à prouver — mois de versements absent, versement sans séjour, dates, taxe nulle, net faux, statut hors liste, ligne en double', () => {
+  const cas = /** @type {[any, RegExp][]} */ ([
+    [book([S1, S2], [V1]), /12 \(0 ligne/],
+    [book([S1], [V1, V2], [2, 1]), /12 \(versée, sans séjour/],
+    [book([S1, S2], [V1, lbk('12', '5 août 2025', '7 août 2025')]), /dates ou nuits différentes/],
+    [book([S1, S2], [V1, lbk('12', '5 août 2025', '6 août 2025', { taxe: '0.00', net: '94.00' })]), /aucune taxe retenue/],
+    [book([S1, S2], [V1, lbk('12', '5 août 2025', '6 août 2025', { net: '84.01' })]), /≠ net/],
+    [book([S1, S2], [V1, lbk('12', '5 août 2025', '6 août 2025', { statut: 'cancelled' })]), /hors de la liste/],
+    [book([S1, S2], [V1, V2, V2]), /12 \(2 ligne/],
+    [book([S1, S2, ['14', '2025-09-01', '2025-09-02', 1, 'NOUVEAU']], [V1, V2]), /statut inconnu/],
+    [book([S1], []), /récapitulatifs des versements booking 2025 absents/],
+    [book([['20', '2025-08-01', '2025-08-03', 2, 'OK', '999']], [V1]), /aucun séjour booking lu.*conciergerie/],
+    [juger({}, 'b1', 'booking'), /relevé des réservations booking 2025 absent/]
+  ]);
+  for (const [{ s }, re] of cas) { assert.equal(s.statut, 'a-prouver', String(re)); assert.match(s.raison, re); }
+});
+
+test('Booking : la taxe est dans le Montant ; hors du 706 seulement si le net versé est, au centime, une ligne de banque classée au 706', () => {
+  const l = (/** @type {any} */ x) => ({ classement: { jeu: 'jeu:classement', lignes: [{ id: 'L1', date: '2025-08-11', montant: 16800, pcg: '706300', bien: 'b1', ...x }] } }); // inventé
+  const meme = [lbk('11', '1 août 2025', '3 août 2025', { id: 'V' }), lbk('12', '5 août 2025', '6 août 2025', { id: 'V' })];
+  const nb = (/** @type {any} */ plus) => book([S1, S2], meme, [3, 2], plus).j.a_prouver_706.length;
+  assert.equal(nb(l({})), 0, 'deux séjours, un versement, une ligne');
+  assert.equal(nb(l({ montant: 22000 })), 1, 'Montant avec la taxe'); // inventé
+  assert.equal(nb(l({ pcg: null })), 1); assert.equal(nb(l({ date: '2025-08-16' })), 1); assert.equal(nb({}), 1);
+  // versement payé l'année suivante : autre exercice, pas contrôlé ici
+  assert.equal(book([['19', '2025-12-30', '2025-12-31', 1]], [lbk('19', '30 déc. 2025', '31 déc. 2025', { le: '2 janv. 2026' })], [1, 1]).j.a_prouver_706.length, 0);
+});
+
+// ---------- Airbnb : annulée, autre profil ----------
+const TETE_AI = 'Date,Arrivée au plus tard le,Type,Code de confirmation,Statut de la réservation,Date de réservation,Date de début,Date de fin,Nuits,Voyageur,Numéro à contacter,Adultes,Enfants,Bébés,Logement,Détails,Code de référence,Devise,Montant,Versé,Frais de service,Frais de Versement Express,Frais de ménage,Frais pour animal,Revenus bruts,Taxes reversées par Airbnb,Année de revenus';
+/** brut 100, frais 3, montant 97 (inventé) */
+const lai = (/** @type {string} */ code, o = /** @type {any} */ ({})) => `${o.le || '06/01/2025'},,Réservation,${code},${o.statut || 'Ancien voyageur'},05/01/2025,05/28/2025,${o.fin || '05/30/2025'},2,Prénomfictif,,2,0,0,${o.annonce || 'Annonce Deux'},,,EUR,97.00,,3.00,,,,100.00,${o.taxe ?? '4.40'},2025`;
+const exp = (/** @type {string[]} */ l) => faitsAirbnb(F([TETE_AI, ...l].join('\r\n') + '\r\n', 'A1'));
+const entreeAi = (/** @type {string[]} */ l) => { const { faits } = exp(l); return { jeu: 'jeu:airbnb', lignes: faits.map(([cle, v]) => ({ fait: cle, bien: 'b1', brut: v.champs.revenus_bruts, frais: v.champs.frais_service, reservation: v.reference })), faits: Object.fromEntries(faits) }; };
+
+test('Airbnb : annulée par le voyageur, indemnité, taxe 0 ou vide = pas un séjour, comptée à part ; taxe non nulle comptée ; statut hors liste = à prouver', () => {
+  const config = { ...CONFIG, biens: [{ id: 'b1', nuits: { airbnb: ['x'] } }] }, s = (/** @type {string[]} */ l) => juger({ airbnb: entreeAi(l) }, 'b1', 'airbnb', config).s;
+  for (const taxe of ['0.00', '']) { const r = s([lai('H1'), lai('H2', { statut: 'Annulée par le voyageur', taxe })]); assert.deepEqual([r.statut, r.reservations, r.annulees], ['plateforme', 1, 1]); }
+  const t = s([lai('H1'), lai('H2', { statut: 'Annulée par le voyageur' })]);
+  assert.deepEqual([t.statut, t.reservations, t.annulees], ['plateforme', 2, undefined]);
+  assert.equal(s([lai('H1'), lai('H2', { statut: 'Annulée par l\'hôte', taxe: '0.00' })]).statut, 'a-prouver');
+  assert.equal(s([lai('H1'), lai('H2', { statut: 'Annulée par le voyageur', taxe: 'x' })]).statut, 'a-prouver');
+});
+
+test('autre profil Airbnb d\'une conciergerie : plateforme si Airbnb + Booking payés dans l\'année = total perçu au centime ; sinon à prouver', () => {
+  const config = { ...CONFIG, biens: [{ id: 'b2', nuits: { manque: ['autres plateformes'] } }] };
+  const s = (/** @type {string[]} */ l, percu = 18100, jour = '2026-12-16', /** @type {any} */ x = {}) => juger({ pieces: [piece('airbnb-autre-profil', exp(l), 'b2', { jour }), piece('versements-booking', faitsVersementsBooking(F(versements([V1, V0.replace('9 janv. 2025', '30 déc. 2024')]))), 'b2')],
+    factures: { concierge: { jeu: 'jeu:c', lignes: [{ bien: 'b2', montants: { percu } }] } }, ...x }, 'b2', 'autres plateformes', config).s; // 97,00 + 84,00 ; versement payé en 2024 exclu (inventé)
+  const ok = s([lai('H1')]);
+  assert.equal(ok.statut, 'plateforme', ok.raison); assert.equal(ok.taxe_plateforme, 440); // inventé
+  assert.match(s([lai('H1')], 18101).raison, /≠ total perçu/);
+  assert.match(s([lai('H1')], 18100, '2025-12-31').raison, /antérieur à la fin/);
+  assert.match(s([lai('H1', { annonce: 'Autre logement' })]).raison, /annonce inconnue/);
+  assert.match(s([lai('H1')], 18100, '2026-12-16', { factures: {} }).raison, /total perçu.*non lu/);
+  assert.match(juger({}, 'b2', 'autres plateformes', config).s.raison, /absent/);
+  // séjour payé l'année d'après : compte dans les séjours (date de fin), pas dans le total perçu ; ligne d'une autre année ignorée
+  assert.equal(s([lai('H1'), lai('H2', { fin: '12/31/2025', le: '01/02/2026' }), lai('H3', { fin: '05/30/2024', le: '05/30/2024', annonce: 'Autre logement' })]).reservations, 2);
+  assert.match(s([lai('H1', { taxe: '' })]).raison, /à 0 ou vides/);
+});
+
+test('séjour payé en direct déclaré = à prouver, et 706 à prouver ; aucun déclaré = pas de ligne', () => {
+  const b = (/** @type {any} */ directs) => ({ ...CONFIG, biens: [{ id: 'b1', nuits: { abritel: true, directs } }] });
+  const { s, j } = juger({}, 'b1', DIRECTS, b({ 2025: [{ arrivee: '2025-08-19', depart: '2025-08-21', raison: 'raison inventée' }] }));
+  assert.equal(s.statut, 'a-prouver'); assert.match(s.raison, /raison inventée/); assert.equal(j.a_prouver_706.length, 1);
+  assert.equal(juger({}, 'b1', DIRECTS, b({ 2025: [] })).s, undefined); assert.equal(juger({}, 'b1', DIRECTS, b({ 2024: [{ raison: 'x' }] })).s, undefined);
+});
+
+// ---------- TVA ----------
+test('franchise : seulement si l\'année, l\'année précédente et l\'absence d\'option ont une pièce ; sinon à prouver avec la raison', () => {
+  const p = { piece: 'Dossier/inventé.pdf' }, conditions = { annee_precedente: 'année précédente', annee: 'année', option: 'option' };
+  const tva = (/** @type {any} */ a) => ({ seuil: 3, prestations: [], comptes: '^445', franchise: { conditions, annees: { 2025: a } } }), e = { statut: 'franchise', source: 'CGI art. 293 B' };
+  assert.equal(statutTva(e, tva({ annee_precedente: p, annee: p, option: p }), 2025).statut, 'franchise');
+  const r = statutTva(e, tva({ annee_precedente: { raison: 'lu au cabinet' }, annee: p, option: p }), 2025);
+  assert.deepEqual([r.statut, r.vise], ['a-prouver', 'franchise']); assert.match(r.raison, /année précédente \(lu au cabinet\)/);
+  assert.equal(statutTva(e, tva({ annee_precedente: p, annee: p, option: p }), 2026).statut, 'a-prouver', 'autre année sans pièce');
+  assert.throws(() => statutTva({ ...e, source: 'CGI' }, tva({}), 2025), /293 B/);
+  assert.throws(() => statutTva(e, { seuil: 3 }, 2025), /conditions absentes/);
+});
+
+test('TVA : 4456 et 4457 bloquants en franchise ou exonéré ; 4452 admis seulement avec règle déclarée, facture rangée et montant exact', () => {
+  const p = { piece: 'x.pdf' }, tva = { seuil: 3, prestations: [], comptes: '^445', franchise: { conditions: { annee: 'a' }, annees: { 2025: { annee: p } } }, biens: { b1: { statut: 'franchise', source: '293 B' }, b2: { statut: 'exonere', source: 's', motif: 'm' } },
+    autoliquidation: { comptes: '^4452', taux: 20, regles: [{ regle: 'auto', jeu: 'com', etiquette: 'commission' }] } };
+  const f = { com: { jeu: 'j', lignes: [{ montants: { commission: 10003 } }] } }; // inventé
+  const l = (/** @type {any} */ x) => ({ id: 'L', bien: 'b1', pcg: '445200', regle: 'auto', montant: 2001, ...x }); // inventé
+  assert.deepEqual(controle445([l({}), l({ montant: -2001 })], tva, 2025, f), []); // inventé
+  for (const x of [{ pcg: '445710' }, { pcg: '445660' }, { pcg: '445660', bien: 'b2' }, { regle: 'autre' }, { montant: 2000 }]) assert.equal(controle445([l(x)], tva, 2025, f).length, 1, JSON.stringify(x)); // inventé
+  assert.equal(controle445([l({})], tva, 2025, {}).length, 1, 'facture absente');
+  assert.equal(controle445([l({})], { ...tva, autoliquidation: undefined }, 2025, f).length, 1);
+});
+
+test('vraie config : aucune règle d\'autoliquidation, bureaux à part, franchise 2025 jamais prouvée par le cabinet, conciergerie à prouver, autre année sans pièce', () => {
+  const c = configTaxeTva();
+  assert.deepEqual(c.tva.autoliquidation.regles, []);
+  for (const an of [2025, 2026]) {
+    const j = jeuTaxeTva(an, {}, c, MAINTENANT).jeu[1];
+    assert.ok(j.taxe_sejour.every((/** @type {any} */ x) => x.statut === 'a-prouver' && x.raison));
+    assert.ok(j.tva.every((/** @type {any} */ x) => x.statut === 'a-prouver' && x.raison)); assert.equal(comptes(j).tvaFranchise, 0); assert.equal(comptes(j).tvaAutres, 1);
+    assert.equal(j.tva.filter((/** @type {any} */ x) => x.vise === 'franchise').length, 3);
+  }
+  assert.match(messageTaxeTva({ ...comptes(jeuTaxeTva(2025, {}, c, MAINTENANT).jeu[1]) }, String).texte, /0 en franchise, 5 à prouver, 1 autre/);
+  for (const s of VRAIE.pieces.sources) { assert.ok(LECTEUR_TAXE.sortes.includes(s.sorte)); new RegExp(avecAnnee(s.motif, 2025)); assert.ok(!/\{/.test(avecAnnee(s.dossier, 2025))); }
+  assert.equal(avecAnnee('LMNP{aa-1}/{an+1}/{aa}', 2000), 'LMNP99/2001/00');
+});
+
+// ---------- lecture une fois, pannes ----------
+test('rangerTaxeTva : relevés lus une fois, 2e passage = rien téléchargé ni écrit, fichier changé = relu ; sans jeton ou OneDrive en panne = erreur, rien d\'écrit ; illisible réessayé', async () => {
+  const faits = creerFaits(stockageMemoire());
+  const config = /** @type {any} */ ({ ...CONFIG, pieces: { sources: [{ id: 's1', sorte: 'taxe-abritel', plateforme: 'abritel', dossier: 'D{aa}', motif: '^{an} - R.*\\.csv$' }, { id: 's2', sorte: 'versements-booking', plateforme: 'booking', bien: 'b1', dossier: 'V{aa}', motif: '^{an}-\\d\\d ' }] } });
+  let lus = 0, modifie = '2026-01-01T00:00:00Z', contenu = rapport([lab(R1)]), panne = false;
+  const d = { faits, config, at: 'jeton', maintenant: MAINTENANT, lister: async (/** @type {any} */ _a, /** @type {string} */ dos) => { if (panne) throw new Error('OneDrive en panne'); return dos.endsWith('/D25') ? [{ id: 'X', nom: '2025 - R.csv', modifie }, { id: 'Z', nom: '2024 - R.csv', modifie }] : dos.endsWith('/V25') ? [{ id: 'Y', nom: '2025-08 v.csv', modifie: '2026-01-01T00:00:00Z' }] : []; },
+    telecharger: async (/** @type {any} */ _a, /** @type {string} */ id) => { lus++; return Buffer.from(id === 'X' ? contenu : versements([V1])); } };
+  await assert.rejects(() => rangerTaxeTva(AN, { ...d, at: undefined }), /jeton OneDrive absent/);
+  panne = true; await assert.rejects(() => rangerTaxeTva(AN, d), /panne/); panne = false;
+  assert.equal(await faits.jeuActif('taxe-tva', AN), null);
+  assert.equal((await rangerTaxeTva(AN, d)).deja, false); assert.equal(lus, 2);
+  const j = (await faits.jeuActif('taxe-tva', AN)).valeur;
+  assert.deepEqual(j.entrees.pieces.map((/** @type {any} */ x) => [x.id, x.bien ?? null, x.illisible]), [['X', null, null], ['Y', 'b1', null]]);
+  const r = await rangerTaxeTva(AN, { ...d, maintenant: new Date('2026-12-22T01:00:00Z') });
+  assert.deepEqual([r.deja, r.ecrites, lus], [true, 0, 2]);
+  modifie = '2026-02-01T00:00:00Z'; contenu = 'cassé';
+  assert.equal((await rangerTaxeTva(AN, { ...d, maintenant: new Date('2026-12-22T02:00:00Z') })).ok, true);
+  const k = (await faits.jeuActif('taxe-tva', AN)).valeur;
+  assert.match(k.entrees.pieces[0].illisible, /colonnes absentes/); assert.match(k.taxe_sejour[0].raison, /illisible/);
+  const avant = lus; await rangerTaxeTva(AN, { ...d, maintenant: new Date('2026-12-22T03:00:00Z') });
+  assert.equal(lus, avant + 1, 'seule la pièce illisible est réessayée');
+});

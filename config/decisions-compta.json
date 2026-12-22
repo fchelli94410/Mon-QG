@@ -210,6 +210,32 @@
       "relecteur": "agent a688bd6f92de211e9",
       "rapport": "docs/lots/LOT-A25-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-taxe-sejour-par-plateforme",
+      "date": "2026-12-22",
+      "choix": "Taxe de séjour d'un meublé de tourisme, régime au réel (régime de la commune à vérifier ; au forfait, elle est due par le loueur et sort de cette règle) : due par le voyageur non domicilié dans la commune, sauf exonération, par nuitée passée, collectée pour la collectivité ; jamais un produit de location (compte 706). Elle est dite « collectée par la plateforme » seulement si, pour chaque séjour de l'année, un relevé de la plateforme montre la taxe retenue ou versée par elle et rien à reverser par le loueur ; sinon elle reste « à prouver ». Une réservation annulée dont la taxe imprimée est nulle ou vide n'est pas un séjour (déduit du principe « par nuitée passée », non écrit dans le guide) ; l'indemnité reçue reste une recette. Un séjour payé en direct est à la charge du loueur pour la collecte : à prouver tant qu'aucune pièce ne le montre",
+      "source": "CGCT art. L. 2333-29 (personnes hébergées à titre onéreux), art. L. 2333-33 (perception) et art. L. 2333-34 (reversement par le loueur ou par la plateforme) ; expliqués par la Direction générale des collectivités locales, guide pratique de la taxe de séjour, juin 2020. Articles pas lus sur Légifrance (lecture automatique refusée)",
+      "date_texte": "2020-06-01",
+      "passage": "La taxe de séjour est établie directement sur les personnes hébergées qui ne sont pas domiciliées dans la commune.",
+      "premiere_annee": 2025,
+      "verdict": "pro",
+      "relecteur": "agent ad4a21817f020496b",
+      "rapport": "docs/lots/LOT-A-55-56-regles.md",
+      "auteur": "fil Claude « Prouver les impôts LMNP 2025 »"
+    },
+    {
+      "id": "lmnp-tva-franchise-en-base",
+      "date": "2026-12-22",
+      "choix": "TVA des locations meublées de courte durée : statut « franchise en base » par bien, écrit « franchise » seulement si chaque condition a une pièce : recettes de l'année précédente au plus égales à 85 000 € et de l'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ; sinon « à prouver ». Un chiffre lu seulement dans les comptes du cabinet ne prouve rien. En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456). La TVA sur la commission d'une plateforme non établie en France, facturée sans TVA (autoliquidation, compte 4452), reste due même en franchise ou en exonération : taux × commission hors taxe de la facture, au centime ; non déductible, elle s'ajoute à la charge. Loyers de bureaux : statut à part. L'outil ne régularise ni ne déclare rien",
+      "source": "CGI art. 293 B, I (franchise en base), CGI art. 293 E (pas de déduction) et CGI art. 283, 2 (preneur redevable) ; BOI-TVA-DECLA-40-10-10, § 130 et 160, version du 24/05/2023 (la version du 01/07/2026 n'a pas pu être lue) ; BOI-TVA-DECLA-10-10-20, § 130 et 140 ; montants des seuils : service-public.gouv.fr, fiche F21746 ; TVA reprise dans le CIBS depuis le 01/09/2026 (BOI-RES-TVA-000253), articles du CIBS pas lus",
+      "date_texte": "2023-05-24",
+      "passage": "Ces seuils s'apprécient sur une année civile et s'entendent hors TVA.",
+      "premiere_annee": 2025,
+      "verdict": "pro",
+      "relecteur": "agent ad4a21817f020496b",
+      "rapport": "docs/lots/LOT-A-55-56-regles.md",
+      "auteur": "fil Claude « Prouver les impôts LMNP 2025 »"
     }
   ]
 }
