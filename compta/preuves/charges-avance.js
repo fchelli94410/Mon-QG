@@ -18,7 +18,7 @@ const COMPTE = '486', NON_CALCULES = ['401', '408'];
 /** réserves d'un montant retenu : règle citée ailleurs, montant de la pièce égal au débit entier de la banque ; toute autre raison l'écarte */
 const ADMISES = ['definition-source-non-lue', 'prorata-source-non-lue', 'montant-non-verifie'];
 /** période en toutes lettres (« 1er décembre au 31 décembre ») : vue, jamais lue */
-const EN_LETTRES = /\d{1,2}(?:er)?\s+(MOIS)\.?\s*(?:\d{4}\s*)?(?:jusqu['’]au|au|à|-|–)\s*\d{1,2}(?:er)?\s+(MOIS)/.source
+const EN_LETTRES = /(?:\d{1,2}(?:er)?\s+(MOIS)\.?\s*(?:\d{4}\s*)?|(?<![a-z])du\s+\d{1,2}(?:er)?\s+)(?:jusqu['’]au|au|à|-|–)\s*\d{1,2}(?:er)?\s+(MOIS)/.source
   .replaceAll('MOIS', '?:janv(?:ier)?|f[ée]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?');
 export const VERSION_CHARGES_AVANCE = 'charges-avance-1';
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;

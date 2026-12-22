@@ -46,7 +46,7 @@ test('A24d : eau, électricité, gaz : jamais de prorata', () => {
 test('A24d : appel de fonds avec travaux, ALUR, solde, report, arriéré, trop-perçu, avoir ou régularisation : à part ; sans mention : retenu', () => {
   for (const m of ['Fonds travaux', 'loi ALUR', 'Cotisation fonds de travaux', 'Solde antérieur', 'Report', 'Arriérés', 'Trop-perçu', 'Avoir', 'Régularisation de charges', 'solde créditeur', 'ancien solde', 'impayés antérieurs']) hors(calcul([P('s', { type: 'appel-fonds', texte: `Provision du 01/12/2025 au 28/02/2026 ${m}` })]), /non isolé/);
   assert.equal(calcul([P('s', { type: 'appel-fonds', texte: 'Provision du 01/12/2025 au 28/02/2026', montant: 9000 })]).total, 5900);
-  for (const m of ['solde antérieur', 'loi ALUR', 'fonds de travaux', 'ancien solde', 'impayé']) hors(calcul([P('f', { texte: `${ASSUR} ${m}` })]), /non isolé/);
+  for (const m of ['solde antérieur', 'loi ALUR', 'fonds de travaux', 'ancien solde', 'solde impayé']) hors(calcul([P('f', { texte: `${ASSUR} ${m}` })]), /non isolé/);
 });
 
 test('A24d : plusieurs pièces dans un fichier : la période de SA page ; page inconnue : à part', () => {
@@ -66,6 +66,9 @@ test('A24d : dates voisines, en lettres : pas une période ; impossible, invers�
   assert.deepEqual(periodesImprimees('17/12/2025 01/12/2025 ; du 01 décembre au 31 décembre 2025'), []);
   for (const t of ['31/02/2025 au 01/03/2026', '30/04/2026 au 01/05/2025', '01/05/2025 au 30/04/2027']) { assert.equal(periodesImprimees(t), null); hors(calcul([P('i', { texte: t })]), /période illisible/); }
   for (const t of ['du 1er décembre au 31 décembre 2025', '1 janvier 2025 au 31 décembre 2025', ASSUR + ' puis du 01 octobre au 31 déc. 2025']) hors(calcul([P('l', { texte: t })]), /toutes lettres/);
+  hors(calcul([P('l', { texte: ASSUR + ' puis du 1er au 31 décembre 2025' })]), /toutes lettres/);
+  // avis d'assurance ordinaire : « garantie » datée et « impayé » sans somme due ne l'écartent pas
+  for (const t of ['Période de garantie du 01/12/2025 au 30/11/2026', ASSUR + ' Garantie loyers impayés : non souscrite. En cas d’impayé']) assert.equal(calcul([P('a', { type: 'assurance', texte: t })]).retenues.length, 1, t);
   hors(calcul([P('g', { texte: 'Garantie du 10/11/2025 au 09/11/2026' })]), /garantie/);
   assert.equal(calcul([P('a', { texte: ASSUR + ' garantie de 5 milliard à 6 milliards' })]).total, 12000);
   assert.deepEqual(periodesImprimees('du 01/02/2028 au 31/01/2029'), [{ du: '2028-02-01', au: '2029-01-31' }]); // 366 jours
