@@ -1,0 +1,78 @@
+{
+  "lot": "A27b",
+  "demande": [
+    "Case 195 (dettes à plus d'un an) : la part d'un bien écrite en fraction exacte (lot A-19b) est de nouveau comptée, au lieu d'un montant vide",
+    "La part est calculée par la fonction unique du dépôt (quote-part.js), la même que les cases 156 et 294"
+  ],
+  "existant": "compta/preuves/quote-part.js › partCentimes (fraction ou ancien taux, entiers exacts) déjà utilisé par prets-bilan.js et prets-interets.js ; compta/preuves/prets-plus-un-an.js multiplie encore par « taux », absent d'une fraction ; recherche de « .taux » dans compta/preuves et api/_compta* : seul endroit oublié",
+  "preuve_de_fin": "Tests écrits avant, rouges puis verts ; en ligne après le robot « Classement » : le prêt concerné a de nouveau un montant en centimes, égal au restant dû de l'exercice suivant × fraction, calculé à la main hors dépôt ; case toujours « à prouver » tant qu'une part manque",
+  "cas_reels": [
+    {
+      "cas": "Prêt dont une part seulement finance le bien, part écrite en fraction { num, den }, tableau de la banque lu",
+      "attendu": "restant dû × num / den, arrondi au centime le plus proche",
+      "piege": false
+    },
+    {
+      "cas": "Prêt financé en entier par le bien, sans quote-part",
+      "attendu": "restant dû lu, inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Part encore écrite en taux décimal (ancienne écriture)",
+      "attendu": "même résultat qu'avant ce lot",
+      "piege": false
+    },
+    {
+      "cas": "Part vide ou refusée (bien dont la part n'est pas prouvée) : taux null, fraction non réduite ou plus grande que 1",
+      "attendu": "à prouver, montant vide, jamais une erreur ni un faux total",
+      "piege": true
+    },
+    {
+      "cas": "Fraction prouvée mais écart encore expliqué sans pièce (raison_ecart)",
+      "attendu": "montant montré, statut à prouver, total vide, total lu provisoire comprenant ce montant",
+      "piege": true
+    },
+    {
+      "cas": "Résultat de la fraction tombant exactement sur un demi-centime",
+      "attendu": "arrondi vers le haut, comme la case 156",
+      "piege": true
+    },
+    {
+      "cas": "Attestation d'intérêts déclarée pour le même prêt, sans période, avant le tableau en vigueur",
+      "attendu": "l'attestation n'est jamais prise pour un tableau : le tableau en vigueur au 31/12 est lu, comme pour la case 156",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau illisible : statut illisible et montant vide, avant tout calcul de part (inchangé)",
+    "service_sature": "Sans objet : fonction pure, aucune lecture de service ; la base muette arrête le robot en amont",
+    "donnee_absente": "Quote-part absente ou refusée : entreeInvalide répond « à prouver » avant le calcul ; tableau absent, ou attestation seule : « à prouver »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ac7f13b6a005d7371",
+    "verdict": "pro",
+    "avis": "Seul endroit oublié confirmé ; cas de l'attestation prise pour un tableau ajouté à sa demande (prets-bilan.js la filtre, pas prets-plus-un-an.js) ; total vide et total lu provisoire précisés"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A27 et A-19b en ligne (main 7c60fc39)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil LMNP prévenu le 22/12 à 20 h 48 de ne pas toucher prets-plus-un-an.js ; aucune branche en recette ne le modifie"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tableau de la banque et fraction déjà rangés en base et en config ; aucun accès nouveau"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une seule ligne de calcul change ; base-liasse est réécrite à chaque passage du robot, donc pas de changement de version ; anciens tests A27 gardés tels quels"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Classement » ; aucune donnée effacée"
+    }
+  }
+}

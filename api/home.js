@@ -266,8 +266,6 @@ export function reponseErreur(e, defaut) {
 }
 
 export default avantCoupure(handler, { ms: 290000 }); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
-  // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
-  // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
   // /api/notif : Outlook signale un nouveau mail (ou vérifie l'adresse à la création de l'abonnement)
   // 17/11 : mail ENVOYÉ par Franck (abonnement « Éléments envoyés ») -> mémoire, fiche, tâche cochée, dans la minute
@@ -618,27 +616,9 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   if (['feux', 'feuille', 'signer', 'saisie', 'deficits', 'archives', 'planb', 'suivi'].includes(op)) return (await import('./_ops_compta.js')).traiter(op, req, res); // 05/12 (SUI4, FC1, SUI1) feux, feuille, « Je signe », avancement ; 06/12 (FC3, P7, P9, FC4) saisie relue, déficits, archives, plan B (api/_ops_compta.js)
   if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'sauvegarde-faite' ? await g.sauvegardeFaite() : u.get('quoi') === 'migration-elements' ? await (await import('./_coeur/ecrire2.js')).migrationServeur({ mode: u.get('mode') || 'essai', porte: async () => (await import('./_porte.js')).porteEcriture() }) : u.get('quoi') === 'bilan-nuit' ? await (await import('./_bilan_nuit.js')).bilanNuit() : u.get('quoi') === 'chiffres-prets' ? await (await import('./_chiffres_prets.js')).preparerServeur(u.get('s'), u.get('an')) : u.get('quoi') === 'mesures' ? await (await import('./_mesures.js')).mesuresServeur() :u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle({ partie: Number(u.get('partie')) || 0 }) : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'boite' ? await g.boiteNuit({ societe: u.get('societe'), annee: u.get('an') }) : u.get('quoi') === 'controle-du-controle' ? await (await import('./_controle_controle.js')).controleDuControleServeur() : u.get('quoi') === 'imap' ? await (await import('./_compta_imap.js')).imapNuit() : u.get('quoi') === 'cibler' ? await (await import('./_compta_cibler.js')).ciblerNuit() : u.get('quoi') === 'seance' ? await (await import('./_seance_code.js')).seanceNuit() : u.get('quoi') === 'rib' ? await (await import('./_moyen_paiement.js')).ribServeur() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : u.get('quoi') === 'export' ? await g.pageExport(u.get('table'), u.get('apres') || '') : u.get('quoi') === 'compte' ? await g.compteTable(String(u.get('table'))) : u.get('quoi') === 'signaler' ? await g.signaler({ sujet: u.get('sujet'), detail: u.get('detail') }) : await g.pageSauvegarde(String(u.get('table')), u.get('apres') || '')); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'sauvegarde-faite' ? await g.sauvegardeFaite() : u.get('quoi') === 'migration-elements' ? await (await import('./_coeur/ecrire2.js')).migrationServeur({ mode: u.get('mode') || 'essai', porte: async () => (await import('./_porte.js')).porteEcriture() }) : u.get('quoi') === 'bilan-nuit' ? await (await import('./_bilan_nuit.js')).bilanNuit() : u.get('quoi') === 'chiffres-prets' ? await (await import('./_chiffres_prets.js')).preparerServeur(u.get('s'), u.get('an')) : u.get('quoi') === 'mesures' ? await (await import('./_mesures.js')).mesuresServeur() :u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle({ partie: Number(u.get('partie')) || 0 }) : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'boite' ? await g.boiteNuit({ societe: u.get('societe'), annee: u.get('an') }) : u.get('quoi') === 'controle-du-controle' ? await (await import('./_controle_controle.js')).controleDuControleServeur() : u.get('quoi') === 'imap' ? await (await import('./_compta_imap.js')).imapNuit() : u.get('quoi') === 'cibler' ? await (await import('./_compta_cibler.js')).ciblerNuit() : u.get('quoi') === 'robots-pc' ? await (await import('./_robots_pc.js')).robotsPcServeur() : u.get('quoi') === 'seance' ? await (await import('./_seance_code.js')).seanceNuit() : u.get('quoi') === 'rib' ? await (await import('./_moyen_paiement.js')).ribServeur() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : u.get('quoi') === 'export' ? await g.pageExport(u.get('table'), u.get('apres') || '') : u.get('quoi') === 'compte' ? await g.compteTable(String(u.get('table'))) : u.get('quoi') === 'signaler' ? await g.signaler({ sujet: u.get('sujet'), detail: u.get('detail') }) : await g.pageSauvegarde(String(u.get('table')), u.get('apres') || '')); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
-  if (op === 'tri') {
-    try {
-      // 03/12 : entretien de la liste (doublons, petits dossiers, rattachement, sites) : son propre passage de nuit (cron Vercel)
-      if (/[?&]entretien=1/.test(req.url || '')) {
-        if (!/vercel-cron/i.test(String(req.headers['user-agent'] || ''))) return send(res, 403, { error: 'refusé' });
-        const { entretienListe } = await import('./_tri.js');
-        const b = await entretienListe();
-        console.log('entretien de nuit :', JSON.stringify(b));
-        return send(res, 200, { ok: true, fait: true });
-      }
-      // audit 03/12 (B11) : le rangement de nuit n'est lancé que par le robot Vercel ; sinon, tri ordinaire
-      const nuit = (/[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1') && /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
-      const r = /** @type {any} */ (await (await import('./_orga_robots.js')).passageTri(() => trierMails({ nuit }), { nuit, robots: /[?&]passage=robot/.test(req.url || '') || /vercel-cron/i.test(String(req.headers['user-agent'] || '')) })); // 08/12 (DON1, MES4) : tri:dernier / tri:nuit notés ; robots lus aux passages des robots, jamais à l'ouverture de l'écran
-      return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
-    } catch (e) {
-      console.warn('tri :', e.message);
-      return send(res, 500, { ok: false, message: 'Tri impossible pour le moment.' });
-    }
-  }
+  if (op === 'tri') return (await import('./_tri_route.js')).opTri(req, res); // D7 (22/12) : session connectée ou robot GitHub ; horaires : api/tri-horloge.js
   if (!guard(req, res)) return;
   // 03/12 (Franck) : entretien de la liste lancé à la main (sans attendre la nuit) : doublons, petits dossiers, rattachement
   if (op === 'entretien') {

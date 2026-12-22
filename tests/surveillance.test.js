@@ -24,7 +24,7 @@ function jouer(nom, { gh, curl = 'exit 9' }) {
   const d = mkdtempSync(join(tmpdir(), 'surv-'));
   const outil = (/** @type {string} */ n, /** @type {string} */ c) => { writeFileSync(join(d, n), `#!/usr/bin/env bash\necho "$*" >> ${d}/${n}.vus\nN=$(grep -c . ${d}/${n}.vus)\n${c}\n`); chmodSync(join(d, n), 0o755); };
   outil('gh', gh); outil('curl', curl); outil('sleep', ':'); outil('timeout', 'shift; exec "$@"');
-  const r = spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, PATH: `${d}:${process.env.PATH}`, PASSAGE: 'repos/x/Mon-Depot/actions/runs/1/attempts/1', DEPOT: 'x/Mon-Depot', GITHUB_OUTPUT: join(d, 'sortie'), ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton' } });
+  const r = spawnSync('bash', ['-e', '-c', script], { cwd: new URL('../', import.meta.url).pathname, encoding: 'utf8', env: { ...process.env, LIRE_PAUSE: '0', PATH: `${d}:${process.env.PATH}`, PASSAGE: 'repos/x/Mon-Depot/actions/runs/1/attempts/1', DEPOT: 'x/Mon-Depot', GITHUB_OUTPUT: join(d, 'sortie'), ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton' } });
   const lu = (/** @type {string} */ f) => { try { return readFileSync(join(d, f), 'utf8'); } catch { return ''; } };
   return { code: r.status, texte: r.stdout + r.stderr, sortie: lu('sortie').trim(), gh: lu('gh.vus').trim().split('\n'), curl: lu('curl.vus') };
 }
@@ -51,7 +51,9 @@ test('C2 : l’étape qui prévient suit cette raison ; droits de lecture donné
 });
 
 const LIGNE = "Vérifier l'appli en ligne";
-const BON = `case "$*" in *jeton*) echo '{"value":"x"}';; *quoi=controle*) echo '{"ok":true,"controles":[]}';; *-w*) echo 'Mon QG' > /tmp/r; echo -n 200;; *) echo '{"ok":true}';; esac`;
+// 22/12 (lot reprise-1) : les appels de Mon QG passent par scripts/lire-qg.sh : la réponse va dans le fichier de « -o », le code sur la sortie
+const BON = `P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1))]}"; done
+case "$*" in *https://jeton*) echo '{"value":"x"}' > "$F"; echo -n 200;; *quoi=controle*) echo '{"ok":true,"controles":[]}' > "$F"; echo -n 200;; *-o\\ /tmp/r*) echo 'Mon QG' > /tmp/r; echo -n 200;; *) echo '{"ok":true}' > "$F"; echo -n 200;; esac`;
 test('C1 : la recette réussie lance le contrôle ; un nom qui n’existe plus ne peut plus l’éteindre en silence', () => {
   const nom = /** @type {RegExpMatchArray} */ (y.match(/workflow_run\.name == '([^']+)' && github\.event\.workflow_run\.conclusion == 'success'/))[1];
   const r = readFileSync(new URL('../.github/workflows/recette.yml', import.meta.url), 'utf8');
@@ -82,9 +84,9 @@ test('C1 : en ligne mais un contrôle raté = rouge et alerte', () => {
 });
 
 test('C1 : appli muette (curl en erreur) = 3 essais, rouge et alerte ; un seul raté = réessayé, puis bon', () => {
-  const muet = (/** @type {string} */ quand) => BON.replace("*-w*) echo 'Mon QG'", `*-w*) ${quand} && { echo -n 000; exit 28; }; echo 'Mon QG'`);
+  const muet = (/** @type {string} */ quand) => BON.replace("*-o\\ /tmp/r*) echo 'Mon QG'", `*-o\\ /tmp/r*) ${quand} && { echo -n 000; exit 28; }; echo 'Mon QG'`);
   const r = jouer(LIGNE, { gh: 'echo success', curl: muet('true') });
-  assert.equal(r.code, 1, r.texte); assert.match(r.curl, /quoi=alerte/); assert.equal((r.curl.match(/-w /g) || []).length, 18, '6 vérifications × 3 essais');
+  assert.equal(r.code, 1, r.texte); assert.match(r.curl, /quoi=alerte/); assert.equal((r.curl.match(/-o \/tmp\/r /g) || []).length, 18, '6 vérifications × 3 essais');
   const u = jouer(LIGNE, { gh: 'echo success', curl: muet('[ "$N" = 2 ]') });
   assert.equal(u.code, 0, u.texte); assert.match(u.curl, /quoi=retabli/); assert.doesNotMatch(u.curl, /quoi=alerte/);
 });
@@ -111,7 +113,7 @@ test('D1 : taille lue dans les métriques (toutes les bases) ; absente ou illisi
 test('D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la raison, jamais « bon »', async () => {
   const essai = async (/** @type {() => Promise<string>} */ lire) => {
     const vus = /** @type {any[]} */ ([]);
-    const r = await tailleBase({ lire, reglages: { limite_mo: 500, alerte_pct: 80 }, alerter: async (o) => { vus.push(['alerte', o.robot, o.detail]); }, retablir: async (o) => { vus.push(['rétabli', o.robot]); } });
+    const r = await tailleBase({ lire, pause: 0, reglages: { limite_mo: 500, alerte_pct: 80 }, alerter: async (o) => { vus.push(['alerte', o.robot, o.detail]); }, retablir: async (o) => { vus.push(['rétabli', o.robot]); } });
     return { r, vus };
   };
   const mo = (/** @type {number} */ n) => async () => `pg_database_size_bytes ${n * 1024 * 1024}`;

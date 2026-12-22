@@ -6,7 +6,7 @@
 //   3. texte : texte du PDF (pdftotext), sinon OCR français des 3 premières pages (pdftoppm + tesseract) ; image : OCR ;
 //   4. le texte seul part au serveur (op pieces-lent-fiche), qui fait la fiche avec la même consigne et la même IA.
 // Le journal n'affiche que des compteurs (jamais le nom ni le contenu d'un fichier). Fichiers temporaires effacés à chaque tour.
-// IA refusée : pause de 30 s ; 2 refus de suite = arrêt de toute la voie lente, sans rouge (la suite la nuit suivante, rien n'est perdu).
+// IA refusée : même pièce reprise 2 fois (75 s puis 2 min 30), texte gardé, rien n'est relu ; pause de 30 s ; 2 pièces refusées de suite = arrêt de toute la voie lente, sans rouge (la suite la nuit suivante, rien n'est perdu).
 // 08/12 (étude indexation) : avant, 6 refus de suite par outil puis outil suivant : des minutes GitHub payées à attendre l'IA.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,9 +14,11 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { appelQG } from './qg.mjs';
 
-const QG = 'https://mon-qg.vercel.app/api/home';
 export const PAGES_OCR = 3, TEXTE_MAX = 30000, MIN_TEXTE = 200, REFUS_MAX = 2, PAUSE_IA_MS = 30000;
+// 22/12 (lot reprise-2) : même pièce renvoyée après chaque pause (le serveur met l'IA gratuite en pause 60 s) ; liens OneDrive essayés
+export const PAUSES_REPRISE_MS = [75000, 150000], ESSAIS_LIEN = 3;
 const run = promisify(execFile);
 
 /** Raison courte d'une réponse en échec, sans nom ni identifiant (suites de 12 caractères et plus masquées). @param {any} r */
@@ -25,6 +27,12 @@ export function raisonCourte(r) {
   // 4 premiers mots seulement, suites de 12 caractères et plus masquées : jamais un nom de fichier ni un identifiant au journal
   return t.replace(/[A-Za-z0-9!_-]{12,}/g, '…').split(/\s+/).slice(0, 6).join(' ').slice(0, 60);
 }
+
+/** Mode de reprise d'un appel : liste et lien = lecture ; fiche = une fois (réponse perdue en route = erreur comptée, jamais une 2e fiche). @param {string} op @returns {'lecture' | 'une-fois'} */
+export const modeDe = (op) => (/^pieces-lent-(liste|url)$/.test(op) ? 'lecture' : 'une-fois');
+
+/** L'IA a refusé cette pièce (saturée). @param {any} r */
+const refusIA = (r) => !(r && r.ok) && /^ia indisponible/.test(String((r && (r.erreur || r.message)) || ''));
 
 /** Texte d'un fichier téléchargé (pdftotext, sinon OCR des premières pages). @param {string} fichier @param {string} ext */
 export async function texteDuFichier(fichier, ext, { exec = run, dossier } = {}) {
@@ -51,7 +59,7 @@ export async function texteDuFichier(fichier, ext, { exec = run, dossier } = {})
  */
 export async function passerLent(domaine, { an = '', appel, telecharger, lireTexte = texteDuFichier, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), ecrireJournal = console.log, finA = Infinity, maintenant = Date.now }) {
   const P = an ? { domaine, an: String(an) } : { domaine };
-  const c = { domaine, ...(an ? { an: Number(an) } : {}), pile: 0, lus: 0, fiches: 0, illisibles: 0, refusIA: 0, erreurs: 0, raisonsIA: {}, raisonsErreurs: {} };
+  const c = { domaine, ...(an ? { an: Number(an) } : {}), pile: 0, lus: 0, fiches: 0, illisibles: 0, refusIA: 0, reprisesIA: 0, erreurs: 0, raisonsIA: {}, raisonsErreurs: {} };
   // 08/12 : chaque erreur comptée par sa raison (nuit du 07-08/12 : 253 erreurs, cause inconnue faute de raison au journal) ; jamais un nom ni un id
   const erreur = (etape, r) => { c.erreurs++; const k = `${etape} : ${raisonCourte(r)}`; c.raisonsErreurs[k] = (c.raisonsErreurs[k] || 0) + 1; };
   const liste = await appel('pieces-lent-liste', P);
@@ -62,19 +70,29 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
     if (maintenant() > finA) { ecrireJournal(`${domaine} : temps écoulé, la suite au prochain tour`); break; }
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'piece-'));
     try {
-      const l = await appel('pieces-lent-url', { ...P, id: f.id });
-      if (!l || !l.url) { erreur('lien', l); continue; }
-      const buf = await telecharger(l.url);
+      let buf = null, rate = null;
+      for (let essai = 1; !buf && essai <= ESSAIS_LIEN && (essai === 1 || maintenant() < finA); essai++) { // lien de courte durée : redemandé à chaque essai
+        const l = await appel('pieces-lent-url', { ...P, id: f.id });
+        if (!l || !l.url) { rate = ['lien', l]; break; }
+        try { buf = await telecharger(l.url); } catch (e) { rate = ['robot', { erreur: e && e.name === 'TimeoutError' ? 'délai dépassé' : String((e && e.code) || (e && e.cause && e.cause.code) || (e && e.name) || 'inconnue') }]; if (essai < ESSAIS_LIEN) await dormir(5000); }
+      }
+      if (!buf) { erreur(rate[0], rate[1]); continue; }
       const fichier = path.join(dir, 'piece.' + (f.ext || 'bin'));
       await fs.writeFile(fichier, buf);
       let lu;
       try { lu = await lireTexte(fichier, f.ext, { dossier: dir }); } catch (e) { lu = { texte: '', lu_par: 'lecture en échec (' + String((e && e.code) || 'erreur') + ')' }; }
       c.lus++;
-      const r = await appel('pieces-lent-fiche', P, { id: f.id, texte: lu.texte, lu_par: lu.lu_par, sha256: createHash('sha256').update(buf).digest('hex'), taille: buf.length });
+      const envoi = { id: f.id, texte: lu.texte, lu_par: lu.lu_par, sha256: createHash('sha256').update(buf).digest('hex'), taille: buf.length };
+      let r = await appel('pieces-lent-fiche', P, envoi);
+      for (const ms of PAUSES_REPRISE_MS) {
+        if (!refusIA(r) || maintenant() + ms > finA) break;
+        c.reprisesIA++; await dormir(ms);
+        r = await appel('pieces-lent-fiche', P, envoi);
+      }
       if (r && r.ok) { c.fiches++; refusDeSuite = 0; continue; }
       const e = String((r && (r.erreur || r.message)) || 'réponse vide');
       if (/^illisible/.test(e)) { c.illisibles++; refusDeSuite = 0; continue; }
-      if (/^ia indisponible/.test(e)) {
+      if (refusIA(r)) {
         c.refusIA++; refusDeSuite++;
         const raison = (/: ([^)]*)\)/.exec(e) || [])[1] || 'sans raison';
         c.raisonsIA[raison] = (c.raisonsIA[raison] || 0) + 1;
@@ -91,23 +109,13 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
 
 // Lancement par le robot (pieces.yml) : DOMAINES (« lmnp fci chelsy perso »), ANS (« 2026 » ou « 2025 2026 »), MINUTES (budget total).
 async function principal() {
-  let jwt = null, jwtLe = 0;
-  const jeton = async () => {
-    if (jwt && Date.now() - jwtLe < 4 * 60e3) return jwt;
-    const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: 'bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
-    jwt = (await r.json()).value; jwtLe = Date.now();
-    return jwt;
-  };
-  const appel = async (op, params, corps) => {
-    const q = new URLSearchParams({ op, ...params });
-    const r = await fetch(`${QG}?${q}`, { method: corps ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + await jeton(), ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined, signal: AbortSignal.timeout(90e3) });
-    try { return await r.json(); } catch { return { erreur: 'réponse illisible (' + r.status + ')' }; }
-  };
+  const appel = (/** @type {string} */ op, /** @type {Record<string, string>} */ params, /** @type {any} */ corps) => appelQG(op, params, corps, { mode: modeDe(op), delai: 90, budget: 300 });
   const telecharger = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(300e3) }); if (!r.ok) throw Object.assign(new Error('téléchargement'), { code: 'HTTP ' + r.status }); return Buffer.from(await r.arrayBuffer()); };
   const finA = Date.now() + (Number(process.env.MINUTES) || 100) * 60e3;
   let rouge = false, arretIA = false;
   const ans = String(process.env.ANS || '').split(/\s+/).filter(Boolean);
   tous: for (const d of String(process.env.DOMAINES || 'lmnp fci chelsy perso').split(/\s+/).filter(Boolean)) for (const an of (ans.length ? ans : [''])) {
+    if (Date.now() > finA) { console.log(`${d} : temps écoulé, la suite au prochain tour`); break tous; }
     const c = await passerLent(d, { an, appel, telecharger, finA });
     console.log(JSON.stringify(c));
     if (c.erreurs) rouge = true;

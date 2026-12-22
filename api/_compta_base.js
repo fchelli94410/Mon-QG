@@ -36,7 +36,7 @@ import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
 import { BIENS_LMNP as BIENS_CFG, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js'; // lot A-5a-3 (M1) : définition partagée
-import { liasse2033B, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
+import { liasse2033B, ORDRE_STATUTS } from '../compta/preuves/liasse.js'; import { ecartsPourLiasse } from '../compta/preuves/annees.js';
 import { chercherFin, liasseFraiche, STATUTS_FIN } from './_compta_fin_table.js'; // lot A-5a-3 : table « fin » et fraîcheur de la liasse
 import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
@@ -62,7 +62,7 @@ const EMPREINTE_IMMOS = createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).
 // lot 28 : règles comptes → cases du 2033-B (formulaire 2033-SD) et écarts inscrits des sources de l'étape 3
 const REGLES_LIASSE = req('../config/liasse_is.json');
 const REGLES_RESULTAT = REGLES_LIASSE.resultat || [];
-const ECARTS_ACCEPTES = req('../compta/ecarts-acceptes.json').ecarts || [];
+/** @type {any[]} */ const ECARTS_ACCEPTES = req('../compta/ecarts-acceptes.json').ecarts || [], ANNEES_JUGEES = req('../config/annees-jugees.json');
 const biensQuotePart = () => biensAQuotePart(BIENS_LMNP, QUOTE_PART_A_PROUVER); // liste absente : tout bien à prouver
 
 export const TYPES_PIECE = ['facture', 'ticket', 'avoir', 'devis', 'appel-fonds', 'avis-impot', 'tableau-pret', 'attestation', 'assurance', 'contrat', 'autre'];
@@ -430,7 +430,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
         const [jg, jp, ja, jr] = await Promise.all([depot.etatLire(`base-juge-liasse:${an}`), depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`), depot.etatLire(`base-juge-prets:${an}`)]);
         const { acc, pages, fiscalLu } = lectureDuJuge({ an, jg, jp, ja }); // lot 29 : accusé lu, 39 C de l'an dernier, annexes du juge
         const etatSources = await etatDesSources(faitsDe(depot), SOURCES_INTER, an); // sources de l'étape 3 (liasse-entiere.js)
-        const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ECARTS_ACCEPTES,
+        const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ecartsPourLiasse(ECARTS_ACCEPTES, an, ANNEES_JUGEES),
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu, prets: pretsPourLiasse(an, jr) });
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });

@@ -21,8 +21,11 @@
 | `compta/faits/valeur-ajoutee.js` | Lot C2-2d1 (22/12) : cadre « Valeur ajoutée » du tableau 2033-E (centimes des lignes et totaux, cases touchées par un compte, comptes sans règle) depuis la balance du journal ; règles config/liasse_is.json › valeur_ajoutee (notice 2033-NOT-SD 2026) ; statuts donnés par compta/faits/liasse-entite.js |
 | `api/_compta_faits_plateformes.js` | Lot base 3 (21/12) : range les exports d'une plateforme (aujourd'hui Abritel ; exports de l'année et de l'année précédente, exercice = date de paiement) en faits + jeu comparé aux faits « fec » et aux règles de config gardées dans le jeu ; op POST plateformefaits&source= ; 2e passage = 0 lecture ; vue à plat pour chercher_base table « plateformes » |
 | `api/_compta_faits_nuits.js` | Lot 31 (21/12) : jeu « nuits » (nuits par bien et par mois) rangé par api/_faits.js depuis les jeux actifs « abritel » (exercice et suivant) et « airbnb » et les faits de leurs documents, calcul dans compta/faits/nuits.js ; op POST nuitsfaits du robot « Comptes intermédiaires » après les plateformes ; 2e passage sur les mêmes jeux = 0 lecture, 0 écriture ; `chercherNuits` sert chercher_base table « nuits » |
+| `api/_compta_pieces_nuits.js` | Lot A25 (22/12) : relevés des réservations Booking et relevés fiscaux annuels des plateformes, listés dans OneDrive, lus une fois, rangés en faits pour le jeu « nuits » |
 | `api/_meme_bien.js` | Lot 31 (21/12) : `memeBien`, rapprochement des identifiants de bien à l'écriture près (accents, casse, tirets), commun à chercher_base et au jeu « nuits » ; aucune table de correspondance |
 | `compta/faits/nuits.js` | Lot 31 (21/12) : calcul pur du jeu « nuits » : séjours Abritel et Airbnb lus dans les faits (statuts en liste fermée, regroupés par n°, lignes différentes = douteux), couverture mesurée (écart arrivée → paiement, début prouvé par l'export de l'an d'avant ou le FEC, marge Airbnb mesurée), plateformes du bien depuis config/lmnp.json, comptage par api/_lmnp_nuits.js › compterBien |
+| `compta/faits/preuve-nuits.js` | Lot A25 : année d'une plateforme prouvée si nuits et séjours lus égalent son relevé fiscal annuel ; nuits à prouver des séjours directs déclarés |
+| `compta/faits/releves-nuits.js` | Lot A25 : lecteurs purs des réservations Booking (CSV) et des relevés fiscaux annuels Booking, Airbnb (CSV) et Abritel (PDF), sans nom de voyageur |
 | `api/_compta_faits_taxe.js` | Lot A-3a (21/12, actions 55 et 56) : range le jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA de chaque bien, écarts « taxe de séjour dans le 706 » et « compte 445 d'un bien non assujetti ») depuis les jeux actifs airbnb, abritel, factures, classement et fec ; op POST taxefaits du robot « Classement » après basebanque ; rien relu si les jeux, la config et la version sont les mêmes |
 | `compta/faits/taxe-tva.js` | Lot A-3a (21/12) : calcul pur du jeu « taxe-tva » (statuts « plateforme », « utilisateur » ou « a-prouver » avec la raison ; statut TVA contrôlé contre ses pièces, CGI art. 261 D 4° b ; contrôles 706 et 445) et ligne du journal du robot |
 | `api/_compta_acces.js` | Lot 9.1 (21/12, étape 9) : `opAutorisee(op, job_workflow_ref)`, fonction pure : quel workflow de main peut appeler quelle op de /api/compta (etat, journal, releves, pdf : les 3 robots compta ; gardecompta : compta-garde.yml seul) ; appelée par api/compta.js avant OneDrive et la base |
@@ -42,7 +45,7 @@
 | `compta/preuves/prets-plus-un-an.js` | Action 27 (22/12) : dettes à plus d'un an (2033-A, case 195) lues prêt par prêt sur les tableaux en vigueur à la clôture ; événement après la clôture = à prouver |
 | `compta/preuves/a-nouveaux.js` | Lot A-5a-1a (21/12, action 57) : à-nouveaux de l'exercice (journaux d'ouverture du FEC) = clôture de l'an dernier, compte par compte au centime sur le FEC de l'an dernier (`aNouveauxDuFec` du moteur commun), sinon case par case à l'euro sur la 2033-A de la plaquette de l'an dernier ; raisons en liste fermée |
 | `compta/preuves/cessions.js` | Lot A-5a-1a (21/12, action 58) : crédits de notaire ou de vente classés, sorties d'actifs du FEC (675, 775, crédit d'immobilisation brute) qui demandent leur acte, « aucune cession » prouvé par la règle ; liasse déposée en comparaison |
-| `compta/preuves/part-privee.js` | Lot A-5a-1a (21/12, action 25) : part privée d'un bien à usage mixte, jamais une clé déduite (« à prouver » tant que nuits, surface et règle de clé ne sont pas prouvées) ; taux du cabinet lus dans les libellés du FEC, comparaison seulement |
+| `compta/preuves/part-privee.js` | Lots A-5a-1a et A25 (action 25) : clé d'un bien loué une partie de l'année = nuits louées / jours de l'année, clé basse et haute, méthode selon le statut du loueur lu en base ; taux du cabinet en comparaison seulement |
 | `compta/preuves/fin-lmnp.js` | Lot A-5a-1a (21/12) : lecture des sources des actions 57, 58 et 25 dans les faits (FEC de l'an dernier, jeu « nuits », pages des liasses déposées) et appel des 3 modules ; lot A-5a-1b : appelé par le recalcul des liens, résultat dans `base-liasse:<an>` › `fin_lmnp`, rendu par `chercher_base` table liasse ; fraîcheur par empreinte canonique des sources (`sources_sha`, sha256 d'un JSON à clés triées) |
 | `compta/preuves/config-lmnp.js` | Lot A-5a-3 (22/12, correction de la 1re relecture, M1) : définition unique de la liste des biens à quote-part non prouvée (`quotePartDe`, `QUOTE_PART_A_PROUVER` : absente = undefined, jamais []) et des biens LMNP, `biensAQuotePart` (liste absente = tous les biens à prouver) ; lue par api/_compta_base.js et compta/preuves/fin-lmnp.js |
 | `compta/preuves/liasse.js` | Lot 28 (21/12) : liasse 2033-B depuis le journal (liasse-1) : cases lues sur la plaquette déposée, cases du FEC classées, preuve par compte (banque + pièce reliée, sources de l'étape 3 complètes), statut de case le pire ; hors lot écrit |
@@ -64,6 +67,9 @@
 | `config/liasse-2031.json` | Lot A-5c (22/12) : imprimé vierge de la 2031 par exercice (lignes, trous, cases, types), sans donnée de l'utilisateur ; un modèle à refaire chaque année |
 | `tests/compta-lotA5c.test.js` | Lot A-5c (22/12) : tests des actions 60, 61 et 62 sur données inventées |
 | `tests/compta-lotA5c2.test.js` | Lot A-5c-2 (22/12) : cases de la 2031 branchées dans la liasse, fraîcheur du calcul (données inventées) |
+| `tests/compta-lotA5c3.test.js` | Lot A5c3 (22/12) : affiliation du loueur, deux cas de l'article CSS L611-1, 6° (passage ou loueur professionnel), règle et choix comptables sourcés (données inventées) |
+| `tests/compta-lotA27b.test.js` | Case 195 : part du bien en fraction exacte, attestation jamais prise pour un tableau |
+| `tests/compta-lotA25.test.js` | Nuits prouvées par les relevés fiscaux annuels et clé du bien loué une partie de l'année (données inventées) |
 | `tests/compta-lotA27.test.js` | Action 27 (22/12) : tests de la case 195 (dettes à plus d'un an) sur tableaux inventés |
 | `compta/faits/releve-factures.js` | Lot FCI-31b-1 (21/12) : lecteur pur du « Relevé de factures » mensuel CA (frais bancaires) : période, n°, totaux et une facture ou un avoir par fait (n°, TTC signé, « jj/mm » imprimé, HT, TVA, taux) ; n° de compte jamais gardé ; contrôles fermés (colonnes, HT + TVA = TTC, Σ factures = TOTAL = TOTAL PERIODE = prélevées, jour dans la période) ; `lectureFactures` relit les faits |
 | `compta/faits/releves.js` | Lot base 4a (21/12) : faits d'un relevé (soldes, totaux, période, achats et prélèvement de la carte à débit différé, chacun à sa position, lus par compta/preuves/releves.js) ; valeur introuvable ou imprimée deux fois différemment = à prouver ; jeu « releves » : équilibre, accord avec le journal, chaîne, couverture, solde au 31/12 (règle 7), carte = prélèvement |
@@ -201,6 +207,7 @@
 | `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
 | `api/_marchands.js` | Point 3 (07/12) : clé du marchand d'un libellé de relevé, ligne mal lue, clés de décision (marchand, règle « sans facture » + empreinte), reprise des décisions de l'an passé, liste de ce qui reste à décider dans le pointage |
 | `api/_rib_cibles.js` | D395 : compte cible des changements de RIB calculé depuis le classement compta (règle tranchée ou décisions du pointage, puis cibleRib du compte), toujours sourcé |
+| `api/_robots_pc.js` | D479 : bilan de version des robots du PC lu chaque nuit, alerte « Robots du PC » si retard ou silence |
 | `api/_marchands_op.js` | Point 3 (07/12) : route /api/home?op=lmnp-marchands : GET ce qui reste à décider, POST « perso » par marchand ou « je valide » une règle, avec la session connectée seulement ; écrit « Pointage décisions.json » par la porte d'écriture |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
@@ -254,6 +261,8 @@
 | `api/_question_lien.js` | Texte de la question « ce mail concerne-t-il ce dossier ? » : qui, quand, début du texte (D173, sorti de `_souvenirs.js` le 15/12) |
 | `api/_fichiers_annees.js` | Fichiers OneDrive de la mémoire qui citent une année : années récentes lues en un seul parcours (D203, sorti de `_souvenirs.js` le 15/12), liste gardée dans qg_etat « listefichiers » et tenue à jour par ecrire/effacer (D204) |
 | `api/_taille_base.js` | 22/12 : place prise par la base (Metrics API de Supabase, lue chaque soir avec les compteurs de la nuit) ; alerte ouverte à 80 % de la limite, fermée en dessous |
+| `api/_tri_route.js` | Qui peut lancer le tri des mails (D7, C187, 22/12) : route `/api/tri` (session connectée ou jeton GitHub, sinon 401) et les 3 horaires Vercel |
+| `api/tri-horloge.js` | Fonction privée Vercel (sans adresse publique) lancée par les horaires `tri-matin`, `tri-nuit`, `tri-entretien` de `vercel.json` (D7, C187) |
 | `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
 | `api/_atraiter.js` | Règle 4 des mails (C112, 13/12) : un mail mis par Franck dans « À traiter » devient une tâche dont le titre est l'action concrète lue dans le corps du mail par Gemini (gratuit, `essayerGemini` de `_tri_secours.js`), avec la date limite ; lecteur en panne = ancien titre « Traiter le mail … », tâche jamais perdue ni retardée. Utilisé par l'étape « drapeaux » du tri et par l'avis Outlook `/api/notif-atraiter` (op `notif-atraiter` de `_home_ops.js`, signé par clientState, abonnement tenu par `_direct.js`) : tâche en moins d'une minute |
 | `api/_tri_secours.js` | Lecture des nouveaux mails par l'IA (MAI4, 09/12, sorti de `_tri.js`) : Gemini gratuit (modèles vérifiés, 404 mis de côté, pause après 429 partout), secours par Claude (robot `tri-claude.yml`, 1 fois par heure au plus, actions `tri-secours-liste` / `tri-secours-depot` de /api/home), alerte « À savoir » des mails pas lus depuis plus d'1 h (`tri:retard`) ; l'appel Gemini lui-même est dans `_gemini.js` (C117) |
@@ -451,6 +460,7 @@
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
 | `robots/pieces-lent.mjs` | Voie lente des fiches des pièces (07/12, point 1, COL2) : longs scans téléchargés par un lien OneDrive court, texte du PDF ou OCR des 3 premières pages sur la machine GitHub, texte renvoyé au serveur qui fait la fiche ; jamais un papier de locataire ; journal en compteurs |
+| `robots/qg.mjs` | Appel de Mon QG depuis un robot Node, par la reprise partagée `scripts/lire-qg.sh` (lot reprise-2, 22/12) : réponse JSON ou « ok: false » avec la raison ; corps envoyé par l'entrée standard, jamais au journal |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
 | `api/_lmnp_exploitant.js` | D386 (17/12) : flux de l'exploitant pour le bilan de la location meublée sans compte bancaire propre (disponibilités 0, apports, prélèvements, emprunts du FEC N-1) |
@@ -478,7 +488,7 @@
 | `scripts/audit-collecte.mjs` | Point 38 (D184) : liste les papiers attendus et leurs trous de collecte (`--json` : clés des trous, figées dans tests/donnees/v9-trous.json) |
 | `scripts/export-compta.mjs` | Export complet en CSV et en PDF (06/12 ; 07/12 : toutes les tables de la sauvegarde, récapitulatifs par année et société, LISEZ-MOI) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu en mémoire puis relu sur le disque avant d'être donné pour bon (CON2) |
 | `scripts/verifier-secrets.mjs` | Dernière relecture de la sauvegarde de nuit avant son envoi en artefact (07/12, CON2) : passe les règles bloquantes des secrets (api/_secret.js) sur tout le dossier, tables, schema.json, fonctions.json et restauration.txt ; un secret trouvé = code 1, rien ne part, le robot est rouge ; le message donne fichier, ligne et motif, jamais la valeur |
-| `scripts/lire-qg.sh` | 22/12 : lecture de Mon QG par le robot de sauvegarde (jeton GitHub puis réponse JSON), 6 essais au plus ; une réponse coupée ou illisible n’est jamais rendue ; échec = code HTTP dit |
+| `scripts/lire-qg.sh` | 22/12 : LA reprise des robots GitHub : appel de Mon QG (jeton GitHub puis réponse JSON), redemandé si illisible, coupé ou saturé ; trois façons (lecture, écriture sans effet double, une seule fois), temps total borné ; échec = code HTTP dit, jamais la réponse |
 | `scripts/verrouiller.sh` | C115 (13/12) : dépôt public : avant l’envoi en artefact, le dossier de nuit (sauvegarde/ ou export/) est remplacé par une archive chiffrée (AES-256, clé tirée chaque nuit et chiffrée avec config/sauvegarde-cle-publique.pem) ; échec = étape rouge, rien n’est envoyé |
 | `scripts/deverrouiller.sh` | C115 : rouvre une archive de scripts/verrouiller.sh avec la clé privée de l’utilisateur (gardée hors du dépôt, sur son OneDrive) |
 | `scripts/donnees-test.mjs` | D120 (13/12) : chiffre (AES-256-GCM) et relit les vraies données des tests bloquants ; clé = secret GitHub QG_CLE_DONNEES_TEST, jamais dans le dépôt |
@@ -524,6 +534,8 @@
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV ; D478 : rapports de taxe de séjour (année finie et année en cours, ou --an) gardés tels que reçus ; lecture seule |
 | `pc/fouille.mjs` | D286 : fouille obligatoire avant d'ouvrir un site (fiche écrite, refus du robot sinon) |
+| `pc/depot-robots.mjs` | D479 : dossier réservé aux robots du PC : installation, mise à jour sur la version en ligne, retour à la version d'avant, bilan |
+| `pc/taches-robots.ps1` | D479 : passe les deux tâches Windows sur le dossier des robots (seulement avec -Appliquer) ou remet l'ancien réglage (-Retour) |
 | `pc/rib-cible.mjs` | D395 : le robot du PC refuse d'ouvrir le site d'un fournisseur dont la cible RIB n'a pas de source (exigerCible) |
 | `pc/site-airbnb.mjs` | D287 : versements Airbnb d'un profil co-hôte, export CSV rangé tel que reçu, lecture seule |
 | `pc/site-booking.mjs` | D477 : factures de commission, versements et relevé de réservations Booking, établissement par établissement, rangés tels que reçus, lecture seule |
@@ -570,6 +582,10 @@
 | `config/tri.json` | Rangement des mails (T13, 07/12) : règles de secours (expéditeurs → Immobilier, Sociétés, Pro et projets, Perso) quand le fichier des règles OneDrive est illisible, expéditeurs sans intérêt, mots des anciens dossiers Outlook à regrouper ; lu par api/_config.js (TRI), utilisé par api/_tri.js et api/_tri_boite.js |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
+| `config/annees-jugees.json` | 22/12 (lot C3-1) : exercice jugé chaque nuit par les trois robots compta (jamais tiré de la date du jour) et jour limite pour juger l'exercice suivant |
+| `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
+| `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
+| `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
 | `config/fci.json` | FCI : bilan 2025 et références |
@@ -650,6 +666,7 @@
 | `tests/donnees/lmnp-2025-fige.json.enc` | D120 : chiffres figés du test bloquant 2025 (centimes, écarts connus avec le cabinet), CHIFFRÉ comme le registre |
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
 | `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
+| `tests/verite-date-montant.test.js` | Lot date-montant (22/12) : une date ou une heure imprimée juste avant un montant n'est jamais lue comme ses milliers ; un test par cas de la fiche de lancement. |
 | `tests/verite-8.test.js` | V1, 8e relecture (07/12) : autre libellé connu après un code refusé, decision_franck = simple proposition, clic de Franck (session connectée, hors MCP, graphe des imports), historique, une seule année entre libellé et montant |
 | `tests/verite-7.test.js` | V1, 7e relecture (07/12) : règle d'adjacence libellé-montant, ligne du dessus sans texte à gauche, decision_franck relue (montant et case, Franck seul), délai Graph, liste à relire sans doublon, libellé coupé et numéro de page |
 | `tests/col12-historique-versements.test.js` | COL12 (07/12) : historique annuel des versements relu, appariement sans départage, écarts, pièces attendues ; 1re à 3e relectures, un test par cas |
@@ -673,6 +690,7 @@
 | `tests/lot2-fiche.test.js` | Lot 2 (B) : vue « fiche » et ses actions (Monter / Descendre, Plus tard, Effacer = Archivé, changer de dossier) |
 | `tests/lot2-ajouter.test.js` | Lot 2 (C) : actions « comprendre » (n’écrit rien) et « ajouter » (fuseau de l’appareil, dossier connu, rendez-vous dicté sans Annuler qui supprime) |
 | `tests/ajouter-idee.test.js` | C78 : le type Idée dans « Ajouter » (« Idée : X » sans IA, puce Idée, fiche « Idée » de Notion lue par la revue IDE1 ; « Claude » seul ne fait pas une demande pour Claude) |
+| `tests/tri-prive.test.js` | D7 (22/12) : tri des mails refusé sans connexion, nom « vercel-cron » sans effet, horaires privés, rien hors production |
 | `tests/lot2-plafonds.test.js` | Lot 2 (X-2) : plafonds de lignes des fichiers du lot et api/home.js inchangé |
 | `tests/ecrans-lot2.mjs` | Lot 2 au navigateur (hors npm test) : Tout voir, carte dépliée puis fiche, feuille Ajouter (cas D, E, F de TESTS-LOT2, sous-ensemble) |
 | `tests/ecrans-age3.mjs` | AGE3 au navigateur (hors npm test) : iPhone et PC émulés, lien de la carte d’un rendez-vous et du bas de page, rendez-vous de plusieurs jours montré chaque jour et compté une fois, 0 lien Outlook web |
@@ -741,3 +759,4 @@
 | `tests/d400-banque-reliee.test.js` | D400 : mouvements de banque hors trésorerie (cas Cleerz, écartés, prêt, crédits observés) |
 | `tests/d401-tableau-preuves.test.js` | D401 : tableau des preuves (synthèse, feuilles par bien, Excel relu) |
 | `tests/d403-debits-expliques.test.js` | D403 : débit de la location déjà expliqué (remboursé, cité par le registre, échéance de l'an passé) |
+| `tests/depot-robots.test.js` | D479 : mise à jour, version cassée refusée, retour en arrière, alerte de retard des robots du PC |

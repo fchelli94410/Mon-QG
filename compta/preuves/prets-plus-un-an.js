@@ -3,7 +3,8 @@
 // l'exercice suivant, sur le tableau en vigueur à la clôture (part du bien appliquée, arrondi au centime par prêt). Texte : imprimé
 // 2033-A-SD, renvoi (4) « Dont dettes à plus d'un an ». Le tableau dit ce qui est dû à la clôture : une dette née ou changée après
 // (déblocage, pause, différé nouveau) rend le restant de l'année suivante inutilisable : « a-prouver ». Fonction pure.
-import { lireEcheances, lireCapitalRestant, tableauxDuPret, dansPeriode, entreeInvalide } from './prets-bilan.js';
+import { lireEcheances, lireCapitalRestant, tableauxDuPret, dansPeriode, entreeInvalide, LECTEURS_ATTESTATION } from './prets-bilan.js';
+import { partCentimes } from './quote-part.js';
 
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
@@ -34,7 +35,7 @@ function changeApres(r, an) {
 export function dettesPlusUnAn({ an, prets, tableaux, lus, soldes, quotesParts }) {
   const lignes = (prets || []).map((p) => {
     const base = { pret: String(p.id), montant: /** @type {number | null} */ (null), date: /** @type {string | null} */ (null) };
-    const t = tableauxDuPret(tableaux, p.id).find((x) => dansPeriode(x, `${an}-12-31`));
+    const t = tableauxDuPret(tableaux, p.id).find((x) => !LECTEURS_ATTESTATION.includes(x.lecteur) && dansPeriode(x, `${an}-12-31`));
     if (!t) return { ...base, statut: 'a-prouver', cause: 'aucun tableau d’amortissement déclaré en vigueur au 31/12' };
     const inv = entreeInvalide(t, lus, quotesParts);
     if (inv) return { ...base, ...inv };
@@ -45,7 +46,7 @@ export function dettesPlusUnAn({ an, prets, tableaux, lus, soldes, quotesParts }
     if (!suiv.ok) return { ...base, statut: 'illisible', cause: `exercice suivant : ${suiv.raison}` };
     const evt = changeApres(r, an);
     if (evt) return { ...base, statut: 'a-prouver', cause: `${evt} : la part à plus d’un an à la clôture ne se lit pas sur ce tableau` };
-    const montant = Math.round(suiv.crd * (t.quotePart ? quotesParts[t.quotePart].taux : 1));
+    const montant = t.quotePart ? partCentimes(suiv.crd, quotesParts[t.quotePart]) : suiv.crd; // lot A27b : part calculée en un seul endroit (fraction ou ancien taux)
     const lu = { ...base, montant, date: suiv.date, sha256: l.sha256 || null };
     if (t.quotePart && t.raison_ecart) return { ...lu, statut: 'a-prouver', cause: 'capital restant dû lu après la dernière échéance de l’exercice suivant ; part du bien encore à trancher (même réserve que la case 156)' };
     return { ...lu, statut: 'prouvee', cause: 'capital restant dû lu sur le tableau de la banque après la dernière échéance de l’exercice suivant' };

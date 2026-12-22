@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { LECTEURS, VERSION_PIECES } from './pieces.js';
+import { ecartsDeLAnnee } from './annees.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
@@ -39,7 +40,7 @@ export function inscritsOrphelins(inscrits, vus) {
 async function main() {
   if (!AN) throw new Error('--an=AAAA manquant');
   const cfg = JSON.parse(readFileSync(new URL('config/intermediaires.json', RACINE), 'utf8'));
-  const inscrits = JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || [];
+  const inscrits = ecartsDeLAnnee(JSON.parse(readFileSync(new URL('compta/ecarts-acceptes.json', RACINE), 'utf8')).ecarts || [], AN);
   const f = await appli(`op=fec&an=${AN}`);
   const octetsFec = f.ok ? Buffer.from(f.contenu, 'base64') : null;
   const fec = octetsFec && crypto.createHash('sha256').update(octetsFec).digest('hex') === f.empreinte ? lireFec(texteBrut(octetsFec)) : null;
@@ -68,7 +69,7 @@ async function main() {
   // lot 31 : nuits par bien et par mois depuis les jeux des plateformes qu'on vient de ranger (faits seulement, aucun CSV relu)
   const nu = await appli(`op=nuitsfaits&an=${AN}`, {});
   if (!nu.ok) { bloquants++; console.log(`::error::nuits en faits : ${sansChiffre(nu.erreur)}`); }
-  else console.log(`nuits en faits : ${nu.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${nu.biens} bien(s)${nu.mois !== undefined ? `, ${nu.moisComplets}/${nu.mois} mois complets, ${nu.aProuver} à prouver` : ''}, ${nu.ecrites} clés écrites, ${nu.ms} ms`);
+  else console.log(`nuits en faits : ${nu.deja ? 'déjà rangé, rien relu' : 'rangé'} — ${nu.biens} bien(s)${nu.mois !== undefined ? `, ${nu.moisComplets}/${nu.mois} mois complets, ${nu.aProuver} à prouver, ${nu.pieces} pièce(s) dont ${nu.piecesIllisibles} illisible(s)` : ''}, ${nu.ecrites} clés écrites, ${nu.ms} ms`);
   // lot base 3b : comptes rendus des gérants en faits ; lot base 3g : factures (Cleerz, Booking, conciergerie) aussi ; le serveur
   // dit quels fichiers lire (jamais deux fois), le robot envoie leur texte « -layout » et l'empreinte des octets (le serveur n'a
   // pas pdftotext)
