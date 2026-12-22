@@ -1,0 +1,12 @@
+{
+  "lot": "booking-pc",
+  "objet": "robot du PC : chemin Booking (factures, versements, relevé de réservations), lecture et téléchargement seulement ; chemin jamais suivi par le robot sur le vrai site (à vérifier au premier passage)",
+  "auteur": "Claude (fil Récupérer les documents 2025 manquants)",
+  "relecteur": "agent indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "80e97ce90f70478684be6c696edc32d61b041ee2",
+  "relu": "3ffde7d8fea579e49af61a946cafa732c31cbcc4",
+  "rapport": "docs/lots/LOT-booking-pc-relecture.md",
+  "rapport_sha256": "a41340007894155054e6202a21c81342d861cec8e97c7404714a1d78fb500c3a"
+}

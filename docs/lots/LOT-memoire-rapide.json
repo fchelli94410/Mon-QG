@@ -1,0 +1,12 @@
+{
+  "lot": "memoire-rapide",
+  "objet": "recherche dans la mémoire plus rapide (C184, GAR10)",
+  "auteur": "agent organisation (C184)",
+  "relecteur": "agent relecteur indépendant (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a0a18c728adee868f1c299f5a6c60c322e47baa7",
+  "relu": "b05088c9c2ad8055b0d5c66432b8da18c1f9e9cb",
+  "rapport": "docs/lots/LOT-memoire-rapide-relecture.md",
+  "rapport_sha256": "9f32f87df2644b6bc65e982281826f8cb481adea419c0811249512ebddb35a4e"
+}
