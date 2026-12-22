@@ -197,7 +197,7 @@ const NON_PRO = /^(7a|7b|I-(cotisations|autres|total)-(benefice|deficit))$/;
 export function casesF2031({ an, jeu, b, accuse, plusRecentes, jugeSha }) {
   const doc = jeu && Array.isArray(jeu.docs) && jeu.docs.length === 1 ? String(jeu.docs[0].doc) : '';
   // la 2031 lue doit venir de la plaquette jugée elle-même (même empreinte), sinon rien n'est comparé
-  const meme = !!jugeSha && doc.startsWith(`doc:${jugeSha}:`);
+  const meme = !!jugeSha && String(doc).split(':')[1] === jugeSha;
   const cases = meme && Array.isArray(jeu.cases) ? /** @type {CaseLue[]} */ (jeu.cases) : lire2031('', an).cases;
   const raison = meme ? null : jeu ? '2031 lue sur une autre plaquette que la liasse jugée' : '2031 déposée pas encore lue (robot « Journal de banque »)';
   const B = new Map((b || []).map((x) => [x.case, x]));
