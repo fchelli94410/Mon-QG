@@ -1,0 +1,159 @@
+{
+  "lot": "A24a1",
+  "demande": [
+    "Action 24, premier morceau : intérêts courus des prêts au 31/12 de l'exercice, calculés depuis les tableaux des banques, comparés au FEC du cabinet, avec la cause de chaque écart",
+    "Compte prévu par le plan comptable en vigueur en 2025 : 1648 (intérêts courus sur emprunts auprès des établissements de crédit), et non 1688",
+    "Hors de ce lot, mis de côté après deux refus : l'ouverture (31/12 précédent) et la preuve par le prélèvement en banque ; tout montant calculé ici reste donc « à prouver », jamais prouvé"
+  ],
+  "existant": "compta/preuves/regularisation.js (fonction pure testée, jamais branchée : prorata, comparaison au FEC, écritures) réutilisée ; tableaux lus par prets-bilan.js › lireEcheances et tableauxDuPret ; part du bien : quote-part.js ; textes des tableaux déjà rangés (base-juge-prets) ; recherche de 1688 dans api, compta et config",
+  "preuve_de_fin": "Tests écrits avant, rouges puis verts ; en ligne après le robot « Classement » : base-liasse › interets_courus donne pour chaque prêt le montant calculé à la main hors dépôt (fiche de préparation, cas 26 à 29), au centime et « à prouver », le total FEC et la cause de l'écart ; Saint-Maurice sans montant ; aucune case de la liasse changée",
+  "cas_reels": [
+    {
+      "cas": "Prêt mensuel normal : échéance le 5 décembre puis le 5 janvier",
+      "attendu": "intérêts de janvier × 26 jours / 31, un seul arrondi au centime",
+      "piege": false
+    },
+    {
+      "cas": "Prêt mensuel normal d'une autre banque : échéances le 13",
+      "attendu": "intérêts de janvier × 18 / 31",
+      "piege": false
+    },
+    {
+      "cas": "Prêt en pause : échéances différées jusqu'en décembre, puis janvier rembourse aussi les intérêts différés (tableau CA : le restant dû imprimé comprend les différés)",
+      "attendu": "intérêts du mois = intérêts payés + (différés après − différés avant) + montant capitalisé ; seul ce montant entre dans le prorata, jamais les différés déjà compris dans le capital restant dû",
+      "piege": true
+    },
+    {
+      "cas": "Prêt dont les échéances sont suspendues, nouveau tableau à 0 %, le 31/12 couvert par une échéance à 0 d'intérêts",
+      "attendu": "0, dit « rien à courir » avec la pièce, sans cause d'erreur",
+      "piege": true
+    },
+    {
+      "cas": "Tableau de l'ancien prêt encore rangé, remplacé avant le 31/12",
+      "attendu": "le tableau dont la période contient le 31/12 est lu, jamais l'ancien",
+      "piege": true
+    },
+    {
+      "cas": "Prêt dont la part du bien n'est pas prouvée (Saint-Maurice), et dont le tableau rangé est remplacé par un plus récent pas encore rangé",
+      "attendu": "aucun montant, à prouver, avec les deux raisons",
+      "piege": true
+    },
+    {
+      "cas": "Échéance qui tombe le 31/12",
+      "attendu": "0 jour couru : rien à passer, sans cause d'erreur",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts différés capitalisés sur l'échéance qui couvre le 31/12",
+      "attendu": "même formule (intérêts du mois = intérêts payés + (différés après − différés avant) + montant capitalisé) ; résultat négatif = illisible",
+      "piege": true
+    },
+    {
+      "cas": "Écart d'échéances anormal (moins de 27 ou plus de 32 jours) ou déblocage entre les deux dates",
+      "attendu": "aucun montant, à prouver : le prorata serait faux",
+      "piege": true
+    },
+    {
+      "cas": "FEC qui porte l'ancien numéro 1688, ou le nouveau 1648",
+      "attendu": "les deux sont pris pour les intérêts courus",
+      "piege": true
+    },
+    {
+      "cas": "FEC sans aucun compte d'intérêts courus (cas réel du cabinet)",
+      "attendu": "écart égal au total calculé, avec la cause, jamais « égal »",
+      "piege": false
+    },
+    {
+      "cas": "Prêt soldé avant le 31/12",
+      "attendu": "rien à courir, sans cause d'erreur",
+      "piege": true
+    },
+    {
+      "cas": "Prêt sans tableau, ou seulement une attestation",
+      "attendu": "aucun montant, cause par prêt",
+      "piege": true
+    },
+    {
+      "cas": "Tableau LCL (différés dans une colonne à part, hors du restant dû) avec des intérêts différés encore dus au 31/12",
+      "attendu": "« à prouver » pour ce prêt : dette d'intérêts différés à ajouter, jamais oubliée en silence",
+      "piege": true
+    },
+    {
+      "cas": "Attestation d'intérêts déclarée pour le même prêt, sans période (Montévrain, Saint-Maurice)",
+      "attendu": "jamais lue comme un tableau, ni comptée comme un deuxième tableau en vigueur",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau prêt dont la première échéance du tableau couvre le 31/12",
+      "attendu": "départ = date imprimée du prêt si le tableau la donne, sinon à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Dettes à plus d'un an (case 195) avec un compte 1648 au FEC",
+      "attendu": "1648 écarté des autres emprunts comme 1688 (dû à la prochaine échéance)",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement de l'échéance suivante en banque, non contrôlé dans ce lot",
+      "attendu": "chaque montant calculé est « à prouver », avec la raison « prélèvement non contrôlé » ; total libellé « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Prêt payé pour une part par le bien, fraction exacte",
+      "attendu": "intérêts × fraction × jours, un seul arrondi",
+      "piege": true
+    },
+    {
+      "cas": "Un prêt au moins sans montant (Saint-Maurice)",
+      "attendu": "total des autres dit provisoire, liste des prêts manquants, jamais 0 à leur place",
+      "piege": true
+    },
+    {
+      "cas": "Tableau CA dont la colonne s'appelle « intérêts et frais différés » : l'échéance qui couvre le 31/12 ajoute ou rembourse des différés",
+      "attendu": "montant montré avec une raison de plus : des frais peuvent être compris, à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Tableau tronqué : aucune échéance après le 31/12 alors que le prêt n'est pas soldé",
+      "attendu": "aucun montant, à prouver, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Anciens écrans (api/_lmnp_liasse.js, api/_lmnp_exploitant.js) qui prennent tout compte 164 pour du capital",
+      "attendu": "1648 n'y est jamais compté comme capital restant dû",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau illisible ou tronqué : aucun montant pour ce prêt, cause écrite, le total est dit incomplet ; un calcul en panne donne { erreur } et la liasse reste rangée",
+    "service_sature": "Sans objet : fonction pure ; la base muette arrête déjà le robot avant le calcul, l'ancien résultat reste",
+    "donnee_absente": "Texte du tableau pas encore lu, FEC absent ou part absente : cause de la liste fermée, jamais 0 en silence"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a4dcfc01cf7cec072",
+    "verdict": "pro",
+    "avis": "Prorata, formule des différés et attendus justes et cohérents. Demandes ajoutées à la liste : 1648 hors du capital dans les anciens écrans, tableau tronqué. Signalé : api/_lmnp_cloture.js (ancien moteur) calcule aussi des intérêts courus en 1688 ; il n'est pas utilisé par la liasse prouvée. Le lot plus large A24a avait été refusé deux fois avant le code : ouverture et preuve par la banque mises de côté"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A25 et A27b en ligne et contrôlés (main 07d5ce48) ; regularisation-8 en ligne, non branché"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil LMNP a répondu le 22/12 à 21 h 45 qu'il ne touche ni regularisation.js ni son bloc de config ; branchement hors de fin-lmnp.js, qu'il modifie"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tableaux déjà en base ; plan de comptes 2025 lu sur le site de l'ANC, BOI-BIC-CHG-50-20-20 (§ 1 et 40) et BOI-BIC-BASE-20-10 (§ 140) lus le 22/12"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Aucune case ni total de la liasse modifié : résultat rangé à part ; panne isolée ; anciens tests de regularisation.js gardés (numéro de compte changé)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Classement » ; aucune donnée effacée"
+    }
+  }
+}

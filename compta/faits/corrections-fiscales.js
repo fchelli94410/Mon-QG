@@ -1,10 +1,11 @@
 // Lot C2-2b3a (22/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c2-2b3a.md v2 relu « pro ») : lignes des corrections
 // fiscales de la 2033-B dues aux SCI à l'IR dont l'entité est associée (cases 330 réintégrations diverses et 350 déductions diverses).
 // Fonction pure, aucune donnée propre à une entité (SCI et comptes en config journal-entites › od.sci).
-//   ligne « sci-n » : quote-part du résultat de l'exercice de la SCI clos en N (jeu « sci-<e> », quotePartSci) : bénéfice → 330,
+//   ligne « sci-n » : part de l'associé dans le résultat fiscal de la SCI clos en N (ligne 28 de la 2072, rf_associe, lot chelsyC2-rf28 ;
+//     avant : résultat comptable × parts) : bénéfice → 330,
 //     perte → 350, nulle → ligne à 0 sans case ;
 //   ligne « sci-n1 » : quote-part de N-1 passée au journal en N (OD « qp-<sci> », montant lu dans l'écriture) : produit → 350 (déduite),
-//     charge → 330 (réintégrée) ; résultat N-1 lu nul → aucune ligne (avant tout autre cas) ; journal absent, journal calculé sur un
+//     charge → 330 (réintégrée), raison + PV d'affectation de l'AG de N non lu (lot rf28) ; résultat N-1 lu nul → aucune ligne (avant tout autre cas) ; journal absent, journal calculé sur un
 //     autre jeu sci, OD absente → ligne sans montant (null) avec la raison.
 //   lot C2-2b3b-1 : ligne « don » (330, config od.don : OD « don-<id> » du journal, débit du compte de charge), « reduction-mecenat »
 //     (350, voir C2-3a1 ci-dessous), « produit-impot » (350, null par compte 695… /
@@ -14,10 +15,11 @@
 //   lot C2-2b3b-2 : ligne « journal » (case et montant null) si l'entité a des SCI ou un don et que le journal est absent ou calculé
 //     sur un autre jeu sci : les cases 330 et 350 restent alors sans montant.
 // Une ligne sans montant n'est jamais lue pour 0 ; aucune ligne n'est « prouvée » (raisons ci-dessous).
-import { ligneSci, quotePartSci } from './od-fin.js';
+import { ligneSci } from './od-fin.js';
 
-const RAISON_N = 'montant comptable de la SCI ; part imposable au titre de l\'exercice de clôture de la SCI (CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20 § 260-270) ; quote-part fiscale selon les règles IS de l\'associé non lue ; statuts non lus (répartition)';
+const RAISON_N = 'ligne 28 de la 2072 de la SCI (résultat fiscal de l\'associé, euros imprimés) ; part imposable au titre de l\'exercice de clôture de la SCI (CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20 § 260-270) ; calcul de la SCI non refait';
 const RAISON_N1 = 'imposition en N-1 non contrôlée (2033-B N-1 non lue)';
+const raisonPv = (/** @type {number} */ an) => `PV de l'AG ${an} sur les comptes ${an - 1} de la SCI non lu (exercice de rattachement)`;
 const RAISON_DON = 'charge réintégrée : versement susceptible d\'ouvrir la réduction de CGI art. 238 bis, non déductible (art. 238 bis, 8) ; organisme éligible non vérifié (reçu lu par IA) ; parrainage déductible (CGI art. 39-1-7°) non exclu par lecture ; un second reçu non lu sur son contenu serait écarté par le journal';
 const RAISON_REDUC = 'aucune réduction d\'impôt trouvée en 695 / 699 au journal de l\'appli (aucun mouvement créditeur) : rien à déduire en 350';
 const RAISON_REDUC_DON = 'l\'appli ne passe pas encore l\'écriture de réduction (lot C2-3b) ; imputation de la réduction sur l\'IS de l\'exercice ou report du solde (CGI art. 220 E ; BOI-BIC-RICI-20-30-30 § 10) : à déterminer quand le résultat fiscal sera prouvé';
@@ -39,9 +41,10 @@ export function correctionsFiscales({ an, cfg, journal, sci, sciCle }) {
     // N
     if (!g.x) lignes.push({ sci: s.id, motif: 'sci-n', case: null, centimes: null, raison: /** @type {string} */ (g.raison) });
     else {
-      const q = quotePartSci(g.x, 'resultat_n');
-      if (q.centimes === undefined) lignes.push({ sci: s.id, motif: 'sci-n', case: null, centimes: null, raison: /** @type {string} */ (q.raison) });
-      else lignes.push({ sci: s.id, motif: 'sci-n', case: q.centimes > 0 ? '330' : q.centimes < 0 ? '350' : null, centimes: Math.abs(q.centimes), raison: RAISON_N });
+      // lot chelsyC2-rf28 : ligne 28 de la 2072 (part de l'associé, euros imprimés) ; jamais de repli sur le résultat comptable
+      const rf = g.x.rf_associe;
+      if (!Number.isInteger(rf)) lignes.push({ sci: s.id, motif: 'sci-n', case: null, centimes: null, raison: g.x.raison_rf || 'résultat fiscal de l\'associé non lu (ligne 28 de la 2072)' });
+      else lignes.push({ sci: s.id, motif: 'sci-n', case: rf > 0 ? '330' : rf < 0 ? '350' : null, centimes: Math.abs(rf) * 100, raison: RAISON_N });
     }
     // N-1
     if (g.x && g.x.resultat_n1 === 0) continue;
@@ -51,7 +54,7 @@ export function correctionsFiscales({ an, cfg, journal, sci, sciCle }) {
     const od = (journal.ecritures || []).filter((/** @type {any} */ x) => x.source === `qp-${s.id}`);
     if (od.length === 1) {
       const l = od[0].lignes, p = l.find((/** @type {any} */ x) => x.compte === S.produit), c = l.find((/** @type {any} */ x) => x.compte === S.charge);
-      const r = `${(l.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de quote-part'} ; ${RAISON_N1}`;
+      const r = `${(l.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de quote-part'} ; ${RAISON_N1} ; ${raisonPv(an)}`;
       if (p && !c) lignes.push({ sci: s.id, motif: 'sci-n1', case: '350', centimes: p.credit - p.debit, raison: r });
       else if (c && !p) lignes.push({ sci: s.id, motif: 'sci-n1', case: '330', centimes: c.debit - c.credit, raison: r });
       else pas('écriture de quote-part sans compte de produit ou de charge unique');

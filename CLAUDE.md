@@ -11,6 +11,7 @@
 - Avant tout travail, charger le skill fabrication-appli (Skill tool) et l'appliquer, en particulier : comparer la vitesse avant de coder, lire une fois = ranger en base, ne relire que le nouveau.
 
 ## En tête : COMPTABILITÉ (ordre de Franck du 18/12/2026)
+- Règles revues par Franck le 22/12/2026 : `docs/REFERENCE.md` ; plan de travail (actions, « fini quand ») : `docs/FEUILLE-DE-ROUTE.md`. Les lire avec le plan ci-dessous ; en cas de conflit, l'ordre écrit le plus récent de Franck gagne. Ce sont des copies sans montants : ne jamais les changer à la main, les refaire avec `node scripts/feuille-de-route.mjs <dossier de travail>` (contrôle : `--verifier`).
 - COMPTA = `docs/PLAN-RECONSTRUCTION.md` SEUL. Le lire en entier avant de toucher à un chiffre, à un fichier `api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`, ou à un robot compta.
 - ABANDONNÉS pour la compta (ordre de Franck du 18/12, ~1 080 anciennes règles) : `docs/CAHIER-DES-CHARGES-COMPTA.md`, `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, LISTE-100, les règles `config/` antérieures au 18/12, le test D72 sur le registre, le registre Excel comme source. Ne pas les appliquer, ne pas coder dessus.
 - Pour la compta, les sections plus bas marquées « non compta » ne s'appliquent pas ; en cas de conflit, le plan gagne.
