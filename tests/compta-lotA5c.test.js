@@ -136,16 +136,23 @@ test('62 : rangée une fois (2e passage : rien écrit)', async () => {
 });
 
 // ---- 60 et 61 ----
-const REGLE = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1', 'P2'] };
+const REGLE = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1', 'P2'], declarants: [['1AJ', '1GB']], deduction: 10, horsRecettes: 'caution' };
 /** jeu d'un avis : chaque clé imprimée une fois @param {any} v @param {Record<string, number>} [report] */
 const avis = (v, report) => ({ cle: 'jeu:avis', valeur: { lecture: { ...v, ...(report ? { deficits_lmnp_a_reporter: report } : {}), illisibles: [], fois: Object.fromEntries([...Object.keys(v), ...Object.keys(report || {}).map((y) => `deficits_lmnp_a_reporter ${y}`)].map((k) => [k, 1])) } } });
 const decl = (/** @type {any} */ cases, /** @type {any[]} */ eco = []) => ({ cle: 'jeu:declaration', valeur: { lecture: { cases, eco, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [] } } });
 const eco = (/** @type {number} */ brut, raison = 'P1') => ({ raison, brut, commissions: 100, transactions: 3 });
-const base = (/** @type {any} */ x = {}) => /** @type {any} */ ({
+/** lot A5c4 : recettes lues chez les plateformes et gérants = mêmes que les plateformes déclarées, salaires déclarés = net / 0,9, sauf si le test les donne */
+const complete = (/** @type {any} */ e) => {
+  const l = e.declaration && e.declaration.valeur.lecture, net = e.avis && e.avis.valeur.lecture.salaires_nets;
+  if (l && Number.isInteger(net) && !('1AJ' in l.cases)) { l.cases['1AJ'] = Math.round(net / 0.9); l.fois['1AJ'] = 1; }
+  if (!('recettes' in e)) { const t = (l ? l.eco : []).reduce((/** @type {number} */ n, /** @type {any} */ y) => n + y.brut, 0); e.recettes = { total: t, biens: [{ bien: 'b1', total: t, retenu: ['plateformes'] }], sources: [{ id: 's1', jeu: 'jeu:s1' }], manquantes: [], illisibles: 0, hors_recettes: 0 }; }
+  return e;
+};
+const base = (/** @type {any} */ x = {}) => complete(/** @type {any} */ ({
   avisAvant: avis({ deficits_lmnp_declares: 300000, deficits_lmnp_imputes: 0 }, { 2019: 100000, 2020: 200000 }),
   avis: avis({ deficits_lmnp_imputes: 0, salaires_nets: 2000000, brut_global: 2050000, fonciers_nets: 50000 }, { 2019: 100000, 2020: 200000 }),
   declaration: decl({ '5NA': 0, '5GE': 100000, '5GF': 200000 }, [eco(3000000), eco(1000000, 'P2')]),
-  liasse218: { centimes: 6000000, statut: 'a-prouver' }, regle: REGLE, cases: casesDeficitsLMNP(AN), ...x });
+  liasse218: { centimes: 6000000, statut: 'a-prouver' }, regle: REGLE, cases: casesDeficitsLMNP(AN), ...x }));
 
 test('60 : une ligne par année d\'origine avec sa source et sa case ; report = ouverture moins imputation', () => {
   const r = deficitsLmnp(AN, base());
@@ -194,7 +201,7 @@ test('61 : seuil exact non dépassé (« excèdent ») ; recettes égales aux re
 });
 
 test('61 : mesures en désaccord, autre revenu possible, source absente = « à prouver » avec la raison, jamais vide', () => {
-  const cas = [{ avis: avis({ salaires_nets: 5000000, brut_global: 5000000 }) }, { avis: avis({ salaires_nets: 2000000, brut_global: 2500000 }) }, { avis: null }, { liasse218: null }, { declaration: decl({ '5NA': 0 }) }];
+  const cas = [{ avis: avis({ salaires_nets: 5000000, brut_global: 5000000 }) }, { avis: avis({ salaires_nets: 2000000, brut_global: 2500000 }) }, { avis: null }, { recettes: null }, { declaration: decl({ '5NA': 0 }) }];
   for (const x of cas) { const r = statutLoueur(AN, base(x)); assert.equal(r.statut, 'à prouver'); assert.ok(r.aProuver.length); assert.ok(r.affiliation.reponse); assert.equal(r.ecart, false); }
 });
 
@@ -208,8 +215,8 @@ test('61 : plateforme imprimée deux fois à l\'identique = comptée une fois ; 
 test('60 et 61 : jeu rangé une fois, 0 ligne sans source, 0 statut vide ; robot : comptes seulement', async () => {
   const faits = creerFaits(stockageMemoire()), b = base();
   const jeu = (/** @type {string} */ n, /** @type {number} */ an, /** @type {any} */ v) => { const k = cleJeu(n, an, v); return [[k, v], [cleFin(n, an, LE), { jeu: k }]]; };
-  await faits.ajouter(/** @type {any} */ ([...jeu('avis', AN, b.avis.valeur), ...jeu('avis', AN - 1, b.avisAvant.valeur), ...jeu('declaration', AN, b.declaration.valeur)]));
-  const d = { faits, liasse: async () => b.liasse218, regle: REGLE };
+  await faits.ajouter(/** @type {any} */ ([...jeu('avis', AN, b.avis.valeur), ...jeu('avis', AN - 1, b.avisAvant.valeur), ...jeu('declaration', AN, b.declaration.valeur), ...jeu('p1', AN, { lignes: [{ bien: 'b1', brut: 4000000 }] })]));
+  const d = { faits, liasse: async () => b.liasse218, regle: REGLE, sources: [{ id: 'p1', plateforme: true, faits: { type: 'plateforme' } }] };
   const r = await jugerStatut(AN, d); assert.equal(r.ok, true); assert.deepEqual([r.deficits, r.sansSource, r.statutsVides, r.ecarts, r.aProuver, r.ecrites], [2, 0, 0, 1, 0, 2]);
   const r2 = await jugerStatut(AN, d); assert.equal(r2.deja, true); assert.equal(r2.ecrites, 0);
   assert.equal(/** @type {any} */ (await faits.jeuActif('statutbic', AN)).valeur.statut.statut, 'LMP');
@@ -218,7 +225,7 @@ test('60 et 61 : jeu rangé une fois, 0 ligne sans source, 0 statut vide ; robot
   assert.equal(await robot(AN, async () => ({ ok: false, erreur: 'x' }), () => {}), 1);
   const futur = await jugerStatut(AN + 5, { ...d, regle: { ...REGLE, annees: [AN] } });
   assert.equal(futur.absent, true); assert.equal(await robot(AN + 5, async () => futur, () => {}), 0);
-  const vide = jeuStatutBic(AN, /** @type {any} */ ({ avis: null, avisAvant: null, declaration: null, liasse218: null, regle: REGLE, cases: {} }), LE).jeu[1];
+  const vide = jeuStatutBic(AN, /** @type {any} */ ({ avis: null, avisAvant: null, declaration: null, liasse218: null, recettes: null, regle: REGLE, cases: {} }), LE).jeu[1];
   assert.equal(vide.compteurs.statuts_vides, 0); assert.equal(vide.statut.statut, 'à prouver');
 });
 
