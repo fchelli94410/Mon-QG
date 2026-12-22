@@ -34,7 +34,7 @@ test('A5a3-1 : fin_lmnp porte les acquisitions = acquisitionsLmnp sur les mêmes
   assert.deepEqual(controle, [], 'contrôle bloquant passé');
   // correction (FAIBLE) : sources de gérant sans jeu actif dites, jamais [] en silence
   assert.deepEqual(sj, req('../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.bien && s.id !== SOURCE_GERANT).map((/** @type {any} */ s) => s.id));
-  assert.deepEqual(r, direct());
+  assert.deepEqual(r, direct({ ouverture: f.ouverture })); // lot A-5a-4 : ouverture calculée par fin-lmnp passée aux acquisitions
   assert.equal(r.version, VERSION_ACQUISITIONS);
   for (const x of ['fec-non-complet', 'releves-incomplets', 'comptes-rendus-incomplets']) assert.ok(r.raisons.includes(x), x);
   assert.equal(r.compte.prouvees, 0);
@@ -49,7 +49,7 @@ test('A5a3-2 : la complétude et les faits des gérants ne sont jamais reçus de
     comptesRendusCompletsJusquau: `${AN + 1}-12-31`, lignesGerant: [] })));
   for (const x of ['fec-non-complet', 'releves-incomplets', 'comptes-rendus-incomplets']) assert.ok(f.acquisitions.raisons.includes(x), x);
   const { controle: _c, gerants_sans_jeu: _s, ...r } = f.acquisitions;
-  assert.deepEqual(r, direct(), 'lignes des gérants lues dans le jeu actif, pas celles de l\'appelant');
+  assert.deepEqual(r, direct({ ouverture: f.ouverture }), 'lignes des gérants lues dans le jeu actif, pas celles de l\'appelant');
 });
 
 test('A5a3-3 : contrôle bloquant : un résultat différent du recalcul n\'est jamais rangé (erreur + manquements), le robot le voit', async () => {

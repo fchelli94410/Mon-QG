@@ -28,7 +28,7 @@ const prouvee = (/** @type {any} */ r, /** @type {string} */ msg) => assert.equa
 
 test('A-5a-2a2e : référence, b2 (relevés et comptes rendus complets jusqu\'au 31/12 + fenêtre) = prouvée', () => {
   prouvee(acquisitionsLmnp(b2), 'référence');
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-13');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-14'); // lot A-5a-4 : version suivante
 });
 
 test('A-5a-2a2e (MOYEN 1) : mots d\'annulation complétés (config), comparés à partir d\'un début de mot après normalisation', () => {

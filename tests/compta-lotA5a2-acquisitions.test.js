@@ -68,11 +68,12 @@ test('A-5a-2a1 (23) : apport (108 dans la même écriture, clé journal|écritur
   assert.equal(t.plan.statut, 'a-prouver');
   assert.deepEqual(t.plan.raisons, ['terrain-source-non-lue']);
   assert.ok(t.raisons.includes('terrain-acte-absent'));
-  assert.ok(t.raisons.includes('apport-exploitant'));
+  // lot A-5a-4 : FEC sans 512, 108 = débits 20/21 de l'écriture, aucun paiement bancaire : paiement par l'exploitant à prouver
+  assert.ok(t.raisons.includes('apport-paiement-a-prouver'));
   assert.equal(t.bien, 'bx');
   assert.equal(c.terrain, false);
   assert.equal(c.plan.composant, 'structure');
-  assert.ok(c.raisons.includes('apport-exploitant'));
+  assert.ok(c.raisons.includes('apport-paiement-a-prouver'));
   // même numéro d'écriture dans un AUTRE journal : pas la même écriture (jamais le numéro seul)
   const autre = acquisitionsLmnp({ ...base, fec: fec.map((l) => (l.cle === 'f7' ? { ...l, journal: 'BQ' } : l)) });
   assert.ok(!par(autre, 'f5').raisons.includes('apport-exploitant'));
