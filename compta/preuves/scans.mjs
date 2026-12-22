@@ -121,17 +121,17 @@ export async function etapeScans({ an, scans, appel, telecharger, version = VERS
   log(`pièces notées sans preuve sur leur texte : ${f.a_prouver}, dont scan relu ${f.relues}, montant et date retrouvés par un lecteur ${f.prouvees}${f.reliees === undefined ? '' : ` ; pièces reliées ${f.reliees}`}`);
   // scans des seules pièces encore en doute : place des lignes, pour les encadrer sur l'image (déjà lue à ce passage = pas relue)
   const aPlacer = (Array.isArray(f.aPlacer) ? f.aPlacer : []).filter((/** @type {string} */ s) => parSha.has(s));
-  let placees = 0;
+  let placees = 0, injoignables = 0;
   if (aPlacer.length && (manquants.length || pret())) for (const s of aPlacer) {
     try {
       let ps = places.get(s);
-      if (!ps) { const t = await telecharger(/** @type {any} */ (parSha.get(s))); if (!t || t.sha !== s) continue; const l = lire(t.octets); ps = placesDesLignes(l.scannees, l.vues); }
+      if (!ps) { const t = await telecharger(/** @type {any} */ (parSha.get(s))); if (!t || t.sha !== s) { injoignables++; continue; } const l = lire(t.octets); ps = placesDesLignes(l.scannees, l.vues); }
       const r = await appel('op=scansrobot', { v: version, placer: { sha256: s, pages: ps } });
       if (r && r.ok) placees++;
     } catch { /* compté non placé ci-dessous ; repris au passage suivant */ }
   }
-  log(`lignes à encadrer sur l'écran « Papiers à valider » : ${aPlacer.length} scan(s) en doute, ${placees} placé(s)`);
-  return { erreur: c.erreurs ? `scans : ${c.erreurs} lecture(s) en erreur` : aPlacer.length > placees ? `scans : ${aPlacer.length - placees} scan(s) sans place des lignes` : null, lus: c.lus };
+  log(`lignes à encadrer sur l'écran « Papiers à valider » : ${aPlacer.length} scan(s) en doute, ${placees} placé(s), ${injoignables} injoignable(s)`);
+  return { erreur: c.erreurs ? `scans : ${c.erreurs} lecture(s) en erreur` : aPlacer.length > placees + injoignables ? `scans : ${aPlacer.length - placees - injoignables} scan(s) sans place des lignes` : null, lus: c.lus };
 }
 
 /** un PDF : texte réel par page, pages scannées, mots du second lecteur @param {Buffer} octets */

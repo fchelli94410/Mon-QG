@@ -8,7 +8,7 @@ import { piecesDeLAnnee, recalculerLiens } from '../api/_compta_base.js';
 import { CLE_PLACE, CLE_SCAN, rejugerScans, repondreScans } from '../api/_compta_scans.js';
 import { extraits, sha256 } from '../compta/preuves/cache-robot.js';
 import { placesDesLignes, VERSION_SCANS } from '../compta/preuves/scans.mjs';
-import { OCR_DPI } from '../compta/preuves/lecture.mjs';
+import { OCR_DPI, OCR_PAGES_MAX } from '../compta/preuves/lecture.mjs';
 import { depotMemoire } from '../api/_pieces.js';
 
 const S1 = '1'.repeat(64), S2 = '2'.repeat(64), V = 'a'.repeat(16), LE = '2025-12-20T10:00:00.000Z';
@@ -47,7 +47,7 @@ test('réponse posée sur la pièce : complète seulement, signe gardé, jamais 
   assert.equal(avecReponse(a, { [cleReponse(a)]: { champs: ['montant'], montant: 1700, le: LE } }).montant, -1700);
   const sur = { ...p, montant_verifie: true };
   assert.equal(avecReponse(sur, { [k]: { champs: ['montant'], montant: 1700, le: LE } }), sur);
-  assert.deepEqual([enDoute(p), enDoute({ ...p, type: 'devis' }), enDoute({ ...p, montant_ocr: true }), enDoute(piece())], [true, false, false, false]);
+  assert.deepEqual([enDoute(p), enDoute({ ...p, type: 'devis' }), enDoute({ ...p, montant_ocr: true }), enDoute(piece()), enDoute({ ...p, type: 'attestation', montant: null })], [true, false, false, false, false]);
   for (const [c, x] of /** @type {[any, any][]} */ ([['montant', 0], ['montant', 12.5], ['montant', '1200'], ['date', '2025-02-30'], ['date', '2026-01-02'], ['date', 'hier']])) assert.equal(valeurOk(c, x, '2026-01-01'), false, String(x));
   assert.ok(valeurOk('montant', 1, '2026-01-01') && valeurOk('date', '2026-01-01', '2026-01-01'));
 });
@@ -105,6 +105,29 @@ test('deux questions : la pièce ne compte qu’avec les deux ; annuler l’une 
   assert.match(String((await repondrePapier({ an: 2025, cle, inconnu: true }, o(muet))).erreur), /non relue/);
 });
 
+test('relecture : page inconnue dite ; « je ne sais pas » annulé rend la réponse d’avant ; question posée gardée si le robot lit le papier entre-temps ; clé avec page et vendeur', async () => {
+  const deux = { v: V, pages1: ['', ''], pages2: ['TOTAL 12,00', D] };
+  assert.equal(questionsDe({ ...ID, ...piece({ page: null }) }, deux, null).page, null);
+  assert.equal(questionsDe({ ...ID, ...piece({ page: null }) }, null, null).page, null);
+  assert.equal(questionsDe({ ...ID, ...piece({ page: 2 }) }, deux, null).page, 2);
+  const d = depot(), cle = (await listePapiers({ an: 2025 }, o(d))).papiers[1].cle, r = (/** @type {any} */ b) => repondrePapier({ an: 2025, cle, ...b }, o(d));
+  await r({ champ: 'montant', valeur: 500 });
+  const avant = structuredClone(d.etat.get(CLE_REPONSES + 2025).reponses);
+  await r({ inconnu: true });
+  assert.equal((await compterPapiers(2025, null, d)).sans_reponse, 1);
+  await r({ annuler: true });
+  assert.deepEqual(d.etat.get(CLE_REPONSES + 2025).reponses, avant);
+  d.etat.set(CLE_SCAN + S2, scan('', D));
+  assert.deepEqual((await listePapiers({ an: 2025 }, o(d))).papiers[1].questions.map((x) => x.champ), ['montant', 'date']);
+  await rejugerScans(d, 2025);
+  assert.equal((await r({ champ: 'date', valeur: '2025-04-03' })).complete, true);
+  await r({ inconnu: true });
+  d.etat.set(CLE_SCAN + S2, scan('', `TOTAL 5,00\n${D}`));
+  assert.equal((await rejugerScans(d, 2025)).prouvees, 0, 'un lecteur ne passe jamais devant « je ne sais pas »');
+  assert.notEqual(cleReponse({ ...ID, ...piece({ page: 1 }) }), cleReponse({ ...ID, ...piece({ page: 2 }) }));
+  assert.notEqual(cleReponse({ ...ID, ...piece() }), cleReponse({ ...ID, ...piece({ vendeur: 'Autre' }) }));
+});
+
 test('robot : place des lignes demandée seulement pour un papier encore en doute, rangée masquée, une fois par version', async () => {
   const d = depot();
   assert.deepEqual((await rejugerScans(d, 2025)).aPlacer, [S1]);
@@ -119,16 +142,16 @@ test('robot : place des lignes demandée seulement pour un papier encore en dout
 
 test('lecteur de scans changé sans nouvelle version : bloqué (les textes rangés ne correspondraient plus)', () => {
   const lire = (/** @type {string} */ f) => readFileSync(new URL(`../compta/preuves/${f}`, import.meta.url), 'utf8');
-  const lecteur = sha256([lire('ocr2.py'), lire('ocr2-paquets.txt'), lire('ocr-page.js'), extraits(lire('lecture-scan.js'), ['lignesSituees', 'lignesDesMots', 'ticketsDeLaPage', 'LIGNE_TOTAL']),
-    extraits(lire('scans.mjs'), ['pagesScannees', 'motsLecteur2', 'textesDesLecteurs']), String(OCR_DPI)].join('\n')).slice(0, 16);
-  assert.deepEqual([VERSION_SCANS, lecteur], ['4c82701ec9d72515', '409fd8a736911b3a'], 'lecteur changé : mettre une nouvelle VERSION_SCANS (tous les scans seront relus une fois) et cette empreinte');
+  const lecteur = sha256([lire('ocr2.py'), lire('ocr2-paquets.txt'), lire('ocr-page.js'), extraits(lire('lecture-scan.js'), ['lignesSituees', 'lignesDesMots', 'ticketsDeLaPage', 'LIGNE_TOTAL', 'montants']),
+    extraits(lire('scans.mjs'), ['lettresDe', 'pagesScannees', 'motsLecteur2', 'textesDesLecteurs']), `${OCR_DPI}:${OCR_PAGES_MAX}`].join('\n')).slice(0, 16);
+  assert.deepEqual([VERSION_SCANS, lecteur], ['4c82701ec9d72515', '55d841af4e575aed'], 'lecteur changé : mettre une nouvelle VERSION_SCANS (tous les scans seront relus une fois) et cette empreinte');
 });
 
 test('image : seulement un papier de la liste, jamais un papier protégé ; PDF rendu droit, photo telle quelle', async () => {
   const { createCanvas, loadImage } = await import('@napi-rs/canvas');
   const c = createCanvas(300, 200), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 300, 200); x.fillStyle = '#f00'; x.fillRect(0, 0, 300, 20);
   const png = c.toBuffer('image/png');
-  assert.deepEqual(await imageDePage(png, 'image/png', 1, 0), { type: 'image/png', octets: png });
+  assert.deepEqual(await imageDePage(png, 'image/png', 1, 0), { type: 'image/png', octets: png, pages: 1 });
   const t = await imageDePage(png, 'image/tiff', 1, 90), im = await loadImage(t.octets);
   assert.deepEqual([t.type, im.width, im.height], ['image/jpeg', 200, 300]);
   const v = createCanvas(200, 300), y = v.getContext('2d'); y.drawImage(im, 0, 0);

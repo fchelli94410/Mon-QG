@@ -11,7 +11,7 @@ import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
-import { enDoute } from '../compta/preuves/a-valider.js';
+import { CLE_REPONSES, cleReponse, enDoute } from '../compta/preuves/a-valider.js';
 import { pieceRetrouvee } from '../compta/preuves/lecture-scan.js';
 
 export const CLE_SCAN = 'texte-ocr:';
@@ -51,11 +51,13 @@ export async function rejugerScans(depot, an) {
   /** @type {any[]} */ const doute = (await piecesDeLAnnee(depot, an)).filter((p) => p.montant_verifie !== true && p.montant_ocr !== true && p.empreinte_fichier);
   const scans = await lireGroupe(depot, [...new Set(doute.map((p) => CLE_SCAN + p.empreinte_fichier))]);
   /** @type {Map<string, { sha: string, rangs: number[] }>} */ const parFichier = new Map();
+  const rep = ((await depot.etatLire(CLE_REPONSES + an)) || {}).reponses || {};
   let vues = 0;
   for (const p of doute) {
     const s = scans.get(CLE_SCAN + p.empreinte_fichier);
     if (!s) continue;
     vues++;
+    if (rep[cleReponse(p)]) continue; // l'utilisateur a répondu (« je ne sais pas » compris) : un lecteur ne passe jamais devant lui
     if (!pieceDansLeScan(p, s)) continue;
     const cle = `base-pieces:${p.domaine}:${an}:${p.fichier}`, f = parFichier.get(cle) || { sha: String(p.empreinte_fichier), rangs: /** @type {number[]} */ ([]) };
     f.rangs.push(p.rang); parFichier.set(cle, f);

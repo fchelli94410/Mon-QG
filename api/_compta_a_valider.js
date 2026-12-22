@@ -3,7 +3,8 @@
 //        banque: [[date, centimes, libellé]] } ; nommees = rangs des lignes de banque dont le libellé nomme le vendeur du papier
 //   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, annuler: true } → réponse gardée, relue
 //   POST ?op=papiers-a-valider { an, terminer: true } → liens pièce ↔ banque recalculés avec les réponses
-//   GET  ?op=papier-image&an=&cle=             → image de la page du papier (jamais un fichier hors de cette liste)
+//   GET  ?op=papier-image&an=&cle=[&page=]     → image de la page notée du papier, ou de la page demandée ; X-Pages = nombre de pages
+//        (jamais un fichier hors de cette liste)
 // Règles : compta/preuves/a-valider.js. Les réponses sont dans reponses-scans:<an>, posées sur les pièces à la lecture
 // (api/_compta_base.js › piecesDeLAnnee) : les fiches notées ne sont jamais réécrites. OneDrive n'est que lu.
 import { depotSupabase } from './_pieces.js';
@@ -34,7 +35,7 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
   const papiers = pieces.map((p) => {
     const mots = avec(motsCles(p.vendeur));
     const s = lus.get(CLE_SCAN + p.empreinte_fichier) || null, r = reponses[p.cle] || null;
-    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, avoir: p.montant < 0 || p.type === 'avoir', nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null),
+    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, avoir: p.montant < 0 || p.type === 'avoir', nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
       reponse: r ? { ...(r.montant === undefined ? {} : { montant: r.montant }), ...(r.date === undefined ? {} : { date: r.date }), ...(r.inconnu ? { inconnu: true } : {}), complete: repondue(r) } : null };
   });
   return { an, papiers, banque: lignes.map((/** @type {any} */ l) => [l.date_achat || l.date, l.montant, l.libelle]) };
@@ -58,17 +59,17 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
   const p = (await enQuestion(depot, an)).find((x) => x.cle === b.cle);
   if (!p) return { ok: false, erreur: 'papier inconnu' };
   const s = (await lireGroupe(depot, [CLE_SCAN + p.empreinte_fichier])).get(CLE_SCAN + p.empreinte_fichier) || null;
-  const champs = questionsDe(p, s, null).questions.map((q) => q.champ);
+  const poses = ((await lireReponses(depot, an))[p.cle] || {}).champs || [], champs = questionsDe(p, s, null, poses).questions.map((q) => q.champ);
   const ferme = b.annuler === true || b.inconnu === true;
   if (!ferme && !(champs.includes(b.champ) && valeurOk(b.champ, b.valeur, aujourdhui))) return { ok: false, erreur: 'réponse illisible' };
   await porte();
   return enFile(CLE_REPONSES + an, async () => {
     const reponses = { ...(await lireReponses(depot, an)) }, avant = reponses[p.cle];
     if (b.annuler === true) {
-      // annuler une question garde l'autre réponse du même papier
-      const r = b.champ && avant ? { ...avant, inconnu: undefined, [b.champ]: undefined } : null;
+      // annuler « je ne sais pas » rend les réponses d'avant ; annuler une question garde l'autre réponse du même papier
+      const r = avant && (b.champ || avant.inconnu) ? { ...avant, inconnu: undefined, ...(b.champ ? { [b.champ]: undefined } : {}) } : null;
       if (r && champs.some((c) => r[c] !== undefined)) reponses[p.cle] = JSON.parse(JSON.stringify(r)); else delete reponses[p.cle];
-    } else reponses[p.cle] = b.inconnu === true ? { champs, inconnu: true, le: maintenant() } : { ...(avant && !avant.inconnu ? avant : {}), champs, [b.champ]: b.valeur, le: maintenant() };
+    } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, ...(b.inconnu === true ? { inconnu: true } : { inconnu: undefined, [b.champ]: b.valeur }), le: maintenant() }));
     await depot.etatEcrire(CLE_REPONSES + an, { maj: maintenant(), reponses });
     const relu = (await lireReponses(depot, an))[p.cle];
     if (reponses[p.cle] ? !memeReponse(relu, reponses[p.cle]) : relu) return { ok: false, erreur: 'réponse non relue après écriture' };
@@ -78,34 +79,36 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
 /** la base peut ranger les champs dans un autre ordre @param {any} a @param {any} b */
 const memeReponse = (a, b) => !!a && !!b && ['montant', 'date', 'inconnu', 'le'].every((k) => a[k] === b[k]);
 
-/** image droite d'une page @param {Buffer} octets @param {string} type @param {number} page @param {number} deg @returns {Promise<{ type: string, octets: Buffer }>} */
+/** image droite d'une page @param {Buffer} octets @param {string} type @param {number} page @param {number} deg @returns {Promise<{ type: string, octets: Buffer, pages: number }>} */
 export async function imageDePage(octets, type, page, deg) {
   const pdf = octets.subarray(0, 5).toString('latin1') === '%PDF-';
   // photo : envoyée telle quelle, le navigateur la redresse d'après sa note d'orientation
-  if (!pdf && /^image\/(jpeg|png|webp)$/.test(type) && octets.length <= ENVOI_MAX) return { type, octets };
+  if (!pdf && /^image\/(jpeg|png|webp)$/.test(type) && octets.length <= ENVOI_MAX) return { type, octets, pages: 1 };
   const { loadImage, createCanvas } = await import('@napi-rs/canvas');
-  let source = octets;
+  let source = octets, pages = 1;
   if (pdf) {
     const { getDocumentProxy, renderPageAsImage } = await import('unpdf');
     const doc = await getDocumentProxy(new Uint8Array(octets));
-    if (page > doc.numPages) throw new Error('page absente du papier');
+    pages = doc.numPages;
+    if (page > pages) throw new Error('page absente du papier');
     const largeur = (await doc.getPage(page)).getViewport({ scale: 1 }).width || 595;
     source = Buffer.from(await renderPageAsImage(doc, page, { canvasImport: () => import('@napi-rs/canvas'), scale: Math.min(5, LARGEUR / largeur) }));
   }
   const img = await loadImage(source), k = Math.min(1, LARGEUR / img.width), l = Math.round(img.width * k), h = Math.round(img.height * k), couche = deg === 90 || deg === 270;
   const c = createCanvas(couche ? h : l, couche ? l : h), x = c.getContext('2d');
   x.translate(c.width / 2, c.height / 2); x.rotate((deg * Math.PI) / 180); x.drawImage(img, -l / 2, -h / 2, l, h);
-  return { type: 'image/jpeg', octets: c.toBuffer('image/jpeg', 80) };
+  return { type: 'image/jpeg', octets: c.toBuffer('image/jpeg', 80), pages };
 }
 
-/** image d'un papier de la liste @param {string} at @param {{ an: number, cle: string }} q @param {{ depot?: any, fetch?: any }} [o] */
-export async function imageDuPapier(at, { an, cle }, { depot = depotSupabase(), fetch: f = fetch } = {}) {
+/** image d'un papier de la liste @param {string} at @param {{ an: number, cle: string, page?: number }} q @param {{ depot?: any, fetch?: any }} [o] */
+export async function imageDuPapier(at, { an, cle, page: demandee = 0 }, { depot = depotSupabase(), fetch: f = fetch } = {}) {
   const p = (await enQuestion(depot, an)).find((x) => x.cle === cle);
   if (!p || !/^[A-Za-z0-9!_-]{1,80}$/.test(p.fichier)) return { erreur: 'papier inconnu', statut: 404 };
   const fiche = (await depot.lire([p.fichier])).get(p.fichier);
   if (fiche && (estLocataire(fiche) || /^quarantaine/.test(String(fiche.erreur || '')))) return { erreur: 'papier protégé', statut: 403 };
   const sha = String(p.empreinte_fichier), lus = await lireGroupe(depot, [CLE_SCAN + sha, CLE_PLACE + sha]);
-  const { page, deg } = questionsDe(p, lus.get(CLE_SCAN + sha) || null, lus.get(CLE_PLACE + sha) || null);
+  const place = lus.get(CLE_PLACE + sha), page = demandee || questionsDe(p, lus.get(CLE_SCAN + sha) || null, null).page || 1;
+  const deg = ((place && place.pages) || []).find((/** @type {any} */ x) => x.page === page)?.deg || 0;
   const r = await f(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(p.fichier)}/content`, { headers: { Authorization: 'Bearer ' + at } });
   if (!r.ok) return { erreur: 'OneDrive a répondu ' + r.status, statut: 502 };
   return imageDePage(Buffer.from(await r.arrayBuffer()), String(r.headers.get('content-type') || '').split(';')[0], page, deg);
@@ -125,9 +128,9 @@ export async function opPapiers(op, req, res, { send, guard, isLoggedIn, jetonSe
     if (op === 'papiers-a-valider') return send(res, 200, q.get('compte') === '1' ? await compterPapiers(an, domaine, o.depot) : await listePapiers({ an, domaine }, o));
     const at = await jetonServeur('Files.Read.All offline_access');
     if (!at) return send(res, 503, { error: 'onedrive', message: 'OneDrive ne répond pas, réessaie.' });
-    const r = /** @type {any} */ (await imageDuPapier(at, { an, cle: String(q.get('cle') || '') }, o));
+    const r = /** @type {any} */ (await imageDuPapier(at, { an, cle: String(q.get('cle') || ''), page: /^[1-9]\d{0,3}$/.test(q.get('page') || '') ? Number(q.get('page')) : 0 }, o));
     if (r.erreur) return send(res, r.statut, { error: 'image', message: r.erreur });
-    res.statusCode = 200; res.setHeader('Content-Type', r.type); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.statusCode = 200; res.setHeader('Content-Type', r.type); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Pages', String(r.pages));
     return res.end(r.octets);
   } catch (e) { const x = /** @type {any} */ (e); console.warn(op, x && x.message); return send(res, x && x.status === 423 ? 423 : 500, { error: 'serveur', message: String((x && x.message) || x).slice(0, 200) }); }
 }
