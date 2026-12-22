@@ -1,0 +1,3 @@
+# Fonctions Supabase de Mon QG. « sauvegarde » contrôle elle-même le jeton de GitHub (relais.js) : celui de Supabase n'est pas demandé.
+[functions.sauvegarde]
+verify_jwt = false

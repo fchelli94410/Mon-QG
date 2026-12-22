@@ -22,9 +22,9 @@ import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
 import { controleInterets } from './prets-interets.js';
 
-export const VERSION_LIASSE = 'liasse-7'; // lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-6 = action 27 : case 195 lue sur les tableaux de prêt ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
+export const VERSION_LIASSE = 'liasse-8'; // lot AOUV : colonne début de la 2033-C jugée sur la 2033-C de l'an dernier et l'ouverture du FEC (statut ouverture-n-1) ; liasse-7 = lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-6 = action 27 : case 195 lue sur les tableaux de prêt ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
 // le pire d'abord
-export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
+export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'ouverture-n-1', 'prouvee'];
 export const HORS_LOT_LIASSE = [
   '2033-E, F, G et 2042 C PRO : pas des chiffres de la tenue (identification, valeur ajoutée, composition du capital, report sur la déclaration du foyer)',
   'état 39 C par bien : absent des liasses déposées (un seul état pour l’ensemble)',
@@ -105,7 +105,7 @@ export function lireCases2033B(texte) {
 const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includes(s)) || 'prouvee';
 
 /**
- * @param {{ an: number, fec: any[], ecarts: any, verdicts: { ligne: string, verdict: string }[], lignes: any[], pieces: any[], acceptes: { source: string, statut: string }[],
+ * @param {{ an: number, fec: any[], ecarts: any, verdicts: { ligne: string, verdict: string, montant_ocr?: boolean, biens?: (string|null)[], pieces?: string[] }[], lignes: any[], pieces: any[], acceptes: { source: string, statut: string }[],
  *   juge: { texte: string, fichier: string, sha256: string, accuse?: string|null, plus_recentes?: string[] } | null, biensQuotePart?: string[], journauxOuverture?: string[], regles: any[],
  *   sources?: Record<string, { prouvee: boolean, raison: string }>,
  *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null,
@@ -126,7 +126,7 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
   }
   const cl = classer(comptes, regles, (n) => /^[67]/.test(n));
   // preuve par compte
-  const verdictDe = new Map((verdicts || []).map((v) => [v.ligne, v.verdict]));
+  const verdictDe = new Map((verdicts || []).map((v) => [v.ligne, v]));
   const bienLigne = new Map((lignes || []).map((l) => [l.id, l.bien || null])), bienPiece = new Map((pieces || []).map((p) => [p.cle, p.bien || null]));
   const qp = new Set(biensQuotePart);
   const sourcesAProuver = new Set((acceptes || []).filter((x) => x && x.statut === 'a-prouver').map((x) => x.source));
@@ -146,9 +146,12 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
     if (pc) {
       for (const r of pc.rapprochees || []) {
         couvert += r.montant;
-        const v = verdictDe.get(r.ligne);
+        const vo = verdictDe.get(r.ligne), v = vo && vo.verdict;
+        // lot A26c : bien de la ligne ET biens de ses pièces (verdict.biens, pièces reliées) ; montant de la pièce vérifié sur son texte
+        const bienQp = [bienLigne.get(r.ligne), ...(vo && Array.isArray(vo.biens) ? vo.biens : []), ...(vo && Array.isArray(vo.pieces) ? vo.pieces.map((/** @type {string} */ p) => bienPiece.get(p)) : [])].find((b) => b != null && qp.has(b));
         if (v !== 'reliee') ajout(c, 'a-prouver', { ligne: r.ligne, cause: `ligne de banque rapprochée sans pièce reliée (verdict ${v || 'absent'})` }, r.montant);
-        else if (qp.has(bienLigne.get(r.ligne))) ajout(c, 'a-prouver', { ligne: r.ligne, cause: `quote-part du bien ${bienLigne.get(r.ligne)} non prouvée` }, r.montant);
+        else if (!vo || vo.montant_ocr !== false) ajout(c, 'a-prouver', { ligne: r.ligne, cause: 'pièce reliée, montant de la pièce non vérifié sur son texte (lu par OCR seulement, ou contrôle absent)' }, r.montant);
+        else if (bienQp) ajout(c, 'a-prouver', { ligne: r.ligne, cause: `quote-part du bien ${bienQp} non prouvée` }, r.montant);
       }
       for (const x of pc.pieces || []) {
         couvert += x.montant;

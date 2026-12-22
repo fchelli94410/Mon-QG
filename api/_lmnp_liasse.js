@@ -187,7 +187,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
       const ouv = ouvertureContreCloture(fecAn, fecPrec);
       verifier(`Bilan d'ouverture ${fecAn.annee || ''} = bilan de clôture ${fecPrec.annee || ''} (C. com. art. L123-19)`.replace(/\s+/g, ' '), !ouv.length, ouv.slice(0, 5).map((x) => `compte ${x.compte} : écart ${eur(x.ecart)}`).join(' ; '));
     }
-    const emprunts = Object.entries(fecAn.comptes).filter(([n]) => n.startsWith('164')).reduce((t, [, c]) => t + /** @type {any} */ (c).credit - /** @type {any} */ (c).debit, 0);
+    const emprunts = Object.entries(fecAn.comptes).filter(([n]) => n.startsWith('164') && !n.startsWith('1648')).reduce((t, [, c]) => t + /** @type {any} */ (c).credit - /** @type {any} */ (c).debit, 0);
     return { cases, source, ecart, emprunts, capital: { valeur: cases['120'], calcul: 'soldes des comptes 101 et 108 dans les écritures', ouverture: capOuv }, manque: [], controles, points };
   }
   // 2. Inventaire + capital d'ouverture. D270 : chaque poste vient d'abord de sa source prouvée (inventaire passé par chiffresLMNP :

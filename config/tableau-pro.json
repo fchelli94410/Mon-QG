@@ -10,7 +10,66 @@
     8,
     17
   ],
+  "_reprises": "Actions ✅ dont le texte a changé UNE fois pour une raison écrite (lot 70-reference) ; une ligne = un seul changement, puis le texte est gelé de nouveau. Tout autre changement d'une action ✅ fait échouer la recette.",
+  "reprises": [
+    {
+      "n": 22,
+      "date": "22/12/2026",
+      "raison": "décochée après l'audit du 22/12 : une case à 0 n'était justifiée que par le papier du cabinet ; critère refait"
+    },
+    {
+      "n": 21,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il portait des détails privés ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 35,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il portait des détails privés ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 36,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il portait des détails privés ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 39,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il portait des détails privés ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 41,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il portait des détails privés ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 16,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il suivait la date réelle, seule gardée ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 68,
+      "date": "22/12/2026",
+      "raison": "compte rendu retiré de la copie publique : il suivait la date réelle, seule gardée ; intitulé, état et critère inchangés"
+    },
+    {
+      "n": 30,
+      "date": "22/12/2026",
+      "raison": "critères oubliés par le programme de copie remis (puces « preuve d'ouverture », « notes de frais ») ; version de travail inchangée"
+    },
+    {
+      "n": 31,
+      "date": "22/12/2026",
+      "raison": "critères oubliés par le programme de copie remis (puces « preuve d'ouverture », « notes de frais ») ; version de travail inchangée"
+    },
+    {
+      "n": 14,
+      "date": "22/12/2026",
+      "raison": "renvoi placé après la date réelle retiré de la copie ; intitulé, état et critère inchangés"
+    }
+  ],
   "raisons": {
+    "1": "Actions reprises ou mises de côté le 22/12 sans nouvelle date prévue (22, 23, 28, 58) : dates à donner par le fil LMNP, aucune inventée.",
     "4": "Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route.",
     "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",
     "6": "Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme.",

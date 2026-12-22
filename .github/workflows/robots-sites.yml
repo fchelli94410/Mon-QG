@@ -3,6 +3,8 @@
 # robots/agenda-du-jour.mjs ; Cleerz du 8 au 10, passage mensuel du 8 pour Airbnb, Abritel, ETC ; rattrapage 2 jours ;
 # agenda en panne : repli sur le 8 du mois et tâche « alerte » en échec) ; ou à la demande (tous, ou un seul site). Un site sans accès enregistré dans l'appli LMNP est sauté.
 name: Robots des sites LMNP
+# 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
+run-name: ${{ github.workflow }}${{ inputs.site && format(' · {0}', inputs.site) || '' }}
 on:
   schedule:
     - cron: '41 6 * * *'

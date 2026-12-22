@@ -18,21 +18,23 @@ test('affiliation : clientèle de passage OU loueur professionnel ; « non » se
   for (const s of ['LMNP', 'à prouver']) assert.deepEqual(r(null, s), { reponse: 'à prouver', conditions: [] });
 });
 
-test('passage : au-dessus du seuil par les plateformes ; écarté seulement si plateformes et liasse sont au plus au seuil', () => {
-  const p = (/** @type {number | null} */ a, /** @type {number | null} */ b) => passageSurSeuil(a === null ? null : { total: a }, b === null ? null : { centimes: b }, S);
+test('passage : au-dessus du seuil par les plateformes ; écarté seulement si plateformes, liasse et recettes lues sont au plus au seuil', () => {
+  const p = (/** @type {number | null} */ a, /** @type {number | null} */ b, /** @type {number | null} */ c = S) => passageSurSeuil(a === null ? null : { total: a }, b === null ? null : { centimes: b }, c === null ? null : { total: c }, S);
   assert.equal(p(S + 1, null), true); assert.equal(p(S, S), false); assert.equal(p(0, S), false);
   assert.equal(p(S, S + 1), null); assert.equal(p(S, null), null); assert.equal(p(null, 0), null); assert.equal(p(null, null), null);
+  assert.equal(p(S, S, S + 1), null); assert.equal(p(S, S, null), null); // lot A5c4 : « non » exige aussi les recettes lues au plus au seuil
 });
 
 test('statutLoueur : conditions remplies nommées, article et version cités ; sources absentes = « à prouver »', () => {
-  const regle = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1'] };
+  const regle = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1'], declarants: [['1AJ', '1GB']], deduction: 10 };
   const lect = (/** @type {any} */ l) => ({ cle: 'k', valeur: { lecture: l } });
   const avis = lect({ salaires_nets: 1000000, brut_global: 1000000, fois: { salaires_nets: 1, brut_global: 1 } });
-  const dec = (/** @type {number} */ n) => lect({ cases: { '5NA': 0 }, eco: [{ raison: 'P1', brut: n, commissions: 0, transactions: 1 }] });
-  const s = (/** @type {any} */ x) => statutLoueur(2025, { avis, avisAvant: null, declaration: dec(3000000), liasse218: { centimes: 3000000, statut: 'prouvee', maj: null }, regle, cases: {}, ...x }).affiliation;
+  const a2 = (/** @type {number} */ n) => ({ total: n, biens: [], sources: [], manquantes: [], minimum: true, illisibles: 0, sources_illisibles: [], hors_recettes: 0 });
+  const dec = (/** @type {number} */ n) => lect({ cases: { '5NA': 0, '1AJ': 1111111 }, fois: { '1AJ': 1 }, eco: [{ raison: 'P1', brut: n, commissions: 0, transactions: 1 }] });
+  const s = (/** @type {any} */ x) => statutLoueur(2025, { avis, avisAvant: null, declaration: dec(3000000), liasse218: { centimes: 3000000, statut: 'prouvee', maj: null }, recettes: a2(3000000), regle, cases: {}, ...x }).affiliation;
   const r = s({}); assert.equal(r.reponse, 'oui'); assert.deepEqual(r.conditions, ['clientèle de passage', 'loueur professionnel']); assert.match(r.article, /L611-1, 6°/);
   assert.equal(s({ declaration: null }).reponse, 'à prouver');
-  const n = s({ declaration: dec(1000000), liasse218: { centimes: 1000000, statut: 'prouvee', maj: null } }); assert.equal(n.reponse, 'non'); assert.deepEqual(n.conditions, []);
+  const n = s({ declaration: dec(1000000), liasse218: { centimes: 1000000, statut: 'prouvee', maj: null }, recettes: a2(1000000) }); assert.equal(n.reponse, 'non'); assert.deepEqual(n.conditions, []);
 });
 
 test('règle : version à jour citée, plus de renvoi à la version de 2018 ; année non relue = rien de jugé', async () => {
@@ -46,9 +48,9 @@ test('panne : base muette = le robot s\'arrête en erreur, rien n\'est écrit ; 
   let ecrit = 0;
   const muette = /** @type {any} */ ({ jeuActif: async () => { throw new Error('base 500'); }, ajouter: async () => { ecrit++; return { ecrites: 1 }; } });
   await assert.rejects(jugerStatut(2025, { faits: muette, liasse: async () => null }), /base 500/); assert.equal(ecrit, 0);
-  const regle = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1'] };
+  const regle = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1'], declarants: [['1AJ', '1GB']], deduction: 10 };
   const d = (/** @type {number} */ n) => ({ cle: 'k', valeur: { lecture: { cases: {}, eco: [{ raison: 'P1', brut: n, commissions: 0, transactions: 1 }] } } });
-  const s = (/** @type {number} */ n) => statutLoueur(2025, { avis: null, avisAvant: null, declaration: d(n), liasse218: { centimes: 3000000, statut: 'prouvee', maj: null }, regle, cases: {} });
+  const s = (/** @type {number} */ n) => statutLoueur(2025, { avis: null, avisAvant: null, declaration: d(n), liasse218: { centimes: 3000000, statut: 'prouvee', maj: null }, recettes: null, regle, cases: {} });
   assert.equal(s(3000000).statut, 'à prouver'); assert.equal(s(3000000).affiliation.reponse, 'oui');
   assert.equal(s(1000000).affiliation.reponse, 'à prouver');
 });

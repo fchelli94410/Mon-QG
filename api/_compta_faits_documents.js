@@ -33,7 +33,7 @@ import { faitsReleveCessions, lectureCessions, VERSION_CESSIONS } from '../compt
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
-import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
+import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
 import { rangerClassementEntite } from './_compta_faits_releves.js';
@@ -87,7 +87,7 @@ export const LECTEURS = {
     plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false },
   // lot FCI-31d-1 : facture émise (vente) ; contrôles d'ensemble de l'exercice (copie, n° en double, doublon, séquence)
   'facture-emise': { version: VERSION_FACTURE_EMISE, type: 'facture-emise', faits: faitsFactureEmise, lecture: lectureFactureEmise, nom: nomFactureEmise,
-    plus: (lu) => ({ numero: lu.numero, date: lu.date }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble },
+    plus: (lu) => ({ numero: lu.numero, date: lu.date, ...(lu.htBasDePage !== null ? { ht_bas_de_page: lu.htBasDePage } : {}) }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble },
   // lot FCI-31e-1 : relevé ou attestation d'un contrat d'assurance ; plusieurs contrats dans une entrée : unicité par (année, contrat)
   'releve-assureur': { version: VERSION_ASSUREUR, type: 'releve-assureur', faits: faitsReleveAssureur, lecture: lectureAssureur, nom: () => [], plus: () => ({}),
     annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.contrat },
@@ -357,8 +357,10 @@ export async function fraisControles(an, entite, faits) {
  * silencieuse) : jeu absent ou d'une autre version (lu: false) ; fichiers listés non envoyés, non lus, hors motif ; n° manquants dans
  * la séquence (entre le premier et le dernier n° lus seulement) ; document sans n° ou sans date lue. Copies écartées.
  * Lot 78a-3c : nombre de copies écartées et de documents sans n° ou sans date (compte rendu du robot).
+ * Lot ventes-portee-1 : document à n° lu, sans date certaine mais d'année imprimée = exercice : dans « factures » avec date null, annee et
+ * aProuver (jamais null) ; le journal juge par client. Il bloque toujours les autres versions du même n°.
  * @param {number} an @param {string} entite @param {any} faits
- * @returns {Promise<{ lu: boolean, factures: { cle: string, numero: string, date: string, client: string | null, ttc: number | null, ht: number | null, tva: number | null, aProuver: string | null }[], manques: string[], copies?: number, sansNumeroDate?: number }>}
+ * @returns {Promise<{ lu: boolean, factures: { cle: string, numero: string, date: string | null, annee?: string, client: string | null, ttc: number | null, ht: number | null, tva: number | null, aProuver: string | null }[], manques: string[], copies?: number, sansNumeroDate?: number }>}
  */
 export async function ventesDuJeu(an, entite, faits) {
   /** @type {any[]} */ const factures = []; /** @type {string[]} */ const manques = []; /** @type {Set<string>} */ const sansDate = new Set(); let copies = 0, sansNumeroDate = 0;
@@ -375,9 +377,11 @@ export async function ventesDuJeu(an, entite, faits) {
     for (const x of /** @type {any[]} */ (v.docs || [])) {
       if (x.copie) { copies++; continue; }
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter((/** @type {any} */ [, y]) => y.texte_sha === x.texte_sha));
-      if (!lu.numero || !lu.date) { sansNumeroDate++; if (lu.numero) sansDate.add(String(lu.numero)); manques.push(`facture émise sans n° ou sans date lue (${(x.a_prouver || [])[0] || 'pièce non lue'})`); continue; }
+      const annee = lu.numero && !lu.date ? anneeImprimee(lu.dateImprimee) : null;
+      if (lu.numero && !lu.date) sansDate.add(String(lu.numero));
+      if (!lu.numero || (!lu.date && annee !== String(an))) { sansNumeroDate++; manques.push(`facture émise sans n° ou sans date lue (${(x.a_prouver || [])[0] || 'pièce non lue'})`); continue; }
       const bloquantes = /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre);
-      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null });
+      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, ...(annee ? { annee } : {}), client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || (annee ? RAISONS_FACTURES.date : null) });
     }
   }
   // une version d'un n° sans date lue n'entre pas dans le contrôle « n° en double » du lecteur : les autres versions de ce n° sont bloquées

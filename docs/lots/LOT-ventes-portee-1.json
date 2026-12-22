@@ -1,0 +1,112 @@
+{
+  "lot": "ventes-portee-1",
+  "objet": "Un doute sur une facture de vente ne touche que son client",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agent Sonnet indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "9073e97ee661d69f7d5695bc186fdb3e928c75ac",
+  "relu": "9a281ed673c89b8e707c13b0011747c9f486bd5a",
+  "rapport": "docs/lots/LOT-ventes-portee-1-relecture.md",
+  "rapport_sha256": "48372229b7d272ba8b7b0468e212af5e6f178853aca265214f1d08f9f931fec0",
+  "regles_comptables": "aucune : seule la portée d'un doute change, aucune règle de calcul ni de compte",
+  "fin": {
+    "points": [
+      {
+        "demande": "Un document de vente sans date certaine, mais dont le n°, le client et l'année sont certains, ne met « à prouver » que les comptes de ce client",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, comptes du client seulement ; vraies factures relues en local"
+      },
+      {
+        "demande": "Un n° « manquant » de la séquence n'est plus compté manquant quand un seul document présent le porte et que son n° a été déformé par le scan",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, n° déformé ; vraies factures relues en local : aucun n° manquant à tort"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Date « 2/3/2025 » de l'exercice, client relié à un seul compte",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, comptes du client seulement, aucune écriture"
+      },
+      {
+        "cas": "Même document, client absent ou qui cite deux clients",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, client absent, deux clients cités"
+      },
+      {
+        "cas": "Date « 31/02/2025 », date lue deux fois, ou année d'un autre exercice",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, date impossible, lue deux fois, autre année"
+      },
+      {
+        "cas": "Document sans n° lu",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, n° non lu"
+      },
+      {
+        "cas": "Document sans date, seul à porter son n° au milieu de la séquence, nom du fichier d'accord",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, document sans date, nom d'accord"
+      },
+      {
+        "cas": "Version datée et version sans date du même n°",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, n° en double, rien n'est écrit"
+      },
+      {
+        "cas": "Jeu où aucun document n'a de date certaine",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, aucune facture émise lue"
+      },
+      {
+        "cas": "Compteurs du robot avec un document sans date",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-portee-1, compteurs de controles.ventes"
+      },
+      {
+        "cas": "N° de trois chiffres lu avec deux chiffres de trop, un seul fichier à ce nom",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, n° déformé ; raison « nom » toujours là dans l'essai sur les vraies factures"
+      },
+      {
+        "cas": "Fichier au nom d'un n° mais contenant une autre facture",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, autre facture dans ce fichier"
+      },
+      {
+        "cas": "Deux fichiers au même nom de n°, dont un sans n° lu ou sans date",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, deux fichiers, dont un sans n° lu, puis un sans date"
+      },
+      {
+        "cas": "N° lu plus court que celui du nom, ou document sans date",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, n° lu plus court ; n° déformé et sans date"
+      },
+      {
+        "cas": "N° manquant déjà lu sur un autre document, même sans date",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, ce n° est lu ailleurs, sans date"
+      },
+      {
+        "cas": "Copie identique du fichier mal lu",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, copie identique : un seul document"
+      },
+      {
+        "cas": "N° court dont le n° lu a la même longueur que les autres de la séquence",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-portee-1, n° court, même longueur que la séquence"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fci-b3-78a3a.test.js : ventes-portee-1, n°, date ou client illisible : tous les comptes",
+      "service_sature": "Chemin du robot inchangé : écriture en un seul envoi ou rien, tests de rangement existants",
+      "donnee_absente": "tests/fci-b3-78a3a.test.js : 78a-3a-6 et 78a-3a-9, jeu absent ou autre version"
+    },
+    "tests": "Suite complète en trois parts : 6 783 réussis, 0 échec ; syntaxe, eslint et types sans erreur",
+    "retour_arriere": "git revert du lot : le jeu est refait au passage suivant",
+    "controle_en_ligne": "Après la mise en ligne et un passage du robot Journal de banque : statuts des ventes par client, lecture seule"
+  }
+}

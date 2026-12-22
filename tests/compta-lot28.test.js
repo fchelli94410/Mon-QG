@@ -30,7 +30,7 @@ const BASE = [
 ];
 
 test('version et ordre des statuts (le pire d\'abord)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-7'); // lot A-19b (liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
+  assert.equal(VERSION_LIASSE, 'liasse-8'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
   assert.deepEqual(ORDRE_STATUTS.slice(-1), ['prouvee']);
   assert.ok(ORDRE_STATUTS.indexOf('a-prouver') < ORDRE_STATUTS.indexOf('lu-cabinet') && ORDRE_STATUTS.indexOf('lu-cabinet') < ORDRE_STATUTS.indexOf('a-corriger'));
   assert.ok(HORS_LOT_LIASSE.some((x) => /2033-A/.test(x)) && HORS_LOT_LIASSE.some((x) => /39 C/.test(x)));
@@ -86,7 +86,7 @@ const ECARTS = {
   ],
 };
 const JUGE = { texte: PAGE(BASE), fichier: 'x.pdf', sha256: 'f'.repeat(64), accuse: 'accusé fictif' };
-const base = (/** @type {any} */ o = {}) => liasse2033B({ an: 2025, fec: FEC, ecarts: ECARTS, verdicts: [{ ligne: 'b1', verdict: 'reliee' }, { ligne: 'b2', verdict: 'reliee' }],
+const base = (/** @type {any} */ o = {}) => liasse2033B({ an: 2025, fec: FEC, ecarts: ECARTS, verdicts: [{ ligne: 'b1', verdict: 'reliee', montant_ocr: false }, { ligne: 'b2', verdict: 'reliee', montant_ocr: false }],
   lignes: [{ id: 'b1', bien: 'b' }, { id: 'b2', bien: 'b' }], pieces: [{ cle: 'p1', bien: 'b' }], acceptes: [], juge: JUGE, journauxOuverture: ['AN'], regles: REGLES, sources: { src: { prouvee: true, raison: '' } }, ...o });
 const cas = (/** @type {any} */ r, /** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
 
@@ -106,7 +106,7 @@ test('case prouvée : banque reliée à sa pièce, pièce reliée, source sans �
 });
 
 test('ligne de banque rapprochée sans pièce reliée = a-prouver, montant hors du prouvé', () => {
-  const r = base({ verdicts: [{ ligne: 'b1', verdict: 'a-prouver' }, { ligne: 'b2', verdict: 'reliee' }] });
+  const r = base({ verdicts: [{ ligne: 'b1', verdict: 'a-prouver' }, { ligne: 'b2', verdict: 'reliee', montant_ocr: false }] });
   assert.equal(cas(r, '242').statut, 'a-prouver'); assert.equal(cas(r, '242').prouve_centimes, 0);
   assert.match(cas(r, '242').causes[0].cause, /sans pièce reliée/);
   assert.equal(cas(r, '232').statut, 'prouvee');
@@ -234,6 +234,9 @@ test('câblage : robot → base-liasse → chercher_base table liasse (périmée
     { depot: d, porte: async () => {}, maintenant: () => `${an}-12-20T10:00:00.000Z` });
   assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.erreur_liasse, undefined);
   const l = d.etat.get(`base-liasse:${an}`);
+  // lot A24a1 : intérêts courus rangés avec la liasse et rendus par chercher_base ; tableaux non lus : aucun montant, jamais 0
+  assert.equal(l.interets_courus.compte, '1648', JSON.stringify(l.interets_courus)); assert.ok(l.interets_courus.prets.every((/** @type {any} */ x) => x.montant === null));
+  assert.deepEqual((await chercherBase({ table: 'liasse', an }, { depot: d })).interets_courus.compte, '1648');
   assert.equal(l.version, VERSION_LIASSE); assert.equal(l.fec_jeu, jeu); assert.equal(l.ecarts_version, 'ecarts-4');
   const c242 = l.cases.find((/** @type {any} */ x) => x.case === '242');
   assert.equal(c242.cabinet, 50); assert.equal(c242.statut, 'correspondance-a-verifier', 'juge fictif : 600'); assert.match(c242.causes[0].cause, /sans pièce reliée/);

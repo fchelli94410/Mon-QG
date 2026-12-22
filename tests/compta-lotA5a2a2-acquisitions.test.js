@@ -157,7 +157,7 @@ test('A-5a-2a2 (23) : terrain prouvé seulement avec l\'acte lu et son paiement 
   assert.ok(par(acquisitionsLmnp({ ...e, actes: [{ ...acte, lignes: ['LT'] }], liens: [...liens, { piece: 'px', ligne: 'LT' }] }), 'f5').raisons.includes('paiement-ligne-reutilisee'));
   // achat avec facture et paiement, mais contrepartie 108 : toujours à prouver (apport)
   const f = [{ ...fec[0] }, { ...fec[1], compte: '108000' }];
-  const a = par(acquisitionsLmnp({ ...b2, fec: f }), 'f1');
+  const a = par(acquisitionsLmnp({ ...b2, fec: f, lignes: [{ ...lignes[0], compte: undefined }] }), 'f1');
   // lot A-5a-4 : FEC sans 512, ligne de banque sans compte suivi lu : paiement par l'exploitant à prouver (tests/compta-lotA5a4-regles.test.js)
   assert.equal(a.statut, 'a-prouver'); assert.ok(a.raisons.includes('apport-paiement-a-prouver'));
 });
