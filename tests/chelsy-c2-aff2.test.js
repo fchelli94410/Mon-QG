@@ -39,7 +39,7 @@ ${o.dans2 || ''}            Conformément à la loi, l'Associé Unique constate 
 Docusign Envelope ID: 00000000-1111-2222-3333-444444444444
             ${o.t4 || 'QUATRIÈME'} DÉCISION
             La société a versé des loyers à la gérante pour un montant de 1 200 euros.
-            La gérante a prélevé une rémunération de 3 000,00 euros.
+            La gérante a prélevé une rémunération de 3 000,00 euros. // inventé
 ${o.dans4 || ''}            TROISIÈME DÉCISION
             L'Associé Unique donne tous pouvoirs au porteur de copies.
 ${o.autre || ''}
