@@ -8,11 +8,14 @@
 //    C et G = 2033-B (statuts de 318 et 350), D = B + C, H = D − G ;
 //  - contrôles lus sur le juge (totaux, bilan équilibré, début + augmentations − diminutions = fin, liens entre formulaires) :
 //    échec = « illisible » sur le total, ou « controle-different » quand deux formulaires lus se contredisent ;
+//  - lot AOUV : colonne « début » de la 2033-C (totaux 490 et 570 compris) jugée sur la case « fin » de la 2033-C de l'an dernier
+//    (precN1 = base-juge-liasse-prec rangé) et sur l'ouverture des comptes au FEC (r.c, même ventilation) : compta/preuves/ouverture-n-1.js ;
 //  - juge : « illisible » si non lu, « juge-a-verifier » sans accusé de dépôt lu, sinon « correspondance-a-verifier » si différent.
 import { liasseIS } from '../../api/_liasse_is.js';
 import { ORDRE_STATUTS } from './liasse.js';
 import { controlePrets } from './prets-bilan.js';
 import { dettesPlusUnAn } from './prets-plus-un-an.js';
+import { jugerOuvertureN1, finsN1, RANGEES_DES_TOTAUX } from './ouverture-n-1.js';
 import { lireLignesCodes, lireColonnes, lireRenvois, lire39C, lireAccuse, lireAnnexe, RANGEES_ACTIF, RANGEES_2033C, RANGEES_2033D, CODES_PASSIF, CODES_RENVOIS, LIGNES_39C } from './liasse-pages.js';
 
 const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includes(s)) || 'prouvee';
@@ -55,11 +58,11 @@ TOTAUX_A['180'] = [...TOTAUX_A['142'], '154', ...TOTAUX_A['176']];
 
 /**
  * @param {{ an: number, fec: any[], journauxOuverture: string[], regles: any, b: any,
- *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
+ *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], precN1?: any, prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
  *   b = résultat de liasse2033B (cases et etat39c) ; pages = textes des pages du juge ('2033-A', '2033-C', '2033-D', '39C') ;
- *   prec39c = page 39 C de la plaquette de l'an dernier (null = non lue) ; prets (lot 30) = config des prêts et tableaux lus (case 156)
+ *   prec39c = page 39 C de la plaquette de l'an dernier (null = non lue) ; precN1 = plaquette de l'an dernier rangée (base-juge-liasse-prec, null = non rangée) ; prets (lot 30) = config des prêts et tableaux lus (case 156)
  */
-export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, prec39c, accuseOk, plusRecentes = [], prets = null }) {
+export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, prec39c, accuseOk, plusRecentes = [], precN1 = null, prets = null }) {
   const comptesFec = comptesDuFec(fec, an, journauxOuverture);
   const r = /** @type {any} */ (liasseIS({ comptes: comptesFec, erreurs: [] }, { regles }));
   if (!r.a || !r.c || !r.d) return { cases: [], compte: {}, lus: null, erreurs: (r.erreurs || ['liasse du FEC non calculée']).slice(0, 10) };
@@ -172,12 +175,19 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   if (!horsRangee) for (const x of rangsC) if (x.vide) x.codes.forEach((k) => videsC.add(k));
   // relecture 3 : totaux seulement si AUCUN compte d'immobilisation ou d'amortissement (20 à 28) n'est touché (216, 2816… sans rangée)
   if (rangsC.length && rangsC.every((x) => x.vide) && !touches.some((n) => /^2[0-8]/.test(n))) for (let i = 0; i < 4; i++) { videsC.add(String(490 + 2 * i)); videsC.add(String(570 + 2 * i)); }
+  // lot AOUV : colonne début (ouverture = bilan de l'an dernier) ; FEC sans à-nouveaux ou compte 20 à 28 hors rangée : rien d'égal
+  const n1 = finsN1(precN1, an), avecAN = (fec || []).some((l) => l && journauxOuverture.includes(l.journal) && String(l.date || '').startsWith(`${an}-`));
+  const raisonFec = horsRangee ? 'compte 20 à 28 hors rangée : ouverture du FEC non ventilée par rangée' : !avecAN ? 'FEC de l’exercice sans à-nouveaux (ouverture absente)' : null;
+  /** @type {Record<string, string>} */ const finalDebut = {};
   for (const [k, cab] of Object.entries(C)) {
     const vide = preuveOk && cab === 0 && videsC.has(k) && rangeeNulle(jC, RANGEES_2033C, k);
     const st = [vide ? 'prouvee' : 'lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
+    const o = k in n1.debuts ? jugerOuvertureN1({ debut: k in c && !jC.illisibles.includes(k) ? c[k] : cab, ouverture: cab, finN1: n1.fins[k] ?? null, raisonN1: n1.raison(k), raisonFec, statut: st[0] }) : null;
+    if (o) { st[0] = o.statut; if (o.cause) cs.unshift(o.cause); st.push(...(RANGEES_DES_TOTAUX[k] || []).map((x) => finalDebut[x] || 'a-prouver')); }
     const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['044', a['044']], 576: ['048', a['048']] })[k];
     if (lien && k in c && lien[1] != null && c[k] !== lien[1]) { st.push('controle-different'); cs.push({ cause: `case ${k} lue ≠ case ${lien[0]} lue (${k === '572' ? '2033-B' : '2033-A'})` }); }
-    ajouter('2033-C', k, cab, jC, st, cs);
+    ajouter('2033-C', k, cab, jC, st, cs, k, o ? { ouverture_n1: o.detail } : {});
+    if (o) finalDebut[k] = out[out.length - 1].statut;
   }
 
   // ---- 2033-D (cadre I) ----
