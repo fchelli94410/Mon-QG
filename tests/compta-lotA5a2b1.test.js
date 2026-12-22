@@ -22,7 +22,7 @@ const fec = [
 const sejours = [
   { cle: 's1', bien: 'bxvilla', plateforme: 'nuitee', fin: '2025-12-30', net: 45600, verse_le: '2026-01-02', lu: true }, // inventé
   { cle: 's2', bien: 'bxvilla', plateforme: 'nuitee', fin: '2025-12-20', net: 30000, verse_le: '2025-12-21', lu: true }, // inventé
-  { cle: 's3', bien: 'bxvilla', plateforme: 'nuitee', fin: '2026-01-05', net: 10000, verse_le: '2026-01-06', lu: true }, // inventé
+  { cle: 's3', bien: 'bxvilla', plateforme: 'nuitee', debut: '2026-01-02', fin: '2026-01-05', net: 10000, verse_le: '2026-01-06', lu: true }, // inventé
 ];
 const echeances = [
   { cle: 'e0', pret: 'pret-x', ref: 'PRETXA', bien: 'bxvilla', du: '2025-11-05', au: '2025-12-05', interets: 3200 }, // inventé
@@ -55,13 +55,14 @@ test('A-5a-2b1 : 418 = séjour fini dans l\'exercice versé après le 31/12, ég
   assert.deepEqual(c.elements.map((/** @type {any} */ e) => [e.cle, e.statut, e.ecriture]), [['s1', 'prouve', 'a1']]);
 });
 
-test('A-5a-2b1 : définition des comptes non lue (config réelle) : tout élément reste à prouver', () => {
+test('A-5a-2b1 : définition des comptes non lue (config réelle) : tout élément reste à prouver, sauf 418 et 1648 (textes lus)', () => {
   const r = regularisationLmnp({ ...base, cfg: CFG });
   assert.equal(CFG.comptes_source_lue, false);
-  const e = el(r, '418', 's1');
-  assert.equal(e.statut, 'a-prouver'); assert.ok(e.raisons.includes('definition-source-non-lue'));
+  // lot A24b : définition du 418 lue à son tour (config › comptes.418.source_lue) ; 401, 408 et 486 pas encore
+  assert.equal(el(r, '418', 's1').statut, 'prouve');
+  assert.deepEqual(Object.entries(CFG.comptes).filter(([, d]) => /** @type {any} */ (d).source_lue === true).map(([c]) => c).sort(), ['1648', '418']);
   // lot A24a1 : définition du 1648 lue dans le plan de comptes officiel (config › comptes.1648.source_lue), les autres pas encore
-  assert.ok(r.comptes.every((/** @type {any} */ c) => (c.compte === '1648' || c.appli === 0) && c.statut === 'ecart'));
+  assert.ok(r.comptes.every((/** @type {any} */ c) => c.compte === '418' ? c.statut === 'egal' : (c.compte === '1648' || c.appli === 0) && c.statut === 'ecart'));
 });
 
 test('A-5a-2b1 : 418 jamais apparié par le montant seul', () => {
