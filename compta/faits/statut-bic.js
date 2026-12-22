@@ -8,11 +8,11 @@
 //      déclaré par les plateformes de location à l'administration et la case 218 de la liasse. Un
 //      test n'est tranché que si les deux mesures donnent la même réponse. Revenus d'activité : salaires nets de l'avis, seulement
 //      si l'avis prouve qu'il n'y a aucune autre catégorie (salaires nets + BIC non pro + meublé + fonciers = revenu brut global).
-//      Affiliation : recettes de plateformes (clientèle de passage) > seuil.
+//      Affiliation : recettes de plateformes (clientèle de passage) > seuil OU loueur professionnel (lot A5c3 : les deux cas de l'article).
 // Fonctions pures, montants en centimes entiers. Aucun montant ni nom dans ce fichier.
 import { cleJeu, cleFin } from '../../api/_faits.js';
 
-export const VERSION_STATUT = 'statutbic-v1';
+export const VERSION_STATUT = 'statutbic-v2';
 
 /** valeur d'un avis imprimée une seule fois et lisible (null sinon) @param {any} l @param {string} k */
 const lu = (l, k) => (l && Number.isInteger(l[k]) && (l.fois || {})[k] === 1 && !(l.illisibles || []).some((/** @type {any} */ x) => x.cle === k) ? /** @type {number} */ (l[k]) : null);
@@ -89,6 +89,22 @@ export function recettesPlateformes(d, location) {
   return { total: [...u.values()].reduce((s, x) => s + x, 0), lignes: u.size, doubles: l.length - u.size, autres: t.length - l.length };
 }
 
+/** recettes de clientèle de passage au-dessus du seuil : true par les plateformes seules ; false seulement si les plateformes ET la
+ * liasse sont au plus au seuil ; null = inconnu. @param {{ total: number } | null} plateformes @param {{ centimes: number } | null} l218
+ * @param {number} seuil centimes @returns {boolean | null} */
+export function passageSurSeuil(plateformes, l218, seuil) {
+  if (!plateformes) return null;
+  if (plateformes.total > seuil) return true;
+  return l218 && l218.centimes <= seuil ? false : null;
+}
+
+/** Affiliation aux indépendants, CSS art. L611-1, 6° : deux cas reliés par « ou ». « non » seulement si les deux sont écartés.
+ * @param {boolean | null} passage @param {string} statut LMP, LMNP ou « à prouver » */
+export function affiliationLoueur(passage, statut) {
+  const conditions = [...(passage ? ['clientèle de passage'] : []), ...(statut === 'LMP' ? ['loueur professionnel'] : [])];
+  return { reponse: conditions.length ? 'oui' : passage === false && statut === 'LMNP' ? 'non' : 'à prouver', conditions };
+}
+
 /** Action 61. @param {number} an @param {Entrees} e */
 export function statutLoueur(an, e) {
   const a = lecture(e.avis), d = lecture(e.declaration);
@@ -116,12 +132,12 @@ export function statutLoueur(an, e) {
   // déposé : résultat de l'année en case non professionnelle (un ancien déficit reporté ne dit rien de l'année)
   const depose = d && d.cases && ['5NA', '5NY', '5NZ'].some((k) => k in d.cases) ? 'LMNP' : 'à prouver';
   const sa = e.regle.seuilAffiliation * 100;
-  const affiliation = plateformes && plateformes.total > sa ? 'oui' : plateformes && l218 && l218.centimes <= sa && plateformes.total <= sa ? 'non' : 'à prouver';
-  if (affiliation === 'à prouver') aProuver.push({ sujet: 'affiliation', raison: 'recettes de clientèle de passage non établies par rapport au seuil' });
+  const affiliation = affiliationLoueur(passageSurSeuil(plateformes, l218, sa), statut);
+  if (affiliation.reponse === 'à prouver') aProuver.push({ sujet: 'affiliation', raison: 'recettes de clientèle de passage ou statut professionnel non établis' });
   return { an, statut, article: 'CGI art. 155, IV, 2', depose, ecart: statut !== 'à prouver' && depose !== 'à prouver' && statut !== depose,
     tests: { recettes_sur_seuil: depasseSeuil, recettes_sur_activite: depasseActivite },
     preuves: { plateformes, liasse_218: l218, activite_nette: activite, sources: [e.avis && e.avis.cle, e.declaration && e.declaration.cle].filter(Boolean) },
-    affiliation: { reponse: affiliation, article: 'CSS art. L611-1, 6°', case_cochee: !!(d && d.cases && d.cases.DSAE === 'X') }, aProuver };
+    affiliation: { ...affiliation, article: 'CSS art. L611-1, 6°', case_cochee: !!(d && d.cases && d.cases.DSAE === 'X') }, aProuver };
 }
 
 /** Jeu « statutbic » (actions 60 et 61). @param {number} an @param {Entrees} e @param {Date} maintenant */
@@ -129,7 +145,7 @@ export function jeuStatutBic(an, e, maintenant) {
   const { aProuver: p60, ...deficits } = deficitsLmnp(an, e), { aProuver: p61, ...statut } = statutLoueur(an, e);
   if (statut.statut === 'LMP' && deficits.imputation) p60.push({ sujet: 'déficits', raison: 'déficits non professionnels imputés pour une année professionnelle (BOI-BIC-CHAMP-40-20 § 250)' });
   const contenu = {
-    regle: 'déficits non professionnels par année d\'origine (avis de l\'an passé moins imputation déposée, dix ans) ; statut du loueur : recettes sur le seuil et sur les revenus d\'activité nets du foyer, tranché si les plateformes et la liasse sont d\'accord ; affiliation : recettes de clientèle de passage sur le seuil',
+    regle: 'déficits non professionnels par année d\'origine (avis de l\'an passé moins imputation déposée, dix ans) ; statut du loueur : recettes sur le seuil et sur les revenus d\'activité nets du foyer, tranché si les plateformes et la liasse sont d\'accord ; affiliation : recettes de clientèle de passage sur le seuil, ou loueur professionnel',
     version_code: VERSION_STATUT, regle_fiscale: e.regle, deficits, statut,
     consequence: statut.statut === 'LMP' ? 'année professionnelle : le résultat est professionnel ; les déficits non professionnels antérieurs ne s\'imputent pas sur lui et restent en attente jusqu\'à leur dixième année' : null,
     a_prouver: [...p60, ...p61], compteurs: { deficits: deficits.lignes.length, sans_source: deficits.lignes.filter((x) => !x.source || !x.source.jeu).length, statuts_vides: [statut.statut, statut.affiliation.reponse].filter((x) => !x).length, ecarts: deficits.ecarts.length + (statut.ecart ? 1 : 0), a_prouver: p60.length + p61.length }

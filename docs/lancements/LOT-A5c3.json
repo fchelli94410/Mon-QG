@@ -1,0 +1,93 @@
+{
+  "lot": "A5c3",
+  "demande": [
+    "Rouvrir le texte officiel à jour sur l'affiliation sociale du loueur en meublé, corriger la source, et l'année d'application si besoin",
+    "Donner la définition officielle datée des dettes à plus d'un an (case 195) et l'avis d'un relecteur jouant l'expert-comptable"
+  ],
+  "existant": "Statut et affiliation déjà calculés dans compta/faits/statut-bic.js, règle dans config/fiscalite.json › statutLoueurMeuble (limitée à 2025), case 195 dans compta/preuves/prets-plus-un-an.js : seule l'affiliation est complétée, le calcul de la case 195 ne change pas",
+  "preuve_de_fin": "Tests des deux conditions de l'article ; après le robot « Journal de banque » en ligne : même réponse qu'avant pour 2025, avec les conditions remplies nommées ; choix écrits dans config/decisions-compta.json avec texte, date, passage et avis",
+  "cas_reels": [
+    {
+      "cas": "Exercice 2025 réel : recettes de clientèle de passage au-dessus du seuil et loueur professionnel",
+      "attendu": "oui, deux conditions remplies ; réponse inchangée",
+      "piege": false
+    },
+    {
+      "cas": "Recettes de passage au-dessus du seuil, loueur non professionnel",
+      "attendu": "oui, par la seule clientèle de passage",
+      "piege": false
+    },
+    {
+      "cas": "Loueur professionnel dont les recettes de passage sont sous le seuil ou non lues (location longue)",
+      "attendu": "oui, par la seconde condition de l'article (« ou »), oubliée jusqu'ici",
+      "piege": true
+    },
+    {
+      "cas": "Recettes sous le seuil et loueur non professionnel",
+      "attendu": "non",
+      "piege": false
+    },
+    {
+      "cas": "Recettes de passage sous le seuil mais statut du loueur « à prouver »",
+      "attendu": "à prouver, jamais non : la seconde condition n'est pas écartée",
+      "piege": true
+    },
+    {
+      "cas": "Recettes exactement égales au seuil",
+      "attendu": "condition non remplie (le texte dit supérieures)",
+      "piege": true
+    },
+    {
+      "cas": "Exercice 2026, règle pas encore relue pour cette année",
+      "attendu": "rien n'est jugé, la raison est donnée (réglage annees)",
+      "piege": true
+    },
+    {
+      "cas": "Recettes de passage au-dessus du seuil et statut « à prouver »",
+      "attendu": "oui, la première condition suffit",
+      "piege": true
+    },
+    {
+      "cas": "Passage écarté seulement si plateformes ET case 218 sont sous le seuil ; une des deux absente ou au-dessus",
+      "attendu": "passage inconnu : à prouver si le statut n'est pas professionnel",
+      "piege": true
+    },
+    {
+      "cas": "Option pour le régime général, chambres d'hôtes, plusieurs loueurs du foyer, année de début ou de fin",
+      "attendu": "non lus par ce programme : la réserve est écrite dans la règle, rien n'est déduit",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Avis ou déclaration illisible : lecture nulle, donc statut et affiliation « à prouver » avec la raison",
+    "service_sature": "Base muette : la lecture lève une erreur, le robot s'arrête en échec et l'ancien jeu reste en place",
+    "donnee_absente": "Recettes des plateformes ou case 218 absentes : « à prouver », jamais « non »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent aabd289be13d2f6db",
+    "verdict": "pro",
+    "avis": "Texte de l'article confirmé sur Légifrance (« ou lorsque ces personnes remplissent les conditions »), PCG 835-10 confirmé ; cas ajoutés à sa demande : option régime général, passage écarté défini, chambres d'hôtes, plusieurs loueurs, année de début ou de fin, passage au-dessus du seuil avec statut à prouver"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A5c1, A5c2 et A27 en ligne ; contrôle en ligne du 22/12 à 20 h 28 fait"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil LMNP travaille sur la liasse (A-19b) ; ce lot ne touche ni liasse.js ni liasse-entiere.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "CSS L611-1 lu sur Légifrance (version du 16/12/2020, consultée en vigueur le 12/12/2026) ; PCG art. 835-10 lu ; imprimé 2033-A-SD 2026 lu"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Changer la réponse 2025 : test sur le cas réel anonymisé ; dire « non » à tort : cas pièges ci-dessus"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Journal de banque » ; aucune donnée effacée"
+    }
+  }
+}
