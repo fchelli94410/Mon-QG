@@ -7,6 +7,7 @@ button,a{font:inherit;color:inherit;text-decoration:none;border:0;background:non
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
 button:focus-visible,a:focus-visible{outline:3px solid #1A1C21;outline-offset:2px}
 .attente{padding:40px 24px;font-size:17px;color:#4B5160;text-align:center}
+.attente .b{margin:20px 0}
 [tabindex="-1"]:focus{outline:none}
 #app{height:100%;height:100dvh}
 .ecran{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
