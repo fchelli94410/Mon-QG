@@ -1,0 +1,12 @@
+{
+  "lot": "A5a3",
+  "objet": "acquisitions LMNP branchées dans la fin d'année (base-liasse fin_lmnp), un seul calcul, contrôle bloquant jusqu'au robot Classement",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a39314f8fe70ce627, a74826b28061c8792",
+  "relecteur": "agent relecteur indépendant a2387f44faf80647b",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e8cc69817db768752085e70716a4a0ff9fb20463",
+  "relu": "8269fd5e9ccb7d63c9a99c25f2790e7f5e54cbd5",
+  "rapport": "docs/lots/LOT-A5a3-relecture.md",
+  "rapport_sha256": "5cf2c8dea633a803c72061d118f9023f26de300b85a8d193ef650aef40d5fda0"
+}
