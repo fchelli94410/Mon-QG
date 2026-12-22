@@ -174,7 +174,7 @@ test('T6 : ops robots et job ecran-t6 de memoire.yml (après les compteurs, sans
   assert.ok(job.includes("if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')"));
   assert.ok(yml.slice(yml.indexOf('  synchro:'), yml.indexOf('  ecran-t6:')).includes("if: github.event.schedule != '7 21 * * *'"), 'la ligne T6 ne relance pas la mémoire');
   assert.ok(job.includes('continue-on-error: true'));
-  assert.ok(job.includes('node t6.mjs') && job.includes('--data-urlencode "op=mesures-nuit" --data-urlencode "t6=$T6"') && job.includes('::add-mask::$JWT'));
+  assert.ok(job.includes('node t6.mjs') && job.includes('--data-urlencode "op=mesures-nuit" --data-urlencode "t6=$T6"') && !job.includes('JWT'));
   assert.ok(!/secrets\./.test(job), 'aucun secret');
   const robot = readFileSync(new URL('../robots/t6.mjs', import.meta.url), 'utf8');
   assert.ok(robot.includes("req.method() !== 'GET' && req.method() !== 'HEAD') return route.abort()"), 'toute écriture coupée, partout');
