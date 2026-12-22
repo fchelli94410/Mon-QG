@@ -225,8 +225,15 @@ export function defautsMethode({ fiche, enLigne, lot, touchees }) {
 }
 const DEPENDANCES = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 const VERSION_EXACTE = /^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/, VERSION_BORNEE = /^[~^]\d+(?:\.\d+){0,2}(?:-[\w.-]+)?$/;
-/** Bibliothèques d'un package.json : nom et version demandée. @param {any} p @returns {Map<string, string>} */
-const outilsDe = (p) => new Map(DEPENDANCES.flatMap((k) => Object.entries(p?.[k] || {}).map(([n, v]) => /** @type {[string, string]} */ ([n, String(v)]))));
+/** Bibliothèques d'un package.json : nom et version demandée (écrite deux fois : la version pas fixée l'emporte). @param {any} p @returns {Map<string, string>} */
+function outilsDe(p) {
+  /** @type {Map<string, string>} */ const m = new Map();
+  for (const [n, v] of DEPENDANCES.flatMap((k) => Object.entries(p?.[k] || {}))) {
+    const deja = m.get(n);
+    if (deja === undefined || VERSION_EXACTE.test(deja) || VERSION_BORNEE.test(deja)) m.set(n, String(v));
+  }
+  return m;
+}
 /**
  * 58 : bibliothèque ajoutée, avec sa raison d'être et une version fixée (exacte, ou « ^ » et « ~ » avec le package-lock.json voisin).
  * @param {{ fiche: any, fichier: string, lot: any, verrou: any, nouveaux: string[], changes?: string[] }} o @returns {string[]}
@@ -407,8 +414,8 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
         }
         if (suite && /(?:^|\/)package\.json$/.test(f)) {
           // ce que ce commit ajoute ou change lui-même, comparé à ses parents
-          const connus = p.map((x) => nomsDe(x, f)), vus = outils.get(f) || new Set();
-          for (const [n, v] of nomsDe(c, f)) if (!connus.some((m) => m.get(n) === v)) vus.add(n);
+          const connus = p.map((x) => nomsDe(x, f)), vus = outils.get(f) || { neufs: new Set(), changes: new Set() };
+          for (const [n, v] of nomsDe(c, f)) if (!connus.some((m) => m.has(n))) vus.neufs.add(n); else if (!connus.some((m) => m.get(n) === v)) vus.changes.add(n);
           outils.set(f, vus);
           if (f === 'package.json') {
             const ici = lancesPar(c), socle = b ? lancesPar(b) : [], chez = p.map(lancesPar);
@@ -424,8 +431,13 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
             if (apres.get(id) === attendu) continue;
             regles.add(id);
             // méthode changée par ce commit-ci (et non par un autre lot de la même recette)
-            const versRegle = (t) => (t ? [JSON.parse(t)] : []);
-            if (suite && (attendu === null ? [x, y] : [attendu]).some((t) => defautsMethode({ fiche: null, enLigne: versRegle(t), lot: versRegle(apres.get(id)), touchees: [id] }).length)) methodes.add(id);
+            // le texte compte même si la règle n'était pas « pro » ici : main a pu la valider entre-temps (le verdict en ligne est jugé plus bas)
+            const change = (t) => {
+              if (!t) return false;
+              const a = JSON.parse(t), z = apres.get(id) ? JSON.parse(String(apres.get(id))) : null;
+              return defautsMethode({ fiche: null, enLigne: [{ ...a, verdict: 'pro' }], lot: z ? [{ ...z, verdict: a.verdict === 'pro' ? z.verdict : 'pro' }] : [], touchees: [id] }).length > 0;
+            };
+            if (suite && (attendu === null ? [x, y] : [attendu]).some(change)) methodes.add(id);
           }
         }
       }
@@ -447,12 +459,12 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
         else if (journalSain(lot)) for (const m of defautsMethode({ fiche: r.l, enLigne, lot, touchees: [...regles].filter((id) => methodes.has(id)) })) dire(m);
       }
       for (const f of pages) if (blob(principale, f) === null && blob('HEAD', f) !== null && !cite(r.l.maquettes, f)) dire(`${f} : écran ajouté, à écrire dans « maquettes » avec le nom du fichier : la maquette et l’accord de Franck, ou la raison de ne pas en avoir`);
-      for (const [f, noms] of outils) {
+      for (const [f, { neufs, changes }] of outils) {
         if (blob('HEAD', f) === null) continue;
         const lot = lireJson('HEAD', f);
         if (!lot || Array.isArray(lot)) { dire(`${f} illisible : bibliothèques ajoutées pas contrôlables`); continue; }
         const ici = outilsDe(lot), enLigne = nomsDe(principale, f);
-        for (const m of defautsOutils({ fiche: r.l, fichier: f, lot, verrou: lireJson('HEAD', f.replace(/package\.json$/, 'package-lock.json')), nouveaux: [...noms].filter((n) => ici.has(n) && !enLigne.has(n)), changes: [...noms].filter((n) => enLigne.has(n) && ici.has(n) && ici.get(n) !== enLigne.get(n)) })) dire(m);
+        for (const m of defautsOutils({ fiche: r.l, fichier: f, lot, verrou: lireJson('HEAD', f.replace(/package\.json$/, 'package-lock.json')), nouveaux: [...neufs].filter((n) => ici.has(n) && !enLigne.has(n)), changes: [...changes].filter((n) => ici.has(n) && ici.get(n) !== enLigne.get(n)) })) dire(m);
       }
       if (plusLances.size) {
         const ici = lancesPar('HEAD');

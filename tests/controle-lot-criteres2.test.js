@@ -206,3 +206,26 @@ test('recette : fusion à 3 parents d’un lot commencé avant = pas refusée pa
   r.g('checkout', '-q', 'main'); r.g('merge', '-q', '--no-edit', 'b1', 'b2');
   assert.equal(r.finir(r.g('rev-parse', 'HEAD')), '');
 });
+
+test('recette groupée : bibliothèque ajoutée par un autre lot et montée ici = rien ; règle « pro » retirée par l’un, changée par l’autre = à écrire', () => {
+  let r = apresUnAutre({}, { 'package.json': paquet({ dependencies: { lib: '1.0.0' } }) });
+  assert.equal(r.juger(r.commit({ 'package.json': paquet({ dependencies: { lib: '1.0.1' } }), 'tests/a.test.js': TROIS })), '');
+  r = apresUnAutre({ [JOURNAL]: paquet({ choix: [R] }) }, { [JOURNAL]: paquet({ choix: [{ ...R, verdict: 'à relire' }] }) });
+  assert.match(r.juger(r.commit({ [JOURNAL]: paquet({ choix: [{ ...R, verdict: 'à relire', choix: 'amortir en bloc' }] }), 'tests/a.test.js': TROIS })), /changements_methode/);
+});
+
+test('recette : règle « à relire » changée ici pendant que main la valide, fusion sans conflit = à écrire', () => {
+  const regle = (choix, verdict) => `{"choix":[{\n"id":"r",\n"choix":"${choix}",\n"a":1,\n"b":2,\n"c":3,\n"d":4,\n"source":"PCG art. 214-9",\n"verdict":"${verdict}"\n}]}\n`;
+  const r = nouveau({ [JOURNAL]: regle('amortir par composant', 'à relire') }), base = r.g('rev-parse', 'origin/main');
+  const c = r.commit({ [JOURNAL]: regle('amortir en bloc', 'à relire'), 'tests/a.test.js': TROIS });
+  r.g('checkout', '-q', '-b', 'autre', base);
+  const main = r.commit({ [JOURNAL]: regle('amortir par composant', 'pro') });
+  r.g('checkout', '-q', 'main'); r.g('merge', '-q', '--no-edit', 'autre');
+  r.g('update-ref', 'refs/remotes/origin/main', main);
+  assert.match(r.finir(c, { base }), /changements_methode/);
+});
+
+test('58 : bibliothèque écrite dans deux sections = la version pas fixée est vue', () => {
+  const d = defautsOutils({ fiche: { outils_ajoutes: DIT }, fichier: 'package.json', lot: { dependencies: { lib: 'git+https://exemple.fr/lib.git' }, peerDependencies: { lib: '1.2.3' } }, verrou: null, nouveaux: ['lib'] });
+  assert.match(d.join('\n'), /version/);
+});

@@ -109,7 +109,7 @@ test('liste des critères : 113, chacun dans un seul groupe, aucun « relecteur 
   const g = groupesCriteres(lireDepot(CRITERES));
   const ligne = (x) => g.find((y) => x.test(y)) || '';
   assert.match(ligne(/^Critères contrôlés à cette étape/), /\(19\) : .*C1, C2, C3, C23/);
-  assert.match(ligne(/npm test/), /\(7\) : 54, 55, 60, 64, 69, 71, 73$/);
+  assert.match(ligne(/^Critères contrôlés par npm test/), /\(7\) : 54, 55, 60, 64, 69, 71, 73$/);
   assert.match(ligne(/PAS contrôlés ici/), /\(25\).*comptes/);
   assert.equal(ligne(/pas encore codés/), '', 'plus aucun critère « bientôt » (lot criteres-2)');
   assert.match(ligne(/PAS contrôlés par un programme/), /\(62\).*relecteur/);
