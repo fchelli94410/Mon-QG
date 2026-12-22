@@ -5,10 +5,10 @@
   "relecteur": "agent indépendant Sonnet",
   "verdict": "pro",
   "graves": 0,
-  "base": "031c98434b8b39b19d5b62f3d6c2d4e7a8f5f7b1",
+  "base": "031c984348eacf3b5cd6148d486e8fb4472f8581",
   "relu": "4ab3ea03a7bbd2ebae55e5c66b1a7ba44f97b5fa",
   "rapport": "docs/lots/LOT-chelsy-i13-relecture.md",
-  "rapport_sha256": "df68d06fd068523717eeacb389661e738fe414dc6befe4ac7ff60ab661b5bf21",
+  "rapport_sha256": "5e7e7479972b4b9fbd4ec8802d919c333ac3dea9ff32978c088d06373f1ff684",
   "regles_comptables": "aucune : règle commune de la famille 13 inchangée, seul le réglage de l'entité change",
   "fin": {
     "points": [

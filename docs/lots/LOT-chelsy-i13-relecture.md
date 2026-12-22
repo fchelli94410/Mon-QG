@@ -2,7 +2,7 @@ Verdict : pro
 
 Lot chelsy-i13 : famille 13 ajoutée à l'entrée « epargne » de l'entité dans config/classement-entites.json, pour relier les lignes « Intérêts Du Trimestre » du compte excédent par le total des intérêts imprimé sur le relevé annuel d'épargne contrôlé (règle commune de compta/faits/banque-entite.js › jugerAnnuels, déjà en production pour une autre entité). Aucun code changé.
 
-Base : 031c98434b8b39b19d5b62f3d6c2d4e7a8f5f7b1
+Base : 031c984348eacf3b5cd6148d486e8fb4472f8581
 Relu : 4ab3ea03a7bbd2ebae55e5c66b1a7ba44f97b5fa
 
 Relecteur : agent indépendant Sonnet, lecture seule, 23/12/2026 vers 0 h 15 (Paris). Tests lancés par le relecteur : chelsy-i13, chelsy-c2-2c5, fci31b2-annuels : 23 sur 23.
