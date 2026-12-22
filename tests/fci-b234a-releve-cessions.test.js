@@ -17,6 +17,7 @@ const RELEVE = [
   ' Rappel : Les abattements pour durée de détention applicables uniquement aux plus-values sont à déterminer.',
   '\f   Détail des cessions brutes, des gains bruts ou des pertes brutes réalisés',
   '   Désignation des valeurs     Informations     Taux d\'abattement    Montant brut des     Gain brut ou perte',
+  '                               sur les cessions                                         abattement en Euros',
   '   VALEURINVENTEEXYZ',
   '   XX0000000001                                  0 %          10 000,00             100,25', // inventé
   '   01.03.2030',
@@ -80,4 +81,18 @@ test('B34a-5 : lecteur enregistré, entrée « cessions » de l\'entité, nom = 
   const lu = { du: '2030-01-01', au: '2030-12-31', cessions: [] };
   assert.deepEqual(L.nom('2030 - x.pdf', lu), []); assert.equal(L.nom('2029 - x.pdf', lu).length, 1);
   assert.ok(L.couvre(lu, 2030)); assert.ok(!L.couvre(lu, 2031)); assert.equal(L.annee(lu, 2030), '2030');
+});
+
+test('B34a-6 (relecture 1) : désignation perdue par l\'OCR, date impossible, ISIN coupé, taux hors liste → à prouver ; n° de compte jamais rangé', () => {
+  const ko = (/** @type {string} */ t, /** @type {RegExp} */ re) => assert.ok(lireReleveCessions(t).aProuver.some((r) => re.test(r)), re.source);
+  const compte = RELEVE.replace('abattement en Euros\n   VALEURINVENTEEXYZ', 'abattement en Euros\n   COMPTE N 99999999999');
+  ko(compte, /groupe de cession incomplet/);
+  assert.ok(!JSON.stringify(faitsReleveCessions({ texte: compte, octetsSha: 'b'.repeat(64), nom: 'n', id: 'i' }).faits).includes('99999999999'));
+  ko(RELEVE.replace('abattement en Euros\n   VALEURINVENTEEXYZ', 'abattement en Euros\n   |'), /groupe de cession incomplet/);
+  ko(RELEVE.replace('abattement en Euros\n   VALEURINVENTEEXYZ\n', 'abattement en Euros\n'), /groupe de cession incomplet/);
+  ko(RELEVE.replace('01.03.2030', '31.02.2030'), /groupe de cession incomplet/);
+  const coupe = RELEVE.replace('   15.04.2030', '   15.04.2030\n   VALEURINVENTEEXYZ\n   XX00 00000002                0 %          1 000,00             0,00\n   20.04.2030'); // inventé
+  ko(coupe, /code ISIN hors format/);
+  ko(RELEVE.replace('                   50%                                             0,00', '                    5 %                                            0,00'), /taux d'abattement hors liste/);
+  ko(RELEVE.replace('XX0000000001                                  0 %', 'XX0000000001                                  5 %'), /taux d'abattement hors liste/);
 });

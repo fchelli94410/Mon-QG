@@ -11,6 +11,10 @@
 // année ; moins-values lues une fois et nulles ; 1 à 3 totaux de taux distincts, aucune autre ligne dans leur zone ; Σ gains des
 // cessions PAR TAUX = total imprimé de ce taux (taux sans cession = 0) ; chaque date dans la période ; au moins une cession ; gain
 // négatif = perte (format non lu) ; tout mot de 12 caractères au format ISIN dans le détail qui n'est pas une ligne de cession lue.
+// Relecture 1 (lot B2-3-4a) : désignation = ligne de NOM (majuscules, au moins 3 lettres, ni « COMPTE » ni suite de 8 chiffres)
+// précédée de la date du groupe précédent ou de la fin d'en-tête (« abattement en Euros ») ; date réelle (31.02 refusé) ; toute
+// ligne du détail « … % <montant> <montant> » non comprise → à prouver ; taux d'abattement dans la liste fermée TAUX.
+// Le montant brut de cession n'a pas de contrôle interne : il n'est utilisé qu'avec le contrôle brut = net + frais de l'historique.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cleDoc, cleFait } from '../../api/_faits.js';
@@ -23,7 +27,15 @@ const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('
 const M = '\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+,\\d\\d|\\d+,\\d\\d';
 const D = '\\d\\d\\.\\d\\d\\.\\d{4}';
 const ISIN = '[A-Z]{2}[A-Z0-9]{10}';
-const iso = (/** @type {string} */ d) => { const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(d); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+const iso = (/** @type {string} */ d) => {
+  const m = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(d); if (!m) return null;
+  const x = `${m[3]}-${m[2]}-${m[1]}`, t = Date.parse(`${x}T12:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === x ? x : null;
+};
+/** taux d'abattement pour durée de détention imprimés par ce relevé (régime des gains de cession des particuliers, CGI art. 150-0 D : 0, 50, 65 %) */
+export const TAUX = ['0', '50', '65'];
+/** ligne de nom d'une valeur : majuscules, au moins 3 lettres, jamais un n° de compte */
+const estNom = (/** @type {string} */ l) => { const x = l.trim(); return /^[A-Z0-9][A-Z0-9 .&'\-]*$/.test(x) && (x.match(/[A-Z]/g) || []).length >= 3 && !/COMPTE/.test(x) && !/\d{8,}/.test(x); };
 const cents = (/** @type {string} */ s) => enCentimes(String(s).replace(/[\u00a0\u202f]/g, ' '));
 export const TITRE_CESSIONS = 'Relevé annuel des cessions de valeurs mobilières';
 
@@ -58,7 +70,8 @@ export function lireReleveCessions(texte) {
     const debut = t.indexOf('\n', z0) + 1; let pos = debut;
     for (const l of t.slice(debut, z1).split('\n')) {
       const m = new RegExp(`^\\s*(\\d{1,2}) ?%\\s+(${M})\\s*$`).exec(l);
-      if (m) totaux.push({ taux: m[1], montant: cents(m[2]), pos: pos + l.lastIndexOf(m[2]) });
+      if (m && !TAUX.includes(m[1])) aProuver.push('taux d\'abattement hors liste dans les totaux');
+      else if (m) totaux.push({ taux: m[1], montant: cents(m[2]), pos: pos + l.lastIndexOf(m[2]) });
       else if (l.trim() && !/^\s*Rappel/.test(l)) aProuver.push('ligne non lue dans la zone des totaux des plus-values');
       pos += l.length + 1;
     }
@@ -79,13 +92,18 @@ export function lireReleveCessions(texte) {
       if (!m) return;
       comprises.add(i);
       if (m[4]) { aProuver.push('perte imprimée sur une cession (format non lu)'); return; }
-      const a = nonVide(i, -1), b = nonVide(i, 1);
+      if (!TAUX.includes(m[2])) { aProuver.push('taux d\'abattement hors liste sur une cession'); return; }
+      const a = nonVide(i, -1), b = nonVide(i, 1), avant = a >= 0 ? nonVide(a, -1) : -1;
       const date = b >= 0 ? new RegExp(`^\\s*(${D})\\s*$`).exec(lignes[b]) : null;
-      if (a < 0 || !date || comprises.has(a)) { aProuver.push('groupe de cession incomplet (désignation ou date non lue)'); return; }
+      const tete = avant >= 0 && (/abattement en Euros/.test(lignes[avant]) || (comprises.has(avant) && new RegExp(`^\\s*${D}\\s*$`).test(lignes[avant])));
+      if (a < 0 || !date || !iso(date[1]) || comprises.has(a) || !estNom(lignes[a]) || !tete) { aProuver.push('groupe de cession incomplet (désignation ou date non lue)'); return; }
       comprises.add(a); comprises.add(b);
       cessions.push({ designation: lignes[a].trim().replace(/\s+/g, ' '), isin: m[1], taux: m[2], brut: cents(m[3]), gain: cents(m[5]), date: date[1], pos: debuts[i] + l.lastIndexOf(m[5]) });
     });
-    lignes.forEach((l, i) => { if (!comprises.has(i) && new RegExp(`\\b${ISIN}\\b`).test(l)) aProuver.push('ligne de cession non lue (code ISIN hors format)'); });
+    lignes.forEach((l, i) => {
+      if (comprises.has(i)) return;
+      if (new RegExp(`\\b${ISIN}\\b`).test(l) || new RegExp(`%\\s+(?:${M})\\s+-?(?:${M})\\s*$`).test(l)) aProuver.push('ligne de cession non lue (code ISIN hors format)');
+    });
   }
   if (!cessions.length) aProuver.push('aucune cession lue');
   for (const c of cessions) { const d = iso(c.date); if (!d || !du || !au || d < du || d > au) aProuver.push('cession datée hors de la période imprimée'); }
