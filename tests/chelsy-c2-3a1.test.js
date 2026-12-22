@@ -11,11 +11,14 @@ const CFG = { comptes: { 'banque-x': '512000' }, comptes_a_prouver: {}, alternat
 const b = (/** @type {number} */ debit, /** @type {number} */ credit) => ({ debit, credit, solde: debit - credit, statut: 'prouve' });
 const J = (/** @type {any} */ balance) => ({ balance, statuts: [], ecritures: [] });
 const red = (/** @type {any} */ journal) => donEtImpot(CFG, journal).filter((l) => l.motif === 'reduction-mecenat');
-const RAISON = 'aucune réduction d\'impôt trouvée en 695 / 699 au journal de l\'appli (aucun mouvement créditeur) : rien à déduire en 350 ; l\'appli ne passe pas encore l\'écriture de réduction (lot C2-3b) ; imputation de la réduction sur l\'IS de l\'exercice ou report du solde (CGI art. 220 E ; BOI-BIC-RICI-20-30-30 § 10) : à déterminer quand le résultat fiscal sera prouvé';
+const COURTE = 'aucune réduction d\'impôt trouvée en 695 / 699 au journal de l\'appli (aucun mouvement créditeur) : rien à déduire en 350';
+const RAISON = COURTE + ' ; l\'appli ne passe pas encore l\'écriture de réduction (lot C2-3b) ; imputation de la réduction sur l\'IS de l\'exercice ou report du solde (CGI art. 220 E ; BOI-BIC-RICI-20-30-30 § 10) : à déterminer quand le résultat fiscal sera prouvé';
 
-test('C2-3a1-1 : journal sans 695 / 699 : ligne 350 à 0 lue, raison exacte (aucun report affirmé)', () => {
-  const r = red(J({ '623800': b(100, 0) }));
-  assert.deepEqual(r.map((l) => [l.case, l.centimes, l.raison]), [['350', 0, RAISON]]);
+test('C2-3a1-1 : journal sans 695 / 699 : ligne 350 à 0 lue, raison exacte (aucun report affirmé ; phrase sur l\'imputation seulement avec un don chiffré, C2-3a2)', () => {
+  const r = red(J({ '623800': b(100, 0) })); // C2-3a2 : sans ligne don chiffrée, raison courte
+  assert.deepEqual(r.map((l) => [l.case, l.centimes, l.raison]), [['350', 0, COURTE]]);
+  const j = { ...J({ '623800': b(100, 0) }), statuts: [{ quoi: 'don', statut: 'a-prouver', raison: 'r' }], ecritures: [{ source: 'don-r1', lignes: [{ compte: '623800', debit: 100, credit: 0 }, { compte: '401000', debit: 0, credit: 100 }] }] };
+  assert.deepEqual(red(j).map((l) => [l.case, l.centimes, l.raison]), [['350', 0, RAISON]]);
 });
 
 test('C2-3a1-2 : mouvement créditeur compensé (695 ou 699) : ligne null « nature non lue » ; balance absente : null', () => {
