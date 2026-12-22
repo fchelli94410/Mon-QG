@@ -1159,7 +1159,7 @@
     "raison": "amortissement dérogatoire possible (compte {n}) : cadre non calculé"
    }
   ],
-  "_source_cases": "Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant, 445 TVA, 612 crédit-bail, 661 charges d'intérêts (dont 6615 comptes courants), 628 divers (dont 6281 cotisations), 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
+  "_source_cases": "Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant ; 2033-B 260, 997-999 et 2033-D 325, 327, 381, 690-693 retirés après 2 relectures « non » (comptes 658, 616, 645 ou forme juridique non lue), 445 TVA, 612 crédit-bail, 661 charges d'intérêts (dont 6615 comptes courants), 628 divers, 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
   "cases": [
    {
     "formulaire": "2033-A",
@@ -1233,16 +1233,6 @@
    {
     "formulaire": "2033-B",
     "cases": [
-     "260"
-    ],
-    "p": [
-     "628"
-    ],
-    "raison": "cotisation possible (compte {n}) : part syndicale et professionnelle non calculée"
-   },
-   {
-    "formulaire": "2033-B",
-    "cases": [
      "380"
     ],
     "p": [
@@ -1286,19 +1276,6 @@
     "raison": "amortissement ou dotation (compte {n}) : part excédentaire non calculée"
    },
    {
-    "formulaire": "2033-B",
-    "cases": [
-     "997",
-     "998",
-     "999"
-    ],
-    "p": [
-     "70",
-     "74"
-    ],
-    "raison": "produit d'exploitation (compte {n}) : activité taxée au tonnage non exclue"
-   },
-   {
     "formulaire": "2033-D",
     "cases": [
      "601",
@@ -1321,14 +1298,7 @@
    {
     "formulaire": "2033-D",
     "cases": [
-     "325",
-     "327",
-     "381",
-     "399",
-     "690",
-     "691",
-     "692",
-     "693"
+     "399"
     ],
     "p": [
      "108",

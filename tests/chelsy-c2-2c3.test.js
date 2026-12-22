@@ -28,8 +28,8 @@ function plaquette(/** @type {Record<string, number>} */ autres = {}, absent = f
 const run = (/** @type {any} */ j, /** @type {any} */ p = plaquette(), cfg = CFG) => casesEntite({ an: AN, cfg, journal: j, liasse: p, regles: LIASSE_IS }).cases;
 const IDS = ZPC.flatMap((z) => z.cases.map((k) => `${z.formulaire}|${k}`));
 
-test('C2-2c3-1 : config : 33 cases connues de la liste commune, sans doublon, hors cadres déjà prouvés, hors attente d\'IS', () => {
-  assert.equal(IDS.length, 33);
+test('C2-2c3-1 : config : 22 cases connues de la liste commune, sans doublon, hors cadres déjà prouvés, hors attente d\'IS', () => {
+  assert.equal(IDS.length, 22);
   assert.equal(new Set(IDS).size, IDS.length);
   for (const id of IDS) assert.ok(LIASSE_CASES.cases.some((c) => `${c.formulaire}|${c.case}` === id), id);
   for (const z of ZPC) { assert.ok(z.p.length && z.p.every((x) => /^[1-7][0-9]*$/.test(x)), z.raison); assert.ok(z.raison.includes('{n}'), z.raison); }
@@ -37,7 +37,7 @@ test('C2-2c3-1 : config : 33 cases connues de la liste commune, sans doublon, ho
   for (const id of IDS) { assert.ok(!DEP.attend_is.includes(id), id); assert.ok(!(id in (DEP.corrections || {})), id); }
 });
 
-test('C2-2c3-2 : aucun compte des préfixes, plaquette à 0 : 33 cases justes à 0 ; plaquette absente ou case imprimée non nulle : aucune juste', () => {
+test('C2-2c3-2 : aucun compte des préfixes, plaquette à 0 : 22 cases justes à 0 ; plaquette absente ou case imprimée non nulle : aucune juste', () => {
   const c = run(journal([OUV]));
   for (const id of IDS) { assert.equal(c[id].statut, 'juste', id); assert.equal(c[id].appli, 0, id); }
   const sans = run(journal([OUV]), plaquette({}, true));
@@ -66,14 +66,13 @@ test('C2-2c3-3 : chaque préfixe vu par la balance, un statut du journal ou une 
   assert.equal(t['2033-B|209'].statut, 'juste');
 });
 
-test('C2-2c3-4 : compte parent (628 voit 260, 661 voit 247), compte ouvert à l\'ouverture seulement, à-nouveaux absents : à prouver', () => {
-  for (const n of ['628100', '628000']) assert.equal(run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]))['2033-B|260'].statut, 'a-prouver', n);
+test('C2-2c3-4 : compte parent (661 voit 247), cases retirées à prouver, compte ouvert à l\'ouverture seulement, à-nouveaux absents : à prouver', () => {
   for (const n of ['661000', '661800', '661500']) assert.equal(run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]))['2033-B|247'].statut, 'a-prouver', n);
-  assert.equal(run(journal([OUV, OD([L('627000', 1000, 0), L('512000', 0, 1000)])]))['2033-B|260'].statut, 'juste');
+  for (const id of ['2033-B|260', '2033-D|325', '2033-D|381', '2033-D|690', '2033-D|693', '2033-B|997']) assert.equal(run(journal([OUV]))[id].statut, 'a-prouver', id); // retirées : 2 relectures « non »
   const sansOuv = run(journal([{ source: 'x', origine: 'banque', lignes: [L('512000', 1000, 0), L('101300', 0, 1000)] }]));
-  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094', '2033-D|601', '2033-D|607', '2033-D|325', '2033-D|374', '2033-B|259']) { assert.equal(sansOuv[id].statut, 'a-prouver', id); assert.match(sansOuv[id].raison, /à-nouveaux absents/, id); }
-  for (const id of ['2033-B|209', '2033-B|247', '2033-B|997']) assert.notEqual(sansOuv[id].raison || '', 'à-nouveaux absents du journal : soldes anciens non vus', id);
+  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094', '2033-D|601', '2033-D|607', '2033-D|374', '2033-B|259']) { assert.equal(sansOuv[id].statut, 'a-prouver', id); assert.match(sansOuv[id].raison, /à-nouveaux absents/, id); }
+  for (const id of ['2033-B|209', '2033-B|247']) assert.notEqual(sansOuv[id].raison || '', 'à-nouveaux absents du journal : soldes anciens non vus', id);
   const o = run(journal([{ ...OUV, lignes: [...OUV.lignes, L('108000', 0, 1000), L('512000', 1000, 0)] }]));
-  for (const k of ['325', '399', '690', '693']) assert.equal(o[`2033-D|${k}`].statut, 'a-prouver', k);
+  for (const k of ['399']) assert.equal(o[`2033-D|${k}`].statut, 'a-prouver', k);
   assert.equal(o['2033-B|380'].statut, 'a-prouver');
 });
