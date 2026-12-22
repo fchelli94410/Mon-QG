@@ -8,6 +8,9 @@ on:
     - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
   workflow_dispatch:
     inputs:
+      comparer:
+        description: 'lot onedrive-direct : nombre de fichiers par opération pris aussi par l’ancienne voie, pour comparer (vide = 0)'
+        required: false
       an:
         description: 'année à juger (vide = celle de config/annees-jugees.json)'
         required: false
@@ -48,6 +51,8 @@ jobs:
           AN: ${{ steps.annee.outputs.an }}
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
           ENTITE: ${{ inputs.entite }}
+          VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
+          COMPARER_FICHIERS: ${{ inputs.comparer }}
         run: node compta/preuves/charger.mjs --an="$AN" ${ENTITE:+--entite="$ENTITE"} $CHARGER
       - name: Pièces et journal en partie double d'une entité (lot C1)
         if: always() && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'
