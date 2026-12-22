@@ -1,0 +1,71 @@
+{
+  "lot": "chelsyC2-rf28",
+  "objet": "330/350 des SCI sur la ligne 28 de la 2072, motif du PV en sci-n1",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f73b72862625d75e334e8411cf821f840bd40c63",
+  "relu": "3c425984d5924e5de62735ef4b241ddde52b6cd6",
+  "rapport": "docs/lots/LOT-chelsyC2-rf28-relecture.md",
+  "rapport_sha256": "b1efe6d3b287b2d7a3c864b3bc50d00132f5bf944ce8b4421b0c2f3148274be2",
+  "fin": {
+    "points": [
+      {
+        "demande": "Lot (a) : ligne sci-n chiffrée sur la ligne 28 de la 2072, jamais sur le résultat comptable",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : tests rf28-1, rf28-2, rf28-3"
+      },
+      {
+        "demande": "Lot (b) : motif « PV de l'AG an sur les comptes an-1 » dans les lignes sci-n1",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : test rf28-4 (lignes chiffrées ; lignes sans montant sans motif, FAIBLE reporté)"
+      },
+      {
+        "demande": "Lot (c) : rien à coder, date du 31/12 gardée",
+        "fait": true,
+        "preuve": "od-fin.js non modifié (git diff base..relu)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Ligne 28 positive",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-1"
+      },
+      {
+        "cas": "Ligne 28 négative",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-2"
+      },
+      {
+        "cas": "Ligne 28 à 0",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-2"
+      },
+      {
+        "cas": "Ligne 28 illisible, doublée, IR, ancien fait",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-3 (raison_rf reprise ; lecture elle-même testée par chelsy-c2-isb-bornes test 4)"
+      },
+      {
+        "cas": "Ligne 28 différente du comptable × parts",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-1 (21300 au lieu de 10000)"
+      },
+      {
+        "cas": "Quote-part N-1",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-rf28.test.js : rf28-4 (montant de l'OD inchangé)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "node --test tests/chelsy-c2-rf28.test.js : rf28-3",
+      "service_sature": "sans objet : fonction pure sur des jeux déjà en base",
+      "donnee_absente": "node --test tests/chelsy-c2-rf28.test.js : rf28-3 ; tests/chelsy-c2-2b3b2.test.js test 3 (journal absent)"
+    },
+    "tests": "npm test : 6 786 réussis, 0 échec (22/12/2026, HEAD 3c425984)",
+    "retour_arriere": "git revert du lot puis robot compta-journal CHELSY 2025",
+    "controle_en_ligne": "Après le robot compta-journal entité CHELSY an 2025 : en base, jeu liasse-appli-chelsy 2025 version liasse-entite-16, lignes sci-n = ligne 28 de chaque 2072 × 100, lignes sci-n1 avec le motif du PV ; sans rien modifier."
+  }
+}
