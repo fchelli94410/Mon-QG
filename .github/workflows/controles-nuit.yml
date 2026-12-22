@@ -144,6 +144,7 @@ jobs:
           R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=robots-pc" || true)
           echo "$R" | jq -c '{ok, robots}' 2>/dev/null || echo "robots-pc : réponse illisible : $(echo "$R" | head -c 200)"
           [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Robots du PC : $(echo "$R" | jq -r '.message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+          [ "$(echo "$R" | jq -r .robots.ok)" = "true" ] || echo "::warning::Robots du PC : $(echo "$R" | jq -r .robots.detail)"
       - name: Texte des fonctions de la base = docs/fonctions-memoire.sql
         if: ${{ !cancelled() }}
         run: |

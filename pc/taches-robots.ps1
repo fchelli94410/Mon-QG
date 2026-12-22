@@ -35,13 +35,18 @@ function Test-Reglages($voulu) {
   }
 }
 
+function Stop-Alerte {
+  node $maj --hors-service
+  if ($LASTEXITCODE -ne 0) { throw 'taches remises a leur ancien reglage, mais alerte de retard pas arretee : relancer "node pc\depot-robots.mjs --hors-service"' }
+}
+
 $avant = @(Read-Reglages)
 if ($Retour) {
   if (-not (Test-Path $garde)) { throw 'aucun ancien reglage garde : rien change' }
   $vieux = @(Get-Content -Raw -Encoding UTF8 $garde | ConvertFrom-Json | ForEach-Object { $_ })
   Set-Reglages $vieux
   Test-Reglages $vieux
-  node $maj --hors-service
+  Stop-Alerte
   Write-Output 'Les deux taches sont revenues a leur ancien reglage.'
   exit 0
 }
@@ -59,9 +64,9 @@ foreach ($f in @('pc\veilleur.bat', 'pc\lancer-ranger.bat', 'pc\depot-robots.mjs
   if (-not (Test-Path (Join-Path $robots $f))) { throw "dossier des robots incomplet ($f) : rien change" }
 }
 if (@($avant | Where-Object { "$($_.programme) $($_.arguments)" -like "*$robots*" }).Count) { throw 'une tache utilise deja le dossier des robots : rien change' }
-node $maj --en-service
-if ($LASTEXITCODE -ne 0) { throw 'alerte de retard pas armee : rien change' }
+node $maj --en-service # met a jour et controle la version d'abord ; refuse si quoi que ce soit ne va pas
+if ($LASTEXITCODE -ne 0) { throw 'dossier des robots pas pret (raison ecrite au-dessus) : rien change' }
 ConvertTo-Json -InputObject $avant | Out-File -Encoding utf8 $garde
 try { Set-Reglages $nouveau; Test-Reglages $nouveau }
-catch { $e = $_; Set-Reglages $avant; node $maj --hors-service; throw $e }
+catch { $e = $_; try { Set-Reglages $avant } finally { Stop-Alerte }; throw $e }
 Write-Output 'Les deux taches utilisent le dossier des robots.'

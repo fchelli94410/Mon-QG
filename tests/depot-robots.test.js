@@ -15,7 +15,7 @@ function monter(t) {
   git(source, 'init', '-q', '-b', 'main'); git(source, 'config', 'user.name', 'test'); git(source, 'config', 'user.email', 'test@example.invalid');
   const publier = (fichiers) => { ecrire(source, fichiers); git(source, 'add', '-A'); git(source, 'commit', '-q', '-m', 'v'); return git(source, 'rev-parse', 'HEAD'); };
   const v1 = publier(BATS);
-  const o = { source, dossier: path.join(base, 'robots'), bilan: path.join(base, 'bilan.json'), verrou: path.join(base, 'verrou.txt'), paquets: () => {}, maintenant: new Date('2026-12-22T02:00:00Z') };
+  const o = { source, dossier: path.join(base, 'robots'), bilan: path.join(base, 'bilan.json'), verrou: path.join(base, 'verrou.txt'), paquets: () => {}, taches: () => [], maintenant: new Date('2026-12-22T02:00:00Z') };
   return { base, source, publier, v1, o, bilan: () => JSON.parse(fs.readFileSync(o.bilan, 'utf8')) };
 }
 
@@ -88,6 +88,50 @@ test('D479 : paquets échangés d’un coup, seulement si la liste change ; éch
   assert.deepEqual(fs.readdirSync(path.join(d, '.git')).filter((x) => x.startsWith('paquets-')), [], 'rien laissé');
 });
 
+// Relecture du 22/12 : chaque erreur trouvée est devenue un test.
+test('D479 : coupure pendant une mise à jour : la version jamais contrôlée n’est pas dite « à jour », l’ancienne revient', (t) => {
+  const { o, v1, publier } = monter(t); installer(o);
+  const v2 = publier({ 'pc/outil.mjs': 'export const = ;\n' });
+  git(o.dossier, 'fetch', '-q', 'origin'); git(o.dossier, 'checkout', '-q', '--detach', v2); // PC éteint juste après le changement de version
+  const m = mettreAJour(o); assert.equal(m.version, v1); assert.match(m.erreur, /syntaxe/); assert.equal(m.tenue, v1);
+  const v3 = publier({ 'pc/outil.mjs': 'export const a = 4;\n' }); git(o.dossier, 'fetch', '-q', 'origin'); git(o.dossier, 'checkout', '-q', '--detach', v3);
+  const n = mettreAJour(o); assert.equal(n.version, v3); assert.equal(n.erreur, ''); assert.equal(n.precedente, v1, 'le retour en arrière reste juste');
+});
+test('D479 : installation refusée : l’erreur reste dite à chaque passage, mise en service refusée', (t) => {
+  const { o, publier } = monter(t); publier({ 'pc/outil.mjs': 'export const = ;\n' });
+  assert.match(installer(o).erreur, /syntaxe/); assert.match(mettreAJour(o).erreur, /syntaxe/); assert.match(mettreAJour(o).erreur, /syntaxe/);
+  assert.throws(() => noterService(true, o), /pas mis en service.*syntaxe/); assert.equal(lireEtat(o.dossier).enService, false);
+  publier({ 'pc/outil.mjs': 'export const a = 5;\n' }); assert.equal(mettreAJour(o).erreur, '');
+});
+test('D479 : mise en service longtemps après l’installation : bilan refait le jour même, pas de fausse alerte', (t) => {
+  const { o, bilan } = monter(t); installer(o); const maintenant = new Date('2026-12-30T02:00:00Z');
+  noterService(true, { ...o, maintenant }); assert.equal(verdict(bilan(), maintenant.getTime()).ok, true); assert.equal(bilan().quand, maintenant.toISOString());
+});
+test('D479 : une tâche Windows qui ne lance plus ce dossier = erreur dite, seulement une fois en service', (t) => {
+  const { o } = monter(t); installer(o); const taches = () => ['MonQG veilleur'];
+  assert.equal(mettreAJour({ ...o, taches }).erreur, ''); noterService(true, o);
+  assert.match(mettreAJour({ ...o, taches }).erreur, /MonQG veilleur/); assert.equal(mettreAJour(o).erreur, '');
+});
+test('D479 : aucun tour ne démarre pendant une mise à jour ; verrou rendu même après une panne', (t) => {
+  const { o, publier } = monter(t); installer(o); publier({ 'pc/outil.mjs': 'export const a = 6;\n' }); let vu = null;
+  mettreAJour({ ...o, paquets: () => { vu = fs.existsSync(o.verrou); throw new Error('panne'); } }); assert.equal(vu, true); assert.equal(fs.existsSync(o.verrou), false);
+  mettreAJour(o); fs.writeFileSync(o.verrou, 'x'); assert.throws(() => revenir({ ...o, maintenant: new Date() }), /tour des robots est en cours/); assert.ok(fs.existsSync(o.verrou), 'verrou d’un tour jamais enlevé');
+});
+test('D479 : panne au 2e lot de paquets = rien échangé ; retour en arrière sans Internet', (t) => {
+  const { o } = monter(t); installer(o); const d = o.dossier;
+  const liste = (x) => ['', 'pc'].forEach((s) => { fs.writeFileSync(path.join(d, s, 'package-lock.json'), x + s); fs.writeFileSync(path.join(d, s, 'package.json'), '{}'); });
+  const npm = (nom) => (cwd) => fs.mkdirSync(path.join(cwd, 'node_modules', nom), { recursive: true }), a = (s, nom) => fs.existsSync(path.join(d, s, 'node_modules', nom));
+  const coupe = () => { throw new Error('réseau'); };
+  liste('A'); installerPaquets(d, npm('un')); liste('B'); let n = 0;
+  assert.throws(() => installerPaquets(d, (c) => { if (n++) coupe(); npm('deux')(c); }), /réseau/); assert.ok(a('', 'un') && a('pc', 'un'), 'rien échangé');
+  liste('A'); installerPaquets(d, coupe); liste('B'); installerPaquets(d, npm('deux')); assert.ok(a('', 'deux') && a('pc', 'deux'));
+  liste('A'); installerPaquets(d, coupe); assert.ok(a('', 'un') && a('pc', 'un'), 'anciens paquets repris sans Internet');
+});
+test('D479 : import tardif « await import(…) » d’un fichier absent : version refusée', (t) => {
+  const { o, publier } = monter(t); installer(o); publier({ 'pc/ranger.mjs': "const f = async () => (await import('./parti.mjs')).x;\nf;\n" });
+  assert.match(mettreAJour(o).erreur, /manquant.*parti/);
+});
+
 test('D479 : la version de ce dépôt passe le contrôle des robots', () => { assert.deepEqual(controlerVersion(path.resolve(import.meta.dirname, '..')), []); });
 
 const H = 3600e3, T = Date.parse('2026-12-24T04:00:00Z'), B = { enService: true, version: 'a', enLigne: 'a', erreur: '', retardDepuis: null, quand: new Date(T - H).toISOString() };
@@ -103,7 +147,8 @@ test('D479 : alerte si retard de plus de 20 h ou aucun passage depuis 3 jours ; 
 test('D479 : Mon QG lève ou ferme l’alerte ; lecture impossible = erreur, jamais « à jour »', async () => {
   const vus = []; const deps = (b) => ({ lire: async () => b, maintenant: T, alerte: async (x) => vus.push(['alerte', x.robot]), retabli: async (x) => vus.push(['retabli', x.robot]) });
   await robotsPcServeur(deps(B)); await robotsPcServeur(deps({ ...B, enLigne: 'b' })); await robotsPcServeur(deps({}));
-  assert.deepEqual(vus, [['retabli', ROBOT], ['alerte', ROBOT]]);
+  assert.deepEqual(vus, [['retabli', ROBOT], ['alerte', ROBOT]], 'bilan absent : rien fermé');
+  await robotsPcServeur(deps({ ...B, enService: false })); assert.deepEqual(vus.pop(), ['retabli', ROBOT], 'remis hors service : alerte fermée');
   await assert.rejects(robotsPcServeur({ lire: async () => { throw new Error('OneDrive ne répond pas'); } }));
   const y = fs.readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8'), h = fs.readFileSync(new URL('../api/home.js', import.meta.url), 'utf8');
   assert.match(y, /quoi=robots-pc/); assert.match(h, /'robots-pc' \? await/);
@@ -113,4 +158,5 @@ test('D479 : les tâches Windows ne changent que sur ordre ; mise à jour avant 
   assert.ok(p.indexOf("if (-not $Appliquer)") > 0 && p.indexOf("if (-not $Appliquer)") < p.indexOf('Set-Reglages $nouveau'));
   assert.ok(p.indexOf('Out-File') < p.indexOf('Set-Reglages $nouveau'), 'ancien réglage gardé avant');
   assert.match(p, /--maj >> .*& .*lancer-ranger\.bat/); assert.doesNotMatch(p, /Unregister|Remove-Item/);
+  assert.match(p, /--hors-service\n  if \(\$LASTEXITCODE -ne 0\) \{ throw/, 'alerte pas arrêtée = dit, jamais passé sous silence');
 });

@@ -1,6 +1,6 @@
 // D479 (22/12/2026) : les robots du PC tournent-ils avec la version en ligne ? Lu chaque nuit (op=garde&quoi=robots-pc,
 // controles-nuit.yml) dans le bilan écrit par pc/depot-robots.mjs (OneDrive « 00 - Claude/robots-pc-version.json »).
-// Alerte (bandeau rouge « Robots du PC ») si le dossier est en retard depuis plus de 20 h (deux passages de suite), ou si aucun bilan depuis plus de 3 jours
+// Alerte (« Robots du PC », journal et journal technique lus par Claude, C146) si le dossier est en retard depuis plus de 20 h (deux passages de suite), ou si aucun bilan depuis plus de 3 jours
 // (PC éteint, tâche arrêtée). Alerte fermée seule quand tout va bien. Tant que les tâches Windows n'utilisent pas ce dossier : rien.
 import { dossierProfil } from './_config.js';
 
@@ -28,7 +28,8 @@ export async function robotsPcServeur(deps = {}) {
     if (!at) throw new Error('connexion OneDrive indisponible');
     return (await import('./_jsonsur.js')).lireJsonStrict(at, FICHIER);
   });
-  const g = await import('./_garde.js'), v = verdict(await lire(), deps.maintenant);
-  if (v.enService) await (v.ok ? (deps.retabli || g.retabli)({ robot: ROBOT }) : (deps.alerte || g.alerte)({ robot: ROBOT, lien: '', detail: v.detail }));
+  const g = await import('./_garde.js'), b = await lire(), v = verdict(b, deps.maintenant);
+  // remis hors service exprès (bilan présent) : alerte ouverte fermée ; bilan absent : on ne sait pas, rien n'est fermé
+  if (v.enService || (b && b.enService === false)) await (v.ok ? (deps.retabli || g.retabli)({ robot: ROBOT }) : (deps.alerte || g.alerte)({ robot: ROBOT, lien: '', detail: v.detail }));
   return { ok: true, robots: v };
 }
