@@ -2,13 +2,13 @@
   "lot": "A24a1",
   "objet": "Intérêts des prêts courus au 31/12 (compte 1648), à prouver",
   "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
-  "relecteur": "agents a59a3c03e019e3018, a006eec176f3707ba et a65037cfef5731552",
+  "relecteur": "agents a59a3c03e019e3018, a006eec176f3707ba, a65037cfef5731552 et a459b2eb8c22e27ed",
   "verdict": "pro",
   "graves": 0,
   "base": "07d5ce488e6e85bae39c2ecf2e56d9ebe6fa62fa",
-  "relu": "97a18da7efed136b9f818f7f8a5c9944245dd3ab",
+  "relu": "4fc0b12533bdefceff05e3d1b0c0e5cc6f27378a",
   "rapport": "docs/lots/LOT-A24a1-relecture.md",
-  "rapport_sha256": "cc8d4979f3f15b135cf0d566105c64ee7f44abc49f5c530c5a4101bcc2e58228",
+  "rapport_sha256": "2878ec322a57af3cb4eaba7d5115b8cbf0f90877e76d52357f47f73694aa8e3c",
   "fin": {
     "points": [
       {
