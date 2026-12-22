@@ -23,7 +23,10 @@ const F = '(?:soci[ée]t[ée]|SARLU|SARL|EURL|SASU|SAS|SCI|SC)';
  * d'associé [non rémunéré | rémunéré au taux de X%], présentant un solde créditeur|débiteur [de] <M> euros[ au 31 décembre AAAA]. » ;
  * <associé> = « La <forme> <nom> » ou « Monsieur|Madame <nom> » (lot B2-3-3a-6 : associé personne physique ; phrase sans date = lue, sans
  * solde retenu). Relectures du lot B2-3-3a-2, GRAVE : jamais une recherche dans le texte, toujours la phrase complète. */
-const NOM = '[^,;.]{1,80}';
+const NOM = '[^,;.\\n]{1,80}';
+/** un nom d'associé ne contient jamais un autre associé (relecture 1 du lot B2-3-3a-6, GRAVE : « Monsieur X <saut> La SARLU Y » ou
+ * « Madame X pour la SARLU Y ») : forme juridique, civilité, article « La/la » en minuscules ou liaison « et / pour » = hors format */
+const MELANGE = /\b(?:soci[ée]t[ée]|SARLU|SARL|EURL|SASU|SAS|SCI|SC|Monsieur|Madame|La|la|et|pour)\b/;
 const PHRASE = new RegExp(`^(?:- )?(?:Avec (?:la ${F} (?<s1>${NOM})|(?<p1>(?:Monsieur|Madame) ${NOM})), (?:associ[ée]e?|actionnaire) )?(?:La ${F} (?<s>${NOM}?)|(?<p>(?:Monsieur|Madame) ${NOM}?)) est titulaire d['’]un compte courant d['’]associ[ée](?: non r[ée]mun[ée]r[ée]| r[ée]mun[ée]r[ée] au taux de \\d{1,2}(?:,\\d{1,3})? ?%)?, pr[ée]sentant un solde (?<sens>cr[ée]diteur|d[ée]biteur) (?:de )?(?<m>MONTANT) euros(?: au 31 d[ée]cembre (?<an>\\d{4}))?\\.$`
   // blanc entre deux mots = espace OU saut de ligne (phrase coupée sur deux lignes) ; dans le montant : espace seulement (relecture 2 du
   // lot B2-3-3a-2, GRAVE : un numéro de page entre « de » et le montant ne devient jamais un groupe de milliers)
@@ -56,6 +59,8 @@ export function lireRapportConventions(texte) {
     const nom = (/** @type {string | undefined} */ x) => String(x || '').replace(/\s+/g, ' ').trim();
     if (!m || !g) { horsFormat++; continue; }
     const tit = nom(g.s || g.p), avec = g.s1 !== undefined || g.p1 !== undefined ? nom(g.s1 || g.p1) : null;
+    // seul le 1er mot peut être une civilité ou une forme juridique (« SC X » est un nom de société imprimé)
+    if (MELANGE.test(tit.replace(/^(?:Monsieur|Madame|SARLU|SARL|EURL|SASU|SAS|SCI|SC) /, ''))) { horsFormat++; continue; }
     // « Avec X » doit nommer le même associé, de la même façon (société ↔ société, personne ↔ personne)
     if (avec !== null && (avec !== tit || (g.s1 === undefined) !== (g.s === undefined))) { horsFormat++; continue; }
     titulaires.push(tit.toUpperCase());

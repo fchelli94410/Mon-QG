@@ -100,3 +100,13 @@ test('B29-2 (lot B2-3-3a-6) : phrase complète sans date d\'un autre associé = 
   assert.ok(lireRapportConventions(`${tete}${ph('ENTITE', false)} ${ph('ENTITE', true)}`).aProuver.includes('plusieurs phrases de solde pour un même titulaire'));
   assert.ok(lireRapportConventions(`${tete}${ph('ENTITE', false)}`).aProuver.some((r) => /aucune phrase/.test(r)));
 });
+
+test('B29-3 (relecture 1 du lot B2-3-3a-6, GRAVE) : un nom d\'associé n\'absorbe jamais un autre associé (saut de ligne, « pour », « et », forme juridique)', () => {
+  const tete = 'ALPHA\nSociété civile\nau capital de 1 000 euros\nConventions de l\'exercice.\n';
+  const fin = (m) => `est titulaire d’un compte courant d’associé, présentant un solde créditeur de ${m} euros au 31 décembre 2030.`;
+  for (const debut of ['Monsieur Jean ZETA\nLa SARLU ENTITE', 'Madame Anne ZETA pour la SARLU ENTITE', 'La société ZETA\nLa SARLU ENTITE', 'Monsieur Jean ZETA et la SARLU ENTITE', 'Monsieur Jean ZETA SARLU ENTITE']) {
+    const l = lireRapportConventions(`${tete}${debut} ${fin('500,00')} La SARLU ENTITE ${fin('100,00')}`); // inventé
+    assert.ok(l.aProuver.some((r) => /non lue en entier/.test(r)), debut); assert.ok(l.soldes.every((x) => !/ENTITE/.test(x.titulaire) || x.titulaire === 'ENTITE'), debut);
+  }
+  assert.deepEqual(lireRapportConventions(`${tete}La société SC ZETA ${fin('500,00')}`).soldes.map((x) => x.titulaire), ['SC ZETA']); // inventé
+});
