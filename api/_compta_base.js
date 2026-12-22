@@ -40,7 +40,7 @@ import { liasse2033B, ORDRE_STATUTS } from '../compta/preuves/liasse.js';
 import { chercherFin, liasseFraiche, STATUTS_FIN } from './_compta_fin_table.js'; // lot A-5a-3 : table « fin » et fraîcheur de la liasse
 import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
-import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js';
+import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js'; import { avecCodes, compterLiens } from '../compta/preuves/raisons.js'; // lot A-13
 import { lignesGerant } from './_compta_faits_gerants.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { memeBien } from './_meme_bien.js'; // lot 31 : déplacé dans un module commun (aussi utilisé par le jeu « nuits »)
@@ -396,8 +396,8 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   // lot 26 : pièces sans paiement en banque payées par un gérant (comptes rendus contrôlés, source complète seulement)
   const g = await gerantsDe(depot, an);
   const periodes = new Map(), parts = await partsDesLots(depot, pieces, SOURCES_INTER, periodes); // lot 35 : périodes imprimées des appels
-  const liens = relierGerants({ pieces, liens: joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS }), gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts, periodes });
-  await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])) });
+  const avant = avecCodes(joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS })), liens = avecCodes(relierGerants({ pieces, liens: avant, gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts, periodes })), compteur = compterLiens(avant, liens); // lot A-13 : raison_code (liste fermée), compteur avant/après gérants
+  await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, compteur, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])) });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
   // lot 20 : verdict de chaque ligne « pièce attendue », recalculé avec les liens (jamais l'un sans l'autre)
@@ -446,7 +446,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       } catch (x) { erreurLiasse = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
     }
   } catch (x) { erreurEcarts = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
-  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(liasse ? { liasse } : {}), ...(historique && historique.erreur_historique ? { erreur_historique: historique.erreur_historique } : {}), ...(erreurLiasse ? { erreur_liasse: erreurLiasse } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}),
+  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, compteur, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(liasse ? { liasse } : {}), ...(historique && historique.erreur_historique ? { erreur_historique: historique.erreur_historique } : {}), ...(erreurLiasse ? { erreur_liasse: erreurLiasse } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}),
     // correction G2 : liasse jamais rangée (FEC absent, exception, relecture ratée) = acquisitions non calculées, bloquant pour le robot
     ...(acq === undefined ? { erreur_acquisitions: `acquisitions non rangées : ${erreurLiasse || erreurEcarts || 'fin d\'année LMNP non calculée'}`.slice(0, 200) } : acq ? { erreur_acquisitions: acq } : {}) };
   });
@@ -529,7 +529,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   const jc = await import('./_compta_faits_classement.js').then((m) => m.rangerClassement(an, lignes, { faits: faitsDe(depot), ...(depot.journalBanque ? { journal: depot.journalBanque } : {}) })).catch((e) => ({ erreur_jeu: String((e && e.message) || e).slice(0, 120) }));
   /** @type {any} */ let r;
   try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}`, ...jc }; }
-  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}),
+  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, compteur: r.compteur, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}),
     ...(r.erreur_liasse ? { erreur_liasse: r.erreur_liasse } : {}), ...(r.erreur_acquisitions ? { erreur_acquisitions: r.erreur_acquisitions } : {}) };
 }
 
