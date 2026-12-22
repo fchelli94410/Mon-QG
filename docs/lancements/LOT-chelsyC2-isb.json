@@ -1,0 +1,68 @@
+{
+  "lot": "chelsyC2-isb",
+  "demande": [
+    "Coordinateur 22/12 19 h 42 : calculer l'impôt 2025 dans chaque hypothèse encore ouverte ; si l'impôt est 0 € dans toutes, l'impôt 0 est établi même si le résultat fiscal exact reste « à prouver ».",
+    "Coordinateur 22/12 19 h 45 : l'écran doit dire « impôt 0 € établi, résultat fiscal exact à prouver (résultat du cabinet, résultat de l’appli) », jamais seulement « 0 »."
+  ],
+  "existant": "Lecteur des comptes de SCI compta/faits/comptes-sci.js (bloc 2072-AN2 déjà lu), ligneSci et quotesPartsLues dans od-fin.js, résultat avant IS du journal (journal-entite.js comparaison), statutImpot dans liasse-entite.js ; cherché par grep et lecture le 22/12.",
+  "preuve_de_fin": "Robot « Journal de banque » de l'entité sur 2025 : en base, liasse-appli de l'entité a impot.statut « etabli », centimes 0 et le texte complet ; tests du lot verts ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Entité en déficit, statuts non prouvés limités au don et aux quotes-parts de SCI, 2072 de chaque SCI lue en catégorie IS",
+      "attendu": "impôt 0 établi avec le texte",
+      "piege": false
+    },
+    {
+      "cas": "Une charge autre que don ou SCI à prouver, ou un compte de charge hors liste blanche mouvementé",
+      "attendu": "null, à prouver",
+      "piege": true
+    },
+    {
+      "cas": "2072 d'une SCI en catégorie IR ou ligne 28 imprimée deux fois",
+      "attendu": "null, à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Journal calculé sur un autre jeu de SCI, ou 761 venant d'une écriture qui n'est pas une quote-part",
+      "attendu": "null, à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Borne haute positive (bénéfice possible)",
+      "attendu": "impôt à prouver, jamais 0",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte de la 2072 partiel ou ligne 28 illisible : rf_associe null, borne null, impôt à prouver avec la raison.",
+    "service_sature": "sans objet : fonction pure appelée par le robot sur des jeux déjà en base ; le robot existant gère l'échec de lecture.",
+    "donnee_absente": "Journal, grand livre, jeu des SCI ou 2072 absent : borne null, impôt à prouver avec la raison, jamais 0."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet indépendant (relectures 1 « non », 2 « pro » du plan plan-c2-isb.md, 22/12/2026)",
+    "verdict": "pro",
+    "avis": "Aucun chemin vers un faux « 0 établi » sur la v2 ; à corriger au codage : liste blanche des comptes de charge, 761 seulement des quotes-parts, liste des SCI présumée complète (limite écrite), lignes à prouver sur 401/455/467 seulement des OD don et quote-part."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Journal de l'entité en production (lots C1, 37, C2-AFF2), lecteur des SCI en production (C2-SCI-A), bornes vérifiées à la main (bornes-is-2025.md)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "comptes-sci.js, od-fin.js, liasse-entite.js : propres au fil Chelsy ; aucun autre fil ne les modifie (branches regardées le 22/12)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Plaquettes 2025 des 3 SCI déjà rangées et lues ; jeu du journal 2025 en base ; Supabase en lecture."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Faux zéro : gardes fermées et liste blanche, tests de refus ; aucune case de la liasse ne change."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (avec sa fiche) puis relance du robot : l'impôt revient à « à prouver »."
+    }
+  }
+}

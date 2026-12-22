@@ -176,8 +176,57 @@ test('C116 (F6) : un texte « poison » qui fait rater la recherche est mis de c
     assert.ok(!st3.suite); assert.equal(st3.lots, 1);
     assert.deepEqual(ecrits, ['fichier:0', 'fichier:1', 'fichier:2']);
     const reste = [...od.lots.values()].find((x) => x.nom === 'lot-1-reste.json');
-    assert.deepEqual(reste.c.elements.map((e) => [e.chemin, e.echecs]), [['Dossier/poison.pdf', 3]], 'mis de côté avec ses échecs : plus jamais cherché');
+    assert.deepEqual(reste.c.elements.map((e) => [e.chemin, e.echecs]), [['Dossier/poison.pdf', 3]], 'mis de côté avec ses échecs, cherché de nouveau le lendemain (lot scans-garder-1)');
   } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+});
+
+const avecFaux = async (od, t0, fn) => {
+  const vraiFetch = globalThis.fetch, vraiNow = Date.now; const h = { t: t0 };
+  try { globalThis.fetch = /** @type {any} */ (od.fetch); Date.now = () => h.t; return await fn(h); } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
+};
+test('scans-garder-1 : un texte à trois échecs (base trop lente) est cherché de nouveau le lendemain et rangé', async () => {
+  const od = fauxOneDrive({ 'lot-1-reste.json': { version: 1, depuis: '2026-12-10', vu: '2026-12-12', elements: [{ ...texte(0), echecs: 3 }, { ...texte(1), echecs: 3 }] } });
+  const ecrits = [];
+  const st = await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', lire: async (q) => connus(q), ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; } }));
+  assert.deepEqual(ecrits, ['fichier:0', 'fichier:1']); assert.equal(st.textes, 2);
+  assert.equal(od.lots.get('L0').nom, 'fait - lot-1-reste.json', '« reste » vide : fait');
+});
+
+test('scans-garder-1 : dans un « reste », une recherche ratée garde ce texte pour demain, sans arrêter les autres ni les autres lots', async () => {
+  const od = fauxOneDrive({
+    'lot-1-reste.json': { version: 1, depuis: '2026-11-01', vu: '2026-12-12', elements: [{ chemin: 'Dossier/lent.pdf', texte: 'Texte inventé dont la recherche est trop lente' }, texte(1), texte(4)] },
+    'lot-2-reste.json': { version: 1, depuis: '2026-12-11', vu: '2026-12-12', elements: [texte(2)] }
+  });
+  const ecrits = []; let n = 0;
+  const o = { at: 'T', fin: 60000, jour: '2026-12-13', ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; },
+    lire: async (q) => { n++; if (decodeURIComponent(q).includes('lent.pdf')) throw new Error('mémoire 500 57014'); return connus(q); } };
+  const st = await avecFaux(od, 0, () => importerScans(o));
+  assert.deepEqual(ecrits, ['fichier:1', 'fichier:2']);
+  assert.match(st.erreur, /recherche ratée .*57014.*gardé pour demain/); assert.ok(!st.suite); assert.equal(st.en_attente, 2);
+  const c = od.lots.get('L0');
+  assert.equal(c.nom, 'lot-1-reste.json', 'jamais « fait » avec des textes en attente, même après 30 jours');
+  assert.deepEqual(c.c.elements.map((e) => e.chemin), ['Dossier/lent.pdf', 'Dossier/doc-4.pdf']); assert.equal(c.c.vu, '2026-12-13');
+  const avant = n; await avecFaux(od, 0, () => importerScans(o));
+  assert.equal(n, avant, 'même jour : pas relu, pas de boucle');
+});
+
+test('scans-garder-1 : un « reste » coupé par le temps après un échec garde tous ses textes et reprend au passage suivant', async () => {
+  const lent = (i) => ({ chemin: `Dossier/lent-${i}.pdf`, texte: `Texte inventé trop lent numéro ${i} à chercher` });
+  const od = fauxOneDrive({ 'lot-1-reste.json': { version: 1, depuis: '2026-12-10', vu: '2026-12-12', elements: [lent(1), lent(2), lent(3), texte(1)] } });
+  const ecrits = [], essais = [];
+  const o = { at: 'T', fin: 20000, jour: '2026-12-13', ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; } };
+  const passage = () => avecFaux(od, 0, (h) => importerScans({ ...o, lire: async (q) => { h.t += 8000; const u = decodeURIComponent(q); essais.push(...(u.match(/lent-\d/g) || [])); if (u.includes('lent-')) throw new Error('mémoire 500 57014'); return connus(q); } }));
+  const tous = () => { const c = od.lots.get('L0').c; return [...(c.elements || []), ...(c.restes || [])].map((e) => e.chemin).sort(); };
+  const st1 = await passage(); assert.ok(!st1.suite); assert.equal(st1.morceaux, 1);
+  assert.equal(tous().length, 4, 'rien de perdu à la coupure'); assert.equal(od.lots.get('L0').c.vu, undefined);
+  for (let p = 0; p < 4; p++) await passage();
+  assert.deepEqual(ecrits, ['fichier:1'], 'le texte sain derrière les lents est rangé');
+  assert.deepEqual(tous(), ['Dossier/lent-1.pdf', 'Dossier/lent-2.pdf', 'Dossier/lent-3.pdf']);
+  assert.equal(od.lots.get('L0').nom, 'lot-1-reste.json');
+});
+
+test('scans-garder-1 : le journal du robot Mémoire montre les textes en attente', () => {
+  assert.match(readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /\.scans\|\{lots, textes, sans_fichier, en_attente, suite/);
 });
 
 test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rappels, 11 min au plus) ; OneDrive au plus 1/3 du temps', () => {

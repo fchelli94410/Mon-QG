@@ -10,7 +10,7 @@ import fs from 'node:fs';
 process.env.SUPABASE_URL = 'https://faux.supabase.local';
 process.env.SUPABASE_SERVICE_KEY = 'cle';
 const S = await import('../api/_souvenirs.js');
-const { importerScans, elementsDuLot, ligneScan, RESTE_JOURS } = await import('../api/_scans.js');
+const { importerScans, elementsDuLot, ligneScan } = await import('../api/_scans.js');
 const { syncOneDrive, reecrireRefus, garderRefus } = await import('../api/_memoire_onedrive.js');
 const { envoisATraiter, suivreEnvois } = await import('../api/_tri_envois.js');
 const { retenirSansCollecte, cleCollecte } = await import('../api/_tri.js');
@@ -128,11 +128,12 @@ test('G2 : fichier pas (encore) en base → textes mis de côté dans un lot « 
   assert.equal(st3.textes, 2);
   assert.match(ecrits[1].texte, /4455/);
   assert.deepEqual(g3.patchs(), ['fait - lot-20261205-020000-001-reste.json']);
-  // au-delà de 30 jours sans fichier : abandon compté (jamais en silence)
+  // au-delà de 30 jours sans fichier : gardé en attente, jamais renommé « fait » (lot scans-garder-1, 22/12/2026)
   const g4 = lots({ liste: [{ id: 'R', name: 'lot-20261205-020000-001-reste.json', file: {} }], contenus: { R: reste } });
   const st4 = await avecFetch(g4.fetch, () => importer({ lire: async () => [], jour: '2027-02-01' }));
-  assert.equal(st4.abandonnes, 2); assert.ok(RESTE_JOURS === 30);
-  assert.deepEqual(g4.patchs(), ['fait - lot-20261205-020000-001-reste.json']);
+  assert.equal(st4.en_attente, 2); assert.equal(st4.lots, 0);
+  assert.deepEqual(g4.patchs(), []);
+  assert.deepEqual(JSON.parse(g4.puts()[0].corps).elements.map((e) => e.chemin), DEUX.elements.map((e) => e.chemin), 'textes gardés');
 });
 test('F4 : lot qui n’est pas du JSON valide → pas renommé, erreur dite', async () => {
   const g = lots({ liste: [{ id: 'L9', name: 'lot-9.json', file: {} }], contenus: { L9: '{"version":1,"elements":[{"chemin":"A/b.pdf","texte":"tronq' } });

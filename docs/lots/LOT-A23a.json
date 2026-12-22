@@ -1,0 +1,121 @@
+{
+  "lot": "A23a",
+  "objet": "Contrôle programmé que le FEC de l'exercice est complet",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents ae9987e115bc16f42 et ad8a8998471cbafad",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "158e1487aeffb0d12d53021fd3d94c6d2cf06bea",
+  "relu": "bb134a7e95779d517ee587525bd5780f41220c58",
+  "rapport": "docs/lots/LOT-A23a-relecture.md",
+  "rapport_sha256": "68a263d370218a032eb8aa1c7e78c4ae5d78222762eb60318db22acc4461fc26",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 23 (acquisitions 2025 par composants) : lever le blocage « FEC non complet » par un vrai test, jamais par un interrupteur",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-1 à A23a-10 : la raison « fec-non-complet » ne tombe que si le contrôle passe"
+      },
+      {
+        "demande": "Action 58 (cessions) : le même test sert aux cessions (à-nouveaux égaux au bilan de l'an dernier, débit = crédit, numéros sans trou)",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-11 : même résultat pour les cessions et les acquisitions"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "FEC réel de l'exercice : une seule suite de numéros pour tous les journaux, du premier au dernier sans trou ; chaque journal pris seul a des trous",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-1 ; vrai FEC rejoué en lecture seule : complet, une seule suite"
+      },
+      {
+        "cas": "FEC numéroté par journal, chaque journal de 1 à n sans trou",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-3"
+      },
+      {
+        "cas": "Une écriture du milieu manque (trou dans la suite), le total débit = crédit reste juste",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-2"
+      },
+      {
+        "cas": "Les dernières écritures manquent : aucun trou visible, chaque écriture équilibrée",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-4"
+      },
+      {
+        "cas": "Dernière écriture manquante qui ne change aucune case du bilan : un achat au compte 21 payé par un autre compte 21",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-4 (dernière écriture entre deux immobilisations)"
+      },
+      {
+        "cas": "Même numéro utilisé dans deux journaux alors que la suite n'est pas complète par journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-2"
+      },
+      {
+        "cas": "Une écriture déséquilibrée compensée par une autre : total général juste",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-5"
+      },
+      {
+        "cas": "Ouverture différente de la clôture de l'an dernier, ou FEC de l'an dernier absent",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-6 et A23a-10"
+      },
+      {
+        "cas": "Numéro d'écriture absent, avec lettres ou zéro devant (« 07 »)",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-2"
+      },
+      {
+        "cas": "Case de la 2033-A ou de la 2033-C illisible sur la page scannée",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-7"
+      },
+      {
+        "cas": "Écritures non chronologiques dans un journal (une inversion en AC, une en OD dans le vrai FEC)",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-9"
+      },
+      {
+        "cas": "Dernière écriture manquante de quelques centimes, ou entre deux comptes d'une même case",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-1 (limite rangée avec le résultat) ; essai des relecteurs : seules deux écritures de moins d'un euro invisibles"
+      },
+      {
+        "cas": "Un journal entier manque alors que chaque journal a sa propre numérotation",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-3"
+      },
+      {
+        "cas": "La suite ne commence pas à 1",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-2"
+      },
+      {
+        "cas": "Un même numéro porte deux dates d'écriture",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-2"
+      },
+      {
+        "cas": "Case imprimée vide sur la liasse (diminutions, par exemple) et 0 au FEC",
+        "fait": true,
+        "preuve": "tests/compta-lotA23a.test.js, A23a-7"
+      },
+      {
+        "cas": "Nombre de lignes du FEC de l'exercice différent du nombre annoncé par son jeu de faits",
+        "fait": true,
+        "preuve": "tests/compta-lot22.test.js et api/_compta_base.js › lignesFec, inchangé"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA23a.test.js, A23a-6, A23a-7 et A23a-8",
+      "service_sature": "sans objet : fonction pure, sans réseau",
+      "donnee_absente": "tests/compta-lotA23a.test.js, A23a-6, A23a-7 et A23a-10"
+    },
+    "tests": "TZ=Europe/Paris npm test : 0 échec",
+    "retour_arriere": "git revert du lot, puis robot Classement : résultat recalculé en entier, aucune donnée source modifiée",
+    "controle_en_ligne": "Après le robot Classement : base-liasse de l'exercice, fin_lmnp.completude.fec complet et sans raison ; « fec-non-complet » absent des acquisitions et des cessions ; toujours 0 acquisition prouvée à tort et cessions « à prouver »"
+  }
+}

@@ -83,7 +83,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord. | `_coeur/index.js` `verifierRendezVous`, `_tri.js` |
 | P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). Exceptions accordées par Franck : « Sans intérêt » de plus de 30 jours (150 par nuit) et, depuis le 03/12 soir, pub / avis de connexion / code qu'il a lui-même mis dans « À ranger » → « Éléments supprimés » (récupérable dans Outlook). | partout, `_tri.js` |
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
-| P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
+| P5 | Vercel : formule Pro, payante depuis le 04/12/2026 (20 $ d'usage inclus par mois, le reste facturé) ; une construction par heure au plus, aucune pour les documents et les tests, main seule. Aucun autre paiement sans accord. | `scripts/cadence.mjs`, `.github/workflows/recette.yml`, `vercel.json` |
 
 ### Comptabilité et méthode (04/12)
 | # | Règle | Où |
