@@ -21,7 +21,8 @@ export async function liasseFraiche(depot, an, faitsDe) {
     depot.etatLire(`base-juge-liasse-prec:${an}`), depot.etatLire(`base-juge-accuse:${an}`), depot.etatLire(`base-juge-prets:${an}`)]);
   const fx = faitsDe(depot), jeuFec = fx ? await fx.jeuActif('fec', an) : null;
   const finLmnp = await (await import('../compta/preuves/fin-lmnp.js')).signatureFinLmnp({ fx, an, precA: jp ? jp.page_2033a || null : null }); // lot A-5a-1
-  return { l, fr: liasseAJour(l, { version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr, finLmnp }), jg, jp, ja, jr };
+  const j31 = fx ? await fx.jeuActif('f2031', an) : null; // lot A-5c-2 : 2031 relue = liasse à recalculer
+  return { l, fr: liasseAJour(l, { version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr, finLmnp, f2031: j31 ? j31.cle : null }), jg, jp, ja, jr };
 }
 
 /**
