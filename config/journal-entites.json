@@ -176,6 +176,38 @@
         "regles": ["chelsy-avances"],
         "noms": { "LES TROIS M": "455000", "LES 3 M": "455000", "LE TRIDENT": "455001", "FREERIDERS": "455002" }
       }
+    },
+    "FCI": {
+      "_source": "Lot FCI-B3-78a-1b (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B3-78a1.md v3, feuille action 78a) : journal en partie double de la société, moteur commun. Numéros de comptes = plan de comptes de la société (grand livre 2025 du cabinet et FEC 2024, libellés des comptes lus par gl-entite-v3) ; imputation par la nature du compte (Plan de comptes du PCG, ANC, « Plan-de-comptes-PCG-2025.pdf », anc.gouv.fr : 164 emprunts, 455 comptes courants d'associés, 467 débiteurs et créditeurs divers, 4455 TVA à décaisser, 503 valeurs mobilières, 580 virements internes, 613 locations, 627 services bancaires, 635 impôts et taxes, 646 cotisations de l'exploitant, 661 charges d'intérêts, 764 revenus des valeurs mobilières, 768 autres produits financiers). Règles à plusieurs comptes (prêt, avances, prévoyance, impôts, titres) : compte choisi par le nom imprimé (compte_libelle), sinon 471000 « à prouver » (feuille 78 c', amendée le 22/12). Comparaison au grand livre : « a-comparer » tant que l'action 33 n'est pas faite.",
+      "journaux": { "fci-ca-courant": { "code": "BQ1", "lib": "Banque compte courant" }, "fci-ca-excedent": { "code": "BQ2", "lib": "Banque compte excédent" }, "fci-ca-titres": { "code": "BQ3", "lib": "Banque compte espèces titres" } },
+      "comptes": { "fci-ca-courant": "512001", "fci-ca-excedent": "512200", "fci-ca-titres": "512300" },
+      "contreparties": {
+        "fci-annulation": "580000", "fci-loyer-bureau": "613200", "fci-pret": "471000", "fci-interne": "580000", "fci-frais-banque": "627500",
+        "fci-urssaf": "646100", "fci-prevoyance": "471000", "fci-impots": "471000", "fci-notes-frais": "467000", "fci-avances": "471000",
+        "fci-gerant-perso": "455001", "fci-interets": "768000", "fci-titres": "471000", "fci-ventes": "411000", "fci-fournisseurs": "401000"
+      },
+      "attente": "471000",
+      "virement_interne": "580000",
+      "annulation": "580000",
+      "_annulation": "Virement rejeté et son annulation (statut « annulee » du classement, même compte, montants opposés au centime) : passés par le compte de transit 580000 (Plan de comptes du PCG : 58 virements internes), soldé à 0 ; le cabinet ne passe pas ces deux lignes.",
+      "ouverture": { "code": "AN", "lib": "A-nouveaux", "a_prouver": "à-nouveau = solde de clôture du FEC de l'exercice précédent ; décision d'affectation et liasse de l'exercice précédent non lues (action 32 ter)" },
+      "plan_comptes": true,
+      "comparaison": "a-comparer",
+      "lignes_a_prouver": {
+        "503128": "titres : plus-value de cession au lot 78a-2b ; relevé de portefeuille au 31/12 non lu",
+        "764000": "revenus des titres : rattachement au lot 78a-2b avec les titres"
+      },
+      "od": { "produit_interets": "768000", "extourne": ["518000"], "inventaire": { "journal": "OD" } },
+      "correspondance": { "411000": "41", "401000": "40" },
+      "comparer_aux": ["411000", "401000"],
+      "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
+      "compte_libelle": [
+        { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
+        { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },
+        { "regles": ["fci-prevoyance"], "noms": { "AXA FRANCE": "646200", "RETRAITE SUPPLEMENTA": "646210" } },
+        { "regles": ["fci-impots"], "noms": { "3310CA3": "445510", "CFE": "635110" } },
+        { "regles": ["fci-titres"], "noms": { "VENTE": "503128", "ACHAT": "503128", "COUPON": "764000", "COUPONS": "764000" } }
+      ]
     }
   },
   "_fec": "Lot C1 : FEC d'une entité (année N-1 = ouverture), trouvé dans racine/dossier, sous-dossier le plus récent dont le nom suit sous_dossier, fichier dont le nom suit motif ({an} = exercice). Aucun SIREN : \\d{9}. Lot FCI-B2-2-1 : « journal »: false = FEC de N-1 rangé seul par le robot « Journal de banque » (ouverture de l'inventaire, action 32 ter), sans l'étape « pièces et journal » (action 78a).",
@@ -190,8 +222,7 @@
       "racine": "02 - Activités Professionnelles/21.FCI",
       "dossier": "299 - Archives",
       "sous_dossier": "^\\d{4}-\\d\\d-\\d\\d - ArchiveFCI\\d{4}\\b",
-      "motif": "^\\d{9}FEC{an}1231\\.txt$",
-      "journal": false
+      "motif": "^\\d{9}FEC{an}1231\\.txt$"
     }
   },
   "_pieces": "Lot C1 : pièces d'une entité lues par le robot (sorte gl = grand livre du cabinet de l'exercice, dat = relevé annuel du DAT daté de janvier N+1, fac = factures d'honoraires du fournisseur datées de N ou N+1 : lot Chelsy-37b) : dossier sous racine et motif du nom ({an} = exercice, {an1} = exercice + 1). Lot Chelsy-37e : « not » = relevé de compte du notaire (dossier juridique). Lot FCI-B2-0 (22/12/2026, accord du coordinateur) : FCI = grand livre seul (dossier 217, nom « <date de dépôt> - Grand livre comptable - … (GD LIVRE <an> …).pdf »), rangé par le robot « Journal de banque » de l'entité tant que fec.FCI est absent (compta/preuves/charger.mjs › rangerGrandLivre). Lot C2-SCI-A (22/12/2026) : « sci » = comptes annuels de l'exercice de chaque SCI dont l'entité est associée (id = celui de od.sci.liste, SIREN de la SCI comparé au SIRET imprimé, chemin complet depuis la racine du OneDrive) ; siren_entite = config/chelsy.json › identite.siren (test).",

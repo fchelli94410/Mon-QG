@@ -15,7 +15,7 @@ const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.jso
 
 export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci'];
 /** sortes facultatives : sans réglage pour l'entité, sautées avec une ligne de journal (lot C2-2a4b) ; les autres sans réglage = erreur */
-const FACULTATIVES = ['liasse', 'sci']; // sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée)
+const FACULTATIVES = ['liasse', 'sci', 'dat', 'fac', 'not']; // sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée) ; dat, fac, not : lot FCI-B3-78a-1b (entité sans DAT, factures du cabinet ni notaire réglés)
 
 /** @param {number} an @param {string} entite @param {string} sorte @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] @param {(o: Buffer) => string} [ocr] */
 export async function rangerPieces(an, entite, sorte, appel = appli, log = console.log, lire = texteDuPdf, ocr = texteOcrColonnes) {
@@ -71,7 +71,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
   const entite = String((process.argv.find((a) => a.startsWith('--entite=')) || '').slice(9)).toUpperCase();
   if (!Number.isInteger(an) || !/^[A-Z][A-Z0-9]{1,19}$/.test(entite)) { console.log('::error::--an=AAAA et --entite=E obligatoires'); process.exit(1); }
-  // lot FCI-B2-2-1 : journal: false = FEC N-1 seulement (rangé par le robot « Journal de banque »), étape sautée
+  // lot FCI-B2-2-1 : journal: false = FEC N-1 seulement (rangé par le robot « Journal de banque »), étape sautée (lot FCI-B3-78a-1b : FCI a son journal)
   if (!(JOURNAL.fec || {})[entite] || JOURNAL.fec[entite].journal === false) { console.log(`journal ${entite} : aucune configuration (config/journal-entites.json), étape sautée`); process.exit(0); }
   journalEntite(an, entite).then((c) => process.exit(c)).catch((e) => { console.log(`::error::pièces et journal : ${sansChiffre(e.message)}`); process.exit(1); });
 }

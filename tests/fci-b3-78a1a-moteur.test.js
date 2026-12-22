@@ -45,7 +45,7 @@ test('78a-1a-3 : compte_libelle en tableau ; verifier_gl : libellé du compte au
   assert.equal(jambe(j, 'a').compte, '455003'); assert.equal(jambe(j, 'a').statut, 'reliee');
   assert.equal(jambe(j, 'b').compte, '455004'); assert.equal(jambe(j, 'b').statut, 'a-prouver'); assert.match(jambe(j, 'b').raison, /absent du libellé du compte/);
   assert.equal(jambe(j, 'k').compte, '164100');
-  assert.equal(jambe(j, 'i').compte, '471000', 'clé sans accent : « Intérêts » imprimé avec accents non trouvé = attente, à prouver');
+  assert.equal(jambe(j, 'i').compte, '661160', 'lot 78a-1b : libellé sans accents, « Intérêts » imprimé = clé « INTERETS »');
   const jsans = run([lig('b', 'Virement Soc B | apport', 'av', 'reliee', -500)], cfg).journal;
   assert.equal(jambe(jsans, 'b').statut, 'a-prouver', 'grand livre absent : nom non vérifiable = à prouver');
 });
@@ -108,6 +108,8 @@ test('78a-1a-7 : a-comparer : 580 non soldé = ses jambes à prouver ; contrôle
 test('78a-1a-8 : marquerAProuver ne touche que les jambes prouvées retenues et garde les autres raisons', () => {
   const j = run([lig('a', 'x', 'it', 'reliee', 10), lig('b', 'y', 'av', 'a-prouver', 20)], BASE).journal;
   marquerAProuver(j, (x, y) => y.compte === '471000', 'autre');
-  assert.equal(jambe(j, 'b').raison, 'r');
+  assert.equal(jambe(j, 'b').raison, 'r ; autre', 'lot 78a-1b : raison ajoutée à une jambe déjà à prouver');
   assert.equal(jambe(j, 'a').statut, 'reliee');
+  marquerAProuver(j, (x, y) => y.compte === '471000', 'autre');
+  assert.equal(jambe(j, 'b').raison, 'r ; autre', 'jamais deux fois la même raison');
 });

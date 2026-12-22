@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a2a2",
+  "objet": "écritures d'inventaire des intérêts de comptes courants de l'appli construites depuis les faits créditeurs retenus par la preuve de la pièce ; preuves ICNE = clés des faits lus",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a43cb16c0b06c68f6 (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3c3e168a1d57d8ae007d770b04eb277932b0fcd3",
+  "relu": "2b45e445f1d6397ea32a3b4f95b53a89a7858a29",
+  "rapport": "docs/lots/LOT-FCI-B3-78a2a2-relecture.md",
+  "rapport_sha256": "ac9194148464dc96a12589bae4e5439c1c271ed5ee4d94a2e313381751ea9fe5"
+}
