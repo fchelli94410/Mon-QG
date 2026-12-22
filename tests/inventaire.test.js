@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { existant, fautes, partSeul, compter } from '../scripts/inventaire.mjs';
+import { existant, fautes, partSeul, compter, charges } from '../scripts/inventaire.mjs';
 import { TOOLS, TOOLS_CONNECTEUR } from '../api/mcp.js';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
@@ -74,10 +74,26 @@ test('partSeul : lancement à la main seul, ou autre déclencheur (toutes les é
   assert.equal(partSeul('name: x\non:\n  # note\n  workflow_dispatch:\n    inputs:\n      push:\n        required: false\njobs:\n  a:\n'), false);
   assert.equal(partSeul('on: workflow_dispatch\njobs:\n'), false);
   for (const y of ['on: push\n', 'on: [push, workflow_dispatch]\n', 'on:\n  push:\n    branches: [main]\n', 'on:\n  workflow_dispatch:\n  # x\n\n  workflow_run:\n    workflows: [A]\n', 'jobs:\n']) assert.equal(partSeul(y), true, y);
+  for (const y of ['on:\n  workflow_dispatch:\n  "schedule":\n    - cron: x\n', 'on:\n  workflow_dispatch:\n  schedule :\n    - cron: x\n']) assert.equal(partSeul(y), true, y);
   assert.equal(partSeul(lire('.github/workflows/tri-mails.yml')), true);
   assert.equal(partSeul(lire('.github/workflows/tests.yml')), false);
 });
 
 test('compter : total par statut = nombre d’éléments', () => {
   assert.deepEqual(compter(base()).fichiers, { gardée: 1, refaite: 1, abandonnée: 1 });
+});
+
+test('relecture du 22/12 : dossier ou extension inconnus, outil gardé retiré du connecteur, page et fichier de raisons différentes', () => {
+  assert.match(juger(base(), /** @type {any} */ ({ ...reelDe(), inconnus: ['lib'] })).join(), /« lib » : ni un dossier suivi/);
+  assert.match(juger(base(), reelDe(), undefined, []).join(), /« lire » est « gardée » mais n'est plus proposé/);
+  const i = base(); /** @type {any} */ (i.ecrans)['public/x.html'] = 're'; i.fichiers['public/x.html'] = 'ok';
+  const r = reelDe(); r.ecrans.push('public/x.html'); r.fichiers.push('public/x.html');
+  assert.match(juger(i, r).join(), /n'a pas la même raison que son fichier/);
+});
+
+test('un fichier gardé ne charge aucun fichier « refaite » ou « abandonnée » (il casserait à son retrait)', () => {
+  const f = fautes(base(), reelDe(), { actions: new Set(['48']), outilsOfferts: ['lire'], lire: (x) => (x === 'api/a.js' ? "import {\n  z\n} from './b.js';\n" : '') });
+  assert.match(f.join(), /« api\/b\.js » est « refaite » mais « api\/a\.js », gardé, le charge/);
+  assert.deepEqual(charges('api/d/a.js', "import '../b.js';\nexport { c } from './c.js';\nconst x = await import('./tard.js');\nimport fs from 'node:fs';\n"), ['api/b.js', 'api/d/c.js']);
+  assert.deepEqual(charges('public/a.html', '<link href="/a.css?v=2"><script type="module" src="b.js"></script>'), ['public/a.css', 'public/b.js']);
 });
