@@ -3,6 +3,8 @@
 # imprimés au centime, enchaînement, 01/01 → 31/12) et compare la base au relevé (juge rejouable). « charger » ajoute les relevés
 # jugés justes qui manquent (ajout seul). Journal public : aucun montant, aucun libellé (dépôt public).
 name: Journal de banque (compta)
+# 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
+run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}
 on:
   schedule:
     - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
