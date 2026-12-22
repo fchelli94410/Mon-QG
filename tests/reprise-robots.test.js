@@ -12,6 +12,7 @@ import { ouvertesTechniques } from '../api/_coeur/technique.js';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { tailleBase } from '../api/_taille_base.js';
+import { modeDe } from '../robots/pieces-lent.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname;
 const yml = (/** @type {string} */ f) => readFileSync(`${RACINE}.github/workflows/${f}.yml`, 'utf8');
@@ -248,7 +249,9 @@ test('pièces : modes de chaque appel, et limites de temps tenues', () => {
   assert.ok(4 * b('pieces-taux') + 60 < limite('taux')); assert.ok(3 * b('export-mensuel') + 60 < limite('export'));
   assert.ok(b('empreintes') + 60 < limite('empreintes')); assert.ok(b('pieces-retirer') + 60 < limite('retirer')); assert.ok(b('pieces-fiche') + 60 < limite('fiche'));
   // voie lente : 100 min, puis dernière pièce : lien 300 s, téléchargement 300 s, texte et OCR 840 s, fiche 300 s
-  assert.ok(100 * 60 + 300 + 300 + 840 + 300 < limite('lent') + 0);
+  assert.ok(100 * 60 + 300 + 300 + 840 + 300 + 300 < limite('lent'), 'dont 5 min d’installation');
+  const lent = readFileSync(RACINE + 'robots/pieces-lent.mjs', 'utf8'); assert.match(lent, /appelQG\(op, params, corps, \{ mode: modeDe\(op\),/); assert.match(lent, /if \(Date\.now\(\) > finA\) \{.*break tous; \}/, 'plus aucune liste demandée après la fin');
+  assert.deepEqual(['liste', 'url', 'fiche'].map((x) => modeDe('pieces-lent-' + x)), ['lecture', 'lecture', 'une-fois']);
   assert.match(y.split('\n  lent:\n')[1], /sparse-checkout: \|\n +robots\n +scripts\n/);
   assert.doesNotMatch(readFileSync(RACINE + 'robots/pieces-lent.mjs', 'utf8'), /ACTIONS_ID_TOKEN|mon-qg\.vercel/);
 });

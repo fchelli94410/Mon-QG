@@ -28,6 +28,9 @@ export function raisonCourte(r) {
   return t.replace(/[A-Za-z0-9!_-]{12,}/g, '…').split(/\s+/).slice(0, 6).join(' ').slice(0, 60);
 }
 
+/** Mode de reprise d'un appel : liste et lien = lecture ; fiche = une fois (réponse perdue en route = erreur comptée, jamais une 2e fiche). @param {string} op @returns {'lecture' | 'une-fois'} */
+export const modeDe = (op) => (/^pieces-lent-(liste|url)$/.test(op) ? 'lecture' : 'une-fois');
+
 /** L'IA a refusé cette pièce (saturée). @param {any} r */
 const refusIA = (r) => !(r && r.ok) && /^ia indisponible/.test(String((r && (r.erreur || r.message)) || ''));
 
@@ -106,13 +109,13 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
 
 // Lancement par le robot (pieces.yml) : DOMAINES (« lmnp fci chelsy perso »), ANS (« 2026 » ou « 2025 2026 »), MINUTES (budget total).
 async function principal() {
-  // liste et lien : lecture ; fiche : une fois (réponse perdue en route = erreur comptée, jamais une 2e fiche)
-  const appel = (/** @type {string} */ op, /** @type {Record<string, string>} */ params, /** @type {any} */ corps) => appelQG(op, params, corps, { mode: corps ? 'une-fois' : 'lecture', delai: 90, budget: 300 });
+  const appel = (/** @type {string} */ op, /** @type {Record<string, string>} */ params, /** @type {any} */ corps) => appelQG(op, params, corps, { mode: modeDe(op), delai: 90, budget: 300 });
   const telecharger = async (url) => { const r = await fetch(url, { signal: AbortSignal.timeout(300e3) }); if (!r.ok) throw Object.assign(new Error('téléchargement'), { code: 'HTTP ' + r.status }); return Buffer.from(await r.arrayBuffer()); };
   const finA = Date.now() + (Number(process.env.MINUTES) || 100) * 60e3;
   let rouge = false, arretIA = false;
   const ans = String(process.env.ANS || '').split(/\s+/).filter(Boolean);
   tous: for (const d of String(process.env.DOMAINES || 'lmnp fci chelsy perso').split(/\s+/).filter(Boolean)) for (const an of (ans.length ? ans : [''])) {
+    if (Date.now() > finA) { console.log(`${d} : temps écoulé, la suite au prochain tour`); break tous; }
     const c = await passerLent(d, { an, appel, telecharger, finA });
     console.log(JSON.stringify(c));
     if (c.erreurs) rouge = true;
