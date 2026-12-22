@@ -209,7 +209,9 @@
               "entree": "titres",
               "compte": "503128",
               "frais": "627501",
-              "fraisRegle": "6271"
+              "fraisRegle": "6271",
+              "fraisAppli": "627100",
+              "_fraisAppli": "Lot FCI-B3-78a-2b-1 : compte des frais sur titres de l'appli (PCG 6271 frais sur titres). Option frais d'acquisition et de cession en charges (PCG art. 221-1 renvoyant à 213-8) retenue par la société : lue au grand livre 2025 du cabinet (frais au compte de charges de commissions, aucun frais incorporé au compte titres)."
             }
           },
           {
