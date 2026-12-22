@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b3b2",
+  "objet": "Montant des cases 2033-B 330 / 350 = somme des lignes des corrections fiscales (à prouver), garde du journal",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "52c12ae03c7b67ead9438dcbdf3162f62ff047d8",
+  "relu": "730805ab6384df3e037b35b86ac1863695dab1f1",
+  "rapport": "docs/lots/LOT-chelsyC2-2b3b2-relecture.md",
+  "rapport_sha256": "a671fdbcc8cdf505c6c13e3bacdff33a84f20cc41c1307a06fbf7c801a65a722"
+}
