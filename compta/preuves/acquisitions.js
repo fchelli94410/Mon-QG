@@ -11,15 +11,24 @@
 //  - terrain (comptes_terrain) : jamais amorti ; valeur = valeur de l'acte × part du terrain, lues dans l'acte (actes, fichier exigé),
 //    arrondi écrit (terrain_arrondi) ; plan « à prouver » tant que la source du non-amortissement n'est pas lue ;
 //  - composant et durée : UNE règle de config ; plusieurs = à prouver ; source de la durée non lue = plan « à prouver » ;
-//  - même montant en charge sans contre-écriture, avec le nom du bien ou un mot distinctif de l'achat : double-passage-charge.
+//  - même montant en charge sans contre-écriture, avec le nom du bien ou un mot distinctif de l'achat : double-passage-charge ;
+//  - 1re relecture du lot A-5a-2a1 : FEC sans ligne lisible datée de l'exercice = fec-vide, ligne datée hors exercice =
+//    ligne-hors-exercice (jamais filtrée en silence, même règle que compta/preuves/cessions.js) ; montant négatif ou somme hors des
+//    entiers sûrs = montant-hors-bornes ; journal d'ouverture déclaré absent du FEC alors qu'un autre journal ressemble à un
+//    à-nouveau (acquisitions.ressemble_a_nouveau) = journal-ouverture-absent, aucun journal choisi ; quote-part non fournie =
+//    quote-part-non-fournie ; ligne 20/21 au débit et au crédit = ligne-debit-et-credit ; terrain : SOMME des débits 211 du bien
+//    comparée à acte × part ; entrées lues une seule fois (copie figée : accesseur ou Proxy = entree-illisible) ;
+//  - contrôle bloquant : RECALCULE le résultat complet depuis les entrées et exige l'égalité stricte (statuts, raisons, comptes,
+//    totaux, terrain, plans), puis vérifie les invariants (liste fermée, terrain non amorti, aucune « prouvee »).
 import { createRequire } from 'node:module';
+import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
 import { net } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-3';
+export const VERSION_ACQUISITIONS = 'acquisitions-5';
 /** raison de la liste fermée (repérée par le test config ↔ code) @param {string} x */
 const R = (x) => x;
 /** jours de a à b (signé) ; NaN si une date n'est pas AAAA-MM-JJ réelle @param {any} a @param {any} b */
@@ -29,13 +38,43 @@ const commence = (/** @type {any} */ c, /** @type {string[]} */ ps) => ps.some((
 const partOk = (/** @type {any} */ p) => p && Number.isSafeInteger(p.numerateur) && Number.isSafeInteger(p.denominateur) && p.denominateur > 0 && p.numerateur >= 0 && p.numerateur <= p.denominateur;
 /** valeur du terrain lue dans l'acte (règle écrite : acquisitions.terrain_arrondi) @param {any} ac */
 const terrainDe = (ac) => Math.round(ac.valeur_acte * ac.part_terrain.numerateur / ac.part_terrain.denominateur);
-const acteLu = (/** @type {any} */ ac) => ac.lu === true && typeof ac.fichier === 'string' && ac.fichier.trim() !== '' && Number.isSafeInteger(ac.valeur_acte) && ac.valeur_acte > 0 && partOk(ac.part_terrain);
+const acteLu = (/** @type {any} */ ac) => ac.lu === true && typeof ac.fichier === 'string' && ac.fichier.trim() !== '' && Number.isSafeInteger(ac.valeur_acte) && ac.valeur_acte > 0
+  && partOk(ac.part_terrain) && Number.isSafeInteger(ac.valeur_acte * ac.part_terrain.numerateur);
 /** clé d'écriture journal|numéro ; null si le numéro manque @param {any} l */
 const cleEcriture = (l) => { const e = l.ecriture == null ? '' : String(l.ecriture).trim(); return e && l.journal ? `${l.journal}|${e}` : null; };
+/** somme de montants en entiers sûrs ; null dès qu'elle en sort @param {number[]} ms */
+const sommeSure = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s == null || !Number.isSafeInteger(m) || !Number.isSafeInteger(s + m) ? null : s + m), 0);
+
+/**
+ * Copie figée d'une valeur (relecture 1, FAIBLE) : chaque champ lu UNE fois par son descripteur ; seuls les tableaux et objets
+ * simples sont copiés ; Proxy, accesseur (getter), fonction ou autre objet = exception (l'appelant la rend en raison ou en manquement).
+ * @param {any} x @param {number} [prof]
+ */
+export function figer(x, prof = 0) {
+  if (typeof x === 'function' || typeof x === 'symbol') throw new Error('valeur non simple');
+  if (x === null || typeof x !== 'object') return x;
+  if (prof > 32 || types.isProxy(x)) throw new Error('proxy ou profondeur');
+  const tab = Array.isArray(x), proto = Object.getPrototypeOf(x);
+  if (tab ? proto !== Array.prototype : (proto !== Object.prototype && proto !== null)) throw new Error('objet non simple');
+  /** @type {any} */ const c = tab ? [] : {};
+  for (const k of Object.keys(x)) {
+    const d = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(x, k));
+    if (!d || !Object.prototype.hasOwnProperty.call(d, 'value')) throw new Error('accesseur');
+    Object.defineProperty(c, k, { value: figer(d.value, prof + 1), enumerable: true, writable: true, configurable: true });
+  }
+  return c;
+}
+
+/** éléments d'un tableau lus une fois par leur descripteur (chaque ligne est lue ensuite par lireLigneFec, qui refuse les siennes) ;
+ * Proxy ou accesseur = exception @param {any[]} t */
+const elements = (t) => {
+  if (types.isProxy(t)) throw new Error('proxy');
+  return Array.from({ length: t.length }, (_, i) => { const d = Object.getOwnPropertyDescriptor(t, i); if (d && !Object.prototype.hasOwnProperty.call(d, 'value')) throw new Error('accesseur'); return d ? d.value : undefined; });
+};
 
 /** biens : id, nom, nom court → id (un seul bien), mots des noms, bien lu dans un libellé @param {any[]} biens */
 export function lesBiens(biens) {
-  const bs = (biens || []).filter((b) => b && typeof b.id === 'string' && b.id);
+  const bs = (Array.isArray(biens) ? biens : []).filter((b) => b && typeof b.id === 'string' && b.id);
   const cle = (/** @type {any} */ x) => net(x).replace(/ /g, '');
   const idDe = (/** @type {any} */ x) => {
     if (x == null || cle(x) === '') return null;
@@ -48,55 +87,82 @@ export function lesBiens(biens) {
   return { idDe, mots, noms, duLibelle };
 }
 
+/** ligne qui ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau : indice, jamais une décision) @param {any} l @param {number} an @param {any} cfg */
+const ressembleANouveau = (l, an, cfg) => { const x = cfg.ressemble_a_nouveau || {};
+  return (!!x.journal && new RegExp(x.journal).test(String(l.journal))) || (!!x.libelle && new RegExp(x.libelle).test(net(l.libelle)))
+    || (x.premier_jour === true && l.date === `${an}-01-01`); };
+
 /**
  * Lit le FEC : lignes de l'exercice hors ouverture, débits et crédits 20/21, écritures de transfert et d'apport (clé journal|numéro).
- * Règle unique, reprise par le contrôle. @param {any} fec @param {any} journauxOuverture @param {number} an @param {any} cfg
+ * Règle unique, reprise par le contrôle (par le recalcul). @param {any[]} fec @param {any} journauxOuverture @param {number} an @param {any} cfg
  */
 export function lireFecAcquisitions(fec, journauxOuverture, an, cfg = CFG) {
   /** @type {string[]} */ const raisons = [];
-  if (!fec.length) raisons.push(R('fec-vide'));
   const jo = Array.isArray(journauxOuverture) ? journauxOuverture : [];
   const ouv = new Set(jo.map(codeJournal));
   const ouvInconnus = !jo.length || ouv.has(null);
   if (ouvInconnus) raisons.push(R('journaux-ouverture-inconnus'));
   const lues = fec.map(lireLigneFec);
   if (lues.some((x) => x.raisons.length)) raisons.push(R('fec-illisible'));
-  const ex = lues.filter((x) => !x.raisons.length).map((x) => /** @type {any} */ (x.ligne)).filter((l) => l.date.startsWith(`${an}-`) && !ouv.has(l.journal));
+  const lisibles = lues.filter((x) => !x.raisons.length).map((x) => /** @type {any} */ (x.ligne));
+  // montants bornés : débit et crédit entiers sûrs (lireLigneFec) et jamais négatifs
+  const bornees = lisibles.filter((l) => l.debit >= 0 && l.credit >= 0);
+  if (bornees.length !== lisibles.length) raisons.push(R('montant-hors-bornes'));
+  // même règle que compta/preuves/cessions.js : aucune ligne datée de l'exercice = fec-vide ; ligne hors exercice = raison, jamais filtrée en silence
+  const dansAn = (/** @type {any} */ l) => l.date.startsWith(`${an}-`);
+  if (!bornees.some(dansAn)) raisons.push(R('fec-vide'));
+  if (bornees.some((l) => !dansAn(l))) raisons.push(R('ligne-hors-exercice'));
+  // journal d'ouverture déclaré absent du FEC alors qu'un autre journal ressemble à un à-nouveau : raison, aucun journal choisi
+  const presents = new Set(bornees.map((l) => l.journal));
+  if (!ouvInconnus && [...ouv].some((j) => !presents.has(j)) && bornees.some((l) => !ouv.has(l.journal) && ressembleANouveau(l, an, cfg))) raisons.push(R('journal-ouverture-absent'));
+  const ex = bornees.filter((l) => dansAn(l) && !ouv.has(l.journal));
   const immo = (/** @type {any} */ l) => commence(l.compte, cfg.comptes_immobilisation);
   const debits = ex.filter((l) => immo(l) && l.debit - l.credit > 0);
   const credits = ex.filter((l) => immo(l) && l.debit - l.credit < 0);
+  const nuls = ex.filter((l) => immo(l) && l.debit === l.credit && l.debit > 0);
   const transferts = new Set(ex.filter((l) => l.credit - l.debit > 0 && (immo(l) || commence(l.compte, cfg.comptes_en_cours))).map(cleEcriture).filter(Boolean));
   const apports = new Set(ex.filter((l) => commence(l.compte, [cfg.compte_apport]) && l.credit - l.debit > 0).map(cleEcriture).filter(Boolean));
   const charges = ex.filter((l) => commence(l.compte, cfg.comptes_charge));
-  return { raisons, ouvInconnus, debits, credits, transferts, apports, charges };
+  return { raisons, ouvInconnus, debits, credits, nuls, transferts, apports, charges };
 }
 
 /**
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], biens?: any[], quotePart?: string[], actes?: any[], cfg?: any }} e
- *   actes : acquisitions.actes[an] par défaut
+ *   actes : acquisitions.actes[an] par défaut ; quotePart non fourni = quote-part-non-fournie (jamais [] par défaut)
  */
-export function acquisitionsLmnp({ an, fec, journauxOuverture, biens = [], quotePart = [], actes, cfg = CFG }) {
+export function acquisitionsLmnp(e) {
+  const { an, fec: fecBrut, journauxOuverture: joBrut, biens: biensBrut = [], quotePart: qpBrut, actes: actesBrut, cfg = CFG } = e || /** @type {any} */ ({});
   const base = { version: VERSION_ACQUISITIONS, an };
-  if (!Array.isArray(fec)) return { ...base, raisons: [R('fec-absent')], acquisitions: [], comptes: [], compte: { total: 0, prouvees: 0, a_prouver: 0, plans_a_prouver: 0 } };
-  const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg);
-  const raisonsGlobales = F.raisons;
-  const lesActes = Array.isArray(actes) ? actes : ((cfg.actes || {})[String(an)] || []);
+  if (!Array.isArray(fecBrut)) return { ...base, raisons: [R('fec-absent')], acquisitions: [], comptes: [], compte: { total: 0, prouvees: 0, a_prouver: 0, plans_a_prouver: 0 } };
+  // entrées lues une seule fois (copie figée) ; accesseur ou Proxy = entree-illisible (prudent : rien n'est prouvé)
+  let illisible = false;
+  const lire = (/** @type {any} */ v, /** @type {any} */ defaut) => { try { return figer(v); } catch { illisible = true; return defaut; } };
+  /** @type {any[]} */ let fec = [];
+  try { fec = elements(fecBrut); } catch { illisible = true; }
+  const jo = lire(joBrut, []), biens = lire(biensBrut, []), quotePart = lire(qpBrut, [null]), actesLus = lire(actesBrut, []);
+  const F = lireFecAcquisitions(fec, jo, an, cfg);
+  const raisonsGlobales = illisible ? [...F.raisons, R('entree-illisible')] : F.raisons;
+  const lesActes = Array.isArray(actesLus) ? actesLus : ((cfg.actes || {})[String(an)] || []);
   const B = lesBiens(biens);
+  const qpNonFournie = qpBrut === undefined;
   const qpListe = Array.isArray(quotePart) ? quotePart : [null];
   const qpInconnue = qpListe.some((q) => !B.idDe(q));
   const qp = new Set(qpListe.map(B.idDe).filter(Boolean));
   const nb = (/** @type {string} */ compte, /** @type {(r: any) => boolean} */ f) => F.charges.filter((r) => r.compte === compte && f(r)).length;
+  // terrain : somme des débits 211 de l'exercice par bien (comparée à acte × part)
+  /** @type {Map<string, number[]>} */ const terrainsDu = new Map();
+  for (const l of F.debits) if (commence(l.compte, cfg.comptes_terrain)) { const b = B.duLibelle(l.libelle); if (b) terrainsDu.set(b, [...(terrainsDu.get(b) || []), l.debit - l.credit]); }
 
   const evaluer = (/** @type {any} */ l) => {
     const v = l.debit - l.credit, terrain = commence(l.compte, cfg.comptes_terrain), ke = cleEcriture(l);
-    /** @type {string[]} */ const raisons = [];
+    /** @type {string[]} */ const raisons = [...raisonsGlobales];
     const bien = B.duLibelle(l.libelle);
     const a = { cle: l.cle, source: 'fec', compte: l.compte, date: l.date, montant: v, libelle: l.libelle ?? null, bien, terrain, plan: planDe(l, cfg),
       piece: /** @type {string | null} */ (null), paiement: /** @type {any} */ (null), statut: 'a-prouver', raisons };
-    if (raisonsGlobales.includes(R('fec-illisible'))) raisons.push(R('fec-illisible'));
-    if (F.ouvInconnus) raisons.push(R('journaux-ouverture-inconnus'));
+    if (l.debit > 0 && l.credit > 0) raisons.push(R('ligne-debit-et-credit'));
     if (!bien) raisons.push(R('bien-inconnu'));
-    if ((bien && qp.has(bien)) || qpInconnue) raisons.push(R('quote-part-a-prouver'));
+    if (qpNonFournie) raisons.push(R('quote-part-non-fournie'));
+    else if ((bien && qp.has(bien)) || qpInconnue) raisons.push(R('quote-part-a-prouver'));
     if (!ke) raisons.push(R('ecriture-inconnue'));
     if (ke && F.transferts.has(ke)) raisons.push(R('transfert-entre-immobilisations'));
     if (ke && F.apports.has(ke)) raisons.push(R('apport-exploitant'));
@@ -114,17 +180,19 @@ export function acquisitionsLmnp({ an, fec, journauxOuverture, biens = [], quote
       else {
         const t = terrainDe(ac[0]);
         /** @type {any} */ (a).terrain_acte = t; /** @type {any} */ (a).acte = ac[0].fichier;
-        if (t !== v) raisons.push(R('terrain-ecart-acte'));
+        // relecture 1 (MOYEN) : SOMME des débits terrain du bien = acte × part, au centime (deux lignes 211 = une seule valeur d'acte)
+        if (sommeSure(/** @type {number[]} */ (terrainsDu.get(/** @type {string} */ (bien))) || []) !== t) raisons.push(R('terrain-ecart-acte'));
       }
     }
     raisons.push(R('preuve-non-branchee'));
     return a;
   };
   const acquisitions = F.debits.map(evaluer);
-  // crédits 20/21 de l'exercice : jamais un achat, listés à prouver
-  for (const l of F.credits) {
+  // crédits 20/21 de l'exercice : jamais un achat ; lignes au débit = crédit : jamais rien ; listés à prouver
+  for (const l of [...F.credits, ...F.nuls]) {
+    const raisons = [...raisonsGlobales, ...(l.debit - l.credit < 0 ? [R('credit-immobilisation')] : []), ...(l.debit > 0 && l.credit > 0 ? [R('ligne-debit-et-credit')] : [])];
     acquisitions.push({ cle: l.cle, source: 'fec', compte: l.compte, date: l.date, montant: l.debit - l.credit, libelle: l.libelle ?? null, bien: B.duLibelle(l.libelle),
-      terrain: commence(l.compte, cfg.comptes_terrain), plan: planDe(l, cfg), piece: null, paiement: null, statut: 'a-prouver', raisons: [R('credit-immobilisation')] });
+      terrain: commence(l.compte, cfg.comptes_terrain), plan: planDe(l, cfg), piece: null, paiement: null, statut: 'a-prouver', raisons });
   }
   const comptes = comparerComptes(acquisitions, raisonsGlobales);
   const n = (/** @type {string} */ s) => acquisitions.filter((x) => x.statut === s).length;
@@ -132,16 +200,16 @@ export function acquisitionsLmnp({ an, fec, journauxOuverture, biens = [], quote
     compte: { total: acquisitions.length, prouvees: n('prouvee'), a_prouver: n('a-prouver'), plans_a_prouver: acquisitions.filter((x) => x.plan.statut !== 'sourcee').length } };
 }
 
-/** comparaison au FEC compte par compte : fec = débits, credits = crédits, appli = prouvées ; égal seulement au centime et sans cause
- * @param {any[]} acquisitions @param {string[]} raisonsGlobales */
+/** comparaison au FEC compte par compte : fec = débits, credits = crédits, appli = prouvées ; égal seulement au centime et sans cause ;
+ * somme hors des entiers sûrs = null et montant-hors-bornes @param {any[]} acquisitions @param {string[]} raisonsGlobales */
 function comparerComptes(acquisitions, raisonsGlobales) {
   return [...new Set(acquisitions.map((x) => x.compte))].sort().map((c) => {
     const xs = acquisitions.filter((x) => x.compte === c);
-    const somme = (/** @type {any[]} */ ys) => ys.reduce((s, x) => s + x.montant, 0);
+    const somme = (/** @type {any[]} */ ys) => sommeSure(ys.map((x) => x.montant));
     const f = somme(xs.filter((x) => x.source === 'fec' && x.montant > 0)), credits = somme(xs.filter((x) => x.source === 'fec' && x.montant < 0));
     const appli = somme(xs.filter((x) => x.statut === 'prouvee'));
-    const causes = [...new Set([...raisonsGlobales, ...xs.flatMap((x) => x.raisons)])];
-    return { compte: c, fec: f, credits, appli, egal: f === appli && !causes.length, causes };
+    const causes = [...new Set([...raisonsGlobales, ...xs.flatMap((x) => x.raisons), ...(f == null || credits == null || appli == null ? [R('montant-hors-bornes')] : [])])];
+    return { compte: c, fec: f, credits, appli, egal: f != null && f === appli && !causes.length, causes };
   });
 }
 
@@ -163,48 +231,64 @@ export function planDe(l, cfg = CFG) {
   return plan.duree_ans != null && plan.source_lue ? { ...plan, statut: 'sourcee', raisons: [] } : { ...plan, statut: 'a-prouver', raisons: [R('duree-source-non-lue')] };
 }
 
-/**
- * Test bloquant (action 23, lot A-5a-2a1) : aucun achat « prouvee » (preuve non branchée) ; chaque « à prouver » a une raison de la
- * liste fermée ; terrain jamais amorti ; durée seulement avec sa source lue ; chaque débit 20/21 de l'exercice hors ouverture est listé
- * au montant du FEC, et rien d'autre ; comptes[] recalculés depuis le FEC : fec, appli, et égal seulement si fec = appli au centime,
- * sans cause. Rend la liste des manquements (vide = conforme).
- * @param {any} r résultat d'acquisitionsLmnp
- * @param {{ fec?: any[] | null, journauxOuverture?: string[], cfg?: any }} [o]
- */
-export function controlerAcquisitions(r, { fec = null, journauxOuverture = [], cfg = CFG } = {}) {
+/** écarts entre le résultat fourni et le recalcul, par clé (acquisitions par cle, comptes par compte) @param {any} x @param {any} att */
+function ecartsAuRecalcul(x, att) {
   /** @type {string[]} */ const err = [];
-  const acqs = (r && Array.isArray(r.acquisitions)) ? r.acquisitions : [];
-  for (const a of acqs) {
+  for (const k of new Set([...Object.keys(x), ...Object.keys(att)])) {
+    if (k !== 'acquisitions' && k !== 'comptes' && !isDeepStrictEqual(x[k], att[k])) err.push(`${k} : différent du recalcul`);
+  }
+  const parCle = (/** @type {any} */ xs, /** @type {any[]} */ as, /** @type {string} */ champ, /** @type {(k: any) => string} */ nom) => {
+    if (!Array.isArray(xs)) { err.push(`${champ} : illisible`); return; }
+    /** @type {Map<any, any>} */ const m = new Map();
+    for (const y of xs) { const k = y && typeof y === 'object' ? y[champ === 'comptes' ? 'compte' : 'cle'] : y; if (m.has(k)) err.push(`${nom(k)} : en double dans le résultat`); else m.set(k, y); }
+    const ma = new Map(as.map((y) => [y[champ === 'comptes' ? 'compte' : 'cle'], y]));
+    for (const [k, y] of ma) {
+      if (!m.has(k)) { err.push(`${nom(k)} : absente du résultat`); continue; }
+      const z = m.get(k);
+      if (!z || typeof z !== 'object') { err.push(`${nom(k)} : illisible`); continue; }
+      const champs = [...new Set([...Object.keys(y), ...Object.keys(z)])].filter((c) => !isDeepStrictEqual(y[c], z[c]));
+      if (champs.length) err.push(`${nom(k)} : ${champs.join(', ')} différent(s) du recalcul`);
+    }
+    for (const k of m.keys()) if (!ma.has(k)) err.push(`${nom(k)} : en trop dans le résultat (absente du recalcul)`);
+  };
+  parCle(x.acquisitions, att.acquisitions, 'acquisitions', (k) => String(k));
+  parCle(x.comptes, att.comptes, 'comptes', (k) => `compte ${k}`);
+  if (!err.length && !isDeepStrictEqual(x, att)) err.push('résultat différent du recalcul (ordre)');
+  return err;
+}
+
+/**
+ * Test bloquant (action 23, lot A-5a-2a1) : RECALCULE le résultat complet depuis les entrées (an, fec, journaux d'ouverture, biens,
+ * quote-part, actes) et exige l'égalité stricte avec le résultat fourni (statuts, raisons, comptes, totaux, terrain, plans, crédits,
+ * doublons), puis vérifie les invariants : aucun achat « prouvee » (preuve non branchée) ; chaque « à prouver » a une raison de la
+ * liste fermée ; terrain jamais amorti ; durée seulement avec sa source lue ; clé unique des lignes 20/21. Le résultat est lu une
+ * seule fois (copie figée : accesseur ou Proxy = manquement). Rend la liste des manquements (vide = conforme).
+ * @param {any} r résultat d'acquisitionsLmnp
+ * @param {{ an?: number, fec?: any[] | null, journauxOuverture?: string[], biens?: any[], quotePart?: string[], actes?: any[], cfg?: any }} [o]
+ */
+export function controlerAcquisitions(r, o) {
+  /** @type {any} */ let x;
+  try { x = figer(r); } catch { return ['résultat illisible (accesseur, Proxy ou objet non simple)']; }
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return ['résultat absent ou illisible'];
+  const { an, fec = null, journauxOuverture, biens, quotePart, actes, cfg = CFG } = o || /** @type {any} */ ({});
+  /** @type {string[]} */ const err = [];
+  if (!Number.isSafeInteger(an)) return ['exercice non fourni au contrôle'];
+  if (x.an !== an) err.push('exercice du résultat différent de celui du contrôle');
+  const att = acquisitionsLmnp({ an, fec, journauxOuverture, biens, quotePart, actes, cfg });
+  err.push(...ecartsAuRecalcul(x, att));
+  const cles = att.acquisitions.filter((a) => a.source === 'fec').map((a) => a.cle);
+  if (cles.some((c) => typeof c !== 'string' || !c) || new Set(cles).size !== cles.length) err.push('ligne 20/21 du FEC sans clé unique');
+  // invariants (sur le résultat fourni, identique au recalcul s'il est conforme)
+  for (const a of Array.isArray(x.acquisitions) ? x.acquisitions : []) {
+    if (!a || typeof a !== 'object') continue;
     const plan = a.plan || {}, rs = Array.isArray(a.raisons) ? a.raisons : [], prs = Array.isArray(plan.raisons) ? plan.raisons : [];
-    for (const x of [...rs, ...prs]) if (!(x in cfg.raisons)) err.push(`${a.cle} : raison hors liste fermée (${x})`);
+    for (const y of [...rs, ...prs]) if (!(y in cfg.raisons)) err.push(`${a.cle} : raison hors liste fermée (${y})`);
     if (a.terrain && (plan.amortissable !== false || plan.duree_ans != null)) err.push(`${a.cle} : terrain amorti`);
     if (plan.duree_ans != null && (cfg.composants_source || {}).lue !== true) err.push(`${a.cle} : durée sans source lue`);
     if (plan.statut !== 'sourcee' && !prs.length) err.push(`${a.cle} : plan à prouver sans raison`);
     if (a.statut === 'prouvee') { err.push(`${a.cle} : prouvée alors que la preuve n'est pas branchée`); continue; }
     if (a.statut !== 'a-prouver') { err.push(`${a.cle} : statut inconnu ${a.statut}`); continue; }
     if (!rs.length) err.push(`${a.cle} : à prouver sans raison`);
-  }
-  if (!Array.isArray(fec)) { if (acqs.length) err.push('acquisitions sans FEC'); return err; }
-  const F = lireFecAcquisitions(fec, journauxOuverture, r && r.an, cfg);
-  const l2021 = [...F.debits, ...F.credits];
-  if (l2021.some((l) => typeof l.cle !== 'string' || !l.cle) || new Set(l2021.map((l) => l.cle)).size !== l2021.length) err.push('ligne 20/21 du FEC sans clé unique');
-  const attendu = new Map(l2021.map((l) => [l.cle, l.debit - l.credit]));
-  const vus = new Map(acqs.filter((a) => a.source === 'fec').map((a) => [a.cle, a]));
-  for (const [cle, m] of attendu) { const a = vus.get(cle); if (!a) err.push(`${cle} : ligne 20/21 du FEC absente de la liste`); else if (a.montant !== m) err.push(`${cle} : montant différent du FEC`); }
-  for (const a of acqs) if (a.source === 'fec' && !attendu.has(a.cle)) err.push(`${a.cle} : listée sans être une ligne 20/21 de l'exercice hors ouverture`);
-  // comptes recalculés depuis le FEC (fec) et depuis les prouvées (appli)
-  const cs = (r && Array.isArray(r.comptes)) ? r.comptes : [];
-  const comptesVus = new Set([...acqs.map((a) => a.compte), ...F.debits.map((l) => l.compte)]);
-  for (const c of comptesVus) {
-    const x = cs.filter((y) => y && y.compte === c);
-    if (x.length !== 1) { err.push(`compte ${c} : absent ou en double dans la comparaison`); continue; }
-    const fecC = F.debits.filter((l) => l.compte === c).reduce((s, l) => s + l.debit - l.credit, 0);
-    const appli = acqs.filter((a) => a.compte === c && a.statut === 'prouvee').reduce((s, a) => s + a.montant, 0);
-    if (x[0].fec !== fecC) err.push(`compte ${c} : total du FEC différent du FEC`);
-    if (x[0].appli !== appli) err.push(`compte ${c} : total de l'appli différent des acquisitions prouvées`);
-    if (typeof x[0].egal !== 'boolean') err.push(`compte ${c} : égalité illisible`);
-    const causes = acqs.filter((a) => a.compte === c).flatMap((a) => a.raisons || []);
-    if (x[0].egal === true && (fecC !== appli || !Number.isSafeInteger(fecC) || F.raisons.length || causes.length)) err.push(`compte ${c} : égal sans fec = appli au centime sans cause`);
   }
   return err;
 }

@@ -309,8 +309,8 @@
     "mots_generiques_regle": "mots jamais pris seuls pour apparier une écriture de clôture du cabinet à un élément de l'appli (communs à toutes les écritures d'un même compte) : en plus des mots de métier (compta/preuves/ecarts.js › MOTS_METIER) ; un élément sans mot distinctif n'est jamais apparié (jamais le montant seul) ; types de logement (studio, appartement, maison…) ajoutés au lot A-5a-2b2b ; pour le 418, mots de plateforme et mots communs aux noms de deux biens (ville, type) exclus aussi"
   },
   "acquisitions": {
-    "version": "acquisitions-3",
-    "regle": "Lot A-5a-2a1, action 23 (feuille de route LMNP 2025 : acquisitions de l'exercice, case 028/182, par composants) : INVENTAIRE SANS PREUVE (la preuve « facture + paiement au centime » vient au lot A-5a-2a2). Acquisition = ligne du FEC de l'exercice au débit (débit − crédit > 0) d'un compte d'immobilisation (comptes_immobilisation), HORS journaux d'ouverture (les à-nouveaux ne sont JAMAIS des acquisitions : piège de l'ancienne case 182), lue par compta/preuves/ligne-fec.js. Journaux d'ouverture vides, absents ou illisibles : raison journaux-ouverture-inconnus, aucun compte égal. Tout crédit d'un tel compte est listé « à prouver » (credit-immobilisation) ; tout débit dont l'écriture (clé journal|écriture, jamais le numéro seul) crédite un compte 20/21/23 est un transfert, et toute contrepartie 108 au crédit dans la même écriture est un apport : listés « à prouver ». Aucun achat n'est « prouvee » à ce lot (preuve-non-branchee). Bien : lu dans le libellé (id, nom ou nom court, mot entier, un seul bien), sinon bien-inconnu. Terrain (comptes_terrain) : jamais amorti ; valeur = valeur de l'acte × part du terrain, toutes deux lues dans l'acte par programme (actes), sinon « à prouver ». Composant : UNE règle de config (compte du FEC puis motif du libellé) ; plusieurs = composant-plusieurs-regles ; durée : non écrite tant que sa source n'est pas lue (duree-source-non-lue) ; plan du terrain « à prouver » tant que la source du non-amortissement n'est pas lue (terrain-source-non-lue). Comparaison au FEC compte par compte : fec = somme des débits de l'exercice hors ouverture, appli = somme des acquisitions prouvées ; égal seulement si fec = appli au centime et aucune cause",
+    "version": "acquisitions-5",
+    "regle": "Lot A-5a-2a1, action 23 (feuille de route LMNP 2025 : acquisitions de l'exercice, case 028/182, par composants) : INVENTAIRE SANS PREUVE (la preuve « facture + paiement au centime » vient au lot A-5a-2a2). Acquisition = ligne du FEC de l'exercice au débit (débit − crédit > 0) d'un compte d'immobilisation (comptes_immobilisation), HORS journaux d'ouverture (les à-nouveaux ne sont JAMAIS des acquisitions : piège de l'ancienne case 182), lue par compta/preuves/ligne-fec.js. Même règle que compta/preuves/cessions.js : aucune ligne lisible datée de l'exercice = fec-vide ; ligne datée hors exercice = ligne-hors-exercice, jamais filtrée en silence ; débit ou crédit négatif, ou somme hors des entiers sûrs = montant-hors-bornes. Journaux d'ouverture vides, absents ou illisibles : raison journaux-ouverture-inconnus, aucun compte égal ; journal d'ouverture déclaré absent du FEC alors qu'une autre ligne ressemble à un à-nouveau (ressemble_a_nouveau) : journal-ouverture-absent, aucun journal choisi. Toute raison globale est reprise sur chaque ligne listée. Ligne 20/21 au débit et au crédit non nuls (même égaux) : listée, ligne-debit-et-credit. Quote-part non fournie : quote-part-non-fournie (jamais une liste vide par défaut). Entrées lues une seule fois (copie figée) : accesseur ou Proxy = entree-illisible. Tout crédit d'un tel compte est listé « à prouver » (credit-immobilisation) ; tout débit dont l'écriture (clé journal|écriture, jamais le numéro seul) crédite un compte 20/21/23 est un transfert, et toute contrepartie 108 au crédit dans la même écriture est un apport : listés « à prouver ». Aucun achat n'est « prouvee » à ce lot (preuve-non-branchee). Bien : lu dans le libellé (id, nom ou nom court, mot entier, un seul bien), sinon bien-inconnu. Terrain (comptes_terrain) : jamais amorti ; valeur = valeur de l'acte × part du terrain, toutes deux lues dans l'acte par programme (actes), comparée à la SOMME des débits terrain du bien dans l'exercice (deux lignes 211 du même bien = une seule valeur d'acte), sinon « à prouver ». Composant : UNE règle de config (compte du FEC puis motif du libellé) ; plusieurs = composant-plusieurs-regles ; durée : non écrite tant que sa source n'est pas lue (duree-source-non-lue) ; plan du terrain « à prouver » tant que la source du non-amortissement n'est pas lue (terrain-source-non-lue). Comparaison au FEC compte par compte : fec = somme des débits de l'exercice hors ouverture, appli = somme des acquisitions prouvées ; égal seulement si fec = appli au centime et aucune cause. Contrôle bloquant (controlerAcquisitions) : recalcule le résultat complet depuis les entrées (an, fec, journaux d'ouverture, biens, quote-part, actes) et exige l'égalité stricte, puis les invariants (aucune « prouvee » à ce lot, liste fermée, terrain non amorti, durée sourcée, clé unique)",
     "comptes_immobilisation": [
       "20",
       "21"
@@ -333,6 +333,12 @@
       "23"
     ],
     "comptes_en_cours_source": "PCG, compte 23 « Immobilisations en cours » : une écriture qui crédite 23 (ou 20/21) et débite 20/21 est un transfert, jamais un achat de l'exercice",
+    "ressemble_a_nouveau": {
+      "journal": "^(A ?N|RAN|ANO|ANX|OUV|REPORTS?)$",
+      "libelle": "\\b(a ?nouveaux?|reports? a nouveau|ouverture|bilan d ouverture|soldes? d ouverture)\\b",
+      "premier_jour": true,
+      "source": "indice seulement, jamais une décision : un à-nouveau est passé au 1er jour de l'exercice dans un journal dédié (pratique comptable, aucun texte relu à ce lot). Une ligne d'un journal non déclaré d'ouverture dont le code (majuscules), le libellé (minuscules sans accents) ou la date (1er janvier de l'exercice) ressemble à un à-nouveau, alors qu'un journal d'ouverture déclaré est absent du FEC = journal-ouverture-absent ; aucun journal n'est pris pour l'ouverture à sa place (prudent : faux positif = « à prouver »)"
+    },
     "fenetre_jours": 60,
     "fenetre_source": "même fenêtre que le lot 25 (compta/preuves/fin-annee.js, fenetreJours) entre la date d'une charge du FEC et celle de l'acquisition (double passage)",
     "composants": [
@@ -411,7 +417,7 @@
     "terrain_arrondi": "terrain = valeur_acte × numérateur ÷ dénominateur, arrondi au centime le plus proche, demi-centime vers le haut (Math.round) ; comparé au FEC au centime (1 centime d'écart = terrain-ecart-acte)",
     "raisons": {
       "fec-absent": "FEC de l'exercice pas encore rangé en faits : aucune acquisition comparée",
-      "fec-vide": "FEC de l'exercice rangé sans aucune ligne : aucune acquisition comparée, jamais égal",
+      "fec-vide": "aucune ligne lisible du FEC datée de l'exercice (FEC rangé vide, ou toutes ses lignes hors exercice) : aucune acquisition comparée, jamais égal",
       "fec-illisible": "au moins une ligne du FEC de l'exercice illisible (compta/preuves/ligne-fec.js : journal, compte, date ou montant) : elle peut être une acquisition, une contrepartie 108 ou une charge ; aucun compte égal, aucune acquisition prouvée",
       "journaux-ouverture-inconnus": "journaux d'ouverture de l'exercice vides, absents ou illisibles : un à-nouveau peut être pris pour un achat ; aucun compte égal",
       "ecriture-inconnue": "débit 20/21 sans numéro d'écriture : sa contrepartie (108, transfert) ne peut pas être lue",
@@ -428,7 +434,13 @@
       "composant-sans-regle": "aucune règle de composant (acquisitions.composants) pour ce compte et ce libellé",
       "composant-plusieurs-regles": "plusieurs règles de composant conviennent au compte et au libellé : aucune choisie",
       "duree-source-non-lue": "durée d'amortissement non écrite : sa source officielle n'est pas lue (acquisitions.composants_source)",
-      "preuve-non-branchee": "preuve « facture + paiement au centime » pas encore branchée (lot A-5a-2a2) : aucun achat n'est prouvé à ce lot"
+      "preuve-non-branchee": "preuve « facture + paiement au centime » pas encore branchée (lot A-5a-2a2) : aucun achat n'est prouvé à ce lot",
+      "ligne-hors-exercice": "ligne lisible du FEC datée hors de l'exercice : jamais filtrée en silence (même règle que compta/preuves/cessions.js) ; aucun compte égal",
+      "montant-hors-bornes": "débit ou crédit négatif au FEC, ou somme d'un compte hors des entiers sûrs de centimes : ligne non prise, total null, aucun compte égal",
+      "journal-ouverture-absent": "journal d'ouverture déclaré absent du FEC alors qu'une ligne d'un autre journal ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau) : un à-nouveau peut être pris pour un achat ; aucun journal choisi, aucun compte égal",
+      "quote-part-non-fournie": "liste des biens à quote-part non prouvée non fournie au calcul (config/intermediaires.json › piecesBiens.quotePartAProuver) : jamais une liste vide par défaut",
+      "ligne-debit-et-credit": "ligne d'un compte 20/21 portant à la fois un débit et un crédit non nuls (même égaux) : listée à prouver, jamais ignorée",
+      "entree-illisible": "entrée du calcul (FEC, journaux d'ouverture, biens, quote-part ou actes) illisible : accesseur, Proxy ou objet non simple ; lue une seule fois, rien n'est prouvé, aucun compte égal"
     }
   }
 }
