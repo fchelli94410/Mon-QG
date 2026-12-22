@@ -138,7 +138,7 @@ test('relecture du 06/12 : ligne d’arrivée : pièces de plateforme attendues 
   await new Promise((r) => setTimeout(r, 100));
   const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>'), l = app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
   assert.match(l, /banque : 2 pièces de plateforme attendues/);
-  assert.match(l, /99 %/);
+  assert.match(l, /Pas prête/);
 });
 
 test('limite de la pièce : 15 du mois M+2, passage d’année compris', async () => {

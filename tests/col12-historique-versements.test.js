@@ -201,7 +201,7 @@ test('ligne d’arrivée : historique de plateforme en écart ou non lu compté 
   await new Promise((r) => setTimeout(r, 100));
   const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>'), l = app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
   assert.match(l, /banque : 1 historique de plateforme à revoir \(écart ou non lu\)/);
-  assert.match(l, /99 %/);
+  assert.match(l, /Pas prête/);
 });
 
 // ---------- 2e relecture du 07/12 ----------

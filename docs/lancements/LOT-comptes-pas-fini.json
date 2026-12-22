@@ -1,0 +1,170 @@
+{
+  "lot": "comptes-pas-fini",
+  "demande": [
+    "« lignes 2026 à 98-99 % sous “Anciens chiffres, non prouvés” (se lit “presque fini”) » : une déclaration pas prête ne montre plus de pourcentage ni de barre presque pleine",
+    "« pastille verte “Rien ne manque” sur perso, Chelsy, FCI et Sociétés alors qu'il reste des débits à justifier, 10 cases non vérifiées et 6 factures FCI sans débit sûr »",
+    "« pas de ligne d'arrivée 2025 et feu 1 “lecture en cours ou incomplète” » : montrer l'état des papiers de l'année d'avant et dire quelle lecture manque",
+    "« alerte “OneDrive indisponible” du 22/12, cause à chercher » : cause corrigée"
+  ],
+  "existant": "public/comptes.js : avancement, arrivee, blocArrivee, pastilleManque, chargerFeux ; les réponses de l'année d'avant sont déjà lues (avant[id]) mais montrées nulle part. api/_bilan_nuit.js › feux. Cause OneDrive lue dans le code, à confirmer par le rapport de la nuit qui suivra la mise en ligne : api/_controle_quotidien.js et api/_bilan_nuit.js demandent l'autorisation « Files.Read », que la connexion (api/_ms.js › MS_LOGIN_SCOPE) ne demande jamais ; les autres appels utilisent Files.Read.All ou Files.ReadWrite. Le contrôle échoue chaque nuit, du premier rapport gardé (08/12) au 22/12. Cause du feu 1 vue pour une société : lecture des contrôles de factures coupée par la base (délai dépassé).",
+  "preuve_de_fin": "Tests qui font tourner la vraie page : aucun « 98 % » ou « 99 % », aucune pastille verte quand il reste quelque chose, état de l'année d'avant et raison affichés ; test qui compare chaque autorisation demandée dans api/ à celles de la connexion. En ligne, plus tard : la page relue et le rapport du contrôle de nuit suivant sans « OneDrive indisponible »",
+  "cas_reels": [
+    {
+      "cas": "Tous les papiers reçus, feuille pas signée",
+      "attendu": "« Pas prête », barre absente, « 40 papiers reçus sur 40 » puis ce qui reste ; aucun pourcentage",
+      "piege": false
+    },
+    {
+      "cas": "Des papiers manquent et des débits sont à justifier",
+      "attendu": "« Pas prête », papiers reçus sur dus, puis la liste de ce qui reste, comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Tout est reçu, lu et signé",
+      "attendu": "« Prête », barre pleine verte, « tout est là »",
+      "piege": false
+    },
+    {
+      "cas": "Aucun papier dû pour l'instant",
+      "attendu": "« Pas prête », « aucun papier dû pour l'instant » ; jamais « 0 papier reçu sur 0 »",
+      "piege": true
+    },
+    {
+      "cas": "Carte : aucun papier manquant, mais débits, cases non vérifiées ou factures en devise à voir",
+      "attendu": "pastille grise « Aucun papier manquant, mais pas fini », jamais verte",
+      "piege": true
+    },
+    {
+      "cas": "Carte : aucun papier manquant, un papier à vérifier",
+      "attendu": "pastille grise « Aucun papier manquant, 1 à vérifier »",
+      "piege": true
+    },
+    {
+      "cas": "Carte d'une déclaration prête",
+      "attendu": "pastille verte « Tout est là »",
+      "piege": false
+    },
+    {
+      "cas": "Carte « Sociétés (contrôle) » : pas de ligne d'arrivée ni de signature ; tous les papiers dus reçus",
+      "attendu": "pastille grise « Aucun papier manquant » ; verte jamais, car rien d'autre n'y est contrôlé",
+      "piege": true
+    },
+    {
+      "cas": "Carte avec papiers manquants, ou lecture incomplète",
+      "attendu": "pastilles rouge et grise d'aujourd'hui, inchangées",
+      "piege": false
+    },
+    {
+      "cas": "Année d'avant : papiers manquants et débits à justifier dans une société",
+      "attendu": "bloc « Papiers de l'année d'avant » : reçus sur dus, ce qui reste ; jamais « prête » ni pourcentage, et la signature de cette année-là dite non contrôlée ici",
+      "piege": false
+    },
+    {
+      "cas": "Année d'avant : lecture incomplète d'une seule déclaration",
+      "attendu": "la ligne le dit et le feu 1 nomme cette déclaration : « pas lu en entier : … »",
+      "piege": true
+    },
+    {
+      "cas": "Feu 1 : tout est lu, des papiers manquent",
+      "attendu": "« pas au complet : » puis les noms des déclarations, sans pourcentage",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle de nuit et recherche des archives d'impôts",
+      "attendu": "autorisation OneDrive déjà accordée à la connexion (Files.Read.All) ; lecture seule gardée",
+      "piege": false
+    },
+    {
+      "cas": "Carte : case à revérifier ou dépense manquante, compteur de la carte à zéro",
+      "attendu": "jamais « Aucun papier manquant » : la carte dit les mêmes papiers à récupérer que la ligne",
+      "piege": true
+    },
+    {
+      "cas": "Année d'avant marquée close par la réponse",
+      "attendu": "« année close : plus rien à demander » ; jamais « déposée » ni « N reçus sur N » ; sans ce marqueur, jamais « close »",
+      "piege": true
+    },
+    {
+      "cas": "Année d'avant close mais lecture incomplète",
+      "attendu": "la lecture incomplète est dite d'abord",
+      "piege": true
+    },
+    {
+      "cas": "Carte avant la réponse des feux ou de la feuille",
+      "attendu": "grise, jamais verte, à chaque rendu",
+      "piege": true
+    },
+    {
+      "cas": "Année d'avant pas encore répondue",
+      "attendu": "« lecture… », aucun chiffre",
+      "piege": true
+    },
+    {
+      "cas": "Feu 1 : déclaration incomplète à cause de cases à vérifier",
+      "attendu": "« pas au complet », jamais « non reçus »",
+      "piege": true
+    },
+    {
+      "cas": "Arrivée gardée pour le bilan de nuit",
+      "attendu": "pct toujours envoyé et rangé, alerte d'échéance inchangée",
+      "piege": true
+    },
+    {
+      "cas": "Page ouverte le 1er janvier",
+      "attendu": "le bloc d'avant porte l'année à déclarer ; la nouvelle ligne dit « aucun papier dû », jamais prête",
+      "piege": true
+    },
+    {
+      "cas": "Toucher une ligne du bloc de l'année d'avant",
+      "attendu": "ce n'est pas un lien : les pages ouvriraient l'année en cours",
+      "piege": true
+    },
+    {
+      "cas": "Haut de page et bloc des sites : case à revérifier ou dépense manquante, compteur à zéro",
+      "attendu": "jamais « 0 document à récupérer » ni « Rien à récupérer » tant qu'une ligne, année en cours ou d'avant, a des papiers à récupérer",
+      "piege": true
+    },
+    {
+      "cas": "Feu 1 : année d'avant entièrement reçue, papiers de l'année en cours en manque depuis plus de 30 jours",
+      "attendu": "cette phrase seule, jamais « pas au complet : » sans nom",
+      "piege": true
+    },
+    {
+      "cas": "Année d'avant en erreur (serveur ou base coupée)",
+      "attendu": "« illisible pour l'instant » sur sa ligne et déclaration nommée au feu 1, jamais « lecture… » sans fin",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réponse vide ou sans liste : « Pas prête » et « réponse illisible » ; année d'avant : même raison sur sa ligne ; feu 1 : déclaration nommée, jamais vert",
+    "service_sature": "Pas de réponse après 2 minutes : le message d'aujourd'hui, y compris dans le bloc de l'année d'avant ; base qui coupe la lecture : « lecture incomplète »",
+    "donnee_absente": "Banque absente de la réponse : rien n'est dit de vert ; la carte reste grise tant que la signature n'est pas confirmée"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agents Sonnet indépendants a7ba8daba24efb6f8, adcf20c8757a537a7 et a45d601f573402245",
+    "verdict": "pro",
+    "avis": "Deux premiers avis « non » : 12 cas ajoutés (case à revérifier, année close, lecture en erreur, carte avant la signature, bilan de nuit, 1er janvier…). Troisième avis « pro », à condition que la carte ne soit verte que si la ligne est prête ; cause OneDrive à confirmer par le rapport de nuit"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot ecrans-tout-est-la en ligne et vu sur la page le 22/12/2026 à 22 h 20 ; étude « chercher dans Outlook » rendue"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "25 branches les plus récentes comparées à main le 22/12/2026 : six portent une ancienne version de ces fichiers, aucune n'y a de travail nouveau"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Captures de la page en ligne, rapports du contrôle de nuit du 08/12 au 22/12 et réponse 2025 d'une société lus, sans rien écrire"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Affichage et autorisation seulement, aucun calcul ; la règle « prête » reste celle du 100 % d'aujourd'hui. Pas de mise en ligne sans feu vert. Le contrôle de nuit, qui échouait, pourra remonter de vrais écarts : c'est son but. Son autre partie (documents attendus par site) dépasse 25 s : hors de ce lot. La durée de chargement de la page aussi : à mesurer en ligne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot, aucune donnée ni base modifiée"
+    }
+  }
+}

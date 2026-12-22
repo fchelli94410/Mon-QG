@@ -135,6 +135,7 @@ const DOSSIERS = {
   '.github': { plancher: 17, temoin: '.github/workflows/recette.yml' }, outils: { plancher: 1, temoin: 'outils/lien-outlook-pc.bat' },
   pc: { plancher: 21, temoin: 'pc/veilleur.bat' }, '.claude/hooks': { plancher: 2, temoin: '.claude/hooks/interdits.sh' },
   compta: { plancher: 3, temoin: 'compta/preuves/releves.js' }, // 18/12 : programmes de preuve du plan de reconstruction
+  supabase: { plancher: 3, temoin: 'supabase/functions/sauvegarde/relais.js' }, // 22/12/2026 : relais de la sauvegarde de nuit (lecture seule)
 };
 const FICHIERS_SEULS = ['vercel.json', 'package.json', 'eslint.config.js', 'tsconfig.json'];
 const SQL_DOCS = () => readdirSync(new URL('docs', racine)).filter((n) => /\.sql$/i.test(n)).map((n) => `docs/${n}`); // structure de la base
