@@ -568,6 +568,7 @@
   "compta/preuves/quote-part.js": "moteur",
   "compta/preuves/raisons.js": "moteur",
   "compta/preuves/regularisation.js": "a-brancher",
+  "compta/preuves/format-decrit.js": "moteur",
   "compta/preuves/releves.js": "moteur",
   "compta/preuves/relier.js": "moteur",
   "compta/preuves/scans.mjs": "moteur",
