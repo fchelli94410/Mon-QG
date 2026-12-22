@@ -27,8 +27,11 @@
 - Outil Mon QG nouveau invisible dans une session déjà ouverte (liste chargée à l'ouverture) : le faire appeler par un nouveau fil, ou passer par le robot ; ne jamais rester bloqué.
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
-- Vercel gratuit : 100 mises en ligne par jour au plus, sinon tout est bloqué 24 h.
-- Pendant le travail : commits et envois seulement sur la branche `claude/...` (elle ne se construit pas, voir vercel.json).
+- Vercel est PAYANT (formule Pro depuis le 04/12/2026, crédit de 20 $ par mois inclus, le reste facturé à l'usage) : chaque construction coûte. Ne jamais écrire « Vercel gratuit ».
+- Une construction par heure au plus (22/12/2026, `scripts/cadence.mjs`) : la recette attend l'heure et regroupe les lots prêts ; l'heure de départ est au journal du passage. Recette verte = en ligne, sauf « Documents et tests seulement ».
+- Panne en ligne : écrire la ligne « Urgence: <raison> » dans un commit du correctif, il part dès ses tests réussis. Jamais pour un lot ordinaire.
+- Documents, tests, fiches, scripts seulement : Vercel ne construit rien (réglage « Ignored Build Step » du projet mon-qg), sauf les trois documents que l'appli lit en ligne : `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, `docs/PROMPT-CADRAGE-COMPTA.md`. Seule la branche main se construit.
+- Pendant le travail : commits et envois seulement sur la branche `claude/...` (seule main se construit, voir vercel.json).
 - Mise en ligne : UNE fois par lot de corrections, quand tout est fini et `npm test` à 0 échec, par `git push origin HEAD:recette` (jamais directement sur main). Le robot `.github/workflows/recette.yml` relance les tests et pousse sur main seulement si tout passe ; s'il bloque, fusionner origin/main puis repousser.
 - Plus aucune demande de « validé » à Franck avant une mise en ligne (ordre de Franck du 17/12/2026 16 h 39 : « arrête de me demander les mises en ligne, mets-les tout seul » ; confirmé le 18/12 9 h 34). Condition : `npm test` à 0 échec + relecture par un 2e agent. Compta : chemin exact = règle 14 du plan.
 - Avant de pousser sur `recette` : vérifier qu'elle ne porte aucun commit d'un fil arrêté (ex. D475, D404) ; sinon le retirer par `git revert`, jamais par écrasement.
