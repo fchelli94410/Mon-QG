@@ -1,0 +1,12 @@
+{
+  "lot": "A5a1e",
+  "objet": "fin d'année LMNP : ligne du FEC hostile refusée, cessions 462/465 et FEC non complet, à-nouveaux 6/7 listés, complétude de la banque branchée",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2)",
+  "relecteur": "agent relecteur indépendant a8ac69c21ac9c5acc",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b805200e8d731757d5f691b2d306ec4a0c85057d",
+  "relu": "163eb05bff119cef8b26ef8959de3c0364aaeaa7",
+  "rapport": "docs/lots/LOT-A5a1e-relecture.md",
+  "rapport_sha256": "93fc3e8bd1d4e3dbe71616fe71748499cbbf2b536af6649614349ac6be017d52"
+}
