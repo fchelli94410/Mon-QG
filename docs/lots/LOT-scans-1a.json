@@ -1,0 +1,12 @@
+{
+  "lot": "scans-1a",
+  "objet": "scans lus par un second lecteur gratuit ; pièces déjà notées retrouvées dans le texte (action 14)",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a0a18c728adee868f1c299f5a6c60c322e47baa7",
+  "relu": "1ee705fc1f6c83a3845254a2ba624c2caa19affc",
+  "rapport": "docs/lots/LOT-scans-1a-relecture.md",
+  "rapport_sha256": "e62fd2faec93bf2bb415d12a7f80682a6ffc79ac1354b593dd3f09adb06ef9b3"
+}
