@@ -1,0 +1,12 @@
+{
+  "lot": "A5a2b2b",
+  "objet": "clôture LMNP : 401, 408, 486 depuis les pièces, non branchés",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a5c808223fee9c83e, ac198ba419749faf4, a53271709a354c2f3",
+  "relecteur": "agent relecteur indépendant aa6caaac854728e90",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0d51af25c87af78e2e2cff590e15fa014cde1c46",
+  "relu": "f082df9b61996cf87814a41e71702c63c01a4b15",
+  "rapport": "docs/lots/LOT-A5a2b2b-relecture.md",
+  "rapport_sha256": "1af66772d8d71387b896a96fd6d0e6d72b92b7a9234d6a73293e55c63d8d992a"
+}
