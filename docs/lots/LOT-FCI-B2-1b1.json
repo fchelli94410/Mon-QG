@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-1b1",
+  "objet": "intérêts courus prouvés par les ICNE des relevés annuels déjà rangés",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a0b59eb40a161c05e (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "203cdbdda2b4bc71cd1b3a8fb2e30e75a6f728df",
+  "relu": "5f7cc8abb8b72ebcc19c9016c5e29a1d2b0554f5",
+  "rapport": "docs/lots/LOT-FCI-B2-1b1-relecture.md",
+  "rapport_sha256": "393062ebedfb966261995f04b5cb39cfb344ec231805a92b9bfbe5e0536da691"
+}
