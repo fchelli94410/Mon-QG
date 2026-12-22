@@ -78,16 +78,23 @@ export function lignesACheval(faits, an, annonces, lecture) {
   return { lignes, faits: lus };
 }
 
+/** taxe imprimée sur une ligne Abritel : remise à l'exploitant, ou « Impôts retenus » ; illisible = oui @param {any} c champs de la ligne */
+function taxeDite(c) {
+  const illisible = String(c.taxe_illisible || '');
+  return { remise: !!c.lodging_tax_remits || illisible.includes('lodging_tax_remits'), retenus: !!c.impots_retenus || illisible.includes('impots_retenus') };
+}
+const SANS_SEJOUR = 'taxe remise à l\'exploitant, ou colonne « Impôts retenus » non nulle ou illisible, sur une ligne sans séjour jugé : présence de la taxe dans le montant brut non lue';
+
 /**
  * Lignes Abritel des documents rangés (exercice et années voisines) qui ne sont PAS dans le jeu de l'exercice : payées une autre année,
  * sans date de paiement dans un export voisin, ou payées dans l'exercice mais lues seulement dans un export voisin ; et (« change ») celles
- * dont la version la plus récente contredit le jeu (statut, dates, propriété, taxes, déductions). Une ligne sans date n'est laissée de côté
+ * dont la version la plus récente contredit le jeu (montant brut, devise, statut, dates, propriété, taxes, déductions). Une ligne sans date n'est laissée de côté
  * que si la même réservation est payée dans un export strictement plus récent.
  * @param {any} ctx @param {any} jeu
  */
 function paiementsVoisins(ctx, jeu) {
   const { uniques } = lignesUniques(jeu.documents || []), cleDe = (/** @type {any} */ v) => `${v.reference}|${v.date ?? null}|${v.champs.paiement}`;
-  const dit = (/** @type {any} */ { champs: c }) => JSON.stringify([c.propriete, c.statut, c.arrivee, c.depart, c.lodging_tax_remits || 0, c.impots_retenus || 0, c.taxe_illisible || '']);
+  const dit = (/** @type {any} */ { champs: c, devise }) => JSON.stringify([c.brut ?? null, devise ?? null, c.propriete, c.statut, c.arrivee, c.depart, c.lodging_tax_remits || 0, c.impots_retenus || 0, c.taxe_illisible || '']);
   const dansJeu = parRef([...jeu.lignes, ...(jeu.a_prouver || [])].map((x) => jeu.faits[x.fait]).filter(Boolean).map((v) => ({ reference: cleDe(v), dit: dit(v), deductions: v.champs.deductions, propriete: v.champs.propriete })));
   const payees = uniques.filter(({ v }) => v.date && v.reference), rang = (/** @type {any} */ e) => String(e.modifie || '');
   const lignes = [];
@@ -172,6 +179,8 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     const v = x.fait ? jeu.faits[x.fait] : null, c = (v && v.champs) || {}, autre = ctx.lecture.proprietes || {};
     if (Object.hasOwn(autre, String(c.propriete)) && !memeBien(autre[c.propriete], b.id)) continue;
     const s = { arrivee: dateLongue(c.arrivee ?? ''), depart: dateLongue(c.depart ?? '') };
+    const t = taxeDite(c);
+    if (v && (t.remise || t.retenus)) douteux706(x.fait, SANS_SEJOUR);
     if (jourReel(s.arrivee) && jourReel(s.depart) && !touche(s, an)) continue;
     doutes.push(`${(v && v.reference) || 'ligne sans n°'} (relevé des paiements à prouver : ${x.raison})`);
   }
@@ -187,12 +196,12 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     if (!v) return ap(`fait d'une ligne du jeu « ${cfg.jeu} » introuvable en base`);
     const s = { reference: String(l.reservation || ''), arrivee: dateLongue(v.champs.arrivee), depart: dateLongue(v.champs.depart) };
     if (!s.reference || !jourReel(s.arrivee) || !jourReel(s.depart)) return ap(`relevé des paiements ${pl} : n° ou dates d'un séjour illisibles`);
-    const retenus = !!v.champs.impots_retenus || String(v.champs.taxe_illisible || '').includes('impots_retenus');
+    const { remise, retenus } = taxeDite(v.champs);
     const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null;
     // argent de l'exercice sans séjour jugé (autre année, annulée) : une taxe imprimée y compte aussi pour le 706
-    if (retenus && (!touche(s, an) || etat === 'annulee')) douteux706(l.fait, 'colonne « Impôts retenus » non nulle ou illisible sur une ligne sans séjour jugé : présence de la taxe dans le montant brut non lue');
+    if ((remise || retenus) && (!touche(s, an) || etat === 'annulee')) douteux706(l.fait, SANS_SEJOUR);
     if (!touche(s, an)) { ailleurs++; continue; }
-    if (v.champs.lodging_tax_remits || String(v.champs.taxe_illisible || '').includes('lodging_tax_remits')) {
+    if (remise) {
       doutes.push(`${s.reference} (taxe remise à l'exploitant, ou illisible, au relevé des paiements)`);
       douteux706(l.fait, 'taxe remise à l\'exploitant, ou illisible : présence dans le montant brut non lue');
     }
@@ -204,29 +213,36 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     paiements.set(s.reference, p);
   }
   // séjour de l'année payé l'année d'avant ou d'après, ou pas encore : absent du jeu de l'exercice, croisé quand même avec le rapport
-  const voisins = paiementsVoisins(ctx, jeu);
+  const voisins = paiementsVoisins(ctx, jeu), ecartees = /** @type {any[]} */ ([]);
   for (const { cle, v, s, change } of voisins.lignes) {
-    const autre = ctx.lecture.proprietes || {}, k = String(v.champs.propriete);
-    if (change && [k, String(change.propriete)].some((x) => Object.hasOwn(autre, x) && memeBien(autre[x], b.id))) { doutes.push(`${s.reference || 'ligne sans n°'} (valeurs différentes dans un export plus récent que le jeu de l'exercice)`); continue; }
-    if (Object.hasOwn(autre, k) && !memeBien(autre[k], b.id)) continue;
-    if (jourReel(s.arrivee) && jourReel(s.depart) && !touche(s, an)) continue;
+    const autre = ctx.lecture.proprietes || {}, k = String(v.champs.propriete), { remise, retenus } = taxeDite(v.champs), payeeIci = String(v.date).startsWith(`${an}-`);
+    if (change && [k, String(change.propriete)].some((x) => Object.hasOwn(autre, x) && memeBien(autre[x], b.id))) { doutes.push(`${s.reference || 'ligne sans n°'} (valeurs différentes dans un export plus récent que le jeu de l'exercice)`); if (remise || retenus) douteux706(cle, SANS_SEJOUR); continue; }
+    if (Object.hasOwn(autre, k) && !memeBien(autre[k], b.id)) { ecartees.push({ ...s, ailleurs: true }); continue; }
+    if (jourReel(s.arrivee) && jourReel(s.depart) && !touche(s, an)) {
+      ecartees.push(s);
+      if (payeeIci) { ailleurs++; if (remise || retenus) douteux706(cle, SANS_SEJOUR); }
+      continue;
+    }
     const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null, nom = s.reference || 'ligne sans n°';
-    const taxee = String(v.champs.taxe_illisible || ''), remise = !!v.champs.lodging_tax_remits || taxee.includes('lodging_tax_remits'), retenus = !!v.champs.impots_retenus || taxee.includes('impots_retenus');
     if (remise) { doutes.push(`${nom} (taxe remise à l'exploitant, ou illisible, au relevé des paiements)`); douteux706(cle, 'taxe remise à l\'exploitant, ou illisible : présence dans le montant brut non lue'); }
-    if (String(v.date).startsWith(`${an}-`)) doutes.push(`${nom} (payée dans l'année, mais absente du jeu de l'exercice)`);
+    if (payeeIci) doutes.push(`${nom} (payée dans l'année, mais absente du jeu de l'exercice)`);
     if (etat === 'annulee' && Object.hasOwn(autre, k)) {
       annulees++;
-      if (retenus) douteux706(cle, 'colonne « Impôts retenus » non nulle ou illisible sur une ligne sans séjour jugé : présence de la taxe dans le montant brut non lue');
+      if (retenus) douteux706(cle, SANS_SEJOUR);
       if (duBien.has(s.reference)) doutes.push(`${nom} (annulée, mais taxée au rapport)`);
       continue;
     }
     if (!s.reference || !jourReel(s.arrivee) || !jourReel(s.depart) || !Object.hasOwn(autre, k) || etat !== 'ok') { doutes.push(`${nom} (payée une autre année ou pas encore : n°, dates, propriété ou statut non lus ou hors de la liste)`); continue; }
     retenir(s);
-    if (!v.date) continue; // pas encore payée : doit être au rapport, son 706 reste « paiement non lu »
+    if (!v.date) { if (retenus) douteux706(cle, 'colonne « Impôts retenus » non nulle ou illisible sur une ligne pas encore payée : présence de la taxe dans le montant brut non lue'); continue; } // doit être au rapport ; son 706 reste « paiement non lu »
+    // mêmes contrôles que le jeu de l'exercice (jeuAbritel)
+    if (v.devise !== ctx.lecture.devise || v.champs.brut - v.champs.deductions !== v.champs.paiement) douteux706(cle, `${nom} : devise différente, ou brut − déductions ≠ paiement, sur une ligne payée une autre année`);
     const p = paiements.get(s.reference) || { fait: cle, frais: 0, retenus: false };
     p.frais += Number.isInteger(v.champs.deductions) ? Math.abs(v.champs.deductions) : Infinity; p.retenus = p.retenus || retenus;
     paiements.set(s.reference, p);
   }
+  // séjour jugé que ces lignes placent ailleurs (autre bien, autres dates) : dit, jamais écarté en silence
+  for (const x of ecartees) { const p = payes.get(x.reference); if (p && (x.ailleurs || p.arrivee !== x.arrivee || p.depart !== x.depart)) doutes.push(`${x.reference} (autre propriété ou autres dates dans un export voisin)`); }
   if (voisins.manque.length) r.paiements_non_croises = voisins.manque;
   const refs = [...new Set([...payes.keys(), ...duBien.keys()])].sort(), juges = [];
   let taxe = 0, vous = 0;

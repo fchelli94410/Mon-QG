@@ -33,7 +33,11 @@ export async function listerPiecesNuits(at, an, d = {}) {
 /** pièce déjà lue : même fichier, même date, même lecteur ; une pièce illisible est réessayée à chaque passage @param {any} f @param {Piece[]} avant */
 const dejaLue = (f, avant) => (f.modifie ? avant.find((p) => !!p.doc && p.id === f.id && p.source === f.source && p.modifie === f.modifie && p.version === f.version) || null : null);
 /** toutes les pièces listées sont-elles déjà dans le jeu, et rien d'autre ? @param {any[]} liste @param {Piece[]} avant */
-export const memesPieces = (liste, avant) => liste.length === avant.length && liste.every((f) => dejaLue(f, avant));
+export const memesPieces = (liste, avant) => liste.length === avant.length && liste.every((f) => {
+  // valeur tirée du nom (jour d'un export) changée par un renommage : le jeu est refait, sans retéléchargement
+  const vue = /** @type {any} */ (dejaLue(f, avant));
+  return !!vue && Object.entries(f).every(([k, x]) => k === 'nom' || vue[k] === undefined || vue[k] === x);
+});
 
 /**
  * Lit les pièces nouvelles ou changées ; rend les pièces, leurs faits et les paires à écrire.
