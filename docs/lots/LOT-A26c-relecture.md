@@ -20,3 +20,15 @@ MOYEN
 FAIBLE
 3. tests/compta-lotA26c.test.js : pas de test pour les cas de la fiche « lmnp » annulée, contrepartie croisée, pièces de domaines différents, crédit sans pièce, ni pour « statuts du classement identiques » annoncé dans les risques (même code que « piece »).
 4. api/_compta_base.js:14 et :403 : commentaires encore limités aux lignes « pièce attendue ».
+
+## Fusion avec recette (lot AOUV)
+
+Relu : 9717913958b87a389f5ecfa88015d359baa5dcc3 (parents 8659585880bd342919d2716f39411e995d55780b et 5ac53a681fbc97008d045d805111cdadb0a10076). Relecteur indépendant, lecture seule. 0 GRAVE.
+
+Vérifié
+- compta/preuves/liasse-is-pages.js:13 : version courante juge-is-a3i ; tests/chelsy-c2-2a4a1-liasse.test.js:140-141 : a3h (AOUV) gardée, a3i ajoutée ; config/lecteurs.json:9 : « juge-is-a3i.liasse-cases-2026-v4 ».
+- Empreinte a3i conforme au code fusionné (test C2-2a4a1-8 vert). Tests chelsy (10), A26c (6), AOUV (10) : 26 réussis, 0 échec, 0 sauté. npm test complet non lancé.
+- compta/preuves/liasse.js : AOUV n'y change que VERSION_LIASSE (l.25) et ORDRE_STATUTS (l.27) ; la règle A26c (l.147-154) est intacte, verdicts.js inchangé depuis 708b2c68. « a-prouver » reste pire que « ouverture-n-1 » : la fusion ne rend aucune ligne « prouvée » à tort.
+
+MOYEN
+- compta/preuves/liasse.js:25 : le MOYEN 1 ci-dessus reste, avec « liasse-8 » (déjà sur recette par AOUV) : A26c change la règle de preuve sans nouvelle version, donc liasseAJour (api/_compta_liasse_suivi.js:24) peut tenir pour à jour un base-liasse calculé avant A26c (dans le sens prudent : « à prouver ») et l'historique ne voit pas de changement de version. Correction possible : « liasse-9 », puis empreinte a3i recalculée.

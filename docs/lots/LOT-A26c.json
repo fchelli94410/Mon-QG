@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "f73b72862625d75e334e8411cf821f840bd40c63",
-  "relu": "708b2c6829a44ab38b4be8a793c3ce77839ece92",
+  "relu": "9717913958b87a389f5ecfa88015d359baa5dcc3",
   "rapport": "docs/lots/LOT-A26c-relecture.md",
-  "rapport_sha256": "a44d2ccf589dbb5c4b239667aa54430d9c0bcf34e2fc3bb19169c0e6f7c5ba91",
+  "rapport_sha256": "667185977931486aab7739619b1cf484db2940e3e3d6019be9a9f85bacbbf3ae",
   "fin": {
     "points": [
       {
@@ -89,7 +89,7 @@
         "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
       }
     ],
-    "tests": "TZ=Europe/Paris node --test tests/*.test.js : 3819 lancés, 3 échecs connus hors lot (pdfjs-dist absent, tests/compta-a-valider.test.js 1689, 1690, 1694) ; tsc et eslint à 0 ; relecteur : 148 tests ciblés, 0 échec",
+    "tests": "Après fusion avec AOUV : TZ=Europe/Paris node --test tests/*.test.js : 6948 tests, 6806 réussis, 3 échecs connus hors lot (pdfjs-dist absent, tests/compta-a-valider.test.js 1689, 1690, 1694) ; tsc à 0 ; relecteurs : 148 tests ciblés puis 26 après fusion, 0 échec",
     "retour_arriere": "git revert du lot ; base-verdicts reprend verdicts-2 au passage suivant du robot, les lignes lmnp redeviennent « verdict absent » (à prouver), aucun chiffre faux",
     "controle_en_ligne": "après le robot Classement : base-verdicts:2025 version verdicts-3 avec des verdicts pour les lignes lmnp ; base-liasse:2025 case 242 : les 12 lignes EDF ne portent plus « verdict absent » (prouvées ou à prouver pour montant OCR ou quote-part) ; aucune case passée à prouvée sans pièce reliée",
     "ecarts": "MOYEN reportés : VERSION_LIASSE non montée (base-liasse recalculée au prochain passage) ; préexistant liasse.js 156-159 et ecarts.js 98-101 (écriture prouvée par pièce lue par OCR seulement) au lot suivant"
