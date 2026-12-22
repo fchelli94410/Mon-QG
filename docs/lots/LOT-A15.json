@@ -1,0 +1,12 @@
+{
+  "lot": "A15",
+  "objet": "Pièces sans ligne de banque : raisons exactes, moyen de paiement distinct d'une référence, liste fermée des règles de lien (0 pièce classée hors règle)",
+  "auteur": "session_01VeurisU9rMEdz6W1dLvrYX",
+  "relecteur": "agent a21da015392e2942e",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "abd190c40fb0e14ecbb1564bf1607cf10eafa380",
+  "relu": "ddf387b5bca3afa894ead1e4f7ca3b14134d89a5",
+  "rapport": "docs/lots/LOT-A15-relecture.md",
+  "rapport_sha256": "8da4c8def43523e77f49aebf054bfd86ba0133f9ed68d3b39dacd7b5fddaf105"
+}
