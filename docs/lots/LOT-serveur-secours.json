@@ -1,0 +1,136 @@
+{
+  "lot": "serveur-secours",
+  "auteur": "fil « Contrôler la sécurité des données »",
+  "relecteur": "agents a55a7ffec59600d50 et aa2038d3d2b0fc85e",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : le lot permet de lancer la même appli ailleurs, aucun calcul ne change",
+  "base": "abfd5b0e6cee6be6643dfbf5ddce0056fd964dca",
+  "relu": "cef9b043b238a4109de9202f26049d4b038a8805",
+  "rapport": "docs/lots/LOT-serveur-secours-relecture.md",
+  "rapport_sha256": "657108e689bcb37f914aa4203936dfc92c1f673d2888fd76f118fd76040362c4",
+  "fin": {
+    "points": [
+      {
+        "demande": "Solution gratuite qui tient même si Vercel coupe : la même appli peut démarrer ailleurs (hébergeur gratuit ou PC), avec un seul petit serveur",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : « vraie appli, lancée seule sans aucune clé »"
+      },
+      {
+        "demande": "Les robots compta (Journal, Classement) peuvent appeler cette autre adresse par un seul réglage du dépôt, sans changer de code",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : « robots compta » et « l’adresse suit MONQG_URL »"
+      },
+      {
+        "demande": "Aucun compte ouvert, aucune clé copiée, rien ne change sur Vercel tant que le réglage n'existe pas",
+        "fait": true,
+        "preuve": "Aucun compte ni clé ; tests/serveur-secours.test.js : « l’adresse suit MONQG_URL » (vide = adresse d’aujourd’hui)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Ouvrir /, /jour, /lmnp, /papiers-a-valider et chaque réécriture de vercel.json",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : chaque réécriture arrive au bon endroit"
+      },
+      {
+        "cas": "Réécriture vers une fonction avec paramètre (/api/lmnp vers /api/home?op=lmnp), paramètres de l'appel gardés",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : chaque réécriture arrive au bon endroit"
+      },
+      {
+        "cas": "Adresses /.well-known/oauth-* et /oauth/* du connecteur",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : vraie appli, lancée seule (issuer = adresse du réglage)"
+      },
+      {
+        "cas": "Chemin malveillant : /../package.json, %2e%2e, /api/_ms, /api/tri-horloge, /config/…",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : rien du dépôt ne sort"
+      },
+      {
+        "cas": "Envoi JSON, formulaire, corps vide, corps illisible",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : corps : JSON, formulaire, texte, vide, illisible, trop gros"
+      },
+      {
+        "cas": "Erreur dans une fonction",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : fonction en erreur : 500 sans détail"
+      },
+      {
+        "cas": "Aucun réglage MONQG_URL (Vercel aujourd'hui)",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : l’adresse suit MONQG_URL ; relu par les deux agents"
+      },
+      {
+        "cas": "MONQG_URL avec une barre finale, vide, ou qui n'est pas https",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : l’adresse suit MONQG_URL"
+      },
+      {
+        "cas": "Deux adresses actives en même temps",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : liste des routes sans l’horaire privé ; règle de bascule écrite dans la notice du serveur"
+      },
+      {
+        "cas": "Robots Journal et Classement sans variable de dépôt",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : robots compta : la variable du dépôt est transmise ; adresse vide = officielle"
+      },
+      {
+        "cas": "Écriture compta d'une période (registre, décisions) depuis le serveur",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : vraie appli (VERCEL=1 et ecritureComptaCoupee)"
+      },
+      {
+        "cas": "x-forwarded-for inventé par un visiteur pour essayer des mots de passe sans limite",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : adresse du visiteur : jamais celle qu’il écrit"
+      },
+      {
+        "cas": "Retour de connexion Microsoft (api/auth/callback.js : req.query et res.redirect)",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : vraie appli (callback 302) et liste des routes"
+      },
+      {
+        "cas": "Demande sans corps : POST lu par api/home.js, api/_lib.js, api/_oauth.js",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : corps vide = {}"
+      },
+      {
+        "cas": "op demandé en double, ou op ajouté à une adresse réécrite",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : chaque réécriture : l’op de la réécriture gagne"
+      },
+      {
+        "cas": "Adresse mal formée (« % » seul)",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : rien du dépôt ne sort (« % » = 400)"
+      },
+      {
+        "cas": "Travail en arrière-plan qui échoue après la réponse (waitUntil)",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : relu : unhandledRejection écrit une ligne sans détail (scripts/serveur-secours.mjs), sans test dédié"
+      },
+      {
+        "cas": "Cookies « Secure »",
+        "fait": false,
+        "raison": "se vérifie seulement au branchement chez un hébergeur ou sur le PC, pas avant une coupure de Vercel"
+      },
+      {
+        "cas": "Robots Comptes intermédiaires et Garde compta",
+        "fait": true,
+        "preuve": "tests/serveur-secours.test.js : robots compta : la variable du dépôt est transmise"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/serveur-secours.test.js : « corps » (illisible = 400)",
+      "service_sature": "délai de 300 s et notice du serveur, relus ; pas de test dédié",
+      "donnee_absente": "tests/serveur-secours.test.js : « vraie appli, lancée seule sans aucune clé »"
+    },
+    "tests": "Suite complète le 23/12/2026 sur cef9b043 : 7123 tests réussis, 0 échec, contrôles divers sortie 0",
+    "retour_arriere": "Retirer la variable de dépôt MONQG_URL, ou git revert : Vercel n’utilise pas ce serveur",
+    "controle_en_ligne": "Après la mise en ligne : l’appli répond et les robots Journal et Classement passent à l’adresse officielle, sans la variable MONQG_URL"
+  }
+}

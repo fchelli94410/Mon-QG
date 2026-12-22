@@ -15,12 +15,14 @@ export function baseLocale(/** @type {Record<string, string|undefined>} */ env) 
   return (h === 'localhost' || h === '127.0.0.1' || h.startsWith('/')) && !env.PGHOSTADDR && !env.PGSERVICE && !env.PGSERVICEFILE && !env.DATABASE_URL;
 }
 
-/** @param {string} table table du journal, relue une ligne JSON par enregistrement ; son nombre est recompté par la base */
-function relire(table) {
-  const psql = (/** @type {string} */ sql) => execFileSync('psql', ['-X', '-q', '-tA', '-v', 'ON_ERROR_STOP=1', '-c', sql],
+/** lecture seule de la base de PGHOST (réponse brute de psql) @param {string} sql */
+export const lirePsql = (sql) => execFileSync('psql', ['-X', '-q', '-tA', '-v', 'ON_ERROR_STOP=1', '-c', sql],
     { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PGOPTIONS: '-c default_transaction_read_only=on' } });
-  const lignes = psql(`select to_jsonb(t) from ${table} t`).split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  if (Number(psql(`select count(*) from ${table}`)) !== lignes.length) throw new Error('lecture partielle');
+
+/** @param {string} table table du journal, relue une ligne JSON par enregistrement ; son nombre est recompté par la base */
+export function relire(table) {
+  const lignes = lirePsql(`select to_jsonb(t) from ${table} t`).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  if (Number(lirePsql(`select count(*) from ${table}`)) !== lignes.length) throw new Error('lecture partielle');
   return lignes;
 }
 

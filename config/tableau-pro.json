@@ -69,17 +69,17 @@
     }
   ],
   "raisons": {
-    "1": "Actions reprises ou mises de côté le 22/12 sans nouvelle date prévue (22, 23, 28, 58) : dates à donner par le fil LMNP, aucune inventée.",
+    "1": "Actions 22 et 58 sans date : elles attendent les achats (23) et les cases à montant (57) ; date à donner par le fil LMNP, aucune inventée.",
     "4": "Pas encore de journal des actions (début, fin, durée prévue) : à ajouter dans la feuille de route.",
     "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",
     "6": "Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme.",
     "7": "Contrôlé par chaque relecteur de lot, pas encore par programme.",
     "8": "Tests : 0 échec vérifié par la recette ; tableau règle ↔ test pas encore construit.",
-    "10": "Rapprochement par compte et par mois : en base (robot « Journal de banque »), pas encore lu par ce tableau.",
-    "11": "Débit = crédit et 0 doublon : contrôlés en base par les robots, pas encore lus par ce tableau.",
-    "12": "Lignes de banque avec pièce ou « à prouver » : en base (base-liens), pas encore lues par ce tableau.",
-    "13": "Compteur « justes » : en base (base-liasse), historique pas encore suivi par ce tableau.",
-    "14": "Restauration de sauvegarde jamais essayée ; production et robots pas encore lus par ce tableau.",
+    "10": "Mesurée chaque nuit par le robot de sauvegarde (scripts/tableau-nuit.mjs) ; rouge tant que la copie n'est pas relue ici, ou si un mois d'un compte n'est pas rapproché (dit dans la valeur).",
+    "11": "Mesurée chaque nuit ; rouge tant que la LMNP n'a pas de journal en partie double (action 77) et que les contrôles du journal FCI ne sont pas tous justes.",
+    "12": "Mesurée chaque nuit ; rouge tant que les lignes de prêts et de comptes intermédiaires de la LMNP n'ont pas de statut de preuve ligne par ligne.",
+    "13": "Mesurée chaque nuit ; rouge tant qu'une liasse est calculée sur un journal dont une source a changé depuis (robots compta suspendus jusqu'au 05/01/2027).",
+    "14": "Mesurée chaque nuit ; rouge tant que des robots sont suspendus exprès (hébergement gratuit dépassé, jusqu'au 05/01/2027).",
     "15": "Journal des choix comptables créé le 21/12 : aucun choix n'a encore le verdict « pro » d'un relecteur expert-comptable indépendant avec son rapport, et quatre n'ont pas de source officielle écrite. Les décisions déjà tranchées dans config/decisions-ecarts.json ne sont pas encore reportées dans ce journal.",
     "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement.",
     "17": "Durée des robots mesurée par l'API GitHub seulement quand le tableau est généré avec GH_TOKEN ; le dernier passage réussi du robot Classement mesuré avant le lot « robot incrémental » durait bien plus que 10 min (journal du run 50777849203 : 85 min de travail)."
