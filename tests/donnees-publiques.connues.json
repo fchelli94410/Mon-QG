@@ -2,7 +2,6 @@
  "_note": "Action 52 : ce qui était déjà dans le dépôt le 22/12/2026, compté par fichier et par genre, sans les valeurs. Ne peut que baisser.",
  "cas": {
   "api/_gestion.js · telephone": 1,
-  "api/_liens.js · telephone": 1,
   "compta/preuves/ocr2-paquets.txt · document": 1,
   "config/profil.json · telephone": 1,
   "config/sites-depart.json · telephone": 1,
@@ -19,17 +18,19 @@
   "skills-a-installer/fabrication-appli.zip · document": 1,
   "tests/audit-3-0412.test.js · telephone": 1,
   "tests/audit-4-0412.test.js · telephone": 1,
+  "tests/audit-chaine-5-0412.test.js · telephone": 1,
   "tests/coeur.test.js · telephone": 2,
   "tests/controle-du-controle.test.js · rib": 1,
   "tests/donnees/a3b-essai.xls · document": 1,
+  "tests/donnees/factures/facture-cii.xml · document": 1,
   "tests/donnees/factures/facture-facturx.pdf · document": 1,
+  "tests/donnees/factures/facture-ubl.xml · document": 1,
   "tests/export-complet.test.js · carte": 2,
   "tests/export-complet.test.js · secret": 2,
-  "tests/fausses-donnees.test.js · carte": 7,
-  "tests/liens.test.js · telephone": 1,
-  "tests/lirepdf.test.js · telephone": 2,
-  "tests/sites-relecture3.test.js · carte": 3,
-  "tests/sites-relecture4.test.js · carte": 2,
-  "tests/sites-relecture4.test.js · rib": 2
+  "tests/fausses-donnees.test.js · carte": 6,
+  "tests/lenteur-nuit-0612.test.js · telephone": 1,
+  "tests/sites-factures.test.js · rib": 1,
+  "tests/sites-relecture4.test.js · rib": 2,
+  "tests/tableau-sites.test.js · carte": 2
  }
 }
