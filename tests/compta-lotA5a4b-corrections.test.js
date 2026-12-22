@@ -28,7 +28,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 
 // ---------- G1 ----------
 test('G1 : source de l\'immobilisation payée par l\'exploitant citée exactement, règle limitée aux comptes couverts', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-15');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-16'); // lot A-5a-5 : version suivante
   const c = CFG.contrepartie_exploitant;
   const immo = c.sources.find((/** @type {any} */ s) => s.url === 'https://l-expert-comptable.com/plan-comptable/compte-108-compte-de-l-exploitant');
   assert.ok(immo && /2183/.test(immo.dit) && /108/.test(immo.dit) && /réglé personnellement/.test(immo.dit) && immo.lu_le === '2026-12-22', 'source de l\'immobilisation');
@@ -133,8 +133,8 @@ test('M4 : le contrôle recalcule depuis les preuves, jamais depuis les entrées
   const r = acquisitionsLmnp(e);
   const o = { an: AN, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, pieces, lignes, liens, lignesGerant: [] };
   assert.deepEqual(controlerAcquisitions(r, { ...o, preuves: preuves('2026-03-05') }), []);
-  // preuves différentes de celles du calcul (relevés plus courts) : manquement
-  assert.ok(controlerAcquisitions(r, { ...o, preuves: preuves('2026-01-05') }).length > 0);
+  // preuves différentes de celles du calcul (relevés plus courts ; lot A-5a-5 : avant le 31/12, car au-delà tout est plafonné au 31/12 sans jeu N+1) : manquement
+  assert.ok(controlerAcquisitions(r, { ...o, preuves: preuves('2025-12-30') }).length > 0);
   // entrées toutes faites qui contredisent les preuves : manquement
   assert.ok(controlerAcquisitions(r, { ...o, ...complets, preuves: preuves('2026-03-05') }).length > 0);
 });

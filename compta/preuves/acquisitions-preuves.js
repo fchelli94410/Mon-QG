@@ -29,17 +29,23 @@ export function ouverturePrise(o, an, cfg) {
 /**
  * Entrées des acquisitions recalculées depuis les preuves. Jamais d'exception : preuves illisibles = tout « à prouver ».
  * @param {any} p { releves: valeur du jeu « releves », gerants: { id: valeur du jeu }, sources: sources de gérant (config), biens: ids des
- *   biens de l'entité, declarations: déclarations par bien, ouverture: { reglesBilan, fecPrec, pagePrec }, suivis?: comptes suivis (tests) }
+ *   biens de l'entité, declarations: déclarations par bien, ouverture: { reglesBilan, fecPrec, pagePrec }, suivis?: comptes suivis (tests),
+ *   relevesSuivant?: { jeu, journal } jeu « releves » de N+1 et lignes de ses relevés par empreinte, gerantsSuivants?: { id: valeur du jeu N+1 } (lot A-5a-5) }
  * @param {{ an: number, fec: any[] | null, journauxOuverture: any }} e
- * @returns {{ relevesCompletsJusquau: string | null, comptesRendusCompletsJusquau: string | null, sansGerant: boolean, ouverture: any, completude: any }}
+ * @returns {{ relevesCompletsJusquau: string | null, comptesRendusCompletsJusquau: string | null, sansGerant: boolean, ouverture: any, completude: any,
+ *   suivantes: { banque: any[], gerant: any[] } }} suivantes : mouvements de N+1 prouvés (lot A-5a-5), lus par la règle de prudence
  */
 export function entreesDesPreuves(p, { an, fec, journauxOuverture }) {
   const q = p && typeof p === 'object' && !Array.isArray(p) ? p : {};
-  const rel = q.suivis === undefined ? relevesJusquau(q.releves, an) : relevesJusquau(q.releves, an, q.suivis);
-  const cr = comptesRendusJusquau(q.gerants || {}, Array.isArray(q.sources) ? q.sources : [], an, { biens: q.biens, declarations: q.declarations });
+  // lot A-5a-5 : jeux de N+1 (relevés avec les lignes de leur journal, comptes rendus) ; leurs mouvements prouvés vont à la règle de prudence
+  const rel = q.suivis === undefined ? relevesJusquau(q.releves, an, undefined, q.relevesSuivant ?? null) : relevesJusquau(q.releves, an, q.suivis, q.relevesSuivant ?? null);
+  const cr = comptesRendusJusquau(q.gerants || {}, Array.isArray(q.sources) ? q.sources : [], an, { biens: q.biens, declarations: q.declarations }, q.gerantsSuivants ?? null);
   const o = q.ouverture && typeof q.ouverture === 'object' ? q.ouverture : {};
   let ouverture = null;
   try { ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan: Array.isArray(o.reglesBilan) ? o.reglesBilan : [], fecPrec: o.fecPrec ?? null, pagePrec: o.pagePrec ?? null }); }
   catch { ouverture = null; }
-  return { relevesCompletsJusquau: rel.date, comptesRendusCompletsJusquau: cr.date, sansGerant: cr.sans_gerant === true, ouverture, completude: { releves: rel, comptes_rendus: cr } };
+  const { lignes_suivantes: banqueSuivante, ...relSans } = rel, { lignes_suivantes: gerantSuivant, ...crSans } = cr;
+  return { relevesCompletsJusquau: rel.date, comptesRendusCompletsJusquau: cr.date, sansGerant: cr.sans_gerant === true, ouverture,
+    completude: { releves: { ...relSans, lignes_suivantes: banqueSuivante.length }, comptes_rendus: { ...crSans, lignes_suivantes: gerantSuivant.length } },
+    suivantes: { banque: banqueSuivante, gerant: gerantSuivant } };
 }

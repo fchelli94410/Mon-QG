@@ -69,6 +69,7 @@
 //    jamais le nom de la banque ; (M3) ouverture prouvée sans compte jugé par case (acquisitions-preuves.js › ouverturePrise) ;
 //    (M4) preuves : complétude et ouverture recalculées depuis les preuves (acquisitions-preuves.js › entreesDesPreuves) par le calcul
 //    et par le contrôle ; preuves ET dates (ou ouverture) toutes faites = entree-illisible.
+//  - lot A-5a-5 (acquisitions-16) : mouvements de N+1 prouvés par la complétude (jeux N+1, completude.js) lus par mouvementsInverses.
 import { createRequire } from 'node:module';
 import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
@@ -83,7 +84,7 @@ export { figer };
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-15';
+export const VERSION_ACQUISITIONS = 'acquisitions-16';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
@@ -243,9 +244,9 @@ const motsDoublePassage = (v, B, cfg) => { const metier = new Set(cfg.mots_metie
 
 /**
  * Contexte de preuve, commun au module et au contrôle : pièces, liens, lignes, actes, faits des gérants.
- * @param {{ an: number, pieces?: any[], liens?: any[], lignes?: any[], actes?: any[], lignesGerant?: any[], B: any, cfg: any }} e
+ * @param {{ an: number, pieces?: any[], liens?: any[], lignes?: any[], actes?: any[], lignesGerant?: any[], suivantes?: { banque: any[], gerant: any[] }, B: any, cfg: any }} e
  */
-function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], lignesGerant = [], B, cfg }) {
+function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], lignesGerant = [], suivantes = { banque: [], gerant: [] }, B, cfg }) {
   const ps = (pieces || []).filter((p) => p && p.cle);
   const pieceDe = new Map(ps.map((p) => [p.cle, p]));
   const lmnp = ps.filter((p) => p.domaine === 'lmnp' && Number.isSafeInteger(p.montant) && dateOk(p.date));
@@ -362,13 +363,14 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     const produit = (/** @type {any} */ bm, /** @type {any} */ t, /** @type {boolean} */ classe, /** @type {any} */ m) => classe && !!bien && bm === bien && !vendeur(t)
       && loyer(t, m, achat, facture);
     /** @type {Set<string>} */ const r = new Set();
-    for (const b of lignes || []) {
+    // lot A-5a-5 : lignes de banque et faits des gérants de N+1 prouvés par la complétude (suivantes), lus comme ceux de l'exercice
+    for (const b of [...(lignes || []), ...suivantes.banque]) {
       if (!b || !porte(b.date)) continue;
       const m = montantLu(b.montant), bm = B.idDe(b.bien);
       if ((m != null && m <= 0) || ecarte(bm, b.libelle, b.pcg) || produit(bm, b.libelle, m != null && commence(b.pcg, MI.produits_comptes), m)) continue;
       r.add(m == null ? R('remboursement-montant-illisible') : R('remboursement-possible'));
     }
-    for (const g of lignesGerant || []) {
+    for (const g of [...(lignesGerant || []), ...suivantes.gerant]) {
       // lot A-5a-2a2d (MOYEN) : totaux du compte rendu (classes de totaux du lecteur gerant.js) jamais des mouvements
       if (!g || !porte(g.date) || MI.classes_totaux_gerant.includes(g.classe)) continue;
       const m = Number.isSafeInteger(g.montant) ? g.montant : null, bm = B.idDe(g.bien);
@@ -488,7 +490,8 @@ export function acquisitionsLmnp(e) {
   const lignes = lire(lignesBrut, []), pieces = lire(piecesBrut, []), liens = lire(liensBrut, []), lignesGerant = lire(gerantBrut, []);
   // M4 : preuves données = complétude et ouverture recalculées ici ; preuves ET entrées toutes faites = ambigu (entree-illisible)
   const ambigu = preuves !== undefined && [relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouvBrut].some((v) => v !== undefined);
-  if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut } = entreesDesPreuves(lire(preuves, null), { an, fec, journauxOuverture }));
+  /** @type {{ banque: any[], gerant: any[] }} */ let suivantes = { banque: [], gerant: [] };
+  if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut, suivantes } = entreesDesPreuves(lire(preuves, null), { an, fec, journauxOuverture }));
   const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg, fecComplet, lire(ouvBrut, null));
   if (ambigu) F.raisons.push(R('entree-illisible'));
   if (illisible) F.raisons.push(R('entree-illisible'));
@@ -508,7 +511,7 @@ export function acquisitionsLmnp(e) {
   /** @type {Map<string, number[]>} */ const terrainsDu = new Map();
   // correction de la 1re relecture du lot A-5a-2a2b (report) : somme NETTE des crédits 211 du bien
   for (const l of [...F.debits, ...F.credits]) if (commence(l.compte, cfg.comptes_terrain)) { const b = B.duLibelle(l.libelle); if (b) terrainsDu.set(b, [...(terrainsDu.get(b) || []), l.debit - l.credit]); }
-  const P = contextePreuve({ an, pieces, liens, lignes, actes: lesActes, lignesGerant, B, cfg });
+  const P = contextePreuve({ an, pieces, liens, lignes, actes: lesActes, lignesGerant, suivantes, B, cfg });
   // lot A-5a-4 : comptes suivis de l'entité ouverts pendant l'exercice (contrepartie_exploitant.comptes_suivis, lus en config, jamais en dur)
   const cs108 = (cfg.contrepartie_exploitant || {}).comptes_suivis || {};
   // correction de la 1re relecture (FAIBLE) : id du compte (compta_lignes.compte), jamais le nom de la banque (partagé entre entités)

@@ -103,12 +103,13 @@ const jeuB = (an, n) => ({ a_prouver: Array.from({ length: 12 - n }, (_, i) => (
 const jeuF = () => ({ a_prouver: [], lignes: [{ periode: String(AN), montant: 5 }] }); // inventé
 const N = { gp: jeuP(AN, 12), gb: jeuB(AN, 12), fa: jeuF() };
 const couvSansAnnuel = { biens: ['bx', 'by'], declarations: { bx: { sources: ['gp'] }, by: { sources: ['gb'] } } };
+const srcM = srcG.slice(0, 2); // sources mensuelles seulement (toute source de la config est exigée)
 const couv = { biens: ['bx', 'by'], declarations: { bx: { sources: ['gp', 'fa'] }, by: { sources: ['gb'] } } };
 
 test('A-5a-5 : comptes rendus N+1 chaînés depuis décembre = prouvés jusqu\'au dernier mois chaîné, la plus petite des sources', () => {
-  assert.equal(comptesRendusJusquau(N, srcG, AN, couvSansAnnuel).date, '2025-12-31', 'sans jeu N+1');
+  assert.equal(comptesRendusJusquau(N, srcM, AN, couvSansAnnuel).date, '2025-12-31', 'sans jeu N+1');
   const s = { gp: jeuP(AN + 1, 2, 1012), gb: jeuB(AN + 1, 3) }; // report de janvier = solde de décembre (1000 + 12, inventé)
-  const x = comptesRendusJusquau(N, srcG, AN, couvSansAnnuel, s);
+  const x = comptesRendusJusquau(N, srcM, AN, couvSansAnnuel, s);
   assert.equal(x.date, '2026-02-28', x.raison);
   assert.deepEqual(x.par_source, { gp: '2026-02-28', gb: '2026-03-31' });
   assert.deepEqual(x.lignes_suivantes.map((/** @type {any} */ l) => l.fait).filter(Boolean).sort(), ['b2026-1', 'b2026-2', 'b2026-3', 'g2026-1', 'g2026-2']);
@@ -127,13 +128,13 @@ test('A-5a-5 : comptes rendus N+1 non prouvés = date de l\'exercice', () => {
     'jeu N+1 absent': [{ gp: jeuP(AN + 1, 2, 1012) }, 'gb', '2025-12-31'],
   };
   for (const [nom, [s, src, d]] of Object.entries(cas)) {
-    const x = comptesRendusJusquau(N, srcG, AN, couvSansAnnuel, /** @type {any} */ (s));
+    const x = comptesRendusJusquau(N, srcM, AN, couvSansAnnuel, /** @type {any} */ (s));
     assert.equal(x.par_source[/** @type {string} */ (src)], d, nom);
   }
   // exercice non prouvé : N+1 ne le remplace jamais
-  assert.equal(comptesRendusJusquau({ ...N, gb: null }, srcG, AN, couvSansAnnuel, { gp: jeuP(AN + 1, 2, 1012), gb: jeuB(AN + 1, 3) }).date, null);
+  assert.equal(comptesRendusJusquau({ ...N, gb: null }, srcM, AN, couvSansAnnuel, { gp: jeuP(AN + 1, 2, 1012), gb: jeuB(AN + 1, 3) }).date, null);
   // lignes N+1 rendues seulement pour les mois prouvés
-  const x = comptesRendusJusquau(N, srcG, AN, couvSansAnnuel, { gp: jeuP(AN + 1, 2, 1012), gb: { ...jeuB(AN + 1, 3), a_prouver: [{ doc: 'd', periode: '2026-02', raison: 'deux comptes rendus' }] } });
+  const x = comptesRendusJusquau(N, srcM, AN, couvSansAnnuel, { gp: jeuP(AN + 1, 2, 1012), gb: { ...jeuB(AN + 1, 3), a_prouver: [{ doc: 'd', periode: '2026-02', raison: 'deux comptes rendus' }] } });
   assert.deepEqual(x.lignes_suivantes.map((/** @type {any} */ l) => l.fait).filter(Boolean).sort(), ['b2026-1', 'g2026-1', 'g2026-2']);
 });
 
@@ -165,7 +166,9 @@ test('A-5a-5 : acquisitions — un crédit de N+1 (prouvé par le jeu N+1) au no
   // même sans mot du vendeur : une ligne N+1 n'a ni bien ni classement, elle n'est jamais écartée
   s.journal.bx = [{ rang: 1, date_op: '2026-02-10', montant: 1, libelle: 'VIR' }]; // inventé
   assert.ok(par(acquisitionsLmnp({ ...e0, preuves: preuves(s) }), 'f1').raisons.includes('remboursement-possible'));
-  assert.deepEqual(controlerAcquisitions(r, { ...e0, preuves: preuves(s) }).length > 0, true, 'contrôle : entrées différentes = manquement');
+  // contrôle : recalcul sur les mêmes preuves = conforme ; sans le jeu N+1 = manquement
+  assert.deepEqual(controlerAcquisitions(r, { ...e0, preuves: preuves(s) }), []);
+  assert.ok(controlerAcquisitions(r, { ...e0, preuves: preuves(null) }).length > 0, 'contrôle sans le jeu N+1 = manquement');
 });
 
 test('A-5a-5 : acquisitions — un fait de gérant de N+1 au crédit (mois prouvé) bloque (remboursement-gerant-possible)', () => {
