@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-3a2",
+  "objet": "Cause possible de l'écart 350, statut de l'IS et compte d'IS lus",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0f79055fc8824884a9f61f033ff1ddd82a311149",
+  "relu": "aa6c87959a7dacae480fe4d6806fdd521413e7cd",
+  "rapport": "docs/lots/LOT-chelsyC2-3a2-relecture.md",
+  "rapport_sha256": "deb76347eb5a40cca29aaf28439d08d294e48d26c93004a88345ef2b948eed72"
+}
