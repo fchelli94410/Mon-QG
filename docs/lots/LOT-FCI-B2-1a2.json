@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-1a2",
+  "objet": "inventaire 32 bis étendu aux pièces OD du cabinet",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent relecteur indépendant a63b1e9c353242f32 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "839cad17f727ddd5ca8c529aa42dcacc1aae4782",
+  "relu": "759e2b4b3bc336c330349dcb8dadb3ec67f3afe7",
+  "rapport": "docs/lots/LOT-FCI-B2-1a2-relecture.md",
+  "rapport_sha256": "c881d2b68daa62844d92d7370b38357d709523689d1ccda3962c4ee95cce24f9"
+}
