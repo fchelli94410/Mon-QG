@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a2c",
+  "objet": "Solde du journal à chaque arrêté de relevé (option arretes) ; raison du coupon 764000",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents a958df62820769dbe et aff19120f44b850a8 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a0a18c728adee868f1c299f5a6c60c322e47baa7",
+  "relu": "b35c5a24a8bbd57894423f7ca2ffe5413df0a861",
+  "rapport": "docs/lots/LOT-FCI-B3-78a2c-relecture.md",
+  "rapport_sha256": "efa520a2a3935f5c78eabad17def0d720c144ee8672486c647a01e1d7d02a522"
+}

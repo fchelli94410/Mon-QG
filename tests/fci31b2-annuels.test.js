@@ -235,7 +235,7 @@ test('FCI31b2-11 : clés des jeux de documents dans le classement (un jeu change
   const a = e('jeu:d1'), b = e('jeu:d2');
   assert.notEqual(a.jeu[0], b.jeu[0]);
   assert.equal(a.jeu[1].compteurs.reliee_par_total, 4);
-  assert.equal(a.jeu[1].version_code, 'banque-entite-8'); // lot FCI-31c-1 : famille 1 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
+  assert.equal(a.jeu[1].version_code, 'banque-entite-9'); // lot C2-2c7 : famille 6 ; lot FCI-31c-1 : famille 1 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
 });
 
 test('FCI31b2-12 : MOYEN 31a-1 (groupe ambigu pris) et 31a-2 (annulation au début des relevés lus)', () => {

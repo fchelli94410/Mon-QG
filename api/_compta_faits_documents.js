@@ -32,6 +32,7 @@ import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/
 import { faitsReleveCessions, lectureCessions, VERSION_CESSIONS } from '../compta/faits/releve-cessions.js';
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
+import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 import { controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
@@ -93,7 +94,12 @@ export const LECTEURS = {
   // lot FCI-B2-3-3a-2 : rapport spécial des conventions d'une société liée ; un document par société (clé = dénomination imprimée)
   'rapport-conventions': { version: VERSION_CONVENTIONS, type: 'rapport-conventions', faits: faitsRapportConventions, lecture: lectureConventions, nom: () => [],
     // lot B2-3-5a : nombres d'intérêts lus et à prouver (sans nom ni montant), additionnés dans la réponse et le journal du robot
-    plus: (lu) => ({ denomination: lu.denomination, interets: lu.interets.length, interets_a_prouver: lu.interetsAProuver.length }), annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.denomination }
+    plus: (lu) => ({ denomination: lu.denomination, interets: lu.interets.length, interets_a_prouver: lu.interetsAProuver.length }), annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.denomination },
+  // lot C2-2c7 : avenant d'une convention de loyer (couverture « contrat ») : touche l'exercice dès que sa date d'effet imprimée y est
+  // atteinte (aucune fin imprimée) ; deux avenants contrôlés qui touchent le même exercice = « en double » (aucun ne prouve)
+  'convention-loyer': { version: VERSION_CONVENTION_LOYER, type: 'convention-loyer', faits: faitsConventionLoyer, lecture: lectureConventionLoyer, nom: () => [],
+    plus: (lu) => ({ effet: lu.effet, signe: lu.signe }), annee: (lu, an) => (lu.effet && lu.effet <= `${an}-12-31` ? String(an) : null),
+    couvre: (lu, an) => !!lu.effet && lu.effet <= `${an}-12-31` }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];

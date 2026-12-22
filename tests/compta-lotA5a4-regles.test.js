@@ -96,7 +96,7 @@ test('A-5a-4 (2) : ouverture prouvée égale à la clôture de l\'an dernier = p
   assert.equal(r.journal_ouverture.prouve, true);
   assert.deepEqual(controlerAcquisitions(r, { an: AN, fec, journauxOuverture: jo, ouverture: ouvPreuve(), biens, quotePart: [], actes: [], fecComplet: true, ...complets, pieces, lignes, liens, lignesGerant: [] }), []);
   // statut « prouve » (au centime) aussi
-  assert.ok(!acquisitionsLmnp({ ...b2, journauxOuverture: jo, ouverture: ouvPreuve({ statut: 'prouve' }) }).raisons.includes('journal-ouverture-absent'));
+  assert.ok(!acquisitionsLmnp({ ...b2, journauxOuverture: jo, ouverture: ouvPreuve({ statut: 'lu-cabinet' }) }).raisons.includes('journal-ouverture-absent'));
   assert.ok(CFG.ouverture_prouvee && typeof CFG.ouverture_prouvee.source === 'object' && /^https:\/\//.test(CFG.ouverture_prouvee.source.url));
 });
 
@@ -113,12 +113,12 @@ test('A-5a-4 (2) : ouverture non prouvée (statut, exercice, version, raisons, �
 
 test('A-5a-4 (2) : ouverture égale à l\'euro seulement = ligne du 01/01 hors journaux d\'ouverture sous la tolérance à prouver', () => {
   assert.equal(CFG.ouverture_prouvee.statuts['egal-euro'], 100);
-  assert.equal(CFG.ouverture_prouvee.statuts.prouve, 0);
+  assert.equal(CFG.ouverture_prouvee.statuts['lu-cabinet'], 0); // lot A-57 : « prouve » n'est plus produit par l'ouverture
   const petit = { cle: 'fp', journal: 'OD', date: '2025-01-01', compte: '218430', libelle: 'GRUMPF', debit: 99, credit: 0, ecriture: 'ep' }; // inventé
   const r = acquisitionsLmnp({ ...b2, fec: [...fec, petit], journauxOuverture: jo, ouverture: ouvPreuve() });
   assert.ok(raisons(r, 'fp').includes('a-nouveau-sous-tolerance'));
   assert.ok(!raisons(r, 'f5').includes('a-nouveau-sous-tolerance'), 'montant au-dessus de la tolérance');
-  const rc = acquisitionsLmnp({ ...b2, fec: [...fec, petit], journauxOuverture: jo, ouverture: ouvPreuve({ statut: 'prouve' }) });
+  const rc = acquisitionsLmnp({ ...b2, fec: [...fec, petit], journauxOuverture: jo, ouverture: ouvPreuve({ statut: 'lu-cabinet' }) });
   assert.ok(!raisons(rc, 'fp').includes('a-nouveau-sous-tolerance'), 'au centime : aucune tolérance');
 });
 

@@ -43,8 +43,8 @@ test('57 : ouverture = clôture du FEC de l\'an dernier, compte par compte au ce
   assert.equal(r.source, 'fec-precedent');
   assert.equal(r.compteurs.comptes, 5);
   assert.equal(r.compteurs.egaux_centime, 5, JSON.stringify(r.comptes));
-  assert.equal(r.statut, 'prouve');
-  assert.ok(r.comptes.every((/** @type {any} */ c) => c.statut === 'egal-centime' && c.raison === null));
+  assert.equal(r.statut, 'lu-cabinet'); // lot A-57 : le FEC du cabinet seul n'est jamais une preuve
+  assert.ok(r.comptes.every((/** @type {any} */ c) => c.statut === 'lu-cabinet' && c.raison === 'lu-cabinet'));
 });
 
 test('57 (bloquant) : un centime de différence = écart listé avec sa cause, jamais égal', () => {
@@ -300,13 +300,13 @@ test('57 (relecture A-5a-1a, MOYEN) : comparaison par compte ET tiers quand le F
   assert.deepEqual(e.map((/** @type {any} */ c) => [c.tiers, c.raison]).sort(), [['C1', 'absent-ouverture'], ['C2', 'absent-ouverture']]);
   // tiers repris à l'identique : prouvé au centime par tiers
   const ok = aNouveauxLmnp({ ...base, fec: [...AN_OK.map((l) => avec(l, null)), avec(fecL('AN', '411000', 500, 0), 'C1'), avec(fecL('AN', '411000', 0, 500), 'C2')], fecPrec: prec }); // inventé
-  assert.equal(ok.statut, 'prouve', JSON.stringify(ok.comptes));
+  assert.equal(ok.statut, 'lu-cabinet', JSON.stringify(ok.comptes)); // lot A-57
   // FEC de l'exercice sans champ tiers : périmètre « compte » écrit, le compte à tiers n'est jamais égal
   const sans = aNouveauxLmnp({ ...base, fec: AN_OK, fecPrec: prec });
   assert.equal(sans.perimetre, 'compte'); assert.equal(sans.statut, 'a-prouver');
   const c = sans.comptes.find((/** @type {any} */ x) => x.compte === '411000');
   assert.equal(c.statut, 'a-prouver'); assert.equal(c.raison, 'tiers-non-compares');
-  assert.equal(sans.comptes.filter((/** @type {any} */ x) => x.statut === 'egal-centime').length, 5);
+  assert.equal(sans.comptes.filter((/** @type {any} */ x) => x.statut === 'lu-cabinet').length, 5); // lot A-57
 });
 
 test('57 (relecture A-5a-1a, FAIBLE) : FEC de l\'an dernier illisible = « à prouver » avec sa raison, jamais une exception', async () => {
@@ -383,7 +383,7 @@ test('calcul depuis la base : FEC de l\'an dernier, jeu « nuits » et pages du 
     faitsDuDoc: async () => FAITS_PREC
   };
   const r = await finLmnpBase({ fx, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
-  assert.equal(r.ouverture.source, 'fec-precedent'); assert.equal(r.ouverture.statut, 'prouve');
+  assert.equal(r.ouverture.source, 'fec-precedent'); assert.equal(r.ouverture.statut, 'lu-cabinet'); // lot A-57
   // lot A-5a-1c2 (MOYEN de sa relecture) : sans indicateur de banque complète, jamais « aucune-cession »
   assert.equal(r.cessions.statut, 'a-prouver'); assert.deepEqual(r.cessions.raisons, ['fec-non-complet', 'banque-non-complete']); assert.equal(r.cessions.juge.lu, false);
   // lot A-5a-1e : banqueComplete lu dans le jeu « releves » complet ; fecComplet jamais prouvé (aucun contrôle de complétude du FEC) :

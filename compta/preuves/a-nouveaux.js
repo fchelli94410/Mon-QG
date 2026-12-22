@@ -30,6 +30,12 @@
 //  - lot A-5a-1e (FAIBLE de la relecture du lot A-5a-1d3) : compte de classe 6 ou 7 au journal illisible listé « a-prouver » ;
 //    montant illisible : ouverture (ou clôture de l'an dernier) affichée du compte, et ouverture_euros de ses cases possibles = null,
 //    jamais une somme partielle ;
+//  - lot A-57 (22/12/2026, REFERENCE règles 4 à 7) : le FEC et la liasse de l'an dernier sont des papiers du cabinet, comparés,
+//    jamais une preuve à eux seuls : compte égal au centime au FEC de l'an dernier = « lu-cabinet » (plus « egal-centime », et
+//    l'ouverture plus « prouve ») ; la page 2033-A de la plaquette de l'an dernier (bilan déposé) est comparée case par case à
+//    l'euro dès qu'elle est lue, même quand le FEC de l'an dernier est rangé (case égale : raison « lu-cabinet ») ; compte de
+//    trésorerie (classe 5) : son juge est le solde des relevés de banque au dernier jour de l'an dernier, non codé (aucun lien compte
+//    du plan ↔ compte de banque en config) : « à prouver » (« tresorerie-sans-banque »), jamais égal par le cabinet seul ;
 //  - aucun juge lu = « à prouver » ; jamais une valeur supposée. Piège connu (ancienne liasseIS) : les à-nouveaux ne sont jamais
 //    des acquisitions de l'exercice (case 182) : ce module ne touche qu'au bilan d'ouverture.
 import { createRequire } from 'node:module';
@@ -57,7 +63,7 @@ const RANG = ['montant-illisible', 'journal-illisible', 'fec-ligne-non-datee', '
  *   { compte_fec, champs: { debit, credit } } ; pagePrec : texte « -layout » de la page 2033-A de la plaquette de l'an dernier
  */
 export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec = null, pagePrec = null }) {
-  const vide = (/** @type {string} */ r, /** @type {Iterable<string>} */ autres = []) => ({ version: VERSION_OUVERTURE, an, source: null, perimetre: null, statut: 'a-prouver', raisons: [...new Set([r, ...autres])], comptes: [], cases: [], ecarts: [], compteurs: compter([], []) });
+  const vide = (/** @type {string} */ r, /** @type {Iterable<string>} */ autres = []) => ({ version: VERSION_OUVERTURE, an, source: null, perimetre: null, statut: 'a-prouver', raisons: [...new Set([r, ...autres])], juges: [], comptes: [], cases: [], ecarts: [], compteurs: compter([], []) });
   if (!Array.isArray(fec)) return vide('fec-exercice-absent');
   // lot A-5a-1d3 (remplace A-5a-1c3) : lignes lues par la lecture stricte compta/preuves/ligne-fec.js › lireLigneFec (journal trimé en
   // majuscules des deux côtés, compte trimé de 3 chiffres au moins, date réelle, montants entiers) ; rien n'est ignoré en silence
@@ -121,6 +127,35 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
   else if (precLus.length) {
     try { clotPrec = aNouveauxDuFec(precLus); } catch { raisons.add('fec-precedent-illisible'); }
   }
+  // lot A-57 : bilan déposé de l'an dernier (page 2033-A) comparé case par case dès qu'il est lu, FEC de l'an dernier rangé ou non
+  /** @type {Map<string, string>} */ const caseDe = new Map();
+  const liasseLue = typeof pagePrec === 'string' && /2033-A-SD/.test(pagePrec);
+  if (liasseLue) {
+    const jA = lireLignesCodes(pagePrec, RANGEES_ACTIF), jP = lireColonnes(pagePrec, CODES_PASSIF);
+    /** @type {Record<string, { debit: number, credit: number, lib: string }>} */ const pourClasser = {};
+    // un compte par clé (le bloc du résultat prend son 1er numéro : même case 136 pour 120 et 129)
+    for (const [k, o] of ouverts) pourClasser[k === '12' ? [...o.comptes].sort()[0] : k] = { debit: o.solde > 0 ? o.solde : 0, credit: o.solde < 0 ? -o.solde : 0, lib: '' };
+    const cl = classer(pourClasser, reglesBilan, (n) => /^[1-5]/.test(n));
+    for (const [cs, d] of Object.entries(cl.details)) for (const x of /** @type {any[]} */ (d)) caseDe.set(cleCompte(x.num), cs);
+    const lu = (/** @type {string} */ k) => (CASES_PASSIF.includes(k) ? jP : jA);
+    casesDe = (k) => {
+      /** @type {Set<string>} */ const s = new Set(caseDe.has(k) ? [String(caseDe.get(k))] : []);
+      const n = k === '12' ? [...((ouverts.get('12') || { comptes: new Set(['120']) }).comptes)].sort()[0] : k;
+      for (const [debit, credit] of [[1, 0], [0, 1]]) for (const cs of Object.keys(classer({ [n]: { debit, credit, lib: '' } }, reglesBilan, (m) => /^[1-5]/.test(m)).centimes)) s.add(cs);
+      return [...s].sort();
+    };
+    /** @type {Map<string, string>} */ const casesTouchees = new Map();
+    for (const [k, r] of touches) for (const cs of casesDe(k)) toucher(casesTouchees, cs, r);
+    for (const k of [...CASES_ACTIF, ...CASES_PASSIF]) {
+      const calc = k in cl.centimes ? euros(cl.centimes[k]) : null, j = lu(k), ill = casesTouchees.get(k);
+      const illisible = j.illisibles.includes(k) || !(k in j.cases), juge = illisible ? null : j.cases[k];
+      if (calc === null && !illisible && !ill && juge === 0) continue; // case illisible : toujours « à prouver » (relecture 1)
+      const egal = !illisible && !ill && (calc ?? 0) === juge; // lot A-57 : case égale = « lu-cabinet » (papier du cabinet, pas une preuve)
+      const raison = illisible ? 'case-illisible' : ill || (egal ? 'lu-cabinet' : calc === null || calc === 0 ? 'absent-ouverture' : 'ecart-montant');
+      cases.push({ case: k, ouverture_euros: ill === 'montant-illisible' ? null : calc ?? 0, juge_euros: juge, statut: illisible || ill ? 'a-prouver' : egal ? 'egal-euro' : 'ecart', raison,
+        ...(!egal && !illisible && !ill ? { ecart_euros: (calc ?? 0) - /** @type {number} */ (juge) } : {}) });
+    }
+  }
   if (clotPrec) {
     source = 'fec-precedent';
     // tiers : comparés seulement si chaque ligne d'ouverture de l'exercice porte le champ aux_num (lu du FEC)
@@ -146,35 +181,12 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
       if (a === 0 && b === 0 && !sansTiers && !ill) continue;
       const tiers = /** @type {any} */ (o || p).tiers, base = { compte: k, ...(tiers ? { tiers } : {}), comptes: o ? [...o.comptes].sort() : [], ouverture: vu(k, a), cloture_precedente: precIll.has(k) ? null : b };
       if (ill) { comptes.push({ ...base, statut: 'a-prouver', raison: touches.get(k) }); continue; }
-      const raison = a !== b ? (!o || a === 0 ? 'absent-ouverture' : !p || b === 0 ? 'absent-cloture' : 'ecart-montant') : sansTiers ? 'tiers-non-compares' : null;
-      comptes.push({ ...base, statut: a !== b ? 'ecart' : raison ? 'a-prouver' : 'egal-centime', raison, ...(a !== b ? { ecart: a - b } : {}) });
+      // lot A-57 : égal au centime = « lu-cabinet » (FEC du cabinet, jamais une preuve seul) ; trésorerie : juge = banque, non codé
+      const raison = a !== b ? (!o || a === 0 ? 'absent-ouverture' : !p || b === 0 ? 'absent-cloture' : 'ecart-montant') : /^5/.test(k) ? 'tresorerie-sans-banque' : sansTiers ? 'tiers-non-compares' : 'lu-cabinet';
+      comptes.push({ ...base, statut: a !== b ? 'ecart' : raison === 'lu-cabinet' ? 'lu-cabinet' : 'a-prouver', raison, ...(a !== b ? { ecart: a - b } : {}) });
     }
-  } else if (typeof pagePrec === 'string' && /2033-A-SD/.test(pagePrec)) {
+  } else if (liasseLue) {
     source = 'liasse-precedente'; perimetre = 'case';
-    const jA = lireLignesCodes(pagePrec, RANGEES_ACTIF), jP = lireColonnes(pagePrec, CODES_PASSIF);
-    /** @type {Record<string, { debit: number, credit: number, lib: string }>} */ const pourClasser = {};
-    // un compte par clé (le bloc du résultat prend son 1er numéro : même case 136 pour 120 et 129)
-    for (const [k, o] of ouverts) pourClasser[k === '12' ? [...o.comptes].sort()[0] : k] = { debit: o.solde > 0 ? o.solde : 0, credit: o.solde < 0 ? -o.solde : 0, lib: '' };
-    const cl = classer(pourClasser, reglesBilan, (n) => /^[1-5]/.test(n));
-    /** @type {Map<string, string>} */ const caseDe = new Map();
-    for (const [cs, d] of Object.entries(cl.details)) for (const x of /** @type {any[]} */ (d)) caseDe.set(cleCompte(x.num), cs);
-    const lu = (/** @type {string} */ k) => (CASES_PASSIF.includes(k) ? jP : jA);
-    casesDe = (k) => {
-      /** @type {Set<string>} */ const s = new Set(caseDe.has(k) ? [String(caseDe.get(k))] : []);
-      const n = k === '12' ? [...((ouverts.get('12') || { comptes: new Set(['120']) }).comptes)].sort()[0] : k;
-      for (const [debit, credit] of [[1, 0], [0, 1]]) for (const cs of Object.keys(classer({ [n]: { debit, credit, lib: '' } }, reglesBilan, (m) => /^[1-5]/.test(m)).centimes)) s.add(cs);
-      return [...s].sort();
-    };
-    /** @type {Map<string, string>} */ const casesTouchees = new Map();
-    for (const [k, r] of touches) for (const cs of casesDe(k)) toucher(casesTouchees, cs, r);
-    for (const k of [...CASES_ACTIF, ...CASES_PASSIF]) {
-      const calc = k in cl.centimes ? euros(cl.centimes[k]) : null, j = lu(k), ill = casesTouchees.get(k);
-      const illisible = j.illisibles.includes(k) || !(k in j.cases), juge = illisible ? null : j.cases[k];
-      if (calc === null && !illisible && !ill && juge === 0) continue; // case illisible : toujours « à prouver » (relecture 1)
-      const raison = illisible ? 'case-illisible' : ill || (calc === juge ? null : calc === null || calc === 0 ? 'absent-ouverture' : 'ecart-montant');
-      cases.push({ case: k, ouverture_euros: ill === 'montant-illisible' ? null : calc ?? 0, juge_euros: juge, statut: illisible || ill ? 'a-prouver' : raison ? 'ecart' : 'egal-euro', raison,
-        ...(raison && !illisible && !ill ? { ecart_euros: (calc ?? 0) - /** @type {number} */ (juge) } : {}) });
-    }
     const etatCase = new Map(cases.map((c) => [c.case, c]));
     /** @type {Map<string, number>} */ const nbParCase = new Map(); // comptes d'ouverture non nuls par case
     for (const [k, o] of ouverts) { const cs = caseDe.get(k); if (o.solde !== 0 && cs) nbParCase.set(cs, (nbParCase.get(cs) || 0) + 1); }
@@ -183,8 +195,9 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
       const cs = caseDe.get(k), c = cs ? etatCase.get(cs) : null;
       if (touches.has(k)) { comptes.push({ compte: k, comptes: [...o.comptes].sort(), ouverture: vu(k, o.solde), ...casesTouche(k), statut: 'a-prouver', raison: touches.get(k) }); continue; }
       const plusieurs = !!cs && (nbParCase.get(cs) || 0) > 1; // des comptes d'une même case peuvent se compenser
-      const statut = !c ? 'a-prouver' : c.statut === 'egal-euro' ? (plusieurs ? 'juge-par-case' : 'egal-euro') : c.statut;
-      const raison = !cs ? 'compte-sans-case' : !c ? 'case-illisible' : c.statut === 'egal-euro' ? (plusieurs ? 'plusieurs-comptes-par-case' : 'centime-non-prouvable') : c.raison;
+      const tres = /^5/.test(k) && !!c && c.statut === 'egal-euro'; // lot A-57 : trésorerie, juge = banque (non codé)
+      const statut = !c || tres ? 'a-prouver' : c.statut === 'egal-euro' ? (plusieurs ? 'juge-par-case' : 'egal-euro') : c.statut;
+      const raison = !cs ? 'compte-sans-case' : !c ? 'case-illisible' : tres ? 'tresorerie-sans-banque' : c.statut === 'egal-euro' ? (plusieurs ? 'plusieurs-comptes-par-case' : 'centime-non-prouvable') : c.raison;
       comptes.push({ compte: k, comptes: [...o.comptes].sort(), ouverture: o.solde, case: cs || null, statut, raison });
     }
   } else {
@@ -208,14 +221,17 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
     ...cases.filter((c) => c.statut === 'ecart').map((c) => ({ case: c.case, raison: c.raison, cause: `case ${c.case} : ${CFG.raisons[String(c.raison)]}` }))];
   const tous = [...comptes, ...cases];
   if (!tous.length) raisons.add('aucun-solde-juge'); // relecture 1 : rien de jugé = rien de prouvé
+  // lot A-57 : jamais « prouve » : au mieux « lu-cabinet » (FEC de l'an dernier au centime), sinon « egal-euro » (liasse seule)
   const statut = tous.some((x) => x.statut === 'ecart') ? 'ecart' : raisons.size || tous.some((x) => x.statut === 'a-prouver') ? 'a-prouver'
-    : tous.some((x) => x.statut === 'egal-euro' || x.statut === 'juge-par-case') ? 'egal-euro' : 'prouve';
-  return { version: VERSION_OUVERTURE, an, source, perimetre, regle: CFG.regle, statut, raisons: [...raisons], comptes, cases, ecarts, compteurs: compter(comptes, cases) };
+    : source === 'fec-precedent' ? 'lu-cabinet' : 'egal-euro';
+  const juges = [...(source === 'fec-precedent' ? [source] : []), ...(liasseLue ? ['liasse-precedente'] : [])];
+  return { version: VERSION_OUVERTURE, an, source, juges, perimetre, regle: CFG.regle, statut, raisons: [...raisons], comptes, cases, ecarts, compteurs: compter(comptes, cases) };
 }
 
 /** compteurs N/N @param {any[]} comptes @param {any[]} cases */
 function compter(comptes, cases) {
   const n = (/** @type {any[]} */ l, /** @type {string} */ s) => l.filter((x) => x.statut === s).length;
-  return { comptes: comptes.length, egaux_centime: n(comptes, 'egal-centime'), egaux_euro: n(comptes, 'egal-euro'), juges_par_case: n(comptes, 'juge-par-case'), ecarts: n(comptes, 'ecart'), a_prouver: n(comptes, 'a-prouver'),
+  // lot A-57 : prouves = 0 : aucun juge de preuve (relevé de banque, pièce) n'est codé pour l'ouverture ; egaux_centime = « lu-cabinet »
+  return { comptes: comptes.length, prouves: 0, egaux_centime: n(comptes, 'lu-cabinet'), egaux_euro: n(comptes, 'egal-euro'), juges_par_case: n(comptes, 'juge-par-case'), ecarts: n(comptes, 'ecart'), a_prouver: n(comptes, 'a-prouver'),
     cases: cases.length, cases_egales: n(cases, 'egal-euro'), cases_ecarts: n(cases, 'ecart'), cases_a_prouver: n(cases, 'a-prouver') };
 }
