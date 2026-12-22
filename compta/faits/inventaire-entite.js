@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-7';
+export const VERSION_INVENTAIRE = 'inventaire-entite-8';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -40,7 +40,9 @@ export const RAISONS_INVENTAIRE = {
   soldePiece: (/** @type {string} */ etat, /** @type {string} */ piece, /** @type {string} */ fouille) => etat === 'trouvee'
     ? `pièce trouvée, non lue (preuve du solde à faire, action 32 quater) : ${piece}`
     : etat === 'lue' ? `pièce lue, solde non encore prouvé (action 32 quater) : ${piece}`
-    : etat === 'a-verifier' ? `pièce à vérifier (fouille du ${fouille}) : ${piece}` : `pièce introuvable (fouille du ${fouille}) : ${piece}`,
+    : etat === 'a-verifier' ? `pièce à vérifier (fouille du ${fouille || 'date non notée'}) : ${piece}`
+    : etat === 'introuvable' ? `pièce introuvable (fouille du ${fouille || 'date non notée'}) : ${piece}`
+    : `état de pièce « ${etat} » non reconnu dans le réglage (lot B2-3-2c : jamais lu comme « introuvable »)`,
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
 };
 
