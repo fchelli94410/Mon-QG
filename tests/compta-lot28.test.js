@@ -86,7 +86,7 @@ const ECARTS = {
   ],
 };
 const JUGE = { texte: PAGE(BASE), fichier: 'x.pdf', sha256: 'f'.repeat(64), accuse: 'accusé fictif' };
-const base = (/** @type {any} */ o = {}) => liasse2033B({ an: 2025, fec: FEC, ecarts: ECARTS, verdicts: [{ ligne: 'b1', verdict: 'reliee' }, { ligne: 'b2', verdict: 'reliee' }],
+const base = (/** @type {any} */ o = {}) => liasse2033B({ an: 2025, fec: FEC, ecarts: ECARTS, verdicts: [{ ligne: 'b1', verdict: 'reliee', montant_ocr: false }, { ligne: 'b2', verdict: 'reliee', montant_ocr: false }],
   lignes: [{ id: 'b1', bien: 'b' }, { id: 'b2', bien: 'b' }], pieces: [{ cle: 'p1', bien: 'b' }], acceptes: [], juge: JUGE, journauxOuverture: ['AN'], regles: REGLES, sources: { src: { prouvee: true, raison: '' } }, ...o });
 const cas = (/** @type {any} */ r, /** @type {string} */ k) => r.cases.find((/** @type {any} */ x) => x.case === k);
 
@@ -106,7 +106,7 @@ test('case prouvée : banque reliée à sa pièce, pièce reliée, source sans �
 });
 
 test('ligne de banque rapprochée sans pièce reliée = a-prouver, montant hors du prouvé', () => {
-  const r = base({ verdicts: [{ ligne: 'b1', verdict: 'a-prouver' }, { ligne: 'b2', verdict: 'reliee' }] });
+  const r = base({ verdicts: [{ ligne: 'b1', verdict: 'a-prouver' }, { ligne: 'b2', verdict: 'reliee', montant_ocr: false }] });
   assert.equal(cas(r, '242').statut, 'a-prouver'); assert.equal(cas(r, '242').prouve_centimes, 0);
   assert.match(cas(r, '242').causes[0].cause, /sans pièce reliée/);
   assert.equal(cas(r, '232').statut, 'prouvee');
