@@ -1,7 +1,7 @@
 Verdict : pro
 
 - Base : 526857c9d9ecc6e0d8074c34c4bf809aadf64841
-- Relu : 701333c0d813e88d56b53998dbb0ec4b5388e388
+- Relu : 020a557fded4fd0a87bead8bbb3019a179b4e558 (code du lot relu au commit 701333c0d813e88d56b53998dbb0ec4b5388e388, puis fusion relue)
 
 Deux relectures indépendantes (agents sonnet, lecture seule, 22/12/2026).
 
@@ -20,3 +20,7 @@ FAIBLE, laissés :
 5. ligne de banque illisible écartée sans mot (refusée en amont par la production).
 
 Essais : l'exercice clos rejoué avec les montants attendus donne un total prouvé égal à l'attendu ; les deux biens à quote-part et la taxe d'habitation sont à prouver, hors total. Tests du lot : 19 sur 19. Un échec vu hors du lot (heure affichée) venait d'un lancement sans TZ=Europe/Paris, posé par `npm test`.
+
+## Fusion avec la branche de recette : « pro »
+- Relu après fusion : 020a557fded4fd0a87bead8bbb3019a179b4e558
+- Un seul conflit, réglé à la main dans `compta/preuves/fin-lmnp.js` (signature des sources : version des impôts d'un lot, jeu du statut d'un autre). Agent indépendant : rien de perdu des deux côtés, seul ce fichier diffère de la fusion automatique, 156 tests sur 156.
