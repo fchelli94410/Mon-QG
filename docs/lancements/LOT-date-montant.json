@@ -1,0 +1,129 @@
+{
+  "lot": "date-montant",
+  "demande": [
+    "Une date imprimée juste avant un montant n'est plus collée à lui (le jour ou l'année n'est plus lu comme des milliers), dans la lecture commune des montants (api/_verite.js)",
+    "Mesurer avant et après sur ce qui est déjà jugé : montants vérifiés sur le texte, factures reliées, autres lecteurs ; combien changent, dans quel sens, lesquels étaient acceptés à tort",
+    "Dire au coordinateur si les actions 14 ou 15 bougent"
+  ],
+  "existant": "Lecture unique lireNombres (api/_verite.js), utilisée par montantsDuTexte et contextesDuTexte ; elle sépare déjà un nombre de parts ou un pourcentage du montant voisin : même mécanisme réutilisé. Hors de ce lot, écrits comme limites : lecture-scan.js (même défaut, lot à part, car il juge les scans), relier.js (garde déjà les deux lectures), _historique_versements.js (dit déjà « ambigu »)",
+  "preuve_de_fin": "Tests des cas ci-dessous verts, suite complète à 0 échec ; chaque montant de 1 000 ou plus déjà vérifié est imprimé seul dans son papier (mesuré avant le code : 17 sur 17, aucun accepté à tort) ; en ligne, le compte des pièces vérifiées et reliées est le même qu'avant ou chaque changement est expliqué",
+  "cas_reels": [
+    {
+      "cas": "Date AAAA-MM-JJ au premier du mois, espace, montant de trois chiffres avec centimes (relevé de syndic)",
+      "attendu": "le montant seul, jamais avec le jour devant",
+      "piege": false
+    },
+    {
+      "cas": "Même ligne avec un jour à deux chiffres sans zéro devant (le 15, le 28), avec tirets ou avec barres (AAAA/MM/JJ)",
+      "attendu": "le montant seul ; jour accepté de 1 à 31, mois de 1 à 12",
+      "piege": true
+    },
+    {
+      "cas": "Date AAAA-MM-JJ, puis un montant qui a de vrais milliers (un, deux ou trois chiffres avant l'espace)",
+      "attendu": "le montant entier avec ses milliers, sans le jour",
+      "piege": true
+    },
+    {
+      "cas": "Date JJ/MM/AA ou JJ-MM-AA, puis un montant avec ou sans centimes",
+      "attendu": "le montant seul, sans l'année ; seulement si l'année a exactement deux chiffres",
+      "piege": true
+    },
+    {
+      "cas": "Date JJ/MM sans année (deux chiffres chacun, jour et mois possibles), puis un montant avec centimes",
+      "attendu": "le montant seul ; sans centimes, inchangé (une fraction reste possible)",
+      "piege": true
+    },
+    {
+      "cas": "Date JJ/MM/AAAA, collée ou non à une autre date, puis un montant (décompte de copropriété)",
+      "attendu": "inchangé : le montant seul, déjà bien lu",
+      "piege": false
+    },
+    {
+      "cas": "Date avec des points (JJ.MM.AAAA ou JJ.MM.AA), puis un montant",
+      "attendu": "inchangé : le montant seul, déjà bien lu",
+      "piege": false
+    },
+    {
+      "cas": "Heure HH:MM, HH:MM:SS ou HHhMM juste avant un montant avec centimes ou €, même si l'année de la date est collée à l'heure (ticket)",
+      "attendu": "le montant seul ; deux chiffres, moins de 60",
+      "piege": true
+    },
+    {
+      "cas": "Heure écrite avec des espaces autour du h, ou échelle « 1:10 » suivie de trois chiffres sans centimes ni €",
+      "attendu": "inchangé : une durée ou une échelle reste possible, rien n'est deviné",
+      "piege": true
+    },
+    {
+      "cas": "Nombre à milliers sans date devant (espaces normaux, insécables ou fins)",
+      "attendu": "inchangé : le nombre entier",
+      "piege": false
+    },
+    {
+      "cas": "Premier groupe qui commence par zéro, sans date reconnue, montant avec centimes ou €",
+      "attendu": "le montant sans ce groupe : des milliers ne commencent jamais par zéro",
+      "piege": true
+    },
+    {
+      "cas": "Numéro d'entreprise ou de téléphone qui commence par zéro, sans centimes ni €",
+      "attendu": "inchangé : aucun nouveau montant créé",
+      "piege": true
+    },
+    {
+      "cas": "Quantité ou numéro sans zéro, sans date, juste avant un montant",
+      "attendu": "inchangé : impossible à distinguer de vrais milliers, rien n'est deviné",
+      "piege": true
+    },
+    {
+      "cas": "Mois en lettres suivi d'une année courte ou d'un montant à milliers (« 1 juillet 25 » puis trois chiffres)",
+      "attendu": "inchangé : les deux lectures sont possibles, rien n'est deviné",
+      "piege": true
+    },
+    {
+      "cas": "Référence avec un tiret qui n'est pas une date (mois ou jour impossible), puis un nombre à milliers",
+      "attendu": "inchangé : ce n'est pas une date",
+      "piege": true
+    },
+    {
+      "cas": "Libellé du montant (contextes) quand une date est devant lui",
+      "attendu": "le jour ou l'année sorti est marqué faible : jamais un montant ni une preuve ; un montant « hors contexte » le reste",
+      "piege": true
+    },
+    {
+      "cas": "Pourcentage ou nombre de parts voisins du montant",
+      "attendu": "règles existantes inchangées",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte vide ou nul : liste vide, comme avant ; date impossible (mois 13) : ce n'est pas une date, la lecture reste celle d'avant",
+    "service_sature": "sans objet : fonction pure, sans réseau ni base",
+    "donnee_absente": "Montant absent du texte : refusé comme avant. Pièce déjà rangée avec l'ancienne liste de montants : refusée au pire, jamais complétée en silence ; la relire avec lire_piece_jointe (obligatoire avant de la noter) refait la liste"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agent Sonnet indépendant (second avis avant code)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » (autre agent) : attendu du libellé irréaliste, numéros commençant par zéro, bornes et formats manquants ; tout ajouté. Second avis « pro » après prototype : ne jamais retirer le groupe si le reste commence par zéro (« 12/10 000 »), JJ/MM seulement avec centimes, heure de 0 à 23 sur deux chiffres, année collée à l'heure à tester, « MM/AA » écrit comme limite."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Action 14 (lecture des papiers) cochée dans la feuille de route ; lot demandé par le coordinateur avant tout autre"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches distantes récentes et demandes de fusion ouvertes comparées à main le 22/12 : aucune ne modifie api/_verite.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Texte des 17 papiers concernés lu avant le code par un agent indépendant : 17 montants imprimés seuls"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Vrais milliers coupés à tort, tantièmes, échelles, numéros : chacun a son cas ci-dessus et son test ; en cas de doute la lecture reste celle d'avant"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la lecture redevient celle d'avant, aucune donnée effacée ni réécrite en base"
+    }
+  }
+}

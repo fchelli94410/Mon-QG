@@ -1,0 +1,126 @@
+{
+  "lot": "date-montant",
+  "objet": "Une date ou une heure imprimée devant un montant n'est plus lue comme ses milliers",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agents Sonnet indépendants (2 relectures)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7c60fc39b79eb78a3e2499814cecc8d1b0fe40c6",
+  "relu": "cfc0dfeecc784df0f81908c8d9f03e5f4eb2818c",
+  "rapport": "docs/lots/LOT-date-montant-relecture.md",
+  "rapport_sha256": "693dfe8c16a144c56d4edf0a6c80d9e75f26a9c59981dc018dfa3876c8151d6c",
+  "fin": {
+    "points": [
+      {
+        "demande": "Une date imprimée juste avant un montant n'est plus collée à lui (le jour ou l'année n'est plus lu comme des milliers), dans la lecture commune des montants (api/_verite.js)",
+        "fait": true,
+        "preuve": "api/_verite.js › finDeDate ; tests/verite-date-montant.test.js (16 tests), échec constaté avant la correction"
+      },
+      {
+        "demande": "Mesurer avant et après sur ce qui est déjà jugé : montants vérifiés sur le texte, factures reliées, autres lecteurs ; combien changent, dans quel sens, lesquels étaient acceptés à tort",
+        "fait": true,
+        "preuve": "Par un agent indépendant : 17 montants sur 17 inchangés, 0 accepté à tort ; un collage donne toujours mille ou plus, donc les autres montants vérifiés ne peuvent venir de ce défaut ; 0 changement sur les 7 pièces non prouvées qui ont du texte. Autres lecteurs : relier.js garde les deux lectures, _historique_versements.js dit « ambigu », lecture-scan.js a le même défaut (lot à part)"
+      },
+      {
+        "demande": "Dire au coordinateur si les actions 14 ou 15 bougent",
+        "fait": true,
+        "preuve": "Message au coordinateur à la mise en ligne : ni l'action 14 ni l'action 15 ne bougent"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Date AAAA-MM-JJ au premier du mois, espace, montant de trois chiffres avec centimes (relevé de syndic)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 1"
+      },
+      {
+        "cas": "Même ligne avec un jour à deux chiffres sans zéro devant (le 15, le 28), avec tirets ou avec barres (AAAA/MM/JJ)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 1 et bornes (relecture)"
+      },
+      {
+        "cas": "Date AAAA-MM-JJ, puis un montant qui a de vrais milliers (un, deux ou trois chiffres avant l'espace)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 2"
+      },
+      {
+        "cas": "Date JJ/MM/AA ou JJ-MM-AA, puis un montant avec ou sans centimes",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 3"
+      },
+      {
+        "cas": "Date JJ/MM sans année (deux chiffres chacun, jour et mois possibles), puis un montant avec centimes",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 4"
+      },
+      {
+        "cas": "Date JJ/MM/AAAA, collée ou non à une autre date, puis un montant (décompte de copropriété)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 5"
+      },
+      {
+        "cas": "Date avec des points (JJ.MM.AAAA ou JJ.MM.AA), puis un montant",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 5"
+      },
+      {
+        "cas": "Heure HH:MM, HH:MM:SS ou HHhMM juste avant un montant avec centimes ou €, même si l'année de la date est collée à l'heure (ticket)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 6"
+      },
+      {
+        "cas": "Heure écrite avec des espaces autour du h, ou échelle « 1:10 » suivie de trois chiffres sans centimes ni €",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 7 (durée ou échelle : inchangé)"
+      },
+      {
+        "cas": "Nombre à milliers sans date devant (espaces normaux, insécables ou fins)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 8"
+      },
+      {
+        "cas": "Premier groupe qui commence par zéro, sans date reconnue, montant avec centimes ou €",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 9"
+      },
+      {
+        "cas": "Numéro d'entreprise ou de téléphone qui commence par zéro, sans centimes ni €",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 9 (SIREN inventé : aucun nouveau montant)"
+      },
+      {
+        "cas": "Quantité ou numéro sans zéro, sans date, juste avant un montant",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 11"
+      },
+      {
+        "cas": "Mois en lettres suivi d'une année courte ou d'un montant à milliers (« 1 juillet 25 » puis trois chiffres)",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 11"
+      },
+      {
+        "cas": "Référence avec un tiret qui n'est pas une date (mois ou jour impossible), puis un nombre à milliers",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 11"
+      },
+      {
+        "cas": "Libellé du montant (contextes) quand une date est devant lui",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test 12 et position du libellé (relecture)"
+      },
+      {
+        "cas": "Pourcentage ou nombre de parts voisins du montant",
+        "fait": true,
+        "preuve": "tests/verite-date-montant.test.js : test « pourcentage et parts »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Texte vide ou nul : test « liste vide » ; date impossible : tests 3, 11 et bornes",
+      "service_sature": "sans objet : fonction pure, sans réseau ni base",
+      "donnee_absente": "Test 12 : montant absent refusé (« non ») ; pièce déjà rangée : ancienne liste gardée jusqu'à relecture, limite écrite dans le plan"
+    },
+    "tests": "Suite complète en trois parts : seul échec dû au lot corrigé et relancé ; trois tests de surveillance gênés par un dossier temporaire local, relancés et réussis ; suite relancée après fusion",
+    "retour_arriere": "git revert du lot : la lecture redevient celle d'avant ; aucune donnée écrite en base",
+    "controle_en_ligne": "Après mise en ligne : même compte de pièces au montant vérifié et de pièces reliées qu'avant (276 pièces, 152 au montant vérifié), ou chaque changement expliqué ; lecture seule"
+  }
+}
