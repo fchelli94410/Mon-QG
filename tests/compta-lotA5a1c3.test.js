@@ -115,7 +115,7 @@ test('C3 (MOYEN) : compte touché par une ligne sans date ou hors du 01/01 = « 
 });
 
 test('C3 : version relevée (relecture du lot A-5a-1c3)', () => {
-  assert.equal(CFG.ouverture.version, 'ouverture-6');
+  assert.equal(CFG.ouverture.version, 'ouverture-7');
 });
 
 // 2e relecture du lot A-5a-1c3 (« non »), corrigée au lot A-5a-1d3.
