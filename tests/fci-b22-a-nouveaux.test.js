@@ -12,7 +12,7 @@ const piece = [e('111111', 'C', '2030-12-31', 5, 0), e('999999', 'C', '2030-12-3
 let n = 0;
 const f = (compte, solde, general = compte) => ({ cle: `k${n++}`, compte, general, date: '2029-12-31', journal: 'OD', ecriture: `OD|${n}`, solde });
 const an = (compte, d, c, date = '2030-01-01') => e(compte, 'AN1', date, d, c, 'AN');
-const run = (ans, fec) => inventaireEntite({ an: 2030, ecritures: [...piece, ...ans], refus: 0, comptesTotalLu: ['111111', '999999'], ecartsGl: 0, cfg, fecN1: fec });
+const run = (ans, fec) => inventaireEntite({ an: 2030, ecritures: [...piece, ...ans], refus: 0, comptesTotalLu: ['111111', '999999', '512000', 'FOUR1', '101000', '120000', '129000', '777777', '606000', '512100', '801000', 'CLI1', 'X9'], ecartsGl: 0, cfg, fecN1: fec });
 const de = (r, c) => r.aNouveaux.find((x) => x.compte === c);
 // FEC N-1 : banque 100 au débit, fournisseur auxiliaire 40 au crédit, capital 50 au crédit, charges 30, produits 40 → bénéfice 10
 const fec = () => [f('512000', 100), f('FOUR1', -40, '401000'), f('101000', -50), f('606000', 30), f('706000', -40)];
@@ -59,4 +59,13 @@ test('B24-5 : réglage FCI : journal AN, comptes de résultat à 6 chiffres, sou
   const a = createRequire(import.meta.url)('../config/classement-entites.json').entites.FCI.inventaire.aNouveaux;
   assert.equal(a.journal, 'AN'); assert.ok(/^\d{6}$/.test(a.resultat.benefice) && /^\d{6}$/.test(a.resultat.perte));
   assert.ok(/112-2/.test(a.source));
+});
+
+test('B24-6 (relecture code 1) : auxiliaire sur deux généraux ou sans général, solde non nul, sans à-nouveau → listé avec raison ; total refusé', () => {
+  const ok = [an('512000', 100, 0), an('FOUR1', 0, 40), an('101000', 0, 50), an('120000', 0, 10)];
+  const r = run(ok, [...fec(), f('CLI1', 3, '411000'), f('CLI1', 2, '419000'), f('X9', 4, '')]);
+  assert.equal(de(r, 'CLI1').conforme, false); assert.ok(de(r, 'CLI1').raisons.includes(R.anAuxDeux) && de(r, 'CLI1').raisons.includes(R.anManquant));
+  assert.ok(de(r, 'X9').raisons.includes(R.anClasse));
+  const t = inventaireEntite({ an: 2030, ecritures: [...piece, ...ok], refus: 0, comptesTotalLu: ['111111', '999999', '512000', 'FOUR1', '101000'], ecartsGl: 0, cfg, fecN1: fec() });
+  assert.ok(de(t, '120000').raisons.includes(R.totalRefuse));
 });

@@ -26,6 +26,7 @@ export const RAISONS_INVENTAIRE = {
   anGestion: 'à-nouveau sur un compte de gestion (classe 6 ou 7)',
   anSpecial: 'compte spécial (classe 8 ou 9) soldé au FEC de l\'exercice précédent',
   anDate: 'à-nouveau hors du 1er jour de l\'exercice',
+  anClasse: 'compte du FEC de l\'exercice précédent sans compte général lisible',
   anAuxDeux: 'compte auxiliaire rattaché à deux comptes généraux au FEC de l\'exercice précédent',
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
 };
@@ -95,7 +96,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
   /** @type {any} */ const cfgAn = /** @type {any} */ (cfg).aNouveaux;
-  const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn) : null;
+  const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn, lu) : null;
   if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
   const compteurs = {
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
@@ -167,10 +168,10 @@ function conformiteN1(an, pieces, ouverture, fec, journaux) {
  * comparés au bilan de clôture avant répartition du FEC N-1 (PCG art. 112-2). Compte = n° auxiliaire sinon n° de compte ; classe = celle du
  * compte général. Résultat N-1 R = −Σ classes 6 et 7 : porté sur resultat.benefice (R > 0) ou resultat.perte (R < 0), toujours listé.
  * Jamais « prouvee » : « conforme » ou une raison fermée. FEC absent, ou aucun à-nouveau lu alors que le FEC a des soldes : erreur (robot rouge).
- * @param {number} an @param {Ecriture[]} ecritures @param {LigneFec[] | null} fec @param {{ journal: string, resultat: { benefice: string, perte: string } }} cfg
+ * @param {number} an @param {Ecriture[]} ecritures @param {LigneFec[] | null} fec @param {{ journal: string, resultat: { benefice: string, perte: string } }} cfg @param {Set<string> | null} [lus] comptes au total lu
  * @returns {{ erreur?: string, comptes: { compte: string, statut: string, conforme: boolean, raisons: string[] }[] }}
  */
-function aNouveauxEntite(an, ecritures, fec, cfg) {
+function aNouveauxEntite(an, ecritures, fec, cfg, lus = null) {
   if (!fec) return { erreur: 'FEC de l\'exercice précédent absent ou incomplet : à-nouveaux non comparés', comptes: [] };
   const lignesAn = ecritures.filter((e) => e.journal === cfg.journal);
   /** @type {Map<string, number>} */ const solde = new Map(), lu = new Map();
@@ -182,8 +183,9 @@ function aNouveauxEntite(an, ecritures, fec, cfg) {
     if (/^[67]/.test(f.general)) res += f.solde;
   }
   const R = -res, rc = R > 0 ? cfg.resultat.benefice : R < 0 ? cfg.resultat.perte : null;
-  const classe = (/** @type {string} */ c) => { const g = generaux.get(c); return g ? (g.size === 1 ? [...g][0][0] : null) : /^\d/.test(c) ? c[0] : null; };
-  const avecSolde = [...solde.entries()].filter(([c, v]) => v !== 0 && /^[1-589]$/.test(String(classe(c)))).map(([c]) => c);
+  const classe = (/** @type {string} */ c) => { const g = generaux.get(c); return g ? (g.size === 1 && /^\d/.test([...g][0]) ? [...g][0][0] : null) : /^\d/.test(c) ? c[0] : null; };
+  // relecture code 1 (GRAVE) : tout solde non nul hors gestion (classe 6 ou 7 connue) est listé, classe inconnue comprise
+  const avecSolde = [...solde.entries()].filter(([c, v]) => v !== 0 && !['6', '7'].includes(String(classe(c)))).map(([c]) => c);
   if (!lignesAn.length && avecSolde.length) return { erreur: 'aucun à-nouveau lu au grand livre alors que le FEC de l\'exercice précédent a des soldes', comptes: [] };
   for (const l of lignesAn) lu.set(l.compte, (lu.get(l.compte) || 0) + l.debit - l.credit);
   const tous = [...new Set([...lu.keys(), ...avecSolde, ...(rc ? [rc] : [])])].sort();
@@ -191,6 +193,8 @@ function aNouveauxEntite(an, ecritures, fec, cfg) {
     /** @type {string[]} */ const raisons = [];
     const k = classe(c), attendu = (solde.get(c) || 0) - (c === rc ? R : 0), aAn = lu.has(c);
     if ((generaux.get(c) || new Set()).size > 1) raisons.push(RAISONS_INVENTAIRE.anAuxDeux);
+    else if (solde.has(c) && k === null) raisons.push(RAISONS_INVENTAIRE.anClasse);
+    if (aAn && lus && !lus.has(c)) raisons.push(RAISONS_INVENTAIRE.totalRefuse);
     if (aAn && (k === '6' || k === '7')) raisons.push(RAISONS_INVENTAIRE.anGestion);
     if ((k === '8' || k === '9') && solde.get(c)) raisons.push(RAISONS_INVENTAIRE.anSpecial);
     if (lignesAn.some((l) => l.compte === c && l.date !== `${an}-01-01`)) raisons.push(RAISONS_INVENTAIRE.anDate);

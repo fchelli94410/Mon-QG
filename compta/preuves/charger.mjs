@@ -153,7 +153,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   // lot FCI-B2-2-2 : à-nouveaux attendus si le réglage d'inventaire les demande ; compteurs absents = rouge
   if (C.entites[entite].inventaire.aNouveaux) {
     if (k.aNouveaux === undefined) { log(`ÉCART à-nouveaux ${entite} ${an} : non comparés`); return 1; }
-    log(`à-nouveaux ${entite} ${an} : ${k.aNouveaux} comptes, ${k.aNouveauxConformes} conformes au FEC ${an - 1}, ${k.aNouveaux - k.aNouveauxConformes} avec écart ou raison ; tous à prouver, 0 sans statut`);
+    log(`à-nouveaux ${entite} ${an} : ${k.aNouveaux} comptes, ${k.aNouveauxConformes} conformes au FEC ${an - 1}, ${k.aNouveaux - k.aNouveauxConformes} avec écart ou raison ; tous à prouver`);
   }
   return 0;
 }

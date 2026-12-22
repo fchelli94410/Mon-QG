@@ -60,5 +60,5 @@ test('B23-5 : serveur : FEC N-1 lu dans le jeu fec-<e> (n° auxiliaire prioritai
   const ok = await rangerInventaireEntite(2030, 'FCI', { faits: mk(fecFaits.length), lus, gl });
   assert.deepEqual(ok.erreurs, []); assert.equal(ok.compteurs.ouverture, 1); assert.equal(ok.compteurs.ouvertureConformes, 1); assert.equal(ok.compteurs.aNouveauxConformes, 2);
   const inc = await rangerInventaireEntite(2030, 'FCI', { faits: mk(fecFaits.length + 1), lus, gl });
-  assert.equal(inc.compteurs.ouvertureConformes, 0);
+  assert.equal(inc.ok, false, 'lot B2-2-2 : FEC incomplet = jeu non rangé (robot rouge)'); assert.equal(inc.compteurs.ouvertureConformes, 0);
 });
