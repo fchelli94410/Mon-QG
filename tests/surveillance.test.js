@@ -126,6 +126,6 @@ test('D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la
 
 test('D1 : lue chaque soir avec les compteurs de la nuit ; une panne y est dite, sans casser les compteurs', () => {
   const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.match(lire('api/_mesures.js'), /tailleBase\(\)\.catch\(\(e\) => \(\{ ok: false, erreur:[^\n]*\n  return \{ ok: true, place,/);
+  assert.match(lire('api/_mesures.js'), /taille: async \(\) => \(await import\('\.\/_taille_base\.js'\)\)\.tailleBase\(\)[\s\S]*return \{ ok: true, place,/); // panne : tests/ecriture-base.test.js
   assert.match(lire('.github/workflows/memoire.yml'), /quoi=mesures[\s\S]*, place\}'[^\n]*\n[^\n]*\.place\.ok[^\n]*::warning::place prise par la base/);
 });

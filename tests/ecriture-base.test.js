@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { codeRefus, testerEcriture } from '../api/_ecriture_base.js';
 import { opRobot, OPS_ROBOTS } from '../api/_home_ops.js';
+import { compteursEtPlace } from '../api/_mesures.js';
 import { disquesBase, lectureSeule, tailleBase } from '../api/_taille_base.js';
 
 const refuse = (/** @type {string} */ m) => testerEcriture({ ecrire: async () => { throw new Error(m); } });
@@ -65,4 +66,33 @@ test('mesures : le disque est rendu avec la taille, et même quand la taille man
   assert.deepEqual([bon.ok, bon.mo, bon.disque?.length, bon.lecture_seule], [true, 1, 2, true]);
   const sans = await tailleBase({ ...o, lire: async () => METRIQUES });
   assert.deepEqual([sans.ok, sans.mo, sans.disque?.[1].libre_mo], [false, null, 0]);
+});
+
+test('passage du soir, base fermée : la place est rendue quand même, la panne dite par son code, jamais le message brut', async () => {
+  const ferme = async () => { throw new Error('base 405 {"code":"25006","message":"cannot execute INSERT in a read-only transaction, Jean Exemple"}'); };
+  const place = { ok: true, mo: 631, disque: [{ point: '/data', libre_mo: 0, total_mo: 2048 }] };
+  assert.deepEqual(await compteursEtPlace({ mesures: ferme, tirage: ferme, taille: async () => place }), { ok: false, place, erreur: 'compteurs pas gardés (25006)' });
+  const jour = { jour: '2026-12-22', effaces: [], compteurs: { T1: { ok: false } } };
+  assert.deepEqual(await compteursEtPlace({ mesures: async () => jour, tirage: ferme, taille: ferme }), { ok: true, place: { ok: false, erreur: '25006' }, jour: '2026-12-22', effaces: 0, ratés: ['T1'], tirage: '25006' });
+});
+
+test('mesures : alerte impossible à écrire = dite, le disque est rendu quand même', async () => {
+  for (const rate of [async () => { throw new Error('base 405 secret'); }, async () => ({ ok: false })]) {
+    const r = await tailleBase({ pause: 0, reglages: { limite_mo: 500, alerte_pct: 80 }, lire: async () => METRIQUES + 'pg_database_size_mb 631\n', alerter: rate, retablir: rate });
+    assert.deepEqual([r.ok, r.erreur, r.mo, r.disque?.length], [false, 'alerte pas écrite', 631, 2]);
+  }
+});
+
+test('écriture par l’accès normal de l’appli : une seule ligne, toujours la même clé ; base muette = arrêt au délai', async () => {
+  const vrai = globalThis.fetch, env = { ...process.env }; /** @type {any[]} */ const vus = [];
+  process.env.SUPABASE_URL = 'https://x.invalid'; process.env.SUPABASE_SERVICE_KEY = 'k';
+  let rep = () => new Response('', { status: 201 });
+  globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ u, /** @type {any} */ o) => { vus.push([String(u), o.method, JSON.parse(o.body), o.headers.Prefer]); return rep(); });
+  try {
+    assert.deepEqual(await testerEcriture(), { ok: true });
+    assert.match(vus[0][0], /\/rest\/v1\/qg_etat\?on_conflict=cle$/); assert.equal(vus[0][1], 'POST'); assert.deepEqual(vus[0][2].map((/** @type {any} */ l) => l.cle), ['garde:ecriture']); assert.match(vus[0][3], /merge-duplicates/);
+    rep = () => new Response('{"code":"25006","message":"cannot execute INSERT in a read-only transaction"}', { status: 405 });
+    assert.equal((await testerEcriture()).refus, '25006');
+  } finally { globalThis.fetch = vrai; process.env = env; }
+  assert.deepEqual(await testerEcriture({ ecrire: () => new Promise(() => {}), delai: 20 }), { ok: false, message: 'écriture dans la base indisponible (délai dépassé)' });
 });

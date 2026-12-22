@@ -81,7 +81,8 @@ jobs:
           # passage de 21 h UTC, même lancé en retard par GitHub (avant minuit UTC) ; à la main : toujours
           if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "pas le dernier passage du jour"; exit 0; fi
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 85 --chemin '/api/home?op=garde&quoi=mesures') || echo "::warning::mesures de la nuit : $(echo "$R" | jq -r .erreur 2>/dev/null)"
-          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"], place}' 2>/dev/null || echo 'réponse illisible')"
+          [ "$(echo "$R" | jq -r '.ok' 2>/dev/null)" = true ] || echo "::warning::compteurs de la nuit : pas gardés"
+          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"], erreur, place}' 2>/dev/null || echo 'réponse illisible')"
           [ "$(echo "$R" | jq -r '.place.ok' 2>/dev/null)" = true ] || echo "::warning::place prise par la base : pas lue"
       # 07/12 : prévient elle-même (alerte ou alerte fermée) au lieu de déclencher la surveillance après chaque passage (1 job de moins par heure)
       - name: Prévenir l’utilisateur si la mémoire a échoué

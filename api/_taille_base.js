@@ -52,7 +52,10 @@ async function lireMetriques(essai = 0) {
  */
 export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, alerter, retablir, pause = 2000 } = {}) {
   const g = alerter && retablir ? null : await import('./_garde.js');
-  const ouvrir = alerter || /** @type {any} */ (g).alerte, fermer = retablir || /** @type {any} */ (g).retabli;
+  // alerte ou fermeture ratée (base fermée) : dite, mais la place et le disque sont rendus quand même
+  let ratee = false;
+  const sur = (/** @type {(o: any) => Promise<any>} */ f) => (/** @type {any} */ o) => Promise.resolve().then(() => f(o)).then((r) => { if (r && r.ok === false) ratee = true; }, () => { ratee = true; });
+  const ouvrir = sur(alerter || /** @type {any} */ (g).alerte), fermer = sur(retablir || /** @type {any} */ (g).retabli);
   const limite = reglages.limite_mo, lien = 'https://supabase.com/docs/guides/platform/database-size';
   let octets = null, raison = 'métrique absente', texte = '';
   for (let i = 0; i < 3 && octets === null; i++) { // un raté passager n'ouvre pas une alerte pour 24 h
@@ -67,5 +70,5 @@ export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, al
   const mo = Math.round(octets / 1024 / 1024), haut = mo >= limite * reglages.alerte_pct / 100;
   if (haut) await ouvrir({ robot: NOM_ALERTE, lien, detail: `${mo} Mo pris sur ${limite} permis`, continu: true });
   else await fermer({ robot: NOM_ALERTE });
-  return { ok: true, mo, limite_mo: limite, alerte: haut, ...machine };
+  return { ok: !ratee, ...(ratee ? { erreur: 'alerte pas écrite' } : {}), mo, limite_mo: limite, alerte: haut, ...machine };
 }
