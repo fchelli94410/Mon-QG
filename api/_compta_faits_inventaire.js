@@ -1,7 +1,7 @@
 // Lots FCI-B2-1a-1 et B2-1a-2 (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B2-1.md relu « pro ») : jeu « inventaire-<entité> »
 // = pièces des journaux du cabinet listés en config (inventaire, OD) (compta/faits/inventaire-entite.js), calculé depuis les écritures du grand livre déjà
 // rangées en faits (lecteur gl-entite-v2), à chaque rangement du grand livre (op piecesentite, sorte gl), aussi quand il est « déjà
-// rangé ». Aucun document relu. Lot B2-1b-1 : intérêts courus prouvés par les ICNE des relevés annuels déjà rangés (icneDe). Réponse en comptes seulement (journal public du robot).
+// rangé ». Aucun document relu. Lot B2-1b-1 : intérêts courus prouvés par les ICNE des relevés annuels déjà rangés (icneDe). Lot B2-3-1 : pièces d'achat et de vente de titres prouvées par l'historique du compte-titres (titresDe). Réponse en comptes seulement (journal public du robot).
 import { cleJeu, cleFin } from './_faits.js';
 import { inventaireEntite, VERSION_INVENTAIRE } from '../compta/faits/inventaire-entite.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
@@ -26,14 +26,17 @@ export async function rangerInventaireEntite(an, entite, d) {
     ecritures.push({ compte: v.reference, date: v.date || null, piece: v.champs.piece || null, journal: v.champs.journal || null, libelle: v.libelle_imprime || '', debit: v.champs.debit, credit: v.champs.credit });
   }
   const ec = (d.gl && d.gl.ecritures) || { a_prouver: [] };
-  const icne = await icneDe(an, entite, cfg.inventaire, d.faits);
+  // lot B2-3-1 : relevés annuels contrôlés lus une fois pour toutes les preuves de rubrique (ICNE, titres)
+  const annuels = cfg.inventaire.rubriques.some((/** @type {any} */ x) => x.preuve) ? await annuelsControles(an, entite, d.faits) : [];
+  const icne = icneDe(an, cfg.inventaire, annuels);
+  const titres = titresDe(an, cfg.inventaire, annuels);
   const fecN1 = await fecDe(an - 1, entite, d.faits);
   const r = inventaireEntite({ an, ecritures, refus, comptesTotalLu: Object.keys((d.gl && d.gl.totaux) || {}),
-    ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, fecN1: fecN1 && fecN1.lignes });
+    ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, titres, fecN1: fecN1 && fecN1.lignes });
   if (r.erreurs.length) return { ok: false, erreurs: r.erreurs, compteurs: r.compteurs };
   const nom = nomJeuInventaire(entite);
   const contenu = {
-    regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée », ou erreur (jeu non rangé, robot rouge) si l\'entité compare ses à-nouveaux) ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
+    regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée », ou erreur (jeu non rangé, robot rouge) si l\'entité compare ses à-nouveaux) ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice ; titres : une opération de l\'historique contrôlé du compte-titres de même date, type, frais et net par pièce d\'achat ou de vente, prix unitaire et compte de frais non validés, en notes) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
     version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), compteurs: r.compteurs,
   };
   const actif = await d.faits.jeuActif(nom, an);
@@ -47,13 +50,13 @@ export async function rangerInventaireEntite(an, entite, d) {
  * (api/_compta_faits_documents.js › annuelsControles : un seul document contrôlé de l'exercice, faits déjà rangés, aucune relecture).
  * Entrée sans document contrôlé, contrat sans ICNE ou sans date de fin lue, fin ≠ 31/12 : entrée manquante (bloque la preuve).
  * ICNE imprimé à 0 : exclu (aucune écriture attendue).
- * @param {number} an @param {string} entite @param {{ rubriques: any[] }} inv @param {any} faits
- * @returns {Promise<null | { valeurs: number[], docs: string[], manquantes: string[] }>}
+ * @param {number} an @param {{ rubriques: any[] }} inv @param {any[]} annuels
+ * @returns {null | { valeurs: number[], docs: string[], manquantes: string[] }}
  */
-async function icneDe(an, entite, inv, faits) {
+function icneDe(an, inv, annuels) {
   const r = inv.rubriques.find((x) => x.preuve && x.preuve.type === 'icne');
   if (!r) return null;
-  const annuels = await annuelsControles(an, entite, faits), fin = `${an}-12-31`;
+  const fin = `${an}-12-31`;
   /** @type {number[]} */ const valeurs = []; /** @type {string[]} */ const docs = [], manquantes = [];
   for (const id of r.preuve.entrees) {
     const a = annuels.find((x) => x.id === id);
@@ -64,6 +67,20 @@ async function icneDe(an, entite, inv, faits) {
     docs.push(a.doc);
   }
   return { valeurs, docs, manquantes };
+}
+
+/**
+ * Lot FCI-B2-3-1 : opérations de l'historique CONTRÔLÉ du compte-titres de l'exercice (entrée « preuve.entree » de la rubrique à preuve
+ * « titres » ; annuelsControles : un seul document contrôlé, faits déjà rangés). Absent ou à prouver : entrée manquante (bloque la preuve).
+ * @param {number} an @param {{ rubriques: any[] }} inv @param {any[]} annuels
+ * @returns {null | { doc: string | null, operations: any[], manquantes: string[] }}
+ */
+function titresDe(an, inv, annuels) {
+  const r = inv.rubriques.find((x) => x.preuve && x.preuve.type === 'titres');
+  if (!r) return null;
+  const a = annuels.find((x) => x.id === r.preuve.entree);
+  if (!a || !a.doc || !a.lecture) return { doc: null, operations: [], manquantes: [`historique « ${r.preuve.entree} » de l'exercice non lu ou à prouver`] };
+  return { doc: a.doc, operations: a.lecture.operations.filter((/** @type {any} */ o) => o.date.startsWith(`${an}-`)), manquantes: [] };
 }
 
 /**

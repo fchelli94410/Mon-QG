@@ -194,10 +194,17 @@
               "627501",
               "767300"
             ],
-            "regle": "écriture du cabinet : opérations sur titres de placement",
-            "source": null,
+            "regle": "achat ou vente de titres de placement : coût d'entrée = prix d'achat, frais d'acquisition en charges sur option ; plus- et moins-values de cession en produit ou charge",
+            "source": "PCG (règlement ANC 2014-03 à jour au 1er janvier 2026) art. 222-1, 221-1 renvoyant à 213-8",
             "piece": "avis d'opéré ou historique du compte titres",
-            "action": "32 quater"
+            "action": "32 quater",
+            "preuve": {
+              "type": "titres",
+              "entree": "titres",
+              "compte": "503128",
+              "frais": "627501",
+              "fraisRegle": "6271"
+            }
           },
           {
             "id": "comptes-courants",
