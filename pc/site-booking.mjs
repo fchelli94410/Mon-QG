@@ -73,8 +73,9 @@ const mot = (t, x) => new RegExp(`(^|\\D)${x}(\\D|$)`).test(t), serre = (t) => t
 export const factureLue = (t, id, v) => mot(t, id) && mot(t, v.numero) && /\bFACTURE\b/.test(t) && t.includes(v.date.split('-').reverse().join('/')) && serre(t).includes(`EUR${serre(v.montant)}`);
 /** Le PDF est bien le récapitulatif de ce mois pour cet établissement. */
 export const versementLu = (t, id, mois) => mot(t, id) && new RegExp(`Récapitulatif des paiements \\( ?${MOIS[Number(mois.slice(5)) - 1]} ${mois.slice(0, 4)} ?\\)`, 'i').test(net(t));
-/** CSV de versements : colonnes attendues, et toutes ses réservations dans le PDF contrôlé du même mois. */
-export const csvDuPdf = (csv, t) => { if (!/^\ufeff?"?Type"?,.*Identifiant du paiement/.test(csv)) return false; const n = lireCSV(csv).map((l) => net(l['Numéro de réservation'])).filter((x) => /^\d+$/.test(x)); return n.length > 0 && n.every((x) => mot(t, x)); };
+const centimes = (x) => (/^-?\d+[.,]\d{2}$/.test(x) ? Number(x.replace(/[.,]/, '')) : NaN);
+/** CSV de versements : colonnes attendues, toutes ses réservations dans le PDF contrôlé du même mois, et somme des nets = total payé du PDF (fichier complet). */
+export const csvDuPdf = (csv, t) => { if (!/^\ufeff?"?Type"?,.*Identifiant du paiement/.test(csv)) return false; const l = lireCSV(csv), n = l.map((x) => net(x['Numéro de réservation'])).filter((x) => /^\d+$/.test(x)), total = /Montant total de votre paiement\s*€\s*(-?[\d\s\u00a0\u202f.]*\d,\d{2})/.exec(t); return n.length > 0 && n.every((x) => mot(t, x)) && !!total && l.reduce((s, x) => s + centimes(net(x.Net)), 0) === centimes(serre(total[1])); };
 
 const pdfsDans = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).map(String).filter((x) => /booking.*\.pdf$/i.test(path.basename(x))).map((x) => path.join(d, x)) : []);
 
@@ -127,10 +128,10 @@ export async function prendreBooking(page, s, b, fin, o) {
       await cliquer(page, 'menuitem', an);
       if (net(await filtre.innerText()) !== an) throw new Error('filtre par année pas pris : rien rangé');
     }
-    const lire1 = () => panneau.locator('tr').evaluateAll((trs) => trs.map((r) => ({ cases: [...r.children].map((c) => /** @type {HTMLElement} */ (c).innerText), liens: [...r.querySelectorAll('a')].map((a) => a.href) })).filter((x) => x.liens.length));
+    const lire1 = () => panneau.locator('tr').evaluateAll((trs) => trs.map((r) => ({ cases: [...r.children].map((c) => /** @type {HTMLElement} */ (c).innerText), liens: [...r.querySelectorAll('a')].map((a) => a.href) })));
     let avant = null;
     for (let n = 0; n < 5; n++) { // tableau pris seulement quand deux lectures de suite sont les mêmes
-      const lignes = await lire1(), vide = VIDE.test(await panneau.innerText()), vu = JSON.stringify([lignes, vide]);
+      const lignes = (await lire1()).filter((x) => x.liens.length || /^(Commission|Récapitulatif)/.test(net(x.cases[0]))), vide = VIDE.test(await panneau.innerText()), vu = JSON.stringify([lignes, vide]);
       if (vu === avant && lignes.length && !vide) return lignes;
       if (vu === avant && !lignes.length && vide) return null;
       avant = vu; await page.waitForTimeout(pause);

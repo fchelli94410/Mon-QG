@@ -10,10 +10,10 @@ const ID = '1234567', H = 'https://admin.booking.com';
 const lire = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const fac = (id = ID, { type = 'Commission', n = '1600000001', date = '3 janv. 2026', periode = '2025-12', montant = '10,50' } = {}) => ({ cases: [type, `${n} `, date, '1er déc. - 31 déc.', '3 janv. 2026', 'PDF | Voir le relevé', 'Payée', `€ ${montant}`], liens: [`${H}/fresa/extranet/finance/invoices/get_document?ses=x&hotel_id=${id}&invoice_name=${n}`, `${H}/hotel/hoteladmin/extranet_ng/manage/finance_reservations.html?hotel_id=${id}&period=${periode}`] });
 const texteFac = (id = ID, n = '1600000001', montant = '10,50') => `Identifiant de l'hébergement : ${id}\nNuméro de facture : ${n}\nDate : 03/01/2026\nFACTURE\nMontant total dû EUR ${montant}`;
-const texteVer = (id = ID, mois = 'janvier 2025') => `Identifiant de l'établissement\n${id}\nRécapitulatif des paiements ( ${mois})\nRéservation 111 Réservation 9`;
+const texteVer = (id = ID, mois = 'janvier 2025') => `Identifiant de l'établissement\n${id}\nRécapitulatif des paiements ( ${mois})\nRéservation 111 Réservation 9\nMontant total de votre paiement € 9,00`;
 const ver = (an, m, id = ID) => ({ cases: [`Récapitulatif des paiements`, '-', '8 janv. 2025', '26 déc. - 8 janv.', 'PDF | CSV', '€ 99,00'], liens: ['monthlyStatementPDF', 'migrated/historyCSV'].map((x) => `${H}/fresa/payment/payout/${x}?hotel_id=${id}&year=${an}&month=${m}`) });
 const RELEVE = (id = ID) => `"Booking number","Status","Hotel id"\n"111","OK","${id}"\n`;
-const VERS = 'Type,"Numéro de réservation",Net,"Identifiant du paiement"\nRéservation,111,9,abc\n';
+const VERS = 'Type,"Numéro de réservation",Net,"Identifiant du paiement"\nRéservation,111,9.00,abc\n';
 
 test('dates, adresses et export : seulement cet établissement, seulement Booking', () => {
   assert.deepEqual(['3 janv. 2026', '1er oct. 2025', '20 août 2025', '17 déc. 2025', '3 xx 2025', ''].map(dateLue), ['2026-01-03', '2025-10-01', '2025-08-20', '2025-12-17', '', '']);
@@ -54,10 +54,14 @@ test('relecture : PDF et CSV contrôlés dans leur texte (établissement, numér
   assert.equal(csvDuPdf(VERS, texteVer()), true);
   assert.equal(csvDuPdf(VERS.replace('111', '222'), texteVer()), false, 'réservation absente du PDF');
   assert.equal(csvDuPdf(VERS, ''), false, 'pas de PDF contrôlé');
+  const deux = texteVer().replace('€ 9,00', '€ 1 018,50');
+  assert.equal(csvDuPdf(VERS, deux), false, 'CSV incomplet : somme des nets différente du total payé');
+  assert.equal(csvDuPdf(`${VERS}Réservation,9,1009.50,abd\n`, deux), true, 'total avec séparateur de milliers');
+  assert.equal(csvDuPdf(VERS, texteVer().replace(/Montant total.*/, '')), false, 'total pas lu');
 });
 
 /** Fausse page Booking : clics et adresses lues notés. */
-function fausse({ ses = 'abc', autreId = false, exportId = ID, pret = false, pdf = null, annees = ['2026', '2025'], factures = [fac()], versements = [ver(2025, 1)], message = true, sansFiltre = false, perime = 0 } = {}) {
+function fausse({ ses = 'abc', autreId = false, exportId = ID, pret = false, pdf = null, annees = ['2026', '2025'], factures = [fac()], versements = [ver(2025, 1)], vers = VERS, message = true, sansFiltre = false, perime = 0 } = {}) {
   const clics = [], lus = [], e = { url: `${H}/hotel/hoteladmin/groups/home/index.html?ses=${ses}`, an: '2026', onglet: '', pret };
   const el = (t, o = {}) => { const x = { first: () => x, last: () => x, filter: () => x, count: async () => 1, click: async () => { clics.push(t); if (o.faire) o.faire(); }, innerText: async () => t, waitFor: async () => {}, ...o }; return x; };
   const ligne = el('ligne', { count: async () => (e.pret ? 1 : 0), getByRole: () => el('lien', { evaluate: async () => `https://fintooling-x.s3.eu-central-1.amazonaws.com/a/partners/${exportId}/fr/r_2025.csv?z` }) });
@@ -69,7 +73,7 @@ function fausse({ ses = 'abc', autreId = false, exportId = ID, pret = false, pdf
   const page = { url: () => e.url, waitForTimeout: async () => {}, locator: () => ({ innerText: async () => `Bien ${autreId ? '7654321' : ID}` }),
     goto: async (u) => { e.url = ses === 'expire' ? 'https://account.booking.com/sign-in' : u; if (/invoices/.test(u)) e.an = '2026'; },
     getByRole: (r, { name } = {}) => (r === 'dialog' ? fen : r === 'tabpanel' ? panneau : r === 'menuitem' && name instanceof RegExp ? el('menu') : r === 'menuitem' ? el(name, { count: async () => (annees.includes(name) ? 1 : 0), faire: () => { e.an = name; } }) : el(name, { faire: () => { if (r === 'tab') { e.onglet = name; e.an = '2026'; } } })),
-    context: () => ({ request: { get: async (u) => { lus.push(u); return { ok: () => true, body: async () => Buffer.from(/amazonaws/.test(u) ? RELEVE(exportId) : /CSV/.test(u) ? VERS : pdf ?? `%PDF-${/get_document/.test(u) ? texteFac(ID, /invoice_name=(\d+)/.exec(u)[1], factures.find((x) => x.liens[0] === u).cases.at(-1).replace('€ ', '')) : texteVer()}`) }; } } }) };
+    context: () => ({ request: { get: async (u) => { lus.push(u); return { ok: () => true, body: async () => Buffer.from(/amazonaws/.test(u) ? RELEVE(exportId) : /CSV/.test(u) ? vers : pdf ?? `%PDF-${/get_document/.test(u) ? texteFac(ID, /invoice_name=(\d+)/.exec(u)[1], factures.find((x) => x.liens[0] === u).cases.at(-1).replace('€ ', '')) : texteVer()}`) }; } } }) };
   return { page, clics, lus };
 }
 const lancer = async (opt = {}, { jour = '2026-12-22', an = '2025', d = fs.mkdtempSync(path.join(os.tmpdir(), 'booking-')), prive = { booking: { [ID]: { dossier: 'LMNP{AA}/Bien', nom: 'Bien' } } } } = {}) => {
@@ -107,6 +111,11 @@ test('relecture : page pas lue n’est jamais « rien » ; tableau encore en ret
   const f = await lancer({ sansFiltre: true }); assert.match(f.b.erreur, /Timeout/); assert.equal(f.b.pris, 0);
   const m = await lancer({ factures: [], message: false }); assert.match(m.b.erreur, /page pas lue/); assert.equal(m.b.pris, 0);
   const p = await lancer({ perime: 2 }); assert.deepEqual([p.b.pris, p.b.erreur], [4, '']);
+});
+
+test('relecture 2 : CSV qui ne va pas avec le PDF du mois : pas rangé ; facture affichée sans lien : dite', async () => {
+  const r = await lancer({ vers: VERS.replace('111', '222') }); assert.match(r.b.erreur, /pas rangé.*\.csv/); assert.ok(!r.fichiers.some((x) => /versements.*\.csv$/.test(x))); assert.equal(r.b.pris, 3);
+  const s = await lancer({ factures: [fac(), { ...fac(ID, { n: '1600000002' }), liens: [] }] }); assert.match(s.b.erreur, /aucun document reconnu : Commission 1600000002/); assert.equal(s.b.pris, 4);
 });
 
 test('relecture : deux factures le même jour : les deux ; déjà rangée seulement si son numéro est lu, et le journal dit où', async () => {
