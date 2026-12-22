@@ -104,7 +104,7 @@ export function champsAttestation(r) {
   return c;
 }
 
-const dateVraie = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+const dateVraie = (/** @type {any} */ d) => { if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false; const t = new Date(`${d}T00:00:00Z`); return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d; };
 
 
 /**
@@ -235,14 +235,14 @@ export function lirePvAffectation(texte) {
     if (blocs.length) blocs[blocs.length - 1].push(l); else avant.push(l);
   }
   // une résolution votée avant le premier titre reconnu (« résolution préalable … ») = refus
-  if (/resolution (?:est )?adoptee/.test(net(avant.join('\n')))) refus.push('résolution adoptée avant le premier titre reconnu');
+  if (/\badoptee?s?\b/.test(net(avant.join('\n')))) refus.push('résolution adoptée avant le premier titre reconnu');
   if (!blocs.length) { refus.push('aucune résolution lue'); return out; }
   const ns = blocs.map((b) => net(b.join('\n')));
   ns.forEach((n, i) => {
     const k = (n.match(/resolution est adoptee/g) || []).length;
     if (k !== 1) refus.push(`résolution ${i + 1} : ${k} formule(s) d'adoption`);
     if (/rejet|n'est pas adoptee|pas adoptee/.test(n)) refus.push(`résolution ${i + 1} : rejet ou non-adoption imprimé`);
-    if (/dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart(?:i|ir|ie|is|ition)\b|\bacomptes?\b/.test(n.replace(NEGATION, ''))) refus.push(`résolution ${i + 1} : distribution ou prélèvement imprimé`);
+    if (/dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart\w*|\bacomptes?\b|mise en paiement|\battribu\w*|\bpartag\w*|\brembours\w*/.test(n.replace(NEGATION, ''))) refus.push(`résolution ${i + 1} : distribution ou prélèvement imprimé`);
   });
   // approbation : une seule résolution « approuve les comptes » + « exercice clos le 31 décembre AAAA »
   const ap = ns.filter((n) => n.includes('approuve les comptes') && /exercice clos le 31 decembre \d{4}/.test(n));
@@ -281,7 +281,7 @@ export function lirePvAffectation(texte) {
   // toute autre mention d'une devise dans les résolutions (quelle que soit l'écriture du montant : chiffres, lettres, « € 3 000 »,
   // « 3 KEUR ») = refus : liste blanche des seules positions lues
   ns.forEach((n, i) => {
-    for (const m of n.matchAll(/(?<![a-z])(?:k ?)?(?:euros?|eur|€)(?![a-z])/g))
+    for (const m of n.matchAll(/(?<![a-z])(?:[km] ?)?(?:€|eur)\w*/g))
       if (!permis[i].has(/** @type {number} */ (m.index))) refus.push(`résolution ${i + 1} : montant non lu dans les résolutions (« ${n.slice(Math.max(0, /** @type {number} */ (m.index) - 20), /** @type {number} */ (m.index) + m[0].length).trim()} » : distribution ou prélèvement possible)`);
   });
   return out;

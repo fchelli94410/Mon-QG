@@ -111,11 +111,13 @@ test('AFF-2 : refus du lecteur', () => {
   refus(pv().replace('PROCÈS-VERBAL DES DÉCISIONS DE L\'ASSEMBLÉE GÉNÉRALE\n                                 DU 12 JUIN 2024', 'PROCÈS-VERBAL\n                                 DU 13 JUIN 2024'), /date de l'assemblée/);
   // relecture du code 1 : distributions écrites autrement (toute devise hors des positions lues est refusée)
   const t3 = (/** @type {string} */ x) => pv({ troisieme: `\n            TROISIÈME RÉSOLUTION\n\n            ${x}\n\n            Cette résolution est adoptée à l'unanimité.\n` });
-  for (const x of ['L\'Assemblée décide de payer la somme de 3 000 (trois mille) euros.', 'Elle alloue 3000.00 euros.', 'Elle alloue 3 000.00 €.', 'Elle alloue 3 000,- euros.', 'Elle alloue € 3 000.', 'Elle alloue 3 KEUR.', 'Elle alloue trois mille euros.']) refus(t3(x), /montant non lu/); // inventé
-  for (const x of ['Elle décide de verser une somme aux associés.', 'Elle décide la mise en répartition des réserves.', 'Elle décide un acompte.']) refus(t3(x), /distribution ou prélèvement imprimé/);
+  for (const x of ['L\'Assemblée décide de payer la somme de 3 000 (trois mille) euros.', 'Elle alloue 3000.00 euros.', 'Elle alloue 3 000.00 €.', 'Elle alloue 3 000,- euros.', 'Elle alloue € 3 000.', 'Elle alloue 3 KEUR.', 'Elle alloue trois mille euros.', 'Elle alloue 3 M€.', 'Elle alloue 3 MEUR.', 'Elle alloue 3 000 €uros.']) refus(t3(x), /montant non lu/); // inventé
+  for (const x of ['Elle décide de verser une somme aux associés.', 'Elle décide la mise en répartition des réserves.', 'Elle décide un acompte.', 'Elle répartit les autres réserves.', 'Les réserves se répartissent ainsi.', 'Elle décide la mise en paiement.', 'Elle attribue les réserves aux associés.', 'Elle décide le partage des réserves.', 'Elle décide de rembourser les associés.']) refus(t3(x), /distribution ou prélèvement imprimé/);
   refus(pv().replace('            PREMIÈRE RÉSOLUTION', '            Résolution préalable : dividende.\n            Cette résolution est adoptée à l\'unanimité.\n\n            PREMIÈRE RÉSOLUTION'), /avant le premier titre/);
   refus(pv({ lignes: '\n            Au compte « report à nouveau »                                  300,00 euros\n' }), /en double/); // inventé
   refus(pv({ titre: 'DU 31 JUIN 2024' }), /date de l'assemblée/);
+  refus(pv({ titre: 'DU 99 JUIN 2024' }), /date de l'assemblée/);
+  refus(pv().replace('            PREMIÈRE RÉSOLUTION', '            Cette résolution, mise aux voix, est adoptée.\n\n            PREMIÈRE RÉSOLUTION'), /avant le premier titre/);
   refus(pv({ siren: '' }).replace(/ RCS VILLE/, ''), /SIREN/);
   refus(pv({ clos2: '2022' }), /exercice clos/);
   refus(pv({ troisieme: '\n            TROISIÈME RÉSOLUTION\n\n            L\'Assemblée Générale décide d\'affecter la réserve.\n\n            Cette résolution est adoptée à l\'unanimité.\n' }), /affectation/);
