@@ -246,7 +246,7 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   // se compensent. Augmentations / diminutions (et dotations / reprises) = variations nettes → « à vérifier », jamais à recopier tel quel.
   const aVerifier = fec.depuisBalance ? [...new Set([...C.mouvements, ...P.mouvements, '182'])] : [];
   if (aVerifier.length) points.unshift({ titre: 'Augmentations / diminutions nettes calculées depuis la balance — à vérifier avec le détail des immobilisations', detail: 'La balance ne donne que les soldes de début et de fin : un achat et une vente (ou une dotation et une reprise) de la même année se compensent. Les cases marquées « à vérifier » (2033-C augmentations et diminutions, 2033-D dotations et reprises, case 182) sont à contrôler avec le tableau des immobilisations du cabinet avant de les recopier.' });
-  points.push({ titre: 'Totaux arrondis', detail: 'Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels.' });
+  points.push({ titre: 'Totaux arrondis', detail: 'Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies.' });
   return { annee: fec.annee || null, corrections: { reintegrations: (fiscal && fiscal.reintegrations) || [], deductions: (fiscal && fiscal.deductions) || [], automatiques: autoDetail }, a: { cases: A, net, details: { ...bil.details, ...dont.details } }, b: { cases: B, details: res.details }, c: C.cases, d: D, f: F, g: G, d2065, d2065bis, d2572,
     controles, points, erreurs, aVerifier };
 }

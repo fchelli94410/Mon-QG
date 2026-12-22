@@ -395,7 +395,7 @@
    },
    {
     "titre": "Totaux arrondis",
-    "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels."
+    "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies."
    }
   ],
   "erreurs": [],
@@ -819,7 +819,7 @@
    },
    {
     "titre": "Totaux arrondis",
-    "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels."
+    "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies."
    }
   ],
   "erreurs": [],
@@ -1221,7 +1221,7 @@
    },
    {
     "titre": "Totaux arrondis",
-    "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels."
+    "detail": "Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies."
    }
   ],
   "erreurs": [

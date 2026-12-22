@@ -1,0 +1,156 @@
+{
+  "lot": "ecrans-tout-est-la",
+  "objet": "Mes comptes : 100 % seulement si tout est lu et si la signature est confirmée ; plus d'ordre de recopier des totaux non prouvés",
+  "auteur": "Claude Opus (fil Auditer ce qui est déjà fait)",
+  "relecteur": "Agents Sonnet indépendants ab213dbbbc265cbfa et a50287c4faa32a219",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7d48583a693f9a2b2a9287bfbb319ab2f08bbf50",
+  "relu": "706d8dcbf1a0cbd5554ed557f4fa0c039313b37b",
+  "rapport": "docs/lots/LOT-ecrans-tout-est-la-relecture.md",
+  "rapport_sha256": "bf1d78d14045f8e45613ebc9e7fffc4c743aea6fdad15444594dfe540ca8031d",
+  "fin": {
+    "points": [
+      {
+        "demande": "« /comptes ne donne 100 % que si les chiffres sont prêts »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : à aucun rendu du chargement une ligne n'est à 100 % sans signature confirmée"
+      },
+      {
+        "demande": "« Recopie les totaux tels quels », qui peut faire déclarer un chiffre faux : ne plus le dire",
+        "fait": true,
+        "preuve": "api/_liasse_is.js : phrase retirée, explication de l'arrondi gardée ; test sur le texte et instantané mis à jour"
+      },
+      {
+        "demande": "Lecture incomplète dite sur Mes comptes, jamais « Rien ne manque » dans ce cas (constats É-E3 et É-E4 de l'audit)",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : ligne, carte, total, « À prendre » et jeu disent la lecture incomplète ; montant absent = « – »"
+      },
+      {
+        "demande": "Attente sans fin sur Mes comptes : au bout d'un délai, l'écran le dit (constat É-E5, cette page seulement)",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : message après 2 minutes sur chaque lecture, remplacé par la réponse tardive"
+      },
+      {
+        "demande": "Affichage seulement ; ne pas toucher à api/_verite.js, modifié par le fil des scans",
+        "fait": true,
+        "preuve": "git diff : api/_verite.js absent du lot ; relecteur : aucun calcul comptable changé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Société dont tous les papiers dus sont reçus, année en cours, feuille non signée (Chelsy le 22/12)",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Même société, papiers lus mais feux pas encore lus (chargement en cours)",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Même société, lecture des feux en erreur",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Feuille signée, tous les papiers reçus, rien à revoir, et op=feuille répond « signée »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Feuille signée puis un chiffre a changé : op=feuille répond « à resigner »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Signature gardée mais op=feuille répond sans feuille ou en erreur",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Papiers lus avec des erreurs de lecture OneDrive, cases présentes toutes reçues",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Réponse sans aucun papier dû (début d'année, tout « pas encore dû »)",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Aucun papier dû mais au moins un cas tranché « introuvable », ou année close",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Il manque des papiers et la feuille n'est pas signée",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Onglet Déclaration d'une société : bloc « Totaux arrondis »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Chiffres reçus incomplets (montant absent ou illisible)",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Lecture incomplète dite par verifPartout.erreur, sourcesNonLues ou fiable : false, sociétés suivies en contrôle comprises",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Aucune case rouge mais une lecture incomplète : bloc « À prendre sur chaque site » et jeu « On en est où ? »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Signature lue, op=feuille pas encore revenu",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "op=feuille répond « non signée »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Année précédente jamais revenue : les feux ne sont pas demandés",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Réponse arrivée après le message des 2 minutes",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Un outil répond en erreur (504) et aucun autre n'a de case rouge : bloc « À prendre sur chaque site »",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Année en cours d'une déclaration en erreur, illisible ou incomplète au moment de demander les feux",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      },
+      {
+        "cas": "Année précédente : réponse sans liste de papiers",
+        "fait": true,
+        "preuve": "tests/comptes-tout-est-la.test.js : réponse inventée de ce cas dans la vraie page, résultat attendu vérifié"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/comptes-tout-est-la.test.js : réponse vide = 0 %, « réponse illisible », pastille grise",
+      "service_sature": "tests/comptes-tout-est-la.test.js : muet 2 minutes = message, réponse tardive prise ; 504 = lecture en erreur dite",
+      "donnee_absente": "tests/comptes-tout-est-la.test.js : sans signature 99 % au plus ; année précédente incomplète envoyée « non lu »"
+    },
+    "tests": "Suite complète (syntaxe, eslint, types, node --test, essais .mjs) : 6705 tests, 6565 réussis, 0 échec, 140 sautés (sans Chromium ni données chiffrées)",
+    "retour_arriere": "git revert du lot : affichage seul, aucune donnée écrite",
+    "controle_en_ligne": "Ouvrir Mes comptes et l'onglet Déclaration d'une société : aucune ligne de l'année en cours à 100 %, plus d'ordre de recopier les totaux"
+  }
+}
