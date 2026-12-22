@@ -12,13 +12,13 @@ import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-2'; // 2 : lignes des corrections fiscales (lot C2-2b3a)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-3'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
 const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
 const CORR = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
-const RAISON_2B3B = 'lignes du don et du produit d\'impôt : lot 2b3b (case sans montant tant qu\'elles manquent)';
+const RAISON_2B3B = 'montant de la case : lot 2b3b-2';
 const RAISON_JUGE = 'accusé de dépôt de la liasse non lu : la plaquette du cabinet reste un juge « à vérifier »';
 const GARDER = { bilan: (/** @type {string} */ n) => /^[1-5]/.test(n), resultat: (/** @type {string} */ n) => /^[67]/.test(n) };
 
@@ -48,7 +48,7 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string }} */ c) {
  *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[] }[],
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
- *   corrections?: { lignes: { sci: string, motif: string, case: string | null, centimes: number | null, raison: string }[] } }} e
+ *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] } }} e
  */
 export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
   const balance = (journal && journal.balance) || {};
@@ -161,14 +161,14 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     else cases[id] = { ...base, appli, statut: 'ecart', raison: `appli ${appli} €, plaquette ${imprime} € : écart sans cause écrite` };
   }
   // lot C2-2b3a : cases nourries par les corrections fiscales (config liasse-dependances › corrections) : toujours « a-prouver », sans
-  // montant tant que les lignes du lot 2b3b manquent ; raisons = causes globales + raisons des lignes de la case (ou sans case connue)
+  // montant jusqu'au lot 2b3b-2 ; raisons = causes globales + raisons des lignes de la case (ou sans case connue)
   if (corrections) {
     for (const [id, motifs] of Object.entries(CORR)) {
       const k = id.split('|')[1], x = cases[id];
       if (!x) continue;
       const ls = corrections.lignes.filter((l) => l.case === k || (l.case === null && l.centimes === null));
       const hors = corrections.lignes.filter((l) => l.case === k && !motifs.includes(l.motif));
-      const r = [...global, ...ls.map((l) => `${l.motif} ${l.sci} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), RAISON_2B3B];
+      const r = [...global, ...ls.map((l) => `${l.motif}${l.sci ? ` ${l.sci}` : ''} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), RAISON_2B3B];
       cases[id] = { ...x, appli: null, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }
   }

@@ -25,8 +25,9 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const e = E.toLowerCase();
   const [jo, li, sc] = await Promise.all([faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an)]);
   const journal = jo && jo.valeur ? jo.valeur : null;
-  // lot C2-2b3a : lignes des corrections fiscales des SCI (seulement si l'entité a des SCI en config)
-  const corrections = cfg.od && cfg.od.sci ? correctionsFiscales({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null }) : undefined;
+  // lots C2-2b3a / 2b3b-1 : lignes des corrections fiscales (entité avec SCI ou don en config, ou produit d'impôt au journal)
+  const corr = correctionsFiscales({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null });
+  const corrections = (cfg.od && (cfg.od.sci || cfg.od.don)) || corr.lignes.length ? corr : undefined;
   // plaquette lue = une seule plaquette rangée et ses cases présentes ; sinon (aucune, deux) : non lue, ses raisons gardées
   const lv = li && li.valeur ? li.valeur : null;
   const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
@@ -34,7 +35,7 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
     regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, a-prouver, ecart, erreur-cabinet, illisible',
-    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, ...(corrections ? { sci: sc ? sc.cle : null } : {}) },
+    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
     ...(r.corrections ? { corrections: r.corrections } : {})
   };
@@ -90,6 +91,6 @@ export async function chercherLiasseEntite(an, entite, a, q, faits) {
   Object.assign(enPlus, { jeu: actif.cle, a_jour: aJour, ...(aJour ? {} : { raisons_perime: perimes, note: 'statuts calculés sur un journal ou une plaquette antérieurs, ou par une autre version : relancer le robot « Journal de banque »' }),
     compteur: v.compteur, causes_globales: v.causes_globales, controles: v.controles, a_prouver_plaquette: v.a_prouver_plaquette, sources: src, ...(rjs.length === 1 ? { raison_juge: rjs[0] } : {}),
     hors_liste: Object.keys(v.cases || {}).filter((id) => !liste.has(id)),
-    ...(Array.isArray(v.corrections) ? { corrections: v.corrections.map((/** @type {any} */ l) => ({ sci: l.sci, motif: l.motif, case: l.case, appli: l.centimes === null ? null : arrondiEuro(l.centimes), unite: 'euros arrondis', raison: l.raison, ...(aJour ? {} : { perime: true }) })) } : {}), ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (nombre sur toutes ; max ≥ ${LIASSE_CASES.cases.length} pour tout voir)` } : {}) });
+    ...(Array.isArray(v.corrections) ? { corrections: v.corrections.map((/** @type {any} */ l) => ({ ...(l.sci ? { sci: l.sci } : {}), motif: l.motif, case: l.case, appli: l.centimes === null ? null : arrondiEuro(l.centimes), unite: 'euros arrondis', raison: l.raison, ...(aJour ? {} : { perime: true }) })) } : {}), ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (nombre sur toutes ; max ≥ ${LIASSE_CASES.cases.length} pour tout voir)` } : {}) });
   return { lignes, enPlus };
 }

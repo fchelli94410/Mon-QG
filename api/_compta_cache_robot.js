@@ -5,7 +5,7 @@
 //                                        lu d'abord ici, sinon dans piece-robot:<id> du lot 14 (même forme : sha, modifie)
 //   cache-robot:pj:<sha256(message|pièce)>  { sha } : contenu d'une pièce jointe de mail (une pièce reçue ne change plus)
 //   cache-robot:lecture:<sorte>:<sha>   lecture d'un contenu par le robot, avec sa version de lecture v (code et réglages OCR) :
-//                                        pdf { v, texte, relues, nonLues, vt?, vierges? } ; export { v, texte|null, vt? } ; pj { v, textes, complet, causes, vt? }
+//                                        pdf { v, texte, relues, nonLues, vt?, vierges?, sansOrientation? } ; export { v, texte|null, vt? } ; pj { v, textes, complet, causes, vt? }
 //   cache-robot:fouille:<sha256(ligne)> fouille Outlook d'une ligne, avec la version des requêtes v (fenêtre close avant l'écriture)
 // Schéma fermé : chaque valeur est contrôlée champ par champ avant l'écriture (champ inconnu = refus).
 // Lot robot-cache-2 (21/12/2026, 3e passage : « 22 refusées, 102 non rangées (secret) », relues à chaque passage) : un texte qui
@@ -51,7 +51,9 @@ export function valeurControlee(genre, cle, v, large = false) {
     const sorte = cle.split(':')[0];
     // lot A-3b-1 : vt = version « texte » (lecteurs sans OCR, lecture.mjs › versionTexte) ; vierges = pages blanches d'un PDF
     const vt = !Object.hasOwn(v || {}, 'vt') || version(v.vt);
-    if (sorte === 'pdf') return exactement(v, ['v', 'texte', 'relues', 'nonLues'], ['vt', 'vierges']) && version(v.v) && vt && chaine(v.texte, MAX_T) && entier(v.relues) && entier(v.nonLues) && (!Object.hasOwn(v, 'vierges') || entier(v.vierges)) ? v : null;
+    // lot robot-cache-3 : sansOrientation = pages OCR sans orientation détectée (lot A-3b-2, lecture.mjs › lirePdf) ; refusé avant ce lot (relu à chaque passage)
+    if (sorte === 'pdf') return exactement(v, ['v', 'texte', 'relues', 'nonLues'], ['vt', 'vierges', 'sansOrientation']) && version(v.v) && vt && chaine(v.texte, MAX_T) && entier(v.relues) && entier(v.nonLues)
+      && (!Object.hasOwn(v, 'vierges') || entier(v.vierges)) && (!Object.hasOwn(v, 'sansOrientation') || entier(v.sansOrientation)) ? v : null;
     if (sorte === 'export') return exactement(v, ['v', 'texte'], ['vt']) && version(v.v) && vt && (v.texte === null || chaine(v.texte, MAX_T)) ? v : null;
     if (sorte === 'pj') {
       const ok = exactement(v, ['v', 'textes', 'complet', 'causes'], ['vt']) && version(v.v) && vt && typeof v.complet === 'boolean' && causesListe(v.causes, N)
