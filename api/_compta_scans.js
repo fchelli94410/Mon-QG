@@ -10,7 +10,7 @@
 // Réponse : des comptes seulement (journal public, règle 11).
 import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
-import { masquerTexte } from './_secret.js';
+import { masquerSurPlace, masquerTexte, reduirePoints } from './_secret.js';
 import { ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
 import { CLE_REPONSES, cleReponse, enDoute, ligneUtile } from '../compta/preuves/a-valider.js';
 import { pieceRetrouvee } from '../compta/preuves/lecture-scan.js';
@@ -31,6 +31,12 @@ const placeOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha256)
   && Number.isInteger(p.page) && p.page >= 1 && p.page <= MAX_PAGES && [0, 90, 180, 270].includes(p.deg) && typeof p.ratio === 'number' && p.ratio > 0 && p.ratio < 100 && Array.isArray(p.lignes) && p.lignes.length <= 400
   && p.lignes.every((/** @type {any} */ l) => Array.isArray(l) && l.length === 6 && typeof l[0] === 'string' && l[0].length <= 200
     && l.slice(1, 5).every((n) => typeof n === 'number' && n >= 0 && n <= 1) && Number.isInteger(l[5]) && l[5] >= 0 && l[5] <= 1));
+
+/** Lignes d'une page, secrets cherchés sur la page entière (un libellé et sa valeur peuvent être sur deux lignes) ; coordonnées gardées. C17 @param {any[][]} lignes */
+export function lignesMasquees(lignes) {
+  const textes = masquerSurPlace(lignes.map((l) => l[0].replaceAll('\0', '').replace(/[\n\r]/g, ' ')).join('\n')).split('\n');
+  return lignes.map((l, i) => [reduirePoints(textes[i]), ...l.slice(1)]);
+}
 
 /**
  * Pièce notée (lue une première fois par noter_pieces) retrouvée par l'un des lecteurs du scan : montant sur une ligne de total ET date de
@@ -118,7 +124,7 @@ export async function repondreScans(b, { depot = depotSupabase(), porte = porteE
     const cleP = CLE_PLACE + b.placer.sha256, quand = maintenant();
     await porte();
     await ecrireGroupe(depot, [[cleP, { v, le: quand, pages: b.placer.pages.map((/** @type {any} */ p) => ({ page: p.page, deg: p.deg, ratio: p.ratio,
-      lignes: p.lignes.filter((/** @type {any[]} */ l) => ligneUtile(l[0])).map((/** @type {any[]} */ l) => [masquerTexte(l[0].replaceAll('\0', '')).texte, ...l.slice(1)]) })) }]]);
+      lignes: lignesMasquees(p.lignes).filter((/** @type {any[]} */ l, /** @type {number} */ i) => ligneUtile(p.lignes[i][0])) })) }]]);
     const lu = (await lireGroupe(depot, [cleP])).get(cleP);
     return lu && lu.v === v && lu.le === quand ? { ok: true } : { ok: false, erreur: 'place des lignes non relue après écriture' };
   }
