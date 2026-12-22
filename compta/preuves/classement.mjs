@@ -23,6 +23,7 @@ import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLec
 import { creerCache } from './cache-robot.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
 import { LECTEURS_ATTESTATION, corpsDocumentPret } from './prets-interets.js';
+import { ligneCompteur } from './raisons.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -144,6 +145,7 @@ async function main() {
   t0 = Date.now();
   const bb = await appli('op=basebanque', { an: AN, lignes: enBase }).catch((e) => ({ ok: false, erreur: e.message }));
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
+  if (bb.ok) console.log(ligneCompteur(bb.compteur)); // lot A-13 : factures de gérants, compteur avant/après et raisons (liste fermée)
   const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)
   if (mj) { if (mj.ecart) bloquants++; console.log(mj.texte); }
   // lot A-5a-3 : base non rangée, acquisitions de l'exercice non calculées ou non contrôlées (étapes écarts ou liasse en échec

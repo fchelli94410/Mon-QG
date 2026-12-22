@@ -244,7 +244,7 @@ test('écran : une lettre A4 se lit sans clic, dans une petite fenêtre et sur t
 test('écran tactile : l’avertissement qui apparaît ne déplace pas le pavé ; deux appuis rapides écrivent deux chiffres ; tout est visible, téléphone couché compris (relecture 2e)', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
   const x = await scene(), { papiers, posts } = x, nav = await chromium.launch();
   try {
-    for (const [l, h] of [[390, 667], [768, 1024], [1024, 768], [1180, 820], [932, 430], [844, 390], [667, 375]]) {
+    for (const [l, h] of [[390, 667], [768, 1024], [1024, 768], [1180, 820], [932, 430], [844, 390], [667, 375], [375, 548], [320, 568], [320, 480], [960, 540], [1024, 600], [844, 340], [667, 331], [568, 320]]) {
       const p = await (await nav.newContext({ viewport: { width: l, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(), nom = `${l} × ${h}`; p.setDefaultTimeout(8000);
       const places = () => p.evaluate(() => [...document.querySelectorAll('.pave button,.bas button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
       const dedans = (/** @type {string} */ sel) => p.evaluate((/** @type {string} */ s) => { const e = document.querySelector(s), q = document.querySelector('.q'); if (!e || !q) return false; const a = e.getBoundingClientRect(), b = q.getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1 && a.bottom <= innerHeight; }, sel);
@@ -252,6 +252,7 @@ test('écran tactile : l’avertissement qui apparaît ne déplace pas le pavé 
       await ouvrir('montant', '.saisie');
       const avant = await places();
       assert.ok(avant.every(([a, b]) => a >= 0 && b <= h), `${nom} : touches hors de l'écran ${JSON.stringify(avant)}`);
+      const zone = await p.locator('.photo .defile').boundingBox(); assert.ok(zone.height >= (h > 480 ? 80 : 50) && (l < 480 || zone.height >= h * 0.7), `${nom} : papier trop bas (${zone.height})`);
       const r = await p.locator('[data-t="2"]').boundingBox(), ici = [r.x + r.width / 2, r.y + r.height / 2];
       await p.touchscreen.tap(ici[0], ici[1]); await p.waitForSelector('.note.alerte'); await p.touchscreen.tap(ici[0], ici[1]); await p.waitForTimeout(150);
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/pave-${l}x${h}.png` });

@@ -1,0 +1,28 @@
+{
+  "_source": "Lot A-13 (action 13 de la feuille de route, 22/12/2026) : liste FERMÉE des raisons d'une pièce sans lien (compta/preuves/joindre.js › joindre, compta/preuves/gerants.js › relierGerants, qui ne fait que relier et garde la raison de joindre). Chaque code est donné par compta/preuves/raisons.js › codeRaison ; un texte de raison sans code de cette liste lève une erreur (jamais de code fourre-tout).",
+  "raisons": {
+    "montant-date-manquant": "montant ou date de la pièce manquant",
+    "montant-non-verifie": "montant non vérifié sur le texte de la pièce",
+    "signe-incoherent": "signe du montant contraire au type de la pièce",
+    "contrat-periode-trop-longue": "contrat : période imprimée de plus de 366 jours",
+    "ambigu-contrat-ligne-partagee": "ambigu : une ligne visée par plusieurs contrats",
+    "contrat-aucune-ligne": "contrat : aucune ligne portant la référence au montant d'une mensualité dans la période",
+    "ambigu-contrat-lignes": "ambigu : contrat : deux lignes dans un même mois, trop de lignes ou somme au-delà du montant",
+    "ref-paiement-vendeur-non-configure": "référence de paiement : vendeur absent des paiements groupés de la config",
+    "ambigu-ref-paiement": "ambigu : plusieurs lignes possibles pour la référence de paiement",
+    "ref-paiement-aucune-ligne": "référence de paiement : aucune ligne du vendeur à la somme des pièces",
+    "ambigu-prelevement-ligne-partagee": "prélèvement imprimé : ligne visée aussi par une autre pièce",
+    "prelevement-aucune-ligne": "prélèvement imprimé : aucune ligne du vendeur au montant autour de la date",
+    "vendeur-sans-mot": "vendeur sans mot utilisable (3 lettres ou plus)",
+    "ambigu-prelevement-voisin": "ambigu : une pièce du même vendeur au même montant, à la date de prélèvement imprimée, n'a pas sa ligne",
+    "paiement-apres-fin-lignes": "paiement attendu après la fin des lignes lues de l'année",
+    "ambigu-ligne-hors-periode": "ambigu : une ligne du vendeur au montant reste sans pièce hors de la période du groupe",
+    "ambigu-ligne-plusieurs-groupes": "ambigu : ligne candidate pour plusieurs vendeurs ou montants",
+    "aucune-ligne-au-montant": "aucune ligne au montant dans la fenêtre de dates",
+    "vendeur-absent-libelle": "vendeur absent du libellé des lignes au montant",
+    "lignes-deja-prises": "lignes du vendeur au montant déjà prises par d'autres pièces",
+    "ambigu-mensuel": "ambigu : pièces mensuelles, plusieurs lignes dans la fenêtre d'une pièce",
+    "ambigu-nombre-lignes": "ambigu : nombre de pièces du vendeur au montant différent du nombre de lignes candidates",
+    "ambigu-paire-hors-fenetre": "ambigu : une paire pièce ↔ ligne sort de la fenêtre de dates"
+  }
+}
