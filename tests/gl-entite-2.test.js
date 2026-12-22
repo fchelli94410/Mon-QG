@@ -34,7 +34,7 @@ const GL = [
 ].join('\n');
 
 test('GL2-1 : version v3 (lot FCI-B2-3-3a-1 ; v2 = écritures) ; totaux et refus identiques à la lecture des totaux seule', () => {
-  assert.equal(VERSIONS.gl, 'gl-entite-v3'); // lot FCI-B2-3-3a-1 : libellé du compte en plus
+  assert.equal(VERSIONS.gl, 'gl-entite-v4'); // lot FCI-B2-3-3a-1 : libellé du compte en plus
   const t = lireGrandLivre(GL);
   const f = faitsPiece('gl', { texte: GL, nom: 'gl.pdf', id: 'G', empreinte: 'a'.repeat(64) });
   const totaux = f.faits.filter(([, v]) => !(v.champs && v.champs.etiquette));
