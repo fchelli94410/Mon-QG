@@ -1,0 +1,12 @@
+{
+  "lot": "A5a2a1b",
+  "objet": "acquisitions LMNP 2025 : inventaire sans preuve (composant, durée à prouver, terrain non amorti, comparaison au FEC), non branché",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents a4abc4076068bce78, a8cabe041ca68c4b3, a0dbc7fadecb1439e",
+  "relecteur": "agent relecteur indépendant ad73ec4c7777a7756",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "eb479de1bbdc294bc03e476006cbb33e2fda8015",
+  "relu": "afa883bc0552bc83dc295f3bb3db3ce7fa6b21cf",
+  "rapport": "docs/lots/LOT-A5a2a1b-relecture.md",
+  "rapport_sha256": "c4ea72a08f8f5e64ad27b5d19b0b38039c06e0793a34df3c02efb925d9ce1d3f"
+}
