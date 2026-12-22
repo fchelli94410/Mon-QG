@@ -176,19 +176,35 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   const ailleurs = new Set(), ecartees = /** @type {any[]} */ ([]);
   const dits = new Set(), douteux706 = (/** @type {string | null} */ fait, /** @type {string} */ raison) => { if (fait && dits.has(fait)) return; if (fait) dits.add(fait); ctx.aProuver706(b.id, pl, fait, raison); };
   const etats = ctx.lecture.statutsAbritel || {};
-  // argent de l'exercice pour un séjour d'une autre année : même contrôle du 706, avec les rapports lus de toutes les années
-  const ancienne = (/** @type {string} */ fait, /** @type {any} */ v) => {
-    const c = v.champs, ref = String(v.reference || ''), nom = ref || 'ligne sans n°', t = taxeDite(c), auRapport = lignes.filter((x) => ref && x.reference === ref);
-    ailleurs.add(ref || fait);
+  const toutes = parRef(lignes); // toutes les années et tous les biens des rapports lus
+  // contrôles d'un séjour au rapport, les mêmes pour toutes les années ; null = la plateforme a perçu et versé toute sa taxe
+  const refuse = (/** @type {string} */ ref, /** @type {any[]} */ l, /** @type {any} */ p) => {
+    const s = l[0], meme = l.every((x) => x.arrivee === s.arrivee && x.depart === s.depart && x.propriete === s.propriete);
+    if (doubles.has(ref) || new Set(l.map((x) => x.juridiction)).size !== l.length || !meme) return 'lignes du rapport en double ou différentes';
+    if (ecartJours(s.arrivee, s.depart) !== s.nuits) return 'nuits imprimées ≠ dates';
+    if (p && (p.arrivee !== s.arrivee || p.depart !== s.depart)) return 'dates différentes entre le rapport et le relevé des paiements';
+    if (l.some((x) => x.vous_envoyee !== 0 || x.vous_versee !== 0)) return 'taxe à reverser par l\'exploitant';
+    if (l.some((x) => x.devise !== ctx.lecture.devise || x.devise_locale !== ctx.lecture.devise || x.versee <= 0 || x.envoyee !== x.versee)) return 'taxe versée par la plateforme absente, nulle ou différente de la taxe perçue';
+    return null;
+  };
+  const verseeDe = (/** @type {any[]} */ l) => l.reduce((t, x) => t + x.versee, 0);
+  // déductions de tous les paiements lus d'une réservation, toutes années (exports rangés, sinon jeu de l'exercice) ; non lue = jamais « hors du brut »
+  const lus = jeu.documents ? lignesUniques(jeu.documents).uniques.map((x) => x.v) : jeu.lignes.map((/** @type {any} */ l) => ({ reference: l.reservation, ...jeu.faits[l.fait] }));
+  const deduit = (/** @type {string} */ ref) => lus.filter((/** @type {any} */ v) => String(v.reference) === ref).reduce((/** @type {number} */ t, /** @type {any} */ v) => t + (Number.isInteger(v.champs.deductions) ? Math.abs(v.champs.deductions) : Infinity), 0);
+  // argent de l'exercice pour un séjour d'une autre année : même contrôle du 706
+  const ancienne = (/** @type {string} */ fait, /** @type {any} */ v, /** @type {any} */ s) => {
+    const nom = s.reference || 'ligne sans n°', t = taxeDite(v.champs), l = toutes.get(s.reference) || [], etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null;
+    ailleurs.add(s.reference || fait);
     if (t.remise || t.retenus) return douteux706(fait, SANS_SEJOUR);
-    if (!auRapport.length) return etats[String(c.statut)] === 'annulee' ? undefined : douteux706(fait, `${nom} : séjour d'une autre année payé dans l'année, absent des rapports de taxe lus : présence de la taxe dans le montant brut non lue`);
-    const versee = auRapport.reduce((/** @type {number} */ n, x) => n + x.versee, 0);
-    if (etats[String(c.statut)] !== 'ok' || auRapport.some((x) => x.vous_envoyee !== 0 || x.vous_versee !== 0 || x.versee <= 0 || x.envoyee !== x.versee || x.devise !== ctx.lecture.devise) || !(versee > Math.abs(c.deductions))) douteux706(fait, `${nom} : séjour d'une autre année payé dans l'année, taxe non prouvée hors du montant brut par le rapport`);
+    if (etat === 'annulee' && !l.length) return undefined; // annulée, sans taxe nulle part
+    const raison = !l.length ? 'absent des rapports de taxe lus' : etat !== 'ok' ? 'annulé ou de statut inconnu, mais au rapport de taxe' : l.some((x) => !memeBien((ctx.lecture.proprietes || {})[x.propriete], b.id)) ? 'autre propriété au rapport de taxe'
+      : refuse(s.reference, l, s) || (verseeDe(l) <= deduit(s.reference) ? 'la taxe pourrait être comprise dans les déductions' : null);
+    if (raison) douteux706(fait, `${nom} : séjour d'une autre année payé dans l'année, ${raison} : présence de la taxe dans le montant brut non lue`);
   };
   // lignes que le jeu a mises « à prouver » : jamais oubliées ; écartées seulement si elles sont lues d'un autre bien ou hors de l'année
   for (const x of jeu.a_prouver || []) {
     const v = x.fait ? jeu.faits[x.fait] : null, c = (v && v.champs) || {}, autre = ctx.lecture.proprietes || {};
-    if (Object.hasOwn(autre, String(c.propriete)) && !memeBien(autre[c.propriete], b.id)) continue;
+    if (Object.hasOwn(autre, String(c.propriete)) && !memeBien(autre[c.propriete], b.id)) { ecartees.push({ reference: String((v && v.reference) || ''), ailleurs: true }); continue; }
     const s = { arrivee: dateLongue(c.arrivee ?? ''), depart: dateLongue(c.depart ?? '') };
     const t = taxeDite(c);
     if (v && (t.remise || t.retenus)) douteux706(x.fait, SANS_SEJOUR);
@@ -214,14 +230,14 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     const { remise, retenus } = taxeDite(v.champs);
     const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null;
     // argent de l'exercice sans séjour jugé : une taxe imprimée y compte aussi pour le 706
-    if (!touche(s, an)) { ecartees.push(s); ancienne(l.fait, v); continue; }
+    if (!touche(s, an)) { ecartees.push(s); ancienne(l.fait, v, s); continue; }
     if ((remise || retenus) && etat === 'annulee') douteux706(l.fait, SANS_SEJOUR);
     if (remise) {
       doutes.push(`${s.reference} (taxe remise à l'exploitant, ou illisible, au relevé des paiements)`);
       douteux706(l.fait, 'taxe remise à l\'exploitant, ou illisible : présence dans le montant brut non lue');
     }
     if (!etat) doutes.push(`${s.reference} (statut inconnu)`);
-    else if (etat === 'annulee') { annulees++; if (duBien.has(s.reference)) doutes.push(`${s.reference} (annulée, mais taxée au rapport)`); continue; }
+    else if (etat === 'annulee') { annulees++; if (toutes.has(s.reference)) doutes.push(`${s.reference} (annulée, mais taxée au rapport)`); continue; }
     retenir(s);
     const p = paiements.get(s.reference) || { fait: l.fait, frais: 0, retenus: false };
     p.frais += Number.isInteger(l.frais) ? Math.abs(l.frais) : Infinity; p.retenus = p.retenus || retenus; // déduction rendue ou non lue = jamais une taxe « hors du brut »
@@ -235,7 +251,7 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     if (Object.hasOwn(autre, k) && !memeBien(autre[k], b.id)) { ecartees.push({ ...s, ailleurs: true }); continue; }
     if (jourReel(s.arrivee) && jourReel(s.depart) && !touche(s, an)) {
       ecartees.push(s);
-      if (payeeIci) { ancienne(cle, v); douteux706(cle, `${s.reference || 'ligne sans n°'} : payée dans l'année pour un séjour d'une autre année, mais absente du jeu de l'exercice`); }
+      if (payeeIci) { ancienne(cle, v, s); douteux706(cle, `${s.reference || 'ligne sans n°'} : payée dans l'année pour un séjour d'une autre année, mais absente du jeu de l'exercice`); }
       continue;
     }
     const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null, nom = s.reference || 'ligne sans n°';
@@ -244,7 +260,7 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     if (etat === 'annulee' && Object.hasOwn(autre, k)) {
       annulees++;
       if (retenus) douteux706(cle, SANS_SEJOUR);
-      if (duBien.has(s.reference)) doutes.push(`${nom} (annulée, mais taxée au rapport)`);
+      if (toutes.has(s.reference)) doutes.push(`${nom} (annulée, mais taxée au rapport)`);
       continue;
     }
     if (!s.reference || !jourReel(s.arrivee) || !jourReel(s.depart) || !Object.hasOwn(autre, k) || etat !== 'ok') { doutes.push(`${nom} (payée une autre année ou pas encore : n°, dates, propriété ou statut non lus ou hors de la liste)`); continue; }
@@ -265,13 +281,9 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   for (const ref of refs) {
     const l = duBien.get(ref), p = payes.get(ref);
     if (!l) { doutes.push(`${ref} (absente du rapport de taxe)`); continue; }
-    const s = l[0], meme = l.every((x) => x.arrivee === s.arrivee && x.depart === s.depart && x.propriete === s.propriete);
-    if (doubles.has(ref) || new Set(l.map((x) => x.juridiction)).size !== l.length || !meme) { doutes.push(`${ref} (lignes du rapport en double ou différentes)`); continue; }
-    if (ecartJours(s.arrivee, s.depart) !== s.nuits) { doutes.push(`${ref} (nuits imprimées ≠ dates)`); continue; }
-    if (p && (p.arrivee !== s.arrivee || p.depart !== s.depart)) { doutes.push(`${ref} (dates différentes entre le rapport et le relevé des paiements)`); continue; }
-    if (l.some((x) => x.vous_envoyee !== 0 || x.vous_versee !== 0)) { vous += l.reduce((t, x) => t + x.vous_versee, 0); doutes.push(`${ref} (taxe à reverser par l'exploitant)`); continue; }
-    if (l.some((x) => x.devise !== ctx.lecture.devise || x.devise_locale !== ctx.lecture.devise || x.versee <= 0 || x.envoyee !== x.versee)) { doutes.push(`${ref} (taxe versée par la plateforme absente, nulle ou différente de la taxe perçue)`); continue; }
-    const versee = l.reduce((t, x) => t + x.versee, 0), paye = paiements.get(ref);
+    const s = l[0], raison = refuse(ref, l, p);
+    if (raison) { vous += l.reduce((t, x) => t + x.vous_versee, 0); doutes.push(`${ref} (${raison})`); continue; }
+    const versee = verseeDe(l), paye = paiements.get(ref);
     taxe += versee; juges.push(s);
     if (!paye) douteux706(null, `${ref} : paiement non lu, présence de la taxe dans le produit de l'année non contrôlée`);
     else if (paye.retenus || versee <= paye.frais) douteux706(paye.fait, paye.retenus ? 'colonne « Impôts retenus » non nulle ou illisible : présence de la taxe dans le montant brut non lue' : 'la taxe pourrait être comprise dans les déductions, donc dans le montant brut : non lu');

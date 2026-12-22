@@ -622,7 +622,34 @@ test('Abritel : ligne du relevé qui contredit un séjour lu seulement au rappor
   assert.match(await b2({ e26: [rev(O, { prop: '901' })] }), /absente de sa configuration/);
   // au rapport, une part versée par la plateforme et une part par l'exploitant
   const mixte = await troisExports({ e25: [rev(REV1), rev(O)], rap: [lab(R1), lab(['900', ...O.slice(0, 3), 2, '6.00'], { vous: '4.00' })] }); // inventé
-  assert.ok(mixte.j.a_prouver_706.some((/** @type {any} */ d) => /HA-O : .*non prouvée/.test(d.raison)));
+  assert.ok(mixte.j.a_prouver_706.some((/** @type {any} */ d) => /HA-O : .*à reverser par l'exploitant/.test(d.raison)));
+});
+
+test('Abritel : séjour ancien payé dans l\'année : mêmes contrôles au rapport qu\'un séjour de l\'année, déductions de tous ses paiements additionnées', async () => {
+  const O = ['HA-O', '10 décembre 2024', '12 décembre 2024'], le = '5 janvier 2025', bon = (/** @type {string} */ taxe, o = {}) => lab(['900', ...O, 2, taxe], o); // inventé
+  const dit = async (/** @type {string[]} */ rap, e = /** @type {any} */ ({ e25: [rev(REV1), rev([...O, le])] })) => (await troisExports({ ...e, rap: [lab(R1), ...rap] })).j.a_prouver_706.filter((/** @type {any} */ d) => /HA-O/.test(d.raison)).map((/** @type {any} */ d) => d.raison).join('|');
+  assert.equal(await dit([bon('6.00')]), ''); assert.match(await dit([bon('5.00')]), /comprise dans les déductions/, 'taxe égale aux déductions'); // inventé
+  assert.match(await dit([bon('6.00')], { e25: [rev(REV1), rev([...O, le]), rev([...O, '9 janvier 2025'])] }), /comprise dans les déductions/, 'deux paiements dans l\'année');
+  assert.match(await dit([bon('6.00')], { e24: [rev([...O, '20 décembre 2024'])], e25: [rev(REV1), rev([...O, le])] }), /comprise dans les déductions/, 'un paiement l\'année d\'avant');
+  assert.match(await dit([bon('6.00')], { e25: [rev(REV1), rev([...O, le], { deductions: '-7.00', paye: '107.00' })] }), /comprise dans les déductions/, 'déduction rendue'); // inventé
+  assert.match(await dit([bon('6.00'), bon('7.00')]), /en double ou différentes/); assert.match(await dit([bon('6.00'), bon('6.00')]), /en double ou différentes/); // inventé
+  assert.match(await dit([bon('6.00'), lab(['900', 'HA-O', '10 décembre 2024', '13 décembre 2024', 3, '1.00'], { lieu: 'Département' })]), /en double ou différentes/, 'deux juridictions, dates différentes'); assert.equal(await dit([bon('6.00'), bon('1.00', { lieu: 'Département' })]), ''); // inventé
+  assert.match(await dit([lab(['900', 'HA-O', '1 novembre 2024', '3 novembre 2024', 2, '6.00'])]), /dates différentes/); // inventé
+  assert.match(await dit([lab(['901', ...O, 2, '6.00'])]), /autre propriété/); // inventé
+  assert.match(await dit([bon('6.00').replaceAll('"EUR"', '"USD"')]), /absente, nulle ou différente/); assert.match(await dit([bon('0.00')]), /absente, nulle ou différente/); // inventé
+});
+
+test('Abritel : ligne sans date de paiement placée sur un autre bien que le rapport ; annulée de l\'année taxée au rapport à d\'autres dates = dites', async () => {
+  const S2 = lab(['900', 'HA-2', '1 août 2025', '3 août 2025', 2, '6.00']); // inventé
+  assert.match((await troisExports({ e25: [rev(REV1), rev(['HA-2', '1 août 2025', '3 août 2025', ''], { prop: '901' })], rap: [lab(R1), S2] })).s[0].raison, /HA-2 \(autre propriété ou autres dates/);
+  assert.match((await troisExports({ e25: [rev(REV1), rev(['HA-3', '1 août 2025', '3 août 2025', '5 août 2025'], { statut: 'Annulée' })], rap: [lab(R1), lab(['900', 'HA-3', '1 août 2024', '3 août 2024', 2, '6.00'])] })).s[0].raison, /HA-3 \(annulée, mais taxée/); // inventé
+});
+
+test('bornes et manques : départ le 1er janvier = séjour de l\'année d\'avant ; bien sans statut TVA dans la configuration = listé', async () => {
+  const { j, s } = await troisExports({ e25: [rev(REV1), rev(['HA-B', '30 décembre 2024', '1 janvier 2025', '3 janvier 2025'])], rap: [lab(R1), lab(['900', 'HA-B', '30 décembre 2024', '1 janvier 2025', 2, '6.00'])] }); // inventé
+  assert.deepEqual([s[0].reservations, s[0].hors_annee], [1, 1]); // inventé
+  assert.ok(!j.tva_manquants.includes('b1'));
+  assert.deepEqual((await troisExports({ biens: [{ id: 'b1', nuits: { abritel: true } }, { id: 'zz', nuits: {} }] })).j.tva_manquants, ['zz']);
 });
 
 test('Abritel, balayage : toute ligne qui touche l\'année par sa date de paiement ou son séjour est jugée ou dite (oracle écrit à part)', async () => {
