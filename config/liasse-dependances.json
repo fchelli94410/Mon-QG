@@ -1,5 +1,5 @@
 {
-  "_source": "Lot C2-2b1b (22/12/2026) : graphe des dépendances des cases de la liasse IS (plan-c2.md R2) = formules de api/_liasse_is.js › centimesIS (test de cohérence tests/chelsy-c2-2b1b-liasse-entite.test.js). « plus » − « moins » ; « comptes » = comptes qui entrent sans être une case (136 : comptes 12). Lot C2-2c1 : totaux 2033-C 490-496, 570-576 et 2033-D 680-686 (= centimesAnnexes). « attend_is » : cases qui lisent l'écriture d'IS (lot C2-3), toujours « a-prouver » avant.",
+  "_source": "Lot C2-2b1b (22/12/2026) : graphe des dépendances des cases de la liasse IS (plan-c2.md R2) = formules de api/_liasse_is.js › centimesIS (test de cohérence tests/chelsy-c2-2b1b-liasse-entite.test.js). « plus » − « moins » ; « comptes » = comptes qui entrent sans être une case (136 : comptes 12). Lot C2-2c1 : totaux 2033-C 490-496, 570-576 et 2033-D 680-686 (= centimesAnnexes). « attend_is » : cases qui lisent l'écriture d'IS (lot C2-3), toujours « a-prouver » avant. Lot C2-2d1 : totaux 2033-E 106, 144, 152 (avec 128, jamais calculée) et 137.",
   "totaux": {
     "2033-A|044": {
       "plus": [
@@ -282,12 +282,59 @@
         "2033-D|656",
         "2033-D|666"
       ]
+    },
+    "2033-E|106": {
+      "plus": [
+        "2033-E|108",
+        "2033-E|118",
+        "2033-E|119"
+      ]
+    },
+    "2033-E|144": {
+      "plus": [
+        "2033-E|115",
+        "2033-E|143",
+        "2033-E|113",
+        "2033-E|111",
+        "2033-E|153"
+      ]
+    },
+    "2033-E|152": {
+      "plus": [
+        "2033-E|121",
+        "2033-E|145",
+        "2033-E|125",
+        "2033-E|146",
+        "2033-E|133",
+        "2033-E|148",
+        "2033-E|135",
+        "2033-E|150",
+        "2033-E|128"
+      ]
+    },
+    "2033-E|137": {
+      "plus": [
+        "2033-E|106",
+        "2033-E|144"
+      ],
+      "moins": [
+        "2033-E|152"
+      ]
     }
   },
   "corrections": {
     "_source": "Lot C2-2b3a (22/12/2026) : cases de la 2033-B nourries par des lignes de corrections fiscales (compta/faits/corrections-fiscales.js) et motifs permis par case ; lot 2b3b-2 : montant de la case = somme des lignes de la case, arrondie une fois, seulement si toutes sont chiffrées, sans ligne de case inconnue ni motif non permis ; statut toujours à prouver. Lot 2b3b-1 : don (330), réduction mécénat et produit d'impôt (350).",
-    "2033-B|330": ["sci-n", "sci-n1", "don"],
-    "2033-B|350": ["sci-n", "sci-n1", "reduction-mecenat", "produit-impot"]
+    "2033-B|330": [
+      "sci-n",
+      "sci-n1",
+      "don"
+    ],
+    "2033-B|350": [
+      "sci-n",
+      "sci-n1",
+      "reduction-mecenat",
+      "produit-impot"
+    ]
   },
   "attend_is": [
     "2033-B|306",
