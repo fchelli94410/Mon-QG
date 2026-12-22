@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-SCIA",
+  "objet": "Lecteur des comptes annuels des SCI dont l'entité est associée (sorte sci, jeu sci-<e>), aucune écriture",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet (relectures 1 et 2)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "225485ff07aec564f166f43fb33e8e18b25ebd36",
+  "relu": "11a723c765a2d991831cad2cbebbaa6909e5ad49",
+  "rapport": "docs/lots/LOT-chelsyC2-SCIA-relecture.md",
+  "rapport_sha256": "97409f095a8f28d4e255e2cd27591391a0e85effdb16ccc9b42d11db2d1921f9"
+}
