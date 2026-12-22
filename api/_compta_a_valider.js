@@ -69,7 +69,8 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
   if (b.champ !== undefined && b.champ !== 'montant' && b.champ !== 'date') return { ok: false, erreur: 'réponse illisible' };
   // la question affichée est gardée même si le robot a lu le papier entre-temps
   const poses = [...(((await lireReponses(depot, an))[p.cle] || {}).champs || []), ...(b.champ ? [b.champ] : [])], champs = questionsDe(p, s, null, poses).questions.map((q) => q.champ);
-  const ferme = b.annuler === true || b.inconnu === true;
+  // une valeur peut arriver avec « inconnu » : papier repris, hors des totaux tant que tout n'est pas revu (une seule écriture)
+  const ferme = b.annuler === true || (b.inconnu === true && b.valeur === undefined);
   if (!ferme && !(champs.includes(b.champ) && valeurOk(b.champ, b.valeur, aujourdhui))) return { ok: false, erreur: 'réponse illisible' };
   await porte();
   return enFile(CLE_REPONSES + an, async () => {
@@ -77,9 +78,9 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
     if (b.annuler === true) {
       // annuler « je ne sais pas » rend les réponses d'avant ; annuler une question garde l'autre réponse du même papier ; envoyé deux
       // fois (réponse du serveur perdue), le résultat est le même
-      const r = avant ? { ...avant, inconnu: undefined, ...(b.champ ? { [b.champ]: undefined } : {}) } : null;
-      if (r && champs.some((c) => r[c] !== undefined)) reponses[p.cle] = JSON.parse(JSON.stringify(r)); else delete reponses[p.cle];
-    } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, ...(b.inconnu === true ? { inconnu: true } : { inconnu: undefined, [b.champ]: b.valeur }), le: maintenant() }));
+      const r = avant ? { ...avant, inconnu: b.inconnu === true ? true : undefined, ...(b.champ ? { [b.champ]: undefined } : {}) } : null;
+      if (r && (r.inconnu || champs.some((c) => r[c] !== undefined))) reponses[p.cle] = JSON.parse(JSON.stringify(r)); else delete reponses[p.cle];
+    } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, inconnu: b.inconnu === true ? true : undefined, ...(ferme ? {} : { [b.champ]: b.valeur }), le: maintenant() }));
     await depot.etatEcrire(CLE_REPONSES + an, { maj: maintenant(), reponses });
     const relu = (await lireReponses(depot, an))[p.cle];
     if (reponses[p.cle] ? !memeReponse(relu, reponses[p.cle]) : relu) return { ok: false, erreur: 'réponse non relue après écriture', reessayer: true };

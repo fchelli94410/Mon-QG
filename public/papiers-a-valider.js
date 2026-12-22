@@ -78,9 +78,8 @@
     r.complete = valeur !== null && p.questions.every((x) => r[x.champ] !== undefined);
     S.dernier = { i: S.i, champ: q.champ, avant: p.reponse, inconnu: valeur === null, page: S.page, titre: valeur === null ? 'Papier sans réponse' : `${q.champ === 'montant' ? 'Total' : 'Date :'} ${R.texte(q.champ, valeur)} ${q.champ === 'montant' ? 'validé' : 'validée'}`, qui: nom(p) };
     p.reponse = r;
-    envoyer(valeur === null ? { cle: p.cle, inconnu: true } : { cle: p.cle, champ: q.champ, valeur });
     // papier repris après « je ne sais pas » : il reste hors des totaux tant que toutes ses questions n'ont pas été revues
-    if (valeur !== null && !r.complete && p.gardee && p.gardee.inconnu) envoyer({ cle: p.cle, inconnu: true });
+    envoyer(valeur === null ? { cle: p.cle, inconnu: true } : { cle: p.cle, champ: q.champ, valeur, ...(!r.complete && p.gardee && p.gardee.inconnu ? { inconnu: true } : {}) });
     if (valeur === null || r.complete) { S.i++; S.page = 0; }
     ouvrir();
   }
@@ -88,9 +87,8 @@
     const d = S.dernier, p = S.papiers[d.i], g = p.gardee || {};
     p.reponse = d.avant; S.i = d.i; S.page = d.page; S.dernier = null;
     // papier rouvert : le serveur reprend ce qu'il gardait, « je ne sais pas » compris ; sinon la réponse est retirée
-    if (!d.inconnu) envoyer({ cle: p.cle, champ: d.champ, ...(g[d.champ] === undefined ? { annuler: true } : { valeur: g[d.champ] }) });
+    if (!d.inconnu) envoyer({ cle: p.cle, champ: d.champ, ...(g[d.champ] === undefined ? { annuler: true } : { valeur: g[d.champ] }), ...(g.inconnu ? { inconnu: true } : {}) });
     else if (!g.inconnu) envoyer({ cle: p.cle, annuler: true });
-    if (!d.inconnu && g.inconnu) envoyer({ cle: p.cle, inconnu: true });
     ouvrir();
   }
   /** la flèche revient à la question du même papier, sans rien enregistrer ; depuis la question, aux papiers */

@@ -205,3 +205,15 @@ test('relecture 2b : « annuler » envoyé deux fois ne retire rien de plus ; pa
   assert.deepEqual([gardee().montant, gardee().date], [undefined, '2025-04-02']);
   assert.equal((await repondrePapier({ an: 2025, suite: [] }, o(d))).ok, false);
 });
+
+test('relecture 2d : papier repris : valeur et « inconnu » en une seule écriture, à la réponse comme à l’annulation', async () => {
+  const d = depot(), cle = (await listePapiers({ an: 2025 }, o(d))).papiers[1].cle, r = (/** @type {any} */ b) => repondrePapier({ an: 2025, cle, ...b }, o(d)), g = () => { const { montant, date, inconnu } = d.etat.get(CLE_REPONSES + 2025).reponses[cle]; return [montant, date, inconnu]; };
+  await r({ champ: 'montant', valeur: 500 }); await r({ champ: 'date', valeur: '2025-04-02' }); await r({ inconnu: true });
+  assert.deepEqual(await r({ champ: 'montant', valeur: 600, inconnu: true }), { ok: true, complete: false });
+  assert.deepEqual(g(), [600, '2025-04-02', true]);
+  assert.equal((await r({ champ: 'montant', annuler: true, inconnu: true })).ok, true);
+  assert.deepEqual(g(), [undefined, '2025-04-02', true]);
+  await r({ champ: 'date', annuler: true, inconnu: true }); assert.deepEqual(g(), [undefined, undefined, true], 'toujours sans réponse, jamais oublié');
+  assert.equal((await r({ champ: 'montant', valeur: 0, inconnu: true })).ok, false);
+  await r({ champ: 'montant', valeur: 500 }); assert.equal((await r({ champ: 'date', valeur: '2025-04-02' })).complete, true);
+});

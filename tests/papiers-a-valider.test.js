@@ -90,7 +90,7 @@ async function ticket(/** @type {string[]} */ lignes) {
 /** ce que le vrai serveur garde après un envoi (mêmes règles que repondrePapier, testé dans compta-a-valider.test.js) */
 function gardee(/** @type {any} */ p, /** @type {any} */ x) {
   const { complete: _, inconnu: __, ...r } = p.reponse || {};
-  if (x.annuler) delete r[x.champ]; else if (!x.inconnu) r[x.champ] = x.valeur;
+  if (x.annuler) delete r[x.champ]; else if (x.valeur !== undefined) r[x.champ] = x.valeur;
   if (!x.inconnu && !Object.keys(r).length) return null;
   return { ...r, ...(x.inconnu ? { inconnu: true } : {}), complete: !x.inconnu && p.questions.every((/** @type {any} */ q) => r[q.champ] !== undefined) };
 }
@@ -180,7 +180,7 @@ const parcours = async (/** @type {number} */ l, /** @type {number} */ h) => {
     etat.panne = 1;
     await clic('[data-a="valider"]');
     await p.waitForSelector('.erreur'); assert.match(await p.innerText('.erreur'), /Pas enregistré[\s\S]*serveur en panne/);
-    await p.dblclick('.erreur button'); // le second appui tombe sur le pavé ou « Je ne sais pas » : sans effet (relecture 2b-3)
+    await p.waitForTimeout(700); await p.dblclick('.erreur button'); // le second appui tombe sur le pavé ou « Je ne sais pas » : sans effet (relecture 2b-3)
     await p.waitForSelector('.saisie'); await voir('page-inconnue');
     assert.equal(await p.locator('.cadre').count(), 0);
     await clic('[aria-label="Page d’après"]'); await p.waitForFunction(() => /Page 2 \/ 2/.test(document.body.innerText));
