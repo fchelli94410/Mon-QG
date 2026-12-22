@@ -241,7 +241,7 @@ test('sortie : schéma fermé, un texte inattendu ou un montant est refusé', ()
   const ok = { le: '2026-12-23T01:50:00Z', metriques: Object.keys(NOMS).map((id) => ({ id, vert: false, valeur: 'SOC : 24 lignes' })) };
   assert.equal(sortieSure(ok), true);
   for (const mauvais of [{ ...ok, plus: 1 }, { ...ok, le: 'hier' }, { ...ok, metriques: ok.metriques.slice(1) }, { ...ok, metriques: ok.metriques.map((m) => ({ ...m, libelle: 'x' })) },
-    { ...ok, metriques: ok.metriques.map((m) => ({ ...m, valeur: 'solde 1 234,56 €' })) }, { ...ok, metriques: ok.metriques.map((m) => ({ ...m, valeur: 'x | y' })) }, { ...ok, metriques: ok.metriques.map((m) => ({ ...m, valeur: 'a\nb' })) }, null, 'x']) assert.equal(sortieSure(/** @type {any} */ (mauvais)), false, JSON.stringify(mauvais));
+    { ...ok, metriques: ok.metriques.map((m) => ({ ...m, valeur: 'solde 1 234,56 €' })) }, { ...ok, metriques: ok.metriques.map((m) => ({ ...m, valeur: 'x | y' })) }, { ...ok, metriques: ok.metriques.map((m) => ({ ...m, valeur: 'a\nb' })) }, null, 'x']) assert.equal(sortieSure(/** @type {any} */ (mauvais)), false, JSON.stringify(mauvais)); // inventé
   for (const m of mesurer({ releves: base().releves, lignes: base().lignes, etat: indexer(base().etat), comptes: COMPTES, annees: [2025] })) assert.doesNotMatch(m.valeur, /FICTIVE|987654|€/);
 });
 test('copie du tableau : mesure datée, trop vieille à la relecture = rouge, absente ou abîmée = « non lue »', () => {
