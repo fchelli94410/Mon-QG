@@ -128,6 +128,9 @@ const arrondiSym = (/** @type {number} */ x) => Math.sign(x) * Math.round(Math.a
  * attribué ; écriture seulement si les comptes de N sont lus (exercice clos le 31/12/N), régime IR (2072), parts sans mouvement
  * dans N, et affectation du résultat N-1 lue dans les capitaux propres de N (aucun report ni réserve) ; sinon aucune écriture et
  * « à prouver » avec la raison. Date : 31/12/N (la date de la décision d'affectation n'est pas lue, les statuts non plus).
+ * Montant prouvé par les comptes lus, mais l'écriture reste « à prouver » : l'exercice de rattachement (N si l'attribution est
+ * décidée par l'assemblée pendant N, N-1 si une clause des statuts l'attribue à la clôture de la SCI) dépend des statuts et de
+ * la décision d'affectation, non lus (relecture 1 du lot, MOYEN).
  * Bénéfice : compte courant au débit / produit ; perte : charge / compte courant au crédit.
  * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string }[],
  *   jeu: { sci: any[], a_prouver: string[] } | null }} e
@@ -146,9 +149,10 @@ export function quotesPartsLues({ an, comptes, sci, jeu }) {
     if (!Number.isInteger(x.resultat_n1) || !Number.isInteger(x.parts) || !Number.isInteger(x.parts_total) || x.parts <= 0 || x.parts > x.parts_total) { pas('résultat N-1 ou parts de la SCI illisibles'); continue; }
     if (x.affectation_lue !== true) { pas(`affectation du résultat N-1 non lue : ${x.raison_affectation || 'raison absente'}`); continue; }
     const qp = arrondiSym((x.resultat_n1 * x.parts) / x.parts_total);
-    if (qp) od.push({ journal: 'OD', date: `${an}-12-31`, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (comptes lus)', source: `qp-${s.id}`, statut: 'prouve',
+    const raison = 'montant lu dans les comptes de la SCI ; exercice de rattachement (N ou N-1) à prouver : statuts et décision d\'affectation non lus';
+    if (qp) od.push({ journal: 'OD', date: `${an}-12-31`, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (comptes lus)', source: `qp-${s.id}`, statut: 'a-prouver', raison,
       lignes: qp > 0 ? [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null }, { compte: comptes.produit, debit: 0, credit: qp }] : [{ compte: comptes.charge, debit: -qp, credit: 0 }, { compte: s.compte_courant, debit: 0, credit: -qp, preuve: x.fait || null }] });
-    statuts.push({ sci: s.id, statut: 'prouve', raison: null });
+    statuts.push({ sci: s.id, statut: 'a-prouver', raison });
   }
   return { od, statuts };
 }

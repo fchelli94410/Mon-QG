@@ -14,12 +14,13 @@ const lu = (/** @type {any} */ o = {}) => ({ id: 's1', doc: 'doc:x', fait: 'fait
 
 test('C2-SCI-C-1 : bénéfice = compte courant / produit ; perte = charge / compte courant ; demi-centime éloigné de zéro des deux côtés ; daté 31/12/N', () => {
   const r = quotesPartsLues({ an: 2029, comptes: C, sci: S, jeu: { sci: [lu(), lu({ id: 's2', resultat_n1: -1000005 })], a_prouver: [] } });
-  assert.deepEqual(r.statuts.map((s) => s.statut), ['prouve', 'prouve']);
+  assert.deepEqual(r.statuts.map((s) => s.statut), ['a-prouver', 'a-prouver']);
+  assert.ok(r.statuts.every((s) => /rattachement/.test(String(s.raison))));
   const [a, b] = r.od;
-  assert.equal(a.date, '2029-12-31'); assert.equal(a.statut, 'prouve');
+  assert.equal(a.date, '2029-12-31'); assert.equal(a.statut, 'a-prouver'); assert.match(a.raison, /rattachement \(N ou N-1\)/);
   assert.deepEqual(a.lignes.map((l) => [l.compte, l.debit, l.credit]), [['455010', 500003, 0], ['761000', 0, 500003]]);
   assert.deepEqual(b.lignes.map((l) => [l.compte, l.debit, l.credit]), [['655000', 500003, 0], ['455020', 0, 500003]]);
-  assert.equal(a.lignes[0].preuve, 'fait:x');
+  assert.equal(a.lignes[0].preuve, 'fait:x'); assert.equal(b.lignes[1].preuve, 'fait:x');
   assert.equal(quotesPartsLues({ an: 2029, comptes: C, sci: [S[0]], jeu: { sci: [lu({ resultat_n1: 0 })], a_prouver: [] } }).od.length, 0);
 });
 
@@ -37,13 +38,20 @@ test('C2-SCI-C-2 : aucune écriture et « à prouver » : jeu absent, SCI absent
 });
 
 const CFG = journalDe('CHELSY');
-test('C2-SCI-C-3 : journal de l\'entité : OD de quote-part depuis le jeu sci, statut prouvé ; comptes courants des SCI en comptes à prouver (455 ou 267)', () => {
+test('C2-SCI-C-3 : journal de l\'entité : OD de quote-part depuis le jeu sci, à prouver (rattachement) ; comptes courants des SCI en comptes à prouver (455 ou 267)', () => {
   const ids = CFG.od.sci.liste.map((/** @type {any} */ x) => x.id);
   const jeu = { sci: ids.map((/** @type {string} */ id, /** @type {number} */ i) => lu({ id, resultat_n1: i === 1 ? -20000 : 30000 })), a_prouver: [] };
   const r = journalEntite({ an: 2029, cfg: CFG, classement: null, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, sci: jeu });
   const qp = r.journal.ecritures.filter((e) => String(e.source).startsWith('qp-'));
   assert.equal(qp.length, 3);
-  assert.ok(r.statuts.filter((s) => s.quoi.startsWith('quote-part')).every((s) => s.statut === 'prouve'));
+  const st = r.statuts.filter((s) => s.quoi.startsWith('quote-part'));
+  assert.ok(st.length === 3 && st.every((s) => s.statut === 'a-prouver' && /rattachement/.test(String(s.raison))));
+  for (const s of st) { const x = CFG.od.sci.liste.find((/** @type {any} */ y) => s.quoi.endsWith(y.id)); assert.deepEqual(s.comptes, [x.compte_courant, CFG.od.sci.produit, CFG.od.sci.charge]); }
+  assert.ok(qp.every((e) => e.lignes.every((/** @type {any} */ l) => l.statut === 'a-prouver')));
+  assert.ok(CFG.comptes_a_prouver[CFG.od.sci.charge]); assert.ok(CFG.alternatives[CFG.od.sci.charge].includes('661000'));
+  // un compte courant par SCI, les mêmes que la table des noms de tiers (lot SCI-B)
+  assert.equal(new Set(CFG.od.sci.liste.map((/** @type {any} */ x) => x.compte_courant)).size, CFG.od.sci.liste.length);
+  assert.deepEqual([...new Set(Object.values(CFG.compte_libelle.noms))].sort(), CFG.od.sci.liste.map((/** @type {any} */ x) => x.compte_courant).sort());
   for (const x of CFG.od.sci.liste) { assert.ok(CFG.comptes_a_prouver[x.compte_courant], x.compte_courant); assert.deepEqual(CFG.alternatives[x.compte_courant], ['267000']); }
   const sans = journalEntite({ an: 2029, cfg: CFG, classement: null, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null });
   assert.equal(sans.journal.ecritures.filter((e) => String(e.source).startsWith('qp-')).length, 0);

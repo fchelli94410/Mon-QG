@@ -46,13 +46,15 @@
         "512200": ["508000"],
         "455001": ["267000"],
         "455000": ["267000"],
-        "455002": ["267000"]
+        "455002": ["267000"],
+        "655000": ["661000"]
       },
       "comptes_a_prouver": {
         "512200": "dépôt à terme : sous-compte 512 si retrait anticipé possible, 508 sinon ; convention du DAT non rangée",
         "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée",
         "455000": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
-        "455002": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée"
+        "455002": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
+        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-quotes-parts-sci sans verdict d'expert-comptable"
       },
       "od": {
         "produit_interets": "768000",

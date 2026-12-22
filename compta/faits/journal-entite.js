@@ -5,7 +5,7 @@
 //   OD de fin d'exercice par les règles communes (compta/faits/od-fin.js) sur des valeurs LUES : extourne des courus d'ouverture,
 //   courus du DAT imprimés (jeu « dat-<e> »), part de l'exercice des intérêts payés en N+1 pour une période imprimée ou un
 //   « trimestre » imprimé avec sa date de valeur, 408 (fiches des factures lues), don (fiche du reçu lu + débit de banque),
-//   quotes-parts de SCI (PV + comptes de la SCI, sinon « à prouver » par SCI) ;
+//   quotes-parts de SCI (comptes annuels des SCI lus, jeu « sci-<e> » ; exercice de rattachement à prouver, sinon aucune écriture) ;
 //   comparaison compte par compte au grand livre du cabinet (jeu « gl-<e> ») par une table de correspondance fermée en config :
 //   égal, ou écart avec cause (explique + article / a-prouver), sinon « sans cause ».
 // Fonctions pures ; aucune donnée réelle dans ce fichier.
