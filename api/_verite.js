@@ -194,6 +194,24 @@ const ESP = '[ \\u00a0\\u202f]';
 const RE_MONTANT = new RegExp(`(?<![\\d,.])(?:(\\d{1,3}(?:,\\d{3})+)\\.(\\d{2})|(\\d{1,3}(?:(?:${ESP}|\\.)\\d{3})+|\\d+)(?:[,.](\\d{1,2}))?)(?!\\d)(?![A-Za-z]{2}\\b)`, 'g');
 const EURO = /^\s*(€|eur\b|euros?\b)/i;
 const PARTS = /(nombre\s+de\s+parts?|\bparts?\s*:)\s*$/i;
+// 22/12/2026, lot date-montant : ce qui, juste avant un nombre à plusieurs groupes, dit que son premier groupe finit une date ou une heure.
+const DEBUT_AMJ = /(?:^|\D)(?:19|20)\d{2}([-/])(?:0[1-9]|1[0-2])\1$/; // « 2025-07- », puis le jour
+const DEBUT_JMA = /(?:^|\D)(?:0[1-9]|[12]\d|3[01])([-/])(?:0[1-9]|1[0-2])\1$/; // « 15/07/ », puis l'année sur deux chiffres
+const DEBUT_JM = /(?:^|[^\d/])(?:0[1-9]|[12]\d|3[01])\/$/; // « 15/ », puis le mois
+const DEBUT_HEURE = /(?:^|\D|\D(?:19|20)\d{2})(?:[01]\d|2[0-3])[:h](?:[0-5]\d:)?$/; // « 14: », « 14h », « 14:32: », puis minutes ou secondes
+/**
+ * Le premier groupe d'un nombre appartient-il à une date ou une heure (le jour, l'année courte, les minutes), ou commence-t-il par zéro (des
+ * milliers ne commencent jamais par zéro) ? Jamais si le reste commence par zéro. sur = le montant porte des centimes ou €.
+ * @param {string} avant texte juste avant @param {string[]} groupes @param {boolean} centimes @param {boolean} sur
+ */
+function finDeDate(avant, groupes, centimes, sur) {
+  const g = groupes[0], n = Number(g);
+  if (groupes.length < 2 || !/^\d{1,3}$/.test(g) || groupes[1].startsWith('0')) return false;
+  if (g.startsWith('0') && sur) return true;
+  if (g.length > 2) return false;
+  if (DEBUT_AMJ.test(avant)) return n >= 1 && n <= 31;
+  return g.length === 2 && (DEBUT_JMA.test(avant) || (centimes && n >= 1 && n <= 12 && DEBUT_JM.test(avant)) || (sur && n < 60 && DEBUT_HEURE.test(avant)));
+}
 /** Nombres d'un texte, dans l'ordre : [{ c (centimes), i (début), fin, faible (false ou son genre) }]. @param {any} texte @returns {{ c: number, i: number, fin: number, faible: any }[]} */
 function lireNombres(texte) {
   const s = String(texte ?? ''), out = [];
@@ -214,6 +232,9 @@ function lireNombres(texte) {
     if (groupes.length > 1 && groupes[0].length <= 2 && PARTS.test(avantLigne.slice(-30))) { // nombre de parts, puis le montant
       out.push({ c: Number(groupes[0]) * 100, i, fin: i + groupes[0].length, faible: 'parts' });
       debut = i + groupes[0].length + 1; groupes = groupes.slice(1);
+    } else if (finDeDate(s.slice(Math.max(0, i - 16), i), groupes, !!m[4], !!m[4] || EURO.test(apres))) { // date ou heure, puis le montant
+      out.push({ c: Number(groupes[0]) * 100, i, fin: i + groupes[0].length, faible: 'date' });
+      debut = i + groupes[0].length + 1; groupes = groupes.slice(1);
     }
     const brut = groupes.join(''), entier = Number(brut.replace(/\./g, ''));
     if (!Number.isFinite(entier) || entier >= 1e10) continue;
@@ -233,7 +254,7 @@ export function montantsDuTexte(texte) {
 /**
  * Chaque nombre avec son libellé : avant = le texte qui le précède sur sa ligne (200 caractères au plus), arrêté au montant
  * précédent ; dessus = toute la ligne du dessus, seulement si la ligne du nombre ne porte qu'un seul nombre (faibles compris,
- * 6e relecture). faible : 'annee', 'postal', 'pourcent' ou 'parts'. [{ c, avant, dessus?, faible? }]
+ * 6e relecture). faible : 'annee', 'postal', 'pourcent', 'parts' ou 'date'. [{ c, avant, dessus?, faible? }]
  * @param {any} texte
  */
 export function contextesDuTexte(texte) {

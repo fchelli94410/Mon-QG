@@ -68,8 +68,7 @@ jobs:
             echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes gardées ($LUES lues, $TOTAL comptées)"
           done
           if [ -n "$SECRETS" ]; then
-            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=$SECRETS" | jq -c '{ok, action, titre}' || echo "::warning::tâche « secret-sauvegarde » non créée"
+            bash scripts/lire-qg.sh --une-fois --delai 30 --budget 90 --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=$SECRETS" | jq -ce '{ok, action, titre}' || echo "::warning::tâche « secret-sauvegarde » non créée"
           fi
           # 21/12/2026 (action 73, relecture A-0 M1) : ligne de banque chargée pendant la lecture, dont le relevé n'est pas dans la
           # sauvegarde (lu avant) : écartée avec la raison écrite (la clé étrangère refuserait la restauration), reprise la nuit suivante
@@ -150,8 +149,7 @@ jobs:
           # 07/12 (2e relecture) : longues chaînes signalées (sans bloquer) : dans le LISEZ-MOI et une tâche Mon QG unique
           N=$(jq -r '.n' signalements.json)
           if [ "$N" -gt 0 ]; then
-            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=longues-chaines --data-urlencode "detail=$N longue(s) chaîne(s) : $(jq -r '.exemples | join(" ; ")' signalements.json)" | jq -c '{ok, action, titre}' || echo "::warning::tâche « longues-chaines » non créée"
+            bash scripts/lire-qg.sh --une-fois --delai 30 --budget 90 --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=longues-chaines --data-urlencode "detail=$N longue(s) chaîne(s) : $(jq -r '.exemples | join(" ; ")' signalements.json)" | jq -ce '{ok, action, titre}' || echo "::warning::tâche « longues-chaines » non créée"
           fi
           # 13/12 (C115) : dépôt public : l'export part chiffré (scripts/verrouiller.sh) ; échec = étape rouge = rien n'est envoyé
           bash scripts/verrouiller.sh export

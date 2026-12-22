@@ -51,7 +51,7 @@ const SANS_INTERET_AJOUTES = TRI.sansInteretAjoutes || []; // 07/12 (T13) : conf
 let POUBELLE = [...SANS_INTERET_AJOUTES, ...(TRI.sansInteret || [])];
 const NUIT_MIN = 6 * 60; // rangement de nuit (décision du 05/11) : un seul passage par nuit
 // 05/11 15 h 23 (décision de Franck) : la Réception ne garde que les mails À TRAITER. Un mail d'info reste la journée,
-// puis part se ranger la nuit (passage /api/tri?nuit=1). Même définition que le compteur Mails de l'accueil (règles fixes, pas d'IA).
+// puis part se ranger la nuit (horaire tri-nuit). Même définition que le compteur Mails de l'accueil (règles fixes, pas d'IA).
 export const AUTO = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|notification@|mailer-daemon|newsletter|marketing@|news@|alerts?@|info-abonne@|invoicing\.|headsup\.)/i;
 export const MOI_MAIL = new RegExp(`${RE_BOITE_DANS.source}|^\\/o=`, 'i'); // mails de Franck à lui-même : jamais à traiter
 const adr = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
@@ -399,7 +399,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let regroupe = null;
   if (ranger) {
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
-    // 03/12 : l'entretien de la liste (doublons, dossiers) a son propre passage de nuit (/api/tri?entretien=1) : ensemble, ça dépassait 60 s
+    // 03/12 : l'entretien de la liste (doublons, dossiers) a son propre passage de nuit (horaire tri-entretien) : ensemble, ça dépassait 60 s
     if (false && !L.etat.regroupeFini) { // 08/11 : remplacé par le regroupement manuel (regrouperTout), pour ne jamais toucher à « 90 - Archives » sans accord
       regroupe = await regrouper(/** @type {any} */ (j).at).catch((e) => { console.warn('regroupement', e.message); return null; });
       if (regroupe && regroupe.deplaces === 0) L.etat.regroupeFini = debut;

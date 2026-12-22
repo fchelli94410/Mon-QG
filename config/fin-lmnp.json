@@ -83,16 +83,18 @@
     }
   },
   "part_privee": {
-    "version": "part-privee-2",
-    "regle": "part privée d'un bien à usage mixte : jamais une clé déduite ; clé « à prouver » tant que les nuits de toutes les plateformes du bien ne sont pas complètes (jeu « nuits »), que la surface louée de l'exercice n'est pas prouvée et que la règle de clé n'est pas écrite avec sa source (BOI-BIC-CHAMP-40-20 § 59 : charges de la période d'usage privé extournées) ; taux du cabinet lus dans les libellés du FEC, affichés en comparaison seulement (« lu-cabinet »)",
+    "version": "part-privee-3",
+    "regle": "clé d'un bien loué une partie de l'année = nuits réellement louées / jours de l'année (choix lmnp-cle-part-privee, config/decisions-compta.json), en fraction, jamais recopiée du cabinet ; nuits déclarées sans preuve de date = clé basse et clé haute ; loueur professionnel (jeu « statutbic ») : charges communes × clé ; non professionnel : charges communes entières et valeur locative de la période privée ajoutée au résultat ; frais propres aux voyageurs toujours entiers ; ce module ne modifie aucune charge et ne réduit aucun amortissement ; taux du cabinet lus dans les libellés du FEC, affichés en comparaison seulement (« lu-cabinet »)",
     "biens": {
       "saint-maurice": {
         "bien_nuits": "saintmaurice",
         "motif_fec": "\\bST\\.? ?MAURICE\\b|\\bSAINT[- ]MAURICE\\b",
-        "surface": { "prouvee": false, "raison": "surface louée de l'exercice non prouvée : fournir la pièce en vigueur pendant l'exercice qui fixe la surface louée (bail, mandat ou acte), à chercher dans le dossier du bien (chercher_document)" },
-        "regle_cle": null
+        "surface": { "prouvee": true, "source": "réponse de l'utilisateur du 22/12/2026 (blocage n° 16) : logement loué en entier aux voyageurs" },
+        "regle_cle": "nuits_sur_jours",
+        "pieces_annee": "des pièces du même logement sont aussi louées toute l'année comme bureaux à deux sociétés : leur part des charges n'est pas tranchée"
       }
     },
+    "regle_codee": "nuits_sur_jours",
     "motifs_taux": {
       "motifs": ["(?<![\\d.,])(?<taux>0[.,]\\d{1,4})(?![\\d.,%])", "(?<![\\d.,/])(?<taux>\\d{1,3}/36[56])(?!\\d)", "\\b(?:qp|q\\.p\\.|quote[- ]part|prorata|part privee|part pro|usage prive)\\s*:?\\s*(?<taux>\\d{1,3}(?:[.,]\\d{1,2})? ?%)"],
       "source": "relecture 1 du lot A-5a-1a (21/12/2026, FAIBLE) : « NN % » seul n'est pas un taux du cabinet (TVA 20 %, 5,5 %). Formes lues, sur le libellé en minuscules sans accents : quote-part décimale (0,33 ou 0.33), jours sur l'année (120/365, 120/366), pourcentage seulement derrière un mot de quote-part (QP, quote-part, prorata, part privée, part pro, usage privé). Groupe nommé « taux » = valeur lue. Forme non listée = non lue (rien n'est deviné) : à compléter avec sa source quand un libellé réel du cabinet en montre une autre"
@@ -103,7 +105,11 @@
       "nuits-a-verifier": "nuits de l'exercice à vérifier (chevauchement, mois trop plein, réservation douteuse)",
       "surface-non-prouvee": "surface louée de l'exercice non prouvée par une pièce",
       "regle-cle-non-ecrite": "règle de calcul de la clé non écrite avec sa source officielle (à coder dans un lot avec son test)",
-      "regle-cle-non-codee": "règle de clé écrite en config mais pas encore codée : aucune clé calculée"
+      "regle-cle-non-codee": "règle de clé écrite en config mais pas encore codée : aucune clé calculée",
+      "nuits-a-prouver": "séjour déclaré sans pièce qui prouve ses dates : hors de la clé basse, compté dans la clé haute",
+      "statut-loueur-a-prouver": "statut du loueur (jeu « statutbic ») absent, non tranché, ou recettes qui le fondent encore à prouver",
+      "valeur-locative-a-prouver": "loueur non professionnel : valeur locative de la période privée à ajouter au résultat, aucune pièce lue",
+      "pieces-louees-a-l-annee": "pièces du même logement louées à l'année à un autre usage : leur part des charges n'est pas tranchée"
     }
   },
   "regularisation": {

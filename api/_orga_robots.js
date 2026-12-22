@@ -282,7 +282,7 @@ async function sousVerrouTri(b, fn) {
 
 /**
  * Passage du tri (route /api/tri) : note tri:dernier / tri:nuit (D1, MES4). Si `robots` (passage lancé par le robot GitHub
- * tri-mails.yml ou par le cron, jamais par l'ouverture de l'écran), lit aussi l'état des robots en même temps (D6, au plus 12 s,
+ * tri-mails.yml ou par les horaires Vercel, jamais par l'ouverture de l'écran), lit aussi l'état des robots en même temps (D6, au plus 12 s,
  * jamais bloquant), et un passage robot terminé « OK » ferme l'alerte « Tri des mails » si elle est ouverte (le robot GitHub,
  * coupé à 15 s, ne voit presque jamais la fin du tri). Une erreur du tri est notée puis relancée. DC10 : ensuite, la préparation
  * des rendez-vous (AGE6), aux passages robots de jour.

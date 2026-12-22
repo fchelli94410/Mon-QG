@@ -1,25 +1,78 @@
 #!/usr/bin/env bash
-# Lecture de Mon QG par un robot GitHub : jeton GitHub (OIDC, audience mon-qg) puis réponse JSON de /api/home sur la sortie.
-# Usage : bash scripts/lire-qg.sh --data-urlencode op=garde --data-urlencode quoi=…   (options passées telles quelles à curl -G)
-# 22/12/2026 : une seule réponse illisible (« jq: parse error », passage 44) arrêtait toute la sauvegarde. Ici : 6 essais au plus,
-# un jeton neuf à chaque essai ; une réponse n'est rendue que si elle est complète, en 200 et en JSON (écrite dans un fichier
-# d'abord : une réponse coupée n'est jamais collée à la suivante). Échec = code 1, avec le code HTTP mais jamais le texte de la
-# réponse (journaux publics). LIRE_PAUSE : secondes entre deux essais (tests : 0). QG_URL : adresse (tests).
+# LA reprise des robots GitHub (un seul fichier, 22/12/2026) : appel de Mon QG avec un jeton GitHub (OIDC, audience mon-qg),
+# réponse JSON sur la sortie. Avant, une seule réponse illisible ou un service saturé une seconde arrêtait le robot.
+# Usage : bash scripts/lire-qg.sh [options] --data-urlencode op=garde --data-urlencode quoi=…   (le reste passe tel quel à curl)
+#   (rien)       lecture : redemandée sur coupure, délai dépassé, 401, 408, 425, 429, 5xx, réponse vide ou pas en JSON
+#   --ecrit      écriture sans effet double : pareil, sauf délai dépassé (le serveur travaille peut-être encore)
+#   --une-fois   effet double possible : redemandée seulement si l'appel n'est jamais parti, ou refusé à l'entrée (401)
+#   --poste F    POST du fichier JSON F (« - » : entrée) ; même corps à chaque essai, jamais dans l'adresse
+#   --chemin C   autre adresse que /api/home ; --sans-jeton : route publique ; --raison : dit aussi l'échec en JSON sur la sortie ;
+#                --exiger-ok : « ok: false » = échec (alertes : personne d'autre ne regarde la réponse)
+#   --delai S (70), --essais N (6), --budget S : temps total, jamais dépassé (un nouvel essai a ce qui reste, au moins la
+#                moitié du délai, sinon il n'est pas fait)
+# Rendue seulement si elle est entière, en 200 et en JSON (écrite dans un fichier d'abord). Un « ok: false » est rendu tel quel : c'est
+# au robot de devenir rouge ; seul « indisponible » (OneDrive) est redemandé, sauf --une-fois. 400, 403, 404, 405, 409, 422 : arrêt.
+# Échec = code 1 (28 : délai dépassé). Journaux publics : code HTTP, jamais le jeton ni la réponse. LIRE_PAUSE : secondes
+# entre deux essais ; QG_URL, QG_SITE : adresses (tests).
 set -uo pipefail
-R=$(mktemp); trap 'rm -f "$R"' EXIT
-QG=${QG_URL:-https://mon-qg.vercel.app/api/home}
-QUOI=$(printf '%s ' "$@" | grep -oE '(quoi|table)=[A-Za-z_-]+' | tr '\n' ' ') # dit au journal quelle lecture échoue, jamais la clé lue
-for i in 1 2 3 4 5 6; do
-  : > "$R"
-  if ! CODE=$(curl -sS --max-time 20 -o "$R" -w '%{http_code}' -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" "${ACTIONS_ID_TOKEN_REQUEST_URL:-}&audience=mon-qg"); then CODE="${CODE:-?}, coupé"; fi
-  JWT=''; [ "$CODE" = 200 ] && JWT=$(jq -r '.value // empty' "$R" 2>/dev/null)
-  if [ -z "$JWT" ]; then echo "${QUOI}: essai $i sur 6 : jeton GitHub refusé ou illisible (HTTP $CODE)" >&2
+MODE=lecture; DELAI=70; ESSAIS=6; BUDGET=100000; JETON=1; RAISON=0; EXIGER=0; POSTE=''; QG=${QG_URL:-https://mon-qg.vercel.app/api/home}
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ecrit) MODE=ecrit;; --une-fois) MODE=une-fois;; --sans-jeton) JETON=0;; --raison) RAISON=1;; --exiger-ok) EXIGER=1;;
+    --poste) POSTE=$2; shift;; --chemin) QG="${QG_SITE:-https://mon-qg.vercel.app}$2"; shift;;
+    --delai) DELAI=$2; shift;; --essais) ESSAIS=$2; shift;; --budget) BUDGET=$2; shift;;
+    *) break;;
+  esac
+  shift
+done
+R=$(mktemp); CORPS=$(mktemp); trap 'rm -f "$R" "$CORPS"' EXIT
+ENVOI=(-G)
+if [ -n "$POSTE" ]; then
+  if [ "$POSTE" = - ]; then cat > "$CORPS"; else cat "$POSTE" > "$CORPS"; fi
+  ENVOI=(-X POST -H 'Content-Type: application/json' --data-binary "@$CORPS")
+fi
+PAUSE=${LIRE_PAUSE:-15}
+QUOI=$(printf '%s ' "$QG" "$@" | grep -oE '(op|quoi|table)=[A-Za-z_-]+' | grep -v '^op=garde$' | tr '\n' ' ') # dit au journal quel appel échoue, jamais la clé lue
+[ -n "$QUOI" ] || QUOI="${QG##*/} "
+reste() { [ $((BUDGET - SECONDS - PAUSE - 15)) -ge $((DELAI / 2)) ]; } # un nouvel essai tient-il dans le temps total ?
+FIN=1; DIT=''; REFUS=0; PARTI=0
+for (( i = 1; i <= ESSAIS; i++ )); do
+  : > "$R"; JWT=''; RETENTER=1; FIN=1; AUTH=()
+  if [ "$JETON" = 1 ]; then
+    if ! CODE=$(curl -sS --max-time 15 -o "$R" -w '%{http_code}' -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" "${ACTIONS_ID_TOKEN_REQUEST_URL:-}&audience=mon-qg"); then CODE="${CODE:-?}, coupé"; fi
+    [ "$CODE" = 200 ] && JWT=$(jq -r '.value // empty' "$R" 2>/dev/null)
+    AUTH=(-H "Authorization: Bearer $JWT")
+  fi
+  if [ "$JETON" = 1 ] && [ -z "$JWT" ]; then DIT="jeton GitHub refusé ou illisible (HTTP $CODE)"
   else
     : > "$R"
-    if ! CODE=$(curl -sS --max-time 70 -o "$R" -w '%{http_code}' -G -H "Authorization: Bearer $JWT" "$QG" "$@"); then CODE="${CODE:-?}, coupé"; fi
-    if [ "$CODE" = 200 ] && jq -e 'type == "object" or type == "array"' "$R" > /dev/null 2>&1; then cat "$R"; exit 0; fi
-    echo "${QUOI}: essai $i sur 6 : réponse de Mon QG refusée ou illisible (HTTP $CODE)" >&2
+    D=$((BUDGET - SECONDS)); [ "$D" -lt "$DELAI" ] || D=$DELAI
+    CODE=$(curl -sS --max-time "$D" -o "$R" -w '%{http_code}' "${ENVOI[@]}" ${AUTH[@]+"${AUTH[@]}"} "$QG" "$@"); SORTIE=$?
+    if [ "$SORTIE" = 0 ] && [ "$CODE" = 200 ] && jq -e 'type == "object" or type == "array"' "$R" > /dev/null 2>&1; then
+      if [ "$MODE" = une-fois ] || [ "$i" -ge "$ESSAIS" ] || ! reste \
+        || ! jq -e 'type == "object" and .ok == false and ((.message // .erreur // "") | tostring | test("indisponible"))' "$R" > /dev/null 2>&1; then
+        [ "$PARTI" = 0 ] || [ "$MODE" = lecture ] || echo "::warning::${QUOI}: réussi après un essai raté en route ; ce que cet essai a dit est perdu" >&2
+        cat "$R"; [ "$EXIGER" = 0 ] || jq -e '.ok == true' "$R" > /dev/null 2>&1 || exit 1
+        exit 0
+      fi
+      DIT='Mon QG répond « indisponible »'
+    else
+      DIT="réponse de Mon QG refusée ou illisible (HTTP ${CODE:-?}$([ "$SORTIE" = 0 ] || echo ', coupé'))"
+      M=$(jq -r 'if type == "object" then (.message // .erreur // "" | tostring | .[0:200] | gsub("[\r\n]+"; " ")) else "" end' "$R" 2>/dev/null)
+      case "$SORTIE" in
+        5|6|7) ;; # jamais parti
+        28) PARTI=1; FIN=28; [ "$MODE" = lecture ] || RETENTER=0;;
+        *) case "$CODE" in
+             401) REFUS=$((REFUS + 1)); [ "$REFUS" -lt 3 ] || RETENTER=0;; # refusé à l'entrée : le serveur n'a rien fait
+             400|403|404|405|409|422) RETENTER=0;;
+             *) PARTI=1; [ "$MODE" != une-fois ] || RETENTER=0;;
+           esac;;
+      esac
+    fi
   fi
-  [ "$i" = 6 ] || sleep "${LIRE_PAUSE:-15}"
+  echo "${QUOI}: essai $i sur $ESSAIS : $DIT" >&2
+  [ "$RETENTER" = 1 ] && [ "$i" -lt "$ESSAIS" ] && reste || break
+  sleep "$PAUSE"
 done
-exit 1
+[ "$RAISON" = 0 ] || jq -nc --arg e "$DIT${M:+ : $M}" '{ok: false, erreur: $e}'
+exit "$FIN"
