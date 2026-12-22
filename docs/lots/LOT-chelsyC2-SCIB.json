@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-SCIB",
+  "objet": "Contrepartie choisie par le nom de tiers du libellé (remboursements de comptes courants des SCI)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet (relectures 1 et 2)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0b9c2003d96f71e9a129e520d170876dea6675fd",
+  "relu": "759d3164b4b339734ff8e43537e95a67903f3e39",
+  "rapport": "docs/lots/LOT-chelsyC2-SCIB-relecture.md",
+  "rapport_sha256": "072d5dc990dd4ac2157ce2b49316aa76371d1848ed08c783e778476fc98da143"
+}
