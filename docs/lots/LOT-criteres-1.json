@@ -135,7 +135,7 @@
       "service_sature": "sans objet : aucun service appelé, seulement le dépôt git local",
       "donnee_absente": "tests/controle-lot-criteres.test.js : règle absente, rapport, passage ou année absents : chaque manque nommé"
     },
-    "tests": "npm test : 6 523 réussis, 0 échec, 140 sautés (22/12, 21 h 20)",
+    "tests": "npm test : 6 607 réussis, 0 échec (22/12, 21 h 39, après fusion de main)",
     "retour_arriere": "git revert du lot : la recette reprend le contrôle précédent, aucune donnée touchée",
     "controle_en_ligne": "Lire le journal de la recette (cinq groupes, durée) puis essayer sur GitHub un lot comptable sans texte officiel : il doit être refusé"
   }
