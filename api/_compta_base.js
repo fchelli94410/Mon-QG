@@ -31,6 +31,7 @@ import { montantsDuTexte, clePiece } from './_verite.js';
 import { porteEcriture, enFile } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { joindre, signeIncoherent, net } from '../compta/preuves/joindre.js';
+import { CLE_REPONSES, avecReponse } from '../compta/preuves/a-valider.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
@@ -360,13 +361,13 @@ export async function noterPieces(a, { depot = depotSupabase(), etat, porte = po
 /**
  * Pièces rangées d'une année, tous domaines ou un seul : [{ cle, domaine, fichier, nom, dossier, hors_index?, ...pièce }].
  * Index lu, puis rattrapage par la liste des clés « base-pieces:<domaine>:<an>: » (etatPrefixe : dépôt Supabase et mémoire) :
- * une pièce écrite dont l'id manque à l'index est quand même rendue (hors_index: true).
- * @param {any} depot @param {number} an @param {string|null} [domaine]
+ * une pièce écrite dont l'id manque à l'index est quand même rendue (hors_index: true). Réponses de l'utilisateur posées dessus, sauf notees.
+ * @param {any} depot @param {number} an @param {string|null} [domaine] @param {{ notees?: boolean }} [o]
  */
-export async function piecesDeLAnnee(depot, an, domaine = null) {
+export async function piecesDeLAnnee(depot, an, domaine = null, { notees = false } = {}) {
   const ds = domaine ? [domaine] : DOMAINES;
   const parListe = typeof depot.etatPrefixe === 'function';
-  const [idx, listes] = await Promise.all([lireGroupe(depot, ds.map((d) => cleIndex(d, an))),
+  const [idx, listes] = await Promise.all([lireGroupe(depot, [...ds.map((d) => cleIndex(d, an)), CLE_REPONSES + an]),
     parListe ? Promise.all(ds.map((d) => depot.etatPrefixe(cleBaseAn(d, an)))) : Promise.resolve(null)]);
   /** @type {Map<string, { d: string, id: string, g: any, hors: boolean }>} */ const fichiers = new Map();
   /** @type {Set<string>} */ const indexes = new Set();
@@ -379,7 +380,7 @@ export async function piecesDeLAnnee(depot, an, domaine = null) {
   for (const { d, id, g, hors } of [...fichiers.values()].sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id))) {
     for (const p of (Array.isArray(g.pieces) ? g.pieces : [])) out.push({ cle: `${id}#${p.rang}`, domaine: d, fichier: id, nom: g.nom, dossier: g.dossier, ...(hors ? { hors_index: true } : {}), ...p, ...(SHA.test(String(g.empreinte || '').toLowerCase()) ? { empreinte_fichier: String(g.empreinte).toLowerCase() } : {}) });
   }
-  return out;
+  return notees ? out : out.map((p) => avecReponse(p, (idx.get(CLE_REPONSES + an) || {}).reponses || {}));
 }
 
 /**

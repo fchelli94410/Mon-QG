@@ -1,6 +1,5 @@
 // GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
-// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément.
-// + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
+// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément. + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL, avantCoupure, isLoggedIn } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
@@ -437,6 +436,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   if (op === 'registre-ligne') return (await import('./_compta_registre_op.js')).opRegistreLigne(req, res, { send, guard, jetonServeur }); // D241 : recette ajoutée / ligne corrigée depuis l'appli, session connectée
   if (op === 'point-regle' || op === 'ouvrir-registre') return (await import('./_compta_points.js')).opPoints(op, req, res, { send, guard, jetonServeur }); // D216 : boutons des points à vérifier
   if (op === 'pieces-recherche' || op === 'pieces-ouvrir') return (await import('./_compta_pieces.js')).opPieces(op, req, res, { send, guard, jetonServeur }); // 08/12 (étude indexation, « go » de Franck) : écran /pieces, lecture seule
+  if (op === 'papiers-a-valider' || op === 'papier-image') return (await import('./_compta_a_valider.js')).opPapiers(op, req, res, { send, guard, isLoggedIn, jetonServeur }); // 22/12 (action 14) : papiers mal lus, validés par l'utilisateur
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
     if (!guard(req, res)) return;
