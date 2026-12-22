@@ -1,0 +1,156 @@
+{
+  "lot": "reprise-1",
+  "objet": "Une seule reprise après un raté pour les robots de l'appli",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agent indépendant ad7af08a63b397413",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4a8868d1e5cb9a3ffeae5ed7056d3dbf2af8f422",
+  "relu": "a2b9f16d0ee7d4c394180d5465e5f96ee42e49fd",
+  "rapport": "docs/lots/LOT-reprise-1-relecture.md",
+  "rapport_sha256": "5d7625672861df6517f1b7e6cb7d354188cf0a2f910728db1cfa0a8b83090dd7",
+  "fin": {
+    "points": [
+      {
+        "demande": "Cherche tous les autres robots qui abandonnent au premier raté (réponse illisible, service saturé, pièce non reprise) : ici, les robots de l'appli en bash ; pièces et robots Node = lot reprise-2",
+        "fait": true,
+        "preuve": "8 robots de l'appli repris ; liste complète et relue ; pièces et robots Node restent pour le lot reprise-2, comme écrit"
+      },
+      {
+        "demande": "Donne-leur la même reprise, partagée dans un seul fichier",
+        "fait": true,
+        "preuve": "scripts/lire-qg.sh seul ; tests/reprise-robots.test.js « un seul fichier » refuse tout autre appel direct"
+      },
+      {
+        "demande": "Un test par cas",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js (14 tests) et tests/reprise-robots.test.js (19 tests) : un par cas de la fiche"
+      },
+      {
+        "demande": "Évite les robots que les fils LMNP, FCI, Chelsy et scans modifient en ce moment",
+        "fait": true,
+        "preuve": "Aucun fichier compta, pièces ni scans touché (git diff du lot) ; fils prévenus pour la suite"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Réponse coupée ou page HTML au premier essai, bonne au second (sauvegarde du 22/12)",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js « réponse de Mon QG en erreur… » ; en vrai : 3 erreurs 500 redemandées par la sauvegarde du 22/12 (passage 51145018128)"
+      },
+      {
+        "cas": "Jeton GitHub illisible au premier essai",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js « panne du 22/12 : jeton illisible »"
+      },
+      {
+        "cas": "Bilan de nuit : 503 après que l'appel est parti",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « bilan de nuit : 503 une fois parti »"
+      },
+      {
+        "cas": "Bilan de nuit : connexion refusée, l'appel n'est jamais parti",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « bilan de nuit… connexion refusée = redemandé »"
+      },
+      {
+        "cas": "Écriture sans effet double, mais délai de 70 s dépassé : le serveur travaille peut-être encore",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js « écriture sans effet double… délai dépassé jamais »"
+      },
+      {
+        "cas": "Tri des mails : délai de 15 s dépassé",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « tri des mails : délai de 15 s dépassé »"
+      },
+      {
+        "cas": "Tri des mails : 200 avec fait:false (« déjà en cours » ou « trop tôt »)",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « tri… déjà en cours » et « tri vert sans preuve »"
+      },
+      {
+        "cas": "Alerte envoyée deux fois pour le même passage, ou premier essai mort avant l'écriture au Journal",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « alerte redemandée pour le même passage »"
+      },
+      {
+        "cas": "Contrôle lisible qui dit ok:false",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « contrôles : ok: false lisible reste rouge »"
+      },
+      {
+        "cas": "200 avec ok:false et « indisponible » (OneDrive)",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js « indisponible : redemandé, puis rendu tel quel »"
+      },
+      {
+        "cas": "Erreur HTTP 500 dont le corps est un JSON lisible",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « contrôles : 500 puis bon » (corps lisible, code 500)"
+      },
+      {
+        "cas": "Mémoire : un tour planté, puis « deja_en_cours » aux tours suivants (verrou resté)",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : un tour planté puis déjà en cours »"
+      },
+      {
+        "cas": "Maintenance : liste des erreurs illisible",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « maintenance : liste des erreurs illisible »"
+      },
+      {
+        "cas": "Refus 401 (jeton d'une autre branche, ou clé publique de GitHub illisible un instant)",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js « 401 : jeton neuf, 3 essais au plus ; 403, 404 : arrêt »"
+      },
+      {
+        "cas": "Pire cas : tous les essais échouent dans chaque tâche",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « pire cas : chaque tâche finit avant sa limite » (mémoire, bilan, tri, contrôles)"
+      },
+      {
+        "cas": "Tri des mails : 500, le verrou reste posé",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « tri des mails : 500 = rouge, jamais redemandé »"
+      },
+      {
+        "cas": "« À toi de faire » : 500 après l'écriture de la liste",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : à toi de faire raté = un seul appel, avertissement »"
+      },
+      {
+        "cas": "POST (lecture des mails par Claude, bilan de maintenance) : jeton illisible au premier essai",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js « POST : même corps au second essai »"
+      },
+      {
+        "cas": "Copie du dépôt ratée : scripts/lire-qg.sh absent au moment d'alerter",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « alerte… copie du dépôt ratée = elle part quand même »"
+      },
+      {
+        "cas": "« Rétabli » raté",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « rétabli raté = avertissement »"
+      },
+      {
+        "cas": "Contrôle en 500 avec sa raison dans « message »",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « contrôles… raison du 500 gardée » et tests/lire-qg.test.js « --raison »"
+      },
+      {
+        "cas": "Alerte : ni le journal technique ni le Journal n'ont pu être écrits",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « alerte écrite nulle part = ok: false »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/lire-qg.test.js : vide, coupée, non JSON, redemandée ou échec dit ; tests/reprise-robots.test.js mémoire et maintenance",
+      "service_sature": "tests/lire-qg.test.js : 503 et 500 redemandés, temps total borné ; tests/reprise-robots.test.js : « une fois » jamais redoublé",
+      "donnee_absente": "tests/reprise-robots.test.js : maintenance sans « erreurs » = illisible ; contrôle sans « ok » = rouge"
+    },
+    "tests": "Suite complète en 3 parties : 6 667 tests, 0 échec ; eslint et tsc à 0 erreur",
+    "retour_arriere": "git revert du lot : chaque robot reprend son appel direct ; aucune donnée ni service changés",
+    "controle_en_ligne": "Juste après : lancer Mémoire, Tri des mails et Contrôles de nuit sur main et lire leurs journaux ; Bilan de nuit au passage programmé du matin"
+  }
+}

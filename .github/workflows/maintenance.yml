@@ -46,14 +46,14 @@ jobs:
         id: erreurs
         run: |
           H=$([ "$MODE" = complet ] && echo 192 || echo 26)
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --fail-with-body -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=maint&heures=$H" > erreurs.json || echo '{"erreurs":[]}' > erreurs.json
-          N=$(jq '.erreurs | length' erreurs.json 2>/dev/null || echo 0)
+          # 22/12 (C12) : illisible = « illisible », jamais « 0 erreur » ; tests et correction tournent quand même, le robot finit rouge
+          if bash scripts/lire-qg.sh --budget 240 --chemin "/api/home?op=maint&heures=$H" > erreurs.json && N=$(jq -e '.erreurs | length' erreurs.json) && jq -e '.erreurs | type == "array"' erreurs.json > /dev/null; then :
+          else N=illisible; echo '{"erreurs":[]}' > erreurs.json; echo "::error::erreurs de l'appli illisibles : pas comptées"; fi
           echo "nombre=$N" >> "$GITHUB_OUTPUT"
           echo "$N erreur(s) relevée(s)"
       - name: Claude corrige
         id: claude
-        if: steps.tests.outputs.ok != 'true' || steps.erreurs.outputs.nombre != '0' || env.MODE == 'complet'
+        if: steps.tests.outputs.ok != 'true' || (steps.erreurs.outputs.nombre != '0' && steps.erreurs.outputs.nombre != 'illisible') || env.MODE == 'complet'
         continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
@@ -110,5 +110,8 @@ jobs:
             refuse) T="correction NON publiée (tests encore en échec)" ;;
             *) if [ "$TESTS_OK" != true ]; then T="bug trouvé par les tests, NON corrigé"; else T=$([ "$MODE" = complet ] && echo "contrôle de la semaine fait" || echo "contrôle de nuit fait"); fi ;;
           esac
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          jq -n --arg t "$T" --arg r "$B" '{titre:$t, resume:$r}' | curl -sS --fail-with-body -X POST -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' --data-binary @- https://mon-qg.vercel.app/api/home?op=maint
+          # une fois : chaque appel crée une page au Journal
+          jq -n --arg t "$T" --arg r "$B" '{titre:$t, resume:$r}' | bash scripts/lire-qg.sh --une-fois --budget 120 --poste - --chemin '/api/home?op=maint'
+      - name: Erreurs de l'appli illisibles = robot rouge
+        if: always() && steps.erreurs.outputs.nombre == 'illisible'
+        run: exit 1
