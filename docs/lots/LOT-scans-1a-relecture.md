@@ -1,7 +1,7 @@
 Verdict : pro
 
 Base : a0a18c728adee868f1c299f5a6c60c322e47baa7
-Relu : 1ee705fc1f6c83a3845254a2ba624c2caa19affc
+Relu : 8e74a0cef9b10df328da07dcf736039443df3d4f (relecture complète à 1ee705fc1f6c83a3845254a2ba624c2caa19affc, puis relecture de la seule différence par un autre agent indépendant : « pro », commentaires et mise en forme, mêmes 20 paquets et mêmes empreintes)
 
 Relecteur : agent indépendant Sonnet, lecture seule, exemples inventés et exécutés. 0 GRAVE, 4 MOYEN, 6 FAIBLE.
 Historique : le lot « scans-1 » (choix automatique du total et de la date) a reçu deux « non » ; il a été découpé. Celui-ci ne choisit rien : il retrouve, ou non, une pièce déjà notée.
