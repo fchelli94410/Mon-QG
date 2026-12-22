@@ -149,7 +149,7 @@
     const champ = m ? `<div class="saisie" role="status" aria-label="Total">${esc(S.montant)}<i></i>€</div>` : `<div class="jma">${cases.map(([k, t]) => `<button data-a="case" data-k="${k}" aria-pressed="${S.sur === k}">${t}<b>${esc(S.date[k])}</b></button>`).join('')}</div>`;
     const touches = ['1', '2', '3', '4', '5', '6', '7', '8', '9', m ? ',' : '', '0', 'effacer'];
     return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Écris le total du papier' : 'Écris la date du papier'}</h2>${champ}${e.note ? noteHtml(e.note) : e.erreur ? noteHtml({ ton: 'alerte', gras: e.erreur, texte: '' }) : S.dernier && !S.montant && !S.date.j ? annulerHtml() : ''}</div>
-      <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}"${q.choix.length ? '' : ' style="width:auto;padding:0 16px"'}>${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${boutonValider(q, e)}</div></div>
+      <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}">${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${boutonValider(q, e)}</div></div>
       <div class="pave">${touches.map((t) => (t ? `<button data-a="touche" data-t="${t}"${t === 'effacer' ? ` aria-label="Effacer">${svg(IC.effacer, 26)}` : `>${t}`}</button>` : '<span class="v"></span>')).join('')}</div>`;
   }
   function ecranFin() {
@@ -319,8 +319,9 @@
       if (t) { ev.preventDefault(); taper(t); }
     }
   });
-  let large = innerWidth;
-  addEventListener('resize', () => { if (innerWidth !== large && S.papiers.length && !grand) { large = innerWidth; dessiner(); } });
+  // fenêtre redimensionnée : tout est redessiné, la ligne encadrée revient au milieu (petits écarts de hauteur ignorés : barres du téléphone)
+  let taille = [innerWidth, innerHeight];
+  addEventListener('resize', () => { if ((innerWidth !== taille[0] || Math.abs(innerHeight - taille[1]) > 100) && S.papiers.length && !grand) { taille = [innerWidth, innerHeight]; dessiner(); } });
   // page fermée : ce qui reste part en un seul envoi, dans l'ordre ; réécrire deux fois la même réponse ne change rien
   addEventListener('pagehide', () => { if (recalculer) { recalculer = false; attente.push({ terminer: true }); } if (attente.length) poster({ suite: attente }).catch(() => {}); });
   addEventListener('beforeunload', (ev) => { if (attente.some((x) => !x.terminer)) ev.preventDefault(); });

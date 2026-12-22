@@ -224,8 +224,8 @@ test('écran : une lettre A4 se lit sans clic, dans une petite fenêtre et sur t
   x.etat.image = v.toBuffer('image/png');
   papiers.splice(0, 4, papier({ cle: 'k4', page: null, pages: 2, ratio: null, questions: [{ champ: 'montant', choix: [c(4890)] }] }));
   try {
-    for (const [l, h, mini] of [[816, 703, 7.8], [1024, 700, 9], [1440, 900, 9.5], [844, 390, 7.8], [390, 667, 7.8]]) {
-      const tel = l === 390 || h === 390, p = await (await nav.newContext({ viewport: { width: l, height: h }, deviceScaleFactor: 2, isMobile: tel, hasTouch: tel })).newPage(); p.setDefaultTimeout(8000);
+    for (const [l, h, mini] of [[816, 703, 7.8], [1024, 700, 9], [1440, 900, 9.5], [844, 390, 7.8], [667, 375, 6], [390, 667, 7.8]]) {
+      const tel = h < 500 || l === 390, p = await (await nav.newContext({ viewport: { width: l, height: h }, deviceScaleFactor: 2, isMobile: tel, hasTouch: tel })).newPage(); p.setDefaultTimeout(8000);
       await p.goto(x.url); await p.waitForFunction(() => { const f = /** @type {any} */ (document.querySelector('.feuille')); return f && !f.hidden; });
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/lettre-${l}x${h}.png` });
       const m = await p.evaluate(() => { const z = /** @type {any} */ (document.querySelector('.photo .defile')), a = z.getBoundingClientRect(), f = /** @type {any} */ (document.querySelector('.feuille')).getBoundingClientRect(), k = f.width / 1654; return { lettre: 28 * k, gauche: f.left + 160 * k - a.left, droite: a.left + z.clientWidth - (f.left + 1490 * k), haut: f.top - a.top }; });
@@ -236,6 +236,36 @@ test('écran : une lettre A4 se lit sans clic, dans une petite fenêtre et sur t
       await p.waitForTimeout(650); await p.click('[data-a="corriger"]'); await p.waitForTimeout(650); await p.click('[data-a="ecrire"]'); await p.waitForTimeout(650); await p.keyboard.press('4'); await p.waitForTimeout(100);
       assert.equal(await pos(), 60, `${l} × ${h} : le papier ne bouge pas pendant la frappe`);
       await p.click('[aria-label="Page d’après"]'); await p.waitForFunction(() => /Page 2/.test(document.body.innerText)); assert.equal(await pos(), 0, 'autre page : depuis le haut');
+      await p.context().close();
+    }
+  } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran tactile : l’avertissement qui apparaît ne déplace pas le pavé ; deux appuis rapides écrivent deux chiffres ; tout est visible, téléphone couché compris (relecture 2e)', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+  const x = await scene(), { papiers, posts } = x, nav = await chromium.launch();
+  try {
+    for (const [l, h] of [[390, 667], [768, 1024], [1024, 768], [1180, 820], [932, 430], [844, 390], [667, 375]]) {
+      const p = await (await nav.newContext({ viewport: { width: l, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(), nom = `${l} × ${h}`; p.setDefaultTimeout(8000);
+      const places = () => p.evaluate(() => [...document.querySelectorAll('.pave button,.bas button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+      const dedans = (/** @type {string} */ sel) => p.evaluate((/** @type {string} */ s) => { const e = document.querySelector(s), q = document.querySelector('.q'); if (!e || !q) return false; const a = e.getBoundingClientRect(), b = q.getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1 && a.bottom <= innerHeight; }, sel);
+      const ouvrir = async (/** @type {string} */ champ, /** @type {string} */ sel) => { papiers.splice(0, 4, papier({ questions: [{ champ, choix: [] }] })); await p.goto(x.url); await p.waitForSelector(sel); await p.waitForFunction(() => !(/** @type {any} */ (document.querySelector('.feuille')).hidden)); await p.waitForTimeout(700); };
+      await ouvrir('montant', '.saisie');
+      const avant = await places();
+      assert.ok(avant.every(([a, b]) => a >= 0 && b <= h), `${nom} : touches hors de l'écran ${JSON.stringify(avant)}`);
+      const r = await p.locator('[data-t="2"]').boundingBox(), ici = [r.x + r.width / 2, r.y + r.height / 2];
+      await p.touchscreen.tap(ici[0], ici[1]); await p.waitForSelector('.note.alerte'); await p.touchscreen.tap(ici[0], ici[1]); await p.waitForTimeout(150);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/pave-${l}x${h}.png` });
+      assert.match(await p.innerText('.saisie'), /^22/, `${nom} : le second appui est un chiffre`);
+      assert.deepEqual(await places(), avant, `${nom} : rien n’a bougé`);
+      assert.ok(await dedans('.saisie') && await dedans('.note'), `${nom} : montant et avertissement visibles`);
+      assert.deepEqual(posts.filter((/** @type {any} */ y) => y.valeur !== undefined), [], nom);
+      // date la plus longue : le bouton « Valider » garde sa place, son texte entier
+      await ouvrir('date', '.jma'); const debut = await places();
+      for (const t of '30092025') await p.tap(`[data-t="${t}"]`);
+      await p.waitForSelector('.note'); assert.match(await p.innerText('.bas'), /Valider le 30 septembre 2025/);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/date-${l}x${h}.png` });
+      assert.deepEqual(await places(), debut, `${nom} : date, rien n’a bougé`); assert.ok(await dedans('.jma') && await dedans('.note'), `${nom} : date et avertissement visibles`);
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent)), [], nom);
       await p.context().close();
     }
   } finally { await nav.close(); x.s.close(); }
