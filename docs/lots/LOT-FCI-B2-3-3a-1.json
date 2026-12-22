@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-3a-1",
+  "objet": "libellé de chaque compte du grand livre en faits (gl-entite-v3)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a7532841e02841083 (Sonnet), 2e relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7a5d3eb161681d6b9012cba8dc846391f445de6c",
+  "relu": "7e37a0b15427f82711ddbcee06447f83d265fe5a",
+  "rapport": "docs/lots/LOT-FCI-B2-3-3a-1-relecture.md",
+  "rapport_sha256": "cc2449574aa51aebf95e9ad3ca757f94c932b0bac6f87c4c1724771721fb6536"
+}
