@@ -2,11 +2,12 @@
 // les preuves déjà rangées, jamais reçue d'un appelant. Fonctions pures, sans réseau. Règles : config/fin-lmnp.json › acquisitions.completude.
 //  - relevés (relevesJusquau) : jeu actif « releves » de l'exercice (lot base 4a, compta/faits/releves.js : chaîne des soldes et des
 //    périodes, couverture du 01/01 au 31/12) complet ; chaque compte suivi de l'entité ouvert pendant l'exercice y est chaîné ; sa fin =
-//    date « au » du dernier relevé chaîné (au plus tôt le 31/12) ; relevés complets jusqu'à la plus petite de ces fins ;
+//    date « au » du dernier relevé chaîné (exigée au plus tôt le 31/12), PLAFONNÉE au 31/12 sauf jeu N+1 prouvé (lot A-5a-5 : seules
+//    les fins de N+1 comptent alors) ; relevés complets jusqu'à la plus petite de ces fins ;
 //  - comptes rendus (comptesRendusJusquau) : jeu actif de chaque source de gérant sans point « à prouver » (mois absent ou en double,
 //    facture annuelle absente : posés par les lecteurs), compteurs du lecteur de gérant à 0, fréquence connue ; source dont le compte
 //    rendu imprime un solde reporté : chaînée de mois en mois (report du mois = un solde du mois d'avant, même sens et montant) ; fin =
-//    dernier jour du dernier mois chaîné ; plus petite fin ; aucune source = aucun compte rendu exigé (sans_gerant) ;
+//    dernier jour du dernier mois chaîné ; plus petite fin ; « sans gérant » seulement par déclaration positive sourcée (completude-2) ;
 //  - FEC : aucune preuve programmée (acquisitions.completude.fec.pourquoi) : rien ici.
 // Correction de la 1re relecture « non » (completude-2) : (M1) aucun bien n'est « sans gérant » par absence de source : chaque bien est
 // couvert par une déclaration positive (acquisitions.completude.comptes_rendus.biens : sources de ses comptes rendus, ou sans_gerant avec
