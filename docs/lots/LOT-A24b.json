@@ -1,0 +1,174 @@
+{
+  "lot": "A24b",
+  "objet": "Produits à recevoir des séjours versés après le 31/12 (compte 418), à prouver",
+  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+  "relecteur": "agents a6d9061279b36bdf6, a98bcedc39fbaede1 et ae0f5e0d1b210fb20",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8bf5fdcb94e9b0fbf6c8835ae2050e023f315c1a",
+  "relu": "3ef3a5928eb95c5e636c34c487dec13f47d26ec5",
+  "rapport": "docs/lots/LOT-A24b-relecture.md",
+  "rapport_sha256": "64d3afbf3e910c131b1e7fb01e9f7ca29537bde7942c6981a18fd3ae51dcc63e",
+  "regles_comptables": [
+    "lmnp-sejours-a-cheval"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 24, deuxième morceau : au 31/12, chaque séjour dont des nuits sont passées dans l'exercice et que la plateforme a versé après le 31/12 est un produit à recevoir (compte 418), comparé au FEC du cabinet ; créance au net dû par la plateforme, produit au brut, commission retenue en charge",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : fini le 01/01 » ; essai hors dépôt sur les lignes réelles de fin 2025 : un seul séjour au 418, égal au calcul à la main au centime"
+      },
+      {
+        "demande": "Séjour à cheval sur deux années : seules les nuits passées au 31/12 comptent (texte officiel cité dans config/decisions-compta.json)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : à cheval » ; config/decisions-compta.json › lmnp-sejours-a-cheval"
+      },
+      {
+        "demande": "Montant toujours « à prouver » tant que le versement de l'année suivante n'est pas lu en banque ; rien n'est deviné quand un versement ou un séjour manque : cause écrite",
+        "fait": true,
+        "preuve": "statut « à prouver » dans tous les tests ; causes écrites et total incomplet (tests « douteux » et « Booking »)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Séjour Airbnb arrivé le 30/12 et fini le 01/01, versé le 01/01 : toutes ses nuits sont de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : fini le 01/01, versé après »"
+      },
+      {
+        "cas": "Séjour Airbnb à cheval, versé après le 31/12, dont une partie des nuits tombe après le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : à cheval : nuits passées / nuits du séjour »"
+      },
+      {
+        "cas": "Séjour Airbnb fini avant le 31/12 et versé avant le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versé avant le 31/12 : rien, sans cause »"
+      },
+      {
+        "cas": "Séjour Airbnb versé par la plateforme quelques jours avant le 31/12 : le versement entier (ligne « Payout » qui contient la réservation, parfois plusieurs réservations) est crédité en banque avant le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versement groupé de fin d’année »"
+      },
+      {
+        "cas": "Même versement, mais aucun crédit de ce montant lu en banque au 31/12 (versement en route, ou parti sur un autre compte)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versement groupé de fin d’année » (aucun crédit lu)"
+      },
+      {
+        "cas": "Séjour commencé après le 31/12, versé en janvier",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versé avant le 31/12 ; commencé après le 31/12 : rien »"
+      },
+      {
+        "cas": "Séjour commencé avant le 31/12, fini après, versé avant le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versé avant, nuits après le 31/12 : cause 487 »"
+      },
+      {
+        "cas": "Séjour arrivé l'année d'avant et fini dans l'exercice, versé dans l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : arrivé l’année d’avant : rien » ; ouverture dite dans hors_perimetre"
+      },
+      {
+        "cas": "Séjour versé en plusieurs fois (même code de réservation sur plusieurs lignes)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versé en plusieurs fois »"
+      },
+      {
+        "cas": "Régularisation ou versement de résolution daté après le 31/12 sur une réservation de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : résolution après le 31/12 : cause et montant »"
+      },
+      {
+        "cas": "Régularisation datée dans l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : résolution avant : sans effet »"
+      },
+      {
+        "cas": "Abritel : export arrêté avant la fin de l'année, une réservation de fin d'année absente ; relevé annuel de la plateforme = plus de séjours que lus",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : Abritel : relevé annuel, export arrêté »"
+      },
+      {
+        "cas": "Booking : relevé des réservations sans date ni montant de versement",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : Booking : départs de décembre dits »"
+      },
+      {
+        "cas": "Réservation annulée, ou annulation indemnisée versée après le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : annulée sans versement ignorée ; annulation indemnisée »"
+      },
+      {
+        "cas": "Séjour marqué douteux dans le jeu « nuits » (deux lignes qui se contredisent)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : douteux, même n° sur deux biens »"
+      },
+      {
+        "cas": "Séjours pris en direct ou par une conciergerie, sans plateforme",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : Booking ; autres plateformes et directs dits »"
+      },
+      {
+        "cas": "Gérants (Le Havre, Montévrain) : loyers encaissés par le gérant",
+        "fait": true,
+        "preuve": "champ hors_perimetre du résultat (compta/preuves/sejours-a-recevoir.js), relu ; essai hors dépôt sur des lignes réelles"
+      },
+      {
+        "cas": "Montant ligne absent (anciens faits « v1 ») : revenus bruts et frais lus",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : montants contradictoires ; anciens faits : net = bruts − frais »"
+      },
+      {
+        "cas": "Devise autre que l'euro, ou net nul ou négatif",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : devise, net nul »"
+      },
+      {
+        "cas": "Deux exports de la même plateforme en base",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : Abritel : exports en double comptés une fois » et test des documents du seul jeu actif"
+      },
+      {
+        "cas": "Bien occupé en partie à titre privé (Saint-Maurice)",
+        "fait": true,
+        "preuve": "quote-part vide passée au calcul (compta/preuves/sejours-a-recevoir.js), vérifié par le relecteur"
+      },
+      {
+        "cas": "FEC du cabinet sans aucun 418",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : fini le 01/01 » : écart et cause « aucun produit à recevoir au FEC »"
+      },
+      {
+        "cas": "FEC absent ou illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : FEC absent = non comparé »"
+      },
+      {
+        "cas": "Aucun séjour lu versé après le 31/12, mais sources incomplètes",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : Booking » : total vide, incomplet"
+      },
+      {
+        "cas": "Séjour à cheval ou fini dans l'exercice dont la date de versement n'est pas lue (Abritel vide, Booking)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : versement non lu » et Abritel sans date"
+      },
+      {
+        "cas": "Export Airbnb daté avant le 31/12, ou trop tôt après le 31/12 pour contenir les versements de janvier",
+        "fait": true,
+        "preuve": "tests/compta-lotA24b.test.js, test « A24b : export Airbnb trop ancien »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA24b.test.js, test « A24b : panne = erreur isolée » ; jeu mal formé",
+      "service_sature": "tests/compta-lotA24b.test.js, test « A24b : fin d’année : faits en panne = erreur isolée et empreinte « non-lu » »",
+      "donnee_absente": "tests/compta-lotA24b.test.js, test « A24b : jeu « nuits » absent = total vide » ; banque non prouvée complète : test « versement groupé »"
+    },
+    "tests": "npm test sur le code relu : 2208 + 2345 + 2253 réussis, 0 échec ; types et règles d’écriture sans erreur",
+    "retour_arriere": "git revert du lot puis robot « Classement » ; aucune donnée effacée",
+    "controle_en_ligne": "Après la mise en ligne et un passage de « Classement » 2025 : lire base-liasse:2025 › fin_lmnp › sejours_a_recevoir (un séjour, FEC à 0, causes dites) et vérifier qu’aucune case de la liasse n’a changé"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "lot": "e65-mesures",
+  "demande": [
+    "liste figée en config, relue « pro »",
+    "échéances dans l'action 75 (seule source)",
+    "chaque déclaration 2026 de chaque entité (2031/2033 LMNP, 2065/2033 FCI et Chelsy, 2572, CA3, DAS2, 2561, 2777, comptes au greffe, 2042) a en config son canal (EFI dans l'espace professionnel, partenaire EDI-TDFC nommé, ou saisie en ligne) avec sa source impots.gouv",
+    "l'accès à l'espace professionnel vérifié par SIREN en lecture seule",
+    "le format produit par l'appli contrôlé par un test (chaque case de la liste N présente) ; l'envoi reste à Franck",
+    "code la liste en config (sans nom, montant ni numéro de compte, dépôt public) et le test bloquant, après l'avis avant code"
+  ],
+  "existant": "Réutilisé sans copie : config/comptes-suivis.json (11 comptes suivis, ids), config/calendrier.json (action 75 : échéances 2027 par id, seule source des dates), config/liasse-cases.json (360 cases 2033/2065), config/perso.json papiersFiscaux.declaration.actions (cases 2042 des actions 40 et 41), config/efi.json et config/planb.json (ordre de saisie et mode d'emploi). Document de mesures relu : /mnt/project-files/refaire-zero/mesures-2026.md (hors dépôt). Cherché par grep dans config/, api/, compta/, tests/ : aucune liste des mesures 2026 ni des canaux par déclaration n'existe. Aussi config/calendrier.json › declarations.liste (formulaire → ids d'échéances, test tests/calendrier-obligations-2027.test.js) : chaque formulaire de cette liste est repris dans les mesures ou écarté avec sa raison (2571, e-reporting, AG, CFE, taxe de séjour, occupation, 2044, DRI, 3916, 2042 C PRO compris). config/liasse-2031.json = modèle d'imprimé 2031 du millésime 2025, pas une liste de cases 2026.",
+  "preuve_de_fin": "config/mesures-2026.json existe ; tests/mesures-2026.test.js passe et échoue si : une déclaration de la liste de l'action 65 manque pour une entité, un canal n'est pas dans la liste fermée ou n'a pas de source officielle en https, une échéance cite un id absent de config/calendrier.json, un nombre de cases diffère du fichier de cases cité, un compte suivi manque ou est inconnu, ou une valeur ressemble à un numéro de compte ou à un montant. npm test complet à 0 échec. Points hors lot, écrits dès maintenant : « accès à l'espace professionnel vérifié par SIREN » (demande une connexion à impots.gouv, interdite dans ce fil) et « chaque case de la liste N présente dans ce que produit l'appli » (le test compte les cases, il ne contrôle pas la sortie de l'appli) seront « fait: false » avec leur raison ; l'action 65 ne sera pas cochée par ce lot. Entité « perso » sans prénom ; pour 2042 et 2042 C PRO (sans champ obligation au calendrier), l'id est contrôlé contre declarations.liste du même formulaire ; dépôts 2026 sans échéance au calendrier (CA3 trimestres 1 à 3, 2777 de 2026) : statut « période 2026 hors calendrier 2027 » avec raison, sans le déduire de la ligne 2027 ; relevés numérotés lus du champ numeros de comptes-suivis.",
+  "cas_reels": [
+    {
+      "cas": "Liasse FCI : 2065 et 2033 A à E, canal EFI « Déclarer le résultat IS/RSI », échéance liasse-fci-2026, 360 cases dans config/liasse-cases.json",
+      "attendu": "test vert, 360 recompté depuis le fichier",
+      "piege": false
+    },
+    {
+      "cas": "Compte LMNP lcl-courant : relevé mensuel, 12 attendus en 2026",
+      "attendu": "id présent dans comptes-suivis, attendus = 12",
+      "piege": false
+    },
+    {
+      "cas": "Compte Chelsy DAT : relevé annuel, motif sans numéro",
+      "attendu": "rythme annuel, 1 attendu (pas « numéroté sans trou »)",
+      "piege": true
+    },
+    {
+      "cas": "Liste des cases 2033/2065 de l'exercice 2026 pas encore publiée (millésime 2027)",
+      "attendu": "statut « à vérifier à la parution », le nombre actuel est celui du millésime 2026, jamais présenté comme définitif",
+      "piege": true
+    },
+    {
+      "cas": "DAS2, 2561, 2777, CA3 : pas de liste de cases en config",
+      "attendu": "cases « à écrire », jamais un nombre inventé ; le test refuse un nombre sans fichier source",
+      "piege": true
+    },
+    {
+      "cas": "Comptes utilisés en 2026 mais absents du suivi (bunq, Trade Republic, deux comptes BRED d'une autre structure, épargne perso, DAT FCI, Binance, PayPal)",
+      "attendu": "listés « hors suivi » avec un id générique et une raison, sans numéro ni nom de personne",
+      "piege": true
+    },
+    {
+      "cas": "Nouvelle échéance ou nouveau compte ajouté ailleurs (calendrier ou comptes-suivis) sans la liste",
+      "attendu": "le test échoue : compte suivi absent de la liste ; id d'échéance inconnu refusé",
+      "piege": true
+    },
+    {
+      "cas": "Comptes au greffe : canal hors impots.gouv (Guichet unique de l'INPI)",
+      "attendu": "canal « guichet unique » avec source sur le domaine exact inpi.fr, accepté seulement pour les comptes au greffe",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration sans objet ou incertaine : greffe Chelsy « sans objet », CA3 et e-reporting Chelsy, DAS2, 2561, 2777 « à confirmer » au calendrier",
+      "attendu": "statut d'application égal à « applicabilite » du calendrier (s'applique / à confirmer / sans objet) avec sa raison ; aucun canal pour une déclaration « sans objet »",
+      "piege": true
+    },
+    {
+      "cas": "Échéance d'une autre période : tva-fci-2027 ne couvre que le dernier trimestre 2026, 2777 et acomptes IS visent 2027",
+      "attendu": "le test vérifie que l'échéance citée a la même entité (qui, casse ignorée) et la même obligation ; les dépôts de 2026 déjà passés sont dits « période 2026 hors calendrier 2027 » avec la raison, jamais rattachés à un id d'une autre période",
+      "piege": true
+    },
+    {
+      "cas": "Nombre de cases : la liste IS compte 360 cases dont 23 de la 2065 ; la 2033 du LMNP n'est pas couverte par cette liste ; les actions 40 et 41 (41 entrées dont « avance ») mélangent 2042, 2044, DRI et 3916 de 2025",
+      "attendu": "2065 = 23 et 2033 IS = 337, recomptés depuis le fichier par formulaire ; 2031/2033 LMNP et 2042 par formulaire = « à écrire » avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "Relevés numérotés (BRED courant, Chelsy courant et excédent) : nombre de l'année inconnu d'avance",
+      "attendu": "attendu « tous les numéros de l'année, sans trou », jamais 12",
+      "piege": true
+    },
+    {
+      "cas": "Source officielle avec 5 chiffres de suite dans son URL (ex. F31214) ; montant entier « 2 400 € » ou fin de numéro de compte recopiés du document de mesures",
+      "attendu": "les URL https des domaines officiels sont exclues du contrôle anti-numéro ; le test refuse aussi « € » et « … » suivi de 4 chiffres ; noms de personnes vérifiés à la relecture",
+      "piege": true
+    },
+    {
+      "cas": "Canal EDI-TDFC sans partenaire nommé",
+      "attendu": "refusé par le test ; tant qu'aucun partenaire n'est choisi, le canal est EFI ou « à confirmer » avec sa raison",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun appel réseau, le test lit seulement des fichiers JSON du dépôt ; un JSON illisible fait échouer le test avec l'erreur de lecture",
+    "service_sature": "sans objet : aucun service appelé, ni serveur ni site",
+    "donnee_absente": "fichier cité absent (calendrier, cases, comptes) : le test échoue en nommant le fichier ; donnée non publiée (cases 2027, canal non confirmé) : statut « à vérifier » ou « à écrire » avec sa raison, jamais un nombre"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a18ea4274dea136b3 (2e passage ; 1er passage a2f0aa19a616fa84a : non, 3 GRAVE, cas ajoutés)",
+    "verdict": "pro",
+    "avis": "Verdict : pro. Les 3 GRAVE du 1er passage sont couverts (statuts égaux au calendrier, périodes justes, 360 = 23 + 337 recomptés, 41 entrées, 11 comptes) ; aucun GRAVE réaliste restant. MOYEN : SIREN et format de sortie à écrire fait:false (fait dans preuve_de_fin) ; 2042 sans champ obligation (contrôle par declarations.liste) ; entité perso sans prénom ; dépôts 2026 sans échéance avec statut et raison. FAIBLE : citer liasse-2031.json, lire numeros de comptes-suivis, accepter www.inpi.fr. Pannes justes pour un lot sans réseau."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Action 75 finie le 22/12 (main 668ed32f, test tests/calendrier-obligations-2027.test.js) ; liste des cases IS en config depuis le lot C2-1"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Deux fichiers neufs (config/mesures-2026.json, tests/mesures-2026.test.js) ; aucun fichier existant modifié ; aucune branche distante ne les crée (git ls-tree sur les branches claude/ regardé)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tout est dans le dépôt (configs citées) et dans les sources officielles lues le 22/12 (impots.gouv fiche « Déclarer le résultat BIC et IS » du 22/10/2026, page EFI des tiers déclarants, actualité 2777, page EFI ou EDI ; inpi.fr dépôt des comptes)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Dépôt public : test anti-numéro (5 chiffres de suite) et anti-montant (nombre décimal) sur tout le fichier ; aucune lecture par l'appli en production, donc aucun écran ni robot ne peut casser"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (deux fichiers neufs, rien d'autre ne les lit)"
+    }
+  }
+}
