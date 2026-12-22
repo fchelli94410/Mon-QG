@@ -92,12 +92,17 @@ export const LECTEURS = {
     annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.contrat },
   // lot FCI-B2-3-3a-2 : rapport spécial des conventions d'une société liée ; un document par société (clé = dénomination imprimée)
   'rapport-conventions': { version: VERSION_CONVENTIONS, type: 'rapport-conventions', faits: faitsRapportConventions, lecture: lectureConventions, nom: () => [],
-    plus: (lu) => ({ denomination: lu.denomination }), annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.denomination }
+    // lot B2-3-5a : nombres d'intérêts lus et à prouver (sans nom ni montant), additionnés dans la réponse et le journal du robot
+    plus: (lu) => ({ denomination: lu.denomination, interets: lu.interets.length, interets_a_prouver: lu.interetsAProuver.length }), annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.denomination }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];
 /** dossier d'une entrée pour l'exercice (« {an} » remplacé) ; null si l'entrée n'a pas de dossier propre */
 export const dossierEntree = (/** @type {any} */ cfg, /** @type {number} */ an) => (cfg && cfg.dossier ? String(cfg.dossier).replace(/\{an\}/g, String(an)) : null);
+/** lot B2-3-5a : somme de chacun des deux nombres d'intérêts des documents (rapports des conventions seulement ; absent sinon) */
+const interetsDe = (/** @type {any[]} */ docs) => (docs.some((x) => Number.isInteger(x.interets))
+  ? { interets: docs.reduce((t, x) => t + (x.interets || 0), 0), interetsAProuver: docs.reduce((t, x) => t + (x.interets_a_prouver || 0), 0) } : {});
+
 /** couvertures traitées document par exercice (annuelle : relevé annuel ; contrat : tableau qui couvre plusieurs exercices) */
 const PAR_EXERCICE = ['annuelle', 'contrat'];
 const jourApres = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
@@ -261,7 +266,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const ecrites = nouveaux.length || neuf ? (await faits.ajouter([...nouveaux, ...(neuf ? [jeu, fin] : [])])).ecrites : 0;
   let classement = null;
   if (!d.sansClassement) try { classement = await (d.classement || rangerClassementEntite)(an, entite, { faits, maintenant: d.maintenant }); } catch (x) { classement = { ok: false, erreur: String(/** @type {any} */ (x).message || x).slice(0, 200) }; }
-  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, raisons: raisonsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
+  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
 }
 
 /** factures et couverture des documents CONTRÔLÉS du jeu actif (pour le classement) @param {number} an @param {string} entite @param {any} faits */
