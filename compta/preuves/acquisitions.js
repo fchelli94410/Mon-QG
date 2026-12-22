@@ -88,7 +88,7 @@ import { figer, elements, proprietes, ecartsAuRecalcul } from './acquisitions-ou
 import { comptesSuivisEntite } from './completude.js';
 import { ouverturePrise, entreesDesPreuves } from './acquisitions-preuves.js';
 import { lesBiens as lesBiensLus, lecteurBienFec } from './acquisitions-biens.js';
-import { paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
+import { sommeSure, paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
 
 export { figer };
 
@@ -112,8 +112,6 @@ const acteLu = (/** @type {any} */ ac) => ac.lu === true && typeof ac.fichier ==
   && partOk(ac.part_terrain) && Number.isSafeInteger(ac.valeur_acte * ac.part_terrain.numerateur);
 /** clé d'écriture journal|numéro ; null si le numéro manque @param {any} l */
 const cleEcriture = (l) => { const e = l.ecriture == null ? '' : String(l.ecriture).trim(); return e && l.journal ? `${l.journal}|${e}` : null; };
-/** somme de montants en entiers sûrs ; null dès qu'elle en sort @param {number[]} ms */
-const sommeSure = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s == null || !Number.isSafeInteger(m) || !Number.isSafeInteger(s + m) ? null : s + m), 0);
 /** lot A-5a-2a2e : suite des mots de x (texte net) dans le texte net de t, mots consécutifs ; debut : le dernier mot de x peut être le début
  * d'un mot de t (radical), jamais le milieu ; sinon mots entiers seulement @param {any} t @param {any} x @param {boolean} debut */
 const motsDans = (t, x, debut) => { const ws = net(t).split(' '), ms = net(x).split(' ').filter(Boolean);

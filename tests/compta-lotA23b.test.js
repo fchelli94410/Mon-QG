@@ -162,6 +162,31 @@ test('A23b : avoir du même vendeur, d\'un autre vendeur nommé, sans vendeur li
   enBanque(av('KRONKO')); enBanque(av('XYZ'), 'sigle : vendeur nommé');
 });
 
+test('A23b : achat payé avant la facture : le rejet de ce paiement est vu, un crédit plus ancien non', () => {
+  const acompte = { ...L1, date: '2025-02-23' }, rejet = (/** @type {string} */ date) => ({ lignes: [acompte, { ...L1, id: 'LR', type: 'piece', pcg: null, bien: null, montant: P1.montant, date, libelle: 'VIR INCONNU' }] });
+  enBanque({ lignes: [acompte] }, 'payé dix jours avant la facture');
+  for (const d of ['2025-02-23', '2025-02-25']) bloque(rejet(d), 'remboursement-lie', d);
+  enBanque(rejet('2025-02-22'), 'avant le paiement');
+});
+
+test('A23b : avoir et crédits au nom du vendeur collé, tronqué, au pluriel ou au seul nom du dirigeant', () => {
+  const av = (/** @type {any} */ vendeur, base = P1) => ({ pieces: [base, { ...P1, cle: 'av', type: 'avoir', vendeur, montant: -500, date: '2025-06-01' }] }); // inventé
+  for (const v of ['ZORGLUBRENO', 'ZORGLUBS', 'STE ZORGLUBFRANCE']) bloque(av(v), 'remboursement-lie', v);
+  for (const vendeur of ['ZORGLUB RENO SASU (Blaise KWARTZ)', 'ZORGLUB RENO SASU (Blaise KWARTZ']) {
+    bloque(av('KWARTZ', { ...P1, vendeur }), 'remboursement-lie', vendeur);
+    bloque({ pieces: [{ ...P1, vendeur }], ...avec({ montant: 999999, libelle: 'VIR KWARTZ BLAISE' }) }, 'remboursement-lie', vendeur); // inventé
+  }
+});
+
+test('A23b : gérant : montant en texte lu, illisible compté, fait d\'un autre gérant refusé ; FEC non prouvé complet en réserve', () => {
+  bloque({ lignesGerant: [{ ...gf('k7', P1.montant), montant: String(-P1.montant) }] }, 'remboursement-lie', 'texte');
+  const v = enBanque({ lignesGerant: [{ ...gf('k7', 1), montant: 'abc', libelle: 'REGUL' }] });
+  assert.deepEqual(v.reserves[0], { code: 'credits-montant-illisible', nombre: 1 });
+  const g = (/** @type {string} */ source) => par(acquisitionsLmnp({ ...unG, lignesGerant: [{ ...gf('k1', P1.montant), source }] }), 'f1').verdict_paiement;
+  assert.equal(g('g').statut, 'prouve-gerant'); assert.ok(g('h').raisons.includes('paiement-gerant-different'));
+  assert.ok(codes(enBanque({ fecComplet: false })).includes('ecritures-non-prouvees-completes'));
+});
+
 test('A23b : cohérence et contrôle bloquant ; entrée illisible = aucun paiement prouvé', () => {
   const r = calc(); assert.deepEqual(c2(r), []);
   assert.equal(par(r, 'f1').statut, 'prouvee'); assert.equal(par(r, 'f1').verdict_paiement.statut, 'prouve-banque');

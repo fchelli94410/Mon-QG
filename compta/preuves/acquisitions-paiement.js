@@ -4,8 +4,8 @@
 // Rien n'est rapproché ici : facture retenue, lien, lignes et raisons viennent d'acquisitions.js ; config acquisitions.paiement_prouve :
 //  - familles : raisons de l'achat qui empêchent de prouver le paiement, chacune dans une famille (facture, paiement, remboursement,
 //    completude, entrees) ; une raison absente de cette liste (bien, composant, crédit sans lien) ne bloque pas le paiement ;
-//  - remboursement lié (remboursement-lie), de remboursement_avant_jours avant la facture à fenetre_jours après le 31/12, ou non daté :
-//    crédit de banque, fait de gérant ou crédit du FEC (20/21 ou charge) au montant exact de l'achat, de la facture ou d'une ligne de
+//  - remboursement lié (remboursement-lie), du plus tôt entre remboursement_avant_jours avant la facture et le premier paiement, à fenetre_jours après le 31/12, ou non daté :
+//    crédit de banque, fait de gérant ou crédit du FEC (20/21, charge ou comptes_credit_vendeur : 758, 775) au montant exact de l'achat, de la facture ou d'une ligne de
 //    paiement, ou au nom complet du vendeur ou de son dirigeant (entre parenthèses), ou à un mot distinctif du vendeur sans dépasser
 //    l'achat (ou au montant illisible) ; avoir au nom du vendeur ;
 //  - réserves : ce que la preuve ne dit pas (liste fermée, paiement_prouve.reserves), toujours rendu avec le verdict ;
@@ -16,8 +16,8 @@ import { banqueDuJeu } from './completude.js';
 
 /** raison ou réserve des listes fermées de la config @param {string} x */
 const R = (x) => x;
-/** @param {number[]} ms somme de centimes ; null hors des entiers sûrs */
-const somme = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s == null || !Number.isSafeInteger(m) || !Number.isSafeInteger(s + m) ? null : s + m), 0);
+/** @param {(number | null)[]} ms somme de centimes ; null dès qu'un montant manque ou sort des entiers sûrs (seule définition, lue aussi par acquisitions.js) */
+export const sommeSure = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s == null || m == null || !Number.isSafeInteger(m) || !Number.isSafeInteger(s + m) ? null : s + m), 0);
 
 /**
  * Remboursements liés à l'achat et crédits de banque sans lien (réserves).
@@ -26,9 +26,12 @@ const somme = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s == nul
 function remboursements(a, facture, payees, c) {
   const { an, cfg, F, lignes, lignesGerant, pieces, B, o } = c, MI = cfg.mouvements_inverses, achat = a.montant;
   const exacts = new Set([achat, Math.abs(facture.montant), ...payees.map((y) => Math.abs(y.montant))]);
-  const porte = (/** @type {any} */ d) => !o.dateOk(d) || (o.ecartJ(facture.date, d) >= -cfg.paiement_prouve.remboursement_avant_jours && o.ecartJ(`${an}-12-31`, d) <= cfg.fenetre_jours);
+  // début : le plus tôt des deux, délai avant la facture ou premier paiement (un rejet suit un acompte payé avant la facture)
+  const dates = payees.map((y) => y.date).filter(o.dateOk).sort();
+  const porte = (/** @type {any} */ d) => !o.dateOk(d) || ((o.ecartJ(facture.date, d) >= -cfg.paiement_prouve.remboursement_avant_jours || (dates.length > 0 && d >= dates[0])) && o.ecartJ(`${an}-12-31`, d) <= cfg.fenetre_jours);
   // nom du vendeur, et nom écrit entre parenthèses (dirigeant) : même lecture des mots que la facture
-  const noms = [facture.vendeur, ...[...String(facture.vendeur ?? '').matchAll(/\(([^)]*)\)/g)].map((m) => m[1])];
+  // (parenthèse non fermée comprise), chacun aussi avec ses abréviations développées
+  const ecrits = String(facture.vendeur ?? '').split('('), noms = ecrits.map((x) => x.split(')')[0]).flatMap((x) => [x, B.developpe(x)]);
   const complet = (/** @type {any} */ t) => [o.net(t), B.developpe(t)].some((x) => noms.some((n) => { const ms = o.motsVendeur(n, cfg);
     return ms.some((/** @type {string} */ m) => /[a-z]{2}/.test(m)) && ms.every((/** @type {string} */ m) => ` ${x} `.includes(` ${m} `)); }));
   const unMot = (/** @type {any} */ t) => noms.some((n) => o.vendeurColleDans(t, { vendeur: n }, B, cfg));
@@ -36,7 +39,6 @@ function remboursements(a, facture, payees, c) {
   /** @type {Set<string>} */ const raisons = new Set();
   /** @type {any[]} */ const superieurs = [], libres = [];
   let illisibles = 0;
-  const dates = payees.map((y) => y.date).filter(o.dateOk).sort();
   for (const b of lignes) {
     if (!b || !porte(b.date)) continue;
     const m = o.montantLu(b.montant);
@@ -48,8 +50,10 @@ function remboursements(a, facture, payees, c) {
   }
   for (const g of lignesGerant) {
     if (!g || !porte(g.date) || MI.classes_totaux_gerant.includes(g.classe)) continue;
-    const m = Number.isSafeInteger(g.montant) ? g.montant : null;
-    if ((m == null || m < 0 || (m > 0 && g.sens !== 'debit')) && lie(g.libelle, m)) raisons.add(R('remboursement-lie'));
+    const m = o.montantLu(g.montant);
+    if (!(m == null || m < 0 || (m > 0 && g.sens !== 'debit'))) continue;
+    if (lie(g.libelle, m)) raisons.add(R('remboursement-lie'));
+    else if (m == null) illisibles += 1;
   }
   for (const l of F.exercice) {
     if (l.credit - l.debit > 0 && o.commence(l.compte, [...cfg.comptes_immobilisation, ...cfg.comptes_charge, ...MI.comptes_credit_vendeur]) && porte(l.date)
@@ -60,7 +64,7 @@ function remboursements(a, facture, payees, c) {
   for (const p of pieces) {
     if (!p || !(cfg.types_avoir.includes(p.type) || (typeof p.montant === 'number' && p.montant < 0)) || !porte(p.date)) continue;
     const siens = o.motsDoublePassage(p.vendeur, B, cfg);
-    if (siens.some((/** @type {string} */ m) => miens.has(m)) || complet(p.vendeur)) raisons.add(R('remboursement-lie'));
+    if (siens.some((/** @type {string} */ m) => miens.has(m)) || complet(p.vendeur) || unMot(p.vendeur)) raisons.add(R('remboursement-lie'));
     else if (!siens.length) raisons.add(R('avoir-vendeur-inconnu'));
   }
   return { raisons, superieurs, libres, illisibles };
@@ -120,6 +124,8 @@ export function paiementAchat(a, c) {
     if (!comptesRendus(c, { bien: a.bien })) reserves.push({ code: R('comptes-rendus-du-bien-incomplets') });
   } else if (gerant) {
     if (!comptesRendus(c, { source: gerant })) rs.add(R('comptes-rendus-incomplets'));
+    // un fait d'un autre gérant que celui du lien ne paie pas cet achat
+    if (c.lignesGerant.some((/** @type {any} */ g) => g && a.paiement.faits.includes(g.fait) && typeof g.source === 'string' && g.source !== gerant)) rs.add(R('paiement-gerant-different'));
     reserves.push({ code: R('avance-ou-retenue-non-tranchee') });
   }
   if (facture) {
@@ -128,9 +134,10 @@ export function paiementAchat(a, c) {
     const x = remboursements(a, facture, payees, c);
     for (const r of x.raisons) rs.add(r);
     if (x.superieurs.length) reserves.push({ code: R('credit-superieur-mot-du-vendeur'), lignes: x.superieurs });
-    if (x.libres.length) reserves.push({ code: R('credits-non-justifies'), nombre: x.libres.length, total: somme(x.libres) });
+    if (x.libres.length) reserves.push({ code: R('credits-non-justifies'), nombre: x.libres.length, total: sommeSure(x.libres) });
     if (x.illisibles) reserves.push({ code: R('credits-montant-illisible'), nombre: x.illisibles });
   }
+  if ((c.F.raisons || []).length) reserves.push({ code: R('ecritures-non-prouvees-completes') });
   reserves.push({ code: R('apres-le-31-12-non-prouve') });
   const raisons = [...rs];
   for (const r of raisons) if (!a.raisons.includes(r)) a.raisons.push(r);
@@ -141,7 +148,7 @@ export function paiementAchat(a, c) {
 
 /** nombre et total par statut ; le payé par un gérant n'est jamais ajouté au payé en banque @param {any[]} acquisitions */
 export function totauxPaiements(acquisitions) {
-  const de = (/** @type {string} */ s) => { const xs = acquisitions.filter((a) => a.verdict_paiement && a.verdict_paiement.statut === s); return { nombre: xs.length, total: somme(xs.map((a) => a.montant)) }; };
+  const de = (/** @type {string} */ s) => { const xs = acquisitions.filter((a) => a.verdict_paiement && a.verdict_paiement.statut === s); return { nombre: xs.length, total: sommeSure(xs.map((a) => a.montant)) }; };
   return { prouve_banque: de('prouve-banque'), prouve_gerant: de('prouve-gerant'), a_prouver: de('a-prouver') };
 }
 
