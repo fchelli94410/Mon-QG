@@ -33,7 +33,7 @@ test('A-5a-2a2e : référence, b2 (relevés et comptes rendus complets jusqu\'au
 
 test('A-5a-2a2e (MOYEN 1) : mots d\'annulation complétés (config), comparés à partir d\'un début de mot après normalisation', () => {
   for (const m of ['remb', 'refund', 'restitution', 'trop percu', 'ristourne']) assert.ok(MI.mots_annulation.includes(m), m);
-  assert.ok(typeof MI.mots_annulation_source === 'string' && /début de mot/.test(MI.mots_annulation_source));
+  assert.ok(typeof MI.mots_annulation_source === 'string' && /sous-chaîne/.test(MI.mots_annulation_source));
   const libs = ['VIR AIRBNB REMB', 'AIRBNB REFUND', 'LOYER RESTITUTION', 'LOYER TROP PERCU', 'LOYER TROP PERÇU', 'LOYER TROP-PERÇU', 'LOYER RISTOURNE',
     'AIRBNB REMBT', 'LOYER Refunded', 'LOYER Ristournes', 'LOYER RESTITUTIONS'];
   for (const libelle of libs) {
@@ -43,8 +43,15 @@ test('A-5a-2a2e (MOYEN 1) : mots d\'annulation complétés (config), comparés �
   }
   bloque(gerant({ montant: 80000, classe: 'recette', sens: 'credit', libelle: 'LOYER RISTOURNE' }).r, 'remboursement-gerant-possible', 'gérant ristourne'); // inventé
   bloque(gerant({ montant: 80000, classe: 'recette', sens: 'credit', libelle: 'LOYER TROP PERCU' }).r, 'remboursement-gerant-possible', 'gérant trop perçu'); // inventé
-  // jamais au milieu d'un mot : « SAVOIR » n'est pas « avoir », « TROPICAL PERCU » n'est pas « trop percu »
-  prouvee(banque({ montant: 80000, pcg: '706000', libelle: 'LOYER SAVOIRFAIRE', bien: 'by' }).r, 'avoir au milieu d\'un mot'); // inventé
+  // 1re relecture « non » du lot A-5a-2a2e (GRAVE) : mots d'annulation cherchés en SOUS-CHAÎNE dans le libellé net sans espaces
+  // (prudence : un mot collé bloque, même au milieu d'un autre mot)
+  for (const libelle of ['AIRBNB VIRREMBOURSEMENT', 'LOYER AUTOREMBOURSEMENT', 'LOYER RESAANNULEE', 'LOYER DEREGULARISATION', 'LOYER VIRRBT',
+    'AIRBNB CONTREAVOIR', 'LOYER TROPPERCU', 'AIRBNB PREREMB', 'AIRBNB EREFUND', 'LOYER SAVOIRFAIRE']) {
+    const { e, r } = banque({ montant: 80000, pcg: '706000', libelle, bien: 'by' }); // inventé : autre montant que l'achat
+    bloque(r, 'remboursement-possible', libelle);
+    assert.ok(c2(forcer(r, 'f1', {}), { lignes: e.lignes }).some((y) => y.startsWith('f1')), `contrôle ${libelle}`);
+  }
+  bloque(gerant({ montant: 80000, classe: 'recette', sens: 'credit', libelle: 'LOYER VIRREMBOURSEMENT' }).r, 'remboursement-gerant-possible', 'gérant collé'); // inventé
   prouvee(banque({ montant: 80000, pcg: '706000', libelle: 'LOYER TROPICAL PERCU', bien: 'by' }).r, 'trop au début d\'un autre mot'); // inventé
 });
 
