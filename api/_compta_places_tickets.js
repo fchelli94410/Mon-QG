@@ -6,7 +6,7 @@ import { porteEcriture, enFile } from './_porte.js';
 import { lireGroupe, montantEnCentimes, piecesDeLAnnee } from './_compta_base.js';
 import { CLE_SCAN } from './_compta_scans.js';
 import { cleReponse, sansPreuve } from '../compta/preuves/a-valider.js';
-import { CLE_PLACES, EFFACE, marqueLisible, memePlace, resteDemande, seRecouvrent, zoneOk } from '../compta/preuves/place-ticket.js';
+import { CLE_PLACES, EFFACE, malLue, marqueLisible, memePlace, resteDemande, seRecouvrent, zoneOk } from '../compta/preuves/place-ticket.js';
 
 const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const marquesDe = (/** @type {any} */ x) => (x && x.marques && typeof x.marques === 'object' && !Array.isArray(x.marques) ? x.marques : {});
@@ -30,9 +30,11 @@ function lireTicket(t, pieces, scan, le, aujourdhui) {
   const noms = t.lectures.map((/** @type {any} */ l) => String(l.lecteur || '').trim());
   if (noms.some((/** @type {string} */ n) => !n) || noms[0].toLowerCase() === noms[1].toLowerCase()) return non('deux lecteurs différents attendus');
   const lectures = t.lectures.map((/** @type {any} */ l, /** @type {number} */ i) => ({ lecteur: noms[i].slice(0, 60), montant: l.montant === EFFACE ? EFFACE : montantEnCentimes(l.montant), date: l.date }));
-  if (!t.demander) { const r = resteDemande(p, lectures, aujourdhui); if (r) return non(`reste demandé, ${r}`); }
-  const [a, b] = t.lectures.map((/** @type {any} */ l) => l.place), net = lectures.map((/** @type {any} */ l) => ({ lecteur: l.lecteur, ...(l.montant === null ? {} : { montant: l.montant }), ...(typeof l.date === 'string' && l.date.length <= 10 ? { date: l.date } : {}) }));
-  if (a === undefined && b === undefined) return t.demander ? non('place du ticket attendue des deux lecteurs') : { p, marque: { demander: false, page: null, zone: null, lectures: net, le } };
+  const mal = malLue(lectures, aujourdhui);
+  if (mal) return non(mal);
+  if (!t.demander) { const r = resteDemande(p, lectures); if (r) return non(`reste demandé, ${r}`); }
+  const [a, b] = t.lectures.map((/** @type {any} */ l) => l.place);
+  if (a === undefined && b === undefined) return t.demander ? non('place du ticket attendue des deux lecteurs') : { p, marque: { demander: false, page: null, zone: null, lectures, le } };
   if (!zoneOk(a) || !zoneOk(b)) return non('place attendue des deux lecteurs : [gauche, haut, droite, bas], de 0 à 1, 3 % de la page au moins de chaque côté');
   if (!memePlace(a, b)) return non('les deux lecteurs ne montrent pas le même endroit');
   if (!/\.pdf$/i.test(String(p.nom || ''))) return non('place refusée : photo, son sens dépend du navigateur');
@@ -41,7 +43,7 @@ function lireTicket(t, pieces, scan, le, aujourdhui) {
   if (!Number.isInteger(page) || page < 1 || !scan || !Array.isArray(scan.pages1) || page > scan.pages1.length) return non('page absente du fichier, ou fichier pas encore lu par le robot');
   if (Number.isInteger(p.page) && p.page !== page) return non('page différente de la note');
   // la place gardée contient les deux : le total n'est jamais coupé
-  return { p, marque: { demander: t.demander, page, zone: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], lectures: net, le } };
+  return { p, marque: { demander: t.demander, page, zone: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], lectures, le } };
 }
 
 /**

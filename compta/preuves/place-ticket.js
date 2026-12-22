@@ -30,13 +30,18 @@ export function marqueLisible(m) {
   return m;
 }
 
-/** pourquoi un ticket doit rester demandé, ou null : chaque champ est lu pareil par les deux et égal à la note, ou dit effacé par les deux ;
- * une date absente de la note suffit si les deux la lisent pareil @param {any} p pièce notée @param {any[]} lectures @param {string} aujourdhui */
-export function resteDemande(p, lectures, aujourdhui) {
+/** lecture mal écrite (ni valeur, ni « effacé »), ou null @param {any[]} lectures @param {string} aujourdhui */
+export function malLue(lectures, aujourdhui) {
+  const champ = /** @type {const} */ (['montant', 'date']).find((c) => lectures.some((l) => l[c] !== EFFACE && !valeurOk(c, l[c], aujourdhui)));
+  return champ ? `${champ} : chaque lecteur écrit la valeur lue ou « ${EFFACE} »` : null;
+}
+
+/** pourquoi un ticket bien lu doit rester demandé, ou null : chaque champ est lu pareil par les deux et égal à la note, ou dit effacé par les deux ;
+ * une date absente de la note suffit si les deux la lisent pareil @param {any} p pièce notée @param {any[]} lectures */
+export function resteDemande(p, lectures) {
   const note = { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null };
   for (const champ of /** @type {const} */ (['montant', 'date'])) {
     const [a, b] = lectures.map((l) => l[champ]);
-    for (const v of [a, b]) if (v !== EFFACE && !valeurOk(champ, v, aujourdhui)) return `${champ} : chaque lecteur écrit la valeur lue ou « ${EFFACE} »`;
     if (a !== b) return `${champ} : les deux lecteurs ne lisent pas pareil`;
     if (a === EFFACE) continue;
     if (note[champ] === null ? champ === 'montant' : note[champ] !== a) return `${champ} : lecture différente de la note`;

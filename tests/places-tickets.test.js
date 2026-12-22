@@ -83,7 +83,7 @@ test('reste demandé, rien écrit : lecteurs en désaccord, autre que la note, u
   for (const [l, m] of /** @type {[any, RegExp][]} */ ([[[a, { ...b, montant: '13,00' }], /ne lisent pas pareil/], [lec({ montant: '13,00' }), /différente de la note/], [lec({ date: '2025-04-04' }), /différente de la note/], [[a, { ...b, date: 'effacé' }], /ne lisent pas pareil/],
     [lec({ date: undefined }), /chaque lecteur/], [lec({ date: '' }), /chaque lecteur/], [lec({ montant: null }), /chaque lecteur/], [lec({ montant: 'effacé', date: '2025-04-04' }), /différente/], [lec({ date: '2025-12-24' }), /chaque lecteur/]])) { // inventé
     const r = await noter(d, [{ rang: 1, demander: false, lectures: l }]);
-    assert.match(r.erreur, m, JSON.stringify(l)); assert.match(r.erreur, /ticket 1 : reste demandé.*rien écrit/);
+    assert.match(r.erreur, m, JSON.stringify(l)); assert.match(r.erreur, /ticket 1 : .*rien écrit/);
   }
   assert.match((await noter(d, [{ rang: 2, demander: false, lectures: lec() }])).erreur, /différente de la note/);
   assert.equal(JSON.stringify([...d.etat]), base);
@@ -93,6 +93,7 @@ test('refus sans rien écrire : lecteurs, places, page, photo, pièce inconnue ;
   const d = monde(PIECES), base = JSON.stringify([...d.etat]), [a, b] = lec(), t = (/** @type {any} */ x) => [{ rang: 1, demander: true, lectures: lec(), ...x }];
   for (const [x, m] of /** @type {[any, RegExp][]} */ ([[t({ lectures: [a, { ...b, lecteur: 'UN ' }] }), /deux lecteurs/], [t({ lectures: [a] }), /deux lectures/], [t({ lectures: [a, null] }), /deux lectures/], [t({ demander: false, lectures: undefined }), /deux lectures/], [t({ demander: 'non' }), /obligatoires/], [[null], /obligatoires/],
     [t({ lectures: [a, { ...b, place: undefined }] }), /place attendue des deux/], [t({ lectures: lec({ place: undefined }) }), /place du ticket/], [t({ lectures: [a, { ...b, place: B }] }), /même endroit/], [t({ lectures: lec({ place: [0, 0, 1.2, 0.5] }) }), /place attendue/], [t({ lectures: lec({ place: [0, 0, 0.02, 0.5] }) }), /place attendue/], [t({ lectures: lec({ place: ['0', 0, 1, 1] }) }), /place attendue/],
+    [t({ lectures: lec({ montant: '-12,00' }) }), /chaque lecteur/], [t({ lectures: [a, { ...b, montant: '12,00 EUR' }] }), /chaque lecteur/], [t({ lectures: [a, { ...b, date: '03/04/2025' }] }), /chaque lecteur/], [t({ lectures: lec({ montant: undefined }) }), /chaque lecteur/], // inventé
     [t({ lectures: lec({ page: 2 }) }), /page absente/], [t({ lectures: lec({ page: undefined }) }), /page absente/], [t({ lectures: [a, { ...b, page: 2 }] }), /même page/], [t({ rang: 9 }), /inconnue/], [[...t({}), ...t({})], /deux fois/], [[...t({}), { rang: 2, demander: true, lectures: lec() }], /tickets 1 et 2 : même endroit/], [[], /1 à 20 tickets/]])) assert.match((await noter(d, x)).erreur, m, JSON.stringify(x));
   assert.match((await noter(d, t({}), S2)).erreur, /inconnue/);
   assert.match((await noter(monde([piece({ page: 2 })], {}), t({}))).erreur, /différente de la note/);
