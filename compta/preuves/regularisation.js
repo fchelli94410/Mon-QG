@@ -1,6 +1,6 @@
 // Lots A-5a-2b1 et A-5a-2b2, action 24 (feuille de route LMNP 2025 : clôture ; docs/PLAN-RECONSTRUCTION.md, étape 6). Fonction pure, sans
-// réseau ni IA ; non branchée (branchement à un lot suivant, avec l'adaptateur des séjours lus et des échéances des tableaux de
-// prêt). Règles et LISTE FERMÉE des raisons : config/fin-lmnp.json › regularisation ; toute raison passe par R('…') (test
+// réseau ni IA ; branchée pour le 1648 (lot A24a1, compta/preuves/interets-courus.js) et le 418 (lot A24b, sejours-a-recevoir.js) ;
+// les autres comptes attendent leurs adaptateurs. Règles et LISTE FERMÉE des raisons : config/fin-lmnp.json › regularisation ; toute raison passe par R('…') (test
 // config ↔ code dans les deux sens, sans filtre). Rien n'est deviné : tout séjour ou échéance fourni qui n'entre dans aucun cas
 // prévu produit une cause, jamais « egal » 0 en silence.
 //  - 401 : pièce de dépense (cfg.types_pieces) datée au plus tard le 31/12 (reçue) dont le paiement lu n'est pas entier au 31/12 ;
@@ -13,8 +13,9 @@
 //  datées par leur date LUE et au montant LU du fait (entier > 0) ; même ligne ou même fait répété : paiement-repete ; un fait ne
 //  paie qu'une pièce, sauf règle gerant-1:fichier (ligne = somme exacte des pièces) ; paiement illisible, non daté, ligne
 //  introuvable, lien du gérant sans faits, pièce datée après le 31/12 sans paiement lu = cause, jamais « rien payé au 31/12 ».
-//  - 418 : séjour fini dans l'exercice (date de fin lue), net lu > 0, non annulé, dont le versement lu tombe après le 31/12 ;
-//  - 1688 : intérêts lus de l'échéance qui couvre le 31/12 (du ≤ 31/12 < au), courus du début de l'échéance au 31/12 (prorata) ;
+//  - 418 : séjour dont des nuits sont passées au 31/12, net lu > 0, non annulé, dont le versement lu tombe après le 31/12 ; à cheval
+//    (lot A24b) : net × nuits passées / nuits du séjour ; `fin` = jour du départ, un départ le 01/01 a toutes ses nuits dans l'exercice ;
+//  - 1648 : intérêts lus de l'échéance qui couvre le 31/12 (du ≤ 31/12 < au), courus du début de l'échéance au 31/12 (prorata) ;
 //    tout prêt fourni (liste prets ou prêt d'une échéance) sans échéance qui couvre le 31/12 = cause par prêt, sauf capital
 //    restant dû LU à 0 sur la DERNIÈRE échéance connue du prêt, finie au plus tard le 31/12 (prêt remboursé).
 // Complétude (relecture 1) : une source n'est jamais prise pour complète sans drapeau à true (fecComplet, sejoursComplets,
@@ -38,14 +39,19 @@ import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
 import { motsDuVendeur, net } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 import { DOMAINES } from '../../api/_pieces_taux.js';
+import { refusPart } from './quote-part.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_REGULARISATION = 'regularisation-8';
+export const VERSION_REGULARISATION = 'regularisation-10';
 const PROPRE = Object.prototype.hasOwnProperty;
 const own = (/** @type {any} */ o, /** @type {string} */ k) => !!o && PROPRE.call(o, k);
 /** raison de la liste fermée (jette si absente : jamais une raison hors config ; erreur de code, jamais d'entrée) @param {string} k */
 const R = (k) => { if (!own(CFG.raisons, k)) throw new Error(`raison hors liste fermée : ${k}`); return k; };
+/** lot A24a1 : seules raisons qu'une source peut joindre à une échéance (compta/preuves/interets-courus.js) */
+export const RAISONS_ECHEANCE = [R('paiement-echeance-non-controle'), R('interets-differes-dus'), R('frais-differes-possibles')];
+/** lot A24b : seules raisons qu'une source peut joindre à un séjour (compta/preuves/sejours-a-recevoir.js) */
+export const RAISONS_SEJOUR = [R('versement-suivant-non-controle')];
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
 const nom = (/** @type {any} */ x) => net(x).replace(/ /g, '');
 const cleOk = (/** @type {any} */ k) => typeof k === 'string' && k.trim() !== '';
@@ -307,8 +313,8 @@ const sansCalcul = (cfg, r) => ({ version: VERSION_REGULARISATION, an: null, rai
  *   pieces : pièces rangées (exercice et suivant) ; lignes : lignes de banque (id, date, montant signé en centimes) ; liens :
  *   base-liens (piece, ligne | lignes, gerant { faits, part }) ; faitsGerant : lignes des comptes rendus des gérants { fait, date,
  *   montant } ; immobilisations : clés des pièces d'immobilisation ;
- *   sejours : { cle, bien, plateforme, fin, net, verse_le, lu, annule } ; echeances : { cle, pret, ref, bien, du, au, interets, crd }
- *   (crd : capital restant dû lu après l'échéance) ; prets : prêts connus (tableaux d'amortissement rangés, identifiants texte) ;
+ *   sejours : { cle, bien, plateforme, debut, fin, net, brut, verse_le, lu, annule, raisons } (debut : arrivée, fin : départ ; brut lu = produit et commission) ; echeances : { cle, pret, ref, bien, du, au, interets, crd }
+ *   (crd : capital restant dû lu après l'échéance ; lot A24a1 : part { num, den } du bien, raisons de la liste fermée) ; prets : prêts connus (tableaux d'amortissement rangés, identifiants texte) ;
  *   quotePart : biens dont la quote-part n'est pas prouvée ; *Complet(e)s : true seulement si la source est PROUVÉE complète.
  *   Aucune source n'a de valeur par défaut : absente (undefined ou null) = source-non-fournie ; illisible = entree-illisible.
  */
@@ -378,19 +384,19 @@ export function regularisationLmnp(e) {
   const traites = new Set(Array.isArray(cfg.comptes_traites) ? cfg.comptes_traites : []);
   const elem = (/** @type {string} */ c, /** @type {any} */ x, /** @type {string[]} */ rs0) => {
     if (!Number.isSafeInteger(x.montant) || x.montant <= 0) { cause(c, R('part-nulle'), { cle: x.cle }); return; } // jamais jeté en silence
-    const rs = [...new Set([...rs0, ...(defLue ? [] : [R('definition-source-non-lue')])])];
+    const rs = [...new Set([...rs0, ...(defLue || cfg.comptes[c].source_lue === true ? [] : [R('definition-source-non-lue')])])];
     el[c].push({ ...x, statut: rs.length ? 'a-prouver' : 'prouve', raisons: rs });
   };
 
   const sansEffet = piecesRegul({ val, source, fin, debut, cfg, cause, elem, el, rsQp, prorataLu, motsDe });
 
-  // 418 : séjours finis dans l'exercice, versés après le 31/12
+  // 418 : séjours dont des nuits sont passées au 31/12, versés après
   const ls = source(['418'], 'sejours');
   if (ls.etat === 'ok' && val('sejoursComplets') !== true) cause('418', R('sejours-non-complets'));
   const sj = ls.v.map(copie);
-  const dblS = doublons(sj);
+  const dblS = doublons(sj), lendemain = `${an + 1}-01-01`, d418 = cfg.comptes['418'];
   // lot A-5a-2b2b : mots de plateforme (de tout séjour) et mots communs à deux biens exclus de l'appariement du 418
-  const motsPf = new Set(sj.filter((s) => s && cleOk(s.plateforme)).flatMap((s) => motsDuVendeur(String(s.plateforme))));
+  const motsPf = new Set(sj.filter((s) => s && cleOk(s.plateforme)).flatMap((/** @type {any} */ s) => motsDuVendeur(String(s.plateforme))));
   const mots418 = (/** @type {any} */ b) => motsDe([b]).filter((m) => !motsPf.has(m) && (nbMot.get(m) || 0) < 2);
   for (const s of sj) {
     if (!s) { cause('418', R('sejour-non-lu')); continue; }
@@ -398,52 +404,66 @@ export function regularisationLmnp(e) {
     if (s.lu !== true || !cleOk(s.cle) || !dateOk(s.fin) || !Number.isSafeInteger(s.net)) { cause('418', R('sejour-non-lu'), { cle: s.cle }); continue; }
     const v = s.verse_le, vOk = dateOk(v);
     if (v != null && !vOk) { cause('418', R('sejour-non-lu'), { cle: s.cle }); continue; }
-    // cas prévus hors exercice, sans cause : séjour de l'exercice suivant non versé au 31/12 ; séjour d'avant soldé au 31/12
-    if (s.fin > fin && (v == null || v > fin)) continue;
-    if (s.fin < debut && vOk && v <= fin) continue;
+    const rx = liste(s.raisons), brutLu = s.brut != null;
+    if ((s.debut != null && (!dateOk(s.debut) || s.debut >= s.fin)) || (brutLu && (!Number.isSafeInteger(s.brut) || s.brut < s.net)) || rx.etat === 'illisible' || !rx.v.every((k) => RAISONS_SEJOUR.includes(k))) { cause('418', R('sejour-non-lu'), { cle: s.cle }); continue; }
+    const nonVerse = v == null || v > fin, suivant = s.debut != null && s.debut > fin;
+    // cas prévus hors exercice, sans cause : séjour commencé après le 31/12 et non versé au 31/12 ; séjour d'avant soldé au 31/12
+    if (suivant && nonVerse) continue;
+    if (s.fin <= debut && vOk && v <= fin) continue;
     if ((s.annule != null && s.annule !== false) || s.net <= 0) { cause('418', R('sejour-annule'), { cle: s.cle }); continue; }
     if (v == null) { cause('418', R('versement-absent'), { cle: s.cle, montant: s.net }); continue; }
-    if (s.fin >= debut && s.fin <= fin) {
-      if (v > fin) elem('418', { cle: s.cle, piece: s.cle, montant: s.net, mots: mots418(s.bien), contrepartie: null }, rsQp(s.bien));
-      continue; // versé au plus tard le 31/12 : pas de produit à recevoir
-    }
-    cause('418', R('sejour-hors-cas'), { cle: s.cle, montant: s.net });
+    // départ après le 01/01 sans jour d'arrivée : nuits de l'exercice inconnues, jamais ignoré en silence
+    if (s.fin > lendemain && nonVerse && s.debut == null) { cause('418', R('sejour-non-lu'), { cle: s.cle }); continue; }
+    if (s.fin <= debut || (s.fin > lendemain && !nonVerse)) { cause('418', R('sejour-hors-cas'), { cle: s.cle, montant: s.net }); continue; }
+    if (!nonVerse) continue; // versé au plus tard le 31/12 : pas de produit à recevoir
+    const total = s.debut == null ? 1 : jour(s.fin) - jour(s.debut), passees = s.fin <= lendemain ? total : jour(lendemain) - jour(s.debut);
+    const partDe = (/** @type {number} */ m) => Math.floor((2 * m * passees + total) / (2 * total)), montant = partDe(s.net), produit = brutLu ? partDe(s.brut) : null;
+    elem('418', { cle: s.cle, piece: s.cle, montant, mots: mots418(s.bien), contrepartie: brutLu ? d418.compte_produit : null,
+      ...(s.debut == null ? {} : { nuits_passees: passees, nuits_total: total }), ...(produit === null ? {} : { produit, commission: produit - montant }) },
+    [...rsQp(s.bien), ...(passees === total || prorataLu || d418.prorata_lu === true ? [] : [R('prorata-source-non-lue')]), ...rx.v]);
   }
 
-  // 1688 : intérêts courus de l'échéance qui couvre le 31/12, prêt par prêt
-  const le = source(['1688'], 'echeances'), lp = source(['1688'], 'prets');
-  if (le.etat === 'ok' && lp.etat === 'ok' && val('echeancesCompletes') !== true) cause('1688', R('echeances-non-completes'));
+  // 1648 : intérêts courus de l'échéance qui couvre le 31/12, prêt par prêt
+  const le = source(['1648'], 'echeances'), lp = source(['1648'], 'prets');
+  if (le.etat === 'ok' && lp.etat === 'ok' && val('echeancesCompletes') !== true) cause('1648', R('echeances-non-completes'));
   /** @type {Map<string, any[]>} */ const parPret = new Map();
   lp.v.forEach((p, rang) => {
-    if (!cleOk(p)) { cause('1688', R('pret-illisible'), { rang }); return; }
-    if (parPret.has(p)) cause('1688', R('cle-en-double'), { pret: p });
+    if (!cleOk(p)) { cause('1648', R('pret-illisible'), { rang }); return; }
+    if (parPret.has(p)) cause('1648', R('cle-en-double'), { pret: p });
     parPret.set(p, []);
   });
   const ec = le.v.map(copie);
   const dblE = doublons(ec);
   for (const x of ec) {
     if (x && cleOk(x.pret) && !parPret.has(x.pret)) parPret.set(x.pret, []);
-    if (x && dblE.has(x.cle)) { cause('1688', R('cle-en-double'), { cle: x.cle }); continue; }
+    if (x && dblE.has(x.cle)) { cause('1648', R('cle-en-double'), { cle: x.cle }); continue; }
     if (!x || !cleOk(x.cle) || !cleOk(x.pret) || !dateOk(x.du) || !dateOk(x.au) || x.du >= x.au || !Number.isSafeInteger(x.interets) || x.interets < 0) {
-      cause('1688', R('echeance-illisible'), { cle: x ? x.cle : undefined }); continue;
+      cause('1648', R('echeance-illisible'), { cle: x ? x.cle : undefined }); continue;
     }
     /** @type {any[]} */ (parPret.get(x.pret)).push(x);
   }
   for (const [pret, es] of parPret) {
     const couvre = es.filter((x) => x.du <= fin && x.au > fin);
-    if (couvre.length > 1) { cause('1688', R('echeance-chevauchement'), { pret }); continue; }
+    if (couvre.length > 1) { cause('1648', R('echeance-chevauchement'), { pret }); continue; }
     if (!couvre.length) {
       // remboursé : la DERNIÈRE échéance connue (seule à sa date de fin), finie au plus tard le 31/12, a un capital restant dû lu à 0
       const der = es.length ? es.reduce((m, x) => (x.au > m ? x.au : m), es[0].au) : null;
       const derniers = es.filter((x) => x.au === der);
-      if (!(der !== null && der <= fin && derniers.length === 1 && derniers[0].crd === 0)) cause('1688', R('echeance-31-12-absente'), { pret });
+      if (!(der !== null && der <= fin && derniers.length === 1 && derniers[0].crd === 0)) cause('1648', R('echeance-31-12-absente'), { pret });
       continue;
     }
     const x = couvre[0];
     // lot A-5a-2b2b : capital restant dû lu à 0 sur une échéance antérieure, puis une échéance qui couvre le 31/12 : tableau contradictoire
-    if (es.some((y) => y !== x && y.crd === 0 && y.au <= x.du)) { cause('1688', R('tableau-pret-contradictoire'), { pret }); continue; }
-    const m = Math.round(x.interets * (jour(fin) - jour(x.du)) / (jour(x.au) - jour(x.du)));
-    elem('1688', { cle: x.cle, piece: x.cle, montant: m, mots: motsDe([x.ref]), contrepartie: cfg.compte_interets }, [...rsQp(x.bien), ...(prorataLu ? [] : [R('prorata-source-non-lue')])]);
+    if (es.some((y) => y !== x && y.crd === 0 && y.au <= x.du)) { cause('1648', R('tableau-pret-contradictoire'), { pret }); continue; }
+    // lot A24a1 : aucun intérêt ou aucun jour couru (échéance du 31/12) = rien à passer, sans cause ; part du bien (fraction exacte) et
+    // prorata en un seul arrondi ; raisons de la source (liste fermée) gardées avec l'élément
+    const jc0 = jour(fin) - jour(x.du), sur = jour(x.au) - jour(x.du), q = x.part == null ? { num: 1, den: 1 } : copie(x.part), rx = liste(x.raisons);
+    const haut = q && !refusPart(q) && Number.isSafeInteger(q.num) ? 2 * x.interets * q.num * jc0 : NaN, bas = q ? q.den * sur : NaN;
+    if (!Number.isSafeInteger(haut + bas) || rx.etat === 'illisible' || !rx.v.every((k) => RAISONS_ECHEANCE.includes(k))) { cause('1648', R('echeance-illisible'), { cle: x.cle }); continue; }
+    if (haut === 0) continue;
+    const d1648 = cfg.comptes['1648'];
+    elem('1648', { cle: x.cle, piece: x.cle, montant: Math.floor((haut + bas) / (2 * bas)), mots: motsDe([x.ref]), contrepartie: cfg.compte_interets },
+      [...rsQp(x.bien), ...(prorataLu || d1648.prorata_lu === true ? [] : [R('prorata-source-non-lue')]), ...rx.v]);
   }
 
   // comparaison au FEC : solde au 31/12 ; écritures de clôture appariées par montant ET mot distinctif, un seul candidat
@@ -481,11 +501,14 @@ export function regularisationLmnp(e) {
   const od = Object.entries(cfg.comptes).flatMap(([c, d]) => el[c].map((x) => {
     const contre = x.contrepartie || cfg.compte_attente, m = x.montant, st = x.statut === 'prouve' ? 'prouve' : 'a-prouver';
     const rx = st === 'prouve' ? null : x.raisons[0];
-    const reg = { compte: d.compte_od, debit: d.sens === 'debit' ? m : 0, credit: d.sens === 'credit' ? m : 0, statut: st, raison: rx };
+    const avant = d.compte_od_avant, reg = { compte: avant && an < avant.exercice ? avant.compte : d.compte_od, debit: d.sens === 'debit' ? m : 0, credit: d.sens === 'credit' ? m : 0, statut: st, raison: rx };
     const cpOk = st === 'prouve' && !!x.contrepartie;
     const cp = { compte: contre, debit: d.sens === 'credit' ? m : 0, credit: d.sens === 'debit' ? m : 0, statut: cpOk ? 'prouve' : 'a-prouver',
       raison: cpOk ? null : rx || R('contrepartie-non-lue') };
-    return { journal: cfg.journal_od, date: fin, piece: x.piece, lib: `${d.nom}`, source: `regul-${c}-${x.cle}`, lignes: [reg, cp] };
+    // lot A24b : produit au brut, commission retenue par la plateforme en charge
+    if (x.produit != null) cp.credit = x.produit;
+    const com = x.commission > 0 ? [{ ...cp, compte: d.compte_commission, debit: x.commission, credit: 0 }] : [];
+    return { journal: cfg.journal_od, date: fin, piece: x.piece, lib: `${d.nom}`, source: `regul-${c}-${x.cle}`, lignes: [reg, ...com, cp] };
   }));
   return { version: VERSION_REGULARISATION, an, raisons, comptes, od, pieces_sans_effet: sansEffet,
     compte: { egaux: comptes.filter((x) => x.statut === 'egal').length, comptes: comptes.length, a_prouver: comptes.reduce((s, x) => s + x.elements.filter((/** @type {any} */ y) => y.statut !== 'prouve').length, 0) } };
