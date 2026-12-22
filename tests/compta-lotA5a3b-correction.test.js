@@ -76,6 +76,7 @@ test('A5a3b-G1-2 : bout en bout : base-fin sans acquisitions ; chercher_base « 
   assert.equal(c.somme_centimes, 0, 'rien de prouvé : somme vérifiée nulle, le reste en somme non vérifiée');
   assert.equal(c.version_acquisitions, fa.version);
   assert.deepEqual(c.raisons_acquisitions, fa.raisons);
+  assert.equal(c.dotations_jours.version, 'dotations-1'); // lot A28a : rendues avec la fin d'année
   assert.equal(c.compte_fin.egales, IMMOS.lignes.length, 'dotations toujours rendues par base-fin');
   // filtre par statut : aucune « prouvee » ici
   assert.equal((/** @type {any} */ (await chercherBase({ table: 'fin', an: AN, statut: 'prouvee' }, { depot: d }))).nombre, 0);
