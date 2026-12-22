@@ -1,6 +1,5 @@
 // GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
-// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément.
-// + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
+// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément. + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL, avantCoupure, isLoggedIn } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
