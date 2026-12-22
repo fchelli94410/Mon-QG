@@ -1,5 +1,5 @@
-// Lot C2-2c4 : 2033-B 380 et 2033-D 325, 327, 381, 399 prouvées à 0 par l'absence de tout compte de l'exploitant, d'assurance, de
-// charges sociales, de stock, d'achat ou de vente (config/liasse_is.json › zero_prouve › cases). Données inventées.
+// Lot C2-2c4 : 2033-B 380 et 2033-D 325, 327, 381 prouvées à 0 par l'absence de tout compte de l'exploitant, d'assurance, de CSG,
+// de rémunération ou de charges sociales (config/liasse_is.json › zero_prouve › cases) ; 399 jamais prouvée. Données inventées.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { casesEntite } from '../compta/faits/liasse-entite.js';
@@ -24,27 +24,22 @@ function plaquette() {
 const run = (/** @type {any} */ j) => casesEntite({ an: AN, cfg: CFG, journal: j, liasse: plaquette(), regles: LIASSE_IS }).cases;
 const COTIS = ['2033-B|380', '2033-D|325', '2033-D|327', '2033-D|381'];
 
-test('C2-2c4-1 : aucun compte : les 5 cases justes à 0', () => {
+test('C2-2c4-1 : aucun compte : les 4 cases justes à 0 ; 399 toujours à prouver', () => {
   const c = run(journal([OUV]));
-  for (const id of [...COTIS, '2033-D|399']) { assert.equal(c[id].statut, 'juste', id); assert.equal(c[id].appli, 0, id); }
+  for (const id of COTIS) { assert.equal(c[id].statut, 'juste', id); assert.equal(c[id].appli, 0, id); }
+  assert.equal(c['2033-D|399'].statut, 'a-prouver');
 });
 
-test('C2-2c4-2 : assurance, charges sociales ou compte de l\'exploitant (et leur parent) : cotisations à prouver ; 399 seulement pour 108, 644, 646', () => {
-  for (const n of ['616000', '616100', '645000', '645200', '647000', '644000', '646000', '108000', '640000', '610000']) {
+test('C2-2c4-2 : assurance, CSG, rémunération, charges sociales ou compte de l\'exploitant (et leur parent) : à prouver sans valeur', () => {
+  for (const n of ['616000', '616100', '637000', '641000', '648000', '645000', '645200', '647000', '644000', '646000', '108000', '640000', '610000', '630000', '600000']) {
     const c = run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]));
     for (const id of COTIS) { assert.equal(c[id].statut, 'a-prouver', `${n} ${id}`); assert.equal(c[id].appli, null, `${n} ${id}`); }
-    assert.equal(c['2033-D|399'].statut, ['644000', '646000', '108000', '640000'].includes(n) ? 'a-prouver' : 'juste', `${n} 399`);
   }
 });
 
-test('C2-2c4-3 : stock, achat ou vente : 399 à prouver, cotisations justes', () => {
-  for (const n of ['370000', '601000', '607000', '707000', '706000']) {
+test('C2-2c4-3 : loyer, compte courant, taxe : cotisations justes', () => {
+  for (const n of ['613200', '455000', '467000', '635400']) {
     const c = run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]));
-    assert.equal(c['2033-D|399'].statut, 'a-prouver', n);
     for (const id of COTIS) assert.equal(c[id].statut, 'juste', `${n} ${id}`);
   }
-  const parent6 = run(journal([OUV, OD([L('600000', 1000, 0), L('512000', 0, 1000)])])); // compte parent de 616, 644… : tout à prouver
-  for (const id of [...COTIS, '2033-D|399']) assert.equal(parent6[id].statut, 'a-prouver', `600000 ${id}`);
-  const autre = run(journal([OUV, OD([L('613200', 1000, 0), L('512000', 0, 1000)])]));
-  for (const id of [...COTIS, '2033-D|399']) assert.equal(autre[id].statut, 'juste', `loyer ${id}`);
 });
