@@ -66,9 +66,13 @@ test('C2-2c3-3 : chaque préfixe vu par la balance, un statut du journal ou une 
   assert.equal(t['2033-B|209'].statut, 'juste');
 });
 
-test('C2-2c3-4 : préfixe court (un compte 6281 voit 260, pas un 628 sans 1) et compte ouvert à l\'ouverture seulement : à prouver', () => {
-  assert.equal(run(journal([OUV, OD([L('628100', 1000, 0), L('512000', 0, 1000)])]))['2033-B|260'].statut, 'a-prouver');
-  assert.equal(run(journal([OUV, OD([L('628000', 1000, 0), L('512000', 0, 1000)])]))['2033-B|260'].statut, 'juste');
+test('C2-2c3-4 : compte parent (628 voit 260, 661 voit 247), compte ouvert à l\'ouverture seulement, à-nouveaux absents : à prouver', () => {
+  for (const n of ['628100', '628000']) assert.equal(run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]))['2033-B|260'].statut, 'a-prouver', n);
+  for (const n of ['661000', '661800', '661500']) assert.equal(run(journal([OUV, OD([L(n, 1000, 0), L('512000', 0, 1000)])]))['2033-B|247'].statut, 'a-prouver', n);
+  assert.equal(run(journal([OUV, OD([L('627000', 1000, 0), L('512000', 0, 1000)])]))['2033-B|260'].statut, 'juste');
+  const sansOuv = run(journal([{ source: 'x', origine: 'banque', lignes: [L('512000', 1000, 0), L('101300', 0, 1000)] }]));
+  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094', '2033-D|601', '2033-D|607', '2033-D|325', '2033-D|374', '2033-B|259']) { assert.equal(sansOuv[id].statut, 'a-prouver', id); assert.match(sansOuv[id].raison, /à-nouveaux absents/, id); }
+  for (const id of ['2033-B|209', '2033-B|247', '2033-B|997']) assert.notEqual(sansOuv[id].raison || '', 'à-nouveaux absents du journal : soldes anciens non vus', id);
   const o = run(journal([{ ...OUV, lignes: [...OUV.lignes, L('108000', 0, 1000), L('512000', 1000, 0)] }]));
   for (const k of ['325', '399', '690', '693']) assert.equal(o[`2033-D|${k}`].statut, 'a-prouver', k);
   assert.equal(o['2033-B|380'].statut, 'a-prouver');

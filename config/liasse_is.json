@@ -1159,7 +1159,7 @@
     "raison": "amortissement dérogatoire possible (compte {n}) : cadre non calculé"
    }
   ],
-  "_source_cases": "Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant, 445 TVA, 612 crédit-bail, 6615 intérêts des comptes courants, 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
+  "_source_cases": "Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant, 445 TVA, 612 crédit-bail, 661 charges d'intérêts (dont 6615 comptes courants), 628 divers (dont 6281 cotisations), 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
   "cases": [
    {
     "formulaire": "2033-A",
@@ -1236,7 +1236,7 @@
      "260"
     ],
     "p": [
-     "6281"
+     "628"
     ],
     "raison": "cotisation possible (compte {n}) : part syndicale et professionnelle non calculée"
    },
@@ -1258,7 +1258,7 @@
      "247"
     ],
     "p": [
-     "6615"
+     "661"
     ],
     "raison": "intérêts de comptes courants (compte {n}) : part excédentaire non calculée"
    },

@@ -183,8 +183,8 @@ test('C2-2b1b-11 (relecture code, GRAVE) : jamais un 0 par défaut sur un total 
 
 test('C2-2b1b-12 (relecture code 2) : total qui lit une case sans règle = à prouver sans valeur ; demi-euro négatif arrondi loin de zéro ; compte à prouver sans case', () => {
   const r = run();
-  // 2033-A 066, 086, 094 : zéro prouvé par l'absence de compte (lot C2-2c3) ; le total 152 de la 2033-E lit 128, jamais calculée
-  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094']) { assert.equal(r.cases[id].statut, 'juste', id); assert.equal(r.cases[id].appli, 0, id); }
+  // 2033-A 066, 086, 094 : zéro prouvé seulement avec des à-nouveaux (lot C2-2c3 ; ce journal n'en a pas) ; 152 de la 2033-E lit 128, jamais calculée
+  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.match(r.cases[id].raison, /à-nouveaux absents/, id); }
   for (const id of ['2033-E|152']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); assert.match(r.cases[id].raison, /dépend de/); }
   // charge 1 200,50 contre produit 900 : résultat −300,50 → −301 (Math.round donnerait −300) // inventé
   const neg = run(journal({ balance: { '613200': b(120050, 0), '512000': b(190000, 120050) } }), plaquette({ ...BON, '2033-B|270': -301 }));
