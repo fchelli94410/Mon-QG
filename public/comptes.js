@@ -3,7 +3,7 @@
 (function () {
   const app = document.getElementById('app');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
+  const eur = (n) => (n == null || !Number.isFinite(Number(n)) ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   const ICO = {
     maison: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>',
     perso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
@@ -22,6 +22,16 @@
   ];
   const etat = {};
   const avant = {}; // 26/11 : ce qui manque encore pour l'année précédente (même lecture, AN - 1)
+
+  // 22/12/2026 (audit É-E3, É-E5) : une lecture en erreur, sans liste ou incomplète ne vaut jamais « rien ne manque ».
+  // Rend la raison, ou '' si la lecture est complète. Même règle que l'alerte rouge de public/lmnp-jeu.js, plus les sources non lues.
+  const ATTENTE = 120000, TROP_LONG = 'pas de réponse depuis 2 minutes : recharge la page';
+  const enRetard = {}; // clé = outil + lecture : réponse pas arrivée après 2 minutes (jamais rangé comme une réponse)
+  function doute(m) {
+    if (m.erreur) return 'lecture en erreur';
+    if (!Array.isArray(m.biens || m.groupes)) return 'réponse illisible';
+    return (m.erreursLecture || []).length || (m.verifPartout && m.verifPartout.erreur) || (m.sourcesNonLues || []).length || m.fiable === false ? 'lecture incomplète' : '';
+  }
 
   // 26/11 (Franck) : « À prendre sur chaque site » : toutes les cases rouges des 4 outils (année en cours et précédente),
   // regroupées par site ou personne à qui demander, pour tout prendre en une seule visite.
@@ -52,10 +62,13 @@
   function blocSites() {
     const pret = OUTILS.every((o) => avant[o.id] && (etat[o.id] || {}).manque);
     const liste = aPrendre();
-    if (!pret) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Lecture des outils…</p></div>';
+    if (!pret) return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>${Object.values(enRetard).some(Boolean) ? 'Lecture trop longue : ' + TROP_LONG : 'Lecture des outils…'}</p></div>`;
+    const malLus = OUTILS.filter((o) => doute(avant[o.id]) || doute(etat[o.id].manque)).map((o) => o.nom);
+    const reserve = malLus.length ? `<p class="erreur">Lecture incomplète : ${esc(malLus.join(', '))}. Il peut manquer autre chose.</p>` : '';
+    if (!liste.length && reserve) return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3>${reserve}</div>`;
     if (!liste.length) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Rien à récupérer.</p></div>';
     return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3>
-      <p>Avant d’aller sur un site, ouvre sa liste : on prend tout en une fois. Dépose les fichiers dans Téléchargements, le robot les range la nuit.</p>
+      <p>Avant d’aller sur un site, ouvre sa liste : on prend tout en une fois. Dépose les fichiers dans Téléchargements, le robot les range la nuit.</p>${reserve}
       ${liste.map(([k, l]) => `<details class="site"><summary><b>${esc(k)}</b> <span class="etat rouge">${l.length}</span></summary>
         <ul class="feuille">${l.map((x) => `<li><span><b>${esc(x.doc)}</b> — ${esc(x.qui)} (${esc(x.outil)}, ${x.an})</span><span class="etat gris">${esc(x.quand)}</span></li>`).join('')}</ul></details>`).join('')}
     </div>`;
@@ -132,9 +145,10 @@
   }
   function pastilleManque(o) {
     const m = (etat[o.id] || {}).manque;
-    if (!m) return '<span class="etat gris">Lecture de OneDrive…</span>';
+    if (!m) return `<span class="etat gris">${enRetard[o.id + '|manque'] ? 'Documents : ' + TROP_LONG : 'Lecture de OneDrive…'}</span>`;
     if (m.erreur) return '<span class="etat gris">Documents : indisponible</span>';
-    const n = compter(m);
+    const n = compter(m), d = doute(m);
+    if (d) return `<span class="etat gris">Documents : ${d}${n ? `, au moins ${n} manquant${n > 1 ? 's' : ''}` : ''}</span>`;
     return n ? `<span class="etat rouge">${n} document${n > 1 ? 's' : ''} manquant${n > 1 ? 's' : ''}</span>` : '<span class="etat vert">Rien ne manque</span>';
   }
   // 20/11 (audit) : compté comme le jeu « On en est où ? » (un par document, hors déposés) pour que les chiffres concordent
@@ -146,6 +160,7 @@
       : r
       ? `<div class="chiffre"><span class="nb">${esc(r.nb)}</span><span class="lib">${esc(r.lib)}</span></div>
          <div class="lignes">${r.lignes.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`
+      : enRetard[o.id + '|chiffres'] ? `<p class="etat gris">Chiffres : ${TROP_LONG}</p>`
       : '<div class="squelette" style="width:55%;height:30px"></div><div class="squelette"></div><div class="squelette" style="width:80%"></div>';
     const sep = o.url.includes('?') ? '&' : '?';
     const manque = `${o.url}${sep}o=manque`;
@@ -159,26 +174,47 @@
   function totalManque() {
     // n'attend que les réponses (une erreur est une réponse) ; « incomplet » si un outil n'a pas pu être lu
     let n = 0, pret = true; const erreurs = [];
-    for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (m.erreur) erreurs.push(o.nom); else n += compter(m); }
-    return { n, pret, erreurs };
+    for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (doute(m)) erreurs.push(o.nom); if (!m.erreur) n += compter(m); }
+    return { n, pret, erreurs, tous: OUTILS.every((o) => ((etat[o.id] || {}).manque || {}).erreur) };
   }
   // 05/12 (Franck : « qu'est-ce qui fait qu'on arrive au bout ? ») : la ligne d'arrivée, une ligne par déclaration.
   // % = papiers reçus (ou vérifiés) sur papiers dus à ce jour ; « pas encore dus » et « introuvables » (tranchés) ne comptent pas.
   function avancement(m) {
     if (!m || m.erreur) return null;
-    let ok = 0, reste = 0, verif = 0;
+    if (!Array.isArray(m.biens || m.groupes)) return { pct: 0, reste: 0, verif: 0, doute: doute(m) };
+    let ok = 0, reste = 0, verif = 0, tranche = !!m.close;
     for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) {
-      if (c.etat === 'ok') ok++; else if (c.etat === 'manque' || c.etat === 'a_reverifier') reste++; else if (c.etat === 'a_verifier') verif++;
+      if (c.etat === 'ok') ok++; else if (c.etat === 'manque' || c.etat === 'a_reverifier') reste++; else if (c.etat === 'a_verifier') verif++; else if (c.etat === 'introuvable') tranche = true;
     }
     const du = ok + reste + verif;
-    return { pct: du ? Math.floor((ok * 100) / du) : 100, reste, verif };
+    // 22/12/2026 : rien de dû = 100 % seulement si l'année est close ou si tout est tranché « introuvable »
+    return { pct: du ? Math.floor((ok * 100) / du) : tranche ? 100 : 0, reste, verif, doute: doute(m), rienDu: !du && !tranche };
+  }
+  // 22/12/2026 (audit EL-2) : la signature, tant qu'elle n'est pas lue ET confirmée par la feuille du moment, empêche 100 %.
+  // op=feuille recalcule les chiffres : demandé une seule fois, et seulement pour une déclaration qui a une signature.
+  let feuilles = {};
+  function resteSignature(o) {
+    if (!feuxEtat) return 'signature pas encore lue';
+    if (feuxEtat.erreur || !feuxEtat.signatures || feuxEtat.signatures[o.id] === undefined) return 'signature illisible';
+    if (!feuxEtat.signatures[o.id]) return 'chiffres pas finis : feuille pas signée';
+    const f = feuilles[o.id];
+    if (!f || f.attente) return 'signature en cours de vérification';
+    return f.etat === 'signée' ? '' : f.etat === 'à resigner' ? 'un chiffre a changé : à resigner' : f.etat === 'non signée' ? 'chiffres pas finis : feuille pas signée' : 'signature à vérifier';
+  }
+  function verifierFeuilles() {
+    for (const o of OUTILS) {
+      if (o.controle || feuilles[o.id] || !(feuxEtat && feuxEtat.signatures && feuxEtat.signatures[o.id])) continue;
+      const lot = feuilles; lot[o.id] = { attente: true };
+      api(`/api/home?op=feuille&decl=${encodeURIComponent(o.id)}&an=${AN}`).then((j) => { lot[o.id] = { etat: ((j.feuille || {}).signature || {}).etat || 'illisible' }; rendu(); })
+        .catch(() => { lot[o.id] = { etat: 'illisible' }; rendu(); });
+    }
   }
   // 05/12 (T9) : 100 % seulement si les papiers, la banque (aucun débit bloquant) et la signature de la feuille sont verts
   // (signer n'est possible que si tous les contrôles sont verts) ; sinon 99 % au plus, avec ce qui reste.
   function arrivee(o) {
     const m = (etat[o.id] || {}).manque, a = avancement(m);
     if (!a) return a;
-    const juge = m && m.pointage && m.pointage.juge, sig = feuxEtat && feuxEtat.signatures ? feuxEtat.signatures[o.id] : undefined;
+    const juge = m && m.pointage && m.pointage.juge;
     // 06/12 (COL12) : banque d'une société ou du LMNP (pointage.juge) : débits à justifier et entrées d'argent à expliquer dits à part
     const b = m && (m.banque || juge), entrees = b && b.entrees && b.entrees.questions ? b.entrees.questions.length : 0, nonJugees = !!(b && b.entrees && (b.entrees.erreur || b.entrees.absent || b.entrees.alerte));
     // 07/12 (COL21) : débits à confirmer (taux estimé), factures en devise en question ou en manque, fichiers disparus : dits à part, jamais 100 %
@@ -195,14 +231,14 @@
       histo ? `banque : ${histo} historique${pl(histo)} de plateforme à revoir (écart ou non lu)` : '', paypal,
       aConf ? `banque : ${aConf} débit${pl(aConf)} à confirmer (taux estimé)` : '', aCtl ? `banque : ${aCtl} débit${pl(aCtl)} à vérifier (contrôle non lu)` : '',
       fdv ? `banque : ${fdv} facture${pl(fdv)} en devise sans débit sûr` : '', disp ? `${disp} facture${pl(disp)} : fichier disparu` : '',
-      dispNj ? 'fichiers disparus non vérifiés' : '', sig === null ? 'feuille à signer' : '',
+      dispNj ? 'fichiers disparus non vérifiés' : '', a.doute, a.rienDu ? 'aucun papier dû pour l’instant' : '', resteSignature(o),
       m.controle && m.controle.nonVerifiables > 0 ? `${m.controle.nonVerifiables} case${pl(m.controle.nonVerifiables)} non vérifiée${pl(m.controle.nonVerifiables)} par le contrôle` : ''].filter(Boolean); // point 34 (V4) : jamais 100 % tant qu'une case n'est pas vérifiée
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
   function blocArrivee() {
     const lignes = OUTILS.filter((o) => !o.controle).map((o) => {
       const a = arrivee(o), err = ((etat[o.id] || {}).manque || {}).erreur;
-      const txt = !a ? (err ? 'illisible pour l’instant' : 'lecture…') : a.pct === 100 ? 'tout est là' : [a.reste ? `${a.reste} papier${a.reste > 1 ? 's' : ''} à récupérer` : '', a.verif ? `${a.verif} à vérifier` : '', ...a.autres].filter(Boolean).join(', ');
+      const txt = !a ? (err ? 'illisible pour l’instant' : enRetard[o.id + '|manque'] ? TROP_LONG : 'lecture…') : a.pct === 100 ? 'tout est là' : [a.reste ? `${a.reste} papier${a.reste > 1 ? 's' : ''} à récupérer` : '', a.verif ? `${a.verif} à vérifier` : '', ...a.autres].filter(Boolean).join(', ');
       const pct = a ? a.pct : 0;
       return `<a class="arr-ligne" href="${o.url}${o.url.includes('?') ? '&' : '?'}o=manque"><span class="arr-nom">${esc(o.nom)}</span>
         <span class="arr-barre"><span style="width:${pct}%;background:${pct === 100 ? 'var(--ok, #1F7A45)' : 'var(--manque, #C2410C)'}"></span></span>
@@ -221,11 +257,12 @@
     const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     let vieux = 0;
     for (const o of dec) { const m = etat[o.id].manque; if (m.erreur) continue; for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) if (c.etat === 'manque' && c.limite && c.limite < lim) vieux++; }
-    const arr = dec.map((o) => { const a = avancement(avant[o.id]); return `${o.nom}:${a ? a.pct : '-'}`; }).join(',');
-    api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}&an=${AN}`).then((j) => { feuxEtat = j; rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
+    const arr = dec.map((o) => { const a = avancement(avant[o.id]); return `${o.nom}:${a && !a.doute && !doute(etat[o.id].manque) ? a.pct : '-'}`; // 22/12 : lecture incomplète d'une des deux années = « non lu », jamais 100 %
+      }).join(',');
+    api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}&an=${AN}`).then((j) => { feuxEtat = j; verifierFeuilles(); rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
   }
   function blocFeux() {
-    if (!feuxEtat) return '<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>Lecture…</p></section>';
+    if (!feuxEtat) return `<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>${Object.values(enRetard).some(Boolean) ? 'Lecture trop longue : ' + TROP_LONG : 'Lecture…'}</p></section>`;
     if (feuxEtat.erreur) return `<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>${esc(feuxEtat.erreur)}</p></section>`;
     return `<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3>${feuxEtat.feux.map((f) => `<p class="feu"><span class="pastille-g" style="--c:${f.vert ? 'var(--ok, #1F7A45)' : 'var(--manque, #C2410C)'}"><span class="point-c"></span>${f.vert ? 'vert' : 'rouge'}</span> <b>${esc(f.titre)}</b> : ${esc(f.texte)}</p>`).join('')}</section>`;
   }
@@ -235,7 +272,7 @@
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
         <p>Cinq outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
-        <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
+        <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? (OUTILS.some((o) => enRetard[o.id + '|manque']) ? 'Documents : ' + TROP_LONG : 'Comptage en cours…') : tm.tous ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
       ${blocFeux()}
       ${blocArrivee()}
       <section class="grille">${OUTILS.map(carte).join('')}</section>
@@ -275,18 +312,27 @@
           : (cle, decision) => poster('/api/gestion-decision', { societe: o.id, an: AN, cle, decision })
       }));
       // 20/11 (audit) : un outil illisible est signalé à la fin du jeu (jamais « Tu es à jour »)
-      const erreurs = OUTILS.filter((o) => (etat[o.id] || {}).manque && etat[o.id].manque.erreur).map((o) => o.nom);
-      window.LMNPJeu.ouvrirTout({ sources, an: AN, erreurs, recharger: () => { for (const o of OUTILS) { if (etat[o.id]) delete etat[o.id].manque; } demarrer(); } });
+      const erreurs = OUTILS.filter((o) => (etat[o.id] || {}).manque && doute(etat[o.id].manque)).map((o) => o.nom);
+      window.LMNPJeu.ouvrirTout({ sources, an: AN, erreurs, recharger: () => { for (const o of OUTILS) { if (etat[o.id]) delete etat[o.id].manque; } feuxEtat = null; feuxDemandes = false; feuilles = {}; demarrer(); } });
     };
   }
   function demarrer() {
     rendu();
     let bloque = false;
-    const prendre = (o, cle, url) => api(url).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
+    // Pas de réponse après 2 minutes : l'écran le dit ; la réponse, si elle arrive ensuite, remplace le message.
+    const surveiller = (cle, p) => {
+      let fini = false; enRetard[cle] = false;
+      const t = setTimeout(() => { if (!fini) { enRetard[cle] = true; if (!bloque) rendu(); } }, ATTENTE);
+      if (t && t.unref) t.unref(); // hors navigateur (tests) : ce minuteur ne retient pas le programme
+      const arrive = () => { fini = true; enRetard[cle] = false; };
+      p.then(arrive, arrive);
+      return p;
+    };
+    const prendre = (o, cle, url) => surveiller(o.id + '|' + cle, api(url)).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
       .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: window.QG_lisible(e.message) } }; rendu(); });
     for (const o of OUTILS) { prendre(o, 'manque', o.manque); if (o.chiffres) prendre(o, 'chiffres', o.chiffres); }
     prendre(OUTILS[0], 'chiffres25', '/api/lmnp?vue=chiffres&an=' + (AN - 1)); // résultat de l'année d'avant (LMNP)
-    for (const o of OUTILS) api(o.manque.replace('an=' + AN, 'an=' + (AN - 1))).then((j) => { avant[o.id] = j; rendu(); }).catch((e) => { avant[o.id] = { erreur: window.QG_lisible(e.message) }; rendu(); });
+    for (const o of OUTILS) surveiller(o.id + '|avant', api(o.manque.replace('an=' + AN, 'an=' + (AN - 1)))).then((j) => { avant[o.id] = j; rendu(); }).catch((e) => { avant[o.id] = { erreur: window.QG_lisible(e.message) }; rendu(); });
   }
   demarrer();
 })();
