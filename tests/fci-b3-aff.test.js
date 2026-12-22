@@ -81,3 +81,11 @@ test('aff2-5 : réglage FCI : rubrique d\'affectation = rubrique de l\'inventair
   const ids = JSON.stringify(C).match(/"id":\s*"affectation"/g) || [];
   assert.equal(J.entites.FCI.od.affectation.rubrique, 'affectation'); assert.ok(ids.length >= 1);
 });
+
+// Lot FCI-B3-34-1 : plaquette de l'exercice de FCI réglée (juge à comparer) : le robot calcule la liasse de l'appli (action 34)
+test('34-1 : réglage liasse FCI = plaquette de l\'exercice dans le dossier des bilans', () => {
+  const g = reglagesPiece('FCI', 2029, 'liasse');
+  assert.ok(g); assert.match(g.dossier, /\/217 - Bilans et impôts$/);
+  assert.equal(g.motif.test('2029 - Bilan - utilisateur.pdf'), true);
+  assert.equal(g.motif.test('2028 - Bilan - utilisateur.pdf'), false);
+});
