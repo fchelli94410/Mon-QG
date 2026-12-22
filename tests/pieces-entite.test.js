@@ -47,7 +47,7 @@ test('PE-3 : faits et jeux : gl-<entité> (totaux + à prouver), dat-<entité> (
   const g = faitsPiece('gl', { texte: GL, nom: 'gl.pdf', id: 'G', empreinte: E });
   const jg = jeuPieces('gl', 'TEST', 2030, [g], m);
   assert.match(jg.jeu[0], /^jeu:gl-test:2030:/);
-  assert.deepEqual(jg.jeu[1].totaux['101300'], { debit: 0, credit: 200000, solde: -200000 });
+  assert.deepEqual(jg.jeu[1].totaux['101300'], { debit: 0, credit: 200000, solde: -200000, lib: 'CAPITAL' });
   assert.equal(jg.jeu[1].a_prouver.length, 3);
   const d = faitsPiece('dat', { texte: DAT, nom: 'dat.pdf', id: 'D', empreinte: E, origine: 'ocr' });
   assert.equal(d.doc[1].origine, 'ocr');
