@@ -15,13 +15,12 @@
 // Lot A-5a-1e (22/12/2026, FAIBLE de la relecture du lot A-5a-1d2) : banqueComplete lu ici, jamais donné par l'appelant : jeu actif
 // « releves » de l'exercice (api/_compta_faits_releves.js › nomJeu('LMNP')) complet (valeur.complet === true), même critère que les
 // soldes au 31/12 (lignesSoldes) et que le classement (rangerClassementEntite) ; panne de lecture = non complète. Sa clé entre dans les
-// sources (fraîcheur). fecComplet = false toujours : aucun contrôle de complétude du FEC de l'exercice n'existe dans le code (le nombre
-// de faits égal aux lignes du jeu prouve seulement que le fichier reçu est rangé en entier) ; les cessions restent « à prouver ».
+// sources (fraîcheur). fecComplet : contrôle programmé depuis le lot A23a (fec-complet.js), jamais reçu de l'appelant.
 // Lot A-5a-3 (22/12/2026, action 23) : acquisitions de l'exercice (acquisitions.js) branchées ici, comme les cessions : pièces, liens et
 // lignes de banque passés par le recalcul des liens (api/_compta_base.js) ; faits des gérants lus ici (jeux actifs des sources à
 // faits.bien, api/_compta_faits_gerants.js › lignesGerant, même lecture que les liens), jamais reçus de l'appelant ; complétude
-// (fecComplet, relevesCompletsJusquau, comptesRendusCompletsJusquau) jamais reçue : aucune preuve dans le code, donc absente et
-// « à prouver » (fec-non-complet, releves-incomplets, comptes-rendus-incomplets). Contrôle bloquant controlerAcquisitions (recalcul
+// (fecComplet, relevesCompletsJusquau, comptesRendusCompletsJusquau) jamais reçue : calculée sur les preuves, sinon « à prouver »
+// (fec-non-complet, releves-incomplets, comptes-rendus-incomplets). Contrôle bloquant controlerAcquisitions (recalcul
 // depuis les mêmes entrées) : un manquement = rien de rangé (erreur + manquements), rendu au robot « Classement » (ÉCART bloquant).
 // Correction de la 1re relecture « non » (22/12/2026) : seule source des acquisitions (l'ancien bloc de fin-annee.js est retiré,
 // chercher_base « fin » lit ce résultat) ; fin_lmnp absent = erreurAcquisitions bloquante (jamais vert) ; quote-part partagée avec
@@ -30,8 +29,8 @@
 // l'exercice suivant sont toutes rangées (un compte sans élément pourrait sortir « egal » sans preuve).
 // Lot A-5a-4 (22/12/2026) : complétude lue ici sur les preuves rangées (compta/preuves/completude.js), jamais reçue de l'appelant :
 // relevés = jeu actif « releves » de l'exercice (fin du dernier relevé chaîné de chaque compte suivi, la plus petite ; plafonnée au 31/12 au lot A-5a-5c) ; comptes rendus =
-// jeux actifs des sources de gérants (même jeu que leurs lignes, sinon non lu) ; aucune source = sansGerant ; FEC : toujours absent
-// (aucune preuve programmée, config acquisitions.completude.fec). L'ouverture calculée ici (a-nouveaux.js) est passée aux acquisitions
+// jeux actifs des sources de gérants (même jeu que leurs lignes, sinon non lu) ; aucune source = sansGerant ; FEC : lot A23a
+// (fec-complet.js, config acquisitions.completude.fec). L'ouverture calculée ici (a-nouveaux.js) est passée aux acquisitions
 // (journal d'ouverture reconnu par son contenu) ; tout est recalculé par le contrôle depuis les mêmes entrées.
 // Correction de la 1re relecture « non » (22/12/2026) : (M4) seules les PREUVES sont passées aux acquisitions (jeu « releves », jeux
 // des gérants, sources, biens et déclarations par bien, entrées de l'ouverture) : le calcul et le contrôle recalculent chacun complétude
@@ -41,13 +40,18 @@
 // Lot A-5a-5c (22/12/2026) : seuls les jeux de l'exercice sont lus (relevés, gérants) ; aucun jeu de l'exercice suivant ni journal de
 // banque de ses relevés (extension des lots A-5a-5 / A-5a-5b retirée) ; empreinte des sources sans clé de l'exercice suivant ; relevés
 // prouvés au plus tard jusqu'au 31/12 (completude.js).
+// Lot A23a (22/12/2026, actions 23 et 58) : FEC complet prouvé par programme (fec-complet.js : suite des numéros, écritures équilibrées,
+// ouverture prouvée, cases de la liasse du juge égales à l'euro) ; un seul résultat (entreesDesPreuves), repris par les acquisitions et
+// les cessions, rangé dans completude.fec. Lignes de banque reçues rapprochées du jeu « releves » (completude.js › banqueDuJeu : somme
+// des lignes de chaque compte = solde au 31/12 − solde d'ouverture) : une banque vide ou partielle n'est jamais « complète ». Les pages du juge sont suivies par liasseAJour (juge_sha), la version entre dans les sources.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
 import { cessionsLmnp, VERSION_CESSIONS } from './cessions.js';
 import { partPriveeLmnp, VERSION_PART_PRIVEE } from './part-privee.js';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from './acquisitions.js';
-import { VERSION_COMPLETUDE } from './completude.js';
+import { VERSION_COMPLETUDE, banqueDuJeu } from './completude.js';
+import { VERSION_FEC_COMPLET } from './fec-complet.js';
 import { entreesDesPreuves } from './acquisitions-preuves.js';
 import { lignesGerant } from '../../api/_compta_faits_gerants.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER } from './config-lmnp.js';
@@ -73,7 +77,8 @@ export function texteErreur(x, defaut) {
 const JEU_RELEVES = 'releves'; // = api/_compta_faits_releves.js › nomJeu('LMNP') (test tests/compta-lotA5a1e.test.js)
 const JEU_STATUT = 'statutbic'; // jeu du statut du loueur (compta/faits/statut-bic.js)
 const INTER = req('../../config/intermediaires.json'), LMNP = req('../../config/lmnp.json');
-const EMPREINTE_CFG = empreinteCanonique([CFG, req('../../config/liasse_is.json'), INTER, LMNP, req('../../config/comptes-suivis.json')]);
+const REGLES_LIASSE = req('../../config/liasse_is.json'); // règles des cases (fec-complet.js)
+const EMPREINTE_CFG = empreinteCanonique([CFG, REGLES_LIASSE, INTER, LMNP, req('../../config/comptes-suivis.json')]);
 // lot A-5a-3 : mêmes sources de gérants que les liens (api/_compta_base.js › gerantsDe) ; biens et quote-part à prouver de la config
 const SOURCES_G = /** @type {any[]} */ ((INTER.sources || []).filter((/** @type {any} */ s) => s.faits && s.faits.bien));
 const GERANTS = /** @type {string[]} */ (SOURCES_G.map((/** @type {any} */ s) => s.id));
@@ -83,7 +88,7 @@ const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type 
 
 /** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
 function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
     page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
@@ -146,14 +151,15 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
  *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, pieces?: any[], liens?: any[], biensLmnp?: any[], quotePartLmnp?: string[],
- *   declarationsGerants?: Record<string, any>, controler?: (r: any, e: any) => string[] }} e
+ *   declarationsGerants?: Record<string, any>, plusRecentes?: any[], controler?: (r: any, e: any) => string[] }} e
+ *   plusRecentes : liasses plus récentes connues du juge (base-juge-liasse › plus_recentes, lot A23a) ;
  *   declarationsGerants : déclarations par bien (défaut : config) ; controler : contrôle (tests : espion)
  *   biens : config/fin-lmnp.json › part_privee.biens ; banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) :
- *   lus ici (jeu « releves ») ou false ; lot A-5a-3 : pieces et liens du recalcul des liens ; biensLmnp, quotePartLmnp : config par
+ *   lus ici (jeu « releves ») ou calculés (lot A23a) ; lot A-5a-3 : pieces et liens du recalcul des liens ; biensLmnp, quotePartLmnp : config par
  *   défaut (tests : biens inventés) ; faits des gérants et complétude jamais reçus de l'appelant
  */
 export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, pieces = [], liens = [], biensLmnp = BIENS_LMNP, quotePartLmnp = QUOTE_PART_A_PROUVER,
-  declarationsGerants = CR.biens, controler = controlerAcquisitions }) {
+  declarationsGerants = CR.biens, plusRecentes = [], controler = controlerAcquisitions }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null, statut = null;
   /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, statutJeu = null, relevesJeu = null;
@@ -169,7 +175,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
         else erreurs.push('FEC de l\'an dernier : nombre de faits différent des lignes du jeu, non pris pour juge');
       }
     } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${texteErreur(x, 'sans message').slice(0, 80)})`); }
-    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true; relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
+    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true && banqueDuJeu(r.valeur, lignes); relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
     // lot A25 : statut du loueur, dont dépend la méthode de la part privée
     try { const s = await fx.jeuActif(JEU_STATUT, an); statutJeu = s ? s.cle : null; statut = s && s.valeur ? s.valeur : null; } catch { statutJeu = 'non-lu'; erreurs.push('jeu du statut du loueur non lu'); }
@@ -180,18 +186,16 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   const src = sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants: ger.jeux }), sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
-    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, fecComplet: false, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
     const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, statut, cfg })]));
-    // complétude absente (aucune preuve dans le code) : fec-non-complet, releves-incomplets, comptes-rendus-incomplets
     // FAIBLE de la 1re relecture : source de gérant sans jeu actif dite (gerants_sans_jeu), jamais [] en silence
     const sansJeu = GERANTS.filter((g) => ger.jeux[g] == null);
     // lot A-5a-4, correction de la 1re relecture (M4) : seules les preuves sont passées ; calcul et contrôle en tirent chacun complétude
     // et ouverture (entreesDesPreuves) ; la complétude rangée ici est la même fonction sur les mêmes preuves
     const preuves = { releves: relevesValeur, gerants: ger.valeurs, sources: SOURCES_G, declarations: declarationsGerants,
       biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && typeof b.id === 'string' && !TYPES_EXCLUS.includes(b.type)).map((/** @type {any} */ b) => b.id),
-      ouverture: { reglesBilan, fecPrec, pagePrec: precA } };
-    const { completude: cp } = entreesDesPreuves(preuves, { an, fec, journauxOuverture });
-    const completude = { ...cp, fec: CFG.acquisitions.completude.fec.pourquoi };
+      ouverture: { reglesBilan, fecPrec, pagePrec: precA }, fec: { pages, regles: REGLES_LIASSE, plusRecentes } };
+    const { completude, fecComplet } = entreesDesPreuves(preuves, { an, fec, journauxOuverture });
+    const cessions = cessionsLmnp({ an, lignes, fec, journauxOuverture, banqueComplete, fecComplet, actes: (CFG.cessions.actes || {})[String(an)] || [], juge: jugeCessions(pages) });
     const ac = ger.lignes ? acquisitionsControlees({ an, fec, journauxOuverture, lignes, pieces, liens, lignesGerant: ger.lignes, biens: biensLmnp, quotePart: quotePartLmnp, preuves },
       { controler }) : null;
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
