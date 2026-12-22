@@ -30,7 +30,7 @@
 
 ## Documentation à jour dans le même lot (règle de Franck du 09/12/2026, D35) — non compta
 - Compta : la doc du lot = `docs/PLAN-RECONSTRUCTION.md` (section Avancement) + rapport d'étape (règle 15 du plan), plus le cahier ni DECISIONS.
-- Chaque changement de code mis en ligne met à jour, dans le même commit : `docs/CAHIER-DES-CHARGES-COMPTA.md` (exigence, colonnes Code et Réel), `docs/DECISIONS.md` (toute décision de Franck, avec sa date et sa source), `docs/LISTE-100.md` et `docs/MATRICE-EXIGENCES.md` (ou les fichiers « -AGENDA » pour l'organisation). Sans cela, le lot n'est pas fini.
+- Règle de Franck du 22/12/2026 (remplace l'ancienne D35) : « Claude met à jour le cahier des charges et les décisions seulement quand une règle de l'appli change. LISTE-100 n'est plus mise à jour. »
 - Pourquoi : le 08/12, 108 changements étaient en ligne sans trace dans le cahier (DC33) ; le cahier doit permettre de refaire l'appli à l'identique.
 
 ## Méthode de travail (décision de Franck du 09/12/2026, docs/DECISIONS.md D65)
@@ -53,7 +53,7 @@
 - Le test d'écran `tests/navigateur.test.js` tourne en recette avec Chromium et bloque la mise en ligne (aujourd'hui il est sauté sans Chromium ; à installer dans recette.yml).
 - Aucun écran codé sans maquette validée par Franck.
 - « Fini » seulement après lecture des journaux et preuve montrée sur ses vraies données en production.
-- Un lot de code sans mise à jour du cahier, de DECISIONS, de LISTE-100 et de la matrice est bloqué par un test (D35). Test à coder ; d'ici là, chaque relecture le contrôle.
+- (Supprimé le 22/12/2026 : mise à jour du cahier et de DECISIONS seulement quand une règle de l'appli change ; LISTE-100 n'est plus mise à jour.)
 
 ## Fouiller avant d'ouvrir un site (ordre de Franck du 16/12/2026, docs/DECISIONS.md D286)
 - Avant d'ouvrir un site de Franck, par n'importe quel moyen (robot, script, Chrome, navigateur de l'appli) : chercher la pièce partout et écrire le résultat : `node pc/fouille.mjs --site=<id> --piece="…" --mots="a b|c d|e f" --index="réponse de chercher_document"` (OneDrive, PC, texte des PDF, relevés « Passages sites », mails).
