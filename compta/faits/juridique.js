@@ -227,19 +227,22 @@ export function lirePvAffectation(texte) {
   const fin = lignes.findIndex((l) => net(l).includes('l\'ordre du jour etant epuise'));
   if (fin < 0) { refus.push('fin des résolutions non trouvée (« L\'ordre du jour étant épuisé »)'); return out; }
   /** @type {string[][]} */ const blocs = [];
+  /** @type {string[]} */ const avant = [];
   for (const l of lignes.slice(0, fin)) {
     const t = l.trim(), n = net(t), maj = t === t.toUpperCase() && /[A-Z]/.test(sansAccents(t));
     if (maj && TITRE.test(n)) { blocs.push([]); continue; }
     if (maj && /resolution$/.test(n)) { refus.push(`titre de résolution non reconnu (« ${t} »)`); continue; }
-    if (blocs.length) blocs[blocs.length - 1].push(l);
+    if (blocs.length) blocs[blocs.length - 1].push(l); else avant.push(l);
   }
+  // une résolution votée avant le premier titre reconnu (« résolution préalable … ») = refus
+  if (/resolution (?:est )?adoptee/.test(net(avant.join('\n')))) refus.push('résolution adoptée avant le premier titre reconnu');
   if (!blocs.length) { refus.push('aucune résolution lue'); return out; }
   const ns = blocs.map((b) => net(b.join('\n')));
   ns.forEach((n, i) => {
     const k = (n.match(/resolution est adoptee/g) || []).length;
     if (k !== 1) refus.push(`résolution ${i + 1} : ${k} formule(s) d'adoption`);
     if (/rejet|n'est pas adoptee|pas adoptee/.test(n)) refus.push(`résolution ${i + 1} : rejet ou non-adoption imprimé`);
-    if (/dividende|distribu|prelev/.test(n.replace(NEGATION, ''))) refus.push(`résolution ${i + 1} : distribution ou prélèvement imprimé`);
+    if (/dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart(?:i|ir|ie|is|ition)\b|\bacomptes?\b/.test(n.replace(NEGATION, ''))) refus.push(`résolution ${i + 1} : distribution ou prélèvement imprimé`);
   });
   // approbation : une seule résolution « approuve les comptes » + « exercice clos le 31 décembre AAAA »
   const ap = ns.filter((n) => n.includes('approuve les comptes') && /exercice clos le 31 decembre \d{4}/.test(n));
@@ -259,7 +262,6 @@ export function lirePvAffectation(texte) {
     const rs = [...n.matchAll(new RegExp(String.raw`\bune? (benefice|perte) de ${MT} euros`, 'g'))];
     const ls = [...n.matchAll(new RegExp(String.raw`au compte ["«“] ?([^"«»“”]+?) ?["»”] ${MT} euros`, 'g'))];
     const ts = [...n.matchAll(new RegExp(String.raw`\b(benefice|perte) de l'exercice ${MT} euros`, 'g'))];
-    const pos = (/** @type {RegExpMatchArray} */ m, /** @type {string} */ v) => /** @type {number} */ (m.index) + m[0].lastIndexOf(v);
     if (rs.length !== 1) refus.push('affectation : résultat (« un bénéfice / une perte de … euros ») non lu une seule fois');
     if (!ls.length) refus.push('affectation : aucune ligne « Au compte « … » … euros »');
     if (ts.length !== 1) refus.push('affectation : total (« Bénéfice / Perte de l\'exercice … euros ») non lu une seule fois');
@@ -269,13 +271,18 @@ export function lirePvAffectation(texte) {
       if (s !== t || t !== x) refus.push('affectation : somme des lignes, total et résultat différents');
       out.sens = /** @type {'benefice' | 'perte'} */ (rs[0][1]); out.resultat = x;
       out.affectations = ls.map((m) => ({ libelle: m[1].trim(), montant: centimes(m[2]) }));
-      P.add(pos(rs[0], rs[0][2])); P.add(pos(ts[0], ts[0][2])); for (const m of ls) P.add(pos(m, m[2]));
+      // positions permises = la devise (« euros ») des montants lus : résultat, lignes, total
+      const dev = (/** @type {RegExpMatchArray} */ m) => /** @type {number} */ (m.index) + m[0].length - 'euros'.length;
+      P.add(dev(rs[0])); P.add(dev(ts[0])); for (const m of ls) P.add(dev(m));
+      if (new Set(out.affectations.map((a) => a.libelle)).size !== out.affectations.length) refus.push('affectation : libellé de compte en double');
+      if (!x) refus.push('affectation : résultat nul');
     }
   }
-  // tout autre montant des résolutions = refus
+  // toute autre mention d'une devise dans les résolutions (quelle que soit l'écriture du montant : chiffres, lettres, « € 3 000 »,
+  // « 3 KEUR ») = refus : liste blanche des seules positions lues
   ns.forEach((n, i) => {
-    for (const m of n.matchAll(/(?<![\w,.])(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,\d+)?\s?(?:k\s?€|€|euros?\b|eur\b)/g))
-      if (!permis[i].has(/** @type {number} */ (m.index))) refus.push(`résolution ${i + 1} : montant non lu dans les résolutions (« ${m[0]} » : distribution ou prélèvement possible)`);
+    for (const m of n.matchAll(/(?<![a-z])(?:k ?)?(?:euros?|eur|€)(?![a-z])/g))
+      if (!permis[i].has(/** @type {number} */ (m.index))) refus.push(`résolution ${i + 1} : montant non lu dans les résolutions (« ${n.slice(Math.max(0, /** @type {number} */ (m.index) - 20), /** @type {number} */ (m.index) + m[0].length).trim()} » : distribution ou prélèvement possible)`);
   });
   return out;
 }

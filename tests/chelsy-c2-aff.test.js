@@ -109,6 +109,12 @@ test('AFF-2 : refus du lecteur', () => {
   refus(pv({ troisieme: '\n            TROISIÈME RÉSOLUTION\n\n            L\'Assemblée Générale décide un versement de 500 € aux associés.\n\n            Cette résolution est adoptée à l\'unanimité.\n' }), /montant non lu/); // inventé
   refus(pv({ troisieme: '\n            TROISIÈME RÉSOLUTION\n\n            L\'Assemblée Générale décide un prélèvement sur les réserves.\n\n            Cette résolution est adoptée à l\'unanimité.\n' }), /distribution ou prélèvement/);
   refus(pv().replace('PROCÈS-VERBAL DES DÉCISIONS DE L\'ASSEMBLÉE GÉNÉRALE\n                                 DU 12 JUIN 2024', 'PROCÈS-VERBAL\n                                 DU 13 JUIN 2024'), /date de l'assemblée/);
+  // relecture du code 1 : distributions écrites autrement (toute devise hors des positions lues est refusée)
+  const t3 = (/** @type {string} */ x) => pv({ troisieme: `\n            TROISIÈME RÉSOLUTION\n\n            ${x}\n\n            Cette résolution est adoptée à l'unanimité.\n` });
+  for (const x of ['L\'Assemblée décide de payer la somme de 3 000 (trois mille) euros.', 'Elle alloue 3000.00 euros.', 'Elle alloue 3 000.00 €.', 'Elle alloue 3 000,- euros.', 'Elle alloue € 3 000.', 'Elle alloue 3 KEUR.', 'Elle alloue trois mille euros.']) refus(t3(x), /montant non lu/); // inventé
+  for (const x of ['Elle décide de verser une somme aux associés.', 'Elle décide la mise en répartition des réserves.', 'Elle décide un acompte.']) refus(t3(x), /distribution ou prélèvement imprimé/);
+  refus(pv().replace('            PREMIÈRE RÉSOLUTION', '            Résolution préalable : dividende.\n            Cette résolution est adoptée à l\'unanimité.\n\n            PREMIÈRE RÉSOLUTION'), /avant le premier titre/);
+  refus(pv({ lignes: '\n            Au compte « report à nouveau »                                  300,00 euros\n' }), /en double/); // inventé
   refus(pv({ titre: 'DU 31 JUIN 2024' }), /date de l'assemblée/);
   refus(pv({ siren: '' }).replace(/ RCS VILLE/, ''), /SIREN/);
   refus(pv({ clos2: '2022' }), /exercice clos/);
@@ -189,6 +195,8 @@ test('AFF-6 : écriture d\'affectation (bénéfice, perte, contrôles d\'ouvertu
   ap(affectationN1({ an: 2024, cfg: AFF, jur: { pv_affectation: PVA, a_prouver: [] }, ouverture: { 120000: -150000, 129000: 100 } }), /ouverture/); // inventé
   ap(affectationN1({ an: 2024, cfg: AFF, jur: { pv_affectation: { ...PVA, affectations: [{ libelle: 'reserve speciale', montant: 150000 }] }, a_prouver: [] }, ouverture: { 120000: -150000 } }), /libellé/); // inventé
   ap(affectationN1({ an: 2024, cfg: AFF, jur: null, ouverture: {} }), /PV non lu/);
+  ap(affectationN1({ an: 2024, cfg: AFF, jur: { pv_affectation: { ...PVA, affectations: [{ libelle: 'report a nouveau', montant: 75000 }, { libelle: 'report a nouveau', montant: 75000 }] }, a_prouver: [] }, ouverture: { 120000: -150000, 119000: 100000 } }), /double/); // inventé
+  ap(affectationN1({ an: 2024, cfg: AFF, jur: { pv_affectation: { ...PVA, resultat: 0, affectations: [] }, a_prouver: [] }, ouverture: {} }), /nul/);
   ap(affectationN1({ an: 2024, cfg: AFF, jur: { pv_affectation: null, a_prouver: ['PV : signature non vue'] }, ouverture: {} }), /signature non vue/);
   // PV d'un autre exercice que N-1
   ap(affectationN1({ an: 2025, cfg: AFF, jur: { pv_affectation: PVA, a_prouver: [] }, ouverture: { 120000: -150000, 119000: 120000 } }), /exercice/); // inventé

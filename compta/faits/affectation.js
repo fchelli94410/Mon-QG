@@ -21,6 +21,8 @@ export function affectationN1({ an, cfg, jur, ouverture }) {
     return nonProuve(`PV non lu${r.length ? ` (${r.join(' ; ')})` : ''}`);
   }
   if (pv.clos !== an - 1) return nonProuve('PV d\'un autre exercice que N-1');
+  if (!Number.isInteger(pv.resultat) || pv.resultat <= 0) return nonProuve('résultat lu nul ou illisible');
+  if (new Set(pv.affectations.map((/** @type {any} */ a) => a.libelle)).size !== pv.affectations.length) return nonProuve('libellé d\'affectation en double');
   const sol = (/** @type {string} */ c) => ouverture[String(c)] || 0;
   const T = pv.resultat;
   if (pv.sens === 'benefice' ? !(sol(cfg.benefice) === -T && sol(cfg.perte) === 0) : !(sol(cfg.perte) === T && sol(cfg.benefice) === 0))
