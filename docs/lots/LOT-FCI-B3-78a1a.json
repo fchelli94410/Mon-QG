@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a1a",
+  "objet": "options facultatives du moteur commun du journal d'une entité (annulation, compte par nom en tableau, auxiliaire obligatoire, plan de comptes, jambes à prouver, mode à comparer)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a88823848b854019d (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "831f26e428528fc9ecb347f3ac554522f4a54c8f",
+  "relu": "037855ab6fb0cbfc156f6957c6bd8228e8f32f43",
+  "rapport": "docs/lots/LOT-FCI-B3-78a1a-relecture.md",
+  "rapport_sha256": "832bff5ad6c15705513f5e5ebda3c0316d5f26a8c7a6e0e568c5dc07ae2c99b9"
+}

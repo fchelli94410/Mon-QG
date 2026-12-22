@@ -56,6 +56,18 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
     refusees: j.controles.refusees.length, aProuver: j.controles.a_prouver.length, comptes: c.lignes.length, egaux: c.egaux, ecarts: c.ecarts, sansCause: c.sansCause,
     // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
-    controlesOk: j.controles.ok && !c.absent && c.sansCause === 0 && j.controles.soldes_banque.length === Object.keys(cfg.comptes || {}).length, ecrites, ms: Date.now() - t0
+    // lot FCI-B3-78a-1a : mode « a-comparer » (entité dont l'action 33 n'est pas faite) : écarts sans cause et virement interne non soldé
+    // (ses jambes sont « à prouver ») comptés mais non bloquants ; le reste des contrôles reste bloquant
+    controlesOk: controlesOk(j.controles, c, cfg), ecrites, ms: Date.now() - t0
   };
+}
+
+/**
+ * Lot FCI-B3-78a-1a : contrôles bloquants du journal d'une entité (robot rouge s'ils sont faux).
+ * @param {any} k contrôles du journal @param {any} c comparaison au grand livre @param {any} cfg
+ */
+export function controlesOk(k, c, cfg) {
+  const soldes = k.soldes_banque.length === Object.keys(cfg.comptes || {}).length;
+  if (cfg.comparaison !== 'a-comparer') return k.ok && !c.absent && c.sansCause === 0 && soldes;
+  return k.equilibre && k.lignes_banque.attendu === k.lignes_banque.ecritures && k.soldes_banque.every((/** @type {any} */ s) => s.egal) && k.refusees.length === 0 && !c.absent && soldes;
 }
