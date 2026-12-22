@@ -11,6 +11,7 @@
 // RF_haut ≤ 0 → impôt nul établi (CGI art. 219 I : l'impôt porte sur le bénéfice imposable) ; le résultat fiscal exact reste à prouver.
 import { ligneSci } from './od-fin.js';
 import { arrondiEuro } from './comptes-sci.js';
+import { VERSION_JOURNAL } from './journal.js';
 
 /**
  * @param {{ an: number, cfg: any, journal: any, sci: { sci: any[], a_prouver: string[] } | null, sciCle: string | null }} e
@@ -22,6 +23,7 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
   if (!B || !Array.isArray(B.charges_admises) || !Array.isArray(B.titres_sci)) return non('réglage od.is_bornes absent');
   if (!journal) return non('journal de l\'exercice absent');
   if (!journal.controles || journal.controles.ok !== true) return non('contrôles du journal non verts (équilibre, lignes de banque, soldes)');
+  if (journal.version_code !== VERSION_JOURNAL) return non(`journal d'une autre version (${journal.version_code}) : relancer le robot`);
   const r = journal.comparaison && journal.comparaison.resultat_avant_is;
   if (!r || !Number.isInteger(r.appli)) return non('résultat avant IS du journal absent (grand livre absent ?)');
   if (S && ((journal.sources && journal.sources.sci) || null) !== (sciCle || null)) return non('journal calculé sur un autre jeu sci : relancer le robot');
@@ -36,6 +38,9 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
   const hors = Object.keys(bal).filter((n) => /^6/.test(n) && mvt(n) && !admis.has(n) && !/^69[59]/.test(n));
   if (hors.length) return non(`compte de charge hors liste blanche mouvementé : ${hors.sort().join(', ')}`);
   const imp = Object.keys(bal).filter((n) => /^69[678]/.test(n) && mvt(n));
+  // valeurs mobilières de placement : écarts de valeur liquidative d'OPCVM imposables sans écriture (CGI art. 209-0 A) : non géré
+  const vmp = Object.keys(bal).filter((n) => /^50/.test(n) && mvt(n));
+  if (vmp.length) return non(`valeurs mobilières de placement mouvementées (${vmp.join(', ')}) : écart de valeur liquidative non géré (CGI art. 209-0 A)`);
   if (imp.length) return non(`compte ${imp.join(', ')} mouvementé : non géré`);
   // titres : seulement ceux des SCI réglées (liste des SCI présumée complète : limite écrite)
   const titres = Object.keys(bal).filter((n) => /^26/.test(n) && mvt(n) && !B.titres_sci.map(String).includes(n));
@@ -46,8 +51,11 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
     const src = String(l.source || ''), c = String(l.compte);
     if (src.startsWith('don-') || sciIds.some((/** @type {string} */ i) => src === `qp-${i}`)) return false;
     if (/^6/.test(c)) return true;
-    if (/^7/.test(c)) return false;
+    // produit à prouver : un crédit déjà compté garde la borne haute ; un débit la ferait baisser
+    if (/^7/.test(c)) return !(Number.isInteger(l.montant) && l.montant < 0);
+    // compte courant d'une SCI réglée : un encaissement est un retrait de la part déjà imposée par la 2072 (CGI art. 8 et 238 bis K-I : l'associé est imposé sur sa part du résultat, pas sur les sommes retirées)
     if (cc.has(c)) return false;
+    // autre compte de bilan : seule une sortie (débit) est admise, elle ne peut cacher qu'une charge, ce qui garde la borne haute
     return !(Number.isInteger(l.montant) && l.montant > 0);
   });
   if (mauvaises.length) return non(`ligne à prouver qui peut cacher un produit ou une charge : ${[...new Set(mauvaises.map((/** @type {any} */ l) => l.compte))].join(', ')}`);

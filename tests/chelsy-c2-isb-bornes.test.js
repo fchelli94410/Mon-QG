@@ -14,7 +14,7 @@ const SCI = { sci: [{ id: 'sci-a', exercice: `${AN}-12-31`, ir: true, rf_associe
 const qpA = { source: 'qp-sci-a', lignes: [{ compte: '455000', debit: 50000, credit: 0 }, { compte: '761000', debit: 0, credit: 50000 }] }; // inventé
 const qpB = { source: 'qp-sci-b', lignes: [{ compte: '655000', debit: 10000, credit: 0 }, { compte: '455001', debit: 0, credit: 10000 }] }; // inventé
 const J = (/** @type {any} */ x = {}) => ({
-  controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: 20000 } }, sources: { sci: 'jeu:sci' }, // inventé
+  version_code: 'journal-1', controles: { ok: true, a_prouver: [] }, comparaison: { resultat_avant_is: { appli: 20000 } }, sources: { sci: 'jeu:sci' }, // inventé
   balance: { '622600': b(30000, 0), '623800': b(100000, 0), '761000': b(0, 50000), '655000': b(10000, 0), '261000': b(5000, 0) }, // inventé
   statuts: [{ quoi: 'don', statut: 'a-prouver' }, { quoi: 'quote-part SCI sci-a', statut: 'a-prouver' }], ecritures: [qpA, qpB], ...x });
 const go = (/** @type {any} */ j, /** @type {any} */ s = SCI, cle = 'jeu:sci') => borneIs({ an: AN, cfg: CFG, journal: j, sci: s, sciCle: cle });
@@ -44,6 +44,9 @@ test('gardes : chaque cas non couvert donne null, jamais un zéro', () => {
     ['entrée de banque au bilan à prouver', go(J({ ...neg, controles: { ok: true, a_prouver: [{ compte: '467000', source: 'banque|1', montant: -100 }] } }))],
     ['761 hors quote-part', go(J({ ...neg, ecritures: [qpA, qpB, { source: 'banque|2', lignes: [{ compte: '761000', debit: 0, credit: 100 }] }] }))],
     ['2072 non lue', go(J(neg), { ...SCI, sci: [SCI.sci[0], { ...SCI.sci[1], rf_associe: null, raison_rf: 'catégorie fiscale du résultat autre que l\'impôt sur les sociétés' }] })],
+    ['produit débité à prouver', go(J({ ...neg, controles: { ok: true, a_prouver: [{ compte: '768000', source: 'banque|1', montant: 100 }] } }))],
+    ['OPCVM', go(J({ ...neg, balance: { ...J().balance, '503000': b(100, 0) } }))],
+    ['journal d\'une autre version', go(J({ ...neg, version_code: 'journal-0' }))],
     ['réglage absent', borneIs({ an: AN, cfg: { od: {} }, journal: J(neg), sci: SCI, sciCle: 'jeu:sci' })]
   ];
   for (const [nom, r] of cas) { assert.equal(r.borne, null, nom); assert.equal(r.etabli, false, nom); assert.ok(r.raison, nom); }
@@ -58,10 +61,10 @@ test('lignes à prouver admises : produit, sortie de banque au bilan, compte cou
 
 test('ligne 28 de la 2072 : catégorie IS exigée, une seule ligne, montant lu', () => {
   const bloc = (/** @type {string} */ cat, /** @type {string[]} */ l28) => ['ASSOCIE n° 1', ...l28.map((x) => `28   Résultat fiscal de l'associé (RE35 * % de détention)   ${x}`), '3      N° SIREN    123456789', `4      Catégorie fiscale du résultat    ${cat}`];
-  assert.deepEqual(rfAssocie(bloc('Impôt sur les sociétés', ['146'])), { euros: 146, raison: null }); // inventé
+  assert.deepEqual(rfAssocie(bloc('Impôt sur les sociétés', ['213'])), { euros: 213, raison: null }); // inventé
   assert.deepEqual(rfAssocie(bloc('Impôt sur les sociétés', ['(1 234)'])), { euros: -1234, raison: null }); // inventé
-  assert.equal(rfAssocie(bloc('Impôt sur le revenu', ['146'])).euros, null);
-  assert.equal(rfAssocie(bloc('Impôt sur les sociétés', ['146', '147'])).euros, null);
+  assert.equal(rfAssocie(bloc('Impôt sur le revenu', ['213'])).euros, null);
+  assert.equal(rfAssocie(bloc('Impôt sur les sociétés', ['213', '214'])).euros, null);
   assert.equal(rfAssocie(bloc('Impôt sur les sociétés', [])).euros, null);
   assert.equal(rfAssocie(bloc('Impôt sur les sociétés', ['1,46'])).euros, null);
   assert.equal(lireComptesSci('', { an: AN, siren_entite: '1', siren_sci: '2' }).rf_associe, null);
