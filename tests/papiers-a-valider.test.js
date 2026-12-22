@@ -434,6 +434,8 @@ test('écran : page à deux tickets : le numéro du papier demandé est vraiment
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}.png` });
       await p.waitForTimeout(700); await p.click('[data-a="grand"]'); await p.waitForSelector('.plein .legende');
       assert.match(await vu(p, '.plein .legende'), /^n°.0456-118-5550456/, `en grand ${l}x${h}`);
+      // aucune ligne tranchée : ce qui suit la dernière ligne montrée ne dépasse pas dans la marge du bas
+      if (h > 480) assert.match(await vu(p, '.plein .legende'), /page$/, `en grand, légende entière ${l}x${h}`);
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}-grand.png` });
       await p.click('.plein .b'); await p.waitForTimeout(700); await p.click('[data-a="ecrire"]'); await p.waitForSelector('.saisie');
       // fenêtre de 320 × 480 : pas la place pendant la saisie, le numéro reste écrit à l'étape d'avant et en grand
