@@ -9,7 +9,7 @@ test('B27-1 : libCompte retire « (Suite) » et les espaces en trop, rien d\'aut
   assert.equal(libCompte('C/C  SOCIETE  A                                (Suite)'), 'C/C SOCIETE A');
   assert.equal(libCompte('PROD. NETS (SUR CESSIONS)'), 'PROD. NETS (SUR CESSIONS)');
   assert.equal(libCompte(undefined), '');
-  assert.equal(VERSIONS.gl, 'gl-entite-v3');
+  assert.equal(VERSIONS.gl, 'gl-entite-v4');
 });
 
 const pad = (s, n) => String(s).padStart(n);
