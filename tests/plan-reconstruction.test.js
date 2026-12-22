@@ -38,24 +38,26 @@ test('PLAN-RECONSTRUCTION règle 13 : les outils de lecture compta disent « non
   assert.ok(TOOLS_CONNECTEUR.some((t) => t.name === 'etat_lmnp'), 'la lecture reste permise');
 });
 
-test('PLAN-RECONSTRUCTION règle 13 : bandeau « non prouvés » sur chaque écran compta, trouvé par les scripts qu’il charge', () => {
+test('PLAN-RECONSTRUCTION règle 13 : bandeau « non prouvés » sur chaque page, sauf liste d’exceptions avec leur raison', () => {
   // écrans sans aucun ancien chiffre compta ; un nouvel écran doit porter le bandeau ou être ajouté ici avec sa raison
   const sans = { 'a-toi': 'liste de gestes', 'compta-reglages': 'réglages', index: 'journée', 'lmnp-pieces-recherche': 'papiers', notifications: 'messages', 'papiers-a-valider': 'papiers', siri: 'voix', sites: 'connexions', suivi: 'compteurs' };
   const pages = readdirSync(new URL('../public/', import.meta.url)).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)), avec = pages.filter((f) => !(f in sans));
   for (const f of ['compta', 'lmnp', 'gestion', 'perso', 'comptes', 'societe']) assert.ok(avec.includes(f), f);
   for (const f of avec) {
     const h = lire(`public/${f}.html`);
+    assert.doesNotMatch(h, /<div id="bandeau-reconstruction"[^>]*(display:\s*none|hidden)|#bandeau-reconstruction/, f + ' : bandeau caché');
     assert.match(h, /<div id="bandeau-reconstruction" role="alert"[^>]*>Anciens chiffres, non prouvés[^<]*<\/div>/, f + '.html');
     if (h.includes('<div id="app"')) assert.ok(h.indexOf('id="bandeau-reconstruction"') < h.indexOf('<div id="app"'), f + ' : bandeau en haut, hors de la partie redessinée');
   }
 });
 
 test('anciens chiffres des sociétés : aucune coche verte sur un contrôle qui ne prouve rien ; un fait lu ou signé la garde', async () => {
-  for (const f of ['societe', 'liasse-is', 'feuille']) {
+  for (const f of ['societe', 'liasse-is', 'feuille', 'apres-depot']) {
     const coches = lire(`public/${f}.js`).split('\n').filter((l) => !l.trim().startsWith('//')).flatMap((l) => l.match(/✅[^`'<$]*/g) || []).map((x) => x.trim());
     assert.deepEqual(coches.filter((x) => !/^✅ (Signée le|Décision (lue|notée)|Dépôt constaté)/.test(x)), [], f + '.js');
   }
   assert.doesNotMatch(lire('public/societe.js'), /Points vérifiés|' fait'/);
+  for (const e of ['chelsy', 'fci']) assert.doesNotMatch(lire(`config/${e}.json`), /"titre": "[^"]*(vérifié|prouvé)/i, e);
 });
 
 test('PLAN-RECONSTRUCTION étape 0 : en production, la porte refuse toute écriture compta d’une période (registre, décisions, sociétés)', async () => {
