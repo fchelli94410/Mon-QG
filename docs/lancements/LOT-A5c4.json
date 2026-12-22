@@ -1,0 +1,173 @@
+{
+  "lot": "A5c4",
+  "demande": [
+    "Action 61 : calculer le test des recettes depuis les recettes lues chez les plateformes et les gérants (bloc A2), plus jamais depuis le journal du cabinet",
+    "Action 61 : lire aussi les revenus d'activité sur la déclaration déposée et les recouper avec l'avis"
+  ],
+  "existant": "compta/faits/statut-bic.js (deux tests, affiliation) et api/_compta_faits_statut.js (chargement) ; jeux A2 déjà rangés et lus : cleerz, baltard, poulet, booking, conciergerie, abritel, airbnb (config/intermediaires.json › sources, drapeau plateforme, sections) ; aucun document relu, aucun nouveau lecteur. La case 218 de la liasse porte le montant du journal du cabinet : gardée en comparaison",
+  "preuve_de_fin": "Tests des cas ci-dessous ; après le robot « Journal de banque » en ligne : jeu statutbic v3 avec les recettes par bien et leur jeu source, même réponse LMP et « oui », salaires déclarés recoupés avec l'avis ; puis l'action 61 rejugée par un agent indépendant contre son « Fini quand »",
+  "cas_reels": [
+    {
+      "cas": "Exercice 2025 réel : plateformes déclarées et recettes A2 toutes deux au-dessus du seuil et des revenus d'activité",
+      "attendu": "LMP, article cité, recettes par bien avec le jeu source",
+      "piege": false
+    },
+    {
+      "cas": "Même bien vendu par deux plateformes (Airbnb et Abritel à Courbevoie)",
+      "attendu": "les deux exports s'additionnent : réservations différentes",
+      "piege": false
+    },
+    {
+      "cas": "Même bien présent dans les exports ET dans la facture de la conciergerie (Courbevoie, Arles)",
+      "attendu": "jamais additionnés : le plus grand des deux est retenu pour ce bien",
+      "piege": true
+    },
+    {
+      "cas": "Bien en location longue par un gérant (Le Havre, Montévrain)",
+      "attendu": "recettes = crédits moins débits des lignes de recette contrôlées du compte rendu ; dépôt de garantie et virements au propriétaire jamais comptés",
+      "piege": true
+    },
+    {
+      "cas": "Second jeu du même gérant sans section de recettes (récapitulatif des virements de trois lots)",
+      "attendu": "ignoré : ce sont des virements, pas des loyers",
+      "piege": true
+    },
+    {
+      "cas": "Honoraires ou retraits portés au débit de la section recette du gérant",
+      "attendu": "retirés : le total reste un minimum",
+      "piege": true
+    },
+    {
+      "cas": "Export Booking dont la complétude n'est pas prouvée",
+      "attendu": "lignes lues comptées, total dit « au moins » : il ne sert qu'à prouver un dépassement",
+      "piege": true
+    },
+    {
+      "cas": "Un jeu A2 absent ou une ligne au montant illisible",
+      "attendu": "compté 0 et nommé dans les sources manquantes ; le test reste prouvé si le minimum dépasse déjà, sinon à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Recettes A2 au-dessus du seuil mais plateformes déclarées au-dessous (ou l'inverse)",
+      "attendu": "à prouver, avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "Recettes A2 sous le seuil",
+      "attendu": "LMNP seulement si les plateformes, A2 et la case 218 sont toutes au plus au seuil ; case 218 absente = à prouver, car A2 est un minimum",
+      "piege": true
+    },
+    {
+      "cas": "Recettes exactement égales au seuil ou aux revenus d'activité",
+      "attendu": "test non rempli (le texte dit supérieures ou excèdent)",
+      "piege": true
+    },
+    {
+      "cas": "Case 218 absente ou périmée alors que plateformes et A2 dépassent",
+      "attendu": "LMP quand même : la case 218 n'est plus nécessaire pour prouver le dépassement",
+      "piege": true
+    },
+    {
+      "cas": "Salaires et gérance déclarés (cases 1AJ à 1DJ, 1GB à 1JB), moins 10 %, égaux au net de l'avis à 1 € par déclarant",
+      "attendu": "revenu retenu, source = avis et déclaration",
+      "piege": false
+    },
+    {
+      "cas": "Frais réels, déduction de 10 % plafonnée ou au minimum, autre pension ou revenu : déclaration et avis ne se recoupent pas",
+      "attendu": "revenus d'activité à prouver, donc statut à prouver, jamais deviné",
+      "piege": true
+    },
+    {
+      "cas": "Case de salaire illisible ou imprimée deux fois sur la déclaration",
+      "attendu": "revenus d'activité à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Bureaux loués à des sociétés, sans plateforme ni gérant",
+      "attendu": "absents des recettes A2 : le minimum ne les compte pas, dit dans la règle",
+      "piege": true
+    },
+    {
+      "cas": "Dépôt de garantie ou caution dans la section recette d'un gérant, même caché dans le « Total période »",
+      "attendu": "retiré du total et compté à part, au crédit comme au détail ; loyers et charges refacturées restent comptés",
+      "piege": true
+    },
+    {
+      "cas": "Test des revenus d'activité avec A2 au plus égal à la borne",
+      "attendu": "non rempli seulement si plateformes, A2 et case 218 sont toutes au plus à la borne ; sinon à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Affiliation : clientèle de passage",
+      "attendu": "seules les recettes des plateformes déclarées prouvent « oui » ; « non » exige en plus case 218 et A2 au plus au seuil et statut LMNP ; les loyers longue durée des gérants ne prouvent jamais une clientèle de passage",
+      "piege": true
+    },
+    {
+      "cas": "Ligne Airbnb de résolution (indemnité, régularisation)",
+      "attendu": "positive : non comptée ; négative : déduite ; seuls les types avec frais (réservations) font une recette",
+      "piege": true
+    },
+    {
+      "cas": "Montant retenu dans chaque jeu",
+      "attendu": "export = brut ; facture = montant du revenu (encaissé, perçu, ventes) ; jamais ttc, commission ni paiement",
+      "piege": true
+    },
+    {
+      "cas": "Taxe de séjour collectée, peut-être comprise dans un montant de facture",
+      "attendu": "réserve écrite dans le jeu ; le test n'est rempli que si les plateformes déclarées à l'administration (hors taxe) le remplissent aussi",
+      "piege": true
+    },
+    {
+      "cas": "Deux déclarants, ou salaire et gérance du même déclarant",
+      "attendu": "10 % calculés sur la somme des cases de chaque déclarant, tolérance 1 € par déclarant ; pension au foyer : à prouver (le revenu global de l'avis ne se recoupe plus)",
+      "piege": true
+    },
+    {
+      "cas": "Année de début ou de fin d'activité (recettes ramenées à douze mois)",
+      "attendu": "non lue par le programme : réserve déjà écrite dans la règle (nonLu) et recopiée dans le jeu, rien n'est déduit",
+      "piege": true
+    },
+    {
+      "cas": "Exercice 2026, règle pas relue pour cette année",
+      "attendu": "rien n'est jugé (inchangé)",
+      "piege": true
+    },
+    {
+      "cas": "Loyers encaissés d'avance, séjour à cheval sur deux années",
+      "attendu": "rattachement de chaque jeu gardé tel quel ; l'écart est sans effet tant que le minimum dépasse largement, montant dit en preuve",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu A2 sans liste de lignes ou montant non entier : ligne ignorée, comptée illisible, source nommée ; jamais un total présenté comme complet",
+    "service_sature": "Base muette pendant la lecture d'un jeu : l'erreur remonte, rien n'est écrit, l'ancien jeu reste en place",
+    "donnee_absente": "Jeu, déclaration ou avis absent : « à prouver » avec la raison, sauf minimum déjà au-dessus pour un jeu A2 absent"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a99fbd7b8d2f65c1a (après un premier avis « non » de l'agent a9139e42e679ee96f, tout ajouté)",
+    "verdict": "pro",
+    "avis": "Aucun statut ni affiliation faux trouvé dans une situation réaliste avec ces attendus ; à garder en codant : le contrôle global de l'avis (salaires nets + fonciers + meublé + BIC = revenu brut global) en plus du recoupement des salaires, et Booking additionné aux exports avant le maximum contre la conciergerie"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Actions 10, 11, 12 (jeux des plateformes et gérants) et 39 (avis) finies ; lots A5c1 à A5c3 en ligne ; l'action 26 n'est pas nécessaire"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches regardées après fusion de recette : le fil LMNP touche verdicts.js et la liasse, pas statut-bic.js ni _compta_faits_statut.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Sept jeux A2 de 2025, avis et déclaration présents en base, lus le 22/12"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Compter deux fois un loyer : maximum par bien entre exports et conciergerie ; dire LMNP à tort sur un minimum : trois mesures exigées ; montrer un montant dans le journal public : réponse du robot en comptes seulement, inchangée"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Journal de banque » ; jeux en ajout seul, rien effacé"
+    }
+  }
+}
