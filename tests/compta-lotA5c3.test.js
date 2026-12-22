@@ -29,7 +29,7 @@ test('statutLoueur : conditions remplies nommées, article et version cités ; s
   const regle = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1'], declarants: [['1AJ', '1GB']], deduction: 10 };
   const lect = (/** @type {any} */ l) => ({ cle: 'k', valeur: { lecture: l } });
   const avis = lect({ salaires_nets: 1000000, brut_global: 1000000, fois: { salaires_nets: 1, brut_global: 1 } });
-  const a2 = (/** @type {number} */ n) => ({ total: n, biens: [], sources: [], manquantes: [], illisibles: 0, hors_recettes: 0 });
+  const a2 = (/** @type {number} */ n) => ({ total: n, biens: [], sources: [], manquantes: [], minimum: true, illisibles: 0, sources_illisibles: [], hors_recettes: 0 });
   const dec = (/** @type {number} */ n) => lect({ cases: { '5NA': 0, '1AJ': 1111111 }, fois: { '1AJ': 1 }, eco: [{ raison: 'P1', brut: n, commissions: 0, transactions: 1 }] });
   const s = (/** @type {any} */ x) => statutLoueur(2025, { avis, avisAvant: null, declaration: dec(3000000), liasse218: { centimes: 3000000, statut: 'prouvee', maj: null }, recettes: a2(3000000), regle, cases: {}, ...x }).affiliation;
   const r = s({}); assert.equal(r.reponse, 'oui'); assert.deepEqual(r.conditions, ['clientèle de passage', 'loueur professionnel']); assert.match(r.article, /L611-1, 6°/);

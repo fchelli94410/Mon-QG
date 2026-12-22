@@ -9,7 +9,7 @@
 // Fonctions pures, montants en centimes entiers. Aucun montant ni nom dans ce fichier.
 
 /** @typedef {{ id: string, plateforme?: boolean, faits?: { type?: string, sections?: Record<string, string> } }} Source */
-/** @typedef {{ total: number, biens: { bien: string, total: number, retenu: string[] }[], sources: { id: string, jeu: string }[], manquantes: string[], illisibles: number, hors_recettes: number }} RecettesA2 */
+/** @typedef {{ total: number, biens: { bien: string, total: number, retenu: string[], lus: { source: string, centimes: number }[] }[], sources: { id: string, jeu: string }[], manquantes: string[], minimum: true, illisibles: number, sources_illisibles: string[], hors_recettes: number }} RecettesA2 */
 
 /** sources de config qui portent une recette de location (le récapitulatif des virements d'un gérant n'en porte pas)
  * @param {Source[]} sources */
@@ -29,7 +29,9 @@ function apport(l, v, type, hors) {
     if (types && !(types[l.type] && types[l.type].frais === true)) return Number.isInteger(l.brut) && l.brut >= 0 ? null : lu(l.brut);
     return lu(l.brut);
   }
-  if (hors.test(String(l.libelle || ''))) return l.sens === 'detail' || l.sens === 'memoire' ? -Math.abs(lu(l.montant)) : null; // retiré du « total période » qui le contient
+  // dépôt de garantie : une dette, pas une recette. Au crédit : non compté. Dans le détail de la recette ou « Pour mémoire » (détail du
+  // règlement du locataire, imprimé au nom du locataire dans la section recette) : retiré du total qui le contient.
+  if (hors.test(String(l.libelle || ''))) return (l.classe === 'recette' && l.sens === 'detail') || l.classe === 'memoire' ? -Math.abs(lu(l.montant)) : null;
   if (l.classe !== 'recette' || (l.sens !== 'credit' && l.sens !== 'debit')) return null;
   if (l.controlee !== true) return NaN;
   return l.sens === 'credit' ? lu(l.montant) : -lu(l.montant);
@@ -43,8 +45,10 @@ function apport(l, v, type, hors) {
 export function recettesA2(sources, jeux, horsRecettes) {
   const hors = new RegExp(horsRecettes, 'i');
   /** @type {Map<string, Map<string, number>>} */ const biens = new Map(); // bien → groupe (« plateformes » ou source) → centimes
+  /** @type {Map<string, Map<string, number>>} */ const parSource = new Map(); // bien → source → centimes
   /** @type {{ id: string, jeu: string }[]} */ const lues = [];
   /** @type {string[]} */ const manquantes = [];
+  /** @type {Set<string>} */ const illisiblesDe = new Set();
   let illisibles = 0, horsNb = 0;
   for (const s of sourcesRecettes(sources)) {
     const j = jeux[s.id], v = j && j.valeur;
@@ -52,21 +56,23 @@ export function recettesA2(sources, jeux, horsRecettes) {
     lues.push({ id: s.id, jeu: j.cle });
     const type = String((s.faits || {}).type), groupe = s.plateforme ? 'plateformes' : s.id;
     for (const l of v.lignes) {
-      if (!l || typeof l !== 'object') { illisibles++; continue; }
+      if (!l || typeof l !== 'object') { illisibles++; illisiblesDe.add(s.id); continue; }
       const m = apport(l, v, type, hors);
       if (type === 'gerant' && hors.test(String(l.libelle || ''))) horsNb++;
       if (m === null) continue;
-      if (!Number.isFinite(m) || typeof l.bien !== 'string' || !l.bien) { illisibles++; continue; }
-      const g = biens.get(l.bien) || new Map();
-      g.set(groupe, (g.get(groupe) || 0) + m); biens.set(l.bien, g);
+      if (!Number.isFinite(m) || typeof l.bien !== 'string' || !l.bien) { illisibles++; illisiblesDe.add(s.id); continue; }
+      for (const [table, k] of /** @type {const} */ ([[biens, groupe], [parSource, s.id]])) {
+        const g = table.get(l.bien) || new Map();
+        g.set(k, (g.get(k) || 0) + m); table.set(l.bien, g);
+      }
     }
   }
   if (!lues.length) return null;
   const parBien = [...biens].map(([bien, g]) => {
     const total = Math.max(0, ...g.values());
-    return { bien, total, retenu: [...g].filter(([, x]) => x === total).map(([k]) => k).sort() };
+    return { bien, total, retenu: [...g].filter(([, x]) => x === total).map(([k]) => k).sort(), lus: [...(parSource.get(bien) || [])].map(([source, centimes]) => ({ source, centimes })) };
   }).sort((a, b) => a.bien.localeCompare(b.bien));
-  return { total: parBien.reduce((s, x) => s + x.total, 0), biens: parBien, sources: lues, manquantes, illisibles, hors_recettes: horsNb };
+  return { total: parBien.reduce((s, x) => s + x.total, 0), biens: parBien, sources: lues, manquantes, minimum: true, illisibles, sources_illisibles: [...illisiblesDe], hors_recettes: horsNb };
 }
 
 /**

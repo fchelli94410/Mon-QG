@@ -31,8 +31,8 @@ test('sources : le récapitulatif des virements d\'un gérant n\'est jamais une 
 test('par bien : les plateformes s\'additionnent, puis le plus grand avec la conciergerie, jamais la somme', () => {
   const pf = { ex1: j([{ bien: 'b', brut: 700 }]), ex2: j([{ bien: 'b', brut: 300 }]), 'fact-pf': j([{ bien: 'b', montant: 50, montants: { ttc: 9999, commission: 9999 } }]) };
   const r = a2({ ...pf, conc: j([{ bien: 'b', montant: 900 }, { bien: 'c', montant: 40 }]) });
-  assert.deepEqual(r.biens, [{ bien: 'b', total: 1050, retenu: ['plateformes'] }, { bien: 'c', total: 40, retenu: ['conc'] }]); assert.equal(r.total, 1090);
-  assert.deepEqual(a2({ ...pf, conc: j([{ bien: 'b', montant: 2000 }]) }).biens[0], { bien: 'b', total: 2000, retenu: ['conc'] });
+  assert.deepEqual(r.biens, [{ bien: 'b', total: 1050, retenu: ['plateformes'], lus: [{ source: 'ex1', centimes: 700 }, { source: 'ex2', centimes: 300 }, { source: 'fact-pf', centimes: 50 }, { source: 'conc', centimes: 900 }] }, { bien: 'c', total: 40, retenu: ['conc'], lus: [{ source: 'conc', centimes: 40 }] }]); assert.equal(r.minimum, true); assert.equal(r.total, 1090);
+  const c = a2({ ...pf, conc: j([{ bien: 'b', montant: 2000 }]) }).biens[0]; assert.equal(c.total, 2000); assert.deepEqual(c.retenu, ['conc']);
   assert.deepEqual(r.manquantes, ['ger']);
 });
 
@@ -42,10 +42,14 @@ test('gérant : crédits moins débits des lignes de recette contrôlées ; autr
 });
 
 test('gérant : dépôt de garantie retiré, au crédit comme caché dans le total de la période ; compté à part', () => {
-  for (const libelle of ['Dépôt de garantie', 'DEPOT DE GARANTIE', 'Caution']) {
+  for (const libelle of ['Dépôt de garantie', 'DEPOT DE GARANTIE', 'Dépôt garantie', 'D.G. locataire', 'Restitution DG', 'Caution']) {
     const r = a2({ ger: j([loyer(1000), loyer(800, { libelle })]) }); assert.equal(r.total, 1000, libelle); assert.equal(r.hors_recettes, 1);
     assert.equal(total([loyer(1800, { libelle: 'Total période' }), loyer(800, { libelle, sens: 'detail' })]), 1000, libelle);
   }
+  // « Pour mémoire » : détail du règlement du locataire, retiré une fois ; même mot dans une autre section : sans effet
+  assert.equal(total([loyer(1800), loyer(800, { libelle: 'Dépôt de garantie', classe: 'memoire', sens: 'memoire' })]), 1000);
+  for (const sens of ['memoire', 'detail', 'credit']) assert.equal(total([loyer(1000), loyer(800, { libelle: 'Dépôt de garantie', classe: 'compte', sens })]), 1000, sens);
+  assert.equal(total([loyer(500, { libelle: 'Loyer budget' })]), 500);
   assert.equal(total([loyer(10, { sens: 'debit' })]), 0, 'jamais une recette négative');
 });
 
@@ -57,7 +61,7 @@ test('Airbnb : indemnité positive non comptée, régularisation négative dédu
 
 test('jeu absent ou illisible : compté 0 et nommé ; aucun jeu = inconnu, jamais 0', () => {
   const r = a2({ ex1: j([{ bien: 'b', brut: 100 }, { bien: 'b', brut: null }, { bien: null, brut: 5 }, null]), ex2: { cle: 'k', valeur: {} }, ger: null });
-  assert.equal(r.total, 100); assert.equal(r.illisibles, 3); assert.deepEqual(r.manquantes, ['ex2', 'fact-pf', 'conc', 'ger']); assert.deepEqual(r.sources, [{ id: 'ex1', jeu: 'jeu:4' }]);
+  assert.equal(r.total, 100); assert.equal(r.illisibles, 3); assert.deepEqual(r.sources_illisibles, ['ex1']); assert.deepEqual(r.manquantes, ['ex2', 'fact-pf', 'conc', 'ger']); assert.deepEqual(r.sources, [{ id: 'ex1', jeu: 'jeu:4' }]);
   assert.equal(a2({}), null);
 });
 
@@ -81,7 +85,7 @@ function statut(/** @type {number} */ pf, /** @type {number | null} */ rec, /** 
   return /** @type {any} */ (statutLoueur(AN, /** @type {any} */ ({ avisAvant: null, cases: {}, regle: { ...REGLE, ...regle2 },
     avis: lecture({ salaires_nets: net, brut_global: net, fois: { salaires_nets: 1, brut_global: 1 } }),
     declaration: lecture(dec({ '1AJ': Math.round(net / 0.9) }, { eco: [{ raison: 'AIRBNB', brut: pf, commissions: 0, transactions: 1 }] })),
-    recettes: rec === null ? null : { total: rec, biens: [], sources: [{ id: 'ex1', jeu: 'jeu:x' }], manquantes: ['ger'], illisibles: 0, hors_recettes: 0 },
+    recettes: rec === null ? null : { total: rec, biens: [], sources: [{ id: 'ex1', jeu: 'jeu:x' }], manquantes: ['ger'], minimum: true, illisibles: 0, sources_illisibles: [], hors_recettes: 0 },
     liasse218: l218 === null ? null : { centimes: l218, statut: 'a-prouver', maj: null }, ...x })));
 }
 const S = 2300000;

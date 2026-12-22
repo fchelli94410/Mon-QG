@@ -145,7 +145,7 @@ const eco = (/** @type {number} */ brut, raison = 'P1') => ({ raison, brut, comm
 const complete = (/** @type {any} */ e) => {
   const l = e.declaration && e.declaration.valeur.lecture, net = e.avis && e.avis.valeur.lecture.salaires_nets;
   if (l && Number.isInteger(net) && !('1AJ' in l.cases)) { l.cases['1AJ'] = Math.round(net / 0.9); l.fois['1AJ'] = 1; }
-  if (!('recettes' in e)) { const t = (l ? l.eco : []).reduce((/** @type {number} */ n, /** @type {any} */ y) => n + y.brut, 0); e.recettes = { total: t, biens: [{ bien: 'b1', total: t, retenu: ['plateformes'] }], sources: [{ id: 's1', jeu: 'jeu:s1' }], manquantes: [], illisibles: 0, hors_recettes: 0 }; }
+  if (!('recettes' in e)) { const t = (l ? l.eco : []).reduce((/** @type {number} */ n, /** @type {any} */ y) => n + y.brut, 0); e.recettes = { total: t, biens: [{ bien: 'b1', total: t, retenu: ['plateformes'] }], sources: [{ id: 's1', jeu: 'jeu:s1' }], manquantes: [], minimum: true, illisibles: 0, sources_illisibles: [], hors_recettes: 0 }; }
   return e;
 };
 const base = (/** @type {any} */ x = {}) => complete(/** @type {any} */ ({

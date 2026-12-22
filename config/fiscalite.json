@@ -28,7 +28,7 @@
   "ansReport": 10,
   "declarants": [["1AJ", "1GB"], ["1BJ", "1HB"], ["1CJ", "1IB"], ["1DJ", "1JB"]],
   "_declarants": "Lot A5c4 (22/12/2026) : cases des salaires et des rémunérations de gérant (CGI art. 62) de chaque déclarant de la 2042, moins deduction10.taux, recoupées avec les salaires nets de l'avis",
-  "horsRecettes": "d[ée]p[ôo]ts? de garantie|\\bcaution",
+  "horsRecettes": "d[ée]p[ôo]ts?\\s+(de\\s+)?garantie|\\bcaution|\\bd\\.?g\\b",
   "plateformes": ["AIRBNB", "BOOKING", "VRBO", "ABRITEL", "HOMEAWAY"]
  },
  "casesDeficitsLMNP": {"source": "2042 C PRO des revenus 2025 (formulaire n° 11222*28, brochure IR 2026, impots.gouv), page « Revenus des locations meublées non professionnelles » : cases 5GA à 5GJ = déficits des 10 années précédentes, 5GA = 2015 … 5GJ = 2024", "premiere": "5GA", "derniere": "5GJ", "ecart": 10, "verifieLe": "2026-12-08", "annees": [2025], "controle": "notice 2042 C PRO 2026 lue (2 sources concordantes) et déclaration corrective du 30/11/2026 (5GE = déficit de 2019, 5GF = déficit de 2020), lue sur impots.gouv le 08/12/2026 ; à revérifier sur la 2042 C PRO des revenus 2026 (avril 2027)"},
