@@ -1,0 +1,153 @@
+{
+  "lot": "A24a1",
+  "objet": "Intérêts des prêts courus au 31/12 (compte 1648), à prouver",
+  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+  "relecteur": "agents a59a3c03e019e3018 et a006eec176f3707ba",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "07d5ce488e6e85bae39c2ecf2e56d9ebe6fa62fa",
+  "relu": "85cf72d30e06d14a66de74cfe13f31c5ef8e2e4d",
+  "rapport": "docs/lots/LOT-A24a1-relecture.md",
+  "rapport_sha256": "a5daac27b21043c5aa9df9d1b16ca4ce1c587e727343a65207684fde5443be52",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 24, premier morceau : intérêts courus des prêts au 31/12 de l'exercice, calculés depuis les tableaux des banques, comparés au FEC du cabinet, avec la cause de chaque écart",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js (12 cas et 3 tests de relecture) ; essai hors dépôt sur de vraies lignes de tableaux égal au calcul à la main au centime"
+      },
+      {
+        "demande": "Compte prévu par le plan comptable en vigueur en 2025 : 1648 (intérêts courus sur emprunts auprès des établissements de crédit), et non 1688",
+        "fait": true,
+        "preuve": "config/fin-lmnp.json › regularisation › comptes › 1648 (citations de l'ANC) ; test « écriture au 1648 (168840 avant 2025) »"
+      },
+      {
+        "demande": "Hors de ce lot, mis de côté après deux refus : l'ouverture (31/12 précédent) et la preuve par le prélèvement en banque ; tout montant calculé ici reste donc « à prouver », jamais prouvé",
+        "fait": true,
+        "preuve": "test « prêt mensuel » : statut « à prouver » et raison du prélèvement ; ouverture absente du résultat"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Prêt mensuel normal : échéance le 5 décembre puis le 5 janvier",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : prêt mensuel »"
+      },
+      {
+        "cas": "Prêt mensuel normal d'une autre banque : échéances le 13",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : prêt mensuel »"
+      },
+      {
+        "cas": "Prêt en pause : échéances différées jusqu'en décembre, puis janvier rembourse aussi les intérêts différés (tableau CA : le restant dû imprimé comprend les différés)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : pause CA »"
+      },
+      {
+        "cas": "Prêt dont les échéances sont suspendues, nouveau tableau à 0 %, le 31/12 couvert par une échéance à 0 d'intérêts",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : échéances suspendues à 0 % »"
+      },
+      {
+        "cas": "Tableau de l'ancien prêt encore rangé, remplacé avant le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : tableau en vigueur au 31/12 seul lu »"
+      },
+      {
+        "cas": "Prêt dont la part du bien n'est pas prouvée (Saint-Maurice), et dont le tableau rangé est remplacé par un plus récent pas encore rangé",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : part du bien ; config réelle sans montant pour le tableau remplacé »"
+      },
+      {
+        "cas": "Échéance qui tombe le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : échéances suspendues à 0 % ; échéance du 31/12 »"
+      },
+      {
+        "cas": "Intérêts différés capitalisés sur l'échéance qui couvre le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : nouveau prêt ; capitalisation sur l'échéance »"
+      },
+      {
+        "cas": "Écart d'échéances anormal (moins de 27 ou plus de 32 jours) ou déblocage entre les deux dates",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : tableau tronqué, rythme rompu ; relecture : déblocage »"
+      },
+      {
+        "cas": "FEC qui porte l'ancien numéro 1688, ou le nouveau 1648",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : FEC sans intérêts courus ; ancien et nouveau numéro reconnus »"
+      },
+      {
+        "cas": "FEC sans aucun compte d'intérêts courus (cas réel du cabinet)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : FEC sans intérêts courus = écart avec sa cause »"
+      },
+      {
+        "cas": "Prêt soldé avant le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : échéances suspendues à 0 % ; prêt soldé »"
+      },
+      {
+        "cas": "Prêt sans tableau, ou seulement une attestation",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : tableau en vigueur ; attestation seule »"
+      },
+      {
+        "cas": "Tableau LCL (différés dans une colonne à part, hors du restant dû) avec des intérêts différés encore dus au 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : différés LCL encore dus au 31/12 »"
+      },
+      {
+        "cas": "Attestation d'intérêts déclarée pour le même prêt, sans période (Montévrain, Saint-Maurice)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : attestation sans période jamais lue comme un tableau »"
+      },
+      {
+        "cas": "Nouveau prêt dont la première échéance du tableau couvre le 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : nouveau prêt : départ lu en tête du tableau »"
+      },
+      {
+        "cas": "Dettes à plus d'un an (case 195) avec un compte 1648 au FEC",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : 1648 jamais compté comme capital (case 195) »"
+      },
+      {
+        "cas": "Prélèvement de l'échéance suivante en banque, non contrôlé dans ce lot",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : prêt mensuel : à prouver, raison du prélèvement »"
+      },
+      {
+        "cas": "Prêt payé pour une part par le bien, fraction exacte",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : part du bien : fraction exacte et un seul arrondi »"
+      },
+      {
+        "cas": "Un prêt au moins sans montant (Saint-Maurice)",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : deux prêts dont un sans montant ; relecture : rien de lu »"
+      },
+      {
+        "cas": "Tableau CA dont la colonne s'appelle « intérêts et frais différés » : l'échéance qui couvre le 31/12 ajoute ou rembourse des différés",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : pause CA : frais possibles dits »"
+      },
+      {
+        "cas": "Tableau tronqué : aucune échéance après le 31/12 alors que le prêt n'est pas soldé",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : tableau tronqué, rythme rompu, illisible »"
+      },
+      {
+        "cas": "Anciens écrans (api/_lmnp_liasse.js, api/_lmnp_exploitant.js) qui prennent tout compte 164 pour du capital",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, test « A24a1 : 1648 jamais compté comme capital (empruntsFEC) ; même filtre dans api/_lmnp_liasse.js, relu »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "test « tableau tronqué, rythme rompu, illisible, non lu » et test « panne isolée » : { erreur }, liasse rangée",
+      "service_sature": "Sans objet : fonction pure, aucune lecture de service",
+      "donnee_absente": "test « relecture : rien de lu = total et écart vides » et test « FEC absent dit »"
+    }
+  }
+}
