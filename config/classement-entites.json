@@ -539,6 +539,15 @@
           "_source": "Lot FCI-31b-2 : historique annuel des opérations du compte-titres recopié par le robot du PC (pc/titres-cragr.mjs, D282, lecture seule), rangé dans 215 - Banque/AAAA ; lu en faits (compta/faits/historique-titres.js) ; une opération = une ligne du compte espèces titres. Un fichier « (lu le …) » = la banque a changé une ligne : historique à prouver."
         },
         {
+          "id": "cessions",
+          "lecteur": "releve-cessions-ca",
+          "compte": "fci-ca-titres",
+          "motif": "^\\d{4} - Releve annuel cessions valeurs mobilieres CA - FCI\\.pdf$",
+          "familles": [],
+          "couverture": "annuelle",
+          "_source": "Lot FCI-B2-3-4a (plan plan-B2-3-4.md v2.1 « pro ») : relevé annuel des cessions de valeurs mobilières du compte-titres CA (prix bruts de cession et gains imprimés par la banque, pièce de la plus-value de cession, action 32 quater), rangé dans 215 - Banque/AAAA+1 ; lu en faits (compta/faits/releve-cessions.js) ; aucune ligne de banque reliée (familles vides)."
+        },
+        {
           "id": "pret-pge",
           "lecteur": "tableau-pret-ca",
           "compte": "fci-ca-courant",
