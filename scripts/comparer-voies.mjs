@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TABLES_SAUVEGARDE } from '../api/_garde.js';
+import { TABLES_SAUVEGARDE, CLE_CASES } from '../api/_garde.js';
 
 const sha = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 /** @param {any[]} a @param {any[]} b lignes des deux voies */
@@ -37,7 +37,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     const f = join(process.argv[2], `${t}.jsonl`);
     try {
       if (!existsSync(f)) throw new Error('table pas copiée');
-      const c = comparer(readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)), ancienne(t));
+      // l'ancienne voie réécrit elle-même la ligne CLE_CASES de qg_etat (détail des secrets de la nuit) : mise de côté des deux côtés
+      const [a, b] = [readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)), ancienne(t)].map((l) => l.filter((x) => x.cle !== CLE_CASES));
+      const c = comparer(a, b);
       if (c.pareil) pareils++;
       console.log(`${t} : ${c.pareil ? 'identique' : 'ÉCART'} ; lignes ${c.lignes.join(' / ')} ; empreintes ${c.empreintes.join(' / ')} ; propres à une voie ${c.ecarts.join(' / ')}`);
     } catch { console.log(`${t} : comparaison impossible`); }

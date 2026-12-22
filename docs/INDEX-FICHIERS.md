@@ -767,6 +767,7 @@
 | `tests/d403-debits-expliques.test.js` | D403 : débit de la location déjà expliqué (remboursé, cité par le registre, échéance de l'an passé) |
 | `tests/depot-robots.test.js` | D479 : mise à jour, version cassée refusée, retour en arrière, alerte de retard des robots du PC |
 | `supabase/functions/sauvegarde/relais.js` | Relais Supabase de la sauvegarde de nuit (lot sauvegarde-directe, 22/12) : contrôle entier du jeton GitHub, lecture seule des tables en liste fixe, sans passer par Vercel |
+| `supabase/config.toml` | Réglage de la fonction Supabase « sauvegarde » : pas de jeton Supabase demandé (relais.js contrôle celui de GitHub) |
 | `supabase/functions/sauvegarde/index.ts` | Entrée de la fonction Supabase « sauvegarde » (déposée avec verify_jwt = false : relais.js contrôle le jeton GitHub) |
 | `supabase/functions/sauvegarde/reglages.json` | Seul robot admis par le relais : dépôt, numéro du dépôt, branche, fichier du robot, déclencheurs, destinataire du jeton |
 | `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
