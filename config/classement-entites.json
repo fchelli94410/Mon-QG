@@ -241,7 +241,90 @@
           "DK",
           "OD"
         ],
-        "aNouveaux": { "journal": "AN", "resultat": { "benefice": "120000", "perte": "129000" }, "source": "PCG art. 112-2 (règlement ANC 2024-07 du 06/12/2024, lu le 22/12/2026 sur anc.gouv.fr) : « Le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent. »" }
+        "aNouveaux": { "journal": "AN", "resultat": { "benefice": "120000", "perte": "129000" }, "source": "PCG art. 112-2 (règlement ANC 2024-07 du 06/12/2024, lu le 22/12/2026 sur anc.gouv.fr) : « Le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent. »" },
+        "soldes": {
+          "_source": "Lot FCI-B2-3-2 : statut de chaque solde de l'exigence 32 quater (comptes courants 455, 467300, participations 261, titres 503128, produit de cession 767300) ; REFERENCE règle 16 (avances et parts lues sur les comptes des sociétés liées) ; état des pièces des sociétés liées = fouille OneDrive du 22/12/2026 (/mnt/project-files/refaire-zero/fci/fouille-comptes-courants.md), historique du compte-titres = lot B2-3-1 ; aucun document lu dans ce lot.",
+          "racines": [
+            "455",
+            "261"
+          ],
+          "comptes": [
+            "467300",
+            "503128",
+            "767300"
+          ],
+          "fouille": "22/12/2026",
+          "pieces": {
+            "261001": {
+              "etat": "introuvable",
+              "piece": "comptes annuels 2024 et 2025 de la société liée (seuls des comptes plus anciens trouvés)"
+            },
+            "261003": {
+              "etat": "a-verifier",
+              "piece": "parts détenues lues dans les comptes annuels 2025 ou le procès-verbal d'AG de la société liée ; la liasse trouvée ne montre pas la holding au capital"
+            },
+            "261004": {
+              "etat": "trouvee",
+              "piece": "parts détenues lues dans les comptes annuels 2025 ou le procès-verbal d'AG de la société liée"
+            },
+            "261006": {
+              "etat": "trouvee",
+              "piece": "parts détenues lues dans les comptes annuels 2025 ou le procès-verbal d'AG de la société liée"
+            },
+            "261007": {
+              "etat": "a-verifier",
+              "piece": "comptes annuels 2025 de la société liée dans une archive zip non ouverte"
+            },
+            "261008": {
+              "etat": "trouvee",
+              "piece": "parts détenues lues dans les comptes annuels 2025 ou le procès-verbal d'AG de la société liée"
+            },
+            "455003": {
+              "etat": "trouvee",
+              "piece": "comptes annuels 2025 de la société liée (bilan, rapport spécial des conventions réglementées ou procès-verbal d'AG)"
+            },
+            "455004": {
+              "etat": "trouvee",
+              "piece": "procès-verbal d'AG 2025 et comptes annuels de la société liée"
+            },
+            "455005": {
+              "etat": "trouvee",
+              "piece": "comptes annuels 2025 de la société liée (bilan, rapport spécial des conventions réglementées ou procès-verbal d'AG)"
+            },
+            "455006": {
+              "etat": "trouvee",
+              "piece": "comptes annuels 2025 de la société liée (bilan, rapport spécial des conventions réglementées ou procès-verbal d'AG)"
+            },
+            "455007": {
+              "etat": "a-verifier",
+              "piece": "comptes annuels 2025 de la société liée dans une archive zip non ouverte"
+            },
+            "455009": {
+              "etat": "trouvee",
+              "piece": "comptes annuels 2025 de la société liée (bilan, rapport spécial des conventions réglementées ou procès-verbal d'AG)"
+            },
+            "455010": {
+              "etat": "introuvable",
+              "piece": "comptes annuels 2024 et 2025 de la société liée"
+            },
+            "455870": {
+              "etat": "introuvable",
+              "piece": "convention de compte courant fixant les intérêts (aucune convention trouvée)"
+            },
+            "467300": {
+              "etat": "introuvable",
+              "piece": "comptes annuels 2025 ou relevés de la société liée"
+            },
+            "503128": {
+              "etat": "lue",
+              "piece": "historique des opérations du compte-titres (lot B2-3-1 : mouvements OD prouvés)"
+            },
+            "767300": {
+              "etat": "lue",
+              "piece": "historique des opérations du compte-titres (lot B2-3-1 ; plus-value à prouver par les opérations du titre soldé)"
+            }
+          }
+        }
       },
       "comptes": [
         "fci-ca-courant",
