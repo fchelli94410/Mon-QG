@@ -627,6 +627,8 @@
           "motif": "^\\d{4}-12-31 - Rapport special conventions - [0-9]+ - FCI\\.pdf$",
           "listerTout": true,
           "raisonHorsMotif": "non lu : nom hors motif (rapport des conventions mal nommé ? tant qu'il est là, aucun lien de compte courant par nom)",
+          "autresPieces": "^\\d{4}-\\d\\d-\\d\\d - (?:Jugement|Kbis|Statuts)(?: [^/]*)? - FCI\\.pdf$",
+          "_autresPieces": "Lot FCI-B3-34-4 (liste cas-B3-34-4.md v2 relue « pro ») : autres pièces juridiques rangées dans ce dossier, nom « AAAA-MM-JJ - <Type> … - FCI.pdf » d'un type de cette liste fermée : signalées, ne coupent pas les liens par nom ; un nom qui dit « rapport » ou « convention » bloque toujours (garde du code).",
           "familles": [],
           "couverture": "annuelle",
           "_source": "Lot FCI-B2-3-3a-2 : rapport spécial sur les conventions réglementées de l'exercice de chaque société liée (copie rangée dans 211 - Juridique/Sociétés liées/AAAA, nom AAAA-12-31 - Rapport special conventions - <rang> - FCI.pdf, original dans le dossier de la société) ; lu en faits (compta/faits/rapport-conventions.js) ; preuve des soldes de comptes courants (inventaire.soldes.preuve, REFERENCE règle 16)."

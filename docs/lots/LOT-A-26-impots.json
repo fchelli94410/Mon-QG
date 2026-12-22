@@ -1,0 +1,116 @@
+{
+ "lot": "A-26-impots",
+ "objet": "impôts et taxes de l'exercice calculés depuis les avis et leurs débits en banque (action 26, case 244)",
+ "auteur": "fil Prouver les impôts LMNP 2025 (session_01VeuritAwHduAWmrMx4eo4u)",
+ "relecteur": "agents a3ea05f7789a6c92a, a86ca5e207a8d6418 a2696cdc2837c28f2 et a94f9fd4240ba43cc (fusions)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "526857c9d9ecc6e0d8074c34c4bf809aadf64841",
+ "relu": "c84da7d1048261a467322f8fe15be41f6d1d4077",
+ "rapport": "docs/lots/LOT-A-26-impots-relecture.md",
+ "rapport_sha256": "82669ca0e1cb1ea65f954f5310b92e747aa9a16a6eec91cfa27c3caf4097f79d",
+ "fin": {
+  "points": [
+   {
+    "demande": "Les avis de CFE et de taxe foncière de l'exercice, un par bien et par commune, chacun relié à son débit en banque",
+    "fait": true,
+    "preuve": "Fait par compta/preuves/impots-taxes.js : avis de l'exercice, bien, et débits reliés de même somme ; six avis rangés et tous reliés en base"
+   },
+   {
+    "demande": "La case 244 (impôts et taxes) calculée depuis les avis prouvés et comparée au cabinet, écart expliqué",
+    "fait": true,
+    "preuve": "prouve_centimes et bloc cabinet (écart, écritures sans avis prouvé, avis sans écriture) ; rejeu de l'exercice clos par le relecteur : total prouvé égal à l'attendu"
+   },
+   {
+    "demande": "Ce qui n'est pas prouvé reste listé avec la raison ; module à part, sans toucher classement.js, classement-verdicts.js ni liasse.js",
+    "fait": true,
+    "preuve": "a_prouver avec une raison de la liste fermée de config/fin-lmnp.json ; module à part, classement.js, classement-verdicts.js et liasse.js non modifiés"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Taxe foncière d'un bien loué en entier, avis relié à un débit du même montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « taxe foncière d'un bien loué en entier »"
+   },
+   {
+    "cas": "Cotisation foncière des entreprises, scan lu par OCR, avis sans bien, relié à son débit",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « cotisation foncière sans bien, lue par OCR »"
+   },
+   {
+    "cas": "Un seul avis foncier pour plusieurs lots dont un seul est en location meublée (bien absent de quotePartAProuver, donc listé dans la config impots_taxes)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « avis de plusieurs lots »"
+   },
+   {
+    "cas": "Bien à usage mixte, clé de la part louée pas encore prouvée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « bien à usage mixte »"
+   },
+   {
+    "cas": "Taxe d'habitation payée depuis un compte suivi (elle peut être due par l'occupant, ou par le loueur pour un meublé gardé à sa disposition)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « taxe d'habitation : jamais comptée d'office »"
+   },
+   {
+    "cas": "Le même avis rangé deux fois (même numéro)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « même avis rangé deux fois » ; sans lien sur les copies : à prouver (relecture 1)"
+   },
+   {
+    "cas": "Avis d'une autre année que l'exercice mais débité dans l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « avis d'une autre année »"
+   },
+   {
+    "cas": "Avis payé en plusieurs débits, ou débit plus grand que l'avis (majoration)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « plusieurs débits »"
+   },
+   {
+    "cas": "Débit de taxe foncière ou de CFE sans avis relié (dont l'acompte de CFE de juin)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « acompte de cotisation foncière sans avis »"
+   },
+   {
+    "cas": "Bien loué sans aucun avis foncier de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « bien sans avis foncier »"
+   },
+   {
+    "cas": "Avis rangé dans un autre domaine (perso ou société)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « avis d'un autre domaine »"
+   },
+   {
+    "cas": "Avis de dégrèvement (montant négatif), ou crédit d'impôt sur un compte suivi",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « dégrèvement ou crédit d'impôt local »"
+   },
+   {
+    "cas": "Écriture du cabinet sur un compte 63 d'un montant différent de tout avis prouvé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « cabinet : écriture au même montant prise une fois »"
+   },
+   {
+    "cas": "Avis foncier sans bien, ou bien inconnu de la liste des biens",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « avis foncier sans bien ou bien inconnu »"
+   },
+   {
+    "cas": "Avis de l'exercice sans débit dans l'exercice (impayé au 31/12)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26-impots.test.js : « avis foncier sans bien […] ; avis impayé au 31/12 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26-impots.test.js : « pannes » (montant, date) et « fin d'année » (exception dite dans erreurs, autres contrôles gardés)",
+   "service_sature": "sans objet : le module ne fait aucun appel réseau ; la lecture de la base en amont garde sa règle existante",
+   "donnee_absente": "tests/compta-lotA26-impots.test.js : « pannes » : aucun avis, FEC absent ; total vide et case à prouver. Avis présents sans aucune ligne de banque : total zéro, statut à prouver (relecture 2, FAIBLE)"
+  },
+  "tests": "19 tests du lot verts ; npm test complet relancé après fusion de main et recette, puis par la recette elle-même",
+  "retour_arriere": "git revert du lot puis un passage du robot Classement ; rien n'est supprimé en base",
+  "controle_en_ligne": "Après la mise en ligne et un passage du robot Classement : lire base-liasse de l'exercice clos, fin_lmnp.impots, et comparer à refaire-zero/attendu-a26-244.md, sans rien modifier"
+ }
+}

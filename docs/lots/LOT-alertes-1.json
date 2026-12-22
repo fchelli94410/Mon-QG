@@ -1,0 +1,131 @@
+{
+  "lot": "alertes-1",
+  "objet": "Alerte quand un robot programmé ne part plus du tout",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agents indépendants a7cb37962342b4f3d et a22a4166cf5b507ce",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "9033a599a305d00b011cbaa4aa957c6585fbdc8c",
+  "relu": "c8e7c05cd9137131187ff52bc9fad38a1043640d",
+  "rapport": "docs/lots/LOT-alertes-1-relecture.md",
+  "rapport_sha256": "2e82745d2f5ee05fc58008467226b4396814d5ace67fdc69f91e60e41f8f2520",
+  "fin": {
+    "points": [
+      {
+        "demande": "C5 : un robot qui ne part plus du tout n'est vu que pour la mémoire et la copie de la sauvegarde : l'étendre à tous les robots programmés",
+        "fait": true,
+        "preuve": "api/_departs_robots.js : 10 robots suivis, mémoire et sauvegarde gardent leur suivi, taux BCE en exception écrite ; tests/departs-robots.test.js « tout robot programmé est suivi ou en exception écrite »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Fiches des pièces : dernier départ programmé il y a 31 h",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », date vérifiée"
+      },
+      {
+        "cas": "Même robot toujours arrêté aux passages suivants",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », 2e passage"
+      },
+      {
+        "cas": "Robot reparti après l'alerte",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », 3e passage"
+      },
+      {
+        "cas": "Robot parti il y a 20 h mais en échec",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », départs en échec il y a 5 h"
+      },
+      {
+        "cas": "Robot lancé à la main hier, plus aucun départ programmé depuis 3 jours",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », appel event=schedule vérifié"
+      },
+      {
+        "cas": "Départ en retard d'une heure",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois », 29,9 h"
+      },
+      {
+        "cas": "GitHub ne répond pas, ou réponse illisible",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois »"
+      },
+      {
+        "cas": "Alerte ouverte, puis GitHub muet, puis robot reparti",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », GitHub muet puis reparti"
+      },
+      {
+        "cas": "État robots:etat perdu alors qu'une alerte est ouverte, robot reparti",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte », robots:etat effacé"
+      },
+      {
+        "cas": "Robot absent de la liste des départs, qui remonte à plus de 30 h",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois », liste de plus de 30 h"
+      },
+      {
+        "cas": "Liste des départs trop courte pour remonter à 30 h, robot absent",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois » et tests/departs-robots.test.js « réponse partielle de GitHub »"
+      },
+      {
+        "cas": "Robot programmé ajouté aujourd'hui, jamais parti",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois », ajouté aujourd’hui / il y a 3 jours"
+      },
+      {
+        "cas": "Mémoire et sauvegarde arrêtées",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « tout robot programmé est suivi ou en exception écrite » ; tests/orga-robots.test.js garde l’ancienne alerte"
+      },
+      {
+        "cas": "Passage « T6 seul » de la mémoire",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « tout robot programmé est suivi ou en exception écrite » : mémoire exclue ; tests/orga-robots.test.js « T6 seul »"
+      },
+      {
+        "cas": "Taux BCE : programmé en janvier seulement",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « tout robot programmé est suivi ou en exception écrite »"
+      },
+      {
+        "cas": "Nouveau robot programmé ajouté dans le dépôt sans être dans la liste",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « tout robot programmé est suivi ou en exception écrite »"
+      },
+      {
+        "cas": "Robot retiré de la liste alors que son alerte est ouverte",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « robot retiré de la liste = alerte fermée »"
+      },
+      {
+        "cas": "Dix robots arrêtés d'un coup",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « tout arrêté d’un coup »"
+      },
+      {
+        "cas": "Liste avec un fichier sans horaire, ou un horaire retiré du robot",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « tout robot programmé est suivi ou en exception écrite » et « partent au moins une fois par jour »"
+      },
+      {
+        "cas": "Le tri des mails lui-même ne part plus",
+        "fait": true,
+        "preuve": "tests/departs-robots.test.js « le tri des mails qui ne part plus est alerté le premier »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois » : inconnu, rien d'ouvert ni de fermé",
+      "service_sature": "tests/departs-robots.test.js « arrêté depuis 31 h = une seule alerte » : un seul appel ; borne de 12 s du tri inchangée",
+      "donnee_absente": "tests/departs-robots.test.js « 29 h = rien ; GitHub muet = dit une seule fois » et tests/departs-robots.test.js « réponse partielle de GitHub »"
+    },
+    "tests": "Suite complète en 3 parties, 0 échec sur 1dc0e4cb ; après le complément, les 4 fichiers de tests touchés, 0 échec ; eslint et tsc à 0 erreur",
+    "retour_arriere": "git revert du lot : retour aux 4 robots ; une alerte encore ouverte se ferme par op=garde quoi=retabli",
+    "controle_en_ligne": "Juste après : passage du tri, puis robots:etat relu : 10 départs avec la même date que GitHub"
+  }
+}

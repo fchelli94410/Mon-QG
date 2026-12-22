@@ -7,7 +7,7 @@
 //      l'an dernier (statut et tolérance en config) = aucun à-nouveau hors des journaux déclarés, plus de journal-ouverture-absent ;
 //  (3) complétude lue sur les preuves rangées (compta/preuves/completude.js) : relevés = fin du dernier relevé chaîné de chaque compte
 //      suivi, la plus petite ; comptes rendus = dernier compte rendu chaîné de chaque source de gérant ; aucune source de gérant =
-//      aucun compte rendu exigé ; FEC : aucune preuve programmée, reste absent.
+//      aucun compte rendu exigé ; FEC : lot A23a (tests/compta-lotA23a.test.js).
 // Données inventées : aucun montant, nom ni compte réel (dépôt public) ; chaque montant porte la marque « inventé ». Tests vus en échec
 // avant le code.
 import { test } from 'node:test';
@@ -192,9 +192,9 @@ test('A-5a-4 (3) : acquisitions — aucune source de gérant = aucun compte rend
   assert.deepEqual(c2(r, { comptesRendusCompletsJusquau: undefined, sansGerant: true }), []);
 });
 
-test('A-5a-4 (3) : FEC jamais dit complet sans preuve programmée (pourquoi écrit en config)', () => {
+test('A-5a-4 (3) : FEC jamais dit complet sans preuve programmée (lot A23a : règle, source, limite et raisons écrites en config)', () => {
   const f = CFG.completude && CFG.completude.fec;
-  assert.ok(f && f.prouve === false && typeof f.pourquoi === 'string' && f.pourquoi.length > 80);
+  assert.ok(f && [f.regle, f.source, f.limite].every((t) => typeof t === 'string' && t.length > 40) && Object.keys(f.raisons).length > 0);
   const src = readFileSync(new URL('../compta/preuves/fin-lmnp.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /fecComplet:\s*true/);
 });

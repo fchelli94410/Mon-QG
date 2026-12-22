@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  statuses: read # scripts/cadence.mjs : mise en ligne refusée par Vercel
 concurrency:
   group: recette
   cancel-in-progress: false
@@ -44,7 +45,7 @@ jobs:
   mise-en-ligne:
     needs: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 180 # attente (60, 120 la nuit) + tests du lot pris pendant l'attente (25) + mise en ligne (25, comme avant)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,10 +54,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # 22/12/2026 : Vercel est payé à l'usage. Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h : ce passage attend l'heure (écrite au journal), prend
+      # les lots arrivés entre-temps s'ils passent les mêmes contrôles, puis publie. « Urgence: raison » dans un commit = sans attendre.
+      - name: Attendre l'heure de départ (une construction Vercel par heure au plus, deux heures la nuit)
+        id: attente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
+        run: node scripts/cadence.mjs --recette
       # C125 (14/12) : deux discussions (agenda, compta) publient en même temps. Quand main a bougé pendant les tests,
       # au lieu d'échouer (fausse alerte « Recette en panne »), on fusionne main dans la recette, on RELANCE tous les tests
       # sur le mélange, puis on met en ligne. Conflit de fusion ou test rouge = échec, comme avant. 3 essais au plus.
       - name: Mettre en ligne seulement si la recette contient tout ce qui est déjà en ligne (sinon fusion + tests relancés)
+        if: steps.attente.outputs.deja != '1'
         env:
           QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
         run: |

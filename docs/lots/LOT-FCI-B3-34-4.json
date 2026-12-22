@@ -1,0 +1,86 @@
+{
+  "lot": "FCI-B3-34-4",
+  "objet": "fichier hors motif d'un type de la liste fermée signalé « autre », ne coupe plus les liens par nom des rapports des conventions",
+  "auteur": "Claude (fil Vérifier FCI et Chelsy 2025)",
+  "relecteur": "agents a501ef25595457ddd (code) et acc47cdea9b87e241 (correctif)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4d8ad8a0fed821b1109ffe5ba5738c5c733615d5",
+  "relu": "154576ae6bb53ca002489f58292452caa2af3975",
+  "rapport": "docs/lots/LOT-FCI-B3-34-4-relecture.md",
+  "rapport_sha256": "fb82f1b8a0f965964b66d654569c674d65fac526c871b4a53e15dbdf1aeb0472",
+  "fin": {
+    "points": [
+      {
+        "demande": "un fichier « hors motif » est signalé et ignoré, il ne coupe plus les autres liens, avec ce cas réel en test",
+        "fait": true,
+        "preuve": "config autresPieces (liste fermée) + garde du code ; tests 344-1 à 344-13 ; jeu : autre: true et raison propre ; horsControle sans les « autre »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "fichier « AAAA-MM-JJ - Jugement … - <ENTITÉ>.pdf » rangé dans le dossier des rapports des conventions",
+        "fait": true,
+        "preuve": "tests 344-1 (jugement, Kbis, Statuts datés) et 344-11 (jeu rangé puis annuelsControles : horsControle 0)"
+      },
+      {
+        "cas": "rapport sans rang « AAAA-12-31 - Rapport special conventions - <ENTITÉ>.pdf »",
+        "fait": true,
+        "preuve": "test 344-2 à 8 : nom « …-12-31 - Rapport special conventions - FCI.pdf » bloque"
+      },
+      {
+        "cas": "rapport daté hors du 31/12",
+        "fait": true,
+        "preuve": "test 344-2 à 8 : rapport daté du 30/06 bloque"
+      },
+      {
+        "cas": "« Jugement AAAA.pdf » sans date en tête",
+        "fait": true,
+        "preuve": "test 344-2 à 8 : « Jugement AAAA.pdf » bloque"
+      },
+      {
+        "cas": "jugement nommé pour une autre entité",
+        "fait": true,
+        "preuve": "test 344-2 à 8 : suffixe d'une autre entité bloque"
+      },
+      {
+        "cas": "type en minuscules ou au pluriel (« jugement … », « Jugements … »)",
+        "fait": true,
+        "preuve": "test 344-2 à 8 : « jugement … » et « Jugements … » bloquent"
+      },
+      {
+        "cas": "« … - Statuts et rapport special conventions - <ENTITÉ>.pdf » ou « … - Jugement - Rapport conventions - … »",
+        "fait": true,
+        "preuve": "tests 344-2 à 8 et 344-9b : rapport, convention, majuscules, accents et abréviations « Rapp. », « conv. » bloquent"
+      },
+      {
+        "cas": "extension .docx",
+        "fait": true,
+        "preuve": "test 344-2 à 8 : .docx bloque"
+      },
+      {
+        "cas": "un fichier autre et un vrai hors motif ensemble",
+        "fait": true,
+        "preuve": "test 344-11 : un autre + « scan.pdf » : horsControle 1"
+      },
+      {
+        "cas": "entrée sans autresPieces (factures, notes de frais)",
+        "fait": true,
+        "preuve": "test 344-9 : entrée frais (listerTout sans autresPieces) : jugement daté sans « autre » ; tests frais et conventions existants verts"
+      },
+      {
+        "cas": "autresPieces vide, non chaîne ou regex invalide",
+        "fait": true,
+        "preuve": "tests 344-10 (autresDe : vide, espaces, tableau, nombre, regex invalide = illisible) et 344-13 (rangement : erreur remontée, aucun jeu écrit)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "liste OneDrive illisible : erreur, rien écrit (code inchangé) ; réglage illisible : test 344-13",
+      "service_sature": "OneDrive saturé : erreur du robot documents, ancien jeu gardé (code inchangé)",
+      "donnee_absente": "sans autresPieces : test 344-9 ; ancien jeu sans « autre » : test 344-12 (bloque)"
+    },
+    "tests": "npm test complet 0 échec au commit relu (journal local npm344b) ; tests ciblés 24/24 ; tsc sans erreur",
+    "retour_arriere": "retirer autresPieces de l'entrée conventions puis repasser le robot documents et l'inventaire (git revert avec sa fiche)",
+    "controle_en_ligne": "après mise en ligne : robot FCI ; inventaire-fci 2025 garde 7 soldes prouvés et 12 pièces prouvées (non-régression) ; le cas réel n'est prouvé que par test (le fichier a été déplacé ce soir)"
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "lot": "criteres-1",
+  "objet": "Critères des trois rôles contrôlés à la mise en ligne : texte officiel, année, avis d'expert-comptable, test présent, test retiré ; liste des 113 critères",
+  "auteur": "fil règle chef de projet (session_01VeuripiyjiQYZvZN5c6aom)",
+  "relecteur": "agent a59ce794a4266cdd0 (après agents a4783bf18e3f302fe et ac54cf13bf51d1c12)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "eecc7f95e385293f922bbe71504cdb328cb7d2fd",
+  "relu": "27d3870155e8bab79622e8fda66b362ee4dcc7de",
+  "rapport": "docs/lots/LOT-criteres-1-relecture.md",
+  "rapport_sha256": "7b5955f984d9b7d24241028c2c555b1c0ce95fe7086d5a19a73dada3dbb5f763",
+  "regles_comptables": "aucune : le lot change le contrôle et le mode d'emploi du journal des règles, aucune règle ni aucun calcul",
+  "fin": {
+    "points": [
+      {
+        "demande": "Franck, 22/12 20 h 35 : « fait ton outils pour les 133 la » (les 113 critères de la liste des trois rôles)",
+        "fait": true,
+        "preuve": "21 critères contrôlés à la mise en ligne (16 ici, 5 par npm test), 5 au lot suivant, 25 sur les comptes ensuite, 62 au relecteur : docs/lancements/CRITERES.json"
+      },
+      {
+        "demande": "Compléter le contrôle déjà en ligne avec les critères qu'un programme peut juger ; ce lot : texte officiel, année d'application, avis d'un expert-comptable, test présent, test retiré",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : 23 essais, dont 11 sur de vrais dépôts git jetables"
+      },
+      {
+        "demande": "Les autres critères restent à la relecture indépendante, listés clairement, jamais affichés « contrôlés »",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : liste des critères, cinq groupes séparés avec leurs limites"
+      },
+      {
+        "demande": "Quelques secondes au total",
+        "fait": true,
+        "preuve": "Un lot : 0,6 à 2 s mesurées par le 3e relecteur ; gros envoi de 9 lots : 6 s ajoutées au plus, écrit dans le rapport"
+      },
+      {
+        "demande": "Lots déjà commencés exemptés ; aucun retard pour Chelsy, LMNP et FCI",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : lot commencé avant = exempté ; vrais lots du jour essayés, nommés « commencé avant les critères »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Lot qui change un calcul comptable avec sa règle : texte officiel, passage cité, première année, avis pro d'un expert-comptable différent du relecteur du code",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : règle complète : acceptée"
+      },
+      {
+        "cas": "Lot qui corrige un robot ou un écran compta sans changer de règle",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : calcul touché sans règle changée : « aucune : raison » suffit, rien d'écrit est refusé"
+      },
+      {
+        "cas": "Lot d'agenda ou d'affichage, aucun fichier de calcul comptable touché",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : chemins : agenda, lecteurs et écrans exclus ; lot hors calcul : rien demandé"
+      },
+      {
+        "cas": "Même personne comme relecteur du code et expert-comptable, écrite avec une majuscule ou une espace en plus",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : l'expert-comptable n'est ni l'auteur ni le relecteur du code"
+      },
+      {
+        "cas": "Texte ajouté ou changé dans config/decisions-compta.json mais pas cité dans la fiche du lot",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : règle ajoutée au journal sans être citée = refusée"
+      },
+      {
+        "cas": "Lot commencé avant l'arrivée de ces critères, ou fiche de lancement déjà figée ce soir sans ces champs",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : lot commencé avant l'arrivée des critères = exempté ; mode d'emploi dans MODELE.json, point 4"
+      },
+      {
+        "cas": "Lot qui supprime un fichier de tests, retire un test ou en saute un nouveau",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : test retiré ou sauté, fichier de tests supprimé = refusés sans raison"
+      },
+      {
+        "cas": "Test renommé ou déplacé dans le même fichier, nombre de tests égal ou plus grand",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : tests renommés à nombre égal = rien à écrire"
+      },
+      {
+        "cas": "Tests retirés par un autre fil, reçus en fusionnant main",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : tests retirés sur main et reçus par fusion = pas comptés"
+      },
+      {
+        "cas": "Lot de code sans aucun test ajouté ni changé",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : lot sans aucun test = refusé sans raison"
+      },
+      {
+        "cas": "Règle notée « à écrire » ou « à relire » dans le journal, pas encore appliquée par le code",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : règle ajoutée au journal : citée, ou en attente avec sa raison ; les deux = refus"
+      },
+      {
+        "cas": "Relecteur du code écrit « agents X et Y », expert-comptable écrit « agent X » ; ou expert sans nom précis (« agent indépendant »)",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : mêmes identifiants des deux côtés, sept noms généraux refusés"
+      },
+      {
+        "cas": "Texte, source ou année d'une règle changés après l'avis « pro », rapport inchangé",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : règle changée après l'avis : « ne recopie pas »"
+      },
+      {
+        "cas": "Source « C. com. R123-174 » ou « CGCT art. L2333-29 » ; source « PCG 2025 » sans article",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : source officielle : R123-174 et L2333-29 acceptés, PCG 2025 refusé"
+      },
+      {
+        "cas": "Tests ajoutés puis retirés dans le même lot (règle abandonnée après relecture)",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : tests ajoutés puis retirés dans le même lot = rien à écrire"
+      },
+      {
+        "cas": "Règle comptable ou test retiré en résolvant un conflit de fusion",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : règle de main perdue ou remise à l'ancienne version en réglant un conflit ; tests perdus en conflit"
+      },
+      {
+        "cas": "Lot qui efface ou modifie la liste des critères pour passer un critère au relecteur",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : recette : effacer la liste des critères ne coupe aucun contrôle"
+      },
+      {
+        "cas": "Nouveau fichier de calcul comptable créé sous un nom hors de la liste des chemins, écran de public/, ou test affaibli sans être retiré",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres.test.js : liste des critères : les limites C1 et 65 sont affichées"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/controle-lot-criteres.test.js : journal illisible, identifiant absent ou en double : refusé ; liste des critères illisible : dite, aucun contrôle coupé",
+      "service_sature": "sans objet : aucun service appelé, seulement le dépôt git local",
+      "donnee_absente": "tests/controle-lot-criteres.test.js : règle absente, rapport, passage ou année absents : chaque manque nommé"
+    },
+    "tests": "npm test : 6 607 réussis, 0 échec (22/12, 21 h 39, après fusion de main)",
+    "retour_arriere": "git revert du lot : la recette reprend le contrôle précédent, aucune donnée touchée",
+    "controle_en_ligne": "Lire le journal de la recette (cinq groupes, durée) puis essayer sur GitHub un lot comptable sans texte officiel : il doit être refusé"
+  }
+}
