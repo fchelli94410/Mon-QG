@@ -182,7 +182,7 @@
     },
     {
       "id": "taxe-sejour-arles-2026",
-      "quoi": "Déclarer la taxe de séjour d'Arles : {mois}",
+      "quoi": "Taxe de séjour d'Arles, {mois} : déclarée par la conciergerie, à contrôler sur le site de la ville",
       "qui": [
         "LMNP"
       ],
@@ -194,10 +194,10 @@
         12
       ],
       "confirmee": true,
-      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (dépôt chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
+      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (déclarer et payer chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; déclarée par la conciergerie (dit par l'utilisateur le 19/11/2026, confirmation de la conciergerie pas reçue ; la ville relance pourtant) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
       "faits": {},
       "fait": null,
-      "titreEcran": "Déclarer les nuits d'Arles : {mois} (taxe de séjour)",
+      "titreEcran": "Taxe de séjour d'Arles, {mois} : vérifier que la conciergerie l'a déclarée",
       "lien": {
         "texte": "Ouvrir la taxe de séjour d’Arles",
         "url": "https://taxe-sejour.arles.fr"
@@ -205,7 +205,7 @@
     },
     {
       "id": "taxe-sejour-arles-2027",
-      "quoi": "Déclarer la taxe de séjour d'Arles : {mois}",
+      "quoi": "Taxe de séjour d'Arles, {mois} : déclarée par la conciergerie, à contrôler sur le site de la ville",
       "qui": [
         "LMNP"
       ],
@@ -214,10 +214,10 @@
       "annee": 2027,
       "jour": 10,
       "confirmee": true,
-      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (dépôt chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
+      "source": "courrier de la ville d'Arles du 28/11/2026 et relance du 13/12/2026 (déclarer et payer chaque mois entre le 1er et le 10 : nuits et montant collecté, même par une plateforme, et 0 sans location) ; déclarée par la conciergerie (dit par l'utilisateur le 19/11/2026, confirmation de la conciergerie pas reçue ; la ville relance pourtant) ; CGCT art. L2333-33 à L2333-38 ; taxe-sejour.arles.fr",
       "faits": {},
       "fait": null,
-      "titreEcran": "Déclarer les nuits d'Arles : {mois} (taxe de séjour)",
+      "titreEcran": "Taxe de séjour d'Arles, {mois} : vérifier que la conciergerie l'a déclarée",
       "lien": {
         "texte": "Ouvrir la taxe de séjour d’Arles",
         "url": "https://taxe-sejour.arles.fr"
@@ -261,10 +261,9 @@
       "date": "2027-06-30",
       "confirmee": true,
       "condition": "un occupant ou un usage a changé entre le 02/01/2026 et le 01/01/2027, ou logement jamais déclaré",
-      "source": "CGI art. 1418 (avant le 1er juillet, soit le 30 juin 2027 au plus tard) et 1770 terdecies (150 € par local) ; impots.gouv.fr/particulier/la-declaration-doccupation (location saisonnière : cocher la case, sans nom d'occupant)",
+      "source": "CGI art. 1418 (avant le 1er juillet, soit le 30 juin 2027 au plus tard) et 1770 terdecies (150 € par local) ; impots.gouv.fr/particulier/la-declaration-doccupation ; notice du formulaire 1208-OD-SD (location saisonnière : case à cocher, sans nom d'occupant)",
       "fait": null,
-      "titreEcran": "Déclarer qui occupe chaque logement",
-      "noteEcran": "Seulement les logements dont l’occupant ou l’usage a changé en 2026",
+      "titreEcran": "Déclarer qui occupe chaque logement dont l’occupant ou l’usage a changé en 2026",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
@@ -282,7 +281,7 @@
       "societe": "FCI",
       "annee": 2027,
       "confirmee": false,
-      "source": "CGI art. 287 ; à partir du 01/01/2027, régime simplifié supprimé : CA3 au trimestre jusqu'à 1 000 000 € de chiffre d'affaires l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option (impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027 ; entreprendre.service-public.gouv.fr/actualites/A19171) ; jour exact (entre le 15 et le 26 du mois) dans l'espace professionnel : l'outil vise le 15",
+      "source": "CGI art. 287 ; à partir du 01/01/2027, régime simplifié supprimé : CA3 au trimestre jusqu'à 1 000 000 € de chiffre d'affaires (majoré des acquisitions taxables) l'année d'avant et 1 100 000 € l'année en cours, chaque mois au-delà ou sur option (impots.gouv.fr/actualite/le-regime-simplifie-dimposition-la-tva-est-supprime-compter-du-1er-janvier-2027 ; entreprendre.service-public.gouv.fr/actualites/A19171) ; jour exact dans l'espace professionnel : l'outil vise le 15",
       "fait": null,
       "lien": {
         "texte": "Ouvrir impots.gouv",
@@ -719,7 +718,7 @@
       "obligation": "eReporting",
       "regle": "mensuelle",
       "annee": 2027,
-      "jour": 10,
+      "jour": 9,
       "mois": [
         10,
         11,
@@ -727,11 +726,10 @@
       ],
       "confirmee": false,
       "condition": "un paiement de client reçu dans le mois (prestations de services, TVA due à l’encaissement)",
-      "source": "impots.gouv.fr/e-reporting-tableau-des-frequences-et-delais-de-transmission (réel normal au trimestre : paiements transmis chaque mois, avant le 10 du mois suivant) ; CGI art. 290 et 290 A ; BOI-TVA-DECLA-20-30-60 (PME et micro-entreprises : à partir du 01/09/2027)",
+      "source": "impots.gouv.fr/e-reporting-tableau-des-frequences-et-delais-de-transmission (réel normal au trimestre : paiements transmis chaque mois, « avant le 10 du mois suivant » : l'outil vise le 9) ; CGI art. 290 et 290 A ; BOI-TVA-DECLA-20-30-60 (PME et micro-entreprises : à partir du 01/09/2027)",
       "faits": {},
       "fait": null,
-      "titreEcran": "e-reporting : paiements des clients reçus en {mois}",
-      "noteEcran": "Envoyé par la plateforme agréée de la société ; à contrôler"
+      "titreEcran": "Contrôler l’e-reporting des paiements clients de {mois} (envoyé par la plateforme agréée)"
     },
     {
       "id": "ereporting-chelsy-2027",
@@ -1024,7 +1022,7 @@
       },
       "taxeSejour": {
         "faitPar": "pasAuto",
-        "raison": "aucun robot ne dépose cette déclaration sur le site de la commune"
+        "raison": "déclarée par la conciergerie du bien ; aucun robot ne contrôle le site de la commune"
       },
       "occupation": {
         "faitPar": "toi",

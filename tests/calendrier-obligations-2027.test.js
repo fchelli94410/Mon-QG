@@ -42,6 +42,7 @@ test('action 75 : une échéance retirée ou sans source rend le contrôle rouge
     const sans = { ...CALENDRIER, echeances: CALENDRIER.echeances.filter((e) => e.id !== id) };
     assert.ok(sansEcheance(sans).includes(`${d.formulaire}:${id}`), `${id} retirée : contrôle resté vert`);
     const muette = { ...CALENDRIER, echeances: CALENDRIER.echeances.map((e) => (e.id === id ? { ...e, source: '' } : e)) };
+    assert.ok(base(CALENDRIER, id).source, `${id} : source écrite dans la configuration`);
     if (!['das2', '2777', 'ifu', 'acompteCFE'].includes(base(CALENDRIER, id).obligation)) assert.ok(sansEcheance(muette).includes(`${d.formulaire}:${id}`), `${id} sans source : contrôle resté vert`);
   }
 });
@@ -88,7 +89,7 @@ test('action 75 : régime simplifié de TVA supprimé au 01/01/2027 : dernière 
   assert.equal(dates(2026).filter((x) => /acompte/.test(x.quoi)).length, 2);
 });
 
-test('action 75 : taxe de séjour mensuelle : une ligne par mois avant le 10, une seule rappelée à la fois', () => {
+test('action 75 : taxe de séjour mensuelle : une ligne par mois au 10 ; mois en retard regroupés en un seul rappel', () => {
   const m = CALENDRIER.echeances.filter((e) => e.obligation === 'taxeSejour' && e.regle === 'mensuelle' && e.annee === 2027);
   assert.equal(m.length, 1);
   const l = vue().echeances.filter((e) => e.id.startsWith(m[0].id.replace(/2027$/, '')) && e.id.endsWith('-2027'));
@@ -98,6 +99,12 @@ test('action 75 : taxe de séjour mensuelle : une ligne par mois avant le 10, un
   assert.equal(new Set(l.map((e) => e.id)).size, 12);
   const rappel = vue(CALENDRIER, '2027-03-15').aRappeler.filter((e) => e.id.startsWith(m[0].id.replace(/2027$/, '')) && e.etat === 'proche');
   assert.deepEqual(rappel.map((e) => e.date), ['2027-04-10']);
+  // mois en retard : un seul rappel, le plus ancien, qui compte les autres ; la liste complète reste dans « echeances »
+  const serie = (jour) => { const r = vue(CALENDRIER, jour); return [r.aRappeler.filter((e) => e.serie === l[0].serie && e.etat === 'en retard'), r.echeances.filter((e) => e.serie === l[0].serie && e.etat === 'en retard')]; };
+  const [un, tous] = serie('2027-03-15');
+  assert.equal(un.length, 1); assert.equal(un[0].date, tous[0].date); assert.equal(tous.length, 4); assert.match(un[0].quoi, /\(et 3 autres mois en retard\)$/);
+  assert.match(serie('2027-01-15')[0][0].quoi, /\(et 1 autre mois en retard\)$/);
+  assert.doesNotMatch(serie('2026-12-22')[0][0].quoi, /en retard\)/);
 });
 
 test('règle mensuelle : un mois fait est marqué seul ; mois limités ; règle mal écrite refusée', () => {
@@ -113,12 +120,12 @@ test('action 75 : une commune sans date publiée reste « à confirmer », sans 
   assert.ok(c.every((e) => e.raison && e.source));
 });
 
-test('action 75 : déclaration d’occupation au 30/06/2027 ; e-reporting à partir du 10/10/2027', () => {
+test('action 75 : déclaration d’occupation au 30/06/2027 ; e-reporting visé le 9 (« avant le 10 »), à partir d’octobre 2027', () => {
   const r = vue();
   assert.equal(parId(r, 'occupation-2027').date, '2027-06-30');
   assert.match(parId(r, 'occupation-2027').source, /1418/);
   const e = r.echeances.filter((x) => x.obligation === 'eReporting');
-  assert.deepEqual(e.map((x) => x.date), ['2027-10-10', '2027-11-10', '2027-12-10']);
+  assert.deepEqual(e.map((x) => x.date), ['2027-10-09', '2027-11-09', '2027-12-09']);
   assert.match(e[0].quoi, /septembre 2027/);
   assert.ok(e.every((x) => x.estimee && /e-reporting/.test(x.source)));
 });

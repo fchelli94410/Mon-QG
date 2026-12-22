@@ -29,7 +29,7 @@ const ISO_MOIS = (an, mois, jour) => `${an}-${String(mois).padStart(2, '0')}-${S
 const prefixe = (e) => String(e.id).replace(new RegExp(`-${e.annee}$`), '');
 
 /**
- * Lignes de TVA d'une échéance « tva » de l'année N selon la périodicité. Jour exact (15 au 24 selon la société) : dans l'espace
+ * Lignes de TVA d'une échéance « tva » de l'année N selon la périodicité. Jour exact (selon la société) : dans l'espace
  * professionnel ; l'outil vise le 15 (le plus tôt), reporté au jour ouvré suivant, et marque la date « estimée ».
  * D113 (lot F2, 14/12/2026) : « partie » sépare la déclaration qui porte sur les opérations de N-1 et tombe en N (CA3 de décembre ou
  * du 4e trimestre N-1 au 15/01/N, CA12 de N-1 en mai N, sans les 15 jours du dépôt en ligne des liasses), qui relève du régime de N-1, des déclarations des opérations de N.

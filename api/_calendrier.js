@@ -73,7 +73,7 @@ export function lignesMensuelles(e) {
   return mois.map((/** @type {number} */ m) => {
     const mm = String(m).padStart(2, '0'), periode = `${NOMS_MOIS[(m + 10) % 12]} ${m === 1 ? e.annee - 1 : e.annee}`;
     const texte = (/** @type {string} */ t) => String(t).replaceAll('{mois}', periode);
-    return { ...e, id: `${debut}-${mm}-${e.annee}`, quoi: texte(e.quoi), ...(e.titreEcran ? { titreEcran: texte(e.titreEcran) } : {}), date: `${e.annee}-${mm}-${String(e.jour).padStart(2, '0')}`, fait: (e.faits || {})[m] || null };
+    return { ...e, serie: debut, id: `${debut}-${mm}-${e.annee}`, quoi: texte(e.quoi), ...(e.titreEcran ? { titreEcran: texte(e.titreEcran) } : {}), date: `${e.annee}-${mm}-${String(e.jour).padStart(2, '0')}`, fait: (e.faits || {})[m] || null };
   });
 }
 
@@ -116,14 +116,21 @@ export function echeances(cal, aujourdhui, { perso, proche = 30, societes, donne
     const confirmee = Boolean(e.confirmee) && !doute;
     return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee, estimee: !confirmee, source: e.source || null,
       applicabilite: e.applicabilite || "s'applique", ...(doute ? { aConfirmer: `à confirmer : ${e.raison || e.condition || 'condition non écrite'}` } : {}),
-      ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}),
+      ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}), ...(e.sourcePeriodicite ? { sourcePeriodicite: e.sourcePeriodicite } : {}), ...(e.serie ? { serie: e.serie } : {}),
       ...(e.titreEcran ? { titreEcran: e.titreEcran } : {}), ...(doute && e.noteEcran ? { noteEcran: e.noteEcran } : {}) }; // D115 (F5) : titre et note en mots simples pour /compta
   }).sort((a, b) => a.date.localeCompare(b.date));
+  // action 75 : mois en retard d'une même obligation mensuelle = un seul rappel, le plus ancien, qui dit combien d'autres mois manquent
+  /** @type {Map<string, any[]>} */ const retards = new Map();
+  for (const e of res) if (e.serie && e.etat === 'en retard') retards.set(e.serie, [...(retards.get(e.serie) || []), e]);
+  const grouper = (/** @type {any} */ e) => {
+    const l = (e.etat === 'en retard' && retards.get(e.serie)) || [e];
+    return l[0] !== e ? [] : l.length > 1 ? [{ ...e, quoi: `${e.quoi} (et ${l.length - 1} autre${l.length > 2 ? 's' : ''} mois en retard)` }] : [e];
+  };
   const sansDate = liste.filter((e) => !e.date && !motivee(e)).map((e) => e.id);
   return {
     echeances: res,
     aRappeler: [...alertes.map((a) => ({ ...a, alerte: true })), ...res.filter((e) => e.etat === 'en retard' || e.etat === 'proche' || (e.etat === 'à confirmer' && e.jours <= proche))
-      .map((e) => (e.etat === 'à confirmer' ? { ...e, quoi: `À confirmer avant le ${e.date.split('-').reverse().join('/')} : ${e.quoi} (${e.aConfirmer})` } : e))],
+      .map((e) => (e.etat === 'à confirmer' ? { ...e, quoi: `À confirmer avant le ${e.date.split('-').reverse().join('/')} : ${e.quoi} (${e.aConfirmer})` } : e)).flatMap(grouper)],
     alertes,
     sansObjet: liste.filter((e) => e.applicabilite === 'sans objet').map(resume),
     aConfirmer: liste.filter((e) => !e.date && e.applicabilite === 'à confirmer').map(resume),
