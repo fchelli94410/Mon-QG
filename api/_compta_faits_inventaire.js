@@ -9,7 +9,8 @@ import { empreinteConfig } from '../compta/faits/classement.js';
 import { annuelsControles } from './_compta_faits_documents.js';
 import { LIASSE_IS } from './_config.js';
 import { createRequire } from 'node:module';
-const JOURNAL = createRequire(import.meta.url)('../config/journal-entites.json');
+const req = createRequire(import.meta.url);
+const JOURNAL = req('../config/journal-entites.json');
 
 export const nomJeuInventaire = (/** @type {string} */ entite) => `inventaire-${String(entite).toLowerCase()}`;
 
