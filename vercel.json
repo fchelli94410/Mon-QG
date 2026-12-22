@@ -219,7 +219,8 @@
   },
   "git": {
     "deploymentEnabled": {
-      "claude/**": false
+      "**": false,
+      "main": true
     }
   }
 }

@@ -1,0 +1,76 @@
+{
+  "lot": "A16",
+  "objet": "Action 16 : le jeu « classement » tient compte des verdicts du juge (fraîcheur par empreinte)",
+  "auteur": "ae455c8ec102117e0",
+  "relecteur": "a82becb80e14dadc6",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "510a769f9b3653808d10d4c0e4386a04bd99aa03",
+  "relu": "606791a557a4faf3700e2b1f5451930e5725a923",
+  "rapport": "docs/lots/LOT-A16-relecture.md",
+  "rapport_sha256": "aa2aad2026bca3813f86c850e6d99306240a275c63f2a3425c630bc9d0bf1739",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 16 : la liste du classement doit tenir compte des verdicts du juge (83 lignes sur 334 mal rangées : 67 dépenses reliées encore en pièce attendue, 5 annulées, 3 perso ; 8 recettes annulées encore comptées)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (17 tests verts, rouges avant le code) et mesure de la relecture a82becb80e14dadc6 sur le jeu réel égale à l'attendu"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dépense de type pièce reliée par le juge (verdict reliee) à des pièces LMNP au montant vérifié sur leur texte",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Dépense reliée dont une pièce n'a qu'un montant lu par OCR (27 lignes en 2025)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Achat et son remboursement au même montant, tous deux verdict annule et en pièce attendue",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Remboursement annule dont l'achat est classé perso par une règle (3 lignes en 2025)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Remboursement annule dont l'achat est classé en charge LMNP par une règle (0 en 2025, testé)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Dépense dont la seule pièce reliée est d'une autre entité (verdict perso, 3 lignes en 2025)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Verdict absent, inconnu, en double, ou verdicts périmés (calculés sur une autre banque ou d'autres liens)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "Crédit avec verdict reliee (avoir) ou perso, ligne à prouver par le classement avec un verdict reliee (0 en 2025, testés)",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      },
+      {
+        "cas": "noter_pieces ou les réponses aux pièces recalculent les verdicts sans refaire le jeu « classement »",
+        "fait": true,
+        "preuve": "tests/compta-lotA16.test.js (cas reproduit sur données inventées) ; mesure hors dépôt de la relecture sur le jeu réel"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA16.test.js : verdict absent, inconnu ou périmé ne déduit jamais une ligne ; jeu périmé dit à la lecture par chercherClassement",
+      "service_sature": "tests/compta-lotA16.test.js : verdict absent, inconnu ou périmé ne déduit jamais une ligne ; jeu périmé dit à la lecture par chercherClassement",
+      "donnee_absente": "tests/compta-lotA16.test.js : verdict absent, inconnu ou périmé ne déduit jamais une ligne ; jeu périmé dit à la lecture par chercherClassement"
+    },
+    "tests": "TZ=Europe/Paris npm test : 6674 tests, 0 échec hors 3 échecs d'environnement connus (pdfjs-dist absent du node_modules local, tests/compta-a-valider.test.js) ; relecteur : lotA16 + repli 22/22",
+    "retour_arriere": "git revert du commit de fusion en recette ; le jeu classement-jeu-3 se recalcule au passage suivant du robot Classement",
+    "controle_en_ligne": "après le passage du robot Classement an=2025 : jeu classement-jeu-4 en base, comptes par catégorie égaux à attendu-a16.md (236, 40, 10, 3, 3, 42), empreinte des verdicts égale à base-verdicts:2025"
+  }
+}

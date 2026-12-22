@@ -73,12 +73,12 @@
       "compte-illisible": "ligne du FEC de l'exercice dont le compte, espaces ASCII de bord retirés (BOM et autres invisibles gardés, donc illisible : lot A-5a-1e), est absent, vide, n'est pas fait que de chiffres, a moins de 3 chiffres ou est hors des classes 1 à 7 (compta/preuves/ligne-fec.js) : elle pourrait être une sortie, aucune preuve d'absence de cession (relecture du lot A-5a-1c2, GRAVE)",
       "ligne-fec-illisible": "élément du FEC de l'exercice qui n'est pas une ligne lisible (null, texte, nombre ; lot A-5a-1e : Proxy, accesseur, champs contradictoires, aux_num qui n'est pas un texte ASCII lisible) : jamais ignoré, aucune preuve d'absence de cession (relecture du lot A-5a-1c2)",
       "banque-ligne-illisible": "élément des lignes de banque qui n'est pas une ligne (null, texte, nombre) : jamais ignoré, aucune preuve d'absence de cession (relecture du lot A-5a-1c2)",
-      "banque-non-complete": "complétude des relevés de banque de l'exercice non prouvée (indicateur banqueComplete absent : l'appelant ne le donne que si le jeu « releves » de l'exercice est complet) : des lignes absentes ne prouvent pas l'absence de crédit (relecture du lot A-5a-1c2, MOYEN)",
+      "banque-non-complete": "complétude des relevés de banque de l'exercice non prouvée (indicateur banqueComplete absent : fin-lmnp.js ne le donne que si le jeu « releves » de l'exercice est complet et si, lot A23a, les lignes de banque de chaque compte ont pour somme la variation de son solde, completude.js › banqueDuJeu) : des lignes absentes ne prouvent pas l'absence de crédit (relecture du lot A-5a-1c2, MOYEN)",
       "banque-ligne-non-datee": "crédit de banque non daté (date absente ou illisible, format AAAA-MM-JJ attendu) : impossible de dire s'il est de l'exercice, aucune preuve d'absence de cession",
       "acte-absent": "sortie d'actif sans acte déclaré pour l'exercice (config/fin-lmnp.json › cessions.actes)",
       "acte-non-lu": "acte déclaré pour l'exercice mais pas encore lu par programme (lecteur à coder avec la 1re pièce réelle)",
       "creance-sur-cession": "ligne du FEC de l'exercice (quel que soit son journal) sur un compte de créance sur cession (cessions.comptes_creance_cession : 462, 465), même sans autre écriture de sortie : cession possible, à prouver par son acte (lot A-5a-1e)",
-      "fec-non-complet": "complétude du FEC de l'exercice non prouvée (indicateur fecComplet absent : l'appelant ne le donne que si le FEC de l'exercice est prouvé complet ; aucun contrôle de complétude du FEC n'existe encore dans le code, le nombre de faits égal aux lignes du jeu prouve seulement que le fichier reçu est rangé en entier) : un FEC partiel, par exemple d'à-nouveaux seuls, ne prouve pas l'absence de cession (lot A-5a-1e, MOYEN de la relecture du lot A-5a-1d2)",
+      "fec-non-complet": "complétude du FEC de l'exercice non prouvée (lot A23a : contrôle compta/preuves/fec-complet.js, acquisitions.completude.fec ; fecComplet absent ou différent de true) : un FEC partiel, par exemple d'à-nouveaux seuls, ne prouve pas l'absence de cession (lot A-5a-1e, MOYEN de la relecture du lot A-5a-1d2)",
       "diminution-lue-sans-sortie": "la liasse déposée imprime une cession ou une diminution d'immobilisation alors qu'aucune sortie n'est trouvée"
     }
   },
@@ -444,8 +444,25 @@
         "biens_source": "Sources de config/intermediaires.json à faits.bien (étape 3 du plan, TENUE le 20/12/2026), rattachées au bien par leur champ bien (« Le Havre », « Montévrain », « Courbevoie », « Arles ») : comptes rendus exigés. Saint-Maurice : aucune source de gérant et aucune pièce lue qui prouve l'absence de gérant (le champ gestion de config/lmnp.json n'a pas de pièce) : non déclaré, donc comptes rendus « à prouver » (aucun « sans gérant » sans source)."
       },
       "fec": {
-        "prouve": false,
-        "pourquoi": "Lot A-5a-4 : aucune preuve programmée que le FEC de l'exercice est complet. Le jeu « fec » prouve seulement que le fichier reçu est rangé en entier (nombre de faits = lignes du jeu, débit total = crédit total) ; la complétude des écritures se prouverait par l'égalité de toutes les cases de la liasse déposée (2033-A à C, dont les augmentations d'immobilisations) au FEC, juge des lots 28-29 encore « juge-a-verifier » / « correspondance-a-verifier ». fecComplet reste absent (fec-non-complet)."
+        "version": "fec-complet-1",
+        "regle": "Lot A23a (compta/preuves/fec-complet.js) : complet seulement si, sur le jeu « fec » rangé en entier, chaque ligne est lisible et datée de l'exercice, les numéros d'écriture vont de 1 à N sans trou (pour le fichier ou pour chaque journal, un numéro = un journal et une date), chaque écriture est équilibrée, l'ouverture est prouvée égale à la clôture de l'an dernier, et chaque case de la liasse lue par le juge (2033-A, 2033-B jusqu'au résultat, 2033-C) est égale à l'euro à la case calculée sur le FEC.",
+        "source": "BOI-CF-IOR-60-40-20 du 07/06/2017, § 40, 50 et 100 (lu le 22/12/2026)",
+        "limite": "Preuve par la suite des numéros et par l'égalité à l'euro de chaque case de la liasse. Ne se verraient pas, seulement si ce sont les dernières écritures du fichier : des écritures de quelques centimes perdues dans l'arrondi, des écritures qui s'annulent entre elles quel que soit leur montant, ou une écriture entre deux comptes de la même case (par exemple de 771 à 775). « Égal par case » ne prouve pas chaque compte. Le dépôt de la liasse est contrôlé à part, par son accusé.",
+        "raisons": {
+          "fec-absent": "exercice ou FEC absent, ou FEC sans ligne",
+          "ligne-illisible": "ligne du FEC que la lecture stricte refuse (compta/preuves/ligne-fec.js)",
+          "ligne-hors-exercice": "ligne datée hors de l'exercice",
+          "numero-illisible": "numéro d'écriture absent ou qui n'est pas un entier écrit sans zéro devant",
+          "numero-manquant": "la suite des numéros ne va pas de 1 à N sans trou, ni pour le fichier ni pour chaque journal : une écriture peut manquer",
+          "numero-en-double": "un même numéro porte deux dates, ou deux journaux dans une suite unique",
+          "ecriture-desequilibree": "une écriture dont le débit est différent du crédit : une ligne peut manquer",
+          "ouverture-non-prouvee": "ouverture non prouvée égale à la clôture de l'an dernier (acquisitions.ouverture_prouvee)",
+          "compte-sans-case": "un compte soldé n'a aucune case dans config/liasse_is.json",
+          "cloture-non-lue": "une page ou une case de la liasse n'est pas lue : elle n'est jamais prise pour égale",
+          "cloture-differente": "une case de la liasse diffère à l'euro de la case calculée sur le FEC : des écritures peuvent manquer",
+          "liasse-plus-recente": "l'appli connaît une liasse plus récente que celle lue par le juge : l'ancienne ne prouve plus rien",
+          "controle-en-panne": "entrée ou règle illisible : le contrôle n'a pas pu se faire"
+        }
       }
     },
     "comptes_en_cours": [
@@ -701,7 +718,7 @@
       "quote-part-non-fournie": "liste des biens à quote-part non prouvée non fournie au calcul (config/intermediaires.json › piecesBiens.quotePartAProuver) : jamais une liste vide par défaut",
       "ligne-debit-et-credit": "ligne d'un compte 20/21 portant à la fois un débit et un crédit non nuls (même égaux) : listée à prouver, jamais ignorée",
       "entree-illisible": "entrée du calcul (appel lui-même, FEC, journaux d'ouverture, biens, quote-part, actes, pièces, liens, lignes de banque ou faits des gérants) illisible : accesseur, Proxy ou objet non simple ; lue une seule fois, rien n'est prouvé, aucun compte égal (lot A-5a-2a1b : Proxy révoqué compris, reconnu avant toute lecture, jamais TypeError)",
-      "fec-non-complet": "complétude du FEC de l'exercice non prouvée (fecComplet absent ou différent de true ; même règle que compta/preuves/cessions.js) : un FEC partiel ne prouve ni la liste des acquisitions ni « aucune acquisition » ; aucun compte égal (lot A-5a-2a1b)",
+      "fec-non-complet": "complétude du FEC de l'exercice non prouvée (lot A23a : contrôle compta/preuves/fec-complet.js, completude.fec ; fecComplet absent ou différent de true ; même règle que compta/preuves/cessions.js) : un FEC partiel ne prouve ni la liste des acquisitions ni « aucune acquisition » ; aucun compte égal (lot A-5a-2a1b)",
       "ligne-ressemble-a-nouveau": "ligne d'un journal non déclaré d'ouverture dont le code de journal ou le libellé ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau, indice seulement) : peut-être un à-nouveau, jamais pris pour un achat prouvé (lot A-5a-2a1b)",
       "terrain-ligne-sans-bien": "une autre ligne 211 de l'exercice n'a pas de bien lu : elle peut appartenir à ce bien, la somme des débits terrain du bien n'est pas comparable à acte × part (lot A-5a-2a1b)",
       "paiement-gerant-non-controle": "fait du gérant relié non contrôlé par le solde imprimé (controlee différent de true), ou pas une dépense (classe), ou pas un débit (sens) : il ne prouve pas le paiement",

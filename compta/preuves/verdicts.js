@@ -12,7 +12,9 @@
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
 import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
 
-export const VERSION_VERDICTS = 'verdicts-1';
+// verdicts-2 (lot A-16) : champs ajoutés pour le jeu « classement » : montant_ocr et biens (reliee), domaines (reliee, perso),
+// contrepartie (annule) ; un seul calcul : le classement lit ces champs, jamais les pièces
+export const VERSION_VERDICTS = 'verdicts-2';
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
 export const ANNULE_J = 10;
 /** mots qui ne désignent pas un marchand (carte, prélèvement, virement…) */
@@ -49,15 +51,17 @@ export function jugerLignes(lignes, liens, pieces) {
     const ps = versLigne.get(l.id) || [];
     if (ps.length) {
       const cles = ps.map((p) => p.cle), autres = ps.filter((p) => p.domaine !== 'lmnp');
-      if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles };
-      if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles };
+      const domaines = [...new Set(ps.map((p) => String(p.domaine)))].sort();
+      // A-16 : montant_ocr = au moins une pièce dont le montant n'est lu que par OCR (lot 18), jamais vérifié sur son texte
+      if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => p.montant_verifie !== true), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
+      if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles, domaines };
       return { ligne: l.id, verdict: 'a-prouver', raison: `pièces de domaines différents reliées à la ligne (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
     }
     if (l.montant !== 0 && !virement(l)) {
       const c = contreparties(l);
       if (c.length === 1 && contreparties(c[0]).length === 1 && contreparties(c[0])[0] === l) {
         const [d, r] = l.montant < 0 ? [l, c[0]] : [c[0], l];
-        return { ligne: l.id, verdict: 'annule', raison: `achat du ${d.date} remboursé le ${r.date} (${euros(l.montant)}, même marchand, même compte) : solde nul`, pieces: [] };
+        return { ligne: l.id, verdict: 'annule', raison: `achat du ${d.date} remboursé le ${r.date} (${euros(l.montant)}, même marchand, même compte) : solde nul`, pieces: [], contrepartie: c[0].id };
       }
     }
     // pièces au montant (signe opposé) dont la fenêtre −10/+60 (+90 avis d'impôt) contient la ligne, non reliées

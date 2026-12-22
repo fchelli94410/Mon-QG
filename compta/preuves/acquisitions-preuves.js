@@ -5,10 +5,12 @@
 //  - ouverture de l'exercice : compta/preuves/a-nouveaux.js sur le FEC, les règles du bilan, le FEC et la 2033-A de l'an dernier ;
 //  - ouverturePrise (M3) : ouverture prouvée égale à la clôture de l'an dernier seulement sans compte « jugé par case »
 //    (compteurs.juges_par_case = 0) : un compte jugé par sa case seule peut cacher un à-nouveau compensé dans la case.
+//  - FEC complet (lot A23a) : compta/preuves/fec-complet.js, sur le FEC, l'ouverture ci-dessus et les pages de la liasse du juge.
 // Rien n'est deviné : preuve absente ou illisible = date null, ouverture non prouvée (« à prouver »).
 import { createRequire } from 'node:module';
 import { relevesJusquau, comptesRendusJusquau } from './completude.js';
 import { aNouveauxLmnp } from './a-nouveaux.js';
+import { fecComplet } from './fec-complet.js';
 
 const req = createRequire(import.meta.url);
 const CFG_ALL = req('../../config/fin-lmnp.json');
@@ -29,9 +31,10 @@ export function ouverturePrise(o, an, cfg) {
 /**
  * Entrées des acquisitions recalculées depuis les preuves. Jamais d'exception : preuves illisibles = tout « à prouver ».
  * @param {any} p { releves: valeur du jeu « releves », gerants: { id: valeur du jeu }, sources: sources de gérant (config), biens: ids des
- *   biens de l'entité, declarations: déclarations par bien, ouverture: { reglesBilan, fecPrec, pagePrec }, suivis?: comptes suivis (tests) }
+ *   biens de l'entité, declarations: déclarations par bien, ouverture: { reglesBilan, fecPrec, pagePrec },
+ *   fec: { pages: pages du juge de l'exercice, regles: config/liasse_is.json, plusRecentes: liasses plus récentes connues }, suivis?: comptes suivis (tests) }
  * @param {{ an: number, fec: any[] | null, journauxOuverture: any }} e
- * @returns {{ relevesCompletsJusquau: string | null, comptesRendusCompletsJusquau: string | null, sansGerant: boolean, ouverture: any, completude: any }}
+ * @returns {{ relevesCompletsJusquau: string | null, comptesRendusCompletsJusquau: string | null, sansGerant: boolean, ouverture: any, fecComplet: boolean, completude: any }}
  */
 export function entreesDesPreuves(p, { an, fec, journauxOuverture }) {
   const q = p && typeof p === 'object' && !Array.isArray(p) ? p : {};
@@ -41,5 +44,8 @@ export function entreesDesPreuves(p, { an, fec, journauxOuverture }) {
   let ouverture = null;
   try { ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan: Array.isArray(o.reglesBilan) ? o.reglesBilan : [], fecPrec: o.fecPrec ?? null, pagePrec: o.pagePrec ?? null }); }
   catch { ouverture = null; }
-  return { relevesCompletsJusquau: rel.date, comptesRendusCompletsJusquau: cr.date, sansGerant: cr.sans_gerant === true, ouverture, completude: { releves: rel, comptes_rendus: cr } };
+  /** @type {any} */ let f = {};
+  try { f = q.fec && typeof q.fec === 'object' ? { pages: q.fec.pages, regles: q.fec.regles, plusRecentes: q.fec.plusRecentes } : {}; } catch { f = {}; } // illisible : non complet
+  const fc = fecComplet({ an, fec, journauxOuverture, ouvertureProuvee: ouverturePrise(ouverture, an, CFG_ALL.acquisitions).prouve, pages: f.pages ?? null, regles: f.regles ?? null, plusRecentes: f.plusRecentes });
+  return { relevesCompletsJusquau: rel.date, comptesRendusCompletsJusquau: cr.date, sansGerant: cr.sans_gerant === true, ouverture, fecComplet: fc.complet, completude: { releves: rel, comptes_rendus: cr, fec: fc } };
 }
