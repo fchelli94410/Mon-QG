@@ -3,8 +3,10 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
+import { centimesIS } from '../../api/_liasse_is.js';
+import { arrondiEuro } from '../preuves/liasse.js';
 import { contexteInterets, preuveInterets, soldeInterets, interetsImprimes } from './interets-entite.js';
-export const VERSION_INVENTAIRE = 'inventaire-entite-16'; // lot FCI-B3-78a-2b-2 : plus-value de l'appli (plusValueAppli) ; avant : lots FCI-B3-78a-2a-1/-2 : écriture de l'appli (appli) des pièces ICNE et intérêts CC prouvées
+export const VERSION_INVENTAIRE = 'inventaire-entite-17'; // lot FCI-32ter-1 : à-nouveaux comparés au bilan 2033-A N-1 du cabinet ; // lot FCI-B3-78a-2b-2 : plus-value de l'appli (plusValueAppli) ; avant : lots FCI-B3-78a-2a-1/-2 : écriture de l'appli (appli) des pièces ICNE et intérêts CC prouvées
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -69,10 +71,10 @@ export const RAISONS_INVENTAIRE = {
  * @typedef {{ doc: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number, valeur?: string, quantite?: string }[], manquantes: string[] }} Titres
  * @typedef {{ doc: string | null, moinsValues: number | null, cessions: { cle: string, date: string | null, isin: string, brut: number, gain: number }[], manquantes: string[] }} Cessions
  * @typedef {{ cle: string, compte: string, general: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
- * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, totauxGl?: Record<string, { debit: number, credit: number, solde: number, lib?: string }> | null, conventions?: Convention[] | { horsControle: number } | null, cessions?: Cessions | null,
+ * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, liasseN1?: any, reglesLiasse?: any, totauxGl?: Record<string, { debit: number, credit: number, solde: number, lib?: string }> | null, conventions?: Convention[] | { horsControle: number } | null, cessions?: Cessions | null,
  *   cfg: { journaux: string[], rubriques: Rubrique[], aNouveaux?: { journal: string, resultat: { benefice: string, perte: string }, source: string } } }} d
  */
-export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null, conventions = null, cessions = null }) {
+export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null, conventions = null, cessions = null, liasseN1 = undefined, reglesLiasse = null }) {
   /** @type {string[]} */ const erreurs = [];
   if (refus) erreurs.push(`${refus} écriture(s) du grand livre refusée(s) par le lecteur`);
   if (ecartsGl) erreurs.push(`${ecartsGl} compte(s) du grand livre : Σ des écritures ≠ total imprimé`);
@@ -144,7 +146,9 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
   /** @type {any} */ const cfgAn = /** @type {any} */ (cfg).aNouveaux;
-  const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn, lu) : null;
+  // lot FCI-32ter-1 : bilan 2033-A N-1 du cabinet comparé (liasseN1 undefined = réglage absent, pas de comparaison)
+  const liasse = cfgAn && liasseN1 !== undefined ? liasseN1Entite(fecN1, liasseN1, reglesLiasse, cfgAn) : null;
+  const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn, lu, liasse) : null;
   if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
   /** @type {any} */ const cfgSoldes = /** @type {any} */ (cfg).soldes;
   const rubTitres = /** @type {any} */ (cfg.rubriques.find((r) => r.preuve && r.preuve.type === 'titres'));
@@ -155,6 +159,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     horsRubrique: sortie.filter((p) => !p.rubriques.length).length, ouverture: sortie.filter((p) => p.rubriques.length && p.date === ouverture).length,
     ouvertureConformes: sortie.filter((p) => p.rubriques.length && p.date === ouverture && p.fecN1 && p.fecN1.conforme).length,
     ...(aNouveaux ? { aNouveaux: aNouveaux.comptes.length, aNouveauxConformes: aNouveaux.comptes.filter((c) => c.conforme).length } : {}),
+    ...(liasse ? { liasseN1: liasse.lue ? 1 : 0, ...Object.fromEntries(Object.entries(/** @type {Record<string, number>} */ (liasse.compteurs)).map(([k, v]) => [`liasse${k[0].toUpperCase()}${k.slice(1)}`, v])) } : {}),
     ...(soldes ? { soldes: soldes.length, soldesProuves: soldes.filter((x) => x.statut === 'prouvee').length, soldesNonRetenus: soldes.filter((x) => x.solde === null).length, soldesSansStatut: soldes.filter((x) => !x.statut).length } : {}),
   };
   const titresAppli = rubTitres && rubTitres.preuve.fraisAppli ? titresAppliDe(an, titres) : null;
@@ -169,7 +174,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     const total = plusValueAppli.paires.reduce((s, x) => s + x.montant, 0);
     if (constat.length && constat.reduce((s, p) => s + p.lignes.reduce((t, l) => t + l.debit, 0), 0) === total) for (const p of constat) /** @type {any} */ (p).couverte = 'plus-value';
   }
-  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(soldes ? { soldes } : {}), ...(titresAppli ? { titresAppli } : {}), ...(plusValueAppli ? { plusValueAppli } : {}) };
+  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(liasse ? { liasseN1: { lue: liasse.lue, raison: liasse.raison, cases: liasse.cases, non_classes: liasse.nonClasses || [] } } : {}), ...(soldes ? { soldes } : {}), ...(titresAppli ? { titresAppli } : {}), ...(plusValueAppli ? { plusValueAppli } : {}) };
 }
 
 /**
@@ -494,7 +499,8 @@ function conformiteN1(an, pieces, ouverture, fec, journaux) {
  * @param {number} an @param {Ecriture[]} ecritures @param {LigneFec[] | null} fec @param {{ journal: string, resultat: { benefice: string, perte: string } }} cfg @param {Set<string> | null} [lus] comptes au total lu
  * @returns {{ erreur?: string, comptes: { compte: string, statut: string, conforme: boolean, raisons: string[] }[] }}
  */
-function aNouveauxEntite(an, ecritures, fec, cfg, lus = null) {
+/** @param {number} an @param {any[]} ecritures @param {any} fec @param {any} cfg @param {Set<string> | null} [lus] @param {any} [liasse] */
+function aNouveauxEntite(an, ecritures, fec, cfg, lus = null, liasse = null) {
   if (!fec) return { erreur: 'FEC de l\'exercice précédent absent ou incomplet : à-nouveaux non comparés', comptes: [] };
   const lignesAn = ecritures.filter((e) => e.journal === cfg.journal);
   /** @type {Map<string, number>} */ const solde = new Map(), lu = new Map();
@@ -527,5 +533,70 @@ function aNouveauxEntite(an, ecritures, fec, cfg, lus = null) {
     const conforme = !raisons.length;
     return { compte: c, statut: 'a-prouver', conforme, raisons: conforme ? [RAISONS_INVENTAIRE.anConforme] : raisons };
   });
+  // lot FCI-32ter-1 : raison « liasse N-1 » ; plusieurs à-nouveaux dans une même case = « jugé par la case »
+  if (liasse) {
+    const cas = comptes.map((x) => caseLiasse(liasse, x.compte === rc ? '__resultat__' : [...(generaux.get(x.compte) || new Set([x.compte]))]));
+    /** @type {Record<string, number>} */ const n = {};
+    for (const k of cas) if (k.case) n[k.case] = (n[k.case] || 0) + 1;
+    comptes.forEach((x, i) => { /** @type {any} */ (x).liasse = raisonLiasse(liasse, cas[i], n); });
+  }
   return { comptes };
+}
+
+// Lot FCI-32ter-1 (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B2-32ter-1.md v2 § 3 d et § 6) : bilan 2033-A N-1 de
+// l'appli = clôture avant répartition du FEC N-1 (tous les comptes généraux, résultat compris par 6/7 → case 136) passée aux cases par
+// api/_liasse_is.js › centimesIS (source unique du module de liasse), arrondie à l'euro (compta/preuves/liasse.js › arrondiEuro),
+// comparée case par case aux cases 2033-A lues de la plaquette N-1 du cabinet (jeu liasse-<entité> N-1). Comparaison à un papier du
+// cabinet : aucune preuve (statuts inchangés). PCG art. 112-2. Liste fermée des états de case : egale, zero, ecart, non-lue, non-comparee.
+const BLOQUE_2033A = [/plaquette de l'exercice absente/, /deux plaquettes rangées/, /faits de la plaquette incomplets/, /formulaire 2033-A :/, /aucune valeur imprimée lue/, /total du bilan non lu sur 2033-A/];
+const DONT_2033A = ['169', '199']; // cases « dont » de la 2033-A : comparées aux « dont » de centimesIS (dontA)
+// cases lues que centimesIS ne calcule pas (relecture du plan v2, MOYEN 1) : jamais un écart, « non comparée »
+const HORS_CALCUL_2033A = ['131', '182', '184', '193', '195', '197'];
+
+/** @param {any[] | null} fec lignes du FEC N-1 @param {any} liasse jeu liasse-<entité> N-1 (valeur) ou null @param {any} regles config/liasse_is.json @param {any} cfgAn */
+export function liasseN1Entite(fec, liasse, regles, cfgAn) {
+  if (!fec) return { lue: false, raison: 'FEC de l\'exercice précédent absent', cases: [], parGeneral: {}, compteurs: {} };
+  if (!liasse) return { lue: false, raison: 'plaquette de l\'exercice précédent non rangée', cases: [], parGeneral: {}, compteurs: {} };
+  const bloque = (liasse.a_prouver || []).filter((/** @type {string} */ r) => BLOQUE_2033A.some((re) => re.test(r)));
+  if (bloque.length) return { lue: false, raison: bloque.join(' ; '), cases: [], parGeneral: {}, compteurs: {} };
+  /** @type {Record<string, { debit: number, credit: number, lib: string }>} */ const comptes = {};
+  for (const f of fec) { const g = String(f.general); comptes[g] = comptes[g] || { debit: 0, credit: 0, lib: '' }; comptes[g].debit += f.solde; }
+  const r = centimesIS(comptes, regles);
+  /** @type {Record<string, string>} */ const parGeneral = {};
+  for (const [k, l] of Object.entries(r.details.bilan)) for (const x of /** @type {any[]} */ (l)) parGeneral[x.num] = k;
+  for (const k of [cfgAn.resultat.benefice, cfgAn.resultat.perte]) if (!parGeneral[k]) parGeneral[k] = '136';
+  /** @type {any[]} */ const cases = [];
+  const vus = new Set();
+  for (const [ref, c] of Object.entries(liasse.cases || {})) {
+    if (!ref.startsWith('2033-A|') || c.type !== 'montant') continue;
+    const k = ref.slice(7); vus.add(k);
+    if (HORS_CALCUL_2033A.includes(k)) { cases.push({ case: k, etat: 'non-comparee', liasse: c.etat === 'imprime' && Number.isInteger(c.centimes) ? arrondiEuro(c.centimes) : null, appli: null }); continue; }
+    const appliC = DONT_2033A.includes(k) ? r.dontA[k] : r.A[k];
+    const app = arrondiEuro(appliC || 0);
+    if (c.etat !== 'imprime' && c.etat !== 'vide-ancre') { cases.push({ case: k, etat: 'non-lue', liasse: null, appli: app }); continue; }
+    const lu = c.etat === 'imprime' && Number.isInteger(c.centimes) ? arrondiEuro(c.centimes) : c.etat === 'vide-ancre' ? 0 : null;
+    if (lu === null) { cases.push({ case: k, etat: 'non-lue', liasse: null, appli: app }); continue; }
+    cases.push({ case: k, etat: lu !== app ? 'ecart' : app === 0 ? 'zero' : 'egale', liasse: lu, appli: app });
+  }
+  for (const [k, v] of Object.entries(r.A)) if (!vus.has(k) && v) cases.push({ case: k, etat: 'non-comparee', liasse: null, appli: arrondiEuro(v) });
+  const n = (/** @type {string} */ e) => cases.filter((x) => x.etat === e).length;
+  return { lue: true, raison: null, cases, parGeneral, nonClasses: r.nonClasses.bilan.map((/** @type {any} */ x) => x.num),
+    compteurs: { egales: n('egale'), zero: n('zero'), ecarts: n('ecart'), nonLues: n('non-lue'), nonComparees: n('non-comparee') } };
+}
+
+/** case 2033-A d'un à-nouveau (ou raison sans case) @param {any} liasse @param {string[] | '__resultat__'} generaux */
+function caseLiasse(liasse, generaux) {
+  if (!liasse.lue) return { case: null, raison: `liasse N-1 non lue : ${liasse.raison}` };
+  const ks = generaux === '__resultat__' ? ['136'] : [...new Set(generaux.map((g) => liasse.parGeneral[g]).filter(Boolean))];
+  if (ks.length === 1) return { case: ks[0], raison: null };
+  return { case: null, raison: generaux !== '__resultat__' && generaux.some((g) => (liasse.nonClasses || []).includes(g)) ? 'liasse N-1 : compte non classé dans une case du bilan' : 'liasse N-1 : aucune case unique pour ce compte (solde nul au FEC N-1 ou plusieurs cases)' };
+}
+
+/** raison « liasse N-1 » d'un à-nouveau @param {any} liasse @param {{ case: string | null, raison: string | null }} k @param {Record<string, number>} n à-nouveaux par case */
+function raisonLiasse(liasse, k, n) {
+  if (!k.case) return /** @type {string} */ (k.raison);
+  const c = liasse.cases.find((/** @type {any} */ x) => x.case === k.case);
+  if (!c) return `liasse N-1 : case ${k.case} absente de la plaquette lue`;
+  const par = (n[k.case] || 0) > 1 ? ` (jugé par la case, ${n[k.case]} comptes)` : '';
+  return c.etat === 'egale' || c.etat === 'zero' ? `liasse N-1 : case ${k.case} égale à l'euro${par}` : c.etat === 'ecart' ? `liasse N-1 : écart sur la case ${k.case}${par}` : `liasse N-1 : case ${k.case} ${c.etat === 'non-lue' ? 'non lue' : 'non comparée'}`;
 }

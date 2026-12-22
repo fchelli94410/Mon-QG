@@ -161,7 +161,7 @@ export default async function handler(req, res) {
     if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
     if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     // lot C1 : pièces d'une entité (grand livre du cabinet, relevé annuel de DAT) en faits ; comptes seulement
-    if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req)));
+    if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req), { precedente: u.get('precedente') === '1' }));
     // lot base 2 : FEC rangé en faits (ajout seul) ; comptes seulement
     if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an')), u.get('entite') ? { entite: String(u.get('entite')) } : {}));
     // lot base 3 : exports d'une plateforme de l'exercice rangés en faits, jeu comparé au FEC ; comptes seulement

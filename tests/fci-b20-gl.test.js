@@ -10,7 +10,7 @@ import { reglagesPiece } from '../api/_compta_faits_entite.js';
 const J = createRequire(import.meta.url)('../config/journal-entites.json');
 
 test('B20-1 : réglage FCI : grand livre seul, motif sans nom, exercice dans le nom ; CHELSY inchangé', () => {
-  assert.deepEqual(Object.keys(J.pieces.FCI).sort(), ['gl', 'racine']);
+  assert.deepEqual(Object.keys(J.pieces.FCI).sort(), ['gl', 'liasse_precedente', 'racine'], 'lot FCI-32ter-1 : plaquette N-1');
   assert.ok(J.fec.FCI.journal === undefined && J.entites.FCI, 'lot FCI-B3-78a-1b : FCI a son journal (étape « pièces et journal ») ; grand livre et inventaire gardés par charger.mjs');
   assert.ok(!('journal' in J.fec.CHELSY), 'CHELSY inchangé');
   const r = reglagesPiece('FCI', 2025, 'gl');
@@ -26,7 +26,7 @@ const passage = async (reponses, fec = { ok: true, deja: true, lignes: 9 }, fecs
   const { rangerGrandLivre } = await import('../compta/preuves/charger.mjs');
   const logs = [], appels = [];
   let i = 0;
-  const appel = async (q, corps) => { if (/op=fecfaits/.test(q)) { fecs.push(q); return fec; } appels.push(q); return reponses[Math.min(i++, reponses.length - 1)]; };
+  const appel = async (q, corps) => { if (/op=fecfaits/.test(q)) { fecs.push(q); return fec; } if (/precedente=1/.test(q)) return { ok: true, deja: true, pieces: 1, faits: 1, aProuver: 0 }; appels.push(q); return reponses[Math.min(i++, reponses.length - 1)]; };
   const ecarts = await rangerGrandLivre(2025, 'FCI', appel, (m) => logs.push(m));
   return { ecarts, logs, appels, fecs };
 };

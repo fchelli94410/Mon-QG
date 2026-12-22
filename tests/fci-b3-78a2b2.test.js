@@ -31,7 +31,7 @@ test('78a-2b-2-1 : paire unique → plusValueAppli lu, montant = gain + frais ; 
   assert.deepEqual(r.plusValueAppli, { lu: true, paires: [PAIRE] });
   assert.equal(r.pieces.find((p) => p.piece === 'K').couverte, 'plus-value');
   assert.equal(r.soldes.find((x) => x.compte === P).statut, 'prouvee');
-  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-16');
+  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-17');
 });
 
 test('78a-2b-2-2 : deux achats candidats (frais différents) → à prouver, jamais un choix ; preuve du solde aussi', () => {

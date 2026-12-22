@@ -140,6 +140,8 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
     log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
   }
   const { rangerPieces } = await import('./pieces-entite.mjs');
+  // lot FCI-32ter-1 : plaquette N-1 rangée avant l'inventaire (à-nouveaux comparés au bilan 2033-A N-1) ; panne = rouge, pièce absente = « à prouver »
+  if (J.pieces[entite].liasse_precedente && await rangerPieces(an - 1, entite, 'liasse', (q, corps) => appel(`${q}&precedente=1`, corps), log)) { log(`ÉCART plaquette ${entite} ${an - 1} : non rangée`); return 1; }
   /** @type {any} */ let dernier = null;
   const c = await rangerPieces(an, entite, 'gl', async (q, corps) => (dernier = await appel(q, corps)), log);
   if (c || !dernier || !dernier.ok) { log(`ÉCART grand livre ${entite} ${an} : non rangé`); return 1; }
@@ -158,6 +160,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   if (C.entites[entite].inventaire.aNouveaux) {
     if (k.aNouveaux === undefined) { log(`ÉCART à-nouveaux ${entite} ${an} : non comparés`); return 1; }
     log(`à-nouveaux ${entite} ${an} : ${k.aNouveaux} comptes, ${k.aNouveauxConformes} conformes au FEC ${an - 1}, ${k.aNouveaux - k.aNouveauxConformes} avec écart ou raison ; tous à prouver`);
+    if (k.liasseN1 !== undefined) log(k.liasseN1 ? `liasse ${an - 1} (2033-A) : ${k.liasseEgales} case(s) égale(s) à l'euro, ${k.liasseZero} à zéro des deux côtés, ${k.liasseEcarts} écart(s), ${k.liasseNonLues} non lue(s), ${k.liasseNonComparees} non comparée(s)` : `liasse ${an - 1} (2033-A) : non lue (${sansChiffre(String(inv.liasseN1 && inv.liasseN1.raison))})`);
   }
   // lot FCI-B2-3-2 : statut de chaque solde de l'exigence 32 quater si le réglage le demande ; compteurs absents ou solde sans statut = rouge
   if (C.entites[entite].inventaire.soldes) {
