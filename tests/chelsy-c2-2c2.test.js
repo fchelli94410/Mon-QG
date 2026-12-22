@@ -34,7 +34,7 @@ test('C2-2c2-1 : aucune opération, plaquette à 0 : 35 cases justes à 0 ; plaq
   for (const id of [...CIII, ...DIB]) assert.equal(c[id].appli, 0);
   const sans = run(journal([OUV]), plaquette(true));
   for (const id of [...CIII, ...DIB]) assert.notEqual(sans[id].statut, 'juste', id);
-  for (const id of ['2033-D|780', '2033-D|982', '2033-D|860', '2033-D|374', '2033-D|378', '2033-D|690']) assert.equal(c[id].statut, 'a-prouver', id);
+  for (const id of ['2033-D|780', '2033-D|982', '2033-D|860', '2033-D|397', '2033-D|398', '2033-D|690', '2033-D|374', '2033-D|378']) assert.equal(c[id].statut, 'a-prouver', id);
 });
 
 test('C2-2c2-2 : chaque préfixe par la balance, un statut du journal ou une alternative : cadre(s) à prouver', () => {

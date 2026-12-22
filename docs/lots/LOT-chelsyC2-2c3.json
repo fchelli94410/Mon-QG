@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2c3",
+  "objet": "cases de la liasse IS prouvées à zéro une à une par l'absence de compte",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2c3b22ad8199a4f9c626946fd7c8a6a33b959aa1",
+  "relu": "61584e4c5425138b09a598dbcf8af9d2050aaca4",
+  "rapport": "docs/lots/LOT-chelsyC2-2c3-relecture.md",
+  "rapport_sha256": "49261ea3890f9865e4e5fdf2328c81d96a60039fccd9b210d21f160a5051bb88"
+}

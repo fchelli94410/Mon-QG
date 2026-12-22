@@ -13,7 +13,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-9'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-10'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
@@ -53,7 +53,9 @@ const ANNEXE = (/** @type {{ formulaire: string, cadre: string }} */ lc) => (lc.
 const CADRE_VA = 'Valeur ajoutée';
 // lot C2-2c2 : cadres prouvés à 0 par l'absence d'opération (config/liasse_is.json › zero_prouve)
 const ZP = /** @type {{ formulaire: string, cadre: string, cessions?: boolean, p: string[], raison: string }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cadres || []);
-const zpDe = (/** @type {{ formulaire: string, cadre: string }} */ lc) => ZP.find((z) => z.formulaire === lc.formulaire && z.cadre === lc.cadre) || null;
+// lot C2-2c3 : cases une à une prouvées à 0 par l'absence de tout compte de leurs préfixes (config/liasse_is.json › zero_prouve › cases)
+const ZPC = /** @type {{ formulaire: string, cases: string[], p: string[], raison: string }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cases || []);
+const zpDe = (/** @type {{ formulaire: string, cadre: string, case?: string }} */ lc) => ZP.find((z) => z.formulaire === lc.formulaire && z.cadre === lc.cadre) || ZPC.find((z) => z.formulaire === lc.formulaire && z.cases.includes(String(lc.case))) || null;
 // cases du cadre jamais calculées (117, 128) et leur raison : config/liasse_is.json › valeur_ajoutee › non_calculees
 const NON_CALC_VA = /** @type {Record<string, string>} */ ((req('../../config/liasse_is.json').valeur_ajoutee || {}).non_calculees || {});
 const VA = (/** @type {{ formulaire: string, cadre: string, case?: string }} */ lc) => lc.formulaire === '2033-E' && lc.cadre === CADRE_VA && !(String(lc.case) in NON_CALC_VA);
@@ -198,6 +200,11 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     if (journal && !ecr.length && [...connus].some((n) => /^2/.test(n) || ((cfg.alternatives || {})[n] || []).some((x) => /^2/.test(x)))) m('écritures du journal absentes : mouvements des immobilisations non vus');
     if ([...connus].some((n) => /^27/.test(n)) && [...connus].some((n) => /^76/.test(n))) m('titres immobilisés (27) et produits financiers (76) : distribution ou répartition de fonds (régularisations) possible');
   }
+  // un compte parent d'un préfixe (zéros de fin ôtés, ex. 660000 pour 661) peut le nourrir : il le voit aussi
+  const vu = (/** @type {string} */ n, /** @type {string} */ x) => { const r = n.replace(/0+$/, ''); return n.startsWith(x) || (r.length > 0 && x.startsWith(r)); };
+  for (const z of ZPC) for (const n of connus) if (z.p.some((x) => vu(n, x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), z.raison.replace('{n}', n));
+  // relecture 1 : sans à-nouveaux, un solde ancien de bilan (classes 1 à 5) n'est pas vu : l'absence de compte ne prouve rien
+  if (journal && !ouvertures.length) for (const z of ZPC) if (z.p.some((x) => /^[1-5]/.test(x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), 'à-nouveaux absents du journal : soldes anciens non vus');
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
   const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
   for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));
@@ -206,7 +213,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
   for (const k of Object.keys(ann.D)) calcule.add(idCase('2033-D', k));
   for (const k of Object.keys(va.cases)) calcule.add(idCase('2033-E', k));
   for (const lc of LIASSE_CASES.cases) if (zpDe(lc)) calcule.add(idCase(lc.formulaire, lc.case));
-  /** @type {Map<string, { formulaire: string, cadre: string }>} */ const parId = new Map(LIASSE_CASES.cases.map((x) => [idCase(x.formulaire, x.case), x]));
+  /** @type {Map<string, { formulaire: string, cadre: string, case: string }>} */ const parId = new Map(LIASSE_CASES.cases.map((x) => [idCase(x.formulaire, x.case), x]));
   // case calculée = dans le périmètre 2033-A ou 2033-B cadre A ET classée par une règle, un compte ou un total ; toute autre case est
   // « a-prouver » sans valeur (R6) et un total qui la lit l'est aussi (R2) : jamais lue pour 0
   const estCalculee = (/** @type {string} */ id) => { const lc = parId.get(id); return !!lc && calcule.has(id) && (lc.formulaire === '2033-A' || (lc.formulaire === '2033-B' && lc.cadre.startsWith('A')) || ANNEXE(lc) || VA(lc) || !!zpDe(lc)); };

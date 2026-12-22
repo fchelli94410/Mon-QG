@@ -45,7 +45,8 @@ test('C2-2b1b-1 : tout prouvé et égal = juste ; case sans compte imprimée 0 =
 test('C2-2b1b-2 : cases qui attendent l\'IS toujours à prouver ; cases sans règle, cadre B, C, D, E, 2065 à prouver sans valeur', () => {
   const r = run();
   for (const id of ATTEND_IS) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.match(r.cases[id].raison, /IS/); }
-  for (const id of ['2033-A|131', '2033-B|209', '2033-A|094', '2033-B|312', '2033-C|490', '2033-D|870', '2033-E|376', '2065|C1-deficit']) {
+  for (const id of ['2033-A|131', '2033-B|312', // 2033-B 209, 2033-A 094 : zéro prouvé (lot C2-2c3)
+     '2033-C|490', '2033-D|870', '2033-E|376', '2065|C1-deficit']) {
     const c = r.cases[id]; if (!c) continue;
     assert.equal(c.statut, 'a-prouver', id); assert.equal(c.appli, null, id);
   }
@@ -182,8 +183,9 @@ test('C2-2b1b-11 (relecture code, GRAVE) : jamais un 0 par défaut sur un total 
 
 test('C2-2b1b-12 (relecture code 2) : total qui lit une case sans règle = à prouver sans valeur ; demi-euro négatif arrondi loin de zéro ; compte à prouver sans case', () => {
   const r = run();
-  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094']) if (r.cases[id]) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); }
-  for (const id of ['2033-A|098', '2033-A|112']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); assert.match(r.cases[id].raison, /dépend de/); }
+  // 2033-A 066, 086, 094 : zéro prouvé seulement avec des à-nouveaux (lot C2-2c3 ; ce journal n'en a pas) ; 152 de la 2033-E lit 128, jamais calculée
+  for (const id of ['2033-A|066', '2033-A|086', '2033-A|094']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.match(r.cases[id].raison, /à-nouveaux absents/, id); }
+  for (const id of ['2033-A|098', '2033-A|112', '2033-E|152']) { assert.equal(r.cases[id].statut, 'a-prouver', id); assert.equal(r.cases[id].appli, null, id); assert.match(r.cases[id].raison, /dépend de/); }
   // charge 1 200,50 contre produit 900 : résultat −300,50 → −301 (Math.round donnerait −300) // inventé
   const neg = run(journal({ balance: { '613200': b(120050, 0), '512000': b(190000, 120050) } }), plaquette({ ...BON, '2033-B|270': -301 }));
   assert.equal(neg.cases['2033-B|270'].appli, -301); // inventé

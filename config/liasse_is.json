@@ -1158,6 +1158,86 @@
     ],
     "raison": "amortissement dérogatoire possible (compte {n}) : cadre non calculé"
    }
+  ],
+  "_source_cases": "Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant ; 2033-B 260, 997-999 et 2033-D 325, 327, 381, 690-693 retirés après 2 relectures « non » (comptes 658, 616, 645 ou forme juridique non lue) ; 247, 249, 251, 259, 318, 374, 378, 380, 399 retirés après la relecture du lot découpé (comptes parents, lignes « dont », loyers de véhicules, dirigeant de société) ; un compte parent d'un préfixe (zéros de fin ôtés) le voit aussi, 445 TVA, 612 crédit-bail, 661 charges d'intérêts (dont 6615 comptes courants), 628 divers, 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
+  "cases": [
+   {
+    "formulaire": "2033-A",
+    "cases": [
+     "066"
+    ],
+    "p": [
+     "49"
+    ],
+    "raison": "dépréciation possible (compte {n}) : amortissements et provisions des avances versées non calculés"
+   },
+   {
+    "formulaire": "2033-A",
+    "cases": [
+     "086"
+    ],
+    "p": [
+     "59"
+    ],
+    "raison": "dépréciation possible (compte {n}) : amortissements et provisions des disponibilités non calculés"
+   },
+   {
+    "formulaire": "2033-A",
+    "cases": [
+     "094"
+    ],
+    "p": [
+     "486",
+     "49"
+    ],
+    "raison": "charges constatées d'avance ou dépréciation (compte {n}) : amortissements et provisions non calculés"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "209",
+     "215",
+     "217"
+    ],
+    "p": [
+     "70"
+    ],
+    "raison": "chiffre d'affaires (compte {n}) : part à l'export non calculée"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "255",
+     "347",
+     "348"
+    ],
+    "p": [
+     "20",
+     "28",
+     "68"
+    ],
+    "raison": "immobilisation incorporelle, amortissement ou dotation (compte {n}) : détail des dotations non calculé"
+   },
+   {
+    "formulaire": "2033-D",
+    "cases": [
+     "601",
+     "603",
+     "605",
+     "607"
+    ],
+    "p": [
+     "14",
+     "15",
+     "29",
+     "39",
+     "49",
+     "59",
+     "68",
+     "78"
+    ],
+    "raison": "provision, dépréciation ou dotation (compte {n}) : majorations exceptionnelles non calculées"
+   }
   ]
  }
 }
