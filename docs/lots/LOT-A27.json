@@ -1,0 +1,34 @@
+{
+  "lot": "A27",
+  "objet": "Action 27 : dettes à plus d'un an (case 195) lues sur les tableaux de prêt",
+  "auteur": "fil lot A-5c",
+  "relecteur": "agents a17228039110d5771 et af197e4b919101a18",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "06880a3ef22f851582a2cebe0aa97f0ee4bd3c91",
+  "relu": "9b98452574d9213d4fb09aef704bd879fa1edad9",
+  "rapport": "docs/lots/LOT-A27-relecture.md",
+  "rapport_sha256": "95509473d0df9a58a040d8da8f314f76b7e09368a6235199a740949825c86d12",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 27 : case 195 (dettes à plus d'un an) = capital restant dû à plus d'un an des tableaux de prêt au centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA27.test.js ; relecteur : fonction exécutée sur les vrais tableaux, montants égaux à la liste écrite avant le code"
+      },
+      {
+        "demande": "Action 27 : écart avec le cabinet listé",
+        "fait": true,
+        "preuve": "champ ecart_euros et causes prêt par prêt sur la case 195 ; test « écart listé »"
+      },
+      {
+        "demande": "Réussir du premier coup : lister tous les cas sur les vrais papiers et les faire contrôler avant de coder",
+        "fait": true,
+        "preuve": "refaire-zero/attendu-a27.md contrôlé « pro » avant le code ; deux cas ajoutés par le relecteur"
+      }
+    ],
+    "tests": "Suite complète en trois parts : 6 410 réussis, 0 échec ; tests touchés rejoués après le dernier correctif : 0 échec",
+    "retour_arriere": "git revert du lot, puis robot « Classement » ; aucune donnée effacée",
+    "controle_en_ligne": "Après le robot « Classement » : case 195 avec six prêts, total lu et écart égaux à l'attendu"
+  }
+}
