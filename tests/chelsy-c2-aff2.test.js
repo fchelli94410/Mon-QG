@@ -116,3 +116,28 @@ test('AFF2-4 : écriture : euros entiers + « en totalité » → centimes de l\
   r = affectationN1({ an: 2024, cfg: AFF, jur: { pv_affectation: { ...base, sens: 'perte', affectations: [{ libelle: 'report a nouveau', montant: 200000, integrale: true }] } }, ouverture: { 129000: 200040, 110000: -100000 } }); // inventé
   assert.deepEqual(jambes(r), [['129000', 0, 200040], ['110000', 100000, 0], ['119000', 100040, 0]]); // inventé
 });
+
+test('AFF2-5 : relecture 1 (GRAVE, MOYEN) : fin au milieu, préambule, non-adoption, sorties d\'argent, titre en minuscules : refusés', () => {
+  const ref = (/** @type {string} */ t, /** @type {RegExp} */ re) => { const r = lirePvDecisions(t).refus.join(' ; '); assert.match(r, re, t.slice(0, 0) + r); };
+  // « de tout ce que dessus » au milieu d'une décision ne coupe pas : la distribution qui suit est vue
+  ref(pv({ autre: '            Compte tenu de tout ce que dessus, aucune autre affectation.\n            CINQUIÈME DÉCISION\n            L\'Associé Unique décide de distribuer un dividende de 4 000 euros.\n' }), /distribution|numéros/); // inventé
+  // deux lignes de fin = refus
+  ref(pv({ autre: '            De tout ce que dessus, il a été établi un premier acte.\n' }), /une seule fois/);
+  // préambule : distribution avant la première décision
+  ref(pv().replace('II- A pris les décisions suivantes :', 'Décision préalable : l\'Associé Unique décide de distribuer un dividende de 4 000 euros.\n            II- A pris les décisions suivantes :'), /préambule/); // inventé
+  // non adoptée, reportée, sursis, annulée, retirée
+  for (const x of ['Cette décision n\'a pas été adoptée.', 'Elle est reportée à une date ultérieure.', 'L\'Associé Unique sursoit à statuer.', 'Elle est annulée.', 'Décision non adoptée.', 'Elle est retirée.'])
+    ref(pv({ dans2: `            ${x}\n` }), /rejet/);
+  // sorties d'argent dans une autre décision
+  for (const x of ['L\'Associé Unique décide de mettre en paiement une somme de 4 000 euros.', 'L\'Associé Unique décide de verser à l\'associé une somme de 4 000 euros.', 'Il décide de rembourser l\'associé sur ses apports.', 'Il décide de prélever la somme de 4 000 euros sur la prime d\'émission.']) // inventé
+    ref(pv({ dans4: `            ${x}\n` }), /distribution ou prélèvement/);
+  // titre en minuscules : jamais absorbé
+  ref(pv({ autre: '            Cinquième décision\n            L\'Associé Unique décide autre chose.\n' }), /minuscules/);
+  // « report à nouveau » n'est pas un rejet
+  assert.deepEqual(lirePvDecisions(pv({ lignes: '            En totalité au compte « report à nouveau »                       2 000 euros' })).refus, []); // inventé
+});
+
+test('AFF2-6 : relecture 1 (FAIBLE) : modele_pv qui n\'est pas un texte = transmis tel quel, donc modèle inconnu (aucun repli)', () => {
+  const r = /** @type {any} */ (reglagesPiece('EX', 2024, 'jur', { pieces: { EX: { racine: 'R', jur: { dossier: 'J', siren_entite: '1', pv: '^x$', modele_pv: 2 } } } }));
+  assert.equal(r.jur.modele_pv, '2');
+});

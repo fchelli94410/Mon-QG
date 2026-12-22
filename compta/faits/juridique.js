@@ -204,13 +204,14 @@ const NEGATION = /aucun dividende n'a ete distribue au titre (?:des trois exerci
 // mots de distribution ou de prélèvement : liste 1 (toute résolution du modèle 1 ; décision d'affectation du modèle 2)
 const MOTS_1 = /dividende|distribu|prelev|\bvers(?:er|e|ee|es|ees|ement|ements)\b|\brepart\w*|\bacomptes?\b|mise en paiement|\battribu\w*|\bpartag\w*|\brembours\w*/;
 // liste 2 (autres décisions du modèle 2, où « versé » et « prélevé » sont légitimes : conventions, rémunération)
-const MOTS_2 = /dividende|distribu|mise en paiement|\bacomptes?\b|\breserves?\b|report a nouveau|benefice|\bboni\b|\brepart\w*|\bpartag\w*|\battribu\w*|\bprelev\w* sur|reduction (?:de |du )capital/;
-const REJET = /rejet|refuse|n'est pas adoptee|pas adoptee|ajourn/;
+const MOTS_2 = /dividende|distribu|en paiement|\bacomptes?\b|\breserves?\b|report a nouveau|benefice|\bboni\b|\brepart\w*|\bpartag\w*|\battribu\w*|\brembours\w*|\bprelev\w*(?: [^ .]+){0,6} sur\b|decide[^.]{0,40}\b(?:verser|payer|virer|allouer|accorder)\b|reduction (?:de |du )capital/;
+// décision ou résolution non adoptée, reportée, annulée (« report à nouveau » n'est pas visé : « reporte » exige le « e »)
+const REJET = /rejet|refuse|\bnon adoptee?s?\b|pas (?:ete )?adoptee?s?\b|ajourn|\breporte(?:e|es|s)?\b|sursoi|surseoir|\bannulee?s?\b|\bretiree?s?\b/;
 /** réglages des deux modèles de PV (lot C2-AFF2) */
 const MODELES = {
-  resolutions: { mot: 'resolution', fin: 'l\'ordre du jour etant epuise', finLib: '« L\'ordre du jour étant épuisé »', adoption: true, numeros: false, preambule: null,
+  resolutions: { mot: 'resolution', fin: /^l'ordre du jour etant epuise\b/, finLib: '« L\'ordre du jour étant épuisé »', adoption: true, numeros: false, preambule: null,
     resultat: String.raw`\bune? (benefice|perte) de ${MT} euros`, montant: MT },
-  decisions: { mot: 'decision', fin: 'de tout ce que dessus', finLib: '« De tout ce que dessus »', adoption: false, numeros: true, preambule: ['associe unique', 'a pris les decisions suivantes'],
+  decisions: { mot: 'decision', fin: /^de tout ce que dessus, il a ete etabli\b/, finLib: '« De tout ce que dessus »', adoption: false, numeros: true, preambule: ['associe unique', 'a pris les decisions suivantes'],
     resultat: String.raw`\b(?:le|la) (benefice|perte) de l'exercice clos le 31 decembre \d{4} s'elevant a ${MT_E} euros`, montant: MT_E }
 };
 
@@ -243,8 +244,11 @@ function lirePv(texte, modele) {
     if (/^\s*Page \d+ sur \d+\s*$/i.test(l)) continue;
     lignes.push(l);
   }
-  const fin = lignes.findIndex((l) => net(l).includes(M.fin));
-  if (fin < 0) { refus.push(`fin des ${titre}s non trouvée (${M.finLib})`); return out; }
+  // fin = une ligne qui COMMENCE par la formule de clôture, une seule fois dans tout le texte (« compte tenu de tout ce que
+  // dessus » au milieu d'une décision ne coupe rien)
+  const fins = lignes.map((l, i) => (M.fin.test(net(l).trim()) ? i : -1)).filter((i) => i >= 0);
+  if (fins.length !== 1) { refus.push(`fin des ${titre}s non trouvée une seule fois (${M.finLib})`); return out; }
+  const fin = fins[0];
   const TITRE = new RegExp(String.raw`^(${ORDINAUX.join('|')}|seconde|[a-z]+ieme) ${M.mot}$`);
   /** @type {string[][]} */ const blocs = [];
   /** @type {number[]} */ const numeros = [];
@@ -254,11 +258,15 @@ function lirePv(texte, modele) {
     const m = maj ? TITRE.exec(n) : null;
     if (m) { blocs.push([]); numeros.push(m[1] === 'seconde' ? 2 : ORDINAUX.indexOf(m[1]) + 1); continue; }
     if (maj && (new RegExp(`${M.mot}$`).test(n) || (blocs.length && new RegExp(String.raw`\b${M.mot}s?\b`).test(n)))) { refus.push(`titre de ${titre} non reconnu (« ${t} »)`); continue; }
+    // titre écrit en minuscules (« Quatrième décision ») : jamais absorbé par le bloc précédent
+    if (!maj && TITRE.test(n)) { refus.push(`titre de ${titre} non reconnu (« ${t} » en minuscules)`); continue; }
     if (blocs.length) blocs[blocs.length - 1].push(l); else avant.push(l);
   }
   const na = net(avant.join('\n'));
   // une résolution votée avant le premier titre reconnu (« résolution préalable … ») = refus
   if (/\badoptee?s?\b/.test(na)) refus.push(`${titre} adoptée avant le premier titre reconnu`);
+  // modèle « décisions » (sans formule d'adoption) : le préambule ne porte ni distribution ni rejet
+  if (M.numeros && (MOTS_2.test(na.replace(NEGATION, '')) || REJET.test(na))) refus.push('préambule : distribution, prélèvement ou rejet imprimé avant la première décision');
   if (M.preambule && !M.preambule.every((x) => na.includes(x))) refus.push('modèle décisions de l\'associé unique non reconnu (préambule « Associé Unique … a pris les décisions suivantes » absent)');
   if (!blocs.length) { refus.push(`aucune ${titre} lue`); return out; }
   if (M.numeros && !(numeros.every((x) => x > 0) && new Set(numeros).size === numeros.length && Math.max(...numeros) === numeros.length)) refus.push(`numéros des ${titre}s en double, inconnus ou avec un trou`);

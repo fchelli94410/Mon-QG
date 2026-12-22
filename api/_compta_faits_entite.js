@@ -36,7 +36,7 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
     // lot C2-AFF : + pv (PV d'AG approuvant N-1) et signes_pv (signatures du PV vues à l'image)
     const motifs = Object.fromEntries(['attestation', 'statuts', 'pv'].filter((k) => typeof p[k] === 'string').map((k) => [k, new RegExp(sub(p[k]))]));
     const ms = Object.values(motifs);
-    return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: { test: (/** @type {string} */ nom) => ms.some((m) => m.test(nom)) }, jur: { siren_entite: String(p.siren_entite), signes: Array.isArray(p.signes) ? p.signes : [], signes_pv: Array.isArray(p.signes_pv) ? p.signes_pv : [], ...(typeof p.modele_pv === 'string' ? { modele_pv: p.modele_pv } : {}), motifs } };
+    return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: { test: (/** @type {string} */ nom) => ms.some((m) => m.test(nom)) }, jur: { siren_entite: String(p.siren_entite), signes: Array.isArray(p.signes) ? p.signes : [], signes_pv: Array.isArray(p.signes_pv) ? p.signes_pv : [], ...(p.modele_pv !== undefined ? { modele_pv: String(p.modele_pv) } : {}), motifs } };
   }
   return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: new RegExp(sub(p.motif)) };
 }
