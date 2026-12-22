@@ -152,4 +152,8 @@ test('AFF2-7 : relecture 2 (MOYEN, FAIBLE) : variantes de sortie d\'argent et de
   for (const x of ['Cette décision n\'est pas approuvée.', 'Cette décision n\'est pas prise.', 'Elle est différée.', 'Elle est renvoyée à une date ultérieure.', 'Elle est devenue caduque.', 'La décision est abandonnée.', 'Elle est suspendue.', 'Sous condition suspensive.', 'Le report de cette décision est acté.'])
     ref(pv({ dans2: `            ${x}\n` }), /rejet/);
   ref(pv({ autre: '            Cinquième décision : pouvoirs.\n' }), /minuscules/);
+  // relecture 3 : régressions évitées (« sur les disponibilités », « sur ladite prime », « décident de verser »)
+  for (const x of ['Il décide de prélever 4 000 euros sur les disponibilités.', 'Il décide de prélever 4 000 euros sur ladite prime.', 'Les associés décident de verser 4 000 euros.']) // inventé
+    ref(pv({ dans4: `            ${x}\n` }), /distribution ou prélèvement/);
+  assert.deepEqual(lirePvDecisions(pv({ dans4: '            La société n\'a pas pris de participation.\n' })).refus, []);
 });
