@@ -142,6 +142,36 @@ test('mémoire sans mots : liste les plus récents (discussions du jour) au lieu
   }
 });
 
+test('C185 : au plus 2 recherches à la fois dans la base ; toutes passent, même après une erreur', async () => {
+  const { chercher } = await import('../api/_souvenirs.js');
+  const avant = { fetch: global.fetch, url: process.env.SUPABASE_URL, cle: process.env.SUPABASE_SERVICE_KEY };
+  process.env.SUPABASE_URL = 'https://base.test';
+  process.env.SUPABASE_SERVICE_KEY = 'cle-de-test';
+  let ensemble = 0, max = 0;
+  const recues = [];
+  global.fetch = async (url, o = {}) => {
+    if (!/rpc\/qg_chercher/.test(String(url))) return new Response('[]', { status: 200 });
+    const { q } = JSON.parse(o.body);
+    recues.push(q); max = Math.max(max, ++ensemble);
+    await new Promise((ok) => setTimeout(ok, 10));
+    ensemble--;
+    return q === 'panne' ? new Response('refus', { status: 500 }) : new Response('[]', { status: 200 });
+  };
+  try {
+    const r = await Promise.allSettled(['un', 'panne', 'deux', 'panne', 'trois', 'quatre'].map((q) => chercher(q)));
+    assert.deepEqual(r.map((x) => x.status), ['fulfilled', 'rejected', 'fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
+    assert.equal(max, 2);
+    assert.deepEqual(recues, ['un', 'panne', 'deux', 'panne', 'trois', 'quatre']);
+    max = 0;
+    await Promise.all(['cinq', 'six', 'sept'].map((q) => chercher(q)));
+    assert.equal(max, 2, 'les places sont bien rendues, sans en ajouter');
+  } finally {
+    global.fetch = avant.fetch;
+    if (avant.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = avant.url;
+    if (avant.cle === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = avant.cle;
+  }
+});
+
 test('mail coupé au milieu d’un emoji : aucun demi-caractère (la base refusait tout le lot, synchro bloquée le 17/11)', () => {
   const corps = 'a'.repeat(3498) + '😀😀😀';
   const l = ligneMail({ id: 'm1', subject: 'x', body: { content: corps }, receivedDateTime: '2026-11-17T09:00:00Z' }, {});
