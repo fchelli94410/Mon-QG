@@ -30,9 +30,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #1A1C21;outline-offset:2p
 .cadre{position:absolute;border:3px solid #2463CF;border-radius:5px;background:rgba(36,99,207,.09)}
 .etat{position:absolute;inset:0;display:grid;place-items:center;padding:12px 16px;text-align:center;color:#3B3F47}
 .etat .b{margin-top:8px;min-height:44px}
-.outils{flex:none;display:flex;justify-content:space-between;background:#34373F;color:#fff;font-weight:600}
+.outils{flex:none;display:flex;flex-wrap:wrap;justify-content:space-between;background:#34373F;color:#fff;font-weight:600}
 .outils button{min-height:44px}
 .loupe{display:flex;align-items:center;gap:8px;padding:0 16px;margin-left:auto}
+.entiere{padding:0 16px}
 .pages{display:flex;align-items:center}
 .pages button{width:48px;font-size:22px}
 .pages button:disabled{color:#8B909C}

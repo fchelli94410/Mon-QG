@@ -81,6 +81,7 @@ test('légende : quel ticket, quel vendeur, quel numéro ; date d’une autre an
   assert.deepEqual(R.legende(papier({ tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['n°\u00a012-345', 'Magasin Essai', 'un des deux tickets de la page']);
   assert.deepEqual(R.legende(papier()), ['date à vérifier\u00a0: 12 juin 2025', 'Magasin Essai']);
   assert.deepEqual(R.legende(papier({ tickets: 2, vendeur: null, note: {} })), ['ticket.pdf', 'un des deux tickets de la page']);
+  assert.deepEqual(R.legende(papier({ tickets: 1, place: 'en haut à gauche' })), ['date à vérifier\u00a0: 12 juin 2025', 'Magasin Essai', 'le ticket en haut à gauche de la page']);
   const q = { champ: 'date', choix: [c('2020-06-12')] };
   assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2020-06-12', false).gras, 'Cette date n’est pas de 2025.');
   assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2025-06-12', false).ton, 'info');
@@ -443,6 +444,29 @@ test('écran : page à deux tickets : le numéro du papier demandé est vraiment
       await p.waitForTimeout(700); await p.click('.rv'); await p.waitForTimeout(700); await p.click('[data-a="inconnu"]'); await p.waitForSelector('.jma');
       if (l !== 320 || h !== 480) assert.match(await vu(p, '.legende'), /^Date du versement/, `${l}x${h}`);
       x.papiers.forEach((y) => { y.reponse = null; });
+      await p.close();
+    }
+  } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran : ticket montré seul, sa place dite ; page entière à un clic, sans cadre, et retour au ticket ; du plus petit téléphone à l’ordinateur', { skip: !chromium && 'Chromium absent', timeout: 60000 }, async () => {
+  const x = await scene(), nav = await chromium.launch();
+  try {
+    for (const pages of [1, 2]) for (const [l, h] of [[320, 568], [390, 844], [1440, 900]]) {
+      x.papiers.splice(0, x.papiers.length, papier({ cle: 'p1', pages, place: 'en haut à gauche', vue: '200-200-4500-4000', questions: [{ champ: 'montant', choix: [c(4890, [0.07, 0.4, 0.72, 0.43], 'TOTAL')] }] }));
+      const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage(), vues = /** @type {string[]} */ ([]); p.setDefaultTimeout(8000);
+      p.on('request', (/** @type {any} */ r) => { if (/papier-image/.test(r.url())) vues.push(r.url().replace(/.*cle=p1/, '')); });
+      await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden])');
+      if (h > 700) assert.match((await p.innerText('.legende')).replace(/\s+/g, ' '), /le ticket en haut à gauche de la page/);
+      assert.deepEqual([await p.locator('.cadre').count(), await p.locator('.pages').isVisible(), await p.innerText('.entiere')], [1, false, 'Page entière']);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/seul-${l}-${pages}.png` });
+      await p.waitForTimeout(700); await p.click('.entiere'); await p.waitForFunction(() => /** @type {any} */ (document.querySelector('.entiere')).innerText === 'Ticket seul' && !/** @type {any} */ (document.querySelector('.feuille')).hidden);
+      assert.equal(await p.locator('.cadre').count(), 0);
+      const large = await p.evaluate(() => [...document.querySelectorAll('.outils button')].filter((b) => /** @type {any} */ (b).offsetParent).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44; }));
+      assert.ok(large, `boutons entiers ${l}`);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/entiere-${l}-${pages}.png` });
+      await p.waitForTimeout(700); await p.click('.entiere'); await p.waitForSelector('.cadre');
+      assert.deepEqual(vues, ['&vue=200-200-4500-4000', '&page=1']);
       await p.close();
     }
   } finally { await nav.close(); x.s.close(); }

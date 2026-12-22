@@ -143,7 +143,7 @@
   /** de quel papier il s'agit ; reçu de don : la date demandée d'abord, car le titre est caché pendant la saisie sur un petit écran */
   const legendeHtml = () => `<p class="legende">${[...(duVersement() && question().champ === 'date' ? ['Date du versement'] : []), ...R.legende(papier())].map((t, i) => (i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p>`;
   /** le papier, qui défile sur place ; ses boutons sont dessous, jamais posés dessus */
-  const photo = () => `<div class="photo">${legendeHtml()}<div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
+  const photo = () => `<div class="photo">${legendeHtml()}<div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div>${papier().vue ? `<button class="entiere" data-a="entiere">${S.page ? 'Ticket seul' : 'Page entière'}</button>` : ''}<button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
 
   /** reçu de don : c'est la date du versement imprimée qui compte, pas celle du reçu */
   const duVersement = () => (/\bdons?\b|m[ée]c[ée]nat/i.test(papier().theme || '') ? ' du versement' : '');
@@ -204,7 +204,7 @@
   function image(p, page) {
     const k = `${p.cle}|${page}`;
     if (!images.has(k)) images.set(k, (async () => {
-      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : ''}`, { credentials: 'same-origin' });
+      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin' });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || `Le papier ne s’ouvre pas (${r.status}).`); }
       const url = URL.createObjectURL(await r.blob()), im = new Image();
       im.src = url;
@@ -220,7 +220,7 @@
   /** ligne d'une valeur, seulement sur la page notée et si l'image a la forme de la page lue par le robot */
   function cadreDe(p, q, valeur, im) {
     const c = q.choix.find((x) => x.valeur === valeur);
-    if (!c || !c.cadre || (S.page && S.page !== p.page) || !p.ratio || Math.abs(im.l / im.h / p.ratio - 1) > 0.02) return null;
+    if (!c || !c.cadre || (S.page && (p.vue || S.page !== p.page)) || !p.ratio || Math.abs(im.l / im.h / p.ratio - 1) > 0.02) return null;
     const m = 0.006, [x0, y0, x1, y1] = c.cadre;
     return [Math.max(0, x0 - m), Math.max(0, y0 - m * p.ratio), Math.min(1, x1 + m), Math.min(1, y1 + m * p.ratio)];
   }
@@ -239,7 +239,7 @@
       poserCadres(feuille, cadres);
       feuille.hidden = false; etat.hidden = true; boite.querySelector('.outils').hidden = false;
       const pages = boite.querySelector('.pages');
-      if (im.pages > 1) {
+      if (im.pages > 1 && !(p.vue && !S.page)) {
         const n = S.page || p.page || 1;
         pages.hidden = false; pages.querySelector('span').textContent = `Page ${n} / ${im.pages}`;
         pages.children[0].disabled = n <= 1; pages.children[2].disabled = n >= im.pages; pages.dataset.n = String(n);
@@ -314,6 +314,8 @@
     if (a === 'rouvrir') return revoir((p) => p.cle === b.dataset.cle);
     if (a === 'grand') return voirEnGrand();
     if (a === 'page-' || a === 'page+') { S.page = Number(b.parentElement.dataset.n) + (a === 'page+' ? 1 : -1); return dessiner(); }
+    // ticket montré seul : la page entière reste à un clic, sans cadre
+    if (a === 'entiere') { S.page = S.page ? 0 : papier().page; return dessiner(); }
     if (a === 'inconnu') return repondre(null);
     // montant effacé à l'instant : ce bouton vient de prendre la place de « Valider »
     if (a === 'aucun') return Date.now() < efface + VERROU ? undefined : sansMontant();
