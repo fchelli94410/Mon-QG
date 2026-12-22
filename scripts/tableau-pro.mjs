@@ -7,6 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { masquerMontants } from './feuille-de-route.mjs';
+import { sourceOfficielle } from './controle-lot.mjs';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FEUILLE = 'docs/FEUILLE-DE-ROUTE.md';
@@ -57,7 +58,6 @@ export function fiches(dir = path.join(RACINE, 'docs/lots')) {
   return { n: fs_.length, mauvaises };
 }
 const lireConfig = (/** @type {string} */ f) => JSON.parse(fs.readFileSync(path.join(RACINE, 'config', f), 'utf8'));
-const SOURCE_OFFICIELLE = /\b(?:PCG|CGI|LPF|Code de commerce)\b[^;]*\d|\bBOI-[A-Z]+-[A-Z]/;
 const lireRapport = (/** @type {string} */ r) => { if (!r || r.includes('..') || path.isAbsolute(r)) return ''; try { return fs.readFileSync(path.join(RACINE, r), 'utf8'); } catch { return ''; } };
 /** rapport du dépôt commençant par « Verdict : pro » avec la ligne « Choix <id> : pro (expert-comptable, <relecteur>) » */
 const rapportPro = (/** @type {any} */ c, lire = lireRapport) => {
@@ -67,7 +67,7 @@ const rapportPro = (/** @type {any} */ c, lire = lireRapport) => {
 /** journal des choix comptables : sans source officielle, sans verdict « pro » d'un relecteur nommé */
 export function decisionsCompta(j = lireConfig('decisions-compta.json'), lire = lireRapport) {
   const choix = j.choix || [];
-  return { choix, sansSource: choix.filter((c) => !SOURCE_OFFICIELLE.test(c.source || '')).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.auteur || '').trim() || c.relecteur === c.auteur || !rapportPro(c, lire)).map((c) => c.id) };
+  return { choix, sansSource: choix.filter((c) => !sourceOfficielle(c.source)).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.auteur || '').trim() || c.relecteur === c.auteur || !rapportPro(c, lire)).map((c) => c.id) };
 }
 /** questions comptables posées à l’utilisateur depuis la date du journal */
 export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json')) {
