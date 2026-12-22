@@ -31,8 +31,10 @@ export function lireConventionLoyer(texte, cfg = null, octetsSha = '') {
   // prêteur : la seule personne « Monsieur|Madame Prénom NOM, » imprimée AVANT le premier « PRETEUR » (relecture 2c7, MOYEN 2)
   const iP = t.search(/PRETEUR/);
   const avant = iP < 0 ? [] : [...t.slice(0, iP).matchAll(/(?:Monsieur|Madame)\s+([A-Za-zÀ-ÿ'-]+(?:[ -][A-Za-zÀ-ÿ'-]+)*?\s+[A-ZÀ-Ý'-]{2,})\s*,/g)];
-  const personnes = iP < 0 ? 0 : (t.slice(0, iP).match(/\b(?:Monsieur|Madame)\b/g) || []).length;
-  const p = avant.length === 1 && personnes === 1 ? avant[0] : null;
+  // toute autre personne ou représentation imprimée avant « PRETEUR » (M., Mme, majuscules, « représenté(e) par ») = prêteur non lu (relecture 2c7-2)
+  const tete = iP < 0 ? '' : t.slice(0, iP);
+  const personnes = (tete.match(/(?<![A-Za-z])(?:monsieur|madame|mme|mlle|m\.)(?![A-Za-z])/gi) || []).length;
+  const p = avant.length === 1 && personnes === 1 && !/repr[ée]sent[ée]/i.test(tete) ? avant[0] : null;
   if (!p) aProuver.push('prêteur non lu une seule fois');
   const l = une(/loyer mensuel[^\n€]*?fix[ée] [àa]\s+(\d{1,3}(?:[ \u00a0]\d{3})*(?:,\d\d)?)\s*€/g, 'loyer mensuel');
   const e = une(/A parti[re] du (\d{1,2}) ([a-zéèûô]+) (\d{4})/gi, 'date d\'effet');
@@ -43,7 +45,7 @@ export function lireConventionLoyer(texte, cfg = null, octetsSha = '') {
   if (e && mi < 0) aProuver.push('mois de la date d\'effet illisible');
   const effetBrut = e && mi >= 0 ? `${e[3]}-${String(mi + 1).padStart(2, '0')}-${String(e[1]).padStart(2, '0')}` : null;
   // jour impossible (« 31 avril », « 99 mars ») = illisible (relecture 2c7, FAIBLE)
-  const valide = (/** @type {string | null} */ d) => !!d && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+  const valide = (/** @type {string | null} */ d) => { if (!d) return false; const x = new Date(`${d}T12:00:00Z`); return !Number.isNaN(x.getTime()) && x.toISOString().slice(0, 10) === d; };
   if (effetBrut && !valide(effetBrut)) aProuver.push('date d\'effet impossible');
   const effet = effetBrut && valide(effetBrut) ? effetBrut : null;
   const signeBrut = s ? `${s[3].length === 2 ? `20${s[3]}` : s[3]}-${s[2]}-${s[1]}` : null;

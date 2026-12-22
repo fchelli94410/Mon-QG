@@ -131,3 +131,17 @@ test('2c7-12 : le motif de l\'entrée CHELSY accepte le nom rangé (date - Avena
   const e = req('../config/classement-entites.json').entites.CHELSY.documents.find((/** @type {any} */ x) => x.id === 'loyer');
   assert.ok(new RegExp(e.motif).test(`2029-01-01 - Avenant convention loyer ${e.reference} - ${e.beneficiaire}.pdf`));
 });
+
+test('2c7-13 (relecture 2) : jour 00, 32, 99 ou mois 13 : à prouver sans plantage ; personne en « M. », « Mme », majuscules ou représentée : prêteur non lu ; loyer annulé hors du compte du mois', () => {
+  for (const [a, b] of [['01 mars 2027', '99 mars 2027'], ['01 mars 2027', '00 mars 2027'], ['15/02/28', '32/02/28'], ['15/02/28', '15/13/28']]) {
+    const r = lireConventionLoyer(TEXTE.replace(a, b), CFGDOC, SHA);
+    assert.ok(r.aProuver.some((x) => /impossible/.test(x)), b);
+  }
+  for (const avant of ['e M. Paul MARTIN et Monsieur Jean DUPONT,', 'e Mme Anne DURAND et Monsieur Jean DUPONT,', 'e MADAME Anne DURAND et Monsieur Jean DUPONT,', 'e La société Z, représentée par Monsieur Jean DUPONT,']) {
+    assert.ok(lireConventionLoyer(TEXTE.replace('e Monsieur Jean DUPONT,', avant), CFGDOC, SHA).aProuver.includes('prêteur non lu une seule fois'), avant);
+  }
+  const cfg = { regles: [{ id: 'annul-x', sens: 'credit', libelle: '^annul', famille: 9, categorie: { type: 'interne' } }, ...CFG.regles] };
+  const lig = [ligne('v', '2029-01-10'), ligne('a', '2029-01-12', 32100, 'Annul. Virement Jean Dupont Loyer X'), ligne('w', '2029-01-20', -32100, 'Virement Jean Dupont Loyer X bis')];
+  const j = Object.fromEntries(jugerBanqueEntite({ an: 2029, lignes: lig, cfg, annuels: [ENTREE(LU)] }).lignes.map((l) => [l.id, l]));
+  assert.equal(j.v.statut, 'annulee'); assert.equal(j.w.statut, 'reliee');
+});

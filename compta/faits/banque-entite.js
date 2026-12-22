@@ -238,7 +238,7 @@ function jugerLoyers({ an, it, statut, annuels, exclus }) {
   /** @type {Map<number, string>} */ const raisons = new Map(), preuves = new Map();
   const reliees = new Set();
   /** @type {Map<string, number>} */ const parMois = new Map();
-  for (const x of it) if (x.famille === 6 && x.annee) parMois.set(`${x.compte}|${String(x.date).slice(0, 7)}`, (parMois.get(`${x.compte}|${String(x.date).slice(0, 7)}`) || 0) + 1);
+  for (const [i, x] of it.entries()) if (x.famille === 6 && x.annee && !statut.has(i) && !exclus.has(i)) parMois.set(`${x.compte}|${String(x.date).slice(0, 7)}`, (parMois.get(`${x.compte}|${String(x.date).slice(0, 7)}`) || 0) + 1);
   for (const [i, x] of it.entries()) {
     if (x.famille !== 6 || !x.annee || statut.has(i) || exclus.has(i)) continue;
     const es = annuels.filter((e) => e.familles.includes(6) && e.compte === x.compte);
