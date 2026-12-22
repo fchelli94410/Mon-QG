@@ -12,13 +12,13 @@ import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-4'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-5'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
 const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
 const CORR = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
-const DIVERS = { '330': 'autres réintégrations diverses non recherchées', '350': 'autres déductions diverses non recherchées ; un 695 resté débiteur après compensation ou un 698 ne sont pas vus' };
+const DIVERS = { '330': 'autres réintégrations diverses non recherchées', '350': 'autres déductions diverses non recherchées ; un produit d\'intégration fiscale (698) n\'est pas vu' };
 const RAISON_JUGE = 'accusé de dépôt de la liasse non lu : la plaquette du cabinet reste un juge « à vérifier »';
 const GARDER = { bilan: (/** @type {string} */ n) => /^[1-5]/.test(n), resultat: (/** @type {string} */ n) => /^[67]/.test(n) };
 

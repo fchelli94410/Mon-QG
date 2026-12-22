@@ -8,8 +8,9 @@
 //     autre jeu sci, OD absente → ligne sans montant (null) avec la raison.
 //   lot C2-2b3b-1 : ligne « don » (330, config od.don : OD « don-<id> » du journal, débit du compte de charge), « reduction-mecenat »
 //     (350, null tant que la réduction n'est ni calculée ni comptabilisée : lot C2-3), « produit-impot » (350, null par compte 695… /
-//     699… créditeur, nature non lue). Limites : un 695 resté débiteur après compensation et un produit d'intégration fiscale (698)
-//     ne sont pas vus ; un second reçu non lu sur son contenu est écarté par le journal (ligne don partielle possible).
+//     699… créditeur, nature non lue). Limites : un produit d'intégration fiscale (698) n'est pas vu ; un second reçu non lu sur son contenu est écarté par le journal (ligne don partielle possible).
+//   lot C2-3a1 : ligne « reduction-mecenat » (350) à 0 LUE quand la balance du journal n'a aucun mouvement créditeur en 695 / 699
+//     (rien en produit, rien à déduire) ; null si un tel mouvement existe sans solde net créditeur ; aucune si journal absent.
 //   lot C2-2b3b-2 : ligne « journal » (case et montant null) si l'entité a des SCI ou un don et que le journal est absent ou calculé
 //     sur un autre jeu sci : les cases 330 et 350 restent alors sans montant.
 // Une ligne sans montant n'est jamais lue pour 0 ; aucune ligne n'est « prouvée » (raisons ci-dessous).
@@ -18,6 +19,7 @@ import { ligneSci, quotePartSci } from './od-fin.js';
 const RAISON_N = 'montant comptable de la SCI ; part imposable au titre de l\'exercice de clôture de la SCI (CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20 § 260-270) ; quote-part fiscale selon les règles IS de l\'associé non lue ; statuts non lus (répartition)';
 const RAISON_N1 = 'imposition en N-1 non contrôlée (2033-B N-1 non lue)';
 const RAISON_DON = 'charge réintégrée : versement susceptible d\'ouvrir la réduction de CGI art. 238 bis, non déductible (art. 238 bis, 8) ; organisme éligible non vérifié (reçu lu par IA) ; parrainage déductible (CGI art. 39-1-7°) non exclu par lecture ; un second reçu non lu sur son contenu serait écarté par le journal';
+const RAISON_REDUC = 'aucune réduction d\'impôt trouvée en 695 / 699 au journal de l\'appli (aucun mouvement créditeur) : rien à déduire en 350 ; l\'appli ne passe pas encore l\'écriture de réduction (lot C2-3b) ; imputation de la réduction sur l\'IS de l\'exercice ou report du solde (CGI art. 220 E ; BOI-BIC-RICI-20-30-30 § 10) : à déterminer quand le résultat fiscal sera prouvé';
 /** @typedef {{ motif: string, case: '330' | '350' | null, centimes: number | null, raison: string, sci?: string }} Ligne */
 
 /**
@@ -85,7 +87,13 @@ export function donEtImpot(cfg, journal) {
       if (d.length !== 1) don(null, 'écriture de don sans débit unique du compte de charge');
       else don(d[0].debit - d[0].credit, `${(ods[0].lignes.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de don'} ; ${RAISON_DON}`);
     }
-    if (!credit.length) l.push({ motif: 'reduction-mecenat', case: '350', centimes: null, raison: 'réduction mécénat non encore calculée ni comptabilisée (lot C2-3)' });
+    const R = (/** @type {number | null} */ c, /** @type {string} */ r) => l.push({ motif: 'reduction-mecenat', case: '350', centimes: c, raison: r });
+    if (journal && !journal.balance) R(null, 'balance du journal absente : réduction mécénat non lue');
+    else if (journal && !credit.length) {
+      const mvt = Object.entries(journal.balance).filter(([n, x]) => /^69[59]/.test(n) && /** @type {any} */ (x).credit > 0).map(([n]) => n).sort();
+      if (mvt.length) R(null, `mouvement créditeur au compte ${mvt.join(', ')}, solde net non créditeur : nature non lue`);
+      else R(0, RAISON_REDUC);
+    }
   }
   for (const n of credit) l.push({ motif: 'produit-impot', case: '350', centimes: null, raison: `solde créditeur au compte ${n}, nature non lue (réduction, crédit d'impôt, dégrèvement ou report en arrière) : règle du lot C2-3` });
   return l;

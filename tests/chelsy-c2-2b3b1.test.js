@@ -22,11 +22,11 @@ const J = (/** @type {any} */ o = {}) => ({ balance: { '623800': b(30000, 0) }, 
 const run = (/** @type {any} */ journal, cfg = CFG) => correctionsFiscales({ an: AN, cfg, journal, sci: null, sciCle: null }).lignes;
 const m = (/** @type {any[]} */ ls, /** @type {string} */ k) => ls.filter((l) => l.motif === k);
 
-test('C2-2b3b1-1 : don relié : 330 chiffrée (débit de la charge), raison 238 bis ; réduction mécénat 350 null ; aucune ligne sans case ni champ sci', () => {
+test('C2-2b3b1-1 : don relié : 330 chiffrée (débit de la charge), raison 238 bis ; réduction mécénat 350 à 0 lu (C2-3a1) ; aucune ligne sans case ni champ sci', () => {
   const ls = run(J());
   assert.deepEqual(m(ls, 'don').map((l) => [l.case, l.centimes]), [['330', 30000]]);
   assert.match(m(ls, 'don')[0].raison, /fiche du reçu remplie par IA ; .*238 bis, 8.*39-1-7°/);
-  assert.deepEqual(m(ls, 'reduction-mecenat').map((l) => [l.case, l.centimes]), [['350', null]]);
+  assert.deepEqual(m(ls, 'reduction-mecenat').map((l) => [l.case, l.centimes]), [['350', 0]]); // C2-3a1 : 0 lu (aucun 695 / 699)
   assert.ok(ls.every((l) => l.case && !('sci' in l)));
   for (const l of ls) assert.ok(DEP.corrections[`2033-B|${l.case}`].includes(l.motif));
 });
@@ -70,7 +70,7 @@ test('C2-2b3b1-4 : cases : ligne don null ne vide que 330 (raison), 350 garde se
   assert.match(g.cases['2033-B|330'].raison, /contrôles du journal faux/);
 });
 
-test('C2-2b3b1-5 : serveur : entité avec don sans SCI = lignes rangées et rendues (sans sci, null rendu null) ; sans SCI ni don ni produit = aucune clé corrections', async () => {
+test('C2-2b3b1-5 : serveur : entité avec don sans SCI = lignes rangées et rendues (sans sci, 0 rendu 0) ; sans SCI ni don ni produit = aucune clé corrections', async () => {
   const faits = creerFaits(stockageMemoire()), t = new Date('2026-01-02T00:00:00Z');
   const jr = { ...JOURNAL, ...J({ balance: { ...JOURNAL.balance, '623800': b(30000, 0) } }) }, kj = cleJeu('journal-chelsy', AN, jr);
   await faits.ajouter([[kj, jr], [cleFin('journal-chelsy', AN, t), { jeu: kj }]]);
@@ -79,7 +79,7 @@ test('C2-2b3b1-5 : serveur : entité avec don sans SCI = lignes rangées et rend
   const jeu = await faits.jeuActif('liasse-appli-chelsy', AN);
   assert.ok(jeu && !('sci' in jeu.valeur.sources));
   const c = await chercherLiasseEntite(AN, 'CHELSY', {}, '', faits);
-  assert.deepEqual(c.enPlus.corrections.map((/** @type {any} */ l) => [l.motif, l.case, l.appli, 'sci' in l]), [['don', '330', 300, false], ['reduction-mecenat', '350', null, false]]);
+  assert.deepEqual(c.enPlus.corrections.map((/** @type {any} */ l) => [l.motif, l.case, l.appli, 'sci' in l]), [['don', '330', 300, false], ['reduction-mecenat', '350', 0, false]]);
   const f2 = creerFaits(stockageMemoire());
   await f2.ajouter([[kj, jr], [cleFin('journal-chelsy', AN, t), { jeu: kj }]]);
   await rangerLiasseEntite(AN, 'CHELSY', { faits: f2, cfg: { ...CFG, od: {} }, maintenant: new Date('2026-01-03T00:00:00Z') });
