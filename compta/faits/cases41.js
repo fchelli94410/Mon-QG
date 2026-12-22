@@ -22,11 +22,21 @@ const IFU = ['2DC', '2TR', '2BH', '2CK'];
  * « REVENUS 202 | 5 » et « REVENUS | 2025 » donnent tous deux « REVENUS2025 » ; le motif est réduit de la même façon */
 const net = (/** @type {string} */ l) => String(l || '').replace(/[\s|]+/g, '').toUpperCase();
 
+/** comptes détenus pendant l'exercice, séparés par le pays du compte LU pour cet exercice (2 lettres de l'IBAN, config) :
+ * tenu en France (IBAN FR, ex. succursale française d'une banque étrangère) = pas « à l'étranger » (CGI art. 1649 A) ;
+ * pays non lu = inconnu, jamais compté comme oubli
+ * @param {{ comptes: { id: string, motif: string, annees: string[], pays?: Record<string, string> }[] }} et @param {number} an */
+function detention(et, an) {
+  const a = String(an), tenus = et.comptes.filter((c) => c.annees.includes(a));
+  const pays = (/** @type {any} */ c) => (c.pays && typeof c.pays[a] === 'string' ? c.pays[a].toUpperCase() : '');
+  return { detenus: tenus.filter((c) => pays(c) && pays(c) !== 'FR'), enFrance: tenus.filter((c) => pays(c) === 'FR'), inconnus: tenus.filter((c) => !pays(c)) };
+}
+
 /**
  * @param {number} an
  * @param {{ decl: any, ifu: any, avis: any, avisAvant: any, f2044?: any, banque: { id: string, date: string, montant: number, libelle: string }[] | null,
  *   regles: { pas: { motif: string, annee: string }, avance: { motif: string } }, connues: string[],
- *   etranger?: { etablies: string[], comptes: { id: string, motif: string, annees: string[] }[] } | null }} e
+ *   etranger?: { etablies: string[], comptes: { id: string, motif: string, annees: string[], pays?: Record<string, string> }[] } | null }} e
  *   decl, ifu, avis, avisAvant : valeur du jeu actif (ou null) ; banque : lignes de l'exercice et de l'année suivante, tous les comptes suivis (null = non lues)
  */
 export function statutsCases41(an, e) {
@@ -95,15 +105,16 @@ export function statutsCases41(an, e) {
       // établie complète ET que chaque compte imprimé y correspond
       if (!e.etranger) { ap(k, 'comptes détenus à l\'étranger absents des réglages (config)'); continue; }
       const declares = Array.isArray(l.comptes) ? l.comptes : [];
-      const detenus = e.etranger.comptes.filter((c) => c.annees.includes(String(an)));
+      const { detenus, enFrance, inconnus } = detention(e.etranger, an);
       const de = (/** @type {any} */ d, /** @type {{ motif: string }} */ c) => new RegExp(c.motif, 'i').test(String(d.organisme || ''));
       const oublis = detenus.filter((c) => !declares.some((/** @type {any} */ d) => de(d, c)));
-      const preuves = { declares: declares.length, detenus: detenus.map((c) => c.id) };
+      const preuves = { declares: declares.length, detenus: detenus.map((c) => c.id), enFrance: enFrance.map((c) => c.id), paysNonLu: inconnus.map((c) => c.id) };
       if (v !== 'X') { cases.push({ case: k, statut: 'à prouver', raison: '8UU imprimée sans coche lisible', preuves }); continue; }
       if (!declares.length) { cases.push({ case: k, statut: 'écart', raison: '8UU cochée sans compte à l\'étranger imprimé (3916)', preuves }); continue; }
       if (oublis.length) { cases.push({ case: k, statut: 'écart', raison: `compte détenu à l'étranger absent du 3916 : ${oublis.map((c) => c.id).join(', ')}`, preuves }); continue; }
+      if (inconnus.length) { cases.push({ case: k, statut: 'à prouver', raison: `pays du compte (IBAN) non lu pour l'exercice : ${inconnus.map((c) => c.id).join(', ')}`, preuves }); continue; }
       if (!e.etranger.etablies.includes(String(an))) { cases.push({ case: k, statut: 'à prouver', raison: 'liste des comptes détenus à l\'étranger pendant l\'exercice non établie complète (config)', preuves }); continue; }
-      if (declares.some((/** @type {any} */ d) => !detenus.some((c) => de(d, c)))) { cases.push({ case: k, statut: 'à prouver', raison: 'compte imprimé au 3916 absent de la liste des comptes détenus : liste incomplète', preuves }); continue; }
+      if (declares.some((/** @type {any} */ d) => ![...detenus, ...enFrance].some((c) => de(d, c)))) { cases.push({ case: k, statut: 'à prouver', raison: 'compte imprimé au 3916 absent de la liste des comptes détenus : liste incomplète', preuves }); continue; }
       cases.push({ case: k, statut: 'juste', preuves });
       continue;
     }
@@ -119,8 +130,9 @@ export function statutsCases41(an, e) {
   }
   // relecture 41c3 (MOYEN) : 8UU absente alors qu'un compte à l'étranger est détenu = oubli (8UU et 3916)
   if (!imprimees.includes('8UU') && e.connues.includes('8UU') && e.etranger) {
-    const detenus = e.etranger.comptes.filter((c) => c.annees.includes(String(an)));
+    const { detenus, inconnus } = detention(e.etranger, an);
     if (detenus.length) cases.push({ case: '8UU', statut: 'écart', raison: `8UU non cochée alors qu'un compte est détenu à l'étranger : ${detenus.map((c) => c.id).join(', ')}`, preuves: { declares: 0, detenus: detenus.map((c) => c.id) } });
+    else if (inconnus.length) cases.push({ case: '8UU', statut: 'à prouver', raison: `8UU non cochée ; pays du compte (IBAN) non lu pour l'exercice : ${inconnus.map((c) => c.id).join(', ')}`, preuves: { declares: 0, paysNonLu: inconnus.map((c) => c.id) } });
   }
   return { cases, raison: null };
 }

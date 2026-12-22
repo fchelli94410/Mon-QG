@@ -162,14 +162,14 @@ test('41c : serveur (jeux rangés + banque) puis 2e passage = 0 écriture ; robo
 test('41c3 : 8UU cochée = juste si chaque compte suivi détenu à l\'étranger est imprimé au 3916 ; oubli = écart', () => {
   const decl = (/** @type {Record<string, any>} */ cases) => ({ lecture: { cases, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [], admin: {}, comptes: [] } });
   const avec = (/** @type {any[]} */ comptes, /** @type {any} */ etranger) => { const d = decl({ '8UU': 'X' }); d.lecture.comptes = comptes; return statut(statutsCases41(AN, { ...base(), decl: d, etranger }), '8UU'); };
-  const neo = { etablies: [String(AN)], comptes: [{ id: 'neo-courant', motif: '\\bneobanque\\b', annees: [String(AN)] }] };
-  const neo2 = { ...neo, comptes: [...neo.comptes, { id: 'pf', motif: 'plateforme', annees: [String(AN)] }] };
+  const neo = { etablies: [String(AN)], comptes: [{ id: 'neo-courant', motif: '\\bneobanque\\b', annees: [String(AN)], pays: { [String(AN)]: 'XX' } }] };
+  const neo2 = { ...neo, comptes: [...neo.comptes, { id: 'pf', motif: 'plateforme', annees: [String(AN)], pays: { [String(AN)]: 'YY' } }] };
   assert.equal(avec([{ nature: 'Compte courant', organisme: 'NEOBANQUE SE' }, { nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo2).statut, 'juste');
   assert.equal(avec([{ nature: 'Compte courant', organisme: 'NEOBANQUE SE' }, { nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo).statut, 'à prouver', 'compte imprimé hors liste : liste incomplète');
   const oubli = avec([{ nature: 'Compte d\'actifs numériques', organisme: 'plateforme' }], neo);
   assert.equal(oubli.statut, 'écart'); assert.match(oubli.raison, /neo-courant/);
   assert.equal(avec([], neo).statut, 'écart', 'cochée sans compte imprimé');
-  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], { ...neo2, comptes: [{ ...neo.comptes[0], annees: [String(AN - 1)] }, neo2.comptes[1]] }).statut, 'juste', 'compte non détenu pendant l\'exercice');
+  assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], { ...neo2, comptes: [{ ...neo.comptes[0], pays: {}, annees: [String(AN - 1)] }, neo2.comptes[1]] }).statut, 'juste', 'compte non détenu pendant l\'exercice');
   assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], undefined).statut, 'à prouver', 'liste absente');
   assert.equal(avec([{ nature: 'x', organisme: 'neobanque' }], { ...neo, etablies: [String(AN - 1)] }).statut, 'à prouver', 'liste non établie complète pour l\'exercice');
   assert.equal(avec([{ nature: 'x', organisme: 'plateforme' }], { ...neo, etablies: [] }).statut, 'écart', 'oubli prouvé même liste incomplète');
@@ -179,4 +179,25 @@ test('41c3 : 8UU cochée = juste si chaque compte suivi détenu à l\'étranger 
   assert.equal(sans.statut, 'écart'); assert.match(sans.raison, /non cochée/);
   assert.equal(statut(statutsCases41(AN, { ...base(), decl: decl({ '4BA': 100 }), etranger: { ...neo, comptes: [] } }), '8UU'), undefined);
   assert.equal(statut(statutsCases41(AN, { ...base(), decl: decl({ '4BA': 100 }), etranger: { ...neo, etablies: [] } }), '8UU').statut, 'écart', '8UU oubliée, compte détenu prouvé');
+});
+
+test('8UU : un compte tenu en France (IBAN FR lu pour l\'exercice) n\'est pas « à l\'étranger » ; pays non lu = à prouver, jamais écart', () => {
+  const decl = (/** @type {Record<string, any>} */ cases, /** @type {any[]} */ comptes) => ({ lecture: { cases, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [], admin: {}, comptes } });
+  const pf = { id: 'pf', motif: 'plateforme', annees: [String(AN)], pays: { [String(AN)]: 'YY' } };
+  const neoFr = { id: 'neo-courant', motif: '\\bneobanque\\b', annees: [String(AN)], pays: { [String(AN)]: 'FR' } };
+  const juge = (/** @type {any} */ cases, /** @type {any[]} */ comptes, /** @type {any} */ etranger) => statut(statutsCases41(AN, { ...base(), decl: decl(cases, comptes), etranger }), '8UU');
+  // compte détenu mais tenu en France, absent du 3916 : plus d'écart ; liste établie = juste
+  assert.equal(juge({ '8UU': 'X' }, [{ nature: 'x', organisme: 'plateforme' }], { etablies: [String(AN)], comptes: [neoFr, pf] }).statut, 'juste');
+  // seul compte détenu, tenu en France : 8UU non cochée n'est pas un oubli
+  assert.equal(juge({ '4BA': 100 }, [], { etablies: [String(AN)], comptes: [neoFr] }), undefined);
+  // même compte tenu à l'étranger l'année d'avant : sans effet sur l'exercice
+  assert.equal(juge({ '4BA': 100 }, [], { etablies: [String(AN)], comptes: [{ ...neoFr, pays: { [String(AN - 1)]: 'XX', [String(AN)]: 'FR' } }] }), undefined);
+  // pays de l'IBAN non lu pour l'exercice : à prouver, pas écart (cochée ou non)
+  const inconnu = { ...neoFr, pays: {} };
+  const a = juge({ '8UU': 'X' }, [{ nature: 'x', organisme: 'plateforme' }], { etablies: [String(AN)], comptes: [inconnu, pf] });
+  assert.equal(a.statut, 'à prouver'); assert.match(a.raison, /pays/);
+  const b = juge({ '4BA': 100 }, [], { etablies: [String(AN)], comptes: [inconnu] });
+  assert.equal(b.statut, 'à prouver'); assert.match(b.raison, /pays/);
+  // compte tenu en France mais imprimé au 3916 : pas une erreur de l'appli, liste reste juste
+  assert.equal(juge({ '8UU': 'X' }, [{ nature: 'x', organisme: 'plateforme' }, { nature: 'x', organisme: 'neobanque' }], { etablies: [String(AN)], comptes: [neoFr, pf] }).statut, 'juste');
 });
