@@ -26,6 +26,24 @@
   "memoire.yml": "7 0-21/3 * * *",
   "_memoire_t6": "7 21 * * *"
  },
+ "departs": {
+  "_note": "22/12/2026 : robots programmés suivis (api/_departs_robots.js) : plus aucun départ programmé depuis 30 h = alerte « ne part plus ». Nouveau robot : mettre « depuis » (AAAA-MM-JJ), pas d'alerte avant 48 h. Un robot programmé absent d'ici et de departs_exclus bloque la mise en ligne (tests/departs-robots.test.js).",
+  "bilan-nuit.yml": { "nom": "Bilan de nuit" },
+  "compta-classement.yml": { "nom": "Classement (compta)" },
+  "compta-intermediaires.yml": { "nom": "Comptes intermédiaires (compta)" },
+  "compta-journal.yml": { "nom": "Journal de banque (compta)" },
+  "controles-nuit.yml": { "nom": "Contrôles de nuit" },
+  "maintenance.yml": { "nom": "Maintenance Mon QG" },
+  "pieces.yml": { "nom": "Fiches des pièces" },
+  "robot-ohm.yml": { "nom": "Robot OHM Énergie" },
+  "robots-sites.yml": { "nom": "Robots des sites LMNP" },
+  "tri-mails.yml": { "nom": "Tri des mails" }
+ },
+ "departs_exclus": {
+  "memoire.yml": "déjà surveillée : plus de 8 h sans passage (api/_orga_robots.js)",
+  "sauvegarde.yml": "déjà surveillée : plus de 30 h sans copie (api/_orga_robots.js)",
+  "taux-bce.yml": "programmé en janvier seulement"
+ },
  "base": {
   "_note": "22/12/2026 : place permise dans la base (offre gratuite de Supabase : 500 Mo, au-delà lecture seule) et part à partir de laquelle l'alerte s'ouvre (api/_taille_base.js).",
   "limite_mo": 500,
