@@ -1,0 +1,57 @@
+{
+  "lot": "FCI-B3-raisons-1",
+  "objet": "pièce attendue exacte des rubriques d'inventaire abandons, frais et TVA en OD (FCI), sans lecteur",
+  "auteur": "Claude (fil Vérifier FCI et Chelsy 2025)",
+  "relecteur": "agent a7cf2ea57ebc7f481 (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6208c5593e41649149bca9ee4aed85ebf2b1ce39",
+  "relu": "12272c682db63c2b7eaa3d65d99fa4bb6512bacc",
+  "rapport": "docs/lots/LOT-FCI-B3-raisons-1-relecture.md",
+  "rapport_sha256": "f86f4cf7b62a02d0be60e1827ba6e330fc102ea975ebf773cf6dc66816c3189c",
+  "fin": {
+    "points": [
+      {
+        "demande": "Abandons de comptes courants : ne pas coder de lecteur, écrire seulement la raison « à prouver » exacte (accord du créancier daté de l'exercice non lu, signature non vérifiée, clause de retour non lue), sur avis du relecteur.",
+        "fait": true,
+        "preuve": "config abandons-cc piece et source ; test raisons1-1"
+      },
+      {
+        "demande": "Frais passés en OD (note de frais) : ne pas coder de lecteur, écrire la pièce exacte attendue ligne par ligne (ticket ou facture au nom de la société, usage professionnel, virement), sur avis du relecteur.",
+        "fait": true,
+        "preuve": "config frais-od et tva-od ; test raisons1-2"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Pièce d'inventaire d'abandon de compte courant à la clôture, PV de la société aidée de l'année suivante qui « prend acte ».",
+        "fait": true,
+        "preuve": "texte « ne suffit pas » dans la pièce attendue ; test raisons1-1"
+      },
+      {
+        "cas": "Reprise d'abandon décidée par la société aidée l'année suivante, inscrite en produit de l'exercice.",
+        "fait": true,
+        "preuve": "clause de retour à meilleure fortune exigée ; test raisons1-1"
+      },
+      {
+        "cas": "Note de frais mensuelle passée en OD, tickets en scan, un seul virement pour le total.",
+        "fait": true,
+        "preuve": "ticket de chaque ligne, usage professionnel, virement ; test raisons1-2"
+      },
+      {
+        "cas": "Facture d'abonnement établie au nom d'une autre société, TVA passée en OD par le cabinet.",
+        "fait": true,
+        "preuve": "tva-od exige une facture établie au nom de la société, aucune preuve programmée ; test raisons1-2"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : textes de config seuls",
+      "service_sature": "sans objet : aucun appel ajouté",
+      "donnee_absente": "pièce absente : statut « à prouver » existant avec la raison plus précise"
+    },
+    "tests": "npm test complet : 7 083 tests, 6 944 réussis, 0 échec au commit relu 12272c68 ; tests ciblés 2/2",
+    "retour_arriere": "git revert du lot avec sa fiche ; anciens textes rétablis",
+    "controle_en_ligne": "au passage du robot d'inventaire FCI : pièces 2512-OD-000007/8 et 2510-OD-000001/2 toujours « à prouver », raison avec les nouveaux textes ; 0 prouvée de plus"
+  },
+  "regles_comptables": "aucune : aucun calcul ni statut ne change ; seuls les textes de la pièce attendue et de la source sont précisés, toutes les pièces restent à prouver"
+}
