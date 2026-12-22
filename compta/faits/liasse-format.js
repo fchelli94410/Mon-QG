@@ -14,10 +14,10 @@ export function listePourExercice(exercice, liste = LIASSE_CASES) {
   if (!Number.isInteger(exercice)) return { erreur: `exercice illisible (${JSON.stringify(exercice)}) : un nombre entier attendu` };
   if (!liste || !Number.isInteger(liste.millesime)) return { erreur: 'liste des cases sans millésime (config/liasse-cases.json)' };
   if (liste !== LIASSE_CASES) { try { verifierListe(/** @type {any} */ (liste)); } catch (e) { return { erreur: `liste des cases invalide : ${/** @type {Error} */ (e).message}` }; } }
-  const voulu = exercice + 1;
-  if (liste.millesime === voulu) return { liste };
-  if (voulu > liste.millesime) return { erreur: `liste des cases du millésime ${voulu} pas encore écrite (formulaires DGFiP de ${voulu}) : seule celle du millésime ${liste.millesime} existe` };
-  return { erreur: `pas de liste pour le millésime ${voulu} : seule celle du millésime ${liste.millesime} existe` };
+  const voulu = exercice + 1, m = /** @type {number} */ (liste.millesime);
+  if (m === voulu) return { liste };
+  if (voulu > m) return { erreur: `liste des cases du millésime ${voulu} pas encore écrite (formulaires DGFiP de ${voulu}) : seule celle du millésime ${m} existe` };
+  return { erreur: `pas de liste pour le millésime ${voulu} : seule celle du millésime ${m} existe` };
 }
 
 /**
