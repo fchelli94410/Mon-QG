@@ -1,0 +1,21 @@
+# Appli de secours chez Render, gratuite (lot render-bouton, 23/12/2026) : https://render.com/deploy?repo=<adresse du dépôt>
+# Aucune clé ici : elles se collent dans l'écran « Environment » de Render. Bascule et réglages : en tête de scripts/serveur-secours.mjs.
+services:
+  - type: web
+    name: mon-qg-secours
+    runtime: node
+    plan: free # sans cette ligne, Render prend une formule payante
+    region: frankfurt
+    autoDeployTrigger: "off" # mise à jour à la main seulement
+    buildCommand: npm ci --no-audit --no-fund
+    startCommand: node scripts/serveur-secours.mjs
+    healthCheckPath: /
+    envVars:
+      - key: HOTE
+        value: 0.0.0.0
+      - key: ENTETE_VISITEUR
+        value: true-client-ip
+      - key: NODE_VERSION
+        value: "22"
+      - key: VERCEL_ENV # en attente : aucun tri, aucune écriture de la connexion Outlook ; à retirer le jour de la bascule
+        value: preview
