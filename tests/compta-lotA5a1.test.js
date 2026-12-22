@@ -470,7 +470,7 @@ test('fraîcheur (A-5a-1b, relecture 2) : liasse relue en jsonb (clés réordonn
   const { readFileSync } = await import('node:fs');
   assert.ok(!/JSON\.stringify\([^)]*fin_lmnp/.test(readFileSync('api/_compta_liasse_suivi.js', 'utf8')));
   // branchement : l'écran compare l'empreinte recalculée ; _compta_base.js reste sous 700 lignes
-  const b = readFileSync('api/_compta_base.js', 'utf8');
+  const b = readFileSync('api/_compta_fin_table.js', 'utf8'); // lot A-5a-3 : fraîcheur de la liasse sortie de api/_compta_base.js
   assert.match(b, /liasseAJour\(l, \{ version: VERSION_LIASSE, b, li, jeuFec, jg, jp, ja, jr, finLmnp \}\)/);
   assert.match(b, /finLmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.signatureFinLmnp\(\{ fx, an, precA: jp \? jp\.page_2033a \|\| null : null \}\)/);
   assert.match(b, /l\.fin_lmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.finLmnpBase\(/);

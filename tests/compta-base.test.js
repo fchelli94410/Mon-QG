@@ -249,8 +249,10 @@ test('basebanque : lignes rangées, liens calculés et rangés ; réponse en com
     { type: 'facture', vendeur: 'Amazon EU', date: '2025-04-02', montant: '19,99', ref_paiement: 'REF-A', preuve: 'Facture 1 Total à payer 19,99' },
     { type: 'facture', vendeur: 'Amazon EU', date: '2025-04-03', montant: '30,01', ref_paiement: 'REF-A', preuve: 'Facture 2 Total à payer 30,01' }] }, o(d));
   const r = await rangerBanque({ an: 2025, lignes: lignesRobot }, { ...o(d), maintenant: () => 'x' });
-  assert.deepEqual({ ...r, verdicts: undefined, ecarts: undefined, erreur_ecarts: undefined, erreur_jeu: undefined }, { ok: true, an: 2025, lignes: 3, pieces: 3, reliees: 3, sans_lien: 0, verdicts: undefined, ecarts: undefined, erreur_ecarts: undefined, erreur_jeu: undefined }); // lot base 4b : jeu « classement » (base des faits absente ici : erreur_jeu rendue)
+  assert.deepEqual({ ...r, verdicts: undefined, ecarts: undefined, erreur_ecarts: undefined, erreur_jeu: undefined, erreur_acquisitions: undefined }, { ok: true, an: 2025, lignes: 3, pieces: 3, reliees: 3, sans_lien: 0, verdicts: undefined, ecarts: undefined, erreur_ecarts: undefined, erreur_jeu: undefined, erreur_acquisitions: undefined }); // lot base 4b : jeu « classement » (base des faits absente ici : erreur_jeu rendue)
   // lot 22 : sans FEC rangé en faits, aucun écart et la raison est dite (sans montant)
+  // lot A-5a-3 (correction G2) : sans FEC, la liasse n'est jamais rangée : acquisitions non rangées, dit au robot (bloquant)
+  assert.match(String(r.erreur_acquisitions), /^acquisitions non rangées : FEC/);
   assert.deepEqual([r.ecarts, r.erreur_ecarts], [null, 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)']);
   assert.deepEqual(r.verdicts, { reliee: 2, perso: 0, annule: 0, 'a-prouver': 0 });
   assert.equal(d.etat.get('base-banque:2025').lignes.length, 3);
