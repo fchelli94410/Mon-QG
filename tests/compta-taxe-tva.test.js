@@ -97,7 +97,7 @@ test('action 55 : chaque réservation imprime une taxe reversée par Airbnb et R
   assert.equal(s.taxe_plateforme, 660); // inventé
   assert.deepEqual([s.reservations, s.avec_taxe], [2, 2]);
   assert.equal(jeu[1].taxe_dans_706.length, 0);
-  assert.equal(jeu[1].a_prouver_706.length, 0);
+  assert.equal(jeu[1].a_prouver_706.filter((/** @type {any} */ x) => !x.couple).length, 0);
   assert.ok(jeu[0].startsWith('jeu:taxe-tva:2025:'));
 });
 
@@ -106,7 +106,7 @@ test('action 55 : taxe reversée par Airbnb mais Revenus bruts − frais ≠ Mon
   const j = jeuTaxeTva(AN, { airbnb: ai }, CONFIG, MAINTENANT).jeu[1];
   assert.equal(statut(j, 'b1', 'airbnb').statut, 'a-prouver');
   assert.match(statut(j, 'b1', 'airbnb').raison, /ligne à ligne/);
-  assert.equal(j.a_prouver_706.length, 1);
+  assert.equal(j.a_prouver_706.filter((/** @type {any} */ x) => !x.couple).length, 1);
   assert.match(j.a_prouver_706[0].raison, /Montant/);
 });
 
@@ -126,7 +126,7 @@ test('action 55 : à prouver — faits sans colonnes de taxe (ancienne version d
   const amb = entreeAirbnb(csvAi([resa('HMA', 'Annonce Un', '100.00', '3.00', '97.00', '4.40')], TETE_AI.replace('Taxes reversées par Airbnb', 'Taxes de séjour'))); // inventé
   const j3 = jeuTaxeTva(AN, { airbnb: amb }, CONFIG, MAINTENANT).jeu[1];
   assert.match(statut(j3, 'b1', 'airbnb').raison, /rôle de la colonne non défini par une pièce de la plateforme/);
-  assert.equal(j3.a_prouver_706.length, 1);
+  assert.equal(j3.a_prouver_706.filter((/** @type {any} */ x) => !x.couple).length, 1);
   for (const s of j3.taxe_sejour) assert.ok(['plateforme', 'utilisateur', 'a-prouver'].includes(s.statut));
   assert.ok(!JSON.stringify(j3).includes('probable'));
 });
@@ -147,7 +147,7 @@ test('action 55 : rôle défini par une pièce (config inventée) : taxe à reve
   const ret = entreeAbritel(csvAb([ligneAb('HA-1', '200.00', '20.00', '180.00', '0.00', '3.00')])); // inventé
   const j3 = jeuTaxeTva(AN, { abritel: ret }, CONFIG_PIECES, MAINTENANT).jeu[1];
   assert.equal(statut(j3, 'b1', 'abritel').statut, 'plateforme');
-  assert.equal(j3.a_prouver_706.length, 1, 'impôts retenus : présence dans le brut non lue');
+  assert.equal(j3.a_prouver_706.filter((/** @type {any} */ x) => !x.couple).length, 1, 'impôts retenus : présence dans le brut non lue');
 });
 
 test('action 55 : test bloquant « 0 taxe de séjour dans le 706 » : ligne classée au 706 par une règle de reversement = écart', () => {

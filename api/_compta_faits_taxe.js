@@ -49,7 +49,7 @@ export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS, 
 export function comptes(c) {
   const compte = (/** @type {string} */ s) => c.taxe_sejour.filter((/** @type {any} */ x) => x.statut === s).length;
   const tva = (/** @type {string} */ s) => c.tva.filter((/** @type {any} */ x) => x.statut === s).length;
-  return { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length,
+  return { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length, directsNonDeclares: (c.directs_non_declares || []).length,
     tvaBiens: c.tva.length, tvaAssujettis: tva('assujetti'), tvaFranchise: tva('franchise'), tvaAutres: (c.tva_autres || []).filter((/** @type {any} */ x) => x.statut === 'a-prouver').length, tvaAProuver: tva('a-prouver'), tvaManquants: c.tva_manquants.length, comptes445: c.comptes_445.length, fec445: c.fec_445 };
 }
 
@@ -69,6 +69,9 @@ export async function rangerTaxeTva(an, d = {}) {
   const ids = [...new Set([...exportsCfg, ...jeuxFactures(config.taxe, config.tva), 'classement', 'fec', 'nuits', 'taxe-tva'])];
   const actifs = Object.fromEntries(await Promise.all(ids.map(async (id) => /** @type {[string, any]} */ ([id, await faits.jeuActif(id, an)]))));
   const cles = Object.fromEntries(ids.filter((id) => id !== 'taxe-tva').map((id) => [id, actifs[id] ? actifs[id].cle : null]));
+  // paiements Abritel des années voisines : un séjour à cheval peut y être payé (absent du jeu de l'exercice)
+  /** @type {any[]} */ const voisins = [];
+  for (const id of exportsCfg.filter((x) => x !== 'airbnb')) for (const a of [an - 1, an + 1]) { const v = await faits.jeuActif(id, a); cles[`${id}:${a}`] = v ? v.cle : null; if (v) voisins.push({ id, v }); }
   if (config.pieces && !d.at) throw new Error('taxe de séjour : jeton OneDrive absent, relevés des plateformes non listés');
   const dp = { ...d, piecesNuits: config.pieces, lecteur: LECTEUR_TAXE }, at = String(d.at);
   const liste = config.pieces ? await listerPiecesNuits(at, an, dp) : [];
@@ -84,7 +87,13 @@ export async function rangerTaxeTva(an, d = {}) {
     const doutes = /** @type {any[]} */ (a.valeur.a_prouver || []), ks = [...new Set([...lignes, ...doutes].map((l) => l.fait).filter(Boolean))];
     /** @type {Record<string, any>} */ const fx = {};
     for (let i = 0; i < ks.length; i += PAQUET) for (const [k, x] of await faits.lire(ks.slice(i, i + PAQUET))) fx[k] = x;
-    entrees[id] = { jeu: a.cle, lignes, a_prouver: doutes, faits: fx };
+    entrees[id] = { jeu: a.cle, lignes, a_prouver: doutes, faits: fx, hors_exercice: a.valeur.hors_exercice || 0 };
+    // documents entiers : toutes les années de l'export (séjours à cheval sur deux exercices)
+    const lire = async (/** @type {any} */ x) => ({ ...x, faits: await faits.faitsDuDoc(id, x.doc, { max: 50000 }) }), docs = a.valeur.docs || [];
+    if (id === 'airbnb') {
+      const c = a.valeur.config || {}, x = docs[0] ? await lire(docs[0]) : null; // export cumulé : le plus récent, premier de la liste
+      if (x && x.faits.length) entrees[id].document = { faits: x.faits, annonces: c.annonces || {}, jour: ((c.date_export && new RegExp(c.date_export).exec(String(x.nom || ''))) || [])[1] || null };
+    } else entrees[id].documents = await Promise.all([...new Map([...docs, ...voisins.filter((x) => x.id === id).flatMap((x) => x.v.valeur.docs || [])].map((x) => [x.doc, x])).values()].map(lire));
   }
   for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
   // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
