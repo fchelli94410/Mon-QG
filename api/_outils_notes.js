@@ -422,7 +422,7 @@ export const OUTILS = [
   {
     name: 'pieces_a_lire',
     title: 'Pièces à lire (sans fiche ou à vérifier)',
-    description: "Liste les fichiers lisibles d'un outil (lmnp, sociétés, perso) qui n'ont pas de fiche sûre sur l'écran /pieces (sans fiche, à vérifier, illisible), 40 par appel (depuis = rang de départ), avec leur chemin OneDrive (pour lire_piece_jointe) et les cases possibles de leur bien. Jamais un papier de locataire. Lecture seule.",
+    description: "Liste les fichiers lisibles d'un outil (lmnp, sociétés, perso) qui n'ont pas de fiche sûre sur l'écran /pieces (sans fiche, à vérifier, illisible), 40 par appel (depuis = rang de départ), avec leur chemin OneDrive (pour lire_piece_jointe) et les cases possibles de leur bien. Jamais un papier de locataire. Lecture seule (la liste des fichiers suivis est faite si le robot de nuit ne l'a pas encore faite).",
     inputSchema: { type: 'object', properties: { domaine: { type: 'string', enum: ['lmnp', ...IDS_SOCIETES, 'perso'] }, an: { type: 'number' }, etat: { type: 'string', enum: ['sans fiche', 'à vérifier'] }, depuis: { type: 'number' } } },
     annotations: { readOnlyHint: true },
     async run(a) {

@@ -396,7 +396,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   // lot 26 : pièces sans paiement en banque payées par un gérant (comptes rendus contrôlés, source complète seulement)
   const g = await gerantsDe(depot, an);
   const periodes = new Map(), parts = await partsDesLots(depot, pieces, SOURCES_INTER, periodes); // lot 35 : périodes imprimées des appels
-  const avant = avecCodes(joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS })), liens = avecCodes(relierGerants({ pieces, liens: avant, gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts, periodes })), compteur = compterLiens(avant, liens); // lot A-13 : raison_code (liste fermée), compteur avant/après gérants
+  const avant = avecCodes(joindre(pieces, lignes, { groupes: PAIEMENTS_GROUPES, alias: LIBELLES_VENDEURS, retenues: CFG_CLASSEMENT.retenuesVersements })), liens = avecCodes(relierGerants({ pieces, liens: avant, gerants: g, biens: BIENS_LMNP, alias: LIBELLES_VENDEURS, parts, periodes })), compteur = compterLiens(avant, liens); // lot A-13 : raison_code (liste fermée), compteur avant/après gérants
   await depot.etatEcrire(`base-liens:${an}`, { maj: le, liens, compteur, gerants: Object.fromEntries(g.map((x) => [x.source, x.jeu])) });
   const relu = await depot.etatLire(`base-liens:${an}`);
   if (!relu || !Array.isArray(relu.liens) || relu.liens.length !== liens.length) throw new Error('liens non relus après écriture');
