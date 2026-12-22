@@ -22,7 +22,7 @@ test('78a-2b-1-1 : une écriture par opération de l\'exercice à frais > 0, mê
   assert.deepEqual(r.titresAppli, { lu: true, cles: ['o1', 'o2', 'o3', 'o4'], autresFrais: 0, operations: [{ cle: 'o1', date: '2030-05-02', frais: 10 }, { cle: 'o2', date: '2030-05-09', frais: 12 }] });
   const p = r.pieces.find((x) => x.piece === 'A');
   assert.equal(p.statut, 'prouvee'); assert.equal(p.couverte, 'o1'); assert.equal(p.appli, undefined);
-  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-15');
+  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-16');
 });
 
 test('78a-2b-1-2 : historique absent ou incomplet → lu: false ; sans fraisAppli → pas de titresAppli', () => {
@@ -98,6 +98,7 @@ test('78a-2b-1-7 : correspondance inverse : un compte du grand livre à prouver 
 
 test('78a-2b-1-8 : Chelsy sans option titres ; FCI réglé', () => {
   assert.equal(journalDe('CHELSY').od && journalDe('CHELSY').od.inventaire, undefined);
-  assert.deepEqual(journalDe('FCI').od.inventaire.titres, { compte: '503128', frais: '627100', banque: 'fci-ca-titres' });
+  assert.deepEqual(journalDe('FCI').od.inventaire.titres, { compte: '503128', frais: '627100', banque: 'fci-ca-titres', plusValue: '767100' });
   assert.equal(journalDe('FCI').correspondance['627100'], '627501');
+  assert.equal(journalDe('FCI').correspondance['767100'], '767300'); // lot 78a-2b-2
 });
