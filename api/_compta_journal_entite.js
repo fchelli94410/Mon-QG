@@ -28,7 +28,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const faits = d.faits || creerFaits(stockageQgEtat());
   const base = d.base || rest;
   const e = E.toLowerCase();
-  const [cl, rl, fe, gl, dat, fac, not] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an)]);
+  const [cl, rl, fe, gl, dat, fac, not, sci] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an)]);
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
   const v = encodeURIComponent(VERSION_LECTEUR), comptes = comptesDe(E).map((c) => c.id);
@@ -37,12 +37,12 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // fiches des pièces de l'entité (lues une fois, rangées dans qg_pieces) : sous la racine de l'entité en config
   const racine = JOURNAL.pieces && JOURNAL.pieces[E] ? JOURNAL.pieces[E].racine : null;
   const fiches = racine ? ((await base(`qg_pieces?dossier=like.${encodeURIComponent(racine)}*&select=id,type_doc,fournisseur,periode,date_piece,montant_centimes,source&limit=2000`)) || []) : [];
-  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur });
+  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur });
   const j = r.journal, c = r.comparaison;
   const contenu = {
     regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
     version_code: VERSION_JOURNAL, entite: E,
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, fac: fac ? fac.cle : null, not: not ? not.cle : null, fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, fiches: fiches.length, suivants: suivants.length },
     ecritures: j.ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null })) })),
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
   };

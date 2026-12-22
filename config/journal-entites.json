@@ -44,11 +44,17 @@
       },
       "alternatives": {
         "512200": ["508000"],
-        "455001": ["267000"]
+        "455001": ["267000"],
+        "455000": ["267000"],
+        "455002": ["267000"],
+        "655000": ["661000"]
       },
       "comptes_a_prouver": {
         "512200": "dépôt à terme : sous-compte 512 si retrait anticipé possible, 508 sinon ; convention du DAT non rangée",
-        "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée"
+        "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée",
+        "455000": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
+        "455002": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
+        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-quotes-parts-sci sans verdict d'expert-comptable"
       },
       "od": {
         "produit_interets": "768000",
@@ -161,6 +167,11 @@
         "alias": {
           "CAPEX": "FCAPEX"
         }
+      },
+      "_compte_libelle": "Lot C2-SCI-B (22/12/2026) : contrepartie d'un remboursement de compte courant par une SCI = compte courant de CETTE SCI, choisi par son nom imprimé dans le libellé du relevé (« Virement SCI <nom> | rembcc… »). Comptes 455000 / 455001 / 455002 = comptes courants par SCI du grand livre 2025 du cabinet et du FEC 2024 (à-nouveaux). Aucun nom ou plusieurs = 471000, à prouver. La règle de classement (config/classement-entites.json › chelsy-avances) reste inchangée.",
+      "compte_libelle": {
+        "regles": ["chelsy-avances"],
+        "noms": { "LES TROIS M": "455000", "LES 3 M": "455000", "LE TRIDENT": "455001", "FREERIDERS": "455002" }
       }
     }
   },
