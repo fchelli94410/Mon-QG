@@ -71,7 +71,7 @@ test('lecture incomplète : ligne, carte, total, sites et jeu le disent', async 
   for (const defaut of [{ erreursLecture: ['x'] }, { verifPartout: { erreur: 'x' } }, { sourcesNonLues: ['x'] }, { fiable: false }]) {
     const p = await ouvrir(monde({ manque: chelsy({ ...COMPLET, ...defaut }), signatures: { chelsy: SIGNE }, feuille: { feuille: { signature: { etat: 'signée' } } } }));
     assert.match(p.ligne(), /Pas prête 1 papier reçu sur 1, lecture incomplète/);
-    assert.match(p.carte('Chelsy'), /Documents : lecture incomplète/); assert.doesNotMatch(p.carte('Chelsy'), /Rien ne manque/);
+    assert.match(p.carte('Chelsy'), /Documents : lecture incomplète/); assert.doesNotMatch(p.carte('Chelsy'), /Tout est là|Aucun papier/);
     assert.match(p.haut(), /0 document à récupérer \(incomplet\)/);
     assert.match(p.sites(), /Lecture incomplète : Chelsy/); assert.doesNotMatch(p.sites(), /Rien à récupérer/);
     assert.equal(p.jeu().erreurs.join(), 'Chelsy Invest');
@@ -142,7 +142,7 @@ const verte = (p, n) => { const h = p.html(), i = h.indexOf(`<h2>${n}`); return 
 test('carte : verte seulement si la ligne est prête ; banque, contrôle, devise, fichier disparu, à vérifier = grise', async () => {
   const p = await ouvrir(monde(signee));
   assert.match(p.carte('Chelsy'), /Tout est là/); assert.ok(verte(p, 'Chelsy')); assert.match(p.ligne(), /Prête tout est là/);
-  for (const plus of [{ banque: { bloquantDebits: true, enRetard: ['x'] } }, { controle: { nonVerifiables: 10 } }, { banque: { facturesDevise: [{ statut: 'question' }] } }, { facturesDisparues: [{}] }]) {
+  for (const plus of [{ banque: { bloquantDebits: true, enRetard: ['x'] } }, { controle: { nonVerifiables: 10 } }, { banque: { facturesDevise: [{ statut: 'question' }] } }, { facturesDisparues: [{}] }, { autocontrole: { ok: false } }]) {
     const q = await ouvrir(monde({ ...signee, manque: chelsy({ ...COMPLET, ...plus }) }));
     assert.match(q.carte('Chelsy'), /Aucun papier manquant, mais pas fini/); assert.ok(!verte(q, 'Chelsy')); assert.match(q.ligne(), /Pas prête/);
   }
@@ -164,7 +164,9 @@ test('case à revérifier, compteur à zéro : carte, haut de page et sites ne d
   const p = await ouvrir(monde({ manque: chelsy(cases('ok', 'a_reverifier')) }));
   assert.match(p.carte('Chelsy'), /1 papier à récupérer ou à revoir/); assert.match(p.ligne(), /1 papier à récupérer ou à revoir/);
   assert.match(p.haut(), /1 document à récupérer/); assert.doesNotMatch(p.sites(), /Rien à récupérer/);
-  assert.doesNotMatch((await ouvrir(monde({ manque: chelsy(cases('ok', 'a_reverifier'), AN - 1) }))).sites(), /Rien à récupérer/);
+  assert.match(p.sites(), new RegExp(`Chelsy[^:]* ${AN} \\(1\\)`));
+  const s = (await ouvrir(monde({ manque: chelsy(cases('ok', 'a_reverifier'), AN - 1) }))).sites();
+  assert.match(s, new RegExp(`Papiers à récupérer ou à revoir : Chelsy[^:]* ${AN - 1} \\(1\\)`)); assert.doesNotMatch(s, /Rien à récupérer|ouvre/);
 });
 
 test('papiers de l’année d’avant : ce qui est reçu et ce qui reste, jamais « prête » ni signature', async () => {
@@ -178,6 +180,7 @@ test('papiers de l’année d’avant : ce qui est reçu et ce qui reste, jamais
   const inc = await cas({ ...COMPLET, close: 'x', erreursLecture: ['x'] }); assert.match(inc, /Invest lecture incomplète/); assert.doesNotMatch(inc, /close|incomplète.*incomplète/);
   assert.match(await cas({ http: 500 }), /illisible pour l’instant/); assert.match(await cas({}), /réponse illisible/);
   assert.match(await cas(cases('a_venir')), /aucun papier dû pour l’instant/); assert.doesNotMatch(await cas(cases('a_venir')), /sur 0/);
+  assert.match(await cas(cases('introuvable', 'a_venir')), /aucun papier dû pour l’instant/); assert.match(await cas(cases('introuvable')), /tranchés un par un/);
   const q = await ouvrir(monde({ manque: chelsy(JAMAIS, AN - 1) }));
   assert.match(q.avant('Chelsy'), /lecture…/); assert.doesNotMatch(q.avant('Chelsy'), /\d/);
   for (const [f] of q.minuteurs) f(); assert.match(q.avant('Chelsy'), /pas de réponse depuis 2 minutes/);

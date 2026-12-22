@@ -63,11 +63,12 @@
     const pret = OUTILS.every((o) => avant[o.id] && (etat[o.id] || {}).manque);
     const liste = aPrendre();
     if (!pret) return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>${Object.values(enRetard).some(Boolean) ? 'Lecture trop longue : ' + TROP_LONG : 'Lecture des outils…'}</p></div>`;
-    const autres = OUTILS.reduce((t, o) => t + [avant[o.id], etat[o.id].manque].reduce((n, m) => n + (m.close ? 0 : (avancement(m) || {}).reste || 0), 0), 0);
+    // cases à revérifier et dépenses sans papier : pas dans la liste par site, donc dites ici avec la déclaration et l'année
+    const autres = OUTILS.flatMap((o) => [[avant[o.id], AN - 1], [etat[o.id].manque, AN]].map(([m, an]) => [m.close ? 0 : (avancement(m) || {}).reste || 0, `${o.nom} ${an}`])).filter(([n]) => n);
     const malLus = OUTILS.filter((o) => doute(avant[o.id]) || doute(etat[o.id].manque)).map((o) => o.nom);
     const reserve = malLus.length ? `<p class="erreur">Lecture incomplète : ${esc(malLus.join(', '))}. Il peut manquer autre chose.</p>` : '';
     if (!liste.length && reserve) return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3>${reserve}</div>`;
-    if (!liste.length) return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>${autres ? `${autres} papier${autres > 1 ? 's' : ''} à récupérer ou à revoir : ouvre « Ce qui manque ».` : 'Rien à récupérer.'}</p></div>`;
+    if (!liste.length) return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>${autres.length ? `Papiers à récupérer ou à revoir : ${esc(autres.map(([n, nom]) => `${nom} (${n})`).join(', '))}.` : 'Rien à récupérer.'}</p></div>`;
     return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3>
       <p>Avant d’aller sur un site, ouvre sa liste : on prend tout en une fois. Dépose les fichiers dans Téléchargements, le robot les range la nuit.</p>${reserve}
       ${liste.map(([k, l]) => `<details class="site"><summary><b>${esc(k)}</b> <span class="etat rouge">${l.length}</span></summary>
@@ -189,13 +190,13 @@
   function avancement(m) {
     if (!m || m.erreur) return null;
     if (!Array.isArray(m.biens || m.groupes)) return { pct: 0, ok: 0, du: 0, reste: 0, verif: 0, doute: doute(m) };
-    let ok = 0, reste = 0, verif = 0, tranche = !!m.close;
+    let ok = 0, reste = 0, verif = 0, tranche = !!m.close, aVenir = false;
     for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) {
-      if (c.etat === 'ok') ok++; else if (c.etat === 'manque' || c.etat === 'a_reverifier') reste++; else if (c.etat === 'a_verifier') verif++; else if (c.etat === 'introuvable') tranche = true;
+      if (c.etat === 'ok') ok++; else if (c.etat === 'manque' || c.etat === 'a_reverifier') reste++; else if (c.etat === 'a_verifier') verif++; else if (c.etat === 'introuvable') tranche = true; else if (c.etat === 'a_venir') aVenir = true;
     }
     const du = ok + reste + verif;
     // 22/12/2026 : rien de dû = 100 % seulement si l'année est close ou si tout est tranché « introuvable »
-    return { pct: du ? Math.floor((ok * 100) / du) : tranche ? 100 : 0, ok, du, close: !!m.close, reste, verif, doute: doute(m), rienDu: !du && !tranche };
+    return { pct: du ? Math.floor((ok * 100) / du) : tranche ? 100 : 0, ok, du, close: !!m.close, reste, verif, doute: doute(m), rienDu: !du && !tranche, aVenir };
   }
   // 22/12/2026 (audit EL-2) : la signature, tant qu'elle n'est pas lue ET confirmée par la feuille du moment, empêche 100 %.
   // op=feuille recalcule les chiffres : demandé une seule fois, et seulement pour une déclaration qui a une signature.
@@ -240,6 +241,7 @@
       aConf ? `banque : ${aConf} débit${pl(aConf)} à confirmer (taux estimé)` : '', aCtl ? `banque : ${aCtl} débit${pl(aCtl)} à vérifier (contrôle non lu)` : '',
       fdv ? `banque : ${fdv} facture${pl(fdv)} en devise sans débit sûr` : '', disp ? `${disp} facture${pl(disp)} : fichier disparu` : '',
       dispNj ? 'fichiers disparus non vérifiés' : '', a.doute, a.rienDu ? 'aucun papier dû pour l’instant' : '', prec ? '' : resteSignature(o),
+      m.autocontrole && m.autocontrole.ok === false ? 'erreur signalée par l’autocontrôle' : '',
       m.controle && m.controle.nonVerifiables > 0 ? `${m.controle.nonVerifiables} case${pl(m.controle.nonVerifiables)} non vérifiée${pl(m.controle.nonVerifiables)} par le contrôle` : ''].filter(Boolean); // point 34 (V4) : jamais 100 % tant qu'une case n'est pas vérifiée
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
@@ -261,7 +263,7 @@
     const lignes = OUTILS.filter((o) => !o.controle).map((o) => {
       const m = avant[o.id], a = arrivee(o, true);
       const txt = !m ? (enRetard[o.id + '|avant'] ? TROP_LONG : 'lecture…') : !a ? 'illisible pour l’instant' : a.close && !a.doute ? 'année close : plus rien à demander'
-        : [a.doute, papiers(a), ...aFaire(a).filter((x) => x !== a.doute)].filter(Boolean).join(', ') || 'papiers tranchés un par un, rien à demander';
+        : [a.doute, papiers(a), ...aFaire(a).filter((x) => x !== a.doute)].filter(Boolean).join(', ') || (a.aVenir ? 'aucun papier dû pour l’instant' : 'papiers tranchés un par un, rien à demander');
       return `<div class="arr-ligne sans"><span class="arr-nom">${esc(o.nom)}</span><span class="arr-reste">${esc(txt)}</span></div>`;
     }).join('');
     return `<section class="carte2 arrivee avant"><h3>Papiers de ${AN - 1}</h3><p>Ce qui est reçu et ce qui reste. La signature de ${AN - 1} n’est pas contrôlée ici.</p>${lignes}</section>`;
