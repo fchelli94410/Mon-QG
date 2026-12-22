@@ -22,7 +22,7 @@ import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
 import { controleInterets } from './prets-interets.js';
 
-export const VERSION_LIASSE = 'liasse-8'; // lot AOUV : colonne début de la 2033-C jugée sur la 2033-C de l'an dernier et l'ouverture du FEC (statut ouverture-n-1) ; liasse-7 = lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-6 = action 27 : case 195 lue sur les tableaux de prêt ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
+export const VERSION_LIASSE = 'liasse-9'; // liasse-9 = lot A26d : quote-part demandée seulement hors comptes de produit (classe 7) ; liasse-8 = lot AOUV : colonne début de la 2033-C jugée sur la 2033-C de l'an dernier et l'ouverture du FEC (statut ouverture-n-1) ; liasse-7 = lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-6 = action 27 : case 195 lue sur les tableaux de prêt ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'ouverture-n-1', 'prouvee'];
 export const HORS_LOT_LIASSE = [
@@ -151,7 +151,8 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
         const bienQp = [bienLigne.get(r.ligne), ...(vo && Array.isArray(vo.biens) ? vo.biens : []), ...(vo && Array.isArray(vo.pieces) ? vo.pieces.map((/** @type {string} */ p) => bienPiece.get(p)) : [])].find((b) => b != null && qp.has(b));
         if (v !== 'reliee') ajout(c, 'a-prouver', { ligne: r.ligne, cause: `ligne de banque rapprochée sans pièce reliée (verdict ${v || 'absent'})` }, r.montant);
         else if (!vo || vo.montant_ocr !== false) ajout(c, 'a-prouver', { ligne: r.ligne, cause: 'pièce reliée, montant de la pièce non vérifié sur son texte (lu par OCR seulement, ou contrôle absent)' }, r.montant);
-        else if (bienQp) ajout(c, 'a-prouver', { ligne: r.ligne, cause: `quote-part du bien ${bienQp} non prouvée` }, r.montant);
+        // lot A26d : la quote-part répartit les CHARGES d'un local mixte (CGI art. 39-1) ; un produit encaissé entre en entier (CGI art. 38-1)
+        else if (bienQp && !/^7/.test(c)) ajout(c, 'a-prouver', { ligne: r.ligne, cause: `quote-part du bien ${bienQp} non prouvée` }, r.montant);
       }
       for (const x of pc.pieces || []) {
         couvert += x.montant;

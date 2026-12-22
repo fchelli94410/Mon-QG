@@ -58,7 +58,7 @@ TOTAUX_A['180'] = [...TOTAUX_A['142'], '154', ...TOTAUX_A['176']];
 
 /**
  * @param {{ an: number, fec: any[], journauxOuverture: string[], regles: any, b: any,
- *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], precN1?: any, prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
+ *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], precN1?: any, prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any>, horsBilan?: any, choix?: any } | null }} e
  *   b = résultat de liasse2033B (cases et etat39c) ; pages = textes des pages du juge ('2033-A', '2033-C', '2033-D', '39C') ;
  *   prec39c = page 39 C de la plaquette de l'an dernier (null = non lue) ; precN1 = plaquette de l'an dernier rangée (base-juge-liasse-prec, null = non rangée) ; prets (lot 30) = config des prêts et tableaux lus (case 156)
  */
@@ -144,8 +144,8 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   }
   for (const k of CODES_RENVOIS.filter((x) => x !== '182')) {
     // action 27 : dettes à plus d'un an lues sur les tableaux de prêt ; prouvée seulement si tout est lu et égal à la case déposée
-    const d = k === '195' && prets ? dettesPlusUnAn({ an, ...prets, soldes }) : null, lu195 = '195' in jR.cases ? jR.cases['195'] : null;
-    const st = d ? d.prets.map((x) => x.statut) : ['lu-cabinet'], cs = /** @type {any[]} */ (d ? [...d.prets] : [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }]);
+    const d = k === '195' && prets ? dettesPlusUnAn({ an, ...prets, soldes, case156: jP.illisibles.includes('156') ? null : jP.cases['156'] ?? null, fecComplet: preuveOk }) : null, lu195 = '195' in jR.cases ? jR.cases['195'] : null;
+    const st = d ? d.prets.map((x) => x.statut).filter((x) => x !== 'hors-bilan') : ['lu-cabinet'], cs = /** @type {any[]} */ (d ? [...d.prets] : [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }]);
     let det = {};
     if (d) {
       const ecart = lu195 === null ? null : lu195 - Math.round(d.total_lu / 100), ok = d.total !== null && preuveOk;
