@@ -23,14 +23,15 @@ test('331d1-1 : sans réglage : compte absent sans cause, compte présent prouv�
   assert.ok(avec.statuts.some((s) => s.quoi === 'banque non suivie' && s.statut === 'a-prouver'));
 });
 
-test('331d1-2 : FCI : trois statuts, listes EXACTES de comptes, raisons sans chiffre', () => {
+test('331d1-2 : FCI : quatre statuts, listes EXACTES de comptes, raisons sans chiffre', () => {
   const ap = journalDe('FCI').od.a_prouver;
-  assert.equal(ap.length, 3);
+  assert.equal(ap.length, 4); // lot FCI-B3-33-1d-3 : 4e statut (cotisation d'assurance sans contrat lu)
   const par = Object.fromEntries(ap.map((s) => [s.quoi, [...s.comptes].sort()]));
   assert.deepEqual(par, {
     'journal du compte bancaire non suivi': ['41', '512002', '580000', '627500', '661160'],
     'achats non écrits par l\'appli': ['604000', '622600'],
-    'notes de frais non écrites par l\'appli': ['606400', '625700', '626000']
+    'notes de frais non écrites par l\'appli': ['606400', '625700', '626000'],
+    'cotisation d\'assurance sans contrat lu': ['646210', '646220']
   });
   for (const s of ap) { assert.ok(typeof s.raison === 'string' && s.raison.length > 20); assert.doesNotMatch(s.raison, /\d{2,}/, 'aucun montant ni numéro'); }
 });
