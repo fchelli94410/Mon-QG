@@ -94,7 +94,7 @@ export function journalEntite(e) {
   // option obligatoire (lot FCI-B3-78a-1a) : règle listée sans alias lu = ligne « à prouver »
   const A = cfg.aux_libelle || null;
   if (A) for (const l of libres) if ((A.regles || []).includes(l.regle)) {
-    const u = String(l.libelle || '').toUpperCase(); const k = Object.keys(A.alias || {}).find((x) => u.includes(x));
+    const k = aliasTrouves(l.libelle, A.alias)[0]; // lot FCI-B3-78a-3a : même règle que les ventes (fonction commune)
     if (k) l.aux = A.alias[k];
     else if (A.obligatoire === true) aProuverLigne(l, 'auxiliaire du tiers non lu (aucun nom de la table d\'alias dans le libellé)');
   }
@@ -248,6 +248,8 @@ export function journalEntite(e) {
     }
     }
   }
+  // lot FCI-B3-78a-3a : écritures de ventes de l'appli depuis les factures émises lues (option ventes)
+  if (cfg.ventes) ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv });
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
   // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
@@ -339,6 +341,75 @@ function notaire(N, lignes, not, an, od, statuts) {
   od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
     lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
   statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
+}
+
+/**
+ * Lot FCI-B3-78a-3a : alias de la table fermée (config aux_libelle.alias) contenus dans un texte, en majuscules, par sous-chaîne
+ * (règle des lignes de banque, journal-entite.js : la banque prend le premier). @param {any} texte @param {Record<string, string>} alias
+ */
+export function aliasTrouves(texte, alias) {
+  const u = String(texte || '').toUpperCase();
+  return Object.keys(alias || {}).filter((x) => u.includes(x));
+}
+
+/** Lot FCI-B3-78a-3a : contrôle de l'option ventes (journal.js, interface figée, n'est pas modifié) @param {any} cfg @returns {string[]} */
+export function controlerVentes(cfg) {
+  const V = cfg && cfg.ventes;
+  if (V === undefined) return [];
+  const err = [], num = (/** @type {any} */ x) => typeof x === 'string' && /^\d{6,}$/.test(x);
+  if (!V || typeof V !== 'object') return ['ventes : objet attendu'];
+  if (!/^[A-Z0-9]{2,6}$/.test(String(V.journal || ''))) err.push('ventes.journal : code de journal attendu');
+  for (const k of ['client', 'tva_attente', 'tva_collectee']) if (!num(V[k])) err.push(`ventes.${k} : numéro de compte attendu`);
+  const codes = new Set(Object.values((cfg.aux_libelle && cfg.aux_libelle.alias) || {}));
+  if (!V.produits || typeof V.produits !== 'object' || !Object.keys(V.produits).length) err.push('ventes.produits : au moins un client attendu');
+  for (const [a, c] of Object.entries(V.produits || {})) {
+    if (!codes.has(a)) err.push(`ventes.produits.${a} : auxiliaire absent de aux_libelle.alias`);
+    if (!num(c)) err.push(`ventes.produits.${a} : numéro de compte attendu`);
+  }
+  return err;
+}
+
+const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de la prestation non lu)';
+
+/**
+ * Lot FCI-B3-78a-3a : une écriture VE par facture émise saine de l'exercice : 411 auxiliaire TTC / 706 du client HT / TVA en attente
+ * d'encaissement (CGI art. 269-2-c). Facture à prouver ou client non relié (un seul alias client de produits dans le client imprimé) :
+ * aucune écriture, statut. Jeu absent, manques du jeu, aucune facture : statut. Libellé du 706 au grand livre sans le nom du client :
+ * jambe 706 « à prouver ». Statut fixe sur la TVA collectée (virement de l'attente au lot 78a-3b). Modifie od et statuts.
+ * À-nouveau sur un compte 418 (factures à établir de N-1, PCG) : statut sur ce compte et tous les 706 (produit peut-être déjà constaté
+ * en N-1 : extourne non vérifiée ici, jamais déduite).
+ * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[] }} o
+ */
+function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [] }) {
+  const err = controlerVentes(cfg);
+  const V = cfg.ventes, P = V.produits || {}, tous = [String(V.client), ...Object.values(P).map(String), String(V.tva_attente)];
+  if (err.length) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `configuration des ventes invalide : ${err.join(' ; ')}`, comptes: tous }); return; }
+  const fae = [...new Set(/** @type {any[]} */ (ouverture).map((x) => String(x.compte)).filter((c) => c.startsWith('418')))];
+  if (fae.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures à établir d\'ouverture (418) : produit de N-1 peut-être facturé en N, extourne non vérifiée', comptes: [...fae, ...Object.values(P).map(String)] });
+  statuts.push({ quoi: 'TVA collectée', statut: 'a-prouver', raison: 'TVA collectée : exigible à l\'encaissement (CGI art. 269-2-c), virement de l\'attente à la date du crédit au lot 78a-3b', comptes: [String(V.tva_attente), String(V.tva_collectee)] });
+  if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); return; }
+  for (const m of ventes.manques || []) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `factures émises : ${m}`, comptes: tous });
+  const alias = (cfg.aux_libelle && cfg.aux_libelle.alias) || {};
+  const clients = Object.fromEntries(Object.entries(alias).filter(([, c]) => P[c] !== undefined));
+  const fs = /** @type {any[]} */ (ventes.factures || []).filter((f) => String(f.date || '').slice(0, 4) === String(an));
+  if (!fs.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
+  const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const f of fs) {
+    const noms = aliasTrouves(f.client, clients), codes = [...new Set(noms.map((x) => clients[x]))];
+    if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente)] : tous }); continue; }
+    if (codes.length !== 1) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: `vente : client non relié (${codes.length ? 'plusieurs clients' : 'aucun client'} de la configuration dans le client imprimé)`, comptes: tous }); continue; }
+    if (![f.ttc, f.ht, f.tva].every(Number.isInteger) || f.ht + f.tva !== f.ttc) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: 'vente : montants de la facture non lus', comptes: tous }); continue; }
+    const aux = codes[0], produit = String(P[aux]);
+    const lib = gl && gl.totaux && gl.totaux[produit] ? majuscules(gl.totaux[produit].lib) : '';
+    const libOk = noms.some((x) => clients[x] === aux && lib.includes(majuscules(x)));
+    const preuve = `${f.cle} ; ${RAISON_RATTACHEMENT}`;
+    od.push({ journal: V.journal, date: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',
+      lignes: [
+        { compte: String(V.client), aux, auxLib: noms.find((x) => clients[x] === aux), debit: f.ttc, credit: 0, statut: 'prouve', preuve, lettrage: f.numero },
+        { compte: produit, debit: 0, credit: f.ht, statut: libOk ? 'prouve' : 'a-prouver', ...(libOk ? { preuve } : { raison: 'vente : nom du client absent du libellé du compte au grand livre du cabinet' }) },
+        ...(f.tva ? [{ compte: String(V.tva_attente), debit: 0, credit: f.tva, statut: 'prouve', preuve }] : [])
+      ] });
+  }
 }
 
 // lot FCI-B3-78a-2c : raisons du jeu des relevés qui rendent un relevé (ou tout le compte, sans doc) non contrôlable : elles touchent le
