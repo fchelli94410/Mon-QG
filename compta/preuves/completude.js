@@ -20,6 +20,11 @@
 //    toutes ses lignes (nombre = operations du jeu), aucun point « à prouver » du compte sauf les raisons d'une année pas finie
 //    (releves.suivant.raisons_permises, sans document), aucun document sans fait, journal lisible : fin = date « au » du dernier relevé ;
 //    lignes de N+1 datées après le 31/12 rendues (lignes_suivantes) pour la règle de prudence ; un compte non prouvé = aucune extension ;
+//    lot A-5a-5b (completude-4) : (G1) relevé N+1 avec un bloc carte (cartes non vide ou absent) ou une ligne de carte à débit différé
+//    (motif releves.suivant.motif_ligne_carte, le même que le lecteur des relevés en N) = extension refusée (ligne nette qui cache achats et
+//    remboursements ; ventilation N+1 : lot suivant) ; (F2) jonction : nouveau solde du dernier relevé de N = ancien solde du premier
+//    relevé de N+1 (même relevé dans les deux jeux : mêmes dates et soldes), sinon refus ; (F3) compte ouvert ou fermé pendant N+1 (point
+//    « à prouver » non permis) ou ouvert le 01/01 de N+1 (aucun relevé de N) = refus ; raison_suivant dit pourquoi la date reste au 31/12 ;
 //  - comptes rendus : source prouvée jusqu'au 31/12, mensuelle, jeu N+1 lisible (compteurs du lecteur à 0) dont chaque point « à prouver »
 //    porte une période AAAA-MM : mois de N+1 prouvés de janvier en suivant tant qu'aucun point n'est de ce mois ou avant, qu'il a des lignes
 //    et (solde reporté imprimé) que son report égale un solde du mois d'avant (décembre lu dans le jeu de l'exercice) ; facture annuelle
@@ -46,29 +51,47 @@ const finDeMois = (an, m) => new Date(Date.UTC(an, m, 0)).toISOString().slice(0,
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const SHA = /^doc:([^:]+):/;
 
+// lot A-5a-5b (G1) : motif des lignes de carte à débit différé (prélèvement ou versement net), lu en config, le même que le lecteur des relevés
+const MOTIF_CARTE = new RegExp(CFG.releves.suivant.motif_ligne_carte, CFG.releves.suivant.motif_ligne_carte_drapeaux);
+const soldeLu = (/** @type {any} */ x) => Number.isSafeInteger(x);
+
 /**
- * Lot A-5a-5 : relevés du jeu « releves » de N+1 d'un compte prouvés de bout en bout, ou null @param {any} jeu valeur du jeu N+1
+ * Lot A-5a-5 : relevés du jeu « releves » de N+1 d'un compte prouvés de bout en bout, sinon la raison du refus @param {any} jeu valeur du jeu N+1
  * @param {any} journal { sha: lignes[] } @param {string} id compte @param {number} an exercice (N)
- * @returns {{ fin: string, lignes: any[] } | null}
+ * @param {any[]} relevesN relevés du compte dans le jeu de l'exercice (lot A-5a-5b, F2 : jonction des soldes)
+ * @returns {{ fin: string, lignes: any[] } | { refus: string }}
  */
-function suivantDuCompte(jeu, journal, id, an) {
+function suivantDuCompte(jeu, journal, id, an, relevesN) {
   const permises = CFG.releves.suivant.raisons_permises;
+  const non = (/** @type {string} */ r) => ({ refus: `${id} : ${r}` });
   const x = jeu.comptes.filter((/** @type {any} */ y) => y && y.compte === id);
-  if (x.length !== 1 || x[0].chaine !== true || x[0].debut_couvert !== true || !Array.isArray(x[0].releves) || !x[0].releves.length) return null;
-  if (jeu.a_prouver.some((/** @type {any} */ a) => a && a.compte === id && !(a.doc === null && permises.includes(a.raison)))) return null;
+  if (x.length !== 1 || x[0].chaine !== true || x[0].debut_couvert !== true || !Array.isArray(x[0].releves) || !x[0].releves.length) return non('absent, en double, non chaîné ou début non couvert dans le jeu N+1');
+  if (jeu.a_prouver.some((/** @type {any} */ a) => a && a.compte === id && !(a.doc === null && permises.includes(a.raison)))) return non('point « à prouver » du jeu N+1 (compte ouvert ou fermé pendant N+1 compris)');
+  // lot A-5a-5b (G1) : carte à débit différé en N+1 (bloc carte lu) : sa ligne nette cache les achats et remboursements, non ventilée en N+1
+  if (!Array.isArray(x[0].cartes) || x[0].cartes.length) return non('carte à débit différé (bloc carte) dans un relevé N+1 : ventilation N+1 non codée');
   const lignes = [];
-  let fin = null;
+  let fin = null, premier = null;
   for (const r of x[0].releves) {
     const m = r && typeof r.doc === 'string' ? SHA.exec(r.doc) : null;
     const ls = m && Object.prototype.hasOwnProperty.call(journal, m[1]) ? journal[m[1]] : null;
-    if (!m || r.equilibre !== true || !dateOk(r.du) || !dateOk(r.au) || !Number.isSafeInteger(r.operations) || !Array.isArray(ls) || ls.length !== r.operations) return null;
+    if (!m || r.equilibre !== true || !dateOk(r.du) || !dateOk(r.au) || !Number.isSafeInteger(r.operations) || !Array.isArray(ls) || ls.length !== r.operations) return non('relevé N+1 non équilibré, non daté ou incomplet au journal de banque');
     for (const l of ls) {
-      if (!l || !dateOk(l.date_op) || !Number.isSafeInteger(l.montant) || !Number.isSafeInteger(l.rang)) return null;
-      if (l.date_op > `${an}-12-31`) lignes.push({ id: `${id}|${m[1]}|${l.rang}`, compte: id, date: l.date_op, montant: l.montant, libelle: typeof l.libelle === 'string' ? l.libelle : '' });
+      if (!l || !dateOk(l.date_op) || !Number.isSafeInteger(l.montant) || !Number.isSafeInteger(l.rang) || typeof l.libelle !== 'string') return non('ligne du journal N+1 illisible');
+      if (MOTIF_CARTE.test(l.libelle)) return non('ligne de carte à débit différé dans un relevé N+1 : ventilation N+1 non codée');
+      if (l.date_op > `${an}-12-31`) lignes.push({ id: `${id}|${m[1]}|${l.rang}`, compte: id, date: l.date_op, montant: l.montant, libelle: l.libelle });
     }
     if (!fin || r.au > fin) fin = r.au;
+    if (!premier || r.au < premier.au) premier = r;
   }
-  return fin ? { fin, lignes } : null;
+  // lot A-5a-5b (F2) : jonction N → N+1 : nouveau solde du dernier relevé de N = ancien solde du premier relevé de N+1 ; le même relevé
+  // dans les deux jeux (à cheval sur le 31/12) se joint à lui-même : mêmes dates et mêmes soldes lus
+  const rn = (Array.isArray(relevesN) ? relevesN : []).filter((r) => r && dateOk(r.au));
+  const dernier = rn.length === (relevesN || []).length && rn.length ? [...rn].sort((a, b) => a.au.localeCompare(b.au)).at(-1) : null;
+  if (!dernier || !premier || !soldeLu(dernier.nouveau) || !soldeLu(premier.ancien)) return non('jonction N → N+1 non lisible (aucun relevé de N, ou solde illisible)');
+  const joint = dernier.doc === premier.doc ? dernier.du === premier.du && dernier.au === premier.au && dernier.ancien === premier.ancien && dernier.nouveau === premier.nouveau
+    : dernier.nouveau === premier.ancien;
+  if (!joint) return non('jonction N → N+1 rompue (nouveau solde du dernier relevé de N ≠ ancien solde du premier relevé de N+1)');
+  return fin ? { fin, lignes } : non('aucune fin lue');
 }
 
 /**
@@ -78,11 +101,12 @@ function suivantDuCompte(jeu, journal, id, an) {
  *   l'entité de la config (acquisitions.completude.releves.entite)
  * @param {{ jeu: any, journal: Record<string, any[]> } | null} [suivant] lot A-5a-5 : valeur du jeu « releves » de N+1 et lignes du journal
  *   de banque de ses relevés par empreinte ; absent = date plafonnée au 31/12
- * @returns {{ date: string | null, raison: string | null, par_compte: Record<string, string | null>, lignes_suivantes: any[] }}
+ * @returns {{ date: string | null, raison: string | null, raison_suivant: string | null, par_compte: Record<string, string | null>, lignes_suivantes: any[] }}
+ *   raison_suivant (lot A-5a-5b) : pourquoi la date reste au 31/12 (aucune extension N+1), null si étendue ou exercice non prouvé
  */
 export function relevesJusquau(jeu, an, suivis = SUIVIS, suivant = null) {
   /** @type {Record<string, string | null>} */ const par = {};
-  const non = (/** @type {string} */ raison) => ({ date: null, raison, par_compte: par, lignes_suivantes: /** @type {any[]} */ ([]) });
+  const non = (/** @type {string} */ raison) => ({ date: null, raison, raison_suivant: /** @type {string | null} */ (null), par_compte: par, lignes_suivantes: /** @type {any[]} */ ([]) });
   if (!jeu || typeof jeu !== 'object' || jeu.complet !== true || !Array.isArray(jeu.comptes)) return non('jeu « releves » de l\'exercice absent ou non complet');
   const ouverts = comptesSuivisEntite(suivis, CFG.releves.entite, an);
   if (!ouverts.length) return non('aucun compte suivi de l\'entité pendant l\'exercice');
@@ -99,13 +123,16 @@ export function relevesJusquau(jeu, an, suivis = SUIVIS, suivant = null) {
   const fin31 = `${an}-12-31`;
   for (const k of Object.keys(par)) par[k] = fin31;
   const s = suivant && objet(suivant) ? suivant : null, j = s && objet(s.jeu) ? s.jeu : null;
-  if (!j || !objet(s && s.journal) || !Array.isArray(j.comptes) || !Array.isArray(j.a_prouver) || j.docs_sans_fait !== 0
-    || j.a_prouver.some((/** @type {any} */ a) => !a || typeof a.compte !== 'string')) return { date: fin31, raison: null, par_compte: par, lignes_suivantes: [] };
+  const plafond = (/** @type {string} */ r) => ({ date: fin31, raison: null, raison_suivant: r, par_compte: par, lignes_suivantes: [] });
+  if (!j) return plafond('aucun jeu « releves » de l\'exercice suivant lu');
+  if (!objet(s && s.journal) || !Array.isArray(j.comptes) || !Array.isArray(j.a_prouver) || j.docs_sans_fait !== 0
+    || j.a_prouver.some((/** @type {any} */ a) => !a || typeof a.compte !== 'string')) return plafond('jeu « releves » de l\'exercice suivant illisible, document sans fait ou point « à prouver » sans compte');
   const tous = [...new Set([...ouverts, ...comptesSuivisEntite(suivis, CFG.releves.entite, an + 1)].map((c) => c.id))];
-  const parS = tous.map((id) => [id, suivantDuCompte(j, /** @type {any} */ (s).journal, id, an)]);
-  if (parS.some(([, x]) => !x || /** @type {any} */ (x).fin <= fin31)) return { date: fin31, raison: null, par_compte: par, lignes_suivantes: [] };
+  const parS = tous.map((id) => { const n = jeu.comptes.find((/** @type {any} */ y) => y && y.compte === id); return [id, suivantDuCompte(j, /** @type {any} */ (s).journal, id, an, n ? n.releves : [])]; });
+  const refus = parS.map(([, x]) => /** @type {any} */ (x).refus || (/** @type {any} */ (x).fin <= fin31 ? `${/** @type {any} */ (x).fin} : fin N+1 pas après le 31/12` : null)).filter(Boolean);
+  if (refus.length) return plafond(`extension N+1 refusée : ${refus.join(' ; ')}`);
   /** @type {Record<string, string | null>} */ const par2 = Object.fromEntries(parS.map(([id, x]) => [id, /** @type {any} */ (x).fin]));
-  return { date: /** @type {string} */ (Object.values(par2).sort()[0]), raison: null, par_compte: par2, lignes_suivantes: parS.flatMap(([, x]) => /** @type {any} */ (x).lignes) };
+  return { date: /** @type {string} */ (Object.values(par2).sort()[0]), raison: null, raison_suivant: null, par_compte: par2, lignes_suivantes: parS.flatMap(([, x]) => /** @type {any} */ (x).lignes) };
 }
 
 /** fin chaînée d'une source (dernier jour du dernier mois prouvé), ou null @param {any} v valeur du jeu @param {any} f faits de la source
