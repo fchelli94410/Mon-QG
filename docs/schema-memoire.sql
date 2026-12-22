@@ -55,6 +55,9 @@ create table if not exists qg_etat (
   valeur jsonb not null default '{}'::jsonb,
   maj timestamptz not null default now()
 );
+-- C186 (22/12) : « cle like 'prefixe:%' » relisait les 29 000 lignes à chaque appel (la clé primaire suit l'ordre français, pas utilisable
+-- pour un début de clé). Environ 3 Mo. Retour en arrière : drop index concurrently qg_etat_cle_debut;
+create index concurrently if not exists qg_etat_cle_debut on qg_etat (cle text_pattern_ops);
 
 -- Fonctions appelées par le code. Leur signature (nom et paramètres) est comparée à la vraie base après chaque mise
 -- en ligne et chaque nuit (api/_schema.js FONCTIONS, contrôle « schéma de la base ») : tout écart = alerte.

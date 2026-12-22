@@ -176,3 +176,63 @@ test('D204 : liste gardée abîmée = reconstruite, jamais une erreur sans fin',
   assert.ok(b.appels.memoire >= 1);
 });
 
+
+// C186 (22/12) : chaque serveur neuf relisait les 41 000 fichiers en même temps, la base se bloquait et la liste n'était plus jamais gardée
+const vieillir = (b) => { b.etat.get(LISTE_GARDEE.cle).valeur.le = new Date(Date.now() - (LISTE_GARDEE.ageMaxJours + 1) * 86400000).toISOString(); };
+/** Fait échouer l'enregistrement de la liste (coupure de la base à 8 s), rien d'autre ; compte les essais. */
+const couperListe = () => { const n = { essais: 0 }, f = globalThis.fetch; globalThis.fetch = async (u, o = {}) => (o.method === 'PATCH' && new URL(u).searchParams.get('cle') === `eq.${LISTE_GARDEE.cle}` ? (n.essais++, { ok: false, status: 500, text: async () => '{"code":"57014"}' }) : f(u, o)); return n; };
+
+test('C186 : liste trop vieille et enregistrement coupé = un seul serveur la refait, les suivants servent la liste sans parcours', async () => {
+  nouvelleInstance(); const b = base(MEM); await fichiersDesAnnees([y]); vieillir(b); const n = couperListe();
+  nouvelleInstance(); b.appels.memoire = 0;
+  await fichiersDesAnnees([y]); await F.reconstructionEnCours();
+  assert.equal(n.essais, 1); const parcours = b.appels.memoire; assert.ok(parcours >= 1, 'le premier serveur parcourt');
+  for (let i = 0; i < 5; i++) { nouvelleInstance(); assert.deepEqual(noms(await fichiersDesAnnees([y])), [`${y} - facture.pdf`]); await F.reconstructionEnCours(); }
+  assert.equal(b.appels.memoire, parcours, 'aucun autre parcours'); assert.equal(n.essais, 1);
+});
+
+test('C186 : tour pris il y a plus de tourMin minutes (serveur coupé en route) = un autre serveur reprend', async () => {
+  nouvelleInstance(); const b = base(MEM); await fichiersDesAnnees([y]); vieillir(b);
+  b.etat.set(LISTE_GARDEE.tour, { cle: LISTE_GARDEE.tour, maj: '', valeur: { le: new Date(Date.now() - (LISTE_GARDEE.tourMin - 1) * 60000).toISOString() } });
+  nouvelleInstance(); b.appels.memoire = 0; await fichiersDesAnnees([y]); await F.reconstructionEnCours();
+  assert.equal(b.appels.memoire, 0, 'tour encore valable : attendre');
+  b.etat.get(LISTE_GARDEE.tour).valeur.le = new Date(Date.now() - (LISTE_GARDEE.tourMin + 1) * 60000).toISOString();
+  nouvelleInstance(); await fichiersDesAnnees([y]); await F.reconstructionEnCours();
+  assert.ok(b.appels.memoire >= 1); assert.ok(Date.now() - Date.parse(b.etat.get(LISTE_GARDEE.cle).valeur.le) < 6 * 60000, 'liste refaite');
+});
+
+test('C186 : tour impossible à prendre (base en panne) = liste servie, pas de parcours', async () => {
+  nouvelleInstance(); const b = base(MEM); await fichiersDesAnnees([y]); vieillir(b);
+  globalThis.fetch = ((f) => async (u, o = {}) => ((o.method || 'GET') !== 'GET' ? { ok: false, status: 500, text: async () => 'panne' } : f(u, o)))(globalThis.fetch);
+  nouvelleInstance(); b.appels.memoire = 0;
+  assert.deepEqual(noms(await fichiersDesAnnees([y])), [`${y} - facture.pdf`]); await F.reconstructionEnCours();
+  assert.equal(b.appels.memoire, 0);
+});
+
+test('C186 : enregistrer la liste ne renvoie que la clé (la valeur pèse 4 Mo)', async () => {
+  nouvelleInstance(); base(MEM); const vus = [];
+  globalThis.fetch = ((f) => async (u, o = {}) => { if (o.method && String((o.headers || {}).Prefer).includes('return=representation')) vus.push(new URL(u).searchParams.get('select')); return f(u, o); })(globalThis.fetch);
+  await fichiersDesAnnees([y]);
+  assert.ok(vus.length >= 1); assert.deepEqual([...new Set(vus)], ['cle']);
+});
+
+test('C186 : 1er janvier, la liste de la veille sert encore pour les années qu\'elle couvre, refaite derrière ; année pas couverte = parcours, jamais un faux vide', async () => {
+  nouvelleInstance(); const b = base(MEM); await fichiersDesAnnees([y]);
+  const t = b.etat.get(LISTE_GARDEE.cle), veille = fenetre.map((a) => a - 1); t.valeur.ans = veille; t.valeur.le = new Date(Date.now() - 3600000).toISOString();
+  b.etat.set(LISTE_GARDEE.tour, { cle: LISTE_GARDEE.tour, maj: '', valeur: { le: new Date().toISOString() } }); // un autre serveur la refait déjà
+  nouvelleInstance(); b.appels.memoire = 0;
+  assert.deepEqual(noms(await fichiersDesAnnees([y])), [`${y} - facture.pdf`]); await F.reconstructionEnCours();
+  assert.equal(b.appels.memoire, 0, 'année couverte : aucun parcours');
+  assert.deepEqual(noms(await fichiersDesAnnees([y + 1])), [`${y + 1} - avis.pdf`], 'même serveur, année pas couverte');
+  assert.ok(b.appels.memoire >= 1);
+});
+
+test('C186 : base trop lente (57014) sur la liste gardée = un nouvel essai, puis erreur claire, jamais un parcours complet ni un faux vide', async () => {
+  nouvelleInstance(); const b = base(MEM); await fichiersDesAnnees([y]); const f = globalThis.fetch; let coupures = 1, lus = 0;
+  globalThis.fetch = async (u, o = {}) => (new URL(u).searchParams.get('cle') === `eq.${LISTE_GARDEE.cle}` && ++lus <= coupures ? { ok: false, status: 500, text: async () => '{"code":"57014"}' } : f(u, o));
+  nouvelleInstance(); b.appels.memoire = 0;
+  assert.deepEqual(noms(await fichiersDesAnnees([y])), [`${y} - facture.pdf`], 'une coupure : 2e essai');
+  nouvelleInstance(); lus = 0; coupures = 9;
+  await assert.rejects(fichiersDesAnnees([y]), /base trop lente/); assert.equal(lus, 2);
+  assert.equal(b.appels.memoire, 0);
+});
