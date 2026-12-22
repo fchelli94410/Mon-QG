@@ -1,12 +1,13 @@
 // Écran « Papiers à valider » (feuille de route, action 14) : routes de /api/home, session connectée de l'utilisateur.
 //   GET  ?op=papiers-a-valider&an=&domaine=   → { papiers: [{ cle, vendeur, nom, note, page, deg, ratio, nommees, questions, reponse }],
 //        banque: [[date, centimes, libellé]] } ; nommees = rangs des lignes de banque dont le libellé nomme le vendeur du papier
-//   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, annuler: true[, champ] } → réponse gardée, relue ; { an, suite: [...] } = plusieurs à la suite
+//   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, champ: 'montant', sans_montant: true } (aucun montant sur ce papier) | { an, cle, annuler: true[, champ] } → réponse gardée, relue ; { an, suite: [...] } = plusieurs à la suite
 //   POST ?op=papiers-a-valider { an, terminer: true } → liens pièce ↔ banque recalculés avec les réponses
 //   GET  ?op=papier-image&an=&cle=[&page=]     → image de la page notée du papier, ou de la page demandée ; X-Pages = nombre de pages
 //        (jamais un fichier hors de cette liste)
 // Règles : compta/preuves/a-valider.js. Les réponses sont dans reponses-scans:<an>, posées sur les pièces à la lecture
 // (api/_compta_base.js › piecesDeLAnnee) : les fiches notées ne sont jamais réécrites. OneDrive n'est que lu.
+import { fileURLToPath } from 'node:url';
 import { depotSupabase } from './_pieces.js';
 import { DOMAINES } from './_pieces_taux.js';
 import { porteEcriture, enFile } from './_porte.js';
@@ -14,20 +15,23 @@ import { estLocataire } from './_locataires.js';
 import { lireGroupe, LIBELLES_VENDEURS, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
 import { CLE_PLACE, CLE_SCAN } from './_compta_scans.js';
 import { motsDeBanque, vendeurDans } from '../compta/preuves/joindre.js';
-import { CLE_REPONSES, cleReponse, enDoute, questionsDe, repondue, valeurOk } from '../compta/preuves/a-valider.js';
+import { CLE_REPONSES, cleReponse, enDoute, questionsDe, repondue, sansPreuve, valeurOk } from '../compta/preuves/a-valider.js';
 
 const LARGEUR = 1400, ENVOI_MAX = 4_000_000; // octets : l'hébergeur refuse une réponse au-delà de 4,5 Mo
 const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const anOk = (/** @type {any} */ a) => (/^20\d\d$/.test(String(a)) ? Number(a) : null);
 
-/** pièces en doute de l'année, sans les réponses, avec leur clé de réponse ; deux copies du même papier = une question @param {any} depot @param {number} an @param {string | null} [domaine] */
-const enQuestion = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(enDoute).map((p) => ({ ...p, cle: cleReponse(p) })).filter((p, i, l) => l.findIndex((x) => x.cle === p.cle) === i);
+/** pièces sans preuve de l'année, sans les réponses, avec leur clé de réponse ; deux copies du même papier = une question @param {any} depot @param {number} an @param {string | null} [domaine] */
+const lesSansPreuve = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(sansPreuve).map((p) => ({ ...p, cle: cleReponse(p) })).filter((p, i, l) => l.findIndex((x) => x.cle === p.cle) === i);
 const lireReponses = async (/** @type {any} */ depot, /** @type {number} */ an) => { const x = await depot.etatLire(CLE_REPONSES + an); return x && x.reponses && typeof x.reponses === 'object' ? x.reponses : {}; };
+
+/** papiers de l'écran : ceux en doute, et tout papier déjà répondu (relecture 2g : une réponse reste visible et peut être rouverte) @param {any[]} pieces @param {any} reponses */
+const enQuestion = (pieces, reponses) => pieces.filter((p) => enDoute(p) || reponses[p.cle]);
 
 /** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any }} [o] */
 export async function listePapiers({ an, domaine = null }, { depot = depotSupabase() } = {}) {
-  const [pieces, reponses, b] = await Promise.all([enQuestion(depot, an, domaine), lireReponses(depot, an), depot.etatLire(`base-banque:${an}`)]);
-  const shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
+  const [notees, reponses, b] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an), depot.etatLire(`base-banque:${an}`)]);
+  const pieces = enQuestion(notees, reponses), shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
   /** @type {Map<string, any>} */ const lus = new Map();
   // par petits groupes : chaque valeur porte deux textes entiers
   for (let i = 0; i < shas.length; i += 20) for (const [k, v] of await lireGroupe(depot, shas.slice(i, i + 20).flatMap((s) => [CLE_SCAN + s, CLE_PLACE + s]))) lus.set(k, v);
@@ -36,14 +40,14 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
     const mots = avec(motsCles(p.vendeur));
     const s = lus.get(CLE_SCAN + p.empreinte_fichier) || null, r = reponses[p.cle] || null;
     return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, avoir: p.montant < 0 || p.type === 'avoir', note: { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null }, nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
-      reponse: r ? { ...(r.montant === undefined ? {} : { montant: r.montant }), ...(r.date === undefined ? {} : { date: r.date }), ...(r.inconnu ? { inconnu: true } : {}), complete: repondue(r) } : null };
+      reponse: r ? { ...(r.montant === undefined ? {} : { montant: r.montant }), ...(r.date === undefined ? {} : { date: r.date }), ...(r.inconnu ? { inconnu: true } : {}), ...(r.sans_montant ? { sans_montant: true } : {}), complete: repondue(r) } : null };
   });
   return { an, papiers, banque: lignes.map((/** @type {any} */ l) => [l.date_achat || l.date, l.montant, l.libelle]) };
 }
 
 /** nombre de papiers qui attendent une réponse @param {number} an @param {string | null} domaine @param {any} [depot] */
 export async function compterPapiers(an, domaine, depot = depotSupabase()) {
-  const [pieces, reponses] = await Promise.all([enQuestion(depot, an, domaine), lireReponses(depot, an)]);
+  const [notees, reponses] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an)]), pieces = enQuestion(notees, reponses);
   const valides = pieces.filter((p) => repondue(reponses[p.cle])).length, sans = pieces.filter((p) => (reponses[p.cle] || {}).inconnu).length;
   return { an, attente: pieces.length - valides - sans, sans_reponse: sans, valides };
 }
@@ -63,24 +67,25 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
     const l = await recalculerLiens(depot, an, maintenant());
     return { ok: true, reliees: l ? l.reliees : null };
   }
-  const p = (await enQuestion(depot, an)).find((x) => x.cle === b.cle);
+  const p = (await lesSansPreuve(depot, an)).find((x) => x.cle === b.cle);
   if (!p) return { ok: false, erreur: 'papier inconnu' };
   const s = (await lireGroupe(depot, [CLE_SCAN + p.empreinte_fichier])).get(CLE_SCAN + p.empreinte_fichier) || null;
   if (b.champ !== undefined && b.champ !== 'montant' && b.champ !== 'date') return { ok: false, erreur: 'réponse illisible' };
   // la question affichée est gardée même si le robot a lu le papier entre-temps
   const poses = [...(((await lireReponses(depot, an))[p.cle] || {}).champs || []), ...(b.champ ? [b.champ] : [])], champs = questionsDe(p, s, null, poses).questions.map((q) => q.champ);
   // une valeur peut arriver avec « inconnu » : papier repris, hors des totaux tant que tout n'est pas revu (une seule écriture)
-  const ferme = b.annuler === true || (b.inconnu === true && b.valeur === undefined);
-  if (!ferme && !(champs.includes(b.champ) && valeurOk(b.champ, b.valeur, aujourdhui))) return { ok: false, erreur: 'réponse illisible' };
+  const ferme = b.annuler === true || (b.inconnu === true && b.valeur === undefined && b.sans_montant === undefined);
+  const sansMontant = b.sans_montant === true && b.champ === 'montant' && b.valeur === undefined && champs.includes('montant');
+  if (!ferme && !sansMontant && !(champs.includes(b.champ) && valeurOk(b.champ, b.valeur, aujourdhui))) return { ok: false, erreur: 'réponse illisible' };
   await porte();
   return enFile(CLE_REPONSES + an, async () => {
     const reponses = { ...(await lireReponses(depot, an)) }, avant = reponses[p.cle];
     if (b.annuler === true) {
       // annuler « je ne sais pas » rend les réponses d'avant ; annuler une question garde l'autre réponse du même papier ; envoyé deux
       // fois (réponse du serveur perdue), le résultat est le même
-      const r = avant ? { ...avant, inconnu: b.inconnu === true ? true : undefined, ...(b.champ ? { [b.champ]: undefined } : {}) } : null;
-      if (r && (r.inconnu || champs.some((c) => r[c] !== undefined))) reponses[p.cle] = JSON.parse(JSON.stringify(r)); else delete reponses[p.cle];
-    } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, inconnu: b.inconnu === true ? true : undefined, ...(ferme ? {} : { [b.champ]: b.valeur }), le: maintenant() }));
+      const r = avant ? { ...avant, inconnu: b.inconnu === true ? true : undefined, ...(b.champ ? { [b.champ]: undefined } : {}), ...(b.champ === 'montant' ? { sans_montant: undefined } : {}) } : null;
+      if (r && (r.inconnu || r.sans_montant || champs.some((c) => r[c] !== undefined))) reponses[p.cle] = JSON.parse(JSON.stringify(r)); else delete reponses[p.cle];
+    } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, inconnu: b.inconnu === true ? true : undefined, ...(ferme ? {} : sansMontant ? { sans_montant: true, montant: undefined } : { [b.champ]: b.valeur, ...(b.champ === 'montant' ? { sans_montant: undefined } : {}) }), le: maintenant() }));
     await depot.etatEcrire(CLE_REPONSES + an, { maj: maintenant(), reponses });
     const relu = (await lireReponses(depot, an))[p.cle];
     if (reponses[p.cle] ? !memeReponse(relu, reponses[p.cle]) : relu) return { ok: false, erreur: 'réponse non relue après écriture', reessayer: true };
@@ -88,18 +93,30 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
   });
 }
 /** la base peut ranger les champs dans un autre ordre @param {any} a @param {any} b */
-const memeReponse = (a, b) => !!a && !!b && ['montant', 'date', 'inconnu', 'le'].every((k) => a[k] === b[k]);
+const memeReponse = (a, b) => !!a && !!b && ['montant', 'date', 'inconnu', 'sans_montant', 'le'].every((k) => a[k] === b[k]);
+
+// polices libres du paquet pdfjs-dist (gratuit, embarquées par vercel.json) : l'hébergeur n'en a aucune. Sans elles, le texte d'un PDF qui n'apporte pas
+// ses polices (Helvetica, Times…) ne se dessine pas et la page paraît blanche. Liberation remplace toute autre police absente.
+const POLICES = fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
+let policesPretes = false;
+/** @param {any} GlobalFonts */
+function chargerPolices(GlobalFonts) {
+  if (policesPretes) return;
+  for (const f of ['Regular', 'Bold', 'Italic', 'BoldItalic']) if (!GlobalFonts.registerFromPath(`${POLICES}LiberationSans-${f}.ttf`, 'sans-serif')) throw new Error('polices absentes du serveur');
+  policesPretes = true;
+}
 
 /** image droite d'une page @param {Buffer} octets @param {string} type @param {number} page @param {number} deg @returns {Promise<{ type: string, octets: Buffer, pages: number }>} */
 export async function imageDePage(octets, type, page, deg) {
   const pdf = octets.subarray(0, 5).toString('latin1') === '%PDF-';
   // photo : envoyée telle quelle, le navigateur la redresse d'après sa note d'orientation
   if (!pdf && /^image\/(jpeg|png|webp)$/.test(type) && octets.length <= ENVOI_MAX) return { type, octets, pages: 1 };
-  const { loadImage, createCanvas } = await import('@napi-rs/canvas');
+  const { loadImage, createCanvas, GlobalFonts } = await import('@napi-rs/canvas');
   let source = octets, pages = 1;
   if (pdf) {
     const { getDocumentProxy, renderPageAsImage } = await import('unpdf');
-    const doc = await getDocumentProxy(new Uint8Array(octets));
+    chargerPolices(GlobalFonts);
+    const doc = await getDocumentProxy(new Uint8Array(octets), { standardFontDataUrl: POLICES, useSystemFonts: false });
     pages = doc.numPages;
     if (page > pages) throw new Error('page absente du papier');
     const largeur = (await doc.getPage(page)).getViewport({ scale: 1 }).width || 595;
@@ -113,7 +130,7 @@ export async function imageDePage(octets, type, page, deg) {
 
 /** image d'un papier de la liste @param {string} at @param {{ an: number, cle: string, page?: number }} q @param {{ depot?: any, fetch?: any }} [o] */
 export async function imageDuPapier(at, { an, cle, page: demandee = 0 }, { depot = depotSupabase(), fetch: f = fetch } = {}) {
-  const p = (await enQuestion(depot, an)).find((x) => x.cle === cle);
+  const p = (await lesSansPreuve(depot, an)).find((x) => x.cle === cle);
   if (!p || !/^[A-Za-z0-9!_-]{1,80}$/.test(p.fichier)) return { erreur: 'papier inconnu', statut: 404 };
   const fiche = (await depot.lire([p.fichier])).get(p.fichier);
   if (fiche && (estLocataire(fiche) || /^quarantaine/.test(String(fiche.erreur || '')))) return { erreur: 'papier protégé', statut: 403 };

@@ -1,0 +1,12 @@
+{
+  "lot": "scans-2g",
+  "objet": "écran « Papiers à valider » : texte des PDF sans police affiché, papiers sans montant, plus de barre horizontale",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant (sonnet), relecture 2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "349065b354ee4c046bd0eddcd83465d92ab6c926",
+  "relu": "81b7d9534243413211e20bf1cf5cb310b6dd92c5",
+  "rapport": "docs/lots/LOT-scans-2g-relecture.md",
+  "rapport_sha256": "1e4e0a5ae4c12729e8bc194a59afeed63bda25f5ef85f48b718bdcd115cb3b83"
+}

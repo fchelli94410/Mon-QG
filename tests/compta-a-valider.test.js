@@ -1,7 +1,7 @@
 // Écran « Papiers à valider » (feuille de route, action 14) : questions, réponses gardées, image. Tout est inventé.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { avecReponse, cleReponse, CLE_REPONSES, enDoute, questionsDe, valeurOk } from '../compta/preuves/a-valider.js';
 import { imageDePage, imageDuPapier, listePapiers, compterPapiers, opPapiers, repondrePapier } from '../api/_compta_a_valider.js';
 import { piecesDeLAnnee, recalculerLiens } from '../api/_compta_base.js';
@@ -47,7 +47,7 @@ test('réponse posée sur la pièce : complète seulement, signe gardé, jamais 
   assert.equal(avecReponse(a, { [cleReponse(a)]: { champs: ['montant'], montant: 1700, le: LE } }).montant, -1700);
   const sur = { ...p, montant_verifie: true };
   assert.equal(avecReponse(sur, { [k]: { champs: ['montant'], montant: 1700, le: LE } }), sur);
-  assert.deepEqual([enDoute(p), enDoute({ ...p, type: 'devis' }), enDoute({ ...p, montant_ocr: true }), enDoute(piece()), enDoute({ ...p, type: 'attestation', montant: null })], [true, false, false, false, false]);
+  assert.deepEqual([enDoute(p), enDoute({ ...p, type: 'devis' }), enDoute({ ...p, montant_ocr: true }), enDoute(piece()), enDoute({ ...p, type: 'attestation', montant: null }), enDoute({ ...p, type: 'assurance', montant: null }), enDoute({ ...p, type: 'assurance' }), enDoute({ ...p, montant: null })], [true, false, false, false, false, false, true, true], 'lettre d’assurance sans montant : rien à demander ; ticket au montant pas lu : demandé');
   for (const [c, x] of /** @type {[any, any][]} */ ([['montant', 0], ['montant', 12.5], ['montant', '1200'], ['date', '2025-02-30'], ['date', '2026-01-02'], ['date', 'hier']])) assert.equal(valeurOk(c, x, '2026-01-01'), false, String(x));
   assert.ok(valeurOk('montant', 1, '2026-01-01') && valeurOk('date', '2026-01-01', '2026-01-01'));
 });
@@ -103,6 +103,77 @@ test('deux questions : la pièce ne compte qu’avec les deux ; annuler l’une 
   await assert.rejects(repondrePapier({ an: 2025, cle, inconnu: true }, bloque), /sauvegarde/);
   const muet = { ...d, etatEcrire: async () => {} };
   assert.match(String((await repondrePapier({ an: 2025, cle, inconnu: true }, o(muet))).erreur), /non relue/);
+});
+
+test('« pas de montant sur ce papier » : une seule réponse, papier fini, sans lien ni total ; remplacé par un montant, annulé, redonné', async () => {
+  const d = depot(), cle = (await listePapiers({ an: 2025 }, o(d))).papiers[1].cle, r = (/** @type {any} */ b) => repondrePapier({ an: 2025, cle, ...b }, o(d)), gardees = () => d.etat.get(CLE_REPONSES + 2025).reponses;
+  const lie = async () => { await recalculerLiens(d, 2025, LE); return d.etat.get('base-liens:2025').liens.find((/** @type {any} */ x) => x.piece === 'F2#1'); };
+  assert.equal((await r({ champ: 'montant', sans_montant: true })).complete, true, 'la date n’est plus demandée');
+  assert.deepEqual((await listePapiers({ an: 2025 }, o(d))).papiers[1].reponse, { sans_montant: true, complete: true });
+  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 0, valides: 1 });
+  const p = (await piecesDeLAnnee(d, 2025)).find((x) => x.fichier === 'F2');
+  assert.deepEqual([p.montant, p.montant_ocr === true, p.montant_verifie, p.note.montant], [null, false, false, 500]);
+  assert.equal((await lie()).ligne, null);
+  assert.equal((await r({ champ: 'montant', valeur: 500 })).complete, false);
+  assert.deepEqual([gardees()[cle].montant, gardees()[cle].sans_montant], [500, undefined], 'un montant remplace « pas de montant »');
+  await r({ champ: 'montant', sans_montant: true });
+  assert.deepEqual([gardees()[cle].montant, gardees()[cle].sans_montant], [undefined, true]);
+  await r({ champ: 'montant', annuler: true });
+  assert.deepEqual(gardees(), {});
+  // « je ne sais pas » gardé avec « pas de montant » : rendu entier par une annulation, sans le montant retiré (relecture 2g)
+  await r({ champ: 'montant', valeur: 500, inconnu: true }); await r({ champ: 'montant', sans_montant: true, inconnu: true });
+  assert.deepEqual([gardees()[cle].montant, gardees()[cle].sans_montant, gardees()[cle].inconnu], [undefined, true, true]);
+  await r({ annuler: true }); assert.deepEqual([gardees()[cle].sans_montant, gardees()[cle].inconnu], [true, undefined], 'annuler « je ne sais pas » garde « pas de montant »');
+  await r({ champ: 'montant', valeur: 500 });
+  const muet = { ...d, etatEcrire: async (/** @type {any} */ c, /** @type {any} */ v) => { const x = structuredClone(v); delete x.reponses[cle].sans_montant; return d.etatEcrire(c, x); } };
+  assert.match(String((await repondrePapier({ an: 2025, cle, champ: 'montant', sans_montant: true }, o(muet))).erreur), /non relue/);
+  for (const b of [{ champ: 'date', sans_montant: true }, { sans_montant: true }, { champ: 'montant', sans_montant: 'oui' }]) assert.equal((await r(b)).ok, false, JSON.stringify(b));
+});
+
+test('lettre d’assurance sans montant : pas demandée, mais une réponse déjà donnée reste appliquée, comptée et rouvrable (relecture 2g)', async () => {
+  const d = depot(); d.etat.get('base-pieces:lmnp:2025:F2').pieces = [piece({ type: 'assurance', montant: null })];
+  assert.deepEqual([(await listePapiers({ an: 2025 }, o(d))).papiers.length, (await compterPapiers(2025, null, d)).attente], [1, 1]);
+  const cle = cleReponse((await piecesDeLAnnee(d, 2025, null, { notees: true })).find((x) => x.fichier === 'F2'));
+  d.etat.set(CLE_REPONSES + 2025, { maj: LE, reponses: { [cle]: { champs: ['montant'], montant: 31200, le: LE } } });
+  assert.equal((await piecesDeLAnnee(d, 2025)).find((x) => x.fichier === 'F2').montant, 31200);
+  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 0, valides: 1 });
+  assert.equal((await listePapiers({ an: 2025 }, o(d))).papiers[1].reponse?.montant, 31200);
+  assert.equal((await repondrePapier({ an: 2025, cle, champ: 'montant', annuler: true }, o(d))).ok, true);
+  assert.equal((await repondrePapier({ an: 2025, cle, champ: 'montant', valeur: 31300 }, o(d))).ok, true, 'annulé puis répondu : accepté');
+});
+
+test('image sur un serveur sans aucune police : le texte d’un PDF qui n’apporte pas ses polices se dessine (22/12/2026, lettre affichée blanche)', async () => {
+  const { createCanvas, loadImage, GlobalFonts } = await import('@napi-rs/canvas');
+  const pdf = (/** @type {string} */ police) => {
+    const s = 'BT /F1 24 Tf 20 40 Td (Total 48,90) Tj ET', o = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 5 0 R/Resources<</Font<</F1 4 0 R>>>>>>',
+      `<</Type/Font/Subtype/Type1/BaseFont/${police}/Encoding/WinAnsiEncoding>>`, `<</Length ${s.length}>>stream\n${s}\nendstream `];
+    return Buffer.from(`%PDF-1.4\n${o.map((t, i) => `${i + 1} 0 obj${t}endobj\n`).join('')}trailer<</Root 1 0 R>>`);
+  };
+  const encre = async (/** @type {string} */ police) => {
+    const im = await loadImage((await imageDePage(pdf(police), 'application/pdf', 1, 0)).octets), v = createCanvas(im.width, im.height), x = v.getContext('2d');
+    x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, im.width, im.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++;
+    return n / (im.width * im.height);
+  };
+  // le poste de test a des polices, l'hébergeur non : tout texte confié aux polices du système est effacé ici, comme en ligne
+  const proto = Object.getPrototypeOf(createCanvas(1, 1).getContext('2d')), dessin = proto.fillText;
+  proto.fillText = () => {};
+  try { for (const police of ['Helvetica', 'Helvetica-Bold', 'Times-Roman', 'Times-Bold', 'Courier', 'Arial']) assert.ok(await encre(police) > 0.01, `${police} : page blanche`); } finally { proto.fillText = dessin; }
+  // autre police absente du PDF : dessinée avec celle du paquet
+  assert.ok(GlobalFonts.has('sans-serif'), 'police de remplacement pas chargée');
+  assert.ok(await encre('Verdana') > 0.01);
+});
+
+test('polices : chaque fichier demandé existe et part en ligne avec api/home.js ; même version de PDF.js que unpdf', async () => {
+  const { getResolvedPDFJS } = await import('unpdf');
+  assert.equal(JSON.parse(readFileSync(new URL('../node_modules/pdfjs-dist/package.json', import.meta.url), 'utf8')).version, (await getResolvedPDFJS()).version);
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.match(v.functions['api/home.js'].includeFiles, /[{,]node_modules\/pdfjs-dist\/standard_fonts\/\*[,}]/);
+  for (const [f, x] of Object.entries(v.functions)) assert.ok(String(/** @type {any} */ (x).includeFiles || '').length <= 256, `${f} : l'hébergeur refuse plus de 256 caractères`);
+  assert.match(readFileSync(new URL('../api/_compta_a_valider.js', import.meta.url), 'utf8'), /standardFontDataUrl: POLICES, useSystemFonts: false/, 'en ligne, unpdf ne trouve pas seul ces polices');
+  const la = readdirSync(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
+  for (const f of ['LiberationSans-Regular.ttf', 'LiberationSans-Bold.ttf', 'LiberationSans-Italic.ttf', 'LiberationSans-BoldItalic.ttf', 'FoxitSerif.pfb', 'FoxitFixed.pfb', 'FoxitSymbol.pfb', 'FoxitDingbats.pfb']) assert.ok(la.includes(f), f);
 });
 
 test('relecture : page inconnue dite ; « je ne sais pas » annulé rend la réponse d’avant ; question posée gardée si le robot lit le papier entre-temps ; clé avec page et vendeur', async () => {

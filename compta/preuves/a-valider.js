@@ -14,19 +14,25 @@ export const MAX_CHOIX = 3;
 const SANS_QUESTION = new Set(['devis', 'contrat', 'tableau-pret']);
 const JOUR = /^\d{4}-\d\d-\d\d$/;
 /** @typedef {'montant' | 'date'} Champ */
-/** @typedef {{ champs: Champ[], montant?: number, date?: string, inconnu?: boolean, le: string }} Reponse champs = questions posées */
+/** @typedef {{ champs: Champ[], montant?: number, date?: string, inconnu?: boolean, sans_montant?: boolean, le: string }} Reponse champs = questions posées ; sans_montant = « pas de montant sur ce papier » */
 
 /** clé d'une réponse : le contenu du fichier, la pièce, ce qui était noté (une pièce notée autrement est une autre question ; relecture : page et vendeur compris) @param {any} p */
 export const cleReponse = (p) => [p.empreinte_fichier, p.rang, p.montant ?? '', p.date ?? '', p.page ?? '', net(p.vendeur)].join(':');
 /** toutes les questions de la pièce ont une réponse connue @param {Reponse | undefined | null} r */
-export const repondue = (r) => !!r && r.inconnu !== true && Array.isArray(r.champs) && r.champs.length > 0 && r.champs.every((c) => r[c] !== undefined);
-/** pièce encore sans preuve de lecture @param {any} p */
-export const enDoute = (p) => p.montant_verifie !== true && p.montant_ocr !== true && !!p.empreinte_fichier && !SANS_QUESTION.has(String(p.type)) && !(p.type === 'attestation' && !p.montant);
+export const repondue = (r) => !!r && r.inconnu !== true && Array.isArray(r.champs) && r.champs.length > 0 && (r.sans_montant === true || r.champs.every((c) => r[c] !== undefined));
+/** papiers souvent sans aucun montant (lettre d'information, attestation) : notés sans montant, ils n'ont rien à demander */
+const SANS_MONTANT = new Set(['attestation', 'assurance']);
+/** pièce sans preuve de lecture : une réponse de l'utilisateur s'y applique toujours @param {any} p */
+export const sansPreuve = (p) => p.montant_verifie !== true && p.montant_ocr !== true && !!p.empreinte_fichier && !SANS_QUESTION.has(String(p.type));
+/** pièce sans preuve qui devient une question @param {any} p */
+export const enDoute = (p) => sansPreuve(p) && !(SANS_MONTANT.has(String(p.type)) && !p.montant);
 
 /** pièce avec la réponse de l'utilisateur posée dessus ; pas de réponse complète = la pièce telle quelle @param {any} p @param {Record<string, Reponse>} reponses */
 export function avecReponse(p, reponses) {
-  const r = enDoute(p) ? reponses[cleReponse(p)] : null;
+  const r = sansPreuve(p) ? reponses[cleReponse(p)] : null;
   if (!r || !repondue(r)) return p;
+  // papier sans montant : aucun lien avec la banque, dans aucun total
+  if (r.sans_montant === true) return { ...p, montant: null, ocr_par: 'utilisateur', note: { montant: p.montant ?? null, date: p.date ?? null } };
   const signe = p.montant < 0 || p.type === 'avoir' ? -1 : 1;
   return { ...p, montant: r.montant === undefined ? p.montant : signe * r.montant, date: r.date ?? p.date, montant_ocr: true, ocr_par: 'utilisateur', note: { montant: p.montant ?? null, date: p.date ?? null } };
 }
