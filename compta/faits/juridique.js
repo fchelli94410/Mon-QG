@@ -146,7 +146,7 @@ export function lireStatuts(texte) {
       const tot = /: (\d+) parts? sociales?\.?$/i.exec(norm(lignes[fin]));
       if (!tot) refus.push('total des parts non lu'); else total = Number(tot[1]);
       const bloc = lignes.slice(deb[0] + 1, fin).filter((l) => !/Docusign Envelope ID/i.test(l) && !/^\s*Page \d+ sur \d+\s*$/i.test(l));
-      if (/usufruit|nue-propri/i.test(net(bloc.join(' ')))) refus.push('démembrement (usufruit ou nue-propriété) dans le bloc d\'attribution');
+      if (/usu-? ?fruit|nue?[- ]*propri|indivi/i.test(net(bloc.join(''))) || /usu-? ?fruit|nue?[- ]+propri|indivi/i.test(net(bloc.join(' ')))) refus.push('démembrement ou indivision (usufruit, nue-propriété, indivision) dans le bloc d\'attribution');
       /** @type {string[]} */ const entrees = [];
       for (const l of bloc) {
         if (/^\s*à\s/i.test(l)) entrees.push(l.trim());
@@ -157,7 +157,10 @@ export function lireStatuts(texte) {
         const ph = /^à (?:Monsieur|Madame|Mademoiselle) ([^,]+),/i.exec(e);
         const mo = new RegExp(String.raw`^à la ((?:${FORMES_MORALES})\b[^,]*),`, 'i').exec(e);
         if (!ph && !mo) { refus.push('entrée du bloc d\'attribution non lue (civilité ou forme)'); continue; }
-        if (ph && /(?:^|\s)(?:et|Monsieur|Madame|Mademoiselle|M\.|Mme)(?:\s|$)/i.test(ph[1])) { refus.push('entrée du bloc d\'attribution : plusieurs personnes'); continue; }
+        // une seule personne par entrée : une seconde civilité n'importe où dans l'entrée, ou « et » dans le nom = refus (relecture du code,
+        // MOYEN 2) ; « vingt et une parts » reste lisible
+        const reste = e.replace(/^à (?:la )?\S+/i, '');
+        if (/(?:^|\s)(?:Monsieur|Madame|Mademoiselle|M\.|Mme|Mlle)(?:\s|,|$)/i.test(reste) || (ph && /(?:^|\s)et\s/i.test(ph[1]))) { refus.push('entrée du bloc d\'attribution : plusieurs personnes'); continue; }
         const ci = [...e.matchAll(/\bci (\d+) parts? sociales?\b/gi)];
         if (ci.length !== 1) { refus.push('entrée du bloc d\'attribution : nombre de parts « ci N part » non lu une seule fois'); continue; }
         associes.push({ forme: ph ? 'physique' : 'morale', nom: (ph || /** @type {RegExpExecArray} */ (mo))[1].trim(), parts: Number(ci[0][1]) });
@@ -169,7 +172,8 @@ export function lireStatuts(texte) {
     }
   }
   return { refus: [...new Set(refus)], siren, capital, parts, valeur, maj, associes,
-    droits_egaux: /droit egal dans les benefices/.test(n), periode_civile: /commence le 1er janvier et finit le 31 decembre/.test(n), certifies: /certifies conformes/.test(n) };
+    droits_egaux: /(?:^|[^a-z])(?:un|a) droit egal dans les benefices/.test(n) && !/(?:aucun|pas d'|sans) droit egal/.test(n),
+    periode_civile: /commence le 1er janvier et finit le 31 decembre/.test(n), certifies: /(?:^| )certifies conformes/.test(n) && !/non certifies conformes/.test(n) };
 }
 
 /** Champs PLATS du fait des statuts. @param {ReturnType<typeof lireStatuts>} r */
@@ -236,6 +240,7 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     /** @type {string[]} */ const ap = [];
     const dates = par.statuts.map((x) => ({ ...x, d: (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '' }));
     if (dates.some((x) => x.d > `${an}-01-01` && x.d <= `${an}-12-31`)) ap.push('statuts : statuts modifiés pendant l\'exercice');
+    if (dates.some((x) => !dateVraie(x.d))) ap.push('statuts : date du nom de fichier impossible');
     const avant = dates.filter((x) => dateVraie(x.d) && x.d <= `${an}-01-01`).sort((a, b) => b.d.localeCompare(a.d));
     if (!avant.length) ap.push('statuts en vigueur au 1er janvier de l\'exercice non rangés');
     else if (avant.length > 1 && avant[1].d === avant[0].d) ap.push('statuts : deux fichiers à la même date : lequel fait foi n\'est pas sourcé');

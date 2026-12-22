@@ -78,6 +78,15 @@ test('FG1a3-2 : refus du lecteur', () => {
   refus({ fin: 'Mis à jour le 01.01.2020' }, /une seule fois/);
   refus({ valeur: '90' }, /parts × valeur|imprimé de façon différente/);
   refus({ fin: '999 999 999 RCS VILLE' }, /SIREN imprimé de façon différente/);
+  // relecture du code (MOYEN 1, 2 ; FAIBLE) : démembrement écrit autrement, indivision, seconde personne après la virgule
+  refus({ usu: ' en nue propriété' }, /démembrement/);
+  refus({ usu: ' nu-propriétaire' }, /démembrement/);
+  refus({ usu: ' en usu-\nfruit' }, /démembrement/);
+  refus({ usu: ' en indivision' }, /démembrement ou indivision/);
+  refus({ civ: 'Madame', p2: '55 parts sociales avec Monsieur Paul MARTIN, ci 55' }, /plusieurs personnes/);
+  assert.deepEqual(lireStatuts(statuts({ p2: '55' }).replace('cinquante-cinq parts', 'vingt et une parts')).refus, []);
+  assert.equal(lireStatuts(statuts().replace('donne à son propriétaire un droit égal', 'ne donne aucun droit égal')).droits_egaux, false);
+  assert.equal(lireStatuts(statuts().replace('Certifiés conformes', 'Non certifiés conformes')).certifies, false);
   assert.match(lireStatuts('rien').refus.join(), /STATUTS/);
 });
 
@@ -99,6 +108,7 @@ test('FG1a3-3 : jeu : statuts lus si date du nom = « Mis à jour le », ≤ 1er
   ap([piece(statuts(), '2019-06-15 - Statuts modifiés - Ex.pdf'), piece(statuts({ maj: '01.05.2023' }), '2023-05-01 - Statuts modifiés - Ex.pdf', P2)], /modifiés pendant l'exercice/);
   ap([piece(statuts(), '2019-06-15 - Statuts modifiés - Ex.pdf'), piece(statuts(), '2019-06-15 - Statuts modifiés - Ex (copie).pdf', P2)], /deux fichiers à la même date/);
   ap([], /non rangés/);
+  ap([piece(statuts(), '2019-02-30 - Statuts modifiés - Ex.pdf')], /date du nom de fichier impossible/);
   ap([piece(statuts(), '2019-06-16 - Statuts modifiés - Ex.pdf')], /différente de la date du nom/);
   ap([piece(statuts(), '2019-06-15 - Statuts modifiés - Ex.pdf')], /SIREN imprimé différent/, { ...CFG, siren_entite: '555666777' });
   ap([piece(statuts({ p2: '54' }), '2019-06-15 - Statuts modifiés - Ex.pdf')], /statuts : .*somme des parts/);
