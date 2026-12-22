@@ -6,6 +6,7 @@ name: Sauvegarde de la base
 # 07/12 (CON2) : export complet lisible sans aucun service (CSV pour Excel + PDF par année et société, LISEZ-MOI), mémoire et
 # discussions comprises (secrets masqués), relu sur le disque, gardé 90 jours en artefact « export-complet-… ».
 # 05/12 (faille A14) : chaque nuit, la copie est restaurée dans une base vide et comparée ; restauration ratée = robot en échec.
+# 22/12 (panne du passage 44) : jetons par scripts/jeton.sh (redemandés) et pages relues 3 fois : une réponse ratée n'arrête plus tout.
 # 07/12 : ce robot ne fait plus que copie, restauration et artefacts. Les contrôles compta (contrôle du contrôle V8, bout en
 # bout, papiers, RIB, texte des fonctions) sont dans .github/workflows/controles-nuit.yml (rouges chaque nuit, ils rendaient
 # la sauvegarde rouge alors qu'elle marchait).
@@ -48,8 +49,8 @@ jobs:
             : > "sauvegarde/$T.jsonl"
             LUES=0; TOTAL=''; FINI=0; APRES=''; MASQ=0
             for P in $(seq 0 500); do
-              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              R=$(curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=sauvegarde --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
+              JWT=$(bash scripts/jeton.sh)
+              R=$(curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=sauvegarde --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
               echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
               MASQ=$(( MASQ + $(echo "$R" | jq -r '.masquees // 0') ))
@@ -60,8 +61,8 @@ jobs:
             [ "$FINI" = 1 ] || { echo "$T : plus de 500 pages, sauvegarde incomplète"; exit 1; }
             [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, sauvegarde non vérifiable"; exit 1; }
             if [ "$LUES" -lt "$TOTAL" ]; then
-              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              FIN=$(curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=compte&table=$T" | jq -r '.total // empty')
+              JWT=$(bash scripts/jeton.sh)
+              FIN=$(curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=compte&table=$T" | jq -r '.total // empty')
               [ -n "$FIN" ] && [ "$LUES" -ge "$FIN" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base (${FIN:-?} à la fin), sauvegarde incomplète"; exit 1; }
               echo "$T : $LUES lignes lues pour $TOTAL au début et $FIN à la fin : lignes retirées pendant la lecture, accepté" | tee -a sauvegarde/lecture.txt
             fi
@@ -69,7 +70,7 @@ jobs:
             echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes gardées ($LUES lues, $TOTAL comptées)"
           done
           if [ -n "$SECRETS" ]; then
-            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            JWT=$(bash scripts/jeton.sh)
             curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=secret-sauvegarde --data-urlencode "detail=$SECRETS" | jq -c '{ok, action, titre}' || echo "::warning::tâche « secret-sauvegarde » non créée"
           fi
           # 21/12/2026 (action 73, relecture A-0 M1) : ligne de banque chargée pendant la lecture, dont le relevé n'est pas dans la
@@ -84,8 +85,8 @@ jobs:
           for T in qg_taches qg_historique; do echo "$T : du $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | head -1) au $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | tail -1)"; done
       - name: Schéma de la base (gardé avec la sauvegarde)
         run: |
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=schema" > sauvegarde/schema.json
+          JWT=$(bash scripts/jeton.sh)
+          curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=schema" > sauvegarde/schema.json
           jq -c '.fonctions, .tables' sauvegarde/schema.json
       - name: Restaurer la sauvegarde dans une base vide et comparer (faille A14)
         env:
@@ -104,14 +105,14 @@ jobs:
       - name: Noter la sauvegarde réussie (porte d'écriture compta, 26 h au plus ; SEC1)
         run: |
           set -o pipefail
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=sauvegarde-faite" | jq -c '{ok, quand}'
+          JWT=$(bash scripts/jeton.sh)
+          curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=sauvegarde-faite" | jq -c '{ok, quand}'
       # texte des fonctions gardé avec la sauvegarde ; sa comparaison à docs/fonctions-memoire.sql est dans controles-nuit.yml
       - name: Texte des fonctions de la base (gardé avec la sauvegarde)
         if: always()
         run: |
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=definitions" > sauvegarde/fonctions.json
+          JWT=$(bash scripts/jeton.sh)
+          curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=definitions" > sauvegarde/fonctions.json
       # 07/12 (relecture CON2) : mémoire et discussions lues par clé croissante dans export-brut/ (jamais gardé tel quel) ; export
       # écrit dans export-tmp/ et renommé export/ seulement après une relecture bonne (aucun secret, aucune ligne perdue) :
       # un export refusé n'est jamais envoyé.
@@ -125,7 +126,7 @@ jobs:
             : > "export-brut/$T.jsonl"
             LUES=0; TOTAL=''; FINI=0; APRES=''
             for P in $(seq 0 8000); do
-              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              JWT=$(bash scripts/jeton.sh)
               # 08/12 (n° 14) : une page en échec dit laquelle (table, n° de page, dernière clé lue) ; 3 nouvelles tentatives à 20 s (500 vu deux fois le 08/12 à 08:23 UTC, cause non lue)
               R=$(curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=export --data-urlencode "table=$T" --data-urlencode "apres=$APRES") \
                 || { echo "$T : page $P en échec après la clé « ${APRES:-début} » ($LUES lignes lues avant), export incomplet"; exit 1; }
@@ -138,8 +139,8 @@ jobs:
             [ "$FINI" = 1 ] || { echo "$T : plus de 8000 pages, export incomplet"; exit 1; }
             [ -n "$TOTAL" ] || { echo "$T : total non compté par la base, export non vérifiable"; exit 1; }
             if [ "$LUES" -lt "$TOTAL" ]; then
-              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-              FIN=$(curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=compte&table=$T" | jq -r '.total // empty')
+              JWT=$(bash scripts/jeton.sh)
+              FIN=$(curl -sS --fail --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=compte&table=$T" | jq -r '.total // empty')
               [ -n "$FIN" ] && [ "$LUES" -ge "$FIN" ] || { echo "$T : $LUES lignes lues pour $TOTAL dans la base (${FIN:-?} à la fin), export incomplet"; exit 1; }
               echo "$T : lignes retirées pendant la lecture ($TOTAL au début, $FIN à la fin), accepté"
             fi
@@ -156,7 +157,7 @@ jobs:
           # 07/12 (2e relecture) : longues chaînes signalées (sans bloquer) : dans le LISEZ-MOI et une tâche Mon QG unique
           N=$(jq -r '.n' signalements.json)
           if [ "$N" -gt 0 ]; then
-            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            JWT=$(bash scripts/jeton.sh)
             curl -sS --max-time 30 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode op=garde --data-urlencode quoi=signaler --data-urlencode sujet=longues-chaines --data-urlencode "detail=$N longue(s) chaîne(s) : $(jq -r '.exemples | join(" ; ")' signalements.json)" | jq -c '{ok, action, titre}' || echo "::warning::tâche « longues-chaines » non créée"
           fi
           # 13/12 (C115) : dépôt public : l'export part chiffré (scripts/verrouiller.sh) ; échec = étape rouge = rien n'est envoyé
