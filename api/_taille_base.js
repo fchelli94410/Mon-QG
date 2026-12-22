@@ -21,20 +21,23 @@ async function lireMetriques() {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !cle) throw new Error('base pas branchée');
-  const r = await fetch(`${url}/customer/v1/privileged/metrics`, { headers: { Authorization: 'Basic ' + Buffer.from('service_role:' + cle).toString('base64') }, signal: AbortSignal.timeout(20000) });
+  const r = await fetch(`${url}/customer/v1/privileged/metrics`, { headers: { Authorization: 'Basic ' + Buffer.from('service_role:' + cle).toString('base64') }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`métriques ${r.status}`);
   return r.text();
 }
 
 /**
- * @param {{ lire?: () => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string, continu: boolean }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any> }} [o]
+ * @param {{ lire?: () => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string, continu: boolean }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, pause?: number }} [o]
  */
-export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, alerter, retablir } = {}) {
+export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, alerter, retablir, pause = 2000 } = {}) {
   const g = alerter && retablir ? null : await import('./_garde.js');
   const ouvrir = alerter || /** @type {any} */ (g).alerte, fermer = retablir || /** @type {any} */ (g).retabli;
   const limite = reglages.limite_mo, lien = 'https://supabase.com/docs/guides/platform/database-size';
   let octets = null, raison = 'métrique absente';
-  try { octets = octetsBase(await lire()); } catch (e) { raison = String(/** @type {any} */ (e).message || e).slice(0, 40); }
+  for (let i = 0; i < 3 && octets === null; i++) { // un raté passager n'ouvre pas une alerte pour 24 h
+    if (i) await new Promise((r) => { setTimeout(r, pause); });
+    try { octets = octetsBase(await lire()); raison = 'métrique absente'; } catch (e) { raison = String(/** @type {any} */ (e).message || e).slice(0, 40); }
+  }
   if (octets === null) {
     await ouvrir({ robot: NOM_ALERTE, lien, detail: `taille illisible (${raison})`, continu: true });
     return { ok: false, mo: null, limite_mo: limite, alerte: true, erreur: raison };
