@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-10';
+export const VERSION_INVENTAIRE = 'inventaire-entite-11';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -57,6 +57,7 @@ export const RAISONS_INVENTAIRE = {
   plusValuePerte: 'plus-value : moins-values imprimées non nulles (format non lu)',
   plusValueEcart: 'plus-value : solde ≠ gains imprimés + frais des achats et ventes cédés',
   plusValuePieces: 'plus-value : pièce d\'inventaire du compte titres à prouver, opération sans pièce prouvée, ou pièce de constatation absente ou multiple',
+  titresSolde: 'compte titres : solde nul non prouvé (le produit de cession n\'est pas prouvé : même historique et même relevé des cessions)',
 };
 
 /**
@@ -196,19 +197,28 @@ function soldesEntite(ecritures, totaux, c, conventions = null, pv = null) {
   for (const e of ecritures) if (pris(e.compte)) somme.set(e.compte, (somme.get(e.compte) || 0) + e.debit - e.credit);
   const comptes = [...new Set([...somme.keys(), ...Object.keys(totaux || {}).filter(pris)])].sort();
   const liens = c.preuve && conventions ? liensConventions(comptes, totaux, conventions, c.preuve.racine) : new Map();
+  /** solde retenu : total imprimé entier = Σ des écritures lues, sinon null avec sa raison */
+  const soldeDe = (/** @type {string} */ x) => {
+    const t = totaux && totaux[x];
+    if (!t || !Number.isInteger(t.solde)) return { solde: null, raison: RAISONS_INVENTAIRE.soldeTotal };
+    if (t.solde !== (somme.get(x) || 0)) return { solde: null, raison: RAISONS_INVENTAIRE.soldeEcart };
+    return { solde: t.solde, raison: null };
+  };
+  // lot B2-3-4b : produit de cession de titres (config soldes.plusValue.compte), calculé une fois
+  const pvRes = c.plusValue && pv ? preuvePlusValue({ ...pv, ecritures, totaux, compte: c.plusValue.compte, solde: soldeDe(c.plusValue.compte).solde }) : null;
   return comptes.map((x) => {
     /** @type {string[]} */ const raisons = [];
-    const t = totaux && totaux[x];
-    let solde = null;
-    if (!t || !Number.isInteger(t.solde)) raisons.push(RAISONS_INVENTAIRE.soldeTotal);
-    else if (t.solde !== (somme.get(x) || 0)) raisons.push(RAISONS_INVENTAIRE.soldeEcart);
-    else solde = t.solde;
+    const { solde, raison } = soldeDe(x);
+    if (raison) raisons.push(raison);
     const p = c.pieces && c.pieces[x];
-    // lot B2-3-4b : produit de cession de titres (config soldes.plusValue.compte)
-    if (c.plusValue && x === c.plusValue.compte && pv) {
-      const r = preuvePlusValue({ ...pv, ecritures, totaux, compte: x, solde });
-      if (r.ok) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: r.preuves };
-      raisons.push(r.raison);
+    if (pvRes && c.plusValue && x === c.plusValue.compte) {
+      if (pvRes.ok) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: pvRes.preuves };
+      raisons.push(pvRes.raison);
+    }
+    // lot B2-3-4c : compte titres soldé prouvé par les mêmes conditions (aucune position d'ouverture ni de clôture à l'historique)
+    if (pvRes && pv && x === pv.compteTitres) {
+      if (pvRes.ok && solde === 0) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: pvRes.preuves };
+      raisons.push(RAISONS_INVENTAIRE.titresSolde);
     }
     const lien = c.preuve && x.startsWith(c.preuve.racine) ? liens.get(x) : undefined;
     if (lien && lien.raison) raisons.push(lien.raison);
@@ -265,7 +275,7 @@ function preuvePlusValue({ an, sortie, titres, cessions, compteTitres, journalAn
     if (v.length !== 1) return non(RAISONS_INVENTAIRE.plusValueVente);
     pris.add(v[0].cle);
     const cout = c.brut - v[0].frais - c.gain;
-    const a = achats.filter((o) => !pris.has(o.cle) && o.date <= String(c.date) && memeIsin(isin(o), c.isin) && o.quantite === v[0].quantite && -o.montant === cout);
+    const a = achats.filter((o) => !pris.has(o.cle) && o.date <= String(c.date) && memeIsin(isin(o), c.isin) && o.quantite !== '' && o.quantite === v[0].quantite && -o.montant === cout);
     if (a.length < 1) return non(RAISONS_INVENTAIRE.plusValueAchat);
     const a0 = [...a].sort((x, y) => x.date.localeCompare(y.date))[0];
     pris.add(a0.cle);

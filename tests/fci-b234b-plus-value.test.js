@@ -30,7 +30,7 @@ test('B34b-1 : produit de cession prouvé (vente ↔ cession, coût = achat de l
   const r = run();
   assert.deepEqual(r.erreurs, []);
   assert.equal(pv(r).statut, 'prouvee'); assert.deepEqual(pv(r).preuves, ['doc:c', 'doc:t']); assert.equal(pv(r).solde, -10000); // inventé
-  assert.equal(r.compteurs.soldesProuves, 1);
+  assert.equal(r.compteurs.soldesProuves, 2); // produit + compte titres (lot c)
   assert.equal(r.pieces.find((p) => p.piece === 'K').statut, 'a-prouver');
 });
 
@@ -89,4 +89,23 @@ test('B34b-5 : ISIN (clé de contrôle, lettre O lue pour 0), coupon ignoré, de
 test('B34b-6 : lectureTitres rend la valeur et la quantité imprimées', () => {
   const l = lectureTitres([['k', { periode_imprimee: '02/03/2030', libelle_imprime: 'ACHAT COMPTANT', montant: -100200, champs: { etiquette: 'operation', quantite: '10', frais: 200, valeur: VAL } }]]); // inventé
   assert.equal(l.operations[0].valeur, VAL); assert.equal(l.operations[0].quantite, '10');
+});
+
+// Lot FCI-B2-3-4c (22/12/2026) : compte titres soldé prouvé par les mêmes conditions ; MOYEN de la relecture du lot b.
+const ti2 = (r) => r.soldes.find((x) => x.compte === T);
+test('B34c-1 : compte titres soldé prouvé avec le produit de cession, sinon à prouver avec sa raison', () => {
+  const r = run();
+  assert.equal(ti2(r).statut, 'prouvee'); assert.deepEqual(ti2(r).preuves, ['doc:c', 'doc:t']); assert.equal(ti2(r).solde, 0);
+  assert.equal(r.compteurs.soldesProuves, 2);
+  const k = ti2(run({ mv: 100 })); // inventé
+  assert.equal(k.statut, 'a-prouver'); assert.ok(k.raisons.includes(RAISONS_INVENTAIRE.titresSolde));
+});
+
+test('B34c-2 : quantité vide, opération sans pièce prouvée, vente sans cession → à prouver', () => {
+  const vide = [op('o1', '2030-03-02', 'ACHAT COMPTANT', -100200, 200, ''), op('o2', '2030-04-02', 'VENTE COMPTANT', 109700, 300, '')]; // inventé
+  assert.ok(pv(run({ ops: vide })).raisons.includes(RAISONS_INVENTAIRE.plusValueAchat));
+  // l'achat passé hors des journaux d'inventaire : aucune pièce prouvée ne cite l'opération o1
+  const horsInv = [...achat('A', '2030-03-02', 100000, 200).map((x) => ({ ...x, journal: 'BQ' })), ...vente('V', '2030-04-02', 110000, 300), ...constat('2030-04-02', 10000)]; // inventé
+  assert.ok(pv(run({ ec: horsInv })).raisons.includes(RAISONS_INVENTAIRE.plusValuePieces));
+  assert.ok(pv(run({ ops: [...OPS, op('o9', '2030-06-02', 'VENTE COMPTANT', 1000, 10)] })).raisons.includes(RAISONS_INVENTAIRE.plusValueVente)); // inventé
 });
