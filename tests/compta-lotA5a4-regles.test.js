@@ -21,14 +21,16 @@ const CFG = CFG0.acquisitions;
 const AN = 2025;
 
 // ---------- (1) contrepartie 108 ----------
-// achat f1 dont la contrepartie est 108 (au lieu de 401), payé par L1 (compte suivi LMNP « LCL ») au centime, facture p1
+// achat f1 dont la contrepartie est 108 (au lieu de 401), payé par L1 (1er compte suivi LMNP de la config, par son id) au centime, facture p1
+// correction de la 1re relecture « non » (FAIBLE) : une ligne de banque porte l'id du compte suivi (compta_lignes.compte), jamais le nom de la banque
+const ID_LMNP = JSON.parse(readFileSync(new URL('../config/comptes-suivis.json', import.meta.url), 'utf8')).comptes.find((/** @type {any} */ c) => (c.entites || []).includes('LMNP')).id;
 const f108 = [{ ...fec[0] }, { ...fec[1], compte: '108000' }, ...fec.slice(2)];
-const L1s = [{ ...lignes[0], compte: 'LCL' }];
+const L1s = [{ ...lignes[0], compte: ID_LMNP }];
 const e108 = { ...b2, fec: f108, lignes: L1s };
 const raisons = (/** @type {any} */ r, /** @type {string} */ cle) => par(r, cle).raisons;
 
 test('A-5a-4 (1) : version et config sourcée de la contrepartie 108', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-14');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-15');
   const c = CFG.contrepartie_exploitant;
   assert.ok(c && c.actif === true, 'règle activée en config');
   assert.deepEqual(c.comptes_banque, ['512']);
@@ -83,7 +85,7 @@ test('A-5a-4 (1) : contrepartie mixte (108 ≠ débits 20/21 de l\'écriture) = 
 
 // ---------- (2) journal d'ouverture reconnu par son contenu ----------
 // FEC où le journal d'ouverture déclaré RAN est absent et où une ligne d'un autre journal est datée du 01/01 (indice d'à-nouveau)
-const ouvPreuve = (/** @type {any} */ o = {}) => ({ an: AN, version: CFG0.ouverture.version, statut: 'egal-euro', raisons: [], ecarts: [], compteurs: { a_prouver: 0, ecarts: 0, cases_a_prouver: 0, cases_ecarts: 0 }, ...o });
+const ouvPreuve = (/** @type {any} */ o = {}) => ({ an: AN, version: CFG0.ouverture.version, statut: 'egal-euro', raisons: [], ecarts: [], compteurs: { a_prouver: 0, ecarts: 0, cases_a_prouver: 0, cases_ecarts: 0, juges_par_case: 0 }, ...o });
 const jo = ['AN', 'RAN'];
 
 test('A-5a-4 (2) : ouverture prouvée égale à la clôture de l\'an dernier = plus de journal-ouverture-absent', () => {
@@ -151,24 +153,31 @@ const mois = (/** @type {number} */ m) => `${AN}-${String(m).padStart(2, '0')}`;
 const jeuP = (casse = 0) => ({ a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: Array.from({ length: 12 }, (_, i) => i + 1).flatMap((m) => [
   ...(m > 1 ? [{ periode: mois(m), classe: 'report', sens: 'credit', montant: m === casse ? 1 : 1000 + m - 1 }] : []), // inventé
   { periode: mois(m), classe: 'solde', sens: 'credit', montant: 1000 + m }, { periode: mois(m), classe: 'solde', sens: 'debit', montant: 7 }]) }); // inventé
-const jeuB = () => ({ a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: [] });
-const jeuF = () => ({ a_prouver: [], lignes: [] });
+const jeuB = () => ({ a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: [{ periode: mois(12), classe: 'solde', sens: 'credit', montant: 5 }] }); // inventé
+const jeuF = () => ({ a_prouver: [], lignes: [{ periode: mois(12), montant: 5 }] }); // inventé
 
-test('A-5a-4 (3) : comptes rendus complets jusqu\'au dernier compte rendu chaîné, la plus petite des sources ; sans gérant = rien d\'exigé', () => {
-  assert.equal(comptesRendusJusquau({ gp: jeuP(), gb: jeuB(), fa: jeuF() }, srcG, AN).date, `${AN}-12-31`);
+// correction de la 1re relecture « non » (M1) : chaque bien est couvert par une déclaration positive (sources de ses comptes rendus, ou
+// « sans gérant » avec sa source), jamais déduit d'une absence
+const couv = { biens: ['bx', 'by'], declarations: { bx: { sources: ['gp', 'fa'] }, by: { sources: ['gb'] } } };
+test('A-5a-4 (3) : comptes rendus complets jusqu\'au dernier compte rendu chaîné, la plus petite des sources ; sans gérant = déclaré par bien', () => {
+  assert.equal(comptesRendusJusquau({ gp: jeuP(), gb: jeuB(), fa: jeuF() }, srcG, AN, couv).date, `${AN}-12-31`);
   // report de juillet ≠ un solde de juin : chaîné jusqu'au 30/06
-  assert.equal(comptesRendusJusquau({ gp: jeuP(7), gb: jeuB(), fa: jeuF() }, srcG, AN).date, `${AN}-06-30`);
+  assert.equal(comptesRendusJusquau({ gp: jeuP(7), gb: jeuB(), fa: jeuF() }, srcG, AN, couv).date, `${AN}-06-30`);
   const nuls = { 'jeu absent': { gp: jeuP(), gb: null, fa: jeuF() }, 'à prouver': { gp: jeuP(), gb: { ...jeuB(), a_prouver: [{ periode: mois(3) }] }, fa: jeuF() },
-    'hors colonne': { gp: jeuP(), gb: { ...jeuB(), hors_colonne: 1 }, fa: jeuF() }, 'compteur absent': { gp: jeuP(), gb: { a_prouver: [], lignes: [] }, fa: jeuF() },
+    'hors colonne': { gp: jeuP(), gb: { ...jeuB(), hors_colonne: 1 }, fa: jeuF() }, 'compteur absent': { gp: jeuP(), gb: { a_prouver: [], lignes: jeuB().lignes }, fa: jeuF() },
     'report de février cassé': { gp: jeuP(2), gb: jeuB(), fa: jeuF() } };
   for (const [nom, j] of Object.entries(nuls)) {
-    const x = comptesRendusJusquau(j, srcG, AN);
+    const x = comptesRendusJusquau(j, srcG, AN, couv);
     assert.ok(x.date == null || x.date < `${AN}-02-01`, `${nom} : ${x.date}`); assert.equal(x.sans_gerant, false);
   }
-  assert.equal(comptesRendusJusquau({ gp: jeuP(2), gb: jeuB(), fa: jeuF() }, srcG, AN).date, `${AN}-01-31`);
+  assert.equal(comptesRendusJusquau({ gp: jeuP(2), gb: jeuB(), fa: jeuF() }, srcG, AN, couv).date, `${AN}-01-31`);
   // fréquence absente ou inconnue : rien de prouvé
-  assert.equal(comptesRendusJusquau({ x: jeuF() }, [{ id: 'x', faits: { bien: 'bx', type: 'facture' } }], AN).date, null);
-  const sans = comptesRendusJusquau({}, [], AN);
+  assert.equal(comptesRendusJusquau({ x: jeuF() }, [{ id: 'x', faits: { bien: 'bx', type: 'facture' } }], AN, { biens: ['bx'], declarations: { bx: { sources: ['x'] } } }).date, null);
+  // aucune source et aucune déclaration : jamais « sans gérant » (M1)
+  for (const c of [undefined, { biens: ['bx'], declarations: {} }, { biens: ['bx'], declarations: { bx: { sans_gerant: { source: '' } } } }]) {
+    const x = comptesRendusJusquau({}, [], AN, c); assert.equal(x.sans_gerant, false); assert.equal(x.date, null); assert.ok(x.raison);
+  }
+  const sans = comptesRendusJusquau({}, [], AN, { biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'mandat résilié (pièce inventée)', lu_le: '2026-12-22' } } } });
   assert.equal(sans.sans_gerant, true); assert.equal(sans.date, null);
 });
 
@@ -200,7 +209,9 @@ test('A-5a-4 : finLmnpBase lit les relevés et les comptes rendus dans les jeux 
   const jeuDe = (s) => (s.faits.ouverture ? jeuP() : s.faits.type === 'gerant' ? jeuB() : jeuF());
   const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => (an !== AN ? null : robot === 'releves' ? { cle: 'jr', valeur: releves }
     : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: jeuDe(G.find((/** @type {any} */ s) => s.id === robot)) } : null), faitsDuDoc: async () => [] };
-  const base = { fx, an: AN, fec, lignes, pieces, liens, precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: biens, quotePartLmnp: [] };
+  // M1 : chaque bien inventé déclaré (bx : comptes rendus des sources de la config ; by : sans gérant, source inventée)
+  const declarationsGerants = { bx: { sources: G.map((/** @type {any} */ s) => s.id) }, by: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } };
+  const base = { fx, an: AN, fec, lignes, pieces, liens, precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: biens, quotePartLmnp: [], declarationsGerants };
   const f = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...base, relevesCompletsJusquau: '2026-12-31', comptesRendusCompletsJusquau: '2026-12-31', sansGerant: true, ouverture: ouvPreuve() })));
   assert.ok(!f.acquisitions.erreur, f.acquisitions.erreur);
   assert.equal(f.acquisitions.completude.releves, '2026-01-20', 'lu dans le jeu « releves », jamais l\'appelant');
