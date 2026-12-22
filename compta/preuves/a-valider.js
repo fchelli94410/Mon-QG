@@ -4,7 +4,7 @@
 // suffit à revenir en arrière. La pièce validée suit alors les mêmes règles qu'une pièce retrouvée par un lecteur de scans
 // (montant_ocr) : montant_verifie reste faux et la banque reste le juge du paiement (compta/preuves/joindre.js).
 import { net } from './joindre.js';
-import { dates, datesDePiece, montants, pieceRetrouvee, totauxLus } from './lecture-scan.js';
+import { dates, datesDePiece, montants, totauxLus } from './lecture-scan.js';
 
 /** réponses d'une année : { reponses: { <clé de réponse>: { champs, montant?, date?, inconnu?, le } } } */
 export const CLE_REPONSES = 'reponses-scans:';
@@ -37,22 +37,33 @@ export function avecReponse(p, reponses) {
   return { ...p, montant: r.montant === undefined ? p.montant : signe * r.montant, date: r.date ?? p.date, montant_ocr: true, ocr_par: 'utilisateur', note: { montant: p.montant ?? null, date: p.date ?? null } };
 }
 
-/** suites d'au moins 5 chiffres d'un numéro de ticket : assez longues pour ne pas être là par hasard @param {any} numero */
-const suitesDuNumero = (numero) => String(numero || '').split(/\D+/).filter((x) => x.length >= 5);
+/** lettres et chiffres seulement @param {string} t */
+const serre = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** numéro noté sans son annotation entre parenthèses (« 1 chiffre masqué ») @param {any} numero */
+const numeroNu = (numero) => String(numero || '').replace(/\s*\(.*$/, '').trim();
+/** numéro ENTIER lu sur une seule ligne, magasin et ticket compris ; bornes : un chiffre de plus = un autre numéro @param {any} numero @param {string[]} lignes */
+function numeroLu(numero, lignes) {
+  const n = serre(numeroNu(numero));
+  // séparateurs libres entre les caractères : « 12-345 », « 12 345 », « 12345 »
+  const re = n && new RegExp(`(?<![A-Z0-9])${[...n].join('[^A-Z0-9]{0,3}')}(?![A-Z0-9])`);
+  return !!re && lignes.some((l) => re.test(l.toUpperCase()));
+}
 
 /**
- * Moitié de la page qui porte CE papier quand deux tickets y sont côte à côte (lot scans-2h). Deux preuves possibles, lues dans une seule des deux
- * moitiés : son numéro en entier (toutes ses suites ; un numéro de magasin seul ne dit rien), ou son total ET sa date. Aucune des deux, ou l'une
- * contre l'autre : null, jamais deviné (relecture 1, GRAVE : un seul indice pouvait venir de l'autre ticket quand le bon est mal lu).
+ * Moitié de la page qui porte CE papier quand deux tickets y sont côte à côte (lot scans-2h) : la seule où sont lues au moins deux de ses trois marques
+ * (numéro entier, total, date de pièce). Une seule marque ne suffit jamais : même magasin, même prix ou même jour peuvent être ceux de l'autre ticket
+ * quand le bon est mal lu (relectures 1 et 2, GRAVE). Sinon null : l'écran dit « un des deux tickets ».
  * @param {any} p pièce notée @param {string[]} zones texte de chaque moitié @returns {number | null}
  */
 export function zoneDuPapier(p, zones) {
   if (zones.length !== 2) return null;
-  const lignes = zones.map((z) => z.split('\n')), suites = suitesDuNumero(p.numero), a = (/** @type {number} */ i, /** @type {string} */ n) => lignes[i].some((l) => l.includes(n));
-  const parNumero = suites.length ? [0, 1].filter((i) => suites.every((n) => a(i, n)) && suites.some((n) => !a(1 - i, n))) : [];
-  const parTotal = Number.isInteger(p.montant) && p.montant && JOUR.test(String(p.date || '')) ? [0, 1].filter((i) => pieceRetrouvee(lignes[i], Math.abs(p.montant), p.date)) : [];
-  const vues = new Set([...parNumero, ...parTotal]);
-  return vues.size === 1 ? [...vues][0] : null;
+  const lignes = zones.map((z) => z.split('\n')), numero = lignes.map((l) => numeroLu(p.numero, l));
+  const sures = [0, 1].filter((i) => {
+    const total = Number.isInteger(p.montant) && p.montant !== 0 && totauxLus(lignes[i]).has(Math.abs(p.montant)), date = !!p.date && datesDePiece(lignes[i]).some((x) => x.date === p.date);
+    // numéro lu seulement dans l'autre moitié : marques contraires
+    return Number(numero[i]) + Number(total) + Number(date) >= 2 && (numero[i] || !numero[1 - i]);
+  });
+  return sures.length === 1 ? sures[0] : null;
 }
 
 /** part de la largeur de la page où est cette moitié, coupée au milieu du blanc entre les deux tickets ; null si les lignes placées ne le disent pas @param {any[]} lignes @param {number} zone @returns {number[] | null} */
@@ -80,12 +91,8 @@ function pageLue(p, s) {
 /** numéro noté, montré seulement s'il est lu sur la page (un numéro noté d'un autre papier tromperait) ; page pas lue par le robot : tel que noté
  * @param {any} p @param {any} s texte-ocr @returns {string | null} */
 export function numeroSur(p, s) {
-  const { lecteurs } = pageLue(p, s), net = (/** @type {string} */ t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  // annotation entre parenthèses (« 1 chiffre masqué ») : pas dans le numéro
-  const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim();
-  if (!n || !lecteurs.length) return n || null;
-  const suites = suitesDuNumero(n), texte = lecteurs.map((l) => net(l.join(' '))).join(' ');
-  return (suites.length ? suites.every((x) => texte.includes(x)) : texte.includes(net(n))) ? n : null;
+  const { lecteurs } = pageLue(p, s), n = numeroNu(p.numero);
+  return n && (!lecteurs.length || lecteurs.some((l) => numeroLu(n, l))) ? n : null;
 }
 
 /** ligne utile à l'écran : elle porte un montant ou une date (les autres ne sont pas rangées) @param {string} t */

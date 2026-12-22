@@ -39,9 +39,14 @@ test('cadre : la ligne de total avant une autre ligne au même montant ; rotatio
   assert.deepEqual(r.questions[1].choix[0].cadre, [0.1, 0.8, 0.5, 0.82]);
 });
 
-test('deux tickets côte à côte (22/12/2026, 14 papiers sans dire lequel) : la moitié du papier par son numéro, son total et sa date ; jamais devinée', () => {
-  const g = `MAGASIN\n777001 ticket 5550123\nTOTAL 12,00\n${D}`, d = 'MAGASIN\n777001 ticket 5550456\nTOTAL 9,00\nle 04/04/2025 11:00', z = (/** @type {any} */ x, a = g, b = d) => zoneDuPapier(piece(x), [a, b]);
-  assert.deepEqual([z({}), z({ montant: 900, date: '2025-04-04' }), z({ montant: null, date: null, numero: '777001-5550456' })], [0, 1, 1]);
+test('deux tickets côte à côte (22/12/2026, 14 papiers sans dire lequel) : la moitié du papier par deux de ses trois marques ; jamais devinée', () => {
+  const g = `MAGASIN\n777001-5550123\nTOTAL 12,00\n${D}`, d = 'MAGASIN\n777001-5550456\nTOTAL 9,00\nle 04/04/2025 11:00', z = (/** @type {any} */ x, a = g, b = d) => zoneDuPapier(piece(x), [a, b]);
+  assert.deepEqual([z({}), z({ montant: 900, date: '2025-04-04' }), z({ montant: 900, date: null, numero: '777001-5550456' }), z({ montant: null, date: '2025-04-04', numero: '5550456' })], [0, 1, 1, 1]);
+  const c = (/** @type {string} */ n, /** @type {string} */ t) => `MAGASIN\n777001-${n}\nTOTAL ${t}\n${D}`, flou = 'MAGA5IN\n77?001 tick 4S21\nTOTAL 12,OO\nle 03/0?/2025';
+  assert.equal(z({ numero: '777001-4521' }, flou, c('4600', '9,00')), null, 'numéro de ticket court mal lu, même magasin et même jour à côté : jamais l’autre');
+  assert.equal(z({ numero: '777001-4521', date: null }, flou, c('4600', '12,00')), null, 'même magasin, même prix : une seule marque');
+  assert.equal(z({ numero: '777001-460' }, flou, c('4600', '9,00')), null, 'début d’un numéro plus long : pas ce numéro');
+  assert.equal(z({ montant: null, date: null, numero: '777001-5550456' }), null, 'numéro seul : une seule marque');
   assert.equal(z({ montant: 900, date: null }), null, 'total seul : peut être celui de l’autre ticket');
   assert.equal(z({ numero: '777001-5550123' }, 'MAGA5IN\n77?001 tick 55?0123\nTOTAL 12,OO\nle 03/0?/2025'), null, 'bon ticket mal lu, même magasin à côté : jamais l’autre');
   assert.equal(z({}, 'illisible', `CB 12,00\nTOTAL 9,00\nle 04/04/2025 11:00`), null, 'même total payé sur l’autre ticket');
@@ -52,11 +57,11 @@ test('deux tickets côte à côte (22/12/2026, 14 papiers sans dire lequel) : la
   assert.equal(zoneDuPapier(piece(), [g]), null, 'un seul ticket');
   // seules les lignes et les valeurs de cette moitié ; l'autre ticket n'est jamais proposé
   const pl = { pages: [{ page: 1, deg: 0, ratio: 0.7, lignes: [['TOTAL 12,00', 0.05, 0.5, 0.42, 0.52, 0], ['TOTAL 9,00', 0.56, 0.5, 0.9, 0.52, 1], ['CB 12,00', 0.55, 0.6, 0.9, 0.62, 1]] }] }; // inventé
-  const r = questionsDe({ ...ID, ...piece({ montant: null, date: null, numero: '5550456' }) }, scan('TOTAL 12,00', `${g}\f${d}`), pl);
+  const r = questionsDe({ ...ID, ...piece({ montant: null, date: '2025-04-04', numero: '777001-5550456' }) }, scan('TOTAL 12,00', `${g}\f${d}`), pl);
   assert.deepEqual([r.tickets, r.cote, r.questions[0].choix], [2, [0.485, 1], [{ valeur: 900, cadre: [0.56, 0.5, 0.9, 0.52], intitule: 'TOTAL' }]]);
-  assert.deepEqual(r.questions[1].choix.map((x) => x.valeur), ['2025-04-04']);
+  assert.equal(r.questions.length, 1, 'date lue dans sa moitié : pas redemandée');
   const num = (/** @type {any} */ n, /** @type {any} */ s = scan('Facture N° 555-044444-2025', '')) => numeroSur(piece({ numero: n }), s);
-  assert.deepEqual([num('555-044444-2025'), num('555-066666-2025'), num('AB-12'), num('AB-12 (1 chiffre masqué)', scan('', 'ref ab 12')), num('555-066666', null)], ['555-044444-2025', null, null, 'AB-12', '555-066666'], 'numéro noté d’un autre papier : jamais montré');
+  assert.deepEqual([num('555-044444-2025'), num('555-066666-2025'), num('555-9999'), num('AB-12'), num('AB-12 (1 chiffre masqué)', scan('', 'ref ab 12')), num('555-066666', null)], ['555-044444-2025', null, null, null, 'AB-12', '555-066666'], 'numéro noté d’un autre papier : jamais montré');
   const inconnu = questionsDe({ ...ID, ...piece({ montant: 5000 }) }, scan('', `${g}\f${d}`), pl);
   assert.deepEqual([inconnu.tickets, inconnu.cote], [2, null]);
 });
