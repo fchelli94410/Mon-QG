@@ -216,10 +216,11 @@ test('vraie config : chaque bien LMNP a un statut TVA écrit avec sa source, coh
 test('rangerTaxeTva : lit les jeux actifs (airbnb, abritel, factures, classement, fec), range le jeu « taxe-tva » ; 2e passage = rien écrit', async () => {
   const faits = creerFaits(stockageMemoire());
   const ai = entreeAirbnb(csvAi([resa('HMA', 'Annonce Un', '100.00', '3.00', '97.00', '4.40')])); // inventé
-  const jeuAi = { lignes: ai.lignes, regle: 'inventé' };
+  const [, , sha, , version] = Object.keys(ai.faits)[0].split(':'); // document entier relu en base (séjours à cheval)
+  const jeuAi = { lignes: ai.lignes, regle: 'inventé', docs: [{ doc: `doc:${sha}:${version}`, nom: '2026-12-16 - export.csv' }], config: { annonces: { b1: '^Annonce Un' }, date_export: '^(\\d{4}-\\d\\d-\\d\\d)' } };
   const kAi = cleJeu('airbnb', AN, jeuAi);
   await faits.ajouter([...Object.entries(ai.faits).map(([k, v]) => /** @type {[string, any]} */ ([k, v])), [kAi, jeuAi], [cleFin('airbnb', AN, new Date('2026-12-20T00:00:00Z')), { jeu: kAi }]]);
-  const d = { faits, config: CONFIG, maintenant: MAINTENANT };
+  const d = { faits, config: /** @type {any} */ ({ ...CONFIG, lecture: { devise: 'EUR', typesAirbnb: { 'Réservation': { frais: true } } } }), maintenant: MAINTENANT };
   const r1 = await rangerTaxeTva(AN, d);
   assert.equal(r1.ok, true); assert.equal(r1.deja, false);
   assert.equal(r1.plateforme, 1); assert.equal(r1.dans706, 0); assert.equal(r1.comptes445, 0);
@@ -229,6 +230,11 @@ test('rangerTaxeTva : lit les jeux actifs (airbnb, abritel, factures, classement
   const r2 = await rangerTaxeTva(AN, d);
   assert.equal(r2.deja, true); assert.equal(r2.ecrites, 0);
   await assert.rejects(() => rangerTaxeTva(0, d), /année/);
+  // document de l'export introuvable en base : jamais « plateforme »
+  const perdu = { ...jeuAi, docs: [] }, kP = cleJeu('airbnb', AN, perdu), quand = new Date('2026-12-21T00:00:00Z');
+  await faits.ajouter([[kP, perdu], [cleFin('airbnb', AN, quand), { jeu: kP }]]);
+  await rangerTaxeTva(AN, { ...d, maintenant: new Date(MAINTENANT.getTime() + 6e4) });
+  assert.match(statut((await faits.jeuActif('taxe-tva', AN)).valeur, 'b1', 'airbnb').raison, /introuvable en base/);
 });
 
 test('journal du robot « Classement » : comptes seulement ; 706, 445 ou bien sans statut TVA = ÉCART bloquant ; à prouver seul = non bloquant', () => {

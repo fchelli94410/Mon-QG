@@ -72,6 +72,9 @@ export async function rangerTaxeTva(an, d = {}) {
   // paiements Abritel des années voisines : un séjour à cheval peut y être payé (absent du jeu de l'exercice)
   /** @type {any[]} */ const voisins = [];
   for (const id of exportsCfg.filter((x) => x !== 'airbnb')) for (const a of [an - 1, an + 1]) { const v = await faits.jeuActif(id, a); cles[`${id}:${a}`] = v ? v.cle : null; if (v) voisins.push({ id, v }); }
+  // réservations Booking des années voisines : même raison
+  /** @type {{ an: number, v: any }[]} */ const nuitsVoisines = [];
+  for (const a of [an - 1, an + 1]) { const x = await faits.jeuActif('nuits', a); cles[`nuits:${a}`] = x ? x.cle : null; if (x) nuitsVoisines.push({ an: a, v: x }); }
   if (config.pieces && !d.at) throw new Error('taxe de séjour : jeton OneDrive absent, relevés des plateformes non listés');
   const dp = { ...d, piecesNuits: config.pieces, lecteur: LECTEUR_TAXE }, at = String(d.at);
   const liste = config.pieces ? await listerPiecesNuits(at, an, dp) : [];
@@ -93,15 +96,21 @@ export async function rangerTaxeTva(an, d = {}) {
     if (id === 'airbnb') {
       const c = a.valeur.config || {}, x = docs[0] ? await lire(docs[0]) : null; // export cumulé : le plus récent, premier de la liste
       if (x && x.faits.length) entrees[id].document = { faits: x.faits, annonces: c.annonces || {}, jour: ((c.date_export && new RegExp(c.date_export).exec(String(x.nom || ''))) || [])[1] || null };
+      else entrees[id].document_perdu = true;
     } else entrees[id].documents = await Promise.all([...new Map([...docs, ...voisins.filter((x) => x.id === id).flatMap((x) => x.v.valeur.docs || [])].map((x) => [x.doc, x])).values()].map(lire));
   }
   for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
   // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
-  if (actifs.nuits) {
+  const piecesDe = async (/** @type {any} */ jeu, /** @type {(p: any) => boolean} */ garder) => {
     const pieces = [];
-    for (const p of (actifs.nuits.valeur.entrees && actifs.nuits.valeur.entrees.pieces) || []) pieces.push({ ...p, faits: p.doc ? await faits.faitsDuDoc(typeDe(p.sorte), p.doc) : [] });
-    entrees.nuits = { jeu: actifs.nuits.cle, pieces };
+    for (const p of ((jeu.entrees && jeu.entrees.pieces) || []).filter(garder)) pieces.push({ ...p, faits: p.doc ? await faits.faitsDuDoc(typeDe(p.sorte), p.doc) : [] });
+    return pieces;
+  };
+  if (actifs.nuits) {
+    entrees.nuits = { jeu: actifs.nuits.cle, pieces: await piecesDe(actifs.nuits.valeur, () => true) };
   }
+  entrees.nuits_voisines = [];
+  for (const x of nuitsVoisines) entrees.nuits_voisines.push({ an: x.an, jeu: x.v.cle, pieces: await piecesDe(x.v.valeur, (p) => p.sorte === 'sejours') });
   const lues = await lirePiecesNuits(at, liste, avant, faits, dp);
   entrees.pieces = lues.pieces;
   if (actifs.classement) entrees.classement = { jeu: actifs.classement.cle, lignes: actifs.classement.valeur.lignes || [] };
