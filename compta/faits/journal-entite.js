@@ -399,7 +399,6 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   else if (/** @type {any[]} */ (ouverture).some((x) => String(x.compte) === String(V.tva_attente))) tvaS('TVA collectée : TVA en attente à l\'ouverture (factures de N-1 encaissées en N) non virée par l\'appli');
   // lignes d'encaissement des règles de ventes de l'exercice, après les déclassements (alias, plan de comptes), annulées exclues
   const enc = /** @type {any[]} */ (lignes).filter((l) => !l.annulee && (V.regles || []).includes(l.regle) && String(l.date || '').slice(0, 4) === String(an));
-  /** @type {Set<any>} */ const servies = new Set();
   if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); tvaEncaissee([]); return; }
   for (const m of ventes.manques || []) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `factures émises : ${m}`, comptes: tous });
   const alias = (cfg.aux_libelle && cfg.aux_libelle.alias) || {};
@@ -410,7 +409,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   /** @type {any[]} */ const ecrites = [];
   for (const f of fs) {
     const noms = aliasTrouves(f.client, clients), codes = [...new Set(noms.map((x) => clients[x]))];
-    if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente)] : tous }); continue; }
+    if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
     if (codes.length !== 1) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: `vente : client non relié (${codes.length ? 'plusieurs clients' : 'aucun client'} de la configuration dans le client imprimé)`, comptes: tous }); continue; }
     if (![f.ttc, f.ht, f.tva].every(Number.isInteger) || f.ht + f.tva !== f.ttc) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: 'vente : montants de la facture non lus', comptes: tous }); continue; }
     const aux = codes[0], produit = String(P[aux]);

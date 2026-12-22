@@ -24,9 +24,9 @@ test('78a-3b-1 : un encaissement total → OD 2,00 ; attente soldée, TVA collec
   assert.equal(st(r, /TVA collectée/).length, 0);
 });
 
-test('78a-3b-2 : deux encaissements 700 + 500 → 117 + 83 (cumul, Σ = TVA)', () => {
-  const r = run([enc('1', 700), enc('2', 500, { date: '2029-05-10' })]);
-  assert.deepEqual(tvaOd(r).map((/** @type {any} */ e) => e.lignes[0].debit), [117, 83]);
+test('78a-3b-2 : trois encaissements 400 → 67 + 66 + 67 (cumul, Σ = TVA ; ligne par ligne donnerait 201)', () => {
+  const r = run([enc('1', 400), enc('2', 400, { date: '2029-05-10' }), enc('3', 400, { date: '2029-06-10' })]);
+  assert.deepEqual(tvaOd(r).map((/** @type {any} */ e) => e.lignes[0].debit), [67, 66, 67]);
   assert.equal(st(r, /TVA collectée/).length, 0);
 });
 
@@ -46,6 +46,10 @@ test('78a-3b-4 : (b) ligne reliée à une facture sans VE ; (a) ligne non relié
   const d = run([enc('1', 1200, { lib: 'VIR INCONNU' })]);
   assert.equal(st(d, /non relié\(s\) à une facture/).length, 1, 'alias obligatoire non lu : déclassée');
   assert.equal(tvaOd(d).length, 0);
+  const an = run([enc('1', 1200, { statut: 'annulee', preuve: null })], [fac('101')], { cfg: { ...CFG, annulation: '580000' } });
+  assert.equal(st(an, /non relié\(s\)/).length, 0, 'ligne annulée ignorée'); assert.equal(tvaOd(an).length, 0);
+  const sansJeu = journalEntite({ an: 2029, cfg: CFG, classement: { colonnes: COL, compteurs: { lignes: 1 }, lignes: [enc('1', 1200, { statut: 'a-prouver', preuve: null })] }, fec: FEC, releves: null, suivants: [], fiches: [], dat: null, gl: GL, ventes: null });
+  assert.equal(st(sansJeu, /non relié\(s\) à une facture/).length, 1, '(a) évalué sans le jeu des factures');
   const x = run([enc('1', 1200, { date: '2030-01-05' })]);
   assert.equal(st(x, /non relié\(s\)/).length, 0); assert.equal(tvaOd(x).length, 0);
 });
