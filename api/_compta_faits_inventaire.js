@@ -33,8 +33,8 @@ export async function rangerInventaireEntite(an, entite, d) {
   if (r.erreurs.length) return { ok: false, erreurs: r.erreurs, compteurs: r.compteurs };
   const nom = nomJeuInventaire(entite);
   const contenu = {
-    regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée ») ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
-    version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, compteurs: r.compteurs,
+    regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée ») ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
+    version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), compteurs: r.compteurs,
   };
   const actif = await d.faits.jeuActif(nom, an);
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
@@ -71,13 +71,13 @@ async function icneDe(an, entite, inv, faits) {
  * Jeu absent ou faits incomplets (nombre ≠ lignes du jeu) : null (les pièces d'ouverture restent « extourne non vérifiée »).
  * Compte = n° auxiliaire s'il est imprimé (comptes auxiliaires du grand livre), sinon n° de compte.
  * @param {number} anN1 @param {string} entite @param {any} faits
- * @returns {Promise<null | { jeu: string, lignes: { cle: string, compte: string, date: string, journal: string, ecriture: string, solde: number }[] }>}
+ * @returns {Promise<null | { jeu: string, lignes: { cle: string, compte: string, general: string, date: string, journal: string, ecriture: string, solde: number }[] }>}
  */
 async function fecDe(anN1, entite, faits) {
   const actif = await faits.jeuActif(`fec-${String(entite).toLowerCase()}`, anN1);
   if (!actif || !actif.valeur || !actif.valeur.doc) return null;
   const l = await faits.faitsDuDoc('fec', actif.valeur.doc);
   if (!l.length || l.length !== actif.valeur.lignes) return null;
-  return { jeu: actif.cle, lignes: l.map(([cle, v]) => ({ cle, compte: String((v.champs && v.champs.aux_num) || v.compte_fec || ''), date: String(v.date || ''),
+  return { jeu: actif.cle, lignes: l.map(([cle, v]) => ({ cle, compte: String((v.champs && v.champs.aux_num) || v.compte_fec || ''), general: String(v.compte_fec || ''), date: String(v.date || ''),
     journal: String(v.journal_fec || ''), ecriture: `${v.journal_fec}|${v.champs && v.champs.ecriture_num}`, solde: v.champs.debit - v.champs.credit })) };
 }

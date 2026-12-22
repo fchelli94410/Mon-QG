@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-4';
+export const VERSION_INVENTAIRE = 'inventaire-entite-5';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -18,6 +18,15 @@ export const RAISONS_INVENTAIRE = {
   // lot B2-2-1 (action 32 ter) : extourne d'ouverture comparée aux écritures du 31/12 N-1 du FEC du cabinet (conformité, jamais une preuve)
   ouvertureConforme: 'pièce d\'ouverture : extourne conforme au FEC de l\'exercice précédent (écriture d\'origine du cabinet ; sa pièce reste à prouver, action 32 bis)',
   ouvertureSansOrigine: 'pièce d\'ouverture : aucune écriture du 31/12 de l\'exercice précédent au FEC qui l\'annule (à prouver, action 32 ter)',
+  // lot B2-2-2 (action 32 ter) : à-nouveaux comparés au bilan de clôture du FEC N-1 (PCG art. 112-2), conformité seulement
+  anConforme: 'à-nouveau conforme au bilan de clôture du FEC de l\'exercice précédent (solde reporté à prouver par sa pièce ou la liasse, action 32 ter)',
+  anEcart: 'à-nouveau ≠ solde de clôture du FEC de l\'exercice précédent',
+  anManquant: 'solde de clôture du FEC de l\'exercice précédent sans à-nouveau',
+  anHorsFec: 'à-nouveau sur un compte absent du FEC de l\'exercice précédent',
+  anGestion: 'à-nouveau sur un compte de gestion (classe 6 ou 7)',
+  anSpecial: 'compte spécial (classe 8 ou 9) soldé au FEC de l\'exercice précédent',
+  anDate: 'à-nouveau hors du 1er jour de l\'exercice',
+  anAuxDeux: 'compte auxiliaire rattaché à deux comptes généraux au FEC de l\'exercice précédent',
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
 };
 
@@ -25,9 +34,9 @@ export const RAISONS_INVENTAIRE = {
  * @typedef {{ compte: string, date: string | null, piece: string | null, journal: string | null, libelle: string, debit: number, credit: number }} Ecriture
  * @typedef {{ id: string, objet: string, comptes: string[], regle: string, source: string | null, piece: string, action?: string, preuve?: { type: string, entrees: string[], contrepartie: string } }} Rubrique
  * @typedef {{ valeurs: number[], docs: string[], manquantes: string[] }} Icne
- * @typedef {{ cle: string, compte: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
+ * @typedef {{ cle: string, compte: string, general: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
  * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, fecN1?: LigneFec[] | null,
- *   cfg: { journaux: string[], rubriques: Rubrique[] } }} d
+ *   cfg: { journaux: string[], rubriques: Rubrique[], aNouveaux?: { journal: string, resultat: { benefice: string, perte: string }, source: string } } }} d
  */
 export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, fecN1 = null }) {
   /** @type {string[]} */ const erreurs = [];
@@ -85,13 +94,17 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
       lignes: lignes.map((l) => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit, valeur: 'lu-cabinet' })) };
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
+  /** @type {any} */ const cfgAn = /** @type {any} */ (cfg).aNouveaux;
+  const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn) : null;
+  if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
   const compteurs = {
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
     prouvees: sortie.filter((p) => p.statut === 'prouvee').length, aProuver: sortie.filter((p) => p.statut === 'a-prouver').length, sansStatut: sortie.filter((p) => !p.statut).length,
     horsRubrique: sortie.filter((p) => !p.rubriques.length).length, ouverture: sortie.filter((p) => p.rubriques.length && p.date === ouverture).length,
     ouvertureConformes: sortie.filter((p) => p.rubriques.length && p.date === ouverture && p.fecN1 && p.fecN1.conforme).length,
+    ...(aNouveaux ? { aNouveaux: aNouveaux.comptes.length, aNouveauxConformes: aNouveaux.comptes.filter((c) => c.conforme).length } : {}),
   };
-  return { pieces: sortie, compteurs, erreurs };
+  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}) };
 }
 
 /**
@@ -147,4 +160,45 @@ function conformiteN1(an, pieces, ouverture, fec, journaux) {
   }
   for (const [k, v] of out) if (v.conforme && v.ecritures.some((e) => /** @type {number} */ (usage.get(e)) > 1)) out.set(k, { conforme: false, ecritures: [] });
   return out;
+}
+
+/**
+ * Lot FCI-B2-2-2 (plan plan-B2-2.md B2-2-2 v2 relu « pro ») : à-nouveaux de l'exercice (journal cfg.journal du grand livre du cabinet)
+ * comparés au bilan de clôture avant répartition du FEC N-1 (PCG art. 112-2). Compte = n° auxiliaire sinon n° de compte ; classe = celle du
+ * compte général. Résultat N-1 R = −Σ classes 6 et 7 : porté sur resultat.benefice (R > 0) ou resultat.perte (R < 0), toujours listé.
+ * Jamais « prouvee » : « conforme » ou une raison fermée. FEC absent, ou aucun à-nouveau lu alors que le FEC a des soldes : erreur (robot rouge).
+ * @param {number} an @param {Ecriture[]} ecritures @param {LigneFec[] | null} fec @param {{ journal: string, resultat: { benefice: string, perte: string } }} cfg
+ * @returns {{ erreur?: string, comptes: { compte: string, statut: string, conforme: boolean, raisons: string[] }[] }}
+ */
+function aNouveauxEntite(an, ecritures, fec, cfg) {
+  if (!fec) return { erreur: 'FEC de l\'exercice précédent absent ou incomplet : à-nouveaux non comparés', comptes: [] };
+  const lignesAn = ecritures.filter((e) => e.journal === cfg.journal);
+  /** @type {Map<string, number>} */ const solde = new Map(), lu = new Map();
+  /** @type {Map<string, Set<string>>} */ const generaux = new Map();
+  let res = 0;
+  for (const f of fec) {
+    solde.set(f.compte, (solde.get(f.compte) || 0) + f.solde);
+    generaux.set(f.compte, new Set([...(generaux.get(f.compte) || []), f.general]));
+    if (/^[67]/.test(f.general)) res += f.solde;
+  }
+  const R = -res, rc = R > 0 ? cfg.resultat.benefice : R < 0 ? cfg.resultat.perte : null;
+  const classe = (/** @type {string} */ c) => { const g = generaux.get(c); return g ? (g.size === 1 ? [...g][0][0] : null) : /^\d/.test(c) ? c[0] : null; };
+  const avecSolde = [...solde.entries()].filter(([c, v]) => v !== 0 && /^[1-589]$/.test(String(classe(c)))).map(([c]) => c);
+  if (!lignesAn.length && avecSolde.length) return { erreur: 'aucun à-nouveau lu au grand livre alors que le FEC de l\'exercice précédent a des soldes', comptes: [] };
+  for (const l of lignesAn) lu.set(l.compte, (lu.get(l.compte) || 0) + l.debit - l.credit);
+  const tous = [...new Set([...lu.keys(), ...avecSolde, ...(rc ? [rc] : [])])].sort();
+  const comptes = tous.map((c) => {
+    /** @type {string[]} */ const raisons = [];
+    const k = classe(c), attendu = (solde.get(c) || 0) - (c === rc ? R : 0), aAn = lu.has(c);
+    if ((generaux.get(c) || new Set()).size > 1) raisons.push(RAISONS_INVENTAIRE.anAuxDeux);
+    if (aAn && (k === '6' || k === '7')) raisons.push(RAISONS_INVENTAIRE.anGestion);
+    if ((k === '8' || k === '9') && solde.get(c)) raisons.push(RAISONS_INVENTAIRE.anSpecial);
+    if (lignesAn.some((l) => l.compte === c && l.date !== `${an}-01-01`)) raisons.push(RAISONS_INVENTAIRE.anDate);
+    if (aAn && !solde.has(c) && c !== rc) raisons.push(RAISONS_INVENTAIRE.anHorsFec);
+    if (!aAn && attendu !== 0) raisons.push(RAISONS_INVENTAIRE.anManquant);
+    else if (aAn && lu.get(c) !== attendu) raisons.push(RAISONS_INVENTAIRE.anEcart);
+    const conforme = !raisons.length;
+    return { compte: c, statut: 'a-prouver', conforme, raisons: conforme ? [RAISONS_INVENTAIRE.anConforme] : raisons };
+  });
+  return { comptes };
 }

@@ -51,14 +51,14 @@ test('B23-5 : serveur : FEC N-1 lu dans le jeu fec-<e> (n° auxiliaire prioritai
   const C = createRequire(import.meta.url)('../config/classement-entites.json');
   const [j] = C.entites.FCI.inventaire.journaux, c1 = C.entites.FCI.inventaire.rubriques[1].comptes[0];
   const g = (k, compte, date, debit, credit, jr = j) => [k, { reference: compte, date, libelle_imprime: 'L', champs: { etiquette: 'ecriture', piece: 'P', journal: jr, debit, credit } }];
-  const lus = [{ faits: C.entites.FCI.inventaire.journaux.flatMap((jr, i) => [g(`A${jr}`, c1, i ? '2030-12-31' : '2030-01-01', 0, 30, jr), g(`B${jr}`, 'AUX1', i ? '2030-12-31' : '2030-01-01', 30, 0, jr)]) }];
+  const lus = [{ faits: C.entites.FCI.inventaire.journaux.flatMap((jr, i) => [g(`A${jr}`, c1, i ? '2030-12-31' : '2030-01-01', 0, 30, jr), g(`B${jr}`, 'AUX1', i ? '2030-12-31' : '2030-01-01', 30, 0, jr)]).concat([g('N1', c1, '2030-01-01', 30, 0, 'AN'), g('N2', 'AUX1', '2030-01-01', 0, 30, 'AN')]) }]; // lot B2-2-2 : à-nouveaux
   const ff = (n, compte, aux, d, c, jr) => [`fait:fec:${'a'.repeat(64)}:o${n}:v`, { journal_fec: jr, date: '2029-12-31', compte_fec: compte, champs: { ecriture_num: String(n >> 1), debit: d, credit: c, aux_num: aux } }];
   const fecFaits = [ff(0, c1, null, 30, 0, j), ff(1, '401000', 'AUX1', 0, 30, j)];
   const mk = (lignes) => { let actif = null; return { jeuActif: async (nom) => (nom === 'fec-fci' ? { cle: 'jeu:fec', valeur: { doc: `doc:${'a'.repeat(64)}:v`, lignes } } : /^inventaire/.test(nom) ? actif : null),
     faitsDuDoc: async (t) => (t === 'fec' ? fecFaits : []), ajouter: async (x) => { for (const [k] of x) if (!/fin/.test(k)) actif = { cle: k }; return { ecrites: x.length }; } }; };
   const gl = { totaux: { [c1]: {}, AUX1: {} }, ecritures: { a_prouver: [] } };
   const ok = await rangerInventaireEntite(2030, 'FCI', { faits: mk(fecFaits.length), lus, gl });
-  assert.deepEqual(ok.erreurs, []); assert.equal(ok.compteurs.ouverture, 1); assert.equal(ok.compteurs.ouvertureConformes, 1);
+  assert.deepEqual(ok.erreurs, []); assert.equal(ok.compteurs.ouverture, 1); assert.equal(ok.compteurs.ouvertureConformes, 1); assert.equal(ok.compteurs.aNouveauxConformes, 2);
   const inc = await rangerInventaireEntite(2030, 'FCI', { faits: mk(fecFaits.length + 1), lus, gl });
   assert.equal(inc.compteurs.ouvertureConformes, 0);
 });

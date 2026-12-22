@@ -233,7 +233,8 @@
         "journaux": [
           "DK",
           "OD"
-        ]
+        ],
+        "aNouveaux": { "journal": "AN", "resultat": { "benefice": "120000", "perte": "129000" }, "source": "PCG art. 112-2 (règlement ANC 2024-07 du 06/12/2024, lu le 22/12/2026 sur anc.gouv.fr) : « Le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent. »" }
       },
       "comptes": [
         "fci-ca-courant",
