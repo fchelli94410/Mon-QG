@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-4b",
+  "objet": "solde du produit de cession de titres prouvé par le relevé des cessions et l'historique du compte-titres",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent aa7aaf82e6594f492 (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e9181c27d0dad49a00c3875de1f5a28ec4c536b4",
+  "relu": "e165ec614423c24911fba59bbd43aeef145e8aa9",
+  "rapport": "docs/lots/LOT-FCI-B2-3-4b-relecture.md",
+  "rapport_sha256": "a1c431bb48043f6ed7690ba70f7596d2edce5df5b7998f60b4513458f16131ab"
+}
