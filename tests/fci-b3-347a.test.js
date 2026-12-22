@@ -25,7 +25,7 @@ function fait(sorte, valeurs = {}, autres = {}) {
 const CASES = (m = {}) => ({ empreinte: SHA_P, cases: {
   '2033-A|110': { etat: 'imprime', centimes: 6000000 }, '2033-A|112': { etat: 'imprime', centimes: 1000000 },
   '2033-A|136': { etat: 'imprime', centimes: 1234500 }, '2033-A|180': { etat: 'imprime', centimes: 5000000 }, ...m } });
-const PV = (m = {}) => ({ date_ag: `${AN}-05-20`, clos: N1, sens: 'benefice', resultat: 1234500, ...m });
+const PV = (m = {}) => ({ doc: `doc:${SHA_V}:jur-entite-v5`, date_ag: `${AN}-05-20`, clos: N1, sens: 'benefice', resultat: 1234500, ...m });
 const juger = (m = {}) => verifierIdentiteBilanN1({ entite: 'ENT', an: AN, faits: [fait('plaquette'), fait('pv-approbation')],
   empreintes: { plaquette: SHA_P, pv: SHA_V }, cases: CASES(), pv: PV(), maintenant: MAINTENANT, ...m });
 const raisons = (r) => r.raisons.join(' | ');
@@ -148,4 +148,35 @@ test('347a-18 clé : forme stricte, aller-retour', () => {
   assert.equal(cleFaitEnregistre({ entite: 'ENT', exercice: N1, sorte: 'recu', empreinte: SHA_P }), null);
   assert.equal(cleFaitEnregistre({ entite: 'ENT', exercice: N1, sorte: 'plaquette', empreinte: 'abc' }), null);
   assert.equal(lireCle('enregistre:ent:2030:plaquette:xyz'), null);
+});
+
+test('347a-19 PV lu par le programme dans un autre fichier que le fait PV (projet non signé) → a-prouver', () => {
+  assert.match(raisons(juger({ pv: PV({ doc: `doc:${SHA_X}:jur-entite-v5` }) })), /PV lu par le programme dans un autre fichier/);
+  assert.match(raisons(juger({ pv: PV({ doc: undefined }) })), /PV lu par le programme dans un autre fichier/);
+});
+
+test('347a-20 dates impossibles refusées sans plantage ; décision future ; SIREN plaquette ≠ PV', () => {
+  const r = fusionnerLectures(lecture('plaquette', 'a1', { au: '2030-13-01' }), lecture('plaquette', 'a2', { au: '2030-13-01' }), MAINTENANT);
+  assert.match(/** @type {any} */ (r).raison, /date « au » illisible/);
+  for (const d of ['2031-02-30T10:00:00Z', '5']) {
+    const l = lecture('plaquette', 'a2', {}, { lu_par: { agent: 'a2', date: d } });
+    assert.match(/** @type {any} */ (fusionnerLectures(lecture('plaquette', 'a1'), l, MAINTENANT)).raison, /date de lecture illisible/);
+  }
+  assert.match(raisons(juger({ faits: [fait('plaquette'), fait('pv-approbation', { date_decision: '2031-07-01' })], pv: PV({ date_ag: '2031-07-01' }) })), /date de décision avant la clôture ou future/);
+  assert.match(raisons(juger({ faits: [fait('plaquette', { siren: '000000001' }), fait('pv-approbation', { siren: '000000002' })], pv: PV({ siren: '000000002' }) })), /SIREN de la plaquette ≠ SIREN du PV/);
+});
+
+test('347a-21 valeur facultative sans citation, dénomination vide ou non texte → refus ; tiret long normalisé', () => {
+  const l = lecture('pv-approbation', 'a2', { exercice_du: `${N1}-01-01` }); l.citations = l.citations.filter((c) => c.champ !== 'exercice_du');
+  assert.match(/** @type {any} */ (fusionnerLectures(lecture('pv-approbation', 'a1', { exercice_du: `${N1}-01-01` }), l, MAINTENANT)).raison, /« exercice_du » sans phrase citée/);
+  assert.match(/** @type {any} */ (fusionnerLectures(lecture('plaquette', 'a1', { denomination: '...' }), lecture('plaquette', 'a2', { denomination: '-' }), MAINTENANT)).raison, /dénomination illisible/);
+  assert.match(/** @type {any} */ (fusionnerLectures(lecture('plaquette', 'a1', { denomination: true }), lecture('plaquette', 'a2', { denomination: 'true' }), MAINTENANT)).raison, /dénomination illisible/);
+  assert.equal(normaliserNom('Exemple\u2014Invente'), normaliserNom('Exemple - Invente'));
+});
+
+test('347a-22 faits en double pour le même fichier ; résultat négatif annoncé bénéfice ; entité en minuscules', () => {
+  const p = fait('plaquette');
+  assert.match(raisons(juger({ faits: [p, { ...p }, fait('pv-approbation')] })), /faits enregistrés en double/);
+  assert.match(raisons(juger({ pv: PV({ resultat: -1234500 }) })), /résultat non lu par le programme/);
+  assert.equal(verifierIdentiteBilanN1({ entite: 'ent', an: AN, faits: [fait('plaquette'), fait('pv-approbation')], empreintes: { plaquette: SHA_P, pv: SHA_V }, cases: CASES(), pv: PV(), maintenant: MAINTENANT }).statut, STATUT_IDENTIFIE);
 });

@@ -30,13 +30,15 @@ const HEX = /^[0-9a-f]{64}$/;
 const ISO = /^\d{4}-\d\d-\d\d$/;
 
 const estObjet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const dateVraie = (/** @type {any} */ d) => typeof d === 'string' && ISO.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+const dateVraie = (/** @type {any} */ d) => typeof d === 'string' && ISO.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+/** date et heure de lecture : AAAA-MM-JJTHH:MM… réelle */
+const instantVrai = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(d) && dateVraie(d.slice(0, 10)) && !Number.isNaN(Date.parse(d));
 const jour = (/** @type {Date} */ m) => m.toISOString().slice(0, 10);
 
 /** Dénomination comparable : casse, accents, ponctuation (S.A.R.L. = SARL), apostrophes et espaces (insécables compris). @param {any} s */
 export function normaliserNom(s) {
   return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[\u2018\u2019\u02bc'`]/g, ' ').replace(/[.,;:()«»"\-_/]/g, ' ').replace(/(?<=\b[a-z]) (?=[a-z]\b)/g, '')
+    .replace(/[\u2018\u2019\u02bc'`]/g, ' ').replace(/[.,;:()«»"\-_/\u2010-\u2015]/g, ' ').replace(/(?<=\b[a-z]) (?=[a-z]\b)/g, '')
     .replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 }
 const nomAgent = (/** @type {any} */ s) => normaliserNom(s).replace(/ /g, '');
@@ -64,7 +66,7 @@ function erreursLecture(l, maintenant) {
   if (!estObjet(l.fichier) || typeof l.fichier.empreinte !== 'string' || !HEX.test(l.fichier.empreinte)) e.push('empreinte du fichier absente ou illisible');
   if (!Number.isInteger(l.page) || l.page < 1) e.push('page absente');
   if (!estObjet(l.lu_par) || !nomAgent(l.lu_par.agent)) e.push('agent absent');
-  else if (typeof l.lu_par.date !== 'string' || Number.isNaN(Date.parse(l.lu_par.date))) e.push('date de lecture illisible');
+  else if (!instantVrai(l.lu_par.date)) e.push('date de lecture illisible');
   else if (Date.parse(l.lu_par.date) > maintenant.getTime()) e.push('date de lecture future');
   if (!estObjet(l.valeurs)) return [...e, 'valeurs absentes'];
   const cites = new Set((Array.isArray(l.citations) ? l.citations : []).filter((c) => estObjet(c) && typeof c.phrase === 'string' && c.phrase.trim()).map((c) => c.champ));
@@ -74,9 +76,11 @@ function erreursLecture(l, maintenant) {
     if (!cites.has(k)) e.push(`valeur « ${k} » sans phrase citée`);
   }
   for (const [k, v] of Object.entries(l.valeurs)) {
+    if (v !== undefined && v !== null && !(CHAMPS_FAIT[l.sorte] || []).includes(k) && !cites.has(k)) e.push(`valeur « ${k} » sans phrase citée`);
     if (MONTANTS.has(k) && !Number.isInteger(v)) e.push(`montant « ${k} » illisible (centimes entiers attendus)`);
     if (DATES.has(k) && v !== undefined && v !== null && !dateVraie(v)) e.push(`date « ${k} » illisible (AAAA-MM-JJ attendu)`);
   }
+  if (l.valeurs.denomination !== undefined && (typeof l.valeurs.denomination !== 'string' || !normaliserNom(l.valeurs.denomination))) e.push('dénomination illisible (texte non vide attendu)');
   if (l.sorte === 'pv-approbation' && l.valeurs.decision !== undefined && l.valeurs.decision !== 'approuve') e.push('décision autre qu\'approbation des comptes');
   return e;
 }
@@ -115,16 +119,18 @@ function trouver(faits, entite, exercice, sorte, empreinte, maintenant) {
   const miens = (faits || []).map((f) => ({ f, k: lireCle(f && f.cle) })).filter((x) => x.k && x.k.entite === entite.toLowerCase() && x.k.exercice === exercice && x.k.sorte === sorte);
   if (!miens.length) return { raison: `${nom} : fait enregistré absent` };
   if (typeof empreinte !== 'string' || !HEX.test(empreinte)) return { raison: `${nom} : empreinte actuelle du fichier absente` };
-  const x = miens.find((y) => /** @type {any} */ (y.k).empreinte === empreinte);
+  const memes = miens.filter((y) => /** @type {any} */ (y.k).empreinte === empreinte);
+  if (memes.length > 1) return { raison: `${nom} : faits enregistrés en double pour le même fichier` };
+  const x = memes[0];
   if (!x) return { raison: `${nom} : fichier changé depuis l'enregistrement` };
   const v = x.f.valeur;
   if (!estObjet(v) || !estObjet(v.valeurs) || !estObjet(v.fichier)) return { raison: `${nom} : fait illisible` };
-  if (v.sorte !== sorte || v.entite !== entite || v.exercice !== exercice || v.fichier.empreinte !== empreinte) return { raison: `${nom} : clé et valeur du fait discordantes (entité, exercice, sorte ou empreinte)` };
+  if (v.sorte !== sorte || String(v.entite).toLowerCase() !== entite.toLowerCase() || v.exercice !== exercice || v.fichier.empreinte !== empreinte) return { raison: `${nom} : clé et valeur du fait discordantes (entité, exercice, sorte ou empreinte)` };
   if (v.accord !== true) return { raison: `${nom} : lectures non concordantes (accord absent)` };
   const lp = Array.isArray(v.lu_par) ? v.lu_par : [];
   const dates = lp.map((l) => Date.parse(estObjet(l) ? l.date : ''));
   if (lp.length !== 2 || new Set(lp.map((l) => nomAgent(estObjet(l) ? l.agent : ''))).size !== 2 || lp.some((l) => !nomAgent(estObjet(l) ? l.agent : ''))) return { raison: `${nom} : deux agents distincts exigés` };
-  if (dates.some((d) => Number.isNaN(d) || d > maintenant.getTime())) return { raison: `${nom} : date de lecture illisible ou future` };
+  if (lp.some((l) => !instantVrai(estObjet(l) ? l.date : '')) || dates.some((d) => d > maintenant.getTime())) return { raison: `${nom} : date de lecture illisible ou future` };
   const e = erreursLecture({ ...v, lu_par: lp[0] }, maintenant);
   if (e.length) return { raison: `${nom} : ${e.join(' ; ')}` };
   return { valeurs: v.valeurs };
@@ -135,9 +141,10 @@ function trouver(faits, entite, exercice, sorte, empreinte, maintenant) {
  * liasse N-1 et le PV lu par juridique.js.
  * @param {{ entite: string, an: number, faits: { cle: string, valeur: any }[], empreintes: { plaquette?: any, pv?: any },
  *   cases: { empreinte?: any, cases?: Record<string, { etat?: string, centimes?: any }> } | null,
- *   pv: { date_ag?: any, clos?: any, sens?: any, resultat?: any, siren?: any } | null, maintenant?: Date }} e
+ *   pv: { doc?: any, date_ag?: any, clos?: any, sens?: any, resultat?: any, siren?: any } | null, maintenant?: Date }} e
  *   cases = jeu de la plaquette N-1 (empreinte du fichier, cases « 2033-A|110 »…) ; pv = PV d'approbation lu par juridique.js
- *   (null si non lu, refusé ou signature non vue par config › signes_pv)
+ *   (pv_affectation du jeu jur : doc = « doc:<empreinte>:<version> », exigé égal au fait PV ; null si non lu, refusé ou
+ *   signature non vue par config › signes_pv ; siren facultatif, comparé s'il est donné)
  * @returns {{ ok: boolean, statut: string, raisons: string[] }}
  */
 export function verifierIdentiteBilanN1({ entite, an, faits, empreintes, cases, pv, maintenant = new Date() }) {
@@ -169,10 +176,11 @@ export function verifierIdentiteBilanN1({ entite, an, faits, empreintes, cases, 
     if (v.exercice_du !== undefined && v.exercice_du !== null && v.exercice_du !== `${n1}-01-01`) R.push('PV : début d\'exercice cité ≠ 01/01');
     if (!(v.date_decision > `${n1}-12-31`) || v.date_decision > jour(maintenant)) R.push('PV : date de décision avant la clôture ou future');
     if (!pv) R.push('PV non signé ou non lu : approbation non prouvée');
+    else if (typeof pv.doc !== 'string' || String(pv.doc).split(':')[1] !== (empreintes && empreintes.pv)) R.push('PV lu par le programme dans un autre fichier que le fait enregistré');
     else {
       if (pv.date_ag !== v.date_decision) R.push('PV : date lue par le programme ≠ date du fait');
       if (pv.clos !== n1) R.push('PV : exercice clos lu par le programme ≠ exercice précédent');
-      const lu = Number.isInteger(pv.resultat) && (pv.sens === 'benefice' || pv.sens === 'perte') ? (pv.sens === 'perte' ? -1 : 1) * Math.abs(pv.resultat) : null;
+      const lu = Number.isInteger(pv.resultat) && pv.resultat >= 0 && (pv.sens === 'benefice' || pv.sens === 'perte') ? (pv.sens === 'perte' ? -1 : 1) * pv.resultat : null;
       if (lu === null) R.push('PV : résultat non lu par le programme');
       else if (arrondiEuro(lu) !== arrondiEuro(v.resultat_net)) R.push('PV : résultat lu par le programme ≠ résultat du fait');
       if (v.siren && pv.siren && String(v.siren).replace(/\s/g, '') !== String(pv.siren)) R.push('PV : SIREN du fait ≠ SIREN lu');
