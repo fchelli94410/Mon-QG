@@ -1,7 +1,7 @@
 // Lot A-5a-1 (21/12/2026, feuille de route LMNP, action 25) : part privée d'un bien à usage mixte. Fonction pure.
 // Règle et liste FERMÉE des raisons : config/fin-lmnp.json › part_privee (bien, motif de ses libellés au FEC, surface, règle).
 //  - lot A25 (22/12/2026) : clé = nuits réellement louées / jours de l'année, en fraction ; aucune clé tant que les nuits du bien (jeu
-//    « nuits », prouvées par les relevés fiscaux annuels) ne sont pas complètes, qu'une nuit est à vérifier, que la surface louée n'a pas
+//    « nuits ») ne sont pas prouvées par le relevé fiscal annuel de chacune de ses plateformes, qu'une nuit est à vérifier, que la surface louée n'a pas
 //    de source ou que la règle de clé n'est pas codée ; séjour déclaré sans preuve de date = clé basse (cle) et clé haute (cle_max) ;
 //  - la méthode suit le statut du loueur LU en base (jeu « statutbic »), jamais une constante : professionnel = charges communes × clé ;
 //    non professionnel = charges communes entières et valeur locative de la période privée ajoutée. Ce module ne modifie aucune charge ;
@@ -28,7 +28,7 @@ function methodeDe(statut) {
   if (!['LMP', 'LMNP'].includes(statut)) return null;
   const pro = statut === 'LMP';
   return { statut, charges: pro ? 'charges communes × clé' : 'charges communes entières', valeur_locative: null, ajout: pro ? null : 'valeur locative de la période privée ajoutée au résultat',
-    frais_voyageurs: 'frais propres aux voyageurs déduits en entier', amortissement: 'amortissement pas réduit par ce module', source: 'BOI-BIC-CHAMP-40-20, § 56 à 59' };
+    frais_voyageurs: 'frais propres aux voyageurs déduits en entier', amortissement: 'amortissement pas réduit par ce module', source: 'BOI-BIC-CHAMP-40-20, § 59' };
 }
 
 /**
@@ -40,10 +40,13 @@ export function partPriveeLmnp({ an, bien, nuits, fec, statut = null, cfg = CFG.
   if (!cfg) throw new Error(`part privée : bien « ${bien} » absent de config/fin-lmnp.json › part_privee.biens`);
   /** @type {string[]} */ const raisons = [];
   const b = nuits && Array.isArray(nuits.biens) ? nuits.biens.find((x) => x && memeBien(String(x.bien), String(cfg.bien_nuits))) : null;
+  // relecture : mois couverts par un export ne suffisent pas ; CHAQUE plateforme du bien égale son relevé fiscal annuel, sinon aucune clé
+  const preuves = b && Array.isArray(b.preuves_annuelles) && b.preuves_annuelles.length ? b.preuves_annuelles : null;
+  const nonProuvees = preuves ? preuves.filter((/** @type {any} */ p) => p.prouvee !== true) : null;
   const jours = joursDe(an), louees = b ? b.nuits_louees : null, aProuver = b && Number.isInteger(b.nuits_a_prouver) ? b.nuits_a_prouver : 0;
   if (!b) raisons.push('nuits-non-rangees');
   else {
-    if (!b.complet) raisons.push('nuits-incompletes');
+    if (!b.complet || nonProuvees === null || nonProuvees.length) raisons.push('nuits-incompletes');
     if (b.rouge || (Array.isArray(b.aVerifier) && b.aVerifier.length) || !Number.isInteger(louees) || louees < 0 || louees + aProuver > jours) raisons.push('nuits-a-verifier');
   }
   if (!cfg.surface || cfg.surface.prouvee !== true || !cfg.surface.source) raisons.push('surface-non-prouvee');
@@ -62,7 +65,7 @@ export function partPriveeLmnp({ an, bien, nuits, fec, statut = null, cfg = CFG.
     .filter((e) => e.taux.length);
   return {
     version: VERSION_PART_PRIVEE, an, bien, regle: CFG.regle, statut: raisons.length ? 'a-prouver' : 'prouvee', cle: calculable ? cleDe(louees, jours) : null, cle_max: calculable ? cleDe(louees + aProuver, jours) : null, methode, raisons,
-    nuits: b ? { complet: !!b.complet, prouvees_plancher: Number.isInteger(b.total) ? b.total : null, louees: Number.isInteger(louees) ? louees : null, a_prouver: aProuver, a_fournir: Array.isArray(b.aFournir) ? b.aFournir : [] } : null,
+    nuits: b ? { complet: !!b.complet, prouvees_plancher: Number.isInteger(b.total) ? b.total : null, louees: Number.isInteger(louees) ? louees : null, a_prouver: aProuver, a_fournir: [...new Set([...(nonProuvees || []).map((/** @type {any} */ p) => p.a_fournir).filter(Boolean), ...(Array.isArray(b.aFournir) ? b.aFournir : [])])] } : null,
     surface: cfg.surface || null, pieces_annee: cfg.pieces_annee || null,
     cabinet: { statut: 'lu-cabinet', role: 'comparaison', source: fec ? 'libellés du FEC de l\'exercice' : null, ecritures, taux_lus: [...new Set(ecritures.flatMap((e) => e.taux))] }
   };

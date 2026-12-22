@@ -14,7 +14,8 @@ import { ecartJours } from '../../api/_lmnp_nuits.js';
 import { texteDesOctets } from './fec.js';
 import { lignesCsv } from './abritel.js';
 
-const LECTEURS = createRequire(import.meta.url)('../../config/lecteurs.json');
+const req = createRequire(import.meta.url);
+const LECTEURS = req('../../config/lecteurs.json');
 export const VERSION_BOOKING_SEJOUR = LECTEURS['booking-sejour'], VERSION_RELEVE_ANNUEL = LECTEURS['releve-annuel'];
 const sha = (/** @type {string | Buffer} */ x) => createHash('sha256').update(x).digest('hex');
 const dateReelle = (/** @type {any} */ d) => /^\d{4}-\d\d-\d\d$/.test(String(d)) && new Date(`${d}T00:00:00Z`).toString() !== 'Invalid Date' && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;

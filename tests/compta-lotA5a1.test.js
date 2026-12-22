@@ -204,7 +204,7 @@ test('58 (relecture 1) : aucun statut « sorties » sans acte lu : toute sortie 
 // ---------- 25 : part privée d'un bien à usage mixte (bien INVENTÉ, config injectée) ----------
 const CFG_BIEN = { bien_nuits: 'bientest', motif_fec: '\\bBIEN TEST\\b', surface: { prouvee: false, raison: 'pièce à fournir' }, regle_cle: null }; // inventé
 const BIENS = { 'bien-test': CFG_BIEN };
-const bienNuits = (/** @type {any} */ o) => ({ bien: 'bientest', complet: false, rouge: false, total: 16, nuits_louees: 16, aVerifier: [], aFournir: ['relevé des réservations de la plateforme B'], ...o }); // inventé
+const bienNuits = (/** @type {any} */ o) => ({ bien: 'bientest', complet: false, rouge: false, total: 16, nuits_louees: 16, preuves_annuelles: [{ plateforme: 'a', prouvee: true }], aVerifier: [], aFournir: ['relevé des réservations de la plateforme B'], ...o }); // inventé
 const FEC_CAB = [
   fecL('OD', '635120', 1111, 0, `${AN}-12-31`, 'TF BIEN TEST 999 0.33'), // inventé
   fecL('OD', '661100', 2222, 0, `${AN}-12-31`, 'INTERETS EMPRUNT BIEN TEST 888.88 120/365'), // inventé

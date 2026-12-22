@@ -205,6 +205,10 @@ export function jeuNuits(an, entrees, config, maintenant) {
       sources.push(prouver({ type: 'airbnb', nom: 'export Airbnb « Montant payé » (faits)', erreur: !!erreur, exportLe: ai ? ai.exportLe : null, marge: ai ? ai.marge : null,
         aFournir: (/** @type {number} */ mois) => erreur || `export Airbnb « Montant payé » fait après le ${fr(plus(finDuMois(an, mois), /** @type {number} */ (/** @type {any} */ (ai).marge) - 1))}` }, 'airbnb', 'Airbnb', aiS, !!ai && !ai.absent, (r) => memeBien(regles.annonces[r], b.id)));
     }
+    // relevé annuel d'une plateforme que la config du bien ne liste pas : dit, jamais ignoré
+    if (regles) for (const [k, nom, table] of [['abritel', 'Abritel', regles.codes_postaux], ['airbnb', 'Airbnb', regles.annonces]]) {
+      if (!preuves.some((p) => p.plateforme === k) && piecesDe(pieces, 'annuel', k).some((p) => p.faits.some((/** @type {[string, any]} */ [, v]) => memeBien(table[v.reference], b.id) && v.champs.nuits > 0))) raisons.push(`relevé fiscal annuel ${nom} lu pour ce bien, plateforme absente de config/lmnp.json › biens[].nuits`);
+    }
     // ---- plateformes listées sans fait, contrats : jamais oubliés ----
     if (plateformes.includes('booking')) {
       const bkS = bk ? bk.sejours.filter((s) => memeBien(s.bien, b.id)) : [];

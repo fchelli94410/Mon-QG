@@ -24,8 +24,8 @@ export async function listerPiecesNuits(at, an, d = {}) {
   return out.sort((a, b) => (`${a.source}|${a.id}` < `${b.source}|${b.id}` ? -1 : 1));
 }
 
-/** pièce déjà lue : même fichier, même date, même lecteur @param {any} f @param {Piece[]} avant */
-const dejaLue = (f, avant) => (f.modifie ? avant.find((p) => p.id === f.id && p.source === f.source && p.modifie === f.modifie && p.version === f.version) || null : null);
+/** pièce déjà lue : même fichier, même date, même lecteur ; une pièce illisible est réessayée à chaque passage @param {any} f @param {Piece[]} avant */
+const dejaLue = (f, avant) => (f.modifie ? avant.find((p) => !!p.doc && p.id === f.id && p.source === f.source && p.modifie === f.modifie && p.version === f.version) || null : null);
 /** toutes les pièces listées sont-elles déjà dans le jeu, et rien d'autre ? @param {any[]} liste @param {Piece[]} avant */
 export const memesPieces = (liste, avant) => liste.length === avant.length && liste.every((f) => dejaLue(f, avant));
 

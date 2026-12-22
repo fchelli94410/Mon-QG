@@ -145,6 +145,32 @@ test('A25 : Abritel par code postal et Airbnb par n° d\'annonce ; période du r
   const double = b0(calcul([pAb(pagesAb([blocAb(1, '99999', 9, [1, 1, 0, 0]), blocAb(2, '99999', 4, [0, 1, 0, 0])])), annuels(undefined)[1]], [bien], { abritel, airbnb }));
   assert.equal(double.complet, false);
 });
+
+test('A25 (relecture) : Airbnb couvert par son export mais non prouvé par le relevé annuel = aucune clé, jamais « 0 nuit » prouvé', () => {
+  const src = { ...SRC_AI, date_export: '\\((\\d{4}-\\d\\d-\\d\\d)\\)' };
+  const bien = { id: 'biena', nom: 'Bien A', nuits: { airbnb: ['Studio'], directs: { [AN]: [] } } };
+  const ligne = (/** @type {string} */ a, /** @type {string} */ d, i = 1) => [`fait:airbnb:y:o${i}:v`, { reference: `H${i}`, date: a, libelle_imprime: 'Studio Fictif', champs: { type: 'R', statut: 'ok', debut: a, fin: d, nuits: 0 } }];
+  const jeu = (/** @type {any[]} */ faits, /** @type {any[]} */ pieces) => b0(jeuNuits(AN, { abritel: null, airbnb: { jeu: 'k', export: { doc: 'e', nom: `x (${AN + 1}-06-01)`, faits: /** @type {any} */ (faits) } }, pieces }, { ...cfg([bien]), airbnb: src }, T0).jeu[1]);
+  const ok = [ligne(`${AN}-07-01`, `${AN}-07-03`)], juste = pAn('airbnb', annuelA(['555', 2, [0, 0, 1, 0]]));
+  assert.equal(part(jeu(ok, [juste])).cle.nuits, 2);
+  for (const [quoi, faits, pieces] of /** @type {[string, any[], any[]][]} */ ([['absent', ok, []], ['illisible', ok, [piece('annuel', 'airbnb', 'coupé')]], ['deux relevés', ok, [juste, pAn('airbnb', annuelA(['555', 3, [0, 0, 1, 0]]), 'A2')]],
+    ['à cheval', [ligne(`${AN}-12-30`, `${AN + 1}-01-02`)], [pAn('airbnb', annuelA(['555', 2, [0, 0, 0, 1]]))]], ['aucun séjour', [ligne(`${AN - 1}-07-01`, `${AN - 1}-07-03`)], []]])) {
+    const b = jeu(faits, pieces);
+    assert.equal(b.complet, true, `${quoi} : l'export couvre les mois`);
+    const r = part(b);
+    assert.equal(r.cle, null, quoi); assert.ok(r.raisons.includes('nuits-incompletes'), quoi); assert.ok(r.nuits.a_fournir.length, `${quoi} : pièce nommée`);
+  }
+  // relevé annuel lu pour une plateforme que le bien ne liste pas : à vérifier
+  const seul = b0(calcul([pSej(TROIS), pAn('booking', JUSTE), juste]));
+  assert.ok(seul.aVerifier.some((/** @type {string} */ x) => /plateforme absente/.test(x)));
+});
+
+test('A25 (relecture) : même nuit sur deux plateformes = rouge, aucune clé, même si chacune égale son relevé annuel', () => {
+  const bien = { id: 'biena', nom: 'Bien A', nuits: { booking: ['700001'], airbnb: ['Studio'], directs: { [AN]: [] } } };
+  const airbnb = { jeu: 'k', export: { doc: 'e', nom: 'x', faits: [['fait:airbnb:y:o1:v', { reference: 'H1', date: `${AN}-07-11`, libelle_imprime: 'Studio Fictif', champs: { type: 'R', statut: 'ok', debut: `${AN}-07-11`, fin: `${AN}-07-13`, nuits: 2 } }]] } };
+  const b = b0(calcul([pSej(TROIS), pAn('booking', JUSTE), pAn('airbnb', annuelA(['555', 2, [0, 0, 1, 0]]))], [bien], { airbnb }));
+  assert.ok(b.preuves_annuelles.every((/** @type {any} */ p) => p.prouvee)); assert.equal(b.rouge, true); assert.equal(part(b).cle, null);
+});
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 function dire(/** @type {string} */ iso) { const [a, m, j] = iso.split('-'); return `${Number(j)} ${MOIS[Number(m) - 1]} ${a}`; }
 
@@ -169,7 +195,7 @@ test('A25 : même nuit louée sur deux réservations = rouge, aucune clé', () =
 const CLE = { bien_nuits: 'biena', motif_fec: 'BIEN A', surface: { prouvee: true, source: 'réponse' }, regle_cle: 'nuits_sur_jours' };
 const PRO = { statut: { statut: 'LMP', preuves: { liasse_218: { statut: 'prouvee' } } } }, NON_PRO = { statut: { statut: 'LMNP', preuves: { liasse_218: { statut: 'prouvee' } } } };
 const part = (/** @type {any} */ b, /** @type {any} */ statut = PRO, /** @type {any} */ plus = {}, an = AN) => partPriveeLmnp({ an, bien: 'bien-a', nuits: { biens: [b] }, fec: null, statut, cfg: { ...CLE, ...plus } });
-const nuits = (/** @type {any} */ o = {}) => ({ bien: 'biena', complet: true, rouge: false, total: 73, nuits_louees: 73, nuits_a_prouver: 0, aVerifier: [], aFournir: [], ...o });
+const nuits = (/** @type {any} */ o = {}) => ({ bien: 'biena', complet: true, rouge: false, total: 73, nuits_louees: 73, nuits_a_prouver: 0, preuves_annuelles: [{ plateforme: 'a', prouvee: true }], aVerifier: [], aFournir: [], ...o });
 
 test('A25 clé : nuits louées sur jours de l\'année en fraction ; année bissextile = 366 ; tout prouvé = « prouvee »', () => {
   const r = part(nuits());
@@ -193,7 +219,7 @@ test('A25 clé : la méthode suit le statut lu ; absent ou à prouver = raison ;
 });
 
 test('A25 clé : aucune clé si nuits incomplètes, à vérifier, surface sans source ou règle inconnue', () => {
-  for (const r of [part(nuits({ complet: false })), part(nuits({ aVerifier: ['x'] })), part(nuits(), PRO, { surface: { prouvee: false } }), part(nuits(), PRO, { surface: { prouvee: true } }), part(nuits(), PRO, { regle_cle: 'autre' }), part(nuits({ nuits_louees: undefined })), part(nuits({ nuits_louees: 400 }))]) {
+  for (const r of [part(nuits({ complet: false })), part(nuits({ preuves_annuelles: [] })), part(nuits({ preuves_annuelles: undefined })), part(nuits({ preuves_annuelles: [{ prouvee: true }, { prouvee: false, a_fournir: 'relevé' }] })), part(nuits({ aVerifier: ['x'] })), part(nuits(), PRO, { surface: { prouvee: false } }), part(nuits(), PRO, { surface: { prouvee: true } }), part(nuits(), PRO, { regle_cle: 'autre' }), part(nuits({ nuits_louees: undefined })), part(nuits({ nuits_louees: 400 }))]) {
     assert.equal(r.cle, null); assert.equal(r.cle_max, null); assert.equal(r.statut, 'a-prouver'); assert.ok(r.raisons.length);
   }
 });
@@ -233,6 +259,8 @@ test('A25 rangement : pièces lues une fois ; fichier changé relu ; panne d\'On
   await assert.rejects(rangerNuits(annee, { ...d, telecharger: async () => { throw new Error('téléchargement 503'); } }), /503/);
   assert.equal((await faits.jeuActif('nuits', annee))?.cle, avant, 'panne : ancien jeu gardé');
   const r3 = await rangerNuits(annee, { ...d, maintenant: new Date('2026-12-03T00:00:00Z') });
+  const nb = telecharges, r4 = await rangerNuits(annee, { ...d, maintenant: new Date('2026-12-04T00:00:00Z') });
+  assert.equal(telecharges, nb + 1, 'pièce illisible réessayée, l\'autre non'); assert.equal(r4.ecrites, 0);
   assert.equal(r3.piecesIllisibles, 1); assert.equal(r3.moisComplets, 0); assert.ok(!/Fictif/.test(JSON.stringify(r3)));
 });
 
