@@ -35,7 +35,7 @@ export function indexer(etat) {
   for (const t of fins.values()) t.sort((a, b) => (a.k < b.k ? -1 : 1));
   const valeur = (/** @type {string} */ cle) => {
     if (etat.has(cle)) return etat.get(cle);
-    const c = cle ? [...etat.keys()].filter((k) => k.startsWith('jeu:') && meme(k, cle)) : [];
+    const c = cle ? [...etat.keys()].filter((k) => /^jeu:/.test(k) && meme(k, cle)) : [];
     return c.length === 1 ? etat.get(c[0]) : undefined;
   };
   const jeux = (/** @type {string} */ robot, /** @type {number} */ an) => (fins.get(`${robot}:${an}`) || []).map((f) => ({ cle: f.jeu, valeur: valeur(f.jeu) }));

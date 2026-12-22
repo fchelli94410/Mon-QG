@@ -80,7 +80,7 @@ export async function lireProduction(/** @type {string} */ adresse, /** @type {t
 }
 
 function lireBase() {
-  const etat = new Map(lirePsql("select jsonb_build_array(cle, valeur) from qg_etat where cle like 'fin:%' or cle ~ '^jeu:(journal|classement|liasse)' or cle ~ '^base-(banque|verdicts|liens|liasse):[0-9]{4}$'").split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+  const etat = new Map(lirePsql("select jsonb_build_array(cle, valeur) from qg_etat where cle ~ '^(fin:|jeu:(journal|classement|liasse)|base-(banque|verdicts|liens|liasse):[0-9]{4}$)'").split('\n').filter(Boolean).map((l) => JSON.parse(l)));
   return { releves: relire('compta_releves'), lignes: relire('compta_lignes'), etat: indexer(etat) };
 }
 
