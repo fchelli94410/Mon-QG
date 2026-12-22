@@ -23,7 +23,8 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   if (!cfg) return { ok: false, erreur: 'entité sans configuration du journal' };
   const faits = d.faits || creerFaits(stockageQgEtat());
   const e = E.toLowerCase();
-  const [jo, li, sc] = await Promise.all([faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an)]);
+  // lot C2-FG1b-1 : jeu jur (attestation, statuts) pour les conditions PME
+  const [jo, li, sc, ju] = await Promise.all([faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`jur-${e}`, an)]);
   const journal = jo && jo.valeur ? jo.valeur : null;
   // lots C2-2b3a / 2b3b-1 : lignes des corrections fiscales (entité avec SCI ou don en config, ou produit d'impôt au journal)
   const corr = correctionsFiscales({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null });
@@ -31,11 +32,11 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   // plaquette lue = une seule plaquette rangée et ses cases présentes ; sinon (aucune, deux) : non lue, ses raisons gardées
   const lv = li && li.valeur ? li.valeur : null;
   const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
-  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections });
+  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null });
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
     regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, a-prouver, ecart, erreur-cabinet, illisible',
-    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
+    version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
     ...(r.corrections ? { corrections: r.corrections } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is
   };
@@ -68,13 +69,14 @@ export async function chercherLiasseEntite(an, entite, a, q, faits) {
   const ignores = ['bien', 'mois', 'verdict'].filter((k) => a[k]);
   if (ignores.length) enPlus.filtres_ignores = ignores;
   const e = String(entite).toLowerCase();
-  const [actif, jo, li, sc] = await Promise.all([faits.jeuActif(`liasse-appli-${e}`, an), faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an)]);
+  const [actif, jo, li, sc, ju] = await Promise.all([faits.jeuActif(`liasse-appli-${e}`, an), faits.jeuActif(`journal-${e}`, an), faits.jeuActif(`liasse-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`jur-${e}`, an)]);
   if (!actif) return { lignes: [], enPlus: { ...enPlus, jeu: null, note: 'aucun passage du robot « Journal de banque » avec plaquette réglée pour cette entité et cet exercice' } };
   const v = actif.valeur, src = v.sources || {};
   /** @type {string[]} */ const perimes = [];
   if (src.journal !== (jo ? jo.cle : null)) perimes.push('journal de l\'exercice rangé à nouveau depuis le calcul');
   if (src.liasse !== (li ? li.cle : null)) perimes.push('plaquette rangée à nouveau depuis le calcul');
   if ('sci' in src && src.sci !== (sc ? sc.cle : null)) perimes.push('comptes des SCI rangés à nouveau depuis le calcul');
+  if ('jur' in src && src.jur !== (ju ? ju.cle : null)) perimes.push('pièces juridiques rangées à nouveau depuis le calcul');
   if (v.version_code !== VERSION_LIASSE_ENTITE) perimes.push(`calcul d'une autre version (${v.version_code})`);
   const aJour = !perimes.length;
   const rjs = [...new Set(Object.values(v.cases || {}).map((/** @type {any} */ c) => c.raison_juge))];

@@ -7,9 +7,10 @@ import { CALENDRIER, PERSO } from '../api/_config.js';
 test('date limite des liasses : égale aux dates publiées par impots.gouv (2025 et 2026 : 20 mai)', () => {
   assert.equal(dateLiasse(2025), '2025-05-20');
   assert.equal(dateLiasse(2026), '2026-05-20');
-  // 05/12 (R3, spécifications RT1) : les 15 jours du dépôt en ligne ne comptent que publiés par la DGFiP (2025 et 2026 : oui)
-  assert.equal(dateLiasse(2027), '2027-05-04'); // 1er mai un samedi : lundi 3, mardi 4 ; délai en ligne 2027 pas publié
-  assert.equal(dateLiasse(2027, { enLigne: true }), '2027-05-19');
+  // 05/12 (R3, spécifications RT1) : les 15 jours du dépôt en ligne ne comptent que publiés par la DGFiP (2025, 2026 et 2027 : oui)
+  assert.equal(dateLiasse(2027), '2027-05-19'); // action 75 (22/12/2026) : impots.gouv.fr/professionnel/calendrier-fiscal/2027-05
+  assert.equal(dateLiasse(2027, { enLigne: false }), '2027-05-04'); // 1er mai un samedi : lundi 3, mardi 4
+  assert.equal(dateLiasse(2028), dateLiasse(2028, { enLigne: false }), 'année pas publiée : date légale, sans les 15 jours');
 });
 
 test('R3 : solde d’IS (2572) le 15 mai, reporté au jour ouvré suivant (2027 : samedi 15, lundi 17 de Pentecôte → mardi 18)', () => {
@@ -44,7 +45,7 @@ test('config réelle : chaque échéance a une source, une date ou une règle, e
   }
   const r = echeances(CALENDRIER, '2026-12-05', { perso: PERSO });
   assert.deepEqual(r.sansDate, []);
-  assert.ok(r.echeances.some((e) => e.id === 'liasse-lmnp-2026' && e.date === '2027-05-04' && !e.confirmee && e.estimee));
+  assert.ok(r.echeances.some((e) => e.id === 'liasse-lmnp-2026' && e.date === '2027-05-19' && e.confirmee && !e.estimee));
   assert.ok(r.echeances.some((e) => e.id === 'solde-is-2026' && e.date === '2027-05-18'));
   assert.ok(r.echeances.every((e) => e.estimee === !e.confirmee), 'une date non publiée porte « estimée »');
 });
