@@ -13,7 +13,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-8'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-9'; // 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
@@ -51,6 +51,9 @@ function casesAnnexes(num, regles) {
 const horsE = (/** @type {string} */ num, /** @type {any} */ regles) => [...casesPossibles(num, regles)].some((id) => !id.startsWith('2033-E|'));
 const ANNEXE = (/** @type {{ formulaire: string, cadre: string }} */ lc) => (lc.formulaire === '2033-C' && /^(I|II) - /.test(lc.cadre)) || (lc.formulaire === '2033-D' && lc.cadre.startsWith('I-A '));
 const CADRE_VA = 'Valeur ajoutée';
+// lot C2-2c2 : cadres prouvés à 0 par l'absence d'opération (config/liasse_is.json › zero_prouve)
+const ZP = /** @type {{ formulaire: string, cadre: string, cessions?: boolean, p: string[], raison: string }[]} */ ((req('../../config/liasse_is.json').zero_prouve || {}).cadres || []);
+const zpDe = (/** @type {{ formulaire: string, cadre: string }} */ lc) => ZP.find((z) => z.formulaire === lc.formulaire && z.cadre === lc.cadre) || null;
 // cases du cadre jamais calculées (117, 128) et leur raison : config/liasse_is.json › valeur_ajoutee › non_calculees
 const NON_CALC_VA = /** @type {Record<string, string>} */ ((req('../../config/liasse_is.json').valeur_ajoutee || {}).non_calculees || {});
 const VA = (/** @type {{ formulaire: string, cadre: string, case?: string }} */ lc) => lc.formulaire === '2033-E' && lc.cadre === CADRE_VA && !(String(lc.case) in NON_CALC_VA);
@@ -179,6 +182,22 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     }
     if (horsRegleValeurAjoutee(n, VAR)) for (const id of IDS_VA) marquer(id, `compte ${n} sans ligne ni exclusion de la valeur ajoutée (config/liasse_is.json › valeur_ajoutee)`);
   }
+  // lot C2-2c2 : signes d'opération (plan-c2-2c2.md v2) : tout le cadre à prouver, jamais un 0 lu
+  for (const z of ZP) {
+    const ids = LIASSE_CASES.cases.filter((x) => x.formulaire === z.formulaire && x.cadre === z.cadre).map((x) => idCase(x.formulaire, x.case));
+    const m = (/** @type {string} */ r) => { for (const id of ids) marquer(id, r); };
+    for (const n of connus) if (z.p.some((x) => n.startsWith(x))) m(z.raison.replace('{n}', n));
+    if (!z.cessions) continue;
+    const mouv = ecr.filter((/** @type {any} */ e) => e.origine !== 'ouverture').flatMap((/** @type {any} */ e) => e.lignes || []);
+    for (const l of mouv) {
+      if (l.credit > 0 && /^2/.test(l.compte) && !/^2[89]/.test(l.compte)) m(`crédit sur l'immobilisation ${l.compte} dans l'année : sortie d'actif possible, plus et moins-values non calculées`);
+      if (l.debit > 0 && /^28/.test(l.compte)) m(`débit sur l'amortissement ${l.compte} dans l'année : sortie d'actif possible`);
+      const alt = (cfg.alternatives || {})[l.compte] || [];
+      if (l.credit > 0 && alt.some((x) => /^2/.test(x) && !/^2[89]/.test(x))) m(`compte ${l.compte} crédité dans l'année, classement possible en ${alt.join(' / ')} (config alternatives) : remboursement = sortie d'actif possible`);
+    }
+    if (journal && !ecr.length && [...connus].some((n) => /^2/.test(n) || ((cfg.alternatives || {})[n] || []).some((x) => /^2/.test(x)))) m('écritures du journal absentes : mouvements des immobilisations non vus');
+    if ([...connus].some((n) => /^27/.test(n)) && [...connus].some((n) => /^76/.test(n))) m('titres immobilisés (27) et produits financiers (76) : distribution ou répartition de fonds (régularisations) possible');
+  }
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
   const calcule = new Set([...contributeurs.keys(), ...Object.keys(TOTAUX)]);
   for (const g of ['bilan', 'dont']) for (const r of regles[g] || []) calcule.add(idCase('2033-A', r.case));
@@ -186,10 +205,11 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
   for (const k of Object.keys(ann.C)) calcule.add(idCase('2033-C', k));
   for (const k of Object.keys(ann.D)) calcule.add(idCase('2033-D', k));
   for (const k of Object.keys(va.cases)) calcule.add(idCase('2033-E', k));
+  for (const lc of LIASSE_CASES.cases) if (zpDe(lc)) calcule.add(idCase(lc.formulaire, lc.case));
   /** @type {Map<string, { formulaire: string, cadre: string }>} */ const parId = new Map(LIASSE_CASES.cases.map((x) => [idCase(x.formulaire, x.case), x]));
   // case calculée = dans le périmètre 2033-A ou 2033-B cadre A ET classée par une règle, un compte ou un total ; toute autre case est
   // « a-prouver » sans valeur (R6) et un total qui la lit l'est aussi (R2) : jamais lue pour 0
-  const estCalculee = (/** @type {string} */ id) => { const lc = parId.get(id); return !!lc && calcule.has(id) && (lc.formulaire === '2033-A' || (lc.formulaire === '2033-B' && lc.cadre.startsWith('A')) || ANNEXE(lc) || VA(lc)); };
+  const estCalculee = (/** @type {string} */ id) => { const lc = parId.get(id); return !!lc && calcule.has(id) && (lc.formulaire === '2033-A' || (lc.formulaire === '2033-B' && lc.cadre.startsWith('A')) || ANNEXE(lc) || VA(lc) || !!zpDe(lc)); };
   // dépendances : un total qui lit une case à prouver ou non calculée est à prouver (jusqu'à stabilité)
   for (let change = true; change;) {
     change = false;
@@ -200,7 +220,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     }
   }
 
-  const valeur = (/** @type {string} */ id) => { const [f, k] = id.split('|'); const v = f === '2033-A' ? (k in c.A ? c.A[k] : c.dontA[k]) : f === '2033-C' ? ann.C[k] : f === '2033-D' ? ann.D[k] : f === '2033-E' ? va.cases[k] : (k in c.B ? c.B[k] : c.dontB[k]); return v || 0; };
+  const valeur = (/** @type {string} */ id) => { const [f, k] = id.split('|'); const v = zpDe(parId.get(id) || { formulaire: '', cadre: '' }) ? 0 : f === '2033-A' ? (k in c.A ? c.A[k] : c.dontA[k]) : f === '2033-C' ? ann.C[k] : f === '2033-D' ? ann.D[k] : f === '2033-E' ? va.cases[k] : (k in c.B ? c.B[k] : c.dontB[k]); return v || 0; };
 
   // valeur de l'appli : null pour une case à prouver dont rien n'est connu (journal absent, aucun compte, ou un total dont une
   // composante est null) ; jamais un 0 par défaut (R3)

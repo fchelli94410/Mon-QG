@@ -1118,5 +1118,46 @@
    "117": "valeur ajoutée assujettie : exonérations de CFE non lues (notice 2033-E, ligne 117)",
    "128": "charges afférentes à la production immobilisée : aucune règle de compte lue (R6)"
   }
+ },
+ "zero_prouve": {
+  "_source": "Lot C2-2c2 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c2.md v2 relu « pro ») : cadres prouvés à 0 seulement par l'absence d'opération (aucun montant calculé). Notice 2033-NOT-SD millésime 2026, 2033-C cadre III (cession = toute sortie d'un élément de l'actif ; régularisations) ; PCG 2025 (6671 / 7671 cessions financières, 145 et 687 / 787 amortissements dérogatoires).",
+  "cadres": [
+   {
+    "formulaire": "2033-C",
+    "cadre": "III - Plus-values, moins-values",
+    "cessions": true,
+    "p": [
+     "675",
+     "775",
+     "657",
+     "757",
+     "667",
+     "767",
+     "672",
+     "772",
+     "778",
+     "758",
+     "462",
+     "29",
+     "105",
+     "145",
+     "146",
+     "687",
+     "787",
+     "612"
+    ],
+    "raison": "opération de cession ou de régularisation possible (compte {n}) : plus et moins-values non calculées"
+   },
+   {
+    "formulaire": "2033-D",
+    "cadre": "I-B - Amortissements dérogatoires",
+    "p": [
+     "145",
+     "687",
+     "787"
+    ],
+    "raison": "amortissement dérogatoire possible (compte {n}) : cadre non calculé"
+   }
+  ]
  }
 }

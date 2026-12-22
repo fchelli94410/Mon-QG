@@ -35,7 +35,8 @@ test('C2-2c1-1 : titres en à-nouveau seulement, prouvés : 480 / 486 / 490 / 49
   const c = run(journal(BASE));
   for (const id of ['2033-C|480', '2033-C|486', '2033-C|490', '2033-C|496']) { assert.equal(c[id].appli, 700, id); assert.equal(c[id].statut, 'juste', id); }
   for (const id of IDS.filter((x) => !/\|(480|486|490|496|601|603|605|607)$/.test(x))) { assert.equal(c[id].appli, 0, id); assert.equal(c[id].statut, 'juste', id); }
-  for (const id of ['2033-D|601', '2033-D|607', '2033-C|578', '2033-D|681', '2033-D|870']) assert.equal(c[id].statut, 'a-prouver', id);
+  for (const id of ['2033-D|601', '2033-D|607', '2033-D|870']) // 2033-C III et 2033-D I-B : lot C2-2c2 (zéro prouvé)
+    assert.equal(c[id].statut, 'a-prouver', id);
 });
 
 test('C2-2c1-2 : mouvements bruts (achat et cession séparés), amortissements (dotation = crédit), provisions ; cohérence des totaux du graphe', () => {
