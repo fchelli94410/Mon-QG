@@ -176,7 +176,10 @@ test('A5a3b-M1 : quote-part : une seule définition ; absente de la config = und
   assert.deepEqual(biensAQuotePart(B, ['Vqr']), ['b2']);
   assert.deepEqual(biensAQuotePart(B, undefined), ['b1', 'b2'], 'liste absente : tout bien à prouver (prudence), jamais aucun');
   const { acquisitionsLmnp } = await import('../compta/preuves/acquisitions.js');
-  assert.ok(acquisitionsLmnp({ an: AN, fec: [], journauxOuverture: ['AN'], biens: B, quotePart: quotePartDe({}) }).raisons.includes('quote-part-non-fournie'));
+  // une acquisition au moins (FEC inventé des tests d'acquisitions) : la raison est portée par chaque ligne
+  const { fec: fecA, biens: biensA } = await import('./aide-acquisitions.js');
+  const rq = acquisitionsLmnp({ an: 2025, fec: fecA, journauxOuverture: ['AN'], biens: biensA, quotePart: quotePartDe({}) });
+  assert.ok(rq.acquisitions.length > 0 && rq.acquisitions.every((/** @type {any} */ x) => x.raisons.includes('quote-part-non-fournie')));
   for (const f of ['compta/preuves/fin-lmnp.js', 'api/_compta_base.js']) {
     const s = readFileSync(f, 'utf8');
     assert.doesNotMatch(s, /quotePartAProuver \|\| \[\]/, `${f} : jamais une liste vide par défaut`);
