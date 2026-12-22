@@ -265,10 +265,11 @@ export function journalEntite(e) {
     // sont exactement celles de l'écriture de l'appli prouvée par le PV ; sinon « à prouver » avec la raison (jamais d'écriture du cabinet)
     const cle = (/** @type {any} */ l) => `${l.compte}|${l.debit}|${l.credit}`;
     const appli = r.statut.statut === 'prouve' ? r.od.flatMap((/** @type {any} */ x) => x.lignes.map(cle)).sort().join(';') : null;
+    let servie = false; // l'appli n'écrit qu'une affectation : une seule pièce du cabinet lui correspond, une 2e identique = doublon
     for (const x of piecesAff) {
       const cab = (x.lignes || []).map(cle).sort().join(';');
-      if (appli !== null && cab === appli) continue;
-      statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: appli === null ? `affectation de l'appli non prouvée : ${r.statut.raison}` : 'écriture d\'affectation du cabinet ≠ écriture de l\'appli (PV lu)', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
+      if (appli !== null && cab === appli && !servie) { servie = true; continue; }
+      statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: appli === null ? `affectation de l'appli non prouvée : ${r.statut.raison}` : cab === appli ? 'écriture d\'affectation du cabinet en double (l\'appli n\'en écrit qu\'une)' : 'écriture d\'affectation du cabinet ≠ écriture de l\'appli (PV lu)', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
     }
   }
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });

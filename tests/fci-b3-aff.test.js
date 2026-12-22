@@ -44,9 +44,14 @@ const FEC = [
 ];
 const pc = (d = 150000, rub = ['aff']) => ({ journal: 'OD', piece: 'RAF', date: '2030-06-10', rubriques: rub, statut: 'a-prouver', raisons: ['pièce non lue (inventée)'],
   lignes: [{ compte: '120000', debit: d, credit: 0 }, { compte: '106800', debit: 0, credit: d }] });
-const run = (/** @type {any} */ p, aff = AFF, pva = PVA) => journalEntite({ an: 2030, cfg: { comptes: {}, attente: '471000', ouverture: { code: 'AN', lib: 'A-nouveaux' }, od: { affectation: aff, inventaire: { journal: 'OD' } } },
-  classement: null, fec: FEC, releves: null, suivants: [], fiches: [], gl: null, jur: { pv_affectation: pva, a_prouver: [] }, inventaire: { version_code: VERSION_INVENTAIRE, pieces: [p] } });
+const run = (/** @type {any} */ p, aff = AFF, pva = PVA, autres = /** @type {any[]} */ ([])) => journalEntite({ an: 2030, cfg: { comptes: {}, attente: '471000', ouverture: { code: 'AN', lib: 'A-nouveaux' }, od: { affectation: aff, inventaire: { journal: 'OD' } } },
+  classement: null, fec: FEC, releves: null, suivants: [], fiches: [], gl: null, jur: { pv_affectation: pva, a_prouver: [] }, inventaire: { version_code: VERSION_INVENTAIRE, pieces: [p, ...autres] } });
 const st = (/** @type {any} */ r) => r.statuts.filter((/** @type {any} */ x) => /pièce d'inventaire OD RAF/.test(x.quoi));
+
+test('aff2-0 : deux pièces du cabinet identiques à l\'écriture de l\'appli → la 2e reste à prouver (doublon)', () => {
+  const s = st(run(pc(), AFF, PVA, [{ ...pc(), piece: 'RAF2' }]));
+  assert.equal(s.length, 1); assert.match(s[0].quoi, /RAF2/); assert.match(s[0].raison, /en double/);
+});
 
 test('aff2-1 : pièce du cabinet = écriture de l\'appli prouvée → aucun statut à prouver ; aucune écriture du cabinet reprise', () => {
   const r = run(pc());
