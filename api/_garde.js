@@ -230,9 +230,11 @@ export async function definitionsEnLigne() {
 
 // Texte de la tâche d'alerte (pur, testé). C119 : `detail` (rangement de nuit) = « pas passé depuis le … (raison) » à la place
 // de « Passage raté le <date de l'alerte> », qui trompait (alerte du 14/12 pour une nuit ratée le 13/12).
-/** @param {{ robot?: string | null, lien?: string | null, quand?: string, detail?: string }} o */
-export function texteAlerte({ robot, lien, quand, detail = '' }) {
+// 22/12 : `continu` = un état qui dure (place de la base), pas la panne d'un robot : une seule ligne tant qu'il dure, et rien à « réparer ».
+/** @param {{ robot?: string | null, lien?: string | null, quand?: string, detail?: string, continu?: boolean }} o */
+export function texteAlerte({ robot, lien, quand, detail = '', continu = false }) {
   const nom = String(robot || 'robot').slice(0, 60);
+  if (continu) return { titre: `Alerte « ${nom} » : à régler`, detail: `${detail}${lien ? ' · ' + lien : ''}`.slice(0, 200), source_id: `alerte:${nom}:en cours` };
   return {
     titre: `Robot « ${nom} » en panne : le faire réparer par Claude`,
     detail: `${detail ? (String(detail).charAt(0).toUpperCase() + String(detail).slice(1)).slice(0, 80) : 'Passage raté le ' + String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
@@ -245,27 +247,32 @@ export function alertesAFermer(taches, robot) {
   const titre = texteAlerte({ robot, lien: '', quand: '' }).titre;
   return (taches || []).filter((t) => t.statut === 'ouverte' && ['garde', 'robot'].includes(t.source) && t.titre === titre); // « garde » : avant le 08/12
 }
-export async function retabli({ robot }) {
+/** @param {{ robot?: any }} o @param {{ k?: any }} [deps] */
+export async function retabli({ robot }, deps = {}) {
   const { coeurActif } = await import('./_coeur/robots.js');
-  if (!coeurActif()) return { ok: true, fermees: 0 };
-  const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+  if (!deps.k && !coeurActif()) return { ok: true, fermees: 0 };
+  const k = deps.k || (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
   const { copierTache } = await import('./_coeur/miroir.js');
   const a = alertesAFermer(await k.base.lire('qg_taches', { statut: 'ouverte' }), robot);
   for (const t of a) { const r = await k.terminerTache(t.id, { dominos: false }); await copierTache(r && r.tache, 'faite', { dominos: false }).catch(() => {}); } // C121 : robot = aucun domino
   const { fermerTechnique } = await import('./_coeur/technique.js'); // TAC2 : alertes du journal technique
-  const titre = texteAlerte({ robot, lien: '', quand: '' }).titre, n = await fermerTechnique(k.base, (l) => l.titre === titre);
+  const titre = texteAlerte({ robot }).titre, duree = texteAlerte({ robot, continu: true }).source_id;
+  const n = await fermerTechnique(k.base, (l) => l.titre === titre || l.source_id === duree);
   return { ok: true, fermees: a.length + n };
 }
 
-/** @param {{ robot?: string | null, lien?: string | null, detail?: string }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
-export async function alerte({ robot, lien, detail }, deps = {}) {
+/** @param {{ robot?: string | null, lien?: string | null, detail?: string, continu?: boolean }} o @param {{ k?: any, quand?: string, noterJournal?: Function }} [deps] */
+export async function alerte({ robot, lien, detail, continu = false }, deps = {}) {
   const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-  const t = texteAlerte({ robot, lien, quand, detail });
+  const t = texteAlerte({ robot, lien, quand, detail, continu });
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
   if (k) {
     // C146 (utilisateur, 15/12 : « ça pollue de les voir, c'est tes tâches ») : plus de tâche, une ligne du journal technique (même clé = même ligne), lue par Claude
-    await (await import('./_coeur/technique.js')).noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
+    const J = await import('./_coeur/technique.js');
+    const deja = continu ? (await J.ouvertesTechniques(k.base)).find((l) => l.source_id === t.source_id) : null;
+    if (deja) { await J.modifierTechnique(k.base, deja.id, { detail: t.detail }); return { ok: true, ...t }; } // déjà ouverte : le chiffre du jour, sans nouvelle ligne
+    await J.noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
   }
   const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
   await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).catch(() => {});
