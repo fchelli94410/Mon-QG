@@ -1,0 +1,94 @@
+{
+  "lot": "FCI-B3-34-2a1",
+  "demande": [
+    "Franck (22/12, via le coordinateur) : d'abord les cases qui changent le résultat ou l'impôt 2025, classées par montant, en expert-comptable, sans abaisser aucune preuve.",
+    "Écart n° 1 du résultat 2025 de l'entité : dotation pour créance douteuse (pièce d'inventaire du cabinet « créances douteuses et provision ») ; écart n° 4 : dépréciation des titres de participation ; les deux reposent sur la liquidation judiciaire de la société débitrice.",
+    "Ce lot 34-2a1 : lire le jugement de liquidation judiciaire (procédure prononcée dans le dispositif, date du jugement, SIREN du débiteur) rangé dans le dossier juridique de l'entité et le mettre en base (jeu juridique, section à part). Le PV de transmission universelle de patrimoine est le lot 34-2a2 ; la preuve d'inventaire le lot 34-2b (découpage après la relecture 1 « non »)."
+  ],
+  "existant": "compta/faits/juridique.js (lecteurs attestation, statuts, PV d'affectation ; jeuJur avec motifs par nom de fichier, SIREN contrôlé), compta/faits/pieces-entite.js (sorte « jur »), api/_compta_faits_entite.js › reglagesPiece (motifs attestation, statuts, pv), config/journal-entites.json › pieces.<E>.jur. Rubriques d'inventaire « creances-douteuses » et « depreciation-titres » déjà dans config/classement-entites.json (sans preuve). Liste des cas relue « pro » : /mnt/project-files/refaire-zero/fci/cas-B3-34-2.md (2e relecture). Pièces trouvées par chercher_document et copiées dans le dossier juridique de l'entité. Champs autorisés (MOTS_DEDUITS de api/_faits.js) : procedure, date_jugement, siren_debiteur (jamais nature, societe, entite, exercice). Motifs à ajouter aux deux listes codées (reglagesPiece et jeuJur) ; raisons du jugement dans procedures.a_prouver (pme.js reprend jur.a_prouver). Copie du jugement nommée « AAAA-MM-JJ - Jugement … .pdf » au niveau du dossier juridique (enfants() ne liste qu'un niveau), motif générique en config sans nom de société ; l'appel non vu va dans « limites ». Même empreinte sous deux noms : dédoublonnage explicite à coder dans jeuJur (rangerPiecesEntite garde une entrée par fichier). tests/chelsy-c2-fg1a1.test.js attend la version jur actuelle : mis à jour avec la nouvelle version. Appel du jugement non vu : dans « limites ».",
+  "preuve_de_fin": "Tests sur textes inventés (cas et pièges ci-dessous) : champs lus ou refus avec raison ; le jeu juridique liste les jugements lus (procédure, date, SIREN, document) dans une section « procedures » avec ses propres raisons, sans choisir entre eux ; attestation, statuts et PV d'affectation inchangés (test) ; robot FCI 2025 puis lecture du jeu en base : jugement réel lu (liquidation, date dans l'exercice) ; npm test 0 échec. Le contrôle « SIREN = débiteur du compte » est au lot 34-2b.",
+  "cas_reels": [
+    {
+      "cas": "Jugement de conversion d'un redressement en liquidation judiciaire, texte PDF : le dispositif (après « PAR CES MOTIFS ») « prononce la liquidation judiciaire de la <forme> <nom> » ; SIREN du débiteur dans « RCS <ville> : <siren> »",
+      "attendu": "procedure « liquidation », date du jugement, SIREN (9 chiffres, clé de Luhn juste) lus ; aucun montant retenu",
+      "piege": false
+    },
+    {
+      "cas": "Liquidation judiciaire prononcée d'emblée (sans redressement préalable), dispositif « ouvre une procédure de liquidation judiciaire »",
+      "attendu": "procedure « liquidation » lue",
+      "piege": false
+    },
+    {
+      "cas": "Lettre du greffe en page 1 datée, puis le jugement ; le jugement cite aussi le « jugement du » d'ouverture et l'audience",
+      "attendu": "date = celle du titre « JUGEMENT DU <date> », unique ; deux titres de dates différentes ou aucun = refus « date du jugement non lue »",
+      "piege": true
+    },
+    {
+      "cas": "« liquidation judiciaire » citée seulement dans les motifs ou les demandes (requête de l'administrateur), dispositif qui rejette ou proroge, plan, clôture pour insuffisance d'actif",
+      "attendu": "refus « liquidation non prononcée dans le dispositif » (clôture : sorte non lue par ce lot, refus)",
+      "piege": true
+    },
+    {
+      "cas": "Jugement d'ouverture de redressement seul",
+      "attendu": "procedure « redressement » lue (la quotité reste à prouver en 34-2b)",
+      "piege": true
+    },
+    {
+      "cas": "Jugement sans SIREN du débiteur, SIREN à clé fausse (OCR), deux SIREN différents pour le débiteur, ou seul SIREN imprimé = celui d'un autre (liquidateur, créancier, requérant)",
+      "attendu": "refus « SIREN du débiteur non lu » : le SIREN n'est retenu que dans l'identification du débiteur nommé (bloc « DEBITEUR » ou « RCS » du débiteur), jamais comme simple SIREN unique du document ; le contrôle du SIREN de l'entité (sirenOk) n'est pas appelé",
+      "piege": true
+    },
+    {
+      "cas": "Même empreinte sous deux noms ; deux jugements différents pour le même SIREN",
+      "attendu": "même empreinte = une seule pièce ; deux jugements différents : tous deux listés, aucun choix (34-2b met « à prouver »)",
+      "piege": true
+    },
+    {
+      "cas": "Texte issu de l'OCR (scan)",
+      "attendu": "lu avec origine « ocr » signalée dans le jeu, mêmes contrôles (dispositif, date unique, clé du SIREN)",
+      "piege": true
+    },
+    {
+      "cas": "Dispositif « convertit la procédure … en liquidation judiciaire » ; « n'y avoir lieu à » liquidation ; sauvegarde ; « PAR CES MOTIFS » absent",
+      "attendu": "conversion acceptée = liquidation ; les trois autres = refus avec raison",
+      "piege": true
+    },
+    {
+      "cas": "Titre « JUGEMENT DU <date> » en majuscules ; date impossible ou future ; date du nom de fichier ≠ date lue",
+      "attendu": "date lue seulement dans le titre en majuscules ; impossible ou future = refus ; nom ≠ date lue = refus (comme le PV)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "texte vide ou trop court : refus « jugement illisible », rien retenu comme lu. PDF de plus de 3 Mo : comportement actuel du rangement (api/_compta_faits_entite.js) : toute la sorte juridique s'arrête en rouge, rien écrit, rien présenté comme lu (taille du jugement réel vérifiée avant : 0,2 Mo)",
+    "service_sature": "OneDrive ou base en erreur pendant le rangement : le robot s'arrête en rouge (panne), rien n'est écrit comme lu",
+    "donnee_absente": "aucun jugement dans le dossier juridique : section « procedures » vide avec la raison « jugement non rangé » ; motif « jugement » non réglé : section absente, jeu des autres pièces inchangé"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a5559cf98754cb6a7 (relecture 1 « non » sur le lot jugement + TUP, découpé) et a004ac1d06a5bbab8 (relecture 2)",
+    "verdict": "pro",
+    "avis": "Les GRAVE et MOYEN de la relecture 1 applicables au jugement sont couverts (procédure lue dans le seul dispositif, date unique du titre, OCR signalé, champs autorisés, motifs aux deux endroits, raisons séparées, version du lecteur, doublons, aucun choix entre jugements) ; aucun GRAVE ne reste. À traiter dans le code, avec tests : SIREN lu seulement dans l'identification du débiteur, jamais comme simple SIREN unique du document, et sans le contrôle du SIREN de l'entité. La panne d'un PDF trop gros arrête aujourd'hui tout le rangement juridique en rouge : c'est ce comportement qui fait foi, rien n'est présenté comme lu. MOYEN et FAIBLE de la relecture 2 intégrés à la fiche avant son commit."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots 33-1d en ligne (recette verte) ; liste des cas 34-2 relue « pro »"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "juridique.js et reglagesPiece : dernier lot du fil Chelsy (C2-AFF2) déjà sur main ; origin/main fusionné avant le code"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jugement lu en texte (OneDrive) ; copie à mettre au niveau du dossier juridique de l'entité avec le nom au format du motif"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "version jur-entite changée : toutes les pièces jur relues, conditions PME « autre version » jusqu'au robot de chaque entité réglée (robot FCI et CHELSY relancés après la mise en ligne) ; test que attestation, statuts et PV d'affectation donnent les mêmes valeurs ; aucun montant ni nom réel (textes inventés)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; les nouveaux faits portent une nouvelle version de lecteur, l'ancienne reste en base"
+    }
+  }
+}
