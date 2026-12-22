@@ -73,7 +73,7 @@ test('texte des fonctions : identique malgré espaces de fin et « ; », écart 
 test('C184 : qg_chercher cherche d’abord les textes qui ont tous les mots, et garde la recherche complète', () => {
   const f = blocsFonctions(readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8')).qg_chercher;
   assert.match(f, /for niv in reverse cardinality\(mots\)\.\.2 loop/);
-  assert.match(f, /exit when cardinality\(ids\) >= voulu;/);
+  assert.match(f, /exit when cardinality\(lot\) >= voulu;/);
   assert.equal(f.match(/ts_rank_cd\(m\.tsv, tq_or, 32\)/g).length, 2, 'même note dans les deux chemins');
   assert.match(f, /m\.id = any\(ids\)/);
   assert.match(f, /tq_or is not null and m\.tsv @@ tq_or/);

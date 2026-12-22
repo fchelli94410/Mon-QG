@@ -17,13 +17,15 @@ declare
   tq_niv tsquery;
   mots text[];
   ids text[] := '{}';
+  lot text[];
   voulu int := greatest(1, least(limite, 50));
 begin
   tq_and := websearch_to_tsquery('french', qn);
   tq_or := to_tsquery('french', nullif(array_to_string(array(select quote_literal(w) || ':*' from regexp_split_to_table(regexp_replace(qn, '[^a-z0-9@._-]+', ' ', 'g'), '\s+') w where length(w) > 1), ' | '), ''));
   -- C184 (22/12/2026) : classer un texte coûte cher ; un mot courant (« 2025 ») en faisait classer des milliers (7 à 20 s, coupé à 8 s).
   -- Dès 2 mots : d'abord les éléments qui ont tous les mots (8 au plus, les plus longs), puis tous sauf un, etc., jusqu'à 2 mots.
-  -- Dès qu'il y en a assez, on ne classe que ceux-là (400 plus récents) et ceux dont le titre ressemble. Sinon : recherche complète.
+  -- On ajoute tous les éléments d'un mot rare (400 au plus) et ceux dont le titre ressemble, et on ne classe que ceux-là.
+  -- Rien trouvé ainsi, ou un seul mot : recherche complète.
   mots := array(select w from (select distinct w from regexp_split_to_table(regexp_replace(qn, '[^a-z0-9@._-]+', ' ', 'g'), '\s+') w where length(w) > 1) z
     where numnode(to_tsquery('french', quote_literal(w) || ':*')) > 0 order by length(w) desc, w limit 8);
   for niv in reverse cardinality(mots)..2 loop
@@ -32,10 +34,18 @@ begin
       union all
       select j, c.n + 1, c.e || ' & ' || quote_literal(mots[j]) || ':*' from c join generate_subscripts(mots, 1) j on j > c.i where c.n < niv)
     select to_tsquery('french', string_agg('(' || c.e || ')', ' | ')) into tq_niv from c where c.n = niv;
-    ids := array(select m.id from public.qg_memoire m where m.tsv @@ tq_niv and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 400);
-    exit when cardinality(ids) >= voulu;
+    lot := array(select m.id from public.qg_memoire m where m.tsv @@ tq_niv and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 400);
+    ids := ids || lot;
+    exit when cardinality(lot) >= voulu;
   end loop;
-  if cardinality(ids) >= voulu then
+  if cardinality(mots) >= 2 then
+    for i in 1..cardinality(mots) loop
+      lot := array(select x.id from (select m.id from public.qg_memoire m where m.tsv @@ to_tsquery('french', quote_literal(mots[i]) || ':*') and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) offset 0) x limit 401);
+      if cardinality(lot) <= 400 then ids := ids || lot; end if;
+    end loop;
+    ids := array(select distinct x from unnest(ids) x);
+  end if;
+  if cardinality(ids) > 0 then
     ids := ids || array(select m.id from public.qg_memoire m where qn <% public.qg_immutable_unaccent(lower(m.titre || ' ' || m.personnes)) and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 200);
     ids := ids || array(select m.id from public.qg_memoire m where m.tsv @@ tq_and and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) order by m.quand desc nulls last limit 200);
     return query
