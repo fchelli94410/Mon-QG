@@ -14,7 +14,7 @@ import { journalEntite } from '../compta/faits/journal-entite.js';
 const SIREN = '222333444';
 /** PV inventé ; o modifie une partie */
 function pv(o = {}) {
-  const v = { siren: '222 333 444', titre: 'DU 12 JUIN 2024', clos: '2023', res: '1 500,00', ran: '1 200,00', res2: '300,00', total: '1 500,00', ...o };
+  const v = { siren: '222 333 444', titre: 'DU 12 JUIN 2024', clos: '2023', res: '1 500,00', ran: '1 200,00', res2: '300,00', total: '1 500,00', ...o }; // inventé
   return `Docusign Envelope ID: 00000000-1111-2222-3333-444444444444
                                    EXEMPLE HOLDING
                                    Société civile
@@ -101,9 +101,9 @@ test('AFF-2 : refus du lecteur', () => {
   refus(pv({ adopt1: 'Cette résolution n\'est pas adoptée.' }), /résolution|approbation/);
   refus(pv({ adopt1: 'Cette résolution est adoptée à l\'unanimité. Cette résolution est adoptée à l\'unanimité.' }), /formule\(s\) d'adoption/);
   refus(pv({ troisieme: '\n            RÉSOLUTION EXTRAORDINAIRE SUR LA RESOLUTION\n' }), /titre de résolution non reconnu/);
-  refus(pv({ total: '1 400,00' }), /somme/);
+  refus(pv({ total: '1 400,00' }), /somme/); // inventé
   refus(pv({ totalLib: 'Total' }), /total/);
-  refus(pv({ apres: '            Bénéfice de l\'exercice                1 500,00 euros\n' }), /total/);
+  refus(pv({ apres: '            Bénéfice de l\'exercice                1 500,00 euros\n' }), /total/); // inventé
   refus(pv({ lignes: '\n            Au compte « autres réserves »                                   300 euros\n' }), /montant non lu|somme/);
   refus(pv({ apres: '            Un dividende de 3 000 euros est versé aux associés.\n' }), /montant non lu|dividende/); // inventé
   refus(pv({ troisieme: '\n            TROISIÈME RÉSOLUTION\n\n            L\'Assemblée Générale décide un versement de 500 € aux associés.\n\n            Cette résolution est adoptée à l\'unanimité.\n' }), /montant non lu/); // inventé
@@ -116,7 +116,7 @@ test('AFF-2 : refus du lecteur', () => {
 });
 
 test('AFF-3 : perte lue', () => {
-  const r = lirePvAffectation(pv({ sens: 'perte', totalLib: 'Perte de l\'exercice', res: '1 500,00' }));
+  const r = lirePvAffectation(pv({ sens: 'perte', totalLib: 'Perte de l\'exercice', res: '1 500,00' })); // inventé
   assert.deepEqual(r.refus, []); assert.equal(r.sens, 'perte'); assert.equal(r.resultat, 150000); // inventé
 });
 
