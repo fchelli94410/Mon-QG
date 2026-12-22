@@ -122,7 +122,7 @@ test('FG1b1-3 : pièces : statuts absents, modifiés dans l\'exercice, divergent
 });
 
 test('FG1b1-4 : capital non appelé, appelé non versé, apports, défaillants (PCG 109, 1011, 1012, 4561, 4562, 4566) : libéré à prouver', () => {
-  for (const c of ['109000', '101100', '101200', '456100', '456200', '456600']) {
+  for (const c of ['109000', '101100', '101200', '456000', '456100', '456200', '456600']) {
     const b = { [c]: { debit: 10000, credit: 0, solde: 10000, statut: 'prouve', a_prouver: 0 } }; // inventé
     assert.equal(pme({ journal: journal({ balance: b }) }).conditions.libere.statut, 'a-prouver', c);
   }
@@ -186,4 +186,11 @@ test('FG1b1-8 : branchement : jeu jur lu par rangerLiasseEntite, péremption si 
   };
   assert.equal(await journalEntite(2029, 'CHELSY', appel, (m) => log.push(m), CFG), 1);
   assert.ok(log.includes('liasse appli CHELSY 2029 : pièces juridiques non rangées à ce passage, sautée'));
+});
+
+test('FG1b1-9 : relecture 1 (FAIBLE) : toutes les raisons du jeu jur reprises (deux attestations)', () => {
+  const a = attestation(), nom = (/** @type {string} */ k) => `2024-02-0${k} - Attestation détention du capital 2023 - Ex.pdf`;
+  const lus = ['1', '2'].map((k) => ({ ...faitsPiece('jur', { texte: a, nom: nom(k), id: nom(k), empreinte: sha(`A${k}`) }), nom: nom(k) }));
+  const j = jeuPieces('jur', 'EX', AN, lus, M, [], { siren_entite: SIREN, signes: [], motifs: MOTIFS }).jeu[1];
+  assert.match(pme({ jur: j }).conditions.detention.raison, /deux attestations/);
 });

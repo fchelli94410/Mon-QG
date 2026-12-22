@@ -14,7 +14,7 @@ import { net } from './juridique.js';
 
 const SOURCE_LIB = 'CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 120, 150 (libéré à la clôture), § 140 (preuve) ; PCG 109, 1011, 1012, 4561, 4562, 4566';
 const SOURCE_DET = 'CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 120, 160, 200, 230 (75 % du capital, du vote et des bénéfices, détention continue), § 140 (preuve : attestation signée du gérant)';
-const PREFIXES_NON_LIBERE = ['109', '1011', '1012', '4561', '4562', '4566'];
+const PREFIXES_NON_LIBERE = ['109', '1011', '1012', '4560', '4561', '4562', '4566']; // 4560 : relecture 1 (capital non versé logé au compte 456 sans subdivision)
 
 /**
  * @param {{ cases: Record<string, { statut: string, appli?: number | null }>, jur: any, journal: any }} o
@@ -37,7 +37,7 @@ export function conditionsPme({ cases, jur, journal }) {
       if (a.capital !== s.capital || a.parts !== s.parts || cle(a.associes || []) !== cle(s.associes || [])) p.push('statuts et attestation divergent (capital, parts ou associés)');
       if (s.droits_egaux !== 'oui') p.push('droits aux bénéfices proportionnels aux parts non lus sur les statuts');
     }
-    for (const x of jur.a_prouver || []) if (/^(attestation|statuts)/.test(x)) p.push(x);
+    for (const x of jur.a_prouver || []) if (!/^PV/.test(x)) p.push(x); // relecture 1 : toutes les raisons du jeu (sauf PV d'affectation)
   }
   const pieces = [...new Set(p)];
   // 2. capital libéré
