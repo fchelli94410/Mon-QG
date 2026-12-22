@@ -74,3 +74,24 @@ test('331c-5 : option absente → inchangé ; config réelle valide ; FCI : natu
   const r = f.compte_libelle.find((x) => x.natures);
   assert.ok(r && /^\d+$/.test(r.natures.retraite) && /^\d+$/.test(r.natures.prevoyance));
 });
+
+// ---------- chargement serveur (MOYEN de la relecture du code) : rangement réel → type lu par annuelsControles ----------
+import { createHash } from 'node:crypto';
+import { rangerDocuments } from '../api/_compta_faits_documents.js';
+import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { assureursDe } from '../api/_compta_journal_entite.js';
+
+test('331c-6 : assureursDe : documents rangés → doc (version en vigueur) → type ; sans option natures → null', async () => {
+  const h = (t) => createHash('sha256').update(t).digest('hex');
+  const textes = { a: releve() }, fichiers = [{ id: 'a', nom: 'a' }];
+  const faits = creerFaits(stockageMemoire());
+  const d = { faits, lister: async () => ({ ok: true, fichiers }), telecharger: async (_, id) => ({ empreinte: h(textes[id]) }), classement: async () => ({ ok: true }), maintenant: new Date('2026-12-21T00:00:00Z') };
+  const r = await rangerDocuments('at', 2025, { documents: [{ id: 'a', empreinte: h(textes.a), texte: textes.a }] }, d, 'FCI', 'assureur');
+  assert.equal(r.ok, true);
+  const m = await assureursDe(2025, 'FCI', journalDe('FCI'), faits);
+  const cles = Object.keys(m);
+  assert.equal(cles.length, 1);
+  assert.match(cles[0], new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`), 'clé = jeton exact attendu par le journal');
+  assert.equal(m[cles[0]], 'retraite');
+  assert.equal(await assureursDe(2025, 'FCI', { compte_libelle: [{ regles: ['pr'], noms: {} }] }, faits), null);
+});
