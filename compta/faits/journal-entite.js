@@ -3,8 +3,8 @@
 //   lignes de banque (jeu « classement-<e> ») → écritures du moteur commun (compta/faits/journal.js) ;
 //   à-nouveaux = clôture du FEC de N-1 (jeu « fec-<e> »), comptes repris selon config (reprise) ;
 //   OD de fin d'exercice par les règles communes (compta/faits/od-fin.js) sur des valeurs LUES : extourne des courus d'ouverture,
-//   courus du DAT imprimés (jeu « dat-<e> »), part de l'exercice des intérêts payés en N+1 pour une période imprimée ou un
-//   « trimestre » imprimé avec sa date de valeur, 408 (fiches des factures lues), don (fiche du reçu lu + débit de banque),
+//   courus du DAT imprimés (jeu « dat-<e> »), courus du compte rémunéré imprimés sur son relevé annuel contrôlé (lot C2-2c5), à défaut
+//   part de l'exercice des intérêts payés en N+1 pour une période imprimée ou un « trimestre » imprimé avec sa date de valeur, 408 (fiches des factures lues), don (fiche du reçu lu + débit de banque),
 //   quotes-parts de SCI (comptes annuels des SCI lus, jeu « sci-<e> » ; exercice de rattachement à prouver, sinon aucune écriture) ;
 //   comparaison compte par compte au grand livre du cabinet (jeu « gl-<e> ») par une table de correspondance fermée en config :
 //   égal, ou écart avec cause (explique + article / a-prouver), sinon « sans cause ».
@@ -27,6 +27,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   fac?: { factures: { numero: string, date: string, ttc: number, ht: number, taux: string, lignes: { libelle: string, ht: number, cloture: string | null }[] }[], a_prouver: string[] } | null,
  *   not?: { releves: { date: string, solde_debiteur: number, solde_crediteur: number, lignes: { date: string, libelle: string, debit: number, credit: number, fait: string }[], fait: string }[], a_prouver: string[] } | null,
  *   dat: { courus: { montant: number, du: string, au: string } | null } | null,
+ *   epargne?: { doc: string | null, icne: number | null, icneAu: string | null } | null,
  *   sci?: { sci: any[], a_prouver: string[] } | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null }} e
  */
@@ -67,8 +68,14 @@ export function journalEntite(e) {
     if (c && c.au === `${an}-12-31`) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'DAT-COURUS', lib: 'Intérêts courus du DAT (imprimés)', source: 'courus-dat', statut: 'prouve', lignes: [{ compte: C.courus_dat, debit: c.montant, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: c.montant }] });
     else statuts.push({ quoi: 'intérêts courus du DAT', statut: 'a-prouver', raison: 'courus au 31/12 non imprimés sur un relevé rangé' });
   }
+  // lot C2-2c5 : intérêts courus non échus au 31/12 IMPRIMÉS sur le relevé annuel contrôlé du compte rémunéré (entrée de documents
+  // config › interets_suivants.annuel, jeu « documents-<e>-<id> ») : part de l'exercice prouvée, au centime ; à défaut, la part
+  // est déduite de la ligne d'intérêts de N+1 (ci-dessous, « à prouver »)
+  const ep = e.epargne || null;
+  const icneLu = !!(C.interets_suivants && C.interets_suivants.annuel && ep && ep.doc && Number.isInteger(ep.icne) && ep.icne >= 0 && ep.icneAu === `${an}-12-31`);
+  if (icneLu && ep && ep.icne > 0) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'EPARGNE-ICNE', lib: 'Intérêts courus du compte rémunéré (imprimés sur le relevé annuel)', source: 'courus-n1-epargne', statut: 'prouve', lignes: [{ compte: C.courus_compte, debit: ep.icne, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: ep.icne }] });
   // intérêts payés en N+1 pour une période imprimée (« trimestre » + date de valeur imprimée en tête du libellé)
-  if (C.interets_suivants) {
+  if (C.interets_suivants && !icneLu) {
     const R = new RegExp(C.interets_suivants.libelle, 'i');
     const vus = e.suivants.filter((l) => l.compte === C.interets_suivants.compte && l.montant > 0 && R.test(l.libelle) && l.date.startsWith(`${an + 1}-`));
     const premier = vus.sort((a, b) => a.date.localeCompare(b.date))[0];

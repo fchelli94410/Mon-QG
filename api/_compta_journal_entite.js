@@ -1,7 +1,7 @@
 // Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : journal en partie double d'une
 // entité pour l'exercice (compta/faits/journal-entite.js) rangé en jeu « journal-<e> », sur demande du robot « Journal de banque »
 // (POST /api/compta?op=journalentite&entite=E&an=AAAA, compta/preuves/pieces-entite.mjs). Lit la base seulement (jeux de
-// classement, relevés, FEC de N-1, grand livre et DAT, fiches des pièces de l'entité, lignes de banque du 1er trimestre de N+1) ;
+// classement, relevés, FEC de N-1, grand livre et DAT, relevé annuel contrôlé du compte rémunéré (lot C2-2c5), fiches des pièces de l'entité, lignes de banque du 1er trimestre de N+1) ;
 // aucun document relu. Réponse en comptes seulement (journal public du robot) : aucun montant ni nom.
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
@@ -9,6 +9,7 @@ import { rest, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
+import { annuelsControles } from './_compta_faits_documents.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
@@ -37,12 +38,17 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // fiches des pièces de l'entité (lues une fois, rangées dans qg_pieces) : sous la racine de l'entité en config
   const racine = JOURNAL.pieces && JOURNAL.pieces[E] ? JOURNAL.pieces[E].racine : null;
   const fiches = racine ? ((await base(`qg_pieces?dossier=like.${encodeURIComponent(racine)}*&select=id,type_doc,fournisseur,periode,date_piece,montant_centimes,source&limit=2000`)) || []) : [];
-  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur });
+  // lot C2-2c5 : relevé annuel contrôlé du compte rémunéré (entrée de documents config › od.interets_suivants.annuel), faits déjà rangés
+  const idAnnuel = cfg.od && cfg.od.interets_suivants && cfg.od.interets_suivants.annuel;
+  const ann = idAnnuel ? (await annuelsControles(an, E, faits)).find((x) => x.id === idAnnuel) || null : null;
+  const it = ann && ann.lecture && ann.lecture.interets;
+  const epargne = ann ? { doc: ann.doc, icne: it && Number.isInteger(it.icne) ? it.icne : null, icneAu: it ? it.icneAu : null } : null;
+  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur });
   const j = r.journal, c = r.comparaison;
   const contenu = {
     regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
     version_code: VERSION_JOURNAL, entite: E,
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, fiches: fiches.length, suivants: suivants.length },
     ecritures: j.ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null })) })),
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
   };

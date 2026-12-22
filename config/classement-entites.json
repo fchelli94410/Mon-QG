@@ -764,11 +764,28 @@
           "source": "Relevés CA 2025 Chelsy : paiements au cabinet comptable (Fideliance Capex, « facture capex », « Vir Inst vers Capex ») et chèques émis."
         }
       ],
-      "documents": {
-        "compte": "chelsy-ca-courant",
-        "motif": "^\\d{4}-\\d\\d - E-relevé de factures \\(frais bancaires\\) - Chelsy Invest\\.pdf$",
-        "_source": "Lot Chelsy-37a : relevés de factures mensuels CA des frais bancaires, rangés dans le dossier unique des relevés (222 - Banque, sans sous-dossier d'année) ; lus en faits par le lecteur commun (compta/faits/releve-factures.js)"
-      }
+      "documents": [
+        {
+          "id": "factures",
+          "lecteur": "releve-factures-ca",
+          "familles": [
+            2
+          ],
+          "couverture": "mensuelle",
+          "compte": "chelsy-ca-courant",
+          "motif": "^\\d{4}-\\d\\d - E-relevé de factures \\(frais bancaires\\) - Chelsy Invest\\.pdf$",
+          "_source": "Lot Chelsy-37a : relevés de factures mensuels CA des frais bancaires, rangés dans le dossier unique des relevés (222 - Banque, sans sous-dossier d'année) ; lus en faits par le lecteur commun (compta/faits/releve-factures.js)"
+        },
+        {
+          "id": "epargne",
+          "lecteur": "releve-epargne-pro-ca",
+          "compte": "chelsy-ca-excedent",
+          "motif": "^\\d{4} - Relevé annuel épargne professionnelle - Chelsy Invest\\.pdf$",
+          "familles": [],
+          "couverture": "annuelle",
+          "_source": "Lot C2-2c5 (22/12/2026) : relevé annuel du compte excédent professionnel CA (« AAAA - Relevé annuel épargne professionnelle »), rangé dans le dossier unique 222 - Banque ; lu en faits par le lecteur commun (compta/faits/releve-epargne-pro.js) ; ses intérêts courus non échus imprimés au 31/12 prouvent la part de l'exercice des intérêts payés en N+1 (journal de l'entité, config journal-entites › od.interets_suivants.annuel). Aucune famille de classement (lignes de banque inchangées)."
+        }
+      ]
     }
   }
 }

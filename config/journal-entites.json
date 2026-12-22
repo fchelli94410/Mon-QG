@@ -68,7 +68,8 @@
         "courus_compte": "518800",
         "interets_suivants": {
           "compte": "chelsy-ca-excedent",
-          "libelle": "^\\d\\d\\.\\d\\d int[ée]r[êe]ts du trimestre\\b"
+          "libelle": "^\\d\\d\\.\\d\\d int[ée]r[êe]ts du trimestre\\b",
+          "annuel": "epargne"
         },
         "fnp": {
           "compte": "408100",
