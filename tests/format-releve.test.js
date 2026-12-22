@@ -91,6 +91,21 @@ test('découvert : le signe du solde vient du relevé, jamais positif par défau
   refuse(lu(vide(L('Solde (EUR) initial', '', '-300,00'), L('Solde (EUR) final', '', '-300,00'))), /ancien illisible/); // inventé : signe contraire à la colonne
 });
 
+test('relecture : signe non reconnu à côté d\'un solde = illisible, même un mois sans opération où le juge ne voit rien', () => {
+  const permis = { SIGNEE: { ...FORMATS.SIGNEE, sansSigne: 'credit' } };
+  const mois = (/** @type {string} */ v) => lireReleve(['Période du 01.02.2031 au 28.02.2031', `${'Date   Libellé'.padEnd(53)}Montant`, `Ancien avoir   ${v}`, 'Sorties  0,00', 'Entrées  0,00', `Nouvel avoir   ${v}`].join('\n'), 'SIGNEE', undefined, permis);
+  for (const v of ['-  300,00', 'EUR-300,00', '€-300,00', '300,00 €-', '(300,00)', '– 300,00', '300,00 DB', '300,00 D', 'découvert 300,00']) refuse(mois(v), /ancien illisible/); // inventé
+  for (const v of ['300,00', '300,00 €', 'au 01.02.2031 : 300,00 EUR', '+300,00']) assert.equal(mois(v).ancien, 30000, v); // inventé
+  assert.equal(mois('-300,00 €').ancien, -30000); // inventé
+});
+
+test('relecture : une phrase qui cite « Crédit » et « Débit » avant le tableau ne donne jamais le sens d\'un solde', () => {
+  const phrase = `${'Crédit'.padStart(80)}${'Débit'.padStart(20)}`; // colonnes à l'envers
+  const r = lu(['Relevé du 01/02/2031 au 28/02/2031', phrase, L('Solde (EUR) initial', '', '300,00'), TETE, L('Total + frais', '0,00', '0,00'), L('Solde (EUR) final', '', '300,00')].join('\n')); // inventé
+  assert.notEqual(r.ancien, -30000);
+  refuse(r, /ancien illisible/);
+});
+
 test('montant jamais tronqué, trop de montants sur une ligne de solde ou de total : illisible', () => {
   assert.equal(jugerReleve(lu(FICTIF.replaceAll('1 200,00', '1200,00'))).ok, true); // inventé
   assert.equal(jugerReleve(lu(FICTIF.replaceAll('1 200,00', '1.200,00'))).ok, true); // inventé
@@ -165,4 +180,8 @@ test('la configuration livrée est juste, chaque compte suivi a son lecteur, et 
   assert.deepEqual(verifierFormats(CONFIG.formats), []);
   for (const c of JSON.parse(lire('config/comptes-suivis.json')).comptes) assert.ok([...BANQUES, ...Object.keys(CONFIG.formats)].includes(c.banque), `${c.id} : banque sans lecteur`);
   for (const [f, x] of Object.entries(JSON.parse(lire('vercel.json')).functions)) if (/config\/lecteurs\.json/.test(x.includeFiles)) assert.match(x.includeFiles, /config\/formats-releves\.json/, f);
+  // api/home.js n'a pas cette liste : l'hébergeur suit seulement la forme « const req = createRequire(import.meta.url) » puis « req('…') »
+  const code = lire('compta/preuves/releves.js');
+  assert.match(code, /^const req = createRequire\(import\.meta\.url\);$/m);
+  assert.match(code, /= req\('\.\.\/\.\.\/config\/formats-releves\.json'\)/);
 });

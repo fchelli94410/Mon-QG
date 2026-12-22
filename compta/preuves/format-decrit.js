@@ -56,13 +56,16 @@ export function verifierFormats(formats) {
 /** code du format dont le nom est écrit dans le nom du fichier @param {string} nom @param {Record<string, any>} formats */
 export const formatDuNom = (nom, formats) => Object.keys(formats).find((c) => rempli(formats[c].nom) && mot(formats[c].nom).test(nom)) || null;
 
-/** @typedef {{ debut: number, fin: number, brut: string, signe: number }} Montant signe : −1, +1, 0 (non imprimé), NaN (deux signes) */
+/** seuls mots admis à côté d'un solde ou d'un total */
+const CONNUS = /(?<![\p{L}\p{N}])(?:au|le|du|en|euros?|EUR|solde|d[ée]bit(?:eur|rice)|cr[ée]dit(?:eur|rice))(?![\p{L}\p{N}])|[€:]/giu;
+
+/** @typedef {{ debut: number, fin: number, brut: string, signe: number, de: number, a: number }} Montant signe : −1, +1, 0 (non imprimé), NaN (deux signes) ; de, a : signe compris */
 /** @returns {Montant[]} */
 function montants(/** @type {string} */ l) {
   return [...l.matchAll(new RegExp(MONTANT, 'g'))].map((m) => {
     const debut = (m.index ?? 0) + (m[1] || '').length;
     const s = [m[1], m[3]].filter(Boolean).map((x) => (x.includes('-') ? -1 : 1));
-    return { debut, fin: debut + m[2].length, brut: m[2], signe: s.length > 1 ? NaN : s[0] || 0 };
+    return { debut, fin: debut + m[2].length, brut: m[2], signe: s.length > 1 ? NaN : s[0] || 0, de: m.index ?? 0, a: (m.index ?? 0) + m[0].length };
   });
 }
 
@@ -91,7 +94,7 @@ export function lireFormatDecrit(brut, f, trace = () => {}) {
     const vus = mots.map(([m, s]) => { const x = mot(m).exec(l); return x ? /** @type {[number, number]} */ ([x.index + x[0].length, s]) : null; });
     return vus.every(Boolean) ? /** @type {[number, number][]} */ (vus) : null;
   };
-  const premier = lignes.map(enTete).find(Boolean) || null; // un solde peut être imprimé avant le tableau
+  const enTetes = /** @type {[number, number][][]} */ (lignes.map(enTete).filter(Boolean));
 
   /** colonne d'un montant : la plus proche à 16 caractères au plus ; à égale distance = aucune */
   const colonne = (/** @type {Montant} */ a, /** @type {[number, number][]|null} */ h) => {
@@ -106,6 +109,17 @@ export function lireFormatDecrit(brut, f, trace = () => {}) {
     return a.signe === 0 || a.signe === c.s ? c.s : NaN;
   };
 
+  /** solde ou total, parfois imprimé avant le tableau : tous les en-têtes du relevé doivent donner la même colonne, sinon NaN */
+  const colonneSure = (/** @type {Montant} */ a) => {
+    const vus = new Set(enTetes.map((h) => colonne(a, h)).filter(Boolean).map((c) => /** @type {any} */ (c).s));
+    return vus.size > 1 ? NaN : vus.size ? [...vus][0] : 0;
+  };
+  const sensSolde = (/** @type {Montant} */ a) => {
+    if (f.sens === 'signe') return sens(a, null);
+    const c = colonneSure(a);
+    return c === 0 ? a.signe || NaN : a.signe === 0 || a.signe === c ? c : NaN;
+  };
+
   // période : même place imprimée partout, sinon rien
   /** @type {Record<string, any>} */ const r = {};
   const reP = new RegExp(f.periode.split('{date}').map(motPourMot).join(String.raw`\s*(${DATE})\s*`), 'gd');
@@ -116,31 +130,31 @@ export function lireFormatDecrit(brut, f, trace = () => {}) {
   /** valeur imprimée plusieurs fois : la même partout, sinon NaN (illisible) */
   const garder = (/** @type {string} */ k, /** @type {number} */ v) => { r[k] = r[k] === undefined || r[k] === v ? v : NaN; };
   /** les deux totaux dans l'ordre des colonnes de l'en-tête */
-  const debitPuisCredit = (/** @type {Montant[]} */ a, /** @type {[number, number][]|null} */ h) => (h && h[0][0] > h[1][0] ? [a[1], a[0]] : a);
+  const debitPuisCredit = (/** @type {Montant[]} */ a) => (enTetes[0] && enTetes[0][0][0] > enTetes[0][1][0] ? [a[1], a[0]] : a);
   /** ligne de solde ou de total */
-  const imprimee = (/** @type {string} */ k, /** @type {string} */ l, /** @type {number} */ apres, /** @type {number} */ o, /** @type {[number, number][]|null} */ h) => {
+  const imprimee = (/** @type {string} */ k, /** @type {string} */ l, /** @type {number} */ apres, /** @type {number} */ o) => {
     const suite = ' '.repeat(apres) + l.slice(apres).replace(new RegExp(String.raw`(?<!\d)${DATE}(?!\d)`, 'g'), (x) => ' '.repeat(x.length));
     if (!/\d/.test(suite)) return;
     const ams = montants(suite);
-    const reste = ams.reduce((s, a) => s.slice(0, a.debut) + ' '.repeat(a.fin - a.debut) + s.slice(a.fin), suite);
+    const reste = ams.reduce((s, a) => s.slice(0, a.de) + ' '.repeat(a.a - a.de) + s.slice(a.a), suite);
     const cles = k === 'totaux' ? ['totD', 'totC'] : [{ soldeDebut: 'ancien', soldeFin: 'nouveau', totalDebit: 'totD', totalCredit: 'totC' }[k] || ''];
-    // un chiffre en trop ou un montant de plus : impossible de dire lequel est le bon
-    if (/\d/.test(reste) || ams.length !== cles.length) { for (const c of cles) garder(c, NaN); return; }
+    // un chiffre, un signe ou un mot non reconnu à côté du montant (« DB », « (300,00) »), un montant de plus : illisible
+    if (reste.replace(CONNUS, ' ').trim() || ams.length !== cles.length) { for (const c of cles) garder(c, NaN); return; }
     const place = (/** @type {string} */ cle, /** @type {Montant} */ a) => trace(cle, o + a.debut, a.brut, {});
     if (k === 'soldeDebut' || k === 'soldeFin') {
       const [a] = ams, d = /d[ée]bit(eur|rice)/i.test(reste), c = /cr[ée]dit(eur|rice)/i.test(reste);
       const dit = d && c ? NaN : d ? -1 : c ? 1 : 0;
-      const s = dit === 0 ? sens(a, h) : a.signe === 0 || a.signe === dit ? dit : NaN;
+      const s = dit === 0 ? sensSolde(a) : a.signe === 0 || a.signe === dit ? dit : NaN;
       garder(cles[0], s * centimes(a.brut)); place(k === 'soldeDebut' ? 'ancien' : 'nouveau', a);
       return;
     }
     /** total : sa valeur est positive ; colonne ou signe contraires = illisible */
     const total = (/** @type {string} */ cle, /** @type {Montant} */ a, /** @type {number} */ s) => {
-      const col = f.sens === 'colonnes' ? colonne(a, h) : null;
-      const contraire = (a.signe !== 0 && a.signe !== s) || (k === 'totaux' ? !col || col.s !== s : !!col && col.s !== s);
+      const col = f.sens === 'colonnes' ? colonneSure(a) : 0;
+      const contraire = (a.signe !== 0 && a.signe !== s) || (col !== s && (k === 'totaux' || col !== 0));
       garder(cle, contraire ? NaN : centimes(a.brut)); place(cle === 'totD' ? 'total_debit' : 'total_credit', a);
     };
-    if (k === 'totaux') { const [d, c] = debitPuisCredit(ams, h); total('totD', d, -1); total('totC', c, 1); } else total(cles[0], ams[0], k === 'totalDebit' ? -1 : 1);
+    if (k === 'totaux') { const [d, c] = debitPuisCredit(ams); total('totD', d, -1); total('totC', c, 1); } else total(cles[0], ams[0], k === 'totalDebit' ? -1 : 1);
   };
 
   /** @type {[number, number][]|null} */ let h = null;
@@ -153,7 +167,7 @@ export function lireFormatDecrit(brut, f, trace = () => {}) {
     const d = debutLigne.exec(l);
     if (!d) {
       const e = etiquettes.map(([k, re]) => ({ k, m: re.exec(l) })).find((x) => x.m);
-      if (e && e.m) { imprimee(e.k, l, e.m[0].length, debut, h || premier); cur = null; continue; }
+      if (e && e.m) { imprimee(e.k, l, e.m[0].length, debut); cur = null; continue; }
       const hh = enTete(l);
       if (hh) { h = hh; cur = null; continue; }
     }

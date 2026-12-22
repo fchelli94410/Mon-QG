@@ -7,8 +7,9 @@
 import { createRequire } from 'node:module';
 import { formatDuNom, lireFormatDecrit } from './format-decrit.js';
 
+const req = createRequire(import.meta.url);
 /** formats décrits en configuration (lot 53-format-releve) */
-export const FORMATS = createRequire(import.meta.url)('../../config/formats-releves.json').formats;
+export const FORMATS = req('../../config/formats-releves.json').formats;
 
 export const VERSION_LECTEUR = 'releves-2'; // 2 : page de chaque opération (règle 8)
 /** banques lues par ce fichier ; toute autre a sa description dans config/formats-releves.json */
