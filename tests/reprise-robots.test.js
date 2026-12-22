@@ -12,10 +12,11 @@ import { ouvertesTechniques } from '../api/_coeur/technique.js';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { tailleBase } from '../api/_taille_base.js';
+import { modeDe } from '../robots/pieces-lent.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname;
 const yml = (/** @type {string} */ f) => readFileSync(`${RACINE}.github/workflows/${f}.yml`, 'utf8');
-const ROBOTS = ['bilan-nuit', 'controles-nuit', 'maintenance', 'memoire', 'sauvegarde', 'surveillance', 'tri-claude', 'tri-mails'];
+const ROBOTS = ['bilan-nuit', 'controles-nuit', 'maintenance', 'memoire', 'pieces', 'sauvegarde', 'surveillance', 'tri-claude', 'tri-mails'];
 
 /** Joue une étape avec de faux curl, sleep et date. `reponses` : une ligne « code HTTP, sortie de curl, corps » par appel à Mon QG (la
  * dernière est répétée). @param {string} robot @param {string} nom @param {{ reponses?: [number, number, string][], copie?: boolean, env?: Record<string, string> }} o */
@@ -84,7 +85,7 @@ const TRI = 'Lancer le tri';
 test('tri des mails : 500 = rouge, jamais redemandé (il répondrait « déjà en cours » et cacherait la panne)', () => {
   const r = jouer('tri-mails', TRI, { reponses: [[500, 0, '{"ok":false}'], [200, 0, '{"ok":true,"fait":false}']] });
   assert.deepEqual([r.code, r.vus.length, r.sortie], [1, 1, ''], r.texte);
-  assert.match(r.vus[0], /--max-time 15 .*api\/tri\?passage=robot/); assert.doesNotMatch(r.vus[0], /Authorization/);
+  assert.match(r.vus[0], /--max-time 15 .*api\/tri\?passage=robot/); assert.match(r.vus[0], /Authorization: Bearer jeton-valable/, 'D7 : la route est fermée sans jeton');
 });
 test('tri des mails : délai de 15 s dépassé ou « déjà en cours » = ni rouge, ni alerte fermée ; connexion refusée = redemandé', () => {
   let r = jouer('tri-mails', TRI, { reponses: [['000', 28, '']].map((x) => /** @type {any} */ (x)) }); assert.deepEqual([r.code, r.vus.length, r.sortie], [0, 1, ''], r.texte);
@@ -187,4 +188,94 @@ test('place de la base : un raté passager est redemandé, sans ouvrir d’alert
   let n = 0; const vus = /** @type {string[]} */ ([]);
   const r = await tailleBase({ pause: 0, reglages: { limite_mo: 500, alerte_pct: 80 }, lire: async () => { if (++n < 3) throw new Error('métriques 503'); return 'pg_database_size_bytes 1048576'; }, alerter: async () => { vus.push('alerte'); }, retablir: async () => { vus.push('rétabli'); } });
   assert.deepEqual([r.ok, n, vus], [true, 3, ['rétabli']]);
+});
+
+// ——— lot reprise-2 : « Fiches des pièces » (pieces.yml) et voie lente (robots/qg.mjs)
+const TAUX = '{"ok":true,"taux":100}';
+test('taux des fiches : 500 puis bon = vert ; sous 100 % = rouge, jamais redemandé', () => {
+  const bon = jouer('pieces', 'Mesurer le taux', { reponses: [[500, 0, '{"error":"x"}'], [200, 0, TAUX]] });
+  assert.deepEqual([bon.code, bon.vus.length], [0, 5], bon.texte);
+  const bas = jouer('pieces', 'Mesurer le taux', { reponses: [[200, 0, '{"ok":false,"taux":97}']] });
+  assert.deepEqual([bas.code, bas.vus.length], [1, 4]);
+  assert.equal(jouer('pieces', 'Mesurer le taux', { reponses: [[200, 0, '{}']] }).code, 1, 'réponse sans taux = rouge');
+});
+
+test('empreintes et fiches retirées : jamais rejouées une fois parties, rejouées si l’appel n’est pas parti', () => {
+  for (const [nom, ok] of [['Recalculer les empreintes', '{"ok":true}'], ['Retirer les fiches', '{"retires":["a"],"refuses":[]}']]) {
+    for (const r of /** @type {[number, number, string][]} */ ([[200, 0, '{"ok":'], [500, 0, '{}'], [0, 28, ''], [0, 56, '']])) {
+      const x = jouer('pieces', nom, { reponses: [r, [200, 0, ok]] }); assert.deepEqual([x.code, x.vus.length], [1, 1], `${nom} ${r}`);
+    }
+    const refuse = jouer('pieces', nom, { reponses: [[0, 7, ''], [200, 0, ok]] }); assert.deepEqual([refuse.code, refuse.vus.length], [0, 2], nom);
+  }
+  assert.equal(jouer('pieces', 'Recalculer les empreintes', { reponses: [[200, 0, '{"ok":false,"alterations":[1]}']] }).code, 1, 'altération = rouge');
+});
+
+test('export du mois : arrêté à 40 s = repris tout de suite, 3 fois au plus ; autre échec = rouge sans reprise', () => {
+  const deux = ['{"ok":false,"a_reprendre":true,"erreurs":["arrêté à 40 s : à reprendre la nuit suivante"]}', '{"ok":false,"erreurs":["arrêté à 40 s pendant la lecture des FEC : à reprendre la nuit suivante"]}'];
+  for (const a of deux) {
+    const r = jouer('pieces', 'Export mensuel', { reponses: [[200, 0, a], [200, 0, '{"ok":true}']] }); assert.deepEqual([r.code, r.vus.length], [0, 2], r.texte);
+    const non = jouer('pieces', 'Export mensuel', { reponses: [[200, 0, a]] }); assert.deepEqual([non.code, non.vus.length], [1, 3]);
+  }
+  const ko = jouer('pieces', 'Export mensuel', { reponses: [[200, 0, '{"ok":false,"erreurs":["PDF : écart"]}']] }); assert.deepEqual([ko.code, ko.vus.length], [1, 1]);
+  assert.match(readFileSync(RACINE + 'api/_export_mensuel.js', 'utf8'), /arrêté à 40 s : à reprendre/, 'texte du serveur reconnu par le robot');
+});
+
+test('contrôle des factures : lot illisible redemandé ; toujours raté = avertissement ; arrêt à 10 minutes', () => {
+  const r = jouer('pieces', 'Contrôler les factures', { reponses: [[200, 0, '<html>'], [200, 0, '{"fin":true}']] }); assert.deepEqual([r.code, r.vus.length], [0, 3]);
+  const ko = jouer('pieces', 'Contrôler les factures', { reponses: [[503, 0, '']] }); assert.equal(ko.code, 0); assert.match(ko.texte, /::warning::fci : lot sans contrôle/);
+  const bloc = yml('pieces').split('\n  controle:\n')[1]; assert.match(bloc, /FIN=\$\(\( \$\(date \+%s\) \+ 10\*60 \)\)/);
+  assert.match(bloc, /\[ "\$\(date \+%s\)" -lt "\$FIN" \] \|\| \{ echo "::warning::\$D : 10 minutes écoulées/);
+});
+
+test('fiche demandée à la main : panne = rouge, jamais « rien trouvé »', () => {
+  const r = jouer('pieces', 'Fiche gardée', { reponses: [[503, 0, '']], env: { NOM: 'facture' } }); assert.equal(r.code, 1); assert.match(r.texte, /réponse sans résultat/);
+  assert.equal(jouer('pieces', 'Fiche gardée', { reponses: [[200, 0, '{"trouve":0}']], env: { NOM: 'facture' } }).code, 0);
+});
+
+test('alerte des pièces : copie du dépôt ratée = elle part quand même ; écrite nulle part = rouge', () => {
+  const env = { RESULTATS: 'success failure', MATIN: '0' };
+  const s = jouer('pieces', 'Alerte rouge', { copie: false, env }); assert.equal(s.code, 0); assert.match(s.vus[0], /quoi=alerte/);
+  const r = jouer('pieces', 'Alerte rouge', { reponses: [[500, 0, ''], [200, 0, '{"ok":true}']], env }); assert.deepEqual([r.code, r.vus.length], [0, 2]);
+  assert.equal(jouer('pieces', 'Alerte rouge', { reponses: [[200, 0, '{"ok":false}']], env }).code, 1);
+});
+
+test('pièces : modes de chaque appel, et limites de temps tenues', () => {
+  const y = yml('pieces'), ligne = (/** @type {string} */ op) => y.split('\n').find((l) => l.includes('lire-qg.sh') && new RegExp(`op=${op}["&]`).test(l)) || '';
+  for (const [op, mode] of [['pieces', 'ecrit'], ['pieces-controle', 'ecrit'], ['export-mensuel', 'ecrit'], ['empreintes', 'une-fois'], ['pieces-retirer', 'une-fois'], ['pieces-taux', ''], ['pieces-fiche', '']]) assert.equal((/--(une-fois|ecrit)/.exec(ligne(op)) || ['', ''])[1], mode, op);
+  const limite = (/** @type {string} */ job) => 60 * Number(/timeout-minutes: (\d+)/.exec(y.split(`\n  ${job}:\n`)[1])?.[1]);
+  const b = (/** @type {string} */ op) => Number(/--budget (\d+)/.exec(ligne(op))?.[1]);
+  assert.ok(40 * 60 + b('pieces') + 390 + 60 < limite('fiches'));
+  assert.ok(10 * 60 + b('pieces-controle') + 60 < limite('controle'));
+  assert.ok(4 * b('pieces-taux') + 60 < limite('taux')); assert.ok(3 * b('export-mensuel') + 60 < limite('export'));
+  assert.ok(b('empreintes') + 60 < limite('empreintes')); assert.ok(b('pieces-retirer') + 60 < limite('retirer')); assert.ok(b('pieces-fiche') + 60 < limite('fiche'));
+  // voie lente : 100 min, puis dernière pièce : lien 300 s, téléchargement 300 s, texte et OCR 840 s, fiche 300 s
+  assert.ok(100 * 60 + 300 + 300 + 840 + 300 + 300 < limite('lent'), 'dont 5 min d’installation');
+  const lent = readFileSync(RACINE + 'robots/pieces-lent.mjs', 'utf8'); assert.match(lent, /appelQG\(op, params, corps, \{ mode: modeDe\(op\),/); assert.match(lent, /if \(Date\.now\(\) > finA\) \{.*break tous; \}/, 'plus aucune liste demandée après la fin');
+  assert.deepEqual(['liste', 'url', 'fiche'].map((x) => modeDe('pieces-lent-' + x)), ['lecture', 'lecture', 'une-fois']);
+  assert.match(y.split('\n  lent:\n')[1], /sparse-checkout: \|\n +robots\n +scripts\n/);
+  assert.doesNotMatch(readFileSync(RACINE + 'robots/pieces-lent.mjs', 'utf8'), /ACTIONS_ID_TOKEN|mon-qg\.vercel/);
+});
+
+test('voie lente : l’appel Node passe par la reprise ; texte entier dans le corps, jamais dans l’adresse ni au journal', () => {
+  const essai = (/** @type {[number, number, string][]} */ reponses, /** @type {string} */ corps, mode = 'lecture') => {
+    const d = mkdtempSync(join(tmpdir(), 'qg-')); mkdirSync(join(d, 'bin'));
+    reponses.forEach(([c, s, t], n) => writeFileSync(join(d, `r${n + 1}`), `${c}\n${s}\n${t}`));
+    writeFileSync(join(d, 'bin/sleep'), '#!/bin/sh\n:'); chmodSync(join(d, 'bin/sleep'), 0o755);
+    writeFileSync(join(d, 'bin/curl'), `#!/usr/bin/env bash
+F=''; P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1))]}"; case "\${P[$k]}" in @*) cp "\${P[$k]#@}" ${d}/corps;; esac; done
+case "$*" in *"https://jeton"*) echo '{"value":"j"}' > "$F"; echo -n 200; exit 0;; esac
+echo "$*" >> ${d}/vus; N=$(grep -c . ${d}/vus); [ -f ${d}/r$N ] || N=${reponses.length}
+tail -n +3 ${d}/r$N > "$F"; sed -n 1p ${d}/r$N | tr -d '\\n'; exit "$(sed -n 2p ${d}/r$N)"\n`); chmodSync(join(d, 'bin/curl'), 0o755);
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { appelQG } from ${JSON.stringify(RACINE + 'robots/qg.mjs')}; console.log(JSON.stringify(await appelQG('pieces-lent-url', { domaine: 'fci', id: 'a!b&c' }, ${corps || 'undefined'}, { mode: ${JSON.stringify(mode)} })));`],
+      { encoding: 'utf8', env: { ...process.env, PATH: `${d}/bin:${process.env.PATH}`, LIRE_PAUSE: '0', ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x' } });
+    const lu = (/** @type {string} */ f) => { try { return readFileSync(join(d, f), 'utf8'); } catch { return ''; } };
+    return { r: JSON.parse(r.stdout), journal: r.stderr, vus: lu('vus').split('\n').filter(Boolean), corps: lu('corps') };
+  };
+  const l = essai([[503, 0, ''], [200, 0, '{"url":"u"}']], '');
+  assert.deepEqual([l.r, l.vus.length], [{ url: 'u' }, 2]); assert.match(l.vus[0], /op=pieces-lent-url&domaine=fci&id=a%21b%26c/);
+  const doc = { texte: 'Reçu « été » "cité"\n$HOME `x` \'y\' \\ fin' };
+  const e = essai([[200, 0, '{"ok":true}']], JSON.stringify(doc), 'une-fois');
+  assert.deepEqual([e.r, JSON.parse(e.corps)], [{ ok: true }, doc]); assert.doesNotMatch(e.vus.join() + e.journal, /Reçu|HOME/);
+  const perdu = essai([[0, 56, ''], [200, 0, '{"ok":true}']], JSON.stringify(doc), 'une-fois');
+  assert.deepEqual([perdu.r.ok, perdu.vus.length], [false, 1], 'réponse perdue : jamais envoyée deux fois');
 });

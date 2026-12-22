@@ -1,0 +1,145 @@
+{
+  "lot": "reprise-2",
+  "demande": [
+    "Cherche les autres robots qui abandonnent au premier raté (réponse illisible, service saturé, pièce non reprise) : ici, le robot « Fiches des pièces » (pieces.yml et robots/pieces-lent.mjs) ; robots des sites, écran et taux BCE = lot reprise-3",
+    "Donne-leur la même reprise, partagée dans un seul fichier",
+    "Un test par cas",
+    "Évite les robots que les fils LMNP, FCI, Chelsy et scans modifient en ce moment"
+  ],
+  "existant": "scripts/lire-qg.sh (lot reprise-1) réutilisé tel quel, aussi depuis Node par un petit appel (robots/qg.mjs) ; reprise des pièces refusées par l'IA déjà là pour la tâche « fiches » (22/12), manquante dans la voie lente ; aucune branche ouverte ne touche ces fichiers (contrôlé le 22/12 à 21 h 05)",
+  "preuve_de_fin": "Dans pieces.yml et pieces-lent.mjs, plus aucun jeton demandé hors de scripts/lire-qg.sh, sauf le secours de l'alerte (test) ; un test par cas ; puis en ligne : un passage complet de « Fiches des pièces » lancé sur main (domaine tous), journaux lus",
+  "cas_reels": [
+    {
+      "cas": "Taux des fiches : une réponse 500 puis une bonne",
+      "attendu": "robot vert, taux lu une fois bon",
+      "piege": false
+    },
+    {
+      "cas": "Taux des fiches : réponse bonne mais sous 100 %",
+      "attendu": "reste rouge, pas redemandé pour passer au vert",
+      "piege": true
+    },
+    {
+      "cas": "Boucle des fiches : réponse illisible une fois, puis suite normale",
+      "attendu": "redemandée ; la pile continue, le compteur de 3 passages vides ne monte pas",
+      "piege": false
+    },
+    {
+      "cas": "Boucle des fiches : délai de 70 s dépassé, le serveur lit peut-être encore",
+      "attendu": "pas redemandé aussitôt ; la boucle continue après sa pause, 3 de suite = rouge",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle des empreintes : réponse coupée après que l'appel est parti",
+      "attendu": "jamais rejoué (rejouer cacherait une pièce altérée), robot rouge",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle des empreintes : connexion refusée, l'appel n'est jamais parti",
+      "attendu": "nouvel essai",
+      "piege": false
+    },
+    {
+      "cas": "Retirer des fiches : 500 après envoi",
+      "attendu": "jamais rejoué, rouge",
+      "piege": true
+    },
+    {
+      "cas": "Export du mois : « arrêté à 40 s, à reprendre »",
+      "attendu": "repris tout de suite, 3 fois au plus, au lieu d'attendre la nuit suivante ; sinon rouge",
+      "piege": false
+    },
+    {
+      "cas": "Contrôle des factures : lot illisible",
+      "attendu": "redemandé ; toujours raté = avertissement comme aujourd'hui, la tâche finit avant sa limite de temps",
+      "piege": false
+    },
+    {
+      "cas": "Fiche demandée à la main : panne",
+      "attendu": "rouge, jamais lue comme « rien trouvé »",
+      "piege": true
+    },
+    {
+      "cas": "Voie lente : liste ou lien en 503 puis bon",
+      "attendu": "redemandé, la pièce est lue",
+      "piege": false
+    },
+    {
+      "cas": "Voie lente : pièce refusée par l'IA saturée puis acceptée",
+      "attendu": "même pièce reprise après une pause, sans relire le PDF ni refaire l'OCR ; fiche faite",
+      "piege": false
+    },
+    {
+      "cas": "Voie lente : IA qui refuse toujours",
+      "attendu": "2 reprises par pièce, arrêt après 2 pièces de suite, avertissement sans rouge, temps total respecté",
+      "piege": true
+    },
+    {
+      "cas": "Voie lente : fiche envoyée, réponse perdue en route",
+      "attendu": "pas envoyée deux fois par la reprise ; comptée en erreur, robot rouge",
+      "piege": true
+    },
+    {
+      "cas": "Voie lente : téléchargement OneDrive coupé une fois",
+      "attendu": "nouvel essai avec un lien neuf, puis la pièce est lue",
+      "piege": false
+    },
+    {
+      "cas": "Voie lente : texte d'une pièce avec guillemets, accents et retours à la ligne",
+      "attendu": "arrive au serveur identique, jamais dans l'adresse ni au journal",
+      "piege": true
+    },
+    {
+      "cas": "Alerte du robot : copie du dépôt ratée",
+      "attendu": "l'alerte part quand même par l'appel direct",
+      "piege": true
+    },
+    {
+      "cas": "Export du mois : arrêt à 40 s pendant la lecture des comptes, dit seulement dans « erreurs »",
+      "attendu": "reconnu aussi, repris 3 fois au plus ; toujours arrêté = rouge",
+      "piege": true
+    },
+    {
+      "cas": "Voie lente : temps de la tâche presque écoulé pendant une pause ou un téléchargement",
+      "attendu": "pas de nouvel essai, la suite au passage suivant ; jamais coupée par la limite de temps",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle des factures : lent toute la nuit",
+      "attendu": "s'arrête à 10 minutes avec un avertissement, avant la limite de la tâche",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "redemandée par lire-qg.sh ; encore ratée = compteur ou rouge comme aujourd'hui, jamais un faux vert",
+    "service_sature": "503 redemandé dans un temps total borné ; IA saturée : pause puis même pièce, 2 fois dans la voie lente",
+    "donnee_absente": "réponse sans taux, sans « trouve » ou sans liste = échec dit, jamais zéro ni « rien trouvé »"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot reprise-1 relu « pro » et poussé en recette (4863c236)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git diff des 20 dernières branches le 22/12 à 21 h 05 : aucune ne touche pieces.yml ni robots/"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Chaque appel lu dans api/_home_ops.js et ses modules pour décider s'il peut être rejoué ; aucun nouvel accès ni secret"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Effet double : modes décidés appel par appel ; temps : budget par appel et limites recomptées ; seuil de 100 %, alertes et arrêts inchangés"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : chaque tâche reprend son appel direct ; aucune donnée ni service changés"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a81ed2b6aa7fba8bb",
+    "verdict": "pro",
+    "avis": "Aucun point grave ; 8 moyens et 4 faibles pris avant le code : deux formes d'arrêt de l'export, temps total borné partout, contrôle des factures en écriture, paramètres dans l'adresse pour les envois, délai de 90 s gardé, tests existants adaptés sans les affaiblir."
+  }
+}
