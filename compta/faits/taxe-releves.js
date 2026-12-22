@@ -80,22 +80,24 @@ export function lignesACheval(faits, an, annonces, lecture) {
 
 /**
  * Lignes Abritel des documents rangés (exercice et années voisines) qui ne sont PAS dans le jeu de l'exercice : payées une autre année,
- * sans date de paiement dans un export voisin, ou payées dans l'exercice mais lues seulement dans un export voisin. Une ligne sans date
- * n'est plus gardée quand la même réservation est payée ailleurs (l'export plus récent la remplace).
+ * sans date de paiement dans un export voisin, ou payées dans l'exercice mais lues seulement dans un export voisin ; et (« change ») celles
+ * dont la version la plus récente contredit le jeu (statut, dates, propriété, taxes, déductions). Une ligne sans date n'est laissée de côté
+ * que si la même réservation est payée dans un export strictement plus récent.
  * @param {any} ctx @param {any} jeu
  */
 function paiementsVoisins(ctx, jeu) {
   const { uniques } = lignesUniques(jeu.documents || []), cleDe = (/** @type {any} */ v) => `${v.reference}|${v.date ?? null}|${v.champs.paiement}`;
-  /** @type {Map<string, number>} */ const dansJeu = new Map();
-  for (const x of [...jeu.lignes, ...(jeu.a_prouver || [])]) { const v = jeu.faits[x.fait]; if (v) dansJeu.set(cleDe(v), (dansJeu.get(cleDe(v)) || 0) + 1); }
-  const datees = new Set(uniques.filter(({ v }) => v.date && v.reference).map(({ v }) => v.reference));
-  const lignes = uniques.filter(({ v }) => {
-    const n = dansJeu.get(cleDe(v)) || 0;
-    if (n) { dansJeu.set(cleDe(v), n - 1); return false; }
-    return !!v.date || !datees.has(v.reference);
-  });
-  const manque = [ctx.an - 1, ctx.an + 1].filter((a) => !uniques.some(({ v }) => String(v.date).startsWith(`${a}-`)));
-  return { lignes: lignes.map(({ cle, v }) => ({ cle, v, s: { reference: String(v.reference || ''), arrivee: dateLongue(v.champs.arrivee ?? ''), depart: dateLongue(v.champs.depart ?? '') } })), manque };
+  const dit = (/** @type {any} */ { champs: c }) => JSON.stringify([c.propriete, c.statut, c.arrivee, c.depart, c.lodging_tax_remits || 0, c.impots_retenus || 0, c.taxe_illisible || '']);
+  const dansJeu = parRef([...jeu.lignes, ...(jeu.a_prouver || [])].map((x) => jeu.faits[x.fait]).filter(Boolean).map((v) => ({ reference: cleDe(v), dit: dit(v), deductions: v.champs.deductions, propriete: v.champs.propriete })));
+  const payees = uniques.filter(({ v }) => v.date && v.reference), rang = (/** @type {any} */ e) => String(e.modifie || '');
+  const lignes = [];
+  for (const { cle, v, e } of uniques) {
+    const l = dansJeu.get(cleDe(v)) || [], k = l.findIndex((x) => x.dit === dit(v) && x.deductions === v.champs.deductions);
+    if (l.length) { const [avant] = l.splice(Math.max(k, 0), 1); if (k < 0) lignes.push({ cle, v, change: { propriete: avant.propriete } }); continue; }
+    if (v.date || !payees.some((p) => p.v.reference === v.reference && rang(p.e) > rang(e))) lignes.push({ cle, v, change: null });
+  }
+  const manque = [ctx.an - 1, ctx.an + 1].filter((a) => !(jeu.annees_voisines || []).includes(a) || !uniques.some(({ v }) => String(v.date).startsWith(`${a}-`)));
+  return { lignes: lignes.map(({ cle, v, change }) => ({ cle, v, change, s: { reference: String(v.reference || ''), arrivee: dateLongue(v.champs.arrivee ?? ''), depart: dateLongue(v.champs.depart ?? '') } })), manque };
 }
 
 /**
@@ -107,7 +109,10 @@ export function biensLus(pl, cfg, ctx) {
   const lus = /** @type {Set<string | null>} */ (new Set()), prop = ctx.lecture.proprietes || {}, jeu = cfg.type === 'export' ? ctx.exports[cfg.jeu] : null;
   const deProp = (/** @type {any} */ p) => (Object.hasOwn(prop, String(p)) ? prop[String(p)] : null);
   for (const l of (jeu && jeu.lignes) || []) lus.add(l.bien || null);
-  if (jeu && (jeu.a_prouver || []).length) lus.add(null);
+  for (const x of (jeu && jeu.a_prouver) || []) {
+    const c = ((jeu.faits || {})[x.fait] || {}).champs || {}, s = { arrivee: dateLongue(c.arrivee ?? ''), depart: dateLongue(c.depart ?? '') };
+    if (!jourReel(s.arrivee) || !jourReel(s.depart) || touche(s, ctx.an)) lus.add(deProp(c.propriete));
+  }
   if (jeu && jeu.document) { const c = lignesACheval(jeu.document.faits, ctx.an, jeu.document.annonces, ctx.lecture); if (c.raison) lus.add(null); for (const l of c.lignes) lus.add(l.bien); }
   if (jeu && jeu.documents) for (const { v, s } of paiementsVoisins(ctx, jeu).lignes) if (!jourReel(s.arrivee) || !jourReel(s.depart) || touche(s, ctx.an)) lus.add(deProp(v.champs.propriete));
   if (!cfg.releve) return lus;
@@ -200,8 +205,9 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   }
   // séjour de l'année payé l'année d'avant ou d'après, ou pas encore : absent du jeu de l'exercice, croisé quand même avec le rapport
   const voisins = paiementsVoisins(ctx, jeu);
-  for (const { cle, v, s } of voisins.lignes) {
+  for (const { cle, v, s, change } of voisins.lignes) {
     const autre = ctx.lecture.proprietes || {}, k = String(v.champs.propriete);
+    if (change && [k, String(change.propriete)].some((x) => Object.hasOwn(autre, x) && memeBien(autre[x], b.id))) { doutes.push(`${s.reference || 'ligne sans n°'} (valeurs différentes dans un export plus récent que le jeu de l'exercice)`); continue; }
     if (Object.hasOwn(autre, k) && !memeBien(autre[k], b.id)) continue;
     if (jourReel(s.arrivee) && jourReel(s.depart) && !touche(s, an)) continue;
     const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null, nom = s.reference || 'ligne sans n°';
@@ -285,6 +291,7 @@ export function depuisVersements(b, pl, cfg, ctx) {
   for (const [ref, l] of par) if (!refs.has(ref) && l.some((x) => touche(x, an))) doutes.push(`${ref} (versée, sans séjour au relevé des réservations)`);
   for (const s of ok) {
     const l = par.get(s.reference) || [], x = l[0];
+    if (lus.some((o) => o.reference === s.reference && o.statut !== s.statut)) { doutes.push(`${s.reference} (statuts différents entre deux relevés des réservations)`); continue; }
     if (l.length !== 1 || ok.filter((o) => o.reference === s.reference).length !== 1) { doutes.push(`${s.reference} (${l.length} ligne(s) de versement, une attendue)`); continue; }
     if (x.arrivee !== s.arrivee || x.depart !== s.depart || ecartJours(s.arrivee, s.depart) !== s.nuits) { doutes.push(`${s.reference} (dates ou nuits différentes)`); continue; }
     if (cfg.attendu.type !== x.type || cfg.attendu.statut !== x.statut || cfg.attendu.statut_paiement !== x.statut_paiement || x.devise !== ctx.lecture.devise) { doutes.push(`${s.reference} (type, statut, paiement ou devise hors de la liste)`); continue; }

@@ -343,11 +343,11 @@ test('autre profil Airbnb : séjour à cheval jugé ; versements illisibles ou d
 
 test('Abritel : séjour de l\'année payé l\'année d\'avant ou d\'après, absent du rapport = à prouver ; années voisines non rangées = dit ; rapport de l\'année d\'avant enregistré trop tôt = à prouver', () => {
   const v = (/** @type {string} */ reference, /** @type {string} */ date, /** @type {string} */ arrivee, /** @type {string} */ depart, o = {}) => /** @type {[string, any]} */ ([`v${reference}${date}`, { date, reference, montant: 9000, devise: 'EUR', champs: { propriete: '900', statut: 'Réservée', arrivee, depart, brut: 10000, deductions: 500, paiement: 9000, ...o } }]); // inventé
-  const s = (/** @type {any[]} */ l, avant = AVANT) => juger({ pieces: [piece('taxe-abritel', faitsTaxeAbritel(F(rapport([lab(R1), lab(['900', 'HA-9', '31 décembre 2025', '2 janvier 2026', 2, '6.00'])])))), avant], abritel: { ...jeuAb([J1]), documents: [{ doc: 'd', modifie: null, faits: l }] }, nuits: { jeu: 'n', pieces: [annuel('abritel', '00001', 3, 1)] } }); // inventé
+  const s = (/** @type {any[]} */ l, avant = AVANT, annees_voisines = [2024, 2026]) => juger({ pieces: [piece('taxe-abritel', faitsTaxeAbritel(F(rapport([lab(R1), lab(['900', 'HA-9', '31 décembre 2025', '2 janvier 2026', 2, '6.00'])])))), avant], abritel: { ...jeuAb([J1]), annees_voisines, documents: [{ doc: 'd', modifie: null, faits: l }] }, nuits: { jeu: 'n', pieces: [annuel('abritel', '00001', 3, 1)] } }); // inventé
   const HA9 = v('HA-9', '2026-01-02', '31 décembre 2025', '2 janvier 2026'), HA0 = v('HA-0', '2024-12-31', '30 décembre 2024', '4 janvier 2025');
   const vieux = v('HA-V', '2024-05-02', '1 mai 2024', '3 mai 2024');
   const ok = s([HA9, vieux]); assert.equal(ok.s.statut, 'plateforme', ok.s.raison); assert.equal(ok.s.paiements_non_croises, undefined);
-  assert.match(s([HA9]).s.raison, /paiements de 2024 non rangés/); assert.deepEqual(s([]).s.paiements_non_croises, [2024, 2026]);
+  assert.match(s([HA9]).s.raison, /paiements de 2024 non rangés/); assert.deepEqual(s([]).s.paiements_non_croises, [2024, 2026]); assert.deepEqual(s([HA9, vieux], AVANT, [2024]).s.paiements_non_croises, [2026]);
   assert.match(s([HA9, HA0]).s.raison, /HA-0 \(absente du rapport/);
   assert.match(s([HA9, v('HA-10', '2026-01-02', '30 décembre 2025', '1 janvier 2026')]).s.raison, /HA-10 \(absente du rapport/);
   assert.match(s([v('HA-9', '2026-01-02', '31 décembre 2025', '3 janvier 2026')]).s.raison, /dates différentes/);
@@ -414,6 +414,7 @@ const troisExports = async (/** @type {{ e24?: string[], e25?: string[], e26?: s
 test('Abritel de bout en bout : ligne d\'un export voisin sans date de paiement, ou payée dans l\'exercice et absente de son jeu, jamais oubliée', async () => {
   const r = async (/** @type {any} */ o) => (await troisExports(o)).s[0].raison;
   assert.match(await r({}), /relevé fiscal annuel 2025 absent/, 'témoin : tous les séjours jugés'); // aucun jeu « nuits »
+  assert.equal((await troisExports({})).s[0].paiements_non_croises, undefined, 'années voisines rangées');
   const X = ['HA-X', '30 décembre 2025', '2 janvier 2026'], Y = ['HA-Y', '30 décembre 2024', '4 janvier 2025'];
   assert.match(await r({ e26: [rev([...X, ''])] }), /HA-X \(absente du rapport/);
   assert.match(await r({ e24: [rev([...Y, ''])] }), /HA-Y \(absente du rapport/);
@@ -422,6 +423,15 @@ test('Abritel de bout en bout : ligne d\'un export voisin sans date de paiement,
   // au rapport : jugé, et son 706 dit « paiement non lu » tant qu'il n'est pas payé
   const auRapport = await troisExports({ e26: [rev([...X, ''])], rap: [lab(R1), lab([ '900', ...X, 3, '6.00'])] });
   assert.match(auRapport.s[0].raison, /relevé fiscal annuel 2025 absent/); assert.ok(auRapport.j.a_prouver_706.some((/** @type {any} */ d) => /HA-X : paiement non lu/.test(d.raison)));
+  // sans date, et payée ailleurs : laissée de côté seulement si l'export qui la paie est plus récent
+  assert.match(await r({ e26: [rev([...REV1.slice(0, 3), ''])] }), /relevé fiscal annuel 2025 absent/);
+  for (const o of [{ remis: '3.00' }, { remis: '3.00', statut: 'Annulée' }]) assert.match(await r({ e26: [rev([...REV1.slice(0, 3), ''], o)] }), /HA-1 \(taxe remise/); // inventé
+  assert.match(await r({ e26: [rev([...X, '2 janvier 2026']), rev([...X, ''], { remis: '3.00' })] }), /HA-X \(taxe remise/); // inventé
+  // version plus récente qui contredit le jeu de l'exercice
+  for (const [l, o] of /** @type {[string[], any][]} */ ([[REV1, { remis: '3.00' }], [REV1, { statut: 'Annulée' }], [REV1, { retenus: '2.00' }], [['HA-1', '6 janvier 2025', '12 janvier 2025', '8 janvier 2025'], {}], [['HA-1', '6 janvier 2026', '9 janvier 2026', '8 janvier 2025'], {}], [REV1, { prop: '901' }], [REV1, { prop: '999' }]])) assert.match(await r({ e26: [rev(l, o)] }), /HA-1 \(.*export plus récent/); // inventé
+  assert.match(await r({ e26: [rev(REV1)] }), /relevé fiscal annuel 2025 absent/, 'même ligne redonnée à l\'identique : sans effet');
+  assert.match(await r({ e26: [rev(REV1), rev(REV1)] }), /HA-1 \(payée dans l'année, mais absente du jeu/, 'deux paiements dans l\'export récent, un seul dans le jeu');
+  assert.match(await r({ e26: [rev([...X, '2 janvier 2026'], { statut: 'Annulée', prop: '999' })] }), /HA-X \(payée une autre année ou pas encore/);
   // sans date dans l'export d'avant, payée dans l'exercice : la ligne payée la remplace
   assert.match(await r({ e24: [rev(['HA-1', '6 janvier 2025', '10 janvier 2025', ''])] }), /relevé fiscal annuel 2025 absent/);
 });
@@ -443,7 +453,9 @@ test('Abritel : deux paiements du même n° avec des dates différentes = à pro
   const autre = ['HA-1', '6 janvier 2025', '12 janvier 2025'];
   for (const l of [[J1, autre], [autre, J1]]) assert.match(abri([lab(R1)], l, [3, 1]).s.raison, /HA-1 \(dates différentes entre deux paiements/);
   const envoyee = lab(R1).split(';'); envoyee[12] = '"6.00"'; // inventé
-  assert.match(abri([envoyee.join(';')], [J1], [3, 1]).s.raison, /à reverser par l'exploitant/);
+  assert.match(abri([envoyee.join(';')], [J1], [3, 1]).s.raison, /HA-1 \(taxe à reverser par l'exploitant/);
+  const versee = lab(R1).split(';'); versee[14] = '"6.00"'; // inventé
+  assert.match(abri([versee.join(';')], [J1], [3, 1]).s.raison, /HA-1 \(taxe à reverser par l'exploitant/);
 });
 
 test('séjour lu pour un bien dont la config n\'a pas la plateforme : rapport de taxe, export voisin, séjour Airbnb à cheval, réservations ou versements Booking = dit ; bien inconnu = dit', async () => {
@@ -453,6 +465,9 @@ test('séjour lu pour un bien dont la config n\'a pas la plateforme : rapport de
   assert.match(dit((await troisExports({ e26: [rev(['HA-Z', '30 décembre 2025', '2 janvier 2026', '2 janvier 2026'], { prop: '901' })] })).j, 'b2', 'abritel'), /absente de sa configuration/);
   assert.equal(dit((await troisExports({ e26: [rev(['HA-Z', '3 mai 2026', '4 mai 2026', '4 mai 2026'], { prop: '901' })] })).j, 'b2', 'abritel'), '', 'autre année : sans effet');
   assert.match(dit((await troisExports({ biens: [{ id: 'b9', nuits: { booking: ['999'] } }], rap: [lab(R1), lab(['999', ...Z.slice(1)])] })).j, 'inconnu', 'abritel'), /ne reconnaît pas/);
+  // ligne que le jeu a mise « à prouver » (sans date de paiement) d'un bien sans Abritel en config
+  const doute = await troisExports({ e25: [rev(REV1), rev(['HA-Z', '1 août 2025', '3 août 2025', ''], { prop: '901', remis: '4.00' })] }); // inventé
+  assert.match(dit(doute.j, 'b2', 'abritel'), /absente de sa configuration/);
   const sans = { ...CONFIG, biens: [{ id: 'b1', nuits: { conciergerie: ['x'] } }] };
   assert.match(dit(juger({ airbnb: vraiAi([CHEVAL({ taxe: '0.00' })]) }, 'b1', 'airbnb', sans).j, 'b1', 'airbnb'), /absente de sa configuration/);
   assert.match(dit(juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1]))))] }, 'b1', 'booking', sans).j, 'b1', 'booking'), /absente de sa configuration/);
@@ -465,6 +480,8 @@ test('Booking : séjour de fin d\'année lu seulement au relevé de l\'année d\
   assert.match(s([v(2026, [S9])]).raison, /19 \(0 ligne\(s\) de versement/);
   const ok = s([v(2024, []), v(2026, [S9, S1])], [V1, V2, lbk('19', '30 déc. 2025', '2 janv. 2026', { le: '5 janv. 2026' })]);
   assert.deepEqual([ok.statut, ok.reservations, ok.hors_releve_fiscal, ok.reservations_non_croisees], ['plateforme', 3, ['19'], undefined], ok.raison);
+  assert.match(s([v(2026, [['11', '2025-08-01', '2025-08-03', 2, 'CANCELLED']])]).raison, /11 \(statuts différents/);
+  assert.match(book([S1, S2], [V1, V2.replace('by_booking', 'autre')]).s.raison, /paiement ou devise hors de la liste/);
   assert.match(s([v(2026, [], { illisible: 'x' })]).raison, /2026 illisible/);
   const rien = s([]); assert.equal(rien.statut, 'plateforme'); assert.deepEqual(rien.reservations_non_croisees, [2024, 2026]); assert.match(rien.raison, /réservations de 2024 et 2026 non rangées/);
   const ill = (/** @type {string} */ quoi) => juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1]))), 'b1', quoi === 'v' ? { illisible: 'cassé' } : {})], nuits: { jeu: 'n', pieces: [{ ...sejours([S1]), ...(quoi === 's' ? { illisible: 'cassé' } : {}) }, { ...annuel('booking', '111', 2, 1), ...(quoi === 'a' ? { illisible: 'cassé' } : {}) }] } }, 'b1', 'booking').s;

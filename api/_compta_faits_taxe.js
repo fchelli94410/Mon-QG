@@ -71,7 +71,7 @@ export async function rangerTaxeTva(an, d = {}) {
   const cles = Object.fromEntries(ids.filter((id) => id !== 'taxe-tva').map((id) => [id, actifs[id] ? actifs[id].cle : null]));
   // paiements Abritel des années voisines : un séjour à cheval peut y être payé (absent du jeu de l'exercice)
   /** @type {any[]} */ const voisins = [];
-  for (const id of exportsCfg.filter((x) => x !== 'airbnb')) for (const a of [an - 1, an + 1]) { const v = await faits.jeuActif(id, a); cles[`${id}:${a}`] = v ? v.cle : null; if (v) voisins.push({ id, v }); }
+  for (const id of exportsCfg.filter((x) => x !== 'airbnb')) for (const a of [an - 1, an + 1]) { const v = await faits.jeuActif(id, a); cles[`${id}:${a}`] = v ? v.cle : null; if (v) voisins.push({ id, an: a, v }); }
   // réservations Booking des années voisines : même raison
   /** @type {{ an: number, v: any }[]} */ const nuitsVoisines = [];
   for (const a of [an - 1, an + 1]) { const x = await faits.jeuActif('nuits', a); cles[`nuits:${a}`] = x ? x.cle : null; if (x) nuitsVoisines.push({ an: a, v: x }); }
@@ -97,7 +97,10 @@ export async function rangerTaxeTva(an, d = {}) {
       const c = a.valeur.config || {}, x = docs[0] ? await lire(docs[0]) : null; // export cumulé : le plus récent, premier de la liste
       if (x && x.faits.length) entrees[id].document = { faits: x.faits, annonces: c.annonces || {}, jour: ((c.date_export && new RegExp(c.date_export).exec(String(x.nom || ''))) || [])[1] || null };
       else entrees[id].document_perdu = true;
-    } else entrees[id].documents = await Promise.all([...new Map([...docs, ...voisins.filter((x) => x.id === id).flatMap((x) => x.v.valeur.docs || [])].map((x) => [x.doc, x])).values()].map(lire));
+    } else {
+      entrees[id].annees_voisines = voisins.filter((x) => x.id === id).map((x) => x.an);
+      entrees[id].documents = await Promise.all([...new Map([...docs, ...voisins.filter((x) => x.id === id).flatMap((x) => x.v.valeur.docs || [])].map((x) => [x.doc, x])).values()].map(lire));
+    }
   }
   for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
   // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
