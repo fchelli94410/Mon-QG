@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-32ter-1",
+  "objet": "À-nouveaux comparés au bilan 2033-A de l'exercice précédent",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents a267f46fa6b96097e, a91faae17076b1c7f, a124dbcdfaa5c7d48, ac3b39c55e6493845 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "fcbc5d2a5eafd012474961c3eda34edd99bce9ef",
+  "relu": "8b3555caeec6fbc186f66a34cc2104a70e1b9550",
+  "rapport": "docs/lots/LOT-FCI-32ter-1-relecture.md",
+  "rapport_sha256": "9d03f4ac0f42d0badd455609852f7ac6b20853437654f61fd2e3c04511dbed0e"
+}
