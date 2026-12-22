@@ -34,9 +34,9 @@ test('A-5a-2a2c (GRAVE) : crédit banque avec UN mot distinctif du vendeur, nom 
   assert.ok(banque({ date: '2025-04-20', montant: '1,00', pcg: '467000', libelle: 'VIR RENO' }).a.raisons.includes('remboursement-montant-illisible')); // inventé
   // crédit 20/21 du même bien en banque, sans nom
   assert.ok(banque({ date: '2025-09-20', montant: 500, pcg: '218400', libelle: 'VIR RECU' }).a.raisons.includes('remboursement-possible')); // inventé
-  // hors portée : autre vendeur, ou date au-delà de 60 jours après le 31/12, ou autre exercice
-  for (const x of [{ date: '2025-04-20', montant: 500, pcg: '467000', libelle: 'VIR KRONKO' }, { date: '2026-03-10', montant: 500, pcg: '467000', libelle: 'VIR ZORGLUB' }, // inventé
-    { date: '2024-11-20', montant: 500, pcg: '467000', libelle: 'VIR ZORGLUB' }, { date: '2025-09-20', montant: 500, pcg: '218400', libelle: 'VIR RECU', bien: 'bx' }]) { // inventé
+  // hors portée : autre vendeur d'un autre bien, ou date au-delà de 60 jours après le 31/12, ou autre exercice ; autre bien hors racine 218
+  for (const x of [{ date: '2025-04-20', montant: 500, pcg: '467000', libelle: 'VIR KRONKO', bien: 'bx' }, { date: '2026-03-10', montant: 500, pcg: '467000', libelle: 'VIR ZORGLUB' }, // inventé
+    { date: '2024-11-20', montant: 500, pcg: '467000', libelle: 'VIR ZORGLUB' }, { date: '2025-09-20', montant: 500, pcg: '213400', libelle: 'VIR RECU', bien: 'bx' }]) { // inventé
     assert.equal(banque(x).a.statut, 'prouvee', `${x.libelle} ${x.date}`);
   }
 });
@@ -50,7 +50,9 @@ test('A-5a-2a2c (GRAVE) : crédit FEC partiel « AVOIR ZORGLUB » sur un autre c
     assert.equal(a.statut, 'a-prouver', x.libelle); assert.ok(a.raisons.includes('contre-passation-possible'), `${x.libelle} ${a.raisons}`);
     assert.ok(c2(forcer(acquisitionsLmnp(e), 'f1', {}), { fec: e.fec }).some((y) => y.startsWith('f1')), `contrôle ${x.libelle}`);
   }
-  assert.ok(!credit({ date: '2025-09-01', compte: '218400', libelle: 'AVOIR KRONKO BOURGXYZ', credit: 1000 }).a.raisons.includes('contre-passation-possible')); // inventé
+  assert.ok(!credit({ date: '2025-09-01', compte: '213400', libelle: 'AVOIR KRONKO BOURGXYZ', credit: 1000 }).a.raisons.includes('contre-passation-possible')); // inventé
+  // acquisitions-11 : même racine 218 que l'achat = bloque, même d'un autre bien
+  assert.ok(credit({ date: '2025-09-01', compte: '218400', libelle: 'AVOIR KRONKO BOURGXYZ', credit: 1000 }).a.raisons.includes('contre-passation-possible')); // inventé
 });
 
 test('A-5a-2a2c (GRAVE) : avoir au nom collé ou d\'un seul mot distinctif = avoir-vendeur (même principe)', () => {
@@ -62,10 +64,10 @@ test('A-5a-2a2c (GRAVE) : avoir au nom collé ou d\'un seul mot distinctif = avo
   assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'ZORGLUBRENO', date: '2025-10-20' }] }), 'f1').raisons.includes('avoir-hors-fenetre'));
 });
 
-test('A-5a-2a2c : une seule fonction pour avoirs, remboursements et crédits FEC', () => {
+test('A-5a-2a2c : une seule fonction pour avoirs, remboursements et crédits FEC (acquisitions-11 : mouvementsInverses)', () => {
   const src = readFileSync(new URL('../compta/preuves/acquisitions.js', import.meta.url), 'utf8');
-  const appels = src.match(/creditLieAuVendeur\(/g) || [];
-  assert.ok(appels.length >= 4, `définie une fois, appelée pour avoirs, banque et FEC (${appels.length})`);
+  assert.equal((src.match(/function mouvementsInverses\(/g) || []).length, 1, 'définie une fois');
+  assert.equal((src.match(/mouvementsInverses\(l, /g) || []).length, 2, 'appelée une fois, pour tout achat');
 });
 
 test('A-5a-2a2c (FAIBLE) : lien { ligne, lignes } divergent = paiement-lien-illisible, jamais une des deux prise', () => {

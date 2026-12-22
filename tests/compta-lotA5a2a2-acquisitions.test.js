@@ -163,7 +163,7 @@ test('A-5a-2a2 (23) : terrain prouvé seulement avec l\'acte lu et son paiement 
 
 test('A-5a-2a2 (23) : ligne de banque en immobilisation reliée à aucune acquisition prouvée ; remboursement jamais un achat', () => {
   const lb = [...lignes, { id: 'L2', date: '2025-05-01', montant: -4242, pcg: '218400', type: 'lmnp', libelle: 'CB TRUCMUCHE' }, // inventé
-    { id: 'L3', date: '2025-05-01', montant: 4242, pcg: '218400', type: 'lmnp', libelle: 'REMB' }]; // inventé
+    { id: 'L3', date: '2025-05-01', montant: 4242, pcg: '213400', type: 'lmnp', libelle: 'REMB', bien: 'bx' }]; // inventé : autre bien, autre racine (acquisitions-11)
   const r = acquisitionsLmnp({ ...b2, lignes: lb });
   assert.deepEqual(par(r, 'L2').raisons, ['banque-non-reliee']); assert.equal(par(r, 'L2').montant, 4242); // inventé
   assert.ok(par(r, 'L3').raisons.includes('banque-credit-immobilisation')); assert.equal(par(r, 'L3').montant, -4242); // inventé
@@ -225,7 +225,9 @@ test('A-5a-2a2 relecture (GRAVE 3) : avoir du même vendeur dans la fenêtre = �
   // lot A-5a-2a2b (FAIBLE) : hors de la fenêtre mais dans l'exercice = raison ; d'un autre exercice = rien
   assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, date: '2025-11-30' }] }), 'f1').raisons.includes('avoir-hors-fenetre'), 'hors fenêtre, dans l\'exercice');
   assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, date: '2026-06-30' }] }), 'f1').statut, 'prouvee', 'autre exercice');
-  assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'KRONKO' }] }), 'f1').statut, 'prouvee', 'autre vendeur');
+  // acquisitions-11 (règle de prudence générale) : écarté seulement d'un autre bien lu, sans mot du vendeur
+  assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'KRONKO', bien: 'bx' }] }), 'f1').statut, 'prouvee', 'autre vendeur, autre bien');
+  assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'KRONKO' }] }), 'f1').raisons.includes('avoir-vendeur'), 'autre vendeur, même bien');
 });
 
 test('A-5a-2a2 relecture (MOYEN) : libellé qui nomme deux biens ; remboursement ; contre-passation ; lien banque ET gérant ; bien_du_dossier', () => {
@@ -294,17 +296,18 @@ test('A-5a-2a2b (MOYEN) : avoir sans vendeur ou à nom plus long ; crédit FEC o
     const a = par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: v }] }), 'f1');
     assert.equal(a.statut, 'a-prouver', String(v)); assert.ok(a.raisons.includes('avoir-vendeur-inconnu'), `${v} ${a.raisons}`);
   }
-  assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'KRONKO' }] }), 'f1').statut, 'prouvee', 'autre vendeur');
+  assert.equal(par(acquisitionsLmnp({ ...b2, pieces: [...pieces, { ...av, vendeur: 'KRONKO', bien: 'bx' }] }), 'f1').statut, 'prouvee', 'autre vendeur, autre bien');
   // crédit FEC partiel : même compte ou vendeur dans le libellé
   const cp = (/** @type {any} */ x) => par(acquisitionsLmnp({ ...b2, fec: [...fec, { cle: 'fcp', journal: 'OD', date: '2025-09-01', debit: 0, credit: 1000, ecriture: 'ecp', ...x }] }), 'f1'); // inventé
   assert.ok(cp({ compte: '218420', libelle: 'ANNUL' }).raisons.includes('contre-passation-possible'), 'même compte');
   assert.ok(cp({ compte: '218400', libelle: 'AVOIR ZORGLUB RENO' }).raisons.includes('contre-passation-possible'), 'même vendeur');
-  assert.ok(!cp({ compte: '218400', libelle: 'ANNUL KRONKO' }).raisons.includes('contre-passation-possible'), 'autre compte, autre vendeur');
+  assert.ok(!cp({ compte: '213400', libelle: 'ANNUL KRONKO BOURGXYZ' }).raisons.includes('contre-passation-possible'), 'autre racine, autre vendeur, autre bien');
+  assert.ok(cp({ compte: '218400', libelle: 'ANNUL KRONKO' }).raisons.includes('contre-passation-possible'), 'même racine 218, sans bien (acquisitions-11)');
   // remboursement bancaire partiel : même vendeur ou même compte
   const rb = (/** @type {any} */ x) => par(acquisitionsLmnp({ ...b2, lignes: [...lignes, { id: 'LR', date: '2025-04-20', montant: 5000, type: 'lmnp', bien: 'by', ...x }] }), 'f1'); // inventé
   assert.ok(rb({ pcg: '467000', libelle: 'REMB ZORGLUB RENO' }).raisons.includes('remboursement-possible'), 'même vendeur');
   assert.ok(rb({ pcg: '218420', libelle: 'REMB' }).raisons.includes('remboursement-possible'), 'même compte');
-  assert.ok(!rb({ pcg: '467000', libelle: 'REMB KRONKO' }).raisons.includes('remboursement-possible'), 'autre vendeur');
+  assert.ok(!rb({ pcg: '467000', libelle: 'REMB KRONKO', bien: 'bx' }).raisons.includes('remboursement-possible'), 'autre vendeur, autre bien');
   assert.ok(c2(acquisitionsLmnp(b2), { pieces: [...pieces, av] }).some((x) => x.startsWith('f1')));
 });
 
@@ -340,7 +343,7 @@ test('A-5a-2a2b relecture (GRAVE 2) : remboursement en banque (vendeur ou même 
     assert.ok(a.raisons.includes('remboursement-montant-illisible'), `${m} ${a.raisons}`);
   }
   assert.equal(rb({ pcg: '467000', libelle: 'REMB ZORGLUB RENO', date: '2026-06-20' }).statut, 'prouvee', 'autre exercice, hors fenêtre');
-  assert.equal(rb({ pcg: '467000', libelle: 'REMB KRONKO' }).statut, 'prouvee', 'autre vendeur, autre compte');
+  assert.equal(rb({ pcg: '467000', libelle: 'REMB KRONKO', bien: 'bx' }).statut, 'prouvee', 'autre vendeur, autre compte, autre bien');
 });
 
 test('A-5a-2a2b relecture (GRAVE 3) : aucun mot de moins de 4 lettres ni aucun mot vide n\'est distinctif (vendeur ni bien)', () => {
