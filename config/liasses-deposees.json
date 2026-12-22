@@ -101,7 +101,7 @@
           "bloc_debut": "Pr[êe]t immobilier n°",
           "bloc_pret": "X11AH",
           "document": "attestation LCL des intérêts payés en 2025 (datée du 30/03/2026, rangée dans LMNP25/Le Havre) : deux prêts listés, seul le bloc du prêt de Montévrain (fin de référence du dossier, comme la règle de banque pret-mtv) est lu",
-          "raison": "lot A-19b : attestation en CONTRÔLE (jamais additionnée) : elle ne vaut pas les intérêts des échéances des tableaux de la même banque ; on garde les tableaux (échéances débitées en banque hors assurance = capital + intérêts des tableaux) : « a-prouver » avec la contradiction chiffrée ; c'est la base d'intérêts du cabinet (attestation × part du studio = écritures 661 du FEC)"
+          "raison": "lot A-19b : attestation en CONTRÔLE (jamais additionnée) : elle ne vaut pas les intérêts des échéances des tableaux de la même banque ; on garde les tableaux (contrôle banque : chaque débit − assurance et frais du tableau = capital + intérêts au centime, sinon écart chiffré) : « a-prouver » avec la contradiction chiffrée ; c'est la base d'intérêts du cabinet (attestation × part du studio = écritures 661 du FEC)"
         },
         {
           "pret": "saint-maurice-bred-2022",
