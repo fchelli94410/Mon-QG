@@ -51,7 +51,7 @@ const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pag
 const PASSAGE = process.argv.includes('--passage');
 const { frais: FRAIS, fraisSeuls: FRAIS_SEULS, sauf: SAUF } = optionsPassage(process.argv, PASSAGE); // D198 (pc/seance.mjs)
 const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
-const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null; const BOOKING = bookingDemande(process.argv); // D476
+const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null; const BOOKING = bookingDemande(process.argv); // D477
 
 const CONF = JSON.parse(fs.readFileSync(path.join(ICI, 'sites-factures.json'), 'utf8'));
 const PB = validerConfig(CONF);

@@ -70,7 +70,7 @@ test('D196 : site « parMail » (Booking) jamais ouvert pour télécharger ; cha
   const conf = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8'));
   assert.equal(conf.sites.find((s) => s.id === 'booking').parMail, true);
   const src = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
-  // Seule exception (D476) : Booking nommé à la main ; bookingDemande est testé mode par mode dans tests/site-booking.test.js. Au passage, la page
+  // Seule exception (D477) : Booking nommé à la main ; bookingDemande est testé mode par mode dans tests/site-booking.test.js. Au passage, la page
   // est lue comme avant (contrôle du compte), rien n'est téléchargé.
   const garde = "if (!PASSAGE && s.parMail && !(BOOKING && s.id === 'booking'))";
   assert.equal(src.split(garde).length, 2);
