@@ -41,6 +41,7 @@ export function controlerConfigJournal(c) {
     if (!num(B.compte)) err.push('banque_cabinet.compte : numéro de compte attendu');
     if (!/^[A-Z0-9]{1,6}$/.test(B.journal || '')) err.push('banque_cabinet.journal : code de journal du cabinet attendu');
     if (typeof B.mention !== 'string' || !B.mention.startsWith('Non prouvé : ') || B.mention.length < 60) err.push('banque_cabinet.mention : texte « Non prouvé : … » attendu');
+    if (!Array.isArray(B.exercices) || !B.exercices.length || !B.exercices.every((/** @type {any} */ a) => Number.isInteger(a) && a >= 2000)) err.push('banque_cabinet.exercices : liste d\'années attendue');
     if (B.delai_jours !== undefined && !(Number.isInteger(B.delai_jours) && B.delai_jours >= 0 && B.delai_jours <= 10)) err.push('banque_cabinet.delai_jours : entier de 0 à 10 attendu');
   }
   for (const [id, n] of Object.entries(c.comptes || {})) if (!num(n)) err.push(`comptes.${id} : numéro de compte attendu`);

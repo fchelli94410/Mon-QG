@@ -11,8 +11,8 @@ import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
 
 const MENTION = 'Non prouvé : calculé avec des mouvements repris du grand livre du cabinet, sans relevé. Une égalité ne prouve rien.';
 const CFG = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: { 'b-suivi': '512001' }, journaux: { 'b-suivi': { code: 'BQ1' } },
-  contreparties: { vir: '580000' }, aux_libelle: { alias: { CLIENTX: 'CX' } }, ventes: { client: '411000' },
-  banque_cabinet: { compte: '512009', journal: 'BR', delai_jours: 5, mention: MENTION } };
+  contreparties: { vir: '580000' }, aux_libelle: { alias: { CLIENTX: 'CX', FOURNY: 'FY' } }, ventes: { client: '411000', produits: { CX: '706000' } },
+  banque_cabinet: { exercices: [2030], compte: '512009', journal: 'BR', delai_jours: 5, mention: MENTION } };
 const E = (compte, date, debit, credit, journal = 'BR') => ({ compte, journal, date, debit, credit });
 const GL = [
   E('512009', '2030-01-10', 0, 1000), E('661000', '2030-01-10', 1000, 0), // intérêts débités
@@ -22,10 +22,11 @@ const GL = [
   E('512009', '2030-04-16', 0, 49700), E('580000', '2030-04-16', 49700, 0), // clôture → virement interne
   E('512001', '2030-04-17', 49700, 0, 'CA'), E('580000', '2030-04-17', 0, 49700, 'CA') // autre journal : ignoré
 ];
+const GLJ = { totaux: {}, ecritures: { egaux: ['512009', '661000', 'CX', 'FY', '627000', '580000', '512001'] } };
 const LIGNE_RECUE = { id: 'l1', compte: 'b-suivi', date: '2030-04-17', montant: 49700, libelle: 'VIR', regle: 'vir', statut: 'a-prouver' };
 
-function journal(gl = GL, lignes = [LIGNE_RECUE], fec = true) {
-  const bc = banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: gl });
+function journal(gl = GL, lignes = [LIGNE_RECUE], fec = true, glj = GLJ) {
+  const bc = banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: gl, gl: glj });
   const j = construireJournal({ an: 2030, cfg: CFG, lignes, od: [...bc.od], attendu: lignes.length });
   const statuts = [];
   controlerBanqueCabinet(j, bc, CFG, statuts, fec);
@@ -65,7 +66,7 @@ test('348-3 : pièges : jour non équilibré, compte inconnu, sans jambe banque 
     E('627000', '2030-03-03', 100, 0), E('661000', '2030-03-03', 0, 100)];
   const { bc, statuts } = journal(gl);
   assert.equal(bc.od.length, 5);
-  assert.deepEqual(bc.refus, ['2030-03-01 : jour non équilibré', '2030-03-02 : jambe sur un compte inconnu', '2030-03-03 : aucune jambe au compte de banque']);
+  assert.deepEqual(bc.refus, ['2030-03-01 : jour non équilibré', '2030-03-02 : jambe sur un compte inconnu ou non client', '2030-03-03 : aucune jambe au compte de banque']);
   assert.ok(statuts[0].raison.includes('non repris : 2030-03-01 : jour non équilibré'));
 });
 
@@ -82,8 +83,13 @@ test('348-5 : réception hors délai ou de montant différent → non vérifiée
 });
 
 test('348-6 : grand livre absent → rien repris, raison ; autre exercice ignoré', () => {
-  assert.deepEqual(banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: null }), { od: [], refus: ['grand livre du cabinet non lu'], jours: 0 });
-  assert.equal(banqueCabinet({ an: 2031, cfg: CFG, ecrituresGl: GL }).od.length, 0);
+  assert.deepEqual(banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: null, gl: GLJ }), { od: [], refus: ['grand livre du cabinet non lu'], jours: 0 });
+  assert.deepEqual(banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: GL, gl: null }).refus, ['grand livre du cabinet non lu']);
+  assert.equal(banqueCabinet({ an: 2031, cfg: CFG, ecrituresGl: GL, gl: GLJ }).od.length, 0);
+  // aucun jour repris : pas de mention « calculé avec », pas de contrôles « soldé »
+  const { statuts } = journal([], [LIGNE_RECUE]);
+  assert.ok(statuts[0].raison.startsWith('aucun mouvement repris du grand livre du cabinet'));
+  assert.ok(!statuts[0].raison.includes('Non prouvé : calculé') && !statuts[0].raison.includes('soldé'));
 });
 
 test('348-7 : liasse : journal tout égal à la plaquette, mais banque reprise du cabinet → aucune case « juste », cause précise', () => {
@@ -107,7 +113,7 @@ test('348-7 : liasse : journal tout égal à la plaquette, mais banque reprise d
 
 test('348-8 : config : contrôle de banque_cabinet ; FCI réglée avec la mention', () => {
   assert.deepEqual(controlerConfigJournal({ ...CFG, banque_cabinet: { compte: 'x', journal: 'br', mention: 'court' } }).filter((x) => x.startsWith('banque_cabinet')), [
-    'banque_cabinet.compte : numéro de compte attendu', 'banque_cabinet.journal : code de journal du cabinet attendu', 'banque_cabinet.mention : texte « Non prouvé : … » attendu']);
+    'banque_cabinet.compte : numéro de compte attendu', 'banque_cabinet.journal : code de journal du cabinet attendu', 'banque_cabinet.mention : texte « Non prouvé : … » attendu', 'banque_cabinet.exercices : liste d\'années attendue']);
   const F = journalDe('FCI');
   assert.ok(F.banque_cabinet.mention.startsWith('Non prouvé : '));
   assert.deepEqual(controlerConfigJournal(F), []);
@@ -120,4 +126,25 @@ test('348-9 : ecrituresGlDe lit le grand livre aussi quand seule l\'option banqu
     faitsDuDoc: async () => [['k1', { reference: '512009', date: '2030-01-10', texte_sha: 't1', champs: { etiquette: 'ecriture', journal: 'BR', debit: 0, credit: 1000 } }]] };
   assert.deepEqual(await ecrituresGlDe({ ouverture: { code: 'AN' }, banque_cabinet: CFG.banque_cabinet }, { docs: [D] }, faits), [{ compte: '512009', journal: 'BR', date: '2030-01-10', debit: 0, credit: 1000 }]);
   assert.equal(await ecrituresGlDe({ ouverture: { code: 'AN' } }, { docs: [D] }, faits), null);
+});
+
+import { comparer } from '../compta/faits/journal-entite.js';
+test('348-10 : pièges de la relecture : auxiliaire fournisseur refusé, compte non égal au grand livre refusé, une ligne reçue = une jambe', () => {
+  const four = [E('512009', '2030-05-02', 0, 700), E('FY', '2030-05-02', 700, 0)];
+  assert.deepEqual(banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: [...GL, ...four], gl: GLJ }).refus, ['2030-05-02 : jambe sur un compte inconnu ou non client']);
+  const r = banqueCabinet({ an: 2030, cfg: CFG, ecrituresGl: GL, gl: { totaux: {}, ecritures: { egaux: ['512009', 'CX', '627000', '580000'] } } });
+  assert.deepEqual(r.refus, ['2030-01-10 : compte non égal au total du grand livre (écriture refusée ou en double)', '2030-01-15 : compte non égal au total du grand livre (écriture refusée ou en double)']);
+  // deux jambes de virement interne identiques, une seule ligne reçue
+  const deux = [...GL.filter((x) => x.date !== '2030-04-16'), E('512009', '2030-04-16', 0, 24850), E('580000', '2030-04-16', 24850, 0), E('512009', '2030-04-16', 0, 24850), E('580000', '2030-04-16', 24850, 0)];
+  assert.ok(journal(deux, [{ ...LIGNE_RECUE, montant: 24850 }]).statuts[0].raison.includes('réception sur le compte suivi non vérifiée'));
+});
+
+test('348-11 : comparaison au grand livre : compte touché par la reprise jamais « égal », cause « repris-cabinet »', () => {
+  const { j } = journal();
+  const gl = { totaux: { 512009: { debit: 51000, credit: 51000, solde: 0 }, 661000: { debit: 1000, credit: 1000, solde: 0 }, 101000: { debit: 0, credit: 0, solde: 0 } }, ecritures: { egaux: [] } };
+  const c = comparer(j, gl, CFG);
+  const l = (g) => c.lignes.find((x) => x.gl === g);
+  assert.equal(l('512009').egal, false); assert.equal(l('512009').cause, 'repris-cabinet');
+  assert.equal(l('661000').egal, false); assert.equal(l('661000').cause, 'repris-cabinet');
+  assert.equal(l('101000').egal, true);
 });
