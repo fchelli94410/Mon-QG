@@ -17,7 +17,8 @@
 //    à-nouveau (acquisitions.ressemble_a_nouveau) = journal-ouverture-absent, aucun journal choisi ; quote-part non fournie =
 //    quote-part-non-fournie ; ligne 20/21 au débit et au crédit = ligne-debit-et-credit ; terrain : SOMME des débits 211 du bien
 //    comparée à acte × part ; entrées lues une seule fois (copie figée : accesseur ou Proxy = entree-illisible) ;
-//  - lot A-5a-2a1b (2e relecture) : bien lu seulement si le libellé contient son id, son nom complet ou son nom court en mots entiers
+//  - lot A-5a-2a1b (2e relecture) : bien lu (depuis le lot A-5a-6 : libellé de la ligne ET des autres lignes de la même écriture, voir
+//    plus bas) seulement si le libellé contient son id, son nom complet ou son nom court en mots entiers
 //    consécutifs, et seulement si ce nom a un mot distinctif (3 caractères ou plus, une lettre, ni mot de métier MOTS_METIER, ni mot
 //    vide MOTS_VIDES de compta/preuves/joindre.js) ; FEC prouvé complet exigé (fecComplet === true, sinon fec-non-complet, comme
 //    compta/preuves/cessions.js) ; ligne d'un journal non déclaré d'ouverture dont le code ou le libellé ressemble à un à-nouveau =
@@ -27,8 +28,8 @@
 //    totaux, terrain, plans), puis vérifie les invariants (liste fermée, terrain non amorti, durée sourcée) ;
 //  - lot A-5a-2a2, « prouvee » seulement sans aucune raison de l'inventaire et par : UNE facture (types_facture) au même montant au
 //    centime, datée dans la fenêtre, TOUS les mots du nom de son vendeur dans le libellé dont un distinctif (règle unique de
-//    compta/preuves/ecarts.js › motDuVendeurDans), candidate d'une seule acquisition, montant vérifié ; bien = celui du libellé, sinon
-//    celui de la facture RETENUE (jamais d'un devis ni d'un autre document), bien de la facture inconnu = bien-inconnu ; UN seul lien
+//    compta/preuves/ecarts.js › motDuVendeurDans), candidate d'une seule acquisition, montant vérifié ; bien = celui de la ligne
+//    (libellé, et depuis le lot A-5a-6 l'écriture), sinon celui de la facture RETENUE (jamais d'un devis ni d'un autre document), bien de la facture inconnu = bien-inconnu ; UN seul lien
 //    de paiement pour la facture ; payée au centime : lignes de banque = débits LMNP hors 108 du même bien, datés dans
 //    paiement_fenetre_jours, somme signée = −montant, aucune ligne présente dans liens (ou un acte) pour une autre pièce ; ou faits d'un
 //    gérant payés en entier dont la somme = la somme des pièces qui partagent ces faits, au centime. Terrain : lignes de l'acte.
@@ -75,6 +76,8 @@
 //  - lot A-5a-6 (acquisitions-18) : bien d'une ligne du FEC lu par UNE fonction (acquisitions-biens.js › lecteurBienFec) : libellé ET autres
 //    lignes de la même écriture (journal + n°), en mots entiers ; abréviations St/Ste = Saint/Sainte des deux côtés (abreviations_noms) ;
 //    plusieurs biens = inconnu ; aucun montant ni proximité. Intitulé du compte (CompteLib) non lu : le lecteur fec-v1 ne le range pas.
+//    Correction de la 1re relecture : écriture récapitulative (dates, dates de pièce ou PieceRef différentes) = rien propagé ; un crédit
+//    n'est ÉCARTÉ des mouvements inverses que par le bien de SON libellé (BF.seul) ; vendeur collé cherché aussi St/Ste développés.
 import { createRequire } from 'node:module';
 import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
@@ -223,9 +226,10 @@ const distinctifsVendeur = (v, B, cfg) => new Set(motsVendeur(v, cfg).filter((m)
 /** mot distinctif du vendeur de la facture (4 lettres au moins) dans un texte, y compris collé à autre chose : recherche en
  * sous-chaîne dans le texte net sans espaces (« VIR ZORGLUBSAS », « ZORGLUB123 ») ; sans facture : false (correction de la 1re relecture
  * du lot A-5a-2a2c, règle de prudence générale) @param {any} texte @param {any} facture @param {any} B @param {any} cfg */
-const vendeurColleDans = (texte, facture, B, cfg) => { if (!facture) return false; const t = net(texte).replace(/ /g, '');
-  // lot A-5a-2a2d (FAIBLE) : nom tronqué, les 5 premières lettres d'un mot distinctif suffisent (« VIR ZORGL »)
-  return [...distinctifsVendeur(facture.vendeur, B, cfg)].some((m) => t.includes(m.slice(0, 5))); };
+const vendeurColleDans = (texte, facture, B, cfg) => { if (!facture) return false; const ts = [net(texte), B.developpe(texte)].map((x) => x.replace(/ /g, ''));
+  // lot A-5a-2a2d (FAIBLE) : nom tronqué, les 5 premières lettres d'un mot distinctif suffisent (« VIR ZORGL ») ; lot A-5a-6 (FAIBLE) :
+  // texte lu tel quel ET St/Ste développés (jamais moins trouvé)
+  return [...distinctifsVendeur(facture.vendeur, B, cfg)].some((m) => ts.some((t) => t.includes(m.slice(0, 5)))); };
 /** même compte ou sous-compte 20/21 que l'achat : même racine à 3 chiffres @param {any} c @param {any} compte @param {any} cfg */
 const memeRacine = (c, compte, cfg) => commence(c, cfg.comptes_immobilisation) && String(c).slice(0, 3) === String(compte).slice(0, 3);
 /** mots d'un vendeur cherchés pour le double passage : mots courts compris, ni mot vide, ni mot de métier, ni nom d'un bien (MOYEN)
@@ -371,11 +375,11 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
       r.add(R('remboursement-gerant-possible'));
     }
     for (const c of [...F.credits, ...F.charges.filter((/** @type {any} */ x) => x.credit - x.debit > 0)]) {
-      if (porte(c.date) && !ecarte(BF(c), c.libelle, c.compte)) r.add(R('contre-passation-possible'));
+      if (porte(c.date) && !ecarte(BF.seul(c), c.libelle, c.compte)) r.add(R('contre-passation-possible'));
     }
     // lot A-5a-2a2e (MOYEN) : crédit FEC 758 ou 775 (comptes_credit_vendeur) au nom du vendeur = lié, même règle d'écart
     for (const c of F.exercice.filter((/** @type {any} */ x) => commence(x.compte, MI.comptes_credit_vendeur) && x.credit - x.debit > 0)) {
-      if (porte(c.date) && vendeur(c.libelle) && !ecarte(BF(c), c.libelle, c.compte)) r.add(R('contre-passation-possible'));
+      if (porte(c.date) && vendeur(c.libelle) && !ecarte(BF.seul(c), c.libelle, c.compte)) r.add(R('contre-passation-possible'));
     }
     for (const p of ps) {
       if (!(cfg.types_avoir.includes(p.type) || (typeof p.montant === 'number' && p.montant < 0)) || !porte(p.date) || ecarte(B.idDe(bienPiece(p)), p.vendeur, null)) continue;

@@ -5,6 +5,8 @@
 //    un texte est lu tel quel ET abréviations développées : les biens nommés sont la réunion (deux biens = bien inconnu, plus prudent).
 //  - lecteurBienFec : bien d'une ligne du FEC = biens nommés par son libellé ET par les autres lignes de la MÊME écriture (journal + n°,
 //    acquisitions.bien_ecriture_source) ; un seul bien = ce bien ; aucun ou plusieurs = inconnu. Jamais par montant ni par proximité.
+//    Correction de la 1re relecture : écriture récapitulative (dates, dates de pièce ou PieceRef différentes) = rien propagé (M2) ;
+//    lire.seul = libellé seul, pour ÉCARTER un mouvement inverse (M1).
 import { pasVendeurDe } from './ecarts.js';
 
 /** texte net (déjà passé par net) dont chaque mot abrégé est développé (mot entier) @param {string} t @param {Record<string, string>} ab */
@@ -39,20 +41,29 @@ export function lesBiens(biens, { net, distinctif, abreviations }) {
 
 /**
  * Lecteur du bien d'une ligne du FEC : libellé + autres lignes de la même écriture.
+ * Correction de la 1re relecture du lot A-5a-6 (M2) : écriture récapitulative (ses lignes n'ont pas toutes la même date d'écriture, la même
+ * date de pièce et la même PieceRef) : aucun bien propagé entre ses lignes, bien lu sur le libellé de la ligne seule.
+ * (M1) lire.seul(l) : bien lu sur le SEUL libellé de la ligne (sert à écarter un mouvement inverse, jamais l'écriture).
  * @param {any[]} lignes lignes du FEC de l'exercice (hors ouverture) @param {any} B lesBiens @param {(l: any) => string | null} cleEcriture
- * @returns {{ (l: any): string | null, nommes: (l: any) => string[] }}
+ * @returns {{ (l: any): string | null, nommes: (l: any) => string[], seul: (l: any) => string | null }}
  */
 export function lecteurBienFec(lignes, B, cleEcriture) {
   /** @type {Map<string, Set<string>>} */ const parEcriture = new Map();
+  /** @type {Map<string, Set<string>>} */ const pieces = new Map();
   for (const l of Array.isArray(lignes) ? lignes : []) {
     const k = l ? cleEcriture(l) : null;
     if (!k) continue;
     const s = parEcriture.get(k) || new Set();
     for (const id of B.nommes(l.libelle)) s.add(id);
     parEcriture.set(k, s);
+    const p = pieces.get(k) || new Set();
+    p.add(JSON.stringify([l.date ?? null, l.piece_date ?? null, l.piece_ref ?? null]));
+    pieces.set(k, p);
   }
   const nommes = (/** @type {any} */ l) => { const k = l ? cleEcriture(l) : null;
-    return [...new Set([...B.nommes(l && l.libelle), ...(k ? [...(parEcriture.get(k) || [])] : [])])]; };
+    const deLEcriture = k && (pieces.get(k) || new Set()).size === 1 ? [...(parEcriture.get(k) || [])] : [];
+    return [...new Set([...B.nommes(l && l.libelle), ...deLEcriture])]; };
   const lire = (/** @type {any} */ l) => { const t = nommes(l); return t.length === 1 ? t[0] : null; };
-  return Object.assign(lire, { nommes });
+  const seul = (/** @type {any} */ l) => B.duLibelle(l && l.libelle);
+  return Object.assign(lire, { nommes, seul });
 }

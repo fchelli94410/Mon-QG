@@ -12,6 +12,8 @@ import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 const req = createRequire(import.meta.url);
 /** @type {{ racine: string, fec: { dossier: string, motif: string, archives?: { dossier: string, motif: string, source: string }[] }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
 export const INTERMEDIAIRES = req('../config/intermediaires.json');
+/** SIREN de l'activité LMNP (config/plan-comptable-lmnp.json › siren ; null = non écrit) : FEC des archives (lot A-5a-6, G1) */
+const SIREN_LMNP = req('../config/plan-comptable-lmnp.json').siren ?? null;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 
 /** dossier d'année d'une source : <racine>/LMNP<aa>/<dossier> */
@@ -137,25 +139,40 @@ export async function telechargerPieceBien(/** @type {string} */ at, /** @type {
   return { nom: meta.name, octets, empreinte: crypto.createHash('sha256').update(octets).digest('hex') };
 }
 
+/** FEC ambigu (lot A-5a-6, G1) : erreur bloquante rendue par rangerFec (ok: false, jamais « absent ») */
+export class FecAmbigu extends Error {}
 /**
- * FEC du cabinet de l'année, rangé dans <racine>/<fec.dossier> (motif de config/intermediaires.json, {an} = année), le plus
- * récent par nom s'il y en a plusieurs. Jamais lu dans le dépôt public (règle 11).
- * @param {string} at @param {number} an
- */
-/** FEC de l'exercice rangé dans OneDrive (le plus récent s'il y en a plusieurs), sans le télécharger ; null s'il est absent */
-/**
- * FEC du cabinet de l'exercice an : dossier des échanges (fec.dossier, fec.motif), sinon (lot A-5a-6) les dossiers d'archive déclarés
- * (fec.archives : dossier, motif, source), dans l'ordre ; le plus récent par nom du premier dossier qui en a un ; null si aucun.
- * @param {string} at @param {number} an @param {{ lister?: typeof enfants }} [d]
+ * FEC du cabinet de l'exercice an. Dossier des échanges (fec.dossier, fec.motif : nom préfixé de la date de rangement) : le plus récent par
+ * nom. Sinon (lot A-5a-6) les dossiers d'archive déclarés (fec.archives), dans l'ordre ; correction de la 1re relecture (G1) : dans une
+ * archive, aucun choix « par nom » : SIREN lu dans le nom normé (<SIREN>FEC<AAAAMMJJ>, LPF art. A47 A-1) ; plusieurs SIREN, ou SIREN
+ * différent de celui de la config (config/plan-comptable-lmnp.json › siren, jamais écrit dans le code), ou plusieurs contenus différents
+ * (empreinte sha256 des octets ; copies identiques = un seul candidat, le premier par nom) = erreur bloquante (FecAmbigu), rien choisi.
+ * Limite : SIREN absent de la config (null) et un seul candidat = accepté (rien ne prouve alors l'entité ; rangerFec refuse toute ligne
+ * hors de l'exercice). Jamais lu dans le dépôt public (règle 11). Rend { id, nom, modifie, octets? } ou null si aucun.
+ * @param {string} at @param {number} an @param {{ lister?: typeof enfants, telecharger?: typeof telechargerItem, siren?: string | null }} [d]
+ * @returns {Promise<{ nom: string, id: string, modifie?: string, octets?: Buffer } | null>}
  */
 export async function choisirFec(at, an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const lister = d.lister || enfants;
-  const lieux = [{ dossier: INTERMEDIAIRES.fec.dossier, motif: INTERMEDIAIRES.fec.motif }, ...(INTERMEDIAIRES.fec.archives || [])];
-  for (const x of lieux) {
+  const ech = INTERMEDIAIRES.fec, re0 = new RegExp(ech.motif.replace('{an}', String(an)));
+  const l0 = (await lister(at, `${INTERMEDIAIRES.racine}/${ech.dossier}`)).filter((f) => re0.test(f.nom)).sort((f, g) => f.nom.localeCompare(g.nom));
+  if (l0.length) return l0[l0.length - 1];
+  const attendu = d.siren !== undefined ? d.siren : SIREN_LMNP;
+  for (const x of INTERMEDIAIRES.fec.archives || []) {
     const re = new RegExp(x.motif.replace('{an}', String(an)));
-    const l = (await lister(at, `${INTERMEDIAIRES.racine}/${x.dossier}`)).filter((f) => re.test(f.nom)).sort((f, g) => f.nom.localeCompare(g.nom));
-    if (l.length) return l[l.length - 1];
+    const l = (await lister(at, `${INTERMEDIAIRES.racine}/${x.dossier}`)).filter((f) => re.test(f.nom)).sort((f, g) => (f.nom < g.nom ? -1 : f.nom > g.nom ? 1 : 0));
+    if (!l.length) continue;
+    const sirens = new Set(l.map((f) => (/(\d{9})FEC\d{8}/.exec(f.nom) || [])[1] || null));
+    if (sirens.size !== 1 || sirens.has(null)) throw new FecAmbigu('FEC de plusieurs SIREN (ou SIREN illisible) pour l\'année dans l\'archive : rien rangé');
+    if (attendu != null && !sirens.has(String(attendu))) throw new FecAmbigu('FEC de l\'archive d\'un autre SIREN que celui de la configuration : rien rangé');
+    if (l.length === 1) return l[0];
+    const telecharger = d.telecharger || telechargerItem;
+    const lus = [];
+    for (const f of l) { const octets = await telecharger(at, f.id); lus.push({ ...f, octets, sha: crypto.createHash('sha256').update(octets).digest('hex') }); }
+    if (new Set(lus.map((f) => f.sha)).size !== 1) throw new FecAmbigu('plusieurs FEC de contenu différent pour l\'année dans l\'archive : rien rangé');
+    const { sha: _s, ...premier } = lus[0];
+    return premier;
   }
   return null;
 }
@@ -166,9 +183,10 @@ export async function telechargerItem(/** @type {string} */ at, /** @type {strin
   return Buffer.from(await r.arrayBuffer());
 }
 export async function telechargerFec(/** @type {string} */ at, /** @type {number} */ an) {
-  const f = await choisirFec(at, an);
+  let f;
+  try { f = await choisirFec(at, an); } catch (x) { if (x instanceof FecAmbigu) return { ok: false, erreur: x.message }; throw x; }
   if (!f) return { ok: false, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
-  const octets = await telechargerItem(at, f.id);
+  const octets = f.octets || await telechargerItem(at, f.id);
   return { ok: true, nom: f.nom, empreinte: crypto.createHash('sha256').update(octets).digest('hex'), contenu: octets.toString('base64') };
 }
 

@@ -8,7 +8,7 @@
       {
         "dossier": "Documents comptables/archiveLMNP",
         "motif": "^(\\d{4}-\\d\\d-\\d\\d - )?\\d{9}FEC{an}1231( - .*)?\\.txt$",
-        "source": "Lot A-5a-6 (22/12/2026) : FEC des exercices passés rangés par Franck dans <racine>/Documents comptables/archiveLMNP sous le nom normé du FEC (SIREN, « FEC », date de clôture AAAAMMJJ : LPF art. A47 A-1), préfixé de la date de rangement et suffixé de l'étiquette du rangement ; exercice civil (clôture au 31/12). Lu seulement si le dossier des échanges comptables n'a aucun FEC de l'année ; le plus récent par nom s'il y en a plusieurs. Le FEC 2024 y est (inventaire hors dépôt inventaire-a5a6.md : clôture 2024 = à-nouveaux du FEC 2025 au centime, vérifié le 22/12/2026)."
+        "source": "Lot A-5a-6 (22/12/2026) : FEC des exercices passés rangés par Franck dans <racine>/Documents comptables/archiveLMNP sous le nom normé du FEC (SIREN, « FEC », date de clôture AAAAMMJJ : LPF art. A47 A-1), préfixé de la date de rangement et suffixé de l'étiquette du rangement ; exercice civil (clôture au 31/12). Lu seulement si le dossier des échanges comptables n'a aucun FEC de l'année. Correction de la 1re relecture (G1) : jamais « le plus récent par nom » ; SIREN lu dans le nom normé ; plusieurs SIREN, SIREN différent de config/plan-comptable-lmnp.json › siren (s'il y est écrit), ou plusieurs contenus différents (empreinte sha256) = erreur bloquante, rien rangé ; copies identiques = un seul candidat. Limite : siren null dans la config et un seul fichier = accepté sans preuve de l'entité (toute ligne hors de l'exercice reste refusée). Le FEC 2024 y est (inventaire hors dépôt inventaire-a5a6.md : clôture 2024 = à-nouveaux du FEC 2025 au centime, vérifié le 22/12/2026)."
       }
     ]
   },
