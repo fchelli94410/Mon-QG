@@ -1,0 +1,4 @@
+{
+  "relais": "https://anhlphraaqccbymctahl.supabase.co/functions/v1/sauvegarde",
+  "tables_vides_admises": ["qg_dossiers", "qg_mails_suivis"]
+}

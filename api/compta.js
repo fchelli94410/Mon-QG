@@ -14,6 +14,7 @@
 //   GET  ?op=piecesbiens&an=AAAA       pièces des biens (étape 5, config/intermediaires.json › piecesBiens), dossiers LMNP<aa> et LMNP<aa+1>
 //   GET  ?op=piecebien&id=ITEM[&partie=N] une pièce d'un bien (base64, parts de 3 Mo, 30 Mo au plus) et son empreinte
 //   GET  ?op=fec&an=AAAA               FEC du cabinet de l'année (base64), rangé dans OneDrive
+//   &lien=1 (ops pdf, piece, piecebien, fec) : lot onedrive-direct, lien temporaire OneDrive, taille et empreinte au lieu du contenu
 //   POST ?op=liassejuge&an=AAAA       lot 28 : liasse déposée (juge) servie au robot « Classement », page 2033-B rangée en base
 //                                      lot 29 : &doc=plaquette|precedente|accuse (pages 2033-A à D, 39 C, annexes ; 39 C de l'an dernier ; accusé de dépôt)
 //                                      lot 30 : &doc=pret&pret=ID (tableau d'amortissement d'un prêt, texte rangé dans base-juge-prets)
@@ -142,13 +143,18 @@ export default async function handler(req, res) {
     if (op === 'releves') return send(res, 200, await j.listerReleves(at, Number(u.get('an')), String(u.get('entite') || 'LMNP'))); // lot FCI-30 : entité des comptes suivis
     if (op === 'pieces') return send(res, 200, await im.listerPieces(at, Number(u.get('an'))));
     if (op === 'piecesbiens') return send(res, 200, await im.listerPiecesBiens(at, Number(u.get('an'))));
+    // lot onedrive-direct (22/12/2026) : &lien=1 (ops pdf, piece, piecebien, fec) = mêmes contrôles, puis le lien temporaire OneDrive, sa taille
+    // et son empreinte au lieu du contenu ; le robot prend le fichier lui-même (compta/preuves/fichier-direct.js)
+    const lien = u.get('lien') === '1';
+    const parLien = (/** @type {any} */ p) => send(res, 200, { ok: true, nom: p.nom, ...(p.fichier ? { fichier: p.fichier } : {}), lien: p.lien, taille: p.taille, quickXor: p.quickXor });
     if (op === 'piecebien') {
-      const p = await im.telechargerPieceBien(at, String(u.get('id') || ''));
+      const p = await im.telechargerPieceBien(at, String(u.get('id') || ''), lien);
+      if (lien) return parLien(p);
       // parts de 3 Mo (réponse Vercel limitée à 4,5 Mo) ; l'empreinte est celle de la pièce entière
       const { decouper } = await import('./_compta_mails.js');
       try { return send(res, 200, { nom: p.nom, ...decouper(p.octets, Number(u.get('partie') || 0)) }); } catch { return send(res, 400, { ok: false, erreur: 'part inexistante' }); }
     }
-    if (op === 'fec') return send(res, 200, await im.telechargerFec(at, Number(u.get('an'))));
+    if (op === 'fec') return send(res, 200, await im.telechargerFec(at, Number(u.get('an')), lien));
     // lot 28 : liasse déposée (juge) : PDF servi au robot « Classement », page 2033-B (-layout) rangée en base
     if (op === 'liassejuge' && req.method === 'POST') {
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
@@ -181,7 +187,8 @@ export default async function handler(req, res) {
     // action 39 (21/12/2026) : avis d'impôt de l'exercice en faits (texte envoyé par le robot « Journal de banque ») ; comptes seulement
     if (op === 'avisfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_avis.js')).rangerAvis(at, Number(u.get('an')), await corps(req), { sorte: String(u.get('sorte') || 'avis') }));
     if (op === 'piece') {
-      const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''));
+      const p = await im.telechargerPiece(at, String(u.get('source') || ''), String(u.get('id') || ''), lien);
+      if (lien) return parLien(p);
       return send(res, 200, { ok: true, nom: p.nom, empreinte: p.empreinte, contenu: p.octets.toString('base64') });
     }
     if (op === 'pdf') {
@@ -193,7 +200,8 @@ export default async function handler(req, res) {
       // lot FCI-31c-2a : dossier « {an} » = exercice demandé (&an=AAAA obligatoire), sous-dossiers d'un niveau si l'entrée le dit
       const anPdf = Number(u.get('an'));
       if (dc && /\{an\}/.test(String(dc.dossier || '')) && !(Number.isInteger(anPdf) && anPdf >= 2000)) return send(res, 400, { ok: false, erreur: 'année illisible' });
-      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, dc && md ? md.dossierEntree(dc, anPdf) : null, !!(dc && dc.sousDossiers)); // lot Chelsy-35 : copie d'un relevé
+      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, dc && md ? md.dossierEntree(dc, anPdf) : null, !!(dc && dc.sousDossiers), lien); // lot Chelsy-35 : copie d'un relevé
+      if (lien) return parLien(p);
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
     }
     if (op === 'charger' && req.method === 'POST') {

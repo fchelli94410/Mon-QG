@@ -474,6 +474,14 @@ export function controlerVentes(cfg) {
     if (!codes.has(a)) err.push(`ventes.produits.${a} : auxiliaire absent de aux_libelle.alias`);
     if (!num(c)) err.push(`ventes.produits.${a} : numéro de compte attendu`);
   }
+  // lot ventes-tup-1 : nom d'une société absorbée par un client → code de ce client, pour les factures datées de « depuis » ou après
+  const dansTable = Object.keys((cfg.aux_libelle && cfg.aux_libelle.alias) || {});
+  for (const [n, x] of Object.entries(V.clients_repris || {})) {
+    if (n.trim().length < 3 || n !== n.toUpperCase() || dansTable.some((a) => a.includes(n) || n.includes(a))) err.push(`ventes.clients_repris.${n} : nom en majuscules, absent de aux_libelle.alias`);
+    if (!x || (V.produits || {})[x.code] === undefined) err.push(`ventes.clients_repris.${n} : code absent de ventes.produits`);
+    const d = String((x && x.depuis) || ''), j = new Date(`${d}T00:00:00Z`);
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || Number.isNaN(j.getTime()) || j.toISOString().slice(0, 10) !== d) err.push(`ventes.clients_repris.${n} : date « depuis » attendue`);
+  }
   return err;
 }
 
@@ -489,6 +497,7 @@ const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de 
  * Lot FCI-B3-78a-3b : TVA de chaque facture écrite virée de l'attente à la TVA collectée à chaque encaissement relié (CGI art.
  * 269-2-c), montant en cumul arrondi au centime ; statuts (a) ligne non reliée, (b) reliée sans VE, (c) à-nouveau d'attente ou FEC
  * absent, (d) facture non soldée par des lignes reliées, (e) encaissé > TTC.
+ * Lot ventes-tup-1 : client imprimé = société absorbée par un client (ventes.clients_repris) : code de ce client ; ventes seulement.
  * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[], lignes?: any[], fecAbsent?: boolean }} o
  */
 function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lignes = [], fecAbsent = false }) {
@@ -508,13 +517,15 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   for (const m of ventes.manques || []) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `factures émises : ${m}`, comptes: tous });
   const alias = (cfg.aux_libelle && cfg.aux_libelle.alias) || {};
   const clients = Object.fromEntries(Object.entries(alias).filter(([, c]) => P[c] !== undefined));
-  const fs = /** @type {any[]} */ (ventes.factures || []).filter((f) => String(f.date || '').slice(0, 4) === String(an));
-  if (!fs.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
+  const fs = /** @type {any[]} */ (ventes.factures || []).filter((f) => String(f.date || f.annee || '').slice(0, 4) === String(an)); // sans date certaine : son année (lot ventes-portee-1)
+  if (!fs.some((f) => f.date)) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
   const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   /** @type {any[]} */ const ecrites = [];
   for (const f of fs) {
-    const noms = aliasTrouves(f.client, clients), codes = [...new Set(noms.map((x) => clients[x]))];
-    if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
+    const dateF = String(f.date || `${f.annee}-01-01`);
+    const repris = Object.fromEntries(Object.entries(V.clients_repris || {}).filter(([, x]) => x.depuis <= dateF).map(([n, x]) => [n, x.code]));
+    const noms = aliasTrouves(f.client, clients), codes = [...new Set([...noms.map((x) => clients[x]), ...aliasTrouves(f.client, repris).map((x) => repris[x])])];
+    if (f.aProuver || !f.date) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver || 'vente : date de la facture non certaine', comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
     if (codes.length !== 1) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: `vente : client non relié (${codes.length ? 'plusieurs clients' : 'aucun client'} de la configuration dans le client imprimé)`, comptes: tous }); continue; }
     if (![f.ttc, f.ht, f.tva].every(Number.isInteger) || f.ht + f.tva !== f.ttc) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: 'vente : montants de la facture non lus', comptes: tous }); continue; }
     const aux = codes[0], produit = String(P[aux]);
@@ -524,7 +535,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
     ecrites.push(f);
     od.push({ journal: V.journal, date: f.date, piece: f.numero, lib: `Facture ${f.numero}`, source: `vente-${f.numero}`, statut: 'prouve',
       lignes: [
-        { compte: String(V.client), aux, auxLib: noms.find((x) => clients[x] === aux), debit: f.ttc, credit: 0, statut: 'prouve', preuve, lettrage: f.numero },
+        { compte: String(V.client), aux, auxLib: noms.find((x) => clients[x] === aux) || Object.keys(clients).find((x) => clients[x] === aux), debit: f.ttc, credit: 0, statut: 'prouve', preuve, lettrage: f.numero },
         { compte: produit, debit: 0, credit: f.ht, statut: libOk ? 'prouve' : 'a-prouver', ...(libOk ? { preuve } : { raison: 'vente : nom du client absent du libellé du compte au grand livre du cabinet' }) },
         ...(f.tva ? [{ compte: String(V.tva_attente), debit: 0, credit: f.tva, statut: 'prouve', preuve }] : [])
       ] });

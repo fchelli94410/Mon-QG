@@ -3,11 +3,16 @@
 # imprimés au centime, enchaînement, 01/01 → 31/12) et compare la base au relevé (juge rejouable). « charger » ajoute les relevés
 # jugés justes qui manquent (ajout seul). Journal public : aucun montant, aucun libellé (dépôt public).
 name: Journal de banque (compta)
+# 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
+run-name: ${{ github.workflow }}${{ inputs.entite && inputs.entite != 'LMNP' && format(' · {0}', inputs.entite) || '' }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.charger == 'oui' && ' · charge' || '' }}${{ inputs.date && ' · essai' || '' }}
 on:
   schedule:
     - cron: '40 5 * * *' # chaque nuit : juge rejouable de l'année écrite dans config/annees-jugees.json (lecture seule)
   workflow_dispatch:
     inputs:
+      comparer:
+        description: 'lot onedrive-direct : nombre de fichiers par opération pris aussi par l’ancienne voie, pour comparer (vide = 0)'
+        required: false
       an:
         description: 'année à juger (vide = celle de config/annees-jugees.json)'
         required: false
@@ -48,6 +53,8 @@ jobs:
           AN: ${{ steps.annee.outputs.an }}
           CHARGER: ${{ inputs.charger == 'oui' && '--charger' || '' }}
           ENTITE: ${{ inputs.entite }}
+          VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
+          COMPARER_FICHIERS: ${{ inputs.comparer }}
         run: node compta/preuves/charger.mjs --an="$AN" ${ENTITE:+--entite="$ENTITE"} $CHARGER
       - name: Pièces et journal en partie double d'une entité (lot C1)
         if: always() && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'

@@ -14,7 +14,10 @@ import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
 
 // verdicts-2 (lot A-16) : champs ajoutés pour le jeu « classement » : montant_ocr et biens (reliee), domaines (reliee, perso),
 // contrepartie (annule) ; un seul calcul : le classement lit ces champs, jamais les pièces
-export const VERSION_VERDICTS = 'verdicts-2';
+// verdicts-3 (lot A26c) : les lignes classées « lmnp » sont jugées aussi (règle 4 : document ET banque)
+export const VERSION_VERDICTS = 'verdicts-3';
+/** types de ligne jugés : pièce attendue, et charge ou recette classée LMNP par sa règle (lot A26c) */
+export const TYPES_JUGES = ['piece', 'lmnp'];
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
 export const ANNULE_J = 10;
 /** mots qui ne désignent pas un marchand (carte, prélèvement, virement…) */
@@ -45,9 +48,9 @@ export function jugerLignes(lignes, liens, pieces) {
     && (() => { const [d, c] = l.montant < 0 ? [l, m] : [m, l]; const j = jour(c.date) - jour(d.date); return j >= 0 && j <= ANNULE_J; })()
     && marchand(m) === marchand(l)));
   // relecture 1 (MOYEN) : une ligne « pièce attendue » illisible a aussi son verdict
-  const illisibles = (lignes || []).filter((l) => l && l.type === 'piece' && !lisible(l))
+  const illisibles = (lignes || []).filter((l) => l && TYPES_JUGES.includes(String(l.type)) && !lisible(l))
     .map((l) => ({ ligne: String(l.id ?? ''), verdict: 'a-prouver', raison: 'montant ou date de la ligne illisible', pieces: [] }));
-  const verdicts = ls.filter((l) => l.type === 'piece').map((l) => {
+  const verdicts = ls.filter((l) => TYPES_JUGES.includes(String(l.type))).map((l) => {
     const ps = versLigne.get(l.id) || [];
     if (ps.length) {
       const cles = ps.map((p) => p.cle), autres = ps.filter((p) => p.domaine !== 'lmnp');

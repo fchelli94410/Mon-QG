@@ -28,7 +28,7 @@
 - Outil Mon QG nouveau invisible dans une session déjà ouverte (liste chargée à l'ouverture) : le faire appeler par un nouveau fil, ou passer par le robot ; ne jamais rester bloqué.
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
-- Vercel est PAYANT (formule Pro depuis le 04/12/2026, crédit de 20 $ par mois inclus, le reste facturé à l'usage) : chaque construction coûte. Ne jamais écrire « Vercel gratuit ».
+- Vercel est GRATUIT (Hobby) depuis le 22/12/2026, décision de Franck : 0 €. Limites par 30 jours : 4 h de calcul et 10 Go envoyés par les fonctions ; au-delà, l'appli est mise en pause. Donc aucun gros fichier ni lecture en masse par l'appli : relais Supabase (sauvegarde) ou lien direct OneDrive. Ne jamais reprendre une formule payante sans son accord.
 - Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h (22/12/2026, `scripts/cadence.mjs`) : la recette attend l'heure et regroupe les lots prêts ; l'heure de départ est au journal du passage. Recette verte = en ligne, sauf « Documents et tests seulement ».
 - Panne en ligne : écrire la ligne « Urgence: <raison> » dans un commit du correctif, il part dès ses tests réussis. Jamais pour un lot ordinaire.
 - Documents, tests, fiches, scripts seulement : Vercel ne construit rien (réglage « Ignored Build Step » du projet mon-qg), sauf les trois documents que l'appli lit en ligne : `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, `docs/PROMPT-CADRAGE-COMPTA.md`. Seule la branche main se construit.

@@ -206,7 +206,9 @@
       "correspondance": { "411000": "41", "401000": "40", "627100": "627501", "767100": "767300" },
       "comparer_aux": ["411000", "401000"],
       "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "UP MY FACTORY": "CUP", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
-      "ventes": { "journal": "VE", "journal_tva": "OD", "regles": ["fci-ventes"], "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUP": "706005", "CSYLOLAB": "706006" } },
+      "ventes": { "journal": "VE", "journal_tva": "OD", "regles": ["fci-ventes"], "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUP": "706005", "CSYLOLAB": "706006" },
+        "_clients_repris": "Lot ventes-tup-1 (22/12/2026) : société absorbée par un client (transmission universelle de patrimoine, C. civ. art. 1844-5 al. 3) : décision de l'associé unique du 07/10/2024, publiée le 16/10/2024 (synthèse du guichet unique du 17/01/2025). La créance est due par le client absorbant au paiement et à la clôture, quelle que soit la date d'effet (30 jours après la publication, ou 01/02/2025 selon un mail) : date exacte à prouver. « depuis » = périmètre choisi (exercice 2025), pas la date d'effet. Factures émises seulement : ni banque, ni fournisseurs, ni à-nouveaux.",
+        "clients_repris": { "STIMLOG": { "code": "CALTED", "depuis": "2025-01-01" } } },
       "compte_libelle": [
         { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
         { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },
