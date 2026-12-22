@@ -3,7 +3,8 @@
 // donnees-publiques.connues.json (des nombres, jamais les valeurs) et ne peut que baisser. Les montants et les noms de config/
 // relèvent de l'action 72. Un échec dit le fichier, la ligne et le genre, JAMAIS la valeur : le journal de la recette est public.
 // Limites dites : la recette passe après l'envoi de la branche (déjà publique) ; une valeur remplacée par une autre dans un fichier
-// listé, une donnée ajoutée puis retirée, un message de commit, une image et un numéro collé commençant par 01 à 05 ne sont pas vus :
+// listé, une donnée ajoutée puis retirée, un message de commit, une image, un téléphone collé hors 06 et 07, une carte
+// de 16 chiffres collés sans le mot « carte » ne sont pas vus :
 // la relecture de chaque lot les cherche.
 // Après une correction : `node tests/donnees-publiques.test.js --maj` (refuse d'augmenter la liste).
 import test from 'node:test';
@@ -31,14 +32,15 @@ const LONGUEUR_IBAN = { FR: 27, MC: 27, DE: 22, NL: 18, BE: 16, LU: 20, ES: 24, 
 /** Entre deux groupes : espace (tous genres), point, tiret, barre ; deux au plus. */
 const S = '[ \\t.\\-/\\u00a0\\u202f\\u2011]{0,2}';
 /** Pas collé à un autre nombre ni à un mot ; « Tél.06… » et « ,06… » sont vus. */
-const AVANT = '(?<![A-Za-z0-9_+]|\\d[.,/-])', APRES = '(?![A-Za-z0-9_]|[.,/-]\\d)';
+const AVANT = '(?<![A-Za-z0-9_+]|\\d[.-])', APRES = '(?![A-Za-z0-9_]|[.-]\\d)';
 
 const GENRES = [
   // sans séparateur : 06 et 07 seulement (une référence de 10 chiffres commence souvent par 01 à 05)
   ['telephone', new RegExp(`${AVANT}(?:(?:\\+|00)33${S}(?:\\(0\\))?${S}[1-9](?:${S}\\d){8}|0[1-9]([ \\t.\\-/\\u00a0\\u202f\\u2011]{1,2})\\d\\d(?:\\1\\d\\d){3}|0[67]\\d{8})${APRES}`, 'g'),
     (v) => !telInvente('0' + chiffres(v).slice(-9))],
-  ['iban', new RegExp(`(?<![A-Za-z0-9])(?:IBAN)?(?:${Object.keys(LONGUEUR_IBAN).join('|')})\\d{2}(?:${S}[A-Z0-9]){12,30}`, 'gi'), (v) => {
-    const s = alnum(v).replace(/^IBAN/, ''), x = s.slice(0, LONGUEUR_IBAN[s.slice(0, 2)]);
+  // regard en avant : un n° de TVA ou un ICS « FR… » juste avant n'avale pas l'IBAN qui suit
+  ['iban', new RegExp(`(?<![A-Za-z0-9])(?:IBAN)?(?=((?:${Object.keys(LONGUEUR_IBAN).join('|')})\\d{2}(?:${S}[A-Z0-9]){12,30}))`, 'gi'), (v) => {
+    const s = alnum(v), x = s.slice(0, LONGUEUR_IBAN[s.slice(0, 2)]);
     return x.length === LONGUEUR_IBAN[s.slice(0, 2)] && mod97(x.slice(4) + x.slice(0, 4)) === 1 && !IBAN_EXEMPLES.has(x);
   }],
   ['rib', new RegExp(`(?<!\\d)\\d{5}${S}\\d{5}${S}\\d{11}${S}\\d{2}(?!\\d)`, 'g'), (v) => {
@@ -52,7 +54,7 @@ const GENRES = [
     const s = alnum(v), n = s.slice(0, 13).replace('2A', '19').replace('2B', '18');
     return 97 - Number(BigInt(n) % 97n) === Number(s.slice(13));
   }],
-  ['secret', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY|sk-(?:ant|proj)-[\w-]{20,}|[sr]k_live_\w{16,}|whsec_\w{20,}|AIza[\w-]{35}|ya29\.[\w-]{20,}|\b1\/\/0[\w-]{30,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{40,}|AKIA[0-9A-Z]{16}|sbp_[a-f0-9]{40}|sb_secret_[\w-]{20,}|ntn_[A-Za-z0-9]{40,}|\bsecret_[A-Za-z0-9]{40,}|GOCSPX-[\w-]{20,}|xox[abprs]-[\w-]{20,}|xapp-[\w-]{20,}|eyJ[\w-]{15,}\.eyJ[\w-]{15,}\.[\w-]{20,}|\bpostgres(?:ql)?:\/\/[^\s:/@]+:(?!\$|\[|<)[^\s@/]{6,}@/g, () => true]
+  ['secret', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY|sk-(?:ant|proj)-[\w-]{20,}|[sr]k_live_\w{16,}|whsec_\w{20,}|AIza[\w-]{35}|ya29\.[\w-]{20,}|\b1\/\/0[\w-]{30,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{40,}|AKIA[0-9A-Z]{16}|sbp_[a-f0-9]{40}|sb_secret_[\w-]{20,}|ntn_[A-Za-z0-9]{40,}|\bsecret_[A-Za-z0-9]{40,}|GOCSPX-[\w-]{20,}|xox[abprs]-[\w-]{20,}|xapp-[\w-]{20,}|eyJ[\w-]{15,2000}\.eyJ[\w-]{15,2000}\.[\w-]{20,}|\bpostgres(?:ql)?:\/\/[^\s:/@]+:(?!\$|\[|<)[^\s@/]{6,}@/g, () => true]
 ];
 /** Document ou relevé : jamais suivi en clair. Sortie : tests/donnees-inventees/ (contenu inventé) ou <nom>.enc (chiffré par le
  *  workflow chiffrer-donnees-test.yml). Icônes de l'appli : dessins, pas des documents. */
@@ -73,7 +75,7 @@ export function relever(nom, contenu) {
   const vus = DOCUMENT.test(nom) && !HORS_DOCUMENT.test(nom) ? [{ genre: 'document', ligne: 0 }] : [];
   const texte = nom.replace(/\n/g, ' ') + '\n' + (enTexte(contenu) ?? '');
   for (const [genre, re, vrai] of /** @type {[string, RegExp, (v:string)=>boolean][]} */ (GENRES)) {
-    for (const m of texte.matchAll(re)) if (vrai(m[0])) vus.push({ genre, ligne: texte.slice(0, m.index).split('\n').length - 1 });
+    for (const m of texte.matchAll(re)) if (vrai(m[1] && m[1].length > 9 ? m[1] : m[0])) vus.push({ genre, ligne: texte.slice(0, m.index).split('\n').length - 1 });
   }
   return vus;
 }
@@ -116,10 +118,10 @@ test('action 52 : le relevé voit chaque genre, sous plusieurs écritures (valeu
   const voit = (genre, textes) => { for (const t of textes) assert.ok(g(t).includes(genre), `${genre} non vu : ${t}`); };
   const tel = ['6', '51', '87', '42', '13'], colle = tel.join('');
   const zero = [' ', '.', '-', '/', '\t', '  ', '\u00a0', '\u2011'].map((s) => `x 0${tel.join(s)} y`);
-  voit('telephone', [...zero, `x 0${colle}`, `Tél.0${colle}`, `a,0${colle},b`, `["a","0${colle}"]`, `Nom\\n0${tel.join(' ')}\\nParis`, `+33 ${tel.join(' ')}`, `+33${colle}`, `+33 6 ${colle.slice(1)}`, `0033${colle}`, `+33 (0)${tel.join(' ')}`]);
+  voit('telephone', [...zero, `x 0${colle}`, `Tél.0${colle}`, `a,0${colle},b`, `["a","0${colle}"]`, `Nom\\n0${tel.join(' ')}\\nParis`, `+33 ${tel.join(' ')}`, `+33${colle}`, `+33 6 ${colle.slice(1)}`, `0033${colle}`, `+33 (0)${tel.join(' ')}`, `12,0${colle}`, `0${colle},07`, `0${colle}/07`]);
   const bban = '18206' + '00041' + '65123456789' + '43'; let k = 2; while (mod97(bban + 'FR' + String(k).padStart(2, '0')) !== 1) k++;
   const i = 'FR' + String(k).padStart(2, '0') + bban, i4 = (s) => i.replace(/(.{4})/g, `$1${s}`);
-  voit('iban', [i, i4(' '), i4('.'), i4('-'), i4('  '), i.toLowerCase(), 'IBAN' + i, `iban\\n${i}`, `${i} TOTAL`]);
+  voit('iban', [i, i4(' '), i4('.'), i4('-'), i4('  '), i.toLowerCase(), 'IBAN' + i, `iban\\n${i}`, `${i} TOTAL`, `TVA FR12345678901 IBAN ${i}`, `FR12ZZZ123456 ${i4(' ')}`]);
   let cle = 0; while ((89 * 18206 + 15 * 41 + 3 * 65123456789 + cle) % 97) cle++;
   voit('rib', ['', ' ', '-', '.', '/', '  '].map((s) => ['18206', '00041', '65123456789', String(cle).padStart(2, '0')].join(s)));
   const luhnise = (p) => p + [...'0123456789'].find((c) => luhn(p + c));
