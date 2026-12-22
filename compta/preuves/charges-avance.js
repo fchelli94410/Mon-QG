@@ -17,6 +17,9 @@ const PARTS = req('../../config/classement.json').quotesParts || {};
 const COMPTE = '486', NON_CALCULES = ['401', '408'];
 /** réserves d'un montant retenu : règle citée ailleurs, montant de la pièce égal au débit entier de la banque ; toute autre raison l'écarte */
 const ADMISES = ['definition-source-non-lue', 'prorata-source-non-lue', 'montant-non-verifie'];
+/** période en toutes lettres (« 1er décembre au 31 décembre ») : vue, jamais lue */
+const EN_LETTRES = /\d{1,2}(?:er)?\s+(MOIS)\.?\s*(?:\d{4}\s*)?(?:jusqu['’]au|au|à|-|–)\s*\d{1,2}(?:er)?\s+(MOIS)/.source
+  .replaceAll('MOIS', '?:janv(?:ier)?|f[ée]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?');
 export const VERSION_CHARGES_AVANCE = 'charges-avance-1';
 const jour = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`) / 864e5;
 const colle = (/** @type {any} */ x) => net(x).replace(/ /g, '');
@@ -90,6 +93,7 @@ export function chargesAvance({ an, fec, journauxOuverture, pieces, liens, ligne
     else if (p.date > fin) rs.push('datée après la clôture : ni 486 ni 408 calculé');
     else if (!dansAn) rs.push('datée avant l’exercice');
     if (x.raison) rs.push(x.raison);
+    else if (new RegExp(EN_LETTRES, 'i').test(String(x.texte))) rs.push('période absente : écrite en toutes lettres, non lue');
     else if (ps === null) rs.push('période illisible');
     else if (!ps.length) { if (dansAn) { compter(sansPeriode, p); continue; } rs.push('période absente'); }
     else if (ps.every((y) => y.au <= fin)) { if (dansAn) { compter(finies, p); continue; } } else if (!une) rs.push('plusieurs périodes');
