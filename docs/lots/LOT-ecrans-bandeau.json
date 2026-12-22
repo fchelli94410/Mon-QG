@@ -1,0 +1,49 @@
+{
+  "lot": "ecrans-bandeau",
+  "objet": "Bandeau « Anciens chiffres, non prouvés » sur Mes comptes, FCI et Chelsy ; coches vertes de contrôle retirées",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agents Sonnet indépendants (2 relectures)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "98e76a2499587db3210a5ab07c79a0148e8d83dc",
+  "relu": "29d73f4a1857ccf93d59c1fa527f8f923ceb0ab4",
+  "rapport": "docs/lots/LOT-ecrans-bandeau-relecture.md",
+  "rapport_sha256": "5bb812404788f4fde34a1701eee1dcbdb9b6bc4af502a850c18d15cc5f3efe62",
+  "fin": {
+    "points": [
+      {
+        "demande": "Les pages /comptes, /fci et /chelsy montrent d'anciens résultats sans le bandeau « Anciens chiffres, non prouvés » (public/comptes.html, public/societe.html) : mets le bandeau",
+        "fait": true,
+        "preuve": "tests/plan-reconstruction.test.js (toutes les pages sauf exceptions listées) ; rendu Chromium de /comptes, /fci et /chelsy à 320, 390 et 1440 px"
+      },
+      {
+        "demande": "/fci affiche une coche verte (public/societe.js:89) : retire la coche verte tant que ce n'est pas prouvé",
+        "fait": true,
+        "preuve": "public/societe.js : phrase sans coche, « ce n'est pas une preuve par la banque et les pièces » ; test sur les coches"
+      },
+      {
+        "demande": "étends le test qui ne contrôle que 4 pages",
+        "fait": true,
+        "preuve": "Test étendu de 4 pages à toutes les pages de public/, avec liste d'exceptions et leur raison"
+      },
+      {
+        "demande": "Ne touche à aucun calcul",
+        "fait": true,
+        "preuve": "Seuls public/, un titre de config, les tests et la doc changent ; suite complète à 0 échec ; relecteur : aucun calcul changé"
+      },
+      {
+        "demande": "coches vertes à traiter aussi dans public/liasse-is.js:42 et 49 (« Tous les contrôles passent », onglet Déclaration de /fci et /chelsy)",
+        "fait": true,
+        "preuve": "public/liasse-is.js : plus de coche verte, « ne pas déclarer avec » ; test de l'écran rendu dans tests/audit-10-0412.test.js"
+      },
+      {
+        "demande": "public/feuille.js:13 et 17 (« Signée » : regarde d'abord ce que ça veut dire, garde-la si c'est un fait prouvé)",
+        "fait": true,
+        "preuve": "« Signée le » = signature enregistrée par le serveur : gardée ; coche de la ligne banque retirée"
+      }
+    ],
+    "tests": "Suite complète en trois parts : 0 échec",
+    "retour_arriere": "git revert du lot ; aucune donnée écrite",
+    "controle_en_ligne": "Après mise en ligne : /comptes, /fci et /chelsy portent le bandeau, aucune coche verte de contrôle"
+  }
+}

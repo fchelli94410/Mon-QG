@@ -76,17 +76,17 @@
 
   function vueClose() {
     const a = d.anClos, civile = a.fiscal && a.fiscal.mecenat != null; // société civile : réduction mécénat ; sinon pertes à reporter
-    const points = a.points.map((p) => `<div class="point${p.ok ? ' fait' : ''}"><b>${esc(p.titre)}</b><br><span class="sous">${esc(p.detail)}</span>${p.action ? `<br><span>➜ ${esc(p.action)}</span>` : ''}</div>`).join('');
+    const points = a.points.map((p) => `<div class="point${p.ok ? ' neutre' : ''}"><b>${esc(p.titre)}</b><br><span class="sous">${esc(p.detail)}</span>${p.action ? `<br><span>➜ ${esc(p.action)}</span>` : ''}</div>`).join('');
     const ligne = (l) => `<tr><td>${esc(l.libelle)}</td><td>${l.dette ? '−' : ''}${eur(l.montant)}</td></tr>`;
     return `${alerteOneDrive(d)}<div class="resume">
       <div class="tuile" style="--c:var(${a.resultat < 0 ? '--manque' : '--ok'})"><div class="nb">${eur(a.resultat)}</div><div class="nom">${a.resultat < 0 ? 'Perte' : 'Bénéfice'} ${anC()}</div></div>
       <div class="tuile" style="--c:var(--venir)"><div class="nb">${eur(a.fiscal.resultat)}</div><div class="nom">Résultat pour l’impôt</div></div>
       <div class="tuile" style="--c:var(--ok)"><div class="nb">${eur(a.fiscal.impot)}</div><div class="nom">Impôt sur les sociétés</div></div>
       ${civile ? `<div class="tuile" style="--c:var(--verif)"><div class="nb">${eur(a.fiscal.mecenat)}</div><div class="nom">Réduction mécénat à récupérer</div></div>` : `<div class="tuile" style="--c:var(--verif)"><div class="nb">${eur(a.deficitsFin)}</div><div class="nom">Pertes à reporter</div></div>`}</div>
-      <section class="bloc"><h2>Points vérifiés</h2>${points}</section>
+      <section class="bloc"><h2>Points contrôlés sur les anciens chiffres</h2>${points}</section>
       <section class="bloc"><h2>Charges ${anC()}</h2>${tableau(a.charges, 'Total des charges', a.totalCharges)}</section>
       <section class="bloc"><h2>Produits ${anC()}</h2>${tableau(a.produits, 'Total des produits', a.totalProduits)}
-      <p class="sous">${a.controleOk && a.controleFiscal ? `✅ Les totaux redonnent exactement ${a.resultat < 0 ? 'la perte' : 'le bénéfice'} et le résultat fiscal du bilan.` : '❌ Écart avec le bilan : à vérifier.'} Source : bilan ${anC()} du cabinet (dossier des bilans dans OneDrive).</p></section>
+      <p class="sous">${a.controleOk && a.controleFiscal ? `Les totaux redonnent ${a.resultat < 0 ? 'la perte' : 'le bénéfice'} et le résultat fiscal du bilan du cabinet : ce n’est pas une preuve par la banque et les pièces.` : '❌ Écart avec le bilan : à vérifier.'} Source : bilan ${anC()} du cabinet (dossier des bilans dans OneDrive).</p></section>
       <section class="bloc"><h2>Argent et dettes au 31/12/${anC()}</h2><table class="calcul"><tbody>
       ${(a.argent || []).map(ligne).join('')}</tbody></table></section>`;
   }
