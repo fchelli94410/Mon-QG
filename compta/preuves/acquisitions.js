@@ -63,7 +63,7 @@ import { METIERS } from './gerants.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-11';
+export const VERSION_ACQUISITIONS = 'acquisitions-12';
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
 /** raison de la liste fermée (repérée par le test config ↔ code) @param {string} x */
@@ -220,7 +220,8 @@ const distinctifsVendeur = (v, B, cfg) => new Set(motsVendeur(v, cfg).filter((m)
  * sous-chaîne dans le texte net sans espaces (« VIR ZORGLUBSAS », « ZORGLUB123 ») ; sans facture : false (correction de la 1re relecture
  * du lot A-5a-2a2c, règle de prudence générale) @param {any} texte @param {any} facture @param {any} B @param {any} cfg */
 const vendeurColleDans = (texte, facture, B, cfg) => { if (!facture) return false; const t = net(texte).replace(/ /g, '');
-  return [...distinctifsVendeur(facture.vendeur, B, cfg)].some((m) => t.includes(m)); };
+  // lot A-5a-2a2d (FAIBLE) : nom tronqué, les 5 premières lettres d'un mot distinctif suffisent (« VIR ZORGL »)
+  return [...distinctifsVendeur(facture.vendeur, B, cfg)].some((m) => t.includes(m.slice(0, 5))); };
 /** même compte ou sous-compte 20/21 que l'achat : même racine à 3 chiffres @param {any} c @param {any} compte @param {any} cfg */
 const memeRacine = (c, compte, cfg) => commence(c, cfg.comptes_immobilisation) && String(c).slice(0, 3) === String(compte).slice(0, 3);
 /** mots d'un vendeur cherchés pour le double passage : mots courts compris, ni mot vide, ni mot de métier, ni nom d'un bien (MOYEN)
@@ -313,34 +314,52 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     }); };
   const estFacture = (/** @type {any} */ p) => cfg.types_facture.includes(p.type);
   const MI = cfg.mouvements_inverses;
+  /** motifs des plateformes : banque.libelle des intermédiaires au sens crédit marqués plateforme, lus dans leur config (jamais en dur) */
+  const PL = MI.motifs_loyer.plateformes;
+  const plateformes = (req(`../../${PL.fichier}`).sources || [])
+    .filter((/** @type {any} */ s) => String(s.intermediaire || '').includes(PL.intermediaire_contient) && s.banque && s.banque.sens === PL.banque_sens && typeof s.banque.libelle === 'string')
+    .map((/** @type {any} */ s) => new RegExp(s.banque.libelle, 'i'));
+  /** loyer ou recette de location (lot A-5a-2a2d, GRAVE) : libellé non vide qui porte une plateforme ou un mot de location, aucun mot
+   * d'annulation ou de remboursement, montant différent de l'achat et de la facture @param {any} t @param {any} m @param {number} achat @param {any} facture */
+  const loyer = (t, m, achat, facture) => { const n = net(t);
+    return typeof t === 'string' && n !== '' && (plateformes.some((x) => x.test(n)) || MI.motifs_loyer.mots.some((/** @type {string} */ x) => n.includes(x)))
+      && !MI.mots_annulation.some((/** @type {string} */ x) => n.includes(x)) && Math.abs(m) !== achat && !(facture && Math.abs(m) === Math.abs(facture.montant)); };
   /**
    * RÈGLE DE PRUDENCE GÉNÉRALE (correction de la 1re relecture « non » du lot A-5a-2a2c ; remplace les cas épars des lots A-5a-2a2 à
    * A-5a-2a2c) : un achat n'est « prouvee » que si AUCUN mouvement inverse n'est possiblement lié. Mouvement inverse : ligne de banque
    * au crédit (ou au montant illisible), fait de gérant au crédit ou négatif, crédit FEC d'un compte 20/21 ou de charge, avoir (type
    * avoir ou montant négatif, tout domaine) ; daté de la date de la facture (sinon de l'achat) moins fenetre_jours jusqu'à fenetre_jours
    * après le 31/12, ou non daté. Écarté SEULEMENT s'il porte un bien lu DIFFÉRENT de celui de l'achat ET aucun mot distinctif du vendeur,
-   * même collé, ET hors de la racine 20/21 de l'achat ; loyers et recettes du même bien classés en produits (mouvements_inverses) écartés
-   * s'ils ne portent aucun mot du vendeur. Raison selon la source.
+   * même collé, ET hors de la racine 20/21 de l'achat, ET ne nomme pas le bien de l'achat (lot A-5a-2a2d) ; loyers et recettes du même
+   * bien classés en produits (mouvements_inverses) écartés s'ils ne portent aucun mot du vendeur ET un motif de loyer, aucun mot
+   * d'annulation, un montant différent de l'achat et de la facture (lot A-5a-2a2d) ; totaux du gérant jamais. Raison selon la source.
    * @param {any} l @param {any} facture @param {string | null} bien @param {any} F @returns {string[]}
    */
   function mouvementsInverses(l, facture, bien, F) {
     const debut = facture && dateOk(facture.date) ? facture.date : l.date;
     const porte = (/** @type {any} */ d) => !dateOk(d) || (ecartJ(debut, d) >= -cfg.fenetre_jours && ecartJ(`${an}-12-31`, d) <= cfg.fenetre_jours);
     const vendeur = (/** @type {any} */ t) => vendeurColleDans(t, facture, B, cfg);
-    const ecarte = (/** @type {any} */ bm, /** @type {any} */ t, /** @type {any} */ c) => !!bien && !!bm && bm !== bien && !vendeur(t) && !memeRacine(c, l.compte, cfg);
-    const produit = (/** @type {any} */ bm, /** @type {any} */ t, /** @type {boolean} */ classe) => classe && !!bien && bm === bien && !vendeur(t);
+    // lot A-5a-2a2d (MOYEN) : un texte qui nomme le bien de l'achat n'est jamais écarté, même classé sur un autre bien
+    const ecarte = (/** @type {any} */ bm, /** @type {any} */ t, /** @type {any} */ c) => !!bien && !!bm && bm !== bien && !vendeur(t) && !memeRacine(c, l.compte, cfg)
+      && !B.nommes(t).includes(bien);
+    const achat = l.debit - l.credit;
+    const produit = (/** @type {any} */ bm, /** @type {any} */ t, /** @type {boolean} */ classe, /** @type {any} */ m) => classe && !!bien && bm === bien && !vendeur(t)
+      && loyer(t, m, achat, facture);
     /** @type {Set<string>} */ const r = new Set();
     for (const b of lignes || []) {
       if (!b || !porte(b.date)) continue;
       const m = montantLu(b.montant), bm = B.idDe(b.bien);
-      if ((m != null && m <= 0) || ecarte(bm, b.libelle, b.pcg) || produit(bm, b.libelle, m != null && commence(b.pcg, MI.produits_comptes))) continue;
+      if ((m != null && m <= 0) || ecarte(bm, b.libelle, b.pcg) || produit(bm, b.libelle, m != null && commence(b.pcg, MI.produits_comptes), m)) continue;
       r.add(m == null ? R('remboursement-montant-illisible') : R('remboursement-possible'));
     }
     for (const g of lignesGerant || []) {
-      if (!g || !porte(g.date)) continue;
+      // lot A-5a-2a2d (MOYEN) : totaux du compte rendu (classes de totaux du lecteur gerant.js) jamais des mouvements
+      if (!g || !porte(g.date) || MI.classes_totaux_gerant.includes(g.classe)) continue;
       const m = Number.isSafeInteger(g.montant) ? g.montant : null, bm = B.idDe(g.bien);
-      if ((m != null && m >= 0 && !(m > 0 && g.sens === 'credit')) || ecarte(bm, g.libelle, null)
-        || produit(bm, g.libelle, m != null && m > 0 && MI.produits_classes_gerant.includes(g.classe))) continue;
+      // positif : inverse au crédit ; hors débit et crédit (absent, detail, memoire) seulement au nom du vendeur (FAIBLE)
+      const inverse = m == null || m < 0 || (m > 0 && (g.sens === 'credit' || (g.sens !== 'debit' && vendeur(g.libelle))));
+      if (!inverse || ecarte(bm, g.libelle, null)
+        || produit(bm, g.libelle, m != null && m > 0 && MI.produits_classes_gerant.includes(g.classe), m)) continue;
       r.add(R('remboursement-gerant-possible'));
     }
     for (const c of [...F.credits, ...F.charges.filter((/** @type {any} */ x) => x.credit - x.debit > 0)]) {
