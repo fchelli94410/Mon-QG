@@ -192,7 +192,7 @@ export function champsStatuts(r) {
 // lignes = refus ; un montant légitime d'une autre résolution (conventions) = refus.
 const MOIS = { JANVIER: 1, FEVRIER: 2, MARS: 3, AVRIL: 4, MAI: 5, JUIN: 6, JUILLET: 7, AOUT: 8, SEPTEMBRE: 9, OCTOBRE: 10, NOVEMBRE: 11, DECEMBRE: 12 };
 const sansAccents = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-/** « 1 234,56 » → centimes */
+/** montant imprimé « milliers séparés par des espaces, virgule, deux décimales » → centimes */
 const centimes = (/** @type {string} */ s) => { const [e, c] = s.replace(/[ .]/g, '').split(','); return Number(e) * 100 + Number(c); };
 const MT = String.raw`(\d{1,3}(?: \d{3})*,\d\d)`;
 const TITRE = /^(premiere|deuxieme|seconde|troisieme|quatrieme|cinquieme|sixieme|septieme|huitieme|neuvieme|dixieme|[a-z]+ieme) resolution$/;
