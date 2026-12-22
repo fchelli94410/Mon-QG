@@ -70,6 +70,26 @@ test('photo : la ligne encadrée est toujours entière dans la partie visible', 
   }
 });
 
+test('photo : aucun bord coupé quand le texte peut tenir ; un ticket sur deux montré seul et entier ; barre seulement si du texte dépasse (22/12/2026)', () => {
+  const vu = (/** @type {any} */ g, /** @type {number} */ l, /** @type {any} */ im, /** @type {number[]} */ e) => g.x + e[0] * im.l * g.k >= -0.5 && g.x + e[1] * im.l * g.k <= l + 0.5;
+  // papier 1 : facture presque pleine page, ligne encadrée large
+  for (const l of [375, 458, 657]) { const im = { l: 1400, h: 1980 }, e = [0.02, 0.985], g = R.cadrage({ l, h: 640 }, im, [0.08, 0.6, 0.92, 0.63], e); assert.ok(g.tout && vu(g, l, im, e), JSON.stringify([l, g])); }
+  for (const m of [[0, 0.48], [0.52, 1]]) for (const c of [null, [m[0] + 0.05, 0.4, m[0] + 0.2, 0.42]]) { const im = { l: 1400, h: 1000 }, e = R.partie(m, [0.03, 0.97]), g = R.cadrage({ l: 458, h: 600 }, im, c, e, true); assert.ok(g.tout && vu(g, 458, im, e) && g.k > (1.8 * 458) / 1400, JSON.stringify([m, c, g])); }
+  assert.equal(R.cadrage({ l: 375, h: 300 }, { l: 1400, h: 1980 }, [0.1, 0.5, 0.3, 0.52], [0.02, 0.98]).tout, false, 'petite ligne agrandie : le reste se fait défiler');
+  assert.deepEqual([R.partie([0, 0.5], [0.1, 0.9]), R.partie([0.5, 1], [0.1, 0.55])], [[0.1, 0.5], [0.5, 1]]);
+});
+
+test('légende : quel ticket, quel vendeur, quel numéro ; date d’une autre année et fin de la banque lue : dites', () => {
+  assert.deepEqual(R.legende(papier({ cote: [0.5, 1], tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['Ticket de droite', 'Magasin Essai', 'n°\u00a012-345']);
+  assert.deepEqual(R.legende(papier({ cote: [0, 0.5], tickets: 2 })), ['Ticket de gauche', 'Magasin Essai', 'noté le 12 juin 2025']);
+  assert.deepEqual(R.legende(papier({ cote: null, tickets: 2, vendeur: null, note: {} })), ['Un des deux tickets de la page', 'ticket.pdf']);
+  const q = { champ: 'date', choix: [c('2020-06-12')] };
+  assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2020-06-12', false).gras, 'Cette date n’est pas de 2025.');
+  assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2025-06-12', false).ton, 'info');
+  assert.equal(R.noteMontant(papier({ note: { montant: null, date: '2025-12-23' } }), BANQUE, 700).gras, 'Pas de paiement de 7,00\u00a0€ à la banque jusqu’au 30 décembre 2025.'); // inventé
+  assert.match(R.noteMontant(papier(), [], 700).gras, /Banque pas encore lue/);
+});
+
 test('photo sans ligne encadrée : le texte prend toute la largeur, les marges blanches non ; fond gris ou page vide = toute la page', () => {
   const l = 100, h = 50, page = (/** @type {number} */ fond, /** @type {number[]} */ noir) => { const d = new Uint8ClampedArray(4 * l * h).fill(fond); for (let y = 10; y < 20; y++) for (let x = noir[0]; x < noir[1]; x++) d.fill(20, 4 * (y * l + x), 4 * (y * l + x) + 3); return d; };
   const e = R.bords(page(255, [12, 88]), l, h);
@@ -78,7 +98,7 @@ test('photo sans ligne encadrée : le texte prend toute la largeur, les marges b
   const g = R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, e);
   assert.ok(Math.abs(g.k - 0.5) < 0.001 && Math.abs(g.x + 50) < 0.5 && g.y === 0, JSON.stringify(g));
   assert.equal(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.45, 0.5]).k, 0.6000000000000001, 'jamais plus de 1,5 fois');
-  assert.deepEqual(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.05, 0.98]), { k: 0.4, x: -0, y: 0 }, 'marges étroites : page entière, rien de coupé');
+  assert.deepEqual(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.05, 0.98]), { k: 0.4, x: -0, y: 0, tout: true }, 'marges étroites : page entière, rien de coupé');
   const pale = page(255, [30, 88]); pale.fill(243, 4 * (30 * l + 5), 4 * (30 * l + 5) + 3);
   assert.ok(R.bords(pale, l, h)[0] <= 0.05, 'un logo très pâle n’est jamais coupé');
 });
@@ -395,5 +415,23 @@ test('écran : papier à deux questions repris après « je ne sais pas » : hor
     assert.equal(etat().inconnu, true);
     await pret(); await clic('.o >> nth=1'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await p.waitForTimeout(200);
     assert.deepEqual(etat(), { montant: 8500, date: '2025-06-12', complete: true });
+  } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran : page à deux tickets : celui du papier est entier, l’autre voilé, le vendeur et le numéro écrits ; reçu de don : date du versement', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+  const x = await scene(), nav = await chromium.launch();
+  try {
+    x.papiers.splice(0, x.papiers.length, papier({ cle: 'd1', numero: '5550456', cote: [0.5, 1], tickets: 2, questions: [{ champ: 'montant', choix: [] }] }), papier({ cle: 'd2', theme: 'don', note: { montant: null, date: null }, questions: [{ champ: 'date', choix: [] }] }));
+    for (const [l, h] of [[390, 844], [816, 704], [1440, 900]]) {
+      const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage(); p.setDefaultTimeout(8000);
+      await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden]) .voile');
+      const v = await p.evaluate(() => { const r = (/** @type {string} */ s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect(), z = r('.photo .defile'), f = r('.feuille'), o = r('.voile'); return { milieu: (o.right - z.left) / z.width, droite: f.right - z.right, barre: getComputedStyle(/** @type {Element} */ (document.querySelector('.photo .defile'))).overflowX, texte: /** @type {any} */ (document.querySelector('.legende')).innerText }; });
+      assert.ok(v.milieu < 0.35 && v.barre === 'hidden', JSON.stringify([l, v]));
+      assert.match(v.texte, /Ticket de droite · Magasin Essai · n°.5550456/);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}.png` });
+      await p.waitForTimeout(700); await p.click('[data-a="inconnu"]'); await p.waitForFunction(() => /Écris la date du versement/.test(document.body.innerText));
+      x.papiers.forEach((y) => { y.reponse = null; });
+      await p.close();
+    }
   } finally { await nav.close(); x.s.close(); }
 });

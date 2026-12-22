@@ -141,17 +141,20 @@
     return `<div class="haut"><button class="rond" data-a="retour" aria-label="Retour">${svg(IC.retour)}</button><h1>${S.ecran === 'liste' ? 'Papiers validés' : 'Papiers à valider'}</h1><span class="compte">${compte}</span></div><div class="barre"><i style="width:${n ? (100 * fait) / n : 100}%"></i></div>`;
   }
   /** le papier, qui défile sur place ; ses boutons sont dessous, jamais posés dessus */
-  const photo = () => `<div class="photo"><div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
+  const photo = () => `<div class="photo"><p class="legende">${R.legende(papier()).map((t, i, l) => (i === l.length - 1 && i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p><div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
+
+  /** reçu de don : c'est la date du versement imprimée qui compte, pas celle du reçu */
+  const duVersement = () => (papier().theme === 'don' ? ' du versement' : '');
 
   function ecranOui(q, e) {
     const v = R.texte(q.champ, e.valeur);
-    return `<div class="q"><div class="p titre" tabindex="-1">${q.champ === 'montant' ? (papier().avoir ? 'Le total de l’avoir est bien' : 'Le total est bien') : 'La date est bien'}</div><div class="v${v.length > 13 ? ' long' : ''}">${esc(v)} ?</div>${noteHtml(e.note)}</div>
+    return `<div class="q"><div class="p titre" tabindex="-1">${q.champ === 'montant' ? (papier().avoir ? 'Le total de l’avoir est bien' : 'Le total est bien') : `La date${duVersement()} est bien`}</div><div class="v${v.length > 13 ? ' long' : ''}">${esc(v)} ?</div>${noteHtml(e.note)}</div>
       <div class="bas">${annulerHtml()}<button class="b oui" data-a="valider"${vus.has(papier().cle) ? '' : ' disabled'}>Oui, ${esc(R.avecLe(q.champ, e.valeur))}${e.note.ton === 'alerte' ? '' : '<small>↵ Entrée</small>'}</button><div class="duo"><button class="b" data-a="corriger">Corriger</button><button class="b" data-a="inconnu">Je ne sais pas</button></div><p class="aide">« Je ne sais pas » : papier hors des totaux.</p></div>`;
   }
   function ecranChoix(q, e) {
     const vues = q.choix.filter((c) => c.cadre).length, m = q.champ === 'montant', nl = q.choix.filter((c) => !c.toi).length, plusieurs = nl > 1, deux = { ton: 'info', texte: `${nl > 2 ? 'Trois' : 'Deux'} lectures différentes : ${vues > 1 ? 'regarde les lignes encadrées' : vues ? 'regarde la ligne encadrée' : 'regarde le papier'}.` };
     const n = e.note && (m || e.note.ton === 'alerte') ? e.note : plusieurs ? deux : e.note;
-    return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Quel est le bon total ?' : 'Quelle est la bonne date ?'}</h2><div class="choix">${q.choix.map((c, i) => `<button class="o" data-a="choisir" data-i="${i}" aria-pressed="${S.choisi === c.valeur}"><span>${esc(R.texte(q.champ, c.valeur))}</span><small>${esc(majuscule(c.intitule))}</small></button>`).join('')}<button class="o t" data-a="ecrire">${m ? 'Autre montant, ou aucun' : 'Écrire une autre date'}</button></div>${n ? noteHtml(n) : ''}</div>
+    return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Quel est le bon total ?' : `Quelle est la bonne date${duVersement()} ?`}</h2><div class="choix">${q.choix.map((c, i) => `<button class="o" data-a="choisir" data-i="${i}" aria-pressed="${S.choisi === c.valeur}"><span>${esc(R.texte(q.champ, c.valeur))}</span><small>${esc(majuscule(c.intitule))}</small></button>`).join('')}<button class="o t" data-a="ecrire">${m ? 'Autre montant, ou aucun' : 'Écrire une autre date'}</button></div>${n ? noteHtml(n) : ''}</div>
       <div class="bas">${annulerHtml()}<div class="duo">${boutonValider(q, e)}<button class="b" data-a="inconnu">Je ne sais pas</button></div></div>`;
   }
   /** bouton bleu seulement si rien ne contredit la valeur */
@@ -160,7 +163,7 @@
     const m = q.champ === 'montant', cases = [['j', 'Jour'], ['m', 'Mois'], ['a', 'Année']];
     const champ = m ? `<div class="saisie" role="status" aria-label="Total">${esc(S.montant)}<i></i>€</div>` : `<div class="jma">${cases.map(([k, t]) => `<button data-a="case" data-k="${k}" aria-pressed="${S.sur === k}">${t}<b>${esc(S.date[k])}</b></button>`).join('')}</div>`;
     const touches = ['1', '2', '3', '4', '5', '6', '7', '8', '9', m ? ',' : '', '0', 'effacer'];
-    return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Écris le total du papier' : 'Écris la date du papier'}</h2>${champ}${e.note ? noteHtml(e.note) : e.erreur ? noteHtml({ ton: 'alerte', gras: e.erreur, texte: '' }) : S.dernier && !S.montant && !S.date.j ? annulerHtml() : ''}</div>
+    return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Écris le total du papier' : `Écris la date${duVersement() || ' du papier'}`}</h2>${champ}${e.note ? noteHtml(e.note) : e.erreur ? noteHtml({ ton: 'alerte', gras: e.erreur, texte: '' }) : S.dernier && !S.montant && !S.date.j ? annulerHtml() : ''}</div>
       <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}">${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${m && !S.montant ? `<button class="b" data-a="aucun"${vus.has(papier().cle) ? '' : ' disabled'}>${sansGarde(q) ? 'Ta réponse : pas de montant' : 'Pas de montant sur ce papier'}</button>` : boutonValider(q, e)}</div></div>
       <div class="pave">${touches.map((t) => (t ? `<button data-a="touche" data-t="${t}"${t === 'effacer' ? ` aria-label="Effacer">${svg(IC.effacer, 26)}` : `>${t}`}</button>` : '<span class="v"></span>')).join('')}</div>`;
   }
@@ -219,8 +222,12 @@
     const m = 0.006, [x0, y0, x1, y1] = c.cadre;
     return [Math.max(0, x0 - m), Math.max(0, y0 - m * p.ratio), Math.min(1, x1 + m), Math.min(1, y1 + m * p.ratio)];
   }
-  const poserCadres = (feuille, l) => {
-    feuille.querySelectorAll('.cadre').forEach((x) => x.remove());
+  /** part de la page où est ce ticket quand elle en porte deux, seulement sur la page notée et si l'image a la forme de la page lue */
+  const coteDe = (p, im) => (!p.cote || (S.page && S.page !== p.page) || !p.ratio || Math.abs(im.l / im.h / p.ratio - 1) > 0.02 ? null : p.cote);
+  const poserCadres = (feuille, l, cote) => {
+    feuille.querySelectorAll('.cadre,.voile').forEach((x) => x.remove());
+    // l'autre ticket est voilé : on voit lequel est demandé
+    if (cote) { const v = document.createElement('div'); v.className = 'voile'; v.style.cssText = cote[0] > 0 ? `left:0;width:${cote[0] * 100}%` : `left:${cote[1] * 100}%;right:0`; feuille.append(v); }
     for (const c of l) { const d = document.createElement('div'); d.className = 'cadre'; d.style.cssText = `left:${c[0] * 100}%;top:${c[1] * 100}%;width:${(c[2] - c[0]) * 100}%;height:${(c[3] - c[1]) * 100}%`; feuille.append(d); }
   };
   async function montrerPhoto(valeur, ou) {
@@ -228,10 +235,10 @@
     try {
       const im = await image(p, S.page);
       if (!boite.isConnected) return;
-      const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), zone = boite.querySelector('.defile');
+      const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), cote = coteDe(p, im), ecrit = cote ? R.partie(cote, im.ecrit) : im.ecrit, zone = boite.querySelector('.defile');
       const img = feuille.querySelector('img');
       if (img.src !== im.url) img.src = im.url;
-      poserCadres(feuille, cadres);
+      poserCadres(feuille, cadres, cote);
       feuille.hidden = false; etat.hidden = true; boite.querySelector('.outils').hidden = false;
       const pages = boite.querySelector('.pages');
       if (im.pages > 1) {
@@ -242,9 +249,9 @@
       // recadré seulement si la ligne à montrer ou la place a changé ; sinon le papier reste où l'utilisateur l'a mis
       const cadrage = JSON.stringify([zone.clientWidth, c, c && zone.clientHeight]);
       if (boite.dataset.cadrage !== cadrage) {
-        const g = R.cadrage({ l: zone.clientWidth, h: zone.clientHeight }, im, c, im.ecrit);
+        const g = R.cadrage({ l: zone.clientWidth, h: zone.clientHeight }, im, c, ecrit, !!cote);
         feuille.style.width = `${im.l * g.k}px`; feuille.style.height = `${im.h * g.k}px`; feuille.style.marginTop = `${Math.max(0, g.y)}px`;
-        zone.style.overflowX = c ? '' : 'hidden'; // sans ligne à encadrer, seules des marges blanches dépassent : pas de barre
+        zone.style.overflowX = g.tout ? 'hidden' : ''; // tout le texte tient : seules des marges blanches dépassent, pas de barre
         boite.dataset.cadrage = cadrage; ou = [-g.x, -g.y];
       }
       [zone.scrollLeft, zone.scrollTop] = ou;
@@ -258,11 +265,11 @@
     const p = papier(), q = question(), e = valeurEnCours(), im = await image(p, S.page), d = document.createElement('div');
     grand = true;
     d.className = 'plein'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
-    d.innerHTML = `<p>${esc(S.ecran === 'oui' ? `${q.champ === 'montant' ? 'Le total' : 'La date'} est bien ${R.texte(q.champ, e.valeur)} ?` : q.champ === 'montant' ? 'Quel est le total du papier ?' : 'Quelle est la date du papier ?')}</p><div class="defile" tabindex="0"><div class="feuille"><img alt="Papier de ${esc(nom(p))}"></div></div><div class="zoom"><button aria-label="Réduire">−</button><button aria-label="Agrandir">+</button></div><button class="b">Fermer</button>`;
+    d.innerHTML = `<p>${esc(S.ecran === 'oui' ? `${q.champ === 'montant' ? 'Le total' : 'La date'} est bien ${R.texte(q.champ, e.valeur)} ?` : q.champ === 'montant' ? 'Quel est le total du papier ?' : `Quelle est la date${duVersement() || ' du papier'} ?`)}</p><div class="defile" tabindex="0"><div class="feuille"><img alt="Papier de ${esc(nom(p))}"></div></div><div class="zoom"><button aria-label="Réduire">−</button><button aria-label="Agrandir">+</button></div><button class="b">Fermer</button>`;
     document.body.append(d);
-    const z = d.querySelector('.defile'), f = d.querySelector('.feuille'), cadres = cadresDe(p, q, e.valeur, im), c = autour(cadres);
+    const z = d.querySelector('.defile'), f = d.querySelector('.feuille'), cadres = cadresDe(p, q, e.valeur, im), c = autour(cadres), cote = coteDe(p, im), ecrit = cote && R.partie(cote, im.ecrit);
     f.querySelector('img').src = im.url;
-    poserCadres(f, cadres);
+    poserCadres(f, cadres, cote);
     const base = z.clientWidth / im.l;
     let k = 0;
     // le point visé (x, y : place dans la fenêtre) reste sous le doigt ou la souris
@@ -271,8 +278,8 @@
       k = nk; f.style.width = `${im.l * k}px`; f.style.height = `${im.h * k}px`;
       z.scrollLeft = (sx + x) * r - x; z.scrollTop = (sy + y) * r - y;
     };
-    zoomer(Math.min(Math.max(1, base / 3), c ? R.cadrage({ l: z.clientWidth, h: z.clientHeight }, im, c).k : base));
-    if (c) { z.scrollLeft = ((c[0] + c[2]) / 2) * im.l * k - z.clientWidth / 2; z.scrollTop = ((c[1] + c[3]) / 2) * im.h * k - z.clientHeight / 2; }
+    zoomer(Math.min(Math.max(1, base / 3), c ? R.cadrage({ l: z.clientWidth, h: z.clientHeight }, im, c).k : ecrit ? base / (ecrit[1] - ecrit[0]) : base));
+    if (c) { z.scrollLeft = ((c[0] + c[2]) / 2) * im.l * k - z.clientWidth / 2; z.scrollTop = ((c[1] + c[3]) / 2) * im.h * k - z.clientHeight / 2; } else if (ecrit) z.scrollLeft = ecrit[0] * im.l * k;
     const fermer = () => { grand = false; d.remove(); document.removeEventListener('keydown', touche, true); verrou = Date.now() + VERROU; const l = /** @type {any} */ (app.querySelector('.loupe')); if (l) l.focus(); };
     const touche = (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); fermer(); }
@@ -348,7 +355,7 @@
       const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin' }), j = await r.json().catch(() => ({}));
       if (r.status === 401) { app.innerHTML = '<p class="attente">Reconnecte-toi à <a href="/" style="text-decoration:underline">Mon QG</a>, puis reviens ici.</p>'; return false; }
       if (!r.ok || !Array.isArray(j.papiers)) throw new Error(j.message || `Le serveur a répondu ${r.status}.`);
-      S.banque = j.banque; S.tous = j.papiers;
+      S.banque = j.banque; S.tous = j.papiers.map((p) => ({ ...p, an: Number(an) }));
       return true;
     } catch (e) { app.innerHTML = `<p class="attente">Les papiers ne s’affichent pas : ${esc(String((e && e.message) || e))}<br><a href="${RETOUR}" style="text-decoration:underline">Retour aux papiers</a></p>`; return false; }
   }

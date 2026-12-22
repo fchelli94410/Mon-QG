@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { avecReponse, cleReponse, CLE_REPONSES, enDoute, questionsDe, valeurOk } from '../compta/preuves/a-valider.js';
+import { avecReponse, cleReponse, CLE_REPONSES, enDoute, numeroSur, questionsDe, valeurOk, zoneDuPapier } from '../compta/preuves/a-valider.js';
 import { imageDePage, imageDuPapier, listePapiers, compterPapiers, opPapiers, repondrePapier } from '../api/_compta_a_valider.js';
 import { piecesDeLAnnee, recalculerLiens } from '../api/_compta_base.js';
 import { CLE_PLACE, CLE_SCAN, rejugerScans, repondreScans } from '../api/_compta_scans.js';
@@ -24,7 +24,8 @@ test('questions : seul ce qu’aucun lecteur ne retrouve est demandé ; valeur n
   assert.deepEqual(q(piece(), scan('TOTAL 13,00\nCB 14,00\nTOTAL TTC 15,00', D))[0], ['montant', 1200, 1300, 1400]);
   assert.deepEqual(q(piece({ montant: null, date: null }), scan('TOTAL 13,00', 'TOTAL 14,00\nCB 13,00')), [['montant', 1300, 1400], ['date']], 'lue par deux lecteurs d’abord');
   assert.deepEqual(q(piece({ montant: -1200 }), null), [['montant', 1200], ['date', '2025-04-03']], 'papier pas lu par le robot : les deux, en valeur positive');
-  assert.deepEqual(q(piece(), scan('', `TOTAL 12,00\n${D}\fTOTAL 9,00\nle 04/04/2025 11:00`)).map((x) => x[0]), ['montant', 'date'], 'deux tickets sur la page : rien n’est tenu pour lu');
+  assert.deepEqual(q(piece(), scan('', `TOTAL 12,00\n${D}\fTOTAL 9,00\nle 04/04/2025 11:00`)).map((x) => x[0]), ['montant'], 'deux tickets côte à côte, tout est dans une seule moitié : date retrouvée');
+  assert.deepEqual(q(piece(), scan('', `TOTAL 12,00\n${D}\fTOTAL 12,00\nle 04/04/2025 11:00`)).map((x) => x[0]), ['montant', 'date'], 'deux tickets au même total : moitié inconnue, rien n’est tenu pour lu');
   assert.deepEqual(q(piece(), scan('', `TOTAL 12,00\n${D}\nTOTAL 9,00\nle 04/04/2025 11:00`)).map((x) => x[0]), ['montant', 'date'], 'deux tickets l’un sous l’autre');
   assert.deepEqual(q(piece({ page: null }), { v: V, pages1: ['', ''], pages2: ['TOTAL 12,00', D] }), [['montant', 1200], ['date', '2025-04-03']], 'page inconnue dans un lot');
 });
@@ -35,6 +36,25 @@ test('cadre : la ligne de total avant une autre ligne au même montant ; rotatio
   assert.deepEqual([r.deg, r.ratio], [90, 0.5]);
   assert.deepEqual(r.questions[0].choix, [{ valeur: 1200, cadre: [0.1, 0.6, 0.5, 0.62], intitule: 'TOTAL' }, { valeur: 1700, cadre: null, intitule: '' }]);
   assert.deepEqual(r.questions[1].choix[0].cadre, [0.1, 0.8, 0.5, 0.82]);
+});
+
+test('deux tickets côte à côte (22/12/2026, 14 papiers sans dire lequel) : la moitié du papier par son numéro, son total et sa date ; jamais devinée', () => {
+  const g = `MAGASIN\n777001 ticket 5550123\nTOTAL 12,00\n${D}`, d = 'MAGASIN\n777001 ticket 5550456\nTOTAL 9,00\nle 04/04/2025 11:00', z = (/** @type {any} */ x, a = g, b = d) => zoneDuPapier(piece(x), [a, b]);
+  assert.deepEqual([z({}), z({ montant: 900, date: '2025-04-04' }), z({ montant: 900, date: null }), z({ montant: null, date: null, numero: '777001-5550456' })], [0, 1, 1, 1]);
+  assert.equal(z({ montant: 5000, date: '2025-04-03' }), null, 'la date seule ne suffit pas');
+  assert.equal(z({ montant: 900, date: '2025-04-03' }), null, 'indices contraires');
+  assert.equal(z({ numero: '5550456' }), null, 'numéro d’un côté, total de l’autre');
+  assert.equal(z({ numero: '777001', montant: null, date: null }), null, 'numéro présent des deux côtés');
+  assert.equal(zoneDuPapier(piece(), [g]), null, 'un seul ticket');
+  // seules les lignes et les valeurs de cette moitié ; l'autre ticket n'est jamais proposé
+  const pl = { pages: [{ page: 1, deg: 0, ratio: 0.7, lignes: [['TOTAL 12,00', 0.05, 0.5, 0.42, 0.52, 0], ['TOTAL 9,00', 0.56, 0.5, 0.9, 0.52, 1], ['CB 12,00', 0.55, 0.6, 0.9, 0.62, 1]] }] }; // inventé
+  const r = questionsDe({ ...ID, ...piece({ montant: null, date: null, numero: '5550456' }) }, scan('TOTAL 12,00', `${g}\f${d}`), pl);
+  assert.deepEqual([r.tickets, r.cote, r.questions[0].choix], [2, [0.485, 1], [{ valeur: 900, cadre: [0.56, 0.5, 0.9, 0.52], intitule: 'TOTAL' }]]);
+  assert.deepEqual(r.questions[1].choix.map((x) => x.valeur), ['2025-04-04']);
+  const num = (/** @type {any} */ n, /** @type {any} */ s = scan('Facture N° 987-036505-2025', '')) => numeroSur(piece({ numero: n }), s);
+  assert.deepEqual([num('987-036505-2025'), num('987-110597-2025'), num('AB-12'), num('AB-12', scan('', 'ref ab 12')), num('987-110597', null)], ['987-036505-2025', null, null, 'AB-12', '987-110597'], 'numéro noté d’un autre papier : jamais montré');
+  const inconnu = questionsDe({ ...ID, ...piece({ montant: 5000 }) }, scan('', `${g}\f${d}`), pl);
+  assert.deepEqual([inconnu.tickets, inconnu.cote], [2, null]);
 });
 
 test('réponse posée sur la pièce : complète seulement, signe gardé, jamais montant_verifie, jamais une pièce déjà prouvée', () => {
@@ -287,4 +307,20 @@ test('relecture 2d : papier repris : valeur et « inconnu » en une seule écrit
   await r({ champ: 'date', annuler: true, inconnu: true }); assert.deepEqual(g(), [undefined, undefined, true], 'toujours sans réponse, jamais oublié');
   assert.equal((await r({ champ: 'montant', valeur: 0, inconnu: true })).ok, false);
   await r({ champ: 'montant', valeur: 500 }); assert.equal((await r({ champ: 'date', valeur: '2025-04-02' })).complete, true);
+});
+
+test('société : sa propre banque, année et suivante ; robot : fichiers des pièces en doute, à lire même nommés d’une autre année (22/12/2026)', async () => {
+  const { creerFaits, stockageMemoire, cleJeu, cleFin } = await import('../api/_faits.js'), faits = creerFaits(stockageMemoire()), d = depot();
+  for (const [an, date] of /** @type {[number, string][]} */ ([[2025, '2025-12-29'], [2026, '2026-01-12']])) {
+    const j = { complet: true, colonnes: ['date', 'montant', 'libelle'], lignes: [[date, -50000, `CHEQUE ${an}`]] };
+    await faits.ajouter([[cleJeu('classement-fci', an, j), j], [cleFin('classement-fci', an, new Date(LE)), { jeu: cleJeu('classement-fci', an, j) }]]);
+  }
+  d.etat.set('base-pieces-index:fci:2025', { ids: ['F9'], nb: { F9: 1 }, maj: LE });
+  d.etat.set('base-pieces:fci:2025:F9', { fichier: 'F9', nom: 'recu.pdf', dossier: null, empreinte: '9'.repeat(64), pieces: [piece({ type: 'autre', theme: 'don', numero: 'R-12', montant: null, date: null, page: 2 })] });
+  const l = await listePapiers({ an: 2025, domaine: 'fci' }, { ...o(d), faits });
+  assert.deepEqual(l.banque, [['2025-12-29', -50000, 'CHEQUE 2025'], ['2026-01-12', -50000, 'CHEQUE 2026']]);
+  assert.deepEqual(l.papiers.map((p) => [p.numero, p.theme, p.page, p.questions.map((x) => x.champ)]), [['R-12', 'don', 2, ['montant', 'date']]]);
+  assert.deepEqual((await listePapiers({ an: 2025, domaine: 'fci' }, o(d))).banque, [], 'faits absents : aucune ligne, jamais celles des biens');
+  assert.deepEqual(/** @type {any} */ (await repondreScans({ attendus: true, an: 2025 }, o(d))).fichiers.sort(), ['F1', 'F2', 'F9']);
+  assert.equal((await repondreScans({ attendus: true, an: 'x' }, o(d))).ok, false);
 });
