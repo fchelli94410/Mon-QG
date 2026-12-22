@@ -84,7 +84,7 @@ const TRI = 'Lancer le tri';
 test('tri des mails : 500 = rouge, jamais redemandé (il répondrait « déjà en cours » et cacherait la panne)', () => {
   const r = jouer('tri-mails', TRI, { reponses: [[500, 0, '{"ok":false}'], [200, 0, '{"ok":true,"fait":false}']] });
   assert.deepEqual([r.code, r.vus.length, r.sortie], [1, 1, ''], r.texte);
-  assert.match(r.vus[0], /--max-time 15 .*api\/tri\?passage=robot/); assert.doesNotMatch(r.vus[0], /Authorization/);
+  assert.match(r.vus[0], /--max-time 15 .*api\/tri\?passage=robot/); assert.match(r.vus[0], /Authorization: Bearer jeton-valable/, 'D7 : la route est fermée sans jeton');
 });
 test('tri des mails : délai de 15 s dépassé ou « déjà en cours » = ni rouge, ni alerte fermée ; connexion refusée = redemandé', () => {
   let r = jouer('tri-mails', TRI, { reponses: [['000', 28, '']].map((x) => /** @type {any} */ (x)) }); assert.deepEqual([r.code, r.vus.length, r.sortie], [0, 1, ''], r.texte);
