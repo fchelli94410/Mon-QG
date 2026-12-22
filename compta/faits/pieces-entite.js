@@ -224,6 +224,9 @@ export function lireReleveNotaire(texte) {
 /**
  * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string, sci?: { id: string, an: number, siren_entite: string, siren_sci: string } }} p
  */
+/** Lot FCI-B2-3-3a-1 (gl-entite-v3) : libellé imprimé du compte, mention de suite de page « (Suite) » et espaces en trop retirés, rien d'autre */
+export const libCompte = (/** @type {string} */ l) => String(l || '').replace(/\(\s*Suite\s*\)\s*$/i, '').replace(/\s+/g, ' ').trim();
+
 export function faitsPiece(sorte, p) {
   const version = VERSIONS[sorte];
   if (!version) throw new Error('sorte de pièce inconnue');
@@ -231,7 +234,7 @@ export function faitsPiece(sorte, p) {
   /** @type {[string, any][]} */ const faits = [];
   if (sorte === 'gl') {
     const { comptes, refus } = lireGrandLivre(p.texte);
-    for (const c of comptes) faits.push([cleFait({ type: 'gl', sha: p.empreinte, position: c.position, version }), { libelle_imprime: `Compte ${c.compte}`, reference: c.compte, montant: c.solde, champs: { debit: c.debit, credit: c.credit, solde: c.solde }, texte_sha: ts }]);
+    for (const c of comptes) faits.push([cleFait({ type: 'gl', sha: p.empreinte, position: c.position, version }), { libelle_imprime: `Compte ${c.compte}`, reference: c.compte, montant: c.solde, champs: { debit: c.debit, credit: c.credit, solde: c.solde, lib: libCompte(c.lib) }, texte_sha: ts }]);
     // lot GL-2 : chaque écriture (ou son refus) en fait, étiquette « ecriture » ; les totaux et leurs refus ne changent pas
     const ec = lireEcrituresGrandLivre(p.texte);
     for (const x of ec.ecritures) faits.push([cleFait({ type: 'gl', sha: p.empreinte, position: x.position, version }), { reference: x.compte, date: x.date, libelle_imprime: x.libelle, montant: x.debit || x.credit,
@@ -298,7 +301,7 @@ export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = []) {
         parCompte.set(v.reference, x); continue;
       }
       if (totaux[v.reference]) aProuver.push(`compte ${v.reference} imprimé deux fois`);
-      totaux[v.reference] = { debit: v.champs.debit, credit: v.champs.credit, solde: v.champs.solde };
+      totaux[v.reference] = { debit: v.champs.debit, credit: v.champs.credit, solde: v.champs.solde, ...(typeof v.champs.lib === 'string' ? { lib: v.champs.lib } : {}) };
     }
     for (const { refus } of lus) for (const r of refus) aProuver.push(r.raison);
     if (!lus.length) aProuver.push('grand livre de l\'exercice absent');
