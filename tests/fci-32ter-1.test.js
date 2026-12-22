@@ -70,7 +70,7 @@ test('32ter-1-4 : raison « liasse N-1 » par à-nouveau (case égale, jugé par
 test('32ter-1-5 : serveur : réglage liasse_precedente lu avec precedente ; refusé pour une autre sorte ; motif de la plaquette', async () => {
   const r = /** @type {any} */ (reglagesPiece('FCI', 2028, 'liasse', undefined, 'liasse_precedente'));
   assert.ok(r.dossier.endsWith('/217 - Bilans et impôts')); assert.ok(r.motif.test('2028 - Bilan - X.pdf')); assert.ok(!r.motif.test('2029 - Bilan - X.pdf'));
-  assert.equal(reglagesPiece('FCI', 2028, 'liasse'), null, 'sans precedente : étape liasse de l\'exercice non activée pour FCI');
+  assert.deepEqual(reglagesPiece('FCI', 2028, 'liasse'), { dossier: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts', motif: /^2028 - Bilan - .+\.pdf$/ }, 'lot FCI-B3-34-1 : sans precedente = plaquette de l\'exercice (action 34)');
   assert.match(String((await rangerPiecesEntite('x', 2028, 'FCI', 'gl', {}, { precedente: true })).erreur), /sorte liasse seulement/);
 });
 

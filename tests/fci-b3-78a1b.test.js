@@ -81,7 +81,7 @@ test('78a-1b-5 : plan_comptes : compte du FEC N-1 (numéro brut) ou du grand liv
   assert.equal(jambe(run([lig('v', 'Fact', 've', 'reliee', 60)], cfg, { gl: { totaux: { 41: { debit: 0, credit: 0, solde: 0 } }, a_prouver: [] } }), 'v').statut, 'reliee');
 });
 
-test('78a-1b-6 : robot : FCI (gl seul) : dat, fac, not sautées, journal appelé, code 0 ; liasse et sci sautées', async () => {
+test('78a-1b-6 : robot : FCI : dat, fac, not, sci sautées, journal appelé, code 0 ; lot FCI-B3-34-1 : plaquette rangée et liasse de l\'appli calculée', async () => {
   /** @type {string[]} */ const vus = [], log = [];
   const appel = async (/** @type {string} */ q) => {
     vus.push(q);
@@ -91,7 +91,9 @@ test('78a-1b-6 : robot : FCI (gl seul) : dat, fac, not sautées, journal appelé
   };
   assert.equal(await etapeJournal(2029, 'FCI', appel, (m) => log.push(m), J), 0);
   assert.ok(vus.includes('op=piecesentite&an=2029&entite=FCI&sorte=gl'));
-  assert.ok(!vus.some((q) => /sorte=(dat|fac|not|liasse|sci)/.test(q)));
+  assert.ok(!vus.some((q) => /sorte=(dat|fac|not|sci)/.test(q)));
+  assert.ok(vus.includes('op=piecesentite&an=2029&entite=FCI&sorte=liasse'), 'lot FCI-B3-34-1 : plaquette de l\'exercice');
+  assert.ok(vus.includes('op=liasseentite&an=2029&entite=FCI'), 'lot FCI-B3-34-1 : liasse de l\'appli');
   for (const s of ['dat', 'fac', 'not']) assert.ok(log.includes(`${s} FCI 2029 : aucun réglage, sautée`), s);
   assert.ok(vus.includes('op=journalentite&an=2029&entite=FCI'));
 });

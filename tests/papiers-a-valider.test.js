@@ -78,6 +78,9 @@ test('photo sans ligne encadrée : le texte prend toute la largeur, les marges b
   const g = R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, e);
   assert.ok(Math.abs(g.k - 0.5) < 0.001 && Math.abs(g.x + 50) < 0.5 && g.y === 0, JSON.stringify(g));
   assert.equal(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.45, 0.5]).k, 0.6000000000000001, 'jamais plus de 1,5 fois');
+  assert.deepEqual(R.cadrage({ l: 400, h: 300 }, { l: 1000, h: 1400 }, null, [0.05, 0.98]), { k: 0.4, x: -0, y: 0 }, 'marges étroites : page entière, rien de coupé');
+  const pale = page(255, [30, 88]); pale.fill(243, 4 * (30 * l + 5), 4 * (30 * l + 5) + 3);
+  assert.ok(R.bords(pale, l, h)[0] <= 0.05, 'un logo très pâle n’est jamais coupé');
 });
 
 test('onglet Papiers : ligne des papiers mal lus, rien quand il n’y a rien', () => {
@@ -100,6 +103,8 @@ async function ticket(/** @type {string[]} */ lignes) {
 /** ce que le vrai serveur garde après un envoi (mêmes règles que repondrePapier, testé dans compta-a-valider.test.js) */
 function gardee(/** @type {any} */ p, /** @type {any} */ x) {
   const { complete: _, inconnu: __, ...r } = p.reponse || {};
+  if (x.champ === 'montant') delete r.sans_montant;
+  if (x.sans_montant) { delete r.montant; return { ...r, sans_montant: true, ...(x.inconnu ? { inconnu: true } : {}), complete: !x.inconnu }; }
   if (x.annuler) delete r[x.champ]; else if (x.valeur !== undefined) r[x.champ] = x.valeur;
   if (!x.inconnu && !Object.keys(r).length) return null;
   return { ...r, ...(x.inconnu ? { inconnu: true } : {}), complete: !x.inconnu && p.questions.every((/** @type {any} */ q) => r[q.champ] !== undefined) };
@@ -228,7 +233,8 @@ test('écran : une lettre A4 se lit sans clic, dans une petite fenêtre et sur t
       const tel = h < 500 || l === 390, p = await (await nav.newContext({ viewport: { width: l, height: h }, deviceScaleFactor: 2, isMobile: tel, hasTouch: tel })).newPage(); p.setDefaultTimeout(8000);
       await p.goto(x.url); await p.waitForFunction(() => { const f = /** @type {any} */ (document.querySelector('.feuille')); return f && !f.hidden; });
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/lettre-${l}x${h}.png` });
-      const m = await p.evaluate(() => { const z = /** @type {any} */ (document.querySelector('.photo .defile')), a = z.getBoundingClientRect(), f = /** @type {any} */ (document.querySelector('.feuille')).getBoundingClientRect(), k = f.width / 1654; return { lettre: 28 * k, gauche: f.left + 160 * k - a.left, droite: a.left + z.clientWidth - (f.left + 1490 * k), haut: f.top - a.top }; });
+      const m = await p.evaluate(() => { const z = /** @type {any} */ (document.querySelector('.photo .defile')), a = z.getBoundingClientRect(), f = /** @type {any} */ (document.querySelector('.feuille')).getBoundingClientRect(), k = f.width / 1654; return { lettre: 28 * k, gauche: f.left + 160 * k - a.left, droite: a.left + z.clientWidth - (f.left + 1490 * k), haut: f.top - a.top, barre: getComputedStyle(z).overflowX !== 'hidden' && z.scrollWidth > z.clientWidth }; });
+      assert.equal(m.barre, false, `${l} × ${h} : pas de barre de défilement horizontale`);
       assert.ok(m.lettre >= mini, `${l} × ${h} : caractères de 10 points affichés à ${m.lettre.toFixed(1)} pixels`);
       assert.ok(m.gauche >= 0 && m.droite >= 0 && m.haut >= 0, `${l} × ${h} : ligne entière visible ${JSON.stringify(m)}`);
       const pos = () => p.evaluate(() => /** @type {any} */ (document.querySelector('.photo .defile')).scrollTop);
@@ -251,6 +257,8 @@ test('écran tactile : l’avertissement qui apparaît ne déplace pas le pavé 
       const ouvrir = async (/** @type {string} */ champ, /** @type {string} */ sel) => { papiers.splice(0, 4, papier({ questions: [{ champ, choix: [] }] })); await p.goto(x.url); await p.waitForSelector(sel); await p.waitForFunction(() => !(/** @type {any} */ (document.querySelector('.feuille')).hidden)); await p.waitForTimeout(700); };
       await ouvrir('montant', '.saisie');
       const avant = await places();
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent)), [], `${nom} : texte entier`);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/vide-${l}x${h}.png` });
       assert.ok(avant.every(([a, b]) => a >= 0 && b <= h), `${nom} : touches hors de l'écran ${JSON.stringify(avant)}`);
       const zone = await p.locator('.photo .defile').boundingBox(); assert.ok(zone.height >= (h > 480 ? 80 : 50) && (l < 480 || zone.height >= h * 0.7), `${nom} : papier trop bas (${zone.height})`);
       const r = await p.locator('[data-t="2"]').boundingBox(), ici = [r.x + r.width / 2, r.y + r.height / 2];
@@ -281,6 +289,33 @@ test('papier rouvert (relecture 2b) : réponse gardée montrée et déjà choisi
   assert.equal(R.connue(p, 'date'), '2025-06-12');
   const s = R.rouvrir(papier({ questions: q, reponse: { montant: 8500, inconnu: true } }));
   assert.deepEqual([R.question(s).champ, s.reponse], ['date', { montant: 8500 }]);
+});
+
+test('écran : « pas de montant sur ce papier » : un clic, date pas demandée ; annulable ; jamais touché juste après avoir effacé ; papier rouvert, réponse gardée', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+  const x = await scene(), { posts, papiers } = x, nav = await chromium.launch(), AUCUN = '[data-a="aucun"]';
+  papiers.splice(0, 4, papier({ cle: 'k4', questions: [{ champ: 'montant', choix: [] }, { champ: 'date', choix: [] }] }), papier({ cle: 'k5', vendeur: 'Garage Essai', questions: [{ champ: 'montant', choix: [c(4890, x.cadres[4], 'TOTAL')] }] }));
+  try {
+    const p = await (await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); p.setDefaultTimeout(8000);
+    const clic = async (/** @type {string} */ sel) => { await p.waitForTimeout(650); await p.click(sel); }, recus = () => posts.splice(0).map(({ an: _, ...r }) => r);
+    x.etat.sansImage = true; await p.goto(x.url); await p.waitForSelector('.etat .b');
+    assert.equal(await p.locator(AUCUN).isDisabled(), true, 'papier pas affiché : rien à répondre');
+    x.etat.sansImage = false; await clic('.etat .b'); await p.waitForFunction(() => !(/** @type {any} */ (document.querySelector('.feuille')).hidden));
+    await clic('[data-t="4"]'); assert.equal(await p.locator(AUCUN).count(), 0, 'montant tapé : le bouton redevient « Valider »');
+    await p.click('[data-t="effacer"]'); await p.click(AUCUN); assert.deepEqual(recus(), [], 'effacé à l’instant : sans effet');
+    await clic(AUCUN); await p.waitForSelector('.v'); assert.match(await p.innerText('#app'), /Garage Essai|48,90/);
+    await clic('[data-a="annuler"]'); await p.waitForSelector('.saisie'); await clic(AUCUN); await p.waitForSelector('.v');
+    await clic('[data-a="corriger"]'); await clic('[data-a="ecrire"]'); await clic(AUCUN); await p.waitForSelector('.fin');
+    assert.match(await p.innerText('#app'), /2 papiers validés\./);
+    await p.waitForTimeout(200);
+    const sans = (/** @type {string} */ cle) => ({ cle, champ: 'montant', sans_montant: true });
+    assert.deepEqual(recus(), [sans('k4'), { cle: 'k4', champ: 'montant', annuler: true }, sans('k4'), sans('k5'), { terminer: true }]);
+    // rouvert : répondre un montant puis annuler rend « pas de montant »
+    await clic('[data-a="liste"]'); assert.match(await p.innerText('.liste'), /Pas de montant sur ce papier/);
+    await clic('.liste .o >> nth=1'); await p.waitForSelector('.saisie'); assert.match(await p.innerText(AUCUN), /Ta réponse : pas de montant/, 'la réponse gardée est montrée, pas la lecture (relecture 2g)');
+    await clic('.rv'); await clic('.o >> nth=0'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await clic('[data-a="annuler"]'); await p.waitForSelector('.saisie'); await p.waitForTimeout(200);
+    assert.deepEqual(recus().filter((y) => !y.terminer), [{ cle: 'k5', champ: 'montant', valeur: 4890 }, sans('k5')]);
+    assert.deepEqual(papiers[1].reponse, { sans_montant: true, complete: true });
+  } finally { await nav.close(); x.s.close(); }
 });
 
 test('écran : papier pas affiché, Entrée sans paiement, page quittée, réponse refusée', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
