@@ -15,11 +15,13 @@ import { fec, lignes, pieces, liens, biens, par } from './aide-acquisitions.js';
 const CFG = JSON.parse(readFileSync(new URL('../config/fin-lmnp.json', import.meta.url), 'utf8')).acquisitions;
 const AN = 2025;
 const suivis = [{ id: 'cx', banque: 'BX', debut: '2025-01-01', fin: null, entites: ['LMNP'] }, { id: 'cy', banque: 'BY', debut: '2025-01-01', fin: null, entites: ['LMNP'] }];
-const cpt = (/** @type {string} */ compte, /** @type {string[]} */ aus, /** @type {any} */ o = {}) => ({ compte, chaine: true, debut_couvert: true, fin_couverte: true, releves: aus.map((au) => ({ au })), ...o });
+// lot A-5a-5b (F2) : relevés de N avec leur document et leurs soldes (jonction N → N+1 contrôlée : nouveau du dernier = ancien du premier de N+1)
+const cpt = (/** @type {string} */ compte, /** @type {string[]} */ aus, /** @type {any} */ o = {}) => ({ compte, chaine: true, debut_couvert: true, fin_couverte: true,
+  releves: aus.map((au, i) => ({ doc: `doc:n-${compte}-${i}:releves-2`, au, ancien: 0, nouveau: 0 })), ...o }); // inventé
 const jeuN = { complet: true, comptes: [cpt('cx', ['2025-06-30', '2026-01-05']), cpt('cy', ['2026-01-31', '2025-12-02'])] };
 /** relevé N+1 inventé @param {string} sha @param {string} du @param {string} au @param {number} operations */
 const rel = (sha, du, au, operations, o = {}) => ({ doc: `doc:${sha}:releves-2`, du, au, ancien: 0, nouveau: 0, equilibre: true, operations, ...o });
-const c1 = (/** @type {string} */ compte, /** @type {any[]} */ releves, /** @type {any} */ o = {}) => ({ compte, chaine: true, debut_couvert: true, fin_couverte: false, releves, ...o });
+const c1 = (/** @type {string} */ compte, /** @type {any[]} */ releves, /** @type {any} */ o = {}) => ({ compte, chaine: true, debut_couvert: true, fin_couverte: false, releves, cartes: [], ...o });
 const FIN = 'fin d\'année non couverte';
 const suivantOk = () => ({
   jeu: { complet: false, docs_sans_fait: 0, comptes: [c1('cx', [rel('ax', '2025-12-06', '2026-01-05', 2), rel('bx', '2026-01-06', '2026-03-05', 1)]), c1('cy', [rel('ay', '2026-01-01', '2026-03-10', 1)])],
@@ -32,7 +34,7 @@ const suivantOk = () => ({
 });
 
 test('A-5a-5 : versions', () => {
-  assert.equal(VERSION_COMPLETUDE, 'completude-3');
+  assert.equal(VERSION_COMPLETUDE, 'completude-4'); // lot A-5a-5b
   assert.equal(VERSION_ACQUISITIONS, 'acquisitions-16');
   assert.ok(Array.isArray(CFG.completude.releves.suivant.raisons_permises) && CFG.completude.releves.suivant.raisons_permises.includes(FIN));
   assert.ok(typeof CFG.completude.comptes_rendus.suivant.regle === 'string');
