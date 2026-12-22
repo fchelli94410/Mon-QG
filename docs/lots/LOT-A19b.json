@@ -1,0 +1,12 @@
+{
+  "lot": "A-19b",
+  "objet": "Action 19 : part du studio de Montévrain en fraction exacte (cases 156 et 294), attestation d'intérêts LCL en contrôle, contrôle banque des échéances au centime",
+  "auteur": "a2d5a5c184db163ff, ad0df0832776db99c",
+  "relecteur": "af1f5b030b2a14494, a4ffb5779ddc397c4, a243006288f978b71",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a81e7a56d9bab726ef2eb5b00fd83ad88fcf7a57",
+  "relu": "df64397c109f8ee16de184e4376ea0c13a612d81",
+  "rapport": "docs/lots/LOT-A19b-relecture.md",
+  "rapport_sha256": "5d115fc72c9b7dcf07bc179cff270a7965ff02ffb1a0022629aa1c89450ee61b"
+}
