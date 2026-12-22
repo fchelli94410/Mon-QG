@@ -144,3 +144,36 @@ test('ventes-portee-1 : document sans date certaine mais d\'année certaine → 
   // aucun document daté : « aucune facture émise lue » sur tous les comptes
   assert.deepEqual([...st(run(await jeu({ b: { n: '102', imprimee: '2/3/2029' } })), /aucune facture émise lue/)[0].comptes].sort(), TOUS);
 });
+
+test('ventes-tup-1 : facture au nom d\'une société absorbée par un client → écriture chez ce client ; ventes seulement, à partir de la date écrite', () => {
+  const TOUS = ['411000', '445712', '445863', '706001', '706002'], C = { ...CFG, ventes: { ...V, clients_repris: { OMEGA: { code: 'CALPHA', depuis: '2029-01-01' } } } };
+  const jeu = (/** @type {any[]} */ ...factures) => ({ lu: true, factures, manques: [] });
+  const jambes = (/** @type {any} */ e) => e.lignes.map((/** @type {any} */ y) => [y.compte, y.aux || null, y.statut]);
+  const r = run(jeu(fac('101', { client: 'OMEGA' }), fac('102'), fac('103', { client: 'BETA' })), C);
+  assert.equal(ve(r).length, 3); assert.equal(st(r, /client non relié/).length, 0);
+  assert.deepEqual(jambes(ve(r)[0]), [['411000', 'CALPHA', 'prouve'], ['706001', null, 'a-prouver'], ['445863', null, 'prouve']], 'produit à prouver : nom absorbé absent du libellé du compte');
+  assert.equal(r.journal.auxiliaires['411000'].CALPHA.solde, 2400, 'un seul auxiliaire');
+  assert.equal(r.journal.auxiliaires['411000'].CALPHA.lib, 'ALPHA SOFT', 'libellé du client, jamais celui de la société absorbée');
+  // un seul virement pour les deux factures, relevé absent : non soldées
+  assert.equal(st(r, /facture 10[12] non soldée/).length, 2);
+  // les deux noms = un client ; avec un autre client = tous les comptes ; avant la date = non relié
+  assert.equal(ve(run(jeu(fac('101', { client: 'OMEGA ET ALPHA SOFT' })), C)).length, 1);
+  for (const f of [fac('101', { client: 'OMEGA ET BETA' })]) { const x = run(jeu(f), C); assert.equal(ve(x).length, 0); assert.deepEqual([...st(x, /plusieurs clients/)[0].comptes].sort(), TOUS); }
+  const tard = run(jeu(fac('101', { client: 'OMEGA' })), { ...C, ventes: { ...C.ventes, clients_repris: { OMEGA: { code: 'CALPHA', depuis: '2029-04-01' } } } });
+  assert.equal(ve(tard).length, 0); assert.deepEqual([...st(tard, /aucun client/)[0].comptes].sort(), TOUS);
+  // avoir, ou sans date certaine : rien d'écrit, comptes du client seulement
+  for (const o of [{ aProuver: 'avoir' }, { date: null, annee: '2029', aProuver: 'date ambiguë' }]) {
+    const x = run(jeu(fac('101', { client: 'OMEGA', ...o })), C);
+    assert.equal(ve(x).length, 0); assert.deepEqual([...st(x, /avoir|date ambiguë/)[0].comptes].sort(), ['411000', '445712', '445863', '706001']);
+  }
+  // banque et fournisseurs au nom absorbé : inchangés (auxiliaire non lu, à prouver)
+  const lignes = [['b|H1|1', 'b', '2029-04-10', 1200, 'VIR OMEGA FACT 101', 've', null, null, 'reliee', null, null, 'doc:101'], ['b|H1|2', 'b', '2029-04-11', -500, 'VIR OMEGA', 'fr', null, null, 'reliee', null, null, 'x']];
+  const ban = (/** @type {any} */ cfg) => run(jeu(fac('101', { client: 'OMEGA' })), cfg, lignes).journal.ecritures.filter((/** @type {any} */ e) => e.origine === 'banque').map((/** @type {any} */ e) => e.lignes);
+  assert.deepEqual(ban(C), ban(CFG)); assert.ok(ban(C).flat().some((/** @type {any} */ y) => /auxiliaire du tiers non lu/.test(String(y.raison))));
+  // option mal écrite : refusée, tous les comptes
+  for (const x of [{ OMEGA: { code: 'CZZZ', depuis: '2029-01-01' } }, { OMEGA: { code: 'CALPHA', depuis: '2029-02-31' } }, { OMEGA: { code: 'CALPHA' } }, { BETA: { code: 'CALPHA', depuis: '2029-01-01' } }, { omega: { code: 'CALPHA', depuis: '2029-01-01' } }]) {
+    const cfg = { ...CFG, ventes: { ...V, clients_repris: x } };
+    assert.match(controlerVentes(cfg).join(), /clients_repris/); assert.equal(ve(run(jeu(fac('102')), cfg)).length, 0);
+  }
+  assert.deepEqual(controlerVentes(journalDe('FCI')), []);
+});
