@@ -4,7 +4,7 @@
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
 import { contexteInterets, preuveInterets, soldeInterets, interetsImprimes } from './interets-entite.js';
-export const VERSION_INVENTAIRE = 'inventaire-entite-12';
+export const VERSION_INVENTAIRE = 'inventaire-entite-13'; // lot FCI-B3-78a-2a-1 : écriture de l'appli (appli) des pièces ICNE prouvées
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -63,7 +63,7 @@ export const RAISONS_INVENTAIRE = {
 /**
  * @typedef {{ compte: string, date: string | null, piece: string | null, journal: string | null, libelle: string, debit: number, credit: number }} Ecriture
  * @typedef {{ id: string, objet: string, comptes: string[], regle: string, source: string | null, piece: string, action?: string, preuve?: { type: string, entrees?: string[], contrepartie?: string, entree?: string, compte?: string, frais?: string, fraisRegle?: string } }} Rubrique
- * @typedef {{ valeurs: number[], docs: string[], manquantes: string[] }} Icne
+ * @typedef {{ valeurs: number[], docs: string[], cles?: string[], manquantes: string[] }} Icne
  * @typedef {{ doc: string, denomination: string | null, soldes: { cle: string, titulaire: string, sens: string, montant: number }[] }} Convention
  * @typedef {{ doc: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number, valeur?: string, quantite?: string }[], manquantes: string[] }} Titres
  * @typedef {{ doc: string | null, moinsValues: number | null, cessions: { cle: string, date: string | null, isin: string, brut: number, gain: number }[], manquantes: string[] }} Cessions
@@ -136,6 +136,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     return { journal, piece, date, rubriques: rubriques.map((r) => /** @type {Rubrique} */ (r).id), statut: preuve.ok ? 'prouvee' : 'a-prouver', raisons: preuve.ok ? [] : [...new Set([...raisons, ...preuve.raisons])], preuves: preuve.ok ? preuve.docs : [],
       ...(preuve.ok && preuve.notes && preuve.notes.length ? { notes: preuve.notes } : {}),
       ...(conformite && date === ouverture ? { fecN1: conformite.get(`${journal}|${piece}|${date}`) } : {}),
+      ...(preuve.ok ? appliDe(an, type, r0, icne) : {}),
       lignes: lignes.map((l) => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit, valeur: 'lu-cabinet' })) };
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
@@ -154,6 +155,22 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     ...(soldes ? { soldes: soldes.length, soldesProuves: soldes.filter((x) => x.statut === 'prouvee').length, soldesNonRetenus: soldes.filter((x) => x.solde === null).length, soldesSansStatut: soldes.filter((x) => !x.statut).length } : {}),
   };
   return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(soldes ? { soldes } : {}) };
+}
+
+/**
+ * Lot FCI-B3-78a-2a-1 (plan /mnt/project-files/refaire-zero/fci/plan-B3-78a2.md § 6-7) : écriture de l'appli d'une pièce d'inventaire
+ * PROUVÉE, construite depuis les valeurs imprimées lues et la config, JAMAIS depuis les lignes du cabinet (celles-ci ne servent qu'à
+ * dire quelle pièce comparer : l'écriture n'existe que si la pièce du cabinet concorde au centime).
+ * ICNE (rubrique à preuve « icne », un seul compte en config) : une paire par ICNE imprimé au 31/12 des relevés contrôlés : débit compte
+ * de la rubrique / crédit preuve.contrepartie, au 31/12 de l'exercice (date d'arrêté imprimée et contrôlée, icneAu ; PCG art. 112-3 :
+ * produits acquis à la clôture). Autres rubriques : aucune écriture de l'appli (lots suivants).
+ * @param {number} an @param {string | null} type @param {Rubrique} r0 @param {Icne | null} icne
+ * @returns {{ appli?: { date: string, lignes: { compte: string, debit: number, credit: number }[], preuves: string[] } }}
+ */
+function appliDe(an, type, r0, icne) {
+  const p = /** @type {any} */ (r0 && r0.preuve);
+  if (!p || p.type !== 'icne' || type !== 'icne' || !icne || !icne.valeurs.length || r0.comptes.length !== 1) return {};
+  return { appli: { date: `${an}-12-31`, preuves: [...(icne.cles || icne.docs)], lignes: icne.valeurs.flatMap((v) => [{ compte: r0.comptes[0], debit: v, credit: 0 }, { compte: String(p.contrepartie), debit: 0, credit: v }]) } };
 }
 
 /**

@@ -53,13 +53,13 @@ export async function rangerInventaireEntite(an, entite, d) {
  * Entrée sans document contrôlé, contrat sans ICNE ou sans date de fin lue, fin ≠ 31/12 : entrée manquante (bloque la preuve).
  * ICNE imprimé à 0 : exclu (aucune écriture attendue).
  * @param {number} an @param {{ rubriques: any[] }} inv @param {any[]} annuels
- * @returns {null | { valeurs: number[], docs: string[], manquantes: string[] }}
+ * @returns {null | { valeurs: number[], docs: string[], cles: string[], manquantes: string[] }}
  */
 function icneDe(an, inv, annuels) {
   const r = inv.rubriques.find((x) => x.preuve && x.preuve.type === 'icne');
   if (!r) return null;
   const fin = `${an}-12-31`;
-  /** @type {number[]} */ const valeurs = []; /** @type {string[]} */ const docs = [], manquantes = [];
+  /** @type {number[]} */ const valeurs = []; /** @type {string[]} */ const docs = [], manquantes = [], cles = [];
   for (const id of r.preuve.entrees) {
     const a = annuels.find((x) => x.id === id);
     if (!a || !a.doc || !a.lecture) { manquantes.push(`relevé « ${id} » de l'exercice non lu ou à prouver`); continue; }
@@ -67,8 +67,9 @@ function icneDe(an, inv, annuels) {
     if (!lus.length || lus.some((/** @type {any} */ c) => !Number.isInteger(c.icne) || c.icneAu !== fin)) { manquantes.push(`relevé « ${id} » : ICNE au 31/12 non lu pour un contrat`); continue; }
     for (const c of lus) if (c.icne) valeurs.push(c.icne);
     docs.push(a.doc);
+    cles.push(`${a.jeu}#${a.doc}`); // lot FCI-B3-78a-2a-1 : clé du fait lu (jeu des documents + document)
   }
-  return { valeurs, docs, manquantes };
+  return { valeurs, docs, cles, manquantes };
 }
 
 /**

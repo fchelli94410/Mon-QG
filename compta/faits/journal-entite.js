@@ -10,6 +10,7 @@
 //   égal, ou écart avec cause (explique + article / a-prouver), sinon « sans cause ».
 // Fonctions pures ; aucune donnée réelle dans ce fichier.
 import { construireJournal, aNouveauxDuFec } from './journal.js';
+import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
@@ -28,7 +29,8 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   not?: { releves: { date: string, solde_debiteur: number, solde_crediteur: number, lignes: { date: string, libelle: string, debit: number, credit: number, fait: string }[], fait: string }[], a_prouver: string[] } | null,
  *   dat: { courus: { montant: number, du: string, au: string } | null } | null,
  *   sci?: { sci: any[], a_prouver: string[] } | null,
- *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null }} e
+ *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
+ *   inventaire?: { version_code: string, pieces: any[] } | null }} e
  */
 const FICHE_IA = 'fiche de la pièce remplie par IA (montant, date, exercice) : non relue par un lecteur par programme';
 
@@ -177,6 +179,17 @@ export function journalEntite(e) {
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
   if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts);
+  // lot FCI-B3-78a-2a-1 : écritures d'inventaire de l'appli (jeu « inventaire-<e> », champ appli : construites depuis les valeurs
+  // imprimées lues, jamais depuis les lignes du cabinet) ; toute autre pièce de l'exercice = statut « à prouver » avec ses comptes ;
+  // jeu absent ou d'une autre version = statut « à prouver » (aucune OD), jamais vert silencieux
+  if (C.inventaire) {
+    const inv = e.inventaire || null;
+    if (!inv || inv.version_code !== VERSION_INVENTAIRE || !Array.isArray(inv.pieces)) statuts.push({ quoi: 'écritures d\'inventaire', statut: 'a-prouver', raison: inv ? `jeu d'inventaire d'une autre version (${inv.version_code})` : 'jeu d\'inventaire de l\'exercice absent', comptes: [] });
+    else for (const x of inv.pieces) {
+      if (x.appli && x.statut === 'prouvee') od.push({ journal: C.inventaire.journal, date: x.appli.date, piece: `INV-${x.journal}-${x.piece}`, lib: 'Écriture d\'inventaire (valeurs imprimées lues)', source: `inv-${x.journal}-${x.piece}-${x.date}`, statut: 'prouve', lignes: x.appli.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, debit: y.debit, credit: y.credit, statut: 'prouve', preuve: x.appli.preuves.join(' ; ') })) });
+      else statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: x.statut === 'prouvee' ? 'écriture de l\'appli non construite pour cette rubrique (lot suivant)' : (x.raisons || []).join(' ; ') || 'pièce à prouver', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
+    }
+  }
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
   // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
@@ -193,6 +206,8 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-1a : jambes « à prouver » par config, au niveau de chaque ligne d'écriture (extourne et à-nouveaux compris)
   const banques = new Set(Object.values(cfg.comptes || {}).map(String));
   if (cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x, y) => x.origine === 'ouverture' && !banques.has(String(y.compte)), cfg.ouverture.a_prouver);
+  // lot FCI-B3-78a-2a-1 : extourne des courus d'ouverture = montant d'un à-nouveau « à prouver » : ses deux jambes « à prouver »
+  if (cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x) => String(x.source).startsWith('extourne-'), `extourne : ${cfg.ouverture.a_prouver}`);
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');

@@ -194,12 +194,10 @@
       "plan_comptes": true,
       "comparaison": "a-comparer",
       "lignes_a_prouver": {
-        "518000": "intérêts courus d'ouverture et leur extourne : à-nouveau à prouver (action 32 ter) ; courus de l'exercice au lot 78a-2",
-        "768000": "produits financiers : extourne des courus d'ouverture à prouver et courus de l'exercice au lot 78a-2",
-        "503128": "titres : plus-value de cession passée au lot 78a-2 ; relevé de portefeuille au 31/12 non lu",
-        "764000": "revenus des titres : rattachement passé au lot 78a-2 avec les titres"
+        "503128": "titres : plus-value de cession au lot 78a-2b ; relevé de portefeuille au 31/12 non lu",
+        "764000": "revenus des titres : rattachement au lot 78a-2b avec les titres"
       },
-      "od": { "produit_interets": "768000", "extourne": ["518000"] },
+      "od": { "produit_interets": "768000", "extourne": ["518000"], "inventaire": { "journal": "OD" } },
       "correspondance": { "411000": "41", "401000": "40" },
       "comparer_aux": ["411000", "401000"],
       "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
