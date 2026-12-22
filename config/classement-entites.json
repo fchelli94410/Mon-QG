@@ -254,6 +254,11 @@
             "767300"
           ],
           "fouille": "22/12/2026",
+          "plusValue": {
+            "compte": "767300",
+            "entree": "cessions",
+            "source": "Lot FCI-B2-3-4b (plan plan-B2-3-4.md v2.1 « pro ») : PCG art. 222-1, 221-1 → 213-8 (coût d’entrée, frais d’acquisition en charges sur option, prouvé par les pièces de titres du lot B2-3-1) ; compte 767 « Produits nets sur cessions de valeurs mobilières de placement » (plan de comptes ANC PCG 2025) : produit = prix bruts de cession − prix bruts d’achat des titres cédés = gains imprimés par la banque (frais d’achat et de vente déjà déduits) + frais des opérations cédées"
+          },
           "preuve": {
             "entree": "conventions",
             "racine": "455",

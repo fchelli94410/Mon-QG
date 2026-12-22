@@ -27,17 +27,18 @@ export async function rangerInventaireEntite(an, entite, d) {
   }
   const ec = (d.gl && d.gl.ecritures) || { a_prouver: [] };
   // lot B2-3-1 : relevés annuels contrôlés lus une fois pour toutes les preuves de rubrique (ICNE, titres)
-  const annuels = cfg.inventaire.rubriques.some((/** @type {any} */ x) => x.preuve) || (cfg.inventaire.soldes && cfg.inventaire.soldes.preuve) ? await annuelsControles(an, entite, d.faits) : [];
+  const annuels = cfg.inventaire.rubriques.some((/** @type {any} */ x) => x.preuve) || (cfg.inventaire.soldes && (cfg.inventaire.soldes.preuve || cfg.inventaire.soldes.plusValue)) ? await annuelsControles(an, entite, d.faits) : [];
   const conventions = conventionsDe(cfg.inventaire, annuels);
   const icne = icneDe(an, cfg.inventaire, annuels);
   const titres = titresDe(an, cfg.inventaire, annuels);
+  const cessions = cessionsDe(an, cfg.inventaire, annuels);
   const fecN1 = await fecDe(an - 1, entite, d.faits);
   const r = inventaireEntite({ an, ecritures, refus, comptesTotalLu: Object.keys((d.gl && d.gl.totaux) || {}),
-    ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, titres, fecN1: fecN1 && fecN1.lignes, totauxGl: (d.gl && d.gl.totaux) || null, conventions });
+    ecartsGl: ec.a_prouver.filter((/** @type {string} */ s) => /Σ des écritures ≠ total imprimé/.test(s)).length, cfg: cfg.inventaire, icne, titres, fecN1: fecN1 && fecN1.lignes, totauxGl: (d.gl && d.gl.totaux) || null, conventions, cessions });
   if (r.erreurs.length) return { ok: false, erreurs: r.erreurs, compteurs: r.compteurs };
   const nom = nomJeuInventaire(entite);
   const contenu = {
-    regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2 puis v3 avec libellés des comptes) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée », ou erreur (jeu non rangé, robot rouge) si l\'entité compare ses à-nouveaux) ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice ; titres : une opération de l\'historique contrôlé du compte-titres de même date, type, frais et net par pièce d\'achat ou de vente, prix unitaire et compte de frais non validés, en notes) ; soldes de l\'exigence 32 quater (config inventaire.soldes) : total imprimé contrôlé par Σ des écritures ; compte courant prouvé par le rapport spécial des conventions contrôlé de la société liée (lien lu des deux côtés : mots du libellé du compte dans la dénomination du rapport, une seule phrase de solde au nom de l\'entité, créditeur = solde débiteur de l\'entité, au centime, REFERENCE règle 16), sinon à prouver avec l\'état de sa pièce ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
+    regle: 'pièces des journaux du cabinet listés (config › inventaire.journaux : inventaire, OD) lues au grand livre du cabinet (écritures, lecteur gl-entite-v2 puis v3 avec libellés des comptes) : rubrique par compte exact (config › inventaire.rubriques), pièce sans compte listé « hors rubrique : à classer » ; rubrique avec action ouverte de la feuille : raison « traitée aussi en action … » ; pièce du 1er jour de l\'exercice = extourne comparée aux écritures entières du 31/12 N-1 du FEC du cabinet (jeu fec-<entité> N-1 : « conforme » ou « sans écriture d\'origine », jamais prouvée ; FEC absent : « non vérifiée », ou erreur (jeu non rangé, robot rouge) si l\'entité compare ses à-nouveaux) ; à-nouveaux (config inventaire.aNouveaux) comparés au bilan de clôture avant répartition du FEC N-1, PCG art. 112-2 : « conforme » ou raison, jamais prouvés ; « prouvee » seulement par la preuve d\'une rubrique (intérêts courus : ensembles des ICNE imprimés au 31/12 des relevés annuels contrôlés = débits du compte = crédits de la contrepartie, une seule pièce de clôture dans l\'exercice ; titres : une opération de l\'historique contrôlé du compte-titres de même date, type, frais et net par pièce d\'achat ou de vente, prix unitaire et compte de frais non validés, en notes) ; soldes de l\'exigence 32 quater (config inventaire.soldes) : total imprimé contrôlé par Σ des écritures ; compte courant prouvé par le rapport spécial des conventions contrôlé de la société liée (lien lu des deux côtés : mots du libellé du compte dans la dénomination du rapport, une seule phrase de solde au nom de l\'entité, créditeur = solde débiteur de l\'entité, au centime, REFERENCE règle 16), sinon à prouver avec l\'état de sa pièce ; produit de cession de titres (soldes.plusValue) prouvé par le relevé annuel des cessions contrôlé et l\'historique du compte-titres (cession = vente un pour un, coût = un achat de l\'exercice, solde = gains imprimés + frais des opérations cédées, compte titres soldé, pièces du compte titres prouvées) ; montants « lu-cabinet », jamais repris pour le journal de l\'appli',
     version_code: VERSION_INVENTAIRE, entite, fec_n1: fecN1 ? fecN1.jeu : null, config_sha: empreinteConfig({ inventaire: cfg.inventaire }), pieces: r.pieces, ...(r.aNouveaux ? { a_nouveaux: r.aNouveaux } : {}), ...(r.soldes ? { soldes: r.soldes } : {}), compteurs: r.compteurs,
   };
   const actif = await d.faits.jeuActif(nom, an);
@@ -98,6 +99,20 @@ function titresDe(an, inv, annuels) {
   const a = annuels.find((x) => x.id === r.preuve.entree);
   if (!a || !a.doc || !a.lecture) return { doc: null, operations: [], manquantes: [`historique « ${r.preuve.entree} » de l'exercice non lu ou à prouver`] };
   return { doc: a.doc, operations: a.lecture.operations.filter((/** @type {any} */ o) => o.date.startsWith(`${an}-`)), manquantes: [] };
+}
+
+/**
+ * Lot FCI-B2-3-4b : relevé annuel des cessions CONTRÔLÉ de l'exercice (entrée soldes.plusValue.entree ; annuelsControles : un seul
+ * document contrôlé qui couvre l'exercice, faits déjà rangés). Absent ou à prouver : entrée manquante (bloque la preuve du solde).
+ * @param {number} an @param {any} inv @param {any[]} annuels
+ * @returns {null | { doc: string | null, moinsValues: number | null, cessions: any[], manquantes: string[] }}
+ */
+function cessionsDe(an, inv, annuels) {
+  const p = inv.soldes && inv.soldes.plusValue;
+  if (!p) return null;
+  const a = annuels.find((x) => x.id === p.entree);
+  if (!a || !a.doc || !a.lecture) return { doc: null, moinsValues: null, cessions: [], manquantes: [`relevé des cessions « ${p.entree} » de l'exercice non lu ou à prouver`] };
+  return { doc: a.doc, moinsValues: a.lecture.moinsValues, cessions: a.lecture.cessions.filter((/** @type {any} */ c) => String(c.date).startsWith(`${an}-`)), manquantes: [] };
 }
 
 /**
