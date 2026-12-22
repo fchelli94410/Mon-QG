@@ -32,7 +32,6 @@
   "regles": {
     "contrat": "avis d'échéance : référence de contrat, période et mensualités imprimées",
     "ref_paiement": "somme des pièces d'une même référence de paiement, une seule ligne du vendeur",
-    "ref_paiement_proche": "même règle, plusieurs lignes possibles, une seule dans le délai écrit du vendeur",
     "prelevement": "date de prélèvement imprimée sur la pièce",
     "unique": "une pièce, une ligne du vendeur au montant dans la fenêtre",
     "abonnement": "autant de pièces que de lignes du vendeur au montant, dans l'ordre des dates",
