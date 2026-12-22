@@ -1,0 +1,118 @@
+{
+  "lot": "ventes-portee-1",
+  "demande": [
+    "Un document de vente sans date certaine, mais dont le n°, le client et l'année sont certains, ne met « à prouver » que les comptes de ce client",
+    "Un n° « manquant » de la séquence n'est plus compté manquant quand un seul document présent le porte et que son n° a été déformé par le scan"
+  ],
+  "existant": "ventesDuJeu (api/_compta_faits_documents.js), controlesEnsemble (compta/faits/facture-emise.js) et ventesDuJournal (compta/faits/journal-entite.js), qui juge déjà par client une facture « à prouver » ; rien de neuf à côté",
+  "preuve_de_fin": "Tests des cas verts, suite à 0 échec ; en base après le robot : les ventes sans doute des autres clients ne sont plus « à prouver » pour une facture qui n'est pas la leur",
+  "cas_reels": [
+    {
+      "cas": "Date « 2/3/2025 » de l'exercice, client relié à un seul compte",
+      "attendu": "seulement les comptes de ce client « à prouver », aucune écriture de vente",
+      "piege": false
+    },
+    {
+      "cas": "Même document, client absent ou qui cite deux clients",
+      "attendu": "tous les comptes de vente « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Date « 31/02/2025 », date lue deux fois, ou année d'un autre exercice",
+      "attendu": "comme avant : tous les comptes « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Document sans n° lu",
+      "attendu": "comme avant : tous les comptes « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Document sans date, seul à porter son n° au milieu de la séquence, nom du fichier d'accord",
+      "attendu": "ce n° n'est pas dit manquant",
+      "piege": false
+    },
+    {
+      "cas": "Version datée et version sans date du même n°",
+      "attendu": "la version datée reste « n° en double », rien n'est écrit",
+      "piege": true
+    },
+    {
+      "cas": "Jeu où aucun document n'a de date certaine",
+      "attendu": "« aucune facture émise lue » sur tous les comptes",
+      "piege": true
+    },
+    {
+      "cas": "Compteurs du robot avec un document sans date",
+      "attendu": "documents = copies + sans n° ou date + factures, ce document compté une seule fois",
+      "piege": false
+    },
+    {
+      "cas": "N° de trois chiffres lu avec deux chiffres de trop, un seul fichier à ce nom",
+      "attendu": "n° pas dit manquant ; le document reste « à prouver » pour son client",
+      "piege": false
+    },
+    {
+      "cas": "Fichier au nom d'un n° mais contenant une autre facture",
+      "attendu": "ce n° reste manquant",
+      "piege": true
+    },
+    {
+      "cas": "Deux fichiers au même nom de n°, dont un sans n° lu ou sans date",
+      "attendu": "ce n° reste manquant",
+      "piege": true
+    },
+    {
+      "cas": "N° lu plus court que celui du nom, ou document sans date",
+      "attendu": "ce n° reste manquant",
+      "piege": true
+    },
+    {
+      "cas": "N° manquant déjà lu sur un autre document, même sans date",
+      "attendu": "la règle du n° déformé ne s'applique pas",
+      "piege": true
+    },
+    {
+      "cas": "Copie identique du fichier mal lu",
+      "attendu": "la copie n'est pas comptée comme un deuxième fichier",
+      "piege": false
+    },
+    {
+      "cas": "N° court dont le n° lu a la même longueur que les autres de la séquence",
+      "attendu": "ce n° reste manquant : pas une déformation certaine",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "N°, date ou client illisible : le document bloque tous les comptes, comme aujourd'hui",
+    "service_sature": "Base saturée : le robot échoue sans rien écrire à moitié et repasse, comme aujourd'hui",
+    "donnee_absente": "Jeu des ventes absent ou d'une autre version : ventes « non lues », tous les comptes « à prouver »"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agent Sonnet indépendant (expert-comptable et développeur, avis avant code)",
+    "verdict": "pro",
+    "avis": "Aucun point grave sur ces deux règles. À faire dans le code : ne plus dire manquant le n° d'un document sans date ; « aucune facture lue » jugé sur les documents datés ; noms et n° comparés sur tous les documents non copies ; n° déformé plus long que tous ceux de la séquence ; année comparée en texte."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot ventes-lecture-1 codé et relu « pro » sur la même branche ; il rend la date imprimée"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil FCI a écrit n'avoir aucun lot sur les ventes ; dans journal-entite.js seule la fonction des ventes est touchée, jamais l'ouverture"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Factures de l'exercice déjà lues hors dépôt ; tests avec des factures inventées ; aucun appel en ligne nécessaire"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un doute caché aux autres clients : le document exige n°, année et un seul client certains, sinon tout reste bloqué ; aucune écriture n'est créée par ce lot"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : aucun fait en base ne change de forme, le jeu est refait au passage suivant"
+    }
+  }
+}
