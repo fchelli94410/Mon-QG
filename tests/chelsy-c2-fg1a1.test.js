@@ -131,7 +131,7 @@ test('FG1a1-5 : réglages : branche « jur » explicite ; config CHELSY ; versio
   assert.ok(r.motif.test('2026-12-22 - Attestation détention du capital 2025 - X.pdf') && r.motif.test('2020-03-31 - Statuts modifiés - X.pdf'));
   assert.ok(!r.motif.test('2025-12-22 - Attestation détention du capital 2025 - X.pdf'));
   assert.equal(r.jur.signes.length, 1);
-  assert.equal(VERSIONS.jur, 'jur-entite-v2');
+  assert.equal(VERSIONS.jur, 'jur-entite-v4');
   /** @type {string[]} */ const logs = [];
   const appel = async (/** @type {string} */ q) => (q.startsWith('op=fecfaits') ? { ok: true, lignes: 0 } : q.startsWith('op=journalentite') ? { ok: true, controlesOk: true } : { ok: true, pieces: 0, faits: 0, aProuver: 0 });
   await journalEntite(AN, 'EX', appel, (m) => logs.push(m), { pieces: { EX: { racine: 'R', gl: {} } } });
