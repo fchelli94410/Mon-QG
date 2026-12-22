@@ -2,13 +2,13 @@
   "lot": "A27b",
   "objet": "Case 195 : part du bien en fraction exacte, attestation écartée des tableaux",
   "auteur": "fil lot A-5c",
-  "relecteur": "agent aabcf0985969f7db2",
+  "relecteur": "agents aabcf0985969f7db2 et a36e34788a9af49cf",
   "verdict": "pro",
   "graves": 0,
   "base": "078bd6e612fd1b3b09ba78d7c5d39c8992f11502",
-  "relu": "c78ca8a9da5fcd69e4e9363ed8f5ade92280e389",
+  "relu": "c2f55bf869f0e1c34ad5347e203e835da6d0a52e",
   "rapport": "docs/lots/LOT-A27b-relecture.md",
-  "rapport_sha256": "4a79613b0e1a6a3fa406a78d2d0ae0439feb17c147556dfcf2b1caa217a6893c",
+  "rapport_sha256": "534f93665c1f32d8ebe033797e7be5105698494ba62401858136b151d8b121e5",
   "fin": {
     "points": [
       {
