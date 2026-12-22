@@ -113,4 +113,6 @@ test('78a-2b-1 serveur : le jeu rangé porte les clés des faits ICNE dans l\'ap
   assert.equal(p.appli.preuves.length, 3);
   assert.ok(p.appli.preuves.every((k) => !/#/.test(k)), `clés des faits, pas jeu#doc : ${p.appli.preuves}`);
   assert.equal(jeu.titresAppli.lu, false, 'historique du compte-titres absent du serveur inventé : lu false, rangé dans le jeu');
+  // lot 78a-2b-2 : plus-value de l'appli rangée dans le jeu (documents absents du serveur inventé : lu false)
+  assert.deepEqual(jeu.plusValueAppli, { lu: false, raison: (await import('../compta/faits/inventaire-entite.js')).RAISONS_INVENTAIRE.plusValueDocs });
 });

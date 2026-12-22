@@ -41,25 +41,39 @@ const FICHE_IA = 'fiche de la pièce remplie par IA (montant, date, exercice) : 
  * « prouve » seulement si UNE ligne de banque « reliee » porte la clé de l'opération comme jeton exact de sa preuve et a pour contrepartie
  * T.compte ; sinon jambes « à prouver ». Contrôle inverse : toute ligne de banque du compte T.banque à contrepartie T.compte ou attente
  * doit être « reliee » à une opération lue (ta.cles), sinon T.frais et T.compte « à prouver ». Historique non lu : statut « à prouver ».
- * @param {{ T: { compte: string, frais: string, banque: string }, ta: any, lignes: any[], cfg: any, od: any[], statuts: any[], journal: string }} d
+ * @param {{ T: { compte: string, frais: string, banque: string, plusValue?: string }, ta: any, pva: any, lignes: any[], cfg: any, od: any[], statuts: any[], journal: string }} d
  */
-function titresDuJournal({ T, ta, lignes, cfg, od, statuts, journal }) {
-  const comptes = [String(T.frais), String(T.compte)];
-  if (!ta || !ta.lu) { statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: ta ? `historique du compte-titres : ${ta.raison}` : 'frais sur titres absents du jeu d\'inventaire', comptes }); return; }
+function titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal }) {
+  const comptes = [String(T.frais), String(T.compte), ...(T.plusValue ? [String(T.plusValue)] : [])];
   const contre = (/** @type {any} */ l) => (l.contre !== undefined && l.contre !== null ? String(l.contre) : l.regle && (cfg.contreparties || {})[l.regle] ? String(cfg.contreparties[l.regle]) : String(cfg.attente));
   const jetons = (/** @type {any} */ l) => String(l.preuve || '').split(' ').filter(Boolean);
   const reliees = lignes.filter((l) => l.statut === 'reliee' && contre(l) === String(T.compte));
+  const uneLigne = (/** @type {string} */ cle) => reliees.filter((l) => jetons(l).includes(cle)).length === 1;
+  // lot FCI-B3-78a-2b-2 (plan plan-B3-78a2b2.md v2.1, PCG 221-1 → 213-8, compte 767 « Produits nets sur cessions de VMP ») : une OD par
+  // paire cession ↔ vente ↔ achat lue, à la date de la cession : D compte titres / C T.plusValue ; « prouve » seulement si la vente ET
+  // l'achat ont chacun UNE ligne de banque « reliee » au compte titres portant leur clé comme jeton exact. Hors du retour anticipé ci-dessous.
+  if (T.plusValue) {
+    if (!pva || !pva.lu) statuts.push({ quoi: 'plus-value sur titres', statut: 'a-prouver', raison: pva ? pva.raison : 'plus-value absente du jeu d\'inventaire', comptes: [String(T.plusValue), String(T.compte)] });
+    else for (const [i, p] of pva.paires.entries()) {
+      const ok = uneLigne(p.vente) && uneLigne(p.achat);
+      const r = ok ? {} : { raison: 'vente ou achat sans une ligne de banque reliée au compte titres' };
+      const preuve = `${p.cession} ${p.vente} ${p.achat}`;
+      od.push({ journal, date: p.date, piece: `PV-${p.date}-${i + 1}`, lib: 'Plus-value de cession de titres (relevé des cessions et historique)', source: `plus-value-${p.vente}`, statut: ok ? 'prouve' : 'a-prouver',
+        lignes: [{ compte: String(T.compte), debit: p.montant, credit: 0, statut: ok ? 'prouve' : 'a-prouver', preuve, ...r },
+          { compte: String(T.plusValue), debit: 0, credit: p.montant, statut: ok ? 'prouve' : 'a-prouver', preuve, ...r }] });
+    }
+  }
+  if (!ta || !ta.lu) { statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: ta ? `historique du compte-titres : ${ta.raison}` : 'frais sur titres absents du jeu d\'inventaire', comptes }); return; }
   if (ta.autresFrais) statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: `${ta.autresFrais} opération(s) autre qu'achat ou vente avec frais imprimés : non traitées`, comptes });
   for (const [i, o] of ta.operations.entries()) {
-    const b = reliees.filter((l) => jetons(l).includes(String(o.cle)));
-    const ok = b.length === 1;
+    const ok = uneLigne(String(o.cle));
     od.push({ journal, date: o.date, piece: `TIT-${o.date}-${i + 1}`, lib: 'Frais sur titres (historique du compte-titres)', source: `titres-${o.cle}`, statut: ok ? 'prouve' : 'a-prouver',
       lignes: [{ compte: String(T.frais), debit: o.frais, credit: 0, statut: ok ? 'prouve' : 'a-prouver', preuve: String(o.cle), ...(ok ? {} : { raison: 'opération sans une ligne de banque reliée au compte titres' }) },
         { compte: String(T.compte), debit: 0, credit: o.frais, statut: ok ? 'prouve' : 'a-prouver', preuve: String(o.cle), ...(ok ? {} : { raison: 'opération sans une ligne de banque reliée au compte titres' }) }] });
   }
   const lues = new Set(ta.cles.map(String));
   const orphelines = lignes.filter((l) => String(l.compte) === String(T.banque) && [String(T.compte), String(cfg.attente)].includes(contre(l)) && !(l.statut === 'reliee' && jetons(l).some((k) => lues.has(k))));
-  if (orphelines.length) statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: `${orphelines.length} ligne(s) de banque du compte titres sans opération lue de l'historique : frais possiblement incomplets`, comptes });
+  if (orphelines.length) statuts.push({ quoi: 'frais sur titres', statut: 'a-prouver', raison: `${orphelines.length} ligne(s) de banque du compte titres sans opération lue de l'historique : frais et plus-value possiblement incomplets`, comptes });
 }
 
 export function journalEntite(e) {
@@ -224,9 +238,11 @@ export function journalEntite(e) {
     const T = C.inventaire.titres || null;
     const ta = T ? inv.titresAppli || null : null;
     const ecrites = new Set(T && ta && ta.lu ? ta.operations.map((/** @type {any} */ o) => String(o.cle)) : []);
-    if (T) titresDuJournal({ T, ta, lignes, cfg, od, statuts, journal: C.inventaire.journal });
+    const pva = T && T.plusValue ? inv.plusValueAppli || null : null;
+    if (T) titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal: C.inventaire.journal });
     for (const x of inv.pieces) {
-      if (T && x.couverte && x.statut === 'prouvee' && ecrites.has(String(x.couverte))) continue; // pièce du cabinet = comparaison ; écriture de l'opération ci-dessus
+      if (T && x.couverte && x.statut === 'prouvee' && ecrites.has(String(x.couverte))) continue;
+      if (T && T.plusValue && pva && pva.lu && pva.paires.length && x.couverte === 'plus-value') continue; // lot 78a-2b-2 : constatation du cabinet = comparaison (Σ = Σ paires, inventaire-entite.js) // pièce du cabinet = comparaison ; écriture de l'opération ci-dessus
       if (x.appli && x.statut === 'prouvee') od.push({ journal: C.inventaire.journal, date: x.appli.date, piece: `INV-${x.journal}-${x.piece}`, lib: 'Écriture d\'inventaire (valeurs imprimées lues)', source: `inv-${x.journal}-${x.piece}-${x.date}`, statut: 'prouve', lignes: x.appli.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, debit: y.debit, credit: y.credit, statut: 'prouve', preuve: x.appli.preuves.join(' ; ') })) });
       else statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: x.statut === 'prouvee' ? 'écriture de l\'appli non construite pour cette rubrique (lot suivant)' : (x.raisons || []).join(' ; ') || 'pièce à prouver', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
     }
