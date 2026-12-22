@@ -122,10 +122,11 @@ test('point 1 : robot de la voie lente : compteurs seulement dans le journal, pa
   const c = await passerLent('lmnp', { an: '2026', appel, telecharger: async () => Buffer.from('%PDF-1.4 secret du client'), lireTexte: async () => ({ texte: 'texte', lu_par: 'texte du PDF' }), dormir: async (ms) => { pauses.push(ms); }, ecrireJournal: (l) => journal.push(l) });
   assert.equal(c.fiches, 1);
   assert.equal(c.illisibles, 1);
-  assert.equal(c.refusIA, 2, 'arrêt au 2e refus de suite');
+  assert.equal(c.refusIA, 2, 'arrêt après 2 pièces refusées de suite');
+  assert.equal(c.reprisesIA, 4, 'chaque pièce refusée reprise 2 fois');
   assert.equal(c.arretIA, true, 'signale l’arrêt : les autres outils ne sont pas tentés');
   assert.deepEqual(c.raisonsIA, { 'claude 429': 2 });
-  assert.equal(pauses.length, 1);
+  assert.deepEqual(pauses, [75000, 150000, 30000, 75000, 150000]);
   assert.ok(journal.every((l) => !/secret|Coutant|\.pdf/.test(l)), 'jamais un nom ni un contenu dans le journal');
 });
 
@@ -190,4 +191,36 @@ test('08/12 puis D399 (17/12) : pieces.yml attend 2 min après un lot refusé pa
   const lent = readFileSync(new URL('../robots/pieces-lent.mjs', import.meta.url), 'utf8');
   assert.match(lent, /if \(c\.arretIA\) \{ arretIA = true; break tous; \}/, 'voie lente : arrêt de tous les outils');
   assert.doesNotMatch(lent, /c\.erreurs \|\| c\.refusIA/, 'un refus de l’IA ne met plus le robot en rouge');
+});
+
+// ——— 22/12/2026, lot reprise-2 : la voie lente n'abandonne plus au premier raté
+const VOIE = (/** @type {any} */ o) => ({ dormir: async () => {}, ecrireJournal: () => {}, telecharger: async () => Buffer.from('x'), lireTexte: async () => ({ texte: 'texte', lu_par: 'OCR' }), ...o });
+const REFUS = { ok: false, erreur: 'ia indisponible (lecture lente : x 503)' };
+
+test('voie lente : pièce refusée par l’IA puis acceptée = même texte renvoyé, ni téléchargement ni OCR refaits', async () => {
+  let n = 0, lus = 0, telecharges = 0; const envois = /** @type {any[]} */ ([]);
+  const c = await passerLent('fci', VOIE({ telecharger: async () => { telecharges++; return Buffer.from('x'); }, lireTexte: async () => { lus++; return { texte: 't', lu_par: 'OCR' }; },
+    appel: async (/** @type {string} */ op, /** @type {any} */ _p, /** @type {any} */ corps) => { if (op === 'pieces-lent-liste') return { total: 1, fichiers: [{ id: 'a', ext: 'pdf' }] }; if (op === 'pieces-lent-url') return { url: 'u' }; envois.push(corps); return ++n < 3 ? REFUS : { ok: true }; } }));
+  assert.deepEqual([c.fiches, c.refusIA, c.reprisesIA, c.erreurs, lus, telecharges, envois.length], [1, 0, 2, 0, 1, 1, 3]);
+  assert.deepEqual(envois[2], envois[0]);
+});
+
+test('voie lente : temps presque écoulé = pas de pause ni de nouvel essai', async () => {
+  let t = 0, liens = 0; const pauses = /** @type {number[]} */ ([]);
+  const appel = async (/** @type {string} */ op) => { if (op === 'pieces-lent-liste') return { total: 2, fichiers: [{ id: 'a' }, { id: 'b' }] }; if (op === 'pieces-lent-url') { liens++; return { url: 'u' }; } return REFUS; };
+  const c = await passerLent('fci', VOIE({ appel, finA: 100e3, maintenant: () => t, dormir: async (/** @type {number} */ ms) => { pauses.push(ms); t += ms; } }));
+  assert.deepEqual(pauses, [75000, 30000], '2 min 30 de pause dépasseraient la fin');
+  assert.deepEqual([c.reprisesIA, liens], [1, 1], 'pièce suivante laissée au prochain passage');
+  t = 0; liens = 0;
+  const lent = await passerLent('fci', VOIE({ appel, finA: 100e3, maintenant: () => t, telecharger: async () => { t += 300e3; throw Object.assign(new Error('x'), { name: 'TimeoutError' }); } }));
+  assert.deepEqual([liens, lent.erreurs, lent.raisonsErreurs], [1, 1, { 'robot : délai dépassé': 1 }]);
+});
+
+test('voie lente : téléchargement coupé = nouveau lien puis lue ; 3 ratés = erreur comptée une fois', async () => {
+  const urls = /** @type {string[]} */ ([]); let l = 0;
+  const appel = async (/** @type {string} */ op) => { if (op === 'pieces-lent-liste') return { total: 1, fichiers: [{ id: 'a' }] }; if (op === 'pieces-lent-url') return { url: 'lien' + ++l }; return { ok: true }; };
+  const c = await passerLent('fci', VOIE({ appel, telecharger: async (/** @type {string} */ u) => { urls.push(u); if (urls.length === 1) throw Object.assign(new Error('x'), { code: 'ECONNRESET' }); return Buffer.from('x'); } }));
+  assert.deepEqual([urls, c.fiches, c.erreurs], [['lien1', 'lien2'], 1, 0]);
+  const rate = await passerLent('fci', VOIE({ appel, telecharger: async () => { throw Object.assign(new Error('x'), { code: 'ECONNRESET' }); } }));
+  assert.deepEqual([rate.fiches, rate.erreurs, rate.raisonsErreurs], [0, 1, { 'robot : ECONNRESET': 1 }]);
 });

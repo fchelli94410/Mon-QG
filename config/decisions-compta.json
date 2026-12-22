@@ -200,6 +200,16 @@
       "relecteur": "agent a10793ec1e9316f10",
       "rapport": "docs/lots/LOT-A5c3-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-cle-part-privee",
+      "date": "2026-12-22",
+      "choix": "Bien loué en entier une partie de l'année et gardé pour l'usage privé le reste : clé = nuits réellement louées / jours de l'année (365 ou 366). Loueur professionnel : seules les charges communes × clé sont déduites ; non professionnel : charges communes entières et valeur locative de la période privée ajoutée au résultat ; frais propres aux voyageurs déduits en entier. Limites : vaut pour un logement que le loueur occupe lui-même hors location (un jour vacant d'un bien toujours offert à la location n'est pas privé) ; l'amortissement est aussi à répartir, avant toute écriture de charge. Une durée maximale (120 jours) n'est pas une durée réelle et ne sert jamais de clé",
+      "source": "BOI-BIC-CHAMP-40-20, § 59, version du 14/02/2024 (logement dont le loueur se réserve la disposition une partie de l'année : professionnel, charges de l'usage privé extournées ; non professionnel, valeur locative réelle ajoutée) ; CGI art. 39, 1 (charges engagées dans l'intérêt de l'exploitation). Aucun texte trouvé n'impose la clé en nuits : choix du prorata de durée, mesuré sur les relevés fiscaux annuels des plateformes",
+      "verdict": "pro",
+      "relecteur": "agent a688bd6f92de211e9",
+      "rapport": "docs/lots/LOT-A25-relecture.md",
+      "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
     }
   ]
 }

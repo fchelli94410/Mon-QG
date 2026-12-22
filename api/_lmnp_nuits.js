@@ -137,6 +137,8 @@ const plus = (d, n) => { let x = d; for (let i = 0; i < n; i++) x = jourSuivant(
 const premierDuMoisSuivant = (d) => { const [y, m] = d.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; };
 const periodesEntre = (a, b) => { const out = []; let [y, m] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); while (y < yb || (y === yb && m <= mb)) { out.push(`${y}-${String(m).padStart(2, '0')}`); [y, m] = m === 12 ? [y + 1, 1] : [y, m + 1]; } return out; };
 export function moisCouvert(source, an, mois) {
+  // lot A25 : année entière prouvée par le relevé fiscal annuel de la plateforme (compta/faits/preuve-nuits.js)
+  if (source.anneeProuvee === an) return true;
   const fin = finDuMois(an, mois), T = plus(fin, MOYENNE_DUREE);
   // lot 31 : une marge mesurée de 0 jour est respectée (« ?? », jamais remplacée par 2) ; sans marge mesurée, le jeu « nuits » met erreur
   if (source.type === 'airbnb') return !!source.exportLe && !source.erreur && plus(fin, source.marge ?? 2) <= source.exportLe;

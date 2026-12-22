@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as P from '../api/_pieces.js';
@@ -69,11 +69,14 @@ function jouer(reponses) {
   const bloc = y.slice(y.indexOf('- name: Lire les fichiers sans fiche')), debut = bloc.indexOf('run: |\n') + 7;
   const script = bloc.slice(debut, bloc.indexOf('\n  # 07/12 (point 1) : voie lente')).split('\n').map((l) => l.slice(10)).join('\n');
   const d = mkdtempSync(join(tmpdir(), 'pieces-'));
-  reponses.forEach((r, i) => writeFileSync(join(d, `r${i + 1}`), JSON.stringify(r)));
+  mkdirSync(join(d, 'scripts')); cpSync(new URL('../scripts/lire-qg.sh', import.meta.url).pathname, join(d, 'scripts/lire-qg.sh'));
+  reponses.forEach((r, i) => writeFileSync(join(d, `r${i + 1}`), typeof r === 'string' ? r : JSON.stringify(r)));
   const outil = (/** @type {string} */ nom, /** @type {string} */ corps) => { writeFileSync(join(d, nom), '#!/usr/bin/env bash\n' + corps); chmodSync(join(d, nom), 0o755); };
-  outil('curl', `case "$*" in *op=pieces*) N=$(( $(cat ${d}/n 2>/dev/null || echo 0) + 1 )); echo $N > ${d}/n; [ $N -gt ${reponses.length} ] && N=${reponses.length}; cat ${d}/r$N;; *) echo '{"value":"x"}';; esac`);
+  // lire-qg.sh : la réponse va dans le fichier « -o », la sortie est le code HTTP ; « délai » = curl coupé à 70 s (28)
+  outil('curl', `F=''; P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1))]}"; done
+case "$*" in *op=pieces*) N=$(( $(cat ${d}/n 2>/dev/null || echo 0) + 1 )); echo $N > ${d}/n; [ $N -gt ${reponses.length} ] && N=${reponses.length}; [ "$(cat ${d}/r$N)" = délai ] && exit 28; cat ${d}/r$N > "$F"; echo -n 200;; *) echo '{"value":"x"}' > "$F"; echo -n 200;; esac`);
   outil('sleep', `echo "$1" >> ${d}/pauses`);
-  const r = spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, PATH: `${d}:${process.env.PATH}`, DOMAINE: 'fci', AN: '2030', ACTIONS_ID_TOKEN_REQUEST_URL: 'x' } });
+  const r = spawnSync('bash', ['-e', '-c', script], { cwd: d, encoding: 'utf8', env: { ...process.env, PATH: `${d}:${process.env.PATH}`, DOMAINE: 'fci', AN: '2030', ACTIONS_ID_TOKEN_REQUEST_URL: 'x' } });
   const lu = (/** @type {string} */ f) => { try { return readFileSync(join(d, f), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
   return { code: r.status, texte: r.stdout + r.stderr, appels: lu('n')[0], pauses: lu('pauses') };
 }
@@ -96,4 +99,17 @@ test('robot : IA refusée jusqu’au bout = 6 reprises, avertissement, arrêt ; 
   assert.deepEqual([r.code, r.appels, r.pauses], [0, 7, [90, 150, 210, 270, 330, 390]]);
   assert.match(r.texte, /::warning::fci 2030 : 2 pièce\(s\) toujours refusée\(s\)/);
   assert.match(readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8'), /\[ "\$ROUGE" = 0 \] \|\| \{ echo 'au moins un outil sous 100 % de fiches : alerte'; exit 1; \}/);
+});
+
+test('robot : une réponse illisible est redemandée, la pile continue, rien ne compte comme passage vide', () => {
+  const r = jouer(['<html>panne</html>', { ...fini(0, 3), fin: false, restants: 1 }, fini(0, 1)]);
+  assert.deepEqual([r.code, r.appels, r.pauses], [0, 3, [15, 2]]);
+  assert.match(r.texte, /op=pieces : essai 1 sur 6/);
+});
+
+test('robot : délai de 70 s dépassé = pas redemandé aussitôt (le serveur lit peut-être encore), 3 de suite = rouge', () => {
+  const un = jouer(['délai', fini(0, 1)]);
+  assert.deepEqual([un.code, un.appels, un.pauses], [0, 2, [20]], 'une fois : la boucle continue après sa pause');
+  const r = jouer(['délai']);
+  assert.deepEqual([r.code, r.appels, r.pauses], [1, 3, [20, 20]]);
 });
