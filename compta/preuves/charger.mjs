@@ -141,7 +141,9 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   }
   const { rangerPieces } = await import('./pieces-entite.mjs');
   // lot FCI-32ter-1 : plaquette N-1 rangée avant l'inventaire (à-nouveaux comparés au bilan 2033-A N-1) ; panne = rouge, pièce absente = « à prouver »
-  if (J.pieces[entite].liasse_precedente && await rangerPieces(an - 1, entite, 'liasse', (q, corps) => appel(`${q}&precedente=1`, corps), log)) { log(`ÉCART plaquette ${entite} ${an - 1} : non rangée`); return 1; }
+  // relecture code (MOYEN 2) : panne de la plaquette N-1 = rouge à la fin, le grand livre et l'inventaire sont rangés quand même
+  const plaquetteN1 = J.pieces[entite].liasse_precedente ? await rangerPieces(an - 1, entite, 'liasse', (q, corps) => appel(`${q}&precedente=1`, corps), log) : 0;
+  if (plaquetteN1) log(`ÉCART plaquette ${entite} ${an - 1} : non rangée`);
   /** @type {any} */ let dernier = null;
   const c = await rangerPieces(an, entite, 'gl', async (q, corps) => (dernier = await appel(q, corps)), log);
   if (c || !dernier || !dernier.ok) { log(`ÉCART grand livre ${entite} ${an} : non rangé`); return 1; }
@@ -151,7 +153,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   log(`grand livre ${entite} ${an} : ${dernier.comptes} comptes, ${dernier.ecritures} écritures lues, ${dernier.ecrituresAProuver || 0} à prouver`);
   // lot FCI-B2-1a-1 : inventaire (action 32 bis) attendu si l'entité a son réglage ; absent, en erreur ou avec une pièce sans statut = rouge
   const C = createRequire(import.meta.url)('../../config/classement-entites.json');
-  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return 0;
+  if (!(C.entites && C.entites[entite] && C.entites[entite].inventaire)) return plaquetteN1 ? 1 : 0;
   const inv = dernier.inventaire;
   if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
   const k = inv.compteurs;
@@ -167,7 +169,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
     if (!k.soldes || k.soldesSansStatut) { log(`ÉCART soldes ${entite} ${an} : ${!k.soldes ? 'aucun compte calculé' : `${k.soldesSansStatut} sans statut`}`); return 1; }
     log(`soldes ${entite} ${an} : ${k.soldes} comptes (comptes courants, participations, titres), ${k.soldesProuves || 0} prouvés, ${k.soldesNonRetenus} sans solde retenu, 0 sans statut`);
   }
-  return 0;
+  return plaquetteN1 ? 1 : 0;
 }
 
 /** lot FCI-robot-vert : raisons de non-lecture qui sont une panne du robot (passage rouge) ; « format non lu » = pièce à prouver */

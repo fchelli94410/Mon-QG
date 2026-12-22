@@ -39,6 +39,13 @@ test('32ter-1-3 : non lue seulement si 2033-A manque (plaquette absente, double,
   assert.equal(liasseN1Entite(FEC, JEU(BON, ['formulaire 2033-E : page introuvable ou en double dans la plaquette', 'totaux du compte de résultat non lus sur 2033-B']), LIASSE_IS, AN).lue, true);
 });
 
+test('32ter-1-7 : compte général soldé au FEC N-1 (auxiliaires non nuls) : case par ses règles si une seule possible, sinon aucune', () => {
+  const f = [...FEC.filter((l) => l.general !== '411000'), L('411000', 5000, 'CLIA'), L('411000', -5000, 'CLIB'), L('108000', 7000, 'X1'), L('108000', -7000, 'X2'), L('512000', 20000)];
+  const r = liasseN1Entite(f, JEU(BON), LIASSE_IS, AN);
+  assert.equal(r.parGeneral['108000'], '120', 'compte de l\'exploitant : une seule case quel que soit le sens');
+  assert.equal(r.parGeneral['411000'], undefined, 'client soldé : actif (068) ou passif (175) selon le sens : aucune case choisie');
+});
+
 const CFG = { journaux: ['DK'], rubriques: [], aNouveaux: AN };
 const an = (/** @type {string} */ compte, /** @type {number} */ d, /** @type {number} */ c) => ({ compte, date: '2029-01-01', piece: 'AN', journal: 'AN', libelle: 'AN', debit: d, credit: c });
 const ECR = [an('101000', 0, 100000), an('512000', 150000, 0), an('401000', 0, 30000), an('CLIA', 12000, 0), an('CLIB', 8000, 0), an('120000', 0, 40000)];
@@ -77,6 +84,19 @@ test('32ter-1-6 : robot : plaquette N-1 rangée avant le grand livre (precedente
   const iL = appels.findIndex((q) => /an=2028&entite=FCI&sorte=liasse&precedente=1/.test(q)), iG = appels.findIndex((q) => /sorte=gl/.test(q));
   assert.ok(iL >= 0 && iL < iG);
   assert.ok(logs.includes('liasse 2028 (2033-A) : 7 case(s) égale(s) à l\'euro, 2 à zéro des deux côtés, 0 écart(s), 0 non lue(s), 1 non comparée(s)'));
-  const rouge = await rangerGrandLivre(2029, 'FCI', async (/** @type {string} */ q) => /precedente=1/.test(q) ? { ok: false, erreur: 'panne' } : /op=fecfaits/.test(q) ? { ok: true, deja: true, lignes: 9 } : ok, () => {});
+  /** @type {string[]} */ const vus = [];
+  const rouge = await rangerGrandLivre(2029, 'FCI', async (/** @type {string} */ q) => { vus.push(q); return /precedente=1/.test(q) ? { ok: false, erreur: 'panne' } : /op=fecfaits/.test(q) ? { ok: true, deja: true, lignes: 9 } : ok; }, () => {});
   assert.equal(rouge, 1);
+  assert.ok(vus.some((q) => /sorte=gl/.test(q)), 'panne de la plaquette N-1 : grand livre et inventaire rangés quand même, rouge à la fin');
+});
+
+test('32ter-1-8 : chargement serveur : jeu liasse-<entité> de l\'année N-1, clé au contenu de l\'inventaire, état renvoyé', async () => {
+  const { rangerInventaireEntite } = await import('../api/_compta_faits_inventaire.js');
+  /** @type {any[]} */ const demandes = [];
+  /** @type {any[]} */ let ecrit = [];
+  const faits = { jeuActif: async (/** @type {string} */ mot, /** @type {number} */ an) => { demandes.push([mot, an]); return null; }, faitsDuDoc: async () => [], ajouter: async (/** @type {any[]} */ x) => { ecrit = x; return { ecrites: x.length }; } };
+  const r = /** @type {any} */ (await rangerInventaireEntite(2029, 'FCI', { faits, lus: [], gl: { totaux: {}, a_prouver: [] } }));
+  assert.ok(demandes.some(([m, a]) => m === 'liasse-fci' && a === 2028));
+  assert.ok(!demandes.some(([m, a]) => m === 'liasse-fci' && a === 2029));
+  if (r && r.ok) { assert.deepEqual(r.liasseN1 && r.liasseN1.lue, false); assert.equal(ecrit[0][1].liasse_n1, null); }
 });

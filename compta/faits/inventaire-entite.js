@@ -564,13 +564,22 @@ export function liasseN1Entite(fec, liasse, regles, cfgAn) {
   const r = centimesIS(comptes, regles);
   /** @type {Record<string, string>} */ const parGeneral = {};
   for (const [k, l] of Object.entries(r.details.bilan)) for (const x of /** @type {any[]} */ (l)) parGeneral[x.num] = k;
+  // relecture code (MOYEN 1) : compte général soldé au FEC N-1 (auxiliaires non nuls) : case trouvée par un solde fictif débiteur puis
+  // créditeur (même règles) ; une seule case possible = cette case, sinon aucune (raison « aucune case unique »)
+  for (const g of Object.keys(comptes)) {
+    if (parGeneral[g] || comptes[g].debit) continue;
+    const ks = new Set([1, -1].map((x) => Object.keys(centimesIS({ [g]: { debit: x, credit: 0, lib: '' } }, regles).bilan)[0]).filter(Boolean));
+    if (ks.size === 1) parGeneral[g] = /** @type {string} */ ([...ks][0]);
+  }
   for (const k of [cfgAn.resultat.benefice, cfgAn.resultat.perte]) if (!parGeneral[k]) parGeneral[k] = '136';
+  // relecture code (FAIBLE) : case sans règle ni total dans centimesIS (ex. 066, 086, 094) = « non comparée », jamais 0 supposé
+  const calculees = new Set([...(regles.bilan || []).map((/** @type {any} */ x) => String(x.case)), ...Object.keys(r.A)]);
   /** @type {any[]} */ const cases = [];
   const vus = new Set();
   for (const [ref, c] of Object.entries(liasse.cases || {})) {
     if (!ref.startsWith('2033-A|') || c.type !== 'montant') continue;
     const k = ref.slice(7); vus.add(k);
-    if (HORS_CALCUL_2033A.includes(k)) { cases.push({ case: k, etat: 'non-comparee', liasse: c.etat === 'imprime' && Number.isInteger(c.centimes) ? arrondiEuro(c.centimes) : null, appli: null }); continue; }
+    if (HORS_CALCUL_2033A.includes(k) || (!DONT_2033A.includes(k) && !calculees.has(k))) { cases.push({ case: k, etat: 'non-comparee', liasse: c.etat === 'imprime' && Number.isInteger(c.centimes) ? arrondiEuro(c.centimes) : null, appli: null }); continue; }
     const appliC = DONT_2033A.includes(k) ? r.dontA[k] : r.A[k];
     const app = arrondiEuro(appliC || 0);
     if (c.etat !== 'imprime' && c.etat !== 'vide-ancre') { cases.push({ case: k, etat: 'non-lue', liasse: null, appli: app }); continue; }
