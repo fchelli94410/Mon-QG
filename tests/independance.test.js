@@ -50,7 +50,7 @@ const RACINE_EXCLUE = {
   'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
   'skills-a-installer': 'skills de Claude à installer (fichiers zip), pas le code de l’appli (arrivé avec main le 08/12)',
 };
-const SOUS_DOSSIERS_EXCLUS = { 'public/vendor': 'bibliothèque tierce minifiée', 'public/icons': 'images',
+const SOUS_DOSSIERS_EXCLUS = { 'public/icons': 'images',
   'public/reglages.js': 'copie des réglages écrite depuis config/ par scripts/reglages-client.mjs (vérifiée par tests/reglages-client.test.js)' };
 const EXTENSIONS_EXCLUES = /\.(png|jpe?g|gif|ico|webp|pdf|zip|woff2?|ttf|eot|mp3|mp4|xlsx|docx)$/i;
 // Compta : préfixes des règles du projet, puis chaque autre fichier exclu avec sa raison. MODULES_COMPTA : importés par au
@@ -93,7 +93,7 @@ const ENTREES_COMPTA = {
     'societe.html'].map((n) => [`public/${n}`, R])),
   'robots/depenses.mjs': 'robot des dépenses des sociétés', 'robots/ohm.mjs': 'robot des factures d’énergie', 'robots/releves_lecture.mjs': 'lecture des relevés bancaires',
   'robots/sites.mjs': 'robots des sites de factures', 'scripts/export-compta.mjs': X, 'scripts/mesure-rapprochement.mjs': P, 'scripts/plan-b.mjs': D,
-  'scripts/tableau-sites-excel.py': 'tableau des sites de factures', '.github/workflows/lmnp-point.yml': 'point des documents compta',
+  'scripts/tableau-sites-excel.py': 'tableau des sites de factures',
   '.github/workflows/lmnp-pointage.yml': 'pointage bancaire', '.github/workflows/pieces.yml': 'fiches des pièces compta', '.github/workflows/controles-nuit.yml': 'contrôles de la compta de nuit',
   'robots/pieces-lent.mjs': `${P}, voie lente du robot pieces.yml`,
   'api/_agenda_societes.js': `${D}, échéances fiscales des sociétés lues par le pont api/_calendrier.js (C16)`,
