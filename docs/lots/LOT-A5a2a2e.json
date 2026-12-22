@@ -1,0 +1,12 @@
+{
+  "lot": "A5a2a2e",
+  "objet": "acquisitions LMNP : MOYEN de la relecture A-5a-2a2d (annulation, loyers en mots entiers, charge, complétude, 758/775), non branché",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agent abb6064fc835ffbdc",
+  "relecteur": "agent relecteur indépendant a5e02910e912511ee",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8156a6bbd1607f0d17a7034a65aaaa3850fb5b19",
+  "relu": "59770c20a67bfb49f38c0b182bf3da26eec0cd33",
+  "rapport": "docs/lots/LOT-A5a2a2e-relecture.md",
+  "rapport_sha256": "5eba882c6c0061c949cc453ff1e4005165c8cfbda917133c8311c3414aff2445"
+}
