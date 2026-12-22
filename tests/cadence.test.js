@@ -141,7 +141,7 @@ test('la liste « sans effet » ne contient rien de ce que l’appli lit ou impo
   for (let f = file.pop(); f; f = file.pop()) {
     if (faits.has(f)) continue; faits.add(f);
     const texte = lire(f);
-    for (const m of texte.matchAll(/(?:from |import\(|require\(|URL\(|join\([^)\n]*?|readFileSync\()\s*['"`](?:\.{1,2}\/)*((?:docs|tests|scripts|\.github|\.claude)\/[^'"`]+)['"`]/g)) lus.add(`${f} : ${m[1]}`);
+    for (const m of texte.matchAll(/(?:from |import |import\(|require\(|URL\(|join\([^)\n]*?|readFileSync\()\s*['"`](?:\.{1,2}\/)*((?:docs|tests|scripts|\.github|\.claude)\/[^'"`]+)['"`]/g)) lus.add(`${f} : ${m[1]}`);
     for (const m of texte.matchAll(/(?:from |import )\s*['"](\.{1,2}\/[^'"]+\.m?js)['"]|import\(\s*['"](\.{1,2}\/[^'"]+\.m?js)['"]/g)) { const cible = join(dirname(f), m[1] || m[2]); if (existsSync(join(RACINE, cible))) file.push(cible); }
   }
   assert.ok([...faits].some((f) => f.startsWith('robots/')) && [...faits].some((f) => f.startsWith('pc/')), 'les imports hors de api/ sont suivis');
